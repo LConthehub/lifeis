@@ -404,7 +404,7 @@ export default function Home({ user }) {
                             {typeof t.cover === 'string' && t.cover.startsWith('/api/')
                               ? <img src={t.cover} alt="" loading="lazy" className="h-24 w-16 rounded object-cover" />
                               : <span aria-hidden="true" className="flex h-24 w-16 items-center justify-center rounded bg-life-50 dark:bg-life-700"><Icon of={t.type} size={24} /></span>}
-                            <span className="mt-1 block max-h-[2.5em] overflow-hidden break-words text-[11px] leading-tight text-gray-700 dark:text-life-100">{t.title}</span>
+                            <span className="mt-1 block break-words text-[11px] leading-tight text-gray-700 dark:text-life-100">{t.title}</span>
                           </Link>
                         </li>
                       ))}

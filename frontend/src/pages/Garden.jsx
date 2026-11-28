@@ -355,7 +355,7 @@ function Harvests({ plant, onChanged }) {
           {plant.harvests.map((h) => (
             <li key={h.id} className="flex min-h-[44px] items-center gap-2">
               <span className="min-w-0 flex-1 text-gray-800 dark:text-life-50">{dayWords(h.day)}: {h.amount ?? 'some'}{h.unit ? ` ${h.unit}` : ''}{h.note ? <span className="block text-xs text-gray-600 dark:text-life-200">{h.note}</span> : null}</span>
-              <button type="button" onClick={() => remove(h)} aria-label={`Remove the harvest of ${h.day}`} className="min-h-[44px] px-2 text-xs text-red-700 hover:underline">Remove</button>
+              <button type="button" onClick={() => remove(h)} aria-label={`Remove the harvest of ${h.day}`} className="min-h-[44px] px-2 text-xs text-red-700 hover:underline dark:text-red-300">Remove</button>
             </li>
           ))}
         </ul>
