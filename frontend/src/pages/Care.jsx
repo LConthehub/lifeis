@@ -1,0 +1,506 @@
+import { useCallback, useEffect, useState } from 'react';
+import { Link, useNavigate, useParams } from 'react-router-dom';
+import axios from 'axios';
+import SubChips, { ROUTINE_CHIPS } from '../components/SubChips';
+import Modal, { Field, inputClass, buttonClass, quietButtonClass, cardClass, errorMessage } from '../components/ui';
+import PrintFrame, { PrintStyleChoice } from '../print/PrintFrame';
+
+/**
+ * Caring for a parent: a person you look after, with everything filed under their name (core/src/care.ts). It is private to
+ * you, and you can share it with chosen people in Life Is. Life Is only keeps what is typed here. It gives no medical advice.
+ * Their medicines are the ordinary Medicines list, kept for them. Everything is worked out on the server.
+ */
+
+const control = `${inputClass} min-h-[44px]`;
+const smallButton = `${quietButtonClass} min-h-[44px]`;
+const pickClass = 'flex min-h-[44px] cursor-pointer items-center gap-2 rounded-lg text-sm text-gray-800 dark:text-life-50';
+const today = () => new Date().toLocaleDateString('en-CA');
+const tel = (phone) => `tel:${phone.replace(/[^0-9+]/g, '')}`;
+export const dayText = (day) => {
+  const [y, m, d] = day.split('-').map(Number);
+  return new Date(y, m - 1, d).toLocaleDateString(undefined, { weekday: 'short', month: 'short', day: 'numeric', year: 'numeric' });
+};
+const shortDay = (day) => {
+  const [y, m, d] = day.split('-').map(Number);
+  return new Date(y, m - 1, d).toLocaleDateString(undefined, { weekday: 'short', month: 'short', day: 'numeric' });
+};
+const kindWord = (k) => (k === 'ride' ? 'Ride' : 'Appointment');
+
+function Errors({ text }) {
+  return text ? <p className="text-sm text-red-600" role="alert">{text}</p> : null;
+}
+
+/** A form in a modal: it saves with `save()` and shows what went wrong. */
+function useSaver(onDone) {
+  const [error, setError] = useState('');
+  const run = async (work, fallback) => {
+    setError('');
+    try { onDone((await work()).data); } catch (err) { setError(errorMessage(err, fallback)); }
+  };
+  return [error, run, setError];
+}
+
+// ---------- the list ----------
+
+export default function CarePage() {
+  const [data, setData] = useState(null);
+  const [adding, setAdding] = useState(false);
+  const navigate = useNavigate();
+  const load = useCallback(() => { axios.get('/api/care').then(({ data: d }) => setData(d)).catch(() => setData(false)); }, []);
+  useEffect(() => { load(); }, [load]);
+  if (data === null) return null;
+  if (data === false) return <p className="text-sm text-gray-600 dark:text-life-200">Caring for couldn't be loaded. Try again in a moment.</p>;
+  const card = (c) => (
+    <li key={c.id}>
+      <Link to={`/care/${c.id}`} className={`${cardClass} block min-h-[44px] space-y-1 hover:bg-life-50 dark:hover:bg-life-700`} data-care={c.name}>
+        <span className="block break-words font-semibold text-life-800 dark:text-life-50">{c.name}</span>
+        {c.relation && <span className="block text-xs text-gray-600 dark:text-life-200">{c.relation}</span>}
+        <span className="block text-sm text-gray-700 dark:text-life-100">
+          {c.next_visit ? `Next: ${c.next_visit.title}, ${shortDay(c.next_visit.day)}${c.next_visit.time ? ` at ${c.next_visit.time}` : ''}` : 'Nothing coming up'}
+        </span>
+        {!c.mine && <span className="block text-xs text-gray-600 dark:text-life-200">Kept by {c.keeper}</span>}
+      </Link>
+    </li>
+  );
+  return (
+    <div className="space-y-4">
+      <SubChips items={ROUTINE_CHIPS} label="Routines, measures and medicines" />
+      <div className="flex flex-wrap items-center gap-2">
+        <h1 className="mr-auto text-xl font-semibold text-life-800 dark:text-life-50">Caring for</h1>
+        <button type="button" onClick={() => setAdding(true)} className={`${buttonClass} min-h-[44px]`}>+ Add someone</button>
+      </div>
+      <p className="text-sm text-gray-600 dark:text-life-100" data-care-about>
+        For a parent, or anyone you look after. Their appointments and rides, medicines, contacts, papers and a care log are filed under their name, apart from your own lists.
+        Only you see them, unless you share them with someone in Life Is. Life Is keeps what you type. It does not give medical advice.
+      </p>
+      {data.mine.length === 0 && <p className={`${cardClass} text-sm text-gray-600 dark:text-life-100`}>No one yet. Add the person you look after: their name, and how they are related to you if you like.</p>}
+      {data.mine.length > 0 && <ul className="space-y-3">{data.mine.map(card)}</ul>}
+      {data.shared.length > 0 && (
+        <section className="space-y-2" aria-label="Shared with you" data-care-shared>
+          <h2 className="font-semibold text-life-800 dark:text-life-50">Shared with you</h2>
+          <ul className="space-y-3">{data.shared.map(card)}</ul>
+        </section>
+      )}
+      {adding && (
+        <Modal title="Add someone to Caring for" onClose={() => setAdding(false)}>
+          <PersonForm onDone={(made) => { setAdding(false); navigate(`/care/${made.id}`); }} />
+        </Modal>
+      )}
+    </div>
+  );
+}
+
+function PersonForm({ person, onDone, onGone }) {
+  const [name, setName] = useState(person?.name ?? '');
+  const [relation, setRelation] = useState(person?.relation ?? '');
+  const [emergency, setEmergency] = useState(person?.emergency ?? '');
+  const [note, setNote] = useState(person?.note ?? '');
+  const [sure, setSure] = useState(false);
+  const [error, run, setError] = useSaver(onDone);
+  const save = (e) => {
+    e.preventDefault();
+    const body = { name, relation: relation.trim() || null, emergency: emergency.trim() || null, note: note.trim() || null };
+    run(() => (person ? axios.put(`/api/care/${person.id}`, body) : axios.post('/api/care', body)), "Couldn't save");
+  };
+  const remove = async () => {
+    try { await axios.delete(`/api/care/${person.id}`); onGone(); } catch (err) { setError(errorMessage(err, "Couldn't take them out")); }
+  };
+  return (
+    <form onSubmit={save} className="space-y-4">
+      <Field label="Name"><input value={name} onChange={(e) => setName(e.target.value)} placeholder="Mom" aria-label="Their name" className={control} /></Field>
+      <Field label="How they are related to you (if you like)"><input value={relation} onChange={(e) => setRelation(e.target.value)} placeholder="My mother" aria-label="How they are related" className={control} /></Field>
+      <Field label="What to do in an emergency, in your own words (if you like)">
+        <textarea value={emergency} onChange={(e) => setEmergency(e.target.value)} rows={3} aria-label="What to do in an emergency" className={`${inputClass} min-h-[44px]`} />
+      </Field>
+      <Field label="Notes (if you like)"><textarea value={note} onChange={(e) => setNote(e.target.value)} rows={2} aria-label="Notes" className={`${inputClass} min-h-[44px]`} /></Field>
+      <Errors text={error} />
+      <div className="flex flex-wrap items-center gap-2">
+        {person && !sure && <button type="button" onClick={() => setSure(true)} className="min-h-[44px] px-3 text-sm text-red-700 hover:underline dark:text-red-300">Take them out of Caring for</button>}
+        {person && sure && (
+          <button type="button" onClick={remove} className="min-h-[44px] rounded-xl bg-red-600 px-4 text-sm font-semibold text-white">Yes, take them out, with their medicines, visits, contacts, papers and log</button>
+        )}
+        <button type="submit" className={`${buttonClass} ml-auto min-h-[44px]`}>Save</button>
+      </div>
+    </form>
+  );
+}
+
+// ---------- one person ----------
+
+export function CareOnePage() {
+  const { id } = useParams();
+  const navigate = useNavigate();
+  const [c, setC] = useState(null);
+  const [modal, setModal] = useState(null);
+  const [error, setError] = useState('');
+  const load = useCallback(() => { axios.get(`/api/care/${id}`).then(({ data }) => setC(data)).catch(() => setC(false)); }, [id]);
+  useEffect(() => { load(); }, [load]);
+  if (c === null) return null;
+  if (c === false) return <p className="text-sm text-gray-600 dark:text-life-200">That person isn't here. <Link to="/care" className="underline">Back to Caring for</Link></p>;
+  const done = (fresh) => { setModal(null); if (fresh?.id) setC(fresh); else load(); };
+  const mine = c.mine;
+  const share = async (user, on) => {
+    setError('');
+    const next = on ? [...c.people, user] : c.people.filter((p) => p !== user);
+    setC({ ...c, people: next });
+    try { const { data } = await axios.put(`/api/care/${c.id}/sharing`, { people: next }); setC((x) => ({ ...x, people: data.people })); } catch (err) { setError(errorMessage(err, "Couldn't change who sees it")); load(); }
+  };
+
+  return (
+    <div className="space-y-4">
+      <Link to="/care" className="inline-flex min-h-[44px] items-center text-sm text-life-600 hover:underline dark:text-life-200">← Caring for</Link>
+      <div className="flex flex-wrap items-center gap-2">
+        <div className="mr-auto min-w-0">
+          <h1 className="break-words text-xl font-semibold text-life-800 dark:text-life-50" data-care-name>{c.name}</h1>
+          {c.relation && <p className="text-sm text-gray-600 dark:text-life-200">{c.relation}</p>}
+        </div>
+        {mine && <button type="button" onClick={() => setModal({ person: true })} className={smallButton}>Change details</button>}
+        <Link to={`/care/${c.id}/sheet`} className={`${buttonClass} inline-flex min-h-[44px] items-center`}>Care sheet</Link>
+      </div>
+      <Errors text={error} />
+      <p className="text-sm text-gray-600 dark:text-life-100" data-care-who>
+        {mine ? (c.people.length === 0 ? 'Only you see this.' : 'You and the people you chose below see this.') : `Kept by ${c.keeper}. You can look at everything and add to the care log.`}
+      </p>
+
+      {c.emergency && (
+        <section className={`${cardClass} space-y-1`} aria-label="In an emergency" data-care-emergency>
+          <h2 className="font-semibold text-life-800 dark:text-life-50">In an emergency</h2>
+          <p className="whitespace-pre-wrap break-words text-sm text-gray-800 dark:text-life-50">{c.emergency}</p>
+        </section>
+      )}
+      {c.note && <p className="whitespace-pre-wrap break-words text-sm text-gray-700 dark:text-life-100">{c.note}</p>}
+
+      <Section title="Appointments and rides" label="Appointments and rides" add={mine ? () => setModal({ visit: null }) : null} addText="+ Add an appointment or ride">
+        {c.visits.length === 0 && <Empty>Nothing coming up. Add an appointment or a ride, and who is driving. It shows on your calendar under their name.</Empty>}
+        <ul className="space-y-2">
+          {c.visits.map((v) => (
+            <li key={v.id} className={`${cardClass} space-y-0.5`} data-visit={v.title}>
+              <p className="font-medium text-gray-800 dark:text-life-50">{shortDay(v.day)}{v.time ? ` at ${v.time}` : ''}: {v.title}</p>
+              <p className="text-xs text-gray-600 dark:text-life-200">{kindWord(v.kind)}{v.driver ? ` · ${v.driver} is driving` : ''}{v.place ? ` · ${v.place}` : ''}</p>
+              {v.note && <p className="whitespace-pre-wrap break-words text-xs text-gray-600 dark:text-life-200">{v.note}</p>}
+              {mine && <button type="button" onClick={() => setModal({ visit: v })} className={`${smallButton} mt-1`} aria-label={`Change ${v.title}`}>Change</button>}
+            </li>
+          ))}
+        </ul>
+        {c.past_visits.length > 0 && (
+          <details className="text-sm text-gray-700 dark:text-life-100">
+            <summary className="min-h-[44px] cursor-pointer py-2">Earlier ({c.past_visits.length})</summary>
+            <ul className="space-y-1.5 pb-2">
+              {c.past_visits.map((v) => <li key={v.id} className="px-1 text-xs text-gray-600 dark:text-life-200">{shortDay(v.day)}: {v.title} ({kindWord(v.kind).toLowerCase()}{v.driver ? `, ${v.driver} drove` : ''})</li>)}
+            </ul>
+          </details>
+        )}
+      </Section>
+
+      <Section title="Medicines" label="Medicines">
+        {c.medicines.length === 0 && <Empty>No medicines yet. They are kept in the Medicines list, under {c.name}.</Empty>}
+        <ul className="space-y-2">
+          {c.medicines.map((m) => (
+            <li key={m.id} className={`${cardClass} space-y-0.5`} data-medicine={m.name}>
+              <p className="font-medium text-gray-800 dark:text-life-50">{m.name}{m.dose ? `, ${m.dose}` : ''}</p>
+              {m.when_taken && <p className="text-xs text-gray-600 dark:text-life-200">{m.when_taken}</p>}
+              {m.left !== null && <p className="text-xs text-gray-600 dark:text-life-200">{m.left} left{m.refill_soon ? ', time to ask for a refill' : ''}</p>}
+            </li>
+          ))}
+        </ul>
+        {mine && <Link to={`/medicines?member=${c.member_id}`} className="inline-flex min-h-[44px] items-center text-sm text-life-600 underline dark:text-life-200" data-medicines-link>Add or change medicines for {c.name}</Link>}
+        {!mine && <Link to="/medicines" className="inline-flex min-h-[44px] items-center text-sm text-life-600 underline dark:text-life-200">Open the Medicines list</Link>}
+      </Section>
+
+      <Section title="Contacts" label="Contacts" add={mine ? () => setModal({ contact: null }) : null} addText="+ Add a contact">
+        {c.contacts.length === 0 && <Empty>No contacts yet: the doctor, the pharmacy, a neighbor.</Empty>}
+        <ul className="space-y-2">
+          {c.contacts.map((k) => (
+            <li key={k.id} className={`${cardClass} space-y-0.5`} data-contact={k.name}>
+              <p className="font-medium text-gray-800 dark:text-life-50">{k.name}{k.role ? <span className="font-normal text-gray-600 dark:text-life-200"> · {k.role}</span> : null}</p>
+              {k.phone && <a href={tel(k.phone)} className="inline-flex min-h-[44px] items-center text-sm text-life-600 underline dark:text-life-200">{k.phone}</a>}
+              {k.note && <p className="whitespace-pre-wrap break-words text-xs text-gray-600 dark:text-life-200">{k.note}</p>}
+              {mine && <div><button type="button" onClick={() => setModal({ contact: k })} className={smallButton} aria-label={`Change ${k.name}`}>Change</button></div>}
+            </li>
+          ))}
+        </ul>
+      </Section>
+
+      <Section title="Papers" label="Papers" add={mine ? () => setModal({ paper: null }) : null} addText="+ Add a paper">
+        <p className="text-xs text-gray-600 dark:text-life-200" data-papers-rule>Papers are kept by name and date only. Do not type the numbers on them. Say where the paper is kept.</p>
+        {c.papers.length === 0 && <Empty>No papers yet: the will, a power of attorney, an insurance card.</Empty>}
+        <ul className="space-y-2">
+          {c.papers.map((p) => (
+            <li key={p.id} className={`${cardClass} space-y-0.5`} data-paper={p.name}>
+              <p className="font-medium text-gray-800 dark:text-life-50">{p.name}{p.held_on ? <span className="font-normal text-gray-600 dark:text-life-200"> · {dayText(p.held_on)}</span> : null}</p>
+              {p.where_kept && <p className="text-xs text-gray-600 dark:text-life-200">Kept: {p.where_kept}</p>}
+              {p.note && <p className="whitespace-pre-wrap break-words text-xs text-gray-600 dark:text-life-200">{p.note}</p>}
+              {mine && <div><button type="button" onClick={() => setModal({ paper: p })} className={smallButton} aria-label={`Change ${p.name}`}>Change</button></div>}
+            </li>
+          ))}
+        </ul>
+      </Section>
+
+      <CareLog c={c} onChange={setC} />
+
+      {mine && (
+        <Section title="Share" label="Share">
+          {c.people_list.length === 0 ? <Empty>There is no one else in this Life Is to share with.</Empty> : (
+            <>
+              <p className="text-xs text-gray-600 dark:text-life-200">Someone you share with can look at everything here, including their medicines, and add to the care log. They cannot change anything else. There is no link to send.</p>
+              <div className="space-y-0.5" data-care-share>
+                {c.people_list.map((p) => (
+                  <label key={p.id} className={pickClass}>
+                    <input type="checkbox" checked={c.people.includes(p.id)} onChange={(e) => share(p.id, e.target.checked)} className="h-5 w-5 flex-none accent-life-600" />
+                    {p.name}
+                  </label>
+                ))}
+              </div>
+            </>
+          )}
+        </Section>
+      )}
+
+      {modal?.person && <Modal title={`Change details for ${c.name}`} onClose={() => setModal(null)}><PersonForm person={c} onDone={done} onGone={() => navigate('/care')} /></Modal>}
+      {modal && 'visit' in modal && <Modal title={modal.visit ? modal.visit.title : 'An appointment or a ride'} onClose={() => setModal(null)}><VisitForm care={c} visit={modal.visit} onDone={done} /></Modal>}
+      {modal && 'contact' in modal && <Modal title={modal.contact ? modal.contact.name : 'A contact'} onClose={() => setModal(null)}><ContactForm care={c} contact={modal.contact} onDone={done} /></Modal>}
+      {modal && 'paper' in modal && <Modal title={modal.paper ? modal.paper.name : 'A paper'} onClose={() => setModal(null)}><PaperForm care={c} paper={modal.paper} onDone={done} /></Modal>}
+    </div>
+  );
+
+}
+
+function Section({ title, label, add, addText, children }) {
+  return (
+    <section className="space-y-2" aria-label={label} data-care-part={label}>
+      <div className="flex flex-wrap items-center gap-2">
+        <h2 className="mr-auto font-semibold text-life-800 dark:text-life-50">{title}</h2>
+        {add && <button type="button" onClick={add} className={smallButton}>{addText}</button>}
+      </div>
+      {children}
+    </section>
+  );
+}
+const Empty = ({ children }) => <p className={`${cardClass} text-sm text-gray-600 dark:text-life-100`}>{children}</p>;
+
+function VisitForm({ care, visit, onDone }) {
+  const [kind, setKind] = useState(visit?.kind ?? 'appointment');
+  const [title, setTitle] = useState(visit?.title ?? '');
+  const [day, setDay] = useState(visit?.day ?? today());
+  const [time, setTime] = useState(visit?.time ?? '');
+  const [place, setPlace] = useState(visit?.place ?? '');
+  const [driver, setDriver] = useState(visit?.driver ?? '');
+  const [note, setNote] = useState(visit?.note ?? '');
+  const [sure, setSure] = useState(false);
+  const [error, run] = useSaver(onDone);
+  const save = (e) => {
+    e.preventDefault();
+    const body = { kind, title, day, time: time || null, place: place.trim() || null, driver: driver.trim() || null, note: note.trim() || null };
+    run(() => (visit ? axios.put(`/api/care/${care.id}/visits/${visit.id}`, body) : axios.post(`/api/care/${care.id}/visits`, body)), "Couldn't save");
+  };
+  const remove = () => run(() => axios.delete(`/api/care/${care.id}/visits/${visit.id}`), "Couldn't remove it");
+  return (
+    <form onSubmit={save} className="space-y-4">
+      <div className="flex gap-2" role="group" aria-label="What kind">
+        {[['appointment', 'Appointment'], ['ride', 'Ride']].map(([k, label]) => (
+          <button key={k} type="button" aria-pressed={kind === k} onClick={() => setKind(k)}
+            className={`min-h-[44px] rounded-full px-4 text-sm ${kind === k ? 'bg-life-600 text-white' : 'bg-card text-life-700 ring-1 ring-life-100 dark:bg-life-800 dark:text-life-100 dark:ring-life-700'}`}>{label}</button>
+        ))}
+      </div>
+      <Field label="What is it"><input value={title} onChange={(e) => setTitle(e.target.value)} placeholder={kind === 'ride' ? 'Ride to the pharmacy' : 'Heart clinic'} aria-label="What it is" className={control} /></Field>
+      <div className="flex gap-2">
+        <Field label="Day"><input type="date" value={day} onChange={(e) => setDay(e.target.value)} aria-label="Day" className={control} /></Field>
+        <Field label="Time (if any)"><input type="time" value={time} onChange={(e) => setTime(e.target.value)} aria-label="Time" className={control} /></Field>
+      </div>
+      <Field label="Who is driving (if you like)"><input value={driver} onChange={(e) => setDriver(e.target.value)} aria-label="Who is driving" className={control} /></Field>
+      <Field label="Where (if you like)"><input value={place} onChange={(e) => setPlace(e.target.value)} aria-label="Where" className={control} /></Field>
+      <Field label="Notes (if you like)"><textarea value={note} onChange={(e) => setNote(e.target.value)} rows={2} aria-label="Notes" className={`${inputClass} min-h-[44px]`} /></Field>
+      <Errors text={error} />
+      <div className="flex flex-wrap items-center gap-2">
+        {visit && !sure && <button type="button" onClick={() => setSure(true)} className="min-h-[44px] px-3 text-sm text-red-700 hover:underline dark:text-red-300">Delete this</button>}
+        {visit && sure && <button type="button" onClick={remove} className="min-h-[44px] rounded-xl bg-red-600 px-4 text-sm font-semibold text-white">Yes, delete it</button>}
+        <button type="submit" className={`${buttonClass} ml-auto min-h-[44px]`}>Save</button>
+      </div>
+    </form>
+  );
+}
+
+function ContactForm({ care, contact, onDone }) {
+  const [name, setName] = useState(contact?.name ?? '');
+  const [role, setRole] = useState(contact?.role ?? '');
+  const [phone, setPhone] = useState(contact?.phone ?? '');
+  const [note, setNote] = useState(contact?.note ?? '');
+  const [sure, setSure] = useState(false);
+  const [error, run] = useSaver(onDone);
+  const save = (e) => {
+    e.preventDefault();
+    const body = { name, role: role.trim() || null, phone: phone.trim() || null, note: note.trim() || null };
+    run(() => (contact ? axios.put(`/api/care/${care.id}/contacts/${contact.id}`, body) : axios.post(`/api/care/${care.id}/contacts`, body)), "Couldn't save");
+  };
+  const remove = () => run(() => axios.delete(`/api/care/${care.id}/contacts/${contact.id}`), "Couldn't remove it");
+  return (
+    <form onSubmit={save} className="space-y-4">
+      <Field label="Name"><input value={name} onChange={(e) => setName(e.target.value)} aria-label="Contact name" className={control} /></Field>
+      <Field label="Who they are (the doctor, a neighbor)"><input value={role} onChange={(e) => setRole(e.target.value)} aria-label="Who they are" className={control} /></Field>
+      <Field label="Phone"><input type="tel" value={phone} onChange={(e) => setPhone(e.target.value)} aria-label="Phone" className={control} /></Field>
+      <Field label="Notes (if you like)"><textarea value={note} onChange={(e) => setNote(e.target.value)} rows={2} aria-label="Notes" className={`${inputClass} min-h-[44px]`} /></Field>
+      <Errors text={error} />
+      <div className="flex flex-wrap items-center gap-2">
+        {contact && !sure && <button type="button" onClick={() => setSure(true)} className="min-h-[44px] px-3 text-sm text-red-700 hover:underline dark:text-red-300">Delete this contact</button>}
+        {contact && sure && <button type="button" onClick={remove} className="min-h-[44px] rounded-xl bg-red-600 px-4 text-sm font-semibold text-white">Yes, delete it</button>}
+        <button type="submit" className={`${buttonClass} ml-auto min-h-[44px]`}>Save</button>
+      </div>
+    </form>
+  );
+}
+
+function PaperForm({ care, paper, onDone }) {
+  const [name, setName] = useState(paper?.name ?? '');
+  const [heldOn, setHeldOn] = useState(paper?.held_on ?? '');
+  const [where, setWhere] = useState(paper?.where_kept ?? '');
+  const [note, setNote] = useState(paper?.note ?? '');
+  const [sure, setSure] = useState(false);
+  const [error, run] = useSaver(onDone);
+  const save = (e) => {
+    e.preventDefault();
+    const body = { name, held_on: heldOn || null, where_kept: where.trim() || null, note: note.trim() || null };
+    run(() => (paper ? axios.put(`/api/care/${care.id}/papers/${paper.id}`, body) : axios.post(`/api/care/${care.id}/papers`, body)), "Couldn't save");
+  };
+  const remove = () => run(() => axios.delete(`/api/care/${care.id}/papers/${paper.id}`), "Couldn't remove it");
+  return (
+    <form onSubmit={save} className="space-y-4">
+      <p className="text-xs text-gray-600 dark:text-life-200">A paper is kept by name and date only. Do not type the numbers on it (account, policy, ID or Social Security numbers).</p>
+      <Field label="Name of the paper"><input value={name} onChange={(e) => setName(e.target.value)} placeholder="Power of attorney" aria-label="Name of the paper" className={control} /></Field>
+      <Field label="Its date (if you like)"><input type="date" value={heldOn} onChange={(e) => setHeldOn(e.target.value)} aria-label="Its date" className={control} /></Field>
+      <Field label="Where it is kept (if you like)"><input value={where} onChange={(e) => setWhere(e.target.value)} aria-label="Where it is kept" className={control} /></Field>
+      <Field label="Notes (if you like)"><textarea value={note} onChange={(e) => setNote(e.target.value)} rows={2} aria-label="Notes" className={`${inputClass} min-h-[44px]`} /></Field>
+      <Errors text={error} />
+      <div className="flex flex-wrap items-center gap-2">
+        {paper && !sure && <button type="button" onClick={() => setSure(true)} className="min-h-[44px] px-3 text-sm text-red-700 hover:underline dark:text-red-300">Delete this paper</button>}
+        {paper && sure && <button type="button" onClick={remove} className="min-h-[44px] rounded-xl bg-red-600 px-4 text-sm font-semibold text-white">Yes, delete it</button>}
+        <button type="submit" className={`${buttonClass} ml-auto min-h-[44px]`}>Save</button>
+      </div>
+    </form>
+  );
+}
+
+function CareLog({ c, onChange }) {
+  const [words, setWords] = useState('');
+  const [error, setError] = useState('');
+  const add = async (e) => {
+    e.preventDefault();
+    setError('');
+    try { onChange((await axios.post(`/api/care/${c.id}/notes`, { words })).data); setWords(''); } catch (err) { setError(errorMessage(err, "Couldn't keep the note")); }
+  };
+  const remove = async (n) => {
+    setError('');
+    try { onChange((await axios.delete(`/api/care/${c.id}/notes/${n.id}`)).data); } catch (err) { setError(errorMessage(err, "Couldn't take it away")); }
+  };
+  return (
+    <Section title="Care log" label="Care log">
+      <form onSubmit={add} className={`${cardClass} space-y-2`}>
+        <label className="block space-y-1">
+          <span className="block text-xs font-medium text-gray-600 dark:text-life-200">A short note for today</span>
+          <textarea value={words} onChange={(e) => setWords(e.target.value)} rows={2} maxLength={600} aria-label="A short note for today" className={`${inputClass} min-h-[44px]`} />
+        </label>
+        <Errors text={error} />
+        <button type="submit" disabled={!words.trim()} className={`${buttonClass} min-h-[44px]`}>Add to the log</button>
+      </form>
+      {c.log.length === 0 && <Empty>No notes yet. A line a day is plenty: how they were, who called, what changed.</Empty>}
+      <ul className="space-y-2">
+        {c.log.map((n) => (
+          <li key={n.id} className={`${cardClass} space-y-0.5`} data-note>
+            <p className="text-xs text-gray-600 dark:text-life-200">{shortDay(n.day)}{n.by ? ` · ${n.by}` : ''}</p>
+            <p className="whitespace-pre-wrap break-words text-sm text-gray-800 dark:text-life-50">{n.words}</p>
+            {(c.mine || n.mine) && <button type="button" onClick={() => remove(n)} className={smallButton} aria-label={`Take away the note from ${shortDay(n.day)}`}>Take away</button>}
+          </li>
+        ))}
+      </ul>
+    </Section>
+  );
+}
+
+// ---------- the care sheet: one page, from this device, chosen each time ----------
+
+const SHEET_RULES = `
+@media print {
+  @page { size: letter; margin: 0.5in; }
+  .care-sheet { color: #000 !important; background: #fff !important; box-shadow: none !important; border-radius: 0 !important; font-size: 9.5pt; line-height: 1.3; padding: 0 !important; }
+  .care-sheet h3 { break-after: avoid; page-break-after: avoid; }
+  .care-sheet li { break-inside: avoid; page-break-inside: avoid; }
+}`;
+
+export function CareSheetPage() {
+  const { id } = useParams();
+  const [c, setC] = useState(null);
+  // What goes on the sheet is chosen each time: nothing is remembered from the last one.
+  const [on, setOn] = useState({ emergency: true, medicines: true, contacts: true, routines: true });
+  useEffect(() => { axios.get(`/api/care/${id}`).then(({ data }) => setC(data)).catch(() => setC(false)); }, [id]);
+  if (c === null) return null;
+  if (c === false) return <p className="text-sm text-gray-600 dark:text-life-200">That person isn't here. <Link to="/care" className="underline">Back to Caring for</Link></p>;
+  const parts = [['emergency', 'What to do in an emergency'], ['medicines', 'Medicines'], ['contacts', 'Contacts'], ['routines', 'Routines']];
+  const nothing = !Object.values(on).some(Boolean);
+  const made = new Date().toLocaleDateString(undefined, { month: 'long', day: 'numeric', year: 'numeric' });
+  return (
+    <div className="space-y-4">
+      <style>{SHEET_RULES}</style>
+      <div className="space-y-3 print:hidden">
+        <Link to={`/care/${c.id}`} className="inline-flex min-h-[44px] items-center text-sm text-life-600 hover:underline dark:text-life-200">← {c.name}</Link>
+        <h1 className="text-xl font-semibold text-life-800 dark:text-life-50">Care sheet for {c.name}</h1>
+        <p className="text-sm text-gray-600 dark:text-life-100">One page, made here on this device from what you keep. It goes nowhere unless you print it or save it. There is no link to share. Choose what goes on it this time.</p>
+        <section className={`${cardClass} space-y-2`} aria-label="What goes on the sheet" data-sheet-choices>
+          {parts.map(([key, label]) => (
+            <label key={key} className={pickClass}>
+              <input type="checkbox" checked={on[key]} onChange={(e) => setOn({ ...on, [key]: e.target.checked })} className="h-5 w-5 flex-none accent-life-600" />
+              {label}
+            </label>
+          ))}
+          <PrintStyleChoice />
+          <button type="button" disabled={nothing} onClick={() => window.print()} className={`${buttonClass} min-h-[44px]`}>Print or save as PDF</button>
+        </section>
+      </div>
+      <PrintFrame phrase="Life is in order" title={`Care sheet: ${c.name}`} className="care-sheet space-y-3 rounded-xl bg-card p-4 text-black print:bg-white sm:p-6" aria-label="The care sheet" data-care-sheet>
+        <p className="text-xs text-gray-700">{c.relation ? `${c.relation}. ` : ''}Made {made} from what is kept in Life Is. It holds what was typed, and gives no medical advice.</p>
+        {on.emergency && (
+          <section className="space-y-1 border-t-2 border-gray-800 pt-2" data-sheet-part="emergency">
+            <h3 className="font-semibold">In an emergency</h3>
+            <p className="whitespace-pre-wrap break-words text-sm">{c.emergency || 'Nothing written yet.'}</p>
+          </section>
+        )}
+        {on.medicines && (
+          <section className="space-y-1 border-t-2 border-gray-800 pt-2" data-sheet-part="medicines">
+            <h3 className="font-semibold">Medicines</h3>
+            {c.medicines.length === 0 && <p className="text-sm">None kept.</p>}
+            <ul className="space-y-1">
+              {c.medicines.map((m) => (
+                <li key={m.id} className="break-words text-sm">
+                  <span className="font-semibold">{m.name}</span>{m.dose ? `, ${m.dose}` : ''}{m.when_taken ? `. ${m.when_taken}` : ''}{m.reason ? `. For ${m.reason}` : ''}
+                  {m.prescriber_name ? `. Prescribed by ${m.prescriber_name}${m.prescriber_phone ? ` ${m.prescriber_phone}` : ''}` : ''}
+                  {m.pharmacy_name ? `. Pharmacy: ${m.pharmacy_name}${m.pharmacy_phone ? ` ${m.pharmacy_phone}` : ''}` : ''}.
+                </li>
+              ))}
+            </ul>
+          </section>
+        )}
+        {on.contacts && (
+          <section className="space-y-1 border-t-2 border-gray-800 pt-2" data-sheet-part="contacts">
+            <h3 className="font-semibold">Contacts</h3>
+            {c.contacts.length === 0 && <p className="text-sm">None kept.</p>}
+            <ul className="space-y-1">
+              {c.contacts.map((k) => <li key={k.id} className="break-words text-sm"><span className="font-semibold">{k.name}</span>{k.role ? `, ${k.role}` : ''}{k.phone ? `: ${k.phone}` : ''}{k.note ? `. ${k.note}` : ''}</li>)}
+            </ul>
+          </section>
+        )}
+        {on.routines && (
+          <section className="space-y-1 border-t-2 border-gray-800 pt-2" data-sheet-part="routines">
+            <h3 className="font-semibold">Routines</h3>
+            {c.routines.length === 0 && <p className="text-sm">None kept.</p>}
+            {c.routines.map((r) => (
+              <div key={r.name} className="space-y-0.5">
+                <p className="text-sm font-semibold">{r.name}</p>
+                <ul className="space-y-0.5">
+                  {r.times.map((t) => <li key={t.name} className="break-words text-sm">{t.name}{t.at ? ` (${t.at})` : ''}: {t.steps.join(', ')}</li>)}
+                </ul>
+              </div>
+            ))}
+          </section>
+        )}
+      </PrintFrame>
+    </div>
+  );
+}

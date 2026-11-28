@@ -16,7 +16,7 @@ import {
 const MEANINGS = {
   // What a day on the calendar can hold
   event: Pin, outside: CalendarDays, date: CalendarDays, meal: Utensils, session: Hammer, due: Hourglass, upkeep: Wrench,
-  use_by: Refrigerator, media: Clapperboard, plan: Sparkles,
+  use_by: Refrigerator, media: Clapperboard, plan: Sparkles, care: Users,
   // Other meanings the pages share
   birthday: Cake, bill: Receipt, renewal: Repeat, chore: Wrench, project: Hammer, thing: Package, pet: PawPrint,
   title: Clapperboard, routine: ListChecks, coupon: Ticket, done: Check,
