@@ -4,11 +4,11 @@ blurb: Camping, fishing and hunting trips that come back every year, each starte
 ---
 # Outdoor trips
 
-An outdoor trip is a plan that comes back each year. You turn on the parts you need: **camping**, **fishing**, **hunting**. Each year starts from last year's: the bring list, the menu, the seasons and your notes. Past years stay to look back on.
+An outdoor trip is a plan that comes back each year. You turn on the parts you need: **camping**, **fishing**, **hunting**. Each year opens as a plan page, with the parts its trip uses: the bring list, the camp menu as **Food**, the site booking under **When and where**, **Seasons and licenses**, the **Harvest log** and **After the trip**. Each year starts from last year's: the bring list, the menu, the seasons and your notes. Past years stay to look back on. See [Plans and projects](plans.html).
 
 Places are only words you type. Nothing is looked up on a map or sent anywhere.
 
-Trips are in the **on track** section, on the **Plans** tab. Choose the **Trips** chip at the top.
+Trips are in the **on track** section, on the **Plans** tab. Choose **Trips** at the top to list them and to turn camping, fishing and hunting on or off. A fishing trip's plan links to its catch log.
 
 ## Start a trip
 
@@ -29,7 +29,7 @@ When the year is over, choose **Start next year's trip**. It starts from this ye
 
 ## Camping
 
-- **Campsite booking.** Type the campground, the site, your confirmation number, and check-in and check-out days. Check-in and check-out show on the calendar. Next year remembers the campground and site, not the confirmation number.
+- **Campsite booking** (under **When and where**). Type the campground, the site, your confirmation number, and check-in and check-out days. Check-in and check-out show on the calendar. Next year remembers the campground and site, not the confirmation number.
 - **Camp menu.** Put recipes on the days and meals they are eaten. Then choose **Put the menu on the grocery list**. It fills the list, less what the pantry has. Life Is also checks that you have a cooler and a stove among your things, and tells you if a recipe needs more equipment than you have.
 
 ## Fishing

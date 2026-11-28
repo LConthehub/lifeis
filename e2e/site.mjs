@@ -72,7 +72,7 @@ await page.screenshot({ path: path.join(shots, 'site-home-1280.png'), fullPage: 
 
 // The setup builder.
 await page.setViewportSize({ width: 1100, height: 900 });
-await page.goto(at('docs/install.html')); await page.waitForTimeout(400);
+await page.goto(at('docs/getting-started.html')); await page.waitForTimeout(400);
 const file = () => page.locator('#compose').inputValue();
 let y = await file();
 check('it starts with the simplest setup', y.includes('"127.0.0.1:8020:8008"') && y.includes('lifeis_data:/data') && y.includes('volumes:\n  lifeis_data:\n  lifeis_keys:') && !y.includes('caddy'));
@@ -167,7 +167,7 @@ check('when the browser refuses, the text is selected and the button says to pre
 await page.evaluate(() => { window.__refuse = false; });
 
 // 3. The setup page: the file and the commands.
-await page.goto(at('docs/install.html')); await page.waitForTimeout(400);
+await page.goto(at('docs/getting-started.html')); await page.waitForTimeout(400);
 const composeButton = page.locator('#copy-compose');
 got = await pressed(composeButton);
 check('the setup file copies exactly as shown', got.copied === (await file()) && got.copied.includes('image: ghcr.io/') && got.label === 'Copied', got.label);
@@ -192,7 +192,7 @@ check('on a phone the setup page is no wider than the screen, and its buttons ar
 
 // 4. With JavaScript off, the file is still there to read and select, and there is no button that does nothing.
 const plain = await (await browser.newContext({ javaScriptEnabled: false, viewport: { width: 390, height: 844 } })).newPage();
-await plain.goto(at('docs/install.html'));
+await plain.goto(at('docs/getting-started.html'));
 check('without JavaScript the file can be read and there is no dead Copy button', (await plain.locator('#compose').inputValue()).includes('image: ghcr.io/') && !(await plain.locator('#copy-compose').isVisible()) && (await plain.locator('button.copy:visible').count()) === 0);
 await browser.close();
 console.log(results.join('\n'));

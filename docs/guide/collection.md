@@ -49,6 +49,10 @@ Nothing in a list is looked up or sent anywhere.
 
 Life Is does not read books itself. It keeps track of them and opens them where they live.
 
+## Your copies among your things
+
+Printed books, discs, records and cartridges you own are things too. On the **Things** page, the **Collection** chip lists them as rows, with format, place and worth, and counts them in the totals. See [Your home](home.html#your-collection-among-your-things).
+
 ## Lists
 
 The **Lists** tab holds lists of titles. A list can mix films, shows, music, books and games, in the order you choose (choose **Change order**, use the up and down buttons, then **Done**). Everyone has two lists that stay: **To watch, read or hear** and **Wanted**. Wanted is every title you marked as wanted. You can make more lists, such as "Rainy day" or "Gift ideas".

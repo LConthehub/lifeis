@@ -1,6 +1,6 @@
 ---
 title: On your phone
-blurb: The app, what is free, the trial, and reaching a Life Is you run at home.
+blurb: The app, what it costs, the free trial, and reaching a Life Is you run at home.
 ---
 # On your phone
 
@@ -16,21 +16,42 @@ When the app first opens it offers three things:
 
 You can change your mind later. Nothing held in either place is touched.
 
-## What is free
+## What it costs
+
+A Life Is you run yourself, in a browser, is free, with every part included. There is nothing to unlock.
+
+The phone app has a free trial, then one payment:
 
 | | |
 |---|---|
 | **Free for good** | The kitchen (recipes, the week, groceries, the pantry), backups, and connecting the app to a Life Is you run |
 | **Free to try for 7 days** | Everything else kept on the phone |
-| **One payment of $14.99** | Unlocks everything else, for good. No subscription |
+| **Unlock Life Is: $14.99, once** | Unlocks everything else on that phone, for good. It is bought through Google Play. No subscription |
+| **Add the Windows version: $5 more, once** | Adds Life Is on one Windows PC |
 
-The 7 days start when you first add something outside the kitchen. That includes the house manual, home lab, shopping, cooking, keys and recalls.
+There is no account with us. Life Is sends nothing about you when you pay: Google Play handles the payment, under its own terms.
 
-**When the trial ends, nothing is hidden or deleted.** Everything outside the kitchen, those six included, becomes read-only until you unlock: you can still see everything, make a backup and download all of your data.
+The 7 days start when you first add something outside the kitchen. That includes the house manual, home lab, shopping, cooking, keys, recalls and medicines.
+
+**When the trial ends, nothing is hidden or deleted.** Everything outside the kitchen, those included, becomes read-only until you unlock: you can still see everything, make a backup and download all of your data. Checking a routine off, and checking a medicine as taken, stay free.
+
+### Unlock the phone
+
+Open **Settings**, then **Your data**, and find **Unlocking Life Is**. Choose **Unlock Life Is** and finish the purchase in Google Play. It unlocks that phone only. If you bought it before, on this phone or another, choose **Restore my purchase**. Life Is checks with Google Play from time to time, so a refunded purchase locks the app again at the next check.
+
+### Add the Windows version
+
+The Windows version of Life Is unlocks only with a code from your phone. Nothing is sent to us.
+
+1. On the PC, open Life Is. It shows a **PC number**.
+2. On your phone, in **Settings**, **Your data**, **Unlocking Life Is**, choose **Add the Windows version**. Type the PC number and choose **Show the code**.
+3. Type that code on the PC, in **Code from your phone**, and choose **Unlock with this code**.
+
+The code works only for that PC number.
 
 ## Reaching a Life Is at home
 
-A Life Is on your home computer answers only that computer unless you say otherwise ([Install](install.html) shows how). Two good ways to reach it from your phone:
+A Life Is on your home computer answers only that computer unless you say otherwise ([Get started](getting-started.html#run-it-on-your-own-computer) shows how). Two good ways to reach it from your phone:
 
 - **On your home network.** Let it answer other devices on your network, and open it at your computer's address while you are at home.
 - **From anywhere, privately.** A private network such as Tailscale joins your phone and your computer so the phone can reach it wherever you are, without opening it to the internet.

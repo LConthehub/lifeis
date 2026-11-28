@@ -4,23 +4,25 @@ blurb: Holidays that come back every year, planned from last year's: the dinner 
 ---
 # Holidays
 
-A holiday is a plan that comes back each year. Each year gets its own copy, started from last year's, so you do not begin from nothing. Life Is suggests no holidays. You add the ones you keep.
+A holiday is a plan that comes back each year. Each year gets its own copy, started from last year's, so you do not begin from nothing. Each year opens as a plan page, with the parts it has checked: the day, the countdown, guests, cards, gifts, decorations, budget and How it went. See [Plans and projects](plans.html). Life Is suggests no holidays. You add the ones you keep.
 
-Holidays are in the **on track** section, on the **Plans** tab. Choose the **Holidays** chip at the top.
+Holidays are in the **on track** section, on the **Plans** tab. Choose **Holidays** at the top.
 
 ## Add a holiday
 
 1. Choose **+ Add a holiday** and give it a name, such as Thanksgiving.
-2. Under **Its day**, pick the rule:
+2. Under **Its day**, pick the rule (the same choice is under **Every year** on any plan):
    - **A weekday of a month**, such as the fourth Thursday of November. Choose which (first to fourth, or last), the weekday and the month.
    - **The same date every year**, such as July 4. Choose the month and the day.
+   - **A weekday on or after a date**, such as the first Tuesday on or after November 2. Choose the weekday, the month and the day.
+   - **A date on another calendar** (Chinese, Hebrew or Islamic). Choose the calendar, then a month and day by that calendar's own month names. Life Is works out the day with no lookup. If it falls on a different day where you live, move it on that year's plan.
    - **I'll set it each year.** For a day that moves with no rule, such as a family reunion whose day the family picks each year. You type this year's day now, and Life Is asks for next year's day when this year is finished.
-3. Say **Start planning this many weeks ahead**. It starts at 6. During those weeks the holiday shows on your front page, with what to do next.
+3. For every rule except the last, **Comes back** says how often: every year, or every 2 to 10 years, counted from the first year. Then say **Start planning this many weeks ahead**. It starts at 6. During those weeks the holiday shows on your front page, with what to do next.
 4. Press **Add it**.
 
 ### From a date you already have
 
-If you keep a birthday, an anniversary or another yearly date on the calendar, the Holidays page offers **Make a holiday** beside it. It becomes a holiday with the same date every year. The date stays on the calendar.
+If you keep a birthday, an anniversary or another yearly date on the calendar, the Holidays page offers **Make a holiday** beside it. It becomes a holiday with the same date every year. The date stays on the calendar. On the Plans list, the same date also opens as a plan you can start from a birthday or a gathering.
 
 ## Plan a year
 
@@ -51,7 +53,11 @@ To add a step of your own, such as "Make the gravy", pick when: the night before
 
 ## The menu
 
-Add recipes from your kitchen to the menu. The full plan, with its checklist and photos, is a link away. See [Plans and projects](plans.html).
+Add recipes from your kitchen to the menu, as on any plan: **Food** says when it is served, and anything bought or brought, like a pie Aunt Dot brings, is a line with who brings it. The full plan, with its checklist and photos, is a link away. See [Plans and projects](plans.html).
+
+## Traditions, and when and where
+
+Check **Traditions** under **Parts** to keep the things you always do, such as "Grandpa carves". Next year starts with the same lines, unchecked. Check **When and where** for a time and a place in your own words. See [Plans and projects](plans.html).
 
 ## Who came, and cards
 

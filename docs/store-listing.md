@@ -11,7 +11,7 @@ are written once and reviewed before anything goes live.
 - **Website:** https://lifeis.living  **Privacy policy:** https://lifeis.living/privacy (both live).
 - **Contact email:** `hello@lifeis.living`, once that address is created in iCloud. Google shows it publicly.
 - **Publisher name.** A personal account shows the account holder's legal name.
-- **The app ID** is `living.lifeis.home`. It can never change after the first upload.
+- **The app ID** is `living.lifeis.app`. It can never change after the first upload.
 
 ## Title (30 characters at most)
 
@@ -37,7 +37,7 @@ are written once and reviewed before anything goes live.
     • The week's meals, a grocery list built from them, and your pantry.
     • Everything you own, in kinds you define yourself: cast iron with its maker and care notes, fabric by the yard, tools, books, films. Say where each thing lives, by room, shelf and bin.
     • Projects: what each one uses, the time you spend on it, and what it costs against what you planned.
-    • Plans that become memories: a vacation or a single afternoon, with its food, its things and its photos, to look back on.
+    • Plans that become memories: a vacation, a holiday dinner or a single afternoon, with its food, guests, things and photos, to look back on. Holidays and trips come back each year, started from last year's.
     • Spending: an amount for each kind of spending each month, and what is left.
     • A calendar that pulls the meals, plans and projects together.
 
@@ -52,12 +52,13 @@ are written once and reviewed before anything goes live.
 
     • The kitchen (recipes, the week, groceries, pantry, prices) and backups are free, for good.
     • Everything else is free to try for 7 days.
-    • One payment unlocks all of it. No subscription, no per-category charges, no limits on how much you keep.
+    • Unlock Life Is is one payment of $14.99, through Google Play, for that phone. No subscription, no per-category charges, no limits on how much you keep.
+    • $5 more, once, adds the Windows version. No account with us.
     • If you don't unlock, nothing you entered is hidden or deleted. You can still read it and back it up.
 
     RUN YOUR OWN
 
-    Life Is is also free software you can run on your own computer for the whole household. The app can connect to it, at no charge, so everyone at home shares what they choose to share.
+    Life Is is also free software you can run on your own computer for the whole household. A Life Is you run is free. The app can connect to it, at no charge, so everyone at home shares what they choose to share.
 
 ## Category and tags
 
@@ -99,7 +100,7 @@ Adults (18 and over). Not designed for children.
 ## Before the first upload
 
 - [ ] Run the app on a real Android device and fix what breaks
-- [ ] Build the purchase step and test it with Google's test accounts
+- [ ] Build the purchase steps (Unlock Life Is, and Add the Windows version) and test them with Google's test accounts
 - [ ] Camera permission for the barcode scanner, checked on a device
 - [x] Replace the placeholder icon and splash screen in the Android project
 - [ ] Add the camera permission to the Android app (the manifest has only internet and notifications, so the barcode scanner cannot open the camera)

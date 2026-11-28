@@ -20,13 +20,14 @@
 <div class="layout">
 <nav class="menu" aria-label="Guides">
   <a href="getting-started.html">Get started</a>
-  <a href="install.html">Install with Docker</a>
   <a href="home.html">Your home</a>
   <a href="upkeep.html">Upkeep</a>
   <a href="licenses.html">Licenses and recalls</a>
+  <a href="garden.html">The garden</a>
   <a href="kitchen.html">The kitchen</a>
   <a href="money.html">Money and budget</a>
   <a href="routines.html">Routines and the chore chart</a>
+  <a href="care.html">Medicines and care</a>
   <a href="plans.html">Plans and projects</a>
   <a href="holidays.html">Holidays</a>
   <a href="trips.html">Outdoor trips</a>
@@ -52,7 +53,7 @@
 <h2 id="get-a-setup-token">Get a setup token</h2>
 <ol><li>Sign in at <a href="https://bridge.simplefin.org/">the SimpleFIN Bridge</a> and connect your bank there.</li><li>Make a <strong>setup token</strong> for Life Is. It is one long run of letters and numbers.</li><li>Keep that page open. A token works once, so if anything goes wrong, make a new one.</li></ol>
 <h2 id="connect">Connect</h2>
-<ol><li>In <strong>Settings</strong>, open <strong>Connections</strong>, then <strong>Bank accounts (SimpleFIN)</strong>.</li><li>Read what it sends, then press <strong>Turn on</strong>.</li><li>Paste the setup token and press <strong>Connect</strong>.</li></ol>
+<ol><li>In <strong>Settings</strong>, open <strong>Connections</strong>, then <strong>Bank accounts (SimpleFIN)</strong>.</li><li>Read what it sends, then check <strong>Turn on bank reading</strong>.</li><li>Paste the setup token and press <strong>Connect</strong>.</li></ol>
 <p>If SimpleFIN does not accept the token, Life Is says so and keeps nothing. That means the token was used already, or it is wrong. Make a new one and try again.</p>
 <p>Life Is refuses any token that is not an https address, or that points at your own computer or network.</p>
 <h2 id="choose-accounts">Choose accounts</h2>
@@ -60,7 +61,9 @@
 <p>Life Is does not convert money. Amounts are brought in as the bank writes them, so choose accounts in the currency you use here.</p>
 <h2 id="read">Read</h2>
 <p>Choose the day to read from. It starts at 30 days back, and it can go back 90 days at most. Press <strong>Read now</strong>.</p>
-<ul><li>Money you <strong>spent</strong> that has settled becomes a spending entry, labeled with the payee or description, on the day it posted.</li><li>Money <strong>coming in</strong>, and anything still <strong>pending</strong>, is left out.</li><li>A transaction is never brought in twice, even if you read the same days again.</li><li>If it looks like something you already wrote down by hand, or brought in from a statement file (the same day, the same amount and the same words), it is skipped as already there.</li></ul>
+<p>Nothing becomes spending yet. <strong>Read now</strong> shows what SimpleFIN found, and you look it over first:</p>
+<ul><li>Money you <strong>spent</strong> that has settled is listed as a line with its date, its name, its amount and the category it would go in. Each line has a check box. Check the ones to bring in, and change a category if you like.</li><li>Money <strong>coming in</strong>, and anything still <strong>pending</strong>, is left out. The page says how many.</li><li>A transaction is never brought in twice, even if you read the same days again.</li><li>If it looks like something you already wrote down by hand, or brought in from a statement file (the same day, the same amount and the same words), it is listed under <strong>Already in Life Is</strong> and not brought in again.</li></ul>
+<p>Then press <strong>Add</strong> with the count, to bring in what is checked. Press <strong>Leave them all out</strong> to add nothing. Only what you confirm becomes spending, on the day it posted. The statement import looks the same.</p>
 <p>When it finishes, it says how many were added, how many were already there, and how many were left out. If SimpleFIN returned any messages, such as a bank that needs you to sign in again, they are shown as they came.</p>
 <p>Nothing is read on a schedule. SimpleFIN limits how often an account may be read, so Life Is reads only when you ask.</p>
 <h2 id="disconnect">Disconnect</h2>

@@ -35,6 +35,8 @@ A bill stays on its date. Rent paid four days late is still due on the 1st next 
 
 Give a bill its usual amount and Life Is tells you what your bills and renewals come to in a month, with yearly ones spread over the year. A bill that pays itself can be marked so: it becomes a reminder that money is about to leave.
 
+A bill has a **Split** button. It opens a split with the people you share the cost with: see [Money and budget](money.html#splits).
+
 ### In the budget
 
 The budget under **budgeted** reads your bills from here, so there is one list. Add a bill from **Income and bills** and it is added to Upkeep too; open it there to change it or mark it paid. The [Money guide](money.html) covers the rest of the budget.
@@ -46,6 +48,14 @@ A chore is worth points to whoever does it. **Chores this week** counts them for
 People without a sign-in of their own can be added by name alone, under **Chores**. Give them chores, and choose who did one when you mark it done. Set what a point is worth and the board shows what each has earned.
 
 For the fridge, choose **Print a chore chart**. It makes a sheet for this week or next, with each person's chores and a box to check for each day one is due. You pick whose chores go on it, and whether everyone shares a page or each child gets one. Points and what they are worth are on it for you to add up. Routines given to a household member show on it too. See [Routines and the chore chart](routines.html).
+
+## A job the landlord has to do
+
+When you rent, check **This is the landlord's to fix** on a job. It then says **Ask the landlord** in place of Done, and Life Is writes the dated note to send. See [Your home](home.html#renting).
+
+## Just the first step
+
+On a chore, **Just the first step** shows one step alone, in large type, with a 5 minute timer you start. If the chore has written steps, it shows the first. See [Routines](routines.html#just-the-first-step).
 
 ## Sharing a job
 
@@ -60,6 +70,9 @@ You are also told. Each morning, at a time you pick, Life Is works out what need
 - upkeep that is late, due, or coming up in the next few days
 - things running low, and food to use soon
 - birthdays, plans starting, and today's events
+- for an event with a time and **Minutes to get there**, a line like "Dentist at 3:00 pm. Leave by 2:35 pm." You type the minutes. Nothing is looked up
+- checkups coming due, and a medicine about to run out (see [Medicines and care](care.html))
+- a lease ending or a notice day, if you keep a lease (see [Your home](home.html#renting))
 - coupons about to run out, and things lent out for a long time
 - warranties about to end
 

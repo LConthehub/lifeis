@@ -44,6 +44,7 @@ Only the sections you check for that connection, and only what you can see yours
 - **Projects:** your projects.
 - **Lists:** your lists of films, shows, books and music.
 - **Money:** this month's spending. This one carries its own warning on the page.
+- **Jottings:** your own private jottings, to read only. This one carries its own warning on the page too.
 
 ## What it can add
 

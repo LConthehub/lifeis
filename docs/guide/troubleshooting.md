@@ -8,7 +8,7 @@ blurb: When something does not open, scan or arrive.
 
 - **On a computer you run:** is Docker running? Open a terminal in the folder with your `docker-compose.yml` and run `docker compose ps`. Start it with `docker compose up -d`.
 - **After a restart of the computer:** Docker Desktop may need opening before Life Is comes back.
-- **From another device:** a Life Is set to answer "this computer only" will not answer your phone. See [Install](install.html).
+- **From another device:** a Life Is set to answer "this computer only" will not answer your phone. See [Get started](getting-started.html#run-it-on-your-own-computer).
 
 ## I cannot make the first account
 

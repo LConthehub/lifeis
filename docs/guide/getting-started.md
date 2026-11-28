@@ -1,6 +1,6 @@
 ---
 title: Get started
-blurb: Make your account, say what Life Is should look after, and do the three things worth doing on day one.
+blurb: Make your account, say what Life Is should look after, do the things worth doing on day one, and set it up on your phone or your own computer.
 ---
 # Get started
 
@@ -8,11 +8,15 @@ Life Is runs **on your phone**, where the app keeps everything on the phone itse
 
 To see it first, try the [demo](https://demo.lifeis.living): a made-up household you can change freely. It resets every night.
 
+## What it costs
+
+A Life Is you run yourself is free, with every part included. The phone app has a free trial, then one payment to unlock it. See [On your phone](phone.html#what-it-costs) for the whole story.
+
 ## Your first five minutes
 
 1. **Make your account.** On a computer, make the first account on that computer itself, at `http://localhost:8020`. That first account is the admin. Use a password of 12 or more characters and keep it somewhere safe: nobody can reset it for you.
 2. **Say what bugs you most at home.** Pick one: meals, clutter, bills, the calendar, chores, or keeping track of things. Life Is starts there, and the front page opens on that card. You can skip it.
-3. **Say what Life Is should look after.** Check what you want: cooking, the things you keep, projects, films and books, money. The rest stays out of your way. You can change this later in Settings.
+3. **Say what Life Is should look after.** Check what you want: cooking, the things you keep, projects, films and books, money, the garden. The rest stays out of your way. You can change this later in Settings.
 4. **Look at the front page.** It shows the next three days, starting today, and what needs you. A **Start here** card lists three to five small steps, about two minutes each. Each one checks itself off when you do it. Hide the card with **Hide this**.
 
 The pages start with a few made-up examples in the parts you picked. Each says **Example**. Tap **Clear the examples** to take them all away. Anything you added yourself stays.
@@ -25,16 +29,24 @@ If you set up reminders, a short question comes each Monday: what do you want to
 - **Fill one shelf.** Open **in order**, add a place such as "Garage › Tool shelf", choose **Fill this place**, and scan or type what is on it. See [Your home](home.html).
 - **Add one thing that comes round.** In **Upkeep**, tap a common one, like "Change the furnace filter" or your rent. Life Is tells you when it is due. See [Upkeep](upkeep.html).
 
+## Jot it down
+
+At the top of the front page is a line called **Jot it down**. When a stray thought comes, type it and press Enter. That is all. The last three you have not checked off show under the line, and **All your jottings** opens the whole list.
+
+On the **Jottings** page, newest first, each one shows the day you jotted it. You can check one off, choose **Reword**, or choose **Remove**. Checked ones fold away under **Checked off**.
+
+Only you can see your jottings. Nobody else can, not even the person in charge. If you would rather not have the line, choose **Customize** on the front page and uncheck it. Nothing is deleted. On a Life Is you run, a personal key can also add a jotting by voice: see [Siri and Shortcuts](siri.html).
+
 ## Getting around
 
 Life Is reads as a sentence: "Life is" and then a word. There are five words, and each is a part of the app:
 
 | Word | What is in it |
 |---|---|
-| **on track** | The calendar, routines (with measures), plans (with holidays and trips), projects and activities. See [Routines](routines.html), [Plans and projects](plans.html), [Holidays](holidays.html) and [Outdoor trips](trips.html). |
+| **on track** | The calendar, routines (with measures, medicines and the private pages for checkups, a daily check-in and an incident log), caring for a parent, plans (with holidays and trips), projects and activities. See [Routines](routines.html), [Medicines and care](care.html), [Plans and projects](plans.html), [Holidays](holidays.html) and [Outdoor trips](trips.html). |
 | **cooking** | The week, groceries, recipes, the pantry, prices. See [The kitchen](kitchen.html). |
-| **in order** | The House Manual (with the Home lab), upkeep, pets, places and things (with licenses). See [Your home](home.html), [Upkeep](upkeep.html) and [Licenses and recalls](licenses.html). |
-| **budgeted** | Money: this month, income and bills, goals, and the year. See [Money and budget](money.html). |
+| **in order** | The House Manual (with the Home lab), upkeep, pets, places, things (with licenses and renting) and the garden. See [Your home](home.html), [Upkeep](upkeep.html), [Licenses and recalls](licenses.html) and [The garden](garden.html). |
+| **budgeted** | Money: this month, income and bills, goals and savings pots, splits, and the year. See [Money and budget](money.html). |
 | **entertaining** | Your collection of books, films, shows, music and games, your lists, and your connections to servers. See [Films, music and books](collection.html). |
 
 On a computer or a tablet, the word at the top of the page is a drop-down. Tap it to see "Life is ..." with **home** and the five words. Tap the heart and "Life is" to go home.
@@ -43,12 +55,70 @@ On a phone, the same words are in a bar along the bottom of the screen, each wit
 
 Under the top bar, each part has its own tabs, such as Week, Groceries and Recipes under **cooking**. When there are too many to fit, the tabs wrap onto a second line. Settings is at the top right.
 
-Only the parts you chose in step 2 above show up. You can change that in Settings.
+Only the parts you chose in step 3 above show up. You can change that in Settings.
 
 ## Finding things
 
-Press `/` anywhere, or tap the magnifying glass, and type. One search covers recipes, things, places, books, pets, upkeep and plans. Type "kettle" and it says which shelf or box it is on.
+Press `/` anywhere, or tap the magnifying glass, and type. One search covers recipes, things, places, books, pets, upkeep and plans. Type "kettle" and it says which shelf or box it is on. A thing that has pieces is found by the names of its pieces too.
+
+## Printing a page
+
+Four pages print filled in, each on one letter page, from your own information. Choose **Print** on the page, pick a **Print style**, and then the button that names the page:
+
+- **Print the week**, on the calendar: each day with what is on it, dinner and what is due.
+- **Print meals and groceries**, on The week: the week's meals, with the grocery list beside it.
+- **Print morning and evening**, on Routines: the steps as lines with a box to check by hand.
+- **Print today's Don't forget**, on the Don't forget card of the front page: its lines, a box beside each, and blank lines to write more.
+
+If there is too much for one page, the last lines are left off and the page says, for example, "and 4 more". A part with nothing in it is left as blank lines to write on. Pages like the chore chart, the home inventory and the House Manual print the same way.
 
 ## Sharing it with the people you live with
 
 On a computer you run, the admin adds people under **Settings › Account & sign-in**. Each person has their own sign-in and their own things. What is shared is shared by choice: a spending category, an upkeep job given to someone. Children without a sign-in can still be given chores: see [Upkeep](upkeep.html).
+
+## Run it on your own computer
+
+Pick your options, copy one file, start it. This part writes the setup file for you.
+
+Most people need no server. Start on your phone, and move to a server later with a backup file. If you would like Life Is on a computer at home, read on.
+
+Life Is on your own computer is free, with every part included. It runs in Docker, a free program that keeps Life Is and everything it needs in one tidy box.
+
+{{released}}
+
+### Before you start
+
+1. Install **Docker Desktop** (Windows, Mac) or **Docker Engine** (Linux) from docker.com, and open it once.
+2. Make a folder for Life Is, such as `Documents/lifeis`.
+
+### Make your setup file
+
+The whole setup is one file, `docker-compose.yml`: where your records live, and who can open it. Fill in what you want; the file below changes as you type. Nothing you type here is sent anywhere.
+
+{{builder}}
+
+### Start it
+
+{{steps}}
+
+### What the choices mean
+
+**Kept by Docker** is the simplest: Docker looks after two named stores. Never run `docker compose down -v`: the `-v` deletes them.
+
+**In folders you choose** puts your records where you can see them and copy them. Pick one folder for the records and another for the keys. Keep both: one is no use without the other.
+
+**This computer only** is the safest, and the default.
+
+**Other devices on my home network** lets a phone or tablet at home open it, at this computer's address.
+
+**A web address of its own** adds a small web server (Caddy) that gets a certificate by itself, so Life Is opens at `https://` your address from anywhere. The address must already point at this computer, and ports 80 and 443 must reach it. Life Is is then on the public internet, behind your password. The first account is still made on this computer itself.
+
+### Updating
+
+Run these two in the folder with your setup file. Your records stay.
+
+`docker compose pull`
+
+`docker compose up -d`
+
+Life Is saves a copy of its database by itself before each upgrade.

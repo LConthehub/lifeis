@@ -36,9 +36,9 @@ quiet button: See what it does
 heading: What it does
 intro: Five parts, and each finishes the sentence "Life is…". Use one, or all of them. They know about each other: a tool you scan into the garage is the same tool a job needs and a project uses.
 <!-- Cards: word that finishes "Life is" | text -->
-- on track | Everything with a date. One calendar for your dates, the week's meals and what is due. Routines, projects with what they use and the time on them, plans, holidays that come back each year, and camping, fishing and hunting trips.
+- on track | Everything with a date. One calendar for your dates, the week's meals and what is due. Routines, medicines, projects with what they use and the time on them, plans of every kind, holidays and trips that come back each year, and caring for a parent.
 - cooking | Food. Recipes kept exactly as you wrote them, the meals for the week, a grocery list that knows your pantry, and what things cost at each store.
-- in order | Home. Everything you own, room by room, with its receipt, manual and warranty, and a note when you sell it or give it away. Upkeep that comes due: the furnace filter, the oil change, the bills, the chores. Your pets, your licenses and a House Manual to hand a sitter.
+- in order | Home. Everything you own, room by room, with its receipt, manual and warranty, and a note when you sell it or give it away. Upkeep that comes due: the furnace filter, the oil change, the bills, the chores. Your pets, your garden, your licenses and a House Manual to hand a sitter.
 - budgeted | Money. A plan for the month by category, private unless you share it. Your income, your bills, goals and the whole year in one view.
 - entertaining | Media. Books, films, music and games on every format, on the shelf or on your own server. Who has borrowed what, and what you watched or read and when.
 
@@ -65,11 +65,12 @@ intro: Life Is is built so that nobody else holds your household.
 heading: One fair price
 intro: No subscription, and nothing you entered is ever held hostage.
 <!-- Cards: title | big words, then the lines under it -->
-- The phone app | Free to download
+- The phone app | Free to try
   - The kitchen, backups, and connecting to your own server: free for good
-  - Everything else: free for 7 days, then a single payment of $14.99
-  - After the trial, nothing is hidden or deleted
-- On your own computer | Free
+  - Everything else: free for 7 days, then Unlock Life Is, $14.99 once, through Google Play, for that phone
+  - $5 more, once, adds the Windows version
+  - No account with us. After the trial, nothing is hidden or deleted
+- A Life Is you host | Free
   - Run Life Is at home and open it from any browser
   - Every part included
   - Share it with the people you live with, each with their own sign-in

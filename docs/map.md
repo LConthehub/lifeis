@@ -338,7 +338,7 @@ Other files for the phone app:
 - `frontend/capacitor.config.json`: Capacitor, the tool that wraps the pages as an Android app.
 - Android settings, in `frontend/android/app/src/main`:
   - `AndroidManifest.xml`: what the app may do (camera, internet, notifications) and the links it opens.
-  - `java/living/lifeis/home/MainActivity.java`: the one Android code file. It only starts Capacitor.
+  - `java/living/lifeis/app/MainActivity.java`: the one Android code file. It only starts Capacitor.
   - `res/xml/shortcuts.xml`: what long-pressing the app icon offers.
   - `res/xml/carried_backup.xml` and `carried_backup_older.xml`: what the phone's own backup may take (one
     folder, and nothing else).

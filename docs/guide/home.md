@@ -4,7 +4,7 @@ blurb: Places, things, records for your insurer, filling a shelf by scanning, pe
 ---
 # Your home
 
-The **in order** section holds what you own, where it is, what it is for, and where it has been. It also holds the records that go with each thing, your pets, your [licenses](licenses.html) and a House Manual for a sitter. Jobs that come round again are in [Upkeep](upkeep.html). Its tabs are House Manual, Upkeep, Pets, Places and Things. Home lab is a chip at the top of the House Manual, and Licenses is a chip on Things.
+The **in order** section holds what you own, where it is, what it is for, and where it has been. It also holds the records that go with each thing, your pets, your [licenses](licenses.html) and a House Manual for a sitter. Jobs that come round again are in [Upkeep](upkeep.html). Its tabs are House Manual, Upkeep, Pets, Places and Things, and Garden if you look after one (see [The garden](garden.html)). Home lab is a chip at the top of the House Manual. Licenses and Renting are chips on Things.
 
 ## Places
 
@@ -28,6 +28,15 @@ Kinds give every thing of that kind the same fields. When one thing needs someth
 
 Each thing gets an asset number when you add it, such as `000-012`. The numbers count up from the last one. The number shows on the thing's page and in the home inventory, and it is printed on the thing's sticker. The Find box on the Things page finds a thing by its number.
 
+### Pieces
+
+Some things have small parts that go missing: the lid, the piercing pin of an egg cooker, the tray. On the thing's page, the **Pieces** card lists them. Choose **Add a piece**: what it is, **How many**, whether it is **Here**, **Missing** or **Broken**, and **Where it is kept** if you want to say. Pieces never fill your Things list, and search finds a thing by the names of its pieces.
+
+- **Check the pieces** goes through them with a check box each. What you check is here. What you leave unchecked is marked missing, and it says "All 5 pieces here" when every one is checked. The card then says when you last checked.
+- A missing or broken piece has **Add to shopping**, which puts it on the grocery list.
+- Check **Replace it every so often** and give a number of days, weeks, months or years, and the piece becomes its own [Upkeep](upkeep.html) job, such as "Egg cooker: new piercing pin".
+- When a thing you lent comes back, **It's back: check the pieces** opens the check for you.
+
 ### Insured
 
 On a thing, check **Insured** if your insurance covers it. The home inventory can then be limited to just those things.
@@ -38,9 +47,21 @@ When you sell something, give it away, throw it out, or it is stolen, open it an
 
 Changed your mind, or marked the wrong one? Open it and choose **I have it again**.
 
+### Your Collection among your things
+
+Your films, records, printed books and cartridges live in your [Collection](collection.html), and each copy is one of your things too. On the Things page, the **Collection** chip lists them as rows, with their format, place and worth, and counts them in the totals ("12 things in all, 4 of them from your Collection"). Open one to change it in the Collection. Copies that are only on a server, and titles that are only wanted, are never counted. The home inventory shows them room by room, with a link to their title.
+
 ### Bringing in from HomeBox
 
 If you keep your things in HomeBox, export its inventory as a CSV file. On Things, choose **Bring in from HomeBox** and pick the file. The file is read on your own Life Is and sent nowhere. You see what is in it first: how many things, which kinds, places and tags are new, which things will go under "No longer have", and any asset numbers that were already taken and will get the next free number. Nothing is kept until you say so. Bringing in the same file again adds nothing.
+
+## Renting
+
+If you rent, **Renting** (a chip on Things) keeps what a renter needs, only for you. Life Is sends nothing to your landlord. You send any note yourself.
+
+- **The lease.** Choose **Add the lease**: when it starts and ends, the day **Rent is due**, the deposit, the landlord's name and how to reach them, and a notice day with what the notice is for. You pick the notice day from your lease. Life Is only reminds you, in your morning reminder, before the lease ends and before a notice day. It is a reminder of what you typed, not advice about your lease.
+- **Repairs for the landlord.** Choose **Add a repair**, say what needs fixing and what is wrong, in your words. It is an Upkeep job marked as the landlord's, so it says **Ask the landlord** in place of Done. Life Is writes a dated note. Copy it or share it from your phone, and send it yourself. Keeping it marks the landlord as asked, and the job says how many days ago. Each note is kept under **Notes to the landlord**. Press **It was fixed** on the job when it is.
+- **Move-in and move-out record.** Add a room, such as Kitchen. Write how it looks and add your own photos when you move in. Do the same when you move out, and the two sit side by side. **Print the record** makes it a letter page.
 
 ## Filling a place
 
@@ -108,7 +129,7 @@ Before you print, choose what goes in it: all rooms or only the ones you pick, o
 
 Each pet has a profile: what they are, their breed and birthday, their vet with a number you can tap to call, their microchip number, what they eat, and notes such as allergies. Add a photo, and note their weight from time to time: Life Is shows the change since last time.
 
-A pet's **care** is upkeep that belongs to them. Pick from what suits their kind (heartworm prevention for a dog, the litter box for a cat) or add anything else. Say when it was last done and Life Is knows when it is next due. Care works like any other job in [Upkeep](upkeep.html): it shows in your morning reminder and on the calendar, and each time it was done is kept. Monthly meds belong here.
+A pet's **medicines** go in [Medicines and care](care.html), where a medicine shows as a step in the pet's routine. A pet's **care** is upkeep that belongs to them. Pick from what suits their kind (heartworm prevention for a dog, the litter box for a cat) or add anything else. Say when it was last done and Life Is knows when it is next due. Care works like any other job in [Upkeep](upkeep.html): it shows in your morning reminder and on the calendar, and each time it was done is kept. Monthly meds belong here.
 
 A pet can also have a day-to-day **routine**, such as feed, fresh water and walk. It shows on every person's front page, and anyone can check off a step so everyone sees who did it and when. See [Routines for a pet](routines.html#routines-for-a-pet).
 
