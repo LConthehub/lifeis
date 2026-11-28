@@ -48,6 +48,9 @@ export const coldness = (day: string) => Math.abs(mod(phase(day) + 182, 364) - 1
 /** The latest day on or before `by` that sits at `at` in the turn of the year. */
 export const lastWith = (by: string, at: number) => addDays(by, -mod(phase(by) - at, 364));
 
+/** The next day, today included, that sits at `at` in the turn of the year. */
+export const nextWith = (from: string, at: number) => addDays(from, mod(at - phase(from), 364));
+
 /**
  * The year's three trips, each on its own days in its own season (a spot run in the fall, a beach week in the
  * summer, a deer hunt in the cold months), the latest one that is already over. The days are the ones the

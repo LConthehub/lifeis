@@ -5,6 +5,7 @@
 import { kitchen, media, money } from '../../core/src/index.ts';
 import { addDays } from '../../core/src/small.ts';
 import { bigSeason, pastTrips, SAMPLE_RECIPES, seeded, SHELVES, type Ago, type Away, type Factor, type Rng, type YearContext } from './demoYear.ts';
+import { calendarYear, gardenYear, moneyYear, plansYear, projectsYear, tripsYear } from './demoYearLife.ts';
 import { healthYear, jottingsYear, medicinesYear, petsYear, rentYear, routinesYear, splitsAndPots, upkeepYear } from './demoYearHome.ts';
 
 const cents = (dollars: number) => Math.round(dollars * 100);
@@ -31,6 +32,12 @@ export async function fillYear(c: YearContext): Promise<void> {
   await timed('jottings', () => jottingsYear(c, ago));
   await timed('splits and pots', () => splitsAndPots(c, ago));
   await timed('lease', () => rentYear(c, ago));
+  await timed('trips', () => tripsYear(c));
+  await timed('projects', () => projectsYear(c, ago));
+  await timed('calendar', () => calendarYear(c, ago));
+  await timed('plans', () => plansYear(c, ago));
+  await timed('garden', () => gardenYear(c, ago));
+  await timed('money', () => moneyYear(c, ago, rng));
 }
 
 

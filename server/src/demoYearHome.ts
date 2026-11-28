@@ -178,9 +178,9 @@ export async function rentYear(c: YearContext, ago: Ago): Promise<void> {
   const fan = await jobs.create({ name: 'Bathroom fan is loud', activity: 'Home maintenance', landlord: true });
   await rent.ask(fan.id);
   await rent.fixed(fan.id, ago(48));
-  await c.db.run('UPDATE landlord_notes SET day = ? WHERE job_id = ?', [ago(60), fan.id]);
+  await c.db.run('UPDATE landlord_notes SET day = ?, body = ? WHERE job_id = ?', [ago(60), 'To: Ms. Whitfield\nRepair needed: the bathroom fan is loud\nPlease let me know when this can be fixed.', fan.id]);
   await c.db.run('UPDATE upkeep_jobs SET asked_on = ? WHERE id = ?', [ago(60), fan.id]);
   await rent.ask(faucet.id);
-  await c.db.run('UPDATE landlord_notes SET day = ? WHERE job_id = ?', [ago(23), faucet.id]);
+  await c.db.run('UPDATE landlord_notes SET day = ?, body = ? WHERE job_id = ?', [ago(23), 'To: Ms. Whitfield\nRepair needed: the kitchen faucet drips\nPlease let me know when this can be fixed.', faucet.id]);
   await c.db.run('UPDATE upkeep_jobs SET asked_on = ? WHERE id = ?', [ago(23), faucet.id]);
 }

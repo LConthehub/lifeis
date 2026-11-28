@@ -21,7 +21,7 @@ import { AREAS } from '../../core/src/life.ts';
 import { addDays } from '../../core/src/small.ts';
 import * as auth from './auth.ts';
 import { fillBig } from './bigHousehold.ts';
-import { pastTrips } from './demoYear.ts';
+import { nextWith, pastTrips } from './demoYear.ts';
 import { fillYear } from './demoYearFill.ts';
 
 export type Demo = { username: string; password: string; /** Only for walk-throughs: a big made-up household (see bigHousehold.ts) instead of the family. Visitors never get this. */ big?: boolean };
@@ -163,7 +163,7 @@ async function fill(db: Db, me: number, todayIs: string): Promise<void> {
     .then((j) => jobs.reading(j.id, 65900));
   await jobs.create({ name: 'Clean the gutters', activity: 'Home maintenance', every_n: 6, every_unit: 'month', tools: [ladder.id], note: 'Not alone. Somebody holds the ladder.', last_done: { day: day(-150) } });
   await jobs.create({ name: 'Test the smoke alarms', activity: 'Home maintenance', every_n: 1, every_unit: 'month', note: 'The one in the hall chirps when the battery is low.', last_done: { day: day(-12) } });
-  const june = `${Number(today().slice(0, 4)) + (today().slice(5) >= '06-01' ? 1 : 0)}-06-01`;
+  const june = nextWith(todayIs, 151); // the first of June, give or take a day: told by the turn of the year so the same year comes out each night
   await jobs.create({ name: 'Hurricane kit', activity: 'Home maintenance', every_n: 1, every_unit: 'year', first_due: june, steps: 'Check the generator.\nNew batteries in the flashlights and the radio.\nFill the water jugs.', note: 'Do it before the first storm is named, not after.' });
   await jobs.create({ name: 'Electricity', kind: 'bill', amount_cents: 8450, every_n: 1, every_unit: 'month', first_due: day(6) });
   await jobs.create({ name: 'Internet', kind: 'bill', amount_cents: 6000, every_n: 1, every_unit: 'month', first_due: day(14), autopay: true });
@@ -243,7 +243,7 @@ async function fill(db: Db, me: number, todayIs: string): Promise<void> {
   const plan = budget(db, me, clock);
   await plan.addIncome({ name: 'Paycheck', cents: 210000, every: 'twice_monthly' });
   await plan.addBill({ name: 'Rent', cents: 135000, every_n: 1, every_unit: 'month', first_due: `${today().slice(0, 7)}-01` });
-  const winter = await holidays(db, me, clock).create({ name: 'Winter gathering', rule: { kind: 'fixed', month: 12, day: 20 } });
+  const winter = await holidays(db, me, clock).create({ name: 'Winter gathering', rule: { kind: 'weekday', month: 12, weekday: 0, nth: 3 } }); // the third Sunday of December, so it keeps its weekday as the year turns
   const winterPlan = winter.years[0]!.plan_id;
   const gifts = holidays(db, me, clock);
   await gifts.addGift(winterPlan, { who: 'Maya', idea: 'A warm scarf' });
