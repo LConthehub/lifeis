@@ -18,6 +18,7 @@ import { PeopleSignIn, SignInSecurity } from '../components/Security';
 import { PersonalKeys } from '../components/Keys';
 import YourFiles, { CopyNotice, noteCopyMade } from '../components/YourFiles';
 import BusyLink from '../components/BusyLink';
+import UnlockButtons from '../components/UnlockButtons';
 
 const IDLE_TEXT = { 5: '5 minutes', 15: '15 minutes', 30: '30 minutes', 60: '1 hour', 120: '2 hours', 480: '8 hours', 0: 'Stay signed in' };
 
@@ -355,7 +356,12 @@ function RecipesFromWeb() {
 /** On the device: what is free, where the trial of the rest stands, and unlocking it. */
 function Unlock() {
   const [access, setAccess] = useState(null);
-  useEffect(() => { axios.get('/api/access').then(({ data }) => setAccess(data)).catch(() => {}); }, []);
+  useEffect(() => {
+    const look = () => axios.get('/api/access').then(({ data }) => setAccess(data)).catch(() => {});
+    look();
+    window.addEventListener('lifeis-access', look);
+    return () => window.removeEventListener('lifeis-access', look);
+  }, []);
   if (!access) return null;
   const days = access.days_left;
   return (
@@ -371,7 +377,7 @@ function Unlock() {
             {access.state === 'trial' && `Your free trial has ${days} ${days === 1 ? 'day' : 'days'} left.`}
             {access.state === 'ended' && 'Your free trial has ended. Nothing you entered has been hidden or removed: it can all still be read and backed up, and can be changed again once unlocked.'}
           </p>
-          <p className="mt-3 rounded-lg bg-life-50 px-3 py-2 text-sm text-life-800 dark:bg-life-800 dark:text-life-50">Paying is done through the app store, and arrives when Life Is is in the store. This copy isn't from the store yet.</p>
+          <UnlockButtons price={access.price} />
         </>
       )}
     </section>

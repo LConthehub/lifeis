@@ -12,9 +12,12 @@ import App from '../App';
 import '../index.css';
 import { kept } from './kept.js';
 import Welcome from './Welcome.jsx';
+import { makeUnlock } from './unlock.js';
 
 const root = ReactDOM.createRoot(document.getElementById('root'));
 const onPhone = Capacitor.isNativePlatform();
+/** The one-time unlock (unlock.js), once Life Is is keeping things on this device. */
+let unlock = null;
 
 /** Everything kept on this phone: the handlers and the database are inside the app. */
 async function onThisPhone() {
@@ -28,9 +31,9 @@ async function onThisPhone() {
   const phone = onPhone ? (await import('./phoneModel.js')).phoneModel() : window.lifeisTryPhoneModel ?? null;
   const outside = { ...(fetcher ? { fetcher } : {}), ...(fetcher || phone ? { assistant: { ...(fetcher ? { fetcher } : {}), ...(phone ? { phone } : {}) } } : {}) };
   // When the free trial began is kept in the phone's keystore, not the database, so bringing a backup back
-  // neither restarts it nor ends it. Whether it is unlocked will come from the app store, once it is in one.
+  // neither restarts it nor ends it. Whether it is unlocked comes from Google Play (unlock.js); only the answer is kept here.
   const held = {
-    read: async () => ({ trial_started: await kept.get('trial_started'), unlocked: (await kept.get('unlocked')) === true }),
+    read: async () => ({ trial_started: await kept.get('trial_started'), unlocked: [true, 'true'].includes(await kept.get('unlocked')) }),
     begin: (iso) => kept.set('trial_started', iso),
   };
   const answer = await deviceAnswers(db, outside, held);
@@ -47,6 +50,7 @@ async function onThisPhone() {
   };
   // For trying it out: lets a test wait until what was written is kept.
   window.lifeisDevice = { saved };
+  unlock = makeUnlock({ kept, refresh: () => axios.post('/api/access/refresh') });
 }
 
 /** A window onto a Life Is the person hosts: every request goes to that address. */
@@ -82,6 +86,8 @@ async function start() {
   if (place.kind === 'server') await onTheirServer(place.address); else await onThisPhone();
   window.lifeisApp = {
     place,
+    /** The one-time unlock: { available, unlocked, buy, restore, check }. Only when Life Is is kept on this device. */
+    unlock: place.kind === 'device' ? unlock : null,
     /** Back to the first question. Nothing held in either place is touched; only the pass to a server is dropped. */
     async chooseAgain() {
       if (place.kind === 'server') { await axios.post('/api/auth/logout').catch(() => {}); await (await import('./remote.js')).forget(kept); }
@@ -90,7 +96,7 @@ async function start() {
     },
   };
   root.render(<React.StrictMode><App /></React.StrictMode>);
-  if (place.kind === 'device') weeklyBackup();
+  if (place.kind === 'device') { weeklyBackup(); lookAtUnlock(); }
   if (onPhone) {
     await followLinks();
     await phoneReminders();
@@ -106,6 +112,13 @@ async function phoneReminders() {
   Phone.addListener('appStateChange', ({ isActive }) => { if (isActive) again(); });
   window.addEventListener('lifeis-reminders', again);
   await again();
+}
+
+/** Asks Google Play again whether Life Is is still unlocked (a refund locks it): on opening, and whenever the app comes back. */
+function lookAtUnlock() {
+  const look = () => unlock?.check().then(() => window.dispatchEvent(new Event('lifeis-access'))).catch((problem) => console.error(problem));
+  look();
+  document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') look(); });
 }
 
 /** The backup that makes itself (autoBackup.js): looked at a moment after opening, and whenever the app comes back. */

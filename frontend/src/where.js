@@ -16,3 +16,5 @@ export const linkedServer = () => (app()?.place.kind === 'server' ? app().place.
 export const serverOrigin = () => linkedServer() ?? window.location.origin;
 /** In the app: back to the question of where this phone keeps Life Is. */
 export const chooseAgain = () => app()?.chooseAgain();
+/** In the app, keeping everything on the device: the one-time unlock ({ available, buy, restore, check }), else null. */
+export const unlockTools = () => (onDevice() ? app()?.unlock ?? null : null);

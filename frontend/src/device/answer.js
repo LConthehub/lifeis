@@ -41,6 +41,8 @@ export async function deviceAnswers(db, outside = {}, held = null) {
   const routes = [
     ['GET', /^\/api\/health$/, async () => ({ json: { status: 'ok' } })],
     ['GET', /^\/api\/access$/, async () => ({ json: access() })],
+    // After a purchase, a restore or a refund: read what the device remembers again.
+    ['POST', /^\/api\/access\/refresh$/, async () => { if (held) standing = await held.read(); return { json: access() }; }],
     ['GET', /^\/api\/auth\/status$/, async () => ({ json: { setup_required: false, local: true, on_device: true, user: await shownUser() } })],
     ['POST', /^\/api\/auth\/logout$/, async () => ({ status: 204 })],
     ['POST', /^\/api\/auth\/(setup|login|change-password)$/, notHere],
