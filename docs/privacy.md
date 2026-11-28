@@ -108,6 +108,10 @@ Life Is is a household tool for general use and is not directed at children. Sin
 
 Measures, the numbers a person keeps over time, are seen only by that person: there is no way to share them, and they are left out of search, reminders, the assistant, voice keys and everyone else's download. The same is true of jottings, checkups, the daily check-in and the incident log. Medicines are kept the same way, and a person may share one with chosen people in the house. Because everything is kept by you, you already hold it. You can read, change, export, back up or delete it at any time, in the app. Uninstalling the app removes everything it kept on that device. There is nothing for us to delete, correct or hand over, because we have nothing.
 
+## This website
+
+The website at lifeis.living is plain pages. It sets no cookies, has no trackers or ads, and loads nothing from any other site. It is hosted by GitHub Pages. Like any host, GitHub receives the internet address of each visitor and keeps its own records, under GitHub's privacy statement. We do not see those records and do not count visitors.
+
 ## Changes to this policy
 
 If this policy changes, the new version will be published at this address with a new date at the top. If a change ever meant the app would start collecting anything, the app itself would say so before it did.

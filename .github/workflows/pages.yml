@@ -1,0 +1,40 @@
+name: Website
+
+# Publishes the finished website in docs/site to GitHub Pages whenever it changes on main.
+# Nothing is built here: docs/site is built by `node docs/build-site.mjs` and committed, and this only uploads it.
+# The site's address (lifeis.living) is set once in the repository's Settings, under Pages, with Source "GitHub Actions".
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'docs/site/**'
+      - '.github/workflows/pages.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/configure-pages@v5
+
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: docs/site
+
+      - id: deployment
+        uses: actions/deploy-pages@v4
