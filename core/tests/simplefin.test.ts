@@ -55,6 +55,13 @@ const ready = async (category: number | null = null) => {
   return b;
 };
 
+/** A reading, then every new line it found confirmed as it stands: what a person who looks it over and agrees with all of it does. */
+const take = async (b: ReturnType<typeof bank>, input?: Parameters<ReturnType<typeof bank>['read']>[0]) => {
+  const look = await b.read(input);
+  const brought = await b.bringIn(look.rows.map((r) => ({ account: r.account, txn: r.txn, day: r.day, label: r.label, cents: r.cents, category_id: r.category_id })));
+  return { ...look, added: brought.added, months: brought.months, already: brought.already };
+};
+
 beforeEach(async () => {
   db = memoryDb();
   await migrate(db);
@@ -206,7 +213,7 @@ describe('reading', () => {
   it('asks for the dates as unix times, signed in, for the last 30 days by default', async () => {
     const b = await ready();
     asked = [];
-    const done = await b.read();
+    const done = await take(b);
     expect(done.from_day).toBe('2046-02-13');
     expect(asked).toHaveLength(1);
     const url = new URL(asked[0]!.url);
@@ -238,7 +245,7 @@ describe('reading', () => {
       txn('T4', '2046-03-12', '-0.99', '', { memo: 'App store' }),
     ]);
     const b = await ready();
-    const done = await b.read();
+    const done = await take(b);
     expect([done.listed, done.added, done.already, done.left_out]).toEqual([4, 4, 0, 0]);
     expect(done.months).toEqual([{ month: '2046-03', added: 4 }]);
     expect(await entries()).toEqual([
@@ -260,7 +267,7 @@ describe('reading', () => {
       txn('P6', '2046-03-13', '-8.00', 'Real one'),
     ]);
     const b = await ready();
-    const done = await b.read();
+    const done = await take(b);
     expect([done.listed, done.added, done.left_out, done.money_in, done.pending, done.other]).toEqual([6, 1, 5, 1, 2, 2]);
     expect((await entries()).map((e) => e.label)).toEqual(['Real one']);
   });
@@ -268,7 +275,7 @@ describe('reading', () => {
     const category = (await money(db, me, clock).addCategory({ name: 'Everyday' })).id;
     accountsBody = answerWith([txn('C1', '2046-03-10', '-4.00', 'Bakery')]);
     const b = await ready(category);
-    await b.read();
+    await take(b);
     expect((await entries())[0]!.category_id).toBe(category);
   });
   it('refuses a category that is not the person\'s to use', async () => {
@@ -282,8 +289,8 @@ describe('reading', () => {
   it('never brings the same transaction in twice, even when it is read again', async () => {
     accountsBody = answerWith([txn('D1', '2046-03-10', '-12.00', 'Pharmacy'), txn('D2', '2046-03-11', '-3.00', 'Bus')]);
     const b = await ready();
-    expect((await b.read()).added).toBe(2);
-    const again = await b.read();
+    expect((await take(b)).added).toBe(2);
+    const again = await take(b);
     expect([again.added, again.already]).toEqual([0, 2]);
     // Even when it has been edited by hand since, or its words have changed at the bank.
     await db.run("UPDATE money_entries SET label = 'Chemist', cents = 1201 WHERE bank_txn = 'D1'");
@@ -295,22 +302,22 @@ describe('reading', () => {
     await money(db, me, clock).addEntry({ label: 'kroger', cents: 1230, day: '2046-03-10' });
     accountsBody = answerWith([txn('E1', '2046-03-10', '-12.30', 'Kroger'), txn('E2', '2046-03-10', '-12.31', 'Kroger'), txn('E3', '2046-03-11', '-12.30', 'Kroger')]);
     const b = await ready();
-    const done = await b.read();
+    const done = await take(b);
     expect([done.added, done.already]).toEqual([2, 1]);
     expect((await entries()).filter((e) => e.bank_txn).map((e) => e.bank_txn)).toEqual(['E2', 'E3']);
   });
   it('treats one hand entry as only one of two like purchases', async () => {
     await money(db, me, clock).addEntry({ label: 'Coffee', cents: 450, day: '2046-03-10' });
     accountsBody = answerWith([txn('F1', '2046-03-10', '-4.50', 'Coffee'), txn('F2', '2046-03-10', '-4.50', 'Coffee')]);
-    const done = await (await ready()).read();
+    const done = await take(await ready());
     expect([done.added, done.already]).toEqual([1, 1]);
   });
   it('keeps two like purchases from the bank as two, now or on a later reading', async () => {
     accountsBody = answerWith([txn('G1', '2046-03-10', '-4.50', 'Coffee')]);
     const b = await ready();
-    expect((await b.read()).added).toBe(1);
+    expect((await take(b)).added).toBe(1);
     accountsBody = answerWith([txn('G1', '2046-03-10', '-4.50', 'Coffee'), txn('G2', '2046-03-10', '-4.50', 'Coffee')]);
-    const later = await b.read();
+    const later = await take(b);
     expect([later.added, later.already]).toEqual([1, 1]);
     expect(await entries()).toHaveLength(2);
   });
@@ -318,12 +325,12 @@ describe('reading', () => {
     const { importStatement } = await import('../src/bankStatement.ts');
     await importStatement(db, me, clock, [{ day: '2046-03-10', label: 'Hardware Store', cents: 4999, kind: 'spent', hint: null }], { suggest: false });
     accountsBody = answerWith([txn('H1', '2046-03-10', '-49.99', 'HARDWARE STORE')]);
-    const done = await (await ready()).read();
+    const done = await take(await ready());
     expect([done.added, done.already]).toEqual([0, 1]);
   });
   it('shows the errors SimpleFIN returns, as text, in either shape', async () => {
     accountsBody = { ...answerWith([txn('X1', '2046-03-10', '-1.00', 'One')]), errors: ['Connection to Example Credit Union may need attention', { code: 'gen.auth', msg: 'Sign in again at the bank' }, '', 42, null] };
-    const done = await (await ready()).read();
+    const done = await take(await ready());
     expect(done.errors).toEqual(['Connection to Example Credit Union may need attention', 'Sign in again at the bank']);
     expect(done.added).toBe(1);
   });
@@ -357,6 +364,62 @@ describe('reading', () => {
     expect(one(0)).toBe('2046-03-11');
     expect(one(-600)).toBe('2046-03-11'); // Sydney, already the next morning
   });
+  it('writes nothing as spending until the person confirms, and shows what each line would be', async () => {
+    const category = (await money(db, me, clock).addCategory({ name: 'Everyday' })).id;
+    accountsBody = answerWith([
+      txn('R1', '2046-03-10', '-12.30', 'Kroger'), txn('R2', '2046-03-11', '-5.00', 'Bus'), txn('R3', '2046-03-12', '40.00', 'Refund'),
+      txn('R4', '2046-03-12', '-9.00', 'Soon', { pending: true }),
+    ]);
+    const b = await ready(category);
+    const look = await b.read();
+    expect(await entries()).toEqual([]);
+    expect([look.listed, look.found, look.already, look.left_out, look.money_in, look.pending, look.spent_cents]).toEqual([4, 2, 0, 2, 1, 1, 1730]);
+    expect(look.rows.map((r) => [r.txn, r.label, r.cents, r.day, r.category_id, r.already, r.account_name])).toEqual([
+      ['R2', 'Bus', 500, '2046-03-11', category, false, 'Everyday Checking'], ['R1', 'Kroger', 1230, '2046-03-10', category, false, 'Everyday Checking']]);
+    // The person unchecks one and changes the other's words and category: only that is written, as changed.
+    const line = (r: (typeof look.rows)[number]) => ({ account: r.account, txn: r.txn, day: r.day, label: r.label, cents: r.cents, category_id: r.category_id });
+    const done = await b.bringIn([{ ...line(look.rows[0]!), keep: false }, { ...line(look.rows[1]!), label: 'Groceries', category_id: null }]);
+    expect([done.added, done.already, done.left_out, done.months]).toEqual([1, 0, 1, [{ month: '2046-03', added: 1 }]]);
+    expect(await entries()).toEqual([{ label: 'Groceries', cents: 1230, day: '2046-03-10', category_id: null, bank_account: 'ACT-1', bank_txn: 'R1' }]);
+  });
+  it('marks a line that is already there, and never writes it twice, even if it is sent back', async () => {
+    await money(db, me, clock).addEntry({ label: 'Kroger', cents: 1230, day: '2046-03-10' });
+    accountsBody = answerWith([txn('Q1', '2046-03-10', '-12.30', 'Kroger'), txn('Q2', '2046-03-11', '-3.00', 'Bus')]);
+    const b = await ready();
+    const look = await b.read();
+    expect(look.rows.map((r) => [r.txn, r.already])).toEqual([['Q2', false], ['Q1', true]]);
+    const line = (r: (typeof look.rows)[number]) => ({ account: r.account, txn: r.txn, day: r.day, label: r.label, cents: r.cents, category_id: null });
+    expect((await b.bringIn(look.rows.map(line))).added).toBe(1);
+    const more = await b.bringIn(look.rows.map(line));
+    expect([more.added, more.already]).toEqual([0, 2]);
+    expect(await entries()).toHaveLength(2);
+  });
+  it('suggests the category an earlier entry with the same words was in, when the account has none', async () => {
+    const category = (await money(db, me, clock).addCategory({ name: 'Food' })).id;
+    await money(db, me, clock).addEntry({ label: 'Bakery', cents: 300, day: '2046-02-20', category_id: category });
+    accountsBody = answerWith([txn('B1', '2046-03-10', '-4.00', 'Bakery')]);
+    expect((await (await ready()).read()).rows[0]!.category_id).toBe(category);
+  });
+  it('refuses lines from an account that was not chosen, or that are not whole cents of money out, and writes none', async () => {
+    const b = await ready();
+    const good = { account: 'ACT-1', txn: 'Z1', day: '2046-03-10', label: 'Fine', cents: 100 };
+    for (const bad of [{ ...good, account: 'ACT-2' }, { ...good, account: 'NOPE' }, { ...good, cents: 0 }, { ...good, cents: -5 }, { ...good, cents: 1.5 }, { ...good, day: 'yesterday' }, { ...good, label: '  ' }, { ...good, txn: '' }]) {
+      await expect(b.bringIn([good, bad]), JSON.stringify(bad)).rejects.toThrow(/isn't from an account you chose/);
+    }
+    await expect(b.bringIn([{ ...good, category_id: (await money(db, other, clock).addCategory({ name: 'Secret' })).id }])).rejects.toThrow(/isn't here anymore/);
+    expect(await entries()).toEqual([]);
+  });
+  it('brings nothing in while it is turned off, and sends nothing but the reading itself', async () => {
+    const b = await ready();
+    asked = [];
+    await b.read();
+    expect(asked).toHaveLength(1);
+    expect(asked[0]!.send).toMatchObject({ method: 'GET', body: '' });
+    await b.bringIn([]);
+    expect(asked).toHaveLength(1);
+    await b.turn(false);
+    await expect(b.bringIn([])).rejects.toThrow(/turned off/);
+  });
   it('does nothing to anything else: the one account list stays as chosen across readings', async () => {
     const b = await ready();
     await b.read();
@@ -369,7 +432,7 @@ describe('disconnecting', () => {
   it('removes the sealed address and the chosen accounts, and leaves the spending it brought in', async () => {
     accountsBody = answerWith([txn('K1', '2046-03-10', '-9.00', 'Lunch')]);
     const b = await ready();
-    await b.read();
+    await take(b);
     const gone = await b.disconnect();
     expect(gone.connection).toBeNull();
     expect(gone.accounts).toEqual([]);

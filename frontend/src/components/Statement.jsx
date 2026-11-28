@@ -2,8 +2,8 @@ import { useState } from 'react';
 import axios from 'axios';
 import { Field, inputClass, buttonClass, quietButtonClass, errorMessage } from './ui';
 import { money } from './Budget';
+import LookOverRow, { dayName } from './LookOverRow';
 
-const dayName = (day) => new Date(`${day}T12:00:00`).toLocaleDateString(undefined, { month: 'short', day: 'numeric' });
 const monthName = (month) => new Date(`${month}-01T12:00:00`).toLocaleDateString(undefined, { month: 'long', year: 'numeric' });
 const touch = 'min-h-[44px]';
 
@@ -71,24 +71,8 @@ export default function Statement({ categories, currency, onDone }) {
   const received = seen ? seen.rows.map((r, i) => [r, i]).filter(([r]) => r.kind === 'received' && !r.already) : [];
   const already = seen ? seen.rows.filter((r) => r.already) : [];
   const row = ([r, i]) => (
-    <li key={i} className="py-1" data-statement-row>
-      <label className={`flex cursor-pointer items-start gap-2 ${touch}`}>
-        <span className="flex h-11 w-9 shrink-0 items-center justify-center"><input type="checkbox" checked={Boolean(picks[i]?.keep)} onChange={(e) => set(i, { keep: e.target.checked })} className="h-5 w-5 accent-life-600" aria-label={`Import ${r.label}`} /></span>
-        <span className="min-w-0 flex-1 py-2.5">
-          <span className="flex items-baseline justify-between gap-2 text-sm text-gray-800 dark:text-life-50">
-            <span className="min-w-0 break-words">{r.label}</span>
-            <span className="shrink-0 tabular-nums">{money(r.cents, currency)}</span>
-          </span>
-          <span className="block text-xs text-gray-500 dark:text-life-300">{dayName(r.day)}{r.hint ? ` · ${r.hint}` : ''}</span>
-        </span>
-      </label>
-      <div className="mb-1 ml-11">
-        <select value={picks[i]?.category ?? ''} onChange={(e) => set(i, { category: e.target.value })} aria-label={`Category for ${r.label}`} className={`${inputClass} ${touch}`}>
-          <option value="">No category (only you see it)</option>
-          {categories.map((c) => <option key={c.id} value={c.id}>{c.name}{c.mine ? (c.shared_with.length ? ' (shared)' : '') : ` (shared by ${c.owner})`}</option>)}
-        </select>
-      </div>
-    </li>
+    <LookOverRow key={i} marker="data-statement-row" label={r.label} cents={r.cents} day={r.day} hint={r.hint} currency={currency} categories={categories}
+      checked={Boolean(picks[i]?.keep)} onCheck={(keep) => set(i, { keep })} category={picks[i]?.category ?? ''} onCategory={(category) => set(i, { category })} />
   );
 
   return (

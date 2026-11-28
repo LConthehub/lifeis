@@ -57,6 +57,7 @@ const GROUPS = [
     id: 'connections', label: 'Connections', icon: 'link',
     hint: 'Life Is keeps what you write on this computer and works without any of these. Each one is off until you turn it on, says exactly what it sends, and can be turned off again. This list, with More at the bottom, is all of them. The one other time Life Is reaches out is when you paste a recipe\'s web address: it fetches that one page.',
     sections: [
+      { id: 'what-sends', title: 'What this app sends', words: 'sends privacy outside connections network internet check what leaves list every sentence switch', render: () => <Titled title="What this app sends" hint="Every outside connection, on or off, with its sentence and a link to its switch, and how to check for yourself."><Link to="/what-this-app-sends" className="inline-flex min-h-[44px] items-center text-sm text-life-600 underline dark:text-life-200" data-what-sends-link>Open the list →</Link></Titled> },
       { id: 'weather', title: 'Weather', words: 'forecast open-meteo town place', render: () => <Plain><WeatherService /></Plain> },
       { id: 'mail', title: 'Email', words: 'imap smtp inbox mail gmail icloud', render: () => <Plain><MailService /></Plain> },
       { id: 'lookups', title: 'Barcode and title lookups', words: 'isbn book grocery film music game album dvd blu-ray vinyl scan open library food facts musicbrainz upcitemdb tmdb movie database show poster director key', render: () => <Plain><BookLookupService /></Plain> },

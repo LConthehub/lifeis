@@ -142,7 +142,7 @@ export { openLink } from './media.ts';
 export { readBookList, importBookList, csvRows, formatOf } from './bookList.ts';
 export type { ListedBook, ListChoices, ListResult } from './bookList.ts';
 export { simplefin, claimAddress, isPrivateHost, centsOf, readAnswer, SIMPLEFIN_SERVICE } from './simplefin.ts';
-export type { BankAccount, SimplefinRead, SimplefinState, SimplefinTools } from './simplefin.ts';
+export type { BankAccount, SimplefinBrought, SimplefinLine, SimplefinRead, SimplefinRow, SimplefinState, SimplefinTools } from './simplefin.ts';
 export { readHomebox, lookOverHomebox, importHomebox } from './homebox.ts';
 export type { HomeboxSheet, HomeboxReview, HomeboxResult } from './homebox.ts';
 export { readStatement, lookOverStatement, importStatement } from './bankStatement.ts';

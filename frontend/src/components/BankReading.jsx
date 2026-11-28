@@ -4,6 +4,8 @@ import { OnOffBox, ForgetIt } from './OnOff';
 import Icon from './Icon';
 import { Field, inputClass, buttonClass, quietButtonClass, errorMessage } from './ui';
 import { onDevice } from '../where';
+import { money } from './Budget';
+import LookOverRow, { dayName } from './LookOverRow';
 
 // Reading bank accounts through SimpleFIN is offered only on a Life Is the person hosts themselves: in a browser,
 // or in the phone app signed in to it. Never in the phone app keeping everything on the phone. The private
@@ -23,12 +25,15 @@ export function BankReadingService() {
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState({ text: '', bad: false });
   const [result, setResult] = useState(null);
+  const [review, setReview] = useState(null); // what a reading found, to look over: nothing is spending until it is confirmed
+  const [picks, setPicks] = useState({});
+  const [currency, setCurrency] = useState('$');
   const away = onDevice();
 
   useEffect(() => {
     if (away) return;
     axios.get('/api/money/simplefin').then(({ data }) => { setS(data); setFrom(ago(data.default_days)); }).catch(() => {});
-    axios.get('/api/money').then(({ data }) => setCategories(data.categories ?? [])).catch(() => {});
+    axios.get('/api/money').then(({ data }) => { setCategories(data.categories ?? []); if (data.currency) setCurrency(data.currency); }).catch(() => {});
   }, [away]);
 
   if (away) {
@@ -46,7 +51,7 @@ export function BankReadingService() {
 
   const run = async (work, { done, keepResult = false } = {}) => {
     setBusy(true); setMessage({ text: '', bad: false });
-    if (!keepResult) setResult(null);
+    if (!keepResult) { setResult(null); setReview(null); }
     try { const out = await work(); if (done) setMessage({ text: done, bad: false }); return out; } catch (err) { setMessage({ text: errorMessage(err, "Couldn't do that"), bad: true }); return null; } finally { setBusy(false); }
   };
   const turn = (on) => run(async () => { const { data } = await axios.put('/api/money/simplefin', { on }); setS(data); });
@@ -71,8 +76,24 @@ export function BankReadingService() {
   const readNow = () => run(async () => {
     await axios.put('/api/money/simplefin/accounts', { accounts: s.accounts.map((a) => ({ id: a.id, chosen: a.chosen, category_id: a.category_id })) });
     const { data } = await axios.post('/api/money/simplefin/read', { from_day: from, minutes_behind_utc: new Date().getTimezoneOffset() });
-    setS(data.state); setResult(data);
+    setS(data.state);
+    const start = {};
+    data.rows.forEach((r) => { start[`${r.account}|${r.txn}`] = { keep: !r.already, category: r.category_id ? String(r.category_id) : '' }; });
+    setPicks(start); setReview(data); setResult(null);
   }, { keepResult: true });
+  const set = (r, change) => setPicks({ ...picks, [`${r.account}|${r.txn}`]: { ...picks[`${r.account}|${r.txn}`], ...change } });
+  const chosenRows = review ? review.rows.filter((r) => !r.already && picks[`${r.account}|${r.txn}`]?.keep) : [];
+  // Every line the reading showed goes back, with its own choice, so Life Is looks it over the same way it did the first time.
+  const bringIn = () => run(async () => {
+    const lines = review.rows.map((r) => {
+      const p = picks[`${r.account}|${r.txn}`] ?? {};
+      return { account: r.account, txn: r.txn, day: r.day, label: r.label, cents: r.cents, keep: Boolean(p.keep) && !r.already, category_id: p.category ? Number(p.category) : null };
+    });
+    const { data } = await axios.post('/api/money/simplefin/bring-in', { lines });
+    setResult({ ...data, from_day: review.from_day, left_out_here: review.left_out, money_in: review.money_in, pending: review.pending, other: review.other, errors: review.errors });
+    setReview(null);
+  }, { keepResult: true });
+  const leaveThemOut = () => { setReview(null); setMessage({ text: 'Nothing was added. The lines were left out.', bad: false }); };
   const disconnect = () => {
     if (!window.confirm('Disconnect SimpleFIN? The locked access address and your choice of accounts are forgotten. Spending already brought in stays.')) return;
     run(async () => { const { data } = await axios.delete('/api/money/simplefin'); setS(data); }, { done: 'Disconnected.' });
@@ -143,7 +164,7 @@ export function BankReadingService() {
                   <input type="date" value={from} min={ago(s.max_days)} max={ago(0)} onChange={(e) => setFrom(e.target.value)} className={`${inputClass} ${touch}`} />
                 </Field>
                 <button type="button" disabled={busy || chosen === 0 || !from} onClick={readNow} className={`${buttonClass} ${touch}`}>Read now</button>
-                <p className="text-xs text-gray-500 dark:text-life-300">{chosen === 0 ? 'Check at least one account first. ' : ''}Nothing is read by itself: SimpleFIN limits how often an account may be read, so Life Is reads only when you press this. Money out that has settled becomes spending. Money in, and what is still pending, is left out.</p>
+                <p className="text-xs text-gray-500 dark:text-life-300">{chosen === 0 ? 'Check at least one account first. ' : ''}Nothing is read by itself: SimpleFIN limits how often an account may be read, so Life Is reads only when you press this. You look over what it found before anything is added. Money in, and what is still pending, is left out.</p>
               </div>
               <button type="button" disabled={busy} onClick={disconnect} className={`${quietButtonClass} ${touch}`}>Disconnect</button>
             </>
@@ -152,21 +173,66 @@ export function BankReadingService() {
       )}
       </>}
       {message.text && <p role="status" className={`mt-2 text-sm ${message.bad ? 'text-red-600' : 'text-gray-700 dark:text-life-100'}`}>{message.text}</p>}
+      {review && <ReviewReading review={review} picks={picks} set={set} categories={categories} currency={currency} count={chosenRows.length} busy={busy} onBring={bringIn} onLeave={leaveThemOut} />}
       {result && (
         <div className="mt-3 space-y-2 rounded-xl bg-life-50 p-3 text-sm text-life-800 dark:bg-life-700 dark:text-life-50" data-bank-result>
           <p>
-            Read from {result.from_day}: <span className="font-medium">{result.added} added</span>, {result.already} already there, {result.left_out} left out.
-            {result.left_out > 0 && ` (${[result.money_in && `${result.money_in} money in`, result.pending && `${result.pending} still pending`, result.other && `${result.other} with no amount`].filter(Boolean).join(', ')}.)`}
+            Read from {result.from_day}: <span className="font-medium">{result.added} added</span>, {result.already} already there, {result.left_out + result.left_out_here} left out.
+            {result.left_out_here > 0 && ` (${[result.money_in && `${result.money_in} money in`, result.pending && `${result.pending} still pending`, result.other && `${result.other} with no amount`].filter(Boolean).join(', ')}.)`}
           </p>
           {result.months.length > 0 && <p>Added to {result.months.map((m) => `${m.month} (${m.added})`).join(', ')}. Find them under Spending.</p>}
-          {result.errors.length > 0 && (
-            <div data-bank-errors>
-              <p className="font-medium">SimpleFIN says:</p>
-              <ul className="list-disc pl-5">{result.errors.map((e) => <li key={e}>{e}</li>)}</ul>
-            </div>
-          )}
+          {result.errors.length > 0 && <SaysErrors errors={result.errors} />}
         </div>
       )}
+    </div>
+  );
+}
+
+function SaysErrors({ errors }) {
+  return (
+    <div data-bank-errors>
+      <p className="font-medium">SimpleFIN says:</p>
+      <ul className="list-disc pl-5">{errors.map((e) => <li key={e}>{e}</li>)}</ul>
+    </div>
+  );
+}
+
+/** What a reading found, set out the way a statement is when it is looked over: check what to bring in, change a category, then confirm. */
+function ReviewReading({ review, picks, set, categories, currency, count, busy, onBring, onLeave }) {
+  const fresh = review.rows.filter((r) => !r.already);
+  const already = review.rows.filter((r) => r.already);
+  return (
+    <div className="mt-3 space-y-3 rounded-xl border border-life-200 p-3 dark:border-life-700" data-bank-review>
+      <div className="rounded-lg bg-life-50 p-3 text-sm text-life-800 dark:bg-life-700 dark:text-life-50" data-bank-summary>
+        <p className="font-medium">Read from {dayName(review.from_day)}: {fresh.length} new {fresh.length === 1 ? 'line' : 'lines'} of money out. Spent: {money(review.spent_cents, currency)}.</p>
+        <p className="text-xs text-gray-600 dark:text-life-200">Nothing has been added yet. Check the ones to bring in, change a category if you like, then add them.</p>
+        {already.length > 0 && <p className="text-xs text-gray-600 dark:text-life-200">{already.length} already in Life Is.</p>}
+        {review.left_out > 0 && <p className="text-xs text-gray-600 dark:text-life-200">{review.left_out} left out: {[review.money_in && `${review.money_in} money in`, review.pending && `${review.pending} still pending`, review.other && `${review.other} with no amount`].filter(Boolean).join(', ')}.</p>}
+      </div>
+      {review.errors.length > 0 && <SaysErrors errors={review.errors} />}
+      <section>
+        <h4 className="text-sm font-semibold text-life-800 dark:text-life-50">Spent ({fresh.length})</h4>
+        {fresh.length === 0 && <p className="text-sm text-gray-500 dark:text-life-300">No new spending was found.</p>}
+        <ul className="max-h-[40vh] divide-y divide-life-100 overflow-y-auto overscroll-contain dark:divide-life-700" data-bank-spent>
+          {fresh.map((r) => {
+            const p = picks[`${r.account}|${r.txn}`] ?? {};
+            return <LookOverRow key={`${r.account}|${r.txn}`} marker="data-bank-row" label={r.label} cents={r.cents} day={r.day} hint={r.account_name} currency={currency} categories={categories}
+              checked={Boolean(p.keep)} onCheck={(keep) => set(r, { keep })} category={p.category ?? ''} onCategory={(category) => set(r, { category })} />;
+          })}
+        </ul>
+      </section>
+      {already.length > 0 && (
+        <section>
+          <h4 className="text-sm font-semibold text-life-800 dark:text-life-50">Already in Life Is ({already.length})</h4>
+          <ul className="max-h-[20vh] divide-y divide-life-100 overflow-y-auto text-sm text-gray-500 dark:divide-life-700 dark:text-life-300" data-bank-already>
+            {already.map((r) => <li key={`${r.account}|${r.txn}`} className="flex justify-between gap-2 py-1.5"><span className="min-w-0 break-words">{dayName(r.day)} · {r.label}</span><span className="shrink-0 tabular-nums">{money(r.cents, currency)}</span></li>)}
+          </ul>
+        </section>
+      )}
+      <div className="flex justify-end gap-2">
+        <button type="button" disabled={busy} onClick={onLeave} className={`${quietButtonClass} ${touch}`}>Leave them all out</button>
+        <button type="button" disabled={busy || count === 0} onClick={onBring} className={`${buttonClass} ${touch}`}>{busy ? 'Adding…' : `Add ${count}`}</button>
+      </div>
     </div>
   );
 }

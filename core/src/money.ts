@@ -179,8 +179,8 @@ export function money(db: Db, owner: number, clock: Clock = () => new Date()) {
 
   return {
     /** What a statement's lines would do, before anything is written. See bankStatement.ts. */
-    lookOver(items: { label: string; cents: number; day: string }[]): Promise<StatementMark[]> {
-      return marked(db, items);
+    lookOver(items: { label: string; cents: number; day: string }[], fromBank = false): Promise<StatementMark[]> {
+      return marked(db, items, fromBank);
     },
 
     /**

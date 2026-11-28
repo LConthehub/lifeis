@@ -7,8 +7,9 @@
  * `Sealer`) and never gives it to a page, a log or the export. Only its host name and the time it was connected are
  * ever shown.
  *
- * It only reads. Money out that has settled becomes a spending entry in whole cents, in no category unless the
- * person picked one for that account; money in and pending items are left out. A transaction already brought in
+ * It only reads. A reading is looked over first, the way a statement is (see bankStatement.ts): each line of money out
+ * that has settled is shown with the category it would get, and only the lines the person confirms become spending
+ * entries, in whole cents. Money in and pending items are left out. A transaction already brought in
  * is never brought in twice (its SimpleFIN account and transaction id stay on the entry), and nor is one that
  * looks like an entry already written by hand or by a statement import (the same rule as bankStatement.ts).
  *
@@ -49,21 +50,38 @@ export type SimplefinState = {
   max_days: number;
   default_days: number;
 };
-/** What a reading did. `errors` are the words SimpleFIN itself returned, shown as they are. */
+/** One line of money out that a reading found, set beside what is already written down. `cents` is what was spent (above zero). */
+export type SimplefinRow = {
+  account: string; account_name: string; txn: string; day: string; label: string; cents: number;
+  /** Already in Life Is: brought in before, or it looks like an entry already there. Such a line cannot be brought in again. */
+  already: boolean;
+  /** The category it would get (the account's own, else the one an earlier entry with the same words was in), or none. */
+  category_id: number | null;
+};
+/** What a reading found, to look over. Nothing has been written as spending yet. `errors` are the words SimpleFIN itself returned, shown as they are. */
 export type SimplefinRead = {
   from_day: string;
   listed: number;
-  added: number;
+  /** New lines of money out that could be brought in. */
+  found: number;
   already: number;
   left_out: number;
   /** Of those left out: money that came in, items still pending, and anything else (such as an amount of nothing). */
   money_in: number;
   pending: number;
   other: number;
-  months: { month: string; added: number }[];
+  /** What the new lines add up to, in cents. */
+  spent_cents: number;
+  rows: SimplefinRow[];
   errors: string[];
   state: SimplefinState;
 };
+/**
+ * A line of a reading, as the page sends it back to be written down. The page sends every line the reading showed, so
+ * the look-over is the same one it was; only the ones with `keep` (not left out) and not already there are written.
+ */
+export type SimplefinLine = { account: string; txn: string; day: string; label: string; cents: number; keep?: boolean; category_id?: number | null };
+export type SimplefinBrought = { added: number; already: number; left_out: number; months: { month: string; added: number }[] };
 
 /** What a test may change: allow a stand-in on this computer. Real use never sets it. */
 export type SimplefinTools = { sealer?: Sealer; allowLocal?: boolean };
@@ -222,6 +240,10 @@ export function simplefin(db: Db, owner: number, clock: Clock = () => new Date()
     return { connection: c.id, base: (url.origin + url.pathname).replace(/\/+$/, ''), auth: `Basic ${utf8Base64(`${decode(url.username)}:${decode(url.password)}`)}` };
   };
 
+  /** The categories this person may put spending in: their own and those shared with them. */
+  const usableCategories = async () => new Set((await db.all<{ id: number }>(
+    'SELECT k.id FROM money_categories k WHERE k.owner_id = ? OR EXISTS (SELECT 1 FROM money_shares s WHERE s.category_id = k.id AND s.user_id = ?)', [owner, owner])).map((k) => k.id));
+
   /** Asks the bank server for accounts, signed in as the access address says. Plain words for anything that goes wrong. */
   const ask = async (params: Record<string, string>, behind: number | null = null): Promise<{ connection: number; reading: Reading }> => {
     const a = await access();
@@ -321,8 +343,11 @@ export function simplefin(db: Db, owner: number, clock: Clock = () => new Date()
     },
 
     /**
-     * Read the chosen accounts from `from_day` (the last 30 days when left out; never more than 90 back) and bring in
-     * what was spent. One change to the entries: all of it or none.
+     * Read the chosen accounts from `from_day` (the last 30 days when left out; never more than 90 back) and LOOK
+     * OVER what came: nothing is written as spending. Each line of money out that has settled is set beside what is
+     * already written down (the same look-over as a statement's), with the category it would get. The person
+     * confirms the ones they want, and only then does `bringIn` write them. (The time of the reading and the list of
+     * accounts are kept; those are not spending.)
      */
     async read(input: { from_day?: string | null; minutes_behind_utc?: number | null } = {}): Promise<SimplefinRead> {
       const behind = typeof input.minutes_behind_utc === 'number' && Number.isInteger(input.minutes_behind_utc) && Math.abs(input.minutes_behind_utc) <= 14 * 60 ? input.minutes_behind_utc : null;
@@ -343,11 +368,10 @@ export function simplefin(db: Db, owner: number, clock: Clock = () => new Date()
       await remember(got.connection, got.reading.accounts);
 
       // A category that is no longer one the person can use is dropped, not allowed to refuse the whole reading.
-      const usable = new Set((await db.all<{ id: number }>(
-        'SELECT k.id FROM money_categories k WHERE k.owner_id = ? OR EXISTS (SELECT 1 FROM money_shares s WHERE s.category_id = k.id AND s.user_id = ?)', [owner, owner])).map((k) => k.id));
-      const result: SimplefinRead = { from_day: from, listed: 0, added: 0, already: 0, left_out: 0, money_in: 0, pending: 0, other: 0, months: [], errors: got.reading.errors, state: undefined as unknown as SimplefinState };
-      const items: StatementItem[] = [];
-      let byId = 0;
+      const usable = await usableCategories();
+      const result: SimplefinRead = { from_day: from, listed: 0, found: 0, already: 0, left_out: 0, money_in: 0, pending: 0, other: 0, spent_cents: 0, rows: [], errors: got.reading.errors, state: undefined as unknown as SimplefinState };
+      type Pending = { account: Seen; want: { account_id: string; category_id: number | null }; t: Txn };
+      const fresh: Pending[] = [];
       for (const account of got.reading.accounts) {
         const want = chosen.find((c) => c.account_id === account.account_id);
         if (!want) continue;
@@ -357,18 +381,55 @@ export function simplefin(db: Db, owner: number, clock: Clock = () => new Date()
           if (t.pending) { result.pending += 1; continue; }
           if (t.cents === null || t.cents === 0) { result.other += 1; continue; }
           if (t.cents > 0) { result.money_in += 1; continue; }
-          if (await db.get('SELECT 1 AS x FROM money_entries WHERE owner_id = ? AND bank_account = ? AND bank_txn = ?', [owner, account.account_id, t.id])) { byId += 1; continue; }
-          items.push({ label: t.label, cents: -t.cents, day: t.day!, keep: true, category_id: want.category_id !== null && usable.has(want.category_id) ? want.category_id : null, bank: { account: account.account_id, txn: t.id } });
+          if (await db.get('SELECT 1 AS x FROM money_entries WHERE owner_id = ? AND bank_account = ? AND bank_txn = ?', [owner, account.account_id, t.id])) {
+            result.already += 1;
+            result.rows.push({ account: account.account_id, account_name: account.name, txn: t.id, day: t.day!, label: t.label, cents: -t.cents, already: true, category_id: null });
+            continue;
+          }
+          fresh.push({ account, want, t });
         }
       }
       result.left_out = result.pending + result.money_in + result.other;
-      const done = await money(db, owner, clock).bringIn(items);
-      result.added = done.added;
-      result.already = done.already + byId;
-      result.months = done.months;
+      // The same look-over a statement gets: which lines are written down already, and the category an earlier entry with that label was in.
+      const marks = await money(db, owner, clock).lookOver(fresh.map((f) => ({ label: f.t.label, cents: -f.t.cents!, day: f.t.day! })), true);
+      fresh.forEach((f, i) => {
+        const already = marks[i]!.already;
+        if (already) result.already += 1; else result.found += 1;
+        const category = f.want.category_id !== null && usable.has(f.want.category_id) ? f.want.category_id : marks[i]!.suggested;
+        result.rows.push({ account: f.account.account_id, account_name: f.account.name, txn: f.t.id, day: f.t.day!, label: f.t.label, cents: -f.t.cents!, already, category_id: already ? null : category });
+      });
+      result.rows.sort((a, b) => (a.day < b.day ? 1 : a.day > b.day ? -1 : 0));
+      result.spent_cents = result.rows.filter((r) => !r.already).reduce((sum, r) => sum + r.cents, 0);
       await db.run('UPDATE simplefin_connections SET last_read_at = ? WHERE owner_id = ?', [stamp(clock()), owner]);
       result.state = await state();
       return result;
+    },
+
+    /**
+     * Write down the lines the person confirmed after looking a reading over, each with the category they chose (or
+     * none). Only lines of the accounts they chose are accepted; one already brought in, or that looks like an entry
+     * already there, is skipped, never twice; one not kept is left out. One change: all of it or none. The lines come
+     * back from the page, but the access address never does.
+     */
+    async bringIn(lines: SimplefinLine[]): Promise<SimplefinBrought> {
+      await mustBeOn();
+      if (!Array.isArray(lines) || lines.length > 20_000) throw new Problem(400, "That isn't a list of lines Life Is can bring in.");
+      const known = new Set((await db.all<{ account_id: string }>(
+        `SELECT a.account_id FROM simplefin_accounts a JOIN simplefin_connections c ON c.id = a.connection_id WHERE c.owner_id = ? AND a.chosen = 1`, [owner])).map((a) => a.account_id));
+      const seenLine = new Set<string>();
+      const items: StatementItem[] = [];
+      for (const line of lines) {
+        const label = clean(line?.label, 200);
+        const wrong = !line || typeof line.account !== 'string' || !known.has(line.account) || typeof line.txn !== 'string' || !line.txn || !label
+          || !Number.isSafeInteger(line.cents) || line.cents <= 0 || typeof line.day !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(line.day) || Number.isNaN(Date.parse(`${line.day}T00:00:00Z`))
+          || !(line.category_id === null || line.category_id === undefined || Number.isSafeInteger(line.category_id));
+        if (wrong) throw new Problem(400, "One of those lines isn't from an account you chose, or is missing something. Read again and look it over.");
+        const key = `${line.account}\n${line.txn}`;
+        if (seenLine.has(key)) continue;
+        seenLine.add(key);
+        items.push({ label: label!, cents: line.cents, day: line.day, keep: line.keep !== false, category_id: line.category_id ?? null, bank: { account: line.account, txn: line.txn } });
+      }
+      return money(db, owner, clock).bringIn(items);
     },
 
     /** Forget the connection and the chosen accounts. What was already brought in as spending stays. */
