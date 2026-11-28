@@ -39,7 +39,7 @@ function Part({ id, title, children }) {
 }
 
 /** Every outside connection that is on, with what it sends, and a count of the ones that are off. */
-function connectionsFrom({ weather, mail, lookups, photos, bank, recalls, assistant, calendars, connector, paused }) {
+function connectionsFrom({ weather, mail, lookups, photos, bank, recalls, assistant, calendars, connector, backupCopy, paused }) {
   const rows = [];
   const add = (id, name, on, sends, to) => rows.push({ id, name, on, sends, to });
   if (weather) add('weather', 'Weather', Boolean(weather.place), weather.service?.sends, '/settings/connections#weather');
@@ -54,6 +54,7 @@ function connectionsFrom({ weather, mail, lookups, photos, bank, recalls, assist
   if (bank) add('bank', 'Bank accounts (SimpleFIN)', Boolean(bank.on && bank.connection), bank.service?.sends, '/settings/connections#bank');
   if (recalls) add('recalls', 'Recall alerts', Boolean(recalls.on), recalls.service?.sends, '/settings/connections#recalls');
   if (calendars) add('other-calendars', 'Other calendars', calendars.calendars.length > 0 && !paused?.calendars, calendars.service?.sends, '/settings/calendars#other-calendars');
+  if (backupCopy?.available && backupCopy.admin) add('backup-copy', 'A second backup copy', Boolean(backupCopy.on), backupCopy.sends, '/settings/data#backup-copy');
   if (assistant) add('assistant', 'AI assistant', Boolean(assistant.enabled), assistant.service?.sends, '/settings/connections#assistant');
   if (connector && connector.available !== false) add('ai-apps', 'Use Life Is from your AI app', Boolean(connector.household_on), connector.service?.sends, '/settings/connections#ai-apps');
   return rows;
@@ -66,9 +67,9 @@ export default function PrivacyCheck() {
     Promise.all([
       get('/api/manual'), get('/api/privacy/people'), get('/api/account'), get('/api/reminders'), get('/api/paused'),
       get('/api/weather'), get('/api/mail'), get('/api/lookups'), get('/api/photos'), get('/api/money/simplefin'),
-      get('/api/recalls'), get('/api/assistant'), get('/api/calendar/others'), get('/api/connector'),
-    ]).then(([manual, people, account, reminders, paused, weather, mail, lookups, photos, bank, recalls, assistant, calendars, connector]) => {
-      if (live) setData({ manual, people, account, reminders, paused, weather, mail, lookups, photos, bank, recalls, assistant, calendars, connector });
+      get('/api/recalls'), get('/api/assistant'), get('/api/calendar/others'), get('/api/connector'), get('/api/backup-copy'),
+    ]).then(([manual, people, account, reminders, paused, weather, mail, lookups, photos, bank, recalls, assistant, calendars, connector, backupCopy]) => {
+      if (live) setData({ manual, people, account, reminders, paused, weather, mail, lookups, photos, bank, recalls, assistant, calendars, connector, backupCopy });
     });
     return () => { live = false; };
   }, []);

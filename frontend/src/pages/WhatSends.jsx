@@ -43,7 +43,7 @@ function connectionsFrom(d) {
   if (rem?.can?.mail_available) add('reminders', 'Reminders by email to yourself', rem.settings?.email ? 'on' : 'off', rem.services?.email?.sends, '/settings/reminders');
   const bc = d.backupCopy;
   if (bc?.available) {
-    add('backup-copy', 'A second backup copy', bc.admin ? (bc.on ? 'on' : 'off') : 'admin', bc.sends, null);
+    add('backup-copy', 'A second backup copy', bc.admin ? (bc.on ? 'on' : 'off') : 'admin', bc.sends, '/settings/data#backup-copy');
   }
   add('recipe-web', 'Recipes from a website', !d.recipeWeb ? 'missing' : d.recipeWeb.available ? 'ask' : 'missing', d.recipeWeb?.service?.sends, '/settings/data#recipe-web');
   const a = d.assistant;
@@ -72,8 +72,7 @@ function Row({ c }) {
         {!c.sends && c.says && c.state !== 'missing' && <p data-says><span className="font-medium">What its own screen says:</span> {c.says} It has no sentence of its own yet.</p>}
         {c.state === 'ask' && c.sends && <p>There is nothing to turn on. It happens only when you ask.</p>}
       </div>
-      {c.to && c.state !== 'missing' ? <Link to={c.to} className="inline-flex min-h-[44px] items-center text-sm text-life-600 underline dark:text-life-200">{c.state === 'ask' ? 'See where it is used' : `Change ${c.name.toLowerCase()}`}</Link>
-        : c.id === 'backup-copy' && c.state !== 'missing' ? <p className="text-xs text-gray-500 dark:text-life-300">Its switch is not on a page yet.</p> : null}
+      {c.to && c.state !== 'missing' && c.state !== 'admin' ? <Link to={c.to} className="inline-flex min-h-[44px] items-center text-sm text-life-600 underline dark:text-life-200">{c.state === 'ask' ? 'See where it is used' : `Change ${c.name.toLowerCase()}`}</Link> : null}
     </li>
   );
 }
