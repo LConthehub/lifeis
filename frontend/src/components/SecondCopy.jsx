@@ -1,0 +1,113 @@
+import { useEffect, useState } from 'react';
+import axios from 'axios';
+import { Field, inputClass, buttonClass, quietButtonClass, errorMessage } from './ui';
+
+const touch = 'min-h-[44px]';
+const stamped = (at) => (at ? new Date(at).toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' }) : '');
+
+/**
+ * Settings > Your data: a second backup copy, sent off this computer each night. Only the person in charge sees it,
+ * and only on a Life Is someone hosts. Off until it is turned on. The passphrase and the app password are kept
+ * locked on the computer and are never shown again.
+ */
+export default function SecondCopy() {
+  const [s, setS] = useState(null);
+  const [editing, setEditing] = useState(false);
+  const [form, setForm] = useState({ place: 'webdav', address: '', username: '', password: '', passphrase: '', again: '' });
+  const [busy, setBusy] = useState('');
+  const [error, setError] = useState('');
+  const [said, setSaid] = useState('');
+
+  useEffect(() => { axios.get('/api/backup-copy').then(({ data }) => setS(data)).catch(() => setS({ available: false })); }, []);
+  if (!s || !s.available || !s.admin) return null;
+
+  const set = (patch) => setForm((f) => ({ ...f, ...patch }));
+  const open = () => {
+    setError(''); setSaid('');
+    setForm({ place: s.place ?? 'webdav', address: s.address ?? '', username: s.username ?? '', password: '', passphrase: '', again: '' });
+    setEditing(true);
+  };
+  const run = async (what, work, done) => {
+    setBusy(what); setError(''); setSaid('');
+    try { await work(); if (done) setSaid(done); } catch (err) { setError(errorMessage(err, "Couldn't do that")); }
+    setBusy('');
+  };
+  const save = (e) => {
+    e.preventDefault();
+    if (form.passphrase !== form.again) { setError("The two passphrases aren't the same"); return; }
+    return run('save', async () => {
+      const body = { place: form.place, passphrase: form.passphrase || null };
+      if (form.place === 'webdav') Object.assign(body, { address: form.address, username: form.username, password: form.password || null });
+      const { data } = await axios.put('/api/backup-copy', body);
+      setS({ ...s, ...data }); setEditing(false);
+    }, 'Saved. Press "Send a copy now" to try it.');
+  };
+  const sendNow = () => run('send', async () => {
+    const { data } = await axios.post('/api/backup-copy/send');
+    setS({ ...s, ...data });
+  });
+  const turnOff = () => {
+    if (!window.confirm('Turn off the second copy? Life Is forgets the passphrase and the app password. Copies already sent stay where they are.')) return;
+    run('off', async () => { const { data } = await axios.delete('/api/backup-copy'); setS({ ...s, ...data }); setEditing(false); }, 'Turned off.');
+  };
+
+  const where = s.place === 'folder' ? 'a folder on a second drive of this computer' : s.address;
+  const form_ = (
+    <form onSubmit={save} className="mt-3 space-y-3" data-copy-form>
+      {s.folder_offered && (
+        <fieldset className="space-y-1">
+          <legend className="text-sm font-medium text-gray-800 dark:text-life-50">Where the copy goes</legend>
+          {[['webdav', 'A WebDAV folder (Nextcloud, for example)'], ['folder', 'A folder on a second drive of this computer']].map(([value, label]) => (
+            <label key={value} className={`flex items-center gap-3 text-sm text-gray-800 dark:text-life-50 ${touch}`}>
+              <input type="radio" name="copy-place" checked={form.place === value} onChange={() => set({ place: value })} className="h-5 w-5 accent-life-600" />{label}
+            </label>
+          ))}
+        </fieldset>
+      )}
+      {form.place === 'webdav' && (
+        <>
+          <Field label="Address of the WebDAV folder"><input type="url" autoComplete="off" value={form.address} onChange={(e) => set({ address: e.target.value })} placeholder="https://cloud.example.com/remote.php/dav/files/you/Backups" className={`${inputClass} ${touch}`} /></Field>
+          <Field label="User name"><input type="text" autoComplete="off" value={form.username} onChange={(e) => set({ username: e.target.value })} className={`${inputClass} ${touch}`} /></Field>
+          <Field label={s.has_password ? 'App password (leave empty to keep the one saved)' : 'App password'}><input type="password" autoComplete="new-password" value={form.password} onChange={(e) => set({ password: e.target.value })} className={`${inputClass} ${touch}`} /></Field>
+          <p className="text-xs text-gray-500 dark:text-life-300">Make the folder first. Use an app password from your provider, not your main password.</p>
+        </>
+      )}
+      <Field label={s.on ? 'Passphrase (leave empty to keep the one saved)' : 'Passphrase'}><input type="password" autoComplete="new-password" value={form.passphrase} onChange={(e) => set({ passphrase: e.target.value })} className={`${inputClass} ${touch}`} /></Field>
+      <Field label="The passphrase again"><input type="password" autoComplete="new-password" value={form.again} onChange={(e) => set({ again: e.target.value })} className={`${inputClass} ${touch}`} /></Field>
+      <p className="text-xs text-gray-500 dark:text-life-300">At least 8 characters. Write it down somewhere safe. If you lose it, a copy cannot be opened, and nobody can open it for you.</p>
+      <div className="flex flex-wrap gap-2">
+        <button type="submit" disabled={busy !== ''} className={`${buttonClass} ${touch}`}>{s.on ? 'Save' : 'Turn on'}</button>
+        {(s.on || editing) && <button type="button" onClick={() => { setEditing(false); setError(''); }} className={`${quietButtonClass} ${touch}`}>Cancel</button>}
+      </div>
+    </form>
+  );
+
+  return (
+    <div className="space-y-2 py-1" data-copy-card>
+      <div className="flex items-baseline gap-2">
+        <h3 className="flex-1 font-semibold text-life-800 dark:text-life-50">A second backup copy</h3>
+        <span className={`rounded px-1.5 text-[11px] ${s.on ? 'bg-life-100 text-life-700' : 'bg-gray-100 text-gray-600'}`} data-copy-state>{s.on ? 'On' : 'Off'}</span>
+      </div>
+      <p className="text-sm text-gray-600 dark:text-life-100">A copy of everything, kept somewhere other than this computer, so a broken drive does not take it all. Off until you turn it on. Only the person in charge can change it.</p>
+      <p className="text-sm text-gray-600 dark:text-life-100"><span className="font-medium">What it sends:</span> <span data-copy-sends>{s.sends}</span></p>
+
+      {!s.on && form_}
+      {s.on && !editing && (
+        <div className="space-y-2" data-copy-on>
+          <p className="text-sm text-gray-700 dark:text-life-100" data-copy-where>Goes to {where}.{s.place === 'webdav' ? ` User name: ${s.username}. The app password and the passphrase are saved, locked, and are not shown again.` : ' The passphrase is saved, locked, and is not shown again.'}</p>
+          <p className="text-sm text-gray-700 dark:text-life-100" data-copy-last>
+            {!s.last_at ? 'No copy has been sent yet.' : s.last_ok ? `The last copy went ${stamped(s.last_at)}. ${s.last_note ?? ''}` : `The last try, ${stamped(s.last_at)}, did not work: ${s.last_note ?? 'It did not work.'}`}
+          </p>
+          <div className="flex flex-wrap gap-2">
+            <button type="button" disabled={busy !== ''} onClick={sendNow} className={`${buttonClass} ${touch}`}>{busy === 'send' ? 'Sending…' : 'Send a copy now'}</button>
+            <button type="button" disabled={busy !== ''} onClick={open} className={`${quietButtonClass} ${touch}`}>Change it</button>
+            <button type="button" disabled={busy !== ''} onClick={turnOff} className={`${quietButtonClass} ${touch}`}>Turn it off</button>
+          </div>
+        </div>
+      )}
+      {s.on && editing && form_}
+      {error && <p role="alert" className="text-sm text-red-600">{error}</p>}
+      {said && <p role="status" className="text-sm text-gray-700 dark:text-life-100">{said}</p>}
+    </div>
+  );
+}

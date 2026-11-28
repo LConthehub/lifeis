@@ -19,6 +19,7 @@ import { PersonalKeys } from '../components/Keys';
 import YourFiles, { CopyNotice, noteCopyMade } from '../components/YourFiles';
 import BusyLink from '../components/BusyLink';
 import UnlockButtons from '../components/UnlockButtons';
+import SecondCopy from '../components/SecondCopy';
 
 const IDLE_TEXT = { 5: '5 minutes', 15: '15 minutes', 30: '30 minutes', 60: '1 hour', 120: '2 hours', 480: '8 hours', 0: 'Stay signed in' };
 
@@ -90,6 +91,7 @@ const GROUPS = [
       { id: 'unlock', title: 'Unlocking Life Is', words: 'trial pay price purchase buy free', when: onDevice, render: () => <Unlock /> },
       { id: 'last-copy', title: 'Your copy', words: 'last copy made backup download how long ago lost phone remind digest', render: () => <CopyNotice hasBackup={onDevice()} /> },
       { id: 'backup', title: 'Backups', words: 'backup restore export file passphrase drive icloud', when: onDevice, render: () => <DeviceBackup /> },
+      { id: 'backup-copy', title: 'A second backup copy', words: 'second copy off the computer webdav nextcloud second drive backup nightly passphrase offsite', when: (user) => server() && user.is_admin, render: () => <Plain><SecondCopy /></Plain> },
       { id: 'your-files', title: 'Import and export', words: 'download everything export import bring in zip csv spreadsheet open files data stays with you portable pictures merge', render: () => <YourFiles hasBackup={onDevice()} /> },
       { id: 'recipe-web', title: 'Recipes from a website', words: 'import url link page photo ocr', render: () => <RecipesFromWeb /> },
       { id: 'recipes-out', title: 'Download recipes', words: 'export nextcloud cookbook zip', when: () => !inApp(), render: () => <RecipesOut /> },
