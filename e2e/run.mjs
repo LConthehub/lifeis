@@ -93,6 +93,8 @@ const SUITE = [
   { specs: ['jot'], account: TRIAL },
   { specs: ['checkups', 'check-in', 'incident-log'], account: TRIAL },
   { specs: ['printouts'], account: TRIAL },
+  { specs: ['first-step'], account: TRIAL },
+  { specs: ['filled-prints'], account: TRIAL },
   { specs: ['holidays'], account: TRIAL },
   { specs: ['trips'], account: TRIAL },
   { specs: ['plan-parts'], account: TRIAL },

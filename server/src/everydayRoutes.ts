@@ -27,6 +27,7 @@ import { splitRoutes } from './splitRoutes.ts';
 import { assistantRoutes } from './assistantRoutes.ts';
 import { pausedRoutes } from './pausedRoutes.ts';
 import { privacyRoutes } from './privacyRoutes.ts';
+import { firstStepRoutes } from './firstStepRoutes.ts';
 import { actionRoutes } from './actionRoutes.ts';
 import { holidayRoutes } from './holidayRoutes.ts';
 import { outdoorTripRoutes } from './outdoorTripRoutes.ts';
@@ -415,6 +416,7 @@ export function everydayRoutes(db: Db, options: Outside = {}): Route[] {
     ...assistantRoutes(db, options.assistant),
     ...pausedRoutes(db),
     ...privacyRoutes(db),
+    ...firstStepRoutes(db, options.assistant),
     ...actionRoutes(db),
     ...(options.reach ? connectionRoutes(db, options.reach) : []),
     ...enjoyingRoutes(db, options.calendars),
