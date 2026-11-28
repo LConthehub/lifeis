@@ -4,7 +4,7 @@ title: Life Is privacy policy
 
 # Life Is privacy policy
 
-Last updated: 24 November 2026
+Last updated: 28 November 2026
 
 **The short version: Life Is does not collect anything about you. What you put into it stays on your own device, or on a computer you run yourself. We never see it.**
 
@@ -65,23 +65,28 @@ These are not offered while the app keeps everything on your phone.
 | Follow a calendar link | Each calendar link you give | A request for its calendar, about once an hour, and nothing else. A calendar followed "busy only" keeps just the times |
 | Link photos from Immich | The Immich address you give | Your key, a question about which photos were taken on a plan's days, and a request for the ones a plan shows. Nothing in Immich is changed |
 | Connect a media or book server (Jellyfin, Emby, Audiobookshelf, Calibre, Calibre-Web, Kavita or another OPDS catalog) | The server you name | Your key or sign-in, and requests to read its list and covers. Life Is only reads. Nothing on the server is changed |
+| Turn on a second backup copy (only on a Life Is you host) | The WebDAV folder you name, or a folder on a second drive of the computer Life Is runs on | Everything Life Is holds, as one backup file locked with your passphrase, so only the passphrase opens it. It goes once a night, and when you press Send a copy now, to the one place you chose. The newest three copies are kept there and older ones are removed. Whoever runs a WebDAV folder can see that a file arrived, and how large it is |
 | Turn on bank reading through SimpleFIN (only on a Life Is you host) | The SimpleFIN server your setup token names | Your setup token, once, to claim a private access address. After that, only when you press "Read now": a request for the accounts you chose and their transactions for the dates you picked, signed in with that access address. Nothing from Life Is is sent. |
 
 Each of those services has its own privacy policy, and sees the internet address the request comes from, as any website does.
+
+### A link to your busy times (only on a Life Is you host)
+
+You can make a link to give someone who is planning around you. The page behind it shows blocks of busy and free time for the next four weeks and nothing else: no titles, names, places or notes. It is off until you make one, it ends on the day you pick, and you can turn it off at once. It is a page on your own Life Is, so nothing is sent to anyone until that person opens it.
 
 Reading bank accounts through SimpleFIN is off until you turn it on, and it is read only. It is offered only on a Life Is you host, never in the app while it keeps everything on your phone. The access address SimpleFIN gives you is kept sealed on your own server. It is never shown to a page, written to a log, or put in a download. You can disconnect at any time, which forgets it. SimpleFIN has its own privacy policy and sees the internet address the request comes from.
 
 ### Personal keys, for voice shortcuts (only on a Life Is you host)
 
-A personal key lets a shortcut on your phone, such as one you build in Apple's Shortcuts app and run with Siri, ask your own Life Is for a few things: the grocery list, what is on today, the week's meals, adding groceries, and adding a reminder. Keys are off until you make one, are offered only on a Life Is you host (never in the app while it keeps everything on your phone), and each does only what you ticked for it. A key sees only what you can see, and never reaches guns or ammunition, measures, hidden gifts, money or mail.
+A personal key lets a shortcut on your phone, such as one you build in Apple's Shortcuts app and run with Siri, ask your own Life Is for a few things: the grocery list, what is on today, the week's meals, adding groceries, adding a reminder, adding a jotting, moving a thing to a place, and saying where a thing is. Keys are off until you make one, are offered only on a Life Is you host (never in the app while it keeps everything on your phone), and each does only what you checked for it. A key sees only what you can see, and never reaches guns or ammunition, measures, hidden gifts, money or mail.
 
 The key is shown once, when you make it. Your Life Is keeps only a scrambled form of it, the key's name, what it may do, and the last day it was used. You can turn a key off or delete it at any time, and it stops working at once. Life Is sends nothing to anyone because of a key: the request goes from your phone to your own Life Is. Siri turns your speech into text on your device or on Apple's side, as it always does, and that is covered by Apple's own privacy information, not by this policy.
 
 ### Use Life Is from your AI app (only on a Life Is you host)
 
-This lets an AI app you already use, such as Claude, read parts of your Life Is and add a few safe things. It sends something only when the AI app asks. Then what Life Is holds in the sections you ticked for that connection goes to the company that makes that AI app (Anthropic, for Claude), through that company's servers. That company's own privacy policy covers what it does with it. Nothing is sent at any other time.
+This lets an AI app you already use, such as Claude, read parts of your Life Is and add a few safe things. It sends something only when the AI app asks. Then what Life Is holds in the sections you checked for that connection goes to the company that makes that AI app (Anthropic, for Claude), through that company's servers. That company's own privacy policy covers what it does with it. Nothing is sent at any other time.
 
-It is off until the person in charge turns it on, and each person then connects their own and checks what it may see. It is offered only on a Life Is you host, never in the app while it keeps everything on your phone. It never includes guns or ammunition, measures, gifts, passwords and keys, the house manual or mail. It can add only a grocery line, a calendar event, a reminder or a title on a list, and only with its own tick. It never changes or deletes anything. You can change or cut off a connection at any time, and the person in charge can turn the whole thing off. Either stops it at once.
+It is off until the person in charge turns it on, and each person then connects their own and checks what it may see. It is offered only on a Life Is you host, never in the app while it keeps everything on your phone. It never includes guns or ammunition, measures, gifts, passwords and keys, the house manual or mail. It can add only a grocery line, a calendar event, a reminder or a title on a list, and only with its own check box. It never changes or deletes anything. You can change or cut off a connection at any time, and the person in charge can turn the whole thing off. Either stops it at once.
 
 Each connection in the second table is off until you turn it on, says what it sends, and connects your computer directly to the service you name. Settings, under Connections, lists them all.
 
@@ -93,7 +98,7 @@ When you take or choose a photo of a recipe, the words are read from it on your 
 
 ## Payments
 
-The app is free to download now. When the one-time payment for the parts beyond the kitchen arrives, the store you got the app from will handle it, under its own terms and privacy policy. We will not receive your card details.
+The phone app has a free trial. Unlocking it, and adding the Windows version, are one-time payments made through Google Play, under its own terms and privacy policy. We do not receive your card details, and there is no account with us. The Windows version unlocks with a code that your phone makes from the PC's number, so nothing about you is sent to us. A Life Is you host yourself is free.
 
 ## Children
 
@@ -101,7 +106,7 @@ Life Is is a household tool for general use and is not directed at children. Sin
 
 ## Your rights and your data
 
-Measures, the numbers a person keeps over time, are seen only by that person: there is no way to share them, and they are left out of search, reminders, the assistant, voice keys and everyone else's download. Because everything is kept by you, you already hold it. You can read, change, export, back up or delete it at any time, in the app. Uninstalling the app removes everything it kept on that device. There is nothing for us to delete, correct or hand over, because we have nothing.
+Measures, the numbers a person keeps over time, are seen only by that person: there is no way to share them, and they are left out of search, reminders, the assistant, voice keys and everyone else's download. The same is true of jottings, checkups, the daily check-in and the incident log. Medicines are kept the same way, and a person may share one with chosen people in the house. Because everything is kept by you, you already hold it. You can read, change, export, back up or delete it at any time, in the app. Uninstalling the app removes everything it kept on that device. There is nothing for us to delete, correct or hand over, because we have nothing.
 
 ## Changes to this policy
 
