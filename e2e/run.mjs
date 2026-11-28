@@ -46,6 +46,7 @@ const SUITE = [
   { specs: ['home-services'] },
   { specs: ['guns'] },
   { specs: ['medicines'] },
+  { specs: ['caring'] },
   { specs: ['letterboxd'] },
   { specs: ['packing'] },
   { specs: ['search'] },
