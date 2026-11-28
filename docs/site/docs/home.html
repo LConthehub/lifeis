@@ -20,13 +20,14 @@
 <div class="layout">
 <nav class="menu" aria-label="Guides">
   <a href="getting-started.html">Get started</a>
-  <a href="install.html">Install with Docker</a>
   <a href="home.html" aria-current="page">Your home</a>
   <a href="upkeep.html">Upkeep</a>
   <a href="licenses.html">Licenses and recalls</a>
+  <a href="garden.html">The garden</a>
   <a href="kitchen.html">The kitchen</a>
   <a href="money.html">Money and budget</a>
   <a href="routines.html">Routines and the chore chart</a>
+  <a href="care.html">Medicines and care</a>
   <a href="plans.html">Plans and projects</a>
   <a href="holidays.html">Holidays</a>
   <a href="trips.html">Outdoor trips</a>
@@ -41,7 +42,7 @@
 </nav>
 <main>
 <h1 id="your-home">Your home</h1>
-<p>The <strong>in order</strong> section holds what you own, where it is, what it is for, and where it has been. It also holds the records that go with each thing, your pets, your <a href="licenses.html">licenses</a> and a House Manual for a sitter. Jobs that come round again are in <a href="upkeep.html">Upkeep</a>. Its tabs are House Manual, Upkeep, Pets, Places and Things. Home lab is a chip at the top of the House Manual, and Licenses is a chip on Things.</p>
+<p>The <strong>in order</strong> section holds what you own, where it is, what it is for, and where it has been. It also holds the records that go with each thing, your pets, your <a href="licenses.html">licenses</a> and a House Manual for a sitter. Jobs that come round again are in <a href="upkeep.html">Upkeep</a>. Its tabs are House Manual, Upkeep, Pets, Places and Things, and Garden if you look after one (see <a href="garden.html">The garden</a>). Home lab is a chip at the top of the House Manual. Licenses and Renting are chips on Things.</p>
 <h2 id="places">Places</h2>
 <p>A place is a room, a shelf in it, a bin on the shelf. Write a whole path at once, with <code>›</code> or <code>&gt;</code> between the levels: <code>Garage › Tool shelf › Red bin</code>. Levels that already exist are reused.</p>
 <p>Wherever Life Is asks "Where it is", the list ends with <strong>A new place…</strong>, so you never have to stop to make one.</p>
@@ -53,13 +54,21 @@
 <p>Kinds give every thing of that kind the same fields. When one thing needs something no other has, choose <strong>Change</strong> on the thing and use <strong>Add a field of your own</strong>. Give it a name and a value, such as "Paint color: Sage". It shows on that thing's page, and search finds it.</p>
 <h3 id="asset-numbers">Asset numbers</h3>
 <p>Each thing gets an asset number when you add it, such as <code>000-012</code>. The numbers count up from the last one. The number shows on the thing's page and in the home inventory, and it is printed on the thing's sticker. The Find box on the Things page finds a thing by its number.</p>
+<h3 id="pieces">Pieces</h3>
+<p>Some things have small parts that go missing: the lid, the piercing pin of an egg cooker, the tray. On the thing's page, the <strong>Pieces</strong> card lists them. Choose <strong>Add a piece</strong>: what it is, <strong>How many</strong>, whether it is <strong>Here</strong>, <strong>Missing</strong> or <strong>Broken</strong>, and <strong>Where it is kept</strong> if you want to say. Pieces never fill your Things list, and search finds a thing by the names of its pieces.</p>
+<ul><li><strong>Check the pieces</strong> goes through them with a check box each. What you check is here. What you leave unchecked is marked missing, and it says "All 5 pieces here" when every one is checked. The card then says when you last checked.</li><li>A missing or broken piece has <strong>Add to shopping</strong>, which puts it on the grocery list.</li><li>Check <strong>Replace it every so often</strong> and give a number of days, weeks, months or years, and the piece becomes its own <a href="upkeep.html">Upkeep</a> job, such as "Egg cooker: new piercing pin".</li><li>When a thing you lent comes back, <strong>It's back: check the pieces</strong> opens the check for you.</li></ul>
 <h3 id="insured">Insured</h3>
 <p>On a thing, check <strong>Insured</strong> if your insurance covers it. The home inventory can then be limited to just those things.</p>
 <h3 id="things-you-no-longer-have">Things you no longer have</h3>
 <p>When you sell something, give it away, throw it out, or it is stolen, open it and choose <strong>No longer have it</strong>. Pick what happened and the day. You can say who it went to, and for a sale, what you got. The thing leaves your lists and totals, but its record is kept. To see those things, choose <strong>No longer have</strong> on the Things page.</p>
 <p>Changed your mind, or marked the wrong one? Open it and choose <strong>I have it again</strong>.</p>
+<h3 id="your-collection-among-your-things">Your Collection among your things</h3>
+<p>Your films, records, printed books and cartridges live in your <a href="collection.html">Collection</a>, and each copy is one of your things too. On the Things page, the <strong>Collection</strong> chip lists them as rows, with their format, place and worth, and counts them in the totals ("12 things in all, 4 of them from your Collection"). Open one to change it in the Collection. Copies that are only on a server, and titles that are only wanted, are never counted. The home inventory shows them room by room, with a link to their title.</p>
 <h3 id="bringing-in-from-homebox">Bringing in from HomeBox</h3>
 <p>If you keep your things in HomeBox, export its inventory as a CSV file. On Things, choose <strong>Bring in from HomeBox</strong> and pick the file. The file is read on your own Life Is and sent nowhere. You see what is in it first: how many things, which kinds, places and tags are new, which things will go under "No longer have", and any asset numbers that were already taken and will get the next free number. Nothing is kept until you say so. Bringing in the same file again adds nothing.</p>
+<h2 id="renting">Renting</h2>
+<p>If you rent, <strong>Renting</strong> (a chip on Things) keeps what a renter needs, only for you. Life Is sends nothing to your landlord. You send any note yourself.</p>
+<ul><li><strong>The lease.</strong> Choose <strong>Add the lease</strong>: when it starts and ends, the day <strong>Rent is due</strong>, the deposit, the landlord's name and how to reach them, and a notice day with what the notice is for. You pick the notice day from your lease. Life Is only reminds you, in your morning reminder, before the lease ends and before a notice day. It is a reminder of what you typed, not advice about your lease.</li><li><strong>Repairs for the landlord.</strong> Choose <strong>Add a repair</strong>, say what needs fixing and what is wrong, in your words. It is an Upkeep job marked as the landlord's, so it says <strong>Ask the landlord</strong> in place of Done. Life Is writes a dated note. Copy it or share it from your phone, and send it yourself. Keeping it marks the landlord as asked, and the job says how many days ago. Each note is kept under <strong>Notes to the landlord</strong>. Press <strong>It was fixed</strong> on the job when it is.</li><li><strong>Move-in and move-out record.</strong> Add a room, such as Kitchen. Write how it looks and add your own photos when you move in. Do the same when you move out, and the two sit side by side. <strong>Print the record</strong> makes it a letter page.</li></ul>
 <h2 id="filling-a-place">Filling a place</h2>
 <p>Open a place and choose <strong>Fill this place</strong>. Then keep scanning:</p>
 <div class="wide"><table><thead><tr><th>You scan</th><th>What happens</th></tr></thead><tbody><tr><td>A book, film, album or game you do not have</td><td>It is looked up, added, and put here</td></tr><tr><td>Something you already have</td><td>It is moved here, and its history says where from</td></tr><tr><td>A blank Life Is sticker</td><td>It asks what the sticker is on, once</td></tr><tr><td>Another place's sticker</td><td>It switches to filling that place</td></tr><tr><td>A barcode nobody knows</td><td>It asks what it is, and keeps the barcode for next time</td></tr></tbody></table></div>
@@ -88,7 +97,7 @@
 <p><strong>Press Print or save as PDF, and keep a copy somewhere other than home.</strong> The chore chart, the collection list, the guns list and the stickers take the same <strong>Print style</strong>. An inventory that burns with the house helps nobody.</p>
 <h2 id="pets">Pets</h2>
 <p>Each pet has a profile: what they are, their breed and birthday, their vet with a number you can tap to call, their microchip number, what they eat, and notes such as allergies. Add a photo, and note their weight from time to time: Life Is shows the change since last time.</p>
-<p>A pet's <strong>care</strong> is upkeep that belongs to them. Pick from what suits their kind (heartworm prevention for a dog, the litter box for a cat) or add anything else. Say when it was last done and Life Is knows when it is next due. Care works like any other job in <a href="upkeep.html">Upkeep</a>: it shows in your morning reminder and on the calendar, and each time it was done is kept. Monthly meds belong here.</p>
+<p>A pet's <strong>medicines</strong> go in <a href="care.html">Medicines and care</a>, where a medicine shows as a step in the pet's routine. A pet's <strong>care</strong> is upkeep that belongs to them. Pick from what suits their kind (heartworm prevention for a dog, the litter box for a cat) or add anything else. Say when it was last done and Life Is knows when it is next due. Care works like any other job in <a href="upkeep.html">Upkeep</a>: it shows in your morning reminder and on the calendar, and each time it was done is kept. Monthly meds belong here.</p>
 <p>A pet can also have a day-to-day <strong>routine</strong>, such as feed, fresh water and walk. It shows on every person's front page, and anyone can check off a step so everyone sees who did it and when. See <a href="routines.html#routines-for-a-pet">Routines for a pet</a>.</p>
 <h2 id="the-house-manual">The House Manual</h2>
 <p>The House Manual is what someone else needs to know to look after your home: a sitter, a guest, family, or you on the day something goes wrong. It has four parts, each with ideas to start from:</p>

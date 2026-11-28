@@ -35,6 +35,8 @@ When a timer ends, the page shows a notice, beeps and buzzes where the browser a
 
 ## The week
 
+Choose **Print**, then **Print meals and groceries**, for one letter page with the week's meals and the grocery list beside them. See [Get started](getting-started.html#printing-a-page).
+
 Put recipes on days and meals. The front page shows today's, and the calendar shows the week.
 
 ## Groceries
