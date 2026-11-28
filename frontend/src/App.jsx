@@ -203,9 +203,9 @@ function Shell({ user, demo = false, onLogout }) {
         {/* The bands of a 1970s kitchen (gold, orange, rust, brown), as a stripe under the bar. */}
         <Stripe />
       </header>
-      <main className="mx-auto max-w-5xl px-3 pb-[calc(5.5rem+env(safe-area-inset-bottom))] pt-4 sm:px-4 sm:pb-4 xl:max-w-6xl print:pb-4">
+      <main className="mx-auto max-w-5xl px-3 min-[360px]:px-4 pb-[calc(5.5rem+env(safe-area-inset-bottom))] pt-4 sm:px-4 sm:pb-4 xl:max-w-6xl print:pb-4">
         {/* The page is a sheet of frosted glass over the cream (or coffee), so everything on it reads clearly. */}
-        <div className="rounded-3xl bg-card/70 p-4 shadow-xl shadow-life-800/10 ring-1 ring-life-200/70 backdrop-blur-md dark:bg-life-900/75 dark:shadow-black/30 dark:ring-life-700 sm:p-6">
+        <div className="rounded-3xl bg-card/70 p-4 min-[360px]:p-5 shadow-xl shadow-life-800/10 ring-1 ring-life-200/70 backdrop-blur-md dark:bg-life-900/75 dark:shadow-black/30 dark:ring-life-700 sm:p-6">
         {demo && (
           <p className="mb-4 rounded-xl bg-card/90 px-4 py-2.5 text-sm text-gray-700 shadow print:hidden dark:bg-life-800 dark:text-life-100" role="note" data-demo-banner>
             <strong className="text-life-700 dark:text-life-100">Demo.</strong> This household is made up, and everything is reset to the sample data each night. Try anything.
@@ -308,8 +308,8 @@ function Shell({ user, demo = false, onLogout }) {
       <div id="print-root" />
       {/* Phones: the heart and "Life is" (Home) and the sections along the bottom, an icon over each word, always
           on screen and in reach of a thumb. Hidden from the sm breakpoint up, where the drop-down in the header does it. */}
-      <nav aria-label="Home and sections" className="safe-bottom fixed inset-x-0 bottom-0 z-30 bg-life-bar text-white shadow-[0_-2px_8px_rgba(0,0,0,0.15)] sm:hidden print:hidden">
-        <div className="safe-sides flex">
+      <nav aria-label="Home and sections" className="safe-bottom safe-sides fixed inset-x-0 bottom-0 z-30 bg-life-bar text-white shadow-[0_-2px_8px_rgba(0,0,0,0.15)] sm:hidden print:hidden">
+        <div className="flex px-2">
           <BarLink to="/" mark word="Life is" current={pathname === '/'} />
           {showing.map((s) => <BarLink key={s.word} to={s.home} icon={s.icon} word={s.shown ?? s.word} current={s === section} />)}
         </div>
