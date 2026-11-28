@@ -4,6 +4,7 @@ import axios from 'axios';
 import SubChips, { ROUTINE_CHIPS } from '../components/SubChips';
 import Modal, { Field, inputClass, buttonClass, quietButtonClass, cardClass, errorMessage } from '../components/ui';
 import PrintFrame, { PrintStyleChoice } from '../print/PrintFrame';
+import { clockWords } from '../print/FilledSheets';
 
 /**
  * Caring for a parent: a person you look after, with everything filed under their name (core/src/care.ts). It is private to
@@ -56,7 +57,7 @@ export default function CarePage() {
         <span className="block break-words font-semibold text-life-800 dark:text-life-50">{c.name}</span>
         {c.relation && <span className="block text-xs text-gray-600 dark:text-life-200">{c.relation}</span>}
         <span className="block text-sm text-gray-700 dark:text-life-100">
-          {c.next_visit ? `Next: ${c.next_visit.title}, ${shortDay(c.next_visit.day)}${c.next_visit.time ? ` at ${c.next_visit.time}` : ''}` : 'Nothing coming up'}
+          {c.next_visit ? `Next: ${c.next_visit.title}, ${shortDay(c.next_visit.day)}${c.next_visit.time ? ` at ${clockWords(c.next_visit.time)}` : ''}` : 'Nothing coming up'}
         </span>
         {!c.mine && <span className="block text-xs text-gray-600 dark:text-life-200">Kept by {c.keeper}</span>}
       </Link>
@@ -175,7 +176,7 @@ export function CareOnePage() {
         <ul className="space-y-2">
           {c.visits.map((v) => (
             <li key={v.id} className={`${cardClass} space-y-0.5`} data-visit={v.title}>
-              <p className="font-medium text-gray-800 dark:text-life-50">{shortDay(v.day)}{v.time ? ` at ${v.time}` : ''}: {v.title}</p>
+              <p className="font-medium text-gray-800 dark:text-life-50">{shortDay(v.day)}{v.time ? ` at ${clockWords(v.time)}` : ''}: {v.title}</p>
               <p className="text-xs text-gray-600 dark:text-life-200">{kindWord(v.kind)}{v.driver ? ` · ${v.driver} is driving` : ''}{v.place ? ` · ${v.place}` : ''}</p>
               {v.note && <p className="whitespace-pre-wrap break-words text-xs text-gray-600 dark:text-life-200">{v.note}</p>}
               {mine && <button type="button" onClick={() => setModal({ visit: v })} className={`${smallButton} mt-1`} aria-label={`Change ${v.title}`}>Change</button>}
@@ -494,7 +495,7 @@ export function CareSheetPage() {
               <div key={r.name} className="space-y-0.5">
                 <p className="text-sm font-semibold">{r.name}</p>
                 <ul className="space-y-0.5">
-                  {r.times.map((t) => <li key={t.name} className="break-words text-sm">{t.name}{t.at ? ` (${t.at})` : ''}: {t.steps.join(', ')}</li>)}
+                  {r.times.map((t) => <li key={t.name} className="break-words text-sm">{t.name}{t.at ? ` (${clockWords(t.at) || t.at})` : ''}: {t.steps.join(', ')}</li>)}
                 </ul>
               </div>
             ))}
