@@ -33,7 +33,7 @@ await firstRun();
 
 // ---------- a project, then the trial ends ----------
 await page.goto(base + '/projects'); await wait(1200);
-await page.getByRole('button', { name: /+ New/ }).click(); await wait(400);
+await page.getByRole('button', { name: /\+ New/ }).click(); await wait(400);
 let form = page.getByRole('dialog');
 await form.getByLabel('What it is *').fill('Shirt dress');
 await form.getByRole('button', { name: /Save|Add|Create/ }).first().click(); await wait(1800);
@@ -93,7 +93,5 @@ await page.evaluate(() => localStorage.setItem('lifeis.stand-in-google-purchase'
 await page.getByRole('button', { name: 'Restore my purchase' }).click(); await wait(1500);
 say('restore with a purchase unlocks again', (await page.locator('[data-access="unlocked"]').count()) > 0);
 await page.screenshot({ path: shots + '/unlock-restored-375.png' });
-console.log(bad.length ? 'PROBLEMS SEEN:
-' + [...new Set(bad)].join('
-') : 'no page errors');
+console.log(bad.length ? 'PROBLEMS SEEN:\n' + [...new Set(bad)].join('\n') :'no page errors');
 await browser.close();
