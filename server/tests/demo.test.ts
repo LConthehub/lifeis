@@ -5,6 +5,7 @@ import type { AddressInfo } from 'node:net';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { afterEach, beforeEach, expect, it } from 'vitest';
+import { addDays, dayNumber } from '../../core/src/small.ts';
 import { createApp } from '../src/app.ts';
 import { openDatabase, type OpenDatabase } from '../src/database.ts';
 import { demoFromEnv, resetDemo } from '../src/demo.ts';
@@ -35,6 +36,7 @@ beforeEach(async () => {
   database = await openDatabase(path.join(folder, 'data'), path.join(folder, 'keys'));
   await resetDemo(database.db, DEMO);
   server = createServer(createApp({ db: database.db, demo: DEMO }));
+  server.keepAliveTimeout = 120_000; // a reset takes longer than the usual 5 seconds a quiet connection is kept
   await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve));
   base = `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
 });
@@ -77,8 +79,10 @@ it('the sign-in page is handed the demo sign-in, which opens a household with so
   expect(JSON.stringify((await guest.get('/api/kitchen/pantry')).json)).toMatch(/Duke's mayonnaise[\s\S]*Texas Pete/);
   expect(jobs.map((j: { name: string }) => j.name)).toContain('Hurricane kit');
   const trips = (await guest.get('/api/plans/trips')).json;
-  expect(trips).toHaveLength(1);
-  expect(trips[0].name).toMatch(/Deer hunting trip|Spot fishing|Outer Banks beach week/);
+  // All three trips are kept, each with a year behind it; the one that fits the season also has a year coming.
+  expect(trips.map((t: { name: string }) => t.name).sort()).toEqual(['Deer hunting trip', 'Outer Banks beach week', 'Spot fishing']);
+  expect(trips.every((t: { years: unknown[] }) => t.years.length >= 1)).toBe(true);
+  expect(trips.filter((t: { latest: { when: string } }) => t.latest.when === 'ahead')).toHaveLength(1);
   expect((await guest.get('/api/auth/status')).json.user).toMatchObject({ username: 'demo', is_admin: false });
 });
 
@@ -133,3 +137,71 @@ it('a visitor can change things, but not lock others out, add people, publish a 
   await again.post('/api/auth/login', DEMO);
   expect((await again.get('/api/kitchen/grocery')).json.map((g: { label: string }) => g.label)).not.toContain('Oat milk');
 });
+
+/** Everything the demo holds, as text, with each date given as how many days it is from "today". */
+async function snapshot(today: string): Promise<Record<string, string[]>> {
+  const dir = mkdtempSync(path.join(tmpdir(), 'lifeis-demo-year-'));
+  const opened = await openDatabase(path.join(dir, 'data'), path.join(dir, 'keys'));
+  try {
+    await resetDemo(opened.db, DEMO, { today });
+    const here = dayNumber(today);
+    const tables = (await opened.db.all<{ name: string }>("SELECT name FROM sqlite_master WHERE type = 'table' AND name NOT LIKE 'sqlite_%' ORDER BY name")).map((t) => t.name);
+    const out: Record<string, string[]> = {};
+    for (const table of tables) {
+      if (table === 'users') continue; // sign-in hashes are salted, so they differ every time
+      const rows = await opened.db.all(`SELECT * FROM "${table}"`).catch(() => []);
+      out[table] = rows.map((row) => JSON.stringify(row)
+        .replace(/(?<![0-9])(20\d\d-\d\d-\d\d)(?![0-9])/g, (_m, d: string) => `D${dayNumber(d) - here}`)
+        // A yearly date keeps its first year (a birthday in 1958): it is told by where it falls in today's year.
+        .replace(/(?<![0-9])(19\d\d)-(\d\d-\d\d)(?![0-9])/g, (_m, _y: string, md: string) => `Y${(((dayNumber(`${today.slice(0, 4)}-${md}`) - here) % 365) + 365) % 365}`)
+        // A year on its own (a trip's year, "Thanksgiving 2026") is told by how far it is from this year.
+        .replace(/(?<=[ "])(20\d\d)(?![0-9-])/g, (_m, y: string) => (Math.abs(Number(y) - Number(today.slice(0, 4))) <= 1 ? `R${Number(y) - Number(today.slice(0, 4))}` : y))
+        // The calendar year a plan is kept under can fall either side of New Year's Day when a day moves by 364 days, so it is left out.
+        .replace(/"year":\d+,?/g, '')
+        // A birthday keeps its month and day, which move by a day when its date does.
+        .replace(/"rule":"fixed","month":\d+,"day_of_month":\d+/g, '"rule":"fixed"')
+        // A bill that comes round by the month moves by calendar months, which are not all 28 days, so the day it falls due can differ by one.
+        .replace(/"first_due":"D-?\d+"/g, '"first_due":"D~"')).sort();
+    }
+    return out;
+  } finally {
+    opened.close();
+    rmSync(dir, { recursive: true, force: true });
+  }
+}
+
+it('the same day builds the same year, and a day 52 weeks on builds the same year shifted', async () => {
+  const first = await snapshot('2026-09-15');
+  const again = await snapshot('2026-09-15');
+  expect(again).toEqual(first);
+  // 52 weeks later keeps the weekdays and the turn of the year, so everything lands the same number of days from "today".
+  const later = await snapshot('2027-09-14');
+  for (const table of Object.keys(first)) expect(later[table], table).toEqual(first[table]);
+}, 180_000);
+
+it('the year is a believable size, and reads as real life with gaps', async () => {
+  const guest = visitor();
+  await guest.post('/api/auth/login', DEMO);
+  const count = async (address: string) => ((await guest.get(address)).json as unknown[]).length;
+  const titles = await count('/api/media');
+  expect(titles).toBeGreaterThanOrEqual(130);
+  expect(titles).toBeLessThanOrEqual(170);
+  expect(await count('/api/kitchen/recipes')).toBeGreaterThanOrEqual(55);
+  expect(await count('/api/kitchen/recipes')).toBeLessThanOrEqual(70);
+  const rows = async (sql: string, args: (string | number)[] = []) => (await database.db.all<Record<string, number>>(sql, args));
+  // A year of spending.
+  const spent = (await rows('SELECT COUNT(*) AS n, MIN(day) AS first, MAX(day) AS last FROM money_entries'))[0]!;
+  expect(spent.n).toBeGreaterThan(200);
+  expect(dayNumber(String(spent.last)) - dayNumber(String(spent.first))).toBeGreaterThan(330);
+  // The three trips were each taken in the past year.
+  const trips = (await guest.get('/api/plans/trips')).json as { name: string; years: { day: string }[] }[];
+  const now = new Date();
+  const todayIs = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
+  for (const trip of trips) expect(trip.years.some((y) => y.day < todayIs && dayNumber(todayIs) - dayNumber(y.day) <= 365), trip.name).toBe(true);
+  // Weeks differ: some are busy, some are slow.
+  const perWeek = (await rows('SELECT COUNT(*) AS n FROM money_entries WHERE day >= ? AND day < ? GROUP BY CAST((julianday(?) - julianday(day)) / 7 AS INTEGER)', [addDays(todayIs, -364), todayIs, todayIs])).map((r) => r.n!);
+  expect(Math.max(...perWeek)).toBeGreaterThan(Math.min(...perWeek) * 2);
+  // Nothing in the sample plans names a holiday of a faith.
+  const everything = JSON.stringify(await rows('SELECT title, note FROM events')) + JSON.stringify((await guest.get('/api/plans/all')).json);
+  expect(everything).not.toMatch(/church|chapel|christmas|easter|prayer|sermon|hanukkah|ramadan|diwali/i);
+}, 120_000);
