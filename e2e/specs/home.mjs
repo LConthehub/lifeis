@@ -119,7 +119,6 @@ await page.screenshot({ path: shots + '/display-name-home-375.png' });
 await page.setViewportSize({ width: 1100, height: 900 });
 
 await page.goto(base + '/settings/connections'); await wait(1000);
-page.once('dialog', (d) => d.accept());
 await page.getByLabel('Turn on weather').click(); await wait(1000);
 say('unchecking turns it off at once and keeps the place for later, with Forget it', /Weather on the front page\s*Off/.test(flat(await text())) && /Kept for later: Springfield, Missouri/.test(flat(await text())) && await page.getByRole('button', { name: 'Forget it' }).isVisible());
 await page.goto(base + '/'); await wait(1200);
