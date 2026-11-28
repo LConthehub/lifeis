@@ -65,7 +65,25 @@ On the front page each time of day shows the steps that fall today as boxes. Che
 
 Choose **Step by step** to do the routine one big step at a time. **Done** checks the step off and moves on. **Back** and **Skip** move without checking. If a step has a wait, **Start the timer** counts it down. The timer is only for looking at. It does not stop anything.
 
-Checking off routines is free in the phone app, even after the trial of the paid parts.
+Checking off routines is free in the phone app, even after the free trial ends.
+
+## Just the first step
+
+When a whole routine, chore or project feels like too much, choose **Just the first step**. You get one step, in large type, and nothing else on the screen.
+
+- On a **routine**, the step is the next one not yet checked today.
+- On a **chore**, it is the first of the steps you wrote down, or the chore itself if it has none.
+- On a **project**, it is the next line under **What it uses** that is not yet marked used.
+
+Choose **Start 5 minutes** for a timer. When time is up it says so, and you can stop or keep going if it is going well. Choose **Done** to check the step off and see the next one. Choose **That's enough for today** to close it, with nothing marked and nothing said about it. If you have turned the assistant on, **Break it down for me** offers three smaller steps to pick from. See [Your data](your-data.html) for what that sends.
+
+## Medicines, checkups and care
+
+A medicine can be a step in a routine, where one tap means taken. Checkups, a daily check-in, an incident log and Caring for a parent are chips beside Routines. See [Medicines and care](care.html).
+
+## Printing a routine
+
+Choose **Print**, then **Print morning and evening**. It makes one letter page with the morning and evening routines as lines with a box to check by hand. See [Get started](getting-started.html#printing-a-page).
 
 ## The chore chart
 
