@@ -179,6 +179,9 @@ export default function PrivacyCheck() {
             <p>{closed.map((c) => c.name).join(', ')}. Nothing is sent for these.</p>
           </Line>
         )}
+        <li className="py-2">
+          <Link to="/what-this-app-sends" className="inline-flex min-h-[44px] items-center text-sm text-life-600 underline dark:text-life-200" data-what-sends-link>See every connection, with its sentence and how to check for yourself</Link>
+        </li>
       </Part>
     </div>
   );

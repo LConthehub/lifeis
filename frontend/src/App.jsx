@@ -5,6 +5,7 @@ import axios from 'axios';
 import Login from './pages/Login';
 import Home from './pages/Home';
 import PrivacyCheck from './pages/PrivacyCheck';
+import WhatSends from './pages/WhatSends';
 const Recipes = lazyPage(() => import('./pages/Recipes'));
 const RecipePage = lazyPage(() => import('./pages/Recipes').then((m) => ({ default: m.RecipePage })));
 const Week = lazyPage(() => import('./pages/Week'));
@@ -233,6 +234,7 @@ function Shell({ user, demo = false, onLogout }) {
           <Route path="/things/packing" element={<PackingPage />} />
           <Route path="/manual" element={<ManualPage />} />
           <Route path="/privacy-check" element={<PrivacyCheck />} />
+          <Route path="/what-this-app-sends" element={<WhatSends />} />
           <Route path="/manual/services" element={<HomeServicesPage />} />
           <Route path="/things/licenses" element={<LicensesPage />} />
           <Route path="/things/renting" element={<RentingPage />} />

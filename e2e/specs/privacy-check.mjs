@@ -84,4 +84,64 @@ const short = await page.locator('[data-privacy-check] a, [data-privacy-check] b
 check('every link is at least 44px tall', short.length === 0, short.join('; '));
 check('plain words: no "tick"', !/\btick/i.test(await page.locator('[data-privacy-check]').innerText()));
 await page.screenshot({ path: shots + '/privacy-check-changed-375.png', fullPage: true });
+
+// ---- "What this app sends": every connection, on or off, with its sentence, its switch, and how to check ----
+await page.goto(base + '/privacy-check'); await wait(1800);
+const sendsLink = page.locator('[data-what-sends-link]');
+check('the check-up links to "What this app sends"', await sendsLink.isVisible() && (await sendsLink.boundingBox()).height >= 43.5);
+await sendsLink.click(); await wait(2200);
+check('it opens the page', /\/what-this-app-sends$/.test(page.url()) && await page.locator('[data-what-sends]').isVisible());
+const rows = page.locator('[data-connection]');
+const names = await rows.locator('h3').evaluateAll((all) => all.map((h) => h.textContent));
+const need = ['Weather', 'Email', 'Grocery lookups', 'Book lookups', 'Film, music and game lookups', 'Photos from Immich', 'Jellyfin or Emby', 'Book servers', 'Bank accounts (SimpleFIN)', 'Recall alerts', 'Other calendars', 'Recipes from a website', 'AI assistant', 'Use Life Is from your AI app'];
+check('every outside connection is listed, on or off: ' + names.length, need.every((n) => names.includes(n)), need.filter((n) => !names.includes(n)).join(', '));
+const states = await rows.evaluateAll((all) => all.map((r) => [r.querySelector('h3').textContent, r.getAttribute('data-state'), Boolean(r.querySelector('[data-sends]')), Boolean(r.querySelector('[data-says]')), r.querySelector('a')?.getAttribute('href') ?? null]));
+const onPart = flat(await page.locator('[data-part="on"]').innerText());
+check('grocery lookups, the one that is on, are under On with what they send', /On \(1\)/.test(onPart) && /Grocery lookups/.test(onPart) && /What it sends:/.test(onPart) && /barcode/i.test(onPart), onPart.slice(0, 200));
+check('the ones that are off say so, and still carry their sentence', ['Weather', 'Email', 'Book lookups', 'Bank accounts (SimpleFIN)', 'Recall alerts', 'Other calendars'].every((n) => { const s = states.find((r) => r[0] === n); return s && s[1] === 'off' && s[2]; }), JSON.stringify(states.filter((s) => s[1] === 'off' && !s[2])));
+check('every connection that is offered has a sentence or says plainly it has none of its own', states.filter((s) => s[1] !== 'missing' && s[1] !== 'admin').every((s) => s[2] || s[3]), JSON.stringify(states.filter((s) => s[1] !== 'missing' && !s[2] && !s[3])));
+check('the connections with only their own screen\'s words are marked as that', (await page.locator('[data-says]').allInnerTexts()).every((x) => /What its own screen says:/.test(x)), String(await page.locator('[data-says]').count()));
+check('every connection links to its switch', states.filter((s) => s[1] !== 'missing' && s[0] !== 'A second backup copy').every((s) => s[4]), JSON.stringify(states.filter((s) => !s[4])));
+check('the AI connections are out of sight behind More while they are off', (await page.locator('[data-more] [data-connection]').count()) === 2 && !(await page.locator('[data-more]').evaluate((d) => d.open)));
+const mine = flat(await page.locator('[data-check="server"]').innerText());
+check('"Check for yourself" gives steps that are true of a Life Is you host', /developer tools/.test(mine) && /Network/.test(mine) && /router/.test(mine) && /firewall/.test(mine) && /does not keep a list/.test(mine), mine.slice(0, 200));
+check('there is no em dash and no "tick"', !/—|\btick/i.test(await page.locator('[data-what-sends]').innerText()));
+check('no sideways scroll at 375px', (await sideways()) <= 0, String(await sideways()));
+const small = await page.locator('[data-what-sends] a, [data-what-sends] summary, [data-what-sends] button').evaluateAll((els) => els.filter((e) => { const r = e.getBoundingClientRect(); return r.width > 0 && r.height < 43.5; }).map((e) => (e.textContent || '').trim().slice(0, 30) + ' ' + Math.round(e.getBoundingClientRect().height)));
+check('every link is at least 44px tall', small.length === 0, small.join('; '));
+await page.screenshot({ path: shots + '/what-sends-list-375.png', fullPage: true });
+await page.locator('[data-more] summary').click(); await wait(300);
+check('More shows the two AI connections, off, with their sentences', (await page.locator('[data-more] [data-sends]').count()) === 2);
+await page.locator('[data-part="check"]').scrollIntoViewIfNeeded();
+await page.locator('[data-part="check"]').screenshot({ path: shots + '/what-sends-check-375.png' });
+const before2 = JSON.stringify([(await api('GET', '/api/lookups')).json.groceries, (await api('GET', '/api/account')).json.idle_minutes]);
+await page.goto(base + '/what-this-app-sends'); await wait(1500);
+check('opening it changes nothing', before2 === JSON.stringify([(await api('GET', '/api/lookups')).json.groceries, (await api('GET', '/api/account')).json.idle_minutes]));
+// a link opens the switch
+await page.locator('[data-connection="weather"] a').click(); await wait(1800);
+check('a weather link opens Settings at its switch', /\/settings\/connections#weather$/.test(page.url()));
+// turn the groceries off: nothing is on
+await api('PUT', '/api/lookups', { groceries: false });
+await page.goto(base + '/what-this-app-sends'); await wait(1800);
+check('with grocery lookups off too, nothing is on and the page says so', /Nothing is on, so Life Is sends nothing outside/.test(flat(await page.locator('[data-part="on"]').innerText())));
+// found by Settings search
+await page.goto(base + '/settings'); await wait(1500);
+await page.getByLabel('Find a setting').first().fill('what this app sends'); await wait(400);
+const hit = page.locator('[data-settings-groups]').getByRole('button', { name: /What this app sends/ });
+check('Settings search finds "What this app sends"', await hit.isVisible());
+await hit.click(); await wait(1500);
+const open = page.locator('[data-what-sends-link]').last();
+check('it opens the Connections group with a link to the page', /\/settings\/connections#what-sends$/.test(page.url()) && await open.isVisible());
+await open.click(); await wait(1800);
+check('and the link opens the page', /\/what-this-app-sends$/.test(page.url()));
+
+// ---- the phone app keeping everything on the phone: its own way to check ----
+const phone = await context.newPage();
+await phone.addInitScript(() => { window.lifeisApp = { place: { kind: 'device' }, chooseAgain() {} }; });
+await phone.goto(base + '/what-this-app-sends'); await wait(2000);
+const dev = flat(await phone.locator('[data-check="device"]').innerText().catch(() => ''));
+check('on the phone app, "Check for yourself" is about the phone\'s own settings', /Settings, then Apps, then Life Is/.test(dev) && /airplane mode/.test(dev) && (await phone.locator('[data-check="server"]').count()) === 0, dev.slice(0, 200));
+check('on the phone, no sideways scroll', (await phone.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)) <= 0);
+await phone.locator('[data-part="check"]').scrollIntoViewIfNeeded();
+await phone.screenshot({ path: shots + '/what-sends-phone-375.png' });
 await browser.close();
