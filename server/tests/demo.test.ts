@@ -35,6 +35,7 @@ beforeEach(async () => {
   database = await openDatabase(path.join(folder, 'data'), path.join(folder, 'keys'));
   await resetDemo(database.db, DEMO);
   server = createServer(createApp({ db: database.db, demo: DEMO }));
+  server.keepAliveTimeout = 120_000; // a reset takes longer than the usual 5 seconds a quiet connection is kept
   await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve));
   base = `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
 });
@@ -77,8 +78,10 @@ it('the sign-in page is handed the demo sign-in, which opens a household with so
   expect(JSON.stringify((await guest.get('/api/kitchen/pantry')).json)).toMatch(/Duke's mayonnaise[\s\S]*Texas Pete/);
   expect(jobs.map((j: { name: string }) => j.name)).toContain('Hurricane kit');
   const trips = (await guest.get('/api/plans/trips')).json;
-  expect(trips).toHaveLength(1);
-  expect(trips[0].name).toMatch(/Deer hunting trip|Spot fishing|Outer Banks beach week/);
+  // All three trips are kept, each with a year behind it; the one that fits the season also has a year coming.
+  expect(trips.map((t: { name: string }) => t.name).sort()).toEqual(['Deer hunting trip', 'Outer Banks beach week', 'Spot fishing']);
+  expect(trips.every((t: { years: unknown[] }) => t.years.length >= 1)).toBe(true);
+  expect(trips.filter((t: { latest: { when: string } }) => t.latest.when === 'ahead')).toHaveLength(1);
   expect((await guest.get('/api/auth/status')).json.user).toMatchObject({ username: 'demo', is_admin: false });
 });
 

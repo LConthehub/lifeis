@@ -20,8 +20,11 @@ import {
 import { AREAS } from '../../core/src/life.ts';
 import { addDays } from '../../core/src/small.ts';
 import * as auth from './auth.ts';
+import { fillBig } from './bigHousehold.ts';
+import { pastTrips } from './demoYear.ts';
+import { fillYear } from './demoYearFill.ts';
 
-export type Demo = { username: string; password: string };
+export type Demo = { username: string; password: string; /** Only for walk-throughs: a big made-up household (see bigHousehold.ts) instead of the family. Visitors never get this. */ big?: boolean };
 
 /** The demo's sign-in, from the environment; null when this isn't a demo. Refuses to start one without a password. */
 export function demoFromEnv(env: NodeJS.ProcessEnv = process.env): Demo | null {
@@ -29,14 +32,18 @@ export function demoFromEnv(env: NodeJS.ProcessEnv = process.env): Demo | null {
   const username = (env.DEMO_USERNAME || 'demo').trim().toLowerCase();
   const password = env.DEMO_PASSWORD || '';
   if (password.length < auth.MIN_PASSWORD_LENGTH) throw new Error(`DEMO_PASSWORD must be set (at least ${auth.MIN_PASSWORD_LENGTH} characters) when DEMO_MODE=1`);
-  return { username, password };
+  return env.DEMO_BIG === '1' ? { username, password, big: true } : { username, password };
 }
 
 const pad = (n: number) => String(n).padStart(2, '0');
-const today = () => { const d = new Date(); return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`; };
+const realToday = () => { const d = new Date(); return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`; };
+
+/** A clock stopped at noon on a day, so the same day always builds the same demo. */
+export const clockOn = (day: string) => { const [y, m, d] = day.split('-').map(Number) as [number, number, number]; return () => new Date(y, m - 1, d, 12, 0, 0); };
 
 /** Empty every table and fill the database with the sample household. */
-export async function resetDemo(db: Db, demo: Demo): Promise<void> {
+export async function resetDemo(db: Db, demo: Demo, options: { today?: string } = {}): Promise<void> {
+  const today = options.today ?? realToday();
   const tables = (await db.all<{ name: string }>("SELECT name FROM sqlite_master WHERE type = 'table' AND name NOT LIKE 'sqlite_%'")).map((t) => t.name);
   await db.run('PRAGMA foreign_keys = OFF');
   try {
@@ -45,20 +52,29 @@ export async function resetDemo(db: Db, demo: Demo): Promise<void> {
   } finally {
     await db.run('PRAGMA foreign_keys = ON');
   }
-  const now = new Date().toISOString();
+  const now = clockOn(today)().toISOString();
   await db.run('INSERT INTO users (username, password_hash, is_admin, created_at) VALUES (?, ?, 1, ?)', ['demo-admin', await auth.hashPassword(randomBytes(24).toString('base64url')), now]);
   const made = await db.run('INSERT INTO users (username, password_hash, is_admin, created_at) VALUES (?, ?, 0, ?)', [demo.username, await auth.hashPassword(demo.password), now]);
-  await fill(db, made.lastId);
+  // Thousands of small writes: waiting for the disk after each one would take a minute, so the wait is off while it is filled and back on after.
+  const waited = (await db.get<{ synchronous: number }>('PRAGMA synchronous'))?.synchronous ?? 2;
+  await db.run('PRAGMA synchronous = OFF');
+  try {
+    if (demo.big) await fillBig(db, made.lastId, today); else await fill(db, made.lastId, today);
+  } finally {
+    await db.run(`PRAGMA synchronous = ${waited}`);
+  }
 }
 
 /** The sample household: a little of everything, so each page has something on it. */
-async function fill(db: Db, me: number): Promise<void> {
-  const day = (offset: number) => addDays(today(), offset);
-  await life(db, me).saveProfile(AREAS.map((a) => a.key));
+async function fill(db: Db, me: number, todayIs: string): Promise<void> {
+  const today = () => todayIs;
+  const clock = clockOn(todayIs);
+  const day = (offset: number) => addDays(todayIs, offset);
+  await life(db, me, clock).saveProfile(AREAS.map((a) => a.key));
   await displayName(db, me).set('Charlie');
 
   // ---- eating ----
-  const k = kitchen(db, me);
+  const k = kitchen(db, me, clock);
   const soup = await k.createRecipe({ title: 'Leek and potato soup', servings: 4, ingredients_text: '3 leeks, sliced\n2 large potatoes, diced\n1 onion\n4 cups vegetable broth\n1/2 cup heavy cream', steps_text: 'Soften the leeks and onion in butter.\nAdd the potatoes and broth; simmer 20 minutes.\nBlend, then stir in the cream.', tags: ['soup', 'winter'] });
   const tacos = await k.createRecipe({ title: 'Sheet-pan chicken tacos', servings: 4, ingredients_text: '1.5 lb chicken thighs\n2 bell peppers\n1 red onion\n2 tbsp taco seasoning\n8 tortillas\n1 lime', steps_text: 'Toss everything but the tortillas with the seasoning.\nRoast at 425°F for 25 minutes.\nServe in warm tortillas with lime.', tags: ['weeknight'] });
   const muffins = await k.createRecipe({ title: 'Blueberry muffins', servings: 12, ingredients_text: '2 cups flour\n3/4 cup sugar\n2 tsp baking powder\n1 egg\n1 cup milk\n1/3 cup oil\n1.5 cups blueberries', steps_text: 'Mix dry and wet separately, then fold together with the berries.\nBake at 400°F for 20 minutes.', tags: ['baking', 'breakfast'] });
@@ -74,7 +90,7 @@ async function fill(db: Db, me: number): Promise<void> {
   await k.savePantry({ name: 'Texas Pete hot sauce', quantity: 2, unit: 'bottle' });
 
   // ---- keeping: places, things with their records ----
-  const things = inventory(db, me);
+  const things = inventory(db, me, clock);
   await things.addStarter('home');
   await things.addStarter('sewing');
   const kinds = await things.listKinds();
@@ -106,7 +122,7 @@ async function fill(db: Db, me: number): Promise<void> {
   await things.moveItem(drill.id, toolShelf);
 
   // ---- enjoying ----
-  const shelf = media(db, me);
+  const shelf = media(db, me, clock);
   await shelf.create({ type: 'book', title: 'The Hobbit', creator: 'J.R.R. Tolkien', year: 1937, genres: ['Fantasy'] }, { format: 'Paperback', place_id: bookshelf });
   await shelf.create({ type: 'book', title: 'Salt, Fat, Acid, Heat', creator: 'Samin Nosrat', year: 2017, genres: ['Cooking'] }, { format: 'Hardcover', place_id: kitchenRoom });
   await shelf.create({ type: 'book', title: 'Project Hail Mary', creator: 'Andy Weir', year: 2021, genres: ['Science fiction'] }, { format: 'Audiobook' });
@@ -116,7 +132,7 @@ async function fill(db: Db, me: number): Promise<void> {
   await shelf.create({ type: 'music', title: 'Dust Bowl Ballads', creator: 'Woody Guthrie', year: 1940 }, { format: 'Vinyl', place_id: living });
   await shelf.create({ type: 'game', title: 'Ticket to Ride', year: 2004 }, { format: 'Board game', place_id: living });
   // Lists: something to watch, one thing wanted, and a list the household shares. Made-up titles, none of them owned.
-  const lists = mediaLists(db, me);
+  const lists = mediaLists(db, me, clock);
   const toWatch = (await lists.all()).find((l) => l.builtin === 'to_watch')!;
   await lists.add(toWatch.id, { type: 'film', title: 'The Lantern Festival', year: 2019, note: 'Saturday, after dinner' });
   await lists.add(toWatch.id, { type: 'show', title: 'Pip and the Paper Boat' });
@@ -129,7 +145,7 @@ async function fill(db: Db, me: number): Promise<void> {
   await lists.add(movieNight.id, { type: 'show', title: 'Pip and the Paper Boat' });
 
   // ---- making ----
-  const making = projects(db, me);
+  const making = projects(db, me, clock);
   const dress = await making.createProject({ name: 'Linen summer dress', activity: 'Sewing', status: 'active', due_on: day(21) });
   await making.addLine(dress.id, { item_id: linen.id, quantity: 3 });
   await making.addLine(dress.id, { label: '9 inch zipper', quantity: 1 });
@@ -140,7 +156,7 @@ async function fill(db: Db, me: number): Promise<void> {
   await db.run('UPDATE projects SET updated_at = ? WHERE id = ?', [`${day(-21)}T09:00:00+00:00`, shelves.id]);
 
   // ---- upkeep: jobs, bills, renewals, chores ----
-  const jobs = upkeep(db, me);
+  const jobs = upkeep(db, me, clock);
   await jobs.create({ name: 'Change the furnace filter', activity: 'Home maintenance', every_n: 3, every_unit: 'month', tools: [ladder.id], supplies: [{ item_id: filters.id, quantity: 1 }],
     steps: 'Turn the system off.\nNote the size printed on the old filter.\nArrow on the new one points toward the furnace.', note: 'Buy the four-pack so we stop running out.', last_done: { day: day(-95) } });
   await jobs.create({ name: 'Change the oil', activity: 'Car', item_id: car.id, every_n: 6, every_unit: 'month', every_reading: 5000, reading_unit: 'miles', last_done: { day: day(-120), reading: 61200 } })
@@ -167,27 +183,27 @@ async function fill(db: Db, me: number): Promise<void> {
   await jobs.done(dishes.id, { day: day(-8), by_member: hank });
 
   // ---- pets ----
-  const animals = pets(db, me);
+  const animals = pets(db, me, clock);
   const george = await animals.create({ name: 'George', species: 'dog', breed: 'Beagle mix', born_on: day(-365 * 4 - 60), vet_name: 'Oak Lane Veterinary Clinic', vet_phone: '555 0100', microchip: '985112004512345', food: 'One cup, morning and evening', note: 'Scared of fireworks, hides in the tub on the Fourth. No chicken treats, they upset his stomach.' });
   await animals.addCare(george.id, { name: 'Vaccinations', every_n: 1, every_unit: 'year', last_done: day(-340) });
   await animals.addCare(george.id, { name: 'Flea and tick treatment', every_n: 1, every_unit: 'month', last_done: day(-33) });
   // George's morning: anyone in the house can tick it, and the feed step uses the dog food, so it can be marked running low.
   const petSupplies = (await things.createKind({ name: 'Pet supplies', icon: '🐾' })).find((x) => x.name === 'Pet supplies')!.id;
   const dogFood = await things.createItem({ kind_id: petSupplies, name: 'Dog food', quantity: 3, unit: 'cup', low_at: 2, place_id: kitchenRoom });
-  await routines(db, me).create({ name: 'Dog, daily', for_pet: george.id, times: [{ name: 'Morning', steps: [{ words: 'Feed 1 cup', item_id: dogFood.id }, { words: 'Walk' }] }] });
+  await routines(db, me, clock).create({ name: 'Dog, daily', for_pet: george.id, times: [{ name: 'Morning', steps: [{ words: 'Feed 1 cup', item_id: dogFood.id }, { words: 'Walk' }] }] });
   // One made-up workout (it is the demo person's own), done two days ago so each numbered step has a "last time".
-  const leg = await routines(db, me).create({ name: 'Leg day', kind: 'workout', times: [{ name: 'Workout', steps: [
+  const leg = await routines(db, me, clock).create({ name: 'Leg day', kind: 'workout', times: [{ name: 'Workout', steps: [
     { words: 'Goblet squat', nums: { sets: 3, reps: 10, weight: 25, weight_unit: 'lb' } }, { words: 'Easy walk', nums: { minutes: 20, distance: 1, distance_unit: 'mi' } }, { words: 'Stretch' },
   ] }] });
-  await routines(db, me).tick(leg.times[0]!.steps[0]!.id, true, day(-2));
-  await routines(db, me).tick(leg.times[0]!.steps[1]!.id, true, day(-2), { minutes: 25, distance: 1.2, distance_unit: 'mi' });
+  await routines(db, me, clock).tick(leg.times[0]!.steps[0]!.id, true, day(-2));
+  await routines(db, me, clock).tick(leg.times[0]!.steps[1]!.id, true, day(-2), { minutes: 25, distance: 1.2, distance_unit: 'mi' });
   await animals.addWeight(george.id, { value: 27.5, unit: 'lb', day: day(-90) });
   await animals.addWeight(george.id, { value: 28.2, unit: 'lb', day: day(-5) });
   const pepper = await animals.create({ name: 'Pepper', species: 'cat', born_on: day(-365 * 7), vet_name: 'Oak Lane Veterinary Clinic', vet_phone: '555 0100', food: 'Half a can twice a day; dry food always out', note: 'Hates the carrier. The pill goes in a bit of tuna.' });
   await animals.addCare(pepper.id, { name: 'Vet check-up', every_n: 1, every_unit: 'year', last_done: day(-200) });
 
   // ---- the house manual ----
-  const book = manual(db, me);
+  const book = manual(db, me, clock);
   await book.addEntry({ section: 'emergency', title: 'Water shut-off', body: 'Red lever behind the water heater.\nTurn it a quarter until it stops.', place_id: basement });
   await book.addEntry({ section: 'emergency', title: 'Breaker box', body: 'Gray panel by the side door. Each switch is labeled.', place_id: garage });
   await book.addEntry({ section: 'contacts', title: 'Plumber', phone: '555 0142', body: 'Ask for Dana. She came out on a Sunday once and did not charge extra.' });
@@ -199,21 +215,21 @@ async function fill(db: Db, me: number): Promise<void> {
   // ---- home services ----
   // The links belong to the person in charge (the demo's other account, which nobody signs in to), so the demo person sees them and pins one.
   const inCharge = (await db.get<{ id: number }>('SELECT id FROM users WHERE is_admin = 1 ORDER BY id LIMIT 1'))!.id;
-  const links = homeServices(db, inCharge);
+  const links = homeServices(db, inCharge, clock);
   const watch = (await links.create({ name: 'Media server', address: 'http://192.168.1.20:8096', address_at: 'home', address2: 'https://media.example.com', address2_at: 'away', icon: 'media', color: 'plum', group: 'Watch', note: 'Films and shows for the house.', guests: true })).services[0]!;
   await links.create({ name: 'Photos', address: 'http://192.168.1.21:2283', icon: 'photo', color: 'green', group: 'Files', note: 'The family photo library.' });
   await links.create({ name: 'Router', address: 'http://192.168.1.1', icon: 'settings', color: 'rust', group: 'House', who: 'me' });
-  await homeServices(db, me).pin(watch.id);
+  await homeServices(db, me, clock).pin(watch.id);
 
   // ---- packing ----
-  const move = packing(db, me);
+  const move = packing(db, me, clock);
   const boxes = (await move.makeBoxes({ count: 3, destination: 'Storage', parent_id: garage })).boxes;
   await things.createItem({ kind_id: household, name: 'Holiday lights', place_id: boxes[0]!.id });
   await things.createItem({ kind_id: household, name: 'Camping stove', place_id: boxes[0]!.id, activities: ['Camping'] });
   await move.setBox(boxes[0]!.id, { state: 'packed' });
 
   // ---- spending ----
-  const spend = money(db, me);
+  const spend = money(db, me, clock);
   const groceries = await spend.addCategory({ name: 'Groceries', monthly_cents: 60000 });
   const house = await spend.addCategory({ name: 'House', monthly_cents: 25000 });
   await spend.addCategory({ name: 'Fun', monthly_cents: 15000 });
@@ -224,24 +240,24 @@ async function fill(db: Db, me: number): Promise<void> {
   await spend.addEntry({ label: 'Furnace filters (pack of 4)', cents: 3999, category_id: house.id, day: day(-6) });
 
   // ---- income, a bill, and a holiday with its own goal ----
-  const plan = budget(db, me);
+  const plan = budget(db, me, clock);
   await plan.addIncome({ name: 'Paycheck', cents: 210000, every: 'twice_monthly' });
   await plan.addBill({ name: 'Rent', cents: 135000, every_n: 1, every_unit: 'month', first_due: `${today().slice(0, 7)}-01` });
-  const winter = await holidays(db, me).create({ name: 'Winter gathering', rule: { kind: 'fixed', month: 12, day: 20 } });
+  const winter = await holidays(db, me, clock).create({ name: 'Winter gathering', rule: { kind: 'fixed', month: 12, day: 20 } });
   const winterPlan = winter.years[0]!.plan_id;
-  const gifts = holidays(db, me);
+  const gifts = holidays(db, me, clock);
   await gifts.addGift(winterPlan, { who: 'Maya', idea: 'A warm scarf' });
   await gifts.addGift(winterPlan, { who: 'Sam', idea: 'A chess clock' });
   await gifts.addGift(winterPlan, { who: 'Grandpa', idea: 'A photo book' });
   const wanted = (await gifts.year(winterPlan)).gifts;
   await gifts.updateGift(wanted[0]!.id, { cents: 3500 });
   await gifts.updateGift(wanted[1]!.id, { cents: 4800 });
-  const winterGoal = await goals(db, me).start({ plan_id: winterPlan, target_cents: 60000 });
-  await goals(db, me).addLine(winterGoal.id, { label: 'Wrapping paper and cards', cents: 2200 });
+  const winterGoal = await goals(db, me, clock).start({ plan_id: winterPlan, target_cents: 60000 });
+  await goals(db, me, clock).addLine(winterGoal.id, { label: 'Wrapping paper and cards', cents: 2200 });
   await plan.putAside(winterGoal.id, { cents: 15000 });
 
   // ---- planning ----
-  const cal = calendar(db, me);
+  const cal = calendar(db, me, clock);
   await cal.createEvent({ title: 'Dentist appointment', day: day(1), time: '15:30', note: 'Hank. Bring the form we keep forgetting.' });
   await cal.createEvent({ title: "Mom's birthday", day: `1958-${day(9).slice(5)}`, yearly: true });
   await cal.createEvent({ title: 'School concert', day: day(11), time: '18:00', note: 'Loretta plays second flute. Get there early for seats.' });
@@ -261,13 +277,18 @@ async function fill(db: Db, me: number): Promise<void> {
   await things.createItem({ kind_id: tackle.id, name: 'Spinners', quantity: 6, low_at: 2, place_id: garage, values: { [typeOf(tackle)]: 'Lures' }, activities: ['Fishing'] });
   await things.createItem({ kind_id: tackle.id, name: 'Fishing line', quantity: 1, low_at: 1, place_id: garage, values: { [typeOf(tackle)]: 'Line' }, activities: ['Fishing'] });
   const chili = await k.createRecipe({ title: 'Campfire chili', servings: 6, ingredients_text: '2 lb ground beef\n2 cans kidney beans\n1 can diced tomatoes\n1 onion\n2 tbsp chili powder', steps_text: 'Brown the beef and onion in a pot.\nAdd everything else and simmer for 30 minutes.' });
-  const out = outdoorTrips(db, me);
-  const month = new Date().getMonth() + 1;
+  const out = outdoorTrips(db, me, clock);
+  const month = Number(todayIs.slice(5, 7));
   const season = month >= 11 || month <= 2 ? 'deer' : month >= 9 ? 'spot' : 'beach';
-  const weekend = await out.create(season === 'deer' ? { name: 'Deer hunting trip', parts: ['hunting'], day: day(18), end_day: day(20) }
-    : season === 'spot' ? { name: 'Spot fishing', parts: ['fishing'], day: day(18), end_day: day(19) }
-    : { name: 'Outer Banks beach week', parts: ['camping'], day: day(18), end_day: day(25) });
-  const weekendPlan = weekend.years[0]!.plan_id;
+  // All three trips are kept, each with its last year already over (told in demoYear.ts); the one that fits the season has a year coming too.
+  const past = pastTrips(todayIs);
+  const tripOf = {
+    deer: await out.create({ name: 'Deer hunting trip', parts: ['hunting'], day: past.deer.day, end_day: past.deer.end }),
+    spot: await out.create({ name: 'Spot fishing', parts: ['fishing'], day: past.spot.day, end_day: past.spot.end }),
+    beach: await out.create({ name: 'Outer Banks beach week', parts: ['camping'], day: past.beach.day, end_day: past.beach.end }),
+  };
+  const coming = season === 'deer' ? { id: tripOf.deer.id, end: day(20) } : season === 'spot' ? { id: tripOf.spot.id, end: day(19) } : { id: tripOf.beach.id, end: day(25) };
+  const weekendPlan = (await out.startYear(coming.id, { day: day(18), end_day: coming.end })).plan_id;
   if (season === 'deer') {
     for (const label of ['Blaze orange vest', 'Hand warmers', 'Tree stand harness', 'Thermos of coffee']) await out.addGear(weekendPlan, { part: 'hunting', label });
     await out.addSeason(weekendPlan, { part: 'hunting', label: 'Deer season opens', opens_on: day(12), remind_days: 5 });
@@ -287,10 +308,10 @@ async function fill(db: Db, me: number): Promise<void> {
   await out.addMeal(weekendPlan, { recipe_id: muffins.id, day: day(19), meal: 'breakfast' });
 
   // ---- the family's plans: a yearly dinner they call Thanksgiving, Hank's birthday, and a memorial lunch ----
-  const feast = holidays(db, me);
+  const feast = holidays(db, me, clock);
   const thanks = await feast.create({ name: 'Thanksgiving', rule: { kind: 'weekday', month: 11, weekday: 4, nth: 4 } });
   const thanksPlan = thanks.years[0]!.plan_id;
-  const planning = plans(db, me);
+  const planning = plans(db, me, clock);
   const thanksDay = (await planning.get(thanksPlan)).start_day;
   await planning.setParts(thanksPlan, [...(await planning.get(thanksPlan)).parts, 'traditions', 'when_where']);
   const turkey = await k.createRecipe({ title: 'Roast turkey', servings: 10, ingredients_text: '1 turkey, about 16 lb\n4 tbsp butter\n2 tsp salt\n1 tsp pepper', steps_text: 'Thaw the turkey in the refrigerator.\nRub it with butter, salt and pepper.\nRoast at 325 F until it is 165 F inside.' });
@@ -302,7 +323,7 @@ async function fill(db: Db, me: number): Promise<void> {
   for (const name of ['Aunt Dot', 'Uncle Ray', 'Cousin June']) await feast.addPerson(thanksPlan, 'guest', { name });
   for (const words of ['Hank carves', 'The kids pick the movie']) await planning.addTradition(thanksPlan, words);
 
-  const hankUser = (await db.run('INSERT INTO users (username, password_hash, is_admin, created_at) VALUES (?, ?, 0, ?)', ['hank', await auth.hashPassword(randomBytes(24).toString('base64url')), new Date().toISOString()])).lastId;
+  const hankUser = (await db.run('INSERT INTO users (username, password_hash, is_admin, created_at) VALUES (?, ?, 0, ?)', ['hank', await auth.hashPassword(randomBytes(24).toString('base64url')), clock().toISOString()])).lastId;
   await displayName(db, hankUser).set('Hank');
   const birthday = await cal.createEvent({ title: "Hank's birthday", day: `1990-${day(34).slice(5)}`, yearly: true });
   const birthdayPlan = await feast.startFromDate(birthday.id, { start: 'birthday' });
@@ -319,7 +340,7 @@ async function fill(db: Db, me: number): Promise<void> {
   await planning.addItem(lunch.id, { kind: 'task', label: 'Loretta picks out the photos to show' });
   for (const name of ['Aunt Dot', 'Uncle Ray']) await feast.addPerson(lunch.id, 'guest', { name });
   // ---- the garden: a back bed, a fig tree, blueberries, hydrangeas by the porch and a pothos ----
-  const yard = garden(db, me);
+  const yard = garden(db, me, clock);
   await yard.setFrost({ last_spring: '04-15', first_fall: '10-31' });
   const backBed = await place('Back bed');
   const porch = await place('Porch');
@@ -337,6 +358,8 @@ async function fill(db: Db, me: number): Promise<void> {
   await yard.howItDid(tomatoes.id, 'Too crowded last year. Give each plant more room.');
   await yard.harvest(collards.id, { day: day(-2), amount: 1.5, unit: 'lb', note: 'First big pick', pantry: true });
   await yard.addSeeds({ name: 'Okra seeds', place_id: garage, quantity: 1 });
+  await fillYear({ db, me, today: todayIs, clock, hankUser, hank, loretta, george: george.id, pepper: pepper.id, comingTrip: season,
+    places: { garage, living, kitchen: kitchenRoom, basement, bookshelf, sewing, backBed, porch, sideYard, kidsRoom } });
   void tent;
   void jigs;
   void tv;
