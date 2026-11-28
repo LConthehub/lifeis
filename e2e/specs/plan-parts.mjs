@@ -281,7 +281,7 @@ const smallWhen = await tooSmall([region('When and where').locator('input')]);
 say('the card has 44px controls and fits the phone' + (smallWhen.length ? ` (too small: ${smallWhen})` : ''), smallWhen.length === 0 && await noSideways());
 const dayOfBare = (await send('GET', `/api/plans/${bare.id}`)).start_day;
 await page.goto(base + `/calendar?day=${dayOfBare}`); await wait(1200);
-say('the calendar line for the plan shows its time and place', /15:30\s*Lake picnic\s*until 18:00 · Aunt Ruth's back yard/.test(await text()));
+say('the calendar line for the plan shows its time and place', /3:30 pm\s*Lake picnic\s*until 6:00 pm · Aunt Ruth's back yard/.test(await text()));
 
 // ---------- an upkeep job on a plan ----------
 const gutters = await send('POST', '/api/things/upkeep', { name: 'Clean the gutters', every_n: 1, every_unit: 'year' });

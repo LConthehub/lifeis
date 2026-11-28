@@ -3,7 +3,7 @@ import { Link, useNavigate } from 'react-router-dom';
 import Icon from '../components/Icon';
 import axios from 'axios';
 import { BulkBar, PickBox, SelectButton, TagChips, TagFilter, TagPicker, saveTags, useSelecting } from '../components/tags';
-import { WeekSheet } from '../print/FilledSheets';
+import { WeekSheet, clockWords } from '../print/FilledSheets';
 import { PrintMenu } from '../print/PrintFrame';
 import Modal, { Field, inputClass, buttonClass, quietButtonClass, cardClass, errorMessage, toDateInput } from '../components/ui';
 
@@ -82,8 +82,8 @@ export default function Calendar() {
                       <>
                         <Icon of={e.kind} />
                         <span className="flex-1">
-                          <span className="block text-sm text-gray-800 dark:text-life-50">{e.time && <span className="mr-1 font-medium">{e.time}</span>}{e.title}</span>
-                          {e.detail && <span className="block text-xs text-gray-500 dark:text-life-300">{e.detail}</span>}
+                          <span className="block text-sm text-gray-800 dark:text-life-50">{e.time && <span className="mr-1 font-medium">{clockWords(e.time) || e.time}</span>}{e.title}</span>
+                          {e.detail && <span className="block text-xs text-gray-500 dark:text-life-300">{e.detail.replace(/\b(\d{1,2}:\d{2})\b/g, (t) => clockWords(t) || t)}</span>}
                         </span>
                       </>
                     );

@@ -26,7 +26,7 @@ const card = () => page.locator('[data-copy-card]');
 const field = (label) => card().getByLabel(label, { exact: true });
 const files = async () => (await fetch(`${dav}/__files`)).json();
 const sideways = () => page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
-const shoot = async (name) => { await card().scrollIntoViewIfNeeded(); await card().screenshot({ path: `${shots}/backup-copy-${name}-375.png` }); };
+const shoot = async (name) => { await card().scrollIntoViewIfNeeded(); await page.screenshot({ path: `${shots}/backup-copy-${name}-375.png`, fullPage: true }); };
 const short = () => page.evaluate(() => [...document.querySelectorAll('[data-copy-card] button, [data-copy-card] input:not([type=radio]), [data-copy-card] label')]
   .filter((e) => e.getBoundingClientRect().width > 0 && e.getBoundingClientRect().height < 43.5).map((e) => `${(e.textContent || e.type || e.tagName).trim().slice(0, 24)} ${Math.round(e.getBoundingClientRect().height)}`));
 const turnOnForm = async (address, password) => {
