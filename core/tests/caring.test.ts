@@ -1,6 +1,7 @@
 /** Caring for a parent: a person you look after, filed under their name, private to you, shared with chosen people, and in the download. */
 import { beforeEach, expect, it } from 'vitest';
 import { calendar } from '../src/calendar.ts';
+import { callTool, type Live, type SectionId } from '../src/connector.ts';
 import { care, hasPaperNumber } from '../src/care.ts';
 import type { Db } from '../src/db.ts';
 import { bringInDownload, exportEverything, splitDownload } from '../src/exportAll.ts';
@@ -9,6 +10,7 @@ import { LATEST, migrate } from '../src/migrations.ts';
 import { reminders } from '../src/reminders.ts';
 import { search } from '../src/search.ts';
 import { upkeep } from '../src/upkeep.ts';
+import { voice } from '../src/voice.ts';
 import { memoryDb } from './memoryDb.ts';
 
 let db: Db;
@@ -228,4 +230,28 @@ it('refuses a paper that carries a number when it comes back from a download', a
   expect(done.kinds[0]!.skipped.length).toBe(1);
   const mom = (await cared(charlie).list()).mine[0]!;
   expect((await cared(charlie).get(mom.id)).papers.map((p) => p.name)).toEqual(['Will']);
+});
+
+it('keeps the visits of a person you look after out of the reminders, the voice answers and the AI connector', async () => {
+  const mom = await cared(hank).create({ name: 'Mom Quillfeather' });
+  // One today and one tomorrow, so the reminders and the spoken day would take them if they looked at care visits at all.
+  await cared(hank).addVisit(mom.id, { kind: 'appointment', title: 'Heart clinic', day: '2046-03-05', time: '09:30', place: 'Oak Clinic' });
+  await cared(hank).addVisit(mom.id, { kind: 'ride', title: 'Ride to the pharmacy', day: '2046-03-06' });
+  const seen = (await calendar(db, hank, clock).between('2046-03-05', 3)).filter((e) => e.kind === 'care');
+  expect(seen).toHaveLength(2); // the visits are there for the person themselves
+  const words = ['Quillfeather', 'Heart clinic', 'pharmacy', 'Oak Clinic'];
+  const clean = (what: string, text: string) => { for (const w of words) expect([what, w, text.includes(w)]).toEqual([what, w, false]); };
+
+  clean('reminders', JSON.stringify(await reminders(db, hank, clock).digest()));
+  const say = voice(db, hank, clock);
+  clean('voice today', await say.today(true));
+  clean('voice week', await say.week());
+  clean('voice dinner', await say.dinner());
+
+  const sections: SectionId[] = ['kitchen', 'calendar', 'things', 'projects', 'lists', 'money', 'jottings'];
+  const made = await db.run(
+    "INSERT INTO ai_connections (owner_id, client_id, app_name, name, sections, may_add, access_hash, refresh_hash, created_at) VALUES (?, 'c1', 'Claude', 'Claude on my iPad', ?, 0, 'aaa', 'bbb', '2046-03-01T10:00:00+00:00')",
+    [hank, sections.join(',')]);
+  const live: Live = { id: made.lastId, owner: hank, name: 'Claude on my iPad', sections, may_add: false };
+  for (const tool of ['get_calendar', 'get_meals', 'get_projects', 'get_lists', 'get_spending', 'find_things']) clean('connector ' + tool, await callTool(db, clock, live, tool, {}));
 });

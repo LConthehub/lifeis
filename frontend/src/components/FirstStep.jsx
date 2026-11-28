@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import axios from 'axios';
-import { buttonClass, errorMessage, quietButtonClass, toDateInput } from './ui';
+import { buttonClass, errorMessage, quietButtonClass, toDateInput, useDialogFocus } from './ui';
 
 const FIVE_MINUTES = 300;
 const keyOf = (kind, id) => `lifeis.firstStep.${kind}.${id}`;
@@ -34,6 +34,8 @@ function Quiet({ kind, id, onClose, onChanged }) {
   const [offer, setOffer] = useState(null);        // { steps, sent } from "Break it down for me"
   const [asking, setAsking] = useState(false);
   const closeRef = useRef(null);
+  const box = useRef(null);
+  useDialogFocus(box);
 
   const load = useCallback(async () => {
     try {
@@ -88,7 +90,7 @@ function Quiet({ kind, id, onClose, onChanged }) {
   const words = shown ?? view?.step;
   const big = 'text-2xl font-semibold leading-snug text-life-800 dark:text-life-50 [overflow-wrap:anywhere] sm:text-3xl';
   return createPortal(
-    <div className="fixed inset-0 z-50 overflow-y-auto bg-cream dark:bg-life-900" role="dialog" aria-modal="true" aria-label="Just the first step" data-first-step>
+    <div ref={box} tabIndex={-1} className="fixed inset-0 z-50 overflow-y-auto bg-cream focus:outline-none dark:bg-life-900" role="dialog" aria-modal="true" aria-label="Just the first step" data-first-step>
       <div className="mx-auto flex min-h-full w-full max-w-xl flex-col gap-5 p-4 sm:p-8">
         <div className="flex items-center justify-between gap-3">
           <p className="min-w-0 break-words text-sm text-gray-600 dark:text-life-200">{view ? view.name : ''}</p>

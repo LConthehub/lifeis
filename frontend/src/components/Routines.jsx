@@ -4,7 +4,7 @@ import Icon from './Icon';
 import { Link } from 'react-router-dom';
 import axios from 'axios';
 import { lastDoneText, todayHere } from '../ago';
-import { buttonClass, cardClass, quietButtonClass, errorMessage } from './ui';
+import { buttonClass, cardClass, quietButtonClass, errorMessage, useDialogFocus } from './ui';
 
 /**
  * Routines as they are used: a checklist to tick (on the front page and the chore chart), and "Step by step",
@@ -159,6 +159,8 @@ export function TimeChecklist({ time, onChange, onGo, onClose }) {
  * a wait has a timer that is only for looking at: it does not stop anything.
  */
 export function GoThrough({ time: start, onChange, onClose }) {
+  const box = useRef(null);
+  useDialogFocus(box);
   const [time, setTime] = useState(start);
   const first = Math.max(0, start.steps.findIndex((s) => !s.ticked));
   const [at, setAt] = useState(start.steps.every((s) => s.ticked) ? start.steps.length : first);
@@ -204,8 +206,8 @@ export function GoThrough({ time: start, onChange, onClose }) {
 
   // Drawn on the page itself (like Modal), so the frosted panel the page sits in does not hold it under the header.
   return createPortal(
-    <div role="dialog" aria-modal="true" aria-label={`Going through ${time.title}`} data-go-through
-      className="fixed inset-0 z-50 overflow-y-auto overflow-x-hidden bg-card text-gray-900 dark:bg-life-800 dark:text-life-50">
+    <div ref={box} tabIndex={-1} role="dialog" aria-modal="true" aria-label={`Going through ${time.title}`} data-go-through
+      className="fixed inset-0 z-50 focus:outline-none overflow-y-auto overflow-x-hidden bg-card text-gray-900 dark:bg-life-800 dark:text-life-50">
       <div className="mx-auto flex min-h-full max-w-xl flex-col gap-5 px-4 pb-8 pt-4">
         <div className="flex items-start gap-3">
           <h1 className="mr-auto min-w-0 break-words text-xl font-semibold text-life-800 dark:text-life-50">{time.title}</h1>

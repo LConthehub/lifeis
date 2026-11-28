@@ -38,6 +38,7 @@ const SUITE = [
   { specs: ['easing-in'] },
   { specs: ['demo'], demo: true },
   { specs: ['big-household'], demo: true, big: true },
+  { specs: ['accessibility'], demo: true },
   { specs: ['lists'], demo: true },
   { specs: ['dont-forget'], demo: true },
   { specs: ['pets'] },

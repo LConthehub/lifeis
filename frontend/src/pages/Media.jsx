@@ -138,6 +138,7 @@ export default function MediaPage({ library = null }) {
     <div className="space-y-4">
       <div className="flex flex-wrap items-center gap-2">
         <h1 className="mr-auto text-xl font-semibold text-life-800 dark:text-life-50">Collection</h1>
+        {lib && <span hidden data-title-part>{lib.title}</span>}
         {mine.length > 0 && <Link to={printAddress} className={`${quietButtonClass} ${control} inline-flex items-center`}>Print or save a list</Link>}
         <button type="button" onClick={() => setListing(true)} className={`${quietButtonClass} ${control}`}>Import a list</button>
         <button type="button" onClick={() => setScanning(true)} className={`${quietButtonClass} ${control}`}><Icon of="scan" /> Scan a barcode</button>
@@ -234,7 +235,7 @@ export default function MediaPage({ library = null }) {
                       : <span aria-hidden="true" className="flex h-20 w-14 flex-none items-center justify-center rounded bg-life-50 text-2xl dark:bg-life-700"><Icon of={typeOf(m.type)[2]} size={28} /></span>}
                     <span className="min-w-0 flex-1">
                       <span className="block break-words font-medium text-life-800 dark:text-life-50">{m.title}{m.year && m.year <= new Date().getFullYear() + 5 ? <span className="font-normal text-gray-500 dark:text-life-300"> ({m.year})</span> : null}</span>
-                      {m.creator && <span className="block truncate text-xs text-gray-500 dark:text-life-300">{m.creator}</span>}
+                      {m.creator && <span className="block min-w-0 text-xs text-gray-500 [overflow-wrap:anywhere] dark:text-life-300">{m.creator}</span>}
                       <span className="mt-1 flex flex-wrap gap-1">
                         {m.formats.map((f) => <span key={f} className="rounded bg-life-50 px-1.5 text-[11px] text-life-700 dark:bg-life-700 dark:text-life-100">{[f, piecesText(f, m.pieces?.[f])].filter(Boolean).join(' · ')}</span>)}
                         {m.wanted && <span className="rounded bg-honey-100 px-1.5 text-[11px] text-honey-700">wanted</span>}

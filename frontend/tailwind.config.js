@@ -28,9 +28,11 @@ export default {
         // The artwork's accents: plum (a tint for dark mode), and green for the section you are in and for success.
         plum: { 500: '#60304f', 300: '#b98aa8' },
         avocado: { 100: '#e6efd3', 400: '#498f54', 600: '#3a742f', 800: '#25461f' },
+        // A red for mistakes that reads at 4.5 to 1 on the cream.
+        red: { 600: '#c81e1e' },
         // Greys with a little brown in them.
         gray: {
-          50: '#faf6ef', 100: '#f3ede1', 200: '#e5dccb', 300: '#cfc3ac', 400: '#7a6c58',
+          50: '#faf6ef', 100: '#f3ede1', 200: '#e5dccb', 300: '#cfc3ac', 400: '#706351',
           500: '#6f6252', 600: '#5a4e40', 700: '#473d31', 800: '#33291f', 900: '#231b13',
         },
       },

@@ -223,7 +223,7 @@ export default function Settings({ user, onLogout, onLifeChanged }) {
                     <Icon of={g.icon} size={22} />
                     <span className="min-w-0 flex-1">
                       <span className="block font-medium">{g.label}</span>
-                      <span className="block truncate text-xs text-gray-500 dark:text-life-300">{g.sections.filter((s) => !s.more).map((s) => s.title).join(', ')}</span>
+                      <span className="block min-w-0 text-xs text-gray-500 [overflow-wrap:anywhere] dark:text-life-300">{g.sections.filter((s) => !s.more).map((s) => s.title).join(', ')}</span>
                     </span>
                     <span className="text-gray-400" aria-hidden="true">›</span>
                   </Link>
@@ -254,7 +254,7 @@ export default function Settings({ user, onLogout, onLifeChanged }) {
 
         <div className="min-w-0 max-w-2xl space-y-4" data-settings-group={shown.id}>
           <Link to="/settings" className="inline-flex items-center gap-1 text-sm text-life-600 hover:underline dark:text-life-200 md:hidden">‹ All settings</Link>
-          <h2 className="flex items-center gap-2 text-lg font-semibold text-life-800 dark:text-life-50"><Icon of={shown.icon} size={20} />{shown.label}</h2>
+          <h2 className="flex items-center gap-2 text-lg font-semibold text-life-800 dark:text-life-50"><Icon of={shown.icon} size={20} /><span data-title-part>{shown.label}</span></h2>
           {shown.hint && <p className="text-sm text-gray-600 dark:text-life-100">{shown.hint}</p>}
           {shown.sections.filter((s) => !s.more).length >= JUMP_AT && (
             <nav aria-label="On this page" data-settings-jump className="flex flex-wrap gap-2">

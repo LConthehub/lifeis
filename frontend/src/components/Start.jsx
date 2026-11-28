@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { createPortal } from 'react-dom';
 import axios from 'axios';
-import { cardClass, errorMessage } from './ui';
+import { cardClass, errorMessage, useDialogFocus } from './ui';
 import { LifeAreasPicker } from './LifeAreas';
 
 // The two-minute start: a few short questions for a household that is just beginning. Every step is saved when
@@ -23,6 +23,8 @@ const FIRST = ['meals', 'things', 'house'];
 
 /** The shell: a dialog with a name, closed by Escape or the close button, scrolling inside itself. */
 function Shell({ title, onClose, children }) {
+  const box = useRef(null);
+  useDialogFocus(box);
   useEffect(() => {
     const onKey = (e) => { if (e.key === 'Escape') onClose(); };
     window.addEventListener('keydown', onKey);
@@ -30,8 +32,8 @@ function Shell({ title, onClose, children }) {
   }, [onClose]);
   return createPortal(
     <div className="fixed inset-0 z-40 flex items-end justify-center bg-black/30 sm:items-center sm:p-4">
-      <div role="dialog" aria-modal="true" aria-label={title}
-        className="max-h-[92vh] max-h-[92dvh] w-full overflow-y-auto overscroll-contain rounded-t-2xl bg-card p-4 shadow-xl dark:bg-life-800 sm:max-w-lg sm:rounded-2xl sm:p-6">
+      <div ref={box} tabIndex={-1} role="dialog" aria-modal="true" aria-label={title}
+        className="max-h-[92vh] max-h-[92dvh] w-full overflow-y-auto focus:outline-none overscroll-contain rounded-t-2xl bg-card p-4 shadow-xl dark:bg-life-800 sm:max-w-lg sm:rounded-2xl sm:p-6">
         <div className="mb-3 flex items-center justify-between gap-3">
           <h2 className="text-lg font-semibold text-life-800 dark:text-life-50">{title}</h2>
           <button type="button" onClick={onClose} aria-label="Close" className="-mr-2 flex h-11 w-11 items-center justify-center rounded-full text-2xl leading-none text-gray-400 hover:text-gray-600">×</button>

@@ -94,19 +94,19 @@ export default function Login({ setupRequired, local = true, offline, demo = nul
 
   if (notice) {
     return (
-      <div className="flex min-h-screen items-center justify-center px-4">
+      <main className="flex min-h-screen items-center justify-center px-4">
         <div className={wrapper}>
           {heading('You are signed in.')}
           <p className="rounded-lg bg-honey-100 px-3 py-2 text-sm text-gray-800" role="status">{notice}</p>
           <button type="button" className={`${solid} w-full`} onClick={() => { axios.post('/api/security/notice/dismiss').catch(() => {}).finally(onDone); }}>Continue</button>
         </div>
-      </div>
+      </main>
     );
   }
 
   if (second) {
     return (
-      <div className="flex min-h-screen items-center justify-center px-4">
+      <main className="flex min-h-screen items-center justify-center px-4">
         <form onSubmit={sendCode} className={wrapper} data-second-step>
           {heading(recovery ? 'Use a recovery code' : 'One more step')}
           {recovery ? (
@@ -128,12 +128,12 @@ export default function Login({ setupRequired, local = true, offline, demo = nul
             <button type="button" className={link} onClick={() => back()}>Back</button>
           </div>
         </form>
-      </div>
+      </main>
     );
   }
 
   return (
-    <div className="flex min-h-screen items-center justify-center px-4">
+    <main className="flex min-h-screen items-center justify-center px-4">
       <form onSubmit={submit} className={wrapper}>
         {heading(setupRequired ? 'Make your account. It stays on this computer.' : 'Sign in to your home.')}
         {setupRequired && !local && <p className="rounded-lg bg-honey-100 px-3 py-2 text-sm text-honey-700">Nobody has signed up yet. The first account can only be made on the computer Life Is runs on.</p>}
@@ -155,6 +155,6 @@ export default function Login({ setupRequired, local = true, offline, demo = nul
         )}
         {linkedServer() && <p className="text-center text-xs text-gray-500 dark:text-life-200">At <span className="break-all">{linkedServer()}</span>. <button type="button" onClick={chooseAgain} className="underline">Use a different one</button></p>}
       </form>
-    </div>
+    </main>
   );
 }

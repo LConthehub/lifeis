@@ -51,6 +51,19 @@ input, button, select, textarea { font-weight: inherit; }
 /* Ticks and dots take the gold in the dark, where the brown would vanish. */
 :where(.dark) .accent-life-600 { accent-color: #eead3e; }
 
+/* Accessibility (WCAG 2.1 AA), checked by e2e/specs/accessibility.mjs.
+   The edge of a field stands out from what is around it by at least 3 to 1, in both looks. A field that sets its own color for a
+   reason (a red edge for a mistake) and a field being typed in (its own focus color) keep it. */
+:root { --field-edge: #a07a4c; }
+.dark { --field-edge: #a08060; }
+:where(input:not([type=checkbox]):not([type=radio]):not([type=range]):not([type=file]), select, textarea) { border-color: var(--field-edge); }
+:where(input, select, textarea).border-life-200:not(:focus) { border-color: var(--field-edge); }
+.dark :where(input, select, textarea):is(.border-life-200, .dark\:border-life-700):not(:disabled) { border-color: var(--field-edge); }
+/* The hints inside empty fields, and orange or rust words on the dark sheet (the rust stays on a pale chip). */
+:where(.dark) :is(input, textarea)::placeholder { color: #c29a68; }
+:where(.dark) .text-honey-700:not([class*="bg-honey"]):not([class*="dark:text-"]) { color: #eead3e; }
+:where(.dark) [class*="bg-honey"] .text-honey-700:not([class*="dark:text-"]) { color: #8c3a14; }
+
 /* Printing: only the sheet of stickers, black on white, with nothing of the screen's colors around it. */
 @media print {
   html, body { background: #fff !important; }
@@ -74,7 +87,7 @@ input, button, select, textarea { font-weight: inherit; }
 .pf-bands-art { display: block; background-repeat: repeat-x; background-size: auto 100%; }
 .pf-brand { display: flex; align-items: center; gap: 0.12in; min-height: 0.5in; margin-top: 0.08in; }
 .pf-mark { flex: none; object-fit: contain; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
-.pf-phrase { font-size: 15pt; font-weight: 650; line-height: 1.1; color: #e7602c; }
+.pf-phrase { font-size: 15pt; font-weight: 700; line-height: 1.1; color: #e7602c; }
 .pf-title { margin: 0.04in 0 0.05in; padding-bottom: 0.04in; border-bottom: 3px solid #f2ce47; font-size: 22pt; font-weight: 700; line-height: 1.15; color: var(--pf-choc); -webkit-print-color-adjust: exact; print-color-adjust: exact; }
 .pf-sub { margin: 0; font-size: 10pt; color: #555; }
 .pf-head ~ * h2, .pf-head ~ * h3, .pf-head ~ h2, .pf-head ~ h3 { color: var(--pf-choc); }

@@ -56,7 +56,7 @@ export default function TagsPage() {
           {tags.map((t) => (
             <li key={t.id} className="flex items-center gap-2" style={{ paddingLeft: `${t.depth * 1.25}rem` }}>
               <Link to={`/tags/${t.id}`} className="flex min-h-[44px] min-w-0 flex-1 items-center gap-2 px-2 text-sm text-life-800 hover:underline dark:text-life-50">
-                <span className="truncate">{t.depth > 0 ? '↳ ' : ''}{t.name}</span>
+                <span className="min-w-0 [overflow-wrap:anywhere]">{t.depth > 0 ? '↳ ' : ''}{t.name}</span>
                 <span className="text-xs text-gray-500 dark:text-life-300">{t.total === 0 ? 'nothing yet' : `${t.total} ${t.total === 1 ? 'thing' : 'things'}`}</span>
               </Link>
               <button type="button" onClick={() => setEditing(t)} aria-label={`Change ${t.path}`} className={`${quietButtonClass} min-h-[44px]`}>Change</button>

@@ -1,7 +1,8 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { useNavigate } from 'react-router-dom';
 import axios from 'axios';
+import { useDialogFocus } from './ui';
 
 const KINDS = [['', 'Everything'], ['recipe', 'Recipes'], ['thing', 'Things'], ['place', 'Places'], ['title', 'Collection'], ['list', 'Lists'], ['service', 'Home lab'], ['project', 'Projects'], ['job', 'Upkeep'], ['license', 'Licenses'], ['pet', 'Pets'], ['plan', 'Plans'], ['event', 'Calendar'], ['routine', 'Routines'], ['tag', 'Tags']];
 
@@ -24,12 +25,12 @@ export default function Search() {
   return (
     <>
       <button type="button" onClick={() => setOpen(true)} aria-label="Search everything in Life Is"
-        className="flex items-center gap-2 rounded-full bg-white/20 px-3 py-1.5 text-left text-sm text-white/90 hover:bg-white/30">
+        className="flex items-center gap-2 rounded-full bg-white/10 px-3 py-1.5 text-left text-sm text-white/90 hover:bg-white/20">
         <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="2" className="h-4 w-4 shrink-0" aria-hidden="true">
           <circle cx="8.5" cy="8.5" r="5.5" /><path d="M13 13l4 4" strokeLinecap="round" />
         </svg>
         <span className="hidden lg:inline">Search…</span>
-        <kbd className="hidden rounded bg-white/20 px-1.5 font-sans text-[11px] text-white lg:inline">/</kbd>
+        <kbd className="hidden rounded bg-white/10 px-1.5 font-sans text-[11px] text-white lg:inline">/</kbd>
       </button>
       {open && <SearchWindow onClose={() => setOpen(false)} />}
     </>
@@ -38,6 +39,8 @@ export default function Search() {
 
 function SearchWindow({ onClose }) {
   const navigate = useNavigate();
+  const box = useRef(null);
+  useDialogFocus(box);
   const [query, setQuery] = useState('');
   const [kind, setKind] = useState('');
   // The answers on screen are kept with the search they belong to, so "Nothing found" only ever shows for a
@@ -67,7 +70,7 @@ function SearchWindow({ onClose }) {
   };
 
   return createPortal(
-    <div className="safe-sides fixed inset-0 z-50 flex items-start justify-center px-3 pt-16 sm:px-4 sm:pt-24" role="dialog" aria-modal="true" aria-label="Search">
+    <div ref={box} tabIndex={-1} className="safe-sides fixed inset-0 z-50 flex items-start justify-center px-3 pt-16 focus:outline-none sm:px-4 sm:pt-24" role="dialog" aria-modal="true" aria-label="Search">
       <div className="fixed inset-0 bg-black/40 backdrop-blur-sm" onClick={onClose} />
       <div className="relative w-full max-w-2xl overflow-hidden rounded-2xl bg-card shadow-xl dark:bg-life-800">
         <div className="flex items-center gap-3 border-b border-life-100 p-3 dark:border-life-700">

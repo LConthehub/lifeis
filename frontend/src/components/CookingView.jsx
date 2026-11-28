@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import Icon from './Icon';
+import { useDialogFocus } from './ui';
 import { StepTimer, TimerStrip, useCookTimers } from './CookTimers';
 
 /** Keeps the screen on while this is open (Screen Wake Lock). Returns false where the browser has no such thing. */
@@ -37,6 +38,7 @@ function useScreenOn() {
 export default function CookingView({ recipe, servings, onDone }) {
   const [ticked, setTicked] = useState(() => new Set());
   const box = useRef(null);
+  useDialogFocus(box);
   const able = useScreenOn();
   const cook = useCookTimers(recipe.id);
   useEffect(() => {
@@ -79,8 +81,8 @@ export default function CookingView({ recipe, servings, onDone }) {
   let n = 0;
   // Drawn on the page itself, not inside the app, so the sticky header cannot cover it.
   return createPortal(
-    <div ref={box} role="dialog" aria-modal="true" aria-label={`Cooking ${recipe.title}`} data-cooking
-      className="fixed inset-0 z-50 overflow-y-auto overflow-x-hidden bg-card text-gray-900 dark:bg-life-800 dark:text-life-50">
+    <div ref={box} tabIndex={-1} role="dialog" aria-modal="true" aria-label={`Cooking ${recipe.title}`} data-cooking
+      className="fixed inset-0 z-50 focus:outline-none overflow-y-auto overflow-x-hidden bg-card text-gray-900 dark:bg-life-800 dark:text-life-50">
       <div className="mx-auto max-w-2xl space-y-6 px-4 pb-24 pt-4">
         <TimerStrip cook={cook} />
         <div className="flex items-start gap-3">

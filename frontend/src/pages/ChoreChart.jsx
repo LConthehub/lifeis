@@ -24,7 +24,8 @@ function Part({ group, days, pointCents }) {
   const when = `${longDay(days[0])} to ${longDay(days[6])}`;
   return (
     <div className="break-inside-auto" data-part={nameOf(group)}>
-      <table className="w-full table-fixed border-collapse text-left text-xs print:text-sm">
+      <div className="relative overflow-x-auto print:overflow-visible">
+      <table className="w-full min-w-[30rem] table-fixed border-collapse text-left text-xs print:min-w-0 print:text-sm">
         <caption className="sr-only">{nameOf(group)}: chores for {when}. A box on each day the chore is due.</caption>
         <colgroup><col className="w-[27%]" /><col className="w-[8%]" />{days.map((d) => <col key={d} className="w-[9.3%]" />)}</colgroup>
         <thead>
@@ -56,6 +57,7 @@ function Part({ group, days, pointCents }) {
           ))}
         </tbody>
       </table>
+      </div>
       {group.member_id !== null && (
         <p className="mt-2 break-inside-avoid text-sm print:text-base" data-points-line>
           Points this week: <span className="inline-block w-16 border-b border-black align-baseline">&nbsp;</span>
