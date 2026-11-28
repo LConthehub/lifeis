@@ -4,7 +4,7 @@ blurb: Spending by category, income and bills, goals, and the year at a glance.
 ---
 # Money and budget
 
-The **budgeted** section is your money. Its tabs are **This month**, **Income and bills**, **Goals** and **Year**. It is private: only you see it, unless you share a spending category.
+The **budgeted** section is your money. Its tabs are **This month**, **Income and bills**, **Goals**, **Splits** and **Year**. It is private: only you see it, unless you share a spending category.
 
 Life Is keeps track. It never moves any money.
 
@@ -24,7 +24,7 @@ Choose **Import a statement** and pick the CSV file your bank or card lets you d
 - Lines already in Life Is are marked, so reading the same file twice adds nothing twice.
 - If the file does not say which lines are spending, Life Is takes a guess and tells you which way. You can switch it.
 
-If you run Life Is yourself, you can also read your bank directly. See [Reading your bank](bank-reading.html).
+If you run Life Is yourself, you can also read your bank directly. See [Reading your bank](bank-reading.html). Either way you look over the lines first, and nothing counts as spending until you confirm it.
 
 ### Spending from the grocery list
 
@@ -54,6 +54,23 @@ Under the categories, **The month's budget** adds it up:
 A bill you pay and also write down as spending is counted once, as the bill.
 
 Money paid on [projects](plans.html#projects) is already in the spending. Money planned on projects but not paid yet is shown as "coming" and is not in the totals.
+
+## Splits
+
+**Splits** (a tab under **budgeted**) shares what you paid with the people you live with. Choose **+ A split**, or **Split** on a purchase in **This month** or on a bill in [Upkeep](upkeep.html).
+
+1. Say **What it was** and **The whole thing came to**, and the day.
+2. Under **Who is in it, and who paid**, check at least two people and check **Paid it** for whoever paid. Everyone starts with an equal share. For anyone, pick **An amount** or **A percent** instead. **Share equally again** starts over.
+3. To add someone who does not sign in, type a name under **Someone who does not sign in** and press **Add**. A typed name is only a label: that person cannot sign in or see anything.
+4. Press **Save**.
+
+It is split to the cent. When a cent is left over, it goes one each to the first people listed. The page shows who owes whom as the fewest payments that settle everything, and each split behind that. Pay each other outside Life Is, then tap **Settled** on what you paid or were paid. **Undo** takes it back. Settled splits stay in a short history.
+
+Life Is only keeps score. It never moves money.
+
+## Savings pots
+
+Under **Goals**, **Savings pots** are places to set money aside by name: the car, gifts, a trip. Choose **+ A pot**. **Put money in** and **Take money out** each add a dated line, so you can see what went in and out and when. A pot is private unless you check someone: they see that pot and can put money in and take it out, but cannot rename it, close it or see another pot of yours. **Close it** when you are done, and **Open it again** if you change your mind. Like goals, pots only change what Life Is says is set aside. No money moves.
 
 ## The year
 

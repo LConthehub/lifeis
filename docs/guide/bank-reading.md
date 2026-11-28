@@ -31,7 +31,7 @@ The access address is kept locked on your own computer. Life Is never shows it a
 ## Connect
 
 1. In **Settings**, open **Connections**, then **Bank accounts (SimpleFIN)**.
-2. Read what it sends, then press **Turn on**.
+2. Read what it sends, then check **Turn on bank reading**.
 3. Paste the setup token and press **Connect**.
 
 If SimpleFIN does not accept the token, Life Is says so and keeps nothing. That means the token was used already, or it is wrong. Make a new one and try again.
@@ -48,10 +48,14 @@ Life Is does not convert money. Amounts are brought in as the bank writes them, 
 
 Choose the day to read from. It starts at 30 days back, and it can go back 90 days at most. Press **Read now**.
 
-- Money you **spent** that has settled becomes a spending entry, labeled with the payee or description, on the day it posted.
-- Money **coming in**, and anything still **pending**, is left out.
+Nothing becomes spending yet. **Read now** shows what SimpleFIN found, and you look it over first:
+
+- Money you **spent** that has settled is listed as a line with its date, its name, its amount and the category it would go in. Each line has a check box. Check the ones to bring in, and change a category if you like.
+- Money **coming in**, and anything still **pending**, is left out. The page says how many.
 - A transaction is never brought in twice, even if you read the same days again.
-- If it looks like something you already wrote down by hand, or brought in from a statement file (the same day, the same amount and the same words), it is skipped as already there.
+- If it looks like something you already wrote down by hand, or brought in from a statement file (the same day, the same amount and the same words), it is listed under **Already in Life Is** and not brought in again.
+
+Then press **Add** with the count, to bring in what is checked. Press **Leave them all out** to add nothing. Only what you confirm becomes spending, on the day it posted. The statement import looks the same.
 
 When it finishes, it says how many were added, how many were already there, and how many were left out. If SimpleFIN returned any messages, such as a bank that needs you to sign in again, they are shown as they came.
 
