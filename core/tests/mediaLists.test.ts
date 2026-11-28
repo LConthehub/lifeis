@@ -247,6 +247,7 @@ it('upgrading from before lists: what was marked wanted is on its owner’s Want
   // Put the database back to how version 49 left it (version 51's tables go first).
   for (const table of ['rental_photos', 'rental_rooms', 'leases', 'landlord_notes']) await db.run(`DROP TABLE ${table}`);
   for (const column of ['landlord', 'asked_on', 'fixed_on']) await db.run(`ALTER TABLE upkeep_jobs DROP COLUMN ${column}`);
+  for (const table of ['plant_photos', 'plant_harvests', 'plants', 'garden_frost']) await db.run(`DROP TABLE ${table}`);
   await db.run('DROP TABLE item_pieces');
   for (const column of ['pieces_checked_on', 'pieces_checked_missing']) await db.run(`ALTER TABLE items DROP COLUMN ${column}`);
   await db.run('DROP TABLE plan_traditions');
