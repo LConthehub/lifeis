@@ -25,7 +25,7 @@ const root = path.resolve(here, '..');
 // One entry per Life Is: the walk-throughs that run against it, in turn (a later one may use what an earlier
 // one made). `account` is made, and set up for every part of Life Is, before they start, for walk-throughs
 // that sign in rather than make the first account. `phone` serves the phone app's own pages, where Life Is
-// runs inside the app. `env` adds environment variables to the Life Is started. `fixtures` are stand-ins started first (e2e/fixtures), such as a pretend Jellyfin.
+// runs inside the app. `big` fills the demo with the big made-up household (server/src/bigHousehold.ts) instead of the family. `env` adds environment variables to the Life Is started. `fixtures` are stand-ins started first (e2e/fixtures), such as a pretend Jellyfin.
 // `docker` needs stand-ins only the Docker test setup has.
 const TRIAL = ['trial', 'trial-only-password-8021'];
 const SUITE = [
@@ -37,6 +37,7 @@ const SUITE = [
   { specs: ['start'] },
   { specs: ['easing-in'] },
   { specs: ['demo'], demo: true },
+  { specs: ['big-household'], demo: true, big: true },
   { specs: ['lists'], demo: true },
   { specs: ['dont-forget'], demo: true },
   { specs: ['pets'] },
@@ -156,12 +157,13 @@ async function startLifeIs(group) {
   const server = spawn(process.execPath, ['server/src/main.ts'], {
     cwd: root, stdio: ['ignore', 'pipe', 'pipe'],
     env: { ...process.env, DATA_DIR: data, PORT: String(port), HOST: '127.0.0.1', STATIC_DIR: group.phone ? 'frontend/dist-device' : 'frontend/dist',
-      ...(group.demo ? { DEMO_MODE: '1', DEMO_PASSWORD: 'a-demo-password-for-walk-throughs' } : {}), ...(group.env ?? {}) },
+      ...(group.demo ? { DEMO_MODE: '1', DEMO_PASSWORD: 'a-demo-password-for-walk-throughs' } : {}), ...(group.big ? { DEMO_BIG: '1' } : {}), ...(group.env ?? {}) },
   });
   let said = '';
   server.stdout.on('data', (d) => { said += d; });
   server.stderr.on('data', (d) => { said += d; });
-  for (let i = 0; i < 100; i += 1) {
+  // A demo is filled before it answers, and the big household takes the longest.
+  for (let i = 0; i < (group.big ? 900 : 300); i += 1) {
     if (server.exitCode !== null) break;
     let up = false;
     try { up = (await fetch(`${base}/api/health`)).ok; } catch { /* not up yet */ }

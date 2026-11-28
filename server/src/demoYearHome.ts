@@ -14,7 +14,7 @@ function rhythm(rng: Rng, from: number, until: number, gap: number, jitter: numb
 }
 
 /** Writes many rows at once (hundreds of days of ticks one by one would take seconds). */
-async function insertMany(db: YearContext['db'], head: string, width: number, rows: (string | number | null)[][]): Promise<void> {
+export async function insertMany(db: YearContext['db'], head: string, width: number, rows: (string | number | null)[][]): Promise<void> {
   for (let at = 0; at < rows.length; at += 200) {
     const part = rows.slice(at, at + 200);
     await db.run(`${head} VALUES ${part.map(() => `(${new Array(width).fill('?').join(', ')})`).join(', ')}`, part.flat());
