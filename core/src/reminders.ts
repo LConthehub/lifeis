@@ -15,6 +15,7 @@
  */
 import type { Fetcher, Sealer } from './connections.ts';
 import { calendar } from './calendar.ts';
+import { checkups } from './checkups.ts';
 import type { Db } from './db.ts';
 import { holidays } from './holidays.ts';
 import { outdoorTrips } from './outdoorTrips.ts';
@@ -200,6 +201,10 @@ export function reminders(db: Db, owner: number, clock: Clock = () => new Date()
     if (s.covers.upkeep) {
       // A refill coming up, from a week before the doses would run out. Without the switch for names it says only that one is coming.
       for (const r of await medicines(db, owner, clock).refillLines()) lines.push({ kind: 'upkeep', icon: '🔧', title: r.title, detail: r.detail, link: r.link, urgent: r.urgent });
+    }
+    if (s.covers.upkeep) {
+      // A checkup of the person's own coming due: a plain line, said a month ahead, a week, the day before and the day, then once a week while late.
+      for (const h of await checkups(db, owner, clock).digestLines()) lines.push({ kind: 'upkeep', icon: '🔧', title: h.title, detail: h.detail, link: h.link, urgent: h.urgent });
     }
     if (s.covers.low) {
       for (const t of await inventory(db, owner, clock).listItems({ low: true })) {
