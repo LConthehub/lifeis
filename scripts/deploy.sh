@@ -22,8 +22,8 @@ cd "$(dirname "$0")/.."
 
 say() { printf '\n== %s\n' "$*"; }
 fail() { printf '\nSTOPPED: %s\n' "$*" >&2; exit 1; }
-healthy() { # $1 = port; waits up to about 80 seconds
-  for _ in $(seq 1 40); do curl -s -m 3 "http://localhost:$1/api/health" | grep -q ok && return 0; sleep 2; done; return 1
+healthy() { # $1 = port; waits up to about 5 minutes (a big upgrade on a busy computer took longer than 80 seconds)
+  for _ in $(seq 1 150); do curl -s -m 3 "http://localhost:$1/api/health" | grep -q ok && return 0; sleep 2; done; return 1
 }
 compress_backup() { # squeezes $raw into $backup (the app is running again); removes $raw only after $backup is checked
   say "Compressing the backup"

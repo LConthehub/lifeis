@@ -11,7 +11,7 @@ import { openDatabase, type OpenDatabase } from '../src/database.ts';
 
 const PASSWORD = 'correct-horse-battery';
 // 2046-03-05 is a Monday.
-const MONDAY = new Date(2046, 2, 5, 10, 0, 0);
+const MONDAY = new Date(Date.UTC(2046, 2, 5, 10, 0, 0));
 let folder: string;
 let database: OpenDatabase;
 let server: Server;

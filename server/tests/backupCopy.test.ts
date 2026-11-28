@@ -24,7 +24,7 @@ let drive: string;
 let database: OpenDatabase;
 let server: Server;
 let base: string;
-let time = new Date(2046, 2, 5, 10, 0, 0);
+let time = new Date(Date.UTC(2046, 2, 5, 10, 0, 0));
 let standIn: Server;
 let dav: { files: Map<string, Buffer>; seen: { method: string; url: string; auth: string | undefined }[]; refuse: number | null };
 let davBase: string;
@@ -55,7 +55,7 @@ async function start(withDrive: boolean) {
 beforeEach(async () => {
   folder = mkdtempSync(path.join(tmpdir(), 'lifeis-copy-'));
   drive = path.join(folder, 'second-drive');
-  time = new Date(2046, 2, 5, 10, 0, 0);
+  time = new Date(Date.UTC(2046, 2, 5, 10, 0, 0));
   errors.length = 0;
   dav = { files: new Map(), seen: [], refuse: null };
   // A small stand-in for a WebDAV folder: PUT, PROPFIND and DELETE on /backups/, with a user name and password.
@@ -136,7 +136,7 @@ it('a copy is locked, sent to the WebDAV folder with the user name and password,
   expect(file.subarray(0, MAGIC.length).toString('latin1')).toBe(MAGIC); // locked the way the app's backups are
   expect(file.toString('latin1')).not.toContain('Charlie'); // and nothing readable in it
 
-  for (const minute of [11, 12, 13, 14]) { time = new Date(2046, 2, 5, 10, minute, 0); expect((await admin.post('/api/backup-copy/send')).json.last_ok).toBe(true); }
+  for (const minute of [11, 12, 13, 14]) { time = new Date(Date.UTC(2046, 2, 5, 10, minute, 0)); expect((await admin.post('/api/backup-copy/send')).json.last_ok).toBe(true); }
   // Times are the moment in UTC, the way the names sort: the newest three of the five stay.
   expect([...dav.files.keys()].sort().map((n) => n.slice(-11, -7))).toEqual(['1012', '1013', '1014'].map((m) => m));
   void tools;
@@ -193,7 +193,7 @@ it('a second drive named by BACKUP_COPY_DIR is offered, and takes the same locke
   expect((await admin.get('/api/backup-copy')).json.folder_offered).toBe(true);
   const on = (await admin.put('/api/backup-copy', { place: 'folder', passphrase: PASSPHRASE })).json;
   expect([on.place, on.sends]).toEqual(['folder', expect.stringContaining('second drive')]);
-  for (const minute of [1, 2, 3, 4]) { time = new Date(2046, 2, 5, 10, minute, 0); expect((await admin.post('/api/backup-copy/send')).json.last_ok).toBe(true); }
+  for (const minute of [1, 2, 3, 4]) { time = new Date(Date.UTC(2046, 2, 5, 10, minute, 0)); expect((await admin.post('/api/backup-copy/send')).json.last_ok).toBe(true); }
   const names = readdirSync(drive).sort();
   expect(names).toHaveLength(3);
   expect(names.map((n) => n.slice(-11, -7))).toEqual(['1002', '1003', '1004']);
