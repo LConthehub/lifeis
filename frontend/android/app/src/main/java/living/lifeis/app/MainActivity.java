@@ -1,4 +1,4 @@
-package living.lifeis.home;
+package living.lifeis.app;
 
 import com.getcapacitor.BridgeActivity;
 
