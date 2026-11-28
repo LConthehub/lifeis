@@ -2,20 +2,10 @@
  * Fills the demo household's year: what the family ate, bought, read, did and kept up with over the last 12 months,
  * and a few months of plans ahead. See demoYear.ts for why it is all worked out from today and a fixed seed.
  */
-import {
-  budget, calendar, checkups, garden, holidays, inventory, jottings, kitchen, media, medicines, money, outdoorTrips, pets, plans, pots, projects, renters, routines, splits, upkeep, type Db,
-} from '../../core/src/index.ts';
+import { kitchen, media, money } from '../../core/src/index.ts';
 import { addDays } from '../../core/src/small.ts';
-import { bigSeason, coldness, pastTrips, phase, SAMPLE_RECIPES, seeded, SHELVES, type Clock } from './demoYear.ts';
-
-/** What the year needs to know about the household that `fill` in demo.ts has already made. */
-export type YearContext = {
-  db: Db; me: number; today: string; clock: Clock;
-  hankUser: number; hank: number; loretta: number; george: number; pepper: number;
-  places: Record<string, number>;
-  /** The trip that has a coming year already, by its name, so its past year can be told. */
-  comingTrip: string;
-};
+import { bigSeason, pastTrips, SAMPLE_RECIPES, seeded, SHELVES, type Ago, type Away, type Factor, type Rng, type YearContext } from './demoYear.ts';
+import { healthYear, jottingsYear, medicinesYear, petsYear, rentYear, routinesYear, splitsAndPots, upkeepYear } from './demoYearHome.ts';
 
 const cents = (dollars: number) => Math.round(dollars * 100);
 
@@ -33,13 +23,16 @@ export async function fillYear(c: YearContext): Promise<void> {
   await timed('meals', () => recipesAndMeals(c, rng, ago, away, factor));
   await timed('collection', () => collection(c, rng, ago));
   await timed('spending', () => spending(c, rng, ago, away, factor));
-  void [budget, calendar, checkups, garden, holidays, inventory, jottings, kitchen, media, medicines, money, outdoorTrips, pets, plans, pots, projects, renters, routines, splits, upkeep, bigSeason, coldness, phase, cents, clock, me, db];
+  await timed('upkeep', () => upkeepYear(c, rng, ago, away));
+  await timed('routines', () => routinesYear(c, rng, ago, away, factor));
+  await timed('medicines', () => medicinesYear(c, rng, ago, away));
+  await timed('pets', () => petsYear(c, rng, ago));
+  await timed('checkups', () => healthYear(c, ago));
+  await timed('jottings', () => jottingsYear(c, ago));
+  await timed('splits and pots', () => splitsAndPots(c, ago));
+  await timed('lease', () => rentYear(c, ago));
 }
 
-type Rng = ReturnType<typeof seeded>;
-type Ago = (n: number) => string;
-type Away = (day: string) => boolean;
-type Factor = (daysAgo: number) => number;
 
 // ---------- eating ----------
 

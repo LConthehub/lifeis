@@ -292,3 +292,17 @@ export const SHELVES = {
 };
 export const SAMPLE_RECIPES = RECIPES;
 export type { Db };
+
+/** What the year needs to know about the household that `fill` in demo.ts has already made. */
+export type YearContext = {
+  db: Db; me: number; today: string; clock: Clock;
+  hankUser: number; hank: number; loretta: number; george: number; pepper: number;
+  places: Record<string, number>;
+  /** The trip that has a coming year already, by its name, so its past year can be told. */
+  comingTrip: string;
+};
+
+
+export type Ago = (n: number) => string;
+export type Away = (day: string) => boolean;
+export type Factor = (daysAgo: number) => number;
