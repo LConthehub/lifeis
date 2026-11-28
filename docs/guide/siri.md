@@ -1,6 +1,6 @@
 ---
 title: Siri and Shortcuts
-blurb: Ask your iPhone for the grocery list, dinner and your day, and add to them by voice, with a personal key.
+blurb: Ask your iPhone for the grocery list, dinner and your day, jot a thought, and say where you put things, with a personal key.
 ---
 # Siri and Shortcuts
 
@@ -31,13 +31,18 @@ Keys are off until you make one. Each key shows what it may do, the last day it 
 
 ## What a key can and cannot do
 
-A key can do only what you check. Today that is up to five things:
+A key can do only what you check. Today that is up to eight things:
 
 - Read your grocery list.
 - Add things to your grocery list.
 - Read what is on today: events and chores due.
 - Read the week's meals, and what is for dinner.
 - Add a reminder to your calendar.
+- Add a jotting to your private list.
+- Move a thing to a place ("I put the egg cooker in the hall closet").
+- Say where a thing is kept ("Where is the egg cooker?").
+
+Keys made before the last three existed have them off. Delete the key and make a new one, or make a second key, to get them.
 
 A key sees only what you can see. It **never** reaches guns or ammunition, measures, hidden gifts, money or mail, and it cannot open any other part of Life Is, make more keys, or sign in. Each key may be used 60 times a minute. Wrong keys are slowed down, the way wrong passwords are.
 
@@ -103,6 +108,39 @@ Say: "Hey Siri, add a reminder." Siri asks what, then when.
 
 You can say things like "tomorrow at 3 PM", "Friday 9:30 AM", "in 3 days", "noon" or `2046-03-05 18:45`. It answers "Reminder added for tomorrow at 3 PM: call the dentist." The reminder is an item on your Life Is calendar. It shows on the calendar and in the morning reminders you have turned on. If Life Is cannot understand the time, it says so and adds nothing.
 
+## Jot it down
+
+Say: "Hey Siri, jot it down." Siri asks what, and you say it. The key needs to be allowed to add a jotting.
+
+1. Add **Ask for Input** (type **Text**) with the question `What do you want to jot down?`
+2. Add **Get Contents of URL**. URL: `…/api/voice/jottings`. Method: `POST`. Header: `Authorization`. Request Body: `JSON`, with one Text field named `text` whose value is **Provided Input**.
+3. Add **Speak Text** with **Contents of URL**.
+4. Rename it to `Jot it down`.
+
+It answers "Jotted down." The jotting goes on your private list: see [Get started](getting-started.html#jot-it-down).
+
+## I put it away
+
+Say: "Hey Siri, I put it away." Siri asks what you put where, and you say "the egg cooker in the hall closet". The key needs to be allowed to move a thing.
+
+1. Add **Ask for Input** (type **Text**) with the question `What did you put where?`
+2. Add **Get Contents of URL**. URL: `…/api/voice/put`. Method: `POST`. Header: `Authorization`. Request Body: `JSON`, with one Text field named `text` whose value is **Provided Input**.
+3. Add **Speak Text** with **Contents of URL**.
+4. Rename it to `I put it away`.
+
+Life Is cuts what you say at the first "in", "into", "inside", "on", "onto" or "under". It moves the thing and answers in one sentence, such as "The egg cooker is in the hall closet now." If it does not know the thing or the place, or more than one fits, it changes nothing, says so, and names the closest ones. It never moves a gun, a thing you no longer have, or anyone else's things.
+
+## Where is it
+
+Say: "Hey Siri, where is it." Siri asks, and you say "the egg cooker". The key needs to be allowed to say where a thing is.
+
+1. Add **Ask for Input** (type **Text**) with the question `Where is what?`
+2. Add **Get Contents of URL**. URL: `…/api/voice/where`. Method: `POST`. Header: `Authorization`. Request Body: `JSON`, with one Text field named `text` whose value is **Provided Input**.
+3. Add **Speak Text** with **Contents of URL**.
+4. Rename it to `Where is it`.
+
+It answers with the place and since when: "The egg cooker is in the hall closet, since Tuesday." If it does not know the thing, it says so.
+
 ## Good to know
 
 - **The thing you want cannot be said in the same breath as the shortcut's name.** You cannot say "Hey Siri, add groceries milk and eggs". Siri runs the shortcut, then asks the question, and you answer. Saying it in one breath would need an iPhone app of Life Is's own, and there is not one yet.
@@ -110,4 +148,4 @@ You can say things like "tomorrow at 3 PM", "Friday 9:30 AM", "in 3 days", "noon
 - **"That key isn't working."** This is all Life Is says to a wrong, turned-off or deleted key. It does not say which, so a stranger learns nothing. Check the key is on in Settings, and that the header reads `Bearer`, a space, then the key.
 - **"That key isn't allowed to do that."** The key is real but you did not check that action. Delete it and make one that may, or make a second key.
 - **Making a second key** for each device, like an iPad, lets you turn one off without the other.
-- **The key is a password for those five things.** Anyone who has it can use it. Keep it in your notes app, not in a message you send.
+- **The key is a password for those things.** Anyone who has it can use it. Keep it in your notes app, not in a message you send.

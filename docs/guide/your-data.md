@@ -15,7 +15,9 @@ A stolen disk shows only scrambled data.
 
 ## What can leave, and when
 
-Life Is works without the internet. A few things reach outside, and each one is **off until you turn it on** (importing a recipe has no switch: it acts only when you paste an address) and **says exactly what it sends**:
+Life Is works without the internet. A few things reach outside, and each one is **off until you turn it on** (importing a recipe has no switch: it acts only when you paste an address) and **says exactly what it sends**. Each starts with a check box in Settings, such as **Turn on weather**. Uncheck it and the thing is off at once and asks nothing of the outside, but its setup (the account, link or key) is kept. A **Forget it** link under it wipes that setup, and asks first.
+
+The things that can reach outside:
 
 | What | Sends |
 |---|---|
@@ -31,9 +33,32 @@ Life Is works without the internet. A few things reach outside, and each one is 
 | Film and show look-ups from TMDB (on a Life Is you run) | The title you type, with your own key |
 | A personal key, for Siri Shortcuts (on a Life Is you run) | Nothing. A key only lets your own phone ask your own Life Is for a few things, with the key. Life Is sends nothing anywhere because of one. See [Siri and Shortcuts](siri.html) |
 | Use Life Is from your AI app (on a Life Is you run) | Only when your AI app asks: what is in the sections you checked for that connection, to the company that makes the app (Anthropic, for Claude). See [Use Life Is from your AI app](ai-app.html) |
+| A second backup copy (on a Life Is you run) | Everything, as one backup file locked with your passphrase, to the one place you chose. See below |
 | Reading your bank | Only on a Life Is you run, and only when you press Read now. Your setup token once, then a read-only request for the accounts you chose. Nothing of yours is sent. See [Reading your bank](bank-reading.html) |
 
-All of them are listed in one place: **Settings › Connections**. The phone app can also show its own morning reminders, made on the phone, with nothing sent. The [privacy policy](../privacy) has the full list.
+All of them are listed in one place: **Settings › Connections**, and on one page of their own, below. The phone app can also show its own morning reminders, made on the phone, with nothing sent. The [privacy policy](../privacy) has the full list.
+
+## What this app sends
+
+**What this app sends** lists every outside connection Life Is can make, on or off, each with its own sentence and a link to its switch. It only reads. Open it from **Settings**, under **Connections**, from the privacy check-up below, or by searching Settings.
+
+At the bottom, **Check for yourself** says how to see for yourself, so you do not have to take the page's word for it. There is one version for a Life Is you run (look at the page's requests in your browser, at your router, or block the computer's outside access and see that what you wrote still works) and one for the phone app (look at what the app uses the network for in the phone's own settings, or try airplane mode).
+
+## The privacy check-up
+
+In **Settings**, choose **Privacy check-up: what could other people see?** It lists, each with a link to the switch that changes it:
+
+- what a guest sees (the House Manual link, and whether it includes pets),
+- what the other people who sign in see (shared lists, spending categories, private things, trips),
+- what shows when the app is left open, and how soon it signs out,
+- what reminders show on a locked phone, by each way they go,
+- which outside connections are on, with what each sends.
+
+The page only reads. Nothing changes until you use a link.
+
+## A link to your busy times
+
+On a Life Is you run, **Settings › Calendars › A link to your busy times** makes a link for someone who is planning around you. The page behind it shows blocks of busy and free time for the next four weeks, taken from your calendar, and nothing else: no titles, names, places, notes or kinds. Anyone with the link can open it, with no sign-in. Pick **It works for** a day up to 3 months, choose **Make the link**, and **Copy the link**. **See what they'll see** opens it. **Turn it off** ends it at once.
 
 ## Personal keys
 
@@ -45,11 +70,13 @@ This lets an AI app you use, such as Claude, read the parts you check and add a 
 
 ## Keeping a copy
 
-**In the phone app:** Settings › Your data makes a backup file, locked with a passphrase you choose. Keep it wherever you like. Life Is makes no copies of itself anywhere.
+**In the phone app:** Settings › Your data makes a backup file, locked with a passphrase you choose. Keep it wherever you like. Life Is makes no copies of itself anywhere unless you turn on the second copy below.
 
 **A backup every week, by itself:** turn it on in the same place and choose a passphrase once. The phone remembers it, locked away. Each week Life Is makes a fresh backup and puts it in the phone's Documents, in a folder called Life Is, keeping the newest two. These stay on the phone, so save a copy somewhere else now and then: one tap, nothing to type. On a new phone, choose **I have a backup** on the first screen.
 
 **Let this phone's own backup carry it:** a checkbox under weekly backups, off unless you check it. When it is on, the phone's own backup (Google's, on an Android phone, if backup is on in the phone's settings) takes your newest weekly backup to your own account there and brings it back to a new phone. That one locked file is all it takes, and Life Is itself still sends nothing. On the new phone, the first screen finds it and asks only for your passphrase. A backup over 24 MB is too large to be carried; the app says so.
+
+**A second copy, off the computer:** on a Life Is you run, the person in charge can turn on **A second backup copy** in **Settings › Your data**. It sends a copy of everything once a night, locked with a passphrase you choose, to a WebDAV folder you name (your own Nextcloud, say: an address, a user name and an app password) or to a folder on a second drive of the same computer, if whoever set the computer up allowed one. Choose **Turn on**, then **Send a copy now** to try it. The newest three copies are kept there and older ones are removed. The card says when the last one went, or that it did not work, and a failure is also in the person in charge's morning reminder. **Change it** edits the place or the passphrase, and **Turn it off** stops it. Nobody can open a copy without the passphrase, and nobody can recover it for you, so write it down. Whoever runs the folder can see that a file arrived, and how large it is.
 
 **On a computer you run:** copy the data folder and the keys folder you chose when you [set it up](getting-started.html#run-it-on-your-own-computer). Keep both together: one is no use without the other. Life Is also saves a copy of the database by itself before every upgrade.
 
