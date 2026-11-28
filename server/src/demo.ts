@@ -21,7 +21,7 @@ import { AREAS } from '../../core/src/life.ts';
 import { addDays } from '../../core/src/small.ts';
 import * as auth from './auth.ts';
 import { fillBig } from './bigHousehold.ts';
-import { nextWith, pastTrips } from './demoYear.ts';
+import { nextWith, pastTrips, rentDue } from './demoYear.ts';
 import { fillYear } from './demoYearFill.ts';
 
 export type Demo = { username: string; password: string; /** Only for walk-throughs: a big made-up household (see bigHousehold.ts) instead of the family. Visitors never get this. */ big?: boolean };
@@ -242,7 +242,7 @@ async function fill(db: Db, me: number, todayIs: string): Promise<void> {
   // ---- income, a bill, and a holiday with its own goal ----
   const plan = budget(db, me, clock);
   await plan.addIncome({ name: 'Paycheck', cents: 210000, every: 'twice_monthly' });
-  await plan.addBill({ name: 'Rent', cents: 135000, every_n: 1, every_unit: 'month', first_due: `${today().slice(0, 7)}-01` });
+  await plan.addBill({ name: 'Rent', cents: 135000, every_n: 1, every_unit: 'month', first_due: rentDue(todayIs) }); // paid every 30 days or so, the latest one a few days back (see demoYear.ts)
   const winter = await holidays(db, me, clock).create({ name: 'Winter gathering', rule: { kind: 'weekday', month: 12, weekday: 0, nth: 3 } }); // the third Sunday of December, so it keeps its weekday as the year turns
   const winterPlan = winter.years[0]!.plan_id;
   const gifts = holidays(db, me, clock);

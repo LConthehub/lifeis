@@ -48,6 +48,9 @@ export const coldness = (day: string) => Math.abs(mod(phase(day) + 182, 364) - 1
 /** The latest day on or before `by` that sits at `at` in the turn of the year. */
 export const lastWith = (by: string, at: number) => addDays(by, -mod(phase(by) - at, 364));
 
+/** The day rent was last due: told by the turn of the year, up to 29 days back, so the same year comes out each night. */
+export const rentDue = (today: string) => addDays(today, -(phase(today) % 30));
+
 /** The next day, today included, that sits at `at` in the turn of the year. */
 export const nextWith = (from: string, at: number) => addDays(from, mod(at - phase(from), 364));
 
@@ -163,7 +166,7 @@ Little Women|Louisa May Alcott|1868
 The Great Gatsby|F. Scott Fitzgerald|1925
 Of Mice and Men|John Steinbeck|1937
 The Old Man and the Sea|Ernest Hemingway|1952
-Their Eyes Were Watching God|Zora Neale Hurston|1937
+Sula|Toni Morrison|1973
 Beloved|Toni Morrison|1987
 The Color Purple|Alice Walker|1982
 Born a Crime|Trevor Noah|2016
@@ -178,7 +181,7 @@ Harry Potter and the Sorcerer's Stone|J.K. Rowling|1997
 The Hitchhiker's Guide to the Galaxy|Douglas Adams|1979
 Gone Girl|Gillian Flynn|2012
 Rebecca|Daphne du Maurier|1938
-And Then There Were None|Agatha Christie|1939
+The Westing Game|Ellen Raskin|1978
 The Hound of the Baskervilles|Arthur Conan Doyle|1902
 Treasure Island|Robert Louis Stevenson|1883
 Anne of Green Gables|L.M. Montgomery|1908

@@ -4,7 +4,7 @@
  */
 import { checkups, jottings, medicines, pets, pots, renters, routines, splits, upkeep } from '../../core/src/index.ts';
 import { addDays } from '../../core/src/small.ts';
-import { coldness, pastTrips, type Ago, type Away, type Factor, type Rng, type YearContext } from './demoYear.ts';
+import { coldness, pastTrips, rentDue, type Ago, type Away, type Factor, type Rng, type YearContext } from './demoYear.ts';
 
 /** The days (counted back from today) something was done, at about every `gap` days, from `from` days ago down to `until` days ago. */
 function rhythm(rng: Rng, from: number, until: number, gap: number, jitter: number, skip = 0): number[] {
@@ -39,6 +39,9 @@ export async function upkeepYear(c: YearContext, rng: Rng, ago: Ago, away: Away)
   for (let n = 24; n < 364; n += 30) { const day = ago(n); await jobs.done(electric, { day, cost_cents: 6200 + Math.round(7800 * coldness(day) ** 1.5) + rng.between(-400, 400) }); }
   const internet = await id('Internet');
   for (let n = 16; n < 364; n += 30) await jobs.done(internet, { day: ago(n), cost_cents: n > 200 ? 5500 : 6000 });
+  // Rent, every 30 days or so back to the start of the year; one payment came four days late.
+  const rent = await id('Rent');
+  for (let k = 12; k >= 0; k -= 1) await jobs.done(rent, { day: addDays(rentDue(c.today), -30 * k + (k === 7 ? 4 : 0)), cost_cents: 135_000 });
   await jobs.done(await id('Car registration'), { day: ago(308), cost_cents: 17_500 });
   // Chores: the kids do most of them, some days are missed, and nothing is done while the family is away.
   const dishes = await id('Do the dishes');
