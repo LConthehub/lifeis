@@ -33,7 +33,7 @@ export function ByTag({ tags, sign, empty }) {
     <ul className="divide-y divide-life-100 dark:divide-life-800" data-by-tag>
       {tags.map((t) => (
         <li key={t.id} className="flex items-center gap-2 text-sm" style={{ paddingLeft: `${t.depth * 1.25}rem` }}>
-          <Link to={`/tags/${t.id}`} className="flex min-h-[44px] min-w-0 flex-1 items-center text-gray-800 hover:underline dark:text-life-50"><span className="truncate">{t.depth > 0 ? '↳ ' : ''}{t.name}</span></Link>
+          <Link to={`/tags/${t.id}`} className="flex min-h-[44px] min-w-0 flex-1 items-center text-gray-800 hover:underline dark:text-life-50"><span className="min-w-0 [overflow-wrap:anywhere]">{t.depth > 0 ? '↳ ' : ''}{t.name}</span></Link>
           <span className="tabular-nums text-gray-800 dark:text-life-50">{money(t.cents, sign)}</span>
         </li>
       ))}
@@ -104,7 +104,7 @@ export function MonthBudget({ month }) {
           <ul className="divide-y divide-life-100 text-sm dark:divide-life-800">
             {asking.map((g) => (
               <li key={g.id} className="flex flex-wrap items-center gap-x-2 py-1" data-goal-ask={g.name}>
-                <Link to="/money/goals" className="flex min-h-[44px] min-w-0 flex-1 items-center hover:underline"><span className="truncate">{g.name}</span></Link>
+                <Link to="/money/goals" className="flex min-h-[44px] min-w-0 flex-1 items-center hover:underline"><span className="min-w-0 [overflow-wrap:anywhere]">{g.name}</span></Link>
                 <span className="tabular-nums text-gray-700 dark:text-life-100">{money(Math.max(g.ask, g.set_aside), sign)}</span>
                 {g.checked ? <span className="inline-flex min-h-[44px] items-center text-green-700 dark:text-green-400">Set aside</span>
                   : <button type="button" onClick={() => setAside(g)} className={`${quietButtonClass} min-h-[44px]`} aria-label={`Set aside ${money(g.ask, sign)} for ${g.name}`}>Set aside</button>}
@@ -139,7 +139,7 @@ export function MonthBudget({ month }) {
       {b.bills.lines.length === 0 ? <p className="text-sm text-gray-500 dark:text-life-300">No bills fall in this month. <Link to="/money/income" className="underline">Add a bill</Link></p> : (
         <ul className="text-sm">{b.bills.lines.map((l, i) => (
           <li key={`${l.job_id}-${i}`} className="flex items-center justify-between gap-2">
-            <Link to={`/things/upkeep/${l.job_id}`} className="flex min-h-[44px] min-w-0 flex-1 items-center gap-2 hover:underline"><span className="w-12 shrink-0 text-xs text-gray-500 dark:text-life-300">{l.day.slice(5).replace('-', '/')}</span><span className="truncate">{l.name}{l.autopay ? ' (pays itself)' : ''}</span></Link>
+            <Link to={`/things/upkeep/${l.job_id}`} className="flex min-h-[44px] min-w-0 flex-1 items-center gap-2 hover:underline"><span className="w-12 shrink-0 text-xs text-gray-500 dark:text-life-300">{l.day.slice(5).replace('-', '/')}</span><span className="min-w-0 [overflow-wrap:anywhere]">{l.name}{l.autopay ? ' (pays itself)' : ''}</span></Link>
             <span className="tabular-nums">{money(l.cents, sign)}</span>
           </li>
         ))}</ul>

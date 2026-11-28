@@ -1,4 +1,4 @@
-import { useEffect } from 'react';
+import { useEffect, useRef } from 'react';
 import { createPortal } from 'react-dom';
 
 export const inputClass = 'w-full rounded-xl border border-life-200 bg-card px-3 py-2 text-sm text-gray-800 focus:border-life-500 focus:outline-none focus:ring-2 focus:ring-life-200 dark:border-life-700 dark:bg-life-800 dark:text-life-50';
@@ -46,7 +46,38 @@ export function Field({ label, children }) {
   );
 }
 
+/**
+ * What a dialog owes a person who is not using a mouse: focus moves into it when it opens, Tab stays inside it while it is open,
+ * and focus goes back to the button that opened it when it closes. Give it the ref of the dialog's own box (with tabIndex -1).
+ */
+export function useDialogFocus(box) {
+  // Taken while drawing, before a field with autofocus takes focus itself.
+  const was = useRef(typeof document === 'undefined' ? null : document.activeElement);
+  useEffect(() => {
+    const here = box.current;
+    const opener = was.current;
+    if (here && !here.contains(document.activeElement)) here.focus({ preventScroll: true });
+    const onKey = (e) => {
+      if (e.key !== 'Tab' || !here) return;
+      const stops = [...here.querySelectorAll('a[href], button, input, select, textarea, summary, [tabindex]')]
+        .filter((el) => !el.disabled && el.getAttribute('tabindex') !== '-1' && el.type !== 'hidden' && el.getClientRects().length > 0);
+      if (stops.length === 0) { e.preventDefault(); return; }
+      const [first, last] = [stops[0], stops[stops.length - 1]];
+      const at = document.activeElement;
+      if (!here.contains(at) || (!e.shiftKey && at === last)) { e.preventDefault(); first.focus(); }
+      else if (e.shiftKey && (at === first || at === here)) { e.preventDefault(); last.focus(); }
+    };
+    document.addEventListener('keydown', onKey);
+    return () => {
+      document.removeEventListener('keydown', onKey);
+      if (opener && opener !== document.body && opener.isConnected && typeof opener.focus === 'function') opener.focus({ preventScroll: true });
+    };
+  }, [box, was]);
+}
+
 export default function Modal({ title, onClose, children, wide = false }) {
+  const box = useRef(null);
+  useDialogFocus(box);
   useEffect(() => {
     const onKey = (e) => { if (e.key === 'Escape') onClose(); };
     window.addEventListener('keydown', onKey);
@@ -56,8 +87,8 @@ export default function Modal({ title, onClose, children, wide = false }) {
   // otherwise hold it inside the panel, under the header, instead of over the whole screen.
   return createPortal(
     <div className="fixed inset-0 z-40 flex items-end justify-center bg-black/30 sm:items-center sm:p-4" onMouseDown={(e) => { if (e.target === e.currentTarget) onClose(); }}>
-      <div role="dialog" aria-modal="true" aria-label={title}
-        className={`max-h-[92vh] w-full overflow-y-auto rounded-t-2xl bg-card p-4 shadow-xl dark:bg-life-800 sm:rounded-2xl sm:p-6 ${wide ? 'sm:max-w-3xl' : 'sm:max-w-lg'}`}>
+      <div ref={box} tabIndex={-1} role="dialog" aria-modal="true" aria-label={title}
+        className={`max-h-[92vh] w-full overflow-y-auto focus:outline-none rounded-t-2xl bg-card p-4 shadow-xl dark:bg-life-800 sm:rounded-2xl sm:p-6 ${wide ? 'sm:max-w-3xl' : 'sm:max-w-lg'}`}>
         <div className="mb-3 flex items-center justify-between gap-3">
           <h2 className="text-lg font-semibold text-life-800 dark:text-life-50">{title}</h2>
           <button type="button" onClick={onClose} aria-label="Close" className="-mr-2 flex h-11 w-11 flex-none items-center justify-center rounded-full text-xl leading-none text-gray-400 hover:bg-life-50 hover:text-gray-600 dark:hover:bg-life-700">×</button>

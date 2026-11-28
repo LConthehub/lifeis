@@ -44,7 +44,7 @@ export default function ListsPage() {
             {l.owner_name ? ` · shared by ${l.owner_name}` : l.shared ? ' · shared with the household' : ''}
           </span>
         </span>
-        <span aria-hidden="true" className="text-life-500">›</span>
+        <span aria-hidden="true" className="text-life-500 dark:text-life-300">›</span>
       </Link>
     </li>
   );

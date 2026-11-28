@@ -270,7 +270,18 @@ function lib() {
       if (cs.visibility === 'hidden') continue;
       const range = document.createRange(); range.selectNodeContents(t);
       const layer = fixedUp(el);
-      for (const r of range.getClientRects()) if (r.width > 4 && r.height > 4) lines.push({ r, el, layer });
+      // Only the part of the words a person can see: what a clipped box (a row with dots at its end) hides does not count.
+      const clip = { left: -Infinity, right: Infinity, top: -Infinity, bottom: Infinity };
+      for (let n = el; n && n !== document.body; n = n.parentElement) {
+        const o = getComputedStyle(n);
+        if (o.overflowX !== 'visible') { const b = n.getBoundingClientRect(); clip.left = Math.max(clip.left, b.left); clip.right = Math.min(clip.right, b.right); }
+        if (o.overflowY !== 'visible') { const b = n.getBoundingClientRect(); clip.top = Math.max(clip.top, b.top); clip.bottom = Math.min(clip.bottom, b.bottom); }
+      }
+      for (const raw of range.getClientRects()) {
+        const r = { left: Math.max(raw.left, clip.left), right: Math.min(raw.right, clip.right), top: Math.max(raw.top, clip.top), bottom: Math.min(raw.bottom, clip.bottom) };
+        r.width = r.right - r.left; r.height = r.bottom - r.top;
+        if (r.width > 4 && r.height > 4) lines.push({ r, el, layer });
+      }
     }
     lines.sort((a, b) => a.r.top - b.r.top);
     const hit = new Set();

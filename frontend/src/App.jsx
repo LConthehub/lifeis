@@ -155,6 +155,21 @@ function Shell({ user, demo = false, onLogout }) {
   const [life, setLife] = useState(null);
   const loadLife = useCallback(() => { axios.get('/api/life').then(({ data }) => setLife(data)).catch(() => {}); }, []);
   useEffect(() => { loadLife(); }, [loadLife]);
+  // The tab, and a screen reader, say which page this is: the page's own top heading, then the name.
+  useEffect(() => {
+    const name = () => {
+      const h = document.querySelector('main h1');
+      const part = document.querySelector('main [data-title-part]');
+      const words = [h?.textContent.trim(), part?.textContent.trim()].filter(Boolean).join(': ');
+      document.title = words ? `${words} · Life Is` : 'Life Is';
+    };
+    name();
+    const main = document.querySelector('main');
+    if (!main) return undefined;
+    const watch = new MutationObserver(name);
+    watch.observe(main, { childList: true, subtree: true, characterData: true });
+    return () => watch.disconnect();
+  }, [pathname]);
   const section = SECTIONS.find((s) => s.owns(pathname));
   // The calendar ("planning") lives in "on track", so choosing it shows that.
   const showing = SECTIONS.filter((s) => !life || life.sections.includes(s.word) || (s.word === 'making' && life.sections.includes('planning')) || s === section);
@@ -180,7 +195,7 @@ function Shell({ user, demo = false, onLogout }) {
             <nav className="order-4 flex w-full min-w-0 flex-nowrap justify-between gap-0 overflow-x-auto sm:justify-start sm:gap-1" aria-label={`Life is ${section.shown ?? section.word}`}>
               {/* One row, always (owner, Nov 25, 2026): on a phone the five tabs share the width with less space around each. */}
               {tabs.map(([to, label, also = []]) => (
-                <NavLink key={to} to={to} end={exact(to)} className={({ isActive }) => `flex min-h-[44px] shrink-0 items-center whitespace-nowrap rounded-full px-2 py-1 text-[13px] font-medium sm:min-h-0 sm:px-3 sm:text-sm ${isActive || also.some((p) => pathname === p || pathname.startsWith(`${p}/`)) ? 'bg-white/25 text-white' : 'text-white/80 hover:bg-white/15 hover:text-white'}`}>{label}</NavLink>
+                <NavLink key={to} to={to} end={exact(to)} className={({ isActive }) => `flex min-h-[44px] shrink-0 items-center whitespace-nowrap rounded-full px-2 py-1 text-[13px] font-medium sm:min-h-0 sm:px-3 sm:text-sm ${isActive || also.some((p) => pathname === p || pathname.startsWith(`${p}/`)) ? 'bg-white/15 text-white' : 'text-white/80 hover:bg-white/10 hover:text-white'}`}>{label}</NavLink>
               ))}
             </nav>
           )}
