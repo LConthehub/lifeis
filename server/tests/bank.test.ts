@@ -117,9 +117,20 @@ it('connects, chooses, reads and disconnects, and the access address is in no an
   expect((await admin.put('/api/money/simplefin/accounts', { accounts: [{ chosen: true }] })).status).toBe(422);
 
   const read = keep(await admin.post('/api/money/simplefin/read', { from_day: '2046-03-01' }));
-  expect([read.status, read.json.added, read.json.already, read.json.left_out, read.json.money_in, read.json.pending]).toEqual([200, 1, 0, 2, 1, 1]);
+  expect([read.status, read.json.found, read.json.already, read.json.left_out, read.json.money_in, read.json.pending]).toEqual([200, 1, 0, 2, 1, 1]);
   expect(read.json.errors).toEqual(['Example Credit Union needs you to sign in again']);
-  expect(keep(await admin.post('/api/money/simplefin/read', { from_day: '2046-03-01' })).json).toMatchObject({ added: 0, already: 1 });
+  expect(read.json.rows).toEqual([expect.objectContaining({ label: 'Corner Store', cents: 1230, day: '2046-03-03', already: false, category_id: category })]);
+  // Reading only looks: nothing is spending until the lines are confirmed.
+  expect((await admin.get('/api/money?month=2046-03')).json.entries).toEqual([]);
+  const line = read.json.rows[0];
+  const lines = [{ account: line.account, txn: line.txn, day: line.day, label: line.label, cents: line.cents, category_id: line.category_id }];
+  expect((await admin.post('/api/money/simplefin/bring-in', { lines: [{ ...lines[0], account: 'NOT-MINE' }] })).status).toBe(400);
+  expect((await admin.post('/api/money/simplefin/bring-in', { lines: [{ ...lines[0], cents: 'a lot' }] })).status).toBe(422);
+  expect((await admin.get('/api/money?month=2046-03')).json.entries).toEqual([]);
+  const brought = keep(await admin.post('/api/money/simplefin/bring-in', { lines }));
+  expect([brought.status, brought.json.added, brought.json.already]).toEqual([201, 1, 0]);
+  expect(keep(await admin.post('/api/money/simplefin/bring-in', { lines })).json).toMatchObject({ added: 0, already: 1 });
+  expect(keep(await admin.post('/api/money/simplefin/read', { from_day: '2046-03-01' })).json).toMatchObject({ found: 0, already: 1 });
   const month = (await admin.get('/api/money?month=2046-03')).json;
   expect(month.entries.map((e: { label: string; cents: number; day: string; category: string }) => [e.label, e.cents, e.day, e.category])).toEqual([['Corner Store', 1230, '2046-03-03', 'Everyday']]);
   expect(keep(await admin.post('/api/money/simplefin/read', { from_day: '2000-01-01' })).status).toBe(400);

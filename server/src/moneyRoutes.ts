@@ -67,6 +67,9 @@ export function moneyRoutes(db: Db, bank?: Reach & { allowLocal?: boolean }): Ro
     ['PUT', at('money/simplefin/accounts'), async (c) => ({ json: await bankReading(c).choose(read.records(c.body, 'accounts').map((a) => ({
       id: read.maybeWhole(a, 'id') ?? (() => { throw notUnderstood('id'); })(), chosen: read.yesNo(a, 'chosen'), category_id: read.maybeWhole(a, 'category_id') }))) })],
     ['POST', at('money/simplefin/read'), async (c) => ({ json: await bankReading(c).read({ from_day: read.maybeText(c.body, 'from_day'), minutes_behind_utc: read.maybeWhole(c.body, 'minutes_behind_utc') }) })],
+    ['POST', at('money/simplefin/bring-in'), async (c) => ({ status: 201, json: await bankReading(c).bringIn(read.records(c.body, 'lines').map((l) => ({
+      account: read.text(l, 'account'), txn: read.text(l, 'txn'), day: read.text(l, 'day'), label: read.text(l, 'label'),
+      cents: read.maybeNumber(l, 'cents') ?? (() => { throw notUnderstood('cents'); })(), keep: read.yesNo(l, 'keep', true), category_id: read.maybeWhole(l, 'category_id') }))) })],
     ['DELETE', at('money/simplefin'), async (c) => ({ json: await bankReading(c).disconnect() })],
     ['POST', at('money/statement/read'), async (c) => ({ json: await lookOverStatement(db, c.user.id, c.clock, statementFrom(c.body)) })],
     ['POST', at('money/statement'), async (c) => ({ status: 201, json: await importStatement(db, c.user.id, c.clock, statementFrom(c.body).rows, choicesFrom(c.body)) })],
