@@ -1,5 +1,5 @@
 // Makes the public website (docs/site) from the words in this folder: a front page, the privacy policy, and
-// the guides in docs/guide (one text file each), with a setup builder on the install page. Plain pages with nothing loaded from anywhere else, so they can be put on any web host as they are.
+// the guides in docs/guide (one text file each), with a setup builder on the Get started page. Plain pages with nothing loaded from anywhere else, so they can be put on any web host as they are.
 //   node docs/build-site.mjs
 import { copyFileSync, existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
@@ -313,16 +313,16 @@ ${androidSection}
 
 // ---------- the guides ----------
 
-/** Whether Life Is for your own computer can be downloaded yet. Until it can, the install page says so. */
+/** Whether Life Is for your own computer can be downloaded yet. Until it can, the Get started page says so. */
 const RELEASED = true;
 const IMAGE = 'ghcr.io/lconthehub/lifeis:latest';
 // The order the guides are listed in.
-const GUIDES = ['getting-started', 'install', 'home', 'upkeep', 'licenses', 'kitchen', 'money', 'routines', 'plans', 'holidays', 'trips', 'tags', 'collection', 'mail', 'bank-reading', 'phone', 'siri', 'ai-app', 'your-data', 'troubleshooting'];
+const GUIDES = ['getting-started', 'home', 'upkeep', 'licenses', 'garden', 'kitchen', 'money', 'routines', 'care', 'plans', 'holidays', 'trips', 'tags', 'collection', 'mail', 'bank-reading', 'phone', 'siri', 'ai-app', 'your-data', 'troubleshooting'];
 // Guides that have a page but stay out of the list, the side menu and the "Next" links: AI is kept out of sight for people who
 // want none of it (owner, Nov 25, 2026). They are reached from Your data, the privacy policy and the app's own Settings.
 const QUIET = ['ai-app'];
 // Pages that were folded into another guide. Each old address stays, as a small page that sends the reader on.
-const MOVED = { records: ['home', 'receipts-serial-numbers-and-warranties'], 'pets-and-manual': ['home', 'pets'], reminders: ['upkeep', 'what-comes-due'] };
+const MOVED = { records: ['home', 'receipts-serial-numbers-and-warranties'], 'pets-and-manual': ['home', 'pets'], reminders: ['upkeep', 'what-comes-due'], install: ['getting-started', 'run-it-on-your-own-computer'] };
 
 const guideDir = path.join(here, 'guide');
 const guides = GUIDES.filter((slug) => existsSync(path.join(guideDir, `${slug}.md`))).map((slug) => {
@@ -360,9 +360,9 @@ const BUILDER = `<p id="no-script" class="note">This builder needs JavaScript. W
     <label><input type="checkbox" name="media"> I run Jellyfin, Emby or Immich on this same computer</label>
   </fieldset>
 </form>
-<h2>Your setup file</h2>
+<h3>Your setup file</h3>
 <div class="file">
-  <textarea id="compose" readonly rows="22" spellcheck="false" aria-label="docker-compose.yml"># Made with the setup builder at lifeis.living/docs/install
+  <textarea id="compose" readonly rows="22" spellcheck="false" aria-label="docker-compose.yml"># Made with the setup builder at lifeis.living/docs/getting-started
 name: lifeis
 
 services:
@@ -412,7 +412,7 @@ ${listed.map((g) => `  <a href="${g.slug}.html"${g.slug === guide.slug ? ' aria-
 <main>
 ${guide.body.replace('{{builder}}', BUILDER).replace('{{steps}}', STEPS).replace('{{released}}', NOT_YET)}
 <script src="copy.js"></script>
-${guide.slug === 'install' ? '<script src="setup.js"></script>' : ''}
+${guide.slug === 'getting-started' ? '<script src="setup.js"></script>' : ''}
 <p class="next">${(() => { const next = listed.includes(guide) ? listed[listed.indexOf(guide) + 1] : undefined; return next && guide.slug !== 'index' ? `Next: <a href="${next.slug}.html">${safe(next.title)}</a>` : ''; })()}</p>
 </main>
 </div>

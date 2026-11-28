@@ -1,4 +1,4 @@
-// The setup builder on /docs/install. Runs only in your browser: nothing you type is sent anywhere.
+// The setup builder on /docs/getting-started. Runs only in your browser: nothing you type is sent anywhere.
 // It writes a docker-compose.yml from the choices on the page.
 (function () {
   'use strict';
@@ -35,7 +35,7 @@
     var folders = store === 'folders' && dataFolder && keysFolder;
 
     var y = [];
-    y.push('# Made with the setup builder at lifeis.living/docs/install');
+    y.push('# Made with the setup builder at lifeis.living/docs/getting-started');
     y.push('# Start it:  docker compose up -d      Update it:  docker compose pull, then docker compose up -d');
     if (!folders) y.push('# Your records are kept by Docker (lifeis_data and lifeis_keys). Never run "docker compose down -v": the -v deletes them.');
     y.push('');

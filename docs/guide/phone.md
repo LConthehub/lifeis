@@ -30,7 +30,7 @@ The 7 days start when you first add something outside the kitchen. That includes
 
 ## Reaching a Life Is at home
 
-A Life Is on your home computer answers only that computer unless you say otherwise ([Install](install.html) shows how). Two good ways to reach it from your phone:
+A Life Is on your home computer answers only that computer unless you say otherwise ([Get started](getting-started.html#run-it-on-your-own-computer) shows how). Two good ways to reach it from your phone:
 
 - **On your home network.** Let it answer other devices on your network, and open it at your computer's address while you are at home.
 - **From anywhere, privately.** A private network such as Tailscale joins your phone and your computer so the phone can reach it wherever you are, without opening it to the internet.
