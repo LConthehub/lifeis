@@ -73,7 +73,7 @@ check('it has no menu bar', (await page.locator('header').count()) === 0);
 const ticks = page.locator('form input[type=checkbox]');
 const count = await ticks.count();
 const states = await ticks.evaluateAll((els) => els.map((e) => e.checked));
-check('every tick starts unticked (six sections and the add tick)', count === 7 && states.every((x) => !x), `${count} boxes, ticked: ${states.filter(Boolean).length}`);
+check('every tick starts unticked (seven sections and the add tick)', count === 8 && states.every((x) => !x), `${count} boxes, ticked: ${states.filter(Boolean).length}`);
 check('money shows its warning', (await page.locator('[data-warning]').count()) >= 1);
 check('it names what is never included and the 90 days', /Never included/.test(body) && /90 days/.test(body));
 check('the name starts filled in', (await page.locator('form input[type=text], form input:not([type])').first().inputValue()).length > 0);
