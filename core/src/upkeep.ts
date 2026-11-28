@@ -799,7 +799,7 @@ export function upkeep(db: Db, viewer: number, clock: Clock = () => new Date()) 
       const days = Array.from({ length: 7 }, (_, i) => addDays(first, i));
       const last = days[6]!;
       const groups = new Map<string, ChartGroup>();
-      for (const m of (await db.all<{ id: number; name: string }>('SELECT id, name FROM household_members WHERE owner_id = ? ORDER BY name COLLATE NOCASE, id', [viewer]))) {
+      for (const m of (await db.all<{ id: number; name: string }>('SELECT id, name FROM household_members WHERE owner_id = ? AND id NOT IN (SELECT member_id FROM care_people) ORDER BY name COLLATE NOCASE, id', [viewer]))) {
         groups.set(`m${m.id}`, { who: m.name, member_id: m.id, chores: [] });
       }
       for (const job of (await listJobs()).filter((j) => j.kind === 'chore')) {
@@ -838,7 +838,7 @@ export function upkeep(db: Db, viewer: number, clock: Clock = () => new Date()) 
       if (opts.start_on != null && opts.start_on !== 'sunday' && opts.start_on !== 'monday') throw new Problem(400, 'A week starts on Sunday or Monday');
       const day = today();
       const range = periodRange(period, day, (opts.start_on as StartOn | null) ?? 'sunday', opts.from, opts.to);
-      const members = await db.all<{ id: number; name: string }>('SELECT id, name FROM household_members WHERE owner_id = ? ORDER BY name COLLATE NOCASE, id', [viewer]);
+      const members = await db.all<{ id: number; name: string }>('SELECT id, name FROM household_members WHERE owner_id = ? AND id NOT IN (SELECT member_id FROM care_people) ORDER BY name COLLATE NOCASE, id', [viewer]);
       const worth = await pointCents();
       const paid = await paidRecords();
       const earned = await memberPoints(range.from, range.to);
@@ -900,7 +900,7 @@ export function upkeep(db: Db, viewer: number, clock: Clock = () => new Date()) 
 
     /** The people in this household who have no sign-in of their own. */
     async members(): Promise<{ id: number; name: string }[]> {
-      return db.all<{ id: number; name: string }>('SELECT id, name FROM household_members WHERE owner_id = ? ORDER BY name COLLATE NOCASE, id', [viewer]);
+      return db.all<{ id: number; name: string }>('SELECT id, name FROM household_members WHERE owner_id = ? AND id NOT IN (SELECT member_id FROM care_people) ORDER BY name COLLATE NOCASE, id', [viewer]);
     },
 
     async addMember(name: string): Promise<{ id: number; name: string }[]> {
@@ -915,6 +915,8 @@ export function upkeep(db: Db, viewer: number, clock: Clock = () => new Date()) 
 
     /** Take someone out of the household. What they did stays in each chore's history, under their name. */
     async removeMember(id: number): Promise<{ id: number; name: string }[]> {
+      // Someone in Caring for is taken out there (care.ts), not from the household's chores.
+      if (await db.get('SELECT 1 AS one FROM care_people WHERE member_id = ? AND owner_id = ?', [id, viewer])) return this.members();
       await db.run('DELETE FROM household_members WHERE id = ? AND owner_id = ?', [id, viewer]);
       const paid = await paidRecords();
       if (paid[String(id)]) { delete paid[String(id)]; await savePaid(paid); }

@@ -30,6 +30,7 @@ import { BUILT_IN_NAMES, LIST_TYPES, TO_WATCH } from './mediaLists.ts';
 import { Problem } from './problem.ts';
 import { prepAsText, prepFromText, type PrepRule } from './prep.ts';
 import { recipeKey } from './recipeFiles.ts';
+import { hasPaperNumber, restoreCare } from './care.ts';
 import { restoreMedicine } from './medicines.ts';
 import { daysAsText, daysFromText, MAX_STEPS, MAX_TIMES, NO_NUMBERS, tidyNumbers, type StepRule } from './routines.ts';
 import { cut, linesAsText, splitLines } from './recipeText.ts';
@@ -79,6 +80,7 @@ export const KINDS: KindInfo[] = [
   { key: 'renting', label: 'Renting: the lease, the notes written to the landlord, and the move-in and move-out record with its photos', file: 'lease.csv', importable: true, matched: 'the lease only when none is kept; a room by name; a note by job, day and words' },
   { key: 'routines', label: 'Routines, with their times and steps, and the days each time was finished', file: 'routines.csv', importable: true, matched: 'by name' },
   { key: 'medicines', label: 'Medicines (private to you: only your own download holds them), with who each is for, where it shows in a routine, who it is shared with and the doses taken', file: 'medicines.csv', importable: true, matched: 'by name and who it is for' },
+  { key: 'care', label: 'People you care for (private to you: only your own download holds them): who they are, their visits, contacts, papers by name and date, the care log, and who each is shared with', file: 'caring.csv', importable: true, matched: 'a person by name; a visit by day, time and title; a contact by name; a paper by name; a note by when it was written and its words' },
   { key: 'measures', label: 'Your own measures, with their entries (private to you: only your own download holds them)', file: 'measures.csv', importable: true, matched: 'a measure by name; an entry by day and value' },
   { key: 'jottings', label: 'Your jottings (private to you: only your own download holds them)', file: 'jottings.csv', importable: true, matched: 'by the words and the day' },
   { key: 'checkups', label: 'Your own checkups (private to you: only your own download holds them)', file: 'checkups.csv', importable: true, matched: 'by name' },
@@ -514,7 +516,7 @@ async function gather(q: Queries, owner: number, today: string, out: Out): Promi
   const earned = new Map((await all(`SELECT d.done_member AS id, COUNT(*) AS n, COALESCE(SUM(d.points), 0) AS points FROM upkeep_done d
     JOIN upkeep_jobs j ON j.id = d.job_id WHERE j.owner_id = ? AND d.done_member IS NOT NULL GROUP BY d.done_member`)).map((r) => [r.id as number, r]));
   out.csv('household.csv', ['Name', 'Chores done', 'Points earned'],
-    (await all('SELECT id, name FROM household_members WHERE owner_id = ? ORDER BY name COLLATE NOCASE, id')).map((m) => [str(m.name), str(earned.get(m.id as number)?.n ?? 0), str(earned.get(m.id as number)?.points ?? 0)]));
+    (await all('SELECT id, name FROM household_members WHERE owner_id = ? AND id NOT IN (SELECT member_id FROM care_people) ORDER BY name COLLATE NOCASE, id')).map((m) => [str(m.name), str(earned.get(m.id as number)?.n ?? 0), str(earned.get(m.id as number)?.points ?? 0)]));
 
   // ---------- routines ----------
   const routineRows = await all('SELECT r.id, r.name, r.kind, r.cycle_length, r.points, r.note, u.username AS signin, m.name AS member, p.name AS pet FROM routines r LEFT JOIN users u ON u.id = r.for_user LEFT JOIN household_members m ON m.id = r.for_member LEFT JOIN pets p ON p.id = r.for_pet WHERE r.owner_id = ? ORDER BY r.sort_order, r.id');
@@ -602,6 +604,25 @@ async function gather(q: Queries, owner: number, today: string, out: Out): Promi
       FROM routine_ticks k JOIN routine_steps s ON s.id = k.step_id JOIN medicines m ON m.id = s.medicine_id JOIN routine_times t ON t.id = s.time_id JOIN routines r ON r.id = t.routine_id
       LEFT JOIN pets pt ON pt.id = m.for_pet LEFT JOIN household_members hm ON hm.id = m.for_member LEFT JOIN users u ON u.id = k.by_user
       WHERE m.owner_id = ? ORDER BY m.id, k.day, k.step_id`)).map((k) => [str(k.name), str(k.pet), str(k.member), str(k.routine), str(k.time), str(k.day), str(k.ticked_at), str(k.by_name)]));
+
+  // ---------- caring for a parent: the person's own, shared only with the people they chose ----------
+  const careRows = await all('SELECT c.id, hm.name, c.relation, c.emergency, c.note FROM care_people c JOIN household_members hm ON hm.id = c.member_id WHERE c.owner_id = ? ORDER BY hm.name COLLATE NOCASE, c.id');
+  const careShared = await all('SELECT s.care_id, u.username FROM care_shares s JOIN users u ON u.id = s.user_id JOIN care_people c ON c.id = s.care_id WHERE c.owner_id = ? ORDER BY u.username');
+  const careVisits = await all('SELECT v.care_id, v.kind, v.title, v.day, v.time, v.place, v.driver, v.note FROM care_visits v JOIN care_people c ON c.id = v.care_id WHERE c.owner_id = ? ORDER BY v.day, v.time, v.id');
+  const careContacts = await all('SELECT k.care_id, k.name, k.role, k.phone, k.note FROM care_contacts k JOIN care_people c ON c.id = k.care_id WHERE c.owner_id = ? ORDER BY k.id');
+  const carePapers = await all('SELECT p.care_id, p.name, p.held_on, p.where_kept, p.note FROM care_papers p JOIN care_people c ON c.id = p.care_id WHERE c.owner_id = ? ORDER BY p.id');
+  const careNotes = await all('SELECT l.care_id, l.day, l.words, l.written_at, u.username AS by_name FROM care_log l JOIN care_people c ON c.id = l.care_id LEFT JOIN users u ON u.id = l.author_id WHERE c.owner_id = ? ORDER BY l.day, l.written_at, l.id');
+  out.csv('caring.csv', ['Person', 'Part', 'Title', 'Day', 'Time', 'Kind', 'Who', 'Phone', 'Place', 'Note', 'Words', 'Written at', 'Shared with (sign-in)'],
+    careRows.flatMap((c) => {
+      const who = [str(c.name)];
+      return [
+        [...who, 'person', str(c.relation), '', '', '', '', '', '', str(c.note), str(c.emergency), '', careShared.filter((x) => x.care_id === c.id).map((x) => str(x.username)).join('; ')],
+        ...careVisits.filter((v) => v.care_id === c.id).map((v) => [...who, 'visit', str(v.title), str(v.day), str(v.time), str(v.kind), str(v.driver), '', str(v.place), str(v.note), '', '', '']),
+        ...careContacts.filter((k) => k.care_id === c.id).map((k) => [...who, 'contact', str(k.name), '', '', '', str(k.role), str(k.phone), '', str(k.note), '', '', '']),
+        ...carePapers.filter((p) => p.care_id === c.id).map((p) => [...who, 'paper', str(p.name), str(p.held_on), '', '', '', '', str(p.where_kept), str(p.note), '', '', '']),
+        ...careNotes.filter((l) => l.care_id === c.id).map((l) => [...who, 'note', '', str(l.day), '', '', str(l.by_name), '', '', '', str(l.words), str(l.written_at), '']),
+      ];
+    }));
 
   // ---------- the house manual, licenses ----------
   const sections: Record<string, string> = { emergency: 'In an emergency', contacts: 'Who to call', house: 'How the house works', routines: 'Day to day' };
@@ -967,6 +988,7 @@ const FILE_ABOUT: [string, string][] = [
   ['household.csv', 'People in the household, and the chore points each has earned.'],
   ['routines.csv', 'Routines: one row for each step, with its time of day, which days it falls on and the thing it uses. routine-history.csv has the days each time was finished, and routine-ticks.csv each step checked off, when, by whom and with what numbers. A workout is marked in the Kind column, and its steps carry their numbers.'],
   ['medicines.csv', 'Your own medicines: the name, the dose and when it is taken in your own words, how many are left, who prescribed it and which pharmacy, what it is for, notes, who it is for (a pet or a household member; blank is you), where it shows in a routine, and the sign-in names of the people it is shared with. They are private to you, so only your own download holds them. medicine-doses.csv has each dose taken, and the photos of labels are in pictures/medicines.'],
+  ['caring.csv', 'The people you care for, and everything filed under their name: their visits (appointments and rides, with who is driving), contacts, papers by name and date only, and the care log, with the sign-in names of the people each is shared with. They are private to you, so only your own download holds them. Their medicines are in medicines.csv.'],
   ['measures.csv', 'Your own measures: one row for each entry, with its unit and target. They are private to you, so only your own download holds them.'],
   ['checkups.csv', 'Your own checkups: how often, when each was last done and when it is next due, with a note and a cost in cents. They are private to you, so only your own download holds them.'],
   ['check-ins.csv', 'Your own daily check-ins: sleep, water, energy and a line, one row for each day. They are private to you, so only your own download holds them.'],
@@ -1611,6 +1633,85 @@ const importers: Record<string, Importer> = {
       const photo = cellOf(row, 'Photo file');
       if (photo) d.pending.push({ file: photo, as: 'pet-photo', id: made.lastId });
     }
+    return d;
+  },
+
+  /** The people you care for, and what is filed under each name. Brought into the person doing the bringing-in, and no one else. */
+  async care(c) {
+    const d = blank();
+    const t = tableOf(c.files, 'caring.csv');
+    if (!t) return d;
+    const people = new Map((await c.tx.all<{ id: number; username: string }>('SELECT id, username FROM users')).map((u) => [u.username.toLowerCase(), u.id]));
+    const ids = new Map<string, number>();
+    const done = new Set<string>();
+    let unknown = 0;
+    let kept = ((await c.tx.get<{ n: number }>('SELECT COUNT(*) AS n FROM care_people WHERE owner_id = ?', [c.owner]))?.n) ?? 0;
+    for (const [at, row] of t.rows.entries()) {
+      const name = clean(cellOf(row, 'Person'), 60);
+      const part = cellOf(row, 'Part').toLowerCase();
+      if (!name || part !== 'person') continue;
+      d.found += 1;
+      const names = cellOf(row, 'Shared with (sign-in)').split(';').map((n) => n.trim().toLowerCase()).filter(Boolean);
+      const shared = names.map((n) => people.get(n)).filter((id): id is number => id !== undefined && id !== c.owner);
+      unknown += names.length - shared.length;
+      const known = await c.tx.get<{ id: number }>('SELECT cp.id FROM care_people cp JOIN household_members hm ON hm.id = cp.member_id WHERE cp.owner_id = ? AND hm.name = ? COLLATE NOCASE', [c.owner, name]);
+      if (!known && kept >= 10) { skip(d, at, 'Life Is keeps 10 people in Caring for at most'); d.found -= 1; continue; }
+      const made = await restoreCare(c.tx, c.owner, { name, relation: clean(cellOf(row, 'Title'), 60), emergency: clean(cellOf(row, 'Words'), 3000), note: clean(cellOf(row, 'Note'), 3000), people: shared }, c.at);
+      ids.set(labelKey(name), made.id);
+      if (made.fresh) { d.fresh += 1; kept += 1; } else d.already += 1;
+      for (const person of shared) await c.tx.run('INSERT OR IGNORE INTO medicine_shares (medicine_id, user_id, created_at) SELECT m.id, ?, ? FROM medicines m WHERE m.for_member = ? AND m.owner_id = ?', [person, c.at, made.member, c.owner]);
+    }
+    const count = async (table: string, id: number) => ((await c.tx.get<{ n: number }>(`SELECT COUNT(*) AS n FROM ${table} WHERE care_id = ?`, [id]))?.n) ?? 0;
+    for (const [at, row] of t.rows.entries()) {
+      const part = cellOf(row, 'Part').toLowerCase();
+      if (part === 'person') continue;
+      const id = ids.get(labelKey(cellOf(row, 'Person')));
+      if (id === undefined) { skip(d, at, 'it is for a person who is not here'); continue; }
+      const title = clean(cellOf(row, 'Title'), 120);
+      const day = dayOf(cellOf(row, 'Day'));
+      const twice = (key: string) => { const k = `${id}|${key}`; if (done.has(k)) return true; done.add(k); return false; };
+      if (part === 'visit') {
+        const time = /^([01]\d|2[0-3]):[0-5]\d$/.test(cellOf(row, 'Time')) ? cellOf(row, 'Time') : null;
+        const kind = cellOf(row, 'Kind').toLowerCase() === 'ride' ? 'ride' : 'appointment';
+        if (!title || !day) { skip(d, at, 'a visit needs a title and a day'); continue; }
+        if (twice(`visit|${day}|${time ?? ''}|${labelKey(title)}`)) continue;
+        if (await c.tx.get("SELECT 1 AS one FROM care_visits WHERE care_id = ? AND day = ? AND COALESCE(time, '') = ? AND title = ? COLLATE NOCASE", [id, day, time ?? '', title])) continue;
+        if ((await count('care_visits', id)) >= 500) { skip(d, at, 'Life Is keeps 500 visits for one person at most'); continue; }
+        await c.tx.run('INSERT INTO care_visits (care_id, kind, title, day, time, place, driver, note, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)',
+          [id, kind, title, day, time, clean(cellOf(row, 'Place'), 200), clean(cellOf(row, 'Who'), 80), clean(cellOf(row, 'Note'), 1000), c.at]);
+      } else if (part === 'contact') {
+        const name = clean(cellOf(row, 'Title'), 100);
+        if (!name) { skip(d, at, 'a contact needs a name'); continue; }
+        if (twice(`contact|${labelKey(name)}`)) continue;
+        if (await c.tx.get('SELECT 1 AS one FROM care_contacts WHERE care_id = ? AND name = ? COLLATE NOCASE', [id, name])) continue;
+        if ((await count('care_contacts', id)) >= 100) { skip(d, at, 'Life Is keeps 100 contacts for one person at most'); continue; }
+        const phone = clean(cellOf(row, 'Phone'), 40);
+        await c.tx.run('INSERT INTO care_contacts (care_id, name, role, phone, note, created_at) VALUES (?, ?, ?, ?, ?, ?)',
+          [id, name, clean(cellOf(row, 'Who'), 100), phone && /^[0-9 ()+\-.,x#]{3,40}$/i.test(phone) ? phone : null, clean(cellOf(row, 'Note'), 1000), c.at]);
+      } else if (part === 'paper') {
+        const name = clean(cellOf(row, 'Title'), 120);
+        const where = clean(cellOf(row, 'Place'), 200);
+        const note = clean(cellOf(row, 'Note'), 500);
+        if (!name) { skip(d, at, 'a paper needs a name'); continue; }
+        // A paper is kept by name and date only: a file that carries a number on one is not brought in.
+        if (hasPaperNumber(name) || hasPaperNumber(where) || hasPaperNumber(note)) { skip(d, at, 'papers are kept by name and date only, without their numbers'); continue; }
+        if (twice(`paper|${labelKey(name)}`)) continue;
+        if (await c.tx.get('SELECT 1 AS one FROM care_papers WHERE care_id = ? AND name = ? COLLATE NOCASE', [id, name])) continue;
+        if ((await count('care_papers', id)) >= 100) { skip(d, at, 'Life Is keeps 100 papers for one person at most'); continue; }
+        await c.tx.run('INSERT INTO care_papers (care_id, name, held_on, where_kept, note, created_at) VALUES (?, ?, ?, ?, ?, ?)', [id, name, day, where, note, c.at]);
+      } else if (part === 'note') {
+        const words = clean(cellOf(row, 'Words'), 600);
+        if (!words || !day) { skip(d, at, 'a note needs words and a day'); continue; }
+        const written = !Number.isNaN(Date.parse(cellOf(row, 'Written at'))) && cellOf(row, 'Written at') ? cellOf(row, 'Written at') : c.at;
+        if (twice(`note|${written}|${labelKey(words)}`)) continue;
+        if (await c.tx.get('SELECT 1 AS one FROM care_log WHERE care_id = ? AND written_at = ? AND words = ?', [id, written, words])) continue;
+        if ((await count('care_log', id)) >= 2000) { skip(d, at, 'The care log holds 2000 notes at most'); continue; }
+        const by = cellOf(row, 'Who');
+        await c.tx.run('INSERT INTO care_log (care_id, author_id, day, words, written_at) VALUES (?, ?, ?, ?, ?)', [id, (by ? people.get(by.toLowerCase()) : undefined) ?? c.owner, day, words, written]);
+      }
+    }
+    d.unlinked += unknown;
+    if (unknown) d.note = `${unknown} sign-in name${unknown === 1 ? '' : 's'} a person was shared with ${unknown === 1 ? 'is' : 'are'} not here, so ${unknown === 1 ? 'it was' : 'they were'} left out`;
     return d;
   },
 
@@ -3046,7 +3147,7 @@ ${mediaId}`);
     return d;
   },
 };
-const ORDER = ['places', 'things', 'recipes', 'meals', 'grocery', 'pantry', 'household', 'pets', 'upkeep', 'routines', 'medicines', 'measures', 'jottings', 'checkups', 'checkins', 'incidents', 'manual', 'services', 'licenses', 'renting', 'collection', 'lists', 'events', 'money', 'stores', 'barcodes', 'prices', 'coupons', 'projects', 'plans', 'garden', 'holidays', 'trips', 'budget', 'splits', 'pots', 'tags'];
+const ORDER = ['places', 'things', 'recipes', 'meals', 'grocery', 'pantry', 'household', 'care', 'pets', 'upkeep', 'routines', 'medicines', 'measures', 'jottings', 'checkups', 'checkins', 'incidents', 'manual', 'services', 'licenses', 'renting', 'collection', 'lists', 'events', 'money', 'stores', 'barcodes', 'prices', 'coupons', 'projects', 'plans', 'garden', 'holidays', 'trips', 'budget', 'splits', 'pots', 'tags'];
 
 function rowsIn(files: Files, info: KindInfo): number {
   return tableOf(files, info.file)?.rows.length ?? 0;

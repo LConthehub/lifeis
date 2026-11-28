@@ -248,6 +248,7 @@ it('upgrading from before lists: what was marked wanted is on its owner’s Want
   for (const table of ['rental_photos', 'rental_rooms', 'leases', 'landlord_notes']) await db.run(`DROP TABLE ${table}`);
   for (const column of ['landlord', 'asked_on', 'fixed_on']) await db.run(`ALTER TABLE upkeep_jobs DROP COLUMN ${column}`);
   for (const table of ['plant_photos', 'plant_harvests', 'plants', 'garden_frost']) await db.run(`DROP TABLE ${table}`);
+  for (const table of ['care_log', 'care_contacts', 'care_papers', 'care_visits', 'care_shares', 'care_people']) await db.run(`DROP TABLE ${table}`);
   for (const table of ['busy_shares', 'backup_copy']) await db.run(`DROP TABLE ${table}`);
   await db.run('DROP TABLE item_pieces');
   for (const column of ['pieces_checked_on', 'pieces_checked_missing']) await db.run(`ALTER TABLE items DROP COLUMN ${column}`);

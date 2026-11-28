@@ -79,7 +79,7 @@ it('covers changing the house manual, home lab, shopping, cooking, keys and reca
 });
 
 it('covers changing medicines once the trial has ended, keeps reading free, and keeps checking Taken on a routine step free', () => {
-  const paths = ['/api/medicines', '/api/medicines/4', '/api/medicines/4/refilled', '/api/medicines/4/sharing', '/api/medicines/4/photo', '/api/medicines/settings'];
+  const paths = ['/api/medicines', '/api/medicines/4', '/api/medicines/4/refilled', '/api/medicines/4/sharing', '/api/medicines/4/photo', '/api/medicines/settings', '/api/care', '/api/care/4/visits/7'];
   for (const path of paths) expect(isPaidPath(path)).toBe(true);
   const ended = accessNow({ trial_started: BEGAN, unlocked: false }, at('2046-06-01T00:00:00Z'));
   for (const path of paths) {

@@ -108,6 +108,8 @@ export { incidents, MAX_INCIDENTS, CHANGE_HOURS } from './incidents.ts';
 export type { Incidents, Incident, Addition, IncidentInput } from './incidents.ts';
 export { routines, routinesDue, ROUTINE_STARTERS, ROUTINE_KINDS, ROUTINE_WEIGHT_UNITS, ROUTINE_DISTANCE_UNITS, numbersWords, STEP_RULES, DAY_NAMES, daysWords, everyWords, daysAsText, daysFromText, weekdaysWords, fallsOn } from './routines.ts';
 export type { Numbers as RoutineNumbers, RoutineKind, RoutineHistory, Routines, Routine, DayTime, DayStep, Time as RoutineTime, Step as RoutineStep, StepInput as RoutineStepInput, TimeInput as RoutineTimeInput, RoutineInput, Starter as RoutineStarter, StepRule as RoutineStepRule } from './routines.ts';
+export { care, MAX_CARE_PEOPLE, VISIT_KINDS as CARE_VISIT_KINDS, hasPaperNumber } from './care.ts';
+export type { Care, CareInput, CareList, CareSummary, Contact as CareContact, Paper as CarePaper, Visit as CareVisit } from './care.ts';
 export { medicines, MAX_MEDICINE_PHOTO, QUICK_TIMES as MEDICINE_QUICK_TIMES } from './medicines.ts';
 export type { Medicine, MedicineInput, MedicineList, Medicines, Subject as MedicineSubject } from './medicines.ts';
 export { tags, TAG_KINDS, isTagKind, MAX_TAG_NAME } from './tags.ts';
