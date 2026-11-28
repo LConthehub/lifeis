@@ -4,6 +4,8 @@ const [base, shots] = process.argv.slice(2);
 
 const browser = await chromium.launch({ ...browserChoice, headless: true });
 const context = await browser.newContext({ viewport: { width: 400, height: 900 } });
+// This walk-through is the phone: the stand-in for Google Play is turned on, as only a walk-through can.
+await context.addInitScript(() => { try { localStorage.setItem('lifeis.try-google-stand-in', 'on'); } catch {} });
 const page = await context.newPage();
 const bad = [];
 page.on('pageerror', (e) => bad.push('page error: ' + e.message));

@@ -7,7 +7,7 @@ import { OnOffBox, ForgetIt, usePaused } from '../components/OnOff';
 import { Field, inputClass, buttonClass, quietButtonClass, cardClass, errorMessage } from '../components/ui';
 import { LifeAreasPicker } from '../components/LifeAreas';
 import AutoBackup from '../components/AutoBackup';
-import { chooseAgain, inApp, linkedServer, onDevice, serverOrigin } from '../where';
+import { chooseAgain, inApp, linkedServer, onDevice, serverOrigin, unlockTools } from '../where';
 import Art from '../components/Art';
 import { ConnectorService } from '../components/Connector';
 import { AssistantService } from '../components/Assistant';
@@ -18,7 +18,7 @@ import { PeopleSignIn, SignInSecurity } from '../components/Security';
 import { PersonalKeys } from '../components/Keys';
 import YourFiles, { CopyNotice, noteCopyMade } from '../components/YourFiles';
 import BusyLink from '../components/BusyLink';
-import UnlockButtons from '../components/UnlockButtons';
+import UnlockButtons, { AddWindows } from '../components/UnlockButtons';
 
 const IDLE_TEXT = { 5: '5 minutes', 15: '15 minutes', 30: '30 minutes', 60: '1 hour', 120: '2 hours', 480: '8 hours', 0: 'Stay signed in' };
 
@@ -368,10 +368,13 @@ function Unlock() {
     <section className={cardClass} data-access={access.state}>
       <h2 className="mb-1 font-semibold text-life-800 dark:text-life-50">{access.state === 'unlocked' ? 'Life Is is unlocked' : 'Unlocking Life Is'}</h2>
       {access.state === 'unlocked' ? (
-        <p className="text-sm text-gray-600 dark:text-life-100">Every part of Life Is is yours on this device, for good. Thank you.</p>
+        <>
+          <p className="text-sm text-gray-600 dark:text-life-100">Every part of Life Is is yours on this device, for good. Thank you.</p>
+          <AddWindows />
+        </>
       ) : (
         <>
-          <p className="text-sm text-gray-600 dark:text-life-100">The kitchen (recipes, the week, groceries, the pantry) and backups are free for good. Everything else is one payment of {access.price}: no subscription, nothing to renew.</p>
+          <p className="text-sm text-gray-600 dark:text-life-100">The kitchen (recipes, the week, groceries, the pantry) and backups are free for good. Everything else is one payment{unlockTools()?.mode() === 'windows' ? ' (made on your phone)' : ` of ${access.price}`}: no subscription, nothing to renew.</p>
           <p className="mt-2 text-sm text-gray-600 dark:text-life-100">
             {access.state === 'unstarted' && `You can try all of it free for ${access.trial_days} days. The days start counting when you first add something outside the kitchen.`}
             {access.state === 'trial' && `Your free trial has ${days} ${days === 1 ? 'day' : 'days'} left.`}

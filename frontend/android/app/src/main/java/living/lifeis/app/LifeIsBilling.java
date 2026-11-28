@@ -22,29 +22,38 @@ import com.getcapacitor.PluginCall;
 import com.getcapacitor.PluginMethod;
 import com.getcapacitor.annotation.CapacitorPlugin;
 
+import java.util.HashSet;
 import java.util.List;
+import java.util.Set;
 
 /**
- * The one-time unlock, through Google Play Billing and nothing else. Two calls reach the pages
- * (frontend/src/device/unlock.js):
+ * The one-time purchases, through Google Play Billing and nothing else. Two products:
  *
- *   buy()   opens Google Play's own purchase screen for the one product, acknowledges the purchase, and answers
- *           { purchased: true } (or { purchased: false } if the person backed out or it is still pending).
- *   query() asks Google Play which purchases this account already holds, for "Restore my purchase" and for the
- *           quiet re-check. Answers { purchased: true } only when the product is owned and paid for. A refunded
- *           purchase is no longer listed, so the answer turns false and the pages lock again.
+ *   unlock_life_is  "Unlock Life Is", $14.99: unlocks Life Is on this phone.
+ *   add_windows     "Add the Windows version", $5: lets the phone make a code for one Windows PC
+ *                   (frontend/src/device/pcCode.js). Offered only after the phone is unlocked.
+ *
+ * Two calls reach the pages (frontend/src/device/unlock.js):
+ *
+ *   buy({ product })  "unlock" or "windows". Opens Google Play's own purchase screen, acknowledges the purchase,
+ *                     and answers { purchased: true } (or false if the person backed out or it is still pending).
+ *   query()           asks Google Play which purchases this account holds, for "Restore my purchase" and the
+ *                     quiet re-check. Answers { purchased, windows }: whether each product is owned and paid for.
+ *                     A refunded purchase is no longer listed, so its answer turns false and the pages lock again.
  *
  * If Google Play cannot be reached, the call is rejected (never answered false), so the pages keep what they
  * last knew. No server of ours is involved, and nothing about the person is sent by this code.
  */
 @CapacitorPlugin(name = "LifeIsBilling")
 public class LifeIsBilling extends Plugin implements PurchasesUpdatedListener {
-    /** The product's id in Google Play Console (its name there is "Unlock Life Is"). */
-    static final String PRODUCT_ID = "unlock_life_is";
+    /** The products' ids in Google Play Console. */
+    static final String UNLOCK_ID = "unlock_life_is";
+    static final String WINDOWS_ID = "add_windows";
 
     @Nullable private BillingClient client;
-    /** The buy() call waiting for Google Play's answer, if any. */
+    /** The buy() call waiting for Google Play's answer, if any, and the product it is for. */
     @Nullable private PluginCall waitingToBuy;
+    @Nullable private String waitingFor;
 
     @Override
     public void load() {
@@ -81,27 +90,29 @@ public class LifeIsBilling extends Plugin implements PurchasesUpdatedListener {
 
     @PluginMethod
     public void query(PluginCall call) {
-        whenConnected(call, () -> ownedProduct(call, owned -> {
+        whenConnected(call, () -> ownedProducts(call, owned -> {
             JSObject answer = new JSObject();
-            answer.put("purchased", owned);
+            answer.put("purchased", owned.contains(UNLOCK_ID));
+            answer.put("windows", owned.contains(WINDOWS_ID));
             call.resolve(answer);
         }));
     }
 
     @PluginMethod
     public void buy(PluginCall call) {
+        final String wanted = "windows".equals(call.getString("product", "unlock")) ? WINDOWS_ID : UNLOCK_ID;
         if (waitingToBuy != null) { call.reject("A purchase is already open."); return; }
         final Activity activity = getActivity();
         if (activity == null) { call.reject("Google Play could not be opened."); return; }
         whenConnected(call, () -> {
             QueryProductDetailsParams.Product product = QueryProductDetailsParams.Product.newBuilder()
-                .setProductId(PRODUCT_ID)
+                .setProductId(wanted)
                 .setProductType(BillingClient.ProductType.INAPP)
                 .build();
             QueryProductDetailsParams params = QueryProductDetailsParams.newBuilder().setProductList(List.of(product)).build();
             client.queryProductDetailsAsync(params, (result, details) -> {
                 if (result.getResponseCode() != BillingClient.BillingResponseCode.OK || details == null || details.isEmpty()) {
-                    call.reject("Google Play does not list Unlock Life Is yet.");
+                    call.reject("Google Play does not list this purchase yet.");
                     return;
                 }
                 ProductDetails found = details.get(0);
@@ -110,11 +121,12 @@ public class LifeIsBilling extends Plugin implements PurchasesUpdatedListener {
                     .build();
                 BillingFlowParams flow = BillingFlowParams.newBuilder().setProductDetailsParamsList(List.of(one)).build();
                 waitingToBuy = call;
+                waitingFor = wanted;
                 // Must run on the main thread, which is where this callback arrives.
                 BillingResult started = client.launchBillingFlow(activity, flow);
                 if (started.getResponseCode() == BillingClient.BillingResponseCode.ITEM_ALREADY_OWNED) {
                     waitingToBuy = null;
-                    ownedProduct(call, owned -> answer(call, owned));
+                    ownedProducts(call, owned -> answer(call, owned.contains(wanted)));
                 } else if (started.getResponseCode() != BillingClient.BillingResponseCode.OK) {
                     waitingToBuy = null;
                     call.reject("Google Play could not start the purchase.");
@@ -127,24 +139,26 @@ public class LifeIsBilling extends Plugin implements PurchasesUpdatedListener {
     @Override
     public void onPurchasesUpdated(@NonNull BillingResult result, @Nullable List<Purchase> purchases) {
         final PluginCall call = waitingToBuy;
+        final String wanted = waitingFor;
         waitingToBuy = null;
-        if (call == null) return;
+        waitingFor = null;
+        if (call == null || wanted == null) return;
         int code = result.getResponseCode();
         if (code == BillingClient.BillingResponseCode.USER_CANCELED) { answer(call, false); return; }
-        if (code == BillingClient.BillingResponseCode.ITEM_ALREADY_OWNED) { ownedProduct(call, owned -> answer(call, owned)); return; }
+        if (code == BillingClient.BillingResponseCode.ITEM_ALREADY_OWNED) { ownedProducts(call, owned -> answer(call, owned.contains(wanted))); return; }
         if (code != BillingClient.BillingResponseCode.OK || purchases == null) { call.reject("The purchase did not go through."); return; }
         for (Purchase purchase : purchases) {
-            if (purchase.getProducts().contains(PRODUCT_ID) && purchase.getPurchaseState() == Purchase.PurchaseState.PURCHASED) {
+            if (purchase.getProducts().contains(wanted) && purchase.getPurchaseState() == Purchase.PurchaseState.PURCHASED) {
                 acknowledge(purchase, () -> answer(call, true));
                 return;
             }
         }
-        // Still pending (for example, paying in cash at a store): not unlocked yet.
+        // Still pending (for example, paying in cash at a store): not bought yet.
         answer(call, false);
     }
 
-    /** Asks Google Play whether this account holds the product, acknowledging it if that was not yet done. */
-    private void ownedProduct(PluginCall call, OwnedAnswer then) {
+    /** Asks Google Play which of our products this account holds, acknowledging any not yet acknowledged. */
+    private void ownedProducts(PluginCall call, OwnedAnswer then) {
         final BillingClient billing = client;
         if (billing == null) { call.reject("Google Play is not available."); return; }
         QueryPurchasesParams params = QueryPurchasesParams.newBuilder().setProductType(BillingClient.ProductType.INAPP).build();
@@ -153,13 +167,17 @@ public class LifeIsBilling extends Plugin implements PurchasesUpdatedListener {
                 call.reject("Google Play could not be reached just now.");
                 return;
             }
+            final Set<String> owned = new HashSet<>();
             for (Purchase purchase : purchases) {
-                if (purchase.getProducts().contains(PRODUCT_ID) && purchase.getPurchaseState() == Purchase.PurchaseState.PURCHASED) {
-                    acknowledge(purchase, () -> then.done(true));
-                    return;
+                if (purchase.getPurchaseState() != Purchase.PurchaseState.PURCHASED) continue;
+                for (String id : purchase.getProducts()) {
+                    if (id.equals(UNLOCK_ID) || id.equals(WINDOWS_ID)) {
+                        owned.add(id);
+                        acknowledge(purchase, () -> { });
+                    }
                 }
             }
-            then.done(false);
+            then.done(owned);
         });
     }
 
@@ -179,6 +197,6 @@ public class LifeIsBilling extends Plugin implements PurchasesUpdatedListener {
     }
 
     private interface OwnedAnswer {
-        void done(boolean owned);
+        void done(Set<String> owned);
     }
 }
