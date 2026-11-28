@@ -3,6 +3,7 @@ import CopyButton from '../components/Copy';
 import Icon from '../components/Icon';
 import { Link, Navigate, useLocation, useNavigate, useParams } from 'react-router-dom';
 import axios from 'axios';
+import { OnOffBox, ForgetIt, usePaused } from '../components/OnOff';
 import { Field, inputClass, buttonClass, quietButtonClass, cardClass, errorMessage } from '../components/ui';
 import { LifeAreasPicker } from '../components/LifeAreas';
 import AutoBackup from '../components/AutoBackup';
@@ -201,6 +202,7 @@ export default function Settings({ user, onLogout, onLifeChanged }) {
       <div>
         <h1 className="text-xl font-semibold text-life-800 dark:text-life-50">Settings</h1>
         {!onDevice() && <p className="text-sm text-gray-600 dark:text-life-200">Signed in as <span className="font-medium">{user.username}</span>{user.is_admin ? ' (admin)' : ''}</p>}
+        <Link to="/privacy-check" className="inline-flex min-h-[44px] items-center text-sm text-life-600 underline dark:text-life-200" data-privacy-link>Privacy check-up: what could other people see?</Link>
       </div>
 
       {/* Phone: the list of groups, until one is picked. */}
@@ -635,7 +637,8 @@ function WeatherService() {
   const [found, setFound] = useState(null);
   const [units, setUnits] = useState('f');
   const [message, setMessage] = useState('');
-  useEffect(() => { axios.get('/api/weather').then(({ data }) => { setW(data); if (data.place) setUnits(data.place.units); }).catch(() => {}); }, []);
+  const [opening, setOpening] = useState(false);   // the box is checked but no place is saved yet
+  useEffect(() => { axios.get('/api/weather').then(({ data }) => { setW(data); if (data.saved) setUnits(data.saved.units); }).catch(() => {}); }, []);
   if (!w) return null;
   const search = async (e) => {
     e.preventDefault();
@@ -649,43 +652,54 @@ function WeatherService() {
   const turnOn = async (place, withUnits = units) => {
     try {
       const { data } = await axios.put('/api/weather', { name: place.region !== undefined ? placeLabel(place) : place.name, latitude: place.latitude, longitude: place.longitude, units: withUnits });
-      setW(data); setFound(null); setQ(''); setMessage('');
+      setW(data); setFound(null); setQ(''); setMessage(''); setOpening(false);
     } catch (err) { setMessage(errorMessage(err, "Couldn't turn it on")); }
   };
-  const turnOff = async () => { const { data } = await axios.delete('/api/weather'); setW(data); setMessage(''); };
+  const call = async (send) => { setMessage(''); try { setW((await send()).data); } catch (err) { setMessage(errorMessage(err, "Couldn't change that")); } };
+  const check = (on) => {
+    if (on) { if (w.saved) call(() => axios.post('/api/weather/resume')); else setOpening(true); return; }
+    setOpening(false); setFound(null);
+    if (w.place) call(() => axios.post('/api/weather/pause'));
+  };
+  const forget = async () => { await call(() => axios.delete('/api/weather')); setOpening(false); };
   const changeUnits = (e) => { setUnits(e.target.value); if (w.place) turnOn(w.place, e.target.value); };
+  const on = Boolean(w.place);
   return (
     <div className="py-3">
       <div className="flex items-baseline gap-2">
         <h3 className="flex-1 font-medium text-gray-800 dark:text-life-50"><Icon of="weather" /> Weather on the front page</h3>
-        <span className={`rounded px-1.5 text-[11px] ${w.place ? 'bg-life-100 text-life-700' : 'bg-gray-100 text-gray-600'}`}>{w.place ? 'On' : 'Off'}</span>
+        <span className={`rounded px-1.5 text-[11px] ${on ? 'bg-life-100 text-life-700' : 'bg-gray-100 text-gray-600'}`}>{on ? 'On' : 'Off'}</span>
       </div>
       <p className="mt-1 text-sm text-gray-600 dark:text-life-100">
         From <a href={w.service.site} target="_blank" rel="noreferrer" className="underline">{w.service.name}</a>, a free weather service. <span className="font-medium">What it's sent:</span> {w.service.sends}
       </p>
       {!w.available ? <p className="mt-2 text-sm text-gray-500 dark:text-life-300">This copy of Life Is isn't set up to reach outside, so the weather can't be turned on.</p> : (
         <div className="mt-2 space-y-2">
-          {w.place && (
-            <div className="flex flex-wrap items-center gap-2 text-sm text-gray-800 dark:text-life-50">
-              <span className="mr-auto">Showing <span className="font-medium">{w.place.name}</span></span>
-              <button type="button" onClick={turnOff} className={quietButtonClass}>Turn off and forget the place</button>
-            </div>
+          <OnOffBox name="weather-on" label="Turn on weather" checked={on || opening} onChange={check} />
+          {!on && !opening && w.saved && (
+            <p className="text-sm text-gray-700 dark:text-life-100">Kept for later: <span className="font-medium">{w.saved.name}</span>. <ForgetIt ask={`Forget ${w.saved.name}? The place and the last forecast are removed.`} onForget={forget} /></p>
           )}
-          <form onSubmit={search} className="flex flex-wrap items-end gap-2">
-            <Field label={w.place ? 'Change the place' : 'Your town, to turn it on'}><input value={q} onChange={(e) => setQ(e.target.value)} placeholder="e.g. Springfield" minLength={2} required className={inputClass} /></Field>
-            <Field label="Degrees">
-              <select value={units} onChange={changeUnits} className={`${inputClass} !w-auto`}><option value="f">Fahrenheit</option><option value="c">Celsius</option></select>
-            </Field>
-            <button type="submit" className={quietButtonClass}>Look it up</button>
-          </form>
-          {found && found.length > 0 && (
-            <ul className="space-y-1">
-              {found.map((p) => (
-                <li key={`${p.latitude},${p.longitude}`}>
-                  <button type="button" onClick={() => turnOn(p)} className="w-full rounded-lg px-2 py-1 text-left text-sm text-gray-800 hover:bg-life-50 dark:text-life-50 dark:hover:bg-life-700">{placeLabel(p)}</button>
-                </li>
-              ))}
-            </ul>
+          {(on || opening) && (
+            <>
+              {w.place && <p className="text-sm text-gray-800 dark:text-life-50">Showing <span className="font-medium">{w.place.name}</span></p>}
+              <form onSubmit={search} className="flex flex-wrap items-end gap-2">
+                <Field label={w.place ? 'Change the place' : 'Your town, to turn it on'}><input value={q} onChange={(e) => setQ(e.target.value)} placeholder="e.g. Springfield" minLength={2} required className={inputClass} /></Field>
+                <Field label="Degrees">
+                  <select value={units} onChange={changeUnits} className={`${inputClass} !w-auto`}><option value="f">Fahrenheit</option><option value="c">Celsius</option></select>
+                </Field>
+                <button type="submit" className={quietButtonClass}>Look it up</button>
+              </form>
+              {found && found.length > 0 && (
+                <ul className="space-y-1">
+                  {found.map((p) => (
+                    <li key={`${p.latitude},${p.longitude}`}>
+                      <button type="button" onClick={() => turnOn(p)} className="min-h-[44px] w-full rounded-lg px-2 py-1 text-left text-sm text-gray-800 hover:bg-life-50 dark:text-life-50 dark:hover:bg-life-700">{placeLabel(p)}</button>
+                    </li>
+                  ))}
+                </ul>
+              )}
+              {opening && !on && <p className="text-xs text-gray-500 dark:text-life-300">It turns on once you choose a place. Nothing is sent before that, except the words you look up.</p>}
+            </>
           )}
           {message && <p className="text-sm text-gray-700 dark:text-life-100">{message}</p>}
         </div>
@@ -715,11 +729,13 @@ function MailService() {
   const [setup, setSetup] = useState(null);
   const [form, setForm] = useState(null);       // null: not adding
   const [details, setDetails] = useState(false);
+  const [opening, setOpening] = useState(false);   // the box is checked and no account is kept yet
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState('');
+  const [paused, setPaused] = usePaused('mail');
   const load = () => axios.get('/api/mail').then(({ data }) => setSetup(data)).catch(() => {});
   useEffect(() => { load(); }, []);
-  if (!setup) return null;
+  if (!setup || paused === null) return null;
   const provider = form ? MAIL_PROVIDERS.find((p) => p.match.test(form.address.trim().toLowerCase())) : null;
   const set = (k) => (e) => setForm({ ...form, [k]: e.target.type === 'checkbox' ? e.target.checked : e.target.value });
   // Typing the address fills in where its servers are, until the person changes them by hand.
@@ -735,27 +751,42 @@ function MailService() {
     setBusy(true); setMessage('');
     try {
       await axios.post('/api/mail/accounts', { ...form, name: form.name || null, username: form.username || null, imap_port: Number(form.imap_port), smtp_port: Number(form.smtp_port) });
-      setForm(null); setDetails(false); await load();
+      setForm(null); setDetails(false); setOpening(false); await load();
     } catch (err) { setMessage(errorMessage(err, "Couldn't add it")); }
     setBusy(false);
   };
   const remove = async (id) => { await axios.delete(`/api/mail/accounts/${id}`).catch(() => {}); load(); };
+  const has = setup.accounts.length > 0;
+  const on = has && !paused;
+  // Checking brings back kept accounts at once; with none kept, the sign-in form opens and it counts as on once an account is added.
+  const check = async (wanted) => {
+    setMessage('');
+    if (wanted) { if (has) await setPaused(false); else { setForm(EMPTY_ACCOUNT); setOpening(true); } return; }
+    setForm(null); setDetails(false); setOpening(false);
+    if (has) await setPaused(true);
+  };
+  const forget = async () => {
+    for (const a of setup.accounts) await axios.delete(`/api/mail/accounts/${a.id}`).catch(() => {});
+    await setPaused(false); load();
+  };
   return (
     <div className="py-3">
       <div className="flex items-baseline gap-2">
         <h3 className="flex-1 font-medium text-gray-800 dark:text-life-50"><Icon of="email" /> Email: read and answer your inbox</h3>
-        <span className={`rounded px-1.5 text-[11px] ${setup.accounts.length ? 'bg-life-100 text-life-700' : 'bg-gray-100 text-gray-600'}`}>{setup.accounts.length ? 'On' : 'Off'}</span>
+        <span className={`rounded px-1.5 text-[11px] ${on ? 'bg-life-100 text-life-700' : 'bg-gray-100 text-gray-600'}`}>{on ? 'On' : 'Off'}</span>
       </div>
       <p className="mt-1 text-sm text-gray-600 dark:text-life-100">Works with any provider that lets mail programs in (IMAP and SMTP). <span className="font-medium">What it does:</span> {setup.service.sends}</p>
       {!setup.available ? <p className="mt-2 text-sm text-gray-500 dark:text-life-300">This copy of Life Is isn't set up to reach outside, so email can't be turned on.</p> : (
         <div className="mt-2 space-y-2">
-          {setup.accounts.map((a) => (
+          <OnOffBox name="mail-on" label="Turn on email" checked={on || opening} onChange={check} />
+          {has && paused && <p className="text-sm text-gray-700 dark:text-life-100">Kept for later: {setup.accounts.map((a) => a.address).join(', ')}. <ForgetIt ask="Forget these email accounts? Their locked passwords are removed too." onForget={forget} /></p>}
+          {(on || opening) && setup.accounts.map((a) => (
             <div key={a.id} className="flex flex-wrap items-center gap-2 text-sm text-gray-800 dark:text-life-50">
               <span className="mr-auto"><span className="font-medium">{a.address}</span> <span className="text-xs text-gray-500 dark:text-life-300">{a.imap_host}</span></span>
               <button type="button" onClick={() => remove(a.id)} className={quietButtonClass}>Remove and forget its password</button>
             </div>
           ))}
-          {!form ? <button type="button" onClick={() => { setForm(EMPTY_ACCOUNT); setMessage(''); }} className={quietButtonClass}>+ Add an email account</button> : (
+          {!(on || opening) ? null : !form ? <button type="button" onClick={() => { setForm(EMPTY_ACCOUNT); setMessage(''); }} className={quietButtonClass}>+ Add an email account</button> : (
             <form onSubmit={add} className="space-y-3 rounded-lg bg-life-50/60 p-3 dark:bg-life-800">
               <div className="grid gap-3 sm:grid-cols-2">
                 <Field label="Email address *"><input required type="email" autoComplete="off" value={form.address} onChange={setAddress} className={inputClass} /></Field>
@@ -779,7 +810,7 @@ function MailService() {
               )}
               {message && <p className="text-sm text-red-600">{message}</p>}
               <div className="flex items-center justify-end gap-2">
-                <button type="button" onClick={() => { setForm(null); setDetails(false); }} className={quietButtonClass}>Not now</button>
+                <button type="button" onClick={() => { setForm(null); setDetails(false); setOpening(false); }} className={quietButtonClass}>Not now</button>
                 <button type="submit" disabled={busy} className={buttonClass}>{busy ? 'Signing in to check…' : 'Sign in and add'}</button>
               </div>
               <p className="text-xs text-gray-500 dark:text-life-300">The account is only saved if signing in works. The password is stored locked, on this computer.</p>
@@ -799,8 +830,9 @@ function OtherCalendarsService() {
   const [form, setForm] = useState(null);
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState('');
+  const [paused, setPaused] = usePaused('calendars');
   useEffect(() => { axios.get('/api/calendar/others').then(({ data }) => setO(data)).catch(() => {}); }, []);
-  if (!o) return null;
+  if (!o || paused === null) return null;
   const ask = async (send) => { setMessage(''); try { setO((await send()).data); return true; } catch (err) { setMessage(errorMessage(err, "Couldn't do that")); return false; } };
   const add = async (e) => {
     e.preventDefault();
@@ -810,7 +842,20 @@ function OtherCalendarsService() {
     if (await ask(() => axios.post('/api/calendar/others', { ...form, zone }))) setForm(null);
     setBusy(false);
   };
-  const on = o.calendars.length > 0;
+  const has = o.calendars.length > 0;
+  const on = has && !paused;
+  // Checking brings back kept links at once; with none kept, the form opens and it is on once a calendar is followed.
+  const check = async (wanted) => {
+    setMessage('');
+    if (wanted) { if (has) await setPaused(false); else setForm({ name: '', url: '', show: 'busy' }); return; }
+    setForm(null);
+    if (has) await setPaused(true);
+  };
+  const forget = async () => {
+    for (const c of o.calendars) await axios.delete(`/api/calendar/others/${c.id}`).catch(() => {});
+    await setPaused(false);
+    await ask(() => axios.get('/api/calendar/others'));
+  };
   return (
     <div className="py-3" id="other-calendars">
       <div className="flex items-baseline gap-2">
@@ -822,7 +867,9 @@ function OtherCalendarsService() {
       </p>
       {!o.available ? <p className="mt-2 text-sm text-gray-500 dark:text-life-300">This copy of Life Is isn't set up to reach outside, so this can't be turned on.</p> : (
         <div className="mt-2 space-y-2">
-          {o.calendars.map((c) => (
+          <OnOffBox name="calendars-on" label="Turn on other calendars" checked={on || Boolean(form)} onChange={check} />
+          {has && paused && <p className="text-sm text-gray-700 dark:text-life-100">Kept for later: {o.calendars.map((c) => c.name).join(', ')}. <ForgetIt ask="Forget these calendars? What was read from them, and their links, are removed." onForget={forget} /></p>}
+          {(on || form) && o.calendars.map((c) => (
             <div key={c.id} className="flex flex-wrap items-center gap-2 text-sm text-gray-800 dark:text-life-50">
               <span className="mr-auto">
                 <span className="font-medium">{c.name}</span> <span className="text-xs text-gray-500 dark:text-life-300">{SHOW_WORDS[c.show]} · {c.events} in view{c.fetched_at ? ` · read ${new Date(c.fetched_at).toLocaleString()}` : ''}</span>
@@ -833,7 +880,7 @@ function OtherCalendarsService() {
               <button type="button" onClick={() => { if (window.confirm(`Stop following ${c.name}? What was read from it, and its link, are forgotten.`)) ask(() => axios.delete(`/api/calendar/others/${c.id}`)); }} className={quietButtonClass}>Stop and forget</button>
             </div>
           ))}
-          {!form ? <button type="button" onClick={() => { setForm({ name: '', url: '', show: 'busy' }); setMessage(''); }} className={quietButtonClass}>+ Follow a calendar</button> : (
+          {!(on || form) ? null : !form ? <button type="button" onClick={() => { setForm({ name: '', url: '', show: 'busy' }); setMessage(''); }} className={quietButtonClass}>+ Follow a calendar</button> : (
             <form onSubmit={add} className="space-y-3 rounded-lg bg-life-50/60 p-3 dark:bg-life-800">
               <div className="grid gap-3 sm:grid-cols-2">
                 <Field label="What to call it *"><input required maxLength={60} value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} placeholder="Work" className={inputClass} /></Field>
@@ -883,7 +930,7 @@ function BookLookupService() {
         {' '}<span className="font-medium">What it's sent:</span> {l.grocery_service.sends} Scanning works without it; you just type the name yourself the first time.
       </p>
       {!l.available ? <p className="mt-2 text-sm text-gray-500 dark:text-life-300">This copy of Life Is isn't set up to reach outside, so this can't be turned on.</p>
-        : <button type="button" onClick={() => turnGroceries(!l.groceries)} className={`${quietButtonClass} mt-2`}>{l.groceries ? 'Turn off' : 'Turn on'}</button>}
+        : <OnOffBox name="lookup-groceries" label="Turn on grocery lookups" checked={l.groceries} onChange={turnGroceries} />}
     </div>
     <div className="py-3">
       <div className="flex items-baseline gap-2">
@@ -895,7 +942,7 @@ function BookLookupService() {
         {' '}<span className="font-medium">What it's sent:</span> {l.service.sends}
       </p>
       {!l.available ? <p className="mt-2 text-sm text-gray-500 dark:text-life-300">This copy of Life Is isn't set up to reach outside, so this can't be turned on.</p>
-        : <button type="button" onClick={() => turn(!l.books)} className={`${quietButtonClass} mt-2`}>{l.books ? 'Turn off' : 'Turn on'}</button>}
+        : <OnOffBox name="lookup-books" label="Turn on book lookups" checked={l.books} onChange={turn} />}
     </div>
     <div className="py-3">
       <div className="flex items-baseline gap-2">
@@ -908,7 +955,7 @@ function BookLookupService() {
         {' '}<span className="font-medium">What it's sent:</span> {l.title_services.sends}
       </p>
       {!l.available ? <p className="mt-2 text-sm text-gray-500 dark:text-life-300">This copy of Life Is isn't set up to reach outside, so this can't be turned on.</p>
-        : <button type="button" onClick={() => turnTitles(!l.titles)} className={`${quietButtonClass} mt-2`}>{l.titles ? 'Turn off' : 'Turn on'}</button>}
+        : <OnOffBox name="lookup-titles" label="Turn on film, music and game lookups" checked={l.titles} onChange={turnTitles} />}
     </div>
     {!onDevice() && <FilmLookupService l={l} setL={setL} />}
     </>
@@ -923,11 +970,17 @@ function FilmLookupService({ l, setL }) {
   const [key, setKey] = useState('');
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState({ text: '', bad: false });
+  const [asking, setAsking] = useState(false);   // the box is checked and the key is being typed
   if (!s) return null;
   const send = async (body, done) => {
     setBusy(true); setMessage({ text: '', bad: false });
     try { const { data } = await axios.put('/api/lookups', body); setL(data); setKey(''); if (done) setMessage({ text: done, bad: false }); } catch (err) { setMessage({ text: errorMessage(err, "Couldn't change that"), bad: true }); }
     setBusy(false);
+  };
+  // A key already kept switches it on at once; otherwise the key is asked for, and it is on once saved.
+  const check = (on) => {
+    if (!on) { setAsking(false); if (l.films) send({ films: false }); return; }
+    if (l.film_key) send({ films: true }); else setAsking(true);
   };
   const test = async () => {
     setBusy(true); setMessage({ text: '', bad: false });
@@ -948,20 +1001,25 @@ function FilmLookupService({ l, setL }) {
       <p className="mt-1 text-sm text-gray-600 dark:text-life-100">Your key is kept locked on this computer and is never shown again, to you or to the page.</p>
       {!l.available ? <p className="mt-2 text-sm text-gray-500 dark:text-life-300">This copy of Life Is isn't set up to reach outside, so this can't be turned on.</p> : (
         <div className="mt-2 space-y-2">
-          <Field label={l.film_key ? 'TMDB key (one is saved; type a new one to replace it)' : 'TMDB key'}>
-            <input type="password" autoComplete="off" value={key} onChange={(e) => setKey(e.target.value)} className={inputClass} />
-          </Field>
-          <div className="flex flex-wrap gap-2">
-            {l.films
-              ? <>
-                <button type="button" disabled={busy} onClick={() => (key.trim() ? send({ films: true, films_key: key }, 'The new key is kept.') : send({ films: false }))} className={quietButtonClass}>{key.trim() ? 'Keep this key' : 'Turn off'}</button>
-                <button type="button" disabled={busy} onClick={test} className={quietButtonClass}>Test it</button>
-              </>
-              : <button type="button" disabled={busy || (!key.trim() && !l.film_key)} onClick={() => send({ films: true, ...(key.trim() ? { films_key: key } : {}) })} className={quietButtonClass}>Turn on</button>}
-            {l.film_key && <button type="button" disabled={busy} onClick={() => send({ forget_films_key: true }, 'The key is forgotten.')} className={quietButtonClass}>Forget the key</button>}
-          </div>
+          <OnOffBox name="lookup-films" label="Turn on TMDB film lookups" checked={l.films || asking} onChange={check} />
+          {!l.films && !asking && l.film_key && <p className="text-sm text-gray-700 dark:text-life-100">Your key is kept for later. <ForgetIt ask="Forget the TMDB key? Film lookups stay off until you give a new one." onForget={() => send({ forget_films_key: true }, 'The key is forgotten.')} /></p>}
+          {(l.films || asking) && (
+            <>
+              <Field label={l.film_key ? 'TMDB key (one is saved; type a new one to replace it)' : 'TMDB key'}>
+                <input type="password" autoComplete="off" value={key} onChange={(e) => setKey(e.target.value)} className={inputClass} />
+              </Field>
+              <div className="flex flex-wrap gap-2">
+                {l.films
+                  ? <>
+                    {key.trim() && <button type="button" disabled={busy} onClick={() => send({ films: true, films_key: key }, 'The new key is kept.')} className={quietButtonClass}>Keep this key</button>}
+                    <button type="button" disabled={busy} onClick={test} className={quietButtonClass}>Test it</button>
+                  </>
+                  : <button type="button" disabled={busy || !key.trim()} onClick={() => send({ films: true, films_key: key }).then(() => setAsking(false))} className={quietButtonClass}>Save and turn on</button>}
+              </div>
+              <p className="text-xs text-gray-500 dark:text-life-300">Test it asks TMDB for its list of settings, with your key, and nothing else.</p>
+            </>
+          )}
           {message.text && <p role="status" className={`text-sm ${message.bad ? 'text-red-600' : 'text-gray-700 dark:text-life-100'}`}>{message.text}</p>}
-          <p className="text-xs text-gray-500 dark:text-life-300">Test it asks TMDB for its list of settings, with your key, and nothing else.</p>
         </div>
       )}
       <p className="mt-2 text-xs text-gray-500 dark:text-life-300" data-tmdb-notice>{s.notice}</p>
@@ -974,30 +1032,42 @@ function PhotoLibraryService() {
   const [form, setForm] = useState(null);
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState('');
+  const [paused, setPaused] = usePaused('photos');
   useEffect(() => { axios.get('/api/photos').then(({ data }) => setL(data)).catch(() => {}); }, []);
-  if (!l) return null;
+  if (!l || paused === null) return null;
   const connect = async (e) => {
     e.preventDefault();
     setBusy(true); setMessage('');
     try { const { data } = await axios.put('/api/photos', form); setL(data); setForm(null); } catch (err) { setMessage(errorMessage(err, "Couldn't connect it")); }
     setBusy(false);
   };
-  const disconnect = async () => { const { data } = await axios.delete('/api/photos'); setL(data); };
+  const disconnect = async () => { const { data } = await axios.delete('/api/photos'); setL(data); await setPaused(false); setForm(null); };
+  const on = l.connected && !paused;
+  // Checking brings back a kept connection at once; with none kept, the form opens and it is on once saved.
+  const check = async (wanted) => {
+    setMessage('');
+    if (wanted) { if (l.connected) await setPaused(false); else setForm({ url: '', key: '' }); return; }
+    setForm(null);
+    if (l.connected) await setPaused(true);
+  };
   return (
     <div className="py-3">
       <div className="flex items-baseline gap-2">
         <h3 className="flex-1 font-medium text-gray-800 dark:text-life-50"><Icon of="photo" /> Photos from your Immich, on plans and memories</h3>
-        <span className={`rounded px-1.5 text-[11px] ${l.connected ? 'bg-life-100 text-life-700' : 'bg-gray-100 text-gray-600'}`}>{l.connected ? 'On' : 'Off'}</span>
+        <span className={`rounded px-1.5 text-[11px] ${on ? 'bg-life-100 text-life-700' : 'bg-gray-100 text-gray-600'}`}>{on ? 'On' : 'Off'}</span>
       </div>
       <p className="mt-1 text-sm text-gray-600 dark:text-life-100">
         Link photos from your own <a href={l.service.site} target="_blank" rel="noreferrer" className="underline">{l.service.name}</a> library to a plan, without copying them. <span className="font-medium">What it does:</span> {l.service.sends}
       </p>
-      {!l.available ? <p className="mt-2 text-sm text-gray-500 dark:text-life-300">This copy of Life Is isn't set up to reach outside, so this can't be turned on.</p> : l.connected ? (
+      {!l.available ? <p className="mt-2 text-sm text-gray-500 dark:text-life-300">This copy of Life Is isn't set up to reach outside, so this can't be turned on.</p> : <>
+      <OnOffBox name="photos-on" label="Turn on photos from Immich" checked={on || Boolean(form)} onChange={check} />
+      {l.connected && paused && <p className="text-sm text-gray-700 dark:text-life-100">Kept for later: <span className="font-medium">{l.url}</span>. <ForgetIt ask="Forget the Immich connection and its key?" onForget={disconnect} /></p>}
+      {!on && !form ? null : l.connected ? (
         <div className="mt-2 flex flex-wrap items-center gap-2 text-sm text-gray-800 dark:text-life-50">
           <span className="mr-auto">Connected to <span className="font-medium">{l.url}</span></span>
           <button type="button" onClick={disconnect} className={quietButtonClass}>Disconnect and forget its key</button>
         </div>
-      ) : !form ? <button type="button" onClick={() => { setForm({ url: '', key: '' }); setMessage(''); }} className={`${quietButtonClass} mt-2`}>Connect Immich</button> : (
+      ) : !form ? null : (
         <form onSubmit={connect} className="mt-2 space-y-3 rounded-lg bg-life-50/60 p-3 dark:bg-life-800">
           <p className="text-sm text-gray-600 dark:text-life-100">{l.service.needs}</p>
           <div className="grid gap-3 sm:grid-cols-2">
@@ -1011,6 +1081,7 @@ function PhotoLibraryService() {
           </div>
         </form>
       )}
+      </>}
     </div>
   );
 }
