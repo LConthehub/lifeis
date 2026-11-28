@@ -2339,6 +2339,71 @@ export const MIGRATIONS: Migration[] = [
       )`,
     ],
   },
+  {
+    // Caring for a parent (care.ts): a person you look after, who is a household member with no sign-in, with everything filed
+    // under their name: visits (appointments and rides), contacts, papers (name and date only) and a short dated care log. The
+    // keeper can share the person with chosen people. Their medicines are the ordinary medicines (`for_member`).
+    number: 86,
+    name: 'caring for a parent: visits, contacts, papers and a care log',
+    statements: [
+      `CREATE TABLE care_people (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        owner_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+        member_id INTEGER NOT NULL UNIQUE REFERENCES household_members(id) ON DELETE CASCADE,
+        relation TEXT,
+        emergency TEXT,
+        note TEXT,
+        created_at TEXT NOT NULL
+      )`,
+      `CREATE INDEX idx_care_people ON care_people(owner_id)`,
+      `CREATE TABLE care_shares (
+        care_id INTEGER NOT NULL REFERENCES care_people(id) ON DELETE CASCADE,
+        user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+        created_at TEXT NOT NULL,
+        PRIMARY KEY (care_id, user_id)
+      )`,
+      `CREATE TABLE care_visits (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        care_id INTEGER NOT NULL REFERENCES care_people(id) ON DELETE CASCADE,
+        kind TEXT NOT NULL CHECK(kind IN ('appointment', 'ride')),
+        title TEXT NOT NULL,
+        day TEXT NOT NULL,
+        time TEXT,
+        place TEXT,
+        driver TEXT,
+        note TEXT,
+        created_at TEXT NOT NULL
+      )`,
+      `CREATE INDEX idx_care_visits ON care_visits(care_id, day)`,
+      `CREATE TABLE care_contacts (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        care_id INTEGER NOT NULL REFERENCES care_people(id) ON DELETE CASCADE,
+        name TEXT NOT NULL,
+        role TEXT,
+        phone TEXT,
+        note TEXT,
+        created_at TEXT NOT NULL
+      )`,
+      `CREATE TABLE care_papers (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        care_id INTEGER NOT NULL REFERENCES care_people(id) ON DELETE CASCADE,
+        name TEXT NOT NULL,
+        held_on TEXT,
+        where_kept TEXT,
+        note TEXT,
+        created_at TEXT NOT NULL
+      )`,
+      `CREATE TABLE care_log (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        care_id INTEGER NOT NULL REFERENCES care_people(id) ON DELETE CASCADE,
+        author_id INTEGER REFERENCES users(id) ON DELETE SET NULL,
+        day TEXT NOT NULL,
+        words TEXT NOT NULL,
+        written_at TEXT NOT NULL
+      )`,
+      `CREATE INDEX idx_care_log ON care_log(care_id, day)`,
+    ],
+  },
 ];
 
 export const LATEST =MIGRATIONS[MIGRATIONS.length - 1]!.number;

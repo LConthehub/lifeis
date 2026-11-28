@@ -119,6 +119,16 @@ export async function countDose(q: Queries, stepId: number, direction: 1 | -1): 
 
 const phoneOk = (text: string | null) => text === null || /^[0-9 ()+\-.,x#]{3,40}$/i.test(text);
 
+/**
+ * A medicine kept for a person in Caring for a parent (care.ts) is seen by the people that person is shared with. Called when a
+ * medicine is made, changed or put back, so one added later is shared too.
+ */
+export async function shareMedicineWithCare(q: Queries, medicineId: number, at: string): Promise<void> {
+  await q.run(
+    `INSERT OR IGNORE INTO medicine_shares (medicine_id, user_id, created_at)
+     SELECT m.id, s.user_id, ? FROM medicines m JOIN care_people c ON c.member_id = m.for_member JOIN care_shares s ON s.care_id = c.id WHERE m.id = ?`, [at, medicineId]);
+}
+
 /** Finds, or makes, a time of a routine of this keeper for a person, child or pet. A routine made here is a plain one with no clock times. */
 async function ensureTime(q: Queries, owner: number, kind: Subject['kind'], subject: number | null, routineName: string, timeName: string, at: string): Promise<number> {
   const where = kind === 'pet' ? ['for_pet = ?', [subject]] : kind === 'member' ? ['for_member = ?', [subject]] : ['for_user = ? AND for_member IS NULL AND for_pet IS NULL', [owner]];
@@ -158,6 +168,7 @@ export async function restoreMedicine(q: Queries, owner: number, r: Restored, at
      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
     [owner, r.for_member, r.for_pet, r.name, r.dose, r.when_taken, r.left, r.per_dose, r.fill_size, r.prescriber_name, r.prescriber_phone, r.pharmacy_name, r.pharmacy_phone, r.reason, r.note, next + 1, at, at]);
   const kind: Subject['kind'] = r.for_pet !== null ? 'pet' : r.for_member !== null ? 'member' : 'me';
+  await shareMedicineWithCare(q, made.lastId, at);
   const steps = new Map<string, number>();
   for (const p of r.places) {
     const time = await ensureTime(q, owner, kind, r.for_pet ?? r.for_member, p.routine, p.time, at);
@@ -311,6 +322,7 @@ export function medicines(db: Db, viewer: number, clock: Clock = () => new Date(
         const subject = c.forPet ?? c.forMember;
         const wanted = [...(input.times ?? []), ...(await makeTimes(tx, kind, subject, input.make ?? []))];
         if (wanted.length) await place(tx, made.lastId, kind, subject, wanted);
+        await shareMedicineWithCare(tx, made.lastId, now());
         return made.lastId;
       });
       return wholeOne(id);
@@ -335,6 +347,7 @@ export function medicines(db: Db, viewer: number, clock: Clock = () => new Date(
           const wanted = [...(given ?? (subjectChanged ? [] : kept)), ...(await makeTimes(tx, kind, subject, makeNames))];
           await place(tx, id, kind, subject, wanted);
         }
+        await shareMedicineWithCare(tx, id, now());
       });
       return wholeOne(id);
     },
