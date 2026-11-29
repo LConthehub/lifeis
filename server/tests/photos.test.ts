@@ -137,11 +137,11 @@ it('a photo library is connected only when its key works, and photos are linked,
   // Only which photo it is was kept: no picture is in the database.
   expect(await database.db.all('SELECT source, asset_id, bytes FROM plan_photos ORDER BY id')).toEqual([{ source: 'immich', asset_id: A, bytes: null }, { source: 'immich', asset_id: B, bytes: null }]);
 
-  // Someone else in the house has no library, and can't see these photos through Life Is.
+  // Another adult in the house shares the plan but has no library, so these photos (kept in the owner's library) are not shown to them through Life Is.
   expect((await admin.post('/api/users', { username: 'other', password: PASSWORD })).status).toBe(201);
   const other = visitor();
   await other.post('/api/auth/login', { username: 'other', password: PASSWORD });
-  expect([(await other.get('/api/photos')).json.connected, (await other.get(`/api/photos/thumb?id=${A}`)).status, (await other.get(`/api/plans/photos/${linked.json.photos_list[0].id}`)).status]).toEqual([false, 400, 404]);
+  expect([(await other.get('/api/photos')).json.connected, (await other.get(`/api/photos/thumb?id=${A}`)).status, (await other.get(`/api/plans/photos/${linked.json.photos_list[0].id}`)).status]).toEqual([false, 400, 400]);
   expect((await visitor().get(`/api/photos/thumb?id=${A}`)).status).toBe(401);
 
   // Disconnecting forgets the key. The links stay, and simply can't be shown until it's connected again.

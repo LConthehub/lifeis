@@ -187,10 +187,15 @@ it('hides a gift from the person it is for, in the holiday, in search, in spendi
     (await client.get('/api/home')).text, (await client.get('/api/plans/holidays/given-to-me')).text, (await client.get('/api/calendar?start=2026-11-26&days=1')).text,
   ].join('\n');
   const theirs = await everything(partner.client);
-  expect(theirs).not.toMatch(/inocular|Thanksgiving|gift|8800|88\.00/i);
+  // The holiday is the household's, so the partner sees it; the gift for them, and what it cost, they do not.
+  expect(theirs).not.toMatch(/inocular|8800|88\.00/i);
+  expect(theirs).toMatch(/Thanksgiving/);
+  const moneyAndTags = [(await partner.client.get('/api/money?month=2026-10')).text, (await partner.client.get('/api/money?month=2026-11')).text, (await partner.client.get('/api/tags')).text].join('\n');
+  expect(moneyAndTags).not.toMatch(/Thanksgiving|gift/i);
   expect((await partner.client.get('/api/money?month=2026-10')).json.total.spent).toBe(15000); // spending totals are unchanged
   expect((await partner.client.get('/api/money?month=2026-11')).json.total.spent).toBe(0);
-  expect((await partner.client.get(`/api/plans/holidays/years/${planId}`)).status).toBe(404);
+  const year = await partner.client.get(`/api/plans/holidays/years/${planId}`);
+  expect([year.status, year.json.gifts]).toEqual([200, []]);
   expect((await partner.client.put(`/api/plans/holidays/gifts/${gift.id}`, { status: 'given' })).status).toBe(404);
 
   // Marked as given, and the day has passed: now it is theirs to see, as what they were given.
@@ -206,7 +211,6 @@ it('hides a gift from the person it is for, in the holiday, in search, in spendi
   await admin.post('/api/auth/login', { username: 'owner', password: PASSWORD });
   expect((await partner.client.get('/api/plans/holidays/given-to-me')).json).toEqual([{ holiday: 'Thanksgiving', year: 2026, day: '2026-11-26', idea: 'Secret binoculars' }]);
   expect((await admin.get('/api/plans/holidays/given-to-me')).json).toEqual([]);
-  // Still nothing of the owner's plan or spending is theirs.
-  expect((await partner.client.get('/api/plans/holidays')).json).toEqual([]);
+  // None of the owner's spending is theirs.
   expect((await partner.client.get('/api/money?month=2026-11')).json.total.spent).toBe(0);
 });

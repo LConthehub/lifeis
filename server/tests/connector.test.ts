@@ -327,6 +327,28 @@ it('reads only the sections that were ticked, and adds only when the add tick is
   expect(nothing.json.result.isError).toBe(true);
 });
 
+it("shows an AI app the household's kitchen and calendar, and never another adult's just-me events", async () => {
+  const admin = await owner();
+  await admin.put('/api/connector/household', { on: true });
+  const ana = await member(admin, 'ana');
+  expect((await admin.post('/api/kitchen/grocery', { label: 'oat milk' })).status).toBeLessThan(300);
+  expect((await admin.post('/api/calendar/events', { title: 'Dentist', day: '2046-03-06' })).status).toBe(201);
+  expect((await admin.post('/api/calendar/events', { title: 'Secret fitting', day: '2046-03-06', just_me: true })).status).toBe(201);
+  const hers = visitor();
+  const { access_token: access } = await connect(ana, hers, { sections: ['kitchen', 'calendar'], may_add: true });
+  expect(JSON.stringify((await call(hers, access, 'get_grocery_list')).json)).toContain('oat milk');
+  const seen = JSON.stringify((await call(hers, access, 'get_calendar', { days: 7 })).json);
+  expect(seen).toContain('Dentist');
+  expect(seen).not.toContain('Secret fitting');
+  // What her app adds is shared, and the one who owns the secret still has theirs.
+  expect((await call(hers, access, 'add_event', { title: 'Book club', day: '2046-03-07' })).json.result.isError).not.toBe(true);
+  const mine = visitor();
+  const { access_token: first } = await connect(admin, mine, { sections: ['calendar'], may_add: false });
+  const all = JSON.stringify((await call(mine, first, 'get_calendar', { days: 7 })).json);
+  expect(all).toContain('Secret fitting');
+  expect(all).toContain('Book club');
+});
+
 it('keeps each person to their own connections', async () => {
   const admin = await owner();
   const sam = await member(admin, 'sam');

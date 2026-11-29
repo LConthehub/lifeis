@@ -119,13 +119,13 @@ export default function Calendar() {
 
 function EventForm({ event, onDone }) {
   const navigate = useNavigate();
-  const [form, setForm] = useState({ title: event.title || '', day: event.day, end_day: event.end_day || '', time: event.time || '', note: event.note || '', yearly: Boolean(event.yearly), travel: event.travel_minutes ? String(event.travel_minutes) : '' });
+  const [form, setForm] = useState({ title: event.title || '', day: event.day, end_day: event.end_day || '', time: event.time || '', note: event.note || '', yearly: Boolean(event.yearly), travel: event.travel_minutes ? String(event.travel_minutes) : '', justMe: Boolean(event.just_me) });
   const [tags, setTags] = useState(event.tag_list || []);
   const [error, setError] = useState('');
   const set = (k) => (e) => setForm({ ...form, [k]: e.target.value });
   const submit = async (e) => {
     e.preventDefault();
-    const body = { title: form.title, day: form.day, end_day: form.yearly ? null : form.end_day || null, time: form.time || null, note: form.note || null, yearly: form.yearly, travel_minutes: form.time && form.travel ? Number(form.travel) : null };
+    const body = { title: form.title, day: form.day, end_day: form.yearly ? null : form.end_day || null, time: form.time || null, note: form.note || null, yearly: form.yearly, travel_minutes: form.time && form.travel ? Number(form.travel) : null, ...(event.id && event.mine === false ? {} : { just_me: form.justMe }) };
     try {
       const { data } = event.id ? await axios.put(`/api/calendar/events/${event.id}`, body) : await axios.post('/api/calendar/events', body);
       await saveTags('event', data.id, tags);
@@ -155,6 +155,12 @@ function EventForm({ event, onDone }) {
         <input type="checkbox" checked={form.yearly} onChange={(e) => setForm({ ...form, yearly: e.target.checked })} className="mt-0.5 accent-life-600" />
         <span>Every year <span className="block text-xs text-gray-500 dark:text-life-300">A birthday or an anniversary. Give the day it first happened, year and all, and the calendar counts the years.</span></span>
       </label>
+      {!(event.id && event.mine === false) && (
+        <label className="flex min-h-[44px] cursor-pointer items-start gap-2 text-sm text-gray-800 dark:text-life-50">
+          <input type="checkbox" checked={form.justMe} onChange={(e) => setForm({ ...form, justMe: e.target.checked })} className="mt-0.5 h-5 w-5 flex-none accent-life-600" />
+          <span>Just me <span className="block text-xs text-gray-500 dark:text-life-300">Others in the household won't see this.</span></span>
+        </label>
+      )}
       {event.id && event.yearly && (
         <button type="button" onClick={makeHoliday} className="min-h-[44px] w-full rounded-xl border border-life-200 px-3 text-sm text-life-700 hover:bg-life-50 dark:border-life-700 dark:text-life-100 dark:hover:bg-life-800">
           <Icon of="holiday" /> Make it a holiday: its own gifts, menu, guests, decor and notes each year

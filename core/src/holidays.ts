@@ -473,7 +473,9 @@ export function holidays(db: Db, owner: number, clock: Clock = () => new Date())
   }
 
   const planOf = async (table: string, id: number): Promise<number> => {
-    const found = await db.get<{ plan_id: number }>(`SELECT t.plan_id FROM ${table} t JOIN plans p ON p.id = t.plan_id WHERE t.id = ? AND ${seen('p.owner_id', 'p.just_me')}`, [id]);
+    // A gift for the person asking is not theirs to find, change or take away until the plan's days are over.
+    const surprise = table === 'holiday_gifts' ? ` AND (t.for_user IS NULL OR t.for_user != ${Math.trunc(owner)} OR p.end_day < '${today().replace(/[^0-9-]/g, '')}')` : '';
+    const found = await db.get<{ plan_id: number }>(`SELECT t.plan_id FROM ${table} t JOIN plans p ON p.id = t.plan_id WHERE t.id = ? AND ${seen('p.owner_id', 'p.just_me')}${surprise}`, [id]);
     if (!found) throw new Problem(404, "That plan isn't here anymore. It may have been deleted.");
     return found.plan_id;
   };

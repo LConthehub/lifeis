@@ -74,6 +74,16 @@ async function member(admin: ReturnType<typeof visitor>, username: string) {
   return someone;
 }
 
+/** A kid's own sign-in, for a child in the household. Adults share the kitchen and calendar; a kid keeps their own, so the tests that need "another person with a kitchen of their own" use one. */
+async function kidMember(admin: ReturnType<typeof visitor>, username: string) {
+  const name = `Child ${username}`;
+  const child = (await admin.post('/api/things/upkeep/members', { name })).json.find((m: { name: string }) => m.name === name);
+  expect((await admin.post('/api/household/signins', { kind: 'kid', username, password: PASSWORD, child: child.id })).status).toBe(201);
+  const someone = visitor();
+  expect((await someone.post('/api/auth/login', { username, password: PASSWORD })).status).toBe(200);
+  return someone;
+}
+
 beforeEach(async () => {
   folder = mkdtempSync(path.join(tmpdir(), 'lifeis-test-'));
   time = null;
@@ -247,8 +257,8 @@ it('the kitchen answers the pages as it always has', async () => {
   expect((await admin.post(`/api/kitchen/plan/${meal.id}/cooked`)).status).toBe(409);
   expect((await admin.post('/api/kitchen/grocery/clear-done')).json.map((i: { label: string }) => i.label)).toEqual(['Salt']);
 
-  // Each person has their own kitchen.
-  const other = await member(admin, 'partner');
+  // A kid has a kitchen of their own.
+  const other = await kidMember(admin, 'partner');
   expect((await other.get(`/api/kitchen/recipes/${id}`)).status).toBe(404);
   expect((await other.get('/api/kitchen/recipes')).json).toEqual([]);
   expect((await other.post('/api/kitchen/plan', { day: MONDAY, recipe_id: id })).status).toBe(404);
@@ -305,9 +315,11 @@ it('the week copies, keeps templates, suggests recipes for what is going off, an
   expect((await admin.put(`/api/shopping/stores/${shop.store_id}/aisles`, { aisles: ['Produce', 'Dairy'] })).json.aisle_order).toEqual(['Produce', 'Dairy']);
   expect((await admin.get(`/api/shopping/stores/${shop.store_id}/aisles`)).json).toEqual({ aisles: ['Produce', 'Dairy'] });
   expect((await admin.put('/api/shopping/stores/9999/aisles', { aisles: ['x'] })).status).toBe(404);
+  // Another adult shares the stores but keeps their own templates and their own order of the aisles.
   const other = await member(admin, 'partner');
   expect((await other.get('/api/kitchen/plan/templates')).json).toEqual([]);
-  expect((await other.put(`/api/shopping/stores/${shop.store_id}/aisles`, { aisles: ['x'] })).status).toBe(404);
+  expect((await other.put(`/api/shopping/stores/${shop.store_id}/aisles`, { aisles: ['x'] })).status).toBe(200);
+  expect((await admin.get(`/api/shopping/stores/${shop.store_id}/aisles`)).json).toEqual({ aisles: ['Produce', 'Dairy'] });
 });
 
 it('recipes download as a zip of Nextcloud Cookbook folders', async () => {
@@ -356,7 +368,7 @@ it("a recipe's picture is kept, shown, replaced and removed over the web, and is
   expect((await admin.put(`/api/kitchen/recipes/${soup.id}/photo`, {})).status).toBe(422);
   expect((await admin.get(`/api/kitchen/recipes/${soup.id}/photo`)).bytes.equals(png)).toBe(true);
 
-  const other = await member(admin, 'partner');
+  const other = await kidMember(admin, 'partner');
   expect([(await other.get(`/api/kitchen/recipes/${soup.id}/photo`)).status, (await other.put(`/api/kitchen/recipes/${soup.id}/photo`, { data: png.toString('base64') })).status,
     (await other.delete(`/api/kitchen/recipes/${soup.id}/photo`)).status]).toEqual([404, 404, 404]);
   expect((await admin.get(`/api/kitchen/recipes/${soup.id}/photo`)).status).toBe(200);
@@ -986,7 +998,7 @@ it('a recipe says what it is cooked in, and the week flags a meal that needs mor
   const short = (await admin.get(`/api/kitchen/equipment?start=${MONDAY}&days=7`)).json;
   expect(short.map((s: { label: string; need: number; have: number | null; short: number }) => [s.label, s.need, s.have, s.short])).toEqual([['8x8 baking dish', 3, 2, 1], ['Wire rack', 1, null, 1]]);
   expect((await admin.get('/api/kitchen/equipment')).status).toBe(422);
-  const other = await member(admin, 'partner');
+  const other = await kidMember(admin, 'partner');
   expect((await other.get(`/api/kitchen/equipment?start=${MONDAY}`)).json).toEqual([]);
   expect((await other.post('/api/kitchen/recipes', { title: 'Theirs', equipment: [{ item_id: dish.id }] })).status).toBe(404);
 });
@@ -1001,9 +1013,12 @@ it("Don't forget names a few things quietly, and Later and Not now put one away 
   const lines = (await admin.get('/api/home/dont-forget')).json;
   expect(lines).toHaveLength(1);
   expect(lines[0]).toMatchObject({ text: expect.stringMatching(/^milk: use by /), to: '/pantry', job_id: null });
-  // Someone else in the house sees nothing of it, and cannot put it away.
+  // Another adult sees the same line (the pantry is the household's), and puts it away for herself only.
+  expect((await ana.get('/api/home/dont-forget')).json).toHaveLength(1);
+  expect((await ana.post(`/api/home/dont-forget/${lines[0].key}`, { action: 'later' })).status).toBe(200);
   expect((await ana.get('/api/home/dont-forget')).json).toEqual([]);
-  expect((await ana.post(`/api/home/dont-forget/${lines[0].key}`, { action: 'later' })).status).toBe(404);
+  expect((await admin.get('/api/home/dont-forget')).json).toHaveLength(1);
+  expect((await ana.post('/api/home/dont-forget/pantry-99999', { action: 'later' })).status).toBe(404);
   expect((await admin.post(`/api/home/dont-forget/${lines[0].key}`, { action: 'sometimes' })).status).toBe(400);
   const after = await admin.post(`/api/home/dont-forget/${lines[0].key}`, { action: 'notnow' });
   expect([after.status, after.json]).toEqual([200, []]);
@@ -1028,7 +1043,8 @@ it('the front page gathers today, and each person chooses what it shows', async 
   expect((await admin.put('/api/home/cards', {})).status).toBe(422);
   const other = await member(admin, 'partner');
   const theirs = (await other.get('/api/home', day)).json;
-  expect([theirs.cards.length, theirs.days[0].entries, theirs.projects]).toEqual([10, [], []]);
+  // The calendar and the week are the household's; the projects and the choice of cards are their own.
+  expect([theirs.cards.length, theirs.days[0].entries, theirs.projects]).toEqual([10, full.days[0].entries, []]);
   expect((await visitor().get('/api/home')).status).toBe(401);
 });
 
@@ -1249,11 +1265,15 @@ it('plans answer over the web, with their photos', async () => {
   expect((await admin.get('/api/plans')).json.map((p: { name: string }) => p.name)).toEqual(['Thanksgiving 2047', 'Thanksgiving']);
   expect((await admin.get('/api/calendar?start=2046-11-22&days=1')).json.map((e: { kind: string; link: string }) => [e.kind, e.link])).toEqual([['plan', `/plans/${id}`]]);
 
-  // Someone else in the house sees none of it, photos included.
+  // Another adult in the house sees the same plans, photos included; a plan made "just me" is only its maker's.
   expect((await admin.post('/api/users', { username: 'other', password: PASSWORD })).status).toBe(201);
   const other = visitor();
   await other.post('/api/auth/login', { username: 'other', password: PASSWORD });
-  expect([(await other.get('/api/plans')).json, (await other.get(`/api/plans/${id}`)).status, (await other.get(`/api/plans/photos/${kept.json.photos_list[0].id}`)).status]).toEqual([[], 404, 404]);
+  const secret = await admin.post('/api/plans', { name: 'Surprise trip', start_day: '2046-11-23', just_me: true });
+  expect([secret.status, secret.json.just_me]).toEqual([201, true]);
+  expect([(await other.get('/api/plans')).json.map((p: { name: string }) => p.name).sort(), (await other.get(`/api/plans/${id}`)).status, (await other.get(`/api/plans/photos/${kept.json.photos_list[0].id}`)).status,
+    (await other.get(`/api/plans/${secret.json.id}`)).status]).toEqual([['Thanksgiving', 'Thanksgiving 2047'], 200, 200, 404]);
+  expect((await admin.get('/api/plans')).json).toHaveLength(3);
   expect((await visitor().get(`/api/plans/photos/${kept.json.photos_list[0].id}`)).status).toBe(401);
 
   expect((await admin.delete(`/api/plans/${id}`)).status).toBe(204);
@@ -1279,12 +1299,13 @@ it('prices, the running total and coupons answer over the web, in whole cents', 
   expect((await admin.post(`/api/shopping/coupons/${coupon}/use`, { using: true })).json.totals).toMatchObject({ coupons_cents: 200, to_pay_cents: 699 });
   expect((await admin.post('/api/shopping/coupons', { label: 'Both', cents_off: 100, percent_off: 10 })).status).toBe(400);
 
-  // Someone else in the house sees none of it and can't touch it.
+  // Another adult in the house shares the same list, prices and coupons (and the money sign is their own choice).
   expect((await admin.post('/api/users', { username: 'other', password: PASSWORD })).status).toBe(201);
   const other = visitor();
   await other.post('/api/auth/login', { username: 'other', password: PASSWORD });
-  expect((await other.get('/api/shopping')).json).toMatchObject({ lines: [], coupons: [], currency: '$' });
-  expect([(await other.put(`/api/shopping/prices/${coffee}`, { cents: 1 })).status, (await other.post(`/api/shopping/coupons/${coupon}/use`, { using: false })).status]).toEqual([404, 404]);
+  const theirs = (await other.get('/api/shopping')).json;
+  expect([theirs.lines.length > 0, theirs.coupons.length > 0, theirs.currency]).toEqual([true, true, '$']);
+  expect((await other.put('/api/shopping/prices/9999', { cents: 1 })).status).toBe(404);
   expect((await visitor().get('/api/shopping')).status).toBe(401);
 
   // A scanned packet is taught once, then found; and prices are followed over time.
@@ -1292,10 +1313,10 @@ it('prices, the running total and coupons answer over the web, in whole cents', 
   const taught = (await admin.put('/api/shopping/scan', { code: '025500000276', grocery_id: coffee, product: 'Folgers 30 oz' })).json;
   expect([taught.ingredient.product, taught.line.id, taught.line.done]).toEqual(['Folgers 30 oz', coffee, true]);
   expect((await admin.put('/api/shopping/scan', { code: '025500000276' })).status).toBe(422);
-  expect((await other.get('/api/shopping/scan?code=025500000276')).json.ingredient).toBeNull();
+  expect((await other.get('/api/shopping/scan?code=025500000276')).json.ingredient).not.toBeNull(); // taught once for the whole house
   const trends = (await admin.get('/api/shopping/trends')).json;
   expect([trends.currency, trends.trends.map((t: { name: string; times: number }) => [t.name.toLowerCase(), t.times]), trends.spending[0].cents]).toEqual(['£', [['coffee', 1]], 899]);
-  expect((await other.get('/api/shopping/trends')).json.trends).toEqual([]);
+  expect((await other.get('/api/shopping/trends')).json.trends.map((t: { name: string }) => t.name.toLowerCase())).toEqual(['coffee']); // the household's prices
 
   // Shops are a list to choose from; a size typed with a price is kept with it.
   expect((await admin.get('/api/shopping/stores')).json.map((x: { name: string; prices: number }) => [x.name, x.prices])).toEqual([['Aldi', 1]]);
@@ -1305,7 +1326,7 @@ it('prices, the running total and coupons answer over the web, in whole cents', 
   expect((await admin.get('/api/shopping')).json).toMatchObject({ store: 'Aldi on Main St', stores: ['Aldi on Main St', 'Costco'] });
   expect((await admin.put(`/api/shopping/prices/${coffee}`, { cents: 899, size: '30 oz' })).json.lines[0].size).toBe('30 oz');
   expect((await admin.put(`/api/shopping/prices/${coffee}`, { cents: 899, size: 'a big one' })).status).toBe(400);
-  expect((await other.get('/api/shopping/stores')).json).toEqual([]);
+  expect((await other.get('/api/shopping/stores')).json.map((x: { name: string }) => x.name)).toEqual((await admin.get('/api/shopping/stores')).json.map((x: { name: string }) => x.name)); // the stores are the household's
 
   // Clearing the list keeps what things cost.
   await admin.post('/api/kitchen/grocery/clear-done');
@@ -1512,8 +1533,9 @@ it('download everything: a zip with a dated name that holds only your own, and a
   time = new Date('2046-03-05T12:00:00Z');
   const admin = await owner();
   const other = await member(admin, 'partner');
+  const kid = await kidMember(admin, 'kidx'); // a kid keeps their own recipes: they are never in an adult's download
   await admin.post('/api/kitchen/recipes/import', { text: 'Crème brûlée\n1 cup cream\nWarm the cream.' });
-  await other.post('/api/kitchen/recipes/import', { text: 'Partner pie\n1 apple\nBake it.' });
+  await kid.post('/api/kitchen/recipes/import', { text: 'Partner pie\n1 apple\nBake it.' });
   const kind = (await admin.post('/api/things/kinds', { name: 'Fabric' })).json.find((k: { name: string }) => k.name === 'Fabric');
   const thing = (await admin.post('/api/things/items', { kind_id: kind.id, name: 'Blue linen', quantity: 3 })).json;
   const photo = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 1, 2, 3]);
@@ -1535,15 +1557,15 @@ it('download everything: a zip with a dated name that holds only your own, and a
   const looked = (await other.post('/api/export/look', { files })).json;
   expect(looked.made_on).toBe('2046-03-05');
   expect(looked.kinds.find((k: { key: string }) => k.key === 'things')).toMatchObject({ found: 1, fresh: 1, already: 0, importable: true });
-  expect(looked.kinds.find((k: { key: string }) => k.key === 'recipes')).toMatchObject({ found: 1, fresh: 1 });
+  expect(looked.kinds.find((k: { key: string }) => k.key === 'recipes')).toMatchObject({ found: 1, fresh: 0, already: 1 }); // the household's recipes are already here
   expect((await other.get('/api/things/items')).json).toEqual([]);
   const brought = (await other.post('/api/export/bring-in', { files, kinds: ['things', 'recipes'] })).json;
-  expect(brought.kinds.map((k: { key: string; ok: boolean; fresh: number }) => [k.key, k.ok, k.fresh])).toEqual([['things', true, 1], ['recipes', true, 1]]);
+  expect(brought.kinds.map((k: { key: string; ok: boolean; fresh: number }) => [k.key, k.ok, k.fresh])).toEqual([['things', true, 1], ['recipes', true, 0]]);
   expect(brought.pending).toEqual([expect.objectContaining({ as: 'thing-photo' })]);
   const pictures = await other.post('/api/export/pictures', { pictures: [{ as: 'thing-photo', id: brought.pending[0].id, data: Buffer.from(mine.pictures.values().next().value!).toString('base64') }] });
   expect(pictures.json).toEqual({ kept: 1, left: 0 });
   expect((await other.get('/api/things/items')).json.map((i: { name: string; photo: boolean }) => [i.name, i.photo])).toEqual([['Blue linen', true]]);
-  expect((await other.get('/api/kitchen/recipes')).json.map((r: { title: string }) => r.title).sort()).toEqual(['Crème brûlée', 'Partner pie']);
+  expect((await other.get('/api/kitchen/recipes')).json.map((r: { title: string }) => r.title).sort()).toEqual(['Crème brûlée']);
   const again = (await other.post('/api/export/bring-in', { files, kinds: ['things', 'recipes'] })).json;
   expect(again.kinds.map((k: { fresh: number; already: number }) => [k.fresh, k.already])).toEqual([[0, 1], [0, 1]]);
   expect(again.pending).toEqual([]);
@@ -1747,8 +1769,8 @@ it('prep reminders are kept on a recipe and on a meal, and listed for the week a
   expect((await admin.delete(`/api/kitchen/plan/${meal.id}`)).status).toBe(204);
   expect((await admin.get('/api/prep/coming?meals_from=2046-03-05&days=7')).json).toEqual([]);
   expect((await admin.get(`/api/prep/recipes/${recipe.id}`)).json).toHaveLength(2);
-  // Nobody else can read or change them.
-  const other = await member(admin, 'partner');
+  // Nobody else can read or change them (a kid has a kitchen of their own).
+  const other = await kidMember(admin, 'partner');
   expect((await other.put(`/api/prep/recipes/${recipe.id}`, { steps: [] })).status).toBe(404);
   expect((await visitor().get('/api/prep/coming')).status).toBe(401);
 });

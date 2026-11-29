@@ -18,6 +18,7 @@ import { plans } from '../src/plans.ts';
 import { reminders } from '../src/reminders.ts';
 import { search } from '../src/search.ts';
 import { shopping } from '../src/shopping.ts';
+import { voice } from '../src/voice.ts';
 import { memoryDb } from './memoryDb.ts';
 
 let db: Db;
@@ -148,6 +149,9 @@ it('a just-me event is seen only by the one who made it, in every way a calendar
   const lines = async (who: number) => (await reminders(db, who, Object.assign(() => new Date(2046, 2, 6, 7, 0, 0), { today: () => DAY })).digest()).lines.map((l) => `${l.title} ${l.detail ?? ''}`).join('|');
   expect(await lines(bob)).not.toMatch(/Surprise|Secret/);
   expect(await lines(ana)).toMatch(/Surprise party planning at 10:00 am\. Leave by/);
+  // the voice and Siri answers
+  expect(await voice(db, bob, Object.assign(() => new Date(2046, 2, 6, 7, 0, 0), { today: () => DAY })).today()).not.toMatch(/Surprise|Secret/);
+  expect(await voice(db, ana, Object.assign(() => new Date(2046, 2, 6, 7, 0, 0), { today: () => DAY })).today()).toMatch(/Surprise party planning/);
   // the assistant's facts, when it is turned on, are the same
   for (const who of [ana, bob]) await assistant(db, who, clock).save({ enabled: true, url: 'http://localhost:11434/v1', model: 'small', areas: ['calendar', 'kitchen'] });
   expect(JSON.stringify(await assistant(db, bob, clock).facts())).not.toMatch(/Surprise|Secret/);
