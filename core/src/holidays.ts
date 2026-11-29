@@ -12,13 +12,15 @@
  * kept in (inventory.ts), tags and spending (tags.ts), photos (plan_photos), and the morning round
  * (reminders.ts). A holiday made from a birthday or anniversary already on the calendar keeps pointing at it.
  *
- * Gifts for a person who signs in to Life Is are never shown to them until the holiday has passed: a year is
- * only ever read by its owner, the spending a gift makes has no category (so no one a category is shared with
- * sees it), and what a person was given is only shown to them after the day (`given`).
+ * Holidays are the household's: every adult sees and changes the same holidays and years (household.ts), unless a year's
+ * plan is marked just for the one who made it. Gifts for a person who signs in to Life Is are never shown to them until
+ * the holiday has passed (the year's gift list leaves them out), the spending a gift makes has no category (so no one a
+ * category is shared with sees it), and what a person was given is only shown to them after the day (`given`).
  */
 import { atomic, type Db, type Queries } from './db.ts';
 import { calendarMonths, CALENDARS, checkedRule, columnsFromRule, dateFromYear, nextDate, RULE_COLUMN_NAMES, ruleFromColumns, ruleWords, thawDays, THAW_SOURCE, type CalendarName, type DateRule, type RuleColumns } from './holidayDates.ts';
 import { inventory } from './inventory.ts';
+import { seenWhere, sharing, within } from './household.ts';
 import { calendar } from './calendar.ts';
 import { PLAN_STARTS, partsChecked, plans as plansOf, type FoodKind, type Plan } from './plans.ts';
 import { clockWords, momentMinutes, prep, prepTime, tidyStep, whenWords, type Moment, type PrepStepInput } from './prep.ts';
@@ -154,22 +156,27 @@ export function holidays(db: Db, owner: number, clock: Clock = () => new Date())
   const now = () => stamp(clock());
   const today = () => todayOf(clock);
   const plans = () => plansOf(db, owner, clock);
+  // Whose rows this sign-in sees: every adult's, for an adult (household.ts). Set before each call.
+  let reach: number[] = [owner];
+  const mine = (column = 'owner_id') => within(column, reach);
+  /** Plans and events: the viewer's own, and the household's that are not just for someone else. */
+  const seen = (column = 'owner_id', justMe = 'just_me') => seenWhere(column, justMe, owner, reach);
 
   async function holidayRow(q: Queries, id: number): Promise<HolidayRow> {
-    const found = await q.get<HolidayRow>(`SELECT ${HOLIDAY_COLUMNS} FROM holidays WHERE id = ? AND owner_id = ?`, [id, owner]);
+    const found = await q.get<HolidayRow>(`SELECT ${HOLIDAY_COLUMNS} FROM holidays WHERE id = ? AND ${mine()}`, [id]);
     if (!found) throw new Problem(404, "That holiday isn't here anymore. It may have been deleted.");
     return found;
   }
   async function yearRow(q: Queries, planId: number): Promise<YearRow> {
     const found = await q.get<YearRow>(
-      `SELECT ${YEAR_COLUMNS.split(', ').map((c) => `y.${c}`).join(', ')} FROM holiday_years y JOIN plans p ON p.id = y.plan_id WHERE y.plan_id = ? AND p.owner_id = ?`, [planId, owner]);
+      `SELECT ${YEAR_COLUMNS.split(', ').map((c) => `y.${c}`).join(', ')} FROM holiday_years y JOIN plans p ON p.id = y.plan_id WHERE y.plan_id = ? AND ${seen('p.owner_id', 'p.just_me')}`, [planId]);
     if (!found) throw new Problem(404, "That holiday isn't here anymore. It may have been deleted.");
     return found;
   }
-  const planRow = async (q: Queries, planId: number): Promise<PlanRow> => (await q.get<PlanRow>('SELECT id, name, start_day, end_day FROM plans WHERE id = ? AND owner_id = ?', [planId, owner]))!;
+  const planRow = async (q: Queries, planId: number): Promise<PlanRow> => (await q.get<PlanRow>(`SELECT id, name, start_day, end_day FROM plans WHERE id = ? AND ${seen()}`, [planId]))!;
   async function yearsOf(q: Queries, holidayId: number): Promise<YearOf[]> {
     return q.all<YearOf>(
-      `SELECT y.plan_id, y.year, p.start_day AS day FROM holiday_years y JOIN plans p ON p.id = y.plan_id WHERE y.holiday_id = ? AND p.owner_id = ? ORDER BY y.year DESC`, [holidayId, owner]);
+      `SELECT y.plan_id, y.year, p.start_day AS day FROM holiday_years y JOIN plans p ON p.id = y.plan_id WHERE y.holiday_id = ? AND ${seen('p.owner_id', 'p.just_me')} ORDER BY y.year DESC`, [holidayId]);
   }
   const whenOf = (day: string, end: string): 'ahead' | 'now' | 'past' => (end < today() ? 'past' : day > today() ? 'ahead' : 'now');
 
@@ -214,7 +221,7 @@ export function holidays(db: Db, owner: number, clock: Clock = () => new Date())
   /** Makes the year whose day is `day`: from the latest one when there is one, else a fresh plan. */
   async function makeYear(h: HolidayRow, day: string): Promise<number> {
     const year = Number(day.slice(0, 4));
-    const have = await db.get<{ plan_id: number }>('SELECT y.plan_id FROM holiday_years y JOIN plans p ON p.id = y.plan_id WHERE y.holiday_id = ? AND y.year = ? AND p.owner_id = ?', [h.id, year, owner]);
+    const have = await db.get<{ plan_id: number }>(`SELECT y.plan_id FROM holiday_years y JOIN plans p ON p.id = y.plan_id WHERE y.holiday_id = ? AND y.year = ? AND ${seen('p.owner_id', 'p.just_me')}`, [h.id, year]);
     if (have) return have.plan_id;
     const name = `${h.name} ${year}`;
     const last = (await db.get<YearRow>(`SELECT ${YEAR_COLUMNS} FROM holiday_years WHERE holiday_id = ? AND year < ? ORDER BY year DESC LIMIT 1`, [h.id, year]));
@@ -236,11 +243,14 @@ export function holidays(db: Db, owner: number, clock: Clock = () => new Date())
   }
 
   async function giftsOf(planId: number, h: HolidayRow | null, year: number): Promise<Gift[]> {
+    // A gift for the person reading is left out until the plan's days are over: it stays a surprise from the other adults.
+    const over = (await db.get<{ end_day: string }>('SELECT end_day FROM plans WHERE id = ?', [planId]))?.end_day;
+    const surprise = over !== undefined && over >= today();
     const rows = await db.all<{ id: number; who: string; for_user: number | null; for_member: number | null; idea: string; status: GiftState; cents: number | null; note: string | null }>(
-      'SELECT id, who, for_user, for_member, idea, status, cents, note FROM holiday_gifts WHERE plan_id = ? ORDER BY sort_order, id', [planId]);
+      `SELECT id, who, for_user, for_member, idea, status, cents, note FROM holiday_gifts WHERE plan_id = ? ${surprise ? 'AND (for_user IS NULL OR for_user != ?)' : 'AND ? IS NOT NULL'} ORDER BY sort_order, id`, [planId, owner]);
     const earlier = h === null ? [] : await db.all<{ year: number; who: string; for_user: number | null; for_member: number | null; idea: string }>(
       `SELECT y.year, g.who, g.for_user, g.for_member, g.idea FROM holiday_gifts g JOIN holiday_years y ON y.plan_id = g.plan_id JOIN plans p ON p.id = g.plan_id
-       WHERE y.holiday_id = ? AND y.year < ? AND p.owner_id = ? AND g.status != 'idea' ORDER BY y.year DESC, g.id`, [h.id, year, owner]);
+       WHERE y.holiday_id = ? AND y.year < ? AND ${seen('p.owner_id', 'p.just_me')} AND g.status != 'idea' AND (g.for_user IS NULL OR g.for_user != ?) ORDER BY y.year DESC, g.id`, [h.id, year, owner]);
     return rows.map((g) => ({
       ...g,
       before: earlier.filter((e) => (g.for_user !== null && e.for_user === g.for_user) || (g.for_member !== null && e.for_member === g.for_member) || labelKey(e.who) === labelKey(g.who))
@@ -308,7 +318,7 @@ export function holidays(db: Db, owner: number, clock: Clock = () => new Date())
 
   /** The countdown of any plan with food: each step counted back from when it is served. */
   async function countdownOf(planId: number, day: string): Promise<Countdown> {
-    const plan = (await db.get<{ served_at: string | null; food_kind: FoodKind | null }>('SELECT served_at, food_kind FROM plans WHERE id = ? AND owner_id = ?', [planId, owner]))!;
+    const plan = (await db.get<{ served_at: string | null; food_kind: FoodKind | null }>(`SELECT served_at, food_kind FROM plans WHERE id = ? AND ${seen()}`, [planId]))!;
     const food_kind = plan.food_kind ?? 'meal';
     // What starts frozen: food lines first, then recipes on the plan, each with its own step.
     const frozen: { key: string; label: string; pounds: number; days: number }[] = [];
@@ -316,8 +326,8 @@ export function holidays(db: Db, owner: number, clock: Clock = () => new Date())
       frozen.push({ key: `f${f.id}`, label: f.label, pounds: f.thaw_pounds, days: thawDays(f.thaw_pounds) });
     }
     for (const r of await db.all<{ id: number; title: string; thaw_pounds: number }>(
-      `SELECT i.id, r.title, i.thaw_pounds FROM plan_items i JOIN recipes r ON r.id = i.ref_id AND r.owner_id = ?
-       WHERE i.plan_id = ? AND i.kind = 'recipe' AND i.thaw_pounds IS NOT NULL ORDER BY i.sort_order, i.id`, [owner, planId])) {
+      `SELECT i.id, r.title, i.thaw_pounds FROM plan_items i JOIN recipes r ON r.id = i.ref_id AND ${mine('r.owner_id')}
+       WHERE i.plan_id = ? AND i.kind = 'recipe' AND i.thaw_pounds IS NOT NULL ORDER BY i.sort_order, i.id`, [planId])) {
       frozen.push({ key: `t${r.id}`, label: r.title, pounds: r.thaw_pounds, days: thawDays(r.thaw_pounds) });
     }
     const thaw = frozen.map((f) => ({ label: f.label, pounds: f.pounds, days: f.days, source: THAW_SOURCE }));
@@ -341,10 +351,10 @@ export function holidays(db: Db, owner: number, clock: Clock = () => new Date())
         due: prepTime({ rule: s.rule ?? 'morning_of', at: s.at_time, hours: s.hours }, day, eat) });
     }
     for (const r of await db.all<{ ref_id: number; title: string; meal_plan_id: number | null; cook_minutes: number | null }>(
-      `SELECT i.ref_id, r.title, i.meal_plan_id, r.cook_minutes FROM plan_items i JOIN recipes r ON r.id = i.ref_id AND r.owner_id = ?
-       WHERE i.plan_id = ? AND i.kind = 'recipe' ORDER BY i.sort_order, i.id`, [owner, planId])) {
+      `SELECT i.ref_id, r.title, i.meal_plan_id, r.cook_minutes FROM plan_items i JOIN recipes r ON r.id = i.ref_id AND ${mine('r.owner_id')}
+       WHERE i.plan_id = ? AND i.kind = 'recipe' ORDER BY i.sort_order, i.id`, [planId])) {
       for (const s of await db.all<{ id: number; words: string; rule: PrepStepInput['rule']; at_time: string | null; hours: number | null }>(
-        'SELECT id, words, rule, at_time, hours FROM prep_steps WHERE owner_id = ? AND recipe_id = ? ORDER BY sort_order, id', [owner, r.ref_id])) {
+        `SELECT id, words, rule, at_time, hours FROM prep_steps WHERE ${mine()} AND recipe_id = ? ORDER BY sort_order, id`, [r.ref_id])) {
         const key = `r${r.ref_id}:${s.id}`;
         add({ key, source: 'recipe', step_id: null, what: r.title, detail: null, reminded_on_week: r.meal_plan_id !== null, done: ticked.has(key), words: s.words, due: prepTime(s, day, eat) });
       }
@@ -400,7 +410,7 @@ export function holidays(db: Db, owner: number, clock: Clock = () => new Date())
 
   /** The plan, checked to be this person's; any plan, holiday year or not. */
   async function ownPlan(q: Queries, planId: number): Promise<PlanRow> {
-    const found = await q.get<PlanRow>('SELECT id, name, start_day, end_day FROM plans WHERE id = ? AND owner_id = ?', [planId, owner]);
+    const found = await q.get<PlanRow>(`SELECT id, name, start_day, end_day FROM plans WHERE id = ? AND ${seen()}`, [planId]);
     if (!found) throw new Problem(404, "That plan isn't here anymore. It may have been deleted.");
     return found;
   }
@@ -455,7 +465,7 @@ export function holidays(db: Db, owner: number, clock: Clock = () => new Date())
       return { name: u.name, user_id: input.user_id, member_id: null };
     }
     if (input.member_id != null) {
-      const m = await db.get<{ name: string }>('SELECT name FROM household_members WHERE id = ? AND owner_id = ?', [input.member_id, owner]);
+      const m = await db.get<{ name: string }>('SELECT name FROM household_members WHERE id = ? AND (owner_id = ? OR shared = 1)', [input.member_id, owner]);
       if (!m) throw new Problem(404, "That person isn't in your household");
       return { name: m.name, user_id: null, member_id: input.member_id };
     }
@@ -463,7 +473,9 @@ export function holidays(db: Db, owner: number, clock: Clock = () => new Date())
   }
 
   const planOf = async (table: string, id: number): Promise<number> => {
-    const found = await db.get<{ plan_id: number }>(`SELECT t.plan_id FROM ${table} t JOIN plans p ON p.id = t.plan_id WHERE t.id = ? AND p.owner_id = ?`, [id, owner]);
+    // A gift for the person asking is not theirs to find, change or take away until the plan's days are over.
+    const surprise = table === 'holiday_gifts' ? ` AND (t.for_user IS NULL OR t.for_user != ${Math.trunc(owner)} OR p.end_day < '${today().replace(/[^0-9-]/g, '')}')` : '';
+    const found = await db.get<{ plan_id: number }>(`SELECT t.plan_id FROM ${table} t JOIN plans p ON p.id = t.plan_id WHERE t.id = ? AND ${seen('p.owner_id', 'p.just_me')}${surprise}`, [id]);
     if (!found) throw new Problem(404, "That plan isn't here anymore. It may have been deleted.");
     return found.plan_id;
   };
@@ -498,7 +510,7 @@ export function holidays(db: Db, owner: number, clock: Clock = () => new Date())
     await tx.run('UPDATE holiday_decor SET need = ?, need_done = 0 WHERE plan_id = ? AND spot = ? AND label = ?', [fix, next.plan_id, spot, label]);
   }
 
-  return {
+  const part = {
     /** Who and what a person can pick from: people in the household (with and without a sign-in) and the boxes. */
     /** Guests, cards, gifts and decorations of any plan; for a holiday's year, its whole year. */
     async gathering(planId: number): Promise<YearView | GatheringView> {
@@ -514,8 +526,8 @@ export function holidays(db: Db, owner: number, clock: Clock = () => new Date())
     async options(): Promise<{ members: { id: number; name: string }[]; users: { id: number; name: string }[]; boxes: { id: number; path: string }[]; dates: { id: number; title: string; day: string }[] }> {
       return {
         /** Birthdays, anniversaries and other yearly dates on the calendar that are not holidays yet. */
-        dates: await db.all('SELECT id, title, day FROM events WHERE owner_id = ? AND yearly = 1 AND id NOT IN (SELECT event_id FROM holidays WHERE event_id IS NOT NULL) ORDER BY SUBSTR(day, 6), title COLLATE NOCASE, id', [owner]),
-        members: await db.all('SELECT id, name FROM household_members WHERE owner_id = ? ORDER BY name COLLATE NOCASE, id', [owner]),
+        dates: await db.all(`SELECT id, title, day FROM events WHERE ${seen()} AND yearly = 1 AND id NOT IN (SELECT event_id FROM holidays WHERE event_id IS NOT NULL) ORDER BY SUBSTR(day, 6), title COLLATE NOCASE, id`),
+        members: await db.all('SELECT id, name FROM household_members WHERE (owner_id = ? OR shared = 1) ORDER BY name COLLATE NOCASE, id', [owner]),
         users: await db.all(`SELECT u.id, COALESCE(NULLIF(TRIM((SELECT s.value FROM user_settings s WHERE s.user_id = u.id AND s.key = 'display_name')), ''), u.username) AS name FROM users u WHERE u.id != ? ORDER BY name COLLATE NOCASE, u.id`, [owner]),
         boxes: (await inventory(db, owner, clock).listPlaces()).map((p) => ({ id: p.id, path: p.path })),
       };
@@ -523,7 +535,7 @@ export function holidays(db: Db, owner: number, clock: Clock = () => new Date())
 
     async list(): Promise<HolidaySummary[]> {
       const out: HolidaySummary[] = [];
-      for (const h of await db.all<HolidayRow>(`SELECT ${HOLIDAY_COLUMNS} FROM holidays WHERE owner_id = ? ORDER BY name COLLATE NOCASE, id`, [owner])) out.push(await summaryOf(h));
+      for (const h of await db.all<HolidayRow>(`SELECT ${HOLIDAY_COLUMNS} FROM holidays WHERE ${mine()} ORDER BY name COLLATE NOCASE, id`)) out.push(await summaryOf(h));
       return out;
     },
 
@@ -552,10 +564,10 @@ export function holidays(db: Db, owner: number, clock: Clock = () => new Date())
 
     /** Turn a birthday, anniversary or other yearly date on the calendar into a holiday: the same date every year, its age still shown. */
     async fromEvent(eventId: number): Promise<HolidaySummary> {
-      const e = await db.get<{ id: number; title: string; day: string; yearly: number }>('SELECT id, title, day, yearly FROM events WHERE id = ? AND owner_id = ?', [eventId, owner]);
+      const e = await db.get<{ id: number; title: string; day: string; yearly: number }>(`SELECT id, title, day, yearly FROM events WHERE id = ? AND ${seen()}`, [eventId]);
       if (!e) throw new Problem(404, "That event isn't here anymore. It may have been deleted.");
       if (e.yearly !== 1) throw new Problem(400, 'Only a date that comes every year can become a holiday');
-      if (await db.get('SELECT 1 AS x FROM holidays WHERE owner_id = ? AND event_id = ?', [owner, eventId])) throw new Problem(409, 'That date is already a holiday');
+      if (await db.get(`SELECT 1 AS x FROM holidays WHERE ${mine()} AND event_id = ?`, [eventId])) throw new Problem(409, 'That date is already a holiday');
       return this.create({ name: e.title, rule: { kind: 'fixed', month: Number(e.day.slice(5, 7)), day: Number(e.day.slice(8, 10)) }, event_id: eventId, first_year: Number(e.day.slice(0, 4)) });
     },
 
@@ -564,11 +576,11 @@ export function holidays(db: Db, owner: number, clock: Clock = () => new Date())
      * nothing saved. When the date has already become a yearly plan, `plan_id` is that plan's latest year.
      */
     async dateDraft(eventId: number): Promise<DateDraft> {
-      const e = await db.get<{ id: number; title: string; day: string; yearly: number; note: string | null }>('SELECT id, title, day, yearly, note FROM events WHERE id = ? AND owner_id = ?', [eventId, owner]);
+      const e = await db.get<{ id: number; title: string; day: string; yearly: number; note: string | null }>(`SELECT id, title, day, yearly, note FROM events WHERE id = ? AND ${seen()}`, [eventId]);
       if (!e) throw new Problem(404, "That date isn't here anymore. It may have been deleted.");
       if (e.yearly !== 1) throw new Problem(400, 'Only a date that comes every year can be planned this way');
       const next = (await calendar(db, owner, clock).yearly(today(), 366)).find((d) => d.id === eventId);
-      const h = await db.get<{ id: number }>('SELECT id FROM holidays WHERE owner_id = ? AND event_id = ?', [owner, eventId]);
+      const h = await db.get<{ id: number }>(`SELECT id FROM holidays WHERE ${mine()} AND event_id = ?`, [eventId]);
       const latest = h ? (await yearsOf(db, h.id))[0] : undefined;
       return { event_id: e.id, name: e.title, day: next?.day ?? e.day, years: next && next.years > 0 ? next.years : null, note: e.note, plan_id: latest?.plan_id ?? null };
     },
@@ -586,7 +598,7 @@ export function holidays(db: Db, owner: number, clock: Clock = () => new Date())
       const task = clean(input.task, 300);
       if (task && !parts.includes('tasks')) parts.push('tasks');
       if (draft.plan_id === null) await this.fromEvent(eventId);
-      const h = (await db.get<{ id: number }>('SELECT id FROM holidays WHERE owner_id = ? AND event_id = ?', [owner, eventId]))!;
+      const h = (await db.get<{ id: number }>(`SELECT id FROM holidays WHERE ${mine()} AND event_id = ?`, [eventId]))!;
       const planId = draft.plan_id ?? (await yearsOf(db, h.id))[0]!.plan_id;
       if (parts.length > 0 || draft.plan_id === null) await plans().setParts(planId, parts);
       if (task) await plans().addItem(planId, { kind: 'task', label: task });
@@ -623,20 +635,20 @@ export function holidays(db: Db, owner: number, clock: Clock = () => new Date())
       if (!name) throw new Problem(400, 'Give the holiday a name');
       let rule = input.rule ? checkedRule(input.rule) : ruleOf(h);
       if (rule.kind !== 'manual' && rule.every && rule.from === undefined) {
-        const earliest = await db.get<{ year: number | null }>('SELECT MIN(y.year) AS year FROM holiday_years y JOIN plans p ON p.id = y.plan_id WHERE y.holiday_id = ? AND p.owner_id = ?', [id, owner]);
+        const earliest = await db.get<{ year: number | null }>(`SELECT MIN(y.year) AS year FROM holiday_years y JOIN plans p ON p.id = y.plan_id WHERE y.holiday_id = ? AND ${seen('p.owner_id', 'p.just_me')}`, [id]);
         rule = countedFrom(rule, earliest?.year ?? Number(today().slice(0, 4)));
       }
       const lead = input.lead_weeks ?? h.lead_weeks;
       if (!Number.isInteger(lead) || lead < 1 || lead > 26) throw new Problem(400, 'Start planning 1 to 26 weeks ahead');
-      await db.run(`UPDATE holidays SET name = ?, ${RULE_COLUMN_NAMES.split(', ').map((c) => `${c} = ?`).join(', ')}, lead_weeks = ?, updated_at = ? WHERE id = ? AND owner_id = ?`,
-        [name, ...columnsFromRule(rule), lead, now(), id, owner]);
+      await db.run(`UPDATE holidays SET name = ?, ${RULE_COLUMN_NAMES.split(', ').map((c) => `${c} = ?`).join(', ')}, lead_weeks = ?, updated_at = ? WHERE id = ? AND ${mine()}`,
+        [name, ...columnsFromRule(rule), lead, now(), id]);
       return this.get(id);
     },
 
     /** Stop keeping a holiday. Its years stay as plans, to look back on. */
     async remove(id: number): Promise<void> {
       await holidayRow(db, id);
-      await db.run('DELETE FROM holidays WHERE id = ? AND owner_id = ?', [id, owner]);
+      await db.run(`DELETE FROM holidays WHERE id = ? AND ${mine()}`, [id]);
     },
 
     /**
@@ -851,7 +863,7 @@ export function holidays(db: Db, owner: number, clock: Clock = () => new Date())
     /** What Home says: each holiday that has something to say now. */
     async cards(): Promise<HolidayCard[]> {
       const out: HolidayCard[] = [];
-      for (const h of await db.all<HolidayRow>(`SELECT ${HOLIDAY_COLUMNS} FROM holidays WHERE owner_id = ? ORDER BY id`, [owner])) {
+      for (const h of await db.all<HolidayRow>(`SELECT ${HOLIDAY_COLUMNS} FROM holidays WHERE ${mine()} ORDER BY id`)) {
         const years = await yearsOf(db, h.id);
         const s = await standing(h, years);
         if (s.stage === 'quiet') continue;
@@ -869,7 +881,7 @@ export function holidays(db: Db, owner: number, clock: Clock = () => new Date())
       const out: { title: string; detail: string; link: string; urgent: boolean }[] = [];
       for (const r of await db.all<{ holiday_id: number; name: string; lead_weeks: number; plan_id: number; start_day: string; put_up_on: string | null; take_down_on: string | null }>(
         `SELECT h.id AS holiday_id, h.name, h.lead_weeks, y.plan_id, p.start_day, y.put_up_on, y.take_down_on FROM holiday_years y JOIN holidays h ON h.id = y.holiday_id JOIN plans p ON p.id = y.plan_id
-         WHERE h.owner_id = ? AND p.start_day >= ? AND p.start_day <= ? ORDER BY p.start_day`, [owner, addDays(day, -30), addDays(day, 26 * 7 + 1)])) {
+         WHERE ${mine('h.owner_id')} AND ${seen('p.owner_id', 'p.just_me')} AND p.start_day >= ? AND p.start_day <= ? ORDER BY p.start_day`, [addDays(day, -30), addDays(day, 26 * 7 + 1)])) {
         const link = `/plans/${r.plan_id}`;
         if (addDays(r.start_day, -r.lead_weeks * 7) === day) out.push({ title: `Time to start planning ${r.name}`, detail: `${r.lead_weeks} weeks to go`, link, urgent: false });
         const left = async (col: 'put_up' | 'taken_down') => (await db.get<{ n: number }>(`SELECT COUNT(*) AS n FROM holiday_decor WHERE plan_id = ? AND ${col} = 0`, [r.plan_id]))!.n;
@@ -889,7 +901,7 @@ export function holidays(db: Db, owner: number, clock: Clock = () => new Date())
       for (const r of await db.all<{ plan_id: number; day: string; name: string }>(
         `SELECT p.id AS plan_id, p.start_day AS day, COALESCE(h.name, p.name) AS name FROM plans p
          LEFT JOIN holiday_years y ON y.plan_id = p.id LEFT JOIN holidays h ON h.id = y.holiday_id
-         WHERE p.owner_id = ? AND p.served_at IS NOT NULL AND p.start_day >= ? AND p.start_day <= ? ORDER BY p.start_day, p.id`, [owner, from, addDays(to, 70)])) {
+         WHERE ${seen('p.owner_id', 'p.just_me')} AND p.served_at IS NOT NULL AND p.start_day >= ? AND p.start_day <= ? ORDER BY p.start_day, p.id`, [from, addDays(to, 70)])) {
         const c = await countdownOf(r.plan_id, r.day);
         for (const s of c.steps) {
           if (s.done || s.reminded_on_week || s.due_day < from || s.due_day > to) continue;
@@ -899,6 +911,8 @@ export function holidays(db: Db, owner: number, clock: Clock = () => new Date())
       return out;
     },
   };
+  // `calendars` answers at once, with nothing to look up.
+  return sharing(db, owner, (ids) => { reach = ids; }, part, ['calendars']);
 }
 
 export type Holidays = ReturnType<typeof holidays>;

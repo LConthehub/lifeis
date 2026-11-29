@@ -58,6 +58,7 @@ await page.screenshot({ path: `${shots}/things-kept-thing.png`, fullPage: true }
 // Its sticker carries the number.
 await page.goto(`${base}/things/stickers?ids=${ids.tv}`); await page.waitForTimeout(1500);
 check('the sticker prints the asset number', (await page.locator('[data-asset]').first().innerText()) === '000-001');
+await page.screenshot({ path: `${shots}/branded-codes-stickers-375.png`, fullPage: true });
 
 // The report can be narrowed to the insured things.
 await page.goto(`${base}/things/report`); await page.waitForTimeout(1500);

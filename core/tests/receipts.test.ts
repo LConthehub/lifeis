@@ -16,7 +16,8 @@ let k: Kitchen;
 let shop: ShoppingOf;
 let day = '2046-03-05';
 const clock = Object.assign(() => new Date(Date.UTC(2046, 2, 5, 17, 0, 0)), { today: () => day });
-const person = async (name: string) => (await db.run("INSERT INTO users (username, password_hash, created_at) VALUES (?, 'x', 'now')", [name])).lastId;
+/** A kid's own sign-in keeps its own records apart (adults share the kitchen and calendar), so the tests that need "another person" use one. */
+const person = async (name: string, kind: 'adult' | 'kid' = 'adult') => (await db.run("INSERT INTO users (username, password_hash, kind, created_at) VALUES (?, 'x', ?, 'now')", [name, kind])).lastId;
 // The smallest thing that is a JPEG to the reader of picture types.
 const JPEG = new Uint8Array([0xff, 0xd8, 0xff, 0xe0, 0, 0x10, 0x4a, 0x46, 0x49, 0x46, 0, 1, 1, 0, 0, 1, 0, 1, 0, 0, 0xff, 0xd9]);
 
@@ -165,7 +166,7 @@ it('the download carries the savings, the window, the book and the receipt photo
   expect(zip.files['coupons.csv']).toMatch(/Rice[^\n]*yes/);
   expect([...zip.pictures.keys()].some((n) => n.startsWith('pictures/receipts/'))).toBe(true);
   // And brought into another person's Life Is, they come back as they were.
-  const bob = await person('bob');
+  const bob = await person('bob', 'kid');
   await bringInDownload(db, bob, zip.files, ['stores', 'prices', 'coupons'], clock);
   expect(await db.all('SELECT adjust_days FROM stores WHERE owner_id = ?', [bob])).toEqual([{ adjust_days: 30 }]);
   expect(await db.all('SELECT cents, saved_cents FROM prices WHERE owner_id = ?', [bob])).toEqual([{ cents: 1499, saved_cents: 400 }]);

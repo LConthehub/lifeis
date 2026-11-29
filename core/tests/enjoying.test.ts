@@ -18,8 +18,9 @@ let dates: Calendar;
 const clock = () => new Date(2046, 2, 5, 10, 0, 0);
 const MONDAY = '2046-03-05';
 
-async function person(name: string): Promise<number> {
-  return (await db.run("INSERT INTO users (username, password_hash, created_at) VALUES (?, 'x', 'now')", [name])).lastId;
+/** A kid's own sign-in keeps its own records apart (adults share the kitchen and calendar), so the tests that need "another person" use one. */
+async function person(name: string, kind: 'adult' | 'kid' = 'adult'): Promise<number> {
+  return (await db.run("INSERT INTO users (username, password_hash, kind, created_at) VALUES (?, 'x', ?, 'now')", [name, kind])).lastId;
 }
 
 beforeEach(async () => {
@@ -169,11 +170,11 @@ it('the calendar gathers each section\'s days, and links back to where they live
   await expect(dates.between(MONDAY, 100)).rejects.toEqual(problem(400));
 });
 
-it('each person has their own collection and calendar', async () => {
+it('each person has their own collection, and a kid has a calendar of their own too (adults share one)', async () => {
   const alien = await shelf.create({ type: 'film', title: 'Alien' }, { format: 'VHS' });
   const seen = await shelf.log(alien.id, { day: MONDAY });
   const dentist = await dates.createEvent({ title: 'Dentist', day: MONDAY });
-  const other = await person('other');
+  const other = await person('other', 'kid');
   const theirs = media(db, other, clock);
   const theirDates = calendar(db, other, clock);
   expect([await theirs.list(), await theirDates.between(MONDAY, 7)]).toEqual([[], []]);

@@ -13,6 +13,8 @@ const eventFrom = (body: Body) => ({
   title: read.text(body, 'title'), day: read.text(body, 'day'), end_day: read.maybeText(body, 'end_day'),
   time: read.maybeText(body, 'time'), note: read.maybeText(body, 'note'), yearly: read.yesNo(body, 'yearly', false),
   travel_minutes: read.maybeWhole(body, 'travel_minutes'),
+  // Left out: shared with the household (a new one) or as it was (a change).
+  ...(Object.hasOwn(body, 'just_me') ? { just_me: read.yesNo(body, 'just_me', false) } : {}),
 });
 
 /** A whole number that has to be there. */

@@ -22,6 +22,7 @@ import { splits } from '../src/splits.ts';
 import { projects } from '../src/projects.ts';
 import { tags as tagsOf } from '../src/tags.ts';
 import { upkeep } from '../src/upkeep.ts';
+import { signins } from '../src/signins.ts';
 import { memoryDb } from './memoryDb.ts';
 
 let db: Db;
@@ -31,8 +32,9 @@ const problem = (status: number) => expect.objectContaining({ name: 'Problem', s
 const PNG = Uint8Array.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 1, 2, 3, 4, 5, 6, 7, 8]);
 const PDF = Uint8Array.from([0x25, 0x50, 0x44, 0x46, 0x2d, 0x31, 0x2e, 0x34, 9, 9, 9]);
 
-async function person(name: string): Promise<number> {
-  return (await db.run("INSERT INTO users (username, password_hash, created_at) VALUES (?, 'x', 'now')", [name])).lastId;
+/** A kid's own sign-in keeps its own records apart (adults share the kitchen and calendar), so the tests that need "another person" use one. */
+async function person(name: string, kind: 'adult' | 'kid' = 'adult'): Promise<number> {
+  return (await db.run("INSERT INTO users (username, password_hash, kind, created_at) VALUES (?, 'x', ?, 'now')", [name, kind])).lastId;
 }
 
 /** Some of every kind of record, made with the real functions. */
@@ -136,7 +138,7 @@ beforeEach(async () => {
   expect(await migrate(db)).toBe(LATEST);
   time = new Date(2046, 2, 5, 10, 0, 0);
   ana = await person('ana');
-  bob = await person('bob');
+  bob = await person('bob', 'kid');
 });
 
 it('spreadsheets are quoted, begin with a byte-order mark, end lines with CRLF, and defuse formulas the way the home inventory does', async () => {
@@ -224,6 +226,7 @@ it('holds every kind of record for a person with some of each, in plain headings
 it("never holds another person's data, and shared spending only as your own entries", async () => {
   await fill(ana);
   await fill(bob, ' (Bob)');
+  await keepPrivate();
   const theirs = await money(db, bob, clock).addCategory({ name: 'Bob and Ana trip', monthly_cents: 9999, shared_with: [ana] });
   await money(db, bob, clock).addEntry({ label: 'Bob paid the hotel', cents: 77700, day: '2046-03-04', category_id: theirs.id });
   await money(db, ana, clock).addEntry({ label: 'Ana paid for gas', cents: 4000, day: '2046-03-04', category_id: theirs.id });
@@ -341,6 +344,9 @@ async function shape(owner: number) {
   };
 }
 
+/** Children and pets are the whole household's. These walk-throughs move one person's records into a stranger's, so they make them private first (a private one is brought in as the other person's own). */
+const keepPrivate = async () => { await db.run('UPDATE pets SET shared = 0'); await db.run('UPDATE household_members SET shared = 0'); };
+
 /** What the page does: reads the zip, sends the spreadsheets, then the pictures a few at a time. */
 async function bringIn(owner: number, zipBytes: Uint8Array, chosen: string[]) {
   const { files, pictures } = await splitDownload(zipBytes);
@@ -352,6 +358,7 @@ async function bringIn(owner: number, zipBytes: Uint8Array, chosen: string[]) {
 
 it('brings what went out into a fresh person, kind by kind, and a second time adds nothing', async () => {
   await fill(ana);
+  await keepPrivate();
   const zip = (await exportEverything(db, ana, clock)).bytes;
   const importable = KINDS.filter((k) => k.importable).map((k) => k.key);
   const first = await bringIn(bob, zip, importable);
@@ -441,6 +448,7 @@ it('only the chosen kinds come in, and nothing already kept is changed or remove
 
 it('a kind that fails is undone alone and said so, the others stand; a link that cannot be rebuilt comes in without it', async () => {
   await fill(ana);
+  await keepPrivate();
   const { files } = await splitDownload((await exportEverything(db, ana, clock)).bytes);
   // Meals pointing at a recipe that is not here come in as plain meals; a pet that is not here leaves its care out.
   const lonely = { 'meal-plan.csv': files['meal-plan.csv']!, 'upkeep.csv': files['upkeep.csv']!, 'README.txt': files['README.txt']! };
@@ -487,6 +495,29 @@ it('an older download without the newer files still comes in, those parts simply
   expect((await db.get<{ n: number }>('SELECT COUNT(*) AS n FROM project_items l JOIN projects p ON p.id = l.project_id WHERE p.owner_id = ?', [bob]))!.n).toBe(0);
 });
 
+it('the kid and helper sign-ins are in the download with no password, and a download from before them still comes in', async () => {
+  await fill(ana);
+  const child = (await upkeep(db, ana, clock).addMember('Charlie')).find((m) => m.name === 'Charlie')!;
+  const made = signins(db, ana, clock);
+  const kidId = await made.add({ kind: 'kid', username: 'charlie', hash: 'SECRET-HASH-1', child: child.id });
+  await made.setOutside(kidId, ['books']);
+  const helper = await made.add({ kind: 'helper', username: 'loretta', hash: 'SECRET-HASH-2', name: 'Loretta', ends_on: '2046-04-01' });
+  await made.shareParts(helper, ['kitchen/grocery']);
+  const { files } = await splitDownload((await exportEverything(db, ana, clock)).bytes);
+  const ben = await person('ben'); // a grown-up joining this house: the kid sign-in of the test is not in the way
+  const text = files['sign-ins.csv']!;
+  expect(text).toContain('charlie,Kid,Charlie,,,books,ana'); // the outside look-up an adult turned on for the kid goes out too
+  expect(text).toContain('loretta,Helper,,2046-04-01,kitchen/grocery,,ana');
+  expect(Object.values(files).join('\n')).not.toContain('SECRET-HASH');
+  expect(files['README.txt']).toContain('sign-ins.csv');
+  expect((await lookAtDownload(db, ben, files, clock)).kinds.find((k) => k.key === 'signins')).toMatchObject({ importable: false, found: 3 }); // charlie, loretta, and bob's own kid sign-in
+  // A download made before kinds of sign-in has no such file, and still comes in whole.
+  delete files['sign-ins.csv'];
+  const done = await bringInDownload(db, ben, files, KINDS.filter((k) => k.importable).map((k) => k.key), clock);
+  for (const kind of done.kinds) expect(kind.ok, `${kind.key}: ${kind.problem}`).toBe(true);
+  expect(await db.get("SELECT 1 AS n FROM users WHERE id = ? AND kind != 'adult'", [ben])).toBeUndefined();
+});
+
 it('twins that cannot be told apart are tagged one for one, and a tag on something that is not here comes in as the tag alone', async () => {
   const spend = money(db, ana, clock);
   const one = await spend.addEntry({ label: 'Coffee', cents: 300, day: '2046-03-01' });
@@ -498,7 +529,7 @@ it('twins that cannot be told apart are tagged one for one, and a tag on somethi
   expect(done.kinds.find((k) => k.key === 'tags')).toMatchObject({ ok: true, found: 1, fresh: 1, unlinked: 0 });
   expect((await db.get<{ n: number }>("SELECT COUNT(*) AS n FROM tag_links l JOIN tags t ON t.id = l.tag_id WHERE t.owner_id = ? AND l.kind = 'spending'", [bob]))!.n).toBe(1);
   // Without the spending, the tag still comes in, and the link is counted as one that could not be rebuilt.
-  const carol = await person('carol');
+  const carol = await person('carol', 'kid');
   const alone = await bringInDownload(db, carol, files, ['tags'], clock);
   expect(alone.kinds.find((k) => k.key === 'tags')).toMatchObject({ ok: true, found: 1, fresh: 1, unlinked: 1 });
   expect(await db.get('SELECT 1 AS n FROM tags WHERE owner_id = ? AND name = ?', [carol, 'Treats'])).toBeDefined();
@@ -564,7 +595,7 @@ it('the newer ways a yearly plan finds its day, and coming back every few years,
   const { files } = await splitDownload(zip);
   const key = Object.keys(files).find((k) => k.toLowerCase().endsWith('holidays.csv'))!;
   const older = { ...files, [key]: 'Holiday,How it finds its day,Month,Day of the month,Weekday (0 is Sunday),"Which one (1 to 4, or -1 for the last)",Start planning (weeks ahead),First year of the date\nSeed swap,weekday,5,,6,2,6,\nChili cook-off,fixed,6,12,,,6,\n' };
-  const dana = (await db.run("INSERT INTO users (username, password_hash, created_at) VALUES ('dana', 'x', 'now')")).lastId;
+  const dana = (await db.run("INSERT INTO users (username, password_hash, kind, created_at) VALUES ('dana', 'x', 'kid', 'now')")).lastId;
   const old = await bringInDownload(db, dana, older, ['holidays'], clock);
   expect(old.kinds.find((k) => k.key === 'holidays')).toMatchObject({ ok: true, found: 2, fresh: 2 });
   expect((await holidays(db, dana, clock).list()).map((h) => [h.name, h.rule_words])).toEqual([['Chili cook-off', 'June 12'], ['Seed swap', 'Second Saturday of May']]);
@@ -691,7 +722,7 @@ it('a plain plan keeps its seasons, harvest and after-the-trip lines through a d
   // A trip's year can have guests too: they still come back with the plan.
   await holidays(db, ana, clock).addPerson(trip.years[0]!.plan_id, 'guest', { name: 'The neighbors' });
   const zip2 = (await exportEverything(db, ana, clock)).bytes;
-  const carol = await person('carol');
+  const carol = await person('carol', 'kid');
   await bringIn(carol, zip2, ['things', 'plans', 'trips']);
   expect(await db.get("SELECT COUNT(*) AS n FROM holiday_people h JOIN plans p ON p.id = h.plan_id WHERE p.owner_id = ? AND h.name = 'The neighbors'", [carol])).toEqual({ n: 1 });
   expect(await db.get("SELECT COUNT(*) AS n FROM outdoor_seasons s JOIN plans p ON p.id = s.plan_id WHERE p.owner_id = ? AND s.label = 'Walleye opener'", [carol])).toEqual({ n: 1 });
@@ -784,7 +815,7 @@ it('a holiday year keeps its checked-off thawing, cooking and recipe steps throu
   expect(there.map((s) => [s.source, s.words, s.done]).sort()).toEqual(here.map((s) => [s.source, s.words, s.done]).sort());
   expect(there.filter((s) => s.done)).toHaveLength(3);
   // A download from before the check marks were kept still comes in, with nothing checked.
-  const cy = await person('cy');
+  const cy = await person('cy', 'kid');
   delete files['plan-checks.csv'];
   const old = await bringInDownload(db, cy, files, ['recipes', 'plans', 'holidays'], clock);
   for (const kind of old.kinds) expect(kind.ok, `${kind.key}: ${kind.problem}`).toBe(true);
@@ -805,7 +836,7 @@ it('who may see a private thing and a spending category comes back, for the peop
   const zip = (await exportEverything(db, ana, clock)).bytes;
   const { files } = await splitDownload(zip);
   expect(files['things.csv']).toContain('Shared with');
-  const cy = await person('cy');
+  const cy = await person('cy', 'kid');
   const done = await bringIn(cy, zip, ['things', 'money']);
   for (const kind of done.kinds) expect(kind.ok, `${kind.key}: ${kind.problem}`).toBe(true);
   const sharedItems = await db.all<{ name: string; who: string }>('SELECT i.name, u.username AS who FROM item_shares s JOIN items i ON i.id = s.item_id JOIN users u ON u.id = s.user_id WHERE i.owner_id = ?', [cy]);
@@ -813,7 +844,7 @@ it('who may see a private thing and a spending category comes back, for the peop
   const sharedCategories = await db.all<{ name: string; who: string }>('SELECT c.name, u.username AS who FROM money_shares s JOIN money_categories c ON c.id = s.category_id JOIN users u ON u.id = s.user_id WHERE c.owner_id = ?', [cy]);
   expect(sharedCategories).toEqual([{ name: 'Food', who: 'bob' }]);
   // A name this Life Is does not know is left out, never turned into everyone.
-  const lone = await person('dee');
+  const lone = await person('dee', 'kid');
   const away = await bringInDownload(db, lone, { ...files, 'things.csv': files['things.csv']!.replace(/bob/g, 'zed'), 'money-categories.csv': files['money-categories.csv']!.replace(/bob/g, 'zed') }, ['things', 'money'], clock);
   for (const kind of away.kinds) expect(kind.ok, `${kind.key}: ${kind.problem}`).toBe(true);
   expect(await db.all('SELECT 1 FROM item_shares s JOIN items i ON i.id = s.item_id WHERE i.owner_id = ?', [lone])).toEqual([]);
@@ -857,7 +888,7 @@ it('splits and savings pots go out and come back: people by sign-in name, typed 
   expect(again.kinds.find((k) => k.key === 'pots')).toMatchObject({ found: 2, fresh: 0, already: 2 });
   // A download made before splits and pots existed still comes back, with nothing for them.
   const older = Object.fromEntries(Object.entries(files).filter(([k]) => !/splits\.csv$|money-pots\.csv$/.test(k)));
-  const eve = await person('eve');
+  const eve = await person('eve', 'kid');
   const old = await bringInDownload(db, eve, older, ['splits', 'pots', 'money'], clock);
   for (const kind of old.kinds) expect(kind.ok, `${kind.key}: ${kind.problem}`).toBe(true);
   expect((await splits(db, eve, clock).list()).splits).toEqual([]);

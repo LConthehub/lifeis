@@ -30,7 +30,7 @@ async function fill(db) {
   } finally { await db.run('PRAGMA foreign_keys = ON'); }
   const now = new Date().toISOString().slice(0, 19) + '+00:00';
   // No password is kept: 'none' can never match one.
-  const me = await db.run("INSERT INTO users (username, password_hash, is_admin, created_at) VALUES ('demo', 'none', 1, ?)", [now]);
+  const me = await db.run("INSERT INTO users (username, password_hash, is_admin, in_charge, created_at) VALUES ('demo', 'none', 1, 1, ?)", [now]);
   await fillHousehold(db, me.lastId, todayHere(), async () => 'none');
 }
 

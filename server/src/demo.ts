@@ -47,8 +47,8 @@ export async function resetDemo(db: Db, demo: Demo, options: { today?: string } 
     await db.run('PRAGMA foreign_keys = ON');
   }
   const now = clockOn(today)().toISOString();
-  await db.run('INSERT INTO users (username, password_hash, is_admin, created_at) VALUES (?, ?, 1, ?)', ['demo-admin', await auth.hashPassword(randomBytes(24).toString('base64url')), now]);
-  const made = await db.run('INSERT INTO users (username, password_hash, is_admin, created_at) VALUES (?, ?, 0, ?)', [demo.username, await auth.hashPassword(demo.password), now]);
+  await db.run('INSERT INTO users (username, password_hash, is_admin, in_charge, created_at) VALUES (?, ?, 1, 1, ?)', ['demo-admin', await auth.hashPassword(randomBytes(24).toString('base64url')), now]);
+  const made = await db.run('INSERT INTO users (username, password_hash, is_admin, in_charge, created_at) VALUES (?, ?, 0, 1, ?)', [demo.username, await auth.hashPassword(demo.password), now]);
   // Thousands of small writes: waiting for the disk after each one would take a minute, so the wait is off while it is filled and back on after.
   const waited = (await db.get<{ synchronous: number }>('PRAGMA synchronous'))?.synchronous ?? 2;
   await db.run('PRAGMA synchronous = OFF');

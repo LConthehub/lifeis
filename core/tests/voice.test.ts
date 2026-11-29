@@ -14,7 +14,8 @@ const clock = Object.assign(() => new Date(2046, 2, 6, 10, 0, 0), { today: () =>
 let db: Db;
 let owner: number;
 let k: Kitchen;
-const person = async (name: string) => (await db.run("INSERT INTO users (username, password_hash, created_at) VALUES (?, 'x', 'now')", [name])).lastId;
+/** A kid's own sign-in keeps its own records apart (adults share the kitchen and calendar), so the tests that need "another person" use one. */
+const person = async (name: string, kind: 'adult' | 'kid' = 'adult') => (await db.run("INSERT INTO users (username, password_hash, kind, created_at) VALUES (?, 'x', ?, 'now')", [name, kind])).lastId;
 
 beforeEach(async () => {
   db = memoryDb();
@@ -46,7 +47,7 @@ it('adds groceries and says how many, matching what is already on the list by na
   expect((await k.listGrocery()).map((g) => g.label).sort()).toContain('pie crust');
   // The same again: nothing is added twice, and it says so.
   expect(await say.addGroceries('Milk and bananas')).toBe("Added 1. One was already there. That's 16 on the list.");
-  expect(await say.addGroceries('milk')).toBe("That was already on the list. That's 16 things on the list.");
+  expect(await say.addGroceries('milk')).toBe("That was already on the list. That's 16 items on the list.");
   expect(await say.addGroceries('   ')).toBe("Nothing to add was heard.");
 });
 
@@ -55,15 +56,15 @@ it('says what is left to buy, shortened, and for one store', async () => {
   expect(await say.whatToBuy()).toBe('Nothing on the list.');
   await say.addGroceries('milk, eggs, pie crust, a, b, c');
   const first = await say.whatToBuy();
-  expect(first).toMatch(/^6 things\. [A-Za-z ]+, [A-Za-z ]+, [A-Za-z ]+, and 3 more\.$/);
+  expect(first).toMatch(/^6 items\. [A-Za-z ]+, [A-Za-z ]+, [A-Za-z ]+, and 3 more\.$/);
   // One ticked off is not left to buy.
   const milk = (await k.listGrocery()).find((g) => g.label === 'milk')!;
   await k.tickGrocery(milk.id, { done: true, put_away: false });
-  expect(await say.whatToBuy()).toMatch(/^5 things\./);
+  expect(await say.whatToBuy()).toMatch(/^5 items\./);
   expect(await say.whatToBuy('Costco')).toBe('Nothing to buy at Costco.');
   const eggs = (await k.listGrocery()).find((g) => g.label === 'eggs')!;
   await db.run('UPDATE grocery SET store = ? WHERE id = ?', ['Costco', eggs.id]);
-  expect(await say.whatToBuy('costco')).toBe('1 thing at costco. Eggs.');
+  expect(await say.whatToBuy('costco')).toBe('1 item at costco. Eggs.');
 });
 
 it('says what is for dinner, and what is still needed for it', async () => {
@@ -125,7 +126,7 @@ it('adds a reminder as a dated line on the calendar, and says when', async () =>
 });
 
 it('only ever speaks for its own person', async () => {
-  const other = await person('other');
+  const other = await person('other', 'kid');
   await kitchen(db, other, clock).addGrocery({ label: 'secret cake' });
   await calendar(db, other, clock).createEvent({ title: 'Surprise party', day: TUESDAY });
   const say = voice(db, owner, clock);

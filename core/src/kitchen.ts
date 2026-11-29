@@ -23,6 +23,7 @@ import type {
 } from './kitchenTypes.ts';
 import { minutesInStep } from './cookTimer.ts';
 import { Problem } from './problem.ts';
+import { sharing, within } from './household.ts';
 import { attachTags, onlyTagged, setByNames, unlink, type TagRef } from './tags.ts';
 import { addDays, clean, dayNumber, inOrder, labelKey, pictureType, rounded, stamp, todayOf, type Clock } from './small.ts';
 import { cut, folderName, linesAsText, readImport, splitLines, TEXT_LIMIT, toSchemaOrg, type TextLine } from './recipeText.ts';
@@ -59,14 +60,17 @@ type GroceryRow = Omit<GroceryItem, 'done' | 'from_plan' | 'amount'> & { done: n
 export function kitchen(db: Db, owner: number, clock: Clock = () => new Date()) {
   const now = () => stamp(clock());
   const today = () => todayOf(clock);
+  // Whose rows this sign-in sees: every adult's, for an adult (household.ts). Set before each call.
+  let reach: number[] = [owner];
+  const mine = (column = 'owner_id') => within(column, reach);
 
   // ==================== INGREDIENTS ====================
 
-  /** The ingredient with this name (made the first time it's seen), or null for an empty name. */
+  /** The ingredient with this name (made the first time it's seen), or null for an empty name. The person's own is preferred. */
   async function ingredientId(q: Queries, name: string): Promise<number | null> {
     const key = units.nameKey(name);
     if (!key) return null;
-    const found = await q.get<{ id: number }>('SELECT id FROM ingredients WHERE owner_id = ? AND key = ?', [owner, key]);
+    const found = await q.get<{ id: number }>(`SELECT id FROM ingredients WHERE ${mine()} AND key = ? ORDER BY owner_id = ? DESC, id LIMIT 1`, [key, owner]);
     if (found) return found.id;
     return (await q.run('INSERT INTO ingredients (owner_id, name, key) VALUES (?, ?, ?)', [owner, cut(name.trim(), 120), key])).lastId;
   }
@@ -131,7 +135,7 @@ export function kitchen(db: Db, owner: number, clock: Clock = () => new Date()) 
   }
 
   async function readRecipe(q: Queries, id: number, servings?: number | null): Promise<Recipe> {
-    const row = await q.get<RecipeRow>('SELECT r.*, (SELECT p.added_at FROM recipe_photos p WHERE p.recipe_id = r.id) AS photo_added_at FROM recipes r WHERE r.id = ? AND r.owner_id = ?', [id, owner]);
+    const row = await q.get<RecipeRow>('SELECT r.*, (SELECT p.added_at FROM recipe_photos p WHERE p.recipe_id = r.id) AS photo_added_at FROM recipes r WHERE r.id = ? AND ' + mine('r.owner_id'), [id]);
     if (!row) throw new Problem(404, "That recipe isn't here anymore. It may have been deleted.");
     const rows = await q.all<LineRow>(
       `SELECT l.*, i.name AS ingredient FROM recipe_lines l LEFT JOIN ingredients i ON i.id = l.ingredient_id
@@ -210,7 +214,7 @@ export function kitchen(db: Db, owner: number, clock: Clock = () => new Date()) 
     const day = dayNumber(today());
     const rows = await q.all<PantryRow>(
       `SELECT p.*, i.name, i.aisle FROM pantry p JOIN ingredients i ON i.id = p.ingredient_id
-       WHERE p.owner_id = ? ORDER BY i.name COLLATE NOCASE`, [owner]);
+       WHERE ${mine('p.owner_id')} ORDER BY i.name COLLATE NOCASE`);
     return rows.map((row) => ({
       ...row,
       low: row.low_at !== null && row.quantity !== null && row.quantity <= row.low_at,
@@ -221,7 +225,7 @@ export function kitchen(db: Db, owner: number, clock: Clock = () => new Date()) 
 
   /** Put something away: add it to what's there, in the pantry's own unit when the two compare. */
   async function addToPantry(q: Queries, ingredient: number, quantity: number | null, unitName: string | null) {
-    const row = await q.get<PantryRow>('SELECT * FROM pantry WHERE owner_id = ? AND ingredient_id = ?', [owner, ingredient]);
+    const row = await q.get<PantryRow>(`SELECT * FROM pantry WHERE ${mine()} AND ingredient_id = ? ORDER BY owner_id = ? DESC, id LIMIT 1`, [ingredient, owner]);
     const unit = units.canonical(unitName);
     if (!row) {
       await q.run('INSERT INTO pantry (owner_id, ingredient_id, quantity, unit, updated_at) VALUES (?, ?, ?, ?, ?)',
@@ -242,7 +246,7 @@ export function kitchen(db: Db, owner: number, clock: Clock = () => new Date()) 
 
   /** Use something up. Says whether the pantry knew enough to take it away (an amount in a comparable unit). */
   async function takeFromPantry(q: Queries, ingredient: number, quantity: number | null, unit: string | null): Promise<boolean> {
-    const row = await q.get<PantryRow>('SELECT * FROM pantry WHERE owner_id = ? AND ingredient_id = ?', [owner, ingredient]);
+    const row = await q.get<PantryRow>(`SELECT * FROM pantry WHERE ${mine()} AND ingredient_id = ? ORDER BY owner_id = ? DESC, id LIMIT 1`, [ingredient, owner]);
     if (!row || quantity === null || row.quantity === null) return false;
     const same = units.convert(quantity, unit, row.unit);
     if (same === null) return false;
@@ -256,9 +260,9 @@ export function kitchen(db: Db, owner: number, clock: Clock = () => new Date()) 
   function planRows(q: Queries, start: string, end: string): Promise<PlannedMeal[]> {
     return q.all<PlannedMeal>(
       `SELECT m.*, r.title AS recipe_title, r.servings AS recipe_servings FROM meal_plan m LEFT JOIN recipes r ON r.id = m.recipe_id
-       WHERE m.owner_id = ? AND m.day >= ? AND m.day <= ?
+       WHERE ${mine('m.owner_id')} AND m.day >= ? AND m.day <= ?
        ORDER BY m.day, CASE m.meal WHEN 'breakfast' THEN 0 WHEN 'lunch' THEN 1 WHEN 'dinner' THEN 2 ELSE 3 END, m.id`,
-      [owner, start, end]);
+      [start, end]);
   }
 
   const factorOf = (meal: { servings: number | null; recipe_servings: number | null }) =>
@@ -304,7 +308,7 @@ export function kitchen(db: Db, owner: number, clock: Clock = () => new Date()) 
     for (const slot of need.values()) {
       const ingredient = (await q.get<{ name: string; aisle: string | null }>('SELECT name, aisle FROM ingredients WHERE id = ?', [slot.ingredient]))!;
       const have = await q.get<{ quantity: number | null; unit: string | null }>(
-        'SELECT quantity, unit FROM pantry WHERE owner_id = ? AND ingredient_id = ?', [owner, slot.ingredient]);
+        `SELECT quantity, unit FROM pantry WHERE ${mine()} AND ingredient_id = ? ORDER BY owner_id = ? DESC, id LIMIT 1`, [slot.ingredient, owner]);
       let base = slot.base;
       let note: string | null = null;
       if (have) {
@@ -332,7 +336,7 @@ export function kitchen(db: Db, owner: number, clock: Clock = () => new Date()) 
   async function groceryRows(q: Queries): Promise<GroceryItem[]> {
     const rows = await q.all<GroceryRow>(
       `SELECT g.*, i.aisle FROM grocery g LEFT JOIN ingredients i ON i.id = g.ingredient_id
-       WHERE g.owner_id = ? ORDER BY g.done, COALESCE(i.aisle, '~') COLLATE NOCASE, g.label COLLATE NOCASE`, [owner]);
+       WHERE ${mine('g.owner_id')} ORDER BY g.done, COALESCE(i.aisle, '~') COLLATE NOCASE, g.label COLLATE NOCASE, g.id`);
     return rows.map((row) => ({ ...row, done: Boolean(row.done), from_plan: Boolean(row.from_plan), amount: units.amount(row.quantity, row.unit) }));
   }
 
@@ -357,7 +361,7 @@ export function kitchen(db: Db, owner: number, clock: Clock = () => new Date()) 
   /** The things on the list not yet bought, by the ingredient's name, as the list tells "already there". */
   async function openOnList(q: Queries): Promise<Set<string>> {
     const rows = await q.all<{ key: string }>(
-      'SELECT i.key FROM grocery g JOIN ingredients i ON i.id = g.ingredient_id WHERE g.owner_id = ? AND g.done = 0', [owner]);
+      `SELECT i.key FROM grocery g JOIN ingredients i ON i.id = g.ingredient_id WHERE ${mine('g.owner_id')} AND g.done = 0`);
     return new Set(rows.map((row) => row.key));
   }
 
@@ -365,7 +369,7 @@ export function kitchen(db: Db, owner: number, clock: Clock = () => new Date()) 
   async function keptRecipeKeys(q: Queries): Promise<Set<string>> {
     const rows = await q.all<{ title: string; first: string | null }>(
       `SELECT r.title, (SELECT l.text FROM recipe_lines l WHERE l.recipe_id = r.id AND l.part = 'ingredients' AND l.is_heading = 0
-        ORDER BY l.sort_order LIMIT 1) AS first FROM recipes r WHERE r.owner_id = ?`, [owner]);
+        ORDER BY l.sort_order LIMIT 1) AS first FROM recipes r WHERE ${mine('r.owner_id')}`);
     return new Set(rows.map((row) => recipeKey(row.title, row.first)));
   }
 
@@ -431,7 +435,7 @@ export function kitchen(db: Db, owner: number, clock: Clock = () => new Date()) 
   async function describeTemplate(q: Queries, t: StoredTemplate): Promise<WeekTemplate> {
     const ids = [...new Set(t.meals.map((m) => m.recipe_id).filter((id): id is number => id !== null))];
     const alive = new Set<number>();
-    for (const id of ids) if (await q.get('SELECT id FROM recipes WHERE id = ? AND owner_id = ?', [id, owner])) alive.add(id);
+    for (const id of ids) if (await q.get(`SELECT id FROM recipes WHERE id = ? AND ${mine()}`, [id])) alive.add(id);
     const meals = t.meals.map((m) => ({ ...m, missing: m.recipe_id !== null && !alive.has(m.recipe_id) }));
     return { id: t.id, name: t.name, meals, missing: [...new Set(meals.filter((m) => m.missing).map((m) => m.recipe_title ?? 'a recipe'))] };
   }
@@ -447,21 +451,21 @@ export function kitchen(db: Db, owner: number, clock: Clock = () => new Date()) 
     return [start, addDays(start, days - 1)];
   }
 
-  return {
+  const part = {
     // ---------- ingredients ----------
 
     listIngredients(): Promise<Ingredient[]> {
-      return db.all<Ingredient>('SELECT id, name, aisle FROM ingredients WHERE owner_id = ? ORDER BY name COLLATE NOCASE', [owner]);
+      return db.all<Ingredient>(`SELECT id, name, aisle FROM ingredients WHERE ${mine()} ORDER BY name COLLATE NOCASE, id`);
     },
 
     /** Rename an ingredient, or say which aisle it's in (the grocery list is sorted by aisle). */
     updateIngredient(id: number, body: { name?: string | null; aisle?: string | null }): Promise<Ingredient> {
       return atomic(db, async (tx) => {
-        const row = await tx.get<Ingredient>('SELECT id, name, aisle FROM ingredients WHERE id = ? AND owner_id = ?', [id, owner]);
+        const row = await tx.get<Ingredient>(`SELECT id, name, aisle FROM ingredients WHERE id = ? AND ${mine()}`, [id]);
         if (!row) throw new Problem(404, "That ingredient isn't here anymore. It may have been deleted.");
         const name = clean(body.name, 120) || row.name;
         const key = units.nameKey(name);
-        if (await tx.get('SELECT id FROM ingredients WHERE owner_id = ? AND key = ? AND id != ?', [owner, key, id])) {
+        if (await tx.get(`SELECT id FROM ingredients WHERE ${mine()} AND key = ? AND id != ?`, [key, id])) {
           throw new Problem(409, 'You already have an ingredient by that name');
         }
         const aisle = body.aisle != null ? clean(body.aisle, 60) : row.aisle;
@@ -473,8 +477,8 @@ export function kitchen(db: Db, owner: number, clock: Clock = () => new Date()) 
     // ---------- recipes ----------
 
     async listRecipes(find: { q?: string | null; tag?: number | string | null } = {}): Promise<RecipeSummary[]> {
-      let sql = 'SELECT id, title, description, servings, prep_minutes, cook_minutes, updated_at, (SELECT p.added_at FROM recipe_photos p WHERE p.recipe_id = recipes.id) AS photo_added_at FROM recipes WHERE owner_id = ?';
-      const args: Value[] = [owner];
+      let sql = `SELECT id, title, description, servings, prep_minutes, cook_minutes, updated_at, (SELECT p.added_at FROM recipe_photos p WHERE p.recipe_id = recipes.id) AS photo_added_at FROM recipes WHERE ${mine()}`;
+      const args: Value[] = [];
       if (find.q) {
         sql += " AND (title LIKE ? OR id IN (SELECT recipe_id FROM recipe_lines WHERE part = 'ingredients' AND text LIKE ?))";
         args.push(`%${find.q.trim()}%`, `%${find.q.trim()}%`);
@@ -517,7 +521,7 @@ export function kitchen(db: Db, owner: number, clock: Clock = () => new Date()) 
     },
 
     async deleteRecipe(id: number): Promise<void> {
-      await db.run('DELETE FROM recipes WHERE id = ? AND owner_id = ?', [id, owner]); // its picture goes with it
+      await db.run(`DELETE FROM recipes WHERE id = ? AND ${mine()}`, [id]); // its picture goes with it
       await unlink(db, 'recipe', id);
     },
 
@@ -534,8 +538,8 @@ export function kitchen(db: Db, owner: number, clock: Clock = () => new Date()) 
     /** The recipe's picture, or null when it has none. */
     async photo(id: number): Promise<{ type: string; bytes: Uint8Array } | null> {
       const row = await db.get<{ type: string; bytes: Uint8Array }>(
-        'SELECT p.type, p.bytes FROM recipe_photos p JOIN recipes r ON r.id = p.recipe_id WHERE p.recipe_id = ? AND r.owner_id = ?', [id, owner]);
-      if (!row && !(await db.get('SELECT 1 AS there FROM recipes WHERE id = ? AND owner_id = ?', [id, owner]))) throw new Problem(404, "That recipe isn't here anymore. It may have been deleted.");
+        `SELECT p.type, p.bytes FROM recipe_photos p JOIN recipes r ON r.id = p.recipe_id WHERE p.recipe_id = ? AND ${mine('r.owner_id')}`, [id]);
+      if (!row && !(await db.get(`SELECT 1 AS there FROM recipes WHERE id = ? AND ${mine()}`, [id]))) throw new Problem(404, "That recipe isn't here anymore. It may have been deleted.");
       return row ?? null;
     },
 
@@ -601,7 +605,7 @@ export function kitchen(db: Db, owner: number, clock: Clock = () => new Date()) 
     async exportRecipes(): Promise<ExportFile[]> {
       const files: ExportFile[] = [];
       const used = new Set<string>();
-      for (const { id } of await db.all<{ id: number }>('SELECT id FROM recipes WHERE owner_id = ? ORDER BY id', [owner])) {
+      for (const { id } of await db.all<{ id: number }>(`SELECT id FROM recipes WHERE ${mine()} ORDER BY id`)) {
         const recipe = await readRecipe(db, id);
         const name = folderName(recipe.title, used);
         files.push({ path: `Recipes/${name}/recipe.json`, text: JSON.stringify(toSchemaOrg(recipe), null, 2) });
@@ -629,12 +633,18 @@ export function kitchen(db: Db, owner: number, clock: Clock = () => new Date()) 
       return atomic(db, async (tx) => {
         const ingredient = await ingredientId(tx, body.name);
         if (!ingredient) throw new Problem(400, 'Say what it is');
-        await tx.run(
-          `INSERT INTO pantry (owner_id, ingredient_id, quantity, unit, location, expires_on, low_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)
-           ON CONFLICT(owner_id, ingredient_id) DO UPDATE SET quantity = excluded.quantity, unit = excluded.unit, location = excluded.location,
-             expires_on = excluded.expires_on, low_at = excluded.low_at, updated_at = excluded.updated_at`,
-          [owner, ingredient, body.quantity ?? null, units.canonical(body.unit), body.location ?? null, body.expires_on || null,
-            body.low_at ?? null, now()]);
+        // One row per ingredient for the whole household: if another adult already keeps it, that row is the one changed.
+        const there = await tx.get<{ id: number }>(`SELECT id FROM pantry WHERE ${mine()} AND ingredient_id = ? ORDER BY owner_id = ? DESC, id LIMIT 1`, [ingredient, owner]);
+        if (there) {
+          await tx.run(
+            'UPDATE pantry SET quantity = ?, unit = ?, location = ?, expires_on = ?, low_at = ?, updated_at = ? WHERE id = ?',
+            [body.quantity ?? null, units.canonical(body.unit), body.location ?? null, body.expires_on || null, body.low_at ?? null, now(), there.id]);
+        } else {
+          await tx.run(
+            'INSERT INTO pantry (owner_id, ingredient_id, quantity, unit, location, expires_on, low_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)',
+            [owner, ingredient, body.quantity ?? null, units.canonical(body.unit), body.location ?? null, body.expires_on || null,
+              body.low_at ?? null, now()]);
+        }
         return (await pantryRows(tx)).find((item) => item.ingredient_id === ingredient)!;
       });
     },
@@ -653,7 +663,7 @@ export function kitchen(db: Db, owner: number, clock: Clock = () => new Date()) 
       if (soon.size === 0) return { soon: [], suggestions: [] };
       const lines = await db.all<{ recipe_id: number; ingredient_id: number; title: string; servings: number | null }>(
         `SELECT DISTINCT l.recipe_id, l.ingredient_id, r.title, r.servings FROM recipe_lines l JOIN recipes r ON r.id = l.recipe_id
-         WHERE r.owner_id = ? AND l.part = 'ingredients' AND l.is_heading = 0 AND l.ingredient_id IS NOT NULL`, [owner]);
+         WHERE ${mine('r.owner_id')} AND l.part = 'ingredients' AND l.is_heading = 0 AND l.ingredient_id IS NOT NULL`);
       const byRecipe = new Map<number, { title: string; servings: number | null; ids: Set<number> }>();
       for (const line of lines) {
         const one = byRecipe.get(line.recipe_id) ?? { title: line.title, servings: line.servings, ids: new Set<number>() };
@@ -675,7 +685,7 @@ export function kitchen(db: Db, owner: number, clock: Clock = () => new Date()) 
       if (!/^[0-9A-Z]{4,40}$/.test(barcode)) throw new Problem(400, "That isn't a barcode");
       const found = await db.get<{ id: number; name: string; product: string | null; size_quantity: number | null; size_unit: string | null; usual_quantity: number | null; usual_unit: string | null }>(
         `SELECT i.id, i.name, b.label AS product, b.size_quantity, b.size_unit, i.usual_size_quantity AS usual_quantity, i.usual_size_unit AS usual_unit
-         FROM ingredient_barcodes b JOIN ingredients i ON i.id = b.ingredient_id WHERE b.owner_id = ? AND b.barcode = ?`, [owner, barcode]);
+         FROM ingredient_barcodes b JOIN ingredients i ON i.id = b.ingredient_id WHERE ${mine('b.owner_id')} AND b.barcode = ? ORDER BY b.owner_id = ? DESC LIMIT 1`, [barcode, owner]);
       if (!found) return { barcode, ingredient: null, in_pantry: null };
       const size = found.size_quantity !== null ? units.amount(found.size_quantity, found.size_unit) : units.amount(found.usual_quantity, found.usual_unit);
       return {
@@ -698,11 +708,11 @@ export function kitchen(db: Db, owner: number, clock: Clock = () => new Date()) 
       return atomic(db, async (tx) => {
         const known = await tx.get<{ ingredient_id: number; size_quantity: number | null; size_unit: string | null; usual_quantity: number | null; usual_unit: string | null }>(
           `SELECT b.ingredient_id, b.size_quantity, b.size_unit, i.usual_size_quantity AS usual_quantity, i.usual_size_unit AS usual_unit
-           FROM ingredient_barcodes b JOIN ingredients i ON i.id = b.ingredient_id WHERE b.owner_id = ? AND b.barcode = ?`, [owner, barcode]);
+           FROM ingredient_barcodes b JOIN ingredients i ON i.id = b.ingredient_id WHERE ${mine('b.owner_id')} AND b.barcode = ? ORDER BY b.owner_id = ? DESC LIMIT 1`, [barcode, owner]);
         let ingredient = known?.ingredient_id ?? null;
         if (ingredient === null) {
           if (body.ingredient_id != null) {
-            if (!(await tx.get('SELECT id FROM ingredients WHERE id = ? AND owner_id = ?', [body.ingredient_id, owner]))) throw new Problem(404, "That isn't one of your ingredients");
+            if (!(await tx.get(`SELECT id FROM ingredients WHERE id = ? AND ${mine()}`, [body.ingredient_id]))) throw new Problem(404, "That isn't one of your ingredients");
             ingredient = body.ingredient_id;
           } else {
             ingredient = await ingredientId(tx, body.name ?? '');
@@ -723,7 +733,7 @@ export function kitchen(db: Db, owner: number, clock: Clock = () => new Date()) 
     },
 
     async deletePantry(id: number): Promise<void> {
-      await db.run('DELETE FROM pantry WHERE id = ? AND owner_id = ?', [id, owner]);
+      await db.run(`DELETE FROM pantry WHERE id = ? AND ${mine()}`, [id]);
     },
 
     // ---------- the week's meals ----------
@@ -759,7 +769,7 @@ export function kitchen(db: Db, owner: number, clock: Clock = () => new Date()) 
         `SELECT m.day, m.meal, r.title, e.item_id, e.label, e.quantity, i.name AS item_name, i.quantity AS item_quantity, i.id AS item_there
          FROM meal_plan m JOIN recipes r ON r.id = m.recipe_id JOIN recipe_equipment e ON e.recipe_id = r.id
          LEFT JOIN items i ON i.id = e.item_id AND i.owner_id = m.owner_id
-         WHERE m.owner_id = ? AND m.day >= ? AND m.day <= ? AND m.cooked_on IS NULL ORDER BY m.day, m.id, e.sort_order`, [owner, from, to]);
+         WHERE ${mine('m.owner_id')} AND m.day >= ? AND m.day <= ? AND m.cooked_on IS NULL ORDER BY m.day, m.id, e.sort_order`, [from, to]);
       const needs = new Map<string, EquipmentShortage>();
       for (const row of rows) {
         const label = row.item_name ?? row.label;
@@ -857,13 +867,13 @@ export function kitchen(db: Db, owner: number, clock: Clock = () => new Date()) 
 
     /** What one planned meal still needs that the pantry doesn't cover, by name. Nothing is changed. */
     async needsForMeal(id: number): Promise<string[]> {
-      const meal = await db.get<{ day: string }>('SELECT day FROM meal_plan WHERE id = ? AND owner_id = ?', [id, owner]);
+      const meal = await db.get<{ day: string }>(`SELECT day FROM meal_plan WHERE id = ? AND ${mine()}`, [id]);
       if (!meal) throw new Problem(404, "That meal isn't here anymore. It may have been deleted.");
       return (await shoppingNeeds(db, meal.day, meal.day, id)).buy.map((b) => b.label);
     },
 
     async deletePlan(id: number): Promise<void> {
-      await db.run('DELETE FROM meal_plan WHERE id = ? AND owner_id = ?', [id, owner]);
+      await db.run(`DELETE FROM meal_plan WHERE id = ? AND ${mine()}`, [id]);
     },
 
     /**
@@ -874,13 +884,13 @@ export function kitchen(db: Db, owner: number, clock: Clock = () => new Date()) 
       return atomic(db, async (tx) => {
         const meal = await tx.get<PlannedMeal>(
           `SELECT m.*, r.title AS recipe_title, r.servings AS recipe_servings FROM meal_plan m LEFT JOIN recipes r ON r.id = m.recipe_id
-           WHERE m.id = ? AND m.owner_id = ?`, [id, owner]);
+           WHERE m.id = ? AND ${mine('m.owner_id')}`, [id]);
         if (!meal) throw new Problem(404, "That meal isn't here anymore. It may have been deleted.");
         if (meal.cooked_on) throw new Problem(409, 'That meal is already marked as cooked');
         const unchanged = new Set<string>();
         if (meal.recipe_id) {
           for (const line of await neededLines(tx, meal.recipe_id, factorOf(meal))) {
-            const inPantry = await tx.get('SELECT 1 AS there FROM pantry WHERE owner_id = ? AND ingredient_id = ?', [owner, line.ingredient_id]);
+            const inPantry = await tx.get(`SELECT 1 AS there FROM pantry WHERE ${mine()} AND ingredient_id = ?`, [line.ingredient_id]);
             if (inPantry && !(await takeFromPantry(tx, line.ingredient_id, line.quantity, line.unit))) {
               unchanged.add((await tx.get<{ name: string }>('SELECT name FROM ingredients WHERE id = ?', [line.ingredient_id]))!.name);
             }
@@ -950,7 +960,7 @@ export function kitchen(db: Db, owner: number, clock: Clock = () => new Date()) 
       const [from, to] = planWindow(start, days);
       return atomic(db, async (tx) => {
         const needs = await shoppingNeeds(tx, from, to);
-        await tx.run('DELETE FROM grocery WHERE owner_id = ? AND from_plan = 1 AND done = 0', [owner]);
+        await tx.run(`DELETE FROM grocery WHERE ${mine()} AND from_plan = 1 AND done = 0`);
         for (const b of needs.buy) {
           await tx.run(
             'INSERT INTO grocery (owner_id, ingredient_id, label, quantity, unit, note, from_plan, created_at) VALUES (?, ?, ?, ?, ?, ?, 1, ?)',
@@ -963,7 +973,7 @@ export function kitchen(db: Db, owner: number, clock: Clock = () => new Date()) 
     /** Tick something off (or untick it). Ticked off with "put away", it goes into the pantry. */
     tickGrocery(id: number, body: { done: boolean; put_away?: boolean }): Promise<GroceryItem[]> {
       return atomic(db, async (tx) => {
-        const item = await tx.get<GroceryRow>('SELECT g.*, NULL AS aisle FROM grocery g WHERE id = ? AND owner_id = ?', [id, owner]);
+        const item = await tx.get<GroceryRow>(`SELECT g.*, NULL AS aisle FROM grocery g WHERE id = ? AND ${mine('g.owner_id')}`, [id]);
         if (!item) throw new Problem(404, "That grocery item isn't here anymore. It may have been deleted.");
         if (body.done && !item.done && (body.put_away ?? true) && item.ingredient_id) {
           await addToPantry(tx, item.ingredient_id, item.quantity, item.unit);
@@ -974,19 +984,19 @@ export function kitchen(db: Db, owner: number, clock: Clock = () => new Date()) 
     },
 
     async clearDone(): Promise<GroceryItem[]> {
-      await db.run('DELETE FROM grocery WHERE owner_id = ? AND done = 1', [owner]);
+      await db.run(`DELETE FROM grocery WHERE ${mine()} AND done = 1`);
       return groceryRows(db);
     },
 
     async deleteGrocery(id: number): Promise<void> {
-      await db.run('DELETE FROM grocery WHERE id = ? AND owner_id = ?', [id, owner]);
+      await db.run(`DELETE FROM grocery WHERE id = ? AND ${mine()}`, [id]);
     },
 
     /** Add everything running low in the pantry that isn't on the list already. */
     groceryFromLow(): Promise<{ items: GroceryItem[]; added: number }> {
       return atomic(db, async (tx) => {
         const onList = new Set((await tx.all<{ ingredient_id: number | null }>(
-          'SELECT ingredient_id FROM grocery WHERE owner_id = ? AND done = 0', [owner])).map((row) => row.ingredient_id));
+          `SELECT ingredient_id FROM grocery WHERE ${mine()} AND done = 0`)).map((row) => row.ingredient_id));
         let added = 0;
         for (const item of await pantryRows(tx)) {
           if (item.low && !onList.has(item.ingredient_id)) {
@@ -999,6 +1009,7 @@ export function kitchen(db: Db, owner: number, clock: Clock = () => new Date()) 
       });
     },
   };
+  return sharing(db, owner, (ids) => { reach = ids; }, part);
 }
 
 export type Kitchen = ReturnType<typeof kitchen>;

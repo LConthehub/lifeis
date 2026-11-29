@@ -8,6 +8,7 @@
  */
 import type { Db, Value } from './db.ts';
 import { servicesSeenBy } from './homeServices.ts';
+import { reachOf, seenWhere, within } from './household.ts';
 import { placePaths } from './inventory.ts';
 import { Problem } from './problem.ts';
 import { idsWithAny, tagsMatching, tagsOnto, type TagKind } from './tags.ts';
@@ -27,6 +28,8 @@ export async function search(db: Db, owner: number, query: string, only?: Search
   if (query.length > 100) throw new Problem(400, 'Search for something shorter');
   if (only != null && !SEARCH_KINDS.includes(only)) throw new Problem(400, "That isn't something Life Is can search for");
   const wants = (kind: SearchKind) => !only || only === kind;
+  // The kitchen and the calendar are the household's: an adult finds what any adult added, except another's just-me events and plans.
+  const reach = await reachOf(db, owner);
 
   /** A WHERE clause: every word is in at least one of the columns. */
   const every = (columns: string[]): { sql: string; args: Value[] } => ({
@@ -48,7 +51,7 @@ export async function search(db: Db, owner: number, query: string, only?: Search
   if (wants('recipe')) {
     const w = every(['title', 'description', 'notes']);
     const found = await db.all<{ id: number; title: string }>(
-      `SELECT id, title FROM recipes WHERE owner_id = ? AND (${w.sql}${await tagged('recipe', 'id')}) ORDER BY title COLLATE NOCASE LIMIT ${PER_KIND}`, [owner, ...w.args]);
+      `SELECT id, title FROM recipes WHERE ${within('owner_id', reach)} AND (${w.sql}${await tagged('recipe', 'id')}) ORDER BY title COLLATE NOCASE LIMIT ${PER_KIND}`, w.args);
     const on = await tagsOnto(db, owner, 'recipe', found.map((r) => r.id));
     for (const r of found) {
       out.push({ kind: 'recipe', id: r.id, icon: '🍳', title: r.title, detail: join('Recipe', (on.get(r.id) ?? []).slice(0, 3).map((t) => t.name).join(', ')), link: `/recipes/${r.id}` });
@@ -57,7 +60,7 @@ export async function search(db: Db, owner: number, query: string, only?: Search
   if (wants('pantry')) {
     const w = every(['i.name', 'p.location']);
     for (const p of await db.all<{ id: number; name: string; location: string | null }>(
-      `SELECT p.id, i.name, p.location FROM pantry p JOIN ingredients i ON i.id = p.ingredient_id WHERE p.owner_id = ? AND ${w.sql} ORDER BY i.name COLLATE NOCASE LIMIT ${PER_KIND}`, [owner, ...w.args])) {
+      `SELECT p.id, i.name, p.location FROM pantry p JOIN ingredients i ON i.id = p.ingredient_id WHERE ${within('p.owner_id', reach)} AND ${w.sql} ORDER BY i.name COLLATE NOCASE LIMIT ${PER_KIND}`, w.args)) {
       out.push({ kind: 'pantry', id: p.id, icon: '🥫', title: p.name, detail: join('In the pantry', p.location), link: '/pantry' });
     }
   }
@@ -146,7 +149,7 @@ export async function search(db: Db, owner: number, query: string, only?: Search
   if (wants('pet')) {
     const w = every(['name', 'species', 'breed', 'microchip', 'vet_name', 'note']);
     for (const p of await db.all<{ id: number; name: string; species: string | null; breed: string | null }>(
-      `SELECT id, name, species, breed FROM pets WHERE owner_id = ? AND (${w.sql}${await tagged('pet', 'id')}) ORDER BY name COLLATE NOCASE LIMIT ${PER_KIND}`, [owner, ...w.args])) {
+      `SELECT id, name, species, breed FROM pets WHERE (owner_id = ? OR shared = 1) AND (${w.sql}${await tagged('pet', 'id')}) ORDER BY name COLLATE NOCASE LIMIT ${PER_KIND}`, [owner, ...w.args])) {
       out.push({ kind: 'pet', id: p.id, icon: '🐾', title: p.name, detail: join('Pet', p.breed ?? p.species), link: `/things/pets/${p.id}` });
     }
   }
@@ -161,14 +164,14 @@ export async function search(db: Db, owner: number, query: string, only?: Search
   if (wants('plan')) {
     const w = every(['name', 'note', 'story']);
     for (const p of await db.all<{ id: number; name: string; start_day: string }>(
-      `SELECT id, name, start_day FROM plans WHERE owner_id = ? AND (${w.sql}${await tagged('plan', 'id')}) ORDER BY start_day DESC LIMIT ${PER_KIND}`, [owner, ...w.args])) {
+      `SELECT id, name, start_day FROM plans WHERE ${seenWhere('owner_id', 'just_me', owner, reach)} AND (${w.sql}${await tagged('plan', 'id')}) ORDER BY start_day DESC LIMIT ${PER_KIND}`, w.args)) {
       out.push({ kind: 'plan', id: p.id, icon: '✨', title: p.name, detail: join('Plan', p.start_day), link: `/plans/${p.id}` });
     }
   }
   if (wants('event')) {
     const w = every(['title', 'note']);
     for (const e of await db.all<{ id: number; title: string; day: string; yearly: number }>(
-      `SELECT id, title, day, yearly FROM events WHERE owner_id = ? AND (${w.sql}${await tagged('event', 'id')}) ORDER BY day DESC LIMIT ${PER_KIND}`, [owner, ...w.args])) {
+      `SELECT id, title, day, yearly FROM events WHERE ${seenWhere('owner_id', 'just_me', owner, reach)} AND (${w.sql}${await tagged('event', 'id')}) ORDER BY day DESC LIMIT ${PER_KIND}`, w.args)) {
       out.push({ kind: 'event', id: e.id, icon: e.yearly ? '🎂' : '📌', title: e.title, detail: join(e.yearly ? `Every year, ${e.day.slice(5)}` : e.day), link: `/calendar?day=${e.yearly ? e.day.slice(5) : e.day}` });
     }
   }

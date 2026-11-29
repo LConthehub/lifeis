@@ -8,10 +8,13 @@
  * there. What is typed into the calendar itself is an event: a title on a day (or over several), with a
  * time if it has one.
  *
- * `calendar(db, owner)` is one person's calendar: everything it reads and writes is theirs.
+ * `calendar(db, owner)` is the household's calendar as one adult sees it: the events, yearly dates, plans and meals of every
+ * adult (household.ts). An event or plan marked "just me" is seen only by the sign-in that made it. A kid, a helper or the
+ * phone app sees only their own. The projects, people cared for and followed calendars on it stay private to each person.
  */
 import { careVisitsBetween } from './care.ts';
 import { upkeep } from './upkeep.ts';
+import { seenWhere, sharing, within } from './household.ts';
 import type { Db, Value } from './db.ts';
 import { attachTags, idsWithTag, tagsOnto, unlink, type TagRef } from './tags.ts';
 import { PAUSED_CALENDARS } from './paused.ts';
@@ -31,8 +34,10 @@ export type EventInput = {
   yearly?: boolean;
   /** How many minutes it takes to get there, typed by the person: the morning reminder says when to leave. Only with a time. */
   travel_minutes?: number | null;
+  /** Seen only by the sign-in that made it. Left out: shared with the household (or, on a change, as it was). */
+  just_me?: boolean;
 };
-export type Event = { id: number; title: string; day: string; end_day: string | null; time: string | null; note: string | null; yearly: boolean; travel_minutes: number | null; tag_list: TagRef[] };
+export type Event = { id: number; title: string; day: string; end_day: string | null; time: string | null; note: string | null; yearly: boolean; travel_minutes: number | null; just_me: boolean; /** Made by the viewer. */ mine: boolean; tag_list: TagRef[] };
 /** One coming round of a date that returns every year. */
 export type YearlyDate = { id: number; title: string; day: string; time: string | null; note: string | null; /** How many years since the first. */ years: number };
 
@@ -64,6 +69,11 @@ const duration = (minutes: number) => (minutes < 60 ? `${minutes} min` : `${Math
 
 export function calendar(db: Db, owner: number, clock: Clock = () => new Date()) {
   const now = () => stamp(clock());
+  // Whose rows this sign-in sees: every adult's, for an adult (household.ts). Set before each call.
+  let reach: number[] = [owner];
+  const mine = (column = 'owner_id') => within(column, reach);
+  /** Events and plans: the viewer's own, and the household's that are not just for someone else. */
+  const seen = (column = 'owner_id', justMe = 'just_me') => seenWhere(column, justMe, owner, reach);
 
   function checked(input: EventInput): Value[] {
     const title = clean(input.title, 200);
@@ -82,14 +92,14 @@ export function calendar(db: Db, owner: number, clock: Clock = () => new Date())
     return [title, input.day, end === input.day ? null : end, time, clean(input.note, 2000), yearly ? 1 : 0, travel];
   }
 
-  type Kept = Omit<Event, 'yearly' | 'tag_list'> & { yearly: number };
-  const COLUMNS = 'id, title, day, end_day, time, note, yearly, travel_minutes';
-  const asEvent = (row: Kept): Event => ({ ...row, yearly: row.yearly === 1, tag_list: [] });
+  type Kept = Omit<Event, 'yearly' | 'tag_list' | 'just_me' | 'mine'> & { yearly: number; just_me: number; owner_id: number };
+  const COLUMNS = 'id, title, day, end_day, time, note, yearly, travel_minutes, just_me, owner_id';
+  const asEvent = ({ owner_id, ...row }: Kept): Event => ({ ...row, yearly: row.yearly === 1, just_me: row.just_me === 1, mine: owner_id === owner, tag_list: [] });
 
   /** Each time a yearly date comes round from `start` to `end`, soonest first. */
   async function yearlyIn(start: string, end: string): Promise<YearlyDate[]> {
     const found: YearlyDate[] = [];
-    for (const e of await db.all<Kept>(`SELECT ${COLUMNS} FROM events WHERE owner_id = ? AND yearly = 1 AND day <= ? ORDER BY id`, [owner, end])) {
+    for (const e of await db.all<Kept>(`SELECT ${COLUMNS} FROM events WHERE ${seen()} AND yearly = 1 AND day <= ? ORDER BY id`, [end])) {
       const first = Number(e.day.slice(0, 4));
       for (let year = Math.max(first, Number(start.slice(0, 4))); year <= Number(end.slice(0, 4)); year += 1) {
         const day = year === first ? e.day : inYear(e.day, year);
@@ -100,12 +110,12 @@ export function calendar(db: Db, owner: number, clock: Clock = () => new Date())
   }
 
   const event = async (id: number): Promise<Event> => {
-    const row = await db.get<Kept>(`SELECT ${COLUMNS} FROM events WHERE id = ? AND owner_id = ?`, [id, owner]);
+    const row = await db.get<Kept>(`SELECT ${COLUMNS} FROM events WHERE id = ? AND ${seen()}`, [id]);
     if (!row) throw new Problem(404, "That event isn't here anymore. It may have been deleted.");
     return (await attachTags(db, owner, 'event', [asEvent(row)]))[0]!;
   };
 
-  return {
+  const part = {
     /** Everything on each of `days` days from `start`, in the order the day goes. */
     async between(start: string, days = 7, tag?: number | null): Promise<Entry[]> {
       if (!(Number.isInteger(days) && days >= 1 && days <= 62)) throw new Problem(400, '1 to 62 days');
@@ -113,7 +123,7 @@ export function calendar(db: Db, owner: number, clock: Clock = () => new Date())
       const entries: Entry[] = [];
 
       for (const e of await db.all<Kept>(
-        `SELECT ${COLUMNS} FROM events WHERE owner_id = ? AND yearly = 0 AND day <= ? AND COALESCE(end_day, day) >= ?`, [owner, end, start])) {
+        `SELECT ${COLUMNS} FROM events WHERE ${seen()} AND yearly = 0 AND day <= ? AND COALESCE(end_day, day) >= ?`, [end, start])) {
         // An event over several days is on each of them; its time belongs to the first.
         const last = e.end_day ?? e.day;
         for (let day = e.day < start ? start : e.day; day <= last && day <= end; day = addDays(day, 1)) {
@@ -122,7 +132,7 @@ export function calendar(db: Db, owner: number, clock: Clock = () => new Date())
       }
       // A plan is on each of its days, and leads to its own page.
       for (const p of await db.all<{ id: number; name: string; start_day: string; end_day: string; start_time: string | null; end_time: string | null; place: string | null }>(
-        'SELECT id, name, start_day, end_day, start_time, end_time, place FROM plans WHERE owner_id = ? AND start_day <= ? AND end_day >= ? ORDER BY start_day, id', [owner, end, start])) {
+        `SELECT id, name, start_day, end_day, start_time, end_time, place FROM plans WHERE ${seen()} AND start_day <= ? AND end_day >= ? ORDER BY start_day, id`, [end, start])) {
         for (let day = p.start_day < start ? start : p.start_day; day <= p.end_day && day <= end; day = addDays(day, 1)) {
           const nth = dayNumber(day) - dayNumber(p.start_day) + 1;
           // Its time is on its first day (and the end, on its last); where it is goes on each.
@@ -153,7 +163,7 @@ export function calendar(db: Db, owner: number, clock: Clock = () => new Date())
       }
       for (const m of await db.all<{ day: string; meal: string; title: string | null; recipe_id: number | null; recipe: string | null }>(
         `SELECT m.day, m.meal, m.title, m.recipe_id, r.title AS recipe FROM meal_plan m LEFT JOIN recipes r ON r.id = m.recipe_id
-         WHERE m.owner_id = ? AND m.day >= ? AND m.day <= ? ORDER BY m.id`, [owner, start, end])) {
+         WHERE ${mine('m.owner_id')} AND m.day >= ? AND m.day <= ? ORDER BY m.id`, [start, end])) {
         entries.push({ kind: 'meal', day: m.day, time: null, title: m.recipe ?? m.title ?? 'A meal', detail: m.meal, link: m.recipe_id ? `/recipes/${m.recipe_id}` : '/week', id: null });
       }
       for (const s of await db.all<{ day: string; minutes: number | null; note: string | null; project_id: number; project: string }>(
@@ -168,7 +178,7 @@ export function calendar(db: Db, owner: number, clock: Clock = () => new Date())
       }
       for (const p of await db.all<{ name: string; expires_on: string }>(
         `SELECT i.name, p.expires_on FROM pantry p JOIN ingredients i ON i.id = p.ingredient_id
-         WHERE p.owner_id = ? AND p.expires_on >= ? AND p.expires_on <= ? ORDER BY i.name COLLATE NOCASE`, [owner, start, end])) {
+         WHERE ${mine('p.owner_id')} AND p.expires_on >= ? AND p.expires_on <= ? ORDER BY i.name COLLATE NOCASE`, [start, end])) {
         entries.push({ kind: 'use_by', day: p.expires_on, time: null, title: p.name, detail: 'use by today', link: '/pantry', id: null });
       }
       for (const l of await db.all<{ day: string; note: string | null; media_id: number; title: string; type: string; project: string | null }>(
@@ -211,23 +221,27 @@ export function calendar(db: Db, owner: number, clock: Clock = () => new Date())
     },
 
     async createEvent(input: EventInput): Promise<Event> {
-      const made = await db.run('INSERT INTO events (owner_id, title, day, end_day, time, note, yearly, travel_minutes, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
-        [owner, ...checked(input), now(), now()]);
+      const made = await db.run('INSERT INTO events (owner_id, title, day, end_day, time, note, yearly, travel_minutes, just_me, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
+        [owner, ...checked(input), input.just_me === true ? 1 : 0, now(), now()]);
       return event(made.lastId);
     },
 
     async updateEvent(id: number, input: EventInput): Promise<Event> {
       const values = checked(input);
-      await event(id);
-      await db.run('UPDATE events SET title = ?, day = ?, end_day = ?, time = ?, note = ?, yearly = ?, travel_minutes = ?, updated_at = ? WHERE id = ? AND owner_id = ?', [...values, now(), id, owner]);
+      const before = await event(id);
+      // Only the one who made it says whether it is just for them. Left out, it stays as it was.
+      const justMe = before.mine && input.just_me !== undefined ? (input.just_me ? 1 : 0) : (before.just_me ? 1 : 0);
+      await db.run(`UPDATE events SET title = ?, day = ?, end_day = ?, time = ?, note = ?, yearly = ?, travel_minutes = ?, just_me = ?, updated_at = ? WHERE id = ? AND ${seen()}`, [...values, justMe, now(), id]);
       return event(id);
     },
 
     async deleteEvent(id: number): Promise<void> {
-      await db.run('DELETE FROM events WHERE id = ? AND owner_id = ?', [id, owner]);
+      if (!(await db.get(`SELECT 1 AS there FROM events WHERE id = ? AND ${seen()}`, [id]))) return;
+      await db.run('DELETE FROM events WHERE id = ?', [id]);
       await unlink(db, 'event', id);
     },
   };
+  return sharing(db, owner, (ids) => { reach = ids; }, part);
 }
 
 export type Calendar = ReturnType<typeof calendar>;

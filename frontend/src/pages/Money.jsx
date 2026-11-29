@@ -121,7 +121,7 @@ export default function Money() {
               {e.mine && <PickBox sel={sel} id={e.id} name={e.label} />}
               <span className="w-12 shrink-0 text-xs text-gray-500 dark:text-life-300">{e.day.slice(5).replace('-', '/')}</span>
               <span className="min-w-0 flex-1 text-gray-800 dark:text-life-50">
-                {e.mine ? <button type="button" onClick={() => setModal({ entry: e })} aria-label={`Change ${e.label}`} className="min-h-[44px] text-left hover:underline">{e.label}</button> : e.label}
+                {e.mine ? <button type="button" onClick={() => setModal({ entry: e })} aria-label={`Change ${e.label}`} className="min-h-[44px] max-w-full break-words text-left hover:underline">{e.label}</button> : e.label}
                 <span className="text-xs text-gray-500 dark:text-life-300">{e.category ? ` · ${e.category}` : ''}{e.mine ? '' : ` · ${e.by}`}</span>
               </span>
               <span className="tabular-nums text-gray-800 dark:text-life-50">{money(e.cents, sign)}</span>

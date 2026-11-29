@@ -18,6 +18,7 @@
  */
 import type { Db } from './db.ts';
 import type { Fetcher, Sealer } from './connections.ts';
+import { reachOf, seenWhere, within } from './household.ts';
 import { placePaths } from './inventory.ts';
 import { money } from './money.ts';
 import { PAUSED_CALENDARS } from './paused.ts';
@@ -160,22 +161,24 @@ export function assistant(db: Db, owner: number, clock: Clock = () => new Date()
   async function facts(areas: Area[], limit = FACTS_LIMIT): Promise<Record<string, unknown>> {
     const today = todayOf(clock);
     const out: Record<string, unknown> = { today };
+    // The kitchen and the calendar are the household's: what any adult added, except another's just-me events.
+    const reach = await reachOf(db, owner);
     if (areas.includes('kitchen')) {
-      const recipes = (await attachTags(db, owner, 'recipe', await db.all<{ id: number; title: string }>('SELECT id, title FROM recipes WHERE owner_id = ? ORDER BY title', [owner])))
+      const recipes = (await attachTags(db, owner, 'recipe', await db.all<{ id: number; title: string }>(`SELECT id, title FROM recipes WHERE ${within('owner_id', reach)} ORDER BY title`)))
         .map((r) => ({ id: r.id, title: r.title, tags: r.tag_list.map((t) => t.name).join(',') }));
       const lines = await db.all<{ recipe_id: number; text: string }>(
-        "SELECT l.recipe_id, l.text FROM recipe_lines l JOIN recipes r ON r.id = l.recipe_id WHERE r.owner_id = ? AND l.part = 'ingredients' AND l.is_heading = 0 ORDER BY l.recipe_id, l.sort_order", [owner]);
+        `SELECT l.recipe_id, l.text FROM recipe_lines l JOIN recipes r ON r.id = l.recipe_id WHERE ${within('r.owner_id', reach)} AND l.part = 'ingredients' AND l.is_heading = 0 ORDER BY l.recipe_id, l.sort_order`);
       out.recipes = recipes.map((r) => ({
         title: r.title, ...(r.tags ? { tags: r.tags } : {}), ingredients: lines.filter((l) => l.recipe_id === r.id).map((l) => l.text).slice(0, 40),
       }));
       out.pantry = (await db.all<{ name: string; quantity: number | null; unit: string | null; expires_on: string | null }>(
-        'SELECT i.name, p.quantity, p.unit, p.expires_on FROM pantry p JOIN ingredients i ON i.id = p.ingredient_id WHERE p.owner_id = ? ORDER BY i.name', [owner]))
+        `SELECT i.name, p.quantity, p.unit, p.expires_on FROM pantry p JOIN ingredients i ON i.id = p.ingredient_id WHERE ${within('p.owner_id', reach)} ORDER BY i.name`))
         .map((p) => ({ name: p.name, ...(p.quantity !== null ? { amount: [p.quantity, p.unit].filter((x) => x !== null).join(' ') } : {}), ...(p.expires_on ? { use_by: p.expires_on } : {}) }));
       out.grocery_list = (await db.all<{ label: string; quantity: number | null; unit: string | null }>(
-        'SELECT label, quantity, unit FROM grocery WHERE owner_id = ? AND done = 0 ORDER BY id', [owner])).map((g) => [g.quantity, g.unit, g.label].filter((x) => x !== null).join(' '));
+        `SELECT label, quantity, unit FROM grocery WHERE ${within('owner_id', reach)} AND done = 0 ORDER BY id`)).map((g) => [g.quantity, g.unit, g.label].filter((x) => x !== null).join(' '));
       out.meals_this_week = await db.all(
         `SELECT m.day, m.meal, COALESCE(r.title, m.title) AS what FROM meal_plan m LEFT JOIN recipes r ON r.id = m.recipe_id
-         WHERE m.owner_id = ? AND m.day BETWEEN ? AND ? ORDER BY m.day, m.meal`, [owner, today, addDays(today, 7)]);
+         WHERE ${within('m.owner_id', reach)} AND m.day BETWEEN ? AND ? ORDER BY m.day, m.meal`, [today, addDays(today, 7)]);
     }
     if (areas.includes('things')) {
       const places = placePaths(await db.all('SELECT id, parent_id, name, note FROM places WHERE owner_id = ?', [owner]));
@@ -206,7 +209,7 @@ export function assistant(db: Db, owner: number, clock: Clock = () => new Date()
     }
     if (areas.includes('calendar')) {
       const until = addDays(today, 30);
-      out.calendar_next_30_days = await db.all('SELECT day, end_day, time, title FROM events WHERE owner_id = ? AND day BETWEEN ? AND ? ORDER BY day, time', [owner, today, until]);
+      out.calendar_next_30_days = await db.all(`SELECT day, end_day, time, title FROM events WHERE ${seenWhere('owner_id', 'just_me', owner, reach)} AND day BETWEEN ? AND ? ORDER BY day, time`, [today, until]);
       // Other calendars: when, and nothing about what.
       out.busy_times = (await db.all<{ day: string; time: string | null; end_time: string | null }>(
         `SELECT e.day, e.time, e.end_time FROM followed_events e JOIN followed_calendars f ON f.id = e.calendar_id

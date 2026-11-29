@@ -13,8 +13,9 @@ let owner: number;
 let time: Date;
 const clock = Object.assign(() => time, { today: () => '2046-03-05' });
 
-async function person(name: string): Promise<number> {
-  return (await db.run("INSERT INTO users (username, password_hash, created_at) VALUES (?, 'x', 'now')", [name])).lastId;
+/** A kid's own sign-in keeps its own records apart (adults share the kitchen and calendar), so the tests that need "another person" use one. */
+async function person(name: string, kind: 'adult' | 'kid' = 'adult'): Promise<number> {
+  return (await db.run("INSERT INTO users (username, password_hash, kind, created_at) VALUES (?, 'x', ?, 'now')", [name, kind])).lastId;
 }
 
 beforeEach(async () => {
@@ -89,7 +90,7 @@ it('the link carries only what was ticked, and only its own person', async () =>
   const k = kitchen(db, owner, clock);
   await k.addPlan({ day: '2046-03-06', meal: 'dinner', title: 'Stew' });
   await calendar(db, owner, clock).createEvent({ title: 'Book club', day: '2046-03-10' });
-  const other = await person('other');
+  const other = await person('other', 'kid');
   await calendar(db, other, clock).createEvent({ title: 'Their secret', day: '2046-03-10' });
 
   const link = calendarFeed(db, owner, clock);

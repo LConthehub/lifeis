@@ -11,6 +11,8 @@ const Recipes = lazyPage(() => import('./pages/Recipes'));
 const RecipePage = lazyPage(() => import('./pages/Recipes').then((m) => ({ default: m.RecipePage })));
 const Week = lazyPage(() => import('./pages/Week'));
 const Groceries = lazyPage(() => import('./pages/Groceries'));
+const SharedGroceries = lazyPage(() => import('./pages/SharedGroceries'));
+const SharedChores = lazyPage(() => import('./pages/SharedChores'));
 const Pantry = lazyPage(() => import('./pages/Pantry'));
 const Settings = lazyPage(() => import('./pages/Settings'));
 const Things = lazyPage(() => import('./pages/Things'));
@@ -85,7 +87,9 @@ import AccessNote from './components/AccessNote';
 import { AskCard } from './components/Assistant';
 import Art, { Stripe } from './components/Art';
 import PageLoading from './components/PageLoading';
+import { cardClass } from './components/ui';
 import lazyPage from './lazyPage';
+import { SignInKindContext, useHideWhatRefuses } from './components/signInKind';
 import { asset, isBrowserDemo } from './browserDemo.js';
 
 // The demo that runs in a browser as plain files keeps the page's address after a #, so a refresh works anywhere.
@@ -120,6 +124,22 @@ const SECTIONS = [
     // The third place in a tab is the older addresses that still open it (the book shelves are now chips in the Collection).
     tabs: [['/media', 'Collection', ['/media/books', '/media/ebooks', '/media/audiobooks']], ['/media/lists', 'Lists'], ['/media/connections', 'Connections', ['/media/servers']]] },
 ];
+
+// A kid or a helper sees only some pages (the server holds the line, see server/src/kinds.ts; this only keeps the menu and the
+// address bar honest). Anywhere else shows "This part is for adults" without asking the server for anything.
+// A kid: the family's everyday parts. A helper: only what an adult shared with them (user.shares, each with the page it opens).
+const KID_LINKS = [['/calendar', 'Calendar'], ['/plans', 'Plans'], ['/groceries', 'Groceries'], ['/week', 'Meals'], ['/recipes', 'Recipes'], ['/media/lists', 'Lists'], ['/things/upkeep', 'Chores'], ['/routines', 'Routines'], ['/things/pets', 'Pets'], ['/manual', 'House manual']];
+const HELPER_PAGES = { grocery: ['/groceries', 'Groceries'], chores: ['/things/upkeep', 'Chores'], routines: ['/routines', 'Routines'], manual: ['/manual', 'House manual'], pets: ['/things/pets', 'Pets'] };
+const KID_NOT = ['/manual/services', '/plans/holidays', '/plans/trips', '/things/upkeep/chart'];
+/** The pages a kid or a helper opens, as [address, name]. */
+const pagesFor = (user) => (user.kind === 'helper'
+  ? (user.shares ?? []).map((share) => HELPER_PAGES[share.key]).filter(Boolean)
+  : KID_LINKS);
+const reachableBy = (user, path) => {
+  if (!user.kind || user.kind === 'adult' || path === '/') return true;
+  const open = [...pagesFor(user).map(([to]) => to), ...(user.kind === 'kid' ? ['/pantry'] : []), '/settings'];
+  return !KID_NOT.some((no) => path.startsWith(no)) && open.some((page) => path === page || path.startsWith(page + '/'));
+};
 
 export default function App() {
   const [auth, setAuth] = useState({ user: undefined, setupRequired: false });
@@ -175,15 +195,20 @@ function Shell({ user, demo = false, onLogout }) {
     watch.observe(main, { childList: true, subtree: true, characterData: true });
     return () => watch.disconnect();
   }, [pathname]);
-  const section = SECTIONS.find((s) => s.owns(pathname));
+  const section = reachableBy(user, pathname) ? SECTIONS.find((s) => s.owns(pathname)) : undefined;
+  const adult = !user.kind || user.kind === 'adult';
+  const opens = useCallback((to) => reachableBy(user, to), [user]);
+  useHideWhatRefuses(user.kind ?? 'adult', pathname, opens);
   // The calendar ("planning") lives in "on track", so choosing it shows that.
-  const showing = SECTIONS.filter((s) => !life || life.sections.includes(s.word) || (s.word === 'making' && life.sections.includes('planning')) || s === section);
+  const showing = SECTIONS.filter((s) => !life || life.sections.includes(s.word) || (s.word === 'making' && life.sections.includes('planning')) || s === section)
+    .filter((s) => adult || s.tabs.some(([to]) => reachableBy(user, to)));
   // The Garden tab shows once gardening is checked in "What Life Is looks after" (or while a garden page is open).
-  const tabs = section ? section.tabs.filter(([to]) => to !== '/garden' || pathname.startsWith('/garden') || life?.areas?.includes('gardening')) : [];
+  const tabs = section ? section.tabs.filter(([to]) => (to !== '/garden' || pathname.startsWith('/garden') || life?.areas?.includes('gardening')) && reachableBy(user, to)) : [];
   const exact = (to) => ['/recipes', '/things', '/projects', '/media', '/calendar', '/money'].includes(to);
   // The page an AI app sends a person to stands alone, without the menu bar.
   if (pathname === '/connect') return <main className="safe-sides mx-auto max-w-5xl px-3 py-4"><Suspense fallback={<PageLoading />}><Connect /></Suspense></main>;
   return (
+    <SignInKindContext.Provider value={user.kind ?? 'adult'}>
     <div className="safe-sides min-h-screen">
       <header className="safe-top sticky top-0 z-30 bg-life-bar text-white shadow-sm print:hidden">
         <div className="mx-auto flex max-w-5xl flex-wrap items-center gap-x-3 gap-y-1 px-4 py-3 xl:max-w-6xl">
@@ -194,13 +219,13 @@ function Shell({ user, demo = false, onLogout }) {
             </Link>
             <SectionMenu showing={showing} section={section} atHome={pathname === '/'} />
           </div>
-          <div className="order-2 ml-auto"><Search /></div>
+          <div className="order-2 ml-auto">{adult && <Search />}</div>
           <NavLink to="/settings" aria-label="Settings" className="order-2 text-sm text-white/90 hover:text-white hover:underline"><span className="hidden sm:inline">Settings</span><span aria-hidden="true" className="sm:hidden"><Icon of="settings" size={22} /></span></NavLink>
           {tabs.length > 1 && (
             <nav className="order-4 flex w-full min-w-0 flex-nowrap justify-between gap-0 overflow-x-auto sm:justify-start sm:gap-1" aria-label={`Life is ${section.shown ?? section.word}`}>
               {/* One row, always (owner, Nov 25, 2026): on a phone the five tabs share the width with less space around each. */}
               {tabs.map(([to, label, also = []]) => (
-                <NavLink key={to} to={to} end={exact(to)} className={({ isActive }) => `flex min-h-[44px] shrink-0 items-center whitespace-nowrap rounded-full px-2 py-1 text-[13px] font-medium sm:min-h-0 sm:px-3 sm:text-sm ${isActive || also.some((p) => pathname === p || pathname.startsWith(`${p}/`)) ? 'bg-white/15 text-white' : 'text-white/80 hover:bg-white/10 hover:text-white'}`}>{label}</NavLink>
+                <NavLink key={to} to={to} end={exact(to)} className={({ isActive }) => `flex min-h-[44px] shrink-0 items-center whitespace-nowrap rounded-full px-2 py-1 text-[13px] font-medium sm:min-h-0 sm:px-3 sm:text-sm ${isActive || also.some((p) => pathname === p || pathname.startsWith(`${p}/`)) ? 'bg-white/15 text-white' : 'text-white/80 hover:bg-white/10 hover:text-white'}`}>{!adult && to === '/things/upkeep' ? 'Chores' : label}</NavLink>
               ))}
             </nav>
           )}
@@ -218,16 +243,17 @@ function Shell({ user, demo = false, onLogout }) {
             Things that reach outside (email, look-ups, sharing links) are turned off here. <a href="https://lifeis.living" className="underline">About Life Is</a>
           </p>
         )}
-        <AccessNote show={Boolean(section) && section.word !== 'eating' && pathname !== '/' && !pathname.startsWith('/settings')} pathname={pathname} />
+        <AccessNote show={adult && Boolean(section) && section.word !== 'eating' && pathname !== '/' && !pathname.startsWith('/settings')} pathname={pathname} />
         {/* Only for someone who turned the assistant on and chose "on every page". Home has its own. */}
-        {pathname !== '/' && !pathname.startsWith('/settings') && <AskCard place="everywhere" className="mb-4 print:hidden" />}
+        {adult && pathname !== '/' && !pathname.startsWith('/settings') && <AskCard place="everywhere" className="mb-4 print:hidden" />}
         <Suspense fallback={<PageLoading />}>
+        {!reachableBy(user, pathname) ? <ForAdults /> : (
         <Routes>
-          <Route path="/" element={<Home user={user} />} />
+          <Route path="/" element={adult ? <Home user={user} /> : <OtherKindsHome user={user} />} />
           <Route path="/recipes" element={<Recipes />} />
           <Route path="/recipes/:id" element={<RecipePage />} />
           <Route path="/week" element={<Week />} />
-          <Route path="/groceries" element={<Groceries />} />
+          <Route path="/groceries" element={adult ? <Groceries /> : <SharedGroceries user={user} />} />
           <Route path="/pantry" element={<Pantry />} />
           <Route path="/prices" element={<Prices />} />
           <Route path="/things" element={<Things />} />
@@ -251,9 +277,9 @@ function Shell({ user, demo = false, onLogout }) {
           <Route path="/check-in" element={<CheckInPage />} />
           <Route path="/incident-log" element={<IncidentLogPage />} />
           <Route path="/incident-log/print" element={<IncidentPrintPage />} />
-          <Route path="/things/upkeep" element={<UpkeepPage />} />
+          <Route path="/things/upkeep" element={adult ? <UpkeepPage /> : <SharedChores user={user} />} />
           <Route path="/things/upkeep/chart" element={<ChoreChart />} />
-          <Route path="/things/upkeep/:id" element={<JobPage />} />
+          <Route path="/things/upkeep/:id" element={adult ? <JobPage /> : <Navigate to="/things/upkeep" replace />} />
           <Route path="/things/stickers" element={<ThingStickersPage />} />
           <Route path="/things/report" element={<HomeReport />} />
           <Route path="/things/guns/print" element={<GunList />} />
@@ -307,6 +333,7 @@ function Shell({ user, demo = false, onLogout }) {
           <Route path="/settings/:group" element={<Settings user={user} onLogout={onLogout} onLifeChanged={setLife} />} />
           <Route path="*" element={<Navigate to="/" replace />} />
         </Routes>
+        )}
         </Suspense>
         </div>
       </main>
@@ -320,8 +347,53 @@ function Shell({ user, demo = false, onLogout }) {
           {showing.map((s) => <BarLink key={s.word} to={s.home} icon={s.icon} word={s.shown ?? s.word} current={s === section} />)}
         </div>
       </nav>
-      <LifeFirstRun open={!!life && life.areas === null} onDone={(data) => (data ? setLife(data) : loadLife())} />
+      <LifeFirstRun open={adult && !!life && life.areas === null} onDone={(data) => (data ? setLife(data) : loadLife())} />
     </div>
+    </SignInKindContext.Provider>
+  );
+}
+
+/** What a kid or a helper reaches is a short list: the page they see first. A helper's says what was shared and by whom. */
+function OtherKindsHome({ user }) {
+  const helper = user.kind === 'helper';
+  const link = 'flex min-h-[44px] items-center rounded-xl bg-life-50 px-4 py-2 text-sm font-medium text-life-800 hover:bg-life-100 dark:bg-life-700 dark:text-life-50';
+  return (
+    <section className="space-y-4" data-other-home>
+      <h1 className="font-display text-xl font-bold text-life-800 dark:text-life-50">Hi {user.name}</h1>
+      {helper
+        ? <p className="text-sm text-gray-700 dark:text-life-100">You can look at what an adult shares with you, and check things off. You can't add, change or remove.</p>
+        : <p className="text-sm text-gray-700 dark:text-life-100">Here is what you can open. Money and the things adults keep private are not here.</p>}
+      {helper && (user.shares ?? []).length === 0 && <p className="text-sm text-gray-700 dark:text-life-100" role="note">Nothing has been shared with you yet. Ask an adult in the household.</p>}
+      {helper ? (
+        <ul className="space-y-2" aria-label="Shared with you">
+          {(user.shares ?? []).map((share) => {
+            const page = HELPER_PAGES[share.key];
+            if (!page) return null;
+            return (
+              <li key={share.key} data-shared={share.key}>
+                <Link to={page[0]} className={link}>{page[1]}</Link>
+                <p className="px-1 pt-1 text-xs text-gray-600 dark:text-life-200">{share.by ? share.by + ' shared this with you.' : 'An adult shared this with you.'}</p>
+              </li>
+            );
+          })}
+        </ul>
+      ) : (
+        <ul className="grid gap-2 sm:grid-cols-2" aria-label="Where to go">
+          {KID_LINKS.map(([to, label]) => <li key={to}><Link to={to} className={link}>{label}</Link></li>)}
+        </ul>
+      )}
+    </section>
+  );
+}
+
+/** Shown in place of a page a kid or a helper may not open. */
+function ForAdults() {
+  return (
+    <section className={`${cardClass} space-y-3`} role="note" data-for-adults>
+      <h1 className="font-display text-xl font-bold text-life-800 dark:text-life-50">This part is for adults</h1>
+      <p className="text-sm text-gray-700 dark:text-life-100">Ask an adult in your household if you need something from here.</p>
+      <Link to="/" className="flex min-h-[44px] w-fit items-center rounded-xl border border-life-200 px-4 py-2 text-sm text-life-700 hover:bg-life-50 dark:border-life-700 dark:text-life-100">Back to the start</Link>
+    </section>
   );
 }
 

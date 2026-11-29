@@ -250,8 +250,8 @@ export function medicines(db: Db, viewer: number, clock: Clock = () => new Date(
     const forPet = unsaid ? existing?.for_pet ?? null : input.for_pet ?? null;
     const forMember = unsaid ? existing?.for_member ?? null : input.for_member ?? null;
     if (forPet !== null && forMember !== null) throw new Problem(400, 'A list is for one person or one pet');
-    if (forPet !== null && !(await q.get('SELECT 1 AS one FROM pets WHERE id = ? AND owner_id = ?', [forPet, viewer]))) throw new Problem(404, "That pet isn't yours");
-    if (forMember !== null && !(await q.get('SELECT 1 AS one FROM household_members WHERE id = ? AND owner_id = ?', [forMember, viewer]))) throw new Problem(404, "That person isn't in your household");
+    if (forPet !== null && !(await q.get('SELECT 1 AS one FROM pets WHERE id = ? AND (owner_id = ? OR shared = 1)', [forPet, viewer]))) throw new Problem(404, "That pet isn't yours");
+    if (forMember !== null && !(await q.get('SELECT 1 AS one FROM household_members WHERE id = ? AND (owner_id = ? OR shared = 1)', [forMember, viewer]))) throw new Problem(404, "That person isn't in your household");
     const phones = [clean(input.prescriber_phone, 40), clean(input.pharmacy_phone, 40)];
     if (!phones.every(phoneOk)) throw new Problem(400, 'A phone number is digits, with spaces, dashes or brackets');
     const perDose = whole(input.per_dose, 'How many one dose uses', 1, 99) ?? 1;
@@ -295,10 +295,10 @@ export function medicines(db: Db, viewer: number, clock: Clock = () => new Date(
       const all: Medicine[] = [];
       for (const r of rows) all.push(await build(db, r));
       const subjects: Subject[] = [{ kind: 'me', id: null, name: 'You', times: await timesFor(db, 'me', null) }];
-      for (const p of await db.all<{ id: number; name: string }>('SELECT id, name FROM pets WHERE owner_id = ? ORDER BY name COLLATE NOCASE, id', [viewer])) {
+      for (const p of await db.all<{ id: number; name: string }>('SELECT id, name FROM pets WHERE (owner_id = ? OR shared = 1) ORDER BY name COLLATE NOCASE, id', [viewer])) {
         subjects.push({ kind: 'pet', id: p.id, name: p.name, times: await timesFor(db, 'pet', p.id) });
       }
-      for (const m of await db.all<{ id: number; name: string }>('SELECT id, name FROM household_members WHERE owner_id = ? ORDER BY name COLLATE NOCASE, id', [viewer])) {
+      for (const m of await db.all<{ id: number; name: string }>('SELECT id, name FROM household_members WHERE (owner_id = ? OR shared = 1) ORDER BY name COLLATE NOCASE, id', [viewer])) {
         subjects.push({ kind: 'member', id: m.id, name: m.name, times: await timesFor(db, 'member', m.id) });
       }
       return {

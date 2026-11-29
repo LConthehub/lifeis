@@ -23,8 +23,9 @@ const clock = Object.assign(() => new Date(`${day}T${time}:00`), { today: () => 
 const problem = (status: number) => expect.objectContaining({ name: 'Problem', status });
 const THANKSGIVING = { name: 'Thanksgiving', rule: { kind: 'weekday', month: 11, weekday: 4, nth: 4 } } as const;
 
-async function person(name: string): Promise<number> {
-  return (await db.run("INSERT INTO users (username, password_hash, created_at) VALUES (?, 'x', 'now')", [name])).lastId;
+/** A kid's own sign-in keeps its own records apart (adults share the kitchen and calendar), so the tests that need "another person" use one. */
+async function person(name: string, kind: 'adult' | 'kid' = 'adult'): Promise<number> {
+  return (await db.run("INSERT INTO users (username, password_hash, kind, created_at) VALUES (?, 'x', ?, 'now')", [name, kind])).lastId;
 }
 const mine = () => holidays(db, owner, clock);
 
@@ -100,7 +101,7 @@ it('suggests nothing: a new Life Is has no holidays', async () => {
 
 it('keeps each person own holidays to themselves', async () => {
   const made = await mine().create(THANKSGIVING);
-  const other = await person('other');
+  const other = await person('other', 'kid');
   expect(await holidays(db, other, clock).list()).toEqual([]);
   await expect(holidays(db, other, clock).get(made.id)).rejects.toEqual(problem(404));
   await expect(holidays(db, other, clock).year(made.years[0]!.plan_id)).rejects.toEqual(problem(404));
@@ -300,13 +301,17 @@ it('hides a gift from the person it is for, whoever can see the spending, until 
   expect(theirs.entries.map((e) => e.label)).toEqual(['Rent']); // they see the shared category's spending, and not the gift
   expect(theirs.total.spent).toBe(100000);
   expect(JSON.stringify(theirs)).not.toMatch(/Binoculars|gift/i);
-  expect(await holidays(db, partner, clock).list()).toEqual([]);
-  expect(await plans(db, partner, clock).list()).toEqual([]);
+  // The holiday is the household's, so the partner sees it and its plan, but not the gift that is for them.
+  expect((await holidays(db, partner, clock).list()).map((h) => h.name)).toEqual(['Thanksgiving']);
+  expect((await plans(db, partner, clock).list()).map((p) => p.name)).toEqual(['Thanksgiving 2026']);
+  expect((await holidays(db, partner, clock).year(planId)).gifts).toEqual([]);
+  expect((await mine().year(planId)).gifts.map((g) => g.idea)).toEqual(['Binoculars']);
   expect(await givenTo(db, partner, clock)).toEqual([]); // before the day: nothing
   day = '2026-11-26';
   expect(await givenTo(db, partner, clock)).toEqual([]); // on the day itself: still nothing
   day = '2026-11-27';
   expect(await givenTo(db, partner, clock)).toEqual([{ holiday: 'Thanksgiving', year: 2026, day: '2026-11-26', idea: 'Binoculars' }]);
+  expect((await holidays(db, partner, clock).year(planId)).gifts.map((g) => g.idea)).toEqual(['Binoculars']); // once the days are over it is no secret
   expect(await givenTo(db, owner, clock)).toEqual([]);
 });
 
@@ -448,7 +453,7 @@ it('rolls back a gift or decoration that is not valid, and refuses what is not t
   await expect(mine().addDecor(planId, { spot: 'Porch', label: 'x', box_id: 9999 })).rejects.toEqual(problem(404));
   await mine().addPerson(planId, 'guest', { name: 'Sam' });
   await expect(mine().addPerson(planId, 'guest', { name: 'sam' })).rejects.toEqual(problem(409));
-  const other = await person('other');
+  const other = await person('other', 'kid');
   await expect(mine().addPerson(planId, 'card', { user_id: other, member_id: 1 })).rejects.toEqual(problem(400));
   await expect(holidays(db, other, clock).updateGift(1, {})).rejects.toEqual(problem(404));
   expect((await tags(db, owner, clock).list()).map((t) => t.path)).toEqual(['Thanksgiving']); // the holiday's own tag, made once
@@ -487,7 +492,7 @@ it('guests, cards, gifts and decorations work on any plan, not only a holiday', 
   await mine().removeGift(g.id);
   expect(await db.get('SELECT 1 AS x FROM money_entries WHERE owner_id = ?', [owner])).toBeUndefined();
   // Someone else's plan is not theirs to add to.
-  const other = (await db.run("INSERT INTO users (username, password_hash, created_at) VALUES ('other', 'x', 'now')")).lastId;
+  const other = (await db.run("INSERT INTO users (username, password_hash, kind, created_at) VALUES ('other', 'x', 'kid', 'now')")).lastId;
   await expect(holidays(db, other, clock).addGift(lunch.id, { who: 'Hank', idea: 'A frame' })).rejects.toEqual(problem(404));
   await expect(holidays(db, other, clock).gathering(lunch.id)).rejects.toEqual(problem(404));
 });
@@ -516,7 +521,7 @@ it('makes a plan come back every year: the next year starts from it, with its pa
   expect((await p.get(party.id)).yearly).toBeNull();
   expect((await p.list()).map((x) => x.name).sort()).toEqual(['Block party 2026', 'Block party 2027']);
   // Someone else's plan is not theirs to make yearly.
-  const other = await person('other');
+  const other = await person('other', 'kid');
   await expect(holidays(db, other, clock).makeYearly(party.id, { rule: { kind: 'manual' } })).rejects.toEqual(problem(404));
 });
 

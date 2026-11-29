@@ -310,7 +310,7 @@ export default function PlansPage() {
 }
 
 function PlanForm({ plan, onDone }) {
-  const [form, setForm] = useState({ name: plan.name || '', start_day: plan.start_day, end_day: plan.end_day && plan.end_day !== plan.start_day ? plan.end_day : '', note: plan.note || '' });
+  const [form, setForm] = useState({ name: plan.name || '', start_day: plan.start_day, end_day: plan.end_day && plan.end_day !== plan.start_day ? plan.end_day : '', note: plan.note || '', justMe: Boolean(plan.just_me) });
   const [longer, setLonger] = useState(Boolean(plan.parts?.includes('more_days') || (plan.end_day && plan.end_day !== plan.start_day)));
   const [tags, setTags] = useState(plan.tag_list || []);
   const [error, setError] = useState('');
@@ -324,7 +324,7 @@ function PlanForm({ plan, onDone }) {
   const set = (k) => (e) => setForm({ ...form, [k]: e.target.value });
   const submit = async (e) => {
     e.preventDefault();
-    const body = { name: form.name, start_day: form.start_day, end_day: (longer && form.end_day) || null, note: form.note || null, story: plan.story ?? null, ...(plan.id || starts.length === 0 ? {} : { start }) };
+    const body = { name: form.name, start_day: form.start_day, end_day: (longer && form.end_day) || null, note: form.note || null, story: plan.story ?? null, ...(plan.id && plan.mine === false ? {} : { just_me: form.justMe }), ...(plan.id || starts.length === 0 ? {} : { start }) };
     try { const { data } = plan.id ? await axios.put(`/api/plans/${plan.id}`, body) : await axios.post('/api/plans', body); data.tag_list = await saveTags('plan', data.id, tags); onDone(data); } catch (err) { setError(errorMessage(err, "Couldn't save")); }
   };
   return (
@@ -354,6 +354,12 @@ function PlanForm({ plan, onDone }) {
       )}
       <Field label="What it's for"><textarea rows={2} value={form.note} onChange={set('note')} className={inputClass} /></Field>
       <TagPicker value={tags} onChange={setTags} />
+      {!(plan.id && plan.mine === false) && (
+        <label className="flex min-h-[44px] cursor-pointer items-start gap-2 text-sm text-gray-800 dark:text-life-50">
+          <input type="checkbox" checked={form.justMe} onChange={(e) => setForm({ ...form, justMe: e.target.checked })} className="mt-0.5 h-5 w-5 flex-none accent-life-600" />
+          <span>Just me <span className="block text-xs text-gray-500 dark:text-life-300">Others in the household won't see this.</span></span>
+        </label>
+      )}
       {!plan.id && <p className="text-xs text-gray-500 dark:text-life-300">A day that has already gone is fine: that's a memory, written down afterwards.</p>}
       {error && <p className="text-sm text-red-600">{error}</p>}
       <div className="text-right"><button type="submit" className={buttonClass}>Save</button></div>

@@ -257,9 +257,10 @@ it('keeps a household member routine off the front page, shows it on the chart, 
   // Taking the tick back takes the points back.
   await mine().finish(r.times[0]!.id, false);
   expect((await home.allowance({ period: 'this_week' })).people.find((p) => p.id === kid.id)).toMatchObject({ points: 0 });
-  // Someone else's household member can't be named.
+  // A child is the whole household's, so another sign-in's child can be named; one that isn't there can't.
   const other = (await upkeep(db, partner, clock).addMember('Lee'))[0]!;
-  await expect(mine().create({ name: 'X', for_member: other.id, times: [{ name: 'A', steps: [{ words: 'b' }] }] })).rejects.toEqual(problem(404));
+  expect((await mine().create({ name: 'X', for_member: other.id, times: [{ name: 'A', steps: [{ words: 'b' }] }] })).for_member).toBe(other.id);
+  await expect(mine().create({ name: 'X', for_member: 9999, times: [{ name: 'A', steps: [{ words: 'b' }] }] })).rejects.toEqual(problem(404));
 });
 
 it('checks what was sent', async () => {
@@ -431,7 +432,8 @@ it('shows a pet routine to every person, with the pet name, while a person routi
   await expect(mine().create({ name: 'Both', for_user: owner, for_pet: biscuit.id, times: [{ name: 'A', steps: [{ words: 'x' }] }] })).rejects.toEqual(problem(400));
   const other = pets(db, partner, clock);
   const theirs = await other.create({ name: 'Nibbles' });
-  await expect(mine().create({ name: 'Not mine', for_pet: theirs.id, times: [{ name: 'A', steps: [{ words: 'x' }] }] })).rejects.toEqual(problem(404));
+  await expect(mine().create({ name: 'Not mine', for_pet: 9999, times: [{ name: 'A', steps: [{ words: 'x' }] }] })).rejects.toEqual(problem(404));
+  expect((await mine().create({ name: 'Theirs too', for_pet: theirs.id, times: [{ name: 'A', steps: [{ words: 'x' }] }] })).for_pet).toBe(theirs.id); // a pet is the whole household's
   // The two feed steps use the food when one is given, and the starter needs a pet.
   await expect(mine().addStarter('cat-daily')).rejects.toEqual(problem(400));
 });
@@ -481,11 +483,12 @@ it('keeps the pet link in the download and when it is brought in, and leaves a r
   for (const k of done.kinds) expect(k.ok, `${k.key}: ${k.problem}`).toBe(true);
   const theirs = (await mine(bob).list()).filter((x) => x.mine);
   expect(theirs.map((x) => [x.name, x.who_kind, x.who])).toEqual([['Dog, daily', 'pet', 'Biscuit']]);
-  expect(theirs[0]!.for_pet).not.toBe(biscuit.id);
+  expect(theirs[0]!.for_pet).toBe(biscuit.id); // the pet is the household's, so it links to the one already here
   expect(theirs[0]!.times.map((t) => t.steps.length)).toEqual([3, 2]);
   // Reading it twice adds nothing.
   expect((await bringInDownload(db, bob, files, ['routines'], clock)).kinds[0]).toMatchObject({ key: 'routines', fresh: 0, already: 1 });
   // Without the pets, it comes in as everyone's, and the count of what could not be linked says so.
+  await db.run('DELETE FROM pets');
   const carol = await person('carol');
   const lonely = await bringInDownload(db, carol, files, ['routines'], clock);
   expect(lonely.kinds[0]).toMatchObject({ key: 'routines', fresh: 1, unlinked: 1 });
@@ -508,6 +511,8 @@ it('upgrades from the version before pet routines: routines and ticks kept, tick
   for (const column of ['pieces_checked_on', 'pieces_checked_missing']) await db.run(`ALTER TABLE items DROP COLUMN ${column}`);
   await db.run('DROP TABLE plan_traditions');
   await db.run('DROP TABLE jottings');
+  await db.run('ALTER TABLE events DROP COLUMN just_me');
+  await db.run('ALTER TABLE plans DROP COLUMN just_me');
   await db.run('ALTER TABLE events DROP COLUMN travel_minutes');
   await db.run('DROP TABLE medicine_shares');
   await db.run('DROP INDEX idx_routine_steps_medicine');
@@ -526,6 +531,12 @@ it('upgrades from the version before pet routines: routines and ticks kept, tick
   for (const column of ['sets', 'reps', 'weight', 'weight_unit', 'minutes', 'distance', 'distance_unit']) for (const table of ['routine_steps', 'routine_ticks']) await db.run(`ALTER TABLE ${table} DROP COLUMN ${column}`);
   await db.run('ALTER TABLE routines DROP COLUMN for_pet');
   await db.run('ALTER TABLE routine_ticks DROP COLUMN ticked_at');
+  await db.run('ALTER TABLE household_members DROP COLUMN shared');
+  await db.run('ALTER TABLE pets DROP COLUMN shared');
+  await db.run('ALTER TABLE users DROP COLUMN in_charge');
+  await db.run('DROP TABLE kid_services');
+  await db.run('DROP TABLE helper_shares');
+  for (const column of ['kind', 'member_id', 'ends_on', 'made_by']) await db.run(`ALTER TABLE users DROP COLUMN ${column}`);
   await db.run('PRAGMA user_version = 55');
   expect(await migrate(db)).toBe(LATEST);
   const before = (await mine(partner).today())[0]!;
@@ -664,6 +675,8 @@ it('upgrades from the version before workouts: routines and ticks stay, as plain
   for (const column of ['pieces_checked_on', 'pieces_checked_missing']) await db.run(`ALTER TABLE items DROP COLUMN ${column}`);
   await db.run('DROP TABLE plan_traditions');
   await db.run('DROP TABLE jottings');
+  await db.run('ALTER TABLE events DROP COLUMN just_me');
+  await db.run('ALTER TABLE plans DROP COLUMN just_me');
   await db.run('ALTER TABLE events DROP COLUMN travel_minutes');
   await db.run('DROP TABLE medicine_shares');
   await db.run('DROP INDEX idx_routine_steps_medicine');
@@ -680,6 +693,12 @@ it('upgrades from the version before workouts: routines and ticks stay, as plain
   for (const column of ['every_days', 'every_from']) await db.run(`ALTER TABLE routine_steps DROP COLUMN ${column}`);
   await db.run('ALTER TABLE routines DROP COLUMN kind');
   for (const column of ['sets', 'reps', 'weight', 'weight_unit', 'minutes', 'distance', 'distance_unit']) for (const table of ['routine_steps', 'routine_ticks']) await db.run(`ALTER TABLE ${table} DROP COLUMN ${column}`);
+  await db.run('ALTER TABLE household_members DROP COLUMN shared');
+  await db.run('ALTER TABLE pets DROP COLUMN shared');
+  await db.run('ALTER TABLE users DROP COLUMN in_charge');
+  await db.run('DROP TABLE kid_services');
+  await db.run('DROP TABLE helper_shares');
+  for (const column of ['kind', 'member_id', 'ends_on', 'made_by']) await db.run(`ALTER TABLE users DROP COLUMN ${column}`);
   await db.run('PRAGMA user_version = 56');
   expect(await migrate(db)).toBe(LATEST);
   const back = (await mine().list())[0]!;

@@ -2404,6 +2404,64 @@ export const MIGRATIONS: Migration[] = [
       `CREATE INDEX idx_care_log ON care_log(care_id, day)`,
     ],
   },
+  {
+    // Household people (household.ts): children and pets belong to the whole household, not to one sign-in. `shared` says so (a person
+    // cared for stays private to whoever added them, so they stay 0). `in_charge` marks a person in charge, who alone removes a child or pet.
+    // The sign-in that set up Life Is starts as a person in charge.
+    number: 87,
+    name: 'household people: children and pets shared by every adult, and people in charge',
+    statements: [
+      `ALTER TABLE household_members ADD COLUMN shared INTEGER NOT NULL DEFAULT 0`,
+      `ALTER TABLE pets ADD COLUMN shared INTEGER NOT NULL DEFAULT 0`,
+      `ALTER TABLE users ADD COLUMN in_charge INTEGER NOT NULL DEFAULT 0`,
+      `UPDATE household_members SET shared = 1 WHERE id NOT IN (SELECT member_id FROM care_people)`,
+      `UPDATE pets SET shared = 1`,
+      `UPDATE users SET in_charge = 1 WHERE is_admin = 1`,
+    ],
+  },
+  {
+    number: 88,
+    name: 'kinds of sign-in: adult, kid and helper, with an end date, and what a helper is shared',
+    statements: [
+      // Every sign-in so far is an adult. A kid sign-in is tied to a child (household_members.id); a helper may have an end date.
+      `ALTER TABLE users ADD COLUMN kind TEXT NOT NULL DEFAULT 'adult'`,
+      `ALTER TABLE users ADD COLUMN member_id INTEGER`,
+      `ALTER TABLE users ADD COLUMN ends_on TEXT`,
+      `ALTER TABLE users ADD COLUMN made_by INTEGER`,
+      `CREATE TABLE helper_shares (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        helper_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+        part TEXT NOT NULL,
+        shared_by INTEGER,
+        created_at TEXT NOT NULL,
+        UNIQUE (helper_id, part)
+      )`,
+    ],
+  },
+  {
+    number: 89,
+    name: 'the kitchen and the calendar are household-wide, with a just-me box on events and plans',
+    statements: [
+      // Nothing is moved or merged: every row keeps the sign-in that added it. An event or plan marked just_me is seen only by that sign-in.
+      `ALTER TABLE events ADD COLUMN just_me INTEGER NOT NULL DEFAULT 0`,
+      `ALTER TABLE plans ADD COLUMN just_me INTEGER NOT NULL DEFAULT 0`,
+    ],
+  },
+  {
+    number: 90,
+    name: 'outside services an adult turned on for a kid sign-in',
+    statements: [
+      // One row per kid and service. A kid reaches an outside service (a look-up, see core/src/lookups.ts) only while its row is here.
+      `CREATE TABLE kid_services (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        kid_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+        service TEXT NOT NULL,
+        set_by INTEGER,
+        created_at TEXT NOT NULL,
+        UNIQUE (kid_id, service)
+      )`,
+    ],
+  },
 ];
 
 export const LATEST =MIGRATIONS[MIGRATIONS.length - 1]!.number;

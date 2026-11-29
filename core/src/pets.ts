@@ -7,6 +7,7 @@
  * `pets(db, owner)` is one person's pets: everything it reads and writes is theirs.
  */
 import { atomic, type Db, type Queries, type Value } from './db.ts';
+import { mustBeInCharge } from './household.ts';
 import { Problem } from './problem.ts';
 import { attachTags, onlyTagged, unlink, type TagRef } from './tags.ts';
 import { clean, dayNumber, dayOrNull, pictureType, stamp, todayOf, type Clock } from './small.ts';
@@ -58,7 +59,7 @@ export function pets(db: Db, owner: number, clock: Clock = () => new Date()) {
   const now = () => stamp(clock());
 
   async function row(q: Queries, id: number): Promise<Row> {
-    const found = await q.get<Row>(`SELECT ${COLUMNS} FROM pets WHERE id = ? AND owner_id = ?`, [id, owner]);
+    const found = await q.get<Row>(`SELECT ${COLUMNS} FROM pets WHERE id = ? AND (owner_id = ? OR shared = 1)`, [id, owner]);
     if (!found) throw new Problem(404, "That pet isn't here anymore. It may have been deleted.");
     return found;
   }
@@ -96,15 +97,15 @@ export function pets(db: Db, owner: number, clock: Clock = () => new Date()) {
   return {
     async list(find: { tag?: number | null } = {}): Promise<PetSummary[]> {
       const care = await upkeep(db, owner, clock).list();
-      const found = await onlyTagged(db, owner, 'pet', await db.all<Row>(`SELECT ${COLUMNS} FROM pets WHERE owner_id = ? ORDER BY name COLLATE NOCASE, id`, [owner]), find.tag);
+      const found = await onlyTagged(db, owner, 'pet', await db.all<Row>(`SELECT ${COLUMNS} FROM pets WHERE (owner_id = ? OR shared = 1) ORDER BY name COLLATE NOCASE, id`, [owner]), find.tag);
       return attachTags(db, owner, 'pet', found.map((r) => summary(r, care)));
     },
     get: whole,
 
     async create(input: PetInput): Promise<Pet> {
       const made = await db.run(
-        'INSERT INTO pets (owner_id, name, species, breed, born_on, microchip, vet_name, vet_phone, food, note, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
-        [owner, ...checked(input), now(), now()]);
+        'INSERT INTO pets (owner_id, name, species, breed, born_on, microchip, vet_name, vet_phone, food, note, created_at, updated_at, shared) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, COALESCE((SELECT CASE kind WHEN \'adult\' THEN 1 ELSE 0 END FROM users WHERE id = ?), 1))',
+        [owner, ...checked(input), now(), now(), owner]);
       return whole(made.lastId);
     },
 
@@ -117,13 +118,15 @@ export function pets(db: Db, owner: number, clock: Clock = () => new Date()) {
 
     /** Remove a pet, with its care and its weights. */
     async remove(id: number): Promise<void> {
+      await mustBeInCharge(db, owner);
+      await row(db, id);
       await atomic(db, async (tx) => {
         // The pet's routines go with them, and their tags.
-        for (const r of await tx.all<{ id: number }>('SELECT r.id FROM routines r JOIN pets p ON p.id = r.for_pet WHERE p.id = ? AND p.owner_id = ?', [id, owner])) {
+        for (const r of await tx.all<{ id: number }>('SELECT r.id FROM routines r JOIN pets p ON p.id = r.for_pet WHERE p.id = ?', [id])) {
           await tx.run('DELETE FROM routines WHERE id = ?', [r.id]);
           await unlink(tx, 'routine', r.id);
         }
-        await tx.run('DELETE FROM pets WHERE id = ? AND owner_id = ?', [id, owner]);
+        await tx.run('DELETE FROM pets WHERE id = ?', [id]);
         await unlink(tx, 'pet', id);
       });
     },
@@ -157,7 +160,7 @@ export function pets(db: Db, owner: number, clock: Clock = () => new Date()) {
     },
 
     async removeWeight(weightId: number): Promise<void> {
-      await db.run('DELETE FROM pet_weights WHERE id = ? AND pet_id IN (SELECT id FROM pets WHERE owner_id = ?)', [weightId, owner]);
+      await db.run('DELETE FROM pet_weights WHERE id = ? AND pet_id IN (SELECT id FROM pets WHERE (owner_id = ? OR shared = 1))', [weightId, owner]);
     },
 
     async setPhoto(id: number, bytes: Uint8Array): Promise<Pet> {
@@ -171,7 +174,7 @@ export function pets(db: Db, owner: number, clock: Clock = () => new Date()) {
     },
 
     async photo(id: number): Promise<{ type: string; bytes: Uint8Array } | null> {
-      const found = await db.get<{ type: string | null; bytes: Uint8Array | null }>('SELECT photo_type AS type, photo AS bytes FROM pets WHERE id = ? AND owner_id = ?', [id, owner]);
+      const found = await db.get<{ type: string | null; bytes: Uint8Array | null }>('SELECT photo_type AS type, photo AS bytes FROM pets WHERE id = ? AND (owner_id = ? OR shared = 1)', [id, owner]);
       return found?.type && found.bytes ? { type: found.type, bytes: found.bytes } : null;
     },
 

@@ -61,7 +61,7 @@ const ACTIONS: Action[] = [
       const item = text(given, 'item', 'what to buy');
       const list = await kitchen(db, owner, clock).addGrocery({ label: item });
       const open = list.filter((g) => !g.done).length;
-      return { say: `Added ${item} to your grocery list. ${open === 1 ? 'It is the only thing on it.' : `There are ${open} things on it.`}`, open: '/groceries' };
+      return { say: `Added ${item} to your grocery list. ${open === 1 ? 'It is the only thing on it.' : `There are ${open} items on it.`}`, open: '/groceries' };
     },
   },
   {

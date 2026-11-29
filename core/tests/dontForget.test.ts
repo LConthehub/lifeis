@@ -75,7 +75,7 @@ it('Later hides a line for a week, and Not now until the thing changes', async (
 
 it('keeps one person\'s choices apart from another\'s, and refuses what it does not know', async () => {
   await kitchen(db, owner, clock).savePantry({ name: 'Milk', quantity: 1, unit: 'cup', expires_on: ymd(1) });
-  const other = (await db.run("INSERT INTO users (username, password_hash, created_at) VALUES ('other', 'x', 'now')", [])).lastId;
+  const other = (await db.run("INSERT INTO users (username, password_hash, kind, created_at) VALUES ('other', 'x', 'kid', 'now')", [])).lastId;
   const [milk] = await mine().lines();
   await mine().push(milk!.key, 'later');
   expect(await mine().lines()).toEqual([]);

@@ -13,8 +13,9 @@ let shop: ShoppingOf;
 let time: Date;
 const clock = () => time;
 
-async function person(name: string): Promise<number> {
-  return (await db.run("INSERT INTO users (username, password_hash, created_at) VALUES (?, 'x', 'now')", [name])).lastId;
+/** A kid's own sign-in keeps its own records apart (adults share the kitchen and calendar), so the tests that need "another person" use one. */
+async function person(name: string, kind: 'adult' | 'kid' = 'adult'): Promise<number> {
+  return (await db.run("INSERT INTO users (username, password_hash, kind, created_at) VALUES (?, 'x', ?, 'now')", [name, kind])).lastId;
 }
 
 beforeEach(async () => {
@@ -159,7 +160,7 @@ it("one person's prices and coupons are their own", async () => {
   await shop.setPrice(milk, 329);
   const s = await shop.addCoupon({ label: '$1 off', cents_off: 100 });
 
-  const theirs = shopping(db, await person('other'), clock);
+  const theirs = shopping(db, await person('other', 'kid'), clock);
   expect(await theirs.summary()).toMatchObject({ lines: [], coupons: [], totals: { trolley_cents: 0 } });
   await expect(theirs.setPrice(milk, 1)).rejects.toEqual(problem(404));
   await expect(theirs.history(milk)).rejects.toEqual(problem(404));
@@ -204,7 +205,7 @@ it('a product is taught once by its barcode, and found on the list ever after', 
   await expect(shop.scan('!!')).rejects.toEqual(problem(400));
   await expect(shop.learn('025500000276', 9999)).rejects.toEqual(problem(404));
   // Someone else scanning the same tin has taught nothing yet.
-  expect((await shopping(db, await person('other'), clock).scan('025500000276')).ingredient).toBeNull();
+  expect((await shopping(db, await person('other', 'kid'), clock).scan('025500000276')).ingredient).toBeNull();
 });
 
 it('scanning from a line: a grocery can have several barcodes, and a free-typed line becomes a known grocery', async () => {
@@ -259,7 +260,7 @@ it('prices are followed over time, like for like, and spending by the month', as
 
   expect(await shop.spending()).toEqual([{ month: '2046-03', cents: 798 + 349 + 349 + 1200, lines: 4 }, { month: '2046-02', cents: 1495 + 329, lines: 2 }, { month: '2046-01', cents: 698, lines: 1 }]);
   expect(await shop.spending(1)).toHaveLength(1);
-  expect(await shopping(db, await person('other'), clock).trends()).toEqual([]);
+  expect(await shopping(db, await person('other', 'kid'), clock).trends()).toEqual([]);
 });
 
 it('shops are a list of your own, spelt one way', async () => {
@@ -289,7 +290,7 @@ it('shops are a list of your own, spelt one way', async () => {
   // Taken off the list, what was paid there is still known.
   expect((await shop.removeStore(list[0]!.id)).map((x) => x.name)).toEqual(['Costco']);
   expect((await shop.history(milk))[0]!.store).toBe('Aldi Süd');
-  expect(await shopping(db, await person('other'), clock).stores()).toEqual([]);
+  expect(await shopping(db, await person('other', 'kid'), clock).stores()).toEqual([]);
 });
 
 it('the size bought goes with the price, so a bag and a tin compare for one ounce', async () => {
@@ -382,7 +383,7 @@ it('each thing has a usual shop and a usual size, so the list can be read shop b
 
   await expect(shop.setUsual(again, { size: 'a big one' })).rejects.toEqual(problem(400));
   await expect(shop.setUsual(9999, { store: 'Aldi' })).rejects.toEqual(problem(404));
-  await expect(shopping(db, await person('other'), clock).setUsual(again, { store: 'Aldi' })).rejects.toEqual(problem(404));
+  await expect(shopping(db, await person('other', 'kid'), clock).setUsual(again, { store: 'Aldi' })).rejects.toEqual(problem(404));
 });
 
 it("a plan's food gets a rough cost from the last price of each ingredient", async () => {
@@ -405,5 +406,5 @@ it("a plan's food gets a rough cost from the last price of each ingredient", asy
   expect(cost).toEqual({ currency: '$', ingredients: 4, priced: 2, cents: 648, unpriced: expect.arrayContaining(['saffron']) });
   expect(cost.unpriced).toHaveLength(2);
   await expect(shop.planCost(99999)).rejects.toEqual(expect.objectContaining({ status: 404 }));
-  await expect(shopping(db, await person('visitor'), clock).planCost(plan.id)).rejects.toEqual(expect.objectContaining({ status: 404 }));
+  await expect(shopping(db, await person('visitor', 'kid'), clock).planCost(plan.id)).rejects.toEqual(expect.objectContaining({ status: 404 }));
 });

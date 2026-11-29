@@ -282,6 +282,7 @@ export function makingRoutes(db: Db, tools?: { fetcher: Fetcher; sealer: Sealer 
     // People in the household without a sign-in, who do chores, and what a point is worth.
     ['GET', at('things/upkeep/members'), async (c) => ({ json: await jobs(c).members() })],
     ['POST', at('things/upkeep/members'), async (c) => ({ status: 201, json: await jobs(c).addMember(read.text(c.body, 'name')) })],
+    ['PUT', at('things/upkeep/members/:id'), async (c) => ({ json: await jobs(c).renameMember(c.id, read.text(c.body, 'name')) })],
     ['DELETE', at('things/upkeep/members/:id'), async (c) => ({ json: await jobs(c).removeMember(c.id) })],
     ['PUT', at('things/upkeep/points'), async (c) => (await jobs(c).setPointValue(read.maybeWhole(c.body, 'cents')), { json: await jobs(c).scores() })],
     ['GET', at('things/upkeep/scores'), async (c) => ({ json: await jobs(c).scores() })],

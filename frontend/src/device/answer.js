@@ -22,7 +22,7 @@ async function owner(db) {
   const found = await db.get('SELECT id, username FROM users ORDER BY id LIMIT 1');
   if (found) return { id: found.id, username: found.username, name: (await displayName(db, found.id).get()).name, is_admin: true };
   // No password is kept: 'none' can never match one.
-  const made = await db.run("INSERT INTO users (username, password_hash, is_admin, created_at) VALUES ('me', 'none', 1, ?)", [new Date().toISOString().slice(0, 19) + '+00:00']);
+  const made = await db.run("INSERT INTO users (username, password_hash, is_admin, in_charge, created_at) VALUES ('me', 'none', 1, 1, ?)", [new Date().toISOString().slice(0, 19) + '+00:00']);
   return { id: made.lastId, username: 'me', name: 'me', is_admin: true };
 }
 

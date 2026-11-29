@@ -189,6 +189,16 @@ check('the fridge sheet has emergency numbers, the Wi-Fi with its code, and how 
 const fridgePages = await pdf('manual-fridge');
 check('and is one page', fridge.height < 9.8 * 96 && fridgePages === 1, `${fridge.height}px, ${fridgePages} pages`);
 await picture('manual-fridge');
+// The Wi-Fi code on a phone-width page, light and dark: the code keeps its cream background, so it never turns upside down.
+await page.setViewportSize({ width: 375, height: 812 });
+for (const scheme of ['light', 'dark']) {
+  await page.emulateMedia({ media: 'print', colorScheme: scheme }); await wait(400);
+  const wifiBox = page.locator('[data-sheet="fridge"] [data-wifi]').first();
+  await wifiBox.screenshot({ path: `${shots}/branded-codes-wifi-${scheme}-375.png` });
+  const px = await wifiBox.locator('img').evaluate((img) => { const c = document.createElement('canvas'); c.width = c.height = 1; const g = c.getContext('2d'); g.drawImage(img, 0, 0, 1, 1); return [...g.getImageData(0, 0, 1, 1).data]; });
+  check(`the Wi-Fi code's corner is its cream quiet zone, not black (${scheme})`, px[0] > 200 && px[1] > 190);
+}
+await page.setViewportSize({ width: 1056, height: 816 });
 
 await open('/manual?sheet=zine');
 await asPaper();
