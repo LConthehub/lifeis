@@ -171,7 +171,7 @@ export function voice(db: Db, owner: number, clock: Clock = () => new Date()) {
       const done = await kept().addGroceries(things);
       const onList = done.items.filter((g) => !g.done).length;
       const already = done.already ? ` ${done.already === 1 ? 'One was' : `${done.already} were`} already there.` : '';
-      if (done.added === 0) return `${done.already === 1 ? 'That was' : 'Those were'} already on the list. That's ${count(onList, 'thing')} on the list.`;
+      if (done.added === 0) return `${done.already === 1 ? 'That was' : 'Those were'} already on the list. That's ${count(onList, 'item')} on the list.`;
       return `Added ${done.added}.${already} That's ${onList} on the list.`;
     },
 
@@ -184,10 +184,10 @@ export function voice(db: Db, owner: number, clock: Clock = () => new Date()) {
         const at = new Map(lines.map((l) => [l.id, (l.store ?? '').toLowerCase()]));
         items = items.filter((g) => at.get(g.id) === named.toLowerCase());
         if (items.length === 0) return `Nothing to buy at ${named}.`;
-        return `${count(items.length, 'thing')} at ${named}. ${spokenList(items.map(wording))}`;
+        return `${count(items.length, 'item')} at ${named}. ${spokenList(items.map(wording))}`;
       }
       if (items.length === 0) return 'Nothing on the list.';
-      return `${count(items.length, 'thing')}. ${spokenList(items.map(wording))}`;
+      return `${count(items.length, 'item')}. ${spokenList(items.map(wording))}`;
     },
 
     /** Tonight's dinner, and what is still missing for it. */
