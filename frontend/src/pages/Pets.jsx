@@ -108,7 +108,7 @@ export function PetPage() {
   const done = async (job) => { await axios.post(`/api/things/upkeep/${job.id}/done`, {}); load(); };
   const remove = async () => {
     if (!window.confirm(`Remove ${pet.name}, with their care, routines and weights?`)) return;
-    await axios.delete(`/api/things/pets/${id}`);
+    try { await axios.delete(`/api/things/pets/${id}`); } catch (err) { setError(errorMessage(err, "Couldn't remove them")); return; }
     navigate('/things/pets');
   };
 

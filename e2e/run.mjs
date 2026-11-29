@@ -35,6 +35,8 @@ const SUITE = [
   { specs: ['fill-a-place', 'gear-and-copy-history'], online: true },
   { specs: ['upkeep'] },
   { specs: ['household'] },
+  // Its own data folder, so the walk-through can add the copies an older Life Is with separate sign-ins would have left.
+  { specs: ['household-people'], env: { DATA_DIR: path.join(tmpdir(), 'lifeis-e2e-household-people') } },
   { specs: ['family'] },
   { specs: ['start'] },
   { specs: ['easing-in'] },
@@ -168,7 +170,8 @@ async function startFixture([name, port]) {
 }
 
 async function startLifeIs(group) {
-  const data = mkdtempSync(path.join(tmpdir(), 'lifeis-e2e-'));
+  const data = group.env?.DATA_DIR ?? mkdtempSync(path.join(tmpdir(), 'lifeis-e2e-'));
+  if (group.env?.DATA_DIR) rmSync(data, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 });
   const port = await freePort();
   const base = `http://127.0.0.1:${port}`;
   const server = spawn(process.execPath, ['server/src/main.ts'], {

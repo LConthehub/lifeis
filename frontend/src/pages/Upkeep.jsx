@@ -681,7 +681,8 @@ function Family({ members, setMembers, pointCents, onPoints }) {
   };
   const remove = async (m) => {
     if (!window.confirm(`Take ${m.name} out of the household? What they did stays in each chore's history.`)) return;
-    setMembers((await axios.delete(`/api/things/upkeep/members/${m.id}`)).data);
+    setError('');
+    try { setMembers((await axios.delete(`/api/things/upkeep/members/${m.id}`)).data); } catch (err) { setError(errorMessage(err, "Couldn't take them out")); }
   };
   const saveWorth = async () => {
     const cents = worth.trim() === '' ? null : Math.round(Number(worth.replace(/[^0-9.]/g, '')) * 100);

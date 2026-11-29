@@ -118,7 +118,8 @@ export function household(db: Db, viewer: number) {
             const drop = Math.max(mine.id, theirs.id);
             if (skipped.has(`${kind}:${keep}:${drop}`)) continue;
             if (offers.some((o) => o.kind === kind && o.keep === keep && o.drop === drop)) continue;
-            offers.push({ keep, drop, kind, name: mine.name, other: theirs.adder, sentence: `You and ${theirs.adder} both have ${mine.name}. Join them into one?` });
+            const kept = mine.id === keep ? mine : theirs; // the older copy's spelling is the one that stays
+            offers.push({ keep, drop, kind, name: kept.name, other: theirs.adder, sentence: `You and ${theirs.adder} both have ${kept.name}. Join them into one?` });
           }
         }
       }

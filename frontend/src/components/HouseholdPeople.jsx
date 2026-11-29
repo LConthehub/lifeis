@@ -1,0 +1,114 @@
+import { useCallback, useEffect, useState } from 'react';
+import axios from 'axios';
+import { buttonClass, cardClass, errorMessage, inputClass, quietButtonClass } from './ui';
+
+const touch = 'min-h-[44px]';
+
+/**
+ * The household's people: the adults who sign in (and who is in charge), the children and pets they share, and the
+ * offer to join two copies of the same child or pet. Any adult adds or renames a child or pet; only a person in charge
+ * removes one. There is always at least one person in charge.
+ */
+export function HouseholdPeople() {
+  const [home, setHome] = useState(null);
+  const [error, setError] = useState('');
+  const [said, setSaid] = useState('');
+  const [chargeError, setChargeError] = useState('');
+  const [child, setChild] = useState('');
+  const [pet, setPet] = useState('');
+  const [renaming, setRenaming] = useState(null);
+  const [name, setName] = useState('');
+
+  const load = useCallback(() => axios.get('/api/household').then(({ data }) => setHome(data)).catch((err) => setError(errorMessage(err, "Couldn't load the household"))), []);
+  useEffect(() => { load(); }, [load]);
+
+  const attempt = async (work, ok = '', fail = setError) => {
+    setError(''); setChargeError(''); setSaid('');
+    try { await work(); if (ok) setSaid(ok); await load(); } catch (err) { fail(errorMessage(err, "That didn't work")); }
+  };
+  const addChild = (e) => { e.preventDefault(); attempt(async () => { await axios.post('/api/things/upkeep/members', { name: child }); setChild(''); }, 'Added.'); };
+  const addPet = (e) => { e.preventDefault(); attempt(async () => { await axios.post('/api/things/pets', { name: pet }); setPet(''); }, 'Added.'); };
+  const rename = (e, p) => { e.preventDefault(); attempt(async () => { await axios.put(`/api/household/people/${p.id}`, { kind: p.kind, name }); setRenaming(null); }); };
+  const remove = (p) => {
+    if (!window.confirm(`Take ${p.name} out of the household? Everyone loses them.`)) return;
+    attempt(() => axios.delete(p.kind === 'pet' ? `/api/things/pets/${p.id}` : `/api/things/upkeep/members/${p.id}`));
+  };
+  const charge = (a, inCharge) => attempt(() => axios.put(`/api/household/in-charge/${a.id}`, { in_charge: inCharge }), '', setChargeError);
+  const join = (o) => attempt(() => axios.post('/api/household/join', { kind: o.kind, keep: o.keep, drop: o.drop }), `${o.name} is one now.`);
+  const apart = (o) => attempt(() => axios.post('/api/household/apart', { kind: o.kind, keep: o.keep, drop: o.drop }));
+
+  if (!home) return error ? <p className="text-sm text-red-600" role="alert">{error}</p> : null;
+  const mayRemove = home.you_in_charge;
+
+  return (
+    <section className={`${cardClass} space-y-4`} aria-label="Your household" data-household>
+      <div>
+        <h2 className="font-semibold text-life-800 dark:text-life-50">Your household</h2>
+        <p className="mt-1 text-sm text-gray-600 dark:text-life-100">Children and pets belong to everyone here. Any adult can add or rename one. Only a person in charge can remove one.</p>
+      </div>
+
+      {home.offers.map((o) => (
+        <div key={`${o.kind}-${o.keep}-${o.drop}`} className="space-y-2 rounded-xl bg-life-50 p-3 dark:bg-life-700" role="group" aria-label={`Join ${o.name}`} data-join-offer>
+          <p className="text-sm text-gray-800 dark:text-life-50">{o.sentence}</p>
+          <div className="flex flex-wrap gap-2">
+            <button type="button" onClick={() => join(o)} className={`${buttonClass} ${touch}`}>Join</button>
+            <button type="button" onClick={() => apart(o)} className={`${quietButtonClass} ${touch}`}>Keep apart</button>
+          </div>
+        </div>
+      ))}
+
+      <div className="space-y-2">
+        <h3 className="text-xs font-medium text-gray-600 dark:text-life-200">Adults who sign in</h3>
+        <ul className="space-y-2" aria-label="Adults">
+          {home.adults.map((a) => (
+            <li key={a.id} className="flex flex-wrap items-center gap-2 text-sm text-gray-800 dark:text-life-50">
+              <span className="min-w-0 break-words font-medium">{a.name}{a.you ? ' (you)' : ''}</span>
+              {a.in_charge && <span className="rounded-full bg-life-50 px-2 py-0.5 text-xs text-life-700 dark:bg-life-700 dark:text-life-100">Person in charge</span>}
+              {a.in_charge && a.you && <button type="button" onClick={() => charge(a, false)} className={`${quietButtonClass} ${touch}`}>Step down</button>}
+              {!a.in_charge && mayRemove && <button type="button" onClick={() => charge(a, true)} className={`${quietButtonClass} ${touch}`} aria-label={`Make ${a.name} a person in charge`}>Make a person in charge</button>}
+            </li>
+          ))}
+        </ul>
+        {chargeError && <p className="text-sm text-red-600" role="alert">{chargeError}</p>}
+        <p className="text-xs text-gray-500 dark:text-life-300">There is always at least one person in charge. The last one cannot step down.</p>
+      </div>
+
+      <div className="space-y-2">
+        <h3 className="text-xs font-medium text-gray-600 dark:text-life-200">Children and pets</h3>
+        {home.people.length === 0 && <p className="text-sm text-gray-600 dark:text-life-100">Nobody yet.</p>}
+        <ul className="space-y-2" aria-label="Children and pets">
+          {home.people.map((p) => (
+            <li key={`${p.kind}-${p.id}`} className="space-y-1">
+              {renaming === `${p.kind}-${p.id}` ? (
+                <form onSubmit={(e) => rename(e, p)} className="flex flex-wrap gap-2">
+                  <input value={name} onChange={(e) => setName(e.target.value)} aria-label={`New name for ${p.name}`} className={`${inputClass} !w-44 ${touch}`} />
+                  <button type="submit" disabled={!name.trim()} className={`${buttonClass} ${touch}`}>Save</button>
+                  <button type="button" onClick={() => setRenaming(null)} className={`${quietButtonClass} ${touch}`}>Cancel</button>
+                </form>
+              ) : (
+                <div className="flex flex-wrap items-center gap-2 text-sm text-gray-800 dark:text-life-50">
+                  <span className="min-w-0 break-words font-medium">{p.name}</span>
+                  <span className="text-xs text-gray-500 dark:text-life-300">{p.kind === 'pet' ? (p.species ? `Pet, ${p.species}` : 'Pet') : 'Child'} · added by {p.added_by}</span>
+                  <button type="button" onClick={() => { setRenaming(`${p.kind}-${p.id}`); setName(p.name); }} className={`${quietButtonClass} ${touch}`} aria-label={`Rename ${p.name}`}>Rename</button>
+                  {p.can_remove && <button type="button" onClick={() => remove(p)} className={`${quietButtonClass} ${touch}`} aria-label={`Remove ${p.name}`}>Remove</button>}
+                </div>
+              )}
+            </li>
+          ))}
+        </ul>
+        <form onSubmit={addChild} className="flex flex-wrap gap-2">
+          <input value={child} onChange={(e) => setChild(e.target.value)} aria-label="A child's name" placeholder="A child's name" className={`${inputClass} !w-44 ${touch}`} />
+          <button type="submit" disabled={!child.trim()} className={`${quietButtonClass} ${touch}`}>Add a child</button>
+        </form>
+        <form onSubmit={addPet} className="flex flex-wrap gap-2">
+          <input value={pet} onChange={(e) => setPet(e.target.value)} aria-label="A pet's name" placeholder="A pet's name" className={`${inputClass} !w-44 ${touch}`} />
+          <button type="submit" disabled={!pet.trim()} className={`${quietButtonClass} ${touch}`}>Add a pet</button>
+        </form>
+        {!mayRemove && <p className="text-xs text-gray-500 dark:text-life-300">Only a person in charge can remove someone.</p>}
+      </div>
+
+      {said && <p className="text-sm text-gray-700 dark:text-life-100" role="status">{said}</p>}
+      {error && <p className="text-sm text-red-600" role="alert">{error}</p>}
+    </section>
+  );
+}

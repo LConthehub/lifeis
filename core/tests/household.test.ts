@@ -113,7 +113,7 @@ it('offers to join two copies of the same child or pet, and joins them only when
     ['person', hankA, hankB, 'You and bob both have Hank. Join them into one?'],
     ['pet', rexA, rexB, 'You and bob both have Rex. Join them into one?'],
   ]);
-  expect((await household(db, bob).joinOffers()).map((o) => o.sentence)).toEqual(['You and ana both have hank. Join them into one?', 'You and ana both have Rex. Join them into one?']);
+  expect((await household(db, bob).joinOffers()).map((o) => o.sentence)).toEqual(['You and ana both have Hank. Join them into one?', 'You and ana both have Rex. Join them into one?']);
   // Nothing is joined by itself, and a pair that is not offered cannot be joined.
   expect((await household(db, ana).people()).length).toBe(7);
   await expect(household(db, ana).join('person', hankA, hankA)).rejects.toEqual(problem(404));
