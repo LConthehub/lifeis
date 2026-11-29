@@ -35,7 +35,7 @@ export default function SharedGroceries({ user }) {
     </li>
   );
   return (
-    <section className="space-y-4" data-shared-groceries>
+    <section className="space-y-4" data-shared-groceries data-keep-controls>
       <h1 className="font-display text-xl font-bold text-life-800 dark:text-life-50">Groceries</h1>
       <p className="text-sm text-gray-700 dark:text-life-100">The family's list. {kid ? 'Add what is needed, and check things off as they go in the cart.' : 'Check things off as they go in the cart.'}</p>
       {kid && (

@@ -58,6 +58,7 @@ const bossContext = await phone();
 const boss = await bossContext.newPage();
 watch(boss, 'boss');
 await signIn(boss, 'boss', true);
+check('the adult has a display name', (await api(boss, 'PUT', '/api/account/name', { display_name: 'Dana' })).status === 200);
 check('the family calendar gets an event and a just-me one', (await api(boss, 'POST', '/api/calendar/events', { title: 'Soccer practice', day })).status === 201
   && (await api(boss, 'POST', '/api/calendar/events', { title: 'Surprise gift', day, just_me: true })).status === 201);
 check('the family grocery list gets two items', (await api(boss, 'POST', '/api/kitchen/grocery', { label: 'Milk' })).status === 201 && (await api(boss, 'POST', '/api/kitchen/grocery', { label: 'Eggs' })).status === 201);
@@ -82,9 +83,11 @@ const words = await text(boss, '[data-sign-ins]');
 check('the card says what a kid keeps private and what adults can see', /What a kid keeps private/.test(words) && /What you can see/.test(words), words.slice(0, 80));
 const kidCard = boss.locator('[data-sign-in]').filter({ hasText: 'Charlie' });
 const outside = kidCard.locator('[data-kid-outside]');
+check('the card says all off while nothing is on', /^All off/.test(await text(boss, '[data-outside-sentence]')));
 const boxes = outside.locator('input[type=checkbox]');
 check('every outside look-up is off for the kid to begin with, and each says what is sent', (await boxes.count()) === 3 && (await boxes.evaluateAll((els) => els.every((e) => !e.checked))) && /What is sent: The number under the barcode of a book/.test(await text(boss, '[data-kid-outside]')));
 await boxes.first().click(); await wait(1200);
+check('the sentence follows the switch and names what is on', /^On for Open Library/.test(await text(boss, '[data-outside-sentence]')) && !/^All off/.test(await text(boss, '[data-outside-sentence]')), await text(boss, '[data-outside-sentence]'));
 check('an adult turns one look-up on for the kid', (await api(boss, 'GET', '/api/household')).json.signins.find((s) => s.kind === 'kid').outside.join() === 'books');
 await kidCard.scrollIntoViewIfNeeded();
 await boss.screenshot({ path: `${shots}/kid-helper-adult-kid-375.png`, fullPage: false });
@@ -129,7 +132,7 @@ const loretta = await helperContext.newPage();
 watch(loretta, 'helper');
 await signIn(loretta, 'loretta', false);
 const hhome = await text(loretta);
-check('the helper sees only what was shared, and who shared it', /Hi Loretta/.test(hhome) && /Groceries/.test(hhome) && /boss shared this with you/.test(hhome) && !/Calendar|Chores|Money/.test(hhome), hhome.slice(0, 200));
+check('the helper sees only what was shared, and who shared it', /Hi Loretta/.test(hhome) && /Groceries/.test(hhome) && /Dana shared this with you/.test(hhome) && !/Calendar|Chores|Money/.test(hhome), hhome.slice(0, 200));
 await loretta.screenshot({ path: `${shots}/kid-helper-helper-home-375.png`, fullPage: false });
 check("the helper's start page fits 375px and its links are 44px tall or more", (await sideways(loretta)) <= 0 && (await short(loretta, 'main')).length === 0, (await short(loretta, 'main')).join(', '));
 const hbar = await text(loretta, 'nav[aria-label="Home and sections"]');
@@ -158,6 +161,16 @@ check('the kid sees their own chore and not the adult jobs', /Set the table/.tes
 await kid.getByRole('button', { name: 'Done: Set the table' }).click(); await wait(1200);
 check('the kid checks the chore off, and it carries their name', (await api(boss, 'GET', '/api/things/upkeep')).json.find((j) => j.name === 'Set the table').last_done !== null);
 await kid.screenshot({ path: `${shots}/kid-helper-kid-chores-375.png`, fullPage: false });
+// A kid sees no Add on the calendar or recipes, and the week, plans, pets and manual hide their add and edit buttons too.
+for (const to of ['/calendar', '/recipes', '/week', '/plans', '/things/pets', '/manual', '/routines']) {
+  await kid.goto(base + to); await wait(1800);
+  const adders = await kid.locator('main button, main a').evaluateAll((els) => els.filter((e) => e.offsetParent !== null && /^(\+\s*|add\b|new\b|edit\b|delete\b|remove\b)/i.test((e.getAttribute('aria-label') || e.textContent || '').trim())).map((e) => (e.textContent || '').trim().slice(0, 20)));
+  check(`no Add, Edit or Delete shows for the kid on ${to}`, adders.length === 0, adders.join(', '));
+}
+await kid.goto(base + '/calendar'); await wait(1500);
+await kid.screenshot({ path: `${shots}/kid-helper-kid-calendar-375.png`, fullPage: false });
+await kid.goto(base + '/recipes'); await wait(1500);
+await kid.screenshot({ path: `${shots}/kid-helper-kid-recipes-375.png`, fullPage: false });
 // Every page a kid may open asks for nothing a kid may not have.
 for (const to of ['/calendar', '/plans', '/groceries', '/week', '/recipes', '/media/lists', '/things/upkeep', '/routines', '/things/pets', '/manual']) {
   const bad = await refused(kid, to);

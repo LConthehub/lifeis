@@ -89,6 +89,7 @@ import Art, { Stripe } from './components/Art';
 import PageLoading from './components/PageLoading';
 import { cardClass } from './components/ui';
 import lazyPage from './lazyPage';
+import { SignInKindContext, useHideWhatRefuses } from './components/signInKind';
 import { asset, isBrowserDemo } from './browserDemo.js';
 
 // The demo that runs in a browser as plain files keeps the page's address after a #, so a refresh works anywhere.
@@ -196,6 +197,8 @@ function Shell({ user, demo = false, onLogout }) {
   }, [pathname]);
   const section = reachableBy(user, pathname) ? SECTIONS.find((s) => s.owns(pathname)) : undefined;
   const adult = !user.kind || user.kind === 'adult';
+  const opens = useCallback((to) => reachableBy(user, to), [user]);
+  useHideWhatRefuses(user.kind ?? 'adult', pathname, opens);
   // The calendar ("planning") lives in "on track", so choosing it shows that.
   const showing = SECTIONS.filter((s) => !life || life.sections.includes(s.word) || (s.word === 'making' && life.sections.includes('planning')) || s === section)
     .filter((s) => adult || s.tabs.some(([to]) => reachableBy(user, to)));
@@ -205,6 +208,7 @@ function Shell({ user, demo = false, onLogout }) {
   // The page an AI app sends a person to stands alone, without the menu bar.
   if (pathname === '/connect') return <main className="safe-sides mx-auto max-w-5xl px-3 py-4"><Suspense fallback={<PageLoading />}><Connect /></Suspense></main>;
   return (
+    <SignInKindContext.Provider value={user.kind ?? 'adult'}>
     <div className="safe-sides min-h-screen">
       <header className="safe-top sticky top-0 z-30 bg-life-bar text-white shadow-sm print:hidden">
         <div className="mx-auto flex max-w-5xl flex-wrap items-center gap-x-3 gap-y-1 px-4 py-3 xl:max-w-6xl">
@@ -345,6 +349,7 @@ function Shell({ user, demo = false, onLogout }) {
       </nav>
       <LifeFirstRun open={adult && !!life && life.areas === null} onDone={(data) => (data ? setLife(data) : loadLife())} />
     </div>
+    </SignInKindContext.Provider>
   );
 }
 

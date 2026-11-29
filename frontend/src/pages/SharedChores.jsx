@@ -24,7 +24,7 @@ export default function SharedChores({ user }) {
     try { await axios.post(`/api/things/upkeep/${job.id}/done`, {}); load(); } catch (err) { setError(errorMessage(err, "Couldn't check that off")); }
   };
   return (
-    <section className="space-y-4" data-shared-chores>
+    <section className="space-y-4" data-shared-chores data-keep-controls>
       <h1 className="font-display text-xl font-bold text-life-800 dark:text-life-50">Chores</h1>
       <p className="text-sm text-gray-700 dark:text-life-100">{user.kind === 'kid' ? 'Your chores. Check one off when it is done.' : 'The chores an adult shared with you. Check one off when it is done.'}</p>
       {error && <p className="text-sm text-red-600" role="alert">{error}</p>}

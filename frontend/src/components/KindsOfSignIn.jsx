@@ -78,7 +78,7 @@ export function KindsOfSignIn({ home, reload }) {
               {s.kind === 'kid' && (
                 <fieldset className="space-y-1" data-kid-outside>
                   <legend className="text-sm font-medium text-life-800 dark:text-life-50">Outside look-ups for {s.name}</legend>
-                  <p className="text-xs text-gray-600 dark:text-life-200">All off. Anything that sends something outside this device stays off for a kid unless you turn that one on here.</p>
+                  <p className="text-xs text-gray-600 dark:text-life-200" data-outside-sentence>{s.outside.length === 0 ? 'All off. Anything that sends something outside this device stays off for a kid unless you turn that one on here.' : `On for ${(home.kid_services ?? []).filter((v) => s.outside.includes(v.key)).map((v) => v.name).join(' and ')}. Everything else that sends something outside this device stays off.`}</p>
                   {(home.kid_services ?? []).map((service) => (
                     <div key={service.key}>
                       <OnOffBox label={`${service.name}: look up by barcode`} checked={s.outside.includes(service.key)} onChange={(on) => toggleOutside(s, service.key, on)} />
