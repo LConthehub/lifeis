@@ -3,6 +3,7 @@ dist/
 .env
 private/
 dist-device/
+frontend/dist-demo/
 frontend/public/ocr/
 docker-compose.override.yml
 .env.demo

@@ -4,6 +4,8 @@
  * The reader (Tesseract, compiled to run in the page) and everything it needs are loaded from Life Is itself
  * (/ocr), so no photo, and no request at all, goes to anyone else. It is only loaded when a photo is chosen.
  */
+import { asset } from '../browserDemo.js';
+
 const LONGEST_SIDE = 2400;
 
 /** The photo, no larger than the reader needs: phone photos are far bigger than helps, and slow to read. */
@@ -23,7 +25,7 @@ export async function readPhotos(files, say = () => {}) {
   const { createWorker } = await import('tesseract.js');
   let page = 0;
   const worker = await createWorker('eng', 1, {
-    workerPath: '/ocr/worker.min.js', corePath: '/ocr/', langPath: '/ocr/', workerBlobURL: false, gzip: true,
+    workerPath: asset('ocr/worker.min.js'), corePath: asset('ocr/'), langPath: asset('ocr/'), workerBlobURL: false, gzip: true,
     logger: (m) => {
       if (m.status === 'recognizing text') say(`Reading${files.length > 1 ? ` page ${page} of ${files.length}` : ''}… ${Math.round(m.progress * 100)}%`);
       else say('Getting the reader ready…');

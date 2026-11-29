@@ -6,6 +6,7 @@ import Scanner from '../components/Scanner';
 import { buttonClass, quietButtonClass, cardClass, errorMessage } from '../components/ui';
 import { serverOrigin } from '../where';
 import { PrintInk, PrintStyleChoice } from '../print/PrintFrame';
+import { searchNow } from '../browserDemo.js';
 
 /** The code out of a scanned sticker: the code itself, or an address ending in /p/ and the code. */
 export const stickerCode = (read) => (/(?:^|\/p\/)([2-9A-HJ-NP-Za-hj-np-z]{10})\/?$/.exec(String(read).trim()) || [])[1]?.toUpperCase() || null;
@@ -125,8 +126,8 @@ const SIZES = { small: ['Small, 4 across', 'grid-cols-4', 'text-[9px]'], medium:
 
 /** A sheet of stickers to print: one for each place you check, each a code your camera reads to show what's inside. */
 export function StickersPage() {
-  const only = new URLSearchParams(window.location.search).get('only');
-  const boxesOnly = new URLSearchParams(window.location.search).get('boxes');
+  const only = new URLSearchParams(searchNow()).get('only');
+  const boxesOnly = new URLSearchParams(searchNow()).get('boxes');
   const [stickers, setStickers] = useState(null);
   const [chosen, setChosen] = useState([]);
   const [pictures, setPictures] = useState({});

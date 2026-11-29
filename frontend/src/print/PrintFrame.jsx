@@ -2,19 +2,20 @@ import { useState } from 'react';
 import { ART } from '../art';
 import { PRINT_STYLES, usePrintStyle } from './printStyle';
 import { buttonClass, inputClass, quietButtonClass } from '../components/ui';
+import { asset } from '../browserDemo.js';
 
 /** The five bands of the stripe, in the artwork's order, until the owner's stripe.svg is added (frontend/src/art.js). */
 export const STRIPE_BANDS = ['#60304f', '#3a742f', '#f2ce47', '#e7602c', '#f5e8cd'];
 
 /** The stripe band, 3/8 in tall. Hidden (but still taking its room) in the plain styles, so the layout never moves. */
 export function PrintStripe() {
-  if (ART.stripe) return <div aria-hidden="true" className="pf-bands pf-art pf-bands-art" style={{ backgroundImage: `url(/art/${ART.stripe})` }} />;
+  if (ART.stripe) return <div aria-hidden="true" className="pf-bands pf-art pf-bands-art" style={{ backgroundImage: `url(${asset(`art/${ART.stripe}`)})` }} />;
   return <div aria-hidden="true" className="pf-bands pf-art">{STRIPE_BANDS.map((c) => <i key={c} style={{ background: c }} />)}</div>;
 }
 
 /** The mushroom on its heart. The owner's mushroom.svg once it is added; until then the one the app already uses. */
 export function PrintMushroom({ size = '0.5in', className = '' }) {
-  return <img src={ART.mushroom ? `/art/${ART.mushroom}` : '/mark-tan-192.png'} alt="" aria-hidden="true" draggable="false" className={`pf-mark pf-art ${className}`} style={{ width: size, height: size }} />;
+  return <img src={ART.mushroom ? asset(`art/${ART.mushroom}`) : asset('mark-tan-192.png')} alt="" aria-hidden="true" draggable="false" className={`pf-mark pf-art ${className}`} style={{ width: size, height: size }} />;
 }
 
 /**
@@ -30,7 +31,7 @@ export function PrintHead({ phrase, title, sub, framed = false, as: Title = 'h2'
         <span className="pf-phrase font-display">{phrase}</span>
       </div>
       {framed
-        ? <div className="pf-titlebox" style={ART.cardFrame ? { backgroundImage: `url(/art/${ART.cardFrame})` } : undefined}><Title className="pf-title font-display">{title}</Title></div>
+        ? <div className="pf-titlebox" style={ART.cardFrame ? { backgroundImage: `url(${asset(`art/${ART.cardFrame}`)})` } : undefined}><Title className="pf-title font-display">{title}</Title></div>
         : <Title className="pf-title font-display">{title}</Title>}
       {sub && <p className="pf-sub">{sub}</p>}
     </div>

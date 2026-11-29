@@ -432,7 +432,7 @@ function DeviceBackup() {
       for (let at = 0; at < bytes.length; at += 0x8000) text += String.fromCharCode(...bytes.subarray(at, at + 0x8000));
       await axios.post('/api/device/restore', { passphrase: pass, file: btoa(text) });
       await window.lifeisDevice?.saved?.();
-      window.location.replace('/');
+      window.location.replace(import.meta.env.BASE_URL);
     } catch (err) { setError(errorMessage(err, "Couldn't bring that backup back")); setBusy(false); }
   };
 

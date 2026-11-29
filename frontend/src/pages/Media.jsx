@@ -17,6 +17,7 @@ import { onDevice } from '../where';
 import { HistoryList } from './Thing';
 import { stickerCode } from './Places';
 import Modal, { Field, inputClass, buttonClass, quietButtonClass, cardClass, errorMessage, toDateInput, minutesText } from '../components/ui';
+import { searchNow } from '../browserDemo.js';
 
 export const TYPES = [['film', 'Films', 'film', 'Film'], ['show', 'Shows', 'show', 'Show'], ['music', 'Music', 'music', 'Music'], ['book', 'Books', 'book', 'Book'], ['game', 'Games', 'game', 'Game'], ['other', 'Other', 'other', 'Something else']];
 const typeOf = (type) => TYPES.find(([id]) => id === type) || TYPES[5];
@@ -79,7 +80,7 @@ const emptyHint = (type, group) => Object.values(LIBRARIES).find((l) => l.type =
 const SORT_KEY = 'lifeis.mediaSort';
 // ?sort=added (from Home's New line) wins for this visit; otherwise the person's last choice.
 const savedSort = () => {
-  const asked = new URLSearchParams(window.location.search).get('sort');
+  const asked = new URLSearchParams(searchNow()).get('sort');
   if (SORTS.some(([id]) => id === asked)) return asked;
   try { const s = localStorage.getItem(SORT_KEY); return SORTS.some(([id]) => id === s) ? s : 'title'; } catch { return 'title'; }
 };

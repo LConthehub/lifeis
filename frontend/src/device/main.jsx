@@ -5,11 +5,12 @@
  */
 import React from 'react';
 import ReactDOM from 'react-dom/client';
-import axios, { AxiosError } from 'axios';
+import axios from 'axios';
 import { Capacitor } from '@capacitor/core';
 import { migrate } from '../../../core/src/index.ts';
 import App from '../App';
 import '../index.css';
+import { answerInside } from './adapter.js';
 import { kept } from './kept.js';
 import Welcome from './Welcome.jsx';
 import { makeUnlock } from './unlock.js';
@@ -39,15 +40,7 @@ async function onThisPhone() {
   const answer = await deviceAnswers(db, outside, held);
 
   // Every request the pages make with axios comes here instead of going out.
-  axios.defaults.adapter = async (config) => {
-    const address = axios.getUri(config);
-    let body = config.data;
-    if (typeof body === 'string') { try { body = JSON.parse(body); } catch { body = {}; } }
-    const got = await answer((config.method ?? 'get').toUpperCase(), address, body);
-    const response = { data: got.data, status: got.status, statusText: '', headers: got.headers, config, request: null };
-    if (got.status >= 200 && got.status < 300) return response;
-    throw new AxiosError(`Request failed with status code ${got.status}`, got.status >= 500 ? AxiosError.ERR_BAD_RESPONSE : AxiosError.ERR_BAD_REQUEST, config, null, response);
-  };
+  answerInside(answer);
   // For trying it out: lets a test wait until what was written is kept.
   window.lifeisDevice = { saved };
   unlock = makeUnlock({ kept, refresh: () => axios.post('/api/access/refresh') });

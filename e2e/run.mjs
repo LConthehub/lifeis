@@ -26,6 +26,8 @@ const root = path.resolve(here, '..');
 // one made). `account` is made, and set up for every part of Life Is, before they start, for walk-throughs
 // that sign in rather than make the first account. `phone` serves the phone app's own pages, where Life Is
 // runs inside the app. `big` fills the demo with the big made-up household (server/src/bigHousehold.ts) instead of the family. `env` adds environment variables to the Life Is started. `fixtures` are stand-ins started first (e2e/fixtures), such as a pretend Jellyfin.
+// `files` is the demo that runs in a browser (scripts/build-browser-demo.mjs): no Life Is is started, the walk-through is
+// handed that folder and serves it itself as plain files.
 // `docker` needs stand-ins only the Docker test setup has.
 const TRIAL = ['trial', 'trial-only-password-8021'];
 const SUITE = [
@@ -107,6 +109,7 @@ const SUITE = [
   { specs: ['tags'], account: TRIAL },
   { specs: ['garden'], account: TRIAL, fixtures: [['openmeteo', 8103]], env: { OPEN_METEO_API: 'http://127.0.0.1:8103', OPEN_METEO_ARCHIVE_API: 'http://127.0.0.1:8103' } },
   { specs: ['touch-targets'], account: TRIAL },
+  { specs: ['browser-demo'], files: 'frontend/dist-demo' },
   { specs: ['trial'], phone: true },
   { specs: ['unlock'], phone: true },
   { specs: ['barcode-lookups'], online: true },
@@ -130,8 +133,18 @@ if (flags.has('--build')) {
     const built = spawnSync('npm', ['run', script], { cwd: path.join(root, 'frontend'), stdio: 'inherit', shell: true });
     if (built.status !== 0) process.exit(built.status ?? 1);
   }
+  if (chosen.some((g) => g.files)) {
+    const built = spawnSync(process.execPath, [path.join(root, 'scripts', 'build-browser-demo.mjs')], { cwd: root, stdio: 'inherit' });
+    if (built.status !== 0) process.exit(built.status ?? 1);
+  }
 }
-for (const [dist, wanted] of [['dist', chosen.some((g) => !g.phone)], ['dist-device', chosen.some((g) => g.phone)]]) {
+for (const g of chosen) {
+  if (g.files && !existsSync(path.join(root, g.files, 'index.html'))) {
+    console.error(`The browser demo isn't built (${g.files}). Run: node e2e/run.mjs --build`);
+    process.exit(2);
+  }
+}
+for (const [dist, wanted] of [['dist', chosen.some((g) => !g.phone && !g.files)], ['dist-device', chosen.some((g) => g.phone)]]) {
   if (wanted && !existsSync(path.join(root, 'frontend', dist, 'index.html'))) {
     console.error(`The pages aren't built (frontend/${dist}). Run: node e2e/run.mjs --build`);
     process.exit(2);
@@ -228,7 +241,7 @@ for (const group of chosen) {
   let life;
   const helpers = [];
   try { for (const f of group.fixtures ?? []) helpers.push(await startFixture(f)); } catch (problem) { failures.push(problem.message); console.log(`✗ ${problem.message}`); helpers.forEach((h) => h.kill()); continue; }
-  try { life = await startLifeIs(group); } catch (problem) { failures.push(`${group.specs.join(' + ')}: ${problem.message}`); console.log(`✗ ${group.specs.join(' + ')}: ${problem.message}`); continue; }
+  try { life = group.files ? { base: path.join(root, group.files), stop: async () => {} } : await startLifeIs(group); } catch (problem) { failures.push(`${group.specs.join(' + ')}: ${problem.message}`); console.log(`✗ ${group.specs.join(' + ')}: ${problem.message}`); continue; }
   for (const spec of group.specs) {
     const started = Date.now();
     const { passed, failed } = await walk(spec, life.base, shots);

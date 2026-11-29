@@ -11,6 +11,7 @@ import { PrintMenu, printSoon } from '../print/PrintFrame';
 import ManualSheets from '../print/ManualSheets';
 import { manualParts, wifiCode } from '../print/manualParts';
 import { contactPicker } from '../device/phoneContacts';
+import { searchNow } from '../browserDemo.js';
 
 const ICONS = { emergency: 'emergency', contacts: 'contacts', house: 'home', routines: 'date' };
 const telHref = (phone) => `tel:${phone.replace(/[^0-9+]/g, '')}`;
@@ -25,7 +26,7 @@ export default function ManualPage() {
   const [editing, setEditing] = useState(null);       // an entry, or { section, title } for a new one
   // The sheets for paper: which way to print (the full manual unless another was chosen; ?sheet=zine opens it that way), the
   // links this person can see, the pets' routines, and the Wi-Fi code, drawn here in the browser.
-  const [way, setWay] = useState(() => { const w = new URLSearchParams(window.location.search).get('sheet'); return ['full', 'fridge', 'zine'].includes(w) ? w : null; });
+  const [way, setWay] = useState(() => { const w = new URLSearchParams(searchNow()).get('sheet'); return ['full', 'fridge', 'zine'].includes(w) ? w : null; });
   const [services, setServices] = useState([]);
   const [routines, setRoutines] = useState([]);
   const [wifiPicture, setWifiPicture] = useState(null);

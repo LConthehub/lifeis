@@ -5,6 +5,7 @@ import Picture from '../components/Picture';
 import { minutesText } from '../components/ui';
 import PrintFrame from './PrintFrame';
 import { usePrintStyle } from './printStyle';
+import { asset } from '../browserDemo.js';
 
 const PHRASE = 'Life is cooking';
 const ingredientText = (l) => `${l.text}${l.scaled ? ` (${l.scaled})` : ''}`;
@@ -103,7 +104,7 @@ export function packCards(r, servings, host) {
 function Card({ card, r, servings }) {
   return (
     <div className="rc-card" data-card>
-      <div className="pf-card-frame" aria-hidden="true">{ART.cardFrame && <img src={`/art/${ART.cardFrame}`} alt="" draggable="false" />}</div>
+      <div className="pf-card-frame" aria-hidden="true">{ART.cardFrame && <img src={asset(`art/${ART.cardFrame}`)} alt="" draggable="false" />}</div>
       <div className={card.first ? 'rc-head' : 'rc-head rc-head-more'}>
         {card.first ? <p className="rc-title font-display">{r.title}</p> : <p className="rc-title-more">{r.title} (continued)</p>}
         {card.first && <p className="rc-meta">{metaOf(r, servings) || ' '}</p>}

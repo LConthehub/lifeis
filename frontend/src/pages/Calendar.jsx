@@ -6,6 +6,7 @@ import { BulkBar, PickBox, SelectButton, TagChips, TagFilter, TagPicker, saveTag
 import { WeekSheet, clockWords } from '../print/FilledSheets';
 import { PrintMenu } from '../print/PrintFrame';
 import Modal, { Field, inputClass, buttonClass, quietButtonClass, cardClass, errorMessage, toDateInput } from '../components/ui';
+import { searchNow } from '../browserDemo.js';
 
 
 function startOfWeek(d) {
@@ -18,7 +19,7 @@ function startOfWeek(d) {
 export default function Calendar() {
   // Opened at a day (/calendar?day=2046-03-05, or 03-05 for a date that comes every year): its week shows.
   const [start, setStart] = useState(() => {
-    const asked = new URLSearchParams(window.location.search).get('day') ?? '';
+    const asked = new URLSearchParams(searchNow()).get('day') ?? '';
     const now = new Date();
     let at = now;
     if (/^\d{4}-\d{2}-\d{2}$/.test(asked)) at = new Date(`${asked}T12:00:00`);

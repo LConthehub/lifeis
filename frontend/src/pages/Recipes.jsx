@@ -12,6 +12,7 @@ import { RecipePrep } from '../components/PrepSteps';
 import { PrintMenu, printSoon } from '../print/PrintFrame';
 import RecipeSheets from '../print/RecipeSheets';
 import Modal, { Field, inputClass, buttonClass, quietButtonClass, cardClass, errorMessage, minutesText, toDateInput } from '../components/ui';
+import { searchNow } from '../browserDemo.js';
 
 /** Where a recipe's picture is asked for; the version makes a changed picture show at once instead of the one remembered. */
 const photoAddress = (r) => `/api/kitchen/recipes/${r.id}/photo?v=${encodeURIComponent(r.photo_added_at || '')}`;
@@ -345,7 +346,7 @@ export function RecipePage() {
   const [pictureError, setPictureError] = useState('');
   const [cooking, setCooking] = useState(false);
   // On paper: the recipe page unless another way was chosen (?print=card opens the cards).
-  const [way, setWay] = useState(() => { const w = new URLSearchParams(window.location.search).get('print'); return w === 'card' || w === 'page' ? w : null; });
+  const [way, setWay] = useState(() => { const w = new URLSearchParams(searchNow()).get('print'); return w === 'card' || w === 'page' ? w : null; });
   const stopCooking = useCallback(() => setCooking(false), []);
   const picker = useRef(null);
   const load = useCallback(() => {

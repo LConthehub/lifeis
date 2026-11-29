@@ -30,8 +30,9 @@ async function owner(db) {
  * `held` is where the app remembers, outside the database, when the free trial began and whether Life Is has
  * been unlocked: { read(): Promise<{trial_started, unlocked}>, begin(iso): Promise<void> }. Without it (the
  * tests of other things), everything is open.
+ * `extras.demo`, when given, is what the sign-in status says about a demo (the one that runs in a browser, demo.jsx).
  */
-export async function deviceAnswers(db, outside = {}, held = null) {
+export async function deviceAnswers(db, outside = {}, held = null, extras = {}) {
   const user = await owner(db);
   // What the device calls its person changes while the app is open, so the sign-in answer is read fresh.
   const shownUser = async () => ({ ...user, name: (await displayName(db, user.id).get()).name });
@@ -43,7 +44,7 @@ export async function deviceAnswers(db, outside = {}, held = null) {
     ['GET', /^\/api\/access$/, async () => ({ json: access() })],
     // After a purchase, a restore or a refund: read what the device remembers again.
     ['POST', /^\/api\/access\/refresh$/, async () => { if (held) standing = await held.read(); return { json: access() }; }],
-    ['GET', /^\/api\/auth\/status$/, async () => ({ json: { setup_required: false, local: true, on_device: true, user: await shownUser() } })],
+    ['GET', /^\/api\/auth\/status$/, async () => ({ json: { setup_required: false, local: true, on_device: true, user: await shownUser(), ...(extras.demo ? { demo: extras.demo } : {}) } })],
     ['POST', /^\/api\/auth\/logout$/, async () => ({ status: 204 })],
     ['POST', /^\/api\/auth\/(setup|login|change-password)$/, notHere],
     ['POST', /^\/api\/users$/, notHere],

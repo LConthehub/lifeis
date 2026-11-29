@@ -7,6 +7,7 @@ import { BulkBar, PickBox, SelectButton, TagChips, TagFilter, TagPicker, saveTag
 import { lastDoneText, todayHere } from '../ago';
 import FirstStep from '../components/FirstStep';
 import Modal, { Field, inputClass, buttonClass, quietButtonClass, cardClass, errorMessage, toDateInput, minutesText } from '../components/ui';
+import { searchNow } from '../browserDemo.js';
 
 const UNITS = [['day', 'days'], ['week', 'weeks'], ['month', 'months'], ['year', 'years']];
 export const KINDS = { job: ['Jobs', 'upkeep', 'Done'], bill: ['Bills', 'bill', 'Paid'], renewal: ['Renewals', 'renewal', 'Renewed'], chore: ['Chores', 'chore', 'Done'] };
@@ -301,7 +302,7 @@ export function JobPage() {
   const id = Number(useParams().id);
   const navigate = useNavigate();
   const [job, setJob] = useState(undefined);
-  const [modal, setModal] = useState(() => (new URLSearchParams(window.location.search).get('edit') ? 'edit' : new URLSearchParams(window.location.search).get('ask') ? 'ask' : null));       // 'edit', 'done', 'reading' or 'ask'
+  const [modal, setModal] = useState(() => (new URLSearchParams(searchNow()).get('edit') ? 'edit' : new URLSearchParams(searchNow()).get('ask') ? 'ask' : null));       // 'edit', 'done', 'reading' or 'ask'
   const [said, setSaid] = useState('');
   const load = useCallback(() => { axios.get(`/api/things/upkeep/${id}`).then(({ data }) => setJob(data)).catch(() => setJob(null)); }, [id]);
   useEffect(() => { load(); }, [load]);

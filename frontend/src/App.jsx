@@ -1,6 +1,7 @@
 import { Suspense, useCallback, useEffect, useRef, useState } from 'react';
-import { BrowserRouter, Link, NavLink, Navigate, Route, Routes, useLocation } from 'react-router-dom';
+import { BrowserRouter, HashRouter, Link, NavLink, Navigate, Route, Routes, useLocation } from 'react-router-dom';
 import Icon from './components/Icon';
+import BrowserDemoNote from './components/BrowserDemoNote';
 import axios from 'axios';
 import Login from './pages/Login';
 import Home from './pages/Home';
@@ -85,6 +86,10 @@ import { AskCard } from './components/Assistant';
 import Art, { Stripe } from './components/Art';
 import PageLoading from './components/PageLoading';
 import lazyPage from './lazyPage';
+import { asset, isBrowserDemo } from './browserDemo.js';
+
+// The demo that runs in a browser as plain files keeps the page's address after a #, so a refresh works anywhere.
+const Router = isBrowserDemo ? HashRouter : BrowserRouter;
 
 axios.defaults.withCredentials = true;
 // The server keeps time in UTC, so each request says what day it is here. Without it, something finished at
@@ -143,9 +148,9 @@ export default function App() {
   const logout = async () => { await axios.post('/api/auth/logout').catch(() => {}); check(); };
 
   return (
-    <BrowserRouter>
+    <Router>
       <Shell user={auth.user} demo={Boolean(auth.demo)} onLogout={logout} />
-    </BrowserRouter>
+    </Router>
   );
 }
 
@@ -185,7 +190,7 @@ function Shell({ user, demo = false, onLogout }) {
           {/* The header reads as a sentence: "Life is busy". The last word is a button that drops the others down. */}
           <div className="flex items-center gap-x-2" data-life-sentence>
             <Link to="/" className="flex items-center gap-2 font-semibold text-white">
-              <img src="/mark-192.png" alt="" className="h-9 w-9" /> <span className="font-display text-lg font-bold leading-none">Life is</span> <Art slot="mark" className="-ml-0.5 h-6 w-6" />
+              <img src={asset('mark-192.png')} alt="" className="h-9 w-9" /> <span className="font-display text-lg font-bold leading-none">Life is</span> <Art slot="mark" className="-ml-0.5 h-6 w-6" />
             </Link>
             <SectionMenu showing={showing} section={section} atHome={pathname === '/'} />
           </div>
@@ -206,7 +211,8 @@ function Shell({ user, demo = false, onLogout }) {
       <main className="mx-auto max-w-5xl px-3 min-[360px]:px-4 pb-[calc(5.5rem+env(safe-area-inset-bottom))] pt-4 sm:px-4 sm:pb-4 xl:max-w-6xl print:pb-4">
         {/* The page is a sheet of frosted glass over the cream (or coffee), so everything on it reads clearly. */}
         <div className="rounded-3xl bg-card/70 p-4 min-[360px]:p-5 shadow-xl shadow-life-800/10 ring-1 ring-life-200/70 backdrop-blur-md dark:bg-life-900/75 dark:shadow-black/30 dark:ring-life-700 sm:p-6">
-        {demo && (
+        {demo && isBrowserDemo && <BrowserDemoNote />}
+        {demo && !isBrowserDemo && (
           <p className="mb-4 rounded-xl bg-card/90 px-4 py-2.5 text-sm text-gray-700 shadow print:hidden dark:bg-life-800 dark:text-life-100" role="note" data-demo-banner>
             <strong className="text-life-700 dark:text-life-100">Demo.</strong> This household is made up, and everything is reset to the sample data each night. Try anything.
             Things that reach outside (email, look-ups, sharing links) are turned off here. <a href="https://lifeis.living" className="underline">About Life Is</a>
@@ -360,7 +366,7 @@ function BarLink({ to, icon, mark = false, word, current }) {
     <Link to={to} aria-current={current ? 'page' : undefined}
       className={`flex min-h-[56px] min-w-max flex-1 flex-col items-center justify-center gap-0.5 px-0 pt-1.5 pb-1 text-[11px] font-semibold leading-tight ${current ? 'text-avocado-100' : 'text-white/80 hover:text-white'}`}>
       <span className={`flex h-7 w-11 items-center justify-center rounded-full ${current ? 'bg-avocado-100 text-avocado-800' : ''}`}>
-        {mark ? <img src="/mark-192.png" alt="" className="h-6 w-6" /> : <Icon of={icon} size={20} />}
+        {mark ? <img src={asset('mark-192.png')} alt="" className="h-6 w-6" /> : <Icon of={icon} size={20} />}
       </span>
       <span className="whitespace-nowrap tracking-tight">{word}</span>
     </Link>

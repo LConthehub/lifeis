@@ -4,6 +4,7 @@ import axios from 'axios';
 import { buttonClass, cardClass } from '../components/ui';
 import { serverOrigin } from '../where';
 import { PrintInk, PrintStyleChoice } from '../print/PrintFrame';
+import { searchNow } from '../browserDemo.js';
 
 /** What a thing's sticker carries: an address ending in /t/ and its code, so a phone's camera opens it. */
 export const thingStickerAddress = (code) => `${serverOrigin()}/t/${code}`;
@@ -14,7 +15,7 @@ const SIZES = { small: ['Small, 5 across', 'grid-cols-5', 'text-[8px]'], medium:
  * blank ones (?blank=40) to stick on first and say what each is on when it's scanned.
  */
 export function ThingStickersPage() {
-  const query = new URLSearchParams(window.location.search);
+  const query = new URLSearchParams(searchNow());
   const ids = query.get('ids');
   const place = query.get('place');
   const blank = Number(query.get('blank')) || 0;
