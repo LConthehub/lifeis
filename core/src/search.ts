@@ -146,7 +146,7 @@ export async function search(db: Db, owner: number, query: string, only?: Search
   if (wants('pet')) {
     const w = every(['name', 'species', 'breed', 'microchip', 'vet_name', 'note']);
     for (const p of await db.all<{ id: number; name: string; species: string | null; breed: string | null }>(
-      `SELECT id, name, species, breed FROM pets WHERE owner_id = ? AND (${w.sql}${await tagged('pet', 'id')}) ORDER BY name COLLATE NOCASE LIMIT ${PER_KIND}`, [owner, ...w.args])) {
+      `SELECT id, name, species, breed FROM pets WHERE (owner_id = ? OR shared = 1) AND (${w.sql}${await tagged('pet', 'id')}) ORDER BY name COLLATE NOCASE LIMIT ${PER_KIND}`, [owner, ...w.args])) {
       out.push({ kind: 'pet', id: p.id, icon: '🐾', title: p.name, detail: join('Pet', p.breed ?? p.species), link: `/things/pets/${p.id}` });
     }
   }

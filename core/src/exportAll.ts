@@ -515,8 +515,8 @@ async function gather(q: Queries, owner: number, today: string, out: Out): Promi
     done.map((d) => { const j = jobName.get(d.job_id as number)!; return [str(j.name), str(j.pet), str(d.day), str(d.who), str(d.reading), str(d.minutes), dollars(d.cost_cents), str(d.points), str(d.note)]; }));
   const earned = new Map((await all(`SELECT d.done_member AS id, COUNT(*) AS n, COALESCE(SUM(d.points), 0) AS points FROM upkeep_done d
     JOIN upkeep_jobs j ON j.id = d.job_id WHERE j.owner_id = ? AND d.done_member IS NOT NULL GROUP BY d.done_member`)).map((r) => [r.id as number, r]));
-  out.csv('household.csv', ['Name', 'Chores done', 'Points earned'],
-    (await all('SELECT id, name FROM household_members WHERE owner_id = ? AND id NOT IN (SELECT member_id FROM care_people) ORDER BY name COLLATE NOCASE, id')).map((m) => [str(m.name), str(earned.get(m.id as number)?.n ?? 0), str(earned.get(m.id as number)?.points ?? 0)]));
+  out.csv('household.csv', ['Name', 'Chores done', 'Points earned', 'Shared by the whole household'],
+    (await all('SELECT id, name, shared FROM household_members WHERE (owner_id = ? OR shared = 1) AND id NOT IN (SELECT member_id FROM care_people) ORDER BY name COLLATE NOCASE, id')).map((m) => [str(m.name), str(earned.get(m.id as number)?.n ?? 0), str(earned.get(m.id as number)?.points ?? 0), num(m.shared) === 1 ? 'Yes' : 'No']));
 
   // ---------- routines ----------
   const routineRows = await all('SELECT r.id, r.name, r.kind, r.cycle_length, r.points, r.note, u.username AS signin, m.name AS member, p.name AS pet FROM routines r LEFT JOIN users u ON u.id = r.for_user LEFT JOIN household_members m ON m.id = r.for_member LEFT JOIN pets p ON p.id = r.for_pet WHERE r.owner_id = ? ORDER BY r.sort_order, r.id');
@@ -573,16 +573,16 @@ async function gather(q: Queries, owner: number, today: string, out: Out): Promi
     }));
 
   // ---------- pets ----------
-  const pets = await all('SELECT id, name, species, breed, born_on, microchip, vet_name, vet_phone, food, note, photo_type, photo FROM pets WHERE owner_id = ? ORDER BY name COLLATE NOCASE, id');
+  const pets = await all('SELECT id, name, species, breed, born_on, microchip, vet_name, vet_phone, food, note, photo_type, photo, shared FROM pets WHERE (owner_id = ? OR shared = 1) ORDER BY name COLLATE NOCASE, id');
   const petPhoto = new Map<number, string>();
   for (const p of pets) {
     const bytes = bytesOf(p.photo);
     if (bytes && p.photo_type) petPhoto.set(p.id as number, out.binary('pictures/pets', slug(str(p.name), p.id as number), str(p.photo_type), bytes));
   }
-  out.csv('pets.csv', ['Name', 'Kind of animal', 'Breed', 'Born on', 'Microchip number', 'Vet', 'Vet phone', 'Food', 'Notes', 'Photo file'],
-    pets.map((p) => [str(p.name), str(p.species), str(p.breed), str(p.born_on), str(p.microchip), str(p.vet_name), str(p.vet_phone), str(p.food), str(p.note), petPhoto.get(p.id as number) ?? '']));
+  out.csv('pets.csv', ['Name', 'Kind of animal', 'Breed', 'Born on', 'Microchip number', 'Vet', 'Vet phone', 'Food', 'Notes', 'Photo file', 'Shared by the whole household'],
+    pets.map((p) => [str(p.name), str(p.species), str(p.breed), str(p.born_on), str(p.microchip), str(p.vet_name), str(p.vet_phone), str(p.food), str(p.note), petPhoto.get(p.id as number) ?? '', num(p.shared) === 1 ? 'Yes' : 'No']));
   out.csv('pet-weights.csv', ['Pet', 'Day', 'Weight', 'Unit'],
-    (await all('SELECT p.name, w.day, w.value, w.unit FROM pet_weights w JOIN pets p ON p.id = w.pet_id WHERE p.owner_id = ? ORDER BY p.id, w.day, w.id')).map((w) => [str(w.name), str(w.day), str(w.value), str(w.unit)]));
+    (await all('SELECT p.name, w.day, w.value, w.unit FROM pet_weights w JOIN pets p ON p.id = w.pet_id WHERE (p.owner_id = ? OR p.shared = 1) ORDER BY p.id, w.day, w.id')).map((w) => [str(w.name), str(w.day), str(w.value), str(w.unit)]));
 
   // ---------- medicines: the person's own, never anyone else's ----------
   const medRows = await all(`SELECT m.id, m.name, m.dose, m.when_taken, m.left_count, m.per_dose, m.fill_size, m.prescriber_name, m.prescriber_phone, m.pharmacy_name, m.pharmacy_phone, m.reason, m.note, m.photo_type, m.photo, pt.name AS pet, hm.name AS member
@@ -906,6 +906,8 @@ async function gather(q: Queries, owner: number, today: string, out: Out): Promi
     if (PLAIN_SETTINGS[key]) settingRows.push([PLAIN_SETTINGS[key], str(s.value)]);
     else missing.push(LEFT_SETTINGS[key] ?? (key.startsWith('license_lead_') ? LEFT_SETTINGS.license_lead_! : key));
   }
+  // Whether this person is one of the people in charge of the household. Said here, never given back: nobody becomes a person in charge from a file.
+  settingRows.push(['A person in charge of the household', (await q.get('SELECT 1 AS yes FROM users WHERE id = ? AND in_charge = 1', [owner])) ? 'Yes' : 'No']);
   out.csv('settings.csv', ['Preference', 'Value'], settingRows);
   return missing;
 }
@@ -938,7 +940,7 @@ export async function exportEverything(db: Db, owner: number, clock: Clock = () 
     for (const sql of [
       'SELECT COALESCE(SUM(LENGTH(p.bytes)), 0) AS n FROM item_photos p JOIN items i ON i.id = p.item_id WHERE i.owner_id = ?',
       'SELECT COALESCE(SUM(LENGTH(d.bytes)), 0) AS n FROM item_documents d JOIN items i ON i.id = d.item_id WHERE i.owner_id = ?',
-      'SELECT COALESCE(SUM(LENGTH(photo)), 0) AS n FROM pets WHERE owner_id = ?',
+      'SELECT COALESCE(SUM(LENGTH(photo)), 0) AS n FROM pets WHERE (owner_id = ? OR shared = 1)',
       'SELECT COALESCE(SUM(LENGTH(photo)), 0) AS n FROM medicines WHERE owner_id = ?',
       'SELECT COALESCE(SUM(LENGTH(p.bytes)), 0) AS n FROM plan_photos p JOIN plans l ON l.id = p.plan_id WHERE l.owner_id = ?',
       'SELECT COALESCE(SUM(LENGTH(p.bytes)), 0) AS n FROM project_pictures p JOIN projects l ON l.id = p.project_id WHERE l.owner_id = ?',
@@ -1217,12 +1219,12 @@ async function putLists(c: Ctx, plan: number, labelName: string, rows: Record<st
     const also = cellOf(l, 'Also');
     if (!label) continue;
     if (list === 'guest' || list === 'card') {
-      const member = also ? await c.tx.get<{ id: number }>('SELECT id FROM household_members WHERE owner_id = ? AND name = ? COLLATE NOCASE LIMIT 1', [c.owner, also]) : undefined;
+      const member = also ? await c.tx.get<{ id: number }>('SELECT id FROM household_members WHERE (owner_id = ? OR shared = 1) AND name = ? COLLATE NOCASE LIMIT 1', [c.owner, also]) : undefined;
       await c.tx.run('INSERT INTO holiday_people (plan_id, role, name, user_id, member_id, done, note, sort_order) VALUES (?, ?, ?, NULL, ?, ?, ?, ?)',
         [plan, list, label.slice(0, 100), member?.id ?? null, yesOf(cellOf(l, 'Done')) ? 1 : 0, clean(cellOf(l, 'Note'), 500), order]);
     } else if (list === 'gift') {
       const status = cellOf(l, 'Status').toLowerCase();
-      const member = also ? await c.tx.get<{ id: number }>('SELECT id FROM household_members WHERE owner_id = ? AND name = ? COLLATE NOCASE LIMIT 1', [c.owner, also]) : undefined;
+      const member = also ? await c.tx.get<{ id: number }>('SELECT id FROM household_members WHERE (owner_id = ? OR shared = 1) AND name = ? COLLATE NOCASE LIMIT 1', [c.owner, also]) : undefined;
       const kept = ['idea', 'bought', 'wrapped', 'given'].includes(status) ? status : 'idea';
       const cents = kept === 'idea' ? null : centsOf(cellOf(l, 'Amount'));
       // The spending entry a bought gift made comes in with the spending; it is found again here so editing the gift does not make a second.
@@ -1594,13 +1596,13 @@ const importers: Record<string, Importer> = {
     const d = blank();
     const t = tableOf(c.files, 'household.csv');
     if (!t) return d;
-    const seen = new Seen((await c.tx.all<{ name: string }>('SELECT name FROM household_members WHERE owner_id = ?', [c.owner])).map((m) => labelKey(m.name)));
+    const seen = new Seen((await c.tx.all<{ name: string }>('SELECT name FROM household_members WHERE (owner_id = ? OR shared = 1)', [c.owner])).map((m) => labelKey(m.name)));
     for (const [at, row] of t.rows.entries()) {
       const name = clean(cellOf(row, 'Name'), 80);
       if (!name) { skip(d, at, 'it has no name'); continue; }
       d.found += 1;
       if (seen.take(labelKey(name))) { d.already += 1; continue; }
-      await c.tx.run('INSERT INTO household_members (owner_id, name, created_at) VALUES (?, ?, ?)', [c.owner, name, c.at]);
+      await c.tx.run('INSERT INTO household_members (owner_id, name, created_at, shared) VALUES (?, ?, ?, ?)', [c.owner, name, c.at, cellOf(row, 'Shared by the whole household').trim().toLowerCase() === 'no' ? 0 : 1]);
       d.fresh += 1;
     }
     return d;
@@ -1610,7 +1612,7 @@ const importers: Record<string, Importer> = {
     const d = blank();
     const t = tableOf(c.files, 'pets.csv');
     if (!t) return d;
-    const seen = new Seen((await c.tx.all<{ name: string }>('SELECT name FROM pets WHERE owner_id = ?', [c.owner])).map((p) => labelKey(p.name)));
+    const seen = new Seen((await c.tx.all<{ name: string }>('SELECT name FROM pets WHERE (owner_id = ? OR shared = 1)', [c.owner])).map((p) => labelKey(p.name)));
     const weights = tableOf(c.files, 'pet-weights.csv')?.rows ?? [];
     for (const [at, row] of t.rows.entries()) {
       const name = clean(cellOf(row, 'Name'), 80);
@@ -1618,9 +1620,9 @@ const importers: Record<string, Importer> = {
       d.found += 1;
       if (seen.take(labelKey(name))) { d.already += 1; continue; }
       const made = await c.tx.run(
-        'INSERT INTO pets (owner_id, name, species, breed, born_on, microchip, vet_name, vet_phone, food, note, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
+        'INSERT INTO pets (owner_id, name, species, breed, born_on, microchip, vet_name, vet_phone, food, note, created_at, updated_at, shared) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
         [c.owner, name, clean(cellOf(row, 'Kind of animal'), 40), clean(cellOf(row, 'Breed'), 80), dayOf(cellOf(row, 'Born on')), clean(cellOf(row, 'Microchip number'), 40),
-          clean(cellOf(row, 'Vet'), 100), clean(cellOf(row, 'Vet phone'), 40), clean(row.food, 300), clean(row.notes, 2000), c.at, c.at]);
+          clean(cellOf(row, 'Vet'), 100), clean(cellOf(row, 'Vet phone'), 40), clean(row.food, 300), clean(row.notes, 2000), c.at, c.at, cellOf(row, 'Shared by the whole household').toLowerCase() === 'no' ? 0 : 1]);
       for (const w of weights) {
         const value = numberOf(cellOf(w, 'Weight'));
         const day = dayOf(cellOf(w, 'Day'));
@@ -1720,8 +1722,8 @@ const importers: Record<string, Importer> = {
     const t = tableOf(c.files, 'medicines.csv');
     if (!t) return d;
     const people = new Map((await c.tx.all<{ id: number; username: string }>('SELECT id, username FROM users')).map((u) => [u.username.toLowerCase(), u.id]));
-    const members = new Map((await c.tx.all<{ id: number; name: string }>('SELECT id, name FROM household_members WHERE owner_id = ?', [c.owner])).map((m) => [labelKey(m.name), m.id]));
-    const pets = new Map((await c.tx.all<{ id: number; name: string }>('SELECT id, name FROM pets WHERE owner_id = ? ORDER BY id DESC', [c.owner])).map((p) => [labelKey(p.name), p.id]));
+    const members = new Map((await c.tx.all<{ id: number; name: string }>('SELECT id, name FROM household_members WHERE (owner_id = ? OR shared = 1)', [c.owner])).map((m) => [labelKey(m.name), m.id]));
+    const pets = new Map((await c.tx.all<{ id: number; name: string }>('SELECT id, name FROM pets WHERE (owner_id = ? OR shared = 1) ORDER BY id DESC', [c.owner])).map((p) => [labelKey(p.name), p.id]));
     const keyOf = (name: string, pet: string, member: string) => `${labelKey(name)}|${labelKey(pet)}|${labelKey(member)}`;
     const seen = new Seen((await c.tx.all<{ name: string; pet: string | null; member: string | null }>(
       'SELECT m.name, pt.name AS pet, hm.name AS member FROM medicines m LEFT JOIN pets pt ON pt.id = m.for_pet LEFT JOIN household_members hm ON hm.id = m.for_member WHERE m.owner_id = ?', [c.owner]))
@@ -1742,7 +1744,7 @@ const importers: Record<string, Importer> = {
       if (memberName && !petName) {
         forMember = members.get(labelKey(memberName)) ?? null;
         if (forMember === null) {
-          forMember = (await c.tx.run('INSERT INTO household_members (owner_id, name, created_at) VALUES (?, ?, ?)', [c.owner, memberName, c.at])).lastId;
+          forMember = (await c.tx.run('INSERT INTO household_members (owner_id, name, created_at, shared) VALUES (?, ?, ?, 0)', [c.owner, memberName, c.at])).lastId;
           members.set(labelKey(memberName), forMember);
         }
       }
@@ -1788,16 +1790,16 @@ const importers: Record<string, Importer> = {
       things.set(`${labelKey(i.name)}\n${labelKey(i.place_id === null ? '' : book.pathOf(i.place_id))}`, i.id);
       things.set(labelKey(i.name), i.id);
     }
-    const pets = new Map((await c.tx.all<{ id: number; name: string }>('SELECT id, name FROM pets WHERE owner_id = ? ORDER BY id DESC', [c.owner])).map((p) => [labelKey(p.name), p.id]));
+    const pets = new Map((await c.tx.all<{ id: number; name: string }>('SELECT id, name FROM pets WHERE (owner_id = ? OR shared = 1) ORDER BY id DESC', [c.owner])).map((p) => [labelKey(p.name), p.id]));
     const people = new Map((await c.tx.all<{ id: number; username: string }>('SELECT id, username FROM users')).map((u) => [u.username.toLowerCase(), u.id]));
-    const members = new Map((await c.tx.all<{ id: number; name: string }>('SELECT id, name FROM household_members WHERE owner_id = ?', [c.owner])).map((m) => [labelKey(m.name), m.id]));
+    const members = new Map((await c.tx.all<{ id: number; name: string }>('SELECT id, name FROM household_members WHERE (owner_id = ? OR shared = 1)', [c.owner])).map((m) => [labelKey(m.name), m.id]));
     const kept = await c.tx.all<{ name: string; pet: string | null }>('SELECT j.name, p.name AS pet FROM upkeep_jobs j LEFT JOIN pets p ON p.id = j.pet_id WHERE j.owner_id = ?', [c.owner]);
     const seen = new Seen(kept.map((j) => `${labelKey(j.name)}\n${labelKey(j.pet ?? '')}`));
     const history = tableOf(c.files, 'upkeep-history.csv')?.rows ?? [];
     let membersMade = 0;
     const memberFor = async (name: string): Promise<number> => {
       let id = members.get(labelKey(name));
-      if (id === undefined) { id = (await c.tx.run('INSERT INTO household_members (owner_id, name, created_at) VALUES (?, ?, ?)', [c.owner, name, c.at])).lastId; members.set(labelKey(name), id); membersMade += 1; }
+      if (id === undefined) { id = (await c.tx.run('INSERT INTO household_members (owner_id, name, created_at, shared) VALUES (?, ?, ?, 1)', [c.owner, name, c.at])).lastId; members.set(labelKey(name), id); membersMade += 1; }
       return id;
     };
     for (const [at, row] of t.rows.entries()) {
@@ -1870,8 +1872,8 @@ const importers: Record<string, Importer> = {
     if (!t) return d;
     const things = new Map((await c.tx.all<{ id: number; name: string }>('SELECT id, name FROM items WHERE owner_id = ? ORDER BY id DESC', [c.owner])).map((i) => [labelKey(i.name), i.id]));
     const people = new Map((await c.tx.all<{ id: number; username: string }>('SELECT id, username FROM users')).map((u) => [u.username.toLowerCase(), u.id]));
-    const members = new Map((await c.tx.all<{ id: number; name: string }>('SELECT id, name FROM household_members WHERE owner_id = ?', [c.owner])).map((m) => [labelKey(m.name), m.id]));
-    const pets = new Map((await c.tx.all<{ id: number; name: string }>('SELECT id, name FROM pets WHERE owner_id = ? ORDER BY id DESC', [c.owner])).map((p) => [labelKey(p.name), p.id]));
+    const members = new Map((await c.tx.all<{ id: number; name: string }>('SELECT id, name FROM household_members WHERE (owner_id = ? OR shared = 1)', [c.owner])).map((m) => [labelKey(m.name), m.id]));
+    const pets = new Map((await c.tx.all<{ id: number; name: string }>('SELECT id, name FROM pets WHERE (owner_id = ? OR shared = 1) ORDER BY id DESC', [c.owner])).map((p) => [labelKey(p.name), p.id]));
     const kept = new Set((await c.tx.all<{ name: string }>('SELECT name FROM routines WHERE owner_id = ?', [c.owner])).map((r) => labelKey(r.name)));
     const history = tableOf(c.files, 'routine-history.csv')?.rows ?? [];
     const tickRows = tableOf(c.files, 'routine-ticks.csv')?.rows ?? [];
@@ -1907,7 +1909,7 @@ const importers: Record<string, Importer> = {
       if (memberName && forUser === null && forPet === null) {
         forMember = members.get(labelKey(memberName)) ?? null;
         if (forMember === null) {
-          forMember = (await c.tx.run('INSERT INTO household_members (owner_id, name, created_at) VALUES (?, ?, ?)', [c.owner, memberName, c.at])).lastId;
+          forMember = (await c.tx.run('INSERT INTO household_members (owner_id, name, created_at, shared) VALUES (?, ?, ?, 1)', [c.owner, memberName, c.at])).lastId;
           members.set(labelKey(memberName), forMember);
           membersMade += 1;
         }

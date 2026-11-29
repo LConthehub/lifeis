@@ -19,6 +19,7 @@ import { inventory } from './inventory.ts';
 import { kitchen } from './kitchen.ts';
 import { money } from './money.ts';
 import { shown } from './displayName.ts';
+import { mustBeInCharge } from './household.ts';
 import { Problem } from './problem.ts';
 import { attachTags, onlyTagged, unlink, type TagRef } from './tags.ts';
 import { addDays, clean, dayNumber, dayOrNull, labelKey, rounded, stamp, todayOf, type Clock } from './small.ts';
@@ -495,11 +496,11 @@ export function upkeep(db: Db, viewer: number, clock: Clock = () => new Date()) 
     if (input.autopay !== undefined) { sets.push('autopay = ?'); args.push(input.autopay ? 1 : 0); }
     if (input.landlord !== undefined) { sets.push('landlord = ?'); args.push(input.landlord ? 1 : 0); }
     if (input.pet_id !== undefined) {
-      if (input.pet_id !== null && !(await q.get('SELECT id FROM pets WHERE id = ? AND owner_id = ?', [input.pet_id, viewer]))) throw new Problem(404, "That pet isn't one of yours");
+      if (input.pet_id !== null && !(await q.get('SELECT id FROM pets WHERE id = ? AND (owner_id = ? OR shared = 1)', [input.pet_id, viewer]))) throw new Problem(404, "That pet isn't one of yours");
       sets.push('pet_id = ?'); args.push(input.pet_id);
     }
     if (input.assigned_member !== undefined) {
-      if (input.assigned_member !== null && !(await q.get('SELECT id FROM household_members WHERE id = ? AND owner_id = ?', [input.assigned_member, viewer]))) throw new Problem(404, "That person isn't in your household");
+      if (input.assigned_member !== null && !(await q.get('SELECT id FROM household_members WHERE id = ? AND (owner_id = ? OR shared = 1)', [input.assigned_member, viewer]))) throw new Problem(404, "That person isn't in your household");
       sets.push('assigned_member = ?'); args.push(input.assigned_member);
     }
     if (sets.length) await q.run(`UPDATE upkeep_jobs SET ${sets.join(', ')} WHERE id = ?`, [...args, jobId]);
@@ -582,7 +583,7 @@ export function upkeep(db: Db, viewer: number, clock: Clock = () => new Date()) 
     // Chores done, and times of a routine made for them that they finished (a routine can be worth points too).
     return db.all<{ member_id: number; day: string; points: number }>(
       `SELECT d.done_member AS member_id, d.day, COALESCE(d.points, 0) AS points
-       FROM upkeep_done d JOIN upkeep_jobs j ON j.id = d.job_id JOIN household_members hm ON hm.id = d.done_member AND hm.owner_id = ?
+       FROM upkeep_done d JOIN upkeep_jobs j ON j.id = d.job_id JOIN household_members hm ON hm.id = d.done_member AND (hm.owner_id = ? OR hm.shared = 1)
        WHERE j.kind = 'chore' AND (j.owner_id = ? OR j.assigned_to = ?) AND d.day >= ? AND d.day <= ?
        UNION ALL
        SELECT r.for_member AS member_id, f.day, COALESCE(f.points, 0) AS points
@@ -692,7 +693,7 @@ export function upkeep(db: Db, viewer: number, clock: Clock = () => new Date()) 
         // Done by someone without a sign-in: one of the household of whoever the job belongs to.
         let member: { id: number; name: string } | undefined;
         if (input.by_member != null) {
-          member = await tx.get('SELECT id, name FROM household_members WHERE id = ? AND owner_id = ?', [input.by_member, row.owner_id]);
+          member = await tx.get('SELECT id, name FROM household_members WHERE id = ? AND (owner_id = ? OR shared = 1)', [input.by_member, row.owner_id]);
           if (!member) throw new Problem(404, "That person isn't in this household");
         }
         const made = await tx.run('INSERT INTO upkeep_done (job_id, day, done_by, done_member, done_name, reading, minutes, cost_cents, points, note, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
@@ -799,7 +800,7 @@ export function upkeep(db: Db, viewer: number, clock: Clock = () => new Date()) 
       const days = Array.from({ length: 7 }, (_, i) => addDays(first, i));
       const last = days[6]!;
       const groups = new Map<string, ChartGroup>();
-      for (const m of (await db.all<{ id: number; name: string }>('SELECT id, name FROM household_members WHERE owner_id = ? AND id NOT IN (SELECT member_id FROM care_people) ORDER BY name COLLATE NOCASE, id', [viewer]))) {
+      for (const m of (await db.all<{ id: number; name: string }>('SELECT id, name FROM household_members WHERE (owner_id = ? OR shared = 1) AND id NOT IN (SELECT member_id FROM care_people) ORDER BY name COLLATE NOCASE, id', [viewer]))) {
         groups.set(`m${m.id}`, { who: m.name, member_id: m.id, chores: [] });
       }
       for (const job of (await listJobs()).filter((j) => j.kind === 'chore')) {
@@ -838,7 +839,7 @@ export function upkeep(db: Db, viewer: number, clock: Clock = () => new Date()) 
       if (opts.start_on != null && opts.start_on !== 'sunday' && opts.start_on !== 'monday') throw new Problem(400, 'A week starts on Sunday or Monday');
       const day = today();
       const range = periodRange(period, day, (opts.start_on as StartOn | null) ?? 'sunday', opts.from, opts.to);
-      const members = await db.all<{ id: number; name: string }>('SELECT id, name FROM household_members WHERE owner_id = ? AND id NOT IN (SELECT member_id FROM care_people) ORDER BY name COLLATE NOCASE, id', [viewer]);
+      const members = await db.all<{ id: number; name: string }>('SELECT id, name FROM household_members WHERE (owner_id = ? OR shared = 1) AND id NOT IN (SELECT member_id FROM care_people) ORDER BY name COLLATE NOCASE, id', [viewer]);
       const worth = await pointCents();
       const paid = await paidRecords();
       const earned = await memberPoints(range.from, range.to);
@@ -865,7 +866,7 @@ export function upkeep(db: Db, viewer: number, clock: Clock = () => new Date()) 
      * to that day. The value of a point then is kept with the payment, so changing it later does not change it.
      */
     async markPaid(memberId: number, through?: string | null): Promise<Allowance['history']> {
-      const member = await db.get<{ id: number; name: string }>('SELECT id, name FROM household_members WHERE id = ? AND owner_id = ?', [memberId, viewer]);
+      const member = await db.get<{ id: number; name: string }>('SELECT id, name FROM household_members WHERE id = ? AND (owner_id = ? OR shared = 1)', [memberId, viewer]);
       if (!member) throw new Problem(404, "That person isn't in your household");
       const day = today();
       const upTo = dayOrNull(through) ?? day;
@@ -900,7 +901,7 @@ export function upkeep(db: Db, viewer: number, clock: Clock = () => new Date()) 
 
     /** The people in this household who have no sign-in of their own. */
     async members(): Promise<{ id: number; name: string }[]> {
-      return db.all<{ id: number; name: string }>('SELECT id, name FROM household_members WHERE owner_id = ? AND id NOT IN (SELECT member_id FROM care_people) ORDER BY name COLLATE NOCASE, id', [viewer]);
+      return db.all<{ id: number; name: string }>('SELECT id, name FROM household_members WHERE (owner_id = ? OR shared = 1) AND id NOT IN (SELECT member_id FROM care_people) ORDER BY name COLLATE NOCASE, id', [viewer]);
     },
 
     async addMember(name: string): Promise<{ id: number; name: string }[]> {
@@ -909,7 +910,18 @@ export function upkeep(db: Db, viewer: number, clock: Clock = () => new Date()) 
       const all = await this.members();
       if (all.some((m) => labelKey(m.name) === labelKey(said))) throw new Problem(409, `${said} is already in your household`);
       if (all.length >= 30) throw new Problem(400, 'A household holds 30 people at most');
-      await db.run('INSERT INTO household_members (owner_id, name, created_at) VALUES (?, ?, ?)', [viewer, said, now()]);
+      await db.run('INSERT INTO household_members (owner_id, name, created_at, shared) VALUES (?, ?, ?, 1)', [viewer, said, now()]);
+      return this.members();
+    },
+
+    /** Change a child's name. Any adult may. */
+    async renameMember(id: number, name: string): Promise<{ id: number; name: string }[]> {
+      const said = clean(name, 60);
+      if (!said) throw new Problem(400, 'Say their name');
+      const all = await this.members();
+      if (!all.some((m) => m.id === id)) throw new Problem(404, "That person isn't in your household");
+      if (all.some((m) => m.id !== id && labelKey(m.name) === labelKey(said))) throw new Problem(409, `${said} is already in your household`);
+      await db.run('UPDATE household_members SET name = ? WHERE id = ? AND shared = 1', [said, id]);
       return this.members();
     },
 
@@ -917,7 +929,8 @@ export function upkeep(db: Db, viewer: number, clock: Clock = () => new Date()) 
     async removeMember(id: number): Promise<{ id: number; name: string }[]> {
       // Someone in Caring for is taken out there (care.ts), not from the household's chores.
       if (await db.get('SELECT 1 AS one FROM care_people WHERE member_id = ? AND owner_id = ?', [id, viewer])) return this.members();
-      await db.run('DELETE FROM household_members WHERE id = ? AND owner_id = ?', [id, viewer]);
+      await mustBeInCharge(db, viewer);
+      await db.run('DELETE FROM household_members WHERE id = ? AND shared = 1', [id]);
       const paid = await paidRecords();
       if (paid[String(id)]) { delete paid[String(id)]; await savePaid(paid); }
       return this.members();

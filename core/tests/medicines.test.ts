@@ -96,8 +96,8 @@ it('checks what was typed and keeps only a keeper\'s own people and routines', a
   await expect(meds().create({ name: 'A', left: -1 })).rejects.toMatchObject(problem(400));
   await expect(meds().create({ name: 'A', per_dose: 0 })).rejects.toMatchObject(problem(400));
   await expect(meds().create({ name: 'A', prescriber_phone: 'call me maybe' })).rejects.toMatchObject(problem(400));
-  const theirPet = await pets(db, partner, clock).create({ name: 'Mittens', species: 'cat' });
-  await expect(meds().create({ name: 'A', for_pet: theirPet.id })).rejects.toMatchObject(problem(404));
+  await pets(db, partner, clock).create({ name: 'Mittens', species: 'cat' }); // pets belong to the whole household, so a made-up one is what is refused
+  await expect(meds().create({ name: 'A', for_pet: 9999 })).rejects.toMatchObject(problem(404));
   // A routine of someone else is not a place to put a medicine.
   const theirs = await routs(partner).create({ name: 'Mine', for_user: partner, times: [{ name: 'Morning', steps: [{ words: 'Wake up' }] }] });
   await expect(meds().create({ name: 'A', times: [theirs.times[0]!.id] })).rejects.toMatchObject(problem(404));
@@ -159,8 +159,8 @@ it('keeps a pet\'s and a child\'s medicine for whoever keeps them, in their rout
   await pets(db, owner, clock).remove(dog.id);
   expect((await meds().list()).mine.map((m) => m.name)).toEqual(['Cough syrup']);
   // A medicine can be moved to someone else only to a pet or a person that is the keeper's.
-  const stranger = await pets(db, partner, clock).create({ name: 'Rex' });
-  await expect(meds().update(syrup.id, { name: 'Cough syrup', for_pet: stranger.id })).rejects.toMatchObject(problem(404));
+  await pets(db, partner, clock).create({ name: 'Rex' });
+  await expect(meds().update(syrup.id, { name: 'Cough syrup', for_pet: 9999 })).rejects.toMatchObject(problem(404));
 });
 
 it('says only "Morning routine" in a reminder, and never the name, unless that person switched names on', async () => {
@@ -282,6 +282,7 @@ it('leaves a pet\'s medicine out when the pet is not there, rather than putting 
   const dog = await pets(db, owner, clock).create({ name: 'George', species: 'dog' });
   await meds().create({ name: 'Heart pill', for_pet: dog.id });
   const zip = await splitDownload((await exportEverything(db, owner, clock)).bytes);
+  await db.run('DELETE FROM pets'); // the pet is gone from the household
   const fresh = await person('fresh');
   const done = await bringInDownload(db, fresh, zip.files, ['medicines'], clock);
   const report = done.kinds[0]!;

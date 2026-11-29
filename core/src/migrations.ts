@@ -2404,6 +2404,21 @@ export const MIGRATIONS: Migration[] = [
       `CREATE INDEX idx_care_log ON care_log(care_id, day)`,
     ],
   },
+  {
+    // Household people (household.ts): children and pets belong to the whole household, not to one sign-in. `shared` says so (a person
+    // cared for stays private to whoever added them, so they stay 0). `in_charge` marks a person in charge, who alone removes a child or pet.
+    // The sign-in that set up Life Is starts as a person in charge.
+    number: 87,
+    name: 'household people: children and pets shared by every adult, and people in charge',
+    statements: [
+      `ALTER TABLE household_members ADD COLUMN shared INTEGER NOT NULL DEFAULT 0`,
+      `ALTER TABLE pets ADD COLUMN shared INTEGER NOT NULL DEFAULT 0`,
+      `ALTER TABLE users ADD COLUMN in_charge INTEGER NOT NULL DEFAULT 0`,
+      `UPDATE household_members SET shared = 1 WHERE id NOT IN (SELECT member_id FROM care_people)`,
+      `UPDATE pets SET shared = 1`,
+      `UPDATE users SET in_charge = 1 WHERE is_admin = 1`,
+    ],
+  },
 ];
 
 export const LATEST =MIGRATIONS[MIGRATIONS.length - 1]!.number;

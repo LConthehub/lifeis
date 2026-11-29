@@ -35,9 +35,10 @@ it('a pet is kept with who looks after them, and is only their person\'s', async
   await expect(mine.create({ name: 'Kit', born_on: '2047-01-01' })).rejects.toEqual(problem(400));
 
   const other = pets(db, await person('other'), clock);
-  expect(await other.list()).toEqual([]);
-  await expect(other.get(rex.id)).rejects.toEqual(problem(404));
-  await other.remove(rex.id); // does nothing
+  expect((await other.list()).map((p) => p.name)).toEqual(['Rex']);
+  expect((await other.get(rex.id)).name).toBe('Rex');
+  expect((await other.update(rex.id, { name: 'Rexy' })).name).toBe('Rexy');
+  await other.update(rex.id, { name: 'Rex', species: 'dog', breed: 'Border collie', note: 'Scared of fireworks' });
   expect((await mine.list()).map((p) => p.name)).toEqual(['Rex']);
   expect((await search(db, owner, 'collie')).map((r) => [r.kind, r.title, r.link])).toEqual([['pet', 'Rex', `/things/pets/${rex.id}`]]);
 });
@@ -79,6 +80,6 @@ it('weights are kept by the day, newest first, and a photo only when it is one',
   expect((await mine.setPhoto(rex.id, new Uint8Array([0xff, 0xd8, 0xff, 0xe0, 1]))).photo).toBe(true);
   expect((await mine.photo(rex.id))!.type).toBe('image/jpeg');
   await expect(mine.setPhoto(rex.id, new Uint8Array([1, 2, 3]))).rejects.toEqual(problem(400));
-  expect(await pets(db, await person('other'), clock).photo(rex.id)).toBeNull();
+  expect((await pets(db, await person('other'), clock).photo(rex.id))!.type).toBe('image/jpeg');
   expect((await mine.removePhoto(rex.id)).photo).toBe(false);
 });

@@ -1,0 +1,53 @@
+/**
+ * The addresses for the household's people: the adults who sign in (and which are in charge), the children and pets they
+ * share, and the offer to join two copies of the same child or pet. What they do is core/'s household.ts; this only reads
+ * what was sent and passes it on. Adding and removing a child is /api/things/upkeep/members, and a pet /api/things/pets.
+ */
+import { household, pets, upkeep, type Db } from '../../core/src/index.ts';
+import { Refusal, read, type Context, type Route } from './http.ts';
+
+const ID = '([0-9]{1,15})';
+const at = (path: string) => new RegExp(`^/api/${path.replaceAll(':id', ID)}$`);
+
+function whole(c: Context, name: string): number {
+  const n = read.maybeWhole(c.body, name);
+  if (n === null) throw new Refusal(400, `Say which (${name})`);
+  return n;
+}
+
+function kindOf(c: Context): 'person' | 'pet' {
+  const kind = read.text(c.body, 'kind');
+  if (kind !== 'person' && kind !== 'pet') throw new Refusal(400, 'Say whether it is a child or a pet');
+  return kind;
+}
+
+export function householdRoutes(db: Db): Route[] {
+  const mine = (c: Context) => household(db, c.user.id);
+  return [
+    ['GET', at('household'), async (c) => {
+      const h = mine(c);
+      const adults = await h.adults();
+      return { json: { adults, you_in_charge: adults.some((a) => a.you && a.in_charge), people: await h.people(), offers: await h.joinOffers() } };
+    }],
+    ['PUT', at('household/in-charge/:id'), async (c) => ({ json: await mine(c).setInCharge(c.id, read.yesNo(c.body, 'in_charge')) })],
+    // A child or pet is renamed by any adult.
+    ['PUT', at('household/people/:id'), async (c) => {
+      const name = read.text(c.body, 'name');
+      if (kindOf(c) === 'person') await upkeep(db, c.user.id, c.clock).renameMember(c.id, name);
+      else {
+        const animals = pets(db, c.user.id, c.clock);
+        const { id: _id, photo: _photo, care_due: _due, next: _next, tag_list: _tags, care: _care, weights: _weights, ...own } = await animals.get(c.id);
+        await animals.update(c.id, { ...own, name });
+      }
+      return { json: await mine(c).people() };
+    }],
+    ['POST', at('household/join'), async (c) => {
+      await mine(c).join(kindOf(c), whole(c, 'keep'), whole(c, 'drop'));
+      return { json: { people: await mine(c).people(), offers: await mine(c).joinOffers() } };
+    }],
+    ['POST', at('household/apart'), async (c) => {
+      await mine(c).keepApart(kindOf(c), whole(c, 'keep'), whole(c, 'drop'));
+      return { json: { offers: await mine(c).joinOffers() } };
+    }],
+  ];
+}

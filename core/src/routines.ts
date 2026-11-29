@@ -526,9 +526,9 @@ export function routines(db: Db, viewer: number, clock: Clock = () => new Date()
     const forMember = input.for_member ?? null;
     const forPet = input.for_pet ?? null;
     if ([forUser, forMember, forPet].filter((x) => x !== null).length > 1) throw new Problem(400, 'A routine is for one person, one pet, or for everyone');
-    if (forPet !== null && !(await q.get('SELECT 1 AS one FROM pets WHERE id = ? AND owner_id = ?', [forPet, owner]))) throw new Problem(404, "That pet isn't yours");
+    if (forPet !== null && !(await q.get('SELECT 1 AS one FROM pets WHERE id = ? AND (owner_id = ? OR shared = 1)', [forPet, owner]))) throw new Problem(404, "That pet isn't yours");
     if (forUser !== null && !(await q.get('SELECT 1 AS one FROM users WHERE id = ?', [forUser]))) throw new Problem(404, "That person isn't here");
-    if (forMember !== null && !(await q.get('SELECT 1 AS one FROM household_members WHERE id = ? AND owner_id = ?', [forMember, owner]))) throw new Problem(404, "That person isn't in your household");
+    if (forMember !== null && !(await q.get('SELECT 1 AS one FROM household_members WHERE id = ? AND (owner_id = ? OR shared = 1)', [forMember, owner]))) throw new Problem(404, "That person isn't in your household");
     const cycle = input.cycle_length ?? null;
     if (cycle !== null && !(Number.isInteger(cycle) && cycle >= 2 && cycle <= 14)) throw new Problem(400, 'A cycle is 2 to 14 nights long');
     const points = input.points ?? null;

@@ -214,7 +214,7 @@ export function createApp(options: Options) {
       const hash = await auth.hashPassword(password);
       const id = await atomic(db, async (tx) => {
         if ((await tx.get<{ n: number }>('SELECT COUNT(*) AS n FROM users'))!.n > 0) throw new Refusal(403, 'Setup has already been done');
-        return (await tx.run('INSERT INTO users (username, password_hash, is_admin, created_at) VALUES (?, ?, 1, ?)', [username, hash, now()])).lastId;
+        return (await tx.run('INSERT INTO users (username, password_hash, is_admin, in_charge, created_at) VALUES (?, ?, 1, 1, ?)', [username, hash, now()])).lastId;
       });
       return { status: 201, json: { id, username, name: username, is_admin: true }, headers: await signIn(c, id) };
     }],

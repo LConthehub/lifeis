@@ -224,6 +224,7 @@ it('holds every kind of record for a person with some of each, in plain headings
 it("never holds another person's data, and shared spending only as your own entries", async () => {
   await fill(ana);
   await fill(bob, ' (Bob)');
+  await keepPrivate();
   const theirs = await money(db, bob, clock).addCategory({ name: 'Bob and Ana trip', monthly_cents: 9999, shared_with: [ana] });
   await money(db, bob, clock).addEntry({ label: 'Bob paid the hotel', cents: 77700, day: '2046-03-04', category_id: theirs.id });
   await money(db, ana, clock).addEntry({ label: 'Ana paid for gas', cents: 4000, day: '2046-03-04', category_id: theirs.id });
@@ -341,6 +342,9 @@ async function shape(owner: number) {
   };
 }
 
+/** Children and pets are the whole household's. These walk-throughs move one person's records into a stranger's, so they make them private first (a private one is brought in as the other person's own). */
+const keepPrivate = async () => { await db.run('UPDATE pets SET shared = 0'); await db.run('UPDATE household_members SET shared = 0'); };
+
 /** What the page does: reads the zip, sends the spreadsheets, then the pictures a few at a time. */
 async function bringIn(owner: number, zipBytes: Uint8Array, chosen: string[]) {
   const { files, pictures } = await splitDownload(zipBytes);
@@ -352,6 +356,7 @@ async function bringIn(owner: number, zipBytes: Uint8Array, chosen: string[]) {
 
 it('brings what went out into a fresh person, kind by kind, and a second time adds nothing', async () => {
   await fill(ana);
+  await keepPrivate();
   const zip = (await exportEverything(db, ana, clock)).bytes;
   const importable = KINDS.filter((k) => k.importable).map((k) => k.key);
   const first = await bringIn(bob, zip, importable);
@@ -441,6 +446,7 @@ it('only the chosen kinds come in, and nothing already kept is changed or remove
 
 it('a kind that fails is undone alone and said so, the others stand; a link that cannot be rebuilt comes in without it', async () => {
   await fill(ana);
+  await keepPrivate();
   const { files } = await splitDownload((await exportEverything(db, ana, clock)).bytes);
   // Meals pointing at a recipe that is not here come in as plain meals; a pet that is not here leaves its care out.
   const lonely = { 'meal-plan.csv': files['meal-plan.csv']!, 'upkeep.csv': files['upkeep.csv']!, 'README.txt': files['README.txt']! };

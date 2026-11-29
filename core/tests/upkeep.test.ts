@@ -191,10 +191,10 @@ it('someone without a sign-in can be given chores and collect the points, and a 
     { name: 'Leo', this_week: 2, last_week: 0, done: 1 }, { name: 'Mia', this_week: 1, last_week: 0, done: 1 }, { name: 'owner', this_week: 1, last_week: 0, done: 1 },
   ] });
 
-  // Someone else's household is not this one's; and removing a person keeps what they did.
+  // Children belong to the whole household, so another sign-in sees them too (household.test.ts); a made-up one is nobody's. Removing a person keeps what they did.
   const other = upkeep(db, await person('other'), clock);
-  expect(await other.members()).toEqual([]);
-  await expect(other.create({ name: 'x', kind: 'chore', assigned_member: leo })).rejects.toEqual(problem(404));
+  expect((await other.members()).map((m) => m.name)).toEqual(['Leo', 'Mia']);
+  await expect(other.create({ name: 'x', kind: 'chore', assigned_member: 9999 })).rejects.toEqual(problem(404));
   await expect(jobs.done(room.id, { by_member: 9999 })).rejects.toEqual(problem(404));
   expect((await jobs.removeMember(leo)).map((m) => m.name)).toEqual(['Mia']);
   expect((await jobs.get(room.id)).member).toBeNull();

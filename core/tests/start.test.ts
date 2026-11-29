@@ -69,7 +69,8 @@ it('step 1: children become household members, pets are made, adults are only na
   // Everything is optional.
   const quiet = await user('quiet');
   const empty = await start(db, quiet, clock).people({});
-  expect([empty.step, (await upkeep(db, quiet, clock).members()).length, (await pets(db, quiet, clock).list()).length]).toEqual([2, 0, 0]);
+  // Children and pets are the whole household's, so a second sign-in sees the first one's and adds none of its own.
+  expect([empty.step, (await upkeep(db, quiet, clock).members()).length, (await pets(db, quiet, clock).list()).length]).toEqual([2, 2, 3]);
   await expect(mine().people({ children: 'Mia' })).rejects.toMatchObject({ status: 400 });
   await expect(mine().people({ pets: [{ kind: 'dragon', name: 'Smaug' }] })).rejects.toMatchObject({ status: 400 });
 });

@@ -455,7 +455,7 @@ export function holidays(db: Db, owner: number, clock: Clock = () => new Date())
       return { name: u.name, user_id: input.user_id, member_id: null };
     }
     if (input.member_id != null) {
-      const m = await db.get<{ name: string }>('SELECT name FROM household_members WHERE id = ? AND owner_id = ?', [input.member_id, owner]);
+      const m = await db.get<{ name: string }>('SELECT name FROM household_members WHERE id = ? AND (owner_id = ? OR shared = 1)', [input.member_id, owner]);
       if (!m) throw new Problem(404, "That person isn't in your household");
       return { name: m.name, user_id: null, member_id: input.member_id };
     }
@@ -515,7 +515,7 @@ export function holidays(db: Db, owner: number, clock: Clock = () => new Date())
       return {
         /** Birthdays, anniversaries and other yearly dates on the calendar that are not holidays yet. */
         dates: await db.all('SELECT id, title, day FROM events WHERE owner_id = ? AND yearly = 1 AND id NOT IN (SELECT event_id FROM holidays WHERE event_id IS NOT NULL) ORDER BY SUBSTR(day, 6), title COLLATE NOCASE, id', [owner]),
-        members: await db.all('SELECT id, name FROM household_members WHERE owner_id = ? ORDER BY name COLLATE NOCASE, id', [owner]),
+        members: await db.all('SELECT id, name FROM household_members WHERE (owner_id = ? OR shared = 1) ORDER BY name COLLATE NOCASE, id', [owner]),
         users: await db.all(`SELECT u.id, COALESCE(NULLIF(TRIM((SELECT s.value FROM user_settings s WHERE s.user_id = u.id AND s.key = 'display_name')), ''), u.username) AS name FROM users u WHERE u.id != ? ORDER BY name COLLATE NOCASE, u.id`, [owner]),
         boxes: (await inventory(db, owner, clock).listPlaces()).map((p) => ({ id: p.id, path: p.path })),
       };

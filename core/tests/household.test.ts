@@ -1,0 +1,194 @@
+/** Household people: children and pets shared by every adult, people in charge, and joining two copies of the same child or pet. */
+import { beforeEach, expect, it } from 'vitest';
+import { care } from '../src/care.ts';
+import type { Db } from '../src/db.ts';
+import { bringInDownload, exportEverything, splitDownload } from '../src/exportAll.ts';
+import { household } from '../src/household.ts';
+import { medicines } from '../src/medicines.ts';
+import { LATEST, migrate } from '../src/migrations.ts';
+import { pets } from '../src/pets.ts';
+import { upkeep } from '../src/upkeep.ts';
+import { memoryDb } from './memoryDb.ts';
+
+let db: Db;
+let ana: number;
+let bob: number;
+const clock = Object.assign(() => new Date(Date.UTC(2046, 2, 5, 10, 0, 0)), { today: () => '2046-03-05' });
+const problem = (status: number) => expect.objectContaining({ name: 'Problem', status });
+
+async function adult(name: string, inCharge: boolean): Promise<number> {
+  return (await db.run("INSERT INTO users (username, password_hash, is_admin, in_charge, created_at) VALUES (?, 'x', ?, ?, 'now')", [name, inCharge ? 1 : 0, inCharge ? 1 : 0])).lastId;
+}
+/** What the page does when it adds a child: the chore routes, as that adult. */
+const kids = (who: number) => upkeep(db, who, clock);
+
+beforeEach(async () => {
+  db = memoryDb();
+  expect(await migrate(db)).toBe(LATEST);
+  ana = await adult('ana', true); // the one that set up Life Is
+  bob = await adult('bob', false);
+});
+
+it('two adults see the same child and pet, and any adult adds or renames one', async () => {
+  await kids(ana).addMember('Hank');
+  const rex = await pets(db, ana, clock).create({ name: 'Rex', species: 'dog' });
+  expect((await kids(bob).members()).map((m) => m.name)).toEqual(['Hank']);
+  expect((await pets(db, bob, clock).list()).map((p) => p.name)).toEqual(['Rex']);
+  expect((await pets(db, bob, clock).get(rex.id)).name).toBe('Rex');
+  // The second adult adds one, and the first sees it. The same name is refused, whoever added it.
+  await kids(bob).addMember('Loretta');
+  expect((await kids(ana).members()).map((m) => m.name)).toEqual(['Hank', 'Loretta']);
+  await expect(kids(bob).addMember('hank')).rejects.toEqual(problem(409));
+  // Renaming works from either sign-in, and keeps the name unique.
+  const hank = (await kids(ana).members()).find((m) => m.name === 'Hank')!;
+  expect((await kids(bob).renameMember(hank.id, 'Henry')).map((m) => m.name)).toEqual(['Henry', 'Loretta']);
+  await expect(kids(ana).renameMember(hank.id, 'loretta')).rejects.toEqual(problem(409));
+  await expect(kids(ana).renameMember(9999, 'Nobody')).rejects.toEqual(problem(404));
+  expect((await pets(db, bob, clock).update(rex.id, { name: 'Rexy', species: 'dog' })).name).toBe('Rexy');
+  expect((await pets(db, ana, clock).list()).map((p) => p.name)).toEqual(['Rexy']);
+  // A chore for the child is made by either adult.
+  const chore = await kids(bob).create({ name: 'Tidy up', kind: 'chore', points: 2, assigned_member: hank.id });
+  expect(chore.member).toMatchObject({ id: hank.id });
+});
+
+it('only a person in charge removes a child or pet', async () => {
+  await kids(ana).addMember('Hank');
+  const rex = await pets(db, ana, clock).create({ name: 'Rex', species: 'dog' });
+  const hank = (await kids(bob).members())[0]!;
+  await expect(kids(bob).removeMember(hank.id)).rejects.toEqual(problem(403));
+  await expect(pets(db, bob, clock).remove(rex.id)).rejects.toEqual(problem(403));
+  expect((await kids(ana).members()).map((m) => m.name)).toEqual(['Hank']);
+  expect((await pets(db, ana, clock).list()).length).toBe(1);
+  // Once Bob is a person in charge too, he can.
+  await household(db, ana).setInCharge(bob, true);
+  expect(await kids(bob).removeMember(hank.id)).toEqual([]);
+  await pets(db, bob, clock).remove(rex.id);
+  expect(await pets(db, ana, clock).list()).toEqual([]);
+});
+
+it('there can be several people in charge and never none: the last one cannot step down', async () => {
+  const list = await household(db, ana).adults();
+  expect(list.map((a) => [a.name, a.in_charge, a.you])).toEqual([['ana', true, true], ['bob', false, false]]);
+  // The only person in charge is refused, in words, and stays in charge.
+  await expect(household(db, ana).setInCharge(ana, false)).rejects.toMatchObject({ status: 409, message: expect.stringContaining('only person in charge') });
+  expect((await household(db, ana).adults())[0]!.in_charge).toBe(true);
+  // Someone who is not in charge cannot make themselves, or anyone, a person in charge.
+  await expect(household(db, bob).setInCharge(bob, true)).rejects.toEqual(problem(403));
+  // A person in charge makes another; now either may step down, but not both.
+  await household(db, ana).setInCharge(bob, true);
+  expect((await household(db, ana).adults()).map((a) => a.in_charge)).toEqual([true, true]);
+  expect((await household(db, ana).setInCharge(ana, false)).map((a) => a.in_charge)).toEqual([false, true]);
+  await expect(household(db, bob).setInCharge(bob, false)).rejects.toEqual(problem(409));
+  // Nobody can take the last one's place away from them, either.
+  await expect(household(db, bob).setInCharge(ana, true)).resolves.toBeTruthy();
+  await household(db, bob).setInCharge(ana, false);
+  await expect(household(db, bob).setInCharge(bob, false)).rejects.toEqual(problem(409));
+  await expect(household(db, bob).setInCharge(9999, true)).rejects.toEqual(problem(404));
+});
+
+it('a person cared for stays private to whoever added them', async () => {
+  const mom = await care(db, ana, clock).create({ name: 'Mom' });
+  expect(mom.name).toBe('Mom');
+  expect((await kids(bob).members()).map((m) => m.name)).toEqual([]);
+  expect((await household(db, bob).people()).map((p) => p.name)).toEqual([]);
+  expect(await care(db, bob, clock).list()).toEqual({ mine: [], shared: [] });
+  // A child of the same name is another person, not the one cared for.
+  await kids(ana).addMember('Mom');
+  expect((await household(db, ana).people()).map((p) => p.name)).toEqual(['Mom']);
+});
+
+it('offers to join two copies of the same child or pet, and joins them only when asked', async () => {
+  // Each adult already had their own Hank and their own Rex (as when two sign-ins were kept apart).
+  const member = async (who: number, name: string) => (await db.run('INSERT INTO household_members (owner_id, name, created_at, shared) VALUES (?, ?, ?, 1)', [who, name, 'now'])).lastId;
+  const pet = async (who: number, name: string, species: string | null, breed: string | null) => (await db.run('INSERT INTO pets (owner_id, name, species, breed, created_at, updated_at, shared) VALUES (?, ?, ?, ?, ?, ?, 1)', [who, name, species, breed, 'now', 'now'])).lastId;
+  const hankA = await member(ana, 'Hank');
+  const hankB = await member(bob, 'hank');
+  await member(bob, 'Only Bob');
+  const rexA = await pet(ana, 'Rex', 'dog', null);
+  const rexB = await pet(bob, 'Rex', 'dog', 'Lab');
+  await pet(bob, 'Goldie', 'fish', null);
+  await pet(ana, 'Goldie', 'cat', null); // the same name, but not the same kind of animal
+  const offers = await household(db, ana).joinOffers();
+  expect(offers.map((o) => [o.kind, o.keep, o.drop, o.sentence])).toEqual([
+    ['person', hankA, hankB, 'You and bob both have Hank. Join them into one?'],
+    ['pet', rexA, rexB, 'You and bob both have Rex. Join them into one?'],
+  ]);
+  expect((await household(db, bob).joinOffers()).map((o) => o.sentence)).toEqual(['You and ana both have hank. Join them into one?', 'You and ana both have Rex. Join them into one?']);
+  // Nothing is joined by itself, and a pair that is not offered cannot be joined.
+  expect((await household(db, ana).people()).length).toBe(7);
+  await expect(household(db, ana).join('person', hankA, hankA)).rejects.toEqual(problem(404));
+  await expect(household(db, ana).join('person', 9998, 9999)).rejects.toEqual(problem(404));
+
+  // Things that point at the copies, from both adults.
+  const chore = await kids(ana).create({ name: 'Tidy up', kind: 'chore', points: 2, assigned_member: hankA });
+  const bobChore = await kids(bob).create({ name: 'Dishes', kind: 'chore', points: 1, assigned_member: hankB });
+  await kids(bob).done(bobChore.id, { by_member: hankB });
+  const syrup = await medicines(db, bob, clock).create({ name: 'Cough syrup', for_member: hankB });
+  const pill = await medicines(db, bob, clock).create({ name: 'Heart pill', for_pet: rexB });
+  await pets(db, bob, clock).addWeight(rexB, { value: 60, unit: 'lb' });
+  await db.run("INSERT INTO user_settings (user_id, key, value) VALUES (?, 'allowance_paid', ?)", [bob, JSON.stringify({ [String(hankB)]: { through: '2046-03-01', payments: [] } })]);
+
+  // Keep apart: the offer goes away for this adult only, and the other one still sees it.
+  await household(db, ana).keepApart('pet', rexA, rexB);
+  expect((await household(db, ana).joinOffers()).map((o) => o.kind)).toEqual(['person']);
+  expect((await household(db, bob).joinOffers()).map((o) => o.kind)).toEqual(['person', 'pet']);
+  expect((await household(db, ana).people()).length).toBe(7);
+
+  // Join: the older copy is kept and everything moves over to it.
+  await household(db, bob).join('person', hankA, hankB);
+  await household(db, bob).join('pet', rexA, rexB);
+  expect((await kids(ana).members()).map((m) => m.name)).toEqual(['Hank', 'Only Bob']);
+  expect((await pets(db, ana, clock).list()).map((p) => [p.name, p.species, p.breed ?? null]).sort()).toEqual([['Goldie', 'cat', null], ['Goldie', 'fish', null], ['Rex', 'dog', 'Lab']]);
+  expect((await kids(ana).get(chore.id)).member).toMatchObject({ id: hankA });
+  expect((await kids(bob).get(bobChore.id)).member).toMatchObject({ id: hankA });
+  expect((await db.get<{ done_member: number }>('SELECT done_member FROM upkeep_done WHERE job_id = ?', [bobChore.id]))!.done_member).toBe(hankA);
+  expect((await db.get<{ for_member: number }>('SELECT for_member FROM medicines WHERE id = ?', [syrup.id]))!.for_member).toBe(hankA);
+  expect((await db.get<{ for_pet: number }>('SELECT for_pet FROM medicines WHERE id = ?', [pill.id]))!.for_pet).toBe(rexA);
+  expect((await pets(db, ana, clock).get(rexA)).weights.map((w) => w.value)).toEqual([60]);
+  const paid = JSON.parse((await db.get<{ value: string }>("SELECT value FROM user_settings WHERE user_id = ? AND key = 'allowance_paid'", [bob]))!.value);
+  expect(Object.keys(paid)).toEqual([String(hankA)]);
+  expect(await household(db, ana).joinOffers()).toEqual([]);
+});
+
+it('the download carries who is shared, and an older download still comes back as the household\'s', async () => {
+  await kids(ana).addMember('Hank');
+  await pets(db, ana, clock).create({ name: 'Rex', species: 'dog' });
+  const zip = await splitDownload((await exportEverything(db, ana, clock)).bytes);
+  expect(zip.files['household.csv']).toContain('Shared by the whole household');
+  expect(zip.files['household.csv']).toContain('Hank,0,0,Yes');
+  expect(zip.files['pets.csv']).toContain('Shared by the whole household');
+  expect(zip.files['pets.csv']).toMatch(/Rex,dog,.*,Yes/);
+  expect(zip.files['settings.csv']).toContain('A person in charge of the household,Yes');
+  // Bob sees the household's child and pet in his own download too, and is not a person in charge.
+  const his = await splitDownload((await exportEverything(db, bob, clock)).bytes);
+  expect(his.files['household.csv']).toContain('Hank,0,0,Yes');
+  expect(his.files['settings.csv']).toContain('A person in charge of the household,No');
+
+  // A download from before has no such column: what comes back is the household's, and nobody becomes a person in charge from it.
+  const old = {
+    'household.csv': 'Name,Chores done,Points earned\r\nLeo,0,0\r\n',
+    'pets.csv': 'Name,Kind of animal,Breed,Born on,Microchip number,Vet,Vet phone,Food,Notes,Photo file\r\nMitt,cat,,,,,,,,\r\n',
+    'README.txt': 'Everything you keep in Life Is',
+  };
+  const carol = await adult('carol', false);
+  const done = await bringInDownload(db, carol, old, ['household', 'pets'], clock);
+  for (const k of done.kinds) expect(k.ok, `${k.key}: ${k.problem}`).toBe(true);
+  expect((await kids(ana).members()).map((m) => m.name)).toEqual(['Hank', 'Leo']);
+  expect((await pets(db, ana, clock).list()).map((p) => p.name)).toEqual(['Mitt', 'Rex']);
+  expect((await household(db, carol).adults()).find((a) => a.you)!.in_charge).toBe(false);
+  // The same file again adds nothing, even to another adult.
+  const again = await bringInDownload(db, bob, old, ['household', 'pets'], clock);
+  expect(again.kinds.map((k) => [k.key, k.fresh, k.already])).toEqual([['household', 0, 1], ['pets', 0, 1]]);
+});
+
+it('an older copy of Life Is upgrades: children and pets become the household\'s, a person cared for does not, the first sign-in is in charge', async () => {
+  const mom = await care(db, ana, clock).create({ name: 'Mom' });
+  await kids(ana).addMember('Hank');
+  await pets(db, bob, clock).create({ name: 'Rex' });
+  for (const sql of ['ALTER TABLE household_members DROP COLUMN shared', 'ALTER TABLE pets DROP COLUMN shared', 'ALTER TABLE users DROP COLUMN in_charge', 'PRAGMA user_version = 86']) await db.run(sql);
+  expect(mom.name).toBe('Mom');
+  expect(await migrate(db)).toBe(LATEST);
+  expect((await db.all<{ name: string; shared: number }>('SELECT name, shared FROM household_members ORDER BY name')).map((m) => [m.name, m.shared])).toEqual([['Hank', 1], ['Mom', 0]]);
+  expect((await db.all<{ shared: number }>('SELECT shared FROM pets')).map((p) => p.shared)).toEqual([1]);
+  expect((await db.all<{ in_charge: number }>('SELECT in_charge FROM users ORDER BY id')).map((u) => u.in_charge)).toEqual([1, 0]);
+});

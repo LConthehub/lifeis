@@ -125,6 +125,9 @@ it('carries the old recipe tags over: one top-level tag for each word, each owne
   for (const column of ['bank_account', 'bank_txn']) await db.run(`ALTER TABLE money_entries DROP COLUMN ${column}`);
   await db.run('DROP TABLE tag_links');
   await db.run('DROP TABLE tags');
+  await db.run('ALTER TABLE household_members DROP COLUMN shared');
+  await db.run('ALTER TABLE pets DROP COLUMN shared');
+  await db.run('ALTER TABLE users DROP COLUMN in_charge');
   await db.run('PRAGMA user_version = 38');
   const recipe = (who: number, title: string, list: string | null) =>
     db.run('INSERT INTO recipes (owner_id, title, tags, created_at, updated_at) VALUES (?, ?, ?, ?, ?)', [who, title, list, 'now', 'now']);

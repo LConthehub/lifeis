@@ -209,7 +209,7 @@ export function care(db: Db, viewer: number, clock: Clock = () => new Date()) {
       const t = tidyPerson(input);
       const id = await atomic(db, async (tx) => {
         if (((await tx.get<{ n: number }>('SELECT COUNT(*) AS n FROM care_people WHERE owner_id = ?', [viewer]))?.n ?? 0) >= MAX_CARE_PEOPLE) throw new Problem(400, `Life Is keeps ${MAX_CARE_PEOPLE} people in Caring for at most`);
-        const members = await tx.all<{ id: number; name: string }>('SELECT id, name FROM household_members WHERE owner_id = ?', [viewer]);
+        const members = await tx.all<{ id: number; name: string }>('SELECT id, name FROM household_members WHERE owner_id = ? AND shared = 0', [viewer]);
         const same = members.find((m) => labelKey(m.name) === labelKey(t.name));
         if (same && (await tx.get('SELECT 1 AS one FROM care_people WHERE member_id = ?', [same.id]))) throw new Problem(409, `${t.name} is already in Caring for`);
         if (!same && members.length >= 30) throw new Problem(400, 'A household holds 30 people at most');
@@ -359,7 +359,7 @@ export type CareOf = ReturnType<typeof care>;
 
 /** Puts a person from a download back for their keeper, with what was filed under their name. Gives the household member's id. */
 export async function restoreCare(q: Queries, owner: number, r: Restored, at: string): Promise<{ id: number; member: number; fresh: boolean }> {
-  const members = await q.all<{ id: number; name: string }>('SELECT id, name FROM household_members WHERE owner_id = ?', [owner]);
+  const members = await q.all<{ id: number; name: string }>('SELECT id, name FROM household_members WHERE owner_id = ? AND shared = 0', [owner]);
   const same = members.find((m) => labelKey(m.name) === labelKey(r.name));
   const member = same?.id ?? (await q.run('INSERT INTO household_members (owner_id, name, created_at) VALUES (?, ?, ?)', [owner, r.name, at])).lastId;
   const have = await q.get<{ id: number }>('SELECT id FROM care_people WHERE member_id = ?', [member]);

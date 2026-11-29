@@ -37,6 +37,7 @@ import { measureRoutes } from './measureRoutes.ts';
 import { recordRoutes } from './recordRoutes.ts';
 import { routineRoutes } from './routineRoutes.ts';
 import { careRoutes } from './careRoutes.ts';
+import { householdRoutes } from './householdRoutes.ts';
 import { medicineRoutes } from './medicineRoutes.ts';
 import { shoppingRoutes } from './shoppingRoutes.ts';
 import { recallRoutes } from './recallRoutes.ts';
@@ -435,6 +436,7 @@ export function everydayRoutes(db: Db, options: Outside = {}): Route[] {
     ...routineRoutes(db),
     ...medicineRoutes(db),
     ...careRoutes(db),
+    ...householdRoutes(db),
     ...measureRoutes(db),
     ...jottingRoutes(db),
     ...renterRoutes(db),

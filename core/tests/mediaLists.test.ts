@@ -287,6 +287,9 @@ it('upgrading from before lists: what was marked wanted is on its owner’s Want
   await db.run('DROP TABLE media_list_items');
   await db.run('DROP TABLE media_lists');
   await db.run('ALTER TABLE media DROP COLUMN listed_only');
+  await db.run('ALTER TABLE household_members DROP COLUMN shared');
+  await db.run('ALTER TABLE pets DROP COLUMN shared');
+  await db.run('ALTER TABLE users DROP COLUMN in_charge');
   await db.run('PRAGMA user_version = 49');
   const title = async (who: number, name: string, wanted: number) =>
     (await db.run("INSERT INTO media (owner_id, type, title, wanted, created_at, updated_at) VALUES (?, 'film', ?, ?, 'now', 'now')", [who, name, wanted])).lastId;
