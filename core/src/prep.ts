@@ -22,6 +22,7 @@
 import type { Db, Queries } from './db.ts';
 import { atomic } from './db.ts';
 import { Problem } from './problem.ts';
+import { sharing, within } from './household.ts';
 import { holidays } from './holidays.ts';
 import { reminders, zoneNow, type Channel, type Digest, type ReminderTools } from './reminders.ts';
 import { addDays, clean, dayNumber, stamp, todayOf, type Clock } from './small.ts';
@@ -153,6 +154,9 @@ type StepRow = { id: number; words: string; rule: PrepRule; at_time: string | nu
 const asStep = (r: StepRow): PrepStep => ({ id: r.id, words: r.words, rule: r.rule, at: r.at_time, hours: r.hours, when: ruleWords({ rule: r.rule, at: r.at_time, hours: r.hours }) });
 
 export function prep(db: Db, owner: number, clock: Clock = () => new Date()) {
+  // Whose rows this sign-in sees: every adult's, for an adult (household.ts). Set before each call.
+  let reach: number[] = [owner];
+  const mine = (column = 'owner_id') => within(column, reach);
   /** The person's own now: the day and time on their wall clock. */
   async function localNow(): Promise<Moment> {
     const zone = (await reminders(db, owner, clock).settings()).zone;
@@ -162,14 +166,14 @@ export function prep(db: Db, owner: number, clock: Clock = () => new Date()) {
   }
 
   async function steps(q: Queries, column: 'recipe_id' | 'meal_plan_id', id: number): Promise<PrepStep[]> {
-    return (await q.all<StepRow>(`SELECT id, words, rule, at_time, hours FROM prep_steps WHERE owner_id = ? AND ${column} = ? ORDER BY sort_order, id`, [owner, id])).map(asStep);
+    return (await q.all<StepRow>(`SELECT id, words, rule, at_time, hours FROM prep_steps WHERE ${mine()} AND ${column} = ? ORDER BY sort_order, id`, [id])).map(asStep);
   }
 
   async function replace(q: Queries, column: 'recipe_id' | 'meal_plan_id', id: number, list: PrepStepInput[]): Promise<void> {
     if (!Array.isArray(list)) throw new Problem(400, 'Prep steps come as a list');
     if (list.length > MAX_STEPS) throw new Problem(400, `Keep it to ${MAX_STEPS} prep steps`);
     const tidy = list.map(tidyStep);
-    await q.run(`DELETE FROM prep_steps WHERE owner_id = ? AND ${column} = ?`, [owner, id]);
+    await q.run(`DELETE FROM prep_steps WHERE ${mine()} AND ${column} = ?`, [id]);
     for (const [i, s] of tidy.entries()) {
       await q.run(`INSERT INTO prep_steps (owner_id, ${column}, words, rule, at_time, hours, sort_order) VALUES (?, ?, ?, ?, ?, ?, ?)`,
         [owner, id, s.words, s.rule, s.at ?? null, s.hours ?? null, i]);
@@ -179,7 +183,7 @@ export function prep(db: Db, owner: number, clock: Clock = () => new Date()) {
   type MealRow = { id: number; day: string; meal: Meal; recipe_id: number | null; title: string | null; recipe_title: string | null; eat_time: string | null };
   const mealRows = (from: string, to: string) => db.all<MealRow>(
     `SELECT m.id, m.day, m.meal, m.recipe_id, m.title, r.title AS recipe_title, m.eat_time FROM meal_plan m LEFT JOIN recipes r ON r.id = m.recipe_id
-     WHERE m.owner_id = ? AND m.day >= ? AND m.day <= ? AND m.cooked_on IS NULL ORDER BY m.day, m.id`, [owner, from, to]);
+     WHERE ${mine('m.owner_id')} AND m.day >= ? AND m.day <= ? AND m.cooked_on IS NULL ORDER BY m.day, m.id`, [from, to]);
 
   /** Every step of the meals eaten between two days, worked out. Past ones are left out unless `past` says otherwise. */
   async function coming(from: string, to: string, today: string, past: Moment | null): Promise<Coming[]> {
@@ -187,9 +191,9 @@ export function prep(db: Db, owner: number, clock: Clock = () => new Date()) {
     for (const m of await mealRows(from, to)) {
       const eat = timeOk(m.eat_time) ? m.eat_time : EAT_DEFAULTS[m.meal];
       const rows = await db.all<StepRow & { source: 'recipe' | 'meal' }>(
-        `SELECT id, words, rule, at_time, hours, 'meal' AS source FROM prep_steps WHERE owner_id = ? AND meal_plan_id = ?
-         UNION ALL SELECT id, words, rule, at_time, hours, 'recipe' AS source FROM prep_steps WHERE owner_id = ? AND recipe_id = ? AND ? IS NOT NULL
-         ORDER BY source DESC, id`, [owner, m.id, owner, m.recipe_id, m.recipe_id]);
+        `SELECT id, words, rule, at_time, hours, 'meal' AS source FROM prep_steps WHERE ${mine()} AND meal_plan_id = ?
+         UNION ALL SELECT id, words, rule, at_time, hours, 'recipe' AS source FROM prep_steps WHERE ${mine()} AND recipe_id = ? AND ? IS NOT NULL
+         ORDER BY source DESC, id`, [m.id, m.recipe_id, m.recipe_id]);
       for (const r of rows) {
         const due = prepTime({ rule: r.rule, at: r.at_time, hours: r.hours }, m.day, eat);
         if (past && momentMinutes(due) < momentMinutes(past)) continue;
@@ -204,7 +208,7 @@ export function prep(db: Db, owner: number, clock: Clock = () => new Date()) {
 
   /** A planned meal's time to eat and its own prep steps (the recipe's are listed apart, as they belong to the recipe). */
   async function mealOf(mealId: number): Promise<{ meal_id: number; meal: Meal; eat_time: string | null; default_eat_time: string; steps: PrepStep[]; recipe_steps: PrepStep[] }> {
-    const m = await db.get<{ id: number; meal: Meal; recipe_id: number | null; eat_time: string | null }>('SELECT id, meal, recipe_id, eat_time FROM meal_plan WHERE id = ? AND owner_id = ?', [mealId, owner]);
+    const m = await db.get<{ id: number; meal: Meal; recipe_id: number | null; eat_time: string | null }>(`SELECT id, meal, recipe_id, eat_time FROM meal_plan WHERE id = ? AND ${mine()}`, [mealId]);
     if (!m) throw new Problem(404, "That meal isn't here anymore. It may have been deleted.");
     return {
       meal_id: m.id, meal: m.meal, eat_time: m.eat_time, default_eat_time: EAT_DEFAULTS[m.meal],
@@ -212,7 +216,7 @@ export function prep(db: Db, owner: number, clock: Clock = () => new Date()) {
     };
   }
 
-  return {
+  const part = {
     localNow,
 
     recipeSteps: (recipeId: number) => steps(db, 'recipe_id', recipeId),
@@ -220,7 +224,7 @@ export function prep(db: Db, owner: number, clock: Clock = () => new Date()) {
     /** Replace a recipe's prep steps. */
     async setRecipeSteps(recipeId: number, list: PrepStepInput[]): Promise<PrepStep[]> {
       return atomic(db, async (tx) => {
-        if (!(await tx.get('SELECT 1 AS one FROM recipes WHERE id = ? AND owner_id = ?', [recipeId, owner]))) throw new Problem(404, "That recipe isn't here anymore. It may have been deleted.");
+        if (!(await tx.get(`SELECT 1 AS one FROM recipes WHERE id = ? AND ${mine()}`, [recipeId]))) throw new Problem(404, "That recipe isn't here anymore. It may have been deleted.");
         await replace(tx, 'recipe_id', recipeId, list);
         return steps(tx, 'recipe_id', recipeId);
       });
@@ -231,7 +235,7 @@ export function prep(db: Db, owner: number, clock: Clock = () => new Date()) {
     /** Change a planned meal's time to eat (null goes back to the usual) and/or replace its own prep steps. */
     async setMeal(mealId: number, change: { eat_time?: string | null; steps?: PrepStepInput[] }) {
       await atomic(db, async (tx) => {
-        if (!(await tx.get('SELECT 1 AS one FROM meal_plan WHERE id = ? AND owner_id = ?', [mealId, owner]))) throw new Problem(404, "That meal isn't here anymore. It may have been deleted.");
+        if (!(await tx.get(`SELECT 1 AS one FROM meal_plan WHERE id = ? AND ${mine()}`, [mealId]))) throw new Problem(404, "That meal isn't here anymore. It may have been deleted.");
         if (change.eat_time !== undefined) {
           if (change.eat_time !== null && !timeOk(change.eat_time)) throw new Problem(400, 'Pick a time of day, like 18:00');
           await tx.run('UPDATE meal_plan SET eat_time = ? WHERE id = ?', [change.eat_time, mealId]);
@@ -256,6 +260,7 @@ export function prep(db: Db, owner: number, clock: Clock = () => new Date()) {
       return (await coming(from, addDays(to, 4), now.day, keepPast ? null : now)).filter((c) => c.due_day >= from && c.due_day <= to);
     },
   };
+  return sharing(db, owner, (ids) => { reach = ids; }, part);
 }
 
 export type Prep = ReturnType<typeof prep>;

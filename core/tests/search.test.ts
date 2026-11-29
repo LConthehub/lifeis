@@ -14,8 +14,9 @@ let db: Db;
 let owner: number;
 const clock = () => new Date(2046, 2, 5, 10, 0, 0);
 
-async function person(name: string): Promise<number> {
-  return (await db.run("INSERT INTO users (username, password_hash, created_at) VALUES (?, 'x', 'now')", [name])).lastId;
+/** A kid's own sign-in keeps its own records apart (adults share the kitchen and calendar), so the tests that need "another person" use one. */
+async function person(name: string, kind: 'adult' | 'kid' = 'adult'): Promise<number> {
+  return (await db.run("INSERT INTO users (username, password_hash, kind, created_at) VALUES (?, 'x', ?, 'now')", [name, kind])).lastId;
 }
 
 beforeEach(async () => {
@@ -57,7 +58,7 @@ it('every word has to be there, in any order, and a place is found by its whole 
 it('a % or _ typed is looked for as itself, and nobody finds anyone else’s', async () => {
   expect((await search(db, owner, '100%')).map((r) => r.title)).toEqual(['100% wool']);
   expect(await search(db, owner, '_')).toEqual([]);
-  expect(await search(db, await person('other'), 'blue')).toEqual([]);
+  expect(await search(db, await person('other', 'kid'), 'blue')).toEqual([]);
   await expect(search(db, owner, 'x'.repeat(101))).rejects.toMatchObject({ name: 'Problem', status: 400 });
   await expect(search(db, owner, 'blue', 'secrets' as never)).rejects.toMatchObject({ name: 'Problem', status: 400 });
 });

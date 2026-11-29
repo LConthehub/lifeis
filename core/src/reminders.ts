@@ -19,6 +19,7 @@ import { checkups } from './checkups.ts';
 import { copyProblem } from './backupCopy.ts';
 import type { Db } from './db.ts';
 import { holidays } from './holidays.ts';
+import { reachOf, seenWhere, within } from './household.ts';
 import { outdoorTrips } from './outdoorTrips.ts';
 import { inventory } from './inventory.ts';
 import { kitchen } from './kitchen.ts';
@@ -220,6 +221,7 @@ export function reminders(db: Db, owner: number, clock: Clock = () => new Date()
     }
     if (s.covers.dates) {
       const cal = calendar(db, owner, clock);
+      const reach = await reachOf(db, owner);
       for (const d of await cal.yearly(day, 2)) {
         const years = d.years > 0 ? ` (${d.years} years)` : '';
         lines.push({ kind: 'dates', icon: '🎂', title: d.title, detail: `${d.day === day ? 'today' : 'tomorrow'}${years}`, link: '/calendar', urgent: d.day === day });
@@ -228,14 +230,14 @@ export function reminders(db: Db, owner: number, clock: Clock = () => new Date()
       // How long it takes to get there is typed by the person on the event: when it is, the line says when to leave.
       const ids = today.flatMap((e) => (e.kind === 'event' && e.time && e.id !== null ? [e.id] : []));
       const away = new Map(ids.length === 0 ? [] : (await db.all<{ id: number; travel_minutes: number | null }>(
-        `SELECT id, travel_minutes FROM events WHERE owner_id = ? AND travel_minutes IS NOT NULL AND id IN (${ids.map(() => '?').join(',')})`, [owner, ...ids])).map((r) => [r.id, r.travel_minutes!]));
+        `SELECT id, travel_minutes FROM events WHERE ${seenWhere('owner_id', 'just_me', owner, reach)} AND travel_minutes IS NOT NULL AND id IN (${ids.map(() => '?').join(',')})`, ids)).map((r) => [r.id, r.travel_minutes!]));
       for (const e of today) {
         const minutes = e.id !== null && e.time ? away.get(e.id) : undefined;
         if (minutes !== undefined && e.time) lines.push({ kind: 'dates', icon: '📌', title: `${e.title} at ${clockWords12(e.time)}. Leave by ${clockWords12(leaveBy(e.time, minutes))}.`, detail: null, link: e.link ?? '/calendar', urgent: false });
         else lines.push({ kind: 'dates', icon: '📌', title: e.title, detail: e.time ? `today at ${e.time}` : 'today', link: e.link ?? '/calendar', urgent: false });
       }
       for (const p of await db.all<{ id: number; name: string; start_day: string }>(
-        'SELECT id, name, start_day FROM plans WHERE owner_id = ? AND start_day IN (?, ?) ORDER BY start_day, id', [owner, day, addDays(day, 1)])) {
+        `SELECT id, name, start_day FROM plans WHERE ${seenWhere('owner_id', 'just_me', owner, reach)} AND start_day IN (?, ?) ORDER BY start_day, id`, [day, addDays(day, 1)])) {
         lines.push({ kind: 'dates', icon: '✨', title: p.name, detail: p.start_day === day ? 'starts today' : 'starts tomorrow', link: `/plans/${p.id}`, urgent: false });
       }
       // A holiday: the day to start planning, to put the decorations up, to take them down.
@@ -247,7 +249,7 @@ export function reminders(db: Db, owner: number, clock: Clock = () => new Date()
     }
     if (s.covers.coupons) {
       for (const c of await db.all<{ id: number; label: string; store: string | null; expires_on: string }>(
-        'SELECT id, label, store, expires_on FROM coupons WHERE owner_id = ? AND used_on IS NULL AND expires_on >= ? AND expires_on <= ? ORDER BY expires_on, id', [owner, day, addDays(day, 2)])) {
+        `SELECT id, label, store, expires_on FROM coupons WHERE ${within('owner_id', await reachOf(db, owner))} AND used_on IS NULL AND expires_on >= ? AND expires_on <= ? ORDER BY expires_on, id`, [day, addDays(day, 2)])) {
         const left = dayNumber(c.expires_on) - dayNumber(day);
         lines.push({ kind: 'coupons', icon: '🏷', title: `Coupon: ${c.label}`, detail: [c.store, left === 0 ? 'last day today' : `${plural(left, 'day')} left`].filter(Boolean).join(' · '), link: '/prices', urgent: left === 0 });
       }

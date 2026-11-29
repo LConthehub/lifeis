@@ -9,6 +9,7 @@
  */
 import type { Db } from './db.ts';
 import { MONTHS, WEEKDAY_NAMES, weekdayOf } from './holidayDates.ts';
+import { reachOf, seenWhere } from './household.ts';
 import { Problem } from './problem.ts';
 import { addDays, stamp, todayOf, type Clock } from './small.ts';
 
@@ -56,6 +57,8 @@ export function joined(blocks: [number, number][]): [number, number][] {
  */
 export async function busyBlocks(db: Db, owner: number, start: string): Promise<BusyDay[]> {
   const last = addDays(start, BUSY_DAYS - 1);
+  // The household's events and plans, and the person's own just-me ones: a busy time is when this person is busy.
+  const reach = await reachOf(db, owner);
   const per = new Map<string, [number, number][]>();
   for (let n = 0; n < BUSY_DAYS; n += 1) per.set(addDays(start, n), []);
   /** A span of days where the first may start at a time and the last may end at one; the days between are whole. */
@@ -73,10 +76,10 @@ export async function busyBlocks(db: Db, owner: number, start: string): Promise<
     }
   };
   for (const e of await db.all<{ day: string; end_day: string | null; time: string | null }>(
-    'SELECT day, end_day, time FROM events WHERE owner_id = ? AND yearly = 0 AND day <= ? AND COALESCE(end_day, day) >= ?', [owner, last, start])) {
+    `SELECT day, end_day, time FROM events WHERE ${seenWhere('owner_id', 'just_me', owner, reach)} AND yearly = 0 AND day <= ? AND COALESCE(end_day, day) >= ?`, [last, start])) {
     spread(e.day, e.end_day ?? e.day, minutes(e.time), null);
   }
-  for (const p of await db.all<{ start_day: string; end_day: string }>('SELECT start_day, end_day FROM plans WHERE owner_id = ? AND start_day <= ? AND end_day >= ?', [owner, last, start])) {
+  for (const p of await db.all<{ start_day: string; end_day: string }>(`SELECT start_day, end_day FROM plans WHERE ${seenWhere('owner_id', 'just_me', owner, reach)} AND start_day <= ? AND end_day >= ?`, [last, start])) {
     spread(p.start_day, p.end_day, null, null);
   }
   for (const o of await db.all<{ day: string; end_day: string | null; time: string | null; end_time: string | null }>(

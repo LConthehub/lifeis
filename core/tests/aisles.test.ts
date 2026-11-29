@@ -51,7 +51,7 @@ it('is kept in settings, survives renaming the shop, and goes when the shop does
 
 it("is one person's own, and a shop that isn't yours is not found", async () => {
   const aldi = (await shop.addStore({ name: 'Aldi' }))[0]!;
-  const other = shopping(db, (await db.run("INSERT INTO users (username, password_hash, created_at) VALUES ('other', 'x', 'now')", [])).lastId, clock);
+  const other = shopping(db, (await db.run("INSERT INTO users (username, password_hash, kind, created_at) VALUES ('other', 'x', 'kid', 'now')", [])).lastId, clock);
   await expect(other.setAisles(aldi.id, ['Dairy'])).rejects.toEqual(problem(404));
   await expect(other.aisles(aldi.id)).rejects.toEqual(problem(404));
   await expect(shop.setAisles(aldi.id, Array.from({ length: 101 }, (_, i) => `Aisle ${i}`))).rejects.toEqual(problem(400));

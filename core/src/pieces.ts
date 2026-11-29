@@ -11,6 +11,7 @@
  * `pieces(db, owner)` is one person's: everything it reads and writes is theirs.
  */
 import { atomic, type Db, type Queries } from './db.ts';
+import { reachOf, within } from './household.ts';
 import { Problem } from './problem.ts';
 import { clean, labelKey, stamp, todayOf, type Clock } from './small.ts';
 import { addInterval, upkeep, EVERY_UNITS, type EveryUnit } from './upkeep.ts';
@@ -204,7 +205,7 @@ export function pieces(db: Db, owner: number, clock: Clock = () => new Date()) {
     async shop(id: number): Promise<{ added: boolean; pieces: Pieces }> {
       const row = await piece(db, id);
       const label = clean(row.name, 200)!;
-      const open = await db.all<{ label: string }>('SELECT label FROM grocery WHERE owner_id = ? AND done = 0', [owner]);
+      const open = await db.all<{ label: string }>(`SELECT label FROM grocery WHERE ${within('owner_id', await reachOf(db, owner))} AND done = 0`);
       const already = open.some((l) => labelKey(l.label) === labelKey(label));
       if (!already) {
         await db.run('INSERT INTO grocery (owner_id, ingredient_id, label, quantity, unit, note, created_at) VALUES (?, NULL, ?, ?, NULL, ?, ?)',

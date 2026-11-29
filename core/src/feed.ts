@@ -12,6 +12,7 @@
  */
 import { calendar, type Entry, type EntryKind } from './calendar.ts';
 import type { Db } from './db.ts';
+import { reachOf, seenWhere } from './household.ts';
 import { Problem } from './problem.ts';
 import { addDays, stamp, todayOf, type Clock } from './small.ts';
 
@@ -182,6 +183,8 @@ export async function feedFor(db: Db, token: string, clock: Clock = () => new Da
   const row = await db.get<{ owner_id: number; kinds: string }>('SELECT owner_id, kinds FROM calendar_feeds WHERE token = ?', [token]);
   if (!row) return null;
   const owner = row.owner_id;
+  // The link's owner sees the household's events and plans, and their own just-me ones: so does the link.
+  const reach = await reachOf(db, owner);
   const kinds = new Set(JSON.parse(row.kinds) as EntryKind[]);
   const today = todayOf(clock);
   const start = addDays(today, -DAYS_BACK);
@@ -192,7 +195,7 @@ export async function feedFor(db: Db, token: string, clock: Clock = () => new Da
   if (kinds.has('event')) {
     for (const e of await db.all<{ id: number; title: string; day: string; end_day: string | null; time: string | null; note: string | null; yearly: number }>(
       `SELECT id, title, day, end_day, time, note, yearly FROM events
-       WHERE owner_id = ? AND day <= ? AND (yearly = 1 OR COALESCE(end_day, day) >= ?) ORDER BY day, id`, [owner, end, start])) {
+       WHERE ${seenWhere('owner_id', 'just_me', owner, reach)} AND day <= ? AND (yearly = 1 OR COALESCE(end_day, day) >= ?) ORDER BY day, id`, [end, start])) {
       const one = { title: e.title, time: e.time, note: e.note, url: page('/calendar') };
       if (e.yearly !== 1) events.push({ ...one, uid: `event-${e.id}@lifeis`, day: e.day, end_day: e.end_day });
       else if (e.day.slice(5) !== '02-29') events.push({ ...one, uid: `event-${e.id}@lifeis`, day: e.day, yearly: true });
@@ -206,7 +209,7 @@ export async function feedFor(db: Db, token: string, clock: Clock = () => new Da
   }
   if (kinds.has('plan')) {
     for (const p of await db.all<{ id: number; name: string; start_day: string; end_day: string; note: string | null }>(
-      'SELECT id, name, start_day, end_day, note FROM plans WHERE owner_id = ? AND start_day <= ? AND end_day >= ? ORDER BY start_day, id', [owner, end, start])) {
+      `SELECT id, name, start_day, end_day, note FROM plans WHERE ${seenWhere('owner_id', 'just_me', owner, reach)} AND start_day <= ? AND end_day >= ? ORDER BY start_day, id`, [end, start])) {
       events.push({ uid: `plan-${p.id}@lifeis`, title: p.name, day: p.start_day, end_day: p.end_day, note: p.note, url: page(`/plans/${p.id}`) });
     }
   }

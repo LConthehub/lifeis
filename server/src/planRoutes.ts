@@ -11,6 +11,8 @@ const at = (path: string) => new RegExp(`^/api/plans${path.replaceAll(':id', ID)
 const planFrom = (body: Body) => ({
   name: read.text(body, 'name'), start_day: read.text(body, 'start_day'), end_day: read.maybeText(body, 'end_day'),
   note: read.maybeText(body, 'note'), story: read.maybeText(body, 'story'),
+  // Left out: shared with the household (a new one) or as it was (a change).
+  ...(Object.hasOwn(body, 'just_me') ? { just_me: read.yesNo(body, 'just_me', false) } : {}),
 });
 /** Whether a field was sent at all: left out means "leave it as it is". */
 const sent = (body: Body, name: string) => Object.hasOwn(body, name);

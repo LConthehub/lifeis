@@ -17,8 +17,9 @@ let front: Home;
 const clock = () => new Date(2046, 2, 5, 10, 0, 0);
 const TODAY = '2046-03-05';
 
-async function person(name: string): Promise<number> {
-  return (await db.run("INSERT INTO users (username, password_hash, created_at) VALUES (?, 'x', 'now')", [name])).lastId;
+/** A kid's own sign-in keeps its own records apart (adults share the kitchen and calendar), so the tests that need "another person" use one. */
+async function person(name: string, kind: 'adult' | 'kid' = 'adult'): Promise<number> {
+  return (await db.run("INSERT INTO users (username, password_hash, kind, created_at) VALUES (?, 'x', ?, 'now')", [name, kind])).lastId;
 }
 
 beforeEach(async () => {
@@ -114,7 +115,7 @@ it('a person chooses what shows, and a section they do not use brings no cards',
 
   // Someone else's front page is their own.
   await kitchen(db, owner, clock).savePantry({ name: 'Cream', quantity: 1, low_at: 1 });
-  const theirs = await home(db, await person('other'), clock).summary();
+  const theirs = await home(db, await person('other', 'kid'), clock).summary();
   expect([theirs.cards.length, theirs.pantry.low]).toEqual([10, []]);
 });
 

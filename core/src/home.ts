@@ -12,6 +12,7 @@ import type { Fetcher } from './connections.ts';
 import type { Db } from './db.ts';
 import { homeServices, type ServiceView } from './homeServices.ts';
 import { holidays, type HolidayCard } from './holidays.ts';
+import { reachOf, within } from './household.ts';
 import { inventory } from './inventory.ts';
 import { kitchen } from './kitchen.ts';
 import type { EquipmentShortage, PlannedMeal } from './kitchenTypes.ts';
@@ -132,7 +133,9 @@ export function home(db: Db, owner: number, clock: Clock = () => new Date(), fet
       const hasMail = (await db.get<{ n: number }>('SELECT COUNT(*) AS n FROM mail_accounts WHERE owner_id = ?', [owner]))!.n > 0 && !await isPaused(db, owner, 'mail');
       const any = async (sql: string) => Boolean(await db.get(sql, [owner]));
       const hasServices = (await homeServices(db, owner, clock).pinned()).length > 0;
-      const hasCoupons = await any('SELECT 1 AS n FROM coupons WHERE owner_id = ? AND used_on IS NULL LIMIT 1');
+      // The kitchen and the calendar are the household's (household.ts).
+      const reach = await reachOf(db, owner);
+      const hasCoupons = await any(`SELECT 1 AS n FROM coupons WHERE (owner_id = ? OR ${within('owner_id', reach)}) AND used_on IS NULL LIMIT 1`);
       // Routines for this person (or for everyone); a household member's show on the chore chart instead.
       const hasRoutines = Boolean(await db.get('SELECT 1 AS n FROM routines WHERE for_member IS NULL AND (for_user = ? OR for_user IS NULL) AND (owner_id = ? OR for_user = ? OR for_user IS NULL) LIMIT 1', [owner, owner, owner]));
       const offered = CARDS.filter((card) => (card.key === 'weather' ? place !== null : card.key === 'mail' ? hasMail : card.key === 'routines' ? hasRoutines : card.key === 'garden' ? Boolean(profile.areas?.includes('gardening'))
@@ -223,7 +226,7 @@ export function home(db: Db, owner: number, clock: Clock = () => new Date(), fet
           currency: sign?.value ?? '$',
           soon: (await db.all<{ id: number; label: string; store: string | null; cents_off: number | null; percent_off: number | null; expires_on: string }>(
             `SELECT id, label, store, cents_off, percent_off, expires_on FROM coupons
-             WHERE owner_id = ? AND used_on IS NULL AND expires_on >= ? AND expires_on <= ? ORDER BY expires_on, id LIMIT 8`, [owner, day, addDays(day, 7)]))
+             WHERE ${within('owner_id', await reachOf(db, owner))} AND used_on IS NULL AND expires_on >= ? AND expires_on <= ? ORDER BY expires_on, id LIMIT 8`, [day, addDays(day, 7)]))
             .map(({ expires_on, ...c }) => ({ ...c, days_left: dayNumber(expires_on) - dayNumber(day) })),
         };
       }
@@ -235,11 +238,12 @@ export function home(db: Db, owner: number, clock: Clock = () => new Date(), fet
         const count = async (sql: string) => (await db.get<{ n: number; total: number | null }>(sql, [owner, start, end]))!;
         const week: HomeSummary['week'] = { ...summary.week, start, end };
         if (sections.includes('planning')) {
-          week.events = (await count('SELECT COUNT(*) AS n, 0 AS total FROM events WHERE owner_id = ? AND yearly = 0 AND COALESCE(end_day, day) >= ? AND day <= ?')).n
+          const reach = await reachOf(db, owner);
+          week.events = (await count(`SELECT COUNT(*) AS n, 0 AS total FROM events WHERE (owner_id = ? OR (just_me = 0 AND ${within('owner_id', reach)})) AND yearly = 0 AND COALESCE(end_day, day) >= ? AND day <= ?`)).n
             + (await calendar(db, owner, clock).yearly(start, 7)).length;
         }
         if (sections.includes('eating')) {
-          const meals = await count('SELECT COUNT(*) AS n, COUNT(cooked_on) AS total FROM meal_plan WHERE owner_id = ? AND day >= ? AND day <= ?');
+          const meals = await count(`SELECT COUNT(*) AS n, COUNT(cooked_on) AS total FROM meal_plan WHERE (owner_id = ? OR ${within('owner_id', await reachOf(db, owner))}) AND day >= ? AND day <= ?`);
           [week.meals_planned, week.meals_cooked] = [meals.n, meals.total ?? 0];
         }
         if (sections.includes('making')) {

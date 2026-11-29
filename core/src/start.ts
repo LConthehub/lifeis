@@ -429,8 +429,9 @@ export function start(db: Db, owner: number, clock: Clock = () => new Date()) {
       const now = await k.getRecipe(r.id).catch(() => null);
       if (!now) continue;
       if (now.updated_at !== r.updated_at || fingerprint(now) !== r.fingerprint) { kept.push({ title: now.title, why: 'you have changed it' }); continue; }
-      const inMeals = await db.get('SELECT 1 AS yes FROM meal_plan WHERE owner_id = ? AND recipe_id = ?', [owner, r.id]);
-      const inPlans = await db.get("SELECT 1 AS yes FROM plan_items i JOIN plans p ON p.id = i.plan_id WHERE p.owner_id = ? AND i.kind = 'recipe' AND i.ref_id = ?", [owner, r.id]);
+      // The kitchen is the household's: a meal or plan of any adult that uses the recipe keeps it.
+      const inMeals = await db.get('SELECT 1 AS yes FROM meal_plan WHERE recipe_id = ?', [r.id]);
+      const inPlans = await db.get("SELECT 1 AS yes FROM plan_items i JOIN plans p ON p.id = i.plan_id WHERE i.kind = 'recipe' AND i.ref_id = ?", [r.id]);
       if (inMeals || inPlans) { kept.push({ title: now.title, why: 'it is in one of your plans' }); continue; }
       await k.deleteRecipe(r.id);
       removed.recipes += 1;

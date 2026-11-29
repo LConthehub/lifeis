@@ -11,6 +11,7 @@ import { calendar } from './calendar.ts';
 import type { Db } from './db.ts';
 import { nextDate } from './holidayDates.ts';
 import { holidays } from './holidays.ts';
+import { reachOf, within } from './household.ts';
 import { outdoorTrips } from './outdoorTrips.ts';
 import { plans } from './plans.ts';
 import { dayNumber, todayOf, type Clock } from './small.ts';
@@ -96,7 +97,7 @@ export function planList(db: Db, owner: number, clock: Clock = () => new Date())
       }
 
       // Birthdays and other yearly dates with no holiday made from them yet: the next time each comes round.
-      const planned = new Set((await db.all<{ event_id: number }>('SELECT event_id FROM holidays WHERE owner_id = ? AND event_id IS NOT NULL', [owner])).map((r) => r.event_id));
+      const planned = new Set((await db.all<{ event_id: number }>(`SELECT event_id FROM holidays WHERE ${within('owner_id', await reachOf(db, owner))} AND event_id IS NOT NULL`)).map((r) => r.event_id));
       const seen = new Set<number>();
       for (const d of await calendar(db, owner, clock).yearly(today, 366)) {
         if (planned.has(d.id) || seen.has(d.id)) continue;

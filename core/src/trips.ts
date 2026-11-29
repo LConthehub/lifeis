@@ -19,6 +19,7 @@
  * Money is whole cents.
  */
 import { atomic, type Db } from './db.ts';
+import { reachOf, within } from './household.ts';
 import { Problem } from './problem.ts';
 import { projects } from './projects.ts';
 import { shopping } from './shopping.ts';
@@ -73,7 +74,7 @@ export function trips(db: Db, owner: number, clock: Clock = () => new Date()) {
     const shop = await shopping(db, owner, clock).summary();
     const want = (clean(store, 100) ?? '').toLowerCase();
     const rows = await db.all<{ id: number; label: string; from_plan: number; aisle: string | null }>(
-      `SELECT g.id, g.label, g.from_plan, i.aisle FROM grocery g LEFT JOIN ingredients i ON i.id = g.ingredient_id WHERE g.owner_id = ? AND g.done = 1 ORDER BY g.id`, [owner]);
+      `SELECT g.id, g.label, g.from_plan, i.aisle FROM grocery g LEFT JOIN ingredients i ON i.id = g.ingredient_id WHERE ${within('g.owner_id', await reachOf(db, owner))} AND g.done = 1 ORDER BY g.id`);
     const supplies = await db.all<{ label: string; project_id: number; project: string }>(
       `SELECT l.label, p.id AS project_id, p.name AS project FROM project_items l JOIN projects p ON p.id = l.project_id
        WHERE p.owner_id = ? AND l.used_on IS NULL AND p.status IN ('idea', 'planned', 'active', 'paused') ORDER BY p.id, l.id`, [owner]);
@@ -152,8 +153,11 @@ export function trips(db: Db, owner: number, clock: Clock = () => new Date()) {
       const added = parts.reduce((n, p) => n + p.cents, 0);
       if (added !== total) throw new Problem(400, `The parts add up to ${(added / 100).toFixed(2)}, and the receipt total is ${(total / 100).toFixed(2)}. They should match.`);
       return atomic(db, async (tx) => {
-        await tx.run('INSERT OR IGNORE INTO stores (owner_id, name, created_at) VALUES (?, ?, ?)', [owner, store, stamp(clock())]);
-        const name = (await tx.get<{ name: string }>('SELECT name FROM stores WHERE owner_id = ? AND name = ? COLLATE NOCASE', [owner, store]))?.name ?? store;
+        // The stores are the household's: a store any adult has is the one used.
+        const reach = await reachOf(tx, owner);
+        const known = await tx.get<{ name: string }>(`SELECT name FROM stores WHERE ${within('owner_id', reach)} AND name = ? COLLATE NOCASE ORDER BY owner_id = ? DESC, id LIMIT 1`, [store, owner]);
+        if (!known) await tx.run('INSERT OR IGNORE INTO stores (owner_id, name, created_at) VALUES (?, ?, ?)', [owner, store, stamp(clock())]);
+        const name = known?.name ?? store;
         const made = await tx.run('INSERT INTO shopping_trips (owner_id, store, day, estimate_cents, total_cents, saved_cents, created_at) VALUES (?, ?, ?, ?, ?, ?, ?)',
           [owner, name, day, mine.lines.length > 0 ? mine.estimate_cents : null, total, saved, stamp(clock())]);
         const tripId = made.lastId;
@@ -175,8 +179,8 @@ export function trips(db: Db, owner: number, clock: Clock = () => new Date()) {
         const ids = mine.lines.map((l) => l.id);
         if (ids.length > 0) {
           const marks = ids.map(() => '?').join(',');
-          await tx.run(`UPDATE prices SET store = ?, trip_id = ?, day = ? WHERE owner_id = ? AND grocery_id IN (${marks})`, [name, tripId, day, owner, ...ids]);
-          await tx.run(`DELETE FROM grocery WHERE owner_id = ? AND id IN (${marks})`, [owner, ...ids]);
+          await tx.run(`UPDATE prices SET store = ?, trip_id = ?, day = ? WHERE ${within('owner_id', reach)} AND grocery_id IN (${marks})`, [name, tripId, day, ...ids]);
+          await tx.run(`DELETE FROM grocery WHERE ${within('owner_id', reach)} AND id IN (${marks})`, ids);
         }
         return { id: tripId, store: name, day, total_cents: total, estimate_cents: mine.lines.length > 0 ? mine.estimate_cents : null, saved_cents: saved, entries, got: ids.length, receipt: Boolean(input.photo) };
       });

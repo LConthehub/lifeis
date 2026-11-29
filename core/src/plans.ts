@@ -23,6 +23,7 @@ import { atomic, type Db, type Queries, type Value } from './db.ts';
 import { RULE_COLUMN_NAMES, ruleFromColumns, ruleWords, thawDays, type DateRule, type RuleColumns } from './holidayDates.ts';
 import { inventory } from './inventory.ts';
 import { Problem } from './problem.ts';
+import { seenWhere, sharing, within } from './household.ts';
 import { upkeep } from './upkeep.ts';
 import { attachTags, onlyTagged, unlink, type TagRef } from './tags.ts';
 import { addDays, clean, dayNumber, dayOrNull, stamp, todayOf, type Clock } from './small.ts';
@@ -116,6 +117,8 @@ export type PlanInput = {
   parts?: string[] | null;
   /** A starting point (trip, gathering, birthday, other) that checks the parts for it, when `parts` is left out. */
   start?: string | null;
+  /** Seen only by the sign-in that made it. Left out: shared with the household (or, on a change, as it was). */
+  just_me?: boolean;
 };
 export type PlanItemInput = {
   kind: string;
@@ -165,6 +168,10 @@ export type PlanWhen = 'ahead' | 'now' | 'past';
 export type PlanSummary = {
   id: number; name: string; start_day: string; end_day: string; when: PlanWhen; note: string | null;
   items: number; tasks_left: number; photos: number; cover_photo: number | null; tag_list: TagRef[];
+  /** Seen only by the one who made it. */
+  just_me: boolean;
+  /** Made by the viewer. */
+  mine: boolean;
   /** The parts it shows, in order. */
   parts: PlanPart[];
   /** When it starts and ends on its day (18:30), and where, in the person's own words. Null until set. */
@@ -212,13 +219,18 @@ export const MAX_PHOTO_BYTES = 3_000_000;
 const PHOTO_TYPES = ['image/jpeg', 'image/png', 'image/webp'];
 
 type Slot = { day: string; meal: string; servings: number | null };
-type PlanRow = { id: number; name: string; start_day: string; end_day: string; note: string | null; story: string | null; served_at: string | null; food_kind: FoodKind | null; start_time: string | null; end_time: string | null; place: string | null };
+type PlanRow = { id: number; name: string; start_day: string; end_day: string; note: string | null; story: string | null; served_at: string | null; food_kind: FoodKind | null; start_time: string | null; end_time: string | null; place: string | null; just_me: number; owner_id: number };
 type ItemRow = { id: number; plan_id: number; kind: PlanItemKind; ref_id: number | null; label: string; quantity: number | null; note: string | null; done: number; meal_plan_id: number | null; thaw_pounds: number | null; job_id: number | null; job_seen: number };
 const ITEM_COLUMNS = 'id, plan_id, kind, ref_id, label, quantity, note, done, meal_plan_id, thaw_pounds, job_id, job_seen';
 
 
 export function plans(db: Db, owner: number, clock: Clock = () => new Date()) {
   const now = () => stamp(clock());
+  // Whose rows this sign-in sees: every adult's, for an adult (household.ts). Set before each call.
+  let reach: number[] = [owner];
+  const mine = (column = 'owner_id') => within(column, reach);
+  /** Plans: the viewer's own, and the household's that are not just for someone else. */
+  const seen = (column = 'owner_id', justMe = 'just_me') => seenWhere(column, justMe, owner, reach);
   const when = (row: { start_day: string; end_day: string }): PlanWhen => {
     const today = todayOf(clock);
     return row.end_day < today ? 'past' : row.start_day > today ? 'ahead' : 'now';
@@ -235,15 +247,15 @@ export function plans(db: Db, owner: number, clock: Clock = () => new Date()) {
   }
 
   async function row(q: Queries, id: number): Promise<PlanRow> {
-    const found = await q.get<PlanRow>('SELECT id, name, start_day, end_day, note, story, served_at, food_kind, start_time, end_time, place FROM plans WHERE id = ? AND owner_id = ?', [id, owner]);
+    const found = await q.get<PlanRow>(`SELECT id, name, start_day, end_day, note, story, served_at, food_kind, start_time, end_time, place, just_me, owner_id FROM plans WHERE id = ? AND ${seen()}`, [id]);
     if (!found) throw new Problem(404, "That plan isn't here anymore. It may have been deleted.");
     return found;
   }
 
-  /** The name of what an item points at, checking it is the person's own. */
+  /** The name of what an item points at, checking it is the person's own (a recipe may be any adult's: the kitchen is the household's). */
   async function pointedAt(q: Queries, kind: PlanItemKind, ref: number): Promise<string> {
     const table = { recipe: ['recipes', 'title'], thing: ['items', 'name'], media: ['media', 'title'], project: ['projects', 'name'] }[kind as Exclude<PlanItemKind, 'task'>];
-    const found = await q.get<{ label: string }>(`SELECT ${table[1]} AS label FROM ${table[0]} WHERE id = ? AND owner_id = ?`, [ref, owner]);
+    const found = await q.get<{ label: string }>(`SELECT ${table[1]} AS label FROM ${table[0]} WHERE id = ? AND ${kind === 'recipe' ? mine() : `owner_id = ${Math.trunc(owner)}`}`, [ref]);
     if (!found) throw new Problem(404, "That isn't there to add");
     return found.label;
   }
@@ -283,15 +295,15 @@ export function plans(db: Db, owner: number, clock: Clock = () => new Date()) {
     (await q.run('INSERT INTO meal_plan (owner_id, day, meal, recipe_id, title, servings, created_at) VALUES (?, ?, ?, ?, NULL, ?, ?)', [owner, slot.day, slot.meal, recipeId, slot.servings, now()])).lastId;
   /** Take a plan's meal off the week, unless it has been cooked: that happened, and stays. */
   const offWeek = (q: Queries, mealId: number | null) =>
-    (mealId === null ? Promise.resolve() : q.run('DELETE FROM meal_plan WHERE id = ? AND owner_id = ? AND cooked_on IS NULL', [mealId, owner]).then(() => {}));
+    (mealId === null ? Promise.resolve() : q.run(`DELETE FROM meal_plan WHERE id = ? AND ${mine()} AND cooked_on IS NULL`, [mealId]).then(() => {}));
 
   /** A plan's items as they stand now: names refreshed from what they point at, and what's short said. */
   async function itemsOf(q: Queries, planId: number): Promise<PlanItem[]> {
     const rows = await q.all<ItemRow>(`SELECT ${ITEM_COLUMNS} FROM plan_items WHERE plan_id = ? ORDER BY sort_order, id`, [planId]);
     const meals = new Map((await q.all<{ id: number; day: string; meal: string; cooked_on: string | null; servings: number | null }>(
-      'SELECT m.id, m.day, m.meal, m.cooked_on, m.servings FROM meal_plan m JOIN plan_items i ON i.meal_plan_id = m.id WHERE i.plan_id = ? AND m.owner_id = ?', [planId, owner])).map((m) => [m.id, m]));
+      `SELECT m.id, m.day, m.meal, m.cooked_on, m.servings FROM meal_plan m JOIN plan_items i ON i.meal_plan_id = m.id WHERE i.plan_id = ? AND ${mine('m.owner_id')}`, [planId])).map((m) => [m.id, m]));
     const names = async (table: string, column: string) =>
-      new Map((await q.all<{ id: number; label: string }>(`SELECT id, ${column} AS label FROM ${table} WHERE owner_id = ?`, [owner])).map((r) => [r.id, r.label]));
+      new Map((await q.all<{ id: number; label: string }>(`SELECT id, ${column} AS label FROM ${table} WHERE ${table === 'recipes' ? mine() : 'owner_id = ?'}`, table === 'recipes' ? [] : [owner])).map((r) => [r.id, r.label]));
     // Upkeep jobs on the plan: their names now, and whether each has been marked done since the line was added.
     const jobIds = [...new Set(rows.filter((r) => r.kind === 'task' && r.job_id !== null).map((r) => r.job_id!))];
     const jobNames = new Map<number, string>();
@@ -337,12 +349,12 @@ export function plans(db: Db, owner: number, clock: Clock = () => new Date()) {
   const traditionsOf = async (q: Queries, planId: number): Promise<Tradition[]> =>
     (await q.all<{ id: number; words: string; done: number }>('SELECT id, words, done FROM plan_traditions WHERE plan_id = ? ORDER BY sort_order, id', [planId])).map((r) => ({ ...r, done: r.done === 1 }));
   const planOfTradition = async (q: Queries, id: number): Promise<number> => {
-    const found = await q.get<{ plan_id: number }>('SELECT t.plan_id FROM plan_traditions t JOIN plans p ON p.id = t.plan_id WHERE t.id = ? AND p.owner_id = ?', [id, owner]);
+    const found = await q.get<{ plan_id: number }>(`SELECT t.plan_id FROM plan_traditions t JOIN plans p ON p.id = t.plan_id WHERE t.id = ? AND ${seen('p.owner_id', 'p.just_me')}`, [id]);
     if (!found) throw new Problem(404, "That tradition isn't here anymore. It may have been deleted.");
     return found.plan_id;
   };
   const planOfFood = async (q: Queries, foodId: number): Promise<number> => {
-    const found = await q.get<{ plan_id: number }>('SELECT f.plan_id FROM plan_food f JOIN plans p ON p.id = f.plan_id WHERE f.id = ? AND p.owner_id = ?', [foodId, owner]);
+    const found = await q.get<{ plan_id: number }>(`SELECT f.plan_id FROM plan_food f JOIN plans p ON p.id = f.plan_id WHERE f.id = ? AND ${seen('p.owner_id', 'p.just_me')}`, [foodId]);
     if (!found) throw new Problem(404, "That food isn't here anymore. It may have been deleted.");
     return found.plan_id;
   };
@@ -366,15 +378,15 @@ export function plans(db: Db, owner: number, clock: Clock = () => new Date()) {
 
   async function summaries(where: string, args: Value[]): Promise<PlanSummary[]> {
     const rows = await db.all<PlanRow & { items: number; tasks_left: number; photos: number; cover_photo: number | null; parts: string | null; kinds: string | null }>(
-      `SELECT p.id, p.name, p.start_day, p.end_day, p.note, p.story, p.parts, p.start_time, p.end_time, p.place,
+      `SELECT p.id, p.name, p.start_day, p.end_day, p.note, p.story, p.parts, p.start_time, p.end_time, p.place, p.just_me, p.owner_id,
          (SELECT GROUP_CONCAT(DISTINCT i.kind) FROM plan_items i WHERE i.plan_id = p.id) AS kinds,
          (SELECT COUNT(*) FROM plan_items i WHERE i.plan_id = p.id) AS items,
          (SELECT COUNT(*) FROM plan_items i WHERE i.plan_id = p.id AND i.kind = 'task' AND CASE WHEN i.job_id IS NULL THEN i.done = 0 ELSE NOT EXISTS (SELECT 1 FROM upkeep_done d WHERE d.job_id = i.job_id AND d.id > i.job_seen) END) AS tasks_left,
          (SELECT COUNT(*) FROM plan_photos f WHERE f.plan_id = p.id) AS photos,
          (SELECT f.id FROM plan_photos f WHERE f.plan_id = p.id ORDER BY f.sort_order, f.id LIMIT 1) AS cover_photo
-       FROM plans p WHERE p.owner_id = ? ${where} ORDER BY p.start_day DESC, p.id DESC`, [owner, ...args]);
-    return (await attachTags(db, owner, 'plan', rows)).map(({ story: _story, parts, kinds, ...r }) => ({
-      ...r, when: when(r), parts: partsOf(parts, kinds ? kinds.split(',') : [], dayNumber(r.end_day) - dayNumber(r.start_day) + 1),
+       FROM plans p WHERE ${seen('p.owner_id', 'p.just_me')} ${where} ORDER BY p.start_day DESC, p.id DESC`, args);
+    return (await attachTags(db, owner, 'plan', rows)).map(({ story: _story, parts, kinds, owner_id, ...r }) => ({
+      ...r, just_me: r.just_me === 1, mine: owner_id === owner, when: when(r), parts: partsOf(parts, kinds ? kinds.split(',') : [], dayNumber(r.end_day) - dayNumber(r.start_day) + 1),
     }));
   }
 
@@ -398,10 +410,10 @@ export function plans(db: Db, owner: number, clock: Clock = () => new Date()) {
   async function yearlyOf(id: number): Promise<PlanYearly | null> {
     const h = await db.get<RuleColumns & { holiday_id: number; name: string; lead_weeks: number; year: number }>(
       `SELECT h.id AS holiday_id, h.name, ${RULE_COLUMN_NAMES.split(', ').map((c) => `h.${c}`).join(', ')}, h.lead_weeks, y.year
-       FROM holiday_years y JOIN holidays h ON h.id = y.holiday_id WHERE y.plan_id = ? AND h.owner_id = ?`, [id, owner]);
+       FROM holiday_years y JOIN holidays h ON h.id = y.holiday_id WHERE y.plan_id = ? AND ${mine('h.owner_id')}`, [id]);
     if (!h) return null;
     const years = await db.all<{ plan_id: number; year: number; day: string }>(
-      'SELECT y.plan_id, y.year, p.start_day AS day FROM holiday_years y JOIN plans p ON p.id = y.plan_id WHERE y.holiday_id = ? AND p.owner_id = ? ORDER BY y.year DESC', [h.holiday_id, owner]);
+      `SELECT y.plan_id, y.year, p.start_day AS day FROM holiday_years y JOIN plans p ON p.id = y.plan_id WHERE y.holiday_id = ? AND ${seen('p.owner_id', 'p.just_me')} ORDER BY y.year DESC`, [h.holiday_id]);
     const rule = ruleFromColumns(h);
     return { holiday_id: h.holiday_id, name: h.name, rule, rule_words: ruleWords(rule), lead_weeks: h.lead_weeks, year: h.year, years, next_due: !years.some((y) => y.day >= todayOf(clock)) };
   }
@@ -419,12 +431,12 @@ export function plans(db: Db, owner: number, clock: Clock = () => new Date()) {
   }
 
   const planOfItem = async (q: Queries, itemId: number): Promise<number> => {
-    const found = await q.get<{ plan_id: number }>('SELECT i.plan_id FROM plan_items i JOIN plans p ON p.id = i.plan_id WHERE i.id = ? AND p.owner_id = ?', [itemId, owner]);
+    const found = await q.get<{ plan_id: number }>(`SELECT i.plan_id FROM plan_items i JOIN plans p ON p.id = i.plan_id WHERE i.id = ? AND ${seen('p.owner_id', 'p.just_me')}`, [itemId]);
     if (!found) throw new Problem(404, "That plan item isn't here anymore. It may have been deleted.");
     return found.plan_id;
   };
   const planOfPhoto = async (q: Queries, photoId: number): Promise<number> => {
-    const found = await q.get<{ plan_id: number }>('SELECT f.plan_id FROM plan_photos f JOIN plans p ON p.id = f.plan_id WHERE f.id = ? AND p.owner_id = ?', [photoId, owner]);
+    const found = await q.get<{ plan_id: number }>(`SELECT f.plan_id FROM plan_photos f JOIN plans p ON p.id = f.plan_id WHERE f.id = ? AND ${seen('p.owner_id', 'p.just_me')}`, [photoId]);
     if (!found) throw new Problem(404, "That plan item isn't here anymore. It may have been deleted.");
     return found.plan_id;
   };
@@ -435,7 +447,7 @@ export function plans(db: Db, owner: number, clock: Clock = () => new Date()) {
     return (count.last ?? 0) + 1;
   }
 
-  return {
+  const part = {
     /** Every plan, newest first: those ahead and under way, and the ones to look back on. */
     list: async (find: { tag?: number | null } = {}) => onlyTagged(db, owner, 'plan', await summaries('', []), find.tag),
     get: whole,
@@ -448,15 +460,15 @@ export function plans(db: Db, owner: number, clock: Clock = () => new Date()) {
       // A starting point's More than one day goes by the days given, like a plan with none.
       const first = start ? start.parts.filter((p) => p !== 'more_days') : FIRST_PARTS;
       const parts = partsChecked(input.parts ?? [...first, ...(longer ? ['more_days'] : [])]).join(',');
-      const made = await db.run('INSERT INTO plans (owner_id, name, start_day, end_day, note, story, parts, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)',
-        [owner, ...values, parts, now(), now()]);
+      const made = await db.run('INSERT INTO plans (owner_id, name, start_day, end_day, note, story, parts, just_me, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
+        [owner, ...values, parts, input.just_me === true ? 1 : 0, now(), now()]);
       return whole(made.lastId);
     },
 
     /** Choose the parts a plan shows. What is in a part taken off is kept, and shows again when it is checked. */
     async setParts(id: number, parts: string[]): Promise<Plan> {
       await row(db, id);
-      await db.run('UPDATE plans SET parts = ?, updated_at = ? WHERE id = ? AND owner_id = ?', [partsChecked(parts).join(','), now(), id, owner]);
+      await db.run(`UPDATE plans SET parts = ?, updated_at = ? WHERE id = ? AND ${seen()}`, [partsChecked(parts).join(','), now(), id]);
       return whole(id);
     },
 
@@ -465,11 +477,13 @@ export function plans(db: Db, owner: number, clock: Clock = () => new Date()) {
       const values = checked(input);
       return atomic(db, async (tx) => {
         const old = await row(tx, id);
-        await tx.run('UPDATE plans SET name = ?, start_day = ?, end_day = ?, note = ?, story = ?, updated_at = ? WHERE id = ? AND owner_id = ?', [...values, now(), id, owner]);
+        // Only the one who made it says whether it is just for them. Left out, it stays as it was.
+        const justMe = old.owner_id === owner && input.just_me !== undefined ? (input.just_me ? 1 : 0) : old.just_me;
+        await tx.run(`UPDATE plans SET name = ?, start_day = ?, end_day = ?, note = ?, story = ?, just_me = ?, updated_at = ? WHERE id = ? AND ${seen()}`, [...values, justMe, now(), id]);
         const moved = dayNumber(input.start_day) - dayNumber(old.start_day);
         if (moved !== 0) {
           for (const meal of await tx.all<{ id: number; day: string }>(
-            'SELECT m.id, m.day FROM meal_plan m JOIN plan_items i ON i.meal_plan_id = m.id WHERE i.plan_id = ? AND m.owner_id = ? AND m.cooked_on IS NULL', [id, owner])) {
+            `SELECT m.id, m.day FROM meal_plan m JOIN plan_items i ON i.meal_plan_id = m.id WHERE i.plan_id = ? AND ${mine('m.owner_id')} AND m.cooked_on IS NULL`, [id])) {
             await tx.run('UPDATE meal_plan SET day = ? WHERE id = ?', [addDays(meal.day, moved), meal.id]);
           }
         }
@@ -479,11 +493,11 @@ export function plans(db: Db, owner: number, clock: Clock = () => new Date()) {
     /** Remove a plan, with its checklist, its photos, and its meals still to be cooked. What it pointed at is untouched. */
     remove(id: number): Promise<void> {
       return atomic(db, async (tx) => {
-        if (!(await tx.get('SELECT id FROM plans WHERE id = ? AND owner_id = ?', [id, owner]))) return;
+        if (!(await tx.get(`SELECT id FROM plans WHERE id = ? AND ${seen()}`, [id]))) return;
         for (const item of await tx.all<{ meal_plan_id: number | null }>('SELECT meal_plan_id FROM plan_items WHERE plan_id = ?', [id])) await offWeek(tx, item.meal_plan_id);
-        await tx.run('DELETE FROM plans WHERE id = ? AND owner_id = ?', [id, owner]);
-        // Its goal stays, with what was put toward it: it just belongs to nothing now.
-        await tx.run('UPDATE money_goals SET plan_id = NULL WHERE plan_id = ? AND owner_id = ?', [id, owner]);
+        await tx.run('DELETE FROM plans WHERE id = ?', [id]);
+        // Its goal stays, with what was put toward it: it just belongs to nothing now (whoever's goal it is).
+        await tx.run('UPDATE money_goals SET plan_id = NULL WHERE plan_id = ?', [id]);
         await unlink(tx, 'plan', id);
       });
     },
@@ -497,12 +511,12 @@ export function plans(db: Db, owner: number, clock: Clock = () => new Date()) {
         const old = await row(tx, id);
         const length = dayNumber(old.end_day) - dayNumber(old.start_day);
         const values = checked({ name: clean(input.name, 200) ?? old.name, start_day: input.start_day, end_day: addDays(input.start_day, length), note: old.note });
-        const made = await tx.run('INSERT INTO plans (owner_id, name, start_day, end_day, note, story, parts, served_at, food_kind, start_time, end_time, place, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, (SELECT parts FROM plans WHERE id = ?), ?, ?, ?, ?, ?, ?, ?)', [owner, ...values, id, old.served_at, old.food_kind, old.start_time, old.end_time, old.place, now(), now()]);
+        const made = await tx.run('INSERT INTO plans (owner_id, name, start_day, end_day, note, story, parts, served_at, food_kind, start_time, end_time, place, just_me, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, (SELECT parts FROM plans WHERE id = ?), ?, ?, ?, ?, ?, ?, ?, ?)', [owner, ...values, id, old.served_at, old.food_kind, old.start_time, old.end_time, old.place, old.just_me, now(), now()]);
         const moved = dayNumber(input.start_day) - dayNumber(old.start_day);
         for (const item of await tx.all<ItemRow>(`SELECT ${ITEM_COLUMNS} FROM plan_items WHERE plan_id = ? ORDER BY sort_order, id`, [id])) {
           // Food that was on the week goes on the new week, the same number of days in.
-          const meal = item.meal_plan_id !== null ? await tx.get<Slot>('SELECT day, meal, servings FROM meal_plan WHERE id = ? AND owner_id = ?', [item.meal_plan_id, owner]) : undefined;
-          const stillThere = item.kind === 'recipe' && item.ref_id !== null && await tx.get('SELECT id FROM recipes WHERE id = ? AND owner_id = ?', [item.ref_id, owner]);
+          const meal = item.meal_plan_id !== null ? await tx.get<Slot>(`SELECT day, meal, servings FROM meal_plan WHERE id = ? AND ${mine()}`, [item.meal_plan_id]) : undefined;
+          const stillThere = item.kind === 'recipe' && item.ref_id !== null && await tx.get(`SELECT id FROM recipes WHERE id = ? AND ${mine()}`, [item.ref_id]);
           const mealId = meal && stillThere ? await putOnWeek(tx, item.ref_id!, { day: addDays(meal.day, moved), meal: meal.meal, servings: meal.servings }) : null;
           // An upkeep job goes along as a line that starts not done: it counts from the latest time the job was marked done.
           const job = item.kind === 'task' ? item.job_id : null;
@@ -555,7 +569,7 @@ export function plans(db: Db, owner: number, clock: Clock = () => new Date()) {
       if (end !== null && start !== null && old.start_day === old.end_day && end <= start) throw new Problem(400, 'It has to end after it starts');
       const place = c.place === undefined ? old.place : clean(c.place, 200);
       await atomic(db, async (tx) => {
-        await tx.run('UPDATE plans SET start_time = ?, end_time = ?, place = ?, updated_at = ? WHERE id = ? AND owner_id = ?', [start, end, place, now(), planId, owner]);
+        await tx.run(`UPDATE plans SET start_time = ?, end_time = ?, place = ?, updated_at = ? WHERE id = ? AND ${seen()}`, [start, end, place, now(), planId]);
         await showPart(tx, planId, 'when_where');
       });
       return whole(planId);
@@ -571,9 +585,9 @@ export function plans(db: Db, owner: number, clock: Clock = () => new Date()) {
       const kind = c.food_kind === undefined || c.food_kind === null ? (old.food_kind ?? 'meal') : c.food_kind;
       if (!FOOD_KINDS.includes(kind as FoodKind)) throw new Problem(400, 'Pick one: a meal or refreshments.');
       await atomic(db, async (tx) => {
-        await tx.run('UPDATE plans SET served_at = ?, food_kind = ?, updated_at = ? WHERE id = ? AND owner_id = ?', [served, kind, now(), planId, owner]);
+        await tx.run(`UPDATE plans SET served_at = ?, food_kind = ?, updated_at = ? WHERE id = ? AND ${seen()}`, [served, kind, now(), planId]);
         if (served !== null && served !== old.served_at) {
-          await tx.run('UPDATE meal_plan SET eat_time = ? WHERE owner_id = ? AND id IN (SELECT meal_plan_id FROM plan_items WHERE plan_id = ? AND meal_plan_id IS NOT NULL)', [served, owner, planId]);
+          await tx.run(`UPDATE meal_plan SET eat_time = ? WHERE ${mine()} AND id IN (SELECT meal_plan_id FROM plan_items WHERE plan_id = ? AND meal_plan_id IS NOT NULL)`, [served, planId]);
         }
         await showPart(tx, planId, 'food');
       });
@@ -623,7 +637,7 @@ export function plans(db: Db, owner: number, clock: Clock = () => new Date()) {
       if (input.day !== undefined && old.kind === 'recipe' && old.ref_id !== null) {
         const slot = slotFor(await row(db, planId), input.day, input.meal, input.servings);
         await atomic(db, async (tx) => {
-          const meal = old.meal_plan_id !== null ? await tx.get<{ id: number; cooked_on: string | null }>('SELECT id, cooked_on FROM meal_plan WHERE id = ? AND owner_id = ?', [old.meal_plan_id, owner]) : undefined;
+          const meal = old.meal_plan_id !== null ? await tx.get<{ id: number; cooked_on: string | null }>(`SELECT id, cooked_on FROM meal_plan WHERE id = ? AND ${mine()}`, [old.meal_plan_id]) : undefined;
           if (meal?.cooked_on) throw new Problem(409, "That meal has been cooked, so it stays where it was");
           if (!slot) {
             await offWeek(tx, old.meal_plan_id);
@@ -755,6 +769,7 @@ export function plans(db: Db, owner: number, clock: Clock = () => new Date()) {
       return whole(planId);
     },
   };
+  return sharing(db, owner, (ids) => { reach = ids; }, part);
 }
 
 export type Plans = ReturnType<typeof plans>;

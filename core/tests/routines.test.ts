@@ -511,6 +511,8 @@ it('upgrades from the version before pet routines: routines and ticks kept, tick
   for (const column of ['pieces_checked_on', 'pieces_checked_missing']) await db.run(`ALTER TABLE items DROP COLUMN ${column}`);
   await db.run('DROP TABLE plan_traditions');
   await db.run('DROP TABLE jottings');
+  await db.run('ALTER TABLE events DROP COLUMN just_me');
+  await db.run('ALTER TABLE plans DROP COLUMN just_me');
   await db.run('ALTER TABLE events DROP COLUMN travel_minutes');
   await db.run('DROP TABLE medicine_shares');
   await db.run('DROP INDEX idx_routine_steps_medicine');
@@ -672,6 +674,8 @@ it('upgrades from the version before workouts: routines and ticks stay, as plain
   for (const column of ['pieces_checked_on', 'pieces_checked_missing']) await db.run(`ALTER TABLE items DROP COLUMN ${column}`);
   await db.run('DROP TABLE plan_traditions');
   await db.run('DROP TABLE jottings');
+  await db.run('ALTER TABLE events DROP COLUMN just_me');
+  await db.run('ALTER TABLE plans DROP COLUMN just_me');
   await db.run('ALTER TABLE events DROP COLUMN travel_minutes');
   await db.run('DROP TABLE medicine_shares');
   await db.run('DROP INDEX idx_routine_steps_medicine');

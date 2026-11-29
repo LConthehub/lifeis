@@ -23,8 +23,9 @@ let mine: Tags;
 const clock = Object.assign(() => new Date(2046, 2, 5, 10, 0, 0), { today: () => '2046-03-05' });
 const problem = (status: number) => expect.objectContaining({ name: 'Problem', status });
 
-async function person(name: string): Promise<number> {
-  return (await db.run("INSERT INTO users (username, password_hash, created_at) VALUES (?, 'x', 'now')", [name])).lastId;
+/** A kid's own sign-in keeps its own records apart (adults share the kitchen and calendar), so the tests that need "another person" use one. */
+async function person(name: string, kind: 'adult' | 'kid' = 'adult'): Promise<number> {
+  return (await db.run("INSERT INTO users (username, password_hash, kind, created_at) VALUES (?, 'x', ?, 'now')", [name, kind])).lastId;
 }
 const names = async (t: Tags = mine) => (await t.list()).map((n) => n.path);
 
@@ -67,6 +68,8 @@ it('carries the old recipe tags over: one top-level tag for each word, each owne
   for (const column of ['pieces_checked_on', 'pieces_checked_missing']) await db.run(`ALTER TABLE items DROP COLUMN ${column}`);
   await db.run('DROP TABLE plan_traditions');
   await db.run('DROP TABLE jottings');
+  await db.run('ALTER TABLE events DROP COLUMN just_me');
+  await db.run('ALTER TABLE plans DROP COLUMN just_me');
   await db.run('ALTER TABLE events DROP COLUMN travel_minutes');
   await db.run('DROP TABLE medicine_shares');
   await db.run('DROP INDEX idx_routine_steps_medicine');
@@ -376,7 +379,7 @@ it('the full export lists tags, writes recipe tags as paths, and brings them bac
     'Tag,Used on,Name', 'Kitchen,Things,Toaster', 'Kitchen > Small,Recipes,Toast', 'Unused,,']);
   expect(text('recipes.csv')).toContain('Kitchen > Small');
 
-  const there = await person('there');
+  const there = await person('there', 'kid');
   const brought = await bringInDownload(db, there, files, ['recipes'], clock);
   expect(brought.kinds.find((k) => k.key === 'recipes')!.fresh).toBe(1);
   const theirs = tags(db, there, clock);

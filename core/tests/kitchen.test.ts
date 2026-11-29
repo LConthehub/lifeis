@@ -14,8 +14,9 @@ const day = (offset: number) => new Date(Date.UTC(2046, 2, 5 + offset)).toISOStr
 let db: Db;
 let k: Kitchen;
 
-async function person(name: string): Promise<number> {
-  return (await db.run("INSERT INTO users (username, password_hash, created_at) VALUES (?, 'x', 'now')", [name])).lastId;
+/** A kid's own sign-in keeps its own records apart (adults share the kitchen and calendar), so the tests that need "another person" use one. */
+async function person(name: string, kind: 'adult' | 'kid' = 'adult'): Promise<number> {
+  return (await db.run("INSERT INTO users (username, password_hash, kind, created_at) VALUES (?, 'x', ?, 'now')", [name, kind])).lastId;
 }
 
 beforeEach(async () => {
@@ -211,9 +212,9 @@ it('an ingredient can be renamed and given an aisle, but not into another one', 
   await expect(k.updateIngredient(9999, { name: 'x' })).rejects.toEqual(problem(404));
 });
 
-it('each person has their own kitchen', async () => {
+it('a kid has a kitchen of their own', async () => {
   const r = await lasagne();
-  const other = kitchen(db, await person('other'));
+  const other = kitchen(db, await person('other', 'kid'));
   await expect(other.getRecipe(r.id)).rejects.toEqual(problem(404));
   expect(await other.listRecipes()).toEqual([]);
   await expect(other.addPlan({ day: MONDAY, recipe_id: r.id })).rejects.toEqual(problem(404));

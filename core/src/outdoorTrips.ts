@@ -239,6 +239,8 @@ export function outdoorTrips(db: Db, owner: number, clock: Clock = () => new Dat
     } else planId = (await plans().create({ name, start_day: day, end_day: endDay ?? undefined, parts: tripPlanParts(partsOf(t)) })).id;
     // A year starts with the parts last year showed (for a last year from before parts, the ones its trip uses), saved.
     if (last) await plans().setParts(planId, (await plans().get(last.plan_id)).parts);
+    // A trip is its person's own: its plan stays seen only by them, even in a household where plans are shared (the house sees a shared trip by name and days only, in `shared`).
+    await db.run('UPDATE plans SET just_me = 1 WHERE id = ? AND owner_id = ?', [planId, owner]);
     await atomic(db, async (tx) => {
       if (last) await copyOwn(tx, last, planId, day);
       else await tx.run('INSERT INTO outdoor_trip_years (plan_id, trip_id, year) VALUES (?, ?, ?)', [planId, t.id, year]);
@@ -437,10 +439,10 @@ export function outdoorTrips(db: Db, owner: number, clock: Clock = () => new Dat
     const end = y.check_out && y.check_out >= y.check_in ? y.check_out : null;
     const exists = y.event_id !== null && await tx.get('SELECT 1 AS x FROM events WHERE id = ? AND owner_id = ?', [y.event_id, owner]);
     if (exists) {
-      await tx.run('UPDATE events SET title = ?, day = ?, end_day = ?, note = ?, updated_at = ? WHERE id = ? AND owner_id = ?', [title, y.check_in, end, note, now(), y.event_id, owner]);
+      await tx.run('UPDATE events SET title = ?, day = ?, end_day = ?, note = ?, just_me = 1, updated_at = ? WHERE id = ? AND owner_id = ?', [title, y.check_in, end, note, now(), y.event_id, owner]);
       return;
     }
-    const made = await tx.run('INSERT INTO events (owner_id, title, day, end_day, time, note, yearly, created_at, updated_at) VALUES (?, ?, ?, ?, NULL, ?, 0, ?, ?)', [owner, title, y.check_in, end, note, now(), now()]);
+    const made = await tx.run('INSERT INTO events (owner_id, title, day, end_day, time, note, yearly, just_me, created_at, updated_at) VALUES (?, ?, ?, ?, NULL, ?, 0, 1, ?, ?)', [owner, title, y.check_in, end, note, now(), now()]);
     await tx.run('UPDATE outdoor_trip_years SET event_id = ? WHERE plan_id = ?', [made.lastId, planId]);
   }
 

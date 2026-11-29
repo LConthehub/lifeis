@@ -20,8 +20,9 @@ const fetcher: Fetcher = async (url, _headers, send) => {
   return { status: 200, type: 'text/plain', json: async () => ({}), bytes: async () => new Uint8Array() } as Answer;
 };
 
-async function person(name: string): Promise<number> {
-  return (await db.run("INSERT INTO users (username, password_hash, created_at) VALUES (?, 'x', 'now')", [name])).lastId;
+/** A kid's own sign-in keeps its own records apart (adults share the kitchen and calendar), so the tests that need "another person" use one. */
+async function person(name: string, kind: 'adult' | 'kid' = 'adult'): Promise<number> {
+  return (await db.run("INSERT INTO users (username, password_hash, kind, created_at) VALUES (?, 'x', ?, 'now')", [name, kind])).lastId;
 }
 
 beforeEach(async () => {
@@ -95,7 +96,7 @@ it('a recipe keeps its prep steps, and every meal it is planned for gets them, w
   expect((await mine.setMeal(dinner, { eat_time: null })).eat_time).toBeNull();
 
   // Another person's meals and recipes are out of reach.
-  const other = await person('other');
+  const other = await person('other', 'kid');
   await expect(prep(db, other, clock).setRecipeSteps(chicken, [])).rejects.toEqual(problem(404));
   await expect(prep(db, other, clock).meal(dinner)).rejects.toEqual(problem(404));
   expect(await prep(db, other, clock).forMeals('2046-03-05', '2046-03-11')).toEqual([]);

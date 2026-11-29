@@ -254,6 +254,8 @@ it('upgrading from before lists: what was marked wanted is on its owner’s Want
   for (const column of ['pieces_checked_on', 'pieces_checked_missing']) await db.run(`ALTER TABLE items DROP COLUMN ${column}`);
   await db.run('DROP TABLE plan_traditions');
   await db.run('DROP TABLE jottings');
+  await db.run('ALTER TABLE events DROP COLUMN just_me');
+  await db.run('ALTER TABLE plans DROP COLUMN just_me');
   await db.run('ALTER TABLE events DROP COLUMN travel_minutes');
   await db.run('DROP TABLE medicine_shares');
   await db.run('DROP INDEX idx_routine_steps_medicine');

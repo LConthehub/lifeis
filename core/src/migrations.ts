@@ -2438,6 +2438,15 @@ export const MIGRATIONS: Migration[] = [
       )`,
     ],
   },
+  {
+    number: 89,
+    name: 'the kitchen and the calendar are household-wide, with a just-me box on events and plans',
+    statements: [
+      // Nothing is moved or merged: every row keeps the sign-in that added it. An event or plan marked just_me is seen only by that sign-in.
+      `ALTER TABLE events ADD COLUMN just_me INTEGER NOT NULL DEFAULT 0`,
+      `ALTER TABLE plans ADD COLUMN just_me INTEGER NOT NULL DEFAULT 0`,
+    ],
+  },
 ];
 
 export const LATEST =MIGRATIONS[MIGRATIONS.length - 1]!.number;

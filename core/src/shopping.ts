@@ -27,6 +27,7 @@
 import type { Db, Queries } from './db.ts';
 import { barcodeKey } from './media.ts';
 import { Problem } from './problem.ts';
+import { sharing, within } from './household.ts';
 import { readBook, sameThing, savingsSentence } from './receipt.ts';
 import { addDays, clean, dayNumber, dayOrNull, stamp, todayOf, type Clock } from './small.ts';
 import * as units from './units.ts';
@@ -229,6 +230,16 @@ const keyOf = (line: { ingredient_id: number | null; label: string }) => (line.i
 
 export function shopping(db: Db, owner: number, clock: Clock = () => new Date()) {
   const today = () => todayOf(clock);
+  // Whose rows this sign-in sees: every adult's, for an adult (household.ts). Set before each call.
+  let reach: number[] = [owner];
+  const mine = (column = 'owner_id') => within(column, reach);
+  /** A store of the household by name (the person's own first), however it is spelled. */
+  const storeNamed = (q: Queries, name: string) =>
+    q.get<{ id: number; name: string }>(`SELECT id, name FROM stores WHERE ${mine()} AND name = ? COLLATE NOCASE ORDER BY owner_id = ? DESC, id LIMIT 1`, [name, owner]);
+  /** A store not seen before joins the household's list. */
+  const joinStores = async (name: string) => {
+    if (!(await storeNamed(db, name))) await db.run('INSERT OR IGNORE INTO stores (owner_id, name, created_at) VALUES (?, ?, ?)', [owner, name, stamp(clock())]);
+  };
   const setting = async (key: string) => (await db.get<{ value: string | null }>('SELECT value FROM user_settings WHERE user_id = ? AND key = ?', [owner, key]))?.value ?? null;
   const keep = (key: string, value: string | null) => (value === null
     ? db.run('DELETE FROM user_settings WHERE user_id = ? AND key = ?', [owner, key])
@@ -244,13 +255,13 @@ export function shopping(db: Db, owner: number, clock: Clock = () => new Date())
     }
   };
   const storeRow = async (id: number) => {
-    const row = await db.get<{ id: number; name: string }>('SELECT id, name FROM stores WHERE id = ? AND owner_id = ?', [id, owner]);
+    const row = await db.get<{ id: number; name: string }>(`SELECT id, name FROM stores WHERE id = ? AND ${mine()}`, [id]);
     if (!row) throw new Problem(404, "That store isn't here anymore. It may have been deleted.");
     return row;
   };
 
   const line = async (q: Queries, id: number): Promise<Line> => {
-    const found = await q.get<Line>('SELECT id, ingredient_id, label, quantity, unit, done FROM grocery WHERE id = ? AND owner_id = ?', [id, owner]);
+    const found = await q.get<Line>(`SELECT id, ingredient_id, label, quantity, unit, done FROM grocery WHERE id = ? AND ${mine()}`, [id]);
     if (!found) throw new Problem(404, "That isn't on the list");
     return found;
   };
@@ -272,9 +283,9 @@ export function shopping(db: Db, owner: number, clock: Clock = () => new Date())
 
   async function summary(): Promise<Shopping> {
     const day = today();
-    const lines = await db.all<Line>('SELECT id, ingredient_id, label, quantity, unit, done, store FROM grocery WHERE owner_id = ? ORDER BY id', [owner]);
+    const lines = await db.all<Line>(`SELECT id, ingredient_id, label, quantity, unit, done, store FROM grocery WHERE ${mine()} ORDER BY id`);
     const prices = await db.all<PriceRow>(
-      'SELECT grocery_id, ingredient_id, label, cents, quantity, unit, store, day, assumed, saved_cents FROM prices WHERE owner_id = ? ORDER BY day DESC, id DESC', [owner]);
+      `SELECT grocery_id, ingredient_id, label, cents, quantity, unit, store, day, assumed, saved_cents FROM prices WHERE ${mine()} ORDER BY day DESC, id DESC`);
     const onLine = new Map(prices.filter((p) => p.grocery_id !== null).map((p) => [p.grocery_id!, p]));
     // Last time's price: the newest one somebody actually saw, for the same ingredient, on some other line.
     const lastFor = (l: Line): LastPrice | null => {
@@ -294,11 +305,11 @@ export function shopping(db: Db, owner: number, clock: Clock = () => new Date())
     const rows = await db.all<CouponRow>(
       `SELECT c.id, c.label, c.ingredient_id, i.name AS ingredient, c.cents_off, c.percent_off, c.store, c.code, c.expires_on, c.note, c.used_on
        FROM coupons c LEFT JOIN ingredients i ON i.id = c.ingredient_id
-       WHERE c.owner_id = ? AND c.book = 0 AND (c.used_on IS NULL OR c.used_on = ?) ORDER BY COALESCE(c.expires_on, '9999'), c.id`, [owner, day]);
+       WHERE ${mine('c.owner_id')} AND c.book = 0 AND (c.used_on IS NULL OR c.used_on = ?) ORDER BY COALESCE(c.expires_on, '9999'), c.id`, [day]);
     const habits = new Map((await db.all<Habit>(
-      'SELECT id, usual_store, usual_size_quantity, usual_size_unit FROM ingredients WHERE owner_id = ? AND (usual_store IS NOT NULL OR usual_size_quantity IS NOT NULL)', [owner])).map((h) => [h.id, h]));
+      `SELECT id, usual_store, usual_size_quantity, usual_size_unit FROM ingredients WHERE ${mine()} AND (usual_store IS NOT NULL OR usual_size_quantity IS NOT NULL)`)).map((h) => [h.id, h]));
     const habitOf = (l: Line) => (l.ingredient_id !== null ? habits.get(l.ingredient_id) : undefined);
-    const storeNames = (await db.all<{ name: string }>('SELECT name FROM stores WHERE owner_id = ? ORDER BY name COLLATE NOCASE', [owner])).map((r) => r.name);
+    const storeNames = (await db.all<{ name: string }>(`SELECT MIN(name) AS name FROM stores WHERE ${mine()} GROUP BY name COLLATE NOCASE ORDER BY name COLLATE NOCASE`)).map((r) => r.name);
     const done = lines.filter((l) => l.done === 1);
     const trolley = done.reduce((sum, l) => sum + (onLine.get(l.id)?.cents ?? 0), 0);
     const worth = (c: CouponRow): number => {
@@ -316,7 +327,7 @@ export function shopping(db: Db, owner: number, clock: Clock = () => new Date())
 
     const bookRows = await db.all<{ id: number; item: string; cents_off: number | null; percent_off: number | null; store: string | null; starts_on: string | null; expires_on: string | null }>(
       `SELECT id, COALESCE(item, label) AS item, cents_off, percent_off, store, starts_on, expires_on FROM coupons
-       WHERE owner_id = ? AND book = 1 AND (expires_on IS NULL OR expires_on >= ?) ORDER BY COALESCE(starts_on, '0000'), id`, [owner, addDays(day, -30)]);
+       WHERE ${mine()} AND book = 1 AND (expires_on IS NULL OR expires_on >= ?) ORDER BY COALESCE(starts_on, '0000'), id`, [addDays(day, -30)]);
     const book = bookRows.map((b): BookItem => ({ ...b, state: b.expires_on !== null && b.expires_on < day ? 'over' : b.starts_on !== null && b.starts_on > day ? 'soon' : 'now' }));
     // A saving from the book that is on now for a thing still to get, at the store it is going to (or any, when the book names none).
     const dealFor = (l: Line, store: string | null): Deal | null => {
@@ -379,7 +390,7 @@ export function shopping(db: Db, owner: number, clock: Clock = () => new Date())
     const spentOn = category ? (await db.get<{ n: number | null }>('SELECT SUM(cents) AS n FROM money_entries WHERE category_id = ? AND day BETWEEN ? AND ?', [category.id, `${month}-01`, `${month}-31`]))?.n ?? 0 : 0;
     const wholeList = stops.reduce((sum, s) => sum + s.estimate_cents, 0);
     const here = await setting(STORE);
-    const hereRow = here ? await db.get<{ id: number }>('SELECT id FROM stores WHERE owner_id = ? AND name = ? COLLATE NOCASE', [owner, here]) : undefined;
+    const hereRow = here ? await storeNamed(db, here) : undefined;
     return {
       currency: (await setting(CURRENCY)) ?? '$',
       store: here,
@@ -419,18 +430,18 @@ export function shopping(db: Db, owner: number, clock: Clock = () => new Date())
   };
 
   const coupon = async (id: number) => {
-    if (!(await db.get('SELECT id FROM coupons WHERE id = ? AND owner_id = ?', [id, owner]))) throw new Problem(404, "That coupon isn't here anymore. It may have been deleted.");
+    if (!(await db.get(`SELECT id FROM coupons WHERE id = ? AND ${mine()}`, [id]))) throw new Problem(404, "That coupon isn't here anymore. It may have been deleted.");
   };
 
-  return {
+  const part = {
     summary,
 
     /** Where today's shop is. Kept with each price from now on. A store not seen before joins your list. */
     async setStore(name: string | null): Promise<Shopping> {
       const tidy = clean(name, 100);
-      if (tidy) await db.run('INSERT OR IGNORE INTO stores (owner_id, name, created_at) VALUES (?, ?, ?)', [owner, tidy, stamp(clock())]);
+      if (tidy) await joinStores(tidy);
       // Kept as the list spells it, however it was typed this time.
-      const listed = tidy ? await db.get<{ name: string }>('SELECT name FROM stores WHERE owner_id = ? AND name = ? COLLATE NOCASE', [owner, tidy]) : undefined;
+      const listed = tidy ? await storeNamed(db, tidy) : undefined;
       await keep(STORE, listed?.name ?? tidy);
       return summary();
     },
@@ -443,11 +454,11 @@ export function shopping(db: Db, owner: number, clock: Clock = () => new Date())
       const l = await line(db, groceryId);
       if (l.ingredient_id === null) throw new Problem(400, "That line isn't an ingredient Life Is knows, so nothing can be remembered about it");
       const store = clean(input.store, 100);
-      if (store) await db.run('INSERT OR IGNORE INTO stores (owner_id, name, created_at) VALUES (?, ?, ?)', [owner, store, stamp(clock())]);
-      const listed = store ? await db.get<{ name: string }>('SELECT name FROM stores WHERE owner_id = ? AND name = ? COLLATE NOCASE', [owner, store]) : undefined;
+      if (store) await joinStores(store);
+      const listed = store ? await storeNamed(db, store) : undefined;
       const size = sizeOf(input.size);
-      await db.run('UPDATE ingredients SET usual_store = ?, usual_size_quantity = ?, usual_size_unit = ? WHERE id = ? AND owner_id = ?',
-        [listed?.name ?? store, size?.quantity ?? null, size?.unit ?? null, l.ingredient_id, owner]);
+      await db.run(`UPDATE ingredients SET usual_store = ?, usual_size_quantity = ?, usual_size_unit = ? WHERE id = ? AND ${mine()}`,
+        [listed?.name ?? store, size?.quantity ?? null, size?.unit ?? null, l.ingredient_id]);
       return summary();
     },
 
@@ -458,9 +469,9 @@ export function shopping(db: Db, owner: number, clock: Clock = () => new Date())
     async moveLine(groceryId: number, store: string | null): Promise<Shopping> {
       await line(db, groceryId);
       const name = clean(store, 100);
-      if (name) await db.run('INSERT OR IGNORE INTO stores (owner_id, name, created_at) VALUES (?, ?, ?)', [owner, name, stamp(clock())]);
-      const listed = name ? await db.get<{ name: string }>('SELECT name FROM stores WHERE owner_id = ? AND name = ? COLLATE NOCASE', [owner, name]) : undefined;
-      await db.run('UPDATE grocery SET store = ? WHERE id = ? AND owner_id = ?', [listed?.name ?? name, groceryId, owner]);
+      if (name) await joinStores(name);
+      const listed = name ? await storeNamed(db, name) : undefined;
+      await db.run(`UPDATE grocery SET store = ? WHERE id = ? AND ${mine()}`, [listed?.name ?? name, groceryId]);
       return summary();
     },
 
@@ -470,15 +481,15 @@ export function shopping(db: Db, owner: number, clock: Clock = () => new Date())
     stores(): Promise<Store[]> {
       return db.all<Store>(
         `SELECT s.id, s.name, s.note, s.adjust_days,
-           (SELECT COUNT(*) FROM prices p WHERE p.owner_id = s.owner_id AND p.store = s.name COLLATE NOCASE AND p.assumed = 0) AS prices,
-           (SELECT MAX(p.day) FROM prices p WHERE p.owner_id = s.owner_id AND p.store = s.name COLLATE NOCASE) AS last_on
-         FROM stores s WHERE s.owner_id = ? ORDER BY s.name COLLATE NOCASE`, [owner]);
+           (SELECT COUNT(*) FROM prices p WHERE ${mine('p.owner_id')} AND p.store = s.name COLLATE NOCASE AND p.assumed = 0) AS prices,
+           (SELECT MAX(p.day) FROM prices p WHERE ${mine('p.owner_id')} AND p.store = s.name COLLATE NOCASE) AS last_on
+         FROM stores s WHERE ${mine('s.owner_id')} ORDER BY s.name COLLATE NOCASE, s.id`);
     },
 
     async addStore(input: { name: string; note?: string | null; adjust_days?: number | null }): Promise<Store[]> {
       const name = clean(input.name, 100);
       if (!name) throw new Problem(400, 'Give the store a name');
-      if (await db.get('SELECT id FROM stores WHERE owner_id = ? AND name = ? COLLATE NOCASE', [owner, name])) throw new Problem(409, "That store is already on your list");
+      if (await storeNamed(db, name)) throw new Problem(409, "That store is already on your list");
       await db.run('INSERT INTO stores (owner_id, name, note, adjust_days, created_at) VALUES (?, ?, ?, ?, ?)', [owner, name, clean(input.note, 300), windowOf(input.adjust_days), stamp(clock())]);
       return this.stores();
     },
@@ -487,20 +498,20 @@ export function shopping(db: Db, owner: number, clock: Clock = () => new Date())
     async updateStore(id: number, input: { name: string; note?: string | null; adjust_days?: number | null }): Promise<Store[]> {
       const name = clean(input.name, 100);
       if (!name) throw new Problem(400, 'Give the store a name');
-      const old = await db.get<{ name: string }>('SELECT name FROM stores WHERE id = ? AND owner_id = ?', [id, owner]);
+      const old = await db.get<{ name: string }>(`SELECT name FROM stores WHERE id = ? AND ${mine()}`, [id]);
       if (!old) throw new Problem(404, "That store isn't here anymore. It may have been deleted.");
-      if (await db.get('SELECT id FROM stores WHERE owner_id = ? AND name = ? COLLATE NOCASE AND id != ?', [owner, name, id])) throw new Problem(409, "Another store already has that name");
+      if (await db.get(`SELECT id FROM stores WHERE ${mine()} AND name = ? COLLATE NOCASE AND id != ?`, [name, id])) throw new Problem(409, "Another store already has that name");
       await db.run('UPDATE stores SET name = ?, note = ?, adjust_days = ? WHERE id = ?', [name, clean(input.note, 300), windowOf(input.adjust_days), id]);
-      await db.run('UPDATE prices SET store = ? WHERE owner_id = ? AND store = ? COLLATE NOCASE', [name, owner, old.name]);
-      await db.run('UPDATE coupons SET store = ? WHERE owner_id = ? AND store = ? COLLATE NOCASE', [name, owner, old.name]);
-      await db.run('UPDATE ingredients SET usual_store = ? WHERE owner_id = ? AND usual_store = ? COLLATE NOCASE', [name, owner, old.name]);
+      await db.run(`UPDATE prices SET store = ? WHERE ${mine()} AND store = ? COLLATE NOCASE`, [name, old.name]);
+      await db.run(`UPDATE coupons SET store = ? WHERE ${mine()} AND store = ? COLLATE NOCASE`, [name, old.name]);
+      await db.run(`UPDATE ingredients SET usual_store = ? WHERE ${mine()} AND usual_store = ? COLLATE NOCASE`, [name, old.name]);
       if (((await setting(STORE)) ?? '').toLowerCase() === old.name.toLowerCase()) await keep(STORE, name);
       return this.stores();
     },
 
     /** Take a store off your list. What you paid there stays in the prices, under its name. */
     async removeStore(id: number): Promise<Store[]> {
-      await db.run('DELETE FROM stores WHERE id = ? AND owner_id = ?', [id, owner]);
+      await db.run(`DELETE FROM stores WHERE id = ? AND ${mine()}`, [id]);
       await keep(AISLES(id), null);
       return this.stores();
     },
@@ -543,21 +554,21 @@ export function shopping(db: Db, owner: number, clock: Clock = () => new Date())
     async setPrice(groceryId: number, price: number | null, assumed = false, barcode?: string | null, size?: string | null, saved = 0): Promise<Shopping> {
       const l = await line(db, groceryId);
       // The size bought: what was typed; else the amount on the list; else the packet's own; else the usual size; else what it was last time.
-      const habit = l.ingredient_id !== null ? await db.get<Habit>('SELECT id, usual_store, usual_size_quantity, usual_size_unit FROM ingredients WHERE id = ? AND owner_id = ?', [l.ingredient_id, owner]) : undefined;
+      const habit = l.ingredient_id !== null ? await db.get<Habit>(`SELECT id, usual_store, usual_size_quantity, usual_size_unit FROM ingredients WHERE id = ? AND ${mine()}`, [l.ingredient_id]) : undefined;
       const typed = sizeOf(size);
       const packet = barcode ? await db.get<{ size_quantity: number | null; size_unit: string | null }>(
-        'SELECT size_quantity, size_unit FROM ingredient_barcodes WHERE owner_id = ? AND barcode = ?', [owner, barcodeKey(barcode)]) : undefined;
+        `SELECT size_quantity, size_unit FROM ingredient_barcodes WHERE ${mine()} AND barcode = ? ORDER BY owner_id = ? DESC LIMIT 1`, [barcodeKey(barcode), owner]) : undefined;
       const before = await db.get<{ quantity: number | null; unit: string | null }>(
-        `SELECT quantity, unit FROM prices WHERE owner_id = ? AND assumed = 0 AND quantity IS NOT NULL AND (grocery_id IS NULL OR grocery_id != ?)
+        `SELECT quantity, unit FROM prices WHERE ${mine()} AND assumed = 0 AND quantity IS NOT NULL AND (grocery_id IS NULL OR grocery_id != ?)
          AND ${l.ingredient_id !== null ? 'ingredient_id = ?' : 'ingredient_id IS NULL AND LOWER(TRIM(label)) = ?'} ORDER BY day DESC, id DESC LIMIT 1`,
-        [owner, groceryId, l.ingredient_id ?? l.label.trim().toLowerCase()]);
+        [groceryId, l.ingredient_id ?? l.label.trim().toLowerCase()]);
       const bought = typed ?? (l.quantity !== null ? { quantity: l.quantity, unit: l.unit }
         : packet?.size_quantity != null ? { quantity: packet.size_quantity, unit: packet.size_unit }
         : habit?.usual_size_quantity != null ? { quantity: habit.usual_size_quantity, unit: habit.usual_size_unit }
         : before?.quantity != null ? { quantity: before.quantity, unit: before.unit } : { quantity: null, unit: null });
       l.quantity = bought.quantity;
       l.unit = bought.unit;
-      await db.run('DELETE FROM prices WHERE owner_id = ? AND grocery_id = ?', [owner, groceryId]);
+      await db.run(`DELETE FROM prices WHERE ${mine()} AND grocery_id = ?`, [groceryId]);
       if (price !== null) {
         await db.run(
           'INSERT INTO prices (owner_id, ingredient_id, grocery_id, label, cents, saved_cents, quantity, unit, store, day, assumed, barcode, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
@@ -574,14 +585,14 @@ export function shopping(db: Db, owner: number, clock: Clock = () => new Date())
       if (!/^[0-9A-Z]{4,40}$/.test(barcode)) throw new Problem(400, "That isn't a barcode");
       const found = await db.get<{ id: number; name: string; product: string | null; size_quantity: number | null; size_unit: string | null }>(
         `SELECT i.id, i.name, b.label AS product, b.size_quantity, b.size_unit FROM ingredient_barcodes b JOIN ingredients i ON i.id = b.ingredient_id
-         WHERE b.owner_id = ? AND b.barcode = ?`, [owner, barcode]);
+         WHERE ${mine('b.owner_id')} AND b.barcode = ? ORDER BY b.owner_id = ? DESC LIMIT 1`, [barcode, owner]);
       if (!found) return { barcode, ingredient: null, line: null, last: null };
       const known = { id: found.id, name: found.name, product: found.product, size: units.amount(found.size_quantity, found.size_unit) };
       // On the list: the line still to get if there is one, else the one already in the cart.
-      const onList = await db.get<Line>('SELECT id, ingredient_id, label, quantity, unit, done FROM grocery WHERE owner_id = ? AND ingredient_id = ? ORDER BY done, id LIMIT 1', [owner, known.id]);
+      const onList = await db.get<Line>(`SELECT id, ingredient_id, label, quantity, unit, done FROM grocery WHERE ${mine()} AND ingredient_id = ? ORDER BY done, id LIMIT 1`, [known.id]);
       const before = await db.get<PriceRow>(
         `SELECT grocery_id, ingredient_id, label, cents, quantity, unit, store, day, assumed, saved_cents FROM prices
-         WHERE owner_id = ? AND ingredient_id = ? AND assumed = 0 AND (grocery_id IS NULL OR grocery_id != ?) ORDER BY day DESC, id DESC LIMIT 1`, [owner, known.id, onList?.id ?? 0]);
+         WHERE ${mine()} AND ingredient_id = ? AND assumed = 0 AND (grocery_id IS NULL OR grocery_id != ?) ORDER BY day DESC, id DESC LIMIT 1`, [known.id, onList?.id ?? 0]);
       return {
         barcode, ingredient: known,
         line: onList ? { id: onList.id, label: onList.label, amount: units.amount(onList.quantity, onList.unit), done: onList.done === 1 } : null,
@@ -598,9 +609,9 @@ export function shopping(db: Db, owner: number, clock: Clock = () => new Date())
         // A line typed with nothing behind it becomes a known grocery the first time it's scanned.
         const key = units.nameKey(l.label);
         if (!key) throw new Problem(400, "That line has no name Life Is can use, so a barcode can't be tied to it");
-        const have = await db.get<{ id: number }>('SELECT id FROM ingredients WHERE owner_id = ? AND key = ?', [owner, key]);
+        const have = await db.get<{ id: number }>(`SELECT id FROM ingredients WHERE ${mine()} AND key = ? ORDER BY owner_id = ? DESC, id LIMIT 1`, [key, owner]);
         l.ingredient_id = have ? have.id : (await db.run('INSERT INTO ingredients (owner_id, name, key) VALUES (?, ?, ?)', [owner, clean(l.label, 120), key])).lastId;
-        await db.run('UPDATE grocery SET ingredient_id = ? WHERE id = ? AND owner_id = ?', [l.ingredient_id, groceryId, owner]);
+        await db.run(`UPDATE grocery SET ingredient_id = ? WHERE id = ? AND ${mine()}`, [l.ingredient_id, groceryId]);
       }
       const packet = sizeOf(size);
       await db.run(
@@ -613,7 +624,7 @@ export function shopping(db: Db, owner: number, clock: Clock = () => new Date())
 
     /** Forget what a barcode is. */
     async forget(code: string): Promise<void> {
-      await db.run('DELETE FROM ingredient_barcodes WHERE owner_id = ? AND barcode = ?', [owner, barcodeKey(code)]);
+      await db.run(`DELETE FROM ingredient_barcodes WHERE ${mine()} AND barcode = ?`, [barcodeKey(code)]);
     },
 
     // ---------- over time ----------
@@ -626,7 +637,7 @@ export function shopping(db: Db, owner: number, clock: Clock = () => new Date())
     async trends(): Promise<Trend[]> {
       const rows = await db.all<PriceRow & { name: string | null }>(
         `SELECT p.grocery_id, p.ingredient_id, p.label, p.cents, p.quantity, p.unit, p.store, p.day, p.assumed, p.saved_cents, i.name
-         FROM prices p LEFT JOIN ingredients i ON i.id = p.ingredient_id WHERE p.owner_id = ? AND p.assumed = 0 ORDER BY p.day, p.id`, [owner]);
+         FROM prices p LEFT JOIN ingredients i ON i.id = p.ingredient_id WHERE ${mine('p.owner_id')} AND p.assumed = 0 ORDER BY p.day, p.id`);
       const sign = (await setting(CURRENCY)) ?? '$';
       const groups = new Map<string, { name: string; rows: typeof rows }>();
       for (const p of rows) (groups.get(keyOf(p)) ?? groups.set(keyOf(p), { name: p.name ?? p.label, rows: [] }).get(keyOf(p))!).rows.push(p);
@@ -665,14 +676,14 @@ export function shopping(db: Db, owner: number, clock: Clock = () => new Date())
      * somebody saw. It doesn't know how much of a packet a recipe uses, or what's already in the pantry.
      */
     async planCost(planId: number): Promise<PlanCost> {
-      if (!(await db.get('SELECT id FROM plans WHERE id = ? AND owner_id = ?', [planId, owner]))) throw new Problem(404, "That plan isn't here anymore. It may have been deleted.");
+      if (!(await db.get(`SELECT id FROM plans WHERE id = ? AND (owner_id = ? OR (just_me = 0 AND ${mine()}))`, [planId, owner]))) throw new Problem(404, "That plan isn't here anymore. It may have been deleted.");
       const needed = await db.all<{ id: number; name: string }>(
         `SELECT DISTINCT i.id, i.name FROM plan_items p JOIN recipe_lines l ON l.recipe_id = p.ref_id AND l.part = 'ingredients'
          JOIN ingredients i ON i.id = l.ingredient_id
-         WHERE p.plan_id = ? AND p.kind = 'recipe' AND i.owner_id = ? ORDER BY i.name COLLATE NOCASE`, [planId, owner]);
+         WHERE p.plan_id = ? AND p.kind = 'recipe' AND ${mine('i.owner_id')} ORDER BY i.name COLLATE NOCASE`, [planId]);
       const last = new Map<number, number>();
       for (const p of await db.all<{ ingredient_id: number; cents: number }>(
-        'SELECT ingredient_id, cents + saved_cents AS cents FROM prices WHERE owner_id = ? AND assumed = 0 AND ingredient_id IS NOT NULL ORDER BY day DESC, id DESC', [owner])) {
+        `SELECT ingredient_id, cents + saved_cents AS cents FROM prices WHERE ${mine()} AND assumed = 0 AND ingredient_id IS NOT NULL ORDER BY day DESC, id DESC`)) {
         if (!last.has(p.ingredient_id)) last.set(p.ingredient_id, p.cents);
       }
       const known = needed.filter((i) => last.has(i.id));
@@ -686,7 +697,7 @@ export function shopping(db: Db, owner: number, clock: Clock = () => new Date())
     async spending(months = 12): Promise<MonthSpend[]> {
       if (!(Number.isInteger(months) && months >= 1 && months <= 120)) throw new Problem(400, '1 to 120 months');
       return db.all<MonthSpend>(
-        'SELECT SUBSTR(day, 1, 7) AS month, SUM(cents) AS cents, COUNT(*) AS lines FROM prices WHERE owner_id = ? GROUP BY month ORDER BY month DESC LIMIT ?', [owner, months]);
+        `SELECT SUBSTR(day, 1, 7) AS month, SUM(cents) AS cents, COUNT(*) AS lines FROM prices WHERE ${mine()} GROUP BY month ORDER BY month DESC LIMIT ?`, [months]);
     },
 
     /** What the thing on this line has cost before, newest first: only prices somebody saw. */
@@ -694,8 +705,8 @@ export function shopping(db: Db, owner: number, clock: Clock = () => new Date())
       const l = await line(db, groceryId);
       const rows = await db.all<PriceRow>(
         `SELECT grocery_id, ingredient_id, label, cents, quantity, unit, store, day, assumed, saved_cents FROM prices
-         WHERE owner_id = ? AND assumed = 0 AND ${l.ingredient_id !== null ? 'ingredient_id = ?' : 'ingredient_id IS NULL AND LOWER(TRIM(label)) = ?'}
-         ORDER BY day DESC, id DESC LIMIT 50`, [owner, l.ingredient_id ?? l.label.trim().toLowerCase()]);
+         WHERE ${mine()} AND assumed = 0 AND ${l.ingredient_id !== null ? 'ingredient_id = ?' : 'ingredient_id IS NULL AND LOWER(TRIM(label)) = ?'}
+         ORDER BY day DESC, id DESC LIMIT 50`, [l.ingredient_id ?? l.label.trim().toLowerCase()]);
       return rows.map((p) => ({ cents: p.cents + p.saved_cents, saved_cents: p.saved_cents, amount: units.amount(p.quantity, p.unit), store: p.store, day: p.day }));
     },
 
@@ -706,7 +717,7 @@ export function shopping(db: Db, owner: number, clock: Clock = () => new Date())
       const m = month && /^\d{4}-\d{2}$/.test(month) ? month : today().slice(0, 7);
       const rows = await db.all<{ store: string | null; month: string; cents: number }>(
         `SELECT store, SUBSTR(day, 1, 7) AS month, SUM(saved_cents) AS cents FROM prices
-         WHERE owner_id = ? AND assumed = 0 AND saved_cents > 0 AND SUBSTR(day, 1, 4) = ? GROUP BY store COLLATE NOCASE, SUBSTR(day, 1, 7)`, [owner, m.slice(0, 4)]);
+         WHERE ${mine()} AND assumed = 0 AND saved_cents > 0 AND SUBSTR(day, 1, 4) = ? GROUP BY store COLLATE NOCASE, SUBSTR(day, 1, 7)`, [m.slice(0, 4)]);
       const by = new Map<string, { store: string; month_cents: number; year_cents: number }>();
       for (const r of rows) {
         const key = (r.store ?? '').toLowerCase();
@@ -725,11 +736,11 @@ export function shopping(db: Db, owner: number, clock: Clock = () => new Date())
      */
     async drops(): Promise<Drop[]> {
       const day = today();
-      const windows = new Map((await db.all<{ name: string; adjust_days: number }>('SELECT name, adjust_days FROM stores WHERE owner_id = ? AND adjust_days > 0', [owner])).map((s) => [s.name.toLowerCase(), s.adjust_days]));
+      const windows = new Map((await db.all<{ name: string; adjust_days: number }>(`SELECT name, adjust_days FROM stores WHERE ${mine()} AND adjust_days > 0`)).map((s) => [s.name.toLowerCase(), s.adjust_days]));
       if (windows.size === 0) return [];
       const rows = await db.all<PriceRow & { id: number; trip_id: number | null; claimed_on: string | null }>(
         `SELECT id, grocery_id, ingredient_id, label, cents, saved_cents, quantity, unit, store, day, assumed, trip_id, claimed_on FROM prices
-         WHERE owner_id = ? AND assumed = 0 AND store IS NOT NULL ORDER BY day, id`, [owner]);
+         WHERE ${mine()} AND assumed = 0 AND store IS NOT NULL ORDER BY day, id`);
       const book = (await summary()).book.filter((b) => b.state === 'now' && b.store);
       const sameSize = (a: PriceRow, b: PriceRow) => a.quantity === null || b.quantity === null || (a.unit === b.unit && Math.abs(a.quantity - b.quantity) < 1e-9);
       const found: Drop[] = [];
@@ -761,8 +772,8 @@ export function shopping(db: Db, owner: number, clock: Clock = () => new Date())
 
     /** Say a price was asked back (or is not going to be), so it is not offered again. */
     async claimDrop(id: number): Promise<Drop[]> {
-      if (!(await db.get('SELECT 1 AS x FROM prices WHERE id = ? AND owner_id = ?', [id, owner]))) throw new Problem(404, "That price isn't here anymore. It may have been deleted.");
-      await db.run('UPDATE prices SET claimed_on = ? WHERE id = ? AND owner_id = ?', [today(), id, owner]);
+      if (!(await db.get(`SELECT 1 AS x FROM prices WHERE id = ? AND ${mine()}`, [id]))) throw new Problem(404, "That price isn't here anymore. It may have been deleted.");
+      await db.run(`UPDATE prices SET claimed_on = ? WHERE id = ? AND ${mine()}`, [today(), id]);
       return this.drops();
     },
 
@@ -779,12 +790,12 @@ export function shopping(db: Db, owner: number, clock: Clock = () => new Date())
       const starts = dayOrNull(input.starts_on);
       const expires = dayOrNull(input.expires_on);
       if (starts && expires && expires < starts) throw new Problem(400, 'The book should end after it starts');
-      if (store) await db.run('INSERT OR IGNORE INTO stores (owner_id, name, created_at) VALUES (?, ?, ?)', [owner, store, stamp(clock())]);
-      const listed = store ? (await db.get<{ name: string }>('SELECT name FROM stores WHERE owner_id = ? AND name = ? COLLATE NOCASE', [owner, store]))?.name ?? store : null;
+      if (store) await joinStores(store);
+      const listed = store ? (await storeNamed(db, store))?.name ?? store : null;
       for (const b of read.lines) {
         const same = await db.get<{ id: number }>(
-          `SELECT id FROM coupons WHERE owner_id = ? AND book = 1 AND LOWER(COALESCE(item, label)) = ? AND COALESCE(store, '') = COALESCE(?, '') AND COALESCE(starts_on, '') = COALESCE(?, '')`,
-          [owner, b.item.toLowerCase(), listed, starts]);
+          `SELECT id FROM coupons WHERE ${mine()} AND book = 1 AND LOWER(COALESCE(item, label)) = ? AND COALESCE(store, '') = COALESCE(?, '') AND COALESCE(starts_on, '') = COALESCE(?, '')`,
+          [b.item.toLowerCase(), listed, starts]);
         if (same) await db.run('UPDATE coupons SET cents_off = ?, percent_off = ?, expires_on = ? WHERE id = ?', [b.cents_off, b.percent_off, expires, same.id]);
         else {
           await db.run('INSERT INTO coupons (owner_id, label, cents_off, percent_off, store, expires_on, created_at, book, item, starts_on) VALUES (?, ?, ?, ?, ?, ?, ?, 1, ?, ?)',
@@ -816,7 +827,7 @@ export function shopping(db: Db, owner: number, clock: Clock = () => new Date())
     },
 
     async removeCoupon(id: number): Promise<Shopping> {
-      await db.run('DELETE FROM coupons WHERE id = ? AND owner_id = ?', [id, owner]);
+      await db.run(`DELETE FROM coupons WHERE id = ? AND ${mine()}`, [id]);
       return summary();
     },
 
@@ -827,6 +838,7 @@ export function shopping(db: Db, owner: number, clock: Clock = () => new Date())
       return summary();
     },
   };
+  return sharing(db, owner, (ids) => { reach = ids; }, part);
 }
 
 export type ShoppingOf = ReturnType<typeof shopping>;

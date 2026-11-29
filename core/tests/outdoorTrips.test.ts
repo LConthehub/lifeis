@@ -18,8 +18,9 @@ let day = '2046-05-01';
 const clock = Object.assign(() => new Date(`${day}T10:00:00`), { today: () => day });
 const problem = (status: number) => expect.objectContaining({ name: 'Problem', status });
 
-async function person(name: string): Promise<number> {
-  return (await db.run("INSERT INTO users (username, password_hash, created_at) VALUES (?, 'x', 'now')", [name])).lastId;
+/** A kid's own sign-in keeps its own records apart (adults share the kitchen and calendar), so the tests that need "another person" use one. */
+async function person(name: string, kind: 'adult' | 'kid' = 'adult'): Promise<number> {
+  return (await db.run("INSERT INTO users (username, password_hash, kind, created_at) VALUES (?, 'x', ?, 'now')", [name, kind])).lastId;
 }
 const mine = () => outdoorTrips(db, owner, clock);
 
@@ -243,7 +244,7 @@ it('goes out in the download and comes back in once, with nothing of anyone else
   await mine().finish(planId, 'More firewood');
 
   const zip = (await exportEverything(db, owner, clock)).bytes;
-  const bob = await person('bob');
+  const bob = await person('bob', 'kid');
   const bring = async () => {
     const { files } = await splitDownload(zip);
     const done = await bringInDownload(db, bob, files, ['plans', 'trips'], clock);

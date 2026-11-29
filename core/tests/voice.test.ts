@@ -14,7 +14,8 @@ const clock = Object.assign(() => new Date(2046, 2, 6, 10, 0, 0), { today: () =>
 let db: Db;
 let owner: number;
 let k: Kitchen;
-const person = async (name: string) => (await db.run("INSERT INTO users (username, password_hash, created_at) VALUES (?, 'x', 'now')", [name])).lastId;
+/** A kid's own sign-in keeps its own records apart (adults share the kitchen and calendar), so the tests that need "another person" use one. */
+const person = async (name: string, kind: 'adult' | 'kid' = 'adult') => (await db.run("INSERT INTO users (username, password_hash, kind, created_at) VALUES (?, 'x', ?, 'now')", [name, kind])).lastId;
 
 beforeEach(async () => {
   db = memoryDb();
@@ -125,7 +126,7 @@ it('adds a reminder as a dated line on the calendar, and says when', async () =>
 });
 
 it('only ever speaks for its own person', async () => {
-  const other = await person('other');
+  const other = await person('other', 'kid');
   await kitchen(db, other, clock).addGrocery({ label: 'secret cake' });
   await calendar(db, other, clock).createEvent({ title: 'Surprise party', day: TUESDAY });
   const say = voice(db, owner, clock);

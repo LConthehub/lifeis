@@ -20,6 +20,7 @@
 import { atomic, type Db } from './db.ts';
 import { calendar } from './calendar.ts';
 import { goalEntryIds } from './goalFigures.ts';
+import { reachOf, seenWhere } from './household.ts';
 import { jottings } from './jottings.ts';
 import { placePaths } from './inventory.ts';
 import { kitchen } from './kitchen.ts';
@@ -403,7 +404,7 @@ const TOOLS: ToolDef[] = [
 /** One event or reminder, unless the same one is already there. The note says who added it. */
 async function addEvent(db: Db, clock: Clock, live: Live, input: { title: string; day: string; end_day: string | null; time: string | null }, verb: string): Promise<Done> {
   dayNumber(input.day);
-  const same = (await db.all<{ title: string; time: string | null }>('SELECT title, time FROM events WHERE owner_id = ? AND day = ?', [live.owner, input.day]))
+  const same = (await db.all<{ title: string; time: string | null }>(`SELECT title, time FROM events WHERE ${seenWhere('owner_id', 'just_me', live.owner, await reachOf(db, live.owner))} AND day = ?`, [input.day]))
     .some((e) => labelKey(e.title) === labelKey(input.title) && (e.time ?? '') === (input.time ?? ''));
   const when = `${input.day}${input.time ? ` at ${input.time}` : ''}`;
   if (same) return { text: `${input.title} was already on the calendar for ${when}. Nothing was added.`, what: `Tried to add to the calendar: ${input.title}, ${when} (already there)` };

@@ -258,7 +258,7 @@ export function createApp(options: Options) {
       return { status: 204 };
     }],
 
-    // An admin adds someone else in the household, with their own kitchen.
+    // An admin adds someone else in the household: an adult shares the household's kitchen and calendar (core/src/household.ts).
     ['POST', /^\/api\/users$/, async (c) => {
       if (!c.user.is_admin) throw new Refusal(403, 'Only the admin can add people');
       const username = read.text(c.body, 'username').trim().toLowerCase();

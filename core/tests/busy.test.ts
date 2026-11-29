@@ -12,8 +12,9 @@ let time = new Date(2046, 2, 5, 10, 0, 0);
 const clock = () => time;
 const problem = (status: number) => expect.objectContaining({ name: 'Problem', status });
 
-async function person(name: string): Promise<number> {
-  return (await db.run("INSERT INTO users (username, password_hash, created_at) VALUES (?, 'x', 'now')", [name])).lastId;
+/** A kid's own sign-in keeps its own records apart (adults share the kitchen and calendar), so the tests that need "another person" use one. */
+async function person(name: string, kind: 'adult' | 'kid' = 'adult'): Promise<number> {
+  return (await db.run("INSERT INTO users (username, password_hash, kind, created_at) VALUES (?, 'x', ?, 'now')", [name, kind])).lastId;
 }
 
 beforeEach(async () => {
@@ -123,7 +124,7 @@ it('what the public page is sent holds times only: no titles, names, places, not
 
 it("one person's link shows that person's calendar, and nobody else's", async () => {
   await fillCalendar();
-  const other = await person('other');
+  const other = await person('other', 'kid');
   const theirs = await busyLink(db, other, clock).shareFor(5);
   const found = (await busyFor(db, theirs.token!, clock))!;
   expect(found.days.every((d) => d.busy.length === 0)).toBe(true);

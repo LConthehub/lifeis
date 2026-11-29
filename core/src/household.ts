@@ -6,7 +6,8 @@
  * charge (`users.in_charge`) removes one. There can be more than one person in charge, never none: the last one
  * cannot step down. A person cared for (care.ts) is not shared: they stay private to whoever added them.
  *
- * Nothing else is household-wide here: a kitchen, calendar or list still belongs to the sign-in that made it.
+ * The kitchen and the calendar are household-wide too (see `reachOf` below). Everything else (things, lists, projects,
+ * medicines, money and so on) still belongs to the sign-in that made it.
  *
  * If two adults each already had their own copy of the same child or pet, `joinOffers` finds them, and `join` puts
  * them into one (the older one is kept) and moves everything that pointed at the other over to it. Never silently:
@@ -19,6 +20,46 @@ import { labelKey } from './small.ts';
 
 /** Part of a WHERE clause: this member or pet is the viewer's own, or belongs to the whole household. Give it the viewer. */
 export const SEEN = '(owner_id = ? OR shared = 1)';
+
+/**
+ * The kitchen and the calendar are household-wide: every adult sees and changes the same grocery list, pantry, meals,
+ * recipes, stores, prices, coupons, calendar events, yearly dates, plans, holidays and traditions. Each row still
+ * records the sign-in that added it (`owner_id`); nothing is moved or merged. An event or plan marked `just_me` is seen
+ * only by the sign-in that made it. A kid, a helper or a phone app with one person sees only their own, as before.
+ *
+ * `reachOf` says whose rows a sign-in sees. `within` and `seenWhere` turn that into part of a WHERE clause. `sharing`
+ * wraps a part (kitchen, calendar, plans...) so each call first looks up who is in reach and hands it to the part.
+ */
+export async function reachOf(q: Queries, user: number): Promise<number[]> {
+  const me = await q.get<{ kind: string }>('SELECT kind FROM users WHERE id = ?', [user]);
+  if (me?.kind !== 'adult') return [user];
+  const others = await q.all<{ id: number }>("SELECT id FROM users WHERE kind = 'adult' AND id != ? ORDER BY id", [user]);
+  return [user, ...others.map((r) => r.id)];
+}
+
+const whole = (ids: number[]): string => ids.map((id) => { if (!Number.isInteger(id)) throw new Error('A sign-in number is a whole number'); return id; }).join(', ');
+
+/** Part of a WHERE clause: the column belongs to someone in reach. */
+export const within = (column: string, ids: number[]): string => `${column} IN (${whole(ids)})`;
+
+/** Part of a WHERE clause for events and plans: the viewer's own, or an adult's that is not marked just for them. */
+export const seenWhere = (column: string, justMe: string, viewer: number, ids: number[]): string =>
+  `(${column} = ${whole([viewer])} OR (${justMe} = 0 AND ${within(column, ids)}))`;
+
+/**
+ * Wraps a part's public methods: before each call, `reach` is set to the sign-ins in reach. A member that is not
+ * a function, or is named in `plain` (it answers at once, with nothing to look up), is passed through as it is. The
+ * part's other methods must all return a promise.
+ */
+export function sharing<T extends object>(q: Queries, user: number, reach: (ids: number[]) => void, part: T, plain: string[] = []): T {
+  const out: Record<string, unknown> = {};
+  for (const [name, value] of Object.entries(part)) {
+    out[name] = typeof value === 'function' && !plain.includes(name)
+      ? async (...args: unknown[]) => { reach(await reachOf(q, user)); return (value as (...a: unknown[]) => unknown).apply(out, args); }
+      : value;
+  }
+  return out as T;
+}
 
 export type Adult = { id: number; name: string; in_charge: boolean; you: boolean };
 export type Kind = 'person' | 'pet';

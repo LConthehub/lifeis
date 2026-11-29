@@ -14,8 +14,9 @@ let time: Date;
 const clock = () => time;
 const problem = (status: number) => expect.objectContaining({ name: 'Problem', status });
 
-async function person(name: string): Promise<number> {
-  return (await db.run("INSERT INTO users (username, password_hash, created_at) VALUES (?, 'x', 'now')", [name])).lastId;
+/** A kid's own sign-in keeps its own records apart (adults share the kitchen and calendar), so the tests that need "another person" use one. */
+async function person(name: string, kind: 'adult' | 'kid' = 'adult'): Promise<number> {
+  return (await db.run("INSERT INTO users (username, password_hash, kind, created_at) VALUES (?, 'x', ?, 'now')", [name, kind])).lastId;
 }
 
 beforeEach(async () => {
@@ -51,8 +52,8 @@ it('any plan has a time it is served, a meal or refreshments, and food that is b
   expect(done.food_lines[1]).toMatchObject({ done: true, brought_by: 'Sam', thaw_pounds: 8 });
   expect((await mine.updateFood(ham.id, { thaw_pounds: null })).food_lines[1]!.thaw_pounds).toBeNull();
   expect((await mine.removeFood(ham.id)).food_lines.map((f) => f.label)).toEqual(['Cookies']);
-  await expect(plans(db, await person('other'), clock).removeFood(ham.id)).rejects.toEqual(problem(404));
-  await expect(plans(db, await person('other2'), clock).addFood(plan.id, { label: 'x' })).rejects.toEqual(problem(404));
+  await expect(plans(db, await person('other', 'kid'), clock).removeFood(ham.id)).rejects.toEqual(problem(404));
+  await expect(plans(db, await person('other2', 'kid'), clock).addFood(plan.id, { label: 'x' })).rejects.toEqual(problem(404));
   for (let n = 0; n < 99; n += 1) await mine.addFood(plan.id, { label: `Dish ${n}` });
   await expect(mine.addFood(plan.id, { label: 'One too many' })).rejects.toEqual(problem(400));
 });
@@ -105,7 +106,7 @@ it('a plain plan counts back from when it is served, with a thaw step for each f
   const again = (await gathering().tick(plan.id, `t${itemId}`, true)) as { countdown: Countdown };
   expect(again.countdown.steps.filter((s) => s.done)).toHaveLength(2);
   await expect(gathering().tick(plan.id, 'x1', true)).rejects.toEqual(problem(400));
-  await expect(holidays(db, await person('stranger'), clock).tick(plan.id, `f${ham.id}`, true)).rejects.toEqual(problem(404));
+  await expect(holidays(db, await person('stranger', 'kid'), clock).tick(plan.id, `f${ham.id}`, true)).rejects.toEqual(problem(404));
 
   // Taking the food off the plan takes its tick with it.
   await mine.removeFood(ham.id);

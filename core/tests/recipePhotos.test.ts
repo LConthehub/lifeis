@@ -23,7 +23,7 @@ beforeEach(async () => {
   db = memoryDb();
   expect(await migrate(db)).toBe(LATEST);
   ownerId = (await db.run("INSERT INTO users (username, password_hash, created_at) VALUES ('me', 'x', 'now')")).lastId;
-  const other = (await db.run("INSERT INTO users (username, password_hash, created_at) VALUES ('you', 'x', 'now')")).lastId;
+  const other = (await db.run("INSERT INTO users (username, password_hash, kind, created_at) VALUES ('you', 'x', 'kid', 'now')")).lastId;
   mine = kitchen(db, ownerId, clock);
   theirs = kitchen(db, other, clock);
 });
@@ -105,7 +105,7 @@ it('survives a backup and a restore, bytes and all', async () => {
 
   const into = memoryDb();
   await migrate(into);
-  const other = (await into.run("INSERT INTO users (username, password_hash, created_at) VALUES ('someone', 'x', 'now')")).lastId;
+  const other = (await into.run("INSERT INTO users (username, password_hash, kind, created_at) VALUES ('someone', 'x', 'kid', 'now')")).lastId;
   await kitchen(into, other, clock).createRecipe({ title: 'Only here' });
   await into.run('PRAGMA foreign_keys = OFF');
   await restoreBackup(into, file, 'correct horse battery');

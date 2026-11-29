@@ -136,7 +136,7 @@ it("moves a recipe between two copies of Life Is: the export's recipe.json and o
   const json = JSON.parse(files.find((f) => f.path.endsWith('recipe.json'))!.text);
   const original = files.find((f) => f.path.endsWith('original.txt'))!.text;
 
-  const other = kitchen(db, (await db.run("INSERT INTO users (username, password_hash, created_at) VALUES ('second', 'x', 'now')", [])).lastId);
+  const other = kitchen(db, (await db.run("INSERT INTO users (username, password_hash, kind, created_at) VALUES ('second', 'x', 'kid', 'now')", [])).lastId);
   expect(await other.bringInRecipeFile({ sources: [{ name: 'Lasagne', data: json, original }] })).toMatchObject({ added: 1, already: 0 });
   const [a, b] = [await k.getRecipe((await k.listRecipes())[0]!.id), await other.getRecipe((await other.listRecipes())[0]!.id)];
   for (const field of ['title', 'description', 'servings', 'prep_minutes', 'cook_minutes', 'source_url', 'tags', 'ingredients_text', 'steps_text', 'original_text'] as const) {

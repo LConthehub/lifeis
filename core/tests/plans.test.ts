@@ -19,8 +19,9 @@ let time: Date;
 const clock = () => time;
 const JPEG = new Uint8Array([0xff, 0xd8, 0xff, 0xe0, 1, 2, 3]);
 
-async function person(name: string): Promise<number> {
-  return (await db.run("INSERT INTO users (username, password_hash, created_at) VALUES (?, 'x', 'now')", [name])).lastId;
+/** A kid's own sign-in keeps its own records apart (adults share the kitchen and calendar), so the tests that need "another person" use one. */
+async function person(name: string, kind: 'adult' | 'kid' = 'adult'): Promise<number> {
+  return (await db.run("INSERT INTO users (username, password_hash, kind, created_at) VALUES (?, 'x', ?, 'now')", [name, kind])).lastId;
 }
 
 beforeEach(async () => {
@@ -152,7 +153,7 @@ it('a plan has sensible days, and is only its owner\'s', async () => {
   expect((await calendar(db, owner, clock).between('2046-03-06', 2)).map((e) => [e.day, e.title, e.detail])).toEqual([['2046-03-06', 'Trip', 'day 2 of 3'], ['2046-03-07', 'Trip', 'day 3 of 3']]);
   expect((await mine.update(trip.id, { name: 'Long weekend', start_day: '2046-03-06' })).end_day).toBe('2046-03-06');
 
-  const theirs = plans(db, await person('other'), clock);
+  const theirs = plans(db, await person('other', 'kid'), clock);
   expect(await theirs.list()).toEqual([]);
   await expect(theirs.get(trip.id)).rejects.toEqual(problem(404));
   await expect(theirs.addItem(trip.id, { kind: 'task', label: 'Snoop' })).rejects.toEqual(problem(404));
@@ -232,7 +233,7 @@ it("a plan's food goes on the week's meals, moves with the plan, and leaves with
   expect(await week('2047-03-01', 60)).toEqual([]);
 
   // Only ever the owner's own recipes and week.
-  const theirs = plans(db, await person('other'), clock);
+  const theirs = plans(db, await person('other', 'kid'), clock);
   const theirPlan = await theirs.create({ name: 'Theirs', start_day: '2046-03-08' });
   await expect(theirs.addItem(theirPlan.id, { kind: 'recipe', ref_id: pie.id, day: '2046-03-08' })).rejects.toEqual(problem(404));
 });
