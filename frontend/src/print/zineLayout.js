@@ -29,5 +29,5 @@ export function zinePanels() {
   return ZINE_LAYOUT.flat().map(({ page, turn }) => ({ page, turn, content: ZINE_PAGES[page - 1] }));
 }
 
-/** The sheet's size and the panels' size, in inches, inside the 1/4 inch margin a home printer can keep. */
-export const ZINE_SHEET = { width: 10.5, height: 8, columns: 4, rows: 2, panelWidth: 10.5 / 4, panelHeight: 4 };
+/** The sheet's size and the panels' size, in inches, the whole letter sheet, edge to edge (the panels keep their words in from the edge). */
+export const ZINE_SHEET = { width: 11, height: 8.5, columns: 4, rows: 2, panelWidth: 11 / 4, panelHeight: 4.25 };

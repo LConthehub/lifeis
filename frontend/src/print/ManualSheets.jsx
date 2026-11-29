@@ -268,7 +268,7 @@ function ZineOnly(props) {
   const [style] = usePrintStyle();
   return (
     <section className="pf pm zine" data-print-style={style} data-sheet="zine" data-zine aria-label="The pocket zine">
-      <PageRules margin="0.25in" />
+      <PageRules margin="0" />
       <ZineGrid {...props} />
     </section>
   );

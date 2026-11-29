@@ -207,7 +207,7 @@ check('the zine is 8 panels, 4 across and 2 down: top row 5 4 3 2, bottom row 6 
 check('the top row is upside down, the bottom row is upright', byPlace.slice(0, 4).every((p) => Math.abs(p.turn) === 180) && byPlace.slice(4).every((p) => p.turn === 0), byPlace.map((p) => p.turn).join(','));
 const inBook = [...zine.panels].sort((a, b) => a.page - b.page).map((p) => p.content);
 check('read in page order: cover, emergencies, contacts, Wi-Fi, pets, quirks, services, back cover', inBook.join(',') === 'cover,emergencies,contacts,wifi,pets,quirks,services,back', inBook.join(','));
-check('every panel is 2 5/8 x 4 in, and the sheet is 10 1/2 x 8 in', zine.panels.every((p) => p.w === 252 && p.h === 383 || p.w === 252 && p.h === 384) && Math.round(zine.grid.width) === 1008, JSON.stringify(zine.grid));
+check('every panel is 2 3/4 x 4 1/4 in, and the sheet is the whole 11 x 8 1/2 in', zine.panels.every((p) => p.w === 264 && p.h === 408) && Math.round(zine.grid.width) === 1056, JSON.stringify(zine.grid));
 check('the page is upright (portrait) with the sheet turned on it, so phones that ignore a landscape page print it full size', zine.upright);
 check('nothing is cut off at the foot of a panel', zine.panels.every((p) => p.fits), zine.panels.filter((p) => !p.fits).map((p) => p.content).join(','));
 check('there are light dashed fold lines and a cut line between the middle four panels, and the back cover says "fold and cut"', zine.folds === 4 && zine.cut && /Fold and cut/.test(zine.panels.find((p) => p.content === 'back').text));
