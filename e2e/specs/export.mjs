@@ -124,7 +124,7 @@ const items = await api(sam, 'GET', '/api/things/items');
 say('the recipes and the thing are there, the thing with its place and photo', names.includes('Leek soup') && items.length === 1 && items[0].name === 'Blue linen' && items[0].place === 'Sewing room › Shelf 2' && items[0].photo === true, JSON.stringify([names, items.map((i) => [i.name, i.place, i.photo])]));
 await sam.goto(base + '/recipes'); await wait(sam, 1200);
 say('and show on the recipes page', /Leek soup/.test(await sam.locator('main').innerText()));
-say('what was not chosen did not come: no pets, no events', (await api(sam, 'GET', '/api/things/pets')).length === 0 && (await api(sam, 'GET', '/api/things/places')).length === 2);
+say('what was not chosen did not come: no pets, no events', (await api(sam, 'GET', '/api/things/pets')).map((x) => x.name).join() === 'Rex' /* Ana's dog is shared by the household: seen once, not copied */ && (await api(sam, 'GET', '/api/things/places')).length === 2);
 
 // ---------- the same file again: nothing new ----------
 await sam.goto(base + '/settings/data'); await wait(sam, 1200);
