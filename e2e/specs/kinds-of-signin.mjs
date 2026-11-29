@@ -27,7 +27,7 @@ async function signIn(page, name, make) {
   if (await first.isVisible().catch(() => false)) { await first.getByRole('button', { name: 'Set up Life Is' }).click(); await wait(1500); }
 }
 const sideways = (page) => page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
-const short = (page, scope) => page.locator(`${scope} button, ${scope} a, ${scope} input, ${scope} select`).evaluateAll((els) => els.filter((e) => e.getBoundingClientRect().height > 0 && e.getBoundingClientRect().height < 43.5).map((e) => (e.getAttribute('aria-label') || e.textContent || e.tagName).trim().slice(0, 30)));
+const short = (page, scope) => page.locator(`${scope} button, ${scope} a, ${scope} label, ${scope} input:not([type=checkbox]), ${scope} select`).evaluateAll((els) => els.filter((e) => e.getBoundingClientRect().height > 0 && e.getBoundingClientRect().height < 43.5).map((e) => (e.getAttribute('aria-label') || e.textContent || e.tagName).trim().slice(0, 30)));
 const api = (page, method, url, body) => page.evaluate(async ([m, u, b]) => {
   const r = await fetch(u, { method: m, headers: { 'Content-Type': 'application/json' }, body: b ? JSON.stringify(b) : undefined });
   const text = await r.text();
@@ -73,7 +73,7 @@ const kid = await kidContext.newPage();
 watch(kid, 'kid');
 await signIn(kid, 'charlie', false);
 const home = (await kid.locator('main').innerText()).replace(/\s+/g, ' ');
-check('the kid sees their own start page, with what a kid may open', /Hi Charlie/.test(home) && /Groceries/.test(home) && /House manual/.test(home) && !/Money/.test(home), home.slice(0, 160));
+check('the kid sees their own start page, with what a kid may open', /Hi Charlie/.test(home) && /Groceries/.test(home) && /House manual/.test(home) && (await kid.getByRole('link', { name: 'Money' }).count()) === 0, home.slice(0, 160));
 await kid.screenshot({ path: `${shots}/kinds-of-signin-kid-home-375.png`, fullPage: false });
 check('the kid\'s start page fits 375px and its links are 44px tall or more', (await sideways(kid)) <= 0 && (await short(kid, 'main')).length === 0, (await short(kid, 'main')).join(', '));
 await kid.goto(`${base}/money`); await wait(1500);

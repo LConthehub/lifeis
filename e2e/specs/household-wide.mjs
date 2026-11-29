@@ -1,6 +1,6 @@
 // The kitchen and the calendar are the household's, on a 375px phone, with two adults and a kid signed in: one adult adds a grocery item and a
 // calendar event marked "Just me" (and one that is not); the other adult sees the grocery item and the shared event, and not the just-me one,
-// not on the calendar, not in search, not in the calendar link, not in the download; the kid sees none of it. Pictures at 375px of the event
+// not on the calendar, not in search, not in the calendar link, not in the download; the kid reads what is shared and never a just-me one. Pictures at 375px of the event
 // form with the Just me box, the plan form with the box, and the second adult's calendar.
 import { mkdirSync } from 'node:fs';
 import { browserChoice } from '../browser.mjs';
@@ -137,7 +137,10 @@ const kid = await kidContext.newPage();
 watch(kid, 'kid');
 await signIn(kid, 'charlie', false);
 const kidList = (await api(kid, 'GET', '/api/kitchen/grocery')).json ?? [];
-check('the kid sees none of the household\'s grocery list', Array.isArray(kidList) && kidList.length === 0, JSON.stringify(kidList).slice(0, 120));
-check('nor its calendar', (await dayEntries(kid)).length === 0, (await dayEntries(kid)).join(', '));
-check('and a page for adults is still for adults', (await api(kid, 'GET', '/api/plans')).status === 403);
+check('the kid reads the household\'s grocery list', Array.isArray(kidList) && kidList.some((g) => g.label === 'Eggs'), JSON.stringify(kidList).slice(0, 120));
+const kidDay = await dayEntries(kid);
+check('and its calendar, but never a just-me event or plan', kidDay.includes('Team lunch') && !kidDay.includes('Surprise fitting') && !kidDay.includes('Secret trip'), kidDay.join(', '));
+const kidPlans = ((await api(kid, 'GET', '/api/plans')).json ?? []).map((p) => p.name);
+check('and the shared plan but not the just-me one', kidPlans.includes('Garden day') && !kidPlans.includes('Secret trip'), kidPlans.join(', '));
+check('and money is still for adults', (await api(kid, 'GET', '/api/money')).status === 403);
 await browser.close();
