@@ -167,8 +167,8 @@ it('each person has their own keys and their own list, and cannot touch another 
   const theirs = await makeKey(bob, 'Bobs', ['groceries_read', 'groceries_add']);
   expect((await visitor().get('/api/voice/groceries', asKey(theirs.key))).text).toBe('Nothing on the list.');
   await visitor().post('/api/voice/groceries', { text: 'bread' }, asKey(theirs.key));
-  expect((await visitor().get('/api/voice/groceries', asKey(mine))).text).toMatch(/^1 thing\. Caviar/);
-  expect((await visitor().get('/api/voice/groceries', asKey(theirs.key))).text).toBe('1 thing. Bread.');
+  expect((await visitor().get('/api/voice/groceries', asKey(mine))).text).toMatch(/^1 item\. Caviar/);
+  expect((await visitor().get('/api/voice/groceries', asKey(theirs.key))).text).toBe('1 item. Bread.');
   // Another person's key can't be seen, turned off or deleted.
   expect((await admin.get('/api/keys')).json.keys.map((k: { name: string }) => k.name)).toEqual(['Mine']);
   expect((await admin.put(`/api/keys/${theirs.id}`, { on: false })).status).toBe(404);
