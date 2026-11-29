@@ -18,7 +18,7 @@ curl -s http://localhost:8020/api/health
 ```
 
 - You should see `lifeis-lifeis-1 Up ... (healthy)` and the second command should answer with `ok` in it.
-- `lifeis-demo-lifeis-1` is the public demo. It is separate and holds no real data.
+- The public demo is no longer on this computer. Since Nov 28, 2026 it runs in each visitor's own browser at lifeis.living/demo/, published by GitHub with the website. The old demo's stopped data is kept in Docker and holds nothing real.
 - If the list is empty, Docker Desktop is probably not open. See "After the computer restarts" below.
 
 ## 2. Start, stop, restart

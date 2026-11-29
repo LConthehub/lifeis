@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Deploys Life Is from the branch that is checked out: the owner's own copy, then main, the demo and the website.
+# Deploys Life Is from the branch that is checked out: the owner's own copy, then main, which publishes the website and the demo.
 #
 #   bash scripts/deploy.sh           deploy what is checked out
 #   bash scripts/deploy.sh --check   run every test first, and stop if any fails
@@ -153,21 +153,16 @@ if [ "$branch" != "main" ]; then
 fi
 git push origin main || fail "the new version is running and main is merged here, but the push to GitHub failed; push it by hand"
 
-say "The demo"
-docker compose -f docker-compose.demo.yml --env-file .env.demo up -d
-healthy 8021 || echo "warning: the demo did not answer"
+say "The website and the demo"
+# Both are published by GitHub Pages (the "Website" workflow) when main is pushed, which the merge above just did:
+# the website from docs/site, and the demo that runs in the visitor's browser at /demo/. It takes GitHub a minute
+# or two, so this only checks that they answer. The old demo served from this computer was retired Nov 28, 2026.
+for url in https://lifeis.living/ https://lifeis.living/demo/; do
+  code=$(curl -s -o /dev/null -w '%{http_code}' -m 15 "$url" || true)
+  echo "$url $code"
+  [ "$code" = "200" ] || echo "warning: $url did not answer; look at the Website workflow on GitHub"
+done
 
-say "The website"
-# The website is published by GitHub Pages (the "Website" workflow) from docs/site when main is pushed, which the
-# merge above just did; it takes GitHub a minute or two, so this only checks that the site answers. The demo is
-# still served from this computer through Caddy.
-code=$(curl -s -o /dev/null -w '%{http_code}' -m 15 https://lifeis.living/ || true)
-echo "https://lifeis.living/ $code"
-[ "$code" = "200" ] || echo "warning: lifeis.living did not answer; look at the Website workflow on GitHub"
-code=$(curl -s -o /dev/null -w '%{http_code}' -m 15 --resolve "demo.lifeis.living:443:71.94.12.25" https://demo.lifeis.living/api/health || true)
-echo "https://demo.lifeis.living/api/health $code"
-[ "$code" = "200" ] || echo "warning: demo.lifeis.living did not answer; Caddy may need starting (see the memory note 'Caddy after a restart')"
-
-say "Done. Live: your Life Is, the demo and the website. Backup: $backup"
+say "Done. Live: your Life Is, the website and the demo. Backup: $backup"
 exit 0
 }
