@@ -39,7 +39,7 @@ export default function Groceries() {
   const layOut = (how) => { setBy(how); try { window.localStorage.setItem('grocery-by', how); } catch { /* remembered for this visit only */ } };
   const [modal, setModal] = useState(null);
   const [message, setMessage] = useState(state?.added != null
-    ? `${state.added} thing${state.added === 1 ? '' : 's'} from the week's meals.${state.check?.length ? ` You have some ${state.check.join(', ')}: check there's enough.` : ''}` : '');
+    ? `${state.added} item${state.added === 1 ? '' : 's'} from the week's meals.${state.check?.length ? ` You have some ${state.check.join(', ')}: check there's enough.` : ''}` : '');
   const loadShop = useCallback(() => axios.get('/api/shopping').then(({ data }) => setShop(data)).catch(() => {}), []);
   const load = useCallback(() => { axios.get('/api/kitchen/grocery').then(({ data }) => setItems(data)).catch(() => setItems([])); loadShop(); }, [loadShop]);
   useEffect(() => { load(); }, [load]);
@@ -74,7 +74,7 @@ export default function Groceries() {
   const low = async () => {
     const { data } = await axios.post('/api/kitchen/grocery/from-pantry-low');
     setItems(data.items); loadShop();
-    setMessage(data.added ? `Added ${data.added} thing${data.added === 1 ? '' : 's'} running low in the pantry.` : 'Nothing in the pantry is running low.');
+    setMessage(data.added ? `Added ${data.added} item${data.added === 1 ? '' : 's'} running low in the pantry.` : 'Nothing in the pantry is running low.');
   };
   const saveStore = async (e) => { if ((e.target.value.trim() || null) !== shop.store) setShop((await axios.put('/api/shopping/settings', { store: e.target.value.trim() || null })).data); };
   // One tap moves a line to another store for this trip. Nothing moves unless this is tapped.
@@ -119,7 +119,7 @@ export default function Groceries() {
             {t.coupons_cents > 0 && <p className="text-sm">coupons −{money(t.coupons_cents, sign)} · <span className="font-semibold" data-total="to-pay">to pay {money(t.to_pay_cents, sign)}</span></p>}
           </div>
           <p className="text-xs text-white/80">
-            {open.length === 0 ? 'Everything is in.' : t.left_cents > 0 ? `About ${money(t.left_cents, sign)} still to get, going by last time` : 'Type a price as each thing goes in'}
+            {open.length === 0 ? 'Everything is in.' : t.left_cents > 0 ? `About ${money(t.left_cents, sign)} still to get, going by last time` : 'Type a price as each item goes in'}
             {open.length > 0 && t.left_unknown > 0 && t.left_cents > 0 && `, and ${t.left_unknown} with no price yet`}
             {t.trolley_unpriced > 0 && ` · ${t.trolley_unpriced} in the buggy with no price`}
           </p>
@@ -187,7 +187,7 @@ export default function Groceries() {
         </section>
       )}
       <div className={cardClass}>
-        {open.length === 0 ? <p className="py-4 text-center text-sm text-gray-500 dark:text-life-200">Nothing to buy. Plan the week and press "Make the grocery list", or add things here.</p> : shownGroups.map((aisle) => (
+        {open.length === 0 ? <p className="py-4 text-center text-sm text-gray-500 dark:text-life-200">Nothing to buy. Plan the week and press "Make the grocery list", or add items here.</p> : shownGroups.map((aisle) => (
           <div key={aisle} className="mb-3 last:mb-0">
             {(aisles.length > 1 || by === 'shop') && <h2 className="mb-1 text-xs font-semibold uppercase tracking-wide text-life-600 dark:text-life-300">{aisle}{by === 'shop' && aisle.toLowerCase() === here && <span className="ml-2 normal-case text-gray-500 dark:text-life-300">where you are</span>}{by === 'shop' && stopFor(aisle)?.estimate_cents > 0 && <span className="ml-2 normal-case text-gray-500 dark:text-life-300">about {money(stopFor(aisle).estimate_cents, sign)}</span>}</h2>}
             <ul className="divide-y divide-life-50 dark:divide-life-700">
@@ -279,7 +279,7 @@ export default function Groceries() {
           <h2 className="flex-1 font-semibold text-life-800 dark:text-life-50">Coupons</h2>
           <button type="button" onClick={() => setModal({ coupon: {} })} className="text-sm text-life-600 hover:underline dark:text-life-200">+ Add a coupon</button>
         </div>
-        {shop.coupons.length === 0 ? <p className="text-sm text-gray-400 dark:text-life-400">None. Add one and the list shows which thing it's for; using it takes it off the total.</p> : (
+        {shop.coupons.length === 0 ? <p className="text-sm text-gray-400 dark:text-life-400">None. Add one and the list shows which item it's for; using it takes it off the total.</p> : (
           <ul className="divide-y divide-life-50 dark:divide-life-700">
             {shop.coupons.map((c) => (
               <li key={c.id} className="flex items-start gap-3 py-2">
@@ -305,7 +305,7 @@ export default function Groceries() {
           <h2 className="flex-1 font-semibold text-life-800 dark:text-life-50">Savings book</h2>
           <button type="button" onClick={() => setModal({ book: true })} className="min-h-[44px] text-sm text-life-600 hover:underline dark:text-life-200" data-book-add>+ Type in a book</button>
         </div>
-        {shop.book.length === 0 ? <p className="text-sm text-gray-400 dark:text-life-400">None. Type in a store's monthly savings book and the list says which things on it have a saving now.</p> : (
+        {shop.book.length === 0 ? <p className="text-sm text-gray-400 dark:text-life-400">None. Type in a store's monthly savings book and the list says which items on it have a saving now.</p> : (
           <ul className="divide-y divide-life-50 dark:divide-life-700">
             {shop.book.map((b) => (
               <li key={b.id} className="flex items-center gap-2 py-1" data-book-item={b.item}>
@@ -365,7 +365,7 @@ export default function Groceries() {
         <Modal title="Paste a list" onClose={() => setModal(null)}>
           <PasteList onDone={(data) => {
             setItems(data.items); setModal(null); loadShop();
-            setMessage(`Added ${data.added} thing${data.added === 1 ? '' : 's'}${data.already ? `, and ${data.already} ${data.already === 1 ? 'was' : 'were'} already on the list` : ''}.`);
+            setMessage(`Added ${data.added} item${data.added === 1 ? '' : 's'}${data.already ? `, and ${data.already} ${data.already === 1 ? 'was' : 'were'} already on the list` : ''}.`);
           }} />
         </Modal>
       )}
@@ -482,7 +482,7 @@ function TripDone({ store, sign, onDone }) {
       const data = await load();
       if (receipt.total_cents !== null) { setTotal((receipt.total_cents / 100).toFixed(2)); setTouched(true); } else if (!touched) setTotal((data.estimate_cents / 100).toFixed(2));
       if (!name.trim() && receipt.store) setName(receipt.store);
-      setSeen({ day: receipt.day, loose: receipt.loose_saved_cents, note: `Prices updated for ${used} ${used === 1 ? 'thing' : 'things'} from the receipt${read.fix.some((f) => f.id === '') ? `. Lines not on the list were left out` : ''}.` });
+      setSeen({ day: receipt.day, loose: receipt.loose_saved_cents, note: `Prices updated for ${used} ${used === 1 ? 'item' : 'items'} from the receipt${read.fix.some((f) => f.id === '') ? `. Lines not on the list were left out` : ''}.` });
       setRead(null);
     } catch (err) { setError(errorMessage(err, "Couldn't use those")); }
   };
@@ -533,7 +533,7 @@ function TripDone({ store, sign, onDone }) {
               <li key={i} className="space-y-1 py-2 text-sm" data-receipt-line={it.text}>
                 <span className="block text-gray-800 dark:text-life-50">{it.text}{it.saving_notes.length > 0 && <span className="block text-xs text-life-700 dark:text-life-200">{it.saving_notes.join(', ')}</span>}</span>
                 <span className="grid grid-cols-[minmax(0,1fr)_4.5rem_4.5rem] items-center gap-2">
-                  <select value={read.fix[i].id} onChange={(e) => mend(i, { id: e.target.value })} aria-label={`Which thing on the list is ${it.text}`} className={`${inputClass} min-h-[44px]`}>
+                  <select value={read.fix[i].id} onChange={(e) => mend(i, { id: e.target.value })} aria-label={`Which item on the list is ${it.text}`} className={`${inputClass} min-h-[44px]`}>
                     <option value="">Not on the list</option>
                     {read.lines.map((l) => <option key={l.id} value={l.id}>{l.label}</option>)}
                   </select>
@@ -573,7 +573,7 @@ function TripDone({ store, sign, onDone }) {
         <input required inputMode="decimal" autoFocus value={total} onChange={(e) => { setTotal(e.target.value); setTouched(true); }} aria-label="Receipt total" data-trip-total className={inputClass} />
       </Field>
       <p className="text-xs text-gray-500 dark:text-life-300" data-trip-estimate>
-        The prices paid come to {money(plan.estimate_cents, sign)}{plan.saved_cents > 0 ? ` (${money(plan.saved_cents, sign)} saved)` : ''}{plan.unpriced > 0 ? `, and ${plan.unpriced} ${plan.unpriced === 1 ? 'thing has' : 'things have'} no price` : ''}. Tax and anything not on the list are in the receipt, not here.
+        The prices paid come to {money(plan.estimate_cents, sign)}{plan.saved_cents > 0 ? ` (${money(plan.saved_cents, sign)} saved)` : ''}{plan.unpriced > 0 ? `, and ${plan.unpriced} ${plan.unpriced === 1 ? 'item has' : 'items have'} no price` : ''}. Tax and anything not on the list are in the receipt, not here.
       </p>
       {plan.parts.length > 0 && (
         <label className="flex min-h-[44px] items-center gap-2 text-sm text-gray-700 dark:text-life-100">
@@ -582,10 +582,10 @@ function TripDone({ store, sign, onDone }) {
       )}
       {split && (
         <div className="space-y-2" data-split>
-          <p className="text-xs text-gray-500 dark:text-life-300">Worked out from what each thing is for. Change an amount if the receipt says different.</p>
+          <p className="text-xs text-gray-500 dark:text-life-300">Worked out from what each item is for. Change an amount if the receipt says different.</p>
           {plan.parts.map((p, i) => (
             <div key={p.key} className="flex flex-wrap items-center gap-2 text-sm" data-part={p.key}>
-              <span className="min-w-0 flex-1 text-gray-800 dark:text-life-50">{p.label}<span className="block text-xs text-gray-500 dark:text-life-300">{p.lines} {p.lines === 1 ? 'thing' : 'things'}</span></span>
+              <span className="min-w-0 flex-1 text-gray-800 dark:text-life-50">{p.label}<span className="block text-xs text-gray-500 dark:text-life-300">{p.lines} {p.lines === 1 ? 'item' : 'items'}</span></span>
               {p.project_id === null && (
                 <select aria-label={`Category for ${p.label}`} value={places[p.key] ?? (p.category_id ?? '')} onChange={(e) => setPlaces({ ...places, [p.key]: e.target.value })} className={`${inputClass} !w-32`}>
                   <option value="">No category</option>
@@ -657,7 +657,7 @@ function BookForm({ shop, onDone }) {
     setError('');
     try {
       const { data } = await axios.post('/api/shopping/book', { store: store || null, text, starts_on: from || null, expires_on: to || null });
-      onDone(data.summary, `Put ${data.added} ${data.added === 1 ? 'thing' : 'things'} in the savings book${data.skipped.length ? `. Couldn't read: ${data.skipped.join('; ')}` : ''}.`);
+      onDone(data.summary, `Put ${data.added} ${data.added === 1 ? 'item' : 'items'} in the savings book${data.skipped.length ? `. Couldn't read: ${data.skipped.join('; ')}` : ''}.`);
     } catch (err) { setError(errorMessage(err, "Couldn't save that")); }
   };
   return (
@@ -667,10 +667,10 @@ function BookForm({ shop, onDone }) {
         <Field label="Starts"><input type="date" value={from} onChange={(e) => setFrom(e.target.value)} aria-label="Book starts" className={`${inputClass} min-h-[44px]`} /></Field>
         <Field label="Ends"><input type="date" value={to} onChange={(e) => setTo(e.target.value)} aria-label="Book ends" className={`${inputClass} min-h-[44px]`} /></Field>
       </div>
-      <Field label="One thing to a line, with what comes off *">
+      <Field label="One item to a line, with what comes off *">
         <textarea required rows={7} value={text} onChange={(e) => setText(e.target.value)} aria-label="The book's savings" placeholder={'Coffee 4.00\nEggs 1.00\nCereal 20%'} className={inputClass} />
       </Field>
-      <p className="text-xs text-gray-500 dark:text-life-300">Dollars off (4.00) or a percent (20%). The list then says which things on it have a saving now. Nothing is used by itself.</p>
+      <p className="text-xs text-gray-500 dark:text-life-300">Dollars off (4.00) or a percent (20%). The list then says which items on it have a saving now. Nothing is used by itself.</p>
       {error && <p className="text-sm text-red-600" role="alert">{error}</p>}
       <div className="text-right"><button type="submit" disabled={!store.trim() || !text.trim()} className={`${buttonClass} min-h-[44px]`} data-book-save>Put them in the book</button></div>
     </form>
@@ -926,7 +926,7 @@ function UsualForm({ line, hasAmount, onSave }) {
       <Field label="Usually bought at"><input list="my-shops" value={form.store} onChange={(e) => setForm({ ...form, store: e.target.value })} placeholder={line.likely_store ? `last time: ${line.likely_store}` : 'any store'} className={inputClass} /></Field>
       <Field label="Usual size"><input value={form.size} onChange={(e) => setForm({ ...form, size: e.target.value })} placeholder="30 oz, 3 lb, 6" className={inputClass} /></Field>
       <p className="text-xs text-gray-500 dark:text-life-300">
-        This is remembered for the thing itself, so it's here every time it's on the list. The store lets the list be laid out by store.
+        This is remembered for the item itself, so it's here every time it's on the list. The store lets the list be laid out by store.
         The size shows on the list when a line gives no amount{hasAmount ? ' (this one does, so its own amount is used)' : ''}, and is the size a price is taken to be for unless you type another.
       </p>
       {error && <p className="text-sm text-red-600">{error}</p>}

@@ -19,7 +19,7 @@ const tidy = (s) => {
   return out.replace(/\s+/g, ' ').trim();
 };
 
-const things = (n) => `${n} thing${n === 1 ? '' : 's'}`;
+const things = (n) => `${n} item${n === 1 ? '' : 's'}`;
 
 /** The store a line is usually bought at, or "Any store". */
 export const storeOf = (line) => tidy(line?.likely_store) || ANY_STORE;

@@ -1,7 +1,9 @@
 name: Website
 
-# Publishes the finished website in docs/site to GitHub Pages whenever it changes on main.
-# Nothing is built here: docs/site is built by `node docs/build-site.mjs` and committed, and this only uploads it.
+# Publishes the website to GitHub Pages whenever it, or the app the demo is built from, changes on main.
+#   - The website itself is the finished docs/site folder: built by `node docs/build-site.mjs` and committed, only uploaded here.
+#   - The demo at /demo/ is built here by `node scripts/build-browser-demo.mjs`: Life Is with the made-up household,
+#     running entirely in the visitor's browser as plain files.
 # The site's address (lifeis.living) is set once in the repository's Settings, under Pages, with Source "GitHub Actions".
 
 on:
@@ -9,6 +11,10 @@ on:
     branches: [main]
     paths:
       - 'docs/site/**'
+      - 'frontend/**'
+      - 'core/**'
+      - 'server/src/**'
+      - 'scripts/build-browser-demo.mjs'
       - '.github/workflows/pages.yml'
   workflow_dispatch:
 
@@ -30,11 +36,37 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: |
+            core/package-lock.json
+            frontend/package-lock.json
+
+      - name: Core - install packages
+        working-directory: core
+        run: npm ci
+
+      - name: Pages - install packages
+        working-directory: frontend
+        run: npm ci
+
+      - name: Build the demo that runs in the browser
+        run: node scripts/build-browser-demo.mjs
+
+      - name: Put the website and the demo together
+        run: |
+          mkdir -p _site
+          cp -r docs/site/. _site/
+          mkdir -p _site/demo
+          cp -r frontend/dist-demo/. _site/demo/
+
       - uses: actions/configure-pages@v5
 
       - uses: actions/upload-pages-artifact@v3
         with:
-          path: docs/site
+          path: _site
 
       - id: deployment
         uses: actions/deploy-pages@v4

@@ -156,7 +156,7 @@ say('nothing scrolls sideways at 375px', await page.evaluate(() => document.docu
 await page.screenshot({ path: shots + '/paste-list-phone.png' });
 await dialog.getByRole('button', { name: 'Add 5' }).click(); await wait(1200);
 const listText = await page.locator('main').innerText();
-say('it says how many were added and how many were there', /Added 5 things, and 1 was already on the list\./.test(listText), listText);
+say('it says how many were added and how many were there', /Added 5 items, and 1 was already on the list\./.test(listText), listText);
 say('the right lines are on the list', ['chicken thighs', 'milk', 'bread', 'rice', 'tomatoes', 'diced', 'Eggs'].every((w) => listText.includes(w)) && !/apples/.test(listText) && /2 lb/.test(listText), listText);
 const items = (await send('GET', '/api/kitchen/grocery')).map((g) => g.label);
 say('Eggs is there once', items.filter((l) => /^eggs$/i.test(l)).length === 1 && items.length === 6, items.join(', '));
