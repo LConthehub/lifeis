@@ -102,7 +102,7 @@ it('the first account is the admin, and everything else needs signing in', async
   const made = await admin.post('/api/auth/setup', { username: ' Owner ', password: PASSWORD });
   expect([made.status, made.json]).toEqual([201, { id: 1, username: 'owner', name: 'owner', is_admin: true }]);
   expect(made.cookie).toMatch(/^lifeis_session=[\w-]{43}; Max-Age=2592000; Path=\/; HttpOnly; SameSite=Lax$/);
-  expect((await admin.get('/api/auth/status')).json).toEqual({ setup_required: false, local: true, user: { id: 1, username: 'owner', name: 'owner', is_admin: true } });
+  expect((await admin.get('/api/auth/status')).json).toEqual({ setup_required: false, local: true, user: { id: 1, username: 'owner', name: 'owner', is_admin: true, kind: 'adult' } });
   expect((await stranger.post('/api/auth/setup', { username: 'second', password: PASSWORD })).status).toBe(403);
 
   const answer = await admin.get('/api/kitchen/recipes');
@@ -1153,7 +1153,7 @@ it('a database from before things and projects is upgraded, with a copy saved fi
   for (const column of ['returned', 'after_trip', 'after_done', 'job_id', 'job_seen', 'thaw_pounds']) await database.db.run(`ALTER TABLE plan_items DROP COLUMN ${column}`);
   for (const column of ['served_at', 'food_kind', 'parts', 'start_time', 'end_time', 'place']) await database.db.run(`ALTER TABLE plans DROP COLUMN ${column}`);
   for (const column of ['every_days', 'every_from']) await database.db.run(`ALTER TABLE routine_steps DROP COLUMN ${column}`);
-  for (const table of ['care_log', 'care_contacts', 'care_papers', 'care_visits', 'care_shares', 'care_people', 'project_pictures', 'split_shares', 'splits', 'money_pot_lines', 'money_pot_shares', 'money_pots', 'medicine_shares', 'medicines', 'jottings', 'rental_photos', 'rental_rooms', 'leases', 'landlord_notes', 'incident_additions', 'incidents', 'checkins', 'checkups', 'plant_photos', 'plant_harvests', 'plants', 'garden_frost', 'busy_shares', 'backup_copy', 'item_pieces', 'routine_closed','dont_forget_hidden', 'ai_log', 'ai_connections', 'ai_clients', 'measure_entries', 'measures', 'home_service_pins', 'home_service_people', 'home_services', 'media_list_items', 'media_lists', 'item_fields', 'outdoor_harvest', 'outdoor_catch', 'outdoor_seasons', 'outdoor_gear', 'outdoor_trip_years', 'outdoor_trips', 'holiday_ticks', 'holiday_steps', 'holiday_decor', 'holiday_gifts', 'holiday_people', 'holiday_years', 'holidays', 'trip_receipts', 'shopping_trips', 'routine_sent', 'routine_finished', 'routine_ticks', 'routine_steps', 'routine_times', 'routines', 'prep_sent', 'prep_steps', 'simplefin_accounts', 'simplefin_connections', 'money_goal_saved', 'money_goals', 'money_income', 'tag_links', 'tags', 'recipe_photos', 'auth_challenges', 'passkeys', 'recovery_codes', 'user_security', 'licenses','recall_checks', 'vehicle_recalls', 'manual_shares','manual_entries', 'pet_weights', 'item_documents', 'push_subscriptions', 'readings', 'upkeep_done', 'upkeep_supplies', 'upkeep_tools', 'upkeep_jobs', 'pets', 'household_members', 'item_history', 'item_activities', 'item_photos', 'money_entries', 'money_shares', 'money_categories', 'project_costs', 'followed_events', 'followed_calendars', 'calendar_feeds', 'stores', 'ingredient_barcodes', 'coupons', 'prices', 'plan_photos', 'plan_items', 'plans', 'mail_accounts', 'recipe_equipment', 'media_covers', 'media_log', 'media_copies', 'library_sources', 'media', 'media_sources', 'events', 'project_sessions', 'project_items', 'projects', 'item_values', 'items', 'places', 'kind_fields', 'kinds']) {
+  for (const table of ['helper_shares', 'care_log', 'care_contacts', 'care_papers', 'care_visits', 'care_shares', 'care_people', 'project_pictures', 'split_shares', 'splits', 'money_pot_lines', 'money_pot_shares', 'money_pots', 'medicine_shares', 'medicines', 'jottings', 'rental_photos', 'rental_rooms', 'leases', 'landlord_notes', 'incident_additions', 'incidents', 'checkins', 'checkups', 'plant_photos', 'plant_harvests', 'plants', 'garden_frost', 'busy_shares', 'backup_copy', 'item_pieces', 'routine_closed','dont_forget_hidden', 'ai_log', 'ai_connections', 'ai_clients', 'measure_entries', 'measures', 'home_service_pins', 'home_service_people', 'home_services', 'media_list_items', 'media_lists', 'item_fields', 'outdoor_harvest', 'outdoor_catch', 'outdoor_seasons', 'outdoor_gear', 'outdoor_trip_years', 'outdoor_trips', 'holiday_ticks', 'holiday_steps', 'holiday_decor', 'holiday_gifts', 'holiday_people', 'holiday_years', 'holidays', 'trip_receipts', 'shopping_trips', 'routine_sent', 'routine_finished', 'routine_ticks', 'routine_steps', 'routine_times', 'routines', 'prep_sent', 'prep_steps', 'simplefin_accounts', 'simplefin_connections', 'money_goal_saved', 'money_goals', 'money_income', 'tag_links', 'tags', 'recipe_photos', 'auth_challenges', 'passkeys', 'recovery_codes', 'user_security', 'licenses','recall_checks', 'vehicle_recalls', 'manual_shares','manual_entries', 'pet_weights', 'item_documents', 'push_subscriptions', 'readings', 'upkeep_done', 'upkeep_supplies', 'upkeep_tools', 'upkeep_jobs', 'pets', 'household_members', 'item_history', 'item_activities', 'item_photos', 'money_entries', 'money_shares', 'money_categories', 'project_costs', 'followed_events', 'followed_calendars', 'calendar_feeds', 'stores', 'ingredient_barcodes', 'coupons', 'prices', 'plan_photos', 'plan_items', 'plans', 'mail_accounts', 'recipe_equipment', 'media_covers', 'media_log', 'media_copies', 'library_sources', 'media', 'media_sources', 'events', 'project_sessions', 'project_items', 'projects', 'item_values', 'items', 'places', 'kind_fields', 'kinds']) {
     await database.db.run(`DROP TABLE ${table}`);
   }
   // Columns later added to a table that was already there go back too.
@@ -1161,6 +1161,7 @@ it('a database from before things and projects is upgraded, with a copy saved fi
   await database.db.run('ALTER TABLE meal_plan DROP COLUMN eat_time');
   await database.db.run('ALTER TABLE grocery DROP COLUMN store');
   await database.db.run('ALTER TABLE users DROP COLUMN in_charge');
+  for (const column of ['kind', 'member_id', 'ends_on', 'made_by']) await database.db.run(`ALTER TABLE users DROP COLUMN ${column}`);
   await database.db.run('PRAGMA user_version = 2');
   await stop();
 
@@ -1170,6 +1171,8 @@ it('a database from before things and projects is upgraded, with a copy saved fi
   expect((await database.db.get<{ user_version: number }>('PRAGMA user_version'))!.user_version).toBe(LATEST);
   expect((await admin.get('/api/kitchen/recipes')).json.map((r: { title: string }) => r.title)).toEqual(['Toast']); // still signed in, recipe still there
   expect((await admin.get('/api/things/kinds')).json).toEqual([]);
+  // Every sign-in that was there before kinds of sign-in is an adult, with no end date.
+  expect(await database.db.all('SELECT kind, member_id, ends_on FROM users')).toEqual([{ kind: 'adult', member_id: null, ends_on: null }]);
 });
 
 it('renting answers over the web: a landlord job and its notes, the lease, and rooms with their photos, private to the person', async () => {
@@ -1687,7 +1690,7 @@ it('a person can choose a name to be shown: trimmed, 40 at most, empty means the
   const admin = await owner();
   expect((await admin.get('/api/account/name')).json).toEqual({ display_name: '', name: 'owner' });
   expect((await admin.put('/api/account/name', { display_name: '  Sam  ' })).json).toEqual({ display_name: 'Sam', name: 'Sam' });
-  expect((await admin.get('/api/auth/status')).json.user).toEqual({ id: 1, username: 'owner', name: 'Sam', is_admin: true });
+  expect((await admin.get('/api/auth/status')).json.user).toEqual({ id: 1, username: 'owner', name: 'Sam', is_admin: true, kind: 'adult' });
   expect((await admin.put('/api/account/name', { display_name: 'x'.repeat(41) })).status).toBe(400);
   expect((await admin.put('/api/account/name', { display_name: 7 })).status).toBe(400);
   expect((await admin.put('/api/account/name', { display_name: 'y'.repeat(40) })).json.name).toBe('y'.repeat(40));

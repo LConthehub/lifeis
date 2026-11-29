@@ -1,0 +1,114 @@
+import { useState } from 'react';
+import axios from 'axios';
+import { buttonClass, errorMessage, Field, inputClass, quietButtonClass } from './ui';
+
+const touch = 'min-h-[44px]';
+
+/**
+ * Kinds of sign-in, inside Your household: an adult makes a Kid sign-in (for a child already in the household) or, if
+ * they are a person in charge, a Helper sign-in, and sets the last day either one works. What each kind may reach is
+ * decided on the server; the words here say it plainly. Nobody changes a sign-in's kind: to change it, make a new one.
+ */
+export function KindsOfSignIn({ home, reload }) {
+  const [kid, setKid] = useState({ child: '', username: '', password: '' });
+  const [helper, setHelper] = useState({ name: '', username: '', password: '', ends_on: '' });
+  const [ends, setEnds] = useState({});
+  const [error, setError] = useState('');
+  const [said, setSaid] = useState('');
+
+  const attempt = async (work, ok) => {
+    setError(''); setSaid('');
+    try { await work(); setSaid(ok); await reload(); } catch (err) { setError(errorMessage(err, "That didn't work")); }
+  };
+  const makeKid = (e) => {
+    e.preventDefault();
+    attempt(async () => {
+      await axios.post('/api/household/signins', { kind: 'kid', child: Number(kid.child), username: kid.username, password: kid.password });
+      setKid({ child: '', username: '', password: '' });
+    }, 'Made. They can sign in now.');
+  };
+  const makeHelper = (e) => {
+    e.preventDefault();
+    attempt(async () => {
+      await axios.post('/api/household/signins', { kind: 'helper', name: helper.name, username: helper.username, password: helper.password, ends_on: helper.ends_on || null });
+      setHelper({ name: '', username: '', password: '', ends_on: '' });
+    }, 'Made. They can sign in now.');
+  };
+  const setEnd = (s, day) => attempt(async () => { await axios.put(`/api/household/signins/${s.id}`, { ends_on: day || null }); setEnds((all) => ({ ...all, [s.id]: undefined })); },
+    day ? 'Saved.' : 'Saved. This sign-in has no end date.');
+
+  return (
+    <div className="space-y-3" data-sign-ins>
+      <h3 className="text-xs font-medium text-gray-600 dark:text-life-200">Sign-ins for kids and helpers</h3>
+      <p className="text-sm text-gray-700 dark:text-life-100">
+        A kid sign-in opens the calendar, groceries, meals and recipes, shared lists, their own chores and routines, pets and the house manual.
+        What a kid adds is private to them, just like yours. A kid never sees money, the things you keep private, anyone else's checkups or medicines,
+        the incident log, mail, the assistant, keys, or Settings beyond their own password and look. Nothing a kid does reaches outside this device.
+      </p>
+      <p className="text-sm text-gray-700 dark:text-life-100">
+        A helper sees only what an adult shares with them by name. They can look and check things off. They cannot add, change or remove.
+        Choosing what a helper sees is coming. Until then a helper sees nothing.
+      </p>
+
+      {home.signins.length > 0 && (
+        <ul className="space-y-2" aria-label="Kid and helper sign-ins">
+          {home.signins.map((s) => (
+            <li key={s.id} className="space-y-1 rounded-xl bg-life-50 p-3 dark:bg-life-700" data-sign-in>
+              <div className="flex flex-wrap items-center gap-2 text-sm text-gray-800 dark:text-life-50">
+                <span className="min-w-0 break-words font-medium">{s.name}</span>
+                <span className="rounded-full bg-card px-2 py-0.5 text-xs text-life-700 dark:bg-life-800 dark:text-life-100">{s.kind === 'kid' ? 'Kid' : 'Helper'}</span>
+                {s.ended && <span className="rounded-full bg-card px-2 py-0.5 text-xs text-red-700 dark:bg-life-800 dark:text-red-300">Ended</span>}
+              </div>
+              <p className="text-xs text-gray-600 dark:text-life-200">
+                Signs in as {s.username}. {s.ends_on ? `Works through ${s.ends_on}.` : 'No end date.'}
+              </p>
+              <div className="flex flex-wrap items-end gap-2">
+                <Field label={`Last day for ${s.name}`}>
+                  <input type="date" value={ends[s.id] ?? s.ends_on ?? ''} onChange={(e) => setEnds({ ...ends, [s.id]: e.target.value })} className={`${inputClass} !w-44 ${touch}`} />
+                </Field>
+                <button type="button" onClick={() => setEnd(s, ends[s.id] ?? s.ends_on)} disabled={ends[s.id] === undefined} className={`${quietButtonClass} ${touch}`}>Save the day</button>
+                {s.ends_on && <button type="button" onClick={() => setEnd(s, '')} className={`${quietButtonClass} ${touch}`}>No end date</button>}
+              </div>
+            </li>
+          ))}
+        </ul>
+      )}
+
+      <form onSubmit={makeKid} className="space-y-2 rounded-xl border border-life-200 p-3 dark:border-life-700" aria-label="Make a kid sign-in">
+        <h4 className="text-sm font-medium text-life-800 dark:text-life-50">Make a kid sign-in</h4>
+        {home.children_free.length === 0 ? (
+          <p className="text-sm text-gray-600 dark:text-life-100">Add a child above first. A kid sign-in is for a child who is already in the household.</p>
+        ) : (
+          <>
+            <Field label="Which child">
+              <select value={kid.child} onChange={(e) => setKid({ ...kid, child: e.target.value })} required className={`${inputClass} ${touch}`}>
+                <option value="">Choose a child</option>
+                {home.children_free.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
+              </select>
+            </Field>
+            <Field label="Sign-in name"><input value={kid.username} onChange={(e) => setKid({ ...kid, username: e.target.value })} required autoCapitalize="none" autoComplete="off" className={`${inputClass} ${touch}`} /></Field>
+            <Field label="Password (12 or more)"><input type="password" value={kid.password} onChange={(e) => setKid({ ...kid, password: e.target.value })} required minLength={12} autoComplete="new-password" className={`${inputClass} ${touch}`} /></Field>
+            <button type="submit" className={`${buttonClass} ${touch}`}>Make a kid sign-in</button>
+          </>
+        )}
+      </form>
+
+      {home.you_in_charge ? (
+        <form onSubmit={makeHelper} className="space-y-2 rounded-xl border border-life-200 p-3 dark:border-life-700" aria-label="Make a helper sign-in">
+          <h4 className="text-sm font-medium text-life-800 dark:text-life-50">Make a helper sign-in</h4>
+          <Field label="Their name"><input value={helper.name} onChange={(e) => setHelper({ ...helper, name: e.target.value })} required className={`${inputClass} ${touch}`} /></Field>
+          <Field label="Sign-in name"><input value={helper.username} onChange={(e) => setHelper({ ...helper, username: e.target.value })} required autoCapitalize="none" autoComplete="off" className={`${inputClass} ${touch}`} /></Field>
+          <Field label="Password (12 or more)"><input type="password" value={helper.password} onChange={(e) => setHelper({ ...helper, password: e.target.value })} required minLength={12} autoComplete="new-password" className={`${inputClass} ${touch}`} /></Field>
+          <Field label="Last day it works (leave empty for no end)"><input type="date" value={helper.ends_on} onChange={(e) => setHelper({ ...helper, ends_on: e.target.value })} className={`${inputClass} !w-44 ${touch}`} /></Field>
+          <button type="submit" className={`${buttonClass} ${touch}`}>Make a helper sign-in</button>
+        </form>
+      ) : (
+        <p className="text-xs text-gray-500 dark:text-life-300">Only a person in charge can make a helper sign-in.</p>
+      )}
+
+      <p className="text-xs text-gray-500 dark:text-life-300">A sign-in stays the kind it was made as. To change it, make a new one.</p>
+      {said && <p className="text-sm text-gray-700 dark:text-life-100" role="status">{said}</p>}
+      {error && <p className="text-sm text-red-600" role="alert">{error}</p>}
+    </div>
+  );
+}

@@ -45,7 +45,7 @@ export async function mustBeInCharge(q: Queries, user: number): Promise<void> {
 export function household(db: Db, viewer: number) {
   async function adults(q: Queries = db): Promise<Adult[]> {
     const rows = await q.all<{ id: number; name: string; in_charge: number }>(
-      `SELECT u.id, ${shown('u')} AS name, u.in_charge FROM users u ORDER BY u.id`);
+      `SELECT u.id, ${shown('u')} AS name, u.in_charge FROM users u WHERE u.kind = 'adult' ORDER BY u.id`);
     return rows.map((r) => ({ id: r.id, name: r.name, in_charge: r.in_charge === 1, you: r.id === viewer }));
   }
 
@@ -82,7 +82,7 @@ export function household(db: Db, viewer: number) {
     /** Makes an adult a person in charge, or not. A person in charge does it for others; anyone may step down themselves. */
     async setInCharge(user: number, inCharge: boolean): Promise<Adult[]> {
       await atomic(db, async (tx) => {
-        const target = await tx.get<{ in_charge: number }>('SELECT in_charge FROM users WHERE id = ?', [user]);
+        const target = await tx.get<{ in_charge: number }>("SELECT in_charge FROM users WHERE id = ? AND kind = 'adult'", [user]);
         if (!target) throw new Problem(404, "That person isn't here");
         if (!inCharge && user === viewer) {
           if (target.in_charge !== 1) return;
@@ -150,6 +150,7 @@ export function household(db: Db, viewer: number) {
             'UPDATE routines SET for_member = ? WHERE for_member = ?',
             'UPDATE holiday_people SET member_id = ? WHERE member_id = ?',
             'UPDATE holiday_gifts SET for_member = ? WHERE for_member = ?',
+            'UPDATE users SET member_id = ? WHERE member_id = ?',
           ]) await tx.run(sql, [keep, drop]);
           // What each adult has marked as paid is kept by the child's number, in that adult's settings.
           for (const s of await tx.all<{ user_id: number; value: string | null }>("SELECT user_id, value FROM user_settings WHERE key = 'allowance_paid'")) {

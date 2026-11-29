@@ -532,6 +532,8 @@ it('upgrades from the version before pet routines: routines and ticks kept, tick
   await db.run('ALTER TABLE household_members DROP COLUMN shared');
   await db.run('ALTER TABLE pets DROP COLUMN shared');
   await db.run('ALTER TABLE users DROP COLUMN in_charge');
+  await db.run('DROP TABLE helper_shares');
+  for (const column of ['kind', 'member_id', 'ends_on', 'made_by']) await db.run(`ALTER TABLE users DROP COLUMN ${column}`);
   await db.run('PRAGMA user_version = 55');
   expect(await migrate(db)).toBe(LATEST);
   const before = (await mine(partner).today())[0]!;
@@ -689,6 +691,8 @@ it('upgrades from the version before workouts: routines and ticks stay, as plain
   await db.run('ALTER TABLE household_members DROP COLUMN shared');
   await db.run('ALTER TABLE pets DROP COLUMN shared');
   await db.run('ALTER TABLE users DROP COLUMN in_charge');
+  await db.run('DROP TABLE helper_shares');
+  for (const column of ['kind', 'member_id', 'ends_on', 'made_by']) await db.run(`ALTER TABLE users DROP COLUMN ${column}`);
   await db.run('PRAGMA user_version = 56');
   expect(await migrate(db)).toBe(LATEST);
   const back = (await mine().list())[0]!;

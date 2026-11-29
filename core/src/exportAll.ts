@@ -107,6 +107,7 @@ export const KINDS: KindInfo[] = [
   { key: 'trips', label: 'Outdoor trips: the parts each has on, and what each year kept (bring list, seasons, catch and harvest logs, site booking)', file: 'outdoor-trips.csv', importable: true, matched: 'by name; a year by its plan' },
   { key: 'tags', label: 'Tags, and what carries them', file: 'tags.csv', importable: true, matched: 'by path; a tag on something by that thing’s name' },
   { key: 'connections', label: 'Servers and accounts you connected (names and addresses only)', file: 'connections.csv', importable: false, matched: '' },
+  { key: 'signins', label: 'Sign-ins made for kids and helpers: who each is for, when each ends, and what a helper was shared (never a password)', file: 'sign-ins.csv', importable: false, matched: '' },
   { key: 'settings', label: 'Preferences', file: 'settings.csv', importable: false, matched: '' },
 ];
 
@@ -899,6 +900,14 @@ async function gather(q: Queries, owner: number, today: string, out: Out): Promi
   for (const c of await all('SELECT name, show, zone FROM followed_calendars WHERE owner_id = ? ORDER BY id')) connections.push(['Calendar you follow', str(c.name), '', '', `${str(c.show) === 'titles' ? 'titles shown' : 'busy times only'}; ${str(c.zone)}`]);
   out.csv('connections.csv', ['What it is', 'Name', 'Address', 'Read every (hours)', 'Last read or note'], connections);
 
+  // ---------- kinds of sign-in: the kids' and helpers' sign-ins in this household (their names and end dates, no password) ----------
+  const signInRows: Cell[][] = [];
+  for (const u of await all(`SELECT u.id, u.username, u.kind, u.ends_on, m.name AS child, b.username AS made_by FROM users u LEFT JOIN household_members m ON m.id = u.member_id LEFT JOIN users b ON b.id = u.made_by WHERE u.kind != 'adult' ORDER BY u.id`, [])) {
+    const shared = (await all('SELECT part FROM helper_shares WHERE helper_id = ? ORDER BY part', [u.id as number])).map((r) => str(r.part)).join('; ');
+    signInRows.push([str(u.username), str(u.kind) === 'kid' ? 'Kid' : 'Helper', str(u.child), str(u.ends_on), shared, str(u.made_by)]);
+  }
+  out.csv('sign-ins.csv', ['Sign-in name', 'Kind', 'The child it is for', 'Last day it works', 'Shared with a helper', 'Made by'], signInRows);
+
   // ---------- preferences ----------
   const settingRows: Cell[][] = [];
   for (const s of await all('SELECT key, value FROM user_settings WHERE user_id = ? ORDER BY key')) {
@@ -1020,6 +1029,7 @@ const FILE_ABOUT: [string, string][] = [
   ['splits.csv', 'Bills and purchases split between people: a row for each person in each split, with the share, who paid and what was settled. People who sign in are by sign-in name; typed names are as typed.'],
   ['money-pots.csv', 'Savings pots you made, with each line put in or taken out, who it is shared with, and when it was closed.'],
   ['connections.csv', 'Servers and accounts you connected: names and addresses only, never a key or a password.'],
+  ['sign-ins.csv', 'The kid and helper sign-ins in this household: the name, the kind, the child a kid sign-in is for, the last day it works, and what a helper was shared. Never a password. They are not brought in again: make them again on the new Life Is.'],
   ['settings.csv', 'Your plain preferences.'],
   ['pictures/ and papers/', 'Every photo, cover and paper, in a folder named for what it belongs to. The spreadsheets say which file is whose.'],
 ];

@@ -104,8 +104,8 @@ export function pets(db: Db, owner: number, clock: Clock = () => new Date()) {
 
     async create(input: PetInput): Promise<Pet> {
       const made = await db.run(
-        'INSERT INTO pets (owner_id, name, species, breed, born_on, microchip, vet_name, vet_phone, food, note, created_at, updated_at, shared) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1)',
-        [owner, ...checked(input), now(), now()]);
+        'INSERT INTO pets (owner_id, name, species, breed, born_on, microchip, vet_name, vet_phone, food, note, created_at, updated_at, shared) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, COALESCE((SELECT CASE kind WHEN \'adult\' THEN 1 ELSE 0 END FROM users WHERE id = ?), 1))',
+        [owner, ...checked(input), now(), now(), owner]);
       return whole(made.lastId);
     },
 

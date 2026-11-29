@@ -9,7 +9,7 @@
  * - Sessions that sit unused are signed out automatically.
  */
 import { createHash, randomBytes, scrypt, timingSafeEqual } from 'node:crypto';
-import { atomic, shownName, type Db } from '../../core/src/index.ts';
+import { atomic, hasEnded, Problem, shownName, type Db, type SignInKind } from '../../core/src/index.ts';
 
 export const SESSION_COOKIE = 'lifeis_session';
 export const SESSION_DAYS = 30;
@@ -22,7 +22,7 @@ const SCRYPT = { N: 2 ** 14, r: 8, p: 1 };
 const MAX_SCRYPT_MEMORY = 256 * 1024 * 1024;
 
 /** `username` signs in and finds the account. `name` is what people are shown: the one they chose, or the username. */
-export type User = { id: number; username: string; name: string; is_admin: boolean };
+export type User = { id: number; username: string; name: string; is_admin: boolean; kind: SignInKind };
 export type Clock = (() => Date) & { today?: () => string };
 
 const stamp = (at: Date) => at.toISOString().slice(0, 19) + '+00:00';
@@ -62,7 +62,7 @@ export async function verifyPassword(password: string, stored: string): Promise<
 // whether a username is real.
 const dummyHash = hashPassword(randomBytes(8).toString('hex'));
 
-type UserRow = { id: number; username: string; name: string; password_hash: string; is_admin: number };
+type UserRow = { id: number; username: string; name: string; password_hash: string; is_admin: number; kind: SignInKind };
 
 export async function checkLogin(db: Db, username: string, password: string): Promise<User | null> {
   const row = await db.get<UserRow>(`SELECT u.*, ${shownName('u')} AS name FROM users u WHERE u.username = ?`, [username.trim().toLowerCase()]);
@@ -71,7 +71,7 @@ export async function checkLogin(db: Db, username: string, password: string): Pr
     return null;
   }
   if (!(await verifyPassword(password, row.password_hash))) return null;
-  return { id: row.id, username: row.username, name: row.name, is_admin: Boolean(row.is_admin) };
+  return { id: row.id, username: row.username, name: row.name, is_admin: Boolean(row.is_admin), kind: row.kind };
 }
 
 // ---------- sessions ----------
@@ -82,6 +82,9 @@ const tokenHash = (token: string) => createHash('sha256').update(token, 'utf8').
 export async function createSession(db: Db, userId: number, from: { method?: string; ip?: string; userAgent?: string }, clock: Clock): Promise<string> {
   const token = randomBytes(32).toString('base64url');
   const now = clock();
+  // A kid or helper sign-in with an end date stops working the day after it.
+  const ends = await db.get<{ ends_on: string | null }>('SELECT ends_on FROM users WHERE id = ?', [userId]);
+  if (hasEnded(ends?.ends_on, now.toISOString().slice(0, 10))) throw new Problem(403, 'This sign-in has ended. Ask an adult in your household to turn it back on.');
   await db.run(
     'INSERT INTO sessions (token_hash, user_id, created_at, expires_at, last_seen_at, method, ip, user_agent) VALUES (?, ?, ?, ?, ?, ?, ?, ?)',
     [tokenHash(token), userId, stamp(now), stamp(new Date(now.getTime() + SESSION_DAYS * 86_400_000)), stamp(now),
@@ -105,14 +108,19 @@ export async function idleMinutesFor(db: Db, userId: number, fallback: number): 
 export async function userForToken(db: Db, token: string | undefined, clock: Clock, idleFallback: number, touch = true): Promise<User | null> {
   if (!token) return null;
   const hash = tokenHash(token);
-  const row = await db.get<{ id: number; username: string; name: string; is_admin: number; expires_at: string; created_at: string; last_seen_at: string | null }>(
-    `SELECT u.id, u.username, ${shownName('u')} AS name, u.is_admin, s.expires_at, s.created_at, s.last_seen_at
+  const row = await db.get<{ id: number; username: string; name: string; is_admin: number; kind: SignInKind; ends_on: string | null; expires_at: string; created_at: string; last_seen_at: string | null }>(
+    `SELECT u.id, u.username, ${shownName('u')} AS name, u.is_admin, u.kind, u.ends_on, s.expires_at, s.created_at, s.last_seen_at
      FROM sessions s JOIN users u ON u.id = s.user_id WHERE s.token_hash = ?`, [hash]);
   if (!row) return null;
   const now = clock().getTime();
   const lastSeen = new Date(row.last_seen_at ?? row.created_at).getTime();
   const idle = await idleMinutesFor(db, row.id, idleFallback);
   const expired = !(new Date(row.expires_at).getTime() >= now); // a date that can't be read counts as expired
+  // An end date that has passed signs a kid or helper out for good (until an adult moves the date).
+  if (hasEnded(row.ends_on, new Date(now).toISOString().slice(0, 10))) {
+    await db.run('DELETE FROM sessions WHERE token_hash = ?', [hash]);
+    return null;
+  }
   if (expired || (idle && !(now - lastSeen <= idle * 60_000))) {
     await db.run('DELETE FROM sessions WHERE token_hash = ?', [hash]);
     return null;
@@ -120,7 +128,7 @@ export async function userForToken(db: Db, token: string | undefined, clock: Clo
   if (touch && (row.last_seen_at === null || now - lastSeen > 30_000)) {
     await db.run('UPDATE sessions SET last_seen_at = ? WHERE token_hash = ?', [stamp(new Date(now)), hash]);
   }
-  return { id: row.id, username: row.username, name: row.name, is_admin: Boolean(row.is_admin) };
+  return { id: row.id, username: row.username, name: row.name, is_admin: Boolean(row.is_admin), kind: row.kind };
 }
 
 export async function deleteSession(db: Db, token: string | undefined): Promise<void> {
