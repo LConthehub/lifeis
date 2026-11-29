@@ -139,7 +139,7 @@ const compare = readFileSync(path.join(here, 'compare.md'), 'utf8');
 writeFileSync(path.join(out, 'compare.html'), page('Life Is next to other apps', `<nav><a href="./">Life Is</a></nav>\n${html(compare)}`));
 // The front page has a layout of its own: wider, with pictures of the demo and a way into it.
 // Its words are in docs/home.md; the layout and styles are here.
-const DEMO = 'https://demo.lifeis.living';
+const DEMO = 'https://lifeis.living/demo/';
 
 /** Reads docs/home.md: "## name" starts a part; "key: value" lines, "- " cards (split by " | ") with "  - " lines under them. */
 function readHome() {
@@ -384,7 +384,7 @@ volumes:
   <p><button type="button" class="copy" id="copy-compose" aria-label="Copy the setup file" hidden>Copy</button> <button type="button" id="download-compose">Download docker-compose.yml</button></p>
 </div>`;
 const STEPS = `<ol id="steps"><li>Save the file above as <code>docker-compose.yml</code> in your Life Is folder.</li><li>Open a terminal in that folder and run <code class="cmd" data-what="command">docker compose up -d</code>.</li><li>On this computer, open <a href="http://localhost:8020">http://localhost:8020</a> and make your account.</li></ol>`;
-const NOT_YET = RELEASED ? '' : `<p class="note"><strong>Not released yet.</strong> Life Is for your own computer comes out with the app. This page already makes the file you will use, so you can see what is involved; it will not start until then. Meanwhile, <a href="https://demo.lifeis.living">try the demo</a>.</p>`;
+const NOT_YET = RELEASED ? '' : `<p class="note"><strong>Not released yet.</strong> Life Is for your own computer comes out with the app. This page already makes the file you will use, so you can see what is involved; it will not start until then. Meanwhile, <a href="${DEMO}">try the demo</a>.</p>`;
 
 const docPage = (guide) => `<!doctype html>
 <html lang="en">
@@ -402,7 +402,7 @@ const docPage = (guide) => `<!doctype html>
 <header class="top">
   <a class="brand" href="../"><img src="../icon.png" alt=""> Life Is</a>
   <a href="./">Guides</a>
-  <a class="pill" href="https://demo.lifeis.living">Try the demo</a>
+  <a class="pill" href="${DEMO}">Try the demo</a>
 </header>
 <div class="bands" aria-hidden="true"></div>
 <div class="layout">
@@ -425,7 +425,7 @@ const docsOut = path.join(out, 'docs');
 mkdirSync(docsOut, { recursive: true });
 for (const guide of guides) writeFileSync(path.join(docsOut, `${guide.slug}.html`), docPage(guide));
 writeFileSync(path.join(docsOut, 'index.html'), docPage({ slug: 'index', title: 'Guides', blurb: 'How Life Is works, part by part.',
-  body: `<h1>Guides</h1>\n<p>How Life Is works, part by part. New here? Start with the first one, or <a href="https://demo.lifeis.living">try the demo</a> and come back when you have a question.</p>\n<div class="cards">\n${
+  body: `<h1>Guides</h1>\n<p>How Life Is works, part by part. New here? Start with the first one, or <a href="${DEMO}">try the demo</a> and come back when you have a question.</p>\n<div class="cards">\n${
     listed.map((g) => `  <a href="${g.slug}.html"><b>${safe(g.title)}</b><span>${safe(g.blurb)}</span></a>`).join('\n')}\n</div>` }));
 for (const [old, [slug, section]] of Object.entries(MOVED)) {
   const to = `${slug}.html#${section}`;

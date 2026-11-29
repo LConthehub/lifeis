@@ -17,7 +17,7 @@ if (!out || !existsSync(out)) {
 }
 
 const SITE = 'https://lifeis.living';
-const DEMO = 'https://demo.lifeis.living';
+const DEMO = 'https://lifeis.living/demo/';
 const site = readFileSync(path.join(root, 'docs', 'build-site.mjs'), 'utf8');
 // The guide order, the guides kept out of the menu, and whether the download is out, all as the website has them.
 const listOf = (name) => JSON.parse(new RegExp(`const ${name} = (\\[[^\\]]*\\])`).exec(site)[1].replace(/'/g, '"'));

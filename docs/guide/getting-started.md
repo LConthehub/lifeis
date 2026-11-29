@@ -6,7 +6,7 @@ blurb: Make your account, say what Life Is should look after, do the things wort
 
 Life Is runs **on your phone**, where the app keeps everything on the phone itself, or **on a computer you run at home**, which you open from any browser. Both hold the same things and look the same. Most people need no server: start on your phone, and move to a server later with a backup file.
 
-To see it first, try the [demo](https://demo.lifeis.living): a made-up household you can change freely. It resets every night.
+To see it first, try the [demo](https://lifeis.living/demo/): a made-up household you can change freely. It runs in your own browser, so what you type stays on your device, and Start over puts the sample back.
 
 ## What it costs
 

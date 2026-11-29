@@ -158,7 +158,7 @@ time in Settings; unchecking something only puts it out of sight.
 
 ## Run it yourself
 
-Try it first, no install: [the demo](https://demo.lifeis.living) (anyone can change things there, and it resets).
+Try it first, no install: [the demo](https://lifeis.living/demo/) (it runs in your own browser, and Start over puts the sample back).
 
 You need [Docker Desktop](https://www.docker.com/products/docker-desktop/) (Windows or Mac) or Docker (Linux,
 a Synology or other home server). The image runs on Intel and ARM computers. Save this as `docker-compose.yml`

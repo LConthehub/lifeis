@@ -91,7 +91,7 @@ step 2 soon: The Google Play link will be here when testing opens.
 
 ## demo
 button: Try the demo
-note: A made-up household, reset every night. No sign-up.
+note: A made-up household that runs in your own browser. What you type stays on your device. No sign-up.
 
 ## closing
 text: Most people need no server. Start on your phone, and move to a server later with a backup file. The app is on its way to the app stores. [Read the guides](docs/) to see how it all works.
