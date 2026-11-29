@@ -573,7 +573,8 @@ it('pets over the web: a profile, care that becomes upkeep, weights and a photo'
   expect((await admin.get('/api/search?q=rex&kind=pet')).json.map((r: { title: string }) => r.title)).toEqual(['Rex']);
 
   const other = await member(admin, 'partner');
-  expect([(await other.get('/api/things/pets')).json, (await other.get(`/api/things/pets/${id}`)).status, (await other.get(`/api/things/pets/${id}/photo`)).status]).toEqual([[], 404, 404]);
+  // Pets belong to the whole household, so another sign-in sees this one; only a person in charge removes it.
+  expect([(await other.get('/api/things/pets')).json.map((p: { name: string }) => p.name), (await other.get(`/api/things/pets/${id}`)).status, (await other.get(`/api/things/pets/${id}/photo`)).status]).toEqual([['Rex'], 200, 200]);
   expect((await admin.delete(`/api/things/pets/${id}`)).status).toBe(204);
   expect((await admin.get('/api/things/upkeep')).json).toEqual([]);
 });
@@ -730,10 +731,10 @@ it('upkeep: a chore chart for a week, and an allowance that can be marked paid',
   expect((await admin.post('/api/things/upkeep/allowance/paid', {})).status).toBe(422);
   expect((await admin.delete(`/api/things/upkeep/allowance/paid/${leo.id}`)).json).toEqual([]);
   expect((await admin.get('/api/things/upkeep/allowance?period=this_week')).json.people[0]).toMatchObject({ paid_through: null, owing_points: 3 });
-  // Another person's household is theirs alone.
+  // Children belong to the whole household, but what has been paid is each person's own record.
   const partner = await member(admin, 'partner');
-  expect((await partner.get('/api/things/upkeep/allowance')).json.people).toEqual([]);
-  expect((await partner.post('/api/things/upkeep/allowance/paid', { member_id: leo.id })).status).toBe(404);
+  expect((await partner.get('/api/things/upkeep/allowance')).json.people.map((p: { name: string; paid_through: string | null }) => [p.name, p.paid_through])).toEqual([['Leo', null]]);
+  expect((await partner.post('/api/things/upkeep/allowance/paid', { member_id: 99999 })).status).toBe(404);
 });
 
 it('what Life Is looks after is asked once, and sets up what fits', async () => {
@@ -801,7 +802,7 @@ it('the two-minute start is for a new household, saves each step, and clears onl
   // Another person is asked on their own, and a household that has begun gets the long checklist instead.
   const partner = await member(admin, 'partner');
   expect((await partner.get('/api/start')).json).toMatchObject({ first_run: 'guide', status: 'new' });
-  expect((await partner.get('/api/things/pets')).json).toEqual([]);
+  expect((await partner.get('/api/things/pets')).json.map((p: { name: string }) => p.name)).toEqual(['Biscuit']); // the household's pet
   expect((await partner.post('/api/start/skip', {})).json).toMatchObject({ status: 'skipped', card: null });
   const neighbor = await member(admin, 'neighbor');
   await neighbor.post('/api/kitchen/recipes', { title: 'Toast' });
@@ -1159,6 +1160,7 @@ it('a database from before things and projects is upgraded, with a copy saved fi
   for (const column of ['usual_store', 'usual_size_quantity', 'usual_size_unit']) await database.db.run(`ALTER TABLE ingredients DROP COLUMN ${column}`);
   await database.db.run('ALTER TABLE meal_plan DROP COLUMN eat_time');
   await database.db.run('ALTER TABLE grocery DROP COLUMN store');
+  await database.db.run('ALTER TABLE users DROP COLUMN in_charge');
   await database.db.run('PRAGMA user_version = 2');
   await stop();
 
@@ -1877,4 +1879,45 @@ it('Home lab over the web: who sees each link in the list, search, the Home card
   expect((await admin.put(`/api/home-services/${jellyId}`, { name: 'Jellyfin', address: 'http://192.168.1.20:8096', who: 'me' })).status).toBe(200);
   expect((await bob.get('/api/home')).json.cards).not.toContain('services');
   expect((await admin.delete(`/api/home-services/${routerId}`)).json.services.map((s: { name: string }) => s.name)).toEqual(['Jellyfin', 'Photos', 'Printer']);
+});
+
+it('household people over the web: two adults share a child and a pet, only a person in charge removes one, the last cannot step down, and a join is offered and made', async () => {
+  const admin = await owner();
+  const other = await member(admin, 'sam');
+  // The first sign-in is a person in charge; the second is not.
+  const start = (await admin.get('/api/household')).json;
+  expect(start.adults.map((a: { name: string; in_charge: boolean }) => [a.name, a.in_charge])).toEqual([['owner', true], ['sam', false]]);
+  expect([start.you_in_charge, (await other.get('/api/household')).json.you_in_charge]).toEqual([true, false]);
+  // A child and a pet are added by one adult and seen by the other, who renames them.
+  expect((await admin.post('/api/things/upkeep/members', { name: 'Hank' })).status).toBe(201);
+  const rex = (await admin.post('/api/things/pets', { name: 'Rex', species: 'dog' })).json;
+  expect((await other.get('/api/things/upkeep/members')).json.map((m: { name: string }) => m.name)).toEqual(['Hank']);
+  expect((await other.get('/api/things/pets')).json.map((p: { name: string }) => p.name)).toEqual(['Rex']);
+  const people = (await other.get('/api/household')).json.people;
+  expect(people.map((p: { name: string; kind: string; can_remove: boolean }) => [p.name, p.kind, p.can_remove])).toEqual([['Hank', 'person', false], ['Rex', 'pet', false]]);
+  expect((await other.put(`/api/household/people/${people[0].id}`, { kind: 'person', name: 'Henry' })).status).toBe(200);
+  expect((await other.put(`/api/household/people/${rex.id}`, { kind: 'pet', name: 'Rexy' })).json.map((p: { name: string }) => p.name)).toEqual(['Henry', 'Rexy']);
+  // Only a person in charge removes one.
+  expect((await other.delete(`/api/things/pets/${rex.id}`)).status).toBe(403);
+  expect((await other.delete(`/api/things/upkeep/members/${people[0].id}`)).status).toBe(403);
+  expect((await other.put('/api/household/in-charge/2', { in_charge: true })).status).toBe(403);
+  // The only person in charge cannot step down; with a second, either can.
+  const refused = await admin.put('/api/household/in-charge/1', { in_charge: false });
+  expect(refused.status).toBe(409);
+  expect(refused.json.detail).toContain('only person in charge');
+  expect((await admin.put('/api/household/in-charge/2', { in_charge: true })).json.map((a: { in_charge: boolean }) => a.in_charge)).toEqual([true, true]);
+  expect((await other.delete(`/api/things/pets/${rex.id}`)).status).toBe(204);
+  expect((await admin.put('/api/household/in-charge/1', { in_charge: false })).status).toBe(200);
+  expect((await other.put('/api/household/in-charge/2', { in_charge: false })).status).toBe(409);
+  // Two copies of the same child are offered to join, and joined when asked.
+  await database.db.run("INSERT INTO household_members (owner_id, name, created_at, shared) VALUES (2, 'henry', 'now', 1)");
+  const offers = (await admin.get('/api/household')).json.offers;
+  expect(offers).toHaveLength(1);
+  expect(offers[0].sentence).toBe('You and sam both have Henry. Join them into one?');
+  expect((await admin.post('/api/household/apart', { kind: 'person', keep: offers[0].keep, drop: offers[0].drop })).json.offers).toEqual([]);
+  expect((await other.get('/api/household')).json.offers).toHaveLength(1);
+  const joined = await other.post('/api/household/join', { kind: 'person', keep: offers[0].keep, drop: offers[0].drop });
+  expect(joined.json.offers).toEqual([]);
+  expect(joined.json.people.map((p: { name: string }) => p.name)).toEqual(['Henry']);
+  expect((await admin.post('/api/household/join', { kind: 'person', keep: offers[0].keep, drop: offers[0].drop })).status).toBe(404);
 });
