@@ -34,7 +34,7 @@ it('each action says what it does, what someone might say, and which part it bel
 it('adds to groceries and says how long the list is; asks what is for dinner', async () => {
   const me = actions(db, ana, clock);
   expect(await me.run('add-to-groceries', { item: 'eggs' }, 'POST')).toEqual({ say: 'Added eggs to your grocery list. It is the only thing on it.', open: '/groceries' });
-  expect((await me.run('add-to-groceries', { item: '2 litres milk' }, 'POST')).say).toMatch(/There are 2 things on it/);
+  expect((await me.run('add-to-groceries', { item: '2 litres milk' }, 'POST')).say).toMatch(/There are 2 items on it/);
   await expect(me.run('add-to-groceries', { item: '  ' }, 'POST')).rejects.toEqual(problem(400));
   expect((await me.run('whats-for-dinner', {}, 'GET')).say).toBe('Nothing is planned for today yet.');
   const soup = await kitchen(db, ana, clock).createRecipe({ title: 'Leek soup', ingredients_text: '3 leeks', steps_text: 'Simmer.', tags: [] });

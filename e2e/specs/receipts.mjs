@@ -186,7 +186,9 @@ await page.reload(); await wait(1500);
 await page.locator('[data-book-add]').click(); await wait(600);
 await dialog.getByLabel('Store for the book').fill('Costco');
 await dialog.getByLabel('Book starts').fill(today);
-await dialog.getByLabel('Book ends').fill(`${month}-28`);
+// Ends four weeks from today, so the book never ends before it starts late in a month.
+const ends = new Date(now.getFullYear(), now.getMonth(), now.getDate() + 28);
+await dialog.getByLabel('Book ends').fill(`${ends.getFullYear()}-${pad(ends.getMonth() + 1)}-${pad(ends.getDate())}`);
 await dialog.getByLabel("The book's savings").fill('Rice 1.50\nCoffee 5.00\nCereal 20%');
 check('the book form fits and its controls are tall enough', (await short('[data-book-form]')).length === 0 && !(await sideways()), JSON.stringify(await short('[data-book-form]')));
 await shoot('book-form');

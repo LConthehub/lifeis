@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 // @ts-expect-error: a page file written in plain JavaScript
 import { ZINE_LAYOUT, ZINE_PAGES, ZINE_SHEET, zinePanels } from '../../frontend/src/print/zineLayout.js';
@@ -48,10 +49,20 @@ describe('the pocket zine layout (one sheet, folded into eighths, cut once)', ()
     expect(onSheet).toEqual(['pets', 'wifi', 'contacts', 'emergencies', 'quirks', 'services', 'back', 'cover']);
   });
 
-  it('fits a letter sheet held sideways, inside a quarter inch margin', () => {
-    expect(ZINE_SHEET.width + 0.5).toBe(11);
-    expect(ZINE_SHEET.height + 0.5).toBe(8.5);
+  it('fills a letter sheet held sideways, edge to edge: no page margin, panels 2 3/4 by 4 1/4 inches', () => {
+    expect(ZINE_SHEET.width).toBe(11);
+    expect(ZINE_SHEET.height).toBe(8.5);
+    expect(ZINE_SHEET.columns).toBe(4);
+    expect(ZINE_SHEET.rows).toBe(2);
+    expect(ZINE_SHEET.panelWidth).toBe(2.75);
+    expect(ZINE_SHEET.panelHeight).toBe(4.25);
     expect(ZINE_SHEET.panelWidth * ZINE_SHEET.columns).toBe(ZINE_SHEET.width);
     expect(ZINE_SHEET.panelHeight * ZINE_SHEET.rows).toBe(ZINE_SHEET.height);
+  });
+
+  it('keeps the words 0.3 inch in from every edge of a panel, and turns the sheet a quarter turn on a portrait page', () => {
+    const css = readFileSync(new URL('../../frontend/src/index.css', import.meta.url), 'utf8');
+    expect(css).toMatch(/\.zine-panel \{[^}]*width: 2\.75in;[^}]*height: 4\.25in;[^}]*padding: 0\.3in 0\.3in 0\.28in;/);
+    expect(css).toMatch(/\.zine-grid \{[^}]*width: 11in;[^}]*height: 8\.5in;[^}]*transform: translateX\(8\.5in\) rotate\(90deg\);/);
   });
 });
