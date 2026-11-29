@@ -39,6 +39,11 @@ h1, h2, .font-display { font-family: theme('fontFamily.display'); font-variation
    out. The display face keeps its own weights. Form fields take the page's weight instead of the browser's. */
 body { font-weight: 600; }
 input, button, select, textarea { font-weight: inherit; }
+/* Date and time boxes: iPhone Safari gives them a fixed width of their own, so they spilled out of their column and
+   overlapped the box beside them. Without the browser's own look they take the column's width like the other boxes
+   (tapping still opens the phone's date picker), keep their height when empty, and line their words up on the left. */
+input:is([type=date], [type=time], [type=datetime-local], [type=month]) { -webkit-appearance: none; appearance: none; min-width: 0; max-width: 100%; min-height: 44px; text-align: left; }
+input:is([type=date], [type=time], [type=datetime-local], [type=month])::-webkit-date-and-time-value { text-align: left; }
 :where(.font-normal):not(.font-display, h1, h2) { font-weight: 600; }
 :where(.font-medium):not(.font-display, h1, h2) { font-weight: 700; }
 :where(.font-semibold):not(.font-display, h1, h2) { font-weight: 750; }
