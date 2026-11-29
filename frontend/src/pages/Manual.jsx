@@ -42,7 +42,7 @@ export default function ManualPage() {
     let live = true;
     if (!wifi) { setWifiPicture(null); return undefined; }
     // Drawn here, on this device: the network and password go to no code-making website.
-    import('qrcode').then(({ default: QRCode }) => QRCode.toDataURL(wifiCode(wifi), { errorCorrectionLevel: 'M', margin: 1, width: 480 })).then((url) => { if (live) setWifiPicture(url); }).catch(() => {});
+    import('../qr.js').then(({ qrPicture }) => qrPicture(wifiCode(wifi), 480)).then((url) => { if (live) setWifiPicture(url); }).catch(() => {});
     return () => { live = false; };
   }, [wifi]);
   if (manual === null) return null;

@@ -139,9 +139,9 @@ export function StickersPage() {
       const boxes = boxesOnly ? new Set((await axios.get('/api/things/packing').catch(() => ({ data: { boxes: [] } }))).data.boxes.filter((b) => b.state !== 'unpacked').map((b) => b.id)) : null;
       setChosen(boxes ? data.filter((s) => boxes.has(s.id)).map((s) => s.id) : only ? data.filter((s) => String(s.id) === only).map((s) => s.id) : data.map((s) => s.id));
       // The drawing is done here, in the browser: nothing about your places goes to a code-making website.
-      const { default: QRCode } = await import('qrcode');
+      const { qrPicture } = await import('../qr.js');
       const made = {};
-      for (const s of data) made[s.id] = await QRCode.toDataURL(stickerAddress(s.code), { errorCorrectionLevel: 'M', margin: 1, width: 480 });
+      for (const s of data) made[s.id] = await qrPicture(stickerAddress(s.code), 480);
       setPictures(made);
     }).catch(() => setStickers([]));
   }, [only]);

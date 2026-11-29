@@ -35,9 +35,9 @@ export function ThingStickersPage() {
       }
       setStickers(made);
       // Drawn here, in the browser: nothing about your things goes to a code-making website.
-      const { default: QRCode } = await import('qrcode');
+      const { qrPicture } = await import('../qr.js');
       const drawn = {};
-      for (const s of made) drawn[s.code] = await QRCode.toDataURL(thingStickerAddress(s.code), { errorCorrectionLevel: 'M', margin: 1, width: 360 });
+      for (const s of made) drawn[s.code] = await qrPicture(thingStickerAddress(s.code), 360);
       setPictures(drawn);
     })().catch(() => setStickers([]));
   }, [ids, place, blank]);
