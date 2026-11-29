@@ -192,7 +192,7 @@ check('Escape closes it', (await d3.count()) === 0);
 await third.reload(); await wait(third, 1500);
 check('it does not come back on its own', (await d3.count()) === 0);
 const finish = third.getByRole('region', { name: 'Finish setting up' });
-check('the front page offers to finish setting up, and what they did is kept', await finish.isVisible() && (await api(third, 'GET', '/api/things/upkeep/members')).json.map((m) => m.name).join() === 'Zed');
+check('the front page offers to finish setting up, and what they did is kept', await finish.isVisible() && (await api(third, 'GET', '/api/things/upkeep/members')).json.map((m) => m.name).includes('Zed'));  // children are shared by the household, so the first family's children show too
 await finish.getByRole('button', { name: 'Pick up where you left off' }).click(); await wait(third, 1000);
 check('it reopens at the step they left', /Step 2 of 4/.test(flat(await d3.innerText())) && await d3.getByLabel('Meals and groceries').isVisible());
 await d3.getByRole('button', { name: 'Back' }).click(); await wait(third, 400);
