@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import axios from 'axios';
 import { buttonClass, cardClass, errorMessage, inputClass, quietButtonClass } from './ui';
+import { KindsOfSignIn } from './KindsOfSignIn';
 
 const touch = 'min-h-[44px]';
 
@@ -106,6 +107,8 @@ export function HouseholdPeople() {
         </form>
         {!mayRemove && <p className="text-xs text-gray-500 dark:text-life-300">Only a person in charge can remove someone.</p>}
       </div>
+
+      <KindsOfSignIn home={home} reload={load} />
 
       {said && <p className="text-sm text-gray-700 dark:text-life-100" role="status">{said}</p>}
       {error && <p className="text-sm text-red-600" role="alert">{error}</p>}

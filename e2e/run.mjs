@@ -37,6 +37,7 @@ const SUITE = [
   { specs: ['household'] },
   // Its own data folder, so the walk-through can add the copies an older Life Is with separate sign-ins would have left.
   { specs: ['household-people'], env: { DATA_DIR: path.join(tmpdir(), 'lifeis-e2e-household-people') } },
+  { specs: ['kinds-of-signin'] },
   { specs: ['family'] },
   { specs: ['start'] },
   { specs: ['easing-in'] },

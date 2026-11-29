@@ -155,8 +155,10 @@ function Look() {
 /** A setting that already says what it is (the outside services each carry their own heading). */
 const Plain = ({ children }) => <div className={`${cardClass} space-y-6 [&>div]:py-0 [&_h3]:font-semibold [&_h3]:text-life-800 dark:[&_h3]:text-life-50`}>{children}</div>;
 
+// A kid or a helper reaches only their own sign-in and look; the rest is for adults (the server holds the line, see server/src/kinds.ts).
+const OWN_ONLY = ['your-name', 'look', 'idle', 'password', 'sign-out'];
 const visibleGroups = (user) => GROUPS
-  .map((g) => ({ ...g, sections: g.sections.filter((s) => !s.when || s.when(user)) }))
+  .map((g) => ({ ...g, sections: g.sections.filter((s) => (!s.when || s.when(user)) && (!user?.kind || user.kind === 'adult' || OWN_ONLY.includes(s.id))) }))
   .filter((g) => g.sections.length);
 
 export default function Settings({ user, onLogout, onLifeChanged }) {
