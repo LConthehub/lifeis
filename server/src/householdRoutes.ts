@@ -3,8 +3,9 @@
  * share, and the offer to join two copies of the same child or pet. What they do is core/'s household.ts; this only reads
  * what was sent and passes it on. Adding and removing a child is /api/things/upkeep/members, and a pet /api/things/pets.
  */
-import { household, pets, upkeep, type Db } from '../../core/src/index.ts';
+import { household, pets, signins, upkeep, type Db } from '../../core/src/index.ts';
 import { Refusal, read, type Context, type Route } from './http.ts';
+import { HELPER_PARTS } from './kinds.ts';
 
 const ID = '([0-9]{1,15})';
 const at = (path: string) => new RegExp(`^/api/${path.replaceAll(':id', ID)}$`);
@@ -27,7 +28,11 @@ export function householdRoutes(db: Db): Route[] {
     ['GET', at('household'), async (c) => {
       const h = mine(c);
       const adults = await h.adults();
-      return { json: { adults, you_in_charge: adults.some((a) => a.you && a.in_charge), people: await h.people(), offers: await h.joinOffers() } };
+      const people = await h.people();
+      const made = await signins(db, c.user.id, c.clock).list();
+      // The children a kid sign-in can be made for: in the household, and without one yet.
+      const free = people.filter((p) => p.kind === 'person' && !made.some((s) => s.child_id === p.id)).map((p) => ({ id: p.id, name: p.name }));
+      return { json: { adults, you_in_charge: adults.some((a) => a.you && a.in_charge), people, offers: await h.joinOffers(), signins: made, children_free: free, helper_parts: HELPER_PARTS } };
     }],
     ['PUT', at('household/in-charge/:id'), async (c) => ({ json: await mine(c).setInCharge(c.id, read.yesNo(c.body, 'in_charge')) })],
     // A child or pet is renamed by any adult.

@@ -1,0 +1,154 @@
+/**
+ * Kinds of sign-in: Adult, Kid and Helper.
+ *
+ * Every sign-in made before this is an Adult. An adult can make a Kid sign-in, tied to a child who is already in the
+ * household (a shared `household_members` row). A person in charge can make a Helper sign-in. Either may have an end
+ * date: the day after it, the sign-in no longer works. Nobody changes the kind of a sign-in, their own or anyone's:
+ * a sign-in is made as one kind and stays that kind.
+ *
+ * What each kind may reach is decided in one place on the server (server/src/kinds.ts). This file keeps who is what,
+ * the end date, and the parts an adult has shared with a helper.
+ */
+import { atomic, type Db, type Queries } from './db.ts';
+import { NAME_SETTING, shown } from './displayName.ts';
+import { isInCharge } from './household.ts';
+import { Problem } from './problem.ts';
+import { clean, dayOrNull, stamp, type Clock } from './small.ts';
+
+export type SignInKind = 'adult' | 'kid' | 'helper';
+
+export type SignIn = {
+  id: number; username: string; name: string; kind: Exclude<SignInKind, 'adult'>;
+  /** The child a kid sign-in is for. */
+  child_id: number | null; child: string | null;
+  /** The last day the sign-in works, or null for no end. */
+  ends_on: string | null; ended: boolean;
+  /** For a helper: the parts an adult shared with them. */
+  parts: string[];
+  made_by: string | null;
+};
+
+/** The day after `ends_on` is the first day it no longer works. */
+export const hasEnded = (endsOn: string | null | undefined, today: string): boolean => Boolean(endsOn) && today > endsOn!;
+
+type Row = { id: number; kind: SignInKind; member_id: number | null; ends_on: string | null };
+
+export async function kindOf(db: Queries, user: number): Promise<Row | undefined> {
+  return db.get<Row>('SELECT id, kind, member_id, ends_on FROM users WHERE id = ?', [user]);
+}
+
+export type NewSignIn = {
+  kind: Exclude<SignInKind, 'adult'>;
+  username: string;
+  /** The password, already scrambled by the server. */
+  hash: string;
+  /** The name shown. A kid's is the child's. */
+  name?: string | null;
+  /** For a kid: the child (a shared household member). */
+  child?: number | null;
+  ends_on?: string | null;
+};
+
+export function signins(db: Db, viewer: number, clock: Clock) {
+  const now = () => stamp(clock());
+
+  /** The viewer must be an adult sign-in that still works: a kid or a helper never makes or changes sign-ins. */
+  async function mustBeAdult(q: Queries): Promise<void> {
+    const me = await kindOf(q, viewer);
+    if (!me || me.kind !== 'adult') throw new Problem(403, 'Only an adult can do that.');
+  }
+
+  /** Who may make or change this kind: any adult for a kid, a person in charge for a helper. */
+  async function mayHandle(q: Queries, kind: SignInKind): Promise<void> {
+    await mustBeAdult(q);
+    if (kind === 'helper') {
+      if (!(await isInCharge(q, viewer)) && await q.get('SELECT 1 AS one FROM users WHERE in_charge = 1')) throw new Problem(403, 'Only a person in charge can make or change a helper sign-in. Ask one of them.');
+    } else if (kind === 'adult') throw new Problem(403, "A sign-in's kind can't be changed. Make a new sign-in instead.");
+  }
+
+  async function parts(helper: number, q: Queries = db): Promise<string[]> {
+    return (await q.all<{ part: string }>('SELECT part FROM helper_shares WHERE helper_id = ? ORDER BY part', [helper])).map((r) => r.part);
+  }
+
+  return {
+    /** The kid and helper sign-ins, with who each is for, when each ends and what a helper was shared. */
+    async list(): Promise<SignIn[]> {
+      const today = clock.today?.() ?? now().slice(0, 10);
+      const rows = await db.all<{ id: number; username: string; name: string; kind: SignInKind; member_id: number | null; child: string | null; ends_on: string | null; made_by: string | null }>(
+        `SELECT u.id, u.username, ${shown('u')} AS name, u.kind, u.member_id, m.name AS child, u.ends_on, ${shown('b')} AS made_by
+         FROM users u LEFT JOIN household_members m ON m.id = u.member_id LEFT JOIN users b ON b.id = u.made_by WHERE u.kind != 'adult' ORDER BY u.id`);
+      const out: SignIn[] = [];
+      for (const r of rows) {
+        out.push({ id: r.id, username: r.username, name: r.name, kind: r.kind as SignIn['kind'], child_id: r.member_id, child: r.child, ends_on: r.ends_on,
+          ended: hasEnded(r.ends_on, today), parts: r.kind === 'helper' ? await parts(r.id) : [], made_by: r.made_by });
+      }
+      return out;
+    },
+
+    /** Makes a kid or helper sign-in. The kind is set here and never changed afterward. */
+    async add(input: NewSignIn): Promise<number> {
+      return atomic(db, async (tx) => {
+        await mayHandle(tx, input.kind);
+        const username = input.username;
+        if (await tx.get('SELECT 1 AS taken FROM users WHERE username = ?', [username])) throw new Problem(409, 'That username is taken');
+        let childId: number | null = null;
+        let shownName = clean(input.name ?? null, 40);
+        if (input.kind === 'kid') {
+          if (input.child === null || input.child === undefined) throw new Problem(400, 'Say which child this sign-in is for.');
+          const child = await tx.get<{ id: number; name: string }>(
+            'SELECT id, name FROM household_members WHERE id = ? AND shared = 1 AND id NOT IN (SELECT member_id FROM care_people)', [input.child]);
+          if (!child) throw new Problem(404, "That child isn't in the household.");
+          if (await tx.get('SELECT 1 AS one FROM users WHERE member_id = ?', [child.id])) throw new Problem(409, `${child.name} already has a sign-in.`);
+          childId = child.id;
+          shownName = child.name;
+        } else if (input.child !== null && input.child !== undefined) throw new Problem(400, 'A helper is not tied to a child.');
+        if (!shownName && input.kind === 'helper') throw new Problem(400, "Say the helper's name.");
+        const endsOn = dayOrNull(input.ends_on ?? null);
+        const made = await tx.run(
+          'INSERT INTO users (username, password_hash, is_admin, in_charge, kind, member_id, ends_on, made_by, created_at) VALUES (?, ?, 0, 0, ?, ?, ?, ?, ?)',
+          [username, input.hash, input.kind, childId, endsOn, viewer, now()]);
+        if (shownName) await tx.run('INSERT INTO user_settings (user_id, key, value) VALUES (?, ?, ?)', [made.lastId, NAME_SETTING, shownName]);
+        return made.lastId;
+      });
+    },
+
+    /**
+     * Sets the last day a kid or helper sign-in works, or clears it. Setting a day that has passed ends it now, and
+     * signs it out. An adult's sign-in has no end, and nobody changes their own.
+     */
+    async setEnd(id: number, endsOn: string | null): Promise<void> {
+      await atomic(db, async (tx) => {
+        const target = await kindOf(tx, id);
+        if (!target || target.kind === 'adult') throw new Problem(404, "That isn't a kid or helper sign-in.");
+        if (id === viewer) throw new Problem(403, "You can't change your own sign-in.");
+        await mayHandle(tx, target.kind);
+        const day = dayOrNull(endsOn);
+        await tx.run('UPDATE users SET ends_on = ? WHERE id = ?', [day, id]);
+        if (day && day < (clock.today?.() ?? now().slice(0, 10))) await tx.run('DELETE FROM sessions WHERE user_id = ?', [id]);
+      });
+    },
+
+    /** The parts an adult shares with this helper: replaces what was shared. Parts are checked by the caller. */
+    async shareParts(helper: number, wanted: string[]): Promise<string[]> {
+      await atomic(db, async (tx) => {
+        const target = await kindOf(tx, helper);
+        if (!target || target.kind !== 'helper') throw new Problem(404, "That isn't a helper sign-in.");
+        await mustBeAdult(tx);
+        const keep = [...new Set(wanted)];
+        for (const had of await parts(helper, tx)) if (!keep.includes(had)) await tx.run('DELETE FROM helper_shares WHERE helper_id = ? AND part = ?', [helper, had]);
+        for (const part of keep) await tx.run('INSERT OR IGNORE INTO helper_shares (helper_id, part, shared_by, created_at) VALUES (?, ?, ?, ?)', [helper, part, viewer, now()]);
+      });
+      return parts(helper);
+    },
+  };
+}
+
+/** What the server asks on every request from a helper: the parts an adult shared with them. */
+export async function sharedWith(db: Db, helper: number): Promise<string[]> {
+  return (await db.all<{ part: string }>('SELECT part FROM helper_shares WHERE helper_id = ?', [helper])).map((r) => r.part);
+}
+
+/** Whether a kid's sign-in is tied to this child (the child's removal is refused while it is). */
+export async function childHasSignIn(db: Db, member: number): Promise<boolean> {
+  return Boolean(await db.get('SELECT 1 AS one FROM users WHERE member_id = ?', [member]));
+}

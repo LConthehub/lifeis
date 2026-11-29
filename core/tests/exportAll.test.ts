@@ -22,6 +22,7 @@ import { splits } from '../src/splits.ts';
 import { projects } from '../src/projects.ts';
 import { tags as tagsOf } from '../src/tags.ts';
 import { upkeep } from '../src/upkeep.ts';
+import { signins } from '../src/signins.ts';
 import { memoryDb } from './memoryDb.ts';
 
 let db: Db;
@@ -491,6 +492,27 @@ it('an older download without the newer files still comes in, those parts simply
   // The shops named on the prices still make the start of the stores list.
   expect((await db.get<{ n: number }>('SELECT COUNT(*) AS n FROM stores WHERE owner_id = ?', [bob]))!.n).toBe(2);
   expect((await db.get<{ n: number }>('SELECT COUNT(*) AS n FROM project_items l JOIN projects p ON p.id = l.project_id WHERE p.owner_id = ?', [bob]))!.n).toBe(0);
+});
+
+it('the kid and helper sign-ins are in the download with no password, and a download from before them still comes in', async () => {
+  await fill(ana);
+  const child = (await upkeep(db, ana, clock).addMember('Charlie')).find((m) => m.name === 'Charlie')!;
+  const made = signins(db, ana, clock);
+  await made.add({ kind: 'kid', username: 'charlie', hash: 'SECRET-HASH-1', child: child.id });
+  const helper = await made.add({ kind: 'helper', username: 'loretta', hash: 'SECRET-HASH-2', name: 'Loretta', ends_on: '2046-04-01' });
+  await made.shareParts(helper, ['kitchen/grocery']);
+  const { files } = await splitDownload((await exportEverything(db, ana, clock)).bytes);
+  const text = files['sign-ins.csv']!;
+  expect(text).toContain('charlie,Kid,Charlie');
+  expect(text).toContain('loretta,Helper,,2046-04-01,kitchen/grocery,ana');
+  expect(Object.values(files).join('\n')).not.toContain('SECRET-HASH');
+  expect(files['README.txt']).toContain('sign-ins.csv');
+  expect((await lookAtDownload(db, bob, files, clock)).kinds.find((k) => k.key === 'signins')).toMatchObject({ importable: false, found: 2 });
+  // A download made before kinds of sign-in has no such file, and still comes in whole.
+  delete files['sign-ins.csv'];
+  const done = await bringInDownload(db, bob, files, KINDS.filter((k) => k.importable).map((k) => k.key), clock);
+  for (const kind of done.kinds) expect(kind.ok, `${kind.key}: ${kind.problem}`).toBe(true);
+  expect(await db.get("SELECT 1 AS n FROM users WHERE id = ? AND kind != 'adult'", [bob])).toBeUndefined();
 });
 
 it('twins that cannot be told apart are tagged one for one, and a tag on something that is not here comes in as the tag alone', async () => {

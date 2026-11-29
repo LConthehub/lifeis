@@ -2419,6 +2419,25 @@ export const MIGRATIONS: Migration[] = [
       `UPDATE users SET in_charge = 1 WHERE is_admin = 1`,
     ],
   },
+  {
+    number: 88,
+    name: 'kinds of sign-in: adult, kid and helper, with an end date, and what a helper is shared',
+    statements: [
+      // Every sign-in so far is an adult. A kid sign-in is tied to a child (household_members.id); a helper may have an end date.
+      `ALTER TABLE users ADD COLUMN kind TEXT NOT NULL DEFAULT 'adult'`,
+      `ALTER TABLE users ADD COLUMN member_id INTEGER`,
+      `ALTER TABLE users ADD COLUMN ends_on TEXT`,
+      `ALTER TABLE users ADD COLUMN made_by INTEGER`,
+      `CREATE TABLE helper_shares (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        helper_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+        part TEXT NOT NULL,
+        shared_by INTEGER,
+        created_at TEXT NOT NULL,
+        UNIQUE (helper_id, part)
+      )`,
+    ],
+  },
 ];
 
 export const LATEST =MIGRATIONS[MIGRATIONS.length - 1]!.number;

@@ -930,6 +930,8 @@ export function upkeep(db: Db, viewer: number, clock: Clock = () => new Date()) 
       // Someone in Caring for is taken out there (care.ts), not from the household's chores.
       if (await db.get('SELECT 1 AS one FROM care_people WHERE member_id = ? AND owner_id = ?', [id, viewer])) return this.members();
       await mustBeInCharge(db, viewer);
+      const kid = await db.get<{ name: string }>('SELECT m.name FROM household_members m JOIN users u ON u.member_id = m.id WHERE m.id = ?', [id]);
+      if (kid) throw new Problem(409, `${kid.name} has a sign-in. A person can't be removed while their sign-in is in the household.`);
       await db.run('DELETE FROM household_members WHERE id = ? AND shared = 1', [id]);
       const paid = await paidRecords();
       if (paid[String(id)]) { delete paid[String(id)]; await savePaid(paid); }

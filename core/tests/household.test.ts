@@ -185,7 +185,7 @@ it('an older copy of Life Is upgrades: children and pets become the household\'s
   const mom = await care(db, ana, clock).create({ name: 'Mom' });
   await kids(ana).addMember('Hank');
   await pets(db, bob, clock).create({ name: 'Rex' });
-  for (const sql of ['ALTER TABLE household_members DROP COLUMN shared', 'ALTER TABLE pets DROP COLUMN shared', 'ALTER TABLE users DROP COLUMN in_charge', 'PRAGMA user_version = 86']) await db.run(sql);
+  for (const sql of ['DROP TABLE helper_shares', 'ALTER TABLE users DROP COLUMN kind', 'ALTER TABLE users DROP COLUMN member_id', 'ALTER TABLE users DROP COLUMN ends_on', 'ALTER TABLE users DROP COLUMN made_by', 'ALTER TABLE household_members DROP COLUMN shared', 'ALTER TABLE pets DROP COLUMN shared', 'ALTER TABLE users DROP COLUMN in_charge', 'PRAGMA user_version = 86']) await db.run(sql);
   expect(mom.name).toBe('Mom');
   expect(await migrate(db)).toBe(LATEST);
   expect((await db.all<{ name: string; shared: number }>('SELECT name, shared FROM household_members ORDER BY name')).map((m) => [m.name, m.shared])).toEqual([['Hank', 1], ['Mom', 0]]);

@@ -9,8 +9,9 @@ import type { IncomingMessage, ServerResponse } from 'node:http';
 import { BlockList, isIP } from 'node:net';
 import { busyFor, busyHtml, manualFor, manualHtml } from '../../core/src/index.ts';
 import type { PushSender } from '../../core/src/index.ts';
-import { atomic, feedFor, kitchen, Problem, shownName, type Db, type Sealer } from '../../core/src/index.ts';
+import { atomic, feedFor, kitchen, Problem, sharedWith, shownName, signins, type Db, type Sealer } from '../../core/src/index.ts';
 import * as auth from './auth.ts';
+import { HELPER_PARTS, refusal } from './kinds.ts';
 import { sealerFromEnvironment, secondStepOn } from './secondStep.ts';
 import { securityRoutes } from './securityRoutes.ts';
 import { keyRoutes, voiceRoutes } from './keyRoutes.ts';
@@ -271,6 +272,31 @@ export function createApp(options: Options) {
       return { status: 201, json: { id, username, name: username, is_admin: false } };
     }],
 
+    // A kid or helper sign-in, made by an adult (the kind is set here and never changed: nobody changes their own, or anyone's).
+    // Made here, not with the household's other addresses, because the password is scrambled with Node's own tools.
+    ['POST', /^\/api\/household\/signins$/, async (c) => {
+      const kind = read.text(c.body, 'kind');
+      if (kind !== 'kid' && kind !== 'helper') throw new Refusal(400, 'Say whether this sign-in is for a kid or a helper');
+      const username = read.text(c.body, 'username').trim().toLowerCase();
+      const password = read.text(c.body, 'password');
+      checkNew(username, password);
+      const mine = signins(db, c.user.id, c.clock);
+      const id = await mine.add({ kind, username, hash: await auth.hashPassword(password), name: read.maybeText(c.body, 'name'), child: read.maybeWhole(c.body, 'child'), ends_on: read.maybeText(c.body, 'ends_on') });
+      return { status: 201, json: { id, signins: await mine.list() } };
+    }],
+    // The last day a kid or helper sign-in works, and what is shared with a helper.
+    ['PUT', /^\/api\/household\/signins\/(\d{1,15})$/, async (c) => {
+      if (Object.hasOwn(c.body, 'kind')) throw new Refusal(400, "A sign-in's kind can't be changed. Make a new sign-in instead.");
+      const mine = signins(db, c.user.id, c.clock);
+      if (Object.hasOwn(c.body, 'ends_on')) await mine.setEnd(c.id, read.maybeText(c.body, 'ends_on'));
+      if (Object.hasOwn(c.body, 'parts')) {
+        const parts = read.texts(c.body, 'parts');
+        if (parts.some((part) => !HELPER_PARTS.includes(part))) throw new Refusal(400, "That can't be shared with a helper");
+        await mine.shareParts(c.id, parts);
+      }
+      return { json: { signins: await mine.list() } };
+    }],
+
     ...security.routes,
 
     // Personal keys for a voice shortcut, and the few addresses a key opens (keyRoutes.ts).
@@ -328,6 +354,7 @@ export function createApp(options: Options) {
       if (path === '/api/auth/change-password') throw new Refusal(403, "The demo's password can't be changed: everyone shares it");
       if (path === '/api/auth/setup' || path === '/api/users') throw new Refusal(403, "People can't be added to the demo");
       if (path === '/api/account/name') throw new Refusal(403, "The demo's name can't be changed: everyone shares it");
+      if (path.startsWith('/api/household/signins')) throw new Refusal(403, "Sign-ins for kids and helpers can't be made in the demo: everyone shares its account");
       if (path === '/api/busy/link') throw new Refusal(403, "The demo's busy times can't be shared by a link. In your own Life Is they can.");
       if (path === '/api/manual/share') throw new Refusal(403, "The demo's manual can't be shared by a link. In your own Life Is it can.");
       // Two-step sign-in and passkeys would let one visitor lock the others out of the shared account.
@@ -348,19 +375,24 @@ export function createApp(options: Options) {
       // Only for an address that is real, so a typo is not counted as a wrong key.
       if (!routes.some(([m, pattern]) => m === method && pattern.test(path))) throw new Refusal(404, 'Not found');
       key = await useKey(db, bearer(req.headers.authorization), visitorIp(req, proxies), clock);
-      const owner = await db.get<{ id: number; username: string; name: string; is_admin: number }>(
-        `SELECT u.id, u.username, ${shownName('u')} AS name, u.is_admin FROM users u WHERE u.id = ?`, [key.owner]);
+      const owner = await db.get<{ id: number; username: string; name: string; is_admin: number; kind: auth.User['kind'] }>(
+        `SELECT u.id, u.username, ${shownName('u')} AS name, u.is_admin, u.kind FROM users u WHERE u.id = ?`, [key.owner]);
       if (!owner) throw new Refusal(401, REFUSED);
       user = { ...owner, is_admin: Boolean(owner.is_admin) };
     } else if (!PUBLIC_PATHS.has(path)) {
       user = await auth.userForToken(db, token, clock, idleDefault, req.headers['x-background'] !== '1');
       if (!user) throw new Refusal(401, 'You are signed out. Sign in again.');
     }
+    // What a kid or a helper may reach is decided in one place (kinds.ts), before any address is looked at.
+    if (user && user.kind !== 'adult') {
+      const said = refusal(user.kind, method, path, user.kind === 'helper' ? await sharedWith(db, user.id) : []);
+      if (said) throw new Refusal(403, said);
+    }
     const here = routes.filter(([, pattern]) => pattern.test(path));
     if (here.length === 0) throw new Refusal(404, 'Not found');
     const route = here.find(([m]) => m === method);
     if (!route) throw new Refusal(405, 'Method not allowed');
-    const signedIn = user ?? { id: 0, username: '', name: '', is_admin: false };
+    const signedIn = user ?? { id: 0, username: '', name: '', is_admin: false, kind: 'adult' as const };
     const theirClock = clockFor(req);
     return route[2]({
       path, userAgent: String(req.headers['user-agent'] ?? '') || undefined, query: url.searchParams, id: Number(route[1].exec(path)![1] ?? 0), body: SAFE_METHODS.has(method) ? {} : await readBody(req, /^\/api\/things\/items\/\d+\/documents$/.test(path) ? MAX_PAPER_BODY_BYTES : undefined),
@@ -371,7 +403,7 @@ export function createApp(options: Options) {
 
   const connectorAddresses = connectorPublic(db, { clock, demo: Boolean(options.demo) });
 
-  return async function handle(req: IncomingMessage, res: ServerResponse): Promise<void> {
+  async function handle(req: IncomingMessage, res: ServerResponse): Promise<void> {
     let url: URL;
     try {
       url = new URL(req.url ?? '/', 'http://lifeis');
@@ -458,5 +490,8 @@ export function createApp(options: Options) {
     res.end(req.method === 'HEAD' ? undefined : body);
     // Whatever of the request wasn't read (a refused upload, say) is dropped, so the connection can be reused.
     if (!req.readableEnded) req.resume();
-  };
+  }
+
+  // The route table is handed out so a test can walk every address (see kinds.ts and the kinds test).
+  return Object.assign(handle, { routes });
 }
