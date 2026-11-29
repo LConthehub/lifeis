@@ -207,7 +207,9 @@ export async function fillHousehold(db: Db, me: number, todayIs: string, lockedH
 
   // ---- planning ----
   const cal = calendar(db, me, clock);
-  await cal.createEvent({ title: 'Dentist appointment', day: day(1), time: '15:30', note: 'Hank. Bring the form we keep forgetting.' });
+  // Tomorrow, but when tomorrow starts a new week (Monday) use today, so the week the calendar opens on always shows it.
+  const dentistDay = new Date(`${day(1)}T00:00:00Z`).getUTCDay() === 1 ? day(0) : day(1);
+  await cal.createEvent({ title: 'Dentist appointment', day: dentistDay, time: '15:30', note: 'Hank. Bring the form we keep forgetting.' });
   await cal.createEvent({ title: "Mom's birthday", day: `1958-${day(9).slice(5)}`, yearly: true });
   await cal.createEvent({ title: 'School concert', day: day(11), time: '18:00', note: 'Loretta plays second flute. Get there early for seats.' });
   // ---- an outdoor trip, the one that fits the season: deer in the cold months, spot in the fall, the beach the rest of the year ----
