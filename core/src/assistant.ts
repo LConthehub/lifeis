@@ -143,6 +143,14 @@ export function assistant(db: Db, owner: number, clock: Clock = () => new Date()
     if (!tools?.sealer) throw new Problem(400, "A key can't be kept safely here yet. Use a model that needs no key, such as one on your own network.");
     return tools.sealer;
   };
+  /**
+   * How steady the answer should be. Claude's own address (api.anthropic.com, which speaks this same language)
+   * turns away a temperature below 1 on its current models and wants a length, so a Claude model gets a length
+   * instead. Every other model gets the temperature, as before.
+   */
+  const tuned = (k: Kept, temperature: number, length: number) =>
+    /^claude-/i.test(k.model) ? { max_tokens: length } : { temperature };
+
   async function call(k: Kept, path: string, send?: string) {
     const key = k.key ? sealer().unseal(k.key) : null;
     const headers: Record<string, string> = { Accept: 'application/json', ...(send ? { 'Content-Type': 'application/json' } : {}), ...(key ? { Authorization: `Bearer ${key}` } : {}) };
@@ -297,7 +305,7 @@ export function assistant(db: Db, owner: number, clock: Clock = () => new Date()
       if (k.source === 'phone') throw new Problem(409, "The phone's built-in AI can't look at photos. Choose a model at an address in Settings to read handwriting.");
       if (!isLocal(k.url) && !k.cloud_ok) throw new Problem(409, "The assistant's address isn't on this computer or your network, and a cloud AI hasn't been allowed");
       const got = await call(k, '/chat/completions', JSON.stringify({
-        ...(k.model ? { model: k.model } : {}), temperature: 0,
+        ...(k.model ? { model: k.model } : {}), ...tuned(k, 0, 8000),
         messages: [{ role: 'user', content: [{ type: 'text', text: COPY_OUT }, { type: 'image_url', image_url: { url: `data:${type};base64,${data}` } }] }],
       }));
       const said = (got.choices as { message?: { content?: unknown } }[] | undefined)?.[0]?.message?.content;
@@ -330,7 +338,7 @@ export function assistant(db: Db, owner: number, clock: Clock = () => new Date()
         try { text = await phone.answer(BREAK_SYSTEM, prompt); } catch { throw new Problem(400, `${phone.name} couldn't answer that. Nothing was changed.`); }
       } else {
         const got = await call(k, '/chat/completions', JSON.stringify({
-          ...(k.model ? { model: k.model } : {}), temperature: 0.3,
+          ...(k.model ? { model: k.model } : {}), ...tuned(k, 0.3, 1000),
           messages: [{ role: 'system', content: BREAK_SYSTEM }, { role: 'user', content: prompt }],
         }));
         const said = (got.choices as { message?: { content?: unknown } }[] | undefined)?.[0]?.message?.content;
@@ -364,7 +372,7 @@ export function assistant(db: Db, owner: number, clock: Clock = () => new Date()
       }
       const data = await facts(k.areas);
       const got = await call(k, '/chat/completions', JSON.stringify({
-        ...(k.model ? { model: k.model } : {}), temperature: 0.2,
+        ...(k.model ? { model: k.model } : {}), ...tuned(k, 0.2, 4000),
         messages: [{ role: 'system', content: SYSTEM }, { role: 'user', content: prompt(data) }],
       }));
       const text = (got.choices as { message?: { content?: unknown } }[] | undefined)?.[0]?.message?.content;

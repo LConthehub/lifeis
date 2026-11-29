@@ -197,3 +197,22 @@ it('copies a handwritten recipe out of a photo: the photo alone goes to the mode
   await db.run("UPDATE user_settings SET value = json_set(value, '$.url', 'https://api.example.com/v1') WHERE user_id = ? AND key = 'assistant'", [ana]);
   await expect(me.readRecipePhoto(photo)).rejects.toThrow("a cloud AI hasn't been allowed");
 });
+
+it("sends a Claude model a length and no temperature, which Claude's address turns away", async () => {
+  const me = helper(ana);
+  await me.save({ enabled: true, url: 'https://api.anthropic.com/v1', cloud_ok: true, key: 'sk-ant-test', model: 'claude-sonnet-5-5', areas: ['kitchen'] });
+  reply = { choices: [{ message: { content: "Nana's biscuits\n2 cups flour" } }] };
+  await me.readRecipePhoto({ type: 'image/jpeg', base64: '/9j/4AAQSkZJRg==' });
+  const card = asked.at(-1)!;
+  expect(card).toMatchObject({ url: 'https://api.anthropic.com/v1/chat/completions', headers: { Authorization: 'Bearer sk-ant-test' } });
+  expect(card.body).toMatchObject({ model: 'claude-sonnet-5-5', max_tokens: 8000 });
+  expect(card.body).not.toHaveProperty('temperature');
+  reply = { choices: [{ message: { content: 'Eggs are in the pantry.' } }] };
+  await me.ask('What can I cook?');
+  expect(asked.at(-1)!.body).not.toHaveProperty('temperature');
+  // Any other model keeps its temperature and gets no length, as before.
+  await me.save({ model: 'big-model' });
+  await me.ask('What can I cook?');
+  expect(asked.at(-1)!.body).toMatchObject({ temperature: 0.2 });
+  expect(asked.at(-1)!.body).not.toHaveProperty('max_tokens');
+});
