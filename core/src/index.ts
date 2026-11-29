@@ -125,7 +125,7 @@ export type { JobKind } from './upkeep.ts';
 export { pets, careName, PET_CARE, WEIGHT_UNITS, MAX_PET_PHOTO } from './pets.ts';
 export type { Pet, PetInput, PetSummary, PetWeight, Pets } from './pets.ts';
 export { household, isInCharge, mustBeInCharge } from './household.ts';
-export { signins, sharedWith, kindOf, hasEnded, childHasSignIn } from './signins.ts';
+export { signins, sharedWith, kindOf, hasEnded, childHasSignIn, servicesFor, householdAdult, sharedBy } from './signins.ts';
 export type { SignIn, SignInKind, NewSignIn } from './signins.ts';
 export type { Adult as HouseholdAdult, Household, JoinOffer, Person as HouseholdPerson } from './household.ts';
 export { licenses, expiring, defaultLead, renewalName, LICENSE_CATEGORIES, LICENSE_STARTERS, SOON_DAYS } from './licenses.ts';

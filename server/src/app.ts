@@ -9,9 +9,9 @@ import type { IncomingMessage, ServerResponse } from 'node:http';
 import { BlockList, isIP } from 'node:net';
 import { busyFor, busyHtml, manualFor, manualHtml } from '../../core/src/index.ts';
 import type { PushSender } from '../../core/src/index.ts';
-import { atomic, feedFor, kitchen, Problem, sharedWith, shownName, signins, type Db, type Sealer } from '../../core/src/index.ts';
+import { atomic, feedFor, kitchen, Problem, sharedBy, sharedWith, servicesFor, householdAdult, shownName, signins, type Db, type Sealer } from '../../core/src/index.ts';
 import * as auth from './auth.ts';
-import { HELPER_PARTS, refusal } from './kinds.ts';
+import { HELPER_PARTS, HELPER_SHARES, KID_SERVICES, refusal } from './kinds.ts';
 import { sealerFromEnvironment, secondStepOn } from './secondStep.ts';
 import { securityRoutes } from './securityRoutes.ts';
 import { keyRoutes, voiceRoutes } from './keyRoutes.ts';
@@ -200,7 +200,10 @@ export function createApp(options: Options) {
 
     ['GET', /^\/api\/auth\/status$/, async (c) => {
       const people = (await db.get<{ n: number }>('SELECT COUNT(*) AS n FROM users'))!.n;
-      return { json: { setup_required: people === 0, local: c.local, user: await auth.userForToken(db, c.token, clock, idleDefault, false),
+      const who = await auth.userForToken(db, c.token, clock, idleDefault, false);
+      // A helper's start page says what was shared with them and by whom.
+      const shares = who?.kind === 'helper' ? await sharesOf(db, who.id) : undefined;
+      return { json: { setup_required: people === 0, local: c.local, user: who && shares ? { ...who, shares } : who,
         // A demo says so, and hands out its sign-in: it is the same for everyone and opens only made-up data.
         ...(options.demo ? { demo: options.demo } : {}) } };
     }],
@@ -289,6 +292,12 @@ export function createApp(options: Options) {
       if (Object.hasOwn(c.body, 'kind')) throw new Refusal(400, "A sign-in's kind can't be changed. Make a new sign-in instead.");
       const mine = signins(db, c.user.id, c.clock);
       if (Object.hasOwn(c.body, 'ends_on')) await mine.setEnd(c.id, read.maybeText(c.body, 'ends_on'));
+      // The outside services turned on for a kid (off to begin with). Each is one the kid's look-ups may use; see KID_SERVICES.
+      if (Object.hasOwn(c.body, 'outside')) {
+        const outside = read.texts(c.body, 'outside');
+        if (outside.some((key) => !KID_SERVICES.some((s) => s.key === key))) throw new Refusal(400, "That can't be turned on for a kid");
+        await mine.setOutside(c.id, outside);
+      }
       if (Object.hasOwn(c.body, 'parts')) {
         const parts = read.texts(c.body, 'parts');
         if (parts.some((part) => !HELPER_PARTS.includes(part))) throw new Refusal(400, "That can't be shared with a helper");
@@ -385,7 +394,7 @@ export function createApp(options: Options) {
     }
     // What a kid or a helper may reach is decided in one place (kinds.ts), before any address is looked at.
     if (user && user.kind !== 'adult') {
-      const said = refusal(user.kind, method, path, user.kind === 'helper' ? await sharedWith(db, user.id) : []);
+      const said = refusal(user.kind, method, path, user.kind === 'helper' ? await sharedWith(db, user.id) : await servicesFor(db, user.id));
       if (said) throw new Refusal(403, said);
     }
     const here = routes.filter(([, pattern]) => pattern.test(path));
@@ -396,9 +405,18 @@ export function createApp(options: Options) {
     const theirClock = clockFor(req);
     return route[2]({
       path, userAgent: String(req.headers['user-agent'] ?? '') || undefined, query: url.searchParams, id: Number(route[1].exec(path)![1] ?? 0), body: SAFE_METHODS.has(method) ? {} : await readBody(req, /^\/api\/things\/items\/\d+\/documents$/.test(path) ? MAX_PAPER_BODY_BYTES : undefined),
-      user: signedIn, key, kitchen: kitchen(db, signedIn.id, theirClock), clock: theirClock, token, ip: visitorIp(req, proxies), https: isHttps(req), local: isLocal(req),
+      user: signedIn, key,
+      // A kid or a helper reads the household's kitchen as the adult who made their sign-in does, so what a kid adds to the grocery list is every adult's too.
+      kitchen: kitchen(db, user && user.kind !== 'adult' ? await householdAdult(db, user.id) : signedIn.id, theirClock), clock: theirClock, token, ip: visitorIp(req, proxies), https: isHttps(req), local: isLocal(req),
       origin: req.headers.host ? `${isHttps(req) ? 'https' : 'http'}://${String(req.headers.host).slice(0, 200)}` : undefined,
     });
+  }
+
+  /** What a helper was shared, in words, and who shared it: each choice whose parts are all shared. */
+  async function sharesOf(q: Db, helper: number): Promise<{ key: string; label: string; by: string | null }[]> {
+    const given = await sharedBy(q, helper);
+    return HELPER_SHARES.filter((h) => h.parts.every((part) => given.some((g) => g.part === part)))
+      .map((h) => ({ key: h.key, label: h.label, by: given.find((g) => g.part === h.parts[0])?.by ?? null }));
   }
 
   const connectorAddresses = connectorPublic(db, { clock, demo: Boolean(options.demo) });

@@ -25,14 +25,16 @@ export const SEEN = '(owner_id = ? OR shared = 1)';
  * The kitchen and the calendar are household-wide: every adult sees and changes the same grocery list, pantry, meals,
  * recipes, stores, prices, coupons, calendar events, yearly dates, plans, holidays and traditions. Each row still
  * records the sign-in that added it (`owner_id`); nothing is moved or merged. An event or plan marked `just_me` is seen
- * only by the sign-in that made it. A kid, a helper or a phone app with one person sees only their own, as before.
+ * only by the sign-in that made it. A kid or a helper reads what the adults share (their own rows too, and never an
+ * adult's just-me ones): what they may do with it is decided by server/src/kinds.ts. A phone app with one person sees
+ * only their own.
  *
  * `reachOf` says whose rows a sign-in sees. `within` and `seenWhere` turn that into part of a WHERE clause. `sharing`
  * wraps a part (kitchen, calendar, plans...) so each call first looks up who is in reach and hands it to the part.
  */
 export async function reachOf(q: Queries, user: number): Promise<number[]> {
   const me = await q.get<{ kind: string }>('SELECT kind FROM users WHERE id = ?', [user]);
-  if (me?.kind !== 'adult') return [user];
+  if (!me) return [user];
   const others = await q.all<{ id: number }>("SELECT id FROM users WHERE kind = 'adult' AND id != ? ORDER BY id", [user]);
   return [user, ...others.map((r) => r.id)];
 }

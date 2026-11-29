@@ -15,6 +15,9 @@ import { isInCharge } from './household.ts';
 import { Problem } from './problem.ts';
 import { clean, dayOrNull, stamp, type Clock } from './small.ts';
 
+/** The outside services a kid can have, and the setting each look-up reads (see lookups.ts). */
+const LOOKUP_SWITCH: Record<string, string> = { books: 'lookup_books', groceries: 'lookup_groceries', titles: 'lookup_titles' };
+
 export type SignInKind = 'adult' | 'kid' | 'helper';
 
 export type SignIn = {
@@ -25,6 +28,8 @@ export type SignIn = {
   ends_on: string | null; ended: boolean;
   /** For a helper: the parts an adult shared with them. */
   parts: string[];
+  /** For a kid: the outside services an adult turned on for them (everything else that reaches outside is off). */
+  outside: string[];
   made_by: string | null;
 };
 
@@ -80,7 +85,7 @@ export function signins(db: Db, viewer: number, clock: Clock) {
       const out: SignIn[] = [];
       for (const r of rows) {
         out.push({ id: r.id, username: r.username, name: r.name, kind: r.kind as SignIn['kind'], child_id: r.member_id, child: r.child, ends_on: r.ends_on,
-          ended: hasEnded(r.ends_on, today), parts: r.kind === 'helper' ? await parts(r.id) : [], made_by: r.made_by });
+          ended: hasEnded(r.ends_on, today), parts: r.kind === 'helper' ? await parts(r.id) : [], outside: r.kind === 'kid' ? await servicesFor(db, r.id) : [], made_by: r.made_by });
       }
       return out;
     },
@@ -128,6 +133,27 @@ export function signins(db: Db, viewer: number, clock: Clock) {
       });
     },
 
+    /**
+     * The outside services an adult turns on for a kid: replaces what was on. Off to begin with. The caller checks the
+     * names. Any adult may, since any adult may make a kid sign-in.
+     */
+    async setOutside(kid: number, wanted: string[]): Promise<string[]> {
+      await atomic(db, async (tx) => {
+        const target = await kindOf(tx, kid);
+        if (!target || target.kind !== 'kid') throw new Problem(404, "That isn't a kid sign-in.");
+        await mustBeAdult(tx);
+        const keep = [...new Set(wanted)];
+        for (const had of await servicesFor(tx, kid)) if (!keep.includes(had)) await tx.run('DELETE FROM kid_services WHERE kid_id = ? AND service = ?', [kid, had]);
+        for (const service of keep) await tx.run('INSERT OR IGNORE INTO kid_services (kid_id, service, set_by, created_at) VALUES (?, ?, ?, ?)', [kid, service, viewer, now()]);
+        // The look-ups read the kid's own switch (as for anyone), so it follows the adult's: on only while the adult's is.
+        for (const [service, key] of Object.entries(LOOKUP_SWITCH)) {
+          if (keep.includes(service)) await tx.run("INSERT INTO user_settings (user_id, key, value) VALUES (?, ?, '1') ON CONFLICT(user_id, key) DO UPDATE SET value = '1'", [kid, key]);
+          else await tx.run('DELETE FROM user_settings WHERE user_id = ? AND key = ?', [kid, key]);
+        }
+      });
+      return servicesFor(db, kid);
+    },
+
     /** The parts an adult shares with this helper: replaces what was shared. Parts are checked by the caller. */
     async shareParts(helper: number, wanted: string[]): Promise<string[]> {
       await atomic(db, async (tx) => {
@@ -141,6 +167,27 @@ export function signins(db: Db, viewer: number, clock: Clock) {
       return parts(helper);
     },
   };
+}
+
+/** The outside services an adult turned on for this kid. */
+export async function servicesFor(db: Queries, kid: number): Promise<string[]> {
+  return (await db.all<{ service: string }>('SELECT service FROM kid_services WHERE kid_id = ? ORDER BY service', [kid])).map((r) => r.service);
+}
+
+/**
+ * The adult whose kitchen and lists a kid or helper reads: the one who made the sign-in, or (if that adult is gone) the
+ * first adult. What a kid adds to the grocery list goes in as this adult's, so every adult sees it.
+ */
+export async function householdAdult(db: Queries, user: number): Promise<number> {
+  const made = await db.get<{ id: number }>("SELECT a.id FROM users u JOIN users a ON a.id = u.made_by AND a.kind = 'adult' WHERE u.id = ?", [user]);
+  if (made) return made.id;
+  return (await db.get<{ id: number }>("SELECT id FROM users WHERE kind = 'adult' ORDER BY id LIMIT 1"))?.id ?? user;
+}
+
+/** What a helper was shared, and who shared it (their name), for the helper's own start page. */
+export async function sharedBy(db: Queries, helper: number): Promise<{ part: string; by: string | null }[]> {
+  return db.all<{ part: string; by: string | null }>(
+    `SELECT h.part, ${shown('u')} AS by FROM helper_shares h LEFT JOIN users u ON u.id = h.shared_by WHERE h.helper_id = ? ORDER BY h.part`, [helper]);
 }
 
 /** What the server asks on every request from a helper: the parts an adult shared with them. */

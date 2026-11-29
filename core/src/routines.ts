@@ -342,8 +342,19 @@ type StepRow = { id: number; words: string; rule: StepRule; weekdays: string | n
 
 const BASE = `SELECT r.id, r.owner_id, r.name, r.kind, r.for_user, r.for_member, r.for_pet, r.cycle_length, r.points, r.note, ${shown('fu')} AS user_name, hm.name AS member_name, pt.name AS pet_name
   FROM routines r LEFT JOIN users fu ON fu.id = r.for_user LEFT JOIN household_members hm ON hm.id = r.for_member LEFT JOIN pets pt ON pt.id = r.for_pet`;
-/** What a person may see and tick: their own, ones made for them, and everyone's (a pet's routine is everyone's). */
-const VISIBLE = '(r.owner_id = ? OR r.for_user = ? OR (r.for_user IS NULL AND r.for_member IS NULL))';
+/**
+ * What a person may see and tick: their own, ones made for them, and everyone's (a pet's routine is everyone's). A kid sees
+ * only the ones for their own child, and a helper only the ones for the household's children and pets (an adult shares
+ * them by name, see server/src/kinds.ts): neither sees the adults' own routines or the ones for everyone.
+ */
+const visibleTo = (viewer: number): string => {
+  const me = Number(viewer);
+  if (!Number.isInteger(me)) throw new Error('A sign-in number is a whole number');
+  const kind = `(SELECT kind FROM users WHERE id = ${me})`;
+  return `(r.owner_id = ? OR r.for_user = ? OR (r.for_user IS NULL AND r.for_member IS NULL AND ${kind} = 'adult')
+    OR r.for_member = (SELECT member_id FROM users WHERE id = ${me} AND kind = 'kid')
+    OR ((r.for_member IS NOT NULL OR r.for_pet IS NOT NULL) AND ${kind} = 'helper'))`;
+};
 
 const asStep = (r: StepRow, cycle: number | null): Step => {
   const weekdays = weekdaysOf(r.weekdays);
@@ -358,6 +369,7 @@ const minutesOf = (time: string) => Number(time.slice(0, 2)) * 60 + Number(time.
 
 export function routines(db: Db, viewer: number, clock: Clock = () => new Date()) {
   const today = () => todayOf(clock);
+  const VISIBLE = visibleTo(viewer);
   const now = () => stamp(clock());
 
   async function last7Of(q: Queries, timeId: number, day: string, workout = false): Promise<number> {
@@ -716,8 +728,15 @@ export function routines(db: Db, viewer: number, clock: Clock = () => new Date()
     async today(dayGiven?: string | null, pet?: number | null): Promise<DayTime[]> {
       const day = dayGiven ?? today();
       dayNumber(day);
-      const rows = await db.all<RoutineRow>(`${BASE} WHERE ${VISIBLE} AND r.for_member IS NULL AND (r.for_user = ? OR r.for_user IS NULL)${pet != null ? ' AND r.for_pet = ?' : ''} ORDER BY r.sort_order, r.name COLLATE NOCASE, r.id`,
-        pet != null ? [viewer, viewer, viewer, pet] : [viewer, viewer, viewer]);
+      const me = await db.get<{ kind: string; member_id: number | null }>('SELECT kind, member_id FROM users WHERE id = ?', [viewer]);
+      const order = 'ORDER BY r.sort_order, r.name COLLATE NOCASE, r.id';
+      // A kid's front page holds their own child's routines, and a helper's the household's children and pets (the ones shared with them).
+      const rows = me?.kind === 'kid'
+        ? await db.all<RoutineRow>(`${BASE} WHERE ${VISIBLE} AND r.for_member = ? ${order}`, [viewer, viewer, me.member_id ?? -1])
+        : me?.kind === 'helper'
+          ? await db.all<RoutineRow>(`${BASE} WHERE ${VISIBLE}${pet != null ? ' AND r.for_pet = ?' : ''} ${order}`, pet != null ? [viewer, viewer, pet] : [viewer, viewer])
+          : await db.all<RoutineRow>(`${BASE} WHERE ${VISIBLE} AND r.for_member IS NULL AND (r.for_user = ? OR r.for_user IS NULL)${pet != null ? ' AND r.for_pet = ?' : ''} ${order}`,
+            pet != null ? [viewer, viewer, viewer, pet] : [viewer, viewer, viewer]);
       const out: DayTime[] = [];
       for (const row of rows) {
         const r = await whole(db, row, day);

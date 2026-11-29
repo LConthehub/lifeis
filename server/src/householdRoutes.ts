@@ -5,7 +5,7 @@
  */
 import { household, pets, signins, upkeep, type Db } from '../../core/src/index.ts';
 import { Refusal, read, type Context, type Route } from './http.ts';
-import { HELPER_PARTS } from './kinds.ts';
+import { HELPER_PARTS, HELPER_SHARES, KID_SERVICES } from './kinds.ts';
 
 const ID = '([0-9]{1,15})';
 const at = (path: string) => new RegExp(`^/api/${path.replaceAll(':id', ID)}$`);
@@ -32,7 +32,7 @@ export function householdRoutes(db: Db): Route[] {
       const made = await signins(db, c.user.id, c.clock).list();
       // The children a kid sign-in can be made for: in the household, and without one yet.
       const free = people.filter((p) => p.kind === 'person' && !made.some((s) => s.child_id === p.id)).map((p) => ({ id: p.id, name: p.name }));
-      return { json: { adults, you_in_charge: adults.some((a) => a.you && a.in_charge), people, offers: await h.joinOffers(), signins: made, children_free: free, helper_parts: HELPER_PARTS } };
+      return { json: { adults, you_in_charge: adults.some((a) => a.you && a.in_charge), people, offers: await h.joinOffers(), signins: made, children_free: free, helper_parts: HELPER_PARTS, helper_shares: HELPER_SHARES, kid_services: KID_SERVICES } };
     }],
     ['PUT', at('household/in-charge/:id'), async (c) => ({ json: await mine(c).setInCharge(c.id, read.yesNo(c.body, 'in_charge')) })],
     // A child or pet is renamed by any adult.

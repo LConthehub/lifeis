@@ -10,10 +10,11 @@ import path from 'node:path';
 import { afterEach, beforeEach, expect, it } from 'vitest';
 import { createApp } from '../src/app.ts';
 import { openDatabase, type OpenDatabase } from '../src/database.ts';
-import { CHECKS, HELPER_PARTS, RULES, refusal, ruleFor } from '../src/kinds.ts';
+import { CHECKS, HELPER_PARTS, KID_ADDS, KID_NEVER, KID_SERVICES, RULES, refusal, ruleFor } from '../src/kinds.ts';
 
 const PASSWORD = 'correct-horse-battery';
 const ADULTS = 'This part is for adults.';
+const NOT_ON = 'An adult has not turned that on for you.';
 const HELPER_REFUSALS = [ADULTS, 'That has not been shared with you.', 'A helper can look but not change things.', 'A helper can look and check things off, but not add, change or remove.'];
 
 let folder: string;
@@ -94,6 +95,7 @@ async function household() {
 // ---------- the route table, walked ----------
 
 /** A real address for a route's pattern: each capture is filled with something it accepts. */
+const pairs = (list: string[][]): [string, string][] => list.map(([a, b]) => [a ?? '', b ?? '']);
 const FILLS: Record<string, string> = {
   '[0-9]{1,15}': '1', '\\d{1,15}': '1', '\\d+': '1', '[a-z]{3,8}-\\d{1,15}': 'abc-1', '[a-z-]{1,40}': 'abc', 'chore|project|routine': 'chore',
   'pause|resume': 'pause', '[0-9]{4}-[0-9]{2}-[0-9]{2}': '2046-03-05',
@@ -127,12 +129,28 @@ it('every address has a decision for kids and helpers: a new route without a row
 });
 
 it('what the owner said a kid may reach is reachable, and what a kid never reaches is not', () => {
-  const kidMay = ['calendar', 'calendar/events', 'kitchen/grocery', 'kitchen/recipes', 'kitchen/plan', 'media/lists', 'things/upkeep', 'routines', 'routine-day', 'things/pets', 'manual', 'account', 'cooking/timers'];
+  const kidMay = ['calendar', 'calendar/events', 'plans', 'plans/all', 'plans/12', 'kitchen/grocery', 'kitchen/recipes', 'kitchen/plan', 'kitchen/pantry', 'media/lists', 'things/upkeep', 'things/upkeep/12', 'routines', 'routine-day', 'things/pets', 'manual', 'account', 'cooking/timers'];
   const kidNever = ['money', 'money/budget', 'money/safe', 'money/simplefin', 'pots', 'splits', 'shopping/prices', 'medicines', 'checkups', 'check-ins', 'care', 'incidents', 'jottings', 'measures', 'mail', 'assistant',
-    'keys', 'security', 'household', 'reminders', 'lookups/product', 'weather', 'calendar/link', 'calendar/others', 'kitchen/recipes/from-web', 'connector', 'voice/today', 'users', 'export/everything.zip',
-    'things/upkeep/members', 'things/upkeep/allowance', 'backup-copy', 'busy/link', 'manual/share'];
+    'keys', 'security', 'household', 'reminders', 'lookups/films/pick', 'weather', 'calendar/link', 'calendar/others', 'kitchen/recipes/from-web', 'connector', 'voice/today', 'users', 'export/everything.zip',
+    'things/upkeep/members', 'things/upkeep/allowance', 'things/upkeep/scores', 'things/upkeep/people', 'backup-copy', 'busy/link', 'manual/share', 'plans/holidays', 'plans/trips', 'plans/12/cost', 'lookups', 'lookups/films/search', 'photos'];
   for (const part of kidMay) expect(refusal('kid', 'GET', `/api/${part}`, []), part).toBeNull();
   for (const part of kidNever) expect(refusal('kid', 'GET', `/api/${part}`, []), part).toBe(ADULTS);
+  // A kid looks at the family's parts and changes only their own things, plus a few deliberate adds and check-offs.
+  for (const [method, part] of pairs([['POST', 'calendar/events'], ['PUT', 'calendar/events/1'], ['DELETE', 'calendar/events/1'], ['POST', 'plans'], ['POST', 'kitchen/recipes'], ['PUT', 'kitchen/pantry'], ['POST', 'kitchen/plan'],
+    ['POST', 'kitchen/grocery/from-plan'], ['DELETE', 'kitchen/grocery/1'], ['POST', 'routines'], ['POST', 'things/upkeep'], ['PUT', 'things/upkeep/1'], ['POST', 'things/pets'], ['PUT', 'manual/entries/1']])) {
+    expect(refusal('kid', method, `/api/${part}`, []), `${method} ${part}`).toBe(ADULTS);
+  }
+  for (const [method, part] of pairs([['POST', 'kitchen/grocery'], ['POST', 'kitchen/grocery/paste'], ['POST', 'kitchen/grocery/1/tick'], ['POST', 'things/upkeep/1/done'], ['PUT', 'routine-day/steps/1'], ['POST', 'media/list'], ['POST', 'cooking/timers'], ['PUT', 'account']])) {
+    expect(refusal('kid', method, `/api/${part}`, []), `${method} ${part}`).toBeNull();
+  }
+  // An outside service: refused until an adult turns that one on for the kid.
+  for (const [part, service] of pairs([['lookups/book', 'books'], ['lookups/product', 'groceries'], ['lookups/title', 'titles']])) {
+    expect(refusal('kid', 'GET', `/api/${part}`, []), part).toBe(NOT_ON);
+    expect(refusal('kid', 'GET', `/api/${part}`, ['books', 'groceries', 'titles'].filter((x) => x !== service)), part).toBe(NOT_ON);
+    expect(refusal('kid', 'GET', `/api/${part}`, [service]), part).toBeNull();
+  }
+  expect(KID_SERVICES.map((x) => x.key)).toEqual(['books', 'groceries', 'titles']);
+  for (const x of KID_SERVICES) expect(x.sends.length).toBeGreaterThan(20);
   // A part nobody listed is refused to a kid and to a helper.
   expect(refusal('kid', 'GET', '/api/some-new-page', [])).toBe(ADULTS);
   expect(refusal('helper', 'GET', '/api/some-new-page', ['kitchen/grocery'])).not.toBeNull();
@@ -149,13 +167,17 @@ it('a kid is walked through every route: each one is allowed or refused on purpo
     if (/^\/api\/auth\/(logout|change-password)$/.test(addressOf(pattern))) continue; // would end this walk
     const address = addressOf(pattern);
     const answer = await charlie.ask(method, address, method === 'GET' || method === 'DELETE' ? undefined : {});
-    const wanted = ruleFor(address)!.rule.kid;
+    const here = address.replace(/^\/api\//, '');
+    const rule = ruleFor(address)!.rule;
+    const reading = method === 'GET';
+    const wanted = rule.kid && !KID_NEVER.some((never) => never.test(here)) && !rule.service
+      && (reading || rule.kidOwn === true || CHECKS.some((c) => c.method === method && c.path.test(here)) || KID_ADDS.some((a) => a.method === method && a.path.test(here)));
     // A voice address answers to a personal key only (and a kid can't make one), so a plain refusal there counts.
-    const said = (answer.status === 403 && answer.json?.detail === ADULTS) || (address.startsWith('/api/voice/') && answer.status === 401);
+    const said = (answer.status === 403 && [ADULTS, NOT_ON].includes(answer.json?.detail)) || (address.startsWith('/api/voice/') && answer.status === 401);
     expect(`${method} ${address} ${said ? 'refused' : 'allowed'}`).toBe(`${method} ${address} ${wanted ? 'allowed' : 'refused'}`);
     if (wanted) allowed += 1; else refused += 1;
   }
-  expect(allowed).toBeGreaterThan(50);
+  expect(allowed).toBeGreaterThan(40);
   expect(refused).toBeGreaterThan(300);
 }, 60_000);
 
@@ -190,7 +212,7 @@ it('a helper is walked through every route: nothing without a share, then only l
 
 // ---------- the owner's words ----------
 
-it('a kid cannot open money by typing the address, and what a kid adds stays their own', async () => {
+it("a kid cannot open money by typing the address, and what a kid adds to the grocery list is the family's", async () => {
   const { owner, hank, charlie: child } = await household();
   const charlie = await signedIn('charlie');
   expect((await charlie.get('/api/auth/status')).json.user).toMatchObject({ username: 'charlie', name: 'Charlie', kind: 'kid', is_admin: false });
@@ -200,13 +222,18 @@ it('a kid cannot open money by typing the address, and what a kid adds stays the
   }
   expect((await charlie.post('/api/money/entries', { label: 'Candy', cents: 100, day: '2046-03-05' })).status).toBe(403);
   expect((await charlie.post('/api/household/signins', { kind: 'kid', username: 'sneaky', password: PASSWORD, child: child.id })).status).toBe(403);
-  // What a kid may reach works. What they add is private to them, like an adult's.
+  // The grocery list is the family's: what an adult adds, the kid sees; what the kid adds, every adult sees.
+  expect((await owner.post('/api/kitchen/grocery', { label: 'Bread' })).status).toBe(201);
   expect((await charlie.post('/api/kitchen/grocery', { label: 'Apples' })).status).toBe(201);
-  expect((await charlie.get('/api/kitchen/grocery')).json.map((g: { label: string }) => g.label)).toEqual(['Apples']);
-  expect((await owner.get('/api/kitchen/grocery')).json).toEqual([]);
-  expect((await charlie.post('/api/things/pets', { name: 'George', species: 'dog' })).status).toBe(201);
+  expect((await charlie.get('/api/kitchen/grocery')).json.map((g: { label: string }) => g.label).sort()).toEqual(['Apples', 'Bread']);
+  expect((await hank.get('/api/kitchen/grocery')).json.map((g: { label: string }) => g.label).sort()).toEqual(['Apples', 'Bread']);
+  // The kid does not change the rest of the kitchen, the pets or the calendar: they look.
+  expect((await owner.post('/api/things/pets', { name: 'George', species: 'dog' })).status).toBe(201);
   expect((await charlie.get('/api/things/pets')).json.map((p: { name: string }) => p.name)).toEqual(['George']);
-  expect((await hank.get('/api/things/pets')).json).toEqual([]);
+  expect((await charlie.post('/api/things/pets', { name: 'Rex', species: 'dog' })).status).toBe(403);
+  expect((await charlie.post('/api/kitchen/recipes', { title: 'Toast' })).status).toBe(403);
+  expect((await charlie.post('/api/calendar/events', { title: 'Party', day: '2046-03-05' })).status).toBe(403);
+  expect((await charlie.post('/api/plans', { name: 'Trip', start_day: '2046-03-05', end_day: '2046-03-06' })).status).toBe(403);
   // An adult's shared child is the kid's own sign-in, and the household lists them as a kid, not an adult.
   const seen = (await owner.get('/api/household')).json;
   expect(seen.adults.map((a: { name: string }) => a.name)).toEqual(['owner', 'hank']);
@@ -290,19 +317,139 @@ it('a helper sees only what was shared by name, reads and checks off, and cannot
   expect((await owner.put(`/api/household/signins/${helperId}`, { parts: ['kitchen/grocery'] })).json.signins[1].parts).toEqual(['kitchen/grocery']);
   expect((await loretta.get('/api/kitchen/grocery')).status).toBe(200);
   expect((await loretta.get('/api/kitchen/recipes')).status).toBe(403);
+  expect((await loretta.get('/api/calendar')).status).toBe(403);
   expect((await loretta.get('/api/money')).json).toEqual({ detail: ADULTS });
-  // She cannot add, change or remove, but she can check an item off, and the check is hers.
+  // She cannot add, change or remove, but she can check an item off.
   expect((await loretta.post('/api/kitchen/grocery', { label: 'Eggs' })).json.detail).toBe('A helper can look and check things off, but not add, change or remove.');
   expect((await loretta.delete('/api/kitchen/grocery/1')).status).toBe(403);
   expect((await loretta.post('/api/kitchen/grocery/1/tick', { done: true })).status).toBe(404); // allowed in; there is just no item 1 yet
   expect((await owner.post('/api/kitchen/grocery', { label: 'Eggs' })).status).toBe(201);
+  // She reads the adult's list (the family's), and checks the item off.
+  expect((await loretta.get('/api/kitchen/grocery')).json.map((g: { label: string }) => g.label)).toEqual(['Eggs']);
   const id = (await owner.get('/api/kitchen/grocery')).json[0].id;
-  // Allowed in. (What she finds there to check is the sharing screens' job, in the next step: today the list she reads is her own.)
-  expect((await loretta.post(`/api/kitchen/grocery/${id}/tick`, { done: true })).status).toBe(404);
+  expect((await loretta.post(`/api/kitchen/grocery/${id}/tick`, { done: true })).status).toBe(200);
+  expect((await owner.get('/api/kitchen/grocery')).json[0].done).toBe(true);
+  expect((await loretta.delete(`/api/kitchen/grocery/${id}`)).status).toBe(403);
   // Unsharing takes it away again.
   await owner.put(`/api/household/signins/${helperId}`, { parts: [] });
   expect((await loretta.get('/api/kitchen/grocery')).status).toBe(403);
   expect((await loretta.post(`/api/kitchen/grocery/${id}/tick`, { done: false })).status).toBe(403);
   // Her own sign-in: she can sign out.
   expect((await loretta.post('/api/auth/logout')).status).toBe(204);
+});
+
+// ---------- step 4: what a kid and a helper see ----------
+
+it("a kid sees the household calendar and plans but never an adult's just-me ones, and money stays shut", async () => {
+  const { owner } = await household();
+  const charlie = await signedIn('charlie');
+  expect((await owner.post('/api/calendar/events', { title: 'Soccer', day: '2046-03-05' })).status).toBe(201);
+  expect((await owner.post('/api/calendar/events', { title: 'Surprise gift', day: '2046-03-05', just_me: true })).status).toBe(201);
+  const plan = await owner.post('/api/plans', { name: 'Beach week', start_day: '2046-03-05', end_day: '2046-03-07' });
+  expect((await owner.post('/api/plans', { name: 'Secret plan', start_day: '2046-03-05', end_day: '2046-03-06', just_me: true })).status).toBe(201);
+  const titles = (await charlie.get('/api/calendar?start=2046-03-05&days=1')).json.map((e: { title: string }) => e.title);
+  expect(titles).toContain('Soccer');
+  expect(titles).not.toContain('Surprise gift');
+  expect((await charlie.get('/api/plans')).json.map((p: { name: string }) => p.name)).toEqual(['Beach week']);
+  expect((await charlie.get(`/api/plans/${plan.json.id}`)).status).toBe(200);
+  expect((await charlie.get(`/api/plans/${plan.json.id}/cost`)).status).toBe(403);
+  expect((await charlie.get('/api/plans/holidays')).status).toBe(403);
+  expect((await charlie.get('/api/money')).status).toBe(403);
+  // Meals and recipes are read from the family's kitchen.
+  expect((await owner.post('/api/kitchen/recipes', { title: 'Pancakes', ingredients: [{ text: '2 cups flour' }], steps: [{ text: 'Mix.' }] })).status).toBe(201);
+  expect((await charlie.get('/api/kitchen/recipes')).json.map((r: { title: string }) => r.title)).toEqual(['Pancakes']);
+  expect((await charlie.get('/api/kitchen/plan?start=2046-03-05')).status).toBe(200);
+});
+
+it('a kid sees only the chores and routines for their own child, and checking a chore off counts for that child', async () => {
+  const { owner, charlie: child } = await household();
+  const other = ((await owner.post('/api/things/upkeep/members', { name: 'Hank Junior' })).json as { id: number; name: string }[]).find((m) => m.name === 'Hank Junior')!;
+  expect((await owner.post('/api/things/upkeep', { name: 'Set the table', kind: 'chore', assigned_member: child.id, every_n: 1, every_unit: 'day', points: 2 })).status).toBe(201);
+  expect((await owner.post('/api/things/upkeep', { name: 'Feed the fish', kind: 'chore', assigned_member: other.id, every_n: 1, every_unit: 'day' })).status).toBe(201);
+  expect((await owner.post('/api/things/upkeep', { name: 'Change the furnace filter', every_n: 3, every_unit: 'month' })).status).toBe(201);
+  const charlie = await signedIn('charlie');
+  const jobs = (await charlie.get('/api/things/upkeep')).json as { id: number; name: string }[];
+  expect(jobs.map((j) => j.name)).toEqual(['Set the table']);
+  const done = await charlie.post(`/api/things/upkeep/${jobs[0]!.id}/done`, { cost_cents: 500, spend: { category_id: 1 } });
+  expect(done.status).toBe(201);
+  // The check is Charlie's, and it carries no cost.
+  const seen = (await owner.get(`/api/things/upkeep/${jobs[0]!.id}`)).json.done;
+  expect(seen.map((d: { by: string; cost_cents: number | null }) => [d.by, d.cost_cents])).toEqual([['Charlie', null]]);
+  // Not the other child's chore, not a repair, and not to change one.
+  const hidden = (await owner.get('/api/things/upkeep')).json.find((j: { name: string }) => j.name === 'Feed the fish');
+  expect((await charlie.get(`/api/things/upkeep/${hidden.id}`)).status).toBe(404);
+  expect((await charlie.post(`/api/things/upkeep/${hidden.id}/done`, {})).status).toBe(404);
+  expect((await charlie.post('/api/things/upkeep', { name: 'Skip it' })).status).toBe(403);
+  // Routines for their own child.
+  const step = (words: string) => ({ words });
+  expect((await owner.post('/api/routines', { name: 'Bedtime', for_member: child.id, times: [{ name: 'Evening', steps: [step('Brush teeth')] }] })).status).toBe(201);
+  expect((await owner.post('/api/routines', { name: 'Fish time', for_member: other.id, times: [{ name: 'Morning', steps: [step('Feed')] }] })).status).toBe(201);
+  expect((await owner.post('/api/routines', { name: 'My workout', times: [{ name: 'Now', steps: [step('Run')] }] })).status).toBe(201);
+  expect((await charlie.get('/api/routines')).json.map((r: { name: string }) => r.name)).toEqual(['Bedtime']);
+  const today = (await charlie.get('/api/routine-day')).json as { title: string; steps: { id: number; words: string }[] }[];
+  expect(today.map((t) => t.title)).toEqual(['Bedtime: Evening']);
+  expect((await charlie.put(`/api/routine-day/steps/${today[0]!.steps[0]!.id}`, { done: true })).status).toBe(200);
+});
+
+it('a kid is refused an outside service until an adult turns that one on for that kid, and may not turn it on', async () => {
+  const { owner, hank, kidId } = await household();
+  const charlie = await signedIn('charlie');
+  const book = '/api/lookups/book?code=9780306406157';
+  for (const address of [book, '/api/lookups/product?code=1', '/api/lookups/title?code=1', '/api/weather', '/api/lookups', '/api/lookups/films/search?q=a']) {
+    const said = await charlie.get(address);
+    expect([address, said.status]).toEqual([address, 403]);
+  }
+  expect((await charlie.get(book)).json.detail).toBe(NOT_ON);
+  // Only a kid sign-in has these, only the services on the list, and only an adult sets them.
+  expect((await charlie.put(`/api/household/signins/${kidId}`, { outside: ['books'] })).status).toBe(403);
+  expect((await owner.put(`/api/household/signins/${kidId}`, { outside: ['weather'] })).status).toBe(400);
+  const on = await hank.put(`/api/household/signins/${kidId}`, { outside: ['books'] });
+  expect(on.status).toBe(200);
+  expect(on.json.signins.find((s: { id: number }) => s.id === kidId).outside).toEqual(['books']);
+  // Books are on: the answer is no longer a refusal (this test Life Is has no way out, so it says so in its own words).
+  const now = await charlie.get(book);
+  expect(now.status === 403 ? now.json.detail : 'not refused').toBe('not refused');
+  expect((await charlie.get('/api/lookups/product?code=1')).json.detail).toBe(NOT_ON);
+  // Off again: refused again.
+  expect((await owner.put(`/api/household/signins/${kidId}`, { outside: [] })).status).toBe(200);
+  expect((await charlie.get(book)).json.detail).toBe(NOT_ON);
+  expect((await owner.get('/api/household')).json.kid_services.map((x: { key: string }) => x.key)).toEqual(['books', 'groceries', 'titles']);
+});
+
+it('a helper reads only what was shared, from the adults, checks off, and reads nothing after the last day', async () => {
+  time = new Date('2046-03-04T12:00:00Z');
+  const { owner, charlie: child, helperId } = await household();
+  expect((await owner.post('/api/kitchen/grocery', { label: 'Milk' })).status).toBe(201);
+  expect((await owner.post('/api/things/pets', { name: 'George', species: 'dog' })).status).toBe(201);
+  const pets = (await owner.get('/api/things/pets')).json as { id: number }[];
+  expect((await owner.post('/api/routines', { name: "George's day", for_pet: pets[0]!.id, times: [{ name: 'Morning', steps: [{ words: 'Feed George' }] }] })).status).toBe(201);
+  expect((await owner.post('/api/routines', { name: 'My own run', times: [{ name: 'Now', steps: [{ words: 'Run' }] }] })).status).toBe(201);
+  expect((await owner.post('/api/things/upkeep', { name: 'Take out the trash', kind: 'chore', assigned_member: child.id, every_n: 1, every_unit: 'day' })).status).toBe(201);
+  expect((await owner.post('/api/things/upkeep', { name: 'Change the furnace filter', every_n: 3, every_unit: 'month' })).status).toBe(201);
+  expect((await owner.post('/api/manual/entries', { section: 'routines', title: 'Trash day', body: 'Tuesday' })).status).toBe(201);
+  expect((await owner.post('/api/manual/entries', { section: 'routines', title: 'Alarm code', body: '1234', private: true })).status).toBe(201);
+  expect((await owner.put(`/api/household/signins/${helperId}`, { ends_on: '2046-03-05' })).status).toBe(200);
+  const loretta = await signedIn('loretta');
+  // The start page says what was shared, and by whom, once something is.
+  expect((await loretta.get('/api/auth/status')).json.user.shares).toEqual([]);
+  const shared = await owner.put(`/api/household/signins/${helperId}`, { parts: ['kitchen/grocery', 'things/upkeep', 'routines', 'routine-day', 'manual', 'things/pets'] });
+  expect(shared.status).toBe(200);
+  expect((await loretta.get('/api/auth/status')).json.user.shares.map((s: { key: string; by: string }) => [s.key, s.by])).toEqual([['grocery', 'owner'], ['chores', 'owner'], ['routines', 'owner'], ['manual', 'owner'], ['pets', 'owner']]);
+  expect((await loretta.get('/api/kitchen/grocery')).json.map((g: { label: string }) => g.label)).toEqual(['Milk']);
+  expect((await loretta.get('/api/things/upkeep')).json.map((j: { name: string }) => j.name)).toEqual(['Take out the trash']);
+  expect((await loretta.get('/api/routines')).json.map((r: { name: string }) => r.name)).toEqual(["George's day"]);
+  const today = (await loretta.get('/api/routine-day?day=2046-03-04')).json as { steps: { id: number }[] }[];
+  expect(today).toHaveLength(1);
+  expect((await loretta.put(`/api/routine-day/steps/${today[0]!.steps[0]!.id}`, { done: true, day: '2046-03-04' })).status).toBe(200);
+  const manual = (await loretta.get('/api/manual')).json;
+  expect(manual.sections.flatMap((s: { entries: { title: string }[] }) => s.entries.map((e) => e.title))).toEqual(['Trash day']);
+  expect(manual.share).toEqual({ on: false, token: null, expires_on: null, pets: true });
+  expect((await loretta.get('/api/things/pets')).json.map((p: { name: string }) => p.name)).toEqual(['George']);
+  // Nothing outside it.
+  for (const address of ['/api/calendar', '/api/kitchen/recipes', '/api/plans', '/api/money', '/api/medicines', '/api/things/upkeep/members', '/api/media/lists']) expect([address, (await loretta.get(address)).status]).toEqual([address, 403]);
+  expect((await loretta.post('/api/things/upkeep', { name: 'Nope' })).status).toBe(403);
+  // The day after the last day, everything is refused, and she is signed out.
+  time = new Date('2046-03-06T09:00:00Z');
+  for (const address of ['/api/kitchen/grocery', '/api/manual', '/api/life']) expect([address, (await loretta.get(address)).status]).toEqual([address, 401]);
+  expect((await visitor().post('/api/auth/login', { username: 'loretta', password: PASSWORD })).status).toBe(403);
 });

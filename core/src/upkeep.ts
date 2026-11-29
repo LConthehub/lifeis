@@ -395,13 +395,20 @@ export function upkeep(db: Db, viewer: number, clock: Clock = () => new Date()) 
   const now = () => stamp(clock());
   const today = () => todayOf(clock);
 
+  /**
+   * What a kid or a helper sees besides their own: chores only (never repairs, bills or anything with a cost). A kid sees
+   * the chores given to their own child; a helper sees the chores an adult shared with them (server/src/kinds.ts).
+   */
+  const me = Number(viewer);
+  const others = `(j.kind = 'chore' AND (j.assigned_member = (SELECT member_id FROM users WHERE id = ${me} AND kind = 'kid') OR (SELECT kind FROM users WHERE id = ${me}) = 'helper'))`;
+
   async function rows(q: Queries, where = '', args: Value[] = []): Promise<JobRow[]> {
     return q.all<JobRow>(
       `SELECT j.id, j.owner_id, ${shown('o')} AS owner, j.name, j.activity, j.item_id, j.every_n, j.every_unit, j.every_reading, j.reading_unit,
               j.first_due, j.assigned_to, ${shown('a')} AS assigned_name, j.steps, j.note, j.kind, j.amount_cents, j.points, j.autopay, j.landlord, j.asked_on, j.fixed_on, j.pet_id, p.name AS pet_name, j.assigned_member, hm.name AS member_name
        FROM upkeep_jobs j JOIN users o ON o.id = j.owner_id LEFT JOIN users a ON a.id = j.assigned_to LEFT JOIN pets p ON p.id = j.pet_id
        LEFT JOIN household_members hm ON hm.id = j.assigned_member
-       WHERE (j.owner_id = ? OR j.assigned_to = ?) ${where} ORDER BY j.name COLLATE NOCASE, j.id`, [viewer, viewer, ...args]);
+       WHERE (j.owner_id = ? OR j.assigned_to = ? OR ${others}) ${where} ORDER BY j.name COLLATE NOCASE, j.id`, [viewer, viewer, ...args]);
   }
 
   async function seen(q: Queries, id: number): Promise<JobRow> {
@@ -679,6 +686,9 @@ export function upkeep(db: Db, viewer: number, clock: Clock = () => new Date()) 
     async done(id: number, input: DoneInput): Promise<DoneResult> {
       if (input.day != null && !dayOrNull(input.day)) throw new Problem(400, 'Pick the day it was done');
       if (input.minutes != null && !(Number.isInteger(input.minutes) && input.minutes >= 0 && input.minutes < 100000)) throw new Problem(400, 'The time it took is whole minutes');
+      // A kid or a helper checks a chore off: it counts for the kid's own child, and it never carries a cost or spending.
+      const who = await db.get<{ kind: string; member_id: number | null }>('SELECT kind, member_id FROM users WHERE id = ?', [viewer]);
+      if (who && who.kind !== 'adult') input = { ...input, cost_cents: null, spend: null, reading: null, by_member: who.kind === 'kid' ? who.member_id : null };
       if (input.cost_cents != null && !(Number.isInteger(input.cost_cents) && input.cost_cents >= 0 && input.cost_cents < 1e11)) throw new Problem(400, 'The cost is an amount, 0 or more');
       const day = dayOrNull(input.day) ?? today();
       const runningLow: string[] = [];

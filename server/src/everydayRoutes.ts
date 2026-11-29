@@ -10,7 +10,7 @@
  */
 import { addDays, todayOf } from '../../core/src/small.ts';
 import { search, type SearchKind } from '../../core/src/index.ts';
-import { busyLink, homeServices, manual } from '../../core/src/index.ts';
+import { busyLink, homeServices, householdAdult, manual } from '../../core/src/index.ts';
 import { prep, type PrepStepInput } from '../../core/src/index.ts';
 import { reminders, COVERS, EMAIL_SERVICE, NTFY_SERVICE, PUSH_SERVICE, type PushSender, type ReminderSettings } from '../../core/src/index.ts';
 import { displayName, dontForget, home, life, lookups, MAX_THING_PHOTO, recipeFromWeb, recipeText, weather, BOOK_SERVICE, GROCERY_SERVICE, RECIPE_WEB_SERVICE, TITLE_SERVICES, WEATHER_SERVICE, type Db, type Fetcher } from '../../core/src/index.ts';
@@ -222,7 +222,12 @@ export function everydayRoutes(db: Db, options: Outside = {}): Route[] {
     ['DELETE', /^\/api\/weather$/, async (c) => ({ json: { ...await skies(c).turnOff(), service: WEATHER_SERVICE } })],
 
     // The house manual, and the link it's shared by. See core/'s manual.ts.
-    ['GET', /^\/api\/manual$/, async (c) => ({ json: await book(c).get() })],
+    ['GET', /^\/api\/manual$/, async (c) => {
+      if (c.user.kind === 'adult') return { json: await book(c).get() };
+      // A kid or a helper reads the adult's manual, without the entries marked private and without the link it is shared by.
+      const m = await manual(db, await householdAdult(db, c.user.id), c.clock).get();
+      return { json: { ...m, sections: m.sections.map((sec) => ({ ...sec, ideas: [], entries: sec.entries.filter((e) => !e.private) })), share: { on: false, token: null, expires_on: null, pets: true } } };
+    }],
     ['POST', /^\/api\/manual\/entries$/, async (c) => ({ status: 201, json: await book(c).addEntry(entryFrom(c.body)) })],
     ['PUT', /^\/api\/manual\/entries\/(\d{1,15})$/, async (c) => ({ json: await book(c).updateEntry(c.id, entryFrom(c.body)) })],
     ['DELETE', /^\/api\/manual\/entries\/(\d{1,15})$/, async (c) => ({ json: await book(c).removeEntry(c.id) })],

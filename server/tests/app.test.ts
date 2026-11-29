@@ -74,7 +74,7 @@ async function member(admin: ReturnType<typeof visitor>, username: string) {
   return someone;
 }
 
-/** A kid's own sign-in, for a child in the household. Adults share the kitchen and calendar; a kid keeps their own, so the tests that need "another person with a kitchen of their own" use one. */
+/** A kid's own sign-in, for a child in the household. Adults share the kitchen and calendar; a kid only reads the family's kitchen and calendar, so the tests that need "another person who may not change them" use one. */
 async function kidMember(admin: ReturnType<typeof visitor>, username: string) {
   const name = `Child ${username}`;
   const child = (await admin.post('/api/things/upkeep/members', { name })).json.find((m: { name: string }) => m.name === name);
@@ -257,11 +257,11 @@ it('the kitchen answers the pages as it always has', async () => {
   expect((await admin.post(`/api/kitchen/plan/${meal.id}/cooked`)).status).toBe(409);
   expect((await admin.post('/api/kitchen/grocery/clear-done')).json.map((i: { label: string }) => i.label)).toEqual(['Salt']);
 
-  // A kid has a kitchen of their own.
+  // A kid reads the family's kitchen and does not change it (kinds.test.ts has the rest).
   const other = await kidMember(admin, 'partner');
-  expect((await other.get(`/api/kitchen/recipes/${id}`)).status).toBe(404);
-  expect((await other.get('/api/kitchen/recipes')).json).toEqual([]);
-  expect((await other.post('/api/kitchen/plan', { day: MONDAY, recipe_id: id })).status).toBe(404);
+  expect((await other.get(`/api/kitchen/recipes/${id}`)).status).toBe(200);
+  expect((await other.get('/api/kitchen/recipes')).json).toHaveLength(1);
+  expect((await other.post('/api/kitchen/plan', { day: MONDAY, recipe_id: id })).status).toBe(403);
 
   expect((await admin.delete(`/api/kitchen/recipes/${id}`)).status).toBe(204);
   expect((await admin.get('/api/kitchen/recipes')).json).toEqual([]);
@@ -370,7 +370,7 @@ it("a recipe's picture is kept, shown, replaced and removed over the web, and is
 
   const other = await kidMember(admin, 'partner');
   expect([(await other.get(`/api/kitchen/recipes/${soup.id}/photo`)).status, (await other.put(`/api/kitchen/recipes/${soup.id}/photo`, { data: png.toString('base64') })).status,
-    (await other.delete(`/api/kitchen/recipes/${soup.id}/photo`)).status]).toEqual([404, 404, 404]);
+    (await other.delete(`/api/kitchen/recipes/${soup.id}/photo`)).status]).toEqual([200, 403, 403]);
   expect((await admin.get(`/api/kitchen/recipes/${soup.id}/photo`)).status).toBe(200);
 
   expect((await admin.delete(`/api/kitchen/recipes/${soup.id}/photo`)).json.has_photo).toBe(false);
@@ -999,8 +999,8 @@ it('a recipe says what it is cooked in, and the week flags a meal that needs mor
   expect(short.map((s: { label: string; need: number; have: number | null; short: number }) => [s.label, s.need, s.have, s.short])).toEqual([['8x8 baking dish', 3, 2, 1], ['Wire rack', 1, null, 1]]);
   expect((await admin.get('/api/kitchen/equipment')).status).toBe(422);
   const other = await kidMember(admin, 'partner');
-  expect((await other.get(`/api/kitchen/equipment?start=${MONDAY}`)).json).toEqual([]);
-  expect((await other.post('/api/kitchen/recipes', { title: 'Theirs', equipment: [{ item_id: dish.id }] })).status).toBe(404);
+  expect((await other.get(`/api/kitchen/equipment?start=${MONDAY}`)).status).toBe(200); // a kid reads the family's kitchen
+  expect((await other.post('/api/kitchen/recipes', { title: 'Theirs', equipment: [{ item_id: dish.id }] })).status).toBe(403);
 });
 
 it("Don't forget names a few things quietly, and Later and Not now put one away for each person", async () => {
@@ -1169,7 +1169,7 @@ it('a database from before things and projects is upgraded, with a copy saved fi
   for (const column of ['returned', 'after_trip', 'after_done', 'job_id', 'job_seen', 'thaw_pounds']) await database.db.run(`ALTER TABLE plan_items DROP COLUMN ${column}`);
   for (const column of ['served_at', 'food_kind', 'parts', 'start_time', 'end_time', 'place']) await database.db.run(`ALTER TABLE plans DROP COLUMN ${column}`);
   for (const column of ['every_days', 'every_from']) await database.db.run(`ALTER TABLE routine_steps DROP COLUMN ${column}`);
-  for (const table of ['helper_shares', 'care_log', 'care_contacts', 'care_papers', 'care_visits', 'care_shares', 'care_people', 'project_pictures', 'split_shares', 'splits', 'money_pot_lines', 'money_pot_shares', 'money_pots', 'medicine_shares', 'medicines', 'jottings', 'rental_photos', 'rental_rooms', 'leases', 'landlord_notes', 'incident_additions', 'incidents', 'checkins', 'checkups', 'plant_photos', 'plant_harvests', 'plants', 'garden_frost', 'busy_shares', 'backup_copy', 'item_pieces', 'routine_closed','dont_forget_hidden', 'ai_log', 'ai_connections', 'ai_clients', 'measure_entries', 'measures', 'home_service_pins', 'home_service_people', 'home_services', 'media_list_items', 'media_lists', 'item_fields', 'outdoor_harvest', 'outdoor_catch', 'outdoor_seasons', 'outdoor_gear', 'outdoor_trip_years', 'outdoor_trips', 'holiday_ticks', 'holiday_steps', 'holiday_decor', 'holiday_gifts', 'holiday_people', 'holiday_years', 'holidays', 'trip_receipts', 'shopping_trips', 'routine_sent', 'routine_finished', 'routine_ticks', 'routine_steps', 'routine_times', 'routines', 'prep_sent', 'prep_steps', 'simplefin_accounts', 'simplefin_connections', 'money_goal_saved', 'money_goals', 'money_income', 'tag_links', 'tags', 'recipe_photos', 'auth_challenges', 'passkeys', 'recovery_codes', 'user_security', 'licenses','recall_checks', 'vehicle_recalls', 'manual_shares','manual_entries', 'pet_weights', 'item_documents', 'push_subscriptions', 'readings', 'upkeep_done', 'upkeep_supplies', 'upkeep_tools', 'upkeep_jobs', 'pets', 'household_members', 'item_history', 'item_activities', 'item_photos', 'money_entries', 'money_shares', 'money_categories', 'project_costs', 'followed_events', 'followed_calendars', 'calendar_feeds', 'stores', 'ingredient_barcodes', 'coupons', 'prices', 'plan_photos', 'plan_items', 'plans', 'mail_accounts', 'recipe_equipment', 'media_covers', 'media_log', 'media_copies', 'library_sources', 'media', 'media_sources', 'events', 'project_sessions', 'project_items', 'projects', 'item_values', 'items', 'places', 'kind_fields', 'kinds']) {
+  for (const table of ['kid_services', 'helper_shares', 'care_log', 'care_contacts', 'care_papers', 'care_visits', 'care_shares', 'care_people', 'project_pictures', 'split_shares', 'splits', 'money_pot_lines', 'money_pot_shares', 'money_pots', 'medicine_shares', 'medicines', 'jottings', 'rental_photos', 'rental_rooms', 'leases', 'landlord_notes', 'incident_additions', 'incidents', 'checkins', 'checkups', 'plant_photos', 'plant_harvests', 'plants', 'garden_frost', 'busy_shares', 'backup_copy', 'item_pieces', 'routine_closed','dont_forget_hidden', 'ai_log', 'ai_connections', 'ai_clients', 'measure_entries', 'measures', 'home_service_pins', 'home_service_people', 'home_services', 'media_list_items', 'media_lists', 'item_fields', 'outdoor_harvest', 'outdoor_catch', 'outdoor_seasons', 'outdoor_gear', 'outdoor_trip_years', 'outdoor_trips', 'holiday_ticks', 'holiday_steps', 'holiday_decor', 'holiday_gifts', 'holiday_people', 'holiday_years', 'holidays', 'trip_receipts', 'shopping_trips', 'routine_sent', 'routine_finished', 'routine_ticks', 'routine_steps', 'routine_times', 'routines', 'prep_sent', 'prep_steps', 'simplefin_accounts', 'simplefin_connections', 'money_goal_saved', 'money_goals', 'money_income', 'tag_links', 'tags', 'recipe_photos', 'auth_challenges', 'passkeys', 'recovery_codes', 'user_security', 'licenses','recall_checks', 'vehicle_recalls', 'manual_shares','manual_entries', 'pet_weights', 'item_documents', 'push_subscriptions', 'readings', 'upkeep_done', 'upkeep_supplies', 'upkeep_tools', 'upkeep_jobs', 'pets', 'household_members', 'item_history', 'item_activities', 'item_photos', 'money_entries', 'money_shares', 'money_categories', 'project_costs', 'followed_events', 'followed_calendars', 'calendar_feeds', 'stores', 'ingredient_barcodes', 'coupons', 'prices', 'plan_photos', 'plan_items', 'plans', 'mail_accounts', 'recipe_equipment', 'media_covers', 'media_log', 'media_copies', 'library_sources', 'media', 'media_sources', 'events', 'project_sessions', 'project_items', 'projects', 'item_values', 'items', 'places', 'kind_fields', 'kinds']) {
     await database.db.run(`DROP TABLE ${table}`);
   }
   // Columns later added to a table that was already there go back too.
@@ -1533,9 +1533,9 @@ it('download everything: a zip with a dated name that holds only your own, and a
   time = new Date('2046-03-05T12:00:00Z');
   const admin = await owner();
   const other = await member(admin, 'partner');
-  const kid = await kidMember(admin, 'kidx'); // a kid keeps their own recipes: they are never in an adult's download
+  const kid = await kidMember(admin, 'kidx'); // a kid never adds recipes, so none of theirs is in an adult's download
   await admin.post('/api/kitchen/recipes/import', { text: 'Crème brûlée\n1 cup cream\nWarm the cream.' });
-  await kid.post('/api/kitchen/recipes/import', { text: 'Partner pie\n1 apple\nBake it.' });
+  expect((await kid.post('/api/kitchen/recipes/import', { text: 'Partner pie\n1 apple\nBake it.' })).status).toBe(403); // a kid only reads the family's recipes
   const kind = (await admin.post('/api/things/kinds', { name: 'Fabric' })).json.find((k: { name: string }) => k.name === 'Fabric');
   const thing = (await admin.post('/api/things/items', { kind_id: kind.id, name: 'Blue linen', quantity: 3 })).json;
   const photo = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 1, 2, 3]);
@@ -1769,9 +1769,9 @@ it('prep reminders are kept on a recipe and on a meal, and listed for the week a
   expect((await admin.delete(`/api/kitchen/plan/${meal.id}`)).status).toBe(204);
   expect((await admin.get('/api/prep/coming?meals_from=2046-03-05&days=7')).json).toEqual([]);
   expect((await admin.get(`/api/prep/recipes/${recipe.id}`)).json).toHaveLength(2);
-  // Nobody else can read or change them (a kid has a kitchen of their own).
+  // A kid can read them but not change them.
   const other = await kidMember(admin, 'partner');
-  expect((await other.put(`/api/prep/recipes/${recipe.id}`, { steps: [] })).status).toBe(404);
+  expect((await other.put(`/api/prep/recipes/${recipe.id}`, { steps: [] })).status).toBe(403);
   expect((await visitor().get('/api/prep/coming')).status).toBe(401);
 });
 

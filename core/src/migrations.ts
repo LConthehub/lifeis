@@ -2447,6 +2447,21 @@ export const MIGRATIONS: Migration[] = [
       `ALTER TABLE plans ADD COLUMN just_me INTEGER NOT NULL DEFAULT 0`,
     ],
   },
+  {
+    number: 90,
+    name: 'outside services an adult turned on for a kid sign-in',
+    statements: [
+      // One row per kid and service. A kid reaches an outside service (a look-up, see core/src/lookups.ts) only while its row is here.
+      `CREATE TABLE kid_services (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        kid_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+        service TEXT NOT NULL,
+        set_by INTEGER,
+        created_at TEXT NOT NULL,
+        UNIQUE (kid_id, service)
+      )`,
+    ],
+  },
 ];
 
 export const LATEST =MIGRATIONS[MIGRATIONS.length - 1]!.number;
