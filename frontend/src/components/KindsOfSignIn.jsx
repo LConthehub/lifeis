@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import axios from 'axios';
+import { OnOffBox } from './OnOff';
 import { buttonClass, errorMessage, Field, inputClass, quietButtonClass } from './ui';
 
 const touch = 'min-h-[44px]';
@@ -34,6 +35,13 @@ export function KindsOfSignIn({ home, reload }) {
       setHelper({ name: '', username: '', password: '', ends_on: '' });
     }, 'Made. They can sign in now.');
   };
+  const choose = (s, body, ok) => attempt(async () => { await axios.put(`/api/household/signins/${s.id}`, body); }, ok);
+  const toggleOutside = (s, key, on) => choose(s, { outside: on ? [...new Set([...s.outside, key])] : s.outside.filter((k) => k !== key) }, 'Saved.');
+  const toggleShare = (s, share, on) => {
+    const wanted = new Set(s.parts);
+    for (const part of share.parts) { if (on) wanted.add(part); else wanted.delete(part); }
+    return choose(s, { parts: [...wanted] }, 'Saved.');
+  };
   const setEnd = (s, day) => attempt(async () => { await axios.put(`/api/household/signins/${s.id}`, { ends_on: day || null }); setEnds((all) => ({ ...all, [s.id]: undefined })); },
     day ? 'Saved.' : 'Saved. This sign-in has no end date.');
 
@@ -41,13 +49,18 @@ export function KindsOfSignIn({ home, reload }) {
     <div className="space-y-3" data-sign-ins>
       <h3 className="text-xs font-medium text-gray-600 dark:text-life-200">Sign-ins for kids and helpers</h3>
       <p className="text-sm text-gray-700 dark:text-life-100">
-        A kid sign-in opens the calendar, groceries, meals and recipes, shared lists, their own chores and routines, pets and the house manual.
-        What a kid adds is private to them, just like yours. A kid never sees money, the things you keep private, anyone else's checkups or medicines,
-        the incident log, mail, the assistant, keys, or Settings beyond their own password and look. Nothing a kid does reaches outside this device.
+        A kid sign-in opens the family's everyday parts: the household calendar and plans, the grocery list, meals and recipes, the pets and the house manual,
+        and the chores and routines for their own child. A kid can add to the grocery list and check things off. A kid never sees money, the things you keep
+        private, anyone else's checkups or medicines, the incident log, mail, the assistant, keys, anything you marked Just me, or Settings beyond their own
+        password and look. Nothing a kid does reaches outside this device unless you turn that one thing on below.
+      </p>
+      <p className="text-sm text-gray-700 dark:text-life-100" data-kid-privacy>
+        What a kid keeps private: their own lists and timers, and their own password and look. What you can see: what is on the shared calendar and the
+        grocery list (what a kid adds goes on the shared list), and the chores and routine steps a kid checks off (they carry the kid's name).
       </p>
       <p className="text-sm text-gray-700 dark:text-life-100">
-        A helper sees only what an adult shares with them by name. They can look and check things off. They cannot add, change or remove.
-        Choosing what a helper sees is coming. Until then a helper sees nothing.
+        A helper sees only what an adult shares with them by name, and only until their last day. They can look and check things off. They cannot add, change
+        or remove. Choose what each helper sees under their name below.
       </p>
 
       {home.signins.length > 0 && (
@@ -62,6 +75,29 @@ export function KindsOfSignIn({ home, reload }) {
               <p className="text-xs text-gray-600 dark:text-life-200">
                 Signs in as {s.username}. {s.ends_on ? `Works through ${s.ends_on}.` : 'No end date.'}
               </p>
+              {s.kind === 'kid' && (
+                <fieldset className="space-y-1" data-kid-outside>
+                  <legend className="text-sm font-medium text-life-800 dark:text-life-50">Outside look-ups for {s.name}</legend>
+                  <p className="text-xs text-gray-600 dark:text-life-200">All off. Anything that sends something outside this device stays off for a kid unless you turn that one on here.</p>
+                  {(home.kid_services ?? []).map((service) => (
+                    <div key={service.key}>
+                      <OnOffBox label={`${service.name}: look up by barcode`} checked={s.outside.includes(service.key)} onChange={(on) => toggleOutside(s, service.key, on)} />
+                      <p className="ml-8 text-xs text-gray-600 dark:text-life-200">What is sent: {service.sends}</p>
+                    </div>
+                  ))}
+                </fieldset>
+              )}
+              {s.kind === 'helper' && (
+                <fieldset className="space-y-1" data-helper-shares>
+                  <legend className="text-sm font-medium text-life-800 dark:text-life-50">Shared with {s.name}</legend>
+                  <p className="text-xs text-gray-600 dark:text-life-200">
+                    {s.parts.length === 0 ? `Nothing yet. ${s.name} sees nothing until you share something.` : `${s.name} sees only what is checked, and can look and check things off.`}
+                  </p>
+                  {(home.helper_shares ?? []).map((share) => (
+                    <OnOffBox key={share.key} label={share.label} checked={share.parts.every((p) => s.parts.includes(p))} onChange={(on) => toggleShare(s, share, on)} />
+                  ))}
+                </fieldset>
+              )}
               <div className="flex flex-wrap items-end gap-2">
                 <Field label={`Last day for ${s.name}`}>
                   <input type="date" value={ends[s.id] ?? s.ends_on ?? ''} onChange={(e) => setEnds({ ...ends, [s.id]: e.target.value })} className={`${inputClass} !w-44 ${touch}`} />

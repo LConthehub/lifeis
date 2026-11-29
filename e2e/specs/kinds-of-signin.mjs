@@ -46,7 +46,7 @@ const card = household(boss);
 await card.scrollIntoViewIfNeeded();
 await card.getByLabel("A child's name").fill('Charlie'); await card.getByRole('button', { name: 'Add a child' }).click(); await wait(900);
 const words = (await card.locator('[data-sign-ins]').innerText()).replace(/\s+/g, ' ');
-check('the card says in plain words what a kid reaches and keeps private', /What a kid adds is private to them/.test(words) && /never sees money/.test(words) && /Nothing a kid does reaches outside this device/.test(words), words.slice(0, 120));
+check('the card says in plain words what a kid reaches and keeps private', /What a kid keeps private/.test(words) && /never sees money/.test(words) && /reaches outside this device unless you turn that one thing on/.test(words), words.slice(0, 120));
 const make = card.getByRole('form', { name: 'Make a kid sign-in' });
 await make.getByLabel('Which child').selectOption({ label: 'Charlie' });
 await make.getByLabel('Sign-in name').fill('charlie');

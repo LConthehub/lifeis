@@ -499,14 +499,15 @@ it('the kid and helper sign-ins are in the download with no password, and a down
   await fill(ana);
   const child = (await upkeep(db, ana, clock).addMember('Charlie')).find((m) => m.name === 'Charlie')!;
   const made = signins(db, ana, clock);
-  await made.add({ kind: 'kid', username: 'charlie', hash: 'SECRET-HASH-1', child: child.id });
+  const kidId = await made.add({ kind: 'kid', username: 'charlie', hash: 'SECRET-HASH-1', child: child.id });
+  await made.setOutside(kidId, ['books']);
   const helper = await made.add({ kind: 'helper', username: 'loretta', hash: 'SECRET-HASH-2', name: 'Loretta', ends_on: '2046-04-01' });
   await made.shareParts(helper, ['kitchen/grocery']);
   const { files } = await splitDownload((await exportEverything(db, ana, clock)).bytes);
   const ben = await person('ben'); // a grown-up joining this house: the kid sign-in of the test is not in the way
   const text = files['sign-ins.csv']!;
-  expect(text).toContain('charlie,Kid,Charlie');
-  expect(text).toContain('loretta,Helper,,2046-04-01,kitchen/grocery,ana');
+  expect(text).toContain('charlie,Kid,Charlie,,,books,ana'); // the outside look-up an adult turned on for the kid goes out too
+  expect(text).toContain('loretta,Helper,,2046-04-01,kitchen/grocery,,ana');
   expect(Object.values(files).join('\n')).not.toContain('SECRET-HASH');
   expect(files['README.txt']).toContain('sign-ins.csv');
   expect((await lookAtDownload(db, ben, files, clock)).kinds.find((k) => k.key === 'signins')).toMatchObject({ importable: false, found: 3 }); // charlie, loretta, and bob's own kid sign-in

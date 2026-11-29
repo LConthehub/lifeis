@@ -33,8 +33,9 @@ export const SEEN = '(owner_id = ? OR shared = 1)';
  * wraps a part (kitchen, calendar, plans...) so each call first looks up who is in reach and hands it to the part.
  */
 export async function reachOf(q: Queries, user: number): Promise<number[]> {
-  const me = await q.get<{ kind: string }>('SELECT kind FROM users WHERE id = ?', [user]);
-  if (!me) return [user];
+  const me = await q.get<{ kind: string; made_by: number | null }>('SELECT kind, made_by FROM users WHERE id = ?', [user]);
+  // A kid or helper sign-in an adult made (signins.ts always records who) reads what the adults share. One that no adult made reads only its own.
+  if (!me || (me.kind !== 'adult' && me.made_by === null)) return [user];
   const others = await q.all<{ id: number }>("SELECT id FROM users WHERE kind = 'adult' AND id != ? ORDER BY id", [user]);
   return [user, ...others.map((r) => r.id)];
 }
