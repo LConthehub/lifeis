@@ -8,7 +8,7 @@ export const SignInKindContext = createContext('adult');
 export const useSignInKind = () => useContext(SignInKindContext);
 
 /** Controls that add, change or remove something (the words they carry), and links to parts that are for adults. */
-const CHANGES = /^(\+\s*|add\b|new\b|edit\b|delete\b|remove\b|rename\b|import\b|copy\b|move\b|make\b|create\b|plan (a|the|meal)\b|share\b)/i;
+const CHANGES = /^(\+\s*|add\b|new\b|edit\b|delete\b|remove\b|rename\b|import\b|copy\b|move\b|make\b|create\b|plan (a|the|meal)\b|share\b|choose several\b)/i;
 
 /**
  * For a kid or a helper: hides, on the pages they open, the buttons that add, edit or delete and the links to parts they cannot open.
