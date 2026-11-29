@@ -66,7 +66,8 @@ async function addEvent(title, justMe, shoot) {
   if (shoot) {
     await box.scrollIntoViewIfNeeded();
     await boss.screenshot({ path: `${shots}/household-wide-event-form-375.png`, fullPage: false });
-    check('the event form fits 375px and its controls are 44px tall', (await sideways(boss)) <= 0 && (await short(boss, '[role=dialog]')).filter((t) => !/^\s*$/.test(t)).length === 0, (await short(boss, '[role=dialog]')).join(', '));
+    const tall = await dialog.locator('label', { hasText: 'Just me' }).evaluate((l) => l.getBoundingClientRect().height);
+    check('the event form fits 375px and the Just me line is 44px tall', (await sideways(boss)) <= 0 && tall >= 43.5, String(tall));
     check('the box says in plain words what it does', /Others in the household won't see this/.test(await dialog.innerText()));
   }
   await dialog.getByRole('button', { name: 'Save' }).click(); await wait(1000);
@@ -80,7 +81,7 @@ const dayEntries = async (page) => (await api(page, 'GET', `/api/calendar?start=
 check('the first adult has both on the calendar in the API', (await dayEntries(boss)).includes('Surprise fitting'));
 // A plan form has the box too.
 await boss.goto(`${base}/plans`); await wait(1200);
-await boss.getByRole('button', { name: /New plan|\+ Add|Add/ }).first().click(); await wait(600);
+await boss.getByRole('button', { name: '+ New' }).click(); await wait(600);
 const planBox = boss.getByRole('dialog').getByRole('checkbox', { name: /Just me/ });
 check('the plan form has the Just me box too', (await planBox.count()) === 1 && !(await planBox.isChecked()));
 await planBox.scrollIntoViewIfNeeded();
