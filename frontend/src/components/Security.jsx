@@ -61,7 +61,7 @@ function TwoStep({ status, reload, onCodes }) {
   useEffect(() => {
     if (!setup) return undefined;
     let cancelled = false;
-    import('qrcode').then(({ default: QRCode }) => QRCode.toDataURL(setup.uri, { errorCorrectionLevel: 'M', margin: 1, width: 240 }))
+    import('../qr.js').then(({ qrPicture }) => qrPicture(setup.uri, 240, { plain: true }))
       .then((url) => { if (!cancelled) setPicture(url); }).catch(() => {});
     return () => { cancelled = true; };
   }, [setup]);
