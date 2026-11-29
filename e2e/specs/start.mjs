@@ -174,7 +174,9 @@ await d2.getByRole('button', { name: 'Skip, show me everything' }).click(); awai
 check('skipping on the first step closes it', (await d2.count()) === 0);
 const life = (await api(second, 'GET', '/api/life')).json;
 check('everything shows, as it always did', life.sections.length === 6 && (await second.locator('nav[aria-label="Home and sections"] a').count()) === 6, JSON.stringify(life.sections));
-check('and no sample was made', (await api(second, 'GET', '/api/kitchen/recipes')).json.length === 0 && (await api(second, 'GET', '/api/kitchen/grocery')).json.length === 0);
+// The kitchen is the household's: a second adult sees the first one's kitchen, and made no sample of their own.
+const firstKitchen = [(await api(page, 'GET', '/api/kitchen/recipes')).json.length, (await api(page, 'GET', '/api/kitchen/grocery')).json.length];
+check('and no sample was made', (await api(second, 'GET', '/api/kitchen/recipes')).json.length === firstKitchen[0] && (await api(second, 'GET', '/api/kitchen/grocery')).json.length === firstKitchen[1]);
 await second.reload(); await wait(second, 1500);
 check('nor any card, nor the dialog again', (await d2.count()) === 0 && (await second.getByRole('region', { name: /Start here|Finish setting up/ }).count()) === 0);
 

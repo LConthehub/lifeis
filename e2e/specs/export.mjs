@@ -96,11 +96,12 @@ await sam.getByRole('textbox').first().fill('sam');
 await sam.locator('input[type=password]').fill(PASS);
 await sam.getByRole('button', { name: /Make my account|Sign in/ }).click(); await wait(sam, 2000);
 await firstRun(sam);
-say('the fresh account has no recipes and no things', (await api(sam, 'GET', '/api/kitchen/recipes')).length === 0 && (await api(sam, 'GET', '/api/things/items')).length === 0);
+// The kitchen is the household's, so a second adult already has the first one's recipes; things stay each person's own.
+say('the fresh account has no things, and the two recipes of the household', (await api(sam, 'GET', '/api/kitchen/recipes')).length === 2 && (await api(sam, 'GET', '/api/things/items')).length === 0);
 await sam.goto(base + '/settings/data'); await wait(sam, 1200);
 await sam.getByLabel(/A download from Life Is/).setInputFiles(file); await wait(sam, 2500);
 text = await sam.locator('main').innerText();
-say('it shows what the file holds, per kind, with counts', /Recipes/.test(text) && /2 records: 2 new/.test(text) && /Things, with their photos and papers/.test(text) && /Pets/.test(text) && /Calendar events/.test(text), text.slice(0, 600));
+say('it shows what the file holds, per kind, with counts', /Recipes/.test(text) && /2 records: 2 already here/.test(text) && /1 record: 1 new/.test(text) && /Things, with their photos and papers/.test(text) && /Pets/.test(text) && /Calendar events/.test(text), text.slice(0, 600));
 say('and says nothing is overwritten or deleted', /ever overwritten or deleted/.test(text));
 // Only recipes and things.
 const only = async (page) => {
@@ -117,7 +118,7 @@ say('at 375 px wide nothing scrolls sideways', !sideways);
 say('and every control is at least 44 px tall', small.filter((s) => /Export|Import|Cancel|Recipes|Things|Pets|Places/.test(s)).length === 0, JSON.stringify(small));
 await sam.getByRole('button', { name: /^Import 2 kinds$/ }).click(); await wait(sam, 3500);
 text = await sam.locator('main').innerText();
-say('it reports what came in, kind by kind', /Recipes: 2 added, 0 already here/.test(text) && /Things, with their photos and papers: 1 added, 0 already here/.test(text), text.slice(0, 700));
+say('it reports what came in, kind by kind', /Recipes: 0 added, 2 already here/.test(text) && /Things, with their photos and papers: 1 added, 0 already here/.test(text), text.slice(0, 700));
 say('the pictures follow, and are counted', /Pictures and papers: 1 kept/.test(text), text.slice(0, 700));
 const names = (await api(sam, 'GET', '/api/kitchen/recipes')).map((r) => r.title).sort();
 const items = await api(sam, 'GET', '/api/things/items');
