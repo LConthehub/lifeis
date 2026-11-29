@@ -200,7 +200,7 @@ const zine = await page.locator('[data-zine]').evaluate((root) => {
     return { page: Number(p.dataset.page), content: p.dataset.content, x: Math.round(r.left), y: Math.round(r.top), w: Math.round(r.width), h: Math.round(r.height), turn: Math.round(Math.atan2(m.b, m.a) * 180 / Math.PI), text: p.innerText.replace(/\s+/g, ' '),
       fits: p.scrollHeight <= p.clientHeight + 1 && (!last || last.offsetTop + last.offsetHeight <= p.clientHeight + 1) };
   });
-  return { panels, grid: { width: root.querySelector('.zine-grid').offsetWidth }, upright: root.getBoundingClientRect().height > root.getBoundingClientRect().width, cut: !!root.querySelector('[data-cut-line]'), folds: root.querySelectorAll('.zine-fold-v, .zine-fold-h').length, qr: root.querySelector('[data-wifi] img')?.naturalWidth > 0 };
+  return { panels, grid: { width: root.querySelector('.zine-grid').offsetWidth }, upright: root.getBoundingClientRect().height > root.getBoundingClientRect().width, cut: !!root.querySelector('[data-cut-line] [data-scissors]'), folds: root.querySelectorAll('.zine-fold-v, .zine-fold-h').length, qr: root.querySelector('[data-wifi] img')?.naturalWidth > 0 };
 });
 const byPlace = [...zine.panels].sort((a, b) => a.y - b.y || a.x - b.x);
 check('the zine is 8 panels, 4 across and 2 down: top row 5 4 3 2, bottom row 6 7 8 1', byPlace.map((p) => p.page).join(',') === '5,4,3,2,6,7,8,1', byPlace.map((p) => p.page).join(','));
@@ -210,7 +210,7 @@ check('read in page order: cover, emergencies, contacts, Wi-Fi, pets, quirks, se
 check('every panel is 2 3/4 x 4 1/4 in, and the sheet is the whole 11 x 8 1/2 in', zine.panels.every((p) => p.w === 264 && p.h === 408) && Math.round(zine.grid.width) === 1056, JSON.stringify(zine.grid));
 check('the page is upright (portrait) with the sheet turned on it, so phones that ignore a landscape page print it full size', zine.upright);
 check('nothing is cut off at the foot of a panel', zine.panels.every((p) => p.fits), zine.panels.filter((p) => !p.fits).map((p) => p.content).join(','));
-check('there are light dashed fold lines and a cut line between the middle four panels, and the back cover says "fold and cut"', zine.folds === 4 && zine.cut && /Fold and cut/.test(zine.panels.find((p) => p.content === 'back').text));
+check('there are light dashed fold lines and a cut line with a scissors mark between the middle four panels, and the back cover says "fold and cut"', zine.folds === 4 && zine.cut && /Fold and cut/.test(zine.panels.find((p) => p.content === 'back').text));
 check('too much for a panel is shortened with "more in the full manual"', /More in the full manual/.test(zine.panels.find((p) => p.content === 'contacts').text), zine.panels.find((p) => p.content === 'contacts').text.slice(-80));
 check('the Wi-Fi panel has the code, and the cover is "Life is in order" House Manual', zine.qr && /SampleHome/.test(zine.panels.find((p) => p.content === 'wifi').text) && /Life is in order/.test(zine.panels.find((p) => p.content === 'cover').text) && /House Manual/.test(zine.panels.find((p) => p.content === 'cover').text));
 await picture('manual-zine');

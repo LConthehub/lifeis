@@ -145,6 +145,8 @@ input, button, select, textarea { font-weight: inherit; }
 .zine-fold-v { top: 0; bottom: 0; border-left-width: 0.5pt; }
 .zine-fold-h { left: 0; right: 0; top: 50%; border-top-width: 0.5pt; }
 .zine-cut { left: 25%; width: 50%; top: 50%; border-top: 1.5pt dashed #8c5a33; }
+/* A plain scissors mark (a text character, not a picture) sitting on the start of the cut line. */
+.zine-scissors { position: absolute; left: 0.35in; top: 0; transform: translateY(-54%); padding: 0 0.04in; background: #fff; color: #8c5a33; font: 20pt/1 "Segoe UI Symbol", "Apple Symbols", "DejaVu Sans", sans-serif; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
 .zine-note { font-size: 7.5pt; line-height: 1.25; }
 /* Stickers keep their size and layout in every style; the Life Is look only warms the cut line. */
 .sticker-sheet.pf[data-print-style="life"] > li { border-color: #d9a82a; }

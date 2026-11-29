@@ -241,7 +241,7 @@ function ZineGrid(props) {
       <span className="zine-fold-v" style={{ left: '50%' }} aria-hidden="true" />
       <span className="zine-fold-v" style={{ left: '75%' }} aria-hidden="true" />
       <span className="zine-fold-h" aria-hidden="true" />
-      <span className="zine-cut" data-cut-line aria-hidden="true" />
+      <span className="zine-cut" data-cut-line aria-hidden="true"><span className="zine-scissors" data-scissors>{'✂︎'}</span></span>
     </div>
   );
 }
