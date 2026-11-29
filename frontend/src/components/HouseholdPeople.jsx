@@ -89,8 +89,11 @@ export function HouseholdPeople() {
                 <div className="flex flex-wrap items-center gap-2 text-sm text-gray-800 dark:text-life-50">
                   <span className="min-w-0 break-words font-medium">{p.name}</span>
                   <span className="text-xs text-gray-500 dark:text-life-300">{p.kind === 'pet' ? (p.species ? `Pet, ${p.species}` : 'Pet') : 'Child'} · added by {p.added_by}</span>
-                  <button type="button" onClick={() => { setRenaming(`${p.kind}-${p.id}`); setName(p.name); }} className={`${quietButtonClass} ${touch}`} aria-label={`Rename ${p.name}`}>Rename</button>
-                  {p.can_remove && <button type="button" onClick={() => remove(p)} className={`${quietButtonClass} ${touch}`} aria-label={`Remove ${p.name}`}>Remove</button>}
+                  {/* The buttons sit together on their own line, so a long name never leaves one hanging. */}
+                  <div className="flex w-full gap-2">
+                    <button type="button" onClick={() => { setRenaming(`${p.kind}-${p.id}`); setName(p.name); }} className={`${quietButtonClass} ${touch}`} aria-label={`Rename ${p.name}`}>Rename</button>
+                    {p.can_remove && <button type="button" onClick={() => remove(p)} className={`${quietButtonClass} ${touch}`} aria-label={`Remove ${p.name}`}>Remove</button>}
+                  </div>
                 </div>
               )}
             </li>

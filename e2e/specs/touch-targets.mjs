@@ -76,7 +76,7 @@ await addLine('2 lb chicken thighs'); await addLine('onions'); await usual('onio
 await page.getByRole('button', { name: 'Share the list' }).click(); await wait(500);
 const preview = () => dialog.locator('[data-share-preview]').innerText();
 let shared = await preview();
-say('the sheet shows the list as it will be sent: ' + flat(shared).slice(0, 90), /^Groceries \(4 things\)\n/.test(shared) && /Aldi\n- onions/.test(shared) && /- 2 lb chicken thighs/.test(shared) && !/leeks|potatoes/.test(shared));
+say('the sheet shows the list as it will be sent: ' + flat(shared).slice(0, 90), /^Groceries \(4 items\)\n/.test(shared) && /Aldi\n- onions/.test(shared) && /- 2 lb chicken thighs/.test(shared) && !/leeks|potatoes/.test(shared));
 say('it says plainly that Life Is sends nothing on its own', /Life Is sends nothing on its own/.test(await dialog.innerText()));
 await dialog.getByLabel('Grouped by aisle').check(); await wait(300);
 const byAisle = await preview();
@@ -87,11 +87,11 @@ say('one plain list has no headings', plain.split('\n').slice(2).every((l) => l.
 await dialog.getByLabel('Grouped by store').check(); await wait(300);
 await dialog.getByLabel('Just Aldi').check(); await wait(300);
 const narrowed = await preview();
-say('"Just Aldi" leaves Aldi and what can be got anywhere: ' + flat(narrowed).slice(0, 90), /^Groceries for Aldi \(3 things\)/.test(narrowed) && !/coffee/.test(narrowed) && /- soap/.test(narrowed));
+say('"Just Aldi" leaves Aldi and what can be got anywhere: ' + flat(narrowed).slice(0, 90), /^Groceries for Aldi \(3 items\)/.test(narrowed) && !/coffee/.test(narrowed) && /- soap/.test(narrowed));
 await dialog.getByLabel('Everything still to get').check(); await wait(300);
 await dialog.getByLabel('Include what is already in the buggy').check(); await wait(300);
 const withBought = await preview();
-say('the buggy can be included, set apart from what is still to get', /In the buggy\n- leeks\n- potatoes/.test(withBought) && /^Groceries \(4 things, 2 in the buggy\)/.test(withBought));
+say('the buggy can be included, set apart from what is still to get', /In the buggy\n- leeks\n- potatoes/.test(withBought) && /^Groceries \(4 items, 2 in the buggy\)/.test(withBought));
 await dialog.getByLabel('Include what is already in the buggy').uncheck();
 await dialog.getByLabel('With check boxes').check(); await wait(300);
 const boxed = await preview();

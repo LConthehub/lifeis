@@ -75,7 +75,7 @@ check('every control is at least 44px tall', (await short()).length === 0, (awai
 const added = await voice('POST', '/api/voice/groceries', key, { text: 'milk, eggs and pie crust' });
 check('adding "milk, eggs and pie crust" says Added 3', added.status === 200 && added.text === "Added 3. That's 3 on the list." && /text\/plain/.test(added.type), added.text);
 const listed = await voice('GET', '/api/voice/groceries', key);
-check('what do I need from the store speaks the list', /^3 things\. /.test(listed.text), listed.text);
+check('what do I need from the store speaks the list', /^3 items\. /.test(listed.text), listed.text);
 const reminder = await voice('POST', '/api/voice/reminders', key, { text: 'Call the dentist', when: 'tomorrow at 3pm' });
 check('a reminder is added', reminder.text === 'Reminder added for tomorrow at 3 PM: Call the dentist.', reminder.text);
 // ---- the newer ones: a jotting, putting a thing away, asking where it is ----

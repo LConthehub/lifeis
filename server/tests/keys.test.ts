@@ -116,7 +116,7 @@ it('a key does what it is allowed to, as its person, and nothing else', async ()
   expect((await visitor().post('/api/voice/groceries', { text: 'milk, eggs and pie crust' }, asKey(adder))).text).toMatch(/^That was|^Those were/);
   // Reading is for the reader, and it cannot read anything else.
   const said = await visitor().get('/api/voice/groceries', asKey(key));
-  expect(said.text).toMatch(/^3 things\. /);
+  expect(said.text).toMatch(/^3 items\. /);
   expect((await visitor().get('/api/voice/dinner', asKey(key))).status).toBe(403);
   expect((await visitor().get('/api/voice/today', asKey(key))).status).toBe(403);
   expect((await visitor().post('/api/voice/reminders', { text: 'x' }, asKey(key))).status).toBe(403);
