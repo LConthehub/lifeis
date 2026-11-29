@@ -194,12 +194,13 @@ await open('/manual?sheet=zine');
 await asPaper();
 const zine = await page.locator('[data-zine]').evaluate((root) => {
   const panels = [...root.querySelectorAll('.zine-panel')].map((p) => {
-    const r = p.getBoundingClientRect(); const m = new DOMMatrix(getComputedStyle(p).transform === 'none' ? undefined : getComputedStyle(p).transform);
+    // Measured in the sheet's own layout (offset*), since the whole sheet is turned a quarter turn on the upright page.
+    const r = { left: p.offsetLeft, top: p.offsetTop, width: p.offsetWidth, height: p.offsetHeight }; const m = new DOMMatrix(getComputedStyle(p).transform === 'none' ? undefined : getComputedStyle(p).transform);
     const kids = [...p.children]; const last = kids[kids.length - 1];
     return { page: Number(p.dataset.page), content: p.dataset.content, x: Math.round(r.left), y: Math.round(r.top), w: Math.round(r.width), h: Math.round(r.height), turn: Math.round(Math.atan2(m.b, m.a) * 180 / Math.PI), text: p.innerText.replace(/\s+/g, ' '),
-      fits: p.scrollHeight <= p.clientHeight + 1 && (!last || last.getBoundingClientRect().bottom <= r.bottom + 1) };
+      fits: p.scrollHeight <= p.clientHeight + 1 && (!last || last.offsetTop + last.offsetHeight <= p.clientHeight + 1) };
   });
-  return { panels, grid: root.querySelector('.zine-grid').getBoundingClientRect().toJSON(), cut: !!root.querySelector('[data-cut-line]'), folds: root.querySelectorAll('.zine-fold-v, .zine-fold-h').length, qr: root.querySelector('[data-wifi] img')?.naturalWidth > 0 };
+  return { panels, grid: { width: root.querySelector('.zine-grid').offsetWidth }, upright: root.getBoundingClientRect().height > root.getBoundingClientRect().width, cut: !!root.querySelector('[data-cut-line]'), folds: root.querySelectorAll('.zine-fold-v, .zine-fold-h').length, qr: root.querySelector('[data-wifi] img')?.naturalWidth > 0 };
 });
 const byPlace = [...zine.panels].sort((a, b) => a.y - b.y || a.x - b.x);
 check('the zine is 8 panels, 4 across and 2 down: top row 5 4 3 2, bottom row 6 7 8 1', byPlace.map((p) => p.page).join(',') === '5,4,3,2,6,7,8,1', byPlace.map((p) => p.page).join(','));
@@ -207,6 +208,7 @@ check('the top row is upside down, the bottom row is upright', byPlace.slice(0, 
 const inBook = [...zine.panels].sort((a, b) => a.page - b.page).map((p) => p.content);
 check('read in page order: cover, emergencies, contacts, Wi-Fi, pets, quirks, services, back cover', inBook.join(',') === 'cover,emergencies,contacts,wifi,pets,quirks,services,back', inBook.join(','));
 check('every panel is 2 5/8 x 4 in, and the sheet is 10 1/2 x 8 in', zine.panels.every((p) => p.w === 252 && p.h === 383 || p.w === 252 && p.h === 384) && Math.round(zine.grid.width) === 1008, JSON.stringify(zine.grid));
+check('the page is upright (portrait) with the sheet turned on it, so phones that ignore a landscape page print it full size', zine.upright);
 check('nothing is cut off at the foot of a panel', zine.panels.every((p) => p.fits), zine.panels.filter((p) => !p.fits).map((p) => p.content).join(','));
 check('there are light dashed fold lines and a cut line between the middle four panels, and the back cover says "fold and cut"', zine.folds === 4 && zine.cut && /Fold and cut/.test(zine.panels.find((p) => p.content === 'back').text));
 check('too much for a panel is shortened with "more in the full manual"', /More in the full manual/.test(zine.panels.find((p) => p.content === 'contacts').text), zine.panels.find((p) => p.content === 'contacts').text.slice(-80));

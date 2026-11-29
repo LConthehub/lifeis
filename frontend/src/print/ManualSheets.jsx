@@ -167,7 +167,7 @@ function ZinePanel({ page, turn, content, parts, services, wifiPicture, feeding 
       <div className={`zine-panel${turned}`} data-page={page} data-content={content}>
         <p className="z-phrase font-display" style={{ fontSize: '14pt', fontWeight: 650, color: '#e7602c', margin: 0 }}>{PHRASE}</p>
         <p className="z-item" style={{ marginTop: '0.1in' }}>Everything else is in the full manual. Ask whoever gave you this.</p>
-        <p className="zine-note" data-fold-and-cut style={{ marginTop: '0.2in' }}><b>Fold and cut.</b> Fold the sheet in half, top to bottom. Cut along the dashed line between the middle four panels, open it, fold the long way, and push the ends together.</p>
+        <p className="zine-note" data-fold-and-cut style={{ marginTop: '0.2in' }}><b>Fold and cut.</b> Hold the sheet sideways, this panel at the bottom. Fold it in half, top to bottom. Cut along the dashed line between the middle four panels, open it, fold the long way, and push the ends together.</p>
         <div style={{ position: 'absolute', left: '0.2in', right: '0.2in', bottom: '0.18in' }}><PrintStripe /></div>
       </div>
     );
@@ -268,7 +268,7 @@ function ZineOnly(props) {
   const [style] = usePrintStyle();
   return (
     <section className="pf pm zine" data-print-style={style} data-sheet="zine" data-zine aria-label="The pocket zine">
-      <PageRules margin="0.25in" landscape />
+      <PageRules margin="0.25in" />
       <ZineGrid {...props} />
     </section>
   );
