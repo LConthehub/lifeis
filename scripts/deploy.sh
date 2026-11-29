@@ -158,13 +158,15 @@ docker compose -f docker-compose.demo.yml --env-file .env.demo up -d
 healthy 8021 || echo "warning: the demo did not answer"
 
 say "The website"
-rm -rf private/site.new && cp -r docs/site private/site.new && rm -rf private/site && mv private/site.new private/site
-for url in https://lifeis.living/ https://demo.lifeis.living/api/health; do
-  host=$(echo "$url" | cut -d/ -f3)
-  code=$(curl -s -o /dev/null -w '%{http_code}' -m 15 --resolve "$host:443:71.94.12.25" "$url" || true)
-  echo "$url $code"
-  [ "$code" = "200" ] || echo "warning: $host did not answer; Caddy may need starting (see the memory note 'Caddy after a restart')"
-done
+# The website is published by GitHub Pages (the "Website" workflow) from docs/site when main is pushed, which the
+# merge above just did; it takes GitHub a minute or two, so this only checks that the site answers. The demo is
+# still served from this computer through Caddy.
+code=$(curl -s -o /dev/null -w '%{http_code}' -m 15 https://lifeis.living/ || true)
+echo "https://lifeis.living/ $code"
+[ "$code" = "200" ] || echo "warning: lifeis.living did not answer; look at the Website workflow on GitHub"
+code=$(curl -s -o /dev/null -w '%{http_code}' -m 15 --resolve "demo.lifeis.living:443:71.94.12.25" https://demo.lifeis.living/api/health || true)
+echo "https://demo.lifeis.living/api/health $code"
+[ "$code" = "200" ] || echo "warning: demo.lifeis.living did not answer; Caddy may need starting (see the memory note 'Caddy after a restart')"
 
 say "Done. Live: your Life Is, the demo and the website. Backup: $backup"
 exit 0
