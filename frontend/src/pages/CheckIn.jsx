@@ -63,7 +63,7 @@ export default function CheckInPage() {
     <div className="space-y-4">
       <SubChips items={ROUTINE_CHIPS} label="Routines, measures and your private records" />
       <h1 className="text-xl font-semibold text-life-800 dark:text-life-50">Check-in</h1>
-      <p className="text-sm text-gray-600 dark:text-life-100" data-private>Only you can see this. Nobody else can, not even the person in charge. It is in your own full download, and comes back in with it. Keep as much or as little as you like. Life Is adds nothing up and says nothing about it.</p>
+      <p className="text-sm text-gray-600 dark:text-life-100" data-private>Only you can see this. It is in your own full download, and comes back in with it. Keep as much or as little as you like. Life Is adds nothing up and says nothing about it.</p>
 
       <form onSubmit={save} className={`${cardClass} space-y-3`} aria-label="Check in">
         <Field label="Day"><input type="date" value={day} max={data.today} onChange={(e) => { setDay(e.target.value || data.today); setSaved(''); }} aria-label="Day" className={`${control} !w-auto`} /></Field>

@@ -108,7 +108,7 @@ export default function MeasuresPage() {
         <h1 className="mr-auto text-xl font-semibold text-life-800 dark:text-life-50">Measures</h1>
         <button type="button" onClick={() => setModal({ measure: null })} className={`${buttonClass} min-h-[44px]`}>+ New measure</button>
       </div>
-      <p className="text-sm text-gray-600 dark:text-life-100" data-measures-private>Only you can see these. Nobody else can, not even the person in charge. They are in your own full download, and come back in with it.</p>
+      <p className="text-sm text-gray-600 dark:text-life-100" data-measures-private>Only you can see these. They are in your own full download, and come back in with it.</p>
       {list.length === 0 && <p className={`${cardClass} text-sm text-gray-600 dark:text-life-100`}>No measures yet. Make your own: a name, and a unit if it has one. Then add an entry whenever you like.</p>}
       <ul className="space-y-3">
         {list.map((m) => (

@@ -98,7 +98,7 @@ export default function IncidentLogPage() {
         <h1 className="mr-auto text-xl font-semibold text-life-800 dark:text-life-50">Incident log</h1>
         <button type="button" onClick={() => setModal({ entry: null })} className={`${buttonClass} min-h-[44px]`}>+ New entry</button>
       </div>
-      <p className="text-sm text-gray-600 dark:text-life-100" data-private>Only you can see this. Nobody else can, not even the person in charge. It is in your own full download, and comes back in with it. Life Is keeps what you write and gives no advice.</p>
+      <p className="text-sm text-gray-600 dark:text-life-100" data-private>Only you can see this. It is in your own full download, and comes back in with it. Life Is keeps what you write and gives no advice.</p>
       <p className={`${cardClass} text-sm text-gray-800 dark:text-life-50`} data-lock-rule>{LOCK_RULE}</p>
       {list.length > 0 && <Link to="/incident-log/print" className={`${quietButtonClass} inline-flex min-h-[44px] items-center`}>Print the whole log</Link>}
       {list.length === 0 && <p className={`${cardClass} text-sm text-gray-600 dark:text-life-100`}>No entries yet. Write one when something happens: when, what happened, who was there, and what you kept.</p>}

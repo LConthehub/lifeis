@@ -95,7 +95,7 @@ export default function CheckupsPage() {
         <h1 className="mr-auto text-xl font-semibold text-life-800 dark:text-life-50">Checkups</h1>
         <button type="button" onClick={() => setModal({ checkup: null })} className={`${buttonClass} min-h-[44px]`}>+ New checkup</button>
       </div>
-      <p className="text-sm text-gray-600 dark:text-life-100" data-private>Only you can see these. Nobody else can, not even the person in charge. They are in your own full download, and come back in with it. A checkup coming due shows as a line in your morning reminder, if you have turned that on. Life Is keeps what you type and reminds you. It gives no advice.</p>
+      <p className="text-sm text-gray-600 dark:text-life-100" data-private>Only you can see these. They are in your own full download, and come back in with it. A checkup coming due shows as a line in your morning reminder, if you have turned that on. Life Is keeps what you type and reminds you. It gives no advice.</p>
       {error && <p className="text-sm text-red-600" role="alert">{error}</p>}
       {list.length === 0 && <p className={`${cardClass} text-sm text-gray-600 dark:text-life-100`}>No checkups yet. Add one: a name, how often, and the day of the last one. Life Is works out the next one.</p>}
       {GROUPS.map(([id, title, states]) => {
