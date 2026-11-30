@@ -67,7 +67,7 @@ intro: No subscription, and nothing you entered is ever held hostage.
 <!-- Cards: title | big words, then the lines under it -->
 - The phone app | Free to try
   - The kitchen, backups, and connecting to your own server: free for good
-  - Everything else: free for 7 days, then Unlock Life Is, $14.99 once, through Google Play, for that phone
+  - Everything else: free for 14 days, then Unlock Life Is, $14.99 once, through Google Play, for that phone
   - $5 more, once, adds the Windows version
   - No account with us. After the trial, nothing is hidden or deleted
 - A Life Is you host | Free

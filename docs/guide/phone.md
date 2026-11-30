@@ -25,13 +25,13 @@ The phone app has a free trial, then one payment:
 | | |
 |---|---|
 | **Free for good** | The kitchen (recipes, the week, groceries, the pantry), backups, and connecting the app to a Life Is you run |
-| **Free to try for 7 days** | Everything else kept on the phone |
+| **Free to try for 14 days** | Everything else kept on the phone |
 | **Unlock Life Is: $14.99, once** | Unlocks everything else on that phone, for good. It is bought through Google Play. No subscription |
 | **Add the Windows version: $5 more, once** | Adds Life Is on one Windows PC |
 
 There is no account with us. Life Is sends nothing about you when you pay: Google Play handles the payment, under its own terms.
 
-The 7 days start when you first add something outside the kitchen. That includes the house manual, home lab, shopping, cooking, keys, recalls and medicines.
+The 14 days start when you first add something outside the kitchen. That includes the house manual, home lab, shopping, cooking, keys, recalls and medicines.
 
 **When the trial ends, nothing is hidden or deleted.** Everything outside the kitchen, those included, becomes read-only until you unlock: you can still see everything, make a backup and download all of your data. Checking a routine off, and checking a medicine as taken, stay free.
 

@@ -51,7 +51,7 @@ are written once and reviewed before anything goes live.
     ONE FAIR PRICE
 
     • The kitchen (recipes, the week, groceries, pantry, prices) and backups are free, for good.
-    • Everything else is free to try for 7 days.
+    • Everything else is free to try for 14 days.
     • Unlock Life Is is one payment of $14.99, through Google Play, for that phone. No subscription, no per-category charges, no limits on how much you keep.
     • $5 more, once, adds the Windows version. No account with us.
     • If you don't unlock, nothing you entered is hidden or deleted. You can still read it and back it up.
@@ -103,7 +103,7 @@ Adults (18 and over). Not designed for children.
 - [ ] Build the purchase steps (Unlock Life Is, and Add the Windows version) and test them with Google's test accounts
 - [ ] Camera permission for the barcode scanner, checked on a device
 - [x] Replace the placeholder icon and splash screen in the Android project
-- [ ] Add the camera permission to the Android app (the manifest has only internet and notifications, so the barcode scanner cannot open the camera)
+- [x] Add the camera permission to the Android app (still to be checked on a device, above)
 - [x] Privacy policy lists every outside connection (done on branch docs-cleanup, 24 Nov)
 - [ ] Create `hello@lifeis.living` in iCloud (custom email domain for lifeis.living) and send it a test message
 - [ ] Fill in the publisher name in the privacy policy

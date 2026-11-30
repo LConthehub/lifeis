@@ -300,7 +300,7 @@ Many routes live in one big file, `server/src/everydayRoutes.ts`. It also hands 
 
 ### Free versus unlocked
 
-- Core: `core/src/access.ts` (what is free, and what the one-time unlock covers; the week-long trial)
+- Core: `core/src/access.ts` (what is free, and what the one-time unlock covers; the 14-day trial)
 - Piece: `frontend/src/components/AccessNote.jsx`
 - Tests: `core/tests/access.test.ts`
 - Walk-throughs: `trial`
