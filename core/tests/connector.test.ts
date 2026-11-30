@@ -17,6 +17,7 @@ import { money } from '../src/money.ts';
 import { plans } from '../src/plans.ts';
 import { projects } from '../src/projects.ts';
 import { memoryDb } from './memoryDb.ts';
+import { SETS, ready } from './ready.ts';
 
 let db: Db;
 let boss: number;
@@ -62,7 +63,7 @@ async function fill() {
   const cal = (await db.run("INSERT INTO followed_calendars (owner_id, name, url, show, zone, created_at) VALUES (?, 'Work', 'https://x.example/c.ics', 'titles', 'UTC', 'now')", [ana])).lastId;
   await db.run("INSERT INTO followed_events (calendar_id, day, time, title) VALUES (?, '2046-03-08', '09:00', 'Dentistsecret')", [cal]);
   const things = inventory(db, ana, clock);
-  await things.addStarter('hunting');
+  await ready(things, ...SETS.hunting);
   const kinds = await things.listKinds();
   const rifle = (await things.createItem({ kind_id: kinds.find((x) => x.name === 'Firearms')!.id, name: 'Quillrifle' })).id;
   await things.createItem({ kind_id: kinds.find((x) => x.name === 'Ammunition')!.id, name: 'Quillrounds' });

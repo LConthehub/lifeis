@@ -132,7 +132,7 @@ it('what the owner said a kid may reach is reachable, and what a kid never reach
   const kidMay = ['calendar', 'calendar/events', 'plans', 'plans/all', 'plans/12', 'kitchen/grocery', 'kitchen/recipes', 'kitchen/plan', 'kitchen/pantry', 'media/lists', 'things/upkeep', 'things/upkeep/12', 'routines', 'routine-day', 'things/pets', 'manual', 'account', 'cooking/timers'];
   const kidNever = ['money', 'money/budget', 'money/safe', 'money/simplefin', 'pots', 'splits', 'shopping/prices', 'medicines', 'checkups', 'check-ins', 'care', 'incidents', 'jottings', 'measures', 'mail', 'assistant',
     'keys', 'security', 'household', 'reminders', 'lookups/films/pick', 'weather', 'calendar/link', 'calendar/others', 'kitchen/recipes/from-web', 'connector', 'voice/today', 'users', 'export/everything.zip',
-    'things/upkeep/members', 'things/upkeep/allowance', 'things/upkeep/scores', 'things/upkeep/people', 'backup-copy', 'busy/link', 'manual/share', 'plans/holidays', 'plans/trips', 'plans/12/cost', 'lookups', 'lookups/films/search', 'photos'];
+    'things/upkeep/members', 'things/upkeep/allowance', 'things/upkeep/scores', 'things/upkeep/people', 'backup-copy', 'busy/link', 'manual/share', 'plans/holidays', 'plans/trips', 'plans/12/cost', 'lookups', 'lookups/films/search', 'photos', 'things/catalog', 'things/catalog/make'];
   for (const part of kidMay) expect(refusal('kid', 'GET', `/api/${part}`, []), part).toBeNull();
   for (const part of kidNever) expect(refusal('kid', 'GET', `/api/${part}`, []), part).toBe(ADULTS);
   // A kid looks at the family's parts and changes only their own things, plus a few deliberate adds and check-offs.

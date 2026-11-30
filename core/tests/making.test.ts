@@ -5,6 +5,7 @@ import { inventory, type Inventory, type Kind } from '../src/inventory.ts';
 import { LATEST, MIGRATIONS, migrate } from '../src/migrations.ts';
 import { projects, type Projects } from '../src/projects.ts';
 import { memoryDb } from './memoryDb.ts';
+import { SETS, ready } from './ready.ts';
 
 let db: Db;
 let things: Inventory;
@@ -90,18 +91,14 @@ it('a thing holds a value for each of its kind\'s fields, checked by what the fi
   expect(await things.deleteKind(games.id)).toEqual([]);
 });
 
-it('ready-made sets save typing, and never touch what is already there', async () => {
+it('ready-made kinds are made when used, and never touch what is already there', async () => {
   await things.createKind({ name: 'fabric', fields: [{ name: 'My own field', type: 'text' }] });
-  const offered = (await things.listStarters()).find((s) => s.slug === 'sewing')!;
-  expect(offered.kinds.map((k) => [k.name, k.have])).toEqual([['Fabric', true], ['Notions', false], ['Sewing patterns', false]]);
-  const kinds = await things.addStarter('sewing');
-  expect(kinds.map((k) => k.name)).toEqual(['fabric', 'Notions', 'Sewing patterns']);
+  const kinds = await ready(things, ...SETS.sewing);
+  expect(kinds.map((k) => k.name)).toEqual(['Buttons', 'fabric', 'Sewing patterns', 'Thread', 'Zippers']);
   expect(kindNamed(kinds, 'fabric').fields.map((f) => f.name)).toEqual(['My own field']);
-  expect(kindNamed(kinds, 'Notions').fields.find((f) => f.name === 'Type')!.choices).toContain('Zipper');
-  expect(await things.addStarter('sewing')).toEqual(kinds); // adding it twice changes nothing
-  await expect(things.addStarter('alchemy')).rejects.toEqual(problem(404));
-  // Every ready-made set can be added whole.
-  for (const starter of await things.listStarters()) await things.addStarter(starter.slug);
+  expect(kindNamed(kinds, 'Zippers').fields.find((f) => f.name === 'Type')!.choices).toContain('Invisible');
+  expect(await ready(things, ...SETS.sewing)).toEqual(kinds); // adding it twice changes nothing
+  await expect(things.makeReady('alchemy')).rejects.toEqual(problem(404));
 });
 
 // ---------- places ----------
@@ -116,7 +113,7 @@ it('places sit inside places, and a thing in a bin is found from the room', asyn
   await things.createPlace({ name: 'Garage' });
   expect((await things.listPlaces()).map((p) => p.path)).toEqual(['Garage', 'Sewing room', 'Sewing room › Shelf 2', 'Sewing room › Shelf 2 › Bin A']);
 
-  const fabric = kindNamed(await things.addStarter('sewing'), 'Fabric');
+  const fabric = kindNamed(await ready(things, ...SETS.sewing), 'Fabric');
   const linen = await things.createItem({ kind_id: fabric.id, name: 'Blue linen', quantity: 5, place_id: bin });
   await things.createItem({ kind_id: fabric.id, name: 'Canvas', quantity: 2 });
   expect([linen.place, linen.amount]).toEqual(['Sewing room › Shelf 2 › Bin A', '5 yd']); // the kind's unit, when none is given
@@ -135,9 +132,9 @@ it('places sit inside places, and a thing in a bin is found from the room', asyn
 });
 
 it('things are found by name, by note, and by what was typed into their fields', async () => {
-  const kinds = await things.addStarter('sewing');
+  const kinds = await ready(things, ...SETS.sewing);
   const fabric = kindNamed(kinds, 'Fabric');
-  const notions = kindNamed(kinds, 'Notions');
+  const notions = kindNamed(kinds, 'Thread');
   await things.createItem({ kind_id: fabric.id, name: 'Blue linen', quantity: 5, low_at: 1, values: { [fieldId(fabric, 'Fiber')]: 'Flax' } });
   await things.createItem({ kind_id: fabric.id, name: 'Canvas', quantity: 0.5, low_at: 1, note: 'for the tote bag' });
   await things.createItem({ kind_id: notions.id, name: 'Zips', quantity: 3, values: { [fieldId(notions, 'Color')]: 'navy blue' } });
@@ -152,13 +149,13 @@ it('things are found by name, by note, and by what was typed into their fields',
 // ---------- projects ----------
 
 async function sewingRoom() {
-  const kinds = await things.addStarter('sewing');
+  const kinds = await ready(things, ...SETS.sewing);
   const fabric = kindNamed(kinds, 'Fabric');
   return {
     linen: await things.createItem({ kind_id: fabric.id, name: 'Blue linen', quantity: 5 }),
-    thread: await things.createItem({ kind_id: kindNamed(kinds, 'Notions').id, name: 'Navy thread' }), // "some"
+    thread: await things.createItem({ kind_id: kindNamed(kinds, 'Thread').id, name: 'Navy thread' }), // "some"
     pattern: await things.createItem({ kind_id: kindNamed(kinds, 'Sewing patterns').id, name: 'Shirt dress pattern', quantity: 1 }),
-    elastic: await things.createItem({ kind_id: kindNamed(kinds, 'Notions').id, name: 'Elastic', quantity: 2, unit: 'm' }),
+    elastic: await things.createItem({ kind_id: kindNamed(kinds, 'Zippers').id, name: 'Elastic', quantity: 2, unit: 'm' }),
   };
 }
 

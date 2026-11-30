@@ -8,6 +8,7 @@ import { kitchen } from '../src/kitchen.ts';
 import { migrate } from '../src/migrations.ts';
 import { money } from '../src/money.ts';
 import { memoryDb } from './memoryDb.ts';
+import { SETS, ready } from './ready.ts';
 
 let db: Db;
 let ana: number;
@@ -56,7 +57,7 @@ it('writes down spending in the category it names, says what is left, and keeps 
 
 it('finds where a thing is kept', async () => {
   const things = inventory(db, ana, clock);
-  const kinds = await things.addStarter('cookware');
+  const kinds = await ready(things, ...SETS.cookware);
   const shelf = (await things.createPlace({ name: 'Pantry shelf' })).find((p) => p.name === 'Pantry shelf')!;
   await things.createItem({ kind_id: kinds[0]!.id, name: '8x8 baking dish', place_id: shelf.id });
   const me = actions(db, ana, clock);

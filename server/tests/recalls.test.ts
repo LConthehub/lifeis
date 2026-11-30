@@ -69,7 +69,7 @@ afterEach(async () => {
 });
 
 async function aCar(admin: ReturnType<typeof visitor>, make: string, model: string, year: number | null) {
-  await admin.post('/api/things/starters', { slug: 'car' });
+  await admin.post('/api/things/catalog/make', { key: 'car.vehicles' });
   const kind = (await admin.get('/api/things/kinds')).json.find((k: { name: string }) => k.name === 'Vehicles');
   const field = (name: string) => String(kind.fields.find((f: { name: string }) => f.name === name).id);
   const made = await admin.post('/api/things/items', { kind_id: kind.id, name: `${model} that is mine`, values: { [field('Make')]: make, [field('Model')]: model, ...(year ? { [field('Year')]: year } : {}), [field('VIN')]: VIN } });

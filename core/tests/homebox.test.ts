@@ -47,7 +47,7 @@ it('looks it over without saving anything', async () => {
   const review = await lookOverHomebox(db, owner, readHomebox(SAMPLE));
   expect(review).toMatchObject({ found: 6, fresh: 6, already: 0, skipped: 0, gone: 1, asset_changed: 0, places: { total: 5, fresh: 5 }, tags: { total: 6, fresh: 6 } });
   const byKind = Object.fromEntries(review.kinds.map((k) => [k.name, k.things]));
-  expect(byKind).toEqual({ Tools: 2, 'Kitchen tools': 1, Devices: 1, Other: 2 });
+  expect(byKind).toEqual({ Tools: 2, Cookware: 1, Devices: 1, Other: 2 });
   expect(await db.get('SELECT COUNT(*) AS n FROM items')).toEqual({ n: 0 });
   expect(await db.get('SELECT COUNT(*) AS n FROM places')).toEqual({ n: 0 });
 });

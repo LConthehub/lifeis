@@ -75,15 +75,14 @@ it('makes a camping and fishing trip, packs, logs a catch with a lure, and sends
   const made = await admin.post(API, TRIP);
   expect([made.status, made.json.parts, made.json.years[0].day]).toEqual([201, ['camping', 'fishing'], '2026-10-09']);
   const planId = made.json.years[0].plan_id;
-  const kinds = (await admin.post('/api/things/kinds', { name: 'Camping gear', icon: null, fields: [] })).json;
-  const kind = kinds.find((k: { name: string }) => k.name === 'Camping gear');
+  const kind = (await admin.post('/api/things/catalog/make', { key: 'camping.tents' })).json.kind;
   await admin.post('/api/things/items', { kind_id: kind.id, name: 'Family tent' });
   const filled = (await admin.post(`${API}/years/${planId}/fill-gear`, { part: 'camping' })).json;
   expect([filled.added, filled.gear.map((g: { label: string }) => g.label)]).toEqual([1, ['Family tent']]);
   const options = (await admin.get(`${API}/options`)).json;
   expect(options.things.map((t: { name: string }) => t.name)).toEqual(['Family tent']);
-  await admin.post('/api/things/kinds', { name: 'Fishing tackle', icon: null, fields: [] });
-  const lure = (await admin.post('/api/things/items', { kind_id: (await admin.get('/api/things/kinds')).json.find((k: { name: string }) => k.name === 'Fishing tackle').id, name: 'Jig heads', quantity: 6 })).json;
+  const tackle = (await admin.post('/api/things/catalog/make', { key: 'fishing.lures-and-hooks' })).json.kind;
+  const lure = (await admin.post('/api/things/items', { kind_id: tackle.id, name: 'Jig heads', quantity: 6 })).json;
   const fished = await admin.post(`${API}/years/${planId}/catches`, { fish: 'Walleye', day: '2026-10-10', water: 'Lake Pepin', length_inches: 17, kept: true, lure_thing_id: lure.id });
   expect([fished.status, fished.json.catches[0].lure, fished.json.worked[0].lures[0].lure]).toEqual([201, 'Jig heads', 'Jig heads']);
   expect((await admin.post(`${API}/years/${planId}/catches`, { fish: ' ' })).status).toBe(400);

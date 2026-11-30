@@ -6,6 +6,7 @@ import { kitchen, type Kitchen } from '../src/kitchen.ts';
 import { life } from '../src/life.ts';
 import { migrate } from '../src/migrations.ts';
 import { memoryDb } from './memoryDb.ts';
+import { SETS, ready } from './ready.ts';
 
 let db: Db;
 let owner: number;
@@ -30,24 +31,25 @@ const problem = (status: number) => expect.objectContaining({ name: 'Problem', s
 const kindNamed = (kinds: Kind[], name: string) => kinds.find((kind) => kind.name === name)!;
 
 async function cupboard() {
-  const kinds = await things.addStarter('cookware');
-  const iron = kindNamed(kinds, 'Cast iron');
+  const kinds = await ready(things, ...SETS.cookware);
+  const iron = kindNamed(kinds, 'Cookware');
   const maker = String(iron.fields.find((f) => f.name === 'Maker')!.id);
   const shelf = (await things.createPlace({ name: 'Pot rack' }))[0]!.id;
   return {
     skillet: await things.createItem({ kind_id: iron.id, name: 'Griswold #8 skillet', place_id: shelf, values: { [maker]: 'Griswold' } }), // one of a kind: no count
-    dish: await things.createItem({ kind_id: kindNamed(kinds, 'Baking dishes').id, name: '8x8 baking dish', quantity: 2 }),
-    pot: await things.createItem({ kind_id: kindNamed(kinds, 'Pots and pans').id, name: 'Stock pot', quantity: 1 }),
+    dish: await things.createItem({ kind_id: kindNamed(kinds, 'Bakeware').id, name: '8x8 baking dish', quantity: 2 }),
+    pot: await things.createItem({ kind_id: kindNamed(kinds, 'Cookware').id, name: 'Stock pot', quantity: 1 }),
   };
 }
 
-it('the cookware set comes with kinds for cast iron and the rest, and is offered when Life Is asks', async () => {
-  const kinds = await things.addStarter('cookware');
-  expect(kinds.map((kind) => kind.name)).toEqual(['Baking dishes', 'Cast iron', 'Kitchen tools', 'Pots and pans']);
-  expect(kindNamed(kinds, 'Cast iron').fields.map((f) => f.name)).toEqual(expect.arrayContaining(['Maker', 'Made', 'Size', 'Last seasoned', 'Care notes']));
+it('the four Kitchen kinds are made when they are used, with cast iron as a material, and choosing a hobby makes none', async () => {
+  const kinds = await ready(things, ...SETS.cookware);
+  expect(kinds.map((kind) => kind.name)).toEqual(['Bakeware', 'Cookware', 'Kitchen tools and utensils', 'Small appliances']);
+  expect(kindNamed(kinds, 'Cookware').fields.map((f) => f.name)).toEqual(expect.arrayContaining(['Material', 'Maker', 'Made', 'Size', 'Last seasoned', 'Care']));
   const other = await person('other');
-  const saved = await life(db, other).saveProfile(['cookware']);
-  expect([saved.sections, saved.added]).toEqual([['eating', 'keeping'], ['Baking dishes', 'Cast iron', 'Kitchen tools', 'Pots and pans']]);
+  const saved = await life(db, other).saveProfile(['eating']);
+  expect([saved.sections, saved.added]).toEqual([['eating'], []]);
+  expect(await inventory(db, other).listKinds()).toEqual([]); // Kitchen always shows, and its kinds are made when used
 });
 
 it('a recipe says what it is cooked in, from your things or by name', async () => {

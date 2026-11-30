@@ -27,13 +27,15 @@ const mine = () => outdoorTrips(db, owner, clock);
 /** What a camper keeps: camping gear, tackle with counts, and a recipe or two. */
 async function gear() {
   const stuff = inventory(db, owner, clock);
-  const camp = (await stuff.createKind({ name: 'Camping gear', icon: null, fields: [{ name: 'Type', type: 'choice', choices: ['Tent', 'Cooler', 'Stove', 'Other'] }] })).find((k) => k.name === 'Camping gear')!;
-  const tackle = (await stuff.createKind({ name: 'Fishing tackle', icon: null, fields: [] })).find((k) => k.name === 'Fishing tackle')!;
-  const hunt = (await stuff.createKind({ name: 'Hunting gear', icon: null, fields: [] })).find((k) => k.name === 'Hunting gear')!;
-  const type = camp.fields[0]!.id;
-  const tent = await stuff.createItem({ kind_id: camp.id, name: 'Family tent', values: { [type]: 'Tent' } });
-  const cooler = await stuff.createItem({ kind_id: camp.id, name: 'Big cooler', values: { [type]: 'Cooler' } });
-  await stuff.createItem({ kind_id: camp.id, name: 'Two-burner stove', values: { [type]: 'Stove' } });
+  // The ready-made kinds, made as they are used: Tents, Camp kitchen, Lures and hooks and Hunting gear are what camping, fishing and hunting look in.
+  const tents = (await stuff.makeReady('camping.tents')).kind;
+  const campKitchen = (await stuff.makeReady('camping.camp-kitchen')).kind;
+  const tackle = (await stuff.makeReady('fishing.lures-and-hooks')).kind;
+  const hunt = (await stuff.makeReady('hunting.hunting-gear')).kind;
+  const type = campKitchen.fields.find((f) => f.name === 'Type')!.id;
+  const tent = await stuff.createItem({ kind_id: tents.id, name: 'Family tent' });
+  const cooler = await stuff.createItem({ kind_id: campKitchen.id, name: 'Big cooler', values: { [type]: 'Cooler' } });
+  await stuff.createItem({ kind_id: campKitchen.id, name: 'Two-burner stove', values: { [type]: 'Stove' } });
   const jig = await stuff.createItem({ kind_id: tackle.id, name: 'Jig heads', quantity: 2, low_at: 3 });
   await stuff.createItem({ kind_id: tackle.id, name: 'Spinner', quantity: 6, low_at: 2 });
   await stuff.createItem({ kind_id: hunt.id, name: 'Orange vest' });
@@ -434,4 +436,22 @@ it("another person in the house gets nothing of a hunting trip's plan page data"
   expect(seen).not.toMatch(/secret|hunting|\.308|Buck|harvest/i);
   // and the owner's trip stays off the house's morning lines
   expect(JSON.stringify(await theirTrips.digestLines())).not.toMatch(/secret|Fall hunt/);
+});
+
+it('every camping and fishing kind of the shared list feeds its bring list, and an activity of the section does too', async () => {
+  const stuff = inventory(db, owner, clock);
+  const camping = ['Tents', 'Sleeping gear', 'Camp kitchen', 'Packs', 'Other camping gear'];
+  const fishing = ['Rods and reels', 'Lures and hooks', 'Fishing line', 'Other fishing gear'];
+  for (const key of ['camping.tents', 'camping.sleeping-gear', 'camping.camp-kitchen', 'camping.packs', 'camping.other-gear', 'fishing.rods-and-reels', 'fishing.lures-and-hooks', 'fishing.line', 'fishing.other-gear', 'hunting.hunting-gear', 'sports.bikes']) await stuff.makeReady(key);
+  const kinds = await stuff.listKinds();
+  for (const name of [...camping, ...fishing, 'Hunting gear', 'Bikes']) await stuff.createItem({ kind_id: kinds.find((k) => k.name === name)!.id, name: `My ${name}` });
+  const made = await mine().create({ name: 'Everything', parts: ['camping', 'fishing', 'hunting'], day: '2046-06-13', end_day: '2046-06-15' });
+  const planId = made.years[0]!.plan_id;
+  await mine().fillGear(planId, 'camping');
+  await mine().fillGear(planId, 'fishing');
+  await mine().fillGear(planId, 'hunting');
+  const year = await mine().year(planId);
+  expect(year.gear.filter((g) => g.part === 'camping').map((g) => g.label).sort()).toEqual(camping.map((n) => `My ${n}`).sort());
+  expect(year.gear.filter((g) => g.part === 'fishing').map((g) => g.label).sort()).toEqual(fishing.map((n) => `My ${n}`).sort());
+  expect(year.gear.filter((g) => g.part === 'hunting').map((g) => g.label)).toEqual(['My Hunting gear']);
 });

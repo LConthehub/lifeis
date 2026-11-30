@@ -24,6 +24,7 @@ import { tags as tagsOf } from '../src/tags.ts';
 import { upkeep } from '../src/upkeep.ts';
 import { signins } from '../src/signins.ts';
 import { memoryDb } from './memoryDb.ts';
+import { SETS, ready } from './ready.ts';
 
 let db: Db;
 let time = new Date(2046, 2, 5, 10, 0, 0);
@@ -825,7 +826,7 @@ it('a holiday year keeps its checked-off thawing, cooking and recipe steps throu
 
 it('who may see a private thing and a spending category comes back, for the people who are here', async () => {
   const things = inventory(db, ana, clock);
-  await things.addStarter('hunting');
+  await ready(things, ...SETS.hunting);
   const kinds = await things.listKinds();
   const rifle = (await things.createItem({ kind_id: kinds.find((x) => x.name === 'Firearms')!.id, name: 'Old rifle' })).id;
   await things.shareWith(rifle, [bob]);

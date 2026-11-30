@@ -21,7 +21,8 @@ beforeEach(async () => {
 it('until it is answered, and if it is skipped, everything shows', async () => {
   const asked = await mine.getProfile();
   expect([asked.areas, asked.sections]).toEqual([null, EVERYTHING]);
-  expect(asked.options.map((o) => o.key)).toEqual(['eating', 'keeping', 'making', 'planning', 'enjoying', 'spending', 'cookware', 'clothing', 'sewing', 'knitting', 'woodworking', 'gardening', 'home', 'car', 'art', 'electronics', 'music', 'camping', 'fishing', 'sports', 'hunting', 'writing']); // outdoors is now three
+  expect(asked.options.map((o) => o.key)).toEqual(['eating', 'keeping', 'making', 'planning', 'enjoying', 'spending', 'sewing', 'knitting', 'woodworking', 'gardening', 'car', 'art', 'music', 'camping', 'fishing', 'sports', 'hunting', 'writing']);
+  expect(asked.group_titles).toEqual({ home: 'Around the home', doing: 'Things you make and do', car: 'Car' });
   const skipped = await mine.saveProfile([]);
   expect([skipped.areas, skipped.sections, skipped.added]).toEqual([[], EVERYTHING, []]);
   expect((await mine.getProfile()).areas).toEqual([]); // answered: not asked again
@@ -35,18 +36,21 @@ it('the sections that show are the ones the ticks need', () => {
   expect(sectionsFor(['enjoying', 'planning'])).toEqual(['planning', 'enjoying']);
 });
 
-it('ticking something you make adds its ready-made kinds, once, and unticking takes nothing away', async () => {
+it('ticking something you make makes no kinds, and unticking takes nothing away', async () => {
   const things = inventory(db, owner);
   await things.createKind({ name: 'Fabric', fields: [{ name: 'My own field', type: 'text' }] });
   const saved = await mine.saveProfile(['sewing', 'eating']);
   expect([saved.areas, saved.sections]).toEqual([['eating', 'sewing'], ['eating', 'keeping', 'making']]);
-  expect(saved.added).toEqual(['Notions', 'Sewing patterns']); // the Fabric they already had is left exactly as it was
+  expect(saved.added).toEqual([]); // choosing a hobby only decides what the picker shows first
+  expect((await things.listKinds()).map((k) => k.name)).toEqual(['Fabric']);
+  await things.makeReady('sewing.thread');
+  await things.makeReady('sewing.patterns');
   expect((await things.listKinds()).find((k) => k.name === 'Fabric')!.fields.map((f) => f.name)).toEqual(['My own field']);
   expect((await mine.saveProfile(['sewing', 'eating'])).added).toEqual([]);
 
   const less = await mine.saveProfile(['eating']);
   expect([less.sections, less.added]).toEqual([['eating'], []]);
-  expect((await things.listKinds()).map((k) => k.name)).toEqual(['Fabric', 'Notions', 'Sewing patterns']); // out of sight, still there
+  expect((await things.listKinds()).map((k) => k.name)).toEqual(['Fabric', 'Sewing patterns', 'Thread']); // out of sight, still there
 
   await expect(mine.saveProfile(['eating', 'alchemy'])).rejects.toMatchObject({ name: 'Problem', status: 400 });
   expect((await mine.getProfile()).areas).toEqual(['eating']);

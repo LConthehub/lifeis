@@ -9,6 +9,7 @@ import { migrate } from '../src/migrations.ts';
 import { ammoOnHand, outdoorTrips } from '../src/outdoorTrips.ts';
 import { search } from '../src/search.ts';
 import { memoryDb } from './memoryDb.ts';
+import { SETS, ready } from './ready.ts';
 
 let db: Db;
 let boss: number;
@@ -40,7 +41,7 @@ beforeEach(async () => {
   ana = await person('ana');
   bob = await person('bob');
   const mine = of(ana);
-  await mine.addStarter('hunting');
+  await ready(mine, ...SETS.hunting);
   const room = (await mine.createPlace({ name: 'Study' })).find((p) => p.name === 'Study')!;
   rifle = (await mine.createItem({
     kind_id: await kindId(mine, 'Firearms'), name: 'Deer rifle', place_id: room.id, note: 'Left-hand bolt',
@@ -53,7 +54,7 @@ beforeEach(async () => {
     kind_id: await kindId(mine, 'Ammunition'), name: 'Soft point 150 grain', quantity: 18, low_at: 20, place_id: room.id,
     values: { [await fieldId(mine, 'Ammunition', 'Caliber or gauge')]: '.308 Win', [await fieldId(mine, 'Ammunition', 'Brand')]: 'Federal' },
   })).id;
-  await of(bob).addStarter('home');
+  await ready(of(bob), ...SETS.home);
   await of(bob).createItem({ kind_id: await kindId(of(bob), 'Tools'), name: 'Hammer' });
 });
 
@@ -192,7 +193,7 @@ it('the printable list has only the person’s own guns, with serials and record
   });
   expect(list[1]!.gone).toMatchObject({ how: 'given', to: 'My brother' });
   // Someone with a gun of their own gets their own list; a gun shared with them is not in it.
-  await of(bob).addStarter('hunting');
+  await ready(of(bob), ...SETS.hunting);
   await of(bob).createItem({ kind_id: await kindId(of(bob), 'Firearms'), name: 'Duck gun', records: { serial: 'B-1' } });
   await mine.shareWith(rifle, [bob]);
   expect((await of(bob).guns()).map((g) => g.name)).toEqual(['Duck gun']);
@@ -202,7 +203,7 @@ it('the printable list has only the person’s own guns, with serials and record
 it('recalls and the home report never take guns or ammunition, and a guarded kind is not given an activity', async () => {
   const kinds = await of(ana).listKinds();
   expect(kinds.filter((k) => k.guard).map((k) => k.activity)).toEqual([null, null]);
-  expect(kinds.find((k) => k.name === 'Hunting gear')!.activity).toBe('Outdoors');
+  expect(kinds.find((k) => k.name === 'Hunting gear')!.activity).toBe('Hunting and shooting');
 });
 
 it('the hunting trip fills its bring list from guns and hunting gear, adds ammunition for each caliber, and checks the rounds kept', async () => {
@@ -247,7 +248,7 @@ it('the home report leaves guns out unless asked; asked, it has only the person�
 it('the home report with guns never shows guns shared with the person, or anyone else’s', async () => {
   const mine = of(ana);
   const bobs = of(bob);
-  await bobs.addStarter('hunting');
+  await ready(bobs, ...SETS.hunting);
   await bobs.createItem({ kind_id: await kindId(bobs, 'Firearms'), name: 'Duck gun', records: { serial: 'B-1' } });
   await mine.shareWith(rifle, [bob]);
   const theirs = await bobs.homeReport({ guns: true });

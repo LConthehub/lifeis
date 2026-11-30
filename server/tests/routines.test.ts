@@ -73,7 +73,7 @@ it('makes a routine from a starter, ticks it on the front page, goes the cycle r
   const made = await admin.post('/api/routines/starters', { slug: 'skincare' });
   expect([made.status, made.json.times.map((t: { name: string }) => t.name), made.json.who]).toEqual([201, ['Morning', 'Evening'], 'You']);
   // A retinoid step on Monday and Thursday, in the evening, naming a thing.
-  await admin.post('/api/things/starters', { slug: 'clothing' });
+  await admin.post('/api/things/catalog/make', { key: 'clothes.clothes' });
   const kind = (await admin.get('/api/things/kinds')).json[0];
   const serum = (await admin.post('/api/things/items', { kind_id: kind.id, name: 'Retinol serum', quantity: 3, low_at: 1 })).json;
   const evening = made.json.times[1];

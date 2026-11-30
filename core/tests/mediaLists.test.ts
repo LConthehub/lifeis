@@ -293,6 +293,9 @@ it('upgrading from before lists: what was marked wanted is on its owner’s Want
   await db.run('ALTER TABLE pets DROP COLUMN shared');
   await db.run('ALTER TABLE users DROP COLUMN in_charge');
   await db.run('DROP TABLE kid_services');
+  await db.run('DROP TABLE item_safe_for');
+  for (const column of ['ready', 'safe_for']) await db.run(`ALTER TABLE kinds DROP COLUMN ${column}`);
+  await db.run('ALTER TABLE kind_fields DROP COLUMN shown_for');
   await db.run('DROP TABLE helper_shares');
   for (const column of ['kind', 'member_id', 'ends_on', 'made_by']) await db.run(`ALTER TABLE users DROP COLUMN ${column}`);
   await db.run('PRAGMA user_version = 49');

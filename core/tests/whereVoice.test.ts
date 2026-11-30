@@ -6,6 +6,7 @@ import { LATEST, migrate } from '../src/migrations.ts';
 import { KEY_ACTIONS, readPut, voice } from '../src/voice.ts';
 import { sinceDay } from '../src/whereabouts.ts';
 import { memoryDb } from './memoryDb.ts';
+import { SETS, ready } from './ready.ts';
 
 let db: Db;
 let ana: number;
@@ -104,7 +105,7 @@ it("never reaches another person's things, a gun, or a thing that is gone", asyn
   await house();
   const hall = await place('Hall closet');
   await things.createItem({ kind_id: kind, name: 'Egg cooker', place_id: hall });
-  await things.addStarter('hunting');
+  await ready(things, ...SETS.hunting);
   const kinds = await things.listKinds();
   await things.createItem({ kind_id: kinds.find((k) => k.name === 'Firearms')!.id, name: 'Quillrifle' });
   const gone = await things.createItem({ kind_id: kind, name: 'Old toaster', place_id: hall });

@@ -443,8 +443,11 @@ it('the pages are served, and nothing outside their folder is', async () => {
 
 it('things and projects answer over the web', async () => {
   const admin = await owner();
-  expect((await admin.get('/api/things/starters')).json.map((s: { slug: string }) => s.slug)).toContain('sewing');
-  let kinds = (await admin.post('/api/things/starters', { slug: 'sewing' })).json;
+  expect((await admin.get('/api/things/catalog')).json.groups.map((g: { name: string }) => g.name)).toContain('Arts and crafts');
+  const fabricMade = await admin.post('/api/things/catalog/make', { key: 'sewing.fabric' });
+  expect([fabricMade.status, fabricMade.json.made]).toEqual([201, true]);
+  expect(await admin.post('/api/things/catalog/make', { key: 'sewing.fabric' })).toMatchObject({ status: 200, json: { made: false } });
+  let kinds = (await admin.get('/api/things/kinds')).json;
   const fabric = kinds.find((k: { name: string }) => k.name === 'Fabric');
   const fibre = fabric.fields.find((f: { name: string }) => f.name === 'Fiber').id;
 
@@ -753,7 +756,9 @@ it('what Life Is looks after is asked once, and sets up what fits', async () => 
   const admin = await owner();
   expect((await admin.get('/api/life')).json).toMatchObject({ areas: null, sections: ['eating', 'planning', 'keeping', 'making', 'enjoying', 'spending'] });
   const saved = (await admin.put('/api/life', { areas: ['eating', 'sewing'] })).json;
-  expect([saved.areas, saved.sections, saved.added]).toEqual([['eating', 'sewing'], ['eating', 'keeping', 'making'], ['Fabric', 'Notions', 'Sewing patterns']]);
+  expect([saved.areas, saved.sections, saved.added]).toEqual([['eating', 'sewing'], ['eating', 'keeping', 'making'], []]);
+  expect((await admin.get('/api/things/kinds')).json).toEqual([]); // choosing makes no kinds
+  for (const key of ['sewing.fabric', 'sewing.thread', 'sewing.patterns']) await admin.post('/api/things/catalog/make', { key });
   expect((await admin.put('/api/life', { areas: ['eating'] })).json).toMatchObject({ sections: ['eating'], added: [] });
   expect((await admin.get('/api/things/kinds')).json).toHaveLength(3); // out of sight, still there
   expect((await admin.put('/api/life', { areas: ['alchemy'] })).status).toBe(400);
@@ -966,7 +971,7 @@ it('a kind carries the activity its things are for, and one button adds it to th
   const notions = kinds.find((k: { name: string }) => k.name === 'Odds and ends');
   expect(notions.activity).toBe('Sewing');
   expect(notions.group).toBeNull();
-  expect(Object.keys(notions).sort()).toEqual(['activity', 'fields', 'group', 'guard', 'icon', 'id', 'items', 'name', 'unit']);
+  expect(Object.keys(notions).sort()).toEqual(['activity', 'fields', 'group', 'guard', 'icon', 'id', 'items', 'name', 'ready', 'safe_for', 'section', 'unit']);
   expect((await admin.post('/api/things/items', { kind_id: notions.id, name: 'Thread', activities: [] })).json.activities).toEqual(['Sewing']);
   const hatchet = (await admin.post('/api/things/items', { kind_id: notions.id, name: 'Hatchet', activities: ['Camping'] })).json;
   expect(hatchet.activities).toEqual(['Camping']);
@@ -983,8 +988,7 @@ it('a kind carries the activity its things are for, and one button adds it to th
 
 it('a recipe says what it is cooked in, and the week flags a meal that needs more than you own', async () => {
   const admin = await owner();
-  const kinds = (await admin.post('/api/things/starters', { slug: 'cookware' })).json;
-  const dishes = kinds.find((k: { name: string }) => k.name === 'Baking dishes').id;
+  const dishes = (await admin.post('/api/things/catalog/make', { key: 'kitchen.bakeware' })).json.kind.id;
   const dish = (await admin.post('/api/things/items', { kind_id: dishes, name: '8x8 baking dish', quantity: 2 })).json;
   const made = await admin.post('/api/kitchen/recipes', { title: 'Brownies', equipment: [{ item_id: dish.id, quantity: 3 }, { label: 'Wire rack' }] });
   expect(made.status).toBe(201);
@@ -1078,7 +1082,7 @@ it('a gun and its ammunition over the web: private to the person, serial only wi
   const admin = await owner();
   const ana = await member(admin, 'ana');
   const bob = await member(admin, 'bob');
-  await ana.post('/api/things/starters', { slug: 'hunting' });
+  for (const key of ['hunting.firearms', 'hunting.ammunition', 'hunting.hunting-gear']) await ana.post('/api/things/catalog/make', { key });
   const kinds = (await ana.get('/api/things/kinds')).json as { id: number; name: string; guard: string | null }[];
   expect(kinds.filter((k) => k.guard).map((k) => k.name).sort()).toEqual(['Ammunition', 'Firearms']);
   const jpeg = Buffer.from([0xff, 0xd8, 0xff, 0xe0, 1, 2]).toString('base64');
@@ -1945,4 +1949,64 @@ it('household people over the web: two adults share a child and a pet, only a pe
   expect(joined.json.offers).toEqual([]);
   expect(joined.json.people.map((p: { name: string }) => p.name)).toEqual(['Henry']);
   expect((await admin.post('/api/household/join', { kind: 'person', keep: offers[0].keep, drop: offers[0].drop })).status).toBe(404);
+});
+
+it('the shared list of kinds over the web: one answer for the picker, a kind made when first used, and "Safe for" on kitchen things', async () => {
+  const admin = await owner();
+  const partner = await member(admin, 'partner');
+  const first = (await admin.get('/api/things/catalog')).json;
+  expect(first.groups.map((g: { name: string; shown: boolean }) => [g.name, g.shown])).toEqual([
+    ['Arts and crafts', true], ['Kitchen', true], ['Home', true], ['Car', true], ['Garden', true], ['Outdoors', true], ['Music', true], ['Writing and study', true]]); // not asked: everything shows
+  expect(first.groups.find((g: { key: string }) => g.key === 'outdoors').sections.map((s: { key: string; shown: boolean }) => [s.key, s.shown])).toEqual([['camping', true], ['fishing', true], ['hunting', false], ['sports', true]]);
+  expect([first.mine, first.project_kinds.slice(-2), first.safe_uses]).toEqual([[], ['Cooking and baking', 'Home repair'], ['oven', 'microwave', 'stovetop', 'dishwasher', 'freezer', 'broiler']]);
+  expect((await admin.get('/api/things/catalog?q=dutch%20oven')).json.matches.map((m: { key: string }) => m.key)).toEqual(['kitchen.cookware']);
+  expect((await admin.get(`/api/things/catalog?q=${'x'.repeat(101)}`)).status).toBe(422);
+
+  // Choosing makes nothing. The first use makes the kind (201), the second finds it (200).
+  expect((await admin.put('/api/life', { areas: ['eating', 'sewing'] })).json.added).toEqual([]);
+  expect((await admin.get('/api/things/kinds')).json).toEqual([]);
+  const made = await admin.post('/api/things/catalog/make', { key: 'kitchen.cookware' });
+  expect([made.status, made.json.made, made.json.kind.ready, made.json.kind.safe_for, made.json.kind.group]).toEqual([201, true, 'kitchen.cookware', true, 'Kitchen']);
+  expect(made.json.kind.fields.find((f: { name: string }) => f.name === 'Made').shown_for).toEqual({ field: 'Material', is: ['Cast iron'] });
+  const again = await admin.post('/api/things/catalog/make', { key: 'kitchen.cookware' });
+  expect([again.status, again.json.made, again.json.kind.id]).toEqual([200, false, made.json.kind.id]);
+  expect((await admin.post('/api/things/catalog/make', { key: 'kitchen.nothing' })).status).toBe(404);
+  expect((await admin.post('/api/things/catalog/make', {})).status).toBe(422);
+  const view = (await admin.get('/api/things/catalog')).json;
+  expect(view.mine.map((k: { ready: string }) => k.ready)).toEqual(['kitchen.cookware']);
+  expect(view.groups.find((g: { key: string }) => g.key === 'kitchen').kinds[0].kind_id).toBe(made.json.kind.id);
+  expect(view.groups.find((g: { key: string }) => g.key === 'arts').sections.map((s: { shown: boolean }) => s.shown)).toEqual([true, false, false, false]); // only the sewing they chose
+
+  // A thing says what it is safe for. A blank is not sure.
+  const pan = await admin.post('/api/things/items', { kind_id: made.json.kind.id, name: 'Skillet', safe_for: [{ use: 'oven', answer: 'yes', max_temp_f: 500, note: 'Handle gets hot' }, { use: 'stovetop', answer: 'yes', stoves: ['gas', 'induction'] }, { use: 'dishwasher', answer: 'no' }] });
+  expect(pan.status).toBe(201);
+  expect(pan.json.safe_for.map((a: { use: string; answer: string }) => [a.use, a.answer])).toEqual([['oven', 'yes'], ['microwave', 'unsure'], ['stovetop', 'yes'], ['dishwasher', 'no'], ['freezer', 'unsure'], ['broiler', 'unsure']]);
+  expect(pan.json.safe_for[0]).toEqual({ use: 'oven', answer: 'yes', max_temp_f: 500, stoves: [], note: 'Handle gets hot' });
+  expect(pan.json.hidden_fields).toHaveLength(3);
+  const plain = (await admin.post('/api/things/items', { kind_id: made.json.kind.id, name: 'Pot' })).json;
+  expect(plain.safe_for.every((a: { answer: string }) => a.answer === 'unsure')).toBe(true);
+  expect((await admin.post('/api/things/items', { kind_id: made.json.kind.id, name: 'Bad', safe_for: [{ use: 'oven', answer: 'yes', max_temp_f: 5 }] })).status).toBe(400);
+  expect((await admin.post('/api/things/items', { kind_id: made.json.kind.id, name: 'Bad', safe_for: 'yes' })).status).toBe(422);
+  expect((await admin.get('/api/things/items')).json.map((t: { name: string }) => t.name)).toEqual(['Pot', 'Skillet']);
+  const changed = await admin.put(`/api/things/items/${pan.json.id}`, { name: 'Skillet', safe_for: [{ use: 'microwave', answer: 'no' }] });
+  expect(changed.json.safe_for.map((a: { answer: string }) => a.answer)).toEqual(['yes', 'no', 'yes', 'no', 'unsure', 'unsure']);
+
+  // Search says the same in the Things filter and in the whole-app search, and "not" is the no list.
+  expect((await admin.get('/api/things/items?q=Oven%20safe')).json.map((t: { name: string }) => t.name)).toEqual(['Skillet']);
+  expect((await admin.get('/api/things/items?q=microwave-safe')).json).toEqual([]);
+  expect((await admin.get('/api/things/items?q=not%20microwave%20safe')).json.map((t: { name: string }) => t.name)).toEqual(['Skillet']);
+  const found = (await admin.get('/api/search?q=oven%20safe')).json.filter((r: { kind: string }) => r.kind === 'thing');
+  expect(found.map((r: { title: string; safe_for: { max_temp_f: number; note: string } }) => [r.title, r.safe_for.max_temp_f, r.safe_for.note])).toEqual([['Skillet', 500, 'Handle gets hot']]);
+
+  // A kind of their own can ask too, and turning it off hides the answers without losing them.
+  const mugs = (await admin.post('/api/things/kinds', { name: 'Mugs', safe_for: true })).json.find((k: { name: string }) => k.name === 'Mugs');
+  expect(mugs.safe_for).toBe(true);
+  expect((await admin.put(`/api/things/kinds/${mugs.id}`, { safe_for: false })).json.find((k: { id: number }) => k.id === mugs.id).safe_for).toBe(false);
+
+  // Another adult cannot read or change them.
+  expect((await partner.get(`/api/things/items/${pan.json.id}`)).status).toBe(404);
+  expect((await partner.put(`/api/things/items/${pan.json.id}`, { name: 'Mine', safe_for: [{ use: 'oven', answer: 'no' }] })).status).toBe(404);
+  expect((await partner.get('/api/things/items?q=oven%20safe')).json).toEqual([]);
+  expect((await partner.get('/api/things/catalog')).json.mine).toEqual([]);
+  expect((await admin.get(`/api/things/items/${pan.json.id}`)).json.safe_for[0].answer).toBe('yes');
 });

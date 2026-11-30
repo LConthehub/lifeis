@@ -344,3 +344,24 @@ it('the ready-made kinds of a section can all be made, with every field kept', a
   expect(kinds).toHaveLength(READY_KINDS.length);
   for (const kind of kinds) expect(kind.fields.map((f) => f.name), kind.name).toEqual(readyByKey(kind.ready!)!.fields.map((f) => f.name));
 });
+
+it('the upgrade on an existing database keeps its kinds, fields and things, and deletes nothing', async () => {
+  // A database as version 90 left it: kinds, fields and things already there, and none of the new columns or the new table.
+  const old = await things().createKind({ name: 'Cast iron', icon: '🍳', fields: [{ name: 'Maker', type: 'text' }, { name: 'Condition', type: 'choice', choices: ['Good', 'Needs restoring'] }] });
+  const kind = old.find((k) => k.name === 'Cast iron')!;
+  const skillet = await things().createItem({ kind_id: kind.id, name: 'Griswold skillet', values: { [kind.fields[0]!.id]: 'Griswold' } });
+  await db.run('DROP TABLE item_safe_for');
+  await db.run('ALTER TABLE kinds DROP COLUMN ready');
+  await db.run('ALTER TABLE kinds DROP COLUMN safe_for');
+  await db.run('ALTER TABLE kind_fields DROP COLUMN shown_for');
+  await db.run('PRAGMA user_version = 90');
+  expect(await migrate(db)).toBeGreaterThanOrEqual(91);
+  const kinds = await things().listKinds();
+  expect(kinds.map((k) => [k.name, k.icon, k.ready, k.safe_for, k.items])).toEqual([['Cast iron', '🍳', null, false, 1]]);
+  expect(kinds[0]!.fields.map((f) => [f.name, f.type, f.shown_for])).toEqual([['Maker', 'text', null], ['Condition', 'choice', null]]);
+  const kept = await things().getItem(skillet.id);
+  expect([kept.name, kept.values[String(kind.fields[0]!.id)], kept.safe_for_on, kept.safe_for, kept.hidden_fields]).toEqual(['Griswold skillet', 'Griswold', false, null, []]);
+  // And the new table works.
+  await things().updateKind(kind.id, { safe_for: true });
+  expect(Object.values((await things().getItem(skillet.id)).safe_for!.map((a) => a.answer))).toEqual(Array(6).fill('unsure'));
+});

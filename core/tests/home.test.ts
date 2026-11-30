@@ -10,6 +10,7 @@ import { media } from '../src/media.ts';
 import { migrate } from '../src/migrations.ts';
 import { projects } from '../src/projects.ts';
 import { memoryDb } from './memoryDb.ts';
+import { SETS, ready } from './ready.ts';
 
 let db: Db;
 let owner: number;
@@ -65,7 +66,7 @@ it('the kitchen card has no use-up line when nothing is going off, and no recipe
 it('it gathers today from every section', async () => {
   const k = kitchen(db, owner, clock);
   const things = inventory(db, owner, clock);
-  const dishes = (await things.addStarter('cookware')).find((kind) => kind.name === 'Baking dishes')!;
+  const dishes = (await ready(things, ...SETS.cookware)).find((kind) => kind.name === 'Bakeware')!;
   const dish = await things.createItem({ kind_id: dishes.id, name: '8x8 baking dish', quantity: 1, low_at: 1 });
   const brownies = await k.createRecipe({ title: 'Brownies', ingredients_text: '200 g chocolate', equipment: [{ item_id: dish.id, quantity: 2 }] });
   await k.addPlan({ day: TODAY, meal: 'dinner', recipe_id: brownies.id });
@@ -89,7 +90,7 @@ it('it gathers today from every section', async () => {
   expect([s.kitchen.to_buy, s.kitchen.short.map((x) => [x.label, x.need, x.have])]).toEqual([1, [['8x8 baking dish', 2, 1]]]);
   expect(s.pantry).toEqual({ low: ['Cream'], expiring: [{ name: 'Cream', days_left: 1 }] });
   expect(s.projects.map((p) => [p.name, p.status, p.short_count])).toEqual([['Shirt dress', 'active', 1]]); // ideas aren't "in hand"
-  expect(s.things).toEqual({ total: 1, low: [{ id: dish.id, name: '8x8 baking dish', amount: '1', kind: 'Baking dishes' }] });
+  expect(s.things).toEqual({ total: 1, low: [{ id: dish.id, name: '8x8 baking dish', amount: '1', kind: 'Bakeware' }] });
   expect(s.collection).toEqual({ total: 1, wanted: 1, lent: [{ id: alien.id, title: 'Alien', to: 'Sam' }], lately: [{ id: alien.id, title: 'Alien', type: 'film', day: TODAY }],
     added: [{ id: alien.id, title: 'Alien', type: 'film', cover: null }], added_count: 1 }); // a wanted title is not new to the shelf
   // Added more than two weeks ago, it is no longer new.

@@ -8,6 +8,7 @@ import { inventory } from '../src/inventory.ts';
 import { calendar } from '../src/calendar.ts';
 import { home } from '../src/home.ts';
 import { kitchen } from '../src/kitchen.ts';
+import { picker } from '../src/catalogView.ts';
 import { life } from '../src/life.ts';
 import { migrate } from '../src/migrations.ts';
 import { pets } from '../src/pets.ts';
@@ -89,8 +90,8 @@ it('step 2: saves the profile life.ts keeps, so sections show as they always hav
   const next = await life(db, owner, clock).getProfile();
   expect(next.areas).toEqual(['eating', 'making', 'spending', 'sewing']);
   expect(next.sections).toEqual(['eating', 'keeping', 'making', 'spending']);
-  // The hobby's ready-made kinds, and the three that choosing "Our things" starts with.
-  expect((await inventory(db, owner, clock).listKinds()).map((k) => k.name)).toEqual(['Batteries and chargers', 'Cables and adapters', 'Devices', 'Fabric', 'Notions', 'Sewing patterns']);
+  // Choosing "Our things" or a hobby makes no kinds: a ready-made kind is made the first time it is used.
+  expect(await inventory(db, owner, clock).listKinds()).toEqual([]);
 
   await expect(mine().interests({ wants: ['alchemy'] })).rejects.toMatchObject({ status: 400 });
   await expect(mine().interests({ wants: ['meals'], hobbies: ['alchemy'] })).rejects.toMatchObject({ status: 400 });
@@ -99,14 +100,16 @@ it('step 2: saves the profile life.ts keeps, so sections show as they always hav
   expect((await life(db, owner, clock).getProfile()).sections.length).toBe(6);
 });
 
-it('step 3: adds the ready-made sets chosen, once, and a car brings the vehicle kinds', async () => {
+it('step 3: adds the upkeep sets chosen, once, and a car only makes the Car group show', async () => {
   await mine().interests({ wants: ['house'] });
   const first = await mine().upkeep({ sets: ['house'], has_car: false });
   const jobs = upkeep(db, owner, clock);
   const house = jobs.sets().find((s) => s.slug === 'house')!;
   expect((await jobs.list()).length).toBe(house.jobs.length);
   expect(first.options.sets.find((s) => s.slug === 'house')!.jobs).toBe(house.jobs.length);
-  expect((await inventory(db, owner, clock).listKinds()).some((k) => k.name === 'Vehicles')).toBe(false);
+  expect(await inventory(db, owner, clock).listKinds()).toEqual([]);
+  const carShown = async () => (await picker(db, owner, clock)).groups.find((g) => g.key === 'car')!.shown;
+  expect(await carShown()).toBe(false);
 
   await mine().upkeep({ sets: ['house'], has_car: false });
   expect((await jobs.list()).length).toBe(house.jobs.length); // nothing twice
@@ -114,7 +117,8 @@ it('step 3: adds the ready-made sets chosen, once, and a car brings the vehicle 
   await mine().upkeep({ sets: ['house', 'car'], has_car: true });
   const car = jobs.sets().find((s) => s.slug === 'car')!;
   expect((await jobs.list()).length).toBe(house.jobs.length + car.jobs.length);
-  expect((await inventory(db, owner, clock).listKinds()).some((k) => k.name === 'Vehicles')).toBe(true);
+  expect(await inventory(db, owner, clock).listKinds()).toEqual([]); // no kind is made for them
+  expect(await carShown()).toBe(true);
   await expect(mine().upkeep({ sets: ['moon'] })).rejects.toMatchObject({ status: 404 });
 });
 
@@ -260,7 +264,7 @@ it('finishing gives a sentence and a first page, and a Start here card whose ste
   const own = await k.createRecipe({ title: 'My own', ingredients_text: '1 egg', steps_text: 'Fry.' });
   expect(keys(await mine().state())).toEqual([['recipe', true], ['plan', false], ['room', false], ['chart', false], ['car', false]]);
   const things = inventory(db, owner, clock);
-  const kind = (await things.listKinds()).find((x) => x.name === 'Vehicles')!;
+  const kind = (await things.makeReady('car.vehicles')).kind;
   const place = (await things.createPlace({ name: 'Garage' })).at(-1)!.id;
   await things.createItem({ kind_id: kind.id, name: 'Our car', place_id: place, values: {} });
   expect(keys(await mine().state())).toEqual([['recipe', true], ['plan', false], ['room', true], ['chart', false], ['car', false]]); // the car lacks its make, model and year

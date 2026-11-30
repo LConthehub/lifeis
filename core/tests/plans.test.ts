@@ -11,6 +11,7 @@ import { pictureType, plans, type Plans } from '../src/plans.ts';
 import { projects } from '../src/projects.ts';
 import { upkeep } from '../src/upkeep.ts';
 import { memoryDb } from './memoryDb.ts';
+import { SETS, ready } from './ready.ts';
 
 let db: Db;
 let owner: number;
@@ -37,7 +38,7 @@ const problem = (status: number) => expect.objectContaining({ name: 'Problem', s
 it('a holiday gathers its food, dishes, films and jobs, and says what it is short of', async () => {
   const k = kitchen(db, owner, clock);
   const things = inventory(db, owner, clock);
-  const dishes = (await things.addStarter('cookware')).find((kind) => kind.name === 'Baking dishes')!;
+  const dishes = (await ready(things, ...SETS.cookware)).find((kind) => kind.name === 'Bakeware')!;
   await things.createPlace({ name: 'Kitchen' });
   const dish = await things.createItem({ kind_id: dishes.id, name: '8x8 baking dish', quantity: 2, place_id: (await things.listPlaces())[0]!.id });
   const stuffing = await k.createRecipe({ title: 'Stuffing', ingredients_text: '1 loaf bread' });
@@ -165,7 +166,7 @@ it('a plan has sensible days, and is only its owner\'s', async () => {
 it("a plan's food goes on the week's meals, moves with the plan, and leaves with it", async () => {
   const k = kitchen(db, owner, clock);
   const things = inventory(db, owner, clock);
-  const dishes = (await things.addStarter('cookware')).find((kind) => kind.name === 'Baking dishes')!;
+  const dishes = (await ready(things, ...SETS.cookware)).find((kind) => kind.name === 'Bakeware')!;
   const dish = await things.createItem({ kind_id: dishes.id, name: '8x8 baking dish', quantity: 2 });
   const stuffing = await k.createRecipe({ title: 'Stuffing', ingredients_text: '1 loaf bread', equipment: [{ item_id: dish.id, quantity: 2 }] });
   const brownies = await k.createRecipe({ title: 'Brownies', ingredients_text: '200 g chocolate', equipment: [{ item_id: dish.id, quantity: 2 }] });
@@ -285,7 +286,7 @@ it('a plan from before parts shows the parts it has something in', async () => {
   const p = await mine.create({ name: 'Painting week', start_day: '2046-03-05', end_day: '2046-03-09' });
   await db.run('UPDATE plans SET parts = NULL WHERE id = ?', [p.id]);
   const things = inventory(db, owner, clock);
-  const kind = (await things.addStarter('cookware'))[0]!;
+  const kind = (await ready(things, ...SETS.cookware))[0]!;
   const item = await things.createItem({ kind_id: kind.id, name: 'Drop cloth', quantity: 1 });
   await mine.addItem(p.id, { kind: 'thing', ref_id: item.id });
   expect((await mine.get(p.id)).parts).toEqual(['budget', 'more_days', 'bring']);
