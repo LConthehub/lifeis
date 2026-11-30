@@ -13,13 +13,13 @@
  * phone app sees only their own. The projects, people cared for and followed calendars on it stay private to each person.
  */
 import { careVisitsBetween } from './care.ts';
-import { upkeep } from './upkeep.ts';
+import { lateWords, upkeep } from './upkeep.ts';
 import { seenWhere, sharing, within } from './household.ts';
 import type { Db, Value } from './db.ts';
 import { attachTags, idsWithTag, tagsOnto, unlink, type TagRef } from './tags.ts';
 import { PAUSED_CALENDARS } from './paused.ts';
 import { Problem } from './problem.ts';
-import { addDays, clean, dayNumber, dayOrNull, inOrder, stamp, type Clock } from './small.ts';
+import { addDays, clean, dayNumber, dayOrNull, inOrder, stamp, todayOf, type Clock } from './small.ts';
 
 export type EventInput = {
   title: string;
@@ -191,7 +191,7 @@ export function calendar(db: Db, owner: number, clock: Clock = () => new Date())
 
       // Upkeep due: on the day it comes round, and anything late on today.
       for (const { day, job } of await upkeep(db, owner, clock).dueBetween(start, days)) {
-        const late = job.due.state === 'overdue' ? (job.due.days_left !== null && job.due.days_left < 0 ? `late by ${-job.due.days_left} day${job.due.days_left === -1 ? '' : 's'}` : 'past its reading') : null;
+        const late = lateWords(job, todayOf(clock));
         const who = job.assigned_to && job.assigned_to.id !== owner ? job.assigned_to.name : !job.mine ? `for ${job.owner}` : null;
         entries.push({ kind: 'upkeep', day, time: null, title: job.name, detail: [late ?? (job.item ? job.item.name : null), who].filter(Boolean).join(' · ') || null, link: `/things/upkeep/${job.id}`, id: null });
       }

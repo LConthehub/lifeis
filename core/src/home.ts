@@ -71,7 +71,7 @@ export type HomeSummary = {
   /** Ammunition running low: only on the person's own Home page, and only when they keep ammunition. Never in anything shared. */
   ammo: { id: number; name: string; amount: string; caliber: string | null }[];
   /** Upkeep late, due or coming up soon, most pressing first. */
-  upkeep: { id: number; name: string; state: DueState; days_left: number | null; reading_left: number | null; reading_unit: string | null; who: string | null }[];
+  upkeep: { id: number; name: string; kind: string; state: DueState; days_left: number | null; next_day: string | null; reading_left: number | null; next_reading: number | null; reading_unit: string | null; who: string | null }[];
   collection: {
     total: number;
     wanted: number;
@@ -194,7 +194,8 @@ export function home(db: Db, owner: number, clock: Clock = () => new Date(), fet
       if (shows('services')) summary.services = await homeServices(q, owner, clock).pinned();
       if (shows('upkeep')) {
         summary.upkeep = (await upkeep(q, owner, clock).list()).filter((j) => ['overdue', 'due', 'soon'].includes(j.due.state)).slice(0, 8)
-          .map((j) => ({ id: j.id, name: j.name, state: j.due.state, days_left: j.due.days_left, reading_left: j.due.reading_left, reading_unit: j.reading_unit,
+          .map((j) => ({ id: j.id, name: j.name, kind: j.kind, state: j.due.state, days_left: j.due.days_left, next_day: j.due.next_day,
+            reading_left: j.due.reading_left, next_reading: j.due.next_reading, reading_unit: j.reading_unit,
             who: j.assigned_to && j.assigned_to.id !== owner ? j.assigned_to.name : null }));
       }
       if (shows('collection')) {

@@ -96,7 +96,7 @@ check('the Things page lists the gun and the ammunition, marked private, with no
 check('the list data has no serial number', !(await api(ana, 'GET', '/api/things/items?guarded=1')).text.includes(SERIAL));
 await ana.goto(base + '/'); await wait(1500);
 main = await ana.locator('main').innerText();
-check('her Home page has a private Ammunition running low card', /Ammunition running low/.test(main) && /Soft point 150 grain/.test(main) && /Only you see this/.test(main));
+check('her Home page has a private Ammunition running low card', /Ammunition running low/.test(main) && /Soft point 150 grain/.test(main) && /Only you can see this/.test(main));
 check('her Home page does not show the rifle, and the Things card does not count it', !/Deer rifle/.test(main));
 check('the general search leaves guns out', (await api(ana, 'GET', '/api/search?q=rifle')).json.length === 0 && (await api(ana, 'GET', `/api/search?q=${SERIAL}`)).json.length === 0);
 check('the home inventory leaves them out', !(await api(ana, 'GET', '/api/things/report')).text.includes('Deer rifle') && !(await api(ana, 'GET', '/api/things/report.csv')).text.includes(SERIAL));

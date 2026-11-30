@@ -15,6 +15,7 @@ const MOST = 20;
 
 /** The pages done so far. `from` starts the check at a marker, for a page that shares its file with other pages. */
 const CHECKED: { file: string; from?: string }[] = [
+  { file: 'Home.jsx' },
   { file: 'Medicines.jsx' },
   { file: 'Upkeep.jsx' },
   { file: 'Places.jsx' },

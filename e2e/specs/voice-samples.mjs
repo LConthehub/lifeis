@@ -75,8 +75,8 @@ await make('shelf', 'POST', '/api/things/places', { name: 'Shelf 2', parent_id: 
 check('the sample things were made', made.every((m) => /\b(200|201)$/.test(m)), made.join(', '));
 
 // Checks that every page has in common: it fits 375px, and "How this works" is closed, tall enough, and opens.
-async function howThisWorks(label, { keyboard = false } = {}) {
-  const how = page.locator('main [data-how]').first();
+async function howThisWorks(label, { keyboard = false, within = 'main' } = {}) {
+  const how = page.locator(`${within} [data-how]`).first();
   check(`${label}: has a How this works`, (await how.count()) === 1);
   if (!(await how.count())) return;
   check(`${label}: How this works starts closed`, (await how.evaluate((el) => el.open)) === false);
@@ -104,6 +104,28 @@ if (voiceChecks) {
   check('Medicines: it says who can see a list, with How this works closed', /Only you can see your medicines, unless you share one/.test(t));
   check('Medicines: the sample medicine is shown', /Allergy tablet/.test(t));
   await howThisWorks('Medicines', { keyboard: true });
+}
+
+// ---------------- Home ----------------
+await open('/');
+await page.screenshot({ path: `${shots}/voice-${prefix}-home-375.png`, fullPage: true });
+await page.getByRole('button', { name: 'Customize' }).click(); await wait(500);
+await page.screenshot({ path: `${shots}/voice-${prefix}-home-customize-375.png` });
+if (voiceChecks) {
+  const box = page.getByRole('dialog');
+  const said = await box.innerText();
+  check('Customize Home: it says nothing is deleted, with How this works closed', /Nothing in it is deleted/.test(said), said.slice(0, 160));
+  await howThisWorks('Customize Home', { within: '[role=dialog]' });
+}
+await page.keyboard.press('Escape'); await wait(400);
+if (voiceChecks) {
+  const card = (await page.locator('main section[aria-label="Upkeep"]').filter({ hasText: 'Electricity' }).innerText()).replace(/\s+/g, ' ');
+  const t = await mainText();
+  check('Home: no sideways scroll', (await sideways()) <= 0);
+  check('Home: nothing on it counts days late', !/\blate\b/i.test(t), (t.match(/.{0,30}\blate\b.{0,30}/i) || [''])[0]);
+  check('Home: a late chore says Was due with its day', /Walk George.*?Was due [A-Z][a-z]{2} \d{1,2}/.test(card), card);
+  check('Home: a late bill and a late renewal say Past due since with their days', (card.match(/Past due since [A-Z][a-z]{2} \d{1,2}/g) || []).length >= 2, card);
+  check('Home: a job late by its miles says which mile it passed', /Past its 45,000 miles/.test(card), card);
 }
 
 // ---------------- Upkeep ----------------

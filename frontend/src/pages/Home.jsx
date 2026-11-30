@@ -14,7 +14,7 @@ import JotLine from '../components/JotLine';
 import Icon, { hasIcon } from '../components/Icon';
 import { whoText, whenText } from './Mail';
 import { money as moneyText } from '../components/Budget';
-import Modal, { buttonClass, quietButtonClass, cardClass, fromDateInput, minutesText, toDateInput, Details, errorDetails } from '../components/ui';
+import Modal, { buttonClass, quietButtonClass, cardClass, HowThisWorks, shortDay, fromDateInput, minutesText, toDateInput, Details, errorDetails } from '../components/ui';
 
 /** A weather mark from the server: an icon where there is one, else the mark as sent. */
 const Weather = ({ mark, size }) => (hasIcon(mark) ? <Icon of={mark} size={size} /> : <span aria-hidden="true">{mark}</span>);
@@ -59,6 +59,22 @@ const inDays = (day, today) => {
 const Quiet = ({ children }) => <p className="text-sm text-gray-500 dark:text-life-300">{children}</p>;
 const Flag = ({ children }) => <span className="rounded bg-honey-100 px-1.5 text-[11px] text-honey-700">{children}</span>;
 
+/**
+ * When an upkeep job is due, in words. A late one says the day it was due, never a count of days; a bill or a renewal says how long it
+ * has been past due by its day. The phone app may be talking to an older Life Is that does not send the day, so there are plain words for that too.
+ */
+const upkeepWords = (j) => {
+  const hard = j.kind === 'bill' || j.kind === 'renewal';
+  const unit = j.reading_unit ? ` ${j.reading_unit}` : '';
+  if (j.state === 'overdue') {
+    if (j.days_left !== null && j.days_left < 0) return j.next_day ? `${hard ? 'Past due since' : 'Was due'} ${shortDay(j.next_day)}` : 'Due now';
+    return j.next_reading != null ? `Past its ${j.next_reading.toLocaleString()}${unit}` : 'Due now';
+  }
+  if (j.state === 'due') return j.days_left === 0 ? 'Due today' : 'Due now';
+  if (j.days_left !== null) return j.days_left === 1 ? 'Due tomorrow' : `Due in ${j.days_left} days`;
+  return j.reading_left !== null ? `In ${j.reading_left.toLocaleString()}${unit}` : 'Soon';
+};
+
 const COMING_ICONS = { trip: 'trip', gathering: 'plan', birthday: 'birthday', renewal: 'renewal', job: 'chore' };
 
 /**
@@ -86,7 +102,7 @@ function ComingUp({ coming, today, onChange }) {
                 <span className="block text-gray-800 dark:text-life-50">{l.name}</span>
                 {[l.years ? `${l.years} ${l.years === 1 ? 'year' : 'years'}` : l.not_started ? 'Not started yet' : l.next, l.time && `at ${l.time}`].filter(Boolean).length > 0 && <span className="block text-xs text-gray-600 dark:text-life-200">{[l.years ? `${l.years} ${l.years === 1 ? 'year' : 'years'}` : l.not_started ? 'Not started yet' : l.next, l.time && `at ${l.time}`].filter(Boolean).join(' · ')}</span>}
               </span>
-              {l.late ? <Flag>late</Flag> : <span className="text-xs text-gray-500 dark:text-life-300">{l.days_until === 0 ? (l.end_day === today ? 'today' : 'now') : inDays(l.start_day, today)}</span>}
+              {l.late ? <Flag>{l.kind === 'renewal' ? 'Past due since' : 'Was due'} {shortDay(l.start_day)}</Flag> : <span className="text-xs text-gray-500 dark:text-life-300">{l.days_until === 0 ? (l.end_day === today ? 'today' : 'now') : inDays(l.start_day, today)}</span>}
             </Link>
           </li>
         ))}
@@ -191,7 +207,7 @@ export default function Home({ user }) {
 
         {shows('weather') && s.weather && (
           <Card title={s.weather.place.name} to="/settings" link="Weather settings">
-            {!s.weather.forecast ? <Quiet>The forecast couldn't be fetched just now.</Quiet> : (
+            {!s.weather.forecast ? <Quiet>The forecast didn't load. Try again in a moment.</Quiet> : (
               <div className="space-y-3">
                 <p className="flex items-center gap-3 text-gray-800 dark:text-life-50">
                   <span className="text-4xl"><Weather mark={s.weather.forecast.now.icon} size={36} /></span>
@@ -215,7 +231,7 @@ export default function Home({ user }) {
 
         {shows('mail') && (
           <Card title="Email" to="/mail" link="Inbox">
-            {post === null ? <Quiet>Reading your inbox…</Quiet> : post === false ? <Quiet>Your inbox couldn't be read just now.</Quiet> : (
+            {post === null ? <Quiet>Reading your inbox…</Quiet> : post === false ? <Quiet>Your inbox didn't load. Try again in a moment.</Quiet> : (
               <div className="space-y-3">
                 {post.map((a) => (
                   <div key={a.id}>
@@ -309,14 +325,14 @@ export default function Home({ user }) {
 
         {shows('projects') && (
           <Card title="Projects" to="/projects" link="All projects">
-            {s.projects.length === 0 ? <Quiet>Nothing underway. Ideas wait on the projects page.</Quiet> : (
+            {s.projects.length === 0 ? <Quiet>Nothing underway.</Quiet> : (
               <ul className="divide-y divide-life-50 dark:divide-life-700">
                 {s.projects.map((p) => (
                   <li key={p.id}>
                     <Link to={`/projects/${p.id}`} className="flex items-start gap-2 py-1.5 hover:underline">
                       <span className="flex-1">
                         <span className="block text-sm text-gray-800 dark:text-life-50">{p.name}</span>
-                        <span className="block text-xs text-gray-500 dark:text-life-300">{[STATUS[p.status], p.due_on && `wanted by ${p.due_on}`, p.minutes > 0 && minutesText(p.minutes)].filter(Boolean).join(' · ')}</span>
+                        <span className="block text-xs text-gray-500 dark:text-life-300">{[STATUS[p.status], p.due_on && `wanted by ${shortDay(p.due_on)}`, p.minutes > 0 && minutesText(p.minutes)].filter(Boolean).join(' · ')}</span>
                       </span>
                       {p.short_count > 0 && <Flag>short of {p.short_count}</Flag>}
                       {p.budget?.over > 0 && <Flag>over by {moneyText(p.budget.over, p.budget.currency)}</Flag>}
@@ -333,10 +349,9 @@ export default function Home({ user }) {
             {s.upkeep.length === 0 ? <Quiet>Nothing due around the home.</Quiet> : (
               <ul className="space-y-1 text-sm">
                 {s.upkeep.map((j) => (
-                  <li key={j.id} className="flex items-baseline gap-2">
-                    <Link to={`/things/upkeep/${j.id}`} className="flex-1 text-gray-800 hover:underline dark:text-life-50">{j.name}{j.who && <span className="text-xs text-gray-500 dark:text-life-300"> · {j.who}</span>}</Link>
-                    <Flag>{j.state === 'overdue' ? (j.days_left !== null && j.days_left < 0 ? `late ${-j.days_left} d` : 'past due') : j.state === 'due' ? 'today'
-                      : j.days_left !== null ? `in ${j.days_left} d` : j.reading_left !== null ? `in ${j.reading_left.toLocaleString()}${j.reading_unit ? ` ${j.reading_unit}` : ''}` : 'soon'}</Flag>
+                  <li key={j.id} className="flex flex-wrap items-baseline gap-x-2">
+                    <Link to={`/things/upkeep/${j.id}`} className="min-w-0 flex-1 basis-32 text-gray-800 hover:underline dark:text-life-50">{j.name}{j.who && <span className="text-xs text-gray-500 dark:text-life-300"> · {j.who}</span>}</Link>
+                    <Flag>{upkeepWords(j)}</Flag>
                   </li>
                 ))}
               </ul>
@@ -346,7 +361,7 @@ export default function Home({ user }) {
 
         {shows('services') && (
           <Card title="Home lab" to="/manual/services" link="All links">
-            {s.services.length === 0 ? <Quiet>Nothing pinned. Pin links on the Home lab page.</Quiet> : (
+            {s.services.length === 0 ? <Quiet>Pin a link in Home lab to open it from here.</Quiet> : (
               <ul className="divide-y divide-life-50 dark:divide-life-700">
                 {s.services.map((v) => (
                   <li key={v.id} className="flex flex-wrap items-center gap-3 py-2">
@@ -362,7 +377,7 @@ export default function Home({ user }) {
 
         {shows('things') && (
           <Card title="Things" to="/things" lead={s.first === 'things'}>
-            {s.things.low.length === 0 ? <Quiet>{s.things.total === 0 ? 'Nothing cataloged yet.' : `${s.things.total} things kept, none running low.`}</Quiet> : (
+            {s.things.low.length === 0 ? <Quiet>{s.things.total === 0 ? 'Nothing cataloged yet.' : `${s.things.total} ${s.things.total === 1 ? 'thing' : 'things'}, none running low.`}</Quiet> : (
               <ul className="space-y-1 text-sm">
                 {s.things.low.map((t) => (
                   <li key={t.id} className="flex items-baseline gap-2">
@@ -385,7 +400,7 @@ export default function Home({ user }) {
                 </li>
               ))}
             </ul>
-            <p className="mt-1 text-xs text-gray-500 dark:text-life-300">Only you see this.</p>
+            <p className="mt-1 text-xs text-gray-500 dark:text-life-300">Only you can see this.</p>
           </Card>
         )}
 
@@ -471,7 +486,10 @@ function CardChooser({ choices, onDone }) {
           </label>
         ))}
       </div>
-      <p className="text-xs text-gray-500 dark:text-life-300">Cards only appear for the sections you use. Change those in Settings, under "What Life Is looks after". The weather and email are outside services: turn them on in Settings, under "Connections".</p>
+      <HowThisWorks>
+        <p>You only get cards for the sections you use. Change those in Settings, under "What Life Is looks after".</p>
+        <p>The weather and email are outside services. Turn them on in Settings, under "Connections".</p>
+      </HowThisWorks>
       <div className="text-right"><button type="button" onClick={save} className={buttonClass}>Save</button></div>
     </div>
   );

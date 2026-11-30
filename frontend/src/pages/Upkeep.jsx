@@ -6,7 +6,7 @@ import axios from 'axios';
 import { BulkBar, PickBox, SelectButton, TagChips, TagFilter, TagPicker, saveTags, useSelecting } from '../components/tags';
 import { lastDoneText, todayHere } from '../ago';
 import FirstStep from '../components/FirstStep';
-import Modal, { Field, HowThisWorks, inputClass, buttonClass, quietButtonClass, cardClass, errorMessage, toDateInput, minutesText } from '../components/ui';
+import Modal, { Field, HowThisWorks, inputClass, buttonClass, quietButtonClass, cardClass, errorMessage, toDateInput, minutesText, shortDay } from '../components/ui';
 import { searchNow } from '../browserDemo.js';
 
 const UNITS = [['day', 'days'], ['week', 'weeks'], ['month', 'months'], ['year', 'years']];
@@ -29,12 +29,6 @@ export function scheduleText(job) {
   if (job.every_reading) parts.push(`every ${number(job.every_reading)}${job.reading_unit ? ` ${job.reading_unit}` : ''}`);
   return parts.length ? parts.join(', or ') + (parts.length > 1 ? ', whichever comes first' : '') : 'when it needs it';
 }
-
-/** "Nov 17", with the year only when it is not this one. */
-const shortDay = (day) => {
-  const when = new Date(`${day}T12:00:00`);
-  return when.toLocaleDateString(undefined, when.getFullYear() === new Date().getFullYear() ? { month: 'short', day: 'numeric' } : { month: 'short', day: 'numeric', year: 'numeric' });
-};
 
 /**
  * When it's due, in words, and how to color it. With `voice` (the Upkeep pages), a late job says the day it was due ("Was due Nov 17"),

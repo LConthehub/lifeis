@@ -15,6 +15,7 @@
  */
 import { allIn, atomic, type Db, type Queries, type Value } from './db.ts';
 import { noteHistory, placePath } from './history.ts';
+import { MONTHS } from './holidayDates.ts';
 import { inventory } from './inventory.ts';
 import { kitchen } from './kitchen.ts';
 import { money } from './money.ts';
@@ -139,6 +140,21 @@ type JobRow = {
 
 const MAX_TOOLS = 40;
 const MAX_SUPPLIES = 40;
+/**
+ * A late job in words, by the day it was due and never a count of days: "Was due Nov 17", "Past due since Nov 17" for a bill or a
+ * renewal, or the reading it passed. The year is there only when it is not this one. Null when it is not late.
+ */
+export function lateWords(job: { kind: string; reading_unit: string | null; due: { state: DueState; days_left: number | null; next_day: string | null; next_reading: number | null } }, today: string): string | null {
+  const d = job.due;
+  if (d.state !== 'overdue') return null;
+  if (d.days_left !== null && d.days_left < 0 && d.next_day) {
+    const [year, month, date] = d.next_day.split('-');
+    const when = `${MONTHS[Number(month) - 1]!.slice(0, 3)} ${Number(date)}${year === today.slice(0, 4) ? '' : `, ${year}`}`;
+    return `${job.kind === 'bill' || job.kind === 'renewal' ? 'Past due since' : 'Was due'} ${when}`;
+  }
+  return d.next_reading === null ? 'Past its reading' : `Past its ${d.next_reading.toLocaleString('en-US')}${job.reading_unit ? ` ${job.reading_unit}` : ''}`;
+}
+
 const ORDER: DueState[] = ['overdue', 'due', 'soon', 'later', 'unscheduled'];
 const pad = (n: number) => String(n).padStart(2, '0');
 

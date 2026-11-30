@@ -119,12 +119,23 @@ it('a job given to someone else is theirs to see and do, but only its owner chan
   await expect(stranger.done(job.id, {})).rejects.toEqual(problem(404));
 });
 
+it('late words give the day it was due, never a count of days', async () => {
+  const { lateWords } = await import('../src/upkeep.ts');
+  const words = (kind: string, due: object) => lateWords({ kind, reading_unit: 'miles', due: { state: 'overdue', days_left: null, next_day: null, next_reading: null, ...due } }, '2046-03-05');
+  expect(words('chore', { days_left: -1, next_day: '2046-03-04' })).toBe('Was due Mar 4');
+  expect(words('bill', { days_left: -8, next_day: '2046-02-25' })).toBe('Past due since Feb 25');
+  expect(words('renewal', { days_left: -90, next_day: '2045-12-05' })).toBe('Past due since Dec 5, 2045');
+  expect(words('job', { next_reading: 45000 })).toBe('Past its 45,000 miles');
+  expect(words('job', { days_left: 60, next_day: '2046-05-04', next_reading: 45000 })).toBe('Past its 45,000 miles');
+  expect(words('job', { state: 'due', days_left: 0, next_day: '2046-03-05' })).toBeNull();
+});
+
 it('the calendar shows a job on the day it comes round, and anything late on today', async () => {
   await jobs.create({ name: 'Test the alarms', every_n: 1, every_unit: 'month', last_done: { day: '2046-02-08' } });
   await jobs.create({ name: 'Flush the water heater', every_n: 1, every_unit: 'year', last_done: { day: '2045-01-10' } });
   const days = (await calendar(db, owner, clock).between('2046-03-05', 7)).filter((e) => e.kind === 'upkeep');
   expect(days.map((e) => [e.day, e.title, e.detail])).toEqual([
-    ['2046-03-05', 'Flush the water heater', 'late by 54 days'],
+    ['2046-03-05', 'Flush the water heater', 'Was due Jan 10'],
     ['2046-03-08', 'Test the alarms', null],
   ]);
 });
