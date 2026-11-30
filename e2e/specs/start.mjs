@@ -30,6 +30,9 @@ const signUp = async (page, name, makeIt) => {
   await page.getByRole('button', { name: makeIt ? /Make my account/ : /Sign in/ }).click(); await wait(page, 2000);
 };
 /** On the phone: nothing sideways, and every control in the dialog at least 44px tall. */
+/** The first-level rows of the hobby lines in a fieldset: what each says (its label, without the hidden words). */
+const lineRows = (box) => box.evaluate((el) => [...el.querySelectorAll(':scope > div > label, :scope > div > div > label')].map((l) => l.querySelector('.font-medium').firstChild.textContent.replace(/\s+/g, ' ').trim()));
+const choiceRows = (box) => box.evaluate((el) => [...el.querySelectorAll(':scope fieldset label')].map((l) => l.innerText.replace(/\s+/g, ' ').trim()));
 const fits = async (page, label) => {
   const r = await page.evaluate(() => {
     const d = document.querySelector('[role=dialog]');
@@ -60,6 +63,7 @@ check('and it can be skipped from there', await dlg.getByRole('button', { name: 
 await fits(page, 'the first question');
 await dlg.getByLabel(/^Meals: what to cook/).check();
 await dlg.getByRole('button', { name: 'Next' }).click(); await wait(page, 900);
+await dlg.getByText('Who lives here?').waitFor({ timeout: 15000 }).catch(() => {});
 t = flat(await dlg.innerText());
 check('step 1 says which step it is, asks who lives here, and says the adults get no sign-ins', /Step 1 of 4/.test(t) && /Who lives here\?/.test(t) && /This only names them; it does not make sign-ins/.test(t), t.slice(0, 120));
 check('"Skip, show me everything" is there, once', await dlg.getByRole('button', { name: 'Skip, show me everything' }).count() === 1);
@@ -73,14 +77,43 @@ await dlg.getByLabel('Pet 1 name').fill('Biscuit');
 await fits(page, 'step 1 with a pet');
 await dlg.getByRole('button', { name: 'Next' }).click(); await wait(page, 900);
 
+await dlg.getByText('What would you like help with?').waitFor({ timeout: 15000 }).catch(() => {});
 t = flat(await dlg.innerText());
 check('step 2 asks what they would like help with', /Step 2 of 4/.test(t) && /What would you like help with\?/.test(t), t.slice(0, 100));
-check('the first three are checked, and the rest are not', await dlg.getByLabel('Meals and groceries').isChecked() && await dlg.getByLabel('What we own and where it is').isChecked()
-  && await dlg.getByLabel('Keeping up the house and car').isChecked() && !(await dlg.getByLabel('Money for the month').isChecked()) && !(await dlg.getByLabel('Books, films and music').isChecked()));
+check('the parts come in this order: meals, projects, things, media, house, money, calendar',
+  (await dlg.getByRole('group', { name: 'What you would like help with' }).evaluate((el) => [...el.querySelectorAll(':scope > div > label .font-medium')].map((s) => s.innerText))).join('|')
+  === 'Meals and groceries|Projects and hobbies|What we own and where it is|Books, films and music|Keeping up the house and car|Money for the month|The family calendar');
+check('meals, things and house start checked, and the rest are not', await dlg.getByLabel('Meals and groceries').isChecked() && await dlg.getByLabel('What we own and where it is').isChecked()
+  && await dlg.getByLabel('Keeping up the house and car').isChecked() && !(await dlg.getByLabel('Projects and hobbies').isChecked()) && !(await dlg.getByLabel('Money for the month').isChecked()) && !(await dlg.getByLabel('Books, films and music').isChecked()));
 check('the old long checklist is one tap away', await dlg.getByRole('button', { name: 'Choose everything myself' }).isVisible());
 await dlg.getByLabel('Projects and hobbies').check(); await wait(page, 300);
-check('choosing projects lists the hobbies beneath', await dlg.getByRole('group', { name: 'What do you make or do?' }).isVisible());
+const hobbyBox = dlg.getByRole('group', { name: 'What do you make or do?' });
+check('choosing projects lists the hobbies beneath', await hobbyBox.isVisible());
+const lines = await lineRows(hobbyBox);
+check('six hobby lines, in order, with Crafts and Outdoors closed', lines.join('|') === 'Crafts|Gardening|Outdoors|Woodworking|Playing music|Writing & study' && (await choiceRows(hobbyBox)).length === 0, lines.join('|'));
+check('nothing about the house, car or electronics is there', !/Around the house|Car & garage|Electronics/.test(await hobbyBox.innerText()));
+t = flat(await hobbyBox.innerText());
+check('and below them: Don\u2019t see yours? You can add your own later in Projects and Things.', /Don.t see yours\? You can add your own later in Projects and Things\./.test(t) && !/em dash|—/.test(t), t.slice(-100));
 await fits(page, 'step 2');
+await hobbyBox.locator('legend').first().evaluate((el) => el.scrollIntoView({ block: 'start' })); await wait(page, 200);
+await page.screenshot({ path: shots + '/hobbies-setup-375.png' });
+// Opening a line shows its choices and adds nothing; clearing the line clears what was checked inside.
+await hobbyBox.getByLabel(/^Crafts/).check(); await wait(page, 200);
+check('opening Crafts shows Sewing, Yarn crafts and Art & crafts, none checked', (await choiceRows(hobbyBox)).join('|') === 'Sewing|Yarn crafts|Art & crafts' && (await hobbyBox.locator('fieldset input:checked').count()) === 0);
+await hobbyBox.getByLabel('Sewing', { exact: true }).check();
+await hobbyBox.getByLabel(/^Crafts/).uncheck(); await wait(page, 200);
+check('clearing Crafts closes it and clears Sewing', (await choiceRows(hobbyBox)).length === 0);
+await hobbyBox.getByLabel(/^Crafts/).check(); await wait(page, 200);
+check('opening Crafts again shows nothing still checked', (await hobbyBox.locator('fieldset input:checked').count()) === 0);
+await hobbyBox.getByLabel('Sewing', { exact: true }).check();
+await hobbyBox.getByLabel(/^Outdoors/).check(); await wait(page, 200);
+check('opening Outdoors shows Camping, Fishing, Hunting and shooting, Sports and bikes', (await choiceRows(hobbyBox)).slice(3).join('|') === 'Camping|Fishing|Hunting and shooting|Sports and bikes', (await choiceRows(hobbyBox)).join('|'));
+await hobbyBox.getByLabel('Camping', { exact: true }).check();
+check('both are open, and the lines say so for a screen reader', await hobbyBox.getByLabel(/^Crafts/).isChecked() && (await hobbyBox.getByLabel(/^Outdoors/).getAttribute('aria-controls')) !== null);
+await fits(page, 'step 2 with Crafts and Outdoors open');
+await hobbyBox.locator('legend').first().evaluate((el) => el.scrollIntoView({ block: 'start' })); await wait(page, 200);
+await page.screenshot({ path: shots + '/hobbies-setup-open-375.png' });
+await hobbyBox.getByLabel(/^Outdoors/).uncheck(); await hobbyBox.getByLabel(/^Crafts/).uncheck(); await wait(page, 200);
 await page.screenshot({ path: shots + '/start-phone.png' });
 await page.setViewportSize({ width: 1000, height: 900 }); await wait(page, 300);
 await page.screenshot({ path: shots + '/start-step2.png' });
@@ -88,6 +121,7 @@ await page.setViewportSize({ width: 375, height: 812 }); await wait(page, 300);
 await dlg.getByLabel('Projects and hobbies').uncheck();
 await dlg.getByRole('button', { name: 'Next' }).click(); await wait(page, 900);
 
+await dlg.getByText('Start with the usual upkeep?').waitFor({ timeout: 15000 }).catch(() => {});
 t = flat(await dlg.innerText());
 check('step 3 offers the ready-made upkeep, with each set\'s jobs counted', /Step 3 of 4/.test(t) && /Around the house · \d+ jobs/.test(t) && /Papers and money · \d+ jobs/.test(t), t.slice(0, 160));
 check('"Around the house" is checked, the car set is not until there is a car, and any job can go later',
@@ -97,6 +131,7 @@ check('saying there is a car checks the car set', await dlg.getByLabel(/^Car · 
 await fits(page, 'step 3');
 await dlg.getByRole('button', { name: 'Next' }).click(); await wait(page, 1200);
 
+await dlg.getByText('A sample to look at?').waitFor({ timeout: 15000 }).catch(() => {});
 t = flat(await dlg.innerText());
 check('step 4 offers examples, on by default, marked Example, and says they clear with one tap', /Step 4 of 4/.test(t) && await dlg.getByLabel('Put a few examples in').isChecked() && /each says Example/.test(t) && /clear them all with one tap/.test(t), t.slice(0, 160));
 await fits(page, 'step 4');
@@ -152,7 +187,7 @@ check('"Add a recipe you cook" ticks itself once they have one of their own', (a
 const chili = (await api(page, 'GET', '/api/kitchen/recipes')).json.find((r) => r.title === 'Slow-cooker beef chili');
 const whole = (await api(page, 'GET', `/api/kitchen/recipes/${chili.id}`)).json;
 await api(page, 'PUT', `/api/kitchen/recipes/${chili.id}`, { title: whole.title, servings: 8, ingredients_text: `${whole.ingredients_text}\n1 tsp oregano`, steps_text: whole.steps_text, tags: whole.tags });
-await card.getByRole('button', { name: 'Clear the examples' }).click(); await wait(page, 1500);
+await card.getByRole('button', { name: 'Clear the examples' }).click(); await wait(page, 3000);
 t = flat(await card.innerText());
 check('clearing says what went and what was kept', /Cleared the examples: 2 recipes, 3 dinners, 6 grocery lines, 3 things and 2 upkeep jobs/.test(t) && /Kept “Slow-cooker beef chili” because you have changed it/.test(t), t.slice(0, 260));
 const left = (await api(page, 'GET', '/api/kitchen/recipes')).json.map((r) => r.title).sort();
@@ -161,6 +196,52 @@ check('no examples are on offer any more', (await card.getByRole('button', { nam
 await page.reload(); await wait(page, 1500);
 check('after a reload, the start does not come back', (await dlg.count()) === 0 && (await page.getByRole('region', { name: 'Finish setting up' }).count()) === 0);
 check('and the chosen parts are what shows', (await page.locator('nav[aria-label="Home and sections"] a').allInnerTexts()).map((t) => t.trim()).join(',') === 'Life is,cooking,in order', (await page.locator('nav[aria-label="Home and sections"] a').allInnerTexts()).join(','));
+
+// ---------- Settings: the same lines, and a save with nothing changed ----------
+{
+  const areasNow = async () => (await api(page, 'GET', '/api/life')).json.areas;
+  const kindsNow = async () => (await api(page, 'GET', '/api/things/kinds')).json.map((k) => k.name).sort().join('|');
+  const before = [await areasNow(), await kindsNow()];
+  await page.goto(base + '/settings#life'); await wait(page, 1800);
+  const section = page.locator('section', { has: page.getByRole('heading', { name: 'What Life Is looks after' }) }).last();
+  const legends = await section.locator('legend').allInnerTexts();
+  check('Settings groups: Around the home, Things you make and do, House and tech', legends.filter((l) => /^(Around the home|Things you make and do|House and tech)$/i.test(l.trim())).map((l) => l.trim().toLowerCase()).join('|') === 'around the home|things you make and do|house and tech', legends.join('|'));
+  const doing = section.locator('fieldset', { hasText: 'Things you make and do' }).first();
+  const tech = section.locator('fieldset', { hasText: 'House and tech' }).first();
+  check('the same six lines in the same order', (await lineRows(doing)).join('|') === 'Crafts|Gardening|Outdoors|Woodworking|Playing music|Writing & study', (await lineRows(doing)).join('|'));
+  check('House and tech has Around the house, Car & garage and Electronics & computers', (await lineRows(tech)).join('|') === 'Around the house|Car & garage|Electronics & computers', (await lineRows(tech)).join('|'));
+  const rows = await section.evaluate((el) => {
+    const small = [...el.querySelectorAll('label')].filter((l) => l.getBoundingClientRect().height < 43.5).map((l) => `${l.innerText.slice(0, 24)} ${Math.round(l.getBoundingClientRect().height)}px`);
+    return { small, sideways: document.documentElement.scrollWidth > window.innerWidth + 1 };
+  });
+  check('at 375px every row is at least 44px tall and nothing scrolls sideways', rows.small.length === 0 && !rows.sideways, rows.small.join('; ') + (rows.sideways ? ' sideways' : ''));
+  const save = section.getByRole('button', { name: 'Save', exact: true });
+  await save.click(); await wait(page, 1200);
+  check('saving with nothing changed leaves the same checks and the same kinds of things', JSON.stringify([await areasNow(), await kindsNow()]) === JSON.stringify(before), JSON.stringify(before));
+  await doing.getByLabel(/^Crafts/).check(); await doing.getByLabel(/^Outdoors/).check(); await wait(page, 200);
+  await save.click(); await wait(page, 1200);
+  check('opening Crafts and Outdoors without checking anything inside adds nothing', JSON.stringify([await areasNow(), await kindsNow()]) === JSON.stringify(before));
+  await doing.getByLabel(/^Sewing/).check();
+  await doing.getByLabel(/^Sports and bikes/).check();
+  await doing.scrollIntoViewIfNeeded(); await wait(page, 200);
+  await section.screenshot({ path: shots + '/hobbies-settings-375.png' });
+  await doing.getByLabel(/^Crafts/).uncheck(); await doing.getByLabel(/^Outdoors/).uncheck(); await wait(page, 200);
+  check('unchecking an opening line clears what was inside it', (await doing.locator('fieldset').count()) === 0);
+  await save.click(); await wait(page, 1200);
+  check('and saving then keeps nothing from inside', JSON.stringify([await areasNow(), await kindsNow()]) === JSON.stringify(before));
+  await doing.getByLabel(/^Outdoors/).check(); await doing.getByLabel(/^Hunting and shooting/).check();
+  await save.click(); await wait(page, 1200);
+  check('Hunting and shooting is only there when it is checked', (await areasNow()).includes('hunting') && (await kindsNow()).includes('Firearms'));
+  await doing.getByLabel(/^Hunting and shooting/).uncheck(); await save.click(); await wait(page, 1200);
+  check('and unchecking it hides it again (the kinds stay, as ever)', !(await areasNow()).includes('hunting') && (await kindsNow()).includes('Firearms'));
+  // The lines start open when something inside is checked.
+  await api(page, 'PUT', '/api/life', { areas: [...(await areasNow()), 'fishing'] });
+  await page.reload(); await wait(page, 1800);
+  await page.getByRole('heading', { name: 'What Life Is looks after' }).waitFor({ timeout: 15000 }).catch(() => {});
+  const doing2 = page.locator('section', { has: page.getByRole('heading', { name: 'What Life Is looks after' }) }).last().locator('fieldset', { hasText: 'Things you make and do' }).first();
+  const rows2 = await choiceRows(doing2);
+  check('a line starts open when something inside it is checked', rows2.some((r) => /^Fishing/.test(r)) && await doing2.getByLabel(/^Fishing/).isChecked(), rows2.join('|'));
+}
 
 // ---------- someone else: skip on step 1 ----------
 await api(page, 'POST', '/api/users', { username: 'ben', password: PASS });
