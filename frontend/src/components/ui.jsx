@@ -29,7 +29,7 @@ export function errorDetails(err) {
 function Disclosure({ summary, children, ...rest }) {
   return (
     <details className="mt-1 text-xs text-gray-500 dark:text-life-300" {...rest}>
-      <summary className="inline-block min-h-11 cursor-pointer py-2 underline">{summary}</summary>
+      <summary className="flex min-h-11 w-fit cursor-pointer items-center underline">{summary}</summary>
       {children}
     </details>
   );

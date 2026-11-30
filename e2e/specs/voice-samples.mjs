@@ -45,6 +45,16 @@ await page.getByRole('button', { name: /Make my account|Sign in/ }).click(); awa
 const first = page.getByRole('dialog');
 if (await first.isVisible().catch(() => false)) { await first.getByRole('button', { name: 'Set up Life Is' }).click(); await wait(1500); }
 
+// With nothing in them yet, Upkeep and Places say what to do first and offer How this works.
+if (voiceChecks) {
+  await open('/things/upkeep');
+  check('Upkeep, empty: says what to do first', /Say how often to see when it's due/.test(await mainText()));
+  await howThisWorks('Upkeep, empty');
+  await open('/things/places');
+  check('Places, empty: says what to do first and why', /so you can find what's in each one/.test(await mainText()));
+  await howThisWorks('Places, empty');
+}
+
 const made = [];
 const make = async (what, method, url, body) => { const r = await api(method, url, body); made.push(`${what} ${r.status}`); return r; };
 // Upkeep: a late chore (weekly, last done 10 days ago, so due 3 days ago), a late bill, a late renewal, and a job late by its miles.
@@ -114,7 +124,13 @@ if (voiceChecks) {
   check('Upkeep: a late bill and a late renewal say Past due since with their days', (flat.match(/Past due since [A-Z][a-z]{2} \d{1,2}/g) || []).length >= 2, flat);
   check('Upkeep: a job late by its miles says which mile it passed', /Past its 45,000 miles/.test(flat), flat);
   check('Upkeep: the heading above them is true for bills and chores alike', /Due now/.test(t) && !/Ready when you are/.test(t));
-  await howThisWorks('Upkeep');
+  check('Upkeep: no help in the way once there are things', (await page.locator('main [data-how]:visible').count()) === 0);
+  const rows = await page.locator('main li:has([data-state])').evaluateAll((list) => list.map((li) => {
+    const name = li.querySelector('a[href*="/things/upkeep/"]').getBoundingClientRect();
+    const due = li.querySelector('[data-state]').getBoundingClientRect();
+    return { wide: Math.round(name.width), apart: due.top >= name.bottom - 1 };
+  }));
+  check('Upkeep: on a phone each due date is under its name, and names have room', rows.length >= 5 && rows.every((r) => r.apart && r.wide >= 130), JSON.stringify(rows));
 }
 
 // ---------------- Places ----------------
@@ -124,7 +140,7 @@ if (voiceChecks) {
   const t = await mainText();
   check('Places: no sideways scroll', (await sideways()) <= 0);
   check('Places: both sample places are listed', /Garage/.test(t) && /Shelf 2/.test(t));
-  await howThisWorks('Places');
+  check('Places: no help in the way once there are places', (await page.locator('main [data-how]:visible').count()) === 0);
 }
 
 // The sticker sheet, with both places checked.

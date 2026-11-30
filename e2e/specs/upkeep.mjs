@@ -69,7 +69,7 @@ await page.getByRole('button', { name: '+ New', exact: true }).click(); await pa
 const make = page.getByRole('dialog');
 await make.getByLabel('Name *').fill('Change the oil');
 await make.getByLabel('Activity').fill('Car');
-await make.getByLabel('For', { exact: true }).selectOption({ label: 'The car (Garage)' });
+await make.getByLabel(/^For/).selectOption({ label: 'The car (Garage)' });
 await make.getByLabel('How many').fill('6');
 await make.getByLabel('Days, weeks, months or years').selectOption('month');
 await make.locator('label').filter({ hasText: 'or every' }).locator('input[type=checkbox]').check();

@@ -569,16 +569,15 @@ export function PlacesPage() {
         <Link to="/things/packing" className={quietButtonClass}><Icon of="thing" /> Packing</Link>
         <button type="button" onClick={() => setEditing({})} className={buttonClass}>+ New place</button>
       </div>
-      <div className="text-sm text-gray-600 dark:text-life-100">
-        <p>See what's in each room, shelf and bin.</p>
-        <HowThisWorks>
-          <p>A place can be a room, a shelf in it, or a bin on the shelf. Go as far down as helps you find things.</p>
-          <p>Put things and collection items in a place, and its page lists them.</p>
-          <p>Print a sticker for a place and scan it to see what's inside. Only you can open your stickers, once you're signed in.</p>
-        </HowThisWorks>
-      </div>
       {places.length === 0 ? (
-        <div className={`${cardClass} text-center text-sm text-gray-500 dark:text-life-200`}>No places yet. Add a room first, then the shelves and bins inside it.</div>
+        <div className={`${cardClass} text-sm text-gray-600 dark:text-life-100`}>
+          <p>Add a room, then its shelves and bins, so you can find what's in each one.</p>
+          <HowThisWorks>
+            <p>Go as far down as helps you find things.</p>
+            <p>Put things and collection items in a place, and its page lists them.</p>
+            <p>Print a sticker for a place and scan it to see what's inside. Only you can open your stickers, once you're signed in.</p>
+          </HowThisWorks>
+        </div>
       ) : (
         <section className={cardClass}>
           <ul className="divide-y divide-life-50 dark:divide-life-700">

@@ -210,15 +210,6 @@ export default function UpkeepPage() {
         <h1 className="mr-auto text-xl font-semibold text-life-800 dark:text-life-50">Upkeep</h1>
         <button type="button" onClick={() => setModal({ job: { kind: kind || 'job' } })} className={buttonClass}>+ New</button>
       </div>
-      <div>
-        <HowThisWorks>
-          <p>Jobs, chores, bills and renewals all come round again. Say how often to see when each is due.</p>
-          <p>Every time you mark one done is kept, with the reading, the minutes and the cost if you add them.</p>
-          <p>A late job or chore says "Was due" with its day. A late bill or renewal says "Past due since" its day.</p>
-          <p>A bill or renewal with no date waits under Set the date, and isn't counted as past due.</p>
-          <p>A chore can earn points. Points can be worth money for the children you list.</p>
-        </HowThisWorks>
-      </div>
       <div className="flex flex-wrap gap-1.5" role="group" aria-label="What to show">
         <button type="button" onClick={() => setKind('')} aria-pressed={!kind} className={chip(!kind)}>Everything <span className="opacity-80">{jobs.length || ''}</span></button>
         {Object.entries(KINDS).map(([k, [label, icon]]) => (
@@ -251,9 +242,15 @@ export default function UpkeepPage() {
       {scores && kind === 'chore' && members.length > 0 && <Allowance scores={scores} members={members} />}
       {jobs.length === 0 && tag && <p className={`${cardClass} text-center text-sm text-gray-500 dark:text-life-200`}>Nothing matches.</p>}
       {jobs.length === 0 && !tag && (
-        <p className={`${cardClass} text-sm text-gray-600 dark:text-life-100`}>
-          Add a job, chore, bill or renewal. Say how often to see when it's due.
-        </p>
+        <div className={`${cardClass} text-sm text-gray-600 dark:text-life-100`}>
+          <p>Add a job, chore, bill or renewal. Say how often to see when it's due.</p>
+          <HowThisWorks>
+            <p>Every time you mark one done is kept, with the reading, the minutes and the cost if you add them.</p>
+            <p>A late job or chore says "Was due" with its day. A late bill or renewal says "Past due since" its day.</p>
+            <p>A bill or renewal with no date waits under Set the date, and isn't counted as past due.</p>
+            <p>A chore can earn points. Points can be worth money for the children you list.</p>
+          </HowThisWorks>
+        </div>
       )}
       {didError && <p role="alert" className="text-sm text-red-600">{didError}</p>}
       {GROUPS.map(([title, states]) => {
@@ -267,14 +264,17 @@ export default function UpkeepPage() {
               {here.map((j) => (
                 <li key={j.id} className="flex flex-wrap items-center gap-2 py-2">
                   <PickBox sel={sel} id={j.id} name={j.name} />
-                  <Link to={`/things/upkeep/${j.id}`} className="min-w-0 flex-1">
+                  {/* On a phone the due date sits under the name, so neither squeezes the other. */}
+                  <div className="min-w-0 flex-1 sm:flex sm:items-center sm:gap-2">
+                  <Link to={`/things/upkeep/${j.id}`} className="block min-w-0 sm:flex-1">
                     <span className="block text-sm text-gray-800 hover:underline dark:text-life-50">{j.kind !== 'job' && <><Icon of={KINDS[j.kind][1]} /> </>}{j.name}</span>
                     <span className="block text-xs text-gray-500 dark:text-life-300">
                       {[j.asked_days != null && askedText(j.asked_days), j.amount_cents != null && money(j.amount_cents), j.autopay && 'pays itself', j.points != null && `${j.points} point${j.points === 1 ? '' : 's'}`, j.item?.name, j.activity, (j.member ?? j.assigned_to) && `${(j.member ?? j.assigned_to).name} does it`, !j.mine && `${j.owner}'s`].filter(Boolean).join(' · ') || scheduleText(j)}
                     </span>
                     {quick(j) && !didToday[j.id]?.rec && <span className="block text-xs text-gray-500 dark:text-life-300" data-last-done>{lastDoneText(j.last_done?.day, todayHere())}</span>}
                   </Link>
-                  <DueBadge job={j} voice />
+                  <div className="mt-1 flex sm:mt-0"><DueBadge job={j} voice /></div>
+                  </div>
                   {/* Hidden just after a tap, so a double tap is not two records; back once details are saved. */}
                   {quick(j) && didToday[j.id]?.rec && !didToday[j.id].details ? null : (
                     <button type="button" onClick={() => (j.landlord ? navigate(`/things/upkeep/${j.id}?ask=1`) : quick(j) ? didIt(j) : setModal({ done: j }))} aria-label={`${j.name} ${doneWord(j).toLowerCase()}`} className="shrink-0 rounded-full border border-life-200 px-2.5 py-1 text-xs text-life-700 hover:bg-life-50 dark:border-life-700 dark:text-life-100"><Icon of="done" size={14} /> {doneWord(j)}</button>

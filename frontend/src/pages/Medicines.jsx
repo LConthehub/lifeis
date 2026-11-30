@@ -62,12 +62,11 @@ export default function MedicinesPage() {
         <button type="button" onClick={() => setModal({ medicine: null })} className={`${buttonClass} min-h-[44px]`}>+ Add a medicine</button>
       </div>
       <div className="text-sm text-gray-600 dark:text-life-100" data-medicines-about>
-        <p>Keep your medicines in one place.</p>
-        <p>Want a reminder? Add one to a routine with a set time, and turn on reminders.</p>
         <p>Only you can see your medicines, unless you share one. Life Is doesn't give medical advice or check doses.</p>
         <HowThisWorks>
           <p>Add its name, its dose and when it's taken, in your own words. Life Is doesn't check them.</p>
-          <p>Put it in a routine and it shows there as a step. Checking the step means it was taken.</p>
+          <p>Want a reminder? Add it to a routine with a set time, and turn on reminders.</p>
+          <p>In a routine, it shows as a step. Checking the step means it was taken.</p>
           <p>If you count what is left, each check lowers the number. With daily reminders on, you hear a week before it would run out.</p>
           <p>Share one medicine with someone in the house and they can look at it, with its photo, but not change it.</p>
         </HowThisWorks>
@@ -288,7 +287,7 @@ function MedicineForm({ medicine, subject, subjects, onDone }) {
           <Field label="Used each dose"><input type="number" inputMode="numeric" min="1" max="99" step="1" value={form.per_dose} onChange={set('per_dose')} className={box} /></Field>
           <Field label="A refill adds"><input type="number" inputMode="numeric" min="1" step="1" value={form.fill_size} onChange={set('fill_size')} className={box} /></Field>
         </div>
-        <p className="text-xs text-gray-600 dark:text-life-200">Count your own way: tablets, drops, spoonfuls. Checking it in a routine lowers the number. Leave it empty to skip counting.</p>
+        <p className="text-xs text-gray-600 dark:text-life-200">Count tablets, drops or spoonfuls. Each check in a routine lowers the number. Leave it empty to skip counting.</p>
       </fieldset>
 
       <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">

@@ -81,7 +81,7 @@ main = await ana.locator('main').innerText();
 check('the card shows how many are left and says a refill is due', /4 left, about 4 days/.test(main) && /time to ask for a refill/.test(main), main.slice(0, 400));
 await ana.getByRole('button', { name: 'More' }).click(); await wait(500);
 main = await ana.locator('main').innerText();
-check('More shows the prescriber, pharmacy, reason, notes and who can see it (only her)', /Dr\. Ames/.test(main) && /555-0101/.test(main) && /Blood pressure/.test(main) && /kitchen drawer/.test(main) && /Only you\./.test(main));
+check('More shows the prescriber, pharmacy, reason, notes and who can see it (only her)', /Dr\. Ames/.test(main) && /555-0101/.test(main) && /Blood pressure/.test(main) && /kitchen drawer/.test(main) && /Only you can see this\./.test(main));
 check('the phone numbers are links to call', (await ana.locator('a[href="tel:5550100"]').count()) === 1);
 check('no horizontal scroll on the list', (await sideways(ana)) <= 0);
 const listShort = await short(ana);
