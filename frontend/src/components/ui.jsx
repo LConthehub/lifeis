@@ -25,16 +25,26 @@ export function errorDetails(err) {
   return bits.join(' · ');
 }
 
+/** A small closed toggle with a tall tap target (44px), used for "Details" and "How this works". */
+function Disclosure({ summary, children, ...rest }) {
+  return (
+    <details className="mt-1 text-xs text-gray-500 dark:text-life-300" {...rest}>
+      <summary className="inline-block min-h-11 cursor-pointer py-2 underline">{summary}</summary>
+      {children}
+    </details>
+  );
+}
+
 /** A small "Details" toggle holding errorDetails(err). Shows nothing when there is nothing to say. */
 export function Details({ error }) {
   const text = typeof error === 'string' ? error : errorDetails(error);
   if (!text) return null;
-  return (
-    <details className="mt-1 text-xs text-gray-500 dark:text-life-300" data-details>
-      <summary className="inline-block min-h-11 cursor-pointer py-2 underline">Details</summary>
-      <p className="break-words">{text}</p>
-    </details>
-  );
+  return <Disclosure summary="Details" data-details><p className="break-words">{text}</p></Disclosure>;
+}
+
+/** The longer explanation of a page, closed until tapped. Facts that must stay in view (what is sent, who sees it, cost, deleting) stay outside it. */
+export function HowThisWorks({ children }) {
+  return <Disclosure summary="How this works" data-how><div className="space-y-1 break-words">{children}</div></Disclosure>;
 }
 
 export function Field({ label, children }) {

@@ -4,7 +4,7 @@ import axios from 'axios';
 import Picture from '../components/Picture';
 import { shrink } from '../components/shrink';
 import SubChips, { ROUTINE_CHIPS } from '../components/SubChips';
-import Modal, { Field, inputClass, buttonClass, quietButtonClass, cardClass, errorMessage } from '../components/ui';
+import Modal, { Field, HowThisWorks, inputClass, buttonClass, quietButtonClass, cardClass, errorMessage } from '../components/ui';
 
 /**
  * Medicines: a private list for a person, a child or a pet. Life Is only keeps what is typed here and reminds. It never gives
@@ -42,7 +42,7 @@ export default function MedicinesPage() {
   const load = useCallback(() => { axios.get('/api/medicines').then(({ data: d }) => setData(d)).catch(() => setData(false)); }, []);
   useEffect(() => { load(); }, [load]);
   if (data === null) return null;
-  if (data === false) return <p className="text-sm text-gray-600 dark:text-life-200">The medicines couldn't be loaded. Try again in a moment.</p>;
+  if (data === false) return <p className="text-sm text-gray-600 dark:text-life-200">Your medicines didn't load. Try again.</p>;
 
   const key = params.get('pet') ? `pet-${params.get('pet')}` : params.get('member') ? `member-${params.get('member')}` : 'me';
   const subject = data.subjects.find((s) => subjectKey(s) === key) ?? data.subjects[0];
@@ -51,7 +51,7 @@ export default function MedicinesPage() {
   const names = async (on) => {
     setError('');
     setData((d) => ({ ...d, show_names: on }));
-    try { await axios.put('/api/medicines/settings', { show_names: on }); } catch (err) { setData((d) => ({ ...d, show_names: !on })); setError(errorMessage(err, "Couldn't change that")); }
+    try { await axios.put('/api/medicines/settings', { show_names: on }); } catch (err) { setData((d) => ({ ...d, show_names: !on })); setError(errorMessage(err, "That didn't change. Try again.")); }
   };
 
   return (
@@ -61,10 +61,16 @@ export default function MedicinesPage() {
         <h1 className="mr-auto text-xl font-semibold text-life-800 dark:text-life-50">Medicines</h1>
         <button type="button" onClick={() => setModal({ medicine: null })} className={`${buttonClass} min-h-[44px]`}>+ Add a medicine</button>
       </div>
-      <p className="text-sm text-gray-600 dark:text-life-100" data-medicines-about>
-        A list you keep yourself, and a reminder from your routines. Only you see your list. Share one medicine with someone in the house and they can look at it, not change it.
-        Life Is does not give medical advice, check a dose or suggest anything about a medicine.
-      </p>
+      <div className="text-sm text-gray-600 dark:text-life-100" data-medicines-about>
+        <p>Keep your medicines in one place. Put one in a routine with a time and turn on reminders. Then you get a reminder.</p>
+        <p>Only you can see your medicines, unless you share one. Life Is doesn't give medical advice or check doses.</p>
+        <HowThisWorks>
+          <p>Add a medicine with its name, dose and when you take it. These are your own words, and Life Is doesn't check them.</p>
+          <p>Put it in a routine and it shows there as a step. Checking the step means you took it.</p>
+          <p>Each time you check it, the number left goes down. A week before it would run out, your daily reminder says so.</p>
+          <p>Share one medicine with someone in the house and they can look at it, with its photo, but not change it.</p>
+        </HowThisWorks>
+      </div>
 
       <section className={`${cardClass} space-y-1`} aria-label="Reminders" data-medicines-names>
         <label className={pickClass}>
@@ -73,8 +79,8 @@ export default function MedicinesPage() {
         </label>
         <p className="text-xs text-gray-600 dark:text-life-200">
           {data.show_names
-            ? 'A reminder on your lock screen or in a message names the medicine. This is only for you.'
-            : 'A reminder says only something like "Morning routine: 1 step" and never the name of a medicine. This is only for you.'}
+            ? 'Reminders show the medicine\'s name, even on your lock screen or in a message. This setting is only yours.'
+            : 'Reminders say only something like "Morning routine: 1 step", never a medicine\'s name. This setting is only yours.'}
         </p>
         {error && <p className="text-sm text-red-600" role="alert">{error}</p>}
       </section>
@@ -93,8 +99,7 @@ export default function MedicinesPage() {
 
       {shown.length === 0 ? (
         <p className={`${cardClass} text-sm text-gray-600 dark:text-life-100`}>
-          {subject.kind === 'me' ? 'Nothing here yet.' : `Nothing here yet for ${subject.name}.`} Add a medicine with its name, the dose in your own words, when it is taken, and how many are left.
-          Put it in a routine and it shows there as a step to check off. A week before the number left would run out, you get a reminder.
+          {subject.kind === 'me' ? 'No medicines yet.' : `No medicines yet for ${subject.name}.`} Add one to keep its dose, when you take it, and how many are left.
         </p>
       ) : (
         <ul className="space-y-3">
@@ -138,16 +143,16 @@ function MedicineCard({ m, people, onEdit, onChanged }) {
       const said = window.prompt('How many does the refill hold?');
       if (said === null) return;
       amount = Number(said);
-      if (!Number.isInteger(amount) || amount < 1) { setError('A refill is a whole number, 1 or more'); return; }
+      if (!Number.isInteger(amount) || amount < 1) { setError('Use a whole number, 1 or more.'); return; }
     }
-    try { await axios.post(`/api/medicines/${m.id}/refilled`, amount === null ? {} : { amount }); onChanged(); } catch (err) { setError(errorMessage(err, "Couldn't keep that")); }
+    try { await axios.post(`/api/medicines/${m.id}/refilled`, amount === null ? {} : { amount }); onChanged(); } catch (err) { setError(errorMessage(err, "That didn't save. Try again.")); }
   };
   const toggle = async (id) => {
     setError('');
     const next = sharedWith.includes(id) ? sharedWith.filter((p) => p !== id) : [...sharedWith, id];
     const before = sharedWith;
     setSharedWith(next);
-    try { setSharedWith((await axios.put(`/api/medicines/${m.id}/sharing`, { people: next })).data.people); } catch (err) { setSharedWith(before); setError(errorMessage(err, "Couldn't change who sees it")); }
+    try { setSharedWith((await axios.put(`/api/medicines/${m.id}/sharing`, { people: next })).data.people); } catch (err) { setSharedWith(before); setError(errorMessage(err, "Sharing didn't change. Try again.")); }
   };
   const left = leftText(m);
   return (
@@ -160,7 +165,7 @@ function MedicineCard({ m, people, onEdit, onChanged }) {
       {m.when_taken && <p className="break-words text-sm text-gray-600 dark:text-life-100">{m.when_taken}</p>}
       {left && <p className={`text-sm ${m.refill_soon ? 'font-semibold text-honey-700' : 'text-gray-700 dark:text-life-100'}`} data-left>{left}{m.refill_soon ? ' · time to ask for a refill' : ''}</p>}
       <p className="text-xs text-gray-600 dark:text-life-200">
-        {m.times.length ? `In ${m.times.map((t) => t.title).join(' and ')}. ` : 'Not in a routine, so nothing reminds you. '}
+        {m.times.length ? `In ${m.times.map((t) => t.title).join(' and ')}. ` : 'Not in a routine, so no reminder. '}
         {m.taken_today > 0 ? `Taken ${m.taken_today === 1 ? 'once' : `${m.taken_today} times`} today.` : m.times.length ? 'Not taken yet today.' : ''}
       </p>
       <div className="flex flex-wrap gap-2">
@@ -184,7 +189,7 @@ function MedicineCard({ m, people, onEdit, onChanged }) {
           )}
           <div>
             <h3 className="text-xs font-semibold uppercase tracking-wide text-life-600 dark:text-life-300">Doses taken</h3>
-            {m.doses.length === 0 ? <p className="text-sm text-gray-500 dark:text-life-300">None yet. Check it in its routine when it is taken.</p> : (
+            {m.doses.length === 0 ? <p className="text-sm text-gray-500 dark:text-life-300">None yet. Check it in its routine when you take it.</p> : (
               <ul className="text-sm text-gray-800 dark:text-life-50" data-doses>
                 {m.doses.map((d, i) => <li key={`${d.day}-${i}`} className="py-0.5">{doseWhen(d)}{d.by && d.by !== 'you' ? ` · ${d.by}` : ''}</li>)}
               </ul>
@@ -193,7 +198,7 @@ function MedicineCard({ m, people, onEdit, onChanged }) {
           {m.mine && (
             <fieldset className="space-y-0.5" data-sharing>
               <legend className="text-xs font-semibold uppercase tracking-wide text-life-600 dark:text-life-300">Who can see this</legend>
-              <p className="text-sm text-gray-600 dark:text-life-100">{sharedWith.length === 0 ? 'Only you.' : 'You, and the people checked below. They can look at it, with its photo, and not change it.'}</p>
+              <p className="text-sm text-gray-600 dark:text-life-100">{sharedWith.length === 0 ? 'Only you can see this.' : 'You and the people checked below. They can look at it, with its photo, but not change it.'}</p>
               {people.length === 0 ? <p className="text-sm text-gray-500 dark:text-life-300">Nobody else has signed in here.</p> : people.map((p) => (
                 <label key={p.id} className={pickClass}>
                   <input type="checkbox" checked={sharedWith.includes(p.id)} onChange={() => toggle(p.id)} className="h-5 w-5 flex-none accent-life-600" /> {p.name}
@@ -250,14 +255,14 @@ function MedicineForm({ medicine, subject, subjects, onDone }) {
       const file = picker.current?.files?.[0];
       if (file) await axios.put(`/api/medicines/${data.id}/photo`, { data: await shrink(file) });
       onDone(data);
-    } catch (err) { setError(errorMessage(err, "Couldn't save")); } finally { setBusy(false); }
+    } catch (err) { setError(errorMessage(err, "That didn't save. Try again.")); } finally { setBusy(false); }
   };
   const removePhoto = async () => {
-    try { await axios.delete(`/api/medicines/${medicine.id}/photo`); onDone(); } catch (err) { setError(errorMessage(err, "Couldn't take the photo away")); }
+    try { await axios.delete(`/api/medicines/${medicine.id}/photo`); onDone(); } catch (err) { setError(errorMessage(err, "The photo wasn't removed. Try again.")); }
   };
   const remove = async () => {
     if (!window.confirm(`Remove ${medicine.name}, with the doses taken and its place in your routines?`)) return;
-    try { await axios.delete(`/api/medicines/${medicine.id}`); onDone(); } catch (err) { setError(errorMessage(err, "Couldn't remove it")); }
+    try { await axios.delete(`/api/medicines/${medicine.id}`); onDone(); } catch (err) { setError(errorMessage(err, "It wasn't removed. Try again.")); }
   };
 
   return (
@@ -271,8 +276,8 @@ function MedicineForm({ medicine, subject, subjects, onDone }) {
       )}
       <Field label="Name *"><input required autoFocus value={form.name} onChange={set('name')} className={box} /></Field>
       <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-        <Field label="Dose, in your own words"><input value={form.dose} onChange={set('dose')} placeholder="10 mg, one tablet" className={box} /></Field>
-        <Field label="When it is taken, in your own words"><input value={form.when_taken} onChange={set('when_taken')} placeholder="With breakfast" className={box} /></Field>
+        <Field label="Dose"><input value={form.dose} onChange={set('dose')} placeholder="10 mg, one tablet" className={box} /></Field>
+        <Field label="When you take it"><input value={form.when_taken} onChange={set('when_taken')} placeholder="With breakfast" className={box} /></Field>
       </div>
 
       <fieldset className="space-y-2 rounded-xl bg-life-50/70 p-3 dark:bg-life-700/60">
@@ -282,7 +287,7 @@ function MedicineForm({ medicine, subject, subjects, onDone }) {
           <Field label="Used each dose"><input type="number" inputMode="numeric" min="1" max="99" step="1" value={form.per_dose} onChange={set('per_dose')} className={box} /></Field>
           <Field label="A refill adds"><input type="number" inputMode="numeric" min="1" step="1" value={form.fill_size} onChange={set('fill_size')} className={box} /></Field>
         </div>
-        <p className="text-xs text-gray-600 dark:text-life-200">Count them your own way: tablets, drops, spoonfuls. Each time you check the medicine in a routine, the number left comes down. A week before it would run out, Life Is reminds you. Leave it empty to not count.</p>
+        <p className="text-xs text-gray-600 dark:text-life-200">Count your own way: tablets, drops, spoonfuls. Checking it in a routine lowers the number. Leave it empty to not count.</p>
       </fieldset>
 
       <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
@@ -306,13 +311,13 @@ function MedicineForm({ medicine, subject, subjects, onDone }) {
             <input type="checkbox" checked={make.includes(n)} onChange={() => flip(make, setMake, n)} className="h-5 w-5 flex-none accent-life-600" /> {n}, in a routine called Medicines
           </label>
         ))}
-        <p className="text-xs text-gray-600 dark:text-life-200">The step is in the routine {target.kind === 'me' ? 'on your front page' : `of ${target.name}`}, where one tap on it means taken.</p>
+        <p className="text-xs text-gray-600 dark:text-life-200">The step goes in the routine {target.kind === 'me' ? 'on your front page' : `of ${target.name}`}. One tap on it means taken.</p>
       </fieldset>
 
       <Field label={medicine?.photo ? 'A different photo of the label' : 'A photo of the label'}>
         <input ref={picker} type="file" accept="image/*" className={`${inputClass} min-h-[44px]`} />
       </Field>
-      {medicine?.photo && <button type="button" onClick={removePhoto} className="min-h-[44px] text-sm text-red-700 underline dark:text-red-300">Take the photo away</button>}
+      {medicine?.photo && <button type="button" onClick={removePhoto} className="min-h-[44px] text-sm text-red-700 underline dark:text-red-300">Remove the photo</button>}
 
       {error && <p className="text-sm text-red-600" role="alert">{error}</p>}
       <div className="flex flex-wrap items-center gap-2">
