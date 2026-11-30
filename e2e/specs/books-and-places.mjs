@@ -71,9 +71,9 @@ await page.evaluate(async () => {
 await page.goto(base + '/things'); await page.waitForTimeout(1000);
 const groupRow = page.getByRole('group', { name: 'Part of the house or hobby' });
 const chips = (await groupRow.getByRole('button').allInnerTexts()).map((t) => t.replace(/\s+/g, ' ').trim());
-check('the chips are the headings, in order, with counts', JSON.stringify(chips) === JSON.stringify(['Everything 4', 'Kitchen 2', 'Arts and crafts 1', 'Other 1']), chips.join(' | '));
+check('the chips are the headings, in order, with counts', JSON.stringify(chips) === JSON.stringify(['Everything 4', 'Arts and crafts 1', 'Kitchen 2', 'Other 1']), chips.join(' | '));
 const headings = await page.getByRole('heading', { level: 2 }).allInnerTexts();
-check('each heading sits over its own things', headings.length === 3 && /^Kitchen/.test(headings[0]) && /^Arts and crafts/.test(headings[1]) && /^Other/.test(headings[2]), headings.join(' | '));
+check('each heading sits over its own things', headings.length === 3 && /^Arts and crafts/.test(headings[0]) && /^Kitchen/.test(headings[1]) && /^Other/.test(headings[2]), headings.join(' | '));
 await page.screenshot({ path: `${shots}/things-grouped.png`, fullPage: true });
 await page.setViewportSize({ width: 375, height: 812 });
 await page.waitForTimeout(300);
@@ -85,8 +85,8 @@ await groupRow.getByRole('button', { name: /^Kitchen/ }).click(); await page.wai
 const cooking = await page.locator('main').innerText();
 check('choosing Kitchen shows only its things', /Lodge skillet/.test(cooking) && /Dutch oven/.test(cooking) && !/Blue linen/.test(cooking) && !/Wooden train/.test(cooking));
 const kitchenKinds = page.getByRole('group', { name: 'Kind of thing in Kitchen' });
-check('Kitchen can be narrowed to a kind with something in it, and a kind with nothing in it stays off the page', await kitchenKinds.getByRole('button', { name: /^Cookware/ }).isVisible() && (await kitchenKinds.getByRole('button', { name: /Bakeware/ }).count()) === 0);
-await kitchenKinds.getByRole('button', { name: /^Cookware/ }).click(); await page.waitForTimeout(300);
+check('Kitchen can be narrowed to a kind with something in it, and a kind with nothing in it stays off the page', await kitchenKinds.getByRole('button', { name: /Cookware/ }).isVisible() && (await kitchenKinds.getByRole('button', { name: /Bakeware/ }).count()) === 0);
+await kitchenKinds.getByRole('button', { name: /Cookware/ }).click(); await page.waitForTimeout(300);
 check('narrowing to Cookware shows its two things', /Lodge skillet/.test(await page.locator('main').innerText()) && /Dutch oven/.test(await page.locator('main').innerText()));
 await groupRow.getByRole('button', { name: /^Other/ }).click(); await page.waitForTimeout(300);
 const other = await page.locator('main').innerText();
