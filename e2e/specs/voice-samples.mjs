@@ -1,0 +1,142 @@
+// The app's new voice, on three sample pages (Medicines, Upkeep, Places), at 375px wide. It makes its own sample data (Charlie, Hank,
+// Loretta, George the dog) so each page has real content: a late chore and a late bill and renewal in Upkeep, a late job by miles, one
+// medicine, and two places with the sticker sheet. Then it checks, on each page: no sideways scroll; "How this works" starts closed, is at
+// least 44px tall, opens with a tap or the keyboard and holds its words; and the lines that must stay on the screen (who can see a medicine,
+// no medical advice, what is late and since when, who can see inside a sticker) are there while it is closed.
+//
+// VOICE_SHOT is the start of the picture names (default "after"): voice-<prefix>-medicines-375.png and so on. With VOICE_SHOT=before it only
+// makes the data and takes the pictures, with no voice checks, so the same file can run against the old pages. Its selectors are roles,
+// routes and data attributes, never the words that changed.
+import { browserChoice } from '../browser.mjs';
+import { chromium } from 'playwright-core';
+const [base, shots] = process.argv.slice(2);
+const PASS = 'trial-only-password-8061';
+const prefix = process.env.VOICE_SHOT || 'after';
+const voiceChecks = prefix !== 'before';
+const results = [];
+const check = (name, ok, extra = '') => { results.push(`${ok ? 'PASS' : 'FAIL'} ${name}${extra ? ': ' + extra : ''}`); };
+process.on('exit', () => console.log(results.join(String.fromCharCode(10))));
+const wait = (ms = 700) => new Promise((r) => setTimeout(r, ms));
+const day = (n) => { const d = new Date(Date.now() + n * 86_400_000); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; };
+
+const browser = await chromium.launch({ ...browserChoice, headless: true });
+const context = await browser.newContext({ viewport: { width: 375, height: 812 }, colorScheme: 'light', hasTouch: true, deviceScaleFactor: 2 });
+const page = await context.newPage();
+page.on('pageerror', (e) => check('no page errors', false, e.message));
+page.on('dialog', (d) => d.accept());
+
+// The header and the bottom bar stay put while a page scrolls, so they would show in the middle of a tall picture.
+const hideBars = () => page.addStyleTag({ content: 'header { position: static !important; } nav[aria-label="Home and sections"] { display: none !important; }' });
+const api = (method, url, body) => page.evaluate(async ([m, u, b]) => {
+  const r = await fetch(u, { method: m, headers: { 'Content-Type': 'application/json' }, body: b ? JSON.stringify(b) : undefined });
+  const text = await r.text();
+  let json = null; try { json = JSON.parse(text); } catch { /* not JSON */ }
+  return { status: r.status, json, text };
+}, [method, url, body]);
+const sideways = () => page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
+const mainText = () => page.locator('main').innerText();
+const open = async (route) => { await page.goto(base + route); await wait(1500); await hideBars(); };
+
+// ---- Charlie signs in (the first account), and the sample things are made ----
+await page.goto(base + '/'); await wait(1000);
+await page.getByRole('textbox').first().fill('charlie');
+await page.locator('input[type=password]').fill(PASS);
+await page.getByRole('button', { name: /Make my account|Sign in/ }).click(); await wait(2000);
+const first = page.getByRole('dialog');
+if (await first.isVisible().catch(() => false)) { await first.getByRole('button', { name: 'Set up Life Is' }).click(); await wait(1500); }
+
+const made = [];
+const make = async (what, method, url, body) => { const r = await api(method, url, body); made.push(`${what} ${r.status}`); return r; };
+// Upkeep: a late chore (weekly, last done 10 days ago, so due 3 days ago), a late bill, a late renewal, and a job late by its miles.
+const members = await make('member', 'POST', '/api/things/upkeep/members', { name: 'Loretta' });
+const loretta = members.json?.find((m) => m.name === 'Loretta')?.id ?? null;
+await make('chore', 'POST', '/api/things/upkeep', { name: 'Walk George', kind: 'chore', points: 2, assigned_member: loretta, every_n: 1, every_unit: 'week', last_done: { day: day(-10), reading: null } });
+await make('bill', 'POST', '/api/things/upkeep', { name: 'Electricity', kind: 'bill', amount_cents: 8450, first_due: day(-5), every_n: 1, every_unit: 'month' });
+await make('renewal', 'POST', '/api/things/upkeep', { name: "Hank's car registration", kind: 'renewal', first_due: day(-9), every_n: 1, every_unit: 'year' });
+const oil = await make('job', 'POST', '/api/things/upkeep', { name: 'Change the oil', kind: 'job', every_n: 6, every_unit: 'month', every_reading: 5000, reading_unit: 'miles', last_done: { day: day(-20), reading: 40000 } });
+if (oil.json?.id) await make('reading', 'POST', `/api/things/upkeep/${oil.json.id}/reading`, { value: 45800 });
+await make('later job', 'POST', '/api/things/upkeep', { name: 'Change the furnace filter', kind: 'job', every_n: 3, every_unit: 'month', last_done: { day: day(-10), reading: null } });
+// Medicines: one for Charlie, in a Morning routine.
+await make('medicine', 'POST', '/api/medicines', { name: 'Allergy tablet', dose: '5 mg, one tablet', when_taken: 'With breakfast', left: 12, per_dose: 1, fill_size: 30, make: ['Morning'] });
+// Places: a garage, and a shelf in it.
+const garage = await make('garage', 'POST', '/api/things/places', { name: 'Garage' });
+const garageId = garage.json?.find((p) => p.name === 'Garage')?.id ?? null;
+await make('shelf', 'POST', '/api/things/places', { name: 'Shelf 2', parent_id: garageId, note: 'George\'s leash and Hank\'s tools' });
+check('the sample things were made', made.every((m) => /\b(200|201)$/.test(m)), made.join(', '));
+
+// Checks that every page has in common: it fits 375px, and "How this works" is closed, tall enough, and opens.
+async function howThisWorks(label, { keyboard = false } = {}) {
+  const how = page.locator('main [data-how]').first();
+  check(`${label}: has a How this works`, (await how.count()) === 1);
+  if (!(await how.count())) return;
+  check(`${label}: How this works starts closed`, (await how.evaluate((el) => el.open)) === false);
+  const summary = how.locator('summary');
+  await summary.scrollIntoViewIfNeeded();
+  const box = await summary.boundingBox();
+  check(`${label}: its tap target is at least 44px tall`, !!box && box.height >= 43.5, box ? `${box.height}px` : 'not seen');
+  check(`${label}: it is named "How this works"`, (await summary.innerText()).trim() === 'How this works');
+  if (keyboard) { await summary.focus(); await page.keyboard.press('Enter'); } else { await summary.click(); }
+  await wait(300);
+  const opened = await how.evaluate((el) => el.open);
+  const words = (await how.innerText()).replace(/\s+/g, ' ');
+  check(`${label}: it opens${keyboard ? ' from the keyboard' : ''} and shows its words`, opened === true && words.length > 40, words.slice(0, 120));
+  check(`${label}: still no sideways scroll when open`, (await sideways()) <= 0);
+  await summary.click(); await wait(200);
+}
+
+// ---------------- Medicines ----------------
+await open('/medicines');
+await page.screenshot({ path: `${shots}/voice-${prefix}-medicines-375.png`, fullPage: true });
+if (voiceChecks) {
+  const t = await mainText();
+  check('Medicines: no sideways scroll', (await sideways()) <= 0);
+  check('Medicines: it says Life Is gives no medical advice and checks no doses, with How this works closed', /doesn't give medical advice/.test(t) && /check doses/.test(t), t.slice(0, 200));
+  check('Medicines: it says who can see a list, with How this works closed', /Only you can see your medicines, unless you share one/.test(t));
+  check('Medicines: the sample medicine is shown', /Allergy tablet/.test(t));
+  await howThisWorks('Medicines', { keyboard: true });
+}
+
+// ---------------- Upkeep ----------------
+await open('/things/upkeep');
+await page.screenshot({ path: `${shots}/voice-${prefix}-upkeep-375.png`, fullPage: true });
+// The late things, in view: the first one that is late, a little below the top of the screen.
+await page.locator('[data-state="overdue"]').first().scrollIntoViewIfNeeded();
+await page.evaluate(() => window.scrollBy(0, -150));
+await wait(300);
+await page.screenshot({ path: `${shots}/voice-${prefix}-upkeep-late-375.png` });
+if (voiceChecks) {
+  const badges = await page.locator('[data-state="overdue"]').allInnerTexts();
+  const flat = badges.join(' | ');
+  const t = await mainText();
+  check('Upkeep: no sideways scroll', (await sideways()) <= 0);
+  check('Upkeep: late things are shown (a chore, a bill, a renewal, a job by miles)', badges.length >= 4, flat);
+  check('Upkeep: a late chore says Was due with its day, no count of days', /Was due [A-Z][a-z]{2} \d{1,2}/.test(flat) && !/late by/i.test(t), flat);
+  check('Upkeep: a late bill and a late renewal say Past due since with their days', (flat.match(/Past due since [A-Z][a-z]{2} \d{1,2}/g) || []).length >= 2, flat);
+  check('Upkeep: a job late by its miles says which mile it passed', /Past its 45,000 miles/.test(flat), flat);
+  check('Upkeep: the heading above them is true for bills and chores alike', /Due now/.test(t) && !/Ready when you are/.test(t));
+  await howThisWorks('Upkeep');
+}
+
+// ---------------- Places ----------------
+await open('/things/places');
+await page.screenshot({ path: `${shots}/voice-${prefix}-places-375.png`, fullPage: true });
+if (voiceChecks) {
+  const t = await mainText();
+  check('Places: no sideways scroll', (await sideways()) <= 0);
+  check('Places: both sample places are listed', /Garage/.test(t) && /Shelf 2/.test(t));
+  await howThisWorks('Places');
+}
+
+// The sticker sheet, with both places checked.
+await open('/things/places/stickers');
+await page.screenshot({ path: `${shots}/voice-${prefix}-places-stickers-375.png`, fullPage: true });
+if (voiceChecks) {
+  const t = await mainText();
+  check('Stickers: no sideways scroll', (await sideways()) <= 0);
+  check('Stickers: it says to print them and scan one, with How this works closed', /Print these, then scan one to see what's inside\./.test(t), t.slice(0, 200));
+  check('Stickers: it says who can see inside, with How this works closed', /Only you can see inside, once you're signed in\./.test(t));
+  check('Stickers: both places have a sticker to print', (await page.locator('img[data-code]').count()) === 2);
+  await howThisWorks('Stickers');
+}
+
+await browser.close();

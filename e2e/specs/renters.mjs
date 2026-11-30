@@ -78,7 +78,7 @@ check('375px: the job page fits, and its landlord controls are 44px tall', (awai
 await page.screenshot({ path: `${shots}/renters-job.png`, fullPage: true });
 // Any job can be marked the landlord's, and unmarked.
 await page.getByRole('button', { name: 'Change' }).click(); await wait(500);
-check('the job form has the landlord checkbox', await page.getByRole('dialog').getByLabel(/This is the landlord's to fix/).isChecked());
+check('the job form has the landlord checkbox', await page.getByRole('dialog').getByLabel(/The landlord fixes this/).isChecked());
 await page.getByRole('dialog').getByRole('button', { name: 'Close' }).click(); await wait(300);
 
 // ---------- the lease and its reminders ----------

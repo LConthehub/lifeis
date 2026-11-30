@@ -33,11 +33,11 @@ const ids = await page.evaluate(async () => {
 });
 
 await page.goto(`${base}/things/upkeep`); await page.waitForTimeout(1000);
-check('Upkeep explains itself and offers common jobs', await page.getByText('Everything that comes round again').isVisible() && await page.getByRole('region', { name: 'Common jobs' }).isVisible());
+check('Upkeep explains itself and offers common jobs', await page.getByText('Add a job, chore, bill or renewal').isVisible() && await page.getByRole('region', { name: 'Common jobs' }).isVisible());
 await page.getByRole('region', { name: 'Common jobs' }).getByRole('listitem').filter({ hasText: 'Change the furnace filter' }).getByRole('button', { name: 'Add' }).click();
 await page.waitForTimeout(1000);
-const due = await page.getByRole('region', { name: 'Late or due' }).innerText().catch(() => '');
-check('a new job never done is due now', due.includes('Change the furnace filter') && due.includes('due today'), due.replace(/\s+/g, ' '));
+const due = await page.getByRole('region', { name: 'Due now' }).innerText().catch(() => '');
+check('a new job never done is due now', due.includes('Change the furnace filter') && due.includes('Due today'), due.replace(/\s+/g, ' '));
 await page.getByRole('link', { name: 'Change the furnace filter' }).click(); await page.waitForTimeout(1000);
 await page.getByRole('button', { name: 'Change' }).click(); await page.waitForTimeout(800);
 const form = page.getByRole('dialog');
@@ -67,9 +67,9 @@ await page.screenshot({ path: `${shots}/upkeep-job.png`, fullPage: true });
 await page.goto(`${base}/things/upkeep`); await page.waitForTimeout(800);
 await page.getByRole('button', { name: '+ New', exact: true }).click(); await page.waitForTimeout(600);
 const make = page.getByRole('dialog');
-await make.getByLabel('Its name *').fill('Change the oil');
-await make.getByLabel('Part of (an activity)').fill('Car');
-await make.getByLabel("It's for").selectOption({ label: 'The car (Garage)' });
+await make.getByLabel('Name *').fill('Change the oil');
+await make.getByLabel('Activity').fill('Car');
+await make.getByLabel('For', { exact: true }).selectOption({ label: 'The car (Garage)' });
 await make.getByLabel('How many').fill('6');
 await make.getByLabel('Days, weeks, months or years').selectOption('month');
 await make.locator('label').filter({ hasText: 'or every' }).locator('input[type=checkbox]').check();
@@ -88,7 +88,7 @@ await page.getByRole('button', { name: 'Note the miles' }).click(); await page.w
 await page.getByRole('dialog').getByRole('spinbutton').fill('44700');
 await page.getByRole('dialog').getByRole('button', { name: 'Keep it' }).click(); await page.waitForTimeout(1000);
 const badge = await page.locator('[data-state]').first().innerText();
-check('the miles bring it close', badge.includes('in 300 miles'), badge);
+check('the miles bring it close', badge.includes('In 300 miles'), badge);
 
 await page.goto(`${base}/things/upkeep`); await page.waitForTimeout(1000);
 await page.screenshot({ path: `${shots}/upkeep-list.png`, fullPage: true });
@@ -127,7 +127,7 @@ check('fixed days are on their day', dayOf('Service the furnace').endsWith('-10-
 const heater = after.find((j) => j.name === 'Flush the water heater');
 check('a job with no fixed day is first due a year from today, not today', heater.due.state === 'later' && heater.due.days_left >= 364 && heater.due.days_left <= 366, `${heater.due.state} ${heater.due.days_left}`);
 check('a set\'s list says so before adding', house.includes('first due in a year, or sooner if you say when it was last done'), house.replace(/\s+/g, ' ').slice(0, 300));
-check('adding a whole set does not put its jobs on the late list', !(await page.getByRole('region', { name: 'Late or due' }).innerText().catch(() => '')).includes('Flush the water heater'));
+check('adding a whole set does not put its jobs on the late list', !(await page.getByRole('region', { name: 'Due now' }).innerText().catch(() => '')).includes('Flush the water heater'));
 check('the added jobs are on the list', (await page.getByText('Service the furnace').count()) > 0);
 await sets.getByRole('button', { name: `Add these ${total - 1} jobs` }).click(); await page.waitForTimeout(1200);
 const again = await sets.getByRole('status').innerText();

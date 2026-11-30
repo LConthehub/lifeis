@@ -113,12 +113,12 @@ check('the care log shows the note with the day', (await ana.locator('[data-note
 
 // ---- a medicine, through the ordinary Medicines list ----
 await ana.locator('[data-medicines-link]').click(); await wait(1500);
-check('the link opens the Medicines list for them', ana.url().endsWith(`/medicines?member=${list.mine[0].member_id}`) && /Nothing here yet for Loretta/.test(await ana.locator('main').innerText()));
+check('the link opens the Medicines list for them', ana.url().endsWith(`/medicines?member=${list.mine[0].member_id}`) && /No medicines yet for Loretta/.test(await ana.locator('main').innerText()));
 await ana.getByRole('button', { name: '+ Add a medicine' }).click(); await wait(600);
 const med = ana.getByRole('dialog');
 await med.getByLabel('Name *').fill('Zorbex');
-await med.getByLabel('Dose, in your own words').fill('5 mg, one tablet');
-await med.getByLabel('When it is taken, in your own words').fill('With breakfast');
+await med.getByLabel('Dose', { exact: true }).fill('5 mg, one tablet');
+await med.getByLabel('When you take it').fill('With breakfast');
 await med.getByLabel('How many are left').fill('30');
 await med.getByRole('button', { name: 'Save' }).click(); await wait(1800);
 const meds = (await api(ana, 'GET', '/api/medicines')).json;

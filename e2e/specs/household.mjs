@@ -33,14 +33,14 @@ check('choosing Bills offers common bills, not jobs', offered.includes('Rent or 
 await page.getByRole('button', { name: '+ New', exact: true }).click(); await page.waitForTimeout(500);
 const form = page.getByRole('dialog');
 check('a new one here starts as a bill', (await form.getByLabel('What it is').inputValue()) === 'bill');
-await form.getByLabel('Its name *').fill('Electricity');
+await form.getByLabel('Name *').fill('Electricity');
 await form.getByLabel('Next due on').fill(day(-3));
-await form.getByLabel('What it costs each time').fill('84.50');
+await form.getByLabel('Cost each time').fill('84.50');
 await form.getByLabel('How many').fill('1');
 check('a bill asks for no tools or steps', !(await form.getByLabel('Add a tool').isVisible().catch(() => false)));
 await form.getByRole('button', { name: 'Save' }).click(); await page.waitForTimeout(1500);
 const top = await page.locator('main').innerText();
-check('it shows its amount and that it is late', top.includes('$84.50 each time') && (await page.locator('[data-state]').first().innerText()).includes('late by 3 days'), (await page.locator('[data-state]').first().innerText()));
+check('it shows its amount and that it is late', top.includes('$84.50 each time') && (await page.locator('[data-state]').first().innerText()).includes('Past due since'), (await page.locator('[data-state]').first().innerText()));
 await page.getByRole('button', { name: 'Paid', exact: true }).click(); await page.waitForTimeout(600);
 const pay = page.getByRole('dialog');
 check('paying starts with its amount, going into spending', (await pay.getByLabel('How much').inputValue()) === '84.50' && await pay.getByLabel("Put it in this month's spending").isChecked());
@@ -60,7 +60,7 @@ await common().getByRole('listitem').filter({ hasText: 'Car registration' }).get
 const renew = page.getByRole('dialog');
 check('a common renewal opens ready to be filled in', await renew.getByLabel('Runs out on').isVisible());
 await renew.getByLabel('Runs out on').fill(day(200));
-await renew.getByLabel('What it costs each time').fill('180');
+await renew.getByLabel('Cost each time').fill('180');
 await renew.getByRole('button', { name: 'Save' }).click(); await page.waitForTimeout(1200);
 await page.goto(`${base}/things/upkeep`); await page.waitForTimeout(1000);
 const total = await page.locator('[data-monthly]').innerText();

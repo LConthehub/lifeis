@@ -21,7 +21,7 @@ if (await first.isVisible().catch(() => false)) { await first.getByRole('button'
 await page.goto(`${base}/things/upkeep`); await page.waitForTimeout(1000);
 await page.getByRole('group', { name: 'What to show' }).getByRole('button', { name: /Chores/ }).click(); await page.waitForTimeout(500);
 const board = page.getByRole('region', { name: 'Chores this week' });
-check('the chores view has a place for the household, before anyone has done anything', (await board.innerText()).includes('Nobody has done one yet') && (await board.innerText()).includes('without a sign-in of their own'));
+check('the chores view has a place for the household, before anyone has done anything', (await board.innerText()).includes('No chores done yet') && (await board.innerText()).includes('without a sign-in'));
 
 await board.getByLabel('Their name').fill('Leo'); await board.getByRole('button', { name: 'Add' }).click(); await page.waitForTimeout(800);
 await board.getByLabel('Their name').fill('Mia'); await board.getByRole('button', { name: 'Add' }).click(); await page.waitForTimeout(800);
@@ -33,8 +33,8 @@ await board.getByLabel('What a point is worth').fill('0.50'); await board.getByL
 // A chore of Leo's own.
 await page.getByRole('button', { name: '+ New', exact: true }).click(); await page.waitForTimeout(500);
 const form = page.getByRole('dialog');
-await form.getByLabel('Its name *').fill('Tidy your room');
-await form.getByLabel('Points for doing it').fill('4');
+await form.getByLabel('Name *').fill('Tidy your room');
+await form.getByLabel('Points', { exact: true }).fill('4');
 await form.getByLabel('How many').fill('1');
 await form.getByLabel('Days, weeks, months or years').selectOption('week');
 await form.getByLabel('Usually done by').selectOption({ label: 'Leo' });
