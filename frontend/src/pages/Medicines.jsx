@@ -63,12 +63,12 @@ export default function MedicinesPage() {
       </div>
       <div className="text-sm text-gray-600 dark:text-life-100" data-medicines-about>
         <p>Keep your medicines in one place.</p>
-        <p>Put one in a routine with a time and turn on reminders. Then you get a reminder.</p>
+        <p>Want a reminder? Add one to a routine with a set time, and turn on reminders.</p>
         <p>Only you can see your medicines, unless you share one. Life Is doesn't give medical advice or check doses.</p>
         <HowThisWorks>
-          <p>Add a medicine with its name, dose and when you take it. These are your own words, and Life Is doesn't check them.</p>
-          <p>Put it in a routine and it shows there as a step. Checking the step means you took it.</p>
-          <p>Each time you check it, the number left goes down. A week before it would run out, your daily reminder says so.</p>
+          <p>Add its name, its dose and when it's taken, in your own words. Life Is doesn't check them.</p>
+          <p>Put it in a routine and it shows there as a step. Checking the step means it was taken.</p>
+          <p>If you count what is left, each check lowers the number. With daily reminders on, you hear a week before it would run out.</p>
           <p>Share one medicine with someone in the house and they can look at it, with its photo, but not change it.</p>
         </HowThisWorks>
       </div>
@@ -100,7 +100,7 @@ export default function MedicinesPage() {
 
       {shown.length === 0 ? (
         <p className={`${cardClass} text-sm text-gray-600 dark:text-life-100`}>
-          {subject.kind === 'me' ? 'No medicines yet.' : `No medicines yet for ${subject.name}.`} Add one to keep its dose, when you take it, and how many are left.
+          {subject.kind === 'me' ? 'No medicines yet.' : `No medicines yet for ${subject.name}.`} Add one to keep track of its dose, when it's taken, and how many are left.
         </p>
       ) : (
         <ul className="space-y-3">
@@ -190,7 +190,7 @@ function MedicineCard({ m, people, onEdit, onChanged }) {
           )}
           <div>
             <h3 className="text-xs font-semibold uppercase tracking-wide text-life-600 dark:text-life-300">Doses taken</h3>
-            {m.doses.length === 0 ? <p className="text-sm text-gray-500 dark:text-life-300">None yet. Check it in its routine when you take it.</p> : (
+            {m.doses.length === 0 ? <p className="text-sm text-gray-500 dark:text-life-300">None yet. Check it in its routine once it's taken.</p> : (
               <ul className="text-sm text-gray-800 dark:text-life-50" data-doses>
                 {m.doses.map((d, i) => <li key={`${d.day}-${i}`} className="py-0.5">{doseWhen(d)}{d.by && d.by !== 'you' ? ` · ${d.by}` : ''}</li>)}
               </ul>
@@ -278,7 +278,7 @@ function MedicineForm({ medicine, subject, subjects, onDone }) {
       <Field label="Name *"><input required autoFocus value={form.name} onChange={set('name')} className={box} /></Field>
       <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
         <Field label="Dose"><input value={form.dose} onChange={set('dose')} placeholder="10 mg, one tablet" className={box} /></Field>
-        <Field label="When you take it"><input value={form.when_taken} onChange={set('when_taken')} placeholder="With breakfast" className={box} /></Field>
+        <Field label="When it's taken"><input value={form.when_taken} onChange={set('when_taken')} placeholder="With breakfast" className={box} /></Field>
       </div>
 
       <fieldset className="space-y-2 rounded-xl bg-life-50/70 p-3 dark:bg-life-700/60">
@@ -288,7 +288,7 @@ function MedicineForm({ medicine, subject, subjects, onDone }) {
           <Field label="Used each dose"><input type="number" inputMode="numeric" min="1" max="99" step="1" value={form.per_dose} onChange={set('per_dose')} className={box} /></Field>
           <Field label="A refill adds"><input type="number" inputMode="numeric" min="1" step="1" value={form.fill_size} onChange={set('fill_size')} className={box} /></Field>
         </div>
-        <p className="text-xs text-gray-600 dark:text-life-200">Count your own way: tablets, drops, spoonfuls. Checking it in a routine lowers the number. Empty means no count.</p>
+        <p className="text-xs text-gray-600 dark:text-life-200">Count your own way: tablets, drops, spoonfuls. Checking it in a routine lowers the number. Leave it empty to skip counting.</p>
       </fieldset>
 
       <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">

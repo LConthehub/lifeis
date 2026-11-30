@@ -118,7 +118,7 @@ await ana.getByRole('button', { name: '+ Add a medicine' }).click(); await wait(
 const med = ana.getByRole('dialog');
 await med.getByLabel('Name *').fill('Zorbex');
 await med.getByLabel('Dose', { exact: true }).fill('5 mg, one tablet');
-await med.getByLabel('When you take it').fill('With breakfast');
+await med.getByLabel("When it's taken").fill('With breakfast');
 await med.getByLabel('How many are left').fill('30');
 await med.getByRole('button', { name: 'Save' }).click(); await wait(1800);
 const meds = (await api(ana, 'GET', '/api/medicines')).json;

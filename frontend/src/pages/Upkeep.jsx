@@ -212,7 +212,7 @@ export default function UpkeepPage() {
       </div>
       <div>
         <HowThisWorks>
-          <p>Jobs, chores, bills and renewals all come round again. Say how often, and Life Is shows when each is due.</p>
+          <p>Jobs, chores, bills and renewals all come round again. Say how often to see when each is due.</p>
           <p>Every time you mark one done is kept, with the reading, the minutes and the cost if you add them.</p>
           <p>A late job or chore says "Was due" with its day. A late bill or renewal says "Past due since" its day.</p>
           <p>A bill or renewal with no date waits under Set the date, and isn't counted as past due.</p>
@@ -252,7 +252,7 @@ export default function UpkeepPage() {
       {jobs.length === 0 && tag && <p className={`${cardClass} text-center text-sm text-gray-500 dark:text-life-200`}>Nothing matches.</p>}
       {jobs.length === 0 && !tag && (
         <p className={`${cardClass} text-sm text-gray-600 dark:text-life-100`}>
-          Add a job, chore, bill or renewal. Say how often, and Life Is shows when it's due.
+          Add a job, chore, bill or renewal. Say how often to see when it's due.
         </p>
       )}
       {didError && <p role="alert" className="text-sm text-red-600">{didError}</p>}
@@ -855,7 +855,7 @@ function AskForm({ job, onDone, onClose }) {
   useEffect(() => {
     let live = true;
     const body = { what: form.what || null, since: form.since || null, place: form.place || null };
-    axios.post(`/api/things/renting/jobs/${job.id}/preview`, body).then(({ data }) => { if (live) { setText(data.text); setError(''); } }).catch((err) => { if (live) setError(errorMessage(err, "The note didn't write. Try again.")); });
+    axios.post(`/api/things/renting/jobs/${job.id}/preview`, body).then(({ data }) => { if (live) { setText(data.text); setError(''); } }).catch((err) => { if (live) setError(errorMessage(err, "The note didn't load. Try again.")); });
     return () => { live = false; };
   }, [form, job.id]);
   /** Keeping the note is what marks the landlord as asked. It is kept once for each tap on Copy or Share. */

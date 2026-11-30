@@ -167,7 +167,6 @@ export function StickersPage() {
             <p>Print on sticker paper, or on plain paper and tape. Put each on its shelf, box or bin.</p>
             <p>Point a phone's camera at one to open its place.</p>
             <p>To anyone not signed in, a sticker is just an address that asks them to sign in. Someone else who signs in can't open yours either.</p>
-            <p>The codes are drawn on this device. Nothing about your places goes to a code-making site.</p>
           </HowThisWorks>
         </div>
         {stickers.length === 0 ? <div className={`${cardClass} text-center text-sm text-gray-500 dark:text-life-200`}>No places yet. Add a room, a shelf or a bin first.</div> : (

@@ -569,7 +569,8 @@ export function PlacesPage() {
         <Link to="/things/packing" className={quietButtonClass}><Icon of="thing" /> Packing</Link>
         <button type="button" onClick={() => setEditing({})} className={buttonClass}>+ New place</button>
       </div>
-      <div>
+      <div className="text-sm text-gray-600 dark:text-life-100">
+        <p>See what's in each room, shelf and bin.</p>
         <HowThisWorks>
           <p>A place can be a room, a shelf in it, or a bin on the shelf. Go as far down as helps you find things.</p>
           <p>Put things and collection items in a place, and its page lists them.</p>

@@ -57,7 +57,7 @@ await ana.getByRole('button', { name: '+ Add a medicine' }).click(); await wait(
 const form = ana.getByRole('dialog');
 await form.getByLabel('Name *').fill(NAME);
 await form.getByLabel('Dose', { exact: true }).fill('5 mg, one tablet');
-await form.getByLabel('When you take it').fill('With breakfast');
+await form.getByLabel("When it's taken").fill('With breakfast');
 await form.getByLabel('How many are left').fill('4');
 await form.getByLabel('A refill adds').fill('30');
 await form.getByLabel('Prescriber', { exact: true }).fill('Dr. Ames');
