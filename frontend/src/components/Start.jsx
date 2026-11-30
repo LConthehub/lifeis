@@ -263,7 +263,7 @@ export function StartDialog({ onDone, onClose, fresh = false }) {
       {step === 2 && (
         <div className="space-y-3">
           {head('What would you like help with?')}
-          <p className="text-sm text-gray-600 dark:text-life-100">Life Is shows the parts you pick. Nothing is ever removed, and you can change this in Settings.</p>
+          <p className="text-sm text-gray-600 dark:text-life-100">Pick what you want to see. You can change it in Settings.</p>
           <div role="group" aria-label="What you would like help with" className="space-y-2">
             {s.options.wants.map((w) => (
               <div key={w.key} className="space-y-2">
@@ -275,7 +275,7 @@ export function StartDialog({ onDone, onClose, fresh = false }) {
                   <fieldset className="ml-3 space-y-1 border-l-2 border-life-100 pl-3 dark:border-life-700">
                     <legend className="text-xs font-medium text-gray-600 dark:text-life-200">What do you make or do?</legend>
                     <HobbyLines lines={s.options.hobby_lines ?? s.options.hobbies.map((h) => ({ ...h, area: h.key }))} chosen={hobbies} setChosen={setHobbies} rowClass={picked} tickClass={tick} name="setup" />
-                    <p className="text-xs text-gray-500 dark:text-life-300">Don’t see yours? You can add your own later in Projects and Things.</p>
+                    <p className="text-xs text-gray-500 dark:text-life-300">Don’t see yours? Add it later in Projects and Things.</p>
                   </fieldset>
                 )}
               </div>

@@ -93,7 +93,7 @@ const lines = await lineRows(hobbyBox);
 check('six hobby lines, in order, with Crafts and Outdoors closed', lines.join('|') === 'Crafts|Gardening|Outdoors|Woodworking|Playing music|Writing & study' && (await choiceRows(hobbyBox)).length === 0, lines.join('|'));
 check('nothing about the house, car or electronics is there', !/Around the house|Car & garage|Electronics/.test(await hobbyBox.innerText()));
 t = flat(await hobbyBox.innerText());
-check('and below them: Don\u2019t see yours? You can add your own later in Projects and Things.', /Don.t see yours\? You can add your own later in Projects and Things\./.test(t) && !/em dash|—/.test(t), t.slice(-100));
+check('and below them: Don\u2019t see yours? Add it later in Projects and Things.', /Don.t see yours\? Add it later in Projects and Things\./.test(t) && !/em dash|—/.test(t), t.slice(-100));
 await fits(page, 'step 2');
 await hobbyBox.locator('legend').first().evaluate((el) => el.scrollIntoView({ block: 'start' })); await wait(page, 200);
 await page.screenshot({ path: shots + '/hobbies-setup-375.png' });

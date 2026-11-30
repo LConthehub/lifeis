@@ -38,7 +38,7 @@ const SETS: Starter[] = [
   {
     slug: 'sewing',
     name: 'Sewing',
-    about: 'Fabric by the yard or meter, notions, and patterns.',
+    about: 'Fabric, notions and patterns.',
     group: 'Crafts',
     kinds: [
       { name: 'Fabric', icon: '🧵', unit: 'yd', fields: [
@@ -54,7 +54,7 @@ const SETS: Starter[] = [
   {
     slug: 'cookware',
     name: 'Cookware and kitchen gear',
-    about: 'Cast iron, pots and pans, baking dishes and tools: what you cook in, so recipes can say which.',
+    about: 'Cast iron, pans, baking dishes and tools.',
     group: 'Cooking',
     kinds: [
       { name: 'Cast iron', icon: '🍳', fields: [
@@ -69,7 +69,7 @@ const SETS: Starter[] = [
   {
     slug: 'knitting',
     name: 'Yarn crafts',
-    about: 'Yarn and cord, needles and hooks, and patterns for knitting, crochet and macrame, the 1970s favorite.',
+    about: 'For knitting, crochet and macrame.',
     group: 'Crafts',
     kinds: [
       { name: 'Yarn', icon: '🧶', unit: 'skein', fields: [
@@ -84,7 +84,7 @@ const SETS: Starter[] = [
   {
     slug: 'woodworking',
     name: 'Woodworking',
-    about: 'Boards and sheet goods, hardware, finishes, and plans.',
+    about: 'Wood, hardware, finishes and plans.',
     group: 'Workshop',
     kinds: [
       { name: 'Wood', icon: '🪵', unit: 'ft', fields: [text('Species'), number('Thickness', 'in'), number('Width', 'in'), choice('Form', 'Board', 'Sheet', 'Dowel', 'Offcut')] },
@@ -96,7 +96,7 @@ const SETS: Starter[] = [
   {
     slug: 'gardening',
     name: 'Gardening',
-    about: 'Seeds, plants, and what goes on the soil.',
+    about: 'Seeds, plants, soil and feed.',
     group: 'Garden',
     kinds: [
       { name: 'Seeds', icon: '🌱', unit: 'packet', fields: [text('Variety'), text('From'), date('Packed for'), text('Sow'), number('Days to harvest')] },
@@ -107,7 +107,7 @@ const SETS: Starter[] = [
   {
     slug: 'clothing',
     name: 'Clothes, shoes and linens',
-    about: 'What everyone wears and in what size, and the sheets that fit each bed.',
+    about: 'Everyone’s sizes, and sheets for each bed.',
     group: 'Clothes and linens',
     kinds: [
       { name: 'Clothes', icon: '👕', fields: [
@@ -122,7 +122,7 @@ const SETS: Starter[] = [
   {
     slug: 'home',
     name: 'Around the house',
-    about: 'Tools, paint for each room, filters and bulbs, and what is in storage.',
+    about: 'Tools, paint and spares.',
     group: 'Around the house',
     kinds: [
       { name: 'Tools', icon: '🧰', fields: [text('Brand'), text('Model'), date('Bought on'), text('Lent to')] },
@@ -133,7 +133,7 @@ const SETS: Starter[] = [
   {
     slug: 'car',
     name: 'Car & garage',
-    about: 'Cars and trucks, oil and filters, spare parts, and the tools to work on them.',
+    about: 'Vehicles, fluids, parts and tools.',
     group: 'Garage',
     kinds: [
       { name: 'Vehicles', icon: '🚗', fields: [
@@ -149,7 +149,7 @@ const SETS: Starter[] = [
   {
     slug: 'art',
     name: 'Art & crafts',
-    about: 'Paints and inks, paper and canvas, brushes, and beads, clay and other craft supplies.',
+    about: 'Paint, paper, brushes and craft supplies.',
     group: 'Crafts',
     kinds: [
       { name: 'Paints and inks', icon: '🖌️', unit: 'tube', fields: [
@@ -164,7 +164,7 @@ const SETS: Starter[] = [
   {
     slug: 'electronics',
     name: 'Electronics & computers',
-    about: 'Computers and gadgets with their warranties, cables, parts, and batteries.',
+    about: 'Devices, cables, parts and batteries.',
     group: 'Electronics',
     kinds: [
       { name: 'Devices', icon: '💻', fields: [
@@ -180,7 +180,7 @@ const SETS: Starter[] = [
   {
     slug: 'music',
     name: 'Playing music',
-    about: 'Instruments, strings and reeds, sheet music, and audio gear.',
+    about: 'Instruments, sheet music and audio gear.',
     group: 'Music',
     kinds: [
       { name: 'Instruments', icon: '🎸', fields: [
@@ -195,7 +195,7 @@ const SETS: Starter[] = [
   {
     slug: 'writing',
     name: 'Writing & study',
-    about: 'Notebooks and journals, study materials for a class or course, and pens, paper and other writing supplies.',
+    about: 'Notebooks and journals, study materials and supplies.',
     group: 'Writing and study',
     kinds: [
       { name: 'Notebooks and journals', icon: '📚', alsoNamed: ['Books and journals'], fields: [
@@ -210,7 +210,7 @@ const SETS: Starter[] = [
   {
     slug: 'camping',
     name: 'Camping',
-    about: 'Tents, sleeping bags, stoves and the rest of your camping gear.',
+    about: 'Tents, sleeping bags and stoves.',
     group: 'Outdoors',
     kinds: [
       { name: 'Camping gear', icon: '⛺', fields: [
@@ -220,7 +220,7 @@ const SETS: Starter[] = [
   {
     slug: 'fishing',
     name: 'Fishing',
-    about: 'Rods, reels, lures, line and the tackle box.',
+    about: 'Rods, reels, lures and line.',
     group: 'Outdoors',
     kinds: [
       { name: 'Fishing tackle', icon: '🎣', fields: [
@@ -230,7 +230,7 @@ const SETS: Starter[] = [
   {
     slug: 'sports',
     name: 'Sports and bikes',
-    about: 'Sports gear, and bikes with their frame sizes and service dates.',
+    about: 'Sports gear, bikes and service dates.',
     group: 'Outdoors',
     kinds: [
       { name: 'Sports gear', icon: '⚽', fields: [text('Sport'), text('Whose'), text('Size'), text('Brand')] },
@@ -240,7 +240,7 @@ const SETS: Starter[] = [
   {
     slug: 'hunting',
     name: 'Hunting and shooting',
-    about: 'Guns, ammunition and hunting gear. Guns and ammunition are private to you, and shared only with people you pick.',
+    about: 'Guns, ammunition and gear. Guns and ammunition are private unless you share them.',
     group: 'Hunting and shooting',
     kinds: [
       // The model, serial number, where and when it was bought, the price, the photo and the receipt are a thing's home records.
