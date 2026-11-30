@@ -51,7 +51,7 @@ export function dueText(job, voice = false) {
   const byDays = d.days_left === null ? null
     : d.days_left < 0 ? lateDays
       : d.days_left === 0 ? 'due today' : d.days_left === 1 ? 'due tomorrow' : d.days_left <= 30 ? `due in ${d.days_left} days` : `due ${dayText(d.next_day)}`;
-  const lateReading = voice && d.next_reading !== null ? `Past its ${number(d.next_reading)}${unit}` : `${number(-d.reading_left)}${unit} past`;
+  const lateReading = voice && d.next_reading != null ? `Past its ${number(d.next_reading)}${unit}` : `${number(-d.reading_left)}${unit} past`;
   const byReading = d.reading_left === null ? null
     : d.reading_left < 0 ? lateReading : d.reading_left === 0 ? 'due now' : `in ${number(d.reading_left)}${unit}`;
   // Whichever is more pressing comes first: the one with less of its gap left.
