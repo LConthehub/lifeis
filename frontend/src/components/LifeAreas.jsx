@@ -2,8 +2,11 @@ import { useEffect, useState } from 'react';
 import axios from 'axios';
 import Modal, { buttonClass, quietButtonClass, errorMessage } from './ui';
 import { StartDialog } from './Start';
+import HobbyLines from './HobbyLines';
 
-const GROUPS = [['home', 'Around the home'], ['doing', 'Things you make and do']];
+// The first group is plain check boxes. The other two come from core as lines (HobbyLines), some of which open.
+const GROUPS = [['home', 'Around the home'], ['doing', 'Things you make and do'], ['tech', 'House and tech']];
+const row = (on) => `flex min-h-[44px] cursor-pointer items-start gap-2 rounded-lg border px-3 py-2 text-sm ${on ? 'border-life-300 bg-life-50 dark:border-life-500 dark:bg-life-700' : 'border-gray-200 dark:border-life-700'}`;
 
 /** What Life Is looks after, as tick boxes. Saving shows the sections that fit and adds ready-made kinds of things. */
 export function LifeAreasPicker({ onSaved, onSkip, saveLabel = 'Save' }) {
@@ -34,17 +37,21 @@ export function LifeAreasPicker({ onSaved, onSkip, saveLabel = 'Save' }) {
       {GROUPS.map(([group, title]) => (
         <fieldset key={group} className="space-y-2">
           <legend className="text-xs font-semibold uppercase tracking-wide text-life-600 dark:text-life-300">{title}</legend>
-          <div className="grid gap-2 sm:grid-cols-2">
-            {profile.options.filter((o) => o.group === group).map((o) => (
-              <label key={o.key} className={`flex cursor-pointer items-start gap-2 rounded-lg border px-3 py-2 text-sm ${chosen.includes(o.key) ? 'border-life-300 bg-life-50 dark:border-life-500 dark:bg-life-700' : 'border-gray-200 dark:border-life-700'}`}>
-                <input type="checkbox" checked={chosen.includes(o.key)} onChange={() => toggle(o.key)} className="mt-0.5 accent-life-600" />
-                <span>
-                  <span className="block font-medium text-gray-800 dark:text-life-50">{o.label}</span>
-                  <span className="block text-xs text-gray-500 dark:text-life-300">{o.about}</span>
-                </span>
-              </label>
-            ))}
-          </div>
+          {group === 'home' ? (
+            <div className="grid gap-2 sm:grid-cols-2">
+              {profile.options.filter((o) => o.group === group).map((o) => (
+                <label key={o.key} className={row(chosen.includes(o.key))}>
+                  <input type="checkbox" checked={chosen.includes(o.key)} onChange={() => toggle(o.key)} className="mt-0.5 accent-life-600" />
+                  <span>
+                    <span className="block font-medium text-gray-800 dark:text-life-50">{o.label}</span>
+                    <span className="block text-xs text-gray-500 dark:text-life-300">{o.about}</span>
+                  </span>
+                </label>
+              ))}
+            </div>
+          ) : (
+            <HobbyLines lines={profile.lines.filter((l) => l.group === group)} chosen={chosen} setChosen={setChosen} rowClass={row} tickClass="mt-0.5 accent-life-600" showAbout name={`life-${group}`} />
+          )}
         </fieldset>
       ))}
       <p className="text-xs text-gray-500 dark:text-life-300">

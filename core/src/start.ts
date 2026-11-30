@@ -18,7 +18,7 @@ import { calendar } from './calendar.ts';
 import type { Db } from './db.ts';
 import { inventory } from './inventory.ts';
 import { kitchen } from './kitchen.ts';
-import { AREAS, life } from './life.ts';
+import { AREAS, LINES, SETUP_HOBBIES, isArea, life, readAreas } from './life.ts';
 import { pets } from './pets.ts';
 import { Problem } from './problem.ts';
 import { vehiclesOf } from './recalls.ts';
@@ -34,13 +34,15 @@ export const PET_KINDS: readonly PetKind[] = ['dog', 'cat', 'other'];
 /** What a person can ask for help with, in their words, and the interests of life.ts each one turns on. */
 export const WANTS: { key: string; label: string; about: string; areas: string[]; first: boolean }[] = [
   { key: 'meals', label: 'Meals and groceries', about: 'Recipes, the week’s dinners and the grocery list.', areas: ['eating'], first: true },
+  { key: 'projects', label: 'Projects and hobbies', about: 'Anything made or done over more than a day.', areas: ['making'], first: false },
   { key: 'things', label: 'What we own and where it is', about: 'Things by room, shelf and bin.', areas: ['keeping'], first: true },
+  { key: 'media', label: 'Books, films and music', about: 'What you own, and what you have watched, read or heard.', areas: ['enjoying'], first: false },
   { key: 'house', label: 'Keeping up the house and car', about: 'Filters, alarms, oil changes, bills and renewals.', areas: ['keeping'], first: true },
   { key: 'money', label: 'Money for the month', about: 'A plan for each kind of spending, and what is left.', areas: ['spending'], first: false },
   { key: 'calendar', label: 'The family calendar', about: 'Appointments, birthdays and plans.', areas: ['planning'], first: false },
-  { key: 'projects', label: 'Projects and hobbies', about: 'Anything made or done over more than a day.', areas: ['making'], first: false },
-  { key: 'media', label: 'Books, films and music', about: 'What you own, and what you have watched, read or heard.', areas: ['enjoying'], first: false },
 ];
+/** Choosing "What we own and where it is" starts with these kinds from the electronics set (not Components). Settings does not add them. */
+const THINGS_START_KINDS = ['Devices', 'Cables and adapters', 'Batteries and chargers'];
 /**
  * The one question asked first: what bugs a person most at home. It sets the parts that start checked, the first
  * step on the Start here card, and the card Home opens on.
@@ -53,7 +55,9 @@ export const PROBLEMS: { key: string; label: string; wants: string[]; step: stri
   { key: 'chores', label: 'Chores: who does what', wants: ['house'], step: 'chore', card: 'upkeep' },
   { key: 'tracking', label: 'Keeping track of things we own', wants: ['things', 'house'], step: 'room', card: 'things' },
 ];
-const HOBBIES = AREAS.filter((area) => area.group === 'doing').map(({ key, label }) => ({ key, label }));
+/** The interests the guided setup shows under Projects (flat, for older pages), and the lines they are shown in. */
+const HOBBIES = AREAS.filter((area) => SETUP_HOBBIES.includes(area.key)).map(({ key, label }) => ({ key, label }));
+const HOBBY_LINES = LINES.filter((line) => line.group === 'doing');
 
 type Examples = {
   made_on: string;
@@ -100,7 +104,7 @@ export type StartState = {
   status: Status | 'new' | 'none';
   step: number;
   answers: { adults: string[]; children: string[]; pets: { kind: PetKind; name: string }[]; wants: string[]; hobbies: string[]; has_car: boolean | null; sets: string[]; sample: boolean; problem: string | null };
-  options: { wants: typeof WANTS; hobbies: typeof HOBBIES; problems: { key: string; label: string; wants: string[] }[]; sets: { slug: string; name: string; about: string; jobs: number }[] };
+  options: { wants: typeof WANTS; hobbies: typeof HOBBIES; hobby_lines: typeof HOBBY_LINES; problems: { key: string; label: string; wants: string[] }[]; sets: { slug: string; name: string; about: string; jobs: number }[] };
   /** The small card on the front page, if one is wanted. */
   card: null | { kind: 'finish'; step: number } | { kind: 'started'; steps: Step[]; examples: ExampleCounts | null };
   /** After finishing: what was set up, in a sentence, and where to go first. */
@@ -183,7 +187,8 @@ export function start(db: Db, owner: number, clock: Clock = () => new Date()) {
     if (!row?.value) return null;
     try {
       const found = JSON.parse(row.value) as Partial<Saved>;
-      return { ...blank(), ...found, made: { ...blank().made, ...(found.made ?? {}) } };
+      // Saved hobbies may say "outdoors" (now camping, fishing and sports) or keep the house and tech lines the setup no longer shows.
+      return { ...blank(), ...found, hobbies: readAreas(found.hobbies), made: { ...blank().made, ...(found.made ?? {}) } };
     } catch {
       return null;
     }
@@ -324,7 +329,7 @@ export function start(db: Db, owner: number, clock: Clock = () => new Date()) {
   async function state(): Promise<StartState> {
     const saved = await read();
     const areas = (await life(db, owner, clock).getProfile()).areas;
-    const options = { wants: WANTS, hobbies: HOBBIES, problems: PROBLEMS.map(({ key, label, wants }) => ({ key, label, wants })), sets: readySets(today()).map((s) => ({ slug: s.slug, name: s.name, about: s.about, jobs: s.jobs.length })) };
+    const options = { wants: WANTS, hobbies: HOBBIES, hobby_lines: HOBBY_LINES, problems: PROBLEMS.map(({ key, label, wants }) => ({ key, label, wants })), sets: readySets(today()).map((s) => ({ slug: s.slug, name: s.name, about: s.about, jobs: s.jobs.length })) };
     const shown = saved ?? { ...blank(), began: today() };
     const answers = { adults: shown.adults, children: shown.children, pets: shown.pets, wants: shown.wants, hobbies: shown.hobbies, has_car: shown.has_car, sets: shown.sets, sample: shown.sample, problem: shown.problem };
     const open = saved ? saved.status === 'open' : areas === null && (await brandNew());
@@ -516,15 +521,19 @@ export function start(db: Db, owner: number, clock: Clock = () => new Date()) {
       const hobbies = input.hobbies === undefined ? [] : input.hobbies;
       if (!Array.isArray(wants) || !Array.isArray(hobbies)) throw new Problem(400, 'Choices are a list');
       if (wants.some((w) => !WANTS.some((o) => o.key === w))) throw new Problem(400, "One of those isn't something to help with");
-      if (hobbies.some((h) => !HOBBIES.some((o) => o.key === h))) throw new Problem(400, "One of those isn't a hobby Life Is knows");
+      // An older client may still send "outdoors", "home", "car" or "electronics" here: they are accepted as they always were.
+      if (hobbies.some((h) => !isArea(h) || AREAS.find((o) => o.key === h)?.group === 'home')) throw new Problem(400, "One of those isn't a hobby Life Is knows");
       const chosen = WANTS.filter((o) => wants.includes(o.key)).map((o) => o.key);
-      const liked = chosen.includes('projects') ? HOBBIES.filter((o) => hobbies.includes(o.key)).map((o) => o.key) : [];
+      const sent = readAreas(hobbies);
+      const liked = chosen.includes('projects') ? AREAS.filter((o) => o.group !== 'home' && sent.includes(o.key)).map((o) => o.key) : [];
       const profile = life(db, owner, clock);
       // What they ticked for themselves in Settings, outside these choices, is kept.
       const earlier = (await profile.getProfile()).areas ?? [];
-      const keep = earlier.filter((key) => !WANTS.some((o) => o.areas.includes(key)) && !HOBBIES.some((o) => o.key === key));
+      const keep = earlier.filter((key) => !WANTS.some((o) => o.areas.includes(key)) && !SETUP_HOBBIES.includes(key));
       const areas = [...new Set([...WANTS.filter((o) => chosen.includes(o.key)).flatMap((o) => o.areas), ...liked, ...keep])];
       await profile.saveProfile(areas);
+      // Keeping track of what they own starts with a few kinds for it. A kind they already have is left alone.
+      if (chosen.includes('things')) await inventory(db, owner, clock).addStarter('electronics', THINGS_START_KINDS);
       Object.assign(saved, { wants: chosen, hobbies: liked, step: chosen.includes('house') ? 3 : 4, status: 'open' as Status });
       await write(saved);
       return state();
@@ -541,6 +550,8 @@ export function start(db: Db, owner: number, clock: Clock = () => new Date()) {
       const slugs = all.filter((s) => (wanted as string[]).includes(s));
       const jobs = upkeep(db, owner, clock);
       for (const slug of slugs) saved.made.jobs += (await jobs.addSet(slug)).added;
+      // Around the house: the kinds for tools, paint and spares come with it.
+      if (slugs.includes('house')) await inventory(db, owner, clock).addStarter('home');
       // A car: its kinds of things come ready, so it can be entered with a make, model and year for recall alerts.
       if (input.has_car === true) await inventory(db, owner, clock).addStarter('car');
       Object.assign(saved, { sets: slugs, has_car: (input.has_car as boolean | null | undefined) ?? null, step: 4, status: 'open' as Status });

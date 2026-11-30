@@ -89,7 +89,8 @@ it('step 2: saves the profile life.ts keeps, so sections show as they always hav
   const next = await life(db, owner, clock).getProfile();
   expect(next.areas).toEqual(['eating', 'making', 'spending', 'sewing']);
   expect(next.sections).toEqual(['eating', 'keeping', 'making', 'spending']);
-  expect((await inventory(db, owner, clock).listKinds()).map((k) => k.name)).toEqual(['Fabric', 'Notions', 'Sewing patterns']); // the hobby's ready-made kinds
+  // The hobby's ready-made kinds, and the three that choosing "What we own and where it is" starts with.
+  expect((await inventory(db, owner, clock).listKinds()).map((k) => k.name)).toEqual(['Batteries and chargers', 'Cables and adapters', 'Devices', 'Fabric', 'Notions', 'Sewing patterns']);
 
   await expect(mine().interests({ wants: ['alchemy'] })).rejects.toMatchObject({ status: 400 });
   await expect(mine().interests({ wants: ['meals'], hobbies: ['alchemy'] })).rejects.toMatchObject({ status: 400 });

@@ -11,6 +11,8 @@ export type StarterKind = {
   activity?: string;
   /** Private things: 'firearm' (a gun, in the printable list) or 'ammo'. Kept out of the Home page, reminders, the assistant and the home report. */
   guard?: 'firearm' | 'ammo';
+  /** Older names this kind went by. Someone who already has a kind by one of them has this kind, and is never given a second. */
+  alsoNamed?: string[];
 };
 /** `group` is the plain heading the Things page files this set's kinds under. */
 export type Starter = { slug: string; name: string; about: string; group: string; kinds: StarterKind[] };
@@ -29,7 +31,7 @@ const link = (name: string): FieldInput => ({ name, type: 'link' });
 const ACTIVITY_OF_SET: Record<string, string | undefined> = {
   sewing: 'Sewing', cookware: 'Cooking & baking', knitting: 'Yarn crafts', woodworking: 'Woodworking', gardening: 'Gardening',
   clothing: undefined, home: 'Home repair', car: 'Car & mechanics', art: 'Art & crafts', electronics: 'Electronics & computers',
-  music: 'Music', outdoors: 'Outdoors', writing: 'Writing & study', hunting: 'Outdoors',
+  music: 'Music', camping: 'Outdoors', fishing: 'Outdoors', sports: 'Outdoors', writing: 'Writing & study', hunting: 'Outdoors',
 };
 
 const SETS: Starter[] = [
@@ -177,7 +179,7 @@ const SETS: Starter[] = [
   },
   {
     slug: 'music',
-    name: 'Music',
+    name: 'Playing music',
     about: 'Instruments, strings and reeds, sheet music, and audio gear.',
     group: 'Music',
     kinds: [
@@ -193,11 +195,11 @@ const SETS: Starter[] = [
   {
     slug: 'writing',
     name: 'Writing & study',
-    about: 'Books and journals, study materials for a class or course, and pens, paper and other writing supplies.',
+    about: 'Notebooks and journals, study materials for a class or course, and pens, paper and other writing supplies.',
     group: 'Writing and study',
     kinds: [
-      { name: 'Books and journals', icon: '📚', fields: [
-        text('Title'), text('Author'), choice('Kind', 'Notebook', 'Journal', 'Reference', 'Textbook'), number('Pages'),
+      { name: 'Notebooks and journals', icon: '📚', alsoNamed: ['Books and journals'], fields: [
+        text('Title'), text('Author'), choice('Kind', 'Notebook', 'Journal'), number('Pages'),
         yesNo('Filled or finished'), date('Started on') ] },
       { name: 'Study materials', icon: '🎓', fields: [
         text('Subject'), text('Course or class'), choice('Format', 'Flash cards', 'Workbook', 'Printout', 'Digital'), text('Used by'), date('Due on') ] },
@@ -206,15 +208,31 @@ const SETS: Starter[] = [
     ],
   },
   {
-    slug: 'outdoors',
-    name: 'Outdoors',
-    about: 'Camping gear, fishing tackle, sports gear, and bikes.',
+    slug: 'camping',
+    name: 'Camping',
+    about: 'Tents, sleeping bags, stoves and the rest of your camping gear.',
     group: 'Outdoors',
     kinds: [
       { name: 'Camping gear', icon: '⛺', fields: [
         choice('Type', 'Tent', 'Sleeping bag', 'Stove', 'Pack', 'Cooler', 'Lantern', 'Other'), text('Brand'), text('Size'), number('Weight', 'lb'), date('Last checked') ] },
+    ],
+  },
+  {
+    slug: 'fishing',
+    name: 'Fishing',
+    about: 'Rods, reels, lures, line and the tackle box.',
+    group: 'Outdoors',
+    kinds: [
       { name: 'Fishing tackle', icon: '🎣', fields: [
         choice('Type', 'Rod', 'Reel', 'Lures', 'Hooks', 'Line', 'Net', 'Tackle box', 'Other'), text('Brand'), text('Size'), text('For which fish') ] },
+    ],
+  },
+  {
+    slug: 'sports',
+    name: 'Sports and bikes',
+    about: 'Sports gear, and bikes with their frame sizes and service dates.',
+    group: 'Outdoors',
+    kinds: [
       { name: 'Sports gear', icon: '⚽', fields: [text('Sport'), text('Whose'), text('Size'), text('Brand')] },
       { name: 'Bikes', icon: '🚲', fields: [text('Maker'), text('Model'), text('Frame size'), text('Serial number'), text('Whose'), date('Last serviced')] },
     ],
@@ -235,6 +253,12 @@ const SETS: Starter[] = [
   },
 ];
 
+/**
+ * Sets that were one before they were split. An older client may still ask for the old slug (POST /api/things/starters,
+ * or "outdoors" in what it saves); it gets every set it stands for. Hunting was never part of "outdoors".
+ */
+export const STARTER_ALIASES: Record<string, string[]> = { outdoors: ['camping', 'fishing', 'sports'] };
+
 /** The private kind a name is, if it is one of the hunting set's ("Firearms", "Ammunition"), however it was made. */
 export function guardOfKindName(name: string): 'firearm' | 'ammo' | null {
   const key = labelKey(name);
@@ -247,11 +271,28 @@ export const STARTERS: Starter[] = SETS.map((set) => ({
   kinds: set.kinds.map((kind) => (ACTIVITY_OF_SET[set.slug] && !kind.guard ? { ...kind, activity: ACTIVITY_OF_SET[set.slug] } : kind)),
 }));
 
+/**
+ * Kinds that no new person is given, but that people have and that Homebox files still point to. The kind that
+ * replaced it is in the "Writing & study" set.
+ */
+export const OLDER_KINDS: StarterKind[] = [
+  { name: 'Books and journals', icon: '📚', activity: 'Writing & study', fields: [
+    text('Title'), text('Author'), choice('Kind', 'Notebook', 'Journal', 'Reference', 'Textbook'), number('Pages'),
+    yesNo('Filled or finished'), date('Started on') ] },
+];
+const OLDER_GROUP = 'Writing and study';
+
 /** The headings the Things page uses, in the order it shows them. Kinds that fit no set go under "Other", last. */
 export const KIND_GROUPS = ['Cooking', 'Crafts', 'Workshop', 'Garage', 'Garden', 'Outdoors', 'Hunting and shooting', 'Electronics', 'Music', 'Writing and study', 'Around the house', 'Clothes and linens'] as const;
+
+/** The keys a kind is known by: its name and any older names. */
+export function labelKeysOf(kind: StarterKind): string[] {
+  return [kind.name, ...(kind.alsoNamed ?? [])].map(labelKey);
+}
 
 /** Which heading a kind belongs under, by its name (capitals and spacing don't matter), or null if no ready-made set has it. */
 export function groupOfKind(name: string): string | null {
   const key = labelKey(name);
-  return STARTERS.find((starter) => starter.kinds.some((kind) => labelKey(kind.name) === key))?.group ?? null;
+  const found = STARTERS.find((starter) => starter.kinds.some((kind) => labelKey(kind.name) === key))?.group;
+  return found ?? (OLDER_KINDS.some((kind) => labelKey(kind.name) === key) ? OLDER_GROUP : null);
 }

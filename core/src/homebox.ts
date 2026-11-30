@@ -24,7 +24,7 @@ import { assetLabel, assetNumber, type FieldInput } from './inventory.ts';
 import { Problem } from './problem.ts';
 import { clean, dayNumber, labelKey, stamp, todayOf, type Clock } from './small.ts';
 import { setByNames } from './tags.ts';
-import { STARTERS, guardOfKindName, type StarterKind } from './starters.ts';
+import { OLDER_KINDS, STARTERS, guardOfKindName, type StarterKind } from './starters.ts';
 import * as units from './units.ts';
 
 const MAX_ROWS = 5000;
@@ -182,7 +182,7 @@ const KIND_WORDS: [RegExp, string][] = [
   [/\b(spares?)\b/, 'Spares'],
 ];
 const OTHER: StarterKind = { name: 'Other', icon: '📦', fields: [] };
-const READY = new Map<string, StarterKind>(STARTERS.flatMap((s) => s.kinds.map((k) => [k.name, k] as const)));
+const READY = new Map<string, StarterKind>([...STARTERS.flatMap((s) => s.kinds), ...OLDER_KINDS].map((k) => [k.name, k] as const));
 
 function kindOf(labels: string[]): StarterKind {
   for (const label of labels) {
@@ -303,7 +303,7 @@ export function importHomebox(db: Db, owner: number, clock: Clock, sheet: Homebo
 
     // Kinds the things need that are not kept yet, made as the ready-made kinds are (with their fields).
     const kindIds = new Map((await tx.all<{ key: string; id: number }>('SELECT key, id FROM kinds WHERE owner_id = ?', [owner])).map((k) => [k.key, k.id]));
-    const activityOf = new Map<string, string | undefined>(STARTERS.flatMap((s) => s.kinds.map((k) => [k.name, k.activity] as const)));
+    const activityOf = new Map<string, string | undefined>([...STARTERS.flatMap((s) => s.kinds), ...OLDER_KINDS].map((k) => [k.name, k.activity] as const));
     let kindsMade = 0;
     for (const kind of new Map(fresh.map((p) => [p.kind.name, p.kind])).values()) {
       if (kindIds.has(labelKey(kind.name))) continue;

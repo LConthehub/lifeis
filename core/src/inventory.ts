@@ -18,7 +18,7 @@ import { historyOf, noteHistory, noteMove, placePath, type HistoryEntry } from '
 import { Problem } from './problem.ts';
 import { attachTags, onlyTagged, unlink, type TagRef } from './tags.ts';
 import { clean, dayNumber, dayOrNull, inOrder, labelKey, pictureType, rounded, stamp, todayOf, type Clock } from './small.ts';
-import { STARTERS, groupOfKind, guardOfKindName, type Starter } from './starters.ts';
+import { STARTERS, STARTER_ALIASES, groupOfKind, guardOfKindName, labelKeysOf, type Starter } from './starters.ts';
 import * as units from './units.ts';
 
 export const FIELD_TYPES = ['text', 'number', 'choice', 'yesno', 'date', 'link'] as const;
@@ -826,17 +826,25 @@ export function inventory(db: Db, owner: number, clock: Clock = () => new Date()
       const have = new Set((await db.all<{ key: string }>('SELECT key FROM kinds WHERE owner_id = ?', [owner])).map((row) => row.key));
       return STARTERS.map((starter) => ({
         ...starter,
-        kinds: starter.kinds.map((kind) => ({ name: kind.name, icon: kind.icon, fields: kind.fields.map((f) => f.name), have: have.has(labelKey(kind.name)) })),
+        kinds: starter.kinds.map((kind) => ({ name: kind.name, icon: kind.icon, fields: kind.fields.map((f) => f.name), have: labelKeysOf(kind).some((key) => have.has(key)) })),
       }));
     },
 
-    /** Add a ready-made set's kinds. Kinds the person already has by that name are left exactly as they are. */
-    async addStarter(slug: string): Promise<Kind[]> {
-      const starter = STARTERS.find((one) => one.slug === slug);
-      if (!starter) throw new Problem(404, "That ready-made set isn't one Life Is has.");
+    /**
+     * Add a ready-made set's kinds. Kinds the person already has by that name (or an older name of it) are left exactly
+     * as they are. `only` adds just the kinds with those names. An older set name stands for the sets it was split into.
+     */
+    async addStarter(slug: string, only?: string[]): Promise<Kind[]> {
+      const sets = (STARTER_ALIASES[slug] ?? [slug]).map((one) => STARTERS.find((starter) => starter.slug === one));
+      if (sets.some((starter) => !starter)) throw new Problem(404, "That ready-made set isn't one Life Is has.");
       return atomic(db, async (tx) => {
-        for (const kind of starter.kinds) {
-          if (!(await tx.get('SELECT id FROM kinds WHERE owner_id = ? AND key = ?', [owner, labelKey(kind.name)]))) await createKindIn(tx, kind);
+        for (const starter of sets) {
+          for (const kind of starter!.kinds) {
+            if (only && !only.includes(kind.name)) continue;
+            let have = false;
+            for (const key of labelKeysOf(kind)) if (await tx.get('SELECT id FROM kinds WHERE owner_id = ? AND key = ?', [owner, key])) have = true;
+            if (!have) await createKindIn(tx, kind);
+          }
         }
         return kinds(tx);
       });

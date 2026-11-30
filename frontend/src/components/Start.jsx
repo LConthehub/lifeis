@@ -4,6 +4,7 @@ import { createPortal } from 'react-dom';
 import axios from 'axios';
 import { cardClass, errorMessage, useDialogFocus } from './ui';
 import { LifeAreasPicker } from './LifeAreas';
+import HobbyLines from './HobbyLines';
 
 // The two-minute start: a few short questions for a household that is just beginning. Every step is saved when
 // Next is pressed (server/src/startRoutes.ts), so closing part way keeps what was done and the front page offers
@@ -273,12 +274,8 @@ export function StartDialog({ onDone, onClose, fresh = false }) {
                 {w.key === 'projects' && wants.includes('projects') && (
                   <fieldset className="ml-3 space-y-1 border-l-2 border-life-100 pl-3 dark:border-life-700">
                     <legend className="text-xs font-medium text-gray-600 dark:text-life-200">What do you make or do?</legend>
-                    {s.options.hobbies.map((h) => (
-                      <label key={h.key} className={picked(hobbies.includes(h.key))}>
-                        <input type="checkbox" checked={hobbies.includes(h.key)} onChange={() => toggle(hobbies, setHobbies, h.key)} className={tick} />
-                        <span className="text-gray-800 dark:text-life-50">{h.label}</span>
-                      </label>
-                    ))}
+                    <HobbyLines lines={s.options.hobby_lines} chosen={hobbies} setChosen={setHobbies} rowClass={picked} tickClass={tick} name="setup" />
+                    <p className="text-xs text-gray-500 dark:text-life-300">Don’t see yours? You can add your own later in Projects and Things.</p>
                   </fieldset>
                 )}
               </div>

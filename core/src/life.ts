@@ -22,16 +22,18 @@ export type Area = {
   key: string;
   label: string;
   about: string;
-  group: 'home' | 'doing';
+  /** 'doing': things you make and do. 'tech': the house and tech lines, shown after them. */
+  group: 'home' | 'doing' | 'tech';
   /** The sections this area needs showing. */
   sections: Section[];
   /** The ready-made set of kinds it adds (starters.ts), if any. */
   starter?: string;
 };
 
+const TECH = ['home', 'car', 'electronics'];
 const doing = (slug: string): Area => {
   const starter = STARTERS.find((one) => one.slug === slug)!;
-  return { key: slug, label: starter.name, about: starter.about, group: 'doing', sections: ['keeping', 'making'], starter: slug };
+  return { key: slug, label: starter.name, about: starter.about, group: TECH.includes(slug) ? 'tech' : 'doing', sections: ['keeping', 'making'], starter: slug };
 };
 
 export const AREAS: Area[] = [
@@ -43,8 +45,63 @@ export const AREAS: Area[] = [
   { key: 'spending', label: 'Money: the month’s plan and what was spent', about: 'An amount for each kind of spending each month, and what is left. Private unless you share a category.', group: 'home', sections: ['spending'] },
   { key: 'cookware', label: 'Cookware and kitchen gear', about: 'Cast iron, pans and baking dishes, so a recipe can say what it is cooked in.', group: 'home', sections: ['eating', 'keeping'], starter: 'cookware' },
   { key: 'clothing', label: 'Clothes, shoes and linens', about: 'What everyone wears and in what size, and the sheets that fit each bed.', group: 'home', sections: ['keeping'], starter: 'clothing' },
-  ...['sewing', 'knitting', 'woodworking', 'gardening', 'home', 'car', 'art', 'electronics', 'music', 'outdoors', 'hunting', 'writing'].map(doing),
+  ...['sewing', 'knitting', 'woodworking', 'gardening', 'home', 'car', 'art', 'electronics', 'music', 'camping', 'fishing', 'sports', 'hunting', 'writing'].map(doing),
 ];
+
+/**
+ * Older saves (and older clients) say "outdoors", which was one tick for camping, fishing, sports and bikes. It is read as
+ * those three. It is never read as hunting: that is its own tick, and brings the private gun kinds.
+ */
+const OLDER_AREAS: Record<string, string[]> = { outdoors: ['camping', 'fishing', 'sports'] };
+
+/** Whether a key is an interest Life Is knows, now or in an older version. */
+export const isArea = (key: unknown): boolean => typeof key === 'string' && (AREAS.some((area) => area.key === key) || key in OLDER_AREAS);
+
+/** What a list of saved or sent keys means: older keys read as what they became, unknown keys dropped, each key once. */
+export function readAreas(list: unknown): string[] {
+  if (!Array.isArray(list)) return [];
+  const out: string[] = [];
+  for (const key of list) {
+    if (typeof key !== 'string') continue;
+    for (const one of OLDER_AREAS[key] ?? [key]) if (AREAS.some((area) => area.key === one) && !out.includes(one)) out.push(one);
+  }
+  return out;
+}
+
+/**
+ * The lines of "things you make and do" and "house and tech", in the order people see them. A line with `area` is one
+ * check box. A line with `opens` only opens and closes the choices inside it: it is not saved and adds nothing itself.
+ */
+type LineDef = { key: string; group: 'doing' | 'tech'; area?: string; label?: string; about?: string; opens?: string[] };
+const LINE_DEFS: LineDef[] = [
+  { key: 'crafts', group: 'doing', label: 'Crafts', about: 'Sewing, yarn crafts, and art and craft supplies.', opens: ['sewing', 'knitting', 'art'] },
+  { key: 'gardening', group: 'doing', area: 'gardening' },
+  { key: 'outdoors', group: 'doing', label: 'Outdoors', about: 'Camping, fishing, hunting and shooting, sports and bikes.', opens: ['camping', 'fishing', 'hunting', 'sports'] },
+  { key: 'woodworking', group: 'doing', area: 'woodworking' },
+  { key: 'music', group: 'doing', area: 'music' },
+  { key: 'writing', group: 'doing', area: 'writing' },
+  { key: 'home', group: 'tech', area: 'home' },
+  { key: 'car', group: 'tech', area: 'car' },
+  { key: 'electronics', group: 'tech', area: 'electronics' },
+];
+export type Line = {
+  key: string; label: string; about: string; group: 'doing' | 'tech';
+  /** A plain check box for this interest. */
+  area?: string;
+  /** The choices inside an opening line. */
+  choices?: { key: string; label: string; about: string }[];
+};
+const areaOf = (key: string) => AREAS.find((area) => area.key === key)!;
+export const LINES: Line[] = LINE_DEFS.map((def) => {
+  const own = def.area ? areaOf(def.area) : null;
+  return {
+    key: def.key, group: def.group, label: def.label ?? own!.label, about: def.about ?? own!.about,
+    ...(def.area ? { area: def.area } : {}),
+    ...(def.opens ? { choices: def.opens.map((key) => ({ key, label: areaOf(key).label, about: areaOf(key).about })) } : {}),
+  };
+});
+/** What the guided setup asks under Projects: the interests of the "things you make and do" lines. */
+export const SETUP_HOBBIES: string[] = LINES.filter((line) => line.group === 'doing').flatMap((line) => (line.choices ? line.choices.map((c) => c.key) : [line.area!]));
 
 export type LifeProfile = {
   /** What the person ticked. Null: they haven't been asked yet. */
@@ -52,6 +109,8 @@ export type LifeProfile = {
   /** The sections to show, in order. */
   sections: Section[];
   options: Pick<Area, 'key' | 'label' | 'about' | 'group'>[];
+  /** The lines of the "things you make and do" and "house and tech" groups, in order, for the pages to show as they are. */
+  lines: Line[];
 };
 
 const SETTING = 'life_areas';
@@ -69,14 +128,14 @@ export function life(db: Db, owner: number, clock: Clock = () => new Date()) {
     if (!row?.value) return null;
     try {
       const areas: unknown = JSON.parse(row.value);
-      return Array.isArray(areas) ? areas.filter((key): key is string => AREAS.some((area) => area.key === key)) : null;
+      return Array.isArray(areas) ? readAreas(areas) : null;
     } catch {
       return null;
     }
   }
 
   const profile = (areas: string[] | null): LifeProfile => ({
-    areas, sections: sectionsFor(areas), options: AREAS.map(({ key, label, about, group }) => ({ key, label, about, group })),
+    areas, sections: sectionsFor(areas), options: AREAS.map(({ key, label, about, group }) => ({ key, label, about, group })), lines: LINES,
   });
 
   return {
@@ -89,9 +148,10 @@ export function life(db: Db, owner: number, clock: Clock = () => new Date()) {
      * each thing they make and do, leaving alone any kind they already have, and says which kinds were added.
      */
     async saveProfile(ticked: string[]): Promise<LifeProfile & { added: string[] }> {
-      const unknown = ticked.find((key) => !AREAS.some((area) => area.key === key));
+      const unknown = ticked.find((key) => !isArea(key));
       if (unknown !== undefined) throw new Problem(400, "One of those isn't something Life Is looks after");
-      const areas = AREAS.filter((area) => ticked.includes(area.key));
+      const wanted = readAreas(ticked);
+      const areas = AREAS.filter((area) => wanted.includes(area.key));
       const things = inventory(db, owner, clock);
       const before = new Set((await things.listKinds()).map((kind) => kind.id));
       let kinds = null;

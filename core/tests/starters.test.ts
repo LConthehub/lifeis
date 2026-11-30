@@ -40,8 +40,10 @@ it('the car, art, electronics, music and outdoors sets each add their kinds, wit
     art: [['Paints and inks', 'Color'], ['Paper and canvas', 'Size'], ['Brushes and art tools', 'Size'], ['Craft supplies', 'Type']],
     electronics: [['Devices', 'Warranty until'], ['Cables and adapters', 'Length'], ['Components', 'Value'], ['Batteries and chargers', 'Type']],
     music: [['Instruments', 'Serial number'], ['Strings, reeds and supplies', 'Fits'], ['Sheet music and books', 'Composer'], ['Audio gear', 'Model']],
-    outdoors: [['Camping gear', 'Type'], ['Fishing tackle', 'Type'], ['Sports gear', 'Whose'], ['Bikes', 'Frame size']],
-    writing: [['Books and journals', 'Kind'], ['Study materials', 'Course or class'], ['Writing supplies', 'Type']],
+    camping: [['Camping gear', 'Type']],
+    fishing: [['Fishing tackle', 'Type']],
+    sports: [['Sports gear', 'Whose'], ['Bikes', 'Frame size']],
+    writing: [['Notebooks and journals', 'Kind'], ['Study materials', 'Course or class'], ['Writing supplies', 'Type']],
   };
   for (const [slug, kinds] of Object.entries(expected)) {
     const db = memoryDb();
@@ -64,7 +66,7 @@ it('a fresh person ticking each new interest gets its kinds', async () => {
   const db = memoryDb();
   await migrate(db);
   const owner = (await db.run("INSERT INTO users (username, password_hash, created_at) VALUES ('owner', 'x', 'now')")).lastId;
-  const saved = await life(db, owner).saveProfile(['car', 'art', 'electronics', 'music', 'outdoors']);
+  const saved = await life(db, owner).saveProfile(['car', 'art', 'electronics', 'music', 'sports']);
   expect(saved.added).toEqual(expect.arrayContaining(['Vehicles', 'Paints and inks', 'Devices', 'Instruments', 'Bikes']));
   expect(new Set(saved.added).size).toBe(saved.added.length);
 });
@@ -110,7 +112,7 @@ it('every ready-made kind that is for an activity names one of the kinds of proj
   expect(of('art')).toEqual(['Art & crafts']);
   expect(of('electronics')).toEqual(['Electronics & computers']);
   expect(of('music')).toEqual(['Music']);
-  expect(of('outdoors')).toEqual(['Outdoors']);
+  for (const slug of ['camping', 'fishing', 'sports']) expect(of(slug)).toEqual(['Outdoors']);
   expect(of('writing')).toEqual(['Writing & study']);
   expect(of('cookware')).toEqual(['Cooking & baking']);
   expect(of('home')).toEqual(['Home repair']);

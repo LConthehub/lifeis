@@ -22,7 +22,7 @@ export type { Field, FieldInput, FieldType, FieldValue, Inventory, Item, ItemInp
 export { projects, STATUSES, PICTURE_KINDS, MAX_PROJECT_PICTURES } from './projects.ts';
 export type { Line, LineInput, Project, ProjectInput, ProjectPicture, Projects, ProjectSummary, Session, SessionInput, Status } from './projects.ts';
 export { STARTERS } from './starters.ts';
-export { life, AREAS, SECTIONS, sectionsFor } from './life.ts';
+export { life, AREAS, LINES, SECTIONS, sectionsFor, readAreas } from './life.ts';
 export { garden, CROPS, PLANT_KINDS, SEED_KIND, cropFor, frostFromYears, waterState, tasksThisWeek, warningsFrom, RAIN_WATERS } from './garden.ts';
 export type { GardenCard, Plant, PlantLine, PlantInput, Frost as GardenFrost } from './garden.ts';
 export type { Area, Life, LifeProfile, Section } from './life.ts';
