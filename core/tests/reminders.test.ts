@@ -67,14 +67,14 @@ it('the digest gathers what needs the person, the pressing first, and leaves out
   const mine = reminders(db, owner, clock, tools);
   let d = await mine.digest();
   expect(d.lines.map((l) => [l.title, l.detail, l.urgent])).toEqual([
-    ['Change the furnace filter', 'late by 13 days', true],
+    ['Change the furnace filter', 'was due Feb 20', true],
     ['Cream', 'use it today', true],
     ['Dish soap', 'running low: 1 left', false],
     ["Mum's birthday", 'tomorrow (86 years)', false],
     ['Coupon: Coffee', 'Costco · 1 day left', false],
   ]);
   expect(d.title).toBe('5 things for today, 2 pressing');
-  expect(d.text.split('\n')[0]).toBe('! Change the furnace filter: late by 13 days');
+  expect(d.text.split('\n')[0]).toBe('! Change the furnace filter: was due Feb 20');
 
   await mine.save({ covers: { upkeep: false, low: false, dates: true, coupons: false } });
   d = await mine.digest();

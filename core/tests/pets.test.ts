@@ -58,7 +58,7 @@ it('care suits the kind of pet, becomes upkeep that is theirs, and says which is
   expect((await mine.list()).map((p) => [p.name, p.care_due])).toEqual([['Rex', 1], ['Tom', 0]]);
 
   // It is upkeep like any other: in the morning reminder, and done from there.
-  expect((await reminders(db, owner, clock).digest()).lines.map((l) => [l.title, l.detail])).toEqual([['Rex: Flea and tick treatment', 'late by 13 days']]);
+  expect((await reminders(db, owner, clock).digest()).lines.map((l) => [l.title, l.detail])).toEqual([['Rex: Flea and tick treatment', 'was due Feb 20']]);
   await upkeep(db, owner, clock).done(withCare.care[0]!.id, { cost_cents: 2500 });
   expect((await mine.get(rex.id)).care_due).toBe(0);
 

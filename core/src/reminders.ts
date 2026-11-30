@@ -29,7 +29,7 @@ import { Problem } from './problem.ts';
 import { renters } from './renters.ts';
 import { start } from './start.ts';
 import { addDays, clean, dayNumber, todayOf, type Clock } from './small.ts';
-import { upkeep } from './upkeep.ts';
+import { lateWords, upkeep } from './upkeep.ts';
 
 export const COVERS = ['upkeep', 'low', 'dates', 'coupons', 'copy'] as const;
 export type Cover = (typeof COVERS)[number];
@@ -186,7 +186,9 @@ export function reminders(db: Db, owner: number, clock: Clock = () => new Date()
         const d = j.due;
         const near = d.state === 'overdue' || d.state === 'due' || (d.state === 'soon' && ((d.days_left !== null && d.days_left <= 3) || d.reading_left !== null));
         if (!near) continue;
-        const when = d.state === 'overdue' ? (d.days_left !== null && d.days_left < 0 ? `late by ${plural(-d.days_left, 'day')}` : 'past its reading')
+        // Late is said by the day it was due, never a count of days, in small letters like the other lines: "was due Nov 17".
+        const late = lateWords(j, day);
+        const when = late ? late[0]!.toLowerCase() + late.slice(1)
           : d.state === 'due' ? 'due today' : d.days_left !== null && d.days_left <= 3 ? `due in ${plural(d.days_left, 'day')}` : `due in ${d.reading_left!.toLocaleString('en')}${j.reading_unit ? ` ${j.reading_unit}` : ''}`;
         const who = j.assigned_to && j.assigned_to.id !== owner ? `${j.assigned_to.name} usually does it` : null;
         lines.push({ kind: 'upkeep', icon: '🔧', title: j.name, detail: [when, who].filter(Boolean).join(' · '), link: `/things/upkeep/${j.id}`, urgent: d.state !== 'soon' });
