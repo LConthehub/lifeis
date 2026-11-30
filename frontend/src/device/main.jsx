@@ -14,9 +14,12 @@ import { answerInside } from './adapter.js';
 import { kept } from './kept.js';
 import Welcome from './Welcome.jsx';
 import { makeUnlock } from './unlock.js';
+import { printOnPhone } from './phonePrint.js';
 
 const root = ReactDOM.createRoot(document.getElementById('root'));
 const onPhone = Capacitor.isNativePlatform();
+// Printing works the same wherever the household is kept. Only Android needs this, and only it has the plugin.
+if (Capacitor.getPlatform() === 'android') printOnPhone();
 /** The one-time unlock (unlock.js), once Life Is is keeping things on this device. */
 let unlock = null;
 
