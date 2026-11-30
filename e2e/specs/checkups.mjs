@@ -34,7 +34,7 @@ await page.getByRole('button', { name: 'Sign in' }).click(); await wait(1500);
 await page.goto(base + '/routines'); await wait(1000);
 say('there is a Checkups chip on Routines', await page.getByRole('link', { name: 'Checkups', exact: true }).first().isVisible());
 await page.getByRole('link', { name: 'Checkups', exact: true }).first().click(); await wait(1000);
-say('with none yet, the page says how to start, and that only you can see them', /Add your last checkup to see when the next one is due/.test(await text()) && (await page.locator('[data-private]').innerText()).includes('Only you can see this'));
+say('with none yet, the page says how to start, and that only you can see them', /Add your last checkup to see when the next one is due/.test(await text()) && (await page.locator('[data-private]').innerText()).includes('Only visible to you.'));
 
 // ---------- making some ----------
 const make = async (name, n, unit, last, extra = {}) => {

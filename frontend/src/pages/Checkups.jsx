@@ -92,7 +92,7 @@ export default function CheckupsPage() {
         <button type="button" onClick={() => setModal({ checkup: null })} className={`${buttonClass} min-h-[44px]`}>+ New checkup</button>
       </div>
       <div className="space-y-1 text-sm text-gray-600 dark:text-life-100" data-private>
-        <p>Only you can see this. The person in charge can't. Life Is doesn't give medical advice.</p>
+        <p>Only visible to you. Life Is doesn't give medical advice.</p>
         <p>If your morning reminder is on, it names checkups that are coming up or were due.</p>
         <HowThisWorks>
           <p>Say how often and when the last one was, and you'll see when the next one is due. Choose Done today when you go.</p>

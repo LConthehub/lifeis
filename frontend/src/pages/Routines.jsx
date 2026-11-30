@@ -153,7 +153,7 @@ function StepEditor({ step, cycle, items, onChange, onRemove, canRemove, workout
  * and a pet's are for the adults (not a kid), and a helper sees a pet's or a household member's once an adult shares routines with them.
  */
 function whoSees(who, people) {
-  if (who === 'me') return 'Only you can see this.';
+  if (who === 'me') return 'Only visible to you.';
   if (who === 'everyone') return 'Every adult here can see this and check it off.';
   if (/^u\d+$/.test(who)) return `Only you and ${people.users.find((u) => `u${u.id}` === who)?.name ?? 'that person'} can see this.`;
   if (/^m\d+$/.test(who)) return 'You can see this. So can their Kid sign-in, and any helper given routines.';

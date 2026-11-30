@@ -104,7 +104,7 @@ export default function MeasuresPage() {
         <h1 className="mr-auto text-xl font-semibold text-life-800 dark:text-life-50">Measures</h1>
         <button type="button" onClick={() => setModal({ measure: null })} className={`${buttonClass} min-h-[44px]`}>+ New measure</button>
       </div>
-      <p className="text-sm text-gray-600 dark:text-life-100" data-measures-private>Only you can see this. The person in charge can't.</p>
+      <p className="text-sm text-gray-600 dark:text-life-100" data-measures-private>Only visible to you.</p>
       {list.length === 0 && (
         <div className={`${cardClass} space-y-2 text-sm text-gray-600 dark:text-life-100`}>
           <p>Add a measure to see your numbers over time.</p>

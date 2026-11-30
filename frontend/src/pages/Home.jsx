@@ -400,7 +400,7 @@ export default function Home({ user }) {
                 </li>
               ))}
             </ul>
-            <p className="mt-1 text-xs text-gray-500 dark:text-life-300">Only you can see this.</p>
+            <p className="mt-1 text-xs text-gray-500 dark:text-life-300">Only visible to you.</p>
           </Card>
         )}
 

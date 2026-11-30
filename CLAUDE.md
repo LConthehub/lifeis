@@ -34,7 +34,7 @@ The owner's list of ideas is a Claude Doc (see "The ideas list" below).
   - Talk to "you". Name "Life Is" only when it matters that the app does it ("Life Is sends nothing"). Never "I"; not "we".
   - An explanation is one short line, 20 words at most, with the rest behind a tap on "How this works". What is sent
     and to whom, who can see it, cost, and deleting always stay on the screen, as long as they need to be.
-  - Privacy lines use the same words for the same situation ("Only you can see this."). Check the code before writing
+  - Privacy lines use the same words for the same situation ("Only visible to you."). Check the code before writing
     one: it must be true. Outside services still say exactly what is sent and to whom before they are turned on.
   - An empty page gives the first step and why ("Add your last checkup to see when the next one is due."). A small
     empty box stays short ("No prices yet.").

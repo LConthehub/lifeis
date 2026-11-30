@@ -241,7 +241,7 @@ if (voiceChecks) {
   const t = await mainText();
   const next = async (name) => page.locator('[data-checkup="' + name + '"] [data-next]').innerText();
   check('Checkups: no sideways scroll', (await sideways()) <= 0);
-  check('Checkups: it says who can see them, with How this works closed', /Only you can see this\. The person in charge can't\./.test(t), t.slice(0, 260));
+  check('Checkups: it says who can see them, with How this works closed', /Only visible to you\./.test(t), t.slice(0, 260));
   check('Checkups: it says Life Is gives no medical advice, with How this works closed', /doesn't give medical advice/.test(t));
   check('Checkups: it says what a reminder names, with How this works closed', /If your morning reminder is on, it names checkups/.test(t));
   check('Checkups: one that was due gives its day, under Ready when you are', /^Was due [A-Z][a-z]{2} \d{1,2}(, \d{4})?$/.test(await next('Dentist')) && /Ready when you are/.test(t), await next('Dentist'));
@@ -301,7 +301,7 @@ const formShot = async (button, name) => {
 await formShot('Change Skincare', 'routine-form');
 if (voiceChecks) {
   const t = (await page.getByRole('dialog').innerText()).replace(/\s+/g, ' ');
-  check('The routine form: it says who can see it, with How this works closed', /Only you can see this\./.test(t), t.slice(0, 260));
+  check('The routine form: it says who can see it, with How this works closed', /Only visible to you\./.test(t), t.slice(0, 260));
   check('The routine form: your own routine asks for no chore points', (await page.getByRole('dialog').getByLabel('Chore points').count()) === 0);
   await page.getByRole('dialog').getByLabel('Whose is it').selectOption('everyone');
   check('The routine form: everyone\'s says every adult can see it', /Every adult here can see this and check it off\./.test(await page.locator('[data-who-sees]').innerText()), await page.locator('[data-who-sees]').innerText());
@@ -335,7 +335,7 @@ await page.screenshot({ path: shots + '/voice-' + prefix + '-measures-375.png', 
 if (voiceChecks) {
   const t = await mainText();
   check('Measures: no sideways scroll', (await sideways()) <= 0);
-  check('Measures: it says who can see them', /Only you can see this\. The person in charge can't\./.test(t), t.slice(0, 260));
+  check('Measures: it says who can see them', /Only visible to you\./.test(t), t.slice(0, 260));
   const days = await page.locator('[data-measure="Weight"] [data-entry] span:first-child').allInnerTexts();
   check('Measures: days are short, with the year only when it is not this one', days.length === 3 && /^[A-Z][a-z]{2} \d{1,2}, \d{4}$/.test(days[2]) && days.every((d) => /^[A-Z][a-z]{2} \d{1,2}(, \d{4})?$/.test(d)), days.join(' | '));
   check('Measures: the number box names the unit, not a day that can be changed', /Number \(lb\)/.test(t) && !/Today, in/.test(t));

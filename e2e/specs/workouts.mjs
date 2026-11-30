@@ -32,7 +32,7 @@ await page.getByRole('button', { name: 'Sign in' }).click(); await wait(1500);
 // ---------- making a workout ----------
 await page.goto(base + '/routines'); await wait(1200);
 await page.getByRole('button', { name: '+ New workout' }).click(); await wait(600);
-say('a new workout says its steps can have numbers, and that only you can see it', (await dialog.innerText()).includes('Steps can have numbers') && (await dialog.innerText()).includes('Only you can see this.'));
+say('a new workout says its steps can have numbers, and that only you can see it', (await dialog.innerText()).includes('Steps can have numbers') && (await dialog.innerText()).includes('Only visible to you.'));
 say('it starts as Mine', (await dialog.getByLabel('Whose is it').inputValue()) === 'me');
 await dialog.getByLabel('Name of the routine').fill('Leg day');
 await dialog.getByLabel('Name of the time').fill('Workout');
