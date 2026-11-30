@@ -111,9 +111,9 @@ export default function Groceries() {
       </div>
       {message && <p className="rounded-lg bg-life-50 px-3 py-2 text-sm text-life-800 dark:bg-life-800 dark:text-life-100">{message}</p>}
 
-      {/* The running total: stays in sight while the list scrolls. */}
+      {/* The running total: stays in sight under the header (App.jsx measures it) while the list scrolls. */}
       {items.length > 0 && (
-        <div className="sticky top-14 z-20 rounded-2xl bg-life-700 px-4 py-3 text-white shadow-lg sm:top-24" aria-live="polite">
+        <div data-buggy-bar className="sticky top-[calc(var(--header-height,6rem)+0.5rem)] z-20 rounded-2xl bg-life-700 px-4 py-3 text-white shadow-lg" aria-live="polite">
           <div className="flex flex-wrap items-baseline gap-x-4 gap-y-1">
             <p className="mr-auto"><span className="text-xs uppercase tracking-wide text-white/70">In the buggy</span> <span className="text-2xl font-semibold" data-total="trolley">{money(t.trolley_cents, sign)}</span></p>
             {t.coupons_cents > 0 && <p className="text-sm">coupons −{money(t.coupons_cents, sign)} · <span className="font-semibold" data-total="to-pay">to pay {money(t.to_pay_cents, sign)}</span></p>}

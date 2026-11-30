@@ -174,6 +174,21 @@ export default function App() {
   );
 }
 
+/**
+ * Keeps --header-height at the header's real height, so a bar that stays in sight can stop just under it. The
+ * height changes with the tabs, the size of the words, and how a phone is held.
+ */
+let headerWatch = null;
+function measureHeader(header) {
+  headerWatch?.disconnect();
+  headerWatch = null;
+  if (!header) return;
+  const measure = () => document.documentElement.style.setProperty('--header-height', `${Math.ceil(header.getBoundingClientRect().height)}px`);
+  measure();
+  headerWatch = new ResizeObserver(measure);
+  headerWatch.observe(header, { box: 'border-box' });
+}
+
 function Shell({ user, demo = false, onLogout }) {
   const { pathname } = useLocation();
   // What the person asked Life Is to look after decides which sections show. Until they answer, all do.
@@ -210,7 +225,7 @@ function Shell({ user, demo = false, onLogout }) {
   return (
     <SignInKindContext.Provider value={user.kind ?? 'adult'}>
     <div className="safe-sides min-h-screen">
-      <header className="safe-top sticky top-0 z-30 bg-life-bar text-white shadow-sm print:hidden">
+      <header ref={measureHeader} className="safe-top sticky top-0 z-30 bg-life-bar text-white shadow-sm print:hidden">
         <div className="mx-auto flex max-w-5xl flex-wrap items-center gap-x-3 gap-y-1 px-4 py-3 xl:max-w-6xl">
           {/* The header reads as a sentence: "Life is busy". The last word is a button that drops the others down. */}
           <div className="flex items-center gap-x-2" data-life-sentence>
