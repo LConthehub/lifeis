@@ -345,7 +345,8 @@ const BASE = `SELECT r.id, r.owner_id, r.name, r.kind, r.for_user, r.for_member,
 /**
  * What a person may see and tick: their own, ones made for them, and everyone's (a pet's routine is everyone's). A kid sees
  * only the ones for their own child, and a helper only the ones for the household's children and pets (an adult shares
- * them by name, see server/src/kinds.ts): neither sees the adults' own routines or the ones for everyone.
+ * them by name, see server/src/kinds.ts): neither sees the adults' own routines or the ones for everyone. A person in
+ * someone's private Caring for (care.ts) is a household member too, but not a shared one: a helper never sees theirs.
  */
 const visibleTo = (viewer: number): string => {
   const me = Number(viewer);
@@ -353,7 +354,7 @@ const visibleTo = (viewer: number): string => {
   const kind = `(SELECT kind FROM users WHERE id = ${me})`;
   return `(r.owner_id = ? OR r.for_user = ? OR (r.for_user IS NULL AND r.for_member IS NULL AND ${kind} = 'adult')
     OR r.for_member = (SELECT member_id FROM users WHERE id = ${me} AND kind = 'kid')
-    OR ((r.for_member IS NOT NULL OR r.for_pet IS NOT NULL) AND ${kind} = 'helper'))`;
+    OR ((r.for_pet IS NOT NULL OR r.for_member IN (SELECT id FROM household_members WHERE shared = 1 AND id NOT IN (SELECT member_id FROM care_people))) AND ${kind} = 'helper'))`;
 };
 
 const asStep = (r: StepRow, cycle: number | null): Step => {

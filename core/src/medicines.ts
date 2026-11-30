@@ -126,7 +126,8 @@ const phoneOk = (text: string | null) => text === null || /^[0-9 ()+\-.,x#]{3,40
 export async function shareMedicineWithCare(q: Queries, medicineId: number, at: string): Promise<void> {
   await q.run(
     `INSERT OR IGNORE INTO medicine_shares (medicine_id, user_id, created_at)
-     SELECT m.id, s.user_id, ? FROM medicines m JOIN care_people c ON c.member_id = m.for_member JOIN care_shares s ON s.care_id = c.id WHERE m.id = ?`, [at, medicineId]);
+     SELECT m.id, s.user_id, ? FROM medicines m JOIN care_people c ON c.member_id = m.for_member JOIN care_shares s ON s.care_id = c.id
+     JOIN users u ON u.id = s.user_id AND u.kind = 'adult' WHERE m.id = ?`, [at, medicineId]);
 }
 
 /** Finds, or makes, a time of a routine of this keeper for a person, child or pet. A routine made here is a plain one with no clock times. */

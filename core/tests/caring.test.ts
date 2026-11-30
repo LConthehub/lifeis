@@ -2,7 +2,7 @@
 import { beforeEach, expect, it } from 'vitest';
 import { calendar } from '../src/calendar.ts';
 import { callTool, type Live, type SectionId } from '../src/connector.ts';
-import { care, hasPaperNumber } from '../src/care.ts';
+import { care, hasPaperNumber, restoreCare } from '../src/care.ts';
 import type { Db } from '../src/db.ts';
 import { bringInDownload, exportEverything, splitDownload } from '../src/exportAll.ts';
 import { medicines } from '../src/medicines.ts';
@@ -254,4 +254,16 @@ it('keeps the visits of a person you look after out of the reminders, the voice 
     [hank, sections.join(',')]);
   const live: Live = { id: made.lastId, owner: hank, name: 'Claude on my iPad', sections, may_add: false };
   for (const tool of ['get_calendar', 'get_meals', 'get_projects', 'get_lists', 'get_spending', 'find_things']) clean('connector ' + tool, await callTool(db, clock, live, tool, {}));
+});
+
+it('a share kept for a kid, from before only adults could be picked, shares no medicine and does not come back from a download', async () => {
+  const mom = await fill();
+  const kid = (await db.run("INSERT INTO users (username, password_hash, created_at, kind) VALUES ('george', 'x', 'now', 'kid')")).lastId;
+  await db.run("INSERT INTO care_shares (care_id, user_id, created_at) VALUES (?, ?, 'now')", [mom.id, kid]);
+  await meds(hank).create({ name: 'Added later', for_member: mom.member_id });
+  expect(await db.all('SELECT medicine_id FROM medicine_shares WHERE user_id = ?', [kid])).toEqual([]);
+  expect((await cared(kid).list()).shared).toEqual([]);
+  await db.run('DELETE FROM care_shares');
+  await restoreCare(db, hank, { name: 'Mom Quillfeather', relation: null, emergency: null, note: null, people: [kid, loretta] }, 'now');
+  expect((await db.all<{ user_id: number }>('SELECT user_id FROM care_shares')).map((s) => s.user_id)).toEqual([loretta]);
 });
