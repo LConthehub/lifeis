@@ -6,7 +6,7 @@
  * Their medicines are the ordinary medicines (medicines.ts) kept for that household member. This part only reads them.
  *
  * Whose: the person who keeps them (`owner_id`) sees and changes everything. The keeper can share them with chosen people in
- * Life Is (`care_shares`), say a sibling who helps. Someone it is shared with can look at everything, and can add to the care log
+ * Life Is (`care_shares`), say a sibling who helps: adults only, never a kid or helper sign-in. Someone it is shared with can look at everything, and can add to the care log
  * (and take away their own notes), and cannot change anything else. Nobody else sees any of it, the person in charge of the
  * house included. Sharing a person also shares their medicines, the way one medicine is shared.
  *
@@ -58,8 +58,8 @@ export type CareCalendarVisit = { care_id: number; person: string; kind: VisitKi
 type Row = { id: number; owner_id: number; member_id: number; name: string; relation: string | null; emergency: string | null; note: string | null; keeper: string | null };
 const SELECT = `SELECT c.id, c.owner_id, c.member_id, hm.name, c.relation, c.emergency, c.note, ${shown('k')} AS keeper
   FROM care_people c JOIN household_members hm ON hm.id = c.member_id JOIN users k ON k.id = c.owner_id`;
-/** What a person may see: their own, and the ones shared with them. Needs the viewer twice. */
-const SEEN = '(c.owner_id = ? OR EXISTS (SELECT 1 FROM care_shares x WHERE x.care_id = c.id AND x.user_id = ?))';
+/** What a person may see: their own, and the ones shared with them, if they are an adult. Needs the viewer twice. */
+const SEEN = '(c.owner_id = ? OR EXISTS (SELECT 1 FROM care_shares x JOIN users xu ON xu.id = x.user_id AND xu.kind = \'adult\' WHERE x.care_id = c.id AND x.user_id = ?))';
 
 const NOT_HERE = "That person isn't here anymore. They may have been taken out of Caring for.";
 const TIME = /^([01]\d|2[0-3]):[0-5]\d$/;
@@ -185,8 +185,8 @@ export function care(db: Db, viewer: number, clock: Clock = () => new Date()) {
     }));
     return {
       ...base, emergency: r.emergency, note: r.note,
-      people: mine ? (await q.all<{ user_id: number }>('SELECT user_id FROM care_shares WHERE care_id = ? ORDER BY user_id', [r.id])).map((x) => x.user_id) : [],
-      people_list: mine ? await q.all<{ id: number; name: string }>(`SELECT u.id, ${shown('u')} AS name FROM users u WHERE u.id != ? ORDER BY name COLLATE NOCASE, u.id`, [viewer]) : [],
+      people: mine ? (await q.all<{ user_id: number }>("SELECT s.user_id FROM care_shares s JOIN users u ON u.id = s.user_id AND u.kind = 'adult' WHERE s.care_id = ? ORDER BY s.user_id", [r.id])).map((x) => x.user_id) : [],
+      people_list: mine ? await q.all<{ id: number; name: string }>(`SELECT u.id, ${shown('u')} AS name FROM users u WHERE u.id != ? AND u.kind = 'adult' ORDER BY name COLLATE NOCASE, u.id`, [viewer]) : [],
       visits, past_visits: past, contacts, papers, log, medicines: meds, routines: await routinesOf(q, r.member_id),
     };
   }
@@ -248,7 +248,7 @@ export function care(db: Db, viewer: number, clock: Clock = () => new Date()) {
         const wanted = [...new Set(people)];
         if (wanted.length > 50 || !wanted.every((p) => Number.isInteger(p) && p > 0)) throw new Problem(400, 'Pick people from the list');
         for (const person of wanted) {
-          if (person === viewer || !(await tx.get('SELECT id FROM users WHERE id = ?', [person]))) throw new Problem(400, 'Pick people from the list');
+          if (person === viewer || !(await tx.get("SELECT id FROM users WHERE id = ? AND kind = 'adult'", [person]))) throw new Problem(400, 'Pick people from the list');
         }
         const before = (await tx.all<{ user_id: number }>('SELECT user_id FROM care_shares WHERE care_id = ?', [id])).map((x) => x.user_id);
         await tx.run('DELETE FROM care_shares WHERE care_id = ?', [id]);
@@ -370,7 +370,7 @@ export async function restoreCare(q: Queries, owner: number, r: Restored, at: st
     fresh = true;
   }
   for (const person of [...new Set(r.people)]) {
-    if (person !== owner) await q.run('INSERT OR IGNORE INTO care_shares (care_id, user_id, created_at) VALUES (?, ?, ?)', [id, person, at]);
+    if (person !== owner) await q.run("INSERT OR IGNORE INTO care_shares (care_id, user_id, created_at) SELECT ?, id, ? FROM users WHERE id = ? AND kind = 'adult'", [id, at, person]);
   }
   return { id, member, fresh };
 }
