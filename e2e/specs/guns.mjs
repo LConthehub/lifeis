@@ -52,7 +52,7 @@ watch(ana, 'ana');
 await signIn(ana, 'ana', false);
 await ana.goto(base + '/things'); await wait(1200);
 const section = ana.locator('section').filter({ has: ana.getByRole('heading', { name: 'Hunting and shooting' }) });
-check('the Hunting and shooting set is listed, off until added', (await section.count()) > 0 && /Firearms/.test(await section.first().innerText()) && /private to you/i.test(await section.first().innerText()));
+check('the Hunting and shooting set is listed, off until added', (await section.count()) > 0 && /Firearms/.test(await section.first().innerText()) && /Guns and ammunition are private unless you share them/.test(await section.first().innerText()));
 check('nothing is added before it is picked', (await api(ana, 'GET', '/api/things/kinds')).json.length === 0);
 await section.first().getByRole('button', { name: 'Add' }).click(); await wait(1200);
 await ana.getByRole('button', { name: '+ Add' }).click(); await wait(600);
