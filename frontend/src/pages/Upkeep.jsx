@@ -252,7 +252,7 @@ export default function UpkeepPage() {
       {jobs.length === 0 && tag && <p className={`${cardClass} text-center text-sm text-gray-500 dark:text-life-200`}>Nothing matches.</p>}
       {jobs.length === 0 && !tag && (
         <p className={`${cardClass} text-sm text-gray-600 dark:text-life-100`}>
-          Add a job, chore, bill or renewal, like the furnace filter or the car registration. Say how often, and Life Is shows when it's due.
+          Add a job, chore, bill or renewal. Say how often, and Life Is shows when it's due.
         </p>
       )}
       {didError && <p role="alert" className="text-sm text-red-600">{didError}</p>}

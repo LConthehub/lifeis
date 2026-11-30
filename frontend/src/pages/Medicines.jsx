@@ -62,7 +62,8 @@ export default function MedicinesPage() {
         <button type="button" onClick={() => setModal({ medicine: null })} className={`${buttonClass} min-h-[44px]`}>+ Add a medicine</button>
       </div>
       <div className="text-sm text-gray-600 dark:text-life-100" data-medicines-about>
-        <p>Keep your medicines in one place. Put one in a routine with a time and turn on reminders. Then you get a reminder.</p>
+        <p>Keep your medicines in one place.</p>
+        <p>Put one in a routine with a time and turn on reminders. Then you get a reminder.</p>
         <p>Only you can see your medicines, unless you share one. Life Is doesn't give medical advice or check doses.</p>
         <HowThisWorks>
           <p>Add a medicine with its name, dose and when you take it. These are your own words, and Life Is doesn't check them.</p>
@@ -287,7 +288,7 @@ function MedicineForm({ medicine, subject, subjects, onDone }) {
           <Field label="Used each dose"><input type="number" inputMode="numeric" min="1" max="99" step="1" value={form.per_dose} onChange={set('per_dose')} className={box} /></Field>
           <Field label="A refill adds"><input type="number" inputMode="numeric" min="1" step="1" value={form.fill_size} onChange={set('fill_size')} className={box} /></Field>
         </div>
-        <p className="text-xs text-gray-600 dark:text-life-200">Count your own way: tablets, drops, spoonfuls. Checking it in a routine lowers the number. Leave it empty to not count.</p>
+        <p className="text-xs text-gray-600 dark:text-life-200">Count your own way: tablets, drops, spoonfuls. Checking it in a routine lowers the number. Empty means no count.</p>
       </fieldset>
 
       <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
