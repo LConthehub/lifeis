@@ -453,3 +453,51 @@ it('a helper reads only what was shared, from the adults, checks off, and reads 
   for (const address of ['/api/kitchen/grocery', '/api/manual', '/api/life']) expect([address, (await loretta.get(address)).status]).toEqual([address, 401]);
   expect((await visitor().post('/api/auth/login', { username: 'loretta', password: PASSWORD })).status).toBe(403);
 });
+
+it('a helper with the routines shared never sees or checks off those of someone in an adult\'s private Caring for', async () => {
+  time = new Date('2046-03-04T12:00:00Z');
+  const { owner, hank, charlie: child, helperId } = await household();
+  const mom = await hank.post('/api/care', { name: 'Mom Quillfeather' });
+  expect(mom.status).toBe(201);
+  const routine = (name: string, member: number, words: string) => ({ name, for_member: member, times: [{ name: 'Morning', steps: [{ words }] }] });
+  const hers = await hank.post('/api/routines', routine('Mom mornings', mom.json.member_id, 'Help with the walker'));
+  expect(hers.status).toBe(201);
+  expect((await owner.post('/api/routines', routine('Bedtime', child.id, 'Brush teeth'))).status).toBe(201);
+  expect((await owner.post('/api/things/pets', { name: 'George', species: 'dog' })).status).toBe(201);
+  const pets = (await owner.get('/api/things/pets')).json as { id: number }[];
+  expect((await owner.post('/api/routines', { name: "George's day", for_pet: pets[0]!.id, times: [{ name: 'Morning', steps: [{ words: 'Feed George' }] }] })).status).toBe(201);
+  expect((await owner.put(`/api/household/signins/${helperId}`, { parts: ['routines', 'routine-day'] })).status).toBe(200);
+
+  const loretta = await signedIn('loretta');
+  // The child's and the pet's are there, as shared. The person cared for is not, anywhere.
+  expect((await loretta.get('/api/routines')).json.map((r: { name: string }) => r.name).sort()).toEqual(['Bedtime', "George's day"]);
+  const today = await loretta.get('/api/routine-day?day=2046-03-04');
+  expect(today.json).toHaveLength(2);
+  expect(JSON.stringify(today.json)).not.toMatch(/walker|Quillfeather|Mom mornings/);
+  const step = hers.json.times[0].steps[0].id as number;
+  expect((await loretta.get(`/api/routines/${hers.json.id}`)).status).toBe(404);
+  expect((await loretta.put(`/api/routine-day/steps/${step}`, { done: true, day: '2046-03-04' })).status).toBe(404);
+  // Nor does another adult see it, and the one who keeps her still does.
+  expect((await owner.get('/api/routines')).json.map((r: { name: string }) => r.name)).not.toContain('Mom mornings');
+  expect((await hank.get('/api/routines')).json.map((r: { name: string }) => r.name)).toContain('Mom mornings');
+});
+
+it('someone in Caring for can be shared with adults only, so their visits are never on a kid\'s calendar', async () => {
+  time = new Date('2046-03-04T12:00:00Z');
+  const { owner, hank, kidId, helperId } = await household();
+  const ownerId = (await hank.get('/api/care')).status === 200 ? (await owner.get('/api/auth/status')).json.user.id as number : 0;
+  const mom = await hank.post('/api/care', { name: 'Mom Quillfeather' });
+  expect((await hank.post(`/api/care/${mom.json.id}/visits`, { kind: 'appointment', title: 'Heart clinic', day: '2046-03-05' })).status).toBe(201);
+  expect(mom.json.people_list.map((p: { id: number }) => p.id)).toEqual([ownerId]);
+  for (const id of [kidId, helperId]) expect([id, (await hank.put(`/api/care/${mom.json.id}/sharing`, { people: [id] })).status]).toEqual([id, 400]);
+  // A share made before this rule shows nothing.
+  for (const id of [kidId, helperId]) await database.db.run("INSERT OR IGNORE INTO care_shares (care_id, user_id, created_at) VALUES (?, ?, 'now')", [mom.json.id, id]);
+  const charlie = await signedIn('charlie');
+  const seen = await charlie.get('/api/calendar?start=2046-03-04&days=7');
+  expect(seen.status).toBe(200);
+  expect(JSON.stringify(seen.json)).not.toMatch(/Heart clinic|Quillfeather/);
+  // It is not offered back as a checked name, so the next change of who sees her still saves. An adult still gets her visits.
+  expect((await hank.get(`/api/care/${mom.json.id}`)).json.people).toEqual([]);
+  expect((await hank.put(`/api/care/${mom.json.id}/sharing`, { people: [ownerId] })).status).toBe(200);
+  expect(JSON.stringify((await owner.get('/api/calendar?start=2046-03-04&days=7')).json)).toMatch(/Heart clinic/);
+});
