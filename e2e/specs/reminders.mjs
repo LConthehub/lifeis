@@ -50,7 +50,9 @@ check('ntfy is turned on with a long random topic to subscribe to', /^lifeis-[a-
 await ntfy.getByRole('button', { name: 'Send one now' }).click(); await page.waitForTimeout(1500);
 check('trying it says it went', (await ntfy.innerText()).includes('Sent.'));
 const got = await (await fetch(`${NTFY}/_seen`)).json();
-check('the ntfy server got only how many, not what', got.length === 1 && got[0].topic === topic && got[0].body === '2 things need you today. Open Life Is to see what.' && got[0].priority === 'high', JSON.stringify(got[0] ?? {}));
+// On a Monday there is one more line: what do you want to get done this week.
+const lines = new Date().getDay() === 1 ? 3 : 2;
+check('the ntfy server got only how many, not what', got.length === 1 && got[0].topic === topic && got[0].body === lines + ' things need you today. Open Life Is to see what.' && got[0].priority === 'high', JSON.stringify(got[0] ?? {}));
 await ntfy.getByLabel(/Say what each thing is/).check(); await page.waitForTimeout(800);
 await ntfy.getByRole('button', { name: 'Send one now' }).click(); await page.waitForTimeout(1500);
 const again = await (await fetch(`${NTFY}/_seen`)).json();
