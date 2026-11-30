@@ -2,6 +2,7 @@
   "appId": "living.lifeis.app",
   "appName": "Life Is",
   "webDir": "dist-device",
+  "loggingBehavior": "none",
   "plugins": {
     "CapacitorSQLite": {
       "androidIsEncryption": true,
