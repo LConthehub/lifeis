@@ -35,7 +35,7 @@ At the top of the front page is a line called **Jot it down**. When a stray thou
 
 On the **Jottings** page, newest first, each one shows the day you jotted it. You can check one off, choose **Reword**, or choose **Remove**. Checked ones fold away under **Checked off**.
 
-Only you can see your jottings. Nobody else can, not even the person in charge. If you would rather not have the line, choose **Customize** on the front page and uncheck it. Nothing is deleted. On a Life Is you run, a personal key can also add a jotting by voice: see [Siri and Shortcuts](siri.html).
+Only you can see your jottings. If you would rather not have the line, choose **Customize** on the front page and uncheck it. Nothing is deleted. On a Life Is you run, a personal key can also add a jotting by voice: see [Siri and Shortcuts](siri.html).
 
 ## Getting around
 

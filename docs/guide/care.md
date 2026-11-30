@@ -55,4 +55,4 @@ An entry can be changed or deleted for 24 hours after you write it. After that i
 
 ## Who sees what
 
-Checkups, the check-in and the incident log are yours alone. Nobody else can see them, not even the person in charge. They are in your own full download and come back with it. The same goes for jottings. Medicines and the people you care for are yours too, unless you share them as above.
+Checkups, the check-in and the incident log are yours alone. They are in your own full download and come back with it. The same goes for jottings. Medicines and the people you care for are yours too, unless you share them as above.

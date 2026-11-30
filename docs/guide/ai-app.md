@@ -71,7 +71,7 @@ Under **Use Life Is from your AI app** in Settings, the log lists what each conn
 - **Cut it off:** it stops working at once. The log keeps its name, so you can still see what it did.
 - **The household switch:** when the person in charge turns it off, every connection ends at once. Nobody's AI app can reach Life Is until it is turned on and people connect again.
 - **Not used for 90 days:** a connection ends by itself. Each connection shows the day it will end if it is not used again.
-- **Who sees what:** you see only your own connections and log. The person in charge cannot see anyone else's.
+- **Who sees what:** you see only your own connections and log.
 
 Each person may have up to 10 live connections.
 

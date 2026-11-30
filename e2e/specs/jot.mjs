@@ -52,7 +52,7 @@ await page.reload(); await wait(1000);
 // ---------- the page ----------
 await page.locator('[data-card="jot"]').getByRole('link', { name: /All your jottings/ }).click(); await wait(1000);
 say('the link opens the Jottings page', new URL(page.url()).pathname === '/jottings' && await page.getByRole('heading', { name: 'Jottings' }).isVisible());
-say('it says only you can see them, not even the person in charge', (await page.locator('[data-jottings-private]').innerText()).includes('not even the person in charge'));
+say('it says only you can see them, and makes no promise about the person in charge', /Only you can see these\./.test(await page.locator('[data-jottings-private]').innerText()) && !/person in charge/.test(await page.locator('[data-jottings-private]').innerText()));
 const rows = page.locator('li[data-jotting]:visible');
 say('they are listed newest first, each with its date', await rows.count() === 2 && (await rows.nth(0).innerText()).includes('the blue pen is in the car') && /\d{4}/.test(await rows.nth(0).innerText()));
 await page.getByLabel('Jot it down', { exact: true }).fill('buy a stamp');

@@ -200,6 +200,12 @@ docker compose up -d --build
 | --- | --- | --- | --- |
 | ![The front page](docs/site/img/demo-home.png) | ![Things](docs/site/img/demo-inventory.png) | ![Upkeep](docs/site/img/demo-upkeep.png) | ![Pets](docs/site/img/demo-pets.png) |
 
+## Questions and ideas
+
+Ask for help, share ideas or report a bug on Reddit at [r/lifeisliving](https://www.reddit.com/r/lifeisliving/).
+Please leave out private information, and check your screenshots before you post them. For a security problem,
+email hello@lifeis.living instead.
+
 ## For developers
 
 - **On the device, with no server** (in progress, for the phone apps): everything a signed-in person does is written as

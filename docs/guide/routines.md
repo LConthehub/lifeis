@@ -53,7 +53,7 @@ The **Measures** chip at the top of Routines is for numbers you want to watch ov
 
 Life Is suggests nothing and judges nothing here: no "good" or "bad", no arrows, no colors for up or down.
 
-Measures are only ever seen by you. There is no switch to share them, not even with the person in charge. They stay out of search, the front page, reminders, the assistant, voice keys and everyone else's download. They are in your own full download, and come back in with it.
+Measures are only ever seen by you. There is no switch to share them. They stay out of search, the front page, reminders, the assistant, voice keys and everyone else's download. They are in your own full download, and come back in with it.
 
 ## A cycle
 

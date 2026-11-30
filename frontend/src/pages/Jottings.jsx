@@ -86,7 +86,7 @@ export default function JottingsPage() {
   return (
     <div className="space-y-4">
       <h1 className="text-xl font-semibold text-life-800 dark:text-life-50">Jottings</h1>
-      <p className="text-sm text-gray-600 dark:text-life-100" data-jottings-private>Only you can see these. Nobody else can, not even the person in charge. They are in your own full download, and come back in with it.</p>
+      <p className="text-sm text-gray-600 dark:text-life-100" data-jottings-private>Only you can see these. They are in your own full download, and come back in with it.</p>
       <form onSubmit={add} className="flex flex-wrap gap-2">
         <input value={text} onChange={(e) => setText(e.target.value)} maxLength={500} placeholder="A thought, then Enter" aria-label="Jot it down" className={`${control} min-w-0 flex-1`} />
         <button type="submit" className={`${buttonClass} min-h-[44px]`}>Add</button>
