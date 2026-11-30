@@ -3,6 +3,7 @@ import { Link, useNavigate } from 'react-router-dom';
 import axios from 'axios';
 import { CopyWeek, Templates, copiedMessage, mondayOf } from '../components/WeekTools';
 import { MealPrep } from '../components/PrepSteps';
+import { RecipePicker } from '../components/ListPicker';
 import { MealWeekSheet } from '../print/FilledSheets';
 import { PrintMenu } from '../print/PrintFrame';
 import Modal, { Field, inputClass, buttonClass, quietButtonClass, cardClass, errorMessage, toDateInput, fromDateInput } from '../components/ui';
@@ -179,10 +180,7 @@ function AddMeal({ day, onDone }) {
         <Field label="Servings"><input type="number" min="0.5" step="0.5" value={form.servings} onChange={(e) => setForm({ ...form, servings: e.target.value })} placeholder="As written" className={inputClass} /></Field>
       </div>
       <Field label="A recipe">
-        <select value={form.recipe_id} onChange={(e) => setForm({ ...form, recipe_id: e.target.value })} className={inputClass}>
-          <option value="">No recipe</option>
-          {recipes.map((r) => <option key={r.id} value={r.id}>{r.title}</option>)}
-        </select>
+        <RecipePicker value={form.recipe_id} recipes={recipes} onChange={(id) => setForm({ ...form, recipe_id: id })} />
       </Field>
       {!form.recipe_id && <Field label="Or just say what it is"><input value={form.title} onChange={(e) => setForm({ ...form, title: e.target.value })} placeholder="Leftovers, eating out, takeout" className={inputClass} /></Field>}
       {error && <p className="text-sm text-red-600">{error}</p>}

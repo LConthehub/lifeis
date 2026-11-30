@@ -7,6 +7,7 @@ import PlacePicker from '../components/PlacePicker';
 import { shrink } from '../components/shrink';
 import Modal, { Field, inputClass, buttonClass, quietButtonClass, cardClass, errorMessage, toDateInput } from '../components/ui';
 import { ItemForm, goneText } from './Things';
+import { SafeForSection } from '../components/SafeFor';
 import { DueBadge } from './Upkeep';
 import Records from '../components/Records';
 import { ThingRecalls } from '../components/Recalls';
@@ -115,6 +116,9 @@ export default function Thing() {
   const lastUsed = history.filter((h) => h.what === 'used').map((h) => h.day).sort().pop() ?? null;
   const removePhoto = async () => { setItem((await axios.delete(`/api/things/items/${id}/photo`)).data); };
   const lent = lentOut(item, kinds);
+  // The details of its kind that have something in them and apply to it (the ones that do not apply come in `hidden_fields`).
+  const details = (kinds.find((k) => k.id === item.kind_id)?.fields ?? []).filter((f) => !item.hidden_fields?.includes(f.id) && item.values?.[f.id] !== undefined && item.values[f.id] !== null && item.values[f.id] !== '');
+  const detailText = (f) => { const v = item.values[f.id]; return f.type === 'yesno' ? (v ? 'Yes' : 'No') : `${v}${f.type === 'number' && f.unit ? ` ${f.unit}` : ''}`; };
   // It came back: the "Lent to" field is emptied, and the check of its pieces is offered.
   const cameBack = async () => {
     setError('');
@@ -175,6 +179,7 @@ export default function Thing() {
               <button type="button" onClick={takeBack} className="min-h-[44px] rounded-xl border border-honey-700 px-3 text-sm">I have it again</button>
             </div>
           )}
+          {item.safe_for_on && item.safe_for && <SafeForSection answers={item.safe_for} />}
           <Field label="Where it is">
             <PlacePicker value={item.place_id ?? ''} places={places} onPlaces={setPlaces} onChange={move} />
           </Field>
@@ -189,6 +194,13 @@ export default function Thing() {
             {[`Asset ${item.asset_no}`, item.insured && 'Insured', item.barcode && `Barcode ${item.barcode}`, item.code ? 'Has its Life Is sticker' : null].filter(Boolean).join(' · ')}
             {' '}<Link to={`/things/stickers?ids=${id}`} className="text-life-600 underline dark:text-life-200">{item.code ? 'Print its sticker again' : 'Print a sticker for it'}</Link>
           </p>
+          {details.length > 0 && (
+            <dl className="grid grid-cols-[auto_minmax(0,1fr)] gap-x-3 gap-y-1 text-sm" aria-label="Details" data-details-list>
+              {details.map((f) => (
+                <div key={f.id} className="contents"><dt className="text-xs font-medium text-gray-600 dark:text-life-200">{f.name}</dt><dd className="break-words text-gray-800 dark:text-life-50">{detailText(f)}</dd></div>
+              ))}
+            </dl>
+          )}
           {item.own_fields.length > 0 && (
             <dl className="grid grid-cols-[auto_minmax(0,1fr)] gap-x-3 gap-y-1 text-sm" aria-label="Your own fields">
               {item.own_fields.map((f) => (

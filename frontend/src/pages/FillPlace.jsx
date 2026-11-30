@@ -4,6 +4,7 @@ import Icon, { Mark, hasIcon } from '../components/Icon';
 import axios from 'axios';
 import Scanner from '../components/Scanner';
 import PlacePicker from '../components/PlacePicker';
+import { KindPicker } from '../components/ListPicker';
 import { shrink } from '../components/shrink';
 import { inputClass, buttonClass, quietButtonClass, cardClass, errorMessage } from '../components/ui';
 
@@ -165,7 +166,6 @@ export default function FillPlace() {
     const { data } = await axios.put('/api/lookups', { books: true, titles: true });
     setCan(data);
   };
-  const makeHousehold = async () => { await axios.post('/api/things/kinds', { name: 'Household', icon: '🏠' }); await loadKinds(); };
 
   if (!places || !kinds) return null;
   if (!place) return <p className="text-sm text-gray-500 dark:text-life-300">That place isn't here anymore. It may have been deleted. <Link to="/things/places" className="underline">All places</Link></p>;
@@ -189,13 +189,7 @@ export default function FillPlace() {
           <PlacePicker value={placeId} places={places} onPlaces={setPlaces} onChange={(id) => id && navigate(`/things/places/${id}/fill`, { replace: true })} />
         </label>
         <label className="block space-y-1 text-xs font-medium text-gray-600 dark:text-life-200">New things are
-          {kinds.length === 0 ? (
-            <button type="button" onClick={makeHousehold} className={`${quietButtonClass} block w-full`}>Make a "Household" kind</button>
-          ) : (
-            <select value={kindId} onChange={(e) => setKindId(e.target.value)} className={inputClass}>
-              {kinds.map((k) => <option key={k.id} value={k.id}>{k.icon ? `${k.icon} ` : ''}{k.name}</option>)}
-            </select>
-          )}
+          <KindPicker value={kindId} kinds={kinds} onChange={(k) => { setKinds((list) => (list.some((x) => x.id === k.id) ? list : [...list, k])); setKindId(k.id); }} />
         </label>
         <label className="block space-y-1 text-xs font-medium text-gray-600 dark:text-life-200">Books here are
           <select value={bookFormat} onChange={(e) => setBookFormat(e.target.value)} className={inputClass}>
@@ -211,7 +205,8 @@ export default function FillPlace() {
         </div>
       )}
 
-      {kinds.length > 0 && (
+      {!kind && <p className="text-sm text-gray-700 dark:text-life-100">Choose what new things are. Then scanning starts.</p>}
+      {kind && (
         <div className="grid gap-4 lg:grid-cols-2">
           <div className="space-y-3">
             <div className={cardClass}><Scanner key={round} onCode={take} label="Point the camera at a barcode or a sticker" /></div>

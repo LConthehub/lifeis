@@ -6,12 +6,12 @@ import Modal, { Field, HowThisWorks, inputClass, buttonClass, quietButtonClass, 
 import { ScanSticker } from './Places';
 import PlacePicker from '../components/PlacePicker';
 import { kindChoices } from '../projectKinds';
+import { KindPicker } from '../components/ListPicker';
+import { AnswerText, SafeForFields, readSafeQuestion, safeToSend, startSafe, useInMessage } from '../components/SafeFor';
 import { money } from '../components/Records';
 import HomeboxIn from '../components/HomeboxIn';
 import { BulkBar, PickBox, SelectButton, TagChips, TagFilter, TagPicker, saveTags, useSelecting } from '../components/tags';
-// The headings kinds sit under, in the order shown. Which heading a kind belongs to comes with the kind (its `group`).
-const KIND_GROUPS = ['Cooking', 'Crafts', 'Workshop', 'Garage', 'Garden', 'Outdoors', 'Hunting and shooting', 'Electronics', 'Music', 'Around the house', 'Clothes and linens'];
-
+// The headings kinds sit under come with each kind (its `group`), in the order of the shared list (GET /api/things/catalog).
 const OTHER = 'Other';
 
 const TYPES = [['text', 'Text'], ['number', 'A number'], ['choice', 'A choice from a list'], ['yesno', 'Yes or no'], ['date', 'A date'], ['link', 'A link']];
@@ -28,33 +28,6 @@ function shown(field, value) {
   if (field.type === 'yesno') return value ? field.name : `not ${field.name.toLowerCase()}`;
   if (field.type === 'number') return `${value}${field.unit ? ` ${field.unit}` : ''}`;
   return String(value);
-}
-
-/** The ready-made sets, each with a button to add it. Shown big when there's nothing yet, small after. */
-function Starters({ onAdded }) {
-  const [starters, setStarters] = useState([]);
-  const load = useCallback(() => { axios.get('/api/things/starters').then(({ data }) => setStarters(data)).catch(() => {}); }, []);
-  useEffect(() => { load(); }, [load]);
-  const add = async (slug) => { await axios.post('/api/things/starters', { slug }).catch(() => {}); load(); onAdded(); };
-  return (
-    <div className="grid gap-3 sm:grid-cols-2">
-      {starters.map((s) => {
-        const all = s.kinds.every((k) => k.have);
-        return (
-          <section key={s.slug} className={cardClass}>
-            <div className="flex items-start gap-2">
-              <div className="flex-1">
-                <h3 className="font-semibold text-life-800 dark:text-life-50">{s.name}</h3>
-                <p className="text-sm text-gray-600 dark:text-life-200">{s.about}</p>
-              </div>
-              <button type="button" disabled={all} onClick={() => add(s.slug)} className={quietButtonClass}>{all ? 'Added' : 'Add'}</button>
-            </div>
-            <p className="mt-2 text-xs text-gray-500 dark:text-life-300">{s.kinds.map((k) => `${k.icon} ${k.name}`).join('  ·  ')}</p>
-          </section>
-        );
-      })}
-    </div>
-  );
 }
 
 /** Guns and ammunition other people chose to share with this person: to look at, never to change. */
@@ -79,6 +52,7 @@ export default function Things() {
   const [kinds, setKinds] = useState(null);
   const [places, setPlaces] = useState([]);
   const [items, setItems] = useState([]);
+  const [order, setOrder] = useState([]);   // the group headings, in the order of the shared list
   const [group, setGroup] = useState(null);
   const [kind, setKind] = useState(null);
   const [q, setQ] = useState('');
@@ -93,6 +67,7 @@ export default function Things() {
   const load = useCallback(() => {
     axios.get('/api/things/shared').then(({ data }) => setShared(data)).catch(() => setShared([]));
     axios.get('/api/things/kinds').then(({ data }) => setKinds(data)).catch(() => setKinds([]));
+    axios.get('/api/things/catalog').then(({ data }) => setOrder(data.groups.map((g) => g.name))).catch(() => {});
     axios.get('/api/things/places').then(({ data }) => setPlaces(data)).catch(() => {});
     axios.get('/api/things/collection').then(({ data }) => setCollection(data)).catch(() => {});
     axios.get('/api/things/items', { params: { tag: tag || undefined, gone: showGone ? 1 : undefined, guarded: 1 } }).then(({ data }) => setItems(data)).catch(() => setItems([]));
@@ -100,30 +75,39 @@ export default function Things() {
   useEffect(() => { load(); }, [load]);
   if (!kinds) return null;
 
-  if (kinds.length === 0) {
+  // Nothing kept yet: the first step, and why. The add button opens the form with the kind picker.
+  if (kinds.every((k) => k.items === 0) && items.length === 0) {
     return (
       <div className="space-y-4">
-        <h1 className="text-xl font-semibold text-life-800 dark:text-life-50">Things</h1>
+        <div className="flex flex-wrap items-center gap-2">
+          <h1 className="mr-auto text-xl font-semibold text-life-800 dark:text-life-50">Things</h1>
+          <Link to="/things/kinds" className="px-1 py-2 text-sm text-life-600 underline dark:text-life-200">Manage kinds</Link>
+          <button type="button" onClick={() => setEditing({ kind_id: null })} className={buttonClass}>+ Add</button>
+        </div>
         <SharedWithYou shared={shared} />
         <div className={cardClass}>
-          <p className="text-sm text-gray-700 dark:text-life-100">Keep track of anything: fabric, yarn, tools, seeds, board games. First say what kinds of things you keep.
-            Start from a ready-made set and change it to suit you, or <Link to="/things/kinds" className="underline">make your own kind</Link> from nothing.</p>
+          <p className="text-sm text-gray-700 dark:text-life-100">Add the first thing you keep. Then you can find it, and say where it is.</p>
         </div>
-        <Starters onAdded={load} />
         <div><HomeboxIn onDone={load} /></div>
+        {editing && (
+          <Modal title="Add a thing" onClose={() => setEditing(null)}>
+            <ItemForm item={editing} kinds={kinds} places={places} onPlaces={setPlaces} onDone={(saved) => { setEditing(null); load(); if (saved?.guard === 'firearm') navigate(`/things/${saved.id}`); }} />
+          </Modal>
+        )}
       </div>
     );
   }
 
   // Kinds are filed under a few plain headings, worked out here from their names (the database doesn't keep which set a kind came from).
   const groupOf = (k) => k.group ?? OTHER;
-  const groupNames = [...KIND_GROUPS, OTHER].filter((g) => kinds.some((k) => groupOf(k) === g));
+  const groupNames = [...order, OTHER].filter((g) => kinds.some((k) => groupOf(k) === g));
   const grouped = groupNames.length > 1;
   const chosenGroup = grouped && groupNames.includes(group) ? group : null;
   const inGroup = kinds.filter((k) => chosenGroup === null || groupOf(k) === chosenGroup);
   const chosenKind = kind !== null && inGroup.some((k) => k.id === kind) ? kind : null;
   const pickGroup = (g) => { setGroup(g); setKind(null); };
 
+  const safeAsk = readSafeQuestion(q);
   const word = q.trim().toLowerCase();
   const matches = (item) => !word || [item.name, item.note, item.place, item.asset_no, ...Object.values(item.values), ...(item.own_fields || []).flatMap((f) => [f.name, f.value])].some((v) => String(v ?? '').toLowerCase().includes(word));
   const shownItems = items.filter((i) => (chosenKind === null || i.kind_id === chosenKind) && inGroup.some((k) => k.id === i.kind_id) && matches(i));
@@ -131,11 +115,13 @@ export default function Things() {
   const copyRows = collection.copies.filter((c) => !word || [c.title, c.format, c.place, c.type].some((v) => String(v ?? '').toLowerCase().includes(word)));
   const copiesOn = showCollection ? collection.total.copies : 0;
   const copiesShown = showCollection && chosenKind === null && chosenGroup === null ? copyRows : [];
+  // "microwave safe" finds only what was answered Yes; "not microwave safe" only what was answered No. Not sure is never either.
+  const safeFound = safeAsk ? items.filter((i) => !i.gone && !i.guard && i.safe_for_on && i.safe_for?.some((a) => a.use === safeAsk.use && a.answer === safeAsk.answer)) : [];
   const low = items.filter((i) => i.low && !i.gone).map((i) => i.name);
   const chip = (on) => `min-h-[44px] rounded-full px-4 py-2 text-sm ${on ? 'bg-life-600 text-white' : 'bg-card text-life-700 ring-1 ring-life-100 hover:bg-life-50 dark:bg-life-800 dark:text-life-100 dark:ring-life-700'}`;
   const kindChips = (list, label, all) => (
     <div className="flex flex-wrap gap-1.5" role="group" aria-label={label}>
-      {[{ id: null, name: all, items: list.reduce((n, k) => n + k.items, 0) + (list === kinds ? copiesOn : 0) }, ...list].map((k) => (
+      {[{ id: null, name: all, items: list.reduce((n, k) => n + k.items, 0) + (list === kinds ? copiesOn : 0) }, ...list.filter((k) => k.items > 0 || !k.ready || k.id === chosenKind)].map((k) => (
         <button key={k.id ?? 'all'} type="button" onClick={() => setKind(k.id)} aria-pressed={chosenKind === k.id} className={chip(chosenKind === k.id)}>
           {k.icon ? `${k.icon} ` : ''}{k.name} <span className="opacity-80">{k.items}</span>
         </button>
@@ -154,7 +140,7 @@ export default function Things() {
             {k.guard && <p className="mb-1 text-xs text-gray-500 dark:text-life-300" data-private>Private to you. Only people you pick can see these.</p>}
             <ul className="divide-y divide-life-50 dark:divide-life-700">
               {here.map((item) => {
-                const details = k.fields.map((f) => shown(f, item.values[f.id])).filter(Boolean).slice(0, 4);
+                const details = k.fields.filter((f) => !item.hidden_fields?.includes(f.id)).map((f) => shown(f, item.values[f.id])).filter(Boolean).slice(0, 4);
                 return (
                   <li key={item.id} className="flex items-start">
                     <PickBox sel={sel} id={item.id} name={item.name} />
@@ -196,7 +182,7 @@ export default function Things() {
         {kinds.some((k) => k.guard === 'firearm') && <Link to="/things/guns/print" className={quietButtonClass}><Icon of="paper" /> List of guns</Link>}
         <HomeboxIn onDone={load} />
         <Link to="/things/kinds" className="px-1 py-2 text-sm text-life-600 underline dark:text-life-200">Manage kinds</Link>
-        <button type="button" onClick={() => setEditing({ kind_id: chosenKind ?? inGroup[0].id })} className={buttonClass}>+ Add</button>
+        <button type="button" onClick={() => setEditing({ kind_id: chosenKind })} className={buttonClass}>+ Add</button>
       </div>
       <SharedWithYou shared={shared} />
       {low.length > 0 && <p className="rounded-lg bg-honey-100 px-3 py-2 text-sm text-honey-700">Running low: {low.join(', ')}.</p>}
@@ -221,7 +207,7 @@ export default function Things() {
           <button type="button" onClick={() => setShowCollection((on) => !on)} aria-pressed={showCollection} className={chip(showCollection)}>Collection <span className="opacity-80">{collection.total.copies}</span></button>
         )}
         <Link to="/things/licenses" className={`${chip(false)} flex items-center`}>Licenses</Link>
-        {items.length > 6 && <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Find something" aria-label="Find a thing" className={`${inputClass} max-w-sm`} />}
+        {(items.length > 6 || items.some((i) => i.safe_for_on) || q !== '') && <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Find something" aria-label="Find a thing" className={`${inputClass} max-w-sm`} />}
         <TagFilter value={tag} onChange={setTag} />
         {items.length > 0 && <SelectButton sel={sel} />}
       </div>
@@ -231,7 +217,29 @@ export default function Things() {
           {items.filter((i) => !i.gone).length + collection.total.copies} things in all, {collection.total.copies} of them from your Collection, worth {money(collection.total.worth_cents)}.
         </p>
       )}
-      {shownItems.length === 0 && copiesShown.length === 0 ? (
+      {safeAsk ? (
+        <section className={cardClass} aria-label="Safe for" data-safe-found>
+          <h2 className="mb-1 font-semibold text-life-800 dark:text-life-50">{safeFound.length} marked {safeAsk.answer === 'no' ? 'not ' : ''}{safeAsk.use} safe</h2>
+          {safeFound.length === 0 ? (
+            <div className="space-y-1 text-sm text-gray-700 dark:text-life-100">
+              <p>Nothing is marked {safeAsk.answer === 'no' ? 'not ' : ''}{safeAsk.use} safe.</p>
+              <p className="text-xs text-gray-600 dark:text-life-200">Things marked Not sure aren't shown.</p>
+            </div>
+          ) : (
+            <ul className="divide-y divide-life-50 dark:divide-life-700">
+              {safeFound.map((i) => {
+                const said = i.safe_for.find((a) => a.use === safeAsk.use);
+                return (
+                  <li key={i.id}><Link to={`/things/${i.id}`} className="block min-h-[44px] py-2 text-sm text-gray-800 hover:underline dark:text-life-50">
+                    <span className="block">{i.name}</span>
+                    <span className="block"><AnswerText a={said} /></span>
+                  </Link></li>
+                );
+              })}
+            </ul>
+          )}
+        </section>
+      ) : shownItems.length === 0 && copiesShown.length === 0 ? (
         <div className={`${cardClass} text-center text-sm text-gray-500 dark:text-life-200`}>{showGone && items.length === 0 ? 'Nothing is marked as gone. Open a thing and choose "No longer have it" when you sell it, give it away, throw it out, or it is stolen.'
           : items.length === 0 && !tag ? 'Nothing here yet. Add the first thing you keep.' : 'Nothing matches.'}</div>
       ) : grouped ? (
@@ -297,9 +305,26 @@ function ValueInput({ field, value, onChange }) {
   return <input type={field.type === 'link' ? 'url' : 'text'} value={value ?? ''} onChange={(e) => onChange(e.target.value)} placeholder={field.type === 'link' ? 'https://' : ''} className={inputClass} />;
 }
 
+/** The details that do not apply to a thing right now (the same rule as core's hiddenFieldsOf). A condition that can't be worked out hides nothing. */
+const keyOf = (name) => String(name).normalize('NFKC').trim().replace(/\s+/g, ' ').toLowerCase();
+function hiddenIds(fields, values) {
+  const hidden = new Set();
+  for (const field of fields) {
+    const need = field.shown_for;
+    if (!need) continue;
+    const other = fields.find((f) => f.id !== field.id && keyOf(f.name) === keyOf(need.field));
+    if (!other || other.type !== 'choice') continue;
+    const wanted = need.is.map(keyOf);
+    if (!other.choices.some((c) => wanted.includes(keyOf(c)))) continue;
+    const have = values[other.id];
+    if (typeof have !== 'string' || !wanted.includes(keyOf(have))) hidden.add(field.id);
+  }
+  return hidden;
+}
+
 export function ItemForm({ item, kinds, places, onPlaces, onDone }) {
   const [form, setForm] = useState({
-    kind_id: item.kind_id, name: item.name || '', quantity: item.quantity ?? '', unit: item.unit || '', place_id: item.place_id ?? '',
+    kind_id: item.kind_id ?? '', name: item.name || '', quantity: item.quantity ?? '', unit: item.unit || '', place_id: item.place_id ?? '',
     low_at: item.low_at ?? '', note: item.note || '', values: { ...(item.values || {}) },
     activities: (item.activities || []).join(', '), barcode: item.barcode || '',
     insured: Boolean(item.insured), own: (item.own_fields || []).map((f) => ({ ...f })),
@@ -308,11 +333,39 @@ export function ItemForm({ item, kinds, places, onPlaces, onDone }) {
   });
   const [tags, setTags] = useState(item.tag_list || []);
   const [error, setError] = useState('');
-  const kind = kinds.find((k) => k.id === Number(form.kind_id)) || kinds[0];
+  // The kinds this form knows: the person's, and any made just now from the picker.
+  const [madeNow, setMadeNow] = useState([]);
+  const all = [...kinds, ...madeNow.filter((m) => !kinds.some((k) => k.id === m.id))];
+  const kind = all.find((k) => k.id === Number(form.kind_id)) || null;
+  // "Safe for": what the thing came with, and which uses were changed here. Only those are sent.
+  const [safe, setSafe] = useState(() => startSafe(item));
+  const [changed, setChanged] = useState([]);
+  const hidden = kind ? hiddenIds(kind.fields, form.values) : new Set();
   const set = (k) => (e) => setForm({ ...form, [k]: e.target.value });
+  const pickKind = (picked) => {
+    setMadeNow((list) => (list.some((k) => k.id === picked.id) ? list : [...list, picked]));
+    if (picked.id !== Number(form.kind_id)) {
+      // Another kind has other details: what was typed for the first kind does not carry over (as before).
+      setForm((f) => ({ ...f, kind_id: picked.id, values: {} }));
+      setSafe(startSafe(null));
+      setChanged([]);
+    }
+  };
+  const setUse = (use, patch) => {
+    setChanged((list) => (list.includes(use) ? list : [...list, use]));
+    setSafe((all_) => {
+      let next = { ...all_[use], ...patch };
+      if (patch.answer === 'unsure') next = { answer: 'unsure', temp: '', stoves: [], note: '' };
+      else if (patch.answer === 'no') next = { ...next, temp: '', stoves: [] };
+      return { ...all_, [use]: next };
+    });
+  };
+  const askedAbout = kind?.safe_for && error ? useInMessage(error, safe, changed) : null;
   const submit = async (e) => {
     e.preventDefault();
+    if (!kind) { setError('Choose a kind of thing first.'); return; }
     const values = {};
+    // Every detail with a value is sent, hidden ones too: a detail that does not apply right now is kept, never erased.
     for (const f of kind.fields) {
       const v = form.values[f.id];
       if (v !== undefined && v !== '' && v !== null) values[f.id] = f.type === 'number' ? Number(v) : v;
@@ -321,6 +374,7 @@ export function ItemForm({ item, kinds, places, onPlaces, onDone }) {
       place_id: form.place_id === '' ? null : Number(form.place_id), low_at: form.low_at === '' ? null : Number(form.low_at), note: form.note || null, values,
       activities: commaList(form.activities), barcode: form.barcode || null,
       insured: form.insured, own_fields: form.own.filter((f) => f.name.trim() || f.value.trim()) };
+    if (kind.safe_for && changed.length > 0) body.safe_for = safeToSend(safe, changed);
     if (kind.guard === 'firearm') {
       const price = form.price.trim() === '' ? null : Math.round(Number(form.price.replace(/[^0-9.]/g, '')) * 100);
       if (Number.isNaN(price)) { setError('The price is a number, like 649.00'); return; }
@@ -343,18 +397,14 @@ export function ItemForm({ item, kinds, places, onPlaces, onDone }) {
   };
   return (
     <form onSubmit={submit} className="space-y-3">
-      {!item.id && kinds.length > 1 && (
-        <Field label="Kind of thing">
-          <select value={form.kind_id} onChange={(e) => setForm({ ...form, kind_id: Number(e.target.value), values: {} })} className={inputClass}>
-            {kinds.map((k) => <option key={k.id} value={k.id}>{k.icon ? `${k.icon} ` : ''}{k.name}</option>)}
-          </select>
-        </Field>
+      {!item.id && (
+        <Field label="Kind of thing"><KindPicker value={form.kind_id} kinds={all} onChange={pickKind} /></Field>
       )}
       <Field label="What *"><input required autoFocus={!item.id} value={form.name} onChange={set('name')} placeholder="e.g. Blue linen" className={inputClass} /></Field>
       {!item.id && <p className="-mt-1 text-xs text-gray-500 dark:text-life-300">Only the name is needed. Add details later.</p>}
       <div className="grid grid-cols-2 gap-3">
         <Field label="How much (empty: some)"><input type="number" min="0" step="any" value={form.quantity} onChange={set('quantity')} className={inputClass} /></Field>
-        <Field label="Unit"><input list="thing-units" value={form.unit} onChange={set('unit')} placeholder={kind.unit || 'yd, m, skein, box…'} className={inputClass} /></Field>
+        <Field label="Unit"><input list="thing-units" value={form.unit} onChange={set('unit')} placeholder={kind?.unit || 'yd, m, skein, box…'} className={inputClass} /></Field>
       </div>
       <datalist id="thing-units">{['yd', 'm', 'cm', 'in', 'ft', 'g', 'kg', 'oz', 'lb', 'ml', 'l', 'skein', 'spool', 'packet', 'box', 'piece'].map((u) => <option key={u} value={u} />)}</datalist>
       <div className="grid grid-cols-2 gap-3">
@@ -363,16 +413,17 @@ export function ItemForm({ item, kinds, places, onPlaces, onDone }) {
         </Field>
         <Field label="Running low at"><input type="number" min="0" step="any" value={form.low_at} onChange={set('low_at')} className={inputClass} /></Field>
       </div>
-      {kind.fields.length > 0 && (
-        <div className="grid grid-cols-2 gap-3 border-t border-life-100 pt-3 dark:border-life-700">
-          {kind.fields.map((f) => (
+      {kind && kind.fields.some((f) => !hidden.has(f.id)) && (
+        <div className="grid grid-cols-2 gap-3 border-t border-life-100 pt-3 dark:border-life-700" data-kind-fields>
+          {kind.fields.filter((f) => !hidden.has(f.id)).map((f) => (
             <Field key={f.id} label={`${f.name}${f.unit ? ` (${f.unit})` : ''}`}>
               <ValueInput field={f} value={form.values[f.id]} onChange={(v) => setForm({ ...form, values: { ...form.values, [f.id]: v } })} />
             </Field>
           ))}
         </div>
       )}
-      {kind.guard === 'firearm' && (
+      {kind?.safe_for && <SafeForFields safe={safe} setUse={setUse} errorFor={(use) => (askedAbout === use ? error : null)} />}
+      {kind?.guard === 'firearm' && (
         <fieldset className="grid grid-cols-2 gap-3 border-t border-life-100 pt-3 dark:border-life-700" data-gun-records>
           <legend className="text-xs font-medium text-gray-600 dark:text-life-200">The gun's records (private to you)</legend>
           <Field label="Model"><input value={form.model} onChange={set('model')} className={inputClass} /></Field>
@@ -383,7 +434,7 @@ export function ItemForm({ item, kinds, places, onPlaces, onDone }) {
         </fieldset>
       )}
       <div className="grid grid-cols-2 gap-3">
-        <Field label="What it's for (with commas between)"><input value={form.activities} onChange={set('activities')} placeholder={!item.id && kind.activity ? `${kind.activity}, from its kind` : 'Sewing, Camping'} className={inputClass} /></Field>
+        <Field label="What it's for (with commas between)"><input value={form.activities} onChange={set('activities')} placeholder={!item.id && kind?.activity ? `${kind.activity}, from its kind` : 'Sewing, Camping'} className={inputClass} /></Field>
         <Field label="Barcode on it or its box"><input inputMode="numeric" value={form.barcode} onChange={set('barcode')} className={inputClass} /></Field>
       </div>
       <Field label="Notes"><textarea rows={2} value={form.note} onChange={set('note')} className={inputClass} /></Field>
@@ -403,7 +454,7 @@ export function ItemForm({ item, kinds, places, onPlaces, onDone }) {
       </fieldset>
       <TagPicker value={tags} onChange={setTags} />
       {item.set_aside > 0 && <p className="text-xs text-life-600 dark:text-life-200">{item.set_aside} {item.unit || ''} is set aside for projects, leaving {item.free} free.</p>}
-      {error && <p className="text-sm text-red-600">{error}</p>}
+      {error && !askedAbout && <p className="text-sm text-red-600" role="alert">{error}</p>}
       <div className="flex items-center justify-between">
         {item.id ? <button type="button" onClick={remove} className="text-sm text-red-600 hover:underline">Remove</button>
           : <Link to="/things/kinds" className="text-xs text-life-600 underline dark:text-life-200">Change this kind's fields</Link>}
@@ -446,14 +497,14 @@ export function KindsPage() {
           <section key={k.id} className={cardClass}>
             <div className="flex items-center gap-2">
               <h2 className="flex-1 font-semibold text-life-800 dark:text-life-50">{k.icon ? `${k.icon} ` : ''}{k.name}
-                <span className="ml-2 text-xs font-normal text-gray-500 dark:text-life-300">{k.items} {k.items === 1 ? 'thing' : 'things'}{k.unit ? ` · counted in ${k.unit}` : ''}{k.activity ? ` · for ${k.activity}` : ''}</span></h2>
+                <span className="ml-2 text-xs font-normal text-gray-500 dark:text-life-300">{k.items} {k.items === 1 ? 'thing' : 'things'}{k.unit ? ` · counted in ${k.unit}` : ''}{k.activity ? ` · for ${k.activity}` : ''}{k.safe_for ? ' · says what it is safe for' : ''}</span></h2>
               <button type="button" onClick={() => setModal({ kind: k })} className="text-xs text-life-600 hover:underline dark:text-life-200">Edit</button>
               {k.items === 0 && <button type="button" onClick={() => removeKind(k)} className="text-xs text-gray-400 hover:text-red-600">Remove</button>}
             </div>
             <ul className="mt-2 divide-y divide-life-50 dark:divide-life-700">
               {k.fields.map((f) => (
                 <li key={f.id} className="flex items-center gap-2 py-1.5 text-sm">
-                  <button type="button" onClick={() => setModal({ field: f })} className="flex-1 text-left text-gray-800 hover:underline dark:text-life-50">{f.name}</button>
+                  <button type="button" onClick={() => setModal({ field: f })} className="flex-1 text-left text-gray-800 hover:underline dark:text-life-50">{f.name}{f.shown_for && <span className="block text-xs text-gray-600 dark:text-life-200">Shows only when {f.shown_for.field} is {f.shown_for.is.join(' or ')}</span>}</button>
                   <span className="text-xs text-gray-500 dark:text-life-300">{f.type === 'choice' ? f.choices.join(', ') : typeName(f.type)}{f.unit ? ` (${f.unit})` : ''}</span>
                   <button type="button" onClick={() => removeField(f)} className="text-xs text-gray-400 hover:text-red-600" aria-label={`Remove the field ${f.name}`}>✕</button>
                 </li>
@@ -463,8 +514,6 @@ export function KindsPage() {
           </section>
         ))}
       </div>
-      <h2 className="pt-2 font-semibold text-life-800 dark:text-life-50">Ready-made sets</h2>
-      <Starters onAdded={load} />
       {modal?.kind && <Modal title={modal.kind.id ? modal.kind.name : 'A new kind of thing'} onClose={() => setModal(null)}><KindForm kind={modal.kind} onDone={done} onKinds={setKinds} /></Modal>}
       {modal?.field && <Modal title={modal.field.id ? modal.field.name : 'A new field'} onClose={() => setModal(null)}><FieldForm field={modal.field} onDone={done} /></Modal>}
     </div>
@@ -472,7 +521,7 @@ export function KindsPage() {
 }
 
 function KindForm({ kind, onDone, onKinds }) {
-  const [form, setForm] = useState({ name: kind.name || '', icon: kind.icon || '', unit: kind.unit || '', activity: kind.activity || '' });
+  const [form, setForm] = useState({ name: kind.name || '', icon: kind.icon || '', unit: kind.unit || '', activity: kind.activity || '', safe_for: Boolean(kind.safe_for) });
   const [error, setError] = useState('');
   const [mine, setMine] = useState([]);        // the activities already in use
   const [lacking, setLacking] = useState(0);   // how many of this kind's things don't have the kind's activity yet
@@ -498,7 +547,7 @@ function KindForm({ kind, onDone, onKinds }) {
   };
   const submit = async (e) => {
     e.preventDefault();
-    const body = { name: form.name, icon: form.icon || null, unit: form.unit || null, activity: form.activity.trim() || null };
+    const body = { name: form.name, icon: form.icon || null, unit: form.unit || null, activity: form.activity.trim() || null, safe_for: form.safe_for };
     try { onDone((kind.id ? await axios.put(`/api/things/kinds/${kind.id}`, body) : await axios.post('/api/things/kinds', body)).data); } catch (err) { setError(errorMessage(err, "Couldn't save")); }
   };
   return (
@@ -511,6 +560,10 @@ function KindForm({ kind, onDone, onKinds }) {
       <Field label="What its things are usually for"><input list="kind-activities" value={form.activity} onChange={set('activity')} placeholder="Sewing, Woodworking, Home repair… or nothing" className={inputClass} /></Field>
       <datalist id="kind-activities">{kindChoices(mine).map((a) => <option key={a} value={a} />)}</datalist>
       <p className="text-xs text-gray-500 dark:text-life-300">A new thing of this kind starts out for it, so it shows up as gear on a project of that kind.</p>
+      <label className="flex min-h-[44px] cursor-pointer items-start gap-2 text-sm text-gray-800 dark:text-life-50">
+        <input type="checkbox" checked={form.safe_for} onChange={(e) => setForm({ ...form, safe_for: e.target.checked })} className="mt-0.5 h-5 w-5 flex-none accent-life-600" />
+        <span>Say what it's safe for<span className="block text-xs text-gray-600 dark:text-life-200">Adds oven, microwave and the rest to each thing of this kind.</span></span>
+      </label>
       {kind.id && kind.activity && lacking > 0 && (
         <button type="button" onClick={addToThings} className={`${quietButtonClass} min-h-[44px]`}>Add this to the {lacking} {lacking === 1 ? 'thing' : 'things'} of this kind that {lacking === 1 ? "doesn't" : "don't"} have it</button>
       )}
