@@ -3,12 +3,13 @@ import { Link } from 'react-router-dom';
 import axios from 'axios';
 import { buttonClass, cardClass } from '../components/ui';
 import PrintFrame, { PrintStyleChoice } from '../print/PrintFrame';
-import { LOCK_RULE, dayText, momentText } from './IncidentLog';
+import { dayText, momentText } from './IncidentLog';
 
 /**
  * The whole incident log as one record on letter paper, oldest first, each entry with when it was written and each thing
  * added to it with when that was written. It is made here on this person's own Life Is and goes nowhere unless they send it.
  */
+const LOCK_RULE = 'An entry can be changed or taken away for 24 hours after you write it. After that it can only be added to. Nothing you add can be changed. That keeps the record sound if you need it later.';
 const PRINT_RULES = `
 @media print {
   @page { size: letter; margin: 0.6in; }

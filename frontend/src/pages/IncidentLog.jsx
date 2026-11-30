@@ -2,13 +2,15 @@ import { useCallback, useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import axios from 'axios';
 import SubChips, { ROUTINE_CHIPS } from '../components/SubChips';
-import Modal, { Field, inputClass, buttonClass, quietButtonClass, cardClass, errorMessage } from '../components/ui';
+import Modal, { Field, inputClass, buttonClass, quietButtonClass, cardClass, errorMessage, HowThisWorks } from '../components/ui';
+import { onDevice } from '../where';
 
 /**
  * The incident log: dated entries only this person can see, for something like a break-in, a dispute or a problem with a
  * landlord. When it happened, what happened, who was there, and what was kept (a note of photos, messages or papers, in
  * words). An entry can be changed or taken away for 24 hours after it is written, and after that only added to, so the
- * record holds up later. The page says so. Only this person ever sees it, not even the person in charge.
+ * record holds up later. The page says so. In the app only this person sees it. On a Life Is someone hosts, whoever runs it has the
+ * database, its key and perhaps a backup's passphrase, so the page warns of that. With the data on the phone there is nobody else.
  */
 
 const control = `${inputClass} min-h-[44px]`;
@@ -19,7 +21,16 @@ export const dayText = (day) => {
 };
 /** A moment kept as a UTC stamp, said in the person's own time. */
 export const momentText = (stamp) => new Date(stamp).toLocaleString(undefined, { month: 'short', day: 'numeric', year: 'numeric', hour: 'numeric', minute: '2-digit' });
-export const LOCK_RULE = 'An entry can be changed or taken away for 24 hours after you write it. After that it can only be added to. Nothing you add can be changed. That keeps the record sound if you need it later.';
+
+/** The 24 hour rule (core/src/incidents.ts). Always on the page and in the form, never behind a tap. */
+function LockRule({ className }) {
+  return (
+    <div className={className} data-lock-rule>
+      <p>You can change or delete an entry for 24 hours after you write it.</p>
+      <p>After that, it can only be added to. What you add can't be changed.</p>
+    </div>
+  );
+}
 
 function EntryForm({ entry, onDone, onGone }) {
   const [on, setOn] = useState(entry?.happened_on ?? today());
@@ -33,14 +44,14 @@ function EntryForm({ entry, onDone, onGone }) {
     e.preventDefault();
     setError('');
     const body = { happened_on: on, happened_time: time.trim() || null, what, who: who.trim() || null, kept: kept.trim() || null };
-    try { onDone(entry ? (await axios.put(`/api/incidents/${entry.id}`, body)).data : (await axios.post('/api/incidents', body)).data); } catch (err) { setError(errorMessage(err, "Couldn't save")); }
+    try { onDone(entry ? (await axios.put(`/api/incidents/${entry.id}`, body)).data : (await axios.post('/api/incidents', body)).data); } catch (err) { setError(errorMessage(err, "That didn't save. Try again.")); }
   };
   const remove = async () => {
-    try { await axios.delete(`/api/incidents/${entry.id}`); onGone(); } catch (err) { setError(errorMessage(err, "Couldn't remove it")); }
+    try { await axios.delete(`/api/incidents/${entry.id}`); onGone(); } catch (err) { setError(errorMessage(err, "Couldn't delete it. Try again.")); }
   };
   return (
     <form onSubmit={save} className="space-y-4">
-      <p className="rounded-xl bg-life-50 p-3 text-sm text-gray-700 dark:bg-life-900 dark:text-life-100" data-lock-rule>{LOCK_RULE}</p>
+      <LockRule className="rounded-xl bg-life-50 p-3 text-sm text-gray-700 dark:bg-life-900 dark:text-life-100" />
       <div className="flex flex-wrap gap-3">
         <Field label="Day it happened"><input type="date" max={today()} value={on} onChange={(e) => setOn(e.target.value)} aria-label="Day it happened" className={`${control} !w-auto`} /></Field>
         <Field label="Time (if you know)"><input value={time} maxLength={40} onChange={(e) => setTime(e.target.value)} placeholder="about 9 pm" aria-label="Time" className={`${control} !w-40`} /></Field>
@@ -65,17 +76,17 @@ function AddTo({ entry, onChanged }) {
   const add = async (e) => {
     e.preventDefault();
     setError('');
-    try { onChanged((await axios.post(`/api/incidents/${entry.id}/additions`, { words })).data); setWords(''); setOpen(false); } catch (err) { setError(errorMessage(err, "Couldn't add that")); }
+    try { onChanged((await axios.post(`/api/incidents/${entry.id}/additions`, { words })).data); setWords(''); setOpen(false); } catch (err) { setError(errorMessage(err, "That didn't save. Try again.")); }
   };
   if (!open) return <button type="button" onClick={() => setOpen(true)} className={`${quietButtonClass} min-h-[44px]`} aria-label={`Add to the entry of ${dayText(entry.happened_on)}`}>Add to this entry</button>;
   return (
     <form onSubmit={add} className="w-full space-y-2">
-      <label className="block text-xs text-gray-600 dark:text-life-200">What to add. It is kept as you write it, with the time, and cannot be changed after.
+      <label className="block text-xs text-gray-600 dark:text-life-200">What to add. It's saved with the date and time, and can't be changed.
         <textarea value={words} onChange={(e) => setWords(e.target.value)} rows={3} aria-label={`What to add to the entry of ${dayText(entry.happened_on)}`} className={`${inputClass} mt-0.5 min-h-[44px]`} />
       </label>
       {error && <p className="text-sm text-red-600" role="alert">{error}</p>}
       <div className="flex flex-wrap gap-2">
-        <button type="submit" className={`${buttonClass} min-h-[44px]`}>Keep this addition</button>
+        <button type="submit" className={`${buttonClass} min-h-[44px]`}>Save this addition</button>
         <button type="button" onClick={() => { setOpen(false); setWords(''); }} className={`${quietButtonClass} min-h-[44px]`}>Cancel</button>
       </div>
     </form>
@@ -98,10 +109,27 @@ export default function IncidentLogPage() {
         <h1 className="mr-auto text-xl font-semibold text-life-800 dark:text-life-50">Incident log</h1>
         <button type="button" onClick={() => setModal({ entry: null })} className={`${buttonClass} min-h-[44px]`}>+ New entry</button>
       </div>
-      <p className="text-sm text-gray-600 dark:text-life-100" data-private>Only you can see this. Nobody else can, not even the person in charge. It is in your own full download, and comes back in with it. Life Is keeps what you write and gives no advice.</p>
-      <p className={`${cardClass} text-sm text-gray-800 dark:text-life-50`} data-lock-rule>{LOCK_RULE}</p>
+      <div className="space-y-1 text-sm text-gray-600 dark:text-life-100" data-private>
+        {onDevice() ? <p>Only visible to you.</p> : (
+          <>
+            <p>Only visible to you in the app.</p>
+            <p>Whoever runs this Life Is may be able to read it from its files or backups.</p>
+          </>
+        )}
+        <p>Life Is doesn't give advice.</p>
+      </div>
+      <LockRule className={`${cardClass} text-sm text-gray-800 dark:text-life-50`} />
       {list.length > 0 && <Link to="/incident-log/print" className={`${quietButtonClass} inline-flex min-h-[44px] items-center`}>Print the whole log</Link>}
-      {list.length === 0 && <p className={`${cardClass} text-sm text-gray-600 dark:text-life-100`}>No entries yet. Write one when something happens: when, what happened, who was there, and what you kept.</p>}
+      {list.length === 0 && (
+        <div className={`${cardClass} space-y-2 text-sm text-gray-600 dark:text-life-100`}>
+          <p>Add an entry when something happens, so you have a record of it.</p>
+          <HowThisWorks>
+            <p>Write down when it happened, what happened, who was there and what you kept, like photos or messages. Only your words are saved here, so keep the photos and papers somewhere safe.</p>
+            <p>The 24-hour limit helps your record stay the way you wrote it.</p>
+            <p>Your log is in your own full download. Bring that download back in to get it back.</p>
+          </HowThisWorks>
+        </div>
+      )}
       <ul className="space-y-3">
         {shown.map((x) => (
           <li key={x.id} className={`${cardClass} space-y-2`} data-entry={x.happened_on} data-locked={x.locked ? 'yes' : 'no'}>

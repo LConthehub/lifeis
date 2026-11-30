@@ -370,4 +370,37 @@ if (voiceChecks) {
   check('Check-in: no help in the way once there are check-ins', (await page.locator('main [data-how]:visible').count()) === 0);
 }
 
+// ---------------- Incident log ----------------
+// This is a Life Is someone hosts, so the warning about whoever runs it is always on the page.
+const incidentFacts = async (label) => {
+  const said = (await page.locator('[data-private]').innerText()).replace(/\s+/g, ' ');
+  check(`${label}: it says who can see it, and warns about whoever runs this Life Is`, /Only visible to you in the app\. Whoever runs this Life Is may be able to read it from its files or backups\./.test(said), said);
+  check(`${label}: it says Life Is gives no advice`, /Life Is doesn't give advice\./.test(said), said);
+  const rule = (await page.locator('main [data-lock-rule]').innerText()).replace(/\s+/g, ' ');
+  check(`${label}: the 24 hour rule is on the page`, /change or delete an entry for 24 hours after you write it\. After that, it can only be added to\. What you add can't be changed\./.test(rule), rule);
+};
+await open('/incident-log');
+await page.screenshot({ path: shots + '/voice-' + prefix + '-incident-empty-375.png', fullPage: true });
+if (voiceChecks) {
+  await incidentFacts('Incident log, empty');
+  check('Incident log, empty: says what to do first and why', /Add an entry when something happens, so you have a record of it\./.test(await mainText()));
+  await howThisWorks('Incident log, empty');
+}
+const incident = await api('POST', '/api/incidents', { happened_on: day(-2), happened_time: 'about 9 pm', what: 'The back door was open when we got home.', who: 'Charlie and Hank', kept: 'Four photos on my phone' });
+const added = await api('POST', '/api/incidents/' + incident.json?.id + '/additions', { words: 'The landlord called back the next morning.' });
+check('the sample incident was made', incident.status === 201 && added.status === 201, incident.status + ', ' + added.status);
+await open('/incident-log');
+await page.screenshot({ path: shots + '/voice-' + prefix + '-incident-375.png', fullPage: true });
+if (voiceChecks) {
+  await incidentFacts('Incident log');
+  check('Incident log: no sideways scroll', (await sideways()) <= 0);
+  check('Incident log: no help in the way once there are entries', (await page.locator('main [data-how]:visible').count()) === 0);
+}
+await page.getByRole('button', { name: /^Add to the entry of/ }).click(); await wait(400);
+await page.locator('[data-entry]').first().screenshot({ path: shots + '/voice-' + prefix + '-incident-add-375.png' });
+if (voiceChecks) check('Incident log: adding says it cannot be changed, before it is saved', /It's saved with the date and time, and can't be changed\./.test(await mainText()));
+await formShot('+ New entry', 'incident-form');
+if (voiceChecks) check('Incident log: the form says the 24 hour rule too', /24 hours/.test(await page.getByRole('dialog').locator('[data-lock-rule]').innerText()));
+await page.keyboard.press('Escape'); await wait(300);
+
 await browser.close();

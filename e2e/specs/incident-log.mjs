@@ -33,7 +33,7 @@ await page.getByRole('button', { name: 'Sign in' }).click(); await wait(1500);
 await page.goto(base + '/routines'); await wait(1000);
 say('there is an Incident log chip on Routines', await page.getByRole('link', { name: 'Incident log', exact: true }).first().isVisible());
 await page.getByRole('link', { name: 'Incident log', exact: true }).first().click(); await wait(1000);
-say('with none yet, the page says how to start, that only you can see it, and the 24 hour rule', /No entries yet/.test(await text()) && (await page.locator('[data-private]').innerText()).includes('Only you can see this') && (await page.locator('[data-lock-rule]').first().innerText()).includes('24 hours') && (await page.locator('[data-lock-rule]').first().innerText()).includes('only be added to'));
+say('with none yet, the page says how to start, that only you can see it, and the 24 hour rule', /Add an entry when something happens/.test(await text()) && (await page.locator('[data-private]').innerText()).includes('Only visible to you in the app.') && (await page.locator('[data-private]').innerText()).includes('Whoever runs this Life Is') && (await page.locator('[data-lock-rule]').first().innerText()).includes('24 hours') && (await page.locator('[data-lock-rule]').first().innerText()).includes('only be added to'));
 say('there is nothing to print yet', (await page.getByRole('link', { name: 'Print the whole log' }).count()) === 0);
 
 // ---------- writing an entry ----------
@@ -60,7 +60,7 @@ say('a new entry can be changed', (await page.locator('[data-entry] [data-what]'
 // ---------- adding to it, at any time ----------
 await card.getByRole('button', { name: /^Add to the entry of/ }).click(); await wait(300);
 await card.getByLabel(/^What to add to the entry of/).fill('The landlord called back the next morning.');
-await card.getByRole('button', { name: 'Keep this addition' }).click(); await wait(800);
+await card.getByRole('button', { name: 'Save this addition' }).click(); await wait(800);
 say('an addition is shown below the entry with when it was added', (await card.locator('[data-addition]').count()) === 1 && /Added /.test(await card.locator('[data-addition]').innerText()) && (await card.locator('[data-addition]').innerText()).includes('landlord called back'));
 say('an addition has no Change or Delete', (await card.locator('[data-addition] button').count()) === 0);
 say('and the entry itself is unchanged by it', (await card.locator('[data-what]').innerText()).includes('A light was on'));
@@ -78,7 +78,7 @@ say('it has no Change button, and no way to delete it', (await locked.getByRole(
 say('its addition came back with when it was written', (await locked.locator('[data-addition]').innerText()).includes('Wrote down what was said.'));
 await locked.getByRole('button', { name: /^Add to the entry of/ }).click(); await wait(300);
 await locked.getByLabel(/^What to add to the entry of/).fill('It happened again the next week.');
-await locked.getByRole('button', { name: 'Keep this addition' }).click(); await wait(800);
+await locked.getByRole('button', { name: 'Save this addition' }).click(); await wait(800);
 say('a locked entry can still be added to', (await locked.locator('[data-addition]').count()) === 2);
 const id = (await send('GET', '/api/incidents')).find((i) => i.locked).id;
 expected.add('PUT /api/incidents/' + id); expected.add('DELETE /api/incidents/' + id);
