@@ -24,7 +24,7 @@ const firstRun = async (patience = 6000) => {
       await dialog.getByRole('button', { name: 'Next', exact: true }).click(); await wait(800);
     }
     if (await dialog.getByRole('button', { name: 'Choose everything myself' }).isVisible().catch(() => false)) { await dialog.getByRole('button', { name: 'Choose everything myself' }).click(); await wait(800); }
-    await dialog.getByText('Cooking and groceries', { exact: true }).first().click();
+    await dialog.getByText('Food', { exact: true }).first().click();
     await dialog.getByRole('button', { name: 'Set up Life Is', exact: true }).click(); await wait(2000);
   }
 };

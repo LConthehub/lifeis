@@ -37,14 +37,14 @@ const doing = (slug: string): Area => {
 };
 
 export const AREAS: Area[] = [
-  { key: 'eating', label: 'Cooking and groceries', about: 'Recipes, meals, pantry and grocery list.', group: 'home', sections: ['eating'] },
-  { key: 'keeping', label: 'What we own and where it is', about: 'Things by room, shelf and bin.', group: 'home', sections: ['keeping'] },
+  { key: 'eating', label: 'Food', about: 'Recipes, meals, pantry and grocery list.', group: 'home', sections: ['eating'] },
+  { key: 'keeping', label: 'Our things', about: 'What you own, by room, shelf and bin.', group: 'home', sections: ['keeping'] },
   { key: 'making', label: 'Projects', about: 'What each one uses, and your time on it.', group: 'home', sections: ['making'] },
-  { key: 'planning', label: 'The calendar', about: 'Your dates, meals and project time.', group: 'home', sections: ['planning'] },
+  { key: 'planning', label: 'Calendar', about: 'Your dates, meals and project time.', group: 'home', sections: ['planning'] },
   { key: 'enjoying', label: 'Media', about: 'Books, films, shows, music and games.', group: 'home', sections: ['enjoying'] },
-  { key: 'spending', label: 'Money for the month', about: 'Your plan and what is left. Private unless you share a category.', group: 'home', sections: ['spending'] },
-  { key: 'cookware', label: 'Cookware and kitchen gear', about: 'Cast iron, pans, baking dishes and tools.', group: 'home', sections: ['eating', 'keeping'], starter: 'cookware' },
-  { key: 'clothing', label: 'Clothes, shoes and linens', about: 'Everyone’s sizes, and sheets for each bed.', group: 'home', sections: ['keeping'], starter: 'clothing' },
+  { key: 'spending', label: 'Money', about: 'Your plan and what is left. Private unless you share a category.', group: 'home', sections: ['spending'] },
+  { key: 'cookware', label: 'Cookware', about: 'Cast iron, pans, baking dishes and tools.', group: 'home', sections: ['eating', 'keeping'], starter: 'cookware' },
+  { key: 'clothing', label: 'Clothes and linens', about: 'Everyone’s sizes, and sheets for each bed.', group: 'home', sections: ['keeping'], starter: 'clothing' },
   ...['sewing', 'knitting', 'woodworking', 'gardening', 'home', 'car', 'art', 'electronics', 'music', 'camping', 'fishing', 'sports', 'hunting', 'writing'].map(doing),
 ];
 

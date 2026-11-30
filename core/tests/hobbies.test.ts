@@ -46,7 +46,7 @@ it('core sends the hobby lines in order, with what Crafts and Outdoors open to, 
 
   const profile = await life(db, owner).getProfile();
   expect(profile.lines.filter((l) => l.group === 'doing').map((l) => l.label)).toEqual(lines.map((l) => l.label));
-  expect(profile.lines.filter((l) => l.group === 'tech').map((l) => l.label)).toEqual(['Around the house', 'Car & garage', 'Electronics & computers']);
+  expect(profile.lines.filter((l) => l.group === 'tech').map((l) => l.label)).toEqual(['Around the house', 'Car & garage', 'Electronics']);
   // Every choice and plain line is a real interest, and each interest is in exactly one line.
   const inLines = LINES.flatMap((l) => (l.choices ? l.choices.map((c) => c.key) : [l.area!]));
   expect(new Set(inLines).size).toBe(inLines.length);
@@ -192,7 +192,7 @@ it('bringing books in from a Homebox file still makes Books and journals, with t
   expect((await things().listKinds()).some((k) => k.name === 'Notebooks and journals')).toBe(false);
 });
 
-it('choosing "What we own and where it is" in setup adds Devices, Cables and Batteries, not Components, and leaves a kind they have alone', async () => {
+it('choosing "Our things" in setup adds Devices, Cables and Batteries, not Components, and leaves a kind they have alone', async () => {
   await things().createKind({ name: 'devices', icon: '📱', fields: [{ name: 'Mine', type: 'text' }] });
   await mine().interests({ wants: ['things'] });
   expect(await kindNames()).toEqual(['Batteries and chargers', 'Cables and adapters', 'devices']);

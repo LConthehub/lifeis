@@ -53,7 +53,7 @@ const SETS: Starter[] = [
   },
   {
     slug: 'cookware',
-    name: 'Cookware and kitchen gear',
+    name: 'Cookware',
     about: 'Cast iron, pans, baking dishes and tools.',
     group: 'Cooking',
     kinds: [
@@ -106,7 +106,7 @@ const SETS: Starter[] = [
   },
   {
     slug: 'clothing',
-    name: 'Clothes, shoes and linens',
+    name: 'Clothes and linens',
     about: 'Everyone’s sizes, and sheets for each bed.',
     group: 'Clothes and linens',
     kinds: [
@@ -163,7 +163,7 @@ const SETS: Starter[] = [
   },
   {
     slug: 'electronics',
-    name: 'Electronics & computers',
+    name: 'Electronics',
     about: 'Devices, cables, parts and batteries.',
     group: 'Electronics',
     kinds: [

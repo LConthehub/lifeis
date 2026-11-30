@@ -9,7 +9,7 @@ const AREAS = [
   ['things', 'Your things', 'what you keep, of what kind, how much, and where'],
   ['projects', 'Projects', 'open projects, what they use and are short of, their budgets'],
   ['spending', 'Spending', 'this month’s categories and what was spent, including categories shared with you'],
-  ['calendar', 'The calendar', 'the next 30 days; other calendars you follow go only as “busy”'],
+  ['calendar', 'Calendar', 'the next 30 days; other calendars you follow go only as “busy”'],
 ];
 
 // Where the Ask box shows, once the assistant is on. Kept with the assistant's other settings, per person.

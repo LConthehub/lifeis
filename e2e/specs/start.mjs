@@ -82,11 +82,11 @@ t = flat(await dlg.innerText());
 check('step 2 asks what they would like help with', /Step 2 of 4/.test(t) && /What would you like help with\?/.test(t), t.slice(0, 100));
 check('the parts come in this order: meals, projects, things, media, house, money, calendar',
   (await dlg.getByRole('group', { name: 'What you would like help with' }).evaluate((el) => [...el.querySelectorAll(':scope > div > label .font-medium')].map((s) => s.innerText))).join('|')
-  === 'Meals and groceries|Projects and hobbies|What we own and where it is|Media|Keeping up the house and car|Money for the month|The family calendar');
-check('meals, things and house start checked, and the rest are not', await dlg.getByLabel('Meals and groceries').isChecked() && await dlg.getByLabel('What we own and where it is').isChecked()
-  && await dlg.getByLabel('Keeping up the house and car').isChecked() && !(await dlg.getByLabel('Projects and hobbies').isChecked()) && !(await dlg.getByLabel('Money for the month').isChecked()) && !(await dlg.getByLabel('Media').isChecked()));
+  === 'Food|Projects|Our things|Media|House and car|Money|Calendar');
+check('meals, things and house start checked, and the rest are not', await dlg.getByLabel(/^Food/).isChecked() && await dlg.getByLabel(/^Our things/).isChecked()
+  && await dlg.getByLabel(/^House and car/).isChecked() && !(await dlg.getByLabel(/^Projects/).isChecked()) && !(await dlg.getByLabel(/^Money/).isChecked()) && !(await dlg.getByLabel(/^Media/).isChecked()));
 check('the old long checklist is one tap away', await dlg.getByRole('button', { name: 'Choose everything myself' }).isVisible());
-await dlg.getByLabel('Projects and hobbies').check(); await wait(page, 300);
+await dlg.getByLabel(/^Projects/).check(); await wait(page, 300);
 const hobbyBox = dlg.getByRole('group', { name: 'What do you make or do?' });
 check('choosing projects lists the hobbies beneath', await hobbyBox.isVisible());
 const lines = await lineRows(hobbyBox);
@@ -118,7 +118,7 @@ await page.screenshot({ path: shots + '/start-phone.png' });
 await page.setViewportSize({ width: 1000, height: 900 }); await wait(page, 300);
 await page.screenshot({ path: shots + '/start-step2.png' });
 await page.setViewportSize({ width: 375, height: 812 }); await wait(page, 300);
-await dlg.getByLabel('Projects and hobbies').uncheck();
+await dlg.getByLabel(/^Projects/).uncheck();
 await dlg.getByRole('button', { name: 'Next' }).click(); await wait(page, 900);
 
 await dlg.getByText('Start with the usual upkeep?').waitFor({ timeout: 15000 }).catch(() => {});
@@ -209,7 +209,7 @@ check('and the chosen parts are what shows', (await page.locator('nav[aria-label
   const doing = section.locator('fieldset', { hasText: 'Things you make and do' }).first();
   const tech = section.locator('fieldset', { hasText: 'House and tech' }).first();
   check('the same six lines in the same order', (await lineRows(doing)).join('|') === 'Crafts|Gardening|Outdoors|Woodworking|Playing music|Writing & study', (await lineRows(doing)).join('|'));
-  check('House and tech has Around the house, Car & garage and Electronics & computers', (await lineRows(tech)).join('|') === 'Around the house|Car & garage|Electronics & computers', (await lineRows(tech)).join('|'));
+  check('House and tech has Around the house, Car & garage and Electronics', (await lineRows(tech)).join('|') === 'Around the house|Car & garage|Electronics', (await lineRows(tech)).join('|'));
   const rows = await section.evaluate((el) => {
     const small = [...el.querySelectorAll('label')].filter((l) => l.getBoundingClientRect().height < 43.5).map((l) => `${l.innerText.slice(0, 24)} ${Math.round(l.getBoundingClientRect().height)}px`);
     return { small, sideways: document.documentElement.scrollWidth > window.innerWidth + 1 };
@@ -279,7 +279,7 @@ check('it does not come back on its own', (await d3.count()) === 0);
 const finish = third.getByRole('region', { name: 'Finish setting up' });
 check('the front page offers to finish setting up, and what they did is kept', await finish.isVisible() && (await api(third, 'GET', '/api/things/upkeep/members')).json.map((m) => m.name).includes('Zed'));  // children are shared by the household, so the first family's children show too
 await finish.getByRole('button', { name: 'Pick up where you left off' }).click(); await wait(third, 1000);
-check('it reopens at the step they left', /Step 2 of 4/.test(flat(await d3.innerText())) && await d3.getByLabel('Meals and groceries').isVisible());
+check('it reopens at the step they left', /Step 2 of 4/.test(flat(await d3.innerText())) && await d3.getByLabel(/^Food/).isVisible());
 await d3.getByRole('button', { name: 'Back' }).click(); await wait(third, 400);
 check('and Back shows what they put in', (await d3.getByLabel('Children').inputValue()) === 'Zed');
 await d3.getByRole('button', { name: 'Skip, show me everything' }).click(); await wait(third, 1800);

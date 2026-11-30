@@ -18,7 +18,7 @@ await page.getByRole('textbox').first().fill('trial');
 await page.locator('input[type=password]').fill('trial-only-password-8021');
 await page.getByRole('button', { name: 'Sign in' }).click(); await wait(1200);
 if (await dialog.isVisible().catch(() => false)) {
-  await dialog.getByText('Cooking and groceries').first().click();
+  await dialog.getByText('Food', { exact: true }).first().click();
   await dialog.getByRole('button', { name: 'Set up Life Is' }).click(); await wait(2500);
 }
 // Something to show: a date with a time, a birthday, a meal.

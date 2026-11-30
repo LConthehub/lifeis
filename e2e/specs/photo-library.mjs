@@ -24,7 +24,7 @@ await page.getByRole('textbox').first().fill('trial');
 await page.locator('input[type=password]').fill('trial-only-password-8021');
 await page.getByRole('button', { name: 'Sign in' }).click(); await wait(1200);
 if (await dialog.isVisible().catch(() => false)) {
-  await dialog.getByText('The calendar', { exact: false }).first().click();
+  await dialog.getByText('Calendar', { exact: true }).first().click();
   await dialog.getByRole('button', { name: 'Set up Life Is' }).click(); await wait(2200);
 }
 

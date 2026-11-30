@@ -21,7 +21,7 @@ await page.locator('input[type=password]').fill('trial-only-password-8021');
 await page.getByRole('button', { name: 'Sign in' }).click(); await wait(1200);
 const dialog = page.getByRole('dialog');
 if (await dialog.isVisible().catch(() => false)) {
-  for (const area of ['Cooking and groceries', 'The calendar']) await dialog.getByText(area, { exact: false }).first().click();
+  for (const area of ['Food', 'Calendar']) await dialog.getByText(area, { exact: true }).first().click();
   await dialog.getByRole('button', { name: 'Set up Life Is' }).click(); await wait(2200);
 }
 
