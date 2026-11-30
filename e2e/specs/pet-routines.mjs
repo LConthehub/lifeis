@@ -51,7 +51,7 @@ await send(ana, 'POST', '/api/routines', { name: 'Skincare', for_user: (await se
 await ana.goto(`${base}/things/pets/${biscuit.id}`); await wait(1200);
 const section = ana.locator('[data-pet-routines]');
 let t = await section.innerText();
-check('the pet page offers a routine for the dog, and points to the meds in Care', /Add a routine for Biscuit/.test(t) && /Dog, daily/.test(t) && !/Cat, daily/.test(t) && /Monthly meds/.test(t), t.slice(0, 200));
+check('the pet page offers a routine for the dog, and points to the meds in Care', /Add a routine for Biscuit/.test(t) && /Dog, daily/.test(t) && !/Cat, daily/.test(t) && /Monthly meds.*Care above/.test(await section.locator('[data-how]').textContent()), t.slice(0, 200));
 await section.getByLabel('Food').selectOption({ label: 'Dog food' });
 await section.getByRole('button', { name: 'Add Dog, daily for Biscuit' }).click(); await wait(1200);
 check('after adding it, the dog routine is listed for change and is no longer offered', await ana.locator('[data-routine="Dog, daily"]').isVisible() && !(await section.innerText()).includes('Add a routine for Biscuit'));

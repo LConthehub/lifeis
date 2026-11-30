@@ -53,6 +53,9 @@ if (voiceChecks) {
   await open('/things/places');
   check('Places, empty: says what to do first and why', /so you can find what's in each one/.test(await mainText()));
   await howThisWorks('Places, empty');
+  await open('/routines');
+  check('Routines, empty: says what to do first and why', /Add a routine to see today's steps on the front page\./.test(await mainText()));
+  await howThisWorks('Routines, empty');
 }
 
 const made = [];
@@ -247,5 +250,71 @@ if (voiceChecks) {
   check('Checkups: one with no last date says what to add', /Add the last date to see when it's due/.test(await next('Skin check')), await next('Skin check'));
   await howThisWorks('Checkups');
 }
+
+// ---------------- Routines ----------------
+// The pet's box first, before George has a routine, so the ready-made one is offered in it.
+const boxShot = async (name) => {
+  await page.locator('[data-pet-routines]').screenshot({ path: shots + '/voice-' + prefix + '-' + name + '-375.png' });
+};
+await open('/things/pets/' + georgeId);
+await boxShot('pet-routines');
+if (voiceChecks) {
+  const t = (await page.locator('[data-pet-routines]').innerText()).replace(/\s+/g, ' ');
+  check('A pet\'s routines: it says who can see them, with How this works closed', /Every adult here can see these and check them off\. So can any helper given routines\./.test(t), t.slice(0, 240));
+  await howThisWorks('A pet\'s routines', { within: '[data-pet-routines]' });
+}
+const people = await api('GET', '/api/routines/people');
+const me = people.json?.me;
+const lorettaMember = people.json?.members?.find((m) => m.name === 'Loretta')?.id ?? null;
+const step = (words, more = {}) => ({ words, rule: 'daily', ...more });
+const routines = [];
+for (const r of [
+  { name: 'Skincare', for_user: me, times: [{ name: 'Morning', at: '07:30', steps: [step('Wash your face'), step('Moisturizer')] }, { name: 'Evening', steps: [step('Wash your face'), step('Night cream', { rule: 'every', every: 2, start: day(-1) })] }] },
+  { name: 'Bedtime', for_member: lorettaMember, points: 2, times: [{ name: 'Bedtime', steps: [step('Brush teeth'), step('Pick a book')] }] },
+  { name: 'Leg day', kind: 'workout', for_user: me, times: [{ name: 'Morning', steps: [step('Goblet squat', { nums: { sets: 3, reps: 10, weight: 25, weight_unit: 'lb' } })] }] },
+]) routines.push((await api('POST', '/api/routines', r)).status);
+routines.push((await api('POST', '/api/routines/starters', { slug: 'dog-daily', for_pet: georgeId, food: null })).status);
+check('the sample routines were made', routines.every((s) => s === 200 || s === 201), routines.join(', '));
+await open('/routines');
+await page.screenshot({ path: shots + '/voice-' + prefix + '-routines-375.png', fullPage: true });
+const routinesTall = await page.evaluate(() => document.querySelector('main').scrollHeight);
+check('Routines: the page was measured', routinesTall > 0, routinesTall + 'px tall');
+if (voiceChecks) {
+  const t = await mainText();
+  check('Routines: no sideways scroll', (await sideways()) <= 0);
+  check('Routines: all four sample routines are listed', ['Skincare', 'Bedtime', 'Leg day', 'Dog, daily'].every((n) => t.includes(n)), t.slice(0, 300));
+  check('Routines: no help in the way once there are routines', (await page.locator('main [data-how]:visible').count()) === 0);
+  const names = await page.locator('main li[data-routine]').evaluateAll((list) => list.map((li) => {
+    const h = li.querySelector('h2');
+    const buttons = [...li.querySelectorAll('button')].map((b) => b.getBoundingClientRect().top);
+    return { name: h.textContent, wide: Math.round(h.getBoundingClientRect().width), under: buttons.every((top) => top >= h.getBoundingClientRect().bottom - 1) };
+  }));
+  check('Routines: on a phone each name has room, with the buttons under it', names.length >= 5 && names.every((n) => n.wide >= 200 && n.under), JSON.stringify(names));
+}
+// The form, all of it: the screen is made tall enough for the whole form, for the picture only.
+const formShot = async (button, name) => {
+  await page.getByRole('button', { name: button, exact: true }).click(); await wait(600);
+  await page.setViewportSize({ width: 375, height: 2600 }); await wait(400);
+  await page.getByRole('dialog').locator('form').screenshot({ path: shots + '/voice-' + prefix + '-' + name + '-375.png' });
+  await page.setViewportSize({ width: 375, height: 812 }); await wait(300);
+};
+await formShot('Change Skincare', 'routine-form');
+if (voiceChecks) {
+  const t = (await page.getByRole('dialog').innerText()).replace(/\s+/g, ' ');
+  check('The routine form: it says who can see it, with How this works closed', /Only you can see this\./.test(t), t.slice(0, 260));
+  check('The routine form: your own routine asks for no chore points', (await page.getByRole('dialog').getByLabel('Chore points').count()) === 0);
+  await page.getByRole('dialog').getByLabel('Whose is it').selectOption('everyone');
+  check('The routine form: everyone\'s says every adult can see it', /Every adult here can see this and check it off\./.test(await page.locator('[data-who-sees]').innerText()), await page.locator('[data-who-sees]').innerText());
+  await page.getByRole('dialog').getByLabel('Whose is it').selectOption('m' + lorettaMember);
+  check('The routine form: a household member\'s says who can see it, and asks for chore points', /Kid sign-in/.test(await page.locator('[data-who-sees]').innerText()) && (await page.getByRole('dialog').getByLabel('Chore points').count()) === 1);
+  await page.getByRole('dialog').getByLabel('Whose is it').selectOption('me');
+  await howThisWorks('The routine form', { within: '[role=dialog]' });
+}
+await page.keyboard.press('Escape'); await wait(400);
+await formShot('+ New workout', 'workout-form');
+await page.keyboard.press('Escape'); await wait(400);
+await page.getByRole('button', { name: 'Look back at Leg day' }).click(); await wait(800);
+await page.screenshot({ path: shots + '/voice-' + prefix + '-workout-history-375.png' });
+await page.keyboard.press('Escape'); await wait(300);
 
 await browser.close();

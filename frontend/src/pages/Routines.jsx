@@ -7,7 +7,8 @@ import { Checklists, sentNumbers, typed, waitText } from '../components/Routines
 import FirstStep from '../components/FirstStep';
 import { RoutineSheet } from '../print/FilledSheets';
 import { PrintMenu } from '../print/PrintFrame';
-import Modal, { Field, inputClass, buttonClass, quietButtonClass, cardClass, errorMessage } from '../components/ui';
+import { useSignInKind } from '../components/signInKind';
+import Modal, { Field, inputClass, buttonClass, quietButtonClass, cardClass, errorMessage, HowThisWorks } from '../components/ui';
 
 /**
  * Routines: the page where they are made and changed. Using them (ticking, going through one) is on the front
@@ -39,9 +40,9 @@ function bodyOf(f, me) {
   return {
     name: f.name, kind: f.kind, cycle_length: f.cycle_length === '' ? null : Number(f.cycle_length),
     for_user: f.who === 'me' ? me : f.who.startsWith('u') ? Number(f.who.slice(1)) : null,
-    for_member: f.who.startsWith('m') ? Number(f.who.slice(1)) : null,
+    for_member: /^m\d+$/.test(f.who) ? Number(f.who.slice(1)) : null,
     for_pet: /^p\d+$/.test(f.who) ? Number(f.who.slice(1)) : null,
-    points: f.who.startsWith('m') && f.points !== '' ? Number(f.points) : null, note: f.note.trim() || null,
+    points: /^m\d+$/.test(f.who) && f.points !== '' ? Number(f.points) : null, note: f.note.trim() || null,
     times: f.times.map((t) => ({
       id: t.id, name: t.name, at: t.at || null,
       steps: t.steps.map((s) => ({
@@ -72,7 +73,7 @@ function NumbersEditor({ nums, onChange }) {
   );
   return (
     <div data-step-numbers>
-      <p className="text-xs text-gray-500 dark:text-life-300">Numbers, if you want them (leave blank for a plain step)</p>
+      <p className="text-xs text-gray-500 dark:text-life-300">Numbers (optional)</p>
       <div className="flex flex-wrap items-end gap-2">
         {box('sets', 'Sets')}{box('reps', 'Reps')}{box('weight', 'Weight')}{unit('weight_unit', ['lb', 'kg'], 'Weight unit')}
         {box('minutes', 'Minutes')}{box('distance', 'Distance')}{unit('distance_unit', ['mi', 'km'], 'Distance unit')}
@@ -117,7 +118,7 @@ function StepEditor({ step, cycle, items, onChange, onRemove, canRemove, workout
           <label className="flex items-center gap-2">starting
             <input type="date" value={step.start} onChange={(e) => set({ start: e.target.value })} aria-label="Starting day" className={`${control} !w-auto`} />
           </label>
-          <span className="w-full text-xs text-gray-500 dark:text-life-300">2 is every other day. A day you miss is just missed; the next one is still on the calendar.</span>
+          <span className="w-full text-xs text-gray-500 dark:text-life-300">2 is every other day. If you miss a day, the next one stays the same.</span>
         </div>
       )}
       {step.rule === 'weekdays' && (
@@ -147,6 +148,18 @@ function StepEditor({ step, cycle, items, onChange, onRemove, canRemove, workout
   );
 }
 
+/**
+ * Who can see a routine, for whose it is (`who` as the form keeps it). It says what `visibleTo` in core/src/routines.ts does: everyone's
+ * and a pet's are for the adults (not a kid), and a helper sees a pet's or a household member's once an adult shares routines with them.
+ */
+function whoSees(who, people) {
+  if (who === 'me') return 'Only you can see this.';
+  if (who === 'everyone') return 'Every adult here can see this and check it off.';
+  if (/^u\d+$/.test(who)) return `Only you and ${people.users.find((u) => `u${u.id}` === who)?.name ?? 'that person'} can see this.`;
+  if (/^m\d+$/.test(who)) return 'You can see this. So can their Kid sign-in, and any helper given routines.';
+  return 'Every adult here can see this and check it off. So can any helper given routines.';
+}
+
 export function RoutineForm({ routine, me, people, items, onDone, onGone, startWho, startKind }) {
   const [f, setF] = useState(() => formOf(routine, me, startWho, startKind));
   const [tags, setTags] = useState(routine?.tag_list ?? []);
@@ -166,26 +179,33 @@ export function RoutineForm({ routine, me, people, items, onDone, onGone, startW
       const { data } = routine ? await axios.put(`/api/routines/${routine.id}`, body) : await axios.post('/api/routines', body);
       data.tag_list = await saveTags('routine', data.id, tags);
       onDone(data);
-    } catch (err) { setError(errorMessage(err, "Couldn't save")); }
+    } catch (err) { setError(errorMessage(err, "That didn't save. Try again.")); }
   };
   const remove = async () => {
-    try { await axios.delete(`/api/routines/${routine.id}`); onGone(); } catch (err) { setError(errorMessage(err, "Couldn't remove it")); }
+    try { await axios.delete(`/api/routines/${routine.id}`); onGone(); } catch (err) { setError(errorMessage(err, "Couldn't delete it. Try again.")); }
   };
-  const forMember = f.who.startsWith('m');
+  const forMember = /^m\d+$/.test(f.who); // not 'me', which starts with an m too
   const workout = f.kind === 'workout';
   return (
     <form onSubmit={save} className="space-y-4">
-      {workout && <p className="text-sm text-gray-700 dark:text-life-100" data-kind="workout">A workout: its steps can carry numbers, and each shows what you did last time. It starts as yours alone; pick someone else below to share it.</p>}
+      {workout && <p className="text-sm text-gray-700 dark:text-life-100" data-kind="workout">Steps can have numbers, and each one shows what you did last time.</p>}
       <Field label="Name"><input value={f.name} onChange={(e) => set({ name: e.target.value })} placeholder={workout ? 'Leg day' : 'Skincare'} aria-label="Name of the routine" className={control} /></Field>
       <Field label="Whose is it?">
         <select value={f.who} onChange={(e) => set({ who: e.target.value })} aria-label="Whose is it" className={control}>
-          <option value="me">Mine: shows on my front page</option>
-          <option value="everyone">Everyone's: shows on every front page</option>
-          {people.users.filter((u) => u.id !== me).map((u) => <option key={`u${u.id}`} value={`u${u.id}`}>{u.name}'s: shows on their front page</option>)}
-          {people.members.map((m) => <option key={`m${m.id}`} value={`m${m.id}`}>{m.name} (household): shows on the chore chart</option>)}
-          {(people.pets ?? []).map((p) => <option key={`p${p.id}`} value={`p${p.id}`}>{p.name} (pet): shows on every front page</option>)}
+          <option value="me">Mine</option>
+          <option value="everyone">Everyone's</option>
+          {people.users.filter((u) => u.id !== me).map((u) => <option key={`u${u.id}`} value={`u${u.id}`}>{u.name}'s</option>)}
+          {people.members.map((m) => <option key={`m${m.id}`} value={`m${m.id}`}>{m.name} (household)</option>)}
+          {(people.pets ?? []).map((p) => <option key={`p${p.id}`} value={`p${p.id}`}>{p.name} (pet)</option>)}
         </select>
       </Field>
+      <div className="!mt-1 text-xs text-gray-500 dark:text-life-300">
+        <p data-who-sees>{whoSees(f.who, people)}</p>
+        <HowThisWorks>
+          <p>Yours, everyone's and a pet's show on the front page. A household member's shows on the chore chart.</p>
+          <p>In a cycle, a step can be for one night of it. The cycle moves on only when that time is finished, so days you skip don't use up a night.</p>
+        </HowThisWorks>
+      </div>
       {forMember && (
         <Field label="Chore points for each time finished">
           <input type="number" min="0" max="1000" step="1" value={f.points} onChange={(e) => set({ points: e.target.value })} placeholder="None" aria-label="Chore points" className={control} />
@@ -196,7 +216,6 @@ export function RoutineForm({ routine, me, people, items, onDone, onGone, startW
           <option value="">No cycle</option>
           {Array.from({ length: 13 }, (_, i) => i + 2).map((n) => <option key={n} value={n}>{n} nights</option>)}
         </select>
-        <span className="text-xs text-gray-500 dark:text-life-300">With a cycle, a step can be for one night of it. The cycle moves on only when that time is finished, so days you skip do not use up a night.</span>
       </Field>
 
       <div className="space-y-3">
@@ -210,7 +229,7 @@ export function RoutineForm({ routine, me, people, items, onDone, onGone, startW
               </label>
               {t.at && <button type="button" onClick={() => setTime(i, { at: '' })} className="min-h-[44px] px-2 text-sm text-life-600 hover:underline dark:text-life-200">No clock time</button>}
             </div>
-            <p className="text-xs text-gray-500 dark:text-life-300">With a clock time, Life Is reminds you then, the ways your reminders already go.</p>
+            {i === 0 && <p className="text-xs text-gray-500 dark:text-life-300">Add a clock time to be reminded then, in the ways your reminders already go.</p>}
             {t.steps.map((s, n) => (
               <StepEditor key={n} step={s} cycle={f.cycle_length} items={items} canRemove={t.steps.length > 1} workout={workout}
                 onChange={(next) => setTime(i, { steps: t.steps.map((x, at) => (at === n ? next : x)) })} onRemove={() => setTime(i, { steps: t.steps.filter((_, at) => at !== n) })} />
@@ -241,7 +260,7 @@ function History({ routine }) {
   const [h, setH] = useState(null);
   useEffect(() => { axios.get(`/api/routines/${routine.id}/history`).then(({ data }) => setH(data)).catch(() => setH(false)); }, [routine.id]);
   if (h === null) return <p className="text-sm text-gray-500 dark:text-life-300">Loading…</p>;
-  if (h === false) return <p className="text-sm text-red-600">Couldn't load that</p>;
+  if (h === false) return <p className="text-sm text-red-600">This didn't load. Close it and try again.</p>;
   return (
     <div className="space-y-4" data-history>
       <p className="text-lg font-semibold text-life-800 dark:text-life-50" data-last7>{h.last7_text}</p>
@@ -256,7 +275,7 @@ function History({ routine }) {
           ))}
         </ul>
       </div>
-      {h.steps.length === 0 && <p className="text-sm text-gray-600 dark:text-life-100">No step of this workout carries numbers yet.</p>}
+      {h.steps.length === 0 && <p className="text-sm text-gray-600 dark:text-life-100">No steps have numbers yet.</p>}
       {h.steps.map((s) => (
         <section key={s.id} data-history-step={s.words}>
           <h3 className="text-sm font-semibold text-life-800 dark:text-life-50">{s.words}</h3>
@@ -288,6 +307,7 @@ export default function RoutinesPage() {
   // Today's routine times, for the printed morning and evening sheet.
   const [today, setToday] = useState([]);
   const sel = useSelecting();
+  const adult = useSignInKind() === 'adult';
   const load = useCallback(() => {
     axios.get('/api/routines', { params: { tag: tag || undefined } }).then(({ data }) => setList(data)).catch(() => setList([]));
     axios.get('/api/routines/starters').then(({ data }) => setStarters(data)).catch(() => {});
@@ -301,9 +321,10 @@ export default function RoutinesPage() {
   if (list === null) return null;
   const addStarter = async (slug) => {
     setError('');
-    try { await axios.post('/api/routines/starters', { slug }); load(); } catch (err) { setError(errorMessage(err, "Couldn't add it")); }
+    try { await axios.post('/api/routines/starters', { slug }); load(); } catch (err) { setError(errorMessage(err, "Couldn't add it. Try again.")); }
   };
-  const offered = starters.filter((s) => !s.have && !s.pet);
+  // A kid or a helper cannot add a routine, so none is offered to them.
+  const offered = adult ? starters.filter((s) => !s.have && !s.pet) : [];
   const done = () => { setModal(null); load(); };
 
   return (
@@ -314,9 +335,9 @@ export default function RoutinesPage() {
         <button type="button" onClick={() => setModal({ routine: null })} className={`${buttonClass} min-h-[44px]`}>+ New</button>
         <button type="button" onClick={() => setModal({ routine: null, kind: 'workout' })} className={`${quietButtonClass} min-h-[44px]`}>+ New workout</button>
       </div>
-      <p className="text-sm text-gray-600 dark:text-life-100">Checklists for parts of the day. They show on the front page, where you check them off or go through one a step at a time. A workout is a routine whose steps can carry numbers.</p>
+      <p className="text-sm text-gray-600 dark:text-life-100">Checklists for parts of the day. Check yours off on the front page.</p>
       <PrintMenu ways={[['routines', 'Print morning and evening']]} onPrint={() => setTimeout(() => window.print(), 60)}>
-        <p className="text-sm text-gray-600 dark:text-life-100">One letter page: your morning and evening steps for today, each with a box to check by hand. Empty parts are blank lines to write on.</p>
+        <p className="text-sm text-gray-600 dark:text-life-100">One letter page of today's morning and evening steps, with boxes to check. Empty parts have lines to write on.</p>
       </PrintMenu>
       <div className="flex flex-wrap items-center gap-2">
         <TagFilter value={tag} onChange={setTag} />
@@ -325,15 +346,28 @@ export default function RoutinesPage() {
       <BulkBar sel={sel} kind="routine" list={list.filter((r) => r.mine).map((r) => r.id)} noun="routines" onDone={load} />
       {error && <p className="text-sm text-red-600">{error}</p>}
       {list.length === 0 && tag && <p className={`${cardClass} text-center text-sm text-gray-500 dark:text-life-200`}>Nothing matches.</p>}
-      {list.length === 0 && !tag && <p className={`${cardClass} text-sm text-gray-600 dark:text-life-100`}>No routines yet. Make one, or start from a ready-made one below. Each has times of day, like Morning and Evening, with steps for each.</p>}
+      {list.length === 0 && !tag && !adult && <p className={`${cardClass} text-sm text-gray-600 dark:text-life-100`}>No routines here yet. An adult in the household can add one.</p>}
+      {list.length === 0 && !tag && adult && (
+        <div className={`${cardClass} space-y-2 text-sm text-gray-600 dark:text-life-100`}>
+          <p>Add a routine to see today's steps on the front page.</p>
+          <HowThisWorks>
+            <p>A routine has times of day, like Morning and Evening, with steps for each. Make your own, or start from a ready-made one.</p>
+            <p>Check the steps off, or go through them one at a time.</p>
+            <p>In a workout, steps can have numbers, like sets and reps.</p>
+          </HowThisWorks>
+        </div>
+      )}
       <ul className="space-y-3">
         {list.map((r) => (
           <li key={r.id} className={cardClass} data-routine={r.name}>
             <div className="flex flex-wrap items-center gap-2">
-              <PickBox sel={sel} id={r.id} name={r.name} />
-              <div className="min-w-0 flex-1">
-                <h2 className="break-words font-semibold text-life-800 dark:text-life-50">{r.name}</h2>
-                <p className="text-xs text-gray-500 dark:text-life-300">{r.kind === 'workout' ? 'Workout · ' : ''}{r.who_kind === 'me' ? 'For you' : r.who_kind === 'everyone' ? 'For everyone' : r.who_kind === 'member' ? `For ${r.who}, on the chore chart` : r.who_kind === 'pet' ? `For ${r.who}, on every front page` : `For ${r.who}`}{r.cycle_length ? ` · ${r.cycle_length}-night cycle` : ''}{r.points ? ` · ${r.points} points a time` : ''}</p>
+              {/* On a phone the name has the whole row, and the buttons go under it. */}
+              <div className="flex w-full min-w-0 items-center gap-2 sm:w-auto sm:flex-1">
+                <PickBox sel={sel} id={r.id} name={r.name} />
+                <div className="min-w-0 flex-1">
+                  <h2 className="break-words font-semibold text-life-800 dark:text-life-50">{r.name}</h2>
+                  <p className="text-xs text-gray-500 dark:text-life-300">{r.kind === 'workout' ? 'Workout · ' : ''}{r.who_kind === 'me' ? 'For you' : r.who_kind === 'everyone' ? 'For every adult' : r.who_kind === 'member' ? `For ${r.who}, on the chore chart` : `For ${r.who}`}{r.cycle_length ? ` · ${r.cycle_length}-night cycle` : ''}{r.points ? ` · ${r.points} ${r.points === 1 ? 'point' : 'points'} each time` : ''}</p>
+                </div>
               </div>
               {r.kind === 'workout' && <button type="button" onClick={() => setLooking(r)} className={`${quietButtonClass} min-h-[44px]`} aria-label={`Look back at ${r.name}`}>Look back</button>}
               {r.kind !== 'workout' && <FirstStep kind="routine" id={r.id} onChanged={load} />}
@@ -401,11 +435,14 @@ export function PetRoutines({ pet }) {
     axios.get('/api/routines/people').then(({ data }) => setPeople(data)).catch(() => {});
     axios.get('/api/things/items').then(({ data }) => setItems((Array.isArray(data) ? data : []).map((i) => ({ id: i.id, name: i.name })).sort((a, b) => a.name.localeCompare(b.name)))).catch(() => {});
   }, []);
+  const adult = useSignInKind() === 'adult';
   if (times === null) return null;
-  const offered = starters.filter((s) => s.pet && !s.have && (pet.species === 'dog' || pet.species === 'cat' ? s.pet === pet.species : true));
+  // A kid or a helper cannot add a routine: with none to show them, there is no box.
+  if (!adult && mine.length === 0) return <Checklists times={times} setTimes={setTimes} />;
+  const offered = starters.filter((s) => adult && s.pet && !s.have && (pet.species === 'dog' || pet.species === 'cat' ? s.pet === pet.species : true));
   const add = async (slug) => {
     setError('');
-    try { await axios.post('/api/routines/starters', { slug, for_pet: pet.id, food: food === '' ? null : Number(food) }); load(); } catch (err) { setError(errorMessage(err, "Couldn't add it")); }
+    try { await axios.post('/api/routines/starters', { slug, for_pet: pet.id, food: food === '' ? null : Number(food) }); load(); } catch (err) { setError(errorMessage(err, "Couldn't add it. Try again.")); }
   };
   const done = () => { setModal(null); load(); };
   return (
@@ -416,14 +453,20 @@ export function PetRoutines({ pet }) {
           <h2 className="mr-auto font-semibold text-life-800 dark:text-life-50">Routines</h2>
           <button type="button" onClick={() => setModal({ routine: null })} className="min-h-[44px] px-2 text-sm text-life-600 hover:underline dark:text-life-200">+ Make your own</button>
         </div>
-        <p className="text-xs text-gray-500 dark:text-life-300">A routine for {pet.name} shows on everyone's front page. Anyone can check off a step, and then everyone sees who did it and when. Monthly meds and flea treatment are in Care above, where Life Is reminds you.</p>
+        <div className="text-xs text-gray-500 dark:text-life-300">
+          <p>Every adult here can see these and check them off. So can any helper given routines.</p>
+          <HowThisWorks>
+            <p>{pet.name}'s routines show on the front page. Each step that's checked off says who did it and when.</p>
+            <p>Monthly meds and flea treatment go in Care above, so your morning reminder can include them.</p>
+          </HowThisWorks>
+        </div>
         {mine.length > 0 && (
           <ul className="divide-y divide-life-50 dark:divide-life-700">
             {mine.map((r) => (
               <li key={r.id} className="py-2" data-routine={r.name}>
                 <div className="flex flex-wrap items-center gap-2">
                   <span className="min-w-0 flex-1 break-words text-sm font-medium text-gray-800 dark:text-life-50">{r.name}</span>
-                  <button type="button" onClick={() => setModal({ routine: r })} className={`${quietButtonClass} min-h-[44px]`} aria-label={`Change ${r.name}`}>Change</button>
+                  {r.mine && <button type="button" onClick={() => setModal({ routine: r })} className={`${quietButtonClass} min-h-[44px]`} aria-label={`Change ${r.name}`}>Change</button>}
                 </div>
                 <ul className="text-xs text-gray-600 dark:text-life-200">
                   {r.times.map((t) => <li key={t.id}>{timeLine(t)}{t.steps.some((s) => s.item) ? ` · uses ${[...new Set(t.steps.filter((s) => s.item).map((s) => s.item))].join(', ')}` : ''} · <span data-last-done>{lastDoneText(t.last_done, todayHere())}</span>{everyLine(t) && <span data-step-days>{' · '}{everyLine(t)}</span>}</li>)}
@@ -435,7 +478,7 @@ export function PetRoutines({ pet }) {
         {offered.length > 0 && (
           <div className="border-t border-life-50 pt-2 dark:border-life-700" role="group" aria-label={`Add a routine for ${pet.name}`}>
             <p className="text-sm font-medium text-gray-800 dark:text-life-50">Add a routine for {pet.name}</p>
-            <label className="mt-1 block text-xs text-gray-600 dark:text-life-200">The food the feed steps use (so it can be marked running low)
+            <label className="mt-1 block text-xs text-gray-600 dark:text-life-200">Food for the feed steps, so you can mark it running low
               <select value={food} onChange={(e) => setFood(e.target.value)} aria-label="Food" className={`${control} mt-1`}>
                 <option value="">None yet</option>
                 {items.map((i) => <option key={i.id} value={i.id}>{i.name}</option>)}
