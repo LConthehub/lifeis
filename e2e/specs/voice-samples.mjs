@@ -345,4 +345,29 @@ await page.getByRole('button', { name: 'Change Weight', exact: true }).click(); 
 await page.screenshot({ path: shots + '/voice-' + prefix + '-measure-form-375.png' });
 await page.keyboard.press('Escape'); await wait(300);
 
+// ---------------- Check-in ----------------
+await open('/check-in');
+await page.screenshot({ path: shots + '/voice-' + prefix + '-checkin-empty-375.png', fullPage: true });
+if (voiceChecks) {
+  check('Check-in, empty: says what to do first and why', /Check in to see your last four weeks here\./.test(await mainText()));
+  await howThisWorks('Check-in, empty');
+}
+const checkins = [];
+for (const c of [
+  { day: day(-2), sleep_hours: 6, water: 4, energy: 2, line: 'Long day.' },
+  { day: day(-1), sleep_hours: 7.5, water: null, energy: 4, line: null },
+  { day: day(0), sleep_hours: 8, water: 6, energy: 3, line: 'Walked George before work.' },
+]) checkins.push((await api('PUT', '/api/check-ins', c)).status);
+check('the sample check-ins were made', checkins.every((s) => s === 200 || s === 201), checkins.join(', '));
+await open('/check-in');
+await page.screenshot({ path: shots + '/voice-' + prefix + '-checkin-375.png', fullPage: true });
+if (voiceChecks) {
+  const t = await mainText();
+  check('Check-in: no sideways scroll', (await sideways()) <= 0);
+  check('Check-in: it says who can see it, and that any part can be left out', /Only visible to you\. Fill in as much or as little as you like\./.test(t), t.slice(0, 260));
+  check('Check-in: a part that was left out says blank', /Water: blank/.test(t) && !/not kept/.test(t));
+  check('Check-in: a day already filled in says Save changes', await page.getByRole('button', { name: 'Save changes', exact: true }).isVisible());
+  check('Check-in: no help in the way once there are check-ins', (await page.locator('main [data-how]:visible').count()) === 0);
+}
+
 await browser.close();

@@ -24,6 +24,13 @@ const tooSmall = async (locators) => {
   for (const loc of locators) for (const el of await loc.all()) { if (await el.isVisible()) { const box = await el.boundingBox(); if (box && box.height < 43.5) small.push((await el.innerText().catch(() => '')).slice(0, 30) || (await el.getAttribute('aria-label')) || '?'); } }
   return small;
 };
+// Saves, and waits for the list to be read again afterward: on a busy PC that can take longer than a set wait.
+const saveDay = async (name) => {
+  const listed = page.waitForResponse((r) => r.request().method() === 'GET' && new URL(r.url()).pathname === '/api/check-ins', { timeout: 15000 }).catch(() => null);
+  await page.getByRole('button', { name, exact: true }).click();
+  await listed;
+  await wait(500);
+};
 const noSideways = () => page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth);
 
 await page.goto(base + '/'); await wait();
@@ -32,8 +39,8 @@ await page.locator('input[type=password]').fill('trial-only-password-8021');
 await page.getByRole('button', { name: 'Sign in' }).click(); await wait(1500);
 
 await page.goto(base + '/check-in'); await wait(1000);
-say('the page says only you can see it, and it is in your download', (await page.locator('[data-private]').innerText()).includes('Only you can see this') && (await page.locator('[data-private]').innerText()).includes('full download'));
-say('with nothing kept, it says days not checked in are simply not listed', /Nothing kept yet/.test(await text()));
+say('the page says only you can see it, and How this works says it is in your download', (await page.locator('[data-private]').innerText()).includes('Only visible to you.') && (await page.locator('main [data-how]').textContent()).includes('full download'));
+say('with none yet, it says how to start, and How this works says days skipped are not listed', /Check in to see your last four weeks here/.test(await text()) && (await page.locator('main [data-how]').textContent()).includes("Days you skip aren't listed"));
 const formSmall = await tooSmall([page.locator('main button'), page.locator('main input'), page.locator('main a')]);
 say('the form has 44px controls and fits 375px' + (formSmall.length ? ` (too small: ${formSmall})` : ''), formSmall.length === 0 && await noSideways());
 
@@ -42,7 +49,7 @@ await page.getByLabel('Sleep in hours').fill('7.5');
 await page.getByLabel('Water in glasses').fill('6');
 await page.getByRole('button', { name: 'Energy 3', exact: true }).click();
 await page.getByLabel('One line').fill('Slow start, better by noon');
-await page.getByRole('button', { name: 'Keep it' }).click(); await wait(800);
+await saveDay('Save');
 say('it is kept for today, and shows in the last weeks', (await page.locator('[data-entry]').count()) === 1 && (await page.locator('[data-entry]').first().getAttribute('data-entry')) === iso(new Date()));
 const row = page.locator('[data-entry]').first();
 say('the row shows sleep, water and energy, and the line', (await row.innerText()).includes('7.5 h') && (await row.innerText()).includes('6') && (await row.innerText()).includes('3 of 5') && (await row.locator('[data-line]').innerText()) === 'Slow start, better by noon');
@@ -53,10 +60,10 @@ await page.getByRole('button', { name: 'Energy 3', exact: true }).click(); // ta
 await page.getByLabel('Sleep in hours').fill('');
 await page.getByLabel('Water in glasses').fill('8');
 await page.getByLabel('One line').fill('');
-await page.getByRole('button', { name: 'Change this day' }).click(); await wait(800);
-say('saving again changes the same day, and leaves what was not given empty', (await page.locator('[data-entry]').count()) === 1 && (await row.innerText()).includes('Sleep: not kept') && (await row.innerText()).includes('Energy: not kept') && (await row.locator('[data-line]').count()) === 0);
+await saveDay('Save changes');
+say('saving again changes the same day, and leaves what was not given empty', (await page.locator('[data-entry]').count()) === 1 && (await row.innerText()).includes('Sleep: blank') && (await row.innerText()).includes('Energy: blank') && (await row.locator('[data-line]').count()) === 0);
 refusing = true;
-await page.getByLabel('Water in glasses').fill(''); await page.getByRole('button', { name: 'Change this day' }).click(); await wait(600);
+await page.getByLabel('Water in glasses').fill(''); await page.getByRole('button', { name: 'Save changes' }).click(); await wait(600);
 refusing = false;
 say('a check-in with nothing in it is refused in words', /Add at least one thing/.test(await text()));
 
@@ -64,14 +71,14 @@ say('a check-in with nothing in it is refused in words', /Add at least one thing
 await page.getByLabel('Day', { exact: true }).fill(inDays(-3));
 await page.getByLabel('Sleep in hours').fill('6'); await page.getByLabel('Water in glasses').fill('4');
 await page.getByRole('button', { name: 'Energy 5', exact: true }).click();
-await page.getByRole('button', { name: 'Keep it' }).click(); await wait(800);
+await saveDay('Save');
 const days = await page.locator('[data-entry]').evaluateAll((els) => els.map((e) => e.dataset.entry));
 say('an earlier day goes in below today, newest first', days.join() === [iso(new Date()), inDays(-3)].join());
 await page.reload(); await wait(1000);
 say('they are still there after reloading', (await page.locator('[data-entry]').count()) === 2);
 
 // ---------- nothing judged ----------
-const shown = (await text()).replace(/Keep it|Change this day|Remove this day/g, '');
+const shown = (await text()).replace(/Save changes|Save|Remove this day/g, '');
 say('nothing says good, bad, better, worse, score, goal or streak, and nothing is colored for up or down', !/\b(good|bad|better|worse|score|goal|streak|great|poor|should|try to|on track)\b/i.test(shown.replace(/better by noon/i, '')) && (await page.locator('main').evaluate((el) => [...el.querySelectorAll('*')].filter((n) => [...n.classList].some((c) => /^(text|bg)-(red|green|amber|emerald|rose|yellow)/.test(c) && !/text-red-(600|700)/.test(c))).length)) === 0);
 
 // ---------- changing one from the list, and taking one back ----------
