@@ -6,7 +6,7 @@ import axios from 'axios';
 import { BulkBar, PickBox, SelectButton, TagChips, TagFilter, TagPicker, saveTags, useSelecting } from '../components/tags';
 import { lastDoneText, todayHere } from '../ago';
 import FirstStep from '../components/FirstStep';
-import Modal, { Field, inputClass, buttonClass, quietButtonClass, cardClass, errorMessage, toDateInput, minutesText } from '../components/ui';
+import Modal, { Field, HowThisWorks, inputClass, buttonClass, quietButtonClass, cardClass, errorMessage, toDateInput, minutesText } from '../components/ui';
 import { searchNow } from '../browserDemo.js';
 
 const UNITS = [['day', 'days'], ['week', 'weeks'], ['month', 'months'], ['year', 'years']];
@@ -30,25 +30,39 @@ export function scheduleText(job) {
   return parts.length ? parts.join(', or ') + (parts.length > 1 ? ', whichever comes first' : '') : 'when it needs it';
 }
 
-/** When it's due, in words, and how to color it. */
-export function dueText(job) {
+/** "Nov 17", with the year only when it is not this one. */
+const shortDay = (day) => {
+  const when = new Date(`${day}T12:00:00`);
+  return when.toLocaleDateString(undefined, when.getFullYear() === new Date().getFullYear() ? { month: 'short', day: 'numeric' } : { month: 'short', day: 'numeric', year: 'numeric' });
+};
+
+/**
+ * When it's due, in words, and how to color it. With `voice` (the Upkeep pages), a late job says the day it was due ("Was due Nov 17"),
+ * a late bill or renewal says "Past due since Nov 17", and one late by its reading says which reading it passed ("Past its 5,000 miles").
+ * Without it (the other pages that show a badge) the words are as they were.
+ */
+export function dueText(job, voice = false) {
   const d = job.due;
-  if (d.needs_date) return { text: 'set the date', tone: 'bg-honey-100 text-honey-700' };
+  const cap = (t) => (voice ? t.charAt(0).toUpperCase() + t.slice(1) : t);
+  if (d.needs_date) return { text: cap('set the date'), tone: 'bg-honey-100 text-honey-700' };
   const unit = job.reading_unit ? ` ${job.reading_unit}` : '';
+  const hard = job.kind === 'bill' || job.kind === 'renewal';
+  const lateDays = voice && d.next_day ? `${hard ? 'Past due since' : 'Was due'} ${shortDay(d.next_day)}` : `late by ${-d.days_left} day${d.days_left === -1 ? '' : 's'}`;
   const byDays = d.days_left === null ? null
-    : d.days_left < 0 ? `late by ${-d.days_left} day${d.days_left === -1 ? '' : 's'}`
+    : d.days_left < 0 ? lateDays
       : d.days_left === 0 ? 'due today' : d.days_left === 1 ? 'due tomorrow' : d.days_left <= 30 ? `due in ${d.days_left} days` : `due ${dayText(d.next_day)}`;
+  const lateReading = voice && d.next_reading !== null ? `Past its ${number(d.next_reading)}${unit}` : `${number(-d.reading_left)}${unit} past`;
   const byReading = d.reading_left === null ? null
-    : d.reading_left < 0 ? `${number(-d.reading_left)}${unit} past` : d.reading_left === 0 ? 'due now' : `in ${number(d.reading_left)}${unit}`;
+    : d.reading_left < 0 ? lateReading : d.reading_left === 0 ? 'due now' : `in ${number(d.reading_left)}${unit}`;
   // Whichever is more pressing comes first: the one with less of its gap left.
   const span = job.every ? job.every.n * { day: 1, week: 7, month: 30, year: 365 }[job.every.unit] : 1;
   const readingFirst = d.reading_left !== null && (d.days_left === null || d.reading_left / (job.every_reading || 1) < d.days_left / span);
   const text = (readingFirst ? [byReading, byDays] : [byDays, byReading]).filter(Boolean).join(' · ') || (d.state === 'unscheduled' ? 'no schedule' : 'no reading yet');
-  return { text, tone: { overdue: 'bg-red-100 text-red-700', due: 'bg-honey-100 text-honey-700', soon: 'bg-honey-100 text-honey-700', later: 'bg-life-50 text-life-700', unscheduled: 'bg-gray-100 text-gray-600' }[d.state] };
+  return { text: cap(text), tone: { overdue: 'bg-red-100 text-red-700', due: 'bg-honey-100 text-honey-700', soon: 'bg-honey-100 text-honey-700', later: 'bg-life-50 text-life-700', unscheduled: 'bg-gray-100 text-gray-600' }[d.state] };
 }
 
-export function DueBadge({ job }) {
-  const { text, tone } = dueText(job);
+export function DueBadge({ job, voice = false }) {
+  const { text, tone } = dueText(job, voice);
   return <span className={`max-w-[9.5rem] shrink rounded px-1.5 py-0.5 text-right text-[11px] leading-tight ${tone}`} data-state={job.due.state}>{text}</span>;
 }
 
@@ -85,7 +99,7 @@ function ReadySets({ sets, jobs, onAdded }) {
       const s = (n) => (n === 1 ? '' : 's');
       setSaid({ ...said, [set.slug]: data.added === 0 ? `Nothing new was added: ${data.already} job${s(data.already)} already there.` : `Added ${data.added} job${s(data.added)}.${data.already ? ` ${data.already} ${data.already === 1 ? 'was' : 'were'} already there.` : ''}` });
       onAdded();
-    } catch (err) { setSaid({ ...said, [set.slug]: errorMessage(err, "Couldn't add them") }); }
+    } catch (err) { setSaid({ ...said, [set.slug]: errorMessage(err, "Those weren't added. Try again.") }); }
     setBusy(false);
   };
   return (
@@ -135,7 +149,8 @@ function ReadySets({ sets, jobs, onAdded }) {
 }
 
 // A bill or renewal with no date comes first, asking for one: it is not late, and it is not forgotten.
-const GROUPS = [['Set the date', 'date'], ['Late or due', ['overdue', 'due']], ['Coming up', ['soon']], ['Later', ['later']], ['When it needs it', ['unscheduled']]];
+// "Due now" holds jobs, chores, bills and renewals that are due today or past due, so each row's own words say which (see dueText).
+const GROUPS = [['Set the date', 'date'], ['Due now', ['overdue', 'due']], ['Coming up', ['soon']], ['Later', ['later']], ['When it needs it', ['unscheduled']]];
 
 /** Every upkeep job, the most pressing first, with the common ones to start from when there are none. */
 export default function UpkeepPage() {
@@ -175,7 +190,7 @@ export default function UpkeepPage() {
       const { data } = await axios.post(`/api/things/upkeep/${j.id}/done`, {});
       swap(data.job); rescore();
       setDidToday((m) => ({ ...m, [j.id]: { rec: Math.max(...data.done.map((d) => d.id)), group, details: false } }));
-    } catch (err) { setDidError(errorMessage(err, "Couldn't save that")); }
+    } catch (err) { setDidError(errorMessage(err, "That didn't save. Try again.")); }
   };
   const undoDid = async (j) => {
     setDidError('');
@@ -183,7 +198,7 @@ export default function UpkeepPage() {
       const { data } = await axios.delete(`/api/things/upkeep/done/${didToday[j.id].rec}`);
       swap(data); rescore();
       setDidToday((m) => ({ ...m, [j.id]: { ...m[j.id], rec: null } }));
-    } catch (err) { setDidError(errorMessage(err, "Couldn't undo that")); }
+    } catch (err) { setDidError(errorMessage(err, "That wasn't undone. Try again.")); }
   };
   const offered = starters.filter((s) => !have.has(s.name.toLowerCase()) && (!kind || (s.kind ?? 'job') === kind));
   const perMonth = monthly(jobs);
@@ -194,6 +209,15 @@ export default function UpkeepPage() {
       <div className="flex flex-wrap items-center gap-2">
         <h1 className="mr-auto text-xl font-semibold text-life-800 dark:text-life-50">Upkeep</h1>
         <button type="button" onClick={() => setModal({ job: { kind: kind || 'job' } })} className={buttonClass}>+ New</button>
+      </div>
+      <div>
+        <HowThisWorks>
+          <p>Jobs, chores, bills and renewals all come round again. Say how often, and Life Is shows when each is due.</p>
+          <p>Every time you mark one done is kept, with the reading, the minutes and the cost if you add them.</p>
+          <p>A late job or chore says "Was due" with its day. A late bill or renewal says "Past due since" its day.</p>
+          <p>A bill or renewal with no date waits under Set the date, and isn't counted as past due.</p>
+          <p>A chore can earn points. Points can be worth money for the children you list.</p>
+        </HowThisWorks>
       </div>
       <div className="flex flex-wrap gap-1.5" role="group" aria-label="What to show">
         <button type="button" onClick={() => setKind('')} aria-pressed={!kind} className={chip(!kind)}>Everything <span className="opacity-80">{jobs.length || ''}</span></button>
@@ -212,7 +236,7 @@ export default function UpkeepPage() {
       {scores && (kind === 'chore' || (!kind && scores.people.length > 0)) && (
         <section className={cardClass} aria-label="Chores this week">
           <h2 className="mb-1 font-semibold text-life-800 dark:text-life-50">Chores this week</h2>
-          {scores.people.length === 0 && <p className="text-sm text-gray-500 dark:text-life-300">Nobody has done one yet this week.</p>}
+          {scores.people.length === 0 && <p className="text-sm text-gray-500 dark:text-life-300">No chores done yet this week.</p>}
           <ul className="space-y-1">
             {scores.people.map((p, i) => (
               <li key={p.name} className="flex items-baseline gap-2 text-sm">
@@ -228,8 +252,7 @@ export default function UpkeepPage() {
       {jobs.length === 0 && tag && <p className={`${cardClass} text-center text-sm text-gray-500 dark:text-life-200`}>Nothing matches.</p>}
       {jobs.length === 0 && !tag && (
         <p className={`${cardClass} text-sm text-gray-600 dark:text-life-100`}>
-          Everything that comes round again: jobs like the furnace filter and the oil, bills and renewals like the rent and the car registration, and chores.
-          Say how often and what each needs. Life Is tells you when each is due, and keeps every time it was done.
+          Add a job, chore, bill or renewal, like the furnace filter or the car registration. Say how often, and Life Is shows when it's due.
         </p>
       )}
       {didError && <p role="alert" className="text-sm text-red-600">{didError}</p>}
@@ -239,7 +262,7 @@ export default function UpkeepPage() {
         return (
           <section key={title} className={cardClass} aria-label={title}>
             <h2 className="mb-1 font-semibold text-life-800 dark:text-life-50">{title}</h2>
-            {states === 'date' && <p className="mb-1 text-xs text-gray-500 dark:text-life-300">These need a date from you: open one and choose Change. Until then they are not counted as late.</p>}
+            {states === 'date' && <p className="mb-1 text-xs text-gray-500 dark:text-life-300">Open one, choose Change and add a date. Until then it isn't counted as late.</p>}
             <ul className="divide-y divide-life-50 dark:divide-life-700">
               {here.map((j) => (
                 <li key={j.id} className="flex flex-wrap items-center gap-2 py-2">
@@ -251,7 +274,7 @@ export default function UpkeepPage() {
                     </span>
                     {quick(j) && !didToday[j.id]?.rec && <span className="block text-xs text-gray-500 dark:text-life-300" data-last-done>{lastDoneText(j.last_done?.day, todayHere())}</span>}
                   </Link>
-                  <DueBadge job={j} />
+                  <DueBadge job={j} voice />
                   {/* Hidden just after a tap, so a double tap is not two records; back once details are saved. */}
                   {quick(j) && didToday[j.id]?.rec && !didToday[j.id].details ? null : (
                     <button type="button" onClick={() => (j.landlord ? navigate(`/things/upkeep/${j.id}?ask=1`) : quick(j) ? didIt(j) : setModal({ done: j }))} aria-label={`${j.name} ${doneWord(j).toLowerCase()}`} className="shrink-0 rounded-full border border-life-200 px-2.5 py-1 text-xs text-life-700 hover:bg-life-50 dark:border-life-700 dark:text-life-100"><Icon of="done" size={14} /> {doneWord(j)}</button>
@@ -273,7 +296,11 @@ export default function UpkeepPage() {
       {sets.length > 0 && !kind && !tag && (
         <details className={cardClass} role="region" aria-label="Ready-made sets" open={setsOpen ?? jobs.length === 0} onToggle={(e) => setSetsOpen(e.currentTarget.open)}>
           <summary className="flex min-h-[44px] cursor-pointer items-center font-semibold text-life-800 dark:text-life-50">Add a ready-made set</summary>
-          <p className="mb-2 text-xs text-gray-500 dark:text-life-300">Each set is a group of jobs and renewals for an American household. Look inside, uncheck what you don't need, then add it. You can change or remove each one afterward. A job with no fixed day is first due one round from today, so adding a set does not put a dozen jobs on your late list. Dates that vary by state or plan are left for you to set.</p>
+          <p className="mb-2 text-xs text-gray-500 dark:text-life-300">Open a set, uncheck what you don't need, then add it. You can change or remove each one afterward.</p>
+          <HowThisWorks>
+            <p>Each set is a group of jobs and renewals for an American household.</p>
+            <p>A job with no fixed day is first due one round from today, so adding a set doesn't make a dozen jobs late. Dates that vary by state or plan are left for you to set.</p>
+          </HowThisWorks>
           <ReadySets sets={sets} jobs={jobs} onAdded={load} />
         </details>
       )}
@@ -334,7 +361,7 @@ export function JobPage() {
                 job.due.latest_reading !== null && `now ${number(job.due.latest_reading)}${job.reading_unit ? ` ${job.reading_unit}` : ''}`].filter(Boolean).join(' · ')}
             </p>
           </div>
-          <DueBadge job={job} />
+          <DueBadge job={job} voice />
         </div>
         <div className="flex flex-wrap gap-2">
           {job.landlord ? (
@@ -469,7 +496,7 @@ function JobForm({ job, onDone }) {
       tools: form.tools, supplies: form.supplies.map((s) => ({ item_id: s.item_id, quantity: s.quantity === '' ? null : Number(s.quantity), unit: s.unit || null })),
       ...(making && !dated && form.last_day ? { last_done: { day: form.last_day, reading: form.last_reading === '' ? null : Number(form.last_reading) } } : {}),
     };
-    try { const { data } = job.id ? await axios.put(`/api/things/upkeep/${job.id}`, body) : await axios.post('/api/things/upkeep', body); data.tag_list = await saveTags('job', data.id, tags); onDone(data); } catch (err) { setError(errorMessage(err, "Couldn't save")); }
+    try { const { data } = job.id ? await axios.put(`/api/things/upkeep/${job.id}`, body) : await axios.post('/api/things/upkeep', body); data.tag_list = await saveTags('job', data.id, tags); onDone(data); } catch (err) { setError(errorMessage(err, "That didn't save. Try again.")); }
   };
 
   const dated = form.kind === 'bill' || form.kind === 'renewal';
@@ -480,17 +507,17 @@ function JobForm({ job, onDone }) {
         <Field label="What it is">
           <select value={form.kind} onChange={set('kind')} className={inputClass}>{Object.entries(KIND_ONE).map(([k, label]) => <option key={k} value={k}>{label}</option>)}</select>
         </Field>
-        <Field label="Its name *"><input required autoFocus={making} value={form.name} onChange={set('name')} placeholder={example} className={inputClass} /></Field>
+        <Field label="Name *"><input required autoFocus={making} value={form.name} onChange={set('name')} placeholder={example} className={inputClass} /></Field>
         {dated && <Field label={form.kind === 'bill' ? 'Next due on' : 'Runs out on'}><input type="date" value={form.first_due} onChange={set('first_due')} className={inputClass} /></Field>}
-        {dated && <Field label="What it costs each time"><input inputMode="decimal" value={form.amount} onChange={set('amount')} placeholder="0.00" className={inputClass} /></Field>}
-        {form.kind === 'chore' && <Field label="Points for doing it"><input type="number" min="0" max="1000" step="1" value={form.points} onChange={set('points')} placeholder="2" className={inputClass} /></Field>}
+        {dated && <Field label="Cost each time"><input inputMode="decimal" value={form.amount} onChange={set('amount')} placeholder="0.00" className={inputClass} /></Field>}
+        {form.kind === 'chore' && <Field label="Points"><input type="number" min="0" max="1000" step="1" value={form.points} onChange={set('points')} placeholder="2" className={inputClass} /></Field>}
         {form.kind === 'job' && (
           <label className="flex min-h-[44px] items-center gap-2 text-sm text-gray-700 dark:text-life-100 sm:col-span-2">
-            <input type="checkbox" checked={landlord} onChange={(e) => setLandlord(e.target.checked)} className="accent-life-600" /> This is the landlord's to fix (it says "Ask the landlord" in place of Done)
+            <input type="checkbox" checked={landlord} onChange={(e) => setLandlord(e.target.checked)} className="accent-life-600" /> The landlord fixes this. The button says "Ask the landlord" in place of Done.
           </label>
         )}
-        <Field label="Part of (an activity)"><input value={form.activity} onChange={set('activity')} placeholder="Home maintenance, Car, Garden" className={inputClass} /></Field>
-        <Field label="It's for">
+        <Field label="Activity"><input value={form.activity} onChange={set('activity')} placeholder="Home maintenance, Car, Garden" className={inputClass} /></Field>
+        <Field label="For">
           <select value={form.item_id} onChange={set('item_id')} className={inputClass}>
             <option value="">Nothing in particular</option>
             {things.map((t) => <option key={t.id} value={t.id}>{t.name}{t.place ? ` (${t.place})` : ''}</option>)}
@@ -523,7 +550,7 @@ function JobForm({ job, onDone }) {
         {form.by_time && form.by_reading && <p className="text-xs text-gray-500 dark:text-life-300">Whichever comes first.</p>}
         {dated && (
           <label className="flex items-center gap-2 text-sm text-gray-700 dark:text-life-100">
-            <input type="checkbox" checked={form.autopay} onChange={(e) => setForm({ ...form, autopay: e.target.checked })} className="accent-life-600" /> It pays itself (a reminder that money is about to leave)
+            <input type="checkbox" checked={form.autopay} onChange={(e) => setForm({ ...form, autopay: e.target.checked })} className="accent-life-600" /> It pays itself. You get a reminder that money is about to leave.
           </label>
         )}
         {making && !dated && (
@@ -572,7 +599,7 @@ function JobForm({ job, onDone }) {
         </div>
       </div>
       )}
-      {!dated && <Field label="Steps, one on each line"><textarea rows={3} value={form.steps} onChange={set('steps')} className={inputClass} /></Field>}
+      {!dated && <Field label="Steps, one per line"><textarea rows={3} value={form.steps} onChange={set('steps')} className={inputClass} /></Field>}
       <TagPicker value={tags} onChange={setTags} />
       <Field label="Notes"><textarea rows={2} value={form.note} onChange={set('note')} placeholder={dated ? 'account number, who to call, where to pay' : 'filter size, part numbers, who to call'} className={inputClass} /></Field>
       {error && <p className="text-sm text-red-600" role="alert">{error}</p>}
@@ -607,7 +634,7 @@ function DoneForm({ job, onDone, replace = null }) {
         day: form.day, reading: form.reading === '' ? null : Number(form.reading), minutes: form.minutes === '' ? null : Number(form.minutes),
         cost_cents: cents, note: form.note || null, by_member: who === '' ? null : Number(who), spend: form.spend && cents ? { category_id: form.category_id === '' ? null : Number(form.category_id) } : null,
       })).data);
-    } catch (err) { setError(errorMessage(err, "Couldn't keep that")); setBusy(false); }
+    } catch (err) { setError(errorMessage(err, "That didn't save. Try again.")); setBusy(false); }
   };
   const gather = [...job.tools.map((t) => `${t.name}${t.place ? ` (${t.place})` : ''}`), ...job.supplies.map((s) => `${s.amount} ${s.name}`)];
   return (
@@ -620,7 +647,7 @@ function DoneForm({ job, onDone, replace = null }) {
           </select>
         </Field>
       )}
-      {gather.length > 0 && <p className="text-xs text-gray-600 dark:text-life-200">Each tool notes it was used for this; supplies come out of what you have. {gather.join(' · ')}</p>}
+      {gather.length > 0 && <p className="text-xs text-gray-600 dark:text-life-200">Each tool notes this use. Supplies come out of what you have. {gather.join(' · ')}</p>}
       <div className="grid grid-cols-2 gap-3">
         <Field label="When"><input type="date" required value={form.day} onChange={set('day')} className={inputClass} /></Field>
         {dated ? null : job.every_reading
@@ -655,7 +682,7 @@ function ReadingForm({ job, onDone }) {
   const [error, setError] = useState('');
   const submit = async (e) => {
     e.preventDefault();
-    try { onDone((await axios.post(`/api/things/upkeep/${job.id}/reading`, { value: Number(value) })).data); } catch (err) { setError(errorMessage(err, "Couldn't keep that")); }
+    try { onDone((await axios.post(`/api/things/upkeep/${job.id}/reading`, { value: Number(value) })).data); } catch (err) { setError(errorMessage(err, "That didn't save. Try again.")); }
   };
   return (
     <form onSubmit={submit} className="space-y-3">
@@ -677,22 +704,22 @@ function Family({ members, setMembers, pointCents, onPoints }) {
   const add = async (e) => {
     e.preventDefault();
     setError('');
-    try { setMembers((await axios.post('/api/things/upkeep/members', { name })).data); setName(''); } catch (err) { setError(errorMessage(err, "Couldn't add them")); }
+    try { setMembers((await axios.post('/api/things/upkeep/members', { name })).data); setName(''); } catch (err) { setError(errorMessage(err, "They weren't added. Try again.")); }
   };
   const remove = async (m) => {
     if (!window.confirm(`Take ${m.name} out of the household? What they did stays in each chore's history.`)) return;
     setError('');
-    try { setMembers((await axios.delete(`/api/things/upkeep/members/${m.id}`)).data); } catch (err) { setError(errorMessage(err, "Couldn't take them out")); }
+    try { setMembers((await axios.delete(`/api/things/upkeep/members/${m.id}`)).data); } catch (err) { setError(errorMessage(err, "They weren't taken out. Try again.")); }
   };
   const saveWorth = async () => {
     const cents = worth.trim() === '' ? null : Math.round(Number(worth.replace(/[^0-9.]/g, '')) * 100);
-    if (cents !== null && Number.isNaN(cents)) { setError('What a point is worth is a number, like 0.50'); return; }
+    if (cents !== null && Number.isNaN(cents)) { setError('Use a number, like 0.50.'); return; }
     setError('');
-    try { onPoints((await axios.put('/api/things/upkeep/points', { cents })).data); } catch (err) { setError(errorMessage(err, "Couldn't save that")); }
+    try { onPoints((await axios.put('/api/things/upkeep/points', { cents })).data); } catch (err) { setError(errorMessage(err, "That didn't save. Try again.")); }
   };
   return (
     <div className="mt-3 space-y-2 border-t border-life-50 pt-3 dark:border-life-700" data-family>
-      <h3 className="text-xs font-medium text-gray-600 dark:text-life-200">Who does chores, without a sign-in of their own</h3>
+      <h3 className="text-xs font-medium text-gray-600 dark:text-life-200">Chores for people without a sign-in</h3>
       {members.length > 0 && (
         <ul className="flex flex-wrap gap-1.5" aria-label="In the household">
           {members.map((m) => (
@@ -740,19 +767,19 @@ function Allowance({ scores, members }) {
   useEffect(() => {
     let live = true;
     const params = { period, start_on: weekStartsOn(), ...(period === 'custom' ? { from, to } : {}) };
-    axios.get('/api/things/upkeep/allowance', { params }).then(({ data: d }) => { if (live) { setData(d); setError(''); } }).catch((err) => { if (live) setError(errorMessage(err, "Couldn't add that up")); });
+    axios.get('/api/things/upkeep/allowance', { params }).then(({ data: d }) => { if (live) { setData(d); setError(''); } }).catch((err) => { if (live) setError(errorMessage(err, "The totals didn't load. Try again.")); });
     return () => { live = false; };
   }, [period, from, to, scores, members.length, stamp]);
   const pay = async (p) => {
     const text = `${p.name}: ${pointsText(p.owing_points)}${p.owing_cents !== null ? `, ${centsText(p.owing_cents)}` : ''}, through ${dayText(p.pay_through)}`;
     if (!window.confirm(`Mark as paid? ${text}`)) return;
     setSaid(''); setError('');
-    try { await axios.post('/api/things/upkeep/allowance/paid', { member_id: p.id, through: p.pay_through }); setSaid(`${p.name} is marked as paid through ${dayText(p.pay_through)}.`); setStamp((n) => n + 1); } catch (err) { setError(errorMessage(err, "Couldn't mark that")); }
+    try { await axios.post('/api/things/upkeep/allowance/paid', { member_id: p.id, through: p.pay_through }); setSaid(`${p.name} is marked as paid through ${dayText(p.pay_through)}.`); setStamp((n) => n + 1); } catch (err) { setError(errorMessage(err, "That wasn't marked as paid. Try again.")); }
   };
   const undo = async (h) => {
     if (!window.confirm(`Undo the payment to ${h.name} through ${dayText(h.through)}?`)) return;
     setSaid(''); setError('');
-    try { await axios.delete(`/api/things/upkeep/allowance/paid/${h.id}`); setSaid('That payment is undone.'); setStamp((n) => n + 1); } catch (err) { setError(errorMessage(err, "Couldn't undo that")); }
+    try { await axios.delete(`/api/things/upkeep/allowance/paid/${h.id}`); setSaid('That payment is undone.'); setStamp((n) => n + 1); } catch (err) { setError(errorMessage(err, "That payment wasn't undone. Try again.")); }
   };
   const worth = data?.point_cents ?? null;
   const lastFor = new Set();
@@ -828,7 +855,7 @@ function AskForm({ job, onDone, onClose }) {
   useEffect(() => {
     let live = true;
     const body = { what: form.what || null, since: form.since || null, place: form.place || null };
-    axios.post(`/api/things/renting/jobs/${job.id}/preview`, body).then(({ data }) => { if (live) { setText(data.text); setError(''); } }).catch((err) => { if (live) setError(errorMessage(err, "Couldn't write the note")); });
+    axios.post(`/api/things/renting/jobs/${job.id}/preview`, body).then(({ data }) => { if (live) { setText(data.text); setError(''); } }).catch((err) => { if (live) setError(errorMessage(err, "The note didn't write. Try again.")); });
     return () => { live = false; };
   }, [form, job.id]);
   /** Keeping the note is what marks the landlord as asked. It is kept once for each tap on Copy or Share. */
@@ -843,18 +870,18 @@ function AskForm({ job, onDone, onClose }) {
     try {
       const body = kept ? text : await keep();
       try { await navigator.clipboard.writeText(body); setState('copied'); } catch { box.current?.select(); setState('manual'); }
-    } catch (err) { setError(errorMessage(err, "Couldn't keep the note")); }
+    } catch (err) { setError(errorMessage(err, "The note didn't save. Try again.")); }
   };
   const share = async () => {
     setError('');
     try {
       const body = kept ? text : await keep();
       await navigator.share({ title: job.name, text: body });
-    } catch (err) { if (err?.name !== 'AbortError') setError(errorMessage(err, "Couldn't open the share sheet")); }
+    } catch (err) { if (err?.name !== 'AbortError') setError(errorMessage(err, "Sharing didn't open. Try again.")); }
   };
   return (
     <div className="space-y-3">
-      <p className="text-xs text-gray-500 dark:text-life-300">Life Is writes the note. You send it yourself, however you reach your landlord. Nothing is sent from here.</p>
+      <p className="text-xs text-gray-500 dark:text-life-300">Life Is writes the note. You send it yourself. Nothing is sent from here.</p>
       <Field label="What is wrong"><textarea rows={3} value={form.what} onChange={set('what')} className={inputClass} /></Field>
       <div className="grid gap-3 sm:grid-cols-2">
         <Field label="Since when"><input type="date" value={form.since} onChange={set('since')} className={inputClass} /></Field>

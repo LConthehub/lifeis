@@ -232,7 +232,7 @@ type SetDef = { slug: string; name: string; about: string; jobs: SetJob[] };
 
 const YEAR = { every_n: 1, every_unit: 'year' } as const;
 const SET_DEFS: SetDef[] = [
-  { slug: 'house', name: 'Around the house', about: 'The yearly round of an American home: alarms, filters, gutters, the furnace and the pipes before winter.', jobs: [
+  { slug: 'house', name: 'Around the house', about: 'Alarms, filters, gutters, the furnace and the pipes before winter.', jobs: [
     { name: 'Test the smoke and CO alarms', activity: 'Home maintenance', every_n: 1, every_unit: 'month', note: 'Press the test button on each one.' },
     { name: 'Change smoke alarm batteries (spring)', activity: 'Home maintenance', ...YEAR, on: [[3, 8]], note: 'Clocks go forward the second Sunday in March. Alarms with sealed batteries have none to change: replace the whole alarm when it says to, about every 10 years.' },
     { name: 'Change smoke alarm batteries (fall)', activity: 'Home maintenance', ...YEAR, on: [[11, 1]], note: 'Clocks go back the first Sunday in November. Alarms with sealed batteries have none to change.' },
@@ -258,7 +258,7 @@ const SET_DEFS: SetDef[] = [
     { name: 'Emissions test', activity: 'Car', kind: 'renewal', every_n: 2, every_unit: 'year', note: 'Only some states and counties ask for one, and your state sets how often. Set the date and how often, or remove this.' },
     { name: 'Car insurance', activity: 'Car', kind: 'renewal', every_n: 6, every_unit: 'month', note: 'Set the date to when your policy renews.' },
   ] },
-  { slug: 'papers', name: 'Papers and money', about: 'Taxes, insurance, the papers that run out, and the dates that come once a year.', jobs: [
+  { slug: 'papers', name: 'Papers and money', about: 'Taxes, insurance, and the papers that run out.', jobs: [
     { name: 'File federal and state taxes', activity: 'Papers', kind: 'renewal', ...YEAR, on: [[4, 15]], note: 'Federal returns are due April 15, or the next business day when it falls on a weekend or holiday. Check your state\'s date.' },
     { name: 'Property tax', activity: 'Papers', kind: 'renewal', ...YEAR, note: 'Your county sets when it is due, and some bill twice a year. Set the date from your bill, or remove this if you rent.' },
     { name: "Driver's license", activity: 'Papers', kind: 'renewal', every_n: 4, every_unit: 'year', note: 'Your state sets how often: from 4 to 8 years. Set the date and how often to your state\'s.' },
@@ -274,7 +274,7 @@ const SET_DEFS: SetDef[] = [
     { name: 'Eye exam', activity: 'Health', ...YEAR, note: 'Some people go every two years: ask your eye doctor.' },
     { name: 'Flu shot', activity: 'Health', ...YEAR, on: [[10, 1]], note: 'Fall is the usual time to get it.' },
   ] },
-  { slug: 'yard', name: 'Yard and seasons', about: 'A few seasonal jobs outside. Lawn care depends too much on where you live to list here.', jobs: [
+  { slug: 'yard', name: 'Yard and seasons', about: 'A few seasonal jobs outside. Lawn care varies too much by place to list.', jobs: [
     { name: 'Service the lawn mower', activity: 'Garden', ...YEAR, on: [[3, 15]], note: 'Before the first mow: sharpen the blade, change the oil and the spark plug.' },
     { name: 'Clean the grill', activity: 'Garden', ...YEAR, on: [[4, 22]], note: 'A good scrub before the first cookout.' },
     { name: 'Store the hoses', activity: 'Garden', ...YEAR, on: [[10, 22]], note: 'Drain and coil them before freezing weather.' },
