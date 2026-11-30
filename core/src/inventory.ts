@@ -835,7 +835,7 @@ export function inventory(db: Db, owner: number, clock: Clock = () => new Date()
      * as they are. `only` adds just the kinds with those names. An older set name stands for the sets it was split into.
      */
     async addStarter(slug: string, only?: string[]): Promise<Kind[]> {
-      const sets = (STARTER_ALIASES[slug] ?? [slug]).map((one) => STARTERS.find((starter) => starter.slug === one));
+      const sets = (Object.hasOwn(STARTER_ALIASES, slug) ? STARTER_ALIASES[slug]! : [slug]).map((one) => STARTERS.find((starter) => starter.slug === one));
       if (sets.some((starter) => !starter)) throw new Problem(404, "That ready-made set isn't one Life Is has.");
       return atomic(db, async (tx) => {
         for (const starter of sets) {

@@ -127,6 +127,9 @@ it('an older phone app may still send outdoors, home, car and electronics, and t
   expect(added.map((k) => k.name).sort()).toEqual(['Bikes', 'Camping gear', 'Fishing tackle', 'Sports gear']);
   await expect(inventory(db, other, clock).addStarter('moon')).rejects.toMatchObject({ status: 404 });
   await expect(life(db, other, clock).saveProfile(['moon'])).rejects.toMatchObject({ status: 400 });
+  // A word every JavaScript object knows is refused like any other.
+  await expect(inventory(db, other, clock).addStarter('constructor')).rejects.toMatchObject({ status: 404 });
+  await expect(life(db, other, clock).saveProfile(['constructor'])).rejects.toMatchObject({ status: 400 });
 
   const old2 = start(db, (await db.run("INSERT INTO users (username, password_hash, created_at) VALUES ('old2', 'x', 'now')")).lastId, clock);
   await expect(old2.interests({ wants: ['projects'], hobbies: ['eating'] })).rejects.toMatchObject({ status: 400 }); // not a hobby

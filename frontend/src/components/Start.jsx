@@ -274,7 +274,7 @@ export function StartDialog({ onDone, onClose, fresh = false }) {
                 {w.key === 'projects' && wants.includes('projects') && (
                   <fieldset className="ml-3 space-y-1 border-l-2 border-life-100 pl-3 dark:border-life-700">
                     <legend className="text-xs font-medium text-gray-600 dark:text-life-200">What do you make or do?</legend>
-                    <HobbyLines lines={s.options.hobby_lines} chosen={hobbies} setChosen={setHobbies} rowClass={picked} tickClass={tick} name="setup" />
+                    <HobbyLines lines={s.options.hobby_lines ?? s.options.hobbies.map((h) => ({ ...h, area: h.key }))} chosen={hobbies} setChosen={setHobbies} rowClass={picked} tickClass={tick} name="setup" />
                     <p className="text-xs text-gray-500 dark:text-life-300">Don’t see yours? You can add your own later in Projects and Things.</p>
                   </fieldset>
                 )}

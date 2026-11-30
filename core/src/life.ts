@@ -55,7 +55,7 @@ export const AREAS: Area[] = [
 const OLDER_AREAS: Record<string, string[]> = { outdoors: ['camping', 'fishing', 'sports'] };
 
 /** Whether a key is an interest Life Is knows, now or in an older version. */
-export const isArea = (key: unknown): boolean => typeof key === 'string' && (AREAS.some((area) => area.key === key) || key in OLDER_AREAS);
+export const isArea = (key: unknown): boolean => typeof key === 'string' && (AREAS.some((area) => area.key === key) || Object.hasOwn(OLDER_AREAS, key));
 
 /** What a list of saved or sent keys means: older keys read as what they became, unknown keys dropped, each key once. */
 export function readAreas(list: unknown): string[] {
@@ -63,7 +63,7 @@ export function readAreas(list: unknown): string[] {
   const out: string[] = [];
   for (const key of list) {
     if (typeof key !== 'string') continue;
-    for (const one of OLDER_AREAS[key] ?? [key]) if (AREAS.some((area) => area.key === one) && !out.includes(one)) out.push(one);
+    for (const one of Object.hasOwn(OLDER_AREAS, key) ? OLDER_AREAS[key]! : [key]) if (AREAS.some((area) => area.key === one) && !out.includes(one)) out.push(one);
   }
   return out;
 }

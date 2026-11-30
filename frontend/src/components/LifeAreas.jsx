@@ -32,9 +32,11 @@ export function LifeAreasPicker({ onSaved, onSkip, saveLabel = 'Save' }) {
     }
   };
   if (!profile) return null;
+  // A server from before the lines sends only the options: each is then a plain check box.
+  const lines = profile.lines ?? profile.options.map((o) => ({ ...o, area: o.key }));
   return (
     <div className="space-y-3">
-      {GROUPS.map(([group, title]) => (
+      {GROUPS.filter(([group]) => group === 'home' || lines.some((l) => l.group === group)).map(([group, title]) => (
         <fieldset key={group} className="space-y-2">
           <legend className="text-xs font-semibold uppercase tracking-wide text-life-600 dark:text-life-300">{title}</legend>
           {group === 'home' ? (
@@ -50,7 +52,7 @@ export function LifeAreasPicker({ onSaved, onSkip, saveLabel = 'Save' }) {
               ))}
             </div>
           ) : (
-            <HobbyLines lines={profile.lines.filter((l) => l.group === group)} chosen={chosen} setChosen={setChosen} rowClass={row} tickClass="mt-0.5 accent-life-600" showAbout name={`life-${group}`} />
+            <HobbyLines lines={lines.filter((l) => l.group === group)} chosen={chosen} setChosen={setChosen} rowClass={row} tickClass="mt-0.5 accent-life-600" showAbout name={`life-${group}`} />
           )}
         </fieldset>
       ))}

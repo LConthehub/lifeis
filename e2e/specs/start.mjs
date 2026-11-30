@@ -241,6 +241,8 @@ check('and the chosen parts are what shows', (await page.locator('nav[aria-label
   const doing2 = page.locator('section', { has: page.getByRole('heading', { name: 'What Life Is looks after' }) }).last().locator('fieldset', { hasText: 'Things you make and do' }).first();
   const rows2 = await choiceRows(doing2);
   check('a line starts open when something inside it is checked', rows2.some((r) => /^Fishing/.test(r)) && await doing2.getByLabel(/^Fishing/).isChecked(), rows2.join('|'));
+  await doing2.getByLabel(/^Fishing/).uncheck(); await wait(page, 200);
+  check('and it stays open when the last choice inside is unchecked, so another can be picked', (await choiceRows(doing2)).some((r) => /^Camping/.test(r)), (await choiceRows(doing2)).join('|'));
 }
 
 // ---------- someone else: skip on step 1 ----------
