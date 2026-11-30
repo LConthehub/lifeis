@@ -63,7 +63,7 @@ export function dueText(job, voice = false) {
 
 export function DueBadge({ job, voice = false }) {
   const { text, tone } = dueText(job, voice);
-  return <span className={`max-w-[9.5rem] shrink rounded px-1.5 py-0.5 text-right text-[11px] leading-tight ${tone}`} data-state={job.due.state}>{text}</span>;
+  return <span className={`max-w-[9.5rem] shrink rounded px-1.5 py-0.5 ${voice ? 'text-left' : 'text-right'} text-[11px] leading-tight ${tone}`} data-state={job.due.state}>{text}</span>;
 }
 
 /** The form of a name used to tell whether two are the same: case and spacing don't count. */
