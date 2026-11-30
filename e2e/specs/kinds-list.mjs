@@ -152,7 +152,7 @@ check('Tab stays inside the picker, never reaching the form behind it', trapped)
 await sheet.locator('[data-open-key="g:kitchen"]').focus(); await page.keyboard.press(' '); await wait(300);
 check('Space opens a group, and it says so (aria-expanded)', (await sheet.locator('[data-open-key="g:kitchen"]').getAttribute('aria-expanded')) === 'true');
 await searchOf(sheet).focus(); await page.keyboard.type('zipper'); await wait(400);
-check('typing keeps focus in the search box', await focusedIs(page, 'input[type=search]'));
+check('typing keeps focus in the search box', await focusedIs(page, 'input[aria-label="Search the kinds of things"]'));
 await page.keyboard.press('Tab'); await wait(100);
 check('Tab goes to the first match', await focusedIs(page, '[data-kind-key="sewing.zippers"]'));
 await page.keyboard.press('Enter'); await wait(1500);
@@ -169,7 +169,7 @@ check('the typed words are marked in the label', (await sheet.locator('mark').co
 check('a name that is exactly there offers no second one', (await sheet.locator('[data-make-own]').count()) === 0);
 await searchOf(sheet).fill('thre'); await wait(300);
 check('matches that are not exactly the name still offer to make a kind called that', await sheet.locator('[data-make-own]').isVisible() && /Make a kind called "thre"/.test(await sheet.locator('[data-make-own]').innerText()));
-check('typing kept focus in the search box', await focusedIs(page, 'input[type=search]'));
+check('typing kept focus in the search box', await focusedIs(page, 'input[aria-label="Search the kinds of things"]'));
 await searchOf(sheet).fill('thread'); await wait(300);
 check('every row is at least 44px tall in the results', (await smallRows(sheet)).length === 0, (await smallRows(sheet)).join('; '));
 await page.screenshot({ path: `${shots}/kinds-3-search-375.png` });
@@ -390,6 +390,8 @@ check('Settings: then the Car group', await lifeBox.locator('legend', { hasText:
 check('Settings: no line promises ready-made kinds', !/ready-made kinds/.test(lifeText) && /Unchecking never deletes anything/.test(lifeText));
 await lifeBox.getByLabel(/^Arts and crafts/).check(); await wait(300);
 await lifeBox.scrollIntoViewIfNeeded();
+// The bars that stay in place would cut across a tall picture: hide them for it.
+await page.evaluate(() => document.querySelectorAll('header, nav').forEach((el) => { if (getComputedStyle(el).position === 'fixed' || getComputedStyle(el).position === 'sticky') el.style.visibility = 'hidden'; }));
 await lifeBox.screenshot({ path: `${shots}/kinds-setup-375.png` });
 await lifeBox.getByLabel(/^Arts and crafts/).uncheck();
 

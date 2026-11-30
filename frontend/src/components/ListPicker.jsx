@@ -103,7 +103,7 @@ function Sheet({ title, onClose, search, children, busy }) {
 
 function SearchBox({ value, onChange, hint, label, onEnter }) {
   return (
-    <input type="search" value={value} onChange={(e) => onChange(e.target.value)} placeholder={hint} aria-label={label} autoComplete="off" enterKeyHint="search"
+    <input type="text" value={value} onChange={(e) => onChange(e.target.value)} placeholder={hint} aria-label={label} autoComplete="off" enterKeyHint="search"
       onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); onEnter?.(); } }}
       className={`${inputClass} min-h-[46px] text-base`} />
   );

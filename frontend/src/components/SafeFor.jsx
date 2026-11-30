@@ -114,7 +114,7 @@ export function SafeForFields({ safe, setUse, errorFor, generalError }) {
             {s.answer === 'yes' && heat && (
               <label className="block space-y-1">
                 <span className="block text-xs font-medium text-gray-600 dark:text-life-200">{`Highest temperature for the ${use} (°F)`}</span>
-                <input type="number" inputMode="numeric" min="100" max="1000" step="1" value={s.temp} onChange={(e) => setUse(use, { temp: e.target.value })} className={`${inputClass} min-h-[44px]`} />
+                <input type="number" inputMode="numeric" step="1" value={s.temp} onChange={(e) => setUse(use, { temp: e.target.value })} className={`${inputClass} min-h-[44px]`} />
               </label>
             )}
             {s.answer === 'yes' && use === 'stovetop' && (
