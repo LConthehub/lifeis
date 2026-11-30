@@ -29,6 +29,7 @@
  * Nothing about a gun leaves the person's own trip, and a hunting part is never shown to anyone else.
  */
 import { atomic, type Db, type Queries } from './db.ts';
+import { READY_KINDS } from './catalog.ts';
 import { dateInYear } from './holidayDates.ts';
 import { inventory, type Inventory, type Item } from './inventory.ts';
 import { kitchen } from './kitchen.ts';
@@ -51,10 +52,13 @@ const SPEND_BEFORE = 90;
 const SPEND_AFTER = 45;
 
 /** Where a part's bring list can be filled from: things of these kinds, or for these activities. */
+const namesIn = (section: string) => READY_KINDS.filter((k) => k.section === section).map((k) => k.name);
+const CAMPING_KINDS = namesIn('camping');
+const FISHING_KINDS = namesIn('fishing');
 export const GEAR_SOURCES: { part: Part; kinds: string[]; activities: string[] }[] = [
-  { part: 'camping', kinds: ['Camping gear'], activities: ['Camping'] },
-  { part: 'fishing', kinds: ['Fishing tackle'], activities: ['Fishing'] },
-  { part: 'hunting', kinds: ['Hunting gear', 'Firearms'], activities: ['Hunting'] },
+  { part: 'camping', kinds: CAMPING_KINDS, activities: ['Camping'] },
+  { part: 'fishing', kinds: FISHING_KINDS, activities: ['Fishing'] },
+  { part: 'hunting', kinds: ['Hunting gear', 'Firearms'], activities: ['Hunting and shooting', 'Hunting'] },
 ];
 
 /**
@@ -277,7 +281,7 @@ export function outdoorTrips(db: Db, owner: number, clock: Clock = () => new Dat
   async function kitchenCheck(day: string, end: string): Promise<KitchenCheck> {
     const all = await things().listItems();
     const find = (word: string) => {
-      const hit = all.find((t) => t.name.toLowerCase().includes(word)) ?? all.find((t) => Object.values(t.values).join(' ').toLowerCase().includes(word) && t.kind === 'Camping gear');
+      const hit = all.find((t) => t.name.toLowerCase().includes(word)) ?? all.find((t) => Object.values(t.values).join(' ').toLowerCase().includes(word) && CAMPING_KINDS.includes(t.kind));
       return hit ? hit.name : null;
     };
     return { cooler: find('cooler'), stove: find('stove'), equipment: await kitchen(db, owner, clock).equipmentCheck(day, dayNumber(end) - dayNumber(day) + 1) };
@@ -285,7 +289,7 @@ export function outdoorTrips(db: Db, owner: number, clock: Clock = () => new Dat
 
   /** Tackle with a "running low" amount that has been reached: line, hooks, weights, lures. */
   async function tackleLow(): Promise<TackleLow[]> {
-    return (await things().listItems({ low: true })).filter((t) => t.kind === 'Fishing tackle').map((t) => ({ id: t.id, name: t.name, amount: t.amount }));
+    return (await things().listItems({ low: true })).filter((t) => FISHING_KINDS.includes(t.kind)).map((t) => ({ id: t.id, name: t.name, amount: t.amount }));
   }
 
   /** The license for each kind asked about (fishing, hunting), against the last day. */
@@ -627,7 +631,7 @@ export function outdoorTrips(db: Db, owner: number, clock: Clock = () => new Dat
       if (after === 'repair' && o.job_id === null) {
         const y = await yearRow(db, planId);
         const t = await tripRow(db, y.trip_id);
-        const job = await upkeep(db, owner, clock).create({ name: `Repair: ${o.label}`, activity: o.part === 'camping' ? 'Camping' : o.part === 'fishing' ? 'Fishing' : 'Hunting',
+        const job = await upkeep(db, owner, clock).create({ name: `Repair: ${o.label}`, activity: o.part === 'camping' ? 'Camping' : o.part === 'fishing' ? 'Fishing' : 'Hunting and shooting',
           item_id: o.thing_id, first_due: today(), note: `Found after ${t.name} ${y.year}.` });
         await db.run('UPDATE outdoor_gear SET job_id = ? WHERE id = ?', [job.id, id]);
       }

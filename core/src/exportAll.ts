@@ -23,7 +23,8 @@ import { calendarMonths, CALENDARS, type CalendarName } from './holidayDates.ts'
 import { addressFrom, chosenNames, SERVICE_COLORS, SERVICE_ICONS, servicesSeenBy } from './homeServices.ts';
 import { noteHistory } from './history.ts';
 import { reachOf, within } from './household.ts';
-import { guardOfKindName } from './starters.ts';
+import { guardOfKindName, readyByKey } from './catalog.ts';
+import { MAX_SAFE_NOTE, MAX_TEMP_F, MIN_TEMP_F, SAFE_USES, STOVES } from './safeFor.ts';
 import { assetLabel, assetNumber, GONE_HOW, placePaths } from './inventory.ts';
 import { kitchen } from './kitchen.ts';
 import { halvesOf } from './letterboxd.ts';
@@ -425,16 +426,17 @@ async function gather(q: Queries, owner: number, today: string, out: Out): Promi
       .map((b) => [str(b.barcode), str(b.name), str(b.label), str(b.size_quantity), str(b.size_unit)]));
 
   // ---------- things ----------
-  const kinds = await all('SELECT id, name, icon, unit, activity FROM kinds WHERE owner_id = ? ORDER BY name COLLATE NOCASE, id');
-  const fields = await all('SELECT f.id, f.kind_id, f.name, f.type, f.unit, f.choices FROM kind_fields f JOIN kinds k ON k.id = f.kind_id WHERE k.owner_id = ? ORDER BY f.kind_id, f.sort_order, f.id');
+  const kinds = await all('SELECT id, name, icon, unit, activity, ready, safe_for FROM kinds WHERE owner_id = ? ORDER BY name COLLATE NOCASE, id');
+  const fields = await all('SELECT f.id, f.kind_id, f.name, f.type, f.unit, f.choices, f.shown_for FROM kind_fields f JOIN kinds k ON k.id = f.kind_id WHERE k.owner_id = ? ORDER BY f.kind_id, f.sort_order, f.id');
   const kindRows: Cell[][] = [];
   for (const k of kinds) {
     const mine = fields.filter((f) => f.kind_id === k.id);
     const choices = (f: R) => { try { return (JSON.parse(str(f.choices) || '[]') as string[]).join('; '); } catch { return ''; } };
-    if (mine.length === 0) kindRows.push([str(k.name), str(k.icon), str(k.unit), str(k.activity), '', '', '', '']);
-    for (const f of mine) kindRows.push([str(k.name), str(k.icon), str(k.unit), str(k.activity), str(f.name), str(f.type), str(f.unit), choices(f)]);
+    const extra = [str(k.ready), k.safe_for ? 'yes' : ''];
+    if (mine.length === 0) kindRows.push([str(k.name), str(k.icon), str(k.unit), str(k.activity), '', '', '', '', ...extra, '']);
+    for (const f of mine) kindRows.push([str(k.name), str(k.icon), str(k.unit), str(k.activity), str(f.name), str(f.type), str(f.unit), choices(f), ...extra, str(f.shown_for)]);
   }
-  out.csv('kinds.csv', ['Kind', 'Icon', 'Usual unit', 'For activity', 'Field', 'Field is', 'Field unit', 'Choices'], kindRows);
+  out.csv('kinds.csv', ['Kind', 'Icon', 'Usual unit', 'For activity', 'Field', 'Field is', 'Field unit', 'Choices', 'Ready-made key', 'Safe for', 'Field shown when'], kindRows);
 
   const items = await all(`SELECT i.id, i.name, i.kind_id, k.name AS kind, i.quantity, i.unit, i.place_id, i.low_at, i.note, i.barcode, i.model, i.serial,
       i.bought_on, i.bought_at, i.price_cents, i.value_cents, i.warranty_until,
@@ -484,6 +486,10 @@ async function gather(q: Queries, owner: number, today: string, out: Out): Promi
     ownRows.push([str(thing.name), where(thing.place_id), str(f.name), str(f.value)]);
   }
   out.csv('thing-own-fields.csv', ['Thing', 'Place', 'Field', 'Value'], ownRows);
+  // "Safe for" answers. Only a yes or a no is kept: a use with no row is "not sure", and comes back that way.
+  out.csv('thing-safe-for.csv', ['Thing', 'Place', 'Use', 'Answer', 'Highest temperature (F)', 'Stoves', 'Note'],
+    (await all('SELECT s.item_id, s.use, s.answer, s.max_temp_f, s.stoves, s.note FROM item_safe_for s JOIN items i ON i.id = s.item_id WHERE i.owner_id = ? ORDER BY s.item_id, s.use'))
+      .map((a) => { const t = itemName.get(a.item_id as number)!; return [str(t.name), where(t.place_id), str(a.use), str(a.answer), str(a.max_temp_f), str(a.stoves).replaceAll(',', '; '), str(a.note)]; }));
   const piecesChecked = new Map<number, { on: Value | undefined; missing: Value | undefined }>();
   for (const c of await all('SELECT id, pieces_checked_on, pieces_checked_missing FROM items WHERE owner_id = ? AND pieces_checked_on IS NOT NULL')) {
     piecesChecked.set(c.id as number, { on: c.pieces_checked_on, missing: c.pieces_checked_missing });
@@ -1004,9 +1010,10 @@ const FILE_ABOUT: [string, string][] = [
   ['stores.csv', 'The stores you use, to choose from.'],
   ['barcodes.csv', 'The barcodes you taught Life Is for groceries: which ingredient each is, its product name and its size.'],
   ['places.csv', 'Every place (a room, a shelf, a box) as its full path, such as Sewing room › Shelf 2.'],
-  ['kinds.csv', 'The kinds of thing you made (Fabric, Seeds) and the fields each has.'],
+  ['kinds.csv', 'The kinds of thing you have (Fabric, Seeds) and the fields each has, with which ready-made kind it came from and whether it asks what a thing is safe for.'],
   ['things.csv', 'Everything you keep: where it is, how many, what it cost and is worth, model and serial number, warranty, asset number, whether it is insured, whether it has gone (sold, given away, thrown out or stolen), who a private thing is shared with, and a column for each field of its kind.'],
   ['thing-own-fields.csv', 'The fields you added to one thing yourself: a name and a value for each.'],
+  ['thing-safe-for.csv', 'What each kitchen thing is safe for (oven, microwave, stovetop, dishwasher, freezer, broiler). A use that is not here is not sure.'],
   ['thing-pieces.csv', 'The pieces some things list (a lid, a piercing pin): how many, where kept, whether each is here, missing or broken, how often it is replaced, and when the pieces were last checked.'],
   ['thing-papers.csv', 'The receipts, manuals and warranty cards kept with things, and the file each is in.'],
   ['thing-history.csv', 'Where each thing has been and what it was used for.'],
@@ -1123,6 +1130,15 @@ const signedCentsOf = (text: string): number | null => { const n = numberOf(text
 const barcodeOf = (text: string): string | null => { const code = text.replace(/[^0-9A-Za-z]/g, '').toUpperCase(); return /^[0-9A-Z]{4,40}$/.test(code) ? code : null; };
 const dayOf = (text: string): string | null => { if (!text.trim()) return null; try { dayNumber(text.trim()); return text.trim(); } catch { return null; } };
 const yesOf = (text: string): boolean => /^(yes|y|true|1)$/i.test(text.trim());
+/** A field's "shown when" as it was downloaded ({"field":"Material","is":["Cast iron"]}), or null if it is not one. */
+function shownWhen(text: string): string | null {
+  if (!text.trim()) return null;
+  try {
+    const found = JSON.parse(text) as { field?: unknown; is?: unknown };
+    if (typeof found.field !== 'string' || !Array.isArray(found.is) || found.is.some((v) => typeof v !== 'string')) return null;
+    return JSON.stringify({ field: found.field.slice(0, 60), is: (found.is as string[]).slice(0, 20).map((v) => v.slice(0, 60)) });
+  } catch { return null; }
+}
 const listOf = (text: string): string[] => text.split(/[;\n]/).map((s) => s.trim()).filter(Boolean);
 
 // ---------- what a download holds ----------
@@ -1347,8 +1363,10 @@ const importers: Record<string, Importer> = {
       if (!name) continue;
       let kind = kinds.get(labelKey(name));
       if (!kind) {
-        const id = (await c.tx.run('INSERT INTO kinds (owner_id, name, key, icon, unit, activity, guard, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)',
-          [c.owner, name, labelKey(name), clean(cellOf(row, 'Icon'), 16), units.canonical(clean(cellOf(row, 'Usual unit'), 20)), clean(cellOf(row, 'For activity'), 60), guardOfKindName(name), c.at])).lastId;
+        // The ready-made key is kept only if it is one Life Is has. An older download has neither it nor "Safe for".
+        const ready = readyByKey(cellOf(row, 'Ready-made key'));
+        const id = (await c.tx.run('INSERT INTO kinds (owner_id, name, key, icon, unit, activity, guard, ready, safe_for, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
+          [c.owner, name, labelKey(name), clean(cellOf(row, 'Icon'), 16), units.canonical(clean(cellOf(row, 'Usual unit'), 20)), clean(cellOf(row, 'For activity'), 60), guardOfKindName(name), ready?.key ?? null, yesOf(cellOf(row, 'Safe for')) ? 1 : 0, c.at])).lastId;
         kind = { id, fields: new Map() };
         kinds.set(labelKey(name), kind);
         madeNow.add(id);
@@ -1360,8 +1378,9 @@ const importers: Record<string, Importer> = {
       if (madeNow.has(kind.id) && fieldName && ['text', 'number', 'choice', 'yesno', 'date', 'link'].includes(type) && !kind.fields.has(labelKey(fieldName))) {
         const choices = type === 'choice' ? listOf(cellOf(row, 'Choices')) : [];
         if (type !== 'choice' || choices.length) {
-          const id = (await c.tx.run('INSERT INTO kind_fields (kind_id, name, key, type, unit, choices, sort_order) VALUES (?, ?, ?, ?, ?, ?, ?)',
-            [kind.id, fieldName, labelKey(fieldName), type, type === 'number' ? clean(cellOf(row, 'Field unit'), 20) : null, choices.length ? JSON.stringify(choices) : null, kind.fields.size])).lastId;
+          const shown = shownWhen(cellOf(row, 'Field shown when'));
+          const id = (await c.tx.run('INSERT INTO kind_fields (kind_id, name, key, type, unit, choices, sort_order, shown_for) VALUES (?, ?, ?, ?, ?, ?, ?, ?)',
+            [kind.id, fieldName, labelKey(fieldName), type, type === 'number' ? clean(cellOf(row, 'Field unit'), 20) : null, choices.length ? JSON.stringify(choices) : null, kind.fields.size, shown])).lastId;
           kind.fields.set(labelKey(fieldName), { id, type, choices });
         }
       }
@@ -1457,6 +1476,22 @@ const importers: Record<string, Importer> = {
       have.add(labelKey(name));
       ownSeen.set(id, have);
       await c.tx.run('INSERT INTO item_fields (item_id, name, value, sort_order) VALUES (?, ?, ?, ?)', [id, name, value, have.size]);
+    }
+    // What the things that came in now are safe for. A missing, unknown or doubtful answer is "not sure": no row, never a yes.
+    const answered = new Set<string>();
+    for (const row of tableOf(c.files, 'thing-safe-for.csv')?.rows ?? []) {
+      const id = fresh.get(`${labelKey(cellOf(row, 'Thing'))}\n${labelKey(book.normal(cellOf(row, 'Place')))}`);
+      if (id === undefined) continue;
+      const use = labelKey(cellOf(row, 'Use'));
+      const answer = labelKey(cellOf(row, 'Answer'));
+      if (!(SAFE_USES as readonly string[]).includes(use) || (answer !== 'yes' && answer !== 'no') || answered.has(`${id}:${use}`)) continue;
+      const temp = numberOf(cellOf(row, 'Highest temperature (F)'));
+      const stoves = listOf(cellOf(row, 'Stoves')).map(labelKey).filter((x) => (STOVES as readonly string[]).includes(x));
+      const note = clean(cellOf(row, 'Note'), MAX_SAFE_NOTE);
+      const heat = answer === 'yes' && (use === 'oven' || use === 'broiler') && temp !== null && Number.isInteger(temp) && temp >= MIN_TEMP_F && temp <= MAX_TEMP_F ? temp : null;
+      const on = answer === 'yes' && use === 'stovetop' ? STOVES.filter((x) => stoves.includes(x)) : [];
+      answered.add(`${id}:${use}`);
+      await c.tx.run('INSERT INTO item_safe_for (item_id, use, answer, max_temp_f, stoves, note) VALUES (?, ?, ?, ?, ?, ?)', [id, use, answer, heat, on.length ? on.join(',') : null, note]);
     }
     // The pieces of the things that came in now (a download from before pieces has no such file), and the Upkeep job a piece's
     // replacing made when that job is already kept under its usual name.

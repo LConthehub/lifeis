@@ -20,11 +20,12 @@
 import { csvRows } from './bookList.ts';
 import { atomic, type Db, type Queries } from './db.ts';
 import { noteHistory } from './history.ts';
-import { assetLabel, assetNumber, type FieldInput } from './inventory.ts';
+import { assetLabel, assetNumber } from './inventory.ts';
 import { Problem } from './problem.ts';
 import { clean, dayNumber, labelKey, stamp, todayOf, type Clock } from './small.ts';
 import { setByNames } from './tags.ts';
-import { OLDER_KINDS, STARTERS, guardOfKindName, type StarterKind } from './starters.ts';
+import { readyByName, type ReadyKind } from './catalog.ts';
+import { makeReadyKind } from './readyKinds.ts';
 import * as units from './units.ts';
 
 const MAX_ROWS = 5000;
@@ -167,26 +168,37 @@ export function readHomebox(text: string): HomeboxSheet {
 const KIND_WORDS: [RegExp, string][] = [
   [/\b(tools?|power tools?|hand tools?|drills?)\b/, 'Tools'],
   [/\b(electronics?|computers?|laptops?|phones?|tablets?|devices?|gadgets?|monitors?|consoles?)\b/, 'Devices'],
-  [/\b(cables?|adapters?|chargers?|batter(y|ies))\b/, 'Cables and adapters'],
-  [/\b(kitchen|cookware|appliances?|utensils?)\b/, 'Kitchen tools'],
+  [/\b(cables?|adapters?)\b/, 'Cables and adapters'],
+  [/\b(chargers?)\b/, 'Chargers'],
+  [/\b(batter(y|ies))\b/, 'Batteries'],
+  [/\b(appliances?)\b/, 'Small appliances'],
+  [/\b(kitchen|cookware|pots?|pans?)\b/, 'Cookware'],
+  [/\b(utensils?)\b/, 'Kitchen tools and utensils'],
   [/\b(clothes|clothing|apparel|jackets?|coats?)\b/, 'Clothes'],
   [/\b(shoes?|boots?|sneakers?)\b/, 'Shoes'],
-  [/\b(bedding|linens?|towels?|blankets?)\b/, 'Bedding and linens'],
-  [/\b(books?|journals?)\b/, 'Books and journals'],
+  [/\b(towels?)\b/, 'Towels and table linens'],
+  [/\b(bedding|linens?|blankets?)\b/, 'Bedding'],
+  [/\b(books?|journals?)\b/, 'Notebooks and journals'],
   [/\b(bikes?|bicycles?)\b/, 'Bikes'],
-  [/\b(camping|tents?)\b/, 'Camping gear'],
+  [/\b(tents?)\b/, 'Tents'],
+  [/\b(camping)\b/, 'Other camping gear'],
   [/\b(sports?)\b/, 'Sports gear'],
   [/\b(instruments?|guitars?|pianos?|keyboards?)\b/, 'Instruments'],
   [/\b(vehicles?|cars?|trucks?)\b/, 'Vehicles'],
   [/\b(paint)\b/, 'Paint'],
   [/\b(spares?)\b/, 'Spares'],
 ];
-const OTHER: StarterKind = { name: 'Other', icon: '📦', fields: [] };
-const READY = new Map<string, StarterKind>([...STARTERS.flatMap((s) => s.kinds), ...OLDER_KINDS].map((k) => [k.name, k] as const));
+/** The kind a thing goes in: a ready-made one (made when first needed), or the person's own "Other" (made plain). */
+type Wanted = { name: string; icon: string | null; unit: string | null; ready: ReadyKind | null };
+const OTHER: Wanted = { name: 'Other', icon: '📦', unit: null, ready: null };
 
-function kindOf(labels: string[]): StarterKind {
+function kindOf(labels: string[]): Wanted {
   for (const label of labels) {
-    for (const [words, kind] of KIND_WORDS) if (words.test(labelKey(label))) return READY.get(kind) ?? OTHER;
+    for (const [words, name] of KIND_WORDS) {
+      if (!words.test(labelKey(label))) continue;
+      const ready = readyByName(name);
+      return ready ? { name: ready.name, icon: ready.icon, unit: ready.unit, ready } : OTHER;
+    }
   }
   return OTHER;
 }
@@ -213,7 +225,7 @@ export type HomeboxReview = {
 };
 export type HomeboxResult = { found: number; added: number; already: number; skipped: number; kinds_made: number; places_made: number; tags_made: number; asset_changed: number };
 
-type Planned = { thing: HomeboxThing; kind: StarterKind; asset: number | null };
+type Planned = { thing: HomeboxThing; kind: Wanted; asset: number | null };
 
 /** The lists of what is kept, read once, so looking over and bringing in decide the same way. */
 async function plan(q: Queries, owner: number, sheet: HomeboxSheet): Promise<{
@@ -301,22 +313,21 @@ export function importHomebox(db: Db, owner: number, clock: Clock, sheet: Homebo
   return atomic(db, async (tx) => {
     const { review, fresh } = await plan(tx, owner, sheet);
 
-    // Kinds the things need that are not kept yet, made as the ready-made kinds are (with their fields).
+    // Kinds the things need that are not kept yet: a ready-made kind is made as it always is (with its fields), "Other" plain.
     const kindIds = new Map((await tx.all<{ key: string; id: number }>('SELECT key, id FROM kinds WHERE owner_id = ?', [owner])).map((k) => [k.key, k.id]));
-    const activityOf = new Map<string, string | undefined>([...STARTERS.flatMap((s) => s.kinds), ...OLDER_KINDS].map((k) => [k.name, k.activity] as const));
     let kindsMade = 0;
     for (const kind of new Map(fresh.map((p) => [p.kind.name, p.kind])).values()) {
+      if (kind.ready) {
+        const one = await makeReadyKind(tx, owner, kind.ready, at);
+        kindIds.set(labelKey(kind.name), one.id);
+        if (one.made) kindsMade += 1;
+        continue;
+      }
       if (kindIds.has(labelKey(kind.name))) continue;
       const made = await tx.run('INSERT INTO kinds (owner_id, name, key, icon, unit, activity, guard, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)',
-        [owner, kind.name, labelKey(kind.name), kind.icon, units.canonical(clean(kind.unit, 20)), clean(activityOf.get(kind.name), 60), guardOfKindName(kind.name), at]);
+        [owner, kind.name, labelKey(kind.name), kind.icon, null, null, null, at]);
       kindIds.set(labelKey(kind.name), made.lastId);
       kindsMade += 1;
-      for (const [order, f] of kind.fields.entries()) {
-        const field: FieldInput = f;
-        await tx.run('INSERT INTO kind_fields (kind_id, name, key, type, unit, choices, sort_order) VALUES (?, ?, ?, ?, ?, ?, ?)',
-          [made.lastId, field.name, labelKey(field.name), field.type, field.type === 'number' ? clean(field.unit, 20) : null,
-            field.type === 'choice' && field.choices?.length ? JSON.stringify(field.choices) : null, order]);
-      }
     }
 
     // Places, one inside another as HomeBox had them.
@@ -352,7 +363,7 @@ export function importHomebox(db: Db, owner: number, clock: Clock, sheet: Homebo
         [owner, kindId, thing.name, thing.quantity, units.canonical(clean(kind.unit, 20)), placeId, thing.note, thing.bought_on, thing.bought_at, thing.price_cents, thing.serial, thing.model, thing.warranty_until,
           asset, thing.insured ? 1 : 0, gone ? gone.on ?? today : null, gone ? 'sold' : null, gone ? gone.to : null, gone ? gone.cents : null, thing.import_ref, at, at]);
       const id = made.lastId;
-      const activity = clean(activityOf.get(kind.name), 60);
+      const activity = clean(kind.ready?.activity, 60);
       if (activity) await tx.run('INSERT INTO item_activities (item_id, activity, key) VALUES (?, ?, ?)', [id, activity, labelKey(activity)]);
       for (const [order, f] of thing.own_fields.entries()) await tx.run('INSERT INTO item_fields (item_id, name, value, sort_order) VALUES (?, ?, ?, ?)', [id, f.name, f.value, order]);
       if (thing.labels.length) await setByNames(tx, owner, 'thing', id, thing.labels, at);

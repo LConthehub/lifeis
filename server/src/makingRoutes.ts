@@ -2,7 +2,7 @@
  * The addresses for the things you keep (/api/things) and the projects that use them (/api/projects).
  * What they do is core/'s inventory.ts and projects.ts; this only reads what was sent and passes it on.
  */
-import { importHomebox, inventory, pieces as piecesOf, sharedPhoto, sharedWithMe, lookOverHomebox, readHomebox, packing, pets, projects, upkeep, whatIsThis, MAX_PET_PHOTO, MAX_DOCUMENT, MAX_THING_PHOTO, STARTER_JOBS, type Db, type FieldInput, type FieldType, type JobInput, photoLibrary, MAX_PHOTO_BYTES, type Fetcher, type Sealer } from '../../core/src/index.ts';
+import { importHomebox, inventory, picker, pieces as piecesOf, sharedPhoto, sharedWithMe, lookOverHomebox, readHomebox, packing, pets, projects, upkeep, whatIsThis, MAX_PET_PHOTO, MAX_DOCUMENT, MAX_THING_PHOTO, STARTER_JOBS, type Db, type FieldInput, type FieldType, type JobInput, photoLibrary, MAX_PHOTO_BYTES, type Fetcher, type Sealer } from '../../core/src/index.ts';
 import { notUnderstood, queryNumber, read, Refusal, type Body, type Context, type Route } from './http.ts';
 
 const ID = '(\\d{1,15})';
@@ -32,6 +32,14 @@ const itemFrom = (body: Body) => ({
   ...(sent(body, 'records') ? { records: recordsFrom(read.record(body, 'records')) } : {}),
   ...(sent(body, 'insured') ? { insured: read.yesNo(body, 'insured') } : {}),
   ...(sent(body, 'own_fields') ? { own_fields: read.records(body, 'own_fields').map((f) => ({ name: read.maybeText(f, 'name') ?? '', value: read.maybeText(f, 'value') ?? '' })) } : {}),
+  // "Safe for": one entry for each use to say or change; a use left out stays as it is.
+  ...(sent(body, 'safe_for') ? { safe_for: read.records(body, 'safe_for').map(safeFrom) } : {}),
+});
+
+/** One "safe for" answer as sent: the use, yes / no / unsure, and what goes with a yes. Core checks the combination. */
+const safeFrom = (f: Body) => ({
+  use: read.text(f, 'use'), answer: read.text(f, 'answer'), max_temp_f: read.maybeWhole(f, 'max_temp_f'),
+  ...(sent(f, 'stoves') && f.stoves !== null ? { stoves: read.texts(f, 'stoves') } : {}), note: read.maybeText(f, 'note'),
 });
 
 /** A thing's home records as sent: only the fields that were sent, so the rest are left as they are. */
@@ -135,6 +143,7 @@ export function makingRoutes(db: Db, tools?: { fetcher: Fetcher; sealer: Sealer 
       json: await things(c).createKind({
         name: read.text(c.body, 'name'), icon: read.maybeText(c.body, 'icon'), unit: read.maybeText(c.body, 'unit'),
         activity: read.maybeText(c.body, 'activity'),
+        ...(sent(c.body, 'safe_for') ? { safe_for: read.yesNo(c.body, 'safe_for') } : {}),
         fields: read.records(c.body, 'fields').map(fieldFrom),
       }),
     })],
@@ -144,6 +153,7 @@ export function makingRoutes(db: Db, tools?: { fetcher: Fetcher; sealer: Sealer 
         ...(sent(c.body, 'icon') ? { icon: read.maybeText(c.body, 'icon') } : {}),
         ...(sent(c.body, 'unit') ? { unit: read.maybeText(c.body, 'unit') } : {}),
         ...(sent(c.body, 'activity') ? { activity: read.maybeText(c.body, 'activity') } : {}),
+        ...(sent(c.body, 'safe_for') ? { safe_for: read.yesNo(c.body, 'safe_for') } : {}),
       }),
     })],
     ['POST', at('things/kinds/:id/activity'), async (c) => ({ json: await things(c).applyKindActivity(c.id) })],
@@ -159,8 +169,18 @@ export function makingRoutes(db: Db, tools?: { fetcher: Fetcher; sealer: Sealer 
     })],
     ['DELETE', at('things/fields/:id'), async (c) => ({ json: await things(c).deleteField(c.id) })],
 
-    ['GET', at('things/starters'), async (c) => ({ json: await things(c).listStarters() })],
-    ['POST', at('things/starters'), async (c) => ({ json: await things(c).addStarter(read.text(c.body, 'slug')) })],
+    // The shared list of ready-made kinds, in one answer for the picker: groups, sections, kinds, what shows for this person, their own
+    // kinds, the kinds of project and (with ?q=) the kinds that match, shown or not. See core/'s catalog.ts and catalogView.ts.
+    ['GET', at('things/catalog'), async (c) => {
+      const q = c.query.get('q');
+      if ((q?.length ?? 0) > 100) throw notUnderstood('q');
+      return { json: await picker(db, c.user.id, c.clock, q) };
+    }],
+    // Makes the person's kind for a ready-made one the first time it is used; asking again makes nothing. 201 when it was made, 200 when it was there.
+    ['POST', at('things/catalog/make'), async (c) => {
+      const made = await things(c).makeReady(read.text(c.body, 'key'));
+      return { status: made.made ? 201 : 200, json: made };
+    }],
 
     // HomeBox's CSV, looked over and then brought in. Read here, sent nowhere. See core/'s homebox.ts.
     ['POST', at('things/homebox/read'), async (c) => ({ json: await lookOverHomebox(db, c.user.id, readHomebox(read.text(c.body, 'text'))) })],

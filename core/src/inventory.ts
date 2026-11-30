@@ -3,7 +3,7 @@
  *
  * Nothing here knows what a "fabric" is. A person makes their own kinds of things and gives each kind the
  * fields they care about (a fabric's width, a seed packet's sow-by date), or starts from a ready-made set
- * (starters.ts) and changes it. Each thing has a name, an amount if it has one (3 yd, 12, or just "some"), a
+ * (catalog.ts, made the first time it is used) and changes it. Each thing has a name, an amount if it has one (3 yd, 12, or just "some"), a
  * place (a room, a shelf in it, a bin on the shelf), and a value for each of its kind's fields.
  *
  * Projects (projects.ts) set amounts aside. What is "free" is what you have, less what unfinished projects
@@ -18,7 +18,9 @@ import { historyOf, noteHistory, noteMove, placePath, type HistoryEntry } from '
 import { Problem } from './problem.ts';
 import { attachTags, onlyTagged, unlink, type TagRef } from './tags.ts';
 import { clean, dayNumber, dayOrNull, inOrder, labelKey, pictureType, rounded, stamp, todayOf, type Clock } from './small.ts';
-import { STARTERS, STARTER_ALIASES, groupOfKind, guardOfKindName, labelKeysOf, type Starter } from './starters.ts';
+import { groupOfKind, guardOfKindName, readyByKey, readyByName, sectionOf, type ShownFor } from './catalog.ts';
+import { makeReadyKind } from './readyKinds.ts';
+import { allSix, checkedSafeFor, readSafeQuestion, safeForByItem, saveSafeFor, type SafeAnswer, type SafeForInput } from './safeFor.ts';
 import * as units from './units.ts';
 
 export const FIELD_TYPES = ['text', 'number', 'choice', 'yesno', 'date', 'link'] as const;
@@ -31,20 +33,27 @@ const MAX_CHOICES = 60;
 const MAX_DEPTH = 10;
 const MAX_OWN_FIELDS = 30;
 
-export type FieldInput = { name: string; type: FieldType; unit?: string | null; choices?: string[] };
-export type Field = { id: number; kind_id: number; name: string; type: FieldType; unit: string | null; choices: string[]; sort_order: number };
+export type FieldInput = { name: string; type: FieldType; unit?: string | null; choices?: string[]; shown_for?: ShownFor | null };
+/** `shown_for`: the detail shows only when another field has one of these values. Null: always. */
+export type Field = { id: number; kind_id: number; name: string; type: FieldType; unit: string | null; choices: string[]; sort_order: number; shown_for: ShownFor | null };
 /** What makes a kind private: guns ('firearm') and ammunition ('ammo'). Its things are the person's alone, and shared only with people they pick. */
 export type Guard = 'firearm' | 'ammo';
 export type Kind = {
   id: number; name: string; icon: string | null; unit: string | null; fields: Field[]; items: number;
-  /** The heading it sits under on the things page ("Cooking", "Crafts"), worked out from its name; null for one of the person's own. */
+  /** The key of the ready-made kind it was made from (catalog.ts); null for one of the person's own. */
+  ready: string | null;
+  /** Things of this kind answer the "Safe for" questions. */
+  safe_for: boolean;
+  /** The heading it sits under on the things page ("Kitchen", "Arts and crafts"); null for one of the person's own. */
   group: string | null;
+  /** The section inside that heading ("Sewing"); null when the heading has no sections, or for one of the person's own. */
+  section: string | null;
   /** The activity its things are usually for ("Sewing"): a new thing of this kind starts out with it. Null when none. */
   activity: string | null;
   /** Set for a kind of private things (guns, ammunition); null for every other kind. */
   guard: Guard | null;
 };
-export type KindInput = { name: string; icon?: string | null; unit?: string | null; activity?: string | null; fields?: FieldInput[]; guard?: Guard | null };
+export type KindInput = { name: string; icon?: string | null; unit?: string | null; activity?: string | null; fields?: FieldInput[]; guard?: Guard | null; safe_for?: boolean; ready?: string | null };
 
 export type Place = { id: number; parent_id: number | null; name: string; note: string | null; path: string; items: number };
 export type PlaceInput = { name: string; parent_id?: number | null; note?: string | null };
@@ -73,6 +82,8 @@ export type ItemInput = {
   insured?: boolean;
   /** The person's own fields on this thing, in order. Left out: unchanged; a list replaces the ones it had. */
   own_fields?: { name: string; value: string }[];
+  /** "Safe for" answers: one for each use to say or change. A use left out is unchanged; "unsure" takes an answer back. */
+  safe_for?: SafeForInput[];
 };
 /** How a thing went: sold, given away, thrown out, stolen. A later feature (guns) may take more. */
 export const GONE_HOW = ['sold', 'given', 'thrown', 'stolen'] as const;
@@ -142,12 +153,18 @@ export type Item = {
   gone: Gone | null;
   /** The person's own fields on this thing. */
   own_fields: OwnField[];
+  /** Whether its kind asks the "Safe for" questions. */
+  safe_for_on: boolean;
+  /** All six uses in order, each yes, no or unsure; null when its kind does not ask (answers already given are kept, hidden). */
+  safe_for: SafeAnswer[] | null;
+  /** Fields (by id) that do not apply to this thing, because of what another field says. Their values are kept. */
+  hidden_fields: number[];
   created_at: string;
   updated_at: string;
 };
 
-type KindRow = { id: number; name: string; icon: string | null; unit: string | null; activity: string | null; guard: Guard | null };
-type FieldRow = Omit<Field, 'choices'> & { choices: string | null };
+type KindRow = { id: number; name: string; icon: string | null; unit: string | null; activity: string | null; guard: Guard | null; ready: string | null; safe_for: number };
+type FieldRow = Omit<Field, 'choices' | 'shown_for'> & { choices: string | null; shown_for: string | null };
 type PlaceRow = { id: number; parent_id: number | null; name: string; note: string | null };
 /** A place and what its sticker carries. */
 export type PlaceSticker = { id: number; name: string; path: string; code: string };
@@ -174,8 +191,8 @@ export function stickerCode(read: string): string | null {
   const m = /(?:^|\/p\/)([2-9A-HJ-NP-Za-hj-np-z]{10})\/?$/.exec(read.trim());
   return m ? m[1]!.toUpperCase() : null;
 }
-type ItemRow = Omit<Item, 'tag_list' | 'amount' | 'place' | 'low' | 'values' | 'set_aside' | 'free' | 'photo' | 'activities' | 'records' | 'serial_kept' | 'warranty_days' | 'asset_no' | 'insured' | 'gone' | 'own_fields'> & { photo: number } & Records
-  & { asset_n: number; insured: number; gone_on: string | null; gone_how: string | null; gone_to: string | null; gone_cents: number | null };
+type ItemRow = Omit<Item, 'tag_list' | 'amount' | 'place' | 'low' | 'values' | 'set_aside' | 'free' | 'photo' | 'activities' | 'records' | 'serial_kept' | 'warranty_days' | 'asset_no' | 'insured' | 'gone' | 'own_fields' | 'safe_for_on' | 'safe_for' | 'hidden_fields'> & { photo: number } & Records
+  & { asset_n: number; insured: number; gone_on: string | null; gone_how: string | null; gone_to: string | null; gone_cents: number | null; safe_on: number };
 
 /** The code out of a scanned thing's sticker: a web address ending in /t/ and the code. Null when it isn't one. */
 export function thingStickerCode(read: string): string | null {
@@ -279,7 +296,34 @@ export type ThingSticker = { id: number; name: string; place: string | null; cod
 export type ActivitySummary = { name: string; things: number; projects: number; jobs: number };
 export const MAX_THING_PHOTO = 8_000_000;
 
-const asField = (row: FieldRow): Field => ({ ...row, choices: row.choices ? (JSON.parse(row.choices) as string[]) : [] });
+function shownForOf(text: string | null): ShownFor | null {
+  if (!text) return null;
+  try {
+    const found = JSON.parse(text) as Partial<ShownFor>;
+    return typeof found.field === 'string' && Array.isArray(found.is) ? { field: found.field, is: found.is.map(String) } : null;
+  } catch { return null; }
+}
+const asField = (row: FieldRow): Field => ({ ...row, choices: row.choices ? (JSON.parse(row.choices) as string[]) : [], shown_for: shownForOf(row.shown_for) });
+
+/**
+ * The fields (by id) that do not apply to one thing: the ones with a condition on another field that the thing does not meet.
+ * A condition that cannot be worked out (the field it names is gone or renamed, it is not a choice, or none of its values is a
+ * choice anymore) never hides anything.
+ */
+export function hiddenFieldsOf(fields: Field[], values: Record<string, FieldValue>): number[] {
+  const hidden: number[] = [];
+  for (const field of fields) {
+    const need = field.shown_for;
+    if (!need) continue;
+    const other = fields.find((f) => f.id !== field.id && labelKey(f.name) === labelKey(need.field));
+    if (!other || other.type !== 'choice') continue;
+    const wanted = need.is.map(labelKey);
+    if (!other.choices.some((c) => wanted.includes(labelKey(c)))) continue;
+    const have = values[String(other.id)];
+    if (typeof have !== 'string' || !wanted.includes(labelKey(have))) hidden.push(field.id);
+  }
+  return hidden;
+}
 
 /** Each place's full path ("Sewing room › Shelf 2"), from the flat list of places. */
 export function placePaths(places: PlaceRow[]): Map<number, string> {
@@ -321,26 +365,29 @@ export function inventory(db: Db, owner: number, clock: Clock = () => new Date()
   // ==================== KINDS AND THEIR FIELDS ====================
 
   async function kindRow(q: Queries, id: number): Promise<KindRow> {
-    const row = await q.get<KindRow>('SELECT id, name, icon, unit, activity, guard FROM kinds WHERE id = ? AND owner_id = ?', [id, owner]);
+    const row = await q.get<KindRow>('SELECT id, name, icon, unit, activity, guard, ready, safe_for FROM kinds WHERE id = ? AND owner_id = ?', [id, owner]);
     if (!row) throw new Problem(404, "That kind of thing isn't here anymore. It may have been deleted.");
     return row;
   }
 
   async function fieldsOf(q: Queries, kindId: number): Promise<Field[]> {
-    return (await q.all<FieldRow>('SELECT id, kind_id, name, type, unit, choices, sort_order FROM kind_fields WHERE kind_id = ? ORDER BY sort_order, id', [kindId])).map(asField);
+    return (await q.all<FieldRow>('SELECT id, kind_id, name, type, unit, choices, sort_order, shown_for FROM kind_fields WHERE kind_id = ? ORDER BY sort_order, id', [kindId])).map(asField);
   }
 
   async function kinds(q: Queries): Promise<Kind[]> {
     const rows = await q.all<KindRow & { items: number }>(
-      `SELECT k.id, k.name, k.icon, k.unit, k.activity, k.guard, (SELECT COUNT(*) FROM items i WHERE i.kind_id = k.id AND i.gone_on IS NULL) AS items
+      `SELECT k.id, k.name, k.icon, k.unit, k.activity, k.guard, k.ready, k.safe_for, (SELECT COUNT(*) FROM items i WHERE i.kind_id = k.id AND i.gone_on IS NULL) AS items
        FROM kinds k WHERE k.owner_id = ? ORDER BY k.name COLLATE NOCASE`, [owner]);
     // The fields of every kind in one query, not one query for each kind.
     const fields = new Map<number, Field[]>();
     for (const f of await q.all<FieldRow>(
-      `SELECT f.id, f.kind_id, f.name, f.type, f.unit, f.choices, f.sort_order FROM kind_fields f JOIN kinds k ON k.id = f.kind_id WHERE k.owner_id = ? ORDER BY f.sort_order, f.id`, [owner])) {
+      `SELECT f.id, f.kind_id, f.name, f.type, f.unit, f.choices, f.sort_order, f.shown_for FROM kind_fields f JOIN kinds k ON k.id = f.kind_id WHERE k.owner_id = ? ORDER BY f.sort_order, f.id`, [owner])) {
       fields.set(f.kind_id, [...(fields.get(f.kind_id) ?? []), asField(f)]);
     }
-    return rows.map((row) => ({ ...row, group: groupOfKind(row.name), fields: fields.get(row.id) ?? [] }));
+    return rows.map(({ safe_for, ...row }) => {
+      const ready = (row.ready ? readyByKey(row.ready) : undefined) ?? readyByName(row.name);
+      return { ...row, safe_for: safe_for === 1, group: ready ? groupOfKind(ready.name) : null, section: ready ? (sectionOf(ready)?.name ?? null) : null, fields: fields.get(row.id) ?? [] };
+    });
   }
 
   /** A field as it will be stored, checked. */
@@ -361,7 +408,10 @@ export function inventory(db: Db, owner: number, clock: Clock = () => new Date()
       if (choices.length === 0) throw new Problem(400, `Give "${name}" at least one choice`);
       choices = choices.slice(0, MAX_CHOICES);
     }
-    return { name, key: labelKey(name), type: input.type, unit: input.type === 'number' ? clean(input.unit, 20) : null, choices: choices.length ? JSON.stringify(choices) : null };
+    return {
+      name, key: labelKey(name), type: input.type, unit: input.type === 'number' ? clean(input.unit, 20) : null, choices: choices.length ? JSON.stringify(choices) : null,
+      shown_for: input.shown_for ? JSON.stringify({ field: input.shown_for.field, is: input.shown_for.is }) : null,
+    };
   }
 
   async function addFieldIn(q: Queries, kindId: number, input: FieldInput): Promise<void> {
@@ -370,8 +420,8 @@ export function inventory(db: Db, owner: number, clock: Clock = () => new Date()
     if (there.some((f) => f.key === field.key)) throw new Problem(409, `There's already a field called "${field.name}"`);
     if (there.length >= MAX_FIELDS) throw new Problem(400, `A kind can have up to ${MAX_FIELDS} fields`);
     const next = there.reduce((most, f) => Math.max(most, f.sort_order + 1), 0);
-    await q.run('INSERT INTO kind_fields (kind_id, name, key, type, unit, choices, sort_order) VALUES (?, ?, ?, ?, ?, ?, ?)',
-      [kindId, field.name, field.key, field.type, field.unit, field.choices, next]);
+    await q.run('INSERT INTO kind_fields (kind_id, name, key, type, unit, choices, sort_order, shown_for) VALUES (?, ?, ?, ?, ?, ?, ?, ?)',
+      [kindId, field.name, field.key, field.type, field.unit, field.choices, next, field.shown_for]);
   }
 
   async function createKindIn(q: Queries, input: KindInput): Promise<number> {
@@ -382,15 +432,15 @@ export function inventory(db: Db, owner: number, clock: Clock = () => new Date()
     }
     // A kind called "Firearms" or "Ammunition" is private however it was made (by hand, from a download or from HomeBox).
     const guard = input.guard ?? guardOfKindName(name);
-    const made = await q.run('INSERT INTO kinds (owner_id, name, key, icon, unit, activity, guard, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)',
-      [owner, name, labelKey(name), clean(input.icon, 16), units.canonical(clean(input.unit, 20)), clean(input.activity, 60), guard, now()]);
+    const made = await q.run('INSERT INTO kinds (owner_id, name, key, icon, unit, activity, guard, ready, safe_for, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
+      [owner, name, labelKey(name), clean(input.icon, 16), units.canonical(clean(input.unit, 20)), clean(input.activity, 60), guard, input.ready ?? null, input.safe_for ? 1 : 0, now()]);
     for (const field of input.fields ?? []) await addFieldIn(q, made.lastId, field);
     return made.lastId;
   }
 
   async function fieldRow(q: Queries, id: number): Promise<Field> {
     const row = await q.get<FieldRow>(
-      `SELECT f.id, f.kind_id, f.name, f.type, f.unit, f.choices, f.sort_order FROM kind_fields f JOIN kinds k ON k.id = f.kind_id
+      `SELECT f.id, f.kind_id, f.name, f.type, f.unit, f.choices, f.sort_order, f.shown_for FROM kind_fields f JOIN kinds k ON k.id = f.kind_id
        WHERE f.id = ? AND k.owner_id = ?`, [id, owner]);
     if (!row) throw new Problem(404, "That field isn't here anymore. It may have been deleted.");
     return asField(row);
@@ -482,7 +532,7 @@ export function inventory(db: Db, owner: number, clock: Clock = () => new Date()
    */
   async function items(q: Queries, where = '', args: Value[] = [], which: Which = 'here', reveal = false): Promise<Item[]> {
     const rows = await q.all<ItemRow>(
-      `SELECT i.id, i.kind_id, k.name AS kind, k.icon, k.guard AS guard, i.name, i.quantity, i.unit, i.place_id, i.low_at, i.note, i.code, i.barcode,
+      `SELECT i.id, i.kind_id, k.name AS kind, k.icon, k.guard AS guard, k.safe_for AS safe_on, i.name, i.quantity, i.unit, i.place_id, i.low_at, i.note, i.code, i.barcode,
               i.bought_on, i.bought_at, i.price_cents, i.value_cents, i.serial, i.model, i.warranty_until,
               i.asset_no AS asset_n, i.insured, i.gone_on, i.gone_how, i.gone_to, i.gone_cents,
               (SELECT COUNT(*) FROM item_documents d WHERE d.item_id = i.id) AS documents,
@@ -509,10 +559,21 @@ export function inventory(db: Db, owner: number, clock: Clock = () => new Date()
     }
     const today = todayOf(clock);
     const tagged = await attachTags(q, owner, 'thing', rows);
-    return tagged.map(({ bought_on, bought_at, price_cents, value_cents, serial, model, warranty_until, asset_n, insured, gone_on, gone_how, gone_to, gone_cents, ...row }) => {
+    // The fields of every kind that has a condition on another field, to work out which of a thing's fields do not apply.
+    const conditional = new Map<number, Field[]>();
+    for (const f of await q.all<FieldRow>(
+      `SELECT f.id, f.kind_id, f.name, f.type, f.unit, f.choices, f.sort_order, f.shown_for FROM kind_fields f JOIN kinds k ON k.id = f.kind_id
+       WHERE k.owner_id = ? AND f.kind_id IN (SELECT kind_id FROM kind_fields WHERE shown_for IS NOT NULL) ORDER BY f.sort_order, f.id`, [owner])) {
+      conditional.set(f.kind_id, [...(conditional.get(f.kind_id) ?? []), asField(f)]);
+    }
+    const answers = await safeForByItem(q, owner);
+    return tagged.map(({ bought_on, bought_at, price_cents, value_cents, serial, model, warranty_until, asset_n, insured, gone_on, gone_how, gone_to, gone_cents, safe_on, ...row }) => {
       const setAside = rounded(aside.get(row.id) ?? 0, 4);
       return {
         ...row,
+        safe_for_on: safe_on === 1,
+        safe_for: safe_on === 1 ? allSix(answers.get(row.id) ?? []) : null,
+        hidden_fields: conditional.has(row.kind_id) ? hiddenFieldsOf(conditional.get(row.kind_id)!, values.get(row.id) ?? {}) : [],
         records: { bought_on, bought_at, price_cents, value_cents, serial: row.guard && !reveal ? null : serial, model, warranty_until },
         serial_kept: Boolean(serial),
         asset_no: assetLabel(asset_n),
@@ -586,6 +647,15 @@ export function inventory(db: Db, owner: number, clock: Clock = () => new Date()
     if (kept.length > MAX_OWN_FIELDS) throw new Problem(400, `A thing can have ${MAX_OWN_FIELDS} fields of your own at most`);
     await q.run('DELETE FROM item_fields WHERE item_id = ?', [itemId]);
     for (const [n, f] of kept.entries()) await q.run('INSERT INTO item_fields (item_id, name, value, sort_order) VALUES (?, ?, ?, ?)', [itemId, f.name, f.value, n]);
+  }
+
+  /** The "Safe for" answers sent with a thing, checked and kept in the same transaction as the thing. Only a kind that asks can have them. */
+  async function saveAnswers(q: Queries, itemId: number, kind: KindRow, list: SafeForInput[] | undefined) {
+    if (list === undefined) return;
+    const checked = checkedSafeFor(list);
+    if (checked.length === 0) return;
+    if (!kind.safe_for) throw new Problem(400, "This kind of thing doesn't ask what it is safe for. Turn that on for the kind first.");
+    await saveSafeFor(q, itemId, checked);
   }
 
   async function ownedItem(q: Queries, id: number): Promise<{ id: number; place_id: number | null; code: string | null }> {
@@ -732,17 +802,19 @@ export function inventory(db: Db, owner: number, clock: Clock = () => new Date()
     },
 
     /** Rename a kind, or change its picture or the unit new things of it start with. */
-    updateKind(id: number, input: { name?: string | null; icon?: string | null; unit?: string | null; activity?: string | null }): Promise<Kind[]> {
+    updateKind(id: number, input: { name?: string | null; icon?: string | null; unit?: string | null; activity?: string | null; safe_for?: boolean }): Promise<Kind[]> {
       return atomic(db, async (tx) => {
         const row = await kindRow(tx, id);
         const name = clean(input.name, 80) ?? row.name;
         if (await tx.get('SELECT id FROM kinds WHERE owner_id = ? AND key = ? AND id != ?', [owner, labelKey(name), id])) {
           throw new Problem(409, `You already have a kind called "${name}"`);
         }
-        await tx.run('UPDATE kinds SET name = ?, key = ?, icon = ?, unit = ?, activity = ? WHERE id = ?', [
+        // Turning "Safe for" off keeps the answers already given, and hides them.
+        await tx.run('UPDATE kinds SET name = ?, key = ?, icon = ?, unit = ?, activity = ?, safe_for = ? WHERE id = ?', [
           name, labelKey(name), input.icon !== undefined ? clean(input.icon, 16) : row.icon,
           input.unit !== undefined ? units.canonical(clean(input.unit, 20)) : row.unit,
-          input.activity !== undefined ? clean(input.activity, 60) : row.activity, id]);
+          input.activity !== undefined ? clean(input.activity, 60) : row.activity,
+          input.safe_for !== undefined ? (input.safe_for ? 1 : 0) : row.safe_for, id]);
         return kinds(tx);
       });
     },
@@ -819,36 +891,22 @@ export function inventory(db: Db, owner: number, clock: Clock = () => new Date()
       });
     },
 
-    // ---------- starters ----------
-
-    /** The ready-made sets, and for each of their kinds whether the person already has one by that name. */
-    async listStarters(): Promise<(Omit<Starter, 'kinds'> & { kinds: { name: string; icon: string; fields: string[]; have: boolean }[] })[]> {
-      const have = new Set((await db.all<{ key: string }>('SELECT key FROM kinds WHERE owner_id = ?', [owner])).map((row) => row.key));
-      return STARTERS.map((starter) => ({
-        ...starter,
-        kinds: starter.kinds.map((kind) => ({ name: kind.name, icon: kind.icon, fields: kind.fields.map((f) => f.name), have: labelKeysOf(kind).some((key) => have.has(key)) })),
-      }));
-    },
+    // ---------- ready-made kinds (catalog.ts) ----------
 
     /**
-     * Add a ready-made set's kinds. Kinds the person already has by that name (or an older name of it) are left exactly
-     * as they are. `only` adds just the kinds with those names. An older set name stands for the sets it was split into.
+     * The person's kind for a ready-made kind, made the first time it is asked for. Asking again makes nothing: it finds the
+     * kind by its key, or by its name if the person already has a kind with that name (that kind is left exactly as it is, and
+     * only given the key if it has none). A private kind (guns, ammunition) is private however it is made.
      */
-    async addStarter(slug: string, only?: string[]): Promise<Kind[]> {
-      const sets = (Object.hasOwn(STARTER_ALIASES, slug) ? STARTER_ALIASES[slug]! : [slug]).map((one) => STARTERS.find((starter) => starter.slug === one));
-      if (sets.some((starter) => !starter)) throw new Problem(404, "That ready-made set isn't one Life Is has.");
+    makeReady(key: string): Promise<{ made: boolean; kind: Kind }> {
       return atomic(db, async (tx) => {
-        for (const starter of sets) {
-          for (const kind of starter!.kinds) {
-            if (only && !only.includes(kind.name)) continue;
-            let have = false;
-            for (const key of labelKeysOf(kind)) if (await tx.get('SELECT id FROM kinds WHERE owner_id = ? AND key = ?', [owner, key])) have = true;
-            if (!have) await createKindIn(tx, kind);
-          }
-        }
-        return kinds(tx);
+        const ready = readyByKey(String(key));
+        if (!ready) throw new Problem(404, "That isn't a ready-made kind Life Is has.");
+        const one = await makeReadyKind(tx, owner, ready, now());
+        return { made: one.made, kind: (await kinds(tx)).find((k) => k.id === one.id)! };
       });
     },
+
 
     // ---------- places ----------
 
@@ -915,7 +973,12 @@ export function inventory(db: Db, owner: number, clock: Clock = () => new Date()
         where += ' AND i.kind_id = ?';
         args.push(find.kind_id);
       }
-      if (find.q?.trim()) {
+      // "microwave safe" finds only what was answered yes; "not microwave safe" only what was answered no. Not sure is never either.
+      const safeAsked = find.q ? readSafeQuestion(find.q) : null;
+      if (safeAsked) {
+        where += ' AND k.safe_for = 1 AND i.id IN (SELECT item_id FROM item_safe_for WHERE use = ? AND answer = ?)';
+        args.push(safeAsked.use, safeAsked.answer);
+      } else if (find.q?.trim()) {
         const like = `%${find.q.trim()}%`;
         // The asset number is found as it is written (000-012), whole or in part.
         where += ` AND (i.name LIKE ? OR i.note LIKE ? OR i.id IN (SELECT item_id FROM item_values WHERE value LIKE ?)
@@ -963,6 +1026,7 @@ export function inventory(db: Db, owner: number, clock: Clock = () => new Date()
         await saveActivities(tx, made.lastId, input.activities?.some((a) => clean(String(a), 60)) ? input.activities : kind.activity ? [kind.activity] : input.activities);
         await saveRecords(tx, made.lastId, input.records);
         await saveOwnFields(tx, made.lastId, input.own_fields);
+        await saveAnswers(tx, made.lastId, kind, input.safe_for);
         await noteHistory(tx, owner, { item_id: made.lastId }, { what: 'added', to_place: await placePath(tx, owner, input.place_id), ...when() });
         return item(tx, made.lastId);
       });
@@ -981,6 +1045,7 @@ export function inventory(db: Db, owner: number, clock: Clock = () => new Date()
         await saveRecords(tx, id, input.records);
         if (input.insured !== undefined) await tx.run('UPDATE items SET insured = ? WHERE id = ?', [input.insured ? 1 : 0, id]);
         await saveOwnFields(tx, id, input.own_fields);
+        await saveAnswers(tx, id, kind, input.safe_for);
         await noteMove(tx, owner, { item_id: id }, before.place_id, input.place_id ?? null, when());
         return item(tx, id);
       });

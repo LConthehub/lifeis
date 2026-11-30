@@ -40,8 +40,7 @@ export async function fillHousehold(db: Db, me: number, todayIs: string, lockedH
 
   // ---- keeping: places, things with their records ----
   const things = inventory(db, me, clock);
-  await things.addStarter('home');
-  await things.addStarter('sewing');
+  for (const key of ['tools.tools', 'tools.paint', 'tools.spares', 'sewing.fabric', 'sewing.thread', 'sewing.patterns']) await things.makeReady(key);
   const kinds = await things.listKinds();
   const kind = (name: string) => (kinds.find((x) => x.name === name) ?? kinds[0]!).id;
   const household = (kinds.find((x) => x.name === 'Tools') ?? kinds.find((x) => x.name === 'Household'))?.id ?? (await things.createKind({ name: 'Household', icon: '🏠' })).find((x) => x.name === 'Household')!.id;
@@ -213,20 +212,23 @@ export async function fillHousehold(db: Db, me: number, todayIs: string, lockedH
   await cal.createEvent({ title: "Mom's birthday", day: `1958-${day(9).slice(5)}`, yearly: true });
   await cal.createEvent({ title: 'School concert', day: day(11), time: '18:00', note: 'Loretta plays second flute. Get there early for seats.' });
   // ---- an outdoor trip, the one that fits the season: deer in the cold months, spot in the fall, the beach the rest of the year ----
-  await things.addStarter('outdoors');
-  const outdoorKinds = await things.listKinds();
-  const camping = outdoorKinds.find((x) => x.name === 'Camping gear')!;
-  const tackle = outdoorKinds.find((x) => x.name === 'Fishing tackle')!;
-  const typeOf = (kind: typeof camping) => String(kind.fields.find((f) => f.name === 'Type')!.id);
-  const tent = await things.createItem({ kind_id: camping.id, name: 'Family tent', place_id: garage, values: { [typeOf(camping)]: 'Tent' }, activities: ['Camping'] });
-  await things.createItem({ kind_id: camping.id, name: 'Sleeping bags (4)', quantity: 4, place_id: garage, values: { [typeOf(camping)]: 'Sleeping bag' }, activities: ['Camping'] });
-  await things.createItem({ kind_id: camping.id, name: 'Two-burner stove', place_id: garage, values: { [typeOf(camping)]: 'Stove' }, activities: ['Camping'] });
-  await things.createItem({ kind_id: camping.id, name: 'Big cooler', place_id: garage, values: { [typeOf(camping)]: 'Cooler' }, activities: ['Camping'] });
-  await things.createItem({ kind_id: camping.id, name: 'Lantern', place_id: garage, values: { [typeOf(camping)]: 'Lantern' }, activities: ['Camping'] });
-  await things.createItem({ kind_id: tackle.id, name: 'Rod and reel', place_id: garage, values: { [typeOf(tackle)]: 'Rod' }, activities: ['Fishing'] });
-  const jigs = await things.createItem({ kind_id: tackle.id, name: 'Jig heads', quantity: 2, low_at: 4, place_id: garage, values: { [typeOf(tackle)]: 'Lures' }, activities: ['Fishing'] });
-  await things.createItem({ kind_id: tackle.id, name: 'Spinners', quantity: 6, low_at: 2, place_id: garage, values: { [typeOf(tackle)]: 'Lures' }, activities: ['Fishing'] });
-  await things.createItem({ kind_id: tackle.id, name: 'Fishing line', quantity: 1, low_at: 1, place_id: garage, values: { [typeOf(tackle)]: 'Line' }, activities: ['Fishing'] });
+  const tents = (await things.makeReady('camping.tents')).kind;
+  const sleeping = (await things.makeReady('camping.sleeping-gear')).kind;
+  const campKitchen = (await things.makeReady('camping.camp-kitchen')).kind;
+  const otherCamping = (await things.makeReady('camping.other-gear')).kind;
+  const rods = (await things.makeReady('fishing.rods-and-reels')).kind;
+  const lures = (await things.makeReady('fishing.lures-and-hooks')).kind;
+  const line = (await things.makeReady('fishing.line')).kind;
+  const typeOf = (kind: typeof tents) => String(kind.fields.find((f) => f.name === 'Type')!.id);
+  const tent = await things.createItem({ kind_id: tents.id, name: 'Family tent', place_id: garage, activities: ['Camping'] });
+  await things.createItem({ kind_id: sleeping.id, name: 'Sleeping bags (4)', quantity: 4, place_id: garage, values: { [typeOf(sleeping)]: 'Sleeping bag' }, activities: ['Camping'] });
+  await things.createItem({ kind_id: campKitchen.id, name: 'Two-burner stove', place_id: garage, values: { [typeOf(campKitchen)]: 'Stove' }, activities: ['Camping'] });
+  await things.createItem({ kind_id: campKitchen.id, name: 'Big cooler', place_id: garage, values: { [typeOf(campKitchen)]: 'Cooler' }, activities: ['Camping'] });
+  await things.createItem({ kind_id: otherCamping.id, name: 'Lantern', place_id: garage, activities: ['Camping'] });
+  await things.createItem({ kind_id: rods.id, name: 'Rod and reel', place_id: garage, values: { [typeOf(rods)]: 'Rod' }, activities: ['Fishing'] });
+  const jigs = await things.createItem({ kind_id: lures.id, name: 'Jig heads', quantity: 2, low_at: 4, place_id: garage, values: { [typeOf(lures)]: 'Jig' }, activities: ['Fishing'] });
+  await things.createItem({ kind_id: lures.id, name: 'Spinners', quantity: 6, low_at: 2, place_id: garage, values: { [typeOf(lures)]: 'Lure' }, activities: ['Fishing'] });
+  await things.createItem({ kind_id: line.id, name: 'Fishing line', quantity: 1, low_at: 1, place_id: garage, values: { [typeOf(line)]: 'Mono' }, activities: ['Fishing'] });
   const chili = await k.createRecipe({ title: 'Campfire chili', servings: 6, ingredients_text: '2 lb ground beef\n2 cans kidney beans\n1 can diced tomatoes\n1 onion\n2 tbsp chili powder', steps_text: 'Brown the beef and onion in a pot.\nAdd everything else and simmer for 30 minutes.' });
   const out = outdoorTrips(db, me, clock);
   const month = Number(todayIs.slice(5, 7));

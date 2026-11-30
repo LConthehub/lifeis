@@ -34,8 +34,7 @@ export async function fillBig(db: Db, me: number, today: string): Promise<void> 
   if (process.env.DEMO_TIMING) console.log('  big: before', "places and things: 16 rooms with a few shelves in each, 600 things", Date.now() - startedAt, 'ms');
   // ---- places and things: 16 rooms with a few shelves in each, 600 things ----
   const things = inventory(db, me, clock);
-  await things.addStarter('home');
-  await things.addStarter('sewing');
+  for (const key of ['tools.tools', 'tools.paint', 'tools.spares', 'sewing.fabric', 'sewing.thread', 'sewing.patterns']) await things.makeReady(key);
   const kinds = await things.listKinds();
   const placeIds: number[] = [];
   for (const room of ROOMS) {

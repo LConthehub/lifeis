@@ -2462,6 +2462,27 @@ export const MIGRATIONS: Migration[] = [
       )`,
     ],
   },
+  {
+    number: 91,
+    name: 'the shared list of kinds, and "Safe for" answers on things',
+    statements: [
+      // Nothing is changed or removed. `ready` is the key of the ready-made kind a kind was made from (core/src/catalog.ts), null for the person's own.
+      `ALTER TABLE kinds ADD COLUMN ready TEXT`,
+      `ALTER TABLE kinds ADD COLUMN safe_for INTEGER NOT NULL DEFAULT 0`,
+      // A detail that shows only when another field has one of some values, as JSON: {"field":"Material","is":["Cast iron"]}. Null: always.
+      `ALTER TABLE kind_fields ADD COLUMN shown_for TEXT`,
+      // No row is "Not sure". Only a yes or a no is ever kept.
+      `CREATE TABLE item_safe_for (
+        item_id INTEGER NOT NULL REFERENCES items(id) ON DELETE CASCADE,
+        use TEXT NOT NULL CHECK (use IN ('oven', 'microwave', 'stovetop', 'dishwasher', 'freezer', 'broiler')),
+        answer TEXT NOT NULL CHECK (answer IN ('yes', 'no')),
+        max_temp_f INTEGER,
+        stoves TEXT,
+        note TEXT,
+        PRIMARY KEY (item_id, use)
+      )`,
+    ],
+  },
 ];
 
 export const LATEST =MIGRATIONS[MIGRATIONS.length - 1]!.number;

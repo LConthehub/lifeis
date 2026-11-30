@@ -288,7 +288,7 @@ export function garden(db: Db, owner: number, clock: Clock = () => new Date(), t
     const find = (name: string) => kinds.find((k) => labelKey(k.name) === labelKey(name));
     for (const wanted of [...PLANT_KINDS.map((k) => k.name), SEED_KIND]) {
       if (find(wanted)) continue;
-      kinds = await things().createKind({ name: wanted, unit: wanted === SEED_KIND ? 'packet' : null, activity: 'Gardening' });
+      kinds = await things().createKind({ name: wanted, unit: wanted === SEED_KIND ? 'packet' : null, activity: 'Garden' });
     }
     return { byKey: new Map(PLANT_KINDS.map((k) => [k.key, find(k.name)!])), seeds: find(SEED_KIND)! };
   }
@@ -396,7 +396,7 @@ export function garden(db: Db, owner: number, clock: Clock = () => new Date(), t
       return null;
     }
     const job = {
-      name: `Water ${name}`, kind: 'chore', activity: 'Gardening', item_id: itemId, every_n: input.every, every_unit: 'day', first_due: today(),
+      name: `Water ${name}`, kind: 'chore', activity: 'Garden', item_id: itemId, every_n: input.every, every_unit: 'day', first_due: today(),
       assigned_member: input.member ?? null, points: input.member ? input.points ?? null : null,
     };
     if (jobId !== null) { await chores().update(jobId, job); return jobId; }

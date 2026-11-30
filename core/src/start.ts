@@ -41,8 +41,6 @@ export const WANTS: { key: string; label: string; about: string; areas: string[]
   { key: 'money', label: 'Money', about: 'Your monthly plan and what is left.', areas: ['spending'], first: false },
   { key: 'calendar', label: 'Calendar', about: 'Appointments, birthdays and plans.', areas: ['planning'], first: false },
 ];
-/** Choosing "Our things" starts with these kinds from the electronics set (not Components). Settings does not add them. */
-const THINGS_START_KINDS = ['Devices', 'Cables and adapters', 'Batteries and chargers'];
 /**
  * The one question asked first: what bugs a person most at home. It sets the parts that start checked, the first
  * step on the Start here card, and the card Home opens on.
@@ -135,6 +133,15 @@ export async function problemCard(db: Db, owner: number): Promise<string | null>
   } catch { return null; }
 }
 
+/** What the person answered in setup about having a car: yes, no, or null when it was not asked. */
+export async function hasCarSaid(db: Db, owner: number): Promise<boolean | null> {
+  const row = await db.get<{ value: string | null }>('SELECT value FROM user_settings WHERE user_id = ? AND key = ?', [owner, SETTING]);
+  try {
+    const said = (JSON.parse(row?.value ?? 'null') as { has_car?: unknown } | null)?.has_car;
+    return typeof said === 'boolean' ? said : null;
+  } catch { return null; }
+}
+
 const SAMPLE_RECIPES = [
   {
     title: 'Sheet-pan sausage and vegetables', servings: 4, prep_minutes: 15, cook_minutes: 40, tags: ['example', 'weeknight'],
@@ -187,7 +194,7 @@ export function start(db: Db, owner: number, clock: Clock = () => new Date()) {
     if (!row?.value) return null;
     try {
       const found = JSON.parse(row.value) as Partial<Saved>;
-      // Saved hobbies may say "outdoors" (now camping, fishing and sports) or keep the house and tech lines the setup no longer shows.
+      // Saved hobbies that Life Is no longer knows are dropped.
       return { ...blank(), ...found, hobbies: readAreas(found.hobbies), made: { ...blank().made, ...(found.made ?? {}) } };
     } catch {
       return null;
@@ -521,7 +528,6 @@ export function start(db: Db, owner: number, clock: Clock = () => new Date()) {
       const hobbies = input.hobbies === undefined ? [] : input.hobbies;
       if (!Array.isArray(wants) || !Array.isArray(hobbies)) throw new Problem(400, 'Choices are a list');
       if (wants.some((w) => !WANTS.some((o) => o.key === w))) throw new Problem(400, "One of those isn't something to help with");
-      // An older client may still send "outdoors", "home", "car" or "electronics" here: they are accepted as they always were.
       if (hobbies.some((h) => !isArea(h) || AREAS.find((o) => o.key === h)?.group === 'home')) throw new Problem(400, "One of those isn't a hobby Life Is knows");
       const chosen = WANTS.filter((o) => wants.includes(o.key)).map((o) => o.key);
       const sent = readAreas(hobbies);
@@ -532,8 +538,6 @@ export function start(db: Db, owner: number, clock: Clock = () => new Date()) {
       const keep = earlier.filter((key) => !WANTS.some((o) => o.areas.includes(key)) && !SETUP_HOBBIES.includes(key));
       const areas = [...new Set([...WANTS.filter((o) => chosen.includes(o.key)).flatMap((o) => o.areas), ...liked, ...keep])];
       await profile.saveProfile(areas);
-      // Keeping track of what they own starts with a few kinds for it. A kind they already have is left alone.
-      if (chosen.includes('things')) await inventory(db, owner, clock).addStarter('electronics', THINGS_START_KINDS);
       Object.assign(saved, { wants: chosen, hobbies: liked, step: chosen.includes('house') ? 3 : 4, status: 'open' as Status });
       await write(saved);
       return state();
@@ -550,10 +554,7 @@ export function start(db: Db, owner: number, clock: Clock = () => new Date()) {
       const slugs = all.filter((s) => (wanted as string[]).includes(s));
       const jobs = upkeep(db, owner, clock);
       for (const slug of slugs) saved.made.jobs += (await jobs.addSet(slug)).added;
-      // Around the house: the kinds for tools, paint and spares come with it.
-      if (slugs.includes('house')) await inventory(db, owner, clock).addStarter('home');
-      // A car: its kinds of things come ready, so it can be entered with a make, model and year for recall alerts.
-      if (input.has_car === true) await inventory(db, owner, clock).addStarter('car');
+      // No kinds of things are made here. A "yes" to the car only makes the Car group show in the picker (catalogView.ts).
       Object.assign(saved, { sets: slugs, has_car: (input.has_car as boolean | null | undefined) ?? null, step: 4, status: 'open' as Status });
       await write(saved);
       return state();

@@ -10,12 +10,13 @@ import type { Db, Value } from './db.ts';
 import { servicesSeenBy } from './homeServices.ts';
 import { reachOf, seenWhere, within } from './household.ts';
 import { placePaths } from './inventory.ts';
+import { SAFE_USES, allSix, readSafeQuestion, safeLine, type SafeAnswer } from './safeFor.ts';
 import { Problem } from './problem.ts';
 import { idsWithAny, tagsMatching, tagsOnto, type TagKind } from './tags.ts';
 
 export const SEARCH_KINDS = ['tag', 'recipe', 'pantry', 'thing', 'place', 'title', 'list', 'service', 'project', 'job', 'pet', 'license', 'plan', 'event', 'routine'] as const;
 export type SearchKind = (typeof SEARCH_KINDS)[number];
-export type SearchResult = { kind: SearchKind; id: number; icon: string; title: string; detail: string | null; link: string };
+export type SearchResult = { kind: SearchKind; id: number; icon: string; title: string; detail: string | null; link: string; /** For "microwave safe" and the like: what was answered, with its note, highest temperature and stoves. */ safe_for?: SafeAnswer };
 
 const PER_KIND = 8;
 const MEDIA_ICONS: Record<string, string> = { film: '🎬', show: '📺', music: '🎵', book: '📚', game: '🎮', other: '🗃' };
@@ -69,7 +70,18 @@ export async function search(db: Db, owner: number, query: string, only?: Search
   const paths = placePaths(places);
   const where = (id: number | null) => (id !== null ? (paths.get(id) ?? null) : null);
 
-  if (wants('thing')) {
+  // "microwave safe" (or oven, stovetop, dishwasher, freezer, broiler) finds only the things answered yes, "not microwave safe" only those
+  // answered no. A thing nobody answered for is in neither. Things that are gone, and private ones, are left out as in any search.
+  const safeAsked = readSafeQuestion(query);
+  if (wants('thing') && safeAsked) {
+    for (const t of await db.all<{ id: number; name: string; kind: string; icon: string | null; place_id: number | null; use: SafeAnswer['use']; answer: 'yes' | 'no'; max_temp_f: number | null; stoves: string | null; note: string | null }>(
+      `SELECT i.id, i.name, k.name AS kind, k.icon, i.place_id, s.use, s.answer, s.max_temp_f, s.stoves, s.note
+       FROM items i JOIN kinds k ON k.id = i.kind_id JOIN item_safe_for s ON s.item_id = i.id
+       WHERE i.owner_id = ? AND i.gone_on IS NULL AND k.guard IS NULL AND k.safe_for = 1 AND s.use = ? AND s.answer = ? ORDER BY i.name COLLATE NOCASE LIMIT ${PER_KIND}`, [owner, safeAsked.use, safeAsked.answer])) {
+      const said = allSix([{ item_id: t.id, use: t.use, answer: t.answer, max_temp_f: t.max_temp_f, stoves: t.stoves, note: t.note }])[SAFE_USES.indexOf(t.use)]!;
+      out.push({ kind: 'thing', id: t.id, icon: t.icon || '📦', title: t.name, detail: join(t.kind, safeLine(said), where(t.place_id) && `📍 ${where(t.place_id)}`), link: `/things/${t.id}`, safe_for: said });
+    }
+  } else if (wants('thing')) {
     const w = every(['i.name', 'i.note', 'i.barcode', 'i.serial', 'i.model', 'i.bought_at', 'k.name', "printf('%03d-%03d', i.asset_no / 1000, i.asset_no % 1000)",
       "(SELECT GROUP_CONCAT(f.name || ' ' || f.value, ' ') FROM item_fields f WHERE f.item_id = i.id)",
       "(SELECT GROUP_CONCAT(v.value, ' ') FROM item_values v WHERE v.item_id = i.id)",

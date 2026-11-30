@@ -1,19 +1,17 @@
 /**
  * What a person wants Life Is to look after.
  *
- * Asked once, the first time they sign in, and theirs to change whenever they like. Their answer does two
- * things: it decides which sections show ("eating", "planning", "keeping", "making", "enjoying", "spending"), and for the
- * things they make and do
- * (sewing, the garden) it adds the ready-made kinds of things to start from.
+ * Asked once, the first time they sign in, and theirs to change whenever they like. Their answer decides which
+ * sections show ("eating", "planning", "keeping", "making", "enjoying", "spending"), and which kinds of things the
+ * picker shows first (catalogView.ts). It makes nothing: a ready-made kind is made the first time it is used.
  *
  * Nothing is ever taken away by unticking: a section is only put out of sight, and what is in it stays.
  * Until the question is answered, and if it is skipped, everything shows.
  */
 import type { Db } from './db.ts';
-import { inventory } from './inventory.ts';
+import { GROUPS } from './catalog.ts';
 import { Problem } from './problem.ts';
 import type { Clock } from './small.ts';
-import { STARTERS } from './starters.ts';
 
 export const SECTIONS = ['eating', 'planning', 'keeping', 'making', 'enjoying', 'spending'] as const;
 export type Section = (typeof SECTIONS)[number];
@@ -22,19 +20,13 @@ export type Area = {
   key: string;
   label: string;
   about: string;
-  /** 'doing': things you make and do. 'tech': the house and tech lines, shown after them. */
-  group: 'home' | 'doing' | 'tech';
+  /** 'doing': things you make and do. 'car': the car, shown after them. */
+  group: 'home' | 'doing' | 'car';
   /** The sections this area needs showing. */
   sections: Section[];
-  /** The ready-made set of kinds it adds (starters.ts), if any. */
-  starter?: string;
 };
 
-const TECH = ['home', 'car', 'electronics'];
-const doing = (slug: string): Area => {
-  const starter = STARTERS.find((one) => one.slug === slug)!;
-  return { key: slug, label: starter.name, about: starter.about, group: TECH.includes(slug) ? 'tech' : 'doing', sections: ['keeping', 'making'], starter: slug };
-};
+const doing = (key: string, label: string, about: string): Area => ({ key, label, about, group: key === 'car' ? 'car' : 'doing', sections: ['keeping', 'making'] });
 
 export const AREAS: Area[] = [
   { key: 'eating', label: 'Food', about: 'Recipes, meals, pantry and grocery list.', group: 'home', sections: ['eating'] },
@@ -43,65 +35,56 @@ export const AREAS: Area[] = [
   { key: 'planning', label: 'Calendar', about: 'Your dates, meals and project time.', group: 'home', sections: ['planning'] },
   { key: 'enjoying', label: 'Media', about: 'Books, films, shows, music and games.', group: 'home', sections: ['enjoying'] },
   { key: 'spending', label: 'Money', about: 'Your plan and what is left. Private unless you share a category.', group: 'home', sections: ['spending'] },
-  { key: 'cookware', label: 'Cookware', about: 'Cast iron, pans, baking dishes and tools.', group: 'home', sections: ['eating', 'keeping'], starter: 'cookware' },
-  { key: 'clothing', label: 'Clothes and linens', about: 'Everyone’s sizes, and sheets for each bed.', group: 'home', sections: ['keeping'], starter: 'clothing' },
-  ...['sewing', 'knitting', 'woodworking', 'gardening', 'home', 'car', 'art', 'electronics', 'music', 'camping', 'fishing', 'sports', 'hunting', 'writing'].map(doing),
+  doing('sewing', 'Sewing', 'Fabric, thread and patterns.'),
+  doing('knitting', 'Yarn', 'Knitting, crochet and macrame.'),
+  doing('woodworking', 'Woodworking', 'Wood, hardware and plans.'),
+  doing('gardening', 'Garden', 'Seeds, plants, soil and tools.'),
+  doing('car', 'Car', 'Vehicles, fluids, parts and tools.'),
+  doing('art', 'Art', 'Paint, paper and brushes.'),
+  doing('music', 'Music', 'Instruments, sheet music and audio gear.'),
+  doing('camping', 'Camping', 'Tents, sleeping gear and camp kitchen.'),
+  doing('fishing', 'Fishing', 'Rods, lures and line.'),
+  doing('sports', 'Sports and bikes', 'Sports gear and bikes.'),
+  doing('hunting', 'Hunting and shooting', 'Guns, ammunition and gear. Guns and ammunition are private unless you share them.'),
+  doing('writing', 'Writing and study', 'Notebooks, study materials and supplies.'),
 ];
 
-/**
- * Older saves (and older clients) say "outdoors", which was one tick for camping, fishing, sports and bikes. It is read as
- * those three. It is never read as hunting: that is its own tick, and brings the private gun kinds.
- */
-const OLDER_AREAS: Record<string, string[]> = { outdoors: ['camping', 'fishing', 'sports'] };
+/** Whether a key is an interest Life Is knows. */
+export const isArea = (key: unknown): boolean => typeof key === 'string' && AREAS.some((area) => area.key === key);
 
-/** Whether a key is an interest Life Is knows, now or in an older version. */
-export const isArea = (key: unknown): boolean => typeof key === 'string' && (AREAS.some((area) => area.key === key) || Object.hasOwn(OLDER_AREAS, key));
-
-/** What a list of saved or sent keys means: older keys read as what they became, unknown keys dropped, each key once. */
+/** What a list of saved or sent keys means: unknown keys dropped, each key once. */
 export function readAreas(list: unknown): string[] {
   if (!Array.isArray(list)) return [];
   const out: string[] = [];
-  for (const key of list) {
-    if (typeof key !== 'string') continue;
-    for (const one of Object.hasOwn(OLDER_AREAS, key) ? OLDER_AREAS[key]! : [key]) if (AREAS.some((area) => area.key === one) && !out.includes(one)) out.push(one);
-  }
+  for (const key of list) if (typeof key === 'string' && AREAS.some((area) => area.key === key) && !out.includes(key)) out.push(key);
   return out;
 }
 
-/**
- * The lines of "things you make and do" and "house and tech", in the order people see them. A line with `area` is one
- * check box. A line with `opens` only opens and closes the choices inside it: it is not saved and adds nothing itself.
- */
-type LineDef = { key: string; group: 'doing' | 'tech'; area?: string; label?: string; about?: string; opens?: string[] };
-const LINE_DEFS: LineDef[] = [
-  { key: 'crafts', group: 'doing', label: 'Crafts', about: 'Sewing, yarn and art.', opens: ['sewing', 'knitting', 'art'] },
-  { key: 'gardening', group: 'doing', area: 'gardening' },
-  { key: 'outdoors', group: 'doing', label: 'Outdoors', about: 'Camping, fishing, hunting and sports.', opens: ['camping', 'fishing', 'hunting', 'sports'] },
-  { key: 'woodworking', group: 'doing', area: 'woodworking' },
-  { key: 'music', group: 'doing', area: 'music' },
-  { key: 'writing', group: 'doing', area: 'writing' },
-  { key: 'home', group: 'tech', area: 'home' },
-  { key: 'car', group: 'tech', area: 'car' },
-  { key: 'electronics', group: 'tech', area: 'electronics' },
-];
 export type Line = {
-  key: string; label: string; about: string; group: 'doing' | 'tech';
+  key: string; label: string; about: string; group: 'doing' | 'car';
   /** A plain check box for this interest. */
   area?: string;
   /** The choices inside an opening line. */
   choices?: { key: string; label: string; about: string }[];
 };
 const areaOf = (key: string) => AREAS.find((area) => area.key === key)!;
-export const LINES: Line[] = LINE_DEFS.map((def) => {
-  const own = def.area ? areaOf(def.area) : null;
-  return {
-    key: def.key, group: def.group, label: def.label ?? own!.label, about: def.about ?? own!.about,
-    ...(def.area ? { area: def.area } : {}),
-    ...(def.opens ? { choices: def.opens.map((key) => ({ key, label: areaOf(key).label, about: areaOf(key).about })) } : {}),
-  };
+/**
+ * The lines of "things you make and do" and the car, in the order people see them, from the shared list of kinds
+ * (catalog.ts). A group with an interest of its own is one check box. A group whose sections have interests only opens and
+ * closes the choices inside it: it is not saved and adds nothing itself.
+ */
+export const LINES: Line[] = GROUPS.flatMap((group): Line[] => {
+  const group_: Line['group'] = group.key === 'car' ? 'car' : 'doing';
+  if (group.area) return [{ key: group.key, group: group_, label: group.name, about: areaOf(group.area).about, area: group.area }];
+  const opens = group.sections.filter((s) => s.area);
+  if (opens.length === 0) return [];
+  return [{ key: group.key, group: group_, label: group.name, about: group.about, choices: opens.map((s) => ({ key: s.area!, label: areaOf(s.area!).label, about: areaOf(s.area!).about })) }];
 });
 /** What the guided setup asks under Projects: the interests of the "things you make and do" lines. */
 export const SETUP_HOBBIES: string[] = LINES.filter((line) => line.group === 'doing').flatMap((line) => (line.choices ? line.choices.map((c) => c.key) : [line.area!]));
+
+/** The headings the pages put over each group of interests. */
+export const GROUP_TITLES: Record<'home' | 'doing' | 'car', string> = { home: 'Around the home', doing: 'Things you make and do', car: 'Car' };
 
 export type LifeProfile = {
   /** What the person ticked. Null: they haven't been asked yet. */
@@ -109,8 +92,10 @@ export type LifeProfile = {
   /** The sections to show, in order. */
   sections: Section[];
   options: Pick<Area, 'key' | 'label' | 'about' | 'group'>[];
-  /** The lines of the "things you make and do" and "house and tech" groups, in order, for the pages to show as they are. */
+  /** The lines of the "things you make and do" and car groups, in order, for the pages to show as they are. */
   lines: Line[];
+  /** The heading for each group of interests: home, doing and car. */
+  group_titles: typeof GROUP_TITLES;
 };
 
 const SETTING = 'life_areas';
@@ -122,7 +107,7 @@ export function sectionsFor(areas: string[] | null): Section[] {
   return SECTIONS.filter((section) => wanted.has(section));
 }
 
-export function life(db: Db, owner: number, clock: Clock = () => new Date()) {
+export function life(db: Db, owner: number, _clock: Clock = () => new Date()) {
   async function stored(): Promise<string[] | null> {
     const row = await db.get<{ value: string | null }>('SELECT value FROM user_settings WHERE user_id = ? AND key = ?', [owner, SETTING]);
     if (!row?.value) return null;
@@ -135,7 +120,7 @@ export function life(db: Db, owner: number, clock: Clock = () => new Date()) {
   }
 
   const profile = (areas: string[] | null): LifeProfile => ({
-    areas, sections: sectionsFor(areas), options: AREAS.map(({ key, label, about, group }) => ({ key, label, about, group })), lines: LINES,
+    areas, sections: sectionsFor(areas), options: AREAS.map(({ key, label, about, group }) => ({ key, label, about, group })), lines: LINES, group_titles: GROUP_TITLES,
   });
 
   return {
@@ -144,23 +129,18 @@ export function life(db: Db, owner: number, clock: Clock = () => new Date()) {
     },
 
     /**
-     * Save what the person ticked (an empty list: "skip, show me everything"). Adds the ready-made kinds for
-     * each thing they make and do, leaving alone any kind they already have, and says which kinds were added.
+     * Save what the person ticked (an empty list: "skip, show me everything"). This makes no kinds of things: choosing
+     * a hobby only decides what the picker shows first. `added` is kept for older pages and is always empty.
      */
     async saveProfile(ticked: string[]): Promise<LifeProfile & { added: string[] }> {
       const unknown = ticked.find((key) => !isArea(key));
       if (unknown !== undefined) throw new Problem(400, "One of those isn't something Life Is looks after");
       const wanted = readAreas(ticked);
-      const areas = AREAS.filter((area) => wanted.includes(area.key));
-      const things = inventory(db, owner, clock);
-      const before = new Set((await things.listKinds()).map((kind) => kind.id));
-      let kinds = null;
-      for (const area of areas) if (area.starter) kinds = await things.addStarter(area.starter);
-      const keys = areas.map((area) => area.key);
+      const keys = AREAS.filter((area) => wanted.includes(area.key)).map((area) => area.key);
       await db.run(
         `INSERT INTO user_settings (user_id, key, value) VALUES (?, ?, ?)
          ON CONFLICT(user_id, key) DO UPDATE SET value = excluded.value`, [owner, SETTING, JSON.stringify(keys)]);
-      return { ...profile(keys), added: (kinds ?? []).filter((kind) => !before.has(kind.id)).map((kind) => kind.name) };
+      return { ...profile(keys), added: [] };
     },
   };
 }
