@@ -110,7 +110,9 @@ public class LifeIsBilling extends Plugin implements PurchasesUpdatedListener {
                 .setProductType(BillingClient.ProductType.INAPP)
                 .build();
             QueryProductDetailsParams params = QueryProductDetailsParams.newBuilder().setProductList(List.of(product)).build();
-            client.queryProductDetailsAsync(params, (result, details) -> {
+            client.queryProductDetailsAsync(params, (result, listed) -> {
+                // Since Billing 8 the products come inside a result, beside any Google Play could not find.
+                List<ProductDetails> details = listed == null ? null : listed.getProductDetailsList();
                 if (result.getResponseCode() != BillingClient.BillingResponseCode.OK || details == null || details.isEmpty()) {
                     call.reject("Google Play does not list this purchase yet.");
                     return;
