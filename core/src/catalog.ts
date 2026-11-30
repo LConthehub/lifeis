@@ -14,7 +14,7 @@ import { labelKey } from './small.ts';
 
 /** A detail that shows only when another field has one of these values: `{ field: 'Material', is: ['Cast iron'] }`. */
 export type ShownFor = { field: string; is: string[] };
-export type ReadyField = FieldInput & { shown_for?: ShownFor };
+export type ReadyField = FieldInput;
 
 export type ReadyKind = {
   key: string;
@@ -144,7 +144,7 @@ const DRAFT: GroupDraft[] = [
     sections: [
       { key: 'tools', name: 'Tools and repairs', kinds: [
         kind('Tools', [text('Brand'), text('Model'), date('Bought on'), text('Lent to'), date('Warranty until'), link('Manual')], { icon: '🧰', search: 'drill, hammer, saw, wrench, screwdriver, power tools, hand tools, ladder' }),
-        kind('Paint', [text('Brand'), text('Color name'), text('Color code'), choice('Finish', 'Matt', 'Eggshell', 'Satin', 'Gloss'), text('Used in'), date('Opened on')], { icon: '🎨', search: 'wall paint, stain, primer, touch up' }),
+        kind('Paint', [text('Brand'), text('Color name'), text('Color code'), choice('Finish', 'Matte', 'Eggshell', 'Satin', 'Gloss'), text('Used in'), date('Opened on')], { icon: '🎨', search: 'wall paint, stain, primer, touch up' }),
         kind('Spares', [text('Fits'), text('Size or model')], { icon: '💡', search: 'light bulb, bulbs, filter, fuse, batteries, replacement, parts' }),
         kind('Other supplies', [text('Brand'), text('Used for'), text('Fits')], { name: 'Other repair supplies', search: 'tape, glue, screws, caulk, fasteners' }),
       ] },
@@ -158,7 +158,7 @@ const DRAFT: GroupDraft[] = [
         kind('Towels and table linens', [choice('Type', 'Bath towel', 'Hand towel', 'Washcloth', 'Beach towel', 'Tablecloth', 'Napkins', 'Other'), text('Size'), text('Color'), text('Care')],
           { search: 'towel, tablecloth, napkins, linens, dish towel' }),
       ] },
-      { key: 'electronics', name: 'Electronics', area: null, kinds: [
+      { key: 'electronics', name: 'Electronics', kinds: [
         kind('Devices', [text('Maker'), text('Model'), text('Serial number'), date('Bought on'), date('Warranty until'), text('Used by'), link('Manual')],
           { icon: '💻', search: 'computer, laptop, phone, tablet, tv, television, console, camera, monitor, router' }),
         kind('Cables and adapters', [choice('Type', 'USB', 'HDMI', 'Ethernet', 'Power', 'Audio', 'Video', 'Adapter', 'Other'), text('Connectors'), number('Length', 'ft')], { icon: '🔌', search: 'cord, usb, hdmi, charger cable' }),
@@ -179,7 +179,7 @@ const DRAFT: GroupDraft[] = [
   {
     key: 'car', name: 'Car', about: 'Vehicles, fluids, filters, parts and tools.', area: 'car',
     kinds: [
-      kind('Vehicles', [text('Make'), text('Model'), number('Year'), text('VIN'), text('License plate'), text('Tire size'), text('Oil type'), date('Registration expires')],
+      kind('Vehicles', [text('Make'), text('Model'), number('Year'), text('VIN'), text('License plate'), text('Tire size'), text('Oil type'), number('Mileage', 'mi'), date('Registration expires')],
         { icon: '🚗', search: 'car, truck, van, suv, motorcycle, trailer, boat' }),
       kind('Fluids', [choice('Type', 'Motor oil', 'Coolant', 'Brake fluid', 'Transmission fluid', 'Washer fluid', 'Other'), text('Grade or part number'), text('Fits'), text('Brand')],
         { icon: '🛢️', unit: 'qt', search: 'oil, coolant, antifreeze, brake fluid, washer fluid' }),
