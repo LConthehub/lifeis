@@ -74,7 +74,7 @@ export function hasPaperNumber(text: string | null): boolean {
   const bare = text.replace(/\d{4}-\d{2}-\d{2}/g, ' ').replace(/\d{1,2}[/.]\d{1,2}[/.]\d{2,4}/g, ' ').replace(/\b\d{1,2}:\d{2}\b/g, ' ');
   return /(?:\d[ -]?){8,}/.test(bare);
 }
-const NO_NUMBERS = 'Papers are kept by name and date only. Leave out the numbers on them (account, policy, ID and Social Security numbers) and say where the paper is kept instead.';
+const NO_NUMBERS = "There's a long number in this. Take out any account, policy, ID or Social Security number, then save again.";
 
 /** The visits on the calendar of one person between two days (both included): those they keep, and those shared with them. */
 export async function careVisitsBetween(db: Db, viewer: number, start: string, end: string): Promise<CareCalendarVisit[]> {

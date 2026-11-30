@@ -403,4 +403,71 @@ await formShot('+ New entry', 'incident-form');
 if (voiceChecks) check('Incident log: the form says the 24 hour rule too', /24 hours/.test(await page.getByRole('dialog').locator('[data-lock-rule]').innerText()));
 await page.keyboard.press('Escape'); await wait(300);
 
+// ---------------- Caring for ----------------
+const careFacts = async (label) => {
+  const said = (await page.locator('[data-care-about]').innerText()).replace(/\s+/g, ' ');
+  check(`${label}: it says who can see a page`, /Only you can see a page you add, unless you share it\./.test(said), said);
+  check(`${label}: it says Life Is gives no medical advice`, /Life Is doesn't give medical advice\./.test(said), said);
+};
+await open('/care');
+await page.screenshot({ path: shots + '/voice-' + prefix + '-care-empty-375.png', fullPage: true });
+if (voiceChecks) {
+  await careFacts('Caring for, empty');
+  check('Caring for, empty: says what to do first and why', /Add the person you look after to keep their appointments, medicines and papers together\./.test(await mainText()));
+  await howThisWorks('Caring for, empty');
+}
+await formShot('+ Add someone', 'care-person-form');
+await page.keyboard.press('Escape'); await wait(300);
+const other = await api('POST', '/api/users', { username: 'hank', password: PASS });
+const cared = await api('POST', '/api/care', { name: 'Loretta Mae', relation: 'My mother', emergency: 'Call 911, then Dr. Ames.', note: 'Likes the window seat.' });
+const carePath = '/care/' + cared.json?.id;
+check('the sample person was added', other.status < 300 && cared.status === 201, other.status + ', ' + cared.status);
+await open(carePath);
+await page.screenshot({ path: shots + '/voice-' + prefix + '-care-new-375.png', fullPage: true });
+const careMade = [];
+for (const [part, body] of [
+  ['visits', { kind: 'appointment', title: 'Heart clinic', day: day(3), time: '09:30', place: 'Oak Clinic', driver: 'Hank' }],
+  ['contacts', { name: 'Dr. Ames', role: 'Heart doctor', phone: '555-0100' }],
+  ['papers', { name: 'Power of attorney', where_kept: 'Gray folder in the desk' }],
+  ['notes', { words: 'Ate well. Sounded cheerful on the phone.' }],
+]) careMade.push((await api('POST', '/api' + carePath + '/' + part, body)).status);
+check('her appointment, contact, paper and note were made', careMade.every((s) => s === 201), careMade.join(', '));
+await open('/care');
+await page.screenshot({ path: shots + '/voice-' + prefix + '-care-list-375.png', fullPage: true });
+if (voiceChecks) {
+  await careFacts('Caring for');
+  check('Caring for: no sideways scroll', (await sideways()) <= 0);
+  check('Caring for: no help in the way once there is someone', (await page.locator('main [data-how]:visible').count()) === 0);
+}
+await open(carePath);
+await page.screenshot({ path: shots + '/voice-' + prefix + '-care-page-375.png', fullPage: true });
+if (voiceChecks) {
+  check("Their page: says it is only visible to you", (await page.locator('[data-care-who]').innerText()).trim() === 'Only visible to you.');
+  check('Their page: the papers rule stays on the page', /Leave out the numbers on them\./.test(await page.locator('[data-papers-rule]').innerText()));
+  check('Their page: sharing says what people can see and do, before it is shared', /can see everything here, including medicines, and add to the care log\. They can't change anything else\./.test((await page.locator('[data-care-part="Share"]').innerText()).replace(/\s+/g, ' ')));
+  check('Their page: no sideways scroll', (await sideways()) <= 0);
+}
+await formShot('+ Add an appointment or ride', 'care-visit-form');
+await page.keyboard.press('Escape'); await wait(300);
+await formShot('+ Add a contact', 'care-contact-form');
+await page.keyboard.press('Escape'); await wait(300);
+await formShot('+ Add a paper', 'care-paper-form');
+if (voiceChecks) check('The paper form: it names the numbers to leave out', /account, policy, ID and Social Security numbers/.test(await page.getByRole('dialog').innerText()));
+await page.keyboard.press('Escape'); await wait(300);
+// The red button, one tap before anything is deleted. It is the first button in the form; it is never tapped here.
+await page.getByRole('button', { name: 'Change details', exact: true }).click(); await wait(600);
+await page.getByRole('dialog').locator('form button[type=button]').first().click(); await wait(300);
+await page.setViewportSize({ width: 375, height: 2600 }); await wait(400);
+await page.getByRole('dialog').locator('form').screenshot({ path: shots + '/voice-' + prefix + '-care-delete-375.png' });
+await page.setViewportSize({ width: 375, height: 812 }); await wait(300);
+if (voiceChecks) {
+  const said = (await page.getByRole('dialog').innerText()).replace(/\s+/g, ' ');
+  check('Deleting someone: it names everything that goes, routines too, before the last tap', ['medicines', 'routines', 'appointments', 'rides', 'contacts', 'papers', 'care log'].every((w) => said.includes(w)), said.slice(-260));
+}
+await page.keyboard.press('Escape'); await wait(300);
+check('opening the delete button deleted nothing', (await api('GET', '/api' + carePath)).status === 200);
+await open(carePath + '/sheet');
+await page.screenshot({ path: shots + '/voice-' + prefix + '-care-sheet-375.png', fullPage: true });
+if (voiceChecks) check('The care sheet: it says it is made here and only leaves if you print or save it', /Made on this device\. It only leaves if you print or save it\./.test(await mainText()));
+
 await browser.close();

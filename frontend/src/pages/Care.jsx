@@ -2,7 +2,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import axios from 'axios';
 import SubChips, { ROUTINE_CHIPS } from '../components/SubChips';
-import Modal, { Field, inputClass, buttonClass, quietButtonClass, cardClass, errorMessage } from '../components/ui';
+import Modal, { Field, inputClass, buttonClass, quietButtonClass, cardClass, errorMessage, HowThisWorks } from '../components/ui';
 import PrintFrame, { PrintStyleChoice } from '../print/PrintFrame';
 import { clockWords } from '../print/FilledSheets';
 
@@ -71,10 +71,18 @@ export default function CarePage() {
         <button type="button" onClick={() => setAdding(true)} className={`${buttonClass} min-h-[44px]`}>+ Add someone</button>
       </div>
       <p className="text-sm text-gray-600 dark:text-life-100" data-care-about>
-        For a parent, or anyone you look after. Their appointments and rides, medicines, contacts, papers and a care log are filed under their name, apart from your own lists.
-        Only you see them, unless you share them with someone in Life Is. Life Is keeps what you type. It does not give medical advice.
+        Only you can see a page you add, unless you share it. Life Is doesn't give medical advice.
       </p>
-      {data.mine.length === 0 && <p className={`${cardClass} text-sm text-gray-600 dark:text-life-100`}>No one yet. Add the person you look after: their name, and how they are related to you if you like.</p>}
+      {data.mine.length === 0 && data.shared.length === 0 && (
+        <div className={`${cardClass} space-y-2 text-sm text-gray-600 dark:text-life-100`}>
+          <p>Add the person you look after to keep their appointments, medicines and papers together.</p>
+          <HowThisWorks>
+            <p>This can be a parent, or anyone you look after. Each person gets a page for their appointments and rides, medicines, contacts, papers and care log, apart from your own lists.</p>
+            <p>Their appointments and rides are on your calendar, under their name.</p>
+            <p>You can print a care sheet for someone who helps, and choose what goes on it each time.</p>
+          </HowThisWorks>
+        </div>
+      )}
       {data.mine.length > 0 && <ul className="space-y-3">{data.mine.map(card)}</ul>}
       {data.shared.length > 0 && (
         <section className="space-y-2" aria-label="Shared with you" data-care-shared>
@@ -101,24 +109,25 @@ function PersonForm({ person, onDone, onGone }) {
   const save = (e) => {
     e.preventDefault();
     const body = { name, relation: relation.trim() || null, emergency: emergency.trim() || null, note: note.trim() || null };
-    run(() => (person ? axios.put(`/api/care/${person.id}`, body) : axios.post('/api/care', body)), "Couldn't save");
+    run(() => (person ? axios.put(`/api/care/${person.id}`, body) : axios.post('/api/care', body)), "Couldn't save. Try again.");
   };
   const remove = async () => {
-    try { await axios.delete(`/api/care/${person.id}`); onGone(); } catch (err) { setError(errorMessage(err, "Couldn't take them out")); }
+    try { await axios.delete(`/api/care/${person.id}`); onGone(); } catch (err) { setError(errorMessage(err, "Couldn't delete it. Try again.")); }
   };
   return (
     <form onSubmit={save} className="space-y-4">
       <Field label="Name"><input value={name} onChange={(e) => setName(e.target.value)} placeholder="Mom" aria-label="Their name" className={control} /></Field>
-      <Field label="How they are related to you (if you like)"><input value={relation} onChange={(e) => setRelation(e.target.value)} placeholder="My mother" aria-label="How they are related" className={control} /></Field>
-      <Field label="What to do in an emergency, in your own words (if you like)">
+      <Field label="How they're related to you (optional)"><input value={relation} onChange={(e) => setRelation(e.target.value)} placeholder="My mother" aria-label="How they are related" className={control} /></Field>
+      <Field label="What to do in an emergency (optional)">
         <textarea value={emergency} onChange={(e) => setEmergency(e.target.value)} rows={3} aria-label="What to do in an emergency" className={`${inputClass} min-h-[44px]`} />
       </Field>
-      <Field label="Notes (if you like)"><textarea value={note} onChange={(e) => setNote(e.target.value)} rows={2} aria-label="Notes" className={`${inputClass} min-h-[44px]`} /></Field>
+      <Field label="Notes (optional)"><textarea value={note} onChange={(e) => setNote(e.target.value)} rows={2} aria-label="Notes" className={`${inputClass} min-h-[44px]`} /></Field>
       <Errors text={error} />
+      {person && sure && <p className="text-sm text-gray-700 dark:text-life-100">This also deletes their medicines, routines, appointments, rides, contacts, papers and care log.</p>}
       <div className="flex flex-wrap items-center gap-2">
-        {person && !sure && <button type="button" onClick={() => setSure(true)} className="min-h-[44px] px-3 text-sm text-red-700 hover:underline dark:text-red-300">Take them out of Caring for</button>}
+        {person && !sure && <button type="button" onClick={() => setSure(true)} className="min-h-[44px] px-3 text-sm text-red-700 hover:underline dark:text-red-300">Delete their page</button>}
         {person && sure && (
-          <button type="button" onClick={remove} className="min-h-[44px] rounded-xl bg-red-600 px-4 text-sm font-semibold text-white">Yes, take them out, with their medicines, visits, contacts, papers and log</button>
+          <button type="button" onClick={remove} className="min-h-[44px] rounded-xl bg-red-600 px-4 text-sm font-semibold text-white">Yes, delete it all</button>
         )}
         <button type="submit" className={`${buttonClass} ml-auto min-h-[44px]`}>Save</button>
       </div>
@@ -144,7 +153,7 @@ export function CareOnePage() {
     setError('');
     const next = on ? [...c.people, user] : c.people.filter((p) => p !== user);
     setC({ ...c, people: next });
-    try { const { data } = await axios.put(`/api/care/${c.id}/sharing`, { people: next }); setC((x) => ({ ...x, people: data.people })); } catch (err) { setError(errorMessage(err, "Couldn't change who sees it")); load(); }
+    try { const { data } = await axios.put(`/api/care/${c.id}/sharing`, { people: next }); setC((x) => ({ ...x, people: data.people })); } catch (err) { setError(errorMessage(err, "Couldn't change who can see it. Try again.")); load(); }
   };
 
   return (
@@ -160,7 +169,7 @@ export function CareOnePage() {
       </div>
       <Errors text={error} />
       <p className="text-sm text-gray-600 dark:text-life-100" data-care-who>
-        {mine ? (c.people.length === 0 ? 'Only you see this.' : 'You and the people you chose below see this.') : `Kept by ${c.keeper}. You can look at everything and add to the care log.`}
+        {mine ? (c.people.length === 0 ? 'Only visible to you.' : 'Only you and the adults checked under Share can see this.') : `Kept by ${c.keeper}. You can see everything and add to the care log.`}
       </p>
 
       {c.emergency && (
@@ -172,7 +181,7 @@ export function CareOnePage() {
       {c.note && <p className="whitespace-pre-wrap break-words text-sm text-gray-700 dark:text-life-100">{c.note}</p>}
 
       <Section title="Appointments and rides" label="Appointments and rides" add={mine ? () => setModal({ visit: null }) : null} addText="+ Add an appointment or ride">
-        {c.visits.length === 0 && <Empty>Nothing coming up. Add an appointment or a ride, and who is driving. It shows on your calendar under their name.</Empty>}
+        {c.visits.length === 0 && <Empty>{mine ? "Add an appointment or ride to see it on your calendar, with who's driving." : 'Nothing coming up.'}</Empty>}
         <ul className="space-y-2">
           {c.visits.map((v) => (
             <li key={v.id} className={`${cardClass} space-y-0.5`} data-visit={v.title}>
@@ -194,7 +203,7 @@ export function CareOnePage() {
       </Section>
 
       <Section title="Medicines" label="Medicines">
-        {c.medicines.length === 0 && <Empty>No medicines yet. They are kept in the Medicines list, under {c.name}.</Empty>}
+        {c.medicines.length === 0 && <Empty>No medicines yet.</Empty>}
         <ul className="space-y-2">
           {c.medicines.map((m) => (
             <li key={m.id} className={`${cardClass} space-y-0.5`} data-medicine={m.name}>
@@ -204,12 +213,12 @@ export function CareOnePage() {
             </li>
           ))}
         </ul>
-        {mine && <Link to={`/medicines?member=${c.member_id}`} className="inline-flex min-h-[44px] items-center text-sm text-life-600 underline dark:text-life-200" data-medicines-link>Add or change medicines for {c.name}</Link>}
-        {!mine && <Link to="/medicines" className="inline-flex min-h-[44px] items-center text-sm text-life-600 underline dark:text-life-200">Open the Medicines list</Link>}
+        {mine && <Link to={`/medicines?member=${c.member_id}`} className="inline-flex min-h-[44px] items-center text-sm text-life-600 underline dark:text-life-200" data-medicines-link>Add or change medicines</Link>}
+        {!mine && <Link to="/medicines" className="inline-flex min-h-[44px] items-center text-sm text-life-600 underline dark:text-life-200">Open Medicines</Link>}
       </Section>
 
       <Section title="Contacts" label="Contacts" add={mine ? () => setModal({ contact: null }) : null} addText="+ Add a contact">
-        {c.contacts.length === 0 && <Empty>No contacts yet: the doctor, the pharmacy, a neighbor.</Empty>}
+        {c.contacts.length === 0 && <Empty>{mine ? 'Add the doctor, the pharmacy or a neighbor, so you can call them from here.' : 'No contacts yet.'}</Empty>}
         <ul className="space-y-2">
           {c.contacts.map((k) => (
             <li key={k.id} className={`${cardClass} space-y-0.5`} data-contact={k.name}>
@@ -223,8 +232,8 @@ export function CareOnePage() {
       </Section>
 
       <Section title="Papers" label="Papers" add={mine ? () => setModal({ paper: null }) : null} addText="+ Add a paper">
-        <p className="text-xs text-gray-600 dark:text-life-200" data-papers-rule>Papers are kept by name and date only. Do not type the numbers on them. Say where the paper is kept.</p>
-        {c.papers.length === 0 && <Empty>No papers yet: the will, a power of attorney, an insurance card.</Empty>}
+        {mine && <p className="text-xs text-gray-600 dark:text-life-200" data-papers-rule>Leave out the numbers on them. Say where each paper is kept instead.</p>}
+        {c.papers.length === 0 && <Empty>{mine ? 'Add a will or an insurance card, so you know where it is.' : 'No papers yet.'}</Empty>}
         <ul className="space-y-2">
           {c.papers.map((p) => (
             <li key={p.id} className={`${cardClass} space-y-0.5`} data-paper={p.name}>
@@ -241,9 +250,12 @@ export function CareOnePage() {
 
       {mine && (
         <Section title="Share" label="Share">
-          {c.people_list.length === 0 ? <Empty>There is no one else in this Life Is to share with.</Empty> : (
+          {c.people_list.length === 0 ? <Empty>No one to share with yet.</Empty> : (
             <>
-              <p className="text-xs text-gray-600 dark:text-life-200">Someone you share with can look at everything here, including their medicines, and add to the care log. They cannot change anything else. There is no link to send.</p>
+              <div className="text-xs text-gray-600 dark:text-life-200">
+                <p>Adults you check can see everything here, including medicines, and add to the care log.</p>
+                <p>They can't change anything else.</p>
+              </div>
               <div className="space-y-0.5" data-care-share>
                 {c.people_list.map((p) => (
                   <label key={p.id} className={pickClass}>
@@ -258,9 +270,9 @@ export function CareOnePage() {
       )}
 
       {modal?.person && <Modal title={`Change details for ${c.name}`} onClose={() => setModal(null)}><PersonForm person={c} onDone={done} onGone={() => navigate('/care')} /></Modal>}
-      {modal && 'visit' in modal && <Modal title={modal.visit ? modal.visit.title : 'An appointment or a ride'} onClose={() => setModal(null)}><VisitForm care={c} visit={modal.visit} onDone={done} /></Modal>}
-      {modal && 'contact' in modal && <Modal title={modal.contact ? modal.contact.name : 'A contact'} onClose={() => setModal(null)}><ContactForm care={c} contact={modal.contact} onDone={done} /></Modal>}
-      {modal && 'paper' in modal && <Modal title={modal.paper ? modal.paper.name : 'A paper'} onClose={() => setModal(null)}><PaperForm care={c} paper={modal.paper} onDone={done} /></Modal>}
+      {modal && 'visit' in modal && <Modal title={modal.visit ? modal.visit.title : 'New appointment or ride'} onClose={() => setModal(null)}><VisitForm care={c} visit={modal.visit} onDone={done} /></Modal>}
+      {modal && 'contact' in modal && <Modal title={modal.contact ? modal.contact.name : 'New contact'} onClose={() => setModal(null)}><ContactForm care={c} contact={modal.contact} onDone={done} /></Modal>}
+      {modal && 'paper' in modal && <Modal title={modal.paper ? modal.paper.name : 'New paper'} onClose={() => setModal(null)}><PaperForm care={c} paper={modal.paper} onDone={done} /></Modal>}
     </div>
   );
 
@@ -292,9 +304,9 @@ function VisitForm({ care, visit, onDone }) {
   const save = (e) => {
     e.preventDefault();
     const body = { kind, title, day, time: time || null, place: place.trim() || null, driver: driver.trim() || null, note: note.trim() || null };
-    run(() => (visit ? axios.put(`/api/care/${care.id}/visits/${visit.id}`, body) : axios.post(`/api/care/${care.id}/visits`, body)), "Couldn't save");
+    run(() => (visit ? axios.put(`/api/care/${care.id}/visits/${visit.id}`, body) : axios.post(`/api/care/${care.id}/visits`, body)), "Couldn't save. Try again.");
   };
-  const remove = () => run(() => axios.delete(`/api/care/${care.id}/visits/${visit.id}`), "Couldn't remove it");
+  const remove = () => run(() => axios.delete(`/api/care/${care.id}/visits/${visit.id}`), "Couldn't delete it. Try again.");
   return (
     <form onSubmit={save} className="space-y-4">
       <div className="flex gap-2" role="group" aria-label="What kind">
@@ -303,17 +315,17 @@ function VisitForm({ care, visit, onDone }) {
             className={`min-h-[44px] rounded-full px-4 text-sm ${kind === k ? 'bg-life-600 text-white' : 'bg-card text-life-700 ring-1 ring-life-100 dark:bg-life-800 dark:text-life-100 dark:ring-life-700'}`}>{label}</button>
         ))}
       </div>
-      <Field label="What is it"><input value={title} onChange={(e) => setTitle(e.target.value)} placeholder={kind === 'ride' ? 'Ride to the pharmacy' : 'Heart clinic'} aria-label="What it is" className={control} /></Field>
+      <Field label="What it is"><input value={title} onChange={(e) => setTitle(e.target.value)} placeholder={kind === 'ride' ? 'Ride to the pharmacy' : 'Heart clinic'} aria-label="What it is" className={control} /></Field>
       <div className="flex gap-2">
         <Field label="Day"><input type="date" value={day} onChange={(e) => setDay(e.target.value)} aria-label="Day" className={control} /></Field>
-        <Field label="Time (if any)"><input type="time" value={time} onChange={(e) => setTime(e.target.value)} aria-label="Time" className={control} /></Field>
+        <Field label="Time (optional)"><input type="time" value={time} onChange={(e) => setTime(e.target.value)} aria-label="Time" className={control} /></Field>
       </div>
-      <Field label="Who is driving (if you like)"><input value={driver} onChange={(e) => setDriver(e.target.value)} aria-label="Who is driving" className={control} /></Field>
-      <Field label="Where (if you like)"><input value={place} onChange={(e) => setPlace(e.target.value)} aria-label="Where" className={control} /></Field>
-      <Field label="Notes (if you like)"><textarea value={note} onChange={(e) => setNote(e.target.value)} rows={2} aria-label="Notes" className={`${inputClass} min-h-[44px]`} /></Field>
+      <Field label="Who is driving (optional)"><input value={driver} onChange={(e) => setDriver(e.target.value)} aria-label="Who is driving" className={control} /></Field>
+      <Field label="Where (optional)"><input value={place} onChange={(e) => setPlace(e.target.value)} aria-label="Where" className={control} /></Field>
+      <Field label="Notes (optional)"><textarea value={note} onChange={(e) => setNote(e.target.value)} rows={2} aria-label="Notes" className={`${inputClass} min-h-[44px]`} /></Field>
       <Errors text={error} />
       <div className="flex flex-wrap items-center gap-2">
-        {visit && !sure && <button type="button" onClick={() => setSure(true)} className="min-h-[44px] px-3 text-sm text-red-700 hover:underline dark:text-red-300">Delete this</button>}
+        {visit && !sure && <button type="button" onClick={() => setSure(true)} className="min-h-[44px] px-3 text-sm text-red-700 hover:underline dark:text-red-300">{kind === 'ride' ? 'Delete this ride' : 'Delete this appointment'}</button>}
         {visit && sure && <button type="button" onClick={remove} className="min-h-[44px] rounded-xl bg-red-600 px-4 text-sm font-semibold text-white">Yes, delete it</button>}
         <button type="submit" className={`${buttonClass} ml-auto min-h-[44px]`}>Save</button>
       </div>
@@ -331,15 +343,15 @@ function ContactForm({ care, contact, onDone }) {
   const save = (e) => {
     e.preventDefault();
     const body = { name, role: role.trim() || null, phone: phone.trim() || null, note: note.trim() || null };
-    run(() => (contact ? axios.put(`/api/care/${care.id}/contacts/${contact.id}`, body) : axios.post(`/api/care/${care.id}/contacts`, body)), "Couldn't save");
+    run(() => (contact ? axios.put(`/api/care/${care.id}/contacts/${contact.id}`, body) : axios.post(`/api/care/${care.id}/contacts`, body)), "Couldn't save. Try again.");
   };
-  const remove = () => run(() => axios.delete(`/api/care/${care.id}/contacts/${contact.id}`), "Couldn't remove it");
+  const remove = () => run(() => axios.delete(`/api/care/${care.id}/contacts/${contact.id}`), "Couldn't delete it. Try again.");
   return (
     <form onSubmit={save} className="space-y-4">
       <Field label="Name"><input value={name} onChange={(e) => setName(e.target.value)} aria-label="Contact name" className={control} /></Field>
-      <Field label="Who they are (the doctor, a neighbor)"><input value={role} onChange={(e) => setRole(e.target.value)} aria-label="Who they are" className={control} /></Field>
-      <Field label="Phone"><input type="tel" value={phone} onChange={(e) => setPhone(e.target.value)} aria-label="Phone" className={control} /></Field>
-      <Field label="Notes (if you like)"><textarea value={note} onChange={(e) => setNote(e.target.value)} rows={2} aria-label="Notes" className={`${inputClass} min-h-[44px]`} /></Field>
+      <Field label="Who they are (optional)"><input value={role} onChange={(e) => setRole(e.target.value)} aria-label="Who they are" className={control} /></Field>
+      <Field label="Phone (optional)"><input type="tel" value={phone} onChange={(e) => setPhone(e.target.value)} aria-label="Phone" className={control} /></Field>
+      <Field label="Notes (optional)"><textarea value={note} onChange={(e) => setNote(e.target.value)} rows={2} aria-label="Notes" className={`${inputClass} min-h-[44px]`} /></Field>
       <Errors text={error} />
       <div className="flex flex-wrap items-center gap-2">
         {contact && !sure && <button type="button" onClick={() => setSure(true)} className="min-h-[44px] px-3 text-sm text-red-700 hover:underline dark:text-red-300">Delete this contact</button>}
@@ -360,16 +372,16 @@ function PaperForm({ care, paper, onDone }) {
   const save = (e) => {
     e.preventDefault();
     const body = { name, held_on: heldOn || null, where_kept: where.trim() || null, note: note.trim() || null };
-    run(() => (paper ? axios.put(`/api/care/${care.id}/papers/${paper.id}`, body) : axios.post(`/api/care/${care.id}/papers`, body)), "Couldn't save");
+    run(() => (paper ? axios.put(`/api/care/${care.id}/papers/${paper.id}`, body) : axios.post(`/api/care/${care.id}/papers`, body)), "Couldn't save. Try again.");
   };
-  const remove = () => run(() => axios.delete(`/api/care/${care.id}/papers/${paper.id}`), "Couldn't remove it");
+  const remove = () => run(() => axios.delete(`/api/care/${care.id}/papers/${paper.id}`), "Couldn't delete it. Try again.");
   return (
     <form onSubmit={save} className="space-y-4">
-      <p className="text-xs text-gray-600 dark:text-life-200">A paper is kept by name and date only. Do not type the numbers on it (account, policy, ID or Social Security numbers).</p>
+      <p className="text-xs text-gray-600 dark:text-life-200">Leave out account, policy, ID and Social Security numbers. Say where the paper is kept instead.</p>
       <Field label="Name of the paper"><input value={name} onChange={(e) => setName(e.target.value)} placeholder="Power of attorney" aria-label="Name of the paper" className={control} /></Field>
-      <Field label="Its date (if you like)"><input type="date" value={heldOn} onChange={(e) => setHeldOn(e.target.value)} aria-label="Its date" className={control} /></Field>
-      <Field label="Where it is kept (if you like)"><input value={where} onChange={(e) => setWhere(e.target.value)} aria-label="Where it is kept" className={control} /></Field>
-      <Field label="Notes (if you like)"><textarea value={note} onChange={(e) => setNote(e.target.value)} rows={2} aria-label="Notes" className={`${inputClass} min-h-[44px]`} /></Field>
+      <Field label="Its date (optional)"><input type="date" value={heldOn} onChange={(e) => setHeldOn(e.target.value)} aria-label="Its date" className={control} /></Field>
+      <Field label="Where it is kept (optional)"><input value={where} onChange={(e) => setWhere(e.target.value)} aria-label="Where it is kept" className={control} /></Field>
+      <Field label="Notes (optional)"><textarea value={note} onChange={(e) => setNote(e.target.value)} rows={2} aria-label="Notes" className={`${inputClass} min-h-[44px]`} /></Field>
       <Errors text={error} />
       <div className="flex flex-wrap items-center gap-2">
         {paper && !sure && <button type="button" onClick={() => setSure(true)} className="min-h-[44px] px-3 text-sm text-red-700 hover:underline dark:text-red-300">Delete this paper</button>}
@@ -386,11 +398,11 @@ function CareLog({ c, onChange }) {
   const add = async (e) => {
     e.preventDefault();
     setError('');
-    try { onChange((await axios.post(`/api/care/${c.id}/notes`, { words })).data); setWords(''); } catch (err) { setError(errorMessage(err, "Couldn't keep the note")); }
+    try { onChange((await axios.post(`/api/care/${c.id}/notes`, { words })).data); setWords(''); } catch (err) { setError(errorMessage(err, "Couldn't add the note. Try again.")); }
   };
   const remove = async (n) => {
     setError('');
-    try { onChange((await axios.delete(`/api/care/${c.id}/notes/${n.id}`)).data); } catch (err) { setError(errorMessage(err, "Couldn't take it away")); }
+    try { onChange((await axios.delete(`/api/care/${c.id}/notes/${n.id}`)).data); } catch (err) { setError(errorMessage(err, "Couldn't delete it. Try again.")); }
   };
   return (
     <Section title="Care log" label="Care log">
@@ -402,13 +414,13 @@ function CareLog({ c, onChange }) {
         <Errors text={error} />
         <button type="submit" disabled={!words.trim()} className={`${buttonClass} min-h-[44px]`}>Add to the log</button>
       </form>
-      {c.log.length === 0 && <Empty>No notes yet. A line a day is plenty: how they were, who called, what changed.</Empty>}
+      {c.log.length === 0 && <Empty>Add a short note to keep track of how they are. A line is plenty.</Empty>}
       <ul className="space-y-2">
         {c.log.map((n) => (
           <li key={n.id} className={`${cardClass} space-y-0.5`} data-note>
             <p className="text-xs text-gray-600 dark:text-life-200">{shortDay(n.day)}{n.by ? ` · ${n.by}` : ''}</p>
             <p className="whitespace-pre-wrap break-words text-sm text-gray-800 dark:text-life-50">{n.words}</p>
-            {(c.mine || n.mine) && <button type="button" onClick={() => remove(n)} className={smallButton} aria-label={`Take away the note from ${shortDay(n.day)}`}>Take away</button>}
+            {(c.mine || n.mine) && <button type="button" onClick={() => remove(n)} className={smallButton} aria-label={`Delete the note from ${shortDay(n.day)}`}>Delete</button>}
           </li>
         ))}
       </ul>
@@ -443,7 +455,7 @@ export function CareSheetPage() {
       <div className="space-y-3 print:hidden">
         <Link to={`/care/${c.id}`} className="inline-flex min-h-[44px] items-center text-sm text-life-600 hover:underline dark:text-life-200">← {c.name}</Link>
         <h1 className="text-xl font-semibold text-life-800 dark:text-life-50">Care sheet for {c.name}</h1>
-        <p className="text-sm text-gray-600 dark:text-life-100">One page, made here on this device from what you keep. It goes nowhere unless you print it or save it. There is no link to share. Choose what goes on it this time.</p>
+        <p className="text-sm text-gray-600 dark:text-life-100">Choose what goes on it. Made on this device. It only leaves if you print or save it.</p>
         <section className={`${cardClass} space-y-2`} aria-label="What goes on the sheet" data-sheet-choices>
           {parts.map(([key, label]) => (
             <label key={key} className={pickClass}>

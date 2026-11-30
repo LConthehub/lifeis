@@ -52,7 +52,7 @@ await signIn(ana, 'ana', false);
 // ---- the list, empty, then adding the person ----
 await ana.goto(base + '/care'); await wait(1500);
 let main = await ana.locator('main').innerText();
-check('the page says who it is for, that it is private, and that it gives no medical advice', /Only you see them/.test(main) && /does not give medical advice/.test(main) && /No one yet/.test(main), main.slice(0, 300));
+check('the page says who it is for, that it is private, and that it gives no medical advice', /Only you can see a page you add, unless you share it/.test(main) && /doesn't give medical advice/.test(main) && /Add the person you look after/.test(main), main.slice(0, 300));
 check('Caring for is one of the chips with Routines and Medicines', (await ana.locator('nav[aria-label="Routines, measures and medicines"] a', { hasText: 'Caring for' }).count()) === 1);
 await ana.getByRole('button', { name: '+ Add someone' }).click(); await wait(600);
 const person = ana.getByRole('dialog');
@@ -101,7 +101,7 @@ await ana.getByRole('button', { name: '+ Add a paper' }).click(); await wait(600
 form = ana.getByRole('dialog');
 await form.getByLabel('Name of the paper').fill('Medicare card 123-45-6789');
 await form.getByRole('button', { name: 'Save' }).click(); await wait(1000);
-check('a paper with a number on it is refused, and says why', /by name and date only/.test(await form.innerText()) && (await ana.locator('[data-paper]').count()) === 0);
+check('a paper with a number on it is refused, and says why', /long number in this/.test(await form.innerText()) && (await ana.locator('[data-paper]').count()) === 0);
 await form.getByLabel('Name of the paper').fill('Power of attorney');
 await form.getByLabel('Its date').fill('2044-06-01');
 await form.getByLabel('Where it is kept').fill('Gray folder in the desk');
@@ -169,7 +169,7 @@ await sees(bob, 'bob, once shared,', true);
 await sees(chief, 'the person in charge, still,', false);
 await bob.goto(base + '/care'); await wait(1500);
 main = await bob.locator('main').innerText();
-check('bob reads it under Shared with you, with who keeps it', /Shared with you/.test(main) && /Kept by ana/.test(main) && /No one yet/.test(main), main.slice(0, 300));
+check('bob reads it under Shared with you, with who keeps it', /Shared with you/.test(main) && /Kept by ana/.test(main) && !/Add the person you look after/.test(main), main.slice(0, 300));
 await bob.locator('[data-care="Loretta"]').click(); await wait(1500);
 main = await bob.locator('main').innerText();
 check('bob sees the visits, the medicine, the contact and the paper', /Heart clinic/.test(main) && /Zorbex/.test(main) && /Dr\. Ames/.test(main) && /Power of attorney/.test(main));
@@ -178,7 +178,7 @@ await bob.getByLabel('A short note for today').fill('Called at noon. She was tir
 await bob.getByRole('button', { name: 'Add to the log' }).click(); await wait(1200);
 const notes = await bob.locator('[data-note]').allInnerTexts();
 check('bob adds a note, and ana\'s is there too', notes.length === 2 && notes.some((n) => /tired/.test(n) && /you/.test(n)) && notes.some((n) => /cheerful/.test(n) && /ana/.test(n)));
-check('bob can take away only his own note', (await bob.getByRole('button', { name: /Take away the note/ }).count()) === 1);
+check('bob can take away only his own note', (await bob.getByRole('button', { name: /Delete the note/ }).count()) === 1);
 check('bob cannot change anything else', (await api(bob, 'POST', `/api/care/${careId}/visits`, { kind: 'ride', title: 'x', day: inDays(3) })).status === 404 && (await api(bob, 'PUT', `/api/care/${careId}`, { name: 'x' })).status === 404 && (await api(bob, 'DELETE', `/api/care/${careId}`)).status === 404);
 check('bob sees the medicine in his own Medicines list as shared, and cannot change it', /Shared with you/.test((await (async () => { await bob.goto(base + '/medicines'); await wait(1500); return bob.locator('main').innerText(); })())) && (await api(bob, 'PUT', `/api/medicines/${meds.mine[0].id}`, { name: 'x' })).status === 404);
 check('their visits are on bob\'s calendar too', /Loretta: Heart clinic/.test(await (async () => { await bob.goto(`${base}/calendar?day=${inDays(2)}`); await wait(1800); return bob.locator('main').innerText(); })()));
@@ -189,7 +189,7 @@ await bob.screenshot({ path: `${shots}/caring-shared-375.png`, fullPage: true })
 // ---- the care sheet: chosen each time, one page, made on the device ----
 await ana.goto(`${base}/care/${careId}/sheet`); await wait(1500);
 main = await ana.locator('main').innerText();
-check('the sheet page says it is made here, goes nowhere and has no link', /made here on this device/.test(main) && /no link to share/.test(main));
+check('the sheet page says it is made here and only leaves if you print or save it', /Made on this device\. It only leaves if you print or save it\./.test(main));
 const boxes = ana.locator('[data-sheet-choices] input[type=checkbox]');
 check('the four parts are offered, all on', (await boxes.count()) === 4 && (await boxes.evaluateAll((els) => els.every((e) => e.checked))));
 check('the sheet holds the emergency words, the medicine, the contact and the routine part', await (async () => { const t = await ana.locator('[data-care-sheet]').innerText(); return /Call 911/.test(t) && /Zorbex/.test(t) && /Dr\. Ames/.test(t) && /555-0100/.test(t) && /Routines/.test(t); })());
@@ -217,8 +217,8 @@ check('the download can be made with them in it', zip.status === 200);
 // ---- taking them out takes it all ----
 await ana.goto(`${base}/care/${careId}`); await wait(1500);
 await ana.getByRole('button', { name: 'Change details' }).click(); await wait(600);
-await ana.getByRole('dialog').getByRole('button', { name: 'Take them out of Caring for' }).click();
-await ana.getByRole('dialog').getByRole('button', { name: /^Yes, take them out/ }).click(); await wait(1800);
+await ana.getByRole('dialog').getByRole('button', { name: 'Delete their page' }).click();
+await ana.getByRole('dialog').getByRole('button', { name: 'Yes, delete it all' }).click(); await wait(1800);
 check('they are taken out, with their medicines', /\/care$/.test(ana.url()) && (await api(ana, 'GET', '/api/care')).json.mine.length === 0 && (await api(ana, 'GET', '/api/medicines')).json.mine.length === 0);
 check('bob no longer sees them', (await api(bob, 'GET', '/api/care')).json.shared.length === 0);
 await browser.close();
