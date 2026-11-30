@@ -1,18 +1,14 @@
 import { useCallback, useEffect, useState } from 'react';
 import axios from 'axios';
-import { buttonClass, cardClass, errorMessage, inputClass, quietButtonClass } from '../components/ui';
+import { buttonClass, cardClass, errorMessage, HowThisWorks, inputClass, quietButtonClass, shortDay } from '../components/ui';
 
 /**
  * Jottings: a person's own scratch list for stray thoughts, newest first, each with the day it was jotted. A jotting
- * can be checked off, reworded or removed; checked ones fold away. Only this person ever sees them: there is no
- * sharing switch, not even for the person in charge.
+ * can be checked off, reworded or deleted; checked ones fold away. In the app only this person sees them: there is no
+ * sharing switch.
  */
 
 const control = `${inputClass} min-h-[44px]`;
-const dayText = (day) => {
-  const [y, m, d] = day.split('-').map(Number);
-  return new Date(y, m - 1, d).toLocaleDateString(undefined, { month: 'short', day: 'numeric', year: 'numeric' });
-};
 
 function Line({ jotting, onChanged, onError }) {
   const [rewording, setRewording] = useState(false);
@@ -20,7 +16,7 @@ function Line({ jotting, onChanged, onError }) {
   const [sure, setSure] = useState(false);
   const change = async (body) => {
     onError('');
-    try { onChanged((await axios.put(`/api/jottings/${jotting.id}`, body)).data); } catch (err) { onError(errorMessage(err, "Couldn't change that")); }
+    try { onChanged((await axios.put(`/api/jottings/${jotting.id}`, body)).data); } catch (err) { onError(errorMessage(err, "Couldn't change it. Try again.")); }
   };
   const save = async (e) => {
     e.preventDefault();
@@ -30,7 +26,7 @@ function Line({ jotting, onChanged, onError }) {
   };
   const remove = async () => {
     onError('');
-    try { await axios.delete(`/api/jottings/${jotting.id}`); onChanged(null, jotting.id); } catch (err) { onError(errorMessage(err, "Couldn't remove that")); }
+    try { await axios.delete(`/api/jottings/${jotting.id}`); onChanged(null, jotting.id); } catch (err) { onError(errorMessage(err, "Couldn't delete it. Try again.")); }
   };
   return (
     <li className={`${cardClass} space-y-2`} data-jotting={jotting.id} data-done={jotting.done ? 'true' : undefined}>
@@ -50,13 +46,13 @@ function Line({ jotting, onChanged, onError }) {
             </label>
             <div className="min-w-0 flex-1 py-2">
               <p className={`break-words text-sm ${jotting.done ? 'text-gray-500 line-through dark:text-life-300' : 'text-gray-800 dark:text-life-50'}`}>{jotting.text}</p>
-              <p className="text-xs text-gray-500 dark:text-life-300">{dayText(jotting.day)}</p>
+              <p className="text-xs text-gray-500 dark:text-life-300">{shortDay(jotting.day)}</p>
             </div>
           </div>
           <div className="flex flex-wrap gap-x-2">
             <button type="button" onClick={() => setRewording(true)} className="min-h-[44px] px-2 text-sm text-life-600 underline dark:text-life-200">Reword</button>
-            {!sure && <button type="button" onClick={() => setSure(true)} className="min-h-[44px] px-2 text-sm text-red-700 hover:underline dark:text-red-300">Remove</button>}
-            {sure && <button type="button" onClick={remove} className="min-h-[44px] rounded-xl bg-red-600 px-3 text-sm font-semibold text-white">Yes, remove it</button>}
+            {!sure && <button type="button" onClick={() => setSure(true)} className="min-h-[44px] px-2 text-sm text-red-700 hover:underline dark:text-red-300">Delete</button>}
+            {sure && <button type="button" onClick={remove} className="min-h-[44px] rounded-xl bg-red-600 px-3 text-sm font-semibold text-white">Yes, delete it</button>}
           </div>
         </>
       )}
@@ -68,15 +64,16 @@ export default function JottingsPage() {
   const [list, setList] = useState(null);
   const [text, setText] = useState('');
   const [error, setError] = useState('');
-  const load = useCallback(() => { axios.get('/api/jottings').then(({ data }) => setList(data)).catch(() => setList([])); }, []);
+  const load = useCallback(() => { axios.get('/api/jottings').then(({ data }) => setList(data)).catch(() => setList(false)); }, []);
   useEffect(() => { load(); }, [load]);
   if (list === null) return null;
+  if (list === false) return <p className="text-sm text-gray-600 dark:text-life-200">Your jottings couldn't be loaded. Try again in a moment.</p>;
 
   const add = async (e) => {
     e.preventDefault();
     if (!text.trim()) return;
     setError('');
-    try { await axios.post('/api/jottings', { text }); setText(''); load(); } catch (err) { setError(errorMessage(err, "Couldn't jot that down")); }
+    try { await axios.post('/api/jottings', { text }); setText(''); load(); } catch (err) { setError(errorMessage(err, "Couldn't add it. Try again.")); }
   };
   // A changed jotting keeps its place by the newest first order the server gives, so ask again.
   const changed = (next, removedId) => { if (removedId !== undefined) setList((before) => before.filter((j) => j.id !== removedId)); else if (next) load(); };
@@ -86,13 +83,22 @@ export default function JottingsPage() {
   return (
     <div className="space-y-4">
       <h1 className="text-xl font-semibold text-life-800 dark:text-life-50">Jottings</h1>
-      <p className="text-sm text-gray-600 dark:text-life-100" data-jottings-private>Only you can see these. They are in your own full download, and come back in with it.</p>
+      <p className="text-sm text-gray-600 dark:text-life-100" data-jottings-private>Only visible to you.</p>
       <form onSubmit={add} className="flex flex-wrap gap-2">
         <input value={text} onChange={(e) => setText(e.target.value)} maxLength={500} placeholder="A thought, then Enter" aria-label="Jot it down" className={`${control} min-w-0 flex-1`} />
         <button type="submit" className={`${buttonClass} min-h-[44px]`}>Add</button>
       </form>
       {error && <p className="text-sm text-red-600" role="alert">{error}</p>}
-      {open.length === 0 && <p className={`${cardClass} text-sm text-gray-600 dark:text-life-100`}>{checked.length ? 'Nothing open. Everything is checked off.' : 'Nothing jotted yet. A stray thought goes here, newest first.'}</p>}
+      {open.length === 0 && checked.length > 0 && <p className={`${cardClass} text-sm text-gray-600 dark:text-life-100`}>Everything is checked off.</p>}
+      {list.length === 0 && (
+        <div className={`${cardClass} space-y-2 text-sm text-gray-600 dark:text-life-100`}>
+          <p>Jot down a thought, so you don't have to remember it.</p>
+          <HowThisWorks>
+            <p>The newest is first. Check one off when you're done with it, and it moves to Checked off.</p>
+            <p>Your jottings are in your own full download. Bring that download back in to get them back.</p>
+          </HowThisWorks>
+        </div>
+      )}
       <ul className="space-y-3">
         {open.map((j) => <Line key={j.id} jotting={j} onChanged={changed} onError={setError} />)}
       </ul>

@@ -52,9 +52,9 @@ await page.reload(); await wait(1000);
 // ---------- the page ----------
 await page.locator('[data-card="jot"]').getByRole('link', { name: /All your jottings/ }).click(); await wait(1000);
 say('the link opens the Jottings page', new URL(page.url()).pathname === '/jottings' && await page.getByRole('heading', { name: 'Jottings' }).isVisible());
-say('it says only you can see them, and makes no promise about the person in charge', /Only you can see these\./.test(await page.locator('[data-jottings-private]').innerText()) && !/person in charge/.test(await page.locator('[data-jottings-private]').innerText()));
+say('it says only you can see them, and makes no promise about the person in charge', /Only visible to you\./.test(await page.locator('[data-jottings-private]').innerText()) && !/person in charge/.test(await page.locator('[data-jottings-private]').innerText()));
 const rows = page.locator('li[data-jotting]:visible');
-say('they are listed newest first, each with its date', await rows.count() === 2 && (await rows.nth(0).innerText()).includes('the blue pen is in the car') && /\d{4}/.test(await rows.nth(0).innerText()));
+say('they are listed newest first, each with its date', await rows.count() === 2 && (await rows.nth(0).innerText()).includes('the blue pen is in the car') && /[A-Z][a-z]{2} \d{1,2}/.test(await rows.nth(0).innerText()));
 await page.getByLabel('Jot it down', { exact: true }).fill('buy a stamp');
 await page.getByRole('button', { name: 'Add', exact: true }).click(); await wait(800);
 say('a jotting added here comes first', (await rows.nth(0).innerText()).includes('buy a stamp') && await rows.count() === 3);
@@ -73,8 +73,8 @@ say('the page has 44px controls and nothing scrolls sideways' + (pageSmall.lengt
 await page.evaluate(() => { for (const e of document.querySelectorAll('body *')) { const p = getComputedStyle(e).position; if ((p === 'fixed' || p === 'sticky') && !e.closest('main')) e.style.visibility = 'hidden'; } });
 await page.locator('main').screenshot({ path: `${shots}/jot-page-375.png` });
 await page.reload(); await wait(800);
-await rows.filter({ hasText: 'the blue pen' }).getByRole('button', { name: 'Remove' }).click(); await wait(300);
-await rows.filter({ hasText: 'the blue pen' }).getByRole('button', { name: 'Yes, remove it' }).click(); await wait(800);
+await rows.filter({ hasText: 'the blue pen' }).getByRole('button', { name: 'Delete' }).click(); await wait(300);
+await rows.filter({ hasText: 'the blue pen' }).getByRole('button', { name: 'Yes, delete it' }).click(); await wait(800);
 say('a jotting is removed after a question', await rows.count() === 2 && !(await page.locator('main').innerText()).includes('blue pen'));
 
 // ---------- the voice path, with a personal key ----------
@@ -99,7 +99,7 @@ await second.getByRole('button', { name: 'Sign in' }).click(); await second.wait
 const theirs = await send(second, 'GET', '/api/jottings');
 say('a second person has no jottings of the first', theirs.status === 200 && theirs.json.length === 0);
 await second.goto(base + '/jottings'); await second.waitForTimeout(1000);
-say('and the page shows them none', !(await second.locator('main').innerText()).includes('spare key') && /Nothing jotted yet/.test(await second.locator('main').innerText()));
+say('and the page shows them none', !(await second.locator('main').innerText()).includes('spare key') && /Jot down a thought/.test(await second.locator('main').innerText()));
 const mineNow = await send(page, 'GET', '/api/jottings');
 const aJotting = mineNow.json[0].id;
 say('they cannot change or remove one of the first person', (await send(second, 'PUT', `/api/jottings/${aJotting}`, { done: true })).status === 404);

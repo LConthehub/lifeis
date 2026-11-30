@@ -21,7 +21,7 @@ const asJotting = (row: Row): Jotting => ({ id: row.id, text: row.text, done: ro
 export function jottings(db: Db, viewer: number, clock: Clock = () => new Date()) {
   async function mine(id: number): Promise<Row> {
     const row = await db.get<Row>('SELECT id, text, done, created_at FROM jottings WHERE id = ? AND owner_id = ?', [id, viewer]);
-    if (!row) throw new Problem(404, "That jotting isn't here anymore. It may have been removed.");
+    if (!row) throw new Problem(404, "That jotting isn't here anymore. It may have been deleted.");
     return row;
   }
   function tidy(text: unknown): string {
@@ -40,7 +40,7 @@ export function jottings(db: Db, viewer: number, clock: Clock = () => new Date()
     async add(text: string): Promise<Jotting> {
       const said = tidy(text);
       const count = (await db.get<{ n: number }>('SELECT COUNT(*) AS n FROM jottings WHERE owner_id = ?', [viewer]))?.n ?? 0;
-      if (count >= MAX_JOTTINGS) throw new Problem(400, `Life Is keeps ${MAX_JOTTINGS} jottings at most. Remove some you are done with.`);
+      if (count >= MAX_JOTTINGS) throw new Problem(400, `You can keep ${MAX_JOTTINGS} jottings at most. Delete some you're done with.`);
       const made = await db.run('INSERT INTO jottings (owner_id, text, done, created_at) VALUES (?, ?, 0, ?)', [viewer, said, `${todayOf(clock)}${stamp(clock()).slice(10)}`]);
       return asJotting((await mine(made.lastId)));
     },

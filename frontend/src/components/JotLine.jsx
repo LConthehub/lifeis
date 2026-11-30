@@ -24,7 +24,7 @@ export default function JotLine() {
       await axios.post('/api/jottings', { text });
       setText('');
       load();
-    } catch (err) { setError(errorMessage(err, "Couldn't jot that down")); } finally { setBusy(false); }
+    } catch (err) { setError(errorMessage(err, "Couldn't add it. Try again.")); } finally { setBusy(false); }
   };
 
   const open = (list ?? []).filter((j) => !j.done);

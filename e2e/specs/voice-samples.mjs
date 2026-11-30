@@ -470,4 +470,39 @@ await open(carePath + '/sheet');
 await page.screenshot({ path: shots + '/voice-' + prefix + '-care-sheet-375.png', fullPage: true });
 if (voiceChecks) check('The care sheet: it says it is made here and only leaves if you print or save it', /Made on this device\. It only leaves if you print or save it\./.test(await mainText()));
 
+// ---------------- Jottings ----------------
+await open('/jottings');
+await page.screenshot({ path: shots + '/voice-' + prefix + '-jottings-empty-375.png', fullPage: true });
+if (voiceChecks) {
+  check('Jottings, empty: says it is only visible to you', (await page.locator('[data-jottings-private]').innerText()).trim() === 'Only visible to you.');
+  check('Jottings, empty: says what to do first and why', /Jot down a thought, so you don't have to remember it\./.test(await mainText()));
+  await howThisWorks('Jottings, empty');
+}
+const jotted = [];
+for (const text of ['Call the vet about George', 'The blue pen is in the car', 'Buy two stamps']) jotted.push(await api('POST', '/api/jottings', { text }));
+const checkedOff = await api('PUT', '/api/jottings/' + jotted[0].json?.id, { done: true });
+check('the sample jottings were made', jotted.every((j) => j.status === 201) && checkedOff.status === 200, jotted.map((j) => j.status).join(', ') + ', ' + checkedOff.status);
+await open('/jottings');
+await page.locator('[data-checked-jottings] summary').click(); await wait(300);
+// The red button on the first one, one tap before anything is deleted. It is never tapped here.
+await page.locator('li[data-jotting]').first().locator('button').last().click(); await wait(300);
+await page.screenshot({ path: shots + '/voice-' + prefix + '-jottings-375.png', fullPage: true });
+if (voiceChecks) {
+  const t = (await mainText()).replace(/\s+/g, ' ');
+  check('Jottings: says it is only visible to you', (await page.locator('[data-jottings-private]').innerText()).trim() === 'Only visible to you.');
+  check('Jottings: no sideways scroll', (await sideways()) <= 0);
+  check('Jottings: no help in the way once there are some', (await page.locator('main [data-how]:visible').count()) === 0);
+  check('Jottings: a day this year has no year on it', !new RegExp('[A-Z][a-z]{2} \\d{1,2}, ' + new Date().getFullYear()).test(t), t.slice(0, 200));
+  check('Jottings: deleting asks first', /Yes, delete it/.test(t), t.slice(0, 240));
+}
+check('opening the delete button deleted no jotting', (await api('GET', '/api/jottings')).json?.length === 3);
+// A list that can't be loaded says so. It never looks like an empty one.
+if (voiceChecks) {
+  await page.route('**/api/jottings', (route) => route.abort());
+  await open('/jottings');
+  const t = await mainText();
+  check("Jottings that can't be loaded: the page says so, and does not look empty", /Your jottings couldn't be loaded\. Try again in a moment\./.test(t) && !/Jot down a thought/.test(t), t.slice(0, 200));
+  await page.unroute('**/api/jottings');
+}
+
 await browser.close();
