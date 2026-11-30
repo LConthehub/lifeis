@@ -17,6 +17,7 @@ const MOST = 20;
 const CHECKED: { file: string; from?: string }[] = [
   { file: 'Home.jsx' },
   { file: 'Pets.jsx' },
+  { file: 'Checkups.jsx' },
   { file: 'Medicines.jsx' },
   { file: 'Upkeep.jsx' },
   { file: 'Places.jsx' },

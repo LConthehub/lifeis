@@ -219,4 +219,33 @@ if (voiceChecks) {
   check('A pet: on a phone each due date is under its name, and names have room', rows.length === 3 && rows.every((r) => r.apart && r.wide >= 130), JSON.stringify(rows));
 }
 
+// ---------------- Checkups ----------------
+if (voiceChecks) {
+  await open('/checkups');
+  check('Checkups, empty: says what to do first and why', /Add your last checkup to see when the next one is due\./.test(await mainText()));
+}
+const visits = [];
+for (const c of [
+  { name: 'Dentist', every_n: 6, every_unit: 'month', last_on: day(-200), cost_cents: 8900 },
+  { name: 'Eyes', every_n: 1, every_unit: 'year', last_on: day(-350), note: 'Bring the old glasses.' },
+  { name: 'Bloodwork', every_n: 1, every_unit: 'year', last_on: day(-100) },
+  { name: 'Skin check', every_n: 1, every_unit: 'year', last_on: null },
+]) visits.push((await api('POST', '/api/checkups', c)).status);
+check('the sample checkups were made', visits.every((s) => s === 201), visits.join(', '));
+await open('/checkups');
+await page.screenshot({ path: shots + '/voice-' + prefix + '-checkups-375.png', fullPage: true });
+if (voiceChecks) {
+  const t = await mainText();
+  const next = async (name) => page.locator('[data-checkup="' + name + '"] [data-next]').innerText();
+  check('Checkups: no sideways scroll', (await sideways()) <= 0);
+  check('Checkups: it says who can see them, with How this works closed', /Only you can see this\. The person in charge can't\./.test(t), t.slice(0, 260));
+  check('Checkups: it says Life Is gives no medical advice, with How this works closed', /doesn't give medical advice/.test(t));
+  check('Checkups: it says what a reminder names, with How this works closed', /If your morning reminder is on, it names checkups/.test(t));
+  check('Checkups: one that was due gives its day, under Ready when you are', /^Was due [A-Z][a-z]{2} \d{1,2}(, \d{4})?$/.test(await next('Dentist')) && /Ready when you are/.test(t), await next('Dentist'));
+  check('Checkups: nothing counts days late', !/\blate\b|overdue/i.test(t), (t.match(/.{0,30}(\blate\b|overdue).{0,30}/i) || [''])[0]);
+  check('Checkups: one coming up gives its day and how soon', /^Due [A-Z][a-z]{2} \d{1,2}(, \d{4})?, in \d+ days$/.test(await next('Eyes')), await next('Eyes'));
+  check('Checkups: one with no last date says what to add', /Add the last date to see when it's due/.test(await next('Skin check')), await next('Skin check'));
+  await howThisWorks('Checkups');
+}
+
 await browser.close();

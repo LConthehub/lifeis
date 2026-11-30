@@ -88,7 +88,7 @@ it('puts a checkup coming due in its person\'s morning reminder as a plain line,
   await checks(sam).create({ name: 'Eyes', every_n: 1, every_unit: 'year', last_on: '2045-03-04' }); // late by 1 day
   await checks(sam).create({ name: 'Bloodwork', every_n: 1, every_unit: 'year', last_on: '2045-10-01' }); // far off: not said
   const lines = (await reminders(db, sam, clock).digest()).lines.filter((l) => l.title.startsWith('Checkup'));
-  expect(lines.map((l) => [l.title, l.detail, l.urgent])).toEqual([['Checkup: Eyes', 'was due yesterday', true], ['Checkup: Dentist', 'due in 7 days', false]]);
+  expect(lines.map((l) => [l.title, l.detail, l.urgent])).toEqual([['Checkup: Eyes', 'was due Mar 4', true], ['Checkup: Dentist', 'due in 7 days', false]]);
   for (const who of [boss, pia]) expect((await reminders(db, who, clock).digest()).lines.some((l) => l.title.startsWith('Checkup'))).toBe(false);
 });
 

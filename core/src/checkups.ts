@@ -11,7 +11,7 @@
 import type { Db } from './db.ts';
 import { Problem } from './problem.ts';
 import { addDays, clean, dayNumber, dayOrNull, stamp, todayOf, type Clock } from './small.ts';
-import { addInterval } from './upkeep.ts';
+import { addInterval, shortDay } from './upkeep.ts';
 
 export const MAX_CHECKUPS = 100;
 export const CHECKUP_UNITS = ['week', 'month', 'year'] as const;
@@ -104,7 +104,7 @@ export function checkups(db: Db, viewer: number, clock: Clock = () => new Date()
         const left = c.days_left;
         const said = left < 0 ? (-left) % 7 === 1 : [SOON_DAYS, 7, 1, 0].includes(left);
         if (!said) continue;
-        const when = left < 0 ? `was due ${-left === 1 ? 'yesterday' : `${-left} days ago`}` : left === 0 ? 'due today' : left === 1 ? 'due tomorrow' : `due in ${left} days`;
+        const when = left < 0 ? `was due ${shortDay(c.next_on!, today())}` : left === 0 ? 'due today' : left === 1 ? 'due tomorrow' : `due in ${left} days`;
         out.push({ title: `Checkup: ${c.name}`, detail: when, link: '/checkups', urgent: left <= 0 });
       }
       return out;

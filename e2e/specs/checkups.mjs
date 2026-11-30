@@ -34,7 +34,7 @@ await page.getByRole('button', { name: 'Sign in' }).click(); await wait(1500);
 await page.goto(base + '/routines'); await wait(1000);
 say('there is a Checkups chip on Routines', await page.getByRole('link', { name: 'Checkups', exact: true }).first().isVisible());
 await page.getByRole('link', { name: 'Checkups', exact: true }).first().click(); await wait(1000);
-say('with none yet, the page says how to start, and that only you can see them', /No checkups yet/.test(await text()) && (await page.locator('[data-private]').innerText()).includes('Only you can see these'));
+say('with none yet, the page says how to start, and that only you can see them', /Add your last checkup to see when the next one is due/.test(await text()) && (await page.locator('[data-private]').innerText()).includes('Only you can see this'));
 
 // ---------- making some ----------
 const make = async (name, n, unit, last, extra = {}) => {
@@ -51,7 +51,7 @@ await make('Dentist', 6, 'month', null);
 const formSmall = await tooSmall([dialog.locator('button'), dialog.locator('input'), dialog.locator('select'), dialog.locator('textarea')]);
 say('the form has 44px controls and fits 375px' + (formSmall.length ? ` (too small: ${formSmall})` : ''), formSmall.length === 0 && await noSideways());
 await dialog.getByRole('button', { name: 'Save' }).click(); await wait(800);
-say('one with no last day says there is no next one yet', (await page.locator('[data-checkup="Dentist"] [data-next]').innerText()).includes('No last day yet') && (await page.locator('[data-group="unknown"]').count()) === 1);
+say('one with no last day says to add it', (await page.locator('[data-checkup="Dentist"] [data-next]').innerText()).includes('Add the last date') && (await page.locator('[data-group="unknown"]').count()) === 1);
 
 // 12 months ago a year-long checkup: next one is today. 12 months and 3 days ago: 3 days late. 11 months ago: due in a few weeks.
 const back = (months, days = 0) => { const d = new Date(); d.setMonth(d.getMonth() - months); d.setDate(d.getDate() - days); return iso(d); };
@@ -66,14 +66,14 @@ await dialog.getByRole('button', { name: 'Save' }).click(); await wait(800);
 
 say('what is overdue is listed first, then what is due soon, then later', (await page.locator('main section[data-group]').evaluateAll((els) => els.map((e) => e.dataset.group))).join() === 'overdue,soon,later,unknown');
 const eyes = page.locator('[data-checkup="Eyes"]');
-say('an overdue one says how many days late, and shows its note and cost', /3 days late/.test(await eyes.locator('[data-next]').innerText()) && (await eyes.locator('[data-cost]').innerText()) === 'Cost: $150.00' && (await eyes.locator('[data-note]').innerText()) === 'Bring the old glasses');
+say('one that was due says its day with no count of days, and shows its note and cost', /^Was due [A-Z][a-z]{2} \d{1,2}(, \d{4})?$/.test(await eyes.locator('[data-next]').innerText()) && (await eyes.locator('[data-cost]').innerText()) === 'Cost: $150.00' && (await eyes.locator('[data-note]').innerText()) === 'Bring the old glasses');
 say('one coming up says in how many days', /in 7 days/.test(await page.locator('[data-checkup="Vet for George the dog"] [data-next]').innerText()) && (await page.locator('[data-checkup="Vet for George the dog"]').getAttribute('data-state')) === 'soon');
 say('one far off is under later', (await page.locator('[data-group="later"] [data-checkup]').count()) === 2);
 
 // ---------- marking one done ----------
 await eyes.getByRole('button', { name: 'Mark Eyes done today' }).click(); await wait(800);
 const after = page.locator('[data-checkup="Eyes"]');
-say('marking it done sets the last day to today and moves the next one a year on', /last: /.test(await after.innerText()) && (await after.getAttribute('data-state')) === 'later' && /in 36[56] days/.test(await after.locator('[data-next]').innerText()));
+say('marking it done sets the last day to today and moves the next one a year on', /last: /.test(await after.innerText()) && (await after.getAttribute('data-state')) === 'later' && /^Due [A-Z][a-z]{2} \d{1,2}, \d{4}$/.test(await after.locator('[data-next]').innerText()));
 say('it moved out of overdue', (await page.locator('[data-group="overdue"]').count()) === 0);
 
 // ---------- changing one ----------

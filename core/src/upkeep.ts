@@ -140,6 +140,12 @@ type JobRow = {
 
 const MAX_TOOLS = 40;
 const MAX_SUPPLIES = 40;
+/** "Nov 17", with the year only when it is not this one. */
+export function shortDay(day: string, today: string): string {
+  const [year, month, date] = day.split('-');
+  return `${MONTHS[Number(month) - 1]!.slice(0, 3)} ${Number(date)}${year === today.slice(0, 4) ? '' : `, ${year}`}`;
+}
+
 /**
  * A late job in words, by the day it was due and never a count of days: "Was due Nov 17", "Past due since Nov 17" for a bill or a
  * renewal, or the reading it passed. The year is there only when it is not this one. Null when it is not late.
@@ -148,9 +154,7 @@ export function lateWords(job: { kind: string; reading_unit: string | null; due:
   const d = job.due;
   if (d.state !== 'overdue') return null;
   if (d.days_left !== null && d.days_left < 0 && d.next_day) {
-    const [year, month, date] = d.next_day.split('-');
-    const when = `${MONTHS[Number(month) - 1]!.slice(0, 3)} ${Number(date)}${year === today.slice(0, 4) ? '' : `, ${year}`}`;
-    return `${job.kind === 'bill' || job.kind === 'renewal' ? 'Past due since' : 'Was due'} ${when}`;
+    return `${job.kind === 'bill' || job.kind === 'renewal' ? 'Past due since' : 'Was due'} ${shortDay(d.next_day, today)}`;
   }
   return d.next_reading === null ? 'Past its reading' : `Past its ${d.next_reading.toLocaleString('en-US')}${job.reading_unit ? ` ${job.reading_unit}` : ''}`;
 }
