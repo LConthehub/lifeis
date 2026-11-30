@@ -2,7 +2,7 @@ export * as units from './units.ts';
 export * as recipeText from './recipeText.ts';
 export { readRecipeFile, readGroceryList, recipeKey, minutesFrom, MAX_FILE_BYTES, MAX_FILE_RECIPES, MAX_PASTED_GROCERIES } from './recipeFiles.ts';
 export type { FileSource, FileRecipe, RecipeFile, Unread } from './recipeFiles.ts';
-export { atomic } from './db.ts';
+export { atomic, remembered } from './db.ts';
 export type { Db, Queries, Row, Tx, Value, Written } from './db.ts';
 export { LATEST, currentVersion, migrate } from './migrations.ts';
 export { Problem } from './problem.ts';

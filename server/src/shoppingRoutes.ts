@@ -2,7 +2,7 @@
  * The addresses for prices, the running total and coupons (/api/shopping). What they do is core/'s
  * shopping.ts; this reads what was sent and passes it on. Money is always whole cents.
  */
-import { shopping, trips, type Db } from '../../core/src/index.ts';
+import { remembered, shopping, trips, type Db } from '../../core/src/index.ts';
 import { notUnderstood, read, Refusal, type Body, type Context, type Route } from './http.ts';
 import { MAX_THING_PHOTO } from '../../core/src/index.ts';
 
@@ -59,7 +59,10 @@ export function shoppingRoutes(db: Db): Route[] {
       return { body: photo.bytes, headers: { 'Content-Type': photo.type, 'Cache-Control': 'private, max-age=60', 'X-Content-Type-Options': 'nosniff' } };
     }],
     ['GET', at('/savings'), async (c) => ({ json: await mine(c).savings(c.query.get('month')) })],
-    ['GET', at('/drops'), async (c) => ({ json: { currency: (await mine(c).summary()).currency, drops: await mine(c).drops() } })],
+    ['GET', at('/drops'), async (c) => {
+      const one = shopping(remembered(db), c.user.id, c.clock);
+      return { json: { currency: (await one.summary()).currency, drops: await one.drops() } };
+    }],
     ['POST', at('/drops/:id/claim'), async (c) => ({ json: await mine(c).claimDrop(c.id) })],
     // A store's monthly savings book, typed in a line to a thing.
     ['POST', at('/book'), async (c) => ({ status: 201, json: await mine(c).addBook({ store: read.maybeText(c.body, 'store'), text: read.text(c.body, 'text'), starts_on: read.maybeText(c.body, 'starts_on'), expires_on: read.maybeText(c.body, 'expires_on') }) })],

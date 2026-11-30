@@ -8,7 +8,7 @@
  * be started from last year's.
  */
 import { calendar } from './calendar.ts';
-import type { Db } from './db.ts';
+import { allIn, type Db } from './db.ts';
 import { nextDate } from './holidayDates.ts';
 import { holidays } from './holidays.ts';
 import { reachOf, within } from './household.ts';
@@ -81,9 +81,11 @@ export function planList(db: Db, owner: number, clock: Clock = () => new Date())
 
       for (const t of await outdoorTrips(db, owner, clock).list()) for (const y of t.years) yearPlans.add(y.plan_id);
 
+      // Which plans are a year of one of the person's trips: one question for all of them.
+      const tripOf = new Map((await allIn<{ plan_id: number; trip_id: number; name: string }>(db,
+        'SELECT y.plan_id, y.trip_id, t.name FROM outdoor_trip_years y JOIN outdoor_trips t ON t.id = y.trip_id WHERE t.owner_id = ? AND y.plan_id IN ({IN})', everyPlan.map((p) => p.id), [owner])).map((r) => [r.plan_id, r]));
       for (const p of everyPlan) {
-        const trip = await db.get<{ trip_id: number; name: string }>(
-          'SELECT y.trip_id, t.name FROM outdoor_trip_years y JOIN outdoor_trips t ON t.id = y.trip_id WHERE y.plan_id = ? AND t.owner_id = ?', [p.id, owner]);
+        const trip = tripOf.get(p.id);
         if (trip) {
           out.push({ key: `plan-${p.id}`, name: p.name, kind: 'trip', yearly: true, start_day: p.start_day, end_day: p.end_day, band: band(p.start_day, p.end_day),
             days_until: daysUntil(p.start_day, p.end_day), link: `/plans/${p.id}`,

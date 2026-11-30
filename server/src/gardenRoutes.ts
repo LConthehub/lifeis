@@ -2,7 +2,7 @@
  * The addresses for the garden (/api/garden): plants kept in places, watering, planting times, harvests and photos.
  * What they do is core/'s garden.ts; this reads what was sent and passes it on.
  */
-import { garden, photoLibrary, weather, WEATHER_SERVICE, type Db, type Fetcher, type PlantInput } from '../../core/src/index.ts';
+import { garden, photoLibrary, remembered, weather, WEATHER_SERVICE, type Db, type Fetcher, type PlantInput } from '../../core/src/index.ts';
 import { read, queryNumber, type Body, type Context, type Route } from './http.ts';
 import { pictureFrom, type PhotoTools } from './planRoutes.ts';
 
@@ -33,7 +33,7 @@ function plantFrom(body: Body): PlantInput {
 }
 
 export function gardenRoutes(db: Db, options: { fetcher?: Fetcher; photos?: PhotoTools } = {}): Route[] {
-  const mine = (c: Context) => garden(db, c.user.id, c.clock, { fetcher: options.fetcher, addresses: { forecast: weatherAddress('OPEN_METEO_API'), archive: weatherAddress('OPEN_METEO_ARCHIVE_API') } });
+  const mine = (c: Context, q: Db = db) => garden(q, c.user.id, c.clock, { fetcher: options.fetcher, addresses: { forecast: weatherAddress('OPEN_METEO_API'), archive: weatherAddress('OPEN_METEO_ARCHIVE_API') } });
   const library = (c: Context) => photoLibrary(db, c.user.id, c.clock, options.photos);
   return [
     // Everything the garden page needs in one answer.
@@ -46,7 +46,7 @@ export function gardenRoutes(db: Db, options: { fetcher?: Fetcher; photos?: Phot
         photos: Boolean(options.photos),
       } };
     }],
-    ['GET', at('/card'), async (c) => ({ json: await mine(c).card() })],
+    ['GET', at('/card'), async (c) => ({ json: await mine(c, remembered(db)).card() })],
     ['PUT', at('/frost'), async (c) => ({ json: await mine(c).setFrost({ last_spring: read.maybeText(c.body, 'last_spring'), first_fall: read.maybeText(c.body, 'first_fall') }) })],
     ['POST', at('/frost/work-out'), async (c) => ({ json: await mine(c).workOutFrost() })],
     ['POST', at('/seeds'), async (c) => ({ status: 201, json: await mine(c).addSeeds({ name: read.text(c.body, 'name'), place_id: read.maybeWhole(c.body, 'place_id'), quantity: read.maybeNumber(c.body, 'quantity'), note: read.maybeText(c.body, 'note') }) })],

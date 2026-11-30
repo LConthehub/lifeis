@@ -7,7 +7,7 @@
  * To see where the queries go: SHOW_QUERIES=1 (the totals) or SHOW_QUERIES=2 (the most repeated ones in each request).
  */
 import { beforeEach, expect, it } from 'vitest';
-import { migrate, start, WANTS, type Db } from '../../core/src/index.ts';
+import { calendar, inventory, kitchen, media, migrate, projects, start, upkeep, WANTS, type Db } from '../../core/src/index.ts';
 import { memoryDb } from '../../core/tests/memoryDb.ts';
 import { countQueries, type Counted } from '../../core/tests/countQueries.ts';
 // @ts-expect-error -- plain JavaScript, no types
@@ -20,11 +20,14 @@ const ON_LOAD = [
   '/api/assistant', '/api/garden/card', '/api/routine-day', '/api/start', '/api/start/weekly', '/api/shopping/drops',
 ];
 
-// Set from what the page costs now, with a little room. Before they were set it cost 2,066 (examples) and 1,908 (sample).
-const BUDGET_EXAMPLES = 100000;
-const BUDGET_HOME_EXAMPLES = 100000;
-const BUDGET_SAMPLE = 100000;
-const BUDGET_HOME_SAMPLE = 100000;
+// Set from what the page costs now, with a little room. Before the fix it cost 2,066 (examples) and 1,908 (sample), 1,504 and 1,339 of them for /api/home.
+// If one of these fails, a page is asking the database one question per thing again: batch it with allIn() (core/src/db.ts) instead of raising the number.
+const BUDGET_EXAMPLES = 160;
+const BUDGET_HOME_EXAMPLES = 60;
+const BUDGET_SAMPLE = 215;
+const BUDGET_HOME_SAMPLE = 110;
+/** How many more questions the front page may ask when the household has grown a lot (see the last test). */
+const BUDGET_GROWTH = 15;
 
 const show = process.env.SHOW_QUERIES;
 let db: Counted;
@@ -79,4 +82,30 @@ it('the front page of the sample household, with a year behind it, stays within 
   const got = await measure('sample');
   expect(got.total).toBeLessThan(BUDGET_SAMPLE);
   expect(got.home).toBeLessThan(BUDGET_HOME_SAMPLE);
+});
+
+it('the front page costs about the same when the household has many more things, jobs, projects, titles and events', async () => {
+  const me = await theOneWho();
+  const s = start(db, me);
+  await s.interests({ wants: WANTS.map((w) => w.key) });
+  await s.upkeep({ sets: ['house', 'car', 'papers', 'health', 'yard'] });
+  await s.examples(true);
+  await s.finish();
+  const before = await measure('before growing');
+  const things = inventory(db, me);
+  const kind = (await things.createKind({ name: 'Tools for growing' })).find((k) => k.name === 'Tools for growing')!;
+  const made: number[] = [];
+  for (let n = 0; n < 40; n++) made.push((await things.createItem({ kind_id: kind.id, name: `Thing ${n}`, quantity: 3, low_at: n % 4 === 0 ? 5 : null })).id);
+  for (let n = 0; n < 40; n++) await upkeep(db, me).create({ name: `Job ${n}`, every_n: 1 + (n % 3), every_unit: 'month', item_id: made[n] });
+  for (let n = 0; n < 15; n++) {
+    const p = await projects(db, me).createProject({ name: `Project ${n}`, status: 'active' });
+    await projects(db, me).addLine(p.id, { item_id: made[n], quantity: 2 });
+    await projects(db, me).addSession(p.id, { day: today(), minutes: 20 });
+  }
+  for (let n = 0; n < 40; n++) await media(db, me).create({ type: 'book', title: `Title ${n}` });
+  for (let n = 0; n < 40; n++) await calendar(db, me).createEvent({ title: `Event ${n}`, day: today() });
+  for (let n = 0; n < 20; n++) await kitchen(db, me).savePantry({ name: `Pantry thing ${n}`, quantity: 1, unit: 'cup' });
+  const after = await measure('after growing');
+  expect(after.home).toBeLessThan(before.home + BUDGET_GROWTH);
+  expect(after.total).toBeLessThan(before.total + BUDGET_GROWTH * 2);
 });

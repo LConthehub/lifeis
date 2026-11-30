@@ -4,7 +4,7 @@
  * reaches outside Life Is. These addresses are not part of the paid parts: a brand-new household is never in
  * a trial that has ended, and start.ts refuses anyone who is not brand new.
  */
-import { start, type Db } from '../../core/src/index.ts';
+import { remembered, start, type Db } from '../../core/src/index.ts';
 import { read, type Context, type Route } from './http.ts';
 
 const at = (path: string) => new RegExp(`^/api/start${path}$`);
@@ -12,7 +12,7 @@ const at = (path: string) => new RegExp(`^/api/start${path}$`);
 export function startRoutes(db: Db): Route[] {
   const mine = (c: Context) => start(db, c.user.id, c.clock);
   return [
-    ['GET', at(''), async (c) => ({ json: await mine(c).state() })],
+    ['GET', at(''), async (c) => ({ json: await start(remembered(db), c.user.id, c.clock).state() })],
     ['PUT', at('/problem'), async (c) => ({ json: await mine(c).problem(c.body.problem) })],
     ['GET', at('/weekly'), async (c) => ({ json: await mine(c).weekly() })],
     ['POST', at('/weekly'), async (c) => ({ json: await mine(c).weeklyAnswer(c.body.answer) })],

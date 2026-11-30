@@ -7,7 +7,7 @@
  *   /api/routine-day  using them: ticking a step, finishing a time, marking a thing running low (free for good).
  */
 import { addDays, todayOf } from '../../core/src/small.ts';
-import { pets, routines, upkeep, type Db, type RoutineInput, type RoutineKind, type RoutineNumbers, type RoutineStepRule } from '../../core/src/index.ts';
+import { pets, remembered, routines, upkeep, type Db, type RoutineInput, type RoutineKind, type RoutineNumbers, type RoutineStepRule } from '../../core/src/index.ts';
 import { queryNumber, read, type Body, type Context, type Route } from './http.ts';
 
 const ID = '([0-9]{1,15})';
@@ -76,7 +76,7 @@ export function routineRoutes(db: Db): Route[] {
     ['DELETE', at('routines/:id'), async (c) => (await mine(c).remove(c.id), { status: 204 })],
 
     // ---------- using ----------
-    ['GET', at('routine-day'), async (c) => ({ json: await mine(c).today(day(c), queryNumber(c.query, 'pet')) })],
+    ['GET', at('routine-day'), async (c) => ({ json: await routines(remembered(db), c.user.id, c.clock).today(day(c), queryNumber(c.query, 'pet')) })],
     ['GET', at('routine-day/times/:id'), async (c) => ({ json: await mine(c).time(c.id, day(c)) })],
     ['PUT', at('routine-day/steps/:id'), async (c) => ({ json: await mine(c).tick(c.id, read.yesNo(c.body, 'done'), read.maybeText(c.body, 'day'), sent(c.body, 'nums') ? (c.body.nums === null ? null : numbersFrom(read.record(c.body, 'nums'))) : undefined) })],
     ['POST', at('routine-day/times/:id/close'), async (c) => ({ json: await mine(c).close(c.id, read.maybeText(c.body, 'day')) })],

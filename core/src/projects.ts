@@ -17,7 +17,7 @@
  *
  * `projects(db, owner)` is one person's projects: everything it reads and writes is theirs.
  */
-import { atomic, type Db, type Queries, type Value } from './db.ts';
+import { allIn, atomic, type Db, type Queries, type Value } from './db.ts';
 import { placePaths, setAsideByItem } from './inventory.ts';
 import { MAX_PHOTO_BYTES } from './plans.ts';
 import { Problem } from './problem.ts';
@@ -155,12 +155,40 @@ export function projects(db: Db, owner: number, clock: Clock = () => new Date())
     return row;
   }
 
+  /** What is read for several projects at once, so each part is one query and not one for each project. */
+  type Loaded = {
+    lines: Map<number, LineRow[]>; sessions: Map<number, Omit<Session, 'media'>[]>; kept: { session_id: number; id: number; title: string; type: string }[];
+    costs: Map<number, Cost[]>; goals: Map<number, { id: number; name: string; saved: number; target: number }[]>; pictures: Map<number, (ProjectPicture & { project_id: number })[]>;
+  };
+  const byProject = <T extends { project_id: number }>(rows: T[]): Map<number, T[]> => {
+    const out = new Map<number, T[]>();
+    for (const r of rows) out.set(r.project_id, [...(out.get(r.project_id) ?? []), r]);
+    return out;
+  };
+  async function load(q: Queries, ids: number[]): Promise<Loaded> {
+    return {
+      lines: byProject(await allIn<LineRow>(q,
+        `SELECT l.id, l.project_id, l.item_id, l.label, l.quantity, l.unit, l.used_on, l.note, l.sort_order,
+                i.quantity AS item_quantity, i.unit AS item_unit, i.place_id AS item_place, i.id AS item_there
+         FROM project_items l LEFT JOIN items i ON i.id = l.item_id WHERE l.project_id IN ({IN}) ORDER BY l.project_id, l.sort_order, l.id`, ids)),
+      sessions: byProject(await allIn<Omit<Session, 'media'>>(q,
+        'SELECT id, project_id, day, minutes, note, created_at FROM project_sessions WHERE project_id IN ({IN}) ORDER BY project_id, day DESC, id DESC', ids)),
+      kept: await allIn<{ session_id: number; id: number; title: string; type: string }>(q,
+        `SELECT l.session_id, m.id, m.title, m.type FROM media_log l JOIN media m ON m.id = l.media_id JOIN project_sessions s ON s.id = l.session_id
+         WHERE s.project_id IN ({IN}) ORDER BY l.id`, ids),
+      costs: byProject(await allIn<Cost>(q,
+        `SELECT c.id, c.project_id, c.label, c.planned_cents, c.actual_cents, c.paid_on, c.note, ${DRAWN} AS drawn_cents FROM project_costs c
+         WHERE c.project_id IN ({IN}) ORDER BY c.project_id, c.sort_order, c.id`, ids)),
+      goals: byProject(await allIn<{ id: number; project_id: number; name: string; saved: number; target: number }>(q,
+        `SELECT g.id, g.project_id, g.name, g.target_cents AS target, COALESCE((SELECT SUM(s.cents) FROM money_goal_saved s WHERE s.goal_id = g.id), 0) AS saved
+         FROM money_goals g WHERE g.owner_id = ? AND g.project_id IN ({IN}) ORDER BY g.project_id, g.id`, ids, [owner])),
+      pictures: byProject(await allIn<ProjectPicture & { project_id: number }>(q,
+        'SELECT id, project_id, source, kind, caption FROM project_pictures WHERE project_id IN ({IN}) ORDER BY project_id, sort_order, id', ids)),
+    };
+  }
+
   /** A project's lines, each with what you have of it and what it's short of. */
-  async function linesOf(q: Queries, project: ProjectRow): Promise<Line[]> {
-    const rows = await q.all<LineRow>(
-      `SELECT l.id, l.project_id, l.item_id, l.label, l.quantity, l.unit, l.used_on, l.note, l.sort_order,
-              i.quantity AS item_quantity, i.unit AS item_unit, i.place_id AS item_place, i.id AS item_there
-       FROM project_items l LEFT JOIN items i ON i.id = l.item_id WHERE l.project_id = ? ORDER BY l.sort_order, l.id`, [project.id]);
+  async function linesOf(q: Queries, project: ProjectRow, rows: LineRow[]): Promise<Line[]> {
     const paths = placePaths(await q.all('SELECT id, parent_id, name, note FROM places WHERE owner_id = ?', [owner]));
     const open = project.status !== 'done' && project.status !== 'dropped';
     const lines: Line[] = [];
@@ -190,42 +218,43 @@ export function projects(db: Db, owner: number, clock: Clock = () => new Date())
     return lines;
   }
 
-  async function sessionsOf(q: Queries, projectId: number): Promise<Session[]> {
-    const rows = await q.all<Omit<Session, 'media'>>(
-      'SELECT id, project_id, day, minutes, note, created_at FROM project_sessions WHERE project_id = ? ORDER BY day DESC, id DESC', [projectId]);
-    const kept = await q.all<{ session_id: number; id: number; title: string; type: string }>(
-      `SELECT l.session_id, m.id, m.title, m.type FROM media_log l JOIN media m ON m.id = l.media_id JOIN project_sessions s ON s.id = l.session_id
-       WHERE s.project_id = ? ORDER BY l.id`, [projectId]);
-    return rows.map((row) => ({ ...row, media: kept.filter((k) => k.session_id === row.id).map(({ id, title, type }) => ({ id, title, type })) }));
+  /** Projects with everything on them: what each part needs is read for all of them together. */
+  async function projectsFrom(q: Queries, rows: ProjectRow[]): Promise<Project[]> {
+    if (rows.length === 0) return [];
+    const loaded = await load(q, rows.map((r) => r.id));
+    const sign = await q.get<{ value: string | null }>("SELECT value FROM user_settings WHERE user_id = ? AND key = 'shopping_currency'", [owner]);
+    const tagged = await attachTags(q, owner, 'project', rows.map((r) => ({ id: r.id })));
+    const out: Project[] = [];
+    for (const row of rows) {
+      const id = row.id;
+      const lines = await linesOf(q, row, loaded.lines.get(id) ?? []);
+      const sessions: Session[] = (loaded.sessions.get(id) ?? []).map((one) => ({ ...one, media: loaded.kept.filter((k) => k.session_id === one.id).map(({ id: mid, title, type }) => ({ id: mid, title, type })) }));
+      const costs = loaded.costs.get(id) ?? [];
+      const goals = (loaded.goals.get(id) ?? []).map(({ id: gid, name, saved, target }) => ({ id: gid, name, saved, target }));
+      const planned = costs.reduce((sum, c) => sum + (c.planned_cents ?? 0), 0);
+      const spent = costs.reduce((sum, c) => sum + (c.paid_on ? c.actual_cents ?? 0 : 0), 0);
+      const expected = costs.reduce((sum, c) => sum + (c.paid_on ? c.actual_cents ?? 0 : c.planned_cents ?? 0), 0);
+      const pictures = (loaded.pictures.get(id) ?? []).map(({ project_id: _of, ...picture }) => picture as ProjectPicture);
+      out.push({
+        ...row, lines, sessions, costs, pictures,
+        pictures_count: pictures.length,
+        cover_picture: row.status === 'done' ? (pictures.find((x) => x.kind === 'mine')?.id ?? null) : null,
+        budget: {
+          currency: sign?.value ?? '$', planned, spent, expected, left: planned - expected, unpaid: costs.filter((c) => !c.paid_on).length,
+          over: planned > 0 ? Math.max(0, expected - planned) : 0,
+          saved: goals.length ? { cents: goals.reduce((n, g) => n + g.saved, 0), target: goals.reduce((n, g) => n + g.target, 0), goals } : null,
+        },
+        minutes: sessions.reduce((sum, s) => sum + (s.minutes ?? 0), 0),
+        sessions_count: sessions.length,
+        short_count: lines.filter((line) => line.short).length,
+        tag_list: tagged.find((t) => t.id === id)!.tag_list,
+      });
+    }
+    return out;
   }
 
   async function project(q: Queries, id: number): Promise<Project> {
-    const row = await projectRow(q, id);
-    const lines = await linesOf(q, row);
-    const sessions = await sessionsOf(q, id);
-    const costs = await q.all<Cost>(`SELECT c.id, c.project_id, c.label, c.planned_cents, c.actual_cents, c.paid_on, c.note, ${DRAWN} AS drawn_cents FROM project_costs c WHERE c.project_id = ? ORDER BY c.sort_order, c.id`, [id]);
-    const goals = await q.all<{ id: number; name: string; saved: number; target: number }>(
-      `SELECT g.id, g.name, g.target_cents AS target, COALESCE((SELECT SUM(s.cents) FROM money_goal_saved s WHERE s.goal_id = g.id), 0) AS saved
-       FROM money_goals g WHERE g.owner_id = ? AND g.project_id = ? ORDER BY g.id`, [owner, id]);
-    const sign = await q.get<{ value: string | null }>("SELECT value FROM user_settings WHERE user_id = ? AND key = 'shopping_currency'", [owner]);
-    const planned = costs.reduce((sum, c) => sum + (c.planned_cents ?? 0), 0);
-    const spent = costs.reduce((sum, c) => sum + (c.paid_on ? c.actual_cents ?? 0 : 0), 0);
-    const expected = costs.reduce((sum, c) => sum + (c.paid_on ? c.actual_cents ?? 0 : c.planned_cents ?? 0), 0);
-    const pictures = await q.all<ProjectPicture>('SELECT id, source, kind, caption FROM project_pictures WHERE project_id = ? ORDER BY sort_order, id', [id]);
-    return {
-      ...row, lines, sessions, costs, pictures,
-      pictures_count: pictures.length,
-      cover_picture: row.status === 'done' ? (pictures.find((x) => x.kind === 'mine')?.id ?? null) : null,
-      budget: {
-        currency: sign?.value ?? '$', planned, spent, expected, left: planned - expected, unpaid: costs.filter((c) => !c.paid_on).length,
-        over: planned > 0 ? Math.max(0, expected - planned) : 0,
-        saved: goals.length ? { cents: goals.reduce((n, g) => n + g.saved, 0), target: goals.reduce((n, g) => n + g.target, 0), goals } : null,
-      },
-      minutes: sessions.reduce((sum, s) => sum + (s.minutes ?? 0), 0),
-      sessions_count: sessions.length,
-      short_count: lines.filter((line) => line.short).length,
-      tag_list: (await attachTags(q, owner, 'project', [{ id }]))[0]!.tag_list,
-    };
+    return (await projectsFrom(q, [await projectRow(q, id)]))[0]!;
   }
 
   function checkedProject(input: ProjectInput) {
@@ -370,12 +399,8 @@ export function projects(db: Db, owner: number, clock: Clock = () => new Date())
       }
       sql += ` ORDER BY CASE status WHEN 'active' THEN 0 WHEN 'paused' THEN 1 WHEN 'planned' THEN 2 WHEN 'idea' THEN 3 WHEN 'done' THEN 4 ELSE 5 END,
                COALESCE(due_on, '9999'), name COLLATE NOCASE`;
-      const out: ProjectSummary[] = [];
-      for (const row of await onlyTagged(db, owner, 'project', await db.all<ProjectRow>(sql, args), find.tag)) {
-        const { lines: _lines, sessions: _sessions, pictures: _pictures, ...summary } = await project(db, row.id);
-        out.push(summary);
-      }
-      return out;
+      const found = await projectsFrom(db, await onlyTagged(db, owner, 'project', await db.all<ProjectRow>(sql, args), find.tag));
+      return found.map(({ lines: _lines, sessions: _sessions, pictures: _pictures, ...summary }) => summary);
     },
 
     /** The activities the person has used ("Sewing", "Garden"), to offer when starting a new project. */

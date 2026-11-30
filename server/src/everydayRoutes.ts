@@ -9,7 +9,7 @@
  * Life Is can't or shouldn't reach out.
  */
 import { addDays, todayOf } from '../../core/src/small.ts';
-import { search, type SearchKind } from '../../core/src/index.ts';
+import { remembered, search, type SearchKind } from '../../core/src/index.ts';
 import { busyLink, homeServices, householdAdult, manual } from '../../core/src/index.ts';
 import { prep, type PrepStepInput } from '../../core/src/index.ts';
 import { reminders, COVERS, EMAIL_SERVICE, NTFY_SERVICE, PUSH_SERVICE, type PushSender, type ReminderSettings } from '../../core/src/index.ts';
@@ -171,7 +171,7 @@ export function everydayRoutes(db: Db, options: Outside = {}): Route[] {
 
     // The front page: what today holds, gathered from every section the person uses.
     ['GET', /^\/api\/home$/, async (c) => ({ json: await home(db, c.user.id, c.clock, outside).summary() })],
-    ['GET', /^\/api\/home\/dont-forget$/, async (c) => ({ json: await dontForget(db, c.user.id, c.clock).lines(shownCards(c.query)) })],
+    ['GET', /^\/api\/home\/dont-forget$/, async (c) => ({ json: await dontForget(remembered(db), c.user.id, c.clock).lines(shownCards(c.query)) })],
     ['POST', /^\/api\/home\/dont-forget\/([a-z]{3,8}-\d{1,15})$/, async (c) => ({ json: await dontForget(db, c.user.id, c.clock).push(c.path.split('/').pop()!, read.text(c.body, 'action'), shownCards(c.query)) })],
     ['PUT', /^\/api\/home\/cards$/, async (c) => {
       if (!Array.isArray(c.body.hidden)) throw notUnderstood('hidden');
@@ -282,7 +282,7 @@ export function everydayRoutes(db: Db, options: Outside = {}): Route[] {
     })],
     // What is coming: by the days the meals are eaten (the week page), or by the days the steps fall due (the front page, the phone).
     ['GET', /^\/api\/prep\/coming$/, async (c) => {
-      const mine = prep(db, c.user.id, c.clock);
+      const mine = prep(remembered(db), c.user.id, c.clock);
       const mealsFrom = c.query.get('meals_from');
       if (mealsFrom) return { json: await mine.forMeals(mealsFrom, addDays(mealsFrom, (queryNumber(c.query, 'days') ?? 7) - 1)) };
       const from = c.query.get('from') ?? todayOf(c.clock);
