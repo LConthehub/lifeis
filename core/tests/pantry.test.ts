@@ -44,12 +44,26 @@ it('suggests recipes for what is about to go off, the ones using most of it firs
   await recipe('Kale chips', ['1 bunch old kale']);
 
   const out = await k.useItUp();
-  expect(out.soon).toEqual([{ name: 'yogurt', days_left: -1 }, { name: 'cream', days_left: 2 }, { name: 'spinach', days_left: 4 }]);
+  // The yogurt is past its date: it is left out.
+  expect(out.soon).toEqual([{ name: 'cream', days_left: 2 }, { name: 'spinach', days_left: 4 }]);
   expect(out.suggestions.map((s) => [s.title, s.uses, s.have_others, s.other_total])).toEqual([
     ['Spinach pie', ['cream', 'spinach'], 1, 1],      // uses two of them
     ['Cream soup', ['cream'], 1, 1],                  // one, and has the onion
     ['Cream cake', ['cream'], 0, 2],                  // one, and has neither of the rest
   ]);
+});
+
+it('never suggests food past its date, or counts it as something you have, and food on its last day still counts', async () => {
+  await k.savePantry({ name: 'yogurt', quantity: 1, unit: 'tub', expires_on: day(-1) });
+  await recipe('Yogurt cake', ['1 tub yogurt']);
+  expect(await k.useItUp()).toEqual({ soon: [], suggestions: [] });
+  await k.savePantry({ name: 'cream', quantity: 1, unit: 'cup', expires_on: day(0) });
+  await recipe('Cream dip', ['1 cup cream', '1 tub yogurt']);
+  const out = await k.useItUp();
+  expect(out.soon).toEqual([{ name: 'cream', days_left: 0 }]);
+  expect(out.suggestions.map((s) => [s.title, s.uses, s.have_others, s.other_total])).toEqual([['Cream dip', ['cream'], 0, 1]]);
+  // It is still in the pantry, with its date, and nothing about it changed.
+  expect((await k.listPantry()).items.find((p) => p.name === 'yogurt')).toMatchObject({ days_left: -1, quantity: 1 });
 });
 
 it('looks further ahead or not at all, and says nothing when nothing is going off', async () => {

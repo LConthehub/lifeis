@@ -14,7 +14,7 @@ const nextDays = () => [...Array(14)].map((_, i) => {
   return [toDateInput(d), `${i === 0 ? 'Today' : i === 1 ? 'Tomorrow' : d.toLocaleDateString(undefined, { weekday: 'long' })}, ${d.toLocaleDateString(undefined, { month: 'short', day: 'numeric' })}`];
 });
 
-/** Recipes for what is about to run out (use-by within five days, or past), each with a way to put it on the week. */
+/** Recipes for what is about to run out (use-by today or within five days, never past), each with a way to put it on the week. */
 export default function UseItUp() {
   const [data, setData] = useState(null);
   const [choosing, setChoosing] = useState(null);
@@ -33,7 +33,7 @@ export default function UseItUp() {
   return (
     <section className={cardClass} data-use-it-up>
       <h2 className="font-semibold text-life-800 dark:text-life-50">Use it up</h2>
-      <p className="mb-2 text-xs text-gray-500 dark:text-life-300">Dates coming up or past: {data.soon.map((s) => `${s.name} (${s.days_left < 0 ? 'past its date' : s.days_left === 0 ? 'today' : s.days_left === 1 ? 'tomorrow' : `${s.days_left} days`})`).join(', ')}.</p>
+      <p className="mb-2 text-xs text-gray-500 dark:text-life-300">Dates coming up: {data.soon.map((s) => `${s.name} (${s.days_left === 0 ? 'today' : s.days_left === 1 ? 'tomorrow' : `${s.days_left} days`})`).join(', ')}.</p>
       {said && <p className="mb-2 rounded-lg bg-life-50 px-3 py-2 text-sm text-life-800 dark:bg-life-700 dark:text-life-50" role="status">{said}</p>}
       {data.suggestions.length === 0 ? <p className="text-sm text-gray-500 dark:text-life-300">None of your recipes uses {theList(data.soon.map((s) => s.name))} yet.</p> : (
         <ul className="divide-y divide-life-50 dark:divide-life-700">

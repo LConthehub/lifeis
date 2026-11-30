@@ -524,11 +524,16 @@ await page.screenshot({ path: shots + '/voice-' + prefix + '-pantry-375.png', fu
 if (voiceChecks) {
   const t = (await mainText()).replace(/\s+/g, ' ');
   check('Pantry: no sideways scroll', (await sideways()) <= 0);
-  check('Pantry: the date lines say Check the dates, not Use soon or Going off (the Use it up heading is not covered)', /Check the dates: /.test(t) && !/Use soon|Going off/i.test(t), t.slice(0, 260));
+  check('Pantry: the date lines say Check the dates, not Use soon or Going off', /Check the dates: /.test(t) && !/Use soon|Going off/i.test(t), t.slice(0, 260));
+  const useUp = (await page.locator('[data-use-it-up]').innerText()).replace(/\s+/g, ' ');
+  check('Pantry: Use it up has the spinach and leaves out the yogurt past its date', /Spinach/i.test(useUp) && !/yogurt|past its date/i.test(useUp), useUp);
+  check('Pantry: the yogurt is still listed, marked past its date', /Yogurt past its date/.test(t), t.slice(0, 300));
   check('Pantry: no help in the way once there is food', (await page.locator('main [data-how]:visible').count()) === 0);
   await open('/');
   const homeText = await mainText();
   check('Home: the date line says Check the dates, not Use soon', /Yogurt/.test(homeText) && /Check the dates:/.test(homeText) && !/Use soon/i.test(homeText));
+  const homeUse = (homeText.match(/Use up soon:.*/) || [''])[0];
+  check('Home: Use up soon has the spinach and leaves out the yogurt past its date', /spinach/i.test(homeUse) && !/yogurt/i.test(homeUse), homeUse);
   await open('/pantry');
 }
 await page.getByRole('button', { name: /Flour/ }).first().click(); await wait(500);
