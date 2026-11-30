@@ -33,7 +33,12 @@ The owner's list of ideas is a Claude Doc (see "The ideas list" below).
     music"). The line under a label can say what is in it.
   - Talk to "you". Name "Life Is" only when it matters that the app does it ("Life Is sends nothing"). Never "I"; not "we".
   - An explanation is one short line, 20 words at most, with the rest behind a tap on "How this works". What is sent
-    and to whom, who can see it, cost, and deleting always stay on the screen, as long as they need to be.
+    and to whom, cost, and deleting always stay on the screen, as long as they need to be. So does who can see it,
+    where the next rule keeps it.
+  - Few privacy reminders (owner, Nov 30, 2026): keep one only where it helps someone decide. That is once on each
+    private page, beside sharing choices, before anything is sent out, and one short line on camera, bank file and
+    import screens. Take the rest off everyday pages, such as "Nothing is looked up or sent anywhere". What Life Is
+    sends and the Privacy checkup explain it all. Never say "not even the person in charge": it isn't always true.
   - Privacy lines use the same words for the same situation ("Only visible to you."). Check the code before writing
     one: it must be true. Outside services still say exactly what is sent and to whom before they are turned on.
   - An empty page gives the first step and why ("Add your last checkup to see when the next one is due."). A small
