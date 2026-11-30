@@ -115,5 +115,26 @@ await page.getByRole('button', { name: 'Share the list' }).click(); await wait(5
 say('where the browser cannot share, only Copy shows', (await dialog.getByRole('button', { name: 'Share…' }).count()) === 0 && (await dialog.getByRole('button', { name: 'Copy the list' }).count()) === 1);
 await page.evaluate(() => window.sessionStorage.removeItem('no-share'));
 
+// ---- the buggy total stays whole, just under the header, upright and sideways ----
+await page.goto(base + '/groceries'); await wait(1000);
+for (const [how, width, height] of [['upright', 375, 812], ['sideways', 820, 375]]) {
+  await page.setViewportSize({ width, height }); await wait(500);
+  const at = await page.evaluate(async () => {
+    const bar = document.querySelector('[data-buggy-bar]');
+    if (!bar) return null;
+    // Room to scroll, whatever is on the list.
+    const room = document.createElement('div');
+    room.style.height = '2000px';
+    bar.parentElement.append(room);
+    window.scrollTo(0, 0);
+    window.scrollTo(0, bar.getBoundingClientRect().top + 400);
+    await new Promise((r) => setTimeout(r, 300));
+    const found = { header: Math.round(document.querySelector('header').getBoundingClientRect().bottom), bar: Math.round(bar.getBoundingClientRect().top) };
+    room.remove();
+    return found;
+  });
+  say(`held ${how}, the buggy total stops just under the header: ` + JSON.stringify(at), at !== null && at.bar >= at.header && at.bar <= at.header + 16);
+}
+
 console.log(bad.length ? 'PROBLEMS SEEN:\n' + bad.join('\n') : 'no failed requests, no page errors');
 await browser.close();

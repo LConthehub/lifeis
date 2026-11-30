@@ -7,7 +7,7 @@ Everything about the other apps comes from each app's own site, checked on Nov 2
 ## What Life Is is
 
 - **Where data lives:** on your phone, or on a computer you run at home. It is encrypted. There is no Life Is account and no Life Is cloud.
-- **Price:** free on your own computer, with every part included. The phone app keeps the kitchen free for good, then every other part is free for 7 days and unlocks with one payment of $14.99 through Google Play, for that phone. $5 more, once, adds the Windows version. No account with us, no subscription.
+- **Price:** free on your own computer, with every part included. The phone app keeps the kitchen free for good, then every other part is free for 14 days and unlocks with one payment of $14.99 through Google Play, for that phone. $5 more, once, adds the Windows version. No account with us, no subscription.
 - **Platforms:** any web browser (including on an iPhone, through a Life Is you run), and an Android app that is being tested. There is no iPhone app yet.
 - **What it covers:** recipes kept as you wrote them, the week's meals, a grocery list that knows your pantry and what things cost; things and places with receipts and warranties, QR stickers for shelves, upkeep, chores, routines and workouts, pets, a House Manual; a monthly budget; a calendar, projects, plans, holidays and trips; medicines, caring for a parent, a garden; books, films, music and games.
 

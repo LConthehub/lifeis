@@ -3,7 +3,7 @@
  *
  * Free for good: the kitchen (recipes, the week, groceries, the pantry) and backups.
  * Covered by the unlock: everything else kept on the device (the house manual, home lab, shopping, cooking, keys and recalls included, and routines: making and changing them. Ticking a
- * step, or finishing a time, lives under /api/routine-day and stays free after the trial, so a routine can always be used). Each of those can be tried for a week, counted
+ * step, or finishing a time, lives under /api/routine-day and stays free after the trial, so a routine can always be used). Each of those can be tried for 14 days, counted
  * from the first time something is written in one of them.
  *
  * The promise that matters: when the trial ends, nothing that was entered is hidden or taken away. Those
@@ -14,7 +14,7 @@
  */
 import { ACTION_LIST } from './actions.ts';
 
-export const TRIAL_DAYS = 7;
+export const TRIAL_DAYS = 14;
 export const PRICE = '$14.99';
 /** The first part of an address (/api/<this>/…) for each part the unlock covers. */
 export const PAID_PARTS = ['things', 'garden', 'projects', 'plans', 'calendar', 'media', 'mail', 'money', 'assistant', 'routines', 'measures', 'manual', 'home-services', 'shopping', 'cooking', 'keys', 'recalls', 'medicines', 'care'] as const;
