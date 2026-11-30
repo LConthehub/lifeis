@@ -19,6 +19,7 @@ const CHECKED: { file: string; from?: string }[] = [
   { file: 'Pets.jsx' },
   { file: 'Checkups.jsx' },
   { file: 'Routines.jsx' },
+  { file: 'Measures.jsx' },
   { file: 'Medicines.jsx' },
   { file: 'Upkeep.jsx' },
   { file: 'Places.jsx' },

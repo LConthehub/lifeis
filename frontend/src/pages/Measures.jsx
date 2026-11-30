@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import axios from 'axios';
 import SubChips, { ROUTINE_CHIPS } from '../components/SubChips';
-import Modal, { Field, inputClass, buttonClass, quietButtonClass, cardClass, errorMessage } from '../components/ui';
+import Modal, { Field, inputClass, buttonClass, quietButtonClass, cardClass, errorMessage, shortDay, HowThisWorks } from '../components/ui';
 
 /**
  * Measures: a person's own numbers over time, like a weight, a waist, a resting pulse or the minutes read. They make
@@ -12,10 +12,6 @@ import Modal, { Field, inputClass, buttonClass, quietButtonClass, cardClass, err
 
 const control = `${inputClass} min-h-[44px]`;
 const today = () => new Date().toLocaleDateString('en-CA');
-const dayText = (day) => {
-  const [y, m, d] = day.split('-').map(Number);
-  return new Date(y, m - 1, d).toLocaleDateString(undefined, { month: 'short', day: 'numeric', year: 'numeric' });
-};
 const withUnit = (value, unit) => (unit ? `${value} ${unit}` : String(value));
 
 function MeasureForm({ measure, onDone, onGone }) {
@@ -28,16 +24,16 @@ function MeasureForm({ measure, onDone, onGone }) {
     e.preventDefault();
     setError('');
     const body = { name, unit: unit.trim() || null, target: target === '' ? null : Number(target) };
-    try { onDone((measure ? await axios.put(`/api/measures/${measure.id}`, body) : await axios.post('/api/measures', body)).data); } catch (err) { setError(errorMessage(err, "Couldn't save")); }
+    try { onDone((measure ? await axios.put(`/api/measures/${measure.id}`, body) : await axios.post('/api/measures', body)).data); } catch (err) { setError(errorMessage(err, "That didn't save. Try again.")); }
   };
   const remove = async () => {
-    try { await axios.delete(`/api/measures/${measure.id}`); onGone(); } catch (err) { setError(errorMessage(err, "Couldn't remove it")); }
+    try { await axios.delete(`/api/measures/${measure.id}`); onGone(); } catch (err) { setError(errorMessage(err, "Couldn't delete it. Try again.")); }
   };
   return (
     <form onSubmit={save} className="space-y-4">
       <Field label="Name"><input value={name} onChange={(e) => setName(e.target.value)} placeholder="Weight" aria-label="Name of the measure" className={control} /></Field>
-      <Field label="Unit (if it has one)"><input value={unit} onChange={(e) => setUnit(e.target.value)} placeholder="lb" aria-label="Unit" className={control} /></Field>
-      <Field label="Target (only if you want one)">
+      <Field label="Unit (optional)"><input value={unit} onChange={(e) => setUnit(e.target.value)} placeholder="lb" aria-label="Unit" className={control} /></Field>
+      <Field label="Target (optional)">
         <input type="number" inputMode="decimal" step="any" value={target} onChange={(e) => setTarget(e.target.value)} aria-label="Target" className={control} />
       </Field>
       {error && <p className="text-sm text-red-600" role="alert">{error}</p>}
@@ -60,19 +56,19 @@ function Entries({ measure, onChanged }) {
     try {
       onChanged((await axios.post(`/api/measures/${measure.id}/entries`, { value: Number(value), day: day || null })).data);
       setValue('');
-    } catch (err) { setError(errorMessage(err, "Couldn't keep that")); }
+    } catch (err) { setError(errorMessage(err, "That didn't save. Try again.")); }
   };
   const remove = async (entry) => {
-    try { onChanged((await axios.delete(`/api/measures/entries/${entry.id}`)).data); } catch (err) { setError(errorMessage(err, "Couldn't remove it")); }
+    try { onChanged((await axios.delete(`/api/measures/entries/${entry.id}`)).data); } catch (err) { setError(errorMessage(err, "Couldn't remove it. Try again.")); }
   };
   return (
     <>
       <form onSubmit={add} className="flex flex-wrap items-end gap-2">
-        <label className="block text-xs text-gray-600 dark:text-life-200">{measure.unit ? `Today, in ${measure.unit}` : 'Number'}
-          <input type="number" inputMode="decimal" required step="any" value={value} onChange={(e) => setValue(e.target.value)} aria-label={`New entry for ${measure.name}`} className={`${control} mt-0.5 !w-28`} />
+        <label className="block text-xs text-gray-600 dark:text-life-200">{measure.unit ? `Number (${measure.unit})` : 'Number'}
+          <input type="number" inputMode="decimal" required step="any" value={value} onChange={(e) => setValue(e.target.value)} aria-label={`New entry for ${measure.name}`} className={`${control} mt-0.5 block !w-28`} />
         </label>
         <label className="block text-xs text-gray-600 dark:text-life-200">Day
-          <input type="date" value={day} onChange={(e) => setDay(e.target.value)} aria-label={`Day of the entry for ${measure.name}`} className={`${control} mt-0.5 !w-auto`} />
+          <input type="date" value={day} onChange={(e) => setDay(e.target.value)} aria-label={`Day of the entry for ${measure.name}`} className={`${control} mt-0.5 block !w-auto`} />
         </label>
         <button type="submit" className={`${quietButtonClass} min-h-[44px]`} aria-label={`Add the entry to ${measure.name}`}>Add</button>
       </form>
@@ -81,14 +77,14 @@ function Entries({ measure, onChanged }) {
         <ul className="divide-y divide-life-50 text-sm dark:divide-life-700" aria-label={`Recent entries for ${measure.name}`}>
           {measure.entries.slice(0, 10).map((e) => (
             <li key={e.id} className="flex items-center gap-2" data-entry>
-              <span className="w-28 shrink-0 text-gray-600 dark:text-life-200">{dayText(e.day)}</span>
+              <span className="w-28 shrink-0 text-gray-600 dark:text-life-200">{shortDay(e.day)}</span>
               <span className="min-w-0 flex-1 break-words py-2 text-gray-800 dark:text-life-50">{withUnit(e.value, measure.unit)}</span>
               <button type="button" onClick={() => remove(e)} aria-label={`Remove the entry on ${e.day}`} className="min-h-[44px] min-w-[44px] text-xs text-gray-500 hover:text-red-600 dark:text-life-300">Remove</button>
             </li>
           ))}
         </ul>
       )}
-      {measure.entry_count > 10 && <p className="text-xs text-gray-500 dark:text-life-300">The latest 10 of {measure.entry_count} entries. All of them are in your download.</p>}
+      {measure.entry_count > 10 && <p className="text-xs text-gray-500 dark:text-life-300">The latest 10 of {measure.entry_count}. The rest are in your full download.</p>}
     </>
   );
 }
@@ -108,8 +104,17 @@ export default function MeasuresPage() {
         <h1 className="mr-auto text-xl font-semibold text-life-800 dark:text-life-50">Measures</h1>
         <button type="button" onClick={() => setModal({ measure: null })} className={`${buttonClass} min-h-[44px]`}>+ New measure</button>
       </div>
-      <p className="text-sm text-gray-600 dark:text-life-100" data-measures-private>Only you can see these. Nobody else can, not even the person in charge. They are in your own full download, and come back in with it.</p>
-      {list.length === 0 && <p className={`${cardClass} text-sm text-gray-600 dark:text-life-100`}>No measures yet. Make your own: a name, and a unit if it has one. Then add an entry whenever you like.</p>}
+      <p className="text-sm text-gray-600 dark:text-life-100" data-measures-private>Only you can see this. The person in charge can't.</p>
+      {list.length === 0 && (
+        <div className={`${cardClass} space-y-2 text-sm text-gray-600 dark:text-life-100`}>
+          <p>Add a measure to see your numbers over time.</p>
+          <HowThisWorks>
+            <p>A measure is any number you want to keep, like a weight or the pages you read. Add a new number whenever you like.</p>
+            <p>You can set a target. Life Is never says if a number is good or bad.</p>
+            <p>Your measures are in your own full download. Bring that download back in to get them back.</p>
+          </HowThisWorks>
+        </div>
+      )}
       <ul className="space-y-3">
         {list.map((m) => (
           <li key={m.id} className={`${cardClass} space-y-2`} data-measure={m.name}>

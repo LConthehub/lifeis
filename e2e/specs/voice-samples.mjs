@@ -317,4 +317,32 @@ await page.getByRole('button', { name: 'Look back at Leg day' }).click(); await 
 await page.screenshot({ path: shots + '/voice-' + prefix + '-workout-history-375.png' });
 await page.keyboard.press('Escape'); await wait(300);
 
+// ---------------- Measures ----------------
+await open('/measures');
+await page.screenshot({ path: shots + '/voice-' + prefix + '-measures-empty-375.png', fullPage: true });
+if (voiceChecks) {
+  check('Measures, empty: says what to do first and why', /Add a measure to see your numbers over time\./.test(await mainText()));
+  await howThisWorks('Measures, empty');
+}
+const weight = await api('POST', '/api/measures', { name: 'Weight', unit: 'lb', target: 175 });
+const read = await api('POST', '/api/measures', { name: 'Pages read', unit: null, target: null });
+const kept = [weight.status, read.status];
+for (const [n, d] of [[183.4, -400], [182.9, -6], [181.6, 0]]) kept.push((await api('POST', '/api/measures/' + weight.json?.id + '/entries', { value: n, day: day(d) })).status);
+kept.push((await api('POST', '/api/measures/' + read.json?.id + '/entries', { value: 40, day: day(-1) })).status);
+check('the sample measures were made', kept.every((s) => s === 201), kept.join(', '));
+await open('/measures');
+await page.screenshot({ path: shots + '/voice-' + prefix + '-measures-375.png', fullPage: true });
+if (voiceChecks) {
+  const t = await mainText();
+  check('Measures: no sideways scroll', (await sideways()) <= 0);
+  check('Measures: it says who can see them', /Only you can see this\. The person in charge can't\./.test(t), t.slice(0, 260));
+  const days = await page.locator('[data-measure="Weight"] [data-entry] span:first-child').allInnerTexts();
+  check('Measures: days are short, with the year only when it is not this one', days.length === 3 && /^[A-Z][a-z]{2} \d{1,2}, \d{4}$/.test(days[2]) && days.every((d) => /^[A-Z][a-z]{2} \d{1,2}(, \d{4})?$/.test(d)), days.join(' | '));
+  check('Measures: the number box names the unit, not a day that can be changed', /Number \(lb\)/.test(t) && !/Today, in/.test(t));
+  check('Measures: no help in the way once there are measures', (await page.locator('main [data-how]:visible').count()) === 0);
+}
+await page.getByRole('button', { name: 'Change Weight', exact: true }).click(); await wait(500);
+await page.screenshot({ path: shots + '/voice-' + prefix + '-measure-form-375.png' });
+await page.keyboard.press('Escape'); await wait(300);
+
 await browser.close();
