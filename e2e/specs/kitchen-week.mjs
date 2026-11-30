@@ -102,7 +102,7 @@ d = await dialog.innerText();
 say('it goes in the pantry and the scanner is ready for the next: ' + flat(d).slice(0, 80), /In the pantry so far/.test(d) && /flour: now 2 lb/.test(d) && (await dialog.getByLabel('Or type the number under the bars').count()) === 1);
 await dialog.getByLabel('Or type the number under the bars').fill('4006381333931');
 await dialog.getByRole('button', { name: 'Find' }).click(); await wait(700);
-say('a barcode not seen before asks what it is, and asks nobody outside', /hasn't seen this one before/.test(await dialog.innerText()) && outside.size === 0);
+say('a barcode not seen before asks what it is, and asks nobody outside', /This barcode is new/.test(await dialog.innerText()) && outside.size === 0);
 await dialog.getByLabel('What to call it *').fill('coffee');
 await dialog.getByLabel('The size on the package').fill('12 oz');
 await dialog.getByRole('button', { name: 'Add to the pantry' }).click(); await wait(900);

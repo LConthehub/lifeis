@@ -28,12 +28,12 @@ export default function UseItUp() {
       await axios.post('/api/kitchen/plan', { day: form.day, meal: form.meal, recipe_id: s.recipe_id, servings: null });
       const label = nextDays().find(([d]) => d === form.day)?.[1] ?? form.day;
       setSaid(`${s.title} is on the week for ${label}.`); setChoosing(null);
-    } catch (err) { setSaid(errorMessage(err, "Couldn't put it on the week")); }
+    } catch (err) { setSaid(errorMessage(err, "Couldn't put it on the week. Try again.")); }
   };
   return (
     <section className={cardClass} data-use-it-up>
       <h2 className="font-semibold text-life-800 dark:text-life-50">Use it up</h2>
-      <p className="mb-2 text-xs text-gray-500 dark:text-life-300">Going off within five days: {data.soon.map((s) => `${s.name} (${s.days_left < 0 ? 'past its date' : s.days_left === 0 ? 'today' : s.days_left === 1 ? 'tomorrow' : `${s.days_left} days`})`).join(', ')}.</p>
+      <p className="mb-2 text-xs text-gray-500 dark:text-life-300">Dates coming up or past: {data.soon.map((s) => `${s.name} (${s.days_left < 0 ? 'past its date' : s.days_left === 0 ? 'today' : s.days_left === 1 ? 'tomorrow' : `${s.days_left} days`})`).join(', ')}.</p>
       {said && <p className="mb-2 rounded-lg bg-life-50 px-3 py-2 text-sm text-life-800 dark:bg-life-700 dark:text-life-50" role="status">{said}</p>}
       {data.suggestions.length === 0 ? <p className="text-sm text-gray-500 dark:text-life-300">None of your recipes uses {theList(data.soon.map((s) => s.name))} yet.</p> : (
         <ul className="divide-y divide-life-50 dark:divide-life-700">

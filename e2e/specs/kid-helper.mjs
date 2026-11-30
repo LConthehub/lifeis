@@ -120,6 +120,9 @@ const list = await text(kid);
 await kid.screenshot({ path: `${shots}/kid-helper-kid-groceries-375.png`, fullPage: false });
 check("the kid sees the family's grocery list", /Milk/.test(list) && /Eggs/.test(list), list.slice(0, 120));
 check('the kid can add to the list', (await api(kid, 'POST', '/api/kitchen/grocery', { label: 'Apples' })).status === 201 && (await api(boss, 'GET', '/api/kitchen/grocery')).json.some((g) => g.label === 'Apples'));
+await kid.goto(`${base}/pantry`); await wait(1800);
+const pantry = await text(kid);
+check('an empty pantry tells a kid an adult can add food, and offers no way to add or scan', pantry.includes('Nothing here yet. An adult can add food.') && !pantry.includes('Scan to add') && !pantry.includes('Add what you have') && (await kid.locator('main button:visible', { hasText: 'Add' }).count()) === 0, pantry.slice(0, 200));
 await kid.goto(`${base}/money`); await wait(1500);
 check('typing the money address shows "This part is for adults"', /This part is for adults/.test(await text(kid)));
 check('and the server refuses money, the outside look-ups and changing the calendar', (await api(kid, 'GET', '/api/money')).status === 403 && (await api(kid, 'GET', '/api/lookups/product?code=1')).status === 403

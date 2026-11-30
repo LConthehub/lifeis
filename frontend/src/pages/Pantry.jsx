@@ -4,7 +4,8 @@ import Icon from '../components/Icon';
 import ScanToPantry from '../components/ScanToPantry';
 import UseItUp from '../components/UseItUp';
 import Art from '../components/Art';
-import Modal, { Field, inputClass, buttonClass, quietButtonClass, cardClass, errorMessage } from '../components/ui';
+import { useSignInKind } from '../components/signInKind';
+import Modal, { Field, inputClass, buttonClass, quietButtonClass, cardClass, errorMessage, HowThisWorks } from '../components/ui';
 
 const LOCATIONS = [['fridge', 'Fridge'], ['freezer', 'Freezer'], ['pantry', 'Cabinet'], ['spices', 'Spices'], ['other', 'Elsewhere']];
 const BLANK = { name: '', quantity: '', unit: '', location: 'pantry', expires_on: '', low_at: '' };
@@ -15,8 +16,11 @@ export default function Pantry() {
   const [editing, setEditing] = useState(null);
   const [q, setQ] = useState('');
   const [scanning, setScanning] = useState(false);
-  const load = useCallback(() => { axios.get('/api/kitchen/pantry').then(({ data: d }) => setData(d)).catch(() => setData({ items: [], low: [], expiring: [] })); }, []);
+  // A kid can look at the pantry and not change it, so nothing here asks them to.
+  const adult = useSignInKind() === 'adult';
+  const load = useCallback(() => { axios.get('/api/kitchen/pantry').then(({ data: d }) => setData(d)).catch(() => setData(false)); }, []);
   useEffect(() => { load(); }, [load]);
+  if (data === false) return <p className="text-sm text-gray-600 dark:text-life-200">Your pantry couldn't be loaded. Try again in a moment.</p>;
   if (!data) return null;
   const shown = data.items.filter((p) => !q || p.name.toLowerCase().includes(q.toLowerCase()));
   const edit = (p) => setEditing({ ...BLANK, ...p, quantity: p.quantity ?? '', unit: p.unit || '', location: p.location || 'pantry',
@@ -25,19 +29,31 @@ export default function Pantry() {
     <div className="space-y-4">
       <div className="flex flex-wrap items-center gap-2">
         <h1 className="mr-auto text-xl font-semibold text-life-800 dark:text-life-50">Pantry</h1>
-        <button type="button" onClick={() => setScanning(true)} className={`${quietButtonClass} min-h-[44px]`}><Icon of="scan" /> Scan to add</button>
-        <button type="button" onClick={() => setEditing({ ...BLANK })} className={`${buttonClass} min-h-[44px]`}>+ Add</button>
+        {adult && <button type="button" onClick={() => setScanning(true)} className={`${quietButtonClass} min-h-[44px]`}><Icon of="scan" /> Scan to add</button>}
+        {adult && <button type="button" onClick={() => setEditing({ ...BLANK })} className={`${buttonClass} min-h-[44px]`}>+ Add</button>}
       </div>
       {(data.low.length > 0 || data.expiring.length > 0) && (
         <p className="rounded-lg bg-honey-100 px-3 py-2 text-sm text-honey-700">
           {data.low.length > 0 && <>Running low: {data.low.join(', ')}. </>}
-          {data.expiring.length > 0 && <>Use soon: {data.expiring.join(', ')}.</>}
+          {data.expiring.length > 0 && <>Check the dates: {data.expiring.join(', ')}.</>}
         </p>
       )}
       <UseItUp key={data.items.map((p) => `${p.id}${p.expires_on}`).join()} />
       {data.items.length > 6 && <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Find something" aria-label="Find in the pantry" className={`${inputClass} max-w-sm`} />}
       {data.items.length === 0 ? (
-        <div className={`${cardClass} text-center text-sm text-gray-500 dark:text-life-200`}><Art slot="empty" className="mx-auto mb-2 block h-12 w-12" />Nothing here yet. Add what you have, or check things off the grocery list and they land here.</div>
+        <div className={`${cardClass} space-y-2 text-sm text-gray-600 dark:text-life-100`}>
+          <Art slot="empty" className="mx-auto block h-12 w-12" />
+          {adult ? (
+            <>
+              <p className="text-center">Add what you have, so you can see what's running low.</p>
+              <HowThisWorks>
+                <p>You can also add food when you check it off your grocery list.</p>
+                <p>Set a low amount to see when you're running out. Add a use-by date to see it when it's close.</p>
+                <p>If you have some but don't know how much, leave the amount empty.</p>
+              </HowThisWorks>
+            </>
+          ) : <p className="text-center">Nothing here yet. An adult can add food.</p>}
+        </div>
       ) : (
         <div className="grid gap-3 md:grid-cols-2">
           {LOCATIONS.map(([id, label]) => {
@@ -88,15 +104,18 @@ function PantryForm({ item, onDone }) {
         location: form.location, expires_on: form.expires_on || null, low_at: form.low_at === '' ? null : Number(form.low_at) });
       onDone();
     } catch (err) {
-      setError(errorMessage(err, "Couldn't save"));
+      setError(errorMessage(err, "Couldn't save. Try again."));
     }
   };
-  const remove = async () => { await axios.delete(`/api/kitchen/pantry/${form.id}`).catch(() => {}); onDone(); };
+  const remove = async () => {
+    setError('');
+    try { await axios.delete(`/api/kitchen/pantry/${form.id}`); onDone(); } catch (err) { setError(errorMessage(err, "Couldn't delete it. Try again.")); }
+  };
   return (
     <form onSubmit={submit} className="space-y-3">
-      <Field label="What *"><input required autoFocus={!form.id} readOnly={!!form.id} value={form.name} onChange={set('name')} placeholder="e.g. Flour" className={inputClass} /></Field>
+      <Field label="Name *"><input required autoFocus={!form.id} readOnly={!!form.id} value={form.name} onChange={set('name')} placeholder="e.g. Flour" className={inputClass} /></Field>
       <div className="grid grid-cols-2 gap-3">
-        <Field label="How much (empty: some)"><input type="number" min="0" step="any" value={form.quantity} onChange={set('quantity')} className={inputClass} /></Field>
+        <Field label="How much (optional)"><input type="number" min="0" step="any" value={form.quantity} onChange={set('quantity')} className={inputClass} /></Field>
         <Field label="Unit"><input list="pantry-units" value={form.unit} onChange={set('unit')} placeholder="g, lb, cup, can…" className={inputClass} /></Field>
       </div>
       <datalist id="pantry-units">{['g', 'kg', 'oz', 'lb', 'ml', 'l', 'cup', 'tbsp', 'tsp', 'can', 'jar', 'bag', 'box', 'package'].map((u) => <option key={u} value={u} />)}</datalist>
@@ -107,9 +126,9 @@ function PantryForm({ item, onDone }) {
         <Field label="Use by"><input type="date" value={form.expires_on} onChange={set('expires_on')} className={inputClass} /></Field>
         <Field label="Low at"><input type="number" min="0" step="any" value={form.low_at} onChange={set('low_at')} className={inputClass} /></Field>
       </div>
-      {error && <p className="text-sm text-red-600">{error}</p>}
+      {error && <p className="text-sm text-red-600" role="alert">{error}</p>}
       <div className="flex items-center justify-between">
-        {form.id ? <button type="button" onClick={remove} className="text-sm text-red-600 hover:underline">Remove</button> : <span />}
+        {form.id ? <button type="button" onClick={remove} className="min-h-[44px] px-2 text-sm text-red-700 hover:underline dark:text-red-300">Delete</button> : <span />}
         <button type="submit" className={buttonClass}>Save</button>
       </div>
     </form>
