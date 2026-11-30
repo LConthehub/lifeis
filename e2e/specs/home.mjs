@@ -23,7 +23,7 @@ await page.locator('input[type=password]').fill('trial-only-password-8021');
 await page.getByRole('button', { name: 'Sign in' }).click(); await wait(1200);
 const dialog = page.getByRole('dialog');
 if (await dialog.isVisible().catch(() => false)) {
-  for (const area of ['Cooking and groceries', 'The calendar', 'Projects', 'Books, films, shows, music and games']) {
+  for (const area of ['Cooking and groceries', 'The calendar', 'Projects', 'Media']) {
     const option = dialog.getByText(area, { exact: false }).first();
     if (await option.isVisible().catch(() => false)) await option.click();
   }

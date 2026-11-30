@@ -82,9 +82,9 @@ t = flat(await dlg.innerText());
 check('step 2 asks what they would like help with', /Step 2 of 4/.test(t) && /What would you like help with\?/.test(t), t.slice(0, 100));
 check('the parts come in this order: meals, projects, things, media, house, money, calendar',
   (await dlg.getByRole('group', { name: 'What you would like help with' }).evaluate((el) => [...el.querySelectorAll(':scope > div > label .font-medium')].map((s) => s.innerText))).join('|')
-  === 'Meals and groceries|Projects and hobbies|What we own and where it is|Books, films and music|Keeping up the house and car|Money for the month|The family calendar');
+  === 'Meals and groceries|Projects and hobbies|What we own and where it is|Media|Keeping up the house and car|Money for the month|The family calendar');
 check('meals, things and house start checked, and the rest are not', await dlg.getByLabel('Meals and groceries').isChecked() && await dlg.getByLabel('What we own and where it is').isChecked()
-  && await dlg.getByLabel('Keeping up the house and car').isChecked() && !(await dlg.getByLabel('Projects and hobbies').isChecked()) && !(await dlg.getByLabel('Money for the month').isChecked()) && !(await dlg.getByLabel('Books, films and music').isChecked()));
+  && await dlg.getByLabel('Keeping up the house and car').isChecked() && !(await dlg.getByLabel('Projects and hobbies').isChecked()) && !(await dlg.getByLabel('Money for the month').isChecked()) && !(await dlg.getByLabel('Media').isChecked()));
 check('the old long checklist is one tap away', await dlg.getByRole('button', { name: 'Choose everything myself' }).isVisible());
 await dlg.getByLabel('Projects and hobbies').check(); await wait(page, 300);
 const hobbyBox = dlg.getByRole('group', { name: 'What do you make or do?' });

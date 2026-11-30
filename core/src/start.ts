@@ -36,7 +36,7 @@ export const WANTS: { key: string; label: string; about: string; areas: string[]
   { key: 'meals', label: 'Meals and groceries', about: 'Recipes, the week’s dinners and the grocery list.', areas: ['eating'], first: true },
   { key: 'projects', label: 'Projects and hobbies', about: 'Anything that takes more than a day.', areas: ['making'], first: false },
   { key: 'things', label: 'What we own and where it is', about: 'Things by room, shelf and bin.', areas: ['keeping'], first: true },
-  { key: 'media', label: 'Books, films and music', about: 'What you own, watch, read or hear.', areas: ['enjoying'], first: false },
+  { key: 'media', label: 'Media', about: 'Books, films, shows, music and games.', areas: ['enjoying'], first: false },
   { key: 'house', label: 'Keeping up the house and car', about: 'Filters, alarms, oil changes, bills and renewals.', areas: ['keeping'], first: true },
   { key: 'money', label: 'Money for the month', about: 'Your plan and what is left.', areas: ['spending'], first: false },
   { key: 'calendar', label: 'The family calendar', about: 'Appointments, birthdays and plans.', areas: ['planning'], first: false },

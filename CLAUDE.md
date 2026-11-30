@@ -27,6 +27,22 @@ The owner's list of ideas is a Claude Doc (see "The ideas list" below).
 - **Money in cents**, integers only.
 - **Words:** plain American English (store, check a box, catalog, color, buggy for the shopping cart). Short
   sentences, no jargon, no marketing words, no em dashes, no emoji beyond what pages already use.
+- **Voice** (owner, Nov 29, 2026): a calm, practical friend. Warm, direct, a little casual. No jokes, no cheering, no
+  "Oops", no blame. Extra plain for medicines, money, privacy and safety.
+  - Labels are as short as they can be and still be clear: one word if one will do ("Media", not "Books, films and
+    music"). The line under a label can say what is in it.
+  - Talk to "you". Name "Life Is" only when it matters that the app does it ("Life Is sends nothing"). Never "I"; not "we".
+  - An explanation is one short line, 20 words at most, with the rest behind a tap on "How this works". What is sent
+    and to whom, who can see it, cost, and deleting always stay on the screen, as long as they need to be.
+  - Privacy lines use the same words for the same situation ("Only you can see this."). Check the code before writing
+    one: it must be true. Outside services still say exactly what is sent and to whom before they are turned on.
+  - An empty page gives the first step and why ("Add your last checkup to see when the next one is due."). A small
+    empty box stays short ("No prices yet.").
+  - An error says what happened and what to do next. Name a cause, or say something is safe, only when the app knows.
+  - Everyday late things (chores, checkups, pet care) say "Was due Nov 17", with no count of days, under "Ready when
+    you are". Medicines and health deadlines use "Was due" as the heading. Bills, renewals and real deadlines say
+    "Past due since Nov 17".
+  - Menu names stay. When a button or label changes, the guide that names it changes in the same release.
 - **Phones:** every page fits 375px wide with no sideways scroll; controls at least 44px tall.
 - **TMDB film lookups** are offered only on a Life Is the person hosts (never in the phone app keeping data on the
   phone); see the comment in `frontend/src/pages/Settings.jsx`.

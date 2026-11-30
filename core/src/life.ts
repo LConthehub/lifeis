@@ -41,7 +41,7 @@ export const AREAS: Area[] = [
   { key: 'keeping', label: 'What we own and where it is', about: 'Things by room, shelf and bin.', group: 'home', sections: ['keeping'] },
   { key: 'making', label: 'Projects', about: 'What each one uses, and your time on it.', group: 'home', sections: ['making'] },
   { key: 'planning', label: 'The calendar', about: 'Your dates, meals and project time.', group: 'home', sections: ['planning'] },
-  { key: 'enjoying', label: 'Books, films, shows, music and games', about: 'What you own, watch, read or hear.', group: 'home', sections: ['enjoying'] },
+  { key: 'enjoying', label: 'Media', about: 'Books, films, shows, music and games.', group: 'home', sections: ['enjoying'] },
   { key: 'spending', label: 'Money for the month', about: 'Your plan and what is left. Private unless you share a category.', group: 'home', sections: ['spending'] },
   { key: 'cookware', label: 'Cookware and kitchen gear', about: 'Cast iron, pans, baking dishes and tools.', group: 'home', sections: ['eating', 'keeping'], starter: 'cookware' },
   { key: 'clothing', label: 'Clothes, shoes and linens', about: 'Everyone’s sizes, and sheets for each bed.', group: 'home', sections: ['keeping'], starter: 'clothing' },
