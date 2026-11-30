@@ -38,11 +38,8 @@ await page.locator('input[type=password]').fill('trial-only-password-8021');
 await page.getByRole('button', { name: 'Sign in' }).click(); await wait(1500);
 
 // What a family that camps and fishes already keeps: gear, tackle with counts, a recipe.
-await send('POST', '/api/things/kinds', { name: 'Camping gear', icon: null, fields: [] });
-await send('POST', '/api/things/kinds', { name: 'Fishing tackle', icon: null, fields: [] });
-const kinds = await send('GET', '/api/things/kinds');
-const camping = kinds.find((k) => k.name === 'Camping gear').id;
-const tackle = kinds.find((k) => k.name === 'Fishing tackle').id;
+const camping = (await send('POST', '/api/things/catalog/make', { key: 'camping.tents' })).kind.id;
+const tackle = (await send('POST', '/api/things/catalog/make', { key: 'fishing.lures-and-hooks' })).kind.id;
 for (const name of ['Family tent', 'Big cooler', 'Two-burner stove']) await send('POST', '/api/things/items', { kind_id: camping, name });
 await send('POST', '/api/things/items', { kind_id: tackle, name: 'Jig heads', quantity: 2, low_at: 4 });
 await send('POST', '/api/things/items', { kind_id: tackle, name: 'Spinners', quantity: 6, low_at: 2 });

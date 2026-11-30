@@ -40,7 +40,7 @@ const tooSmall = async (locators) => {
 // ---------- the first person, with a dog and the dog food ----------
 const ana = await open('ana');
 await signIn(ana, 'trial', PASS);
-await send(ana, 'POST', '/api/things/starters', { slug: 'clothing' });
+await send(ana, 'POST', '/api/things/catalog/make', { key: 'clothes.clothes' });
 const kind = (await send(ana, 'GET', '/api/things/kinds'))[0];
 await send(ana, 'POST', '/api/things/items', { kind_id: kind.id, name: 'Dog food', quantity: 3, low_at: 1 });
 const biscuit = await send(ana, 'POST', '/api/things/pets', { name: 'Biscuit', species: 'dog' });

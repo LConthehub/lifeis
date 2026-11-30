@@ -55,24 +55,25 @@ await thing.getByRole('button', { name: 'Add', exact: true }).click(); await pag
 const placesAfter = await page.evaluate(() => fetch('/api/things/places').then((r) => r.json()));
 check('a thing can make a place too', placesAfter.some((p) => p.path === 'Bedroom › Under the bed') && placesAfter.length === 3, placesAfter.map((p) => p.path).join(', '));
 
-// Things are filed under a few plain headings: two ready-made sets and a kind of the person's own.
+// Things are filed under a few plain headings: two ready-made kinds, a third with nothing in it, and a kind of the person's own.
 await page.evaluate(async () => {
   const post = (url, body) => fetch(url, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) }).then((r) => r.json());
-  await post('/api/things/starters', { slug: 'cookware' });
-  await post('/api/things/starters', { slug: 'sewing' });
+  await post('/api/things/catalog/make', { key: 'kitchen.cookware' });
+  await post('/api/things/catalog/make', { key: 'kitchen.bakeware' });
+  await post('/api/things/catalog/make', { key: 'sewing.fabric' });
   const kinds = await fetch('/api/things/kinds').then((r) => r.json());
   const id = (name) => kinds.find((k) => k.name === name).id;
-  await post('/api/things/items', { kind_id: id('Cast iron'), name: 'Lodge skillet' });
-  await post('/api/things/items', { kind_id: id('Cast iron'), name: 'Dutch oven' });
+  await post('/api/things/items', { kind_id: id('Cookware'), name: 'Lodge skillet' });
+  await post('/api/things/items', { kind_id: id('Cookware'), name: 'Dutch oven' });
   await post('/api/things/items', { kind_id: id('Fabric'), name: 'Blue linen' });
   await post('/api/things/items', { kind_id: id('Toys'), name: 'Wooden train' });
 });
 await page.goto(base + '/things'); await page.waitForTimeout(1000);
 const groupRow = page.getByRole('group', { name: 'Part of the house or hobby' });
 const chips = (await groupRow.getByRole('button').allInnerTexts()).map((t) => t.replace(/\s+/g, ' ').trim());
-check('the chips are the headings, in order, with counts', JSON.stringify(chips) === JSON.stringify(['Everything 4', 'Cooking 2', 'Crafts 1', 'Other 1']), chips.join(' | '));
+check('the chips are the headings, in order, with counts', JSON.stringify(chips) === JSON.stringify(['Everything 4', 'Kitchen 2', 'Arts and crafts 1', 'Other 1']), chips.join(' | '));
 const headings = await page.getByRole('heading', { level: 2 }).allInnerTexts();
-check('each heading sits over its own things', headings.length === 3 && /^Cooking/.test(headings[0]) && /^Crafts/.test(headings[1]) && /^Other/.test(headings[2]), headings.join(' | '));
+check('each heading sits over its own things', headings.length === 3 && /^Kitchen/.test(headings[0]) && /^Arts and crafts/.test(headings[1]) && /^Other/.test(headings[2]), headings.join(' | '));
 await page.screenshot({ path: `${shots}/things-grouped.png`, fullPage: true });
 await page.setViewportSize({ width: 375, height: 812 });
 await page.waitForTimeout(300);
@@ -80,12 +81,13 @@ const tall = await groupRow.getByRole('button').evaluateAll((els) => Math.min(..
 const wide = await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth);
 check('on a phone the chips are easy to tap and the page does not slide sideways', tall >= 44 && wide, `${tall}px, fits: ${wide}`);
 await page.screenshot({ path: `${shots}/things-grouped-phone.png`, fullPage: true });
-await groupRow.getByRole('button', { name: /^Cooking/ }).click(); await page.waitForTimeout(300);
+await groupRow.getByRole('button', { name: /^Kitchen/ }).click(); await page.waitForTimeout(300);
 const cooking = await page.locator('main').innerText();
-check('choosing Cooking shows only its things', /Lodge skillet/.test(cooking) && /Dutch oven/.test(cooking) && !/Blue linen/.test(cooking) && !/Wooden train/.test(cooking));
-check('Cooking can be narrowed to one of its kinds', await page.getByRole('group', { name: 'Kind of thing in Cooking' }).getByRole('button', { name: /Cast iron/ }).isVisible());
-await page.getByRole('group', { name: 'Kind of thing in Cooking' }).getByRole('button', { name: /Pots and pans/ }).click(); await page.waitForTimeout(300);
-check('narrowing to a kind with nothing in it shows nothing matches', /Nothing matches/.test(await page.locator('main').innerText()));
+check('choosing Kitchen shows only its things', /Lodge skillet/.test(cooking) && /Dutch oven/.test(cooking) && !/Blue linen/.test(cooking) && !/Wooden train/.test(cooking));
+const kitchenKinds = page.getByRole('group', { name: 'Kind of thing in Kitchen' });
+check('Kitchen can be narrowed to a kind with something in it, and a kind with nothing in it stays off the page', await kitchenKinds.getByRole('button', { name: /^Cookware/ }).isVisible() && (await kitchenKinds.getByRole('button', { name: /Bakeware/ }).count()) === 0);
+await kitchenKinds.getByRole('button', { name: /^Cookware/ }).click(); await page.waitForTimeout(300);
+check('narrowing to Cookware shows its two things', /Lodge skillet/.test(await page.locator('main').innerText()) && /Dutch oven/.test(await page.locator('main').innerText()));
 await groupRow.getByRole('button', { name: /^Other/ }).click(); await page.waitForTimeout(300);
 const other = await page.locator('main').innerText();
 check('Other holds the kind the person made', /Wooden train/.test(other) && !/Lodge skillet/.test(other));
@@ -103,7 +105,7 @@ const kindForm = page.getByRole('dialog');
 check('the kind form has no button before it is for anything', await kindForm.getByRole('button', { name: /Add this to the/ }).count() === 0);
 await kindForm.getByLabel('What its things are usually for').fill('woodworking');
 const offered = await kindForm.locator('#kind-activities option').evaluateAll((os) => os.map((o) => o.value));
-check('the known kinds of project are offered as suggestions', offered.includes('Woodworking') && offered.includes('Car & mechanics') && offered.length >= 12, offered.join(', '));
+check('the known kinds of project are offered as suggestions', offered.includes('Woodworking') && offered.includes('Car') && offered.includes('Hunting and shooting') && offered.length >= 17, offered.join(', '));
 await kindForm.getByRole('button', { name: 'Save' }).click(); await page.waitForTimeout(800);
 check('the kind shows what it is for', /for woodworking/.test(await page.locator('main').innerText()));
 const toys = (await api('GET', '/api/things/kinds')).find((k) => k.name === 'Toys');

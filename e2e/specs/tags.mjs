@@ -2,6 +2,7 @@
 // put on several things at once, merged, and followed from a chip to the tag's own page.
 import { browserChoice } from '../browser.mjs';
 import { chromium } from 'playwright-core';
+import { pickKind } from '../pick-kind.mjs';
 const [base, shots] = process.argv.slice(2);
 const results = [];
 const check = (name, ok, extra = '') => { results.push(`${ok ? 'PASS' : 'FAIL'} ${name}${!ok && extra ? ' :: ' + String(extra).replace(/\s+/g, ' ').slice(0, 400) : ''}`); };
@@ -56,6 +57,7 @@ const kitchen = tree[0];
 // ---- tag a thing from its form: type to find, the path shows ----
 await page.goto(base + '/things'); await wait(1000);
 await page.getByRole('button', { name: '+ Add' }).click(); await wait(500);
+await pickKind(page, dialog, 'gadgets'); await wait(300);
 await dialog.getByLabel('What *').fill('Toaster');
 await dialog.getByLabel('Add to tags').fill('appl'); await wait(300);
 check('typing finds the tag and shows where it sits', (await dialog.getByRole('button', { name: 'Kitchen > Appliances' }).count()) === 1);

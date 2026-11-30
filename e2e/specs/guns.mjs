@@ -1,4 +1,4 @@
-// Guns and ammunition, on a 375px phone: a person adds the Hunting and shooting set, a rifle with its serial number, a photo and
+// Guns and ammunition, on a 375px phone: a person picks the Firearms kind by searching, a rifle with its serial number, a photo and
 // some ammunition; the serial number stays hidden until tapped; nobody else (another member, the person in charge) sees any of
 // it in Things, search, a sticker address, the Home page or the inventory; sharing the rifle with one person shows it to them
 // only, read-only; the printable list has the person's own guns, and a gun sold stays in it. Pictures at 375px, light and dark,
@@ -51,13 +51,15 @@ const ana = await anaContext.newPage();
 watch(ana, 'ana');
 await signIn(ana, 'ana', false);
 await ana.goto(base + '/things'); await wait(1200);
-const section = ana.locator('section').filter({ has: ana.getByRole('heading', { name: 'Hunting and shooting' }) });
-check('the Hunting and shooting set is listed, off until added', (await section.count()) > 0 && /Firearms/.test(await section.first().innerText()) && /Guns and ammunition are private unless you share them/.test(await section.first().innerText()));
-check('nothing is added before it is picked', (await api(ana, 'GET', '/api/things/kinds')).json.length === 0);
-await section.first().getByRole('button', { name: 'Add' }).click(); await wait(1200);
+check('nothing is made before a kind is picked', (await api(ana, 'GET', '/api/things/kinds')).json.length === 0);
 await ana.getByRole('button', { name: '+ Add' }).click(); await wait(600);
 let form = ana.getByRole('dialog');
-await form.getByLabel('Kind of thing').selectOption({ index: (await form.getByLabel('Kind of thing').locator('option').allInnerTexts()).findIndex((t) => /Firearms/.test(t)) }); await wait(300);
+await form.locator('[data-picker-button]').first().click();
+const sheet = ana.getByRole('dialog', { name: 'What kind of thing?' });
+await sheet.getByLabel('Search the kinds of things').fill('rifle'); await wait(300);
+check('Firearms is found by searching, and says it is private', /Private to you/.test(await sheet.locator('[data-kind-key="hunting.firearms"]').innerText()));
+await sheet.locator('[data-kind-key="hunting.firearms"]').click(); await sheet.waitFor({ state: 'detached' }); await wait(600);
+form = ana.getByRole('dialog');
 await form.getByLabel('What *').fill('Deer rifle');
 await form.getByLabel(/^Type/).selectOption('Rifle');
 await form.getByLabel('Maker').fill('Ruger');
@@ -85,7 +87,8 @@ check('the Show button for the serial number is 44px or taller: ' + showHeight, 
 await ana.screenshot({ path: `${shots}/guns-gun-375-light.png`, fullPage: true });
 // Ammunition running low, by the web address (the form is the same one).
 const kinds = (await api(ana, 'GET', '/api/things/kinds')).json;
-const ammoKind = kinds.find((k) => k.name === 'Ammunition');
+await api(ana, 'POST', '/api/things/catalog/make', { key: 'hunting.ammunition' });
+const ammoKind = (await api(ana, 'GET', '/api/things/kinds')).json.find((k) => k.name === 'Ammunition');
 const caliberField = ammoKind.fields.find((f) => f.name === 'Caliber or gauge').id;
 const ammo = (await api(ana, 'POST', '/api/things/items', { kind_id: ammoKind.id, name: 'Soft point 150 grain', quantity: 5, low_at: 10, values: { [caliberField]: '.308 Win' } })).json;
 

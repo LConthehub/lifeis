@@ -29,7 +29,7 @@ await page.locator('input[type=password]').fill('trial-only-password-8021');
 await page.getByRole('button', { name: 'Sign in' }).click(); await wait(1500);
 
 // A thing the evening step will name.
-await send('POST', '/api/things/starters', { slug: 'clothing' });
+await send('POST', '/api/things/catalog/make', { key: 'clothes.clothes' });
 const kind = (await send('GET', '/api/things/kinds'))[0];
 const serum = await send('POST', '/api/things/items', { kind_id: kind.id, name: 'Retinoid serum', quantity: 2, low_at: 1 });
 

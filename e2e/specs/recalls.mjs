@@ -3,6 +3,7 @@
 // the stand-in's own log showing that the VIN was never sent.
 import { browserChoice } from '../browser.mjs';
 import { chromium } from 'playwright-core';
+import { pickKind } from '../pick-kind.mjs';
 const base = process.argv[2], shots = process.argv[3];
 const NHTSA = 'http://127.0.0.1:8100';
 const VIN = '4S4BTGPD5L3123456';
@@ -46,11 +47,10 @@ await section().getByLabel('Turn on recall alerts').click(); await wait(900);
 s = flat(await section().innerText());
 say('turned on: it says so, and nothing is asked by that alone: ' + s.slice(0, 200), /On/.test(s) && /Not checked yet/.test(s) && /No car can be checked yet/.test(s) && (await log()).length === 0);
 
-// ---- a car: the ready-made Vehicles kind, and a car with a make, model and year ----
+// ---- a car: the ready-made Vehicles kind (made when it is picked), and a car with a make, model and year ----
 await page.goto(base + '/things'); await wait(1200);
-await page.locator('section').filter({ hasText: 'Car & garage' }).getByRole('button', { name: 'Add', exact: true }).click(); await wait(1200);
 await page.getByRole('button', { name: '+ Add' }).click(); await wait(600);
-await field('Kind of thing').selectOption({ label: '🚗 Vehicles' }); await wait(400);
+await pickKind(page, dialog(), 'vehicles', 'car.vehicles'); await wait(400);
 await field('What *').fill('Family wagon');
 await field('Make').fill('Subaru');
 await field('Model').fill('Outback');
@@ -59,14 +59,14 @@ await field('VIN').fill(VIN);
 await dialog().getByRole('button', { name: 'Save' }).click(); await wait(1200);
 // A second car that NHTSA has no table for, and one with no year.
 await page.getByRole('button', { name: '+ Add' }).click(); await wait(600);
-await field('Kind of thing').selectOption({ label: '🚗 Vehicles' }); await wait(400);
+await pickKind(page, dialog(), 'vehicles', 'car.vehicles'); await wait(400);
 await field('What *').fill('Garage project');
 await field('Make').fill('Zorg');
 await field('Model').fill('Z1');
 await field('Year').fill('2020');
 await dialog().getByRole('button', { name: 'Save' }).click(); await wait(1200);
 await page.getByRole('button', { name: '+ Add' }).click(); await wait(600);
-await field('Kind of thing').selectOption({ label: '🚗 Vehicles' }); await wait(400);
+await pickKind(page, dialog(), 'vehicles', 'car.vehicles'); await wait(400);
 await field('What *').fill('Old truck');
 await field('Make').fill('Ford');
 await field('Model').fill('F-150');

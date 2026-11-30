@@ -32,7 +32,7 @@ await page.locator('input[type=password]').fill('trial-only-password-8021');
 await page.getByRole('button', { name: 'Sign in' }).click(); await wait(2000);
 
 // ---------- what there is to print ----------
-await send('POST', '/api/things/starters', { slug: 'clothing' });
+await send('POST', '/api/things/catalog/make', { key: 'clothes.clothes' });
 const kind = (await send('GET', '/api/things/kinds'))[0];
 await send('POST', '/api/things/items', { kind_id: kind.id, name: 'Dog food', quantity: 3, low_at: 1 });
 const biscuit = await send('POST', '/api/things/pets', { name: 'Biscuit', species: 'dog', food: 'One cup, twice a day', vet_name: 'Oak Lane Vets', vet_phone: '555 0100' });

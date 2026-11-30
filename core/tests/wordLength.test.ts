@@ -28,6 +28,8 @@ const CHECKED: { file: string; from?: string }[] = [
   { file: 'Upkeep.jsx' },
   { file: 'Places.jsx' },
   { file: 'Things.jsx', from: '// ==================== PLACES ====================' },
+  { file: '../components/ListPicker.jsx' },
+  { file: '../components/SafeFor.jsx' },
 ];
 
 /** Long text that has to stay on the screen, word for word, each with the reason. Only facts that must stay in view: none are needed yet. */

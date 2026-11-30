@@ -32,8 +32,7 @@ await page.locator('input[type=password]').fill('trial-only-password-8021');
 await page.getByRole('button', { name: 'Sign in' }).click(); await wait(1500);
 
 // A family with a tent, and a plain plan for a camping weekend with only its Bring list to begin with.
-await send('POST', '/api/things/kinds', { name: 'Camping gear', icon: null, fields: [] });
-const camping = (await send('GET', '/api/things/kinds')).find((k) => k.name === 'Camping gear').id;
+const camping = (await send('POST', '/api/things/catalog/make', { key: 'camping.tents' })).kind.id;
 await send('POST', '/api/things/items', { kind_id: camping, name: 'Family tent' });
 const tent = (await send('GET', '/api/things/items')).find((i) => i.name === 'Family tent');
 const plan = await send('POST', '/api/plans', { name: 'Camping weekend', start_day: later(20), end_day: later(22), parts: ['bring'] });
