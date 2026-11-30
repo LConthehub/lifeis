@@ -19,11 +19,11 @@ const first = page.getByRole('dialog');
 if (await first.isVisible().catch(() => false)) { await first.getByRole('button', { name: 'Set up Life Is' }).click(); await page.waitForTimeout(1500); }
 
 await page.goto(`${base}/things/pets`); await page.waitForTimeout(1000);
-check('Pets explains itself when empty', (await page.locator('main').innerText()).includes('their vet and microchip number'));
+check('Pets explains itself when empty', (await page.locator('main').innerText()).includes('Add a pet to see when their care is due.'));
 await page.getByRole('button', { name: '+ Add a pet' }).click(); await page.waitForTimeout(500);
 const form = page.getByRole('dialog');
-await form.getByLabel('Their name *').fill('Rex');
-await form.getByLabel('What they are').fill('Dog');
+await form.getByLabel('Name *').fill('Rex');
+await form.getByLabel('Animal').fill('Dog');
 await form.getByLabel('Breed').fill('Border collie');
 await form.getByLabel('Born (a guess is fine)').fill('2021-06-01');
 await form.getByLabel('Vet', { exact: true }).fill('Oak Lane Vets');
@@ -53,7 +53,7 @@ await page.screenshot({ path: `${shots}/pet.png`, fullPage: true });
 await page.goto(`${base}/things/upkeep`); await page.waitForTimeout(1000);
 check('their care is in Upkeep with everything else', (await page.locator('main').innerText()).includes('Rex: Vaccinations'));
 await page.goto(`${base}/things/pets`); await page.waitForTimeout(1000);
-check('the list shows each pet and what is next', (await page.locator('main').innerText()).replace(/\s+/g, ' ').includes('Rex Border collie · 5 years Vaccinations: in 36'), (await page.locator('main li').first().innerText()).replace(/\s+/g, ' '));
+check('the list shows each pet and what is next', (await page.locator('main').innerText()).replace(/\s+/g, ' ').includes('Rex Border collie · 5 years Vaccinations: Due '), (await page.locator('main li').first().innerText()).replace(/\s+/g, ' '));
 await page.keyboard.press('/'); await page.waitForTimeout(300);
 await page.getByLabel('Search everything', { exact: true }).fill('collie'); await page.waitForTimeout(1200);
 check('search finds a pet by breed', (await page.getByRole('list', { name: 'What was found' }).innerText()).includes('Rex'));

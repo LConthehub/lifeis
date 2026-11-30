@@ -171,6 +171,8 @@ await kid.goto(base + '/calendar'); await wait(1500);
 await kid.screenshot({ path: `${shots}/kid-helper-kid-calendar-375.png`, fullPage: false });
 await kid.goto(base + '/recipes'); await wait(1500);
 await kid.screenshot({ path: `${shots}/kid-helper-kid-recipes-375.png`, fullPage: false });
+await kid.goto(base + '/things/pets'); await wait(1500);
+check('with no pets, a kid is told an adult can add one, not to add one', /An adult in the household can add one/.test(await text(kid)) && !/Add a pet/.test(await text(kid)), (await text(kid)).slice(0, 120));
 // Every page a kid may open asks for nothing a kid may not have.
 for (const to of ['/calendar', '/plans', '/groceries', '/week', '/recipes', '/media/lists', '/things/upkeep', '/routines', '/things/pets', '/manual']) {
   const bad = await refused(kid, to);

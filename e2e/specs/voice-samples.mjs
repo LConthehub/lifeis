@@ -177,4 +177,46 @@ if (voiceChecks) {
   await howThisWorks('Stickers');
 }
 
+// ---------------- Pets ----------------
+// Made here, after the pages above, so George's care is not in their pictures.
+if (voiceChecks) {
+  await open('/things/pets');
+  check('Pets, empty: says what to do first and why', /Add a pet to see when their care is due\./.test(await mainText()));
+  await howThisWorks('Pets, empty');
+}
+const george = await api('POST', '/api/things/pets', { name: 'George', species: 'dog', breed: 'Beagle', born_on: day(-1500), vet_name: 'Oak Lane Vets', vet_phone: '555 0100' });
+const georgeId = george.json?.id;
+const care = [];
+for (const c of [
+  { name: 'Flea and tick treatment', every_n: 1, every_unit: 'month', kind: 'job', last_done: day(-45) },
+  { name: 'Renew the license', every_n: 1, every_unit: 'year', kind: 'renewal', last_done: day(-372) },
+  { name: 'Nail trim', every_n: 6, every_unit: 'week', kind: 'job', last_done: day(-10) },
+]) care.push((await api('POST', '/api/things/pets/' + georgeId + '/care', c)).status);
+const weighed = await api('POST', '/api/things/pets/' + georgeId + '/weights', { value: 24, unit: 'lb' });
+check('George, his care and his weight were made', [george.status, ...care, weighed.status].every((s) => s === 200 || s === 201), [george.status, ...care, weighed.status].join(', '));
+await open('/things/pets');
+await page.screenshot({ path: shots + '/voice-' + prefix + '-pets-375.png', fullPage: true });
+if (voiceChecks) {
+  const t = await mainText();
+  check('Pets: no sideways scroll', (await sideways()) <= 0);
+  check('Pets: what is next for a pet gives its day, no count of days late', /(Was due|Past due since) [A-Z][a-z]{2} \d{1,2}/.test(t) && !/\blate\b/i.test(t), t.replace(/\s+/g, ' ').slice(0, 160));
+  check('Pets: no help in the way once there is a pet', (await page.locator('main [data-how]:visible').count()) === 0);
+}
+await open('/things/pets/' + georgeId);
+await page.screenshot({ path: shots + '/voice-' + prefix + '-pet-375.png', fullPage: true });
+if (voiceChecks) {
+  const box = page.getByRole('region', { name: 'Care', exact: true });
+  const t = (await box.innerText()).replace(/\s+/g, ' ');
+  check('A pet: no sideways scroll', (await sideways()) <= 0);
+  check('A pet: late care says Was due with its day, no count of days', /Flea and tick treatment.*?Was due [A-Z][a-z]{2} \d{1,2}/.test(t) && !/\blate\b/i.test(t), t.slice(0, 200));
+  check('A pet: a late license says Past due since with its day', /Renew the license.*?Past due since [A-Z][a-z]{2} \d{1,2}/.test(t), t.slice(0, 200));
+  check('A pet: no date is written like 2026-11-29', !/\d{4}-\d{2}-\d{2}/.test(await mainText()));
+  const rows = await box.locator('li:has([data-state])').evaluateAll((list) => list.map((li) => {
+    const name = li.querySelector('a').getBoundingClientRect();
+    const due = li.querySelector('[data-state]').getBoundingClientRect();
+    return { wide: Math.round(name.width), apart: due.top >= name.bottom - 1 };
+  }));
+  check('A pet: on a phone each due date is under its name, and names have room', rows.length === 3 && rows.every((r) => r.apart && r.wide >= 130), JSON.stringify(rows));
+}
+
 await browser.close();

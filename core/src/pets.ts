@@ -23,7 +23,7 @@ export type PetSummary = {
   /** Its care that's late, due or coming up soon. */
   care_due: number;
   /** The most pressing of its care: "Vaccinations", and how it stands. */
-  next: { id: number; name: string; state: Job['due']['state']; days_left: number | null } | null;
+  next: { id: number; name: string; kind: Job['kind']; state: Job['due']['state']; days_left: number | null; next_day: string | null } | null;
   tag_list: TagRef[];
 };
 export type Pet = PetSummary & {
@@ -80,7 +80,7 @@ export function pets(db: Db, owner: number, clock: Clock = () => new Date()) {
     return {
       id: r.id, name: r.name, species: r.species, breed: r.breed, born_on: r.born_on, photo: Boolean(r.photo),
       care_due: mine.filter((j) => PRESSING.includes(j.due.state)).length,
-      next: first && first.due.state !== 'unscheduled' ? { id: first.id, name: careName(first.name, r.name), state: first.due.state, days_left: first.due.days_left } : null,
+      next: first && first.due.state !== 'unscheduled' ? { id: first.id, name: careName(first.name, r.name), kind: first.kind, state: first.due.state, days_left: first.due.days_left, next_day: first.due.next_day } : null,
       tag_list: [],
     };
   }

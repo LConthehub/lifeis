@@ -4,7 +4,8 @@ import Icon from '../components/Icon';
 import axios from 'axios';
 import Picture from '../components/Picture';
 import { shrink } from '../components/shrink';
-import Modal, { Field, inputClass, buttonClass, quietButtonClass, cardClass, errorMessage, toDateInput } from '../components/ui';
+import Modal, { Field, inputClass, buttonClass, quietButtonClass, cardClass, errorMessage, toDateInput, shortDay, HowThisWorks } from '../components/ui';
+import { useSignInKind } from '../components/signInKind';
 import { DueBadge, scheduleText } from './Upkeep';
 import { PetRoutines } from './Routines';
 import { BulkBar, PickBox, SelectButton, TagChips, TagFilter, TagPicker, saveTags, useSelecting } from '../components/tags';
@@ -28,6 +29,16 @@ export function ageText(born) {
 /** A pet's care without their name in front. */
 const careName = (job, pet) => (job.name.startsWith(`${pet.name}: `) ? job.name.slice(pet.name.length + 2) : job.name);
 
+/**
+ * When a pet's next care is due, in words. Late care says the day it was due, never a count of days; a license to renew says how long it
+ * has been past due by its day. An older Life Is does not send the day, so there are plain words for that too.
+ */
+const nextWords = (next) => {
+  if (next.state === 'overdue') return next.next_day ? `${next.kind === 'bill' || next.kind === 'renewal' ? 'Past due since' : 'Was due'} ${shortDay(next.next_day)}` : 'Due now';
+  if (next.days_left === null) return 'Set the date';
+  return next.days_left === 0 ? 'Due today' : next.days_left === 1 ? 'Due tomorrow' : next.days_left <= 30 || !next.next_day ? `Due in ${next.days_left} days` : `Due ${shortDay(next.next_day)}`;
+};
+
 /** Your pets, each with what's next for them. */
 export default function PetsPage() {
   const [pets, setPets] = useState(null);
@@ -35,6 +46,7 @@ export default function PetsPage() {
   const [tag, setTag] = useState('');
   const sel = useSelecting();
   const navigate = useNavigate();
+  const adult = useSignInKind() === 'adult';
   const load = useCallback(() => { axios.get('/api/things/pets', { params: { tag: tag || undefined } }).then(({ data }) => setPets(data)).catch(() => setPets([])); }, [tag]);
   useEffect(() => { load(); }, [load]);
   if (!pets) return null;
@@ -49,11 +61,18 @@ export default function PetsPage() {
         {(pets.length > 0 || tag) && <SelectButton sel={sel} />}
       </div>
       <BulkBar sel={sel} kind="pet" list={pets.map((p) => p.id)} noun="pets" onDone={load} />
-      {pets.length === 0 && tag ? <p className={`${cardClass} text-center text-sm text-gray-500 dark:text-life-200`}>Nothing matches.</p> : pets.length === 0 ? (
-        <p className={`${cardClass} text-sm text-gray-600 dark:text-life-100`}>
-          Who they are, their vet and microchip number, how their weight goes, and their care: vaccinations, flea treatment, the vet.
-          Life Is reminds you when each is due and keeps every time it was done.
-        </p>
+      {pets.length === 0 && tag ? <p className={`${cardClass} text-center text-sm text-gray-500 dark:text-life-200`}>Nothing matches.</p> : pets.length === 0 && !adult ? (
+        // A kid or a helper has no Add button, so they are not told to add one.
+        <p className={`${cardClass} text-sm text-gray-600 dark:text-life-100`}>No pets here yet. An adult in the household can add one.</p>
+      ) : pets.length === 0 ? (
+        <div className={`${cardClass} space-y-2 text-sm text-gray-600 dark:text-life-100`}>
+          <p>Add a pet to see when their care is due.</p>
+          <HowThisWorks>
+            <p>Each pet has a page for their vet, microchip number, food and weight.</p>
+            <p>Add care such as vaccinations or flea treatment, and how often it's needed. Each time you mark it done, it's kept, and the next date is worked out.</p>
+            <p>Their care is in Upkeep too.</p>
+          </HowThisWorks>
+        </div>
       ) : (
         <ul className="grid gap-3 sm:grid-cols-2">
           {pets.map((p) => (
@@ -68,7 +87,7 @@ export default function PetsPage() {
                   <span className="block font-semibold text-life-800 dark:text-life-50">{p.name}</span>
                   <span className="block text-xs text-gray-500 dark:text-life-300">{[p.breed ?? (p.species && p.species[0].toUpperCase() + p.species.slice(1)), ageText(p.born_on)].filter(Boolean).join(' · ')}</span>
                   {p.next && <span className={`mt-0.5 block text-xs ${p.care_due ? 'text-honey-700' : 'text-gray-500 dark:text-life-300'}`}>
-                    {p.next.name}: {p.next.state === 'overdue' ? `late by ${-p.next.days_left} day${p.next.days_left === -1 ? '' : 's'}` : p.next.days_left === 0 ? 'due today' : `in ${p.next.days_left} days`}
+                    {p.next.name}: {nextWords(p.next)}
                   </span>}
                 </span>
               </Link>
@@ -103,12 +122,12 @@ export function PetPage() {
 
   const photo = async (file) => {
     if (!file) return;
-    try { setPet((await axios.put(`/api/things/pets/${id}/photo`, { data: await shrink(file) })).data); } catch (err) { setError(errorMessage(err, "The photo couldn't be kept")); }
+    try { setPet((await axios.put(`/api/things/pets/${id}/photo`, { data: await shrink(file) })).data); } catch (err) { setError(errorMessage(err, "That photo didn't save. Try again.")); }
   };
   const done = async (job) => { await axios.post(`/api/things/upkeep/${job.id}/done`, {}); load(); };
   const remove = async () => {
     if (!window.confirm(`Remove ${pet.name}, with their care, routines and weights?`)) return;
-    try { await axios.delete(`/api/things/pets/${id}`); } catch (err) { setError(errorMessage(err, "Couldn't remove them")); return; }
+    try { await axios.delete(`/api/things/pets/${id}`); } catch (err) { setError(errorMessage(err, `Couldn't remove ${pet.name}. Try again.`)); return; }
     navigate('/things/pets');
   };
 
@@ -126,7 +145,7 @@ export function PetPage() {
             <h1 className="mr-auto text-xl font-semibold text-life-800 dark:text-life-50">{pet.name}</h1>
             <button type="button" onClick={() => setModal('edit')} className={quietButtonClass}>Change</button>
           </div>
-          <p className="text-sm text-gray-600 dark:text-life-100">{[pet.breed, pet.species && pet.species[0].toUpperCase() + pet.species.slice(1), ageText(pet.born_on)].filter(Boolean).join(' · ') || 'Say what kind of animal they are, and when they were born.'}</p>
+          <p className="text-sm text-gray-600 dark:text-life-100">{[pet.breed, pet.species && pet.species[0].toUpperCase() + pet.species.slice(1), ageText(pet.born_on)].filter(Boolean).join(' · ') || 'Choose Change to add what they are and when they were born.'}</p>
           <dl className="grid gap-x-4 gap-y-1 text-sm sm:grid-cols-2">
             {[['Vet', [pet.vet_name, pet.vet_phone].filter(Boolean).join(' · '), pet.vet_phone], ['Microchip', pet.microchip], ['Food', pet.food]].filter(([, v]) => v).map(([label, value, phone]) => (
               <div key={label}><dt className="text-xs text-gray-500 dark:text-life-300">{label}</dt>
@@ -141,17 +160,20 @@ export function PetPage() {
       <section className={cardClass} aria-label="Care">
         <div className="mb-1 flex items-baseline gap-2">
           <h2 className="flex-1 font-semibold text-life-800 dark:text-life-50">Care</h2>
-          <button type="button" onClick={() => setModal({ care: { name: '', every_n: 1, every_unit: 'year' } })} className="text-sm text-life-600 hover:underline dark:text-life-200">+ Something else</button>
+          <button type="button" onClick={() => setModal({ care: { name: '', every_n: 1, every_unit: 'year' } })} className="text-sm text-life-600 hover:underline dark:text-life-200">+ Other care</button>
         </div>
-        {pet.care.length === 0 ? <p className="text-sm text-gray-500 dark:text-life-300">Nothing yet. Pick from below what {pet.name} needs.</p> : (
+        {pet.care.length === 0 ? <p className="text-sm text-gray-500 dark:text-life-300">Pick what {pet.name} needs below to see when it's due.</p> : (
           <ul className="divide-y divide-life-50 dark:divide-life-700">
             {pet.care.map((j) => (
               <li key={j.id} className="flex items-center gap-2 py-2">
-                <Link to={`/things/upkeep/${j.id}`} className="min-w-0 flex-1">
+                {/* On a phone the due date sits under the name, so neither squeezes the other. */}
+                <div className="min-w-0 flex-1 sm:flex sm:items-center sm:gap-2">
+                <Link to={`/things/upkeep/${j.id}`} className="block min-w-0 sm:flex-1">
                   <span className="block text-sm text-gray-800 hover:underline dark:text-life-50">{careName(j, pet)}</span>
-                  <span className="block text-xs text-gray-500 dark:text-life-300">{scheduleText(j)}{j.last_done && j.last_done.day ? ` · last ${j.last_done.day}` : ''}</span>
+                  <span className="block text-xs text-gray-500 dark:text-life-300">{scheduleText(j)}{j.last_done && j.last_done.day ? ` · last done ${shortDay(j.last_done.day)}` : ''}</span>
                 </Link>
-                <DueBadge job={j} />
+                <div className="mt-1 flex sm:mt-0"><DueBadge job={j} voice /></div>
+                </div>
                 <button type="button" onClick={() => done(j)} aria-label={`${careName(j, pet)} done`} className="shrink-0 rounded-full border border-life-200 px-2.5 py-1 text-xs text-life-700 hover:bg-life-50 dark:border-life-700 dark:text-life-100"><Icon of="done" size={14} /> Done</button>
               </li>
             ))}
@@ -187,7 +209,7 @@ function Weights({ pet, onChanged, onRemoved }) {
   const add = async (e) => {
     e.preventDefault();
     setError('');
-    try { onChanged((await axios.post(`/api/things/pets/${pet.id}/weights`, { value: Number(value), unit })).data); setValue(''); } catch (err) { setError(errorMessage(err, "Couldn't keep that")); }
+    try { onChanged((await axios.post(`/api/things/pets/${pet.id}/weights`, { value: Number(value), unit })).data); setValue(''); } catch (err) { setError(errorMessage(err, "That weight didn't save. Try again.")); }
   };
   const remove = async (w) => { await axios.delete(`/api/things/pets/weights/${w.id}`).catch(() => {}); onRemoved(); };
   const before = pet.weights[1];
@@ -195,7 +217,7 @@ function Weights({ pet, onChanged, onRemoved }) {
   return (
     <section className={`${cardClass} space-y-2`} aria-label="Weight">
       <h2 className="font-semibold text-life-800 dark:text-life-50">Weight
-        {last && <span className="ml-2 text-sm font-normal text-gray-600 dark:text-life-200">{last.value} {last.unit}{change ? ` (${change > 0 ? 'up' : 'down'} ${Math.abs(change)} since ${before.day})` : ''}</span>}
+        {last && <span className="ml-2 text-sm font-normal text-gray-600 dark:text-life-200">{last.value} {last.unit}{change ? ` (${change > 0 ? 'up' : 'down'} ${Math.abs(change)} since ${shortDay(before.day)})` : ''}</span>}
       </h2>
       <form onSubmit={add} className="flex flex-wrap items-center gap-2">
         <input type="number" required min="0" step="any" value={value} onChange={(e) => setValue(e.target.value)} aria-label="Weight today" placeholder="Today" className={`${inputClass} !w-28`} />
@@ -207,9 +229,9 @@ function Weights({ pet, onChanged, onRemoved }) {
         <ul className="divide-y divide-life-50 text-sm dark:divide-life-700" aria-label="Weights">
           {pet.weights.slice(0, 8).map((w) => (
             <li key={w.id} className="flex items-baseline gap-2 py-1">
-              <span className="w-28 text-gray-500 dark:text-life-300">{w.day}</span>
+              <span className="w-28 text-gray-500 dark:text-life-300">{shortDay(w.day)}</span>
               <span className="flex-1 text-gray-800 dark:text-life-50">{w.value} {w.unit}</span>
-              <button type="button" onClick={() => remove(w)} aria-label={`Remove the weight on ${w.day}`} className="text-xs text-gray-400 hover:text-red-600">✕</button>
+              <button type="button" onClick={() => remove(w)} aria-label={`Remove the weight on ${shortDay(w.day)}`} className="text-xs text-gray-400 hover:text-red-600">✕</button>
             </li>
           ))}
         </ul>
@@ -227,21 +249,21 @@ function PetForm({ pet, onDone }) {
   const submit = async (e) => {
     e.preventDefault();
     const body = Object.fromEntries(Object.entries(form).map(([k, v]) => [k, v === '' && k !== 'name' ? null : v]));
-    try { const { data } = pet.id ? await axios.put(`/api/things/pets/${pet.id}`, body) : await axios.post('/api/things/pets', body); data.tag_list = await saveTags('pet', data.id, tags); onDone(data); } catch (err) { setError(errorMessage(err, "Couldn't save")); }
+    try { const { data } = pet.id ? await axios.put(`/api/things/pets/${pet.id}`, body) : await axios.post('/api/things/pets', body); data.tag_list = await saveTags('pet', data.id, tags); onDone(data); } catch (err) { setError(errorMessage(err, "That didn't save. Try again.")); }
   };
   return (
     <form onSubmit={submit} className="space-y-3">
       <div className="grid grid-cols-2 gap-3">
-        <Field label="Their name *"><input required autoFocus={!pet.id} value={form.name} onChange={set('name')} className={inputClass} /></Field>
-        <Field label="What they are"><input list="pet-species" value={form.species} onChange={set('species')} placeholder="Dog, cat, rabbit…" className={inputClass} /></Field>
+        <Field label="Name *"><input required autoFocus={!pet.id} value={form.name} onChange={set('name')} className={inputClass} /></Field>
+        <Field label="Animal"><input list="pet-species" value={form.species} onChange={set('species')} placeholder="Dog, cat, rabbit…" className={inputClass} /></Field>
         <datalist id="pet-species">{SPECIES.map((s) => <option key={s} value={s} />)}</datalist>
         <Field label="Breed"><input value={form.breed} onChange={set('breed')} className={inputClass} /></Field>
         <Field label="Born (a guess is fine)"><input type="date" value={form.born_on} onChange={set('born_on')} max={toDateInput(new Date())} className={inputClass} /></Field>
         <Field label="Vet"><input value={form.vet_name} onChange={set('vet_name')} className={inputClass} /></Field>
         <Field label="Vet's phone"><input type="tel" value={form.vet_phone} onChange={set('vet_phone')} className={inputClass} /></Field>
       </div>
-      <Field label="Microchip number"><input value={form.microchip} onChange={set('microchip')} className={inputClass} /></Field>
-      <Field label="Food: what, how much, when"><input value={form.food} onChange={set('food')} placeholder="Two cups, morning and evening" className={inputClass} /></Field>
+      <Field label="Microchip"><input value={form.microchip} onChange={set('microchip')} className={inputClass} /></Field>
+      <Field label="Food"><input value={form.food} onChange={set('food')} placeholder="Two cups, morning and evening" className={inputClass} /></Field>
       <Field label="Notes"><textarea rows={2} value={form.note} onChange={set('note')} placeholder="allergies, medicines, what scares them" className={inputClass} /></Field>
       <TagPicker value={tags} onChange={setTags} />
       {error && <p className="text-sm text-red-600" role="alert">{error}</p>}
@@ -259,11 +281,11 @@ function CareForm({ pet, care, onDone }) {
     e.preventDefault();
     try {
       onDone((await axios.post(`/api/things/pets/${pet.id}/care`, { name: form.name, every_n: Number(form.every_n), every_unit: form.every_unit, kind: care.kind ?? 'job', last_done: form.last_done || null })).data);
-    } catch (err) { setError(errorMessage(err, "Couldn't add that")); }
+    } catch (err) { setError(errorMessage(err, "That care didn't save. Try again.")); }
   };
   return (
     <form onSubmit={submit} className="space-y-3">
-      <Field label="What *"><input required autoFocus={!care.name} value={form.name} onChange={set('name')} placeholder="Ear drops, a bath, the groomer" className={inputClass} /></Field>
+      <Field label="Care *"><input required autoFocus={!care.name} value={form.name} onChange={set('name')} placeholder="Ear drops, a bath, the groomer" className={inputClass} /></Field>
       <div className="flex flex-wrap items-center gap-2 text-sm text-gray-700 dark:text-life-100">
         Every
         <input type="number" required min="1" step="1" value={form.every_n} onChange={set('every_n')} aria-label="How many" className={`${inputClass} !w-20`} />
@@ -271,7 +293,7 @@ function CareForm({ pet, care, onDone }) {
           {[['day', 'days'], ['week', 'weeks'], ['month', 'months'], ['year', 'years']].map(([u, many]) => <option key={u} value={u}>{many}</option>)}
         </select>
       </div>
-      <Field label="Last done (left empty: it's due now)"><input type="date" value={form.last_done} onChange={set('last_done')} max={toDateInput(new Date())} className={inputClass} /></Field>
+      <Field label="Last done (if empty, it's due now)"><input type="date" value={form.last_done} onChange={set('last_done')} max={toDateInput(new Date())} className={inputClass} /></Field>
       {error && <p className="text-sm text-red-600" role="alert">{error}</p>}
       <div className="flex justify-end"><button type="submit" className={buttonClass}>Add it</button></div>
     </form>

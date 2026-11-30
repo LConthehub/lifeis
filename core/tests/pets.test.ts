@@ -53,7 +53,7 @@ it('care suits the kind of pet, becomes upkeep that is theirs, and says which is
   await mine.addCare(rex.id, { name: 'Vaccinations', every_n: 1, every_unit: 'year', last_done: '2045-04-01' });
   const withCare = await mine.addCare(rex.id, { name: 'Flea and tick treatment', every_n: 1, every_unit: 'month', last_done: '2046-01-20' });
   expect(withCare.care.map((j) => [j.name, j.due.state, j.pet?.name])).toEqual([['Rex: Flea and tick treatment', 'overdue', 'Rex'], ['Rex: Vaccinations', 'later', 'Rex']]);
-  expect([withCare.care_due, withCare.next]).toEqual([1, { id: withCare.care[0]!.id, name: 'Flea and tick treatment', state: 'overdue', days_left: -13 }]);
+  expect([withCare.care_due, withCare.next]).toEqual([1, { id: withCare.care[0]!.id, name: 'Flea and tick treatment', kind: 'job', state: 'overdue', days_left: -13, next_day: '2046-02-20' }]);
   expect((await mine.careOffered(rex.id)).map((c) => c.name)).not.toContain('Vaccinations'); // not offered twice
   expect((await mine.list()).map((p) => [p.name, p.care_due])).toEqual([['Rex', 1], ['Tom', 0]]);
 
