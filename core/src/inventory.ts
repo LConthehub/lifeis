@@ -334,9 +334,13 @@ export function inventory(db: Db, owner: number, clock: Clock = () => new Date()
     const rows = await q.all<KindRow & { items: number }>(
       `SELECT k.id, k.name, k.icon, k.unit, k.activity, k.guard, (SELECT COUNT(*) FROM items i WHERE i.kind_id = k.id AND i.gone_on IS NULL) AS items
        FROM kinds k WHERE k.owner_id = ? ORDER BY k.name COLLATE NOCASE`, [owner]);
-    const out: Kind[] = [];
-    for (const row of rows) out.push({ ...row, group: groupOfKind(row.name), fields: await fieldsOf(q, row.id) });
-    return out;
+    // The fields of every kind in one query, not one query for each kind.
+    const fields = new Map<number, Field[]>();
+    for (const f of await q.all<FieldRow>(
+      `SELECT f.id, f.kind_id, f.name, f.type, f.unit, f.choices, f.sort_order FROM kind_fields f JOIN kinds k ON k.id = f.kind_id WHERE k.owner_id = ? ORDER BY f.sort_order, f.id`, [owner])) {
+      fields.set(f.kind_id, [...(fields.get(f.kind_id) ?? []), asField(f)]);
+    }
+    return rows.map((row) => ({ ...row, group: groupOfKind(row.name), fields: fields.get(row.id) ?? [] }));
   }
 
   /** A field as it will be stored, checked. */

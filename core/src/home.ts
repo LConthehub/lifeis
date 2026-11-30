@@ -9,7 +9,7 @@ import { upkeep, type DueState } from './upkeep.ts';
 import { calendar, type Entry } from './calendar.ts';
 import { planList, PLAN_SOON_DAYS, type PlanLine } from './planList.ts';
 import type { Fetcher } from './connections.ts';
-import type { Db } from './db.ts';
+import { remembered, type Db, type Queries } from './db.ts';
 import { homeServices, type ServiceView } from './homeServices.ts';
 import { holidays, type HolidayCard } from './holidays.ts';
 import { reachOf, within } from './household.ts';
@@ -108,8 +108,8 @@ const bigUpkeep = (j: { kind: string; every: { n: number; unit: string } | null 
 const SETTING = 'home_hidden_cards';
 
 export function home(db: Db, owner: number, clock: Clock = () => new Date(), fetcher?: Fetcher) {
-  async function hidden(): Promise<CardKey[]> {
-    const row = await db.get<{ value: string | null }>('SELECT value FROM user_settings WHERE user_id = ? AND key = ?', [owner, SETTING]);
+  async function hidden(q: Queries): Promise<CardKey[]> {
+    const row = await q.get<{ value: string | null }>('SELECT value FROM user_settings WHERE user_id = ? AND key = ?', [owner, SETTING]);
     try {
       const list: unknown = row?.value ? JSON.parse(row.value) : [];
       if (!Array.isArray(list)) return [];
@@ -123,26 +123,28 @@ export function home(db: Db, owner: number, clock: Clock = () => new Date(), fet
 
   return {
     async summary(): Promise<HomeSummary> {
+      // Everything is read through one memory for this page: the same question asked twice (who is in reach, a setting, the things) is asked once.
+      const q = remembered(db);
       const day = todayOf(clock);
       dayNumber(day);
-      const profile = await life(db, owner, clock).getProfile();
+      const profile = await life(q, owner, clock).getProfile();
       const sections = profile.sections;
-      const out = await hidden();
-      const skies = weather(db, owner, clock, fetcher);
+      const out = await hidden(q);
+      const skies = weather(q, owner, clock, fetcher);
       const place = await skies.place();
-      const hasMail = (await db.get<{ n: number }>('SELECT COUNT(*) AS n FROM mail_accounts WHERE owner_id = ?', [owner]))!.n > 0 && !await isPaused(db, owner, 'mail');
-      const any = async (sql: string) => Boolean(await db.get(sql, [owner]));
-      const hasServices = (await homeServices(db, owner, clock).pinned()).length > 0;
+      const hasMail = (await q.get<{ n: number }>('SELECT COUNT(*) AS n FROM mail_accounts WHERE owner_id = ?', [owner]))!.n > 0 && !await isPaused(q, owner, 'mail');
+      const any = async (sql: string) => Boolean(await q.get(sql, [owner]));
+      const hasServices = (await homeServices(q, owner, clock).pinned()).length > 0;
       // The kitchen and the calendar are the household's (household.ts).
-      const reach = await reachOf(db, owner);
+      const reach = await reachOf(q, owner);
       const hasCoupons = await any(`SELECT 1 AS n FROM coupons WHERE (owner_id = ? OR ${within('owner_id', reach)}) AND used_on IS NULL LIMIT 1`);
       // Routines for this person (or for everyone); a household member's show on the chore chart instead.
-      const hasRoutines = Boolean(await db.get('SELECT 1 AS n FROM routines WHERE for_member IS NULL AND (for_user = ? OR for_user IS NULL) AND (owner_id = ? OR for_user = ? OR for_user IS NULL) LIMIT 1', [owner, owner, owner]));
+      const hasRoutines = Boolean(await q.get('SELECT 1 AS n FROM routines WHERE for_member IS NULL AND (for_user = ? OR for_user IS NULL) AND (owner_id = ? OR for_user = ? OR for_user IS NULL) LIMIT 1', [owner, owner, owner]));
       const offered = CARDS.filter((card) => (card.key === 'weather' ? place !== null : card.key === 'mail' ? hasMail : card.key === 'routines' ? hasRoutines : card.key === 'garden' ? Boolean(profile.areas?.includes('gardening'))
         : (card.section === null || sections.includes(card.section)) && (card.key !== 'coupons' || hasCoupons) && (card.key !== 'services' || hasServices)));
       const cards = offered.map((card) => card.key).filter((key) => !out.includes(key));
       const shows = (key: CardKey) => cards.includes(key);
-      const asked = await problemCard(db, owner);
+      const asked = await problemCard(q, owner);
 
       const summary: HomeSummary = {
         day, cards, first: cards.find((key) => key === asked) ?? null,
@@ -154,11 +156,11 @@ export function home(db: Db, owner: number, clock: Clock = () => new Date(), fet
       };
       // Only what will be shown is read, so a section put out of sight costs nothing.
       if (shows('days')) {
-        const entries = await calendar(db, owner, clock).between(day, 3);
+        const entries = await calendar(q, owner, clock).between(day, 3);
         summary.days = [0, 1, 2].map((n) => addDays(day, n)).map((d) => ({ day: d, entries: entries.filter((e) => e.day === d) }));
       }
       if (shows('kitchen') || shows('pantry')) {
-        const k = kitchen(db, owner, clock);
+        const k = kitchen(q, owner, clock);
         if (shows('kitchen')) {
           summary.kitchen = {
             meals: await k.listPlan(day, 1),
@@ -182,24 +184,24 @@ export function home(db: Db, owner: number, clock: Clock = () => new Date(), fet
         }
       }
       if (shows('projects')) {
-        summary.projects = (await projects(db, owner, clock).listProjects()).filter((p) => ['active', 'paused', 'planned'].includes(p.status)).slice(0, 8);
+        summary.projects = (await projects(q, owner, clock).listProjects()).filter((p) => ['active', 'paused', 'planned'].includes(p.status)).slice(0, 8);
       }
       if (shows('things')) {
-        const all = await inventory(db, owner, clock).listItems();
+        const all = await inventory(q, owner, clock).listItems();
         summary.things = { total: all.length, low: all.filter((item) => item.low).map(({ id, name, amount, kind }) => ({ id, name, amount, kind })).slice(0, 12) };
       }
-      if (shows('things')) summary.ammo = await inventory(db, owner, clock).ammoLow();
-      if (shows('services')) summary.services = await homeServices(db, owner, clock).pinned();
+      if (shows('things')) summary.ammo = await inventory(q, owner, clock).ammoLow();
+      if (shows('services')) summary.services = await homeServices(q, owner, clock).pinned();
       if (shows('upkeep')) {
-        summary.upkeep = (await upkeep(db, owner, clock).list()).filter((j) => ['overdue', 'due', 'soon'].includes(j.due.state)).slice(0, 8)
+        summary.upkeep = (await upkeep(q, owner, clock).list()).filter((j) => ['overdue', 'due', 'soon'].includes(j.due.state)).slice(0, 8)
           .map((j) => ({ id: j.id, name: j.name, state: j.due.state, days_left: j.due.days_left, reading_left: j.due.reading_left, reading_unit: j.reading_unit,
             who: j.assigned_to && j.assigned_to.id !== owner ? j.assigned_to.name : null }));
       }
       if (shows('collection')) {
-        const titles = await media(db, owner, clock).list();
+        const titles = await media(q, owner, clock).list();
         summary.collection = {
           total: titles.length,
-          wanted: await media(db, owner, clock).wantedCount(),
+          wanted: await media(q, owner, clock).wantedCount(),
           lent: titles.flatMap((t) => t.lent_to.map((to) => ({ id: t.id, title: t.title, to }))).slice(0, 12),
           lately: titles.filter((t) => t.last_on).sort((a, b) => (a.last_on! < b.last_on! ? 1 : -1)).slice(0, 5)
             .map((t) => ({ id: t.id, title: t.title, type: t.type, day: t.last_on! })),
@@ -212,21 +214,21 @@ export function home(db: Db, owner: number, clock: Clock = () => new Date(), fet
         summary.collection.added_count = fresh.length;
       }
       if (shows('coming')) {
-        const lines = (await planList(db, owner, clock).list()).filter((l) => l.band === 'soon').slice(0, 8);
+        const lines = (await planList(q, owner, clock).list()).filter((l) => l.band === 'soon').slice(0, 8);
         const soon = addDays(day, PLAN_SOON_DAYS);
-        const big = (await upkeep(db, owner, clock).list())
+        const big = (await upkeep(q, owner, clock).list())
           .filter((j) => bigUpkeep(j) && j.due.next_day !== null && j.due.next_day <= soon)
           .map((j) => ({ id: j.id, name: j.name, kind: j.kind === 'renewal' ? 'renewal' as const : 'job' as const, day: j.due.next_day!, days_until: j.due.days_left ?? 0 }))
           .sort((a, b) => a.day.localeCompare(b.day) || a.name.localeCompare(b.name)).slice(0, 4);
-        summary.coming = { lines, holidays: await holidays(db, owner, clock).cards(), upkeep: big };
+        summary.coming = { lines, holidays: await holidays(q, owner, clock).cards(), upkeep: big };
       }
       if (shows('coupons')) {
-        const sign = await db.get<{ value: string | null }>("SELECT value FROM user_settings WHERE user_id = ? AND key = 'shopping_currency'", [owner]);
+        const sign = await q.get<{ value: string | null }>("SELECT value FROM user_settings WHERE user_id = ? AND key = 'shopping_currency'", [owner]);
         summary.coupons = {
           currency: sign?.value ?? '$',
-          soon: (await db.all<{ id: number; label: string; store: string | null; cents_off: number | null; percent_off: number | null; expires_on: string }>(
+          soon: (await q.all<{ id: number; label: string; store: string | null; cents_off: number | null; percent_off: number | null; expires_on: string }>(
             `SELECT id, label, store, cents_off, percent_off, expires_on FROM coupons
-             WHERE ${within('owner_id', await reachOf(db, owner))} AND used_on IS NULL AND expires_on >= ? AND expires_on <= ? ORDER BY expires_on, id LIMIT 8`, [day, addDays(day, 7)]))
+             WHERE ${within('owner_id', await reachOf(q, owner))} AND used_on IS NULL AND expires_on >= ? AND expires_on <= ? ORDER BY expires_on, id LIMIT 8`, [day, addDays(day, 7)]))
             .map(({ expires_on, ...c }) => ({ ...c, days_left: dayNumber(expires_on) - dayNumber(day) })),
         };
       }
@@ -235,15 +237,15 @@ export function home(db: Db, owner: number, clock: Clock = () => new Date(), fet
         // 1970-01-01 was a Thursday, so this counts back to Monday.
         const start = addDays(day, -((dayNumber(day) + 3) % 7));
         const end = addDays(start, 6);
-        const count = async (sql: string) => (await db.get<{ n: number; total: number | null }>(sql, [owner, start, end]))!;
+        const count = async (sql: string) => (await q.get<{ n: number; total: number | null }>(sql, [owner, start, end]))!;
         const week: HomeSummary['week'] = { ...summary.week, start, end };
         if (sections.includes('planning')) {
-          const reach = await reachOf(db, owner);
+          const reach = await reachOf(q, owner);
           week.events = (await count(`SELECT COUNT(*) AS n, 0 AS total FROM events WHERE (owner_id = ? OR (just_me = 0 AND ${within('owner_id', reach)})) AND yearly = 0 AND COALESCE(end_day, day) >= ? AND day <= ?`)).n
-            + (await calendar(db, owner, clock).yearly(start, 7)).length;
+            + (await calendar(q, owner, clock).yearly(start, 7)).length;
         }
         if (sections.includes('eating')) {
-          const meals = await count(`SELECT COUNT(*) AS n, COUNT(cooked_on) AS total FROM meal_plan WHERE (owner_id = ? OR ${within('owner_id', await reachOf(db, owner))}) AND day >= ? AND day <= ?`);
+          const meals = await count(`SELECT COUNT(*) AS n, COUNT(cooked_on) AS total FROM meal_plan WHERE (owner_id = ? OR ${within('owner_id', await reachOf(q, owner))}) AND day >= ? AND day <= ?`);
           [week.meals_planned, week.meals_cooked] = [meals.n, meals.total ?? 0];
         }
         if (sections.includes('making')) {

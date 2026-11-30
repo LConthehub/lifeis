@@ -13,7 +13,7 @@
  * A job is its owner's. Given to someone else in the household (assigned_to), it shows in their upkeep too,
  * and they can do it; its tools and supplies are still the owner's things.
  */
-import { atomic, type Db, type Queries, type Value } from './db.ts';
+import { allIn, atomic, type Db, type Queries, type Value } from './db.ts';
 import { noteHistory, placePath } from './history.ts';
 import { inventory } from './inventory.ts';
 import { kitchen } from './kitchen.ts';
@@ -430,40 +430,76 @@ export function upkeep(db: Db, viewer: number, clock: Clock = () => new Date()) 
   }
 
   async function whole(q: Queries, row: JobRow): Promise<Job> {
-    const owner = row.owner_id;
-    const things = new Map((await inventory(db, owner, clock).listItems()).map((t) => [t.id, t]));
-    const item = row.item_id !== null ? things.get(row.item_id) : undefined;
-    const tools = (await q.all<{ item_id: number }>('SELECT item_id FROM upkeep_tools WHERE job_id = ? ORDER BY sort_order', [row.id]))
-      .map((t) => things.get(t.item_id)).filter((t) => t !== undefined)
-      .map((t) => ({ id: t.id, name: t.name, icon: t.icon, place: t.place }));
-    const supplies = (await q.all<{ id: number; item_id: number; quantity: number | null; unit: string | null }>(
-      'SELECT id, item_id, quantity, unit FROM upkeep_supplies WHERE job_id = ? ORDER BY sort_order, id', [row.id]))
-      .filter((s) => things.has(s.item_id))
-      .map((s) => {
-        const t = things.get(s.item_id)!;
-        return { id: s.id, item_id: s.item_id, name: t.name, quantity: s.quantity, unit: s.unit, amount: s.quantity !== null ? units.amount(s.quantity, s.unit) : 'some', have: t.amount, low: t.low, place: t.place };
-      });
-    const last = (await q.get<{ day: string; reading: number | null }>('SELECT day, reading FROM upkeep_done WHERE job_id = ? ORDER BY day DESC, id DESC LIMIT 1', [row.id])) ?? null;
-    // The reading it was last done at, if that time had none: the last one that did.
-    const lastReading = last && last.reading === null
-      ? ((await q.get<{ reading: number }>('SELECT reading FROM upkeep_done WHERE job_id = ? AND reading IS NOT NULL ORDER BY day DESC, id DESC LIMIT 1', [row.id]))?.reading ?? null)
-      : (last?.reading ?? null);
-    return {
-      id: row.id, name: row.name, kind: row.kind, amount_cents: row.amount_cents, points: row.points, autopay: row.autopay === 1,
-      landlord: row.landlord === 1, asked_on: row.asked_on, fixed_on: row.fixed_on,
-      asked_days: row.landlord === 1 && row.asked_on && !row.fixed_on ? Math.max(0, dayNumber(today()) - dayNumber(row.asked_on)) : null,
-      pet: row.pet_id !== null ? { id: row.pet_id, name: row.pet_name ?? '' } : null,
-      member: row.assigned_member !== null ? { id: row.assigned_member, name: row.member_name ?? '' } : null,
-      activity: row.activity, mine: owner === viewer, owner: row.owner,
-      item: item ? { id: item.id, name: item.name, place: item.place } : null,
-      every: row.every_n && row.every_unit ? { n: row.every_n, unit: row.every_unit } : null,
-      every_reading: row.every_reading, reading_unit: row.reading_unit, first_due: row.first_due,
-      assigned_to: row.assigned_to !== null ? { id: row.assigned_to, name: row.assigned_name ?? '' } : null,
-      steps: row.steps, note: row.note, tools, supplies,
-      due: dueOf(row, last ? { day: last.day, reading: lastReading } : null, await latestReading(q, row), today()),
-      last_done: last,
-      tag_list: [],
-    };
+    return (await wholeMany(q, [row]))[0]!;
+  }
+
+  /**
+   * Jobs with everything on them. What a job needs (the things, the tools, the supplies, when it was last done, the
+   * latest reading) is read for all of them together, one query for each, not again for every job: on a phone each
+   * query crosses into native code, and a household with a hundred jobs used to cost a thousand of them.
+   */
+  async function wholeMany(q: Queries, list: JobRow[]): Promise<Job[]> {
+    if (list.length === 0) return [];
+    const ids = list.map((r) => r.id);
+    const thingsOf = new Map<number, Map<number, Awaited<ReturnType<ReturnType<typeof inventory>['listItems']>>[number]>>();
+    for (const owner of new Set(list.map((r) => r.owner_id))) {
+      thingsOf.set(owner, new Map((await inventory(db, owner, clock).listItems()).map((t) => [t.id, t])));
+    }
+    const toolRows = new Map<number, number[]>();
+    for (const t of await allIn<{ job_id: number; item_id: number }>(q, 'SELECT job_id, item_id FROM upkeep_tools WHERE job_id IN ({IN}) ORDER BY job_id, sort_order', ids)) {
+      toolRows.set(t.job_id, [...(toolRows.get(t.job_id) ?? []), t.item_id]);
+    }
+    const supplyRows = new Map<number, { id: number; item_id: number; quantity: number | null; unit: string | null }[]>();
+    for (const s of await allIn<{ job_id: number; id: number; item_id: number; quantity: number | null; unit: string | null }>(
+      q, 'SELECT job_id, id, item_id, quantity, unit FROM upkeep_supplies WHERE job_id IN ({IN}) ORDER BY job_id, sort_order, id', ids)) {
+      supplyRows.set(s.job_id, [...(supplyRows.get(s.job_id) ?? []), s]);
+    }
+    // The newest time each was done; where that time had no reading, the newest one that did.
+    const lastOf = new Map((await allIn<{ job_id: number; day: string; reading: number | null }>(
+      q, `SELECT d.job_id, d.day, d.reading FROM upkeep_done d WHERE d.job_id IN ({IN})
+          AND d.id = (SELECT d2.id FROM upkeep_done d2 WHERE d2.job_id = d.job_id ORDER BY d2.day DESC, d2.id DESC LIMIT 1)`, ids)).map((d) => [d.job_id, d]));
+    const noReading = ids.filter((id) => lastOf.has(id) && lastOf.get(id)!.reading === null);
+    const readingBefore = new Map((await allIn<{ job_id: number; reading: number }>(
+      q, `SELECT d.job_id, d.reading FROM upkeep_done d WHERE d.job_id IN ({IN})
+          AND d.id = (SELECT d2.id FROM upkeep_done d2 WHERE d2.job_id = d.job_id AND d2.reading IS NOT NULL ORDER BY d2.day DESC, d2.id DESC LIMIT 1)`, noReading)).map((d) => [d.job_id, d.reading]));
+    // The latest reading: of the thing a job is about, or of the job itself.
+    const ofThing = new Map((await allIn<{ item_id: number; v: number | null }>(
+      q, 'SELECT item_id, MAX(value) AS v FROM readings WHERE item_id IN ({IN}) GROUP BY item_id', [...new Set(list.flatMap((r) => (r.item_id !== null ? [r.item_id] : [])))])).map((r) => [r.item_id, r.v]));
+    const ofJob = new Map((await allIn<{ job_id: number; v: number | null }>(
+      q, 'SELECT job_id, MAX(value) AS v FROM readings WHERE job_id IN ({IN}) GROUP BY job_id', list.filter((r) => r.item_id === null).map((r) => r.id))).map((r) => [r.job_id, r.v]));
+
+    return list.map((row): Job => {
+      const owner = row.owner_id;
+      const things = thingsOf.get(owner)!;
+      const item = row.item_id !== null ? things.get(row.item_id) : undefined;
+      const tools = (toolRows.get(row.id) ?? []).map((id) => things.get(id)).filter((t) => t !== undefined)
+        .map((t) => ({ id: t.id, name: t.name, icon: t.icon, place: t.place }));
+      const supplies = (supplyRows.get(row.id) ?? []).filter((s) => things.has(s.item_id))
+        .map((s) => {
+          const t = things.get(s.item_id)!;
+          return { id: s.id, item_id: s.item_id, name: t.name, quantity: s.quantity, unit: s.unit, amount: s.quantity !== null ? units.amount(s.quantity, s.unit) : 'some', have: t.amount, low: t.low, place: t.place };
+        });
+      const done = lastOf.get(row.id);
+      const last = done ? { day: done.day, reading: done.reading } : null;
+      const lastReading = last && last.reading === null ? (readingBefore.get(row.id) ?? null) : (last?.reading ?? null);
+      const latest = (row.item_id !== null ? ofThing.get(row.item_id) : ofJob.get(row.id)) ?? null;
+      return {
+        id: row.id, name: row.name, kind: row.kind, amount_cents: row.amount_cents, points: row.points, autopay: row.autopay === 1,
+        landlord: row.landlord === 1, asked_on: row.asked_on, fixed_on: row.fixed_on,
+        asked_days: row.landlord === 1 && row.asked_on && !row.fixed_on ? Math.max(0, dayNumber(today()) - dayNumber(row.asked_on)) : null,
+        pet: row.pet_id !== null ? { id: row.pet_id, name: row.pet_name ?? '' } : null,
+        member: row.assigned_member !== null ? { id: row.assigned_member, name: row.member_name ?? '' } : null,
+        activity: row.activity, mine: owner === viewer, owner: row.owner,
+        item: item ? { id: item.id, name: item.name, place: item.place } : null,
+        every: row.every_n && row.every_unit ? { n: row.every_n, unit: row.every_unit } : null,
+        every_reading: row.every_reading, reading_unit: row.reading_unit, first_due: row.first_due,
+        assigned_to: row.assigned_to !== null ? { id: row.assigned_to, name: row.assigned_name ?? '' } : null,
+        steps: row.steps, note: row.note, tools, supplies,
+        due: dueOf(row, last ? { day: last.day, reading: lastReading } : null, latest, today()),
+        last_done: last,
+        tag_list: [],
+      };
+    });
   }
 
   async function doneList(q: Queries, jobId: number): Promise<DoneRecord[]> {
@@ -546,8 +582,7 @@ export function upkeep(db: Db, viewer: number, clock: Clock = () => new Date()) 
   }
 
   async function listJobs(find: { tag?: number | null } = {}): Promise<Job[]> {
-    const every: Job[] = [];
-    for (const row of await rows(db)) every.push(await whole(db, row));
+    const every = await wholeMany(db, await rows(db));
     const all = await attachTags(db, viewer, 'job', await onlyTagged(db, viewer, 'job', every, find.tag));
     return all.sort((a, b) => ORDER.indexOf(a.due.state) - ORDER.indexOf(b.due.state)
       || (a.due.days_left ?? Infinity) - (b.due.days_left ?? Infinity) || a.name.localeCompare(b.name));
