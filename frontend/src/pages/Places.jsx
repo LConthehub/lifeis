@@ -3,7 +3,7 @@ import { Link, Navigate, useNavigate, useParams } from 'react-router-dom';
 import Icon from '../components/Icon';
 import axios from 'axios';
 import Scanner from '../components/Scanner';
-import { buttonClass, quietButtonClass, cardClass, errorMessage } from '../components/ui';
+import { HowThisWorks, buttonClass, quietButtonClass, cardClass, errorMessage } from '../components/ui';
 import { serverOrigin } from '../where';
 import { PrintInk, PrintStyleChoice } from '../print/PrintFrame';
 import { searchNow } from '../browserDemo.js';
@@ -107,9 +107,9 @@ export function ScanSticker() {
       if (data.kind === 'place') navigate(`/things/places/${data.place.id}`);
       else if (data.kind === 'thing') navigate(`/things/${data.item.id}`);
       else if (data.kind === 'copies') navigate(`/media/${data.copies[0].media_id}`);
-      else if (data.kind === 'new-sticker') setProblem("This sticker isn't on anything yet. Open the place the thing is kept, choose Fill this place, and scan it there.");
+      else if (data.kind === 'new-sticker') setProblem("This sticker isn't on anything yet. Open its place, choose Fill this place, and scan it there.");
       else setProblem(stickerCode(read) ? "That sticker isn't for one of your places." : "That isn't on anything you have yet. To add it, open its place and choose Fill this place.");
-    } catch (err) { setProblem(errorMessage(err, "Couldn't look that up")); }
+    } catch (err) { setProblem(errorMessage(err, "That scan didn't work. Try again.")); }
   }, [navigate]);
   if (problem) {
     return (
@@ -160,10 +160,16 @@ export function StickersPage() {
           <button type="button" disabled={printing.length === 0} onClick={() => window.print()} className={buttonClass}>Print {printing.length || ''}</button>
         </div>
         <PrintStyleChoice />
-        <p className="text-sm text-gray-600 dark:text-life-100">
-          Print these on sticker paper (or plain paper and tape), and put each on its shelf, box or bin. Point a phone's camera at one to see what's inside.
-          Only someone signed in to your Life Is can see anything: to anyone else the sticker is just an address that asks them to sign in.
-        </p>
+        <div className="text-sm text-gray-600 dark:text-life-100">
+          <p>Print these, then scan one to see what's inside.</p>
+          <p>Only you can see inside, once you're signed in.</p>
+          <HowThisWorks>
+            <p>Print on sticker paper, or on plain paper and tape. Put each on its shelf, box or bin.</p>
+            <p>Point a phone's camera at one to open its place.</p>
+            <p>To anyone not signed in, a sticker is just an address that asks them to sign in. Someone else who signs in can't open yours either.</p>
+            <p>The codes are drawn on this device. Nothing about your places goes to a code-making site.</p>
+          </HowThisWorks>
+        </div>
         {stickers.length === 0 ? <div className={`${cardClass} text-center text-sm text-gray-500 dark:text-life-200`}>No places yet. Add a room, a shelf or a bin first.</div> : (
           <div className={`${cardClass} space-y-1`}>
             <div className="mb-1 flex gap-3 text-xs">

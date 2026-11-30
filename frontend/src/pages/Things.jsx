@@ -2,7 +2,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import Icon, { Dots } from '../components/Icon';
 import axios from 'axios';
-import Modal, { Field, inputClass, buttonClass, quietButtonClass, cardClass, errorMessage } from '../components/ui';
+import Modal, { Field, HowThisWorks, inputClass, buttonClass, quietButtonClass, cardClass, errorMessage } from '../components/ui';
 import { ScanSticker } from './Places';
 import PlacePicker from '../components/PlacePicker';
 import { kindChoices } from '../projectKinds';
@@ -569,8 +569,15 @@ export function PlacesPage() {
         <Link to="/things/packing" className={quietButtonClass}><Icon of="thing" /> Packing</Link>
         <button type="button" onClick={() => setEditing({})} className={buttonClass}>+ New place</button>
       </div>
+      <div>
+        <HowThisWorks>
+          <p>A place can be a room, a shelf in it, or a bin on the shelf. Go as far down as helps you find things.</p>
+          <p>Put things and collection items in a place, and its page lists them.</p>
+          <p>Print a sticker for a place and scan it to see what's inside. Only you can open your stickers, once you're signed in.</p>
+        </HowThisWorks>
+      </div>
       {places.length === 0 ? (
-        <div className={`${cardClass} text-center text-sm text-gray-500 dark:text-life-200`}>No places yet. Add a room, then the shelves and bins inside it, as far down as helps you find things.</div>
+        <div className={`${cardClass} text-center text-sm text-gray-500 dark:text-life-200`}>No places yet. Add a room first, then the shelves and bins inside it.</div>
       ) : (
         <section className={cardClass}>
           <ul className="divide-y divide-life-50 dark:divide-life-700">
@@ -605,22 +612,22 @@ function PlaceForm({ place, places, onDone }) {
   const submit = async (e) => {
     e.preventDefault();
     const body = { name: form.name, parent_id: form.parent_id === '' ? null : Number(form.parent_id), note: form.note || null };
-    try { onDone((place.id ? await axios.put(`/api/things/places/${place.id}`, body) : await axios.post('/api/things/places', body)).data); } catch (err) { setError(errorMessage(err, "Couldn't save")); }
+    try { onDone((place.id ? await axios.put(`/api/things/places/${place.id}`, body) : await axios.post('/api/things/places', body)).data); } catch (err) { setError(errorMessage(err, "That didn't save. Try again.")); }
   };
   const remove = async () => {
     if (!window.confirm(`Remove ${place.name}? What's in it stays yours, with no place.`)) return;
-    try { onDone((await axios.delete(`/api/things/places/${place.id}`)).data); } catch (err) { setError(errorMessage(err, "Couldn't remove it")); }
+    try { onDone((await axios.delete(`/api/things/places/${place.id}`)).data); } catch (err) { setError(errorMessage(err, "It wasn't removed. Try again.")); }
   };
   return (
     <form onSubmit={submit} className="space-y-3">
-      <Field label="What it's called *"><input required autoFocus value={form.name} onChange={set('name')} placeholder="e.g. Sewing room, Shelf 2, Bin A" className={inputClass} /></Field>
+      <Field label="Name *"><input required autoFocus value={form.name} onChange={set('name')} placeholder="Sewing room, Shelf 2, Bin A" className={inputClass} /></Field>
       <Field label="Inside">
         <select value={form.parent_id} onChange={set('parent_id')} className={inputClass}>
-          <option value="">Nothing: it's a room or a place of its own</option>
+          <option value="">Nothing: a room or place of its own</option>
           {allowed.map((p) => <option key={p.id} value={p.id}>{p.path}</option>)}
         </select>
       </Field>
-      <Field label="A note"><input value={form.note} onChange={set('note')} placeholder="clear lid, top shelf…" className={inputClass} /></Field>
+      <Field label="Note"><input value={form.note} onChange={set('note')} placeholder="clear lid, top shelf…" className={inputClass} /></Field>
       {error && <p className="text-sm text-red-600">{error}</p>}
       <div className="flex items-center justify-between">
         {place.id ? <button type="button" onClick={remove} className="text-sm text-red-600 hover:underline">Remove</button> : <span />}
