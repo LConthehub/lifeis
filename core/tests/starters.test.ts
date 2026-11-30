@@ -66,3 +66,12 @@ it('no page reaches into core: what a page needs from core comes through the API
   walk(pages);
   expect(reaching).toEqual([]);
 });
+
+// The pages keep a fallback list of the kinds of project, for when asking the server fails. It must be the same names as core's.
+it("the pages' fallback kinds of project (with a hint each) are the same names as PROJECT_KINDS", () => {
+  const source = readFileSync(path.resolve(import.meta.dirname, '..', '..', 'frontend', 'src', 'projectKinds.js'), 'utf8');
+  const hinted = [...source.matchAll(/^\s*\{ name: '([^']+)', match:/gm)].map((m) => m[1]!);
+  expect([...hinted].sort()).toEqual([...PROJECT_KINDS].sort());
+  // "Cooking and baking" is tried before "Kitchen", where their words overlap.
+  expect(hinted.indexOf('Cooking and baking')).toBeLessThan(hinted.indexOf('Kitchen'));
+});

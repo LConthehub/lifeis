@@ -5,7 +5,7 @@ import axios from 'axios';
 import Modal, { Field, HowThisWorks, inputClass, buttonClass, quietButtonClass, cardClass, errorMessage } from '../components/ui';
 import { ScanSticker } from './Places';
 import PlacePicker from '../components/PlacePicker';
-import { kindChoices } from '../projectKinds';
+import { kindChoices, useProjectKinds } from '../projectKinds';
 import { KindPicker } from '../components/ListPicker';
 import { AnswerText, SafeForFields, readSafeQuestion, safeToSend, startSafe, useInMessage } from '../components/SafeFor';
 import { money } from '../components/Records';
@@ -521,6 +521,7 @@ export function KindsPage() {
 }
 
 function KindForm({ kind, onDone, onKinds }) {
+  const offered = useProjectKinds();
   const [form, setForm] = useState({ name: kind.name || '', icon: kind.icon || '', unit: kind.unit || '', activity: kind.activity || '', safe_for: Boolean(kind.safe_for) });
   const [error, setError] = useState('');
   const [mine, setMine] = useState([]);        // the activities already in use
@@ -558,7 +559,7 @@ function KindForm({ kind, onDone, onKinds }) {
         <Field label="Usually counted in"><input value={form.unit} onChange={set('unit')} placeholder="yd, skein, box… or nothing" className={inputClass} /></Field>
       </div>
       <Field label="What its things are usually for"><input list="kind-activities" value={form.activity} onChange={set('activity')} placeholder="Sewing, Woodworking, Home repair… or nothing" className={inputClass} /></Field>
-      <datalist id="kind-activities">{kindChoices(mine).map((a) => <option key={a} value={a} />)}</datalist>
+      <datalist id="kind-activities">{kindChoices(mine, offered).map((a) => <option key={a} value={a} />)}</datalist>
       <p className="text-xs text-gray-500 dark:text-life-300">A new thing of this kind starts out for it, so it shows up as gear on a project of that kind.</p>
       <label className="flex min-h-[44px] cursor-pointer items-start gap-2 text-sm text-gray-800 dark:text-life-50">
         <input type="checkbox" checked={form.safe_for} onChange={(e) => setForm({ ...form, safe_for: e.target.checked })} className="mt-0.5 h-5 w-5 flex-none accent-life-600" />

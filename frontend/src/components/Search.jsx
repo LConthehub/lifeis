@@ -3,6 +3,7 @@ import { createPortal } from 'react-dom';
 import { useNavigate } from 'react-router-dom';
 import axios from 'axios';
 import { useDialogFocus } from './ui';
+import { readSafeQuestion } from './SafeFor';
 
 const KINDS = [['', 'Everything'], ['recipe', 'Recipes'], ['thing', 'Things'], ['place', 'Places'], ['title', 'Collection'], ['list', 'Lists'], ['service', 'Home lab'], ['project', 'Projects'], ['job', 'Upkeep'], ['license', 'Licenses'], ['pet', 'Pets'], ['plan', 'Plans'], ['event', 'Calendar'], ['routine', 'Routines'], ['tag', 'Tags']];
 
@@ -49,6 +50,7 @@ function SearchWindow({ onClose }) {
   const [at, setAt] = useState(0);
   const key = `${kind}:${query.trim()}`;
   const searching = found.key !== key;
+  const safeAsk = readSafeQuestion(query);
 
   useEffect(() => {
     const q = query.trim();
@@ -87,6 +89,12 @@ function SearchWindow({ onClose }) {
         <ul className="max-h-[60vh] overflow-y-auto p-2" aria-label="What was found">
           {!query.trim() ? <li className="py-6 text-center text-sm text-gray-400">Type to search everything you keep here</li>
             : searching && found.results.length === 0 ? <li className="py-6 text-center text-sm text-gray-400">Searching…</li>
+              : found.results.length === 0 && safeAsk ? (
+                <li className="space-y-1 px-3 py-6 text-center text-sm text-gray-700 dark:text-life-100" data-safe-none>
+                  <p>Nothing is marked {safeAsk.answer === 'no' ? 'not ' : ''}{safeAsk.use} safe.</p>
+                  <p className="text-xs text-gray-600 dark:text-life-200">Things marked Not sure aren't shown.</p>
+                </li>
+              )
               : found.results.length === 0 ? <li className="py-6 text-center text-sm text-gray-400">Nothing found</li>
                 : found.results.map((r, i) => (
                   <li key={`${r.kind}-${r.id}`}>
@@ -95,7 +103,7 @@ function SearchWindow({ onClose }) {
                       <span aria-hidden="true">{r.icon}</span>
                       <span className="min-w-0 flex-1">
                         <span className="block truncate text-sm font-medium text-gray-800 dark:text-life-50">{r.title}</span>
-                        {r.detail && <span className="block truncate text-xs text-gray-500 dark:text-life-300">{r.detail}</span>}
+                        {r.detail && <span className={`block text-xs text-gray-500 dark:text-life-300 ${r.safe_for ? 'break-words' : 'truncate'}`}>{r.detail}</span>}
                       </span>
                     </button>
                   </li>

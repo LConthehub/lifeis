@@ -164,7 +164,7 @@ export function StartDialog({ onDone, onClose, fresh = false }) {
         <h3 ref={heading} tabIndex={-1} className="mb-2 text-base font-semibold text-life-800 outline-none dark:text-life-50">Choose everything yourself</h3>
         <p className="mb-3 text-sm text-gray-600 dark:text-life-100">Check everything that applies. Life Is sets itself up to match, and you can change it any time in Settings.</p>
         <LifeAreasPicker saveLabel="Set up Life Is"
-          onSaved={(data) => { axios.post('/api/start/finish', { early: true }).catch(() => {}).finally(() => setTimeout(() => (fresh ? window.location.assign('/') : onDone(data)), data.added.length ? 1400 : 300)); }}
+          onSaved={(data) => { axios.post('/api/start/finish', { early: true }).catch(() => {}).finally(() => setTimeout(() => (fresh ? window.location.assign('/') : onDone(data)), 300)); }}
           onSkip={() => { axios.post('/api/start/skip', {}).catch(() => {}); if (fresh) window.location.reload(); else onDone(); }} />
         <div className="mt-3"><button type="button" onClick={() => setEverything(false)} className={quiet}>Back to the quick start</button></div>
       </Shell>

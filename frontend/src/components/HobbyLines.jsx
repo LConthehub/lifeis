@@ -1,8 +1,8 @@
 import { useState } from 'react';
 
 /**
- * The lines of "things you make and do" (and "house and tech"), as core sends them (core/src/life.ts, `lines`).
- * A line with an `area` is one check box. A line with `choices` (Crafts, Outdoors) only opens and closes the choices
+ * The lines of "things you make and do" (and the Car), as core sends them (core/src/life.ts, `lines`).
+ * A line with an `area` is one check box. A line with `choices` (Arts and crafts, Outdoors) only opens and closes the choices
  * inside it: it is never saved and adds nothing itself. It starts open when something inside it is checked, and
  * unchecking it clears the choices inside, so nothing stays picked while it is out of sight.
  * Used by the guided setup (Start.jsx) and by Settings and "Choose everything myself" (LifeAreas.jsx).

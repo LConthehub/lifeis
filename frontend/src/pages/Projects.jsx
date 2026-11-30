@@ -2,7 +2,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import Icon, { Dots } from '../components/Icon';
 import axios from 'axios';
-import { hintsFor, kindChoices } from '../projectKinds';
+import { hintsFor, kindChoices, useProjectKinds } from '../projectKinds';
 import Budget from '../components/Budget';
 import Picture from '../components/Picture';
 import ProjectPictures, { pictureAddress } from '../components/ProjectPictures';
@@ -85,6 +85,7 @@ export default function Projects() {
 }
 
 function ProjectForm({ project, activities, onDone }) {
+  const offered = useProjectKinds();
   const [form, setForm] = useState({ name: project.name || '', activity: project.activity || '', status: project.status || 'idea', due_on: project.due_on || '', notes: project.notes || '' });
   const [tags, setTags] = useState(project.tag_list || []);
   const [error, setError] = useState('');
@@ -104,7 +105,7 @@ function ProjectForm({ project, activities, onDone }) {
           <select value={form.status} onChange={set('status')} className={inputClass}>{STATUSES.map(([id, label]) => <option key={id} value={id}>{label}</option>)}</select>
         </Field>
       </div>
-      <datalist id="project-activities">{kindChoices(activities).map((a) => <option key={a} value={a} />)}</datalist>
+      <datalist id="project-activities">{kindChoices(activities, offered).map((a) => <option key={a} value={a} />)}</datalist>
       <Field label="Wanted by"><input type="date" value={form.due_on} onChange={set('due_on')} className={inputClass} /></Field>
       <Field label="Notes"><textarea rows={4} value={form.notes} onChange={set('notes')} placeholder={hintsFor(form.activity).notes} className={inputClass} /></Field>
       <TagPicker value={tags} onChange={setTags} />

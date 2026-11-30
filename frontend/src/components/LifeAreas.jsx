@@ -4,11 +4,12 @@ import Modal, { buttonClass, quietButtonClass, errorMessage } from './ui';
 import { StartDialog } from './Start';
 import HobbyLines from './HobbyLines';
 
-// The first group is plain check boxes. The other two come from core as lines (HobbyLines), some of which open.
-const GROUPS = [['home', 'Around the home'], ['doing', 'Things you make and do'], ['tech', 'House and tech']];
+// The first group is plain check boxes. The others come from core as lines (HobbyLines), some of which open. Their headings come from core too (`group_titles`).
+const GROUPS = ['home', 'doing', 'car', 'tech'];
+const TITLES = { home: 'Around the home', doing: 'Things you make and do', car: 'Car', tech: 'House and tech' };
 const row = (on) => `flex min-h-[44px] cursor-pointer items-start gap-2 rounded-lg border px-3 py-2 text-sm ${on ? 'border-life-300 bg-life-50 dark:border-life-500 dark:bg-life-700' : 'border-gray-200 dark:border-life-700'}`;
 
-/** What Life Is looks after, as tick boxes. Saving shows the sections that fit and adds ready-made kinds of things. */
+/** What Life Is looks after, as tick boxes. Saving shows the sections and kinds that fit. It makes and deletes nothing. */
 export function LifeAreasPicker({ onSaved, onSkip, saveLabel = 'Save' }) {
   const [profile, setProfile] = useState(null);
   const [chosen, setChosen] = useState([]);
@@ -23,7 +24,7 @@ export function LifeAreasPicker({ onSaved, onSkip, saveLabel = 'Save' }) {
     setMessage(null);
     try {
       const { data } = await axios.put('/api/life', { areas });
-      setMessage({ ok: data.added.length ? `Added to your kinds of things: ${data.added.join(', ')}.` : 'Saved.' });
+      setMessage({ ok: 'Saved.' });
       onSaved?.(data);
     } catch (err) {
       setMessage({ error: errorMessage(err, "Couldn't save") });
@@ -36,7 +37,7 @@ export function LifeAreasPicker({ onSaved, onSkip, saveLabel = 'Save' }) {
   const lines = profile.lines ?? profile.options.map((o) => ({ ...o, area: o.key }));
   return (
     <div className="space-y-3">
-      {GROUPS.filter(([group]) => group === 'home' || lines.some((l) => l.group === group)).map(([group, title]) => (
+      {GROUPS.filter((group) => group === 'home' || lines.some((l) => l.group === group)).map((group) => [group, profile.group_titles?.[group] ?? TITLES[group]]).map(([group, title]) => (
         <fieldset key={group} className="space-y-2">
           <legend className="text-xs font-semibold uppercase tracking-wide text-life-600 dark:text-life-300">{title}</legend>
           {group === 'home' ? (
@@ -57,8 +58,7 @@ export function LifeAreasPicker({ onSaved, onSkip, saveLabel = 'Save' }) {
         </fieldset>
       ))}
       <p className="text-xs text-gray-500 dark:text-life-300">
-        Some choices add ready-made kinds of things, which you can change or remove.
-        Unchecking never deletes anything.
+        Choices show those parts and kinds. Unchecking never deletes anything.
       </p>
       {message && <p className={`rounded-lg px-3 py-2 text-sm ${message.ok ? 'bg-life-50 text-life-800 dark:bg-life-700 dark:text-life-50' : 'bg-red-50 text-red-700'}`}>{message.ok || message.error}</p>}
       <div className="flex justify-end gap-2">
@@ -86,7 +86,7 @@ export function LifeFirstRun({ open, onDone }) {
   return (
     <Modal title="What does life need looking after?" onClose={onDone}>
       <p className="mb-3 text-sm text-gray-600 dark:text-life-100">Check everything that applies. Life Is sets itself up to match, and you can change it any time in Settings.</p>
-      <LifeAreasPicker saveLabel="Set up Life Is" onSaved={(data) => setTimeout(() => onDone(data), data.added.length ? 1400 : 300)} onSkip={() => onDone()} />
+      <LifeAreasPicker saveLabel="Set up Life Is" onSaved={(data) => setTimeout(() => onDone(data), 300)} onSkip={() => onDone()} />
     </Modal>
   );
 }
