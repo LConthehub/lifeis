@@ -54,8 +54,15 @@ Only when you check **It may add things** and also check the section it belongs 
 - A calendar event (Calendar).
 - A reminder (Calendar).
 - A title on a list (Lists).
+- More of something in the pantry, with an amount if it knows one (Kitchen). Something already there gets more, and a new one is made. It sets no use-by day and no place.
 
-Each thing it adds is marked "Added by" and the connection's name. It **never** changes or deletes anything.
+Each grocery line, event, reminder and title it adds is marked "Added by" and the connection's name. The pantry has no place for that mark, so a pantry add shows only in the log.
+
+## What it can change
+
+It changes nothing unless you check the separate box **It may change pantry amounts**, and also check Kitchen. Then it can set how much of one thing in the pantry there is, or mark it used up. Used up means the amount goes to 0 and the item stays in your pantry. It cannot make a new item this way, and it changes nothing else. Checking **It may add things** does not turn this on.
+
+It **never** deletes anything. It has no way to remove a pantry item, or anything else.
 
 ## What it never reaches
 
@@ -63,11 +70,11 @@ Whatever you check, it never reaches guns and ammunition, measures, gifts, passw
 
 ## The log, and undo
 
-Under **Use Life Is from your AI app** in Settings, the log lists what each connection read and added, with the date. It shows the newest 100 lines and keeps them for 90 days. Next to something it added, **Undo** takes it out again, if it is still there.
+Under **Use Life Is from your AI app** in Settings, the log lists what each connection read, added and changed, with the date. It shows the newest 100 lines and keeps them for 90 days. Next to a grocery line, event, reminder or title it added, **Undo** takes it out again, if it is still there. Pantry adds and pantry changes have no Undo. Fix the amount in the pantry by hand.
 
 ## Change it or cut it off
 
-- **Change a connection:** rename it, or check and uncheck sections and the box for adding things. It takes effect at once.
+- **Change a connection:** rename it, or check and uncheck sections and the boxes for adding things and changing pantry amounts. It takes effect at once.
 - **Cut it off:** it stops working at once. The log keeps its name, so you can still see what it did.
 - **The household switch:** when the person in charge turns it off, every connection ends at once. Nobody's AI app can reach Life Is until it is turned on and people connect again.
 - **Not used for 90 days:** a connection ends by itself. Each connection shows the day it will end if it is not used again.
