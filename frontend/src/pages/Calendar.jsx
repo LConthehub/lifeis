@@ -122,6 +122,9 @@ function EventForm({ event, onDone }) {
   const [form, setForm] = useState({ title: event.title || '', day: event.day, end_day: event.end_day || '', time: event.time || '', note: event.note || '', yearly: Boolean(event.yearly), travel: event.travel_minutes ? String(event.travel_minutes) : '', justMe: Boolean(event.just_me) });
   const [tags, setTags] = useState(event.tag_list || []);
   const [error, setError] = useState('');
+  // Remove asks first, names the date, and can't be pressed twice. There is no Undo: what it was tied to (its tags, a holiday made from it) cannot be put back exactly.
+  const [asking, setAsking] = useState(false);
+  const [removing, setRemoving] = useState(false);
   const set = (k) => (e) => setForm({ ...form, [k]: e.target.value });
   const submit = async (e) => {
     e.preventDefault();
@@ -132,7 +135,12 @@ function EventForm({ event, onDone }) {
       onDone();
     } catch (err) { setError(errorMessage(err, "Couldn't save")); }
   };
-  const remove = async () => { await axios.delete(`/api/calendar/events/${event.id}`).catch(() => {}); onDone(); };
+  const remove = async () => {
+    if (removing) return;
+    setRemoving(true); setError('');
+    try { await axios.delete(`/api/calendar/events/${event.id}`); onDone(); }
+    catch (err) { setError(errorMessage(err, "That wasn't removed. Try again.")); setRemoving(false); }
+  };
   // A birthday, anniversary or other yearly date becomes a holiday with one tap: its own plan each year, started from last year's.
   const makeHoliday = async () => {
     try { const { data } = await axios.post('/api/plans/holidays/from-event', { event_id: event.id }); navigate(`/plans/${data.years[0].plan_id}`); } catch (err) { setError(errorMessage(err, "Couldn't make that a holiday")); }
@@ -166,10 +174,20 @@ function EventForm({ event, onDone }) {
           <Icon of="holiday" /> Make it a holiday: its own gifts, menu, guests, decor and notes each year
         </button>
       )}
-      {error && <p className="text-sm text-red-600">{error}</p>}
+      {event.id && asking && (
+        <div className="space-y-2 rounded-lg bg-honey-100 p-3 text-sm text-gray-800" role="group" aria-label="Remove this date" data-remove-ask>
+          <p>Remove "{event.title}"?{event.yearly ? ' It comes every year, so this removes it every year.' : ''}{tags.length ? ' Its tags are taken off it.' : ''} This can't be undone.</p>
+          {event.yearly && <p>If you made it a holiday, the holiday stays.</p>}
+          <div className="flex flex-wrap gap-2">
+            <button type="button" disabled={removing} onClick={remove} className="min-h-[44px] rounded-xl border border-red-300 px-4 text-sm font-medium text-red-700 hover:bg-red-50 disabled:opacity-50">Yes, remove it</button>
+            <button type="button" disabled={removing} autoFocus onClick={() => setAsking(false)} className={`${quietButtonClass} min-h-[44px]`}>Keep it</button>
+          </div>
+        </div>
+      )}
+      {error && <p className="text-sm text-red-600" role="alert">{error}</p>}
       <div className="flex items-center justify-between">
-        {event.id ? <button type="button" onClick={remove} className="text-sm text-red-600 hover:underline">Remove</button> : <span />}
-        <button type="submit" className={buttonClass}>Save</button>
+        {event.id ? <button type="button" disabled={removing} onClick={() => { setAsking(true); setError(''); }} className="min-h-[44px] px-2 text-sm text-red-600 hover:underline disabled:opacity-50">Remove</button> : <span />}
+        <button type="submit" disabled={removing} className={buttonClass}>Save</button>
       </div>
     </form>
   );
