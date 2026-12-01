@@ -2492,6 +2492,13 @@ export const MIGRATIONS: Migration[] = [
       `ALTER TABLE money_goals ADD COLUMN made_on TEXT`,
     ],
   },
+  {
+    number: 98,
+    name: 'an AI connection may change pantry amounts, off unless the person checks it',
+    statements: [
+      `ALTER TABLE ai_connections ADD COLUMN may_change_pantry INTEGER NOT NULL DEFAULT 0`,
+    ],
+  },
 ];
 
 export const LATEST =MIGRATIONS[MIGRATIONS.length - 1]!.number;

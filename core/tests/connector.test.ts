@@ -35,11 +35,11 @@ async function person(name: string, admin = false): Promise<number> {
   return (await db.run("INSERT INTO users (username, password_hash, is_admin, created_at) VALUES (?, 'x', ?, 'now')", [name, admin ? 1 : 0])).lastId;
 }
 /** A made connection, as the server would have written it. */
-async function connection(owner: number, sections: SectionId[], mayAdd = false, name = 'Claude on my iPad', extra: { last?: string | null; made?: string } = {}): Promise<Live> {
+async function connection(owner: number, sections: SectionId[], mayAdd = false, name = 'Claude on my iPad', extra: { last?: string | null; made?: string; pantry?: boolean } = {}): Promise<Live> {
   const made = await db.run(
-    "INSERT INTO ai_connections (owner_id, client_id, app_name, name, sections, may_add, access_hash, refresh_hash, created_at, last_used_on) VALUES (?, 'c1', 'Claude', ?, ?, ?, 'aaa', 'bbb', ?, ?)",
-    [owner, name, sections.join(','), mayAdd ? 1 : 0, extra.made ?? '2046-03-01T10:00:00+00:00', extra.last ?? null]);
-  return { id: made.lastId, owner, name, sections, may_add: mayAdd };
+    "INSERT INTO ai_connections (owner_id, client_id, app_name, name, sections, may_add, may_change_pantry, access_hash, refresh_hash, created_at, last_used_on) VALUES (?, 'c1', 'Claude', ?, ?, ?, ?, 'aaa', 'bbb', ?, ?)",
+    [owner, name, sections.join(','), mayAdd ? 1 : 0, extra.pantry ? 1 : 0, extra.made ?? '2046-03-01T10:00:00+00:00', extra.last ?? null]);
+  return { id: made.lastId, owner, name, sections, may_add: mayAdd, may_change_pantry: extra.pantry === true };
 }
 const call = (live: Live, tool: string, args: Record<string, unknown> = {}) => callTool(db, clock, live, tool, args);
 const info = (who: number) => connector(db, who, clock);
@@ -99,13 +99,13 @@ it('lists tools by the sections ticked, and adds only with the tick too', () => 
   const names = (sections: SectionId[], may_add: boolean) => connectionTools({ sections, may_add }).map((t) => t.name);
   expect(names([], true)).toEqual([]);
   expect(names(['kitchen'], false)).toEqual(['get_grocery_list', 'get_meals', 'get_pantry', 'find_recipes']);
-  expect(names(['kitchen'], true)).toEqual(['get_grocery_list', 'get_meals', 'get_pantry', 'find_recipes', 'add_groceries']);
+  expect(names(['kitchen'], true)).toEqual(['get_grocery_list', 'get_meals', 'get_pantry', 'find_recipes', 'add_groceries', 'add_to_pantry']);
   expect(names(['calendar', 'lists'], true)).toEqual(['get_calendar', 'get_lists', 'add_event', 'add_reminder', 'add_to_list']);
   expect(names(['money'], true)).toEqual(['get_spending']);
   expect(names(['things', 'projects'], true)).toEqual(['find_things', 'get_projects']);
-  expect(names(ALL, true)).toHaveLength(13);
-  for (const t of connectionTools({ sections: ALL, may_add: true })) {
-    expect(t.annotations).toMatchObject({ destructiveHint: false, openWorldHint: false, readOnlyHint: t.name.startsWith('add_') ? false : true });
+  expect(names(ALL, true)).toHaveLength(14);
+  for (const t of connectionTools({ sections: ALL, may_add: true, may_change_pantry: true })) {
+    expect(t.annotations).toMatchObject({ destructiveHint: false, openWorldHint: false, readOnlyHint: t.name.startsWith('add_') || t.name.startsWith('change_') ? false : true });
     expect(t.description + t.title).not.toMatch(/—/);
   }
 });
@@ -371,8 +371,76 @@ it('is off for the household until the person in charge turns it on, and turning
 });
 
 it('tidies what the approval page sent', () => {
-  expect(checkConnection({ name: '  Claude   ', sections: ['money', 'kitchen', 'kitchen'], may_add: true })).toEqual({ name: 'Claude', sections: ['kitchen', 'money'], may_add: true });
-  expect(checkConnection({ name: 'x' })).toEqual({ name: 'x', sections: [], may_add: false });
+  expect(checkConnection({ name: '  Claude   ', sections: ['money', 'kitchen', 'kitchen'], may_add: true })).toEqual({ name: 'Claude', sections: ['kitchen', 'money'], may_add: true, may_change_pantry: false });
+  expect(checkConnection({ name: 'x' })).toEqual({ name: 'x', sections: [], may_add: false, may_change_pantry: false });
+  expect(checkConnection({ name: 'x', may_change_pantry: true }).may_change_pantry).toBe(true);
   expect(() => checkConnection({ name: '' })).toThrow(/name/);
   expect(() => checkConnection({ name: 'x', sections: ['mail'] })).toThrow();
+});
+
+// ---------- pantry tools ----------
+
+const pantryRow = (name: string) => db.get<{ quantity: number | null; unit: string | null; location: string | null; expires_on: string | null }>(
+  'SELECT p.quantity, p.unit, p.location, p.expires_on FROM pantry p JOIN ingredients i ON i.id = p.ingredient_id WHERE i.name = ? AND p.owner_id = ?', [name, ana]);
+
+it('add_to_pantry makes a new item, tops one up, and sets no day and no place', async () => {
+  await kitchen(db, ana, clock).savePantry({ name: 'Flour', quantity: 2, unit: 'cup', location: 'pantry', expires_on: '2046-09-01' });
+  const live = await connection(ana, ['kitchen'], true);
+  const said = await call(live, 'add_to_pantry', { items: [{ name: 'flour', amount: 1, unit: 'cup' }, { name: 'Rice' }] });
+  expect(said).toMatch(/^Added to the pantry: Flour \(now 3 cups?\), Rice \(now some, new\)\./);
+  expect(await pantryRow('Flour')).toEqual({ quantity: 3, unit: 'cup', location: 'pantry', expires_on: '2046-09-01' }); // topped up, the rest left alone
+  expect(await pantryRow('Rice')).toEqual({ quantity: null, unit: null, location: null, expires_on: null });
+  expect((await db.all('SELECT id FROM pantry WHERE owner_id = ?', [ana]))).toHaveLength(2);
+  expect((await info(ana).status()).log[0]).toMatchObject({ kind: 'add', can_undo: false });
+  expect((await info(ana).status()).log[0]!.what).toMatch(/^Added to the pantry: Flour/);
+  await expect(call(live, 'add_to_pantry', { items: [{ name: 'Oats', amount: -1 }] })).rejects.toEqual(problem(400));
+  await expect(call(live, 'add_to_pantry', { items: [] })).rejects.toEqual(problem(400));
+  await expect(call(live, 'add_to_pantry', { items: ['Oats'] })).rejects.toEqual(problem(400));
+});
+
+it('change_pantry sets an amount, and "used up" keeps the row at 0; it needs its own tick', async () => {
+  await kitchen(db, ana, clock).savePantry({ name: 'Flour', quantity: 2, unit: 'cup', location: 'pantry', expires_on: '2046-09-01' });
+  const live = await connection(ana, ['kitchen'], true, 'Claude on my iPad', { pantry: true });
+  expect(await call(live, 'change_pantry', { name: 'flour', amount: 5 })).toMatch(/^Changed Flour in the pantry: now 5 cups\./);
+  expect(await pantryRow('Flour')).toEqual({ quantity: 5, unit: 'cup', location: 'pantry', expires_on: '2046-09-01' });
+  expect(await call(live, 'change_pantry', { name: 'Flour', used_up: true })).toMatch(/used up/);
+  expect(await pantryRow('Flour')).toEqual({ quantity: 0, unit: 'cup', location: 'pantry', expires_on: '2046-09-01' }); // the row is kept
+  expect(await call(live, 'change_pantry', { name: 'Flour', amount: 0 })).toMatch(/used up/);
+  expect(await db.all('SELECT id FROM pantry WHERE owner_id = ?', [ana])).toHaveLength(1);
+  await expect(call(live, 'change_pantry', { name: 'Sugar', amount: 1 })).rejects.toEqual(problem(400)); // not there, and not made
+  expect(await db.all("SELECT id FROM ingredients WHERE name = 'Sugar'")).toHaveLength(0);
+  await expect(call(live, 'change_pantry', { name: 'Flour' })).rejects.toEqual(problem(400));
+  await expect(call(live, 'change_pantry', { name: 'Flour', amount: -2 })).rejects.toEqual(problem(400));
+  const lines = (await info(ana).status()).log;
+  expect(lines.filter((l) => l.kind === 'change')).toHaveLength(3);
+  expect(lines[0]).toMatchObject({ kind: 'change', can_undo: false });
+  expect(lines.find((l) => l.kind === 'change' && /5 cups/.test(l.what))).toBeTruthy();
+});
+
+it('refuses a pantry change without its own tick, even with "may add" and the kitchen; and an add without "may add"', async () => {
+  await kitchen(db, ana, clock).savePantry({ name: 'Flour', quantity: 2, unit: 'cup' });
+  const adder = await connection(ana, ['kitchen'], true);
+  await expect(call(adder, 'change_pantry', { name: 'Flour', amount: 9 })).rejects.toMatchObject({ status: 403, message: expect.stringMatching(/may change pantry amounts.*Settings, under Connections/) });
+  expect((await pantryRow('Flour'))!.quantity).toBe(2);
+  const reader = await connection(ana, ['kitchen'], false);
+  await expect(call(reader, 'add_to_pantry', { items: [{ name: 'Oats' }] })).rejects.toEqual(problem(403));
+  const changer = await connection(ana, ['kitchen'], false, 'Only changes', { pantry: true });
+  await expect(call(changer, 'add_to_pantry', { items: [{ name: 'Oats' }] })).rejects.toEqual(problem(403)); // the ticks do not imply each other
+  await call(changer, 'change_pantry', { name: 'Flour', amount: 4 });
+  expect((await pantryRow('Flour'))!.quantity).toBe(4);
+  const noKitchen = await connection(ana, ['calendar'], true, 'No kitchen', { pantry: true });
+  await expect(call(noKitchen, 'add_to_pantry', { items: [{ name: 'Oats' }] })).rejects.toEqual(problem(403));
+  await expect(call(noKitchen, 'change_pantry', { name: 'Flour', amount: 1 })).rejects.toEqual(problem(403));
+  expect((await pantryRow('Flour'))!.quantity).toBe(4);
+});
+
+it('lists the pantry tools only to the connections allowed them, and has no tool that deletes', () => {
+  const names = (live: Parameters<typeof connectionTools>[0]) => connectionTools(live).map((t) => t.name);
+  expect(names({ sections: ['kitchen'], may_add: true })).not.toContain('change_pantry');
+  expect(names({ sections: ['kitchen'], may_add: true, may_change_pantry: false })).not.toContain('change_pantry');
+  expect(names({ sections: ['kitchen'], may_add: false, may_change_pantry: true })).toEqual(['get_grocery_list', 'get_meals', 'get_pantry', 'find_recipes', 'change_pantry']);
+  expect(names({ sections: ['calendar'], may_add: true, may_change_pantry: true })).not.toContain('change_pantry');
+  const everything = connectionTools({ sections: [...ALL, 'jottings'], may_add: true, may_change_pantry: true });
+  expect(everything.map((t) => t.name).filter((n) => /delet|remov|clear|erase|drop|discard|forget|undo/i.test(n))).toEqual([]);
+  for (const t of everything) expect(t.description).not.toMatch(/\b(delete|remove) (a|an|the|any|it)\b(?! (never|cannot))/i);
 });

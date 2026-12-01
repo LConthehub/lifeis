@@ -480,3 +480,44 @@ it('answers not found at the sign-in addresses Life Is does not have, and notes 
   for (const secret of [tokens.access_token, tokens.refresh_token, 'code_challenge', 'evil.example']) expect(all).not.toContain(secret);
   expect(notes.every((line) => line.startsWith('[connector] '))).toBe(true);
 });
+
+it('changes pantry amounts only with their own tick, which is set in Settings and is never implied by "may add"', async () => {
+  const admin = await owner();
+  await admin.put('/api/connector/household', { on: true });
+  expect((await admin.put('/api/kitchen/pantry', { name: 'Flour', quantity: 2, unit: 'cup' })).status).toBeLessThan(300);
+  const app = visitor();
+  const { access_token: access } = await connect(admin, app, { sections: ['kitchen'], may_add: true });
+  const listed = async () => ((await rpc(app, access, { jsonrpc: '2.0', id: 1, method: 'tools/list' })).json.result.tools as { name: string }[]).map((t) => t.name);
+  expect(await listed()).toContain('add_to_pantry');
+  expect(await listed()).not.toContain('change_pantry');
+  expect((await admin.get('/api/connector')).json.connections[0]).toMatchObject({ may_add: true, may_change_pantry: false });
+
+  // Refused: "may add" is on, the kitchen is on, the pantry tick is not.
+  const refused = await call(app, access, 'change_pantry', { name: 'Flour', amount: 9 });
+  expect(refused.json.result.isError).toBe(true);
+  expect(refused.json.result.content[0].text).toMatch(/may not change pantry amounts.*Settings, under Connections/);
+
+  // An add works and tops it up.
+  const added = await call(app, access, 'add_to_pantry', { items: [{ name: 'Flour', amount: 1, unit: 'cup' }, { name: 'Rice' }] });
+  expect(added.json.result.isError).toBeUndefined();
+  expect(added.json.result.content[0].text).toMatch(/^Added to the pantry: Flour \(now 3 cups?\)/);
+
+  // The person turns the tick on in Settings, and it works; "used up" keeps the item.
+  const id = (await admin.get('/api/connector')).json.connections[0].id as number;
+  expect((await admin.put(`/api/connector/connections/${id}`, { may_change_pantry: true })).json.connections[0]).toMatchObject({ may_add: true, may_change_pantry: true });
+  expect(await listed()).toContain('change_pantry');
+  const set = await call(app, access, 'change_pantry', { name: 'Flour', amount: 7 });
+  expect(set.json.result.isError).toBeUndefined();
+  expect(set.json.result.content[0].text).toMatch(/now 7 cups/);
+  expect((await call(app, access, 'change_pantry', { name: 'Rice', used_up: true })).json.result.isError).toBeUndefined();
+  const pantry = (await admin.get('/api/kitchen/pantry')).json.items as { name: string; quantity: number | null }[];
+  expect(pantry.map((p) => [p.name, p.quantity])).toEqual([['Flour', 7], ['Rice', 0]]);
+  expect((await admin.get('/api/connector')).json.log.map((l: { kind: string }) => l.kind)).toEqual(expect.arrayContaining(['add', 'change']));
+
+  // Without "may add" the pantry add is refused, and the tick alone does not bring it back.
+  expect((await admin.put(`/api/connector/connections/${id}`, { may_add: false })).json.connections[0]).toMatchObject({ may_add: false, may_change_pantry: true });
+  const noAdd = await call(app, access, 'add_to_pantry', { items: [{ name: 'Oats' }] });
+  expect(noAdd.json.result.isError).toBe(true);
+  expect(noAdd.json.result.content[0].text).toMatch(/may not add things/);
+  expect(await listed()).not.toContain('add_to_pantry');
+});

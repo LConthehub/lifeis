@@ -758,6 +758,35 @@ export function kitchen(db: Db, owner: number, clock: Clock = () => new Date()) 
       });
     },
 
+    /** For the AI connector: put more of something in the pantry (a new one is made). Sets no day and no place. */
+    async addPantryAmount(body: { name: string; quantity?: number | null; unit?: string | null }): Promise<{ item: PantryItem; was_new: boolean }> {
+      if (body.quantity != null && !(body.quantity > 0 && body.quantity < 1e7)) throw new Problem(400, 'The amount is more than 0');
+      return atomic(db, async (tx) => {
+        const ingredient = await ingredientId(tx, body.name);
+        if (!ingredient) throw new Problem(400, 'Say what it is');
+        const was_new = !(await pantryRows(tx)).some((p) => p.ingredient_id === ingredient);
+        await addToPantry(tx, ingredient, body.quantity ?? null, body.quantity != null ? body.unit ?? null : null);
+        return { item: (await pantryRows(tx)).find((p) => p.ingredient_id === ingredient)!, was_new };
+      });
+    },
+
+    /**
+     * For the AI connector: set how much of something already in the pantry there is. Only the amount changes (and
+     * its unit when one is given); 0 is "used up" and the item stays. Null when it is not in the pantry. Never deletes.
+     */
+    async setPantryAmount(body: { name: string; quantity: number; unit?: string | null }): Promise<PantryItem | null> {
+      if (!(body.quantity >= 0 && body.quantity < 1e7)) throw new Problem(400, 'The amount is 0 or more');
+      return atomic(db, async (tx) => {
+        const key = units.nameKey(body.name);
+        const found = key ? await tx.get<{ id: number }>(`SELECT id FROM ingredients WHERE ${mine()} AND key = ? ORDER BY owner_id = ? DESC, id LIMIT 1`, [key, owner]) : undefined;
+        const row = found ? await tx.get<PantryRow>(`SELECT * FROM pantry WHERE ${mine()} AND ingredient_id = ? ORDER BY owner_id = ? DESC, id LIMIT 1`, [found.id, owner]) : undefined;
+        if (!found || !row) return null;
+        const unit = body.quantity === 0 || body.unit == null ? row.unit : units.canonical(body.unit);
+        await tx.run('UPDATE pantry SET quantity = ?, unit = ?, updated_at = ? WHERE id = ?', [body.quantity, unit, now(), row.id]);
+        return (await pantryRows(tx)).find((p) => p.ingredient_id === found.id)!;
+      });
+    },
+
     async deletePantry(id: number): Promise<void> {
       await db.run(`DELETE FROM pantry WHERE id = ? AND ${mine()}`, [id]);
     },

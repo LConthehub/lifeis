@@ -9,9 +9,12 @@
  * already see is ever read.
  *
  * With "It may add things" ticked, and the part ticked too, it can add a grocery line, a calendar event, a
- * reminder, or a title on one of the person's own lists. It never changes or deletes. Each added row says
- * "Added by <the connection's name>" in its note, every call is written to a log the person can read, and an add
- * can be undone (that removes exactly the rows it added, if they are still there).
+ * reminder, a title on one of the person's own lists, or more of something in the pantry. It changes nothing
+ * unless the person also ticks "It may change pantry amounts" (a separate tick, never implied by the first), and
+ * then only a pantry amount: set it, or mark it used up (0, the item stays). It never deletes anything: there is
+ * no delete tool. Each added row says "Added by <the connection's name>" in its note, every call is written to a
+ * log the person can read, and an add (except pantry amounts) can be undone (that removes exactly the rows it
+ * added, if they are still there).
  *
  * The person in charge has one household switch (off at first); turning it off ends every connection at once.
  * A connection that is not used for 90 days ends by itself. This file holds the rules and the reading and
@@ -36,7 +39,8 @@ export type SectionId = 'kitchen' | 'calendar' | 'things' | 'projects' | 'lists'
 export const CONNECTOR_SERVICE = {
   name: 'Use Life Is from your AI app' as const,
   sends: 'Only when the AI app asks: what Life Is holds in the sections you check for that connection goes to the company that makes that AI app, through that company\'s servers. ' +
-    'With "It may add things" checked, it can add a grocery line, a calendar event, a reminder or a title on a list, and it never changes or deletes anything. ' +
+    'With "It may add things" checked, it can add a grocery line, a calendar event, a reminder, a title on a list, or more of something in the pantry. ' +
+    'It changes nothing unless you also check "It may change pantry amounts", and then only a pantry amount. It never deletes anything. ' +
     'Nothing is sent at any other time.',
 };
 
@@ -55,7 +59,7 @@ const SECTION_IDS = CONNECTOR_SECTIONS.map((s) => s.id) as readonly SectionId[];
 const titleOf = (id: SectionId) => CONNECTOR_SECTIONS.find((s) => s.id === id)!.title;
 
 export const CONNECTOR_NEVER = 'Never included, whatever you check: guns and ammunition, measures, checkups, daily check-ins, the incident log, gift ideas and spending made for gifts, passwords and keys, the house manual, mail, and notes on the calendar.';
-export const CONNECTOR_ADDS = 'With "It may add things" checked, it can add only a grocery line, a calendar event, a reminder, or a title on one of your own lists. It never changes or deletes anything, and you can undo what it added.';
+export const CONNECTOR_ADDS = 'With "It may add things" checked, it can add only a grocery line, a calendar event, a reminder, a title on one of your own lists, or more of something in your pantry. It changes nothing unless you also check "It may change pantry amounts", and then only a pantry amount. It never deletes anything. You can undo the grocery lines, events, reminders and titles it added.';
 
 /** A connection that has not been used for this many days ends by itself. */
 export const UNUSED_DAYS = 90;
@@ -69,17 +73,17 @@ const LOG_SHOWN = 100;
 const DAY_MS = 86_400_000;
 
 export type ConnectionInfo = {
-  id: number; name: string; app_name: string; sections: SectionId[]; may_add: boolean;
+  id: number; name: string; app_name: string; sections: SectionId[]; may_add: boolean; may_change_pantry: boolean;
   created_at: string; last_used_on: string | null;
   /** The day it ends if it is not used again. */
   ends_on: string;
 };
-export type LogLine = { id: number; at: string; connection: string; kind: 'read' | 'add'; what: string; can_undo: boolean; undone: boolean };
+export type LogLine = { id: number; at: string; connection: string; kind: 'read' | 'add' | 'change'; what: string; can_undo: boolean; undone: boolean };
 export type ConnectorStatus = {
   household_on: boolean; service: typeof CONNECTOR_SERVICE; sections: typeof CONNECTOR_SECTIONS; never: string; adds: string; unused_days: number;
   connections: ConnectionInfo[]; log: LogLine[];
 };
-export type Live = { id: number; owner: number; name: string; sections: SectionId[]; may_add: boolean };
+export type Live = { id: number; owner: number; name: string; sections: SectionId[]; may_add: boolean; may_change_pantry?: boolean };
 export type ToolInfo = {
   name: string; title: string; description: string; inputSchema: object;
   annotations: { readOnlyHint: boolean; destructiveHint: false; openWorldHint: false };
@@ -92,13 +96,13 @@ export async function householdOn(db: Db): Promise<boolean> {
 }
 
 /** Tidies and checks what the approval page or Settings sent. */
-export function checkConnection(input: { name?: string | null; sections?: string[]; may_add?: boolean }): { name: string; sections: SectionId[]; may_add: boolean } {
+export function checkConnection(input: { name?: string | null; sections?: string[]; may_add?: boolean; may_change_pantry?: boolean }): { name: string; sections: SectionId[]; may_add: boolean; may_change_pantry: boolean } {
   const name = clean(input.name, 60);
   if (!name) throw new Problem(400, 'Give this connection a name, such as "Claude on my iPad"');
   const asked = input.sections ?? [];
   if (!Array.isArray(asked)) throw new Problem(400, 'Say which sections it may look at');
   for (const s of asked) if (!(SECTION_IDS as readonly unknown[]).includes(s)) throw new Problem(400, 'That is not a section a connection can be given');
-  return { name, sections: SECTION_IDS.filter((id) => asked.includes(id)), may_add: input.may_add === true };
+  return { name, sections: SECTION_IDS.filter((id) => asked.includes(id)), may_add: input.may_add === true, may_change_pantry: input.may_change_pantry === true };
 }
 
 const baseDay = (row: { created_at: string; last_used_on: string | null }) => row.last_used_on ?? row.created_at.slice(0, 10);
@@ -117,7 +121,8 @@ const parseSections = (list: string | null): SectionId[] => SECTION_IDS.filter((
 type Args = Record<string, unknown>;
 type Ctx = { db: Db; clock: Clock; live: Live; today: string };
 type Done = { text: string; what: string; added?: { kind: 'grocery' | 'event' | 'list_item'; ids: string[] } };
-type ToolDef = ToolInfo & { section: SectionId; add: boolean; run(ctx: Ctx, args: Args): Promise<Done> };
+/** `add` tools need "may add"; `change` tools need their own, separate tick (never implied by "may add"). No tool deletes. */
+type ToolDef = ToolInfo & { section: SectionId; add: boolean; change?: boolean; run(ctx: Ctx, args: Args): Promise<Done> };
 
 const object = (properties: Record<string, unknown>, required: string[] = []) => ({ type: 'object', properties, required, additionalProperties: false });
 const READ = { readOnlyHint: true, destructiveHint: false, openWorldHint: false } as const;
@@ -399,6 +404,57 @@ const TOOLS: ToolDef[] = [
       };
     },
   },
+  {
+    name: 'add_to_pantry', section: 'kitchen', add: true, title: 'Add to the pantry', annotations: ADD,
+    description: 'Put things in the pantry: a name, and an amount with its unit if known (such as 2 and "cups"). Something already there gets more; a new one is made. It sets no use-by day and no place. Use change_pantry, if it is allowed, to correct an amount.',
+    inputSchema: object({
+      items: {
+        type: 'array', minItems: 1, maxItems: 40, description: 'What to put in the pantry',
+        items: object({
+          name: { type: 'string', description: 'What it is, such as "flour"' },
+          amount: { type: 'number', description: 'How much to add, more than 0. Left out: some' },
+          unit: { type: 'string', description: 'Its unit, such as cups, lb or can' },
+        }, ['name']),
+      },
+    }, ['items']),
+    async run({ db, clock, live }, args) {
+      const given = args.items;
+      if (!Array.isArray(given) || given.length === 0 || given.some((x) => x === null || typeof x !== 'object' || Array.isArray(x))) throw new Problem(400, '"items" is a list of things for the pantry, each with a name');
+      if (given.length > 40) throw new Problem(400, 'Add at most 40 things at a time');
+      const kept = kitchen(db, live.owner, clock);
+      const said: string[] = [];
+      for (const one of given as Args[]) {
+        const name = text(one, 'name', 120, true)!;
+        const amount = one.amount;
+        if (amount !== undefined && amount !== null && (typeof amount !== 'number' || !(amount > 0 && amount < 1e7))) throw new Problem(400, '"amount" is a number more than 0');
+        const done = await kept.addPantryAmount({ name, quantity: typeof amount === 'number' ? amount : null, unit: text(one, 'unit', 30) });
+        said.push(`${done.item.name} (now ${done.item.amount}${done.was_new ? ', new' : ''})`);
+      }
+      return { text: `Added to the pantry: ${joined(said)}.`, what: `Added to the pantry: ${joined(said)}` };
+    },
+  },
+  {
+    name: 'change_pantry', section: 'kitchen', add: false, change: true, title: 'Change a pantry amount', annotations: ADD,
+    description: 'Set how much of one thing in the pantry there is, or mark it used up (the item stays, at 0). Only the amount changes. It cannot make a new item (use add_to_pantry) and cannot remove one.',
+    inputSchema: object({
+      name: { type: 'string', description: 'What it is, as it is named in the pantry' },
+      amount: { type: 'number', description: 'How much there is now, 0 or more' },
+      unit: { type: 'string', description: 'Its unit, if the amount is in a new one' },
+      used_up: { type: 'boolean', description: 'True when it is all gone. The item stays in the pantry at 0.' },
+    }, ['name']),
+    async run({ db, clock, live }, args) {
+      const name = text(args, 'name', 120, true)!;
+      const amount = args.amount;
+      if (args.used_up !== undefined && typeof args.used_up !== 'boolean') throw new Problem(400, '"used_up" is true or false');
+      if (amount !== undefined && amount !== null && (typeof amount !== 'number' || !(amount >= 0 && amount < 1e7))) throw new Problem(400, '"amount" is a number, 0 or more');
+      const used = args.used_up === true;
+      if (!used && typeof amount !== 'number') throw new Problem(400, 'Give an "amount", or say it is "used_up"');
+      const item = await kitchen(db, live.owner, clock).setPantryAmount({ name, quantity: used ? 0 : (amount as number), unit: text(args, 'unit', 30) });
+      if (!item) throw new Problem(400, `${name} is not in the pantry. Nothing was changed.`);
+      const now = item.quantity === 0 ? 'used up (kept in the pantry at 0)' : `now ${item.amount}`;
+      return { text: `Changed ${item.name} in the pantry: ${now}.`, what: `Changed a pantry amount: ${item.name}, ${now}` };
+    },
+  },
 ];
 
 /** One event or reminder, unless the same one is already there. The note says who added it. */
@@ -414,16 +470,16 @@ async function addEvent(db: Db, clock: Clock, live: Live, input: { title: string
 
 const asInfo = (t: ToolDef): ToolInfo => ({ name: t.name, title: t.title, description: t.description, inputSchema: t.inputSchema, annotations: t.annotations });
 
-/** The tools this connection may see: reads for its sections, adds only with "may add" and the section too. */
-export function connectionTools(live: Pick<Live, 'sections' | 'may_add'>): ToolInfo[] {
-  return TOOLS.filter((t) => live.sections.includes(t.section) && (!t.add || live.may_add)).map(asInfo);
+/** The tools this connection may see: reads for its sections, adds only with "may add", pantry changes only with their own tick, and the section too. */
+export function connectionTools(live: Pick<Live, 'sections' | 'may_add' | 'may_change_pantry'>): ToolInfo[] {
+  return TOOLS.filter((t) => live.sections.includes(t.section) && (!t.add || live.may_add) && (!t.change || live.may_change_pantry === true)).map(asInfo);
 }
 
 // ---------- the log ----------
 
 const cutoff = (clock: Clock) => stamp(new Date(clock().getTime() - LOG_DAYS * DAY_MS));
 
-async function writeLog(db: Db, clock: Clock, live: Live, kind: 'read' | 'add', what: string, added?: Done['added']): Promise<void> {
+async function writeLog(db: Db, clock: Clock, live: Live, kind: 'read' | 'add' | 'change', what: string, added?: Done['added']): Promise<void> {
   await db.run('DELETE FROM ai_log WHERE at < ?', [cutoff(clock)]);
   await db.run('INSERT INTO ai_log (connection_id, owner_id, at, kind, what, added_kind, added_ids) VALUES (?, ?, ?, ?, ?, ?, ?)',
     [live.id, live.owner, stamp(clock()), kind, what.slice(0, 500), added?.kind ?? null, added ? added.ids.join(',') : null]);
@@ -439,18 +495,19 @@ export async function callTool(db: Db, clock: Clock, live: Live, tool: string, a
   if (!def) throw new Problem(404, `There is no tool called ${tool}`);
   if (!live.sections.includes(def.section)) throw new Problem(403, `This connection was not allowed to use ${titleOf(def.section)}. Change what it may use in Settings, under Connections.`);
   if (def.add && !live.may_add) throw new Problem(403, 'This connection may not add things. Check "It may add things" for it in Settings, under Connections.');
+  if (def.change && live.may_change_pantry !== true) throw new Problem(403, 'This connection may not change pantry amounts. Check "It may change pantry amounts" for it in Settings, under Connections.');
   if (args === null || typeof args !== 'object' || Array.isArray(args)) throw new Problem(400, 'The arguments must be an object');
   const today = todayOf(clock);
   const done = await def.run({ db, clock, live, today }, args);
   await db.run('UPDATE ai_connections SET last_used_on = ? WHERE id = ?', [today, live.id]);
-  await writeLog(db, clock, live, def.add ? 'add' : 'read', done.what, done.added);
+  await writeLog(db, clock, live, def.change ? 'change' : def.add ? 'add' : 'read', done.what, done.added);
   return done.text.length > RESULT_LIMIT ? done.text.slice(0, RESULT_LIMIT) : done.text;
 }
 
 // ---------- one person's connections ----------
 
 type Row = {
-  id: number; owner_id: number; app_name: string; name: string; sections: string; may_add: number;
+  id: number; owner_id: number; app_name: string; name: string; sections: string; may_add: number; may_change_pantry: number;
   created_at: string; last_used_on: string | null; ended_at: string | null;
 };
 const CLEARED = 'code_hash = NULL, code_challenge = NULL, code_redirect = NULL, code_expires_at = NULL, access_hash = NULL, access_expires_at = NULL, refresh_hash = NULL, old_refresh_hash = NULL, old_refresh_until = NULL';
@@ -459,10 +516,10 @@ export function connector(db: Db, owner: number, clock: Clock = () => new Date()
   const today = () => todayOf(clock);
 
   const info = (r: Row): ConnectionInfo => ({
-    id: r.id, name: r.name, app_name: r.app_name, sections: parseSections(r.sections), may_add: r.may_add === 1,
+    id: r.id, name: r.name, app_name: r.app_name, sections: parseSections(r.sections), may_add: r.may_add === 1, may_change_pantry: r.may_change_pantry === 1,
     created_at: r.created_at, last_used_on: r.last_used_on, ends_on: endsOn(r),
   });
-  const COLUMNS = 'id, owner_id, app_name, name, sections, may_add, created_at, last_used_on, ended_at';
+  const COLUMNS = 'id, owner_id, app_name, name, sections, may_add, may_change_pantry, created_at, last_used_on, ended_at';
 
   /** One of this person's own connections that has not ended. Anyone else's is not there. */
   async function mine(id: number): Promise<Row> {
@@ -485,7 +542,7 @@ export function connector(db: Db, owner: number, clock: Clock = () => new Date()
         household_on: await householdOn(db), service: CONNECTOR_SERVICE, sections: CONNECTOR_SECTIONS, never: CONNECTOR_NEVER, adds: CONNECTOR_ADDS, unused_days: UNUSED_DAYS,
         connections: live.map(info),
         log: log.map((l): LogLine => ({
-          id: l.id, at: l.at, connection: l.connection, kind: l.kind === 'add' ? 'add' : 'read', what: l.what,
+          id: l.id, at: l.at, connection: l.connection, kind: l.kind === 'add' ? 'add' : l.kind === 'change' ? 'change' : 'read', what: l.what,
           can_undo: l.kind === 'add' && l.added_ids !== null && l.undone_at === null, undone: l.undone_at !== null,
         })),
       };
@@ -500,14 +557,16 @@ export function connector(db: Db, owner: number, clock: Clock = () => new Date()
       });
     },
 
-    async update(id: number, input: { name?: string | null; sections?: string[]; may_add?: boolean }): Promise<ConnectionInfo> {
+    async update(id: number, input: { name?: string | null; sections?: string[]; may_add?: boolean; may_change_pantry?: boolean }): Promise<ConnectionInfo> {
       const row = await mine(id);
       const next = checkConnection({
         name: input.name === undefined || input.name === null ? row.name : input.name,
         sections: input.sections === undefined ? parseSections(row.sections) : input.sections,
         may_add: input.may_add === undefined ? row.may_add === 1 : input.may_add,
+        may_change_pantry: input.may_change_pantry === undefined ? row.may_change_pantry === 1 : input.may_change_pantry,
       });
-      await db.run('UPDATE ai_connections SET name = ?, sections = ?, may_add = ? WHERE id = ? AND owner_id = ?', [next.name, next.sections.join(','), next.may_add ? 1 : 0, id, owner]);
+      await db.run('UPDATE ai_connections SET name = ?, sections = ?, may_add = ?, may_change_pantry = ? WHERE id = ? AND owner_id = ?',
+        [next.name, next.sections.join(','), next.may_add ? 1 : 0, next.may_change_pantry ? 1 : 0, id, owner]);
       return info((await db.get<Row>(`SELECT ${COLUMNS} FROM ai_connections WHERE id = ?`, [id]))!);
     },
 

@@ -78,6 +78,7 @@ export function connectorRoutes(db: Db, tools: { clock: Clock; demo: boolean }):
         ...(sent(c.body, 'name') ? { name: read.maybeText(c.body, 'name') } : {}),
         ...(sent(c.body, 'sections') ? { sections: read.texts(c.body, 'sections') } : {}),
         ...(sent(c.body, 'may_add') ? { may_add: read.yesNo(c.body, 'may_add') } : {}),
+        ...(sent(c.body, 'may_change_pantry') ? { may_change_pantry: read.yesNo(c.body, 'may_change_pantry') } : {}),
       });
       return { json: await state(c) };
     }],
