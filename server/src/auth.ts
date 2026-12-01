@@ -23,7 +23,7 @@ const MAX_SCRYPT_MEMORY = 256 * 1024 * 1024;
 
 /** `username` signs in and finds the account. `name` is what people are shown: the one they chose, or the username. */
 export type User = { id: number; username: string; name: string; is_admin: boolean; kind: SignInKind };
-export type Clock = (() => Date) & { today?: () => string };
+export type Clock = (() => Date) & { today?: () => string; dayOf?: (at: Date) => string };
 
 const stamp = (at: Date) => at.toISOString().slice(0, 19) + '+00:00';
 

@@ -28,7 +28,7 @@ import { medicines } from './medicines.ts';
 import { Problem } from './problem.ts';
 import { renters } from './renters.ts';
 import { start } from './start.ts';
-import { addDays, clean, dayNumber, todayOf, type Clock } from './small.ts';
+import { addDays, clean, dayNumber, todayOf, zoneNow, type Clock } from './small.ts';
 import { lateWords, upkeep } from './upkeep.ts';
 
 export const COVERS = ['upkeep', 'low', 'dates', 'coupons', 'copy'] as const;
@@ -114,13 +114,8 @@ export const leaveBy = (time: string, minutes: number): string => {
   return `${pad(Math.floor(at / 60))}:${pad(at % 60)}`;
 };
 
-/** The day and time it is now in a time zone (or here, without one). */
-export function zoneNow(now: Date, zone: string | null): { day: string; time: string } {
-  if (!zone) return { day: `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}`, time: `${pad(now.getHours())}:${pad(now.getMinutes())}` };
-  const parts = Object.fromEntries(new Intl.DateTimeFormat('en-CA', { timeZone: zone, year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' })
-    .formatToParts(now).map((p) => [p.type, p.value]));
-  return { day: `${parts.year}-${parts.month}-${parts.day}`, time: `${parts.hour}:${parts.minute}` };
-}
+/** The day and time it is now in a time zone (or here, without one). Moved to small.ts so others share it. */
+export { zoneNow };
 
 /** Whether a time zone is one this computer knows. */
 function knownZone(zone: string): boolean {

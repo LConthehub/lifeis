@@ -8,7 +8,7 @@ import { cut } from './recipeText.ts';
  * A clock may also say what day it is where the person is (`today`). The server needs that: it keeps time in
  * UTC, and at nine in the evening in Chicago its own date is already tomorrow.
  */
-export type Clock = (() => Date) & { today?: () => string };
+export type Clock = (() => Date) & { today?: () => string; dayOf?: (at: Date) => string };
 
 const DAY = 86_400_000;
 const pad = (n: number) => String(n).padStart(2, '0');
@@ -21,6 +21,57 @@ export const localDay = (at: Date) => `${at.getFullYear()}-${pad(at.getMonth() +
 
 /** Today where the person is: what the clock says if it knows, otherwise the day on this computer. */
 export const todayOf = (clock: Clock) => clock.today?.() ?? localDay(clock());
+
+/** Time zones that were asked about, kept so one is built once. Capped, so made-up names can't fill memory. */
+const ZONES = new Map<string, Intl.DateTimeFormat>();
+const MAX_ZONES = 64;
+function zoneFormat(zone: string): Intl.DateTimeFormat {
+  let f = ZONES.get(zone);
+  if (!f) {
+    f = new Intl.DateTimeFormat('en-CA', { timeZone: zone, year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' });
+    if (ZONES.size >= MAX_ZONES) ZONES.delete(ZONES.keys().next().value!);
+    ZONES.set(zone, f);
+  }
+  return f;
+}
+/** How many zones are kept (for a test of the cap). */
+export const zonesKept = () => ZONES.size;
+
+/** The day and time it is now in a time zone (or here, without one). Throws for a zone this computer doesn't know. */
+export function zoneNow(now: Date, zone: string | null): { day: string; time: string } {
+  if (!zone) return { day: `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}`, time: `${pad(now.getHours())}:${pad(now.getMinutes())}` };
+  const parts = Object.fromEntries(zoneFormat(zone).formatToParts(now).map((p) => [p.type, p.value]));
+  return { day: `${parts.year}-${parts.month}-${parts.day}`, time: `${parts.hour}:${parts.minute}` };
+}
+
+/** Whether a name is a time zone this computer knows (plain, short names only). */
+export function zoneKnown(zone: unknown): zone is string {
+  if (typeof zone !== 'string' || !/^[A-Za-z0-9_+\-/]{1,64}$/.test(zone)) return false;
+  try { zoneFormat(zone); return true; } catch { return false; }
+}
+
+/** A clock's own, given the time zone the person is in: `today` and `dayOf` both follow it. */
+export function clockInZone(clock: Clock, zone: string): Clock {
+  return Object.assign(() => clock(), { today: () => zoneNow(clock(), zone).day, dayOf: (at: Date) => zoneNow(at, zone).day });
+}
+
+/**
+ * The person's own day for a moment that was saved in UTC (a stamp). With a clock that knows the zone, that day
+ * is in the zone; otherwise it is the day on this computer, which is right for a phone keeping its own data.
+ * A day with no time stays as it is. Anything that isn't a moment gives its first ten characters, as before.
+ */
+export function dayOfStamp(clock: Clock, saved: string | null | undefined): string {
+  const text = String(saved ?? '');
+  if (/^\d{4}-\d{2}-\d{2}$/.test(text)) return text;
+  const m = /^(\d{4}-\d{2}-\d{2})[T ](\d{2}:\d{2}(?::\d{2}(?:\.\d+)?)?)\s*(Z|[+-]\d{2}:?\d{2})?$/.exec(text);
+  if (!m) return text.slice(0, 10);
+  const at = new Date(`${m[1]}T${m[2].length === 5 ? `${m[2]}:00` : m[2]}${m[3] ? (m[3].length === 5 ? `${m[3].slice(0, 3)}:${m[3].slice(3)}` : m[3]) : 'Z'}`);
+  if (Number.isNaN(at.getTime())) return text.slice(0, 10);
+  try { return clock.dayOf ? clock.dayOf(at) : localDay(at); } catch { return text.slice(0, 10); }
+}
+
+/** The person's own month (2046-03) for a saved moment. */
+export const monthOfStamp = (clock: Clock, saved: string | null | undefined) => dayOfStamp(clock, saved).slice(0, 7);
 
 /** A day as a count of days, so two can be taken apart. Refuses anything that isn't a real day. */
 export function dayNumber(day: string): number {
