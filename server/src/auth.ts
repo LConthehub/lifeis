@@ -9,7 +9,7 @@
  * - Sessions that sit unused are signed out automatically.
  */
 import { createHash, randomBytes, scrypt, timingSafeEqual } from 'node:crypto';
-import { atomic, hasEnded, Problem, shownName, type Db, type SignInKind } from '../../core/src/index.ts';
+import { atomic, hasEnded, Problem, shownName, signInDay, type Db, type SignInKind } from '../../core/src/index.ts';
 
 export const SESSION_COOKIE = 'lifeis_session';
 export const SESSION_DAYS = 30;
@@ -84,7 +84,7 @@ export async function createSession(db: Db, userId: number, from: { method?: str
   const now = clock();
   // A kid or helper sign-in with an end date stops working the day after it.
   const ends = await db.get<{ ends_on: string | null }>('SELECT ends_on FROM users WHERE id = ?', [userId]);
-  if (hasEnded(ends?.ends_on, now.toISOString().slice(0, 10))) throw new Problem(403, 'This sign-in has ended. Ask an adult in your household to turn it back on.');
+  if (hasEnded(ends?.ends_on, await signInDay(db, userId, ends?.ends_on, now))) throw new Problem(403, 'This sign-in has ended. Ask an adult in your household to turn it back on.');
   await db.run(
     'INSERT INTO sessions (token_hash, user_id, created_at, expires_at, last_seen_at, method, ip, user_agent) VALUES (?, ?, ?, ?, ?, ?, ?, ?)',
     [tokenHash(token), userId, stamp(now), stamp(new Date(now.getTime() + SESSION_DAYS * 86_400_000)), stamp(now),
@@ -117,7 +117,7 @@ export async function userForToken(db: Db, token: string | undefined, clock: Clo
   const idle = await idleMinutesFor(db, row.id, idleFallback);
   const expired = !(new Date(row.expires_at).getTime() >= now); // a date that can't be read counts as expired
   // An end date that has passed signs a kid or helper out for good (until an adult moves the date).
-  if (hasEnded(row.ends_on, new Date(now).toISOString().slice(0, 10))) {
+  if (hasEnded(row.ends_on, await signInDay(db, row.id, row.ends_on, new Date(now)))) {
     await db.run('DELETE FROM sessions WHERE token_hash = ?', [hash]);
     return null;
   }
