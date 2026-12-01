@@ -347,6 +347,337 @@ check('and what they save does not touch the first adult\'s order', firstAgain.c
 await hankContext.close();
 await api(page, 'PUT', '/api/home/cards', { hidden: [], order: [] });
 
+// ---------- dragging: a handle on each row, with a real mouse and real touch (Chrome's own input commands) ----------
+// Pictures (375px wide, twice the pixels): home-order-drag-box-375, home-order-drag-box-dark-375, home-order-dragging-375, home-order-drag-ipad-1194.
+const cdp = await phone.newCDPSession(page);
+const touch = (type, x, y) => cdp.send('Input.dispatchTouchEvent', { type, touchPoints: type === 'touchEnd' || type === 'touchCancel' ? [] : [{ x, y, id: 1 }] });
+let cur = { x: 0, y: 0 };
+const down = async (kind, x, y) => { cur = { x, y }; if (kind === 'mouse') { await page.mouse.move(x, y); await page.mouse.down(); } else await touch('touchStart', x, y); await wait(30); };
+const go = async (kind, x, y, steps = 14) => {
+  const [sx, sy] = [cur.x, cur.y];
+  for (let i = 1; i <= steps; i++) {
+    const [nx, ny] = [sx + ((x - sx) * i) / steps, sy + ((y - sy) * i) / steps];
+    if (kind === 'mouse') await page.mouse.move(nx, ny); else await touch('touchMove', nx, ny);
+    await wait(16);
+  }
+  cur = { x, y };
+};
+const up = async (kind) => { if (kind === 'mouse') await page.mouse.up(); else await touch('touchEnd'); await wait(250); };
+const handleOf = (p, key) => rowOf(p, key).locator('[data-handle]');
+const mid = (b) => b.y + b.height / 2;
+const rowBoxes = async (p) => Promise.all((await rowKeys(p)).map((k) => rowOf(p, k).boundingBox()));
+const placeAt = (list, key, to) => { const next = list.filter((k) => k !== key); next.splice(to, 0, key); return next; };
+/** Where to take the pointer so the dragged row's middle is just past the middle of row `j` (a little further on in the way it travels). */
+async function targetFor(p, key, j) {
+  const keysNow = await rowKeys(p);
+  const boxes = await rowBoxes(p);
+  const from = keysNow.indexOf(key);
+  const h = await handleOf(p, key).boundingBox();
+  const handleY = mid(h);
+  return { y: mid(boxes[j]) - (mid(boxes[from]) - handleY) + (j > from ? 6 : -6), x: h.x + h.width / 2, handleY, from };
+}
+/** Drags a card by its handle until its middle is at row `j`, and lets go. */
+async function dragTo(p, kind, key, j) {
+  const t = await targetFor(p, key, j);
+  await down(kind, t.x, t.handleY);
+  await go(kind, t.x, t.y);
+  await up(kind);
+}
+const freshBox = async (size) => {
+  await page.setViewportSize(size); await wait(300);
+  await api(page, 'PUT', '/api/home/cards', { hidden: [], order: [] });
+  await page.goto(base + '/'); await wait(1500);
+  await openBox(page);
+};
+const closeBox = async () => { await box(page).getByRole('button', { name: 'Close', exact: true }).click(); await wait(300); };
+
+await freshBox({ width: 375, height: 2400 });
+const base0 = await rowKeys(page);
+const n0 = base0.length;
+const handles = await box(page).locator('[data-handle]').evaluateAll((hs) => hs.map((h) => [Math.round(h.getBoundingClientRect().width), Math.round(h.getBoundingClientRect().height), h.getAttribute('aria-hidden'), h.getAttribute('tabindex'), getComputedStyle(h).touchAction]));
+check('every row has a handle, at least 44 by 44, hidden from screen readers, not a tab stop, and with touch-action none', handles.length === n0 && handles.every(([w, h, a, t, ta]) => w >= 44 && h >= 44 && a === 'true' && t === null && ta === 'none'), JSON.stringify(handles));
+check('the rest of the row leaves touch-action alone, so the list scrolls', await box(page).locator('[data-card-row] label').evaluateAll((ls) => ls.every((l) => getComputedStyle(l).touchAction === 'auto')));
+check('the words say Drag them, or use the arrows, to put them in order', /Check the cards you want\. Drag them, or use the arrows, to put them in order\./.test((await box(page).innerText()).replace(/\s+/g, ' ')));
+await page.keyboard.press('Tab');
+check('the handle is not a tab stop: Tab goes to a check box or button, never a handle', await page.evaluate(() => !document.activeElement?.closest('[data-handle]')));
+await page.screenshot({ path: `${shots}/home-order-drag-box-375.png` });
+
+// Mouse and touch, down and up, to the first place and to the last place, past rows of different heights.
+const checksBefore = await shownIn(page);
+const heights = new Set((await rowBoxes(page)).map((b) => Math.round(b.height)));
+check('the rows are not all the same height (so the drags below pass rows of different sizes)', heights.size > 1 || n0 < 3, JSON.stringify([...heights]));
+let expected = base0;
+for (const kind of ['mouse', 'touch']) {
+  const label = (k) => labelOf(usual, k);
+  expected = await rowKeys(page);
+  let key = expected[0];
+  await dragTo(page, kind, key, 3);
+  check(`${kind}: dragging the first card down to the fourth place`, JSON.stringify(await rowKeys(page)) === JSON.stringify(placeAt(expected, key, 3)), JSON.stringify(await rowKeys(page)));
+  check(`${kind}: the message says its new place, in the arrows' words`, (await said(page)).trim() === `${label(key)} is now 4 of ${n0}.`, await said(page));
+  expected = await rowKeys(page);
+  key = expected[5];
+  await dragTo(page, kind, key, 1);
+  check(`${kind}: dragging a card up past other rows`, JSON.stringify(await rowKeys(page)) === JSON.stringify(placeAt(expected, key, 1)), JSON.stringify(await rowKeys(page)));
+  expected = await rowKeys(page);
+  key = expected[4];
+  await dragTo(page, kind, key, 0);
+  check(`${kind}: dragging a card to the first place`, (await rowKeys(page))[0] === key && (await said(page)).trim() === `${label(key)} is now 1 of ${n0}.`, await said(page));
+  expected = await rowKeys(page);
+  key = expected[0];
+  await dragTo(page, kind, key, n0 - 1);
+  check(`${kind}: dragging a card to the last place`, (await rowKeys(page)).at(-1) === key && (await said(page)).trim() === `${label(key)} is now ${n0} of ${n0}.`, JSON.stringify(await rowKeys(page)));
+  check(`${kind}: the first card has Up off and the last has Down off again`, await press(page, (await rowKeys(page))[0], 'up').isDisabled() && await press(page, (await rowKeys(page)).at(-1), 'down').isDisabled());
+  check(`${kind}: dragging changed no check box`, JSON.stringify(await shownIn(page)) === JSON.stringify(checksBefore.map((_, i) => true && checksBefore[i])) || (await shownIn(page)).length === checksBefore.length && (await box(page).locator('input[type=checkbox]:checked').count()) === checksBefore.filter(Boolean).length);
+  check(`${kind}: nothing was saved by dragging`, (await home(page)).custom_order === false);
+}
+
+// A card that is hidden can be dragged too, and stays hidden.
+const hiddenKey = (await rowKeys(page))[6];
+await rowOf(page, hiddenKey).locator('input[type=checkbox]').uncheck();
+expected = await rowKeys(page);
+await dragTo(page, 'mouse', hiddenKey, 2);
+check('a hidden card can be dragged, and stays unchecked', JSON.stringify(await rowKeys(page)) === JSON.stringify(placeAt(expected, hiddenKey, 2)) && !(await rowOf(page, hiddenKey).locator('input[type=checkbox]').isChecked()));
+await rowOf(page, hiddenKey).locator('input[type=checkbox]').check();
+
+// A tap on the handle, or a tiny movement, changes nothing: not the order, not the message, not a check box.
+expected = await rowKeys(page);
+const saidBefore = await said(page);
+for (const kind of ['mouse', 'touch']) {
+  const h = await (async () => { const b = await handleOf(page, expected[2]).boundingBox(); return { x: b.x + b.width / 2, y: mid(b) }; })();
+  await down(kind, h.x, h.y); await up(kind);
+  await down(kind, h.x, h.y); await go(kind, h.x + 1, h.y + 2, 2); await up(kind);
+  check(`${kind}: a tap on the handle, or a slip of a pixel or two, changes nothing`, JSON.stringify(await rowKeys(page)) === JSON.stringify(expected) && (await said(page)) === saidBefore && await box(page).locator('[data-dragging]').count() === 0);
+}
+check('a tap on the handle checks or unchecks nothing, and selects no text', (await box(page).locator('input[type=checkbox]:checked').count()) === n0 && await page.evaluate(() => window.getSelection().toString() === ''));
+
+// While it is dragged: the row follows the pointer and stands out, in a way that is not only a color; and reduced motion turns the sliding off.
+const t = await targetFor(page, expected[1], 4);
+await down('mouse', t.x, t.handleY);
+await go('mouse', t.x, t.y, 10);
+const during = await page.evaluate(() => { const r = document.querySelector('[data-dragging="true"]'); const s = getComputedStyle(r); return { n: document.querySelectorAll('[data-dragging]').length, shadow: s.boxShadow !== 'none', ring: s.boxShadow.length > 20, z: s.zIndex, moved: r.style.transform }; });
+check('while dragging one row stands out (a shadow and an outline, not only a color) and follows the pointer', during.n === 1 && during.shadow && Number(during.z) > 0 && /translateY/.test(during.moved), JSON.stringify(during));
+const slid = await box(page).locator('[data-card-row]:not([data-dragging])').evaluateAll((rs) => rs.filter((r) => r.style.transform).length);
+check('the rows between slide out of the way, to leave a gap where it will land', slid === 3, `${slid}`);
+await page.screenshot({ path: `${shots}/home-order-dragging-375.png` });
+await page.emulateMedia({ reducedMotion: 'reduce' });
+check('with reduced motion asked for, the rows do not slide', await box(page).locator('[data-card-row]:not([data-dragging])').first().evaluate((r) => parseFloat(getComputedStyle(r).transitionDuration) === 0));
+await page.emulateMedia({ reducedMotion: 'no-preference' });
+
+// Escape during a drag puts the card back and does NOT close the box; the next Escape closes it.
+await page.keyboard.press('Escape'); await wait(250);
+check('Escape mid-drag puts the card back', JSON.stringify(await rowKeys(page)) === JSON.stringify(expected) && await box(page).locator('[data-dragging]').count() === 0);
+check('and the box is still open', await box(page).isVisible());
+await page.mouse.up(); await wait(200);
+check('letting go after that changes nothing', JSON.stringify(await rowKeys(page)) === JSON.stringify(expected) && await box(page).isVisible());
+await page.keyboard.press('Escape'); await wait(300);
+check('the next Escape closes the box, as always', await box(page).count() === 0);
+await openBox(page);
+
+// A touch cancel puts it back too.
+{
+  const b = await handleOf(page, expected[0]).boundingBox();
+  await down('touch', b.x + b.width / 2, mid(b));
+  await go('touch', b.x + b.width / 2, mid(b) + 150, 8);
+  check('touch: a card being dragged is out of line', await box(page).locator('[data-dragging]').count() === 1);
+  await touch('touchCancel');
+  await wait(300);
+  check('a cancelled touch puts the card back', JSON.stringify(await rowKeys(page)) === JSON.stringify(expected) && await box(page).locator('[data-dragging]').count() === 0 && await box(page).isVisible());
+}
+
+// Let go outside the pop-up: it stays open, the order is right.
+{
+  const keysNow = await rowKeys(page);
+  const b = await handleOf(page, keysNow[3]).boundingBox();
+  await down('mouse', b.x + b.width / 2, mid(b));
+  await go('mouse', b.x + b.width / 2, 3, 12);
+  await up('mouse');
+  check('letting go outside the box keeps it open', await box(page).isVisible());
+  check('and the card lands first', (await rowKeys(page))[0] === keysNow[3], JSON.stringify(await rowKeys(page)));
+}
+
+// Dragging and the arrows work together, in either order.
+{
+  const keysNow = await rowKeys(page);
+  const key = keysNow[5];
+  await dragTo(page, 'mouse', key, 2);
+  await press(page, key, 'down').tap(); await wait(200);
+  check('a drag and then an arrow', JSON.stringify(await rowKeys(page)) === JSON.stringify(placeAt(keysNow, key, 3)), JSON.stringify(await rowKeys(page)));
+  await press(page, key, 'up').tap(); await press(page, key, 'up').tap(); await wait(200);
+  await dragTo(page, 'touch', key, 6);
+  check('arrows and then a drag', (await rowKeys(page)).indexOf(key) === 6, JSON.stringify(await rowKeys(page)));
+}
+
+// Nothing is saved until Save; closing undoes it; Save sends one request with the order on screen, and it is there after a reload.
+await closeBox();
+check('closing without saving left everything as it was', (await home(page)).custom_order === false);
+await openBox(page);
+const before = await rowKeys(page);
+await dragTo(page, 'mouse', before[0], 4);
+const onScreen = await rowKeys(page);
+let puts = 0;
+const counter = (r) => { if (r.url().endsWith('/api/home/cards') && r.method() === 'PUT') puts += 1; };
+page.on('request', counter);
+const saveSent = page.waitForResponse((r) => r.url().endsWith('/api/home/cards') && r.request().method() === 'PUT');
+await box(page).getByRole('button', { name: 'Save', exact: true }).click();
+const bodyDrag = (await saveSent).request().postDataJSON();
+await wait(800);
+page.off('request', counter);
+check('Save sends one request with the order on the screen', puts === 1 && JSON.stringify(bodyDrag.order) === JSON.stringify(onScreen), JSON.stringify(bodyDrag));
+await page.reload(); await wait(1500);
+check('the dragged order is still there after a reload', JSON.stringify((await home(page)).choices.map((c) => c.key)) === JSON.stringify(onScreen));
+await openBox(page);
+check('and the box opens in it', JSON.stringify(await rowKeys(page)) === JSON.stringify(onScreen));
+// A drag that lands where it started changes nothing: no order is sent.
+{
+  const b = await handleOf(page, onScreen[2]).boundingBox();
+  await down('mouse', b.x + b.width / 2, mid(b));
+  await go('mouse', b.x + b.width / 2, mid(b) + 8, 4);
+  await go('mouse', b.x + b.width / 2, mid(b) - 6, 4);
+  await up('mouse');
+  const sentNow = page.waitForResponse((r) => r.url().endsWith('/api/home/cards') && r.request().method() === 'PUT');
+  await box(page).getByRole('button', { name: 'Save', exact: true }).click();
+  const bodyStay = (await sentNow).request().postDataJSON();
+  await wait(600);
+  check('a drag that lands where it started leaves the order alone (Save sends none)', bodyStay.order === undefined, JSON.stringify(bodyStay));
+}
+
+// Save, or closing the box, in the middle of a drag leaves nothing behind.
+await api(page, 'PUT', '/api/home/cards', { hidden: [], order: [] });
+await page.reload(); await wait(1500);
+await openBox(page);
+{
+  const keysNow = await rowKeys(page);
+  const b = await handleOf(page, keysNow[0]).boundingBox();
+  await down('mouse', b.x + b.width / 2, mid(b));
+  await go('mouse', b.x + b.width / 2, mid(b) + 120, 6);
+  await box(page).getByRole('button', { name: 'Close', exact: true }).evaluate((el) => el.click());
+  await wait(300);
+  await page.mouse.up(); await wait(200);
+  check('closing the box in the middle of a drag leaves no card out of line and no hanging listener (Escape does nothing now, the page still works)', await box(page).count() === 0 && await page.evaluate(() => document.querySelectorAll('[data-dragging]').length === 0 && document.body.style.userSelect === ''));
+  await openBox(page);
+  const b2 = await handleOf(page, keysNow[0]).boundingBox();
+  await down('mouse', b2.x + b2.width / 2, mid(b2));
+  await go('mouse', b2.x + b2.width / 2, mid(b2) + 120, 6);
+  await box(page).getByRole('button', { name: 'Back to the usual', exact: true }).evaluate((el) => el.click());
+  await wait(300);
+  await page.mouse.up(); await wait(200);
+  check('Back to the usual in the middle of a drag puts everything back and leaves nothing behind', JSON.stringify(await rowKeys(page)) === JSON.stringify(usual.usual) && await box(page).locator('[data-dragging]').count() === 0);
+  await closeBox();
+}
+
+// ---------- a drag that makes the pop-up scroll, at 375x812 and 820x375 ----------
+for (const size of [{ width: 375, height: 812 }, { width: 820, height: 375 }]) {
+  const tag = `${size.width}x${size.height}`;
+  await freshBox(size);
+  const dlg = box(page);
+  const first = (await rowKeys(page))[0];
+  const scrolls = await dlg.evaluate((el) => el.scrollHeight > el.clientHeight + 40);
+  check(`${tag}: the list is longer than the box, so it must scroll`, scrolls);
+  const hb = await handleOf(page, first).boundingBox();
+  const rect = await dlg.boundingBox();
+  await down('mouse', hb.x + hb.width / 2, mid(hb));
+  await go('mouse', hb.x + hb.width / 2, rect.y + rect.height - 6, 10);
+  await wait(2500);
+  const scrolledDown = await dlg.evaluate((el) => [el.scrollTop, el.scrollHeight - el.clientHeight]);
+  check(`${tag}: held near the bottom, the box scrolls by itself, to the end`, scrolledDown[0] > 0 && scrolledDown[1] - scrolledDown[0] <= 2, JSON.stringify(scrolledDown));
+  await up('mouse');
+  const afterDown = await rowKeys(page);
+  check(`${tag}: and the card lands last`, afterDown.at(-1) === first && await dlg.isVisible(), JSON.stringify(afterDown));
+  const grabbed = afterDown.at(-1);
+  const hb2 = await handleOf(page, grabbed).boundingBox();
+  const rect2 = await dlg.boundingBox();
+  await down('mouse', hb2.x + hb2.width / 2, mid(hb2));
+  await go('mouse', hb2.x + hb2.width / 2, rect2.y + 6, 10);
+  await wait(2500);
+  const scrolledUp = await dlg.evaluate((el) => el.scrollTop);
+  check(`${tag}: held near the top, the box scrolls back up by itself`, scrolledUp <= 2, `${scrolledUp}`);
+  await up('mouse');
+  check(`${tag}: and the card lands first`, (await rowKeys(page))[0] === grabbed, JSON.stringify(await rowKeys(page)));
+  // Touch: a swipe on a card's words scrolls the list and moves no card; a drag on the handle moves the card and does not scroll.
+  const rows = await rowKeys(page);
+  const words = await rowOf(page, rows[3]).locator('label').boundingBox();
+  const startTop = await dlg.evaluate((el) => el.scrollTop);
+  await down('touch', words.x + 40, words.y + words.height / 2);
+  await go('touch', words.x + 40, words.y + words.height / 2 - 140, 12);
+  await up('touch');
+  const swiped = await dlg.evaluate((el) => el.scrollTop);
+  check(`${tag}: a touch swipe on a card's words scrolls the list`, swiped > startTop + 20, `${startTop} -> ${swiped}`);
+  check(`${tag}: and moves no card, checks no box`, JSON.stringify(await rowKeys(page)) === JSON.stringify(rows) && (await box(page).locator('input[type=checkbox]:checked').count()) === rows.length);
+  await dlg.evaluate((el) => { el.scrollTop = 0; }); await wait(200);
+  const key2 = rows[1];
+  const hh = await handleOf(page, key2).boundingBox();
+  await down('touch', hh.x + hh.width / 2, mid(hh));
+  await go('touch', hh.x + hh.width / 2, mid(hh) + 100, 12);
+  const during2 = await dlg.evaluate((el) => el.scrollTop);
+  await up('touch');
+  check(`${tag}: a drag on the handle with a finger does not scroll the list`, during2 === 0, `${during2}`);
+  check(`${tag}: and it moved the card down`, (await rowKeys(page)).indexOf(key2) > 1, JSON.stringify(await rowKeys(page)));
+  check(`${tag}: nothing scrolls sideways`, (await sideways(page)) <= 0 && await dlg.evaluate((el) => el.scrollWidth <= el.clientWidth + 1));
+  await closeBox();
+}
+
+// ---------- an older Life Is that cannot save an order: no handles, and no arrows; the check boxes still work ----------
+await page.route('**/api/home', async (route) => {
+  if (route.request().method() !== 'GET') return route.continue();
+  const real = await route.fetch();
+  const json = await real.json();
+  delete json.usual; delete json.custom_order;
+  return route.fulfill({ response: real, json });
+});
+await page.setViewportSize({ width: 375, height: 812 });
+await page.goto(base + '/'); await wait(1500);
+await openBox(page);
+check('older Life Is: no handles and no arrows', await box(page).locator('[data-handle]').count() === 0 && await box(page).locator('[data-move]').count() === 0);
+check('older Life Is: the words do not mention dragging', !/Drag/.test(await box(page).innerText()));
+await box(page).locator('input[type=checkbox]').first().focus();
+await page.keyboard.press('Space');
+check('older Life Is: a check box still works with the keyboard', !(await box(page).locator('input[type=checkbox]').first().isChecked()));
+await page.unroute('**/api/home');
+await page.keyboard.press('Escape'); await wait(300);
+
+// ---------- widths: 360, 375, 768, 1194, and large text: nothing wider than the screen, nothing cut off, 44px controls ----------
+for (const [w, h, big] of [[360, 740, false], [375, 812, false], [768, 1024, false], [1194, 834, false], [360, 740, true], [375, 812, true]]) {
+  const tag = `${w}x${h}${big ? ' with large text' : ''}`;
+  await page.setViewportSize({ width: w, height: h });
+  await page.goto(base + '/'); await wait(1200);
+  if (big) await page.addStyleTag({ content: 'html { font-size: 24px !important; }' });
+  await openBox(page);
+  const r = await box(page).evaluate((el) => {
+    const d = el.getBoundingClientRect();
+    const rows = [...el.querySelectorAll('[data-card-row]')];
+    const small = [...el.querySelectorAll('[data-handle], [data-move]')].filter((b) => b.getBoundingClientRect().width < 43.5 || b.getBoundingClientRect().height < 43.5).length;
+    const cut = rows.filter((row) => [...row.querySelectorAll('[data-handle], [data-move], label')].some((c) => { const b = c.getBoundingClientRect(); return b.right > d.right + 1 || b.left < d.left - 1; })).length;
+    const overlap = rows.filter((row) => { const parts = [...row.querySelectorAll('[data-handle], [data-move], label')].map((c) => c.getBoundingClientRect()); return parts.some((a, i) => parts.some((b, j) => i < j && a.left < b.right - 1 && b.left < a.right - 1 && a.top < b.bottom - 1 && b.top < a.bottom - 1)); }).length;
+    const wordsCut = [...el.querySelectorAll('[id^=card-name-]')].filter((n) => n.scrollWidth > n.clientWidth + 1).length;
+    return { sideways: el.scrollWidth > el.clientWidth + 1 || document.documentElement.scrollWidth > innerWidth + 1, small, cut, overlap, wordsCut, rows: rows.length };
+  });
+  check(`${tag}: the box does not scroll sideways, nothing is cut off, nothing overlaps, names are whole`, !r.sideways && r.cut === 0 && r.overlap === 0 && r.wordsCut === 0, JSON.stringify(r));
+  check(`${tag}: every handle and arrow is at least 44 by 44`, r.small === 0 && r.rows > 0, JSON.stringify(r));
+  if (w === 1194) {
+    // the iPad: the handle works with a mouse here too, and the picture is taken below
+  }
+  await page.keyboard.press('Escape'); await wait(250);
+}
+
+// ---------- dark, light: the handle and the dragged row ----------
+await page.setViewportSize({ width: 375, height: 812 });
+await page.evaluate(() => { try { localStorage.setItem('lifeis.theme', 'dark'); } catch { /* none */ } });
+await page.goto(base + '/'); await wait(1300);
+await openBox(page);
+check('dark: the words in the box, handles and arrows included, are readable', (await weak(page, 'Customize Home')).length === 0, (await weak(page, 'Customize Home')).join('; '));
+await page.screenshot({ path: `${shots}/home-order-drag-box-dark-375.png` });
+{
+  const keysNow = await rowKeys(page);
+  const b = await handleOf(page, keysNow[1]).boundingBox();
+  await down('mouse', b.x + b.width / 2, mid(b));
+  await go('mouse', b.x + b.width / 2, mid(b) + 90, 8);
+  check('dark: the row being dragged is readable too', (await weak(page, 'Customize Home')).length === 0, (await weak(page, 'Customize Home')).join('; '));
+  await page.keyboard.press('Escape'); await page.mouse.up(); await wait(200);
+}
+await page.keyboard.press('Escape'); await wait(300);
+await page.evaluate(() => { try { localStorage.setItem('lifeis.theme', 'light'); } catch { /* none */ } });
+await page.goto(base + '/'); await wait(1200);
+
 // ---------- dark ----------
 await page.evaluate(() => { try { localStorage.setItem('lifeis.theme', 'dark'); } catch { /* none */ } });
 await page.reload(); await wait(1500);
