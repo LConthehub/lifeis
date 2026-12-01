@@ -92,8 +92,8 @@ import { cardClass } from './components/ui';
 import lazyPage from './lazyPage';
 import { SignInKindContext, useHideWhatRefuses } from './components/signInKind';
 import { asset, isBrowserDemo } from './browserDemo.js';
-import { CoverScreen, IdleNotice, useIdleGuard, usePanicKey } from './components/ScreenGuard';
-import { IDLE_NOTICE, coverState, hideNowOn, onOtherTabs, setCoverState, shield, tellOtherTabs } from './screenGuard';
+import { CoverScreen, IdleNotice, SignOutPending, useIdleGuard, usePanicKey } from './components/ScreenGuard';
+import { IDLE_NOTICE, coverState, finishSignOut, hideNowOn, markSignOutPending, onOtherTabs, resetUse, setCoverState, shield, signOutPending, tellOtherTabs } from './screenGuard';
 import { onDevice } from './where';
 
 /** The phone app keeping its own data, and the demo that runs in a browser: no sign-in, so Hide now only covers the screen. */
@@ -148,13 +148,21 @@ const reachableBy = (user, path) => {
   return !KID_NOT.some((no) => path.startsWith(no)) && open.some((page) => path === page || path.startsWith(page + '/'));
 };
 
+/** Asks Life Is to end this session. Answers the HTTP status, or null when no answer came (a timeout is not an answer). */
+const sendLogout = () => axios.post('/api/auth/logout', null, { timeout: 8000 }).then((r) => r.status, (err) => err?.response?.status ?? null);
+
 export default function App() {
   const [auth, setAuth] = useState({ user: undefined, setupRequired: false });
-  // Hide now: 'covered', or 'pending' (the server has not yet been told to sign out), or nothing. Kept on this device, so a reload stays covered.
+  // Hide now: 'covered', or 'pending' (the server has not yet confirmed the sign-out), or nothing. Kept on this device, so a reload stays covered.
   const [cover, setCover] = useState(coverState);
   const [notice, setNotice] = useState('');
   const [hideOn, setHideOn] = useState(hideNowOn);
-  const [idle, setIdle] = useState(0);
+  // The person's idle time, kept with whose it is: it is never carried over to the next person.
+  const [idle, setIdle] = useState({ id: null, minutes: 0 });
+  // 'working': a sign-out is being finished on the server (no sign-in meanwhile). 'failed': it could not be, so nothing may say "signed out".
+  const [out, setOut] = useState(() => (!deviceOnly() && signOutPending() ? 'working' : null));
+  // What the sign-in page says about why, held until the server has confirmed the sign-out.
+  const heldNotice = useRef('');
   // Counts every sign-out and every cover. An answer that was asked for before one of them is thrown away when it arrives.
   const generation = useRef(0);
   const authRef = useRef(auth); authRef.current = auth;
@@ -170,8 +178,30 @@ export default function App() {
       setAuth({ user: null, setupRequired: false, offline: true });
     }
   }, []);
-  // Covered at the start (it was hidden before): nothing is asked of the server until the person presses the button.
-  useEffect(() => { if (!coverState()) check(); }, [check]);
+
+  /**
+   * Finishes a sign-out on the server (one request for every path and every tab: see screenGuard.js). Only a confirmed one
+   * clears the flag and lets the sign-in page say why; a failed one leaves the flag, and the person is told only that Life Is
+   * could not be reached.
+   */
+  const finish = useCallback(async () => {
+    setOut((was) => (was === 'failed' ? was : 'working'));
+    const ok = await finishSignOut(sendLogout);
+    if (ok) {
+      setOut(null);
+      setNotice(heldNotice.current); heldNotice.current = '';
+      if (coverState()) { setCoverState('covered'); setCover((now) => (now ? 'covered' : now)); }
+    } else setOut('failed');
+    return ok;
+  }, []);
+
+  // At the start: a sign-out that was not confirmed is finished BEFORE anything is asked about who is signed in. Covered at
+  // the start (it was hidden before): nothing is asked of the server until the person presses the button.
+  useEffect(() => {
+    if (coverState()) return;
+    if (!deviceOnly() && signOutPending()) finish().then((ok) => { if (ok) check(); });
+    else check();
+  }, [check, finish]);
   // A name saved in Settings shows at once, without signing out.
   useEffect(() => { window.addEventListener('lifeis:name-changed', check); return () => window.removeEventListener('lifeis:name-changed', check); }, [check]);
   useEffect(() => {
@@ -182,21 +212,34 @@ export default function App() {
     });
     return () => axios.interceptors.response.eject(id);
   }, []);
+  // A sign-out that could not be finished is tried again: every 15 seconds, and when the connection or the tab comes back.
+  useEffect(() => {
+    if (out !== 'failed') return undefined;
+    const again = () => { if (document.visibilityState !== 'hidden') finish(); };
+    const timer = setInterval(again, 15_000);
+    window.addEventListener('online', again); document.addEventListener('visibilitychange', again);
+    return () => { clearInterval(timer); window.removeEventListener('online', again); document.removeEventListener('visibilitychange', again); };
+  }, [out, finish]);
 
   // Signing out: here (nobody was using Life Is, or the Sign out button) or because another tab did. The page is covered
-  // first, then drops everything it held in memory and shows the sign-in page, before anything can be drawn again.
+  // first, then drops everything it held in memory and shows the sign-in page, before anything can be drawn again. The
+  // flag is written before the logout is sent. The page is not told it is signed out until the server says so.
   const endSession = useCallback((reason, { server = true, tell = true } = {}) => {
+    const device = deviceOnly();
     shield.show();
     generation.current += 1;
-    flushSync(() => { setAuth({ user: null, setupRequired: false }); setNotice(reason === 'idle' ? IDLE_NOTICE : ''); });
+    heldNotice.current = reason === 'idle' ? IDLE_NOTICE : '';
+    if (server && !device) markSignOutPending();
+    const waiting = !device && signOutPending();
+    flushSync(() => { setAuth({ user: null, setupRequired: false }); setOut(waiting ? 'working' : null); setNotice(waiting ? '' : heldNotice.current); });
     document.title = 'Life Is';
     shield.hide();
     if (tell) tellOtherTabs(reason === 'idle' ? 'idle' : 'signout');
-    if (server) axios.post('/api/auth/logout').catch(() => {});
-  }, []);
+    if (waiting) finish();
+  }, [finish]);
   const logout = useCallback(() => endSession('signout'), [endSession]);
 
-  // Hide now. With a sign-in: cover, drop what is in memory, and sign out on the server (tried again until it goes through).
+  // Hide now. With a sign-in: cover, drop what is in memory, and sign out on the server (tried again until it is confirmed).
   // The phone app keeping its own data has no sign-in: it only covers.
   const putUpCover = useCallback((state, device) => {
     shield.show();
@@ -207,37 +250,35 @@ export default function App() {
   }, []);
   const hide = useCallback(() => {
     const device = deviceOnly();
-    const state = device ? 'covered' : 'pending';
-    setCoverState(state);
-    putUpCover(state, device);
+    if (!device) markSignOutPending();
+    setCoverState(device ? 'covered' : 'pending');
+    putUpCover(device ? 'covered' : 'pending', device);
     tellOtherTabs('cover');
   }, [putUpCover]);
-  const finishSignOut = useCallback(async () => {
-    try { await axios.post('/api/auth/logout', null, { timeout: 8000 }); } catch { return false; }
-    setCoverState('covered');
-    setCover((now) => (now ? 'covered' : now));
-    return true;
-  }, []);
   useEffect(() => {
-    if (cover !== 'pending' || deviceOnly()) return undefined;
-    const again = () => { if (document.visibilityState !== 'hidden') finishSignOut(); };
+    if (!cover || deviceOnly()) return undefined;
+    const again = () => { if (signOutPending() && document.visibilityState !== 'hidden') finish(); };
     again();
     const timer = setInterval(again, 30_000);
     window.addEventListener('online', again); document.addEventListener('visibilitychange', again);
     return () => { clearInterval(timer); window.removeEventListener('online', again); document.removeEventListener('visibilitychange', again); };
-  }, [cover, finishSignOut]);
+  }, [cover, finish]);
   /** The cover's one button. Answers false when the server could not be told and so nothing was uncovered. */
   const openCover = useCallback(async () => {
-    if (!deviceOnly() && coverRef.current === 'pending' && !(await finishSignOut())) return false;
+    if (!deviceOnly() && signOutPending() && !(await finish())) return false;
     setCoverState(null);
     generation.current += 1;
     setNotice('');
     document.title = 'Life Is';
     setCover(null);
+    setOut(null);
     setAuth({ user: undefined, setupRequired: false });
     check();
     return true;
-  }, [check, finishSignOut]);
+  }, [check, finish]);
+  // A sign-in (password, second step, passkey, demo, first account) starts the time afresh. Anything older in storage
+  // must not sign the new person out at once.
+  const signedIn = useCallback(() => { resetUse(); check(); }, [check]);
 
   // Other tabs of this browser, and coming back to this one (a sleep, or the browser's memory of the page).
   useEffect(() => onOtherTabs((kind) => {
@@ -255,35 +296,52 @@ export default function App() {
       if (event?.persisted && !coverRef.current && !deviceOnly()) {
         shield.show();
         generation.current += 1;
-        check().finally(() => requestAnimationFrame(() => shield.hide()));
+        const settle = () => requestAnimationFrame(() => shield.hide());
+        if (signOutPending()) finish().then((ok) => { if (ok) return check(); return undefined; }).finally(settle);
+        else check().finally(settle);
       }
     };
     window.addEventListener('pageshow', look); window.addEventListener('focus', look); document.addEventListener('visibilitychange', look);
     return () => { window.removeEventListener('pageshow', look); window.removeEventListener('focus', look); document.removeEventListener('visibilitychange', look); };
-  }, [check, putUpCover]);
+  }, [check, finish, putUpCover]);
   useEffect(() => {
     const sync = () => setHideOn(hideNowOn());
     window.addEventListener('lifeis:hide-changed', sync); window.addEventListener('storage', sync);
     return () => { window.removeEventListener('lifeis:hide-changed', sync); window.removeEventListener('storage', sync); };
   }, []);
 
-  // Clearing the screen when nobody is using Life Is: only with a sign-in, and only when the person has a time set.
-  const signedIn = Boolean(auth.user);
+  // Clearing the screen when nobody is using Life Is: only with a sign-in, and only when the person has a time set. The time
+  // is asked for again, with longer waits and whenever the connection or the tab comes back, until there is an answer; the
+  // last answer for this person is kept if a later ask fails.
+  const userId = auth.user?.id ?? null;
   useEffect(() => {
-    if (!signedIn || auth.onDevice) { setIdle(0); return undefined; }
-    let live = true;
-    const load = () => axios.get('/api/account', { headers: { 'X-Background': '1' } }).then(({ data }) => { if (live) setIdle(Number(data.idle_minutes) || 0); }).catch(() => {});
+    if (userId === null || auth.onDevice) { setIdle({ id: null, minutes: 0 }); return undefined; }
+    let live = true; let got = false; let tries = 0; let timer = null;
+    const load = () => {
+      clearTimeout(timer);
+      axios.get('/api/account', { headers: { 'X-Background': '1' } })
+        .then(({ data }) => { if (live) { got = true; setIdle({ id: userId, minutes: Number(data.idle_minutes) || 0 }); } })
+        .catch(() => { if (live && !got) { tries += 1; timer = setTimeout(load, Math.min(60_000, 2000 * 2 ** Math.min(tries, 5))); } });
+    };
+    const again = () => { if (!got && document.visibilityState !== 'hidden') load(); };
     load();
     window.addEventListener('lifeis:idle-changed', load);
-    return () => { live = false; window.removeEventListener('lifeis:idle-changed', load); };
-  }, [signedIn, auth.onDevice]);
-  const guard = useIdleGuard({ enabled: signedIn && !auth.onDevice && !cover, minutes: idle, onExpire: () => endSession('idle') });
+    window.addEventListener('online', again); window.addEventListener('focus', again); document.addEventListener('visibilitychange', again);
+    return () => {
+      live = false; clearTimeout(timer);
+      window.removeEventListener('lifeis:idle-changed', load);
+      window.removeEventListener('online', again); window.removeEventListener('focus', again); document.removeEventListener('visibilitychange', again);
+    };
+  }, [userId, auth.onDevice]);
+  const idleMinutes = idle.id !== null && idle.id === userId ? idle.minutes : 0;
+  const guard = useIdleGuard({ enabled: userId !== null && !auth.onDevice && !cover, minutes: idleMinutes, onExpire: () => endSession('idle') });
   const hideShown = hideOn && !isBrowserDemo;
-  usePanicKey(hideShown && signedIn && !cover, hide);
+  usePanicKey(hideShown && userId !== null && !cover, hide);
 
   if (cover) return <CoverScreen device={deviceOnly()} onOpen={openCover} />;
+  if (out === 'failed') return <SignOutPending onTry={finish} />;
   if (auth.user === undefined) return null;
-  if (!auth.user) return <Login setupRequired={auth.setupRequired} local={auth.local} offline={auth.offline} demo={auth.demo} signedOutNotice={notice} onDone={check} />;
+  if (!auth.user) return <Login setupRequired={auth.setupRequired} local={auth.local} offline={auth.offline} demo={auth.demo} signedOutNotice={notice} waiting={out === 'working'} onDone={signedIn} />;
 
   return (
     <Router>

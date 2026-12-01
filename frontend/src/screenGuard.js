@@ -111,3 +111,53 @@ export const shield = {
   },
   hide() { document.getElementById('lifeis-shield')?.remove(); },
 };
+
+// ---------- signing out on the server: one request, and nobody signs in until it is confirmed ----------
+
+const SIGNOUT = 'lifeis.signout';
+const LEASE = 'lifeis.signout-lease';
+let inflight = null;
+
+/** Whether a sign-out was started in any tab of this browser and the server has not yet confirmed it. */
+export const signOutPending = () => store.get(SIGNOUT) === 'pending';
+/** Written BEFORE the logout request is sent, and cleared only when the server confirms. A sign-in clears nothing. */
+export function markSignOutPending() { store.set(SIGNOUT, 'pending'); }
+/** No sign-in (password, passkey, second step, demo, first setup) while a sign-out is in flight or not yet confirmed, here or in another tab. */
+export const signInBlocked = () => signOutPending() || inflight !== null;
+/** Only a success answer, or a 401 (no such session), confirms a sign-out. A network error, a timeout, a 5xx or anything else does not. */
+export const confirmsSignOut = (status) => typeof status === 'number' && ((status >= 200 && status < 300) || status === 401);
+
+/**
+ * Finishes a pending sign-out, with one request per tab at a time (the same promise is handed to every caller). `post()`
+ * sends the logout and answers the HTTP status, or null when no answer came. Across tabs it takes the Web Locks lock
+ * "lifeis-logout" where the browser has one, and asks again inside it whether another tab has already confirmed.
+ * Without Web Locks it uses a 15-second lease kept in storage (see the comment below for what that cannot cover).
+ * Answers true once the server has confirmed (or another tab did).
+ */
+export function finishSignOut(post) {
+  if (inflight) return inflight;
+  const run = async () => {
+    if (!signOutPending()) return true; // another tab got the answer first
+    const ok = confirmsSignOut(await post());
+    if (ok) store.remove(SIGNOUT); // cleared here and nowhere else
+    return ok;
+  };
+  const withLease = async () => {
+    // No Web Locks: a tab that sees a live lease waits for the other tab's answer. This cannot make two tabs that read the
+    // lease in the same instant take turns, and a tab that closes mid-request leaves its lease up to 15 seconds. Both only
+    // cost an extra logout (harmless), never a sign-in: signing in stays blocked while the flag is pending.
+    for (let waited = 0; Number(store.get(LEASE)) > Date.now() && waited < 16000; waited += 250) {
+      await new Promise((r) => setTimeout(r, 250));
+      if (!signOutPending()) return true;
+    }
+    store.set(LEASE, String(Date.now() + 15000));
+    try { return await run(); } finally { store.remove(LEASE); }
+  };
+  inflight = (async () => {
+    try {
+      if (typeof navigator !== 'undefined' && navigator.locks?.request) return await navigator.locks.request('lifeis-logout', run);
+      return await withLease();
+    } catch { return false; } finally { inflight = null; }
+  })();
+  return inflight;
+}

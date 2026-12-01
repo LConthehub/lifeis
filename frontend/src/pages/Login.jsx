@@ -3,6 +3,7 @@ import axios from 'axios';
 import { Field, inputClass, buttonClass, errorMessage } from '../components/ui';
 import { passkeyCancelled, passkeysUsable, secondStepWithPasskey, signInWithPasskey } from '../components/passkeys';
 import { chooseAgain, linkedServer } from '../where';
+import { signInBlocked } from '../screenGuard';
 import Art, { Stripe } from '../components/Art';
 
 const tall = 'min-h-[44px]';
@@ -10,7 +11,7 @@ const input = `${inputClass} ${tall}`;
 const solid = `${buttonClass} ${tall}`;
 const link = `${tall} rounded-lg px-2 text-sm text-life-700 underline dark:text-life-100`;
 
-export default function Login({ setupRequired, local = true, offline, demo = null, signedOutNotice = '', onDone }) {
+export default function Login({ setupRequired, local = true, offline, demo = null, signedOutNotice = '', waiting = false, onDone }) {
   const [form, setForm] = useState({ username: '', password: '' });
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
@@ -29,6 +30,7 @@ export default function Login({ setupRequired, local = true, offline, demo = nul
 
   const submit = async (e) => {
     e.preventDefault();
+    if (signInBlocked()) { setError('Signing you out first. Try again in a moment.'); return; }
     setBusy(true);
     setError('');
     try {
@@ -43,6 +45,7 @@ export default function Login({ setupRequired, local = true, offline, demo = nul
 
   const sendCode = async (e) => {
     e.preventDefault();
+    if (signInBlocked()) { setError('Signing you out first. Try again in a moment.'); return; }
     setBusy(true);
     setError('');
     try {
@@ -58,6 +61,7 @@ export default function Login({ setupRequired, local = true, offline, demo = nul
   };
 
   const usePasskey = async (second_step) => {
+    if (signInBlocked()) { setError('Signing you out first. Try again in a moment.'); return; }
     setBusy(true);
     setError('');
     try {
@@ -74,6 +78,7 @@ export default function Login({ setupRequired, local = true, offline, demo = nul
 
   // A demo's sign-in is the same for everyone, so it's one tap.
   const enterDemo = async () => {
+    if (signInBlocked()) { setError('Signing you out first. Try again in a moment.'); return; }
     setBusy(true); setError('');
     try { await axios.post('/api/auth/login', demo); onDone(); } catch (err) { setError(errorMessage(err, "The demo couldn't be opened")); } finally { setBusy(false); }
   };
@@ -121,10 +126,10 @@ export default function Login({ setupRequired, local = true, offline, demo = nul
             </>
           )}
           {error && <p role="alert" className="text-sm text-red-600">{error}</p>}
-          <button type="submit" disabled={busy} className={`${solid} w-full`}>Sign in</button>
+          <button type="submit" disabled={busy || waiting} className={`${solid} w-full`}>Sign in</button>
           <div className="flex flex-col items-start gap-1">
             <button type="button" className={link} onClick={() => { setRecovery(!recovery); setCode(''); setError(''); }}>{recovery ? 'Use a code from my app instead' : 'Use a recovery code instead'}</button>
-            {second.passkey && passkeysUsable() && <button type="button" disabled={busy} className={link} onClick={() => usePasskey(true)}>Use a passkey instead</button>}
+            {second.passkey && passkeysUsable() && <button type="button" disabled={busy || waiting} className={link} onClick={() => usePasskey(true)}>Use a passkey instead</button>}
             <button type="button" className={link} onClick={() => back()}>Back</button>
           </div>
         </form>
@@ -136,12 +141,13 @@ export default function Login({ setupRequired, local = true, offline, demo = nul
     <main className="flex min-h-screen items-center justify-center px-4">
       <form onSubmit={submit} className={wrapper}>
         {heading(setupRequired ? 'Make your account. It stays on this computer.' : 'Sign in to your home.')}
+        {waiting && <p className="rounded-lg bg-honey-100 px-3 py-2 text-sm text-gray-800" role="status" data-signing-out>One moment. Life Is is finishing the sign-out before anyone signs in.</p>}
         {signedOutNotice && <p className="rounded-lg bg-honey-100 px-3 py-2 text-sm text-gray-800" role="status" data-signed-out>{signedOutNotice}</p>}
         {setupRequired && !local && <p className="rounded-lg bg-honey-100 px-3 py-2 text-sm text-honey-700">Nobody has signed up yet. The first account can only be made on the computer Life Is runs on.</p>}
         {demo && !setupRequired && (
           <div className="space-y-2 rounded-xl bg-life-50 p-3 dark:bg-life-800" data-demo>
             <p className="text-sm text-gray-700 dark:text-life-100">This is a demo: a made-up household you can look around and change. Everything is reset each night.</p>
-            <button type="button" onClick={enterDemo} disabled={busy} className={`${solid} w-full`}>Try the demo</button>
+            <button type="button" onClick={enterDemo} disabled={busy || waiting} className={`${solid} w-full`}>Try the demo</button>
             <p className="text-center text-xs text-gray-500 dark:text-life-300">or sign in below as <span className="font-mono">{demo.username}</span></p>
           </div>
         )}
@@ -150,9 +156,9 @@ export default function Login({ setupRequired, local = true, offline, demo = nul
         <Field label="Password"><input type="password" autoComplete={setupRequired ? 'new-password' : 'current-password'} required minLength={setupRequired ? 12 : undefined} value={form.password} onChange={(e) => setForm({ ...form, password: e.target.value })} className={input} /></Field>
         {setupRequired && <p className="text-xs text-gray-500 dark:text-life-200">At least 12 characters. Write it down somewhere safe: nobody can reset it for you.</p>}
         {error && <p role="alert" className="text-sm text-red-600">{error}</p>}
-        <button type="submit" disabled={busy} className={`${solid} w-full`}>{setupRequired ? 'Make my account' : 'Sign in'}</button>
+        <button type="submit" disabled={busy || waiting} className={`${solid} w-full`}>{setupRequired ? 'Make my account' : 'Sign in'}</button>
         {!setupRequired && !demo && passkeysUsable() && (
-          <button type="button" disabled={busy} onClick={() => usePasskey(false)} className={`${tall} w-full rounded-full border border-life-300 px-4 py-2 text-sm font-medium text-life-700 hover:bg-life-50 disabled:opacity-50 dark:border-life-600 dark:text-life-100 dark:hover:bg-life-800`}>Sign in with a passkey</button>
+          <button type="button" disabled={busy || waiting} onClick={() => usePasskey(false)} className={`${tall} w-full rounded-full border border-life-300 px-4 py-2 text-sm font-medium text-life-700 hover:bg-life-50 disabled:opacity-50 dark:border-life-600 dark:text-life-100 dark:hover:bg-life-800`}>Sign in with a passkey</button>
         )}
         {linkedServer() && <p className="text-center text-xs text-gray-500 dark:text-life-200">At <span className="break-all">{linkedServer()}</span>. <button type="button" onClick={chooseAgain} className="underline">Use a different one</button></p>}
       </form>

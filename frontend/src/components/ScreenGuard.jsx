@@ -6,19 +6,26 @@ import { lastUse, markUse } from '../screenGuard';
 /**
  * Clearing the screen when nobody is using Life Is.
  *
- * What counts as use: a pointer, touch, key, scroll or wheel in any tab of this browser (a tab says so to the others
- * through this browser's storage, as a time). Requests the page makes by itself are not use. Time is read from the
- * clock, not only from timers, because a tablet or a laptop that goes to sleep stops its timers: the clock is looked at
- * every second, and again at once when the tab is shown, focused or restored.
+ * What counts as use: a real (trusted) press, touch, key, wheel or click, and a mouse that has really moved to another
+ * place on the screen, in any tab of this browser (a tab says so to the others through this browser's storage, as a time).
+ * What does not: `scroll` (a page can scroll itself), anything a script made up, a pointer event that did not change the
+ * pointer's place, and requests the page makes by itself. Dragging a scroll bar counts only when it starts, and a screen
+ * reader or switch device counts only as far as it makes real key, touch or click events.
+ *
+ * The time is read from the clock, not only from timers, because a tablet or a laptop that goes to sleep stops its
+ * timers: the clock is looked at every second, and at once when the tab is shown, focused or restored, and before any
+ * touch or key is counted. A touch that lands after the time is up does not count as use: it signs out.
  *
  * How the server counts (server/src/auth.ts): it signs a session out when its "last seen" is older than the person's
  * time. Requests the person makes move "last seen" up; the page's own background refreshes send X-Background and do
  * not. Someone reading or typing sends nothing, so while they are using the page it says so: at most once every
  * minute (or a quarter of the time, if that is shorter) it posts how many seconds ago they last used it. The server
  * moves "last seen" to that moment, never later than now. A page that is not used says nothing, so the server's own
- * limit still runs, and the page signs itself out at the same time it ends.
+ * limit still runs, and the page signs itself out at the same time it ends. An older server that has no such address
+ * (404) is asked no more for this page load, and its own limit works as it always has.
  */
-const EVENTS = ['pointerdown', 'pointermove', 'keydown', 'touchstart', 'scroll', 'wheel'];
+const EVENTS = ['pointerdown', 'pointermove', 'touchstart', 'touchmove', 'wheel', 'keydown', 'click'];
+let pingsOff = false;
 
 /**
  * Watches for idle time. `minutes` is the person's own limit (0 = never). `onExpire()` is called once the time is up.
@@ -34,43 +41,63 @@ export function useIdleGuard({ enabled, minutes, onExpire }) {
   // One minute before the end, or at half the time when the limit is under two minutes.
   const lead = minutes >= 2 ? 60_000 : limit / 2;
 
+  /** How long nobody has used Life Is, by the clock. A clock set back counts from now. */
+  const idleFor = useCallback(() => {
+    const now = Date.now();
+    const last = lastUse();
+    if (last > now) { markUse(now, true); return 0; }
+    return now - last;
+  }, []);
+
   const ping = useCallback(() => {
-    if (!dirty.current) return;
+    if (!dirty.current || pingsOff) return;
     dirty.current = false;
     const idle = Math.max(0, Math.round((Date.now() - lastUse()) / 1000));
     axios.post('/api/auth/active', { idle_seconds: idle }, { headers: { 'X-Background': '1' } }).catch((err) => {
-      if (err?.response?.status === 401) expireRef.current('idle');
+      const status = err?.response?.status;
+      if (status === 401) expireRef.current('idle');
+      else if (status === 404 || status === 405) pingsOff = true; // an older Life Is: no more asking
       else dirty.current = true; // not delivered: tried again at the next beat
     });
   }, []);
 
   const stay = useCallback(() => {
+    if (limit && idleFor() >= limit) { expireRef.current('idle'); return; } // too late: not counted as use
     markUse(Date.now(), true);
     dirty.current = true;
     warned.current = false;
     setWarning(false);
     ping();
-  }, [ping]);
+  }, [ping, idleFor, limit]);
 
   useEffect(() => {
     if (!enabled || !limit) { warned.current = false; setWarning(false); return undefined; }
-    markUse(Date.now(), true); // opening Life Is, or signing in, is use
+    // Someone already signed in who comes back to a page whose time is up is signed out, not counted as using it. A real
+    // new sign-in has already started the time afresh (App.jsx calls resetUse).
+    if (idleFor() >= limit) { queueMicrotask(() => expireRef.current('idle')); return undefined; }
+    markUse(Date.now(), true); // opening Life Is is use
     dirty.current = true;
     let handled = 0;
-    const use = () => {
+    let at = null;
+    const use = (event) => {
+      if (event && event.isTrusted === false) return; // something the page did to itself
+      if (event?.type === 'pointermove') {
+        // Only a pointer that is really somewhere else.
+        if (at && at.x === event.screenX && at.y === event.screenY) return;
+        at = { x: event.screenX, y: event.screenY };
+      }
       const now = Date.now();
       if (now - handled < 200) return;
       handled = now;
+      // The time first: a touch that lands after a sleep, before the next look at the clock, does not start it again.
+      if (idleFor() >= limit) { expireRef.current('idle'); return; }
       markUse(now);
       dirty.current = true;
       // Any use at all dismisses the notice, and the server hears of it at once, not at the next beat.
       if (warned.current) { warned.current = false; setWarning(false); ping(); }
     };
     const check = () => {
-      const now = Date.now();
-      let last = lastUse();
-      if (last > now) { markUse(now, true); last = now; } // the clock was set back: counted from now
-      const idle = now - last;
+      const idle = idleFor();
       if (idle >= limit) { expireRef.current('idle'); return; }
       if (idle >= limit - lead) {
         if (!warned.current) { warned.current = true; setWarning(true); dirty.current = true; ping(); } // the server is told the true time first
@@ -92,7 +119,7 @@ export function useIdleGuard({ enabled, minutes, onExpire }) {
       window.removeEventListener('online', check);
       clearInterval(looking); clearInterval(beat);
     };
-  }, [enabled, limit, lead, ping]);
+  }, [enabled, limit, lead, ping, idleFor]);
 
   return { warning: warning && enabled && limit > 0, lead, stay };
 }
@@ -100,9 +127,21 @@ export function useIdleGuard({ enabled, minutes, onExpire }) {
 /** "Still there?": over the page a minute before Life Is signs out. The button has focus and counts as use. */
 export function IdleNotice({ lead, onStay }) {
   const button = useRef(null);
-  useEffect(() => { button.current?.focus(); }, []);
-  // A cooking timer runs on the server and keeps counting after sign-out, but only rings on the page while signed in:
-  // say so, and whether a browser notice or ntfy will tell them. Asked quietly (not use). Nothing is said when none runs.
+  const box = useRef(null);
+  useEffect(() => {
+    // Where focus was, so it can go back there when the notice closes (if that is still on the page).
+    const was = document.activeElement;
+    button.current?.focus();
+    // Focus cannot go behind the notice while it is open.
+    const keep = (event) => { if (box.current && !box.current.contains(event.target)) button.current?.focus(); };
+    document.addEventListener('focusin', keep);
+    return () => {
+      document.removeEventListener('focusin', keep);
+      if (was && was !== document.body && was.isConnected && typeof was.focus === 'function') was.focus();
+    };
+  }, []);
+  // A cooking timer runs on the server and keeps counting after sign-out. Said only when it is true: a timer is running, and
+  // a way that reaches the person without this page is certain (an ntfy topic, or a browser that said yes). Asked quietly (not use).
   const [timer, setTimer] = useState(null);
   useEffect(() => {
     let live = true;
@@ -110,8 +149,8 @@ export function IdleNotice({ lead, onStay }) {
       try {
         const quiet = { headers: { 'X-Background': '1' } };
         if (!(await axios.get('/api/cooking/timers', quiet)).data.length) return;
-        const ways = (await axios.get('/api/reminders', quiet)).data.settings;
-        if (live) setTimer({ told: Boolean(ways.push || ways.ntfy) });
+        const { settings, browsers, can } = (await axios.get('/api/reminders', quiet)).data;
+        if (live) setTimer({ told: Boolean(settings.ntfy && can.ntfy) || Boolean(settings.push && can.push && browsers.length > 0) });
       } catch { /* nothing to add */ }
     })();
     return () => { live = false; };
@@ -119,18 +158,35 @@ export function IdleNotice({ lead, onStay }) {
   const when = lead >= 60_000 ? '1 minute' : `${Math.max(1, Math.round(lead / 1000))} seconds`;
   return (
     <div className="fixed inset-0 z-[90] flex items-center justify-center bg-black/50 p-4" data-idle-notice>
-      <div role="alertdialog" aria-modal="true" aria-labelledby="idle-title" aria-describedby="idle-more"
+      <div ref={box} role="alertdialog" aria-modal="true" aria-labelledby="idle-title" aria-describedby="idle-more"
         className="w-full max-w-sm space-y-3 rounded-2xl bg-card p-5 text-gray-900 shadow-xl ring-1 ring-life-200 dark:bg-life-900 dark:text-life-50 dark:ring-life-600">
         <h2 id="idle-title" className="text-lg font-semibold text-life-800 dark:text-life-50">Still there? Life Is signs out in {when}.</h2>
         <p id="idle-more" className="text-sm text-gray-700 dark:text-life-100">Anything you haven’t saved will be lost.</p>
         {timer && (
           <p className="text-sm text-gray-700 dark:text-life-100" data-idle-timer>
-            A cooking timer is running. It keeps counting while you are signed out. {timer.told ? 'You will still get its notice.' : 'Nothing will tell you when it ends.'}
+            A cooking timer is running. It keeps counting while you are signed out.{timer.told ? ' You will still get its notice.' : ''}
           </p>
         )}
         <button ref={button} type="button" onClick={onStay} className={`${buttonClass} min-h-[44px] w-full`}>Stay signed in</button>
       </div>
     </div>
+  );
+}
+
+/**
+ * Shown while a sign-out has not been confirmed by Life Is (it could not be reached, or answered with an error). It says
+ * nothing about being signed out, because that is not known.
+ */
+export function SignOutPending({ onTry }) {
+  const [busy, setBusy] = useState(false);
+  const go = async () => { setBusy(true); try { await onTry(); } finally { setBusy(false); } };
+  return (
+    <main className="flex min-h-screen items-center justify-center bg-paper px-4 dark:bg-night" data-signout-pending>
+      <div className="max-w-sm space-y-3 text-center">
+        <p role="alert" className="text-sm text-gray-800 dark:text-life-50">Life Is couldn’t be reached, so you may still be signed in here. Keep this page closed to others and try again.</p>
+        <button type="button" disabled={busy} onClick={go} className={`${buttonClass} min-h-[44px] min-w-[44px]`} autoFocus>Try again</button>
+      </div>
+    </main>
   );
 }
 

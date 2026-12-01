@@ -162,7 +162,7 @@ export default function PrivacyCheck() {
             )}
             {reminders.can?.push && (
               <Line on={ways.push} title="This browser, and others you allow" to="/settings/reminders" change="Change it in Reminders">
-                <p>{!ways.push ? 'Off. Nothing is shown.' : ways.say?.push === true
+                <p>{!ways.push ? 'Off. Nothing is shown.' : !ways.say ? reminders.services?.push?.sends : ways.say.push === true
                   ? 'Says what each thing is, so anyone who sees a locked screen can read it. Your browser maker sees that a message went, not what it says.'
                   : 'Says only how many things are due. A cooking timer says only that a timer is done. Your browser maker sees that a message went, not what it says.'}</p>
               </Line>

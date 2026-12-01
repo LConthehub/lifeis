@@ -38,7 +38,7 @@ export function RemindersSettings() {
     setBusy(which ?? 'save');
     // Shown at once (a box ticks when it's tapped); what Life Is kept replaces it when it answers.
     const before = state;
-    setState({ ...state, settings: { ...state.settings, ...change, covers: { ...state.settings.covers, ...(change.covers ?? {}) }, say: { ...state.settings.say, ...(change.say ?? {}) } } });
+    setState({ ...state, settings: { ...state.settings, ...change, covers: { ...state.settings.covers, ...(change.covers ?? {}) }, ...(state.settings.say ? { say: { ...state.settings.say, ...(change.say ?? {}) } } : {}) } });
     try {
       setState((await axios.put('/api/reminders', { ...change, zone: zone() })).data);
       // The phone sets every reminder again in the new words at once, so none in the old words is left waiting.
@@ -107,7 +107,7 @@ export function RemindersSettings() {
         {inApp() && (
           <Way icon="phone" title="On this phone" on={s.phone} said={said.phone}
             sends="Made on this phone from what’s kept on it, at your time each morning. Nothing leaves the phone."
-            extra={<SayBox way="phone" what="The lock screen" checked={s.say.phone} save={save} said={said['phone-say']} />}
+            extra={s.say ? <SayBox way="phone" what="The lock screen" checked={s.say.phone === true} save={save} said={said['phone-say']} /> : <p className="text-sm text-gray-700 dark:text-life-100" data-say-phone-fixed>The lock screen shows only how many things are due.</p>}
             actions={<button type="button" disabled={busy === 'phone'} onClick={async () => { await save({ phone: !s.phone }, 'phone'); window.dispatchEvent(new Event('lifeis-reminders')); }} className={quietButtonClass}>{s.phone ? 'Turn off' : 'Turn on'}</button>} />
         )}
         {!onDevice() && state.can.mail_available && (
@@ -121,7 +121,7 @@ export function RemindersSettings() {
         )}
         {!onDevice() && state.can.push && (
           <Way icon="reminder" title="This browser, and others you allow" on={s.push} said={said.push} sends={state.services.push.sends}
-            extra={<SayBox way="push" what="The notice" checked={s.say.push} save={save} said={said['push-say']} />}
+            extra={s.say ? <SayBox way="push" what="The notice" checked={s.say.push === true} save={save} said={said['push-say']} /> : null}
             actions={!window.isSecureContext ? <span className="text-sm text-gray-500 dark:text-life-300">Open Life Is at its https address to allow these.</span> : (
               <>
                 <button type="button" disabled={busy === 'push'} onClick={allowHere} className={quietButtonClass}>Allow on this browser</button>
