@@ -401,7 +401,8 @@ const lifeBox = page.locator('section', { has: page.getByRole('heading', { name:
 const lifeText = await lifeBox.innerText();
 const order = ['Arts and crafts', 'Garden', 'Outdoors', 'Music', 'Writing and study'].map((w) => lifeText.indexOf(w));
 check('Settings: the lines are Arts and crafts, Garden, Outdoors, Music and Writing and study, in order', order.every((n, k) => n >= 0 && (k === 0 || n > order[k - 1])), lifeText.slice(0, 400));
-check('Settings: then the Car group', await lifeBox.locator('legend', { hasText: /^Car$/ }).count() === 1);
+check('Settings: Car is a choice in Around the home, with no heading of its own', await lifeBox.locator('legend', { hasText: /^Car$/ }).count() === 0
+  && await lifeBox.locator('fieldset', { has: page.locator('legend', { hasText: /^Around the home$/i }) }).first().getByLabel(/^Car/).count() === 1);
 check('Settings: no line promises ready-made kinds', !/ready-made kinds/.test(lifeText) && /Unchecking never deletes anything/.test(lifeText));
 await lifeBox.getByLabel(/^Arts and crafts/).check(); await wait(300);
 await lifeBox.scrollIntoViewIfNeeded();
