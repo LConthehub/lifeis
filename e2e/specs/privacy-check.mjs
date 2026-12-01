@@ -135,6 +135,33 @@ check('it opens the Connections group with a link to the page', /\/settings\/con
 await open.click(); await wait(1800);
 check('and the link opens the page', /\/what-this-app-sends$/.test(page.url()));
 
+// ---- what reminders show on a locked phone, in each case ----
+await page.goto(base + '/privacy-check'); await wait(1800);
+let r = flat(await part('reminders').innerText());
+check('with every way off, each says nothing is shown', /This browser, and others you allow.*Off\. Nothing is shown\./.test(r) && /ntfy.*Off\. Nothing is shown\./.test(r), r);
+await api('PUT', '/api/reminders', { push: true });
+await page.goto(base + '/privacy-check'); await wait(1800);
+r = flat(await part('reminders').innerText());
+check('browser notifications on and not saying what each thing is: only how many, a timer only that it is done', /Says only how many things are due\. A cooking timer says only that a timer is done\. Your browser maker sees that a message went, not what it says\./.test(r), r);
+await api('PUT', '/api/reminders', { say: { push: true } });
+await page.goto(base + '/privacy-check'); await wait(1800);
+r = flat(await part('reminders').innerText());
+check('chosen to say what each thing is: it says anyone who sees a locked screen can read it', /Says what each thing is, so anyone who sees a locked screen can read it\./.test(r) && !/Says only how many things are due\. A cooking timer says only that a timer is done\. Your browser/.test(r), r);
+await api('PUT', '/api/reminders', { say: { push: false }, ntfy: { server: 'https://ntfy.sh', topic: '', detail: 'count' } });
+await page.goto(base + '/privacy-check'); await wait(1800);
+r = flat(await part('reminders').innerText());
+check('ntfy sending only counts says so, and that a timer says only that it is done', /ntfy.*Says only how many things are due\. A cooking timer says only that a timer is done\./.test(r), r);
+await part('reminders').screenshot({ path: shots + '/privacy-checkup-reminders-375.png' });
+// Hide now, on this device: off, then on.
+check('Hide now is listed, off to begin with', /Hide now.*Off/.test(flat(await part('screen').innerText())));
+await page.evaluate(() => localStorage.setItem('lifeis.hide-now', '1'));
+await page.goto(base + '/privacy-check'); await wait(1800);
+const screen = flat(await part('screen').innerText());
+check('turned on, Hide now says it covers the screen and signs you out', /Hide now.*On.*A Hide button in the top bar covers the screen and signs you out, here and in every other tab of this browser\./.test(screen), screen);
+check('the signing-out line says a notice comes first', /A notice comes a minute before, then the screen clears and you are signed out\./.test(screen), screen);
+await api('PUT', '/api/reminders', { push: false, ntfy: null });
+await page.evaluate(() => localStorage.removeItem('lifeis.hide-now'));
+
 // ---- the phone app keeping everything on the phone: its own way to check ----
 const phone = await context.newPage();
 await phone.addInitScript(() => { window.lifeisApp = { place: { kind: 'device' }, chooseAgain() {} }; });

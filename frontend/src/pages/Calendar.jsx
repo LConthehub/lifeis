@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import Icon from '../components/Icon';
 import axios from 'axios';
@@ -125,6 +125,7 @@ function EventForm({ event, onDone }) {
   // Remove asks first, names the date, and can't be pressed twice. There is no Undo: what it was tied to (its tags, a holiday made from it) cannot be put back exactly.
   const [asking, setAsking] = useState(false);
   const [removing, setRemoving] = useState(false);
+  const sent = useRef(false);
   const set = (k) => (e) => setForm({ ...form, [k]: e.target.value });
   const submit = async (e) => {
     e.preventDefault();
@@ -136,10 +137,10 @@ function EventForm({ event, onDone }) {
     } catch (err) { setError(errorMessage(err, "Couldn't save")); }
   };
   const remove = async () => {
-    if (removing) return;
-    setRemoving(true); setError('');
+    if (sent.current) return;
+    sent.current = true; setRemoving(true); setError('');
     try { await axios.delete(`/api/calendar/events/${event.id}`); onDone(); }
-    catch (err) { setError(errorMessage(err, "That wasn't removed. Try again.")); setRemoving(false); }
+    catch (err) { setError(errorMessage(err, "That wasn't removed. Try again.")); sent.current = false; setRemoving(false); }
   };
   // A birthday, anniversary or other yearly date becomes a holiday with one tap: its own plan each year, started from last year's.
   const makeHoliday = async () => {

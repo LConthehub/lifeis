@@ -81,6 +81,9 @@ const SUITE = [
   { specs: ['assistant'] },
   { specs: ['connector'] },
   { specs: ['privacy-check'] },
+  // Clearing the screen when idle and Hide now, with a sign-in; and the same in the phone app's own pages. The calendar's Remove.
+  { specs: ['privacy-screen'], account: TRIAL },
+  { specs: ['calendar-remove'], account: TRIAL },
   { specs: ['home'], account: TRIAL, online: true },
   { specs: ['calendar-link'], account: TRIAL },
   { specs: ['busy-link'], account: TRIAL },
@@ -120,6 +123,7 @@ const SUITE = [
   { specs: ['browser-demo'], files: 'frontend/dist-demo' },
   { specs: ['trial'], phone: true },
   { specs: ['unlock'], phone: true },
+  { specs: ['privacy-screen-phone'], phone: true },
   { specs: ['barcode-lookups'], online: true },
   { specs: ['screen-sizes'], slow: true },
 ];

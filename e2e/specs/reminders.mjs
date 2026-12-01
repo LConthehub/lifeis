@@ -2,7 +2,7 @@
 // morning's digest, and ntfy turned on and tried against a stand-in ntfy server.
 import { browserChoice } from '../browser.mjs';
 import { chromium } from 'playwright-core';
-const [base] = process.argv.slice(2);
+const [base, shots] = process.argv.slice(2);
 const PASS = 'trial-only-password-8031';
 const NTFY = 'http://127.0.0.1:8098';
 const results = [];
@@ -10,7 +10,7 @@ const check = (name, ok, extra = '') => { results.push(`${ok ? 'PASS' : 'FAIL'} 
 process.on('exit', () => console.log(results.join(String.fromCharCode(10))));
 
 const browser = await chromium.launch({ ...browserChoice, headless: true });
-const page = await (await browser.newContext({ viewport: { width: 393, height: 852 } })).newPage();
+const page = await (await browser.newContext({ viewport: { width: 375, height: 812 }, deviceScaleFactor: 2 })).newPage();
 page.on('pageerror', (e) => check('no page errors', false, e.message));
 await page.goto(base + '/'); await page.waitForTimeout(1000);
 await page.getByRole('textbox').first().fill('ana');
@@ -57,6 +57,20 @@ await ntfy.getByLabel(/Say what each thing is/).check(); await page.waitForTimeo
 await ntfy.getByRole('button', { name: 'Send one now' }).click(); await page.waitForTimeout(1500);
 const again = await (await fetch(`${NTFY}/_seen`)).json();
 check('asked to, it says what each thing is', again[1]?.body?.startsWith('! Test the smoke alarms: due today'), again[1]?.body?.split('\n')[0]);
+
+// "Say what each thing is" for browser notifications: off to begin with, and the page says what really happens in each case.
+const browserWay = page.getByRole('region', { name: 'This browser, and others you allow' });
+const sayBox = browserWay.locator('[data-say=push]');
+check('browser notifications have "Say what each thing is", off to begin with', await sayBox.isVisible() && !(await sayBox.getByRole('checkbox').isChecked()));
+check('and the page says the notice shows only how many things are due', /The notice shows only how many things are due\./.test((await sayBox.innerText()).replace(/\s+/g, ' ')));
+check('the sentence under "What it sends" says the same', /Your screen shows only how many things are due, unless you choose to say what each one is\./.test((await browserWay.innerText()).replace(/\s+/g, ' ')));
+check('nobody has said yes in the saved settings', (await page.evaluate(() => fetch('/api/reminders').then((r) => r.json()))).settings.say.push === false);
+await page.screenshot({ path: shots + '/reminders-private-375.png', fullPage: true });
+await sayBox.getByRole('checkbox').check(); await page.waitForTimeout(800);
+check('checking it is kept, and the page says what is shown now', (await page.evaluate(() => fetch('/api/reminders').then((r) => r.json()))).settings.say.push === true && /The notice shows what each thing is\. Anyone who can see your screen can read it\./.test((await sayBox.innerText()).replace(/\s+/g, ' ')));
+await sayBox.getByRole('checkbox').uncheck(); await page.waitForTimeout(800);
+check('and unchecking puts it back to private', (await page.evaluate(() => fetch('/api/reminders').then((r) => r.json()))).settings.say.push === false);
+check('the way for this phone is not shown in a browser', (await page.getByRole('region', { name: 'On this phone' }).count()) === 0);
 
 const worker = await page.evaluate(() => fetch('/sw.js').then(async (r) => [r.status, r.headers.get('content-type'), (await r.text()).includes("addEventListener('push'")]));
 check('the browser’s reminder helper is served', worker[0] === 200 && /javascript/.test(worker[1] ?? '') && worker[2], JSON.stringify(worker));
