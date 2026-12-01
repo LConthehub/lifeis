@@ -81,7 +81,7 @@ intro: The Android app is being tested before it goes on Google Play. Testing st
 step 1 title: Step 1. Join the testers' group
 step 1 text: Join the testers' Google Group first. Being in the group is what lets you opt in once testing opens.
 step 1 button: Join the testers' group
-step 1 link: TESTER_GROUP_URL
+step 1 link: https://groups.google.com/g/life-is-testing
 step 1 soon: The group link is coming. Check back here soon.
 step 2 title: Step 2. Opt in on Google Play
 step 2 text: When testing opens, use the Google Play link to opt in and install the app.
