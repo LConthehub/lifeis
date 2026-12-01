@@ -137,7 +137,8 @@ function arrange(catalog) {
     const renamed = own && !same(own.name, k.name) ? own.name : null;
     const path = s ? `${g.name} › ${s.name}` : g.name;
     return { ...k, own, renamed, path, group: g.key, section: s?.key ?? null,
-      // The label alone is not clear when two kinds share it ("Patterns"): then the full name shows.
+      // Inside its section, the short name. In search, the full name when two kinds share the short one ("Patterns").
+      treeName: renamed ?? k.label,
       shownName: renamed ?? (labels.get(k.label.toLowerCase()) > 1 ? k.name : k.label),
       hay: [k.name, k.label, g.name, s?.name ?? '', ...(k.search ?? []), renamed ?? ''].join(' ') };
   };
@@ -165,7 +166,7 @@ export function KindPicker({ value, kinds, onChange, label = 'Kind of thing', id
   const current = kinds.find((k) => k.id === Number(value));
   return (
     <>
-      <Opener id={id} label={label} value={current ? `${current.icon ? `${current.icon} ` : ''}${current.name}` : ''} empty="Choose a kind of thing" hint={current ? 'Change' : 'Choose'} onOpen={() => setOpen(true)} />
+      <Opener id={id} label={label} value={current ? current.name : ''} empty="Choose a kind of thing" hint={current ? 'Change' : 'Choose'} onOpen={() => setOpen(true)} />
       {open && <KindSheet currentId={current?.id ?? null} onClose={() => setOpen(false)} onPick={(kind) => { setOpen(false); onChange(kind); }} />}
     </>
   );
@@ -244,15 +245,15 @@ function KindSheet({ currentId, onClose, onPick }) {
     }
   };
 
-  const kindRow = (k, indent = false) => {
+  const kindRow = (k) => {
     const picked = k.kind_id !== null && k.kind_id === currentId;
     const making = working === k.key;
     return (
       <li key={k.key} className={divider}>
         <button type="button" ref={picked ? currentRow : null} onClick={() => choose(k)} disabled={working !== null} data-kind-key={k.key} data-current={picked || undefined}
-          className={`${rowBase} ${picked ? rowPicked : rowIdle} ${working !== null && !making ? 'opacity-60' : ''} ${indent ? '' : ''}`}>
+          className={`${rowBase} ${picked ? rowPicked : rowIdle} ${working !== null && !making ? 'opacity-60' : ''}`}>
           <span className="min-w-0 flex-1">
-            <span className="block">{k.shownName}{picked && <span className="sr-only">, current choice</span>}</span>
+            <span className="block">{k.treeName ?? k.shownName}{picked && <span className="sr-only">, current choice</span>}</span>
             {k.private && <span className={picked ? smallPicked : small} data-private>{PRIVATE_WORDS}</span>}
           </span>
           {making ? <span className="text-xs" role="status">Making…</span> : picked ? <span aria-hidden="true" className="text-lg">✓</span> : null}

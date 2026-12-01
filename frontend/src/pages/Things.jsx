@@ -7,7 +7,7 @@ import { ScanSticker } from './Places';
 import PlacePicker from '../components/PlacePicker';
 import { kindChoices, useProjectKinds } from '../projectKinds';
 import { KindPicker } from '../components/ListPicker';
-import { AnswerText, SafeForFields, readSafeQuestion, safeToSend, startSafe, useInMessage } from '../components/SafeFor';
+import { AnswerText, SafeForFields, readSafeQuestion, safeToSend, startSafe, unreadableTemp, useInMessage } from '../components/SafeFor';
 import { money } from '../components/Records';
 import HomeboxIn from '../components/HomeboxIn';
 import { BulkBar, PickBox, SelectButton, TagChips, TagFilter, TagPicker, saveTags, useSelecting } from '../components/tags';
@@ -364,6 +364,8 @@ export function ItemForm({ item, kinds, places, onPlaces, onDone }) {
   const submit = async (e) => {
     e.preventDefault();
     if (!kind) { setError('Choose a kind of thing first.'); return; }
+    const badTemp = kind.safe_for ? unreadableTemp(safe, changed) : null;
+    if (badTemp) { setError(`Type only the number for the ${badTemp}, like 450. Nothing was saved yet.`); return; }
     const values = {};
     // Every detail with a value is sent, hidden ones too: a detail that does not apply right now is kept, never erased.
     for (const f of kind.fields) {

@@ -76,6 +76,14 @@ export function safeToSend(safe, changed) {
   });
 }
 
+/**
+ * The first changed use whose temperature isn't a plain number ("450F"), or null. Nothing may be saved then: without this, the
+ * limit would be lost and a Yes would show with none. The box takes any words, because a number box hands back an empty one for "450F".
+ */
+export function unreadableTemp(safe, changed) {
+  return changed.find((use) => (use === 'oven' || use === 'broiler') && safe[use].answer === 'yes' && safe[use].temp.trim() !== '' && !/^\d+$/.test(safe[use].temp.trim())) ?? null;
+}
+
 /** Which use a message from the server is about, when it names one. */
 export function useInMessage(message, safe, changed) {
   const text = String(message || '').toLowerCase();
@@ -114,7 +122,7 @@ export function SafeForFields({ safe, setUse, errorFor, generalError }) {
             {s.answer === 'yes' && heat && (
               <label className="block space-y-1">
                 <span className="block text-xs font-medium text-gray-600 dark:text-life-200">{`Highest temperature for the ${use} (°F)`}</span>
-                <input type="number" inputMode="numeric" step="1" value={s.temp} onChange={(e) => setUse(use, { temp: e.target.value })} className={`${inputClass} min-h-[44px]`} />
+                <input type="text" inputMode="numeric" autoComplete="off" value={s.temp} onChange={(e) => setUse(use, { temp: e.target.value })} className={`${inputClass} min-h-[44px]`} />
               </label>
             )}
             {s.answer === 'yes' && use === 'stovetop' && (
@@ -129,7 +137,7 @@ export function SafeForFields({ safe, setUse, errorFor, generalError }) {
             {s.answer !== 'unsure' && (
               <label className="block space-y-1">
                 <span className="block text-xs font-medium text-gray-600 dark:text-life-200">{`Note about the ${use} (optional)`}</span>
-                <input value={s.note} maxLength={200} onChange={(e) => setUse(use, { note: e.target.value })} placeholder="No lid, hand wash only" className={`${inputClass} min-h-[44px]`} />
+                <input value={s.note} maxLength={200} onChange={(e) => setUse(use, { note: e.target.value })} placeholder="For example, not with the lid" className={`${inputClass} min-h-[44px]`} />
               </label>
             )}
             {err && <p className="text-sm text-red-600" role="alert">{err}</p>}

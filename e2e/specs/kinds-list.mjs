@@ -315,6 +315,21 @@ await page.getByRole('dialog').locator('input[name="safe-oven"][value="unsure"]'
 await page.getByRole('dialog').getByRole('button', { name: 'Save' }).click(); await wait(1500);
 skillet = (await api(page, 'GET', '/api/things/items')).json.find((i) => i.name === 'Lodge skillet');
 check('changing to Not sure takes the answer and its note back', oven(skillet).answer === 'unsure' && oven(skillet).note === null);
+// A temperature that isn't a plain number stops the save. It must never be dropped, which would leave a Yes with no limit.
+await page.getByRole('button', { name: 'Change', exact: true }).first().click(); await wait(800);
+for (const typed of ['450F', '450 degrees', '4e2', 'hot']) {
+  await page.getByRole('dialog').locator('input[name="safe-oven"][value="yes"]').check();
+  await page.getByRole('dialog').getByLabel('Highest temperature for the oven (°F)').fill(typed);
+  await page.getByRole('dialog').getByRole('button', { name: 'Save' }).click(); await wait(900);
+  const said = await page.getByRole('dialog').locator('[data-use="oven"] [role="alert"]').innerText().catch(() => '');
+  const kept = await page.getByRole('dialog').getByLabel('Highest temperature for the oven (°F)').inputValue().catch(() => '');
+  skillet = (await api(page, 'GET', '/api/things/items')).json.find((i) => i.name === 'Lodge skillet');
+  check(`a temperature typed as "${typed}" saves nothing, says what to do beside the oven, and stays in its box`, oven(skillet).answer === 'unsure' && /Type only the number for the oven/.test(said) && kept === typed, JSON.stringify([oven(skillet).answer, said, kept]));
+}
+await page.getByRole('dialog').getByLabel('Highest temperature for the oven (°F)').fill(' 425 ');
+await page.getByRole('dialog').getByRole('button', { name: 'Save' }).click(); await wait(1500);
+skillet = (await api(page, 'GET', '/api/things/items')).json.find((i) => i.name === 'Lodge skillet');
+check('once it is a plain number, the Yes is saved with its limit', oven(skillet).answer === 'yes' && oven(skillet).max_temp_f === 425, JSON.stringify(oven(skillet)));
 // The server's plain words show beside the right use, and what was typed stays.
 await page.getByRole('button', { name: 'Change', exact: true }).first().click(); await wait(800);
 await page.getByRole('dialog').locator('input[name="safe-broiler"][value="yes"]').check();

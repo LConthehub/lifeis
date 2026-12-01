@@ -205,11 +205,11 @@ check('and the chosen parts are what shows', (await page.locator('nav[aria-label
   await page.goto(base + '/settings#life'); await wait(page, 1800);
   const section = page.locator('section', { has: page.getByRole('heading', { name: 'What Life Is looks after' }) }).last();
   const legends = await section.locator('legend').allInnerTexts();
-  check('Settings groups: Around the home, Things you make and do, Car', legends.filter((l) => /^(Around the home|Things you make and do|Car)$/i.test(l.trim())).map((l) => l.trim().toLowerCase()).join('|') === 'around the home|things you make and do|car', legends.join('|'));
+  check('Settings groups: Around the home, then Things you make and do, and no heading for Car alone', legends.filter((l) => /^(Around the home|Things you make and do|Car)$/i.test(l.trim())).map((l) => l.trim().toLowerCase()).join('|') === 'around the home|things you make and do', legends.join('|'));
   const doing = section.locator('fieldset', { hasText: 'Things you make and do' }).first();
-  const car = section.locator('fieldset', { has: page.locator('legend', { hasText: /^Car$/ }) }).first();
+  const home = section.locator('fieldset', { has: page.locator('legend', { hasText: /^Around the home$/i }) }).first();
   check('the same five lines in the same order', (await lineRows(doing)).join('|') === 'Arts and crafts|Garden|Outdoors|Music|Writing and study', (await lineRows(doing)).join('|'));
-  check('the Car group has the one line, Car', (await lineRows(car)).join('|') === 'Car', (await lineRows(car)).join('|'));
+  check('Car is the last choice in Around the home', (await lineRows(home)).at(-1) === 'Car', (await lineRows(home)).join('|'));
   const rows = await section.evaluate((el) => {
     const small = [...el.querySelectorAll('label')].filter((l) => l.getBoundingClientRect().height < 43.5).map((l) => `${l.innerText.slice(0, 24)} ${Math.round(l.getBoundingClientRect().height)}px`);
     return { small, sideways: document.documentElement.scrollWidth > window.innerWidth + 1 };

@@ -4,9 +4,9 @@ import Modal, { buttonClass, quietButtonClass, errorMessage } from './ui';
 import { StartDialog } from './Start';
 import HobbyLines from './HobbyLines';
 
-// The first group is plain check boxes. The others come from core as lines (HobbyLines), some of which open. Their headings come from core too (`group_titles`).
-const GROUPS = ['home', 'doing', 'car', 'tech'];
-const TITLES = { home: 'Around the home', doing: 'Things you make and do', car: 'Car', tech: 'House and tech' };
+// The first group is plain check boxes, with Car after them. The others come from core as lines (HobbyLines), some of which open. Their headings come from core too (`group_titles`).
+const GROUPS = ['home', 'doing', 'tech'];
+const TITLES = { home: 'Around the home', doing: 'Things you make and do', tech: 'House and tech' };
 const row = (on) => `flex min-h-[44px] cursor-pointer items-start gap-2 rounded-lg border px-3 py-2 text-sm ${on ? 'border-life-300 bg-life-50 dark:border-life-500 dark:bg-life-700' : 'border-gray-200 dark:border-life-700'}`;
 
 /** What Life Is looks after, as tick boxes. Saving shows the sections and kinds that fit. It makes and deletes nothing. */
@@ -42,7 +42,7 @@ export function LifeAreasPicker({ onSaved, onSkip, saveLabel = 'Save' }) {
           <legend className="text-xs font-semibold uppercase tracking-wide text-life-600 dark:text-life-300">{title}</legend>
           {group === 'home' ? (
             <div className="grid gap-2 sm:grid-cols-2">
-              {profile.options.filter((o) => o.group === group).map((o) => (
+              {profile.options.filter((o) => o.group === group || o.group === 'car').sort((a, b) => (a.group === 'car') - (b.group === 'car')).map((o) => (
                 <label key={o.key} className={row(chosen.includes(o.key))}>
                   <input type="checkbox" checked={chosen.includes(o.key)} onChange={() => toggle(o.key)} className="mt-0.5 accent-life-600" />
                   <span>
@@ -58,7 +58,7 @@ export function LifeAreasPicker({ onSaved, onSkip, saveLabel = 'Save' }) {
         </fieldset>
       ))}
       <p className="text-xs text-gray-500 dark:text-life-300">
-        Choices show those parts and kinds. Unchecking never deletes anything.
+        Your choices decide what shows first. Unchecking never deletes anything.
       </p>
       {message && <p className={`rounded-lg px-3 py-2 text-sm ${message.ok ? 'bg-life-50 text-life-800 dark:bg-life-700 dark:text-life-50' : 'bg-red-50 text-red-700'}`}>{message.ok || message.error}</p>}
       <div className="flex justify-end gap-2">
