@@ -1,4 +1,5 @@
 import { Link, useLocation } from 'react-router-dom';
+import { held } from '../storeHold.js';
 
 /**
  * A row of chips at the top of a page that holds more than one part (Routines and Measures, Plans with its
@@ -9,7 +10,7 @@ export default function SubChips({ items, label }) {
   const { pathname } = useLocation();
   return (
     <nav className="flex flex-wrap gap-1.5 print:hidden" aria-label={label}>
-      {items.map(([to, text]) => {
+      {items.filter(([to]) => !held(to)).map(([to, text]) => {
         const on = pathname === to;
         return (
           <Link key={to} to={to} aria-current={on ? 'page' : undefined}
