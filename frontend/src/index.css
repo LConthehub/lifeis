@@ -69,9 +69,17 @@ input:is([type=date], [type=time], [type=datetime-local], [type=month])::-webkit
 :where(.dark) .text-honey-700:not([class*="bg-honey"]):not([class*="dark:text-"]) { color: #eead3e; }
 :where(.dark) [class*="bg-honey"] .text-honey-700:not([class*="dark:text-"]) { color: #8c3a14; }
 
+/* Paper margins for a sheet that names none of its own (the stickers, the recovery codes). A computer's browser adds
+   its own; the Android app adds none, so those sheets ran to the very edge. A sheet's own @page rule still wins. */
+@page { margin: 0.5in; }
+
 /* Printing: only the sheet of stickers, black on white, with nothing of the screen's colors around it. */
 @media print {
   html, body { background: #fff !important; }
+  /* Paper is light even when the app is in the dark: the edge of the sheet came out black otherwise. */
+  :root, .dark { color-scheme: light !important; }
+  /* The page fills a screen, not a sheet of paper: a short sheet (one sticker) printed a blank second page. */
+  body, .min-h-screen { min-height: 0 !important; }
   body::before, body::after { display: none !important; }
   main { padding: 0 !important; max-width: none !important; }
   main > div { background: transparent !important; box-shadow: none !important; padding: 0 !important; backdrop-filter: none !important; --tw-ring-shadow: 0 0 #0000 !important; }

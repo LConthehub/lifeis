@@ -246,6 +246,18 @@ await open('/things/places/stickers');
 check('the stickers have only the style choice, no stripe band', (await page.getByLabel('Print style').count()) === 1 && (await page.locator('.sticker-sheet .pf-bands').count()) === 0 && (await page.locator('.sticker-sheet.pf').count()) === 1);
 await open('/things/stickers?blank=2');
 check('the thing stickers too', (await page.getByLabel('Print style').count()) === 1 && (await page.locator('.sticker-sheet .pf-bands').count()) === 0);
+// Found on a real phone: the stickers name no paper margin of their own, and Android adds none, so they printed to the
+// very edge of the sheet. Life Is now gives every sheet half an inch unless the sheet says otherwise (the zine says 0).
+const margins = await page.evaluate(() => [...document.styleSheets].flatMap((s) => { try { return [...s.cssRules]; } catch { return []; } }).filter((r) => r instanceof CSSPageRule).map((r) => `${r.selectorText || 'every page'}: ${r.style.margin || 'none'}`));
+check('the stickers get a paper margin from Life Is itself, half an inch (a phone adds none of its own)', margins.length === 1 && margins[0] === 'every page: 0.5in', margins.join(' | ') || 'no paper margin is named at all');
+// Copies to look at (the margin can only be seen on paper): in the light, then with the app in the dark.
+await page.emulateMedia({ media: 'print', colorScheme: 'light' }); await wait(500);
+const stickerPages = await pdf('thing-stickers');
+check('two stickers are one page, with no blank page after them', stickerPages === 1, `${stickerPages} pages`);
+await page.emulateMedia({ media: 'print', colorScheme: 'dark' }); await wait(500);
+const paper = await page.evaluate(() => ({ dark: document.documentElement.classList.contains('dark'), scheme: getComputedStyle(document.documentElement).colorScheme }));
+await pdf('thing-stickers-dark');
+check('with the app in the dark, paper is still light (the edge of the sheet came out black otherwise)', paper.dark && paper.scheme === 'light', JSON.stringify(paper));
 await asScreen();
 
 check('no page errors and no failed requests', bad.length === 0, bad.slice(0, 4).join(' | '));
