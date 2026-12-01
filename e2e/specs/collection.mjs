@@ -28,7 +28,7 @@ await page.keyboard.press('Escape');
 // A place for the tapes, then the collection.
 await page.goto(base + '/things/places'); await wait();
 await page.getByRole('button', { name: '+ New place' }).click();
-await field('called').fill('Tape cabinet'); await page.getByRole('button', { name: 'Save' }).click(); await wait();
+await field('Name').fill('Tape cabinet'); await page.getByRole('button', { name: 'Save' }).click(); await wait();
 
 await page.locator('header button[aria-haspopup]').click(); await page.locator('nav[aria-label="Sections"]').getByRole('link', { name: 'entertaining', exact: true }).click(); await wait();
 say('an empty collection says what to do', /Nothing here yet/.test(await text()));
