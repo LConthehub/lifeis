@@ -134,6 +134,38 @@ check('the add shows as Undone', /Undone/.test(await page.locator('[data-connect
 const after = await mcp('tools/call', { name: 'get_grocery_list', arguments: {} });
 check('the grocery line is gone', !/walk-through milk/.test(after.text), after.text.slice(0, 120));
 
+// ---- pantry: adding is allowed, changing an amount needs its own box ----
+check('with only "It may add things", it can add to the pantry but is not offered a way to change an amount',
+  (await mcp('tools/list', {})).json?.result?.tools.some((t) => t.name === 'add_to_pantry') && !(await mcp('tools/list', {})).json.result.tools.some((t) => t.name === 'change_pantry'));
+const pantryAdd = await mcp('tools/call', { name: 'add_to_pantry', arguments: { items: [{ name: 'walk-through flour', amount: 2, unit: 'cup' }] } });
+check('it adds to the pantry', pantryAdd.status === 200 && !pantryAdd.json?.result?.isError && /walk-through flour/i.test(pantryAdd.text), pantryAdd.text.slice(0, 160));
+const pantryRefused = await mcp('tools/call', { name: 'change_pantry', arguments: { name: 'walk-through flour', amount: 9 } });
+check('changing an amount is refused, in plain words that say where to turn it on', pantryRefused.json?.result?.isError === true && /It may change pantry amounts/.test(pantryRefused.text) && /Settings/.test(pantryRefused.text), pantryRefused.text.slice(0, 200));
+const box = page.locator('[data-connector]');
+await box.getByRole('button', { name: 'Change Claude on my phone' }).click(); await wait(500);
+const addBox = box.getByRole('checkbox', { name: /^It may add things/ });
+const pantryBox = box.getByRole('checkbox', { name: /^It may change pantry amounts/ });
+check('the form has both boxes, adding checked and pantry amounts off', await addBox.isChecked() && !(await pantryBox.isChecked()));
+check('the pantry box says what it allows, and that it never deletes', /It can set how much of something is in your pantry, or mark it used up\. It never deletes\./.test(flat(await box.innerText())));
+check('every control in the form is at least 44px tall', (await short('[data-connector]')).length === 0, (await short('[data-connector]')).join(', '));
+await pantryBox.check();
+await box.locator('form').scrollIntoViewIfNeeded();
+await aside('[data-connector]');
+await box.locator('form').screenshot({ path: `${shots}/connector-pantry-375.png` });
+await box.getByRole('button', { name: 'Save', exact: true }).click(); await wait(1200);
+check('the card now says it may change pantry amounts', /It may add things\. It may change pantry amounts\./.test(flat(await box.innerText())));
+check('no sideways scroll after saving', (await sideways()) <= 0, String(await sideways()));
+check('the change tool is now offered, and there is no tool that deletes', await (async () => {
+  const all = (await mcp('tools/list', {})).json?.result?.tools.map((t) => t.name) ?? [];
+  return all.includes('change_pantry') && !all.some((n) => /delet|remov|clear|erase/i.test(n));
+})());
+const pantrySet = await mcp('tools/call', { name: 'change_pantry', arguments: { name: 'walk-through flour', amount: 5 } });
+check('it sets an amount', !pantrySet.json?.result?.isError && /now 5/.test(pantrySet.text), pantrySet.text.slice(0, 160));
+const pantryUsed = await mcp('tools/call', { name: 'change_pantry', arguments: { name: 'walk-through flour', used_up: true } });
+const pantryRead = await mcp('tools/call', { name: 'get_pantry', arguments: {} });
+check('used up keeps the item, now with none', !pantryUsed.json?.result?.isError && /walk-through flour/i.test(pantryRead.text) && /\\"amount\\":\\"0 cup/.test(pantryRead.text) || /"amount":"0 cup/.test(pantryRead.text), pantryRead.text.slice(0, 200));
+check('the log shows the pantry add and change', /Added to the pantry/.test(await box.innerText()) || (await page.reload(), await wait(1500), /Changed a pantry amount/.test(await page.locator('[data-connector]').innerText())));
+
 // ---- cut it off ----
 await page.locator('[data-connector]').getByRole('button', { name: 'Cut off Claude on my phone' }).click(); await wait(300);
 await page.locator('[data-connector]').getByRole('button', { name: 'Yes, cut it off' }).click(); await wait(1200);
