@@ -22,7 +22,7 @@ import { isPaused } from './paused.ts';
 import { Problem } from './problem.ts';
 import { projects, type ProjectSummary } from './projects.ts';
 import { problemCard } from './start.ts';
-import { addDays, dayNumber, todayOf, type Clock } from './small.ts';
+import { addDays, dayNumber, dayOfStamp, todayOf, type Clock } from './small.ts';
 import { weather, type Forecast, type WeatherPlace } from './weather.ts';
 
 /**
@@ -210,7 +210,7 @@ export function home(db: Db, owner: number, clock: Clock = () => new Date(), fet
         };
         // New in the collection: owned titles added in the last 14 days (a wanted title is not new to the shelf).
         const since = addDays(day, -14);
-        const fresh = titles.filter((t) => !t.wanted && !t.unowned && t.added_at.slice(0, 10) >= since).sort((a, b) => (a.added_at < b.added_at ? 1 : a.added_at > b.added_at ? -1 : b.id - a.id));
+        const fresh = titles.filter((t) => !t.wanted && !t.unowned && dayOfStamp(clock, t.added_at) >= since).sort((a, b) => (a.added_at < b.added_at ? 1 : a.added_at > b.added_at ? -1 : b.id - a.id));
         summary.collection.added = fresh.slice(0, 8).map((t) => ({ id: t.id, title: t.title, type: t.type, cover: t.cover ?? null }));
         summary.collection.added_count = fresh.length;
       }

@@ -3336,7 +3336,7 @@ export async function bringInPictures(db: Db, owner: number, pictures: PictureIn
         const phase = p.kind === 'out' ? 'out' : 'in';
         const ok = await tx.get('SELECT r.id FROM rental_rooms r WHERE r.id = ? AND r.owner_id = ? AND (SELECT COUNT(*) FROM rental_photos x WHERE x.room_id = r.id AND x.phase = ?) < 12 AND NOT EXISTS (SELECT 1 FROM rental_photos x WHERE x.room_id = r.id AND x.bytes = ?)', [p.id, owner, phase, p.bytes]);
         if (!ok || type === 'application/pdf' || p.bytes.length > 8_000_000) { left += 1; continue; }
-        await tx.run('INSERT INTO rental_photos (room_id, phase, day, type, bytes, created_at) VALUES (?, ?, ?, ?, ?, ?)', [p.id, phase, /^\d{4}-\d\d-\d\d$/.test(p.spot ?? '') ? p.spot! : at.slice(0, 10), type, p.bytes, at]);
+        await tx.run('INSERT INTO rental_photos (room_id, phase, day, type, bytes, created_at) VALUES (?, ?, ?, ?, ?, ?)', [p.id, phase, /^\d{4}-\d\d-\d\d$/.test(p.spot ?? '') ? p.spot! : todayOf(clock), type, p.bytes, at]);
       } else if (p.as === 'plant-photo') {
         const ok = await tx.get<{ last: number | null }>(
           'SELECT (SELECT MAX(x.sort_order) FROM plant_photos x WHERE x.plant_id = l.id) AS last FROM plants l WHERE l.id = ? AND l.owner_id = ? AND (SELECT COUNT(*) FROM plant_photos x WHERE x.plant_id = l.id) < 40 AND NOT EXISTS (SELECT 1 FROM plant_photos x WHERE x.plant_id = l.id AND x.bytes = ?)',

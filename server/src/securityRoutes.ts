@@ -159,7 +159,7 @@ export function securityRoutes(db: Db, tools: SecurityTools) {
         demo: tools.demo,
         second_step: { on, recovery_left: on ? await recoveryLeft(db, c.user.id) : 0 },
         // Passkeys made for another address are listed as such. (At a number, where none can be made, all are.)
-        passkeys: await listPasskeys(db, c.user.id, (() => { try { return c.origin ? whereFrom(c.origin).rpId : undefined; } catch { return undefined; } })()),
+        passkeys: await listPasskeys(db, c.user.id, (() => { try { return c.origin ? whereFrom(c.origin).rpId : undefined; } catch { return undefined; } })(), c.clock),
         notice: row?.notice ?? null,
       } };
     }],
