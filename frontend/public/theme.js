@@ -17,6 +17,8 @@
     if (icon) icon.setAttribute('href', (icon.getAttribute('href') || '').replace(/favicon-(light|dark)/, dark ? 'favicon-dark' : 'favicon-light'));
   }
   apply();
+  // Left hidden (Settings, Hide now): the tab says nothing about Life Is from the first moment, before anything else loads.
+  try { if (window.localStorage.getItem('lifeis.covered')) document.title = 'Page'; } catch (e) { /* storage is blocked: the pages set it once they open */ }
   // Keeps up if the device switches while Life Is is open, or the choice is changed in another tab.
   if (query) { if (query.addEventListener) query.addEventListener('change', apply); else if (query.addListener) query.addListener(apply); }
   window.addEventListener('storage', function (e) { if (!e.key || e.key === 'lifeis.theme') apply(); });

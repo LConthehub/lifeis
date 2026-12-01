@@ -70,9 +70,10 @@ export function useCookTimers(recipeId) {
 
   const fromServer = useCallback((t) => ({ id: t.id, label: t.label, endsAt: Date.now() + t.seconds_left * 1000 }), []);
 
-  const load = useCallback(() => {
+  const load = useCallback((background = false) => {
     if (local) return;
-    axios.get('/api/cooking/timers').then(({ data }) => {
+    // A refresh because the tab was shown again is not the person using Life Is (X-Background): it must not keep them signed in.
+    axios.get('/api/cooking/timers', background ? { headers: { 'X-Background': '1' } } : undefined).then(({ data }) => {
       setTimers(data.map(fromServer));
     }).catch(() => {});
   }, [local, fromServer]);
@@ -80,7 +81,7 @@ export function useCookTimers(recipeId) {
   useEffect(() => {
     load();
     if (!local) axios.get('/api/reminders').then(({ data }) => setWays({ push: Boolean(data.settings.push), ntfy: Boolean(data.settings.ntfy) })).catch(() => setWays(null));
-    const back = () => { if (document.visibilityState === 'visible') load(); };
+    const back = () => { if (document.visibilityState === 'visible') load(true); };
     document.addEventListener('visibilitychange', back);
     // After a reload the page has had no tap yet, and browsers keep sound quiet until one: the first tap anywhere in the view allows it.
     document.addEventListener('pointerdown', unlock);

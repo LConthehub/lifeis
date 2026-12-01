@@ -131,6 +131,22 @@ export async function userForToken(db: Db, token: string | undefined, clock: Clo
   return { id: row.id, username: row.username, name: row.name, is_admin: Boolean(row.is_admin), kind: row.kind };
 }
 
+/**
+ * The page says how long ago the person last used it, and the session's "last seen" moves to that moment: never
+ * earlier than it was, never later than now. This is how a person who is reading or typing, and so sending nothing,
+ * is not signed out by the server early. It can only do what a request could (move "last seen" up to now), never
+ * more: the longest a session can sit unused is still the person's own time, counted from the last real use, and the
+ * 30 days a session lasts are not touched. A page that stops saying anything is signed out at the usual time.
+ */
+export async function noteActivity(db: Db, token: string | undefined, clock: Clock, idleSeconds: number): Promise<void> {
+  if (!token) return;
+  const hash = tokenHash(token);
+  const row = await db.get<{ created_at: string; last_seen_at: string | null }>('SELECT created_at, last_seen_at FROM sessions WHERE token_hash = ?', [hash]);
+  if (!row) return;
+  const at = clock().getTime() - Math.max(0, Math.min(Math.trunc(idleSeconds), 86_400)) * 1000;
+  if (at > new Date(row.last_seen_at ?? row.created_at).getTime()) await db.run('UPDATE sessions SET last_seen_at = ? WHERE token_hash = ?', [stamp(new Date(at)), hash]);
+}
+
 export async function deleteSession(db: Db, token: string | undefined): Promise<void> {
   if (token) await db.run('DELETE FROM sessions WHERE token_hash = ?', [tokenHash(token)]);
 }

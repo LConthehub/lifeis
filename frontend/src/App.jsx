@@ -1,4 +1,5 @@
 import { Suspense, useCallback, useEffect, useRef, useState } from 'react';
+import { flushSync } from 'react-dom';
 import { BrowserRouter, HashRouter, Link, NavLink, Navigate, Route, Routes, useLocation } from 'react-router-dom';
 import Icon from './components/Icon';
 import BrowserDemoNote from './components/BrowserDemoNote';
@@ -91,6 +92,12 @@ import { cardClass } from './components/ui';
 import lazyPage from './lazyPage';
 import { SignInKindContext, useHideWhatRefuses } from './components/signInKind';
 import { asset, isBrowserDemo } from './browserDemo.js';
+import { CoverScreen, IdleNotice, useIdleGuard, usePanicKey } from './components/ScreenGuard';
+import { IDLE_NOTICE, coverState, hideNowOn, onOtherTabs, setCoverState, shield, tellOtherTabs } from './screenGuard';
+import { onDevice } from './where';
+
+/** The phone app keeping its own data, and the demo that runs in a browser: no sign-in, so Hide now only covers the screen. */
+const deviceOnly = () => onDevice() || isBrowserDemo;
 
 // The demo that runs in a browser as plain files keeps the page's address after a #, so a refresh works anywhere.
 const Router = isBrowserDemo ? HashRouter : BrowserRouter;
@@ -143,15 +150,28 @@ const reachableBy = (user, path) => {
 
 export default function App() {
   const [auth, setAuth] = useState({ user: undefined, setupRequired: false });
+  // Hide now: 'covered', or 'pending' (the server has not yet been told to sign out), or nothing. Kept on this device, so a reload stays covered.
+  const [cover, setCover] = useState(coverState);
+  const [notice, setNotice] = useState('');
+  const [hideOn, setHideOn] = useState(hideNowOn);
+  const [idle, setIdle] = useState(0);
+  // Counts every sign-out and every cover. An answer that was asked for before one of them is thrown away when it arrives.
+  const generation = useRef(0);
+  const authRef = useRef(auth); authRef.current = auth;
+  const coverRef = useRef(cover); coverRef.current = cover;
   const check = useCallback(async () => {
+    const mine = generation.current;
     try {
       const { data } = await axios.get('/api/auth/status');
-      setAuth({ user: data.user, setupRequired: data.setup_required, local: data.local, demo: data.demo ?? null });
+      if (mine !== generation.current) return;
+      setAuth({ user: data.user, setupRequired: data.setup_required, local: data.local, demo: data.demo ?? null, onDevice: Boolean(data.on_device) });
     } catch {
+      if (mine !== generation.current) return;
       setAuth({ user: null, setupRequired: false, offline: true });
     }
   }, []);
-  useEffect(() => { check(); }, [check]);
+  // Covered at the start (it was hidden before): nothing is asked of the server until the person presses the button.
+  useEffect(() => { if (!coverState()) check(); }, [check]);
   // A name saved in Settings shows at once, without signing out.
   useEffect(() => { window.addEventListener('lifeis:name-changed', check); return () => window.removeEventListener('lifeis:name-changed', check); }, [check]);
   useEffect(() => {
@@ -163,13 +183,112 @@ export default function App() {
     return () => axios.interceptors.response.eject(id);
   }, []);
 
+  // Signing out: here (nobody was using Life Is, or the Sign out button) or because another tab did. The page is covered
+  // first, then drops everything it held in memory and shows the sign-in page, before anything can be drawn again.
+  const endSession = useCallback((reason, { server = true, tell = true } = {}) => {
+    shield.show();
+    generation.current += 1;
+    flushSync(() => { setAuth({ user: null, setupRequired: false }); setNotice(reason === 'idle' ? IDLE_NOTICE : ''); });
+    document.title = 'Life Is';
+    shield.hide();
+    if (tell) tellOtherTabs(reason === 'idle' ? 'idle' : 'signout');
+    if (server) axios.post('/api/auth/logout').catch(() => {});
+  }, []);
+  const logout = useCallback(() => endSession('signout'), [endSession]);
+
+  // Hide now. With a sign-in: cover, drop what is in memory, and sign out on the server (tried again until it goes through).
+  // The phone app keeping its own data has no sign-in: it only covers.
+  const putUpCover = useCallback((state, device) => {
+    shield.show();
+    generation.current += 1;
+    flushSync(() => { setNotice(''); setCover(state); if (!device) setAuth({ user: null, setupRequired: false }); });
+    document.title = 'Page';
+    shield.hide();
+  }, []);
+  const hide = useCallback(() => {
+    const device = deviceOnly();
+    const state = device ? 'covered' : 'pending';
+    setCoverState(state);
+    putUpCover(state, device);
+    tellOtherTabs('cover');
+  }, [putUpCover]);
+  const finishSignOut = useCallback(async () => {
+    try { await axios.post('/api/auth/logout', null, { timeout: 8000 }); } catch { return false; }
+    setCoverState('covered');
+    setCover((now) => (now ? 'covered' : now));
+    return true;
+  }, []);
+  useEffect(() => {
+    if (cover !== 'pending' || deviceOnly()) return undefined;
+    const again = () => { if (document.visibilityState !== 'hidden') finishSignOut(); };
+    again();
+    const timer = setInterval(again, 30_000);
+    window.addEventListener('online', again); document.addEventListener('visibilitychange', again);
+    return () => { clearInterval(timer); window.removeEventListener('online', again); document.removeEventListener('visibilitychange', again); };
+  }, [cover, finishSignOut]);
+  /** The cover's one button. Answers false when the server could not be told and so nothing was uncovered. */
+  const openCover = useCallback(async () => {
+    if (!deviceOnly() && coverRef.current === 'pending' && !(await finishSignOut())) return false;
+    setCoverState(null);
+    generation.current += 1;
+    setNotice('');
+    document.title = 'Life Is';
+    setCover(null);
+    setAuth({ user: undefined, setupRequired: false });
+    check();
+    return true;
+  }, [check, finishSignOut]);
+
+  // Other tabs of this browser, and coming back to this one (a sleep, or the browser's memory of the page).
+  useEffect(() => onOtherTabs((kind) => {
+    if (kind === 'cover') {
+      const state = coverState();
+      if (state && !coverRef.current) putUpCover(state, deviceOnly());
+    } else if (authRef.current.user && !coverRef.current) endSession(kind === 'idle' ? 'idle' : 'signout', { server: false, tell: false });
+  }), [endSession, putUpCover]);
+  useEffect(() => {
+    const look = (event) => {
+      if (document.visibilityState === 'hidden') return;
+      const state = coverState();
+      if (state && !coverRef.current) { putUpCover(state, deviceOnly()); return; }
+      // A page the browser kept in its memory comes back as it was left: covered until the server says it is still signed in.
+      if (event?.persisted && !coverRef.current && !deviceOnly()) {
+        shield.show();
+        generation.current += 1;
+        check().finally(() => requestAnimationFrame(() => shield.hide()));
+      }
+    };
+    window.addEventListener('pageshow', look); window.addEventListener('focus', look); document.addEventListener('visibilitychange', look);
+    return () => { window.removeEventListener('pageshow', look); window.removeEventListener('focus', look); document.removeEventListener('visibilitychange', look); };
+  }, [check, putUpCover]);
+  useEffect(() => {
+    const sync = () => setHideOn(hideNowOn());
+    window.addEventListener('lifeis:hide-changed', sync); window.addEventListener('storage', sync);
+    return () => { window.removeEventListener('lifeis:hide-changed', sync); window.removeEventListener('storage', sync); };
+  }, []);
+
+  // Clearing the screen when nobody is using Life Is: only with a sign-in, and only when the person has a time set.
+  const signedIn = Boolean(auth.user);
+  useEffect(() => {
+    if (!signedIn || auth.onDevice) { setIdle(0); return undefined; }
+    let live = true;
+    const load = () => axios.get('/api/account', { headers: { 'X-Background': '1' } }).then(({ data }) => { if (live) setIdle(Number(data.idle_minutes) || 0); }).catch(() => {});
+    load();
+    window.addEventListener('lifeis:idle-changed', load);
+    return () => { live = false; window.removeEventListener('lifeis:idle-changed', load); };
+  }, [signedIn, auth.onDevice]);
+  const guard = useIdleGuard({ enabled: signedIn && !auth.onDevice && !cover, minutes: idle, onExpire: () => endSession('idle') });
+  const hideShown = hideOn && !isBrowserDemo;
+  usePanicKey(hideShown && signedIn && !cover, hide);
+
+  if (cover) return <CoverScreen device={deviceOnly()} onOpen={openCover} />;
   if (auth.user === undefined) return null;
-  if (!auth.user) return <Login setupRequired={auth.setupRequired} local={auth.local} offline={auth.offline} demo={auth.demo} onDone={check} />;
-  const logout = async () => { await axios.post('/api/auth/logout').catch(() => {}); check(); };
+  if (!auth.user) return <Login setupRequired={auth.setupRequired} local={auth.local} offline={auth.offline} demo={auth.demo} signedOutNotice={notice} onDone={check} />;
 
   return (
     <Router>
-      <Shell user={auth.user} demo={Boolean(auth.demo)} onLogout={logout} />
+      <Shell user={auth.user} demo={Boolean(auth.demo)} onLogout={logout} onHide={hideShown ? hide : null} />
+      {guard.warning && <IdleNotice lead={guard.lead} onStay={guard.stay} />}
     </Router>
   );
 }
@@ -189,7 +308,7 @@ function measureHeader(header) {
   headerWatch.observe(header, { box: 'border-box' });
 }
 
-function Shell({ user, demo = false, onLogout }) {
+function Shell({ user, demo = false, onLogout, onHide = null }) {
   const { pathname } = useLocation();
   // What the person asked Life Is to look after decides which sections show. Until they answer, all do.
   const [life, setLife] = useState(null);
@@ -235,6 +354,10 @@ function Shell({ user, demo = false, onLogout }) {
             <SectionMenu showing={showing} section={section} atHome={pathname === '/'} />
           </div>
           <div className="order-2 ml-auto">{adult && <Search />}</div>
+          {onHide && (
+            <button type="button" onClick={onHide} aria-label="Hide now" data-hide-now
+              className="order-2 inline-flex min-h-[44px] min-w-[44px] items-center justify-center rounded-lg px-2 text-sm text-white/90 hover:bg-white/10 hover:text-white">Hide</button>
+          )}
           <NavLink to="/settings" aria-label="Settings" className="order-2 text-sm text-white/90 hover:text-white hover:underline"><span className="hidden sm:inline">Settings</span><span aria-hidden="true" className="sm:hidden"><Icon of="settings" size={22} /></span></NavLink>
           {tabs.length > 1 && (
             <nav className="order-4 flex w-full min-w-0 flex-nowrap justify-between gap-0 overflow-x-auto sm:justify-start sm:gap-1" aria-label={`Life is ${section.shown ?? section.word}`}>

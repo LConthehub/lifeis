@@ -3,6 +3,8 @@ import { Link } from 'react-router-dom';
 import axios from 'axios';
 import { cardClass } from '../components/ui';
 import { inApp, onDevice } from '../where';
+import { hideNowOn } from '../screenGuard';
+import { isBrowserDemo } from '../browserDemo.js';
 
 // The privacy check-up: one short checklist of what other people could see. It only reads what Life Is already
 // knows. Every line has a link to the switch that changes it, and nothing here changes anything by itself.
@@ -136,7 +138,14 @@ export default function PrivacyCheck() {
           <Line title="Signing out by itself" to="/settings/account#idle" change="Change the sign-out time">
             {!account ? <p>Couldn't read this just now.</p>
               : account.idle_minutes === 0 ? <p>Never. Whatever page is on the screen stays there until someone closes it.</p>
-                : <p>After {IDLE_WORDS[account.idle_minutes] ?? `${account.idle_minutes} minutes`} without use. Until then, the page on the screen stays readable.</p>}
+                : <p>After {IDLE_WORDS[account.idle_minutes] ?? `${account.idle_minutes} minutes`} without use. A notice comes a minute before, then the screen clears and you are signed out. Until then, the page on the screen stays readable.</p>}
+          </Line>
+        )}
+        {!isBrowserDemo && (
+          <Line on={hideNowOn()} title="Hide now" to="/settings/account#hide-now" change="Change it">
+            {onDevice()
+              ? <p>A Hide button in the top bar covers the screen. It only covers: anyone with this phone can uncover it.</p>
+              : <p>A Hide button in the top bar covers the screen and signs you out, here and in every other tab of this browser.</p>}
           </Line>
         )}
       </Part>
@@ -146,17 +155,21 @@ export default function PrivacyCheck() {
           <>
             {inApp() && (
               <Line on={ways.phone} title="On this phone" to="/settings/reminders" change="Change it in Reminders">
-                <p>{ways.phone ? "Each morning's reminder shows the words of what is due, such as the name of a thing. Anyone who sees the lock screen can read them." : 'Off. Nothing is shown.'}</p>
+                <p>{!ways.phone ? 'Off. Nothing is shown.' : ways.say?.phone === true
+                  ? "Says what each thing is, such as the name of a thing, a checkup or a step. Anyone who sees the lock screen can read it."
+                  : 'Says only how many things are due. A cooking timer says only that a timer is done.'}</p>
               </Line>
             )}
             {reminders.can?.push && (
               <Line on={ways.push} title="This browser, and others you allow" to="/settings/reminders" change="Change it in Reminders">
-                <p>{ways.push ? reminders.services?.push?.sends : 'Off. Nothing is shown.'}</p>
+                <p>{!ways.push ? 'Off. Nothing is shown.' : ways.say?.push === true
+                  ? 'Says what each thing is, so anyone who sees a locked screen can read it. Your browser maker sees that a message went, not what it says.'
+                  : 'Says only how many things are due. A cooking timer says only that a timer is done. Your browser maker sees that a message went, not what it says.'}</p>
               </Line>
             )}
             {reminders.can?.ntfy && (
               <Line on={Boolean(ways.ntfy)} title="ntfy" to="/settings/reminders" change="Change it in Reminders">
-                <p>{ways.ntfy ? (ways.ntfy.detail === 'full' ? 'Says what each thing is, so it can be read on a locked phone.' : 'Says only how many things are due.') : 'Off. Nothing is shown.'}</p>
+                <p>{ways.ntfy ? (ways.ntfy.detail === 'full' ? 'Says what each thing is, so it can be read on a locked phone.' : 'Says only how many things are due. A cooking timer says only that a timer is done.') : 'Off. Nothing is shown.'}</p>
               </Line>
             )}
             {reminders.can?.mail_available && (

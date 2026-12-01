@@ -4,7 +4,9 @@ import Icon from '../components/Icon';
 import { Link, Navigate, useLocation, useNavigate, useParams } from 'react-router-dom';
 import axios from 'axios';
 import { OnOffBox, ForgetIt, usePaused } from '../components/OnOff';
-import { Field, inputClass, buttonClass, quietButtonClass, cardClass, errorMessage } from '../components/ui';
+import { Field, HowThisWorks, inputClass, buttonClass, quietButtonClass, cardClass, errorMessage } from '../components/ui';
+import { hideNowOn, setHideNowOn } from '../screenGuard';
+import { isBrowserDemo } from '../browserDemo.js';
 import { LifeAreasPicker } from '../components/LifeAreas';
 import AutoBackup from '../components/AutoBackup';
 import { chooseAgain, inApp, linkedServer, onDevice, serverOrigin, unlockTools } from '../where';
@@ -79,6 +81,7 @@ const GROUPS = [
       { id: 'kept-here', title: 'Kept on this device', words: 'phone device server connect host', when: onDevice, render: () => <KeptHere /> },
       { id: 'linked', title: 'Connected to your Life Is', words: 'server disconnect host', when: () => Boolean(linkedServer()), render: () => <Linked /> },
       { id: 'idle', title: 'Signing out by itself', words: 'idle timeout log out automatic', when: server, render: () => <SignedOut /> },
+      { id: 'hide-now', title: 'Hide now', words: 'hide cover screen blank panic privacy quick esc escape sign out', when: () => !isBrowserDemo, render: () => <HideNow /> },
       { id: 'password', title: 'Password', words: 'change password', when: server, render: () => <PasswordForm /> },
       { id: 'security', title: 'Sign-in security', words: 'two-step 2fa authenticator totp passkey recovery codes fingerprint face webauthn lock', when: server, render: () => <SignInSecurity /> },
       { id: 'keys', title: 'Personal keys', words: 'siri shortcuts voice key keys iphone api token bearer ask speak', render: () => <PersonalKeys /> },
@@ -508,7 +511,12 @@ function SignedOut() {
   const [data, setData] = useState(null);
   useEffect(() => { axios.get('/api/account').then(({ data: d }) => setData(d)).catch(() => {}); }, []);
   if (!data) return null;
-  const save = async (e) => { const { data: d } = await axios.put('/api/account', { idle_minutes: Number(e.target.value) }); setData(d); };
+  const save = async (e) => {
+    const { data: d } = await axios.put('/api/account', { idle_minutes: Number(e.target.value) });
+    setData(d);
+    // The open page reads the new time at once, so the screen clears by it (see App.jsx).
+    window.dispatchEvent(new Event('lifeis:idle-changed'));
+  };
   return (
     <section className={cardClass}>
       <Field label="Sign out after this long without use">
@@ -516,7 +524,30 @@ function SignedOut() {
           {data.idle_choices.map((m) => <option key={m} value={m}>{IDLE_TEXT[m] || `${m} minutes`}</option>)}
         </select>
       </Field>
+      {data.idle_minutes > 0 && <p className="mt-2 text-sm text-gray-600 dark:text-life-100">The screen clears at that time too, after a notice a minute before.</p>}
     </section>
+  );
+}
+
+function HideNow() {
+  const [on, setOn] = useState(hideNowOn);
+  const change = (e) => { setHideNowOn(e.target.checked); setOn(e.target.checked); };
+  const alone = onDevice();
+  return (
+    <Titled title="Hide now" hint="A Hide button in the top bar that covers the screen at once. Kept on this device only.">
+      <label className="flex min-h-[44px] items-center gap-2 text-sm text-gray-800 dark:text-life-50">
+        <input type="checkbox" checked={on} onChange={change} className="h-5 w-5 accent-life-600" data-hide-now-setting /> Show the Hide button
+      </label>
+      <p className="mt-1 text-sm text-gray-700 dark:text-life-100" data-hide-now-says>
+        {alone ? 'Hide only covers the screen. Anyone with this phone can uncover it with one tap.' : 'Hide covers the screen and signs you out, here and in every other tab.'}
+      </p>
+      <HowThisWorks>
+        <p>{alone ? 'Life Is stays covered if you close it and open it again. Anything you had typed and not saved is lost.' : 'You sign in again to get back. If Life Is can’t be reached, the screen stays covered, even after a reload, and Life Is tries again to sign you out.'}</p>
+        {!alone && <p>A cooking timer keeps counting. Sign in again to see it.</p>}
+        <p>Pressing Esc three times in a row, quickly, hides too. A box that is open still closes on the first Esc.</p>
+        <p>Hide does not clear the tab’s picture, the web address, your browser’s history, downloads or notifications.</p>
+      </HowThisWorks>
+    </Titled>
   );
 }
 

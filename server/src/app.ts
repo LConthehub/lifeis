@@ -250,6 +250,15 @@ export function createApp(options: Options) {
       return { status: 204, headers: { 'Set-Cookie': `${auth.SESSION_COOKIE}=; Max-Age=0; Path=/; HttpOnly; SameSite=Lax` } };
     }],
 
+    // The page tells the server how long ago the person last used it (only while they are using it, and at most every
+    // minute or so), so reading or typing without sending anything is not mistaken for sitting idle. See auth.noteActivity.
+    ['POST', /^\/api\/auth\/active$/, async (c) => {
+      const seconds = read.maybeWhole(c.body, 'idle_seconds');
+      if (seconds === null || seconds < 0) throw notUnderstood('idle_seconds');
+      await auth.noteActivity(db, c.token, clock, seconds);
+      return { status: 204 };
+    }],
+
     ['POST', /^\/api\/auth\/change-password$/, async (c) => {
       const current = read.text(c.body, 'current_password');
       const next = read.text(c.body, 'new_password');

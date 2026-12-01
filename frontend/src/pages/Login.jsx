@@ -10,7 +10,7 @@ const input = `${inputClass} ${tall}`;
 const solid = `${buttonClass} ${tall}`;
 const link = `${tall} rounded-lg px-2 text-sm text-life-700 underline dark:text-life-100`;
 
-export default function Login({ setupRequired, local = true, offline, demo = null, onDone }) {
+export default function Login({ setupRequired, local = true, offline, demo = null, signedOutNotice = '', onDone }) {
   const [form, setForm] = useState({ username: '', password: '' });
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
@@ -136,6 +136,7 @@ export default function Login({ setupRequired, local = true, offline, demo = nul
     <main className="flex min-h-screen items-center justify-center px-4">
       <form onSubmit={submit} className={wrapper}>
         {heading(setupRequired ? 'Make your account. It stays on this computer.' : 'Sign in to your home.')}
+        {signedOutNotice && <p className="rounded-lg bg-honey-100 px-3 py-2 text-sm text-gray-800" role="status" data-signed-out>{signedOutNotice}</p>}
         {setupRequired && !local && <p className="rounded-lg bg-honey-100 px-3 py-2 text-sm text-honey-700">Nobody has signed up yet. The first account can only be made on the computer Life Is runs on.</p>}
         {demo && !setupRequired && (
           <div className="space-y-2 rounded-xl bg-life-50 p-3 dark:bg-life-800" data-demo>
