@@ -46,7 +46,8 @@ const KNOWN = Object.values(TITLE);
 const grid = (page) => page.evaluate(() => {
   const box = document.querySelector('main div.grid.xl\\:grid-cols-3');
   if (!box) return null;
-  return [...box.children].map((el) => {
+  // The Ask box isn't a card. Its place is hidden while there is nothing in it, and only then is it left out. Any other empty box still counts.
+  return [...box.children].filter((el) => !(el.hasAttribute('data-home-ask') && el.childElementCount === 0 && getComputedStyle(el).display === 'none')).map((el) => {
     const title = el.querySelector('h2')?.innerText ?? el.getAttribute('aria-label') ?? el.querySelector('[aria-label]')?.getAttribute('aria-label') ?? '';
     const r = el.getBoundingClientRect();
     return { title, top: Math.round(r.top + scrollY), left: Math.round(r.left + scrollX), width: Math.round(r.width), height: Math.round(r.height) };
@@ -86,12 +87,19 @@ const weak = (page, name) => page.evaluate((label) => {
   const lin = (v) => { const c = v / 255; return c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4; };
   const lum = (c) => 0.2126 * lin(c.r) + 0.7152 * lin(c.g) + 0.0722 * lin(c.b);
   const ratio = (a, b) => { const x = lum(a); const y = lum(b); return (Math.max(x, y) + 0.05) / (Math.min(x, y) + 0.05); };
+  // Every color that can be behind the words: one, or each end of a shaded button (Save is brown to darker brown).
   const back = (el) => {
     const chain = [];
     for (let e = el; e; e = e.parentElement) chain.unshift(e);
-    let c = { r: 255, g: 255, b: 255, a: 1 };
-    for (const e of chain) { const bg = parse(getComputedStyle(e).backgroundColor); if (bg && bg.a > 0) c = over(bg, c); }
-    return c;
+    let colors = [{ r: 255, g: 255, b: 255, a: 1 }];
+    for (const e of chain) {
+      const cs = getComputedStyle(e);
+      const bg = parse(cs.backgroundColor);
+      if (bg && bg.a > 0) colors = colors.map((c) => over(bg, c));
+      const stops = cs.backgroundImage.includes('gradient(') ? (cs.backgroundImage.match(/rgba?\([^)]+\)/g) ?? []).map(parse) : [];
+      if (stops.length) colors = stops.flatMap((stop) => colors.map((c) => over(stop, c)));
+    }
+    return colors;
   };
   const bad = [];
   for (const el of root.querySelectorAll('*')) {
@@ -102,8 +110,7 @@ const weak = (page, name) => page.evaluate((label) => {
     if (style.visibility === 'hidden' || (Number(style.opacity) < 1 && Number(style.opacity) > 0.5)) continue;
     const fg = parse(style.color);
     if (!fg) continue;
-    const bg = back(el);
-    const r = ratio(over(fg, bg), bg);
+    const r = Math.min(...back(el).map((bg) => ratio(over(fg, bg), bg))); // the hardest one to read
     const size = parseFloat(style.fontSize);
     const large = size >= 24 || (size >= 18.66 && Number(style.fontWeight) >= 700);
     if (r < (large ? 3 : 4.5)) bad.push(`${el.textContent.trim().slice(0, 24)} ${r.toFixed(2)}`);
