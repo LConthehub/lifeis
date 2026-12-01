@@ -906,6 +906,30 @@ it('days are the person\'s own, not the server\'s', async () => {
   }
 });
 
+it('a time zone is believed only when it is real and agrees with the day sent; anything else is ignored with no error', async () => {
+  const admin = await owner();
+  time = new Date('2046-03-05T03:00:00Z'); // the evening of the 4th in Chicago, noon on the 5th in Tokyo
+  expect((await admin.post('/api/auth/login', { username: 'owner', password: PASSWORD })).status).toBe(200);
+  let n = 0;
+  const startedOn = async (headers: Record<string, string>) => {
+    const made = await admin.post('/api/projects', { name: `Zone try ${n += 1}`, status: 'active' }, headers);
+    expect(made.status, JSON.stringify(headers)).toBe(201);
+    return made.json.started_on;
+  };
+  const plain = await startedOn({});
+  expect(await startedOn({ 'X-Time-Zone': 'America/Chicago' })).toBe('2046-03-04'); // the zone alone
+  expect(await startedOn({ 'X-Time-Zone': 'America/Chicago', 'X-Local-Day': '2046-03-04' })).toBe('2046-03-04');
+  expect(await startedOn({ 'X-Time-Zone': 'Asia/Tokyo', 'X-Local-Day': '2046-03-05' })).toBe('2046-03-05');
+  // A zone that gives another day than the one sent is ignored; the day sent is used as before.
+  expect(await startedOn({ 'X-Time-Zone': 'America/Chicago', 'X-Local-Day': '2046-03-05' })).toBe('2046-03-05');
+  // Made-up, long, empty, list-like and odd ones change nothing and cause no error.
+  for (const zone of ['Mars/Olympus', 'America/Chicago'.padEnd(80, 'x'), '', 'America/Chicago, Asia/Tokyo', '../../etc/passwd', 'UTC;DROP', '[object Array]']) {
+    expect(await startedOn({ 'X-Time-Zone': zone }), zone).toBe(plain);
+  }
+  // A thousand made-up zones are no harder on the server than one.
+  for (let i = 0; i < 40; i += 1) expect(await startedOn({ 'X-Time-Zone': `Made/Up_${i}` })).toBe(plain);
+});
+
 it('a copy keeps how many discs it is over the web, and a bad number is refused', async () => {
   const admin = await owner();
   const made = await admin.post('/api/media', { type: 'book', title: 'Dune', copy: { format: 'Book on CD', pieces: 12 } });
