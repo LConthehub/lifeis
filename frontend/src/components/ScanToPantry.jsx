@@ -1,17 +1,132 @@
-import { useCallback, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import axios from 'axios';
 import Scanner from './Scanner';
 import { lookUpProduct, sizeParts } from './productLookup';
 import { Field, inputClass, buttonClass, quietButtonClass, errorMessage } from './ui';
 
+// A scanner can report one can again and again while it is in view: the same number within this long is one can.
+const SAME_CAN_MS = 2000;
+
 /**
- * Scan things as they come home and put them in the pantry, one after another. A barcode Life Is knows (from the grocery
- * list's scanner) adds to that pantry item; a new one is named once and remembered. Asking Open Food Facts what a new
- * barcode is happens only when the person has turned grocery look-ups on, exactly as on the grocery page.
+ * Scan things as they come home, can after can. The camera stays on. A barcode Life Is knows goes in the pantry at
+ * once, one of it, and a short line says what it is now. A barcode it does not know is set aside. "Done" closes the
+ * camera, shows what went in (each with Undo), and then names the new barcodes one at a time. Asking Open Food Facts
+ * what a new barcode is happens only when the person has turned grocery look-ups on, exactly as on the grocery page,
+ * and only at Done.
  */
-export default function ScanToPantry({ onChanged }) {
-  const [round, setRound] = useState(0);
-  const [seen, setSeen] = useState(null);            // what the last scan turned out to be
+export default function ScanToPantry({ onChanged, onClose }) {
+  const [phase, setPhase] = useState('scanning');    // scanning, then done
+  const [feed, setFeed] = useState([]);              // the lines under the camera, newest first
+  const [added, setAdded] = useState([]);            // what went in: { key, name, now, added, state }
+  const [aside, setAside] = useState([]);            // new barcodes waiting to be named
+  const recent = useRef(new Map());                  // barcode -> when it was last taken in
+  const asideNow = useRef(new Set());
+  const counter = useRef(0);
+  const key = () => { counter.current += 1; return counter.current; };
+  const say = (text, bad = false) => setFeed((list) => [{ key: key(), text, bad }, ...list]);
+
+  const take = async (raw) => {
+    const code = String(raw).trim();
+    const at = Date.now();
+    const last = recent.current.get(code);
+    if (!code || (last !== undefined && at - last < SAME_CAN_MS)) return;
+    recent.current.set(code, at);
+    if (asideNow.current.has(code)) return;
+    try {
+      const { data: seen } = await axios.get('/api/kitchen/pantry/scan', { params: { code } });
+      if (!seen.ingredient) {
+        asideNow.current.add(seen.barcode);
+        setAside((list) => [...list, seen.barcode]);
+        say(`New barcode ${seen.barcode}, name it at Done`);
+        return;
+      }
+      const { data } = await axios.post('/api/kitchen/pantry/scan', { code: seen.barcode });
+      setAdded((list) => [...list, { key: key(), name: data.item.name, now: data.item.amount, added: data.added, state: 'in' }]);
+      say(`${data.item.name}, now ${data.item.amount}`);
+      onChanged();
+    } catch (err) {
+      recent.current.delete(code);
+      say(errorMessage(err, `Couldn't add ${code}. Scan it again.`), true);
+    }
+  };
+  // The camera is started once; it always reaches the newest version of this.
+  const latest = useRef(take);
+  latest.current = take;
+  const onCode = useCallback((code) => latest.current(code), []);
+
+  const undo = async (line) => {
+    setAdded((list) => list.map((l) => (l.key === line.key ? { ...l, state: 'undoing', problem: '' } : l)));
+    try {
+      const { data } = await axios.post('/api/kitchen/pantry/scan/undo', line.added);
+      setAdded((list) => list.map((l) => (l.key === line.key ? { ...l, state: data.undone ? 'out' : 'in', now: data.item ? data.item.amount : l.now, problem: data.undone ? '' : "Couldn't take it back. Change the amount on the Pantry page." } : l)));
+      onChanged();
+    } catch (err) {
+      setAdded((list) => list.map((l) => (l.key === line.key ? { ...l, state: 'in', problem: errorMessage(err, "Couldn't take it back. Try again.") } : l)));
+    }
+  };
+
+  const named = (code, line) => {
+    asideNow.current.delete(code);
+    setAside((list) => list.filter((c) => c !== code));
+    if (line) { setAdded((list) => [...list, { key: key(), ...line, state: 'in' }]); onChanged(); }
+  };
+  const scanMore = () => { setFeed([]); setPhase('scanning'); };
+
+  if (phase === 'scanning') {
+    return (
+      <div className="space-y-3">
+        <div className="space-y-2 [&_button]:min-h-[44px] [&_input]:min-h-[44px]">
+          <Scanner continuous onCode={onCode} label="Point the camera at the barcode on the package" />
+        </div>
+        <div className="flex justify-end"><button type="button" onClick={() => setPhase('done')} className={`${buttonClass} min-h-[44px]`}>Done</button></div>
+        {feed.length === 0
+          ? <p className="text-sm text-gray-600 dark:text-life-100">Scan one can after another. Each one goes in the pantry as you scan.</p>
+          : (
+            <ul className="space-y-1 rounded-lg bg-life-100 px-3 py-2 text-sm text-life-800 dark:bg-life-700 dark:text-life-50" aria-live="polite" data-scan-feed>
+              {feed.map((line) => <li key={line.key} className={line.bad ? 'text-red-700 dark:text-red-300' : ''}>{line.text}</li>)}
+            </ul>
+          )}
+      </div>
+    );
+  }
+
+  const nothing = added.length === 0 && aside.length === 0;
+  return (
+    <div className="space-y-4" data-scan-done>
+      {nothing && <p className="text-sm text-gray-600 dark:text-life-100">Nothing was scanned.</p>}
+      {added.length > 0 && (
+        <section className="space-y-1" data-scanned-in>
+          <h3 className="text-sm font-semibold text-life-800 dark:text-life-50">In the pantry</h3>
+          <ul className="divide-y divide-life-50 dark:divide-life-700">
+            {added.map((line) => (
+              <li key={line.key} className="py-1">
+                <div className="flex items-center gap-2">
+                  <span className="flex-1 text-sm text-gray-800 dark:text-life-50">
+                    {line.state === 'out' ? `${line.name}, one taken back, now ${line.now}` : `${line.name}, now ${line.now}`}
+                  </span>
+                  {line.state !== 'out' && (
+                    <button type="button" disabled={line.state === 'undoing'} onClick={() => undo(line)} aria-label={`Undo ${line.name}`} className={`${quietButtonClass} min-h-[44px]`}>Undo</button>
+                  )}
+                </div>
+                {line.problem && <p className="text-sm text-red-600" role="alert">{line.problem}</p>}
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
+      {aside.length > 0 && <NameOne key={aside[0]} code={aside[0]} left={aside.length} onNamed={named} />}
+      {aside.length === 0 && (
+        <div className="flex items-center justify-end gap-2">
+          <button type="button" onClick={scanMore} className={`${quietButtonClass} min-h-[44px]`}>Scan more</button>
+          {onClose && <button type="button" onClick={onClose} className={`${buttonClass} min-h-[44px]`}>Close</button>}
+        </div>
+      )}
+    </div>
+  );
+}
+
+/** A barcode Life Is has not seen: say what it is (an ingredient you have, or a new one), its size and how much came home. */
+function NameOne({ code, left, onNamed }) {
   const [product, setProduct] = useState(null);      // its name from the look-up, when that is on
   const [ingredients, setIngredients] = useState([]);
   const [which, setWhich] = useState('');
@@ -19,81 +134,38 @@ export default function ScanToPantry({ onChanged }) {
   const [size, setSize] = useState('');
   const [amount, setAmount] = useState('');
   const [unit, setUnit] = useState('');
-  const [added, setAdded] = useState([]);            // what has gone in during this scanning
   const [error, setError] = useState('');
-  const again = () => { setSeen(null); setProduct(null); setWhich(''); setName(''); setSize(''); setAmount(''); setUnit(''); setError(''); setRound((r) => r + 1); };
+  const [busy, setBusy] = useState(false);
 
-  const look = useCallback(async (code) => {
-    setError('');
-    try {
-      const { data } = await axios.get('/api/kitchen/pantry/scan', { params: { code } });
-      setSeen(data);
-      if (data.ingredient) {
-        const parts = sizeParts(data.ingredient.size);
-        setSize(data.ingredient.size || ''); setAmount(parts.quantity); setUnit(parts.unit);
-      } else {
-        axios.get('/api/kitchen/ingredients').then(({ data: list }) => setIngredients(list)).catch(() => {});
-        const found = await lookUpProduct(data.barcode);
-        if (found) {
-          setProduct(found); setName(found.name); setSize(found.size || '');
-          const parts = sizeParts(found.size); setAmount(parts.quantity); setUnit(parts.unit);
-        }
-      }
-    } catch (err) { setError(errorMessage(err, "Couldn't look it up. Try again.")); setSeen({ failed: true }); }
-  }, []);
-
-  if (!seen) {
-    return (
-      <div className="space-y-2">
-        {added.length > 0 && (
-          <div className="rounded-lg bg-life-100 px-3 py-2 text-sm text-life-800" aria-live="polite" data-scanned-in>
-            <p className="font-medium">In the pantry so far</p>
-            <ul>{added.map((line, i) => <li key={i}>{line}</li>)}</ul>
-          </div>
-        )}
-        <div className="space-y-2 [&_button]:min-h-[44px] [&_input]:min-h-[44px]"><Scanner key={round} onCode={look} label="Point the camera at the barcode on the package" /></div>
-      </div>
-    );
-  }
-  const another = <button type="button" onClick={again} className={`${quietButtonClass} min-h-[44px]`}>Scan another</button>;
-  if (seen.failed) return <div className="space-y-3"><p className="text-sm text-red-600">{error}</p>{another}</div>;
+  useEffect(() => {
+    let gone = false;
+    axios.get('/api/kitchen/ingredients').then(({ data }) => { if (!gone) setIngredients(data); }).catch(() => {});
+    lookUpProduct(code).then((found) => {
+      if (gone || !found) return;
+      setProduct(found); setName(found.name); setSize(found.size || '');
+      const parts = sizeParts(found.size); setAmount(parts.quantity); setUnit(parts.unit);
+    });
+    return () => { gone = true; };
+  }, [code]);
 
   const submit = async (e) => {
     e.preventDefault();
-    setError('');
+    setError(''); setBusy(true);
     const label = product ? [product.name, product.brand, product.size].filter(Boolean).join(', ') : null;
-    const body = { code: seen.barcode, unit: unit.trim() || null, product: label, size: size.trim() || null };
+    const body = { code, unit: unit.trim() || null, product: label, size: size.trim() || null };
     if (amount !== '') body.quantity = Number(amount);
-    if (!seen.ingredient) { if (which === '') body.name = name; else body.ingredient_id = Number(which); }
+    if (which === '') body.name = name; else body.ingredient_id = Number(which);
     try {
       const { data } = await axios.post('/api/kitchen/pantry/scan', body);
-      setAdded((list) => [...list, `${data.item.name}: now ${data.item.amount}${data.learned ? ' (remembered this barcode)' : ''}`]);
-      onChanged();
-      again();
-    } catch (err) { setError(errorMessage(err, "Couldn't add it. Try again.")); }
+      onNamed(code, { name: data.item.name, now: data.item.amount, added: data.added });
+    } catch (err) { setError(errorMessage(err, "Couldn't add it. Try again.")); setBusy(false); }
   };
 
-  const amountFields = (
-    <div className="grid grid-cols-2 gap-3">
-      <Field label="How much"><input type="number" min="0" step="any" inputMode="decimal" autoFocus value={amount} onChange={(e) => setAmount(e.target.value)} placeholder="usual size" className={`${inputClass} min-h-[44px]`} /></Field>
-      <Field label="Unit"><input value={unit} onChange={(e) => setUnit(e.target.value)} placeholder="oz, can, bag…" className={`${inputClass} min-h-[44px]`} /></Field>
-    </div>
-  );
-  if (seen.ingredient) {
-    return (
-      <form onSubmit={submit} className="space-y-3">
-        <p className="text-sm text-gray-800 dark:text-life-50"><span className="font-medium">{seen.ingredient.name}</span>
-          {(seen.ingredient.product || seen.ingredient.size) && <span className="block text-xs text-gray-500 dark:text-life-300">{[seen.ingredient.product, seen.ingredient.size].filter(Boolean).join(' · ')}</span>}</p>
-        <p className="text-sm text-gray-600 dark:text-life-100">{seen.in_pantry ? `You have ${seen.in_pantry.amount} in the pantry. This is added to it.` : "It isn't in the pantry yet."}</p>
-        {amountFields}
-        {error && <p className="text-sm text-red-600">{error}</p>}
-        <div className="flex items-center justify-end gap-2">{another}<button type="submit" className={`${buttonClass} min-h-[44px]`}>Add to the pantry</button></div>
-      </form>
-    );
-  }
   return (
-    <form onSubmit={submit} className="space-y-3">
-      <p className="text-sm text-gray-800 dark:text-life-50">This barcode is new (<span className="font-mono">{seen.barcode}</span>). Say what it is, and Life Is will remember it.</p>
+    <form onSubmit={submit} className="space-y-3" data-name-one>
+      <p className="text-sm text-gray-800 dark:text-life-50">
+        New barcode <span className="font-mono">{code}</span>{left > 1 ? ` (${left} to name)` : ''}. Say what it is, and Life Is will remember it.
+      </p>
       {product && <p className="rounded-lg bg-life-50 px-3 py-2 text-sm text-gray-800 dark:bg-life-700 dark:text-life-50"><span className="block text-xs text-gray-500 dark:text-life-300">Open Food Facts says it's</span>{[product.name, product.brand, product.size].filter(Boolean).join(' · ')}</p>}
       <Field label="It's this ingredient">
         <select value={which} onChange={(e) => setWhich(e.target.value)} className={`${inputClass} min-h-[44px]`}>
@@ -103,10 +175,16 @@ export default function ScanToPantry({ onChanged }) {
       </Field>
       {which === '' && <Field label="What to call it *"><input required value={name} onChange={(e) => setName(e.target.value)} placeholder="e.g. coffee" className={`${inputClass} min-h-[44px]`} /></Field>}
       <Field label="The size on the package"><input value={size} onChange={(e) => setSize(e.target.value)} placeholder="30 oz, 400 g, 6" className={`${inputClass} min-h-[44px]`} /></Field>
-      {amountFields}
+      <div className="grid grid-cols-2 gap-3">
+        <Field label="How much"><input type="number" min="0" step="any" inputMode="decimal" value={amount} onChange={(e) => setAmount(e.target.value)} placeholder="usual size" className={`${inputClass} min-h-[44px]`} /></Field>
+        <Field label="Unit"><input value={unit} onChange={(e) => setUnit(e.target.value)} placeholder="oz, can, bag…" className={`${inputClass} min-h-[44px]`} /></Field>
+      </div>
       {which === '' && <p className="text-xs text-gray-500 dark:text-life-300">Use the everyday name, like coffee, so it matches your recipes and grocery list.</p>}
-      {error && <p className="text-sm text-red-600">{error}</p>}
-      <div className="flex items-center justify-end gap-2">{another}<button type="submit" className={`${buttonClass} min-h-[44px]`}>Add to the pantry</button></div>
+      {error && <p className="text-sm text-red-600" role="alert">{error}</p>}
+      <div className="flex items-center justify-end gap-2">
+        <button type="button" onClick={() => onNamed(code, null)} className={`${quietButtonClass} min-h-[44px]`}>Skip</button>
+        <button type="submit" disabled={busy} className={`${buttonClass} min-h-[44px]`}>Add to the pantry</button>
+      </div>
     </form>
   );
 }

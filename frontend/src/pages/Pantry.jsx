@@ -81,7 +81,7 @@ export default function Pantry() {
       )}
       {scanning && (
         <Modal title="Scan to add to the pantry" onClose={() => { setScanning(false); load(); }}>
-          <ScanToPantry onChanged={load} />
+          <ScanToPantry onChanged={load} onClose={() => { setScanning(false); load(); }} />
         </Modal>
       )}
       {editing && (

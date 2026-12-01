@@ -49,6 +49,8 @@ Every line also has its own scan button. Tap it on "Milk", scan the package, and
 
 What you have, how much, and when it should be used by. Give something a "running low at" amount and Life Is tells you when to buy more.
 
+**Scan to add** keeps the camera open for can after can. A barcode Life Is already knows goes in the pantry right away, one of it, and a line under the camera says what it is now, such as "Black beans, now 3". Scan the same can again to add another. A barcode Life Is has not seen is set aside. Tap **Done** to close the camera. You see what went in, each with **Undo**, which takes that one back out and keeps the item. Then you name each new barcode, or skip it. If you turned on grocery look-ups, Life Is asks Open Food Facts about a new barcode only then, and sends only the number.
+
 ## Prices, coupons and savings
 
 Note what something cost and where. Life Is shows how the price has moved and roughly what a planned meal will cost. The **Prices** tab shows what you spent on groceries by month, how the stores compare on each thing, and your stores.
