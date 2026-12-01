@@ -930,6 +930,19 @@ it('a time zone is believed only when it is real and agrees with the day sent; a
   for (let i = 0; i < 40; i += 1) expect(await startedOn({ 'X-Time-Zone': `Made/Up_${i}` })).toBe(plain);
 });
 
+it('a day the page sent is kept exactly as sent when a zone agrees with it, even just before the server's midnight', async () => {
+  const admin = await owner();
+  time = new Date('2046-03-05T07:59:50Z'); // 11:59:50 pm on the 4th in Los Angeles (UTC-8)
+  expect((await admin.post('/api/auth/login', { username: 'owner', password: PASSWORD })).status).toBe(200);
+  const startedOn = async (n: number, headers: Record<string, string>) => (await admin.post('/api/projects', { name: `Midnight ${n}`, status: 'active' }, headers)).json.started_on;
+  // The page's clock is 30 seconds ahead: it says the 5th. The zone agrees within a minute, so it is believed, but the day sent is the day used.
+  expect(await startedOn(1, { 'X-Time-Zone': 'America/Los_Angeles', 'X-Local-Day': '2046-03-05' })).toBe('2046-03-05');
+  // The server's own day for that zone, with no day sent.
+  expect(await startedOn(2, { 'X-Time-Zone': 'America/Los_Angeles' })).toBe('2046-03-04');
+  // A day sent that the zone doesn't match at all: the zone is ignored and the day sent is used as before.
+  expect(await startedOn(3, { 'X-Time-Zone': 'America/Los_Angeles', 'X-Local-Day': '2046-03-06' })).toBe('2046-03-06');
+});
+
 it('a copy keeps how many discs it is over the web, and a bad number is refused', async () => {
   const admin = await owner();
   const made = await admin.post('/api/media', { type: 'book', title: 'Dune', copy: { format: 'Book on CD', pieces: 12 } });

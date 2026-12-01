@@ -356,7 +356,9 @@ export function createApp(options: Options) {
     const zone = req.headers['x-time-zone'];
     if (typeof zone === 'string' && zoneKnown(zone)) {
       const near = [0, -60_000, 60_000].map((ms) => zoneNow(new Date(server.getTime() + ms), zone).day);
-      if (said === '' || near.includes(said)) return clockInZone(clock, zone);
+      if (said === '') return clockInZone(clock, zone);
+      // A day was sent: it stays exactly as sent (a page's clock can be a few seconds ahead of the server's). The zone only adds the day of other moments.
+      if (dayOk && near.includes(said)) return Object.assign(() => clock(), { today: () => said, dayOf: clockInZone(clock, zone).dayOf });
     }
     if (!dayOk) return clock;
     return Object.assign(() => clock(), { today: () => said });
