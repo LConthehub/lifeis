@@ -926,7 +926,7 @@ it('a time zone is believed only when it is real and agrees with the day sent; a
   for (const zone of ['Mars/Olympus', 'America/Chicago'.padEnd(80, 'x'), '', 'America/Chicago, Asia/Tokyo', '../../etc/passwd', 'UTC;DROP', '[object Array]']) {
     expect(await startedOn({ 'X-Time-Zone': zone }), zone).toBe(plain);
   }
-  // A thousand made-up zones are no harder on the server than one.
+  // Many made-up zones are no harder on the server than one.
   for (let i = 0; i < 40; i += 1) expect(await startedOn({ 'X-Time-Zone': `Made/Up_${i}` })).toBe(plain);
 });
 
