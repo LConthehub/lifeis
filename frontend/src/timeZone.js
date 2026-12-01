@@ -7,6 +7,7 @@ let zone = '';
 try { zone = Intl.DateTimeFormat().resolvedOptions().timeZone || ''; } catch { zone = ''; }
 
 axios.interceptors.request.use((config) => {
-  if (zone) config.headers['X-Time-Zone'] = zone;
+  // Only to this Life Is's own addresses (/api/...), never to an outside address, even by mistake.
+  if (zone && typeof config.url === 'string' && config.url.startsWith('/api/') && !config.baseURL) config.headers['X-Time-Zone'] = zone;
   return config;
 });
