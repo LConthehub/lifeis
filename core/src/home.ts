@@ -9,7 +9,7 @@ import { upkeep, type DueState } from './upkeep.ts';
 import { calendar, type Entry } from './calendar.ts';
 import { planList, PLAN_SOON_DAYS, type PlanLine } from './planList.ts';
 import type { Fetcher } from './connections.ts';
-import { remembered, type Db, type Queries } from './db.ts';
+import { atomic, remembered, type Db, type Queries } from './db.ts';
 import { homeServices, type ServiceView } from './homeServices.ts';
 import { holidays, type HolidayCard } from './holidays.ts';
 import { reachOf, within } from './household.ts';
@@ -32,23 +32,23 @@ import { weather, type Forecast, type WeatherPlace } from './weather.ts';
  * The email card's messages aren't in the summary: the page asks for those apart (they come from the provider).
  */
 export const CARDS = [
-  { key: 'jot', label: 'Jot it down: one line for a stray thought', section: null },
-  { key: 'days', label: 'Today and the next two days', section: 'planning' },
-  { key: 'routines', label: 'Routines: today’s checklists to check off', section: null },
-  { key: 'garden', label: 'Garden: what to do this week, and watering due', section: null },
-  { key: 'weather', label: 'The weather', section: null },
-  { key: 'mail', label: 'Email: what’s unread', section: null },
-  { key: 'coming', label: 'Coming up: plans, holidays, trips and birthdays', section: 'planning' },
-  { key: 'kitchen', label: 'Cooking: today’s meals, the grocery list, pans you’re short of', section: 'eating' },
-  { key: 'pantry', label: 'Pantry: running low and use soon', section: 'eating' },
-  { key: 'coupons', label: 'Coupons about to run out', section: 'eating' },
-  { key: 'projects', label: 'Projects', section: 'making' },
-  { key: 'upkeep', label: 'Upkeep: jobs due around the home', section: 'keeping' },
-  { key: 'things', label: 'Things running low', section: 'keeping' },
-  { key: 'services', label: 'Home lab: the links you pinned', section: 'keeping' },
-  { key: 'collection', label: 'Collection: what is new, lent out, and lately watched, read or heard', section: 'enjoying' },
-  { key: 'week', label: 'This week in numbers', section: null },
-] as const satisfies readonly { key: string; label: string; section: Section | null }[];
+  { key: 'jot', label: 'Jot it down', about: 'One line for a stray thought.', section: null },
+  { key: 'days', label: 'The next three days', about: 'Today and the two days after.', section: 'planning' },
+  { key: 'routines', label: 'Routines', about: 'Today’s checklists to check off.', section: null },
+  { key: 'garden', label: 'Garden', about: 'What to do this week, and watering due.', section: null },
+  { key: 'weather', label: 'Weather', about: 'Now and the days ahead.', section: null },
+  { key: 'mail', label: 'Email', about: 'What’s unread.', section: null },
+  { key: 'coming', label: 'Coming up', about: 'Plans, holidays, trips and birthdays.', section: 'planning' },
+  { key: 'kitchen', label: 'Cooking', about: 'Today’s meals, the grocery list and pans you’re short of.', section: 'eating' },
+  { key: 'pantry', label: 'Pantry', about: 'Running low and dates to check.', section: 'eating' },
+  { key: 'coupons', label: 'Coupons', about: 'The ones about to run out.', section: 'eating' },
+  { key: 'projects', label: 'Projects', about: 'What you have underway.', section: 'making' },
+  { key: 'upkeep', label: 'Upkeep', about: 'Jobs due around the home.', section: 'keeping' },
+  { key: 'things', label: 'Things', about: 'What is running low.', section: 'keeping' },
+  { key: 'services', label: 'Home lab', about: 'The links you pinned.', section: 'keeping' },
+  { key: 'collection', label: 'Collection', about: 'What is new, lent out, and lately watched, read or heard.', section: 'enjoying' },
+  { key: 'week', label: 'This week in numbers', about: 'Events, meals, project time and what you enjoyed.', section: null },
+] as const satisfies readonly { key: string; label: string; about: string; section: Section | null }[];
 export type CardKey = (typeof CARDS)[number]['key'];
 
 export type HomeSummary = {
@@ -56,10 +56,17 @@ export type HomeSummary = {
   day: string;
   /** The cards to show, in order: those of the sections the person uses, less the ones they put out of sight. */
   cards: CardKey[];
-  /** The card to open on, for what bugs them most at home (their answer when they began), when it is showing. */
+  /**
+   * The card to open on, for what bugs them most at home (their answer when they began), when it is showing.
+   * Only while they have no order of their own: once they save one, their order wins and this is null.
+   */
   first: CardKey | null;
-  /** Every card they could show, for choosing. */
-  choices: { key: CardKey; label: string; shown: boolean }[];
+  /** Every card they could show, for choosing, in their order, hidden ones in their places. */
+  choices: { key: CardKey; label: string; about: string; shown: boolean }[];
+  /** True once they have saved an order of their own. */
+  custom_order: boolean;
+  /** The cards they could show, in the usual order (for "Back to the usual"). */
+  usual: CardKey[];
   days: { day: string; entries: Entry[] }[];
   /** `use_up` is null when nothing in the pantry is going off; else what is, and the best recipe for it. */
   kitchen: { meals: PlannedMeal[]; to_buy: number; short: EquipmentShortage[]; use_up: { soon: string[]; suggestion: { recipe_id: number; title: string; uses: string[] } | null } | null };
@@ -106,19 +113,71 @@ const bigUpkeep = (j: { kind: string; every: { n: number; unit: string } | null 
   j.kind === 'renewal' || (j.kind === 'job' && j.every !== null && (j.every.unit === 'year' || (j.every.unit === 'month' && j.every.n >= 12)));
 
 const SETTING = 'home_hidden_cards';
+const ORDER = 'home_card_order';
+const USUAL: CardKey[] = CARDS.map((card) => card.key);
+
+/** Which of these keys are cards, each once, in the order given. Anything else (a broken setting, a card that no longer exists) is skipped. */
+const known = (list: unknown): CardKey[] => (Array.isArray(list) ? [...new Set(list)].filter((key): key is CardKey => USUAL.includes(key as CardKey)) : []);
+
+/**
+ * The saved order, as every card there is: the saved ones in their places, then any the saved list does not have
+ * (new in a later version) at the end in their usual order.
+ */
+const fullOrder = (saved: CardKey[]): CardKey[] => [...saved, ...USUAL.filter((key) => !saved.includes(key))];
+
+/**
+ * Where the cards go when the person arranges the ones they can see. `before` is every card in its place now,
+ * `movable` the cards the person arranged (the ones they can see, hidden ones too), `wanted` that arrangement.
+ * A card they cannot see right now (weather turned off, a section they do not use) is not in the arrangement. It keeps
+ * following the movable card it followed before, wherever that goes; one that led the list (no movable card before it) stays
+ * at the front. So turning it back on puts it next to the same neighbor it had.
+ */
+export function arranged(before: CardKey[], movable: Set<CardKey>, wanted: CardKey[]): CardKey[] {
+  const front: CardKey[] = [];
+  const behind = new Map<CardKey, CardKey[]>();
+  let lead: CardKey | null = null;
+  for (const key of before) {
+    if (movable.has(key)) { lead = key; behind.set(key, []); } else if (lead === null) front.push(key); else behind.get(lead)!.push(key);
+  }
+  // A visible card the arrangement forgot to mention goes after the ones it names, in the order it had.
+  const placed = [...new Set(wanted.filter((key) => movable.has(key))), ...before.filter((key) => movable.has(key) && !wanted.includes(key))];
+  return [...front, ...placed.flatMap((key) => [key, ...(behind.get(key) ?? [])])];
+}
 
 export function home(db: Db, owner: number, clock: Clock = () => new Date(), fetcher?: Fetcher) {
-  async function hidden(q: Queries): Promise<CardKey[]> {
-    const row = await q.get<{ value: string | null }>('SELECT value FROM user_settings WHERE user_id = ? AND key = ?', [owner, SETTING]);
-    try {
-      const list: unknown = row?.value ? JSON.parse(row.value) : [];
-      if (!Array.isArray(list)) return [];
+  /** The hidden cards, and the saved order (null when they have none of their own): both settings in one question. */
+  async function settings(q: Queries): Promise<{ hidden: CardKey[]; order: CardKey[] | null }> {
+    const rows = await q.all<{ key: string; value: string | null }>('SELECT key, value FROM user_settings WHERE user_id = ? AND key IN (?, ?)', [owner, SETTING, ORDER]);
+    const raw = (key: string): unknown => {
+      try { const text = rows.find((row) => row.key === key)?.value; return text ? JSON.parse(text) : null; } catch { return null; } // a broken setting is no setting
+    };
+    const list = raw(SETTING);
+    let hidden: CardKey[] = [];
+    if (Array.isArray(list)) {
       // Coming up took the place of three cards; it stays hidden for someone who had hidden all three.
       if (['dates', 'plans', 'holidays'].every((old) => list.includes(old))) list.push('coming');
-      return CARDS.map((card) => card.key).filter((key) => list.includes(key));
-    } catch {
-      return [];
+      hidden = USUAL.filter((key) => list.includes(key));
     }
+    const saved = known(raw(ORDER));
+    return { hidden, order: saved.length > 0 ? saved : null };
+  }
+
+  /** Every card this person could show right now (before the hidden ones are taken out), in the usual order. */
+  async function available(q: Queries, profile: Awaited<ReturnType<ReturnType<typeof life>['getProfile']>>) {
+    const sections = profile.sections;
+    const skies = weather(q, owner, clock, fetcher);
+    const place = await skies.place();
+    const hasMail = (await q.get<{ n: number }>('SELECT COUNT(*) AS n FROM mail_accounts WHERE owner_id = ?', [owner]))!.n > 0 && !await isPaused(q, owner, 'mail');
+    const any = async (sql: string) => Boolean(await q.get(sql, [owner]));
+    const hasServices = (await homeServices(q, owner, clock).pinned()).length > 0;
+    // The kitchen and the calendar are the household's (household.ts).
+    const reach = await reachOf(q, owner);
+    const hasCoupons = await any(`SELECT 1 AS n FROM coupons WHERE (owner_id = ? OR ${within('owner_id', reach)}) AND used_on IS NULL LIMIT 1`);
+    // Routines for this person (or for everyone); a household member's show on the chore chart instead.
+    const hasRoutines = Boolean(await q.get('SELECT 1 AS n FROM routines WHERE for_member IS NULL AND (for_user = ? OR for_user IS NULL) AND (owner_id = ? OR for_user = ? OR for_user IS NULL) LIMIT 1', [owner, owner, owner]));
+    const offered = CARDS.filter((card) => (card.key === 'weather' ? place !== null : card.key === 'mail' ? hasMail : card.key === 'routines' ? hasRoutines : card.key === 'garden' ? Boolean(profile.areas?.includes('gardening'))
+      : (card.section === null || sections.includes(card.section)) && (card.key !== 'coupons' || hasCoupons) && (card.key !== 'services' || hasServices)));
+    return { offered, place, skies };
   }
 
   return {
@@ -129,26 +188,19 @@ export function home(db: Db, owner: number, clock: Clock = () => new Date(), fet
       dayNumber(day);
       const profile = await life(q, owner, clock).getProfile();
       const sections = profile.sections;
-      const out = await hidden(q);
-      const skies = weather(q, owner, clock, fetcher);
-      const place = await skies.place();
-      const hasMail = (await q.get<{ n: number }>('SELECT COUNT(*) AS n FROM mail_accounts WHERE owner_id = ?', [owner]))!.n > 0 && !await isPaused(q, owner, 'mail');
-      const any = async (sql: string) => Boolean(await q.get(sql, [owner]));
-      const hasServices = (await homeServices(q, owner, clock).pinned()).length > 0;
-      // The kitchen and the calendar are the household's (household.ts).
-      const reach = await reachOf(q, owner);
-      const hasCoupons = await any(`SELECT 1 AS n FROM coupons WHERE (owner_id = ? OR ${within('owner_id', reach)}) AND used_on IS NULL LIMIT 1`);
-      // Routines for this person (or for everyone); a household member's show on the chore chart instead.
-      const hasRoutines = Boolean(await q.get('SELECT 1 AS n FROM routines WHERE for_member IS NULL AND (for_user = ? OR for_user IS NULL) AND (owner_id = ? OR for_user = ? OR for_user IS NULL) LIMIT 1', [owner, owner, owner]));
-      const offered = CARDS.filter((card) => (card.key === 'weather' ? place !== null : card.key === 'mail' ? hasMail : card.key === 'routines' ? hasRoutines : card.key === 'garden' ? Boolean(profile.areas?.includes('gardening'))
-        : (card.section === null || sections.includes(card.section)) && (card.key !== 'coupons' || hasCoupons) && (card.key !== 'services' || hasServices)));
-      const cards = offered.map((card) => card.key).filter((key) => !out.includes(key));
+      const { hidden: out, order: saved } = await settings(q);
+      const { offered, place, skies } = await available(q, profile);
+      // Their order when they have one (cards they cannot see are not in it), else the usual.
+      const inOrder = saved ? fullOrder(saved).flatMap((key) => offered.filter((card) => card.key === key)) : offered;
+      const cards = inOrder.map((card) => card.key).filter((key) => !out.includes(key));
       const shows = (key: CardKey) => cards.includes(key);
       const asked = await problemCard(q, owner);
 
       const summary: HomeSummary = {
-        day, cards, first: cards.find((key) => key === asked) ?? null,
-        choices: offered.map((card) => ({ key: card.key, label: card.label, shown: !out.includes(card.key) })),
+        // Their own order wins over "what bugs them most", which only picks the first card while they have none.
+        day, cards, first: saved ? null : cards.find((key) => key === asked) ?? null,
+        choices: inOrder.map((card) => ({ key: card.key, label: card.label, about: card.about, shown: !out.includes(card.key) })),
+        custom_order: saved !== null, usual: offered.map((card) => card.key),
         days: [], kitchen: { meals: [], to_buy: 0, short: [], use_up: null }, pantry: { low: [], expiring: [] }, projects: [],
         services: [], things: { low: [], total: 0 }, ammo: [], upkeep: [], collection: { total: 0, wanted: 0, lent: [], lately: [], added: [], added_count: 0 },
         coming: { lines: [], holidays: [], upkeep: [] }, coupons: { currency: '$', soon: [] }, weather: null,
@@ -264,10 +316,33 @@ export function home(db: Db, owner: number, clock: Clock = () => new Date(), fet
 
     /** Choose which cards are out of sight. Cards not named are shown. */
     async hideCards(keys: string[]): Promise<HomeSummary> {
-      if (keys.some((key) => !CARDS.some((card) => card.key === key))) throw new Problem(400, "One of those isn't a card on the front page");
-      await db.run(
-        `INSERT INTO user_settings (user_id, key, value) VALUES (?, ?, ?)
-         ON CONFLICT(user_id, key) DO UPDATE SET value = excluded.value`, [owner, SETTING, JSON.stringify([...new Set(keys)])]);
+      return this.saveCards(keys);
+    },
+
+    /**
+     * Save what the person chose in Customize Home: the cards out of sight, and (when sent) the order.
+     * `order` left out keeps the saved order as it is; `null` or an empty list goes back to the usual order.
+     * A card the person cannot see right now (weather turned off, a section off) keeps its hidden state and its
+     * place when it is not named: only the cards they can see are theirs to change here.
+     * Both settings are written together, or neither.
+     */
+    async saveCards(keys: string[], order?: string[] | null): Promise<HomeSummary> {
+      const bad = (key: string) => !CARDS.some((card) => card.key === key);
+      if (keys.some(bad) || (order ?? []).some(bad)) throw new Problem(400, "One of those isn't a card on the front page");
+      const q = remembered(db);
+      const { offered } = await available(q, await life(q, owner, clock).getProfile());
+      const now = await settings(q);
+      const movable = new Set<CardKey>([...offered.map((card) => card.key), ...known(order ?? [])]);
+      const named = new Set(keys);
+      const hide = USUAL.filter((key) => named.has(key) || (!movable.has(key) && now.hidden.includes(key)));
+      await atomic(db, async (tx) => {
+        const put = (key: string, value: string) => tx.run(
+          `INSERT INTO user_settings (user_id, key, value) VALUES (?, ?, ?)
+           ON CONFLICT(user_id, key) DO UPDATE SET value = excluded.value`, [owner, key, value]);
+        await put(SETTING, JSON.stringify(hide));
+        if (order === null || (order !== undefined && order.length === 0)) await tx.run('DELETE FROM user_settings WHERE user_id = ? AND key = ?', [owner, ORDER]);
+        else if (order !== undefined) await put(ORDER, JSON.stringify(arranged(fullOrder(now.order ?? []), movable, known(order))));
+      });
       return this.summary();
     },
   };

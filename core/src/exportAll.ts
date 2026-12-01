@@ -321,6 +321,7 @@ async function hasTable(q: Queries, table: string): Promise<boolean> {
 const PLAIN_SETTINGS: Record<string, string> = {
   life_areas: 'Parts of Life Is you chose to show',
   home_hidden_cards: 'Cards hidden on the front page',
+  home_card_order: 'The order of cards on the front page',
   lookup_books: 'Look books up from a barcode',
   lookup_groceries: 'Look groceries up from a barcode',
   lookup_titles: 'Look films, music and games up from a barcode',

@@ -175,7 +175,9 @@ export function everydayRoutes(db: Db, options: Outside = {}): Route[] {
     ['POST', /^\/api\/home\/dont-forget\/([a-z]{3,8}-\d{1,15})$/, async (c) => ({ json: await dontForget(db, c.user.id, c.clock).push(c.path.split('/').pop()!, read.text(c.body, 'action'), shownCards(c.query)) })],
     ['PUT', /^\/api\/home\/cards$/, async (c) => {
       if (!Array.isArray(c.body.hidden)) throw notUnderstood('hidden');
-      return { json: await home(db, c.user.id, c.clock, outside).hideCards(read.texts(c.body, 'hidden')) };
+      // `order` left out keeps the saved order; `null` or [] goes back to the usual order.
+      const order = Object.hasOwn(c.body, 'order') ? read.texts(c.body, 'order') : undefined;
+      return { json: await home(db, c.user.id, c.clock, outside).saveCards(read.texts(c.body, 'hidden'), order) };
     }],
 
     // The weather: an outside service, off until the person turns it on. See core/'s weather.ts for what it sends.
