@@ -67,6 +67,8 @@ check('no pass is left in what the app keeps', !after.some((k) => /passes/.test(
 
 // ---- the next Life Is can be used ----
 await page.unroute(/\/api\//);
+// A phone forgets its pass when it leaves. This stand-in is a browser, which keeps its own cookie, so it is cleared here.
+await context.clearCookies();
 await connect();
 check('with Life Is reachable again, the sign-in page shows, not a cover and not the message', await page.locator('input[type=password]').isVisible() && !/couldn.t be reached/.test(await body()));
 await page.getByRole('textbox').first().fill('trial'); await page.locator('input[type=password]').fill('trial-only-password-8021');

@@ -47,13 +47,13 @@ const keep = () => page.evaluate(() => window.lifeisDevice?.saved?.());
 // ---- the front page, filled on first open ----
 const began = Date.now();
 await page.goto(demo);
-await page.getByText(/Good (morning|afternoon|evening), Charlie/).waitFor({ timeout: 60000 });
+await page.getByText(/(Good (morning|afternoon|evening)|Up late), Charlie/).waitFor({ timeout: 60000 });
 const opened = Date.now() - began;
 console.log(`ok   first open (filling the sample year in the browser) took ${(opened / 1000).toFixed(1)} s`);
 console.log('ok   steps (ms since the page began): ' + JSON.stringify(await page.evaluate(() => window.lifeisDemo.times)));
 await wait(1200);
 const home = await main();
-check('the front page greets Charlie', /Good (morning|afternoon|evening), Charlie/.test(home));
+check('the front page greets Charlie', /(Good (morning|afternoon|evening)|Up late), Charlie/.test(home));
 check('the front page has the sample household on it', ['Sheet-pan chicken tacos', 'Change the furnace filter', 'Dentist'].every((t) => home.includes(t)), home.slice(0, 160));
 // The sample year is filled in the page itself (about 55,000 small database steps), so the first open takes a few seconds.
 check('first open is ready within 10 seconds', opened < 10000, `${(opened / 1000).toFixed(1)} s`);
@@ -102,7 +102,7 @@ await page.getByRole('button', { name: 'No, keep it' }).click(); await wait(300)
 check('saying no keeps what was added', (await main()).includes('Oat milk'));
 await page.getByRole('button', { name: 'Start over', exact: true }).click(); await wait(300);
 await page.getByRole('button', { name: 'Yes, start over' }).click();
-await page.getByText(/Good (morning|afternoon|evening), Charlie/).waitFor({ timeout: 60000 }); await wait(1500);
+await page.getByText(/(Good (morning|afternoon|evening)|Up late), Charlie/).waitFor({ timeout: 60000 }); await wait(1500);
 check('Start over opens the front page again', /Charlie/.test(await main()) && !page.url().includes('#/groceries'), page.url());
 await page.goto(demo + '#/groceries'); await wait(1400);
 const groceries = await main();
