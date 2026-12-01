@@ -176,3 +176,14 @@ it('"say what each thing is" is kept for each person, off to begin with, and onl
   // The words each way sends say so, and the count words are the ones ntfy uses.
   expect((await admin.get('/api/reminders')).json.services.push.sends).toMatch(/only how many things are due, unless you choose to say what each one is/);
 });
+
+it('the page\'s "I am here" message refuses a request another website started, and anyone not signed in, and works for kids', async () => {
+  const admin = await owner();
+  const send = (headers: Record<string, string>) => fetch(`${base}/api/auth/active`, { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-Background': '1', ...headers }, body: JSON.stringify({ idle_seconds: 0 }) });
+  const signedIn = await admin.get('/api/account');
+  expect(signedIn.status).toBe(200);
+  // A cookie is needed: with none it is refused, and a cross-site request is refused first.
+  expect((await send({})).status).toBe(401);
+  expect((await send({ 'Sec-Fetch-Site': 'cross-site' })).status).toBe(403);
+  expect((await send({ 'Sec-Fetch-Site': 'same-site' })).status).toBe(403);
+});

@@ -83,6 +83,7 @@ const SUITE = [
   { specs: ['privacy-check'] },
   // Clearing the screen when idle and Hide now, with a sign-in; and the same in the phone app's own pages. The calendar's Remove.
   { specs: ['privacy-screen'], account: TRIAL },
+  { specs: ['privacy-screen-fails'], account: TRIAL },
   { specs: ['calendar-remove'], account: TRIAL },
   { specs: ['home'], account: TRIAL, online: true },
   { specs: ['calendar-link'], account: TRIAL },
