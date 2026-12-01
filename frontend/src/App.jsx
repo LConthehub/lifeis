@@ -475,14 +475,14 @@ function Shell({ user, demo = false, onLogout, onHide = null }) {
           <Route path="/routines" element={<RoutinesPage />} />
           <Route path="/garden" element={<GardenPage />} />
           <Route path="/garden/:id" element={<PlantPage />} />
-          <Route path="/measures" element={<MeasuresPage />} />
+          <Route path="/measures" element={held('/measures') ? <Navigate to="/routines" replace /> : <MeasuresPage />} />
           <Route path="/jottings" element={<JottingsPage />} />
           <Route path="/medicines" element={held('/medicines') ? <Navigate to="/routines" replace /> : <MedicinesPage />} />
           <Route path="/care" element={held('/care') ? <Navigate to="/routines" replace /> : <CarePage />} />
           <Route path="/care/:id" element={held('/care') ? <Navigate to="/routines" replace /> : <CareOnePage />} />
           <Route path="/care/:id/sheet" element={held('/care') ? <Navigate to="/routines" replace /> : <CareSheetPage />} />
-          <Route path="/checkups" element={<CheckupsPage />} />
-          <Route path="/check-in" element={<CheckInPage />} />
+          <Route path="/checkups" element={held('/checkups') ? <Navigate to="/routines" replace /> : <CheckupsPage />} />
+          <Route path="/check-in" element={held('/check-in') ? <Navigate to="/routines" replace /> : <CheckInPage />} />
           <Route path="/incident-log" element={<IncidentLogPage />} />
           <Route path="/incident-log/print" element={<IncidentPrintPage />} />
           <Route path="/things/upkeep" element={adult ? <UpkeepPage /> : <SharedChores user={user} />} />
