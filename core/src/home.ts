@@ -125,6 +125,10 @@ const known = (list: unknown): CardKey[] => (Array.isArray(list) ? [...new Set(l
  */
 const fullOrder = (saved: CardKey[]): CardKey[] => [...saved, ...USUAL.filter((key) => !saved.includes(key))];
 
+/** The usual order as this person sees it: the card for what bugs them most comes first, after the jot line. */
+const leading = (keys: CardKey[], lead: CardKey | null): CardKey[] =>
+  (lead === null || lead === 'jot' || !keys.includes(lead) ? keys : [...keys.filter((key) => key === 'jot'), lead, ...keys.filter((key) => key !== 'jot' && key !== lead)]);
+
 /**
  * Where the cards go when the person arranges the ones they can see. `before` is every card in its place now,
  * `movable` the cards the person arranged (the ones they can see, hidden ones too), `wanted` that arrangement.
@@ -145,25 +149,28 @@ export function arranged(before: CardKey[], movable: Set<CardKey>, wanted: CardK
 }
 
 export function home(db: Db, owner: number, clock: Clock = () => new Date(), fetcher?: Fetcher) {
-  /** The hidden cards, and the saved order (null when they have none of their own): both settings in one question. */
+  /**
+   * The hidden cards, and the saved order (null when they have none of their own). Each is asked for in these exact words:
+   * `remembered` (db.ts) knows them, and answers from the settings it already has.
+   */
   async function settings(q: Queries): Promise<{ hidden: CardKey[]; order: CardKey[] | null }> {
-    const rows = await q.all<{ key: string; value: string | null }>('SELECT key, value FROM user_settings WHERE user_id = ? AND key IN (?, ?)', [owner, SETTING, ORDER]);
-    const raw = (key: string): unknown => {
-      try { const text = rows.find((row) => row.key === key)?.value; return text ? JSON.parse(text) : null; } catch { return null; } // a broken setting is no setting
+    const raw = async (key: string): Promise<unknown> => {
+      const text = (await q.get<{ value: string | null }>('SELECT value FROM user_settings WHERE user_id = ? AND key = ?', [owner, key]))?.value;
+      try { return text ? JSON.parse(text) : null; } catch { return null; } // a broken setting is no setting
     };
-    const list = raw(SETTING);
+    const list = await raw(SETTING);
     let hidden: CardKey[] = [];
     if (Array.isArray(list)) {
       // Coming up took the place of three cards; it stays hidden for someone who had hidden all three.
       if (['dates', 'plans', 'holidays'].every((old) => list.includes(old))) list.push('coming');
       hidden = USUAL.filter((key) => list.includes(key));
     }
-    const saved = known(raw(ORDER));
+    const saved = known(await raw(ORDER));
     return { hidden, order: saved.length > 0 ? saved : null };
   }
 
   /** Every card this person could show right now (before the hidden ones are taken out), in the usual order. */
-  async function available(q: Queries, profile: Awaited<ReturnType<ReturnType<typeof life>['getProfile']>>) {
+  async function available(q: Db, profile: Awaited<ReturnType<ReturnType<typeof life>['getProfile']>>) {
     const sections = profile.sections;
     const skies = weather(q, owner, clock, fetcher);
     const place = await skies.place();
@@ -191,16 +198,20 @@ export function home(db: Db, owner: number, clock: Clock = () => new Date(), fet
       const { hidden: out, order: saved } = await settings(q);
       const { offered, place, skies } = await available(q, profile);
       // Their order when they have one (cards they cannot see are not in it), else the usual.
-      const inOrder = saved ? fullOrder(saved).flatMap((key) => offered.filter((card) => card.key === key)) : offered;
+      // The usual has their first card in front here too, so Customize starts from what Home shows and moving one card moves no other.
+      const asked = await problemCard(q, owner);
+      const offeredKeys = offered.map((card) => card.key);
+      const lead = offeredKeys.find((key) => key === asked) ?? null;
+      const order = saved ? fullOrder(saved) : leading(offeredKeys, lead !== null && out.includes(lead) ? null : lead);
+      const inOrder = order.flatMap((key) => offered.filter((card) => card.key === key));
       const cards = inOrder.map((card) => card.key).filter((key) => !out.includes(key));
       const shows = (key: CardKey) => cards.includes(key);
-      const asked = await problemCard(q, owner);
 
       const summary: HomeSummary = {
         // Their own order wins over "what bugs them most", which only picks the first card while they have none.
         day, cards, first: saved ? null : cards.find((key) => key === asked) ?? null,
         choices: inOrder.map((card) => ({ key: card.key, label: card.label, about: card.about, shown: !out.includes(card.key) })),
-        custom_order: saved !== null, usual: offered.map((card) => card.key),
+        custom_order: saved !== null, usual: leading(offeredKeys, lead),
         days: [], kitchen: { meals: [], to_buy: 0, short: [], use_up: null }, pantry: { low: [], expiring: [] }, projects: [],
         services: [], things: { low: [], total: 0 }, ammo: [], upkeep: [], collection: { total: 0, wanted: 0, lent: [], lately: [], added: [], added_count: 0 },
         coming: { lines: [], holidays: [], upkeep: [] }, coupons: { currency: '$', soon: [] }, weather: null,

@@ -146,6 +146,7 @@ export default function Home({ user }) {
   // A card with nothing to show is `false` and leaves no box. Keys stay put, so a move never mounts a card again or fetches its data again.
   const parts = {
     jot: shows('jot') && <div className="col-span-full"><JotLine /></div>,
+    ask: <div data-home-ask className="col-span-full space-y-3 empty:hidden"><AskCard /><AskBack /></div>,
     days: shows('days') && (
         <Card title="The next three days" to="/calendar" link="Calendar" lead={s.first === 'days'}>
           <div className="space-y-3">
@@ -427,9 +428,10 @@ export default function Home({ user }) {
         </Card>
       ),
   };
-  // With no order of their own, the card for what bugs them most comes first, after the jot line (which has always sat above the rest).
+  // The server already puts the card for what bugs them most first (after the jot line). This does the same for an older server.
   const placed = s.custom_order || !s.first ? s.cards : [...s.cards.filter((key) => key === 'jot'), ...s.cards.filter((key) => key === s.first && key !== 'jot'), ...s.cards.filter((key) => key !== 'jot' && key !== s.first)];
-
+  // The Ask box isn't one of the cards. It goes right under the jot line while that leads, as it always has, and otherwise above the cards.
+  const rows = placed[0] === 'jot' ? ['jot', 'ask', ...placed.slice(1)] : ['ask', ...placed];
 
   return (
     <div className="space-y-4">
@@ -446,13 +448,10 @@ export default function Home({ user }) {
 
       <DontForget cards={s.cards} />
 
-      <AskCard />
-      <AskBack />
-
       {s.cards.length === 0 && <div className={`${cardClass} text-center text-sm text-gray-500 dark:text-life-200`}>Every card is hidden. Tap Customize to bring some back.</div>}
 
       <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-3">
-        {placed.map((key) => <Fragment key={key}>{parts[key]}</Fragment>)}
+        {rows.map((key) => <Fragment key={key}>{parts[key]}</Fragment>)}
       </div>
 
       {choosing && (
@@ -472,6 +471,8 @@ export default function Home({ user }) {
  */
 function CardChooser({ summary, onDone }) {
   const { choices, usual } = summary;
+  // An older Life Is (the phone app can connect to one) can't save an order, so no arrows are offered there: a move would be lost.
+  const canMove = Array.isArray(usual);
   const [order, setOrder] = useState(() => choices.map((c) => c.key));
   const [shown, setShown] = useState(() => choices.filter((c) => c.shown).map((c) => c.key));
   const [how, setHow] = useState('none');
@@ -534,7 +535,7 @@ function CardChooser({ summary, onDone }) {
   return (
     <div className="space-y-3">
       <div className="text-sm text-gray-600 dark:text-life-100">
-        <p>Check the cards you want. Use the arrows to put them in order.</p>
+        <p>{canMove ? 'Check the cards you want. Use the arrows to put them in order.' : 'Check the cards you want.'}</p>
         <p>Hiding a card deletes nothing.</p>
       </div>
       <ul ref={list} className="divide-y divide-life-100 dark:divide-life-700">
@@ -549,8 +550,10 @@ function CardChooser({ summary, onDone }) {
                   <span id={`card-about-${key}`} className="block text-xs text-gray-600 dark:text-life-200">{c.about}</span>
                 </span>
               </label>
+              {canMove && <>
               <button type="button" data-move="up" onClick={() => move(key, -1)} disabled={i === 0} aria-label={`Move ${c.label} up`} className={arrow}><span aria-hidden="true">↑</span></button>
               <button type="button" data-move="down" onClick={() => move(key, 1)} disabled={i === order.length - 1} aria-label={`Move ${c.label} down`} className={arrow}><span aria-hidden="true">↓</span></button>
+              </>}
             </li>
           );
         })}
@@ -563,7 +566,7 @@ function CardChooser({ summary, onDone }) {
       </HowThisWorks>
       {problem && <p role="alert" className="text-sm text-red-600 dark:text-red-300">{problem}</p>}
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <button type="button" onClick={usualAgain} disabled={saving} className={`${quietButtonClass} min-h-11`}>Back to the usual</button>
+        {canMove ? <button type="button" onClick={usualAgain} disabled={saving} className={`${quietButtonClass} min-h-11`}>Back to the usual</button> : <span />}
         <button type="button" onClick={save} disabled={saving} className={`${buttonClass} min-h-11`}>{saving ? 'Saving…' : 'Save'}</button>
       </div>
     </div>

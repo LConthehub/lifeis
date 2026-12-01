@@ -223,6 +223,24 @@ it('the card for what bugs them most comes first only until they have an order o
   expect(s.first).toBe('things');
 });
 
+it('Customize starts from what Home shows, with the first card in front, so moving one card moves no other', async () => {
+  await setting(owner, 'start_setup', { problem: 'clutter' });
+  const started = await front.summary();
+  const keys = started.choices.map((c) => c.key);
+  expect(keys.slice(0, 2)).toEqual(['jot', 'things']);
+  expect([started.cards, started.usual]).toEqual([keys, keys]);
+  expect([...keys].sort()).toEqual([...USUAL_TEN].sort());
+  // The last two change places; every other card stays where it was.
+  const moved = [...keys.slice(0, -2), keys.at(-1)!, keys.at(-2)!];
+  expect((await front.saveCards([], moved)).cards).toEqual(moved);
+  // With an order of their own, the usual still has the first card in front, and going back to it gives the same list.
+  expect((await front.summary()).usual).toEqual(keys);
+  expect((await front.saveCards([], [])).cards).toEqual(keys);
+  // While their first card is hidden, the others keep the usual order.
+  const hidden = await front.saveCards(['things']);
+  expect([hidden.first, hidden.cards]).toEqual([null, USUAL_TEN.filter((key) => key !== 'things')]);
+});
+
 it('cards new in a later version go at the end in their usual order, and saved keys that are gone are skipped', async () => {
   await setting(owner, 'home_card_order', ['week', 'horoscope', 'things', 'week']);
   const s = await front.summary();
