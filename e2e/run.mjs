@@ -125,6 +125,8 @@ const SUITE = [
   { specs: ['trial'], phone: true },
   { specs: ['unlock'], phone: true },
   { specs: ['privacy-screen-phone'], phone: true },
+  { specs: ['privacy-screen-leave'], phone: true },
+  { specs: ['privacy-screen-demo'], demo: true },
   { specs: ['barcode-lookups'], online: true },
   { specs: ['screen-sizes'], slow: true },
 ];

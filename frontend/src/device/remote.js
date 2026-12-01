@@ -49,6 +49,11 @@ export async function findLifeIs(server) {
   if (got.status !== 200 || got.data?.status !== 'ok') throw new Error(`Something answered at ${server}, but it isn't Life Is.`);
 }
 
+// Set when the pass is being forgotten: from then on no answer from the old server can save a pass again, and none is sent.
+let leaving = false;
+// Writes of the pass are done one after another, so forgetting can wait for one that has begun.
+let writing = Promise.resolve();
+
 const header = (headers, name) => { for (const key of Object.keys(headers)) if (key.toLowerCase() === name) return headers[key]; return undefined; };
 
 /**
@@ -65,7 +70,7 @@ export async function remoteAdapter(server, kept) {
       if (!value || /max-age=0\b/i.test(rest)) delete passes[name]; else passes[name] = value;
       changed = true;
     }
-    if (changed) await kept.set('passes', passes);
+    if (changed && !leaving) { writing = writing.then(() => (leaving ? undefined : kept.set('passes', passes))); await writing; }
   };
 
   return async function adapter(config) {
@@ -76,7 +81,7 @@ export async function remoteAdapter(server, kept) {
     let body = config.data;
     if (typeof body === 'string') { try { body = JSON.parse(body); } catch { body = undefined; } }
     if (body !== undefined && body !== null) headers['Content-Type'] = 'application/json';
-    const mine = Object.entries(passes).map(([name, value]) => `${name}=${value}`).join('; ');
+    const mine = leaving ? '' : Object.entries(passes).map(([name, value]) => `${name}=${value}`).join('; ');
     if (onPhone() && mine) headers.Cookie = mine;
 
     let got;
@@ -85,7 +90,7 @@ export async function remoteAdapter(server, kept) {
     } catch (problem) {
       throw new AxiosError(`Couldn't reach ${server}`, AxiosError.ERR_NETWORK, config, null);
     }
-    if (onPhone()) await remember(header(got.headers, 'set-cookie'));
+    if (onPhone() && !leaving) await remember(header(got.headers, 'set-cookie'));
     const type = header(got.headers, 'content-type');
     const response = { data: got.data ?? '', status: got.status, statusText: '', headers: { ...got.headers, ...(type ? { 'Content-Type': type } : {}) }, config, request: null };
     if (got.status >= 200 && got.status < 300) return response;
@@ -93,8 +98,15 @@ export async function remoteAdapter(server, kept) {
   };
 }
 
-/** Forgets the pass (on leaving a server). The server's own sign-out is asked for first, by the page. */
+/**
+ * Forgets the pass (on leaving a server). The server's own sign-out is asked for first, by the page. Once this starts, a late
+ * answer from the old server cannot save the pass again. If forgetting fails it throws, and the pass is used as before.
+ */
 export async function forget(kept) {
-  await kept.remove('passes');
-  if (onPhone()) { const { CapacitorCookies } = await import('@capacitor/core'); await CapacitorCookies.clearAllCookies().catch(() => {}); }
+  leaving = true;
+  try {
+    await writing.catch(() => {});
+    await kept.remove('passes');
+    if (onPhone()) { const { CapacitorCookies } = await import('@capacitor/core'); await CapacitorCookies.clearAllCookies(); }
+  } catch (problem) { leaving = false; throw problem; }
 }

@@ -1,0 +1,21 @@
+// The demo: after signing out of it, "Try the demo" is back on the sign-in page with no reload.
+import { browserChoice } from '../browser.mjs';
+import { chromium } from 'playwright-core';
+const [base] = process.argv.slice(2);
+const results = [];
+const check = (name, ok, extra = '') => { results.push(`${ok ? 'PASS' : 'FAIL'} ${name}${!ok && extra ? ' :: ' + String(extra).replace(/\s+/g, ' ').slice(0, 300) : ''}`); };
+process.on('exit', () => console.log(results.join(String.fromCharCode(10))));
+const wait = (ms = 700) => new Promise((r) => setTimeout(r, ms));
+const browser = await chromium.launch({ ...browserChoice, headless: true });
+const page = await (await browser.newContext({ viewport: { width: 375, height: 812 } })).newPage();
+page.on('pageerror', (e) => check('no page errors', false, e.message));
+await page.goto(base + '/'); await wait(1500);
+await page.getByRole('button', { name: 'Try the demo' }).click(); await wait(2500);
+check('the demo opens', (await page.locator('header').count()) === 1);
+await page.goto(base + '/settings/account'); await wait(1500);
+await page.getByRole('button', { name: 'Sign out', exact: true }).click(); await wait(2500);
+check('after signing out of the demo, "Try the demo" is there with no reload', await page.getByRole('button', { name: 'Try the demo' }).isVisible());
+check('and nothing of the demo is left on the screen', (await page.locator('header').count()) === 0);
+await page.getByRole('button', { name: 'Try the demo' }).click(); await wait(2500);
+check('and it works again', (await page.locator('header').count()) === 1);
+await browser.close();

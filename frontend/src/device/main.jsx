@@ -15,6 +15,7 @@ import { kept } from './kept.js';
 import Welcome from './Welcome.jsx';
 import { makeUnlock } from './unlock.js';
 import { printOnPhone } from './phonePrint.js';
+import { clearSignOutState } from '../screenGuard.js';
 
 const root = ReactDOM.createRoot(document.getElementById('root'));
 const onPhone = Capacitor.isNativePlatform();
@@ -84,11 +85,23 @@ async function start() {
     place,
     /** The one-time unlock: { available, unlocked, buy, restore, check }. Only when Life Is is kept on this device. */
     unlock: place.kind === 'device' ? unlock : null,
-    /** Back to the first question. Nothing held in either place is touched; only the pass to a server is dropped. */
+    /**
+     * Back to the first question. Nothing held in either place is touched; only the pass to a server is dropped. The old Life Is
+     * is asked to end the session for at most 8 seconds, and whatever it says the pass is then forgotten. Only after that has
+     * finished are the sign-out and cover flags cleared. If forgetting fails nothing is cleared and nothing moves: it answers
+     * false, and the page says so and offers to try again.
+     */
     async chooseAgain() {
-      if (place.kind === 'server') { await axios.post('/api/auth/logout').catch(() => {}); await (await import('./remote.js')).forget(kept); }
-      await kept.remove('place');
+      try {
+        if (place.kind === 'server') {
+          await Promise.race([axios.post('/api/auth/logout', null, { timeout: 8000 }).catch(() => {}), new Promise((done) => setTimeout(done, 8000))]);
+          await (await import('./remote.js')).forget(kept);
+        }
+        clearSignOutState();
+        await kept.remove('place');
+      } catch (problem) { console.error(problem); return false; }
       window.location.replace('/');
+      return true;
     },
   };
   root.render(<React.StrictMode><App /></React.StrictMode>);

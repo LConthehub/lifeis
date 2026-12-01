@@ -51,14 +51,24 @@ const contrast = (page, selector) => page.evaluate((s) => {
   const over = (f, b) => ({ r: f.r * f.a + b.r * (1 - f.a), g: f.g * f.a + b.g * (1 - f.a), b: f.b * f.a + b.b * (1 - f.a), a: 1 });
   const lin = (v) => { const c = v / 255; return c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4; };
   const lum = (c) => 0.2126 * lin(c.r) + 0.7152 * lin(c.g) + 0.0722 * lin(c.b);
+  const ratio = (x, y) => { const p = lum(x); const q = lum(y); return (Math.max(p, q) + 0.05) / (Math.min(p, q) + 0.05); };
+  // Every color that can be behind the words: one, or each end of a shaded button (like home-order.mjs does).
+  const back = (el) => {
+    const chain = []; for (let e = el; e; e = e.parentElement) chain.unshift(e);
+    let colors = [{ r: 255, g: 255, b: 255, a: 1 }];
+    for (const e of chain) {
+      const cs = getComputedStyle(e);
+      const bg = parse(cs.backgroundColor);
+      if (bg && bg.a > 0) colors = colors.map((c) => over(bg, c));
+      const stops = cs.backgroundImage.includes('gradient(') ? (cs.backgroundImage.match(/rgba?\([^)]+\)/g) ?? []).map(parse) : [];
+      if (stops.length) colors = stops.flatMap((stop) => colors.map((c) => over(stop, c)));
+    }
+    return colors;
+  };
   const worst = [];
   for (const el of document.querySelectorAll(s)) {
-    let back = { r: 255, g: 255, b: 255, a: 1 };
-    const stack = []; for (let n = el; n; n = n.parentElement) stack.push(n);
-    for (const n of stack.reverse()) { const c = parse(getComputedStyle(n).backgroundColor); if (c && c.a > 0) back = over(c, back); }
-    const fore = over(parse(getComputedStyle(el).color), back);
-    const x = lum(fore); const y = lum(back);
-    worst.push((Math.max(x, y) + 0.05) / (Math.min(x, y) + 0.05));
+    const fg = parse(getComputedStyle(el).color);
+    worst.push(Math.min(...back(el).map((bg) => ratio(over(fg, bg), bg))));
   }
   return worst.length ? Math.min(...worst) : 0;
 }, selector);

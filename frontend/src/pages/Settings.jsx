@@ -9,7 +9,8 @@ import { hideNowOn, setHideNowOn } from '../screenGuard';
 import { isBrowserDemo } from '../browserDemo.js';
 import { LifeAreasPicker } from '../components/LifeAreas';
 import AutoBackup from '../components/AutoBackup';
-import { chooseAgain, inApp, linkedServer, onDevice, serverOrigin, unlockTools } from '../where';
+import LeaveServer from '../components/LeaveServer';
+import { inApp, linkedServer, onDevice, serverOrigin, unlockTools } from '../where';
 import Art from '../components/Art';
 import { ConnectorService } from '../components/Connector';
 import { AssistantService } from '../components/Assistant';
@@ -311,7 +312,7 @@ function KeptHere() {
     <Titled title="Kept on this device">
       <p className="text-sm text-gray-600 dark:text-life-100">Everything you write in Life Is stays on this device, locked with a key only this device holds. There is no account and no password: the device's own lock is what keeps it yours.</p>
       <p className="mt-2 text-sm text-gray-600 dark:text-life-100">If you run Life Is on a computer of your own, this app can show that one instead. What is on this device stays here, untouched, and is not copied across.</p>
-      <button type="button" onClick={chooseAgain} className={`${quietButtonClass} mt-3`}>Connect to a Life Is I host</button>
+      <LeaveServer className={`${quietButtonClass} mt-3`}>Connect to a Life Is I host</LeaveServer>
     </Titled>
   );
 }
@@ -320,7 +321,7 @@ function Linked() {
   return (
     <Titled title="Connected to your Life Is">
       <p className="text-sm text-gray-600 dark:text-life-100">This app is showing the Life Is at <span className="break-all font-medium">{linkedServer()}</span>. Everything is kept there; this phone holds only that address and your sign-in.</p>
-      <button type="button" onClick={chooseAgain} className={`${quietButtonClass} mt-3`}>Disconnect this phone</button>
+      <LeaveServer className={`${quietButtonClass} mt-3`}>Disconnect this phone</LeaveServer>
     </Titled>
   );
 }

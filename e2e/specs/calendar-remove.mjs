@@ -35,7 +35,7 @@ await page.getByRole('textbox').first().fill('trial');
 await page.locator('input[type=password]').fill(PASS);
 await page.getByRole('button', { name: 'Sign in' }).click(); await wait(1800);
 const made = await api('POST', '/api/calendar/events', { title: 'Sample dentist', day });
-const yearly = await api('POST', '/api/calendar/events', { title: 'Hank birthday', day: `2040-${pad(now.getMonth() + 1)}-${pad(now.getDate())}`, yearly: true });
+const yearly = await api('POST', '/api/calendar/events', { title: 'Hank birthday', day: `${now.getFullYear() - 10}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}`, yearly: true });
 const there = async (id) => (await api('GET', `/api/calendar/events/${id}`)).status === 200;
 check('two sample dates are made', made.status === 201 && yearly.status === 201);
 

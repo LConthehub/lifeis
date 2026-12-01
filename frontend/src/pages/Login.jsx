@@ -2,7 +2,8 @@ import { useState } from 'react';
 import axios from 'axios';
 import { Field, inputClass, buttonClass, errorMessage } from '../components/ui';
 import { passkeyCancelled, passkeysUsable, secondStepWithPasskey, signInWithPasskey } from '../components/passkeys';
-import { chooseAgain, linkedServer } from '../where';
+import { linkedServer } from '../where';
+import LeaveServer from '../components/LeaveServer';
 import { signInBlocked } from '../screenGuard';
 import Art, { Stripe } from '../components/Art';
 
@@ -160,7 +161,7 @@ export default function Login({ setupRequired, local = true, offline, demo = nul
         {!setupRequired && !demo && passkeysUsable() && (
           <button type="button" disabled={busy || waiting} onClick={() => usePasskey(false)} className={`${tall} w-full rounded-full border border-life-300 px-4 py-2 text-sm font-medium text-life-700 hover:bg-life-50 disabled:opacity-50 dark:border-life-600 dark:text-life-100 dark:hover:bg-life-800`}>Sign in with a passkey</button>
         )}
-        {linkedServer() && <p className="text-center text-xs text-gray-500 dark:text-life-200">At <span className="break-all">{linkedServer()}</span>. <button type="button" onClick={chooseAgain} className="underline">Use a different one</button></p>}
+        {linkedServer() && <p className="text-center text-xs text-gray-500 dark:text-life-200">At <span className="break-all">{linkedServer()}</span>. <LeaveServer className="underline">Use a different one</LeaveServer></p>}
       </form>
     </main>
   );

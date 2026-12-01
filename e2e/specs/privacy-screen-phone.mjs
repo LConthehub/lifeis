@@ -79,7 +79,9 @@ check('"On this phone" has "Say what each thing is", off to begin with', await s
 check('and says what the lock screen shows', /The lock screen shows only how many things are due\./.test(flat(await say.innerText())));
 await say.getByRole('checkbox').check(); await wait(800);
 check('checked, it says the lock screen shows what each thing is', /The lock screen shows what each thing is\. Anyone who can see your screen can read it\./.test(flat(await say.innerText())));
-check('and it is kept', (await page.evaluate(() => fetch('/api/reminders').then((r) => r.json()))).settings.say.phone === true);
+// (The phone's own database answers the pages' own requests, not a plain fetch, so "kept" is seen by opening the page again.)
+await page.reload(); await wait(1500);
+check('and it is kept', await page.locator('[data-say=phone]').getByRole('checkbox').isChecked());
 await page.goto(base + '/privacy-check'); await wait(1500);
 await page.goto(base + '/settings/reminders'); await wait(1200);
 await page.locator('[data-reminders]').getByRole('button', { name: 'Turn on' }).first().click(); await wait(800);

@@ -173,7 +173,9 @@ export default function App() {
       const { data } = await axios.get('/api/auth/status');
       if (mine !== generation.current) return;
       // Life Is has just said this person is still signed in, and they weren't on this page before: their time starts now.
-      // Without this, a missing time (a first visit, blocked storage) or an old one would sign them out at once.
+      // Without this, a missing time (a first visit, blocked storage) or an old one would sign them out at once. Opening or
+      // reloading Life Is has always counted as use (its own requests move the server's last-seen), and the server still ends a
+      // session that is past its own limit, whatever this page does.
       if (data.user && data.user.id !== authRef.current.user?.id) resetUse();
       setAuth({ user: data.user, setupRequired: data.setup_required, local: data.local, demo: data.demo ?? null, onDevice: Boolean(data.on_device) });
     } catch {
@@ -296,6 +298,11 @@ export default function App() {
       if (document.visibilityState === 'hidden') return;
       const state = coverState();
       if (state && !coverRef.current) { putUpCover(state, deviceOnly()); return; }
+      // A sign-out was started in another tab and not yet confirmed, and this tab never heard (or has not caught up): it is
+      // cleared now, and joins the shared finish(). It can only be someone who signed in BEFORE that sign-out, because nobody
+      // can sign in while one is pending, so it never ends a newer sign-in. It cannot cover a tab whose storage is blocked (the
+      // flag is never shared), or a sign-out that was already confirmed (the flag is gone, and the next request says 401).
+      if (!deviceOnly() && signOutPending() && authRef.current.user) { endSession('signout', { server: false, tell: false }); return; }
       // A page the browser kept in its memory comes back as it was left: covered until the server says it is still signed in.
       if (event?.persisted && !coverRef.current && !deviceOnly()) {
         shield.show();
@@ -307,7 +314,7 @@ export default function App() {
     };
     window.addEventListener('pageshow', look); window.addEventListener('focus', look); document.addEventListener('visibilitychange', look);
     return () => { window.removeEventListener('pageshow', look); window.removeEventListener('focus', look); document.removeEventListener('visibilitychange', look); };
-  }, [check, finish, putUpCover]);
+  }, [check, endSession, finish, putUpCover]);
   useEffect(() => {
     const sync = () => setHideOn(hideNowOn());
     window.addEventListener('lifeis:hide-changed', sync); window.addEventListener('storage', sync);

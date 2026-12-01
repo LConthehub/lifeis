@@ -210,4 +210,73 @@ for (const [how, handler] of [['no answer', (r) => r.abort()], ['a 500', (r) => 
   check('after Stay signed in, focus is back where it was', await p.evaluate(() => document.activeElement?.hasAttribute('data-was-here') ?? false));
   await ctx.close();
 }
+// ---- the first time, and a time that is weeks old: stay signed in ----
+for (const [what, set] of [['no time kept (a first visit)', () => localStorage.removeItem('lifeis.active')], ['a time weeks old', () => localStorage.setItem('lifeis.active', String(Date.now() - 21 * 86_400_000))]]) {
+  const ctx = await open(); const p = await ctx.newPage(); watch(p, what);
+  await signIn(p); await api(p, 'PUT', '/api/account', { idle_minutes: 5 });
+  await p.evaluate(set); await p.reload(); await wait(3500);
+  check(`${what}: the person stays signed in after opening the page`, await hasHeader(p) && !(await p.locator('[data-idle-notice]').count()) && (await whoIs(p)) === 'trial');
+  await ctx.close();
+}
+
+// ---- storage blocked (every read and write throws) ----
+{
+  const ctx = await open(true); const p = await ctx.newPage(); watch(p, 'blocked storage');
+  await signIn(p); await api(p, 'PUT', '/api/account', { idle_minutes: 5 });
+  await p.addInitScript(() => { Object.defineProperty(window, 'localStorage', { get() { throw new DOMException('blocked', 'SecurityError'); } }); });
+  await p.reload(); await wait(3000);
+  check('storage blocked: signed in after a reload, and not signed out at once', await hasHeader(p) && (await whoIs(p)) === 'trial');
+  await ctx.clock.fastForward('05:10'); await wait(1500);
+  check('storage blocked: the idle sign-out still works', await onSignIn(p) && !(await hasHeader(p)));
+  await ctx.close();
+}
+
+// ---- from "Stay signed in" to a limit, with an old time kept ----
+{
+  const ctx = await open(true); const p = await ctx.newPage(); watch(p, 'new limit');
+  await signIn(p); await api(p, 'PUT', '/api/account', { idle_minutes: 0 });
+  await p.evaluate(() => localStorage.setItem('lifeis.active', String(Date.now() - 21 * 86_400_000)));
+  await p.goto(base + '/settings/account'); await wait(1500);
+  await p.mouse.move(60, 300); await p.mouse.move(90, 340); await wait(300); // real use, while there is no limit
+  await p.getByLabel('Sign out after this long without use').selectOption({ label: '5 minutes' }); await wait(2500);
+  check('choosing a limit with an old time kept does not sign the person out at once', await hasHeader(p) && !(await p.locator('[data-idle-notice]').count()) && (await whoIs(p)) === 'trial');
+  await ctx.clock.fastForward('05:10'); await wait(1500);
+  check('and they are signed out when that new limit runs out', await onSignIn(p));
+  await ctx.close();
+}
+
+// ---- a sign-out pending at the start, confirmed only on a later try: the sign-in page, not a blank page ----
+for (const how of ['the automatic retry', 'Try again']) {
+  const ctx = await open(); const p = await ctx.newPage(); watch(p, how);
+  await signIn(p);
+  await p.evaluate(() => localStorage.setItem('lifeis.signout', 'pending'));
+  await p.route(LOGOUT, (r) => r.abort());
+  await p.reload(); await wait(1500);
+  check(`${how}: first the message, no account`, await pending(p) && !(await hasHeader(p)));
+  await p.unroute(LOGOUT);
+  if (how === 'Try again') await p.getByRole('button', { name: 'Try again' }).click(); else await wait(16_000); // retries every 15 seconds
+  await wait(2000);
+  check(`${how}: once it is confirmed the sign-in page shows, not a blank page`, await onSignIn(p) && (await body(p)).length > 20 && (await flag(p)) === null);
+  await ctx.close();
+}
+
+// ---- a tab that never heard (both kinds of message blocked) is cleared when it is looked at again ----
+{
+  const ctx = await open(); const a = await ctx.newPage(); watch(a, 'missed message A'); const b = await ctx.newPage(); watch(b, 'missed message B');
+  await b.addInitScript(() => { window.BroadcastChannel = undefined; const add = window.addEventListener.bind(window); window.addEventListener = (type, ...rest) => (type === 'storage' ? undefined : add(type, ...rest)); });
+  await signIn(a); await b.goto(base + '/calendar'); await wait(1500);
+  await a.goto(base + '/settings/account'); await wait(900);
+  await a.route(LOGOUT, (r) => r.abort());
+  await a.getByRole('button', { name: 'Sign out', exact: true }).click(); await wait(1500);
+  check('the tab that signed out shows only the message', await pending(a));
+  await wait(800);
+  check('the other tab heard nothing, so it still shows the account', await hasHeader(b));
+  await b.evaluate(() => window.dispatchEvent(new Event('focus'))); await wait(500);
+  check('looked at again, it is cleared at once, not left showing the account', !(await hasHeader(b)) && (await pending(b) || (await onSignIn(b))));
+  await a.unroute(LOGOUT);
+  await a.getByRole('button', { name: 'Try again' }).click(); await wait(2000);
+  check('and the sign-out finishes for both', (await whoIs(a)) === null && !(await hasHeader(b)));
+  await ctx.close();
+}
+
 await browser.close();

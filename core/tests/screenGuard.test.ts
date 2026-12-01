@@ -61,15 +61,36 @@ it('when another tab has already confirmed, nothing is sent', async () => {
 });
 
 it('without Web Locks, a live lease from another tab is waited for, and its answer is taken', async () => {
-  guard.markSignOutPending();
-  kept.set('lifeis.signout-lease', String(Date.now() + 600));
-  setTimeout(() => kept.delete('lifeis.signout'), 300); // the other tab's logout is confirmed
-  let sent = 0;
-  expect(await guard.finishSignOut(async () => { sent += 1; return 204; })).toBe(true);
-  expect(sent).toBe(0);
+  // This Node has Web Locks (navigator.locks), so the page would use them: take them away to test the lease the page falls back on.
+  Object.defineProperty(globalThis.navigator, 'locks', { value: undefined, configurable: true });
+  try {
+    guard.markSignOutPending();
+    kept.set('lifeis.signout-lease', String(Date.now() + 600));
+    setTimeout(() => kept.delete('lifeis.signout'), 300); // the other tab's logout is confirmed
+    let sent = 0;
+    expect(await guard.finishSignOut(async () => { sent += 1; return 204; })).toBe(true);
+    expect(sent).toBe(0);
+    // With no live lease it sends one itself, and leaves no lease behind.
+    guard.markSignOutPending();
+    expect(await guard.finishSignOut(async () => { sent += 1; return 204; })).toBe(true);
+    expect(sent).toBe(1);
+    expect(kept.has('lifeis.signout-lease')).toBe(false);
+  } finally { delete (globalThis.navigator as unknown as Record<string, unknown>).locks; }
+});
+
+it('with Web Locks, the request is sent inside the lock, once', async () => {
+  const seen: string[] = [];
+  Object.defineProperty(globalThis.navigator, 'locks', { value: { request: async (name: string, run: () => Promise<boolean>) => { seen.push(name); return run(); } }, configurable: true });
+  try {
+    guard.markSignOutPending();
+    let sent = 0;
+    expect(await guard.finishSignOut(async () => { sent += 1; return 204; })).toBe(true);
+    expect([seen, sent]).toEqual([['lifeis-logout'], 1]);
+  } finally { delete (globalThis.navigator as unknown as Record<string, unknown>).locks; }
 });
 
 it('the sign-out flag and the idle time are kept apart: an hour-old time is replaced by a new sign-in', () => {
+  guard.resetUse(0); // this page has made no use of its own yet (the module's memory is fresh from the tests above)
   kept.set('lifeis.active', String(Date.now() - 3_600_000));
   expect(Date.now() - guard.lastUse()).toBeGreaterThan(3_000_000);
   guard.resetUse();

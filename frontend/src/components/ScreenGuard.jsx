@@ -1,7 +1,8 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import axios from 'axios';
 import { buttonClass } from './ui';
-import { chooseAgain, linkedServer } from '../where';
+import { linkedServer } from '../where';
+import LeaveServer from './LeaveServer';
 import { lastUse, markUse } from '../screenGuard';
 
 /**
@@ -154,7 +155,13 @@ export function IdleNotice({ lead, onStay }) {
     document.addEventListener('focusin', keep);
     return () => {
       document.removeEventListener('focusin', keep);
-      if (was && was !== document.body && was.isConnected && typeof was.focus === 'function') was.focus();
+      // Focus goes back to where it was, when the notice closes by any way (the button, or any other use). It waits a moment so
+      // the key that closed it is not also pressed on the element that gets focus, and it is never taken from someone or something
+      // that has taken it meanwhile (a field they are typing in): it is only put back when nothing has focus.
+      setTimeout(() => {
+        const now = document.activeElement;
+        if ((!now || now === document.body) && was && was !== document.body && was.isConnected && typeof was.focus === 'function') was.focus();
+      }, 0);
     };
   }, []);
   // A cooking timer runs on the server and keeps counting after sign-out. Said only when it is true: a timer is running, and
@@ -195,7 +202,7 @@ export function IdleNotice({ lead, onStay }) {
  * before it asks where to go, so nobody gets back in with it.
  */
 const UseAnother = () => (linkedServer()
-  ? <button type="button" onClick={chooseAgain} className="min-h-[44px] px-2 text-sm text-life-700 underline dark:text-life-100" data-use-another>Use a different one</button>
+  ? <LeaveServer className="min-h-[44px] px-2 text-sm text-life-700 underline dark:text-life-100" data-use-another>Use a different one</LeaveServer>
   : null);
 
 /**

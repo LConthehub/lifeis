@@ -161,3 +161,8 @@ export function finishSignOut(post) {
   })();
   return inflight;
 }
+
+/** Leaving a Life Is: forget what a sign-out in progress or a cover left behind, so the next Life Is starts clean. */
+export function clearSignOutState() {
+  store.remove(SIGNOUT); store.remove(LEASE); store.remove(COVER);
+}

@@ -78,8 +78,11 @@ it('nothing due is said plainly, and no notification is made anywhere but in pho
   expect(code).not.toMatch(/\bbody\s*:/);
   expect(code).not.toMatch(/\blargeBody\s*:/);
   expect(code).not.toMatch(/\bsummaryText\s*:/);
-  // The four places that schedule one (the morning, prep, routines, a timer) all spread words made by phoneWords.js.
-  expect([...code.matchAll(/\.\.\.words/g)]).toHaveLength(5);
+  // The five places that make one (the morning, prep, routines, a timer, and the timers set again after a change) each take their
+  // words from phoneWords.js (`{ url, ...words } = xNote(...)`) and then spread them into the notification (`{ id, ...words, ... }`):
+  // 5 + 5 = 10 mentions of `...words`, and no other way to make one.
+  expect([...code.matchAll(/\{ url, \.\.\.words \} = (morningNote|prepNote|routineNote|timerNote)\(/g)]).toHaveLength(5);
+  expect([...code.matchAll(/\.\.\.words/g)]).toHaveLength(10);
   expect([...code.matchAll(/LocalNotifications\.schedule\(/g)]).toHaveLength(5);
   // The choice is read as a plain yes only.
   expect(code).toMatch(/settings\?\.say\?\.phone === true/);
