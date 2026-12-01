@@ -80,15 +80,15 @@ async function people() {
   return { admin, sam };
 }
 
-async function turnOnWays(who: number, ways: { push?: boolean; ntfy?: 'full' | 'count'; email?: boolean }) {
+async function turnOnWays(who: number, ways: { push?: boolean; say?: boolean; ntfy?: 'full' | 'count'; email?: boolean }) {
   const mine = reminders(database.db, who, () => new Date(at));
-  await mine.save({ push: Boolean(ways.push), email: Boolean(ways.email), ...(ways.ntfy ? { ntfy: { server: 'https://ntfy.example', topic: 'kitchen-topic-1', detail: ways.ntfy } } : {}) });
+  await mine.save({ push: Boolean(ways.push), say: { push: Boolean(ways.say) }, email: Boolean(ways.email), ...(ways.ntfy ? { ntfy: { server: 'https://ntfy.example', topic: 'kitchen-topic-1', detail: ways.ntfy } } : {}) });
   if (ways.push) await mine.addBrowser({ endpoint: `https://push.example/${who}/aaaaaaaaaa`, p256dh: 'p'.repeat(40), auth: 'a'.repeat(20) });
 }
 
 it('sends through push and ntfy when a timer ends, not before, and never by email', async () => {
   const { admin } = await people();
-  await turnOnWays(1, { push: true, ntfy: 'full', email: true });
+  await turnOnWays(1, { push: true, say: true, ntfy: 'full', email: true });
   const made = await admin.post('/api/cooking/timers', { label: 'Simmer the sauce', minutes: 12, recipe_id: 7 });
   expect([made.status, made.json.label, made.json.seconds_left]).toEqual([201, 'Simmer the sauce', 720]);
   expect((await admin.get('/api/cooking/timers')).json.map((t: { label: string }) => t.label)).toEqual(['Simmer the sauce']);
@@ -112,7 +112,21 @@ it('tells an ntfy server only that a timer ended when the person chose counts on
   await admin.post('/api/cooking/timers', { label: 'Thaw the secret recipe', minutes: 1 });
   await advance(60_000);
   expect(pushes).toEqual([]);
-  expect([ntfy[0]!.headers.Title, ntfy[0]!.body]).toEqual(['Timer done', 'A cooking timer has ended.']);
+  expect([ntfy[0]!.headers.Title, ntfy[0]!.body]).toEqual(['Timer done', 'A timer is done.']);
+});
+
+it('browser push says only that a timer is done, with no step or recipe name, until the person chooses to say what each thing is', async () => {
+  const { admin } = await people();
+  await turnOnWays(1, { push: true });
+  await admin.post('/api/cooking/timers', { label: 'Thaw the secret recipe', minutes: 1, recipe_id: 9 });
+  await advance(60_000);
+  expect(pushes).toEqual([{ title: 'Timer done', body: 'A timer is done.', url: '/recipes/9' }]);
+  expect(JSON.stringify(pushes)).not.toMatch(/secret|Thaw/);
+  // Chosen on: the same timer names its step.
+  await turnOnWays(1, { push: true, say: true });
+  await admin.post('/api/cooking/timers', { label: 'Thaw the secret recipe', minutes: 1, recipe_id: 9 });
+  await advance(60_000);
+  expect(pushes[1]!.title).toBe('Timer done: Thaw the secret recipe');
 });
 
 it('works with no way turned on, and sends nothing', async () => {
@@ -124,7 +138,7 @@ it('works with no way turned on, and sends nothing', async () => {
 
 it('stopping cancels it, and adding a minute moves the end', async () => {
   const { admin } = await people();
-  await turnOnWays(1, { push: true });
+  await turnOnWays(1, { push: true, say: true });
   const a = (await admin.post('/api/cooking/timers', { label: 'Stop me', minutes: 5 })).json;
   const b = (await admin.post('/api/cooking/timers', { label: 'Add to me', minutes: 5 })).json;
   expect((await admin.delete(`/api/cooking/timers/${a.id}`)).status).toBe(204);
@@ -138,8 +152,8 @@ it('stopping cancels it, and adding a minute moves the end', async () => {
 
 it('keeps each person to their own timers', async () => {
   const { admin, sam } = await people();
-  await turnOnWays(1, { push: true });
-  await turnOnWays(2, { push: true });
+  await turnOnWays(1, { push: true, say: true });
+  await turnOnWays(2, { push: true, say: true });
   const mine = (await admin.post('/api/cooking/timers', { label: 'Owner pot', minutes: 5 })).json;
   await sam.post('/api/cooking/timers', { label: 'Sam pot', minutes: 5 });
   expect((await sam.get('/api/cooking/timers')).json.map((t: { label: string }) => t.label)).toEqual(['Sam pot']);

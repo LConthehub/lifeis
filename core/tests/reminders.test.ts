@@ -83,7 +83,7 @@ it('the digest gathers what needs the person, the pressing first, and leaves out
 
 it('settings are checked, and an ntfy topic is made long and random when none is given', async () => {
   const mine = reminders(db, owner, clock, tools);
-  expect(await mine.settings()).toMatchObject({ time: '07:30', email: false, ntfy: null, push: false });
+  expect(await mine.settings()).toMatchObject({ time: '07:30', email: false, ntfy: null, push: false, say: { push: false, phone: false } });
   const s = await mine.save({ time: '06:45', zone: 'Europe/London', ntfy: { server: 'https://ntfy.sh/', topic: '', detail: 'count' } }, 'https://life.example');
   expect([s.time, s.zone, s.ntfy?.server, s.ntfy?.detail, s.origin]).toEqual(['06:45', 'Europe/London', 'https://ntfy.sh', 'count', 'https://life.example']);
   expect(s.ntfy?.topic).toMatch(/^lifeis-[a-z2-9]{15}$/);
@@ -95,7 +95,7 @@ it('settings are checked, and an ntfy topic is made long and random when none is
 
 it('each way carries it: email to yourself, ntfy saying only how many, and every browser that said yes', async () => {
   const mine = reminders(db, owner, clock, tools);
-  await mine.save({ email: true, push: true, ntfy: { server: 'https://ntfy.sh', topic: 'lifeis-test-topic', detail: 'count' } }, 'https://life.example');
+  await mine.save({ email: true, push: true, say: { push: true }, ntfy: { server: 'https://ntfy.sh', topic: 'lifeis-test-topic', detail: 'count' } }, 'https://life.example');
   await db.run("INSERT INTO mail_accounts (owner_id, address, name, username, password, imap_host, imap_port, smtp_host, smtp_port, local, created_at) VALUES (?, 'me@example.org', 'Ana', 'me', 'sealed:pw', 'imap.example.org', 993, 'smtp.example.org', 465, 0, 'now')", [owner]);
   await mine.addBrowser({ endpoint: 'https://push.example/abcdefghijk', p256dh: 'B'.repeat(40), auth: 'a'.repeat(16), label: 'Laptop' });
   await mine.addBrowser({ endpoint: 'https://push.example/gone-long-ago', p256dh: 'B'.repeat(40), auth: 'a'.repeat(16) });

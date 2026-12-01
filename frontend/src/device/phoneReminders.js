@@ -6,25 +6,45 @@
  *
  * Works the same whether Life Is lives on the phone or on the person's own server: the digest is asked for
  * the way every page asks for things.
+ *
+ * Every notification this phone shows is made in this file, and every one takes its words from phoneWords.js, which
+ * says only how many things are due unless the person chose "Say what each thing is" (settings.say.phone, off by
+ * default). The ones made here: the morning (this one and seven ahead), prep steps, routine times and cooking
+ * timers. Nothing else on the phone schedules a notification. The Android channel is the plugin's own, named "Default".
  */
 import axios from 'axios';
 import { LocalNotifications } from '@capacitor/local-notifications';
+import { morningNote, prepNote, routineNote, timerNote } from './phoneWords.js';
 
 // The mornings that are ever waiting: this one and the next seven. Each new schedule replaces them.
 const DAYS_AHEAD = 7;
 const TODAY = 1001;
 const MORNING_IDS = Array.from({ length: DAYS_AHEAD + 1 }, (_, ahead) => ({ id: TODAY + ahead }));
 
-const lineText = (l) => `${l.title}${l.detail ? `: ${l.detail}` : ''}`;
+/** Whether this phone says what each thing is. Anything but a plain yes (or no answer) is private. */
+const saying = (settings) => settings?.say?.phone === true;
 
-export async function scheduleReminders() {
+// The cooking timers set while the app is open, so a change of wording can set them again in the new words.
+const TIMER_FIRST = 3000;
+const TIMER_IDS = Array.from({ length: 20 }, (_, i) => ({ id: TIMER_FIRST + i }));
+const timersWaiting = new Map();
+
+/**
+ * Sets every reminder again. `reword` is for when the person has just changed what reminders say: the timers
+ * still waiting are set again in the new words, and any timer notice this run of the app does not know about (it was
+ * set before the app was last closed) is cancelled, because its old words cannot be changed.
+ * Notices already shown in the notification shade are left alone: the app never clears those.
+ */
+export async function scheduleReminders({ reword = false } = {}) {
   const { data } = await axios.get('/api/reminders');
   await LocalNotifications.cancel({ notifications: [...MORNING_IDS, ...PREP_IDS, ...ROUTINE_IDS] }).catch(() => {});
+  if (reword) await rewordTimers(saying(data.settings));
   if (!data.settings.phone) return;
   let allowed = (await LocalNotifications.checkPermissions()).display;
   if (allowed !== 'granted') allowed = (await LocalNotifications.requestPermissions()).display;
   if (allowed !== 'granted') return;
 
+  const say = saying(data.settings);
   const [hour, minute] = data.settings.time.split(':').map(Number);
   const now = new Date();
   const waiting = [];
@@ -33,16 +53,12 @@ export async function scheduleReminders() {
     if (at <= now) continue;
     const { data: digest } = await axios.get('/api/reminders/digest', { params: ahead ? { ahead } : {} });
     if (!digest.lines.length) continue;
-    const shown = digest.lines.slice(0, 5).map(lineText);
-    if (digest.lines.length > 5) shown.push(`…and ${digest.lines.length - 5} more`);
-    waiting.push({
-      id, title: `Life Is: ${digest.title}`, body: shown.join('\n'), largeBody: shown.join('\n'),
-      schedule: { at, allowWhileIdle: true }, extra: { url: digest.lines.length === 1 ? digest.lines[0].link : '/' },
-    });
+    const { url, ...words } = morningNote(digest, say);
+    waiting.push({ id, ...words, schedule: { at, allowWhileIdle: true }, extra: { url } });
   }
   if (waiting.length) await LocalNotifications.schedule({ notifications: waiting });
-  await schedulePrep();
-  await scheduleRoutines();
+  await schedulePrep(say);
+  await scheduleRoutines(say);
 }
 
 // Prep steps ("Thaw the chicken") are kept apart from the morning ones: each waits for its own time. A run of
@@ -52,7 +68,7 @@ const PREP_FIRST = 2000;
 const PREP_MOST = 60;
 const PREP_IDS = Array.from({ length: PREP_MOST }, (_, i) => ({ id: PREP_FIRST + i }));
 
-async function schedulePrep() {
+async function schedulePrep(say) {
   const { data: coming } = await axios.get('/api/prep/coming', { params: { days: 8 } });
   const now = new Date();
   const waiting = [];
@@ -61,10 +77,8 @@ async function schedulePrep() {
     const [hour, minute] = step.due_time.split(':').map(Number);
     const at = new Date(y, m - 1, d, hour, minute);
     if (at <= now || waiting.length >= PREP_MOST) continue;
-    waiting.push({
-      id: PREP_FIRST + waiting.length, title: `Life Is: ${step.words}`, body: `For ${step.what} at ${step.eat_time}`,
-      schedule: { at, allowWhileIdle: true }, extra: { url: '/week' },
-    });
+    const { url, ...words } = prepNote(step, say);
+    waiting.push({ id: PREP_FIRST + waiting.length, ...words, schedule: { at, allowWhileIdle: true }, extra: { url } });
   }
   if (waiting.length) await LocalNotifications.schedule({ notifications: waiting });
 }
@@ -75,7 +89,7 @@ const ROUTINE_FIRST = 2100;
 const ROUTINE_MOST = 60;
 const ROUTINE_IDS = Array.from({ length: ROUTINE_MOST }, (_, i) => ({ id: ROUTINE_FIRST + i }));
 
-async function scheduleRoutines() {
+async function scheduleRoutines(say) {
   const { data: coming } = await axios.get('/api/routines/coming', { params: { days: 8 } });
   const now = new Date();
   const waiting = [];
@@ -84,10 +98,8 @@ async function scheduleRoutines() {
     const [hour, minute] = one.at.split(':').map(Number);
     const at = new Date(y, m - 1, d, hour, minute);
     if (at <= now || waiting.length >= ROUTINE_MOST) continue;
-    waiting.push({
-      id: ROUTINE_FIRST + waiting.length, title: `Life Is: ${one.title}`, body: `${one.steps} ${one.steps === 1 ? 'step' : 'steps'} to do`,
-      schedule: { at, allowWhileIdle: true }, extra: { url: '/' },
-    });
+    const { url, ...words } = routineNote(one, say);
+    waiting.push({ id: ROUTINE_FIRST + waiting.length, ...words, schedule: { at, allowWhileIdle: true }, extra: { url } });
   }
   if (waiting.length) await LocalNotifications.schedule({ notifications: waiting });
 }
@@ -100,16 +112,31 @@ export function followReminderTaps(go) {
 // A cooking timer on a phone that keeps everything on the phone: its end is handed to the phone to show, so it goes
 // off even when the app is closed. A run of ids is set aside for them; the same id replaces the old one.
 export async function scheduleTimerNotice(id, label, at, recipeId) {
+  // Read now, so a timer follows what the person chose most recently. If it can't be read, it stays private.
+  const say = await axios.get('/api/reminders').then(({ data }) => saying(data.settings)).catch(() => false);
   let allowed = (await LocalNotifications.checkPermissions()).display;
   if (allowed !== 'granted') allowed = (await LocalNotifications.requestPermissions()).display;
   if (allowed !== 'granted') return;
   await LocalNotifications.cancel({ notifications: [{ id }] }).catch(() => {});
-  await LocalNotifications.schedule({ notifications: [{
-    id, title: `Timer done: ${label}`, body: 'Your cooking timer has ended.',
-    schedule: { at, allowWhileIdle: true }, extra: { url: recipeId ? `/recipes/${recipeId}` : '/recipes' },
-  }] });
+  timersWaiting.set(id, { label, at, recipeId });
+  const { url, ...words } = timerNote(label, recipeId, say);
+  await LocalNotifications.schedule({ notifications: [{ id, ...words, schedule: { at, allowWhileIdle: true }, extra: { url } }] });
 }
 
 export async function cancelTimerNotice(id) {
+  timersWaiting.delete(id);
   await LocalNotifications.cancel({ notifications: [{ id }] }).catch(() => {});
+}
+
+/** After a change of wording: the timers still waiting are set again in the new words, and the rest are cancelled. */
+async function rewordTimers(say) {
+  await LocalNotifications.cancel({ notifications: TIMER_IDS }).catch(() => {});
+  const now = new Date();
+  const again = [];
+  for (const [id, { label, at, recipeId }] of timersWaiting) {
+    if (at <= now) { timersWaiting.delete(id); continue; }
+    const { url, ...words } = timerNote(label, recipeId, say);
+    again.push({ id, ...words, schedule: { at, allowWhileIdle: true }, extra: { url } });
+  }
+  if (again.length) await LocalNotifications.schedule({ notifications: again }).catch(() => {});
 }

@@ -265,6 +265,10 @@ export function everydayRoutes(db: Db, options: Outside = {}): Route[] {
         const covers = read.record(b, 'covers');
         input.covers = Object.fromEntries(COVERS.filter((k) => typeof covers[k] === 'boolean').map((k) => [k, covers[k] as boolean])) as ReminderSettings['covers'];
       }
+      if (Object.hasOwn(b, 'say')) {
+        const say = read.record(b, 'say');
+        input.say = { ...(typeof say.push === 'boolean' ? { push: say.push } : {}), ...(typeof say.phone === 'boolean' ? { phone: say.phone } : {}) } as ReminderSettings['say'];
+      }
       if (Object.hasOwn(b, 'ntfy')) {
         const n = b.ntfy === null ? null : read.record(b, 'ntfy');
         input.ntfy = n === null ? null : { server: read.maybeText(n, 'server') ?? '', topic: read.maybeText(n, 'topic') ?? '', detail: read.maybeText(n, 'detail') === 'full' ? 'full' : 'count' };

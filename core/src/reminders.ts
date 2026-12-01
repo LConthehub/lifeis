@@ -34,6 +34,8 @@ import { lateWords, upkeep } from './upkeep.ts';
 export const COVERS = ['upkeep', 'low', 'dates', 'coupons', 'copy'] as const;
 export type Cover = (typeof COVERS)[number];
 export type NtfySettings = { server: string; topic: string; detail: 'full' | 'count' };
+/** Whether a reminder says what each thing is. Off (the default) it says only how many, so a locked screen shows no names. */
+export type SayWhat = { push: boolean; phone: boolean };
 export type ReminderSettings = {
   /** When the morning digest goes, as 07:30, in `zone`. */
   time: string;
@@ -44,6 +46,8 @@ export type ReminderSettings = {
   ntfy: NtfySettings | null;
   push: boolean;
   phone: boolean;
+  /** "Say what each thing is", for browser notifications and the phone's own, each off until turned on. ntfy has its own (`detail`). */
+  say: SayWhat;
   /** The address the person reaches Life Is at, for links in a reminder. */
   origin: string | null;
   /** The last day a digest went, so it goes once a day. */
@@ -69,7 +73,7 @@ export type CopyState = {
   remind: boolean;
 };
 export type DigestLine = { kind: Cover | 'week'; icon: string; title: string; detail: string | null; link: string; urgent: boolean };
-/** One message sent as it stands, not as a list of things for the day (a finished cooking timer). `hidden` is what an ntfy server is told when the person chose to send only counts. */
+/** One message sent as it stands, not as a list of things for the day (a finished cooking timer). `hidden` is what goes out, in place of the real words, when the person chose to hear only how many. */
 export type Single = { title: string; body: string; link: string; hidden: { title: string; body: string } };
 export type Digest = { day: string; lines: DigestLine[]; title: string; text: string; single?: Single };
 export type Channel = 'email' | 'ntfy' | 'push';
@@ -84,7 +88,7 @@ export const NTFY_SERVICE = {
 };
 export const PUSH_SERVICE = {
   name: 'Browser notifications',
-  sends: "Each morning's reminder, locked so only your browser can read it, carried by your browser maker's push service (Google for Chrome and Edge, Apple for Safari, Mozilla for Firefox). They see that a message went, not what it says.",
+  sends: "Each morning's reminder, locked so only your browser can read it, carried by your browser maker's push service (Google for Chrome and Edge, Apple for Safari, Mozilla for Firefox). They see that a message went, not what it says. Your screen shows only how many things are due, unless you choose to say what each one is.",
 };
 export const EMAIL_SERVICE = {
   name: 'Email to yourself',
@@ -94,13 +98,24 @@ export const EMAIL_SERVICE = {
 const SETTING = 'reminders';
 const DEFAULTS: ReminderSettings = {
   time: '07:30', zone: null, covers: { upkeep: true, low: true, dates: true, coupons: true, copy: true },
-  email: false, ntfy: null, push: false, phone: false, origin: null, last_sent: null, copy_nudged: null,
+  email: false, ntfy: null, push: false, phone: false, say: { push: false, phone: false }, origin: null, last_sent: null, copy_nudged: null,
 };
 const COPY_KEY = 'last_copy_made';
 /** What a person keeps in Life Is: any one of these having a row means there is something to lose. */
 const KEPT_IN = ['recipes', 'items', 'media', 'events', 'pets', 'upkeep_jobs', 'plans', 'money_entries', 'projects'];
 const pad = (n: number) => String(n).padStart(2, '0');
 const plural = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
+
+/**
+ * What a reminder says when the person asked to hear only how many: the same words ntfy uses. Names nothing, so a
+ * locked screen shows no thing, medicine, checkup, recipe or pet.
+ */
+export function countWords(n: number): { title: string; body: string } {
+  return {
+    title: `Life Is: ${n ? plural(n, 'thing') : 'nothing'} today`,
+    body: n ? `${plural(n, 'thing needs', 'things need')} you today. Open Life Is to see what.` : 'Nothing needs you today.',
+  };
+}
 
 /** 15:00 as "3:00 pm", for a line that says when to leave. */
 const clockWords12 = (time: string): string => {
@@ -144,11 +159,14 @@ export function digestText(digest: Digest, origin: string | null): string {
 export function reminders(db: Db, owner: number, clock: Clock = () => new Date(), tools: ReminderTools = {}) {
   async function settings(): Promise<ReminderSettings> {
     const row = await db.get<{ value: string | null }>('SELECT value FROM user_settings WHERE user_id = ? AND key = ?', [owner, SETTING]);
-    if (!row?.value) return { ...DEFAULTS, covers: { ...DEFAULTS.covers } };
+    const fresh = (): ReminderSettings => ({ ...DEFAULTS, covers: { ...DEFAULTS.covers }, say: { ...DEFAULTS.say } });
+    if (!row?.value) return fresh();
     try {
       const kept = JSON.parse(row.value) as Partial<ReminderSettings>;
-      return { ...DEFAULTS, ...kept, covers: { ...DEFAULTS.covers, ...(kept.covers ?? {}) } };
-    } catch { return { ...DEFAULTS, covers: { ...DEFAULTS.covers } }; }
+      // Only a plain yes turns "say what each thing is" on: anything else, or nothing kept, is private.
+      const say = { push: kept.say?.push === true, phone: kept.say?.phone === true };
+      return { ...DEFAULTS, ...kept, covers: { ...DEFAULTS.covers, ...(kept.covers ?? {}) }, say };
+    } catch { return fresh(); }
   }
   async function keep(s: ReminderSettings): Promise<void> {
     await db.run(`INSERT INTO user_settings (user_id, key, value) VALUES (?, ?, ?) ON CONFLICT(user_id, key) DO UPDATE SET value = excluded.value`,
@@ -325,9 +343,15 @@ export function reminders(db: Db, owner: number, clock: Clock = () => new Date()
         const browsers = await db.all<PushSubscription & { id: number }>('SELECT id, endpoint, p256dh, auth FROM push_subscriptions WHERE user_id = ?', [owner]);
         if (!browsers.length) throw new Problem(400, 'No browser has said yes yet: turn them on from the browser that should get them');
         const body = d.lines.length ? d.lines.slice(0, 6).map((l) => `${l.title}${l.detail ? `: ${l.detail}` : ''}`).join('\n') + (d.lines.length > 6 ? `\n…and ${d.lines.length - 6} more` : '') : 'Nothing needs you today.';
+        // Not saying what each thing is: only how many (or, for a timer, that one is done). The address a tap opens names nothing.
+        const said = s.say.push;
+        const message = d.single
+          ? (said ? { title: d.single.title, body: d.single.body, url: d.single.link } : { title: d.single.hidden.title, body: d.single.hidden.body, url: d.single.link })
+          : said ? { title: `Life Is: ${d.title}`, body, url: d.lines.length === 1 ? d.lines[0]!.link : '/' }
+            : { ...countWords(d.lines.length), url: d.lines.length === 1 ? d.lines[0]!.link : '/' };
         let reached = 0;
         for (const b of browsers) {
-          if ((await tools.push(b, d.single ? { title: d.single.title, body: d.single.body, url: d.single.link } : { title: `Life Is: ${d.title}`, body, url: d.lines.length === 1 ? d.lines[0]!.link : '/' })) === 'gone') {
+          if ((await tools.push(b, message)) === 'gone') {
             await db.run('DELETE FROM push_subscriptions WHERE id = ?', [b.id]);
           } else reached += 1;
         }
@@ -352,7 +376,7 @@ export function reminders(db: Db, owner: number, clock: Clock = () => new Date()
     },
 
     /** Change the settings. A new ntfy topic is made when none is given. `origin` is where the person reached Life Is. */
-    async save(input: Partial<Omit<ReminderSettings, 'last_sent' | 'copy_nudged' | 'covers'>> & { covers?: Partial<Record<Cover, boolean>> }, origin?: string | null): Promise<ReminderSettings> {
+    async save(input: Partial<Omit<ReminderSettings, 'last_sent' | 'copy_nudged' | 'covers' | 'say'>> & { covers?: Partial<Record<Cover, boolean>>; say?: Partial<SayWhat> }, origin?: string | null): Promise<ReminderSettings> {
       const s = await settings();
       if (input.time !== undefined) {
         if (!/^([01]\d|2[0-3]):[0-5]\d$/.test(String(input.time))) throw new Problem(400, 'Pick a time of day, like 07:30');
@@ -366,6 +390,7 @@ export function reminders(db: Db, owner: number, clock: Clock = () => new Date()
       if (typeof input.email === 'boolean') s.email = input.email;
       if (typeof input.push === 'boolean') s.push = input.push;
       if (typeof input.phone === 'boolean') s.phone = input.phone;
+      if (input.say) for (const way of ['push', 'phone'] as const) if (typeof input.say[way] === 'boolean') s.say[way] = input.say[way];
       if (input.ntfy !== undefined) {
         if (input.ntfy === null) s.ntfy = null;
         else {

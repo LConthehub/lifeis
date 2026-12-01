@@ -103,7 +103,8 @@ async function start() {
 async function phoneReminders() {
   const { scheduleReminders, followReminderTaps } = await import('./phoneReminders.js');
   const { App: Phone } = await import('@capacitor/app');
-  const again = () => scheduleReminders().catch((problem) => console.error(problem));
+  // A change of what reminders say (Settings) sets them all again at once, so no old words are left waiting.
+  const again = (event) => scheduleReminders({ reword: Boolean(event?.detail?.reword) }).catch((problem) => console.error(problem));
   followReminderTaps(goTo);
   Phone.addListener('appStateChange', ({ isActive }) => { if (isActive) again(); });
   window.addEventListener('lifeis-reminders', again);

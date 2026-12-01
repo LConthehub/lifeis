@@ -93,7 +93,7 @@ export { firstStep, pickChoreStep, pickProjectLine, pickRoutineStep, stepLines, 
 export { actions, ACTION_LIST, type ActionInfo, type ActionResult } from './actions.ts';
 export { upkeep, dueOf, addInterval, STARTER_JOBS, EVERY_UNITS } from './upkeep.ts';
 export type { Job, JobInput, DoneInput, DoneRecord, Due, DueState, Upkeep } from './upkeep.ts';
-export { reminders, remindersDue, zoneNow, digestText, newTopic, COVERS, NTFY_SERVICE, PUSH_SERVICE, EMAIL_SERVICE } from './reminders.ts';
+export { reminders, remindersDue, zoneNow, digestText, newTopic, countWords, COVERS, NTFY_SERVICE, PUSH_SERVICE, EMAIL_SERVICE } from './reminders.ts';
 export { prep, prepDue, prepTime, prepAsText, prepFromText, whenWords, ruleWords, clockWords, EAT_DEFAULTS, PREP_RULES } from './prep.ts';
 export type { Prep, PrepStep, PrepStepInput, PrepRule, Coming } from './prep.ts';
 export { minutesInStep, timerName, MOST_TIMER_MINUTES } from './cookTimer.ts';

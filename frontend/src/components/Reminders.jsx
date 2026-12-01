@@ -38,8 +38,12 @@ export function RemindersSettings() {
     setBusy(which ?? 'save');
     // Shown at once (a box ticks when it's tapped); what Life Is kept replaces it when it answers.
     const before = state;
-    setState({ ...state, settings: { ...state.settings, ...change, covers: { ...state.settings.covers, ...(change.covers ?? {}) } } });
-    try { setState((await axios.put('/api/reminders', { ...change, zone: zone() })).data); }
+    setState({ ...state, settings: { ...state.settings, ...change, covers: { ...state.settings.covers, ...(change.covers ?? {}) }, say: { ...state.settings.say, ...(change.say ?? {}) } } });
+    try {
+      setState((await axios.put('/api/reminders', { ...change, zone: zone() })).data);
+      // The phone sets every reminder again in the new words at once, so none in the old words is left waiting.
+      if (change.say) window.dispatchEvent(new CustomEvent('lifeis-reminders', { detail: { reword: true } }));
+    }
     catch (err) { setState(before); setSaid((x) => ({ ...x, [which ?? 'save']: errorMessage(err, "Couldn't save that") })); }
     setBusy('');
   };
@@ -103,6 +107,7 @@ export function RemindersSettings() {
         {inApp() && (
           <Way icon="phone" title="On this phone" on={s.phone} said={said.phone}
             sends="Made on this phone from what’s kept on it, at your time each morning. Nothing leaves the phone."
+            extra={<SayBox way="phone" what="The lock screen" checked={s.say.phone} save={save} said={said['phone-say']} />}
             actions={<button type="button" disabled={busy === 'phone'} onClick={async () => { await save({ phone: !s.phone }, 'phone'); window.dispatchEvent(new Event('lifeis-reminders')); }} className={quietButtonClass}>{s.phone ? 'Turn off' : 'Turn on'}</button>} />
         )}
         {!onDevice() && state.can.mail_available && (
@@ -116,6 +121,7 @@ export function RemindersSettings() {
         )}
         {!onDevice() && state.can.push && (
           <Way icon="reminder" title="This browser, and others you allow" on={s.push} said={said.push} sends={state.services.push.sends}
+            extra={<SayBox way="push" what="The notice" checked={s.say.push} save={save} said={said['push-say']} />}
             actions={!window.isSecureContext ? <span className="text-sm text-gray-500 dark:text-life-300">Open Life Is at its https address to allow these.</span> : (
               <>
                 <button type="button" disabled={busy === 'push'} onClick={allowHere} className={quietButtonClass}>Allow on this browser</button>
@@ -138,7 +144,7 @@ export function RemindersSettings() {
   );
 }
 
-function Way({ icon, title, on, sends, actions, said, children }) {
+function Way({ icon, title, on, sends, actions, said, extra, children }) {
   return (
     <section className="space-y-1.5 py-3" aria-label={title}>
       <div className="flex items-baseline gap-2">
@@ -146,10 +152,24 @@ function Way({ icon, title, on, sends, actions, said, children }) {
         <span className={`rounded px-1.5 text-[11px] ${on ? 'bg-life-100 text-life-700' : 'bg-gray-100 text-gray-600'}`}>{on ? 'On' : 'Off'}</span>
       </div>
       <p className="text-sm text-gray-600 dark:text-life-100"><span className="font-medium">What it sends:</span> {sends}</p>
+      {extra}
       {children}
       <div className="flex flex-wrap gap-2">{actions}</div>
       {said && <p className="text-sm text-gray-700 dark:text-life-100" role="status">{said}</p>}
     </section>
+  );
+}
+
+/** "Say what each thing is" for the phone's own reminders and for browser notifications: off until checked. */
+function SayBox({ way, what, checked, save, said }) {
+  return (
+    <div className="space-y-1 text-sm text-gray-700 dark:text-life-100" data-say={way}>
+      <label className="flex min-h-[44px] items-center gap-2">
+        <input type="checkbox" checked={checked} onChange={(e) => save({ say: { [way]: e.target.checked } }, `${way}-say`)} className="h-5 w-5 accent-life-600" /> Say what each thing is
+      </label>
+      <p className="text-xs text-gray-600 dark:text-life-200">{checked ? `${what} shows what each thing is. Anyone who can see your screen can read it.` : `${what} shows only how many things are due.`}</p>
+      {said && <p className="text-sm text-red-600" role="alert">{said}</p>}
+    </div>
   );
 }
 

@@ -11,14 +11,14 @@ import { Refusal, read, type Route } from './http.ts';
 
 export type TimerSending = { fetcher?: Fetcher; push?: PushSender; clock: () => Date; onError: (problem: unknown) => void };
 
-/** What a finished timer says, and how: in full for browser push (locked) and for ntfy unless counts only were chosen. */
+/** What a finished timer says, and how: in full when the person chose "Say what each thing is" for that way, and otherwise only that a timer is done (no recipe or step name). */
 function finished(t: CookTimer, now: Date): Digest {
   const title = `Timer done: ${t.label}`;
   const link = t.recipe_id ? `/recipes/${t.recipe_id}` : '/recipes';
   const body = 'Your cooking timer has ended.';
   return {
     day: '', lines: [], title, text: body,
-    single: { title, body, link, hidden: { title: 'Timer done', body: 'A cooking timer has ended.' } },
+    single: { title, body, link, hidden: { title: 'Timer done', body: 'A timer is done.' } },
   };
 }
 
