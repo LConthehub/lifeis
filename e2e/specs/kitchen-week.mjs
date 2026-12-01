@@ -114,7 +114,7 @@ await page.keyboard.press('Escape'); await wait(300);
 if (await dialog.isVisible().catch(() => false)) await dialog.getByRole('button', { name: /close/i }).click();
 await wait(600);
 t = await text();
-say('the pantry lists what was scanned in', /flour\s*2 lb/.test(t) && /coffee\s*12 oz/.test(t));
+say('the pantry lists what was scanned in', /flour\s*2 lb/.test(t) && /coffee\s*24 oz/.test(t));
 
 // ---------- aisle order per store ----------
 const ingredients = await send('GET', '/api/kitchen/ingredients');
