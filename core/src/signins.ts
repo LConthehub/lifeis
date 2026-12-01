@@ -13,7 +13,7 @@ import { atomic, type Db, type Queries } from './db.ts';
 import { NAME_SETTING, shown } from './displayName.ts';
 import { isInCharge } from './household.ts';
 import { Problem } from './problem.ts';
-import { clean, dayOrNull, stamp, zoneKnown, zoneNow, type Clock } from './small.ts';
+import { addDays, clean, dayOrNull, stamp, zoneKnown, zoneNow, type Clock } from './small.ts';
 
 /** The outside services a kid can have, and the setting each look-up reads (see lookups.ts). */
 const LOOKUP_SWITCH: Record<string, string> = { books: 'lookup_books', groceries: 'lookup_groceries', titles: 'lookup_titles' };
@@ -150,8 +150,14 @@ export function signins(db: Db, viewer: number, clock: Clock) {
         if (id === viewer) throw new Problem(403, "You can't change your own sign-in.");
         await mayHandle(tx, target.kind);
         const day = dayOrNull(endsOn);
-        await tx.run('UPDATE users SET ends_on = ? WHERE id = ?', [day, id]);
-        if (day && hasEnded(day, await signInDay(tx, id, day, clock()))) await tx.run('DELETE FROM sessions WHERE user_id = ?', [id]);
+        // A day already over, for the adult choosing it or by the clock every sign-in is checked against, ends it now. When only the
+        // first is so (they are away from their saved zone), the day kept is the last one that clock says is over. Otherwise
+        // the person could sign straight back in.
+        const here = clock.today?.() ?? now().slice(0, 10);
+        const checked = await signInDay(tx, id, day, clock());
+        const over = hasEnded(day, checked) || hasEnded(day, here);
+        await tx.run('UPDATE users SET ends_on = ? WHERE id = ?', [over && !hasEnded(day, checked) ? addDays(checked, -1) : day, id]);
+        if (over) await tx.run('DELETE FROM sessions WHERE user_id = ?', [id]);
       });
     },
 

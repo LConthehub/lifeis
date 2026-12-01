@@ -43,7 +43,7 @@ function visitor() {
   return {
     get: (address: string, headers?: Record<string, string>) => ask('GET', address, undefined, headers),
     post: (address: string, body?: unknown, headers?: Record<string, string>) => ask('POST', address, body, headers),
-    put: (address: string, body?: unknown) => ask('PUT', address, body),
+    put: (address: string, body?: unknown, headers?: Record<string, string>) => ask('PUT', address, body, headers),
     delete: (address: string) => ask('DELETE', address),
   };
 }
@@ -990,6 +990,45 @@ it('a helper works through the end of their last day in the zone of the adult wh
   expect((await admin.put(`/api/household/signins/${made.json.id}`, { ends_on: '2026-11-29' })).status).toBe(200);
   expect(await works(live.h, '2026-11-30T12:00:01Z')).toBe(false);
   expect((await login('2026-11-30T12:00:02Z')).status).toBe(403);
+});
+
+it('a day that is over where the adult is ends a helper at once, even when their saved zone is still on it', async () => {
+  const admin = await owner();
+  time = new Date('2026-12-01T00:10:00Z'); // 9:10 am on Dec 1 in Tokyo, 4:10 pm on Nov 30 in Los Angeles
+  expect((await admin.post('/api/auth/login', { username: 'owner', password: PASSWORD })).status).toBe(200);
+  await database.db.run("INSERT INTO user_settings (user_id, key, value) VALUES ((SELECT id FROM users WHERE username = 'owner'), 'reminders', ?)", [JSON.stringify({ zone: 'America/Los_Angeles' })]);
+  const made = await admin.post('/api/household/signins', { kind: 'helper', username: 'hal', password: PASSWORD, name: 'Hal' });
+  expect(made.status).toBe(201);
+  const hal = visitor();
+  const login = async () => (await hal.post('/api/auth/login', { username: 'hal', password: PASSWORD })).status;
+  expect(await login()).toBe(200);
+  const tokyo = { 'X-Local-Day': '2026-12-01', 'X-Time-Zone': 'Asia/Tokyo' };
+  expect((await admin.put(`/api/household/signins/${made.json.id}`, { ends_on: '2026-11-30' }, tokyo)).status).toBe(200);
+  expect((await hal.get('/api/auth/status')).json.user).toBe(null);
+  expect(await login()).toBe(403);
+  // Today, where they are, is not over: it works, and the day is kept as chosen.
+  expect((await admin.put(`/api/household/signins/${made.json.id}`, { ends_on: '2026-12-01' }, tokyo)).status).toBe(200);
+  expect((await database.db.get<{ ends_on: string }>("SELECT ends_on FROM users WHERE username = 'hal'"))!.ends_on).toBe('2026-12-01');
+  expect(await login()).toBe(200);
+});
+
+it('only a maker who is an adult and whose own access has not ended sets the zone of a last day', async () => {
+  const admin = await owner();
+  time = new Date('2026-11-20T12:00:00Z');
+  expect((await admin.post('/api/auth/login', { username: 'owner', password: PASSWORD })).status).toBe(200);
+  expect((await admin.post('/api/household/signins', { kind: 'helper', username: 'hal', password: PASSWORD, name: 'Hal', ends_on: '2026-11-30' })).status).toBe(201);
+  expect((await admin.post('/api/household/signins', { kind: 'helper', username: 'mia', password: PASSWORD, name: 'Mia' })).status).toBe(201);
+  const zone = (who: string) => database.db.run("INSERT INTO user_settings (user_id, key, value) VALUES ((SELECT id FROM users WHERE username = ?), 'reminders', ?)", [who, JSON.stringify({ zone: 'America/Los_Angeles' })]);
+  await zone('owner'); await zone('mia');
+  const login = async () => { time = new Date('2026-12-01T00:30:00Z'); return (await visitor().post('/api/auth/login', { username: 'hal', password: PASSWORD })).status; };
+  expect(await login()).toBe(200);
+  await database.db.run("UPDATE users SET ends_on = '2026-11-01' WHERE username = 'owner'");
+  expect(await login()).toBe(403);
+  await database.db.run("UPDATE users SET ends_on = NULL WHERE username = 'owner'");
+  expect(await login()).toBe(200);
+  // Another helper as the maker: their zone is never used.
+  await database.db.run("UPDATE users SET made_by = (SELECT id FROM users WHERE username = 'mia') WHERE username = 'hal'");
+  expect(await login()).toBe(403);
 });
 
 it('a helper works through the end of their last day in July too, when Los Angeles is on daylight saving time', async () => {
