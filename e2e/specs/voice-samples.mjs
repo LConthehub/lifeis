@@ -117,7 +117,7 @@ await page.screenshot({ path: `${shots}/voice-${prefix}-home-customize-375.png` 
 if (voiceChecks) {
   const box = page.getByRole('dialog');
   const said = await box.innerText();
-  check('Customize Home: it says nothing is deleted, with How this works closed', /Nothing in it is deleted/.test(said), said.slice(0, 160));
+  check('Customize Home: it says hiding a card deletes nothing, with How this works closed', /Hiding a card deletes nothing/.test(said), said.slice(0, 160));
   await howThisWorks('Customize Home', { within: '[role=dialog]' });
 }
 await page.keyboard.press('Escape'); await wait(400);

@@ -221,6 +221,9 @@ it("a kid cannot open money by typing the address, and what a kid adds to the gr
     expect([address, answer.status, answer.json]).toEqual([address, 403, { detail: ADULTS }]);
   }
   expect((await charlie.post('/api/money/entries', { label: 'Candy', cents: 100, day: '2046-03-05' })).status).toBe(403);
+  // The order of the Home cards is for adults too: a kid has their own home page and cannot save one.
+  expect(await charlie.put('/api/home/cards', { hidden: [], order: ['week'] })).toMatchObject({ status: 403, json: { detail: ADULTS } });
+  expect((await owner.get('/api/home')).json.custom_order).toBe(false);
   expect((await charlie.post('/api/household/signins', { kind: 'kid', username: 'sneaky', password: PASSWORD, child: child.id })).status).toBe(403);
   // The grocery list is the family's: what an adult adds, the kid sees; what the kid adds, every adult sees.
   expect((await owner.post('/api/kitchen/grocery', { label: 'Bread' })).status).toBe(201);

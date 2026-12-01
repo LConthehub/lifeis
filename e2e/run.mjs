@@ -43,6 +43,7 @@ const SUITE = [
   { specs: ['family'] },
   { specs: ['start'] },
   { specs: ['kinds-list'], account: TRIAL },
+  { specs: ['home-order'], account: TRIAL },
   { specs: ['easing-in'] },
   { specs: ['demo'], demo: true },
   { specs: ['big-household'], demo: true, big: true },

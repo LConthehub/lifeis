@@ -125,6 +125,7 @@ async function fill(owner: number, tag = '') {
   await tagsOf(db, owner, clock).create('Unused');
   await db.run("INSERT INTO media_sources (owner_id, kind, name, url, secret, every_hours, created_at) VALUES (?, 'jellyfin', 'Basement server', 'http://user:hunter2@10.0.0.5:8096/?api_key=KEYINURL', 'SEALED-SERVER-KEY-777', 6, 'now')", [owner]);
   await db.run("INSERT INTO user_settings (user_id, key, value) VALUES (?, 'shopping_currency', '$')", [owner]);
+  await db.run("INSERT INTO user_settings (user_id, key, value) VALUES (?, 'home_card_order', ?)", [owner, JSON.stringify(['week', 'things'])]);
   return { soup, thing, dog, shelf, room };
 }
 
@@ -217,6 +218,8 @@ it('holds every kind of record for a person with some of each, in plain headings
   expect(zip.files['copies.csv']).toContain('Blu-ray,Sewing room › Shelf 2,2,');
   expect(zip.files['connections.csv']).toContain('Jellyfin server,Basement server,http://10.0.0.5:8096');
   expect(zip.files['settings.csv']).toContain('Money sign,$');
+  // The order of the cards on the front page is a plain preference, next to the hidden ones.
+  expect(zip.files['settings.csv']).toContain('The order of cards on the front page,"[""week"",""things""]"');
   const readme = zip.files['README.txt']!;
   expect(readme).toContain('Made on 2046-03-05');
   expect(readme).toContain('sent nowhere');

@@ -84,6 +84,17 @@ it('the front page of the sample household, with a year behind it, stays within 
   expect(got.home).toBeLessThan(BUDGET_HOME_SAMPLE);
 });
 
+it('a saved order of the cards costs the front page no more questions than the usual order', async () => {
+  const me = await theOneWho();
+  await fillHousehold(db, me, today(), async () => 'none');
+  const usual = await measure('usual order');
+  await db.run("INSERT INTO user_settings (user_id, key, value) VALUES (?, 'home_card_order', ?)", [me, JSON.stringify(['week', 'things', 'jot'])]);
+  const ordered = await measure('saved order');
+  expect(ordered.home).toBeLessThanOrEqual(usual.home);
+  expect(ordered.total).toBeLessThanOrEqual(usual.total);
+  expect(ordered.home).toBeLessThan(BUDGET_HOME_SAMPLE);
+});
+
 it('the front page costs about the same when the household has many more things, jobs, projects, titles and events', async () => {
   const me = await theOneWho();
   const s = start(db, me);

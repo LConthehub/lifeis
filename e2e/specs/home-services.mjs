@@ -115,7 +115,7 @@ await card.first().scrollIntoViewIfNeeded();
 await card.first().screenshot({ path: `${shots}/home-card-only-375-light.png` });
 // The card can be hidden.
 await bob.getByRole('button', { name: /Customize/ }).first().click().catch(() => {}); await wait(500);
-check('the Home lab card is in the list of cards to show or hide', /Home lab: the links you pinned/.test(await bob.locator('body').innerText()));
+check('the Home lab card is in the list of cards to show or hide', /Home lab\s+The links you pinned/.test(await bob.locator('body').innerText()));
 await bob.keyboard.press('Escape'); await wait(300);
 
 // ---- the shared House Manual: guests ----

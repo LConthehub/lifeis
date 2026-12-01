@@ -1045,7 +1045,26 @@ it('the front page gathers today, and each person chooses what it shows', async 
   expect(fewer.cards).toEqual(['jot', 'days', 'coming', 'kitchen', 'projects', 'upkeep', 'collection', 'week']);
   expect((await admin.put('/api/home/cards', { hidden: ['horoscope'] })).status).toBe(400);
   expect((await admin.put('/api/home/cards', {})).status).toBe(422);
-  const other = await member(admin, 'partner');
+
+  // The order of the cards: saved with the hidden ones, left alone when not sent, back to the usual with [] or null.
+  const ordered = (await admin.put('/api/home/cards', { hidden: ['pantry'], order: ['week', 'jot'] })).json;
+  expect([ordered.cards.slice(0, 3), ordered.custom_order, ordered.choices.slice(0, 2).map((c: { key: string }) => c.key)]).toEqual([['week', 'jot', 'days'], true, ['week', 'jot']]);
+  expect((await admin.get('/api/home', day)).json.cards.slice(0, 2)).toEqual(['week', 'jot']);
+  const kept = (await admin.put('/api/home/cards', { hidden: [] })).json;
+  expect([kept.cards.slice(0, 2), kept.cards.includes('pantry')]).toEqual([['week', 'jot'], true]);
+  expect((await admin.put('/api/home/cards', { hidden: [], order: ['horoscope'] })).status).toBe(400);
+  expect((await admin.put('/api/home/cards', { hidden: [], order: 'week' })).status).toBe(422);
+  expect((await admin.put('/api/home/cards', { hidden: [], order: [3] })).status).toBe(422);
+  expect((await admin.get('/api/home', day)).json.cards.slice(0, 2)).toEqual(['week', 'jot']); // refused saves changed nothing
+  const partner = await member(admin, 'partner');
+  expect((await partner.get('/api/home', day)).json.custom_order).toBe(false); // their own order, not the admin's
+  expect((await admin.put('/api/home/cards', { hidden: [], order: [] })).json.cards[0]).toBe('jot');
+  await admin.put('/api/home/cards', { hidden: [], order: ['week'] });
+  const usual = (await admin.put('/api/home/cards', { hidden: [], order: null })).json;
+  expect([usual.cards[0], usual.custom_order]).toEqual(['jot', false]);
+  expect((await visitor().put('/api/home/cards', { hidden: [] })).status).toBe(401);
+
+  const other = partner;
   const theirs = (await other.get('/api/home', day)).json;
   // The calendar and the week are the household's; the projects and the choice of cards are their own.
   expect([theirs.cards.length, theirs.days[0].entries, theirs.projects]).toEqual([10, full.days[0].entries, []]);

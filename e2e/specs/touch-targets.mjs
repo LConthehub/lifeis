@@ -61,7 +61,7 @@ say('the front page shows the plan coming up: ' + flat(t).match(/Sunday lunch.{0
 say('and the coupon about to run out: ' + flat(t).match(/Coffee.{0,40}/)?.[0], /Coupons about to run out[\s\S]*Coffee[\s\S]*\$1\.50 off · Costco[\s\S]*tomorrow/.test(t));
 await page.screenshot({ path: shots + '/front-cards.png', fullPage: true });
 await page.getByRole('button', { name: 'Customize' }).click(); await wait(400);
-say('both can be put out of sight like any card', /Coming up: plans/.test(await dialog.innerText()) && /Coupons about to run out/.test(await dialog.innerText()));
+say('both can be put out of sight like any card', /Coming up\s+Plans, holidays/.test(await dialog.innerText()) && /Coupons\s+The ones about to run out/.test(await dialog.innerText()));
 // Sharing the list as text: the sheet, its choices, Copy, and Share where the browser has one.
 await page.addInitScript(() => {
   window.__copied = []; window.__shared = [];
