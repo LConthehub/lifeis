@@ -943,6 +943,66 @@ it('a day the page sent is kept exactly as sent when a zone agrees with it, even
   expect(await startedOn(3, { 'X-Time-Zone': 'America/Los_Angeles', 'X-Local-Day': '2046-03-06' })).toBe('2046-03-06');
 });
 
+it('a helper works through the end of their last day in the zone of the adult who made it, and nothing the helper sends changes that', async () => {
+  const admin = await owner();
+  time = new Date('2026-11-20T12:00:00Z');
+  expect((await admin.post('/api/auth/login', { username: 'owner', password: PASSWORD })).status).toBe(200);
+  const setZone = (who: string, zone: string) => database.db.run(
+    "INSERT INTO user_settings (user_id, key, value) VALUES ((SELECT id FROM users WHERE username = ?), 'reminders', ?) ON CONFLICT(user_id, key) DO UPDATE SET value = excluded.value", [who, JSON.stringify({ zone })]);
+  await setZone('owner', 'America/Los_Angeles');
+  const made = await admin.post('/api/household/signins', { kind: 'helper', username: 'hal', password: PASSWORD, name: 'Hal', ends_on: '2026-11-30' });
+  expect(made.status).toBe(201);
+  const at = (moment: string) => { time = new Date(moment); };
+  const login = async (moment: string, headers: Record<string, string> = {}) => { at(moment); const h = visitor(); return { h, status: (await h.post('/api/auth/login', { username: 'hal', password: PASSWORD }, headers)).status }; };
+  const works = async (h: ReturnType<typeof visitor>, moment: string) => { at(moment); return (await h.get('/api/auth/status')).json.user !== null; };
+  // Los Angeles, Nov 30 (standard time, UTC-8): 4:30 pm and 11:59 pm work, midnight does not; a new sign-in and one already open.
+  const open = await login('2026-12-01T00:30:00Z');
+  expect(open.status).toBe(200);
+  expect(await works(open.h, '2026-12-01T07:59:00Z')).toBe(true);
+  expect((await login('2026-12-01T07:59:00Z')).status).toBe(200);
+  expect(await works(open.h, '2026-12-01T08:00:00Z')).toBe(false);
+  // What the helper sends, and the helper's own reminder zone, change nothing.
+  await setZone('hal', 'Etc/GMT+12');
+  for (const headers of [{ 'X-Time-Zone': 'Etc/GMT+12', 'X-Local-Day': '2026-11-30' }, { 'X-Time-Zone': 'Pacific/Kiritimati' }, { 'X-Local-Day': '2026-11-30' }]) {
+    expect((await login('2026-12-01T08:00:00Z', headers)).status, JSON.stringify(headers)).toBe(403);
+  }
+  // Tokyo (UTC+9): it ends at midnight there, earlier than UTC's.
+  await setZone('owner', 'Asia/Tokyo');
+  expect((await login('2026-11-30T14:59:00Z')).status).toBe(200);
+  expect((await login('2026-11-30T15:00:00Z')).status).toBe(403);
+  // No zone that is real: the UTC day, as before.
+  for (const zone of ['Mars/Olympus', '']) {
+    await setZone('owner', zone);
+    expect((await login('2026-11-30T23:59:00Z')).status, zone).toBe(200);
+    expect((await login('2026-12-01T00:00:00Z')).status, zone).toBe(403);
+  }
+  await database.db.run("UPDATE user_settings SET value = 'not json' WHERE key = 'reminders' AND user_id = (SELECT id FROM users WHERE username = 'owner')");
+  expect((await login('2026-12-01T00:00:00Z')).status).toBe(403);
+  // A maker who is gone, or no longer an adult, gives the UTC day.
+  await setZone('owner', 'America/Los_Angeles');
+  await database.db.run("UPDATE users SET made_by = NULL WHERE username = 'hal'");
+  expect((await login('2026-12-01T00:30:00Z')).status).toBe(403);
+  await database.db.run("UPDATE users SET made_by = (SELECT id FROM users WHERE username = 'owner') WHERE username = 'hal'");
+  expect((await login('2026-12-01T00:30:00Z')).status).toBe(200);
+  // An adult can still end it at once by moving the last day into the past, which signs the helper out.
+  const live = await login('2026-11-30T12:00:00Z');
+  expect(live.status).toBe(200);
+  expect((await admin.put(`/api/household/signins/${made.json.id}`, { ends_on: '2026-11-29' })).status).toBe(200);
+  expect(await works(live.h, '2026-11-30T12:00:01Z')).toBe(false);
+  expect((await login('2026-11-30T12:00:02Z')).status).toBe(403);
+});
+
+it('a helper works through the end of their last day in July too, when Los Angeles is on daylight saving time', async () => {
+  const admin = await owner();
+  time = new Date('2026-07-20T12:00:00Z');
+  expect((await admin.post('/api/auth/login', { username: 'owner', password: PASSWORD })).status).toBe(200);
+  await database.db.run("INSERT INTO user_settings (user_id, key, value) VALUES ((SELECT id FROM users WHERE username = 'owner'), 'reminders', ?)", [JSON.stringify({ zone: 'America/Los_Angeles' })]);
+  expect((await admin.post('/api/household/signins', { kind: 'helper', username: 'hal', password: PASSWORD, name: 'Hal', ends_on: '2026-07-31' })).status).toBe(201);
+  const login = async (moment: string) => { time = new Date(moment); return (await visitor().post('/api/auth/login', { username: 'hal', password: PASSWORD })).status; };
+  expect(await login('2026-08-01T06:59:00Z')).toBe(200); // 11:59 pm on the 31st, UTC-7
+  expect(await login('2026-08-01T07:00:00Z')).toBe(403); // midnight
+});
+
 it('a copy keeps how many discs it is over the web, and a bad number is refused', async () => {
   const admin = await owner();
   const made = await admin.post('/api/media', { type: 'book', title: 'Dune', copy: { format: 'Book on CD', pieces: 12 } });
