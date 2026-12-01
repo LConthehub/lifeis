@@ -25,8 +25,9 @@ export default function AccessNote({ show, pathname }) {
     : access.state === 'trial'
       ? `Free to try: ${days} ${days === 1 ? 'day' : 'days'} left for this part of Life Is.`
       : `This part of Life Is is free to try for ${access.trial_days} days, starting when you first add something.`;
+  // Only on the screen: on paper it sat on top of every sheet, and pushed a whole-page sheet onto a second page.
   return (
-    <div data-access={access.state} className={`mb-3 rounded-lg px-3 py-2 text-sm ${access.state === 'ended' ? 'bg-honey-100 text-honey-700' : 'bg-life-50 text-life-800 dark:bg-life-800 dark:text-life-50'}`}>
+    <div data-access={access.state} className={`mb-3 rounded-lg px-3 py-2 text-sm print:hidden ${access.state === 'ended' ? 'bg-honey-100 text-honey-700' : 'bg-life-50 text-life-800 dark:bg-life-800 dark:text-life-50'}`}>
       {text} <Link to="/settings#unlock" className="font-medium underline">{unlockTools()?.mode() === 'windows' ? 'How to unlock' : `Unlock for ${access.price}, once`}</Link>
       {access.state === 'ended' && <UnlockButtons price={access.price} />}
     </div>

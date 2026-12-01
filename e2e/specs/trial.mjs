@@ -1,3 +1,4 @@
+import { writeFileSync } from 'node:fs';
 import { browserChoice } from '../browser.mjs';
 import { chromium } from 'playwright-core';
 const [base, shots] = process.argv.slice(2);
@@ -46,6 +47,34 @@ await form.getByLabel('What it is *').fill('Shirt dress');
 await form.getByRole('button', { name: /Save|Add|Create/ }).first().click(); await wait(1800);
 if (!/What it costs/.test(await text())) { await page.getByRole('link', { name: 'Shirt dress' }).first().click(); await wait(1200); }
 say('writing the first thing starts the trial: ' + (await note().getAttribute('data-access')), (await note().getAttribute('data-access')) === 'trial' && /14 days left/.test(await text()));
+
+// ---------- on paper ----------
+// Found on a real phone: the trial line was printed at the top of the chore chart and the stickers, and it pushed the
+// pocket zine (a whole sheet) onto a second page.
+await page.emulateMedia({ media: 'print' }); await wait(300);
+say('the trial line stays off paper', (await note().count()) === 1 && !(await note().isVisible()));
+await page.emulateMedia({ media: null }); await wait(200);
+const here = page.url();
+await page.goto(base + '/manual'); await wait(1500);
+const printOff = page.getByRole('button', { name: 'Print', exact: true });
+const dim = Number(await printOff.evaluate((b) => getComputedStyle(b).opacity));
+say('with nothing in the house manual, Print is off and looks off (opacity ' + dim + ')', (await printOff.isDisabled()) && dim < 1);
+await page.getByRole('region', { name: 'Who to call' }).getByRole('button', { name: '+ Add' }).click(); await wait(400);
+form = page.getByRole('dialog');
+await form.getByLabel('Who *').fill('Plumber');
+await form.getByRole('button', { name: 'Save' }).click(); await wait(1200);
+await page.goto(base + '/manual?sheet=zine'); await wait(1500);
+const noteOnScreen = await note().isVisible();
+// The PDF is made the way paper is (print media). The copy in the pictures folder is there to be looked at.
+await page.emulateMedia({ media: 'print' }); await wait(300);
+const zineOnPaper = await page.locator('[data-zine]').isVisible();
+const zineBytes = await page.pdf({ format: 'Letter', printBackground: true, preferCSSPageSize: true });
+writeFileSync(shots + '/trial-zine.pdf', zineBytes);
+const zinePages = (zineBytes.toString('latin1').match(/\/Type\s*\/Page[^s]/g) ?? []).length;
+say('with the trial line on the screen, the pocket zine is still one sheet: ' + zinePages + ' page(s)', noteOnScreen && zineOnPaper && zinePages === 1);
+await page.emulateMedia({ media: null }); await wait(200);
+await page.goto(here); await wait(1500);
+
 const budget = page.locator('[data-budget]');
 const add = async (what, cost) => {
   await budget.getByLabel('What the money is for').fill(what);
