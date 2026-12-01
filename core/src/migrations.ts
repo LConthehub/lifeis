@@ -2483,6 +2483,15 @@ export const MIGRATIONS: Migration[] = [
       )`,
     ],
   },
+  {
+    number: 92,
+    name: 'the day a bill or a goal was made, as the person had it',
+    statements: [
+      // Nothing is changed, filled in or removed. The person's own day (2046-03-05) when a NEW bill or goal was made, so the month it counts from does not follow UTC. Null: the first 7 characters of created_at, as before.
+      `ALTER TABLE upkeep_jobs ADD COLUMN made_on TEXT`,
+      `ALTER TABLE money_goals ADD COLUMN made_on TEXT`,
+    ],
+  },
 ];
 
 export const LATEST =MIGRATIONS[MIGRATIONS.length - 1]!.number;

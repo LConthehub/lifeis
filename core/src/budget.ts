@@ -100,6 +100,15 @@ const MONTH_DAYS = 365.25 / 12;
 /** How many times a month each way of coming in happens, on average. */
 const TIMES: Record<IncomeEvery, number> = { weekly: 52 / 12, biweekly: 26 / 12, twice_monthly: 2, monthly: 1, yearly: 1 / 12, once: 0 };
 const pad = (n: number) => String(n).padStart(2, '0');
+/**
+ * The month a bill or a goal counts from: the month of the day the person made it (made_on), or, for one made
+ * before that was kept or with a value that isn't a day, the month of created_at, as it always was.
+ */
+function madeMonth(madeOn: string | null, createdAt: string): string {
+  if (madeOn) { try { dayNumber(madeOn); return madeOn.slice(0, 7); } catch { /* not a day: use created_at */ } }
+  return createdAt.slice(0, 7);
+}
+
 const lastOf = (month: string) => `${month}-${pad(new Date(Date.UTC(Number(month.slice(0, 4)), Number(month.slice(5, 7)), 0)).getUTCDate())}`;
 /** A day-of-month put into a month, the 31st of a short month being its last day. */
 const dayIn = (month: string, dom: number) => { const last = lastOf(month); return `${month}-${pad(Math.min(dom, Number(last.slice(8))))}`; };
@@ -204,8 +213,8 @@ export function budget(db: Db, owner: number, clock: Clock = () => new Date()) {
 
   // ---------- goals ----------
   async function goalList(q: Queries, only?: number): Promise<Goal[]> {
-    const rows = await q.all<{ id: number; name: string; target_cents: number; by_day: string | null; project_id: number | null; project: string | null; project_status: string | null; plan_id: number | null; plan_name: string | null; plan_end: string | null; settled_on: string | null; created_at: string }>(
-      `SELECT g.id, g.name, g.target_cents, g.by_day, g.project_id, p.name AS project, p.status AS project_status, g.plan_id, pl.name AS plan_name, pl.end_day AS plan_end, g.settled_on, g.created_at
+    const rows = await q.all<{ id: number; name: string; target_cents: number; by_day: string | null; project_id: number | null; project: string | null; project_status: string | null; plan_id: number | null; plan_name: string | null; plan_end: string | null; settled_on: string | null; created_at: string; made_on: string | null }>(
+      `SELECT g.id, g.name, g.target_cents, g.by_day, g.project_id, p.name AS project, p.status AS project_status, g.plan_id, pl.name AS plan_name, pl.end_day AS plan_end, g.settled_on, g.created_at, g.made_on
        FROM money_goals g LEFT JOIN projects p ON p.id = g.project_id AND p.owner_id = g.owner_id LEFT JOIN plans pl ON pl.id = g.plan_id AND pl.owner_id = g.owner_id
        WHERE g.owner_id = ? ${only !== undefined ? 'AND g.id = ?' : ''} ORDER BY g.by_day IS NULL, g.by_day, g.name COLLATE NOCASE, g.id`, only !== undefined ? [owner, only] : [owner]);
     const puts = await q.all<Saved & { goal_id: number }>(
@@ -222,7 +231,7 @@ export function budget(db: Db, owner: number, clock: Clock = () => new Date()) {
       const savedBefore = mine.filter((p) => p.day < `${thisMonth}-01`).reduce((n, p) => n + p.cents, 0);
       const setAside = mine.filter((p) => p.day >= `${thisMonth}-01` && p.day <= lastOf(thisMonth)).reduce((n, p) => n + p.cents, 0);
       const ask = monthlyAsk(g.target_cents, savedBefore, g.by_day, thisMonth, late);
-      const { even, behind: slip } = pace(g.target_cents, g.by_day, g.created_at.slice(0, 7), thisMonth, savedBefore);
+      const { even, behind: slip } = pace(g.target_cents, g.by_day, madeMonth(g.made_on, g.created_at), thisMonth, savedBefore);
       const behind = left > 0 && !late ? slip : 0;
       const spent = (spends.get(g.id) ?? []).reduce((n, e) => n + e.cents, 0);
       const rest = saved - spent;
@@ -283,9 +292,9 @@ export function budget(db: Db, owner: number, clock: Clock = () => new Date()) {
   async function billJobs(): Promise<BillJob[]> {
     const jobs = (await upkeep(db, owner, clock).list()).filter((j) => j.kind === 'bill');
     if (jobs.length === 0) return [];
-    const made = new Map((await db.all<{ id: number; created_at: string }>(`SELECT id, created_at FROM upkeep_jobs WHERE id IN (${jobs.map(() => '?').join(',')})`, jobs.map((j) => j.id))).map((r) => [r.id, r.created_at]));
+    const made = new Map((await db.all<{ id: number; made_on: string | null; created_at: string }>(`SELECT id, made_on, created_at FROM upkeep_jobs WHERE id IN (${jobs.map(() => '?').join(',')})`, jobs.map((j) => j.id))).map((r) => [r.id, madeMonth(r.made_on, r.created_at)]));
     // A bill is counted from the month it was written down: Life Is does not guess what came before.
-    return jobs.map((job) => ({ job, floor: `${(made.get(job.id) ?? today()).slice(0, 7)}-01` }));
+    return jobs.map((job) => ({ job, floor: `${made.get(job.id) ?? today().slice(0, 7)}-01` }));
   }
   const dueOf = (b: BillJob, from: string, to: string) => billDates(b.job.every, b.job.due.next_day, from, to, b.floor);
 
@@ -382,7 +391,7 @@ export function budget(db: Db, owner: number, clock: Clock = () => new Date()) {
       const g = checkedGoal(input);
       const project = await ownProject(db, input.project_id);
       const plan = await ownPlan(db, input.plan_id);
-      return { id: (await db.run('INSERT INTO money_goals (owner_id, name, target_cents, by_day, project_id, plan_id, created_at) VALUES (?, ?, ?, ?, ?, ?, ?)', [owner, g.name, g.target, g.by, project, plan, now()])).lastId };
+      return { id: (await db.run('INSERT INTO money_goals (owner_id, name, target_cents, by_day, project_id, plan_id, created_at, made_on) VALUES (?, ?, ?, ?, ?, ?, ?, ?)', [owner, g.name, g.target, g.by, project, plan, now(), today()])).lastId };
     },
     async updateGoal(id: number, input: GoalInput): Promise<void> {
       const g = checkedGoal(input);

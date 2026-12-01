@@ -691,8 +691,8 @@ export function upkeep(db: Db, viewer: number, clock: Clock = () => new Date()) 
     create(input: JobInput): Promise<Job> {
       return atomic(db, async (tx): Promise<number> => {
         const made = await tx.run(
-          `INSERT INTO upkeep_jobs (owner_id, name, activity, item_id, every_n, every_unit, every_reading, reading_unit, first_due, assigned_to, steps, note, created_at, updated_at)
-           VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`, [viewer, ...(await checked(tx, input)), now(), now()]);
+          `INSERT INTO upkeep_jobs (owner_id, name, activity, item_id, every_n, every_unit, every_reading, reading_unit, first_due, assigned_to, steps, note, created_at, updated_at, made_on)
+           VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`, [viewer, ...(await checked(tx, input)), now(), now(), today()]);
         await saveParts(tx, made.lastId, input);
         await saveKind(tx, made.lastId, input, true);
         if (input.last_done) {

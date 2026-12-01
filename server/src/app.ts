@@ -8,6 +8,7 @@
 import type { IncomingMessage, ServerResponse } from 'node:http';
 import { BlockList, isIP } from 'node:net';
 import { busyFor, busyHtml, manualFor, manualHtml } from '../../core/src/index.ts';
+import { clockInZone, zoneKnown, zoneNow } from '../../core/src/small.ts';
 import type { PushSender } from '../../core/src/index.ts';
 import { atomic, feedFor, kitchen, Problem, sharedBy, sharedWith, servicesFor, householdAdult, shownName, signins, type Db, type Sealer } from '../../core/src/index.ts';
 import * as auth from './auth.ts';
@@ -348,15 +349,27 @@ export function createApp(options: Options) {
 
   /**
    * The clock for one request: the server's time, and the day where the person is. The pages send their day
-   * (X-Local-Day). It is believed only when it's the server's day or a neighbour of it, which is as far as
-   * any two places on Earth can differ; anything else is ignored.
+   * (X-Local-Day) and their time zone (X-Time-Zone). The day is believed only when it's the server's day or a
+   * neighbour of it, which is as far as any two places on Earth can differ; anything else is ignored. The zone
+   * is believed only when it is a plain name of at most 64 characters, one this computer knows, and it gives
+   * the day that was sent (when one was) for now, or for a minute either side of now (a page's clock and the
+   * server's can differ a little around midnight). A zone that fails any of that is ignored with no error, and
+   * the request is handled as it was before zones were sent. The zone is never stored, logged or sent anywhere.
    */
   function clockFor(req: IncomingMessage): auth.Clock {
     const said = String(req.headers['x-local-day'] ?? '');
     const here = Date.UTC(Number(said.slice(0, 4)), Number(said.slice(5, 7)) - 1, Number(said.slice(8, 10)));
     const server = clock();
     const serverDay = Date.UTC(server.getUTCFullYear(), server.getUTCMonth(), server.getUTCDate());
-    if (!/^\d{4}-\d{2}-\d{2}$/.test(said) || !(Math.abs(here - serverDay) <= 86_400_000)) return clock;
+    const dayOk = /^\d{4}-\d{2}-\d{2}$/.test(said) && Math.abs(here - serverDay) <= 86_400_000;
+    const zone = req.headers['x-time-zone'];
+    if (typeof zone === 'string' && zoneKnown(zone)) {
+      const near = [0, -60_000, 60_000].map((ms) => zoneNow(new Date(server.getTime() + ms), zone).day);
+      if (said === '') return clockInZone(clock, zone);
+      // A day was sent: it stays exactly as sent (a page's clock can be a few seconds ahead of the server's). The zone only adds the day of other moments.
+      if (dayOk && near.includes(said)) return Object.assign(() => clock(), { today: () => said, dayOf: clockInZone(clock, zone).dayOf });
+    }
+    if (!dayOk) return clock;
     return Object.assign(() => clock(), { today: () => said });
   }
 

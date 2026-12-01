@@ -2,6 +2,7 @@
  * The addresses for the garden (/api/garden): plants kept in places, watering, planting times, harvests and photos.
  * What they do is core/'s garden.ts; this reads what was sent and passes it on.
  */
+import { addDays } from '../../core/src/small.ts';
 import { garden, photoLibrary, remembered, weather, WEATHER_SERVICE, type Db, type Fetcher, type PlantInput } from '../../core/src/index.ts';
 import { read, queryNumber, type Body, type Context, type Route } from './http.ts';
 import { pictureFrom, type PhotoTools } from './planRoutes.ts';
@@ -76,8 +77,9 @@ export function gardenRoutes(db: Db, options: { fetcher?: Fetcher; photos?: Phot
     // The library's photos taken between two days (the last two months when none are said), to choose from.
     ['GET', at('/plants/:id/library'), async (c) => {
       const plant = await mine(c).get(c.id);
-      const to = c.query.get('to') || new Date(c.clock().getTime()).toISOString().slice(0, 10);
-      const from = c.query.get('from') || plant.planted_on || new Date(c.clock().getTime() - 60 * 86_400_000).toISOString().slice(0, 10);
+      const here = c.clock.today?.() ?? new Date(c.clock().getTime()).toISOString().slice(0, 10);
+      const to = c.query.get('to') || here;
+      const from = c.query.get('from') || plant.planted_on || addDays(here, -60);
       const linked = new Set<string>();
       for (const photo of plant.photos_list) if (photo.source === 'immich') { const p = await mine(c).photo(photo.id); if (p.source === 'immich') linked.add(p.asset_id); }
       return { json: (await library(c).taken(from, to)).map((photo) => ({ ...photo, linked: linked.has(photo.id) })) };

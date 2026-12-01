@@ -19,7 +19,7 @@ import { inventory, type Kind } from './inventory.ts';
 import { kitchen } from './kitchen.ts';
 import { MAX_PHOTO_BYTES } from './plans.ts';
 import { Problem } from './problem.ts';
-import { addDays, clean, dayNumber, labelKey, pictureType, rounded, stamp, todayOf, type Clock } from './small.ts';
+import { addDays, clean, dayNumber, labelKey, pictureType, rounded, stamp, todayOf, dayOfStamp, type Clock } from './small.ts';
 import { upkeep } from './upkeep.ts';
 import { weather } from './weather.ts';
 
@@ -357,7 +357,7 @@ export function garden(db: Db, owner: number, clock: Clock = () => new Date(), t
     return rows.map((r) => {
       const kind: PlantKind = kindOf.get(r.kind_id) ?? cropOf(r.crop)?.kind ?? 'veg';
       const water = r.water_job_id !== null && r.water_every !== null
-        ? waterState({ every: r.water_every, last_done: r.last_done, planted_on: r.planted_on, started: r.created_at.slice(0, 10), outdoor: r.outdoor === 1, rain: rainy, today: day, metric: place?.units === 'c' })
+        ? waterState({ every: r.water_every, last_done: r.last_done, planted_on: r.planted_on, started: dayOfStamp(clock, r.created_at), outdoor: r.outdoor === 1, rain: rainy, today: day, metric: place?.units === 'c' })
         : null;
       return {
         id: r.id, item_id: r.item_id, name: r.name, kind, kind_name: PLANT_KINDS.find((k) => k.key === kind)!.name, crop: r.crop, crop_name: cropOf(r.crop)?.name ?? null,

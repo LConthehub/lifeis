@@ -10,6 +10,7 @@ import { Capacitor } from '@capacitor/core';
 import { migrate } from '../../../core/src/index.ts';
 import App from '../App';
 import '../index.css';
+import '../timeZone.js';
 import { answerInside } from './adapter.js';
 import { kept } from './kept.js';
 import Welcome from './Welcome.jsx';

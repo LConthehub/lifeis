@@ -13,7 +13,7 @@ import { atomic, type Db, type Queries } from './db.ts';
 import { NAME_SETTING, shown } from './displayName.ts';
 import { isInCharge } from './household.ts';
 import { Problem } from './problem.ts';
-import { clean, dayOrNull, stamp, type Clock } from './small.ts';
+import { addDays, clean, dayOrNull, stamp, zoneKnown, zoneNow, type Clock } from './small.ts';
 
 /** The outside services a kid can have, and the setting each look-up reads (see lookups.ts). */
 const LOOKUP_SWITCH: Record<string, string> = { books: 'lookup_books', groceries: 'lookup_groceries', titles: 'lookup_titles' };
@@ -35,6 +35,29 @@ export type SignIn = {
 
 /** The day after `ends_on` is the first day it no longer works. */
 export const hasEnded = (endsOn: string | null | undefined, today: string): boolean => Boolean(endsOn) && today > endsOn!;
+
+/**
+ * The day, for the question "has this sign-in's last day passed?". The server's own clock decides the moment, and
+ * the day is the one in the time zone saved in the reminder settings of the adult who made the sign-in, so a last
+ * day lasts through the end of that day where the household is. Nothing a page or a helper sends is used, and
+ * neither are the kid's or helper's own settings.
+ *
+ * The zone is believed only while the maker still exists, is still an adult whose own access hasn't ended, and
+ * the zone is one this computer knows. Anything else, or any trouble reading it, gives the UTC day, as before.
+ * A sign-in with no last day (and an adult) is never looked up: it returns the UTC day without a query.
+ */
+export async function signInDay(db: Queries, user: number, endsOn: string | null | undefined, now: Date): Promise<string> {
+  const utc = now.toISOString().slice(0, 10);
+  if (!endsOn) return utc;
+  try {
+    const maker = await db.get<{ ends_on: string | null; value: string | null }>(
+      `SELECT a.ends_on, s.value FROM users u JOIN users a ON a.id = u.made_by AND a.kind = 'adult'
+       LEFT JOIN user_settings s ON s.user_id = a.id AND s.key = 'reminders' WHERE u.id = ? AND u.kind != 'adult'`, [user]);
+    if (!maker?.value || hasEnded(maker.ends_on, utc)) return utc;
+    const zone: unknown = (JSON.parse(maker.value) as { zone?: unknown } | null)?.zone;
+    return zoneKnown(zone) ? zoneNow(now, zone).day : utc;
+  } catch { return utc; }
+}
 
 type Row = { id: number; kind: SignInKind; member_id: number | null; ends_on: string | null };
 
@@ -78,14 +101,13 @@ export function signins(db: Db, viewer: number, clock: Clock) {
   return {
     /** The kid and helper sign-ins, with who each is for, when each ends and what a helper was shared. */
     async list(): Promise<SignIn[]> {
-      const today = clock.today?.() ?? now().slice(0, 10);
       const rows = await db.all<{ id: number; username: string; name: string; kind: SignInKind; member_id: number | null; child: string | null; ends_on: string | null; made_by: string | null }>(
         `SELECT u.id, u.username, ${shown('u')} AS name, u.kind, u.member_id, m.name AS child, u.ends_on, ${shown('b')} AS made_by
          FROM users u LEFT JOIN household_members m ON m.id = u.member_id LEFT JOIN users b ON b.id = u.made_by WHERE u.kind != 'adult' ORDER BY u.id`);
       const out: SignIn[] = [];
       for (const r of rows) {
         out.push({ id: r.id, username: r.username, name: r.name, kind: r.kind as SignIn['kind'], child_id: r.member_id, child: r.child, ends_on: r.ends_on,
-          ended: hasEnded(r.ends_on, today), parts: r.kind === 'helper' ? await parts(r.id) : [], outside: r.kind === 'kid' ? await servicesFor(db, r.id) : [], made_by: r.made_by });
+          ended: hasEnded(r.ends_on, await signInDay(db, r.id, r.ends_on, clock())), parts: r.kind === 'helper' ? await parts(r.id) : [], outside: r.kind === 'kid' ? await servicesFor(db, r.id) : [], made_by: r.made_by });
       }
       return out;
     },
@@ -128,8 +150,14 @@ export function signins(db: Db, viewer: number, clock: Clock) {
         if (id === viewer) throw new Problem(403, "You can't change your own sign-in.");
         await mayHandle(tx, target.kind);
         const day = dayOrNull(endsOn);
-        await tx.run('UPDATE users SET ends_on = ? WHERE id = ?', [day, id]);
-        if (day && day < (clock.today?.() ?? now().slice(0, 10))) await tx.run('DELETE FROM sessions WHERE user_id = ?', [id]);
+        // A day already over, for the adult choosing it or by the clock every sign-in is checked against, ends it now. When only the
+        // first is so (they are away from their saved zone), the day kept is the last one that clock says is over. Otherwise
+        // the person could sign straight back in.
+        const here = clock.today?.() ?? now().slice(0, 10);
+        const checked = await signInDay(tx, id, day, clock());
+        const over = hasEnded(day, checked) || hasEnded(day, here);
+        await tx.run('UPDATE users SET ends_on = ? WHERE id = ?', [over && !hasEnded(day, checked) ? addDays(checked, -1) : day, id]);
+        if (over) await tx.run('DELETE FROM sessions WHERE user_id = ?', [id]);
       });
     },
 

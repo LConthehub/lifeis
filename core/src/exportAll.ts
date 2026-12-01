@@ -520,7 +520,7 @@ async function gather(q: Queries, owner: number, today: string, out: Out): Promi
     LEFT JOIN household_members m ON m.id = j.assigned_member WHERE j.owner_id = ? ORDER BY j.name COLLATE NOCASE, j.id`);
   const jobName = new Map(jobs.map((j) => [j.id as number, j]));
   out.csv('upkeep.csv',
-    ['Job', 'Kind', 'Activity', 'For this thing', 'Its place', 'For this pet', 'Repeats every', 'Repeats every (unit)', 'Or every (miles, hours)', 'Counted in', 'First due', 'Last done', 'Next due', 'Amount', 'Points', 'Pays by itself', 'Assigned to (sign-in)', 'Assigned to (household)', 'Steps', 'Notes', 'Tools', 'Supplies', 'The landlord’s job', 'Asked the landlord on', 'Fixed on'],
+    ['Job', 'Kind', 'Activity', 'For this thing', 'Its place', 'For this pet', 'Repeats every', 'Repeats every (unit)', 'Or every (miles, hours)', 'Counted in', 'First due', 'Last done', 'Next due', 'Amount', 'Points', 'Pays by itself', 'Assigned to (sign-in)', 'Assigned to (household)', 'Steps', 'Notes', 'Tools', 'Supplies', 'The landlord’s job', 'Asked the landlord on', 'Fixed on', 'Made on'],
     jobs.map((j) => {
       const mine = done.filter((d) => d.job_id === j.id);
       const last = mine.length ? { day: str(mine[mine.length - 1]!.day), reading: num(mine[mine.length - 1]!.reading) } : null;
@@ -532,7 +532,7 @@ async function gather(q: Queries, owner: number, today: string, out: Out): Promi
         str(j.first_due), last?.day ?? '', next, dollars(j.amount_cents), str(j.points), yes(j.autopay), str(j.signin), str(j.member), str(j.steps), str(j.note),
         tools.filter((t) => t.job_id === j.id).map((t) => str(t.name)).join('; '),
         supplies.filter((s) => s.job_id === j.id).map((s) => `${str(s.name)} | ${str(s.quantity)} | ${str(s.unit)}`).join('\n'),
-        yes(j.landlord), str(j.asked_on), str(j.fixed_on),
+        yes(j.landlord), str(j.asked_on), str(j.fixed_on), str(j.made_on),
       ];
     }));
   out.csv('upkeep-history.csv', ['Job', 'For this pet', 'Done on', 'Done by', 'Reading', 'Minutes', 'Cost', 'Points', 'Notes'],
@@ -881,12 +881,12 @@ async function gather(q: Queries, owner: number, today: string, out: Out): Promi
     out.csv('money-income.csv', ['What', 'Amount', 'How often', 'First day', 'Last day'],
       (await all('SELECT name, cents, every, start_day, end_day FROM money_income WHERE owner_id = ? ORDER BY name COLLATE NOCASE, id'))
         .map((i) => [str(i.name), dollars(i.cents), str(i.every).replace('_', ' '), str(i.start_day), str(i.end_day)]));
-    out.csv('money-goals.csv', ['Goal', 'Target', 'Reach it by', 'Saved so far', 'For project', 'For plan', 'Plan starts', 'Settled on'],
+    out.csv('money-goals.csv', ['Goal', 'Target', 'Reach it by', 'Saved so far', 'For project', 'For plan', 'Plan starts', 'Settled on', 'Made on'],
       (await all(`SELECT g.name, g.target_cents, g.by_day, COALESCE((SELECT SUM(s.cents) FROM money_goal_saved s WHERE s.goal_id = g.id), 0) AS saved,
           (SELECT p.name FROM projects p WHERE p.id = g.project_id AND p.owner_id = g.owner_id) AS project,
           (SELECT pl.name FROM plans pl WHERE pl.id = g.plan_id AND pl.owner_id = g.owner_id) AS plan, (SELECT pl.start_day FROM plans pl WHERE pl.id = g.plan_id AND pl.owner_id = g.owner_id) AS plan_day,
-          g.settled_on FROM money_goals g WHERE g.owner_id = ? ORDER BY g.id`))
-        .map((g) => [str(g.name), dollars(g.target_cents), str(g.by_day), signedDollars(g.saved), str(g.project), str(g.plan), str(g.plan_day), str(g.settled_on)]));
+          g.settled_on, g.made_on FROM money_goals g WHERE g.owner_id = ? ORDER BY g.id`))
+        .map((g) => [str(g.name), dollars(g.target_cents), str(g.by_day), signedDollars(g.saved), str(g.project), str(g.plan), str(g.plan_day), str(g.settled_on), str(g.made_on)]));
     out.csv('money-goal-lines.csv', ['Goal', 'Line', 'Price', 'Hidden from'],
       (await all('SELECT g.name AS goal, l.label, l.cents, u.username AS hidden FROM money_goal_lines l JOIN money_goals g ON g.id = l.goal_id LEFT JOIN users u ON u.id = l.hidden_from WHERE g.owner_id = ? ORDER BY l.goal_id, l.id'))
         .map((l) => [str(l.goal), str(l.label), l.cents === null ? '' : dollars(l.cents), str(l.hidden)]));
@@ -1895,11 +1895,13 @@ const importers: Record<string, Importer> = {
       const member = cellOf(row, 'Assigned to (household)');
       const points = wholeOf(cellOf(row, 'Points'));
       const made = await c.tx.run(
-        `INSERT INTO upkeep_jobs (owner_id, name, activity, item_id, every_n, every_unit, every_reading, reading_unit, first_due, assigned_to, steps, note, created_at, updated_at, kind, amount_cents, points, autopay, pet_id, assigned_member)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+        `INSERT INTO upkeep_jobs (owner_id, name, activity, item_id, every_n, every_unit, every_reading, reading_unit, first_due, assigned_to, steps, note, created_at, updated_at, kind, amount_cents, points, autopay, pet_id, assigned_member, made_on)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
         [c.owner, name, clean(cellOf(row, 'Activity'), 80), itemId, repeats ? everyN : null, repeats ? everyUnit : null, reading !== null && reading > 0 ? reading : null, clean(cellOf(row, 'Counted in'), 20),
           dayOf(cellOf(row, 'First due')), assignedTo, clean(row.steps, 5000), clean(row.notes, 2000), c.at, c.at, kind, centsOf(cellOf(row, 'Amount')),
-          points !== null && points >= 0 ? points : null, yesOf(cellOf(row, 'Pays by itself')) ? 1 : 0, petId, member ? await memberFor(member) : null]);
+          points !== null && points >= 0 ? points : null, yesOf(cellOf(row, 'Pays by itself')) ? 1 : 0, petId, member ? await memberFor(member) : null,
+          // created_at above is the moment of this restore, so a download without a day, or with a broken one, gets the day of the restore.
+          dayOf(cellOf(row, 'Made on')) ?? c.today]);
       const id = made.lastId;
       if (yesOf(cellOf(row, 'The landlord’s job'))) {
         await c.tx.run('UPDATE upkeep_jobs SET landlord = 1, asked_on = ?, fixed_on = ? WHERE id = ?', [dayOf(cellOf(row, 'Asked the landlord on')), dayOf(cellOf(row, 'Fixed on')), id]);
@@ -3064,7 +3066,7 @@ ${mediaId}`);
       const project = forProject ? await c.tx.get<{ id: number }>('SELECT id FROM projects WHERE owner_id = ? AND name = ? COLLATE NOCASE ORDER BY id DESC LIMIT 1', [c.owner, forProject]) : undefined;
       const forPlan = cellOf(row, 'For plan');
       const plan = forPlan ? await c.tx.get<{ id: number }>('SELECT id FROM plans WHERE owner_id = ? AND name = ? COLLATE NOCASE AND start_day = ? AND id NOT IN (SELECT plan_id FROM money_goals WHERE plan_id IS NOT NULL) ORDER BY id LIMIT 1', [c.owner, forPlan, dayOf(cellOf(row, 'Plan starts')) ?? '']) : undefined;
-      const made = await c.tx.run('INSERT INTO money_goals (owner_id, name, target_cents, by_day, project_id, plan_id, settled_on, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)', [c.owner, name, target, dayOf(cellOf(row, 'Reach it by')), project?.id ?? null, plan?.id ?? null, dayOf(cellOf(row, 'Settled on')), c.at]);
+      const made = await c.tx.run('INSERT INTO money_goals (owner_id, name, target_cents, by_day, project_id, plan_id, settled_on, created_at, made_on) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)', [c.owner, name, target, dayOf(cellOf(row, 'Reach it by')), project?.id ?? null, plan?.id ?? null, dayOf(cellOf(row, 'Settled on')), c.at, dayOf(cellOf(row, 'Made on')) ?? c.today]);
       d.fresh += 1;
       // Each put-toward is told apart by the goal's name: of two goals with one name, only the first is given them.
       if (filled.has(key)) continue;
@@ -3337,7 +3339,7 @@ export async function bringInPictures(db: Db, owner: number, pictures: PictureIn
         const phase = p.kind === 'out' ? 'out' : 'in';
         const ok = await tx.get('SELECT r.id FROM rental_rooms r WHERE r.id = ? AND r.owner_id = ? AND (SELECT COUNT(*) FROM rental_photos x WHERE x.room_id = r.id AND x.phase = ?) < 12 AND NOT EXISTS (SELECT 1 FROM rental_photos x WHERE x.room_id = r.id AND x.bytes = ?)', [p.id, owner, phase, p.bytes]);
         if (!ok || type === 'application/pdf' || p.bytes.length > 8_000_000) { left += 1; continue; }
-        await tx.run('INSERT INTO rental_photos (room_id, phase, day, type, bytes, created_at) VALUES (?, ?, ?, ?, ?, ?)', [p.id, phase, /^\d{4}-\d\d-\d\d$/.test(p.spot ?? '') ? p.spot! : at.slice(0, 10), type, p.bytes, at]);
+        await tx.run('INSERT INTO rental_photos (room_id, phase, day, type, bytes, created_at) VALUES (?, ?, ?, ?, ?, ?)', [p.id, phase, /^\d{4}-\d\d-\d\d$/.test(p.spot ?? '') ? p.spot! : todayOf(clock), type, p.bytes, at]);
       } else if (p.as === 'plant-photo') {
         const ok = await tx.get<{ last: number | null }>(
           'SELECT (SELECT MAX(x.sort_order) FROM plant_photos x WHERE x.plant_id = l.id) AS last FROM plants l WHERE l.id = ? AND l.owner_id = ? AND (SELECT COUNT(*) FROM plant_photos x WHERE x.plant_id = l.id) < 40 AND NOT EXISTS (SELECT 1 FROM plant_photos x WHERE x.plant_id = l.id AND x.bytes = ?)',

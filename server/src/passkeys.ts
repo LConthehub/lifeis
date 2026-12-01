@@ -21,6 +21,7 @@ import {
 } from '@simplewebauthn/server';
 import { decodeAttestationObject, decodeClientDataJSON, isoBase64URL } from '@simplewebauthn/server/helpers';
 import { atomic, type Db } from '../../core/src/index.ts';
+import { dayOfStamp } from '../../core/src/small.ts';
 import type { Clock, User } from './auth.ts';
 import { Refusal } from './http.ts';
 import { ISSUER, makeChallenge, takeChallenge, tokenKey, userHandle } from './secondStep.ts';
@@ -51,10 +52,11 @@ type PasskeyRow = {
 const transportsOf = (text: string | null): string[] => { try { const t = JSON.parse(text ?? '[]'); return Array.isArray(t) ? t.filter((x) => typeof x === 'string') : []; } catch { return []; } };
 
 /** Someone's passkeys as the page shows them: never the key, only what a person would want to see. */
-export async function listPasskeys(db: Db, userId: number, rpId?: string) {
+export async function listPasskeys(db: Db, userId: number, rpId?: string, clock?: Clock) {
+  const dayOf = (saved: string) => (clock ? dayOfStamp(clock, saved) : saved.slice(0, 10));
   const rows = await db.all<PasskeyRow>('SELECT * FROM passkeys WHERE user_id = ? ORDER BY id', [userId]);
   return rows.map((p) => ({
-    id: p.id, name: p.name, created_on: p.created_at.slice(0, 10), last_used_on: p.last_used_at?.slice(0, 10) ?? null,
+    id: p.id, name: p.name, created_on: dayOf(p.created_at), last_used_on: p.last_used_at ? dayOf(p.last_used_at) : null,
     backed_up: Boolean(p.backed_up), multi_device: Boolean(p.multi_device), flagged: Boolean(p.flagged_at),
     here: rpId === undefined ? true : p.rp_id === rpId,
   }));
