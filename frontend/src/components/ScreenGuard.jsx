@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import axios from 'axios';
 import { buttonClass } from './ui';
+import { chooseAgain, linkedServer } from '../where';
 import { lastUse, markUse } from '../screenGuard';
 
 /**
@@ -71,7 +72,23 @@ export function useIdleGuard({ enabled, minutes, onExpire }) {
   }, [ping, idleFor, limit]);
 
   useEffect(() => {
-    if (!enabled || !limit) { warned.current = false; setWarning(false); return undefined; }
+    if (!enabled) { warned.current = false; setWarning(false); return undefined; }
+    // Use is followed even with no limit, or before the limit is known. Otherwise, choosing a limit later would count from
+    // an old time and sign the person out at once.
+    if (!limit) {
+      warned.current = false; setWarning(false);
+      let place = null;
+      const note = (event) => {
+        if (event.isTrusted === false) return;
+        if (event.type === 'pointermove') {
+          if (place && place.x === event.screenX && place.y === event.screenY) return;
+          place = { x: event.screenX, y: event.screenY };
+        }
+        markUse();
+      };
+      for (const name of EVENTS) window.addEventListener(name, note, { capture: true, passive: true });
+      return () => { for (const name of EVENTS) window.removeEventListener(name, note, { capture: true }); };
+    }
     // Someone already signed in who comes back to a page whose time is up is signed out, not counted as using it. A real
     // new sign-in has already started the time afresh (App.jsx calls resetUse).
     if (idleFor() >= limit) { queueMicrotask(() => expireRef.current('idle')); return undefined; }
@@ -174,6 +191,14 @@ export function IdleNotice({ lead, onStay }) {
 }
 
 /**
+ * In the phone app, the way out when the Life Is it was signed in to can't be reached. It forgets the pass to that Life Is
+ * before it asks where to go, so nobody gets back in with it.
+ */
+const UseAnother = () => (linkedServer()
+  ? <button type="button" onClick={chooseAgain} className="min-h-[44px] px-2 text-sm text-life-700 underline dark:text-life-100" data-use-another>Use a different one</button>
+  : null);
+
+/**
  * Shown while a sign-out has not been confirmed by Life Is (it could not be reached, or answered with an error). It says
  * nothing about being signed out, because that is not known.
  */
@@ -185,6 +210,7 @@ export function SignOutPending({ onTry }) {
       <div className="max-w-sm space-y-3 text-center">
         <p role="alert" className="text-sm text-gray-800 dark:text-life-50">Life Is couldn’t be reached, so you may still be signed in here. Keep this page closed to others and try again.</p>
         <button type="button" disabled={busy} onClick={go} className={`${buttonClass} min-h-[44px] min-w-[44px]`} autoFocus>Try again</button>
+        <div><UseAnother /></div>
       </div>
     </main>
   );
@@ -209,6 +235,7 @@ export function CoverScreen({ device, onOpen }) {
       <div className="text-center">
         <button type="button" disabled={busy} onClick={open} className={`${buttonClass} min-h-[44px] min-w-[44px]`} autoFocus>{device ? 'Show Life Is' : 'Sign in'}</button>
         {said && <p role="alert" className="mt-3 text-sm text-gray-700 dark:text-life-100">{said}</p>}
+        {said && !device && <UseAnother />}
       </div>
     </main>
   );

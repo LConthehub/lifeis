@@ -172,6 +172,9 @@ export default function App() {
     try {
       const { data } = await axios.get('/api/auth/status');
       if (mine !== generation.current) return;
+      // Life Is has just said this person is still signed in, and they weren't on this page before: their time starts now.
+      // Without this, a missing time (a first visit, blocked storage) or an old one would sign them out at once.
+      if (data.user && data.user.id !== authRef.current.user?.id) resetUse();
       setAuth({ user: data.user, setupRequired: data.setup_required, local: data.local, demo: data.demo ?? null, onDevice: Boolean(data.on_device) });
     } catch {
       if (mine !== generation.current) return;
@@ -191,15 +194,16 @@ export default function App() {
       setOut(null);
       setNotice(heldNotice.current); heldNotice.current = '';
       if (coverState()) { setCoverState('covered'); setCover((now) => (now ? 'covered' : now)); }
+      else await check(); // whichever try it was: without this, the page could stay blank, or lose the demo's button
     } else setOut('failed');
     return ok;
-  }, []);
+  }, [check]);
 
   // At the start: a sign-out that was not confirmed is finished BEFORE anything is asked about who is signed in. Covered at
   // the start (it was hidden before): nothing is asked of the server until the person presses the button.
   useEffect(() => {
     if (coverState()) return;
-    if (!deviceOnly() && signOutPending()) finish().then((ok) => { if (ok) check(); });
+    if (!deviceOnly() && signOutPending()) finish();
     else check();
   }, [check, finish]);
   // A name saved in Settings shows at once, without signing out.
@@ -235,8 +239,8 @@ export default function App() {
     document.title = 'Life Is';
     shield.hide();
     if (tell) tellOtherTabs(reason === 'idle' ? 'idle' : 'signout');
-    if (waiting) finish();
-  }, [finish]);
+    if (waiting) finish(); else check();
+  }, [check, finish]);
   const logout = useCallback(() => endSession('signout'), [endSession]);
 
   // Hide now. With a sign-in: cover, drop what is in memory, and sign out on the server (tried again until it is confirmed).
@@ -278,7 +282,7 @@ export default function App() {
   }, [check, finish]);
   // A sign-in (password, second step, passkey, demo, first account) starts the time afresh. Anything older in storage
   // must not sign the new person out at once.
-  const signedIn = useCallback(() => { resetUse(); check(); }, [check]);
+  const signedIn = useCallback(() => { resetUse(); setNotice(''); check(); }, [check]);
 
   // Other tabs of this browser, and coming back to this one (a sleep, or the browser's memory of the page).
   useEffect(() => onOtherTabs((kind) => {
@@ -297,7 +301,7 @@ export default function App() {
         shield.show();
         generation.current += 1;
         const settle = () => requestAnimationFrame(() => shield.hide());
-        if (signOutPending()) finish().then((ok) => { if (ok) return check(); return undefined; }).finally(settle);
+        if (signOutPending()) finish().finally(settle);
         else check().finally(settle);
       }
     };
