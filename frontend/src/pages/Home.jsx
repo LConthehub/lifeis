@@ -12,7 +12,6 @@ import { HolidayRow } from '../components/HolidayCard';
 import DontForget from '../components/DontForget';
 import JotLine from '../components/JotLine';
 import Icon, { hasIcon } from '../components/Icon';
-import { landingIndex, placeAt, scrollStep } from '../components/dragOrder';
 import { whoText, whenText } from './Mail';
 import { money as moneyText } from '../components/Budget';
 import Modal, { buttonClass, quietButtonClass, cardClass, HowThisWorks, shortDay, fromDateInput, minutesText, toDateInput, Details, errorDetails, errorMessage } from '../components/ui';
@@ -485,96 +484,6 @@ function CardChooser({ summary, onDone }) {
   const by = Object.fromEntries(choices.map((c) => [c.key, c]));
   const toggle = (key) => setShown((now) => (now.includes(key) ? now.filter((k) => k !== key) : [...now, key]));
 
-  /*
-   * Dragging: Pointer Events on the handle only (a finger, a mouse and a pencil alike), with pointer capture. The handle alone has
-   * touch-action: none, so the list still scrolls under a finger anywhere else. The arrows stay the way to move a card with a keyboard,
-   * a screen reader or Voice Control, so the handle is hidden from them and is not a tab stop. Nothing is saved until Save.
-   * The row follows the pointer and the rows between slide out of its way (a gap shows where it will land). Near the top or bottom of the
-   * pop-up (the part that scrolls) it scrolls by itself. Escape puts the card back and is swallowed on the way in (a listener on the window
-   * in the capture phase, only while a card is held), so the pop-up's own Escape does not close it; Escape with no card held closes it as before.
-   * Everything the drag set up (listeners, the frame loop, the styles) is undone by stopDrag, also when the box closes or Save is pressed mid-drag.
-   */
-  const orderRef = useRef(order);
-  orderRef.current = order;
-  const drag = useRef(null);
-  const [view, setView] = useState(null);
-  const stopDrag = (commit) => {
-    const d = drag.current;
-    if (!d) return;
-    drag.current = null;
-    cancelAnimationFrame(d.raf);
-    window.removeEventListener('keydown', d.onKey, true);
-    for (const name of ['blur', 'resize', 'orientationchange']) window.removeEventListener(name, d.onAbort);
-    try { d.el.releasePointerCapture(d.pointerId); } catch { /* already let go */ }
-    setView(null);
-    if (commit && d.active && d.to !== d.from) {
-      const n = orderRef.current.length;
-      setOrder((now) => placeAt(now, d.key, d.to));
-      setHow('custom');
-      setSaid(`${by[d.key].label} is now ${d.to + 1} of ${n}.`);
-      moved.current = { key: d.key, step: d.to < d.from ? -1 : 1, to: d.to, last: n - 1 };
-    }
-  };
-  useEffect(() => () => stopDrag(false), []); // eslint-disable-line react-hooks/exhaustive-deps
-  const follow = (clientY) => {
-    const d = drag.current;
-    d.lastY = clientY;
-    const contentY = clientY - list.current.getBoundingClientRect().top;
-    const dy = Math.max(-d.rowTop, Math.min(d.listHeight - d.rowTop - d.height, contentY - d.grab - d.rowTop));
-    d.to = landingIndex(d.otherMids, d.rowTop + dy + d.height / 2);
-    setView({ key: d.key, dy, to: d.to, from: d.from, height: d.height });
-  };
-  const frame = () => {
-    const d = drag.current;
-    if (!d) return;
-    if (d.active) {
-      const r = d.scroller.getBoundingClientRect();
-      const step = scrollStep(d.lastY, r.top, r.bottom);
-      const before = d.scroller.scrollTop;
-      if (step) d.scroller.scrollTop = before + step;
-      if (d.scroller.scrollTop !== before) follow(d.lastY); // the list moved under the pointer: the landing place is worked out again
-    }
-    d.raf = requestAnimationFrame(frame);
-  };
-  const grab = (e, key, from) => {
-    if (saving || drag.current || !e.isPrimary || (e.pointerType === 'mouse' && e.button !== 0)) return;
-    e.preventDefault();
-    const ul = list.current;
-    const rows = [...ul.querySelectorAll('[data-card-row]')];
-    const row = rows[from];
-    let scroller = ul.parentElement;
-    while (scroller && !/(auto|scroll)/.test(getComputedStyle(scroller).overflowY)) scroller = scroller.parentElement;
-    const d = {
-      key, from, to: from, active: false, pointerId: e.pointerId, el: e.currentTarget, startY: e.clientY, lastY: e.clientY,
-      rowTop: row.offsetTop, height: row.offsetHeight, listHeight: ul.offsetHeight, scroller: scroller ?? document.scrollingElement,
-      grab: e.clientY - ul.getBoundingClientRect().top - row.offsetTop,
-      otherMids: rows.filter((_, i) => i !== from).map((r) => r.offsetTop + r.offsetHeight / 2),
-      onKey: (ev) => { if (ev.key === 'Escape') { ev.preventDefault(); ev.stopPropagation(); stopDrag(false); } },
-      onAbort: () => stopDrag(false), raf: 0,
-    };
-    drag.current = d;
-    try { e.currentTarget.setPointerCapture(e.pointerId); } catch { /* the pointer is already gone */ }
-    window.addEventListener('keydown', d.onKey, true);
-    for (const name of ['blur', 'resize', 'orientationchange']) window.addEventListener(name, d.onAbort);
-    d.raf = requestAnimationFrame(frame);
-  };
-  const dragged = (e) => {
-    const d = drag.current;
-    if (!d || e.pointerId !== d.pointerId) return;
-    if (!d.active) {
-      if (Math.abs(e.clientY - d.startY) < 5) return; // a tap, or a tiny slip, is not a drag
-      d.active = true;
-    }
-    follow(e.clientY);
-  };
-  const dropped = (e) => {
-    const d = drag.current;
-    if (!d || e.pointerId !== d.pointerId) return;
-    if (d.active) follow(e.clientY);
-    stopDrag(true);
-  };
-  const lost = (e) => { if (drag.current && e.pointerId === drag.current.pointerId) stopDrag(false); };
-
   const move = (key, step) => {
     const from = order.indexOf(key);
     const to = from + step;
@@ -601,7 +510,6 @@ function CardChooser({ summary, onDone }) {
   }, [order]);
 
   const usualAgain = () => {
-    stopDrag(false);
     setOrder([...usual]);
     setShown([...usual]);
     setHow('usual');
@@ -610,7 +518,6 @@ function CardChooser({ summary, onDone }) {
   };
   const save = async () => {
     if (saving) return;
-    stopDrag(false);
     setSaving(true);
     setProblem('');
     try {
@@ -628,36 +535,25 @@ function CardChooser({ summary, onDone }) {
   return (
     <div className="space-y-3">
       <div className="text-sm text-gray-600 dark:text-life-100">
-        <p>{canMove ? 'Check the cards you want. Drag them, or use the arrows, to put them in order.' : 'Check the cards you want.'}</p>
+        <p>{canMove ? 'Check the cards you want. Use the arrows to put them in order.' : 'Check the cards you want.'}</p>
         <p>Hiding a card deletes nothing.</p>
       </div>
-      <ul ref={list} className={`relative divide-y divide-life-100 dark:divide-life-700 ${view ? 'select-none' : ''}`}>
+      <ul ref={list} className="divide-y divide-life-100 dark:divide-life-700">
         {order.map((key, i) => {
           const c = by[key];
-          const isDrag = view?.key === key;
-          let shift = 0;
-          if (view && !isDrag) {
-            if (view.to > view.from && i > view.from && i <= view.to) shift = -view.height;
-            else if (view.to < view.from && i >= view.to && i < view.from) shift = view.height;
-          }
-          const style = isDrag ? { transform: `translateY(${view.dy}px)` } : shift ? { transform: `translateY(${shift}px)` } : undefined;
           return (
-            <li key={key} data-card-row={key} data-dragging={isDrag ? 'true' : undefined} style={style}
-              className={`flex flex-wrap items-center gap-x-2 py-1 ${isDrag ? 'relative z-20 rounded-xl bg-card px-2 shadow-xl ring-2 ring-life-600 dark:bg-life-800 dark:ring-life-200' : 'transition-transform duration-150 motion-reduce:transition-none'}`}>
-              {canMove && <span data-handle aria-hidden="true" onPointerDown={(e) => grab(e, key, i)} onPointerMove={dragged} onPointerUp={dropped} onPointerCancel={lost} onLostPointerCapture={lost} onContextMenu={(e) => e.preventDefault()}
-                style={{ touchAction: 'none', WebkitTouchCallout: 'none', WebkitUserSelect: 'none', userSelect: 'none' }}
-                className={`flex h-11 w-11 flex-none items-center justify-center rounded-xl border border-life-200 text-xl leading-none text-life-700 hover:bg-life-50 dark:border-life-700 dark:text-life-100 dark:hover:bg-life-700 ${isDrag ? 'cursor-grabbing' : 'cursor-grab'}`}>≡</span>}
-              <label className="flex min-h-11 min-w-[11rem] flex-1 cursor-pointer items-start gap-3 py-1.5">
+            <li key={key} data-card-row={key} className="flex items-center gap-2 py-1">
+              <label className="flex min-h-11 min-w-0 flex-1 cursor-pointer items-start gap-3 py-1.5">
                 <input type="checkbox" checked={shown.includes(key)} onChange={() => toggle(key)} aria-labelledby={`card-name-${key}`} aria-describedby={`card-about-${key}`} className="mt-0.5 h-5 w-5 flex-none accent-life-600" />
                 <span className="min-w-0 break-words">
                   <span id={`card-name-${key}`} className="block text-sm font-medium text-gray-800 dark:text-life-50">{c.label}</span>
                   <span id={`card-about-${key}`} className="block text-xs text-gray-600 dark:text-life-200">{c.about}</span>
                 </span>
               </label>
-              {canMove && <span className="ml-auto flex gap-2">
+              {canMove && <>
               <button type="button" data-move="up" onClick={() => move(key, -1)} disabled={i === 0} aria-label={`Move ${c.label} up`} className={arrow}><span aria-hidden="true">↑</span></button>
               <button type="button" data-move="down" onClick={() => move(key, 1)} disabled={i === order.length - 1} aria-label={`Move ${c.label} down`} className={arrow}><span aria-hidden="true">↓</span></button>
-              </span>}
+              </>}
             </li>
           );
         })}
