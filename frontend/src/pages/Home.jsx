@@ -315,7 +315,7 @@ export default function Home({ user }) {
             {s.pantry.low.length === 0 && s.pantry.expiring.length === 0 ? <Quiet>Nothing running low, nothing to use up.</Quiet> : (
               <div className="space-y-2 text-sm text-gray-800 dark:text-life-50">
                 {s.pantry.expiring.length > 0 && (
-                  <p><span className="font-medium">Use soon:</span> {s.pantry.expiring.map((p) => `${p.name} (${p.days_left < 0 ? 'past its date' : p.days_left === 0 ? 'today' : `${p.days_left} days`})`).join(', ')}</p>
+                  <p><span className="font-medium">Check the dates:</span> {s.pantry.expiring.map((p) => `${p.name} (${p.days_left < 0 ? 'past its date' : p.days_left === 0 ? 'today' : `${p.days_left} days`})`).join(', ')}</p>
                 )}
                 {s.pantry.low.length > 0 && <p><span className="font-medium">Running low:</span> {s.pantry.low.join(', ')}</p>}
               </div>

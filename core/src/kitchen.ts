@@ -650,13 +650,14 @@ export function kitchen(db: Db, owner: number, clock: Clock = () => new Date()) 
     },
 
     /**
-     * Recipes for what is about to run out: the pantry items whose use-by day is within `days` (or has passed),
-     * and the recipes that use them, most first, then the ones whose other ingredients the pantry already has.
+     * Recipes for what is about to run out: the pantry items whose use-by day is today or within `days`. Food past its
+     * date is never suggested or counted as something you have: the pantry marks it, and the person decides.
+     * With them come the recipes that use them, most first, then the ones whose other ingredients the pantry already has.
      * Ingredients are matched the way the grocery list does: by the ingredient a recipe line was read as.
      */
     async useItUp(days = 5, limit = 12): Promise<UseItUp> {
       if (!(Number.isInteger(days) && days >= 0 && days <= 60)) throw new Problem(400, '0 to 60 days');
-      const pantry = await pantryRows(db);
+      const pantry = (await pantryRows(db)).filter((p) => p.days_left === null || p.days_left >= 0);
       const soonItems = pantry.filter((p) => p.days_left !== null && p.days_left <= days && p.quantity !== 0).sort((a, b) => a.days_left! - b.days_left! || inOrder(a.name.toLowerCase(), b.name.toLowerCase()));
       const soon = new Map(soonItems.map((p) => [p.ingredient_id, p]));
       const have = new Set(pantry.filter((p) => p.quantity !== 0).map((p) => p.ingredient_id));

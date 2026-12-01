@@ -3,7 +3,7 @@ import { Link } from 'react-router-dom';
 import axios from 'axios';
 import AskBack from '../components/AskBack';
 import Icon from '../components/Icon';
-import Modal, { Field, inputClass, buttonClass, quietButtonClass, cardClass, errorMessage, fromDateInput } from '../components/ui';
+import Modal, { Field, inputClass, buttonClass, quietButtonClass, cardClass, errorMessage, fromDateInput, HowThisWorks } from '../components/ui';
 
 const money = (cents, sign) => `${cents < 0 ? '−' : ''}${sign}${(Math.abs(cents) / 100).toFixed(2)}`;
 const valueOf = (p, t) => (t.basis === 'per' ? p.per_cents : p.cents);
@@ -15,10 +15,11 @@ const monthText = (month) => fromDateInput(`${month}-01`).toLocaleDateString(und
 export default function Prices() {
   const [data, setData] = useState(null);
   const [open, setOpen] = useState(null);
-  useEffect(() => { axios.get('/api/shopping/trends').then(({ data: d }) => setData(d)).catch(() => setData({ currency: '$', trends: [], spending: [] })); }, []);
+  useEffect(() => { axios.get('/api/shopping/trends').then(({ data: d }) => setData(d)).catch(() => setData(false)); }, []);
   const [shops, setShops] = useState([]);
   const [shop, setShop] = useState(null);
   useEffect(() => { axios.get('/api/shopping/stores').then(({ data: d }) => setShops(d)).catch(() => {}); }, []);
+  if (data === false) return <p className="text-sm text-gray-600 dark:text-life-200">Your prices couldn't be loaded. Try again in a moment.</p>;
   if (!data) return null;
   const sign = data.currency;
   return (
@@ -26,8 +27,12 @@ export default function Prices() {
       <h1 className="text-xl font-semibold text-life-800 dark:text-life-50">Prices</h1>
       <AskBack />
       {data.trends.length === 0 ? (
-        <div className={`${cardClass} text-center text-sm text-gray-500 dark:text-life-200`}>
-          Nothing yet. On the <Link to="/groceries" className="underline">grocery list</Link>, type what each thing costs as it goes in the buggy. This page then shows how its price moves, where it was cheapest, and what you spend each month.
+        <div className={`${cardClass} space-y-2 text-sm text-gray-600 dark:text-life-100`}>
+          <p>Add a price on your <Link to="/groceries" className="underline">grocery list</Link> to see how it changes.</p>
+          <HowThisWorks>
+            <p>Type what each item costs as it goes in the buggy. This page shows where it was cheapest and what you spend each month.</p>
+            <p>If you always buy something by the same measure, like pounds, its prices are compared for one of that measure. If not, you see the price you paid for each one.</p>
+          </HowThisWorks>
         </div>
       ) : (
         <>
@@ -39,19 +44,19 @@ export default function Prices() {
                   <li key={m.month} className="rounded-lg bg-life-50/70 px-3 py-2 dark:bg-life-700/60">
                     <span className="block text-xs text-gray-600 dark:text-life-200">{monthText(m.month)}</span>
                     <span className="block text-2xl font-semibold text-life-700 dark:text-life-50">{money(m.cents, sign)}</span>
-                    <span className="block text-xs text-gray-500 dark:text-life-300">{m.lines} {m.lines === 1 ? 'thing' : 'things'} priced</span>
+                    <span className="block text-xs text-gray-500 dark:text-life-300">{m.lines} {m.lines === 1 ? 'item' : 'items'} priced</span>
                   </li>
                 ))}
               </ul>
-              <p className="mt-2 text-[11px] text-gray-400 dark:text-life-400">Only what was given a price on the list, so a month's figure is as complete as the prices typed in.</p>
+              <p className="mt-2 text-[11px] text-gray-400 dark:text-life-400">Only includes items you added a price for.</p>
             </section>
           )}
           <section className={`${cardClass} !p-0`}>
             <table className="w-full text-sm">
-              <caption className="sr-only">Each thing's latest price, how it changed, and where it was cheapest</caption>
+              <caption className="sr-only">Each item's latest price, how it changed, and where it was cheapest</caption>
               <thead>
                 <tr className="text-left text-xs text-gray-500 dark:text-life-300">
-                  <th scope="col" className="px-4 py-2 font-medium">Thing</th>
+                  <th scope="col" className="px-4 py-2 font-medium">Item</th>
                   <th scope="col" className="px-2 py-2 text-right font-medium">Latest</th>
                   <th scope="col" className="hidden px-2 py-2 text-right font-medium sm:table-cell">Since last time</th>
                   <th scope="col" className="hidden px-4 py-2 font-medium md:table-cell">Cheapest</th>
@@ -74,7 +79,7 @@ export default function Prices() {
               </tbody>
             </table>
           </section>
-          <p className="text-xs text-gray-500 dark:text-life-300">Where a thing was always bought by the same measure (2 lb, 5 lb), its prices are compared for one of that measure. Otherwise by the price as bought.</p>
+          <p className="text-xs text-gray-500 dark:text-life-300">Items always bought by the same measure, like pounds, are compared for one of that measure.</p>
         </>
       )}
       <section className={cardClass}>
@@ -82,7 +87,7 @@ export default function Prices() {
           <h2 className="flex-1 font-semibold text-life-800 dark:text-life-50">Your stores</h2>
           <button type="button" onClick={() => setShop({})} className="text-sm text-life-600 hover:underline dark:text-life-200">+ Add a store</button>
         </div>
-        {shops.length === 0 ? <p className="text-sm text-gray-400 dark:text-life-400">None yet. Add the stores you use, or just type one in "Shopping at" on the grocery list and it joins this list.</p> : (
+        {shops.length === 0 ? <p className="text-sm text-gray-400 dark:text-life-400">Add a store here, or type one in "Shopping at" on your grocery list.</p> : (
           <ul className="divide-y divide-life-50 dark:divide-life-700">
             {shops.map((s) => (
               <li key={s.id}>
@@ -95,7 +100,7 @@ export default function Prices() {
           </ul>
         )}
       </section>
-      {shop && <Modal title={shop.id ? shop.name : 'A store'} onClose={() => setShop(null)}><ShopForm shop={shop} onDone={(list) => { setShops(list); setShop(null); axios.get('/api/shopping/trends').then(({ data: d }) => setData(d)).catch(() => {}); }} /></Modal>}
+      {shop && <Modal title={shop.id ? shop.name : 'New store'} onClose={() => setShop(null)}><ShopForm shop={shop} onDone={(list) => { setShops(list); setShop(null); axios.get('/api/shopping/trends').then(({ data: d }) => setData(d)).catch(() => {}); }} /></Modal>}
       {open && <Modal title={open.name} wide onClose={() => setOpen(null)}><TrendView trend={open} sign={sign} /></Modal>}
     </div>
   );
@@ -116,7 +121,7 @@ function TrendView({ trend: t, sign }) {
       </p>
       {t.savings.times > 0 && (
         <p className="rounded-lg bg-life-50/70 px-3 py-2 text-sm text-gray-800 dark:bg-life-700/60 dark:text-life-50" data-savings-says>
-          <Icon of="coupon" size={16} /> {t.name}: {t.savings.text}. It was last on savings {dayText(t.savings.last_on)}. The prices here are the full price, with the saving beside each.
+          <Icon of="coupon" size={16} /> {t.name}: {t.savings.text}. You last saved on it {dayText(t.savings.last_on)}. Full prices are below, with what you saved beside them.
         </p>
       )}
       {t.points.length > 1 && <PriceChart trend={t} sign={sign} />}
@@ -218,21 +223,35 @@ function ShopForm({ shop, onDone }) {
   const submit = async (e) => {
     e.preventDefault();
     const body = { name: form.name, note: form.note || null, adjust_days: form.adjust_days.trim() === '' ? null : Number(form.adjust_days) };
-    try { onDone((shop.id ? await axios.put(`/api/shopping/stores/${shop.id}`, body) : await axios.post('/api/shopping/stores', body)).data); } catch (err) { setError(errorMessage(err, "Couldn't save")); }
+    try { onDone((shop.id ? await axios.put(`/api/shopping/stores/${shop.id}`, body) : await axios.post('/api/shopping/stores', body)).data); } catch (err) { setError(errorMessage(err, "Couldn't save. Try again.")); }
   };
-  const remove = async () => onDone((await axios.delete(`/api/shopping/stores/${shop.id}`)).data);
+  const remove = async () => {
+    setError('');
+    try { onDone((await axios.delete(`/api/shopping/stores/${shop.id}`)).data); } catch (err) { setError(errorMessage(err, "Couldn't remove it. Try again.")); }
+  };
   return (
     <form onSubmit={submit} className="space-y-3">
-      <Field label="Its name *"><input required autoFocus={!shop.id} value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} placeholder="e.g. Aldi on Main St" className={inputClass} /></Field>
-      <Field label="A note"><input value={form.note} onChange={(e) => setForm({ ...form, note: e.target.value })} placeholder="needs the card, closes at 8…" className={inputClass} /></Field>
-      <Field label="Price adjustment window, in days">
-        <input inputMode="numeric" value={form.adjust_days} onChange={(e) => setForm({ ...form, adjust_days: e.target.value.replace(/\D/g, '') })} placeholder="30 at some stores; empty for none" aria-label="Price adjustment days" className={inputClass} />
+      <Field label="Name *"><input required autoFocus={!shop.id} value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} placeholder="e.g. Aldi on Main St" className={inputClass} /></Field>
+      <Field label="Note (optional)"><input value={form.note} onChange={(e) => setForm({ ...form, note: e.target.value })} placeholder="needs the card, closes at 8…" className={inputClass} /></Field>
+      <Field label="Price adjustment days (optional)">
+        <input inputMode="numeric" value={form.adjust_days} onChange={(e) => setForm({ ...form, adjust_days: e.target.value.replace(/\D/g, '') })} placeholder="e.g. 30" aria-label="Price adjustment days" className={inputClass} />
       </Field>
-      <p className="text-xs text-gray-500 dark:text-life-300">Some stores give the difference back if the price drops soon after you buy. Say how long, and Life Is tells you when something you bought was later cheaper there. Only what you have written down is looked at.</p>
-      {shop.id && <p className="text-xs text-gray-500 dark:text-life-300">Renaming it renames it on every price and coupon. Removing it only takes it off this list: what you paid there stays.</p>}
-      {error && <p className="text-sm text-red-600">{error}</p>}
+      <div className="text-xs text-gray-600 dark:text-life-200">
+        <p>Some stores pay back the difference if a price drops soon after you buy.</p>
+        <HowThisWorks>
+          <p>Enter how many days the store gives you to ask. Life Is tells you when your receipts or the store's savings book show a lower price in that time.</p>
+          <p>Leave it empty if the store doesn't do this.</p>
+        </HowThisWorks>
+      </div>
+      {shop.id && (
+        <div className="text-xs text-gray-600 dark:text-life-200">
+          <p>A new name also shows on its prices and coupons.</p>
+          <p>If you remove it, its prices stay. Its note, adjustment days and aisle order are deleted.</p>
+        </div>
+      )}
+      {error && <p className="text-sm text-red-600" role="alert">{error}</p>}
       <div className="flex items-center justify-between">
-        {shop.id ? <button type="button" onClick={remove} className={quietButtonClass}>Take off the list</button> : <span />}
+        {shop.id ? <button type="button" onClick={remove} className={quietButtonClass}>Remove store</button> : <span />}
         <button type="submit" className={buttonClass}>Save</button>
       </div>
     </form>

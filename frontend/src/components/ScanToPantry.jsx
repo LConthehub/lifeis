@@ -39,7 +39,7 @@ export default function ScanToPantry({ onChanged }) {
           const parts = sizeParts(found.size); setAmount(parts.quantity); setUnit(parts.unit);
         }
       }
-    } catch (err) { setError(errorMessage(err, "Couldn't look that up")); setSeen({ failed: true }); }
+    } catch (err) { setError(errorMessage(err, "Couldn't look it up. Try again.")); setSeen({ failed: true }); }
   }, []);
 
   if (!seen) {
@@ -70,7 +70,7 @@ export default function ScanToPantry({ onChanged }) {
       setAdded((list) => [...list, `${data.item.name}: now ${data.item.amount}${data.learned ? ' (remembered this barcode)' : ''}`]);
       onChanged();
       again();
-    } catch (err) { setError(errorMessage(err, "Couldn't add that")); }
+    } catch (err) { setError(errorMessage(err, "Couldn't add it. Try again.")); }
   };
 
   const amountFields = (
@@ -93,7 +93,7 @@ export default function ScanToPantry({ onChanged }) {
   }
   return (
     <form onSubmit={submit} className="space-y-3">
-      <p className="text-sm text-gray-800 dark:text-life-50">Life Is hasn't seen this one before (<span className="font-mono">{seen.barcode}</span>). Say what it is once, and it's known from then on.</p>
+      <p className="text-sm text-gray-800 dark:text-life-50">This barcode is new (<span className="font-mono">{seen.barcode}</span>). Say what it is, and Life Is will remember it.</p>
       {product && <p className="rounded-lg bg-life-50 px-3 py-2 text-sm text-gray-800 dark:bg-life-700 dark:text-life-50"><span className="block text-xs text-gray-500 dark:text-life-300">Open Food Facts says it's</span>{[product.name, product.brand, product.size].filter(Boolean).join(' · ')}</p>}
       <Field label="It's this ingredient">
         <select value={which} onChange={(e) => setWhich(e.target.value)} className={`${inputClass} min-h-[44px]`}>
@@ -104,7 +104,7 @@ export default function ScanToPantry({ onChanged }) {
       {which === '' && <Field label="What to call it *"><input required value={name} onChange={(e) => setName(e.target.value)} placeholder="e.g. coffee" className={`${inputClass} min-h-[44px]`} /></Field>}
       <Field label="The size on the package"><input value={size} onChange={(e) => setSize(e.target.value)} placeholder="30 oz, 400 g, 6" className={`${inputClass} min-h-[44px]`} /></Field>
       {amountFields}
-      {which === '' && <p className="text-xs text-gray-500 dark:text-life-300">Use the everyday name ("coffee", not the brand), so recipes and the grocery list know it as the same thing.</p>}
+      {which === '' && <p className="text-xs text-gray-500 dark:text-life-300">Use the everyday name, like coffee, so it matches your recipes and grocery list.</p>}
       {error && <p className="text-sm text-red-600">{error}</p>}
       <div className="flex items-center justify-end gap-2">{another}<button type="submit" className={`${buttonClass} min-h-[44px]`}>Add to the pantry</button></div>
     </form>

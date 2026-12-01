@@ -505,4 +505,92 @@ if (voiceChecks) {
   await page.unroute('**/api/jottings');
 }
 
+// ---------------- Pantry ----------------
+await open('/pantry');
+await page.screenshot({ path: shots + '/voice-' + prefix + '-pantry-empty-375.png', fullPage: true });
+if (voiceChecks) {
+  check('Pantry, empty: says what to do first and why', /Add what you have, so you can see what's running low\./.test(await mainText()));
+  await howThisWorks('Pantry, empty');
+}
+const food = [];
+for (const item of [
+  { name: 'Yogurt', quantity: 1, unit: 'cup', location: 'fridge', expires_on: day(-1), low_at: null },
+  { name: 'Spinach', quantity: 1, unit: 'bag', location: 'fridge', expires_on: day(2), low_at: null },
+  { name: 'Flour', quantity: 1, unit: 'lb', location: 'pantry', expires_on: null, low_at: 2 },
+]) food.push((await api('PUT', '/api/kitchen/pantry', item)).status);
+check('the sample food was made', food.every((s) => s === 200 || s === 201), food.join(', '));
+await open('/pantry');
+await page.screenshot({ path: shots + '/voice-' + prefix + '-pantry-375.png', fullPage: true });
+if (voiceChecks) {
+  const t = (await mainText()).replace(/\s+/g, ' ');
+  check('Pantry: no sideways scroll', (await sideways()) <= 0);
+  check('Pantry: the date lines say Check the dates, not Use soon or Going off', /Check the dates: /.test(t) && !/Use soon|Going off/i.test(t), t.slice(0, 260));
+  const useUp = (await page.locator('[data-use-it-up]').innerText()).replace(/\s+/g, ' ');
+  check('Pantry: Use it up has the spinach and leaves out the yogurt past its date', /Spinach/i.test(useUp) && !/yogurt|past its date/i.test(useUp), useUp);
+  check('Pantry: the yogurt is still listed, marked past its date', /Yogurt past its date/.test(t), t.slice(0, 300));
+  check('Pantry: no help in the way once there is food', (await page.locator('main [data-how]:visible').count()) === 0);
+  await open('/');
+  const homeText = await mainText();
+  check('Home: the date line says Check the dates, not Use soon', /Yogurt/.test(homeText) && /Check the dates:/.test(homeText) && !/Use soon/i.test(homeText));
+  const homeUse = (homeText.match(/Use up soon:.*/) || [''])[0];
+  check('Home: Use up soon has the spinach and leaves out the yogurt past its date', /spinach/i.test(homeUse) && !/yogurt/i.test(homeUse), homeUse);
+  await open('/pantry');
+}
+await page.getByRole('button', { name: /Flour/ }).first().click(); await wait(500);
+await page.getByRole('dialog').locator('form').screenshot({ path: shots + '/voice-' + prefix + '-pantry-form-375.png' });
+if (voiceChecks) {
+  // Deleting that fails says so, and the food is still there.
+  await page.route('**/api/kitchen/pantry/*', (route) => (route.request().method() === 'DELETE' ? route.abort() : route.continue()));
+  await page.getByRole('dialog').getByRole('button', { name: 'Delete' }).click(); await wait(600);
+  check('Pantry: a delete that fails says so, and keeps the form open', /Couldn't delete it\. Try again\./.test(await page.getByRole('dialog').innerText()));
+  await page.unroute('**/api/kitchen/pantry/*');
+}
+await page.keyboard.press('Escape'); await wait(300);
+if (voiceChecks) {
+  await page.route('**/api/kitchen/pantry', (route) => route.abort());
+  await open('/pantry');
+  const t = await mainText();
+  check("A pantry that can't be loaded says so, and does not look empty", /Your pantry couldn't be loaded\. Try again in a moment\./.test(t) && !/Add what you have/.test(t), t.slice(0, 200));
+  await page.unroute('**/api/kitchen/pantry');
+}
+
+// ---------------- Prices ----------------
+await open('/prices');
+await page.screenshot({ path: shots + '/voice-' + prefix + '-prices-empty-375.png', fullPage: true });
+if (voiceChecks) {
+  check('Prices, empty: says what to do first and why', /to see how it changes\./.test(await mainText()) && (await page.locator('main a[href="/groceries"]').count()) >= 1);
+  await howThisWorks('Prices, empty');
+}
+const store = await api('POST', '/api/shopping/stores', { name: 'Aldi', note: 'Closes at 8', adjust_days: 14 });
+const line = await api('POST', '/api/kitchen/grocery', { label: 'Coffee' });
+const listed = (await api('GET', '/api/kitchen/grocery')).json ?? [];
+const coffee = listed.find((g) => /coffee/i.test(g.label))?.id;
+const price = await api('PUT', '/api/shopping/prices/' + coffee, { cents: 899 });
+check('the sample store and price were made', store.status === 201 && line.status === 201 && price.status === 200, [store.status, line.status, price.status].join(', '));
+await open('/prices');
+await page.screenshot({ path: shots + '/voice-' + prefix + '-prices-375.png', fullPage: true });
+if (voiceChecks) {
+  const t = (await mainText()).replace(/\s+/g, ' ');
+  check('Prices: no sideways scroll', (await sideways()) <= 0);
+  check('Prices: it counts items, not things', /1 item priced/.test(t) && !/\bthings? priced\b/.test(t), t.slice(0, 260));
+  check('Prices: no help in the way once there is a price', (await page.locator('main [data-how]:visible').count()) === 0);
+}
+await page.getByRole('button', { name: /^Aldi/ }).click(); await wait(500);
+await page.setViewportSize({ width: 375, height: 1600 }); await wait(300);
+await page.getByRole('dialog').locator('form').screenshot({ path: shots + '/voice-' + prefix + '-prices-store-375.png' });
+await page.setViewportSize({ width: 375, height: 812 }); await wait(300);
+if (voiceChecks) {
+  const t = (await page.getByRole('dialog').innerText()).replace(/\s+/g, ' ');
+  check('The store form: it says what renaming and removing do, with How this works closed', /A new name also shows on its prices and coupons\./.test(t) && /its prices stay\. Its note, adjustment days and aisle order are deleted\./.test(t), t);
+  await howThisWorks('The store form', { within: '[role=dialog]' });
+}
+await page.keyboard.press('Escape'); await wait(300);
+if (voiceChecks) {
+  await page.route('**/api/shopping/trends', (route) => route.abort());
+  await open('/prices');
+  const t = await mainText();
+  check("Prices that can't be loaded: the page says so, and does not look empty", /Your prices couldn't be loaded\. Try again in a moment\./.test(t) && !/to see how it changes/.test(t), t.slice(0, 200));
+  await page.unroute('**/api/shopping/trends');
+}
+
 await browser.close();
