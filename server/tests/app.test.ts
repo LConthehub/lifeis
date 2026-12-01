@@ -930,7 +930,7 @@ it('a time zone is believed only when it is real and agrees with the day sent; a
   for (let i = 0; i < 40; i += 1) expect(await startedOn({ 'X-Time-Zone': `Made/Up_${i}` })).toBe(plain);
 });
 
-it('a day the page sent is kept exactly as sent when a zone agrees with it, even just before the server's midnight', async () => {
+it('a day the page sent is kept exactly as sent when a zone agrees with it, even just before midnight on the server', async () => {
   const admin = await owner();
   time = new Date('2046-03-05T07:59:50Z'); // 11:59:50 pm on the 4th in Los Angeles (UTC-8)
   expect((await admin.post('/api/auth/login', { username: 'owner', password: PASSWORD })).status).toBe(200);
@@ -956,14 +956,16 @@ it('a helper works through the end of their last day in the zone of the adult wh
   const login = async (moment: string, headers: Record<string, string> = {}) => { at(moment); const h = visitor(); return { h, status: (await h.post('/api/auth/login', { username: 'hal', password: PASSWORD }, headers)).status }; };
   const works = async (h: ReturnType<typeof visitor>, moment: string) => { at(moment); return (await h.get('/api/auth/status')).json.user !== null; };
   // Los Angeles, Nov 30 (standard time, UTC-8): 4:30 pm and 11:59 pm work, midnight does not; a new sign-in and one already open.
-  const open = await login('2026-12-01T00:30:00Z');
+  expect((await login('2026-12-01T00:30:00Z')).status).toBe(200);
+  // Opened ten minutes before midnight: well inside the 15 minutes without use, so only the last day can end it.
+  const open = await login('2026-12-01T07:50:00Z');
   expect(open.status).toBe(200);
   expect(await works(open.h, '2026-12-01T07:59:00Z')).toBe(true);
   expect((await login('2026-12-01T07:59:00Z')).status).toBe(200);
   expect(await works(open.h, '2026-12-01T08:00:00Z')).toBe(false);
   // What the helper sends, and the helper's own reminder zone, change nothing.
   await setZone('hal', 'Etc/GMT+12');
-  for (const headers of [{ 'X-Time-Zone': 'Etc/GMT+12', 'X-Local-Day': '2026-11-30' }, { 'X-Time-Zone': 'Pacific/Kiritimati' }, { 'X-Local-Day': '2026-11-30' }]) {
+  for (const headers of [{ 'X-Time-Zone': 'Etc/GMT+12', 'X-Local-Day': '2026-11-30' }, { 'X-Time-Zone': 'Pacific/Kiritimati' }, { 'X-Local-Day': '2026-11-30' }] as Record<string, string>[]) {
     expect((await login('2026-12-01T08:00:00Z', headers)).status, JSON.stringify(headers)).toBe(403);
   }
   // Tokyo (UTC+9): it ends at midnight there, earlier than UTC's.
@@ -987,6 +989,7 @@ it('a helper works through the end of their last day in the zone of the adult wh
   // An adult can still end it at once by moving the last day into the past, which signs the helper out.
   const live = await login('2026-11-30T12:00:00Z');
   expect(live.status).toBe(200);
+  expect((await admin.post('/api/auth/login', { username: 'owner', password: PASSWORD })).status).toBe(200); // ten days on, signed in again
   expect((await admin.put(`/api/household/signins/${made.json.id}`, { ends_on: '2026-11-29' })).status).toBe(200);
   expect(await works(live.h, '2026-11-30T12:00:01Z')).toBe(false);
   expect((await login('2026-11-30T12:00:02Z')).status).toBe(403);

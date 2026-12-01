@@ -135,7 +135,7 @@ it('carries the old recipe tags over: one top-level tag for each word, each owne
   await db.run('DROP TABLE item_safe_for');
   for (const column of ['ready', 'safe_for']) await db.run(`ALTER TABLE kinds DROP COLUMN ${column}`);
   await db.run('ALTER TABLE kind_fields DROP COLUMN shown_for');
-  for (const table of ['upkeep_jobs', 'money_goals']) await db.run(`ALTER TABLE ${table} DROP COLUMN made_on`);
+  await db.run('ALTER TABLE upkeep_jobs DROP COLUMN made_on'); // money_goals went with its whole table, above
   await db.run('DROP TABLE helper_shares');
   for (const column of ['kind', 'member_id', 'ends_on', 'made_by']) await db.run(`ALTER TABLE users DROP COLUMN ${column}`);
   await db.run('PRAGMA user_version = 38');

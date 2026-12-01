@@ -37,7 +37,9 @@ it('gets New Year, a leap day, and the other side of the year right', () => {
 it('uses daylight saving time as it was for the moment, not as it is now', () => {
   // Read in December (standard time) both times.
   expect(day('America/Los_Angeles', '2026-07-01T07:30:00+00:00')).toBe('2026-07-01'); // 00:30 PDT
-  expect(day('America/Los_Angeles', '2026-11-01T07:30:00+00:00')).toBe('2026-10-31'); // 23:30 PST
+  // The clocks go back on Nov 1, 2026, at 09:00 UTC. The same UTC time is after midnight the day before, and before it the day after.
+  expect(day('America/Los_Angeles', '2026-11-01T07:30:00+00:00')).toBe('2026-11-01'); // 00:30 PDT
+  expect(day('America/Los_Angeles', '2026-11-02T07:30:00+00:00')).toBe('2026-11-01'); // 23:30 PST
   // The same wall time in July and in November lands on different sides of midnight.
   expect(day('America/Los_Angeles', '2026-07-01T07:00:00+00:00')).toBe('2026-07-01');
   expect(day('America/Los_Angeles', '2026-12-01T07:00:00+00:00')).toBe('2026-11-30');

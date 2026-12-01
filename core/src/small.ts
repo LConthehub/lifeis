@@ -65,7 +65,7 @@ export function dayOfStamp(clock: Clock, saved: string | null | undefined): stri
   if (/^\d{4}-\d{2}-\d{2}$/.test(text)) return text;
   const m = /^(\d{4}-\d{2}-\d{2})[T ](\d{2}:\d{2}(?::\d{2}(?:\.\d+)?)?)\s*(Z|[+-]\d{2}:?\d{2})?$/.exec(text);
   if (!m) return text.slice(0, 10);
-  const at = new Date(`${m[1]}T${m[2].length === 5 ? `${m[2]}:00` : m[2]}${m[3] ? (m[3].length === 5 ? `${m[3].slice(0, 3)}:${m[3].slice(3)}` : m[3]) : 'Z'}`);
+  const at = new Date(`${m[1]}T${m[2]!.length === 5 ? `${m[2]}:00` : m[2]}${m[3] ? (m[3].length === 5 ? `${m[3].slice(0, 3)}:${m[3].slice(3)}` : m[3]) : 'Z'}`);
   if (Number.isNaN(at.getTime())) return text.slice(0, 10);
   try { return clock.dayOf ? clock.dayOf(at) : localDay(at); } catch { return text.slice(0, 10); }
 }
