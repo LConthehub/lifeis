@@ -7,6 +7,28 @@ import { Field, inputClass, buttonClass, quietButtonClass, errorMessage } from '
 // A scanner can report one can again and again while it is in view: the same number within this long is one can.
 const SAME_CAN_MS = 2000;
 
+const PLURAL = { clove: 'cloves', can: 'cans', tin: 'tins', jar: 'jars', pinch: 'pinches', dash: 'dashes', slice: 'slices', stick: 'sticks', sprig: 'sprigs', bunch: 'bunches', head: 'heads', package: 'packages', packet: 'packets', bag: 'bags', box: 'boxes', handful: 'handfuls', piece: 'pieces', stalk: 'stalks', leaf: 'leaves', cup: 'cups' };
+/** What one scan put in: "1 can", "15 oz", or "some" when no amount was known. */
+const howMuch = (added) => {
+  if (!added || added.quantity === null || added.quantity === undefined) return 'some';
+  const q = Number(added.quantity);
+  const n = String(Math.round(q * 100) / 100);
+  const unit = added.unit ? (q > 1.02 ? PLURAL[added.unit] ?? added.unit : added.unit) : '';
+  return unit ? `${n} ${unit}` : n;
+};
+/** The pantry's amount in words: an amount of zero is "none left". */
+const nowWords = (amount) => (/^0(\s|$)/.test(String(amount ?? '')) ? 'none left' : amount);
+/** The scans of one thing together, in the order each thing first came in. */
+const byItem = (lines) => {
+  const groups = new Map();
+  for (const line of lines) {
+    const id = line.name.toLowerCase();
+    if (!groups.has(id)) groups.set(id, []);
+    groups.get(id).push(line);
+  }
+  return [...groups.values()];
+};
+
 /**
  * Scan things as they come home, can after can. The camera stays on. A barcode Life Is knows goes in the pantry at
  * once, one of it, and a short line says what it is now. A barcode it does not know is set aside. "Done" closes the
@@ -14,7 +36,7 @@ const SAME_CAN_MS = 2000;
  * what a new barcode is happens only when the person has turned grocery look-ups on, exactly as on the grocery page,
  * and only at Done.
  */
-export default function ScanToPantry({ onChanged, onClose }) {
+export default function ScanToPantry({ onChanged, onClose, closeAsks = 0 }) {
   const [phase, setPhase] = useState('scanning');    // scanning, then done
   const [feed, setFeed] = useState([]);              // the lines under the camera, newest first
   const [added, setAdded] = useState([]);            // what went in: { key, name, now, added, state }
@@ -41,7 +63,7 @@ export default function ScanToPantry({ onChanged, onClose }) {
         return;
       }
       const { data } = await axios.post('/api/kitchen/pantry/scan', { code: seen.barcode });
-      setAdded((list) => [...list, { key: key(), name: data.item.name, now: data.item.amount, added: data.added, state: 'in' }]);
+      setAdded((list) => [...list, { key: key(), at: key(), name: data.item.name, now: data.item.amount, added: data.added, state: 'in' }]);
       say(`${data.item.name}, now ${data.item.amount}`);
       onChanged();
     } catch (err) {
@@ -58,7 +80,7 @@ export default function ScanToPantry({ onChanged, onClose }) {
     setAdded((list) => list.map((l) => (l.key === line.key ? { ...l, state: 'undoing', problem: '' } : l)));
     try {
       const { data } = await axios.post('/api/kitchen/pantry/scan/undo', line.added);
-      setAdded((list) => list.map((l) => (l.key === line.key ? { ...l, state: data.undone ? 'out' : 'in', now: data.item ? data.item.amount : l.now, problem: data.undone ? '' : "Couldn't take it back. Change the amount on the Pantry page." } : l)));
+      setAdded((list) => list.map((l) => (l.key === line.key ? { ...l, state: data.undone ? 'out' : 'in', at: key(), now: data.item ? data.item.amount : l.now, problem: data.undone ? '' : "Couldn't take it back. Change the amount on the Pantry page." } : l)));
       onChanged();
     } catch (err) {
       setAdded((list) => list.map((l) => (l.key === line.key ? { ...l, state: 'in', problem: errorMessage(err, "Couldn't take it back. Try again.") } : l)));
@@ -68,9 +90,29 @@ export default function ScanToPantry({ onChanged, onClose }) {
   const named = (code, line) => {
     asideNow.current.delete(code);
     setAside((list) => list.filter((c) => c !== code));
-    if (line) { setAdded((list) => [...list, { key: key(), ...line, state: 'in' }]); onChanged(); }
+    if (line) { setAdded((list) => [...list, { key: key(), at: key(), ...line, state: 'in' }]); onChanged(); }
   };
   const scanMore = () => { setFeed([]); setPhase('scanning'); };
+
+  // The sheet's own X asks to close. New barcodes still waiting are not dropped without asking.
+  const [leaving, setLeaving] = useState(false);
+  const waiting = useRef(0);
+  waiting.current = aside.length;
+  useEffect(() => { if (closeAsks > 0) { if (waiting.current > 0) setLeaving(true); else if (onClose) onClose(); } }, [closeAsks]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  if (leaving && aside.length > 0) {
+    return (
+      <div className="space-y-4" data-leave-question>
+        <p className="text-sm text-gray-800 dark:text-life-50">
+          {aside.length === 1 ? '1 new barcode is not named yet.' : `${aside.length} new barcodes are not named yet.`} Nothing was added for {aside.length === 1 ? 'it' : 'them'}.
+        </p>
+        <div className="flex flex-wrap items-center justify-end gap-2">
+          <button type="button" onClick={() => onClose && onClose()} className={`${quietButtonClass} min-h-[44px]`}>Close and leave them out</button>
+          <button type="button" onClick={() => { setLeaving(false); setPhase('done'); }} className={`${buttonClass} min-h-[44px]`}>Name them now</button>
+        </div>
+      </div>
+    );
+  }
 
   if (phase === 'scanning') {
     return (
@@ -98,19 +140,29 @@ export default function ScanToPantry({ onChanged, onClose }) {
         <section className="space-y-1" data-scanned-in>
           <h3 className="text-sm font-semibold text-life-800 dark:text-life-50">In the pantry</h3>
           <ul className="divide-y divide-life-50 dark:divide-life-700">
-            {added.map((line) => (
-              <li key={line.key} className="py-1">
-                <div className="flex items-center gap-2">
-                  <span className="flex-1 text-sm text-gray-800 dark:text-life-50">
-                    {line.state === 'out' ? `${line.name}, one taken back, now ${line.now}` : `${line.name}, now ${line.now}`}
-                  </span>
-                  {line.state !== 'out' && (
-                    <button type="button" disabled={line.state === 'undoing'} onClick={() => undo(line)} aria-label={`Undo ${line.name}`} className={`${quietButtonClass} min-h-[44px]`}>Undo</button>
-                  )}
-                </div>
-                {line.problem && <p className="text-sm text-red-600" role="alert">{line.problem}</p>}
-              </li>
-            ))}
+            {byItem(added).map((scans) => {
+              const latest = scans.reduce((a, b) => (b.at > a.at ? b : a));
+              return (
+                <li key={scans[0].key} className="py-1" data-scanned-item>
+                  <ul>
+                    {scans.map((line) => (
+                      <li key={line.key}>
+                        <div className="flex items-center gap-2">
+                          <span className="flex-1 text-sm text-gray-800 dark:text-life-50">
+                            {line.state === 'out' ? `${line.name}, ${howMuch(line.added)}, taken back` : `${line.name}, ${howMuch(line.added)}`}
+                          </span>
+                          {line.state !== 'out' && (
+                            <button type="button" disabled={line.state === 'undoing'} onClick={() => undo(line)} aria-label={`Undo ${line.name}`} className={`${quietButtonClass} min-h-[44px]`}>Undo</button>
+                          )}
+                        </div>
+                        {line.problem && <p className="text-sm text-red-600" role="alert">{line.problem}</p>}
+                      </li>
+                    ))}
+                  </ul>
+                  <p className="text-xs text-gray-600 dark:text-life-200" data-pantry-now>In the pantry now: {nowWords(latest.now)}</p>
+                </li>
+              );
+            })}
           </ul>
         </section>
       )}

@@ -10,7 +10,7 @@
  */
 import type { IncomingMessage } from 'node:http';
 import {
-  callTool, CONNECTOR_ADDS, CONNECTOR_NEVER, CONNECTOR_SECTIONS, CONNECTOR_SERVICE, connectionTools, connector, householdOn, isLocalAddress, Problem, UNUSED_DAYS,
+  callTool, CONNECTOR_ADDS, CONNECTOR_ADDS_MORE,CONNECTOR_NEVER, CONNECTOR_SECTIONS, CONNECTOR_SERVICE, connectionTools, connector, householdOn, isLocalAddress, Problem, UNUSED_DAYS,
   type Db, type Live,
 } from '../../core/src/index.ts';
 import type { Clock } from './auth.ts';
@@ -102,7 +102,7 @@ export function connectorRoutes(db: Db, tools: { clock: Clock; demo: boolean }):
       checkResource(c, q.resource);
       return { json: {
         app_name: client.name, goes_to: new URL(q.redirect_uri!).host, suggested_name: client.name,
-        sections: CONNECTOR_SECTIONS, never: CONNECTOR_NEVER, adds: CONNECTOR_ADDS, service: CONNECTOR_SERVICE, unused_days: UNUSED_DAYS,
+        sections: CONNECTOR_SECTIONS, never: CONNECTOR_NEVER, adds: CONNECTOR_ADDS, adds_more: CONNECTOR_ADDS_MORE, service: CONNECTOR_SERVICE, unused_days: UNUSED_DAYS,
       } };
     }],
     ['POST', /^\/api\/connector\/allow$/, async (c) => {

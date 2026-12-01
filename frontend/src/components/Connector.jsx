@@ -2,7 +2,7 @@ import { useCallback, useEffect, useState } from 'react';
 import axios from 'axios';
 import { CopyLine } from './Copy';
 import { OnOffBox } from './OnOff';
-import { Field, inputClass, buttonClass, quietButtonClass, errorMessage } from './ui';
+import { Field, inputClass, buttonClass, quietButtonClass, errorMessage, HowThisWorks } from './ui';
 
 // Settings → Connections, behind More: letting an AI app read (and, if allowed, add to) this Life Is.
 // Off for the household until the person in charge turns it on. Nothing here shows anywhere else.
@@ -122,6 +122,7 @@ export function ConnectorService() {
                               <input type="checkbox" checked={editing.may_add} onChange={(e) => setEditing({ ...editing, may_add: e.target.checked })} className="mt-0.5 h-5 w-5 flex-none" />
                               <span>It may add things <span className="block text-xs text-gray-500 dark:text-life-300">{c.adds}</span></span>
                             </label>
+                            <HowThisWorks>{(c.adds_more ?? []).map((line) => <p key={line}>{line}</p>)}</HowThisWorks>
                             <label className="flex min-h-[44px] items-start gap-3 text-sm text-gray-800 dark:text-life-50">
                               <input type="checkbox" checked={editing.may_change_pantry} onChange={(e) => setEditing({ ...editing, may_change_pantry: e.target.checked })} className="mt-0.5 h-5 w-5 flex-none" />
                               <span>It may change pantry amounts <span className="block text-xs text-gray-500 dark:text-life-300">It can set how much of something is in your pantry, or mark it used up. It never deletes.</span></span>

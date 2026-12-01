@@ -59,7 +59,12 @@ const SECTION_IDS = CONNECTOR_SECTIONS.map((s) => s.id) as readonly SectionId[];
 const titleOf = (id: SectionId) => CONNECTOR_SECTIONS.find((s) => s.id === id)!.title;
 
 export const CONNECTOR_NEVER = 'Never included, whatever you check: guns and ammunition, measures, checkups, daily check-ins, the incident log, gift ideas and spending made for gifts, passwords and keys, the house manual, mail, and notes on the calendar.';
-export const CONNECTOR_ADDS = 'With "It may add things" checked, it can add only a grocery line, a calendar event, a reminder, a title on one of your own lists, or more of something in your pantry. It changes nothing unless you also check "It may change pantry amounts", and then only a pantry amount. It never deletes anything. You can undo the grocery lines, events, reminders and titles it added.';
+export const CONNECTOR_ADDS = 'It can add a grocery line, an event, a reminder, a list title, or more of something in your pantry. It never deletes.';
+/** The rest of what "It may add things" means, kept behind "How this works". */
+export const CONNECTOR_ADDS_MORE = [
+  'It changes nothing unless you also check "It may change pantry amounts", and then only a pantry amount.',
+  'You can undo the grocery lines, events, reminders and titles it added.',
+];
 
 /** A connection that has not been used for this many days ends by itself. */
 export const UNUSED_DAYS = 90;
@@ -80,7 +85,7 @@ export type ConnectionInfo = {
 };
 export type LogLine = { id: number; at: string; connection: string; kind: 'read' | 'add' | 'change'; what: string; can_undo: boolean; undone: boolean };
 export type ConnectorStatus = {
-  household_on: boolean; service: typeof CONNECTOR_SERVICE; sections: typeof CONNECTOR_SECTIONS; never: string; adds: string; unused_days: number;
+  household_on: boolean; service: typeof CONNECTOR_SERVICE; sections: typeof CONNECTOR_SECTIONS; never: string; adds: string; adds_more: string[]; unused_days: number;
   connections: ConnectionInfo[]; log: LogLine[];
 };
 export type Live = { id: number; owner: number; name: string; sections: SectionId[]; may_add: boolean; may_change_pantry?: boolean };
@@ -539,7 +544,7 @@ export function connector(db: Db, owner: number, clock: Clock = () => new Date()
         `SELECT l.id, l.at, c.name AS connection, l.kind, l.what, l.added_ids, l.undone_at FROM ai_log l JOIN ai_connections c ON c.id = l.connection_id
          WHERE l.owner_id = ? AND l.at >= ? ORDER BY l.id DESC LIMIT ?`, [owner, cutoff(clock), LOG_SHOWN]);
       return {
-        household_on: await householdOn(db), service: CONNECTOR_SERVICE, sections: CONNECTOR_SECTIONS, never: CONNECTOR_NEVER, adds: CONNECTOR_ADDS, unused_days: UNUSED_DAYS,
+        household_on: await householdOn(db), service: CONNECTOR_SERVICE, sections: CONNECTOR_SECTIONS, never: CONNECTOR_NEVER, adds: CONNECTOR_ADDS, adds_more: CONNECTOR_ADDS_MORE, unused_days: UNUSED_DAYS,
         connections: live.map(info),
         log: log.map((l): LogLine => ({
           id: l.id, at: l.at, connection: l.connection, kind: l.kind === 'add' ? 'add' : l.kind === 'change' ? 'change' : 'read', what: l.what,

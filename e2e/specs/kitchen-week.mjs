@@ -105,7 +105,7 @@ say('Done asks what the new barcode is', /This barcode is new|New barcode 400638
 await dialog.getByLabel('What to call it *').fill('coffee');
 await dialog.getByLabel('The size on the package').fill('12 oz');
 await dialog.getByRole('button', { name: 'Add to the pantry' }).click(); await wait(900);
-say('it is named and added: ' + flat(await dialog.innerText()).match(/coffee, now[^\n]*/)?.[0], /coffee, now 12 oz/.test(await dialog.innerText()));
+say('it is named and added: ' + flat(await dialog.innerText()).match(/coffee, 12 oz/)?.[0], /coffee, 12 oz/.test(await dialog.innerText()) && /In the pantry now: 12 oz/.test(await dialog.innerText()));
 await dialog.getByRole('button', { name: 'Scan more' }).click(); await wait(500);
 await dialog.getByLabel('Or type the number under the bars').fill('4006381333931');
 await dialog.getByRole('button', { name: 'Find' }).click(); await wait(900);
