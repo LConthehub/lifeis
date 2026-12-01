@@ -32,7 +32,7 @@ jobs:
     runs-on: ubuntu-latest
     environment:
       name: github-pages
-      url: ${{ steps.deployment.outputs.page_url }}
+      url: ${{ steps.deployment.outputs.page_url || steps.again.outputs.page_url }}
     steps:
       - uses: actions/checkout@v4
 
@@ -68,5 +68,20 @@ jobs:
         with:
           path: _site
 
+      # Publishing right after the upload sometimes can't find what was just uploaded (it failed twice on Nov 30, 2026, with
+      # "No artifacts named github-pages were found"). So it waits first, and tries once more after a longer wait. If the
+      # second try fails too, the run fails.
+      - name: Wait for the upload to be ready
+        run: sleep 30
+
       - id: deployment
+        continue-on-error: true
+        uses: actions/deploy-pages@v4
+
+      - name: Wait before trying again
+        if: steps.deployment.outcome == 'failure'
+        run: sleep 90
+
+      - id: again
+        if: steps.deployment.outcome == 'failure'
         uses: actions/deploy-pages@v4
