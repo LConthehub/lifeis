@@ -8,7 +8,7 @@ export default function LeaveServer({ children, className, ...rest }) {
   const go = async () => {
     setBusy(true); setSaid('');
     const ok = await chooseAgain();
-    if (ok === false) { setSaid('Couldn’t leave that Life Is just now. Nothing was changed. Try again.'); setBusy(false); }
+    if (ok === false) { setSaid('Couldn’t leave that Life Is just now. Try again.'); setBusy(false); }
   };
   return (
     <>

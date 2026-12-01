@@ -53,7 +53,7 @@ await leave.click(); await wait(10_000); // up to 8 seconds for the old Life Is,
 const kept = await keys();
 const failed = await page.locator('[data-leave-failed]').isVisible().catch(() => false);
 if (failed) {
-  check('when the pass cannot be forgotten it says so, and stays where it is', /Nothing was changed\. Try again\./.test(await body()) && !(await welcome()));
+  check('when the pass cannot be forgotten it says so, and stays where it is', /leave that Life Is just now\. Try again\./.test(await body()) && !(await welcome()));
   check('and the flags are kept', kept.includes('lifeis.signout'), kept.join(','));
   await page.evaluate(() => { window.__noForget = false; });
   await page.getByRole('button', { name: 'Use a different one' }).click(); await wait(10_000);
