@@ -53,7 +53,7 @@ are written once and reviewed before anything goes live.
     • The kitchen (recipes, the week, groceries, pantry, prices) and backups are free, for good.
     • Everything else is free to try for 14 days.
     • Unlock Life Is is one payment of $14.99, through Google Play, for that phone. No subscription, no per-category charges, no limits on how much you keep.
-    • $5 more, once, adds the Windows version.
+    • A Windows version is coming later, for $5 more, once.
     • If you don't unlock, nothing you entered is hidden or deleted. You can still read it and back it up.
 
     RUN YOUR OWN
