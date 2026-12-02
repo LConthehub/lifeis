@@ -9,8 +9,9 @@ What must stay:
   - Each "name:" at the start of a line (the part before the colon).
   - On a card line, the " | " between the parts (a space, a bar, a space), and the order of the parts.
   - Lines that start with two spaces and "- " belong to the card above them.
-  - "tester button:" under "## hero" is the one line you may take out. With it, the testers button is the main one at the top
-    and the demo button sits beside it. Without it, the top goes back to "Try the demo" and "See what it does".
+  - "tester button:" under "## hero" is the one line you may take out. With it, the testers button is the main one at the top,
+    the demo button sits beside it, and the testers part comes first on the page. Without it, the top goes back to
+    "Try the demo" and "See what it does", and the testers part moves back near the end.
   - TESTER_GROUP_URL and PLAY_OPTIN_URL stay as they are until you have the real links. Then replace each with the
     full address (it must start with https://). Until then the page shows "link coming" words and no broken link.
 A long line can be split onto the next line. Links: [words](address). Bold: **words**.
@@ -37,13 +38,13 @@ quiet button: See what it does
 
 ## what
 heading: What it does
-intro: Five parts, and each finishes the sentence "Life is…". Start with one and add the rest when you want them. [The guides](docs/) go through each part.
+intro: Five parts. Start with one and add the rest when you want them. [The guides](docs/) go through each one.
 <!-- Cards: word that finishes "Life is" | text -->
 - on track | Everything with a date: your calendar, the week's meals, routines, projects, plans and what is due.
-- cooking | Food. Recipes kept as you wrote them, the week's meals, and a grocery list that knows your pantry.
-- in order | Home. Everything you own and where it is, plus the upkeep, bills and chores that come due.
-- budgeted | Money. A plan for the month, your bills and goals, and the whole year in one view.
-- entertaining | Media. Your books, films, music and games, who borrowed what, and what you watched or read.
+- cooking | Recipes kept as you wrote them, the week's meals, and a grocery list that knows your pantry.
+- in order | Everything you own and where it is, plus the upkeep, bills and chores that come due.
+- budgeted | A plan for the month, your bills and goals, and the whole year in one view.
+- entertaining | Your books, films, music and games, who borrowed what, and what you watched or read.
 
 ## search
 heading: One search, and reminders that reach you
@@ -74,8 +75,7 @@ intro: The kitchen is free for good. Everything else is free for 14 days, then $
   - $5 more, once, adds the Windows version
   - After the trial, nothing is hidden or deleted
 - A Life Is you host | Free
-  - Run Life Is at home and open it from any browser
-  - Every part included
+  - Run it at home and open it from any browser, with every part included
   - Share it with the people you live with, each with their own sign-in
 
 ## android
@@ -97,7 +97,7 @@ button: Try the demo
 note: A made-up household that runs in your own browser. Nothing to install, and what you type stays on your device.
 
 ## closing
-text: Most people need no server. Start on your phone, and move to a server later with a backup file. The app is on its way to the app stores. [Read the guides](docs/) to see how it all works.
+text: Most people need no server. Start on your phone, and move to a server later with a backup file. [Read the guides](docs/) to see how it all works.
 
 ## footer
 guides: Guides
