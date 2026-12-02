@@ -1,22 +1,87 @@
 # Life Is
 
-Life is chaotic, disorganized and overwhelming sometimes. Life Is helps put it back on track: a planner for everyday
-life that runs on your own computer, with your records kept there, encrypted.
+<a href="https://lifeis.living"><img src="docs/readme-top.jpg" alt="Life Is. Your whole home, in one place that is yours." width="100%"></a>
 
-So far, in five sections: food (recipes, the week, groceries, the pantry, prices), home (the calendar, things and places,
-upkeep, routines, licenses, pets, a House Manual, tags, mail), money (a monthly budget, a year view, goals, income and
-bills), projects and plans (with holidays and activities), and media (books, films, music and games).
+Life is chaotic, disorganized and overwhelming sometimes. Life Is helps put it back on track: one private place for
+your meals, your things, your upkeep, your money and your plans. It runs on your own phone or your own computer, and
+your records stay there, encrypted.
 
 | The front page | Things and where they are | Upkeep | Pets |
 | --- | --- | --- | --- |
 | ![The front page](docs/site/img/demo-home.png) | ![Things](docs/site/img/demo-inventory.png) | ![Upkeep](docs/site/img/demo-upkeep.png) | ![Pets](docs/site/img/demo-pets.png) |
 
-**Try it now, with nothing to install:** [the demo](https://lifeis.living/demo/) runs in your own browser.
+## Start here
 
-**Android testers wanted.** The phone app is being tested before it goes on Google Play.
-[Two steps get you in](https://lifeis.living/#android-testers).
+Pick the line that fits you.
 
-## The kitchen
+- **Just looking?** [Try the demo](https://lifeis.living/demo/). It runs in your own browser with a made-up
+  household. Nothing to install.
+- **Have an Android phone?** [Help test the app](https://lifeis.living/#android-testers). Testing is open, and two
+  steps get you in.
+- **Want it on your own computer?** [Run it yourself](#run-it-yourself), in three steps.
+- **Want to see how a part works?** [Read the guides](https://lifeis.living/docs/).
+- **Stuck, or have an idea?** Ask on [r/lifeisliving](https://www.reddit.com/r/lifeisliving/).
+
+## What it does
+
+Five parts, and each finishes the sentence "Life is…". Start with one and add the rest when you want them.
+
+- **Life is on track.** Everything with a date: your calendar, the week's meals, routines, projects, plans and what
+  is due.
+- **Life is cooking.** Recipes kept as you wrote them, the week's meals, and a grocery list that knows your pantry.
+- **Life is in order.** Everything you own and where it is, plus the upkeep, bills and chores that come due.
+- **Life is budgeted.** A plan for the month, your bills and goals, and the whole year in one view.
+- **Life is entertaining.** Your books, films, music and games, who borrowed what, and what you watched or read.
+
+Each part is written up in full [further down](#every-part-in-detail) and in [the guides](https://lifeis.living/docs/).
+
+## Run it yourself
+
+Life Is runs at home inside Docker, a free program. Three steps:
+
+1. **Get Docker.** Install [Docker Desktop](https://www.docker.com/products/docker-desktop/) (Windows or Mac) or Docker
+   (Linux, a Synology or other home server), and open it once. Life Is runs on Intel and ARM computers.
+2. **Save one file.** Make a folder for Life Is, and save this in it as `docker-compose.yml`:
+
+   ```yaml
+   services:
+     lifeis:
+       image: ghcr.io/lconthehub/lifeis:latest
+       ports: ["127.0.0.1:8020:8008"]
+       volumes: [lifeis_data:/data, lifeis_keys:/keys]
+       restart: unless-stopped
+   volumes:
+     lifeis_data:
+     lifeis_keys:
+   ```
+
+3. **Start it.** In that folder, run:
+
+   ```bash
+   docker compose up -d
+   ```
+
+   Then open <http://localhost:8020> and make your account.
+
+**On your phone.** Life Is is only reachable from that computer. To use it from your phone, use
+[Tailscale](https://tailscale.com) and add it to your home screen.
+
+**Keep your records safe.** They are kept by Docker, encrypted, with the key kept apart from them. **Never run
+`docker compose down -v`**: the `-v` deletes them.
+
+**To update:** `docker compose pull && docker compose up -d`
+
+**Or build it from the source:**
+
+```bash
+git clone https://github.com/LConthehub/lifeis.git
+cd lifeis
+docker compose up -d --build
+```
+
+## Every part, in detail
+
+### The kitchen
 
 - **Recipes kept exactly as you wrote them.** Every ingredient line and every step is stored word for word, with
   your section headings ("For the sauce"). Nothing shortens, summarizes or rewrites a recipe. When you paste or
@@ -58,14 +123,14 @@ bills), projects and plans (with holidays and activities), and media (books, fil
 - **Your recipes, yours to take.** Bring them in by pasting text or recipe JSON (from the Nextcloud Cookbook app or
   a recipe website). Take them all out as Nextcloud Cookbook folders, ready to drop into your Nextcloud.
 
-## The front page
+### The front page
 
 What today holds and what wants attention, gathered from every section you use: the next three days, today's
 meals and any pan you're short of, what's running low or about to go off, the projects in hand, what's lent out.
 Also the birthdays and anniversaries coming up, and the week in numbers. Each card leads to its page, and you
 choose which cards show.
 
-## Outside services, only if you turn them on
+### Outside services, only if you turn them on
 
 Life Is works without reaching outside your computer. The few things that do are listed in one place in Settings,
 each off until you turn it on, each saying exactly what it sends:
@@ -89,13 +154,13 @@ each off until you turn it on, each saying exactly what it sends:
   email, an AI assistant, and bank reading. Settings → Connections lists every one, and `docs/privacy.md` has the
   full table.
 
-## It asks what you need
+### It asks what you need
 
 The first time you sign in, Life Is asks what life needs looking after: cooking, what you own, projects, sewing,
 the garden. It shows the parts that fit and adds ready-made kinds of things to start from. Change the answer any
 time in Settings; unchecking something only puts it out of sight.
 
-## The things you keep
+### The things you keep
 
 - **Your own kinds of things.** Fabric, yarn, tools, seeds, board games: a kind is whatever you say it is, with
   the fields you care about (a fabric's width, a seed packet's sow-by date). Start from a ready-made set (sewing,
@@ -108,7 +173,7 @@ time in Settings; unchecking something only puts it out of sight.
   Life Is sees anything, and the stickers stay good if its address changes.
 - **How much is free.** What you have, less what your projects have set aside.
 
-## Projects
+### Projects
 
 - **Anything made or done over more than a day**: a dress, a sweater, a bookshelf, the spring planting.
 - **A list of what it uses**, drawn from your things. An amount ("3 yd of the blue linen") is set aside, so two
@@ -116,7 +181,7 @@ time in Settings; unchecking something only puts it out of sight.
   out of what you keep.
 - **The days you worked on it**, how long, and what you watched or listened to.
 
-## Plans, and the memories they become
+### Plans, and the memories they become
 
 - **Anything with a day and things that belong to it**: a vacation with its menu, dishes and films, or one afternoon's
   sewing. Make it ahead, or write it down afterward.
@@ -133,7 +198,7 @@ time in Settings; unchecking something only puts it out of sight.
   run out (each only once you have one). A plan with recipes says roughly what its food will cost, going by the last
   price of each ingredient. The grocery list, laid out by store, can show just the store you're in.
 
-## The calendar
+### The calendar
 
 - **One place to see what's on each day.** Your own dates (a day or several, with a time if it has one), with
   the week's meals, the time on projects and the days they're wanted by, what's about to go off in the pantry,
@@ -149,7 +214,7 @@ time in Settings; unchecking something only puts it out of sight.
   What each thing is called, where it is and its notes are dropped as it's read and never stored. The link is kept
   locked, read about once an hour, and a followed calendar is never passed on through your own phone link.
 
-## Films, shows, music, books and games
+### Films, shows, music, books and games
 
 - **A title, and your copies of it.** Alien on VHS and on Blu-ray is one film with two copies, each in its own
   place, each lent out or at home. A format is any word you like: Betamax, 8-track, vinyl, paperback.
@@ -162,46 +227,6 @@ time in Settings; unchecking something only puts it out of sight.
   A film you also own on disc is one title with both copies. Life Is only reads from the server.
 - **What you've watched, read and heard**, by day. Add a film to the time on a project and "watched Alien while
   sewing" shows from the project, from the film, and on the calendar.
-
-## Run it yourself
-
-Try it first, no install: [the demo](https://lifeis.living/demo/) (it runs in your own browser, and Start over puts the sample back).
-
-You need [Docker Desktop](https://www.docker.com/products/docker-desktop/) (Windows or Mac) or Docker (Linux,
-a Synology or other home server). The image runs on Intel and ARM computers. Save this as `docker-compose.yml`
-in a folder of its own:
-
-```yaml
-services:
-  lifeis:
-    image: ghcr.io/lconthehub/lifeis:latest
-    ports: ["127.0.0.1:8020:8008"]
-    volumes: [lifeis_data:/data, lifeis_keys:/keys]
-    restart: unless-stopped
-volumes:
-  lifeis_data:
-  lifeis_keys:
-```
-
-Then, in that folder:
-
-```bash
-docker compose up -d
-```
-
-Open <http://localhost:8020> and make your account. It's only reachable from this computer; to use it from your
-phone, use [Tailscale](https://tailscale.com) and add it to your home screen.
-
-Your records are kept by Docker, encrypted, with the key kept apart from them. **Never run
-`docker compose down -v`**: the `-v` deletes them. To update: `docker compose pull && docker compose up -d`.
-
-Or build it from the source instead:
-
-```bash
-git clone https://github.com/LConthehub/lifeis.git
-cd lifeis
-docker compose up -d --build
-```
 
 ## Questions and ideas
 
