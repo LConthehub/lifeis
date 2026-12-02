@@ -1,0 +1,35 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>The picture at the top of the README</title>
+<!--
+  The top of README.md, in the website's own colors, letters and stripes, with the Life Is mark.
+  It is a picture because GitHub shows a README in GitHub's own colors and letters and will not take others.
+  To make it again after a change (the mark, the words), open this file in Chrome at 1280 by 360 and save a
+  picture of it as docs/readme-top.png:
+    chrome --headless --force-device-scale-factor=2 --window-size=1280,360 --screenshot=docs/readme-top.png docs/readme-top.html
+-->
+<style>
+  @font-face { font-family: "Fraunces Variable"; font-style: normal; font-weight: 100 900; src: url(site/fraunces-soft.woff2) format("woff2-variations"); }
+  @font-face { font-family: "Nunito Variable"; font-style: normal; font-weight: 200 1000; src: url(site/nunito.woff2) format("woff2-variations"); }
+  html, body { margin: 0; }
+  .top { position: relative; width: 1280px; height: 360px; box-sizing: border-box; padding: 40px 64px; color: #fff;
+    background: linear-gradient(100deg, #4a2f1a 0%, #5f361b 55%, #933f1d 100%);
+    font: 600 23px/1.55 "Nunito Variable", system-ui, -apple-system, "Segoe UI", sans-serif; }
+  .name { display: flex; align-items: center; gap: 14px; font: 600 30px/1 "Fraunces Variable", Georgia, Cambria, serif; font-variation-settings: "SOFT" 100; }
+  .name img { width: 52px; height: 52px; border-radius: 12px; }
+  h1 { font: 700 56px/1.15 "Fraunces Variable", Georgia, Cambria, serif; font-variation-settings: "SOFT" 100; margin: 30px 0 14px; max-width: 22ch; }
+  p { margin: 0; opacity: .95; max-width: 52ch; }
+  .bands { position: absolute; left: 0; right: 0; bottom: 0; height: 12px; background: linear-gradient(180deg, #60304f 0 20%, #3a742f 20% 40%, #f2ce47 40% 60%, #e7602c 60% 80%, #f5e8cd 80% 100%); }
+</style>
+</head>
+<body>
+<div class="top">
+  <div class="name"><img src="site/icon.png" alt=""> Life Is</div>
+  <h1>Your whole home, in one place that is yours.</h1>
+  <p>Meals, things, upkeep, pets, records and plans, kept together on your own device.</p>
+  <div class="bands"></div>
+</div>
+</body>
+</html>

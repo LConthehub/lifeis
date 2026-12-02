@@ -1,5 +1,7 @@
 # Life Is
 
+<a href="https://lifeis.living"><img src="docs/readme-top.png" alt="Life Is. Your whole home, in one place that is yours." width="100%"></a>
+
 Life is chaotic, disorganized and overwhelming sometimes. Life Is helps put it back on track: one private place for
 your meals, your things, your upkeep, your money and your plans. It runs on your own phone or your own computer, and
 your records stay there, encrypted.
@@ -22,14 +24,14 @@ Pick the line that fits you.
 
 ## What it does
 
-Five parts. Start with one and add the rest when you want them.
+Five parts, and each finishes the sentence "Life is…". Start with one and add the rest when you want them.
 
-- **Food.** Recipes kept as you wrote them, the week's meals, a grocery list that knows your pantry, and what things
-  cost.
-- **Home.** Everything you own and where it is, upkeep that comes due, routines, licenses, pets and a House Manual.
-- **Money.** A monthly budget, income and bills, goals and the year in one view.
-- **Projects and plans.** What each one uses and the time on it, with holidays and trips that come back each year.
-- **Media.** Books, films, music and games on any format, and who has borrowed what.
+- **Life is on track.** Everything with a date: your calendar, the week's meals, routines, projects, plans and what
+  is due.
+- **Life is cooking.** Recipes kept as you wrote them, the week's meals, and a grocery list that knows your pantry.
+- **Life is in order.** Everything you own and where it is, plus the upkeep, bills and chores that come due.
+- **Life is budgeted.** A plan for the month, your bills and goals, and the whole year in one view.
+- **Life is entertaining.** Your books, films, music and games, who borrowed what, and what you watched or read.
 
 Each part is written up in full [further down](#every-part-in-detail) and in [the guides](https://lifeis.living/docs/).
 
