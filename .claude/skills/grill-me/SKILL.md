@@ -31,7 +31,7 @@ Cover what applies:
 - What it is called, in the app's own words.
 - What it stores, and what happens to things already saved.
 - Whether anything leaves the device. If so: off by default, and the screen says exactly what is sent and to whom.
-- How it fits the hard rules in CLAUDE.md: no drawn or generated art, privacy, Sworkr details stay out, money in
+- How it fits the hard rules in CLAUDE.md: no drawn or generated art, privacy, other projects' details stay out, money in
   cents.
 - Edge cases: empty, a lot of it, two people at once, offline, the phone app.
 - What "done" looks like, so it can be checked.

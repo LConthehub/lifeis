@@ -4,8 +4,11 @@
 
 Please do not open a public issue for a security problem.
 
-Report it privately: go to the repository on GitHub, open the **Security** tab, and choose **Report a vulnerability**.
-This opens a private security advisory that only the project owner can see.
+Report it privately, either way:
+
+- Email hello@lifeis.living.
+- Or, on GitHub, open the repository's **Security** tab and choose **Report a vulnerability**, if that button is
+  shown. It opens a private report that only the project owner can see.
 
 Include:
 

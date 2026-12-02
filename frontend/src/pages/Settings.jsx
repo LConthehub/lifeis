@@ -29,7 +29,7 @@ const IDLE_TEXT = { 5: '5 minutes', 15: '15 minutes', 30: '30 minutes', 60: '1 h
 
 // ==================== LAYOUT ====================
 
-// Settings are split into groups, one shown at a time, the way Sworkr's are. Each section has an id, so a link
+// Settings are split into groups, one shown at a time. Each section has an id, so a link
 // like /settings#unlock (or /settings/data#unlock) opens the right group and scrolls to it. `words` are extra
 // search terms for the filter box. `when` leaves a section out where it doesn't apply (the app, a server).
 const server = () => !onDevice();
@@ -55,7 +55,7 @@ const GROUPS = [
     sections: [
       { id: 'calendar-link', title: 'Your phone’s calendar', words: 'apple google ical ics subscribe link feed outlook', when: server, render: () => <CalendarLink /> },
       { id: 'busy-link', title: 'A link to your busy times', words: 'busy free share link planning schedule availability times', when: server, render: () => <BusyLink /> },
-      { id: 'other-calendars', title: 'Other calendars', words: 'follow ical ics sworkr busy google apple work', render: () => <Plain><OtherCalendarsService /></Plain> },
+      { id: 'other-calendars', title: 'Other calendars', words: 'follow ical ics busy google apple work', render: () => <Plain><OtherCalendarsService /></Plain> },
     ],
   },
   {

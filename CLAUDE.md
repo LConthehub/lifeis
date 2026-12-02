@@ -23,7 +23,7 @@ The owner's list of ideas is a Claude Doc (see "The ideas list" below).
   files (`frontend/src/art.js` lists them; originals live in `private/my-art/`, never modified). Flat color and layout
   are fine.
 - **Privacy:** no personal names, addresses, emails or the owner's personal domain in code, commits, the website or
-  the demo. Sworkr's details never enter Life Is (only times cross, busy-only).
+  the demo. Details from the owner's other projects never enter Life Is (only busy times cross).
 - **Money in cents**, integers only.
 - **Words:** plain American English (store, check a box, catalog, color, buggy for the shopping cart). Short
   sentences, no jargon, no marketing words, no em dashes, no emoji beyond what pages already use.
