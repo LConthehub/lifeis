@@ -103,6 +103,7 @@ const SUITE = [
   { specs: ['photo-library'], account: TRIAL, docker: true },
   { specs: ['kitchen-week'], account: TRIAL },
   { specs: ['grocery-line-scan'], account: TRIAL },
+  { specs: ['pantry-scan-row'], account: TRIAL },
   { specs: ['prep'], account: TRIAL },
   { specs: ['routines'], account: TRIAL },
   { specs: ['pet-routines'], account: TRIAL },

@@ -16,6 +16,7 @@ export default function Pantry() {
   const [editing, setEditing] = useState(null);
   const [q, setQ] = useState('');
   const [scanning, setScanning] = useState(false);
+  const [closeAsks, setCloseAsks] = useState(0);   // the scan sheet's X was pressed; the sheet decides whether to ask first
   // A kid can look at the pantry and not change it, so nothing here asks them to.
   const adult = useSignInKind() === 'adult';
   const load = useCallback(() => { axios.get('/api/kitchen/pantry').then(({ data: d }) => setData(d)).catch(() => setData(false)); }, []);
@@ -80,8 +81,8 @@ export default function Pantry() {
         </div>
       )}
       {scanning && (
-        <Modal title="Scan to add to the pantry" onClose={() => { setScanning(false); load(); }}>
-          <ScanToPantry onChanged={load} />
+        <Modal title="Scan to add to the pantry" onClose={() => setCloseAsks((n) => n + 1)}>
+          <ScanToPantry onChanged={load} closeAsks={closeAsks} onClose={() => { setScanning(false); setCloseAsks(0); load(); }} />
         </Modal>
       )}
       {editing && (

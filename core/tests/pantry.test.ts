@@ -114,6 +114,33 @@ it('a barcode not seen before is named once, with an ingredient of yours or a ne
   await expect(k.scanForPantry('x')).rejects.toEqual(problem(400));
 });
 
+it('taking back a scan takes off just what that scan put in, and keeps the pantry item', async () => {
+  const first = await k.addScanned({ code: '4006381333931', name: 'beans', size: '15 oz' });
+  expect(first.added).toEqual({ ingredient_id: first.item.ingredient_id, quantity: 15, unit: 'oz', was_new: true });
+  const second = await k.addScanned({ code: '4006381333931' });
+  expect(second).toMatchObject({ item: { quantity: 30 }, added: { quantity: 15, was_new: false } });
+  // Taking back the older scan leaves the newer one's amount.
+  expect(await k.takeBackScanned(first.added)).toMatchObject({ undone: true, item: { quantity: 15, unit: 'oz' } });
+  expect(await k.takeBackScanned(second.added)).toMatchObject({ undone: true, item: { name: 'beans', quantity: 0 } });
+  expect((await k.listPantry()).items.map((p) => p.name)).toEqual(['beans']);   // still there, none left
+  await expect(k.takeBackScanned({ ...first.added, quantity: 0 })).rejects.toEqual(problem(400));
+});
+
+it('taking back a scan that added "some" empties the item only if that scan made it, and says when it cannot', async () => {
+  const made = await k.addScanned({ code: '4006381333948', name: 'salt', quantity: null });
+  expect(made.added).toMatchObject({ quantity: null, was_new: true });
+  expect(await k.takeBackScanned(made.added)).toMatchObject({ undone: true, item: { name: 'salt', quantity: 0 } });
+  await k.savePantry({ name: 'pepper', quantity: null });
+  const more = await k.addScanned({ code: '4006381333955', name: 'pepper', quantity: null });
+  expect(more.added.was_new).toBe(false);
+  expect(await k.takeBackScanned(more.added)).toMatchObject({ undone: false, item: { name: 'pepper', quantity: null } });
+  // The pantry now counts in a unit that does not compare: nothing is changed.
+  const flour = await k.addScanned({ code: '4006381333962', name: 'flour', quantity: 2, unit: 'lb' });
+  await k.savePantry({ name: 'flour', quantity: 3, unit: 'cup' });
+  expect(await k.takeBackScanned(flour.added)).toMatchObject({ undone: false, item: { quantity: 3, unit: 'cup' } });
+  expect(await k.takeBackScanned({ ingredient_id: 99999, quantity: 1, unit: null, was_new: false })).toEqual({ item: null, undone: false });
+});
+
 it('scanning into the pantry asks nobody outside, and a look-up that is off never reaches out', async () => {
   const fetcher = vi.fn() as unknown as Fetcher & ReturnType<typeof vi.fn>;
   await k.scanForPantry('4006381333931');

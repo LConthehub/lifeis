@@ -306,6 +306,11 @@ it('the week copies, keeps templates, suggests recipes for what is going off, an
   expect((await admin.get('/api/kitchen/pantry/scan?code=5012345678900')).json.ingredient).toMatchObject({ name: 'coffee', size: '12 oz' });
   expect((await admin.post('/api/kitchen/pantry/scan', { code: '5012345678900', quantity: 4, unit: 'oz' })).json).toMatchObject({ learned: false, item: { amount: '16 oz' } });
   expect((await admin.get('/api/kitchen/pantry/scan?code=x')).status).toBe(400);
+  // Taking a scan back takes off what it put in and keeps the item.
+  const four = (await admin.post('/api/kitchen/pantry/scan', { code: '5012345678900', quantity: 4, unit: 'oz' })).json;
+  expect(four.added).toMatchObject({ quantity: 4, unit: 'oz', was_new: false });
+  expect((await admin.post('/api/kitchen/pantry/scan/undo', four.added)).json).toMatchObject({ undone: true, item: { name: 'coffee', amount: '16 oz' } });
+  expect((await admin.post('/api/kitchen/pantry/scan/undo', { quantity: 4 })).status).toBe(422);
 
   // A shop's aisle order.
   await admin.post('/api/shopping/stores', { name: 'Aldi' });

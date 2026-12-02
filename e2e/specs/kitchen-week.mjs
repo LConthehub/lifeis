@@ -94,27 +94,27 @@ const flourLine = (await send('GET', '/api/kitchen/grocery')).find((g) => g.labe
 await send('PUT', '/api/shopping/scan', { code: '5012345678900', grocery_id: flourLine.id, product: 'Brand flour', size: '2 lb' });
 await page.getByRole('button', { name: /Scan to add/ }).click(); await wait(1500);
 await dialog.getByLabel('Or type the number under the bars').fill('5012345678900');
-await dialog.getByRole('button', { name: 'Find' }).click(); await wait(700);
-let d = await dialog.innerText();
-say('typing a known barcode finds it, with its usual size ready: ' + flat(d).slice(0, 90), /flour/.test(d) && /2 lb/.test(d) && (await dialog.getByLabel('How much').inputValue()) === '2' && (await dialog.getByLabel('Unit').inputValue()) === 'lb');
-await dialog.getByRole('button', { name: 'Add to the pantry' }).click(); await wait(900);
-d = await dialog.innerText();
-say('it goes in the pantry and the scanner is ready for the next: ' + flat(d).slice(0, 80), /In the pantry so far/.test(d) && /flour: now 2 lb/.test(d) && (await dialog.getByLabel('Or type the number under the bars').count()) === 1);
+await dialog.getByRole('button', { name: 'Find' }).click(); await wait(900);
+let d =await dialog.innerText();
+say('typing a known barcode puts it in the pantry at once, with its usual size: ' + flat(d).slice(0, 90), /flour, now 2 lb/.test(d) && (await dialog.getByRole('button', { name: 'Add to the pantry' }).count()) === 0 && (await dialog.getByLabel('Or type the number under the bars').count()) === 1);
 await dialog.getByLabel('Or type the number under the bars').fill('4006381333931');
 await dialog.getByRole('button', { name: 'Find' }).click(); await wait(700);
-say('a barcode not seen before asks what it is, and asks nobody outside', /This barcode is new/.test(await dialog.innerText()) && outside.size === 0);
+say('a barcode not seen before is set aside, and asks nobody outside', /New barcode 4006381333931, name it at Done/.test(await dialog.innerText()) && outside.size === 0);
+await dialog.getByRole('button', { name: 'Done', exact: true }).click(); await wait(500);
+say('Done asks what the new barcode is', /This barcode is new|New barcode 4006381333931/.test(await dialog.innerText()));
 await dialog.getByLabel('What to call it *').fill('coffee');
 await dialog.getByLabel('The size on the package').fill('12 oz');
 await dialog.getByRole('button', { name: 'Add to the pantry' }).click(); await wait(900);
-say('it is named and added, and remembered: ' + flat(await dialog.innerText()).match(/coffee: now[^\n]*/)?.[0], /coffee: now 12 oz \(remembered this barcode\)/.test(await dialog.innerText()));
+say('it is named and added: ' + flat(await dialog.innerText()).match(/coffee, 12 oz/)?.[0], /coffee, 12 oz/.test(await dialog.innerText()) && /In the pantry now: 12 oz/.test(await dialog.innerText()));
+await dialog.getByRole('button', { name: 'Scan more' }).click(); await wait(500);
 await dialog.getByLabel('Or type the number under the bars').fill('4006381333931');
-await dialog.getByRole('button', { name: 'Find' }).click(); await wait(700);
-say('the next scan of it is known, and says what is already there', /coffee/.test(await dialog.innerText()) && /You have 12 oz in the pantry/.test(await dialog.innerText()));
+await dialog.getByRole('button', { name: 'Find' }).click(); await wait(900);
+say('the next scan of it is known, and adds one more', /coffee, now 24 oz/.test(await dialog.innerText()));
 await page.keyboard.press('Escape'); await wait(300);
 if (await dialog.isVisible().catch(() => false)) await dialog.getByRole('button', { name: /close/i }).click();
 await wait(600);
 t = await text();
-say('the pantry lists what was scanned in', /flour\s*2 lb/.test(t) && /coffee\s*12 oz/.test(t));
+say('the pantry lists what was scanned in', /flour\s*2 lb/.test(t) && /coffee\s*24 oz/.test(t));
 
 // ---------- aisle order per store ----------
 const ingredients = await send('GET', '/api/kitchen/ingredients');

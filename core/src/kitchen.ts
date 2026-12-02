@@ -47,7 +47,9 @@ export type UseItUp = {
   soon: { name: string; days_left: number }[];
   suggestions: { recipe_id: number; title: string; servings: number | null; uses: string[]; have_others: number; other_total: number }[];
 };
-export type PantryScan = { barcode: string; ingredient: { id: number; name: string; product: string | null; size: string } | null; in_pantry: PantryItem | null };
+/** What one scan put in the pantry, kept by the page so the scan can be taken back. */
+export type PantryAdded = { ingredient_id: number; quantity: number | null; unit: string | null; was_new: boolean };
+export type PantryScan ={ barcode: string; ingredient: { id: number; name: string; product: string | null; size: string } | null; in_pantry: PantryItem | null };
 const WEEK_TEMPLATES = 'week_templates';
 const MAX_TEMPLATES = 50;
 
@@ -701,7 +703,7 @@ export function kitchen(db: Db, owner: number, clock: Clock = () => new Date()) 
      * left out is the usual size of that product; null is "some".
      */
     async addScanned(body: { code: string; quantity?: number | null; unit?: string | null; ingredient_id?: number | null; name?: string | null; product?: string | null; size?: string | null }):
-      Promise<{ item: PantryItem; learned: boolean }> {
+      Promise<{ item: PantryItem; learned: boolean; added: PantryAdded }> {
       const barcode = barcodeKey(body.code);
       if (!/^[0-9A-Z]{4,40}$/.test(barcode)) throw new Problem(400, "That isn't a barcode");
       if (body.quantity != null && !(body.quantity > 0 && body.quantity < 1e7)) throw new Problem(400, 'The amount is more than 0');
@@ -728,8 +730,60 @@ export function kitchen(db: Db, owner: number, clock: Clock = () => new Date()) 
           : known?.usual_quantity != null ? { quantity: known.usual_quantity, unit: known.usual_unit } : packet;
         const quantity = body.quantity !== undefined ? body.quantity : (usual?.quantity ?? null);
         const unit = body.quantity != null ? (body.unit ?? null) : body.quantity === null ? null : (usual?.unit ?? null);
+        const wasThere = (await pantryRows(tx)).some((p) => p.ingredient_id === ingredient);
         await addToPantry(tx, ingredient, quantity, unit);
-        return { item: (await pantryRows(tx)).find((p) => p.ingredient_id === ingredient)!, learned: !known };
+        const item = (await pantryRows(tx)).find((p) => p.ingredient_id === ingredient)!;
+        return { item, learned: !known, added: { ingredient_id: ingredient, quantity, unit: units.canonical(unit), was_new: !wasThere } };
+      });
+    },
+
+    /**
+     * Take back what one scan put in: the same amount comes off, so scans made since stay. The pantry item is kept.
+     * With no amount to take (a scan that added "some") the item goes to none left only if that scan made it.
+     * `undone` is false when the pantry can't tell how to take that amount off (its unit changed since).
+     */
+    async takeBackScanned(body: PantryAdded): Promise<{ item: PantryItem | null; undone: boolean }> {
+      if (body.quantity != null && !(body.quantity > 0 && body.quantity < 1e7)) throw new Problem(400, 'The amount is more than 0');
+      return atomic(db, async (tx) => {
+        const row = await tx.get<PantryRow>(`SELECT * FROM pantry WHERE ${mine()} AND ingredient_id = ? ORDER BY owner_id = ? DESC, id LIMIT 1`, [body.ingredient_id, owner]);
+        if (!row) return { item: null, undone: false };
+        let undone: boolean;
+        if (body.quantity == null) {
+          undone = body.was_new && row.quantity === null;
+          if (undone) await tx.run('UPDATE pantry SET quantity = 0, updated_at = ? WHERE id = ?', [now(), row.id]);
+        } else {
+          undone = await takeFromPantry(tx, body.ingredient_id, body.quantity, body.unit);
+        }
+        return { item: (await pantryRows(tx)).find((p) => p.ingredient_id === body.ingredient_id) ?? null, undone };
+      });
+    },
+
+    /** For the AI connector: put more of something in the pantry (a new one is made). Sets no day and no place. */
+    async addPantryAmount(body: { name: string; quantity?: number | null; unit?: string | null }): Promise<{ item: PantryItem; was_new: boolean }> {
+      if (body.quantity != null && !(body.quantity > 0 && body.quantity < 1e7)) throw new Problem(400, 'The amount is more than 0');
+      return atomic(db, async (tx) => {
+        const ingredient = await ingredientId(tx, body.name);
+        if (!ingredient) throw new Problem(400, 'Say what it is');
+        const was_new = !(await pantryRows(tx)).some((p) => p.ingredient_id === ingredient);
+        await addToPantry(tx, ingredient, body.quantity ?? null, body.quantity != null ? body.unit ?? null : null);
+        return { item: (await pantryRows(tx)).find((p) => p.ingredient_id === ingredient)!, was_new };
+      });
+    },
+
+    /**
+     * For the AI connector: set how much of something already in the pantry there is. Only the amount changes (and
+     * its unit when one is given); 0 is "used up" and the item stays. Null when it is not in the pantry. Never deletes.
+     */
+    async setPantryAmount(body: { name: string; quantity: number; unit?: string | null }): Promise<PantryItem | null> {
+      if (!(body.quantity >= 0 && body.quantity < 1e7)) throw new Problem(400, 'The amount is 0 or more');
+      return atomic(db, async (tx) => {
+        const key = units.nameKey(body.name);
+        const found = key ? await tx.get<{ id: number }>(`SELECT id FROM ingredients WHERE ${mine()} AND key = ? ORDER BY owner_id = ? DESC, id LIMIT 1`, [key, owner]) : undefined;
+        const row = found ? await tx.get<PantryRow>(`SELECT * FROM pantry WHERE ${mine()} AND ingredient_id = ? ORDER BY owner_id = ? DESC, id LIMIT 1`, [found.id, owner]) : undefined;
+        if (!found || !row) return null;
+        const unit = body.quantity === 0 || body.unit == null ? row.unit : units.canonical(body.unit);
+        await tx.run('UPDATE pantry SET quantity = ?, unit = ?, updated_at = ? WHERE id = ?', [body.quantity, unit, now(), row.id]);
+        return (await pantryRows(tx)).find((p) => p.ingredient_id === found.id)!;
       });
     },
 

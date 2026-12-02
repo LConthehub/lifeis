@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { useLocation } from 'react-router-dom';
 import axios from 'axios';
-import { Field, inputClass, buttonClass, quietButtonClass, cardClass, errorMessage, Details, errorDetails } from '../components/ui';
+import { Field, inputClass, buttonClass, quietButtonClass, cardClass, errorMessage, Details, errorDetails, HowThisWorks } from '../components/ui';
 import { SectionTicks } from '../components/Connector';
 
 // The page an AI app sends a signed-in person to. They name the connection, tick what it may see, and answer.
@@ -55,6 +55,7 @@ export default function Connect() {
               <input type="checkbox" checked={mayAdd} onChange={(e) => setMayAdd(e.target.checked)} className="mt-0.5 h-5 w-5 flex-none" />
               <span>It may add things <span className="block text-xs text-gray-500 dark:text-life-300">{ask.adds}</span></span>
             </label>
+            <HowThisWorks>{(ask.adds_more ?? []).map((line) => <p key={line}>{line}</p>)}</HowThisWorks>
             <p className="text-sm text-gray-600 dark:text-life-100">{ask.never}</p>
             <p className="text-sm text-gray-600 dark:text-life-100">A connection ends by itself if you don't use it for {ask.unused_days} days. You can change or cut it off in Settings at any time.</p>
             {error && <div className="text-sm text-red-600" role="alert"><p>{error}</p><Details error={why} /></div>}

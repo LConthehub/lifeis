@@ -407,6 +407,14 @@ export function everydayRoutes(db: Db, options: Outside = {}): Route[] {
       }),
     })],
 
+    // Taking back what one scan put in: the same amount comes off, and the item stays.
+    ['POST', /^\/api\/kitchen\/pantry\/scan\/undo$/, async (c) => ({
+      json: await c.kitchen.takeBackScanned({
+        ingredient_id: read.maybeWhole(c.body, 'ingredient_id') ?? (() => { throw notUnderstood('ingredient_id'); })(),
+        quantity: read.maybeNumber(c.body, 'quantity'), unit: read.maybeText(c.body, 'unit'), was_new: read.yesNo(c.body, 'was_new', false),
+      }),
+    })],
+
     ['GET', /^\/api\/kitchen\/grocery$/, async (c) => ({ json: await c.kitchen.listGrocery() })],
     ['POST', /^\/api\/kitchen\/grocery$/, async (c) => ({
       status: 201,
