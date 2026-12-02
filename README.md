@@ -7,6 +7,15 @@ So far, in five sections: food (recipes, the week, groceries, the pantry, prices
 upkeep, routines, licenses, pets, a House Manual, tags, mail), money (a monthly budget, a year view, goals, income and
 bills), projects and plans (with holidays and activities), and media (books, films, music and games).
 
+| The front page | Things and where they are | Upkeep | Pets |
+| --- | --- | --- | --- |
+| ![The front page](docs/site/img/demo-home.png) | ![Things](docs/site/img/demo-inventory.png) | ![Upkeep](docs/site/img/demo-upkeep.png) | ![Pets](docs/site/img/demo-pets.png) |
+
+**Try it now, with nothing to install:** [the demo](https://lifeis.living/demo/) runs in your own browser.
+
+**Android testers wanted.** The phone app is being tested before it goes on Google Play.
+[Two steps get you in](https://lifeis.living/#android-testers).
+
 ## The kitchen
 
 - **Recipes kept exactly as you wrote them.** Every ingredient line and every step is stored word for word, with
@@ -42,6 +51,10 @@ bills), projects and plans (with holidays and activities), and media (books, fil
 - **A recipe knows what it's cooked in.** Pans, dishes and tools from the things you keep (the cast iron skillet,
   the 8x8 baking dishes), or just by name. The week then tells you when one meal needs more of something than you
   own: "Thursday dinner: 4 × 8x8 baking dish, and you have 2."
+- **Bring a recipe in**, three ways (Recipes → "Import one"). From a website: paste the address and Life Is reads the
+  recipe the page publishes for search engines, without the story around it. From a photo or a book: the words are read
+  off the picture on your own device (the photo is sent nowhere and not kept). Or paste the text. Each gives a draft
+  to look over; nothing is saved until you press Save, and what was read is kept alongside.
 - **Your recipes, yours to take.** Bring them in by pasting text or recipe JSON (from the Nextcloud Cookbook app or
   a recipe website). Take them all out as Nextcloud Cookbook folders, ready to drop into your Nextcloud.
 
@@ -116,15 +129,9 @@ time in Settings; unchecking something only puts it out of sight.
   in, with your own words about how it went and your photos. A photo picked from your phone is made smaller and
   kept with the plan; one from your Immich library is only linked, and stays there.
 - **Look back, and do it again**: past plans stay, by year. "Do it again" starts next year's from last year's.
-
 - **Front page, plan cost, and just this store.** The front page gains cards for plans coming up and coupons about to
   run out (each only once you have one). A plan with recipes says roughly what its food will cost, going by the last
   price of each ingredient. The grocery list, laid out by store, can show just the store you're in.
-
-- **Bring a recipe in**, three ways (Recipes → "Import one"). From a website: paste the address and Life Is reads the
-  recipe the page publishes for search engines, without the story around it. From a photo or a book: the words are read
-  off the picture on your own device (the photo is sent nowhere and not kept). Or paste the text. Each gives a draft
-  to look over; nothing is saved until you press Save, and what was read is kept alongside.
 
 ## The calendar
 
@@ -196,10 +203,6 @@ cd lifeis
 docker compose up -d --build
 ```
 
-| The front page | Things and where they are | Upkeep | Pets |
-| --- | --- | --- | --- |
-| ![The front page](docs/site/img/demo-home.png) | ![Things](docs/site/img/demo-inventory.png) | ![Upkeep](docs/site/img/demo-upkeep.png) | ![Pets](docs/site/img/demo-pets.png) |
-
 ## Questions and ideas
 
 Ask for help, share ideas or report a bug on Reddit at [r/lifeisliving](https://www.reddit.com/r/lifeisliving/).
@@ -234,6 +237,3 @@ email hello@lifeis.living instead.
   in `server/` (after `npm install` in each).
 - Working on it: `docker compose -p lifeis-dev -f docker-compose.dev.yml up` (the program on port 8020, the
   pages with live reload on port 5180). Stop the Life Is you use first: it has the same port.
-
-Life Is shares its sign-in and encryption code with its sister project, Sworkr. The plan is to move that shared
-part into one package both use.

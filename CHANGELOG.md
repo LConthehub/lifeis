@@ -28,6 +28,9 @@ All notable changes to Life Is are listed here. The format follows [Keep a Chang
 
 ### Changed
 
+- The website: a link to any page, shared in a text or on Reddit, now shows the page's title, a line about it and a
+  picture of the front page. The front page has a button for Android testers at the top, and its words no longer say
+  "no account". The Compare page is shorter about how each app was checked.
 - Every page uses Lucide icons in place of the emoji it chose itself.
 - The undo button on a paid cost says "Mark not paid".
 - A whole recipe page pasted under "Import a recipe" comes in clean: the recipe's own name, not "Skip to content" or
