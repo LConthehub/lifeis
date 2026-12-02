@@ -1,6 +1,6 @@
 # Life Is
 
-<a href="https://lifeis.living"><img src="docs/readme-top.png" alt="Life Is. Your whole home, in one place that is yours." width="100%"></a>
+<a href="https://lifeis.living"><img src="docs/readme-top.jpg" alt="Life Is. Your whole home, in one place that is yours." width="100%"></a>
 
 Life is chaotic, disorganized and overwhelming sometimes. Life Is helps put it back on track: one private place for
 your meals, your things, your upkeep, your money and your plans. It runs on your own phone or your own computer, and
