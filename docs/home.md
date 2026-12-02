@@ -9,7 +9,8 @@ What must stay:
   - Each "name:" at the start of a line (the part before the colon).
   - On a card line, the " | " between the parts (a space, a bar, a space), and the order of the parts.
   - Lines that start with two spaces and "- " belong to the card above them.
-  - "tester button:" under "## hero" is the one line you may take out. Without it the page has no testers button at the top.
+  - "tester button:" under "## hero" is the one line you may take out. With it, the testers button is the main one at the top
+    and the demo button sits beside it. Without it, the top goes back to "Try the demo" and "See what it does".
   - TESTER_GROUP_URL and PLAY_OPTIN_URL stay as they are until you have the real links. Then replace each with the
     full address (it must start with https://). Until then the page shows "link coming" words and no broken link.
 A long line can be split onto the next line. Links: [words](address). Bold: **words**.
@@ -29,24 +30,24 @@ demo: Try the demo
 
 ## hero
 heading: Your whole home, in one place that is yours.
-text: Life Is links what you own to when and how you use it: meals, things, upkeep, pets, records and plans. It lives on your own device. No ads, no subscription. Try it right here in your browser, with nothing to install.
+text: Meals, things, upkeep, pets, records and plans, kept together on your own device. No ads, no subscription. Try it in your browser, with nothing to install.
 button: Try the demo
 tester button: Become an Android tester
 quiet button: See what it does
 
 ## what
 heading: What it does
-intro: Five parts, and each finishes the sentence "Life is…". Start with one and add the rest when you want them. They know about each other: scan a tool into the garage, and it is the same tool a job needs and a project uses.
+intro: Five parts, and each finishes the sentence "Life is…". Start with one and add the rest when you want them. [The guides](docs/) go through each part.
 <!-- Cards: word that finishes "Life is" | text -->
-- on track | Everything with a date. One calendar for your dates, the week's meals and what is due. Routines, medicines, projects with what they use and the time on them, plans of every kind, holidays and trips that come back each year, and caring for a parent.
-- cooking | Food. Recipes kept exactly as you wrote them, the meals for the week, a grocery list that knows your pantry, and what things cost at each store.
-- in order | Home. Everything you own, room by room, with its receipt, manual and warranty, and a note when you sell it or give it away. Upkeep that comes due: the furnace filter, the oil change, the bills, the chores. Your pets, your garden, your licenses and a House Manual to hand a sitter.
-- budgeted | Money. A plan for the month by category, private unless you share it. Your income, your bills, goals and the whole year in one view.
-- entertaining | Media. Books, films, music and games on every format, on the shelf or on your own server. Who has borrowed what, and what you watched or read and when.
+- on track | Everything with a date: your calendar, the week's meals, routines, projects, plans and what is due.
+- cooking | Food. Recipes kept as you wrote them, the week's meals, and a grocery list that knows your pantry.
+- in order | Home. Everything you own and where it is, plus the upkeep, bills and chores that come due.
+- budgeted | Money. A plan for the month, your bills and goals, and the whole year in one view.
+- entertaining | Media. Your books, films, music and games, who borrowed what, and what you watched or read.
 
 ## search
 heading: One search, and reminders that reach you
-intro: Type "kettle" and Life Is says which box it's in. Type a serial number, a recipe, a pet's name. Each morning it tells you what needs you today, the ways you choose, and only on days there is something to say.
+intro: Type "kettle" and Life Is says which box it's in. Each morning it tells you what needs you today, and only on days there is something to say.
 
 ## pictures
 <!-- Cards: picture file | what the picture shows (the first one is the big picture at the top) -->
@@ -65,7 +66,7 @@ intro: Life Is is built so that nobody else holds your household.
 
 ## price
 heading: One fair price
-intro: No subscription, and nothing you entered is ever held hostage.
+intro: The kitchen is free for good. Everything else is free for 14 days, then $14.99, once. No subscription, and nothing you entered is ever held hostage.
 <!-- Cards: title | big words, then the lines under it -->
 - The phone app | Free to try
   - The kitchen, backups, and connecting to your own server: free for good

@@ -288,8 +288,9 @@ ${share(say('page', 'title'), say('page', 'description'), '')}
   <div class="wrap" style="padding:0">
     <h1>${words(say('hero', 'heading'))}</h1>
     <p>${words(say('hero', 'text'))}</p>
-    <a class="button" href="${DEMO}">${words(say('hero', 'button'))}</a>${homePart('hero').keys['tester button'] ? `\n    <a class="button" href="#android-testers">${words(homePart('hero').keys['tester button'])}</a>` : ''}
-    <a class="button quiet" href="#what">${words(say('hero', 'quiet button'))}</a>
+${homePart('hero').keys['tester button']
+    ? `    <a class="button" href="#android-testers">${words(homePart('hero').keys['tester button'])}</a>\n    <a class="button quiet" href="${DEMO}">${words(say('hero', 'button'))}</a>`
+    : `    <a class="button" href="${DEMO}">${words(say('hero', 'button'))}</a>\n    <a class="button quiet" href="#what">${words(say('hero', 'quiet button'))}</a>`}
   </div>
   <div class="bands" aria-hidden="true"></div>
 </header>
