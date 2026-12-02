@@ -80,16 +80,16 @@ intro: The kitchen is free for good. Everything else is free for 14 days, then $
 
 ## android
 heading: Become an Android tester
-intro: The Android app is being tested before it goes on Google Play. Testing starts soon. Two steps get you in.
+intro: The Android app is being tested before it goes on Google Play. Testing is open. Two steps get you in.
 step 1 title: Step 1. Join the testers' group
-step 1 text: Join the testers' Google Group. It takes about a minute, and being in the group is what lets you in once testing opens.
+step 1 text: Join the testers' Google Group. It takes about a minute, and being in the group is what lets you in.
 step 1 button: Join the testers' group
 step 1 link: https://groups.google.com/g/life-is-testing
 step 1 soon: The group link is coming. Check back here soon.
 step 2 title: Step 2. Opt in on Google Play
-step 2 text: When testing opens, tap the Google Play link and install the app like any other.
+step 2 text: Then tap the Google Play link, opt in, and install the app like any other. Do step 1 first: the link only works for people in the group.
 step 2 button: Opt in on Google Play
-step 2 link: PLAY_OPTIN_URL
+step 2 link: https://play.google.com/apps/testing/living.lifeis.app
 step 2 soon: The Google Play link will be here when testing opens.
 
 ## demo
