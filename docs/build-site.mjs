@@ -221,6 +221,9 @@ const androidSection = `<h2 id="android-testers">${words(say('android', 'heading
   <div class="card"><h3>${words(say('android', 'step 2 title'))}</h3><p>${words(say('android', 'step 2 text'))}</p>
     ${PLACEHOLDER(STEP2) ? `<p class="soon">${words(say('android', 'step 2 soon'))}</p>` : `<p class="act"><a class="button" href="${safe(STEP2).replace(/"/g, '&quot;')}">${words(say('android', 'step 2 button'))}</a></p>`}</div>
 </div>`;
+// While the testers button is at the top of the page (docs/home.md, "tester button:"), the testers part comes first,
+// right under the big picture. Without the button it goes back to its place near the end.
+const TESTERS_FIRST = Boolean(homePart('hero').keys['tester button']);
 
 writeFileSync(path.join(out, 'index.html'), `<!doctype html>
 <html lang="en">
@@ -265,6 +268,9 @@ ${share(say('page', 'title'), say('page', 'description'), '')}
   .card h3 .lifeis { font-weight: 400; color: var(--soft); }
   .card .act { margin: .9rem 0 0; } .card .act .button { background: var(--btn); color: var(--btn-ink); min-height: 44px; margin: 0; }
   .card .soon { margin-top: .6rem; font-style: italic; }
+  .list { max-width: 46rem; padding: .4rem 1.2rem; }
+  .list p { padding: .7rem 0; border-top: 1px solid var(--line); } .list p:first-child { border-top: 0; }
+  .list b { color: var(--ink); }
   .shots { display: grid; gap: 1.2rem; grid-template-columns: repeat(auto-fit, minmax(19rem, 1fr)); }
   figure { margin: 0; } figure img { width: 100%; height: auto; border-radius: .8rem; border: 1px solid var(--line); display: block; } figcaption { font-size: .9rem; color: var(--soft); margin-top: .4rem; }
   .price { display: grid; gap: 1rem; grid-template-columns: repeat(auto-fit, minmax(16rem, 1fr)); }
@@ -273,6 +279,12 @@ ${share(say('page', 'title'), say('page', 'description'), '')}
   .center { text-align: center; margin: 2.5rem 0; }
   .center .button { background: var(--btn); color: var(--btn-ink); }
   footer { border-top: 1px solid var(--line); margin-top: 4rem; padding: 1.5rem 1.1rem 3rem; font-size: .9rem; color: var(--soft); text-align: center; }
+  /* On a phone the smaller pictures sit in one row to swipe through, so they do not take three screens of scrolling. */
+  @media (max-width: 40rem) {
+    h2 { margin-top: 2.6rem; }
+    .shots { display: flex; overflow-x: auto; scroll-snap-type: x mandatory; gap: .8rem; padding-bottom: .4rem; }
+    .shots figure { flex: 0 0 86%; scroll-snap-align: start; }
+  }
 </style>
 </head>
 <body>
@@ -296,11 +308,11 @@ ${homePart('hero').keys['tester button']
 </header>
 <div class="wrap">
 ${shots[0] ? `<img class="shot" src="img/${shots[0][0]}" alt="${safe(shots[0][1])}" width="1280" height="900">` : ''}
-
+${TESTERS_FIRST ? `\n${androidSection}\n` : ''}
 <h2 id="what">${words(say('what', 'heading'))}</h2>
 <p class="lede">${words(say('what', 'intro'))}</p>
-<div class="grid">
-${FEATURES.map(([title, text]) => `  <div class="card"><h3><span class="lifeis">Life is</span> ${safe(title)}.</h3><p>${safe(text)}</p></div>`).join('\n')}
+<div class="card list">
+${FEATURES.map(([title, text]) => `  <p><span class="lifeis">Life is</span> <b>${safe(title)}.</b> ${safe(text)}</p>`).join('\n')}
 </div>
 
 <h2>${words(say('search', 'heading'))}</h2>
@@ -309,8 +321,8 @@ ${shots.length > 1 ? `<div class="shots">\n${shots.slice(1).map(([file, caption]
 
 <h2 id="yours">${words(say('yours', 'heading'))}</h2>
 <p class="lede">${words(say('yours', 'intro'))}</p>
-<div class="grid">
-${YOURS.map(([title, text]) => `  <div class="card"><h3>${words(title)}</h3><p>${words(text)}</p></div>`).join('\n')}
+<div class="card list">
+${YOURS.map(([title, text]) => `  <p><b>${words(title)}.</b> ${words(text)}</p>`).join('\n')}
 </div>
 
 <h2 id="price">${words(say('price', 'heading'))}</h2>
@@ -319,7 +331,7 @@ ${YOURS.map(([title, text]) => `  <div class="card"><h3>${words(title)}</h3><p>$
 ${PRICES.map((c) => `  <div class="card"><h3>${words(c.cells[0])}</h3><b>${words(c.cells[1])}</b>\n    <ul class="plain">${c.lines.map((l) => `<li>${words(l)}</li>`).join('')}</ul></div>`).join('\n')}
 </div>
 
-${androidSection}
+${TESTERS_FIRST ? '' : androidSection}
 
 <p class="center"><a class="button" href="${DEMO}">${words(say('demo', 'button'))}</a><br><span style="color:var(--soft);font-size:.95rem">${words(say('demo', 'note'))}</span></p>
 <p class="lede" style="text-align:center;margin:0 auto">${words(say('closing', 'text'))}</p>

@@ -52,6 +52,9 @@ b, strong { font-weight: 850; }
   .card h3 .lifeis { font-weight: 400; color: var(--soft); }
   .card .act { margin: .9rem 0 0; } .card .act .button { background: var(--btn); color: var(--btn-ink); min-height: 44px; margin: 0; }
   .card .soon { margin-top: .6rem; font-style: italic; }
+  .list { max-width: 46rem; padding: .4rem 1.2rem; }
+  .list p { padding: .7rem 0; border-top: 1px solid var(--line); } .list p:first-child { border-top: 0; }
+  .list b { color: var(--ink); }
   .shots { display: grid; gap: 1.2rem; grid-template-columns: repeat(auto-fit, minmax(19rem, 1fr)); }
   figure { margin: 0; } figure img { width: 100%; height: auto; border-radius: .8rem; border: 1px solid var(--line); display: block; } figcaption { font-size: .9rem; color: var(--soft); margin-top: .4rem; }
   .price { display: grid; gap: 1rem; grid-template-columns: repeat(auto-fit, minmax(16rem, 1fr)); }
@@ -60,6 +63,12 @@ b, strong { font-weight: 850; }
   .center { text-align: center; margin: 2.5rem 0; }
   .center .button { background: var(--btn); color: var(--btn-ink); }
   footer { border-top: 1px solid var(--line); margin-top: 4rem; padding: 1.5rem 1.1rem 3rem; font-size: .9rem; color: var(--soft); text-align: center; }
+  /* On a phone the smaller pictures sit in one row to swipe through, so they do not take three screens of scrolling. */
+  @media (max-width: 40rem) {
+    h2 { margin-top: 2.6rem; }
+    .shots { display: flex; overflow-x: auto; scroll-snap-type: x mandatory; gap: .8rem; padding-bottom: .4rem; }
+    .shots figure { flex: 0 0 86%; scroll-snap-align: start; }
+  }
 </style>
 </head>
 <body>
@@ -83,14 +92,23 @@ b, strong { font-weight: 850; }
 <div class="wrap">
 <img class="shot" src="img/demo-home.png" alt="The front page: today, tomorrow and what needs you" width="1280" height="900">
 
-<h2 id="what">What it does</h2>
-<p class="lede">Five parts, and each finishes the sentence "Life is…". Start with one and add the rest when you want them. <a href="docs/">The guides</a> go through each part.</p>
+<h2 id="android-testers">Become an Android tester</h2>
+<p class="lede">The Android app is being tested before it goes on Google Play. Testing is open. Two steps get you in.</p>
 <div class="grid">
-  <div class="card"><h3><span class="lifeis">Life is</span> on track.</h3><p>Everything with a date: your calendar, the week's meals, routines, projects, plans and what is due.</p></div>
-  <div class="card"><h3><span class="lifeis">Life is</span> cooking.</h3><p>Food. Recipes kept as you wrote them, the week's meals, and a grocery list that knows your pantry.</p></div>
-  <div class="card"><h3><span class="lifeis">Life is</span> in order.</h3><p>Home. Everything you own and where it is, plus the upkeep, bills and chores that come due.</p></div>
-  <div class="card"><h3><span class="lifeis">Life is</span> budgeted.</h3><p>Money. A plan for the month, your bills and goals, and the whole year in one view.</p></div>
-  <div class="card"><h3><span class="lifeis">Life is</span> entertaining.</h3><p>Media. Your books, films, music and games, who borrowed what, and what you watched or read.</p></div>
+  <div class="card"><h3>Step 1. Join the testers' group</h3><p>Join the testers' Google Group. It takes about a minute, and being in the group is what lets you in.</p>
+    <p class="act"><a class="button" href="https://groups.google.com/g/life-is-testing">Join the testers' group</a></p></div>
+  <div class="card"><h3>Step 2. Opt in on Google Play</h3><p>Then tap the Google Play link, opt in, and install the app like any other. Do step 1 first: the link only works for people in the group.</p>
+    <p class="act"><a class="button" href="https://play.google.com/apps/testing/living.lifeis.app">Opt in on Google Play</a></p></div>
+</div>
+
+<h2 id="what">What it does</h2>
+<p class="lede">Five parts. Start with one and add the rest when you want them. <a href="docs/">The guides</a> go through each one.</p>
+<div class="card list">
+  <p><span class="lifeis">Life is</span> <b>on track.</b> Everything with a date: your calendar, the week's meals, routines, projects, plans and what is due.</p>
+  <p><span class="lifeis">Life is</span> <b>cooking.</b> Recipes kept as you wrote them, the week's meals, and a grocery list that knows your pantry.</p>
+  <p><span class="lifeis">Life is</span> <b>in order.</b> Everything you own and where it is, plus the upkeep, bills and chores that come due.</p>
+  <p><span class="lifeis">Life is</span> <b>budgeted.</b> A plan for the month, your bills and goals, and the whole year in one view.</p>
+  <p><span class="lifeis">Life is</span> <b>entertaining.</b> Your books, films, music and games, who borrowed what, and what you watched or read.</p>
 </div>
 
 <h2>One search, and reminders that reach you</h2>
@@ -103,32 +121,25 @@ b, strong { font-weight: 850; }
 
 <h2 id="yours">Your data stays yours</h2>
 <p class="lede">Life Is is built so that nobody else holds your household.</p>
-<div class="grid">
-  <div class="card"><h3>On your device, encrypted</h3><p>Everything is kept in an encrypted database on your phone, or on a computer you run yourself. There is no Life Is cloud, so nobody else holds a copy.</p></div>
-  <div class="card"><h3>Nothing leaves unless you say</h3><p>Looking up a barcode, the weather, email: each is off until you turn it on, and each says exactly what it sends before you do.</p></div>
-  <div class="card"><h3>No ads, no tracking</h3><p>This website loads nothing from anywhere else and sets no cookies. Neither does the app. Read the <a href="privacy">privacy policy</a>: it's short.</p></div>
+<div class="card list">
+  <p><b>On your device, encrypted.</b> Everything is kept in an encrypted database on your phone, or on a computer you run yourself. There is no Life Is cloud, so nobody else holds a copy.</p>
+  <p><b>Nothing leaves unless you say.</b> Looking up a barcode, the weather, email: each is off until you turn it on, and each says exactly what it sends before you do.</p>
+  <p><b>No ads, no tracking.</b> This website loads nothing from anywhere else and sets no cookies. Neither does the app. Read the <a href="privacy">privacy policy</a>: it's short.</p>
 </div>
 
 <h2 id="price">One fair price</h2>
 <p class="lede">The kitchen is free for good. Everything else is free for 14 days, then $14.99, once. No subscription, and nothing you entered is ever held hostage.</p>
 <div class="price">
   <div class="card"><h3>The phone app</h3><b>Free to try</b>
-    <ul class="plain"><li>The kitchen, backups, and connecting to your own server: free for good</li><li>Everything else: free for 14 days, then Unlock Life Is, $14.99 once, through Google Play, for that phone</li><li>$5 more, once, adds the Windows version</li><li>After the trial, nothing is hidden or deleted</li></ul></div>
+    <ul class="plain"><li>The kitchen, backups, and connecting to your own server: free for good</li><li>Everything else: free for 14 days, then Unlock Life Is, $14.99 once, through Google Play, for that phone</li><li>A Windows version is coming later, for $5 more, once</li><li>After the trial, nothing is hidden or deleted</li></ul></div>
   <div class="card"><h3>A Life Is you host</h3><b>Free</b>
-    <ul class="plain"><li>Run Life Is at home and open it from any browser</li><li>Every part included</li><li>Share it with the people you live with, each with their own sign-in</li></ul></div>
+    <ul class="plain"><li>Run it at home and open it from any browser, with every part included</li><li>Share it with the people you live with, each with their own sign-in</li></ul></div>
 </div>
 
-<h2 id="android-testers">Become an Android tester</h2>
-<p class="lede">The Android app is being tested before it goes on Google Play. Testing is open. Two steps get you in.</p>
-<div class="grid">
-  <div class="card"><h3>Step 1. Join the testers' group</h3><p>Join the testers' Google Group. It takes about a minute, and being in the group is what lets you in.</p>
-    <p class="act"><a class="button" href="https://groups.google.com/g/life-is-testing">Join the testers' group</a></p></div>
-  <div class="card"><h3>Step 2. Opt in on Google Play</h3><p>Then tap the Google Play link, opt in, and install the app like any other. Do step 1 first: the link only works for people in the group.</p>
-    <p class="act"><a class="button" href="https://play.google.com/apps/testing/living.lifeis.app">Opt in on Google Play</a></p></div>
-</div>
+
 
 <p class="center"><a class="button" href="https://lifeis.living/demo/">Try the demo</a><br><span style="color:var(--soft);font-size:.95rem">A made-up household that runs in your own browser. Nothing to install, and what you type stays on your device.</span></p>
-<p class="lede" style="text-align:center;margin:0 auto">Most people need no server. Start on your phone, and move to a server later with a backup file. The app is on its way to the app stores. <a href="docs/">Read the guides</a> to see how it all works.</p>
+<p class="lede" style="text-align:center;margin:0 auto">Most people need no server. Start on your phone, and move to a server later with a backup file. <a href="docs/">Read the guides</a> to see how it all works.</p>
 </div>
 <footer>
   <a href="docs/">Guides</a> · <a href="compare">Compare</a> · <a href="privacy">Privacy policy</a> · Questions: <a href="mailto:hello@lifeis.living">hello@lifeis.living</a>
