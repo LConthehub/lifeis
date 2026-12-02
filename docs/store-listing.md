@@ -43,7 +43,7 @@ are written once and reviewed before anything goes live.
 
     YOURS, AND ONLY YOURS
 
-    • No account. No sign-up. No advertising. No tracking.
+    • Open it and start. No advertising. No tracking.
     • Everything is stored on your device, encrypted with a key that never leaves it.
     • Backups are files you make and keep wherever you like, locked with a passphrase only you know.
     • Life Is has no servers. We could not read your information if we wanted to.
@@ -53,7 +53,7 @@ are written once and reviewed before anything goes live.
     • The kitchen (recipes, the week, groceries, pantry, prices) and backups are free, for good.
     • Everything else is free to try for 14 days.
     • Unlock Life Is is one payment of $14.99, through Google Play, for that phone. No subscription, no per-category charges, no limits on how much you keep.
-    • $5 more, once, adds the Windows version. No account with us.
+    • $5 more, once, adds the Windows version.
     • If you don't unlock, nothing you entered is hidden or deleted. You can still read it and back it up.
 
     RUN YOUR OWN

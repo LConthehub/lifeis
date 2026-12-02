@@ -31,6 +31,22 @@ copyFileSync(path.join(here, 'site-src', 'nunito-OFL.txt'), path.join(out, 'nuni
 copyFileSync(path.join(here, 'site-src', 'lucide-ISC.txt'), path.join(out, 'lucide-ISC.txt'));
 
 const safe = (text) => text.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+// What a link to a page shows when someone shares it (in a text, on Reddit, in a chat): the page's title, one line
+// about it, and a picture of the front page. These are words in the page's head. The page itself still loads
+// nothing from anywhere else. The picture is the first one named under "## pictures" in docs/home.md.
+const SITE = 'https://lifeis.living';
+const SHARE_PICTURE = 'img/demo-home.png';
+const quoted = (text) => safe(text).replace(/"/g, '&quot;');
+const share = (title, about, address) => `<meta property="og:type" content="website">
+<meta property="og:site_name" content="Life Is">
+<meta property="og:title" content="${quoted(title)}">
+<meta property="og:description" content="${quoted(about)}">
+<meta property="og:url" content="${SITE}/${address}">
+<meta property="og:image" content="${SITE}/${SHARE_PICTURE}">
+<meta property="og:image:width" content="1280">
+<meta property="og:image:height" content="900">
+<meta property="og:image:alt" content="The Life Is front page: today, tomorrow and what needs you">
+<meta name="twitter:card" content="summary_large_image">`;
 // A bit of code in a sentence gets a Copy button only when it is a whole command or address to type or paste on its own.
 const SHELL = /^(docker|sudo|cd|curl|npm|git|ssh|brew|winget|apt|apt-get|systemctl|bash|sh|wsl|powershell|python|pip)\s+\S/;
 const ADDRESS = /^https?:\/\/[^\s/]+\S*$/;
@@ -98,12 +114,14 @@ function html(markdown) {
   return parts.join('\n');
 }
 
-const page = (title, body) => `<!doctype html>
+const page = (title, about, address, body) => `<!doctype html>
 <html lang="en">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="referrer" content="no-referrer">
+<meta name="description" content="${quoted(about)}">
+${share(title, about, address)}
 <title>${safe(title)}</title>
 <style>
   ${fontFace('fraunces-soft.woff2')}
@@ -133,10 +151,10 @@ ${body}
 `;
 
 const policy = readFileSync(path.join(here, 'privacy.md'), 'utf8');
-writeFileSync(path.join(out, 'privacy.html'), page('Life Is privacy policy', `<nav><a href="./">Life Is</a></nav>\n${html(policy)}`));
+writeFileSync(path.join(out, 'privacy.html'), page('Life Is privacy policy', 'Life Is does not collect anything about you. What you put into it stays on your own device, or on a computer you run yourself.', 'privacy', `<nav><a href="./">Life Is</a></nav>\n${html(policy)}`));
 // A plain page that sets Life Is next to other apps, each line checked against that app's own site (docs/compare.md).
 const compare = readFileSync(path.join(here, 'compare.md'), 'utf8');
-writeFileSync(path.join(out, 'compare.html'), page('Life Is next to other apps', `<nav><a href="./">Life Is</a></nav>\n${html(compare)}`));
+writeFileSync(path.join(out, 'compare.html'), page('Life Is next to other apps', 'Life Is next to HomeBox, Grocy, Mealie, Cozi, Paprika and others: where the data lives, what each one costs, and who should pick which.', 'compare', `<nav><a href="./">Life Is</a></nav>\n${html(compare)}`));
 // The front page has a layout of its own: wider, with pictures of the demo and a way into it.
 // Its words are in docs/home.md; the layout and styles are here.
 const DEMO = 'https://lifeis.living/demo/';
@@ -211,6 +229,7 @@ writeFileSync(path.join(out, 'index.html'), `<!doctype html>
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="referrer" content="no-referrer">
 <meta name="description" content="${safe(say('page', 'description'))}">
+${share(say('page', 'title'), say('page', 'description'), '')}
 <title>${safe(say('page', 'title'))}</title>
 <link rel="icon" href="icon.png" media="(prefers-color-scheme: light)">
 <link rel="icon" href="icon-dark.png" media="(prefers-color-scheme: dark)">
@@ -269,7 +288,7 @@ writeFileSync(path.join(out, 'index.html'), `<!doctype html>
   <div class="wrap" style="padding:0">
     <h1>${words(say('hero', 'heading'))}</h1>
     <p>${words(say('hero', 'text'))}</p>
-    <a class="button" href="${DEMO}">${words(say('hero', 'button'))}</a>
+    <a class="button" href="${DEMO}">${words(say('hero', 'button'))}</a>${homePart('hero').keys['tester button'] ? `\n    <a class="button" href="#android-testers">${words(homePart('hero').keys['tester button'])}</a>` : ''}
     <a class="button quiet" href="#what">${words(say('hero', 'quiet button'))}</a>
   </div>
   <div class="bands" aria-hidden="true"></div>
@@ -393,6 +412,7 @@ const docPage = (guide) => `<!doctype html>
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="referrer" content="no-referrer">
 <meta name="description" content="${safe(guide.blurb)}">
+${share(`${guide.title} · Life Is`, guide.blurb, guide.slug === 'index' ? 'docs/' : `docs/${guide.slug}.html`)}
 <title>${safe(guide.title)} · Life Is</title>
 <link rel="icon" href="../icon.png" media="(prefers-color-scheme: light)">
 <link rel="icon" href="../icon-dark.png" media="(prefers-color-scheme: dark)">

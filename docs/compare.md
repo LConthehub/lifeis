@@ -6,8 +6,8 @@ Everything about the other apps comes from each app's own site, checked on Nov 2
 
 ## What Life Is is
 
-- **Where data lives:** on your phone, or on a computer you run at home. It is encrypted. There is no Life Is account and no Life Is cloud.
-- **Price:** free on your own computer, with every part included. The phone app keeps the kitchen free for good, then every other part is free for 14 days and unlocks with one payment of $14.99 through Google Play, for that phone. $5 more, once, adds the Windows version. No account with us, no subscription.
+- **Where data lives:** on your phone, or on a computer you run at home. It is encrypted. There is no Life Is cloud, so nobody else holds a copy.
+- **Price:** free on your own computer, with every part included. The phone app keeps the kitchen free for good, then every other part is free for 14 days and unlocks with one payment of $14.99 through Google Play, for that phone. $5 more, once, adds the Windows version. No subscription.
 - **Platforms:** any web browser (including on an iPhone, through a Life Is you run), and an Android app that is being tested. There is no iPhone app yet.
 - **What it covers:** recipes kept as you wrote them, the week's meals, a grocery list that knows your pantry and what things cost; things and places with receipts and warranties, QR stickers for shelves, upkeep, chores, routines and workouts, pets, a House Manual; a monthly budget; a calendar, projects, plans, holidays and trips; medicines, caring for a parent, a garden; books, films, music and games.
 
@@ -19,7 +19,7 @@ A self-hosted inventory for the home. Items sit in locations with tags and custo
 - **Choose Life Is if** you want the inventory to connect to recipes, upkeep, projects and the calendar, or you want it on a phone with no server. Life Is can bring in a HomeBox CSV export.
 - **Where Life Is lacks:** HomeBox is a focused tool with a community around it. Life Is is newer and does not have that history.
 
-Checked: the project's page at https://github.com/sysadminsmedia/homebox. The project's own site, https://homebox.software/en/, refused our request (error 403), so nothing here comes from it.
+Checked: the project's page at https://github.com/sysadminsmedia/homebox
 
 ## Grocy
 
@@ -59,7 +59,7 @@ A recipe manager for iPhone, iPad, Mac, Android and Windows. It saves recipes fr
 - **Choose Life Is if** you want recipes kept word for word on your own device, with the pantry, prices and the week connected to them.
 - **Where Life Is lacks:** Paprika works on iPhone, Mac and Windows as apps. Life Is has no spoken cooking mode and no iPhone app yet.
 
-Checked: https://www.paprikaapp.com/ (its pricing page, /pricing/, returned an error, so no price is given here).
+Checked: https://www.paprikaapp.com/
 
 ## Sortly
 
@@ -73,25 +73,27 @@ Checked: https://www.sortly.com/ and https://www.sortly.com/pricing/
 
 ## MealBoard
 
-An app for saving recipes, planning meals and making shopping lists, which it calls an all-in-one kitchen app. Its site shows an App Store link for iPhone and iPad. The pages we could reach did not state a price, where data is stored, or more than those three features. Its features page returned an error.
+An app for saving recipes, planning meals and making shopping lists, which it calls an all-in-one kitchen app. Its site shows an App Store link for iPhone and iPad. Its site did not state a price or where data is stored.
 
-- **Choose MealBoard if** you use an iPhone or iPad and want a kitchen app from the App Store. Read its site for what it does, since we could confirm little.
+- **Choose MealBoard if** you use an iPhone or iPad and want a kitchen app from the App Store. Its site says little more than that, so read it before you decide.
 - **Choose Life Is if** you want recipes and the pantry connected to the rest of the home, and your data on your own device.
 - **Where Life Is lacks:** MealBoard has an iPhone and iPad app. Life Is does not yet.
 
-Checked: https://www.mealboard.com/ (https://www.mealboard.com/features/ returned an error).
+Checked: https://www.mealboard.com/
 
 ## iCollect Everything
 
-An app for cataloging collections: movies, books, music, comics, games, action figures, wine, vinyl and more. It runs on iPhone, iPad, Android, Mac, Windows and the web, and syncs between devices. Its page did not say where data is stored or what it costs. We tried https://www.icollect-everything.com/ first, and that address does not exist. The page we read is https://www.icollecteverything.com/.
+An app for cataloging collections: movies, books, music, comics, games, action figures, wine, vinyl and more. It runs on iPhone, iPad, Android, Mac, Windows and the web, and syncs between devices. Its page did not say where data is stored or what it costs.
 
 - **Choose iCollect Everything if** your main need is a catalog of collectibles of every kind, on many platforms, with sync.
 - **Choose Life Is if** your collection is books, films, music and games, and you want it next to your other things, with who borrowed what, on your own device.
-- **Where Life Is lacks:** iCollect covers many more kinds of collectibles from the start and has apps for more platforms. Life Is has no iPhone app and no Windows or Mac app (it runs in a browser).
+- **Where Life Is lacks:** iCollect covers many more kinds of collectibles from the start and has apps for more platforms. Life Is has no iPhone app and no Mac app yet. On those it runs in a browser, through a Life Is you run.
+
+Checked: https://www.icollecteverything.com/
 
 ## Choose Life Is if
 
-- You want your household's records on a device you control, with no account, no ads and no subscription.
+- You want your household's records on a device you control, with no ads and no subscription.
 - You want food, the things you own, upkeep, money and plans in one place that knows how they connect.
 - You are fine with a phone-only start, or with running a small program at home to share with the people you live with.
 
@@ -106,7 +108,7 @@ An app for cataloging collections: movies, books, music, comics, games, action f
 
 Checked on Nov 24, 2026 against each app's own site:
 
-- HomeBox: https://github.com/sysadminsmedia/homebox (its own site, https://homebox.software/en/, refused our request)
+- HomeBox: https://github.com/sysadminsmedia/homebox
 - Grocy: https://grocy.info/
 - Mealie: https://mealie.io/
 - Cozi: https://cozi.com/

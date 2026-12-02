@@ -4,7 +4,7 @@ title: Life Is privacy policy
 
 # Life Is privacy policy
 
-Last updated: 28 November 2026
+Last updated: 1 December 2026
 
 **The short version: Life Is does not collect anything about you. What you put into it stays on your own device, or on a computer you run yourself. We never see it.**
 
@@ -14,7 +14,7 @@ This policy covers the Life Is app for phones and tablets, and the free Life Is 
 
 Nothing.
 
-- There is no account with us, and no sign-up.
+- You never sign up with us for anything. A Life Is you run at home has its own sign-ins, and those are kept on your computer.
 - The app contains no advertising, no analytics, no tracking and no crash reporting that sends anything to us or to anyone else.
 - We run no server that your recipes, lists, belongings, plans, spending or anything else passes through. We could not look at them if we wanted to.
 
@@ -98,7 +98,7 @@ When you take or choose a photo of a recipe, the words are read from it on your 
 
 ## Payments
 
-The phone app has a free trial. Unlocking it, and adding the Windows version, are one-time payments made through Google Play, under its own terms and privacy policy. We do not receive your card details, and there is no account with us. The Windows version unlocks with a code that your phone makes from the PC's number, so nothing about you is sent to us. A Life Is you host yourself is free.
+The phone app has a free trial. Unlocking it, and adding the Windows version, are one-time payments made through Google Play, under its own terms and privacy policy. We do not receive your card details. The Windows version unlocks with a code that your phone makes from the PC's number, so nothing about you is sent to us. A Life Is you host yourself is free.
 
 ## Children
 
