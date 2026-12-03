@@ -86,7 +86,7 @@ import { LifeFirstRun } from './components/LifeAreas';
 import Search from './components/Search';
 import AccessNote from './components/AccessNote';
 import { AskCard } from './components/Assistant';
-import Art, { Stripe } from './components/Art';
+import Art, { Wave } from './components/Art';
 import PageLoading from './components/PageLoading';
 import { cardClass } from './components/ui';
 import lazyPage from './lazyPage';
@@ -413,7 +413,10 @@ function Shell({ user, demo = false, onLogout, onHide = null }) {
   return (
     <SignInKindContext.Provider value={user.kind ?? 'adult'}>
     <div className="safe-sides min-h-screen">
-      <header ref={measureHeader} className="safe-top sticky top-0 z-30 bg-life-bar text-white shadow-sm print:hidden">
+      {/* The bar and the wavy bands under it stay in sight together. Only the bar takes taps: the page shows through
+          under the wave, and a tap there goes to the page. The bar stands above the wave, so its menus open over it. */}
+      <header ref={measureHeader} className="pointer-events-none sticky top-0 z-30 text-white print:hidden">
+        <div className="safe-top pointer-events-auto relative z-10 bg-life-bar">
         <div className="mx-auto flex max-w-5xl flex-wrap items-center gap-x-3 gap-y-1 px-4 py-3 xl:max-w-6xl">
           {/* The header reads as a sentence: "Life is busy". The last word is a button that drops the others down. */}
           <div className="flex items-center gap-x-2" data-life-sentence>
@@ -437,8 +440,9 @@ function Shell({ user, demo = false, onLogout, onHide = null }) {
             </nav>
           )}
         </div>
-        {/* The bands of a 1970s kitchen (gold, orange, rust, brown), as a stripe under the bar. */}
-        <Stripe />
+        </div>
+        {/* The artwork's bands (plum, green, gold, orange), waving under the bar. */}
+        <Wave />
       </header>
       <main className="mx-auto max-w-5xl px-3 min-[360px]:px-4 pb-[calc(5.5rem+env(safe-area-inset-bottom))] pt-4 sm:px-4 sm:pb-4 xl:max-w-6xl print:pb-4">
         {/* The page is a sheet of frosted glass over the cream (or coffee), so everything on it reads clearly. */}

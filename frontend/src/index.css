@@ -31,6 +31,22 @@ body {
 .dark { color-scheme: dark; }
 .dark body { background: theme('colors.night'); }
 
+/* The wavy bands under the top bar (the Wave in src/components/Art.jsx). The strip is as tall as --wave-h: the height the
+   wave was drawn at on a phone, a little more on wider screens, and back to the phone's on a phone held sideways, where
+   height is short. The strip carries the bar's own color; wave-edge.svg cuts it off along the wave, and wave-bands.svg
+   lays the colored bands over it. Both pictures take their size from the strip's height and repeat left to right, so
+   they always line up. It starts one pixel up, under the bar's last row, so no line can show where the two meet. Where
+   a browser cannot cut a shape, the strip is simply a straight band of the bar's color with the wave drawn in it. */
+:root { --wave-h: clamp(32px, 27.5px + 1.2vw, 46px); }
+@media (max-height: 480px) { :root { --wave-h: 32px; } }
+.wave-edge {
+  height: calc(var(--wave-h) + 1px); margin-top: -1px;
+  -webkit-mask-repeat: repeat-x; mask-repeat: repeat-x;
+  -webkit-mask-size: auto 100%; mask-size: auto 100%;
+  -webkit-mask-position: left top; mask-position: left top;
+}
+.wave-edge > div { height: 100%; background-repeat: repeat-x; background-size: auto 100%; background-position: left top; }
+
 /* Headings and the name wear the display face; the words under them are Nunito. The Soft axis rounds the letters off,
    which is where the warm 1970s feel comes from. */
 h1, h2, .font-display { font-family: theme('fontFamily.display'); font-variation-settings: 'SOFT' 100; letter-spacing: -0.005em; }

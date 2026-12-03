@@ -37,8 +37,9 @@ export default {
         },
       },
       backgroundImage: {
-        // The header: chocolate into rust, where white text reads well.
-        'life-bar': 'linear-gradient(100deg, #4a2f1a 0%, #5f361b 55%, #933f1d 100%)',
+        // The header: chocolate into rust, where white text reads well. It runs straight across (90deg), so the wavy strip
+        // under the bar, which wears the same color in a box of its own, matches the bar at every point along the join.
+        'life-bar': 'linear-gradient(90deg, #4a2f1a 0%, #5f361b 55%, #933f1d 100%)',
         // The artwork's stripe order, as plain flat bands: plum, green, gold, orange, cream. A placeholder for the owner's wave.
         'life-all': 'linear-gradient(180deg, #60304f 0 20%, #3a742f 20% 40%, #f2ce47 40% 60%, #e7602c 60% 80%, #f5e8cd 80% 100%)',
         'life-sunrise': 'linear-gradient(135deg, #60304f 0 20%, #3a742f 20% 40%, #f2ce47 40% 60%, #e7602c 60% 80%, #f5e8cd 80% 100%)',
