@@ -4,6 +4,7 @@ import axios from 'axios';
 import { CopyWeek, Templates, copiedMessage, mondayOf } from '../components/WeekTools';
 import { MealPrep } from '../components/PrepSteps';
 import { RecipePicker } from '../components/ListPicker';
+import ListLook from '../components/ListLook';
 import { MealWeekSheet } from '../print/FilledSheets';
 import { PrintMenu } from '../print/PrintFrame';
 import Modal, { Field, inputClass, buttonClass, quietButtonClass, cardClass, errorMessage, toDateInput, fromDateInput } from '../components/ui';
@@ -59,14 +60,9 @@ export default function Week() {
       load();
     } catch (err) { setMessage(errorMessage(err, "Couldn't copy last week")); }
   };
-  const shop = async () => {
-    try {
-      const { data } = await axios.post('/api/kitchen/grocery/from-plan', { start: startText, days: 7 });
-      navigate('/groceries', { state: { check: data.check, added: data.added } });
-    } catch (err) {
-      setMessage(errorMessage(err, "Couldn't make the list"));
-    }
-  };
+  // The list is looked over first (ListLook), then made from what was decided there.
+  const shop = () => setTool('list');
+  const listMade = (data) => navigate('/groceries', { state: { check: data.check, added: data.added } });
   return (
     <div className="space-y-4">
       <div className="flex flex-wrap items-center gap-2">
@@ -138,6 +134,7 @@ export default function Week() {
         })}
       </div>
       {meals && <MealWeekSheet start={start} meals={meals} groceries={groceries} />}
+      {tool === 'list' && <Modal title="Before the list" onClose={() => { setTool(null); load(); }}><ListLook start={startText} onDone={listMade} /></Modal>}
       {tool === 'copy' && <Modal title="Copy this week to…" onClose={() => setTool(null)}><CopyWeek start={start} onDone={copied} /></Modal>}
       {tool === 'templates' && <Modal title="Week templates" onClose={() => setTool(null)}><Templates start={start} onDone={copied} /></Modal>}
       {prepFor && (
