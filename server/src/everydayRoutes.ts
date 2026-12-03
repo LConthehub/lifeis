@@ -128,6 +128,11 @@ const tmdbAddress = (name: 'TMDB_API' | 'TMDB_IMAGES', real: string): string => 
 };
 
 /** A number a page sent for a field of a title, or null for none. */
+/** A whole number the request has to carry. */
+const mustWhole = (body: Body, name: string): number => read.maybeWhole(body, name) ?? (() => { throw notUnderstood(name); })();
+/** What is being cooked: a planned meal, or a recipe, and for how many. */
+const cookInput = (body: Body) => ({ meal_id: read.maybeWhole(body, 'meal_id'), recipe_id: read.maybeWhole(body, 'recipe_id'), servings: read.maybeNumber(body, 'servings') });
+
 const maybeCount = (v: unknown): number | null => (v === '' || v == null || !Number.isFinite(Number(v)) ? null : Math.round(Number(v)));
 
 export function everydayRoutes(db: Db, options: Outside = {}): Route[] {
@@ -332,6 +337,30 @@ export function everydayRoutes(db: Db, options: Outside = {}): Route[] {
     ['PUT', /^\/api\/kitchen\/ingredients\/(\d{1,15})$/, async (c) =>
       ({ json: await c.kitchen.updateIngredient(c.id, { name: read.maybeText(c.body, 'name'), aisle: read.maybeText(c.body, 'aisle') }) })],
 
+    // What is said about a food: its other names, what a cup of it weighs, whether it is ever bought. And the
+    // pairs that look like one food under two names, with the answer to each ("same" or "keep apart").
+    ['GET', /^\/api\/kitchen\/foods$/, async (c) => ({ json: await c.kitchen.foods() })],
+    ['GET', /^\/api\/kitchen\/foods\/look-alikes$/, async (c) => ({ json: await c.kitchen.lookAlikes() })],
+    ['GET', /^\/api\/kitchen\/foods\/(\d{1,15})$/, async (c) => ({ json: await c.kitchen.food(c.id) })],
+    ['POST', /^\/api\/kitchen\/foods\/same$/, async (c) => ({ json: await c.kitchen.sayIsSame(mustWhole(c.body, 'from'), mustWhole(c.body, 'into')) })],
+    ['POST', /^\/api\/kitchen\/foods\/apart$/, async (c) => (await c.kitchen.sayIsApart(mustWhole(c.body, 'a'), mustWhole(c.body, 'b')), { status: 204 })],
+    ['POST', /^\/api\/kitchen\/foods\/(\d{1,15})\/names$/, async (c) => ({ status: 201, json: await c.kitchen.addName(c.id, read.text(c.body, 'name')) })],
+    ['DELETE', /^\/api\/kitchen\/foods\/names\/(\d{1,15})$/, async (c) => ({ json: await c.kitchen.forgetName(c.id) })],
+    ['PUT', /^\/api\/kitchen\/foods\/(\d{1,15})\/buying$/, async (c) => ({
+      json: await c.kitchen.setBuying(c.id, {
+        never_buy: Object.hasOwn(c.body, 'never_buy') ? read.yesNo(c.body, 'never_buy') : undefined,
+        staple: Object.hasOwn(c.body, 'staple') ? read.yesNo(c.body, 'staple') : undefined,
+      }),
+    })],
+    ['POST', /^\/api\/kitchen\/foods\/(\d{1,15})\/measures$/, async (c) => ({
+      status: 201,
+      json: await c.kitchen.saveMeasure(c.id, {
+        unit: read.maybeText(c.body, 'unit'), equals_unit: read.maybeText(c.body, 'equals_unit'),
+        quantity: read.maybeNumber(c.body, 'quantity') ?? (() => { throw notUnderstood('quantity'); })(),
+      }),
+    })],
+    ['DELETE', /^\/api\/kitchen\/foods\/measures\/(\d{1,15})$/, async (c) => ({ json: await c.kitchen.deleteMeasure(c.id) })],
+
     ['GET', /^\/api\/kitchen\/recipes$/, async (c) => {
       const q = c.query.get('q');
       const tag = c.query.get('tag');
@@ -390,6 +419,28 @@ export function everydayRoutes(db: Db, options: Outside = {}): Route[] {
     })],
     ['DELETE', /^\/api\/kitchen\/plan\/(\d{1,15})$/, async (c) => (await c.kitchen.deletePlan(c.id), { status: 204 })],
     ['POST', /^\/api\/kitchen\/plan\/(\d{1,15})\/cooked$/, async (c) => ({ json: await c.kitchen.cooked(c.id) })],
+    // The look before the list is made: every food the week needs, and where it stands. Nothing is changed.
+    ['GET', /^\/api\/kitchen\/plan\/needs$/, async (c) => ({ json: await c.kitchen.planNeeds(c.query.get('start') ?? '', queryNumber(c.query, 'days') ?? 7) })],
+    // Cooking a planned meal or any recipe: the look first, then the cooking, and taking it back.
+    ['POST', /^\/api\/kitchen\/cook\/look$/, async (c) => ({ json: await c.kitchen.cookPreview(cookInput(c.body)) })],
+    ['POST', /^\/api\/kitchen\/cook$/, async (c) => ({
+      json: await c.kitchen.cook({
+        ...cookInput(c.body),
+        takes: Object.hasOwn(c.body, 'takes') ? read.records(c.body, 'takes').map((one) => ({
+          ingredient_id: mustWhole(one, 'ingredient_id'), quantity: read.maybeNumber(one, 'quantity') ?? (() => { throw notUnderstood('quantity'); })(),
+        })) : undefined,
+      }),
+    })],
+    ['POST', /^\/api\/kitchen\/cook\/undo$/, async (c) => ({
+      json: await c.kitchen.undoCook({
+        meal_id: read.maybeWhole(c.body, 'meal_id'),
+        taken: read.records(c.body, 'taken').map((one) => ({
+          ingredient_id: mustWhole(one, 'ingredient_id'), name: read.maybeText(one, 'name') ?? '', unit: read.maybeText(one, 'unit'),
+          quantity: read.maybeNumber(one, 'quantity') ?? (() => { throw notUnderstood('quantity'); })(),
+          was: read.maybeNumber(one, 'was') ?? 0, was_about: read.yesNo(one, 'was_about', false),
+        })),
+      }),
+    })],
     // Copying a week onto another, and week templates (kept with the person's settings).
     ['POST', /^\/api\/kitchen\/plan\/copy$/, async (c) => ({ json: await c.kitchen.copyWeek(read.text(c.body, 'from'), read.text(c.body, 'to'), read.maybeWhole(c.body, 'days') ?? 7) })],
     ['GET', /^\/api\/kitchen\/plan\/templates$/, async (c) => ({ json: await c.kitchen.listTemplates() })],
@@ -424,7 +475,21 @@ export function everydayRoutes(db: Db, options: Outside = {}): Route[] {
     ['POST', /^\/api\/kitchen\/grocery\/paste\/read$/, async (c) => ({ json: await c.kitchen.lookOverGroceries(read.text(c.body, 'text')) })],
     ['POST', /^\/api\/kitchen\/grocery\/paste$/, async (c) => ({ status: 201, json: await c.kitchen.addGroceries(read.texts(c.body, 'lines')) })],
     ['POST', /^\/api\/kitchen\/grocery\/from-plan$/, async (c) =>
-      ({ json: await c.kitchen.groceryFromPlan(read.text(c.body, 'start'), read.maybeWhole(c.body, 'days') ?? 7) })],
+      ({
+        json: await c.kitchen.groceryFromPlan(read.text(c.body, 'start'), read.maybeWhole(c.body, 'days') ?? 7, {
+          // What the person changed in the look: foods to leave off, and foods to buy anyway.
+          leave: Object.hasOwn(c.body, 'leave') ? read.wholes(c.body, 'leave') : undefined,
+          add: Object.hasOwn(c.body, 'add') ? read.wholes(c.body, 'add') : undefined,
+        }),
+      })],
+    // Ticking off, with what went into the pantry said back. `bought` is what was really bought, when the person says.
+    ['POST', /^\/api\/kitchen\/grocery\/(\d{1,15})\/check-off$/, async (c) => ({
+      json: await c.kitchen.checkOff(c.id, {
+        done: read.yesNo(c.body, 'done'), put_away: read.yesNo(c.body, 'put_away', true),
+        bought: Object.hasOwn(c.body, 'bought') && c.body.bought !== null
+          ? { quantity: read.maybeNumber(read.record(c.body, 'bought'), 'quantity'), unit: read.maybeText(read.record(c.body, 'bought'), 'unit') } : undefined,
+      }),
+    })],
     ['POST', /^\/api\/kitchen\/grocery\/clear-done$/, async (c) => ({ json: await c.kitchen.clearDone() })],
     ['POST', /^\/api\/kitchen\/grocery\/from-pantry-low$/, async (c) => ({ json: await c.kitchen.groceryFromLow() })],
     ['POST', /^\/api\/kitchen\/grocery\/(\d{1,15})\/tick$/, async (c) =>
