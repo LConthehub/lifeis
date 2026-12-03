@@ -5,6 +5,7 @@ import { CopyWeek, Templates, copiedMessage, mondayOf } from '../components/Week
 import { MealPrep } from '../components/PrepSteps';
 import { RecipePicker } from '../components/ListPicker';
 import ListLook from '../components/ListLook';
+import CookLook from '../components/CookLook';
 import { MealWeekSheet } from '../print/FilledSheets';
 import { PrintMenu } from '../print/PrintFrame';
 import Modal, { Field, inputClass, buttonClass, quietButtonClass, cardClass, errorMessage, toDateInput, fromDateInput } from '../components/ui';
@@ -44,9 +45,25 @@ export default function Week() {
   const move = (days) => { const d = new Date(start); d.setDate(d.getDate() + days); setStart(d); };
   const days = [...Array(7)].map((_, i) => { const d = new Date(start); d.setDate(d.getDate() + i); return d; });
   const today = toDateInput(new Date());
-  const cooked = async (m) => {
-    const { data } = await axios.post(`/api/kitchen/plan/${m.id}/cooked`).catch((err) => ({ data: { error: errorMessage(err, "Couldn't save") } }));
-    setMessage(data.error || (data.check_by_hand?.length ? `Taken out of the pantry. Check these by hand: ${data.check_by_hand.join(', ')}.` : 'Taken out of the pantry.'));
+  // Cooking is looked over first (CookLook). What came out is kept until the next thing happens, so it can be put back.
+  const [cooking, setCooking] = useState(null);            // the meal being looked over
+  const [cookTarget, setCookTarget] = useState(null);
+  const [undo, setUndo] = useState(null);                  // { meal_id, taken }
+  const cooked = (m) => { setCookTarget({ meal_id: m.id }); setCooking(m); };
+  const cookDone = (data) => {
+    const taken = data.taken.length;
+    const said = `${taken === 0 ? 'Marked as cooked. Nothing came out of the pantry.' : `Marked as cooked. ${taken} ${taken === 1 ? 'thing' : 'things'} came out of the pantry.`}${data.check_by_hand.length ? ` Check these by hand: ${data.check_by_hand.join(', ')}.` : ''}`;
+    setMessage(said);
+    setUndo({ meal_id: cooking.id, taken: data.taken, said });
+    setCooking(null);
+    load();
+  };
+  const undoCook = async () => {
+    try {
+      const { data } = await axios.post('/api/kitchen/cook/undo', { meal_id: undo.meal_id, taken: undo.taken });
+      setMessage(data.not_put_back.length ? `Put back, except ${data.not_put_back.join(', ')}. Change those by hand.` : 'Put back. The meal is not marked as cooked.');
+    } catch (err) { setMessage(errorMessage(err, "Couldn't put it back")); }
+    setUndo(null);
     load();
   };
   const remove = async (m) => { await axios.delete(`/api/kitchen/plan/${m.id}`).catch(() => {}); load(); };
@@ -81,7 +98,12 @@ export default function Week() {
         <p className="text-sm text-gray-600 dark:text-life-100">One letter page: the week's meals with the grocery list beside them, a box to check on each grocery line. Too many lines show "and 4 more". Empty parts are blank lines to write on.</p>
       </PrintMenu>
       <p className="text-xs text-gray-500 dark:text-life-300">The grocery list is what these meals need, for the servings you planned, minus what's in your pantry.</p>
-      {message && <p className="rounded-lg bg-life-50 px-3 py-2 text-sm text-life-800 dark:bg-life-800 dark:text-life-100">{message}</p>}
+      {message && (
+        <p className="flex flex-wrap items-center gap-x-3 rounded-lg bg-life-50 px-3 py-2 text-sm text-life-800 dark:bg-life-800 dark:text-life-100">
+          <span className="min-w-0 flex-1">{message}</span>
+          {undo && undo.said === message && <button type="button" onClick={undoCook} className="min-h-[44px] px-2 font-medium underline">Undo</button>}
+        </p>
+      )}
       {short.length > 0 && (
         <div className="rounded-lg bg-honey-100 px-3 py-2 text-sm text-honey-700">
           <p className="font-medium">Not enough to cook these at once:</p>
@@ -135,6 +157,7 @@ export default function Week() {
       </div>
       {meals && <MealWeekSheet start={start} meals={meals} groceries={groceries} />}
       {tool === 'list' && <Modal title="Before the list" onClose={() => { setTool(null); load(); }}><ListLook start={startText} onDone={listMade} /></Modal>}
+      {cooking && <Modal title={`Cooked: ${cooking.recipe_title}`} onClose={() => setCooking(null)}><CookLook target={cookTarget} onDone={cookDone} /></Modal>}
       {tool === 'copy' && <Modal title="Copy this week to…" onClose={() => setTool(null)}><CopyWeek start={start} onDone={copied} /></Modal>}
       {tool === 'templates' && <Modal title="Week templates" onClose={() => setTool(null)}><Templates start={start} onDone={copied} /></Modal>}
       {prepFor && (
