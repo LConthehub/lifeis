@@ -181,7 +181,7 @@ it("a plan's food goes on the week's meals, moves with the plan, and leaves with
     ['Stuffing', { day: '2046-03-08', meal: 'dinner', cooked: false, servings: null }], ['Brownies', { day: '2046-03-08', meal: 'dinner', cooked: false, servings: null }], ['Pumpkin pie', { day: '2046-03-07', meal: 'snack', cooked: false, servings: null }]]);
   expect(await week('2046-03-05', 7)).toEqual(['2046-03-07 snack: Pumpkin pie', '2046-03-08 dinner: Stuffing', '2046-03-08 dinner: Brownies']);
   // So everything the week already does follows: the grocery list, and the dishes that one dinner needs.
-  expect((await k.groceryFromPlan('2046-03-05', 7)).items.map((g) => g.label.toLowerCase()).sort()).toEqual(['chocolate', 'loaf bread', 'pumpkin']);
+  expect((await k.groceryFromPlan('2046-03-05', 7)).items.map((g) => g.label.toLowerCase()).sort()).toEqual(['bread', 'chocolate', 'pumpkin']);
   expect((await k.equipmentCheck('2046-03-05', 7)).map((x) => [x.day, x.meal, x.label, x.need, x.have])).toEqual([['2046-03-08', 'dinner', '8x8 baking dish', 4, 2]]);
 
   await expect(mine.addItem(plan.id, { kind: 'recipe', ref_id: pie.id, day: '2046-03-08' })).rejects.toEqual(problem(409)); // already part of it
@@ -246,7 +246,7 @@ it('a plan says how many its food is for, and the grocery list follows', async (
   let now = await mine.addItem(plan.id, { kind: 'recipe', ref_id: stuffing.id, day: '2046-03-08', servings: 12 }); // three times the recipe
   expect(now.items_list[0]!.on_week).toEqual({ day: '2046-03-08', meal: 'dinner', cooked: false, servings: 12 });
   expect((await k.listPlan('2046-03-08', 1)).map((m) => [m.recipe_title, m.servings])).toEqual([['Stuffing', 12]]);
-  expect((await k.groceryFromPlan('2046-03-08', 1)).items.map((g) => [g.label.toLowerCase(), g.quantity])).toEqual([['loaves bread', 6]]);
+  expect((await k.groceryFromPlan('2046-03-08', 1)).items.map((g) => [g.label.toLowerCase(), g.quantity, g.unit])).toEqual([['bread', 6, 'loaf']]);
 
   now = await mine.updateItem(now.items_list[0]!.id, { day: '2046-03-08', meal: 'dinner', servings: 8 });
   expect([now.items_list[0]!.on_week!.servings, (await k.listPlan('2046-03-08', 1))[0]!.servings]).toEqual([8, 8]);

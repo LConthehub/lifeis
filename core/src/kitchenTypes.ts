@@ -145,8 +145,10 @@ export type PantryItem = {
   aisle: string | null;
   low: boolean;
   days_left: number | null;
-  /** "500 g", or "some" when no amount is known. */
+  /** "500 g", "about 4 1/2 lb", or "some" when no amount is known. */
   amount: string;
+  /** The amount leans on a kitchen estimate (a cup of flour is about 120 g), so it is shown as "about". */
+  about: boolean;
 };
 
 export type PlanInput = {
