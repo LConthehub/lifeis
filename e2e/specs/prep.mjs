@@ -39,7 +39,7 @@ await dialog.getByRole('button', { name: '+ Add a prep step' }).click();
 await dialog.getByLabel('What to do').nth(1).fill('Take it out of the fridge');
 await dialog.getByLabel('When').nth(1).selectOption('hours_before');
 await dialog.getByLabel('Hours before').fill('2');
-const dialogSmall = await tooSmall([dialog.getByRole('button', { name: /prep step|Remove|Save/ }), dialog.locator('select'), dialog.locator('input')]);
+const dialogSmall = await tooSmall([dialog.getByRole('button', { name: /prep step|Remove|Save/ }), dialog.locator('select'), dialog.locator('input:not([type=checkbox])'), dialog.locator('label:has(input[type=checkbox])')]);
 say('at 375px the prep editor has 44px controls and nothing scrolls sideways' + (dialogSmall.length ? ` (too small: ${dialogSmall})` : ''), dialogSmall.length === 0 && await noSideways());
 await dialog.getByRole('button', { name: 'Save' }).click(); await wait(900);
 let t = await text();
