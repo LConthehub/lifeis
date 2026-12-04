@@ -38,7 +38,7 @@ export type RecipeInput = {
   /** Prep steps, saved with the recipe when it is made (changing them later is the prep reminders' own address). */
   prep?: PrepStepInput[];
   /** The aisle each named food is in. A food the recipe's lines found gets it only when it has no aisle yet. Used only when the recipe is made. */
-  aisles?: { name: string; aisle: string }[];
+  aisles?: { name: string; aisle: string; /** The ingredient line it sat on, as written, when the file says. */ line?: string | null }[];
 };
 
 /** A pan, dish or tool a recipe needs. */

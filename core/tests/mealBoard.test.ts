@@ -182,7 +182,7 @@ it('looks over what bringing it in does, keeps nothing, and says the same as doi
   expect(await db.get('SELECT 1 AS n FROM food_suggestions')).toBeUndefined();
   expect(await k.listTemplates()).toEqual([]);
   expect(looked).toMatchObject({
-    meal_names: { added: 3, known: 0 }, days: 2, meals: 5, meals_added: 5, meals_already: 0, linked: 3, titled: 4, unlinked: 1, cooked: 1,
+    meal_names: { added: 3, known: 0 }, days: 2, meals: 5, meals_added: 5, meals_already: 0, linked: 2, titled: 3, unlinked: 1, cooked: 1,
     weeks: { added: 1, already: 0, left_out_days: 1, not_added: 1 }, aisles: { count: 3, saved: true }, suggestions: { added: 2, known: 1 },
   });
   expect(await k.bringInMealBoard(REST())).toEqual(looked);

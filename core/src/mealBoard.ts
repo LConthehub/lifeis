@@ -113,7 +113,7 @@ export function recipeFromMealBoard(data: Json, dayFirst = false): RecipeInput {
   const title = text(data.name);
   if (!title) throw new Problem(400, 'It has no name');
   const list = Array.isArray(data.ingredients) ? data.ingredients : [];
-  const aisles: { name: string; aisle: string }[] = [];
+  const aisles: { name: string; aisle: string; line: string | null }[] = [];
   const seen = new Set<string>();
   for (const one of list) {
     if (!isObject(one) || one.isGroupHeader === true) continue;
@@ -121,7 +121,7 @@ export function recipeFromMealBoard(data: Json, dayFirst = false): RecipeInput {
     const aisle = clean(text(one.section), 60);
     if (!name || !aisle || seen.has(labelKey(name))) continue;
     seen.add(labelKey(name));
-    aisles.push({ name, aisle });
+    aisles.push({ name, aisle, line: ingredientLine(one) });
   }
   const categories = (Array.isArray(data.categories) ? data.categories : []).map(text).filter(Boolean);
   const step = prepStepFrom(data.prepReminder);

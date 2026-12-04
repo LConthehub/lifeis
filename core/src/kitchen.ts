@@ -461,14 +461,18 @@ export function kitchen(db: Db, owner: number, clock: Clock = () => new Date()) 
   }
 
   /** The foods a recipe's lines found, given the aisle a recipe file said, where a food has none yet. */
-  async function aislesFrom(q: Queries, recipeId: number, list: { name: string; aisle: string }[]) {
+  async function aislesFrom(q: Queries, recipeId: number, list: { name: string; aisle: string; line?: string | null }[]) {
     if (list.length === 0) return;
-    const there = new Set((await q.all<{ ingredient_id: number }>(
-      "SELECT DISTINCT ingredient_id FROM recipe_lines WHERE recipe_id = ? AND part = 'ingredients' AND ingredient_id IS NOT NULL", [recipeId])).map((row) => row.ingredient_id));
+    const rows = await q.all<{ ingredient_id: number; text: string }>(
+      "SELECT ingredient_id, text FROM recipe_lines WHERE recipe_id = ? AND part = 'ingredients' AND ingredient_id IS NOT NULL", [recipeId]);
+    const there = new Set(rows.map((row) => row.ingredient_id));
+    // The line itself says which food is meant, however the amount in front of it was read; the name alone is the fallback.
+    const plain = (text: string) => text.replace(/\s+/g, ' ').trim().toLowerCase();
+    const byLine = new Map(rows.map((row) => [plain(row.text), row.ingredient_id]));
     for (const one of list) {
       const aisle = clean(one.aisle, 60);
       if (!aisle || !clean(one.name)) continue;
-      const food = await findFood(q, named(one.name));
+      const food = (one.line ? byLine.get(plain(one.line)) : undefined) ?? await findFood(q, named(one.name));
       if (food === null || !there.has(food)) continue;
       await q.run("UPDATE ingredients SET aisle = ? WHERE id = ? AND (aisle IS NULL OR TRIM(aisle) = '')", [aisle, food]);
     }
@@ -1120,8 +1124,10 @@ export function kitchen(db: Db, owner: number, clock: Clock = () => new Date()) 
     // Recipes by name, the way a download's meals find theirs: the person's own, the oldest first.
     const recipes = new Map<string, { id: number; title: string }>();
     for (const r of await q.all<{ id: number; title: string }>(`SELECT id, title FROM recipes WHERE ${mine()} ORDER BY owner_id = ? ASC, id DESC`, [owner])) recipes.set(labelKey(r.title), r);
-    const read = (meal: BoardMeal) => {
+    // `planned` is false for a saved menu's meals: linked, titled and unlinked count the planned meals only.
+    const read = (meal: BoardMeal, planned = true) => {
       const match = meal.recipe ? recipes.get(labelKey(meal.name)) : undefined;
+      if (!planned) return match;
       if (match) answer.linked += 1; else { answer.titled += 1; if (meal.recipe) answer.unlinked += 1; }
       return match;
     };
@@ -1159,7 +1165,7 @@ export function kitchen(db: Db, owner: number, clock: Clock = () => new Date()) 
         for (const day of menu.days) {
           for (const meal of day.meals) {
             const where = await whereOfType(meal.mealType);
-            const match = read(meal);
+            const match = read(meal, false);
             meals.push({ weekday: day.weekday, meal: where.meal, recipe_id: match?.id ?? null, recipe_title: match?.title ?? null, title: match ? null : meal.name, servings: meal.servings,
               meal_name: where.meal_name, any_time: where.any_time, leftover: meal.leftover, note: meal.note });
           }
