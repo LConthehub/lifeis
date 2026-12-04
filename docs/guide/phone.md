@@ -10,7 +10,7 @@ The Life Is app is on its way to the app stores. This page says how it will work
 
 When the app first opens it offers three things:
 
-- **Start on this phone.** Everything is kept on the phone, encrypted. No server, no account. This is what most people want.
+- **Start on this phone.** Everything is kept on the phone, encrypted. No server, and nothing to set up. This is what most people want.
 - **I have a backup.** Choose the backup file from your other phone and type its passphrase. Everything comes back as it was.
 - **I host my own Life Is.** The app is a window onto the Life Is on your own computer.
 
@@ -27,9 +27,9 @@ The phone app has a free trial, then one payment:
 | **Free for good** | The kitchen (recipes, the week, groceries, the pantry), backups, and connecting the app to a Life Is you run |
 | **Free to try for 14 days** | Everything else kept on the phone |
 | **Unlock Life Is: $14.99, once** | Unlocks everything else on that phone, for good. It is bought through Google Play. No subscription |
-| **Add the Windows version: $5 more, once** | Adds Life Is on one Windows PC |
+| **Add the Windows version: $5 more, once** | Adds Life Is on one Windows PC. The Windows version is coming later |
 
-There is no account with us. Life Is sends nothing about you when you pay: Google Play handles the payment, under its own terms.
+Life Is sends nothing about you when you pay: Google Play handles the payment, under its own terms.
 
 The 14 days start when you first add something outside the kitchen. That includes the house manual, home lab, shopping, cooking, keys, recalls and medicines.
 
@@ -40,6 +40,8 @@ The 14 days start when you first add something outside the kitchen. That include
 Open **Settings**, then **Your data**, and find **Unlocking Life Is**. Choose **Unlock Life Is** and finish the purchase in Google Play. It unlocks that phone only. If you bought it before, on this phone or another, choose **Restore my purchase**. Life Is checks with Google Play from time to time, so a refunded purchase locks the app again at the next check.
 
 ### Add the Windows version
+
+The Windows version is not out yet. This is how it will work when it is.
 
 The Windows version of Life Is unlocks only with a code from your phone. Nothing is sent to us.
 

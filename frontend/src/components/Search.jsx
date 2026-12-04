@@ -8,7 +8,7 @@ import { readSafeQuestion } from './SafeFor';
 const KINDS = [['', 'Everything'], ['recipe', 'Recipes'], ['thing', 'Things'], ['place', 'Places'], ['title', 'Collection'], ['list', 'Lists'], ['service', 'Home lab'], ['project', 'Projects'], ['job', 'Upkeep'], ['license', 'Licenses'], ['pet', 'Pets'], ['plan', 'Plans'], ['event', 'Calendar'], ['routine', 'Routines'], ['tag', 'Tags']];
 
 /**
- * One search across everything in Life Is, the way Sworkr's is: a box in the header, or "/" from anywhere
+ * One search across everything in Life Is: a box in the header, or "/" from anywhere
  * (but not while typing in a field), then a window of answers that each lead to their own page.
  */
 export default function Search() {

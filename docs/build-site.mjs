@@ -31,6 +31,22 @@ copyFileSync(path.join(here, 'site-src', 'nunito-OFL.txt'), path.join(out, 'nuni
 copyFileSync(path.join(here, 'site-src', 'lucide-ISC.txt'), path.join(out, 'lucide-ISC.txt'));
 
 const safe = (text) => text.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+// What a link to a page shows when someone shares it (in a text, on Reddit, in a chat): the page's title, one line
+// about it, and a picture of the front page. These are words in the page's head. The page itself still loads
+// nothing from anywhere else. The picture is the first one named under "## pictures" in docs/home.md.
+const SITE = 'https://lifeis.living';
+const SHARE_PICTURE = 'img/demo-home.png';
+const quoted = (text) => safe(text).replace(/"/g, '&quot;');
+const share = (title, about, address) => `<meta property="og:type" content="website">
+<meta property="og:site_name" content="Life Is">
+<meta property="og:title" content="${quoted(title)}">
+<meta property="og:description" content="${quoted(about)}">
+<meta property="og:url" content="${SITE}/${address}">
+<meta property="og:image" content="${SITE}/${SHARE_PICTURE}">
+<meta property="og:image:width" content="1280">
+<meta property="og:image:height" content="900">
+<meta property="og:image:alt" content="The Life Is front page: today, tomorrow and what needs you">
+<meta name="twitter:card" content="summary_large_image">`;
 // A bit of code in a sentence gets a Copy button only when it is a whole command or address to type or paste on its own.
 const SHELL = /^(docker|sudo|cd|curl|npm|git|ssh|brew|winget|apt|apt-get|systemctl|bash|sh|wsl|powershell|python|pip)\s+\S/;
 const ADDRESS = /^https?:\/\/[^\s/]+\S*$/;
@@ -98,12 +114,14 @@ function html(markdown) {
   return parts.join('\n');
 }
 
-const page = (title, body) => `<!doctype html>
+const page = (title, about, address, body) => `<!doctype html>
 <html lang="en">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="referrer" content="no-referrer">
+<meta name="description" content="${quoted(about)}">
+${share(title, about, address)}
 <title>${safe(title)}</title>
 <style>
   ${fontFace('fraunces-soft.woff2')}
@@ -133,10 +151,10 @@ ${body}
 `;
 
 const policy = readFileSync(path.join(here, 'privacy.md'), 'utf8');
-writeFileSync(path.join(out, 'privacy.html'), page('Life Is privacy policy', `<nav><a href="./">Life Is</a></nav>\n${html(policy)}`));
+writeFileSync(path.join(out, 'privacy.html'), page('Life Is privacy policy', 'Life Is does not collect anything about you. What you put into it stays on your own device, or on a computer you run yourself.', 'privacy', `<nav><a href="./">Life Is</a></nav>\n${html(policy)}`));
 // A plain page that sets Life Is next to other apps, each line checked against that app's own site (docs/compare.md).
 const compare = readFileSync(path.join(here, 'compare.md'), 'utf8');
-writeFileSync(path.join(out, 'compare.html'), page('Life Is next to other apps', `<nav><a href="./">Life Is</a></nav>\n${html(compare)}`));
+writeFileSync(path.join(out, 'compare.html'), page('Life Is next to other apps', 'Life Is next to HomeBox, Grocy, Mealie, Cozi, Paprika and others: where the data lives, what each one costs, and who should pick which.', 'compare', `<nav><a href="./">Life Is</a></nav>\n${html(compare)}`));
 // The front page has a layout of its own: wider, with pictures of the demo and a way into it.
 // Its words are in docs/home.md; the layout and styles are here.
 const DEMO = 'https://lifeis.living/demo/';
@@ -203,6 +221,9 @@ const androidSection = `<h2 id="android-testers">${words(say('android', 'heading
   <div class="card"><h3>${words(say('android', 'step 2 title'))}</h3><p>${words(say('android', 'step 2 text'))}</p>
     ${PLACEHOLDER(STEP2) ? `<p class="soon">${words(say('android', 'step 2 soon'))}</p>` : `<p class="act"><a class="button" href="${safe(STEP2).replace(/"/g, '&quot;')}">${words(say('android', 'step 2 button'))}</a></p>`}</div>
 </div>`;
+// While the testers button is at the top of the page (docs/home.md, "tester button:"), the testers part comes first,
+// right under the big picture. Without the button it goes back to its place near the end.
+const TESTERS_FIRST = Boolean(homePart('hero').keys['tester button']);
 
 writeFileSync(path.join(out, 'index.html'), `<!doctype html>
 <html lang="en">
@@ -211,6 +232,7 @@ writeFileSync(path.join(out, 'index.html'), `<!doctype html>
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="referrer" content="no-referrer">
 <meta name="description" content="${safe(say('page', 'description'))}">
+${share(say('page', 'title'), say('page', 'description'), '')}
 <title>${safe(say('page', 'title'))}</title>
 <link rel="icon" href="icon.png" media="(prefers-color-scheme: light)">
 <link rel="icon" href="icon-dark.png" media="(prefers-color-scheme: dark)">
@@ -246,6 +268,9 @@ writeFileSync(path.join(out, 'index.html'), `<!doctype html>
   .card h3 .lifeis { font-weight: 400; color: var(--soft); }
   .card .act { margin: .9rem 0 0; } .card .act .button { background: var(--btn); color: var(--btn-ink); min-height: 44px; margin: 0; }
   .card .soon { margin-top: .6rem; font-style: italic; }
+  .list { max-width: 46rem; padding: .4rem 1.2rem; }
+  .list p { padding: .7rem 0; border-top: 1px solid var(--line); } .list p:first-child { border-top: 0; }
+  .list b { color: var(--ink); }
   .shots { display: grid; gap: 1.2rem; grid-template-columns: repeat(auto-fit, minmax(19rem, 1fr)); }
   figure { margin: 0; } figure img { width: 100%; height: auto; border-radius: .8rem; border: 1px solid var(--line); display: block; } figcaption { font-size: .9rem; color: var(--soft); margin-top: .4rem; }
   .price { display: grid; gap: 1rem; grid-template-columns: repeat(auto-fit, minmax(16rem, 1fr)); }
@@ -254,6 +279,12 @@ writeFileSync(path.join(out, 'index.html'), `<!doctype html>
   .center { text-align: center; margin: 2.5rem 0; }
   .center .button { background: var(--btn); color: var(--btn-ink); }
   footer { border-top: 1px solid var(--line); margin-top: 4rem; padding: 1.5rem 1.1rem 3rem; font-size: .9rem; color: var(--soft); text-align: center; }
+  /* On a phone the smaller pictures sit in one row to swipe through, so they do not take three screens of scrolling. */
+  @media (max-width: 40rem) {
+    h2 { margin-top: 2.6rem; }
+    .shots { display: flex; overflow-x: auto; scroll-snap-type: x mandatory; gap: .8rem; padding-bottom: .4rem; }
+    .shots figure { flex: 0 0 86%; scroll-snap-align: start; }
+  }
 </style>
 </head>
 <body>
@@ -269,18 +300,19 @@ writeFileSync(path.join(out, 'index.html'), `<!doctype html>
   <div class="wrap" style="padding:0">
     <h1>${words(say('hero', 'heading'))}</h1>
     <p>${words(say('hero', 'text'))}</p>
-    <a class="button" href="${DEMO}">${words(say('hero', 'button'))}</a>
-    <a class="button quiet" href="#what">${words(say('hero', 'quiet button'))}</a>
+${homePart('hero').keys['tester button']
+    ? `    <a class="button" href="#android-testers">${words(homePart('hero').keys['tester button'])}</a>\n    <a class="button quiet" href="${DEMO}">${words(say('hero', 'button'))}</a>`
+    : `    <a class="button" href="${DEMO}">${words(say('hero', 'button'))}</a>\n    <a class="button quiet" href="#what">${words(say('hero', 'quiet button'))}</a>`}
   </div>
   <div class="bands" aria-hidden="true"></div>
 </header>
 <div class="wrap">
 ${shots[0] ? `<img class="shot" src="img/${shots[0][0]}" alt="${safe(shots[0][1])}" width="1280" height="900">` : ''}
-
+${TESTERS_FIRST ? `\n${androidSection}\n` : ''}
 <h2 id="what">${words(say('what', 'heading'))}</h2>
 <p class="lede">${words(say('what', 'intro'))}</p>
-<div class="grid">
-${FEATURES.map(([title, text]) => `  <div class="card"><h3><span class="lifeis">Life is</span> ${safe(title)}.</h3><p>${safe(text)}</p></div>`).join('\n')}
+<div class="card list">
+${FEATURES.map(([title, text]) => `  <p><span class="lifeis">Life is</span> <b>${safe(title)}.</b> ${safe(text)}</p>`).join('\n')}
 </div>
 
 <h2>${words(say('search', 'heading'))}</h2>
@@ -289,8 +321,8 @@ ${shots.length > 1 ? `<div class="shots">\n${shots.slice(1).map(([file, caption]
 
 <h2 id="yours">${words(say('yours', 'heading'))}</h2>
 <p class="lede">${words(say('yours', 'intro'))}</p>
-<div class="grid">
-${YOURS.map(([title, text]) => `  <div class="card"><h3>${words(title)}</h3><p>${words(text)}</p></div>`).join('\n')}
+<div class="card list">
+${YOURS.map(([title, text]) => `  <p><b>${words(title)}.</b> ${words(text)}</p>`).join('\n')}
 </div>
 
 <h2 id="price">${words(say('price', 'heading'))}</h2>
@@ -299,7 +331,7 @@ ${YOURS.map(([title, text]) => `  <div class="card"><h3>${words(title)}</h3><p>$
 ${PRICES.map((c) => `  <div class="card"><h3>${words(c.cells[0])}</h3><b>${words(c.cells[1])}</b>\n    <ul class="plain">${c.lines.map((l) => `<li>${words(l)}</li>`).join('')}</ul></div>`).join('\n')}
 </div>
 
-${androidSection}
+${TESTERS_FIRST ? '' : androidSection}
 
 <p class="center"><a class="button" href="${DEMO}">${words(say('demo', 'button'))}</a><br><span style="color:var(--soft);font-size:.95rem">${words(say('demo', 'note'))}</span></p>
 <p class="lede" style="text-align:center;margin:0 auto">${words(say('closing', 'text'))}</p>
@@ -393,6 +425,7 @@ const docPage = (guide) => `<!doctype html>
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="referrer" content="no-referrer">
 <meta name="description" content="${safe(guide.blurb)}">
+${share(`${guide.title} · Life Is`, guide.blurb, guide.slug === 'index' ? 'docs/' : `docs/${guide.slug}.html`)}
 <title>${safe(guide.title)} · Life Is</title>
 <link rel="icon" href="../icon.png" media="(prefers-color-scheme: light)">
 <link rel="icon" href="../icon-dark.png" media="(prefers-color-scheme: dark)">

@@ -48,9 +48,9 @@ const everythingKept = async () => JSON.stringify([await db.all('SELECT * FROM f
 it('a calendar followed busy only keeps the times and nothing else', async () => {
   const mine = followedCalendars(db, owner, clock, tools);
   expect(await mine.list()).toEqual([]);
-  const [work] = await mine.add({ name: 'Work', url: 'webcal://sworkr.example.org/busy/abc.ics', zone: 'America/Chicago' });
+  const [work] = await mine.add({ name: 'Work', url: 'webcal://work.example.org/busy/abc.ics', zone: 'America/Chicago' });
   expect(work).toMatchObject({ name: 'Work', show: 'busy', zone: 'America/Chicago', events: 2, problem: null });
-  expect(asked).toEqual(['https://sworkr.example.org/busy/abc.ics']);
+  expect(asked).toEqual(['https://work.example.org/busy/abc.ics']);
 
   // 19:00 universal time is 13:00 in Chicago in early March. The whole days are whole days.
   const week = await calendar(db, owner, clock).between('2046-03-05', 10);
@@ -63,8 +63,8 @@ it('a calendar followed busy only keeps the times and nothing else', async () =>
   // Nothing of what the calendar said about each thing is anywhere in the database, and the link is locked.
   const kept = await everythingKept();
   for (const word of ['Client', 'Person', 'Hotel', 'Private', 'Tour', 'Called off']) expect(kept).not.toContain(word);
-  expect(kept).toContain('locked(https://sworkr.example.org/busy/abc.ics)');
-  expect(JSON.stringify(await mine.list())).not.toContain('sworkr.example.org');
+  expect(kept).toContain('locked(https://work.example.org/busy/abc.ics)');
+  expect(JSON.stringify(await mine.list())).not.toContain('work.example.org');
 });
 
 it('titles are kept only when asked for, dropped at once when not, and never the place or notes', async () => {

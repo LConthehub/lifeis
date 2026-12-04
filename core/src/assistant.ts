@@ -4,7 +4,7 @@
  * Answers come from one of two places, chosen by the person:
  *   - the phone's own built-in AI (Apple Intelligence on an iPhone or iPad, Gemini Nano on Android), in the app.
  *     The model is part of the phone, so nothing leaves the device. It is small, so it is given less.
- *   - a model at an address, the way Sworkr's assistant works: one you run yourself (Ollama, LM Studio,
+ *   - a model at an address: one you run yourself (Ollama, LM Studio,
  *     llama.cpp's server: all speak the same OpenAI-style language). Addresses on this computer or your own
  *     network are allowed as they are. Anything else (a cloud AI) needs an explicit "yes, my information leaves
  *     this computer" tick, and that is off by default.
@@ -32,7 +32,7 @@ export const ASSISTANT_SERVICE = {
   sends: 'Only when you ask a question: your question, and what Life Is holds in the parts you check below, go to the model at the address you give. ' +
     'Nothing is sent at any other time, and the assistant can\'t change anything in Life Is. With a model on your own computer or network, nothing leaves home.',
 };
-/** LM Studio on the computer running Docker, as Sworkr starts with. Ollama is the same address with port 11434. */
+/** LM Studio on the computer running Docker. Ollama is the same address with port 11434. */
 export const DEFAULT_URL = 'http://host.docker.internal:1234/v1';
 export const AREAS = ['kitchen', 'things', 'projects', 'spending', 'calendar'] as const;
 export type Area = (typeof AREAS)[number];
