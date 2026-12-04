@@ -520,8 +520,12 @@ function CardChooser({ summary, onDone }) {
     const d = drag.current;
     d.lastY = clientY;
     const contentY = clientY - list.current.getBoundingClientRect().top;
-    const dy = Math.max(-d.rowTop, Math.min(d.listHeight - d.rowTop - d.height, contentY - d.grab - d.rowTop));
-    d.to = landingIndex(d.otherMids, d.rowTop + dy + d.height / 2);
+    const lowest = -d.rowTop;
+    const highest = d.listHeight - d.rowTop - d.height;
+    const wanted = contentY - d.grab - d.rowTop;
+    const dy = Math.max(lowest, Math.min(highest, wanted));
+    // At either end of the list the row can go no further, so it lands first or last (its middle can sit past the middle of a shorter row there).
+    d.to = wanted <= lowest ? 0 : wanted >= highest ? d.otherMids.length : landingIndex(d.otherMids, d.rowTop + dy + d.height / 2);
     setView({ key: d.key, dy, to: d.to, from: d.from, height: d.height });
   };
   const frame = () => {
@@ -643,7 +647,7 @@ function CardChooser({ summary, onDone }) {
           const style = isDrag ? { transform: `translateY(${view.dy}px)` } : shift ? { transform: `translateY(${shift}px)` } : undefined;
           return (
             <li key={key} data-card-row={key} data-dragging={isDrag ? 'true' : undefined} style={style}
-              className={`flex flex-wrap items-center gap-x-2 py-1 ${isDrag ? 'relative z-20 rounded-xl bg-card px-2 shadow-xl ring-2 ring-life-600 dark:bg-life-800 dark:ring-life-200' : 'transition-transform duration-150 motion-reduce:transition-none'}`}>
+              className={`flex flex-wrap items-center gap-x-2 py-1 ${isDrag ? 'relative z-20 rounded-xl bg-card shadow-xl ring-2 ring-inset ring-life-600 dark:bg-life-800 dark:ring-life-200' : 'transition-transform duration-150 motion-reduce:transition-none motion-reduce:duration-0'}`}>
               {canMove && <span data-handle aria-hidden="true" onPointerDown={(e) => grab(e, key, i)} onPointerMove={dragged} onPointerUp={dropped} onPointerCancel={lost} onLostPointerCapture={lost} onContextMenu={(e) => e.preventDefault()}
                 style={{ touchAction: 'none', WebkitTouchCallout: 'none', WebkitUserSelect: 'none', userSelect: 'none' }}
                 className={`flex h-11 w-11 flex-none items-center justify-center rounded-xl border border-life-200 text-xl leading-none text-life-700 hover:bg-life-50 dark:border-life-700 dark:text-life-100 dark:hover:bg-life-700 ${isDrag ? 'cursor-grabbing' : 'cursor-grab'}`}>≡</span>}

@@ -137,7 +137,7 @@ const dialog = box(page);
 const keys = await rowKeys(page);
 check('Customize Home has one row for each card they can use, in the order of the page', JSON.stringify(keys) === JSON.stringify(usual.choices.map((c) => c.key)), JSON.stringify(keys));
 const text = (await dialog.innerText()).replace(/\s+/g, ' ');
-check('the box says Check the cards you want and Use the arrows, and that hiding a card deletes nothing', /Check the cards you want\. Use the arrows to put them in order\./.test(text) && /Hiding a card deletes nothing\./.test(text), text.slice(0, 200));
+check('the box says Check the cards you want and Use the arrows, and that hiding a card deletes nothing', /Check the cards you want\. Drag them, or use the arrows, to put them in order\./.test(text) && /Hiding a card deletes nothing\./.test(text), text.slice(0, 200));
 check('each row has its name and a line about it', keys.every((k) => text.includes(labelOf(usual, k))) && usual.choices.every((c) => text.includes(c.about)));
 check('the first card has Up off and the last has Down off, and the rest can move both ways', await press(page, keys[0], 'up').isDisabled() && await press(page, keys.at(-1), 'down').isDisabled()
   && !await press(page, keys[0], 'down').isDisabled() && !await press(page, keys.at(-1), 'up').isDisabled() && !await press(page, keys[1], 'up').isDisabled());
@@ -472,6 +472,7 @@ check('letting go after that changes nothing', JSON.stringify(await rowKeys(page
 await page.keyboard.press('Escape'); await wait(300);
 check('the next Escape closes the box, as always', await box(page).count() === 0);
 await openBox(page);
+expected = await rowKeys(page); // the box opens in the saved order again, not the order the drags above left on screen
 
 // A touch cancel puts it back too.
 {
@@ -580,6 +581,7 @@ for (const size of [{ width: 375, height: 812 }, { width: 820, height: 375 }]) {
   await wait(2500);
   const scrolledDown = await dlg.evaluate((el) => [el.scrollTop, el.scrollHeight - el.clientHeight]);
   check(`${tag}: held near the bottom, the box scrolls by itself, to the end`, scrolledDown[0] > 0 && scrolledDown[1] - scrolledDown[0] <= 2, JSON.stringify(scrolledDown));
+  if (size.width === 375) await page.screenshot({ path: `${shots}/home-drag-phone.png` }); // mid-drag, the box scrolled to its end
   await up('mouse');
   const afterDown = await rowKeys(page);
   check(`${tag}: and the card lands last`, afterDown.at(-1) === first && await dlg.isVisible(), JSON.stringify(afterDown));
@@ -595,10 +597,13 @@ for (const size of [{ width: 375, height: 812 }, { width: 820, height: 375 }]) {
   check(`${tag}: and the card lands first`, (await rowKeys(page))[0] === grabbed, JSON.stringify(await rowKeys(page)));
   // Touch: a swipe on a card's words scrolls the list and moves no card; a drag on the handle moves the card and does not scroll.
   const rows = await rowKeys(page);
-  const words = await rowOf(page, rows[3]).locator('label').boundingBox();
+  // Start on the words of the row nearest the middle of the box, so the whole swipe is on the screen (at 375 high the fourth row can sit below it).
+  const dlgBox = await dlg.boundingBox();
+  const labelBoxes = await Promise.all(rows.map((k) => rowOf(page, k).locator('label').boundingBox()));
+  const words = labelBoxes.reduce((best, b) => (Math.abs(mid(b) - mid(dlgBox)) < Math.abs(mid(best) - mid(dlgBox)) ? b : best));
   const startTop = await dlg.evaluate((el) => el.scrollTop);
-  await down('touch', words.x + 40, words.y + words.height / 2);
-  await go('touch', words.x + 40, words.y + words.height / 2 - 140, 12);
+  await down('touch', words.x + 40, mid(words));
+  await go('touch', words.x + 40, mid(words) - 100, 12);
   await up('touch');
   const swiped = await dlg.evaluate((el) => el.scrollTop);
   check(`${tag}: a touch swipe on a card's words scrolls the list`, swiped > startTop + 20, `${startTop} -> ${swiped}`);
@@ -607,11 +612,12 @@ for (const size of [{ width: 375, height: 812 }, { width: 820, height: 375 }]) {
   const key2 = rows[1];
   const hh = await handleOf(page, key2).boundingBox();
   await down('touch', hh.x + hh.width / 2, mid(hh));
-  await go('touch', hh.x + hh.width / 2, mid(hh) + 100, 12);
+  // Up, past the first row: a finger moving up would scroll the box down if the handle let it (moving down at the top could not show that).
+  await go('touch', hh.x + hh.width / 2, mid(hh) - 90, 12);
   const during2 = await dlg.evaluate((el) => el.scrollTop);
   await up('touch');
   check(`${tag}: a drag on the handle with a finger does not scroll the list`, during2 === 0, `${during2}`);
-  check(`${tag}: and it moved the card down`, (await rowKeys(page)).indexOf(key2) > 1, JSON.stringify(await rowKeys(page)));
+  check(`${tag}: and it moved the card up`, (await rowKeys(page)).indexOf(key2) === 0, JSON.stringify(await rowKeys(page)));
   check(`${tag}: nothing scrolls sideways`, (await sideways(page)) <= 0 && await dlg.evaluate((el) => el.scrollWidth <= el.clientWidth + 1));
   await closeBox();
 }
