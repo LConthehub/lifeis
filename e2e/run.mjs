@@ -71,6 +71,7 @@ const SUITE = [
   { specs: ['splits'] },
   { specs: ['budget'], account: TRIAL },
   { specs: ['budget-trips'], account: TRIAL },
+  { specs: ['after-trip'], account: TRIAL },
   { specs: ['goals'], account: TRIAL },
   { specs: ['receipts'], account: TRIAL },
   { specs: ['export'] },

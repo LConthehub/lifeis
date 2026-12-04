@@ -6,6 +6,10 @@ All notable changes to Life Is are listed here. The format follows [Keep a Chang
 
 ### Added
 
+- After-trip card: tapping Done at a store opens a card at the top of Home. It lists what you got, each with a use-by
+  day to fill in as you put it away (a suggested day for food that rarely has one printed, like bananas and bread),
+  and the trip against the list: what is still on it, the receipt against the list's prices, and the grocery budget
+  left. A saved day goes on the pantry too. The card stays until you tap Done.
 - Holidays, under Plans: a plan that comes back each year, on the same date, on a weekday rule (the fourth Thursday of
   November) or on a day you set each year. Each year starts from last year's, with its own menu, guests, cards, gifts,
   decorations by spot with last year's photo, put-up and take-down lists, a dinner countdown counted back from when

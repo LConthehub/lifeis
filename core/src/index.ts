@@ -66,6 +66,8 @@ export { photoLibrary, PHOTO_SERVICE } from './photos.ts';
 export type { LibraryPhoto, PhotoLibrary, Photos } from './photos.ts';
 export { shopping, sizeOf } from './shopping.ts';
 export { trips } from './trips.ts';
+export { afterTrip, keepsFor } from './afterTrip.ts';
+export type { AfterTrip, AfterTripItem, AfterTripTools } from './afterTrip.ts';
 export { readReceipt, readBook, tieToList, sameThing, likeness, savingsSentence } from './receipt.ts';
 export type { Receipt, ReceiptItem, Tie, BookLine } from './receipt.ts';
 export type { TripDone, TripInput, TripPart, TripPlan, TripTools } from './trips.ts';

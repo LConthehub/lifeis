@@ -14,7 +14,8 @@
  *
  * The trip is kept (shopping_trips) so that a charge the bank brings in later for the same store and amount, on a
  * close day, is recognized as it and not counted again (money.ts). The lines that were got are then taken off the
- * list; their prices stay, with the store, as price history.
+ * list; their prices stay, with the store, as price history. They are also kept with the trip for the after-trip card on Home
+ * (afterTrip.ts), which asks for a use-by day for each and shows the trip against the list.
  *
  * Money is whole cents.
  */
@@ -23,12 +24,13 @@ import { reachOf, within } from './household.ts';
 import { Problem } from './problem.ts';
 import { projects } from './projects.ts';
 import { shopping } from './shopping.ts';
+import { openCard } from './afterTrip.ts';
 import { MAX_THING_PHOTO } from './inventory.ts';
 import { readReceipt, tieToList, type Receipt, type Tie } from './receipt.ts';
 import { clean, dayOrNull, labelKey, pictureType, stamp, todayOf, type Clock } from './small.ts';
 
 export type Belongs = 'menu' | 'project' | 'household' | 'groceries';
-export type TripLine = { id: number; label: string; cents: number | null; /** What was saved on it; the full price is the two together. */ saved_cents: number; assumed: boolean; belongs: Belongs; project_id: number | null; project: string | null };
+export type TripLine = { id: number; label: string; ingredient_id: number | null; cents: number | null; /** What was saved on it; the full price is the two together. */ saved_cents: number; assumed: boolean; belongs: Belongs; project_id: number | null; project: string | null };
 export type TripPart = { key: string; label: string; cents: number; lines: number; category_id: number | null; project_id: number | null };
 export type TripPlan = {
   currency: string;
@@ -42,6 +44,8 @@ export type TripPlan = {
   saved_cents: number;
   /** Lines in the buggy with no price at all. */
   unpriced: number;
+  /** The words of the lines on the list not in the buggy that go to this store, or to no store yet. */
+  left: string[];
   /** The suggested split of the receipt. One part when everything belongs together. */
   parts: TripPart[];
   /** What a part can go in. */
@@ -73,8 +77,8 @@ export function trips(db: Db, owner: number, clock: Clock = () => new Date()) {
   async function plan(store: string | null): Promise<TripPlan> {
     const shop = await shopping(db, owner, clock).summary();
     const want = (clean(store, 100) ?? '').toLowerCase();
-    const rows = await db.all<{ id: number; label: string; from_plan: number; aisle: string | null }>(
-      `SELECT g.id, g.label, g.from_plan, i.aisle FROM grocery g LEFT JOIN ingredients i ON i.id = g.ingredient_id WHERE ${within('g.owner_id', await reachOf(db, owner))} AND g.done = 1 ORDER BY g.id`);
+    const rows = await db.all<{ id: number; label: string; ingredient_id: number | null; from_plan: number; aisle: string | null }>(
+      `SELECT g.id, g.label, g.ingredient_id, g.from_plan, i.aisle FROM grocery g LEFT JOIN ingredients i ON i.id = g.ingredient_id WHERE ${within('g.owner_id', await reachOf(db, owner))} AND g.done = 1 ORDER BY g.id`);
     const supplies = await db.all<{ label: string; project_id: number; project: string }>(
       `SELECT l.label, p.id AS project_id, p.name AS project FROM project_items l JOIN projects p ON p.id = l.project_id
        WHERE p.owner_id = ? AND l.used_on IS NULL AND p.status IN ('idea', 'planned', 'active', 'paused') ORDER BY p.id, l.id`, [owner]);
@@ -85,8 +89,11 @@ export function trips(db: Db, owner: number, clock: Clock = () => new Date()) {
       const a = labelKey(r.label);
       const supply = r.from_plan ? undefined : supplies.find((s) => { const b = labelKey(s.label); return b.length >= 3 && (a === b || a.includes(b) || b.includes(a)); });
       const belongs: Belongs = r.from_plan ? 'menu' : supply ? 'project' : r.aisle && HOUSEHOLD_AISLE.test(r.aisle) ? 'household' : 'groceries';
-      lines.push({ id: r.id, label: r.label, cents: l.price_cents, saved_cents: l.saved_cents, assumed: l.assumed, belongs, project_id: supply?.project_id ?? null, project: supply?.project ?? null });
+      lines.push({ id: r.id, label: r.label, ingredient_id: r.ingredient_id, cents: l.price_cents, saved_cents: l.saved_cents, assumed: l.assumed, belongs, project_id: supply?.project_id ?? null, project: supply?.project ?? null });
     }
+    const waiting = await db.all<{ id: number; label: string }>(`SELECT g.id, g.label FROM grocery g WHERE ${within('g.owner_id', await reachOf(db, owner))} AND g.done = 0 ORDER BY g.id`);
+    // Left on the list: lines that go to this store, or to no store yet (they could have been got here).
+    const left = waiting.filter((r) => { const l = shop.lines.find((x) => x.id === r.id); return l && ['', want].includes((l.store ?? '').toLowerCase()); }).map((r) => r.label);
     const categories = await db.all<{ id: number; name: string }>(`${SEEN} ORDER BY c.owner_id = ? DESC, c.sort_order, c.id`, [owner, owner, owner]);
     const groceries = shop.grocery_budget?.category_id ?? null;
     const household = categories.find((c) => /household|house|home/i.test(c.name))?.id ?? null;
@@ -107,7 +114,7 @@ export function trips(db: Db, owner: number, clock: Clock = () => new Date()) {
     const parts = [...groups.values()].sort((a, b) => order(a) - order(b));
     return {
       currency: shop.currency, store: store ? clean(store, 100) : null, day: today(), lines,
-      estimate_cents: lines.reduce((n, l) => n + (l.cents ?? 0), 0), saved_cents: lines.reduce((n, l) => n + l.saved_cents, 0), unpriced: lines.filter((l) => l.cents === null).length,
+      estimate_cents: lines.reduce((n, l) => n + (l.cents ?? 0), 0), saved_cents: lines.reduce((n, l) => n + l.saved_cents, 0), unpriced: lines.filter((l) => l.cents === null).length, left,
       parts, categories, projects: await db.all<{ id: number; name: string }>(
         `SELECT id, name FROM projects WHERE owner_id = ? AND status IN ('idea', 'planned', 'active', 'paused') ORDER BY name COLLATE NOCASE`, [owner]),
     };
@@ -176,6 +183,8 @@ export function trips(db: Db, owner: number, clock: Clock = () => new Date()) {
           }
           entries += 1;
         }
+        // The after-trip card: what was got, to put away, and how the trip went against the list.
+        await openCard(tx, owner, tripId, mine.lines, mine.left, clock);
         const ids = mine.lines.map((l) => l.id);
         if (ids.length > 0) {
           const marks = ids.map(() => '?').join(',');

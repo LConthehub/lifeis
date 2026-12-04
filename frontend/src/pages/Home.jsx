@@ -10,6 +10,7 @@ import { RoutinesCard } from '../components/Routines';
 import GardenCard from '../components/GardenCard';
 import { HolidayRow } from '../components/HolidayCard';
 import DontForget from '../components/DontForget';
+import AfterTrip from '../components/AfterTrip';
 import JotLine from '../components/JotLine';
 import Icon, { hasIcon } from '../components/Icon';
 import { landingIndex, placeAt, scrollStep } from '../components/dragOrder';
@@ -444,6 +445,7 @@ export default function Home({ user }) {
         <button type="button" onClick={() => setChoosing(true)} className={quietButtonClass}>Customize</button>
       </div>
 
+      <AfterTrip />
       <StartCard onChanged={load} />
       <WeeklyCard />
 
