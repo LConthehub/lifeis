@@ -134,6 +134,7 @@ const SUITE = [
   { specs: ['privacy-screen-leave'], phone: true },
   { specs: ['privacy-screen-demo'], demo: true },
   { specs: ['barcode-lookups'], online: true },
+  { specs: ['audit-targets'], demo: true, audit: true },
   { specs: ['screen-sizes'], slow: true },
 ];
 
@@ -146,7 +147,7 @@ if (unknown.length) {
   process.exit(2);
 }
 const chosen = SUITE.filter((g) => (named.length ? g.specs.some((s) => named.includes(s))
-  : (!g.online || flags.has('--online')) && (!g.slow || flags.has('--slow')) && (!g.docker || flags.has('--docker'))));
+  : !g.audit && (!g.online || flags.has('--online')) && (!g.slow || flags.has('--slow')) && (!g.docker || flags.has('--docker'))));
 const left = SUITE.filter((g) => !chosen.includes(g)).flatMap((g) => g.specs);
 
 if (flags.has('--build')) {
