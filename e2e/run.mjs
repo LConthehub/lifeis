@@ -91,6 +91,7 @@ const SUITE = [
   { specs: ['collection'], account: TRIAL },
   { specs: ['bring-in'], account: TRIAL },
   { specs: ['mealboard'], account: TRIAL },
+  { specs: ['pantry-places'], account: TRIAL },
   { specs: ['homebox-in'], account: TRIAL },
   { specs: ['recipe-photos'], account: TRIAL },
   { specs: ['cooking'], account: TRIAL },

@@ -18,7 +18,9 @@ export function PlacePage() {
   const [places, setPlaces] = useState(null);
   const [things, setThings] = useState([]);
   const [titles, setTitles] = useState([]);
+  const [food, setFood] = useState([]);
   useEffect(() => {
+    axios.get('/api/kitchen/pantry').then(({ data }) => setFood(data.items)).catch(() => setFood([]));
     axios.get('/api/things/places').then(({ data }) => setPlaces(data)).catch(() => setPlaces([]));
     axios.get('/api/things/items', { params: { place_id: id } }).then(({ data }) => setThings(data)).catch(() => setThings([]));
     axios.get('/api/media', { params: { place_id: id } }).then(({ data }) => setTitles(data)).catch(() => setTitles([]));
@@ -29,6 +31,10 @@ export function PlacePage() {
   const inside = places.filter((p) => p.parent_id === id);
   const above = places.find((p) => p.id === place.parent_id);
   // Something kept in a place inside this one says which.
+  // Pantry food kept here, or in a place inside this one.
+  const under = new Set([id]);
+  for (let grew = true; grew;) { grew = false; for (const p of places) if (p.parent_id !== null && under.has(p.parent_id) && !under.has(p.id)) { under.add(p.id); grew = true; } }
+  const kept = food.filter((f) => f.place_id !== null && under.has(f.place_id));
   const deeper = (path) => (path && path !== place.path ? path.slice(place.path.length + 3) : null);
   return (
     <div className="space-y-4">
@@ -66,6 +72,19 @@ export function PlacePage() {
           </ul>
         )}
       </section>
+      {kept.length > 0 && (
+        <section className={cardClass}>
+          <h2 className="mb-2 font-semibold text-life-800 dark:text-life-50">Pantry food here <span className="text-sm font-normal text-gray-500 dark:text-life-300">{kept.length}</span></h2>
+          <ul className="divide-y divide-life-50 dark:divide-life-700">
+            {kept.map((f) => (
+              <li key={f.id} className="flex items-baseline gap-2 py-1.5 text-sm">
+                <span className="flex-1 text-gray-800 dark:text-life-50"><Link to="/pantry" className="hover:underline">{f.name}</Link> <span className="text-xs text-gray-500 dark:text-life-300">{deeper(f.place)}</span></span>
+                <span className="text-gray-500 dark:text-life-300">{f.amount}</span>
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
       <section className={cardClass}>
         <h2 className="mb-2 font-semibold text-life-800 dark:text-life-50">From the collection <span className="text-sm font-normal text-gray-500 dark:text-life-300">{titles.length || ''}</span></h2>
         {titles.length === 0 ? <p className="text-sm text-gray-500 dark:text-life-300">No films, music, books or games are kept here.</p> : (

@@ -5,11 +5,12 @@ import ScanToPantry from '../components/ScanToPantry';
 import UseItUp from '../components/UseItUp';
 import Art from '../components/Art';
 import { useSignInKind } from '../components/signInKind';
+import PlacePicker from '../components/PlacePicker';
 import { FoodDatalist, useFoodSuggestions } from '../components/FoodSuggestions';
 import Modal, { Field, inputClass, buttonClass, quietButtonClass, cardClass, errorMessage, HowThisWorks } from '../components/ui';
 
-const LOCATIONS = [['fridge', 'Fridge'], ['freezer', 'Freezer'], ['pantry', 'Cabinet'], ['spices', 'Spices'], ['other', 'Elsewhere']];
-const BLANK = { name: '', quantity: '', unit: '', location: 'pantry', expires_on: '', low_at: '' };
+const BLANK = { name: '', quantity: '', unit: '', place_id: '', expires_on: '', low_at: '' };
+const NO_SPOT = 'No spot yet';
 
 /** What's in the house, where, how much, and what's running out or going off. */
 export default function Pantry() {
@@ -25,7 +26,9 @@ export default function Pantry() {
   if (data === false) return <p className="text-sm text-gray-600 dark:text-life-200">Your pantry couldn't be loaded. Try again in a moment.</p>;
   if (!data) return null;
   const shown = data.items.filter((p) => !q || p.name.toLowerCase().includes(q.toLowerCase()));
-  const edit = (p) => setEditing({ ...BLANK, ...p, quantity: p.quantity ?? '', unit: p.unit || '', location: p.location || 'pantry',
+  // By place, the place's full path as the heading; food with no place last.
+  const groups = [...new Set(shown.map((p) => p.place || ''))].sort((a, b) => (a === '' ? 1 : b === '' ? -1 : a.toLowerCase() < b.toLowerCase() ? -1 : 1));
+  const edit = (p) => setEditing({ ...BLANK, ...p, quantity: p.quantity ?? '', unit: p.unit || '', place_id: p.place_id ?? '',
     expires_on: p.expires_on || '', low_at: p.low_at ?? '' });
   return (
     <div className="space-y-4">
@@ -58,12 +61,11 @@ export default function Pantry() {
         </div>
       ) : (
         <div className="grid gap-3 md:grid-cols-2">
-          {LOCATIONS.map(([id, label]) => {
-            const here = shown.filter((p) => (p.location || 'pantry') === id);
-            if (here.length === 0) return null;
+          {groups.map((path) => {
+            const here = shown.filter((p) => (p.place || '') === path);
             return (
-              <section key={id} className={cardClass}>
-                <h2 className="mb-1 font-semibold text-life-800 dark:text-life-50">{label}</h2>
+              <section key={path || 'none'} className={cardClass}>
+                <h2 className="mb-1 font-semibold text-life-800 dark:text-life-50">{path || NO_SPOT}</h2>
                 <ul className="divide-y divide-life-50 dark:divide-life-700">
                   {here.map((p) => (
                     <li key={p.id}>
@@ -98,13 +100,15 @@ export default function Pantry() {
 function PantryForm({ item, onDone }) {
   const [form, setForm] = useState(item);
   const [error, setError] = useState('');
+  const [places, setPlaces] = useState([]);
+  useEffect(() => { axios.get('/api/things/places').then(({ data }) => setPlaces(data)).catch(() => {}); }, []);
   const suggested = useFoodSuggestions(form.id ? '' : form.name);
   const set = (k) => (e) => setForm({ ...form, [k]: e.target.value });
   const submit = async (e) => {
     e.preventDefault();
     try {
       await axios.put('/api/kitchen/pantry', { name: form.name, quantity: form.quantity === '' ? null : Number(form.quantity), unit: form.unit || null,
-        location: form.location, expires_on: form.expires_on || null, low_at: form.low_at === '' ? null : Number(form.low_at) });
+        place_id: form.place_id === '' ? null : form.place_id, expires_on: form.expires_on || null, low_at: form.low_at === '' ? null : Number(form.low_at) });
       onDone();
     } catch (err) {
       setError(errorMessage(err, "Couldn't save. Try again."));
@@ -123,10 +127,10 @@ function PantryForm({ item, onDone }) {
         <Field label="Unit"><input list="pantry-units" value={form.unit} onChange={set('unit')} placeholder="g, lb, cup, can…" className={inputClass} /></Field>
       </div>
       <datalist id="pantry-units">{['g', 'kg', 'oz', 'lb', 'ml', 'l', 'cup', 'tbsp', 'tsp', 'can', 'jar', 'bag', 'box', 'package'].map((u) => <option key={u} value={u} />)}</datalist>
-      <div className="grid grid-cols-3 gap-3">
-        <Field label="Where">
-          <select value={form.location} onChange={set('location')} className={inputClass}>{LOCATIONS.map(([id, label]) => <option key={id} value={id}>{label}</option>)}</select>
-        </Field>
+      <Field label="Where">
+        <PlacePicker value={form.place_id} places={places} onPlaces={setPlaces} onChange={(id) => setForm((f) => ({ ...f, place_id: id }))} />
+      </Field>
+      <div className="grid grid-cols-2 gap-3">
         <Field label="Use by"><input type="date" value={form.expires_on} onChange={set('expires_on')} className={inputClass} /></Field>
         <Field label="Low at"><input type="number" min="0" step="any" value={form.low_at} onChange={set('low_at')} className={inputClass} /></Field>
       </div>
