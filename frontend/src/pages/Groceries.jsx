@@ -6,6 +6,7 @@ import ArrangeAisles from '../components/ArrangeAisles';
 import PasteList from '../components/PasteList';
 import Scanner from '../components/Scanner';
 import ShareList from '../components/ShareList';
+import { FoodDatalist, useFoodSuggestions } from '../components/FoodSuggestions';
 import { lookUpProduct } from '../components/productLookup';
 import Modal, { Field, inputClass, buttonClass, quietButtonClass, cardClass, errorMessage, fromDateInput } from '../components/ui';
 
@@ -28,6 +29,7 @@ export default function Groceries() {
   const [items, setItems] = useState(null);
   const [shop, setShop] = useState(null);
   const [text, setText] = useState('');
+  const suggested = useFoodSuggestions(text);
   const [typed, setTyped] = useState({});           // prices being typed, by line
   const [sizes, setSizes] = useState({});           // sizes being typed, by line
   const [putAway, setPutAway] = useState(true);
@@ -128,7 +130,8 @@ export default function Groceries() {
 
       <div className="flex flex-wrap items-end gap-2">
         <form onSubmit={add} className="flex w-full min-w-0 gap-2 sm:w-auto sm:flex-1">
-          <input value={text} onChange={(e) => setText(e.target.value)} placeholder="Add something: 2 lb chicken thighs" aria-label="Add to the list" className={inputClass} />
+          <input value={text} onChange={(e) => setText(e.target.value)} list="food-names" placeholder="Add something: 2 lb chicken thighs" aria-label="Add to the list" className={inputClass} />
+          <FoodDatalist id="food-names" names={suggested} />
           <button type="submit" disabled={!text.trim()} className={buttonClass}>Add</button>
         </form>
         <button type="button" onClick={() => setModal({ paste: true })} className="min-h-[44px] px-1 text-sm text-life-600 underline dark:text-life-200">Paste a list</button>

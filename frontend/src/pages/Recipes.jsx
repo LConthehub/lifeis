@@ -17,6 +17,10 @@ import { searchNow } from '../browserDemo.js';
 /** Where a recipe's picture is asked for; the version makes a changed picture show at once instead of the one remembered. */
 const photoAddress = (r) => `/api/kitchen/recipes/${r.id}/photo?v=${encodeURIComponent(r.photo_added_at || '')}`;
 
+/** Stars as words: 4.5 is "4.5 of 5". No pictures of stars. */
+const STAR_CHOICES = [...Array(10)].map((_, i) => (i + 1) / 2);
+const ratingWords = (n) => `${n} of 5`;
+
 /** The recipe box: search, tags, add, paste in, export. */
 export default function Recipes() {
   const [rows, setRows] = useState(null);
@@ -263,6 +267,7 @@ export function RecipeForm({ recipe, draft, onSaved }) {
     title: from?.title || '', description: from?.description || '', servings: from?.servings ?? '',
     prep_minutes: from?.prep_minutes ?? '', cook_minutes: from?.cook_minutes ?? '', source_url: from?.source_url || '',
     ingredients_text: from?.ingredients_text || '', steps_text: from?.steps_text || '', notes: from?.notes || '',
+    rating: from?.rating ?? '', nutrition: from?.nutrition || '',
   });
   // What it came in with (a file, a page) is names with no tag behind them yet; each is found or made when the recipe is saved.
   const [tags, setTags] = useState(() => (from?.tag_list ?? (from?.tags || []).map((t) => ({ id: null, name: t, path: t }))));
@@ -278,6 +283,7 @@ export function RecipeForm({ recipe, draft, onSaved }) {
     e.preventDefault();
     // What was read is kept alongside, as it was, so a correction can always be checked against it.
     const body = { ...form, ...(draft?.original_text ? { original_text: draft.original_text } : {}), servings: num(form.servings), prep_minutes: num(form.prep_minutes), cook_minutes: num(form.cook_minutes),
+      rating: num(form.rating), nutrition: form.nutrition.trim() ? form.nutrition : null,
       equipment: equipment.filter((row) => row.item_id !== '' || row.label.trim()).map((row) => ({
         item_id: row.item_id === '' ? null : Number(row.item_id), label: row.item_id === '' ? row.label : null,
         quantity: row.quantity === '' ? null : Number(row.quantity), note: row.note || null })) };
@@ -324,6 +330,15 @@ export function RecipeForm({ recipe, draft, onSaved }) {
         <button type="button" onClick={() => setEquipment([...equipment, { item_id: things[0] ? String(things[0].id) : '', label: '', quantity: 1, note: '' }])} className="text-sm text-life-600 hover:underline dark:text-life-200">+ Add a pan, dish or tool</button>
       </div>
       <Field label="Notes"><textarea rows={3} value={form.notes} onChange={set('notes')} className={inputClass} /></Field>
+      <div className="grid gap-3 sm:grid-cols-2">
+        <Field label="Your rating">
+          <select value={form.rating} onChange={set('rating')} className={`${inputClass} min-h-[44px]`}>
+            <option value="">None</option>
+            {STAR_CHOICES.map((n) => <option key={n} value={n}>{ratingWords(n)}</option>)}
+          </select>
+        </Field>
+      </div>
+      <Field label="Nutrition"><textarea rows={3} value={form.nutrition} onChange={set('nutrition')} placeholder="Calories 320, protein 12 g" className={inputClass} /></Field>
       <div className="grid gap-3 sm:grid-cols-2">
         <TagPicker value={tags} onChange={setTags} />
         <Field label="Where it's from"><input value={form.source_url} onChange={set('source_url')} placeholder="A link, a book, Grandma" className={inputClass} /></Field>
@@ -384,6 +399,7 @@ export function RecipePage() {
           <p className="text-sm text-gray-500 dark:text-life-200">
             {[r.prep_minutes != null && `prep ${minutesText(r.prep_minutes)}`, r.cook_minutes != null && `cook ${minutesText(r.cook_minutes)}`, r.source_url].filter(Boolean).join(' · ')}
           </p>
+          {r.rating != null && <p className="text-sm text-gray-600 dark:text-life-100" data-rating>Rated {ratingWords(r.rating)}</p>}
         </div>
         <button type="button" onClick={() => setCooking(true)} className={buttonClass}>Start cooking</button>
         <button type="button" onClick={() => setModal('plan')} className={quietButtonClass}>Add to the week</button>
@@ -456,6 +472,7 @@ export function RecipePage() {
         </section>
       </div>
       <RecipePrep recipeId={r.id} />
+      {r.nutrition && <section className={cardClass} data-section="nutrition"><h2 className="mb-1 font-semibold text-life-800 dark:text-life-50">Nutrition</h2><p className="whitespace-pre-wrap text-sm text-gray-700 dark:text-life-100">{r.nutrition}</p></section>}
       {r.notes && <section className={cardClass}><h2 className="mb-1 font-semibold text-life-800 dark:text-life-50">Notes</h2><p className="whitespace-pre-wrap text-sm text-gray-700 dark:text-life-100">{r.notes}</p></section>}
       <div className="flex flex-wrap items-center gap-3 text-xs text-gray-500 dark:text-life-300">
         {r.original_text && <button type="button" onClick={() => setShowOriginal(!showOriginal)} className="underline">{showOriginal ? 'Hide' : 'Show'} the original as it came in</button>}

@@ -5,6 +5,7 @@ import ScanToPantry from '../components/ScanToPantry';
 import UseItUp from '../components/UseItUp';
 import Art from '../components/Art';
 import { useSignInKind } from '../components/signInKind';
+import { FoodDatalist, useFoodSuggestions } from '../components/FoodSuggestions';
 import Modal, { Field, inputClass, buttonClass, quietButtonClass, cardClass, errorMessage, HowThisWorks } from '../components/ui';
 
 const LOCATIONS = [['fridge', 'Fridge'], ['freezer', 'Freezer'], ['pantry', 'Cabinet'], ['spices', 'Spices'], ['other', 'Elsewhere']];
@@ -97,6 +98,7 @@ export default function Pantry() {
 function PantryForm({ item, onDone }) {
   const [form, setForm] = useState(item);
   const [error, setError] = useState('');
+  const suggested = useFoodSuggestions(form.id ? '' : form.name);
   const set = (k) => (e) => setForm({ ...form, [k]: e.target.value });
   const submit = async (e) => {
     e.preventDefault();
@@ -114,7 +116,8 @@ function PantryForm({ item, onDone }) {
   };
   return (
     <form onSubmit={submit} className="space-y-3">
-      <Field label="Name *"><input required autoFocus={!form.id} readOnly={!!form.id} value={form.name} onChange={set('name')} placeholder="e.g. Flour" className={inputClass} /></Field>
+      <Field label="Name *"><input required autoFocus={!form.id} readOnly={!!form.id} value={form.name} onChange={set('name')} list="food-names" placeholder="e.g. Flour" className={inputClass} /></Field>
+      <FoodDatalist id="food-names" names={suggested} />
       <div className="grid grid-cols-2 gap-3">
         <Field label="How much (optional)"><input type="number" min="0" step="any" value={form.quantity} onChange={set('quantity')} className={inputClass} /></Field>
         <Field label="Unit"><input list="pantry-units" value={form.unit} onChange={set('unit')} placeholder="g, lb, cup, can…" className={inputClass} /></Field>

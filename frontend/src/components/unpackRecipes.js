@@ -2,6 +2,9 @@
 //
 // Paprika's export (.paprikarecipes) is a zip whose entries are each one gzip-compressed JSON recipe. Life Is's
 // own export is a zip of folders holding recipe.json and original.txt. A .json file is schema.org recipe JSON.
+// A MealBoard export is a zip holding its own files at the top (recipes.json, mealplans.json, mealtypes.json and so on).
+// Its recipes are read like any others; what else it holds (planned meals, saved menus, meal names, aisles, names offered
+// while typing) is handed back as `rest`, to be looked over and brought in after the recipes.
 // The browser (and the phone's web view) decompress with DecompressionStream, so nothing from Node is needed
 // and Life Is's core never has to know a binary format. Nothing is sent anywhere by opening a file.
 
@@ -98,6 +101,12 @@ function takePicture(data) {
   return picture;
 }
 
+/** Whether the entries are a MealBoard export: its recipes at the top of the zip, with its planner or its meal types. */
+function mealBoardEntries(entries) {
+  const top = new Map(entries.filter((e) => !e.name.includes('/')).map((e) => [e.name.toLowerCase(), e]));
+  return top.has('recipes.json') && (top.has('mealplans.json') || top.has('mealtypes.json')) ? top : null;
+}
+
 /**
  * A chosen file, unpacked: what the server's routes are sent. `sources` are the recipes' JSON (with an
  * `original` where a Life Is export has one), `unreadable` the entries that couldn't be opened and why.
@@ -120,8 +129,35 @@ export async function unpackRecipeFile(file) {
       sources.push({ name, data: one, ...(original != null ? { original } : {}), ...(picture ? { has_photo: true } : {}) });
     }
   };
-  if (isZip(bytes)) {
-    const entries = zipEntries(bytes).filter((e) => !e.name.endsWith('/') && !e.name.startsWith('__MACOSX/') && !baseName(e.name).startsWith('.'));
+  // What a MealBoard export holds besides its recipes, as MealBoard wrote it; null when the file isn't one, or has none of it.
+  let rest = null;
+  let restTooBig = false;
+  const entries = isZip(bytes) ? zipEntries(bytes).filter((e) => !e.name.endsWith('/') && !e.name.startsWith('__MACOSX/') && !baseName(e.name).startsWith('.')) : null;
+  const board = entries ? mealBoardEntries(entries) : null;
+  if (board) {
+    const json = async (name) => {
+      const found = board.get(name);
+      if (!found) return undefined;
+      try { return JSON.parse(decode(await found.read())); } catch { return undefined; }
+    };
+    let list;
+    try { list = JSON.parse(decode(await board.get('recipes.json').read())); } catch { throw new Error("That MealBoard file's recipes couldn't be read."); }
+    if (!Array.isArray(list)) throw new Error("That MealBoard file's recipes couldn't be read.");
+    if (list.length > MAX_RECIPES) throw new Error('That file has more than 2,000 recipes. Import it as two files.');
+    for (const one of list) {
+      if (!one || typeof one !== 'object' || Array.isArray(one)) { unreadable.push({ name: 'A recipe', why: "It isn't a recipe Life Is can read" }); continue; }
+      // Its picture is a zip entry, read only when its batch is about to be sent.
+      const entry = typeof one.lifeisPhoto === 'string' ? entries.find((e) => e.name === one.lifeisPhoto) : null;
+      delete one.lifeisPhoto;
+      if (entry) photos.set(sources.length, () => entry.read());
+      sources.push({ name: typeof one.name === 'string' && one.name.trim() ? one.name : 'A recipe', data: one, ...(entry ? { has_photo: true } : {}) });
+    }
+    const wanted = { mealplans: await json('mealplans.json'), menus: await json('menus.json'), mealtypes: await json('mealtypes.json'), aisles: await json('aisles.json'), names: await json('ingredientsbank.json') };
+    const given = Object.fromEntries(Object.entries(wanted).filter(([, v]) => v !== undefined && v !== null));
+    if (Object.keys(given).length > 0) {
+      if (new Blob([JSON.stringify(given)]).size > MAX_SENT_BYTES) restTooBig = true; else rest = given;
+    }
+  } else if (entries) {
     const originals = new Map(entries.filter((e) => baseName(e.name) === 'original.txt').map((e) => [folderOf(e.name), e]));
     for (const entry of entries) {
       const name = baseName(entry.name);
@@ -145,15 +181,18 @@ export async function unpackRecipeFile(file) {
   if (sources.length + unreadable.length === 0) throw new Error('No recipes were found in that file.');
   const body = { sources, unreadable };
   if (new Blob([JSON.stringify(body)]).size > MAX_SENT_BYTES) throw new Error("That's more than can be imported at once. Import it as two files.");
-  return { body, pictures: photos.size, photos };
+  return { body, pictures: photos.size, photos, rest, restTooBig };
 }
 
-/** A Paprika picture (base64) shrunk to a size worth keeping, as base64 again; null when it can't be opened as a picture. */
-async function shrunk(base64) {
+/** A picture shrunk to a size worth keeping, as base64 again; null when it can't be opened as a picture. It is base64 text (Paprika), bytes, or a function that gives the bytes (a MealBoard zip's entry). */
+async function shrunk(picture) {
   try {
-    const raw = atob(base64);
-    const bytes = new Uint8Array(raw.length);
-    for (let i = 0; i < raw.length; i += 1) bytes[i] = raw.charCodeAt(i);
+    let bytes = typeof picture === 'function' ? await picture() : picture;
+    if (typeof bytes === 'string') {
+      const raw = atob(bytes);
+      bytes = new Uint8Array(raw.length);
+      for (let i = 0; i < raw.length; i += 1) bytes[i] = raw.charCodeAt(i);
+    }
     const small = await shrink(new Blob([bytes]));
     return small.length <= 4 * 1024 * 1024 ? small : null;
   } catch {
