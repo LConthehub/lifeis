@@ -77,6 +77,7 @@ export type { Followed, FollowedCalendars, FollowInput, ReadEvent, Show } from '
 export { recipeFromPage, recipeFromWeb, RECIPE_WEB_SERVICE } from './recipeWeb.ts';
 export { makeBackup, restoreBackup, PASSPHRASE_MIN } from './backup.ts';
 export { accessNow, decide, isPaidPath, ENDED_MESSAGE, PAID_PARTS, PRICE, TRIAL_DAYS, type Access, type Held } from './access.ts';
+export { trialKept, earliestDay, TRIAL_KEY, type TrialKeystore } from './trialKept.ts';
 export { money } from './money.ts';
 export { budget, perMonth, billPerMonth, incomeIn, billDates, INCOME_EVERY } from './budget.ts';
 export type { Budget, BudgetTools, BillLine, Goal, GoalQuestion, IncomeLine, Safe, Year } from './budget.ts';
