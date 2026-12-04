@@ -29,7 +29,8 @@ let unlock = null;
 async function onThisPhone() {
   // On a phone the database is encrypted. In a browser, where the app is only tried out, a stand-in is used.
   const { db, saved } = onPhone ? await (await import('./nativeDatabase.js')).openNativeDatabase() : await (await import('./database.js')).openDeviceDatabase();
-  await migrate(db);
+  // An update that changes the database first makes a copy of it, when weekly backups are on (autoBackup.js).
+  await migrate(db, () => import('./autoBackup.js').then((m) => m.backupBeforeUpdate(db)).then(() => {}));
   const { deviceAnswers } = await import('./answer.js');
   const fetcher = onPhone ? (await import('./outside.js')).phoneFetcher : undefined;
   // The phone's own built-in AI, where it has one. In a browser, where the app is only tried out, a test can

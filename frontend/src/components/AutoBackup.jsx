@@ -86,7 +86,7 @@ export default function AutoBackup() {
       )}
       {s.on && (
         <>
-          <p className="mt-1 text-sm text-gray-800 dark:text-life-50" data-auto-last>On. Last one made {s.last ? ago(s.last) : 'not yet'}{s.where === 'documents' ? ', in Documents, in the folder Life Is' : s.where === 'app' ? ", in the app's own storage on this phone" : ''}. The newest two are kept.</p>
+          <p className="mt-1 text-sm text-gray-800 dark:text-life-50" data-auto-last>On. Last one made {s.last ? ago(s.last) : 'not yet'}{s.where === 'documents' ? ', in Documents, in the folder Life Is' : s.where === 'app' ? ", in the app's own storage on this phone" : ''}. The newest two are kept. Before an update changes what this phone holds, one more is made beside them (life-is-before-update).</p>
           {s.problem && <p className="mt-1 text-sm text-red-600" role="alert">The last try didn't work: {s.problem}</p>}
           <p className="mt-2 rounded-lg bg-honey-100 px-3 py-2 text-sm text-honey-700">These stay on this phone, so they are lost if the phone is. Save a copy somewhere else now and then: it takes one tap, with nothing to type.</p>
           <div className="mt-3 flex flex-wrap gap-2">
