@@ -214,12 +214,12 @@ export function FixAmounts({ dish, step, onSave, onClear, onClose }) {
       <div role="group" aria-label="Fix amounts for this step" className="max-h-[92vh] w-full overflow-y-auto rounded-t-2xl bg-card p-4 text-gray-900 shadow-xl dark:bg-life-800 dark:text-life-50 sm:max-w-lg sm:rounded-2xl">
         <h2 className="text-lg font-semibold text-life-800 dark:text-life-50">Fix amounts</h2>
         <p className="mt-1 break-words text-sm text-gray-700 dark:text-life-100">{step.text}</p>
-        <p className="mt-2 text-sm text-gray-600 dark:text-life-200">Tick what this step uses. Add an amount if you like. Everyone who cooks this recipe sees it.</p>
+        <p className="mt-2 text-sm text-gray-600 dark:text-life-200">Check what this step uses. Add an amount if you like. Everyone who cooks this recipe sees it.</p>
         <ul className="mt-3 space-y-2">
           {rows.map((r, i) => (
             <li key={r.index} className="rounded-xl border border-life-200 px-3 py-2 dark:border-life-600">
               <label className="flex min-h-[44px] items-center gap-3 text-base">
-                <input ref={i === 0 ? first : null} type="checkbox" checked={r.on} onChange={(e) => set(i, { on: e.target.checked })} className="h-6 w-6 shrink-0" />
+                <input ref={i === 0 ? first : null} type="checkbox" checked={r.on} onChange={(e) => set(i, { on: e.target.checked })} className="h-6 w-6 shrink-0 accent-life-600" />
                 <span className="min-w-0 break-words">{r.text}</span>
               </label>
               {r.on && <input value={r.amount} onChange={(e) => set(i, { amount: e.target.value })} maxLength={80} aria-label={`Amount for ${r.text}`} placeholder="Amount (optional)"
