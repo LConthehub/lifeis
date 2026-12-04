@@ -399,7 +399,7 @@ export function everydayRoutes(db: Db, options: Outside = {}): Route[] {
       return { body: photo.bytes, headers: { 'Content-Type': photo.type, 'Cache-Control': 'private, max-age=60', 'X-Content-Type-Options': 'nosniff' } };
     }],
 
-    ['GET', /^\/api\/kitchen\/pantry$/, async (c) => ({ json: await c.kitchen.listPantry(true) })],
+    ['GET', /^\/api\/kitchen\/pantry$/, async (c) => ({ json: await c.kitchen.listPantry(c.query.get('look') !== '1') })], // ?look=1: another page only looks, so nothing is made
     ['PUT', /^\/api\/kitchen\/pantry$/, async (c) => ({
       json: await c.kitchen.savePantry({
         name: read.text(c.body, 'name'), quantity: read.maybeNumber(c.body, 'quantity'), unit: read.maybeText(c.body, 'unit'),

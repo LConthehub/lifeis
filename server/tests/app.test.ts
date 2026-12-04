@@ -543,6 +543,9 @@ it('a home inventoried over the web: scanning, moving, uses, activities, sticker
 
 it('pantry food is kept in a place: the first look makes Fridge and Freezer, any place works, old callers still do, and a kid can look but not change', async () => {
   const admin = await owner();
+  // Another page that only looks at the pantry (a place's page, the list of places) makes nothing.
+  expect((await admin.get('/api/kitchen/pantry?look=1')).json.items).toEqual([]);
+  expect((await admin.get('/api/things/places')).json).toEqual([]);
   const first = (await admin.get('/api/kitchen/pantry')).json;
   expect(first.items).toEqual([]);
   const places = (await admin.get('/api/things/places')).json as { id: number; path: string }[];

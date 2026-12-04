@@ -1,4 +1,4 @@
-import { useId, useMemo, useState } from 'react';
+import { useId, useMemo, useRef, useState } from 'react';
 import axios from 'axios';
 import { inputClass, quietButtonClass, errorMessage } from './ui';
 
@@ -33,6 +33,7 @@ export default function PlacePicker({ value, places, onChange, onPlaces }) {
   const [inside, setInside] = useState(null);   // null, or { parent, words }: a new spot being made inside one
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
+  const pointer = useRef(null);
   const chosen = typeof value === 'number' ? places.find((p) => p.id === value) : null;
   const q = (text ?? '').trim().toLowerCase();
 
@@ -141,16 +142,26 @@ export default function PlacePicker({ value, places, onChange, onPlaces }) {
         <input role="combobox" aria-expanded={open} aria-controls={`${id}-list`} aria-autocomplete="list" aria-label="Where"
           aria-activedescendant={open && rows[active] ? `${id}-${active}` : undefined} autoComplete="off"
           value={text ?? chosen?.path ?? ''} placeholder="Type a spot, like freezer" className={`${inputClass} min-h-[44px]`}
-          onFocus={() => { setText(''); setActive(0); }} onClick={() => { if (text === null) { setText(''); setActive(0); } }} onBlur={() => setText(null)}
+          onFocus={(e) => {
+            setText(''); setActive(0);
+            // On a phone the keyboard takes the lower half: bring the box to the top so the spots under it can be seen.
+            const box = e.target;
+            if (window.matchMedia?.('(max-width: 640px)').matches) setTimeout(() => box.scrollIntoView?.({ block: 'start', behavior: 'smooth' }), 250);
+          }} onClick={() => { if (text === null) { setText(''); setActive(0); } }} onBlur={() => setText(null)}
           onChange={(e) => { setText(e.target.value); setActive(0); }} onKeyDown={keys} />
         {open && (
           // Pressing the list keeps the box focused, so choosing a row is not lost to the box closing first. A click inside a form's label would otherwise be passed on to the box and open the list again.
-          <div onMouseDown={(e) => e.preventDefault()} onClick={(e) => e.preventDefault()} className="absolute z-20 mt-1 w-full overflow-hidden rounded-xl border border-life-200 bg-card shadow-lg dark:border-life-700 dark:bg-life-800">
+          <div onMouseDown={(e) => e.preventDefault()} onClick={(e) => e.preventDefault()} className="mt-1 overflow-hidden rounded-xl border border-life-200 bg-card shadow-lg dark:border-life-700 dark:bg-life-800">
             {!q && rows.length > 0 && <p className="px-3 pb-0.5 pt-2 text-[11px] uppercase tracking-wide text-gray-500 dark:text-life-300">Used lately</p>}
             <ul role="listbox" id={`${id}-list`} aria-label="Spots">
               {rows.map((row, n) => (
                 <li key={row.add !== undefined ? 'add' : row.spot.id} id={`${id}-${n}`} role="option" aria-selected={n === active}
-                  onClick={() => pick(row)} onMouseEnter={() => setActive(n)}
+                  onClick={() => pick(row)} onMouseMove={(e) => {
+                    // Only a pointer that really moved picks a row: the list moving under a still pointer (as the box is brought up) does not.
+                    const at = `${e.clientX},${e.clientY}`;
+                    if (pointer.current !== null && pointer.current !== at) setActive(n);
+                    pointer.current = at;
+                  }}
                   className={`flex min-h-[48px] cursor-pointer flex-col justify-center border-t border-life-50 px-3 py-1.5 first:border-t-0 dark:border-life-700 ${n === active ? 'bg-life-50 dark:bg-life-700' : ''}`}>
                   {row.add !== undefined ? (
                     <span className="text-sm font-semibold text-life-700 dark:text-life-100">Add a new spot called "{row.add}"</span>

@@ -51,7 +51,7 @@ export function PlacePage() {
   const [making, setMaking] = useState(null);   // null, or the words of a spot being made inside this one
   const [problem, setProblem] = useState('');
   const load = useCallback(() => {
-    axios.get('/api/kitchen/pantry').then(({ data }) => setFood(data.items)).catch(() => setFood([]));
+    axios.get('/api/kitchen/pantry', { params: { look: 1 } }).then(({ data }) => setFood(data.items)).catch(() => setFood([]));
     axios.get('/api/things/places').then(({ data }) => setPlaces(data)).catch(() => setPlaces([]));
     axios.get('/api/things/items', { params: { place_id: id } }).then(({ data }) => setThings(data)).catch(() => setThings([]));
     axios.get('/api/media', { params: { place_id: id } }).then(({ data }) => setTitles(data)).catch(() => setTitles([]));

@@ -616,7 +616,7 @@ export function PlacesPage() {
   const [find, setFind] = useState('');
   const load = useCallback(() => {
     axios.get('/api/things/places').then(({ data }) => setPlaces(data)).catch(() => setPlaces([]));
-    axios.get('/api/kitchen/pantry').then(({ data }) => setFood(data.items)).catch(() => setFood([]));
+    axios.get('/api/kitchen/pantry', { params: { look: 1 } }).then(({ data }) => setFood(data.items)).catch(() => setFood([]));
   }, []);
   useEffect(() => { load(); }, [load]);
   if (!places) return null;
