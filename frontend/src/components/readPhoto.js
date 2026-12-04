@@ -8,6 +8,23 @@ import { asset } from '../browserDemo.js';
 
 const LONGEST_SIDE = 2400;
 
+/** How long getting the reader ready may take before Life Is says so, instead of waiting for good. */
+const READY_WITHIN_MS = 90_000;
+
+/**
+ * In the phone app the word file is plain, not packed. Android's app builder unpacks .gz files and drops the ".gz"
+ * from their names, so asking for eng.traineddata.gz there finds nothing, and the reader waited for ever (seen on the
+ * test phone, Dec 3, 2026). A browser or a hosted Life Is gets the packed file, as before.
+ */
+const inPhoneApp = () => typeof window !== 'undefined' && Boolean(window.Capacitor?.isNativePlatform?.());
+
+/** `promise`, or an error once `ms` have passed with no answer. */
+function within(promise, ms) {
+  let timer;
+  return Promise.race([promise, new Promise((_, reject) => { timer = setTimeout(() => reject(new Error('The reader did not get ready in time.')), ms); })])
+    .finally(() => clearTimeout(timer));
+}
+
 /** The photo, no larger than the reader needs: phone photos are far bigger than helps, and slow to read. */
 async function prepared(file) {
   const picture = await createImageBitmap(file, { imageOrientation: 'from-image' });
@@ -24,13 +41,13 @@ async function prepared(file) {
 export async function readPhotos(files, say = () => {}) {
   const { createWorker } = await import('tesseract.js');
   let page = 0;
-  const worker = await createWorker('eng', 1, {
-    workerPath: asset('ocr/worker.min.js'), corePath: asset('ocr/'), langPath: asset('ocr/'), workerBlobURL: false, gzip: true,
+  const worker = await within(createWorker('eng', 1, {
+    workerPath: asset('ocr/worker.min.js'), corePath: asset('ocr/'), langPath: asset('ocr/'), workerBlobURL: false, gzip: !inPhoneApp(),
     logger: (m) => {
       if (m.status === 'recognizing text') say(`Reading${files.length > 1 ? ` page ${page} of ${files.length}` : ''}… ${Math.round(m.progress * 100)}%`);
       else say('Getting the reader ready…');
     },
-  });
+  }), READY_WITHIN_MS);
   try {
     const texts = [];
     for (const file of files) {
