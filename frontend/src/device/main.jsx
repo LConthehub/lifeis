@@ -7,7 +7,7 @@ import React from 'react';
 import ReactDOM from 'react-dom/client';
 import axios from 'axios';
 import { Capacitor } from '@capacitor/core';
-import { migrate } from '../../../core/src/index.ts';
+import { makeBackup, migrate } from '../../../core/src/index.ts';
 import App from '../App';
 import '../index.css';
 import '../timeZone.js';
@@ -33,7 +33,7 @@ async function onThisPhone() {
   const name = (await kept.get('database_name')) || undefined;
   const { db, saved } = onPhone ? await (await import('./nativeDatabase.js')).openNativeDatabase(name) : await (await import('./database.js')).openDeviceDatabase(name);
   // An update that changes the database first makes a copy of it, when weekly backups are on (autoBackup.js).
-  await migrate(db, () => import('./autoBackup.js').then((m) => m.backupBeforeUpdate(db)).then(() => {}));
+  await migrate(db, () => import('./autoBackup.js').then((m) => m.backupBeforeUpdate(db, makeBackup)).then(() => {}));
   const { deviceAnswers } = await import('./answer.js');
   const fetcher = onPhone ? (await import('./outside.js')).phoneFetcher : undefined;
   // The phone's own built-in AI, where it has one. In a browser, where the app is only tried out, a test can

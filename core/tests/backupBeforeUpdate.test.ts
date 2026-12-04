@@ -19,7 +19,7 @@ const phone = {
 
 // @ts-expect-error a page-side file, plain JavaScript with no types
 import { backupBeforeUpdate } from '../../frontend/src/device/autoBackup.js';
-import { restoreBackup } from '../src/backup.ts';
+import { makeBackup, restoreBackup } from '../src/backup.ts';
 import { LATEST, MIGRATIONS, currentVersion, migrate } from '../src/migrations.ts';
 import { memoryDb } from './memoryDb.ts';
 
@@ -45,7 +45,7 @@ it('makes a copy of the old shape before the update, when weekly backups are on,
   store.set('auto_backup', { on: true, last: null, where: 'documents', carry: false });
   const db = await older();
   const before = await currentVersion(db);
-  await migrate(db, () => backupBeforeUpdate(db, phone).then(() => {}));
+  await migrate(db, () => backupBeforeUpdate(db, makeBackup, phone).then(() => {}));
   expect(await currentVersion(db)).toBe(LATEST);
   const file = files.get(`DOCUMENTS:${PATH}`)!;
   expect(file).toBeTruthy();
@@ -58,7 +58,7 @@ it('makes a copy of the old shape before the update, when weekly backups are on,
 
 it('makes nothing when weekly backups are off, and a new database is not copied', async () => {
   const db = await older();
-  await migrate(db, () => backupBeforeUpdate(db, phone).then(() => {}));
+  await migrate(db, () => backupBeforeUpdate(db, makeBackup, phone).then(() => {}));
   expect(files.size).toBe(0);
   const brand = memoryDb();
   let called = false;
@@ -71,10 +71,10 @@ it('falls back to the app\'s own storage, and replaces the one before', async ()
   store.set('auto_backup', { on: true, last: null, where: 'app', carry: false });
   refuseDocuments = true;
   const db = await older();
-  expect(await backupBeforeUpdate(db, phone)).toBe(true);
+  expect(await backupBeforeUpdate(db, makeBackup, phone)).toBe(true);
   expect(files.has(`DATA:${PATH}`)).toBe(true);
   const first = files.get(`DATA:${PATH}`);
-  await backupBeforeUpdate(db, phone);
+  await backupBeforeUpdate(db, makeBackup, phone);
   expect(files.size).toBe(1);
   expect(files.get(`DATA:${PATH}`)).not.toBe(first);
 });
@@ -83,7 +83,7 @@ it('never stops the app opening: a failure is recorded for Settings and the upda
   store.set('backup_passphrase', 'short');
   store.set('auto_backup', { on: true, last: '2046-03-01T00:00:00.000Z', where: 'documents', carry: false });
   const db = await older();
-  await migrate(db, () => backupBeforeUpdate(db, phone).then(() => {}));
+  await migrate(db, () => backupBeforeUpdate(db, makeBackup, phone).then(() => {}));
   expect(await currentVersion(db)).toBe(LATEST);
   expect(files.size).toBe(0);
   const state = store.get('auto_backup') as { on: boolean; last: string; problem: string };

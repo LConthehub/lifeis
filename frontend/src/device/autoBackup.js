@@ -16,7 +16,6 @@
  * and brings it back to a new phone, where the first screen finds it and asks for the passphrase.
  */
 import axios from 'axios';
-import { makeBackup } from '../../../core/src/index.ts';
 import { kept } from './kept.js';
 
 const FOLDER = 'Life Is';
@@ -135,10 +134,12 @@ export async function turnOffAutoBackup() {
 /**
  * Called by the app before an update changes the phone's database (the core's migrate tells it the old and new
  * version). When weekly backups are on, makes a copy first and puts it beside the weekly ones. Whatever goes wrong,
- * it answers false and records the problem for Settings; it never stops the app from opening. (`files` is for tests:
- * a stand-in for the phone's Filesystem.)
+ * it answers false and records the problem for Settings; it never stops the app from opening. `makeBackup` is the
+ * core's, handed in by main.jsx: this file is also loaded by a web page (AutoBackup.jsx), and pages never import
+ * from core, or the image, which builds the pages from frontend/ alone, fails. (`files` is for tests: a stand-in for
+ * the phone's Filesystem.)
  */
-export async function backupBeforeUpdate(db, files = null) {
+export async function backupBeforeUpdate(db, makeBackup, files = null) {
   let s = null;
   try {
     s = await autoBackupState();
