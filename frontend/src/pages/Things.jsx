@@ -3,7 +3,8 @@ import { Link, useNavigate } from 'react-router-dom';
 import Icon, { Dots } from '../components/Icon';
 import axios from 'axios';
 import Modal, { Field, HowThisWorks, inputClass, buttonClass, quietButtonClass, cardClass, errorMessage } from '../components/ui';
-import { ScanSticker } from './Places';
+import { Long, ScanSticker } from './Places';
+import { countWords, placeCounts } from '../placeCounts';
 import PlacePicker from '../components/PlacePicker';
 import { kindChoices, useProjectKinds } from '../projectKinds';
 import { KindPicker } from '../components/ListPicker';
@@ -611,10 +612,18 @@ export function PlacesPage() {
   const [places, setPlaces] = useState(null);
   const [editing, setEditing] = useState(null);
   const [scanning, setScanning] = useState(false);
-  const load = useCallback(() => { axios.get('/api/things/places').then(({ data }) => setPlaces(data)).catch(() => setPlaces([])); }, []);
+  const [food, setFood] = useState([]);
+  const [find, setFind] = useState('');
+  const load = useCallback(() => {
+    axios.get('/api/things/places').then(({ data }) => setPlaces(data)).catch(() => setPlaces([]));
+    axios.get('/api/kitchen/pantry').then(({ data }) => setFood(data.items)).catch(() => setFood([]));
+  }, []);
   useEffect(() => { load(); }, [load]);
   if (!places) return null;
-  const depth = (p) => p.path.split(' › ').length - 1;
+  // The rooms, each with what is kept in it and in everything inside it; typing finds a spot at any depth.
+  const counts = placeCounts(places, food);
+  const word = find.trim().toLowerCase();
+  const shown = (word ? places.filter((p) => p.path.toLowerCase().includes(word)) : places.filter((p) => p.parent_id === null)).sort((x, y) => x.path.localeCompare(y.path));
   return (
     <div className="space-y-4">
       <div className="flex flex-wrap items-center gap-2">
@@ -635,17 +644,21 @@ export function PlacesPage() {
           </HowThisWorks>
         </div>
       ) : (
-        <section className={cardClass}>
-          <ul className="divide-y divide-life-50 dark:divide-life-700">
-            {places.map((p) => (
+        <section className={`${cardClass} space-y-2`}>
+          {<input value={find} onChange={(e) => setFind(e.target.value)} aria-label="Find a place" placeholder="Find a place" className={`${inputClass} min-h-[44px]`} />}
+          {shown.length === 0 && <p className="text-sm text-gray-500 dark:text-life-300">Nothing matches that.</p>}
+          <ul className="divide-y divide-life-100 dark:divide-life-700">
+            <Long items={shown}>{(p) => (
               <li key={p.id} className="flex items-center gap-2">
-                <Link to={`/things/places/${p.id}`} className="flex flex-1 items-center gap-2 py-2 text-left hover:underline" style={{ paddingLeft: `${depth(p) * 1.25}rem` }}>
-                  <span className="flex-1 text-sm text-gray-800 dark:text-life-50">{p.name}{p.note && <span className="ml-2 text-xs text-gray-500 dark:text-life-300">{p.note}</span>}</span>
-                  <span className="text-xs text-gray-500 dark:text-life-300">{p.items > 0 ? `${p.items} ${p.items === 1 ? 'thing' : 'things'}` : ''}</span>
+                <Link to={`/things/places/${p.id}`} className="flex min-h-[52px] flex-1 items-center gap-2 py-1 text-left hover:underline">
+                  <span className="flex-1 text-sm text-gray-800 dark:text-life-50">{p.name}{p.note && <span className="ml-2 text-xs text-gray-500 dark:text-life-300">{p.note}</span>}
+                    {word && p.path !== p.name && <span className="block text-xs text-gray-500 dark:text-life-300">{p.path.split(' › ').slice(0, -1).join(' › ')}</span>}</span>
+                  <span className="text-xs text-gray-500 dark:text-life-300">{countWords(counts.get(p.id))}</span>
+                  <span aria-hidden="true" className="text-gray-500 dark:text-life-300">›</span>
                 </Link>
-                <button type="button" onClick={() => setEditing(p)} aria-label={`Change ${p.name}`} className="text-xs text-life-600 hover:underline dark:text-life-200">Change</button>
+                <button type="button" onClick={() => setEditing(p)} aria-label={`Change ${p.name}`} className="min-h-[44px] px-1 text-xs text-life-600 hover:underline dark:text-life-200">Change</button>
               </li>
-            ))}
+            )}</Long>
           </ul>
         </section>
       )}
