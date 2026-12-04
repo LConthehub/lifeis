@@ -37,7 +37,11 @@ it('the morning round says when to leave for an event that has a time and minute
   await cal.createEvent({ title: 'Pickup', day: '2046-03-07', time: '15:00', travel_minutes: 20 });
   const lines = (await reminders(db, ana, clock).digest()).lines.filter((l) => l.kind === 'dates');
   expect(lines.map((l) => l.title)).toContain('Dentist at 3:00 pm. Leave by 2:35 pm.');
-  expect(lines.find((l) => l.title === 'Haircut')).toMatchObject({ detail: 'today at 09:30' });
+  expect(lines.find((l) => l.title === 'Haircut')).toMatchObject({ detail: 'today at 9:30 am' });
+  // No line of the round, and none of the text sent out from it, shows a 24-hour time like 09:30 or 15:00.
+  const round = await reminders(db, ana, clock).digest();
+  expect(JSON.stringify(round.lines)).not.toMatch(/\b([01]?\d|2[0-3]):[0-5]\d(?!\s?[ap]m)/);
+  expect(round.text).not.toMatch(/\b([01]?\d|2[0-3]):[0-5]\d(?!\s?[ap]m)/);
   expect(lines.find((l) => l.title === 'Market')).toMatchObject({ detail: 'today' });
   expect(lines.map((l) => l.title).join('|')).not.toContain('Pickup');
   // Someone else's morning does not have it.

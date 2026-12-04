@@ -57,6 +57,10 @@ it('prep steps and routine times, off, say only how many; on, they name the step
     expect('largeBody' in note).toBe(false);
   }
   expect(words.prepNote(step, true)).toEqual({ title: 'Life Is: Thaw the chicken', body: 'For Roast chicken at 6 pm', url: '/week' });
+  // /api/prep/coming gives the meal time as 24-hour text; the phone says am or pm.
+  expect(words.prepNote({ ...step, eat_time: '18:00' }, true).body).toBe('For Roast chicken at 6 pm');
+  expect(words.prepNote({ ...step, eat_time: '07:30' }, true).body).toBe('For Roast chicken at 7:30 am');
+  expect(words.prepNote({ ...step, eat_time: '19:30' }, true).body).not.toMatch(/\d\d:\d\d/);
   expect(words.routineNote(routine, true)).toEqual({ title: 'Life Is: Feed the dog', body: '2 steps to do', url: '/' });
   expect(words.routineNote({ title: 'Feed the dog', steps: 1 }, true).body).toBe('1 step to do');
 });
