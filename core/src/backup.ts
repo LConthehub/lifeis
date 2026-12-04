@@ -7,10 +7,11 @@
  * anyone; that is the point, and the pages say so.
  *
  * Bringing one back replaces everything held, all or nothing. A backup from a newer Life Is is refused.
+ * One from an older Life Is is brought up to date on the way in, by the same upgrades an update runs.
  * Who is signed in where is not part of a backup.
  */
 import { atomic, type Db, type Queries, type Value } from './db.ts';
-import { LATEST, currentVersion } from './migrations.ts';
+import { LATEST, MIGRATIONS, currentVersion } from './migrations.ts';
 import { Problem } from './problem.ts';
 
 export const PASSPHRASE_MIN = 8;
@@ -97,11 +98,31 @@ export async function restoreBackup(db: Db, file: Uint8Array, passphrase: unknow
   const held = await open(file, passphrase);
   if (held.version > LATEST) throw new Problem(400, 'That backup was made by a newer Life Is than this one. Update Life Is, then bring it back.');
   let count = 0;
-  await atomic(db, async (tx) => {
+  const whole = atomic(db, async (tx) => {
     // Rows point at each other; the pointing is checked once everything is back, not row by row.
     try { await tx.run('PRAGMA defer_foreign_keys = ON'); } catch { /* the order below is then what keeps it right */ }
+    // A backup from an older Life Is goes back into the shape it was made in, and then every upgrade since runs
+    // over it, fix-ups included. So it ends the same as if that Life Is had simply been updated.
+    const older = held.version < LATEST;
+    if (older) {
+      const shapes = await tx.all<{ name: string; type: string }>("SELECT name, type FROM sqlite_master WHERE type IN ('table', 'view') AND name NOT LIKE 'sqlite_%' ORDER BY rowid");
+      for (const shape of shapes.filter((s) => s.type === 'view')) await tx.run(`DROP VIEW ${named(shape.name)}`);
+      // A table goes only once nothing still standing points at it, newest first.
+      const left = new Map<string, Set<string>>();
+      for (const shape of shapes.filter((s) => s.type === 'table').reverse()) {
+        const pointsAt = await tx.all<{ table: string }>(`PRAGMA foreign_key_list(${named(shape.name)})`);
+        left.set(shape.name, new Set(pointsAt.map((p) => p.table).filter((name) => name !== shape.name)));
+      }
+      while (left.size > 0) {
+        const free = [...left.keys()].find((name) => ![...left.values()].some((others) => others.has(name)));
+        if (!free) throw new Error('The tables point at each other in a ring, so they cannot be taken down in order.');
+        await tx.run(`DROP TABLE ${named(free)}`);
+        left.delete(free);
+      }
+      for (const migration of MIGRATIONS) if (migration.number <= held.version) for (const statement of migration.statements) await tx.run(statement);
+    }
     const here = await tablesOf(tx);
-    for (const table of [...here].reverse()) await tx.run(`DELETE FROM ${named(table)}`);
+    if (!older) for (const table of [...here].reverse()) await tx.run(`DELETE FROM ${named(table)}`);
     for (const table of here) {
       const from = held.tables[table];
       if (!from) continue;
@@ -115,6 +136,16 @@ export async function restoreBackup(db: Db, file: Uint8Array, passphrase: unknow
         count += 1;
       }
     }
+    if (older) {
+      for (const migration of MIGRATIONS) if (migration.number > held.version) for (const statement of migration.statements) await tx.run(statement);
+      await tx.run(`PRAGMA user_version = ${LATEST}`);
+    }
+  });
+  // Whatever went wrong, all of it was undone. The person is told so, in place of a bare error.
+  await whole.catch((problem) => {
+    if (problem instanceof Problem) throw problem;
+    console.error(problem);
+    throw new Problem(400, "That backup couldn't be brought back, so nothing was changed. Everything here is as it was.");
   });
   return { made_at: held.made_at, rows: count };
 }

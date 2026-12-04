@@ -55,6 +55,11 @@ export function serialDb(connection: Connection): Db {
         open = false;
         try {
           await connection.exec(sql);
+        } catch (problem) {
+          // A COMMIT that is refused (rows left pointing at nothing, a full disk) leaves the transaction open.
+          // It is undone here, so nothing half-kept lingers and the next change does not land inside it.
+          if (sql === 'COMMIT') { try { await connection.exec('ROLLBACK'); } catch { /* it had already ended */ } }
+          throw problem;
         } finally {
           release();
         }

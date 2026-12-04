@@ -75,11 +75,16 @@ export async function deviceAnswers(db, outside = {}, held = null, extras = {}) 
       // can be read but not changed. Nothing is ever hidden.
       const allowed = decide(access(), method, path);
       if (allowed === 'read_only') throw new Refusal(402, ENDED_MESSAGE);
-      if (allowed === 'start') { standing = { ...standing, trial_started: new Date().toISOString() }; await held.begin(standing.trial_started); }
       reply = await route[2]({
         path, query: url.searchParams, id: Number(route[1].exec(path)[1] ?? 0), body: body && typeof body === 'object' ? body : {},
         user, kitchen: kitchen(db, user.id, clock), clock, token: undefined, ip: '', https: true, local: true,
       });
+      // The trial begins once something has really been written: a save that was refused (a form left blank) does not start it.
+      if (allowed === 'start' && (reply.status ?? 200) < 300 && !standing.trial_started) {
+        standing = { ...standing, trial_started: new Date().toISOString() };
+        // If the device cannot keep the day just now, what was written still stands, and the next change tries again.
+        await held.begin(standing.trial_started).catch((problem) => { console.error(problem); standing = { ...standing, trial_started: null }; });
+      }
     } catch (problem) {
       if (problem instanceof Problem || problem instanceof Refusal) reply = { status: problem.status, json: { detail: problem.message } };
       else { console.error(problem); reply = { status: 500, json: { detail: "That didn't work. Try again in a moment." } }; }
