@@ -51,6 +51,8 @@ import { cookingModeRoutes } from './cookingModeRoutes.ts';
 export type Outside = {
   /** How the weather and the barcode lookups are asked. Left out: they can't be turned on. */
   fetcher?: Fetcher;
+  /** The weather is held back, whatever is saved: the phone app keeping things on the phone (Open-Meteo's free service is not for an app that is sold). */
+  noWeather?: boolean;
   /** How a media server is reached and its key locked. Left out: none can be connected. */
   reach?: Reach;
   mail?: MailTools;
@@ -146,7 +148,7 @@ const maybeCount = (v: unknown): number | null => (v === '' || v == null || !Num
 
 export function everydayRoutes(db: Db, options: Outside = {}): Route[] {
   const outside = options.fetcher;
-  const skies = (c: Context) => weather(db, c.user.id, c.clock, outside);
+  const skies = (c: Context) => weather(db, c.user.id, c.clock, outside, options.noWeather);
   // TMDB's key is locked with the same lock as the assistant's (or a media server's), and so is kept only where one of them is.
   const finder = (c: Context) => lookups(db, c.user.id, c.clock, outside, {
     sealer: options.assistant?.sealer ?? options.reach?.sealer, api: tmdbAddress('TMDB_API', TMDB_API), images: tmdbAddress('TMDB_IMAGES', TMDB_IMAGES),
@@ -184,14 +186,14 @@ export function everydayRoutes(db: Db, options: Outside = {}): Route[] {
     ['PUT', /^\/api\/account\/name$/, async (c) => ({ json: await displayName(db, c.user.id).set(c.body.display_name) })],
 
     // The front page: what today holds, gathered from every section the person uses.
-    ['GET', /^\/api\/home$/, async (c) => ({ json: await home(db, c.user.id, c.clock, outside).summary() })],
+    ['GET', /^\/api\/home$/, async (c) => ({ json: await home(db, c.user.id, c.clock, outside, options.noWeather).summary() })],
     ['GET', /^\/api\/home\/dont-forget$/, async (c) => ({ json: await dontForget(remembered(db), c.user.id, c.clock).lines(shownCards(c.query)) })],
     ['POST', /^\/api\/home\/dont-forget\/([a-z]{3,8}-\d{1,15})$/, async (c) => ({ json: await dontForget(db, c.user.id, c.clock).push(c.path.split('/').pop()!, read.text(c.body, 'action'), shownCards(c.query)) })],
     ['PUT', /^\/api\/home\/cards$/, async (c) => {
       if (!Array.isArray(c.body.hidden)) throw notUnderstood('hidden');
       // `order` left out keeps the saved order; `null` or [] goes back to the usual order.
       const order = Object.hasOwn(c.body, 'order') ? read.texts(c.body, 'order') : undefined;
-      return { json: await home(db, c.user.id, c.clock, outside).saveCards(read.texts(c.body, 'hidden'), order) };
+      return { json: await home(db, c.user.id, c.clock, outside, options.noWeather).saveCards(read.texts(c.body, 'hidden'), order) };
     }],
 
     // The weather: an outside service, off until the person turns it on. See core/'s weather.ts for what it sends.
@@ -552,7 +554,7 @@ export function everydayRoutes(db: Db, options: Outside = {}): Route[] {
     ...holidayRoutes(db),
     ...outdoorTripRoutes(db),
     ...planRoutes(db, options.photos),
-    ...gardenRoutes(db, { fetcher: outside, photos: options.photos }),
+    ...gardenRoutes(db, { fetcher: outside, photos: options.photos, noWeather: options.noWeather }),
     ...shoppingRoutes(db),
     ...recallRoutes(db, outside),
     ...startRoutes(db),

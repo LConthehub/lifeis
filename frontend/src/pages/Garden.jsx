@@ -3,6 +3,7 @@ import { Link, useNavigate, useParams } from 'react-router-dom';
 import axios from 'axios';
 import Modal, { Field, buttonClass, cardClass, errorMessage, fromDateInput, inputClass, quietButtonClass, toDateInput } from '../components/ui';
 import PlacePicker from '../components/PlacePicker';
+import { onDevice } from '../where';
 import Picture from '../components/Picture';
 import { shrink } from '../components/shrink';
 import { WaterRow, dayWords, waterWords } from '../components/GardenBits';
@@ -138,11 +139,11 @@ function FrostBox({ garden, onChanged }) {
       </div>
       <div className="mt-3 flex flex-wrap items-center gap-2">
         <button type="button" disabled={busy} onClick={() => run(() => axios.put('/api/garden/frost', { last_spring: spring || null, first_fall: fall || null }), 'Saved.')} className={`${buttonClass} ${touch}`}>Save these dates</button>
-        {weather.on && <button type="button" disabled={busy} onClick={() => run(() => axios.post('/api/garden/frost/work-out'), 'Worked out from your town.')} className={`${quietButtonClass} ${touch}`}>Work them out from the weather</button>}
+        {weather.on && !onDevice() && <button type="button" disabled={busy} onClick={() => run(() => axios.post('/api/garden/frost/work-out'), 'Worked out from your town.')} className={`${quietButtonClass} ${touch}`}>Work them out from the weather</button>}
       </div>
-      {weather.on
+      {weather.on && !onDevice()
         ? <p className="mt-2 text-xs text-gray-500 dark:text-life-300">Working them out asks {weather.service.name} for the lowest temperature of each day of the last ten years at {weather.place}. {weather.service.sends}</p>
-        : <p className="mt-2 text-xs text-gray-500 dark:text-life-300">Turn on the weather in Settings and Life Is can work these out from your town's last ten years. Until then, type them. Nothing is sent anywhere.</p>}
+        : <p className="mt-2 text-xs text-gray-500 dark:text-life-300">{onDevice() ? 'Type them in. Nothing is sent anywhere.' : "Turn on the weather in Settings and Life Is can work these out from your town's last ten years. Until then, type them. Nothing is sent anywhere."}</p>}
       {said && <p className="mt-2 text-sm text-life-700 dark:text-life-100" role="status">{said}</p>}
       <div className="mt-2"><Oops>{error}</Oops></div>
     </section>

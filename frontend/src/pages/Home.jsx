@@ -669,7 +669,7 @@ function CardChooser({ summary, onDone }) {
       <p role="status" aria-live="polite" className="sr-only">{said}</p>
       <HowThisWorks>
         <p>You only get cards for the sections you use. Change those in Settings, under "What Life Is looks after".</p>
-        <p>The weather and email are outside services. Turn them on in Settings, under "Connections".</p>
+        {onDevice() ? <p>Email is an outside service. Turn it on in Settings, under "Connections".</p> : <p>The weather and email are outside services. Turn them on in Settings, under "Connections".</p>}
         <p>A card that is not in this list keeps its place, and stays hidden if you hid it, for when it comes back.</p>
       </HowThisWorks>
       {problem && <p role="alert" className="text-sm text-red-600 dark:text-red-300">{problem}</p>}

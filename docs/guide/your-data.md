@@ -22,7 +22,7 @@ The things that can reach outside:
 | What | Sends |
 |---|---|
 | Barcode look-ups | The number under the barcode, and nothing else |
-| The weather | The town you type, then the place you pick, rounded to about half a mile |
+| The weather (on a Life Is you run) | The town you type, then the place you pick, rounded to about half a mile |
 | A recipe from a website | A request for that one page |
 | Car recall checks | The make, model and year of each car, to the U.S. traffic safety agency (NHTSA) |
 | An AI assistant | Your question, only when you ask it, to the model at the address you give |

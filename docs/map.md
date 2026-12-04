@@ -491,7 +491,7 @@ The phone app runs the same pages as the website. `frontend/src/device` is what 
 | `database.js` | A stand-in database for trying the phone app in a browser. Not the real one on the phone. |
 | `kept.js` | The few settings the app must remember: where Life Is is kept, and the pass for a hosted one. |
 | `remote.js` | The mode where the phone is only a window onto a Life Is you host yourself. |
-| `outside.js` | How the phone asks an outside address for something (weather, a recipe web page), only when a page asks. |
+| `outside.js` | How the phone asks an outside address for something (a recipe web page, a barcode), only when a page asks. Never the weather: `answer.js` holds it back and refuses open-meteo.com. |
 | `autoBackup.js` | The weekly backup, made when the app is opened, put in the phone's Documents. |
 | `handOver.js` | Gives a file the app made (a backup) to the phone's share sheet. |
 | `phoneReminders.js` | Works out the next seven mornings' reminders and hands them to the phone. |

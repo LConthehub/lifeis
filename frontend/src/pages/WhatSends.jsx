@@ -19,7 +19,8 @@ function connectionsFrom(d) {
   const add = (id, name, state, sends, to, extra = {}) => rows.push({ id, name, state, sends, to, ...extra });
   const paused = d.paused ?? {};
   const w = d.weather;
-  add('weather', 'Weather', !w ? 'missing' : w.place ? 'on' : 'off', w?.service?.sends, '/settings/connections#weather');
+  // Weather is not in the phone app keeping things on the phone, so it is not listed there (as with TMDB).
+  if (!onDevice()) add('weather', 'Weather', !w ? 'missing' : w.place ? 'on' : 'off', w?.service?.sends, '/settings/connections#weather');
   const m = d.mail;
   add('mail', 'Email', !m ? 'missing' : m.accounts.length > 0 && !paused.mail ? 'on' : 'off', m?.service?.sends, '/settings/connections#mail');
   const l = d.lookups;

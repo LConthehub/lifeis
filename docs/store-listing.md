@@ -18,8 +18,8 @@ Last matched to the app: 2026-12-04, Android build 1.0.3 (versionCode 4), main a
 
 - **The store name.** The app was created as "Life Is: Home Organizer". "Life Is: Home" was looked at as a safer
   name and nothing was renamed. The title below keeps what Play has now.
-- **Weather and the paid app.** Open-Meteo's free service is for non-commercial use. Write to them, or leave
-  weather out of the Android app. Not settled.
+- **Weather and the paid app.** Settled: weather is left out of the phone app keeping its own data, because
+  Open-Meteo's free service is for non-commercial use. It stays in a Life Is the person hosts.
 - **The Kid sign-in against "18 and over".** A hosted Life Is can have kid sign-ins; the phone app keeping its
   own data has none. The target audience answer below is 18 and over.
 - **Data safety, one judgment call** (see that section): whether the outside look-ups a person switches on
@@ -63,7 +63,7 @@ Last matched to the app: 2026-12-04, Android build 1.0.3 (versionCode 4), main a
     • Everything is stored on your phone, encrypted with a key that never leaves it.
     • Backups are files you make and keep wherever you like, locked with a passphrase only you know.
     • Life Is has no servers of its own. Nobody else can read what you keep.
-    • A few look-ups are there if you want them, such as a barcode or a weather forecast. Each one is off until you turn it on, and the screen says exactly what is sent and to whom.
+    • A few look-ups are there if you want them, such as a barcode. Each one is off until you turn it on, and the screen says exactly what is sent and to whom.
 
     ONE FAIR PRICE
 
@@ -116,7 +116,7 @@ What can leave the phone, and only after the person turns that one thing on, hav
 | Scan a grocery | The number under the barcode | Open Food Facts |
 | Scan a film, album or game | The number under the barcode | MusicBrainz, then UPCitemdb |
 | Import a recipe from a web address | A request for that one page | The site the person named |
-| Weather | The town typed, then that place rounded to about half a mile | Open-Meteo |
+| Weather (a Life Is the person hosts only) | The town typed, then that place rounded to about half a mile | Open-Meteo |
 | Car recalls | Make, model and year of each car recorded | NHTSA (api.nhtsa.gov) |
 | A calendar link to follow | A request for that link | The address the person gave |
 | ntfy reminders | Each morning's reminder (only a count unless the person chooses more) | The ntfy server the person chose |
@@ -126,10 +126,10 @@ What can leave the phone, and only after the person turns that one thing on, hav
 | Unlock Life Is | Nothing from Life Is; Google Play runs the purchase | Google Play |
 
 None of these goes to the developer, none carries a name, an account or an advertising ID, and each starts with
-the person's own choice on a screen that says what is sent and to whom. Film look-ups (TMDB) are not offered in
+the person's own choice on a screen that says what is sent and to whom. Film look-ups (TMDB) and weather are not offered in
 the phone app keeping its own data.
 
-The judgment call: the weather forecast is fetched again each time Home opens, without a tap each time. Google's
+The judgment call (only for a Life Is the person hosts; the phone app keeping its own data has no weather): the weather forecast is fetched again each time Home opens, without a tap each time. Google's
 "specific user-initiated action" is narrower than "the person turned it on once". Two honest ways to answer:
 
 1. **"No" (the draft).** The place is one the person typed, rounded, sent to a service they chose to switch on, and
@@ -138,7 +138,7 @@ The judgment call: the weather forecast is fetched again each time Home opens, w
 2. **Declare it.** Location > Approximate location: shared (not collected), optional, purpose "App functionality".
    Everything else stays undeclared. This is the cautious answer if Google ever asks.
 
-The account holder picks. If weather is left out of the Android app (see "Still to decide"), the question goes away.
+Weather is left out of the phone app keeping its own data, so for the app on its own the question goes away.
 
 ## Health apps declaration
 

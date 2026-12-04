@@ -33,17 +33,17 @@ function plantFrom(body: Body): PlantInput {
   return input;
 }
 
-export function gardenRoutes(db: Db, options: { fetcher?: Fetcher; photos?: PhotoTools } = {}): Route[] {
-  const mine = (c: Context, q: Db = db) => garden(q, c.user.id, c.clock, { fetcher: options.fetcher, addresses: { forecast: weatherAddress('OPEN_METEO_API'), archive: weatherAddress('OPEN_METEO_ARCHIVE_API') } });
+export function gardenRoutes(db: Db, options: { fetcher?: Fetcher; photos?: PhotoTools; noWeather?: boolean } = {}): Route[] {
+  const mine = (c: Context, q: Db = db) => garden(q, c.user.id, c.clock, { fetcher: options.fetcher, noWeather: options.noWeather, addresses: { forecast: weatherAddress('OPEN_METEO_API'), archive: weatherAddress('OPEN_METEO_ARCHIVE_API') } });
   const library = (c: Context) => photoLibrary(db, c.user.id, c.clock, options.photos);
   return [
     // Everything the garden page needs in one answer.
     ['GET', at(''), async (c) => {
       const g = mine(c);
-      const place = await weather(db, c.user.id, c.clock, options.fetcher).place();
+      const place = await weather(db, c.user.id, c.clock, options.fetcher, options.noWeather).place();
       return { json: {
         plants: await g.list(), seeds: await g.seeds(), frost: await g.frost(), crops: g.crops(), kinds: g.kinds, harvests: await g.harvests(queryNumber(c.query, 'year')),
-        weather: { on: place !== null, available: Boolean(options.fetcher), place: place?.name ?? null, service: WEATHER_SERVICE },
+        weather: { on: place !== null, available: Boolean(options.fetcher) && !options.noWeather, place: place?.name ?? null, service: WEATHER_SERVICE },
         photos: Boolean(options.photos),
       } };
     }],

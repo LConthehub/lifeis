@@ -19,6 +19,9 @@ export const WEATHER_SERVICE = {
   sends: 'The words you type when looking for your town, and then the position of the place you choose (rounded to about half a mile) each time the forecast is fetched. If you use the garden, the same position is also used to ask for the rain of the last week and, once, for the lowest temperatures of the last ten years (to find your frost dates). No account, no key, and nothing else about you.',
 };
 
+/** What is said where the weather is held back (the phone app keeping things on the phone). */
+export const WEATHER_NOT_HERE = 'Weather is only in a Life Is you host, not in the phone app.';
+
 export type Units = 'c' | 'f';
 export type FoundPlace = { name: string; region: string | null; country: string | null; latitude: number; longitude: number };
 export type WeatherPlace = { name: string; latitude: number; longitude: number; units: Units };
@@ -86,7 +89,7 @@ export function readForecast(data: Record<string, unknown>, at: string): Forecas
   return { now: { temperature: Math.round(number(current.temperature_2m)), ...sky(current.weather_code) }, days, at };
 }
 
-export function weather(db: Db, owner: number, clock: Clock = () => new Date(), fetcher?: Fetcher) {
+export function weather(db: Db, owner: number, clock: Clock = () => new Date(), fetcher?: Fetcher, held = false) {
   const setting = async (key: string): Promise<unknown> => {
     const row = await db.get<{ value: string | null }>('SELECT value FROM user_settings WHERE user_id = ? AND key = ?', [owner, key]);
     try { return row?.value ? JSON.parse(row.value) : null; } catch { return null; }
@@ -95,12 +98,14 @@ export function weather(db: Db, owner: number, clock: Clock = () => new Date(), 
     `INSERT INTO user_settings (user_id, key, value) VALUES (?, ?, ?)
      ON CONFLICT(user_id, key) DO UPDATE SET value = excluded.value`, [owner, key, JSON.stringify(value)]);
   const needFetcher = (): Fetcher => {
+    if (held) throw new Problem(400, WEATHER_NOT_HERE);
     if (!fetcher) throw new Problem(400, "This copy of Life Is isn't set up to reach outside services");
     return fetcher;
   };
 
   /** The place kept, whether or not the weather is switched on. */
   async function saved(): Promise<WeatherPlace | null> {
+    if (held) return null; // a place kept in a backup from a hosted Life Is is left alone, and never used
     const p = await setting(PLACE) as WeatherPlace | null;
     return p && typeof p.name === 'string' && typeof p.latitude === 'number' && typeof p.longitude === 'number' ? { ...p, units: p.units === 'c' ? 'c' : 'f' } : null;
   }
@@ -132,7 +137,7 @@ export function weather(db: Db, owner: number, clock: Clock = () => new Date(), 
 
   const status = async (): Promise<Weather> => {
     const at = await place();
-    return { available: Boolean(fetcher), place: at, saved: await saved(), forecast: at ? await forecast(at) : null };
+    return { available: Boolean(fetcher) && !held, place: at, saved: await saved(), forecast: at ? await forecast(at) : null };
   };
 
   return {
@@ -141,6 +146,7 @@ export function weather(db: Db, owner: number, clock: Clock = () => new Date(), 
 
     /** Places by that name, for choosing one. This sends the words typed to the weather service. */
     async findPlaces(words: string): Promise<FoundPlace[]> {
+      if (held) throw new Problem(400, WEATHER_NOT_HERE);
       const name = clean(words, 100);
       if (!name || name.length < 2) throw new Problem(400, 'Type the name of a town');
       const query = new URLSearchParams({ name, count: '6', language: 'en', format: 'json' });

@@ -40,7 +40,7 @@ These work in the phone app, and on a Life Is you host too.
 
 | When you | The app contacts | And sends |
 | --- | --- | --- |
-| Turn on the weather | Open-Meteo | The town name you type, then the rounded position (to about half a mile) of the place you pick |
+| Turn on the weather (a Life Is you host, never the phone app keeping things on the phone) | Open-Meteo | The town name you type, then the rounded position (to about half a mile) of the place you pick |
 | Scan a book's barcode | Open Library | The number under the barcode |
 | Scan a grocery's barcode | Open Food Facts | The number under the barcode |
 | Scan the barcode of a film, album or game | MusicBrainz, then UPCitemdb if it is not music | The number under the barcode, and nothing else |
