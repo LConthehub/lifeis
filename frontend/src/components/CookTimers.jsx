@@ -3,6 +3,7 @@ import { Link } from 'react-router-dom';
 import axios from 'axios';
 import { onDevice } from '../where';
 import { errorMessage } from './ui';
+import { heldUntil, holdUseUntil } from '../screenGuard';
 
 /**
  * Timers in the cooking view. They run on the server (so one still goes off, and reaches the phone and the Watch,
@@ -92,6 +93,18 @@ export function useCookTimers(recipeId) {
   // One beat a second: shows the time left, and notices a timer that has run out.
   const timersRef = useRef([]);
   useEffect(() => { timersRef.current = timers; }, [timers]);
+
+  // While a timer runs here, the idle sign-out waits until the last one ends, so "Timer done" shows to someone still signed
+  // in. Its clock starts again from that end. A timer stopped by hand, or leaving this view, ends the wait at that moment.
+  // (The phone app keeping its own data has no idle sign-out.)
+  useEffect(() => {
+    if (local) return undefined;
+    const now = Date.now();
+    if (timers.length) holdUseUntil(Math.max(...timers.map((t) => t.endsAt)));
+    else if (heldUntil() > now) holdUseUntil(now);
+    return undefined;
+  }, [timers, local]);
+  useEffect(() => () => { if (!local && heldUntil() > Date.now()) holdUseUntil(Date.now()); }, [local]);
   useEffect(() => {
     const beat = setInterval(() => {
       const now = Date.now();

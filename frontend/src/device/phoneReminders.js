@@ -13,6 +13,7 @@
  * timers. Nothing else on the phone schedules a notification. The Android channel is the plugin's own, named "Default".
  */
 import axios from 'axios';
+import { held } from '../storeHold.js';
 import { LocalNotifications } from '@capacitor/local-notifications';
 import { morningNote, prepNote, routineNote, timerNote } from './phoneWords.js';
 
@@ -52,6 +53,8 @@ export async function scheduleReminders({ reword = false } = {}) {
     const at = new Date(now.getFullYear(), now.getMonth(), now.getDate() + ahead, hour, minute);
     if (at <= now) continue;
     const { data: digest } = await axios.get('/api/reminders/digest', { params: ahead ? { ahead } : {} });
+    // A line about a part this app leaves out (a medicine refill on Android) isn't said either.
+    digest.lines = digest.lines.filter((line) => !held(line.link));
     if (!digest.lines.length) continue;
     const { url, ...words } = morningNote(digest, say);
     waiting.push({ id, ...words, schedule: { at, allowWhileIdle: true }, extra: { url } });

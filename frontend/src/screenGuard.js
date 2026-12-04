@@ -39,8 +39,27 @@ export function lastUse() {
   const other = Number(store.get(ACTIVE));
   return Math.max(lastHere, Number.isFinite(other) ? other : 0);
 }
-/** Forget past use (a new sign-in starts from now). */
-export function resetUse(now = Date.now()) { lastHere = now; lastWritten = now; store.set(ACTIVE, String(now)); }
+/** Forget past use (a new sign-in starts from now). A cooking timer's hold from before goes too. */
+export function resetUse(now = Date.now()) { lastHere = now; lastWritten = now; store.set(ACTIVE, String(now)); store.remove(HELD); }
+
+// ---------- a running cooking timer ----------
+
+/**
+ * While Start cooking has a timer running, the idle clock waits: the person is cooking, not gone. The page keeps the time
+ * the last of its timers ends (`lifeis.held-until`), so every tab sees it, and a tablet that slept still knows when the wait
+ * ended. Up to that time counts as use; after it, the idle clock starts again from that time. Hide now and Sign out do not
+ * look at it.
+ */
+const HELD = 'lifeis.held-until';
+/** The idle clock waits until `until` (a time). 0 takes the wait away. */
+export function holdUseUntil(until) {
+  if (until) store.set(HELD, String(until)); else store.remove(HELD);
+}
+/** The time the idle clock waits until, or 0. It can be in the past: then it is only the last moment that counted as use. */
+export function heldUntil() {
+  const kept = Number(store.get(HELD));
+  return Number.isFinite(kept) && kept > 0 ? kept : 0;
+}
 
 // ---------- Hide now ----------
 

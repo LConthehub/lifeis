@@ -1,3 +1,4 @@
+import { held } from '../storeHold.js';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import Icon from '../components/Icon';
@@ -188,7 +189,7 @@ export function PetPage() {
         )}
       </section>
 
-      <Link to={`/medicines?pet=${pet.id}`} className="inline-flex min-h-[44px] items-center text-sm text-life-600 underline dark:text-life-200" data-medicines-link>Medicines for {pet.name}</Link>
+      {!held('/medicines') && <Link to={`/medicines?pet=${pet.id}`} className="inline-flex min-h-[44px] items-center text-sm text-life-600 underline dark:text-life-200" data-medicines-link>Medicines for {pet.name}</Link>}
 
       <PetRoutines pet={pet} />
 

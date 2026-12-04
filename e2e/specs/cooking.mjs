@@ -193,4 +193,90 @@ const gone = await page.locator('main').innerText();
 check('a recipe that is not there says so, and links back to the recipes: ' + gone.slice(0, 120), /That recipe isn't here anymore. It may have been deleted./.test(gone) && (await page.getByRole('link', { name: 'All recipes' }).count()) === 1);
 bad.length = 0;
 if (bad.length) check('no failed requests or page errors', false, bad.join('; '));
+
+// ---- A running timer and the idle sign-out (Android 1.0.3) ----
+// While Start cooking has a timer running, the idle clock waits; it starts again when the timer ends. Hide now still
+// works at once. The limit is 5 minutes and the timer 7, as on the owner's phone test.
+const signInTo = async (p) => {
+  await p.goto(base + '/'); await p.waitForTimeout(800);
+  if (await p.getByRole('button', { name: 'Sign in' }).count()) {
+    await p.getByRole('textbox').first().fill('trial');
+    await p.locator('input[type=password]').fill('trial-only-password-8021');
+    await p.getByRole('button', { name: 'Sign in' }).click(); await p.waitForTimeout(1500);
+  }
+};
+const apiIn = (p, method, address, body) => p.evaluate(async ([m, a, b]) => { const r = await fetch(a, { method: m, headers: { 'Content-Type': 'application/json' }, body: b === undefined ? undefined : JSON.stringify(b) }); return r.status === 204 ? null : r.json().catch(() => null); }, [method, address, body]);
+const startTimer = async (p, minutes) => {
+  const v = p.locator('[data-cooking]');
+  await v.locator('ol li').nth(0).getByRole('button', { name: /Set a timer for step/ }).click();
+  await v.locator('ol li').nth(0).getByLabel('Minutes').fill(String(minutes));
+  await v.locator('ol li').nth(0).getByRole('button', { name: 'Start', exact: true }).click(); await p.waitForTimeout(800);
+};
+{
+  const ctx = await browser.newContext({ viewport: { width: 375, height: 812 } });
+  await ctx.addInitScript(() => { try { localStorage.setItem('lifeis.hide-now', '1'); } catch { /* blocked */ } });
+  const q = await ctx.newPage();
+  await q.clock.install();
+  const pause = (ms = 1500) => q.waitForTimeout(ms);
+  await signInTo(q);
+  const usual = (await apiIn(q, 'GET', '/api/account'))?.idle_minutes ?? 15;
+  await apiIn(q, 'PUT', '/api/account', { idle_minutes: 5 });
+  await q.reload(); await pause(1200);
+  check('the idle limit is now 5 minutes', (await apiIn(q, 'GET', '/api/account'))?.idle_minutes === 5);
+  for (const t of await apiIn(q, 'GET', '/api/cooking/timers')) await apiIn(q, 'DELETE', `/api/cooking/timers/${t.id}`);
+  await q.goto(`${base}/recipes/${stew.id}`); await pause(1200);
+  await q.getByRole('button', { name: 'Start cooking' }).click(); await pause(800);
+  await startTimer(q, 7);
+  const cooking = q.locator('[data-cooking]');
+  check('idle limit 5 minutes: a 7 minute timer is running', (await cooking.locator('[data-timer]').count()) === 1);
+
+  // Nobody touches the phone. At 4 minutes 30 there is no "Still there?", and the person is still signed in.
+  await q.clock.fastForward('04:30'); await pause();
+  check('while the timer runs, no "Still there?" notice after 4 minutes 30', (await q.locator('[data-idle-notice]').count()) === 0 && await cooking.isVisible());
+  // At 7 minutes 30 the timer has ended: "Timer done" shows, still signed in.
+  await q.clock.fastForward('03:00'); await pause();
+  check('after 7 minutes 30 "Timer done" shows and the person is still signed in',
+    /Timer done/.test(await q.locator('[data-timer-done]').innerText().catch(() => '')) && await cooking.isVisible() && !/signed out because nobody/.test(await q.locator('body').innerText()),
+    (await q.locator('body').innerText()).replace(/\s+/g, ' ').slice(0, 200));
+  const still = await apiIn(q, 'GET', '/api/account');
+  check('the server agrees: still signed in', still?.idle_minutes === 5, JSON.stringify(still).slice(0, 120));
+  await q.screenshot({ path: shots + '/cooking-timer-done-idle-5-375.png' });
+
+  // The idle clock starts again when the timer ends: 3 minutes after the end, still signed in; 6 minutes after, signed out.
+  await q.clock.fastForward('03:00'); await pause();
+  check('3 minutes after the timer ended, still signed in', await cooking.isVisible() && !/signed out because nobody/.test(await q.locator('body').innerText()));
+  await q.clock.fastForward('03:00'); await pause(2000);
+  const after = await q.locator('body').innerText();
+  check('6 minutes after the timer ended (limit 5), signed out', (await cooking.count()) === 0 && /signed out because nobody/.test(after), after.replace(/\s+/g, ' ').slice(0, 200));
+
+  // Hide now with a timer running: hidden at once, by the button and by Esc three times.
+  await signInTo(q);
+  await q.goto(`${base}/recipes/${stew.id}`); await pause(1200);
+  await q.getByRole('button', { name: 'Start cooking' }).click(); await pause(800);
+  await startTimer(q, 7);
+  await q.keyboard.press('Escape'); await q.keyboard.press('Escape'); await q.keyboard.press('Escape'); await q.waitForTimeout(300);
+  check('a timer running, Esc three times hides Life Is at once', await q.locator('[data-cover]').isVisible());
+  await q.screenshot({ path: shots + '/cooking-timer-hidden-375.png' });
+  await ctx.close();
+
+  const ctx2 = await browser.newContext({ viewport: { width: 375, height: 812 } });
+  await ctx2.addInitScript(() => { try { localStorage.setItem('lifeis.hide-now', '1'); } catch { /* blocked */ } });
+  const r = await ctx2.newPage();
+  await signInTo(r);
+  await r.goto(`${base}/recipes/${stew.id}`); await r.waitForTimeout(1200);
+  await r.getByRole('button', { name: 'Start cooking' }).click(); await r.waitForTimeout(800);
+  check('the earlier timer is still running on the server', (await r.locator('[data-cooking] [data-timer]').count()) >= 1);
+  await r.getByRole('button', { name: 'Done cooking' }).first().click(); await r.waitForTimeout(300);
+  await r.getByRole('button', { name: 'Hide now' }).click(); await r.waitForTimeout(250);
+  check('a timer running, the Hide now button hides Life Is at once', await r.locator('[data-cover]').isVisible());
+  await ctx2.close();
+
+  // Put things back for the walk-throughs after this one: the usual limit and no timers.
+  const ctx3 = await browser.newContext();
+  const s = await ctx3.newPage();
+  await signInTo(s);
+  for (const t of await apiIn(s, 'GET', '/api/cooking/timers')) await apiIn(s, 'DELETE', `/api/cooking/timers/${t.id}`);
+  await apiIn(s, 'PUT', '/api/account', { idle_minutes: usual });
+  await ctx3.close();
+}
 await browser.close();

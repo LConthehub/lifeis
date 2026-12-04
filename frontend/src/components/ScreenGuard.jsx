@@ -3,7 +3,7 @@ import axios from 'axios';
 import { buttonClass } from './ui';
 import { linkedServer } from '../where';
 import LeaveServer from './LeaveServer';
-import { lastUse, markUse } from '../screenGuard';
+import { heldUntil, lastUse, markUse } from '../screenGuard';
 
 /**
  * Clearing the screen when nobody is using Life Is.
@@ -43,25 +43,28 @@ export function useIdleGuard({ enabled, minutes, onExpire }) {
   // One minute before the end, or at half the time when the limit is under two minutes.
   const lead = minutes >= 2 ? 60_000 : limit / 2;
 
-  /** How long nobody has used Life Is, by the clock. A clock set back counts from now. */
+  /**
+   * How long nobody has used Life Is, by the clock. A clock set back counts from now. While a cooking timer runs (see
+   * holdUseUntil in screenGuard.js) it is 0; once the last one has ended, it counts from that end.
+   */
   const idleFor = useCallback(() => {
     const now = Date.now();
-    const last = lastUse();
-    if (last > now) { markUse(now, true); return 0; }
-    return now - last;
+    const used = lastUse();
+    if (used > now) { markUse(now, true); return 0; }
+    return now - Math.max(used, Math.min(now, heldUntil()));
   }, []);
 
   const ping = useCallback(() => {
     if (!dirty.current || pingsOff) return;
     dirty.current = false;
-    const idle = Math.max(0, Math.round((Date.now() - lastUse()) / 1000));
+    const idle = Math.max(0, Math.round(idleFor() / 1000));
     axios.post('/api/auth/active', { idle_seconds: idle }, { headers: { 'X-Background': '1' } }).catch((err) => {
       const status = err?.response?.status;
       if (status === 401) expireRef.current('idle');
       else if (status === 404 || status === 405) pingsOff = true; // an older Life Is: no more asking
       else dirty.current = true; // not delivered: tried again at the next beat
     });
-  }, []);
+  }, [idleFor]);
 
   const stay = useCallback(() => {
     if (limit && idleFor() >= limit) { expireRef.current('idle'); return; } // too late: not counted as use
@@ -114,7 +117,13 @@ export function useIdleGuard({ enabled, minutes, onExpire }) {
       // Any use at all dismisses the notice, and the server hears of it at once, not at the next beat.
       if (warned.current) { warned.current = false; setWarning(false); ping(); }
     };
+    let wasHeld = false;
     const check = () => {
+      // A cooking timer is running: the server hears at each beat that Life Is is in use, so it does not sign out on its
+      // own. The moment the wait ends it is told at once, so its clock and this page's start again together.
+      const held = heldUntil() > Date.now();
+      if (held || wasHeld) { dirty.current = true; if (wasHeld && !held) ping(); }
+      wasHeld = held;
       const idle = idleFor();
       if (idle >= limit) { expireRef.current('idle'); return; }
       if (idle >= limit - lead) {
