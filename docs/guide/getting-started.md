@@ -29,6 +29,10 @@ If you set up reminders, a short question comes each Monday: what do you want to
 - **Fill one shelf.** Open **in order**, add a place such as "Garage › Tool shelf", choose **Fill this place**, and scan or type what is on it. See [Your home](home.html).
 - **Add one thing that comes round.** In **Upkeep**, tap a common one, like "Change the furnace filter" or your rent. Life Is tells you when it is due. See [Upkeep](upkeep.html).
 
+## Customize the front page
+
+Choose **Customize** on the front page to pick which cards show and in what order. Drag a card by its handle (the **≡** at its left), or use the up and down arrows beside it. If you press Escape while dragging, the card goes back where it was and the box stays open. Nothing changes until you choose **Save**, and **Back to the usual** puts the cards back to the usual order. Hiding a card deletes nothing.
+
 ## Jot it down
 
 At the top of the front page is a line called **Jot it down**. When a stray thought comes, type it and press Enter. That is all. The last three you have not checked off show under the line, and **All your jottings** opens the whole list.

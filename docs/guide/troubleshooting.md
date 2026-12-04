@@ -10,6 +10,10 @@ blurb: When something does not open, scan or arrive.
 - **After a restart of the computer:** Docker Desktop may need opening before Life Is comes back.
 - **From another device:** a Life Is set to answer "this computer only" will not answer your phone. See [Get started](getting-started.html#run-it-on-your-own-computer).
 
+## The phone app says it couldn't open what's kept on the phone
+
+Choose **Try again**. If it still will not open, **Start fresh on this phone** makes a new, empty Life Is and leaves the old file on the phone. Then bring a backup back with **I have a backup**. See [On your phone](phone.html#if-the-phone-can-t-open-its-data).
+
 ## I cannot make the first account
 
 The first account can only be made on the computer Life Is runs on, at `http://localhost:8020` (or the port you chose). That is deliberate: otherwise whoever found the address first could make themselves the admin.

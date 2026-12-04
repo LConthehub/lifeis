@@ -24,16 +24,16 @@ The phone app has a free trial, then one payment:
 
 | | |
 |---|---|
-| **Free for good** | The kitchen (recipes, the week, groceries, the pantry), backups, and connecting the app to a Life Is you run |
-| **Free to try for 14 days** | Everything else kept on the phone |
+| **Free for good** | The kitchen (recipes, the week, groceries, the pantry), check-ins, checkups, the incident log, jottings, backups, and connecting the app to a Life Is you run |
+| **Free to try for 14 days** | Everything else kept on the phone, shared costs and savings pots included |
 | **Unlock Life Is: $14.99, once** | Unlocks everything else on that phone, for good. It is bought through Google Play. No subscription |
 | **Add the Windows version: $5 more, once** | Adds Life Is on one Windows PC. The Windows version is coming later |
 
 Life Is sends nothing about you when you pay: Google Play handles the payment, under its own terms.
 
-The 14 days start when you first add something outside the kitchen. That includes the house manual, home lab, shopping, cooking, keys, recalls and medicines.
+The 14 days start when you first add something in a part that is not free. That includes the house manual, home lab, shopping, cooking, keys, recalls, medicines, shared costs and savings pots. Adding a check-in, a checkup, an incident log entry or a jotting does not start them.
 
-**When the trial ends, nothing is hidden or deleted.** Everything outside the kitchen, those included, becomes read-only until you unlock: you can still see everything, make a backup and download all of your data. Checking a routine off, and checking a medicine as taken, stay free.
+**When the trial ends, nothing is hidden or deleted.** Every part that is not free, those included, becomes read-only until you unlock: you can still see everything, make a backup and download all of your data. Checking a routine off, and checking a medicine as taken, stay free.
 
 ### Unlock the phone
 
@@ -50,6 +50,14 @@ The Windows version of Life Is unlocks only with a code from your phone. Nothing
 3. Type that code on the PC, in **Code from your phone**, and choose **Unlock with this code**.
 
 The code works only for that PC number.
+
+## If the phone can't open its data
+
+If Life Is can't open what is kept on the phone, it says so and offers two ways out. **Try again** opens it once more. **Start fresh on this phone** opens a new, empty Life Is. Your old data is not deleted: it stays on the phone, but the app may not be able to read it again. A backup brings it back. After you start fresh, the first screen comes back, so you can choose **I have a backup**.
+
+## Before an update
+
+When weekly backups are on, Life Is makes one more copy before an app update changes what the phone holds. It sits beside the weekly ones, named life-is-before-update. If that copy can't be made, Settings says so. See [Your data](your-data.html#keeping-a-copy).
 
 ## Reaching a Life Is at home
 

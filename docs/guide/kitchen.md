@@ -15,7 +15,15 @@ Import a recipe four ways:
 - **From a photo.** A card or a cookbook page is read on your own device. The photo goes nowhere.
 - **From handwriting.** The built-in reader can't make out handwriting. If you turn on the assistant in Settings with an AI model that can look at pictures, a handwritten card can be read too: choose **It's handwritten**. With a model on your own computer, the photo doesn't leave home. With a cloud AI, the photo is sent to it and nothing else is. Either way you check the copy against the card before it is saved.
 
+**Many at once.** Choose **Import one**, then **Many, from another app**, and pick a file: Paprika's export, a recipe `.json` file, a zip from **Download all recipes** in another Life Is, or a MealBoard export zip. The file is opened on your own device and nothing is sent anywhere but to Life Is. You see what was found first, and nothing is kept until you choose the **Import** button. A recipe you already have is not added twice.
+
+**A MealBoard export** brings in more than recipes. The look-over says, in plain lines, what will be added: your recipes with their ratings and nutrition, days of meals, your own meal names, saved weeks (they go to **Templates**), your aisles as the order of your grocery list, and names to offer while you type. Choosing the same file again adds nothing: the lines say how many were already there. An aisle order you already keep is not changed.
+
 **Life Is keeps what you wrote.** It does not shorten, reword or summarize a recipe. The original text is always there.
+
+**Rating and nutrition.** A recipe can have **Your rating**, from 0.5 to 5 in half steps, shown as "Rated 4 of 5". It can also have **Nutrition**, kept as the words you type, such as "Calories 320, protein 12 g".
+
+**Prep reminders.** On a recipe, **Prep reminders** are things to do ahead, like thawing the chicken the night before. Each has **When**: **The night before**, **The morning of** or **Hours before**, counted back from when the meal is eaten. Each time the recipe is on the week, Life Is reminds you. Uncheck **Send a reminder** on a step to keep it as a note only. It stays on the recipe, marked "a note, no reminder", and nothing is sent.
 
 A recipe can say which pans and dishes it needs, from the things you keep. Planning a big meal, Life Is tells you if you are short of an 8x8 dish before the day.
 
@@ -53,6 +61,14 @@ Choose **Print**, then **Print meals and groceries**, for one letter page with t
 
 Put recipes on days and meals. The front page shows today's, and the calendar shows the week.
 
+**Meals.** A day has **Breakfast**, **Lunch**, **Dinner** and **Snack**, and **Any time** for a meal with no set time. An adult can choose **Meal names** to add your own, such as "Meal prep", each with the time you usually have it. Deleting a name keeps its meals, under the usual meal nearest its time. When you add a meal, you can check **Leftovers** and add a **Note (optional)**. Both show on the week. An adult can choose **Change** on a meal to move it to another meal, change its servings, leftovers or note, or, for a meal with no recipe, what it is. A kid can look at the week and not change it.
+
+**Saved weeks.** Choose **Templates** to save the week you are looking at under a name (**Save this week as a template**), then **Use it** on any other week. **Rename** and **Delete** are there too. Meals already on that week stay. **Copy last week** and **Copy this week to…** copy meals without saving them.
+
+**Before the grocery list.** **Make the grocery list** first shows what the week's meals need, set against your pantry, in three groups: **To buy**, **Not sure** and **You have**. Each line has a box for whether it goes on the list, and says why, such as how much you have. Where the pantry holds something that may be the same food under another name, Life Is asks once: **Same** joins the two, **Keep apart** is remembered. Choose **Make the list** when it looks right.
+
+**Before a meal is marked cooked.** **Cooked** on a meal shows what would come out of the pantry and what that leaves, under **Comes out of the pantry**, and what stays as it is, under **Left as it is**. Uncheck a food to leave it alone, then choose **Cooked**. The message afterward has **Undo**, which puts back what came out and does not mark the meal cooked.
+
 ## Groceries
 
 Fill the list from the week's meals, less what the pantry already has, or add anything by hand. Scan a package to add it. The list can be shown by store, with each thing's usual size.
@@ -61,7 +77,15 @@ Every line also has its own scan button. Tap it on "Milk", scan the package, and
 
 ## The pantry
 
-What you have, how much, and when it should be used by. Give something a "running low at" amount and Life Is tells you when to buy more.
+What you have, how much, and when it should be used by. Give something a "running low at" amount (**Low at**) and Life Is tells you when to buy more.
+
+**Where it is kept.** Pantry food is kept in a place, the same places your things use (see [Your home](home.html#places)). The first time the Pantry opens or has food in it, Life Is makes **Kitchen**, then **Fridge** and **Freezer** inside it. Food that was marked fridge or freezer before moves into them.
+
+On the form, **Where** is a box you type in. Type a few letters of a spot or of the room it is in, and pick from the list. With nothing typed, it lists the spots you used lately, or Fridge and Freezer if you have used none. To look through them yourself, choose **look through all** and the number of spots, which goes one room at a time, with **Use this spot** and **Back**. If the spot is not there yet, choose **Add a new spot called** and the name. You can type several levels at once, such as `Bedroom › Bookshelf`. Levels that exist are used, and only the missing ones are made. Once a spot is chosen, **Add a spot inside** makes one in it, at any depth, and **No spot** clears it.
+
+The Pantry is grouped by spot, with the room in small type under the spot's name, and food with no spot last under **No spot yet**. Each group has its count and folds with a tap. A group shows its first five foods, then a **Show 3 more** button, with the real number. Use **Find food** to search by food or spot. Once your food is in two or more rooms, a chip for each room narrows the list. A kid can look at the pantry and not change it.
+
+While you type a food's name, in the Pantry or on the grocery list, Life Is offers names: your own foods first, then any brought in from another app (see **A MealBoard export** above). It asks only Life Is itself, after two letters. A line that starts with an amount, such as "2 lb chick", is left alone.
 
 **Scan to add** keeps the camera open for can after can. A barcode Life Is already knows goes in the pantry right away, one of it, and a line under the camera says what it is now, such as "Black beans, now 3". Scan the same can again to add another. A barcode Life Is has not seen is set aside. Tap **Done** to close the camera. You see what went in, each with **Undo**, which takes that one back out and keeps the item. Then you name each new barcode, or skip it. If you turned on grocery look-ups, Life Is asks Open Food Facts about a new barcode only then, and sends only the number.
 

@@ -10,7 +10,11 @@ The **in order** section holds what you own, where it is, what it is for, and wh
 
 A place is a room, a shelf in it, a bin on the shelf. Write a whole path at once, with `›` or `>` between the levels: `Garage › Tool shelf › Red bin`. Levels that already exist are reused.
 
-Wherever Life Is asks "Where it is", the list ends with **A new place…**, so you never have to stop to make one.
+Wherever Life Is asks where something is (**Where** for pantry food, **Where it is** for a thing), you pick the spot in one box. Type a few letters of its name or of the room it is in. With nothing typed, you see the spots you used lately. Or choose **look through all** and the number of spots, which goes one room at a time, with **Use this spot**. If the spot is not there, choose **Add a new spot called** and the name, so you never have to stop to make one. Once a spot is chosen, **Add a spot inside** makes one in it, and **No spot** clears it. Pantry food uses the same places: see [The kitchen](kitchen.html#the-pantry).
+
+**The list of places** shows your rooms, each with what is kept in it and in everything inside it, such as "23 food, 2 things". **Find a place** searches spots at any depth. **Change** beside a place renames it, moves it or removes it. Removing a place keeps what was in it, with no place.
+
+**A place's page** shows the rooms above it as links, with **All places** at the start. **Find in the** room name searches inside it. Tabs show what is there, each with a count: **Spots inside**, **Things**, **Food** (the pantry food kept there) and **Collection**. A tab with nothing in it is left out. **+ Add a spot inside** makes a new spot in that place.
 
 ## Things, and kinds of things
 

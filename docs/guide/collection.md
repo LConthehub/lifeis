@@ -10,7 +10,7 @@ The **entertaining** section is what you own and what you have watched, read or 
 
 - **Scan the barcode.** A book's ISBN fills in its title and author. This looks it up outside, so it is off until you turn it on.
 - **Type it.** A title is enough. What it is on can be any word: VHS, Vinyl, Kindle.
-- **Say where it is kept.** A room, and a shelf in it. You can add a place while you add the book.
+- **Say where it is kept.** In **Where it is**, type a few letters of a spot, or pick one used lately. You can add a spot while you add the book. See [Your home](home.html#places).
 
 ## Finding things by format
 
