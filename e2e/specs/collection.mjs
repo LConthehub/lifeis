@@ -34,7 +34,9 @@ await page.locator('header button[aria-haspopup]').click(); await page.locator('
 say('an empty collection says what to do', /Nothing here yet/.test(await text()));
 await page.getByRole('button', { name: '+ Add' }).click();
 await field('Title').fill('Alien'); await field('Director').fill('Ridley Scott'); await field('Year').fill('1979');
-await page.getByPlaceholder('VHS, DVD, Blu-ray').fill('VHS'); await field('Where it is').selectOption({ label: 'Tape cabinet' });
+await page.getByPlaceholder('VHS, DVD, Blu-ray').fill('VHS');
+await page.getByRole('combobox', { name: 'Where' }).click(); await page.getByRole('combobox', { name: 'Where' }).fill('Tape cab'); await wait(300);
+await page.getByRole('option', { name: /^Tape cabinet/ }).click(); await wait(300);
 await field('Genres').fill('Horror, Science fiction'); await field('Runs for').fill('117');
 // Saving opens the film's own page; on a busy computer that can take longer than any fixed wait.
 await page.getByRole('button', { name: 'Save' }).click(); await page.waitForURL(/media\/[0-9]+/, { timeout: 15000 }).catch(() => {}); await wait(600);
@@ -253,7 +255,8 @@ await bulk.getByLabel('Title for barcode 555000111339').fill('Kind of Blue');
 const lastLine = bulk.locator('li[data-line]').nth(2);
 await lastLine.getByLabel('What it is').selectOption('music'); await lastLine.getByLabel("What it's on").fill('CD');
 await bulk.getByLabel('They are all on').fill('DVD');
-await bulk.getByLabel('Where they all go').selectOption({ label: 'Tape cabinet' }); await wait(300);
+await bulk.getByRole('combobox', { name: 'Where' }).click(); await bulk.getByRole('combobox', { name: 'Where' }).fill('Tape cab'); await wait(300);
+await bulk.getByRole('option', { name: /^Tape cabinet/ }).click(); await wait(300);
 say('the one you have is not added unless asked: ' + (await bulk.getByRole('button', { name: /Add these/ }).innerText()), /Add these 2/.test(await bulk.getByRole('button', { name: /Add these/ }).innerText()));
 await bulk.getByLabel('Add another copy of it').check(); await bulk.getByLabel('What the new copy is on').fill('Blu-ray'); await wait(300);
 say('"add another copy" counts it: ' + (await bulk.getByRole('button', { name: /Add these/ }).innerText()), /Add these 3/.test(await bulk.getByRole('button', { name: /Add these/ }).innerText()));
