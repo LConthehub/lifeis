@@ -2,6 +2,7 @@
 import { beforeEach, expect, it } from 'vitest';
 import type { Db } from '../src/db.ts';
 import { bringInDownload, bringInPictures, csvField, csvText, exportEverything, KINDS, lookAtDownload, makeZip, readZip, splitDownload, type PictureIn } from '../src/exportAll.ts';
+import { cookingMode } from '../src/cookingMode.ts';
 import { inventory } from '../src/inventory.ts';
 import { kitchen } from '../src/kitchen.ts';
 import { calendar } from '../src/calendar.ts';
@@ -896,4 +897,48 @@ it('splits and savings pots go out and come back: people by sign-in name, typed 
   const old = await bringInDownload(db, eve, older, ['splits', 'pots', 'money'], clock);
   for (const kind of old.kinds) expect(kind.ok, `${kind.key}: ${kind.problem}`).toBe(true);
   expect((await splits(db, eve, clock).list()).splits).toEqual([]);
+});
+
+it('cooking mode: a step fix goes out with the recipe, a place only in its own person\'s download, and both come back in once', async () => {
+  const k = kitchen(db, ana, clock);
+  const pasta = await k.createRecipe({ title: 'Pasta', servings: 4, ingredients_text: '4 tbsp butter\n2 cloves garlic', steps_text: '# Sauce\nMelt the butter.\n\nAdd the garlic.' });
+  const meal = await k.addPlan({ day: '2046-03-05', meal: 'dinner', recipe_id: pasta.id });
+  const hers = cookingMode(db, ana, clock);
+  await hers.fixStep(pasta.id, 1, [{ name: 'Butter', amount: 'half of it' }, { name: 'Garlic' }]);
+  await hers.fixStep(pasta.id, 2, []);
+  await hers.savePlace(pasta.id, { step: 2, servings: 6, checked_ingredients: [0], checked_steps: [1], meal_plan_id: meal.id, updated_at: '2046-03-05T10:00:00Z' });
+
+  const zip = await splitDownload((await exportEverything(db, ana, clock)).bytes);
+  expect(rowsOf(zip, 'cooking-step-fixes.csv')).toEqual([
+    'Recipe,Step,Ingredient,Amount', 'Pasta,add the garlic.,,', 'Pasta,melt the butter.,Butter,half of it', 'Pasta,melt the butter.,Garlic,',
+  ]);
+  expect(rowsOf(zip, 'cooking-places.csv')[1]).toBe('Pasta,2,6,0,1,2046-03-05,dinner,2046-03-05T10:00:00.000Z');
+  expect(zip.files['README.txt']).toContain('cooking-places.csv');
+  expect(zip.files['README.txt']).toContain('cooking-step-fixes.csv');
+
+  // Another adult in the household has the fix (the recipe is the household's) and not the place.
+  const cy = await person('cy');
+  const theirs = await splitDownload((await exportEverything(db, cy, clock)).bytes);
+  expect(rowsOf(theirs, 'cooking-step-fixes.csv')).toHaveLength(4);
+  expect(rowsOf(theirs, 'cooking-places.csv')).toHaveLength(1);
+
+  // Brought into someone else's Life Is: the recipe first, then the fix and the place.
+  const importable = KINDS.filter((k2) => k2.importable).map((k2) => k2.key);
+  const first = await bringIn(bob, (await exportEverything(db, ana, clock)).bytes, importable);
+  for (const kind of first.kinds) expect(kind.ok, `${kind.key}: ${kind.problem}`).toBe(true);
+  const byKey = Object.fromEntries(first.kinds.map((x) => [x.key, x]));
+  expect(byKey.stepfixes).toMatchObject({ found: 2, fresh: 2, already: 0 });
+  expect(byKey.cookingplaces).toMatchObject({ found: 1, fresh: 1, already: 0 });
+  const mine = cookingMode(db, bob, clock);
+  const bobsPasta = (await kitchen(db, bob, clock).listRecipes()).find((r) => r.title === 'Pasta')!;
+  const steps = (await mine.stepAmounts(bobsPasta.id)).steps;
+  expect(steps.map((s) => s.uses.map((u) => u.text))).toEqual([[], ['Butter: half of it', 'Garlic'], []]);
+  expect(await mine.getPlace(bobsPasta.id)).toMatchObject({ step: 2, servings: 6, checked_ingredients: [0], checked_steps: [1], updated_at: '2046-03-05T10:00:00.000Z' });
+  // Twice adds nothing.
+  const again = await bringIn(bob, (await exportEverything(db, ana, clock)).bytes, importable);
+  const twice = Object.fromEntries(again.kinds.map((x) => [x.key, x]));
+  expect(twice.stepfixes).toMatchObject({ fresh: 0, already: 2 });
+  expect(twice.cookingplaces).toMatchObject({ fresh: 0, already: 1 });
+  // Ana's own place did not change.
+  expect(await hers.getPlace(pasta.id)).toMatchObject({ step: 2 });
 });

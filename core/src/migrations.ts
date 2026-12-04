@@ -2499,6 +2499,35 @@ export const MIGRATIONS: Migration[] = [
       `ALTER TABLE ai_connections ADD COLUMN may_change_pantry INTEGER NOT NULL DEFAULT 0`,
     ],
   },
+  {
+    // Numbers 99 to 102 are used on other branches that are not merged yet.
+    number: 103,
+    name: 'cooking mode: a person keeps their place in a dish, and a recipe step can say which ingredients it uses',
+    statements: [
+      // One place per person per recipe, only theirs. `step` counts from 0 over all the recipe's step lines. The checked lists are JSON lists of positions. `client_at` is the time the page sent (in milliseconds), so an older save never replaces a newer one.
+      `CREATE TABLE cooking_places (
+        owner_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+        recipe_id INTEGER NOT NULL REFERENCES recipes(id) ON DELETE CASCADE,
+        step INTEGER NOT NULL DEFAULT 0,
+        servings REAL,
+        checked_ingredients TEXT NOT NULL DEFAULT '[]',
+        checked_steps TEXT NOT NULL DEFAULT '[]',
+        meal_plan_id INTEGER REFERENCES meal_plan(id) ON DELETE SET NULL,
+        client_at INTEGER NOT NULL,
+        saved_at TEXT NOT NULL,
+        PRIMARY KEY (owner_id, recipe_id)
+      )`,
+      // A person's fix for one step of a recipe: the ingredients it uses and how much, in their own words (JSON). A step is found by its words (`step_key`), so a fix stops applying when the step is reworded.
+      `CREATE TABLE cooking_step_fixes (
+        recipe_id INTEGER NOT NULL REFERENCES recipes(id) ON DELETE CASCADE,
+        step_key TEXT NOT NULL,
+        uses TEXT NOT NULL,
+        made_by INTEGER REFERENCES users(id) ON DELETE SET NULL,
+        updated_at TEXT NOT NULL,
+        PRIMARY KEY (recipe_id, step_key)
+      )`,
+    ],
+  },
 ];
 
 export const LATEST =MIGRATIONS[MIGRATIONS.length - 1]!.number;
