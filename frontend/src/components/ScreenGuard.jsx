@@ -4,6 +4,7 @@ import { buttonClass } from './ui';
 import { linkedServer } from '../where';
 import LeaveServer from './LeaveServer';
 import { heldUntil, lastUse, markUse } from '../screenGuard';
+import { cookingOpen } from '../cookingKeep';
 
 /**
  * Clearing the screen when nobody is using Life Is.
@@ -195,6 +196,7 @@ export function IdleNotice({ lead, onStay }) {
         className="w-full max-w-sm space-y-3 rounded-2xl bg-card p-5 text-gray-900 shadow-xl ring-1 ring-life-200 dark:bg-life-900 dark:text-life-50 dark:ring-life-600">
         <h2 id="idle-title" className="text-lg font-semibold text-life-800 dark:text-life-50">Still there? Life Is signs out in {when}.</h2>
         <p id="idle-more" className="text-sm text-gray-700 dark:text-life-100">Anything you haven’t saved will be lost.</p>
+        {cookingOpen() && <p className="text-sm text-gray-700 dark:text-life-100" data-idle-cooking>Your open dishes stay on the screen. Private notes are hidden.</p>}
         {timer && (
           <p className="text-sm text-gray-700 dark:text-life-100" data-idle-timer>
             A cooking timer is running. It keeps counting while you are signed out.{timer.told ? ' You will still get its notice.' : ''}

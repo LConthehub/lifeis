@@ -46,6 +46,7 @@ import { licenseRoutes } from './licenseRoutes.ts';
 import { renterRoutes } from './renterRoutes.ts';
 import { exportRoutes } from './exportRoutes.ts';
 import { tagRoutes } from './tagRoutes.ts';
+import { cookingModeRoutes } from './cookingModeRoutes.ts';
 
 export type Outside = {
   /** How the weather and the barcode lookups are asked. Left out: they can't be turned on. */
@@ -558,6 +559,7 @@ export function everydayRoutes(db: Db, options: Outside = {}): Route[] {
     ...licenseRoutes(db),
     ...exportRoutes(db),
     ...tagRoutes(db),
+    ...cookingModeRoutes(db),
     ...routineRoutes(db),
     ...medicineRoutes(db),
     ...careRoutes(db),

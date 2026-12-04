@@ -57,6 +57,8 @@ export const RULES: Record<string, Rule> = {
   'plans/holidays': adults,
   'plans/trips': adults,
   'cooking': kidOwn,
+  // A kid reads a recipe's steps with their amounts (GET only) and keeps their own place (cooking/places, under cooking). Fixing a step and adding a note change the recipe for everyone, so a kid cannot.
+  'cooking/recipes': kidOnly,
   'prep': kidOnly,
   'kitchen': kidOnly,
   'kitchen/grocery': kidShared,

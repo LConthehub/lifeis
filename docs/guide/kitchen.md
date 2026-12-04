@@ -23,13 +23,27 @@ A recipe can say which pans and dishes it needs, from the things you keep. Plann
 
 ## The cooking view
 
-Open a recipe and choose **Start cooking**. The recipe fills the screen: big ingredients, then the steps, each with a large checkbox. Check off a step and the next one that is not done scrolls to the middle. If you set a number of servings first, the amounts are scaled and shown beside each ingredient.
+Open a recipe and choose **Start cooking**. It opens with **one big step**: the step you are on in large type, the amounts it uses under it, and the whole ingredient list beside it. On a tablet held upright the ingredients sit above the step. On a phone, choose **Ingredients** to see them. If you set a number of servings first, the amounts are scaled.
 
-Where the phone or browser allows it, the screen stays on while the view is open. If it cannot, a note says the screen may dim, so tap now and then. The checks are only for this cooking. Nothing is saved, and they are gone when you choose **Done cooking** or press Escape.
+**Next step** is a very tall button, so it is easy to hit with messy hands. **Back** goes to the step before. After Next step, **Undo** stays for about 6 seconds. Touching the words of the recipe does nothing, so a thumb on the screen cannot check anything by mistake. The buttons stay in the same place from step to step, and a long step scrolls above them. Every button has a short name, so Voice Control can "Tap Next step".
+
+**All steps** shows every step beside the ingredients, each with a large box to check. Check a step and the next one that is not done scrolls to the middle. Choose **One big step** to go back. Life Is remembers the layout you chose on this device.
+
+**Amounts with each step.** A step shows the ingredients it names and how much the recipe has of each, such as "Butter: 4 tbsp in the recipe". These are the recipe's full amounts, not a part of them. When Life Is cannot tell which ingredient a step means, it shows none. An adult can choose **Fix amounts** to check what the step uses and add an amount for each. **Clear my fix** goes back to how Life Is read it. A fix is kept with the recipe, so everyone who cooks it sees it. When your servings are not the recipe's own, a short line reminds you that numbers written inside a step's words are not changed.
+
+**Your place.** Life Is keeps your place in each dish (the step, what you checked, the servings), so you can close the screen, reload, or pick it up on another device, and it opens where you left off. With no connection, cooking goes on and your place is kept on the device until the connection is back. **Leave** closes the screen and keeps your places.
+
+**More than one dish.** Each open dish is a tab with its name and step, such as "3 of 8". Choose **Add a dish** to pick another recipe. **Next step** changes only the dish that is open. On **The week**, **Cook this meal** opens every recipe on that meal as tabs.
+
+**Done cooking** ends one dish and clears its place. The others stay open. A screen follows that you can skip. An adult can add **A note for next time**, which is added to the recipe's notes. If the dish came from The week, you can also choose **Mark meal cooked**, which takes what it used out of the pantry and lists what to check by hand. Nothing changes unless you choose it.
+
+Where the phone or browser allows it, the screen stays on while the view is open. If it cannot, a note says the screen may dim, so tap now and then.
+
+If Life Is signs you out because nobody was using it, the dishes you have open stay on the screen with **Next step**, the checks and their timers. Private notes are hidden, nothing is saved, and anything else needs you to sign in. They clear when you choose **Done cooking** or **Close**, when you leave or reload the page, or after 4 hours without a touch. **Sign out** and **Hide now** clear everything at once.
 
 ### Timers
 
-A step that names a time, like "simmer 12 minutes" or "bake 25 to 30 minutes", has a button such as **Start 12 min timer** (a range uses the longer time). Any step also has a **Timer** button where you type the minutes. Several timers can run at once. Each shows on top of the cooking view with its step and a countdown, with **Stop** and **+1 min**. A timer keeps running if you reload the page.
+A step that names a time, like "simmer 12 minutes" or "bake 25 to 30 minutes", has a button such as **Start 12 min timer** (a range uses the longer time). Any step also has a **Timer** button where you type the minutes. Several timers can run at once. One bar at the top of the cooking view holds them all, each with its dish, its step and a countdown, and **Stop** and **+1 min**. Tap a timer that has ended to go to that dish and step. A timer keeps running if you reload the page.
 
 When a timer ends, the page shows a notice, beeps and buzzes where the browser allows it. Life Is also sends "Timer done" through the ways you turned on in Settings, Reminders: browser notifications and ntfy (never email). That way it reaches a locked iPhone and its Apple Watch. If you chose to send ntfy only counts, it says only that a timer ended. With none turned on, timers still work on the page. Timers are kept in memory, so a restart of Life Is loses the ones running. In the phone app that keeps everything on the phone, the phone itself shows the notice at the end.
 

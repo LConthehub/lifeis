@@ -10,6 +10,10 @@ import { heldUntil, holdUseUntil } from '../screenGuard';
  * when this page is closed or the phone is locked) and are counted down here for the eyes. On the phone app that keeps
  * everything on the phone there is no server: the timers are kept here and the phone's own notification is
  * scheduled for the end, through phoneReminders.js.
+ *
+ * One bar serves every dish that is open. Each timer remembers its dish (`recipeId`) and the words of its step (`label`), so a tap
+ * on an ended one can go back to that dish and step. After the idle sign-out the timers that were running stay on the screen and
+ * are counted down here only (`signedOut`): nothing is asked of the server, and no new one can be started.
  */
 
 const pad = (n) => String(n).padStart(2, '0');
@@ -21,7 +25,7 @@ export const clockOf = (seconds) => {
 };
 /** 12 -> "12 min", 90 -> "1 hr 30 min". */
 export const minutesWords = (m) => (m < 60 ? `${m} min` : `${Math.floor(m / 60)} hr${m % 60 ? ` ${m % 60} min` : ''}`);
-const shortName = (words) => {
+export const shortName = (words) => {
   const one = String(words || '').replace(/\s+/g, ' ').trim().replace(/[.!:;,\s]+$/, '');
   if (!one) return 'Timer';
   if (one.length <= 40) return one;
@@ -52,13 +56,17 @@ function beep(ctx) {
 
 let localCount = 0;
 
-/** What the cooking view needs to run timers. `recipeId` is where a tapped notification leads. */
-export function useCookTimers(recipeId) {
-  const [timers, setTimers] = useState([]);          // { id, label, endsAt (ms, on this page's clock) }
-  const [done, setDone] = useState([]);              // { id, label }: ended, with the notice still showing
+/**
+ * What the cooking view needs to run timers. `initial` ({ timers, done }) is what a screen that stays up after the idle sign-out
+ * carries over from the one before it.
+ */
+export function useCookTimers({ signedOut = false, initial = null } = {}) {
+  const [timers, setTimers] = useState(() => initial?.timers ?? []);   // { id, label, recipeId, endsAt (ms, on this page's clock) }
+  const [done, setDone] = useState(() => initial?.done ?? []);         // { id, label, recipeId }: ended, with the notice still showing
   const [, tick] = useState(0);
   const [ways, setWays] = useState(null);            // { push, ntfy } when asked of the server; null while unknown
   const local = onDevice();
+  const offServer = local || signedOut;              // nothing is asked of a server
   const audio = useRef(null);
 
   /** Made on a tap, because browsers only allow sound after one. */
@@ -69,42 +77,42 @@ export function useCookTimers(recipeId) {
     } catch { /* no sound on this browser */ }
   };
 
-  const fromServer = useCallback((t) => ({ id: t.id, label: t.label, endsAt: Date.now() + t.seconds_left * 1000 }), []);
+  const fromServer = useCallback((t) => ({ id: t.id, label: t.label, recipeId: t.recipe_id ?? null, endsAt: Date.now() + t.seconds_left * 1000 }), []);
 
   const load = useCallback((background = false) => {
-    if (local) return;
+    if (offServer) return;
     // A refresh because the tab was shown again is not the person using Life Is (X-Background): it must not keep them signed in.
     axios.get('/api/cooking/timers', background ? { headers: { 'X-Background': '1' } } : undefined).then(({ data }) => {
       setTimers(data.map(fromServer));
     }).catch(() => {});
-  }, [local, fromServer]);
+  }, [offServer, fromServer]);
 
   useEffect(() => {
     load();
-    if (!local) axios.get('/api/reminders').then(({ data }) => setWays({ push: Boolean(data.settings.push), ntfy: Boolean(data.settings.ntfy) })).catch(() => setWays(null));
+    if (!offServer) axios.get('/api/reminders').then(({ data }) => setWays({ push: Boolean(data.settings.push), ntfy: Boolean(data.settings.ntfy) })).catch(() => setWays(null));
     const back = () => { if (document.visibilityState === 'visible') load(true); };
     document.addEventListener('visibilitychange', back);
     // After a reload the page has had no tap yet, and browsers keep sound quiet until one: the first tap anywhere in the view allows it.
     document.addEventListener('pointerdown', unlock);
     return () => { document.removeEventListener('visibilitychange', back); document.removeEventListener('pointerdown', unlock); };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [load, local]);
+  }, [load, offServer]);
 
   // One beat a second: shows the time left, and notices a timer that has run out.
-  const timersRef = useRef([]);
+  const timersRef = useRef(timers);
   useEffect(() => { timersRef.current = timers; }, [timers]);
 
   // While a timer runs here, the idle sign-out waits until the last one ends, so "Timer done" shows to someone still signed
   // in. Its clock starts again from that end. A timer stopped by hand, or leaving this view, ends the wait at that moment.
   // (The phone app keeping its own data has no idle sign-out.)
   useEffect(() => {
-    if (local) return undefined;
+    if (offServer) return undefined;
     const now = Date.now();
     if (timers.length) holdUseUntil(Math.max(...timers.map((t) => t.endsAt)));
     else if (heldUntil() > now) holdUseUntil(now);
     return undefined;
-  }, [timers, local]);
-  useEffect(() => () => { if (!local && heldUntil() > Date.now()) holdUseUntil(Date.now()); }, [local]);
+  }, [timers, offServer]);
+  useEffect(() => () => { if (!offServer && heldUntil() > Date.now()) holdUseUntil(Date.now()); }, [offServer]);
   useEffect(() => {
     const beat = setInterval(() => {
       const now = Date.now();
@@ -112,7 +120,7 @@ export function useCookTimers(recipeId) {
       if (over.length) {
         timersRef.current = timersRef.current.filter((t) => t.endsAt > now);
         setTimers(timersRef.current);
-        setDone((was) => [...was, ...over.map((t) => ({ id: t.id, label: t.label }))]);
+        setDone((was) => [...was, ...over.map((t) => ({ id: t.id, label: t.label, recipeId: t.recipeId ?? null }))]);
         beep(audio.current);
         try { navigator.vibrate?.([300, 150, 300, 150, 300]); } catch { /* not everywhere */ }
       }
@@ -121,21 +129,22 @@ export function useCookTimers(recipeId) {
     return () => clearInterval(beat);
   }, []);
 
-  const noticeOnPhone = async (id, label, endsAt) => {
+  const noticeOnPhone = async (id, label, endsAt, recipeId) => {
     try {
       const { scheduleTimerNotice } = await import('../device/phoneReminders.js');
       await scheduleTimerNotice(id, label, new Date(endsAt), recipeId);
     } catch { /* the notice on the page still works */ }
   };
 
-  const start = async (label, minutes) => {
+  const start = async (label, minutes, recipeId = null) => {
     unlock();
+    if (signedOut) return 'Sign in to start a timer.';
     const name = shortName(label);
     if (local) {
       localCount += 1;
-      const one = { id: 3000 + (localCount % 20), label: name, endsAt: Date.now() + minutes * 60_000 };
+      const one = { id: 3000 + (localCount % 20), label: name, recipeId, endsAt: Date.now() + minutes * 60_000 };
       setTimers((before) => [...before.filter((t) => t.id !== one.id), one]);
-      noticeOnPhone(one.id, name, one.endsAt);
+      noticeOnPhone(one.id, name, one.endsAt, recipeId);
       return null;
     }
     try {
@@ -147,17 +156,17 @@ export function useCookTimers(recipeId) {
 
   const stop = async (id) => {
     setTimers((before) => before.filter((t) => t.id !== id));
-    if (local) { import('../device/phoneReminders.js').then((m) => m.cancelTimerNotice(id)).catch(() => {}); return; }
+    if (offServer) { if (local) import('../device/phoneReminders.js').then((m) => m.cancelTimerNotice(id)).catch(() => {}); return; }
     axios.delete(`/api/cooking/timers/${id}`).catch(() => {});
   };
 
   const more = async (id) => {
-    if (local) {
+    if (offServer) {
       const found = timers.find((t) => t.id === id);
       if (!found) return;
       const endsAt = found.endsAt + 60_000;
       setTimers((before) => before.map((t) => (t.id === id ? { ...t, endsAt } : t)));
-      noticeOnPhone(id, found.label, endsAt);
+      if (local) noticeOnPhone(id, found.label, endsAt, found.recipeId);
       return;
     }
     try {
@@ -168,44 +177,67 @@ export function useCookTimers(recipeId) {
 
   const dismiss = (id) => setDone((was) => was.filter((d) => d.id !== id));
 
-  return { timers, done, local, ways, start, stop, more, dismiss, unlock };
+  return { timers, done, local, signedOut, ways, start, stop, more, dismiss, unlock };
 }
 
 const buttonClass = 'min-h-[44px] rounded-full border-2 border-life-500 px-4 text-base font-semibold text-life-700 dark:border-life-300 dark:text-life-100';
 
-/** The running timers as a strip at the top of the cooking view, and the notice for one that has ended. */
-export function TimerStrip({ cook }) {
-  const { timers, done, local, ways } = cook;
+/**
+ * The running timers as one bar at the top of the cooking view, for every dish, each naming its dish; and the notice for one that
+ * has ended. `titleOf(recipeId)` gives a dish's name. `onGo(timer)` takes the person to that timer's dish and step.
+ */
+export function TimerStrip({ cook, titleOf = () => '', onGo = null }) {
+  const { timers, done, local, signedOut, ways } = cook;
   const now = Date.now();
-  const noWay = !local && ways && !ways.push && !ways.ntfy;
+  const noWay = !local && !signedOut && ways && !ways.push && !ways.ntfy;
+  const sorted = [...timers].sort((a, b) => a.endsAt - b.endsAt);
+  const many = sorted.length > 1;
   return (
     <>
       {done.length > 0 && (
         <div role="alert" className="fixed inset-x-0 top-0 z-[60] space-y-2 bg-honey-100 p-3 shadow-lg dark:bg-honey-700" data-timer-done>
-          {done.map((d) => (
-            <div key={d.id} className="mx-auto flex max-w-2xl items-center gap-3">
-              <p className="mr-auto min-w-0 break-words text-xl font-semibold text-gray-900 dark:text-white">Timer done: {d.label}</p>
-              <button type="button" onClick={() => cook.dismiss(d.id)} className="min-h-[44px] shrink-0 rounded-full bg-life-700 px-5 text-base font-semibold text-white">OK</button>
-            </div>
-          ))}
+          {done.map((d) => {
+            const dish = titleOf(d.recipeId);
+            return (
+              <div key={d.id} className="mx-auto flex max-w-2xl items-center gap-3">
+                {onGo && d.recipeId && dish
+                  ? (
+                    <button type="button" onClick={() => { onGo(d); cook.dismiss(d.id); }} aria-label={`Go to ${dish}`}
+                      className="mr-auto min-h-[44px] min-w-0 break-words text-left text-xl font-semibold text-gray-900 underline dark:text-white">
+                      Timer done: {dish ? `${dish}: ` : ''}{d.label}
+                    </button>
+                  )
+                  : <p className="mr-auto min-w-0 break-words text-xl font-semibold text-gray-900 dark:text-white">Timer done: {dish ? `${dish}: ` : ''}{d.label}</p>}
+                <button type="button" onClick={() => cook.dismiss(d.id)} className="min-h-[44px] shrink-0 rounded-full bg-life-700 px-5 text-base font-semibold text-white">OK</button>
+              </div>
+            );
+          })}
         </div>
       )}
       {timers.length > 0 && (
-        <section aria-label="Timers" data-timers className="sticky top-0 z-10 -mx-4 space-y-2 border-b border-life-200 bg-card px-4 py-2 shadow-sm dark:border-life-600 dark:bg-life-800">
+        <section aria-label="Timers" data-timers className="max-h-[34vh] shrink-0 space-y-2 overflow-y-auto border-b border-life-200 bg-card px-4 py-2 shadow-sm dark:border-life-600 dark:bg-life-800">
           <ul className="space-y-2">
-            {[...timers].sort((a, b) => a.endsAt - b.endsAt).map((t) => (
-              <li key={t.id} data-timer className="flex flex-wrap items-center gap-2">
-                <span className="w-full min-w-0 break-words text-base text-gray-900 dark:text-life-50">{t.label}</span>
-                <span className="mr-auto font-mono text-2xl font-semibold tabular-nums text-life-700 dark:text-life-100" aria-label={`${clockOf(Math.ceil((t.endsAt - now) / 1000))} left`}>{clockOf(Math.ceil((t.endsAt - now) / 1000))}</span>
-                <button type="button" onClick={() => cook.more(t.id)} className={buttonClass} aria-label={`Add 1 minute to ${t.label}`}>+1 min</button>
-                <button type="button" onClick={() => cook.stop(t.id)} className={buttonClass} aria-label={`Stop the timer for ${t.label}`}>Stop</button>
-              </li>
-            ))}
+            {sorted.map((t, i) => {
+              const dish = titleOf(t.recipeId);
+              return (
+                <li key={t.id} data-timer className="flex flex-wrap items-center gap-2">
+                  <span className="w-full min-w-0 break-words text-base text-gray-900 dark:text-life-50">
+                    {dish && <span className="mr-2 text-sm font-semibold text-life-700 dark:text-life-200" data-timer-dish>{dish}</span>}
+                    {t.label}
+                  </span>
+                  <span className="mr-auto font-mono text-2xl font-semibold tabular-nums text-life-700 dark:text-life-100" aria-label={`${clockOf(Math.ceil((t.endsAt - now) / 1000))} left`}>{clockOf(Math.ceil((t.endsAt - now) / 1000))}</span>
+                  <button type="button" onClick={() => cook.more(t.id)} className={buttonClass} aria-label={`Add 1 minute to ${t.label}${many ? ` (+1 min ${i + 1})` : ''}`}>{many ? `+1 min ${i + 1}` : '+1 min'}</button>
+                  <button type="button" onClick={() => cook.stop(t.id)} className={buttonClass} aria-label={`Stop the timer for ${t.label}${many ? ` (Stop ${i + 1})` : ''}`}>{many ? `Stop ${i + 1}` : 'Stop'}</button>
+                </li>
+              );
+            })}
           </ul>
-          <p className="text-sm text-gray-600 dark:text-life-200">
-            {local
-              ? 'The phone shows a notice when a timer ends, even if the app is closed.'
-              : 'Timers are kept in memory. If Life Is restarts, running timers are lost.'}
+          <p className="text-xs text-gray-600 dark:text-life-200">
+            {signedOut
+              ? 'These timers are counted on this page only.'
+              : local
+                ? 'The phone shows a notice when a timer ends, even if the app is closed.'
+                : 'Timers are kept in memory. If Life Is restarts, running timers are lost.'}
             {noWay && <> To get a notice on your phone and Watch, turn on browser notifications or ntfy in <Link to="/settings/reminders#reminders" className="underline">Settings</Link>.</>}
           </p>
         </section>
@@ -214,22 +246,26 @@ export function TimerStrip({ cook }) {
   );
 }
 
-/** Under a step: the one-tap button when the step names a time, and a small Timer button to type minutes. */
-export function StepTimer({ step, name, cook }) {
+/**
+ * Under a step: the one-tap button when the step names a time, and a small Timer button to type minutes. `recipeId` is the dish.
+ * `bare` drops the left space that lines it up under a step in the list. `signedOut` shows nothing (a new timer needs a sign-in).
+ */
+export function StepTimer({ step, name, cook, recipeId = null, bare = false }) {
   const [typing, setTyping] = useState(false);
   const [minutes, setMinutes] = useState('');
   const [problem, setProblem] = useState('');
   const go = async (m) => {
     setProblem('');
-    const said = await cook.start(name, m);
+    const said = await cook.start(name, m, recipeId);
     if (said) setProblem(said); else { setTyping(false); setMinutes(''); }
   };
   const typed = Number(minutes);
   const ok = Number.isFinite(typed) && typed >= 1 && typed <= 1440;
+  if (cook.signedOut) return null;
   return (
-    <div className="flex flex-wrap items-center gap-2 pb-2 pl-16 pr-3">
-      {step.timer_minutes ? <button type="button" onClick={() => go(step.timer_minutes)} className={`${buttonClass} bg-life-50 dark:bg-life-700`}>Start {minutesWords(step.timer_minutes)} timer</button> : null}
+    <div className={`flex flex-wrap items-center gap-2 ${bare ? '' : 'pb-2 pl-16 pr-3'}`}>
       {!typing && <button type="button" onClick={() => setTyping(true)} className={buttonClass} aria-label={`Set a timer for step: ${name}`}>Timer</button>}
+      {step.timer_minutes ? <button type="button" onClick={() => go(step.timer_minutes)} className={`${buttonClass} bg-life-50 dark:bg-life-700`}>Start {minutesWords(step.timer_minutes)} timer</button> : null}
       {typing && (
         <form className="flex items-center gap-2" onSubmit={(e) => { e.preventDefault(); if (ok) go(Math.round(typed)); }}>
           <input type="number" inputMode="numeric" min="1" max="1440" value={minutes} onChange={(e) => setMinutes(e.target.value)} autoFocus

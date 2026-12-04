@@ -1,8 +1,12 @@
-import { useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
-import Icon from './Icon';
-import { useDialogFocus } from './ui';
-import { StepTimer, TimerStrip, useCookTimers } from './CookTimers';
+import axios from 'axios';
+import { onDevice } from '../where';
+import { useDialogFocus, errorMessage } from './ui';
+import { TimerStrip, shortName, useCookTimers } from './CookTimers';
+import { AllSteps, FixAmounts, OneStep, stepsOf } from './CookingDish';
+import { IDLE_NOTICE } from '../screenGuard';
+import { forgetPlace, getLayout, heldDishes, keepNow, leaveCooking, readPlace, readPlaces, rememberPlace, setLayout, touchHeld } from '../cookingKeep';
 
 /** Keeps the screen on while this is open (Screen Wake Lock). Returns false where the browser has no such thing. */
 function useScreenOn() {
@@ -31,88 +35,451 @@ function useScreenOn() {
   return able;
 }
 
+const nowIso = () => new Date().toISOString();
+const when = (iso) => { const t = Date.parse(iso); return Number.isFinite(t) ? t : 0; };
+const toggled = (list, n) => (list.includes(n) ? list.filter((x) => x !== n) : [...list, n].sort((a, b) => a - b));
+const added = (list, n) => (list.includes(n) ? list : [...list, n].sort((a, b) => a - b));
+const without = (list, n) => list.filter((x) => x !== n);
+
+/** Who is cooking: the key their places are kept under on this device, and whether they are an adult (kids may not fix amounts or add notes). */
+async function whoAmI() {
+  if (onDevice()) return { user: 'device', adult: true };
+  try {
+    const { data } = await axios.get('/api/auth/status', { headers: { 'X-Background': '1' } });
+    const u = data.user;
+    return { user: u ? String(u.id) : 'device', adult: Boolean(u) && (!u.kind || u.kind === 'adult') };
+  } catch { return { user: 'device', adult: false }; }
+}
+
+/** A dish's recipe (with the amounts for these servings) and its steps with what each uses. Steps still show when the amounts can't be had. */
+async function fetchDish(id, servings) {
+  const params = servings ? { servings } : undefined;
+  const recipe = (await axios.get(`/api/kitchen/recipes/${id}`, { params })).data;
+  let data;
+  try { data = (await axios.get(`/api/cooking/recipes/${id}/steps`, { params })).data; } catch {
+    data = { recipe_id: id, title: recipe.title, recipe_servings: recipe.servings, servings: servings ?? recipe.servings,
+      steps: recipe.steps.map((s, position) => ({ position, text: s.text, is_heading: Boolean(s.is_heading), uses: [], fixed: false })) };
+  }
+  return { recipe, data };
+}
+
+/** The first step that is not a heading, from `from` on (or the last one there is). */
+const stepFrom = (steps, from) => (steps.find((s) => !s.is_heading && s.position >= from) ?? [...steps].reverse().find((s) => !s.is_heading))?.position ?? 0;
+
+const placeOf = (d) => ({
+  recipe_id: d.id, title: d.title, step: d.step, servings: d.servings ?? null,
+  checked_ingredients: d.ci, checked_steps: d.cs, meal_plan_id: d.mealPlanId ?? null, updated_at: d.updatedAt,
+});
+
 /**
- * A full-screen view of one recipe for the kitchen: big ingredients and steps, each with a large box to tick.
- * Ticks live only in this component, so they are gone when it closes. Nothing is saved.
+ * A full-screen cooking view for the kitchen. One tab for each dish that is open; each shows its open step, big, with a very tall
+ * Next step button, or every step at once. The place in each dish is kept for the person (and on this device, for no connection).
+ *
+ * `starts` is what opens: [{ recipeId, servings, mealPlanId }]. `signedOut` is the screen that stays up after the idle sign-out: the
+ * dishes come from memory, nothing is asked of or sent to Life Is, and private things are hidden.
  */
-export default function CookingView({ recipe, servings, onDone }) {
-  const [ticked, setTicked] = useState(() => new Set());
+export default function CookingView({ starts = [], onDone, signedOut = false }) {
+  const held = useMemo(() => (signedOut ? heldDishes() : null), [signedOut]);
+  const [dishes, setDishes] = useState(() => held?.dishes ?? []);
+  const dishesRef = useRef(dishes);
+  const [activeId, setActiveId] = useState(() => held?.active ?? null);
+  const [layout, setLayoutState] = useState(() => held?.layout ?? getLayout());
+  const [who, setWho] = useState(() => (signedOut ? { user: 'out', adult: false } : null));
+  const whoRef = useRef(who);
+  const [loading, setLoading] = useState(!signedOut);
+  const [problem, setProblem] = useState('');
+  const [showIng, setShowIng] = useState(false);
+  const [undo, setUndo] = useState(null);
+  const undoTimer = useRef(null);
+  const [fixing, setFixing] = useState(false);
+  const [adding, setAdding] = useState(false);
+  const [finished, setFinished] = useState(null);
   const box = useRef(null);
+  const startsRef = useRef(starts);
   useDialogFocus(box);
   const able = useScreenOn();
-  const cook = useCookTimers(recipe.id);
+  const cook = useCookTimers({ signedOut, initial: held ? { timers: held.timers ?? [], done: held.done ?? [] } : null });
+  const blocked = useRef(signedOut);        // saving stopped: signed out, or the free trial is over
+  const sending = useRef(new Set());
+
+  const setList = (list) => { dishesRef.current = list; setDishes(list); };
+  const active = dishes.find((d) => d.id === activeId) ?? null;
+
+  // ---------- keeping the place ----------
+
+  const adopt = useCallback((id, place) => {
+    const was = dishesRef.current.find((d) => d.id === id);
+    if (!was || when(place.updated_at) <= when(was.updatedAt)) return;
+    const next = { ...was, step: place.step, ci: place.checked_ingredients, cs: place.checked_steps, mealPlanId: place.meal_plan_id ?? was.mealPlanId, updatedAt: place.updated_at };
+    setList(dishesRef.current.map((d) => (d.id === id ? next : d)));
+    if (place.servings && place.servings !== was.servings) {
+      fetchDish(id, place.servings).then(({ recipe, data }) => {
+        setList(dishesRef.current.map((d) => (d.id === id ? { ...d, recipe, data, servings: place.servings } : d)));
+      }).catch(() => {});
+    }
+  }, []);
+
+  /** Sends the latest place of a dish, one request at a time. Offline or refused: it stays kept here, quietly, and goes when it can. */
+  const sync = useCallback(async (id) => {
+    const me = whoRef.current;
+    if (!me || blocked.current || sending.current.has(id)) return;
+    sending.current.add(id);
+    try {
+      for (;;) {
+        const record = readPlace(me.user, id);
+        if (!record || !record.pending) break;
+        const p = record.place;
+        let answer;
+        try {
+          answer = (await axios.put(`/api/cooking/places/${id}`, {
+            step: p.step, servings: p.servings, checked_ingredients: p.checked_ingredients, checked_steps: p.checked_steps, meal_plan_id: p.meal_plan_id, updated_at: p.updated_at,
+          })).data;
+        } catch (err) {
+          const status = err?.response?.status;
+          if (status === 402) blocked.current = true;                       // the free trial is over: keep cooking, say nothing
+          else if (status && status < 500 && status !== 408 && status !== 429 && status !== 401) rememberPlace(me.user, id, { ...record, pending: false });
+          break;                                                            // no connection or a busy server: it is sent later
+        }
+        const now = readPlace(me.user, id);
+        if (!now) break;                                                    // the dish was finished while this was going
+        if (now.place.updated_at !== p.updated_at) continue;                // changed again meanwhile: send that one
+        if (answer && answer.saved === false && answer.place) { rememberPlace(me.user, id, { place: answer.place, title: now.title, pending: false }); adopt(id, answer.place); } else rememberPlace(me.user, id, { ...now, pending: false });
+        break;
+      }
+    } finally { sending.current.delete(id); }
+  }, [adopt]);
+
+  const flushAll = useCallback(() => {
+    const me = whoRef.current;
+    if (!me) return;
+    for (const { recipe, record } of readPlaces(me.user)) if (record.pending) sync(recipe);
+  }, [sync]);
+
+  /** Changes a dish, keeps its place, and sends it. */
+  const change = (id, make) => {
+    const was = dishesRef.current.find((d) => d.id === id);
+    if (!was) return;
+    const next = { ...was, ...make(was), updatedAt: nowIso() };
+    setList(dishesRef.current.map((d) => (d.id === id ? next : d)));
+    if (signedOut || !whoRef.current) return;
+    rememberPlace(whoRef.current.user, id, { place: placeOf(next), title: next.title, pending: true });
+    sync(id);
+  };
+
+  // ---------- opening ----------
+
+  /** `reachable`: Life Is answered about this dish. A place kept here that it already has is then not needed; one it has not got yet (pending) still counts. */
+  const openOne = useCallback(async (id, start, serverPlace, me, reachable) => {
+    let place = serverPlace ?? null;
+    const local = readPlace(me.user, id);
+    if (local && (local.pending || !reachable) && (!place || when(local.place.updated_at) > when(place.updated_at))) place = local.place;
+    const servings = place?.servings ?? start?.servings ?? null;
+    const { recipe, data } = await fetchDish(id, servings);
+    const first = stepFrom(data.steps, 0);
+    const step = place ? stepFrom(data.steps, place.step) : first;
+    return {
+      id, title: recipe.title, recipe, data, servings: servings ?? recipe.servings ?? null, step,
+      ci: place?.checked_ingredients ?? [], cs: place?.checked_steps ?? [], mealPlanId: place?.meal_plan_id ?? start?.mealPlanId ?? null,
+      updatedAt: place?.updated_at ?? nowIso(),
+    };
+  }, []);
+
   useEffect(() => {
-    const onKey = (e) => { if (e.key === 'Escape') onDone(); };
+    if (signedOut) return undefined;
+    let live = true;
+    (async () => {
+      const me = await whoAmI();
+      if (!live) return;
+      whoRef.current = me; setWho(me);
+      const asked = startsRef.current;
+      const listed = await axios.get('/api/cooking/places').then((r) => r.data).catch(() => null);
+      const places = listed ?? readPlaces(me.user).map(({ record }) => record.place);
+      const ids = asked.map((s) => s.recipeId);
+      for (const p of places) if (!ids.includes(p.recipe_id)) ids.push(p.recipe_id);
+      for (const { recipe, record } of readPlaces(me.user)) if (record.pending && !ids.includes(recipe)) ids.push(recipe);
+      const list = [];
+      for (const id of ids) {
+        try {
+          let reachable = Boolean(listed);
+          let onServer = listed ? listed.find((p) => p.recipe_id === id) ?? null : null;
+          if (!listed) { try { onServer = (await axios.get(`/api/cooking/places/${id}`)).data.place; reachable = true; } catch { /* no connection: the place kept here is used */ } }
+          list.push(await openOne(id, asked.find((s) => s.recipeId === id), onServer, me, reachable));
+        } catch (err) {
+          if (asked.some((s) => s.recipeId === id)) setProblem(errorMessage(err, "That recipe couldn't be opened."));
+        }
+      }
+      if (!live) return;
+      setList(list);
+      setActiveId(asked.length ? (list.find((d) => d.id === asked[0].recipeId)?.id ?? list[0]?.id ?? null) : list[0]?.id ?? null);
+      setLoading(false);
+      flushAll();
+    })();
+    return () => { live = false; };
+  }, [signedOut, openOne, flushAll]);
+
+  useEffect(() => {
+    if (signedOut) return undefined;
+    window.addEventListener('online', flushAll);
+    return () => window.removeEventListener('online', flushAll);
+  }, [signedOut, flushAll]);
+
+  // ---------- what the signed-out screen needs, and the end of the held screen ----------
+
+  useEffect(() => { keepNow({ dishes, active: activeId, layout, timers: cook.timers, done: cook.done }); }, [dishes, activeId, layout, cook.timers, cook.done]);
+  useEffect(() => () => leaveCooking(), []);
+
+  useEffect(() => {
+    const onKey = (e) => { if (e.key === 'Escape' && !fixing && !adding && !finished) onDone(); };
     document.addEventListener('keydown', onKey);
     const was = document.body.style.overflow;
     document.body.style.overflow = 'hidden';
     return () => { document.removeEventListener('keydown', onKey); document.body.style.overflow = was; };
-  }, [onDone]);
+  }, [onDone, fixing, adding, finished]);
 
-  const toggle = (key, isStep) => {
-    const on = !ticked.has(key);
-    setTicked((before) => { const next = new Set(before); if (on) next.add(key); else next.delete(key); return next; });
-    if (on && isStep) {
-      // Bring the next step that is not done yet to the middle of the screen.
-      const steps = recipe.steps.filter((s) => !s.is_heading);
-      const at = steps.findIndex((s) => `s${s.id}` === key);
-      const next = steps.slice(at + 1).find((s) => !ticked.has(`s${s.id}`));
-      if (next) requestAnimationFrame(() => box.current?.querySelector(`[data-key="s${next.id}"]`)?.scrollIntoView({ block: 'center', behavior: 'smooth' }));
+  useEffect(() => {
+    if (!signedOut) return undefined;
+    const touch = () => touchHeld();
+    document.addEventListener('pointerdown', touch, true);
+    return () => document.removeEventListener('pointerdown', touch, true);
+  }, [signedOut]);
+
+  // ---------- the buttons ----------
+
+  const drop = () => { clearTimeout(undoTimer.current); setUndo(null); };
+  useEffect(() => () => clearTimeout(undoTimer.current), []);
+  const stepInfo = active ? stepsOf(active) : null;
+
+  const act = {
+    setShowIng,
+    toggleIngredient: (i) => { if (active) change(active.id, (d) => ({ ci: toggled(d.ci, i) })); },
+    toggleStep: (position) => {
+      if (!active) return;
+      change(active.id, (d) => {
+        if (d.cs.includes(position)) return { cs: without(d.cs, position), step: position };
+        const next = d.data.steps.find((s) => !s.is_heading && s.position > position && !d.cs.includes(s.position));
+        return { cs: added(d.cs, position), step: next ? next.position : d.step };
+      });
+    },
+    next: () => {
+      if (!active || !stepInfo?.cur || stepInfo.at >= stepInfo.real.length - 1) return;
+      const before = { step: active.step, cs: active.cs, ci: active.ci };
+      const here = stepInfo.cur.position;
+      const to = stepInfo.real[stepInfo.at + 1].position;
+      change(active.id, (d) => ({ step: to, cs: added(d.cs, here) }));
+      setShowIng(false);
+      clearTimeout(undoTimer.current);
+      setUndo({ id: active.id, before });
+      undoTimer.current = setTimeout(() => setUndo(null), 6000);
+    },
+    back: () => {
+      if (!active || !stepInfo || stepInfo.at <= 0) return;
+      drop();
+      const to = stepInfo.real[stepInfo.at - 1].position;
+      change(active.id, (d) => ({ step: to, cs: without(d.cs, to) }));
+    },
+    undo: () => {
+      if (!undo || !active || undo.id !== active.id) return;
+      const { before } = undo;
+      drop();
+      change(active.id, () => ({ ...before }));
+    },
+    openFix: () => setFixing(true),
+    finish: () => { if (active) finishDish(active); },
+  };
+
+  const switchTo = (id) => { drop(); setShowIng(false); setActiveId(id); };
+  const flip = () => { const next = layout === 'one' ? 'all' : 'one'; setLayout(next); setLayoutState(next); };
+
+  /** Done cooking one dish: its place is forgotten (this dish only). Then a screen that can be skipped, for an adult who is signed in. */
+  const finishDish = (dish) => {
+    drop();
+    if (!signedOut && whoRef.current) {
+      forgetPlace(whoRef.current.user, dish.id);
+      axios.post(`/api/cooking/places/${dish.id}/done`, {}).catch(() => {}); // offline or refused: the dish just stays kept
     }
+    const rest = dishesRef.current.filter((d) => d.id !== dish.id);
+    setList(rest);
+    setFixing(false);
+    if (!signedOut && whoRef.current?.adult) setFinished({ id: dish.id, title: dish.title, mealPlanId: dish.mealPlanId, rest: rest[0]?.id ?? null, none: rest.length === 0 });
+    else if (rest.length === 0) onDone();
+    else setActiveId(rest[0].id);
+  };
+  const afterDone = () => {
+    const was = finished;
+    setFinished(null);
+    if (!was) return;
+    if (was.none) onDone(); else setActiveId(was.rest);
   };
 
-  const row = (key, isStep, label, children, after) => {
-    const done = ticked.has(key);
-    return (
-      <li key={key} data-key={key}>
-        <button type="button" role="checkbox" aria-checked={done} onClick={() => toggle(key, isStep)}
-          className={`flex min-h-[64px] w-full items-start gap-4 rounded-2xl px-3 py-3 text-left transition-opacity hover:bg-life-50 dark:hover:bg-life-700 ${done ? 'opacity-40' : ''}`}>
-          <span aria-hidden="true" className={`mt-0.5 flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border-2 text-xl font-bold ${done ? 'border-life-600 bg-life-600 text-white' : 'border-life-400 text-transparent dark:border-life-300'}`}><Icon of="done" size={22} /></span>
-          <span className={`min-w-0 flex-1 whitespace-pre-wrap break-words text-xl leading-snug text-gray-900 dark:text-life-50 ${done ? 'line-through' : ''}`}>
-            {children}
-            <span className="sr-only">{label}</span>
-          </span>
-        </button>
-        {after}
-      </li>
-    );
+  // ---------- fixing a step ----------
+
+  const putStep = (id, step) => setList(dishesRef.current.map((d) => (d.id === id ? { ...d, data: { ...d.data, steps: d.data.steps.map((s) => (s.position === step.position ? step : s)) } } : d)));
+  const saveFix = async (uses) => {
+    const { cur } = stepsOf(active);
+    try {
+      const { data } = await axios.put(`/api/cooking/recipes/${active.id}/steps/${cur.position}/fix`, { uses });
+      putStep(active.id, data); setFixing(false); return null;
+    } catch (err) { return errorMessage(err, "The fix couldn't be saved."); }
+  };
+  const clearFix = async () => {
+    const { cur } = stepsOf(active);
+    try {
+      const { data } = await axios.delete(`/api/cooking/recipes/${active.id}/steps/${cur.position}/fix`);
+      putStep(active.id, data); setFixing(false); return null;
+    } catch (err) { return errorMessage(err, "The fix couldn't be cleared."); }
   };
 
-  let n = 0;
+  // ---------- timers lead back to their dish ----------
+
+  const titleOf = (id) => dishesRef.current.find((d) => d.id === id)?.title ?? '';
+  const goTo = (timer) => {
+    const dish = dishesRef.current.find((d) => d.id === timer.recipeId);
+    if (!dish) return;
+    drop(); setShowIng(false); setActiveId(dish.id);
+    const hit = dish.data.steps.find((s) => !s.is_heading && shortName(s.text) === timer.label);
+    if (hit && hit.position !== dish.step) change(dish.id, () => ({ step: hit.position }));
+  };
+
+  // ---------- adding a dish ----------
+
+  const addDish = async (recipe) => {
+    setAdding(false);
+    if (dishesRef.current.some((d) => d.id === recipe.id)) { switchTo(recipe.id); return; }
+    try {
+      const me = whoRef.current;
+      let reachable = false; let onServer = null;
+      try { onServer = (await axios.get(`/api/cooking/places/${recipe.id}`)).data.place; reachable = true; } catch { /* no connection */ }
+      const dish = await openOne(recipe.id, null, onServer, me, reachable);
+      setList([...dishesRef.current, dish]);
+      if (me && !readPlace(me.user, dish.id)) change(dish.id, () => ({}));
+      switchTo(dish.id);
+    } catch (err) { setProblem(errorMessage(err, "That recipe couldn't be opened.")); }
+  };
+
+  const title = active?.title ?? '';
+  const undoReady = Boolean(undo && active && undo.id === active.id);
+  const small = 'min-h-[44px] rounded-full border-2 border-life-500 px-4 text-base font-semibold text-life-700 dark:border-life-300 dark:text-life-100';
   // Drawn on the page itself, not inside the app, so the sticky header cannot cover it.
   return createPortal(
-    <div ref={box} tabIndex={-1} role="dialog" aria-modal="true" aria-label={`Cooking ${recipe.title}`} data-cooking
-      className="fixed inset-0 z-50 focus:outline-none overflow-y-auto overflow-x-hidden bg-card text-gray-900 dark:bg-life-800 dark:text-life-50">
-      <div className="mx-auto max-w-2xl space-y-6 px-4 pb-24 pt-4">
-        <TimerStrip cook={cook} />
-        <div className="flex items-start gap-3">
-          <h1 className="mr-auto min-w-0 break-words text-2xl font-semibold text-life-800 dark:text-life-50">{recipe.title}</h1>
-          <button type="button" onClick={onDone} className="min-h-[48px] shrink-0 rounded-full bg-gradient-to-br from-life-500 to-life-700 px-5 text-base font-semibold text-white shadow-md">Done cooking</button>
+    <div ref={box} tabIndex={-1} role="dialog" aria-modal="true" aria-label={`Cooking ${title}`} {...(signedOut ? { 'data-cooking-kept': '' } : { 'data-cooking': '' })}
+      className="fixed inset-0 z-50 flex flex-col overflow-hidden bg-card text-gray-900 focus:outline-none dark:bg-life-800 dark:text-life-50">
+      <header className="shrink-0 space-y-2 border-b border-life-200 px-3 pb-2 pt-3 dark:border-life-600">
+        <div role="tablist" aria-label="Dishes" className="flex flex-wrap gap-2">
+          {dishes.map((d) => {
+            const { real, at } = stepsOf(d);
+            return (
+              <button key={d.id} type="button" role="tab" aria-selected={d.id === activeId} onClick={() => switchTo(d.id)} data-dish={d.id}
+                className={`min-h-[48px] min-w-0 max-w-full rounded-2xl border-2 px-3 py-1 text-left leading-tight ${d.id === activeId ? 'border-life-600 bg-life-700 text-white' : 'border-life-300 text-life-800 dark:border-life-500 dark:text-life-50'}`}>
+                <span className="block max-w-[15rem] truncate text-base font-semibold">{d.title}</span>
+                <span className="block text-sm">{real.length ? `${at + 1} of ${real.length}` : 'No steps'}</span>
+              </button>
+            );
+          })}
         </div>
+        <div className="flex flex-wrap items-center gap-2">
+          {!signedOut && <button type="button" onClick={() => setAdding(true)} className={small}>Add a dish</button>}
+          <button type="button" onClick={flip} className={small}>{layout === 'one' ? 'All steps' : 'One big step'}</button>
+          {signedOut && <button type="button" onClick={onDone} className={`${small} bg-life-700 !text-white`}>Sign in</button>}
+          <button type="button" onClick={onDone} className={`${small} ml-auto`}>{signedOut ? 'Close' : 'Leave'}</button>
+        </div>
+        {signedOut && <p role="note" className="text-sm text-gray-700 dark:text-life-100" data-signed-out-note>{IDLE_NOTICE} Your open dishes stay here. Private notes are hidden, and nothing is saved until you sign in.</p>}
         {!able && <p className="text-sm text-gray-600 dark:text-life-200" role="note">This screen may dim on its own; tap now and then to keep it on.</p>}
-        <section aria-label="Ingredients">
-          <h2 className="mb-1 text-lg font-semibold text-life-700 dark:text-life-200">
-            Ingredients{servings ? <span className="ml-2 text-sm font-normal text-gray-600 dark:text-life-200">for {servings}</span> : null}
-          </h2>
-          <ul className="space-y-1">
-            {recipe.ingredients.map((l) => (l.is_heading
-              ? <li key={`h${l.id}`} className="px-3 pt-3 text-sm font-semibold uppercase tracking-wide text-life-600 dark:text-life-300">{l.text}</li>
-              : row(`i${l.id}`, false, '', <>{l.text}{l.scaled && <span className="ml-2 whitespace-nowrap rounded bg-honey-100 px-1.5 text-base text-honey-700">{l.scaled}</span>}</>)))}
-          </ul>
-        </section>
-        <section aria-label="Method">
-          <h2 className="mb-1 text-lg font-semibold text-life-700 dark:text-life-200">Method</h2>
-          <ol className="space-y-1">
-            {recipe.steps.map((s) => (s.is_heading
-              ? <li key={`h${s.id}`} className="px-3 pt-3 text-sm font-semibold uppercase tracking-wide text-life-600 dark:text-life-300">{s.text}</li>
-              : row(`s${s.id}`, true, '', <><span className="mr-2 font-semibold text-life-600 dark:text-life-300">{++n}.</span>{s.text}</>,
-                <StepTimer step={s} name={s.text} cook={cook} />)))}
-          </ol>
-        </section>
-        <div className="flex justify-center pt-2">
-          <button type="button" onClick={onDone} className="min-h-[56px] rounded-full border-2 border-life-500 px-8 text-lg font-semibold text-life-700 dark:text-life-100">Done cooking</button>
-        </div>
+      </header>
+      <TimerStrip cook={cook} titleOf={titleOf} onGo={goTo} />
+      <div className="flex min-h-0 flex-1 flex-col">
+        {loading && <p className="p-4 text-lg text-gray-700 dark:text-life-100">Getting your dishes ready.</p>}
+        {!loading && problem && <p role="alert" className="p-4 text-lg text-red-700 dark:text-red-300">{problem}</p>}
+        {!loading && !active && !problem && <p className="p-4 text-lg text-gray-700 dark:text-life-100">No dish is open. Choose Add a dish.</p>}
+        {active && layout === 'one' && <OneStep dish={active} adult={who?.adult && !signedOut} cook={cook} act={act} showIng={showIng} undoReady={undoReady} />}
+        {active && layout === 'all' && (
+          <>
+            <AllSteps dish={active} adult={who?.adult && !signedOut} cook={cook} act={act} />
+            <div className="shrink-0 border-t border-life-200 px-4 py-2 dark:border-life-600">
+              <button type="button" onClick={act.finish} className="min-h-[56px] w-full rounded-full border-2 border-life-500 px-8 text-lg font-semibold text-life-700 dark:text-life-100">Done cooking</button>
+            </div>
+          </>
+        )}
       </div>
+      {fixing && active && stepInfo?.cur && who?.adult && <FixAmounts dish={active} step={stepInfo.cur} onSave={saveFix} onClear={clearFix} onClose={() => setFixing(false)} />}
+      {adding && <DishPicker open={dishes.map((d) => d.id)} onPick={addDish} onClose={() => setAdding(false)} />}
+      {finished && <DoneScreen finished={finished} onClose={afterDone} />}
     </div>
   , document.body);
+}
+
+/** A searchable list of the recipes, to open another dish. */
+function DishPicker({ open, onPick, onClose }) {
+  const [recipes, setRecipes] = useState(null);
+  const [query, setQuery] = useState('');
+  useEffect(() => { axios.get('/api/kitchen/recipes').then(({ data }) => setRecipes(data)).catch(() => setRecipes([])); }, []);
+  const shown = (recipes ?? []).filter((r) => r.title.toLowerCase().includes(query.trim().toLowerCase()));
+  return (
+    <div className="fixed inset-0 z-[55] flex items-end justify-center bg-black/40 sm:items-center sm:p-4" data-picker>
+      <div role="group" aria-label="Add a dish" className="flex max-h-[92vh] w-full flex-col rounded-t-2xl bg-card p-4 text-gray-900 shadow-xl dark:bg-life-800 dark:text-life-50 sm:max-w-lg sm:rounded-2xl">
+        <h2 className="mb-2 text-lg font-semibold text-life-800 dark:text-life-50">Add a dish</h2>
+        <input type="search" value={query} onChange={(e) => setQuery(e.target.value)} aria-label="Find a recipe" placeholder="Find a recipe" autoFocus
+          className="mb-2 min-h-[48px] w-full rounded-xl border-2 border-life-300 bg-card px-3 text-base text-gray-900 dark:border-life-500 dark:bg-life-900 dark:text-life-50" />
+        <ul className="min-h-0 flex-1 space-y-1 overflow-y-auto">
+          {recipes === null && <li className="py-2 text-base text-gray-700 dark:text-life-100">Looking.</li>}
+          {recipes !== null && shown.length === 0 && <li className="py-2 text-base text-gray-700 dark:text-life-100">{recipes.length ? 'No recipe has those words.' : 'No recipes yet. Add one on the Recipes page first.'}</li>}
+          {shown.map((r) => (
+            <li key={r.id}>
+              <button type="button" onClick={() => onPick(r)} className="min-h-[48px] w-full rounded-xl px-3 text-left text-lg hover:bg-life-50 dark:hover:bg-life-700">
+                {r.title}{open.includes(r.id) && <span className="ml-2 text-sm text-gray-600 dark:text-life-200">open</span>}
+              </button>
+            </li>
+          ))}
+        </ul>
+        <button type="button" onClick={onClose} className="mt-3 min-h-[48px] self-start rounded-full px-5 text-base font-semibold text-life-700 underline dark:text-life-100">Not now</button>
+      </div>
+    </div>
+  );
+}
+
+/** After Done cooking: a screen that can be skipped. A note for next time, and marking the meal cooked when the dish came from The week. */
+function DoneScreen({ finished, onClose }) {
+  const [note, setNote] = useState('');
+  const [said, setSaid] = useState('');
+  const [problem, setProblem] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [cooked, setCooked] = useState(false);
+  const [noted, setNoted] = useState(false);
+  const saveNote = async () => {
+    setBusy(true); setProblem('');
+    try { await axios.post(`/api/cooking/recipes/${finished.id}/note`, { note: note.trim() }); setNoted(true); setSaid('Saved to the recipe’s notes.'); setNote(''); } catch (err) { setProblem(errorMessage(err, "The note couldn't be saved.")); }
+    setBusy(false);
+  };
+  const markCooked = async () => {
+    setBusy(true); setProblem('');
+    try {
+      const { data } = await axios.post(`/api/kitchen/plan/${finished.mealPlanId}/cooked`);
+      setCooked(true);
+      setSaid(data.check_by_hand?.length ? `Taken out of the pantry. Check these by hand: ${data.check_by_hand.join(', ')}.` : 'Taken out of the pantry.');
+    } catch (err) { setProblem(errorMessage(err, "Couldn't save")); }
+    setBusy(false);
+  };
+  const started = noted || cooked;
+  return (
+    <div className="fixed inset-0 z-[56] overflow-y-auto bg-card dark:bg-life-800" data-done-screen>
+      <div role="group" aria-label="Done cooking" className="mx-auto max-w-lg space-y-4 px-4 pb-10 pt-8">
+        <h2 className="break-words text-2xl font-semibold text-life-800 dark:text-life-50">{finished.title} is done</h2>
+        <p className="text-base text-gray-700 dark:text-life-100">Its place is cleared. You can skip the rest.</p>
+        <section className="space-y-2">
+          <label htmlFor="cook-note" className="block text-lg font-semibold text-life-700 dark:text-life-200">A note for next time</label>
+          <textarea id="cook-note" value={note} onChange={(e) => setNote(e.target.value)} rows={4} maxLength={1000}
+            className="w-full rounded-xl border-2 border-life-300 bg-card px-3 py-2 text-base text-gray-900 dark:border-life-500 dark:bg-life-900 dark:text-life-50" />
+          <button type="button" disabled={busy || !note.trim()} onClick={saveNote} className="min-h-[48px] rounded-full bg-life-700 px-6 text-base font-semibold text-white disabled:opacity-50">Save note</button>
+        </section>
+        {finished.mealPlanId && !cooked && (
+          <section className="space-y-2">
+            <p className="text-base text-gray-700 dark:text-life-100">This dish is from The week. Marking it cooked takes what it used out of the pantry.</p>
+            <button type="button" disabled={busy} onClick={markCooked} className="min-h-[48px] rounded-full border-2 border-life-500 px-6 text-base font-semibold text-life-700 disabled:opacity-50 dark:border-life-300 dark:text-life-100">Mark meal cooked</button>
+          </section>
+        )}
+        {said && <p role="status" className="rounded-lg bg-life-50 px-3 py-2 text-base text-life-800 dark:bg-life-700 dark:text-life-100">{said}</p>}
+        {problem && <p role="alert" className="text-base text-red-700 dark:text-red-300">{problem}</p>}
+        <button type="button" onClick={onClose} className="min-h-[56px] w-full rounded-full bg-gradient-to-br from-life-500 to-life-700 px-8 text-lg font-semibold text-white shadow-md">{started ? 'Close' : 'Skip'}</button>
+      </div>
+    </div>
+  );
 }
