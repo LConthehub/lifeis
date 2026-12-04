@@ -541,6 +541,28 @@ it('a home inventoried over the web: scanning, moving, uses, activities, sticker
   expect((await other.get('/api/things/scan?code=5012345678900')).json.kind).toBe('unknown');
 });
 
+it('pantry food is kept in a place: the first look makes Fridge and Freezer, any place works, old callers still do, and a kid can look but not change', async () => {
+  const admin = await owner();
+  const first = (await admin.get('/api/kitchen/pantry')).json;
+  expect(first.items).toEqual([]);
+  const places = (await admin.get('/api/things/places')).json as { id: number; path: string }[];
+  expect(places.map((p) => p.path)).toEqual(['Kitchen', 'Kitchen › Freezer', 'Kitchen › Fridge']);
+  const kitchenId = places.find((p) => p.path === 'Kitchen')!.id;
+  const inside = (await admin.post('/api/things/places', { name: 'Cabinets', parent_id: kitchenId })).json.find((p: { path: string }) => p.path === 'Kitchen › Cabinets');
+  const deeper = (await admin.post('/api/things/places', { name: 'Bottom right', parent_id: inside.id })).json.find((p: { name: string }) => p.name === 'Bottom right');
+  const flour = await admin.put('/api/kitchen/pantry', { name: 'flour', quantity: 2, unit: 'lb', place_id: deeper.id });
+  expect([flour.status, flour.json.place]).toEqual([200, 'Kitchen › Cabinets › Bottom right']);
+  expect((await admin.put('/api/kitchen/pantry', { name: 'milk', location: 'fridge' })).json.place).toBe('Kitchen › Fridge');
+  expect((await admin.put('/api/kitchen/pantry', { name: 'flour', quantity: 3, unit: 'lb' })).json.place_id).toBe(deeper.id);
+  expect((await admin.put('/api/kitchen/pantry', { name: 'flour', place_id: 999999 })).status).toBe(404);
+  expect((await admin.put('/api/kitchen/pantry', { name: 'flour', place_id: 'x' })).status).toBe(422);
+
+  const kid = await kidMember(admin, 'junior');
+  expect((await kid.get('/api/kitchen/pantry')).json.items.map((i: { name: string }) => i.name)).toEqual(['flour', 'milk']);
+  expect((await kid.put('/api/kitchen/pantry', { name: 'flour', place_id: null })).status).toBe(403);
+  expect((await kid.get('/api/kitchen/pantry')).json.items.find((i: { name: string }) => i.name === 'flour').place_id).toBe(deeper.id);
+});
+
 it('home records over the web: what a thing cost, its papers, and the home inventory', async () => {
   const admin = await owner();
   const kind = (await admin.post('/api/things/kinds', { name: 'Appliances' })).json[0];
