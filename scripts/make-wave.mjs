@@ -19,8 +19,9 @@ import { fileURLToPath } from 'node:url';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 
-// The artwork's bands, from the top bar down. The bar itself stands in for the brown band of the invitation.
-const BANDS = ['#60304f', '#3a742f', '#f2ce47', '#e7602c']; // plum, green, gold, orange
+// The artwork's bands, from the top bar down: the invitation's order turned around (owner, Dec 3, 2026: "Reverse the
+// order"). The bar itself stands in for the brown band of the invitation.
+const BANDS = ['#e7602c', '#f2ce47', '#3a742f', '#60304f']; // orange, gold, green, plum
 const BETWEEN = '#f5e8cd'; // the thin cream line between bands
 
 // One repeat is LENGTH wide. The line is a few slow swells laid over each other, each fitting a whole number of times
@@ -33,22 +34,27 @@ const SWELLS = [[8, 1, 0.4], [5, 0.42, 2.1], [3, 0.25, 4.0]];
 //   rise  how far the line climbs and falls, top to bottom
 //   band  how thick each colored band is
 //   gap   how thick the cream line between bands is
+//   swells  (calm looks only) their own slower, smoother line in place of SWELLS
+// The owner asked for smaller, calmer waves (Dec 3, 2026): "calm" and "still" are the two calmer tries.
+const CALM_SWELLS = [[4, 1, 0.4], [3, 0.3, 2.1]];
 const LOOKS = {
+  still: { rise: 3, band: 2.5, gap: 0.75, swells: CALM_SWELLS },
+  calm: { rise: 5, band: 3, gap: 0.75, swells: CALM_SWELLS },
   gentle: { rise: 5, band: 2.5, gap: 0.75 },
   ribbon: { rise: 10, band: 4, gap: 1 },
   bold: { rise: 18, band: 6, gap: 1.5 },
 };
-const LOOK = 'ribbon';
+const LOOK = 'calm'; // the owner's pick from phone samples, Dec 3, 2026
 
 const TOP = 1.5; // the bar's color always fills at least this much at the top, so the strip joins the bar with no line
 const STEPS = 96; // pieces of curve in one repeat
 const r = (v) => String(+v.toFixed(2));
 
 /** The flowing line for a look: its height at x, and how steeply it runs there. */
-function lineFor({ rise }) {
+function lineFor({ rise, swells = SWELLS }) {
   const turn = (n, x) => (2 * Math.PI * n * x) / LENGTH;
-  const raw = (x) => SWELLS.reduce((sum, [n, tall, start]) => sum + tall * Math.sin(turn(n, x) + start), 0);
-  const rawSlope = (x) => SWELLS.reduce((sum, [n, tall, start]) => sum + tall * ((2 * Math.PI * n) / LENGTH) * Math.cos(turn(n, x) + start), 0);
+  const raw = (x) => swells.reduce((sum, [n, tall, start]) => sum + tall * Math.sin(turn(n, x) + start), 0);
+  const rawSlope = (x) => swells.reduce((sum, [n, tall, start]) => sum + tall * ((2 * Math.PI * n) / LENGTH) * Math.cos(turn(n, x) + start), 0);
   let low = Infinity, high = -Infinity;
   for (let x = 0; x <= LENGTH; x += 0.25) { const v = raw(x); low = Math.min(low, v); high = Math.max(high, v); }
   const scale = rise / (high - low);

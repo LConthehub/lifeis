@@ -10,7 +10,7 @@ export default function Art({ slot, className = '' }) {
 }
 
 /** The wavy bands that hang under the top bar: the bar's own color runs down into a wave, then a thin cream line and the
- *  artwork's plum, green, gold and orange follow it. Below the last band it is see-through, so the page shows (and scrolls)
+ *  artwork's orange, gold, green and plum follow it. Below the last band it is see-through, so the page shows (and scrolls)
  *  right up to the wave. The two pictures are drawn by scripts/make-wave.mjs (the one kind of art that may be drawn in
  *  code: owner, Dec 3, 2026). Both repeat left to right and are sized by the strip's height (--wave-h in index.css), so
  *  the wave keeps its shape on every screen and only grows a little on wider ones. */

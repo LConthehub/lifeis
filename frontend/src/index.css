@@ -37,8 +37,8 @@ body {
    lays the colored bands over it. Both pictures take their size from the strip's height and repeat left to right, so
    they always line up. It starts one pixel up, under the bar's last row, so no line can show where the two meet. Where
    a browser cannot cut a shape, the strip is simply a straight band of the bar's color with the wave drawn in it. */
-:root { --wave-h: clamp(32px, 27.5px + 1.2vw, 46px); }
-@media (max-height: 480px) { :root { --wave-h: 32px; } }
+:root { --wave-h: clamp(22px, 19px + 0.8vw, 32px); }
+@media (max-height: 480px) { :root { --wave-h: 22px; } }
 .wave-edge {
   height: calc(var(--wave-h) + 1px); margin-top: -1px;
   -webkit-mask-repeat: repeat-x; mask-repeat: repeat-x;

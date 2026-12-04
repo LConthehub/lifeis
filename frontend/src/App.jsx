@@ -441,7 +441,7 @@ function Shell({ user, demo = false, onLogout, onHide = null }) {
           )}
         </div>
         </div>
-        {/* The artwork's bands (plum, green, gold, orange), waving under the bar. */}
+        {/* The artwork's bands (orange, gold, green, plum), waving under the bar. */}
         <Wave />
       </header>
       <main className="mx-auto max-w-5xl px-3 min-[360px]:px-4 pb-[calc(5.5rem+env(safe-area-inset-bottom))] pt-4 sm:px-4 sm:pb-4 xl:max-w-6xl print:pb-4">
