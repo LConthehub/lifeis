@@ -6,7 +6,7 @@ Read this before changing anything. It applies to every session and every subage
 
 A private home organizer. TypeScript core in `core/` (all the logic), a Node 24 server in `server/` (no framework,
 runs `.ts` directly), React 18 + Vite + Tailwind 3 pages in `frontend/`, a Capacitor 8 phone app in
-`frontend/android` (no iOS project yet), and the website built by `node docs/build-site.mjs` into `docs/site`.
+`frontend/android` (and an iPhone project in `frontend/ios`, never compiled yet: see `docs/iphone.md`), and the website built by `node docs/build-site.mjs` into `docs/site`.
 The owner's list of ideas is a Claude Doc (see "The ideas list" below).
 
 ## Hard rules

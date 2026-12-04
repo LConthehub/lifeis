@@ -9,6 +9,9 @@
  *   - On a WINDOWS PC (the device build running off a phone): no buying here. The PC shows its PC number and
  *     unlocks when the person types the code the phone made for that number.
  *
+ * The iPhone's plugin (ios/App/App/LifeIsBilling.swift, the App Store) answers the same two calls. Its query() also
+ * takes { restore: true }, which asks the App Store to sync first; Android ignores it.
+ *
  * The stand-in for Google (a pretend purchase kept in the page's storage) is for walk-throughs only. It is on
  * only when a walk-through sets localStorage "lifeis.try-google-stand-in" to "on". Never by default: off a phone
  * without that switch the app is the Windows version, and nothing unlocks without a code.
@@ -30,7 +33,7 @@ const standIn = {
   async buy({ product }) { try { localStorage.setItem(STAND_IN[product], 'bought'); } catch { /* nowhere to keep it */ } return { purchased: true }; },
   async query() { return { purchased: flag(STAND_IN.unlock), windows: flag(STAND_IN.windows) }; },
 };
-const google = { buy: (what) => Billing.buy(what), query: () => Billing.query() };
+const google = { buy: (what) => Billing.buy(what), query: (options) => Billing.query(options) };
 
 const native = () => Capacitor.isNativePlatform();
 const standInOn = () => { try { return localStorage.getItem(SWITCH) === 'on'; } catch { return false; } };
@@ -48,8 +51,8 @@ export function makeUnlock({ kept, refresh }) {
   const on = async (name) => { const value = await kept.get(name); return value === true || value === 'true'; };
   const state = async () => ({ unlocked: await on('unlocked'), windows: await on('windows_added') });
   /** Reads Google Play's answer into what is kept. A refund turns a "yes" into a "no". */
-  const sync = async () => {
-    const found = await source().query();
+  const sync = async (options) => {
+    const found = await source().query(options);
     const now = { unlocked: found.purchased === true, windows: found.windows === true };
     const was = await state();
     if (was.unlocked !== now.unlocked) await kept.set('unlocked', now.unlocked);
@@ -79,7 +82,7 @@ export function makeUnlock({ kept, refresh }) {
     /** "Restore my purchase": ask Google Play what this account holds (a new phone, or after a reinstall). */
     async restore() {
       if (!canBuy()) return failed(new Error('Restoring is not available here.'));
-      try { return await sync(); } catch (problem) { return failed(problem); }
+      try { return await sync({ restore: true }); } catch (problem) { return failed(problem); }
     },
     /** The quiet check, on opening and when the app comes back. If Google Play cannot be reached, what was kept stands. */
     async check() {

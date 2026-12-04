@@ -1,0 +1,79 @@
+name: iPhone build check
+
+# What this does: it builds the iPhone version of Life Is on one of GitHub's Macs, for the iPhone Simulator,
+# to see whether it compiles. It signs nothing and needs no Apple account, key or secret. It makes no app you can
+# install on a real iPhone.
+#
+# It runs only when you start it by hand: on GitHub, open Actions, pick "iPhone build check", press "Run workflow".
+# It never starts on a push or a pull request, because Mac minutes cost money on a private repository
+# (GitHub counts each Mac minute as 10 normal minutes). A run takes roughly 15 to 25 minutes, so about 150 to 250
+# of the plan's included minutes. Check the repository's billing page before a run.
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  simulator-build:
+    runs-on: macos-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: |
+            core/package-lock.json
+            frontend/package-lock.json
+
+      # The device pages are built from files in frontend/ and core/, so both need their packages.
+      - name: Core - install packages
+        working-directory: core
+        run: npm ci
+
+      - name: Frontend - install packages
+        working-directory: frontend
+        run: npm ci
+
+      # The same script the Android build uses: it fills frontend/dist-device.
+      - name: Build the device pages
+        working-directory: frontend
+        run: npm run build:app
+
+      - name: Copy the pages into the iPhone project
+        working-directory: frontend
+        run: npx cap sync ios
+
+      - name: Use the newest Xcode on this Mac
+        run: |
+          newest=$(ls -d /Applications/Xcode_*.app 2>/dev/null | sort -V | tail -n 1)
+          if [ -n "$newest" ]; then sudo xcode-select -s "$newest/Contents/Developer"; fi
+          xcodebuild -version
+
+      - name: Build for the iPhone Simulator (no signing)
+        working-directory: frontend/ios/App
+        run: |
+          set -o pipefail
+          xcodebuild build \
+            -project App.xcodeproj \
+            -scheme App \
+            -configuration Debug \
+            -sdk iphonesimulator \
+            -destination 'generic/platform=iOS Simulator' \
+            -derivedDataPath build \
+            CODE_SIGNING_ALLOWED=NO \
+            CODE_SIGNING_REQUIRED=NO \
+            2>&1 | tee xcodebuild.log
+
+      - name: Keep the build log
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: xcodebuild-log
+          path: frontend/ios/App/xcodebuild.log
+          if-no-files-found: ignore
+          retention-days: 7

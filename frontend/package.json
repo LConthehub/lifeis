@@ -10,7 +10,8 @@
     "build": "vite build",
     "preview": "vite preview",
     "build:app": "node scripts/ocr-assets.mjs && vite build --config vite.device.config.js && node scripts/app-index.mjs",
-    "android": "npm run build:app && cap sync android"
+    "android": "npm run build:app && cap sync android",
+    "ios": "npm run build:app && cap sync ios"
   },
   "dependencies": {
     "@aparajita/capacitor-secure-storage": "^8.0.1",
@@ -19,6 +20,7 @@
     "@capacitor/app": "^8.1.2",
     "@capacitor/core": "^8.6.2",
     "@capacitor/filesystem": "^8.1.5",
+    "@capacitor/ios": "^8.6.2",
     "@capacitor/local-notifications": "^8.3.0",
     "@capacitor/share": "^8.0.3",
     "@capgo/capacitor-contacts": "^8.1.12",
