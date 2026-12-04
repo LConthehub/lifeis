@@ -11,12 +11,14 @@ function boardLines(a, after) {
   if (a.days > 0) {
     lines.push(after
       ? `${plural(a.meals_added, 'meal', 'meals')} added across ${plural(a.days, 'day', 'days')}${a.meals_already > 0 ? `, ${a.meals_already} already there` : ''}. Of the meals read, ${a.linked} match a recipe and ${a.titled} are kept by name.`
-      : `${plural(a.days, 'day', 'days')} of meals (${plural(a.meals, 'meal', 'meals')}) will be added${a.meals_already > 0 ? `, ${a.meals_already} already there` : ''}.`);
+      : a.meals_already > 0
+        ? `${plural(a.days, 'day', 'days')} of meals in the file. ${plural(Math.max(0, a.meals - a.meals_already), 'meal', 'meals')} will be added, ${a.meals_already.toLocaleString('en-US')} already there.`
+        : `${plural(a.days, 'day', 'days')} of meals (${plural(a.meals, 'meal', 'meals')}) will be added.`);
   }
   if (a.meal_names.added > 0 || a.meal_names.known > 0) lines.push(`${plural(a.meal_names.added, 'meal name', 'meal names')} ${after ? 'added' : 'will be added'}${a.meal_names.known > 0 ? `, ${a.meal_names.known} already yours` : ''}.`);
   if (a.weeks.added + a.weeks.already + a.weeks.not_added > 0) lines.push(`${plural(a.weeks.added, 'saved week', 'saved weeks')} ${after ? 'added' : 'will be added'} to Templates${a.weeks.already > 0 ? `, ${a.weeks.already} already there` : ''}${a.weeks.not_added > 0 ? `, ${a.weeks.not_added} with no meals left out` : ''}.`);
   if (a.aisles.count > 0) lines.push(a.aisles.saved ? `Your ${plural(a.aisles.count, 'aisle', 'aisles')} ${after ? 'are now' : 'will be'} the order of your grocery list.` : `${plural(a.aisles.count, 'aisle', 'aisles')} in the file. The order you already keep is not changed.`);
-  if (a.suggestions.added > 0 || a.suggestions.known > 0) lines.push(`${plural(a.suggestions.added, 'name', 'names')} ${after ? 'added' : 'will be added'} to offer while you type${a.suggestions.known > 0 ? `, ${a.suggestions.known} already known` : ''}.`);
+  if (a.suggestions.added > 0 || a.suggestions.known > 0) lines.push(`${plural(a.suggestions.added, 'name', 'names')} ${after ? 'added' : 'will be added'} to offer while you type${a.suggestions.known > 0 ? `, ${a.suggestions.known.toLocaleString('en-US')} already known` : ''}.`);
   if (a.skipped > 0) lines.push(`${plural(a.skipped, 'item', 'items')} couldn't be read and ${after ? 'were' : 'will be'} left out.`);
   return lines;
 }
