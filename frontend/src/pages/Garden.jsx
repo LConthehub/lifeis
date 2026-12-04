@@ -143,7 +143,7 @@ function FrostBox({ garden, onChanged }) {
       </div>
       {weather.on && !onDevice()
         ? <p className="mt-2 text-xs text-gray-500 dark:text-life-300">Working them out asks {weather.service.name} for the lowest temperature of each day of the last ten years at {weather.place}. {weather.service.sends}</p>
-        : <p className="mt-2 text-xs text-gray-500 dark:text-life-300">{onDevice() ? 'Type them in. Nothing is sent anywhere.' : "Turn on the weather in Settings and Life Is can work these out from your town's last ten years. Until then, type them. Nothing is sent anywhere."}</p>}
+        : <p className="mt-2 text-xs text-gray-500 dark:text-life-300">{onDevice() ? 'Type them in.' : "Turn on the weather in Settings and Life Is can work these out from your town's last ten years. Until then, type them. Nothing is sent anywhere."}</p>}
       {said && <p className="mt-2 text-sm text-life-700 dark:text-life-100" role="status">{said}</p>}
       <div className="mt-2"><Oops>{error}</Oops></div>
     </section>
