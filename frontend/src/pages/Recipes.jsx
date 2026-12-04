@@ -462,7 +462,7 @@ export function RecipePage() {
         <button type="button" onClick={remove} className="ml-auto text-red-700 hover:underline dark:text-red-300">Delete recipe</button>
       </div>
       {showOriginal && <pre className="max-h-96 overflow-auto whitespace-pre-wrap rounded-xl bg-life-50 p-3 text-xs text-gray-700 dark:bg-life-800 dark:text-life-100">{r.original_text}</pre>}
-      {cooking && <CookingView recipe={r} servings={servings === '' ? r.servings : Number(servings)} onDone={stopCooking} />}
+      {cooking && <CookingView starts={[{ recipeId: r.id, servings: servings === '' ? r.servings : Number(servings) }]} onDone={() => { stopCooking(); load(); }} />}
       {modal === 'edit' && (
         <Modal title={`Edit ${r.title}`} onClose={() => setModal(null)} wide>
           <RecipeForm recipe={r} onSaved={() => { setModal(null); load(); }} />

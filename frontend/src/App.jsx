@@ -94,6 +94,8 @@ import lazyPage from './lazyPage';
 import { SignInKindContext, useHideWhatRefuses } from './components/signInKind';
 import { asset, isBrowserDemo } from './browserDemo.js';
 import { CoverScreen, IdleNotice, SignOutPending, useIdleGuard, usePanicKey } from './components/ScreenGuard';
+import CookingView from './components/CookingView';
+import { clearKept, heldRanOut, holdForSignOut, useHeldCooking, wipePlaces } from './cookingKeep';
 import { IDLE_NOTICE, coverState, finishSignOut, hideNowOn, markSignOutPending, onOtherTabs, resetUse, setCoverState, shield, signOutPending, tellOtherTabs } from './screenGuard';
 import { onDevice } from './where';
 
@@ -235,6 +237,9 @@ export default function App() {
     const device = deviceOnly();
     shield.show();
     generation.current += 1;
+    // Dishes being cooked stay on the screen after the idle sign-out (held in memory only). Any other way out clears them, and every place kept here.
+    if (reason === 'idle') holdForSignOut(); else clearKept();
+    wipePlaces();
     heldNotice.current = reason === 'idle' ? IDLE_NOTICE : '';
     if (server && !device) markSignOutPending();
     const waiting = !device && signOutPending();
@@ -249,6 +254,7 @@ export default function App() {
   // Hide now. With a sign-in: cover, drop what is in memory, and sign out on the server (tried again until it is confirmed).
   // The phone app keeping its own data has no sign-in: it only covers.
   const putUpCover = useCallback((state, device) => {
+    clearKept(); wipePlaces();
     shield.show();
     generation.current += 1;
     flushSync(() => { setNotice(''); setCover(state); if (!device) setAuth({ user: null, setupRequired: false }); });
@@ -347,11 +353,19 @@ export default function App() {
   }, [userId, auth.onDevice]);
   const idleMinutes = idle.id !== null && idle.id === userId ? idle.minutes : 0;
   const guard = useIdleGuard({ enabled: userId !== null && !auth.onDevice && !cover, minutes: idleMinutes, onExpire: () => endSession('idle') });
+  const keptCooking = useHeldCooking();
+  // The screen kept after the idle sign-out clears itself after 4 hours with no touch.
+  useEffect(() => {
+    if (!keptCooking) return undefined;
+    const look = setInterval(() => { if (heldRanOut()) clearKept(); }, 30_000);
+    return () => clearInterval(look);
+  }, [keptCooking]);
   const hideShown = hideOn && !isBrowserDemo;
   usePanicKey(hideShown && userId !== null && !cover, hide);
 
   if (cover) return <CoverScreen device={deviceOnly()} onOpen={openCover} />;
   if (out === 'failed') return <SignOutPending onTry={finish} />;
+  if (!auth.user && keptCooking) return <CookingView signedOut onDone={clearKept} />;
   if (auth.user === undefined) return null;
   if (!auth.user) return <Login setupRequired={auth.setupRequired} local={auth.local} offline={auth.offline} demo={auth.demo} signedOutNotice={notice} waiting={out === 'working'} onDone={signedIn} />;
 

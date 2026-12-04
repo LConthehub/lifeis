@@ -6,6 +6,7 @@ import { MealPrep } from '../components/PrepSteps';
 import { RecipePicker } from '../components/ListPicker';
 import { MealWeekSheet } from '../print/FilledSheets';
 import { PrintMenu } from '../print/PrintFrame';
+import CookingView from '../components/CookingView';
 import Modal, { Field, inputClass, buttonClass, quietButtonClass, cardClass, errorMessage, toDateInput, fromDateInput } from '../components/ui';
 
 const MEALS = ['breakfast', 'lunch', 'dinner', 'snack'];
@@ -31,6 +32,8 @@ export default function Week() {
   // Prep still to come for these meals ("Thaw the chicken: tonight 8 pm"), and the meal whose prep is being changed.
   const [prepList, setPrepList] = useState([]);
   const [prepFor, setPrepFor] = useState(null);
+  // The meal being cooked: one dish for each recipe on it, each remembering the meal it came from.
+  const [cookingMeal, setCookingMeal] = useState(null);
   const navigate = useNavigate();
   const startText = toDateInput(start);
   const load = useCallback(() => {
@@ -126,6 +129,10 @@ export default function Week() {
                       ))}
                       <div className="flex flex-wrap items-center gap-1 pl-[4.5rem]">
                         {!m.cooked_on && <button type="button" onClick={() => setPrepFor(m)} className="min-h-[44px] min-w-[44px] rounded-lg px-3 text-sm text-life-600 hover:underline dark:text-life-200" title="When you eat it, and things to do ahead">Prep</button>}
+                        {cookable(todays, m).length > 0 && todays.findIndex((x) => x.meal === m.meal) === todays.indexOf(m) && (
+                          <button type="button" onClick={() => setCookingMeal(cookable(todays, m))} aria-label={`Cook this meal: ${cap(m.meal)} on ${d.toLocaleDateString(undefined, { weekday: 'long' })}`}
+                            className="min-h-[44px] min-w-[44px] rounded-lg px-3 text-sm font-semibold text-life-700 hover:underline dark:text-life-100">Cook this meal</button>
+                        )}
                         {m.recipe_id && !m.cooked_on && <button type="button" onClick={() => cooked(m)} className="min-h-[44px] min-w-[44px] rounded-lg px-3 text-sm text-life-600 hover:underline dark:text-life-200" title="Take what it used out of the pantry">Cooked</button>}
                         <button type="button" onClick={() => remove(m)} className="min-h-[44px] min-w-[44px] rounded-lg px-3 text-sm text-gray-500 hover:text-red-600 dark:text-life-300" aria-label="Remove">Remove</button>
                       </div>
@@ -140,6 +147,7 @@ export default function Week() {
       {meals && <MealWeekSheet start={start} meals={meals} groceries={groceries} />}
       {tool === 'copy' && <Modal title="Copy this week to…" onClose={() => setTool(null)}><CopyWeek start={start} onDone={copied} /></Modal>}
       {tool === 'templates' && <Modal title="Week templates" onClose={() => setTool(null)}><Templates start={start} onDone={copied} /></Modal>}
+      {cookingMeal && <CookingView starts={cookingMeal} onDone={() => { setCookingMeal(null); load(); }} />}
       {prepFor && (
         <Modal title={`Prep for ${prepFor.recipe_title || prepFor.title}`} onClose={() => setPrepFor(null)}>
           <MealPrep meal={prepFor} onDone={() => { setPrepFor(null); load(); }} />
@@ -153,6 +161,9 @@ export default function Week() {
     </div>
   );
 }
+
+/** The recipes on one meal of one day that are still to cook, as what the cooking view opens. */
+const cookable = (day, m) => day.filter((x) => x.meal === m.meal && x.recipe_id && !x.cooked_on).map((x) => ({ recipeId: x.recipe_id, servings: x.servings ?? null, mealPlanId: x.id }));
 
 function AddMeal({ day, onDone }) {
   const [recipes, setRecipes] = useState([]);
