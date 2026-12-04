@@ -175,3 +175,38 @@ it('sends nothing to a person who has no way of being reminded, and follows a me
   expect((await prepDue(db, at(8), tools)).length).toBe(1);
   expect(posted).toHaveLength(1);
 });
+
+it('a step marked no reminder shows on the recipe and the week but is never sent, and survives the download text', async () => {
+  const k = kitchen(db, owner, clock);
+  const r = (await k.createRecipe({ title: 'Roast chicken', ingredients_text: '1 chicken' })).id;
+  const mine = prep(db, owner, clock);
+  const steps = await mine.setRecipeSteps(r, [{ words: 'Thaw the chicken', rule: 'night_before', at: '20:00', remind: false }, { words: 'Salt it', rule: 'night_before', at: '20:00' }]);
+  expect(steps.map((s) => [s.words, s.remind])).toEqual([['Thaw the chicken', false], ['Salt it', true]]);
+  await k.addPlan({ day: '2046-03-06', meal: 'dinner', recipe_id: r });
+  // The week shows both, and says which is quiet.
+  expect((await mine.forMeals('2046-03-05', '2046-03-11')).map((c) => [c.words, c.remind])).toEqual([['Thaw the chicken', false], ['Salt it', true]]);
+  const tools = { fetcher };
+  await reminders(db, owner, clock, tools).save({ ntfy: { server: 'https://ntfy.example.org', topic: 'abcdef123456', detail: 'full' }, zone: 'Asia/Tokyo' });
+  const sent = await prepDue(db, new Date(Date.UTC(2046, 2, 5, 11, 0)), tools);
+  expect(sent).toEqual([{ user: owner, sent: ['ntfy'], problems: [] }]);
+  expect(posted).toHaveLength(1);
+  expect(posted[0]!.body).toContain('Salt it');
+  expect(posted[0]!.body).not.toContain('Thaw the chicken');
+  // The download text keeps it, and an older line without it still reads as a reminder.
+  expect(prepAsText(steps)).toBe('night before 20:00 no reminder: Thaw the chicken\nnight before 20:00: Salt it');
+  expect(prepFromText(prepAsText(steps))).toEqual([{ words: 'Thaw the chicken', rule: 'night_before', at: '20:00', remind: false }, { words: 'Salt it', rule: 'night_before', at: '20:00' }]);
+});
+
+it('a meal under one of your own meal names counts back from that name time', async () => {
+  const k = kitchen(db, owner, clock);
+  const r = (await k.createRecipe({ title: 'Soup', ingredients_text: '1 onion' })).id;
+  await prep(db, owner, clock).setRecipeSteps(r, [{ words: 'Start the stock', rule: 'hours_before', hours: 2 }]);
+  const names = await k.addMealName({ name: 'Meal prep', eat_time: '14:00' });
+  const prepName = names.find((n) => n.name === 'Meal prep')!;
+  const meal = await k.addPlan({ day: '2046-03-06', recipe_id: r, meal_name_id: prepName.id });
+  expect([meal.meal, meal.meal_name]).toEqual(['snack', 'Meal prep']); // 14:00 sits nearest the 3 pm snack
+  expect((await prep(db, owner, clock).forMeals('2046-03-06', '2046-03-06')).map((c) => [c.eat_time, c.due_time])).toEqual([['14:00', '12:00']]);
+  // A time of its own on the meal still wins.
+  await prep(db, owner, clock).setMeal(meal.id, { eat_time: '19:00' });
+  expect((await prep(db, owner, clock).forMeals('2046-03-06', '2046-03-06')).map((c) => [c.eat_time, c.due_time])).toEqual([['19:00', '17:00']]);
+});

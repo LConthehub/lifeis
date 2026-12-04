@@ -1084,12 +1084,18 @@ export function kitchen(db: Db, owner: number, clock: Clock = () => new Date()) 
       weeks: { added: 0, already: 0, left_out_days: 0, not_added: 0 }, aisles: { count: rest.aisles.length, saved: false }, suggestions: { added: 0, known: 0 }, skipped: rest.skipped,
     };
     // Own meal names. A type that isn't one of the four built-in meals becomes one, with its time (12:00 when the file gave none).
-    const own = new Map((await q.all<{ id: number; name: string; key: string; eat_time: string | null }>('SELECT id, name, key, eat_time FROM meal_names WHERE owner_id = ?', [owner])).map((row) => [row.key, row]));
+    const own = new Map((await q.all<{ id: number; name: string; key: string; eat_time: string | null }>(`SELECT id, name, key, eat_time FROM meal_names WHERE ${mine()} ORDER BY owner_id = ? ASC, id`, [owner])).map((row) => [row.key, row]));
     let order = ((await q.get<{ n: number | null }>('SELECT MAX(sort_order) AS n FROM meal_names WHERE owner_id = ?', [owner]))?.n ?? 3);
+    const before = new Set(own.keys());
+    const counted = new Set<string>();
     const ownName = async (type: string) => {
       const key = labelKey(type);
       const found = own.get(key);
-      if (found) return found;
+      if (found) {
+        if (!counted.has(key) && before.has(key)) answer.meal_names.known += 1;
+        counted.add(key);
+        return found;
+      }
       if (own.size >= MAX_MEAL_NAMES) throw new Problem(400, `You can keep up to ${MAX_MEAL_NAMES} meal names of your own. Remove some, then bring this in again.`);
       const name = clean(type, 40)!;
       const time = rest.mealTypes.find((t) => labelKey(t.name) === key)?.time ?? '12:00';
@@ -1097,10 +1103,10 @@ export function kitchen(db: Db, owner: number, clock: Clock = () => new Date()) 
       const made = await q.run('INSERT INTO meal_names (owner_id, name, key, eat_time, sort_order, created_at) VALUES (?, ?, ?, ?, ?, ?)', [owner, name, key, time, order, now()]);
       const row = { id: made.lastId, name, key, eat_time: time };
       own.set(key, row);
+      counted.add(key);
       answer.meal_names.added += 1;
       return row;
     };
-    answer.meal_names.known = own.size === 0 ? 0 : rest.mealTypes.filter((t) => !builtInMeal(t.name) && own.has(labelKey(t.name))).length;
     for (const type of rest.mealTypes) if (!builtInMeal(type.name)) await ownName(type.name);
 
     type Where = { meal: Meal; meal_name_id: number | null; any_time: boolean; meal_name: string | null };

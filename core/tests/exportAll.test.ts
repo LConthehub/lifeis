@@ -23,6 +23,7 @@ import { projects } from '../src/projects.ts';
 import { tags as tagsOf } from '../src/tags.ts';
 import { upkeep } from '../src/upkeep.ts';
 import { signins } from '../src/signins.ts';
+import { shopping } from '../src/shopping.ts';
 import { memoryDb } from './memoryDb.ts';
 import { SETS, ready } from './ready.ts';
 
@@ -579,6 +580,66 @@ it('takes prep reminders and a time to eat along with the recipe and the meal', 
   const bobMeal = (await kitchen(db, bob, clock).listPlan('2046-03-06', 1))[0]!;
   const bobPrep = await prep(db, bob, clock).meal(bobMeal.id);
   expect([bobPrep.eat_time, bobPrep.steps.map((s) => s.words), bobPrep.recipe_steps.length]).toEqual(['19:30', ['Make the stock'], 2]);
+});
+
+/** Everything a MealBoard bring-in adds, made with the real functions. */
+async function fillMealBoard(owner: number) {
+  const k = kitchen(db, owner, clock);
+  const chili = await k.createRecipe({ title: 'Hank Chili', ingredients_text: '1 onion\n1 lb ground beef', rating: 4.5, nutrition: 'Calories: 410', added_on: '2024-09-06',
+    prep: [{ words: 'Soak the beans', rule: 'night_before', at: '20:30', remind: false }], aisles: [{ name: 'onion', aisle: 'Produce' }] });
+  const name = (await k.addMealName({ name: 'Meal prep', eat_time: '14:00' })).find((n) => n.name === 'Meal prep')!;
+  await k.addPlan({ day: '2046-03-06', recipe_id: chili.id, meal_name_id: name.id, leftover: true, note: 'Pack it' });
+  await k.addPlan({ day: '2046-03-06', title: 'Loretta soup', any_time: true });
+  await k.bringInMealBoard({ aisles: ['Produce', 'Meat'], names: ['Oat milk'], menus: [{ name: 'Easy week', mealPlanDays: [{ dayStr: '1', mealPlanItems: [{ name: 'Charlie pie', mealTypeName: 'Meal prep', sourceType: 'PantryItem', notes: 'Any pie' }] }] }] });
+  return chili.id;
+}
+
+it('what a MealBoard bring-in adds goes out and comes back: stars, nutrition, reminders, own meal names, any time, leftovers, weeks, aisle order, suggestions', async () => {
+  await fillMealBoard(ana);
+  const zip = (await exportEverything(db, ana, clock)).bytes;
+  const { files } = await splitDownload(zip);
+  for (const name of ['meal-names.csv', 'week-templates.csv', 'aisle-order.csv', 'food-suggestions.csv']) expect(Object.keys(files), name).toContain(name);
+  const done = await bringIn(bob, zip, ['recipes', 'meals', 'grocery']);
+  for (const kind of done.kinds) expect(kind.ok, `${kind.key}: ${kind.problem}`).toBe(true);
+  const theirs = kitchen(db, bob, clock);
+  const recipe = (await theirs.listRecipes()).find((r) => r.title === 'Hank Chili')!;
+  expect(recipe).toMatchObject({ rating: 4.5, nutrition: 'Calories: 410' });
+  expect((await theirs.getRecipe(recipe.id)).created_at.slice(0, 10)).toBe('2024-09-06');
+  expect((await prep(db, bob, clock).recipeSteps(recipe.id)).map((s) => [s.words, s.remind])).toEqual([['Soak the beans', false]]);
+  expect((await theirs.mealNames()).find((n) => n.name === 'Meal prep')).toMatchObject({ eat_time: '14:00', meal: 'snack' });
+  const week = await theirs.listPlan('2046-03-06', 1);
+  expect(week.map((m) => [m.meal_name, m.any_time, m.leftover, m.note, m.recipe_title ?? m.title])).toEqual([
+    ['Meal prep', false, true, 'Pack it', 'Hank Chili'], [null, true, false, null, 'Loretta soup'],
+  ]);
+  expect((await theirs.listTemplates()).map((t) => [t.name, t.meals.map((m) => [m.meal_name ?? null, m.note ?? null])])).toEqual([['Easy week', [['Meal prep', 'Any pie']]]]);
+  expect((await shopping(db, bob, clock).summary()).aisle_order).toEqual(['Produce', 'Meat']);
+  expect((await theirs.suggestFoods('oat')).map((f) => f.name)).toEqual(['Oat milk']);
+  // A second time adds nothing.
+  const again = await bringIn(bob, zip, ['recipes', 'meals', 'grocery']);
+  for (const kind of again.kinds) expect(kind.fresh, kind.key).toBe(0);
+  expect((await theirs.listPlan('2046-03-06', 1)).length).toBe(2);
+  expect((await theirs.listTemplates()).length).toBe(1);
+});
+
+it('a download from before the MealBoard parts still comes in, with the new parts simply left out', async () => {
+  await fillMealBoard(ana);
+  const { files } = await splitDownload((await exportEverything(db, ana, clock)).bytes);
+  for (const name of ['meal-names.csv', 'week-templates.csv', 'aisle-order.csv', 'food-suggestions.csv']) delete files[name];
+  // Take the new columns off the files that carry them, the way an older download had them.
+  const strip = (name: string, drop: string[]) => {
+    const text = files[name]!.replace(/^﻿/, '');
+    const rows = text.split('\r\n').filter((l) => l !== '').map((l) => l.match(/("([^"]|"")*"|[^,]*)(,|$)/g)!.map((c) => c.replace(/,$/, '')));
+    const keep = rows[0]!.map((h, i) => (drop.includes(h.replace(/"/g, '')) ? -1 : i)).filter((i) => i >= 0);
+    files[name] = '﻿' + rows.map((r) => keep.map((i) => r[i] ?? '').join(',')).join('\r\n') + '\r\n';
+  };
+  strip('recipes.csv', ['Rating', 'Nutrition', 'Added on']);
+  strip('meal-plan.csv', ['Meal name', 'Any time', 'Leftover', 'Note']);
+  const done = await bringInDownload(db, bob, files, KINDS.filter((k) => k.importable).map((k) => k.key), clock);
+  for (const kind of done.kinds) expect(kind.ok, `${kind.key}: ${kind.problem}`).toBe(true);
+  const theirs = kitchen(db, bob, clock);
+  expect((await theirs.listRecipes()).find((r) => r.title === 'Hank Chili')).toMatchObject({ rating: null, nutrition: null });
+  expect((await theirs.listPlan('2046-03-06', 1)).map((m) => [m.meal_name, m.any_time, m.leftover, m.note])).toEqual([[null, false, false, null], [null, false, false, null]]);
+  expect(await theirs.listTemplates()).toEqual([]);
 });
 
 it('the newer ways a yearly plan finds its day, and coming back every few years, go out and come back', async () => {
