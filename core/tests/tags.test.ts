@@ -132,6 +132,11 @@ it('carries the old recipe tags over: one top-level tag for each word, each owne
   await db.run('ALTER TABLE pets DROP COLUMN shared');
   await db.run('ALTER TABLE users DROP COLUMN in_charge');
   await db.run('DROP TABLE kid_services');
+  await db.run('DROP TABLE ingredient_measures');
+  await db.run('DROP TABLE ingredient_names');
+  await db.run('ALTER TABLE ingredients DROP COLUMN never_buy');
+  await db.run('ALTER TABLE ingredients DROP COLUMN staple');
+  await db.run('ALTER TABLE pantry DROP COLUMN about');
   await db.run('DROP TABLE item_safe_for');
   for (const column of ['ready', 'safe_for']) await db.run(`ALTER TABLE kinds DROP COLUMN ${column}`);
   await db.run('ALTER TABLE kind_fields DROP COLUMN shown_for');

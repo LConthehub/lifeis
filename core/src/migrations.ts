@@ -2499,6 +2499,43 @@ export const MIGRATIONS: Migration[] = [
       `ALTER TABLE ai_connections ADD COLUMN may_change_pantry INTEGER NOT NULL DEFAULT 0`,
     ],
   },
+  {
+    number: 99,
+    name: 'other names for a food, what a cup of it weighs, and foods that are never bought',
+    statements: [
+      // Nothing kept is changed, filled in or removed. Old recipe lines stay linked as they were until the person joins two foods.
+      // Another name the person has for one of their ingredients ("scallions" for green onions), so a line that says it
+      // is linked to the right one. same = 0 is the answer "these are not the same food", kept so it is not asked twice.
+      `CREATE TABLE ingredient_names (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        owner_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+        ingredient_id INTEGER NOT NULL REFERENCES ingredients(id) ON DELETE CASCADE,
+        name TEXT NOT NULL,
+        key TEXT NOT NULL,
+        same INTEGER NOT NULL DEFAULT 1 CHECK(same IN (0, 1)),
+        created_at TEXT NOT NULL,
+        UNIQUE (owner_id, key, ingredient_id)
+      )`,
+      // What one of a unit of this food is in another kind of unit: 1 cup of flour is 120 g, 1 head of garlic is 10
+      // cloves. An empty unit is one of it. This is what lets cups in a recipe come out of pounds in the pantry.
+      `CREATE TABLE ingredient_measures (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        owner_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+        ingredient_id INTEGER NOT NULL REFERENCES ingredients(id) ON DELETE CASCADE,
+        unit TEXT NOT NULL DEFAULT '',
+        quantity REAL NOT NULL CHECK(quantity > 0),
+        equals_unit TEXT NOT NULL DEFAULT '',
+        created_at TEXT NOT NULL
+      )`,
+      `CREATE INDEX idx_ingredient_measures ON ingredient_measures(ingredient_id)`,
+      // never_buy: a recipe may name it, and it never goes on the grocery list (water). staple: always in the house,
+      // so it is not shopped for or asked about unless the pantry says there is none left.
+      `ALTER TABLE ingredients ADD COLUMN never_buy INTEGER NOT NULL DEFAULT 0`,
+      `ALTER TABLE ingredients ADD COLUMN staple INTEGER NOT NULL DEFAULT 0`,
+      // The amount was worked out with a kitchen estimate (a cup of flour is about 120 g), so it is shown as "about".
+      `ALTER TABLE pantry ADD COLUMN about INTEGER NOT NULL DEFAULT 0`,
+    ],
+  },
 ];
 
 export const LATEST =MIGRATIONS[MIGRATIONS.length - 1]!.number;

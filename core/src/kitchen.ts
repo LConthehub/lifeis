@@ -30,6 +30,8 @@ import { cut, folderName, linesAsText, readImport, splitLines, TEXT_LIMIT, toSch
 import { MAX_PASTED_GROCERIES, readGroceryList, readRecipeFile, recipeKey, type RecipeFile, type Unread } from './recipeFiles.ts';
 import { barcodeKey } from './media.ts';
 import { sizeOf } from './shopping.ts';
+import { alike, foodKey, forShopper, neverBought, plainName, readLine, sameFoodKeys } from './foodWords.ts';
+import { kind, measureText, pairOf, sameAmount, starterMeasures, withStarters, type Measure } from './foodMeasures.ts';
 import * as units from './units.ts';
 
 export const MEALS: readonly string[] = ['breakfast', 'lunch', 'dinner', 'snack'];
@@ -56,7 +58,93 @@ const MAX_TEMPLATES = 50;
 
 type RecipeRow = Omit<Recipe, 'tags' | 'tag_list' | 'ingredients' | 'steps' | 'equipment' | 'ingredients_text' | 'steps_text' | 'showing_servings' | 'has_photo'> & { tags: string | null; photo_added_at: string | null };
 type LineRow = Omit<RecipeLine, 'is_heading' | 'scaled'> & { is_heading: number };
-type PantryRow = Omit<PantryItem, 'low' | 'days_left' | 'amount'>;
+type PantryRow = Omit<PantryItem, 'low' | 'days_left' | 'amount' | 'about'> & { about: number };
+
+/** A name for a food: as it was said, and without the words that only describe it (foodWords.ts). */
+type Named = { said: string; name: string };
+const named = (text: string): Named => ({ said: text.trim(), name: plainName(text).name });
+
+/** An amount worked out with a kitchen estimate, rounded the way a person would say it. */
+function roundAbout(quantity: number): number {
+  if (quantity >= 200) return Math.round(quantity / 10) * 10;
+  if (quantity >= 20) return Math.round(quantity);
+  if (quantity >= 3) return Math.round(quantity * 2) / 2;
+  if (quantity >= 1) return Math.round(quantity * 4) / 4;
+  return quantity > 0 ? Math.max(0.125, Math.round(quantity * 8) / 8) : 0;
+}
+/** An estimated amount to buy, rounded up to a friendly step, so the list never asks for too little. */
+function roundUpAbout(quantity: number): number {
+  if (quantity >= 200) return Math.ceil(quantity / 10 - 1e-9) * 10;
+  if (quantity >= 20) return Math.ceil(quantity - 1e-9);
+  return Math.ceil(quantity * 4 - 1e-9) / 4;
+}
+/** "5 lb", or "about 4 1/2 lb" for an amount that leans on an estimate. */
+const shown = (quantity: number, unit: string | null, about: boolean) => (about ? `about ${units.amount(roundAbout(quantity), unit)}` : units.amount(quantity, unit));
+
+/** One line of the look before the grocery list is made: what the week needs of a food, and what the pantry has. */
+export type PlanNeed = {
+  ingredient_id: number;
+  name: string;
+  aisle: string | null;
+  /** What the recipes ask for, added up: "3 cups", or "some" when no line gives an amount. */
+  need: string;
+  /** What the pantry has: "5 lb", "some", or null when it isn't kept there. */
+  have: string | null;
+  /** What goes on the list for it: for something to buy, what is missing; otherwise all of what is needed. */
+  quantity: number | null;
+  unit: string | null;
+  amount: string;
+  note: string | null;
+  /** The amounts were compared with a kitchen estimate (a cup of flour is about 120 g). */
+  about: boolean;
+  /** buy: goes on the list. have: the pantry covers it. unsure: Life Is can't tell, and says why. */
+  group: 'buy' | 'have' | 'unsure';
+  why: 'not_kept' | 'short' | 'out' | 'enough' | 'some' | 'units' | 'maybe' | 'staple' | 'never';
+  recipes: string[];
+  /** Something in the pantry that may be the same food under another name, to ask about. */
+  maybe: { ingredient_id: number; name: string; have: string } | null;
+};
+type Buy = { ingredient_id: number; label: string; aisle: string | null; quantity: number | null; unit: string | null; note: string | null };
+
+/** One line of the look before a meal is marked cooked: what the recipe uses of a food, and what that leaves. */
+export type CookLine = {
+  ingredient_id: number;
+  name: string;
+  /** What the recipe uses, for the servings cooked: "2 cups". */
+  uses: string;
+  have: string | null;
+  /** What comes out of the pantry, in the pantry's own unit. Null when nothing can be taken. */
+  take: number | null;
+  unit: string | null;
+  takes: string | null;
+  left: string | null;
+  about: boolean;
+  /** The recipe uses more than the pantry has: all of it comes out. */
+  short: boolean;
+  /** Why nothing is taken: not in the pantry, "some" with no amount, the recipe gives no amount, or units that don't compare. */
+  why: 'not_kept' | 'some' | 'no_amount' | 'units' | null;
+};
+/** What one cooking took out of the pantry, kept by the page so it can be put back. */
+export type Taken = { ingredient_id: number; name: string; quantity: number; unit: string | null; was: number; was_about: boolean };
+export type CookInput = { meal_id?: number | null; recipe_id?: number | null; servings?: number | null; takes?: { ingredient_id: number; quantity: number }[] };
+
+/** An ingredient with everything the person has said about it. */
+export type Food = {
+  id: number;
+  name: string;
+  aisle: string | null;
+  never_buy: boolean;
+  staple: boolean;
+  /** "5 lb", or null when no usual size is known. */
+  usual_size: string | null;
+  other_names: { id: number; name: string }[];
+  measures: { id: number | null; unit: string | null; quantity: number; equals_unit: string | null; text: string; yours: boolean }[];
+  /** How many recipes name it. */
+  recipes: number;
+  in_pantry: boolean;
+};
+/** Two of the person's ingredients that look like one food. `into` is the plainer name: the one that would be kept. */
+export type LookAlike = { kind: 'same' | 'maybe'; from: { id: number; name: string; recipes: number; in_pantry: boolean }; into: { id: number; name: string; recipes: number; in_pantry: boolean } };
 type GroceryRow = Omit<GroceryItem, 'done' | 'from_plan' | 'amount'> & { done: number; from_plan: number };
 
 export function kitchen(db: Db, owner: number, clock: Clock = () => new Date()) {
@@ -68,13 +156,141 @@ export function kitchen(db: Db, owner: number, clock: Clock = () => new Date()) 
 
   // ==================== INGREDIENTS ====================
 
-  /** The ingredient with this name (made the first time it's seen), or null for an empty name. The person's own is preferred. */
-  async function ingredientId(q: Queries, name: string): Promise<number | null> {
+  /**
+   * The person's ingredient that a name means, or null when none does. Nothing is made here and nothing is
+   * guessed. In order: the same name; a name the person said is this food; the same food said another way
+   * (describing words and accents aside, or one of the true other names in foodWords.ts). Two foods that only
+   * might be the same ("red onion" and "onion") are never joined here: the person is asked (lookAlikes, planNeeds).
+   */
+  async function findFood(q: Queries, food: Named): Promise<number | null> {
+    const plainKey = foodKey(food.name);
+    const keys = [...new Set([units.nameKey(food.said), units.nameKey(food.name), plainKey])].filter(Boolean);
+    if (keys.length === 0) return null;
+    for (const key of keys) {
+      const exact = await q.get<{ id: number }>(`SELECT id FROM ingredients WHERE ${mine()} AND key = ? ORDER BY owner_id = ? DESC, id LIMIT 1`, [key, owner]);
+      if (exact) return exact.id;
+      const taught = await q.get<{ ingredient_id: number }>(`SELECT ingredient_id FROM ingredient_names WHERE ${mine()} AND key = ? AND same = 1 ORDER BY owner_id = ? DESC, id LIMIT 1`, [key, owner]);
+      if (taught) return taught.ingredient_id;
+    }
+    // Foods the person said this name is NOT are passed over from here on.
+    const apart = new Set((await q.all<{ ingredient_id: number }>(
+      `SELECT ingredient_id FROM ingredient_names WHERE ${mine()} AND same = 0 AND key IN (${keys.map(() => '?').join(', ')})`, keys)).map((row) => row.ingredient_id));
+    const wanted = new Set(sameFoodKeys(plainKey));
+    for (const key of wanted) {
+      if (keys.includes(key)) continue;
+      const taught = await q.get<{ ingredient_id: number }>(`SELECT ingredient_id FROM ingredient_names WHERE ${mine()} AND key = ? AND same = 1 ORDER BY owner_id = ? DESC, id LIMIT 1`, [key, owner]);
+      if (taught && !apart.has(taught.ingredient_id)) return taught.ingredient_id;
+    }
+    const all = await q.all<{ id: number; name: string; key: string }>(`SELECT id, name, key FROM ingredients WHERE ${mine()} ORDER BY owner_id = ? DESC, id`, [owner]);
+    return all.find((one) => !apart.has(one.id) && (wanted.has(one.key) || wanted.has(foodKey(one.name))))?.id ?? null;
+  }
+
+  /**
+   * The ingredient a name means, made the first time it's seen. Null for an empty name. A new one is named the way
+   * `as` says: as it was said (what a person typed into the pantry stays their words), or as the plain food (a
+   * recipe's "2 large eggs" makes "eggs").
+   */
+  async function ingredientId(q: Queries, text: string | Named, as: 'said' | 'plain' = 'plain'): Promise<number | null> {
+    const food = typeof text === 'string' ? named(text) : text;
+    const found = await findFood(q, food);
+    if (found !== null) return found;
+    const name = cut((as === 'said' ? food.said : food.name).trim(), 120);
     const key = units.nameKey(name);
     if (!key) return null;
-    const found = await q.get<{ id: number }>(`SELECT id FROM ingredients WHERE ${mine()} AND key = ? ORDER BY owner_id = ? DESC, id LIMIT 1`, [key, owner]);
-    if (found) return found.id;
-    return (await q.run('INSERT INTO ingredients (owner_id, name, key) VALUES (?, ?, ?)', [owner, cut(name.trim(), 120), key])).lastId;
+    const there = await q.get<{ id: number }>('SELECT id FROM ingredients WHERE owner_id = ? AND key = ?', [owner, key]);
+    if (there) return there.id;
+    return (await q.run('INSERT INTO ingredients (owner_id, name, key, never_buy) VALUES (?, ?, ?, ?)', [owner, name, key, neverBought(foodKey(name)) ? 1 : 0])).lastId;
+  }
+
+  /** What says how amounts of an ingredient compare across kinds of unit: the person's own measures, then the starter ones. */
+  async function measuresOf(q: Queries, ingredient: number): Promise<Measure[]> {
+    const food = await q.get<{ name: string }>('SELECT name FROM ingredients WHERE id = ?', [ingredient]);
+    const own = await q.all<{ unit: string; quantity: number; equals_unit: string }>(
+      `SELECT unit, quantity, equals_unit FROM ingredient_measures WHERE ingredient_id = ? AND ${mine()} ORDER BY owner_id = ? DESC, id`, [ingredient, owner]);
+    return withStarters(food?.name ?? '', own.map((m) => ({ unit: m.unit || null, quantity: m.quantity, equals_unit: m.equals_unit || null })));
+  }
+
+  /** Link every recipe line and open grocery line again, for the lines a change of names touches. `touches` is asked of each line's food. */
+  async function linkAgain(q: Queries, touches: (food: Named) => boolean) {
+    const lines = await q.all<{ id: number; text: string; ingredient_id: number | null }>(
+      `SELECT l.id, l.text, l.ingredient_id FROM recipe_lines l JOIN recipes r ON r.id = l.recipe_id
+       WHERE ${mine('r.owner_id')} AND l.part = 'ingredients' AND l.is_heading = 0`);
+    for (const line of lines) {
+      const read = readLine(line.text);
+      const food = { said: read.said, name: read.name };
+      if (!touches(food)) continue;
+      const linked = await ingredientId(q, food);
+      if (linked !== line.ingredient_id) await q.run('UPDATE recipe_lines SET ingredient_id = ? WHERE id = ?', [linked, line.id]);
+    }
+    const open = await q.all<{ id: number; label: string; ingredient_id: number | null }>(`SELECT id, label, ingredient_id FROM grocery WHERE ${mine()} AND done = 0`);
+    for (const item of open) {
+      const food = named(item.label);
+      if (!touches(food)) continue;
+      const linked = await ingredientId(q, food);
+      if (linked !== item.ingredient_id) await q.run('UPDATE grocery SET ingredient_id = ? WHERE id = ?', [linked, item.id]);
+    }
+  }
+
+  /**
+   * Join one ingredient into another: everything that pointed at the first points at the second, the first one's
+   * name becomes another name for the second, and the first is gone. What is in the pantry is added together.
+   * Gives the name of the food when the two pantry amounts could not be added (the kept one stays as it was).
+   */
+  async function joinInto(tx: Queries, fromId: number, intoId: number): Promise<string | null> {
+    const from = await tx.get<{ id: number; name: string; key: string; aisle: string | null; usual_store: string | null; usual_size_quantity: number | null; usual_size_unit: string | null }>(
+      `SELECT id, name, key, aisle, usual_store, usual_size_quantity, usual_size_unit FROM ingredients WHERE id = ? AND ${mine()}`, [fromId]);
+    const into = await tx.get<{ id: number; name: string; key: string; aisle: string | null; usual_store: string | null; usual_size_quantity: number | null }>(
+      `SELECT id, name, key, aisle, usual_store, usual_size_quantity FROM ingredients WHERE id = ? AND ${mine()}`, [intoId]);
+    if (!from || !into) throw new Problem(404, "That ingredient isn't here anymore. It may have been deleted.");
+    if (from.id === into.id) throw new Problem(400, 'Choose two different ingredients');
+    let unadded: string | null = null;
+    // The pantry first, while both can still be told apart.
+    const rows = await tx.all<PantryRow>(`SELECT * FROM pantry WHERE ${mine()} AND ingredient_id = ? ORDER BY owner_id = ? DESC, id`, [from.id, owner]);
+    for (const row of rows) {
+      const kept = await tx.get<PantryRow>(`SELECT * FROM pantry WHERE ${mine()} AND ingredient_id = ? ORDER BY owner_id = ? DESC, id LIMIT 1`, [into.id, owner]);
+      if (!kept) {
+        await tx.run('UPDATE pantry SET ingredient_id = ?, updated_at = ? WHERE id = ?', [into.id, now(), row.id]);
+        continue;
+      }
+      let next: [number | null, string | null, number] = [kept.quantity, kept.unit, kept.about];
+      if (kept.quantity === null) next = [row.quantity, row.quantity === null ? kept.unit : row.unit, row.about];
+      else if (row.quantity !== null) {
+        const measures = [...await measuresOf(tx, into.id), ...await measuresOf(tx, from.id)];
+        const same = sameAmount(row.quantity, row.unit, kept.unit, measures);
+        if (same) next = [kept.quantity + same.quantity, kept.unit, kept.about || row.about || same.about ? 1 : 0];
+        else if (row.quantity > 0) unadded = into.name;
+      }
+      const sooner = [kept.expires_on, row.expires_on].filter((d): d is string => Boolean(d)).sort()[0] ?? null;
+      await tx.run('UPDATE pantry SET quantity = ?, unit = ?, about = ?, location = ?, expires_on = ?, low_at = ?, updated_at = ? WHERE id = ?',
+        [next[0], next[1], next[2], kept.location ?? row.location, sooner, kept.low_at ?? row.low_at, now(), kept.id]);
+      await tx.run('DELETE FROM pantry WHERE id = ?', [row.id]);
+    }
+    for (const table of ['recipe_lines', 'grocery', 'prices', 'coupons', 'ingredient_barcodes']) {
+      await tx.run(`UPDATE ${table} SET ingredient_id = ? WHERE ingredient_id = ?`, [into.id, from.id]);
+    }
+    // Its other names and measures come along, unless the kept one already has the same.
+    await tx.run('DELETE FROM ingredient_names WHERE ingredient_id = ? AND key IN (SELECT key FROM ingredient_names WHERE ingredient_id = ?)', [from.id, into.id]);
+    await tx.run('UPDATE ingredient_names SET ingredient_id = ? WHERE ingredient_id = ?', [into.id, from.id]);
+    await tx.run('DELETE FROM ingredient_names WHERE ingredient_id = ? AND key IN (?, ?)', [into.id, from.key, into.key]);
+    await tx.run('INSERT INTO ingredient_names (owner_id, ingredient_id, name, key, same, created_at) VALUES (?, ?, ?, ?, 1, ?)', [owner, into.id, from.name, from.key, now()]);
+    const pairs = new Set((await tx.all<{ unit: string; equals_unit: string }>('SELECT unit, equals_unit FROM ingredient_measures WHERE ingredient_id = ?', [into.id])).map(pairOf));
+    for (const m of await tx.all<{ id: number; unit: string; equals_unit: string }>('SELECT id, unit, equals_unit FROM ingredient_measures WHERE ingredient_id = ?', [from.id])) {
+      if (pairs.has(pairOf(m))) continue;
+      await tx.run('UPDATE ingredient_measures SET ingredient_id = ? WHERE id = ?', [into.id, m.id]);
+      pairs.add(pairOf(m));
+    }
+    // What the kept one doesn't know yet, it learns from the one joined in.
+    await tx.run('UPDATE ingredients SET aisle = ?, usual_store = ?, usual_size_quantity = ?, usual_size_unit = CASE WHEN usual_size_quantity IS NULL THEN ? ELSE usual_size_unit END WHERE id = ?',
+      [into.aisle ?? from.aisle, into.usual_store ?? from.usual_store, into.usual_size_quantity ?? from.usual_size_quantity, from.usual_size_unit, into.id]);
+    await tx.run('DELETE FROM ingredients WHERE id = ?', [from.id]);
+    return unadded;
+  }
+
+  /** Whether the person said these two are not the same food, either way round. */
+  async function apartPairs(q: Queries): Promise<(a: { id: number; key: string }, b: { id: number; key: string }) => boolean> {
+    const rows = await q.all<{ key: string; ingredient_id: number }>(`SELECT key, ingredient_id FROM ingredient_names WHERE ${mine()} AND same = 0`);
+    const said = new Set(rows.map((row) => `${row.key}|${row.ingredient_id}`));
+    return (a, b) => said.has(`${a.key}|${b.id}`) || said.has(`${b.key}|${a.id}`);
   }
 
   // ==================== RECIPES ====================
@@ -88,10 +304,10 @@ export function kitchen(db: Db, owner: number, clock: Clock = () => new Date()) 
         let unit: string | null = null;
         let ingredient: number | null = null;
         if (part === 'ingredients' && !row.is_heading) {
-          const parsed = units.parseLine(row.text);
-          quantity = parsed.quantity;
-          unit = parsed.unit;
-          ingredient = await ingredientId(q, parsed.name);
+          const read = readLine(row.text);
+          quantity = read.quantity;
+          unit = read.unit;
+          ingredient = await ingredientId(q, { said: read.said, name: read.name });
         }
         await q.run(
           'INSERT INTO recipe_lines (recipe_id, part, is_heading, text, quantity, unit, ingredient_id, sort_order) VALUES (?, ?, ?, ?, ?, ?, ?, ?)',
@@ -219,42 +435,55 @@ export function kitchen(db: Db, owner: number, clock: Clock = () => new Date()) 
        WHERE ${mine('p.owner_id')} ORDER BY i.name COLLATE NOCASE`);
     return rows.map((row) => ({
       ...row,
+      about: Boolean(row.about),
       low: row.low_at !== null && row.quantity !== null && row.quantity <= row.low_at,
       days_left: row.expires_on ? dayNumber(row.expires_on) - day : null,
-      amount: row.quantity !== null ? units.amount(row.quantity, row.unit) : 'some',
+      amount: row.quantity !== null ? shown(row.quantity, row.unit, Boolean(row.about)) : 'some',
     }));
   }
 
-  /** Put something away: add it to what's there, in the pantry's own unit when the two compare. */
+  /** The one pantry row for an ingredient: the person's own first, else another adult's in the household. */
+  function pantryRow(q: Queries, ingredient: number): Promise<PantryRow | undefined> {
+    return q.get<PantryRow>(`SELECT * FROM pantry WHERE ${mine()} AND ingredient_id = ? ORDER BY owner_id = ? DESC, id LIMIT 1`, [ingredient, owner]);
+  }
+
+  /**
+   * Put something away: add it to what's there, in the pantry's own unit when the two compare. A cup can be added to
+   * pounds when the food has a measure for it (foodMeasures.ts); the amount is then marked "about".
+   */
   async function addToPantry(q: Queries, ingredient: number, quantity: number | null, unitName: string | null) {
-    const row = await q.get<PantryRow>(`SELECT * FROM pantry WHERE ${mine()} AND ingredient_id = ? ORDER BY owner_id = ? DESC, id LIMIT 1`, [ingredient, owner]);
+    const row = await pantryRow(q, ingredient);
     const unit = units.canonical(unitName);
     if (!row) {
       await q.run('INSERT INTO pantry (owner_id, ingredient_id, quantity, unit, updated_at) VALUES (?, ?, ?, ?, ?)',
         [owner, ingredient, quantity, unit, now()]);
       return;
     }
-    let next: [number | null, string | null];
+    let next: [number | null, string | null, number];
     if (quantity === null) {
-      next = [row.quantity, row.unit]; // bought "some": what's known stays
+      next = [row.quantity, row.unit, row.about]; // bought "some": what's known stays
     } else if (row.quantity === null) {
-      next = [quantity, unit]; // had "some", now at least this much
+      next = [quantity, unit, 0]; // had "some", now at least this much
     } else {
-      const same = units.convert(quantity, unit, row.unit);
-      next = same !== null ? [row.quantity + same, row.unit] : [quantity, unit];
+      const same = sameAmount(quantity, unit, row.unit, await measuresOf(q, ingredient));
+      next = same !== null ? [row.quantity + same.quantity, row.unit, row.about || same.about ? 1 : 0] : [quantity, unit, 0];
     }
-    await q.run('UPDATE pantry SET quantity = ?, unit = ?, updated_at = ? WHERE id = ?', [...next, now(), row.id]);
+    await q.run('UPDATE pantry SET quantity = ?, unit = ?, about = ?, updated_at = ? WHERE id = ?', [...next, now(), row.id]);
   }
 
-  /** Use something up. Says whether the pantry knew enough to take it away (an amount in a comparable unit). */
-  async function takeFromPantry(q: Queries, ingredient: number, quantity: number | null, unit: string | null): Promise<boolean> {
-    const row = await q.get<PantryRow>(`SELECT * FROM pantry WHERE ${mine()} AND ingredient_id = ? ORDER BY owner_id = ? DESC, id LIMIT 1`, [ingredient, owner]);
-    if (!row || quantity === null || row.quantity === null) return false;
-    const same = units.convert(quantity, unit, row.unit);
-    if (same === null) return false;
-    await q.run('UPDATE pantry SET quantity = ?, updated_at = ? WHERE id = ?',
-      [Math.max(0, rounded(row.quantity - same, 4)), now(), row.id]);
-    return true;
+  /**
+   * Use something up. Says what came out, in the pantry's own unit, or null when the pantry didn't know enough to
+   * take it away (no amount, or a unit nothing compares with this one).
+   */
+  async function takeFromPantry(q: Queries, ingredient: number, quantity: number | null, unit: string | null, exactOnly = false): Promise<{ quantity: number; unit: string | null; was: number; was_about: boolean } | null> {
+    const row = await pantryRow(q, ingredient);
+    if (!row || quantity === null || row.quantity === null) return null;
+    const same = sameAmount(quantity, unit, row.unit, exactOnly ? [] : await measuresOf(q, ingredient));
+    if (same === null) return null;
+    const left = Math.max(0, rounded(row.quantity - same.quantity, 4));
+    // Nothing left is exact, however it was worked out.
+    await q.run('UPDATE pantry SET quantity = ?, about = ?, updated_at = ? WHERE id = ?', [left, left > 0 && (row.about || same.about) ? 1 : 0, now(), row.id]);
+    return { quantity: Math.min(same.quantity, row.quantity), unit: row.unit, was: row.quantity, was_about: Boolean(row.about) };
   }
 
   // ==================== THE WEEK'S MEALS ====================
@@ -270,69 +499,134 @@ export function kitchen(db: Db, owner: number, clock: Clock = () => new Date()) 
   const factorOf = (meal: { servings: number | null; recipe_servings: number | null }) =>
     meal.servings && meal.recipe_servings ? meal.servings / meal.recipe_servings : 1;
 
-  /** What a recipe uses, for the servings planned: each understood ingredient line. */
+  /** What a recipe uses, for the servings planned: each understood ingredient line, in the recipe's order. */
   async function neededLines(q: Queries, recipeId: number, factor: number) {
-    const rows = await q.all<{ ingredient_id: number; quantity: number | null; unit: string | null }>(
-      `SELECT ingredient_id, quantity, unit FROM recipe_lines WHERE recipe_id = ? AND part = 'ingredients'
-       AND is_heading = 0 AND ingredient_id IS NOT NULL`, [recipeId]);
+    const rows = await q.all<{ ingredient_id: number; quantity: number | null; unit: string | null; text: string }>(
+      `SELECT ingredient_id, quantity, unit, text FROM recipe_lines WHERE recipe_id = ? AND part = 'ingredients'
+       AND is_heading = 0 AND ingredient_id IS NOT NULL ORDER BY sort_order, id`, [recipeId]);
     return rows.map((line) => ({ ...line, quantity: line.quantity !== null ? line.quantity * factor : null }));
+  }
+
+  type Slot = { unit: string | null; total: number; about: boolean };
+  /**
+   * Amounts of one food added up. Each kind of unit is kept apart (weight, volume, a unit of its own, a count)
+   * unless the food's measures say how they compare. `some` is true when a line gave no amount ("to taste").
+   */
+  function addUp(amounts: { quantity: number | null; unit: string | null }[], measures: Measure[]): { slots: Slot[]; some: boolean } {
+    const slots: Slot[] = [];
+    let some = false;
+    for (const one of amounts) {
+      if (one.quantity === null) { some = true; continue; }
+      const unit = units.canonical(one.unit);
+      let placed = false;
+      for (const slot of slots) {
+        const same = sameAmount(one.quantity, unit, slot.unit, measures);
+        if (!same) continue;
+        slot.total += same.quantity;
+        slot.about ||= same.about;
+        placed = true;
+        break;
+      }
+      if (!placed) slots.push({ unit, total: one.quantity, about: false });
+    }
+    return { slots, some };
   }
 
   // ==================== THE GROCERY LIST ====================
 
+  /** Whether a line of the look goes on the list when the person changes nothing. */
+  const goesOnList = (line: PlanNeed) => line.group === 'buy' || (line.group === 'unsure' && line.why !== 'some');
+
   /**
-   * What the meals planned between start and end need, minus the pantry.
+   * What the meals planned between start and end need, set against the pantry.
    *
-   * For each ingredient the amounts are added up by kind (weight, volume, a unit of its own, or a count). The
-   * pantry's amount is taken off where its unit compares. Gives the lines to buy, and the ingredients the
-   * pantry has "some" of (no amount), which are left off the list but named, so you can check the cupboard.
+   * For each ingredient the amounts are added up by kind (weight, volume, a unit of its own, or a count), and
+   * across kinds where the food has a measure (a cup of flour is about 120 g). The pantry's amount is taken off
+   * where it compares. Every food the week needs gets a line that says where it stands:
+   * - buy: not in the pantry, none left, or not enough (then only what is missing).
+   * - have: the pantry covers it; or it is something always in the house; or it is never bought (water).
+   * - unsure: the pantry has "some" with no amount; or its amount is in units nothing compares; or the pantry
+   *   has something that may be the same food under another name.
+   * `buy` and `check` are the same answer the short way: what goes on the list when the person changes nothing,
+   * and the foods the pantry has "some" of, which are left off the list but named, so the cupboard gets a look.
    */
-  async function shoppingNeeds(q: Queries, start: string, end: string, only?: number) {
-    type Slot = { ingredient: number; kind: string; base: number; unit: string | null; some: boolean };
-    const need = new Map<string, Slot>();
+  async function shoppingNeeds(q: Queries, start: string, end: string, only?: number): Promise<{ lines: PlanNeed[]; buy: Buy[]; check: string[] }> {
+    type Asked = { quantity: number | null; unit: string | null; recipe: string; said: string; shopper: string[] };
+    const asked = new Map<number, Asked[]>();
     for (const meal of await planRows(q, start, end)) {
       if (!meal.recipe_id || meal.cooked_on || (only !== undefined && meal.id !== only)) continue;
       for (const line of await neededLines(q, meal.recipe_id, factorOf(meal))) {
-        const kind = units.kindOf(line.unit);
-        const key = `${line.ingredient_id}|${kind}`;
-        let slot = need.get(key);
-        if (!slot) {
-          slot = { ingredient: line.ingredient_id, kind, base: 0, unit: units.canonical(line.unit), some: false };
-          need.set(key, slot);
-        }
-        if (line.quantity === null) slot.some = true;
-        else slot.base += units.toBase(line.quantity, line.unit);
+        const read = readLine(line.text);
+        const list = asked.get(line.ingredient_id) ?? [];
+        list.push({ quantity: line.quantity, unit: line.unit, recipe: meal.recipe_title ?? '', said: read.said, shopper: forShopper(read.describing) });
+        asked.set(line.ingredient_id, list);
       }
     }
-    type Buy = { ingredient_id: number; label: string; aisle: string | null; quantity: number | null; unit: string | null; note: string | null };
-    const buy: Buy[] = [];
-    const check = new Set<string>();
-    for (const slot of need.values()) {
-      const ingredient = (await q.get<{ name: string; aisle: string | null }>('SELECT name, aisle FROM ingredients WHERE id = ?', [slot.ingredient]))!;
-      const have = await q.get<{ quantity: number | null; unit: string | null }>(
-        `SELECT quantity, unit FROM pantry WHERE ${mine()} AND ingredient_id = ? ORDER BY owner_id = ? DESC, id LIMIT 1`, [slot.ingredient, owner]);
-      let base = slot.base;
-      let note: string | null = null;
-      if (have) {
-        if (have.quantity === null) {
-          // "I have some": not bought, but named, so the cupboard gets a look.
-          check.add(ingredient.name);
-          continue;
-        }
-        if (slot.base === 0 && have.quantity > 0) continue; // only "salt to taste" needed, and there's salt
-        if (units.kindOf(have.unit) === slot.kind) {
-          base -= units.toBase(have.quantity, have.unit);
-          if (base <= 1e-9 && !(slot.base === 0 && have.quantity === 0)) continue;
-        } else if (have.quantity > 0) {
-          note = `you have ${units.nice(have.quantity)}${have.unit ? ' ' + have.unit : ''}, in other units`;
-        }
+    const pantry = (await pantryRows(q)).sort((a, b) => Number(b.owner_id === owner) - Number(a.owner_id === owner) || a.id - b.id);
+    const foods = new Map((await q.all<{ id: number; name: string; key: string; aisle: string | null; never_buy: number; staple: number }>(
+      `SELECT id, name, key, aisle, never_buy, staple FROM ingredients WHERE ${mine()}`)).map((food) => [food.id, food]));
+    const apart = await apartPairs(q);
+    const lines: PlanNeed[] = [];
+    for (const [id, list] of asked) {
+      const food = foods.get(id);
+      if (!food) continue;
+      const have = pantry.find((p) => p.ingredient_id === id) ?? null;
+      const measures = await measuresOf(q, id);
+      const { slots } = addUp(list, measures);
+      const recipes = [...new Set(list.map((one) => one.recipe).filter(Boolean))];
+      // What the lines call it, when that says more than the food's own name: "red onion" for onion, "large" for eggs.
+      const ownKeys = sameFoodKeys(foodKey(food.name));
+      const words: string[] = [];
+      for (const one of list) {
+        for (const word of ownKeys.includes(foodKey(one.said)) ? one.shopper : [one.said.toLowerCase()]) if (!words.includes(word)) words.push(word);
       }
-      const quantity = slot.base > 0 ? rounded(units.fromBase(base, slot.unit), 3) : null;
-      buy.push({ ingredient_id: slot.ingredient, label: ingredient.name, aisle: ingredient.aisle, quantity,
-        unit: quantity !== null ? slot.unit : null, note });
+      const wording = words.slice(0, 4).join(', ') || null;
+      const make = (slot: Slot | null, group: PlanNeed['group'], why: PlanNeed['why'], quantity: number | null, about: boolean, extra: string | null = null): PlanNeed => {
+        const unit = quantity !== null && slot ? slot.unit : null;
+        return {
+          ingredient_id: id, name: food.name, aisle: food.aisle,
+          need: slot ? shown(rounded(slot.total, 3), slot.unit, slot.about) : 'some',
+          have: have ? have.amount : null,
+          quantity, unit, amount: quantity !== null ? shown(quantity, unit, about) : '',
+          note: [wording, extra].filter(Boolean).join('; ') || null,
+          about, group, why, recipes, maybe: null,
+        };
+      };
+      for (const slot of slots.length > 0 ? slots : [null]) {
+        const all = slot ? rounded(slot.total, 3) : null;
+        const loose = slot?.about ?? false;
+        let line: PlanNeed;
+        if (food.never_buy) line = make(slot, 'have', 'never', all, loose);
+        else if (!have) line = make(slot, food.staple ? 'have' : 'buy', food.staple ? 'staple' : 'not_kept', all, loose);
+        else if (have.quantity === null) line = make(slot, food.staple ? 'have' : 'unsure', food.staple ? 'staple' : 'some', all, loose);
+        else if (food.staple && have.quantity > 0) line = make(slot, 'have', 'staple', all, loose);
+        else if (!slot) line = have.quantity > 0 ? make(null, 'have', 'enough', null, false) : make(null, 'buy', 'out', null, false);
+        else {
+          const got = sameAmount(have.quantity, have.unit, slot.unit, measures);
+          if (got) {
+            const about = slot.about || got.about || have.about;
+            const missing = slot.total - got.quantity;
+            if (missing <= 1e-9) line = make(slot, 'have', 'enough', all, about);
+            else line = make(slot, 'buy', have.quantity > 0 ? 'short' : 'out', about ? roundUpAbout(missing) : rounded(missing, 3), about);
+          } else if (have.quantity > 0) {
+            line = make(slot, 'unsure', 'units', all, loose, `you have ${units.nice(have.quantity)}${have.unit ? ' ' + have.unit : ''}, in other units`);
+          } else {
+            line = make(slot, 'buy', 'out', all, loose);
+          }
+        }
+        // Not in the pantry under this name: is something there that may be the same food? Then ask, and buy unless told.
+        if (line.group === 'buy' && line.why !== 'short') {
+          const near = pantry.find((p) => p.ingredient_id !== id && (p.quantity === null || p.quantity > 0) && alike(food.name, p.name) !== null
+            && !apart(food, { id: p.ingredient_id, key: foods.get(p.ingredient_id)?.key ?? '' }));
+          if (near) line = { ...line, group: 'unsure', why: 'maybe', maybe: { ingredient_id: near.ingredient_id, name: near.name, have: near.amount } };
+        }
+        lines.push(line);
+      }
     }
-    buy.sort((a, b) => inOrder((a.aisle || '~').toLowerCase(), (b.aisle || '~').toLowerCase()) || inOrder(a.label.toLowerCase(), b.label.toLowerCase()));
-    return { buy, check: [...check].sort((a, b) => inOrder(a.toLowerCase(), b.toLowerCase())) };
+    lines.sort((a, b) => inOrder((a.aisle || '~').toLowerCase(), (b.aisle || '~').toLowerCase()) || inOrder(a.name.toLowerCase(), b.name.toLowerCase()));
+    const buy: Buy[] = lines.filter(goesOnList).map((line) => ({ ingredient_id: line.ingredient_id, label: line.name, aisle: line.aisle, quantity: line.quantity, unit: line.unit, note: line.note }));
+    const check = [...new Set(lines.filter((line) => line.why === 'some').map((line) => line.name))].sort((a, b) => inOrder(a.toLowerCase(), b.toLowerCase()));
+    return { lines, buy, check };
   }
 
   async function groceryRows(q: Queries): Promise<GroceryItem[]> {
@@ -346,25 +640,27 @@ export function kitchen(db: Db, owner: number, clock: Clock = () => new Date()) 
   function groceryLine(body: { label: string; quantity?: number | null; unit?: string | null }) {
     const text = clean(body.label, 200);
     if (!text) throw new Problem(400, 'Say what to buy');
-    const parsed = units.parseLine(text);
+    // The label is the food as it was typed ("large eggs"); what it is linked to is the food itself (eggs).
+    const read = readLine(text);
+    const name = read.said || text;
     return {
-      parsed, name: parsed.name || text,
-      quantity: body.quantity ?? parsed.quantity,
-      unit: body.unit ? units.canonical(body.unit) : parsed.unit,
+      name, note: read.other, food: { said: name, name: read.name || name } as Named,
+      quantity: body.quantity ?? read.quantity,
+      unit: body.unit ? units.canonical(body.unit) : read.unit,
     };
   }
 
   /** Put one read line on the list: the one place a grocery line is made. */
   async function putOnList(q: Queries, line: ReturnType<typeof groceryLine>, ingredient: number | null) {
     await q.run('INSERT INTO grocery (owner_id, ingredient_id, label, quantity, unit, note, created_at) VALUES (?, ?, ?, ?, ?, ?, ?)',
-      [owner, ingredient, cut(line.name, 200), line.quantity, line.unit, line.parsed.note, now()]);
+      [owner, ingredient, cut(line.name, 200), line.quantity, line.unit, line.note, now()]);
   }
 
-  /** The things on the list not yet bought, by the ingredient's name, as the list tells "already there". */
-  async function openOnList(q: Queries): Promise<Set<string>> {
-    const rows = await q.all<{ key: string }>(
-      `SELECT i.key FROM grocery g JOIN ingredients i ON i.id = g.ingredient_id WHERE ${mine('g.owner_id')} AND g.done = 0`);
-    return new Set(rows.map((row) => row.key));
+  /** The ingredients on the list not yet bought, as the list tells "already there". */
+  async function openOnList(q: Queries): Promise<Set<number>> {
+    const rows = await q.all<{ id: number }>(
+      `SELECT g.ingredient_id AS id FROM grocery g WHERE ${mine('g.owner_id')} AND g.done = 0 AND g.ingredient_id IS NOT NULL`);
+    return new Set(rows.map((row) => row.id));
   }
 
   /** Recipes already kept, by name and first ingredient (recipeFiles.ts says why those two). */
@@ -453,6 +749,196 @@ export function kitchen(db: Db, owner: number, clock: Clock = () => new Date()) 
     return [start, addDays(start, days - 1)];
   }
 
+  // ==================== PUTTING AWAY WHAT WAS BOUGHT ====================
+
+  /**
+   * What ticking a line off puts in the pantry. What the person says was bought wins. With no usual size known,
+   * it is the line's own amount. With one, things come in whole packages: a line with no amount is one package;
+   * a line from the week's meals ("2 cups flour") or a count ("2 onions") is as many packages as cover it; a
+   * weight or volume typed by hand ("2 lb") is taken as what was bought.
+   */
+  async function boughtAmount(q: Queries, item: GroceryRow, said?: { quantity: number | null; unit?: string | null } | null): Promise<{ quantity: number | null; unit: string | null }> {
+    if (said) {
+      if (said.quantity !== null && !(said.quantity > 0 && said.quantity < 1e7)) throw new Problem(400, 'The amount is more than 0');
+      return { quantity: said.quantity, unit: said.quantity === null ? null : units.canonical(said.unit) };
+    }
+    const line = { quantity: item.quantity, unit: item.unit };
+    const food = await q.get<{ usual_size_quantity: number | null; usual_size_unit: string | null }>(
+      'SELECT usual_size_quantity, usual_size_unit FROM ingredients WHERE id = ?', [item.ingredient_id]);
+    const usual = food?.usual_size_quantity ?? null;
+    if (usual === null || !(usual > 0)) return line;
+    const unit = food?.usual_size_unit ?? null;
+    if (item.quantity === null) return { quantity: usual, unit };
+    const k = kind(item.unit);
+    const measured = k === 'weight' || k === 'volume';
+    if (measured && !item.from_plan) return line;
+    const same = sameAmount(item.quantity, item.unit, unit, await measuresOf(q, item.ingredient_id!));
+    const packages = same ? Math.ceil(same.quantity / usual - 1e-9) : measured ? 1 : Math.ceil(item.quantity - 1e-9);
+    return { quantity: rounded(Math.max(1, packages) * usual, 3), unit };
+  }
+
+  function tick(id: number, body: { done: boolean; put_away?: boolean; bought?: { quantity: number | null; unit?: string | null } | null }):
+    Promise<{ items: GroceryItem[]; put_away: { ingredient_id: number; name: string; added: string; now: string } | null }> {
+    return atomic(db, async (tx) => {
+      const item = await tx.get<GroceryRow>(`SELECT g.*, NULL AS aisle FROM grocery g WHERE id = ? AND ${mine('g.owner_id')}`, [id]);
+      if (!item) throw new Problem(404, "That grocery item isn't here anymore. It may have been deleted.");
+      let put_away = null;
+      if (body.done && !item.done && (body.put_away ?? true) && item.ingredient_id) {
+        const bought = await boughtAmount(tx, item, body.bought);
+        await addToPantry(tx, item.ingredient_id, bought.quantity, bought.unit);
+        const there = (await pantryRows(tx)).find((p) => p.ingredient_id === item.ingredient_id);
+        if (there) put_away = { ingredient_id: there.ingredient_id, name: there.name, added: bought.quantity !== null ? units.amount(bought.quantity, bought.unit) : 'some', now: there.amount };
+      }
+      await tx.run('UPDATE grocery SET done = ? WHERE id = ?', [body.done ? 1 : 0, id]);
+      return { items: await groceryRows(tx), put_away };
+    });
+  }
+
+  // ==================== COOKING ====================
+
+  /** What is being cooked: a planned meal, or a recipe cooked without planning it. */
+  async function cookTarget(q: Queries, input: CookInput) {
+    if (input.servings != null && !(input.servings > 0 && input.servings <= 1000)) throw new Problem(400, 'Servings is a number above 0');
+    if (input.meal_id != null) {
+      const meal = await q.get<PlannedMeal>(
+        `SELECT m.*, r.title AS recipe_title, r.servings AS recipe_servings FROM meal_plan m LEFT JOIN recipes r ON r.id = m.recipe_id
+         WHERE m.id = ? AND ${mine('m.owner_id')}`, [input.meal_id]);
+      if (!meal) throw new Problem(404, "That meal isn't here anymore. It may have been deleted.");
+      const factor = input.servings && meal.recipe_servings ? input.servings / meal.recipe_servings : factorOf(meal);
+      return { meal, recipe_id: meal.recipe_id, title: meal.recipe_title ?? meal.title ?? '', servings: input.servings ?? meal.servings ?? meal.recipe_servings, factor };
+    }
+    if (input.recipe_id == null) throw new Problem(400, 'Choose a recipe');
+    const recipe = await q.get<{ id: number; title: string; servings: number | null }>(`SELECT id, title, servings FROM recipes WHERE id = ? AND ${mine()}`, [input.recipe_id]);
+    if (!recipe) throw new Problem(404, "That recipe isn't here anymore. It may have been deleted.");
+    const factor = input.servings && recipe.servings ? input.servings / recipe.servings : 1;
+    return { meal: null, recipe_id: recipe.id, title: recipe.title, servings: input.servings ?? recipe.servings, factor };
+  }
+
+  /** For each food a recipe uses: what it uses, what the pantry has, and what would come out. Nothing is changed. */
+  async function cookLines(q: Queries, recipeId: number, factor: number): Promise<CookLine[]> {
+    const byFood = new Map<number, { quantity: number | null; unit: string | null }[]>();
+    for (const line of await neededLines(q, recipeId, factor)) {
+      const list = byFood.get(line.ingredient_id) ?? [];
+      list.push({ quantity: line.quantity, unit: line.unit });
+      byFood.set(line.ingredient_id, list);
+    }
+    const out: CookLine[] = [];
+    for (const [id, list] of byFood) {
+      const food = await q.get<{ name: string }>('SELECT name FROM ingredients WHERE id = ?', [id]);
+      if (!food) continue;
+      const measures = await measuresOf(q, id);
+      const { slots } = addUp(list, measures);
+      const row = await pantryRow(q, id);
+      const base = {
+        ingredient_id: id, name: food.name,
+        uses: slots.length > 0 ? slots.map((slot) => shown(rounded(slot.total, 3), slot.unit, slot.about)).join(' and ') : 'some',
+        have: row ? (row.quantity !== null ? shown(row.quantity, row.unit, Boolean(row.about)) : 'some') : null,
+        take: null, unit: row?.unit ?? null, takes: null, left: null, about: false, short: false,
+      };
+      if (!row) { out.push({ ...base, why: 'not_kept' }); continue; }
+      if (slots.length === 0) { out.push({ ...base, why: 'no_amount' }); continue; }
+      if (row.quantity === null) { out.push({ ...base, why: 'some' }); continue; }
+      let total = 0;
+      let about = Boolean(row.about);
+      let compared = false;
+      let missed = false;
+      for (const slot of slots) {
+        const same = sameAmount(slot.total, slot.unit, row.unit, measures);
+        if (!same) { missed = true; continue; }
+        total += same.quantity;
+        about ||= slot.about || same.about;
+        compared = true;
+      }
+      if (!compared) { out.push({ ...base, why: 'units' }); continue; }
+      const take = Math.min(row.quantity, rounded(total, 4));
+      const left = rounded(row.quantity - take, 4);
+      out.push({
+        ...base, take, takes: shown(take, row.unit, about), left: shown(left, row.unit, about && left > 0), about,
+        short: total > row.quantity + 1e-9, why: missed ? 'units' : null,
+      });
+    }
+    return out;
+  }
+
+  /**
+   * The meal was made: what it used comes out of the pantry. `takes` is what the person changed in the look
+   * (an amount in the pantry's own unit; 0 leaves that food alone). Gives back what came out, so it can be undone,
+   * and the foods the pantry couldn't work out, so they can be fixed by hand.
+   */
+  async function cookNow(tx: Queries, input: CookInput): Promise<{ cooked: true; taken: Taken[]; check_by_hand: string[] }> {
+    const target = await cookTarget(tx, input);
+    if (target.meal?.cooked_on) throw new Problem(409, 'That meal is already marked as cooked');
+    const said = new Map<number, number>();
+    for (const one of input.takes ?? []) {
+      if (!(one.quantity >= 0 && one.quantity < 1e7)) throw new Problem(400, 'The amount is 0 or more');
+      said.set(one.ingredient_id, one.quantity);
+    }
+    const taken: Taken[] = [];
+    const check = new Set<string>();
+    if (target.recipe_id) {
+      for (const line of await cookLines(tx, target.recipe_id, target.factor)) {
+        const changed = said.get(line.ingredient_id);
+        if (changed === undefined && (line.why === 'some' || line.why === 'units')) check.add(line.name);
+        const take = changed ?? line.take;
+        if (take === null || !(take > 0)) continue;
+        const row = await pantryRow(tx, line.ingredient_id);
+        if (!row || row.quantity === null) continue;
+        const out = Math.min(take, row.quantity);
+        const left = rounded(row.quantity - out, 4);
+        // Nothing left is exact, however it was worked out.
+        await tx.run('UPDATE pantry SET quantity = ?, about = ?, updated_at = ? WHERE id = ?', [left, left > 0 && (row.about || line.about) ? 1 : 0, now(), row.id]);
+        taken.push({ ingredient_id: line.ingredient_id, name: line.name, quantity: out, unit: row.unit, was: row.quantity, was_about: Boolean(row.about) });
+      }
+    }
+    if (target.meal) await tx.run('UPDATE meal_plan SET cooked_on = ? WHERE id = ?', [today(), target.meal.id]);
+    return { cooked: true as const, taken, check_by_hand: [...check].sort() };
+  }
+
+  // ==================== WHAT THE PERSON SAYS ABOUT A FOOD ====================
+
+  type FoodRow = { id: number; name: string; key: string; aisle: string | null; never_buy: number; staple: number; usual_size_quantity: number | null; usual_size_unit: string | null };
+
+  async function foodOf(q: Queries, id: number): Promise<Food> {
+    const row = await q.get<FoodRow>(
+      `SELECT id, name, key, aisle, never_buy, staple, usual_size_quantity, usual_size_unit FROM ingredients WHERE id = ? AND ${mine()}`, [id]);
+    if (!row) throw new Problem(404, "That ingredient isn't here anymore. It may have been deleted.");
+    const other_names = await q.all<{ id: number; name: string }>(
+      `SELECT id, name FROM ingredient_names WHERE ingredient_id = ? AND same = 1 AND ${mine()} ORDER BY name COLLATE NOCASE, id`, [id]);
+    const own = (await q.all<{ id: number; unit: string; quantity: number; equals_unit: string }>(
+      `SELECT id, unit, quantity, equals_unit FROM ingredient_measures WHERE ingredient_id = ? AND ${mine()} ORDER BY id`, [id]))
+      .map((m) => ({ id: m.id, unit: m.unit || null, quantity: m.quantity, equals_unit: m.equals_unit || null }));
+    const yours = new Set(own.map(pairOf));
+    const used = await q.get<{ n: number }>('SELECT COUNT(DISTINCT recipe_id) AS n FROM recipe_lines WHERE ingredient_id = ?', [id]);
+    return {
+      id: row.id, name: row.name, aisle: row.aisle, never_buy: Boolean(row.never_buy), staple: Boolean(row.staple),
+      usual_size: row.usual_size_quantity !== null ? units.amount(row.usual_size_quantity, row.usual_size_unit) : null,
+      other_names,
+      measures: [
+        ...own.map((m) => ({ ...m, text: measureText(m), yours: true })),
+        ...starterMeasures(row.name).filter((m) => !yours.has(pairOf(m))).map((m) => ({ id: null, unit: m.unit, quantity: m.quantity, equals_unit: m.equals_unit, text: measureText(m), yours: false })),
+      ],
+      recipes: used?.n ?? 0,
+      in_pantry: Boolean(await pantryRow(q, id)),
+    };
+  }
+
+  /** Every ingredient, with how much it is used: the short form, for a list. */
+  async function foodList(q: Queries) {
+    const rows = await q.all<FoodRow & { recipes: number; in_pantry: number; names: string | null }>(
+      `SELECT i.id, i.name, i.key, i.aisle, i.never_buy, i.staple, i.usual_size_quantity, i.usual_size_unit,
+         (SELECT COUNT(DISTINCT l.recipe_id) FROM recipe_lines l WHERE l.ingredient_id = i.id) AS recipes,
+         EXISTS (SELECT 1 FROM pantry p WHERE p.ingredient_id = i.id) AS in_pantry,
+         (SELECT GROUP_CONCAT(n.name, CHAR(10)) FROM ingredient_names n WHERE n.ingredient_id = i.id AND n.same = 1) AS names
+       FROM ingredients i WHERE ${mine('i.owner_id')} ORDER BY i.name COLLATE NOCASE, i.id`);
+    return rows.map((row) => ({
+      id: row.id, name: row.name, key: row.key, aisle: row.aisle, never_buy: Boolean(row.never_buy), staple: Boolean(row.staple),
+      other_names: row.names ? row.names.split('\n') : [], recipes: row.recipes, in_pantry: Boolean(row.in_pantry),
+    }));
+  }
+
+  /** Whether a line's food goes by this name. */
+  const goesBy = (key: string) => (food: Named) => [units.nameKey(food.said), units.nameKey(food.name), foodKey(food.name)].includes(key);
+
   const part = {
     // ---------- ingredients ----------
 
@@ -472,7 +958,137 @@ export function kitchen(db: Db, owner: number, clock: Clock = () => new Date()) 
         }
         const aisle = body.aisle != null ? clean(body.aisle, 60) : row.aisle;
         await tx.run('UPDATE ingredients SET name = ?, key = ?, aisle = ? WHERE id = ?', [name, key, aisle, id]);
+        // The old name still means this food, so recipes that say it keep finding it.
+        const oldKey = units.nameKey(row.name);
+        if (oldKey && oldKey !== key) {
+          await tx.run('DELETE FROM ingredient_names WHERE ingredient_id = ? AND key IN (?, ?)', [id, key, oldKey]);
+          await tx.run('INSERT INTO ingredient_names (owner_id, ingredient_id, name, key, same, created_at) VALUES (?, ?, ?, ?, 1, ?)', [owner, id, row.name, oldKey, now()]);
+        }
         return { id, name, aisle };
+      });
+    },
+
+    /** Every ingredient, with its other names and how much it is used. */
+    async foods() {
+      return (await foodList(db)).map(({ key: _key, ...food }) => food);
+    },
+
+    /** One ingredient with everything said about it: other names, what a cup of it weighs, whether it is ever bought. */
+    food(id: number): Promise<Food> {
+      return foodOf(db, id);
+    },
+
+    /**
+     * Ingredients that look like one food under two names, to ask about once. "same" is a different way of saying
+     * one food; "maybe" is a sort of it ("red onion" and "onion"). Pairs the person said to keep apart are left out,
+     * and so are names nothing uses.
+     */
+    async lookAlikes(): Promise<LookAlike[]> {
+      const all = (await foodList(db)).filter((food) => food.recipes > 0 || food.in_pantry).map((food) => ({ ...food, words: foodKey(food.name).split(' ').length }));
+      const apart = await apartPairs(db);
+      const out: LookAlike[] = [];
+      for (const [at, a] of all.entries()) {
+        for (const b of all.slice(at + 1)) {
+          const how = alike(a.name, b.name);
+          if (!how || apart(a, b)) continue;
+          // The plainer name is the one kept: fewer words, then the one more recipes use, then the older.
+          const aKept = a.words !== b.words ? a.words < b.words : a.recipes !== b.recipes ? a.recipes > b.recipes : a.id < b.id;
+          const [into, from] = aKept ? [a, b] : [b, a];
+          const short = (food: typeof a) => ({ id: food.id, name: food.name, recipes: food.recipes, in_pantry: food.in_pantry });
+          out.push({ kind: how, from: short(from), into: short(into) });
+        }
+      }
+      return out;
+    },
+
+    /**
+     * These two are the same food: the first is joined into the second, and its name is remembered as another name
+     * for it. `unadded` names the food when the two pantry amounts could not be added together.
+     */
+    sayIsSame(fromId: number, intoId: number): Promise<{ food: Food; unadded: string | null }> {
+      return atomic(db, async (tx) => {
+        const unadded = await joinInto(tx, fromId, intoId);
+        return { food: await foodOf(tx, intoId), unadded };
+      });
+    },
+
+    /** These two are different foods: remembered, so it is never asked again. */
+    async sayIsApart(aId: number, bId: number): Promise<void> {
+      await atomic(db, async (tx) => {
+        const a = await tx.get<{ name: string; key: string }>(`SELECT name, key FROM ingredients WHERE id = ? AND ${mine()}`, [aId]);
+        const b = await tx.get<{ id: number }>(`SELECT id FROM ingredients WHERE id = ? AND ${mine()}`, [bId]);
+        if (!a || !b) throw new Problem(404, "That ingredient isn't here anymore. It may have been deleted.");
+        if (aId === bId) throw new Problem(400, 'Choose two different ingredients');
+        await tx.run('DELETE FROM ingredient_names WHERE ingredient_id = ? AND key = ?', [bId, a.key]);
+        await tx.run('INSERT INTO ingredient_names (owner_id, ingredient_id, name, key, same, created_at) VALUES (?, ?, ?, ?, 0, ?)', [owner, bId, a.name, a.key, now()]);
+      });
+    },
+
+    /** Another name for an ingredient ("scallions" for green onions). Recipes and list lines that say it are linked to it. */
+    addName(id: number, name: string): Promise<Food> {
+      return atomic(db, async (tx) => {
+        const row = await tx.get<{ key: string }>(`SELECT key FROM ingredients WHERE id = ? AND ${mine()}`, [id]);
+        if (!row) throw new Problem(404, "That ingredient isn't here anymore. It may have been deleted.");
+        const tidy = clean(name, 120);
+        const key = units.nameKey(tidy ?? '');
+        if (!tidy || !key) throw new Problem(400, 'Type the other name');
+        if (key === row.key) throw new Problem(400, 'That is already its name');
+        const other = await tx.get<{ name: string }>(`SELECT name FROM ingredients WHERE ${mine()} AND key = ? AND id != ?`, [key, id]);
+        if (other) throw new Problem(409, `You already have an ingredient called ${other.name}. Join the two instead.`);
+        // A name means one food: taught for this one, it stops meaning any other.
+        await tx.run(`DELETE FROM ingredient_names WHERE ${mine()} AND key = ? AND (ingredient_id = ? OR same = 1)`, [key, id]);
+        await tx.run('INSERT INTO ingredient_names (owner_id, ingredient_id, name, key, same, created_at) VALUES (?, ?, ?, ?, 1, ?)', [owner, id, tidy, key, now()]);
+        await linkAgain(tx, goesBy(key));
+        return foodOf(tx, id);
+      });
+    },
+
+    /** Take another name away again. Lines that said it are linked afresh. */
+    forgetName(nameId: number): Promise<Food> {
+      return atomic(db, async (tx) => {
+        const row = await tx.get<{ ingredient_id: number; key: string }>(`SELECT ingredient_id, key FROM ingredient_names WHERE id = ? AND ${mine()}`, [nameId]);
+        if (!row) throw new Problem(404, "That name isn't here anymore.");
+        await tx.run('DELETE FROM ingredient_names WHERE id = ?', [nameId]);
+        await linkAgain(tx, goesBy(row.key));
+        return foodOf(tx, row.ingredient_id);
+      });
+    },
+
+    /** Say a food is never bought (water), or is always in the house (salt), so the list leaves it alone. */
+    setBuying(id: number, body: { never_buy?: boolean; staple?: boolean }): Promise<Food> {
+      return atomic(db, async (tx) => {
+        const food = await foodOf(tx, id);
+        await tx.run('UPDATE ingredients SET never_buy = ?, staple = ? WHERE id = ?',
+          [(body.never_buy ?? food.never_buy) ? 1 : 0, (body.staple ?? food.staple) ? 1 : 0, id]);
+        return foodOf(tx, id);
+      });
+    },
+
+    /**
+     * How two kinds of amount compare for one food: "1 cup is 120 g", "1 can is 15 oz". Said again for the same
+     * two kinds, it replaces what was said before, and it comes before the starter number.
+     */
+    saveMeasure(id: number, body: { unit?: string | null; quantity: number; equals_unit?: string | null }): Promise<Food> {
+      return atomic(db, async (tx) => {
+        await foodOf(tx, id);
+        if (!(body.quantity > 0 && body.quantity < 1e7)) throw new Problem(400, 'The amount is more than 0');
+        const measure = { unit: units.canonical(clean(body.unit, 20)), quantity: body.quantity, equals_unit: units.canonical(clean(body.equals_unit, 20)) };
+        if (kind(measure.unit) === kind(measure.equals_unit)) throw new Problem(400, 'Pick two different kinds of amount, like a cup and grams.');
+        for (const m of await tx.all<{ id: number; unit: string; equals_unit: string }>(`SELECT id, unit, equals_unit FROM ingredient_measures WHERE ingredient_id = ? AND ${mine()}`, [id])) {
+          if (pairOf(m) === pairOf(measure)) await tx.run('DELETE FROM ingredient_measures WHERE id = ?', [m.id]);
+        }
+        await tx.run('INSERT INTO ingredient_measures (owner_id, ingredient_id, unit, quantity, equals_unit, created_at) VALUES (?, ?, ?, ?, ?, ?)',
+          [owner, id, measure.unit ?? '', measure.quantity, measure.equals_unit ?? '', now()]);
+        return foodOf(tx, id);
+      });
+    },
+
+    deleteMeasure(measureId: number): Promise<Food> {
+      return atomic(db, async (tx) => {
+        const row = await tx.get<{ ingredient_id: number }>(`SELECT ingredient_id FROM ingredient_measures WHERE id = ? AND ${mine()}`, [measureId]);
+        if (!row) throw new Problem(404, "That isn't here anymore.");
+        await tx.run('DELETE FROM ingredient_measures WHERE id = ?', [measureId]);
+        return foodOf(tx, row.ingredient_id);
       });
     },
 
@@ -633,13 +1249,14 @@ export function kitchen(db: Db, owner: number, clock: Clock = () => new Date()) 
       if (body.location != null && !LOCATIONS.includes(body.location)) throw new Problem(400, "That isn't a place Life Is knows.");
       if (body.expires_on) dayNumber(body.expires_on);
       return atomic(db, async (tx) => {
-        const ingredient = await ingredientId(tx, body.name);
+        const ingredient = await ingredientId(tx, body.name, 'said');
         if (!ingredient) throw new Problem(400, 'Say what it is');
         // One row per ingredient for the whole household: if another adult already keeps it, that row is the one changed.
         const there = await tx.get<{ id: number }>(`SELECT id FROM pantry WHERE ${mine()} AND ingredient_id = ? ORDER BY owner_id = ? DESC, id LIMIT 1`, [ingredient, owner]);
         if (there) {
+          // An amount the person typed is exact, whatever it was before.
           await tx.run(
-            'UPDATE pantry SET quantity = ?, unit = ?, location = ?, expires_on = ?, low_at = ?, updated_at = ? WHERE id = ?',
+            'UPDATE pantry SET quantity = ?, unit = ?, about = 0, location = ?, expires_on = ?, low_at = ?, updated_at = ? WHERE id = ?',
             [body.quantity ?? null, units.canonical(body.unit), body.location ?? null, body.expires_on || null, body.low_at ?? null, now(), there.id]);
         } else {
           await tx.run(
@@ -718,7 +1335,7 @@ export function kitchen(db: Db, owner: number, clock: Clock = () => new Date()) 
             if (!(await tx.get(`SELECT id FROM ingredients WHERE id = ? AND ${mine()}`, [body.ingredient_id]))) throw new Problem(404, "That isn't one of your ingredients");
             ingredient = body.ingredient_id;
           } else {
-            ingredient = await ingredientId(tx, body.name ?? '');
+            ingredient = await ingredientId(tx, body.name ?? '', 'said');
           }
           if (ingredient === null) throw new Problem(400, 'Say what it is');
           await tx.run(
@@ -752,7 +1369,8 @@ export function kitchen(db: Db, owner: number, clock: Clock = () => new Date()) 
           undone = body.was_new && row.quantity === null;
           if (undone) await tx.run('UPDATE pantry SET quantity = 0, updated_at = ? WHERE id = ?', [now(), row.id]);
         } else {
-          undone = await takeFromPantry(tx, body.ingredient_id, body.quantity, body.unit);
+          // Taking a scan back is exact or not at all: an estimate would spoil an amount set by hand since.
+          undone = (await takeFromPantry(tx, body.ingredient_id, body.quantity, body.unit, true)) !== null;
         }
         return { item: (await pantryRows(tx)).find((p) => p.ingredient_id === body.ingredient_id) ?? null, undone };
       });
@@ -762,7 +1380,7 @@ export function kitchen(db: Db, owner: number, clock: Clock = () => new Date()) 
     async addPantryAmount(body: { name: string; quantity?: number | null; unit?: string | null }): Promise<{ item: PantryItem; was_new: boolean }> {
       if (body.quantity != null && !(body.quantity > 0 && body.quantity < 1e7)) throw new Problem(400, 'The amount is more than 0');
       return atomic(db, async (tx) => {
-        const ingredient = await ingredientId(tx, body.name);
+        const ingredient = await ingredientId(tx, body.name, 'said');
         if (!ingredient) throw new Problem(400, 'Say what it is');
         const was_new = !(await pantryRows(tx)).some((p) => p.ingredient_id === ingredient);
         await addToPantry(tx, ingredient, body.quantity ?? null, body.quantity != null ? body.unit ?? null : null);
@@ -777,13 +1395,12 @@ export function kitchen(db: Db, owner: number, clock: Clock = () => new Date()) 
     async setPantryAmount(body: { name: string; quantity: number; unit?: string | null }): Promise<PantryItem | null> {
       if (!(body.quantity >= 0 && body.quantity < 1e7)) throw new Problem(400, 'The amount is 0 or more');
       return atomic(db, async (tx) => {
-        const key = units.nameKey(body.name);
-        const found = key ? await tx.get<{ id: number }>(`SELECT id FROM ingredients WHERE ${mine()} AND key = ? ORDER BY owner_id = ? DESC, id LIMIT 1`, [key, owner]) : undefined;
-        const row = found ? await tx.get<PantryRow>(`SELECT * FROM pantry WHERE ${mine()} AND ingredient_id = ? ORDER BY owner_id = ? DESC, id LIMIT 1`, [found.id, owner]) : undefined;
-        if (!found || !row) return null;
+        const found = await findFood(tx, named(body.name));
+        const row = found !== null ? await pantryRow(tx, found) : undefined;
+        if (found === null || !row) return null;
         const unit = body.quantity === 0 || body.unit == null ? row.unit : units.canonical(body.unit);
-        await tx.run('UPDATE pantry SET quantity = ?, unit = ?, updated_at = ? WHERE id = ?', [body.quantity, unit, now(), row.id]);
-        return (await pantryRows(tx)).find((p) => p.ingredient_id === found.id)!;
+        await tx.run('UPDATE pantry SET quantity = ?, unit = ?, about = 0, updated_at = ? WHERE id = ?', [body.quantity, unit, now(), row.id]);
+        return (await pantryRows(tx)).find((p) => p.ingredient_id === found)!;
       });
     },
 
@@ -937,22 +1554,49 @@ export function kitchen(db: Db, owner: number, clock: Clock = () => new Date()) 
      */
     cooked(id: number): Promise<{ cooked: true; check_by_hand: string[] }> {
       return atomic(db, async (tx) => {
-        const meal = await tx.get<PlannedMeal>(
-          `SELECT m.*, r.title AS recipe_title, r.servings AS recipe_servings FROM meal_plan m LEFT JOIN recipes r ON r.id = m.recipe_id
-           WHERE m.id = ? AND ${mine('m.owner_id')}`, [id]);
-        if (!meal) throw new Problem(404, "That meal isn't here anymore. It may have been deleted.");
-        if (meal.cooked_on) throw new Problem(409, 'That meal is already marked as cooked');
-        const unchanged = new Set<string>();
-        if (meal.recipe_id) {
-          for (const line of await neededLines(tx, meal.recipe_id, factorOf(meal))) {
-            const inPantry = await tx.get(`SELECT 1 AS there FROM pantry WHERE ${mine()} AND ingredient_id = ?`, [line.ingredient_id]);
-            if (inPantry && !(await takeFromPantry(tx, line.ingredient_id, line.quantity, line.unit))) {
-              unchanged.add((await tx.get<{ name: string }>('SELECT name FROM ingredients WHERE id = ?', [line.ingredient_id]))!.name);
-            }
-          }
+        const done = await cookNow(tx, { meal_id: id });
+        return { cooked: true as const, check_by_hand: done.check_by_hand };
+      });
+    },
+
+    /**
+     * The look before cooking: for each food the recipe uses, what comes out of the pantry and what that leaves.
+     * For a planned meal, or for any recipe cooked without planning it. Nothing is changed.
+     */
+    async cookPreview(input: CookInput): Promise<{ title: string; servings: number | null; already_cooked: boolean; lines: CookLine[] }> {
+      const target = await cookTarget(db, input);
+      return {
+        title: target.title, servings: target.servings, already_cooked: Boolean(target.meal?.cooked_on),
+        lines: target.recipe_id ? await cookLines(db, target.recipe_id, target.factor) : [],
+      };
+    },
+
+    /** Cook it: the pantry goes down by what the look showed, or by what the person changed there. */
+    cook(input: CookInput): Promise<{ cooked: true; taken: Taken[]; check_by_hand: string[] }> {
+      return atomic(db, (tx) => cookNow(tx, input));
+    },
+
+    /**
+     * Put back what one cooking took out, and mark the planned meal as not cooked. Anything put in or used since
+     * stays counted. `not_put_back` names foods the pantry no longer keeps in a way that amount can be added to.
+     */
+    undoCook(body: { meal_id?: number | null; taken: Taken[] }): Promise<{ undone: true; not_put_back: string[] }> {
+      return atomic(db, async (tx) => {
+        const missed: string[] = [];
+        for (const one of body.taken) {
+          if (!(one.quantity > 0 && one.quantity < 1e7)) throw new Problem(400, 'The amount is more than 0');
+          const food = await tx.get<{ name: string }>(`SELECT name FROM ingredients WHERE id = ? AND ${mine()}`, [one.ingredient_id]);
+          if (!food) continue;
+          const row = await pantryRow(tx, one.ingredient_id);
+          const same = row && row.quantity !== null ? sameAmount(one.quantity, one.unit, row.unit, await measuresOf(tx, one.ingredient_id)) : null;
+          if (!row || row.quantity === null || !same) { missed.push(food.name); continue; }
+          const back = rounded(row.quantity + same.quantity, 4);
+          // Back to exactly what it was: then it is as sure as it was.
+          const about = Math.abs(back - one.was) < 1e-6 ? one.was_about : Boolean(row.about) || same.about || one.was_about;
+          await tx.run('UPDATE pantry SET quantity = ?, about = ?, updated_at = ? WHERE id = ?', [back, about ? 1 : 0, now(), row.id]);
         }
-        await tx.run('UPDATE meal_plan SET cooked_on = ? WHERE id = ?', [today(), id]);
-        return { cooked: true as const, check_by_hand: [...unchanged].sort() };
+        if (body.meal_id != null) await tx.run(`UPDATE meal_plan SET cooked_on = NULL WHERE id = ? AND ${mine()}`, [body.meal_id]);
+        return { undone: true as const, not_put_back: missed };
       });
     },
 
@@ -966,7 +1610,7 @@ export function kitchen(db: Db, owner: number, clock: Clock = () => new Date()) 
     async addGrocery(body: { label: string; quantity?: number | null; unit?: string | null }): Promise<GroceryItem[]> {
       const line = groceryLine(body);
       return atomic(db, async (tx) => {
-        await putOnList(tx, line, await ingredientId(tx, line.name));
+        await putOnList(tx, line, await ingredientId(tx, line.food));
         return groceryRows(tx);
       });
     },
@@ -976,14 +1620,19 @@ export function kitchen(db: Db, owner: number, clock: Clock = () => new Date()) 
      * added. Each line says what it would become and whether it's already on the list (or earlier in the paste).
      */
     async lookOverGroceries(pasted: string): Promise<{ lines: { text: string; label: string; amount: string | null; note: string | null; already: boolean }[] }> {
-      const seen = await openOnList(db);
-      const lines = readGroceryList(pasted).map((text) => {
+      const onList = await openOnList(db);
+      // Foods not known yet are told apart by name, so the same thing twice in one paste is caught too.
+      const fresh = new Set<string>();
+      const lines = [];
+      for (const text of readGroceryList(pasted)) {
         const line = groceryLine({ label: text });
-        const key = units.nameKey(line.name);
-        const already = key !== '' && seen.has(key);
-        if (key) seen.add(key);
-        return { text, label: cut(line.name, 200), amount: line.quantity !== null ? units.amount(line.quantity, line.unit) : null, note: line.parsed.note, already };
-      });
+        const id = await findFood(db, line.food);
+        const key = foodKey(line.food.name);
+        const already = id !== null ? onList.has(id) : key !== '' && fresh.has(key);
+        if (id !== null) onList.add(id);
+        else if (key) fresh.add(key);
+        lines.push({ text, label: cut(line.name, 200), amount: line.quantity !== null ? units.amount(line.quantity, line.unit) : null, note: line.note, already });
+      }
       return { lines };
     },
 
@@ -996,11 +1645,10 @@ export function kitchen(db: Db, owner: number, clock: Clock = () => new Date()) 
         let added = 0;
         let already = 0;
         for (const line of lines) {
-          const ingredient = await ingredientId(tx, line.name);
-          const key = units.nameKey(line.name);
-          if (key && onList.has(key)) { already += 1; continue; }
+          const ingredient = await ingredientId(tx, line.food);
+          if (ingredient !== null && onList.has(ingredient)) { already += 1; continue; }
           await putOnList(tx, line, ingredient);
-          if (key) onList.add(key);
+          if (ingredient !== null) onList.add(ingredient);
           added += 1;
         }
         return { items: await groceryRows(tx), added, already };
@@ -1011,31 +1659,45 @@ export function kitchen(db: Db, owner: number, clock: Clock = () => new Date()) 
      * Fill the list from the week's meals, minus the pantry. Items added by hand stay; earlier items from the
      * plan that aren't ticked off are replaced, so running it again after changing the week gives the right list.
      */
-    async groceryFromPlan(start: string, days = 7): Promise<{ items: GroceryItem[]; added: number; check: string[] }> {
+    async groceryFromPlan(start: string, days = 7, choice: { leave?: number[]; add?: number[] } = {}): Promise<{ items: GroceryItem[]; added: number; check: string[] }> {
       const [from, to] = planWindow(start, days);
+      const leave = new Set(choice.leave ?? []);
+      const add = new Set(choice.add ?? []);
       return atomic(db, async (tx) => {
         const needs = await shoppingNeeds(tx, from, to);
+        // What goes on when nothing is changed, less what the person said to leave off, plus what they said to buy anyway.
+        const buy = needs.lines.filter((line) => (goesOnList(line) && !leave.has(line.ingredient_id)) || add.has(line.ingredient_id));
         await tx.run(`DELETE FROM grocery WHERE ${mine()} AND from_plan = 1 AND done = 0`);
-        for (const b of needs.buy) {
+        for (const b of buy) {
           await tx.run(
             'INSERT INTO grocery (owner_id, ingredient_id, label, quantity, unit, note, from_plan, created_at) VALUES (?, ?, ?, ?, ?, ?, 1, ?)',
-            [owner, b.ingredient_id, b.label, b.quantity, b.unit, b.note, now()]);
+            [owner, b.ingredient_id, b.name, b.quantity, b.unit, b.note, now()]);
         }
-        return { items: await groceryRows(tx), added: needs.buy.length, check: needs.check };
+        return { items: await groceryRows(tx), added: buy.length, check: needs.check };
       });
     },
 
+    /**
+     * The look before the list is made: every food the week's meals need, and where it stands (to buy, already in
+     * the house, or not sure and why). Nothing is changed. groceryFromPlan takes what the person decided.
+     */
+    async planNeeds(start: string, days = 7): Promise<{ lines: PlanNeed[]; check: string[] }> {
+      const [from, to] = planWindow(start, days);
+      const needs = await shoppingNeeds(db, from, to);
+      return { lines: needs.lines, check: needs.check };
+    },
+
     /** Tick something off (or untick it). Ticked off with "put away", it goes into the pantry. */
-    tickGrocery(id: number, body: { done: boolean; put_away?: boolean }): Promise<GroceryItem[]> {
-      return atomic(db, async (tx) => {
-        const item = await tx.get<GroceryRow>(`SELECT g.*, NULL AS aisle FROM grocery g WHERE id = ? AND ${mine('g.owner_id')}`, [id]);
-        if (!item) throw new Problem(404, "That grocery item isn't here anymore. It may have been deleted.");
-        if (body.done && !item.done && (body.put_away ?? true) && item.ingredient_id) {
-          await addToPantry(tx, item.ingredient_id, item.quantity, item.unit);
-        }
-        await tx.run('UPDATE grocery SET done = ? WHERE id = ?', [body.done ? 1 : 0, id]);
-        return groceryRows(tx);
-      });
+    async tickGrocery(id: number, body: { done: boolean; put_away?: boolean }): Promise<GroceryItem[]> {
+      return (await tick(id, body)).items;
+    },
+
+    /**
+     * Tick something off, and say what went into the pantry. `bought` is what was really bought ("5 lb"), when the
+     * person says; otherwise it is worked out from the food's usual size, in whole packages, or is the line's amount.
+     */
+    checkOff(id: number, body: { done: boolean; put_away?: boolean; bought?: { quantity: number | null; unit?: string | null } | null }) {
+      return tick(id, body);
     },
 
     async clearDone(): Promise<GroceryItem[]> {
