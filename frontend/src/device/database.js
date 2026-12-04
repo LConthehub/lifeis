@@ -12,6 +12,9 @@ import { serialDb } from '../../../core/src/index.ts';
 
 const STORE = 'lifeis-device';
 const KEY = 'database';
+/** The name the database has always had. A stand-in that has started fresh holds another, in its own place. */
+export const FIRST_NAME = 'lifeis';
+const keyOf = (name) => (name === FIRST_NAME ? KEY : `${KEY}:${name}`);
 
 function storage() {
   return new Promise((resolve, reject) => {
@@ -21,30 +24,33 @@ function storage() {
     open.onerror = () => reject(open.error);
   });
 }
-async function kept() {
+async function kept(name) {
   const idb = await storage();
   return new Promise((resolve, reject) => {
-    const get = idb.transaction('files').objectStore('files').get(KEY);
+    const get = idb.transaction('files').objectStore('files').get(keyOf(name));
     get.onsuccess = () => resolve(get.result ?? null);
     get.onerror = () => reject(get.error);
   });
 }
-async function keep(bytes) {
+async function keep(name, bytes) {
   const idb = await storage();
   return new Promise((resolve, reject) => {
     const tx = idb.transaction('files', 'readwrite');
-    tx.objectStore('files').put(bytes, KEY);
+    tx.objectStore('files').put(bytes, keyOf(name));
     tx.oncomplete = () => resolve();
     tx.onerror = () => reject(tx.error);
   });
 }
 
 /** Opens the device's database, as the core's Db. `saved()` resolves once everything written so far is kept. */
-export async function openDeviceDatabase() {
+export async function openDeviceDatabase(name = FIRST_NAME) {
+  // For trying it out: a walk-through sets window.lifeisTryOpenFails before the page loads, to see what happens when a
+  // phone's database won't open. `true` breaks only the first database (a new one opens); 'always' breaks every one.
+  if (window.lifeisTryOpenFails === 'always' || (window.lifeisTryOpenFails && name === FIRST_NAME)) throw new Error('Try-out: this database could not be opened.');
   const sqlite3 = await sqlite3InitModule({ print: () => {}, printErr: console.error });
   const { capi, wasm } = sqlite3;
   const sqlite = new sqlite3.oo1.DB(':memory:');
-  const before = await kept();
+  const before = await kept(name);
   if (before) {
     const at = wasm.allocFromTypedArray(before);
     sqlite.checkRc(capi.sqlite3_deserialize(sqlite.pointer, 'main', at, before.byteLength, before.byteLength,
@@ -56,7 +62,7 @@ export async function openDeviceDatabase() {
   let waiting = null;
   let saving = Promise.resolve();
   let inTransaction = false;
-  const save = () => { saving = saving.then(() => keep(capi.sqlite3_js_db_export(sqlite.pointer))).catch(console.error); return saving; };
+  const save = () => { saving = saving.then(() => keep(name, capi.sqlite3_js_db_export(sqlite.pointer))).catch(console.error); return saving; };
   const changed = () => {
     if (inTransaction) return;
     clearTimeout(waiting);

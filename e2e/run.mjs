@@ -125,6 +125,7 @@ const SUITE = [
   { specs: ['browser-demo'], files: 'frontend/dist-demo' },
   { specs: ['trial'], phone: true },
   { specs: ['unlock'], phone: true },
+  { specs: ['open-fails'], phone: true },
   { specs: ['privacy-screen-phone'], phone: true },
   { specs: ['privacy-screen-leave'], phone: true },
   { specs: ['privacy-screen-demo'], demo: true },

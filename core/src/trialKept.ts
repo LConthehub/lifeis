@@ -18,10 +18,12 @@ export function earliestDay(...days: (string | null | undefined)[]): string | nu
   let best: string | null = null;
   let bestAt = Infinity;
   for (const day of days) {
-    if (typeof day !== 'string') continue;
-    const at = Date.parse(day);
+    if (day === null || day === undefined) continue;
+    // Whatever the phone's keystore hands back is read as text.
+    const text = String(day);
+    const at = Date.parse(text);
     if (Number.isNaN(at) || at >= bestAt) continue;
-    best = day;
+    best = text;
     bestAt = at;
   }
   return best;

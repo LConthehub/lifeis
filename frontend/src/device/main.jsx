@@ -14,6 +14,7 @@ import '../timeZone.js';
 import { answerInside } from './adapter.js';
 import { kept } from './kept.js';
 import Welcome from './Welcome.jsx';
+import CouldNotOpen from './CouldNotOpen.jsx';
 import { makeUnlock } from './unlock.js';
 import { printOnPhone } from './phonePrint.js';
 import { clearSignOutState } from '../screenGuard.js';
@@ -28,7 +29,9 @@ let unlock = null;
 /** Everything kept on this phone: the handlers and the database are inside the app. */
 async function onThisPhone() {
   // On a phone the database is encrypted. In a browser, where the app is only tried out, a stand-in is used.
-  const { db, saved } = onPhone ? await (await import('./nativeDatabase.js')).openNativeDatabase() : await (await import('./database.js')).openDeviceDatabase();
+  // A phone that had to start fresh (CouldNotOpen) holds its database under a new name; the old file is left alone.
+  const name = (await kept.get('database_name')) || undefined;
+  const { db, saved } = onPhone ? await (await import('./nativeDatabase.js')).openNativeDatabase(name) : await (await import('./database.js')).openDeviceDatabase(name);
   // An update that changes the database first makes a copy of it, when weekly backups are on (autoBackup.js).
   await migrate(db, () => import('./autoBackup.js').then((m) => m.backupBeforeUpdate(db)).then(() => {}));
   const { deviceAnswers } = await import('./answer.js');
@@ -41,7 +44,8 @@ async function onThisPhone() {
   // settings, which every backup carries. The earlier day wins, so clearing the app's data and then bringing a backup
   // back cannot restart the trial; a backup can only make it older. Whether it is unlocked comes from Google Play
   // (unlock.js); only the answer is kept here, in the keystore.
-  const trial = trialKept(db, { get: () => kept.get('trial_started'), set: (day) => kept.set('trial_started', day) });
+  // The keystore turns a stored date back into a Date, so it is made text again here.
+  const trial = trialKept(db, { get: async () => { const day = await kept.get('trial_started'); return day instanceof Date ? day.toISOString() : day; }, set: (day) => kept.set('trial_started', day) });
   const held = {
     read: async () => ({ trial_started: await trial.read(), unlocked: [true, 'true'].includes(await kept.get('unlocked')) }),
     begin: (iso) => trial.begin(iso),
@@ -85,7 +89,15 @@ async function start() {
     root.render(<React.StrictMode><Welcome onChosen={chosen} onBringBack={bringBack} findCarried={() => import('./autoBackup.js').then((m) => m.findCarriedBackup())} /></React.StrictMode>);
     return;
   }
-  if (place.kind === 'server') await onTheirServer(place.address); else await onThisPhone();
+  if (place.kind === 'server') await onTheirServer(place.address);
+  else {
+    try { await onThisPhone(); } catch (problem) {
+      // Life Is is kept on this phone and it won't open: a way out, instead of an error and nothing else.
+      console.error(problem);
+      root.render(<React.StrictMode><CouldNotOpen problem={problem} onStartFresh={startFresh} /></React.StrictMode>);
+      return;
+    }
+  }
   window.lifeisApp = {
     place,
     /** The one-time unlock: { available, unlocked, buy, restore, check }. Only when Life Is is kept on this device. */
@@ -115,6 +127,29 @@ async function start() {
     await followLinks();
     await phoneReminders();
   }
+}
+
+/**
+ * A way out when the phone's database won't open. The old file is never deleted or written over: a new database is
+ * opened under a new name and remembered, so the old one stays on the phone. If the key itself is the trouble (a new
+ * database won't open either), a new key is made and tried. Then the first screen comes back, where a backup can be
+ * brought back, a new start made, or a Life Is the person hosts used. Throws, changing nothing, if a new one won't open.
+ */
+async function startFresh() {
+  const name = `lifeis-${Date.now().toString(36)}`;
+  if (onPhone) {
+    const phone = await import('./nativeDatabase.js');
+    try { await phone.openNativeDatabase(name); } catch (first) {
+      console.error(first);
+      await phone.replaceEncryptionSecret();
+      await phone.openNativeDatabase(name);
+    }
+  } else {
+    await (await import('./database.js')).openDeviceDatabase(name);
+  }
+  await kept.set('database_name', name);
+  await kept.remove('place');
+  window.location.replace('/');
 }
 
 /** The morning reminders made on the phone: scheduled now, again whenever the app comes back, and when changed. */
