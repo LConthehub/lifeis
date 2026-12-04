@@ -136,6 +136,8 @@ function MedicineCard({ m, people, onEdit, onChanged }) {
   const [showPhoto, setShowPhoto] = useState(false);
   const [sharedWith, setSharedWith] = useState(m.people);
   useEffect(() => { setSharedWith(m.people); }, [m.people]);
+  // Adults only. A kid or helper this one was shared with earlier stays listed, so they can be unchecked.
+  const offered = people.filter((p) => p.adult !== false || sharedWith.includes(p.id));
   const refill = async () => {
     setError('');
     let amount = null;
@@ -199,7 +201,7 @@ function MedicineCard({ m, people, onEdit, onChanged }) {
             <fieldset className="space-y-0.5" data-sharing>
               <legend className="text-xs font-semibold uppercase tracking-wide text-life-600 dark:text-life-300">Who can see this</legend>
               <p className="text-sm text-gray-600 dark:text-life-100">{sharedWith.length === 0 ? 'Only visible to you.' : 'You and the people checked below. They can look at it, with its photo, but not change it.'}</p>
-              {people.length === 0 ? <p className="text-sm text-gray-500 dark:text-life-300">Nobody else has signed in here.</p> : people.map((p) => (
+              {offered.length === 0 ? <p className="text-sm text-gray-500 dark:text-life-300">No other adult has signed in here.</p> : offered.map((p) => (
                 <label key={p.id} className={pickClass}>
                   <input type="checkbox" checked={sharedWith.includes(p.id)} onChange={() => toggle(p.id)} className="h-5 w-5 flex-none accent-life-600" /> {p.name}
                 </label>
