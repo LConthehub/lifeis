@@ -126,7 +126,7 @@ check('the way says a MealBoard export is read too', /MealBoard export zip is re
 await dialog.getByLabel('Choose a file of recipes').setInputFiles(named('mealboard-export.zip', file)); await wait(2000);
 const look = await dialog.innerText();
 check('the look-over counts the five recipes and the picture', /5 recipes found/.test(look) && /1 picture will come in with them\./.test(look), look);
-check('it says the days and meals, without a count of recipe matches', /6 days of meals \(8 meals\) will be added/.test(look) && /Which match a recipe is told once the recipes are in/.test(look), look);
+check('it says the days and meals, without a count of recipe matches', /6 days of meals \(8 meals\) will be added/.test(look) && !/match a recipe/.test(look), look);
 check('it says the meal names, the saved week, the aisles and the names offered while typing',
   /4 meal names will be added/.test(look) && /1 saved week will be added to Templates/.test(look) && /6 aisles will be the order of your grocery list/.test(look) && /30 names will be added to offer while you type/.test(look), look);
 check('looking keeps nothing', (await send('GET', '/api/kitchen/recipes')).length === 0 && (await planCount()) === 0 && (await send('GET', '/api/kitchen/meal-names')).length === 4);

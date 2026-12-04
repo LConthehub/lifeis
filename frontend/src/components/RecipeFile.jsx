@@ -11,7 +11,7 @@ function boardLines(a, after) {
   if (a.days > 0) {
     lines.push(after
       ? `${plural(a.meals_added, 'meal', 'meals')} added across ${plural(a.days, 'day', 'days')}${a.meals_already > 0 ? `, ${a.meals_already} already there` : ''}. Of the meals read, ${a.linked} match a recipe and ${a.titled} are kept by name.`
-      : `${plural(a.days, 'day', 'days')} of meals (${plural(a.meals, 'meal', 'meals')}) will be added${a.meals_already > 0 ? `, ${a.meals_already} already there` : ''}. Which match a recipe is told once the recipes are in.`);
+      : `${plural(a.days, 'day', 'days')} of meals (${plural(a.meals, 'meal', 'meals')}) will be added${a.meals_already > 0 ? `, ${a.meals_already} already there` : ''}.`);
   }
   if (a.meal_names.added > 0 || a.meal_names.known > 0) lines.push(`${plural(a.meal_names.added, 'meal name', 'meal names')} ${after ? 'added' : 'will be added'}${a.meal_names.known > 0 ? `, ${a.meal_names.known} already yours` : ''}.`);
   if (a.weeks.added + a.weeks.already + a.weeks.not_added > 0) lines.push(`${plural(a.weeks.added, 'saved week', 'saved weeks')} ${after ? 'added' : 'will be added'} to Templates${a.weeks.already > 0 ? `, ${a.weeks.already} already there` : ''}${a.weeks.not_added > 0 ? `, ${a.weeks.not_added} with no meals left out` : ''}.`);
