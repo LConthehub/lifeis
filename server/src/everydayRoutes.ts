@@ -91,11 +91,12 @@ function recipeFileFrom(body: Body) {
   };
 }
 
-/** Prep steps a page sent: each with words, a rule (night_before, morning_of or hours_before), a time or a number of hours. */
-function stepsFrom(body: Body): PrepStepInput[] {
-  return read.records(body, 'steps').map((one) => ({
+/** Prep steps a page sent: each with words, a rule (night_before, morning_of or hours_before), a time or a number of hours, and `remind` (false: shown, never sent). */
+function stepsFrom(body: Body, name = 'steps'): PrepStepInput[] {
+  return read.records(body, name).map((one) => ({
     words: read.text(one, 'words'), rule: read.text(one, 'rule') as PrepStepInput['rule'],
     at: read.maybeText(one, 'at'), hours: read.maybeWhole(one, 'hours'),
+    ...(Object.hasOwn(one, 'remind') ? { remind: read.yesNo(one, 'remind') } : {}),
   }));
 }
 
@@ -112,6 +113,13 @@ function recipeFrom(body: Body) {
     notes: read.maybeText(body, 'notes'),
     tags: read.texts(body, 'tags'),
     original_text: read.maybeText(body, 'original_text'),
+    // Stars and nutrition: left out, a recipe being changed keeps what it had; null clears.
+    ...(Object.hasOwn(body, 'rating') ? { rating: read.maybeNumber(body, 'rating') } : {}),
+    ...(Object.hasOwn(body, 'nutrition') ? { nutrition: read.maybeText(body, 'nutrition') } : {}),
+    // Only used when a recipe is made: when it was first kept, its prep steps, and the aisles of its foods.
+    added_on: read.maybeText(body, 'added_on'),
+    ...(Object.hasOwn(body, 'prep') ? { prep: stepsFrom(body, 'prep') } : {}),
+    ...(Object.hasOwn(body, 'aisles') ? { aisles: read.records(body, 'aisles').map((one) => ({ name: read.text(one, 'name'), aisle: read.text(one, 'aisle') })) } : {}),
     // What it's cooked in. Left out altogether, a recipe being changed keeps what it had.
     ...(Object.hasOwn(body, 'equipment') ? {
       equipment: read.records(body, 'equipment').map((one) => ({
@@ -415,6 +423,20 @@ export function everydayRoutes(db: Db, options: Outside = {}): Route[] {
       json: await c.kitchen.addPlan({
         day: read.text(c.body, 'day'), meal: read.maybeText(c.body, 'meal') ?? 'dinner', recipe_id: read.maybeWhole(c.body, 'recipe_id'),
         title: read.maybeText(c.body, 'title'), servings: read.maybeNumber(c.body, 'servings'),
+        meal_name_id: read.maybeWhole(c.body, 'meal_name_id'), any_time: read.yesNo(c.body, 'any_time', false), leftover: read.yesNo(c.body, 'leftover', false), note: read.maybeText(c.body, 'note'),
+      }),
+    })],
+    // Change one planned meal: only what is sent changes (null clears a meal name, a note or the servings).
+    ['PUT', /^\/api\/kitchen\/plan\/(\d{1,15})$/, async (c) => ({
+      json: await c.kitchen.updatePlan(c.id, {
+        ...(Object.hasOwn(c.body, 'day') ? { day: read.text(c.body, 'day') } : {}),
+        ...(Object.hasOwn(c.body, 'meal') ? { meal: read.text(c.body, 'meal') } : {}),
+        ...(Object.hasOwn(c.body, 'meal_name_id') ? { meal_name_id: read.maybeWhole(c.body, 'meal_name_id') } : {}),
+        ...(Object.hasOwn(c.body, 'any_time') ? { any_time: read.yesNo(c.body, 'any_time') } : {}),
+        ...(Object.hasOwn(c.body, 'leftover') ? { leftover: read.yesNo(c.body, 'leftover') } : {}),
+        ...(Object.hasOwn(c.body, 'note') ? { note: read.maybeText(c.body, 'note') } : {}),
+        ...(Object.hasOwn(c.body, 'servings') ? { servings: read.maybeNumber(c.body, 'servings') } : {}),
+        ...(Object.hasOwn(c.body, 'title') ? { title: read.maybeText(c.body, 'title') } : {}),
       }),
     })],
     ['DELETE', /^\/api\/kitchen\/plan\/(\d{1,15})$/, async (c) => (await c.kitchen.deletePlan(c.id), { status: 204 })],
@@ -448,6 +470,25 @@ export function everydayRoutes(db: Db, options: Outside = {}): Route[] {
     ['PUT', /^\/api\/kitchen\/plan\/templates\/(\d{1,15})$/, async (c) => ({ json: await c.kitchen.renameTemplate(c.id, read.text(c.body, 'name')) })],
     ['DELETE', /^\/api\/kitchen\/plan\/templates\/(\d{1,15})$/, async (c) => ({ json: await c.kitchen.deleteTemplate(c.id) })],
     ['POST', /^\/api\/kitchen\/plan\/templates\/(\d{1,15})\/use$/, async (c) => ({ json: await c.kitchen.useTemplate(c.id, read.text(c.body, 'start')) })],
+    // The person's own meal names ("Meal prep") beside the four built-in meals, each with a time of day. Each answer is the whole list.
+    ['GET', /^\/api\/kitchen\/meal-names$/, async (c) => ({ json: await c.kitchen.mealNames() })],
+    ['POST', /^\/api\/kitchen\/meal-names$/, async (c) => ({ status: 201, json: await c.kitchen.addMealName({ name: read.text(c.body, 'name'), eat_time: read.text(c.body, 'eat_time') }) })],
+    ['PUT', /^\/api\/kitchen\/meal-names\/(\d{1,15})$/, async (c) => ({
+      json: await c.kitchen.updateMealName(c.id, {
+        ...(Object.hasOwn(c.body, 'name') ? { name: read.maybeText(c.body, 'name') } : {}),
+        ...(Object.hasOwn(c.body, 'eat_time') ? { eat_time: read.maybeText(c.body, 'eat_time') } : {}),
+      }),
+    })],
+    ['DELETE', /^\/api\/kitchen\/meal-names\/(\d{1,15})$/, async (c) => ({ json: await c.kitchen.deleteMealName(c.id) })],
+    // What else a MealBoard export holds (its recipes come in through the recipe file addresses): looked over first (nothing kept), then brought in as one change.
+    ['POST', /^\/api\/kitchen\/mealboard\/read$/, async (c) => ({ json: await c.kitchen.lookOverMealBoard(c.body) })],
+    ['POST', /^\/api\/kitchen\/mealboard$/, async (c) => ({ status: 201, json: await c.kitchen.bringInMealBoard(c.body) })],
+    // Names to offer while a food is typed: ?q=
+    ['GET', /^\/api\/kitchen\/suggestions$/, async (c) => {
+      const q = c.query.get('q') ?? '';
+      if (q.length > 100) throw notUnderstood('q');
+      return { json: await c.kitchen.suggestFoods(q) };
+    }],
     // Recipes for what is about to run out, and putting something scanned in the pantry.
     ['GET', /^\/api\/kitchen\/use-it-up$/, async (c) => ({ json: await c.kitchen.useItUp(queryNumber(c.query, 'days') ?? 5) })],
     ['GET', /^\/api\/kitchen\/pantry\/scan$/, async (c) => ({ json: await c.kitchen.scanForPantry(c.query.get('code') ?? '') })],

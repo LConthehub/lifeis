@@ -18,9 +18,11 @@
 import { atomic, type Db, type Queries, type Value } from './db.ts';
 import { MAX_THING_PHOTO, placePaths } from './inventory.ts';
 import type {
-  EquipmentInput, EquipmentShortage, ExportFile, GroceryItem, Ingredient, Meal, PantryInput, PantryItem, Part, PlanInput, PlannedMeal, Recipe,
+  EquipmentInput, EquipmentShortage, ExportFile, GroceryItem, Ingredient, Meal, MealName, PantryInput, PantryItem, Part, PlanInput, PlannedMeal, Recipe,
   RecipeEquipment, RecipeInput, RecipeLine, RecipeSummary,
 } from './kitchenTypes.ts';
+import { EAT_DEFAULTS, nearestMeal, tidyStep } from './prep.ts';
+import { builtInMeal, readMealBoardRest, type BoardMeal, type BoardRest } from './mealBoard.ts';
 import { minutesInStep } from './cookTimer.ts';
 import { Problem } from './problem.ts';
 import { sharing, within } from './household.ts';
@@ -29,7 +31,7 @@ import { addDays, clean, dayNumber, inOrder, labelKey, pictureType, rounded, sta
 import { cut, folderName, linesAsText, readImport, splitLines, TEXT_LIMIT, toSchemaOrg, type TextLine } from './recipeText.ts';
 import { MAX_PASTED_GROCERIES, readGroceryList, readRecipeFile, recipeKey, type RecipeFile, type Unread } from './recipeFiles.ts';
 import { barcodeKey } from './media.ts';
-import { sizeOf } from './shopping.ts';
+import { OWN_AISLE_ORDER, sizeOf } from './shopping.ts';
 import { alike, foodKey, forShopper, neverBought, plainName, readLine, sameFoodKeys } from './foodWords.ts';
 import { kind, measureText, pairOf, sameAmount, starterMeasures, withStarters, type Measure } from './foodMeasures.ts';
 import * as units from './units.ts';
@@ -38,11 +40,44 @@ export const MEALS: readonly string[] = ['breakfast', 'lunch', 'dinner', 'snack'
 export const LOCATIONS: readonly string[] = ['fridge', 'freezer', 'pantry', 'spices', 'other'];
 
 /** A meal as copied from one week to another: where it goes, and what it is. Never "cooked". */
-type MealCopy = { day: string; meal: Meal; recipe_id: number | null; title: string | null; servings: number | null };
-/** A week's meals kept under a name, by weekday (0 is the first day of the week). The recipe is kept by id and by title, so a deleted one can be named. */
-type TemplateMeal = { weekday: number; meal: Meal; recipe_id: number | null; recipe_title: string | null; title: string | null; servings: number | null };
+type MealCopy = { day: string; meal: Meal; recipe_id: number | null; title: string | null; servings: number | null;
+  meal_name_id?: number | null; any_time?: boolean; leftover?: boolean; note?: string | null; cooked_on?: string | null };
+/**
+ * A week's meals kept under a name, by weekday (0 is the first day of the week). The recipe is kept by id and by title, so a deleted one can be named.
+ * An own meal name is kept as its words (`meal_name`), so it is found again if it was deleted and made anew. A template kept before these were
+ * added has none of them: the meal is then an ordinary one.
+ */
+type TemplateMeal = { weekday: number; meal: Meal; recipe_id: number | null; recipe_title: string | null; title: string | null; servings: number | null;
+  meal_name?: string | null; any_time?: boolean; leftover?: boolean; note?: string | null };
 type StoredTemplate = { id: number; name: string; meals: TemplateMeal[] };
 export type WeekTemplate = { id: number; name: string; meals: (TemplateMeal & { missing: boolean })[]; /** Titles of recipes that are gone. */ missing: string[] };
+/** What bringing a MealBoard export's meals, saved menus, aisles and names in does, or would do (the look beforehand gives the same words). */
+export type MealBoardAnswer = {
+  /** Own meal names ("Meal prep"): made new, and already there. */
+  meal_names: { added: number; known: number };
+  /** The planned days and meals the file holds. */
+  days: number;
+  meals: number;
+  /** Of those meals: how many were put on the week, and how many were there already (the same day, meal and recipe or title). */
+  meals_added: number;
+  meals_already: number;
+  /** Of the meals in the file: matched to a recipe by name, kept as a titled meal, and (part of the titled ones) named a recipe that isn't kept. */
+  linked: number;
+  titled: number;
+  unlinked: number;
+  /** Past meals of a recipe, marked cooked so the grocery list never asks to buy for them. */
+  cooked: number;
+  /** Saved menus, made into week templates. `left_out_days`: days after the seventh. `not_added`: a menu with nothing in it, or past the 50 templates. */
+  weeks: { added: number; already: number; left_out_days: number; not_added: number };
+  /** The aisles, in the person's order. `saved` is false when an order was already kept (it stays). */
+  aisles: { count: number; saved: boolean };
+  /** Names offered while typing: made new, and left out because a food or a suggestion has it. */
+  suggestions: { added: number; known: number };
+  /** Things in the file that couldn't be read and were left out. */
+  skipped: number;
+};
+export type Suggestion = { name: string; kind: 'food' | 'suggestion' };
+const MAX_MEAL_NAMES = 50;
 export type CopyResult = { added: number; /** Meals that were already there, the same, so not added twice. */ already: number; /** Days that got meals and already had something. */ days_with_meals: number; missing: string[] };
 export type UseItUp = {
   /** What is within the window (or past), soonest first. */
@@ -199,7 +234,10 @@ export function kitchen(db: Db, owner: number, clock: Clock = () => new Date()) 
     if (!key) return null;
     const there = await q.get<{ id: number }>('SELECT id FROM ingredients WHERE owner_id = ? AND key = ?', [owner, key]);
     if (there) return there.id;
-    return (await q.run('INSERT INTO ingredients (owner_id, name, key, never_buy) VALUES (?, ?, ?, ?)', [owner, name, key, neverBought(foodKey(name)) ? 1 : 0])).lastId;
+    const made = await q.run('INSERT INTO ingredients (owner_id, name, key, never_buy) VALUES (?, ?, ?, ?)', [owner, name, key, neverBought(foodKey(name)) ? 1 : 0]);
+    // A name that was only offered while typing is a food now.
+    await q.run('DELETE FROM food_suggestions WHERE owner_id = ? AND key = ?', [owner, key]);
+    return made.lastId;
   }
 
   /** What says how amounts of an ingredient compare across kinds of unit: the person's own measures, then the starter ones. */
@@ -400,6 +438,42 @@ export function kitchen(db: Db, owner: number, clock: Clock = () => new Date()) 
     ];
   }
 
+  /** Stars and nutrition as a person sent them, checked. Left out (undefined) stays as it was; null clears. */
+  function starsAndNutrition(body: RecipeInput): { rating: number | null | undefined; nutrition: string | null | undefined } {
+    let rating: number | null | undefined = body.rating;
+    if (rating !== undefined && rating !== null) {
+      if (typeof rating !== 'number' || !Number.isFinite(rating) || rating < 0 || rating > 5 || rating * 2 !== Math.round(rating * 2)) {
+        throw new Problem(400, 'Stars are from half a star to 5, in half steps');
+      }
+      if (rating === 0) rating = null;
+    }
+    const nutrition = body.nutrition === undefined ? undefined : clean(body.nutrition, 5000);
+    return { rating, nutrition };
+  }
+
+  /** When a recipe was first kept, from a day or a stamp the person brought with it; null when it says none that is real. */
+  function keptAt(given: string | null | undefined): string | null {
+    const text = (given ?? '').trim();
+    const found = /^(\d{4}-\d{2}-\d{2})(?:[T ](\d{2}:\d{2}:\d{2}))?/.exec(text);
+    if (!found) return null;
+    try { dayNumber(found[1]!); } catch { return null; }
+    return `${found[1]}T${found[2] ?? '12:00:00'}+00:00`;
+  }
+
+  /** The foods a recipe's lines found, given the aisle a recipe file said, where a food has none yet. */
+  async function aislesFrom(q: Queries, recipeId: number, list: { name: string; aisle: string }[]) {
+    if (list.length === 0) return;
+    const there = new Set((await q.all<{ ingredient_id: number }>(
+      "SELECT DISTINCT ingredient_id FROM recipe_lines WHERE recipe_id = ? AND part = 'ingredients' AND ingredient_id IS NOT NULL", [recipeId])).map((row) => row.ingredient_id));
+    for (const one of list) {
+      const aisle = clean(one.aisle, 60);
+      if (!aisle || !clean(one.name)) continue;
+      const food = await findFood(q, named(one.name));
+      if (food === null || !there.has(food)) continue;
+      await q.run("UPDATE ingredients SET aisle = ? WHERE id = ? AND (aisle IS NULL OR TRIM(aisle) = '')", [aisle, food]);
+    }
+  }
+
   /** A recipe's tags, given as words: each is found by name, or made. Left out, they stay as they are. */
   async function tagsFrom(q: Queries, id: number, names: string[] | undefined) {
     if (names === undefined) return;
@@ -407,13 +481,22 @@ export function kitchen(db: Db, owner: number, clock: Clock = () => new Date()) 
   }
 
   async function createIn(q: Queries, body: RecipeInput): Promise<number> {
+    const values = recipeValues(body);
+    const extra = starsAndNutrition(body);
+    const prepSteps = (body.prep ?? []).map(tidyStep); // checked before anything is saved
+    if (prepSteps.length > 20) throw new Problem(400, 'Keep it to 20 prep steps');
     const made = await q.run(
       `INSERT INTO recipes (title, description, servings, prep_minutes, cook_minutes, source_url, original_text, notes, tags,
-       owner_id, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-      [...recipeValues(body), owner, now(), now()]);
+       owner_id, created_at, updated_at, rating, nutrition) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+      [...values, owner, keptAt(body.added_on) ?? now(), now(), extra.rating ?? null, extra.nutrition ?? null]);
     await saveLines(q, made.lastId, splitLines(body.ingredients_text, 'ingredients'), splitLines(body.steps_text, 'steps'));
     await saveEquipment(q, made.lastId, body.equipment ?? []);
     await tagsFrom(q, made.lastId, body.tags);
+    for (const [i, s] of prepSteps.entries()) {
+      await q.run('INSERT INTO prep_steps (owner_id, recipe_id, words, rule, at_time, hours, remind, sort_order) VALUES (?, ?, ?, ?, ?, ?, ?, ?)',
+        [owner, made.lastId, s.words, s.rule, s.at ?? null, s.hours ?? null, s.remind === false ? 0 : 1, i]);
+    }
+    await aislesFrom(q, made.lastId, body.aisles ?? []);
     return made.lastId;
   }
 
@@ -488,12 +571,63 @@ export function kitchen(db: Db, owner: number, clock: Clock = () => new Date()) 
 
   // ==================== THE WEEK'S MEALS ====================
 
-  function planRows(q: Queries, start: string, end: string): Promise<PlannedMeal[]> {
-    return q.all<PlannedMeal>(
-      `SELECT m.*, r.title AS recipe_title, r.servings AS recipe_servings FROM meal_plan m LEFT JOIN recipes r ON r.id = m.recipe_id
+  /** The time of day a planned meal sorts by when it has no name of its own: the built-in meal's usual time. */
+  const USUAL_TIME_SQL = `CASE m.meal WHEN 'breakfast' THEN '${EAT_DEFAULTS.breakfast}' WHEN 'lunch' THEN '${EAT_DEFAULTS.lunch}' WHEN 'snack' THEN '${EAT_DEFAULTS.snack}' ELSE '${EAT_DEFAULTS.dinner}' END`;
+
+  /** The week's meals from one day to another: by day, then by time of day (a meal name's own time, else the built-in meal's), "any time" last. */
+  async function planRows(q: Queries, start: string, end: string): Promise<PlannedMeal[]> {
+    const rows = await q.all<Omit<PlannedMeal, 'any_time' | 'leftover'> & { any_time: number; leftover: number }>(
+      `SELECT m.*, r.title AS recipe_title, r.servings AS recipe_servings, n.name AS meal_name FROM meal_plan m
+       LEFT JOIN recipes r ON r.id = m.recipe_id LEFT JOIN meal_names n ON n.id = m.meal_name_id
        WHERE ${mine('m.owner_id')} AND m.day >= ? AND m.day <= ?
-       ORDER BY m.day, CASE m.meal WHEN 'breakfast' THEN 0 WHEN 'lunch' THEN 1 WHEN 'dinner' THEN 2 ELSE 3 END, m.id`,
+       ORDER BY m.day, m.any_time, COALESCE(n.eat_time, ${USUAL_TIME_SQL}), m.id`,
       [start, end]);
+    return rows.map((row) => ({ ...row, any_time: Boolean(row.any_time), leftover: Boolean(row.leftover), meal_name: row.meal_name ?? null }));
+  }
+
+  // ---------- meal names ----------
+
+  /** The four built-in meals with their usual times, then the person's own names in the order they keep them. */
+  async function mealNamesOf(q: Queries): Promise<MealName[]> {
+    const built: MealName[] = MEALS.map((meal, i) => ({ id: null, name: meal.charAt(0).toUpperCase() + meal.slice(1), builtin: true, meal: meal as Meal, eat_time: EAT_DEFAULTS[meal as Meal], sort_order: i }));
+    const own = await q.all<{ id: number; name: string; eat_time: string | null }>(
+      `SELECT id, name, eat_time FROM meal_names WHERE ${mine()} ORDER BY owner_id = ? DESC, sort_order, id`, [owner]);
+    return [...built, ...own.map((row, i) => ({ id: row.id, name: row.name, builtin: false, meal: nearestMeal(row.eat_time), eat_time: row.eat_time ?? EAT_DEFAULTS.dinner, sort_order: built.length + i }))];
+  }
+
+  const timeChecked = (given: string | null | undefined): string => {
+    const time = (given ?? '').trim();
+    if (!/^([01]\d|2[0-3]):[0-5]\d$/.test(time)) throw new Problem(400, 'Pick a time of day, like 14:00');
+    return time;
+  };
+
+  /** A meal name as typed, checked: a name of its own that is not one of the four built-in meals. */
+  function mealNameChecked(given: string | null | undefined): { name: string; key: string } {
+    const name = clean(given, 40);
+    if (!name) throw new Problem(400, 'Give the meal a name');
+    if (builtInMeal(name)) throw new Problem(409, 'That is already one of your meals');
+    return { name, key: labelKey(name) };
+  }
+
+  /** Where a meal sits: one of the four built-in meals, one of the person's own names (and the built-in meal nearest its time), or no time at all. */
+  async function whereOf(q: Queries, given: { meal?: string | null; meal_name_id?: number | null; any_time?: boolean | null }): Promise<{ meal: Meal; meal_name_id: number | null; any_time: boolean }> {
+    if (given.any_time) return { meal: 'dinner', meal_name_id: null, any_time: true };
+    if (given.meal_name_id != null) {
+      const row = await q.get<{ id: number; eat_time: string | null }>(`SELECT id, eat_time FROM meal_names WHERE id = ? AND ${mine()}`, [given.meal_name_id]);
+      if (!row) throw new Problem(404, "That meal name isn't here anymore. It may have been deleted.");
+      return { meal: nearestMeal(row.eat_time), meal_name_id: row.id, any_time: false };
+    }
+    const meal = given.meal ?? 'dinner';
+    if (!MEALS.includes(meal)) throw new Problem(400, 'Pick one: breakfast, lunch, dinner or a snack.');
+    return { meal: meal as Meal, meal_name_id: null, any_time: false };
+  }
+
+  async function insertMeal(q: Queries, item: MealCopy) {
+    await q.run(
+      `INSERT INTO meal_plan (owner_id, day, meal, recipe_id, title, servings, cooked_on, meal_name_id, any_time, leftover, note, created_at)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+      [owner, item.day, item.meal, item.recipe_id, item.recipe_id === null ? clean(item.title, 200) : null, item.servings, item.cooked_on ?? null,
+        item.any_time ? null : item.meal_name_id ?? null, item.any_time ? 1 : 0, item.leftover ? 1 : 0, clean(item.note, 500), now()]);
   }
 
   const factorOf = (meal: { servings: number | null; recipe_servings: number | null }) =>
@@ -689,8 +823,9 @@ export function kitchen(db: Db, owner: number, clock: Clock = () => new Date()) 
 
   // ---------- week copies and templates ----------
 
-  const mealKey = (m: { day: string; meal: string; recipe_id: number | null; title: string | null }) =>
-    `${m.day}|${m.meal}|${m.recipe_id ?? `t:${(m.title ?? '').trim().toLowerCase()}`}`;
+  /** What makes two meals the same: the day, where it sits (a built-in meal, one of the person's own names, or any time), and the recipe or the words. */
+  const mealKey = (m: { day: string; meal: string; meal_name_id?: number | null; any_time?: boolean | number | null; recipe_id: number | null; title: string | null }) =>
+    `${m.day}|${m.any_time ? 'any' : m.meal_name_id != null ? `n${m.meal_name_id}` : m.meal}|${m.recipe_id ?? `t:${(m.title ?? '').trim().toLowerCase()}`}`;
 
   /** Add meals beside what's there. A meal already there the same (day, meal, recipe or title) isn't added twice. */
   async function putMeals(tx: Queries, items: MealCopy[], missing: string[]): Promise<CopyResult> {
@@ -703,8 +838,7 @@ export function kitchen(db: Db, owner: number, clock: Clock = () => new Date()) 
     let already = 0;
     for (const item of items) {
       if (keys.has(mealKey(item))) { already += 1; continue; }
-      await tx.run('INSERT INTO meal_plan (owner_id, day, meal, recipe_id, title, servings, created_at) VALUES (?, ?, ?, ?, ?, ?, ?)',
-        [owner, item.day, item.meal, item.recipe_id, item.recipe_id === null ? clean(item.title, 200) : null, item.servings, now()]);
+      await insertMeal(tx, item);
       keys.add(mealKey(item));
       added += 1;
     }
@@ -800,7 +934,7 @@ export function kitchen(db: Db, owner: number, clock: Clock = () => new Date()) 
   async function cookTarget(q: Queries, input: CookInput) {
     if (input.servings != null && !(input.servings > 0 && input.servings <= 1000)) throw new Problem(400, 'Servings is a number above 0');
     if (input.meal_id != null) {
-      const meal = await q.get<PlannedMeal>(
+      const meal = await q.get<Omit<PlannedMeal, 'any_time' | 'leftover' | 'meal_name'>>(
         `SELECT m.*, r.title AS recipe_title, r.servings AS recipe_servings FROM meal_plan m LEFT JOIN recipes r ON r.id = m.recipe_id
          WHERE m.id = ? AND ${mine('m.owner_id')}`, [input.meal_id]);
       if (!meal) throw new Problem(404, "That meal isn't here anymore. It may have been deleted.");
@@ -937,6 +1071,131 @@ export function kitchen(db: Db, owner: number, clock: Clock = () => new Date()) 
   }
 
   /** Whether a line's food goes by this name. */
+  // ==================== A MEALBOARD EXPORT: THE MEALS, MENUS, AISLES AND NAMES ====================
+
+  /**
+   * Put the rest of a MealBoard export in: its own meal names, the planned meals (a recipe by name, else a titled meal), its saved
+   * menus as week templates, its aisles as the person's aisle order, and the names it offered while typing. Nothing is added a second
+   * time. The same steps run for the look beforehand, in a change that is undone, so what it says is what bringing it in does.
+   */
+  async function boardRun(q: Queries, rest: BoardRest): Promise<MealBoardAnswer> {
+    const answer: MealBoardAnswer = {
+      meal_names: { added: 0, known: 0 }, days: rest.days.length, meals: 0, meals_added: 0, meals_already: 0, linked: 0, titled: 0, unlinked: 0, cooked: 0,
+      weeks: { added: 0, already: 0, left_out_days: 0, not_added: 0 }, aisles: { count: rest.aisles.length, saved: false }, suggestions: { added: 0, known: 0 }, skipped: rest.skipped,
+    };
+    // Own meal names. A type that isn't one of the four built-in meals becomes one, with its time (12:00 when the file gave none).
+    const own = new Map((await q.all<{ id: number; name: string; key: string; eat_time: string | null }>('SELECT id, name, key, eat_time FROM meal_names WHERE owner_id = ?', [owner])).map((row) => [row.key, row]));
+    let order = ((await q.get<{ n: number | null }>('SELECT MAX(sort_order) AS n FROM meal_names WHERE owner_id = ?', [owner]))?.n ?? 3);
+    const ownName = async (type: string) => {
+      const key = labelKey(type);
+      const found = own.get(key);
+      if (found) return found;
+      if (own.size >= MAX_MEAL_NAMES) throw new Problem(400, `You can keep up to ${MAX_MEAL_NAMES} meal names of your own. Remove some, then bring this in again.`);
+      const name = clean(type, 40)!;
+      const time = rest.mealTypes.find((t) => labelKey(t.name) === key)?.time ?? '12:00';
+      order += 1;
+      const made = await q.run('INSERT INTO meal_names (owner_id, name, key, eat_time, sort_order, created_at) VALUES (?, ?, ?, ?, ?, ?)', [owner, name, key, time, order, now()]);
+      const row = { id: made.lastId, name, key, eat_time: time };
+      own.set(key, row);
+      answer.meal_names.added += 1;
+      return row;
+    };
+    answer.meal_names.known = own.size === 0 ? 0 : rest.mealTypes.filter((t) => !builtInMeal(t.name) && own.has(labelKey(t.name))).length;
+    for (const type of rest.mealTypes) if (!builtInMeal(type.name)) await ownName(type.name);
+
+    type Where = { meal: Meal; meal_name_id: number | null; any_time: boolean; meal_name: string | null };
+    const whereOfType = async (type: string | null): Promise<Where> => {
+      if (!type) return { meal: 'dinner', meal_name_id: null, any_time: true, meal_name: null };
+      const built = builtInMeal(type);
+      if (built) return { meal: built, meal_name_id: null, any_time: false, meal_name: null };
+      const row = await ownName(type);
+      return { meal: nearestMeal(row.eat_time), meal_name_id: row.id, any_time: false, meal_name: row.name };
+    };
+    // Recipes by name, the way a download's meals find theirs: the person's own, the oldest first.
+    const recipes = new Map<string, { id: number; title: string }>();
+    for (const r of await q.all<{ id: number; title: string }>(`SELECT id, title FROM recipes WHERE ${mine()} ORDER BY owner_id = ? ASC, id DESC`, [owner])) recipes.set(labelKey(r.title), r);
+    const read = (meal: BoardMeal) => {
+      const match = meal.recipe ? recipes.get(labelKey(meal.name)) : undefined;
+      if (match) answer.linked += 1; else { answer.titled += 1; if (meal.recipe) answer.unlinked += 1; }
+      return match;
+    };
+
+    // The planned meals.
+    if (rest.days.length > 0) {
+      const days = rest.days.map((d) => d.day).sort();
+      const keys = new Set((await planRows(q, days[0]!, days[days.length - 1]!)).map(mealKey));
+      const before = today();
+      for (const { day, meals } of rest.days) {
+        for (const meal of meals) {
+          answer.meals += 1;
+          const where = await whereOfType(meal.mealType);
+          const match = read(meal);
+          // A past meal of a recipe is marked cooked on its day, so the grocery list never asks to buy for a week gone by.
+          const item: MealCopy = { day, meal: where.meal, meal_name_id: where.meal_name_id, any_time: where.any_time, leftover: meal.leftover, note: meal.note,
+            recipe_id: match?.id ?? null, title: match ? null : meal.name, servings: meal.servings, cooked_on: match && day < before ? day : null };
+          if (keys.has(mealKey(item))) { answer.meals_already += 1; continue; }
+          keys.add(mealKey(item));
+          await insertMeal(q, item);
+          answer.meals_added += 1;
+          if (item.cooked_on) answer.cooked += 1;
+        }
+      }
+    }
+
+    // The saved menus, as week templates under the menu's name.
+    if (rest.menus.length > 0) {
+      const list = await readTemplates(q);
+      let changed = false;
+      for (const menu of rest.menus) {
+        answer.weeks.left_out_days += menu.left_out_days;
+        if (list.some((t) => t.name.toLowerCase() === menu.name.toLowerCase())) { answer.weeks.already += 1; continue; }
+        const meals: TemplateMeal[] = [];
+        for (const day of menu.days) {
+          for (const meal of day.meals) {
+            const where = await whereOfType(meal.mealType);
+            const match = read(meal);
+            meals.push({ weekday: day.weekday, meal: where.meal, recipe_id: match?.id ?? null, recipe_title: match?.title ?? null, title: match ? null : meal.name, servings: meal.servings,
+              meal_name: where.meal_name, any_time: where.any_time, leftover: meal.leftover, note: meal.note });
+          }
+        }
+        if (meals.length === 0 || list.length >= MAX_TEMPLATES) { answer.weeks.not_added += 1; continue; }
+        list.push({ id: Math.max(0, ...list.map((t) => t.id)) + 1, name: menu.name, meals });
+        answer.weeks.added += 1;
+        changed = true;
+      }
+      if (changed) await writeTemplates(q, list);
+    }
+
+    // The aisles, as the person's own order, unless one is kept already.
+    if (rest.aisles.length > 0) {
+      const had = await q.get<{ value: string | null }>('SELECT value FROM user_settings WHERE user_id = ? AND key = ?', [owner, OWN_AISLE_ORDER]);
+      let kept = false;
+      try { const list: unknown = JSON.parse(had?.value ?? 'null'); kept = Array.isArray(list) && list.length > 0; } catch { kept = false; }
+      if (!kept) {
+        await q.run('INSERT INTO user_settings (user_id, key, value) VALUES (?, ?, ?) ON CONFLICT(user_id, key) DO UPDATE SET value = excluded.value', [owner, OWN_AISLE_ORDER, JSON.stringify(rest.aisles.slice(0, 100))]);
+        answer.aisles.saved = true;
+      }
+    }
+
+    // Names offered while typing: left out when a food, another name for a food, or a suggestion has it already.
+    if (rest.names.length > 0) {
+      const taken = new Set([
+        ...(await q.all<{ key: string }>(`SELECT key FROM ingredients WHERE ${mine()}`)).map((row) => row.key),
+        ...(await q.all<{ key: string }>(`SELECT key FROM ingredient_names WHERE ${mine()} AND same = 1`)).map((row) => row.key),
+        ...(await q.all<{ key: string }>('SELECT key FROM food_suggestions WHERE owner_id = ?', [owner])).map((row) => row.key),
+      ]);
+      for (const name of rest.names) {
+        const key = units.nameKey(name);
+        if (!key) { answer.skipped += 1; continue; }
+        if (taken.has(key)) { answer.suggestions.known += 1; continue; }
+        taken.add(key);
+        await q.run('INSERT INTO food_suggestions (owner_id, name, key, created_at) VALUES (?, ?, ?, ?)', [owner, cut(name, 120), key, now()]);
+        answer.suggestions.added += 1;
+      }
+    }
+    return answer;
+  }
+
   const goesBy = (key: string) => (food: Named) => [units.nameKey(food.said), units.nameKey(food.name), foodKey(food.name)].includes(key);
 
   const part = {
@@ -1095,7 +1354,7 @@ export function kitchen(db: Db, owner: number, clock: Clock = () => new Date()) 
     // ---------- recipes ----------
 
     async listRecipes(find: { q?: string | null; tag?: number | string | null } = {}): Promise<RecipeSummary[]> {
-      let sql = `SELECT id, title, description, servings, prep_minutes, cook_minutes, updated_at, (SELECT p.added_at FROM recipe_photos p WHERE p.recipe_id = recipes.id) AS photo_added_at FROM recipes WHERE ${mine()}`;
+      let sql = `SELECT id, title, description, servings, prep_minutes, cook_minutes, updated_at, rating, nutrition, (SELECT p.added_at FROM recipe_photos p WHERE p.recipe_id = recipes.id) AS photo_added_at FROM recipes WHERE ${mine()}`;
       const args: Value[] = [];
       if (find.q) {
         sql += " AND (title LIKE ? OR id IN (SELECT recipe_id FROM recipe_lines WHERE part = 'ingredients' AND text LIKE ?))";
@@ -1127,10 +1386,12 @@ export function kitchen(db: Db, owner: number, clock: Clock = () => new Date()) 
       return atomic(db, async (tx) => {
         const before = await readRecipe(tx, id);
         const values = recipeValues(body);
+        const extra = starsAndNutrition(body);
         if (values[6] === null) values[6] = before.original_text; // editing never throws away the original
         await tx.run(
           `UPDATE recipes SET title = ?, description = ?, servings = ?, prep_minutes = ?, cook_minutes = ?, source_url = ?,
-           original_text = ?, notes = ?, tags = ?, updated_at = ? WHERE id = ?`, [...values, now(), id]);
+           original_text = ?, notes = ?, tags = ?, updated_at = ?, rating = ?, nutrition = ? WHERE id = ?`,
+          [...values, now(), extra.rating !== undefined ? extra.rating : before.rating, extra.nutrition !== undefined ? extra.nutrition : before.nutrition, id]);
         await saveLines(tx, id, splitLines(body.ingredients_text, 'ingredients'), splitLines(body.steps_text, 'steps'));
         if (body.equipment !== undefined) await saveEquipment(tx, id, body.equipment);
         await tagsFrom(tx, id, body.tags);
@@ -1415,17 +1676,96 @@ export function kitchen(db: Db, owner: number, clock: Clock = () => new Date()) 
     },
 
     async addPlan(body: PlanInput): Promise<PlannedMeal> {
-      const meal = body.meal ?? 'dinner';
-      if (!MEALS.includes(meal)) throw new Problem(400, 'Pick one: breakfast, lunch, dinner or a snack.');
+      if (body.meal != null && !MEALS.includes(body.meal)) throw new Problem(400, 'Pick one: breakfast, lunch, dinner or a snack.');
       if (body.servings != null && !(body.servings > 0 && body.servings <= 1000)) throw new Problem(400, 'Servings is a number above 0');
       dayNumber(body.day);
       return atomic(db, async (tx) => {
+        const where = await whereOf(tx, body);
         if (body.recipe_id != null) await readRecipe(tx, body.recipe_id);
         else if (!clean(body.title)) throw new Problem(400, 'Choose a recipe, or say what the meal is');
         const made = await tx.run(
-          'INSERT INTO meal_plan (owner_id, day, meal, recipe_id, title, servings, created_at) VALUES (?, ?, ?, ?, ?, ?, ?)',
-          [owner, body.day, meal as Meal, body.recipe_id ?? null, clean(body.title, 200), body.servings ?? null, now()]);
+          `INSERT INTO meal_plan (owner_id, day, meal, recipe_id, title, servings, meal_name_id, any_time, leftover, note, created_at)
+           VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+          [owner, body.day, where.meal, body.recipe_id ?? null, clean(body.title, 200), body.servings ?? null, where.meal_name_id, where.any_time ? 1 : 0, body.leftover ? 1 : 0, clean(body.note, 500), now()]);
         return (await planRows(tx, body.day, body.day)).find((row) => row.id === made.lastId)!;
+      });
+    },
+
+    /**
+     * Change one planned meal: the day, which meal it is (a built-in meal, one of your own names, or any time), whether it is leftovers, its
+     * note, its servings, and for a meal with no recipe, what it says. Only what is given changes; null clears a name, a note or servings.
+     */
+    async updatePlan(id: number, body: { day?: string; meal?: string; meal_name_id?: number | null; any_time?: boolean; leftover?: boolean; note?: string | null; servings?: number | null; title?: string | null }): Promise<PlannedMeal> {
+      if (body.servings != null && !(body.servings > 0 && body.servings <= 1000)) throw new Problem(400, 'Servings is a number above 0');
+      if (body.day !== undefined) dayNumber(body.day);
+      return atomic(db, async (tx) => {
+        const row = await tx.get<{ day: string; meal: Meal; recipe_id: number | null; title: string | null; meal_name_id: number | null; any_time: number }>(
+          `SELECT day, meal, recipe_id, title, meal_name_id, any_time FROM meal_plan WHERE id = ? AND ${mine()}`, [id]);
+        if (!row) throw new Problem(404, "That meal isn't here anymore. It may have been deleted.");
+        let where = { meal: row.meal, meal_name_id: row.meal_name_id, any_time: row.any_time === 1 };
+        if (body.meal !== undefined || body.meal_name_id !== undefined || body.any_time !== undefined) {
+          const anyTime = body.any_time !== undefined ? body.any_time : body.meal !== undefined || body.meal_name_id != null ? false : row.any_time === 1;
+          const nameId = anyTime ? null : body.meal_name_id !== undefined ? body.meal_name_id : body.meal !== undefined ? null : row.meal_name_id;
+          where = await whereOf(tx, { meal: body.meal ?? row.meal, meal_name_id: nameId, any_time: anyTime });
+        }
+        let title = row.title;
+        if (body.title !== undefined && row.recipe_id === null) {
+          title = clean(body.title, 200);
+          if (!title) throw new Problem(400, 'Say what the meal is');
+        }
+        const sets: [string, Value][] = [['day', body.day ?? row.day], ['meal', where.meal], ['meal_name_id', where.meal_name_id], ['any_time', where.any_time ? 1 : 0], ['title', title]];
+        if (body.leftover !== undefined) sets.push(['leftover', body.leftover ? 1 : 0]);
+        if (body.note !== undefined) sets.push(['note', clean(body.note, 500)]);
+        if (body.servings !== undefined) sets.push(['servings', body.servings]);
+        await tx.run(`UPDATE meal_plan SET ${sets.map(([column]) => `${column} = ?`).join(', ')} WHERE id = ?`, [...sets.map(([, value]) => value), id]);
+        const day = body.day ?? row.day;
+        return (await planRows(tx, day, day)).find((one) => one.id === id)!;
+      });
+    },
+
+    // ---------- meal names ----------
+
+    /** The four built-in meals with their usual times, then your own meal names. Each has a time of day. */
+    mealNames(): Promise<MealName[]> {
+      return mealNamesOf(db);
+    },
+
+    /** A meal name of your own ("Meal prep"), with a time of day. Gives all the meal names back. */
+    async addMealName(body: { name: string; eat_time: string }): Promise<MealName[]> {
+      const tidy = mealNameChecked(body.name);
+      const eat_time = timeChecked(body.eat_time);
+      return atomic(db, async (tx) => {
+        const mineNow = await tx.all<{ key: string }>('SELECT key FROM meal_names WHERE owner_id = ?', [owner]);
+        if (mineNow.some((row) => row.key === tidy.key)) throw new Problem(409, 'You already have a meal by that name');
+        if (mineNow.length >= MAX_MEAL_NAMES) throw new Problem(400, `You can keep up to ${MAX_MEAL_NAMES} meal names of your own`);
+        const last = await tx.get<{ n: number | null }>('SELECT MAX(sort_order) AS n FROM meal_names WHERE owner_id = ?', [owner]);
+        await tx.run('INSERT INTO meal_names (owner_id, name, key, eat_time, sort_order, created_at) VALUES (?, ?, ?, ?, ?, ?)', [owner, tidy.name, tidy.key, eat_time, (last?.n ?? 3) + 1, now()]);
+        return mealNamesOf(tx);
+      });
+    },
+
+    /** Change a meal name's words or its time. Meals planned under it follow its time. Gives all the meal names back. */
+    async updateMealName(id: number, body: { name?: string | null; eat_time?: string | null }): Promise<MealName[]> {
+      return atomic(db, async (tx) => {
+        const row = await tx.get<{ name: string; key: string; eat_time: string | null }>('SELECT name, key, eat_time FROM meal_names WHERE id = ? AND owner_id = ?', [id, owner]);
+        if (!row) throw new Problem(404, "That meal name isn't here anymore. It may have been deleted.");
+        const tidy = body.name != null ? mealNameChecked(body.name) : { name: row.name, key: row.key };
+        const eat_time = body.eat_time != null ? timeChecked(body.eat_time) : row.eat_time;
+        if (await tx.get('SELECT id FROM meal_names WHERE owner_id = ? AND key = ? AND id != ?', [owner, tidy.key, id])) throw new Problem(409, 'You already have a meal by that name');
+        await tx.run('UPDATE meal_names SET name = ?, key = ?, eat_time = ? WHERE id = ?', [tidy.name, tidy.key, eat_time, id]);
+        await tx.run('UPDATE meal_plan SET meal = ? WHERE meal_name_id = ?', [nearestMeal(eat_time), id]);
+        return mealNamesOf(tx);
+      });
+    },
+
+    /** Take a meal name away. Meals planned under it stay, as the built-in meal they sat under. Gives all the meal names back. */
+    async deleteMealName(id: number): Promise<MealName[]> {
+      return atomic(db, async (tx) => {
+        if (await tx.get('SELECT id FROM meal_names WHERE id = ? AND owner_id = ?', [id, owner])) {
+          await tx.run('UPDATE meal_plan SET meal_name_id = NULL WHERE meal_name_id = ?', [id]);
+          await tx.run('DELETE FROM meal_names WHERE id = ?', [id]);
+        }
+        return mealNamesOf(tx);
       });
     },
 
@@ -1472,9 +1812,50 @@ export function kitchen(db: Db, owner: number, clock: Clock = () => new Date()) 
       return atomic(db, async (tx) => {
         const items: MealCopy[] = (await planRows(tx, first, last))
           .filter((m) => m.recipe_id !== null || m.title)
-          .map((m) => ({ day: addDays(m.day, offset), meal: m.meal, recipe_id: m.recipe_id, title: m.title, servings: m.servings }));
+          .map((m) => ({ day: addDays(m.day, offset), meal: m.meal, recipe_id: m.recipe_id, title: m.title, servings: m.servings,
+            meal_name_id: m.meal_name_id, any_time: m.any_time, leftover: m.leftover, note: m.note }));
         return putMeals(tx, items, []);
       });
+    },
+
+    // ---------- bringing in what else a MealBoard export holds ----------
+
+    /** What bringing it in would do, in the same words as doing it. Nothing is kept. `raw` is `{ mealtypes, aisles, mealplans, menus, names }` as MealBoard wrote them. */
+    async lookOverMealBoard(raw: unknown): Promise<MealBoardAnswer> {
+      const rest = readMealBoardRest(raw);
+      const tx = await db.begin();
+      try {
+        return await boardRun(tx, rest);
+      } finally {
+        await tx.rollback();
+      }
+    },
+
+    /** Bring in the meal names, planned meals, menus, aisles and names. One change, and bringing the same export in again adds nothing. */
+    async bringInMealBoard(raw: unknown): Promise<MealBoardAnswer> {
+      const rest = readMealBoardRest(raw);
+      return atomic(db, (tx) => boardRun(tx, rest));
+    },
+
+    /** Names to offer while typing a food: your foods first, then names brought in from another app. Names that start with it come before names that only contain it. At most 12. */
+    async suggestFoods(q: string): Promise<Suggestion[]> {
+      const typed = (q ?? '').trim().toLowerCase().slice(0, 100);
+      if (!typed) return [];
+      const out: Suggestion[] = [];
+      const seen = new Set<string>();
+      const sources: [Suggestion['kind'], string, Value[]][] = [
+        ['food', `SELECT name, key FROM ingredients WHERE ${mine()} AND instr(lower(name), ?) > 0 ORDER BY instr(lower(name), ?) = 1 DESC, name COLLATE NOCASE LIMIT 12`, [typed, typed]],
+        ['suggestion', 'SELECT name, key FROM food_suggestions WHERE owner_id = ? AND instr(lower(name), ?) > 0 ORDER BY instr(lower(name), ?) = 1 DESC, name COLLATE NOCASE LIMIT 12', [owner, typed, typed]],
+      ];
+      for (const [kind, sql, args] of sources) {
+        for (const row of await db.all<{ name: string; key: string }>(sql, args)) {
+          if (out.length >= 12) return out;
+          if (seen.has(row.key)) continue;
+          seen.add(row.key);
+          out.push({ name: row.name, kind });
+        }
+      }
+      return out;
     },
 
     // ---------- week templates (kept with the person's settings, no table) ----------
@@ -1495,6 +1876,7 @@ export function kitchen(db: Db, owner: number, clock: Clock = () => new Date()) 
         const meals: TemplateMeal[] = (await planRows(tx, first, last)).filter((m) => m.recipe_id !== null || m.title).map((m) => ({
           weekday: dayNumber(m.day) - dayNumber(first), meal: m.meal, recipe_id: m.recipe_id,
           recipe_title: m.recipe_id !== null ? m.recipe_title : null, title: m.recipe_id === null ? m.title : null, servings: m.servings,
+          meal_name: m.meal_name, any_time: m.any_time, leftover: m.leftover, note: m.note,
         }));
         if (meals.length === 0) throw new Problem(400, 'That week has nothing planned, so there is nothing to keep');
         await writeTemplates(tx, [...list, { id: Math.max(0, ...list.map((t) => t.id)) + 1, name: tidy, meals }]);
@@ -1530,8 +1912,12 @@ export function kitchen(db: Db, owner: number, clock: Clock = () => new Date()) 
         const one = (await readTemplates(tx)).find((t) => t.id === id);
         if (!one) throw new Problem(404, "That template isn't here anymore. It may have been deleted.");
         const described = await describeTemplate(tx, one);
+        // An own meal name is found again by its words; one that is gone leaves the meal under the built-in meal it was kept with.
+        const names = await tx.all<{ id: number; key: string }>(`SELECT id, key FROM meal_names WHERE ${mine()} ORDER BY owner_id = ? DESC, id`, [owner]);
         const items: MealCopy[] = described.meals.filter((m) => !m.missing).map((m) => ({
           day: addDays(start, m.weekday), meal: m.meal, recipe_id: m.recipe_id, title: m.title, servings: m.servings,
+          meal_name_id: !m.any_time && m.meal_name ? names.find((n) => n.key === labelKey(m.meal_name!))?.id ?? null : null,
+          any_time: Boolean(m.any_time), leftover: Boolean(m.leftover), note: m.note ?? null,
         }));
         return putMeals(tx, items, described.missing);
       });

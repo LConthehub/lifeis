@@ -2536,6 +2536,42 @@ export const MIGRATIONS: Migration[] = [
       `ALTER TABLE pantry ADD COLUMN about INTEGER NOT NULL DEFAULT 0`,
     ],
   },
+  {
+    number: 102,
+    name: 'recipe stars and nutrition, a person\'s own meal names, any-time and leftover meals, prep steps without a reminder, and names offered while typing',
+    statements: [
+      // Nothing kept is changed, filled in or removed. rating is 0.5 to 5 in half steps; null is no rating.
+      `ALTER TABLE recipes ADD COLUMN rating REAL`,
+      `ALTER TABLE recipes ADD COLUMN nutrition TEXT`,
+      // A person's own meal names ("Meal prep"), kept beside the four built-in meals, each with a time of day ("HH:MM").
+      `CREATE TABLE meal_names (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        owner_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+        name TEXT NOT NULL,
+        key TEXT NOT NULL,
+        eat_time TEXT,
+        sort_order INTEGER NOT NULL DEFAULT 0,
+        created_at TEXT NOT NULL,
+        UNIQUE (owner_id, key)
+      )`,
+      // The old meal column keeps one of the four built-in meals (the one nearest an own name's time; dinner for "any time"), so older code keeps working.
+      `ALTER TABLE meal_plan ADD COLUMN meal_name_id INTEGER REFERENCES meal_names(id) ON DELETE SET NULL`,
+      `ALTER TABLE meal_plan ADD COLUMN any_time INTEGER NOT NULL DEFAULT 0`,
+      `ALTER TABLE meal_plan ADD COLUMN leftover INTEGER NOT NULL DEFAULT 0`,
+      `ALTER TABLE meal_plan ADD COLUMN note TEXT`,
+      // remind = 0: the step shows on the recipe and the week, and no reminder is sent for it.
+      `ALTER TABLE prep_steps ADD COLUMN remind INTEGER NOT NULL DEFAULT 1`,
+      // Names offered only while typing. They are not foods: nothing uses them until the person picks one.
+      `CREATE TABLE food_suggestions (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        owner_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+        name TEXT NOT NULL,
+        key TEXT NOT NULL,
+        created_at TEXT NOT NULL,
+        UNIQUE (owner_id, key)
+      )`,
+    ],
+  },
 ];
 
 export const LATEST =MIGRATIONS[MIGRATIONS.length - 1]!.number;

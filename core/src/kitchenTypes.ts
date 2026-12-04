@@ -3,6 +3,7 @@
  * prep_minutes), so a page can't tell whether the answer came from the server or from the app itself.
  */
 
+import type { PrepStepInput } from './prep.ts';
 import type { TagRef } from './tags.ts';
 
 export type Part = 'ingredients' | 'steps';
@@ -28,6 +29,16 @@ export type RecipeInput = {
   original_text?: string | null;
   /** What it's cooked in. Left out when changing a recipe: what it had stays. */
   equipment?: EquipmentInput[];
+  /** Stars, 0.5 to 5 in half steps; null is none. Left out when changing a recipe: it stays as it was; null clears it. */
+  rating?: number | null;
+  /** Nutrition facts, as written. */
+  nutrition?: string | null;
+  /** When it was first kept, as a day (2024-09-06) or a stamp. Used only when the recipe is made; ignored when it is changed. */
+  added_on?: string | null;
+  /** Prep steps, saved with the recipe when it is made (changing them later is the prep reminders' own address). */
+  prep?: PrepStepInput[];
+  /** The aisle each named food is in. A food the recipe's lines found gets it only when it has no aisle yet. Used only when the recipe is made. */
+  aisles?: { name: string; aisle: string }[];
 };
 
 /** A pan, dish or tool a recipe needs. */
@@ -98,6 +109,9 @@ export type RecipeSummary = {
   /** Its tags in full: where each sits. */
   tag_list: TagRef[];
   updated_at: string;
+  /** Stars, 0.5 to 5 in half steps, or null. */
+  rating: number | null;
+  nutrition: string | null;
   /** Whether it has a picture (asked for at /api/kitchen/recipes/:id/photo). */
   has_photo: boolean;
   /** When the picture was added: a page uses it to ask for the new picture after a change. */
@@ -159,13 +173,28 @@ export type PlanInput = {
   /** A meal without a recipe ("leftovers", "out"). */
   title?: string | null;
   servings?: number | null;
+  /** One of the person's own meal names (see MealName). The built-in `meal` kept with it is the one nearest its time. */
+  meal_name_id?: number | null;
+  /** A meal with no time of day. Sorted last. */
+  any_time?: boolean;
+  leftover?: boolean;
+  note?: string | null;
 };
+
+/** A meal name: the four built-in meals (id null), then the person's own. `eat_time` is "HH:MM". */
+export type MealName = { id: number | null; name: string; builtin: boolean; meal: Meal; eat_time: string; sort_order: number };
 
 export type PlannedMeal = {
   id: number;
   owner_id: number;
   day: string;
   meal: Meal;
+  /** The person's own meal name, when the meal has one; `meal` is then the built-in meal nearest its time. */
+  meal_name_id: number | null;
+  meal_name: string | null;
+  any_time: boolean;
+  leftover: boolean;
+  note: string | null;
   recipe_id: number | null;
   title: string | null;
   servings: number | null;

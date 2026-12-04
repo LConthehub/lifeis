@@ -64,6 +64,7 @@ export const RULES: Record<string, Rule> = {
   'kitchen/plan': kidOnly,
   'kitchen/pantry': kidOnly,
   'kitchen/recipes/from-web': adults,
+  'kitchen/mealboard': adults,
   'media/lists': kidOwn,
   'media/list': kidOwn,
   'routines': kidShared,
