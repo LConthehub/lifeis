@@ -41,6 +41,9 @@ export default {
         // not a fade (owner, Dec 3, 2026: "too much gradient doesn't say 70s"). Kept as a background image so the wavy
         // strip under the bar, which wears the same color through a mask, matches it exactly.
         'life-bar': 'linear-gradient(#5f361b, #5f361b)',
+        // The stripe under the top bar (owner, Dec 3, 2026): wide straight bands of plum, green, gold and orange, with thin
+        // lines of the bar's brown between them, 40px in all. Kept in step with STRIPE in docs/build-site.mjs.
+        'life-stripe': 'linear-gradient(180deg, #5f361b 0 3px, #60304f 3px 10px, #5f361b 10px 13px, #3a742f 13px 20px, #5f361b 20px 23px, #f2ce47 23px 30px, #5f361b 30px 33px, #e7602c 33px 40px)',
         // The artwork's stripe order, as plain flat bands: plum, green, gold, orange, cream. A placeholder for the owner's wave.
         'life-all': 'linear-gradient(180deg, #60304f 0 20%, #3a742f 20% 40%, #f2ce47 40% 60%, #e7602c 60% 80%, #f5e8cd 80% 100%)',
         'life-sunrise': 'linear-gradient(135deg, #60304f 0 20%, #3a742f 20% 40%, #f2ce47 40% 60%, #e7602c 60% 80%, #f5e8cd 80% 100%)',

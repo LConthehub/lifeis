@@ -19,8 +19,10 @@ const fontFace = (url) => `@font-face { font-family: "Fraunces Variable"; font-s
 @font-face { font-family: "Nunito Variable"; font-style: normal; font-display: swap; font-weight: 200 1000; src: url(${url.replace('fraunces-soft.woff2', 'nunito.woff2')}) format("woff2-variations"); }
 b, strong { font-weight: 850; }`;
 const DISPLAY = 'font-family: "Fraunces Variable", Georgia, Cambria, serif; font-variation-settings: "SOFT" 100;';
-// The stripe: straight flat bands in the artwork's order until the owner's hand-made wave is added (frontend/src/art.js), then that picture, tiled.
-const bands = (up) => (ART.wave ? `.bands { height: 1rem; background: url(${up}art/${ART.wave}) repeat-x; background-size: auto 100%; }` : '.bands { height: .6rem; background: linear-gradient(180deg, #60304f 0 20%, #3a742f 20% 40%, #f2ce47 40% 60%, #e7602c 60% 80%, #f5e8cd 80% 100%); }');
+// The stripe under the header, the same as the app's (owner, Dec 3, 2026): wide straight bands of plum, green, gold and
+// orange, with thin lines of the header's brown between them. Kept in step with 'life-stripe' in frontend/tailwind.config.js.
+const STRIPE = 'linear-gradient(180deg, #5f361b 0 3px, #60304f 3px 10px, #5f361b 10px 13px, #3a742f 13px 20px, #5f361b 20px 23px, #f2ce47 23px 30px, #5f361b 30px 33px, #e7602c 33px 40px)';
+const bands = (up) => (ART.wave ? `.bands { height: 1rem; background: url(${up}art/${ART.wave}) repeat-x; background-size: auto 100%; }` : `.bands { height: 40px; background: ${STRIPE}; }`);
 if (ART.wave) { mkdirSync(path.join(out, 'art'), { recursive: true }); copyFileSync(path.join(here, '..', 'frontend', 'public', 'art', ART.wave), path.join(out, 'art', ART.wave)); }
 const HEADER_BROWN = '#5f361b'; // flat, like the app's top bar (owner, Dec 3, 2026)
 copyFileSync(path.join(here, 'site-src', 'fraunces-soft.woff2'), path.join(out, 'fraunces-soft.woff2'));
@@ -489,7 +491,7 @@ ${bands("../")}
 * { box-sizing: border-box; }
 body { margin: 0; background: var(--paper); color: var(--ink); font: 600 17px/1.6 "Nunito Variable", system-ui, -apple-system, "Segoe UI", sans-serif; }
 a { color: var(--teal); }
-.top { background: ${HEADER_BROWN}; color: #fff; padding: .7rem 1.1rem; display: flex; align-items: center; gap: 1rem; flex-wrap: wrap; }
+.top { background: ${HEADER_BROWN}; color: #fff; padding: .7rem 1.1rem .2rem; display: flex; align-items: center; gap: 1rem; flex-wrap: wrap; }
 .top a { color: #fff; text-decoration: none; opacity: .92; } .top .brand { font-weight: 700; font-size: 1.1rem; margin-right: auto; display: flex; align-items: center; gap: .5rem; opacity: 1; }
 .top img { width: 1.8rem; height: 1.8rem; border-radius: .45rem; } .pill { background: rgba(255,255,255,.2); border-radius: 999px; padding: .25rem .9rem; font-weight: 600; }
 .layout { max-width: 64rem; margin: 0 auto; padding: 1.5rem 1.1rem 3rem; display: grid; gap: 2rem; grid-template-columns: 14rem minmax(0, 1fr); }

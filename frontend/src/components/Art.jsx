@@ -9,18 +9,11 @@ export default function Art({ slot, className = '' }) {
   return <img src={asset(`art/${file}`)} alt="" aria-hidden="true" draggable="false" className={className} />;
 }
 
-/** The wavy bands that hang under the top bar: the bar's own color runs down into a wave, then a thin cream line and the
- *  artwork's orange, gold, green and plum follow it. Below the last band it is see-through, so the page shows (and scrolls)
- *  right up to the wave. The two pictures are drawn by scripts/make-wave.mjs (the one kind of art that may be drawn in
- *  code: owner, Dec 3, 2026). Both repeat left to right and are sized by the strip's height (--wave-h in index.css), so
- *  the wave keeps its shape on every screen and only grows a little on wider ones. */
-export function Wave() {
-  const cut = `url(${asset('art/wave-edge.svg')})`;
-  return (
-    <div aria-hidden="true" className="wave-edge bg-life-bar" style={{ WebkitMaskImage: cut, maskImage: cut }}>
-      <div style={{ backgroundImage: `url(${asset('art/wave-bands.svg')})` }} />
-    </div>
-  );
+/** The stripe under the top bar: wide straight bands of plum, green, gold and orange with thin lines of the bar's brown
+ *  between them (owner, Dec 3, 2026, chosen from phone samples over a wavy version). Flat color, 'life-stripe' in
+ *  tailwind.config.js. */
+export function BarStripe() {
+  return <div aria-hidden="true" className="h-10 bg-life-stripe" />;
 }
 
 /** The colored stripe at the top of the sign-in card. Until the owner's wave is added it is plain

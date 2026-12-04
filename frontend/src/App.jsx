@@ -86,7 +86,7 @@ import { LifeFirstRun } from './components/LifeAreas';
 import Search from './components/Search';
 import AccessNote from './components/AccessNote';
 import { AskCard } from './components/Assistant';
-import Art, { Wave } from './components/Art';
+import Art, { BarStripe } from './components/Art';
 import PageLoading from './components/PageLoading';
 import { cardClass } from './components/ui';
 import lazyPage from './lazyPage';
@@ -413,11 +413,9 @@ function Shell({ user, demo = false, onLogout, onHide = null }) {
   return (
     <SignInKindContext.Provider value={user.kind ?? 'adult'}>
     <div className="safe-sides min-h-screen">
-      {/* The bar and the wavy bands under it stay in sight together. Only the bar takes taps: the page shows through
-          under the wave, and a tap there goes to the page. The bar stands above the wave, so its menus open over it. */}
-      <header ref={measureHeader} className="pointer-events-none sticky top-0 z-30 text-white print:hidden">
-        <div className="safe-top pointer-events-auto relative z-10 bg-life-bar">
-        <div className="mx-auto flex max-w-5xl flex-wrap items-center gap-x-3 gap-y-1 px-4 py-3 xl:max-w-6xl">
+      {/* The bar and the stripe under it stay in sight together. The stripe sits close under the bar's last row. */}
+      <header ref={measureHeader} className="safe-top sticky top-0 z-30 bg-life-bar text-white shadow-sm print:hidden">
+        <div className="mx-auto flex max-w-5xl flex-wrap items-center gap-x-3 gap-y-1 px-4 pb-0.5 pt-3 xl:max-w-6xl">
           {/* The header reads as a sentence: "Life is busy". The last word is a button that drops the others down. */}
           <div className="flex items-center gap-x-2" data-life-sentence>
             <Link to="/" className="flex items-center gap-2 font-semibold text-white">
@@ -440,9 +438,8 @@ function Shell({ user, demo = false, onLogout, onHide = null }) {
             </nav>
           )}
         </div>
-        </div>
-        {/* The artwork's bands (orange, gold, green, plum), waving under the bar. */}
-        <Wave />
+        {/* The artwork's bands (plum, green, gold, orange) with the bar's brown between them. */}
+        <BarStripe />
       </header>
       <main className="mx-auto max-w-5xl px-3 min-[360px]:px-4 pb-[calc(5.5rem+env(safe-area-inset-bottom))] pt-4 sm:px-4 sm:pb-4 xl:max-w-6xl print:pb-4">
         {/* The page is a sheet of frosted glass over the cream (or coffee), so everything on it reads clearly. */}
