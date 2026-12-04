@@ -28,17 +28,24 @@ beforeEach(async () => {
 
 it('the first time the pantry is used, Kitchen > Fridge and Kitchen > Freezer are made, once', async () => {
   expect(await paths()).toEqual([]);
-  await k.listPantry();
-  await k.listPantry();
+  await k.listPantry(true);
+  await k.listPantry(true);
   await k.savePantry({ name: 'Milk', quantity: 1 });
   expect(await paths()).toEqual(['Kitchen', 'Kitchen › Freezer', 'Kitchen › Fridge']);
+});
+
+it('only opening the pantry, or having food in it, makes the places: other readers of an empty pantry make none', async () => {
+  expect((await k.listPantry()).items).toEqual([]);
+  expect(await paths()).toEqual([]);
+  await k.listPantry(true);
+  expect(await paths()).toHaveLength(3);
 });
 
 it('a Kitchen the person already has is reused, whatever its case', async () => {
   const things = inventory(db, owner);
   const room = (await things.createPlace({ name: 'kitchen', parent_id: null })).find((p) => p.name === 'kitchen')!;
   await things.createPlace({ name: 'FRIDGE', parent_id: room.id });
-  await k.listPantry();
+  await k.listPantry(true);
   expect(await paths()).toEqual(['kitchen', 'kitchen › Freezer', 'kitchen › FRIDGE']);
 });
 
@@ -64,7 +71,7 @@ it('old fridge and freezer food moves into those places; the rest has none; the 
 
 it('food goes in any place, at any depth, and one place made inside another', async () => {
   const things = inventory(db, owner);
-  await k.listPantry();
+  await k.listPantry(true);
   const room = (await things.listPlaces()).find((p) => p.path === 'Kitchen')!;
   const cabinets = (await things.createPlace({ name: 'Cabinets', parent_id: room.id })).find((p) => p.path === 'Kitchen › Cabinets')!;
   const bottom = (await things.createPlace({ name: 'Bottom right', parent_id: cabinets.id })).find((p) => p.path === 'Kitchen › Cabinets › Bottom right')!;
@@ -89,7 +96,7 @@ it('older callers that say fridge or freezer land in those places', async () => 
 });
 
 it('checking off the grocery list and scanning keep the food where it is, and a new one has no place', async () => {
-  const fridge = (await (async () => { await k.listPantry(); return inventory(db, owner).listPlaces(); })()).find((p) => p.path === 'Kitchen › Fridge')!;
+  const fridge = (await (async () => { await k.listPantry(true); return inventory(db, owner).listPlaces(); })()).find((p) => p.path === 'Kitchen › Fridge')!;
   await k.savePantry({ name: 'Eggs', quantity: 6, place_id: fridge.id });
   const list = await k.addGrocery({ label: 'eggs', quantity: 6 });
   const added = list.find((g) => g.label === 'eggs')!;
@@ -113,7 +120,7 @@ it('search names the place', async () => {
 
 it('a download carries each place as its path, and brings it back, found or made', async () => {
   const things = inventory(db, owner);
-  await k.listPantry();
+  await k.listPantry(true);
   const room = (await things.listPlaces()).find((p) => p.path === 'Kitchen')!;
   const cabinets = (await things.createPlace({ name: 'Cabinets', parent_id: room.id })).find((p) => p.name === 'Cabinets')!;
   const bottom = (await things.createPlace({ name: 'Bottom right', parent_id: cabinets.id })).find((p) => p.name === 'Bottom right')!;

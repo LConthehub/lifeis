@@ -1542,8 +1542,12 @@ export function kitchen(db: Db, owner: number, clock: Clock = () => new Date()) 
 
     // ---------- pantry ----------
 
-    async listPantry(): Promise<{ items: PantryItem[]; low: string[]; expiring: string[] }> {
-      await firstPantryUse(db);
+    /**
+     * `opening`: the person opened the pantry page, so Kitchen > Fridge and > Freezer are made now if they are not yet.
+     * Other readers (the front page, search, "Don't forget") only make them once there is food in the pantry.
+     */
+    async listPantry(opening = false): Promise<{ items: PantryItem[]; low: string[]; expiring: string[] }> {
+      if (opening || await db.get('SELECT 1 AS x FROM pantry WHERE owner_id = ? LIMIT 1', [owner])) await firstPantryUse(db);
       const items = await pantryRows(db);
       return {
         items,

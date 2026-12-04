@@ -22,7 +22,7 @@ const setup = await page.evaluate(async () => {
   await post('/api/things/kinds', { name: 'Household', icon: '🏠' });
   const kinds = await fetch('/api/things/kinds').then((r) => r.json());
   let places = await post('/api/things/places', { name: "Son's room" });
-  const room = places[0].id;
+  const room = places.find((p) => p.name === "Son's room").id;
   places = await post('/api/things/places', { name: 'Bookshelf', parent_id: room });
   const shelf = places.find((p) => p.name === 'Bookshelf').id;
   places = await post('/api/things/places', { name: 'Living room' });
