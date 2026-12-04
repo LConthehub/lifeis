@@ -435,9 +435,10 @@ async function gather(q: Queries, owner: number, today: string, out: Out): Promi
   out.csv('grocery-list.csv', ['What', 'Amount', 'Unit', 'Notes', 'From the week’s meals', 'Got it'],
     (await all('SELECT label, quantity, unit, note, from_plan, done FROM grocery WHERE HOUSE(owner_id) ORDER BY done, id'))
       .map((g) => [str(g.label), str(g.quantity), str(g.unit), str(g.note), yes(g.from_plan), yes(g.done)]));
-  out.csv('pantry.csv', ['What', 'Amount', 'Unit', 'Where', 'Use by', 'Running low at'],
-    (await all('SELECT i.name, p.quantity, p.unit, p.location, p.expires_on, p.low_at FROM pantry p JOIN ingredients i ON i.id = p.ingredient_id WHERE HOUSE(p.owner_id) ORDER BY i.name COLLATE NOCASE'))
-      .map((p) => [str(p.name), str(p.quantity), str(p.unit), str(p.location), str(p.expires_on), str(p.low_at)]));
+  // "Where" is the place as its full path ("Kitchen › Fridge"); food with no place says its older spot. "Older spot" keeps that spot as it was saved.
+  out.csv('pantry.csv', ['What', 'Amount', 'Unit', 'Where', 'Use by', 'Running low at', 'Older spot'],
+    (await all('SELECT i.name, p.quantity, p.unit, p.location, p.place_id, p.expires_on, p.low_at FROM pantry p JOIN ingredients i ON i.id = p.ingredient_id WHERE HOUSE(p.owner_id) ORDER BY i.name COLLATE NOCASE'))
+      .map((p) => [str(p.name), str(p.quantity), str(p.unit), where(p.place_id) || str(p.location), str(p.expires_on), str(p.low_at), str(p.location)]));
   // "Price" is what was paid; "Saved" is what was taken off it (the full price is the two together).
   out.csv('prices.csv', ['What', 'Price', 'Amount', 'Unit', 'Shop', 'Day', 'A guess, not a receipt', 'Barcode', 'Saved'],
     (await all('SELECT label, cents, quantity, unit, store, day, assumed, barcode, saved_cents FROM prices WHERE HOUSE(owner_id) ORDER BY day, id'))
@@ -1755,6 +1756,7 @@ const importers: Record<string, Importer> = {
     const kept = await seenAll<{ key: string }>(c, 'SELECT i.key FROM pantry p JOIN ingredients i ON i.id = p.ingredient_id WHERE HOUSE(p.owner_id)');
     const seen = new Seen(kept.map((p) => p.key));
     const here = ['fridge', 'freezer', 'pantry', 'spices', 'other'];
+    const book = await PlaceBook.load(c.tx, c.owner, c.at);
     for (const [at, row] of t.rows.entries()) {
       const name = clean(cellOf(row, 'What'), 120);
       const key = name ? units.nameKey(name) : '';
@@ -1762,9 +1764,15 @@ const importers: Record<string, Importer> = {
       d.found += 1;
       if (seen.take(key)) { d.already += 1; continue; }
       const quantity = numberOf(cellOf(row, 'Amount'));
-      const place = cellOf(row, 'Where').toLowerCase();
-      await c.tx.run('INSERT INTO pantry (owner_id, ingredient_id, quantity, unit, location, expires_on, low_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)',
-        [c.owner, await ingredientFor(c.tx, c.owner, name!), quantity !== null && quantity >= 0 ? quantity : null, units.canonical(clean(cellOf(row, 'Unit'), 20)), here.includes(place) ? place : null,
+      const said = cellOf(row, 'Where');
+      const older = cellOf(row, 'Older spot').toLowerCase();
+      // An older download says only fridge, freezer, cabinet (pantry), spices or other. Fridge and freezer go to those places in Kitchen; the rest have no place.
+      const word = said.toLowerCase();
+      const path = word === 'fridge' ? 'Kitchen › Fridge' : word === 'freezer' ? 'Kitchen › Freezer' : here.includes(word) ? '' : said;
+      const placeId = path ? await book.ensure(path) : null;
+      const place = here.includes(older) ? older : here.includes(word) ? word : '';
+      await c.tx.run('INSERT INTO pantry (owner_id, ingredient_id, quantity, unit, location, place_id, expires_on, low_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)',
+        [c.owner, await ingredientFor(c.tx, c.owner, name!), quantity !== null && quantity >= 0 ? quantity : null, units.canonical(clean(cellOf(row, 'Unit'), 20)), place || null, placeId,
           dayOf(cellOf(row, 'Use by')), numberOf(cellOf(row, 'Running low at')), c.at]);
       d.fresh += 1;
     }

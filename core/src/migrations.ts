@@ -2537,6 +2537,14 @@ export const MIGRATIONS: Migration[] = [
     ],
   },
   {
+    number: 101,
+    name: 'pantry food is kept in a place, the same places things use',
+    statements: [
+      // Nothing kept is changed or removed. The old location (fridge, freezer, pantry, spices, other) stays as it was; the move into places is done in code the first time the pantry is used.
+      `ALTER TABLE pantry ADD COLUMN place_id INTEGER REFERENCES places(id) ON DELETE SET NULL`,
+    ],
+  },
+  {
     number: 102,
     name: 'recipe stars and nutrition, a person\'s own meal names, any-time and leftover meals, prep steps without a reminder, and names offered while typing',
     statements: [

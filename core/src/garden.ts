@@ -408,7 +408,7 @@ export function garden(db: Db, owner: number, clock: Clock = () => new Date(), t
     const have = (await shop.listPantry()).items.find((p) => labelKey(p.name) === labelKey(name));
     if (!have) { await shop.savePantry({ name, quantity: amount, unit }); return `${name} is in your pantry`; }
     if (amount !== null && have.quantity !== null && (labelKey(have.unit ?? '') === labelKey(unit ?? ''))) {
-      await shop.savePantry({ name, quantity: rounded(have.quantity + amount, 3), unit: have.unit, location: have.location, expires_on: have.expires_on, low_at: have.low_at });
+      await shop.savePantry({ name, quantity: rounded(have.quantity + amount, 3), unit: have.unit, place_id: have.place_id, expires_on: have.expires_on, low_at: have.low_at });
       return `Added to the ${name} in your pantry`;
     }
     return `${name} is already in your pantry. Its amount was left as it was, because the units differ.`;

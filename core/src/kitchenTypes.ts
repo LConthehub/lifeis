@@ -139,7 +139,10 @@ export type PantryInput = {
   /** Left out: "I have some". */
   quantity?: number | null;
   unit?: string | null;
+  /** The old fixed spots (fridge, freezer, pantry, spices, other). Still accepted: fridge and freezer mean those places. */
   location?: string | null;
+  /** One of the person's places. Left out: unchanged. null: no place. */
+  place_id?: number | null;
   /** A day, as 2046-03-05. */
   expires_on?: string | null;
   low_at?: number | null;
@@ -152,6 +155,10 @@ export type PantryItem = {
   quantity: number | null;
   unit: string | null;
   location: string | null;
+  /** Where it is kept: one of the person's places (the ones things use). */
+  place_id: number | null;
+  /** That place's full path, "Kitchen › Fridge". */
+  place: string | null;
   expires_on: string | null;
   low_at: number | null;
   updated_at: string;

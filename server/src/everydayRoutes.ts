@@ -403,7 +403,7 @@ export function everydayRoutes(db: Db, options: Outside = {}): Route[] {
     ['PUT', /^\/api\/kitchen\/pantry$/, async (c) => ({
       json: await c.kitchen.savePantry({
         name: read.text(c.body, 'name'), quantity: read.maybeNumber(c.body, 'quantity'), unit: read.maybeText(c.body, 'unit'),
-        location: read.maybeText(c.body, 'location'), expires_on: read.maybeText(c.body, 'expires_on'), low_at: read.maybeNumber(c.body, 'low_at'),
+        ...(Object.hasOwn(c.body, 'location') ? { location: read.maybeText(c.body, 'location') } : {}), ...(Object.hasOwn(c.body, 'place_id') ? { place_id: read.maybeNumber(c.body, 'place_id') } : {}), expires_on: read.maybeText(c.body, 'expires_on'), low_at: read.maybeNumber(c.body, 'low_at'),
       }),
     })],
     ['DELETE', /^\/api\/kitchen\/pantry\/(\d{1,15})$/, async (c) => (await c.kitchen.deletePantry(c.id), { status: 204 })],

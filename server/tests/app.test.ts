@@ -1343,6 +1343,7 @@ it('a database from before things and projects is upgraded, with a copy saved fi
   }
   // Columns later added to a table that was already there go back too.
   for (const column of ['usual_store', 'usual_size_quantity', 'usual_size_unit', 'never_buy', 'staple']) await database.db.run(`ALTER TABLE ingredients DROP COLUMN ${column}`);
+  await database.db.run('ALTER TABLE pantry DROP COLUMN place_id');
   await database.db.run('ALTER TABLE pantry DROP COLUMN about');
   await database.db.run('ALTER TABLE meal_plan DROP COLUMN eat_time');
   await database.db.run('ALTER TABLE grocery DROP COLUMN store');

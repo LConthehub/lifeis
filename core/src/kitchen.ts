@@ -93,7 +93,7 @@ const MAX_TEMPLATES = 50;
 
 type RecipeRow = Omit<Recipe, 'tags' | 'tag_list' | 'ingredients' | 'steps' | 'equipment' | 'ingredients_text' | 'steps_text' | 'showing_servings' | 'has_photo'> & { tags: string | null; photo_added_at: string | null };
 type LineRow = Omit<RecipeLine, 'is_heading' | 'scaled'> & { is_heading: number };
-type PantryRow = Omit<PantryItem, 'low' | 'days_left' | 'amount' | 'about'> & { about: number };
+type PantryRow = Omit<PantryItem, 'low' | 'days_left' | 'amount' | 'about' | 'place'> & { about: number };
 
 /** A name for a food: as it was said, and without the words that only describe it (foodWords.ts). */
 type Named = { said: string; name: string };
@@ -299,8 +299,8 @@ export function kitchen(db: Db, owner: number, clock: Clock = () => new Date()) 
         else if (row.quantity > 0) unadded = into.name;
       }
       const sooner = [kept.expires_on, row.expires_on].filter((d): d is string => Boolean(d)).sort()[0] ?? null;
-      await tx.run('UPDATE pantry SET quantity = ?, unit = ?, about = ?, location = ?, expires_on = ?, low_at = ?, updated_at = ? WHERE id = ?',
-        [next[0], next[1], next[2], kept.location ?? row.location, sooner, kept.low_at ?? row.low_at, now(), kept.id]);
+      await tx.run('UPDATE pantry SET quantity = ?, unit = ?, about = ?, location = ?, place_id = ?, expires_on = ?, low_at = ?, updated_at = ? WHERE id = ?',
+        [next[0], next[1], next[2], kept.location ?? row.location, kept.place_id ?? row.place_id, sooner, kept.low_at ?? row.low_at, now(), kept.id]);
       await tx.run('DELETE FROM pantry WHERE id = ?', [row.id]);
     }
     for (const table of ['recipe_lines', 'grocery', 'prices', 'coupons', 'ingredient_barcodes']) {
@@ -515,13 +515,48 @@ export function kitchen(db: Db, owner: number, clock: Clock = () => new Date()) 
 
   // ==================== PANTRY ====================
 
+  const PANTRY_PLACES = 'pantry_places_made';
+
+  /** The person's place with this name inside `parent` (the same name in any case), made when `make` says so. */
+  async function placeNamed(q: Queries, parent: number | null, name: string, make: boolean): Promise<number | null> {
+    const there = (await q.all<{ id: number; name: string }>('SELECT id, name FROM places WHERE owner_id = ? AND parent_id IS ? ORDER BY id', [owner, parent]))
+      .find((p) => p.name.trim().toLowerCase() === name.toLowerCase());
+    if (there) return there.id;
+    if (!make) return null;
+    return (await q.run('INSERT INTO places (owner_id, parent_id, name, created_at) VALUES (?, ?, ?, ?)', [owner, parent, name, now()])).lastId;
+  }
+
+  /** Kitchen > Fridge or Kitchen > Freezer: the id when it is there, or null (and made only when `make`). */
+  async function kitchenSpot(q: Queries, which: 'Fridge' | 'Freezer', make: boolean): Promise<number | null> {
+    const room = await placeNamed(q, null, 'Kitchen', make);
+    return room === null ? null : placeNamed(q, room, which, make);
+  }
+
+  /**
+   * The first time the pantry is used: Kitchen > Fridge and Kitchen > Freezer are made (an existing Kitchen is reused),
+   * and food kept under the old "fridge" or "freezer" moves into them. The old location stays saved, and the other old
+   * spots (cabinet, spices, elsewhere) get no place. It is noted once, so a place the person later removes stays removed.
+   */
+  async function firstPantryUse(q: Queries): Promise<void> {
+    if (await q.get('SELECT 1 AS x FROM user_settings WHERE user_id = ? AND key = ?', [owner, PANTRY_PLACES])) return;
+    const fridge = await kitchenSpot(q, 'Fridge', true);
+    const freezer = await kitchenSpot(q, 'Freezer', true);
+    await q.run("UPDATE pantry SET place_id = ? WHERE owner_id = ? AND location = 'fridge' AND place_id IS NULL", [fridge, owner]);
+    await q.run("UPDATE pantry SET place_id = ? WHERE owner_id = ? AND location = 'freezer' AND place_id IS NULL", [freezer, owner]);
+    await q.run('INSERT INTO user_settings (user_id, key, value) VALUES (?, ?, ?) ON CONFLICT(user_id, key) DO NOTHING', [owner, PANTRY_PLACES, '1']);
+  }
+
   async function pantryRows(q: Queries): Promise<PantryItem[]> {
     const day = dayNumber(today());
     const rows = await q.all<PantryRow>(
       `SELECT p.*, i.name, i.aisle FROM pantry p JOIN ingredients i ON i.id = p.ingredient_id
        WHERE ${mine('p.owner_id')} ORDER BY i.name COLLATE NOCASE`);
+    const paths = rows.some((r) => r.place_id !== null)
+      ? placePaths(await q.all(`SELECT id, parent_id, name, note FROM places WHERE ${mine('owner_id')}`))
+      : new Map<number, string>();
     return rows.map((row) => ({
       ...row,
+      place: row.place_id !== null ? paths.get(row.place_id) ?? null : null,
       about: Boolean(row.about),
       low: row.low_at !== null && row.quantity !== null && row.quantity <= row.low_at,
       days_left: row.expires_on ? dayNumber(row.expires_on) - day : null,
@@ -1508,6 +1543,7 @@ export function kitchen(db: Db, owner: number, clock: Clock = () => new Date()) 
     // ---------- pantry ----------
 
     async listPantry(): Promise<{ items: PantryItem[]; low: string[]; expiring: string[] }> {
+      await firstPantryUse(db);
       const items = await pantryRows(db);
       return {
         items,
@@ -1521,20 +1557,30 @@ export function kitchen(db: Db, owner: number, clock: Clock = () => new Date()) 
       if (body.quantity != null && !(body.quantity >= 0 && body.quantity < 1e7)) throw new Problem(400, 'The amount is 0 or more');
       if (body.location != null && !LOCATIONS.includes(body.location)) throw new Problem(400, "That isn't a place Life Is knows.");
       if (body.expires_on) dayNumber(body.expires_on);
+      await firstPantryUse(db);
       return atomic(db, async (tx) => {
         const ingredient = await ingredientId(tx, body.name, 'said');
         if (!ingredient) throw new Problem(400, 'Say what it is');
+        // The place: one of the person's own places, or (from older callers) the old fridge and freezer. Left out: unchanged.
+        let place: number | null | undefined;
+        if (body.place_id !== undefined) {
+          place = body.place_id;
+          if (place !== null && !(await tx.get('SELECT id FROM places WHERE id = ? AND owner_id = ?', [place, owner]))) throw new Problem(404, "That place isn't one of yours");
+        } else if (body.location !== undefined) {
+          place = body.location === 'fridge' ? await kitchenSpot(tx, 'Fridge', false) : body.location === 'freezer' ? await kitchenSpot(tx, 'Freezer', false) : null;
+        }
         // One row per ingredient for the whole household: if another adult already keeps it, that row is the one changed.
-        const there = await tx.get<{ id: number }>(`SELECT id FROM pantry WHERE ${mine()} AND ingredient_id = ? ORDER BY owner_id = ? DESC, id LIMIT 1`, [ingredient, owner]);
+        const there = await tx.get<{ id: number; place_id: number | null; location: string | null }>(`SELECT id, place_id, location FROM pantry WHERE ${mine()} AND ingredient_id = ? ORDER BY owner_id = ? DESC, id LIMIT 1`, [ingredient, owner]);
         if (there) {
           // An amount the person typed is exact, whatever it was before.
           await tx.run(
-            'UPDATE pantry SET quantity = ?, unit = ?, about = 0, location = ?, expires_on = ?, low_at = ?, updated_at = ? WHERE id = ?',
-            [body.quantity ?? null, units.canonical(body.unit), body.location ?? null, body.expires_on || null, body.low_at ?? null, now(), there.id]);
+            'UPDATE pantry SET quantity = ?, unit = ?, about = 0, location = ?, place_id = ?, expires_on = ?, low_at = ?, updated_at = ? WHERE id = ?',
+            [body.quantity ?? null, units.canonical(body.unit), body.location !== undefined ? body.location : there.location, place !== undefined ? place : there.place_id,
+              body.expires_on || null, body.low_at ?? null, now(), there.id]);
         } else {
           await tx.run(
-            'INSERT INTO pantry (owner_id, ingredient_id, quantity, unit, location, expires_on, low_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)',
-            [owner, ingredient, body.quantity ?? null, units.canonical(body.unit), body.location ?? null, body.expires_on || null,
+            'INSERT INTO pantry (owner_id, ingredient_id, quantity, unit, location, place_id, expires_on, low_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)',
+            [owner, ingredient, body.quantity ?? null, units.canonical(body.unit), body.location ?? null, place ?? null, body.expires_on || null,
               body.low_at ?? null, now()]);
         }
         return (await pantryRows(tx)).find((item) => item.ingredient_id === ingredient)!;
