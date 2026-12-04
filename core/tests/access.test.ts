@@ -91,8 +91,8 @@ it('covers changing medicines once the trial has ended, keeps reading free, and 
   expect(decide(accessNow({ trial_started: null, unlocked: false }, at(BEGAN)), 'POST', '/api/medicines')).toBe('start');
 });
 
-it('covers check-ins, checkups, the incident log, jottings, shared costs and savings pots, and keeps reading and working out a split free', () => {
-  const paths = ['/api/check-ins', '/api/check-ins/2046-03-02', '/api/checkups', '/api/checkups/4/done', '/api/incidents', '/api/incidents/4/additions', '/api/jottings', '/api/jottings/4', '/api/splits', '/api/splits/4', '/api/splits/shares/9/settle', '/api/pots', '/api/pots/4/lines', '/api/pots/lines/7'];
+it('covers shared costs and savings pots, and keeps reading and working out a split free', () => {
+  const paths = ['/api/splits', '/api/splits/4', '/api/splits/shares/9/settle', '/api/pots', '/api/pots/4/lines', '/api/pots/lines/7'];
   for (const path of paths) expect(isPaidPath(path)).toBe(true);
   const ended = accessNow({ trial_started: BEGAN, unlocked: false }, at('2046-06-01T00:00:00Z'));
   for (const path of paths) {
@@ -102,7 +102,15 @@ it('covers check-ins, checkups, the incident log, jottings, shared costs and sav
   // Working out what a split would come to writes nothing.
   expect(isPaidPath('/api/splits/preview')).toBe(false);
   expect(decide(ended, 'POST', '/api/splits/preview')).toBe('go');
-  // Jot it down (a line on the front page) writes to jottings, so it begins the trial like the rest.
-  expect(decide(accessNow({ trial_started: null, unlocked: false }, at(BEGAN)), 'POST', '/api/jottings')).toBe('start');
-  expect(decide(accessNow({ trial_started: BEGAN, unlocked: true }, at('2046-06-01T00:00:00Z')), 'POST', '/api/jottings')).toBe('go');
+  expect(decide(accessNow({ trial_started: null, unlocked: false }, at(BEGAN)), 'POST', '/api/pots')).toBe('start');
+});
+
+it('keeps check-ins, checkups, the incident log and jottings free, even after the trial', () => {
+  const ended = accessNow({ trial_started: BEGAN, unlocked: false }, at('2046-06-01T00:00:00Z'));
+  for (const path of ['/api/check-ins', '/api/check-ins/2046-03-02', '/api/checkups', '/api/checkups/4/done', '/api/incidents', '/api/incidents/4/additions', '/api/jottings', '/api/jottings/4']) {
+    expect(isPaidPath(path)).toBe(false);
+    for (const method of ['POST', 'PUT', 'DELETE']) expect(decide(ended, method, path)).toBe('go');
+  }
+  // Jot it down (a line on the front page) does not begin the trial.
+  expect(decide(accessNow({ trial_started: null, unlocked: false }, at(BEGAN)), 'POST', '/api/jottings')).toBe('go');
 });

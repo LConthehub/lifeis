@@ -7,7 +7,7 @@ import React from 'react';
 import ReactDOM from 'react-dom/client';
 import axios from 'axios';
 import { Capacitor } from '@capacitor/core';
-import { migrate, trialKept } from '../../../core/src/index.ts';
+import { migrate } from '../../../core/src/index.ts';
 import App from '../App';
 import '../index.css';
 import '../timeZone.js';
@@ -40,15 +40,13 @@ async function onThisPhone() {
   // hand in a stand-in as window.lifeisTryPhoneModel.
   const phone = onPhone ? (await import('./phoneModel.js')).phoneModel() : window.lifeisTryPhoneModel ?? null;
   const outside = { ...(fetcher ? { fetcher } : {}), ...(fetcher || phone ? { assistant: { ...(fetcher ? { fetcher } : {}), ...(phone ? { phone } : {}) } } : {}) };
-  // When the free trial began is kept twice (core/src/trialKept.ts): in the phone's keystore, and in the database's
-  // settings, which every backup carries. The earlier day wins, so clearing the app's data and then bringing a backup
-  // back cannot restart the trial; a backup can only make it older. Whether it is unlocked comes from Google Play
-  // (unlock.js); only the answer is kept here, in the keystore.
+  // When the free trial began is kept in the phone's keystore, not the database, so bringing a backup back
+  // neither restarts it nor ends it. Whether it is unlocked comes from Google Play (unlock.js); only the answer is kept here.
   // The keystore turns a stored date back into a Date, so it is made text again here.
-  const trial = trialKept(db, { get: async () => { const day = await kept.get('trial_started'); return day instanceof Date ? day.toISOString() : day; }, set: (day) => kept.set('trial_started', day) });
+  const trialDay = async () => { const day = await kept.get('trial_started'); return day instanceof Date ? day.toISOString() : day ?? null; };
   const held = {
-    read: async () => ({ trial_started: await trial.read(), unlocked: [true, 'true'].includes(await kept.get('unlocked')) }),
-    begin: (iso) => trial.begin(iso),
+    read: async () => ({ trial_started: await trialDay(), unlocked: [true, 'true'].includes(await kept.get('unlocked')) }),
+    begin: (iso) => kept.set('trial_started', iso),
   };
   const answer = await deviceAnswers(db, outside, held);
 
