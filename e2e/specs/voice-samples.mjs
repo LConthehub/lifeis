@@ -164,7 +164,7 @@ await page.screenshot({ path: `${shots}/voice-${prefix}-places-375.png`, fullPag
 if (voiceChecks) {
   const t = await mainText();
   check('Places: no sideways scroll', (await sideways()) <= 0);
-  check('Places: both sample places are listed', /Garage/.test(t) && /Shelf 2/.test(t));
+  check('Places: the sample room is listed with what is inside it, and its shelf is found by typing', /Garage/.test(t) && /Find a place/.test(await page.locator('main input').first().getAttribute('aria-label')) && (await (async () => { await page.getByLabel('Find a place').fill('shelf 2'); return /Shelf 2/.test(await mainText()); })()));
   check('Places: no help in the way once there are places', (await page.locator('main [data-how]:visible').count()) === 0);
 }
 
@@ -176,7 +176,7 @@ if (voiceChecks) {
   check('Stickers: no sideways scroll', (await sideways()) <= 0);
   check('Stickers: it says to print them and scan one, with How this works closed', /Print these, then scan one to see what's inside\./.test(t), t.slice(0, 200));
   check('Stickers: it says who can see inside, with How this works closed', /Only you can see inside, once you're signed in\./.test(t));
-  check('Stickers: both places have a sticker to print', (await page.locator('img[data-code]').count()) === 2);
+  check('Stickers: every place has a sticker to print (the two sample places, and Kitchen, Fridge and Freezer once the pantry has been looked at)', (await page.locator('img[data-code]').count()) === (await api('GET', '/api/things/places')).json.length);
   await howThisWorks('Stickers');
 }
 
