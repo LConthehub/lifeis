@@ -1,9 +1,9 @@
 /** A backup: one file that holds everything, opens only with its passphrase, and comes back whole or not at all. */
 import { beforeEach, expect, it } from 'vitest';
 import { makeBackup, restoreBackup } from '../src/backup.ts';
-import type { Db } from '../src/db.ts';
+import { atomic, type Db } from '../src/db.ts';
 import { kitchen } from '../src/kitchen.ts';
-import { migrate } from '../src/migrations.ts';
+import { LATEST, MIGRATIONS, currentVersion, migrate } from '../src/migrations.ts';
 import { memoryDb } from './memoryDb.ts';
 
 const clock = Object.assign(() => new Date(Date.UTC(2046, 2, 5, 10, 0, 0)), { today: () => '2046-03-05' });
@@ -78,4 +78,43 @@ it('leaves sign-ins out', async () => {
   await restoreBackup(to, await makeBackup(from, PASS, clock), PASS);
   expect((await to.get<{ n: number }>('SELECT COUNT(*) AS n FROM sessions'))!.n).toBe(0);
   expect(sessions).toBeGreaterThanOrEqual(0);
+});
+
+/** A Life Is as it was at an older version, with one person in it. */
+async function olderLifeIs(version: number): Promise<Db> {
+  const db = memoryDb();
+  for (const m of MIGRATIONS.filter((x) => x.number <= version)) {
+    await atomic(db, async (tx) => { for (const s of m.statements) await tx.run(s); await tx.run(`PRAGMA user_version = ${m.number}`); });
+  }
+  await db.run("INSERT INTO users (username, password_hash, is_admin, created_at) VALUES ('me', 'none', 1, 'now')");
+  return db;
+}
+/** The upgrade that marks who is in charge: a fix-up of rows already there, which a plain copy of the rows would miss. */
+const IN_CHARGE = MIGRATIONS.find((m) => m.statements.some((s) => /UPDATE users SET in_charge = 1/.test(s)))!.number;
+
+it('brings a backup from an older Life Is up to date, the same as updating would have', async () => {
+  const old = await olderLifeIs(IN_CHARGE - 1);
+  const file = await makeBackup(old, PASS, clock);
+  await migrate(old); // the same household, simply updated
+  const { db: to } = await filled();
+  await restoreBackup(to, file, PASS);
+  expect(await currentVersion(to)).toBe(LATEST);
+  expect(await everything(to)).toEqual(await everything(old));
+  expect(await to.get('SELECT in_charge FROM users')).toEqual({ in_charge: 1 });
+  // And it is a working Life Is afterwards.
+  const me = (await to.get<{ id: number }>('SELECT id FROM users'))!.id;
+  await kitchen(to, me, clock).createRecipe({ title: 'After', ingredients_text: '1 egg', steps_text: 'Fry.', tags: [] });
+});
+
+it('leaves everything as it was when an older backup cannot be brought back whole', async () => {
+  const old = await olderLifeIs(IN_CHARGE - 1);
+  // A row that points at nobody: the backup opens, but what it holds cannot be kept.
+  await old.run('PRAGMA foreign_keys = OFF');
+  await old.run("INSERT INTO user_settings (user_id, key, value) VALUES (999, 'k', 'v')");
+  const file = await makeBackup(old, PASS, clock);
+  const { db: to } = await filled();
+  const before = await everything(to);
+  await expect(restoreBackup(to, file, PASS)).rejects.toThrow(/nothing was changed/);
+  expect(await currentVersion(to)).toBe(LATEST);
+  expect(await everything(to)).toEqual(before);
 });

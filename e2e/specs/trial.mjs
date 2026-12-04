@@ -123,5 +123,32 @@ await page.goto(base + '/settings/data'); await wait(1500);
 const card = page.locator('[data-access]').filter({ hasText: 'Unlock' }).first();
 say('settings say plainly where things stand', (await card.getAttribute('data-access')) === 'ended' && /Nothing you entered has been hidden or removed/.test(await card.innerText()) && /free for good/.test(await card.innerText()));
 say('and a backup can still be made', await page.getByRole('button', { name: 'Make a backup' }).isVisible());
+
+// ---------- clearing the app's data, then bringing a backup back ----------
+// Clearing the app's data wipes the keystore and the database with it. A backup holds the database, and the trial's first day is kept in
+// the database too, so the trial is found again and does not start over.
+const PASS = 'a trial passphrase 6210';
+await page.goto(base + '/settings/data'); await wait(1500);
+await page.getByRole('button', { name: 'Make a backup' }).click(); await wait(300);
+await page.getByLabel('A passphrase for this backup').fill(PASS);
+await page.getByLabel('The same passphrase again').fill(PASS);
+const [download] = await Promise.all([page.waitForEvent('download', { timeout: 60000 }), page.getByRole('button', { name: 'Make the backup' }).click()]);
+const backupFile = shots + '/trial-' + download.suggestedFilename();
+await download.saveAs(backupFile);
+const wiped = await browser.newContext({ viewport: { width: 400, height: 900 } });
+await wiped.addInitScript(() => { try { localStorage.setItem('lifeis.try-google-stand-in', 'on'); } catch {} });
+const again = await wiped.newPage();
+again.on('pageerror', (e) => bad.push('page error: ' + e.message));
+await again.goto(base + '/'); await again.waitForTimeout(1500);
+say('with the app data cleared, the first screen is back and no trial day is held', /Start on this phone/.test(await again.locator('body').innerText()) && !(await again.evaluate(() => Object.keys(localStorage).some((k) => k.includes('trial_started')))));
+await again.getByRole('button', { name: 'I have a backup' }).click(); await again.waitForTimeout(300);
+await again.getByLabel('The backup file').setInputFiles(backupFile);
+await again.getByLabel('Its passphrase').fill(PASS);
+await again.getByRole('button', { name: 'Bring it back' }).click(); await again.waitForTimeout(5000);
+await again.goto(base + '/projects'); await again.waitForTimeout(2500);
+const after = again.locator('[data-access]').first();
+say('after the backup is brought back, the trial has not started over: ' + (await after.getAttribute('data-access')), (await after.getAttribute('data-access')) === 'ended' && /Shirt dress/.test(await again.locator('body').innerText()));
+say('and the day was written back to the keystore', await again.evaluate(() => Object.keys(localStorage).some((k) => k.includes('trial_started'))));
+await wiped.close();
 console.log(bad.length ? 'PROBLEMS SEEN:\n' + [...new Set(bad)].join('\n') : 'no page errors');
 await browser.close();

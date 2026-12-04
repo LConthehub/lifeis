@@ -2,7 +2,7 @@
  * What is free and what the one-time unlock covers, when Life Is keeps everything on the device.
  *
  * Free for good: the kitchen (recipes, the week, groceries, the pantry) and backups.
- * Covered by the unlock: everything else kept on the device (the house manual, home lab, shopping, cooking, keys and recalls included, and routines: making and changing them. Ticking a
+ * Covered by the unlock: everything else kept on the device (the house manual, home lab, shopping, cooking, keys and recalls included, the check-ins, checkups, incident log, jottings (Jot it down), shared costs and savings pots too, and routines: making and changing them. Ticking a
  * step, or finishing a time, lives under /api/routine-day and stays free after the trial, so a routine can always be used). Each of those can be tried for 14 days, counted
  * from the first time something is written in one of them.
  *
@@ -17,7 +17,7 @@ import { ACTION_LIST } from './actions.ts';
 export const TRIAL_DAYS = 14;
 export const PRICE = '$14.99';
 /** The first part of an address (/api/<this>/…) for each part the unlock covers. */
-export const PAID_PARTS = ['things', 'garden', 'projects', 'plans', 'calendar', 'media', 'mail', 'money', 'assistant', 'routines', 'measures', 'manual', 'home-services', 'shopping', 'cooking', 'keys', 'recalls', 'medicines', 'care'] as const;
+export const PAID_PARTS = ['things', 'garden', 'projects', 'plans', 'calendar', 'media', 'mail', 'money', 'assistant', 'routines', 'measures', 'manual', 'home-services', 'shopping', 'cooking', 'keys', 'recalls', 'medicines', 'care', 'check-ins', 'checkups', 'incidents', 'jottings', 'splits', 'pots'] as const;
 
 export type Held = { trial_started: string | null; unlocked: boolean };
 export type Access = {
@@ -44,6 +44,8 @@ export function accessNow(held: Held, now: Date): Access {
 /** Whether an address belongs to a part the unlock covers. */
 export function isPaidPath(path: string): boolean {
   const part = /^\/api\/([a-z-]+)/.exec(path)?.[1];
+  // Working out what a split would come to writes nothing, so it stays free like reading.
+  if (path === '/api/splits/preview') return false;
   // A short request from Siri, Google or a link belongs to the part of Life Is it touches.
   const action = /^\/api\/actions\/([a-z-]+)/.exec(path)?.[1];
   if (action) return ACTION_LIST.find((a) => a.id === action)?.part !== 'kitchen';
