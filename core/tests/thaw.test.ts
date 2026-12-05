@@ -129,7 +129,7 @@ it('the AI connector reads each place, and add_to_pantry names a place or refuse
   await db.run("INSERT INTO ai_connections (id, owner_id, client_id, app_name, name, sections, may_add, may_change_pantry, access_hash, refresh_hash, created_at) VALUES (1, ?, 'c1', 'Claude', 'Claude', 'kitchen', 1, 0, 'aaa', 'bbb', '2046-03-01T10:00:00+00:00')", [owner]);
   const call = (tool: string, args: Record<string, unknown>) => callTool(db, clock, live, tool, args);
   const said = await call('add_to_pantry', { items: [{ name: 'Tofu', amount: 2, unit: 'block', place: 'Kitchen › Freezer' }, { name: 'Milk', place: 'fridge' }] });
-  expect(said).toContain('Tofu (now 2 block, new, in Kitchen › Freezer)');
+  expect(said).toContain('Tofu (now 2 blocks, new, in Kitchen › Freezer)');
   expect(await call('get_pantry', {})).toContain('"place":"Kitchen › Freezer"');
   expect(await call('get_pantry', {})).toContain('"place":"Kitchen › Fridge"');
   await expect(call('add_to_pantry', { items: [{ name: 'Beans' }, { name: 'Ice', place: 'Moon base' }] })).rejects.toThrow(/no place called "Moon base"/);
