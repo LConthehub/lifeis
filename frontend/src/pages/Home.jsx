@@ -134,7 +134,7 @@ export default function Home({ user }) {
     next.setDate(next.getDate() + 1);
     const tomorrow = toDateInput(next);
     axios.get('/api/prep/coming', { params: { from: s.day, days: 2 } })
-      .then(({ data }) => setPrepSoon(data.filter((p) => p.due_day === s.day || (p.due_day === tomorrow && p.due_time < '12:00'))))
+      .then(({ data }) => setPrepSoon(data.filter((p) => p.due_day === s.day || p.thaw?.late || (p.due_day === tomorrow && p.due_time < '12:00'))))
       .catch(() => setPrepSoon([]));
   }, [s]);
   const wantsMail = Boolean(s && s.cards.includes('mail'));
@@ -157,7 +157,7 @@ export default function Home({ user }) {
                 <h3 className="text-xs font-semibold uppercase tracking-wide text-life-600 dark:text-life-300">Prep</h3>
                 <ul className="mt-1 space-y-1">
                   {prepSoon.map((p) => (
-                    <li key={p.key}><Link to="/week" className="flex items-start gap-2 text-sm text-gray-800 hover:underline dark:text-life-50">{p.words}: {p.label}<span className="text-xs text-gray-500 dark:text-life-300">for {p.what}</span></Link></li>
+                    <li key={p.key}><Link to="/week" className="flex items-start gap-2 text-sm text-gray-800 hover:underline dark:text-life-50">{p.thaw ? `${p.words}.${p.thaw.cold_water ? ` ${p.thaw.cold_water}` : ''}` : `${p.words}: ${p.label}`}<span className="text-xs text-gray-500 dark:text-life-300">for {p.what}</span></Link></li>
                   ))}
                 </ul>
               </div>

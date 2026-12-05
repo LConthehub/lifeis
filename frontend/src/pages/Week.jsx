@@ -155,7 +155,11 @@ export default function Week() {
                         </span>
                       </div>
                       {prepList.filter((p) => p.meal_id === m.id).map((p) => (
-                        <p key={p.key} data-prep-line className="pl-[5.5rem] text-xs text-gray-600 dark:text-life-200">{p.words}: {p.label}</p>
+                        p.thaw ? (
+                          <p key={p.key} data-thaw-line className="pl-[5.5rem] text-xs text-gray-600 dark:text-life-200">{p.words}.{p.thaw.cold_water ? ` ${p.thaw.cold_water}` : ''}</p>
+                        ) : (
+                          <p key={p.key} data-prep-line className="pl-[5.5rem] text-xs text-gray-600 dark:text-life-200">{p.words}: {p.label}</p>
+                        )
                       ))}
                       <div className="flex flex-wrap items-center gap-1 pl-[5.5rem]">
                         {adult && <button type="button" onClick={() => setChanging(m)} className="min-h-[44px] min-w-[44px] rounded-lg px-3 text-sm text-life-600 hover:underline dark:text-life-200" aria-label={`Change ${m.recipe_title || m.title}`}>Change</button>}
