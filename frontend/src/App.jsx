@@ -431,7 +431,7 @@ function Shell({ user, demo = false, onLogout, onHide = null }) {
     <div className="safe-sides min-h-screen">
       {/* The bar and the stripe under it stay in sight together. The stripe sits close under the bar's last row. */}
       <header ref={measureHeader} className="safe-top sticky top-0 z-30 bg-life-bar text-white shadow-sm print:hidden">
-        <div className="mx-auto flex max-w-5xl flex-wrap items-center gap-x-3 gap-y-1 px-4 pb-0.5 pt-3 xl:max-w-6xl">
+        <div className="mx-auto flex max-w-5xl flex-wrap items-center gap-x-1 gap-y-1 px-3 pb-0.5 pt-3 sm:gap-x-3 sm:px-4 xl:max-w-6xl">
           {/* The header reads as a sentence: "Life is busy". The last word is a button that drops the others down. */}
           <div className="flex items-center gap-x-2" data-life-sentence>
             <Link to="/" className="flex items-center gap-2 font-semibold text-white">

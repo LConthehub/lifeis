@@ -104,6 +104,7 @@ const opener = page.getByRole('button', { name: 'Ask Life Is' });
 const size = await opener.boundingBox();
 say('another page has the chat button, at least 44px, and no Ask box in the page', await opener.isVisible() && size.width >= 44 && size.height >= 44 && (await page.locator('main [data-ask]').count()) === 0);
 await page.screenshot({ path: shots + '/chat-button-page-375.png' });
+say('the bar holds logo, section, Search, Ask and Settings on one row', await page.evaluate(() => { const tops = ['header a[href="/"]', '[data-chat-button]', 'header a[href="/settings"]'].map((q) => Math.round(document.querySelector(q).getBoundingClientRect().top / 10)); return Math.max(...tops) - Math.min(...tops) <= 1; }));
 await opener.click(); await wait(600);
 const panel = page.getByRole('dialog', { name: 'Ask Life Is' });
 const inPanel = panel.locator('[data-chat]');
@@ -114,6 +115,9 @@ const panelAnswered = page.waitForResponse('**/api/assistant/ask', { timeout: 10
 await inPanel.getByRole('button', { name: 'Ask' }).click(); await panelAnswered; await wait(600);
 say('a follow-up asked in the panel carries what Home asked', asked[4]?.history?.length === 2 && asked[4].history[0].text === 'What can I make for dinner tonight?');
 await page.screenshot({ path: shots + '/chat-button-panel-375.png' });
+await page.evaluate(() => document.documentElement.classList.add('dark')); await wait(300);
+await page.screenshot({ path: shots + '/chat-button-panel-dark-375.png' });
+await page.evaluate(() => document.documentElement.classList.remove('dark'));
 await page.keyboard.press('Escape'); await wait(400);
 say('Escape closes it and focus goes back to the button', (await panel.count()) === 0 && await page.evaluate(() => document.activeElement?.getAttribute('aria-label') === 'Ask Life Is'));
 await opener.click(); await wait(400);
