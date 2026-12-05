@@ -52,7 +52,7 @@ await page.route('**/api/assistant/ask', async (route) => {
 
 await page.goto(base + '/'); await wait(1500);
 const chat = page.locator('[data-chat]');
-say('the Ask box is a chat, and says what leaves and that it clears', /api\.anthropic\.com/.test(await chat.innerText()) && /clears when you leave the page/.test(await chat.innerText()));
+say('the Ask box is a chat, and says what leaves and when it clears', /api\.anthropic\.com/.test(await chat.innerText()) && /clears when you sign out/.test(await chat.innerText()));
 const ask = async (words) => {
   await chat.getByLabel('Ask about your household').fill(words);
   const answered = page.waitForResponse('**/api/assistant/ask', { timeout: 10000 }).catch(() => {});
@@ -96,9 +96,51 @@ say('Start over clears the chat', (await page.locator('[data-chat] [data-answer]
 await ask('What can I make for dinner tonight?');
 say('after Start over, nothing earlier is sent', Array.isArray(asked[3]?.history) && asked[3].history.length === 0);
 
+// The chat button: the same chat on any other page, reached without reloading (the chat lives in memory only).
+const inApp = async (to) => { await page.evaluate((path) => { history.pushState({}, '', path); window.dispatchEvent(new PopStateEvent('popstate')); }, to); await wait(1200); };
+say('Home has the Ask box and no chat button', (await page.getByRole('button', { name: 'Ask Life Is' }).count()) === 0);
+await page.locator('nav[aria-label="Home and sections"] a').nth(1).click(); await wait(1500);
+const opener = page.getByRole('button', { name: 'Ask Life Is' });
+const size = await opener.boundingBox();
+say('another page has the chat button, at least 44px, and no Ask box in the page', await opener.isVisible() && size.width >= 44 && size.height >= 44 && (await page.locator('main [data-ask]').count()) === 0);
+await page.screenshot({ path: shots + '/chat-button-page-375.png' });
+await opener.click(); await wait(600);
+const panel = page.getByRole('dialog', { name: 'Ask Life Is' });
+const inPanel = panel.locator('[data-chat]');
+say('the button opens a panel, with the Home conversation already in it', await panel.isVisible() && (await inPanel.locator('[data-question]').count()) === 1 && /What can I make for dinner tonight/.test(await inPanel.innerText()));
+say('focus is inside the panel', await page.evaluate(() => !!document.activeElement?.closest('[role=dialog]')));
+await inPanel.getByLabel('Ask about your household').fill('And for tomorrow?');
+const panelAnswered = page.waitForResponse('**/api/assistant/ask', { timeout: 10000 }).catch(() => {});
+await inPanel.getByRole('button', { name: 'Ask' }).click(); await panelAnswered; await wait(600);
+say('a follow-up asked in the panel carries what Home asked', asked[4]?.history?.length === 2 && asked[4].history[0].text === 'What can I make for dinner tonight?');
+await page.screenshot({ path: shots + '/chat-button-panel-375.png' });
+await page.keyboard.press('Escape'); await wait(400);
+say('Escape closes it and focus goes back to the button', (await panel.count()) === 0 && await page.evaluate(() => document.activeElement?.getAttribute('aria-label') === 'Ask Life Is'));
+await opener.click(); await wait(400);
+await panel.getByRole('button', { name: 'Close' }).click(); await wait(300);
+say('Close closes it and focus goes back to the button', (await panel.count()) === 0 && await page.evaluate(() => document.activeElement?.getAttribute('aria-label') === 'Ask Life Is'));
+await page.locator('header a[href="/"]').first().click(); await wait(1500);
+say('back on Home the same chat goes on, with the panel question too', (await page.locator('[data-chat] [data-question]').count()) === 2);
+const homeChat = page.locator('[data-chat]');
+await homeChat.getByLabel('Ask about your household').fill('Anything else tonight?');
+const homeAnswered = page.waitForResponse('**/api/assistant/ask', { timeout: 10000 }).catch(() => {});
+await homeChat.getByRole('button', { name: 'Ask' }).click(); await homeAnswered; await wait(500);
+say('a question asked on Home after the panel carries all of it', asked[5]?.history?.length === 4);
+
+// Signing out clears it, with no reload.
+await inApp('/settings/account');
+await page.getByRole('button', { name: 'Sign out', exact: true }).click(); await wait(2500);
+await page.getByRole('textbox').first().fill('ana');
+await page.locator('input[type=password]').fill(PASS);
+await page.getByRole('button', { name: /Make my account|Sign in/ }).click(); await wait(2500);
+say('after signing out and in again, the chat starts empty', (await page.locator('[data-chat] [data-question]').count()) === 0);
+
 // Settings: the model for photos and the Media part.
 await page.goto(base + '/settings/connections'); await wait(1500);
 const card = page.locator('[data-assistant-settings]');
+say('Settings words the place as a chat button on every page, and Nowhere', /On Home, plus a chat button on every page/.test(await card.locator('[data-ask-place]').innerText()) && /Nowhere/.test(await card.locator('[data-ask-place]').innerText()) && (await card.locator('[data-ask-place] input[type=radio]:checked').count()) === 1);
+await card.locator('[data-ask-place]').scrollIntoViewIfNeeded();
+await page.screenshot({ path: shots + '/chat-button-settings-375.png' });
 say('Settings says which model reads photos', /photos read by claude-sonnet-5-5/.test(await card.innerText()));
 await card.getByRole('button', { name: 'Change' }).click(); await wait(400);
 say('the setup has a model for photos and a Media part', await card.locator('[data-photo-model]').isVisible() && (await card.locator('[data-photo-model]').inputValue()) === 'claude-sonnet-5-5' && /Media/.test(await card.innerText()));

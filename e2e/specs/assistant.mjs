@@ -96,18 +96,21 @@ say('and nothing from the parts not ticked', !/Secret gift|Necklace/.test(sent))
 
 // Where the Ask box shows: Home only at first, then every page, then nowhere.
 await page.goto(base + '/money'); await wait(1500);
-say('at first the Ask box is on Home only', (await page.locator('[data-ask]').count()) === 0);
+say('at first there is no Ask box in the page, only the chat button', (await page.locator('[data-ask]').count()) === 0 && await page.getByRole('button', { name: 'Ask Life Is' }).isVisible());
 await page.goto(base + '/settings/connections'); await wait(1500);
 const placing = page.locator('[data-ask-place]');
 say('once on, the assistant is open without pressing More, with where the Ask box shows', await placing.isVisible() && (await page.locator('[data-settings-more]').count()) === 0);
-await placing.getByRole('radio', { name: 'On every page' }).click(); await wait(800);
+say('Settings words it as Home plus a chat button on every page', await placing.getByRole('radio', { name: 'On Home, plus a chat button on every page' }).isChecked());
 await page.goto(base + '/money'); await wait(1500);
-say('on every page: it shows on another page too', await page.locator('[data-ask="everywhere"]').isVisible());
+await page.getByRole('button', { name: 'Ask Life Is' }).click(); await wait(600);
+say('the chat button opens the same Ask box in a dialog', await page.getByRole('dialog', { name: 'Ask Life Is' }).locator('[data-ask="panel"]').isVisible());
 await page.screenshot({ path: shots + '/assistant-every-page.png' });
+await page.keyboard.press('Escape'); await wait(300);
+await page.goto(base + '/settings/connections'); await wait(1500);
 await page.goto(base + '/settings/connections'); await wait(1500);
 await page.locator('[data-ask-place]').getByRole('radio', { name: /^Nowhere/ }).click(); await wait(800);
 await page.goto(base + '/'); await wait(1500);
-say('nowhere: not even on Home', (await page.locator('[data-ask]').count()) === 0);
+say('nowhere: not even on Home, and no chat button', (await page.locator('[data-ask]').count()) === 0 && (await page.getByRole('button', { name: 'Ask Life Is' }).count()) === 0);
 
 // A handwritten card: the model copies it out, and the person checks it before it becomes a recipe.
 await page.locator('header button[aria-haspopup]').click(); await page.locator('nav[aria-label="Sections"]').getByRole('link', { name: 'cooking', exact: true }).click(); await wait(); await page.getByRole('navigation', { name: 'Life is cooking' }).getByRole('link', { name: 'Recipes' }).click(); await wait();

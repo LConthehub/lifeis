@@ -1,7 +1,9 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 import axios from 'axios';
 import Icon from './Icon';
 import { OnOffBox, ForgetIt } from './OnOff';
+import { chat, clearChat, useChat } from '../assistantChat';
 import { Field, inputClass, buttonClass, quietButtonClass, errorMessage } from './ui';
 
 const AREAS = [
@@ -13,10 +15,11 @@ const AREAS = [
   ['media', 'Media', 'your films, shows, music, books and games, and your lists'],
 ];
 
-// Where the Ask box shows, once the assistant is on. Kept with the assistant's other settings, per person.
+// Where the chat shows, once the assistant is on. Kept with the assistant's other settings, per person.
+// 'home' and 'everywhere' now mean the same: the Ask box on Home and a chat button on every page. Both stay valid
+// as stored values, so nothing needs moving; choosing "On" saves 'home'.
 const PLACES = [
-  ['home', 'On Home only'],
-  ['everywhere', 'On every page'],
+  ['home', 'On Home, plus a chat button on every page'],
   ['nowhere', 'Nowhere (it can still read handwritten recipe cards)'],
 ];
 // Tells any Ask box on screen that the assistant's settings changed, so it shows or hides at once.
@@ -87,10 +90,10 @@ export function AssistantService() {
           <button type="button" onClick={start} className={quietButtonClass}>Change</button>
           {a.enabled && (
             <fieldset className="w-full pt-2" data-ask-place>
-              <legend className="text-sm font-medium text-gray-700 dark:text-life-100">Where the Ask box shows</legend>
+              <legend className="text-sm font-medium text-gray-700 dark:text-life-100">Where the chat shows</legend>
               {PLACES.map(([key, label]) => (
                 <label key={key} className="flex min-h-[44px] items-center gap-2 text-sm text-gray-800 dark:text-life-50">
-                  <input type="radio" name="ask-place" checked={(a.show || 'home') === key} onChange={() => place(key)} className="accent-life-600" />
+                  <input type="radio" name="ask-place" checked={(a.show === 'nowhere' ? 'nowhere' : 'home') === key} onChange={() => place(key)} className="accent-life-600" />
                   {label}
                 </label>
               ))}
@@ -254,40 +257,52 @@ function Suggested({ suggestion, onChange }) {
 /** How many earlier messages go with a new question; the server keeps to the same. */
 const HISTORY = 10;
 
-/** On the front page, once the assistant is on: ask, read the answer, and see exactly what was sent. */
-export function AskCard({ place = 'home', className = '' }) {
+/** The assistant's settings as the person left them, kept current when Settings changes them. */
+function useAssistant() {
   const [a, setA] = useState(null);
-  const [question, setQuestion] = useState('');
-  const [answer, setAnswer] = useState(null);
-  const [busy, setBusy] = useState(false);
-  const [error, setError] = useState('');
   useEffect(() => {
     axios.get('/api/assistant').then(({ data }) => setA(data)).catch(() => {});
     const heard = (e) => setA(e.detail);
     window.addEventListener('lifeis:assistant', heard);
     return () => window.removeEventListener('lifeis:assistant', heard);
   }, []);
-  const [turns, setTurns] = useState([]);
+  return a;
+}
+
+/**
+ * The Ask box, once the assistant is on: ask, read the answer, and see exactly what was sent. On Home it is a card;
+ * in the chat panel (`bare`) it is the same chat without the card around it. Both read and write one shared chat
+ * (assistantChat.js), kept in memory for this visit only, so a question asked in one place goes on in the other.
+ */
+export function AskCard({ place = 'home', className = '', bare = false }) {
+  const a = useAssistant();
+  const { turns, answer } = useChat();
+  const [question, setQuestion] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState('');
   const show = a?.show || 'home';
-  if (!a?.enabled || show === 'nowhere' || (place === 'everywhere' && show !== 'everywhere')) return null;
+  if (!a?.enabled || show === 'nowhere') return null;
+  const frame = bare ? className : `${className} rounded-2xl bg-card/90 p-4 shadow-sm ring-1 ring-life-100 dark:bg-life-900/70 dark:ring-life-700`;
   const sentNote = a.source === 'phone' ? `Answered by this device's own ${a.phone?.name}; nothing leaves the device.` : a.local ? 'Answered by your own model; nothing leaves home.' : `Answered by a cloud AI at ${new URL(a.url).hostname}: what it looks at leaves this computer.`;
   if (a.chat) {
-    // A chat with Claude: kept on this page only, for this visit. Leaving the page or Start over clears it.
+    // A chat with Claude: kept in memory for this visit. Signing out, hiding Life Is, or Start over clears it.
     const talk = async (e) => {
       e.preventDefault();
       const words = question.trim();
+      const was = chat.epoch();
       setBusy(true); setError('');
       try {
-        const history = turns.map((t) => ({ role: t.role, text: t.text })).slice(-HISTORY);
+        const history = chat.get().turns.map((t) => ({ role: t.role, text: t.text })).slice(-HISTORY);
         const { data } = await axios.post('/api/assistant/ask', { question: words, history });
-        setTurns([...turns, { role: 'user', text: words }, { role: 'assistant', text: data.answer, given: data.given, suggestions: data.suggestions || [] }]);
-        setQuestion('');
+        if (chat.epoch() === was) {
+          chat.addTurns([{ role: 'user', text: words }, { role: 'assistant', text: data.answer, given: data.given, suggestions: data.suggestions || [] }]);
+          setQuestion('');
+        }
       } catch (err) { setError(errorMessage(err, "Couldn't get an answer")); }
       setBusy(false);
     };
-    const change = (turn, index) => (next) => setTurns((all) => all.map((t, n) => (n !== turn ? t : { ...t, suggestions: t.suggestions.map((x, i) => (i === index ? { ...x, ...next } : x)) })));
     return (
-      <section className={`${className} rounded-2xl bg-card/90 p-4 shadow-sm ring-1 ring-life-100 dark:bg-life-900/70 dark:ring-life-700`} data-ask={place} data-chat>
+      <section className={frame} data-ask={place} data-chat>
         {turns.length > 0 && (
           <div className="mb-3 space-y-3" data-turns>
             {turns.map((t, n) => (t.role === 'user'
@@ -295,34 +310,38 @@ export function AskCard({ place = 'home', className = '' }) {
               : (
                 <div key={n} className="space-y-2">
                   <Said text={t.text} />
-                  {t.suggestions.map((x, i) => <Suggested key={i} suggestion={x} onChange={change(n, i)} />)}
+                  {t.suggestions.map((x, i) => <Suggested key={i} suggestion={x} onChange={(next) => chat.changeSuggestion(n, i, next)} />)}
                   <Sent given={t.given} />
                 </div>
               )))}
           </div>
         )}
         <form onSubmit={talk} className="flex gap-2">
-          <input value={question} onChange={(e) => setQuestion(e.target.value)} aria-label="Ask about your household" placeholder={turns.length ? 'Ask a follow-up…' : 'Ask about your household…'} className={`${inputClass} flex-1`} />
+          <input value={question} onChange={(e) => setQuestion(e.target.value)} aria-label="Ask about your household" placeholder={turns.length ? 'Ask a follow-up…' : 'Ask about your household…'} className={`${inputClass} flex-1`} autoFocus={bare} />
           <button type="submit" disabled={busy || !question.trim()} className={buttonClass}>{busy ? 'Thinking…' : 'Ask'}</button>
         </form>
         {error && <p className="mt-2 text-sm text-red-600" role="alert">{error}</p>}
         <div className="mt-1 flex flex-wrap items-center gap-2">
-          <p className="flex-1 text-xs text-gray-500 dark:text-life-300">{sentNote} This chat clears when you leave the page.</p>
-          {turns.length > 0 && <button type="button" onClick={() => { setTurns([]); setError(''); }} className={quietButtonClass}>Start over</button>}
+          <p className="flex-1 text-xs text-gray-500 dark:text-life-300">{sentNote} This chat is not saved. It clears when you sign out.</p>
+          {turns.length > 0 && <button type="button" onClick={() => { clearChat(); setError(''); }} className={quietButtonClass}>Start over</button>}
         </div>
       </section>
     );
   }
   const ask = async (e) => {
     e.preventDefault();
-    setBusy(true); setError(''); setAnswer(null);
-    try { setAnswer((await axios.post('/api/assistant/ask', { question })).data); } catch (err) { setError(errorMessage(err, "Couldn't get an answer")); }
+    const was = chat.epoch();
+    setBusy(true); setError(''); chat.setAnswer(null);
+    try {
+      const { data } = await axios.post('/api/assistant/ask', { question });
+      if (chat.epoch() === was) chat.setAnswer(data);
+    } catch (err) { setError(errorMessage(err, "Couldn't get an answer")); }
     setBusy(false);
   };
   return (
-    <section className={`${className} rounded-2xl bg-card/90 p-4 shadow-sm ring-1 ring-life-100 dark:bg-life-900/70 dark:ring-life-700`} data-ask={place}>
+    <section className={frame} data-ask={place}>
       <form onSubmit={ask} className="flex gap-2">
-        <input value={question} onChange={(e) => setQuestion(e.target.value)} aria-label="Ask about your household" placeholder="Ask about your household…" className={`${inputClass} flex-1`} />
+        <input value={question} onChange={(e) => setQuestion(e.target.value)} aria-label="Ask about your household" placeholder="Ask about your household…" className={`${inputClass} flex-1`} autoFocus={bare} />
         <button type="submit" disabled={busy || !question.trim()} className={buttonClass}>{busy ? 'Thinking…' : 'Ask'}</button>
       </form>
       <p className="mt-1 text-xs text-gray-500 dark:text-life-300">{sentNote}</p>
@@ -334,5 +353,60 @@ export function AskCard({ place = 'home', className = '' }) {
         </div>
       )}
     </section>
+  );
+}
+
+/**
+ * The chat button in the app bar, on every page but Home (Home has the Ask box on screen). It opens the same chat
+ * as the Ask box in a panel: a sheet from the bottom on a phone, a panel on the right on a wide screen. It is in the
+ * bar, not floating, so it never covers the phone's bottom bar or a page's own buttons.
+ */
+export function ChatButton({ onHome = false }) {
+  const a = useAssistant();
+  const [open, setOpen] = useState(false);
+  const button = useRef(null);
+  const panel = useRef(null);
+  const on = Boolean(a?.enabled) && a.show !== 'nowhere' && !onHome;
+  const close = () => { setOpen(false); button.current?.focus(); };
+  useEffect(() => {
+    if (!open || !on) return undefined;
+    panel.current?.focus();
+    const keys = (e) => {
+      if (e.key === 'Escape') { e.preventDefault(); setOpen(false); button.current?.focus(); return; }
+      if (e.key !== 'Tab' || !panel.current) return;
+      const found = [...panel.current.querySelectorAll('button, input, summary, a[href], [tabindex="0"]')].filter((el) => !el.disabled && el.offsetParent !== null);
+      if (!found.length) return;
+      const first = found[0];
+      const last = found[found.length - 1];
+      if (e.shiftKey && (document.activeElement === first || document.activeElement === panel.current)) { e.preventDefault(); last.focus(); }
+      else if (!e.shiftKey && document.activeElement === last) { e.preventDefault(); first.focus(); }
+    };
+    document.addEventListener('keydown', keys);
+    return () => document.removeEventListener('keydown', keys);
+  }, [open, on]);
+  if (!on) return null;
+  return (
+    <>
+      <button ref={button} type="button" onClick={() => setOpen(true)} aria-label="Ask Life Is" aria-haspopup="dialog" aria-expanded={open} data-chat-button
+        className="order-2 inline-flex min-h-[44px] min-w-[44px] items-center justify-center gap-1.5 rounded-lg px-2 text-sm text-white/90 hover:bg-white/10 hover:text-white print:hidden">
+        <Icon of="assistant" size={22} /><span className="hidden sm:inline">Ask</span>
+      </button>
+      {open && createPortal(
+        <div className="fixed inset-0 z-50 print:hidden" data-chat-panel-wrap>
+          <div className="absolute inset-0 bg-black/40" onClick={close} />
+          <div ref={panel} role="dialog" aria-modal="true" aria-label="Ask Life Is" tabIndex={-1} data-chat-panel
+            className="safe-bottom absolute inset-x-0 bottom-0 flex max-h-[85vh] flex-col rounded-t-2xl bg-card shadow-xl focus:outline-none dark:bg-life-800 sm:inset-x-auto sm:inset-y-0 sm:right-0 sm:max-h-none sm:w-[26rem] sm:rounded-none">
+            <div className="flex items-center justify-between gap-2 border-b border-life-100 px-4 py-2 dark:border-life-700">
+              <h2 className="font-display text-base font-bold text-life-800 dark:text-life-50">Ask Life Is</h2>
+              <button type="button" onClick={close} className={quietButtonClass}>Close</button>
+            </div>
+            <div className="min-h-0 flex-1 overflow-y-auto p-4">
+              <AskCard place="panel" bare />
+            </div>
+          </div>
+        </div>,
+        document.body,
+      )}
+    </>
   );
 }
