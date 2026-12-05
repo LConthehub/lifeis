@@ -28,6 +28,7 @@ import { MAX_SAFE_NOTE, MAX_TEMP_F, MIN_TEMP_F, SAFE_USES, STOVES } from './safe
 import { assetLabel, assetNumber, GONE_HOW, placePaths } from './inventory.ts';
 import { kitchen } from './kitchen.ts';
 import { stepKey } from './cookingMode.ts';
+import { readChoices } from './foodWords.ts';
 import { halvesOf } from './letterboxd.ts';
 import { BUILT_IN_NAMES, LIST_TYPES, TO_WATCH } from './mediaLists.ts';
 import { Problem } from './problem.ts';
@@ -75,6 +76,7 @@ export const KINDS: KindInfo[] = [
   { key: 'things', label: 'Things, with their photos and papers', file: 'things.csv', importable: true, matched: 'by name and place' },
   { key: 'recipes', label: 'Recipes', file: 'recipes.csv', importable: true, matched: 'by title and first ingredient' },
   { key: 'meals', label: "The week's meals", file: 'meal-plan.csv', importable: true, matched: 'by day, meal and recipe' },
+  { key: 'cooked', label: 'Cooked it: the days each recipe was cooked, with a short note', file: 'recipe-cooked.csv', importable: true, matched: 'by recipe, day and note' },
   { key: 'stepfixes', label: 'Cooking mode: which ingredients a recipe step uses, as you fixed it', file: 'cooking-step-fixes.csv', importable: true, matched: 'by recipe and step' },
   { key: 'cookingplaces', label: 'Cooking mode: your place in the dishes you have open (private to you: only your own download holds them)', file: 'cooking-places.csv', importable: true, matched: 'by recipe' },
   { key: 'grocery', label: 'Grocery list', file: 'grocery-list.csv', importable: true, matched: 'by what it is' },
@@ -451,6 +453,10 @@ async function gather(q: Queries, owner: number, today: string, out: Out): Promi
   out.csv('aisle-order.csv', ['Aisle'], (await ownAisleOrderOf(q, owner)).map((a) => [a]));
   out.csv('food-suggestions.csv', ['Name'],
     (await q.all<R>('SELECT name FROM food_suggestions WHERE owner_id = ? ORDER BY name COLLATE NOCASE, id', [owner])).map((s) => [str(s.name)]));
+  // The days a recipe was cooked, with the short line added each time.
+  out.csv('recipe-cooked.csv', ['Recipe', 'Day', 'Note'],
+    (await all('SELECT r.title AS recipe, c.day, c.note FROM recipe_cooked c JOIN recipes r ON r.id = c.recipe_id WHERE HOUSE(r.owner_id) ORDER BY r.title COLLATE NOCASE, r.id, c.day, c.id'))
+      .map((c) => [str(c.recipe), str(c.day), str(c.note)]));
   // Cooking mode. A step is told by its words, so a fix comes back to the same step. A place is the person's own.
   out.csv('cooking-step-fixes.csv', ['Recipe', 'Step', 'Ingredient', 'Amount'],
     (await all('SELECT r.title AS recipe, f.step_key, f.uses FROM cooking_step_fixes f JOIN recipes r ON r.id = f.recipe_id WHERE HOUSE(r.owner_id) ORDER BY r.title COLLATE NOCASE, r.id, f.step_key'))
@@ -1071,6 +1077,7 @@ const FILE_ABOUT: [string, string][] = [
   ['week-templates.csv', 'The weeks you saved, one row for each meal in each week.'],
   ['aisle-order.csv', 'The order you walk the aisles of a store in, first to last.'],
   ['food-suggestions.csv', 'Names Life Is offers while you type a food. They are not foods until you pick one.'],
+  ['recipe-cooked.csv', 'Cooked it: each day a recipe was cooked, with the short line you added (less salt, the kids ate it all).'],
   ['cooking-step-fixes.csv', 'Cooking mode: for a recipe step you fixed, the ingredients it uses and how much, in your words. A step is named by its words, in lower case. A row with no ingredient says the step uses none.'],
   ['cooking-places.csv', 'Cooking mode: your place in each dish you have open (the step, the servings, what is checked off, and the meal of the week it was opened from). They are private to you, so only your own download holds them.'],
   ['grocery-list.csv', 'The grocery list, with what is already checked off.'],
@@ -1634,10 +1641,12 @@ const importers: Record<string, Importer> = {
           let unit: string | null = null;
           let ingredient: number | null = null;
           if (part === 'ingredients' && !line.is_heading) {
-            const parsed = units.parseLine(line.text);
+            // A line with choices ("1 lb ground meat: turkey or beef") is read by its amount and its first choice.
+            const choices = readChoices(line.text);
+            const parsed = units.parseLine(choices ? choices.head : line.text);
             quantity = parsed.quantity;
             unit = parsed.unit;
-            ingredient = await ingredientFor(c.tx, c.owner, parsed.name);
+            ingredient = await ingredientFor(c.tx, c.owner, choices ? choices.choices[0]! : parsed.name);
           }
           await c.tx.run('INSERT INTO recipe_lines (recipe_id, part, is_heading, text, quantity, unit, ingredient_id, sort_order) VALUES (?, ?, ?, ?, ?, ?, ?, ?)',
             [made.lastId, part, line.is_heading ? 1 : 0, cut(line.text, 5000), quantity, unit, ingredient, i]);
@@ -1743,6 +1752,29 @@ const importers: Record<string, Importer> = {
   },
 
   /** A fix for a recipe step. A recipe not kept, or a step it no longer has, is skipped. A step that already has a fix is left as it is. */
+  /** The days recipes were cooked. A day with the same words on the same recipe is left as it is. */
+  async cooked(c) {
+    const d = blank();
+    const t = tableOf(c.files, 'recipe-cooked.csv');
+    if (!t) return d;
+    const recipes = new Map<string, number>();
+    for (const r of await seenAll<{ id: number; title: string }>(c, 'SELECT id, title FROM recipes WHERE HOUSE(owner_id) ORDER BY id DESC')) recipes.set(labelKey(r.title), r.id);
+    const seen = new Seen((await c.tx.all<{ recipe_id: number; day: string; note: string | null }>('SELECT recipe_id, day, note FROM recipe_cooked WHERE owner_id = ?', [c.owner]))
+      .map((x) => `${x.recipe_id}|${x.day}|${labelKey(x.note ?? '')}`));
+    for (const [at, row] of t.rows.entries()) {
+      const recipe = recipes.get(labelKey(cellOf(row, 'Recipe')));
+      const day = dayOf(cellOf(row, 'Day'));
+      if (!day) { skip(d, at, 'its day is not a day'); continue; }
+      if (recipe === undefined) { skip(d, at, 'that recipe is not kept'); continue; }
+      d.found += 1;
+      const note = clean(cellOf(row, 'Note'), 300);
+      if (seen.take(`${recipe}|${day}|${labelKey(note ?? '')}`)) { d.already += 1; continue; }
+      await c.tx.run('INSERT INTO recipe_cooked (owner_id, recipe_id, day, note, auto, created_at) VALUES (?, ?, ?, ?, 0, ?)', [c.owner, recipe, day, note, c.at]);
+      d.fresh += 1;
+    }
+    return d;
+  },
+
   async stepfixes(c) {
     const d = blank();
     const t = tableOf(c.files, 'cooking-step-fixes.csv');
@@ -3434,7 +3466,7 @@ ${mediaId}`);
     return d;
   },
 };
-const ORDER = ['places', 'things', 'recipes', 'meals', 'stepfixes', 'cookingplaces', 'grocery', 'pantry', 'household', 'care', 'pets', 'upkeep', 'routines', 'medicines', 'measures', 'jottings', 'checkups', 'checkins', 'incidents', 'manual', 'services', 'licenses', 'renting', 'collection', 'lists', 'events', 'money', 'stores', 'barcodes', 'prices', 'coupons', 'projects', 'plans', 'garden', 'holidays', 'trips', 'budget', 'splits', 'pots', 'tags'];
+const ORDER = ['places', 'things', 'recipes', 'meals', 'cooked', 'stepfixes', 'cookingplaces', 'grocery', 'pantry', 'household', 'care', 'pets', 'upkeep', 'routines', 'medicines', 'measures', 'jottings', 'checkups', 'checkins', 'incidents', 'manual', 'services', 'licenses', 'renting', 'collection', 'lists', 'events', 'money', 'stores', 'barcodes', 'prices', 'coupons', 'projects', 'plans', 'garden', 'holidays', 'trips', 'budget', 'splits', 'pots', 'tags'];
 
 function rowsIn(files: Files, info: KindInfo): number {
   return tableOf(files, info.file)?.rows.length ?? 0;
