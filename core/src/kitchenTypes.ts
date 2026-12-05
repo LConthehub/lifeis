@@ -146,6 +146,19 @@ export type PantryInput = {
   /** A day, as 2046-03-05. */
   expires_on?: string | null;
   low_at?: number | null;
+  /** The day it was frozen, as 2046-03-05. Left out: unchanged. null: none. */
+  frozen_on?: string | null;
+};
+
+/** The part of a frozen food that was moved to a fridge place to thaw. */
+export type PantryThawing = {
+  quantity: number;
+  /** "1 block", or "some". */
+  amount: string;
+  place_id: number | null;
+  place: string | null;
+  expires_on: string | null;
+  days_left: number | null;
 };
 
 export type PantryItem = {
@@ -170,6 +183,14 @@ export type PantryItem = {
   amount: string;
   /** The amount leans on a kitchen estimate (a cup of flour is about 120 g), so it is shown as "about". */
   about: boolean;
+  /** The day it was frozen, for quality. */
+  frozen_on: string | null;
+  /** Kept in a freezer place. */
+  in_freezer: boolean;
+  /** Days to use it after moving it to a fridge place (tofu 3, ground meat and poultry 1, roasts and chops 3), or null when no number is known. */
+  thaw_days: number | null;
+  /** The part that is thawing in a fridge place, or null. */
+  thawing: PantryThawing | null;
 };
 
 export type PlanInput = {
