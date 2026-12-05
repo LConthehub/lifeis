@@ -521,3 +521,28 @@ it('changes pantry amounts only with their own tick, which is set in Settings an
   expect(noAdd.json.result.content[0].text).toMatch(/may not add things/);
   expect(await listed()).not.toContain('add_to_pantry');
 });
+
+it('checks off and removes grocery lines only with their own tick, set in Settings', async () => {
+  const admin = await owner();
+  await admin.put('/api/connector/household', { on: true });
+  const app = visitor();
+  const { access_token: access } = await connect(admin, app, { sections: ['kitchen'], may_add: true });
+  const listed = async () => ((await rpc(app, access, { jsonrpc: '2.0', id: 1, method: 'tools/list' })).json.result.tools as { name: string; annotations: { destructiveHint: boolean } }[]);
+  expect((await listed()).map((t) => t.name)).not.toContain('remove_groceries');
+  await call(app, access, 'add_groceries', { items: ['pears', 'plums'] });
+  const lines = async () => JSON.parse((await call(app, access, 'get_grocery_list', { include_checked: true })).json.result.content[0].text).grocery_list as { id: number; item: string; checked: boolean }[];
+  const pears = (await lines()).find((l) => l.item === 'pears')!;
+  const refused = await call(app, access, 'remove_groceries', { ids: [pears.id] });
+  expect(refused.json.result.isError).toBe(true);
+  expect(refused.json.result.content[0].text).toMatch(/may not check off or remove grocery lines.*Settings, under Connections/);
+  expect((await lines()).length).toBe(2);
+
+  const id = (await admin.get('/api/connector')).json.connections[0].id as number;
+  expect((await admin.put(`/api/connector/connections/${id}`, { may_tidy_groceries: true })).json.connections[0]).toMatchObject({ may_add: true, may_change_pantry: false, may_tidy_groceries: true });
+  expect((await listed()).filter((t) => t.annotations.destructiveHint).map((t) => t.name)).toEqual(['remove_groceries']);
+  expect((await call(app, access, 'check_off_groceries', { items: ['plums'] })).json.result.content[0].text).toMatch(/^Checked off: plums/);
+  expect((await lines()).find((l) => l.item === 'plums')!.checked).toBe(true);
+  expect((await call(app, access, 'remove_groceries', { ids: [pears.id] })).json.result.content[0].text).toMatch(/^Removed from the grocery list: pears/);
+  expect((await lines()).map((l) => l.item)).toEqual(['plums']);
+  expect((await admin.get('/api/kitchen/pantry')).json.items).toEqual([]);
+});
