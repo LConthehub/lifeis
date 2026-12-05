@@ -500,6 +500,10 @@ it('upgrades from the version before pet routines: routines and ticks kept, tick
   await mine().tick(r.times[0]!.steps[0]!.id, true);
   await db.run('DROP TABLE cooking_step_fixes');
   await db.run('DROP TABLE cooking_places');
+  await db.run('ALTER TABLE pantry DROP COLUMN frozen_on');
+  await db.run('ALTER TABLE pantry DROP COLUMN thawing_qty');
+  await db.run('ALTER TABLE pantry DROP COLUMN thawing_place_id');
+  await db.run('ALTER TABLE pantry DROP COLUMN thawing_expires_on');
   for (const table of ['routine_closed', 'dont_forget_hidden', 'ai_log', 'ai_connections', 'ai_clients']) await db.run(`DROP TABLE ${table}`);
   for (const table of ['incident_additions', 'incidents', 'checkins', 'checkups']) await db.run(`DROP TABLE ${table}`);
   await db.run('DROP TABLE measure_entries');
@@ -677,6 +681,10 @@ it('upgrades from the version before workouts: routines and ticks stay, as plain
   await mine().tick(r.times[0]!.steps[0]!.id, true);
   await db.run('DROP TABLE cooking_step_fixes');
   await db.run('DROP TABLE cooking_places');
+  await db.run('ALTER TABLE pantry DROP COLUMN frozen_on');
+  await db.run('ALTER TABLE pantry DROP COLUMN thawing_qty');
+  await db.run('ALTER TABLE pantry DROP COLUMN thawing_place_id');
+  await db.run('ALTER TABLE pantry DROP COLUMN thawing_expires_on');
   for (const table of ['routine_closed', 'dont_forget_hidden', 'ai_log', 'ai_connections', 'ai_clients']) await db.run(`DROP TABLE ${table}`);
   for (const table of ['incident_additions', 'incidents', 'checkins', 'checkups']) await db.run(`DROP TABLE ${table}`);
   await db.run('DROP TABLE measure_entries');

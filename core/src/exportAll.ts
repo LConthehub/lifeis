@@ -472,9 +472,9 @@ async function gather(q: Queries, owner: number, today: string, out: Out): Promi
     (await all('SELECT label, quantity, unit, note, from_plan, done FROM grocery WHERE HOUSE(owner_id) ORDER BY done, id'))
       .map((g) => [str(g.label), str(g.quantity), str(g.unit), str(g.note), yes(g.from_plan), yes(g.done)]));
   // "Where" is the place as its full path ("Kitchen › Fridge"); food with no place says its older spot. "Older spot" keeps that spot as it was saved.
-  out.csv('pantry.csv', ['What', 'Amount', 'Unit', 'Where', 'Use by', 'Running low at', 'Older spot'],
-    (await all('SELECT i.name, p.quantity, p.unit, p.location, p.place_id, p.expires_on, p.low_at FROM pantry p JOIN ingredients i ON i.id = p.ingredient_id WHERE HOUSE(p.owner_id) ORDER BY i.name COLLATE NOCASE'))
-      .map((p) => [str(p.name), str(p.quantity), str(p.unit), where(p.place_id) || str(p.location), str(p.expires_on), str(p.low_at), str(p.location)]));
+  out.csv('pantry.csv', ['What', 'Amount', 'Unit', 'Where', 'Use by', 'Running low at', 'Older spot', 'Frozen on', 'Thawing amount', 'Thawing where', 'Thawing use by'],
+    (await all('SELECT i.name, p.quantity, p.unit, p.location, p.place_id, p.expires_on, p.low_at, p.frozen_on, p.thawing_qty, p.thawing_place_id, p.thawing_expires_on FROM pantry p JOIN ingredients i ON i.id = p.ingredient_id WHERE HOUSE(p.owner_id) ORDER BY i.name COLLATE NOCASE'))
+      .map((p) => [str(p.name), str(p.quantity), str(p.unit), where(p.place_id) || str(p.location), str(p.expires_on), str(p.low_at), str(p.location), str(p.frozen_on), str(p.thawing_qty), where(p.thawing_place_id), str(p.thawing_expires_on)]));
   // "Price" is what was paid; "Saved" is what was taken off it (the full price is the two together).
   out.csv('prices.csv', ['What', 'Price', 'Amount', 'Unit', 'Shop', 'Day', 'A guess, not a receipt', 'Barcode', 'Saved'],
     (await all('SELECT label, cents, quantity, unit, store, day, assumed, barcode, saved_cents FROM prices WHERE HOUSE(owner_id) ORDER BY day, id'))
@@ -1898,10 +1898,14 @@ const importers: Record<string, Importer> = {
       const word = said.toLowerCase();
       const path = word === 'fridge' ? 'Kitchen › Fridge' : word === 'freezer' ? 'Kitchen › Freezer' : here.includes(word) ? '' : said;
       const placeId = path ? await book.ensure(path) : null;
+      const thawQty = numberOf(cellOf(row, 'Thawing amount'));
+      const thawPath = thawQty !== null && thawQty > 0 ? cellOf(row, 'Thawing where') : '';
+      const thawPlace = thawPath ? await book.ensure(thawPath) : null;
       const place = here.includes(older) ? older : here.includes(word) ? word : '';
-      await c.tx.run('INSERT INTO pantry (owner_id, ingredient_id, quantity, unit, location, place_id, expires_on, low_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)',
+      await c.tx.run('INSERT INTO pantry (owner_id, ingredient_id, quantity, unit, location, place_id, expires_on, low_at, frozen_on, thawing_qty, thawing_place_id, thawing_expires_on, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
         [c.owner, await ingredientFor(c.tx, c.owner, name!), quantity !== null && quantity >= 0 ? quantity : null, units.canonical(clean(cellOf(row, 'Unit'), 20)), place || null, placeId,
-          dayOf(cellOf(row, 'Use by')), numberOf(cellOf(row, 'Running low at')), c.at]);
+          dayOf(cellOf(row, 'Use by')), numberOf(cellOf(row, 'Running low at')), dayOf(cellOf(row, 'Frozen on')),
+          thawQty, thawPlace, thawQty !== null ? dayOf(cellOf(row, 'Thawing use by')) : null, c.at]);
       d.fresh += 1;
     }
     return d;

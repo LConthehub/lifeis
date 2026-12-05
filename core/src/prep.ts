@@ -26,6 +26,8 @@ import { sharing, within } from './household.ts';
 import { holidays } from './holidays.ts';
 import { reminders, zoneNow, type Channel, type Digest, type ReminderTools } from './reminders.ts';
 import { addDays, clean, dayNumber, stamp, todayOf, type Clock } from './small.ts';
+import { placePaths } from './inventory.ts';
+import { coldWaterWords, isFreezerPath, thawLead } from './thaw.ts';
 
 export const PREP_RULES = ['night_before', 'morning_of', 'hours_before'] as const;
 export type PrepRule = (typeof PREP_RULES)[number];
@@ -56,7 +58,9 @@ export type Coming = {
   /** False for a step that is shown but never sent. */
   remind: boolean;
   /** 'recipe' for a step kept on the recipe, 'meal' for a one-off on the planned meal. */
-  source: 'recipe' | 'meal';
+  source: 'recipe' | 'meal' | 'thaw';
+  /** For 'thaw' (food only in a freezer, worked out, never kept): what to move, by which day in words, whether that day has passed, and the cold water way (only once it has). */
+  thaw?: { name: string; by: string; late: boolean; cold_water: string | null };
   due_day: string;
   due_time: string;
   /** "tonight 8 pm", "tomorrow morning 7 am". */
@@ -204,9 +208,37 @@ export function prep(db: Db, owner: number, clock: Clock = () => new Date()) {
      LEFT JOIN recipes r ON r.id = m.recipe_id LEFT JOIN meal_names n ON n.id = m.meal_name_id
      WHERE ${mine('m.owner_id')} AND m.day >= ? AND m.day <= ? AND m.cooked_on IS NULL ORDER BY m.day, m.id`, [from, to]);
 
+  /** Food a meal's recipe uses that the pantry keeps only in a freezer: when to move it to the fridge. Never sent late; a day gone by shows the cold water way. */
+  async function thaws(m: MealRow, eat: string, today: string, paths: () => Promise<Map<number, string>>): Promise<Coming[]> {
+    if (m.recipe_id === null || m.day < today) return [];
+    const rows = await db.all<{ id: number; name: string; quantity: number | null; unit: string | null; place_id: number | null; location: string | null; thawing_qty: number | null }>(
+      `SELECT DISTINCT p.id, i.name, p.quantity, p.unit, p.place_id, p.location, p.thawing_qty FROM recipe_lines l JOIN pantry p ON p.ingredient_id = l.ingredient_id
+       JOIN ingredients i ON i.id = p.ingredient_id WHERE l.recipe_id = ? AND l.part = 'ingredients' AND l.is_heading = 0 AND ${mine('p.owner_id')} ORDER BY i.name`, [m.recipe_id]);
+    const out: Coming[] = [];
+    for (const p of rows) {
+      if (p.quantity === 0 || (p.thawing_qty ?? 0) > 0) continue;
+      if (!(p.place_id !== null ? isFreezerPath((await paths()).get(p.place_id)) : p.location === 'freezer')) continue;
+      const lead = thawLead(p.quantity, p.unit);
+      const due: Moment = lead.big ? { day: addDays(m.day, -lead.days), time: '08:00' } : { day: addDays(m.day, -1), time: NIGHT_AT };
+      const late = due.day < today;
+      const gap = dayNumber(due.day) - dayNumber(today);
+      const by = gap === 0 ? 'today' : gap === 1 ? 'tomorrow' : gap >= 2 && gap <= 6 ? WEEKDAYS[new Date(`${due.day}T00:00:00Z`).getUTCDay()]! : due.day;
+      const name = p.name.charAt(0).toUpperCase() + p.name.slice(1);
+      out.push({
+        key: `${m.id}|thaw${p.id}|${due.day}T${due.time}`, meal_id: m.id, meal_day: m.day, meal: m.meal, what: m.recipe_title ?? m.title ?? m.meal,
+        eat_time: eat, words: late ? `${name} is still in the freezer` : `${name}: Move to the fridge by ${by}`, remind: !late, source: 'thaw',
+        due_day: due.day, due_time: due.time, label: whenWords(due, today),
+        thaw: { name: p.name, by, late, cold_water: late ? coldWaterWords(p.quantity, p.unit) : null },
+      });
+    }
+    return out;
+  }
+
   /** Every step of the meals eaten between two days, worked out. Past ones are left out unless `past` says otherwise. */
   async function coming(from: string, to: string, today: string, past: Moment | null): Promise<Coming[]> {
     const out: Coming[] = [];
+    let pathMap: Map<number, string> | null = null;
+    const paths = async () => (pathMap ??= placePaths(await db.all(`SELECT id, parent_id, name, note FROM places WHERE ${mine('owner_id')}`)));
     for (const m of await mealRows(from, to)) {
       // The meal's own time; else the time of its own meal name ("Meal prep" at 14:00); else the usual for the built-in meal it sits under.
       const eat = timeOk(m.eat_time) ? m.eat_time : timeOk(m.name_time) ? m.name_time : EAT_DEFAULTS[m.meal];
@@ -214,6 +246,7 @@ export function prep(db: Db, owner: number, clock: Clock = () => new Date()) {
         `SELECT id, words, rule, at_time, hours, remind, 'meal' AS source FROM prep_steps WHERE ${mine()} AND meal_plan_id = ?
          UNION ALL SELECT id, words, rule, at_time, hours, remind, 'recipe' AS source FROM prep_steps WHERE ${mine()} AND recipe_id = ? AND ? IS NOT NULL
          ORDER BY source DESC, id`, [m.id, m.recipe_id, m.recipe_id]);
+      out.push(...await thaws(m, eat, today, paths));
       for (const r of rows) {
         const due = prepTime({ rule: r.rule, at: r.at_time, hours: r.hours }, m.day, eat);
         if (past && momentMinutes(due) < momentMinutes(past)) continue;
@@ -278,7 +311,7 @@ export function prep(db: Db, owner: number, clock: Clock = () => new Date()) {
       dayNumber(from); dayNumber(to);
       const now = await localNow();
       // A step is due at most 72 hours before its meal.
-      return (await coming(from, addDays(to, 4), now.day, keepPast ? null : now)).filter((c) => c.due_day >= from && c.due_day <= to);
+      return (await coming(from, addDays(to, 4), now.day, keepPast ? null : now)).filter((c) => (c.due_day >= from && c.due_day <= to) || (c.thaw?.late === true && c.meal_day >= from && c.meal_day <= to));
     },
   };
   return sharing(db, owner, (ids) => { reach = ids; }, part);

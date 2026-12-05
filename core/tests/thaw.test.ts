@@ -1,0 +1,139 @@
+/** Frozen food: "Move to thaw", thaw reminders from the meal plan, the download, and the AI connector reading and naming places. */
+import { beforeEach, expect, it } from 'vitest';
+import { callTool, type Live } from '../src/connector.ts';
+import type { Db } from '../src/db.ts';
+import { bringInDownload, exportEverything, splitDownload } from '../src/exportAll.ts';
+import { kitchen, type Kitchen } from '../src/kitchen.ts';
+import { LATEST, migrate } from '../src/migrations.ts';
+import { prep, prepDue } from '../src/prep.ts';
+import { coldWaterWords, thawLead, thawUseByDays } from '../src/thaw.ts';
+import { memoryDb } from './memoryDb.ts';
+
+let db: Db;
+let owner: number;
+let k: Kitchen;
+const clock = Object.assign(() => new Date(2046, 2, 5, 10, 0, 0), { today: () => '2046-03-05' });
+const problem = (status: number) => expect.objectContaining({ name: 'Problem', status });
+const one = async (name: string) => (await k.listPantry()).items.find((i) => i.name.toLowerCase() === name)!;
+
+beforeEach(async () => {
+  db = memoryDb();
+  expect(await migrate(db)).toBe(LATEST);
+  owner = (await db.run("INSERT INTO users (username, password_hash, kind, created_at) VALUES ('charlie', 'x', 'adult', 'now')")).lastId;
+  k = kitchen(db, owner, clock);
+  await k.listPantry(true);
+});
+
+it('the owner\'s numbers: tofu 3 days, ground meat and poultry 1, roasts and chops 3, anything else none', () => {
+  expect(['Tofu', 'extra firm tofu', 'ground beef', 'Ground turkey', 'chicken thighs', 'pork roast', 'lamb chops', 'turkey', 'peas', 'bread'].map((name) => thawUseByDays(name)))
+    .toEqual([3, 3, 1, 1, 1, 3, 3, 1, null, null]);
+  // A big item thaws first (one day per 5 lb), and the owner's days count from then.
+  expect([thawUseByDays('turkey', 14, 'lb'), thawUseByDays('turkey', 4, 'lb'), thawUseByDays('pork roast', 6, 'lb'), thawUseByDays('peas', 20, 'lb')]).toEqual([4, 1, 5, null]);
+  expect(thawLead(2, 'lb')).toEqual({ days: 1, big: false });
+  expect(thawLead(14, 'lb')).toEqual({ days: 4, big: true });
+  expect(thawLead(5, 'lb')).toEqual({ days: 2, big: true });
+  expect(thawLead(3, null)).toEqual({ days: 1, big: false });
+  expect(coldWaterWords(14, 'lb')).toBe('Cold water way: about 30 minutes per pound (about 7 hours for 14 lb). Change the water every 30 minutes, and cook it right away.');
+});
+
+it('Move to thaw moves one block, keeps the rest frozen, and sets the use-by from today', async () => {
+  const freezer = (await k.listPantry()).items.length; // none yet
+  expect(freezer).toBe(0);
+  await k.savePantry({ name: 'Tofu', quantity: 3, unit: 'block', location: 'freezer', frozen_on: '2046-02-01' });
+  const before = await one('tofu');
+  expect([before.in_freezer, before.thaw_days, before.frozen_on, before.thawing]).toEqual([true, 3, '2046-02-01', null]);
+  const moved = await k.moveToThaw(before.id);
+  expect(moved.quantity).toBe(3);
+  expect(moved.place).toBe('Kitchen › Freezer');
+  expect(moved.thawing).toMatchObject({ quantity: 1, place: 'Kitchen › Fridge', expires_on: '2046-03-08', days_left: 3 });
+  const again = await k.moveToThaw(before.id);
+  expect(again.thawing).toMatchObject({ quantity: 2, expires_on: '2046-03-08' });
+  await k.moveToThaw(before.id);
+  await expect(k.moveToThaw(before.id)).rejects.toEqual(problem(400));
+  // Using the thawing part takes one off the amount.
+  const used = await k.usedThawed(before.id);
+  expect([used.quantity, used.thawing?.quantity]).toEqual([2, 2]);
+  // Saving the item again keeps the frozen day.
+  await k.savePantry({ name: 'Tofu', quantity: 2, unit: 'block', location: 'freezer' });
+  expect((await one('tofu')).frozen_on).toBe('2046-02-01');
+});
+
+it('with no count, or a weight, all of it moves; food that is not in a freezer is refused; food with no number gets no use-by', async () => {
+  await k.savePantry({ name: 'Turkey', quantity: 14, unit: 'lb', location: 'freezer' });
+  await k.savePantry({ name: 'Peas', location: 'freezer', expires_on: '2046-09-01' });
+  await k.savePantry({ name: 'Milk', quantity: 1, location: 'fridge' });
+  const turkey = await k.moveToThaw((await one('turkey')).id);
+  expect([turkey.place, turkey.expires_on, turkey.thawing, turkey.in_freezer, turkey.location]).toEqual(['Kitchen › Fridge', '2046-03-09', null, false, 'fridge']);
+  const peas = await k.moveToThaw((await one('peas')).id);
+  expect([peas.place, peas.expires_on]).toEqual(['Kitchen › Fridge', '2046-09-01']);
+  await expect(k.moveToThaw((await one('milk')).id)).rejects.toEqual(problem(400));
+  await expect(k.moveToThaw(99999)).rejects.toEqual(problem(404));
+});
+
+it('with more than one fridge place, the person picks', async () => {
+  await k.savePantry({ name: 'Tofu', quantity: 2, unit: 'block', location: 'freezer' });
+  const { inventory } = await import('../src/inventory.ts');
+  const spare = (await inventory(db, owner).listPlaces()).find((p) => p.path === 'Kitchen')!.id;
+  await inventory(db, owner).createPlace({ name: 'Garage fridge', parent_id: spare });
+  const list = await k.listPantry();
+  expect(list.fridges.map((f) => f.path)).toEqual(['Kitchen › Fridge', 'Kitchen › Garage fridge']);
+  await expect(k.moveToThaw((await one('tofu')).id)).rejects.toEqual(problem(400));
+  await expect(k.moveToThaw((await one('tofu')).id, { place_id: 99999 })).rejects.toEqual(problem(400));
+  const moved = await k.moveToThaw((await one('tofu')).id, { place_id: list.fridges[1]!.id });
+  expect(moved.thawing?.place).toBe('Kitchen › Garage fridge');
+});
+
+it('a meal whose recipe uses food only in a freezer says when to move it, and the cold water way once the day has passed', async () => {
+  await k.savePantry({ name: 'Turkey', quantity: 14, unit: 'lb', location: 'freezer' });
+  await k.savePantry({ name: 'Tofu', quantity: 2, unit: 'block', location: 'freezer' });
+  await k.savePantry({ name: 'Rice', quantity: 2, unit: 'lb', location: 'pantry' });
+  const bird = (await k.createRecipe({ title: 'Roast turkey', ingredients_text: '14 lb turkey\n1 cup rice' })).id;
+  const bowl = (await k.createRecipe({ title: 'Tofu bowl', ingredients_text: '1 block tofu\n1 cup rice' })).id;
+  const big = (await k.addPlan({ day: '2046-03-10', meal: 'dinner', recipe_id: bird })).id;
+  const small = (await k.addPlan({ day: '2046-03-07', meal: 'dinner', recipe_id: bowl })).id;
+  const late = (await k.addPlan({ day: '2046-03-06', meal: 'dinner', recipe_id: bowl })).id;
+  const week = await prep(db, owner, clock).forMeals('2046-03-05', '2046-03-11');
+  const line = (id: number) => week.filter((c) => c.meal_id === id && c.source === 'thaw').map((c) => [c.words, c.due_day, c.due_time, c.thaw?.late, c.remind]);
+  // 14 lb: three days for the weight and one spare is four days before the 10th.
+  expect(line(big)).toEqual([['Turkey: Move to the fridge by tomorrow', '2046-03-06', '08:00', false, true]]);
+  expect(line(small)).toEqual([['Tofu: Move to the fridge by tomorrow', '2046-03-06', '20:00', false, true]]);
+  expect(line(late)).toEqual([['Tofu: Move to the fridge by today', '2046-03-05', '20:00', false, true]]);
+  // Tonight's meal at 6 pm tomorrow: the night before is tonight, not yet late. Move the meal to today for a late one.
+  const today = (await k.addPlan({ day: '2046-03-05', meal: 'dinner', recipe_id: bowl })).id;
+  const now = await prep(db, owner, clock).forMeals('2046-03-05', '2046-03-05');
+  const lateOne = now.find((c) => c.meal_id === today && c.source === 'thaw')!;
+  expect([lateOne.words, lateOne.thaw?.late, lateOne.remind, lateOne.thaw?.cold_water]).toEqual(['Tofu is still in the freezer', true, false, 'Cold water way: about 30 minutes per pound. Change the water every 30 minutes, and cook it right away.']);
+  // Late ones also show where Home looks (the day's prep) but are never sent.
+  expect((await prep(db, owner, clock).due('2046-03-05', '2046-03-05')).some((c) => c.meal_id === today && c.thaw?.late)).toBe(true);
+  expect(await prepDue(db, new Date(2046, 2, 5, 20, 0, 0), {})).toEqual([]);
+  // Once the tofu is moved (or only part of it is thawing), the line goes away.
+  await k.moveToThaw((await one('tofu')).id);
+  const after = await prep(db, owner, clock).forMeals('2046-03-05', '2046-03-11');
+  expect(after.filter((c) => c.source === 'thaw').map((c) => c.meal_id)).toEqual([big]);
+});
+
+it('Frozen on and the thawing part go into the download and come back', async () => {
+  await k.savePantry({ name: 'Tofu', quantity: 3, unit: 'block', location: 'freezer', frozen_on: '2046-02-01' });
+  await k.moveToThaw((await one('tofu')).id);
+  const { files } = await splitDownload((await exportEverything(db, owner)).bytes);
+  expect(files['pantry.csv']).toContain('2046-02-01');
+  const hank = (await db.run("INSERT INTO users (username, password_hash, kind, created_at) VALUES ('hank', 'x', 'adult', 'now')")).lastId;
+  const done = await bringInDownload(db, hank, files, ['places', 'pantry']);
+  for (const kind of done.kinds) expect(kind.ok, ).toBe(true);
+  const back = (await kitchen(db, hank, clock).listPantry()).items.find((i) => i.name === 'Tofu')!;
+  expect([back.frozen_on, back.thawing?.quantity, back.thawing?.place, back.thawing?.expires_on]).toEqual(['2046-02-01', 1, 'Kitchen › Fridge', '2046-03-08']);
+});
+
+it('the AI connector reads each place, and add_to_pantry names a place or refuses one that is not there', async () => {
+  const live: Live = { id: 1, owner, name: 'Claude', sections: ['kitchen'], may_add: true, may_change_pantry: false };
+  await db.run("INSERT INTO ai_connections (id, owner_id, client_id, app_name, name, sections, may_add, may_change_pantry, access_hash, refresh_hash, created_at) VALUES (1, ?, 'c1', 'Claude', 'Claude', 'kitchen', 1, 0, 'aaa', 'bbb', '2046-03-01T10:00:00+00:00')", [owner]);
+  const call = (tool: string, args: Record<string, unknown>) => callTool(db, clock, live, tool, args);
+  const said = await call('add_to_pantry', { items: [{ name: 'Tofu', amount: 2, unit: 'block', place: 'Kitchen › Freezer' }, { name: 'Milk', place: 'fridge' }] });
+  expect(said).toContain('Tofu (now 2 block, new, in Kitchen › Freezer)');
+  expect(await call('get_pantry', {})).toContain('"place":"Kitchen › Freezer"');
+  expect(await call('get_pantry', {})).toContain('"place":"Kitchen › Fridge"');
+  await expect(call('add_to_pantry', { items: [{ name: 'Beans' }, { name: 'Ice', place: 'Moon base' }] })).rejects.toThrow(/no place called "Moon base"/);
+  expect(await one('beans')).toBeUndefined();
+  // Moving stays in the app: there is no tool for it.
+  await expect(call('move_to_thaw', {})).rejects.toBeDefined();
+});

@@ -9,7 +9,8 @@ import PlacePicker from '../components/PlacePicker';
 import { FoodDatalist, useFoodSuggestions } from '../components/FoodSuggestions';
 import Modal, { Field, inputClass, buttonClass, quietButtonClass, cardClass, errorMessage, HowThisWorks } from '../components/ui';
 
-const BLANK = { name: '', quantity: '', unit: '', place_id: '', expires_on: '', low_at: '' };
+const BLANK = { name: '', quantity: '', unit: '', place_id: '', expires_on: '', low_at: '', frozen_on: '' };
+const dayWords = (day) => new Date(`${day}T00:00:00`).toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
 const NO_SPOT = 'No spot yet';
 const SHOW = 5;
 const chip = (on) => `min-h-[44px] shrink-0 whitespace-nowrap rounded-full px-4 text-sm ${on ? 'bg-life-700 text-white dark:bg-life-500' : 'bg-life-50 text-life-800 dark:bg-life-700 dark:text-life-50'}`;
@@ -33,7 +34,7 @@ export default function Pantry() {
   const word = q.trim().toLowerCase();
   const found = data.items.filter((p) => !word || p.name.toLowerCase().includes(word) || (p.place || '').toLowerCase().includes(word));
   const edit = (p) => setEditing({ ...BLANK, ...p, quantity: p.quantity ?? '', unit: p.unit || '', place_id: p.place_id ?? '',
-    expires_on: p.expires_on || '', low_at: p.low_at ?? '' });
+    expires_on: p.expires_on || '', low_at: p.low_at ?? '', frozen_on: p.frozen_on || '' });
   // Rooms are the first word of a path. Room chips only help once there are two or more.
   const roomOf = (p) => (p.place ? p.place.split(' › ')[0] : null);
   const rooms = [...new Set(found.map(roomOf).filter(Boolean))].sort((x, y) => x.toLowerCase().localeCompare(y.toLowerCase()));
@@ -104,11 +105,14 @@ export default function Pantry() {
                     <ul>
                       {list.map((p) => (
                         <li key={p.id}>
-                          <button type="button" onClick={() => edit(p)} className="flex min-h-[44px] w-full items-center gap-2 py-2 pl-6 text-left">
+                          <button type="button" onClick={() => edit(p)} className="flex min-h-[44px] w-full flex-wrap items-center gap-x-2 py-2 pl-6 text-left">
                             <span className="flex-1 text-sm text-gray-800 dark:text-life-50">{p.name}</span>
                             {p.low && <span className="rounded bg-honey-100 px-1.5 text-[11px] text-honey-700">low</span>}
                             {p.days_left != null && p.days_left <= 3 && <span className="rounded bg-red-100 px-1.5 text-[11px] text-red-700">{p.days_left < 0 ? 'past its date' : p.days_left === 0 ? 'today' : `${p.days_left} days`}</span>}
                             <span className="text-sm text-gray-500 dark:text-life-300">{p.amount}</span>
+                            {p.expires_on && p.days_left > 3 && <span data-use-by className="basis-full text-xs text-gray-500 dark:text-life-300">Use by {dayWords(p.expires_on)}</span>}
+                            {p.in_freezer && p.frozen_on && <span className="basis-full text-xs text-gray-500 dark:text-life-300">Frozen {dayWords(p.frozen_on)}</span>}
+                            {p.thawing && <span data-thawing className="basis-full text-xs text-gray-600 dark:text-life-200">{p.thawing.amount} thawing{p.thawing.place ? ` in ${p.thawing.place}` : ''}{p.thawing.expires_on ? `, use by ${dayWords(p.thawing.expires_on)}` : ''}</span>}
                           </button>
                         </li>
                       ))}
@@ -130,14 +134,16 @@ export default function Pantry() {
       )}
       {editing && (
         <Modal title={editing.id ? editing.name : 'Add to the pantry'} onClose={() => setEditing(null)}>
-          <PantryForm item={editing} onDone={() => { setEditing(null); load(); }} />
+          <PantryForm item={editing} fridges={data.fridges || []} onDone={() => { setEditing(null); load(); }} />
         </Modal>
       )}
     </div>
   );
 }
 
-function PantryForm({ item, onDone }) {
+function PantryForm({ item, fridges, onDone }) {
+  const [thawing, setThawing] = useState(false);   // the Move to thaw choice is open
+  const [fridge, setFridge] = useState(fridges.length === 1 ? String(fridges[0].id) : '');
   const [form, setForm] = useState(item);
   const [error, setError] = useState('');
   const [places, setPlaces] = useState([]);
@@ -148,12 +154,21 @@ function PantryForm({ item, onDone }) {
     e.preventDefault();
     try {
       await axios.put('/api/kitchen/pantry', { name: form.name, quantity: form.quantity === '' ? null : Number(form.quantity), unit: form.unit || null,
-        place_id: form.place_id === '' ? null : form.place_id, expires_on: form.expires_on || null, low_at: form.low_at === '' ? null : Number(form.low_at) });
+        place_id: form.place_id === '' ? null : form.place_id, expires_on: form.expires_on || null, low_at: form.low_at === '' ? null : Number(form.low_at), frozen_on: form.frozen_on || null });
       onDone();
     } catch (err) {
       setError(errorMessage(err, "Couldn't save. Try again."));
     }
   };
+  const moveToThaw = async () => {
+    setError('');
+    try { await axios.post(`/api/kitchen/pantry/${form.id}/thaw`, fridges.length > 1 ? { place_id: Number(fridge) } : {}); onDone(); } catch (err) { setError(errorMessage(err, "Couldn't move it. Try again.")); }
+  };
+  const usedIt = async () => {
+    setError('');
+    try { await axios.post(`/api/kitchen/pantry/${form.id}/thawed-used`); onDone(); } catch (err) { setError(errorMessage(err, "Couldn't save. Try again.")); }
+  };
+  const counted = form.quantity !== '' && Number(form.quantity) > 1 && !['lb', 'oz', 'g', 'kg', 'cup', 'l', 'ml', 'tbsp', 'tsp'].includes((form.unit || '').toLowerCase());
   const remove = async () => {
     setError('');
     try { await axios.delete(`/api/kitchen/pantry/${form.id}`); onDone(); } catch (err) { setError(errorMessage(err, "Couldn't delete it. Try again.")); }
@@ -174,6 +189,39 @@ function PantryForm({ item, onDone }) {
         <Field label="Use by"><input type="date" value={form.expires_on} onChange={set('expires_on')} className={inputClass} /></Field>
         <Field label="Low at"><input type="number" min="0" step="any" value={form.low_at} onChange={set('low_at')} className={inputClass} /></Field>
       </div>
+      <Field label="Frozen on"><input type="date" value={form.frozen_on} onChange={set('frozen_on')} className={inputClass} /></Field>
+      {form.id && form.thawing && (
+        <div data-thawing-box className="space-y-2 rounded-lg bg-life-50 p-3 text-sm text-gray-800 dark:bg-life-700 dark:text-life-50">
+          <p>{form.thawing.amount} thawing{form.thawing.place ? ` in ${form.thawing.place}` : ''}{form.thawing.expires_on ? `. Use by ${dayWords(form.thawing.expires_on)}.` : '.'}</p>
+          <button type="button" onClick={usedIt} className={`${quietButtonClass} min-h-[44px]`}>Used it</button>
+        </div>
+      )}
+      {form.id && form.in_freezer && (
+        <div data-thaw-box className="space-y-2 rounded-lg bg-life-50 p-3 dark:bg-life-700">
+          {!thawing ? (
+            <button type="button" onClick={() => setThawing(true)} className={`${quietButtonClass} min-h-[44px]`}>Move to thaw</button>
+          ) : (
+            <>
+              <p data-thaw-says className="text-sm text-gray-800 dark:text-life-50">
+                {counted ? 'One moves to the fridge.' : 'It moves to the fridge.'}{' '}
+                {form.thaw_days ? `Use by ${dayWords((() => { const d = new Date(); d.setDate(d.getDate() + form.thaw_days); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; })())}.` : 'No use-by is set. You can type one after.'}
+              </p>
+              {fridges.length > 1 && (
+                <Field label="Which fridge">
+                  <select value={fridge} onChange={(e) => setFridge(e.target.value)} className={`${inputClass} min-h-[44px]`}>
+                    <option value="">Pick one</option>
+                    {fridges.map((f) => <option key={f.id} value={f.id}>{f.path}</option>)}
+                  </select>
+                </Field>
+              )}
+              <div className="flex gap-2">
+                <button type="button" disabled={fridges.length > 1 && !fridge} onClick={moveToThaw} className={`${buttonClass} min-h-[44px] disabled:opacity-50`}>Move to the fridge</button>
+                <button type="button" onClick={() => setThawing(false)} className={`${quietButtonClass} min-h-[44px]`}>Not now</button>
+              </div>
+            </>
+          )}
+        </div>
+      )}
       {error && <p className="text-sm text-red-600" role="alert">{error}</p>}
       <div className="flex items-center justify-between">
         {form.id ? <button type="button" onClick={remove} className="min-h-[44px] px-2 text-sm text-red-700 hover:underline dark:text-red-300">Delete</button> : <span />}
