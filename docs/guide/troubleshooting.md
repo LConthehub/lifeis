@@ -50,4 +50,4 @@ Life Is slows down anyone who guesses wrong again and again. If a web server suc
 
 ## Something else
 
-Write to hello@lifeis.living.
+Write to hello@lifeis.living, or ask on [r/lifeisliving](https://www.reddit.com/r/lifeisliving/).
