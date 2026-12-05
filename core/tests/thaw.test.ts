@@ -25,8 +25,10 @@ beforeEach(async () => {
 });
 
 it('the owner\'s numbers: tofu 3 days, ground meat and poultry 1, roasts and chops 3, anything else none', () => {
-  expect(['Tofu', 'extra firm tofu', 'ground beef', 'Ground turkey', 'chicken thighs', 'pork roast', 'lamb chops', 'turkey', 'peas', 'bread'].map(thawUseByDays))
+  expect(['Tofu', 'extra firm tofu', 'ground beef', 'Ground turkey', 'chicken thighs', 'pork roast', 'lamb chops', 'turkey', 'peas', 'bread'].map((name) => thawUseByDays(name)))
     .toEqual([3, 3, 1, 1, 1, 3, 3, 1, null, null]);
+  // A big item thaws first (one day per 5 lb), and the owner's days count from then.
+  expect([thawUseByDays('turkey', 14, 'lb'), thawUseByDays('turkey', 4, 'lb'), thawUseByDays('pork roast', 6, 'lb'), thawUseByDays('peas', 20, 'lb')]).toEqual([4, 1, 5, null]);
   expect(thawLead(2, 'lb')).toEqual({ days: 1, big: false });
   expect(thawLead(14, 'lb')).toEqual({ days: 4, big: true });
   expect(thawLead(5, 'lb')).toEqual({ days: 2, big: true });
@@ -61,7 +63,7 @@ it('with no count, or a weight, all of it moves; food that is not in a freezer i
   await k.savePantry({ name: 'Peas', location: 'freezer', expires_on: '2046-09-01' });
   await k.savePantry({ name: 'Milk', quantity: 1, location: 'fridge' });
   const turkey = await k.moveToThaw((await one('turkey')).id);
-  expect([turkey.place, turkey.expires_on, turkey.thawing, turkey.in_freezer, turkey.location]).toEqual(['Kitchen › Fridge', '2046-03-06', null, false, 'fridge']);
+  expect([turkey.place, turkey.expires_on, turkey.thawing, turkey.in_freezer, turkey.location]).toEqual(['Kitchen › Fridge', '2046-03-09', null, false, 'fridge']);
   const peas = await k.moveToThaw((await one('peas')).id);
   expect([peas.place, peas.expires_on]).toEqual(['Kitchen › Fridge', '2046-09-01']);
   await expect(k.moveToThaw((await one('milk')).id)).rejects.toEqual(problem(400));

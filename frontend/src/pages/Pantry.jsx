@@ -204,7 +204,7 @@ function PantryForm({ item, fridges, onDone }) {
             <>
               <p data-thaw-says className="text-sm text-gray-800 dark:text-life-50">
                 {counted ? 'One moves to the fridge.' : 'It moves to the fridge.'}{' '}
-                {form.thaw_days ? `Use by ${dayWords(new Date(Date.now() + form.thaw_days * 86400000).toISOString().slice(0, 10))}.` : 'No use-by is set. You can type one after.'}
+                {form.thaw_days ? `Use by ${dayWords((() => { const d = new Date(); d.setDate(d.getDate() + form.thaw_days); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; })())}.` : 'No use-by is set. You can type one after.'}
               </p>
               {fridges.length > 1 && (
                 <Field label="Which fridge">

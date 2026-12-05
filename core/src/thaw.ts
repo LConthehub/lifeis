@@ -20,10 +20,16 @@ export const THAW_USE_BY: { words: RegExp; days: number }[] = [
   { words: /\b(chicken|turkey|duck|goose|hen|poultry)\b/i, days: 1 },
 ];
 
-/** Days of use-by after moving a food from the freezer, or null when the owner's list has no number for it. */
-export function thawUseByDays(name: string): number | null {
+/**
+ * Days of use-by after moving a food from the freezer, or null when the owner's list has no number for it. A big item
+ * (5 lb or more) first takes its days to thaw in the fridge (one per 5 lb), and the owner's days count from then, so a
+ * 14 lb turkey moved today is not past its use-by while it is still thawing.
+ */
+export function thawUseByDays(name: string, quantity: number | null = null, unit: string | null = null): number | null {
   const hit = THAW_USE_BY.find((rule) => rule.words.test(name));
-  return hit ? hit.days : null;
+  if (!hit) return null;
+  const lb = poundsOf(quantity, unit);
+  return lb !== null && lb >= BIG_POUNDS ? hit.days + Math.ceil(lb / POUNDS_PER_DAY - 1e-9) : hit.days;
 }
 
 /** A big item: this many pounds or more is counted by weight; anything smaller goes to the fridge the night before. */
