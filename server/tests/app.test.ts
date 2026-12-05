@@ -1351,9 +1351,9 @@ it('a database from before things and projects is upgraded, with a copy saved fi
   // Put the database back to how version 2 left it: the kitchen, and none of the newer tables.
   await database.db.run('DROP TABLE cooking_places');
   await database.db.run('ALTER TABLE pantry DROP COLUMN frozen_on');
-  await database.db.run('ALTER TABLE pantry DROP COLUMN thawing_qty');
-  await database.db.run('ALTER TABLE pantry DROP COLUMN thawing_place_id');
-  await database.db.run('ALTER TABLE pantry DROP COLUMN thawing_expires_on');
+  await database.db.run('ALTER TABLE pantry DROP COLUMN opened_on');
+  await database.db.run('ALTER TABLE pantry DROP COLUMN thawed_on');
+  await database.db.run('DROP TABLE pantry_batches');
   await database.db.run('DROP TABLE cooking_step_fixes');
   await database.db.run('ALTER TABLE events DROP COLUMN travel_minutes');
   await database.db.run('DROP TABLE money_goal_lines');

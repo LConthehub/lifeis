@@ -15,6 +15,9 @@ let k: Kitchen;
 const clock = Object.assign(() => new Date(2046, 2, 5, 10, 0, 0), { today: () => '2046-03-05' });
 const problem = (status: number) => expect.objectContaining({ name: 'Problem', status });
 const one = async (name: string) => (await k.listPantry()).items.find((i) => i.name.toLowerCase() === name)!;
+const fridgeId = async () => (await k.listPantry()).fridges[0]!.id;
+/** Move food out of a freezer into the fridge, the way the app does. */
+const thaw = async (name: string, quantity?: number, place?: number) => { const item = await one(name); return k.moveBatch(item.id, { batch_id: item.batches.find((b) => b.in_freezer)?.id ?? item.batches[0]!.id, quantity, place_id: place ?? await fridgeId() }); };
 
 beforeEach(async () => {
   db = memoryDb();
@@ -36,38 +39,36 @@ it('the owner\'s numbers: tofu 3 days, ground meat and poultry 1, roasts and cho
   expect(coldWaterWords(14, 'lb')).toBe('Cold water way: about 30 minutes per pound (about 7 hours for 14 lb). Change the water every 30 minutes, and cook it right away.');
 });
 
-it('Move to thaw moves one block, keeps the rest frozen, and sets the use-by from today', async () => {
-  const freezer = (await k.listPantry()).items.length; // none yet
-  expect(freezer).toBe(0);
+it('Moving one block to the fridge splits it off as its own batch, keeps the rest frozen, and sets the use-by from today', async () => {
+  expect((await k.listPantry()).items.length).toBe(0);
   await k.savePantry({ name: 'Tofu', quantity: 3, unit: 'block', location: 'freezer', frozen_on: '2046-02-01' });
   const before = await one('tofu');
-  expect([before.in_freezer, before.thaw_days, before.frozen_on, before.thawing]).toEqual([true, 3, '2046-02-01', null]);
-  const moved = await k.moveToThaw(before.id);
-  expect(moved.quantity).toBe(3);
-  expect(moved.place).toBe('Kitchen › Freezer');
-  expect(moved.thawing).toMatchObject({ quantity: 1, place: 'Kitchen › Fridge', expires_on: '2046-03-08', days_left: 3 });
-  const again = await k.moveToThaw(before.id);
-  expect(again.thawing).toMatchObject({ quantity: 2, expires_on: '2046-03-08' });
-  await k.moveToThaw(before.id);
-  await expect(k.moveToThaw(before.id)).rejects.toEqual(problem(400));
-  // Using the thawing part takes one off the amount.
-  const used = await k.usedThawed(before.id);
-  expect([used.quantity, used.thawing?.quantity]).toEqual([2, 2]);
-  // Saving the item again keeps the frozen day.
-  await k.savePantry({ name: 'Tofu', quantity: 2, unit: 'block', location: 'freezer' });
+  expect([before.in_freezer, before.thaw_days, before.frozen_on, before.split, before.batches.length]).toEqual([true, 3, '2046-02-01', false, 1]);
+  const moved = await thaw('tofu', 1);
+  expect([moved.quantity, moved.split, moved.amount]).toEqual([3, true, '3 blocks']);
+  const [frozen, thawing] = [...moved.batches].sort((a, b) => Number(b.in_freezer) - Number(a.in_freezer));
+  expect([frozen!.amount, frozen!.place, frozen!.in_freezer, frozen!.frozen_on, frozen!.thawed_on]).toEqual(['2 blocks', 'Kitchen › Freezer', true, '2046-02-01', null]);
+  expect([thawing!.amount, thawing!.place, thawing!.expires_on, thawing!.days_left, thawing!.thawed_on, thawing!.frozen_on]).toEqual(['1 block', 'Kitchen › Fridge', '2046-03-08', 3, '2046-03-05', '2046-02-01']);
+  // The next block joins the thawing batch, which keeps its day.
+  const again = await thaw('tofu', 1);
+  expect(again.batches.map((b) => b.amount).sort()).toEqual(['1 block', '2 blocks']);
+  expect(again.batches.find((b) => !b.in_freezer)!.amount).toBe('2 blocks');
+  // Saving the food again keeps its batches and the frozen day.
+  await k.savePantry({ name: 'Tofu', quantity: 3, unit: 'block', location: 'freezer' });
+  expect((await one('tofu')).split).toBe(true);
   expect((await one('tofu')).frozen_on).toBe('2046-02-01');
 });
 
-it('with no count, or a weight, all of it moves; food that is not in a freezer is refused; food with no number gets no use-by', async () => {
+it('with no count, or a weight, all of it moves; food that is not in a freezer is still movable; food with no number gets no use-by', async () => {
   await k.savePantry({ name: 'Turkey', quantity: 14, unit: 'lb', location: 'freezer' });
   await k.savePantry({ name: 'Peas', location: 'freezer', expires_on: '2046-09-01' });
-  await k.savePantry({ name: 'Milk', quantity: 1, location: 'fridge' });
-  const turkey = await k.moveToThaw((await one('turkey')).id);
-  expect([turkey.place, turkey.expires_on, turkey.thawing, turkey.in_freezer, turkey.location]).toEqual(['Kitchen › Fridge', '2046-03-09', null, false, 'fridge']);
-  const peas = await k.moveToThaw((await one('peas')).id);
+  const turkey = await thaw('turkey');
+  expect([turkey.place, turkey.expires_on, turkey.split, turkey.in_freezer, turkey.thawed_on]).toEqual(['Kitchen › Fridge', '2046-03-09', false, false, '2046-03-05']);
+  const peas = await thaw('peas');
   expect([peas.place, peas.expires_on]).toEqual(['Kitchen › Fridge', '2046-09-01']);
-  await expect(k.moveToThaw((await one('milk')).id)).rejects.toEqual(problem(400));
-  await expect(k.moveToThaw(99999)).rejects.toEqual(problem(404));
+  await expect(thaw('peas')).rejects.toEqual(problem(400));
+  await expect(k.moveBatch(99999, { place_id: await fridgeId() })).rejects.toEqual(problem(404));
+  await expect(k.moveBatch(turkey.id, { quantity: 20, place_id: (await k.listPantry()).fridges[0]!.id + 9999 })).rejects.toEqual(problem(404));
 });
 
 it('with more than one fridge place, the person picks', async () => {
@@ -77,10 +78,9 @@ it('with more than one fridge place, the person picks', async () => {
   await inventory(db, owner).createPlace({ name: 'Garage fridge', parent_id: spare });
   const list = await k.listPantry();
   expect(list.fridges.map((f) => f.path)).toEqual(['Kitchen › Fridge', 'Kitchen › Garage fridge']);
-  await expect(k.moveToThaw((await one('tofu')).id)).rejects.toEqual(problem(400));
-  await expect(k.moveToThaw((await one('tofu')).id, { place_id: 99999 })).rejects.toEqual(problem(400));
-  const moved = await k.moveToThaw((await one('tofu')).id, { place_id: list.fridges[1]!.id });
-  expect(moved.thawing?.place).toBe('Kitchen › Garage fridge');
+  await expect(k.moveBatch((await one('tofu')).id, { place_id: 99999 })).rejects.toEqual(problem(404));
+  const moved = await k.moveBatch((await one('tofu')).id, { quantity: 1, place_id: list.fridges[1]!.id });
+  expect(moved.batches.find((b) => !b.in_freezer)?.place).toBe('Kitchen › Garage fridge');
 });
 
 it('a meal whose recipe uses food only in a freezer says when to move it, and the cold water way once the day has passed', async () => {
@@ -107,21 +107,22 @@ it('a meal whose recipe uses food only in a freezer says when to move it, and th
   expect((await prep(db, owner, clock).due('2046-03-05', '2046-03-05')).some((c) => c.meal_id === today && c.thaw?.late)).toBe(true);
   expect(await prepDue(db, new Date(2046, 2, 5, 20, 0, 0), {})).toEqual([]);
   // Once the tofu is moved (or only part of it is thawing), the line goes away.
-  await k.moveToThaw((await one('tofu')).id);
+  await thaw('tofu');
   const after = await prep(db, owner, clock).forMeals('2046-03-05', '2046-03-11');
   expect(after.filter((c) => c.source === 'thaw').map((c) => c.meal_id)).toEqual([big]);
 });
 
-it('Frozen on and the thawing part go into the download and come back', async () => {
+it('Frozen on and each batch go into the download and come back', async () => {
   await k.savePantry({ name: 'Tofu', quantity: 3, unit: 'block', location: 'freezer', frozen_on: '2046-02-01' });
-  await k.moveToThaw((await one('tofu')).id);
+  await thaw('tofu', 1);
   const { files } = await splitDownload((await exportEverything(db, owner)).bytes);
   expect(files['pantry.csv']).toContain('2046-02-01');
   const hank = (await db.run("INSERT INTO users (username, password_hash, kind, created_at) VALUES ('hank', 'x', 'adult', 'now')")).lastId;
   const done = await bringInDownload(db, hank, files, ['places', 'pantry']);
   for (const kind of done.kinds) expect(kind.ok, ).toBe(true);
   const back = (await kitchen(db, hank, clock).listPantry()).items.find((i) => i.name === 'Tofu')!;
-  expect([back.frozen_on, back.thawing?.quantity, back.thawing?.place, back.thawing?.expires_on]).toEqual(['2046-02-01', 1, 'Kitchen › Fridge', '2046-03-08']);
+  expect([back.frozen_on, back.quantity, back.split]).toEqual(['2046-02-01', 3, true]);
+  expect(back.batches.map((b) => [b.amount, b.place, b.expires_on, b.thawed_on]).sort()).toEqual([['1 block', 'Kitchen › Fridge', '2046-03-08', '2046-03-05'], ['2 blocks', 'Kitchen › Freezer', null, null]]);
 });
 
 it('the AI connector reads each place, and add_to_pantry names a place or refuses one that is not there', async () => {
@@ -166,10 +167,10 @@ it('an unknown place does not list the person\'s places, and only the household\
   expect(other).not.toMatch(/no place called/);
 });
 
-it('joining two foods keeps the earlier frozen day and the thawing part', async () => {
+it('joining two foods keeps the earlier frozen day and every batch', async () => {
   await k.savePantry({ name: 'Bean curd', quantity: 2, unit: 'block', location: 'freezer', frozen_on: '2046-01-10' });
   await k.savePantry({ name: 'Tofu', quantity: 3, unit: 'block', location: 'freezer', frozen_on: '2046-02-01' });
-  await k.moveToThaw((await one('bean curd')).id);
+  await thaw('bean curd', 1);
   const foods = await k.foods();
   const from = foods.find((f) => f.name.toLowerCase() === 'bean curd')!;
   const into = foods.find((f) => f.name.toLowerCase() === 'tofu')!;
@@ -177,7 +178,7 @@ it('joining two foods keeps the earlier frozen day and the thawing part', async 
   const joined = await one('tofu');
   expect(joined.quantity).toBe(5);
   expect(joined.frozen_on).toBe('2046-01-10');
-  expect(joined.thawing).toMatchObject({ quantity: 1, place: 'Kitchen › Fridge' });
+  expect(joined.batches.map((b) => [b.amount, b.place]).sort()).toEqual([['1 block', 'Kitchen › Freezer'], ['1 block', 'Kitchen › Fridge'], ['3 blocks', 'Kitchen › Freezer']]);
 });
 
 it('a very big roast still has its reminder when the meal is more than four days past the day asked about', async () => {

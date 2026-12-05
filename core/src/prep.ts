@@ -211,14 +211,20 @@ export function prep(db: Db, owner: number, clock: Clock = () => new Date()) {
   /** Food a meal's recipe uses that the pantry keeps only in a freezer: when to move it to the fridge. Never sent late; a day gone by shows the cold water way. */
   async function thaws(m: MealRow, eat: string, today: string, paths: () => Promise<Map<number, string>>): Promise<Coming[]> {
     if (m.recipe_id === null || m.day < today) return [];
-    const rows = await db.all<{ id: number; name: string; quantity: number | null; unit: string | null; place_id: number | null; location: string | null; thawing_qty: number | null }>(
-      `SELECT DISTINCT p.id, i.name, p.quantity, p.unit, p.place_id, p.location, p.thawing_qty FROM recipe_lines l JOIN pantry p ON p.ingredient_id = l.ingredient_id
+    const rows = await db.all<{ id: number; name: string; quantity: number | null; unit: string | null; place_id: number | null; location: string | null; thawed_on: string | null }>(
+      `SELECT DISTINCT p.id, i.name, p.quantity, p.unit, p.place_id, p.location, p.thawed_on FROM recipe_lines l JOIN pantry p ON p.ingredient_id = l.ingredient_id
        JOIN ingredients i ON i.id = p.ingredient_id WHERE l.recipe_id = ? AND l.part = 'ingredients' AND l.is_heading = 0 AND ${mine('p.owner_id')} ORDER BY i.name`, [m.recipe_id]);
     const out: Coming[] = [];
     for (const p of rows) {
-      if (p.quantity === 0 || (p.thawing_qty ?? 0) > 0) continue;
-      if (!(p.place_id !== null ? isFreezerPath((await paths()).get(p.place_id)) : p.location === 'freezer')) continue;
-      const lead = thawLead(p.quantity, p.unit);
+      if (p.quantity === 0) continue;
+      // A food split into batches: the frozen ones count (and the amount is theirs). Food with a batch already thawing needs no reminder.
+      const parts = await db.all<{ quantity: number; place_id: number | null; thawed_on: string | null }>('SELECT quantity, place_id, thawed_on FROM pantry_batches WHERE pantry_id = ?', [p.id]);
+      const list = parts.length > 0 ? parts : [{ quantity: p.quantity ?? 0, place_id: p.place_id, thawed_on: p.thawed_on }];
+      if (list.some((b) => b.thawed_on)) continue;
+      const frozen: typeof list = [];
+      for (const b of list) if (b.place_id !== null ? isFreezerPath((await paths()).get(b.place_id)) : p.location === 'freezer') frozen.push(b);
+      if (frozen.length === 0) continue;
+      const lead = thawLead(parts.length > 0 ? frozen.reduce((sum, b) => sum + b.quantity, 0) : p.quantity, p.unit);
       const due: Moment = lead.big ? { day: addDays(m.day, -lead.days), time: '08:00' } : { day: addDays(m.day, -1), time: NIGHT_AT };
       const late = due.day < today;
       const gap = dayNumber(due.day) - dayNumber(today);
@@ -228,7 +234,7 @@ export function prep(db: Db, owner: number, clock: Clock = () => new Date()) {
         key: `${m.id}|thaw${p.id}|${due.day}T${due.time}`, meal_id: m.id, meal_day: m.day, meal: m.meal, what: m.recipe_title ?? m.title ?? m.meal,
         eat_time: eat, words: late ? `${name} is still in the freezer` : `${name}: Move to the fridge by ${by}`, remind: !late, source: 'thaw',
         due_day: due.day, due_time: due.time, label: whenWords(due, today),
-        thaw: { name: p.name, by, late, cold_water: late ? coldWaterWords(p.quantity, p.unit) : null },
+        thaw: { name: p.name, by, late, cold_water: late ? coldWaterWords(parts.length > 0 ? frozen.reduce((sum, b) => sum + b.quantity, 0) : p.quantity, p.unit) : null },
       });
     }
     return out;

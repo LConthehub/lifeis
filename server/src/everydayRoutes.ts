@@ -139,6 +139,9 @@ const tmdbAddress = (name: 'TMDB_API' | 'TMDB_IMAGES', real: string): string => 
 };
 
 /** A number a page sent for a field of a title, or null for none. */
+/** A number the request has to carry. */
+const need = (value: number | null, name: string): number => value ?? (() => { throw notUnderstood(name); })();
+
 /** A whole number the request has to carry. */
 const mustWhole = (body: Body, name: string): number => read.maybeWhole(body, name) ?? (() => { throw notUnderstood(name); })();
 /** What is being cooked: a planned meal, or a recipe, and for how many. */
@@ -414,9 +417,11 @@ export function everydayRoutes(db: Db, options: Outside = {}): Route[] {
         ...(Object.hasOwn(c.body, 'frozen_on') ? { frozen_on: read.maybeText(c.body, 'frozen_on') } : {}),
       }),
     })],
-    // "Move to thaw": one portion from a freezer place to a fridge place; "Used it" takes the thawing portion off.
-    ['POST', /^\/api\/kitchen\/pantry\/(\d{1,15})\/thaw$/, async (c) => ({ json: await c.kitchen.moveToThaw(c.id, Object.hasOwn(c.body, 'place_id') ? { place_id: read.maybeNumber(c.body, 'place_id') } : {}) })],
-    ['POST', /^\/api\/kitchen\/pantry\/(\d{1,15})\/thawed-used$/, async (c) => ({ json: await c.kitchen.usedThawed(c.id) })],
+    // Batches: a food is split only when the person asks. Move out of a freezer into a fridge place is thawing.
+    ['POST', /^\/api\/kitchen\/pantry\/(\d{1,15})\/split$/, async (c) => ({ json: await c.kitchen.splitBatch(c.id, { batch_id: read.maybeNumber(c.body, 'batch_id'), quantity: need(read.maybeNumber(c.body, 'quantity'), 'quantity') }) })],
+    ['POST', /^\/api\/kitchen\/pantry\/(\d{1,15})\/move$/, async (c) => ({ json: await c.kitchen.moveBatch(c.id, { batch_id: read.maybeNumber(c.body, 'batch_id'), quantity: read.maybeNumber(c.body, 'quantity'), place_id: need(read.maybeNumber(c.body, 'place_id'), 'place_id') }) })],
+    ['POST', /^\/api\/kitchen\/pantry\/(\d{1,15})\/opened$/, async (c) => ({ json: await c.kitchen.openBatch(c.id, { batch_id: read.maybeNumber(c.body, 'batch_id'), quantity: read.maybeNumber(c.body, 'quantity'), expires_on: read.maybeText(c.body, 'expires_on') }) })],
+    ['POST', /^\/api\/kitchen\/pantry\/(\d{1,15})\/batch$/, async (c) => ({ json: await c.kitchen.changeBatch(c.id, { batch_id: read.maybeNumber(c.body, 'batch_id'), ...(Object.hasOwn(c.body, 'quantity') ? { quantity: read.maybeNumber(c.body, 'quantity') } : {}), ...(Object.hasOwn(c.body, 'expires_on') ? { expires_on: read.maybeText(c.body, 'expires_on') } : {}) }) })],
     ['DELETE', /^\/api\/kitchen\/pantry\/(\d{1,15})$/, async (c) => (await c.kitchen.deletePantry(c.id), { status: 204 })],
 
     ['GET', /^\/api\/kitchen\/plan$/, async (c) => {

@@ -155,15 +155,22 @@ export type PantryInput = {
   frozen_on?: string | null;
 };
 
-/** The part of a frozen food that was moved to a fridge place to thaw. */
-export type PantryThawing = {
-  quantity: number;
-  /** "1 block", or "some". */
+/** One part of a food: how much, where, and its own days. A food with no split rows is one batch (id 0). */
+export type PantryBatch = {
+  /** 0 for the one batch of a food that was never split. */
+  id: number;
+  quantity: number | null;
+  /** "2 jars", or "some". */
   amount: string;
   place_id: number | null;
   place: string | null;
+  in_freezer: boolean;
+  opened_on: string | null;
   expires_on: string | null;
   days_left: number | null;
+  frozen_on: string | null;
+  /** The day it left the freezer. */
+  thawed_on: string | null;
 };
 
 export type PantryItem = {
@@ -194,8 +201,14 @@ export type PantryItem = {
   in_freezer: boolean;
   /** Days to use it after moving it to a fridge place (tofu 3, ground meat and poultry 1, roasts and chops 3), or null when no number is known. */
   thaw_days: number | null;
-  /** The part that is thawing in a fridge place, or null. */
-  thawing: PantryThawing | null;
+  /** Days to use it after opening, from the built-in list, or null when the list has no number for it. */
+  open_days: number | null;
+  opened_on: string | null;
+  thawed_on: string | null;
+  /** Each part of the food and where it is. Always at least one. */
+  batches: PantryBatch[];
+  /** True when the food was split into more than one batch. */
+  split: boolean;
 };
 
 export type PlanInput = {

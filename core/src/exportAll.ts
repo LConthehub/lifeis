@@ -472,9 +472,14 @@ async function gather(q: Queries, owner: number, today: string, out: Out): Promi
     (await all('SELECT label, quantity, unit, note, from_plan, done FROM grocery WHERE HOUSE(owner_id) ORDER BY done, id'))
       .map((g) => [str(g.label), str(g.quantity), str(g.unit), str(g.note), yes(g.from_plan), yes(g.done)]));
   // "Where" is the place as its full path ("Kitchen › Fridge"); food with no place says its older spot. "Older spot" keeps that spot as it was saved.
-  out.csv('pantry.csv', ['What', 'Amount', 'Unit', 'Where', 'Use by', 'Running low at', 'Older spot', 'Frozen on', 'Thawing amount', 'Thawing where', 'Thawing use by'],
-    (await all('SELECT i.name, p.quantity, p.unit, p.location, p.place_id, p.expires_on, p.low_at, p.frozen_on, p.thawing_qty, p.thawing_place_id, p.thawing_expires_on FROM pantry p JOIN ingredients i ON i.id = p.ingredient_id WHERE HOUSE(p.owner_id) ORDER BY i.name COLLATE NOCASE'))
-      .map((p) => [str(p.name), str(p.quantity), str(p.unit), where(p.place_id) || str(p.location), str(p.expires_on), str(p.low_at), str(p.location), str(p.frozen_on), str(p.thawing_qty), where(p.thawing_place_id), str(p.thawing_expires_on)]));
+  // A food kept in more than one batch has one row for each batch, with the same name. "Opened on", "Frozen on" and "Thawed on" are each batch's own.
+  out.csv('pantry.csv', ['What', 'Amount', 'Unit', 'Where', 'Use by', 'Running low at', 'Older spot', 'Frozen on', 'Opened on', 'Thawed on'],
+    (await all(`SELECT i.name, p.quantity, p.unit, p.location, p.low_at, b.quantity AS bq, COALESCE(b.id, 0) AS bid,
+      CASE WHEN b.id IS NULL THEN p.place_id ELSE b.place_id END AS place_id, CASE WHEN b.id IS NULL THEN p.expires_on ELSE b.expires_on END AS expires_on,
+      CASE WHEN b.id IS NULL THEN p.frozen_on ELSE b.frozen_on END AS frozen_on, CASE WHEN b.id IS NULL THEN p.opened_on ELSE b.opened_on END AS opened_on,
+      CASE WHEN b.id IS NULL THEN p.thawed_on ELSE b.thawed_on END AS thawed_on
+      FROM pantry p JOIN ingredients i ON i.id = p.ingredient_id LEFT JOIN pantry_batches b ON b.pantry_id = p.id WHERE HOUSE(p.owner_id) ORDER BY i.name COLLATE NOCASE, p.id, b.id`))
+      .map((p) => [str(p.name), str(p.bid ? p.bq : p.quantity), str(p.unit), where(p.place_id) || str(p.location), str(p.expires_on), str(p.low_at), str(p.location), str(p.frozen_on), str(p.opened_on), str(p.thawed_on)]));
   // "Price" is what was paid; "Saved" is what was taken off it (the full price is the two together).
   out.csv('prices.csv', ['What', 'Price', 'Amount', 'Unit', 'Shop', 'Day', 'A guess, not a receipt', 'Barcode', 'Saved'],
     (await all('SELECT label, cents, quantity, unit, store, day, assumed, barcode, saved_cents FROM prices WHERE HOUSE(owner_id) ORDER BY day, id'))
@@ -1886,28 +1891,48 @@ const importers: Record<string, Importer> = {
     const seen = new Seen(kept.map((p) => p.key));
     const here = ['fridge', 'freezer', 'pantry', 'spices', 'other'];
     const book = await PlaceBook.load(c.tx, c.owner, c.at);
+    // More rows with the same name are more batches of the food just made.
+    const made = new Map<string, { id: number; parts: { quantity: number; place_id: number | null; opened_on: string | null; expires_on: string | null; frozen_on: string | null; thawed_on: string | null }[] }>();
     for (const [at, row] of t.rows.entries()) {
       const name = clean(cellOf(row, 'What'), 120);
       const key = name ? units.nameKey(name) : '';
       if (!key) { skip(d, at, 'it says nothing'); continue; }
       d.found += 1;
+      const again = made.get(key);
+      const amount = numberOf(cellOf(row, 'Amount'));
+      if (again && amount !== null && amount > 0) {
+        const word = cellOf(row, 'Where').toLowerCase();
+        const way = word === 'fridge' ? 'Kitchen › Fridge' : word === 'freezer' ? 'Kitchen › Freezer' : here.includes(word) ? '' : cellOf(row, 'Where');
+        again.parts.push({ quantity: amount, place_id: way ? await book.ensure(way) : null, opened_on: dayOf(cellOf(row, 'Opened on')), expires_on: dayOf(cellOf(row, 'Use by')), frozen_on: dayOf(cellOf(row, 'Frozen on')), thawed_on: dayOf(cellOf(row, 'Thawed on')) });
+        continue;
+      }
       if (seen.take(key)) { d.already += 1; continue; }
-      const quantity = numberOf(cellOf(row, 'Amount'));
+      const quantity = amount;
       const said = cellOf(row, 'Where');
       const older = cellOf(row, 'Older spot').toLowerCase();
       // An older download says only fridge, freezer, cabinet (pantry), spices or other. Fridge and freezer go to those places in Kitchen; the rest have no place.
       const word = said.toLowerCase();
       const path = word === 'fridge' ? 'Kitchen › Fridge' : word === 'freezer' ? 'Kitchen › Freezer' : here.includes(word) ? '' : said;
       const placeId = path ? await book.ensure(path) : null;
-      const thawQty = numberOf(cellOf(row, 'Thawing amount'));
-      const thawPath = thawQty !== null && thawQty > 0 ? cellOf(row, 'Thawing where') : '';
-      const thawPlace = thawPath ? await book.ensure(thawPath) : null;
       const place = here.includes(older) ? older : here.includes(word) ? word : '';
-      await c.tx.run('INSERT INTO pantry (owner_id, ingredient_id, quantity, unit, location, place_id, expires_on, low_at, frozen_on, thawing_qty, thawing_place_id, thawing_expires_on, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
+      const first = { quantity: quantity !== null && quantity >= 0 ? quantity : 0, place_id: placeId, opened_on: dayOf(cellOf(row, 'Opened on')), expires_on: dayOf(cellOf(row, 'Use by')), frozen_on: dayOf(cellOf(row, 'Frozen on')), thawed_on: dayOf(cellOf(row, 'Thawed on')) };
+      const added = await c.tx.run('INSERT INTO pantry (owner_id, ingredient_id, quantity, unit, location, place_id, expires_on, low_at, frozen_on, opened_on, thawed_on, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
         [c.owner, await ingredientFor(c.tx, c.owner, name!), quantity !== null && quantity >= 0 ? quantity : null, units.canonical(clean(cellOf(row, 'Unit'), 20)), place || null, placeId,
-          dayOf(cellOf(row, 'Use by')), numberOf(cellOf(row, 'Running low at')), dayOf(cellOf(row, 'Frozen on')),
-          thawQty, thawPlace, thawQty !== null ? dayOf(cellOf(row, 'Thawing use by')) : null, c.at]);
+          first.expires_on, numberOf(cellOf(row, 'Running low at')), first.frozen_on, first.opened_on, first.thawed_on, c.at]);
+      if (quantity !== null && quantity > 0) made.set(key, { id: added.lastId, parts: [first] });
       d.fresh += 1;
+    }
+    // A food with more than one row is split: the pantry row holds the total and the first batch's place and days.
+    for (const one of made.values()) {
+      if (one.parts.length < 2) continue;
+      const total = one.parts.reduce((sum, p) => sum + p.quantity, 0);
+      const days = (pick: 'expires_on' | 'frozen_on' | 'thawed_on') => one.parts.map((p) => p[pick]).filter((x): x is string => Boolean(x)).sort()[0] ?? null;
+      for (const p of one.parts) {
+        await c.tx.run('INSERT INTO pantry_batches (pantry_id, quantity, place_id, opened_on, expires_on, frozen_on, thawed_on, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)',
+          [one.id, p.quantity, p.place_id, p.opened_on, p.expires_on, p.frozen_on, p.thawed_on, c.at]);
+      }
+      await c.tx.run('UPDATE pantry SET quantity = ?, place_id = ?, expires_on = ?, frozen_on = ?, opened_on = ?, thawed_on = ? WHERE id = ?',
+        [total, one.parts[0]!.place_id, days('expires_on'), days('frozen_on'), one.parts.every((p) => p.opened_on) ? one.parts[0]!.opened_on : null, days('thawed_on'), one.id]);
     }
     return d;
   },

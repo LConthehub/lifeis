@@ -2628,13 +2628,25 @@ export const MIGRATIONS: Migration[] = [
   },
   {
     number: 107,
-    name: 'pantry food: the day it was frozen, and the part of it that is thawing in a fridge place',
+    name: 'pantry food in batches: where each part is, and when it was frozen, opened or thawed',
     statements: [
-      // Nothing kept is changed. thawing_qty is part of quantity (not more), kept in thawing_place_id with its own use-by day.
+      // Nothing kept is changed. A food with no batch rows is one batch (the columns on the pantry row). Batch rows exist only while a
+      // food is split in two or more: then pantry.quantity is their total, and the pantry row's place and days are those of the first batch.
       `ALTER TABLE pantry ADD COLUMN frozen_on TEXT`,
-      `ALTER TABLE pantry ADD COLUMN thawing_qty REAL`,
-      `ALTER TABLE pantry ADD COLUMN thawing_place_id INTEGER REFERENCES places(id) ON DELETE SET NULL`,
-      `ALTER TABLE pantry ADD COLUMN thawing_expires_on TEXT`,
+      `ALTER TABLE pantry ADD COLUMN opened_on TEXT`,
+      `ALTER TABLE pantry ADD COLUMN thawed_on TEXT`,
+      `CREATE TABLE pantry_batches (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        pantry_id INTEGER NOT NULL REFERENCES pantry(id) ON DELETE CASCADE,
+        quantity REAL NOT NULL,
+        place_id INTEGER REFERENCES places(id) ON DELETE SET NULL,
+        opened_on TEXT,
+        expires_on TEXT,
+        frozen_on TEXT,
+        thawed_on TEXT,
+        created_at TEXT NOT NULL
+      )`,
+      `CREATE INDEX idx_pantry_batches ON pantry_batches(pantry_id)`,
     ],
   },
 ];

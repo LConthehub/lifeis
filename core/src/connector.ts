@@ -199,11 +199,11 @@ const TOOLS: ToolDef[] = [
   },
   {
     name: 'get_pantry', section: 'kitchen', add: false, title: 'Read the pantry', annotations: READ,
-    description: 'What is in the pantry, with amounts, the place each is kept in, and use-by days.', inputSchema: object({}),
+    description: 'What is in the pantry, with amounts, the place each is kept in, and use-by days. Food kept in more than one batch lists each batch.', inputSchema: object({}),
     async run({ db, clock, live, today }) {
       const items = (await kitchen(db, live.owner, clock).listPantry()).items
         .map((p) => ({ name: p.name, ...(p.quantity !== null ? { amount: p.amount } : {}), ...(p.place ? { place: p.place } : {}), ...(p.expires_on ? { use_by: p.expires_on } : {}), ...(p.frozen_on ? { frozen_on: p.frozen_on } : {}),
-          ...(p.thawing ? { thawing: { amount: p.thawing.amount, ...(p.thawing.place ? { place: p.thawing.place } : {}), ...(p.thawing.expires_on ? { use_by: p.thawing.expires_on } : {}) } } : {}), ...(p.low ? { running_low: true } : {}) }));
+          ...(p.split ? { batches: p.batches.map((b) => ({ amount: b.amount, ...(b.place ? { place: b.place } : {}), ...(b.opened_on ? { opened_on: b.opened_on } : {}), ...(b.expires_on ? { use_by: b.expires_on } : {}), ...(b.frozen_on ? { frozen_on: b.frozen_on } : {}), ...(b.thawed_on ? { thawed_on: b.thawed_on } : {}) })) } : {}), ...(p.opened_on && !p.split ? { opened_on: p.opened_on } : {}), ...(p.low ? { running_low: true } : {}) }));
       return { text: answer(today, { pantry: items }), what: 'Read the pantry' };
     },
   },
@@ -412,7 +412,7 @@ const TOOLS: ToolDef[] = [
   },
   {
     name: 'add_to_pantry', section: 'kitchen', add: true, title: 'Add to the pantry', annotations: ADD,
-    description: 'Put things in the pantry: a name, and an amount with its unit if known (such as 2 and "cups"). Something already there gets more; a new one is made. It sets no use-by day. It can name a place, such as "Kitchen › Freezer", for where it is kept; a place that does not exist is refused. Moving food between places is done in the app. Use change_pantry, if it is allowed, to correct an amount.',
+    description: 'Put things in the pantry: a name, and an amount with its unit if known (such as 2 and "cups"). Something already there gets more; a new one is made. It can give a use-by day, as 2046-03-05; food that already has a day keeps the earlier one. It can name a place, such as "Kitchen › Freezer", for where it is kept; a place that does not exist is refused. Moving food between places is done in the app. Use change_pantry, if it is allowed, to correct an amount.',
     inputSchema: object({
       items: {
         type: 'array', minItems: 1, maxItems: 40, description: 'What to put in the pantry',
@@ -420,6 +420,7 @@ const TOOLS: ToolDef[] = [
           name: { type: 'string', description: 'What it is, such as "flour"' },
           amount: { type: 'number', description: 'How much to add, more than 0. Left out: some' },
           unit: { type: 'string', description: 'Its unit, such as cups, lb or can' },
+          date: { type: 'string', description: 'The use-by day printed on it, as 2046-03-05. Left out: no day is set' },
           place: { type: 'string', description: 'Where it is kept, by the name of one of the person\'s places, such as "Kitchen › Freezer". Left out: the place is not changed' },
         }, ['name']),
       },
@@ -440,8 +441,10 @@ const TOOLS: ToolDef[] = [
         const name = text(one, 'name', 120, true)!;
         const amount = one.amount;
         if (amount !== undefined && amount !== null && (typeof amount !== 'number' || !(amount > 0 && amount < 1e7))) throw new Problem(400, '"amount" is a number more than 0');
-        const done = await kept.addPantryAmount({ name, quantity: typeof amount === 'number' ? amount : null, unit: text(one, 'unit', 30), place_id: spots.get(text(one, 'place', 200) ?? '') ?? null });
-        said.push(`${done.item.name} (now ${done.item.amount}${done.was_new ? ', new' : ''}${done.placed ? `, in ${done.item.place}` : text(one, 'place', 200) ? `, left where it already is${done.item.place ? `: ${done.item.place}` : ''}` : ''})`);
+        const date = text(one, 'date', 10);
+        if (date && !/^\d{4}-\d{2}-\d{2}$/.test(date)) throw new Problem(400, '"date" is a day, like 2046-03-05');
+        const done = await kept.addPantryAmount({ name, quantity: typeof amount === 'number' ? amount : null, unit: text(one, 'unit', 30), place_id: spots.get(text(one, 'place', 200) ?? '') ?? null, expires_on: date });
+        said.push(`${done.item.name} (now ${done.item.amount}${done.was_new ? ', new' : ''}${done.placed ? `, in ${done.item.place}` : text(one, 'place', 200) ? `, left where it already is${done.item.place ? `: ${done.item.place}` : ''}` : ''}${done.dated === 'set' ? `, use by ${date}` : done.dated === 'kept' ? `, it keeps its use-by day ${done.item.expires_on}` : ''})`);
       }
       return { text: `Added to the pantry: ${joined(said)}.`, what: `Added to the pantry: ${joined(said)}` };
     },

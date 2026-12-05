@@ -18,7 +18,7 @@
 import { atomic, type Db, type Queries, type Value } from './db.ts';
 import { MAX_THING_PHOTO, placePaths } from './inventory.ts';
 import type {
-  EquipmentInput, EquipmentShortage, ExportFile, GroceryItem, Ingredient, Meal, MealName, PantryInput, PantryItem, Part, PlanInput, PlannedMeal, Recipe,
+  EquipmentInput, EquipmentShortage, ExportFile, GroceryItem, Ingredient, Meal, MealName, PantryBatch, PantryInput, PantryItem, Part, PlanInput, PlannedMeal, Recipe,
   RecipeCooked, RecipeEquipment, RecipeInput, RecipeLine, RecipeSummary,
 } from './kitchenTypes.ts';
 import { EAT_DEFAULTS, nearestMeal, tidyStep } from './prep.ts';
@@ -36,6 +36,7 @@ import { alike, foodKey, forShopper, neverBought, plainName, readChoices, readLi
 import { kind, measureText, pairOf, sameAmount, starterMeasures, withStarters, type Measure } from './foodMeasures.ts';
 import * as units from './units.ts';
 import { isFreezerPath, isFridgePath, thawUseByDays } from './thaw.ts';
+import { openedUseByDays } from './opened.ts';
 
 export const MEALS: readonly string[] = ['breakfast', 'lunch', 'dinner', 'snack'];
 export const LOCATIONS: readonly string[] = ['fridge', 'freezer', 'pantry', 'spices', 'other'];
@@ -94,7 +95,13 @@ const MAX_TEMPLATES = 50;
 
 type RecipeRow = Omit<Recipe, 'tags' | 'tag_list' | 'ingredients' | 'steps' | 'equipment' | 'cooked' | 'ingredients_text' | 'steps_text' | 'showing_servings' | 'has_photo'> & { tags: string | null; photo_added_at: string | null };
 type LineRow = Omit<RecipeLine, 'is_heading' | 'scaled'> & { is_heading: number };
-type PantryRow = Omit<PantryItem, 'low' | 'days_left' | 'amount' | 'about' | 'place' | 'in_freezer' | 'thaw_days' | 'thawing'> & { about: number; thawing_qty: number | null; thawing_place_id: number | null; thawing_expires_on: string | null };
+type PantryRow = Omit<PantryItem, 'low' | 'days_left' | 'amount' | 'about' | 'place' | 'in_freezer' | 'thaw_days' | 'open_days' | 'batches' | 'split'> & { about: number };
+/** One part of a food as kept. `id` 0 is the one batch of a food that was never split (its days live on the pantry row). */
+type Draft = { id: number; quantity: number; place_id: number | null; opened_on: string | null; expires_on: string | null; frozen_on: string | null; thawed_on: string | null };
+/** The order food is used up in: opened first, then the soonest use-by day (none last). */
+const useOrder = (a: Draft, b: Draft) => (a.opened_on ? 0 : 1) - (b.opened_on ? 0 : 1) || (a.expires_on ?? '9999').localeCompare(b.expires_on ?? '9999') || b.quantity - a.quantity || a.id - b.id;
+const sameDays = (a: Draft, b: Draft) => a.place_id === b.place_id && a.opened_on === b.opened_on && a.expires_on === b.expires_on && a.frozen_on === b.frozen_on && a.thawed_on === b.thawed_on;
+const earliest = (days: (string | null)[]) => days.filter((d): d is string => Boolean(d)).sort()[0] ?? null;
 
 /** A name for a food: as it was said, and without the words that only describe it (foodWords.ts). */
 type Named = { said: string; name: string };
@@ -306,22 +313,27 @@ export function kitchen(db: Db, owner: number, clock: Clock = () => new Date()) 
         await tx.run('UPDATE pantry SET ingredient_id = ?, updated_at = ? WHERE id = ?', [into.id, now(), row.id]);
         continue;
       }
-      // Frozen food joined into frozen food: the earlier frozen day stays, and a thawing portion is not lost.
-      const frozen = [kept.frozen_on, row.frozen_on].filter((d): d is string => Boolean(d)).sort()[0] ?? null;
-      const keepThaw = (kept.thawing_qty ?? 0) >= (row.thawing_qty ?? 0) ? kept : row;
-      const thawing = (keepThaw.thawing_qty ?? 0) > 0 ? keepThaw : null;
+      // Each part of both foods stays a part of the joined food, with its own place and days.
       let next: [number | null, string | null, number] = [kept.quantity, kept.unit, kept.about];
+      let sum = false;
       if (kept.quantity === null) next = [row.quantity, row.quantity === null ? kept.unit : row.unit, row.about];
       else if (row.quantity !== null) {
         const measures = [...await measuresOf(tx, into.id), ...await measuresOf(tx, from.id)];
         const same = sameAmount(row.quantity, row.unit, kept.unit, measures);
-        if (same) next = [kept.quantity + same.quantity, kept.unit, kept.about || row.about || same.about ? 1 : 0];
+        if (same) { next = [kept.quantity + same.quantity, kept.unit, kept.about || row.about || same.about ? 1 : 0]; sum = true; }
         else if (row.quantity > 0) unadded = into.name;
       }
-      const sooner = [kept.expires_on, row.expires_on].filter((d): d is string => Boolean(d)).sort()[0] ?? null;
-      await tx.run('UPDATE pantry SET quantity = ?, unit = ?, about = ?, location = ?, place_id = ?, expires_on = ?, low_at = ?, frozen_on = ?, thawing_qty = ?, thawing_place_id = ?, thawing_expires_on = ?, updated_at = ? WHERE id = ?',
-        [next[0], next[1], next[2], kept.location ?? row.location, kept.place_id ?? row.place_id, sooner, kept.low_at ?? row.low_at, frozen,
-          thawing ? thawing.thawing_qty : null, thawing ? thawing.thawing_place_id : null, thawing ? thawing.thawing_expires_on : null, now(), kept.id]);
+      if (kept.quantity === null && row.quantity !== null) await tx.run('UPDATE pantry_batches SET pantry_id = ? WHERE pantry_id = ?', [kept.id, row.id]);
+      const keptParts = await draftsOf(tx, kept);
+      const rowParts = sum ? (await draftsOf(tx, row)).map((d) => ({ ...d, quantity: rounded(d.quantity * (row.quantity! > 0 ? (next[0]! - kept.quantity!) / row.quantity! : 1), 4) })) : [];
+      const sooner = earliest([kept.expires_on, row.expires_on]);
+      await tx.run('UPDATE pantry SET quantity = ?, unit = ?, about = ?, location = ?, place_id = ?, expires_on = ?, low_at = ?, frozen_on = ?, opened_on = ?, thawed_on = ?, updated_at = ? WHERE id = ?',
+        [next[0], next[1], next[2], kept.location ?? row.location, kept.place_id ?? row.place_id, sooner, kept.low_at ?? row.low_at, earliest([kept.frozen_on, row.frozen_on]),
+          kept.opened_on, kept.thawed_on ?? row.thawed_on, now(), kept.id]);
+      if (sum && keptParts.length + rowParts.length > 1) {
+        await tx.run('DELETE FROM pantry_batches WHERE pantry_id = ?', [row.id]);
+        await writeBatches(tx, { ...kept, quantity: next[0], unit: next[1], about: next[2] }, [...keptParts, ...rowParts]);
+      }
       await tx.run('DELETE FROM pantry WHERE id = ?', [row.id]);
     }
     for (const table of ['recipe_lines', 'grocery', 'prices', 'coupons', 'ingredient_barcodes']) {
@@ -573,19 +585,86 @@ export function kitchen(db: Db, owner: number, clock: Clock = () => new Date()) 
     await q.run('INSERT INTO user_settings (user_id, key, value) VALUES (?, ?, ?) ON CONFLICT(user_id, key) DO NOTHING', [owner, PANTRY_PLACES, '1']);
   }
 
+  /** The parts of a food: its batch rows, or (never split) the one batch kept on the pantry row. A food with no amount has none. */
+  async function draftsOf(q: Queries, row: PantryRow): Promise<Draft[]> {
+    const parts = await q.all<Draft>('SELECT id, quantity, place_id, opened_on, expires_on, frozen_on, thawed_on FROM pantry_batches WHERE pantry_id = ? ORDER BY id', [row.id]);
+    if (parts.length > 0 || row.quantity === null) return parts;
+    return [{ id: 0, quantity: row.quantity, place_id: row.place_id, opened_on: row.opened_on, expires_on: row.expires_on, frozen_on: row.frozen_on, thawed_on: row.thawed_on }];
+  }
+
+  /**
+   * Keep these as the parts of a food (the old batch rows go). Empty parts are dropped. With one part left, the food is one batch again:
+   * its place and days go back on the pantry row. With two or more, the pantry row holds the total and the summary
+   * (the biggest part's place, the soonest use-by day, the earliest frozen day).
+   */
+  async function writeBatches(tx: Queries, row: PantryRow, parts: Draft[]): Promise<void> {
+    const kept = parts.filter((d) => d.quantity > 1e-9);
+    await tx.run('DELETE FROM pantry_batches WHERE pantry_id = ?', [row.id]);
+    if (kept.length === 0) { await tx.run('UPDATE pantry SET quantity = 0, updated_at = ? WHERE id = ?', [now(), row.id]); return; }
+    const total = rounded(kept.reduce((sum, d) => sum + d.quantity, 0), 4);
+    const main = [...kept].sort((a, b) => b.quantity - a.quantity || a.id - b.id)[0]!;
+    const opened = kept.every((d) => d.opened_on) ? earliest(kept.map((d) => d.opened_on)) : null;
+    if (kept.length > 1) {
+      for (const d of [...kept].sort(useOrder)) {
+        await tx.run('INSERT INTO pantry_batches (pantry_id, quantity, place_id, opened_on, expires_on, frozen_on, thawed_on, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)',
+          [row.id, rounded(d.quantity, 4), d.place_id, d.opened_on, d.expires_on, d.frozen_on, d.thawed_on, now()]);
+      }
+    }
+    await tx.run('UPDATE pantry SET quantity = ?, place_id = ?, expires_on = ?, frozen_on = ?, opened_on = ?, thawed_on = ?, updated_at = ? WHERE id = ?',
+      [total, main.place_id, earliest(kept.map((d) => d.expires_on)), earliest(kept.map((d) => d.frozen_on)), kept.length > 1 ? opened : kept[0]!.opened_on,
+        earliest(kept.map((d) => d.thawed_on)), now(), row.id]);
+  }
+
+  /**
+   * The amount of a food changed to `total` (it was used, bought or set). When it is split, the parts follow: less comes off the
+   * opened ones first, then the soonest use-by; more goes on the part used last (`first`: the part used first, to put back what was taken).
+   * A food that was never split needs nothing here.
+   */
+  async function reshape(tx: Queries, id: number, total: number, adding: 'last' | 'first' = 'last'): Promise<void> {
+    const row = await tx.get<PantryRow>('SELECT * FROM pantry WHERE id = ?', [id]);
+    if (!row) return;
+    const parts = (await draftsOf(tx, row)).sort(useOrder);
+    if (parts.length < 2 || parts[0]!.id === 0) return;
+    let diff = rounded(total - parts.reduce((sum, d) => sum + d.quantity, 0), 4);
+    if (diff > 0) {
+      const at = adding === 'first' ? parts[0]! : parts[parts.length - 1]!;
+      at.quantity = rounded(at.quantity + diff, 4);
+    } else {
+      for (const d of parts) {
+        const take = Math.min(d.quantity, -diff);
+        d.quantity = rounded(d.quantity - take, 4);
+        diff = rounded(diff + take, 4);
+        if (diff >= 0) break;
+      }
+    }
+    await writeBatches(tx, row, parts);
+  }
+
   async function pantryRows(q: Queries): Promise<PantryItem[]> {
     const day = dayNumber(today());
     const rows = await q.all<PantryRow>(
       `SELECT p.*, i.name, i.aisle FROM pantry p JOIN ingredients i ON i.id = p.ingredient_id
        WHERE ${mine('p.owner_id')} ORDER BY i.name COLLATE NOCASE`);
-    const paths = rows.some((r) => r.place_id !== null || r.thawing_place_id !== null)
+    const parts = new Map<number, Draft[]>();
+    for (const d of await q.all<Draft & { pantry_id: number }>(
+      `SELECT b.* FROM pantry_batches b JOIN pantry p ON p.id = b.pantry_id WHERE ${mine('p.owner_id')} ORDER BY b.id`)) {
+      parts.set(d.pantry_id, [...(parts.get(d.pantry_id) ?? []), d]);
+    }
+    const paths = rows.some((r) => r.place_id !== null) || parts.size > 0
       ? placePaths(await q.all(`SELECT id, parent_id, name, note FROM places WHERE ${mine('owner_id')}`))
       : new Map<number, string>();
-    return rows.map(({ thawing_qty, thawing_place_id, thawing_expires_on, ...row }) => {
+    return rows.map((row) => {
       const place = row.place_id !== null ? paths.get(row.place_id) ?? null : null;
-      const inFreezer = row.place_id !== null ? isFreezerPath(place) : row.location === 'freezer';
-      // The thawing part is never more than what there is (using food up shrinks it).
-      const part = thawing_qty !== null && thawing_qty > 0 ? (row.quantity !== null ? Math.min(thawing_qty, row.quantity) : thawing_qty) : 0;
+      const here = (placeId: number | null) => (placeId !== null ? isFreezerPath(paths.get(placeId)) : row.location === 'freezer');
+      const own = parts.get(row.id);
+      const list: Draft[] = own ?? [{ id: 0, quantity: row.quantity ?? 0, place_id: row.place_id, opened_on: row.opened_on, expires_on: row.expires_on, frozen_on: row.frozen_on, thawed_on: row.thawed_on }];
+      const batches: PantryBatch[] = list.map((d) => ({
+        id: d.id, quantity: own || row.quantity !== null ? d.quantity : null,
+        amount: own || row.quantity !== null ? shown(d.quantity, row.unit, Boolean(row.about)) : 'some',
+        place_id: d.place_id, place: d.place_id !== null ? paths.get(d.place_id) ?? null : null, in_freezer: here(d.place_id),
+        opened_on: d.opened_on, expires_on: d.expires_on, days_left: d.expires_on ? dayNumber(d.expires_on) - day : null,
+        frozen_on: d.frozen_on, thawed_on: d.thawed_on,
+      }));
       return {
         ...row,
         place,
@@ -593,15 +672,50 @@ export function kitchen(db: Db, owner: number, clock: Clock = () => new Date()) 
         low: row.low_at !== null && row.quantity !== null && row.quantity <= row.low_at,
         days_left: row.expires_on ? dayNumber(row.expires_on) - day : null,
         amount: row.quantity !== null ? shown(row.quantity, row.unit, Boolean(row.about)) : 'some',
-        in_freezer: inFreezer,
+        in_freezer: batches.some((b) => b.in_freezer && (b.quantity ?? 1) > 0),
         thaw_days: thawUseByDays(row.name, row.quantity, row.unit),
-        thawing: part > 0 ? {
-          quantity: part, amount: units.amount(part, row.unit), place_id: thawing_place_id,
-          place: thawing_place_id !== null ? paths.get(thawing_place_id) ?? null : null, expires_on: thawing_expires_on,
-          days_left: thawing_expires_on ? dayNumber(thawing_expires_on) - day : null,
-        } : null,
+        open_days: openedUseByDays(row.name),
+        batches,
+        split: own !== undefined,
       };
     });
+  }
+
+  /** One food and the batch an action is about (`batch_id` left out: the food's only batch, or its first). */
+  async function oneBatch(tx: Queries, id: number, batchId?: number | null): Promise<{ row: PantryRow; parts: Draft[]; at: Draft; name: string; unknown: boolean }> {
+    const row = await tx.get<PantryRow & { name: string }>(`SELECT p.*, i.name FROM pantry p JOIN ingredients i ON i.id = p.ingredient_id WHERE p.id = ? AND ${mine('p.owner_id')}`, [id]);
+    if (!row) throw new Problem(404, "That isn't in your pantry anymore.");
+    // Food with no amount ("some") is one batch of an unknown size: it can be moved and opened, not split.
+    const unknown = row.quantity === null;
+    const parts = unknown ? [{ id: 0, quantity: 1, place_id: row.place_id, opened_on: row.opened_on, expires_on: row.expires_on, frozen_on: row.frozen_on, thawed_on: row.thawed_on }] : await draftsOf(tx, row);
+    if (parts.length > 1 && (batchId == null || batchId === 0)) throw new Problem(400, 'Pick which batch.');
+    const at = batchId != null && batchId !== 0 ? parts.find((d) => d.id === batchId) : parts[0];
+    if (!at) throw new Problem(404, "That batch isn't there anymore.");
+    return { row, parts, at, name: row.name, unknown };
+  }
+
+  /** Write the parts back. Food with no amount has one batch, whose place and days are kept on the pantry row. */
+  async function finish(tx: Queries, row: PantryRow, parts: Draft[], unknown: boolean): Promise<void> {
+    if (!unknown) return writeBatches(tx, row, parts);
+    const d = parts[0]!;
+    await tx.run('UPDATE pantry SET place_id = ?, expires_on = ?, frozen_on = ?, opened_on = ?, thawed_on = ?, updated_at = ? WHERE id = ?', [d.place_id, d.expires_on, d.frozen_on, d.opened_on, d.thawed_on, now(), row.id]);
+  }
+
+  /** A new part cut off a batch. With `keep`, it stays in the list of parts to be added; otherwise it only comes out of the batch's amount for the caller to place. */
+  function pieceOff(at: Draft, quantity: number, keep: boolean): Draft {
+    if (!(quantity > 0 && quantity < at.quantity - 1e-9)) throw new Problem(400, 'Pick an amount smaller than what is in that batch.');
+    if (keep) at.quantity = rounded(at.quantity - quantity, 4);
+    return { ...at, id: -1, quantity: rounded(quantity, 4) };
+  }
+
+  async function this_setDay(tx: Queries, item: PantryItem, day: string): Promise<void> {
+    if (!item.split) { await tx.run('UPDATE pantry SET expires_on = ?, updated_at = ? WHERE id = ?', [day, now(), item.id]); return; }
+    // A split food: the day goes on the part that has none and is used first, else the part used first.
+    const row = (await tx.get<PantryRow>('SELECT * FROM pantry WHERE id = ?', [item.id]))!;
+    const parts = (await draftsOf(tx, row)).sort(useOrder);
+    const at = parts.find((d) => !d.expires_on) ?? parts[0]!;
+    at.expires_on = at.expires_on && at.expires_on < day ? at.expires_on : day;
+    await writeBatches(tx, row, parts);
   }
 
   /** The household's places that are a fridge (any part of the path says so), for "Move to thaw". */
@@ -637,6 +751,8 @@ export function kitchen(db: Db, owner: number, clock: Clock = () => new Date()) 
       next = same !== null ? [row.quantity + same.quantity, row.unit, row.about || same.about ? 1 : 0] : [quantity, unit, 0];
     }
     await q.run('UPDATE pantry SET quantity = ?, unit = ?, about = ?, updated_at = ? WHERE id = ?', [...next, now(), row.id]);
+    if (next[0] !== null && next[1] === row.unit) await reshape(q, row.id, next[0]);
+    else await q.run('DELETE FROM pantry_batches WHERE pantry_id = ?', [row.id]);
   }
 
   /**
@@ -651,6 +767,7 @@ export function kitchen(db: Db, owner: number, clock: Clock = () => new Date()) 
     const left = Math.max(0, rounded(row.quantity - same.quantity, 4));
     // Nothing left is exact, however it was worked out.
     await q.run('UPDATE pantry SET quantity = ?, about = ?, updated_at = ? WHERE id = ?', [left, left > 0 && (row.about || same.about) ? 1 : 0, now(), row.id]);
+    await reshape(q, row.id, left);
     return { quantity: Math.min(same.quantity, row.quantity), unit: row.unit, was: row.quantity, was_about: Boolean(row.about) };
   }
 
@@ -1160,6 +1277,7 @@ export function kitchen(db: Db, owner: number, clock: Clock = () => new Date()) 
         const left = rounded(row.quantity - out, 4);
         // Nothing left is exact, however it was worked out.
         await tx.run('UPDATE pantry SET quantity = ?, about = ?, updated_at = ? WHERE id = ?', [left, left > 0 && (row.about || line.about) ? 1 : 0, now(), row.id]);
+        await reshape(tx, row.id, left);
         taken.push({ ingredient_id: line.ingredient_id, name: line.name, quantity: out, unit: row.unit, was: row.quantity, was_about: Boolean(row.about) });
       }
     }
@@ -1702,7 +1820,7 @@ export function kitchen(db: Db, owner: number, clock: Clock = () => new Date()) 
         items,
         low: items.filter((item) => item.low).map((item) => item.name),
         fridges: await fridgePlaces(db),
-        expiring: items.filter((item) => (item.days_left !== null && item.days_left <= 3) || (item.thawing?.days_left != null && item.thawing.days_left <= 3)).map((item) => item.name),
+        expiring: items.filter((item) => item.days_left !== null && item.days_left <= 3).map((item) => item.name),
       };
     },
 
@@ -1725,8 +1843,20 @@ export function kitchen(db: Db, owner: number, clock: Clock = () => new Date()) 
           place = body.location === 'fridge' ? await kitchenSpot(tx, 'Fridge', false) : body.location === 'freezer' ? await kitchenSpot(tx, 'Freezer', false) : null;
         }
         // One row per ingredient for the whole household: if another adult already keeps it, that row is the one changed.
-        const there = await tx.get<{ id: number; place_id: number | null; location: string | null }>(`SELECT id, place_id, location FROM pantry WHERE ${mine()} AND ingredient_id = ? ORDER BY owner_id = ? DESC, id LIMIT 1`, [ingredient, owner]);
-        if (there) {
+        const there = await tx.get<{ id: number; place_id: number | null; location: string | null; unit: string | null; quantity: number | null }>(`SELECT id, place_id, location, unit, quantity FROM pantry WHERE ${mine()} AND ingredient_id = ? ORDER BY owner_id = ? DESC, id LIMIT 1`, [ingredient, owner]);
+        const splitNow = there ? Boolean(await tx.get('SELECT 1 AS x FROM pantry_batches WHERE pantry_id = ? LIMIT 1', [there.id])) : false;
+        if (there && splitNow) {
+          // A split food keeps its parts. Only the amount, its unit and the low amount are set here; each part's place and days are set on the part.
+          const unit = units.canonical(body.unit);
+          await tx.run('UPDATE pantry SET low_at = ?, about = 0, updated_at = ? WHERE id = ?', [body.low_at ?? null, now(), there.id]);
+          if (unit !== there.unit || body.quantity == null) {
+            await tx.run('DELETE FROM pantry_batches WHERE pantry_id = ?', [there.id]);
+            await tx.run('UPDATE pantry SET quantity = ?, unit = ? WHERE id = ?', [body.quantity ?? null, unit, there.id]);
+          } else if (body.quantity !== there.quantity) {
+            await tx.run('UPDATE pantry SET quantity = ? WHERE id = ?', [body.quantity, there.id]);
+            await reshape(tx, there.id, body.quantity);
+          }
+        } else if (there) {
           // An amount the person typed is exact, whatever it was before.
           await tx.run(
             'UPDATE pantry SET quantity = ?, unit = ?, about = 0, location = ?, place_id = ?, expires_on = ?, low_at = ?, frozen_on = CASE WHEN ? = 1 THEN ? ELSE frozen_on END, updated_at = ? WHERE id = ?',
@@ -1855,8 +1985,9 @@ export function kitchen(db: Db, owner: number, clock: Clock = () => new Date()) 
     },
 
     /** For the AI connector: put more of something in the pantry (a new one is made). Sets no day and no place. */
-    async addPantryAmount(body: { name: string; quantity?: number | null; unit?: string | null; place_id?: number | null }): Promise<{ item: PantryItem; was_new: boolean; placed: boolean }> {
+    async addPantryAmount(body: { name: string; quantity?: number | null; unit?: string | null; place_id?: number | null; expires_on?: string | null }): Promise<{ item: PantryItem; was_new: boolean; placed: boolean; dated: 'set' | 'kept' | null }> {
       if (body.quantity != null && !(body.quantity > 0 && body.quantity < 1e7)) throw new Problem(400, 'The amount is more than 0');
+      if (body.expires_on) dayNumber(body.expires_on);
       return atomic(db, async (tx) => {
         const ingredient = await ingredientId(tx, body.name, 'said');
         if (!ingredient) throw new Problem(400, 'Say what it is');
@@ -1866,7 +1997,14 @@ export function kitchen(db: Db, owner: number, clock: Clock = () => new Date()) 
         // The place is for food that is new, or had none. Food already kept somewhere stays where it is.
         const placed = body.place_id != null && (was_new || (before!.place_id === null && !before!.location));
         if (placed) await tx.run(`UPDATE pantry SET place_id = ? WHERE ${mine()} AND ingredient_id = ?`, [body.place_id!, ingredient]);
-        return { item: (await pantryRows(tx)).find((p) => p.ingredient_id === ingredient)!, was_new, placed };
+        // The use-by day is set on new food or food with none. Food that already has one keeps the earlier of the two (more food is not a new batch).
+        let dated: 'set' | 'kept' | null = null;
+        if (body.expires_on) {
+          const now1 = (await pantryRows(tx)).find((p) => p.ingredient_id === ingredient)!;
+          if (was_new || !now1.expires_on) { await this_setDay(tx, now1, body.expires_on); dated = 'set'; }
+          else { if (body.expires_on < now1.expires_on) await this_setDay(tx, now1, body.expires_on); dated = 'kept'; }
+        }
+        return { item: (await pantryRows(tx)).find((p) => p.ingredient_id === ingredient)!, was_new, placed, dated };
       });
     },
 
@@ -1882,6 +2020,8 @@ export function kitchen(db: Db, owner: number, clock: Clock = () => new Date()) 
         if (found === null || !row) return null;
         const unit = body.quantity === 0 || body.unit == null ? row.unit : units.canonical(body.unit);
         await tx.run('UPDATE pantry SET quantity = ?, unit = ?, about = 0, updated_at = ? WHERE id = ?', [body.quantity, unit, now(), row.id]);
+        if (unit === row.unit) await reshape(tx, row.id, body.quantity);
+        else await tx.run('DELETE FROM pantry_batches WHERE pantry_id = ?', [row.id]);
         return (await pantryRows(tx)).find((p) => p.ingredient_id === found)!;
       });
     },
@@ -1903,52 +2043,86 @@ export function kitchen(db: Db, owner: number, clock: Clock = () => new Date()) 
     },
 
     /**
-     * "Move to thaw": one portion of food kept in a freezer goes to a fridge place, and its use-by day counts from today
-     * by the kind of food (see thaw.ts). With a count of more than one (blocks, packs), one of them moves and the rest stay
-     * frozen. With no count, or a weight or amount, all of it moves. `place_id` picks the fridge when there is more than one.
+     * Split one batch of a food in two: `quantity` of it becomes its own batch, with the same place and days. Nothing moves yet.
+     * A food is only ever split when the person asks (Split, or Move, Opened).
      */
-    async moveToThaw(id: number, body: { place_id?: number | null } = {}): Promise<PantryItem> {
-      await firstPantryUse(db);
+    async splitBatch(id: number, body: { batch_id?: number | null; quantity: number }): Promise<PantryItem> {
       return atomic(db, async (tx) => {
-        const row = await tx.get<PantryRow>(`SELECT * FROM pantry WHERE id = ? AND ${mine()}`, [id]);
-        const item = row ? (await pantryRows(tx)).find((p) => p.id === id) : undefined;
-        if (!row || !item) throw new Problem(404, "That isn't in your pantry anymore.");
-        if (!item.in_freezer) throw new Problem(400, 'Only food kept in a freezer can be moved to thaw.');
-        const fridges = await fridgePlaces(tx);
-        let target: number;
-        if (body.place_id != null) {
-          if (!fridges.some((f) => f.id === body.place_id)) throw new Problem(400, 'Pick one of your fridge places.');
-          target = body.place_id;
-        } else if (fridges.length === 1) target = fridges[0]!.id;
-        else if (fridges.length === 0) target = (await kitchenSpot(tx, 'Fridge', true))!;
-        else throw new Problem(400, 'Pick which fridge to move it to.');
-        const days = item.thaw_days;
-        const useBy = days !== null ? addDays(today(), days) : null;
-        const counted = row.quantity !== null && row.quantity > 1 && (units.kindOf(row.unit) === 'count' || units.kindOf(row.unit).startsWith('own:'));
-        if (counted) {
-          const already = item.thawing?.quantity ?? 0;
-          if (row.quantity! - already < 1) throw new Problem(400, 'Nothing frozen is left to move.');
-          const sooner = [item.thawing?.expires_on ?? null, useBy].filter((d): d is string => Boolean(d)).sort()[0] ?? null;
-          await tx.run('UPDATE pantry SET thawing_qty = ?, thawing_place_id = ?, thawing_expires_on = ?, updated_at = ? WHERE id = ?', [already + 1, target, sooner, now(), id]);
-        } else {
-          await tx.run("UPDATE pantry SET place_id = ?, location = 'fridge', expires_on = ?, thawing_qty = NULL, thawing_place_id = NULL, thawing_expires_on = NULL, updated_at = ? WHERE id = ?",
-            [target, useBy ?? row.expires_on, now(), id]);
-        }
+        const { row, parts, at } = await oneBatch(tx, id, body.batch_id);
+        const piece = pieceOff(at, body.quantity, true);
+        await writeBatches(tx, row, [...parts, piece]);
         return (await pantryRows(tx)).find((p) => p.id === id)!;
       });
     },
 
-    /** The thawing portion was used: one of it comes off the amount. */
-    async usedThawed(id: number): Promise<PantryItem> {
+    /**
+     * Move some of a batch (or all of it) to another place. The moved amount is its own batch there. Out of a freezer into a
+     * fridge place it is thawing: it gets a use-by day counted from today by the kind of food (see thaw.ts). Into a freezer it is frozen today.
+     */
+    async moveBatch(id: number, body: { batch_id?: number | null; quantity?: number | null; place_id: number }): Promise<PantryItem> {
+      await firstPantryUse(db);
       return atomic(db, async (tx) => {
-        const row = await tx.get<PantryRow>(`SELECT * FROM pantry WHERE id = ? AND ${mine()}`, [id]);
-        const item = row ? (await pantryRows(tx)).find((p) => p.id === id) : undefined;
-        if (!row || !item) throw new Problem(404, "That isn't in your pantry anymore.");
-        if (!item.thawing) throw new Problem(400, 'Nothing is thawing.');
-        const left = Math.max(0, item.thawing.quantity - 1);
-        const quantity = row.quantity === null ? null : Math.max(0, rounded(row.quantity - 1, 4));
-        await tx.run('UPDATE pantry SET quantity = ?, thawing_qty = ?, thawing_place_id = ?, thawing_expires_on = ?, updated_at = ? WHERE id = ?',
-          [quantity, left > 0 ? left : null, left > 0 ? row.thawing_place_id : null, left > 0 ? row.thawing_expires_on : null, now(), id]);
+        const { row, parts, at, name, unknown } = await oneBatch(tx, id, body.batch_id);
+        const places = placePaths(await tx.all(`SELECT id, parent_id, name, note FROM places WHERE ${mine('owner_id')}`));
+        const dest = places.get(body.place_id);
+        if (dest === undefined) throw new Problem(404, "That place isn't one of yours.");
+        const fromFreezer = at.place_id !== null ? isFreezerPath(places.get(at.place_id)) : row.location === 'freezer';
+        if (body.place_id === at.place_id && fromFreezer === isFreezerPath(dest)) throw new Problem(400, 'It is already there.');
+        const whole = unknown || body.quantity == null || body.quantity >= at.quantity - 1e-9;
+        const moving = whole ? at : pieceOff(at, body.quantity!, false);
+        if (!whole) at.quantity = rounded(at.quantity - moving.quantity, 4);
+        else parts.splice(parts.indexOf(at), 1);
+        const toFreezer = isFreezerPath(dest);
+        moving.place_id = body.place_id;
+        if (toFreezer && !fromFreezer) { moving.frozen_on = today(); moving.thawed_on = null; }
+        else if (fromFreezer && !toFreezer) {
+          moving.thawed_on = today();
+          const days = isFridgePath(dest) ? thawUseByDays(name, moving.quantity, row.unit) : null;
+          if (days !== null) moving.expires_on = addDays(today(), days);
+        }
+        const same = parts.find((d) => d !== moving && sameDays(d, moving));
+        if (same) same.quantity = rounded(same.quantity + moving.quantity, 4); else parts.push(moving);
+        if (row.location !== null && (row.location === 'fridge' || row.location === 'freezer')) await tx.run('UPDATE pantry SET location = NULL WHERE id = ?', [id]);
+        await finish(tx, row, parts, unknown);
+        return (await pantryRows(tx)).find((p) => p.id === id)!;
+      });
+    },
+
+    /**
+     * A batch was opened today. With a day, that is its use-by day (the person's, which may be the suggestion or their own).
+     * With none, the day comes from the built-in list of foods (and the earlier of that and a printed day wins); a food that is not on
+     * the list keeps what it had. With `quantity` less than the batch, that much is opened and split off (1 of 3 jars).
+     */
+    async openBatch(id: number, body: { batch_id?: number | null; quantity?: number | null; expires_on?: string | null }): Promise<PantryItem> {
+      if (body.expires_on) dayNumber(body.expires_on);
+      return atomic(db, async (tx) => {
+        const { row, parts, at, name, unknown } = await oneBatch(tx, id, body.batch_id);
+        const opening = !unknown && body.quantity != null && body.quantity < at.quantity - 1e-9 ? pieceOff(at, body.quantity, false) : at;
+        if (opening !== at) { at.quantity = rounded(at.quantity - opening.quantity, 4); parts.push(opening); }
+        opening.opened_on = today();
+        if (body.expires_on) opening.expires_on = body.expires_on;
+        else {
+          const days = openedUseByDays(name);
+          if (days !== null) opening.expires_on = earliest([opening.expires_on, addDays(today(), days)]);
+        }
+        const same = parts.find((d) => d !== opening && sameDays(d, opening));
+        if (same) { same.quantity = rounded(same.quantity + opening.quantity, 4); parts.splice(parts.indexOf(opening), 1); }
+        await finish(tx, row, parts, unknown);
+        return (await pantryRows(tx)).find((p) => p.id === id)!;
+      });
+    },
+
+    /** Change one batch: its amount (0 takes it off) or its use-by day (null clears it). */
+    async changeBatch(id: number, body: { batch_id?: number | null; quantity?: number | null; expires_on?: string | null }): Promise<PantryItem> {
+      if (body.expires_on) dayNumber(body.expires_on);
+      if (body.quantity != null && !(body.quantity >= 0 && body.quantity < 1e7)) throw new Problem(400, 'The amount is 0 or more');
+      return atomic(db, async (tx) => {
+        const { row, parts, at } = await oneBatch(tx, id, body.batch_id);
+        if (body.quantity != null) at.quantity = body.quantity;
+        if (body.expires_on !== undefined) at.expires_on = body.expires_on || null;
+        if (parts.length === 1 && at.id === 0) {
+          await tx.run('UPDATE pantry SET quantity = ?, about = CASE WHEN ? THEN 0 ELSE about END, expires_on = ?, updated_at = ? WHERE id = ?', [body.quantity ?? row.quantity, body.quantity != null ? 1 : 0, at.expires_on, now(), id]);
+        } else await writeBatches(tx, row, parts);
         return (await pantryRows(tx)).find((p) => p.id === id)!;
       });
     },
@@ -2268,6 +2442,7 @@ export function kitchen(db: Db, owner: number, clock: Clock = () => new Date()) 
           // Back to exactly what it was: then it is as sure as it was.
           const about = Math.abs(back - one.was) < 1e-6 ? one.was_about : Boolean(row.about) || same.about || one.was_about;
           await tx.run('UPDATE pantry SET quantity = ?, about = ?, updated_at = ? WHERE id = ?', [back, about ? 1 : 0, now(), row.id]);
+          await reshape(tx, row.id, back, 'first');
         }
         if (body.meal_id != null) {
           await tx.run(`UPDATE meal_plan SET cooked_on = NULL WHERE id = ? AND ${mine()}`, [body.meal_id]);
