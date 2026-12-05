@@ -99,7 +99,9 @@ export function calendar(db: Db, owner: number, clock: Clock = () => new Date())
   /** Each time a yearly date comes round from `start` to `end`, soonest first. */
   async function yearlyIn(start: string, end: string): Promise<YearlyDate[]> {
     const found: YearlyDate[] = [];
-    for (const e of await db.all<Kept>(`SELECT ${COLUMNS} FROM events WHERE ${seen()} AND yearly = 1 AND day <= ? ORDER BY id`, [end])) {
+    // The question does not name `end`, so a page that asks for several stretches (Home does) asks the database once.
+    for (const e of await db.all<Kept>(`SELECT ${COLUMNS} FROM events WHERE ${seen()} AND yearly = 1 ORDER BY id`)) {
+      if (e.day > end) continue;
       const first = Number(e.day.slice(0, 4));
       for (let year = Math.max(first, Number(start.slice(0, 4))); year <= Number(end.slice(0, 4)); year += 1) {
         const day = year === first ? e.day : inYear(e.day, year);
