@@ -137,3 +137,53 @@ it('the AI connector reads each place, and add_to_pantry names a place or refuse
   // Moving stays in the app: there is no tool for it.
   await expect(call('move_to_thaw', {})).rejects.toBeDefined();
 });
+
+it('add_to_pantry names a place only for new food: food already kept somewhere stays there, and the answer says so', async () => {
+  const live: Live = { id: 1, owner, name: 'Claude', sections: ['kitchen'], may_add: true, may_change_pantry: false };
+  await db.run("INSERT INTO ai_connections (id, owner_id, client_id, app_name, name, sections, may_add, may_change_pantry, access_hash, refresh_hash, created_at) VALUES (1, ?, 'c1', 'Claude', 'Claude', 'kitchen', 1, 0, 'a', 'r', 'now')", [owner]);
+  const call = (tool: string, args: Record<string, unknown>) => callTool(db, clock, live, tool, args);
+  await k.savePantry({ name: 'Bagels', quantity: 3, unit: 'bag', location: 'fridge' });
+  const said = await call('add_to_pantry', { items: [{ name: 'Bagels', amount: 1, unit: 'bag', place: 'Kitchen › Freezer' }] });
+  expect(said).toContain('left where it already is');
+  const bagels = await one('bagels');
+  expect([bagels.quantity, bagels.in_freezer]).toEqual([4, false]);
+  // Food with no place yet takes the named one.
+  await k.savePantry({ name: 'Rice', quantity: 1, unit: 'bag' });
+  expect(await call('add_to_pantry', { items: [{ name: 'Rice', amount: 1, unit: 'bag', place: 'Kitchen › Freezer' }] })).toContain('in Kitchen › Freezer');
+});
+
+it('an unknown place does not list the person\'s places, and only the household\'s places count', async () => {
+  const live: Live = { id: 1, owner, name: 'Claude', sections: ['kitchen'], may_add: true, may_change_pantry: false };
+  await db.run("INSERT INTO ai_connections (id, owner_id, client_id, app_name, name, sections, may_add, may_change_pantry, access_hash, refresh_hash, created_at) VALUES (1, ?, 'c1', 'Claude', 'Claude', 'kitchen', 1, 0, 'a', 'r', 'now')", [owner]);
+  let said = '';
+  try { await callTool(db, clock, live, 'add_to_pantry', { items: [{ name: 'Ice', place: 'Moon base' }] }); } catch (e) { said = (e as Error).message; }
+  expect(said).toContain('no place called "Moon base"');
+  expect(said).not.toContain('Freezer');
+  expect(said).not.toContain('Places:');
+  const kid = (await db.run("INSERT INTO users (username, password_hash, kind, created_at) VALUES ('sam', 'x', 'adult', 'now')")).lastId;
+  // The other adult sees the household's places too (the same ones the pantry uses), so a name is never "missing" for them.
+  const other = await kitchen(db, kid, clock).findPlace('Kitchen › Freezer').then(() => '', (e: Error) => e.message);
+  expect(other).not.toMatch(/no place called/);
+});
+
+it('joining two foods keeps the earlier frozen day and the thawing part', async () => {
+  await k.savePantry({ name: 'Bean curd', quantity: 2, unit: 'block', location: 'freezer', frozen_on: '2046-01-10' });
+  await k.savePantry({ name: 'Tofu', quantity: 3, unit: 'block', location: 'freezer', frozen_on: '2046-02-01' });
+  await k.moveToThaw((await one('bean curd')).id);
+  const foods = await k.foods();
+  const from = foods.find((f) => f.name.toLowerCase() === 'bean curd')!;
+  const into = foods.find((f) => f.name.toLowerCase() === 'tofu')!;
+  await k.sayIsSame(from.id, into.id);
+  const joined = await one('tofu');
+  expect(joined.quantity).toBe(5);
+  expect(joined.frozen_on).toBe('2046-01-10');
+  expect(joined.thawing).toMatchObject({ quantity: 1, place: 'Kitchen › Fridge' });
+});
+
+it('a very big roast still has its reminder when the meal is more than four days past the day asked about', async () => {
+  await k.savePantry({ name: 'Turkey', quantity: 40, unit: 'lb', location: 'freezer' });
+  const bird = (await k.createRecipe({ title: 'Giant turkey', ingredients_text: '40 lb turkey' })).id;
+  const meal = (await k.addPlan({ day: '2046-03-15', meal: 'dinner', recipe_id: bird })).id;
+  const due = await prep(db, owner, clock).due('2046-03-06', '2046-03-06');
+  expect(due.filter((c) => c.meal_id === meal && c.source === 'thaw').map((c) => c.due_day)).toEqual(['2046-03-06']);
+});
