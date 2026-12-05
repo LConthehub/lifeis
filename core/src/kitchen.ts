@@ -35,6 +35,7 @@ import { OWN_AISLE_ORDER, sizeOf } from './shopping.ts';
 import { alike, foodKey, forShopper, neverBought, plainName, readChoices, readLine, sameFoodKeys } from './foodWords.ts';
 import { kind, measureText, pairOf, sameAmount, starterMeasures, withStarters, type Measure } from './foodMeasures.ts';
 import * as units from './units.ts';
+import { isFreezerPath, isFridgePath, thawUseByDays } from './thaw.ts';
 
 export const MEALS: readonly string[] = ['breakfast', 'lunch', 'dinner', 'snack'];
 export const LOCATIONS: readonly string[] = ['fridge', 'freezer', 'pantry', 'spices', 'other'];
@@ -93,7 +94,7 @@ const MAX_TEMPLATES = 50;
 
 type RecipeRow = Omit<Recipe, 'tags' | 'tag_list' | 'ingredients' | 'steps' | 'equipment' | 'cooked' | 'ingredients_text' | 'steps_text' | 'showing_servings' | 'has_photo'> & { tags: string | null; photo_added_at: string | null };
 type LineRow = Omit<RecipeLine, 'is_heading' | 'scaled'> & { is_heading: number };
-type PantryRow = Omit<PantryItem, 'low' | 'days_left' | 'amount' | 'about' | 'place'> & { about: number };
+type PantryRow = Omit<PantryItem, 'low' | 'days_left' | 'amount' | 'about' | 'place' | 'in_freezer' | 'thaw_days' | 'thawing'> & { about: number; thawing_qty: number | null; thawing_place_id: number | null; thawing_expires_on: string | null };
 
 /** A name for a food: as it was said, and without the words that only describe it (foodWords.ts). */
 type Named = { said: string; name: string };
@@ -572,17 +573,36 @@ export function kitchen(db: Db, owner: number, clock: Clock = () => new Date()) 
     const rows = await q.all<PantryRow>(
       `SELECT p.*, i.name, i.aisle FROM pantry p JOIN ingredients i ON i.id = p.ingredient_id
        WHERE ${mine('p.owner_id')} ORDER BY i.name COLLATE NOCASE`);
-    const paths = rows.some((r) => r.place_id !== null)
+    const paths = rows.some((r) => r.place_id !== null || r.thawing_place_id !== null)
       ? placePaths(await q.all(`SELECT id, parent_id, name, note FROM places WHERE ${mine('owner_id')}`))
       : new Map<number, string>();
-    return rows.map((row) => ({
-      ...row,
-      place: row.place_id !== null ? paths.get(row.place_id) ?? null : null,
-      about: Boolean(row.about),
-      low: row.low_at !== null && row.quantity !== null && row.quantity <= row.low_at,
-      days_left: row.expires_on ? dayNumber(row.expires_on) - day : null,
-      amount: row.quantity !== null ? shown(row.quantity, row.unit, Boolean(row.about)) : 'some',
-    }));
+    return rows.map(({ thawing_qty, thawing_place_id, thawing_expires_on, ...row }) => {
+      const place = row.place_id !== null ? paths.get(row.place_id) ?? null : null;
+      const inFreezer = row.place_id !== null ? isFreezerPath(place) : row.location === 'freezer';
+      // The thawing part is never more than what there is (using food up shrinks it).
+      const part = thawing_qty !== null && thawing_qty > 0 ? (row.quantity !== null ? Math.min(thawing_qty, row.quantity) : thawing_qty) : 0;
+      return {
+        ...row,
+        place,
+        about: Boolean(row.about),
+        low: row.low_at !== null && row.quantity !== null && row.quantity <= row.low_at,
+        days_left: row.expires_on ? dayNumber(row.expires_on) - day : null,
+        amount: row.quantity !== null ? shown(row.quantity, row.unit, Boolean(row.about)) : 'some',
+        in_freezer: inFreezer,
+        thaw_days: thawUseByDays(row.name),
+        thawing: part > 0 ? {
+          quantity: part, amount: units.amount(part, row.unit), place_id: thawing_place_id,
+          place: thawing_place_id !== null ? paths.get(thawing_place_id) ?? null : null, expires_on: thawing_expires_on,
+          days_left: thawing_expires_on ? dayNumber(thawing_expires_on) - day : null,
+        } : null,
+      };
+    });
+  }
+
+  /** The household's places that are a fridge (any part of the path says so), for "Move to thaw". */
+  async function fridgePlaces(q: Queries): Promise<{ id: number; path: string }[]> {
+    const paths = placePaths(await q.all(`SELECT id, parent_id, name, note FROM places WHERE ${mine('owner_id')}`));
+    return [...paths.entries()].filter(([, path]) => isFridgePath(path)).map(([id, path]) => ({ id, path })).sort((a, b) => a.path.localeCompare(b.path));
   }
 
   /** The one pantry row for an ingredient: the person's own first, else another adult's in the household. */
@@ -1670,13 +1690,14 @@ export function kitchen(db: Db, owner: number, clock: Clock = () => new Date()) 
      * `opening`: the person opened the pantry page, so Kitchen > Fridge and > Freezer are made now if they are not yet.
      * Other readers (the front page, search, "Don't forget") only make them once there is food in the pantry.
      */
-    async listPantry(opening = false): Promise<{ items: PantryItem[]; low: string[]; expiring: string[] }> {
+    async listPantry(opening = false): Promise<{ items: PantryItem[]; low: string[]; expiring: string[]; fridges: { id: number; path: string }[] }> {
       if (opening || await db.get('SELECT 1 AS x FROM pantry WHERE owner_id = ? LIMIT 1', [owner])) await firstPantryUse(db);
       const items = await pantryRows(db);
       return {
         items,
         low: items.filter((item) => item.low).map((item) => item.name),
-        expiring: items.filter((item) => item.days_left !== null && item.days_left <= 3).map((item) => item.name),
+        fridges: await fridgePlaces(db),
+        expiring: items.filter((item) => (item.days_left !== null && item.days_left <= 3) || (item.thawing?.days_left != null && item.thawing.days_left <= 3)).map((item) => item.name),
       };
     },
 
@@ -1685,6 +1706,7 @@ export function kitchen(db: Db, owner: number, clock: Clock = () => new Date()) 
       if (body.quantity != null && !(body.quantity >= 0 && body.quantity < 1e7)) throw new Problem(400, 'The amount is 0 or more');
       if (body.location != null && !LOCATIONS.includes(body.location)) throw new Problem(400, "That isn't a place Life Is knows.");
       if (body.expires_on) dayNumber(body.expires_on);
+      if (body.frozen_on) dayNumber(body.frozen_on);
       await firstPantryUse(db);
       return atomic(db, async (tx) => {
         const ingredient = await ingredientId(tx, body.name, 'said');
@@ -1702,14 +1724,14 @@ export function kitchen(db: Db, owner: number, clock: Clock = () => new Date()) 
         if (there) {
           // An amount the person typed is exact, whatever it was before.
           await tx.run(
-            'UPDATE pantry SET quantity = ?, unit = ?, about = 0, location = ?, place_id = ?, expires_on = ?, low_at = ?, updated_at = ? WHERE id = ?',
+            'UPDATE pantry SET quantity = ?, unit = ?, about = 0, location = ?, place_id = ?, expires_on = ?, low_at = ?, frozen_on = CASE WHEN ? = 1 THEN ? ELSE frozen_on END, updated_at = ? WHERE id = ?',
             [body.quantity ?? null, units.canonical(body.unit), body.location !== undefined ? body.location : there.location, place !== undefined ? place : there.place_id,
-              body.expires_on || null, body.low_at ?? null, now(), there.id]);
+              body.expires_on || null, body.low_at ?? null, body.frozen_on !== undefined ? 1 : 0, body.frozen_on || null, now(), there.id]);
         } else {
           await tx.run(
-            'INSERT INTO pantry (owner_id, ingredient_id, quantity, unit, location, place_id, expires_on, low_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)',
+            'INSERT INTO pantry (owner_id, ingredient_id, quantity, unit, location, place_id, expires_on, low_at, frozen_on, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
             [owner, ingredient, body.quantity ?? null, units.canonical(body.unit), body.location ?? null, place ?? null, body.expires_on || null,
-              body.low_at ?? null, now()]);
+              body.low_at ?? null, body.frozen_on || null, now()]);
         }
         return (await pantryRows(tx)).find((item) => item.ingredient_id === ingredient)!;
       });
@@ -1828,13 +1850,14 @@ export function kitchen(db: Db, owner: number, clock: Clock = () => new Date()) 
     },
 
     /** For the AI connector: put more of something in the pantry (a new one is made). Sets no day and no place. */
-    async addPantryAmount(body: { name: string; quantity?: number | null; unit?: string | null }): Promise<{ item: PantryItem; was_new: boolean }> {
+    async addPantryAmount(body: { name: string; quantity?: number | null; unit?: string | null; place_id?: number | null }): Promise<{ item: PantryItem; was_new: boolean }> {
       if (body.quantity != null && !(body.quantity > 0 && body.quantity < 1e7)) throw new Problem(400, 'The amount is more than 0');
       return atomic(db, async (tx) => {
         const ingredient = await ingredientId(tx, body.name, 'said');
         if (!ingredient) throw new Problem(400, 'Say what it is');
         const was_new = !(await pantryRows(tx)).some((p) => p.ingredient_id === ingredient);
         await addToPantry(tx, ingredient, body.quantity ?? null, body.quantity != null ? body.unit ?? null : null);
+        if (body.place_id != null) await tx.run(`UPDATE pantry SET place_id = ? WHERE ${mine()} AND ingredient_id = ?`, [body.place_id, ingredient]);
         return { item: (await pantryRows(tx)).find((p) => p.ingredient_id === ingredient)!, was_new };
       });
     },
@@ -1852,6 +1875,74 @@ export function kitchen(db: Db, owner: number, clock: Clock = () => new Date()) 
         const unit = body.quantity === 0 || body.unit == null ? row.unit : units.canonical(body.unit);
         await tx.run('UPDATE pantry SET quantity = ?, unit = ?, about = 0, updated_at = ? WHERE id = ?', [body.quantity, unit, now(), row.id]);
         return (await pantryRows(tx)).find((p) => p.ingredient_id === found)!;
+      });
+    },
+
+    /**
+     * One of the person's places, by the name they say: its full path ("Kitchen › Freezer") or a name only one place has.
+     * Says in words when there is no such place or the name fits more than one. Used by the AI connector.
+     */
+    async findPlace(name: string): Promise<number> {
+      await firstPantryUse(db);
+      const said = name.trim().toLowerCase().replace(/\s*(>|›|\/)\s*/g, ' › ');
+      const paths = [...placePaths(await db.all(`SELECT id, parent_id, name, note FROM places WHERE owner_id = ?`, [owner])).entries()];
+      const whole = paths.filter(([, path]) => path.toLowerCase() === said);
+      const last = paths.filter(([, path]) => path.split(' › ').pop()!.toLowerCase() === said);
+      const hit = whole.length === 1 ? whole : whole.length === 0 ? last : [];
+      if (hit.length === 1) return hit[0]![0];
+      const options = paths.map(([, path]) => path).sort().slice(0, 12).join(', ');
+      if (whole.length + last.length > 1) throw new Problem(400, `More than one place is called "${name.trim()}". Use the full name, like "Kitchen › Freezer". Nothing was added.`);
+      throw new Problem(400, `There is no place called "${name.trim()}". Nothing was added.${options ? ` Places: ${options}.` : ''}`);
+    },
+
+    /**
+     * "Move to thaw": one portion of food kept in a freezer goes to a fridge place, and its use-by day counts from today
+     * by the kind of food (see thaw.ts). With a count of more than one (blocks, packs), one of them moves and the rest stay
+     * frozen. With no count, or a weight or amount, all of it moves. `place_id` picks the fridge when there is more than one.
+     */
+    async moveToThaw(id: number, body: { place_id?: number | null } = {}): Promise<PantryItem> {
+      await firstPantryUse(db);
+      return atomic(db, async (tx) => {
+        const row = await tx.get<PantryRow>(`SELECT * FROM pantry WHERE id = ? AND ${mine()}`, [id]);
+        const item = row ? (await pantryRows(tx)).find((p) => p.id === id) : undefined;
+        if (!row || !item) throw new Problem(404, "That isn't in your pantry anymore.");
+        if (!item.in_freezer) throw new Problem(400, 'Only food kept in a freezer can be moved to thaw.');
+        const fridges = await fridgePlaces(tx);
+        let target: number;
+        if (body.place_id != null) {
+          if (!fridges.some((f) => f.id === body.place_id)) throw new Problem(400, 'Pick one of your fridge places.');
+          target = body.place_id;
+        } else if (fridges.length === 1) target = fridges[0]!.id;
+        else if (fridges.length === 0) target = (await kitchenSpot(tx, 'Fridge', true))!;
+        else throw new Problem(400, 'Pick which fridge to move it to.');
+        const days = item.thaw_days;
+        const useBy = days !== null ? addDays(today(), days) : null;
+        const counted = row.quantity !== null && row.quantity > 1 && (units.kindOf(row.unit) === 'count' || units.kindOf(row.unit).startsWith('own:'));
+        if (counted) {
+          const already = item.thawing?.quantity ?? 0;
+          if (row.quantity! - already < 1) throw new Problem(400, 'Nothing frozen is left to move.');
+          const sooner = [item.thawing?.expires_on ?? null, useBy].filter((d): d is string => Boolean(d)).sort()[0] ?? null;
+          await tx.run('UPDATE pantry SET thawing_qty = ?, thawing_place_id = ?, thawing_expires_on = ?, updated_at = ? WHERE id = ?', [already + 1, target, sooner, now(), id]);
+        } else {
+          await tx.run("UPDATE pantry SET place_id = ?, location = 'fridge', expires_on = ?, thawing_qty = NULL, thawing_place_id = NULL, thawing_expires_on = NULL, updated_at = ? WHERE id = ?",
+            [target, useBy ?? row.expires_on, now(), id]);
+        }
+        return (await pantryRows(tx)).find((p) => p.id === id)!;
+      });
+    },
+
+    /** The thawing portion was used: one of it comes off the amount. */
+    async usedThawed(id: number): Promise<PantryItem> {
+      return atomic(db, async (tx) => {
+        const row = await tx.get<PantryRow>(`SELECT * FROM pantry WHERE id = ? AND ${mine()}`, [id]);
+        const item = row ? (await pantryRows(tx)).find((p) => p.id === id) : undefined;
+        if (!row || !item) throw new Problem(404, "That isn't in your pantry anymore.");
+        if (!item.thawing) throw new Problem(400, 'Nothing is thawing.');
+        const left = Math.max(0, item.thawing.quantity - 1);
+        const quantity = row.quantity === null ? null : Math.max(0, rounded(row.quantity - 1, 4));
+        await tx.run('UPDATE pantry SET quantity = ?, thawing_qty = ?, thawing_place_id = ?, thawing_expires_on = ?, updated_at = ? WHERE id = ?',
+          [quantity, left > 0 ? left : null, left > 0 ? row.thawing_place_id : null, left > 0 ? row.thawing_expires_on : null, now(), id]);
+        return (await pantryRows(tx)).find((p) => p.id === id)!;
       });
     },
 

@@ -2626,6 +2626,17 @@ export const MIGRATIONS: Migration[] = [
       `CREATE INDEX idx_recipe_cooked ON recipe_cooked(recipe_id, day)`,
     ],
   },
+  {
+    number: 107,
+    name: 'pantry food: the day it was frozen, and the part of it that is thawing in a fridge place',
+    statements: [
+      // Nothing kept is changed. thawing_qty is part of quantity (not more), kept in thawing_place_id with its own use-by day.
+      `ALTER TABLE pantry ADD COLUMN frozen_on TEXT`,
+      `ALTER TABLE pantry ADD COLUMN thawing_qty REAL`,
+      `ALTER TABLE pantry ADD COLUMN thawing_place_id INTEGER REFERENCES places(id) ON DELETE SET NULL`,
+      `ALTER TABLE pantry ADD COLUMN thawing_expires_on TEXT`,
+    ],
+  },
 ];
 
 export const LATEST =MIGRATIONS[MIGRATIONS.length - 1]!.number;
