@@ -15,6 +15,7 @@ import Icon, { hasIcon } from '../components/Icon';
 import { landingIndex, placeAt, scrollStep } from '../components/dragOrder';
 import { whoText, whenText } from './Mail';
 import { money as moneyText } from '../components/Budget';
+import { clockWords, timesInWords } from '../clock';
 import Modal, { buttonClass, quietButtonClass, cardClass, HowThisWorks, shortDay, fromDateInput, minutesText, toDateInput, Details, errorDetails, errorMessage } from '../components/ui';
 
 /** A weather mark from the server: an icon where there is one, else the mark as sent. */
@@ -101,7 +102,7 @@ function ComingUp({ coming, today, onChange }) {
               <span className="self-start"><Icon of={COMING_ICONS[l.kind]} /></span>
               <span className="min-w-0 flex-1">
                 <span className="block text-gray-800 dark:text-life-50">{l.name}</span>
-                {[l.years ? `${l.years} ${l.years === 1 ? 'year' : 'years'}` : l.not_started ? 'Not started yet' : l.next, l.time && `at ${l.time}`].filter(Boolean).length > 0 && <span className="block text-xs text-gray-600 dark:text-life-200">{[l.years ? `${l.years} ${l.years === 1 ? 'year' : 'years'}` : l.not_started ? 'Not started yet' : l.next, l.time && `at ${l.time}`].filter(Boolean).join(' · ')}</span>}
+                {[l.years ? `${l.years} ${l.years === 1 ? 'year' : 'years'}` : l.not_started ? 'Not started yet' : l.next, l.time && `at ${clockWords(l.time) || l.time}`].filter(Boolean).length > 0 && <span className="block text-xs text-gray-600 dark:text-life-200">{[l.years ? `${l.years} ${l.years === 1 ? 'year' : 'years'}` : l.not_started ? 'Not started yet' : l.next, l.time && `at ${clockWords(l.time) || l.time}`].filter(Boolean).join(' · ')}</span>}
               </span>
               {l.late ? <Flag>{l.kind === 'renewal' ? 'Past due since' : 'Was due'} {shortDay(l.start_day)}</Flag> : <span className="text-xs text-gray-500 dark:text-life-300">{l.days_until === 0 ? (l.end_day === today ? 'today' : 'now') : inDays(l.start_day, today)}</span>}
             </Link>
@@ -170,8 +171,8 @@ export default function Home({ user }) {
                       const body = (
                         <>
                           <span className="mt-0.5"><Icon of={e.kind} /></span>
-                          <span className="flex-1 text-sm text-gray-800 dark:text-life-50">{e.time && <span className="mr-1 font-medium">{e.time}</span>}{e.title}
-                            {e.detail && <span className="ml-2 text-xs text-gray-500 dark:text-life-300">{e.detail}</span>}</span>
+                          <span className="flex-1 text-sm text-gray-800 dark:text-life-50">{e.time && <span className="mr-1 font-medium">{clockWords(e.time) || e.time}</span>}{e.title}
+                            {e.detail && <span className="ml-2 text-xs text-gray-500 dark:text-life-300">{timesInWords(e.detail)}</span>}</span>
                         </>
                       );
                       return <li key={`${e.kind}-${i}`}>{e.link ? <Link to={e.link} className="flex items-start gap-2 hover:underline">{body}</Link> : <span className="flex items-start gap-2">{body}</span>}</li>;

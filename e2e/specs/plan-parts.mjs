@@ -273,7 +273,7 @@ say('checking the part shows the card', await when.isVisible());
 await when.getByLabel('Starts at').fill('15:30'); await when.getByLabel('Starts at').blur(); await wait(1000);
 await when.getByLabel('Ends at (if you know)').fill('18:00'); await when.getByLabel('Ends at (if you know)').blur(); await wait(1000);
 await when.getByLabel('Where').fill("Aunt Ruth's back yard"); await when.getByLabel('Where').blur(); await wait(1000);
-say('the plan page shows the times and the place', /15:30 to 18:00 · Aunt Ruth's back yard/.test(await text()));
+say('the plan page shows the times and the place', /3:30 pm to 6:00 pm · Aunt Ruth's back yard/.test(await text()));
 await page.reload(); await wait(1400);
 say('after a reload they are kept', (await region('When and where').getByLabel('Starts at').inputValue()) === '15:30' && (await region('When and where').getByLabel('Where').inputValue()) === "Aunt Ruth's back yard");
 const smallWhen = await tooSmall([region('When and where').locator('input')]);

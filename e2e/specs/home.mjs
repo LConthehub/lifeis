@@ -55,7 +55,7 @@ const craft = await send('POST', '/api/plans', { name: 'Craft afternoon', start_
 await send('PUT', `/api/plans/${craft.id}/when-where`, { start_time: '14:00', end_time: '16:30', place: 'The library' });
 await page.goto(base + '/'); await wait(1200);
 t = await text();
-say('Coming up shows the time of a plan: ' + flat(t).match(/Craft afternoon[^|]{0,60}/)?.[0], /Craft afternoon\s*at 14:00/.test(flat(t)));
+say('Coming up shows the time of a plan: ' + flat(t).match(/Craft afternoon[^|]{0,60}/)?.[0], /Craft afternoon\s*at 2:00 pm/.test(flat(t)));
 
 // Something going off in the pantry, and a recipe that uses it: the kitchen card says so, and the line opens the pantry.
 await send('POST', '/api/kitchen/recipes', { title: 'Yogurt flatbread', servings: 4, ingredients_text: '2 cups flour\n1 cup yogurt', steps_text: 'Bake.' });
