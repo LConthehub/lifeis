@@ -217,7 +217,7 @@ export default function App() {
   useEffect(() => {
     // Any "not logged in" answer (the session ran out) goes back to the login page.
     const id = axios.interceptors.response.use((r) => r, (err) => {
-      if (err?.response?.status === 401 && !String(err.config?.url).startsWith('/api/auth/')) setAuth((a) => ({ ...a, user: null }));
+      if (err?.response?.status === 401 && !String(err.config?.url).startsWith('/api/auth/')) { clearChat(); setAuth((a) => ({ ...a, user: null })); }
       return Promise.reject(err);
     });
     return () => axios.interceptors.response.eject(id);
@@ -333,6 +333,8 @@ export default function App() {
   // is asked for again, with longer waits and whenever the connection or the tab comes back, until there is an answer; the
   // last answer for this person is kept if a later ask fails.
   const userId = auth.user?.id ?? null;
+  // Whenever nobody is signed in, or it is somebody else, no earlier chat is kept.
+  useEffect(() => { clearChat(); }, [userId]);
   useEffect(() => {
     if (userId === null || auth.onDevice) { setIdle({ id: null, minutes: 0 }); return undefined; }
     let live = true; let got = false; let tries = 0; let timer = null;
@@ -440,7 +442,7 @@ function Shell({ user, demo = false, onLogout, onHide = null }) {
             <SectionMenu showing={showing} section={section} atHome={pathname === '/'} />
           </div>
           <div className="order-2 ml-auto">{adult && <Search />}</div>
-          {adult && <ChatButton onHome={pathname === '/'} />}
+          {adult && <ChatButton onHome={pathname === '/'} path={pathname} />}
           {onHide && (
             <button type="button" onClick={onHide} aria-label="Hide now" data-hide-now
               className="order-2 inline-flex min-h-[44px] min-w-[44px] items-center justify-center rounded-lg px-2 text-sm text-white/90 hover:bg-white/10 hover:text-white">Hide</button>

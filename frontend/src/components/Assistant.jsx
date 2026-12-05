@@ -298,7 +298,7 @@ export function AskCard({ place = 'home', className = '', bare = false }) {
           chat.addTurns([{ role: 'user', text: words }, { role: 'assistant', text: data.answer, given: data.given, suggestions: data.suggestions || [] }]);
           setQuestion('');
         }
-      } catch (err) { setError(errorMessage(err, "Couldn't get an answer")); }
+      } catch (err) { if (chat.epoch() === was) setError(errorMessage(err, "Couldn't get an answer")); }
       setBusy(false);
     };
     return (
@@ -335,7 +335,7 @@ export function AskCard({ place = 'home', className = '', bare = false }) {
     try {
       const { data } = await axios.post('/api/assistant/ask', { question });
       if (chat.epoch() === was) chat.setAnswer(data);
-    } catch (err) { setError(errorMessage(err, "Couldn't get an answer")); }
+    } catch (err) { if (chat.epoch() === was) setError(errorMessage(err, "Couldn't get an answer")); }
     setBusy(false);
   };
   return (
@@ -361,16 +361,21 @@ export function AskCard({ place = 'home', className = '', bare = false }) {
  * as the Ask box in a panel: a sheet from the bottom on a phone, a panel on the right on a wide screen. It is in the
  * bar, not floating, so it never covers the phone's bottom bar or a page's own buttons.
  */
-export function ChatButton({ onHome = false }) {
+export function ChatButton({ onHome = false, path = '' }) {
   const a = useAssistant();
   const [open, setOpen] = useState(false);
   const button = useRef(null);
   const panel = useRef(null);
   const on = Boolean(a?.enabled) && a.show !== 'nowhere' && !onHome;
   const close = () => { setOpen(false); button.current?.focus(); };
+  // Gone from the bar (Home, or turned off) or on another page: the panel closes, so it never comes back by itself.
+  useEffect(() => { setOpen(false); }, [on, path]);
   useEffect(() => {
     if (!open || !on) return undefined;
     panel.current?.focus();
+    // The input appears once the settings load; focus it then.
+    const seek = setInterval(() => { const field = panel.current?.querySelector('input'); if (field) { field.focus(); clearInterval(seek); } }, 50);
+    setTimeout(() => clearInterval(seek), 2000);
     const keys = (e) => {
       if (e.key === 'Escape') { e.preventDefault(); setOpen(false); button.current?.focus(); return; }
       if (e.key !== 'Tab' || !panel.current) return;
@@ -382,7 +387,7 @@ export function ChatButton({ onHome = false }) {
       else if (!e.shiftKey && document.activeElement === last) { e.preventDefault(); first.focus(); }
     };
     document.addEventListener('keydown', keys);
-    return () => document.removeEventListener('keydown', keys);
+    return () => { clearInterval(seek); document.removeEventListener('keydown', keys); };
   }, [open, on]);
   if (!on) return null;
   return (
@@ -395,7 +400,7 @@ export function ChatButton({ onHome = false }) {
         <div className="fixed inset-0 z-50 print:hidden" data-chat-panel-wrap>
           <div className="absolute inset-0 bg-black/40" onClick={close} />
           <div ref={panel} role="dialog" aria-modal="true" aria-label="Ask Life Is" tabIndex={-1} data-chat-panel
-            className="safe-bottom absolute inset-x-0 bottom-0 flex max-h-[85vh] flex-col rounded-t-2xl bg-card shadow-xl focus:outline-none dark:bg-life-800 sm:inset-x-auto sm:inset-y-0 sm:right-0 sm:max-h-none sm:w-[26rem] sm:rounded-none">
+            className="safe-bottom absolute inset-x-0 bottom-0 flex max-h-[85dvh] flex-col rounded-t-2xl bg-card shadow-xl focus:outline-none dark:bg-life-800 sm:inset-x-auto sm:inset-y-0 sm:right-0 sm:max-h-none sm:w-[26rem] sm:rounded-none">
             <div className="flex items-center justify-between gap-2 border-b border-life-100 px-4 py-2 dark:border-life-700">
               <h2 className="font-display text-base font-bold text-life-800 dark:text-life-50">Ask Life Is</h2>
               <button type="button" onClick={close} className={quietButtonClass}>Close</button>

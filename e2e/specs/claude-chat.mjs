@@ -139,6 +139,25 @@ await page.locator('input[type=password]').fill(PASS);
 await page.getByRole('button', { name: /Make my account|Sign in/ }).click(); await wait(2500);
 say('after signing out and in again, the chat starts empty', (await page.locator('[data-chat] [data-question]').count()) === 0);
 
+// A session that runs out (the server says 401) clears it too, so the next person to sign in sees nothing.
+await inApp('/'); await ask('What can I make for dinner tonight?');
+say('a new question is in the chat', (await page.locator('[data-chat] [data-question]').count()) === 1);
+await page.context().clearCookies();
+await inApp('/money'); await wait(1500);
+say('the ended session goes back to sign-in', (await page.locator('input[type=password]').count()) === 1);
+await page.getByRole('textbox').first().fill('ana');
+await page.locator('input[type=password]').fill(PASS);
+await page.getByRole('button', { name: /Make my account|Sign in/ }).click(); await wait(2500);
+await inApp('/');
+say('after the session ran out and someone signed in, the chat starts empty', (await page.locator('[data-chat] [data-question]').count()) === 0);
+
+// The panel closes by itself on Home and on another page, and focus goes to its input.
+await page.locator('nav[aria-label="Home and sections"] a').nth(1).click(); await wait(1500);
+await page.getByRole('button', { name: 'Ask Life Is' }).click(); await wait(800);
+say('opening puts focus in the question box', await page.evaluate(() => document.activeElement?.getAttribute('aria-label') === 'Ask about your household'));
+await inApp('/money');
+say('going to another page (the back button, say) closes the panel', (await page.getByRole('dialog', { name: 'Ask Life Is' }).count()) === 0);
+
 // Settings: the model for photos and the Media part.
 await page.goto(base + '/settings/connections'); await wait(1500);
 const card = page.locator('[data-assistant-settings]');
