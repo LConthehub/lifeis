@@ -13,6 +13,7 @@
 import { calendar, type Entry, type EntryKind } from './calendar.ts';
 import type { Db } from './db.ts';
 import { reachOf, seenWhere } from './household.ts';
+import { clockWords12 } from './reminders.ts';
 import { Problem } from './problem.ts';
 import { addDays, stamp, todayOf, type Clock } from './small.ts';
 
@@ -156,7 +157,7 @@ export function calendarFile(name: string, events: FeedEvent[], at: Date): strin
     if (e.yearly) lines.push('RRULE:FREQ=YEARLY');
     lines.push(`SUMMARY:${escaped(e.title)}`);
     // Over several days the time can't be shown on the days themselves, so it is said in words.
-    const words = [e.time && !timed ? `Starts at ${e.time}` : null, e.note || null].filter(Boolean).join('\n');
+    const words = [e.time && !timed ? `Starts at ${clockWords12(e.time)}` : null, e.note || null].filter(Boolean).join('\n');
     if (words) lines.push(`DESCRIPTION:${escaped(words)}`);
     if (e.url) lines.push(`URL:${e.url}`);
     lines.push('TRANSP:TRANSPARENT', 'END:VEVENT');
