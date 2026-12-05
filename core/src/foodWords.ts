@@ -194,9 +194,13 @@ export function readChoices(text: string): { head: string; choices: string[] } |
   if (colon < 1) return null;
   const tail = text.slice(colon + 1).trim();
   if (!/\sor\s/i.test(tail)) return null;
-  const choices = tail.split(/\s*,\s*(?:or\s+)?|\s+or\s+/i).map((one) => one.trim().replace(/[.;]+$/, '')).filter(Boolean);
-  if (choices.length < 2 || choices.length > 8 || choices.some((one) => one.length > 80)) return null;
-  return { head: text.slice(0, colon).trim(), choices };
+  const choices = tail.split(/\s*,\s*(?:or\s+)?|\s+or\s+/i).map((one) => one.trim().replace(/[.;]+$/, '')).filter(Boolean)
+    .filter((one) => !/^(?:to\s+taste|more|less|as\s+needed|as\s+desired|if\s+(?:needed|desired))$/i.test(one));
+  if (choices.length < 2 || choices.length > 8 || choices.some((one) => one.length > 80 || /^[\d¼-¾⅐-⅞]/.test(one))) return null;
+  // Before the colon must be an amount and a food ("1 lb ground meat"), not a label ("Note", "Salt").
+  const head = text.slice(0, colon).trim();
+  if (!/^(?:[-•*]\s+)?[\d¼-¾⅐-⅞]\s*(?:[\d/.¼-¾⅐-⅞]+\s*)*(?:[a-z]*\.?\s+)?[a-z]/i.test(head)) return null;
+  return { head, choices };
 }
 
 /**
