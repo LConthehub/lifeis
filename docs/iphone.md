@@ -44,13 +44,14 @@ Configuration, and the pay screen works with pretend money.
 
 ## Where I guessed
 
-- Icon and splash are Capacitor's stand-ins, not yours. Making the 1024 px icon from your mushroom file means
-  choosing a background and placement, which is your call. Android's icon was made that way in an earlier session.
+- Icon and splash are made from your mushroom file on the Android cream (#F1E5C8) by
+  `frontend/scripts/make-ios-art.py` (run it again when the mushroom changes; needs Python with Pillow). The
+  Android heart is not on them: it exists only inside the finished Android icon, not as a file.
 - Same prices as Android in the StoreKit file ($14.99 and $5.00). Apple may set other price steps.
 - Apple may not allow the "Add the Windows version" product or its code. Apple's review rules on selling a
   code that unlocks another platform are unclear to me. It is kept for now, to match Android.
-- Android hides Medicines, Caring for, Checkups, Check-in and Measures (`frontend/src/storeHold.js`). I did not
-  do that for iPhone. Apple's rules about health records may differ. That is your decision.
+- The iPhone app hides the same pages Android hides (Medicines, Caring for, Checkups, Check-in, Measures), by
+  your choice. Same list, `frontend/src/storeHold.js`.
 - `-scheme App`: I assumed Xcode makes the scheme by itself, as there is no shared scheme file.
 - The workflow picks the newest Xcode on the Mac. Capacitor 8 may need a recent Xcode that the image lacks.
 - `Package.swift` points at `../../../node_modules/...`. `cap sync ios` rewrites it in the workflow anyway.
