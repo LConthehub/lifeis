@@ -303,7 +303,7 @@ export function kitchen(db: Db, owner: number, clock: Clock = () => new Date()) 
         [next[0], next[1], next[2], kept.location ?? row.location, kept.place_id ?? row.place_id, sooner, kept.low_at ?? row.low_at, now(), kept.id]);
       await tx.run('DELETE FROM pantry WHERE id = ?', [row.id]);
     }
-    for (const table of ['recipe_lines', 'grocery', 'prices', 'coupons', 'ingredient_barcodes']) {
+    for (const table of ['recipe_lines', 'grocery', 'prices', 'coupons', 'ingredient_barcodes', 'trip_items']) {
       await tx.run(`UPDATE ${table} SET ingredient_id = ? WHERE ingredient_id = ?`, [into.id, from.id]);
     }
     // Its other names and measures come along, unless the kept one already has the same.

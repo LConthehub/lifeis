@@ -2608,6 +2608,29 @@ export const MIGRATIONS: Migration[] = [
       )`,
     ],
   },
+  {
+    // After a shopping trip, a card at the top of Home lists what was got, to put away with a use-by day each, and how the trip
+    // went against the list. `card_open` is 1 until the person puts the card away; trips from before this are 0, so no old card
+    // shows. `left_on_list` is the list lines for that store that were not got, as a JSON list of their words. Each line got is
+    // kept in trip_items, because the trip takes it off the list. No REFERENCES on the added columns, as in 44.
+    number: 104,
+    name: 'the after-trip card: what a trip got, with a use-by day each',
+    statements: [
+      `ALTER TABLE shopping_trips ADD COLUMN card_open INTEGER NOT NULL DEFAULT 0`,
+      `ALTER TABLE shopping_trips ADD COLUMN left_on_list TEXT`,
+      `CREATE TABLE trip_items (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        trip_id INTEGER NOT NULL REFERENCES shopping_trips(id) ON DELETE CASCADE,
+        owner_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+        ingredient_id INTEGER REFERENCES ingredients(id) ON DELETE SET NULL,
+        label TEXT NOT NULL,
+        cents INTEGER CHECK(cents IS NULL OR cents >= 0),
+        use_by TEXT,
+        created_at TEXT NOT NULL
+      )`,
+      `CREATE INDEX idx_trip_items ON trip_items(trip_id)`,
+    ],
+  },
 ];
 
 export const LATEST =MIGRATIONS[MIGRATIONS.length - 1]!.number;

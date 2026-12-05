@@ -4,6 +4,8 @@ import { beforeEach, expect, it, vi } from 'vitest';
 const store = new Map<string, unknown>();
 const files = new Map<string, string>();
 let refuseDocuments = false;
+// The page-side file imports axios, which the core's own packages don't have. Nothing here sends anything.
+vi.mock('axios', () => ({ default: {} }));
 vi.mock('../../frontend/src/device/kept.js', () => ({
   kept: { get: async (name: string) => store.get(name) ?? null, set: async (name: string, value: unknown) => { store.set(name, value); }, remove: async (name: string) => { store.delete(name); } },
 }));

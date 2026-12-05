@@ -505,7 +505,7 @@ function TripDone({ store, sign, onDone }) {
         const mine = d.drops.filter((x) => x.store.toLowerCase() === data.store.toLowerCase());
         if (mine.length > 0) ask = ` Ask ${data.store} for ${mine.map((x) => `${money(x.ask_cents, sign)} back on ${x.item}`).join(', ')}.`;
       } catch { /* the note is only a help */ }
-      onDone(`Wrote ${money(data.total_cents, sign)} for ${data.store} as ${data.entries === 1 ? 'one spending entry' : `${data.entries} spending entries`}.${data.saved_cents > 0 ? ` You saved ${money(data.saved_cents, sign)}.` : ''}${data.receipt ? ' The receipt photo is kept with it.' : ''} If the bank brings in the same charge later, it won't be counted again.${ask}`);
+      onDone(`Wrote ${money(data.total_cents, sign)} for ${data.store} as ${data.entries === 1 ? 'one spending entry' : `${data.entries} spending entries`}.${data.saved_cents > 0 ? ` You saved ${money(data.saved_cents, sign)}.` : ''}${data.receipt ? ' The receipt photo is kept with it.' : ''} If the bank brings in the same charge later, it won't be counted again.${data.got > 0 ? ' Add use-by days on Home as you put things away.' : ''}${ask}`);
     } catch (err) { setError(errorMessage(err, "Couldn't save that")); }
   };
   return (

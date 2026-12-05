@@ -86,14 +86,15 @@ Many routes live in one big file, `server/src/everydayRoutes.ts`. It also hands 
 ### Groceries and shopping
 
 - Page: `frontend/src/pages/Groceries.jsx`. Pieces: `frontend/src/components/groceryText.js`, `PasteList.jsx`,
-  `ArrangeAisles.jsx`, `Scanner.jsx`, `BulkScan.jsx`
+  `ArrangeAisles.jsx`, `Scanner.jsx`, `BulkScan.jsx`, `AfterTrip.jsx` (the after-trip card at the top of Home)
 - Routes: `server/src/everydayRoutes.ts` (`/api/kitchen/grocery`), `server/src/shoppingRoutes.ts` (`/api/shopping`:
-  prices, coupons, the running total)
+  prices, coupons, the running total, `/after-trip`)
 - Core: `core/src/kitchen.ts` (the list itself), `core/src/shopping.ts` (prices, total, coupons), `core/src/trips.ts`
-  (done shopping at a store: becomes spending), `core/src/receipt.ts` (reading a receipt)
+  (done shopping at a store: becomes spending), `core/src/afterTrip.ts` (the after-trip card: use-by days, the trip
+  against the list), `core/src/receipt.ts` (reading a receipt)
 - Tests: `core/tests/shopping.test.ts`, `groceryText.test.ts`, `aisles.test.ts`, `receipt.test.ts`,
-  `receipts.test.ts`, `budgetTrips.test.ts`
-- Walk-throughs: `kitchen-week`, `grocery-line-scan`, `receipts`, `budget-trips`
+  `receipts.test.ts`, `budgetTrips.test.ts`, `afterTrip.test.ts`
+- Walk-throughs: `kitchen-week`, `grocery-line-scan`, `receipts`, `budget-trips`, `after-trip`
 
 ### Pantry and prices
 
