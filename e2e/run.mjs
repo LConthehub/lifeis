@@ -108,6 +108,7 @@ const SUITE = [
   { specs: ['kitchen-week'], account: TRIAL },
   { specs: ['list-look'], account: TRIAL },
   { specs: ['cook-look'], account: TRIAL },
+  { specs: ['recipes-grow'], account: TRIAL },
   { specs: ['grocery-line-scan'], account: TRIAL },
   { specs: ['pantry-scan-row'], account: TRIAL },
   { specs: ['prep'], account: TRIAL },

@@ -2608,6 +2608,24 @@ export const MIGRATIONS: Migration[] = [
       )`,
     ],
   },
+  {
+    number: 106,
+    name: 'a recipe keeps the days it was cooked, each with a short note',
+    statements: [
+      // One row each time a recipe is cooked. `auto` is 1 when marking a planned meal cooked made it (and no note was added yet).
+      `CREATE TABLE recipe_cooked (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        owner_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+        recipe_id INTEGER NOT NULL REFERENCES recipes(id) ON DELETE CASCADE,
+        day TEXT NOT NULL,
+        note TEXT,
+        meal_plan_id INTEGER REFERENCES meal_plan(id) ON DELETE SET NULL,
+        auto INTEGER NOT NULL DEFAULT 0 CHECK(auto IN (0, 1)),
+        created_at TEXT NOT NULL
+      )`,
+      `CREATE INDEX idx_recipe_cooked ON recipe_cooked(recipe_id, day)`,
+    ],
+  },
 ];
 
 export const LATEST =MIGRATIONS[MIGRATIONS.length - 1]!.number;

@@ -19,7 +19,7 @@ import { atomic, type Db, type Queries, type Value } from './db.ts';
 import { MAX_THING_PHOTO, placePaths } from './inventory.ts';
 import type {
   EquipmentInput, EquipmentShortage, ExportFile, GroceryItem, Ingredient, Meal, MealName, PantryInput, PantryItem, Part, PlanInput, PlannedMeal, Recipe,
-  RecipeEquipment, RecipeInput, RecipeLine, RecipeSummary,
+  RecipeCooked, RecipeEquipment, RecipeInput, RecipeLine, RecipeSummary,
 } from './kitchenTypes.ts';
 import { EAT_DEFAULTS, nearestMeal, tidyStep } from './prep.ts';
 import { builtInMeal, readMealBoardRest, type BoardMeal, type BoardRest } from './mealBoard.ts';
@@ -32,7 +32,7 @@ import { cut, folderName, linesAsText, readImport, splitLines, TEXT_LIMIT, toSch
 import { MAX_PASTED_GROCERIES, readGroceryList, readRecipeFile, recipeKey, type RecipeFile, type Unread } from './recipeFiles.ts';
 import { barcodeKey } from './media.ts';
 import { OWN_AISLE_ORDER, sizeOf } from './shopping.ts';
-import { alike, foodKey, forShopper, neverBought, plainName, readLine, sameFoodKeys } from './foodWords.ts';
+import { alike, foodKey, forShopper, neverBought, plainName, readChoices, readLine, sameFoodKeys } from './foodWords.ts';
 import { kind, measureText, pairOf, sameAmount, starterMeasures, withStarters, type Measure } from './foodMeasures.ts';
 import * as units from './units.ts';
 
@@ -91,13 +91,28 @@ const WEEK_TEMPLATES = 'week_templates';
 const MAX_TEMPLATES = 50;
 
 
-type RecipeRow = Omit<Recipe, 'tags' | 'tag_list' | 'ingredients' | 'steps' | 'equipment' | 'ingredients_text' | 'steps_text' | 'showing_servings' | 'has_photo'> & { tags: string | null; photo_added_at: string | null };
+type RecipeRow = Omit<Recipe, 'tags' | 'tag_list' | 'ingredients' | 'steps' | 'equipment' | 'cooked' | 'ingredients_text' | 'steps_text' | 'showing_servings' | 'has_photo'> & { tags: string | null; photo_added_at: string | null };
 type LineRow = Omit<RecipeLine, 'is_heading' | 'scaled'> & { is_heading: number };
 type PantryRow = Omit<PantryItem, 'low' | 'days_left' | 'amount' | 'about' | 'place'> & { about: number };
 
 /** A name for a food: as it was said, and without the words that only describe it (foodWords.ts). */
 type Named = { said: string; name: string };
 const named = (text: string): Named => ({ said: text.trim(), name: plainName(text).name });
+
+/**
+ * What an ingredient line asks for. An ordinary line is one food. A line with choices ("1 lb ground meat: turkey or
+ * beef") is its first choice, with the others in `or`: any one of them will do.
+ */
+function readIngredient(text: string): { quantity: number | null; unit: string | null; food: Named; or: Named[]; describing: string[] } {
+  const choices = readChoices(text);
+  if (!choices) {
+    const read = readLine(text);
+    return { quantity: read.quantity, unit: read.unit, food: { said: read.said, name: read.name }, or: [], describing: read.describing };
+  }
+  const amount = readLine(choices.head);
+  const foods = choices.choices.map(named);
+  return { quantity: amount.quantity, unit: amount.unit, food: foods[0]!, or: foods.slice(1), describing: [] };
+}
 
 /** An amount worked out with a kitchen estimate, rounded the way a person would say it. */
 function roundAbout(quantity: number): number {
@@ -254,9 +269,9 @@ export function kitchen(db: Db, owner: number, clock: Clock = () => new Date()) 
       `SELECT l.id, l.text, l.ingredient_id FROM recipe_lines l JOIN recipes r ON r.id = l.recipe_id
        WHERE ${mine('r.owner_id')} AND l.part = 'ingredients' AND l.is_heading = 0`);
     for (const line of lines) {
-      const read = readLine(line.text);
-      const food = { said: read.said, name: read.name };
-      if (!touches(food)) continue;
+      const read = readIngredient(line.text);
+      const food = read.food;
+      if (!touches(food) && !read.or.some(touches)) continue;
       const linked = await ingredientId(q, food);
       if (linked !== line.ingredient_id) await q.run('UPDATE recipe_lines SET ingredient_id = ? WHERE id = ?', [linked, line.id]);
     }
@@ -342,10 +357,10 @@ export function kitchen(db: Db, owner: number, clock: Clock = () => new Date()) 
         let unit: string | null = null;
         let ingredient: number | null = null;
         if (part === 'ingredients' && !row.is_heading) {
-          const read = readLine(row.text);
+          const read = readIngredient(row.text);
           quantity = read.quantity;
           unit = read.unit;
-          ingredient = await ingredientId(q, { said: read.said, name: read.name });
+          ingredient = await ingredientId(q, read.food);
         }
         await q.run(
           'INSERT INTO recipe_lines (recipe_id, part, is_heading, text, quantity, unit, ingredient_id, sort_order) VALUES (?, ?, ?, ?, ?, ?, ?, ?)',
@@ -390,6 +405,11 @@ export function kitchen(db: Db, owner: number, clock: Clock = () => new Date()) 
     }));
   }
 
+  /** The days a recipe was cooked, newest first, each with its short note. */
+  async function cookedOf(q: Queries, recipeId: number): Promise<RecipeCooked[]> {
+    return q.all<RecipeCooked>('SELECT id, day, note FROM recipe_cooked WHERE recipe_id = ? ORDER BY day DESC, id DESC', [recipeId]);
+  }
+
   async function readRecipe(q: Queries, id: number, servings?: number | null): Promise<Recipe> {
     const row = await q.get<RecipeRow>('SELECT r.*, (SELECT p.added_at FROM recipe_photos p WHERE p.recipe_id = r.id) AS photo_added_at FROM recipes r WHERE r.id = ? AND ' + mine('r.owner_id'), [id]);
     if (!row) throw new Problem(404, "That recipe isn't here anymore. It may have been deleted.");
@@ -412,6 +432,7 @@ export function kitchen(db: Db, owner: number, clock: Clock = () => new Date()) 
       ingredients: lines.filter((line) => line.part === 'ingredients'),
       steps: lines.filter((line) => line.part === 'steps'),
       equipment: await equipmentOf(q, id),
+      cooked: await cookedOf(q, id),
       ingredients_text: linesAsText(lines, 'ingredients'),
       steps_text: linesAsText(lines, 'steps'),
       showing_servings: servings || row.servings,
@@ -673,11 +694,36 @@ export function kitchen(db: Db, owner: number, clock: Clock = () => new Date()) 
     meal.servings && meal.recipe_servings ? meal.servings / meal.recipe_servings : 1;
 
   /** What a recipe uses, for the servings planned: each understood ingredient line, in the recipe's order. */
-  async function neededLines(q: Queries, recipeId: number, factor: number) {
+  async function neededLines(q: Queries, recipeId: number, factor: number, cooking = false) {
     const rows = await q.all<{ ingredient_id: number; quantity: number | null; unit: string | null; text: string }>(
       `SELECT ingredient_id, quantity, unit, text FROM recipe_lines WHERE recipe_id = ? AND part = 'ingredients'
        AND is_heading = 0 AND ingredient_id IS NOT NULL ORDER BY sort_order, id`, [recipeId]);
-    return rows.map((line) => ({ ...line, quantity: line.quantity !== null ? line.quantity * factor : null }));
+    const out = [];
+    for (const line of rows) {
+      let id = line.ingredient_id;
+      // Cooking a line with choices uses the one that is in the pantry (the first one that is, else the first choice).
+      if (cooking && readChoices(line.text)) {
+        for (const one of await choicesOf(q, line)) {
+          if (one.id !== null && await onHand(q, one.id)) { id = one.id; break; }
+        }
+      }
+      out.push({ ...line, ingredient_id: id, quantity: line.quantity !== null ? line.quantity * factor : null });
+    }
+    return out;
+  }
+
+  /** Whether the pantry has some of a food: an amount above 0, or "some". */
+  async function onHand(q: Queries, ingredient: number): Promise<boolean> {
+    const row = await pantryRow(q, ingredient);
+    return Boolean(row) && (row!.quantity === null || row!.quantity > 0);
+  }
+
+  /** Every food a line will do with, in the order written: the first choice, then the others (null for one that is not a known food yet). */
+  async function choicesOf(q: Queries, line: { ingredient_id: number | null; text: string }): Promise<{ id: number | null; said: string }[]> {
+    const read = readIngredient(line.text);
+    const out: { id: number | null; said: string }[] = [{ id: line.ingredient_id, said: read.food.said }];
+    for (const one of read.or) out.push({ id: await findFood(q, one), said: one.said });
+    return out;
   }
 
   type Slot = { unit: string | null; total: number; about: boolean };
@@ -724,18 +770,33 @@ export function kitchen(db: Db, owner: number, clock: Clock = () => new Date()) 
    * and the foods the pantry has "some" of, which are left off the list but named, so the cupboard gets a look.
    */
   async function shoppingNeeds(q: Queries, start: string, end: string, only?: number): Promise<{ lines: PlanNeed[]; buy: Buy[]; check: string[] }> {
-    type Asked = { quantity: number | null; unit: string | null; recipe: string; said: string; shopper: string[] };
+    type Asked = { quantity: number | null; unit: string | null; recipe: string; said: string; shopper: string[]; or: string[] };
     const asked = new Map<number, Asked[]>();
+    const pantry = (await pantryRows(q)).sort((a, b) => Number(b.owner_id === owner) - Number(a.owner_id === owner) || a.id - b.id);
+    const kept = (id: number | null) => id !== null && pantry.some((p) => p.ingredient_id === id && (p.quantity === null || p.quantity > 0));
+    // Lines with choices where one of the choices is already in the pantry: the pantry covers them, whatever the amount.
+    const covered = new Map<number, Asked[]>();
     for (const meal of await planRows(q, start, end)) {
       if (!meal.recipe_id || meal.cooked_on || (only !== undefined && meal.id !== only)) continue;
       for (const line of await neededLines(q, meal.recipe_id, factorOf(meal))) {
-        const read = readLine(line.text);
+        const read = readIngredient(line.text);
+        const entry: Asked = { quantity: line.quantity, unit: line.unit, recipe: meal.recipe_title ?? '', said: read.food.said, shopper: forShopper(read.describing), or: [] };
+        if (read.or.length > 0) {
+          const choices = await choicesOf(q, line);
+          const have = choices.find((one) => kept(one.id));
+          if (have) {
+            const list = covered.get(have.id!) ?? [];
+            list.push(entry);
+            covered.set(have.id!, list);
+            continue;
+          }
+          entry.or = choices.slice(1).map((one) => one.said);
+        }
         const list = asked.get(line.ingredient_id) ?? [];
-        list.push({ quantity: line.quantity, unit: line.unit, recipe: meal.recipe_title ?? '', said: read.said, shopper: forShopper(read.describing) });
+        list.push(entry);
         asked.set(line.ingredient_id, list);
       }
     }
-    const pantry = (await pantryRows(q)).sort((a, b) => Number(b.owner_id === owner) - Number(a.owner_id === owner) || a.id - b.id);
     const foods = new Map((await q.all<{ id: number; name: string; key: string; aisle: string | null; never_buy: number; staple: number }>(
       `SELECT id, name, key, aisle, never_buy, staple FROM ingredients WHERE ${mine()}`)).map((food) => [food.id, food]));
     const apart = await apartPairs(q);
@@ -754,6 +815,8 @@ export function kitchen(db: Db, owner: number, clock: Clock = () => new Date()) 
         for (const word of ownKeys.includes(foodKey(one.said)) ? one.shopper : [one.said.toLowerCase()]) if (!words.includes(word)) words.push(word);
       }
       const wording = words.slice(0, 4).join(', ') || null;
+      const orWords = [...new Set(list.flatMap((one) => one.or))];
+      const orText = orWords.length > 0 ? `or ${orWords.join(' or ')}` : null;
       const make = (slot: Slot | null, group: PlanNeed['group'], why: PlanNeed['why'], quantity: number | null, about: boolean, extra: string | null = null): PlanNeed => {
         const unit = quantity !== null && slot ? slot.unit : null;
         return {
@@ -761,7 +824,7 @@ export function kitchen(db: Db, owner: number, clock: Clock = () => new Date()) 
           need: slot ? shown(rounded(slot.total, 3), slot.unit, slot.about) : 'some',
           have: have ? have.amount : null,
           quantity, unit, amount: quantity !== null ? shown(quantity, unit, about) : '',
-          note: [wording, extra].filter(Boolean).join('; ') || null,
+          note: [wording, orText, extra].filter(Boolean).join('; ') || null,
           about, group, why, recipes, maybe: null,
         };
       };
@@ -795,6 +858,18 @@ export function kitchen(db: Db, owner: number, clock: Clock = () => new Date()) 
         }
         lines.push(line);
       }
+    }
+    // A line with choices that the pantry covers is shown as had, under the choice that is in the pantry (unless that food has a line already).
+    for (const [id, list] of covered) {
+      const food = foods.get(id);
+      const have = pantry.find((p) => p.ingredient_id === id);
+      if (!food || !have || asked.has(id)) continue;
+      const { slots } = addUp(list, await measuresOf(q, id));
+      lines.push({
+        ingredient_id: id, name: food.name, aisle: food.aisle, need: slots.length > 0 ? slots.map((slot) => shown(rounded(slot.total, 3), slot.unit, slot.about)).join(' and ') : 'some',
+        have: have.amount, quantity: null, unit: null, amount: '', note: 'one of the choices on a line', about: false, group: 'have', why: 'enough',
+        recipes: [...new Set(list.map((one) => one.recipe).filter(Boolean))], maybe: null,
+      });
     }
     lines.sort((a, b) => inOrder((a.aisle || '~').toLowerCase(), (b.aisle || '~').toLowerCase()) || inOrder(a.name.toLowerCase(), b.name.toLowerCase()));
     const buy: Buy[] = lines.filter(goesOnList).map((line) => ({ ingredient_id: line.ingredient_id, label: line.name, aisle: line.aisle, quantity: line.quantity, unit: line.unit, note: line.note }));
@@ -990,7 +1065,7 @@ export function kitchen(db: Db, owner: number, clock: Clock = () => new Date()) 
   /** For each food a recipe uses: what it uses, what the pantry has, and what would come out. Nothing is changed. */
   async function cookLines(q: Queries, recipeId: number, factor: number): Promise<CookLine[]> {
     const byFood = new Map<number, { quantity: number | null; unit: string | null }[]>();
-    for (const line of await neededLines(q, recipeId, factor)) {
+    for (const line of await neededLines(q, recipeId, factor, true)) {
       const list = byFood.get(line.ingredient_id) ?? [];
       list.push({ quantity: line.quantity, unit: line.unit });
       byFood.set(line.ingredient_id, list);
@@ -1063,7 +1138,13 @@ export function kitchen(db: Db, owner: number, clock: Clock = () => new Date()) 
         taken.push({ ingredient_id: line.ingredient_id, name: line.name, quantity: out, unit: row.unit, was: row.quantity, was_about: Boolean(row.about) });
       }
     }
-    if (target.meal) await tx.run('UPDATE meal_plan SET cooked_on = ? WHERE id = ?', [today(), target.meal.id]);
+    if (target.meal) {
+      await tx.run('UPDATE meal_plan SET cooked_on = ? WHERE id = ?', [today(), target.meal.id]);
+      // The recipe remembers it was cooked today, unless the person already said so.
+      if (target.recipe_id && !await tx.get('SELECT 1 AS x FROM recipe_cooked WHERE recipe_id = ? AND owner_id = ? AND day = ?', [target.recipe_id, owner, today()])) {
+        await tx.run('INSERT INTO recipe_cooked (owner_id, recipe_id, day, note, meal_plan_id, auto, created_at) VALUES (?, ?, ?, NULL, ?, 1, ?)', [owner, target.recipe_id, today(), target.meal.id, now()]);
+      }
+    }
     return { cooked: true as const, taken, check_by_hand: [...check].sort() };
   }
 
@@ -1425,6 +1506,49 @@ export function kitchen(db: Db, owner: number, clock: Clock = () => new Date()) 
       return readRecipe(db, id, servings);
     },
 
+    /**
+     * Can this recipe be made from what is in the pantry? A line is had when its food is there, or, on a line with
+     * choices, when any one of the choices is. Lines Life Is could not read as a food are left out of the count.
+     */
+    async canMake(id: number): Promise<{ total: number; have: number; missing: string[] }> {
+      await readRecipe(db, id);
+      const lines = await db.all<{ ingredient_id: number; text: string }>(
+        "SELECT ingredient_id, text FROM recipe_lines WHERE recipe_id = ? AND part = 'ingredients' AND is_heading = 0 AND ingredient_id IS NOT NULL ORDER BY sort_order, id", [id]);
+      const missing: string[] = [];
+      let have = 0;
+      for (const line of lines) {
+        const choices = readChoices(line.text) ? await choicesOf(db, line) : [{ id: line.ingredient_id as number | null, said: readIngredient(line.text).food.name }];
+        let there = false;
+        for (const one of choices) if (one.id !== null && await onHand(db, one.id)) { there = true; break; }
+        if (there) have += 1;
+        else missing.push(choices.map((one) => one.said).join(' or '));
+      }
+      return { total: lines.length, have, missing };
+    },
+
+    /**
+     * "Cooked it": the recipe was cooked today, with a short line if the person adds one. If marking a planned meal as
+     * cooked already put today on the recipe, that entry takes the note instead of a second one being made.
+     */
+    async cookedIt(id: number, note?: string | null): Promise<RecipeCooked[]> {
+      const line = clean(note, 300);
+      return atomic(db, async (tx) => {
+        await readRecipe(tx, id);
+        const auto = await tx.get<{ id: number }>('SELECT id FROM recipe_cooked WHERE recipe_id = ? AND owner_id = ? AND day = ? AND auto = 1 AND note IS NULL ORDER BY id LIMIT 1', [id, owner, today()]);
+        if (auto) await tx.run('UPDATE recipe_cooked SET note = ?, auto = 0 WHERE id = ?', [line, auto.id]);
+        else await tx.run('INSERT INTO recipe_cooked (owner_id, recipe_id, day, note, auto, created_at) VALUES (?, ?, ?, ?, 0, ?)', [owner, id, today(), line, now()]);
+        return cookedOf(tx, id);
+      });
+    },
+
+    /** Take one cooked day off a recipe. */
+    async removeCooked(cookedId: number): Promise<RecipeCooked[]> {
+      const row = await db.get<{ recipe_id: number }>(`SELECT recipe_id FROM recipe_cooked WHERE id = ? AND recipe_id IN (SELECT id FROM recipes WHERE ${mine()})`, [cookedId]);
+      if (!row) throw new Problem(404, "That isn't here anymore. It may have been removed.");
+      await db.run('DELETE FROM recipe_cooked WHERE id = ?', [cookedId]);
+      return cookedOf(db, row.recipe_id);
+    },
+
     createRecipe(body: RecipeInput): Promise<Recipe> {
       return atomic(db, async (tx) => readRecipe(tx, await createIn(tx, body)));
     },
@@ -1604,20 +1728,24 @@ export function kitchen(db: Db, owner: number, clock: Clock = () => new Date()) 
       const soon = new Map(soonItems.map((p) => [p.ingredient_id, p]));
       const have = new Set(pantry.filter((p) => p.quantity !== 0).map((p) => p.ingredient_id));
       if (soon.size === 0) return { soon: [], suggestions: [] };
-      const lines = await db.all<{ recipe_id: number; ingredient_id: number; title: string; servings: number | null }>(
-        `SELECT DISTINCT l.recipe_id, l.ingredient_id, r.title, r.servings FROM recipe_lines l JOIN recipes r ON r.id = l.recipe_id
+      const lines = await db.all<{ recipe_id: number; ingredient_id: number; text: string; title: string; servings: number | null }>(
+        `SELECT DISTINCT l.recipe_id, l.ingredient_id, l.text, r.title, r.servings FROM recipe_lines l JOIN recipes r ON r.id = l.recipe_id
          WHERE ${mine('r.owner_id')} AND l.part = 'ingredients' AND l.is_heading = 0 AND l.ingredient_id IS NOT NULL`);
-      const byRecipe = new Map<number, { title: string; servings: number | null; ids: Set<number> }>();
+      // Each line is a group of foods, any one of which will do (one food for an ordinary line).
+      const byRecipe = new Map<number, { title: string; servings: number | null; groups: Map<string, number[]> }>();
       for (const line of lines) {
-        const one = byRecipe.get(line.recipe_id) ?? { title: line.title, servings: line.servings, ids: new Set<number>() };
-        one.ids.add(line.ingredient_id);
+        const one = byRecipe.get(line.recipe_id) ?? { title: line.title, servings: line.servings, groups: new Map<string, number[]>() };
+        const group = readChoices(line.text) ? (await choicesOf(db, line)).flatMap((c) => (c.id === null ? [] : [c.id])) : [line.ingredient_id];
+        one.groups.set([...group].sort((a, b) => a - b).join(','), group);
         byRecipe.set(line.recipe_id, one);
       }
       const suggestions = [...byRecipe.entries()].flatMap(([recipe_id, r]) => {
-        const uses = [...r.ids].filter((id) => soon.has(id)).map((id) => soon.get(id)!).sort((a, b) => a.days_left! - b.days_left!);
+        const groups = [...r.groups.values()];
+        const soonOf = (group: number[]) => group.find((id) => soon.has(id));
+        const uses = [...new Set(groups.flatMap((g) => { const id = soonOf(g); return id === undefined ? [] : [id]; }))].map((id) => soon.get(id)!).sort((a, b) => a.days_left! - b.days_left!);
         if (uses.length === 0) return [];
-        const others = [...r.ids].filter((id) => !soon.has(id));
-        return [{ recipe_id, title: r.title, servings: r.servings, uses: uses.map((p) => p.name), have_others: others.filter((id) => have.has(id)).length, other_total: others.length }];
+        const others = groups.filter((g) => soonOf(g) === undefined);
+        return [{ recipe_id, title: r.title, servings: r.servings, uses: uses.map((p) => p.name), have_others: others.filter((g) => g.some((id) => have.has(id))).length, other_total: others.length }];
       }).sort((a, b) => b.uses.length - a.uses.length || b.have_others - a.have_others || a.other_total - b.other_total || inOrder(a.title.toLowerCase(), b.title.toLowerCase()));
       return { soon: soonItems.map((p) => ({ name: p.name, days_left: p.days_left! })), suggestions: suggestions.slice(0, limit) };
     },
@@ -2043,7 +2171,11 @@ export function kitchen(db: Db, owner: number, clock: Clock = () => new Date()) 
           const about = Math.abs(back - one.was) < 1e-6 ? one.was_about : Boolean(row.about) || same.about || one.was_about;
           await tx.run('UPDATE pantry SET quantity = ?, about = ?, updated_at = ? WHERE id = ?', [back, about ? 1 : 0, now(), row.id]);
         }
-        if (body.meal_id != null) await tx.run(`UPDATE meal_plan SET cooked_on = NULL WHERE id = ? AND ${mine()}`, [body.meal_id]);
+        if (body.meal_id != null) {
+          await tx.run(`UPDATE meal_plan SET cooked_on = NULL WHERE id = ? AND ${mine()}`, [body.meal_id]);
+          // The day marking it cooked put on the recipe goes too, unless a note was added to it.
+          await tx.run('DELETE FROM recipe_cooked WHERE meal_plan_id = ? AND auto = 1 AND owner_id = ?', [body.meal_id, owner]);
+        }
         return { undone: true as const, not_put_back: missed };
       });
     },

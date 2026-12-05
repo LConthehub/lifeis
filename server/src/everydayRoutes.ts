@@ -393,6 +393,10 @@ export function everydayRoutes(db: Db, options: Outside = {}): Route[] {
     ['GET', /^\/api\/kitchen\/recipes\/(\d{1,15})$/, async (c) => ({ json: await c.kitchen.getRecipe(c.id, queryNumber(c.query, 'servings')) })],
     ['PUT', /^\/api\/kitchen\/recipes\/(\d{1,15})$/, async (c) => ({ json: await c.kitchen.updateRecipe(c.id, recipeFrom(c.body)) })],
     ['DELETE', /^\/api\/kitchen\/recipes\/(\d{1,15})$/, async (c) => (await c.kitchen.deleteRecipe(c.id), { status: 204 })],
+    // Can it be made from the pantry, and the days it was cooked ("Cooked it", with a short note).
+    ['GET', /^\/api\/kitchen\/recipes\/(\d{1,15})\/can-make$/, async (c) => ({ json: await c.kitchen.canMake(c.id) })],
+    ['POST', /^\/api\/kitchen\/recipes\/(\d{1,15})\/cooked$/, async (c) => ({ status: 201, json: await c.kitchen.cookedIt(c.id, read.maybeText(c.body, 'note')) })],
+    ['DELETE', /^\/api\/kitchen\/cooked\/(\d{1,15})$/, async (c) => ({ json: await c.kitchen.removeCooked(c.id) })],
     // A recipe's picture, sent as base64 text in "data" the way a thing's photo is.
     ['PUT', /^\/api\/kitchen\/recipes\/(\d{1,15})\/photo$/, async (c) => ({ json: await c.kitchen.setPhoto(c.id, pictureFrom(read.text(c.body, 'data'))) })],
     ['DELETE', /^\/api\/kitchen\/recipes\/(\d{1,15})\/photo$/, async (c) => ({ json: await c.kitchen.removePhoto(c.id) })],
