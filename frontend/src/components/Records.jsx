@@ -76,7 +76,7 @@ export default function Records({ item, onChanged }) {
     <section className={`${cardClass} space-y-3`} aria-label="Records">
       <div className="flex items-baseline gap-2">
         <h2 className="flex-1 font-semibold text-life-800 dark:text-life-50">Records</h2>
-        {!editing && <button type="button" onClick={() => setEditing(true)} className="text-sm text-life-600 hover:underline dark:text-life-200">{any ? 'Change' : 'Add'}</button>}
+        {!editing && <button type="button" onClick={() => setEditing(true)} className="inline-flex min-h-11 items-center text-sm text-life-600 hover:underline dark:text-life-200">{any ? 'Change' : 'Add'}</button>}
       </div>
       {editing ? <RecordsForm item={item} onDone={(saved) => { setEditing(false); if (saved) onChanged?.(saved); }} /> : any ? (
         <dl className="grid grid-cols-2 gap-x-4 gap-y-1.5 text-sm sm:grid-cols-3">
@@ -96,7 +96,7 @@ export default function Records({ item, onChanged }) {
               <li key={p.id} className="flex items-baseline gap-2 text-sm">
                 <button type="button" onClick={() => open(p)} className="min-w-0 flex-1 truncate text-left text-life-700 hover:underline dark:text-life-100"><Icon of={KINDS.find(([k]) => k === p.kind)[2]} /> {p.name}</button>
                 <span className="text-xs text-gray-500 dark:text-life-300">{p.size > 1e6 ? `${(p.size / 1e6).toFixed(1)} MB` : `${Math.max(1, Math.round(p.size / 1000))} KB`}</span>
-                <button type="button" onClick={() => remove(p)} aria-label={`Remove ${p.name}`} className="text-xs text-gray-400 hover:text-red-600">✕</button>
+                <button type="button" onClick={() => remove(p)} aria-label={`Remove ${p.name}`} className="inline-flex min-h-11 min-w-11 items-center justify-center text-xs text-gray-400 hover:text-red-600">✕</button>
               </li>
             ))}
           </ul>

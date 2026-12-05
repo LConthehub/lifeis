@@ -270,7 +270,7 @@ export function PlantPage() {
   return (
     <div className="space-y-4">
       <div className="flex flex-wrap items-center gap-2">
-        <Link to="/garden" className="text-sm text-life-600 hover:underline dark:text-life-200">← Garden</Link>
+        <Link to="/garden" className="inline-flex min-h-11 items-center text-sm text-life-600 hover:underline dark:text-life-200">← Garden</Link>
         <h1 className="mr-auto basis-full text-2xl font-semibold text-life-800 dark:text-life-50">{plant.name}</h1>
       </div>
       <section className={cardClass} aria-label="About this plant">
@@ -391,8 +391,8 @@ function Photos({ plant, library, onChanged }) {
       <Heading aside={(
         <>
           <input ref={picker} type="file" accept="image/*" multiple onChange={add} className="hidden" aria-label="Choose photos" />
-          {connected && <button type="button" onClick={() => setChoosing(true)} className={`${touch} px-2 text-sm text-life-600 hover:underline dark:text-life-200`}>+ From Immich</button>}
-          <button type="button" disabled={Boolean(busy)} onClick={() => picker.current.click()} className={`${touch} px-2 text-sm text-life-600 hover:underline dark:text-life-200`}>{busy || '+ From this device'}</button>
+          {connected && <button type="button" onClick={() => setChoosing(true)} className={`inline-flex min-h-11 items-center ${touch} px-2 text-sm text-life-600 hover:underline dark:text-life-200`}>+ From Immich</button>}
+          <button type="button" disabled={Boolean(busy)} onClick={() => picker.current.click()} className={`inline-flex min-h-11 items-center ${touch} px-2 text-sm text-life-600 hover:underline dark:text-life-200`}>{busy || '+ From this device'}</button>
         </>
       )}>Photos</Heading>
       <Oops>{error}</Oops>

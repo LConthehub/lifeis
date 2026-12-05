@@ -23,7 +23,7 @@ export default function HolidayCard({ cards, onChange }) {
     <section className={cardClass} aria-label="Holidays">
       <div className="mb-2 flex items-baseline gap-2">
         <h2 className="flex-1 font-semibold text-life-800 dark:text-life-50">Holidays</h2>
-        <Link to="/plans/holidays" className="text-xs text-life-600 hover:underline dark:text-life-200">All holidays →</Link>
+        <Link to="/plans/holidays" className="inline-flex min-h-11 items-center text-xs text-life-600 hover:underline dark:text-life-200">All holidays →</Link>
       </div>
       {cards.length === 0
         ? <p className="text-sm text-gray-500 dark:text-life-300">Nothing to do for a holiday right now.</p>
@@ -40,7 +40,7 @@ export function HolidayRow({ card, onChange }) {
   const [error, setError] = useState('');
   const run = async (work) => { setError(''); try { await work(); onChange?.(); } catch (err) { setError(errorMessage(err, "Couldn't do that")); } };
   const heading = (
-    <span className="flex items-baseline gap-2">
+    <span className="flex w-full items-baseline gap-2">
       <span className="self-start"><Icon of="holiday" /></span>
       <span className="flex-1 text-gray-800 dark:text-life-50">{card.name}{card.year ? ` ${card.year}` : ''}</span>
       <span className="text-xs text-gray-500 dark:text-life-300">{when(card)}</span>
@@ -48,7 +48,7 @@ export function HolidayRow({ card, onChange }) {
   );
   return (
     <li className="space-y-1 text-sm" data-holiday-card={card.stage}>
-      <Link to={card.link} className="block hover:underline">{heading}</Link>
+      <Link to={card.link} className="flex min-h-11 items-center hover:underline">{heading}</Link>
       {card.stage === 'planning' && <p className="pl-6 text-xs text-gray-600 dark:text-life-200">Next: {card.next}</p>}
       {card.stage === 'take_down' && <p className="pl-6 text-xs text-gray-600 dark:text-life-200">{card.next}</p>}
       {card.stage === 'start' && (

@@ -40,7 +40,7 @@ export default function PackingPage() {
 
   return (
     <div className="space-y-4">
-      <Link to="/things/places" className="text-sm text-life-600 hover:underline dark:text-life-200">← Places</Link>
+      <Link to="/things/places" className="inline-flex min-h-11 items-center text-sm text-life-600 hover:underline dark:text-life-200">← Places</Link>
       <div className="flex flex-wrap items-center gap-2">
         <h1 className="mr-auto text-xl font-semibold text-life-800 dark:text-life-50">Packing</h1>
         {total > 0 && <Link to={`/things/places/stickers?boxes=1`} className={quietButtonClass}>Print the boxes' stickers</Link>}
@@ -76,7 +76,7 @@ export default function PackingPage() {
             {packing.boxes.filter((b) => (b.destination || '') === room).map((b) => (
               <li key={b.id} className="py-2">
                 <div className="flex flex-wrap items-center gap-2">
-                  <button type="button" onClick={() => setOpen(open === b.id ? null : b.id)} aria-expanded={open === b.id} className="min-w-0 flex-1 text-left">
+                  <button type="button" onClick={() => setOpen(open === b.id ? null : b.id)} aria-expanded={open === b.id} className="min-h-11 min-w-0 flex-1 text-left">
                     <span className="block text-sm font-medium text-gray-800 dark:text-life-50">{b.name}</span>
                     <span className="block text-xs text-gray-500 dark:text-life-300">{b.contents.length ? `${b.contents.length} thing${b.contents.length === 1 ? '' : 's'}: ${b.contents.slice(0, 3).map((c) => c.name).join(', ')}${b.contents.length > 3 ? '…' : ''}` : 'empty'}</span>
                   </button>
@@ -86,7 +86,7 @@ export default function PackingPage() {
                   {b.state === 'packing' && <Link to={`/things/places/${b.id}/fill`} className={quietButtonClass}><Icon of="scan" /> Pack it</Link>}
                   {b.state !== 'unpacked' && b.state !== 'moved' && <button type="button" onClick={() => set(b, next(b.state)[0])} className={quietButtonClass}>Mark {next(b.state)[1].toLowerCase()}</button>}
                   {b.state !== 'unpacked' && b.state !== 'packing' && <button type="button" onClick={() => setUnpacking(b)} className={quietButtonClass}>Unpack it…</button>}
-                  {b.state !== 'packing' && <button type="button" onClick={() => set(b, 'packing')} className="px-1 text-xs text-gray-500 hover:underline dark:text-life-300">open it again</button>}
+                  {b.state !== 'packing' && <button type="button" onClick={() => set(b, 'packing')} className="inline-flex min-h-11 items-center px-1 text-xs text-gray-500 hover:underline dark:text-life-300">open it again</button>}
                 </div>
                 {open === b.id && (
                   <ul className="mt-2 space-y-0.5 rounded-lg bg-life-50 p-2 text-sm dark:bg-life-700" aria-label={`In ${b.name}`}>

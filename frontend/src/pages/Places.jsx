@@ -233,10 +233,10 @@ export function StickersPage() {
   return (
     <div className="space-y-4">
       <div className="space-y-4 print:hidden">
-        <Link to="/things/places" className="text-sm text-life-600 hover:underline dark:text-life-200">← Places</Link>
+        <Link to="/things/places" className="inline-flex min-h-11 items-center text-sm text-life-600 hover:underline dark:text-life-200">← Places</Link>
         <div className="flex flex-wrap items-center gap-2">
           <h1 className="mr-auto text-xl font-semibold text-life-800 dark:text-life-50">Stickers for your places</h1>
-          <select aria-label="Sticker size" value={size} onChange={(e) => setSize(e.target.value)} className="rounded-lg border border-life-200 bg-card px-3 py-1.5 text-sm text-gray-800 dark:border-life-700 dark:bg-life-800 dark:text-life-50">
+          <select aria-label="Sticker size" value={size} onChange={(e) => setSize(e.target.value)} className="min-h-11 rounded-lg border border-life-200 bg-card px-3 py-1.5 text-sm text-gray-800 dark:border-life-700 dark:bg-life-800 dark:text-life-50">
             {Object.entries(SIZES).map(([key, [label]]) => <option key={key} value={key}>{label}</option>)}
           </select>
           <button type="button" disabled={printing.length === 0} onClick={() => window.print()} className={buttonClass}>Print {printing.length || ''}</button>
@@ -254,11 +254,11 @@ export function StickersPage() {
         {stickers.length === 0 ? <div className={`${cardClass} text-center text-sm text-gray-500 dark:text-life-200`}>No places yet. Add a room, a shelf or a bin first.</div> : (
           <div className={`${cardClass} space-y-1`}>
             <div className="mb-1 flex gap-3 text-xs">
-              <button type="button" onClick={() => setChosen(stickers.map((s) => s.id))} className="text-life-600 hover:underline dark:text-life-200">Check all</button>
-              <button type="button" onClick={() => setChosen([])} className="text-life-600 hover:underline dark:text-life-200">Uncheck all</button>
+              <button type="button" onClick={() => setChosen(stickers.map((s) => s.id))} className="inline-flex min-h-11 items-center text-life-600 hover:underline dark:text-life-200">Check all</button>
+              <button type="button" onClick={() => setChosen([])} className="inline-flex min-h-11 items-center text-life-600 hover:underline dark:text-life-200">Uncheck all</button>
             </div>
             {stickers.map((s) => (
-              <label key={s.id} className="flex cursor-pointer items-center gap-2 text-sm text-gray-800 dark:text-life-50">
+              <label key={s.id} className="min-h-11 flex cursor-pointer items-center gap-2 text-sm text-gray-800 dark:text-life-50">
                 <input type="checkbox" checked={chosen.includes(s.id)} onChange={() => toggle(s.id)} className="accent-life-600" /> {s.path}
               </label>
             ))}

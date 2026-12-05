@@ -114,7 +114,7 @@ export function AssistantService() {
           )}
           {onPhone && (
             <div className="space-y-1 text-sm">
-              <button type="button" onClick={checkPhone} className="text-life-600 hover:underline dark:text-life-200">Check {a.phone.name} is ready</button>
+              <button type="button" onClick={checkPhone} className="inline-flex min-h-11 items-center text-life-600 hover:underline dark:text-life-200">Check {a.phone.name} is ready</button>
               {phoneState && <p className={phoneState.ready ? 'text-life-700 dark:text-life-200' : 'text-honey-700'} data-phone-state>{phoneState.ready ? `${phoneState.name} is ready.` : phoneState.why}</p>}
             </div>
           )}
@@ -128,7 +128,7 @@ export function AssistantService() {
             </Field>
           </div>
           <p className="text-xs text-gray-500 dark:text-life-300">Ollama: http://host.docker.internal:11434/v1. LM Studio: http://host.docker.internal:1234/v1. If Life Is isn't in Docker, use localhost instead of host.docker.internal.</p>
-          <button type="button" onClick={look} className="text-sm text-life-600 hover:underline dark:text-life-200">Check it answers, and list its models</button>
+          <button type="button" onClick={look} className="inline-flex min-h-11 items-center text-sm text-life-600 hover:underline dark:text-life-200">Check it answers, and list its models</button>
           {models && models.length === 0 && <p className="text-sm text-gray-600 dark:text-life-100">It answered, but listed no models.</p>}
           </>}
 
@@ -136,7 +136,7 @@ export function AssistantService() {
             <legend className="text-sm font-medium text-gray-700 dark:text-life-100">What it may look at</legend>
             <p className="mb-1 text-xs text-gray-500 dark:text-life-300">Only what's checked is sent, and only when you ask. Each answer shows exactly what was sent. Mail, passwords and calendar notes are never sent.</p>
             {AREAS.map(([key, label, what]) => (
-              <label key={key} className="flex items-start gap-2 py-1 text-sm text-gray-800 dark:text-life-50">
+              <label key={key} className="min-h-11 flex items-start gap-2 py-1 text-sm text-gray-800 dark:text-life-50">
                 <input type="checkbox" checked={form.areas.includes(key)} onChange={() => tick(key)} className="mt-1" />
                 <span>{label} <span className="text-xs text-gray-500 dark:text-life-300">- {what}</span></span>
               </label>
@@ -149,7 +149,7 @@ export function AssistantService() {
               A cloud AI (ChatGPT, Claude, Gemini and others) runs on someone else's computers. Whatever you check above, and your question, would leave this computer and be handled under that company's terms,
               which may include keeping it. Life Is can't undo it once sent.
             </p>
-            <label className="mt-2 flex items-start gap-2 text-sm text-honey-700">
+            <label className="min-h-11 mt-2 flex items-start gap-2 text-sm text-honey-700">
               <input type="checkbox" checked={form.cloud_ok} onChange={set('cloud_ok')} className="mt-1" />
               <span>Yes, I understand that what I ask about leaves this computer when I use a cloud AI.</span>
             </label>

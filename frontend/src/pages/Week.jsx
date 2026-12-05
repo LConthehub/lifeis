@@ -138,7 +138,7 @@ export default function Week() {
             <section key={key} className={`${cardClass} ${key === today ? 'ring-2 ring-life-400' : ''}`}>
               <div className="mb-2 flex items-center justify-between">
                 <h2 className="font-semibold text-life-800 dark:text-life-50">{d.toLocaleDateString(undefined, { weekday: 'long', month: 'short', day: 'numeric' })}</h2>
-                <button type="button" onClick={() => setAdding(key)} className="text-sm text-life-600 hover:underline dark:text-life-200">+ Add</button>
+                <button type="button" onClick={() => setAdding(key)} className="inline-flex min-h-11 items-center text-sm text-life-600 hover:underline dark:text-life-200">+ Add</button>
               </div>
               {todays.length === 0 ? <p className="text-xs text-gray-400">Nothing planned.</p> : (
                 <ul className="space-y-2">

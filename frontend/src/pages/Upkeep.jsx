@@ -196,7 +196,7 @@ export default function UpkeepPage() {
   };
   const offered = starters.filter((s) => !have.has(s.name.toLowerCase()) && (!kind || (s.kind ?? 'job') === kind));
   const perMonth = monthly(jobs);
-  const chip = (active) => `rounded-full px-3 py-1 text-sm ${active ? 'bg-life-600 text-white' : 'bg-card text-life-700 ring-1 ring-life-100 hover:bg-life-50 dark:bg-life-800 dark:text-life-100 dark:ring-life-700'}`;
+  const chip = (active) => `inline-flex min-h-11 items-center rounded-full px-3 py-1 text-sm ${active ? 'bg-life-600 text-white' : 'bg-card text-life-700 ring-1 ring-life-100 hover:bg-life-50 dark:bg-life-800 dark:text-life-100 dark:ring-life-700'}`;
 
   return (
     <div className="space-y-4">
@@ -260,7 +260,7 @@ export default function UpkeepPage() {
                   <PickBox sel={sel} id={j.id} name={j.name} />
                   {/* On a phone the due date sits under the name, so neither squeezes the other. */}
                   <div className="min-w-0 flex-1 sm:flex sm:items-center sm:gap-2">
-                  <Link to={`/things/upkeep/${j.id}`} className="block min-w-0 sm:flex-1">
+                  <Link to={`/things/upkeep/${j.id}`} className="block min-h-11 min-w-0 sm:flex-1">
                     <span className="block text-sm text-gray-800 hover:underline dark:text-life-50">{j.kind !== 'job' && <><Icon of={KINDS[j.kind][1]} /> </>}{j.name}</span>
                     <span className="block text-xs text-gray-500 dark:text-life-300">
                       {[j.asked_days != null && askedText(j.asked_days), j.amount_cents != null && money(j.amount_cents), j.autopay && 'pays itself', j.points != null && `${j.points} point${j.points === 1 ? '' : 's'}`, j.item?.name, j.activity, (j.member ?? j.assigned_to) && `${(j.member ?? j.assigned_to).name} does it`, !j.mine && `${j.owner}'s`].filter(Boolean).join(' · ') || scheduleText(j)}
@@ -271,7 +271,7 @@ export default function UpkeepPage() {
                   </div>
                   {/* Hidden just after a tap, so a double tap is not two records; back once details are saved. */}
                   {quick(j) && didToday[j.id]?.rec && !didToday[j.id].details ? null : (
-                    <button type="button" onClick={() => (j.landlord ? navigate(`/things/upkeep/${j.id}?ask=1`) : quick(j) ? didIt(j) : setModal({ done: j }))} aria-label={`${j.name} ${doneWord(j).toLowerCase()}`} className="shrink-0 rounded-full border border-life-200 px-2.5 py-1 text-xs text-life-700 hover:bg-life-50 dark:border-life-700 dark:text-life-100"><Icon of="done" size={14} /> {doneWord(j)}</button>
+                    <button type="button" onClick={() => (j.landlord ? navigate(`/things/upkeep/${j.id}?ask=1`) : quick(j) ? didIt(j) : setModal({ done: j }))} aria-label={`${j.name} ${doneWord(j).toLowerCase()}`} className="inline-flex min-h-11 items-center shrink-0 rounded-full border border-life-200 px-2.5 py-1 text-xs text-life-700 hover:bg-life-50 dark:border-life-700 dark:text-life-100"><Icon of="done" size={14} /> {doneWord(j)}</button>
                   )}
                   {quick(j) && didToday[j.id]?.rec && (
                     <div className="flex basis-full flex-wrap items-center gap-x-4 gap-y-0 text-sm" data-did>
@@ -300,13 +300,13 @@ export default function UpkeepPage() {
       )}
       {offered.length > 0 && !tag && (
         <details className={cardClass} role="region" aria-label="Common jobs" open={shown.length === 0 || Boolean(kind)} key={`${kind}-${shown.length === 0}`}>
-          <summary className="cursor-pointer font-semibold text-life-800 dark:text-life-50">Common ones to start from <span className="text-sm font-normal text-gray-500 dark:text-life-300">{offered.length}</span></summary>
+          <summary className="flex min-h-11 cursor-pointer items-center font-semibold text-life-800 dark:text-life-50">Common ones to start from <span className="text-sm font-normal text-gray-500 dark:text-life-300">{offered.length}</span></summary>
           <p className="mb-2 mt-1 text-xs text-gray-500 dark:text-life-300">Add one, then say when it's due and what it needs or costs.</p>
           <ul className="grid gap-1.5 sm:grid-cols-2">
             {offered.map((s) => (
               <li key={s.name} className="flex items-center gap-2 text-sm">
                 <span className="min-w-0 flex-1 text-gray-800 dark:text-life-50"><Icon of={KINDS[s.kind ?? 'job'][1]} /> {s.name} <span className="text-xs text-gray-500 dark:text-life-300">{scheduleText({ every: s.every_n ? { n: s.every_n, unit: s.every_unit } : null, every_reading: s.every_reading, reading_unit: s.reading_unit })}</span></span>
-                <button type="button" onClick={() => addStarter(s)} className="text-xs text-life-600 hover:underline dark:text-life-200">Add</button>
+                <button type="button" onClick={() => addStarter(s)} className="inline-flex min-h-11 items-center text-xs text-life-600 hover:underline dark:text-life-200">Add</button>
               </li>
             ))}
           </ul>
@@ -340,7 +340,7 @@ export function JobPage() {
 
   return (
     <div className="space-y-4">
-      <Link to="/things/upkeep" className="text-sm text-life-600 hover:underline dark:text-life-200">← Upkeep</Link>
+      <Link to="/things/upkeep" className="inline-flex min-h-11 items-center text-sm text-life-600 hover:underline dark:text-life-200">← Upkeep</Link>
       <section className={`${cardClass} space-y-2`}>
         <div className="flex flex-wrap items-start gap-2">
           <div className="mr-auto min-w-0">
@@ -382,7 +382,7 @@ export function JobPage() {
             <ul className="divide-y divide-life-50 dark:divide-life-700">
               {job.tools.map((t) => (
                 <li key={`t${t.id}`} className="py-1.5 text-sm">
-                  <Link to={`/things/${t.id}`} className="flex items-baseline gap-2 hover:underline">
+                  <Link to={`/things/${t.id}`} className="flex min-h-11 items-baseline gap-2 hover:underline">
                     <Icon of="upkeep" /><span className="flex-1 text-gray-800 dark:text-life-50">{t.name}</span>
                     <span className="text-xs text-gray-500 dark:text-life-300">{t.place ? <><Icon of="place" /> {t.place}</> : 'no place'}</span>
                   </Link>
@@ -390,7 +390,7 @@ export function JobPage() {
               ))}
               {job.supplies.map((s) => (
                 <li key={`s${s.id}`} className="py-1.5 text-sm">
-                  <Link to={`/things/${s.item_id}`} className="flex items-baseline gap-2 hover:underline">
+                  <Link to={`/things/${s.item_id}`} className="flex min-h-11 items-baseline gap-2 hover:underline">
                     <Icon of="thing" />
                     <span className="flex-1 text-gray-800 dark:text-life-50">{s.name} <span className="text-xs text-gray-500 dark:text-life-300">uses {s.amount}</span></span>
                     <span className={`text-xs ${s.low ? 'text-honey-700' : 'text-gray-500 dark:text-life-300'}`}>have {s.have}{s.low ? ', low' : ''}</span>
@@ -419,7 +419,7 @@ export function JobPage() {
                 <span className="min-w-0 flex-1 text-xs text-gray-600 dark:text-life-200">
                   {[d.by, d.points != null && `${d.points} point${d.points === 1 ? '' : 's'}`, d.reading !== null && `${number(d.reading)}${job.reading_unit ? ` ${job.reading_unit}` : ''}`, d.minutes !== null && minutesText(d.minutes), d.cost_cents !== null && money(d.cost_cents), d.note].filter(Boolean).join(' · ')}
                 </span>
-                <button type="button" onClick={() => undo(d)} aria-label={`Undo ${d.day}`} className="text-xs text-gray-400 hover:text-red-600">✕</button>
+                <button type="button" onClick={() => undo(d)} aria-label={`Undo ${d.day}`} className="inline-flex min-h-11 min-w-11 items-center justify-center text-xs text-gray-400 hover:text-red-600">✕</button>
               </li>
             ))}
           </ul>
@@ -528,14 +528,14 @@ function JobForm({ job, onDone }) {
 
       <fieldset className="space-y-2 rounded-lg bg-life-50 p-3 dark:bg-life-700">
         <legend className="sr-only">How often</legend>
-        <label className="flex flex-wrap items-center gap-2 text-sm text-gray-700 dark:text-life-100">
+        <label className="min-h-11 flex flex-wrap items-center gap-2 text-sm text-gray-700 dark:text-life-100">
           <input type="checkbox" checked={form.by_time} onChange={(e) => setForm({ ...form, by_time: e.target.checked })} className="accent-life-600" /> Every
           <input type="number" min="1" step="1" value={form.every_n} onChange={set('every_n')} disabled={!form.by_time} aria-label="How many" className={`${inputClass} !w-20`} />
           <select value={form.every_unit} onChange={set('every_unit')} disabled={!form.by_time} aria-label="Days, weeks, months or years" className={`${inputClass} !w-28`}>
             {UNITS.map(([u, many]) => <option key={u} value={u}>{many}</option>)}
           </select>
         </label>
-        <label className="flex flex-wrap items-center gap-2 text-sm text-gray-700 dark:text-life-100">
+        <label className="min-h-11 flex flex-wrap items-center gap-2 text-sm text-gray-700 dark:text-life-100">
           <input type="checkbox" checked={form.by_reading} onChange={(e) => setForm({ ...form, by_reading: e.target.checked })} className="accent-life-600" /> {form.by_time ? 'or every' : 'Every'}
           <input type="number" min="0" step="any" value={form.every_reading} onChange={set('every_reading')} disabled={!form.by_reading} aria-label="How far between" className={`${inputClass} !w-28`} />
           <input value={form.reading_unit} onChange={set('reading_unit')} disabled={!form.by_reading} list="reading-units" aria-label="Measured in" placeholder="miles" className={`${inputClass} !w-28`} />
@@ -543,7 +543,7 @@ function JobForm({ job, onDone }) {
         </label>
         {form.by_time && form.by_reading && <p className="text-xs text-gray-500 dark:text-life-300">Whichever comes first.</p>}
         {dated && (
-          <label className="flex items-center gap-2 text-sm text-gray-700 dark:text-life-100">
+          <label className="min-h-11 flex items-center gap-2 text-sm text-gray-700 dark:text-life-100">
             <input type="checkbox" checked={form.autopay} onChange={(e) => setForm({ ...form, autopay: e.target.checked })} className="accent-life-600" /> It pays itself. You get a reminder that money is about to leave.
           </label>
         )}
@@ -654,7 +654,7 @@ function DoneForm({ job, onDone, replace = null }) {
       </div>
       {form.cost.trim() !== '' && (
         <div className="flex flex-wrap items-center gap-2 text-sm text-gray-700 dark:text-life-100">
-          <label className="flex items-center gap-2"><input type="checkbox" checked={form.spend} onChange={(e) => setForm({ ...form, spend: e.target.checked })} className="accent-life-600" /> Put it in this month's spending</label>
+          <label className="min-h-11 flex items-center gap-2"><input type="checkbox" checked={form.spend} onChange={(e) => setForm({ ...form, spend: e.target.checked })} className="accent-life-600" /> Put it in this month's spending</label>
           {form.spend && (
             <select value={form.category_id} onChange={set('category_id')} aria-label="Spending category" className={`${inputClass} !w-auto`}>
               <option value="">No category</option>

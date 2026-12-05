@@ -198,7 +198,7 @@ export default function Groceries() {
                 const l = lineOf(g);
                 return (
                   <li key={g.id} className="flex flex-wrap items-center gap-x-3 gap-y-1 py-2">
-                    <label className="-mx-3 flex h-11 w-11 shrink-0 cursor-pointer items-center justify-center"><input type="checkbox" checked={false} onChange={() => tick(g)} aria-label={`Got ${g.label}`} className="h-5 w-5 accent-life-600" /></label>
+                    <label className="min-h-11 -mx-3 flex h-11 w-11 shrink-0 cursor-pointer items-center justify-center"><input type="checkbox" checked={false} onChange={() => tick(g)} aria-label={`Got ${g.label}`} className="h-5 w-5 accent-life-600" /></label>
                     <span className="min-w-[8rem] flex-1 basis-[calc(100%-2rem)] text-sm sm:basis-0">
                       {g.ingredient_id
                         ? <button type="button" onClick={() => setModal({ usual: g })} aria-label={`${g.label}: where and what size`} className="py-3 text-left text-gray-800 hover:underline dark:text-life-50">{g.label}</button>
@@ -225,7 +225,7 @@ export default function Groceries() {
                         </span>
                       )}
                       {l.last && (
-                        <button type="button" onClick={() => setModal({ history: g })} className="block text-xs text-gray-500 hover:underline dark:text-life-300">
+                        <button type="button" onClick={() => setModal({ history: g })} className="inline-flex min-h-11 items-center block text-xs text-gray-500 hover:underline dark:text-life-300">
                           last time {money(l.last.cents, sign)}{l.last.saved_cents > 0 ? `, ${money(l.last.saved_cents, sign)} off` : ''}{l.last.amount ? ` for ${l.last.amount}` : ''}{l.last.store ? ` · ${l.last.store}` : ''} · {shortDay(l.last.day)}
                         </button>
                       )}
@@ -263,7 +263,7 @@ export default function Groceries() {
               const l = lineOf(g);
               return (
                 <li key={g.id} className="flex items-center gap-3 py-1">
-                  <label className="-mx-3 flex h-11 w-11 shrink-0 cursor-pointer items-center justify-center"><input type="checkbox" checked onChange={() => tick(g)} aria-label={`Not got ${g.label}`} className="h-5 w-5 accent-life-600" /></label>
+                  <label className="min-h-11 -mx-3 flex h-11 w-11 shrink-0 cursor-pointer items-center justify-center"><input type="checkbox" checked onChange={() => tick(g)} aria-label={`Not got ${g.label}`} className="h-5 w-5 accent-life-600" /></label>
                   <span className="flex-1 text-sm text-gray-400"><span className="line-through">{g.label} {g.amount}</span>{!g.amount && l.size && <span className="ml-1 text-xs">{l.size}</span>}</span>
                   <button type="button" onClick={() => setModal({ price: g })} aria-label={`Price of ${g.label}`}
                     className={`min-h-[44px] rounded px-1.5 text-sm ${l.price_cents === null ? 'text-life-600 underline dark:text-life-200' : l.assumed ? 'bg-honey-100 text-honey-700' : 'text-gray-700 dark:text-life-100'}`}>
@@ -286,7 +286,7 @@ export default function Groceries() {
           <ul className="divide-y divide-life-50 dark:divide-life-700">
             {shop.coupons.map((c) => (
               <li key={c.id} className="flex items-start gap-3 py-2">
-                <label className="-mx-3 -my-3 flex h-11 w-11 shrink-0 cursor-pointer items-center justify-center"><input type="checkbox" checked={Boolean(c.used_on)} onChange={() => use(c)} disabled={!c.used_on && c.days_left !== null && c.days_left < 0} aria-label={`Using ${c.label} today`} className="h-5 w-5 accent-life-600" /></label>
+                <label className="min-h-11 -mx-3 -my-3 flex h-11 w-11 shrink-0 cursor-pointer items-center justify-center"><input type="checkbox" checked={Boolean(c.used_on)} onChange={() => use(c)} disabled={!c.used_on && c.days_left !== null && c.days_left < 0} aria-label={`Using ${c.label} today`} className="h-5 w-5 accent-life-600" /></label>
                 <button type="button" onClick={() => setModal({ coupon: c })} className="min-w-0 flex-1 text-left text-sm">
                   <span className={c.days_left !== null && c.days_left < 0 ? 'text-gray-400 line-through' : 'text-gray-800 dark:text-life-50'}>{c.label}</span>
                   <span className="ml-2 font-medium text-life-700 dark:text-life-200">{couponWorth(c, sign)}</span>

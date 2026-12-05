@@ -134,7 +134,7 @@ export function PetPage() {
 
   return (
     <div className="space-y-4">
-      <Link to="/things/pets" className="text-sm text-life-600 hover:underline dark:text-life-200">← Pets</Link>
+      <Link to="/things/pets" className="inline-flex min-h-11 items-center text-sm text-life-600 hover:underline dark:text-life-200">← Pets</Link>
       <section className={`${cardClass} flex flex-wrap items-start gap-4`}>
         <input ref={picker} type="file" accept="image/*" className="hidden" onChange={(e) => photo(e.target.files?.[0])} />
         <button type="button" onClick={() => picker.current?.click()} aria-label={pet.photo ? `Another photo of ${pet.name}` : `Add a photo of ${pet.name}`} className="shrink-0">
@@ -161,7 +161,7 @@ export function PetPage() {
       <section className={cardClass} aria-label="Care">
         <div className="mb-1 flex items-baseline gap-2">
           <h2 className="flex-1 font-semibold text-life-800 dark:text-life-50">Care</h2>
-          <button type="button" onClick={() => setModal({ care: { name: '', every_n: 1, every_unit: 'year' } })} className="text-sm text-life-600 hover:underline dark:text-life-200">+ Other care</button>
+          <button type="button" onClick={() => setModal({ care: { name: '', every_n: 1, every_unit: 'year' } })} className="inline-flex min-h-11 items-center text-sm text-life-600 hover:underline dark:text-life-200">+ Other care</button>
         </div>
         {pet.care.length === 0 ? <p className="text-sm text-gray-500 dark:text-life-300">Pick what {pet.name} needs below to see when it's due.</p> : (
           <ul className="divide-y divide-life-50 dark:divide-life-700">
@@ -169,13 +169,13 @@ export function PetPage() {
               <li key={j.id} className="flex items-center gap-2 py-2">
                 {/* On a phone the due date sits under the name, so neither squeezes the other. */}
                 <div className="min-w-0 flex-1 sm:flex sm:items-center sm:gap-2">
-                <Link to={`/things/upkeep/${j.id}`} className="block min-w-0 sm:flex-1">
+                <Link to={`/things/upkeep/${j.id}`} className="block min-h-11 min-w-0 sm:flex-1">
                   <span className="block text-sm text-gray-800 hover:underline dark:text-life-50">{careName(j, pet)}</span>
                   <span className="block text-xs text-gray-500 dark:text-life-300">{scheduleText(j)}{j.last_done && j.last_done.day ? ` · last done ${shortDay(j.last_done.day)}` : ''}</span>
                 </Link>
                 <div className="mt-1 flex sm:mt-0"><DueBadge job={j} voice /></div>
                 </div>
-                <button type="button" onClick={() => done(j)} aria-label={`${careName(j, pet)} done`} className="shrink-0 rounded-full border border-life-200 px-2.5 py-1 text-xs text-life-700 hover:bg-life-50 dark:border-life-700 dark:text-life-100"><Icon of="done" size={14} /> Done</button>
+                <button type="button" onClick={() => done(j)} aria-label={`${careName(j, pet)} done`} className="inline-flex min-h-11 items-center shrink-0 rounded-full border border-life-200 px-2.5 py-1 text-xs text-life-700 hover:bg-life-50 dark:border-life-700 dark:text-life-100"><Icon of="done" size={14} /> Done</button>
               </li>
             ))}
           </ul>
@@ -183,7 +183,7 @@ export function PetPage() {
         {offered.length > 0 && (
           <div className="mt-3 flex flex-wrap gap-1.5 border-t border-life-50 pt-3 dark:border-life-700" role="group" aria-label="Care to add">
             {offered.map((c) => (
-              <button key={c.name} type="button" onClick={() => setModal({ care: c })} className="rounded-full bg-life-50 px-2.5 py-1 text-xs text-life-700 hover:bg-life-100 dark:bg-life-700 dark:text-life-100">+ {c.name}</button>
+              <button key={c.name} type="button" onClick={() => setModal({ care: c })} className="inline-flex min-h-11 items-center rounded-full bg-life-50 px-2.5 py-1 text-xs text-life-700 hover:bg-life-100 dark:bg-life-700 dark:text-life-100">+ {c.name}</button>
             ))}
           </div>
         )}
@@ -232,7 +232,7 @@ function Weights({ pet, onChanged, onRemoved }) {
             <li key={w.id} className="flex items-baseline gap-2 py-1">
               <span className="w-28 text-gray-500 dark:text-life-300">{shortDay(w.day)}</span>
               <span className="flex-1 text-gray-800 dark:text-life-50">{w.value} {w.unit}</span>
-              <button type="button" onClick={() => remove(w)} aria-label={`Remove the weight on ${shortDay(w.day)}`} className="text-xs text-gray-400 hover:text-red-600">✕</button>
+              <button type="button" onClick={() => remove(w)} aria-label={`Remove the weight on ${shortDay(w.day)}`} className="inline-flex min-h-11 min-w-11 items-center justify-center text-xs text-gray-400 hover:text-red-600">✕</button>
             </li>
           ))}
         </ul>

@@ -57,7 +57,7 @@ export default function Recipes() {
               <div className={`${cardClass} flex h-full flex-col gap-2 hover:ring-life-300`}>
               <div className="flex gap-2">
               <PickBox sel={sel} id={r.id} name={r.title} />
-              <Link to={`/recipes/${r.id}`} className="flex min-w-0 flex-1 gap-3">
+              <Link to={`/recipes/${r.id}`} className="flex min-h-11 min-w-0 flex-1 gap-3">
                 {r.has_photo && (
                   <Picture src={photoAddress(r)} alt={r.title} loading="lazy" decoding="async" className="h-16 w-16 shrink-0 rounded-lg bg-life-50 object-cover dark:bg-life-700" />
                 )}
@@ -111,7 +111,7 @@ function BringIn({ onDraft, onDone }) {
       <div className="flex flex-wrap gap-1.5" role="group" aria-label="Where the recipe is">
         {WAYS.map(([key, label]) => (
           <button key={key} type="button" onClick={() => setWay(key)} aria-pressed={way === key}
-            className={`rounded-full px-3 py-1 text-sm ${way === key ? 'bg-life-600 text-white' : 'bg-card text-life-700 ring-1 ring-life-100 hover:bg-life-50 dark:bg-life-800 dark:text-life-100 dark:ring-life-700'}`}>{label}</button>
+            className={`inline-flex min-h-11 items-center rounded-full px-3 py-1 text-sm ${way === key ? 'bg-life-600 text-white' : 'bg-card text-life-700 ring-1 ring-life-100 hover:bg-life-50 dark:bg-life-800 dark:text-life-100 dark:ring-life-700'}`}>{label}</button>
         ))}
       </div>
       {way === 'web' && <FromWeb onDraft={onDraft} />}
@@ -324,10 +324,10 @@ export function RecipeForm({ recipe, draft, onSaved }) {
             </select>
             {row.item_id === '' && <input value={row.label} onChange={(e) => setRow(i, { label: e.target.value })} placeholder="e.g. 8x8 baking dish" aria-label="What it is" className={`${inputClass} !w-auto flex-1`} />}
             <input value={row.note} onChange={(e) => setRow(i, { note: e.target.value })} placeholder="note" aria-label="A note" className={`${inputClass} !w-28`} />
-            <button type="button" onClick={() => setEquipment(equipment.filter((_, n) => n !== i))} className="text-xs text-gray-400 hover:text-red-600" aria-label="Take this off">✕</button>
+            <button type="button" onClick={() => setEquipment(equipment.filter((_, n) => n !== i))} className="inline-flex min-h-11 min-w-11 items-center justify-center text-xs text-gray-400 hover:text-red-600" aria-label="Take this off">✕</button>
           </div>
         ))}
-        <button type="button" onClick={() => setEquipment([...equipment, { item_id: things[0] ? String(things[0].id) : '', label: '', quantity: 1, note: '' }])} className="text-sm text-life-600 hover:underline dark:text-life-200">+ Add a pan, dish or tool</button>
+        <button type="button" onClick={() => setEquipment([...equipment, { item_id: things[0] ? String(things[0].id) : '', label: '', quantity: 1, note: '' }])} className="inline-flex min-h-11 items-center text-sm text-life-600 hover:underline dark:text-life-200">+ Add a pan, dish or tool</button>
       </div>
       <Field label="Notes"><textarea rows={3} value={form.notes} onChange={set('notes')} className={inputClass} /></Field>
       <div className="grid gap-3 sm:grid-cols-2">
@@ -394,7 +394,7 @@ export function RecipePage() {
     <article className="space-y-4 print:hidden">
       <div className="flex flex-wrap items-start gap-2">
         <div className="mr-auto">
-          <Link to="/recipes" className="text-xs text-life-600 hover:underline dark:text-life-200">← Recipes</Link>
+          <Link to="/recipes" className="inline-flex min-h-11 items-center text-xs text-life-600 hover:underline dark:text-life-200">← Recipes</Link>
           <h1 className="text-2xl font-semibold text-life-800 dark:text-life-50">{r.title}</h1>
           <p className="text-sm text-gray-500 dark:text-life-200">
             {[r.prep_minutes != null && `prep ${minutesText(r.prep_minutes)}`, r.cook_minutes != null && `cook ${minutesText(r.cook_minutes)}`, r.source_url].filter(Boolean).join(' · ')}

@@ -69,13 +69,13 @@ function Books({ format = '', onDone }) {
             </select>
           </Field>
           {seen.to_read > 0 && (
-            <label className="flex items-start gap-2 text-gray-700 dark:text-life-100">
+            <label className="min-h-11 flex items-start gap-2 text-gray-700 dark:text-life-100">
               <input type="checkbox" checked={form.to_read_as_wanted} onChange={(e) => setForm({ ...form, to_read_as_wanted: e.target.checked })} className="mt-1 accent-life-600" />
               <span>The {seen.to_read} on the to-read shelf are books I want, not ones I have</span>
             </label>
           )}
           {seen.dated > 0 && (
-            <label className="flex items-start gap-2 text-gray-700 dark:text-life-100">
+            <label className="min-h-11 flex items-start gap-2 text-gray-700 dark:text-life-100">
               <input type="checkbox" checked={form.log_read} onChange={(e) => setForm({ ...form, log_read: e.target.checked })} className="mt-1 accent-life-600" />
               <span>Note the day each was read ({seen.dated} have one)</span>
             </label>

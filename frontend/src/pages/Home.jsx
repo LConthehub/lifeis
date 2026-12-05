@@ -38,7 +38,7 @@ function Card({ title, to, link = 'Open', lead = false, children }) {
     <section className={cardClass} aria-label={title} data-lead={lead ? 'true' : undefined}>
       <div className="mb-2 flex items-baseline gap-2">
         <h2 className="flex-1 font-semibold text-life-800 dark:text-life-50">{title}</h2>
-        {to && <Link to={to} className="text-xs text-life-600 hover:underline dark:text-life-200">{link} →</Link>}
+        {to && <Link to={to} className="inline-flex min-h-11 items-center text-xs text-life-600 hover:underline dark:text-life-200">{link} →</Link>}
       </div>
       {children}
     </section>
@@ -98,7 +98,7 @@ function ComingUp({ coming, today, onChange }) {
         {loose.map((h) => <HolidayRow key={`h-${h.holiday_id}`} card={h} onChange={onChange} />)}
         {all.map((l) => actions.has(l.key) ? <HolidayRow key={l.key} card={actions.get(l.key)} onChange={onChange} /> : (
           <li key={l.key}>
-            <Link to={l.link} className="flex items-baseline gap-2 hover:underline">
+            <Link to={l.link} className="flex min-h-11 items-baseline gap-2 hover:underline">
               <span className="self-start"><Icon of={COMING_ICONS[l.kind]} /></span>
               <span className="min-w-0 flex-1">
                 <span className="block text-gray-800 dark:text-life-50">{l.name}</span>
@@ -175,7 +175,7 @@ export default function Home({ user }) {
                             {e.detail && <span className="ml-2 text-xs text-gray-500 dark:text-life-300">{timesInWords(e.detail)}</span>}</span>
                         </>
                       );
-                      return <li key={`${e.kind}-${i}`}>{e.link ? <Link to={e.link} className="flex items-start gap-2 hover:underline">{body}</Link> : <span className="flex items-start gap-2">{body}</span>}</li>;
+                      return <li key={`${e.kind}-${i}`}>{e.link ? <Link to={e.link} className="flex min-h-11 items-start gap-2 hover:underline">{body}</Link> : <span className="flex items-start gap-2">{body}</span>}</li>;
                     })}
                   </ul>
                 )}
@@ -244,7 +244,7 @@ export default function Home({ user }) {
               {s.kitchen.meals.map((m) => (
                 <li key={m.id} className="flex items-baseline gap-2 text-sm">
                   <span className="w-20 text-xs capitalize text-gray-500 dark:text-life-300">{m.meal}</span>
-                  {m.recipe_id ? <Link to={`/recipes/${m.recipe_id}`} className="flex-1 text-gray-800 hover:underline dark:text-life-50">{m.recipe_title}</Link>
+                  {m.recipe_id ? <Link to={`/recipes/${m.recipe_id}`} className="flex min-h-11 flex-1 items-center text-gray-800 hover:underline dark:text-life-50">{m.recipe_title}</Link>
                     : <span className="flex-1 text-gray-800 dark:text-life-50">{m.title}</span>}
                   {m.cooked_on && <span className="text-xs text-gray-400">cooked</span>}
                 </li>
@@ -324,7 +324,7 @@ export default function Home({ user }) {
             <ul className="space-y-1 text-sm">
               {s.upkeep.map((j) => (
                 <li key={j.id} className="flex flex-wrap items-baseline gap-x-2">
-                  <Link to={`/things/upkeep/${j.id}`} className="min-w-0 flex-1 basis-32 text-gray-800 hover:underline dark:text-life-50">{j.name}{j.who && <span className="text-xs text-gray-500 dark:text-life-300"> · {j.who}</span>}</Link>
+                  <Link to={`/things/upkeep/${j.id}`} className="flex min-h-11 min-w-0 flex-1 basis-32 items-center text-gray-800 hover:underline dark:text-life-50"><span>{j.name}{j.who && <span className="text-xs text-gray-500 dark:text-life-300"> · {j.who}</span>}</span></Link>
                   <Flag>{upkeepWords(j)}</Flag>
                 </li>
               ))}
