@@ -352,6 +352,10 @@ it('the upgrade on an existing database keeps its kinds, fields and things, and 
   const skillet = await things().createItem({ kind_id: kind.id, name: 'Griswold skillet', values: { [kind.fields[0]!.id]: 'Griswold' } });
   await db.run('DROP TABLE cooking_step_fixes');
   await db.run('DROP TABLE cooking_places');
+  await db.run('ALTER TABLE pantry DROP COLUMN frozen_on');
+  await db.run('ALTER TABLE pantry DROP COLUMN thawing_qty');
+  await db.run('ALTER TABLE pantry DROP COLUMN thawing_place_id');
+  await db.run('ALTER TABLE pantry DROP COLUMN thawing_expires_on');
   await db.run('DROP TABLE ingredient_measures');
   await db.run('DROP TABLE ingredient_names');
   await db.run('ALTER TABLE ingredients DROP COLUMN never_buy');
