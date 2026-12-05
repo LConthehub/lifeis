@@ -311,7 +311,7 @@ export function prep(db: Db, owner: number, clock: Clock = () => new Date()) {
       dayNumber(from); dayNumber(to);
       const now = await localNow();
       // A step is due at most 72 hours before its meal.
-      return (await coming(from, addDays(to, 4), now.day, keepPast ? null : now)).filter((c) => (c.due_day >= from && c.due_day <= to) || (c.thaw?.late === true && c.meal_day >= from && c.meal_day <= to));
+      return (await coming(from, addDays(to, 14), now.day, keepPast ? null : now)).filter((c) => (c.due_day >= from && c.due_day <= to) || (c.thaw?.late === true && c.meal_day >= from && c.meal_day <= to));
     },
   };
   return sharing(db, owner, (ids) => { reach = ids; }, part);
