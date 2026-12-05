@@ -69,6 +69,7 @@ export async function deviceAnswers(db, outside = {}, held = null, extras = {}) 
       const done = await restoreBackup(db, bytes, c.body.passphrase);
       // The trial day travels in the backup. Keep the earlier of it and this phone's own, so bringing a backup
       // back never lengthens the trial. A backup with no day (made before this) changes nothing. The unlock is not touched.
+      if (held) standing = await held.read();
       const day = earlierTrial(standing.trial_started, done.trial_started);
       if (held && day && day !== standing.trial_started) {
         await held.begin(day).then(() => { standing = { ...standing, trial_started: day }; }).catch((problem) => console.error(problem));

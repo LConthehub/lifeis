@@ -122,10 +122,19 @@ it('leaves everything as it was when an older backup cannot be brought back whol
 
 it('carries the trial day in the file, and an older file has none', async () => {
   const day = '2046-02-20T08:00:00.000Z';
-  const withDay = await restoreBackup((await filled()).db, await makeBackup(from, PASS, clock, day), PASS);
+  const withDay = await restoreBackup((await filled()).db, await makeBackup(from, PASS, clock, day), PASS, clock);
   expect(withDay.trial_started).toBe(day);
   expect((await restoreBackup((await filled()).db, await makeBackup(from, PASS, clock), PASS)).trial_started).toBeNull();
   expect((await restoreBackup((await filled()).db, await makeBackup(from, PASS, clock, 'not a date'), PASS)).trial_started).toBeNull();
+});
+
+it('never lets a restored trial day be later than today, and tidies odd formats', async () => {
+  const future = await restoreBackup((await filled()).db, await makeBackup(from, PASS, clock, '2046-04-01T00:00:00.000Z'), PASS, clock);
+  expect(future.trial_started).toBe('2046-03-05T10:00:00.000Z');
+  // An odd format is written the usual way; one that is not a date is dropped.
+  const odd = await restoreBackup((await filled()).db, await makeBackup(from, PASS, clock, '12/5/2026'), PASS, clock);
+  expect(odd.trial_started).toBe(new Date('12/5/2026').toISOString());
+  expect((await restoreBackup((await filled()).db, await makeBackup(from, PASS, clock, 'garbage'), PASS, clock)).trial_started).toBeNull();
 });
 
 it('keeps the earlier trial day and never a later one', () => {

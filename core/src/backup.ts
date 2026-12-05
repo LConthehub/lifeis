@@ -52,7 +52,6 @@ async function tablesOf(db: Queries): Promise<string[]> {
 }
 const columnsOf = async (db: Queries, table: string) => (await db.all<{ name: string }>(`PRAGMA table_info(${named(table)})`)).map((c) => c.name);
 
-/** Everything held, as one encrypted file. */
 /**
  * `trial` is when the phone's free trial began, if it has. It lives outside the database, so it is carried in the
  * file's own notes, and a restore can keep it (see earlierTrial in access.ts).
@@ -99,7 +98,7 @@ async function open(file: Uint8Array, passphrase: unknown): Promise<Held> {
  * Replaces everything held with what a backup holds. All of it or none of it: if anything goes wrong, what
  * was there before is still there.
  */
-export async function restoreBackup(db: Db, file: Uint8Array, passphrase: unknown): Promise<{ made_at: string; rows: number; trial_started: string | null }> {
+export async function restoreBackup(db: Db, file: Uint8Array, passphrase: unknown, clock: () => Date = () => new Date()): Promise<{ made_at: string; rows: number; trial_started: string | null }> {
   const held = await open(file, passphrase);
   if (held.version > LATEST) throw new Problem(400, 'That backup was made by a newer Life Is than this one. Update Life Is, then bring it back.');
   let count = 0;
@@ -152,6 +151,8 @@ export async function restoreBackup(db: Db, file: Uint8Array, passphrase: unknow
     console.error(problem);
     throw new Problem(400, "That backup couldn't be brought back, so nothing was changed. Everything here is as it was.");
   });
-  const day = typeof held.trial_started === 'string' && !Number.isNaN(Date.parse(held.trial_started)) ? held.trial_started : null;
+  // The trial day is normalized, and never later than today, so a backup can't push a trial into the future.
+  const at = typeof held.trial_started === 'string' ? Date.parse(held.trial_started) : NaN;
+  const day = Number.isNaN(at) ? null : new Date(Math.min(at, clock().getTime())).toISOString();
   return { made_at: held.made_at, rows: count, trial_started: day };
 }
