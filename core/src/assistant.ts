@@ -14,7 +14,10 @@
  * calendar, or anything someone else hasn't shared with you. Times from a calendar you follow go as "busy" and
  * nothing more, whatever that calendar shows elsewhere.
  *
- * The assistant answers; it never changes anything in Life Is.
+ * The assistant answers; it never changes anything in Life Is by itself. With a Claude model at Claude's own address,
+ * it can hold a short chat: it looks up what it needs in the checked parts, one tool for each, and it may suggest
+ * two small changes (a grocery item, a planned meal). A suggestion changes nothing: the page shows it with Yes and
+ * No, and only Yes makes the change, through Life Is's usual pages. Nothing of the chat is kept on the server.
  */
 import type { Db } from './db.ts';
 import type { Fetcher, Sealer } from './connections.ts';
@@ -24,17 +27,20 @@ import { money } from './money.ts';
 import { PAUSED_CALENDARS } from './paused.ts';
 import { Problem } from './problem.ts';
 import { projects } from './projects.ts';
-import { addDays, clean, todayOf, type Clock } from './small.ts';
+import { addDays, clean, dayNumber, todayOf, type Clock } from './small.ts';
+import { MEDIA_TYPES as MEDIA_KINDS } from './media.ts';
 import { attachTags } from './tags.ts';
 
 export const ASSISTANT_SERVICE = {
   name: 'An AI assistant',
   sends: 'Only when you ask a question: your question, and what Life Is holds in the parts you check below, go to the model at the address you give. ' +
-    'Nothing is sent at any other time, and the assistant can\'t change anything in Life Is. With a model on your own computer or network, nothing leaves home.',
+    'With a Claude model at Claude\'s own address, the last few questions and answers of this visit go too, and Claude is sent only what it looks up in those parts. ' +
+    'Nothing is sent at any other time. The assistant changes nothing by itself: it can suggest a grocery item or a meal, and only your Yes adds it. ' +
+    'With a model on your own computer or network, nothing leaves home.',
 };
 /** LM Studio on the computer running Docker. Ollama is the same address with port 11434. */
 export const DEFAULT_URL = 'http://host.docker.internal:1234/v1';
-export const AREAS = ['kitchen', 'things', 'projects', 'spending', 'calendar'] as const;
+export const AREAS = ['kitchen', 'things', 'projects', 'spending', 'calendar', 'media'] as const;
 export type Area = (typeof AREAS)[number];
 /** Small models take in only so much. Past this, the longest lists are shortened, and the model is told. */
 export const FACTS_LIMIT = 24_000;
@@ -42,6 +48,14 @@ export const FACTS_LIMIT = 24_000;
 export const PHONE_FACTS_LIMIT = 6_000;
 /** The longest answer to a question a paid model (Claude) may write, in tokens. About 700 words. */
 export const ASK_LENGTH = 1_000;
+/** The most messages from earlier in a visit sent with a new question to Claude: about five questions and answers. */
+export const HISTORY_LIMIT = 10;
+/** The most rounds of looking things up Claude may take for one question; after that it must answer. */
+export const TOOL_ROUNDS = 5;
+/** What one look-up may hand Claude, in characters. Longer lists are shortened, and Claude is told. */
+export const TOOL_LIMIT = 12_000;
+/** The most changes Claude may suggest in one answer. */
+const MOST_SUGGESTIONS = 5;
 
 /**
  * The phone's own built-in model, handed in by the app. Never present on a server or in a browser.
@@ -72,6 +86,8 @@ export type AssistantStatus = {
   phone: { name: string } | null;
   url: string;
   model: string;
+  /** A second model just for reading photos of handwritten recipes. Empty: the main model reads them too. */
+  photo_model: string;
   /** Whether a cloud AI (an address that isn't this computer or your own network) has been allowed. */
   cloud_ok: boolean;
   key_saved: boolean;
@@ -82,13 +98,24 @@ export type AssistantStatus = {
   areas: Area[];
   /** Where the Ask box shows: on Home only, on every page, or nowhere (it can still read handwritten recipes). */
   show: Show;
+  /** Whether questions go to Claude as a chat (follow-ups, look-ups, suggested changes) rather than one at a time. */
+  chat: boolean;
   service: typeof ASSISTANT_SERVICE;
 };
+/** One earlier message in the visit's chat, as the page keeps it. */
+export type ChatTurn = { role: 'user' | 'assistant'; text: string };
+/** A change Claude suggests. It is only shown; the page makes it when the person taps Yes. */
+export type Suggestion =
+  | { kind: 'grocery'; label: string; text: string }
+  | { kind: 'meal'; day: string; meal: string; recipe_id: number | null; title: string; text: string };
+/** One look-up Claude made, and exactly what it was handed back. */
+export type LookedUp = { tool: string; asked: Record<string, unknown>; returned: unknown };
+export type Answer = { answer: string; given: Record<string, unknown>; suggestions?: Suggestion[] };
 export const SHOW_PLACES = ['home', 'everywhere', 'nowhere'] as const;
 export type Show = typeof SHOW_PLACES[number];
 const isShow = (v: unknown): v is Show => (SHOW_PLACES as readonly unknown[]).includes(v);
-export type AssistantInput = { source?: string; enabled?: boolean; url?: string | null; model?: string | null; cloud_ok?: boolean; key?: string | null; clear_key?: boolean; areas?: string[]; show?: string };
-type Kept = { source: Source; enabled: boolean; url: string; model: string; cloud_ok: boolean; key: string | null; areas: Area[]; show: Show };
+export type AssistantInput = { source?: string; enabled?: boolean; url?: string | null; model?: string | null; photo_model?: string | null; cloud_ok?: boolean; key?: string | null; clear_key?: boolean; areas?: string[]; show?: string };
+type Kept = { source: Source; enabled: boolean; url: string; model: string; photo_model: string; cloud_ok: boolean; key: string | null; areas: Area[]; show: Show };
 
 const hostOf = (address: string) => { try { return new URL(address).hostname; } catch { return ''; } };
 
@@ -119,6 +146,60 @@ const MAX_PICTURE_BYTES = 4_000_000;
 /** Thinking some models write out before their answer (<think>…</think>) is left out of what is shown. */
 const answerOnly = (text: string) => text.replace(/<think>[\s\S]*?<\/think>/gi, '').trim();
 
+const isClaudeAddress = (url: string) => /(^|\.)anthropic\.com$/i.test(hostOf(url));
+/** Claude's own address with a Claude model named: questions become a chat with look-ups. */
+const claudeChat = (k: { source: Source; url: string; model: string }) => k.source === 'address' && isClaudeAddress(k.url) && /^claude-/i.test(k.model);
+/** Current Claude models take an effort; older ones (4.5 and before) turn it away. */
+const takesEffort = (model: string) => /^claude-(opus|sonnet|haiku|fable|mythos)-([5-9]|\d{2})/i.test(model);
+
+const CHAT_SYSTEM = (today: string) => [
+  `You help one person with their own household, using Life Is, their home organizer. Today is ${today}.`,
+  'Answer only from their records, which you read with the tools. Look up what you need before you answer; do not guess.',
+  'If their records do not hold the answer, say so in one short line and stop. Never list unrelated things to fill the answer.',
+  'Keep answers short and concrete. Use a short list or **bold** only when it helps.',
+  'You cannot change anything yourself. The only changes you may suggest are adding an item to the grocery list and putting a meal on the meal plan, ' +
+    'with the suggest tools, and only when the person asks for it or clearly wants it. They tap Yes or No on each one. For anything else, say where in Life Is they can do it.',
+  'Money in the records is in cents; write it as dollars and cents in the currency the records give.',
+].join('\n');
+
+/** Earlier messages from the page, tidied: the last few, plain text, taking turns, starting with a question. */
+export function tidyHistory(given: unknown): ChatTurn[] {
+  if (!Array.isArray(given)) return [];
+  let turns: ChatTurn[] = [];
+  for (const one of given.slice(-100)) {
+    if (!one || typeof one !== 'object') continue;
+    const { role, text } = one as { role?: unknown; text?: unknown };
+    const words = typeof text === 'string' ? clean(text, 4000) : null;
+    if ((role !== 'user' && role !== 'assistant') || !words) continue;
+    if (turns.at(-1)?.role === role) continue;
+    turns.push({ role, text: words });
+  }
+  // A question with no answer after it (the answer failed) is left out; the new question comes next.
+  if (turns.at(-1)?.role === 'user') turns.pop();
+  turns = turns.slice(-HISTORY_LIMIT);
+  while (turns[0]?.role === 'assistant') turns.shift();
+  return turns;
+}
+
+/** Shortens the longest lists (also one level down) until it fits, and says so. */
+function fit(out: Record<string, unknown>, limit: number): Record<string, unknown> {
+  for (let size = JSON.stringify(out).length, rounds = 0; size > limit && rounds < 60; size = JSON.stringify(out).length, rounds += 1) {
+    const lists: unknown[][] = [];
+    for (const value of Object.values(out)) {
+      if (Array.isArray(value)) lists.push(value);
+      else if (value && typeof value === 'object') for (const inner of Object.values(value)) if (Array.isArray(inner)) lists.push(inner);
+    }
+    const longest = lists.filter((l) => l.length > 1).sort((a, b) => JSON.stringify(b).length - JSON.stringify(a).length)[0];
+    if (!longest) break;
+    longest.length = Math.ceil(longest.length / 2);
+    out.note = 'Some lists were shortened to fit; say so if the answer might be in what was left out.';
+  }
+  return out;
+}
+
+const has = (search: string) => { const word = search.toLowerCase(); return (...texts: (string | null | undefined)[]) => texts.some((t) => (t ?? '').toLowerCase().includes(word)); };
+const dayWords = (day: string) => new Date(`${day}T00:00:00Z`).toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric', timeZone: 'UTC' });
+
 export function assistant(db: Db, owner: number, clock: Clock = () => new Date(), tools?: AssistantTools) {
   async function kept(): Promise<Kept> {
     const row = await db.get<{ value: string | null }>('SELECT value FROM user_settings WHERE user_id = ? AND key = ?', [owner, SETTING]);
@@ -128,6 +209,7 @@ export function assistant(db: Db, owner: number, clock: Clock = () => new Date()
       // The phone's model only where there is one: a backup brought to a server falls back to an address.
       source: saved.source === 'phone' && tools?.phone ? 'phone' : 'address',
       enabled: saved.enabled === true, url: typeof saved.url === 'string' ? saved.url : DEFAULT_URL, model: typeof saved.model === 'string' ? saved.model : '',
+      photo_model: typeof saved.photo_model === 'string' ? saved.photo_model : '',
       cloud_ok: saved.cloud_ok === true, key: typeof saved.key === 'string' ? saved.key : null,
       areas: Array.isArray(saved.areas) ? saved.areas.filter((a): a is Area => (AREAS as readonly string[]).includes(a)) : ['kitchen'],
       show: isShow(saved.show) ? saved.show : 'home',
@@ -137,7 +219,7 @@ export function assistant(db: Db, owner: number, clock: Clock = () => new Date()
     'INSERT INTO user_settings (user_id, key, value) VALUES (?, ?, ?) ON CONFLICT(user_id, key) DO UPDATE SET value = excluded.value', [owner, SETTING, JSON.stringify(k)]);
   const shown = (k: Kept): AssistantStatus => ({
     available: Boolean(tools?.fetcher || tools?.phone), enabled: k.enabled, source: k.source, phone: tools?.phone ? { name: tools.phone.name } : null,
-    url: k.url, model: k.model, cloud_ok: k.cloud_ok, key_saved: k.key !== null, saved: true, local: k.source === 'phone' || isLocal(k.url), areas: k.areas, show: k.show, service: ASSISTANT_SERVICE,
+    url: k.url, model: k.model, photo_model: k.photo_model, cloud_ok: k.cloud_ok, key_saved: k.key !== null, saved: true, local: k.source === 'phone' || isLocal(k.url), areas: k.areas, show: k.show, chat: claudeChat(k), service: ASSISTANT_SERVICE,
   });
   const need = () => {
     if (!tools?.fetcher) throw new Problem(400, "This copy of Life Is isn't set up to reach outside services");
@@ -155,11 +237,13 @@ export function assistant(db: Db, owner: number, clock: Clock = () => new Date()
   const tuned = (k: Kept, temperature: number, length: number) =>
     /^claude-/i.test(k.model) ? { max_tokens: length } : { temperature };
 
-  async function call(k: Kept, path: string, send?: string) {
+  /** `claude`: Claude's own Messages language, which takes the key as x-api-key and wants its version named. */
+  async function call(k: Kept, path: string, send?: string, claude = false) {
     // Claude's own address has no default model: it needs one named.
-    if (send && !k.model && /(^|\.)anthropic\.com$/i.test(hostOf(k.url))) throw new Problem(400, 'Type a model name in Settings, such as claude-haiku-5-5.');
+    if (send && !k.model && isClaudeAddress(k.url)) throw new Problem(400, 'Type a model name in Settings, such as claude-haiku-5-5.');
     const key = k.key ? sealer().unseal(k.key) : null;
-    const headers: Record<string, string> = { Accept: 'application/json', ...(send ? { 'Content-Type': 'application/json' } : {}), ...(key ? { Authorization: `Bearer ${key}` } : {}) };
+    const keyed: Record<string, string> = !key ? {} : claude ? { 'x-api-key': key, 'anthropic-version': '2023-06-01' } : { Authorization: `Bearer ${key}` };
+    const headers: Record<string, string> = { Accept: 'application/json', ...(send ? { 'Content-Type': 'application/json' } : {}), ...keyed };
     let answer;
     try {
       answer = await need()(k.url + path, headers, send ? { method: 'POST', body: send } : undefined);
@@ -180,66 +264,98 @@ export function assistant(db: Db, owner: number, clock: Clock = () => new Date()
     try { return await answer.json() as Record<string, unknown>; } catch { throw new Problem(400, "The model's server sent something that isn't an answer"); }
   }
 
+  // ---------- what the assistant may read: each piece only what this person may see ----------
+  // The kitchen and the calendar are the household's: what any adult added, except another's just-me events.
+  // Things, projects, spending and media are the person's own (and spending categories shared with them).
+
+  async function recipeList(reach: number[]) {
+    const recipes = (await attachTags(db, owner, 'recipe', await db.all<{ id: number; title: string }>(`SELECT id, title FROM recipes WHERE ${within('owner_id', reach)} ORDER BY title`)))
+      .map((r) => ({ id: r.id, title: r.title, tags: r.tag_list.map((t) => t.name).join(',') }));
+    const lines = await db.all<{ recipe_id: number; text: string }>(
+      `SELECT l.recipe_id, l.text FROM recipe_lines l JOIN recipes r ON r.id = l.recipe_id WHERE ${within('r.owner_id', reach)} AND l.part = 'ingredients' AND l.is_heading = 0 ORDER BY l.recipe_id, l.sort_order`);
+    return recipes.map((r) => ({ ...r, ingredients: lines.filter((l) => l.recipe_id === r.id).map((l) => l.text).slice(0, 40) }));
+  }
+  const pantryList = async (reach: number[]) => (await db.all<{ name: string; quantity: number | null; unit: string | null; expires_on: string | null }>(
+    `SELECT i.name, p.quantity, p.unit, p.expires_on FROM pantry p JOIN ingredients i ON i.id = p.ingredient_id WHERE ${within('p.owner_id', reach)} ORDER BY i.name`))
+    .map((p) => ({ name: p.name, ...(p.quantity !== null ? { amount: [p.quantity, p.unit].filter((x) => x !== null).join(' ') } : {}), ...(p.expires_on ? { use_by: p.expires_on } : {}) }));
+  const groceryList = async (reach: number[]) => (await db.all<{ label: string; quantity: number | null; unit: string | null }>(
+    `SELECT label, quantity, unit FROM grocery WHERE ${within('owner_id', reach)} AND done = 0 ORDER BY id`)).map((g) => [g.quantity, g.unit, g.label].filter((x) => x !== null).join(' '));
+  const mealList = (reach: number[], from: string, until: string) => db.all<{ day: string; meal: string; what: string }>(
+    `SELECT m.day, m.meal, COALESCE(r.title, m.title) AS what FROM meal_plan m LEFT JOIN recipes r ON r.id = m.recipe_id
+     WHERE ${within('m.owner_id', reach)} AND m.day BETWEEN ? AND ? ORDER BY m.day, m.meal`, [from, until]);
+  async function thingList() {
+    const places = placePaths(await db.all('SELECT id, parent_id, name, note FROM places WHERE owner_id = ?', [owner]));
+    return (await db.all<{ name: string; kind: string; quantity: number | null; unit: string | null; place_id: number | null }>(
+      'SELECT i.name, k.name AS kind, i.quantity, i.unit, i.place_id FROM items i JOIN kinds k ON k.id = i.kind_id WHERE i.owner_id = ? AND i.gone_on IS NULL AND k.guard IS NULL ORDER BY k.name, i.name', [owner]))
+      .map((t) => ({ name: t.name, kind: t.kind, ...(t.quantity !== null ? { amount: [t.quantity, t.unit].filter((x) => x !== null).join(' ') } : {}), ...(t.place_id !== null && places.has(t.place_id) ? { where: places.get(t.place_id) } : {}) }));
+  }
+  async function projectList() {
+    const making = projects(db, owner, clock);
+    const open = (await making.listProjects()).filter((p) => !['done', 'dropped'].includes(p.status)).slice(0, 30);
+    return Promise.all(open.map(async (p) => {
+      const whole = await making.getProject(p.id);
+      return {
+        name: p.name, status: p.status, ...(p.activity ? { activity: p.activity } : {}), ...(p.due_on ? { wanted_by: p.due_on } : {}),
+        uses: whole.lines.map((l) => ({ what: l.label, ...(l.amount ? { amount: l.amount } : {}), ...(l.short ? { short_by: l.short_text } : {}), ...(l.used_on ? { used: true } : {}) })),
+        ...(whole.costs.length ? { budget: { planned_cents: whole.budget.planned, spent_cents: whole.budget.spent, left_cents: whole.budget.left } } : {}),
+      };
+    }));
+  }
+  async function spendingNow() {
+    const month = await money(db, owner, clock).month();
+    return {
+      month: month.month, currency: month.currency, amounts_are: 'cents',
+      categories: month.categories.map((c) => ({ name: c.name, planned: c.monthly_cents, spent: c.spent, left: c.left })),
+      in_no_category: month.uncategorised, paid_on_projects: month.projects.spent, total: month.total,
+      spent_on: month.entries.map((e) => ({ day: e.day, what: e.label, cents: e.cents, ...(e.category ? { category: e.category } : {}) })),
+    };
+  }
+  const eventList = (reach: number[], from: string, until: string) =>
+    db.all(`SELECT day, end_day, time, title FROM events WHERE ${seenWhere('owner_id', 'just_me', owner, reach)} AND day BETWEEN ? AND ? ORDER BY day, time`, [from, until]);
+  // Other calendars: when, and nothing about what.
+  const busyList = async (from: string, until: string) => (await db.all<{ day: string; time: string | null; end_time: string | null }>(
+    `SELECT e.day, e.time, e.end_time FROM followed_events e JOIN followed_calendars f ON f.id = e.calendar_id
+     WHERE f.owner_id = ? AND e.day BETWEEN ? AND ? AND NOT ${PAUSED_CALENDARS} ORDER BY e.day, e.time`, [owner, from, until, owner])).map((b) => ({ ...b, what: 'busy' }));
+  /** The person's own films, shows, music, books and games: owned, wanted or only on a list, with when last enjoyed. */
+  async function mediaList() {
+    const rows = await db.all<{ id: number; type: string; title: string; creator: string | null; year: number | null; genres: string | null; stars: number | null; wanted: number; listed_only: number; last_day: string | null; times: number }>(
+      `SELECT m.id, m.type, m.title, m.creator, m.year, m.genres, m.stars, m.wanted, m.listed_only,
+         (SELECT MAX(l.day) FROM media_log l WHERE l.media_id = m.id) AS last_day, (SELECT COUNT(*) FROM media_log l WHERE l.media_id = m.id) AS times
+       FROM media m WHERE m.owner_id = ? ORDER BY m.title COLLATE NOCASE`, [owner]);
+    const onLists = await db.all<{ media_id: number; name: string }>(
+      'SELECT i.media_id, l.name FROM media_list_items i JOIN media_lists l ON l.id = i.list_id WHERE l.owner_id = ? ORDER BY l.sort_order, i.sort_order', [owner]);
+    return rows.map((m) => {
+      const lists = onLists.filter((x) => x.media_id === m.id).map((x) => x.name);
+      return {
+        type: m.type, title: m.title, ...(m.creator ? { by: m.creator } : {}), ...(m.year ? { year: m.year } : {}), ...(m.genres ? { genres: m.genres } : {}),
+        ...(m.stars ? { stars: m.stars } : {}), own: m.listed_only === 0 && m.wanted === 0, ...(m.wanted ? { wanted: true } : {}),
+        ...(lists.length ? { lists } : {}), ...(m.times ? { enjoyed_times: m.times, last_on: m.last_day } : {}),
+      };
+    });
+  }
+
   /** What the model is given: the ticked parts of Life Is, as plain facts. */
   async function facts(areas: Area[], limit = FACTS_LIMIT): Promise<Record<string, unknown>> {
     const today = todayOf(clock);
     const out: Record<string, unknown> = { today };
-    // The kitchen and the calendar are the household's: what any adult added, except another's just-me events.
     const reach = await reachOf(db, owner);
     if (areas.includes('kitchen')) {
-      const recipes = (await attachTags(db, owner, 'recipe', await db.all<{ id: number; title: string }>(`SELECT id, title FROM recipes WHERE ${within('owner_id', reach)} ORDER BY title`)))
-        .map((r) => ({ id: r.id, title: r.title, tags: r.tag_list.map((t) => t.name).join(',') }));
-      const lines = await db.all<{ recipe_id: number; text: string }>(
-        `SELECT l.recipe_id, l.text FROM recipe_lines l JOIN recipes r ON r.id = l.recipe_id WHERE ${within('r.owner_id', reach)} AND l.part = 'ingredients' AND l.is_heading = 0 ORDER BY l.recipe_id, l.sort_order`);
-      out.recipes = recipes.map((r) => ({
-        title: r.title, ...(r.tags ? { tags: r.tags } : {}), ingredients: lines.filter((l) => l.recipe_id === r.id).map((l) => l.text).slice(0, 40),
-      }));
-      out.pantry = (await db.all<{ name: string; quantity: number | null; unit: string | null; expires_on: string | null }>(
-        `SELECT i.name, p.quantity, p.unit, p.expires_on FROM pantry p JOIN ingredients i ON i.id = p.ingredient_id WHERE ${within('p.owner_id', reach)} ORDER BY i.name`))
-        .map((p) => ({ name: p.name, ...(p.quantity !== null ? { amount: [p.quantity, p.unit].filter((x) => x !== null).join(' ') } : {}), ...(p.expires_on ? { use_by: p.expires_on } : {}) }));
-      out.grocery_list = (await db.all<{ label: string; quantity: number | null; unit: string | null }>(
-        `SELECT label, quantity, unit FROM grocery WHERE ${within('owner_id', reach)} AND done = 0 ORDER BY id`)).map((g) => [g.quantity, g.unit, g.label].filter((x) => x !== null).join(' '));
-      out.meals_this_week = await db.all(
-        `SELECT m.day, m.meal, COALESCE(r.title, m.title) AS what FROM meal_plan m LEFT JOIN recipes r ON r.id = m.recipe_id
-         WHERE ${within('m.owner_id', reach)} AND m.day BETWEEN ? AND ? ORDER BY m.day, m.meal`, [today, addDays(today, 7)]);
+      out.recipes = (await recipeList(reach)).map((r) => ({ title: r.title, ...(r.tags ? { tags: r.tags } : {}), ingredients: r.ingredients }));
+      out.pantry = await pantryList(reach);
+      out.grocery_list = await groceryList(reach);
+      out.meals_this_week = await mealList(reach, today, addDays(today, 7));
     }
-    if (areas.includes('things')) {
-      const places = placePaths(await db.all('SELECT id, parent_id, name, note FROM places WHERE owner_id = ?', [owner]));
-      out.things = (await db.all<{ name: string; kind: string; quantity: number | null; unit: string | null; place_id: number | null }>(
-        'SELECT i.name, k.name AS kind, i.quantity, i.unit, i.place_id FROM items i JOIN kinds k ON k.id = i.kind_id WHERE i.owner_id = ? AND i.gone_on IS NULL AND k.guard IS NULL ORDER BY k.name, i.name', [owner]))
-        .map((t) => ({ name: t.name, kind: t.kind, ...(t.quantity !== null ? { amount: [t.quantity, t.unit].filter((x) => x !== null).join(' ') } : {}), ...(t.place_id !== null && places.has(t.place_id) ? { where: places.get(t.place_id) } : {}) }));
-    }
-    if (areas.includes('projects')) {
-      const making = projects(db, owner, clock);
-      const open = (await making.listProjects()).filter((p) => !['done', 'dropped'].includes(p.status)).slice(0, 30);
-      out.projects = await Promise.all(open.map(async (p) => {
-        const whole = await making.getProject(p.id);
-        return {
-          name: p.name, status: p.status, ...(p.activity ? { activity: p.activity } : {}), ...(p.due_on ? { wanted_by: p.due_on } : {}),
-          uses: whole.lines.map((l) => ({ what: l.label, ...(l.amount ? { amount: l.amount } : {}), ...(l.short ? { short_by: l.short_text } : {}), ...(l.used_on ? { used: true } : {}) })),
-          ...(whole.costs.length ? { budget: { planned_cents: whole.budget.planned, spent_cents: whole.budget.spent, left_cents: whole.budget.left } } : {}),
-        };
-      }));
-    }
-    if (areas.includes('spending')) {
-      const month = await money(db, owner, clock).month();
-      out.spending_this_month = {
-        month: month.month, currency: month.currency, amounts_are: 'cents',
-        categories: month.categories.map((c) => ({ name: c.name, planned: c.monthly_cents, spent: c.spent, left: c.left })),
-        in_no_category: month.uncategorised, paid_on_projects: month.projects.spent, total: month.total,
-        spent_on: month.entries.map((e) => ({ day: e.day, what: e.label, cents: e.cents, ...(e.category ? { category: e.category } : {}) })),
-      };
-    }
+    if (areas.includes('things')) out.things = await thingList();
+    if (areas.includes('projects')) out.projects = await projectList();
+    if (areas.includes('spending')) out.spending_this_month = await spendingNow();
     if (areas.includes('calendar')) {
       const until = addDays(today, 30);
-      out.calendar_next_30_days = await db.all(`SELECT day, end_day, time, title FROM events WHERE ${seenWhere('owner_id', 'just_me', owner, reach)} AND day BETWEEN ? AND ? ORDER BY day, time`, [today, until]);
-      // Other calendars: when, and nothing about what.
-      out.busy_times = (await db.all<{ day: string; time: string | null; end_time: string | null }>(
-        `SELECT e.day, e.time, e.end_time FROM followed_events e JOIN followed_calendars f ON f.id = e.calendar_id
-         WHERE f.owner_id = ? AND e.day BETWEEN ? AND ? AND NOT ${PAUSED_CALENDARS} ORDER BY e.day, e.time`, [owner, today, until, owner])).map((b) => ({ ...b, what: 'busy' }));
+      out.calendar_next_30_days = await eventList(reach, today, until);
+      out.busy_times = await busyList(today, until);
     }
+    if (areas.includes('media')) out.media = await mediaList();
     // Small models take in only so much: the longest lists are shortened until it fits, and the model is told.
-    const lists = ['recipes', 'things', 'spent_on', 'calendar_next_30_days', 'pantry'];
+    const lists = ['recipes', 'things', 'spent_on', 'calendar_next_30_days', 'pantry', 'media'];
     for (let size = JSON.stringify(out).length, rounds = 0; size > limit && rounds < 60; size = JSON.stringify(out).length, rounds += 1) {
       const holders = lists.map((name) => [name, name === 'spent_on' ? (out.spending_this_month as { spent_on?: unknown[] } | undefined)?.spent_on : out[name]] as const)
         .filter((h): h is readonly [string, unknown[]] => Array.isArray(h[1]) && h[1].length > 1)
@@ -250,6 +366,141 @@ export function assistant(db: Db, owner: number, clock: Clock = () => new Date()
       out.note = 'Some lists were shortened to fit; say so if the answer might be in what was left out.';
     }
     return out;
+  }
+
+  // ---------- the chat with Claude: one tool for each checked part, and two that only suggest ----------
+
+  type Tool = {
+    name: string; area: Area; description: string; input_schema: Record<string, unknown>;
+    run(input: Record<string, unknown>, reach: number[], suggestions: Suggestion[]): Promise<unknown>;
+  };
+  const text = (input: Record<string, unknown>, name: string, most = 200) => (typeof input[name] === 'string' ? clean(input[name] as string, most) : null) ?? '';
+  const searchable = { type: 'object', properties: { search: { type: 'string', description: 'A word to look for. Leave out to get everything.' } } };
+  const dayRange = (input: Record<string, unknown>, most: number, usual: number) => {
+    const today = todayOf(clock);
+    let from = text(input, 'from', 10) || today;
+    try { dayNumber(from); } catch { from = today; }
+    const days = typeof input.days === 'number' && Number.isFinite(input.days) ? Math.max(1, Math.min(most, Math.round(input.days))) : usual;
+    return [from, addDays(from, days - 1)] as const;
+  };
+  const span = (most: number) => ({ type: 'object', properties: {
+    from: { type: 'string', description: 'First day, written like 2046-03-05. Leave out for today.' },
+    days: { type: 'integer', description: `How many days, 1 to ${most}.` },
+  } });
+
+  const TOOLS: Tool[] = [
+    { name: 'get_recipes', area: 'kitchen', input_schema: searchable,
+      description: 'Their recipes: titles and tags. With a search word, only the recipes whose title, tag or ingredients match, with their ingredients.',
+      async run(input, reach) {
+        const search = text(input, 'search', 100);
+        const all = await recipeList(reach);
+        if (!search) return { recipes: all.map((r) => ({ title: r.title, ...(r.tags ? { tags: r.tags } : {}) })) };
+        const match = has(search);
+        return { recipes: all.filter((r) => match(r.title, r.tags, ...r.ingredients)).slice(0, 20).map((r) => ({ title: r.title, ...(r.tags ? { tags: r.tags } : {}), ingredients: r.ingredients })) };
+      } },
+    { name: 'get_pantry', area: 'kitchen', input_schema: searchable, description: 'What is in their pantry, fridge and freezer, with amounts and use-by dates.',
+      async run(input, reach) { const search = text(input, 'search', 100); const all = await pantryList(reach); return { pantry: search ? all.filter((p) => has(search)(p.name)) : all }; } },
+    { name: 'get_grocery_list', area: 'kitchen', input_schema: { type: 'object', properties: {} }, description: 'What is on their grocery list now, not yet bought.',
+      async run(_input, reach) { return { grocery_list: await groceryList(reach) }; } },
+    { name: 'get_meal_plan', area: 'kitchen', input_schema: span(31), description: 'The meals planned, by day. Usually the next 7 days.',
+      async run(input, reach) { const [from, until] = dayRange(input, 31, 7); return { from, until, meals: await mealList(reach, from, until) }; } },
+    { name: 'get_things', area: 'things', input_schema: searchable, description: 'The things they keep: what, of what kind, how much, and where it is.',
+      async run(input) { const search = text(input, 'search', 100); const all = await thingList(); return { things: search ? all.filter((t) => has(search)(t.name, t.kind, t.where)) : all }; } },
+    { name: 'get_projects', area: 'projects', input_schema: { type: 'object', properties: {} }, description: 'Their open projects: what each uses and is short of, and its budget in cents.',
+      async run() { return { projects: await projectList() }; } },
+    { name: 'get_spending', area: 'spending', input_schema: { type: 'object', properties: {} }, description: "This month's spending: categories with planned, spent and left, and each thing spent on. Amounts are in cents.",
+      async run() { return { spending_this_month: await spendingNow() }; } },
+    { name: 'get_calendar', area: 'calendar', input_schema: span(60), description: 'Their calendar events, and times that are busy on other calendars they follow (only "busy"). Usually the next 30 days.',
+      async run(input, reach) { const [from, until] = dayRange(input, 60, 30); return { from, until, events: await eventList(reach, from, until), busy_times: await busyList(from, until) }; } },
+    { name: 'get_media', area: 'media', description: 'Their films, shows, music, books and games: what they own, want or keep on a list (such as To watch), with stars and when last enjoyed.',
+      input_schema: { type: 'object', properties: { type: { type: 'string', enum: [...MEDIA_KINDS] }, search: searchable.properties.search } },
+      async run(input) {
+        const kind = text(input, 'type', 10);
+        const search = text(input, 'search', 100);
+        const all = (await mediaList()).filter((m) => !kind || m.type === kind);
+        return { media: search ? all.filter((m) => has(search)(m.title, m.by, m.genres, ...(m.lists ?? []))) : all };
+      } },
+    { name: 'suggest_grocery_item', area: 'kitchen', input_schema: { type: 'object', properties: { item: { type: 'string', description: 'What to buy, as they would write it, such as "2 lb chicken thighs".' } }, required: ['item'] },
+      description: 'Suggest adding one item to their grocery list. This changes nothing: they see the suggestion and tap Yes or No.',
+      async run(input, _reach, suggestions) {
+        const label = text(input, 'item', 200);
+        if (!label) throw new Problem(400, 'Say what to buy.');
+        if (suggestions.length >= MOST_SUGGESTIONS) throw new Problem(400, 'That is enough suggestions for one answer.');
+        suggestions.push({ kind: 'grocery', label, text: `Add "${label}" to the grocery list` });
+        return { shown: 'The suggestion is shown with Yes and No. Nothing is added unless they tap Yes.' };
+      } },
+    { name: 'suggest_meal', area: 'kitchen',
+      input_schema: { type: 'object', properties: {
+        day: { type: 'string', description: 'The day, written like 2046-03-05.' },
+        meal: { type: 'string', enum: ['breakfast', 'lunch', 'dinner', 'snack'] },
+        recipe: { type: 'string', description: 'The title of one of their recipes, exactly as get_recipes gives it. Leave out for a meal with no recipe.' },
+        title: { type: 'string', description: 'What the meal is, when it has no recipe, such as "Pizza out".' },
+      }, required: ['day', 'meal'] },
+      description: 'Suggest putting one meal on their meal plan. This changes nothing: they see the suggestion and tap Yes or No.',
+      async run(input, reach, suggestions) {
+        const day = text(input, 'day', 10);
+        dayNumber(day);
+        const meal = text(input, 'meal', 20);
+        if (!['breakfast', 'lunch', 'dinner', 'snack'].includes(meal)) throw new Problem(400, 'Pick one meal: breakfast, lunch, dinner or snack.');
+        const asked = text(input, 'recipe', 200);
+        const recipe = asked ? (await db.all<{ id: number; title: string }>(`SELECT id, title FROM recipes WHERE ${within('owner_id', reach)}`)).find((r) => r.title.toLowerCase() === asked.toLowerCase()) : undefined;
+        if (asked && !recipe) throw new Problem(400, `There is no recipe called "${asked}". Use a title from get_recipes, or a title for a meal with no recipe.`);
+        const title = recipe?.title ?? text(input, 'title', 200);
+        if (!title) throw new Problem(400, 'Give a recipe or say what the meal is.');
+        if (suggestions.length >= MOST_SUGGESTIONS) throw new Problem(400, 'That is enough suggestions for one answer.');
+        suggestions.push({ kind: 'meal', day, meal, recipe_id: recipe?.id ?? null, title, text: `Plan ${title} for ${meal}, ${dayWords(day)}` });
+        return { shown: 'The suggestion is shown with Yes and No. Nothing is planned unless they tap Yes.' };
+      } },
+  ];
+
+  type Block = { type: string; text?: string; id?: string; name?: string; input?: unknown };
+  /** A chat turn with Claude: earlier messages of this visit, the new question, and the look-ups it asks for. */
+  async function chat(k: Kept, question: string, history: ChatTurn[]): Promise<Answer> {
+    const reach = await reachOf(db, owner);
+    const offered = TOOLS.filter((t) => k.areas.includes(t.area));
+    const looked: LookedUp[] = [];
+    const suggestions: Suggestion[] = [];
+    const messages: { role: 'user' | 'assistant'; content: unknown }[] = [...history.map((h) => ({ role: h.role, content: h.text })), { role: 'user', content: question }];
+    const ask = {
+      model: k.model, max_tokens: ASK_LENGTH, system: CHAT_SYSTEM(todayOf(clock)),
+      tools: offered.map(({ name, description, input_schema }) => ({ name, description, input_schema })),
+      // Chat needs little thinking; low effort keeps each answer quick and cheap.
+      ...(takesEffort(k.model) ? { output_config: { effort: 'low' } } : {}),
+    };
+    for (let round = 0; ; round += 1) {
+      // After the last round of look-ups, Claude must answer with what it has.
+      const last = round >= TOOL_ROUNDS;
+      const got = await call(k, '/messages', JSON.stringify({ ...ask, messages, ...(last ? { tool_choice: { type: 'none' } } : {}) }), true);
+      if (!Array.isArray(got.content)) throw new Problem(400, "The model's server sent something that isn't an answer");
+      const content = got.content as Block[];
+      if (got.stop_reason === 'refusal') throw new Problem(400, 'Claude turned that question away. Nothing was changed. You can ask it another way.');
+      const uses = content.filter((b) => b.type === 'tool_use');
+      if (got.stop_reason !== 'tool_use' || uses.length === 0 || last) {
+        let said = content.filter((b) => b.type === 'text' && typeof b.text === 'string').map((b) => b.text).join('\n').trim();
+        if (got.stop_reason === 'max_tokens') said = said ? `${said}\n\n(The answer stopped at its length limit.)` : 'The answer was too long for its length limit. Try asking about less at once.';
+        return { answer: said || '(The model gave no answer.)', given: { question, earlier_messages_sent: history.length, looked_up: looked }, suggestions };
+      }
+      // Claude's own turn goes back exactly as it came, then one result for each look-up, all in one message.
+      messages.push({ role: 'assistant', content });
+      const results = [];
+      for (const use of uses) {
+        const tool = offered.find((t) => t.name === use.name);
+        const input = use.input && typeof use.input === 'object' ? use.input as Record<string, unknown> : {};
+        let returned: unknown;
+        let failed = false;
+        try {
+          if (!tool) throw new Problem(400, 'That tool is not offered.');
+          const out = await tool.run(input, reach, suggestions);
+          returned = out && typeof out === 'object' ? fit(out as Record<string, unknown>, TOOL_LIMIT) : out;
+        } catch (err) {
+          failed = true;
+          returned = { error: err instanceof Problem ? err.message : "That look-up didn't work." };
+        }
+        looked.push({ tool: String(use.name), asked: input, returned });
+        results.push({ type: 'tool_result', tool_use_id: use.id, content: JSON.stringify(returned), ...(failed ? { is_error: true } : {}) });
+      }
+      messages.push({ role: 'user', content: results });
+    }
   }
 
   return {
@@ -278,7 +529,8 @@ export function assistant(db: Db, owner: number, clock: Clock = () => new Date()
       if (input.show !== undefined && !isShow(input.show)) throw new Problem(400, 'Pick where the Ask box shows: on Home, on every page, or nowhere.');
       const typedKey = clean(input.key, 500);
       const next: Kept = {
-        source, enabled: input.enabled ?? before.enabled, url, model: input.model === undefined || input.model === null ? before.model : input.model.trim().slice(0, 120), cloud_ok: cloudOk,
+        source, enabled: input.enabled ?? before.enabled, url, model: input.model === undefined || input.model === null ? before.model : input.model.trim().slice(0, 120),
+        photo_model: input.photo_model === undefined || input.photo_model === null ? before.photo_model : input.photo_model.trim().slice(0, 120), cloud_ok: cloudOk,
         key: input.clear_key ? null : typedKey ? sealer().seal(typedKey) : before.key,
         areas: input.areas === undefined ? before.areas : [...new Set(input.areas)].filter((a): a is Area => (AREAS as readonly string[]).includes(a)),
         show: isShow(input.show) ? input.show : before.show,
@@ -315,7 +567,9 @@ export function assistant(db: Db, owner: number, clock: Clock = () => new Date()
       const data = (picture.base64 ?? '').replace(/\s+/g, '');
       if (!/^image\/(jpeg|png|webp)$/.test(type) || !/^[A-Za-z0-9+/]+=*$/.test(data)) throw new Problem(400, 'Choose a photo saved as JPEG or PNG.');
       if (data.length * 0.75 > MAX_PICTURE_BYTES) throw new Problem(400, 'That photo is too large to send. Take it again a little further back.');
-      const k = await kept();
+      const saved = await kept();
+      // A model kept just for photos (one better at handwriting) reads them; with none named, the main model does.
+      const k = saved.photo_model ? { ...saved, model: saved.photo_model } : saved;
       if (!k.enabled) throw new Problem(409, 'Turn the assistant on in Settings, under "Connections"');
       if (k.source === 'phone') throw new Problem(409, "The phone's built-in AI can't look at photos. Choose a model at an address in Settings to read handwriting.");
       if (!isLocal(k.url) && !k.cloud_ok) throw new Problem(409, "The assistant's address isn't on this computer or your network, and a cloud AI hasn't been allowed");
@@ -367,14 +621,19 @@ export function assistant(db: Db, owner: number, clock: Clock = () => new Date()
       return { steps, sent };
     },
 
-    /** An answer to a question about the household, and exactly what the model was given to answer it. */
-    async ask(given: string | null | undefined): Promise<{ answer: string; given: Record<string, unknown> }> {
+    /**
+     * An answer to a question about the household, and exactly what the model was given to answer it. With a Claude
+     * model at Claude's own address, it is a chat turn: `history` is the visit's earlier messages (the last few are
+     * sent), and the answer may carry suggested changes for the page to show. Other models get one question, as before.
+     */
+    async ask(given: string | null | undefined, history?: unknown): Promise<Answer> {
       const question = clean(given, 1000);
       if (!question) throw new Problem(400, 'Ask a question');
       const k = await kept();
       if (!k.enabled) throw new Problem(409, 'Turn the assistant on in Settings, under "Connections"');
       if (k.source === 'address' && !isLocal(k.url) && !k.cloud_ok) throw new Problem(409, "The assistant's address isn't on this computer or your network, and a cloud AI hasn't been allowed");
       if (k.areas.length === 0) throw new Problem(409, 'The assistant has been given nothing to look at. Check what it may see in Settings.');
+      if (claudeChat(k)) return chat(k, question, tidyHistory(history));
       const prompt = (data: Record<string, unknown>) => `Facts:\n${JSON.stringify(data)}\n\nQuestion: ${question}`;
       if (k.source === 'phone') {
         const phone = tools!.phone!;
