@@ -13,7 +13,7 @@
 import type { Fetcher } from './connections.ts';
 import type { RecipeInput } from './kitchenTypes.ts';
 import { Problem } from './problem.ts';
-import { readSchemaOrg } from './recipeText.ts';
+import { goodTitle, NO_TITLE, readSchemaOrg, tidyDescription, tidySteps } from './recipeText.ts';
 
 export const RECIPE_WEB_SERVICE = {
   name: 'Recipes from a website',
@@ -58,6 +58,35 @@ function findRecipe(value: unknown, depth = 0): Record<string, unknown> | null {
   return null;
 }
 
+/** The content of a meta tag such as og:title or og:site_name. */
+function meta(html: string, name: string): string | null {
+  for (const tag of html.matchAll(/<meta\b[^>]*>/gi)) {
+    const key = /(?:property|name)\s*=\s*["']([^"']+)["']/i.exec(tag[0])?.[1];
+    if (key?.toLowerCase() !== name) continue;
+    const content = /content\s*=\s*"([^"]*)"|content\s*=\s*'([^']*)'/i.exec(tag[0]);
+    const value = plain(content?.[1] ?? content?.[2] ?? '');
+    if (value) return value;
+  }
+  return null;
+}
+
+/** A page title with the site's name taken off its end or start ("Soup | A Site" is "Soup"). */
+function trimSite(title: string, sites: string[]): string {
+  let out = title.trim();
+  for (const site of sites) {
+    const name = site.trim().toLowerCase();
+    if (!name) continue;
+    const parts = out.split(/\s+[|–—:-]\s+/);
+    if (parts.length > 1) out = parts.filter((part) => part.trim().toLowerCase() !== name).join(' - ');
+  }
+  // A title with a separator and no known site: the longest part is most likely the dish.
+  if (!sites.length) {
+    const parts = out.split(/\s+[|–—]\s+/);
+    if (parts.length > 1) out = parts.reduce((a, b) => (b.length > a.length ? b : a));
+  }
+  return out;
+}
+
 const NOT_PUBLISHED = "That page doesn't give its recipe in the form Life Is can read. Copy the recipe's text from the page and paste it in instead.";
 
 /** The recipe a page's own text holds, as a draft. `address` is where the page came from. */
@@ -73,14 +102,21 @@ export function recipeFromPage(html: string, address: string): RecipeInput {
   }
   if (!found) throw new Problem(400, NOT_PUBLISHED);
   const read = readSchemaOrg({ ...found, '@type': 'Recipe' });
+  const sites = [meta(html, 'og:site_name'), meta(html, 'application-name')].filter((one): one is string => Boolean(one));
+  // A name that was page furniture is passed over; the page's own title, without the site's name, is the last resort.
+  let title = plain(read.title);
+  if (read.title === NO_TITLE || goodTitle([title], sites) === NO_TITLE) {
+    const pageTitle = plain(/<title[^>]*>([\s\S]*?)<\/title>/i.exec(html)?.[1] ?? '');
+    title = goodTitle([plain(String(found.headline ?? '')), meta(html, 'og:title') && trimSite(meta(html, 'og:title')!, sites), pageTitle && trimSite(pageTitle, sites)], sites);
+  }
   const lines = (text: string | null | undefined) => (text ?? '').split('\n').map((line) => plain(line)).filter((line, i, all) => line || (i > 0 && all[i - 1])).join('\n').trim();
   if (!read.ingredients_text && !read.steps_text) throw new Problem(400, NOT_PUBLISHED);
   return {
     ...read,
-    title: plain(read.title),
-    description: read.description ? plain(read.description) : null,
+    title,
+    description: read.description ? tidyDescription(plain(read.description), sites) : null,
     ingredients_text: lines(read.ingredients_text),
-    steps_text: (read.steps_text ?? '').split('\n\n').map((step) => plain(step)).filter(Boolean).join('\n\n'),
+    steps_text: tidySteps((read.steps_text ?? '').split('\n\n').map((step) => plain(step)).filter(Boolean).join('\n\n'), sites),
     tags: (read.tags ?? []).map((tag) => plain(tag)).filter(Boolean),
     source_url: address,
   };

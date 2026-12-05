@@ -199,3 +199,12 @@ it('keeps the new routes free in the phone app after its trial, like the rest of
     expect(isPaidPath(path), path).toBe(false);
   }
 });
+
+it('leaves page furniture out of a file recipe: a skip-link name, photo credit lines and a menu description', () => {
+  const { recipes } = readRecipeFile({ sources: [
+    source({ name: 'Jump to recipe', ingredients: '4 plums', directions: 'Slice.\n\nPhoto: A Person\n\nFry.\n\nFood Stylist: A Stylist', description: 'Home\nRecipes\nSave' }),
+    source({ '@type': 'Recipe', name: 'Fried Plums', recipeIngredient: ['4 plums'], recipeInstructions: ['Slice.', 'Credit: A Person; Prop Stylist: Another'] }),
+  ] });
+  expect(recipes[0]!.input).toMatchObject({ title: 'Untitled recipe', steps_text: 'Slice.\n\nFry.', description: null });
+  expect(recipes[1]!.input.steps_text).toBe('Slice.');
+});
