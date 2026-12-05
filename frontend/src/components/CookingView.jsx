@@ -153,15 +153,6 @@ export default function CookingView({ starts = [], onDone, signedOut = false }) 
     } finally { sending.current.delete(id); }
   }, [adopt]);
 
-  // On the phone app only: whether the free trial has ended, so the fix form can say so before anyone types.
-  useEffect(() => {
-    if (!onDevice() || signedOut) return undefined;
-    let live = true;
-    const look = () => axios.get('/api/access', { headers: { 'X-Background': '1' } }).then(({ data }) => { if (live) { setEnded(data.state === 'ended'); setPrice(data.price ?? ''); } }).catch(() => {});
-    look();
-    window.addEventListener('lifeis-access', look);
-    return () => { live = false; window.removeEventListener('lifeis-access', look); };
-  }, [signedOut]);
   const seeNote = () => { setNoteSeen(true); try { localStorage.setItem('lifeis.cooking.kept-note', '1'); } catch { /* the note may show again */ } };
 
   const flushAll = useCallback(() => {
@@ -169,6 +160,24 @@ export default function CookingView({ starts = [], onDone, signedOut = false }) 
     if (!me) return;
     for (const { recipe, record } of readPlaces(me.user)) if (record.pending) sync(recipe);
   }, [sync]);
+
+  // On the phone app only: whether the free trial has ended, so the fix form can say so before anyone types.
+  // Cooking never waits on this: a short timeout, one more try when the connection comes back.
+  // Once access is back, saving starts again and the places that waited are sent.
+  useEffect(() => {
+    if (!onDevice() || signedOut) return undefined;
+    let live = true;
+    const look = () => axios.get('/api/access', { headers: { 'X-Background': '1' }, timeout: 4000 }).then(({ data }) => {
+      if (!live) return;
+      const over = data.state === 'ended';
+      setEnded(over); setPrice(data.price ?? '');
+      if (!over && blocked.current) { blocked.current = false; flushAll(); }
+    }).catch(() => {});
+    look();
+    window.addEventListener('lifeis-access', look);
+    window.addEventListener('online', look);
+    return () => { live = false; window.removeEventListener('lifeis-access', look); window.removeEventListener('online', look); };
+  }, [signedOut, flushAll]);
 
   /** Changes a dish, keeps its place, and sends it. */
   const change = (id, make) => {

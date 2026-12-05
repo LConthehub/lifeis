@@ -144,5 +144,15 @@ await page.goto(base + '/settings/data'); await wait(1500);
 const card = page.locator('[data-access]').filter({ hasText: 'Unlock' }).first();
 say('settings say plainly where things stand', (await card.getAttribute('data-access')) === 'ended' && /Nothing you entered has been hidden or removed/.test(await card.innerText()) && /free for good/.test(await card.innerText()));
 say('and a backup can still be made', await page.getByRole('button', { name: 'Make a backup' }).isVisible());
+// ---------- unlocking: the Fix amounts boxes come back to life (the form reads the answer again, it is not stuck on "ended") ----------
+await page.setViewportSize({ width: 375, height: 812 });
+await page.goto(base + '/recipes'); await wait(1200);
+await page.getByText('Still free soup').first().click(); await wait(1200);
+await page.getByRole('button', { name: 'Start cooking' }).click(); await wait(1500);
+await cooking.getByRole('button', { name: 'Fix amounts', exact: true }).click(); await wait(500);
+say('Fix amounts is locked again before unlocking', await fixForm.getByRole('checkbox').first().isDisabled());
+await fixForm.getByRole('button', { name: 'Unlock Life Is' }).click(); await wait(2000);
+say('after Unlock the ended note is gone from Fix amounts', (await fixForm.locator('[data-fix-ended]').count()) === 0);
+say('and the boxes and Save are on again', (await fixForm.getByRole('checkbox').first().isEnabled()) && (await fixForm.getByRole('button', { name: 'Save fix' }).isEnabled()));
 console.log(bad.length ? 'PROBLEMS SEEN:\n' + [...new Set(bad)].join('\n') : 'no page errors');
 await browser.close();

@@ -218,7 +218,7 @@ export function FixAmounts({ dish, step, onSave, onClear, onClose, ended = false
         <p className="mt-2 text-sm text-gray-600 dark:text-life-200">Check what this step uses. Add an amount if you like. Everyone who cooks this recipe sees it.</p>
         {ended && (
           <div role="note" data-fix-ended className="mt-3 rounded-lg bg-honey-100 px-3 py-2 text-sm text-honey-700">
-            <p>The free trial has ended, so fixes can't be saved now. Everything you entered is still here to read. Unlock Life Is{price ? ` (${price}, once)` : ''} in Settings to change it again.</p>
+            <p>The free trial has ended, so fixes can't be saved. Unlock Life Is to change them.</p>
             <UnlockButtons price={price} />
           </div>
         )}
