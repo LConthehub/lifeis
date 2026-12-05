@@ -90,6 +90,8 @@ const isShow = (v: unknown): v is Show => (SHOW_PLACES as readonly unknown[]).in
 export type AssistantInput = { source?: string; enabled?: boolean; url?: string | null; model?: string | null; cloud_ok?: boolean; key?: string | null; clear_key?: boolean; areas?: string[]; show?: string };
 type Kept = { source: Source; enabled: boolean; url: string; model: string; cloud_ok: boolean; key: string | null; areas: Area[]; show: Show };
 
+const hostOf = (address: string) => { try { return new URL(address).hostname; } catch { return ''; } };
+
 /** This computer, your own network, or your Tailscale network. */
 export function isLocal(address: string): boolean {
   let host: string;
@@ -154,6 +156,8 @@ export function assistant(db: Db, owner: number, clock: Clock = () => new Date()
     /^claude-/i.test(k.model) ? { max_tokens: length } : { temperature };
 
   async function call(k: Kept, path: string, send?: string) {
+    // Claude's own address has no default model: it needs one named.
+    if (send && !k.model && /(^|\.)anthropic\.com$/i.test(hostOf(k.url))) throw new Problem(400, 'Type a model name in Settings, such as claude-haiku-5-5.');
     const key = k.key ? sealer().unseal(k.key) : null;
     const headers: Record<string, string> = { Accept: 'application/json', ...(send ? { 'Content-Type': 'application/json' } : {}), ...(key ? { Authorization: `Bearer ${key}` } : {}) };
     let answer;
@@ -163,7 +167,16 @@ export function assistant(db: Db, owner: number, clock: Clock = () => new Date()
       throw new Problem(400, `Couldn't reach ${k.url}. Is the model running? If it's on the computer that runs Life Is in Docker, use host.docker.internal instead of localhost.`);
     }
     if (answer.status === 401 || answer.status === 403) throw new Problem(400, "The model's server didn't accept the key");
-    if (answer.status >= 400) throw new Problem(400, "The AI's server couldn't answer just now. Try again in a moment.");
+    if (answer.status >= 400) {
+      // The server's own reason (a model name it doesn't know, no credit left) says what to fix; it is shown as sent, short.
+      let reason = '';
+      try {
+        const got = await answer.json() as { error?: { message?: unknown } | string; message?: unknown };
+        const said = typeof got.error === 'string' ? got.error : got.error?.message ?? got.message;
+        if (typeof said === 'string') reason = said.replace(/sk-[A-Za-z0-9_-]{8,}/g, '[key]').replace(/\s+/g, ' ').trim().slice(0, 200);
+      } catch { /* no reason given */ }
+      throw new Problem(400, reason ? `The AI's server said: ${reason}` : "The AI's server couldn't answer just now. Try again in a moment.");
+    }
     try { return await answer.json() as Record<string, unknown>; } catch { throw new Problem(400, "The model's server sent something that isn't an answer"); }
   }
 

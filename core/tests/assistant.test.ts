@@ -16,10 +16,11 @@ const sealer: Sealer = { seal: (s) => `sealed:${s}`, unseal: (s) => (s.startsWit
 type Asked = { url: string; headers: Record<string, string>; body: Record<string, unknown> | null };
 let asked: Asked[];
 let reply: unknown;
+let replyStatus = 200;
 const fetcher: Fetcher = async (url, headers, send) => {
   asked.push({ url, headers, body: send ? JSON.parse(send.body) as Record<string, unknown> : null });
   const text = JSON.stringify(url.endsWith('/models') ? { data: [{ id: 'llama3.2' }, { id: 'qwen3' }] } : reply);
-  return { status: 200, type: 'application/json', json: async () => JSON.parse(text), bytes: async () => new TextEncoder().encode(text) };
+  return { status: replyStatus, type: 'application/json', json: async () => JSON.parse(text), bytes: async () => new TextEncoder().encode(text) };
 };
 const helper = (who: number) => assistant(db, who, clock, { fetcher, sealer });
 const person = async (name: string) => (await db.run("INSERT INTO users (username, password_hash, created_at) VALUES (?, 'x', 'now')", [name])).lastId;
@@ -29,6 +30,7 @@ beforeEach(async () => {
   await migrate(db);
   ana = await person('ana'); ben = await person('ben');
   asked = [];
+  replyStatus = 200;
   reply = { choices: [{ message: { content: '<think>pantry has eggs</think>You could make an omelette.' } }] };
 });
 
@@ -216,4 +218,19 @@ it("sends a Claude model a length and no temperature, which Claude's address tur
   await me.ask('What can I cook?');
   expect(asked.at(-1)!.body).toMatchObject({ temperature: 0.2 });
   expect(asked.at(-1)!.body).not.toHaveProperty('max_tokens');
+});
+
+it("asks for a model name at Claude's address, and shows the server's own reason when it turns a question away", async () => {
+  const me = helper(ana);
+  await me.save({ enabled: true, url: 'https://api.anthropic.com/v1', cloud_ok: true, key: 'sk-ant-test', areas: ['kitchen'] });
+  const before = asked.length;
+  await expect(me.ask('What can I cook?')).rejects.toThrow('Type a model name in Settings, such as claude-haiku-5-5.');
+  expect(asked.length).toBe(before);
+  await me.save({ model: 'claude-haiku-5-5' });
+  replyStatus = 400;
+  reply = { type: 'error', error: { type: 'invalid_request_error', message: 'Your credit balance is too low (key sk-ant-api03-abcdefgh)' } };
+  await expect(me.ask('What can I cook?')).rejects.toThrow("The AI's server said: Your credit balance is too low (key [key])");
+  reply = 'not json at all';
+  await expect(me.ask('What can I cook?')).rejects.toThrow("The AI's server couldn't answer just now.");
+  replyStatus = 200;
 });
