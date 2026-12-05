@@ -40,6 +40,8 @@ export type Area = (typeof AREAS)[number];
 export const FACTS_LIMIT = 24_000;
 /** A phone's built-in model takes in far less (Apple's on-device model reads about 4,000 tokens in all). */
 export const PHONE_FACTS_LIMIT = 6_000;
+/** The longest answer to a question a paid model (Claude) may write, in tokens. About 700 words. */
+export const ASK_LENGTH = 1_000;
 
 /**
  * The phone's own built-in model, handed in by the app. Never present on a server or in a browser.
@@ -372,7 +374,8 @@ export function assistant(db: Db, owner: number, clock: Clock = () => new Date()
       }
       const data = await facts(k.areas);
       const got = await call(k, '/chat/completions', JSON.stringify({
-        ...(k.model ? { model: k.model } : {}), ...tuned(k, 0.2, 4000),
+        // Answers are brief, so a Claude model is held to a short one: it keeps the cost of each question low.
+        ...(k.model ? { model: k.model } : {}), ...tuned(k, 0.2, ASK_LENGTH),
         messages: [{ role: 'system', content: SYSTEM }, { role: 'user', content: prompt(data) }],
       }));
       const text = (got.choices as { message?: { content?: unknown } }[] | undefined)?.[0]?.message?.content;

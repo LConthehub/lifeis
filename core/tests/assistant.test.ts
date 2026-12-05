@@ -210,6 +210,7 @@ it("sends a Claude model a length and no temperature, which Claude's address tur
   reply = { choices: [{ message: { content: 'Eggs are in the pantry.' } }] };
   await me.ask('What can I cook?');
   expect(asked.at(-1)!.body).not.toHaveProperty('temperature');
+  expect(asked.at(-1)!.body).toMatchObject({ max_tokens: 1000 });
   // Any other model keeps its temperature and gets no length, as before.
   await me.save({ model: 'big-model' });
   await me.ask('What can I cook?');
