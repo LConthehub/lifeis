@@ -7,12 +7,12 @@ import { deviceAnswers } from '../../frontend/src/device/answer.js';
 
 type Reply = { status: number; data: any };
 
-async function phone(keep: { fails?: boolean } = {}) {
+async function phone(keep: { fails?: boolean } = {}, start: { trial?: string | null; unlocked?: boolean } = {}) {
   const db: Db = memoryDb();
   await migrate(db);
-  const kept: { trial_started: string | null } = { trial_started: null };
+  const kept: { trial_started: string | null; unlocked: boolean } = { trial_started: start.trial ?? null, unlocked: start.unlocked ?? false };
   const held = {
-    read: async () => ({ trial_started: kept.trial_started, unlocked: false }),
+    read: async () => ({ trial_started: kept.trial_started, unlocked: kept.unlocked }),
     begin: async (iso: string) => { if (keep.fails) throw new Error('the keystore is busy'); kept.trial_started = iso; },
   };
   const answer = (await deviceAnswers(db, {}, held)) as (method: string, address: string, body?: unknown) => Promise<Reply>;
@@ -46,4 +46,61 @@ it('keeps what was written when the phone cannot note the day, and tries again a
   expect((await answer('POST', '/api/projects', { name: 'Bench' })).status).toBe(201);
   expect(kept.trial_started).not.toBeNull();
   expect((await answer('GET', '/api/projects')).data).toHaveLength(2);
+});
+
+// A backup carries the day the trial began, so a new phone cannot start a fresh 14 days by restoring it.
+const PASS = 'correct horse battery';
+const DAY = 86_400_000;
+const ago = (days: number) => new Date(Date.now() - days * DAY).toISOString();
+async function backupOf(trial: string | null, unlocked = false) {
+  const old = await phone({}, { trial, unlocked });
+  const res = await old.answer('POST', '/api/device/backup', { passphrase: PASS });
+  return btoa(String.fromCharCode(...(res.data as Uint8Array)));
+}
+const restore = (p: Awaited<ReturnType<typeof phone>>, file: string) => p.answer('POST', '/api/device/restore', { passphrase: PASS, file });
+
+it('a new phone takes the trial day from the backup, so the trial does not start over', async () => {
+  const file = await backupOf(ago(10));
+  const fresh = await phone();
+  expect((await restore(fresh, file)).status).toBe(200);
+  expect(Math.abs(Date.parse(fresh.kept.trial_started!) - Date.parse(ago(10)))).toBeLessThan(5000);
+  expect(await fresh.state()).toBe('trial');
+  expect((await fresh.answer('GET', '/api/access')).data.days_left).toBe(4);
+});
+
+it('a restore keeps the earlier day: a later day in the backup does not extend the trial', async () => {
+  const later = await backupOf(ago(2));
+  const mine = ago(9);
+  const p = await phone({}, { trial: mine });
+  await restore(p, later);
+  expect(p.kept.trial_started).toBe(mine);
+  // And an earlier one in the backup shortens it.
+  const earlier = await backupOf(ago(12));
+  await restore(p, earlier);
+  expect(Math.abs(Date.parse(p.kept.trial_started!) - Date.parse(ago(12)))).toBeLessThan(5000);
+});
+
+it('a backup made before the day was carried restores as it always did', async () => {
+  const none = await backupOf(null);
+  const p = await phone({}, { trial: ago(3) });
+  const before = p.kept.trial_started;
+  expect((await restore(p, none)).status).toBe(200);
+  expect(p.kept.trial_started).toBe(before);
+  const fresh = await phone();
+  await restore(fresh, none);
+  expect(fresh.kept.trial_started).toBeNull();
+  expect(await fresh.state()).toBe('unstarted');
+});
+
+it('restoring never touches the unlock', async () => {
+  const file = await backupOf(ago(30), true);
+  const bought = await phone({}, { trial: null, unlocked: true });
+  await restore(bought, file);
+  expect(bought.kept.unlocked).toBe(true);
+  expect(await bought.state()).toBe('unlocked');
+  // A backup from an unlocked phone does not unlock a phone that has not paid, and an old day just ends its trial.
+  const unpaid = await phone();
+  await restore(unpaid, file);
+  expect(unpaid.kept.unlocked).toBe(false);
+  expect(await unpaid.state()).toBe('ended');
 });

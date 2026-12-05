@@ -1,6 +1,7 @@
 /** A backup: one file that holds everything, opens only with its passphrase, and comes back whole or not at all. */
 import { beforeEach, expect, it } from 'vitest';
 import { makeBackup, restoreBackup } from '../src/backup.ts';
+import { earlierTrial } from '../src/access.ts';
 import { atomic, type Db } from '../src/db.ts';
 import { kitchen } from '../src/kitchen.ts';
 import { LATEST, MIGRATIONS, currentVersion, migrate } from '../src/migrations.ts';
@@ -117,4 +118,20 @@ it('leaves everything as it was when an older backup cannot be brought back whol
   await expect(restoreBackup(to, file, PASS)).rejects.toThrow(/nothing was changed/);
   expect(await currentVersion(to)).toBe(LATEST);
   expect(await everything(to)).toEqual(before);
+});
+
+it('carries the trial day in the file, and an older file has none', async () => {
+  const day = '2046-02-20T08:00:00.000Z';
+  const withDay = await restoreBackup((await filled()).db, await makeBackup(from, PASS, clock, day), PASS);
+  expect(withDay.trial_started).toBe(day);
+  expect((await restoreBackup((await filled()).db, await makeBackup(from, PASS, clock), PASS)).trial_started).toBeNull();
+  expect((await restoreBackup((await filled()).db, await makeBackup(from, PASS, clock, 'not a date'), PASS)).trial_started).toBeNull();
+});
+
+it('keeps the earlier trial day and never a later one', () => {
+  expect(earlierTrial(null, '2046-02-20T08:00:00.000Z')).toBe('2046-02-20T08:00:00.000Z');
+  expect(earlierTrial('2046-03-01T00:00:00.000Z', '2046-02-20T08:00:00.000Z')).toBe('2046-02-20T08:00:00.000Z');
+  expect(earlierTrial('2046-02-01T00:00:00.000Z', '2046-02-20T08:00:00.000Z')).toBe('2046-02-01T00:00:00.000Z');
+  expect(earlierTrial('2046-02-01T00:00:00.000Z', null)).toBe('2046-02-01T00:00:00.000Z');
+  expect(earlierTrial(null, null)).toBeNull();
 });

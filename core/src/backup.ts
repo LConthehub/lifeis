@@ -21,7 +21,7 @@ const ROUNDS = 600_000;
 const LEFT_OUT = new Set(['sessions', 'login_throttle']);
 
 type Kept = string | number | null | { bytes: string };
-type Held = { made_at: string; version: number; tables: Record<string, { columns: string[]; rows: Kept[][] }> };
+type Held = { made_at: string; version: number; trial_started?: string | null; tables: Record<string, { columns: string[]; rows: Kept[][] }> };
 
 const named = (name: string) => `"${name.replace(/"/g, '""')}"`;
 
@@ -53,7 +53,11 @@ async function tablesOf(db: Queries): Promise<string[]> {
 const columnsOf = async (db: Queries, table: string) => (await db.all<{ name: string }>(`PRAGMA table_info(${named(table)})`)).map((c) => c.name);
 
 /** Everything held, as one encrypted file. */
-export async function makeBackup(db: Db, passphrase: unknown, clock: () => Date): Promise<Uint8Array> {
+/**
+ * `trial` is when the phone's free trial began, if it has. It lives outside the database, so it is carried in the
+ * file's own notes, and a restore can keep it (see earlierTrial in access.ts).
+ */
+export async function makeBackup(db: Db, passphrase: unknown, clock: () => Date, trial?: string | null): Promise<Uint8Array> {
   const secret = checked(passphrase);
   // One transaction, so the file is everything as it was at one moment.
   const held = await atomic(db, async (tx): Promise<Held> => {
@@ -63,7 +67,8 @@ export async function makeBackup(db: Db, passphrase: unknown, clock: () => Date)
       const rows = await tx.all(`SELECT ${columns.map(named).join(', ')} FROM ${named(table)} ORDER BY rowid`);
       tables[table] = { columns, rows: rows.map((row) => columns.map((c): Kept => { const v = row[c]!; return v instanceof Uint8Array ? { bytes: toBase64(v) } : v; })) };
     }
-    return { made_at: clock().toISOString(), version: await currentVersion(tx as unknown as Db), tables };
+    const day = trial && !Number.isNaN(Date.parse(trial)) ? new Date(trial).toISOString() : null;
+    return { made_at: clock().toISOString(), version: await currentVersion(tx as unknown as Db), ...(day ? { trial_started: day } : {}), tables };
   });
   const plain = await through(new TextEncoder().encode(JSON.stringify(held)), new CompressionStream('gzip'));
   const salt = crypto.getRandomValues(new Uint8Array(16));
@@ -94,7 +99,7 @@ async function open(file: Uint8Array, passphrase: unknown): Promise<Held> {
  * Replaces everything held with what a backup holds. All of it or none of it: if anything goes wrong, what
  * was there before is still there.
  */
-export async function restoreBackup(db: Db, file: Uint8Array, passphrase: unknown): Promise<{ made_at: string; rows: number }> {
+export async function restoreBackup(db: Db, file: Uint8Array, passphrase: unknown): Promise<{ made_at: string; rows: number; trial_started: string | null }> {
   const held = await open(file, passphrase);
   if (held.version > LATEST) throw new Problem(400, 'That backup was made by a newer Life Is than this one. Update Life Is, then bring it back.');
   let count = 0;
@@ -147,5 +152,6 @@ export async function restoreBackup(db: Db, file: Uint8Array, passphrase: unknow
     console.error(problem);
     throw new Problem(400, "That backup couldn't be brought back, so nothing was changed. Everything here is as it was.");
   });
-  return { made_at: held.made_at, rows: count };
+  const day = typeof held.trial_started === 'string' && !Number.isNaN(Date.parse(held.trial_started)) ? held.trial_started : null;
+  return { made_at: held.made_at, rows: count, trial_started: day };
 }
