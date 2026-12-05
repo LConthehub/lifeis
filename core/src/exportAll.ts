@@ -1775,6 +1775,7 @@ const importers: Record<string, Importer> = {
     return d;
   },
 
+  /** A fix for a recipe step. A recipe not kept, or a step it no longer has, is skipped. A step that already has a fix is left as it is. */
   async stepfixes(c) {
     const d = blank();
     const t = tableOf(c.files, 'cooking-step-fixes.csv');
