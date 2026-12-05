@@ -589,7 +589,7 @@ export function kitchen(db: Db, owner: number, clock: Clock = () => new Date()) 
         days_left: row.expires_on ? dayNumber(row.expires_on) - day : null,
         amount: row.quantity !== null ? shown(row.quantity, row.unit, Boolean(row.about)) : 'some',
         in_freezer: inFreezer,
-        thaw_days: thawUseByDays(row.name),
+        thaw_days: thawUseByDays(row.name, row.quantity, row.unit),
         thawing: part > 0 ? {
           quantity: part, amount: units.amount(part, row.unit), place_id: thawing_place_id,
           place: thawing_place_id !== null ? paths.get(thawing_place_id) ?? null : null, expires_on: thawing_expires_on,
