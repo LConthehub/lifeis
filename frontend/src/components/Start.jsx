@@ -5,6 +5,7 @@ import axios from 'axios';
 import { cardClass, errorMessage, useDialogFocus } from './ui';
 import { LifeAreasPicker } from './LifeAreas';
 import HobbyLines from './HobbyLines';
+import { onDevice } from '../where';
 
 // The two-minute start: a few short questions for a household that is just beginning. Every step is saved when
 // Next is pressed (server/src/startRoutes.ts), so closing part way keeps what was done and the front page offers
@@ -214,7 +215,7 @@ export function StartDialog({ onDone, onClose, fresh = false }) {
       <Shell title="A two-minute start" onClose={close}>
         {head('You’re all set')}
         <p className="mt-2 text-sm text-gray-700 dark:text-life-100">{finished.summary}</p>
-        <p className="mt-2 text-xs text-gray-500 dark:text-life-300">Weather and other outside services can be turned on in Settings. Nothing reaches outside Life Is until you do.</p>
+        <p className="mt-2 text-xs text-gray-500 dark:text-life-300">{onDevice() ? 'Outside services' : 'Weather and other outside services'} can be turned on in Settings. Nothing reaches outside Life Is until you do.</p>
         <div className="mt-4 flex flex-wrap justify-end gap-2">
           <button type="button" onClick={() => leave(null)} className={quiet}>Stay on the front page</button>
           <button type="button" onClick={() => leave(where.to)} className={primary}>{where.label}</button>

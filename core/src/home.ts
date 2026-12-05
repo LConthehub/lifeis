@@ -148,7 +148,7 @@ export function arranged(before: CardKey[], movable: Set<CardKey>, wanted: CardK
   return [...front, ...placed.flatMap((key) => [key, ...(behind.get(key) ?? [])])];
 }
 
-export function home(db: Db, owner: number, clock: Clock = () => new Date(), fetcher?: Fetcher) {
+export function home(db: Db, owner: number, clock: Clock = () => new Date(), fetcher?: Fetcher, noWeather = false) {
   /**
    * The hidden cards, and the saved order (null when they have none of their own). Each is asked for in these exact words:
    * `remembered` (db.ts) knows them, and answers from the settings it already has.
@@ -172,7 +172,7 @@ export function home(db: Db, owner: number, clock: Clock = () => new Date(), fet
   /** Every card this person could show right now (before the hidden ones are taken out), in the usual order. */
   async function available(q: Db, profile: Awaited<ReturnType<ReturnType<typeof life>['getProfile']>>) {
     const sections = profile.sections;
-    const skies = weather(q, owner, clock, fetcher);
+    const skies = weather(q, owner, clock, fetcher, noWeather);
     const place = await skies.place();
     const hasMail = (await q.get<{ n: number }>('SELECT COUNT(*) AS n FROM mail_accounts WHERE owner_id = ?', [owner]))!.n > 0 && !await isPaused(q, owner, 'mail');
     const any = async (sql: string) => Boolean(await q.get(sql, [owner]));

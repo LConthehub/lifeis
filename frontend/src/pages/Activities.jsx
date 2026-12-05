@@ -24,7 +24,7 @@ export default function Activities() {
     if (chosen) axios.get('/api/things/activity', { params: { name: chosen } }).then(({ data }) => setOne(data)).catch(() => setOne(false));
   }, [chosen]);
   if (!all) return null;
-  const chip = (active) => `rounded-full px-3 py-1 text-sm ${active ? 'bg-life-600 text-white' : 'bg-card text-life-700 ring-1 ring-life-100 hover:bg-life-50 dark:bg-life-800 dark:text-life-100 dark:ring-life-700'}`;
+  const chip = (active) => `inline-flex min-h-11 items-center rounded-full px-3 py-1 text-sm ${active ? 'bg-life-600 text-white' : 'bg-card text-life-700 ring-1 ring-life-100 hover:bg-life-50 dark:bg-life-800 dark:text-life-100 dark:ring-life-700'}`;
 
   return (
     <div className="space-y-4">
@@ -63,7 +63,7 @@ export default function Activities() {
               <ul className="divide-y divide-life-50 dark:divide-life-700">
                 {one.things.map((t) => (
                   <li key={t.id} className="py-1.5 text-sm">
-                    <Link to={`/things/${t.id}`} className="flex items-baseline gap-2 hover:underline">
+                    <Link to={`/things/${t.id}`} className="flex min-h-11 items-baseline gap-2 hover:underline">
                       <span aria-hidden="true">{t.icon}</span>
                       <span className="flex-1 text-gray-800 dark:text-life-50">{t.name}</span>
                       <span className="text-xs text-gray-500 dark:text-life-300">{t.place ? <><Icon of="place" /> {t.place}</> : 'no place'}</span>

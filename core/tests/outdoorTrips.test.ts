@@ -97,7 +97,7 @@ it('one trip turns on camping and fishing, builds a bring list, a camp menu, a c
   await mine().addCatch(planId, { fish: 'Perch', lure: 'Little spinner', kept: false });
   year = await mine().freezeCatch(year.catches[0]!.id);
   year = await mine().freezeCatch(year.catches[0]!.id); // twice: still once
-  expect((await cook.listPantry()).items.find((i) => i.name.toLowerCase() === 'walleye')).toMatchObject({ location: 'freezer', quantity: 1 });
+  expect((await cook.listPantry()).items.find((i) => i.name.toLowerCase() === 'walleye')).toMatchObject({ location: 'freezer', place: 'Kitchen › Freezer', quantity: 1 });
   await expect(mine().freezeCatch(year.catches[2]!.id)).rejects.toEqual(problem(400)); // released fish stay in the water
   expect(year.worked).toEqual([{ water: 'Lake Pepin', season: 'summer', lures: [{ lure: 'Jig heads', count: 2, fish: ['Walleye'] }, { lure: 'Little spinner', count: 1, fish: ['Perch'] }] }]);
   expect(year.catch_years).toEqual([{ year: 2046, count: 3, kept: 1, released: 2, biggest_inches: 17.5 }]);

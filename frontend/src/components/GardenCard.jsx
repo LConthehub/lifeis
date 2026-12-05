@@ -21,7 +21,7 @@ export default function GardenCard() {
     <section className={cardClass} aria-label="Garden" data-card="garden">
       <div className="mb-2 flex items-baseline gap-2">
         <h2 className="flex-1 font-semibold text-life-800 dark:text-life-50">Garden</h2>
-        <Link to="/garden" className="text-xs text-life-600 hover:underline dark:text-life-200">Open →</Link>
+        <Link to="/garden" className="inline-flex min-h-11 items-center text-xs text-life-600 hover:underline dark:text-life-200">Open →</Link>
       </div>
       <div className="space-y-3 text-sm">
         {card.warnings.length > 0 && (

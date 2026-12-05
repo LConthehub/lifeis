@@ -21,7 +21,7 @@ import { MAX_PHOTO_BYTES } from './plans.ts';
 import { Problem } from './problem.ts';
 import { addDays, clean, dayNumber, labelKey, pictureType, rounded, stamp, todayOf, dayOfStamp, type Clock } from './small.ts';
 import { upkeep } from './upkeep.ts';
-import { weather } from './weather.ts';
+import { weather, WEATHER_NOT_HERE } from './weather.ts';
 
 // ---------- what is built in ----------
 
@@ -277,7 +277,7 @@ const PHOTO_TYPES = ['image/jpeg', 'image/png', 'image/webp'];
 /** Where the weather service is asked. A walk-through can point these at a stand-in; nothing else changes them. */
 export type WeatherAddresses = { forecast?: string; archive?: string };
 
-export function garden(db: Db, owner: number, clock: Clock = () => new Date(), tools: { fetcher?: Fetcher; addresses?: WeatherAddresses } = {}) {
+export function garden(db: Db, owner: number, clock: Clock = () => new Date(), tools: { fetcher?: Fetcher; addresses?: WeatherAddresses; noWeather?: boolean } = {}) {
   const today = () => todayOf(clock);
   const now = () => stamp(clock());
   const things = () => inventory(db, owner, clock);
@@ -307,7 +307,7 @@ export function garden(db: Db, owner: number, clock: Clock = () => new Date(), t
     return frost();
   }
 
-  const skies = () => weather(db, owner, clock, tools.fetcher);
+  const skies = () => weather(db, owner, clock, tools.fetcher, tools.noWeather);
 
   async function rain(): Promise<RainDay[]> {
     const place = await skies().place();
@@ -408,7 +408,7 @@ export function garden(db: Db, owner: number, clock: Clock = () => new Date(), t
     const have = (await shop.listPantry()).items.find((p) => labelKey(p.name) === labelKey(name));
     if (!have) { await shop.savePantry({ name, quantity: amount, unit }); return `${name} is in your pantry`; }
     if (amount !== null && have.quantity !== null && (labelKey(have.unit ?? '') === labelKey(unit ?? ''))) {
-      await shop.savePantry({ name, quantity: rounded(have.quantity + amount, 3), unit: have.unit, location: have.location, expires_on: have.expires_on, low_at: have.low_at });
+      await shop.savePantry({ name, quantity: rounded(have.quantity + amount, 3), unit: have.unit, place_id: have.place_id, expires_on: have.expires_on, low_at: have.low_at });
       return `Added to the ${name} in your pantry`;
     }
     return `${name} is already in your pantry. Its amount was left as it was, because the units differ.`;
@@ -457,6 +457,7 @@ export function garden(db: Db, owner: number, clock: Clock = () => new Date(), t
      * temperature of each day of those years, at the place already chosen for the weather; so it needs the weather on.
      */
     async workOutFrost(): Promise<Frost> {
+      if (tools.noWeather) throw new Problem(400, WEATHER_NOT_HERE);
       const place = await skies().place();
       if (!place) throw new Problem(400, 'Turn the weather on and choose your town first, or type your frost dates by hand');
       if (!tools.fetcher) throw new Problem(400, "This copy of Life Is isn't set up to reach outside services");

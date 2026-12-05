@@ -22,11 +22,11 @@ Choose **Add a plant**. Pick **What is it?** from the list of common crops, or c
 
 The Garden page lists what **Needs water** today. Tap **Done** beside a plant when you have watered it. If the plant is a child's chore, the tap goes to them and earns the points, and **Someone else** is there for when a grown-up did it.
 
-For plants outdoors, half an inch of rain or more counts as watering. Those plants show under **Rain did it**, with when the next watering is due, and Life Is says so in a line. Rain counts only if you have turned on the weather in Settings. It then asks for the last week's rain at the rounded place you picked, and nothing else.
+For plants outdoors, half an inch of rain or more counts as watering. Those plants show under **Rain did it**, with when the next watering is due, and Life Is says so in a line. Rain counts only if you have turned on the weather in Settings. Weather is only in a Life Is you host, not in the phone app. It then asks for the last week's rain at the rounded place you picked, and nothing else.
 
 ## Frost dates and what to plant
 
-Under the plants, give your **Last spring frost** and **First fall frost**. Type them, or, if you have turned on the weather, choose **Work them out from the weather**. That asks the weather service for the lowest temperature of each day of the last ten years in your town, and the page says exactly what it sends before you do. Planting times are weeks before or after those dates.
+Under the plants, give your **Last spring frost** and **First fall frost**. Type them, or, if you have turned on the weather (on a Life Is you host), choose **Work them out from the weather**. In the phone app, you type them. That asks the weather service for the lowest temperature of each day of the last ten years in your town, and the page says exactly what it sends before you do. Planting times are weeks before or after those dates.
 
 With frost dates set, the **This week** part of the Garden card tells you what to sow, plant, prune or feed this week, and when frost or heat is coming.
 

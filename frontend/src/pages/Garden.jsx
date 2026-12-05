@@ -3,6 +3,7 @@ import { Link, useNavigate, useParams } from 'react-router-dom';
 import axios from 'axios';
 import Modal, { Field, buttonClass, cardClass, errorMessage, fromDateInput, inputClass, quietButtonClass, toDateInput } from '../components/ui';
 import PlacePicker from '../components/PlacePicker';
+import { onDevice } from '../where';
 import Picture from '../components/Picture';
 import { shrink } from '../components/shrink';
 import { WaterRow, dayWords, waterWords } from '../components/GardenBits';
@@ -138,11 +139,11 @@ function FrostBox({ garden, onChanged }) {
       </div>
       <div className="mt-3 flex flex-wrap items-center gap-2">
         <button type="button" disabled={busy} onClick={() => run(() => axios.put('/api/garden/frost', { last_spring: spring || null, first_fall: fall || null }), 'Saved.')} className={`${buttonClass} ${touch}`}>Save these dates</button>
-        {weather.on && <button type="button" disabled={busy} onClick={() => run(() => axios.post('/api/garden/frost/work-out'), 'Worked out from your town.')} className={`${quietButtonClass} ${touch}`}>Work them out from the weather</button>}
+        {weather.on && !onDevice() && <button type="button" disabled={busy} onClick={() => run(() => axios.post('/api/garden/frost/work-out'), 'Worked out from your town.')} className={`${quietButtonClass} ${touch}`}>Work them out from the weather</button>}
       </div>
-      {weather.on
+      {weather.on && !onDevice()
         ? <p className="mt-2 text-xs text-gray-500 dark:text-life-300">Working them out asks {weather.service.name} for the lowest temperature of each day of the last ten years at {weather.place}. {weather.service.sends}</p>
-        : <p className="mt-2 text-xs text-gray-500 dark:text-life-300">Turn on the weather in Settings and Life Is can work these out from your town's last ten years. Until then, type them. Nothing is sent anywhere.</p>}
+        : <p className="mt-2 text-xs text-gray-500 dark:text-life-300">{onDevice() ? 'Type them in.' : "Turn on the weather in Settings and Life Is can work these out from your town's last ten years. Until then, type them. Nothing is sent anywhere."}</p>}
       {said && <p className="mt-2 text-sm text-life-700 dark:text-life-100" role="status">{said}</p>}
       <div className="mt-2"><Oops>{error}</Oops></div>
     </section>
@@ -269,7 +270,7 @@ export function PlantPage() {
   return (
     <div className="space-y-4">
       <div className="flex flex-wrap items-center gap-2">
-        <Link to="/garden" className="text-sm text-life-600 hover:underline dark:text-life-200">← Garden</Link>
+        <Link to="/garden" className="inline-flex min-h-11 items-center text-sm text-life-600 hover:underline dark:text-life-200">← Garden</Link>
         <h1 className="mr-auto basis-full text-2xl font-semibold text-life-800 dark:text-life-50">{plant.name}</h1>
       </div>
       <section className={cardClass} aria-label="About this plant">
@@ -390,8 +391,8 @@ function Photos({ plant, library, onChanged }) {
       <Heading aside={(
         <>
           <input ref={picker} type="file" accept="image/*" multiple onChange={add} className="hidden" aria-label="Choose photos" />
-          {connected && <button type="button" onClick={() => setChoosing(true)} className={`${touch} px-2 text-sm text-life-600 hover:underline dark:text-life-200`}>+ From Immich</button>}
-          <button type="button" disabled={Boolean(busy)} onClick={() => picker.current.click()} className={`${touch} px-2 text-sm text-life-600 hover:underline dark:text-life-200`}>{busy || '+ From this device'}</button>
+          {connected && <button type="button" onClick={() => setChoosing(true)} className={`inline-flex min-h-11 items-center ${touch} px-2 text-sm text-life-600 hover:underline dark:text-life-200`}>+ From Immich</button>}
+          <button type="button" disabled={Boolean(busy)} onClick={() => picker.current.click()} className={`inline-flex min-h-11 items-center ${touch} px-2 text-sm text-life-600 hover:underline dark:text-life-200`}>{busy || '+ From this device'}</button>
         </>
       )}>Photos</Heading>
       <Oops>{error}</Oops>

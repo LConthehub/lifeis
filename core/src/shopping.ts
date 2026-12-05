@@ -133,6 +133,8 @@ export type Shopping = {
   store_id: number | null;
   /** The order the aisles run in at today's shop; null when none has been set, and the list keeps its usual order. */
   aisle_order: string[] | null;
+  /** Whose order `aisle_order` is: today's store's, or the one you keep for every store; null when there is none. */
+  aisle_order_from: 'store' | 'yours' | null;
   lines: ShoppingLine[];
   /** The list split by store, each part with its estimate. */
   stops: Stop[];
@@ -202,6 +204,8 @@ const CURRENCY = 'shopping_currency';
 const STORE = 'shopping_store';
 /** Each store's aisle order is kept in the person's settings under this key plus the store's id (no table of its own). */
 const AISLES = (storeId: number) => `shopping_aisles_${storeId}`;
+/** The person's own aisle order (brought in from another app, say). The list follows it when today's store has no order of its own. */
+export const OWN_AISLE_ORDER = 'own_aisle_order';
 const MAX_AISLES = 100;
 const MAX_CENTS = 100_000_000;
 /** The least that is worth saying another store is cheaper by, in cents. */
@@ -249,6 +253,15 @@ export function shopping(db: Db, owner: number, clock: Clock = () => new Date())
   const aisleOrder = async (storeId: number): Promise<string[] | null> => {
     try {
       const list = JSON.parse((await setting(AISLES(storeId))) ?? 'null') as unknown;
+      return Array.isArray(list) && list.length > 0 ? list.filter((a): a is string => typeof a === 'string') : null;
+    } catch {
+      return null;
+    }
+  };
+  /** The aisles in the person's own order, or null when none was kept. */
+  const ownAisleOrder = async (): Promise<string[] | null> => {
+    try {
+      const list = JSON.parse((await setting(OWN_AISLE_ORDER)) ?? 'null') as unknown;
       return Array.isArray(list) && list.length > 0 ? list.filter((a): a is string => typeof a === 'string') : null;
     } catch {
       return null;
@@ -396,7 +409,8 @@ export function shopping(db: Db, owner: number, clock: Clock = () => new Date())
       store: here,
       stores: storeNames,
       store_id: hereRow?.id ?? null,
-      aisle_order: hereRow ? await aisleOrder(hereRow.id) : null,
+      aisle_order: (hereRow ? await aisleOrder(hereRow.id) : null) ?? await ownAisleOrder(),
+      aisle_order_from: (hereRow && await aisleOrder(hereRow.id)) ? 'store' : (await ownAisleOrder()) ? 'yours' : null,
       lines: lines.map((l) => ({
         id: l.id, price_cents: onLine.get(l.id)?.cents ?? null, saved_cents: onLine.get(l.id)?.saved_cents ?? 0, deal: l.done === 1 ? null : dealFor(l, storeOf(l)), size: onLine.has(l.id) ? units.amount(onLine.get(l.id)!.quantity, onLine.get(l.id)!.unit) : '',
         assumed: onLine.get(l.id)?.assumed === 1, last: lastFor(l),
@@ -611,6 +625,7 @@ export function shopping(db: Db, owner: number, clock: Clock = () => new Date())
         if (!key) throw new Problem(400, "That line has no name Life Is can use, so a barcode can't be tied to it");
         const have = await db.get<{ id: number }>(`SELECT id FROM ingredients WHERE ${mine()} AND key = ? ORDER BY owner_id = ? DESC, id LIMIT 1`, [key, owner]);
         l.ingredient_id = have ? have.id : (await db.run('INSERT INTO ingredients (owner_id, name, key) VALUES (?, ?, ?)', [owner, clean(l.label, 120), key])).lastId;
+        if (!have) await db.run('DELETE FROM food_suggestions WHERE owner_id = ? AND key = ?', [owner, key]); // a name only offered while typing is a food now
         await db.run(`UPDATE grocery SET ingredient_id = ? WHERE id = ? AND ${mine()}`, [l.ingredient_id, groceryId]);
       }
       const packet = sizeOf(size);

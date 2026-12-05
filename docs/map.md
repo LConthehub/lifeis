@@ -46,12 +46,16 @@ Many routes live in one big file, `server/src/everydayRoutes.ts`. It also hands 
 
 ### Home (the front page)
 
-- Page: `frontend/src/pages/Home.jsx`
-- Routes: `server/src/everydayRoutes.ts` (`/api/home`)
-- Core: `core/src/home.ts` (gathers cards from every section), `core/src/dontForget.ts` (the three quiet
-  "don't forget" lines), `core/src/weather.ts` (off until the person turns it on)
-- Tests: `core/tests/home.test.ts`, `dashboard.test.ts`, `dontForget.test.ts`
-- Walk-throughs: `home`, `dont-forget`
+- Page: `frontend/src/pages/Home.jsx`. Pieces: `frontend/src/components/DontForget.jsx`, `JotLine.jsx` ("Jot it down"),
+  `GardenCard.jsx`, `FirstStep.jsx`
+- Routes: `server/src/everydayRoutes.ts` (`/api/home`, `/api/home/cards` for the order each person saves in
+  Customize Home)
+- Core: `core/src/home.ts` (gathers cards from every section, in the order the person chose),
+  `core/src/dontForget.ts` (the three quiet "don't forget" lines), `core/src/weather.ts` (off until the person
+  turns it on)
+- Tests: `core/tests/home.test.ts`, `dashboard.test.ts`, `dontForget.test.ts`; `server/tests/homeQueries.test.ts`
+  (how many database queries the front page costs on the phone)
+- Walk-throughs: `home`, `dont-forget`, `home-order`
 
 ### Recipes and cooking
 
@@ -65,6 +69,11 @@ Many routes live in one big file, `server/src/everydayRoutes.ts`. It also hands 
 - Tests: `core/tests/kitchen.test.ts`, `recipeText.test.ts`, `recipeFiles.test.ts`, `recipeWeb.test.ts`,
   `units.test.ts`, `cookTimer.test.ts`, `recipePhotos.test.ts`; `server/tests/cookingTimers.test.ts`
 - Walk-throughs: `cooking`, `recipe-photos`, `bring-in`
+- Cooking mode (Start cooking: one big step, your place kept, a tab for each dish): pieces
+  `frontend/src/components/CookingDish.jsx` and `frontend/src/cookingKeep.js` (the place kept on the device),
+  routes `server/src/cookingModeRoutes.ts` (`/api/cooking`), core `core/src/cookingMode.ts`, tables `cooking_places`
+  and `cooking_step_fixes`, tests `core/tests/cookingMode.test.ts`, walk-through `cooking-mode`. The dishes that
+  stay on screen after the idle sign-out are held in `frontend/src/App.jsx`.
 
 ### The week and prep reminders
 
@@ -88,27 +97,35 @@ Many routes live in one big file, `server/src/everydayRoutes.ts`. It also hands 
 
 ### Pantry and prices
 
-- Pages: `frontend/src/pages/Pantry.jsx`, `frontend/src/pages/Prices.jsx`. Pieces: `ScanToPantry.jsx`, `UseItUp.jsx`
-- Routes: `server/src/everydayRoutes.ts` (`/api/kitchen/pantry`), `server/src/shoppingRoutes.ts`
-  (`/api/shopping/stores`, `/api/shopping/trends`)
+- Pages: `frontend/src/pages/Pantry.jsx`, `frontend/src/pages/Prices.jsx`. Pieces: `ScanToPantry.jsx` ("Scan to add"
+  keeps the camera open can after can, with an Undo on each line), `UseItUp.jsx` (food past its date is never
+  suggested)
+- Routes: `server/src/everydayRoutes.ts` (`/api/kitchen/pantry`, `/api/kitchen/pantry/scan`,
+  `/api/kitchen/pantry/scan/undo`), `server/src/shoppingRoutes.ts` (`/api/shopping/stores`, `/api/shopping/trends`)
 - Core: `core/src/kitchen.ts`, `core/src/shopping.ts`
 - Tests: `core/tests/pantry.test.ts`, `quickUse.test.ts`, `shopping.test.ts`
-- Walk-throughs: `kitchen-week`, `barcode-lookups` (barcode lookups go online)
+- Walk-throughs: `kitchen-week`, `pantry-scan-row`, `barcode-lookups` (barcode lookups go online)
 
 ### Things and places
 
 "Things" are what a person keeps (tools, fabric, anything). "Places" are where they are kept.
 
 - Pages: `frontend/src/pages/Things.jsx`, `Thing.jsx`, `Places.jsx`, `FillPlace.jsx`, `WalkThrough.jsx`,
-  `ThingStickers.jsx`, `SharedThing.jsx`, `HomeReport.jsx`, `GunList.jsx`
-- Routes: `server/src/makingRoutes.ts` (`/api/things`)
-- Core: `core/src/inventory.ts` (things, kinds, places), `starters.ts` (ready-made kinds), `history.ts` (what
-  happened to a thing), `whereabouts.ts` (what a scanned sticker was), `homebox.ts` (bringing things in from
-  HomeBox), `packing.ts` (numbered boxes for a move)
+  `ThingStickers.jsx`, `SharedThing.jsx`, `HomeReport.jsx`, `GunList.jsx`, `Packing.jsx`. Pieces:
+  `components/ListPicker.jsx` (the one picker for a kind of thing or a recipe), `SafeFor.jsx` (oven, microwave,
+  dishwasher and so on), `ThingPieces.jsx` (a thing's small parts that go missing)
+- Routes: `server/src/makingRoutes.ts` (`/api/things`, `/api/things/catalog` for the shared list of kinds)
+- Core: `core/src/inventory.ts` (things, kinds, places), `catalog.ts` (the one list of ready-made kinds: group,
+  section, kind), `catalogView.ts` (what the picker shows one person), `readyKinds.ts` (a kind is made the first time
+  it is used, never ahead of time), `safeFor.ts`, `pieces.ts`, `collectionThings.ts` (copies in the Collection seen
+  as things, with nothing copied), `history.ts` (what happened to a thing), `whereabouts.ts` (what a scanned
+  sticker was), `homebox.ts` (bringing things in from HomeBox), `packing.ts` (numbered boxes for a move)
+- Tables: `item_safe_for`, `item_pieces` (the rest of things are `items`, `kinds`, `places`)
 - Tests: `core/tests/thingsKept.test.ts`, `records.test.ts`, `whereabouts.test.ts`, `homebox.test.ts`,
-  `packing.test.ts`, `guns.test.ts`, `starters.test.ts`
+  `packing.test.ts`, `guns.test.ts`, `starters.test.ts` (the Things headings from the shared list), `safeFor.test.ts`,
+  `pieces.test.ts`, `collectionThings.test.ts`, `hobbies.test.ts`, `cookware.test.ts`
 - Walk-throughs: `books-and-places`, `fill-a-place`, `things-kept`, `gear-and-copy-history`, `homebox-in`, `packing`,
-  `records`, `guns`
+  `records`, `guns`, `kinds-list`, `things-pieces`, `collection-things`
 
 ### Upkeep and chores
 
@@ -126,31 +143,90 @@ Many routes live in one big file, `server/src/everydayRoutes.ts`. It also hands 
   over time; private to that person)
 - Tests: `core/tests/routines.test.ts`, `measures.test.ts`; `server/tests/routines.test.ts`, `measures.test.ts`
 - Walk-throughs: `routines`, `pet-routines`, `workouts`, `measures`
+- Android: Measures is held back there (see "The phone app"). Workouts stay.
+
+### Just the first step
+
+- Piece: `frontend/src/components/FirstStep.jsx` (one small step of a chore, project or routine, shown alone)
+- Routes: `server/src/firstStepRoutes.ts` (`/api/first-step`; "Break it down for me" works only once the assistant is on)
+- Core: `core/src/firstStep.ts` (keeps nothing new; reads the step from where it lives)
+- Tests: `core/tests/firstStep.test.ts`
+- Walk-throughs: `first-step`
+
+### Medicines
+
+- Page: `frontend/src/pages/Medicines.jsx`
+- Routes: `server/src/medicineRoutes.ts` (`/api/medicines`)
+- Core: `core/src/medicines.ts` (for a person, a child or a pet; a reminder is a routine step, and checking it is
+  taking the dose; gives no advice and checks no dose)
+- Tables: `medicines`, `medicine_shares`
+- Tests: `core/tests/medicines.test.ts`; `server/tests/medicines.test.ts`
+- Walk-throughs: `medicines`
+- Android: held back there (see "The phone app").
+
+### Caring for a parent
+
+- Pages: `frontend/src/pages/Care.jsx` (the list, one person, and the printed care sheet)
+- Routes: `server/src/careRoutes.ts` (`/api/care`)
+- Core: `core/src/care.ts` (a person you look after, with their visits, contacts, papers and a dated log; shared with
+  adults only)
+- Tables: `care_people`, `care_shares`, `care_visits`, `care_contacts`, `care_papers`, `care_log`
+- Tests: `core/tests/caring.test.ts`
+- Walk-throughs: `caring`
+- Android: held back there.
+
+### Checkups, check-in and the incident log
+
+Three private lists. Each belongs to one person and nobody else reads it.
+
+- Pages: `frontend/src/pages/Checkups.jsx`, `CheckIn.jsx`, `IncidentLog.jsx` (and `IncidentPrint.jsx` for paper)
+- Routes: `server/src/recordRoutes.ts` (`/api/checkups`, `/api/check-ins`, `/api/incidents`)
+- Core: `core/src/checkups.ts` (the dentist, the eyes, the vet: how often, the last one, what is due),
+  `checkins.ts` (the daily sleep, water, energy and one line), `incidents.ts` (dated entries for a break-in or a
+  dispute, with a 24 hour rule for changing them)
+- Tables: `checkups`, `checkins`, `incidents`, `incident_additions`
+- Tests: `core/tests/privateRecords.test.ts`; `server/tests/privateRecords.test.ts`
+- Walk-throughs: `checkups`, `check-in`, `incident-log`
+- Android: Checkups and Check-in are held back there.
+
+### Jot it down
+
+- Page: `frontend/src/pages/Jottings.jsx`. Piece: `frontend/src/components/JotLine.jsx` (the one line on Home)
+- Routes: `server/src/jottingRoutes.ts` (`/api/jottings`)
+- Core: `core/src/jottings.ts` (a person's own scratch list; no way to share it)
+- Tables: `jottings`
+- Tests: `core/tests/jot.test.ts`; `server/tests/jot.test.ts`
+- Walk-throughs: `jot`
 
 ### Calendar
 
-- Page: `frontend/src/pages/Calendar.jsx`
-- Routes: `server/src/enjoyingRoutes.ts` (`/api/calendar`)
+- Page: `frontend/src/pages/Calendar.jsx`. Piece: `frontend/src/components/BusyLink.jsx`
+- Routes: `server/src/enjoyingRoutes.ts` (`/api/calendar`); `server/src/everydayRoutes.ts` (`/api/busy/link`)
 - Core: `core/src/calendar.ts` (gathers each day from other sections), `feed.ts` (the link a phone's calendar app
-  reads), `follow.ts` (other calendars shown busy-only)
-- Tests: `core/tests/feed.test.ts`, `follow.test.ts`, `enjoying.test.ts`
-- Walk-throughs: `calendar-link`
+  reads), `follow.ts` (other calendars shown busy-only), `busy.ts` (a link of busy and free blocks and nothing else,
+  to give someone planning around you)
+- Tables: `calendar_feeds`, `followed_calendars`, `followed_events`, `busy_shares`
+- Tests: `core/tests/feed.test.ts`, `follow.test.ts`, `enjoying.test.ts`, `busy.test.ts`
+- Walk-throughs: `calendar-link`, `calendar-remove`, `busy-link`
 
 ### Plans, holidays and trips
 
-- Pages: `frontend/src/pages/Plans.jsx`, `Holidays.jsx`, `Trips.jsx`. Piece: `components/HolidayCard.jsx`
+- Pages: `frontend/src/pages/Plans.jsx`, `Holidays.jsx`, `Trips.jsx`. Pieces: `components/HolidayCard.jsx`,
+  `PlanCards.jsx`, `DatePlan.jsx` (a birthday or yearly date opened as a plan)
 - Routes: `server/src/planRoutes.ts` (`/api/plans`, `/api/photos`), `holidayRoutes.ts`, `outdoorTripRoutes.ts`
-- Core: `core/src/plans.ts`, `holidays.ts`, `holidayDates.ts` (when a holiday falls), `outdoorTrips.ts`,
-  `photos.ts` (an Immich photo library, off until connected)
-- Tests: `core/tests/plans.test.ts`, `holidays.test.ts`, `holidayDates.test.ts`, `outdoorTrips.test.ts`;
+- Core: `core/src/plans.ts`, `planList.ts` (every plan in one list by date), `holidays.ts`, `holidayDates.ts`
+  (when a holiday falls), `outdoorTrips.ts`, `photos.ts` (an Immich photo library, off until connected)
+- Tests: `core/tests/plans.test.ts`, `planList.test.ts`, `planFood.test.ts`, `holidays.test.ts`,
+  `holidayDates.test.ts`, `outdoorTrips.test.ts`;
   `server/tests/holidays.test.ts`, `outdoorTrips.test.ts`, `photos.test.ts`
-- Walk-throughs: `holidays`, `trips`, `photo-library` (needs Docker test setup)
+- Walk-throughs: `holidays`, `trips`, `plan-parts`, `plain-plan-parts`, `photo-library` (needs Docker test setup)
 
 ### Money and budget
 
 - Pages: `frontend/src/pages/Money.jsx`, `Budgeting.jsx`. Pieces: `components/Budget.jsx`, `Goals.jsx`,
   `BankReading.jsx`, `Statement.jsx`
-- Routes: `server/src/moneyRoutes.ts` (`/api/money`)
+- Routes: `server/src/moneyRoutes.ts` (`/api/money`). A new bill or goal keeps the person's own day it was made
+  (`made_on`), and the month it counts in follows that day.
 - Core: `core/src/money.ts` (planned and spent), `budget.ts` (income, bills, savings), `goals.ts`,
   `goalFigures.ts`, `bankStatement.ts` (a bank's CSV file brought in), `simplefin.ts` (bank accounts through
   SimpleFIN, off until turned on)
@@ -158,6 +234,17 @@ Many routes live in one big file, `server/src/everydayRoutes.ts`. It also hands 
   `simplefin.test.ts`; `server/tests/bank.test.ts`
 - Walk-throughs: `spending`, `budget`, `goals`, `bank-reading`
 - Rule: money is whole cents, never decimals.
+
+### Bill splits and savings pots
+
+- Pages: `frontend/src/pages/Splits.jsx` (`/money/splits`); the pots are a piece, `frontend/src/components/Pots.jsx`,
+  on `Budgeting.jsx`
+- Routes: `server/src/splitRoutes.ts` (`/api/splits`, `/api/pots`)
+- Core: `core/src/splits.ts` (who owes whom; Life Is only keeps score and moves no money), `pots.ts` (money set
+  aside with no target; a pot cannot go below nothing)
+- Tables: `splits`, `split_shares`, `money_pots`, `money_pot_shares`, `money_pot_lines`
+- Tests: `core/tests/splits.test.ts`, `pots.test.ts`; `server/tests/splits.test.ts`
+- Walk-throughs: `splits`
 
 ### Media and collection (films, shows, music, books, games)
 
@@ -195,10 +282,32 @@ Many routes live in one big file, `server/src/everydayRoutes.ts`. It also hands 
 
 - Page: `frontend/src/pages/Projects.jsx`
 - Routes: `server/src/makingRoutes.ts` (`/api/projects`)
+- Piece: `frontend/src/components/ProjectPictures.jsx`. Kinds of project come from the shared list
+  (`core/src/catalog.ts`) through `frontend/src/projectKinds.js`.
 - Core: `core/src/projects.ts`
-- Tests: `core/tests/making.test.ts`
-- Walk-throughs: none named for projects alone; `things-kept` and `gear-and-copy-history` touch them (not checked
-  in detail)
+- Tables: `projects`, `project_items`, `project_sessions`, `project_costs`, `project_pictures`
+- Tests: `core/tests/making.test.ts`, `projectPictures.test.ts`
+- Walk-throughs: `project-pictures`; `things-kept` and `gear-and-copy-history` touch projects too (not checked in
+  detail)
+
+### Garden
+
+- Pages: `frontend/src/pages/Garden.jsx` (the garden and one plant). Pieces: `components/GardenCard.jsx` (on Home),
+  `GardenBits.jsx`
+- Routes: `server/src/gardenRoutes.ts` (`/api/garden`)
+- Core: `core/src/garden.ts` (a plant is a thing in a place; what to do this week, watering, harvests, frost dates)
+- Tables: `plants`, `plant_harvests`, `plant_photos`, `garden_frost`
+- Tests: `core/tests/garden.test.ts`; `server/tests/garden.test.ts`
+- Walk-throughs: `garden`
+
+### Renting
+
+- Pages: `frontend/src/pages/Renting.jsx`, `RentingPrint.jsx`
+- Routes: `server/src/renterRoutes.ts` (`/api/things/renting`)
+- Core: `core/src/renters.ts` (the lease, the landlord's repairs, the move-in and move-out record)
+- Tables: `leases`, `landlord_notes`, `rental_rooms`, `rental_photos`
+- Tests: `core/tests/renters.test.ts`
+- Walk-throughs: `renters`
 
 ### Licenses and permits
 
@@ -229,8 +338,11 @@ Many routes live in one big file, `server/src/everydayRoutes.ts`. It also hands 
 - Piece: `frontend/src/components/Reminders.jsx` (shown inside Settings)
 - Routes: `server/src/everydayRoutes.ts` (`/api/reminders`); `server/src/push.ts` (browser notifications)
 - Core: `core/src/reminders.ts`, `core/src/prep.ts`
-- Phone: `frontend/src/device/phoneReminders.js` makes the reminders on the phone itself
-- Tests: `core/tests/reminders.test.ts`, `prep.test.ts`
+- Phone: `frontend/src/device/phoneReminders.js` makes the reminders on the phone itself; `phoneWords.js` holds
+  the words of every reminder the phone shows by itself
+- A reminder on a locked screen says only how many things are due, unless the person turns on "Say what each thing
+  is" (off to begin with, for browser notifications, the phone and ntfy alike)
+- Tests: `core/tests/reminders.test.ts`, `prep.test.ts`, `privateReminders.test.ts`, `phoneReminders.test.ts`
 - Walk-throughs: `reminders`
 
 ### Settings
@@ -239,6 +351,11 @@ Many routes live in one big file, `server/src/everydayRoutes.ts`. It also hands 
 - Routes: many, since Settings calls the address of whatever it shows (reminders, backups, the assistant, mail,
   the calendar link and more)
 - Walk-throughs: `settings`, `household`
+- Also: `frontend/src/pages/PrivacyCheck.jsx` (the privacy check-up: what other people who sign in could see, from
+  `server/src/privacyRoutes.ts`, `/api/privacy/people`, and `core/src/privacyCheck.ts`; test
+  `core/tests/privacyCheck.test.ts`; walk-through `privacy-check`) and `frontend/src/pages/WhatSends.jsx` (every
+  outside connection, on or off, and what it sends). `core/src/paused.ts` and `server/src/pausedRoutes.ts`
+  (`/api/paused`) switch a connection off and keep its setup; test `core/tests/paused.test.ts`.
 - Also: `core/src/displayName.ts` (the name shown for a person), `core/src/life.ts` (what a person wants Life Is to
   look after, which decides which sections show)
 
@@ -248,26 +365,52 @@ Many routes live in one big file, `server/src/everydayRoutes.ts`. It also hands 
 - Server: `server/src/auth.ts` (passwords and sessions), `securityRoutes.ts`, `secondStep.ts` (authenticator codes),
   `passkeys.ts`, `vault.ts` (locks saved keys), `keys.ts` (the key files kept apart from the database),
   `database.ts` (the encrypted database file)
-- Tests: `server/tests/security.test.ts`, `server/tests/app.test.ts`
-- Walk-throughs: `security`
+- Kinds of sign-in (Adult, Kid, Helper): `server/src/kinds.ts` is the one place that says what each may reach, and
+  `server/src/pages.ts` is the same for pages. Pieces: `components/KindsOfSignIn.jsx`, `HouseholdPeople.jsx`
+  (the adults, children and pets of a household). Core: `core/src/signins.ts`, `household.ts`. Routes:
+  `server/src/householdRoutes.ts` (`/api/household`). Tables: `household_members`, `helper_shares`, `kid_services`.
+- Tests: `server/tests/security.test.ts`, `server/tests/app.test.ts`, `server/tests/kinds.test.ts` (fails when an
+  address has no row in `kinds.ts`), `server/tests/proxy.test.ts`; `core/tests/household.test.ts`,
+  `householdWide.test.ts`
+- Walk-throughs: `security`, `household-people`, `household-wide`, `kinds-of-signin`, `kid-helper`
+
+### Clearing the screen
+
+- Pieces: `frontend/src/components/ScreenGuard.jsx`, `LeaveServer.jsx`; `frontend/src/screenGuard.js` (what a tab keeps
+  and tells other tabs). The Hide button is in the top bar, from `frontend/src/App.jsx`.
+- Server: `server/src/auth.ts` (a session ends when it has been idle longer than the person's chosen time; the
+  page says "I am here" while someone reads or types).
+- A running cooking timer (`components/CookTimers.jsx`) counts as use.
+- Settings: "Signing out by itself" and "Hide now". A notice asks "Still there?" a minute before. On the phone app that
+  keeps its data on the phone there is no sign-in, so Hide only covers the screen.
+- A kid's or helper's last day lasts through the end of that day in the time zone of the adult who made the sign-in.
+  `frontend/src/timeZone.js` sends the person's time zone with each request, only to their own Life Is.
+- Tests: `core/tests/screenGuard.test.ts`, `localDays.test.ts`, `localMonths.test.ts`; `server/tests/screenIdle.test.ts`
+- Walk-throughs: `privacy-screen`, `privacy-screen-phone`, `privacy-screen-fails`, `privacy-screen-leave`,
+  `privacy-screen-demo`
 
 ### Backups and export
 
-- Pieces: `frontend/src/components/YourFiles.jsx` (download everything, bring it back), `AutoBackup.jsx`
-- Routes: `server/src/exportRoutes.ts` (`/api/export`)
+- Pieces: `frontend/src/components/YourFiles.jsx` (Export everything, and bring a zip back in), `AutoBackup.jsx`,
+  `SecondCopy.jsx` (a second, locked copy sent off this computer each night; off until the person in charge turns it
+  on; never in the phone app)
+- Routes: `server/src/exportRoutes.ts` (`/api/export`), `server/src/backupCopyRoutes.ts` (`/api/backup-copy`: carries
+  the copy to a WebDAV folder or a second drive)
 - Core: `core/src/backup.ts` (one locked file, opened only by a passphrase), `core/src/exportAll.ts` (everything
-  as open files: spreadsheets, recipes, pictures)
+  as open files: spreadsheets, recipes, pictures), `core/src/backupCopy.ts` (the second copy; the newest three are kept)
+- Tables: `backup_copy`
 - Phone: `frontend/src/device/autoBackup.js`, `handOver.js`
-- Tests: `core/tests/backup.test.ts`, `exportAll.test.ts`
-- Walk-throughs: `backup` (on the phone app's pages), `export`
+- Tests: `core/tests/backup.test.ts`, `exportAll.test.ts`; `server/tests/backupCopy.test.ts`
+- Walk-throughs: `backup` (on the phone app's pages), `export`, `backup-copy`
 
 ### The first-run start
 
 - Pieces: `frontend/src/components/Start.jsx` (the short questions for a new household);
   `frontend/src/device/Welcome.jsx` (the phone app's first screen)
 - Routes: `server/src/startRoutes.ts` (`/api/start`)
-- Core: `core/src/start.ts`, `life.ts`, `starters.ts`
-- Tests: `core/tests/start.test.ts`, `life.test.ts`, `starters.test.ts`
+- Core: `core/src/start.ts`, `life.ts`, `catalog.ts` (the shared list of kinds)
+- Also: `components/LifeAreas.jsx` and `HobbyLines.jsx` show the choices of what Life Is looks after
+- Tests: `core/tests/start.test.ts`, `life.test.ts`, `hobbies.test.ts`
 - Walk-throughs: `start`, `easing-in`
 
 ### The assistant, the AI connector and voice
@@ -300,16 +443,38 @@ Many routes live in one big file, `server/src/everydayRoutes.ts`. It also hands 
 
 ### Free versus unlocked
 
-- Core: `core/src/access.ts` (what is free, and what the one-time unlock covers; the 14-day trial)
-- Piece: `frontend/src/components/AccessNote.jsx`
+- Core: `core/src/access.ts` (what is free, and what the one-time unlock covers; the 14-day trial, counted from the
+  first write in a covered part; after it, nothing is hidden, it just cannot be changed). Applies only when Life
+  Is keeps its data on the device.
+- Phone: `frontend/src/device/unlock.js` (the one-time unlock bought through Google Play Billing, answered by
+  `LifeIsBilling.java`; a refund shows up the next time Google Play is asked), `pcCode.js` (the code that unlocks
+  the Windows version, with no account and no server)
+- Pieces: `frontend/src/components/AccessNote.jsx`, `UnlockButtons.jsx`; Settings group "Unlocking Life Is"
 - Tests: `core/tests/access.test.ts`
-- Walk-throughs: `trial`
+- Walk-throughs: `trial`, `unlock`
+- Store words: `docs/store-listing.md`
+
+### The look
+
+- The top bar and the wide flat stripe under it: `frontend/src/App.jsx` and `BarStripe` in
+  `frontend/src/components/Art.jsx` (the colors are `life-stripe` in `frontend/tailwind.config.js`). The sign-in
+  card has its own stripe in the same file.
+- Pictures are only the owner's own files, listed in `frontend/src/art.js`. A slot with no file shows nothing.
+- Printing: `frontend/src/print` (`PrintFrame.jsx`, `printStyle.js`, the sheets). The trial line stays off paper.
+- Tests: `core/tests/zine.test.ts`, `printParts.test.ts`. Walk-throughs: `printouts`, `filled-prints`,
+  `accessibility`, `touch-targets`, `screen-sizes`, `voice-samples` (phone pictures of pages for the voice rules)
 
 ### The demo copy
 
-- Server: `server/src/demo.ts` (turned on with `DEMO_MODE=1`, see `docker-compose.demo.yml`)
+- Server: `server/src/demo.ts` (turned on with `DEMO_MODE=1`, see `docker-compose.demo.yml`; it fills the made-up
+  household from `demoFill.ts`, `demoYear*.ts`). `server/src/bigHousehold.ts` (with `DEMO_BIG=1`) is a much
+  bigger made-up household for checking that pages stay fast.
+- The public demo no longer runs on a server. It runs in each visitor's browser, as plain files: the phone app's
+  build, started already filled (`frontend/src/device/demo.jsx`, `frontend/src/browserDemo.js`,
+  `frontend/vite.demo.config.js`, note at the top from `components/BrowserDemoNote.jsx`), built by
+  `scripts/build-browser-demo.mjs` and published with the website at `/demo/`.
 - Tests: `server/tests/demo.test.ts`
-- Walk-throughs: `demo`
+- Walk-throughs: `demo`, `browser-demo`, `big-household`
 
 ## The phone app
 
@@ -320,14 +485,20 @@ The phone app runs the same pages as the website. `frontend/src/device` is what 
 | `main.jsx` | Where the app starts. Decides whether requests are answered on the phone or sent to a Life Is you host. |
 | `Welcome.jsx` | The first screen: Start, "I have a backup", or the address of a Life Is you host. |
 | `answer.js` | Answers the pages' `/api/...` requests inside the app, using the server's own routes files. |
+| `adapter.js` | Hands every request the pages make to `answer` in place of going out. |
+| `phoneAnswer.js` | Turns what the phone hands back from an outside address (already-read JSON, or an error) into what Life Is expects. |
 | `nativeDatabase.js` | The database on the phone (encrypted). The key is made on the phone and kept in its keystore. |
 | `database.js` | A stand-in database for trying the phone app in a browser. Not the real one on the phone. |
 | `kept.js` | The few settings the app must remember: where Life Is is kept, and the pass for a hosted one. |
 | `remote.js` | The mode where the phone is only a window onto a Life Is you host yourself. |
-| `outside.js` | How the phone asks an outside address for something (weather, a recipe web page), only when a page asks. |
+| `outside.js` | How the phone asks an outside address for something (a recipe web page, a barcode), only when a page asks. Never the weather: `answer.js` holds it back and refuses open-meteo.com. |
 | `autoBackup.js` | The weekly backup, made when the app is opened, put in the phone's Documents. |
 | `handOver.js` | Gives a file the app made (a backup) to the phone's share sheet. |
 | `phoneReminders.js` | Works out the next seven mornings' reminders and hands them to the phone. |
+| `phoneWords.js` | The words of those reminders, in one place. A reminder says only how many things are due unless the person chose to say what each is. |
+| `phonePrint.js` | Print on the phone: opens the phone's own print screen (a printer or Save as PDF) through `LifeIsPrint.java`. |
+| `unlock.js`, `pcCode.js` | The one-time unlock through Google Play, and the code for the Windows version (see "Free versus unlocked"). |
+| `demo.jsx` | Starts the phone app's build already filled, for the demo that runs in a visitor's browser. |
 | `phoneContacts.js` | Choosing one person from the phone's contacts, for a "who to call" entry. |
 | `phoneModel.js` | The phone's built-in AI, for the assistant. |
 
@@ -335,10 +506,15 @@ Other files for the phone app:
 
 - `frontend/vite.device.config.js` and `frontend/device.html`: how the phone app's pages are built (into
   `frontend/dist-device`). The website's pages come from `frontend/vite.config.js` into `frontend/dist`.
+- `frontend/src/storeHold.js`: the list of parts the Android app leaves out for now, because Google Play does not let
+  a personal account publish medicine management: Medicines, Caring for, Checkups, Check-in and Measures
+  (`HELD_ON_ANDROID`). Their chips, pages, links and morning reminder lines are held back on Android only; nothing
+  is deleted, and a browser or a hosted Life Is shows them as before. Empty the list to bring them back. Workouts stay.
 - `frontend/capacitor.config.json`: Capacitor, the tool that wraps the pages as an Android app.
 - Android settings, in `frontend/android/app/src/main`:
   - `AndroidManifest.xml`: what the app may do (camera, internet, notifications) and the links it opens.
-  - `java/living/lifeis/app/MainActivity.java`: the one Android code file. It only starts Capacitor.
+  - `java/living/lifeis/app/MainActivity.java`: starts Capacitor. `LifeIsBilling.java` talks to Google Play for the
+    unlock (Play Billing 8.3.0), and `LifeIsPrint.java` opens the phone's print screen.
   - `res/xml/shortcuts.xml`: what long-pressing the app icon offers.
   - `res/xml/carried_backup.xml` and `carried_backup_older.xml`: what the phone's own backup may take (one
     folder, and nothing else).
@@ -352,7 +528,7 @@ Other files for the phone app:
   (`KEY_DIR`). See `server/src/database.ts` and `server/src/keys.ts`.
 - On the phone: the file made by `frontend/src/device/nativeDatabase.js`.
 - The shape of the database is `core/src/migrations.ts`. It is a numbered list of changes, called migrations
-  (61 as of this map). Each runs once, in order, and the database remembers the last one it ran.
+  (the last is number 98 as of this map). Each runs once, in order, and the database remembers the last one it ran.
 - The rules:
   - A new change is always a new migration at the end of the list. Never edit an old one.
   - One new migration at a time.
@@ -360,6 +536,7 @@ Other files for the phone app:
   - A new table must also be added at the front of the drop list in the upgrade test, in `server/tests/app.test.ts`.
 - If a database is newer than the program knows, the program refuses to start. It says to update Life Is or
   restore the copy made before the upgrade.
+- Date columns hold the person's own day. A bill or goal keeps the day it was made (`made_on`), and a download carries it.
 - `core/src/db.ts` is the one door to the database. `core/src/serialDb.ts` makes one connection take turns.
 
 ## The safety nets
@@ -371,10 +548,14 @@ These are run by a helper, from the project folder. The first four are tests.
 | `cd core && npx tsc --noEmit -p . && npx vitest run` | A spell-check for the logic code (`tsc`), then the logic tests. Catches wrong answers in recipes, groceries, money, dates and so on. |
 | `cd server && npx tsc --noEmit -p . && npx vitest run` | The same for the server: sign-in, the addresses, backups on the server. A "fetch failed" under load means rerun that one file alone. |
 | `cd frontend && npx vite build` | Builds the pages. Catches a broken page or a page that reaches into `core/` (which works here and fails in Docker). |
-| `node docs/build-site.mjs && node e2e/site.mjs` | Builds the website and checks it. Every line should say PASS. |
+| `node docs/build-site.mjs && node e2e/site.mjs` | Builds the website (`docs/site-src` and the guides in `docs/guide`, into `docs/site`) and checks it. Every line should say PASS. |
 | `node e2e/run.mjs <names>` | The browser walk-throughs. Each starts a fresh empty Life Is on a spare port and clicks through it. No names runs all. `--slow` adds every screen size. `--build` builds the pages first. Never touches your real Life Is. |
 
 A walk-through that fails once but passes when run alone is a flake (a one-time glitch). Anything else is real.
+
+Two logic tests guard the words: `core/tests/wordLength.test.ts` flags an explanation over 20 words on the pages it
+covers (the rest sits behind "How this works"), and `sameWords.test.ts` checks a page's copy of a word list against
+core's.
 
 Deploying is `bash scripts/deploy.sh`. Only when the owner says "deploy". In order, it:
 
@@ -382,14 +563,18 @@ Deploying is `bash scripts/deploy.sh`. Only when the owner says "deploy". In ord
 2. Backs up the data (`private/backups/before-<branch>-<time>.tgz`) and checks the copy's size.
 3. Starts the new version and waits for it to answer `/api/health`.
 4. If it does not come up healthy, puts the previous version back.
-5. After a good start, merges to `main`, pushes, and updates the demo and the website.
+5. After a good start, merges to `main` and pushes. GitHub then publishes the website and the browser demo from that
+   push, and the script checks that both answer.
 
 `bash scripts/deploy.sh --check` runs every test above first and stops if any fails. After a good deploy only the 5
 newest `before-*.tgz` backups are kept. `scripts/deploy-test.sh` tries the deploy script on a pretend copy. It
 changes nothing real.
 
+`node scripts/wiki.mjs <folder>` rewrites the GitHub wiki pages from `docs/guide`. `scripts/build-browser-demo.mjs`
+builds the browser demo.
+
 Other files at the top: `Dockerfile` and `docker-compose.yml` (how Life Is runs in Docker),
-`docker-compose.demo.yml` (the demo), `CHANGELOG.md`, and the guides in `docs/guide` (the website's words).
+`docker-compose.demo.yml` (the old server demo), `CHANGELOG.md`, and the guides in `docs/guide` (the website's words).
 
 ## If X breaks, look here
 
@@ -407,6 +592,11 @@ Other files at the top: `Dockerfile` and `docker-compose.yml` (how Life Is runs 
 | "Download everything" is missing something | `core/src/exportAll.ts`, `server/src/exportRoutes.ts` |
 | Cannot sign in, or the second step fails | `server/src/auth.ts`, `server/src/secondStep.ts`, `server/src/passkeys.ts`, `frontend/src/pages/Login.jsx` |
 | The server says the database cannot be opened | `server/src/database.ts`, `server/src/keys.ts` (is the keys volume attached?) |
+| A medicine, checkup or care page is missing on the Android app | `frontend/src/storeHold.js` (it is held back on purpose) |
+| The screen clears too soon, or Hide will not show the sign-in | `frontend/src/components/ScreenGuard.jsx`, `frontend/src/screenGuard.js`, `server/src/auth.ts` |
+| A kid or helper sees too much, or too little | `server/src/kinds.ts`, `server/src/pages.ts`, `core/src/signins.ts` |
+| The unlock or the 14-day trial is wrong | `core/src/access.ts`, `frontend/src/device/unlock.js`, `frontend/src/components/UnlockButtons.jsx` |
+| The second backup copy fails | `core/src/backupCopy.ts`, `server/src/backupCopyRoutes.ts` (the card in Settings shows the last error) |
 | Money, budget or a bank file import is wrong | `core/src/money.ts`, `core/src/budget.ts`, `core/src/bankStatement.ts`, `frontend/src/pages/Money.jsx` |
 | The calendar is missing something, or the phone calendar link is empty | `core/src/calendar.ts`, `core/src/feed.ts`, `server/src/enjoyingRoutes.ts` |
 | A shared house manual link does not work | `core/src/manual.ts`, `server/src/app.ts`, `frontend/src/pages/Manual.jsx` |

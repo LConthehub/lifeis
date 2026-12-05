@@ -63,7 +63,8 @@ const GROUPS = [
     hint: 'Life Is keeps what you write on this computer and works without any of these. Each one is off until you turn it on, says exactly what it sends, and can be turned off again. This list, with More at the bottom, is all of them. The one other time Life Is reaches out is when you paste a recipe\'s web address: it fetches that one page.',
     sections: [
       { id: 'what-sends', title: 'What this app sends', words: 'sends privacy outside connections network internet check what leaves list every sentence switch', render: () => <Titled title="What this app sends" hint="Every outside connection, on or off, with its sentence and a link to its switch, and how to check for yourself."><Link to="/what-this-app-sends" className="inline-flex min-h-[44px] items-center text-sm text-life-600 underline dark:text-life-200" data-what-sends-link>Open the list →</Link></Titled> },
-      { id: 'weather', title: 'Weather', words: 'forecast open-meteo town place', render: () => <Plain><WeatherService /></Plain> },
+      // Open-Meteo's free service is for non-commercial use, so weather is offered only on a Life Is the person hosts (like TMDB below).
+      { id: 'weather', title: 'Weather', words: 'forecast open-meteo town place', when: server, render: () => <Plain><WeatherService /></Plain> },
       { id: 'mail', title: 'Email', words: 'imap smtp inbox mail gmail icloud', render: () => <Plain><MailService /></Plain> },
       { id: 'lookups', title: 'Barcode and title lookups', words: 'isbn book grocery film music game album dvd blu-ray vinyl scan open library food facts musicbrainz upcitemdb tmdb movie database show poster director key', render: () => <Plain><BookLookupService /></Plain> },
       { id: 'photos', title: 'Photos from Immich', words: 'immich pictures plans memories', render: () => <Plain><PhotoLibraryService /></Plain> },
@@ -261,7 +262,7 @@ export default function Settings({ user, onLogout, onLifeChanged }) {
         </nav>
 
         <div className="min-w-0 max-w-2xl space-y-4" data-settings-group={shown.id}>
-          <Link to="/settings" className="inline-flex items-center gap-1 text-sm text-life-600 hover:underline dark:text-life-200 md:hidden">‹ All settings</Link>
+          <Link to="/settings" className="inline-flex min-h-11 items-center gap-1 text-sm text-life-600 hover:underline dark:text-life-200 md:hidden">‹ All settings</Link>
           <h2 className="flex items-center gap-2 text-lg font-semibold text-life-800 dark:text-life-50"><Icon of={shown.icon} size={20} /><span data-title-part>{shown.label}</span></h2>
           {shown.hint && <p className="text-sm text-gray-600 dark:text-life-100">{shown.hint}</p>}
           {shown.sections.filter((s) => !s.more).length >= JUMP_AT && (
@@ -337,7 +338,7 @@ function RecipesOut() {
 function TagsSetting() {
   return (
     <Titled icon="tag" title="Tags" hint="One list of tags for your household, put on things, recipes, projects, plans, spending, titles, pets, upkeep and dates. Rename them, put one inside another, merge two, or delete one.">
-      <Link to="/tags" className="text-sm text-life-600 hover:underline dark:text-life-200">See and change your tags →</Link>
+      <Link to="/tags" className="inline-flex min-h-11 items-center text-sm text-life-600 hover:underline dark:text-life-200">See and change your tags →</Link>
     </Titled>
   );
 }
@@ -345,7 +346,7 @@ function TagsSetting() {
 function MailSetting() {
   return (
     <Titled icon="email" title="Mail" hint="The mail Life Is has read for you, and your inbox when an email account is connected under Connections.">
-      <Link to="/mail" className="text-sm text-life-600 hover:underline dark:text-life-200">Open Mail →</Link>
+      <Link to="/mail" className="inline-flex min-h-11 items-center text-sm text-life-600 hover:underline dark:text-life-200">Open Mail →</Link>
     </Titled>
   );
 }
@@ -353,7 +354,7 @@ function MailSetting() {
 function MediaServers() {
   return (
     <Titled icon="show" title="Your Jellyfin or Emby" hint="Brings the films, shows, music and books on a media server you name into your collection. Life Is only reads from that server, using the key you give it, and talks to nowhere else.">
-      <Link to="/media/connections" className="text-sm text-life-600 hover:underline dark:text-life-200">Your book and media servers, under Entertaining →</Link>
+      <Link to="/media/connections" className="inline-flex min-h-11 items-center text-sm text-life-600 hover:underline dark:text-life-200">Your book and media servers, under Entertaining →</Link>
     </Titled>
   );
 }
@@ -636,7 +637,7 @@ function CalendarLink() {
         <legend className="mb-1 text-sm font-medium text-gray-800 dark:text-life-50">What it shows</legend>
         <div className="grid gap-1 sm:grid-cols-2">
           {link.choices.map((choice) => (
-            <label key={choice.key} className="flex items-center gap-2 text-sm text-gray-700 dark:text-life-100">
+            <label key={choice.key} className="min-h-11 flex items-center gap-2 text-sm text-gray-700 dark:text-life-100">
               <input type="checkbox" checked={kinds.includes(choice.key)} onChange={(e) => tick(choice.key, e.target.checked)} />
               {choice.label}
             </label>
@@ -844,7 +845,7 @@ function MailService() {
                 <Field label="Your name, as replies should show it"><input value={form.name} onChange={set('name')} className={inputClass} /></Field>
               </div>
               {provider && <p className="rounded-lg bg-honey-100 px-3 py-2 text-sm text-honey-700">{provider.hint}</p>}
-              <button type="button" onClick={() => setDetails(!details)} className="text-sm text-life-600 hover:underline dark:text-life-200">{details ? 'Hide' : 'Show'} the server details{form.imap_host ? ` (${form.imap_host})` : ''}</button>
+              <button type="button" onClick={() => setDetails(!details)} className="inline-flex min-h-11 items-center text-sm text-life-600 hover:underline dark:text-life-200">{details ? 'Hide' : 'Show'} the server details{form.imap_host ? ` (${form.imap_host})` : ''}</button>
               {details && (
                 <div className="grid gap-3 sm:grid-cols-4">
                   <div className="sm:col-span-3"><Field label="Incoming server (IMAP)"><input required value={form.imap_host} onChange={set('imap_host')} placeholder="imap.example.com" className={inputClass} /></Field></div>
@@ -852,7 +853,7 @@ function MailService() {
                   <div className="sm:col-span-3"><Field label="Outgoing server (SMTP)"><input required value={form.smtp_host} onChange={set('smtp_host')} placeholder="smtp.example.com" className={inputClass} /></Field></div>
                   <Field label="Port"><input required type="number" min="1" max="65535" value={form.smtp_port} onChange={set('smtp_port')} className={inputClass} /></Field>
                   <div className="sm:col-span-4"><Field label="Username, if it isn't the address"><input autoComplete="off" value={form.username} onChange={set('username')} className={inputClass} /></Field></div>
-                  <label className="flex cursor-pointer items-start gap-2 text-sm text-gray-800 dark:text-life-50 sm:col-span-4">
+                  <label className="min-h-11 flex cursor-pointer items-start gap-2 text-sm text-gray-800 dark:text-life-50 sm:col-span-4">
                     <input type="checkbox" checked={form.local} onChange={set('local')} className="mt-0.5 accent-life-600" />
                     <span>On my own computer or network <span className="block text-xs text-gray-500 dark:text-life-300">Only for a mail server at home (or Proton Bridge). Everywhere else the line is always encrypted and the server's identity checked.</span></span>
                   </label>

@@ -3,7 +3,8 @@ import { Link, Navigate, useNavigate, useParams } from 'react-router-dom';
 import Icon from '../components/Icon';
 import axios from 'axios';
 import Scanner from '../components/Scanner';
-import { HowThisWorks, buttonClass, quietButtonClass, cardClass, errorMessage } from '../components/ui';
+import { HowThisWorks, buttonClass, quietButtonClass, cardClass, inputClass, errorMessage } from '../components/ui';
+import { countWords, placeCounts, withInside } from '../placeCounts';
 import { serverOrigin } from '../where';
 import { PrintInk, PrintStyleChoice } from '../print/PrintFrame';
 import { searchNow } from '../browserDemo.js';
@@ -12,74 +13,155 @@ import { searchNow } from '../browserDemo.js';
 export const stickerCode = (read) => (/(?:^|\/p\/)([2-9A-HJ-NP-Za-hj-np-z]{10})\/?$/.exec(String(read).trim()) || [])[1]?.toUpperCase() || null;
 const stickerAddress = (code) => `${serverOrigin()}/p/${code}`;
 
-/** One place: the places inside it, and everything kept there, from your things and your collection. */
+const LONG = 10;
+const above = (path) => path.split(' › ').slice(0, -1).join(' › ');
+
+/** Tabs in the shape of chips; each says how many are in it. */
+function Chips({ tabs, tab, onTab }) {
+  return (
+    <div className="flex gap-2 overflow-x-auto pb-1" role="tablist" aria-label="What is here">
+      {tabs.map(([key, label, n]) => (
+        <button key={key} type="button" role="tab" aria-selected={tab === key} onClick={() => onTab(key)}
+          className={`min-h-[44px] shrink-0 whitespace-nowrap rounded-full px-4 text-sm ${tab === key ? 'bg-life-700 text-white dark:bg-life-500' : 'bg-life-50 text-life-800 dark:bg-life-700 dark:text-life-50'}`}>{label} {n}</button>
+      ))}
+    </div>
+  );
+}
+
+/** A list that shows its first ten and then "Show all N". */
+export function Long({ items, children }) {
+  const [all, setAll] = useState(false);
+  return (
+    <>
+      {items.slice(0, all ? items.length : LONG).map(children)}
+      {items.length > LONG && !all && <li><button type="button" onClick={() => setAll(true)} className="min-h-[44px] text-sm font-semibold text-life-700 dark:text-life-100">Show all {items.length}</button></li>}
+    </>
+  );
+}
+
+/** One place: where it is (each room a link), what is inside it, and everything kept there, found with one box. */
 export function PlacePage() {
   const id = Number(useParams().id);
   const [places, setPlaces] = useState(null);
   const [things, setThings] = useState([]);
   const [titles, setTitles] = useState([]);
-  useEffect(() => {
+  const [food, setFood] = useState([]);
+  const [find, setFind] = useState('');
+  const [tab, setTab] = useState('spots');
+  const [making, setMaking] = useState(null);   // null, or the words of a spot being made inside this one
+  const [problem, setProblem] = useState('');
+  const load = useCallback(() => {
+    axios.get('/api/kitchen/pantry', { params: { look: 1 } }).then(({ data }) => setFood(data.items)).catch(() => setFood([]));
     axios.get('/api/things/places').then(({ data }) => setPlaces(data)).catch(() => setPlaces([]));
     axios.get('/api/things/items', { params: { place_id: id } }).then(({ data }) => setThings(data)).catch(() => setThings([]));
     axios.get('/api/media', { params: { place_id: id } }).then(({ data }) => setTitles(data)).catch(() => setTitles([]));
   }, [id]);
+  useEffect(() => { setFind(''); setTab('spots'); setMaking(null); load(); }, [load]);
   if (!places) return null;
   const place = places.find((p) => p.id === id);
   if (!place) return <p className="text-sm text-gray-500 dark:text-life-300">That place isn't here anymore. It may have been deleted. <Link to="/things/places" className="underline">All places</Link></p>;
-  const inside = places.filter((p) => p.parent_id === id);
-  const above = places.find((p) => p.id === place.parent_id);
+  const word = find.trim().toLowerCase();
+  const has = (...texts) => !word || texts.some((t) => (t || '').toLowerCase().includes(word));
+  const counts = placeCounts(places, food);
+  const under = withInside(places, id);
+  const inside = places.filter((p) => p.parent_id === id && has(p.name, p.path)).sort((x, y) => x.name.localeCompare(y.name));
+  const kept = food.filter((f) => f.place_id !== null && under.has(f.place_id) && has(f.name, f.place));
+  const things2 = things.filter((t) => has(t.name, t.kind));
+  const shownTitles = titles.filter((m) => has(m.title));
+  const crumbs = [];
+  for (let at = place, n = 0; at && n < 12; n += 1, at = at.parent_id === null ? null : places.find((p) => p.id === at.parent_id)) crumbs.unshift(at);
   // Something kept in a place inside this one says which.
   const deeper = (path) => (path && path !== place.path ? path.slice(place.path.length + 3) : null);
+  const tabs = [['spots', 'Spots inside', inside.length], ['things', 'Things', things2.length], ['food', 'Food', kept.length], ['collection', 'Collection', shownTitles.length]].filter(([, , n]) => n > 0);
+  const here = tabs.some(([key]) => key === tab) ? tab : tabs[0]?.[0];
+  const make = async (e) => {
+    e.preventDefault();
+    setProblem('');
+    try { await axios.post('/api/things/places', { name: making.trim(), parent_id: id }); setMaking(null); load(); setTab('spots'); } catch (err) { setProblem(errorMessage(err, "Couldn't make that spot. Try again.")); }
+  };
+  const quiet = 'text-sm text-gray-500 dark:text-life-300';
   return (
     <div className="space-y-4">
-      <Link to={above ? `/things/places/${above.id}` : '/things/places'} className="text-sm text-life-600 hover:underline dark:text-life-200">← {above ? above.name : 'Places'}</Link>
-      <div className="flex flex-wrap items-center gap-2">
-        <div className="mr-auto">
-          <h1 className="text-xl font-semibold text-life-800 dark:text-life-50"><Icon of="place" /> {place.name}</h1>
-          {above && <p className="text-xs text-gray-500 dark:text-life-300">{place.path}</p>}
-          {place.note && <p className="text-sm text-gray-600 dark:text-life-100">{place.note}</p>}
+      <section className="space-y-3">
+        <nav aria-label="Where this is" className="text-sm text-life-700 dark:text-life-100">
+          <Link to="/things/places" className="underline">All places</Link>
+          {crumbs.map((c, n) => (
+            <span key={c.id}> › {n === crumbs.length - 1 ? <span aria-current="page">{c.name}</span> : <Link to={`/things/places/${c.id}`} className="underline">{c.name}</Link>}</span>
+          ))}
+        </nav>
+        <div className="flex flex-wrap items-center gap-2">
+          <div className="mr-auto">
+            <h1 className="text-xl font-semibold text-life-800 dark:text-life-50"><Icon of="place" /> {place.name}</h1>
+            {place.note && <p className="text-sm text-gray-600 dark:text-life-100">{place.note}</p>}
+          </div>
+          <Link to={`/things/places/${id}/fill`} className={`${buttonClass} min-h-[44px] leading-[28px]`}><Icon of="scan" /> Fill this place</Link>
+          <Link to={`/things/places/${id}/walk`} className={`${quietButtonClass} min-h-[44px] leading-[28px]`}>Walk through this room</Link>
+          <Link to={`/things/places/stickers?only=${id}`} className={`${quietButtonClass} min-h-[44px] leading-[28px]`}>Print its sticker</Link>
+          {things.length > 0 && <Link to={`/things/stickers?place=${id}`} className={`${quietButtonClass} min-h-[44px] leading-[28px]`}>Stickers for what's here</Link>}
         </div>
-        <Link to={`/things/places/${id}/fill`} className={buttonClass}><Icon of="scan" /> Fill this place</Link>
-        <Link to={`/things/places/${id}/walk`} className={quietButtonClass}>Walk through this room</Link>
-        <Link to={`/things/places/stickers?only=${id}`} className={quietButtonClass}>Print its sticker</Link>
-        {things.length > 0 && <Link to={`/things/stickers?place=${id}`} className={quietButtonClass}>Stickers for what's here</Link>}
-      </div>
-      {inside.length > 0 && (
-        <section className={cardClass}>
-          <h2 className="mb-2 font-semibold text-life-800 dark:text-life-50">Inside it</h2>
-          <ul className="flex flex-wrap gap-2">
-            {inside.map((p) => <li key={p.id}><Link to={`/things/places/${p.id}`} className="rounded-full bg-life-50 px-3 py-1 text-sm text-life-700 hover:bg-life-100 dark:bg-life-700 dark:text-life-100">{p.name}</Link></li>)}
-          </ul>
-        </section>
-      )}
-      <section className={cardClass}>
-        <h2 className="mb-2 font-semibold text-life-800 dark:text-life-50">Things kept here <span className="text-sm font-normal text-gray-500 dark:text-life-300">{things.length || ''}</span></h2>
-        {things.length === 0 ? <p className="text-sm text-gray-500 dark:text-life-300">None of your things are here.</p> : (
-          <ul className="divide-y divide-life-50 dark:divide-life-700">
-            {things.map((t) => (
-              <li key={t.id} className="flex items-baseline gap-2 py-1.5 text-sm">
-                <span aria-hidden="true">{t.icon}</span>
-                <span className="flex-1 text-gray-800 dark:text-life-50"><Link to={`/things/${t.id}`} className="hover:underline">{t.name}</Link> <span className="text-xs text-gray-500 dark:text-life-300">{[t.kind, deeper(t.place)].filter(Boolean).join(' · ')}</span></span>
-                <span className="text-gray-500 dark:text-life-300">{t.amount}</span>
-              </li>
-            ))}
-          </ul>
-        )}
-      </section>
-      <section className={cardClass}>
-        <h2 className="mb-2 font-semibold text-life-800 dark:text-life-50">From the collection <span className="text-sm font-normal text-gray-500 dark:text-life-300">{titles.length || ''}</span></h2>
-        {titles.length === 0 ? <p className="text-sm text-gray-500 dark:text-life-300">No films, music, books or games are kept here.</p> : (
-          <ul className="divide-y divide-life-50 dark:divide-life-700">
-            {titles.map((m) => (
-              <li key={m.id}>
-                <Link to={`/media/${m.id}`} className="flex items-baseline gap-2 py-1.5 text-sm hover:underline">
-                  <Icon of={m.type} />
-                  <span className="flex-1 text-gray-800 dark:text-life-50">{m.title}{m.year ? <span className="text-gray-500 dark:text-life-300"> ({m.year})</span> : null}</span>
-                  <span className="text-xs text-gray-500 dark:text-life-300">{m.formats.join(', ')}</span>
-                </Link>
-              </li>
-            ))}
-          </ul>
+        <input value={find} onChange={(e) => setFind(e.target.value)} aria-label={`Find in the ${place.name.toLowerCase()}`} placeholder={`Find in the ${place.name.toLowerCase()}`} className={`${inputClass} min-h-[44px]`} />
+        {tabs.length > 0 ? <Chips tabs={tabs} tab={here} onTab={setTab} /> : <p className={quiet}>{word ? 'Nothing here matches that.' : 'Nothing is kept here yet.'}</p>}
+        <div role="tabpanel">
+          {here === 'spots' && (
+            <ul className="divide-y divide-life-100 dark:divide-life-700">
+              <Long items={inside}>{(p) => (
+                <li key={p.id}>
+                  <Link to={`/things/places/${p.id}`} className="flex min-h-[52px] items-center gap-2 py-1 text-life-800 dark:text-life-50">
+                    <span className="flex-1">{p.name}{word && above(p.path) ? <span className="block text-xs text-gray-500 dark:text-life-300">{above(p.path)}</span> : null}</span>
+                    <span className={quiet}>{countWords(counts.get(p.id))}</span>
+                    <span aria-hidden="true" className={quiet}>›</span>
+                  </Link>
+                </li>
+              )}</Long>
+            </ul>
+          )}
+          {here === 'things' && (
+            <ul className="divide-y divide-life-50 dark:divide-life-700">
+              <Long items={things2}>{(t) => (
+                <li key={t.id} className="flex min-h-[44px] items-baseline gap-2 py-2 text-sm">
+                  <span aria-hidden="true">{t.icon}</span>
+                  <span className="flex-1 text-gray-800 dark:text-life-50"><Link to={`/things/${t.id}`} className="hover:underline">{t.name}</Link> <span className="text-xs text-gray-500 dark:text-life-300">{[t.kind, deeper(t.place)].filter(Boolean).join(' · ')}</span></span>
+                  <span className="text-gray-500 dark:text-life-300">{t.amount}</span>
+                </li>
+              )}</Long>
+            </ul>
+          )}
+          {here === 'food' && (
+            <ul className="divide-y divide-life-50 dark:divide-life-700">
+              <Long items={kept}>{(f) => (
+                <li key={f.id} className="flex min-h-[44px] items-baseline gap-2 py-2 text-sm">
+                  <span className="flex-1 text-gray-800 dark:text-life-50"><Link to="/pantry" className="hover:underline">{f.name}</Link> <span className="text-xs text-gray-500 dark:text-life-300">{deeper(f.place)}</span></span>
+                  <span className="text-gray-500 dark:text-life-300">{f.amount}</span>
+                </li>
+              )}</Long>
+            </ul>
+          )}
+          {here === 'collection' && (
+            <ul className="divide-y divide-life-50 dark:divide-life-700">
+              <Long items={shownTitles}>{(m) => (
+                <li key={m.id}>
+                  <Link to={`/media/${m.id}`} className="flex min-h-[44px] items-baseline gap-2 py-2 text-sm hover:underline">
+                    <Icon of={m.type} />
+                    <span className="flex-1 text-gray-800 dark:text-life-50">{m.title}{m.year ? <span className="text-gray-500 dark:text-life-300"> ({m.year})</span> : null}</span>
+                    <span className="text-xs text-gray-500 dark:text-life-300">{m.formats.join(', ')}</span>
+                  </Link>
+                </li>
+              )}</Long>
+            </ul>
+          )}
+        </div>
+        {making === null ? (
+          <button type="button" onClick={() => setMaking('')} className="min-h-[44px] text-sm font-semibold text-life-700 dark:text-life-100">+ Add a spot inside</button>
+        ) : (
+          <form onSubmit={make} className="space-y-1">
+            <p className={quiet}>Inside {place.path}</p>
+            <div className="flex gap-1.5">
+              <input autoFocus value={making} onChange={(e) => setMaking(e.target.value)} aria-label="The new spot" placeholder="Bottom right" className={`${inputClass} min-h-[44px]`} />
+              <button type="submit" disabled={!making.trim()} className={`${quietButtonClass} min-h-[44px]`}>Add</button>
+              <button type="button" onClick={() => setMaking(null)} className={`${quietButtonClass} min-h-[44px]`}>Cancel</button>
+            </div>
+            {problem && <p className="text-xs text-red-600" role="alert">{problem}</p>}
+          </form>
         )}
       </section>
     </div>
@@ -151,10 +233,10 @@ export function StickersPage() {
   return (
     <div className="space-y-4">
       <div className="space-y-4 print:hidden">
-        <Link to="/things/places" className="text-sm text-life-600 hover:underline dark:text-life-200">← Places</Link>
+        <Link to="/things/places" className="inline-flex min-h-11 items-center text-sm text-life-600 hover:underline dark:text-life-200">← Places</Link>
         <div className="flex flex-wrap items-center gap-2">
           <h1 className="mr-auto text-xl font-semibold text-life-800 dark:text-life-50">Stickers for your places</h1>
-          <select aria-label="Sticker size" value={size} onChange={(e) => setSize(e.target.value)} className="rounded-lg border border-life-200 bg-card px-3 py-1.5 text-sm text-gray-800 dark:border-life-700 dark:bg-life-800 dark:text-life-50">
+          <select aria-label="Sticker size" value={size} onChange={(e) => setSize(e.target.value)} className="min-h-11 rounded-lg border border-life-200 bg-card px-3 py-1.5 text-sm text-gray-800 dark:border-life-700 dark:bg-life-800 dark:text-life-50">
             {Object.entries(SIZES).map(([key, [label]]) => <option key={key} value={key}>{label}</option>)}
           </select>
           <button type="button" disabled={printing.length === 0} onClick={() => window.print()} className={buttonClass}>Print {printing.length || ''}</button>
@@ -172,11 +254,11 @@ export function StickersPage() {
         {stickers.length === 0 ? <div className={`${cardClass} text-center text-sm text-gray-500 dark:text-life-200`}>No places yet. Add a room, a shelf or a bin first.</div> : (
           <div className={`${cardClass} space-y-1`}>
             <div className="mb-1 flex gap-3 text-xs">
-              <button type="button" onClick={() => setChosen(stickers.map((s) => s.id))} className="text-life-600 hover:underline dark:text-life-200">Check all</button>
-              <button type="button" onClick={() => setChosen([])} className="text-life-600 hover:underline dark:text-life-200">Uncheck all</button>
+              <button type="button" onClick={() => setChosen(stickers.map((s) => s.id))} className="inline-flex min-h-11 items-center text-life-600 hover:underline dark:text-life-200">Check all</button>
+              <button type="button" onClick={() => setChosen([])} className="inline-flex min-h-11 items-center text-life-600 hover:underline dark:text-life-200">Uncheck all</button>
             </div>
             {stickers.map((s) => (
-              <label key={s.id} className="flex cursor-pointer items-center gap-2 text-sm text-gray-800 dark:text-life-50">
+              <label key={s.id} className="min-h-11 flex cursor-pointer items-center gap-2 text-sm text-gray-800 dark:text-life-50">
                 <input type="checkbox" checked={chosen.includes(s.id)} onChange={() => toggle(s.id)} className="accent-life-600" /> {s.path}
               </label>
             ))}

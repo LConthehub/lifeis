@@ -44,7 +44,7 @@ function Part({ id, title, children }) {
 function connectionsFrom({ weather, mail, lookups, photos, bank, recalls, assistant, calendars, connector, backupCopy, paused }) {
   const rows = [];
   const add = (id, name, on, sends, to) => rows.push({ id, name, on, sends, to });
-  if (weather) add('weather', 'Weather', Boolean(weather.place), weather.service?.sends, '/settings/connections#weather');
+  if (weather && !onDevice()) add('weather', 'Weather', Boolean(weather.place), weather.service?.sends, '/settings/connections#weather');
   if (mail) add('mail', 'Email', mail.accounts.length > 0 && !paused?.mail, mail.service?.sends, '/settings/connections#mail');
   if (lookups) {
     add('lookups', 'Grocery lookups', Boolean(lookups.groceries), lookups.grocery_service?.sends, '/settings/connections#lookups');

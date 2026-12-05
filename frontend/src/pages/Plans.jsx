@@ -7,6 +7,7 @@ import Picture from '../components/Picture';
 import { PlanGoal } from '../components/Goals';
 import DatePlan from '../components/DatePlan';
 import { JobPicker, Traditions, WhenWhere, timesText } from '../components/PlanCards';
+import { timesInWords } from '../clock';
 import { Basics, Budget, Countdown, Decor, Ending, Gifts, GivenToYou, Heading, Hint, LastNote, NextYear, People, Remove, RuleFields, Shopping, ruleBody, ruleStart } from './Holidays';
 import { After, Ammo, Booking, BringList, CampChecks, Cost, Harvest, Licenses, Seasons, Tackle, TripBasics, TripEnding, TripNextYear } from './Trips';
 import { BulkBar, PickBox, SelectButton, TagFilter, TagPicker, saveTags, useSelecting } from '../components/tags';
@@ -534,7 +535,7 @@ function SavedPlanPage() {
                 <li key={`${e.kind}-${i}`}>
                   <Link to={e.link || '/calendar'} className="flex items-baseline gap-2 text-sm hover:underline">
                     <Icon of={ENTRY_ICONS[e.kind]} />
-                    <span className="flex-1 text-gray-800 dark:text-life-50">{e.title}{e.detail && <span className="ml-2 text-xs text-gray-500 dark:text-life-300">{e.detail}</span>}</span>
+                    <span className="flex-1 text-gray-800 dark:text-life-50">{e.title}{e.detail && <span className="ml-2 text-xs text-gray-500 dark:text-life-300">{timesInWords(e.detail)}</span>}</span>
                     {plan.end_day !== plan.start_day && <span className="text-xs text-gray-500 dark:text-life-300">{fromDateInput(e.day).toLocaleDateString(undefined, { weekday: 'short', day: 'numeric' })}</span>}
                   </Link>
                 </li>

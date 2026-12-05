@@ -313,6 +313,47 @@ it('nobody changes their own kind, or anyone else\'s', async () => {
     { username: 'owner', kind: 'adult' }, { username: 'hank', kind: 'adult' }, { username: 'charlie', kind: 'kid' }, { username: 'loretta', kind: 'helper' }]);
 });
 
+it('the MealBoard routes: an adult looks over and brings in, a kid can read names and suggestions but not change, a helper gets nothing', async () => {
+  const { owner, hank, helperId } = await household();
+  const charlie = await signedIn('charlie');
+  const loretta = await signedIn('loretta');
+  const chili = { name: 'Hank Chili', ingredients: [{ name: 'onion', quantity: '1', section: 'Produce' }], rating: '4.5', preparation: 'Simmer.' };
+  const rest = { mealplans: [{ dateStr: '2046-03-06T00:00:00', mealPlanItems: [{ name: 'Hank Chili', mealTypeName: 'Meal prep', sourceType: 'Recipe', isLeftover: true }, { name: 'Soup', mealTypeName: 'Dinner' }] }],
+    mealtypes: [{ name: 'Meal prep', hour: 14, minute: 0 }], aisles: ['Produce'], names: ['Oat milk'], menus: [] };
+  // Recipes come in through the recipe file route as before; the rest through the new ones.
+  expect((await owner.post('/api/kitchen/recipes', { title: 'Hank Chili', ingredients_text: '1 onion', rating: 4.5, nutrition: '410 calories' })).json).toMatchObject({ rating: 4.5, nutrition: '410 calories' });
+  void chili;
+  const looked = await owner.post('/api/kitchen/mealboard/read', rest);
+  expect([looked.status, looked.json.meals_added, looked.json.linked, looked.json.meal_names.added]).toEqual([200, 2, 1, 1]);
+  expect((await owner.get('/api/kitchen/meal-names')).json.map((n: { name: string }) => n.name)).toEqual(['Breakfast', 'Lunch', 'Dinner', 'Snack']); // looking keeps nothing
+  const brought = await owner.post('/api/kitchen/mealboard', rest);
+  expect([brought.status, brought.json]).toEqual([201, looked.json]);
+  expect((await hank.post('/api/kitchen/mealboard', rest)).json).toMatchObject({ meals_added: 0, meals_already: 2 }); // the kitchen is shared
+  expect((await owner.post('/api/kitchen/mealboard/read', { mealplans: 'no' })).json).toMatchObject({ meals: 0, days: 0 }); // nothing to read is nothing to do
+  expect((await owner.post('/api/kitchen/mealboard/read', { mealplans: Array.from({ length: 5001 }, () => ({ dateStr: '2046-03-04T00:00:00', mealPlanItems: [] })) })).status).toBe(400);
+  expect((await owner.get('/api/kitchen/suggestions?q=oat')).json).toEqual([{ name: 'Oat milk', kind: 'suggestion' }]);
+  expect((await owner.get('/api/kitchen/suggestions')).json).toEqual([]);
+  const names = (await owner.post('/api/kitchen/meal-names', { name: 'Brunch', eat_time: '10:30' })).json;
+  const brunch = names.find((n: { name: string }) => n.name === 'Brunch');
+  expect((await owner.put(`/api/kitchen/meal-names/${brunch.id}`, { eat_time: '11:00' })).json.find((n: { name: string }) => n.name === 'Brunch').eat_time).toBe('11:00');
+  const day = (await owner.get('/api/kitchen/plan?start=2046-03-06&days=1')).json;
+  const first = day[0];
+  expect((await owner.put(`/api/kitchen/plan/${first.id}`, { note: 'Pack it', meal_name_id: brunch.id })).json).toMatchObject({ note: 'Pack it', meal_name: 'Brunch' });
+  expect((await owner.post('/api/kitchen/plan', { day: '2046-03-07', title: 'Toast', any_time: true, leftover: true, note: 'Quick' })).json).toMatchObject({ any_time: true, leftover: true, note: 'Quick' });
+  expect((await owner.delete(`/api/kitchen/meal-names/${brunch.id}`)).json.map((n: { name: string }) => n.name)).not.toContain('Brunch');
+  // A kid reads names and suggestions, and changes nothing.
+  expect((await charlie.get('/api/kitchen/meal-names')).status).toBe(200);
+  expect((await charlie.get('/api/kitchen/suggestions?q=oat')).status).toBe(200);
+  for (const [method, address] of [['POST', '/api/kitchen/mealboard'], ['POST', '/api/kitchen/mealboard/read'], ['POST', '/api/kitchen/meal-names'], ['PUT', `/api/kitchen/plan/${first.id}`]] as const) {
+    expect(`${method} ${address} ${(await charlie.ask(method, address, rest)).status}`).toBe(`${method} ${address} 403`);
+  }
+  // A helper gets none of it, even with the kitchen shared by name.
+  await owner.put(`/api/household/signins/${helperId}`, { parts: ['kitchen/grocery'] });
+  for (const [method, address] of [['GET', '/api/kitchen/meal-names'], ['GET', '/api/kitchen/suggestions?q=oat'], ['POST', '/api/kitchen/mealboard/read'], ['POST', '/api/kitchen/mealboard']] as const) {
+    expect(`${method} ${address} ${(await loretta.ask(method, address, method === 'GET' ? undefined : rest)).status}`).toBe(`${method} ${address} 403`);
+  }
+});
+
 it('a helper sees only what was shared by name, reads and checks off, and cannot add, change or remove', async () => {
   const { owner, helperId } = await household();
   const loretta = await signedIn('loretta');

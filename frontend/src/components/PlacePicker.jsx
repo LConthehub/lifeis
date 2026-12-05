@@ -1,63 +1,195 @@
-import { useState } from 'react';
+import { useId, useMemo, useRef, useState } from 'react';
 import axios from 'axios';
 import { inputClass, quietButtonClass, errorMessage } from './ui';
 
-const NEW = 'new';
+const RECENT = 'lifeis.recent-spots';
+const SHOWN = 8;
+const above = (path) => path.split(' › ').slice(0, -1).join(' › ');
+
+const lately = () => { try { return JSON.parse(window.localStorage.getItem(RECENT) || '[]'); } catch { return []; } };
+const remember = (id) => {
+  try { window.localStorage.setItem(RECENT, JSON.stringify([id, ...lately().filter((x) => x !== id)].slice(0, 4))); } catch { /* storage may be off: the list just stays empty */ }
+};
+
+/** The typed letters in bold, wherever they fall in the words, whatever their case. */
+function Marked({ text, q }) {
+  const at = q ? text.toLowerCase().indexOf(q) : -1;
+  if (at < 0) return text;
+  return <>{text.slice(0, at)}<b className="font-bold">{text.slice(at, at + q.length)}</b>{text.slice(at + q.length)}</>;
+}
 
 /**
- * Where something is: one of the places already kept, or a new one made right here. A new place can be
- * several levels at once ("Bedroom › Bookshelf"): any level that already exists is used, and only the
- * missing ones are made, each inside the one before.
+ * Where something is: one spot out of every place kept, found by typing (its name or any part of its path), from the
+ * spots used lately, or by looking through them one room at a time. A spot that is not there yet is made right here: type
+ * it and choose "Add a new spot called", or choose a spot and "Add a spot inside" it, at any depth. A new place can still be
+ * typed as several levels at once ("Bedroom › Bookshelf"): any level that already exists is used, and only the missing
+ * ones are made, each inside the one before.
  */
 export default function PlacePicker({ value, places, onChange, onPlaces }) {
-  const [typing, setTyping] = useState(null);   // null, or the new place's words
+  const id = useId();
+  const [text, setText] = useState(null);       // null: not typing (the chosen spot shows); else what is typed
+  const [active, setActive] = useState(0);
+  const [browse, setBrowse] = useState(null);   // null, or { at: the room being looked through, or null for the top }
+  const [inside, setInside] = useState(null);   // null, or { parent, words }: a new spot being made inside one
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
+  const pointer = useRef(null);
+  const chosen = typeof value === 'number' ? places.find((p) => p.id === value) : null;
+  const q = (text ?? '').trim().toLowerCase();
 
-  const make = async () => {
-    const names = typing.split(/\s*(?:›|>|\/)\s*/).map((n) => n.trim()).filter(Boolean);
+  const choose = (spot) => {
+    if (typeof spot === 'number') remember(spot);
+    onChange(spot);
+    setText(null); setBrowse(null); setInside(null); setError('');
+  };
+
+  // Every level named is used if it is there and made if it is not, each inside the one before.
+  const make = async (words, parent) => {
+    const names = words.split(/\s*(?:›|>|\/)\s*/).map((n) => n.trim()).filter(Boolean);
     if (!names.length) return;
     setBusy(true); setError('');
     try {
       let list = places;
-      let parent = null;
+      let at = parent;
       for (const name of names) {
-        const same = (p) => p.parent_id === parent && p.name.toLowerCase() === name.toLowerCase();
+        const same = (p) => p.parent_id === at && p.name.toLowerCase() === name.toLowerCase();
         let found = list.find(same);
         if (!found) {
-          list = (await axios.post('/api/things/places', { name, parent_id: parent })).data;
+          list = (await axios.post('/api/things/places', { name, parent_id: at })).data;
           found = list.filter(same).sort((a, b) => b.id - a.id)[0];
         }
-        parent = found.id;
+        at = found.id;
       }
       onPlaces(list);
-      onChange(parent);
-      setTyping(null);
+      choose(at);
     } catch (err) { setError(errorMessage(err, "Couldn't make that place")); }
     setBusy(false);
   };
 
-  if (typing !== null) {
+  const rows = useMemo(() => {
+    if (text === null) return [];
+    if (!q) {
+      const used = lately().map((n) => places.find((p) => p.id === n)).filter(Boolean);
+      const start = used.length ? used : places.filter((p) => p.path === 'Kitchen › Fridge' || p.path === 'Kitchen › Freezer');
+      return start.map((p) => ({ spot: p }));
+    }
+    const byPath = (x, y) => x.path.localeCompare(y.path);
+    const starts = places.filter((p) => p.name.toLowerCase().startsWith(q)).sort(byPath);
+    const named = places.filter((p) => !p.name.toLowerCase().startsWith(q) && p.name.toLowerCase().includes(q)).sort(byPath);
+    const pathed = places.filter((p) => !p.name.toLowerCase().includes(q) && p.path.toLowerCase().includes(q)).sort(byPath);
+    const list = [...starts, ...named, ...pathed].slice(0, SHOWN).map((p) => ({ spot: p }));
+    return [...list, { add: text.trim() }];
+  }, [text, q, places]);
+
+  const pick = (row) => (row.add !== undefined ? make(row.add, null) : choose(row.spot.id));
+  const keys = (e) => {
+    if (e.key === 'ArrowDown') { e.preventDefault(); setActive((a) => Math.min(rows.length - 1, a + 1)); }
+    else if (e.key === 'ArrowUp') { e.preventDefault(); setActive((a) => Math.max(0, a - 1)); }
+    else if (e.key === 'Enter') { e.preventDefault(); if (rows[active]) pick(rows[active]); }
+    else if (e.key === 'Escape' && text !== null) { e.stopPropagation(); setText(null); }
+  };
+
+  // A new spot inside the chosen one.
+  if (inside !== null) {
+    const parent = places.find((p) => p.id === inside.parent);
     return (
       <div className="space-y-1">
+        {parent && <p className="text-xs text-gray-500 dark:text-life-300">Inside {parent.path}</p>}
         <div className="flex gap-1.5">
-          <input autoFocus value={typing} onChange={(e) => setTyping(e.target.value)} aria-label="The new place"
-            onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); make(); } if (e.key === 'Escape') setTyping(null); }}
-            placeholder="Bedroom › Bookshelf" className={inputClass} />
-          <button type="button" onClick={make} disabled={busy || !typing.trim()} className={quietButtonClass}>Add</button>
+          <input autoFocus value={inside.words} onChange={(e) => setInside({ ...inside, words: e.target.value })} aria-label="The new spot"
+            onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); make(inside.words, inside.parent); } if (e.key === 'Escape') setInside(null); }}
+            placeholder="Bottom right" className={`${inputClass} min-h-[44px]`} />
+          <button type="button" onClick={() => make(inside.words, inside.parent)} disabled={busy || !inside.words.trim()} className={`${quietButtonClass} min-h-[44px]`}>Add</button>
         </div>
-        <p className="text-xs text-gray-500 dark:text-life-300">
-          Put › or &gt; between a room and what's in it. <button type="button" onClick={() => setTyping(null)} className="underline">Back to the list</button>
-        </p>
+        <button type="button" onClick={() => setInside(null)} className="min-h-[44px] text-sm underline">Back</button>
         {error && <p className="text-xs text-red-600" role="alert">{error}</p>}
       </div>
     );
   }
+
+  // Looking through every spot, one room at a time.
+  if (browse !== null) {
+    const at = browse.at === null ? null : places.find((p) => p.id === browse.at) ?? null;
+    const kids = places.filter((p) => p.parent_id === (at ? at.id : null)).sort((a, b) => a.name.localeCompare(b.name));
+    return (
+      <div className="space-y-1 rounded-xl border border-life-200 bg-card p-2 dark:border-life-700 dark:bg-life-800" data-browse>
+        <p className="px-1 text-xs text-gray-500 dark:text-life-300">{at ? at.path : 'All spots'}</p>
+        <div className="flex flex-wrap gap-1.5">
+          <button type="button" onClick={() => (at ? setBrowse({ at: at.parent_id }) : setBrowse(null))} className={`${quietButtonClass} min-h-[44px]`}>{at ? 'Back' : 'Back to typing'}</button>
+          {at && <button type="button" onClick={() => choose(at.id)} className="min-h-[44px] rounded-xl bg-life-600 px-3 text-sm font-semibold text-white dark:bg-life-500">Use this spot</button>}
+        </div>
+        {kids.length === 0 ? <p className="px-1 py-2 text-sm text-gray-500 dark:text-life-300">Nothing inside.</p> : (
+          <ul className="divide-y divide-life-50 dark:divide-life-700">
+            {kids.map((p) => (
+              <li key={p.id}>
+                <button type="button" onClick={() => setBrowse({ at: p.id })} className="flex min-h-[48px] w-full items-center gap-2 px-1 text-left text-sm text-gray-800 dark:text-life-50">
+                  <span className="flex-1">{p.name}</span>
+                  {places.some((c) => c.parent_id === p.id) && <span className="text-xs text-gray-500 dark:text-life-300">{places.filter((c) => c.parent_id === p.id).length} inside</span>}
+                  <span aria-hidden="true" className="text-gray-500 dark:text-life-300">›</span>
+                </button>
+              </li>
+            ))}
+          </ul>
+        )}
+      </div>
+    );
+  }
+
+  const open = text !== null;
   return (
-    <select value={value ?? ''} onChange={(e) => (e.target.value === NEW ? setTyping('') : onChange(e.target.value === '' ? '' : Number(e.target.value)))} className={inputClass}>
-      <option value="">No place</option>
-      {places.map((p) => <option key={p.id} value={p.id}>{p.path}</option>)}
-      <option value={NEW}>A new place…</option>
-    </select>
+    <div className="space-y-1">
+      <div className="relative">
+        <input role="combobox" aria-expanded={open} aria-controls={`${id}-list`} aria-autocomplete="list" aria-label="Where"
+          aria-activedescendant={open && rows[active] ? `${id}-${active}` : undefined} autoComplete="off"
+          value={text ?? chosen?.path ?? ''} placeholder="Type a spot, like freezer" className={`${inputClass} min-h-[44px]`}
+          onFocus={(e) => {
+            setText(''); setActive(0);
+            // On a phone the keyboard takes the lower half: bring the box to the top so the spots under it can be seen.
+            const box = e.target;
+            if (window.matchMedia?.('(max-width: 640px)').matches) setTimeout(() => box.scrollIntoView?.({ block: 'start', behavior: 'smooth' }), 250);
+          }} onClick={() => { if (text === null) { setText(''); setActive(0); } }} onBlur={() => setText(null)}
+          onChange={(e) => { setText(e.target.value); setActive(0); }} onKeyDown={keys} />
+        {open && (
+          // Pressing the list keeps the box focused, so choosing a row is not lost to the box closing first. A click inside a form's label would otherwise be passed on to the box and open the list again.
+          <div onMouseDown={(e) => e.preventDefault()} onClick={(e) => e.preventDefault()} className="mt-1 overflow-hidden rounded-xl border border-life-200 bg-card shadow-lg dark:border-life-700 dark:bg-life-800">
+            {!q && rows.length > 0 && <p className="px-3 pb-0.5 pt-2 text-[11px] uppercase tracking-wide text-gray-500 dark:text-life-300">Used lately</p>}
+            <ul role="listbox" id={`${id}-list`} aria-label="Spots">
+              {rows.map((row, n) => (
+                <li key={row.add !== undefined ? 'add' : row.spot.id} id={`${id}-${n}`} role="option" aria-selected={n === active}
+                  onClick={() => pick(row)} onMouseMove={(e) => {
+                    // Only a pointer that really moved picks a row: the list moving under a still pointer (as the box is brought up) does not.
+                    const at = `${e.clientX},${e.clientY}`;
+                    if (pointer.current !== null && pointer.current !== at) setActive(n);
+                    pointer.current = at;
+                  }}
+                  className={`flex min-h-[48px] cursor-pointer flex-col justify-center border-t border-life-50 px-3 py-1.5 first:border-t-0 dark:border-life-700 ${n === active ? 'bg-life-50 dark:bg-life-700' : ''}`}>
+                  {row.add !== undefined ? (
+                    <span className="text-sm font-semibold text-life-700 dark:text-life-100">Add a new spot called "{row.add}"</span>
+                  ) : (
+                    <>
+                      <span className="text-base text-gray-800 dark:text-life-50"><Marked text={row.spot.name} q={q} /></span>
+                      {above(row.spot.path) && <span className="text-xs text-gray-500 dark:text-life-300"><Marked text={above(row.spot.path)} q={q} /></span>}
+                    </>
+                  )}
+                </li>
+              ))}
+            </ul>
+            {!q && rows.length === 0 && <p className="px-3 py-2 text-sm text-gray-500 dark:text-life-300">Type a name to find a spot or make one.</p>}
+            {places.length > 0 && (
+              <p className="border-t border-life-50 px-3 py-1 text-xs text-gray-600 dark:border-life-700 dark:text-life-200">
+                Or <button type="button" onClick={() => { setText(null); setBrowse({ at: null }); }} className="min-h-[44px] underline">look through all {places.length} spots</button>, one room at a time.
+              </p>
+            )}
+          </div>
+        )}
+      </div>
+      {error && <p className="text-xs text-red-600" role="alert">{error}</p>}
+      {chosen && !open && (
+        <div className="flex flex-wrap gap-x-4">
+          <button type="button" onClick={() => setInside({ parent: chosen.id, words: '' })} className="min-h-[44px] text-sm text-life-700 underline dark:text-life-200">Add a spot inside</button>
+          <button type="button" onClick={() => choose('')} className="min-h-[44px] text-sm text-life-700 underline dark:text-life-200">No spot</button>
+        </div>
+      )}
+    </div>
   );
 }

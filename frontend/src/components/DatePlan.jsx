@@ -39,7 +39,7 @@ export default function DatePlan({ eventId, parts }) {
   const addTask = (e) => { e.preventDefault(); if (task.trim()) begin({ parts: [], task }); };
   return (
     <div className="space-y-4">
-      <Link to="/plans" className="text-sm text-life-600 hover:underline dark:text-life-200">← Plans</Link>
+      <Link to="/plans" className="inline-flex min-h-11 items-center text-sm text-life-600 hover:underline dark:text-life-200">← Plans</Link>
       <div>
         <h1 className="text-2xl font-semibold text-life-800 dark:text-life-50">{draft.name}</h1>
         <p className="text-sm text-gray-600 dark:text-life-200">{when}</p>

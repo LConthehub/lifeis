@@ -2499,6 +2499,144 @@ export const MIGRATIONS: Migration[] = [
       `ALTER TABLE ai_connections ADD COLUMN may_change_pantry INTEGER NOT NULL DEFAULT 0`,
     ],
   },
+  {
+    number: 99,
+    name: 'other names for a food, what a cup of it weighs, and foods that are never bought',
+    statements: [
+      // Nothing kept is changed, filled in or removed. Old recipe lines stay linked as they were until the person joins two foods.
+      // Another name the person has for one of their ingredients ("scallions" for green onions), so a line that says it
+      // is linked to the right one. same = 0 is the answer "these are not the same food", kept so it is not asked twice.
+      `CREATE TABLE ingredient_names (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        owner_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+        ingredient_id INTEGER NOT NULL REFERENCES ingredients(id) ON DELETE CASCADE,
+        name TEXT NOT NULL,
+        key TEXT NOT NULL,
+        same INTEGER NOT NULL DEFAULT 1 CHECK(same IN (0, 1)),
+        created_at TEXT NOT NULL,
+        UNIQUE (owner_id, key, ingredient_id)
+      )`,
+      // What one of a unit of this food is in another kind of unit: 1 cup of flour is 120 g, 1 head of garlic is 10
+      // cloves. An empty unit is one of it. This is what lets cups in a recipe come out of pounds in the pantry.
+      `CREATE TABLE ingredient_measures (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        owner_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+        ingredient_id INTEGER NOT NULL REFERENCES ingredients(id) ON DELETE CASCADE,
+        unit TEXT NOT NULL DEFAULT '',
+        quantity REAL NOT NULL CHECK(quantity > 0),
+        equals_unit TEXT NOT NULL DEFAULT '',
+        created_at TEXT NOT NULL
+      )`,
+      `CREATE INDEX idx_ingredient_measures ON ingredient_measures(ingredient_id)`,
+      // never_buy: a recipe may name it, and it never goes on the grocery list (water). staple: always in the house,
+      // so it is not shopped for or asked about unless the pantry says there is none left.
+      `ALTER TABLE ingredients ADD COLUMN never_buy INTEGER NOT NULL DEFAULT 0`,
+      `ALTER TABLE ingredients ADD COLUMN staple INTEGER NOT NULL DEFAULT 0`,
+      // The amount was worked out with a kitchen estimate (a cup of flour is about 120 g), so it is shown as "about".
+      `ALTER TABLE pantry ADD COLUMN about INTEGER NOT NULL DEFAULT 0`,
+    ],
+  },
+  {
+    number: 101,
+    name: 'pantry food is kept in a place, the same places things use',
+    statements: [
+      // Nothing kept is changed or removed. The old location (fridge, freezer, pantry, spices, other) stays as it was; the move into places is done in code the first time the pantry is used.
+      `ALTER TABLE pantry ADD COLUMN place_id INTEGER REFERENCES places(id) ON DELETE SET NULL`,
+    ],
+  },
+  {
+    number: 102,
+    name: 'recipe stars and nutrition, a person\'s own meal names, any-time and leftover meals, prep steps without a reminder, and names offered while typing',
+    statements: [
+      // Nothing kept is changed, filled in or removed. rating is 0.5 to 5 in half steps; null is no rating.
+      `ALTER TABLE recipes ADD COLUMN rating REAL`,
+      `ALTER TABLE recipes ADD COLUMN nutrition TEXT`,
+      // A person's own meal names ("Meal prep"), kept beside the four built-in meals, each with a time of day ("HH:MM").
+      `CREATE TABLE meal_names (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        owner_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+        name TEXT NOT NULL,
+        key TEXT NOT NULL,
+        eat_time TEXT,
+        sort_order INTEGER NOT NULL DEFAULT 0,
+        created_at TEXT NOT NULL,
+        UNIQUE (owner_id, key)
+      )`,
+      // The old meal column keeps one of the four built-in meals (the one nearest an own name's time; dinner for "any time"), so older code keeps working.
+      `ALTER TABLE meal_plan ADD COLUMN meal_name_id INTEGER REFERENCES meal_names(id) ON DELETE SET NULL`,
+      `ALTER TABLE meal_plan ADD COLUMN any_time INTEGER NOT NULL DEFAULT 0`,
+      `ALTER TABLE meal_plan ADD COLUMN leftover INTEGER NOT NULL DEFAULT 0`,
+      `ALTER TABLE meal_plan ADD COLUMN note TEXT`,
+      // remind = 0: the step shows on the recipe and the week, and no reminder is sent for it.
+      `ALTER TABLE prep_steps ADD COLUMN remind INTEGER NOT NULL DEFAULT 1`,
+      // Names offered only while typing. They are not foods: nothing uses them until the person picks one.
+      `CREATE TABLE food_suggestions (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        owner_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+        name TEXT NOT NULL,
+        key TEXT NOT NULL,
+        created_at TEXT NOT NULL,
+        UNIQUE (owner_id, key)
+      )`,
+    ],
+  },
+  {
+    number: 103,
+    name: 'cooking mode: a person keeps their place in a dish, and a recipe step can say which ingredients it uses',
+    statements: [
+      // One place per person per recipe, only theirs. `step` counts from 0 over all the recipe's step lines. The checked lists are JSON lists of positions. `client_at` is the time the page sent (in milliseconds), so an older save never replaces a newer one.
+      `CREATE TABLE cooking_places (
+        owner_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+        recipe_id INTEGER NOT NULL REFERENCES recipes(id) ON DELETE CASCADE,
+        step INTEGER NOT NULL DEFAULT 0,
+        servings REAL,
+        checked_ingredients TEXT NOT NULL DEFAULT '[]',
+        checked_steps TEXT NOT NULL DEFAULT '[]',
+        meal_plan_id INTEGER REFERENCES meal_plan(id) ON DELETE SET NULL,
+        client_at INTEGER NOT NULL,
+        saved_at TEXT NOT NULL,
+        PRIMARY KEY (owner_id, recipe_id)
+      )`,
+      // A person's fix for one step of a recipe: the ingredients it uses and how much, in their own words (JSON). A step is found by its words (`step_key`), so a fix stops applying when the step is reworded.
+      `CREATE TABLE cooking_step_fixes (
+        recipe_id INTEGER NOT NULL REFERENCES recipes(id) ON DELETE CASCADE,
+        step_key TEXT NOT NULL,
+        uses TEXT NOT NULL,
+        made_by INTEGER REFERENCES users(id) ON DELETE SET NULL,
+        updated_at TEXT NOT NULL,
+        PRIMARY KEY (recipe_id, step_key)
+      )`,
+    ],
+  },
+  {
+    number: 106,
+    name: 'a recipe keeps the days it was cooked, each with a short note',
+    statements: [
+      // One row each time a recipe is cooked. `auto` is 1 when marking a planned meal cooked made it (and no note was added yet).
+      `CREATE TABLE recipe_cooked (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        owner_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+        recipe_id INTEGER NOT NULL REFERENCES recipes(id) ON DELETE CASCADE,
+        day TEXT NOT NULL,
+        note TEXT,
+        meal_plan_id INTEGER REFERENCES meal_plan(id) ON DELETE SET NULL,
+        auto INTEGER NOT NULL DEFAULT 0 CHECK(auto IN (0, 1)),
+        created_at TEXT NOT NULL
+      )`,
+      `CREATE INDEX idx_recipe_cooked ON recipe_cooked(recipe_id, day)`,
+    ],
+  },
+  {
+    number: 107,
+    name: 'pantry food: the day it was frozen, and the part of it that is thawing in a fridge place',
+    statements: [
+      // Nothing kept is changed. thawing_qty is part of quantity (not more), kept in thawing_place_id with its own use-by day.
+      `ALTER TABLE pantry ADD COLUMN frozen_on TEXT`,
+      `ALTER TABLE pantry ADD COLUMN thawing_qty REAL`,
+      `ALTER TABLE pantry ADD COLUMN thawing_place_id INTEGER REFERENCES places(id) ON DELETE SET NULL`,
+      `ALTER TABLE pantry ADD COLUMN thawing_expires_on TEXT`,
+    ],
+  },
 ];
 
 export const LATEST =MIGRATIONS[MIGRATIONS.length - 1]!.number;

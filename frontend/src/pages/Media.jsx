@@ -134,7 +134,7 @@ export default function MediaPage({ library = null }) {
   const count = (id) => titles.filter((m) => m.type === id).length;
   const pickType = (id) => { setType(id); setFormat(''); };
   const chips = type ? formatChips(titles, type, format) : [];
-  const chip = (active) => `rounded-full px-3 py-1 text-sm ${active ? 'bg-life-600 text-white' : 'bg-card text-life-700 ring-1 ring-life-100 hover:bg-life-50 dark:bg-life-800 dark:text-life-100 dark:ring-life-700'}`;
+  const chip = (active) => `inline-flex min-h-11 items-center rounded-full px-3 py-1 text-sm ${active ? 'bg-life-600 text-white' : 'bg-card text-life-700 ring-1 ring-life-100 hover:bg-life-50 dark:bg-life-800 dark:text-life-100 dark:ring-life-700'}`;
   return (
     <div className="space-y-4">
       <div className="flex flex-wrap items-center gap-2">
@@ -231,7 +231,7 @@ export default function MediaPage({ library = null }) {
                   <div className={`${cardClass} flex h-full flex-col gap-2 hover:ring-life-300`}>
                   <div className="flex gap-2">
                   <PickBox sel={sel} id={m.id} name={m.title} />
-                  <Link to={`/media/${m.id}`} className="flex min-w-0 flex-1 gap-3">
+                  <Link to={`/media/${m.id}`} className="flex min-h-11 min-w-0 flex-1 gap-3">
                     {localCover(m.cover) ? <img src={m.cover} alt="" loading="lazy" className="h-20 w-14 flex-none rounded object-cover" />
                       : <span aria-hidden="true" className="flex h-20 w-14 flex-none items-center justify-center rounded bg-life-50 text-2xl dark:bg-life-700"><Icon of={typeOf(m.type)[2]} size={28} /></span>}
                     <span className="min-w-0 flex-1">
@@ -533,7 +533,7 @@ function TitleForm({ title, withCopy = false, known = [], onDone }) {
       </div>
       {withCopy && (
         <div className="space-y-3 rounded-lg bg-life-50 p-3 dark:bg-life-700">
-          <label className="flex items-center gap-2 text-sm text-gray-700 dark:text-life-100">
+          <label className="min-h-11 flex items-center gap-2 text-sm text-gray-700 dark:text-life-100">
             <input type="checkbox" checked={form.wanted} onChange={(e) => setForm({ ...form, wanted: e.target.checked })} className="accent-life-600" /> I don't have it yet: I want it
           </label>
           {!form.wanted && (
@@ -555,7 +555,7 @@ function TitleForm({ title, withCopy = false, known = [], onDone }) {
       {(title.id || form.summary) && <Field label="What it's about"><textarea rows={3} value={form.summary} onChange={set('summary')} className={inputClass} /></Field>}
       {title.id && (
         <>
-          <label className="flex items-center gap-2 text-sm text-gray-700 dark:text-life-100">
+          <label className="min-h-11 flex items-center gap-2 text-sm text-gray-700 dark:text-life-100">
             <input type="checkbox" checked={form.wanted} onChange={(e) => setForm({ ...form, wanted: e.target.checked })} className="accent-life-600" /> I want (another copy of) it
           </label>
         </>
@@ -607,7 +607,7 @@ export function MediaTitlePage() {
   return (
     <div className="space-y-4">
       <div>
-        <Link to="/media" className="text-xs text-life-600 hover:underline dark:text-life-200">← Collection</Link>
+        <Link to="/media" className="inline-flex min-h-11 items-center text-xs text-life-600 hover:underline dark:text-life-200">← Collection</Link>
         <div className="flex flex-wrap items-start gap-3">
           {localCover(title.cover) && <img src={title.cover} alt="" className="h-36 w-24 flex-none rounded object-cover" />}
           <div className="min-w-0 flex-1">
@@ -634,7 +634,7 @@ export function MediaTitlePage() {
         <section className={cardClass}>
           <div className="mb-1 flex items-center gap-2">
             <h2 className="flex-1 font-semibold text-life-800 dark:text-life-50">Your copies</h2>
-            <button type="button" onClick={() => setModal({ copy: {} })} className="text-sm text-life-600 hover:underline dark:text-life-200">+ Add</button>
+            <button type="button" onClick={() => setModal({ copy: {} })} className="inline-flex min-h-11 items-center text-sm text-life-600 hover:underline dark:text-life-200">+ Add</button>
           </div>
           {title.cost_cents != null || title.worth_cents != null ? (
             <p className="mb-1 text-xs text-gray-600 dark:text-life-200" data-money>
@@ -658,7 +658,7 @@ export function MediaTitlePage() {
                     {copy.lent_to && <span className="rounded bg-honey-100 px-1.5 text-[11px] text-honey-700">with {copy.lent_to} since {copy.lent_on}</span>}
                   </button>
                   {copy.link && <a href={copy.link} target="_blank" rel="noopener noreferrer" className="py-2 text-xs font-medium text-life-600 hover:underline dark:text-life-200">Open in {opensIn(copy.link, copy.source)}</a>}
-                  <button type="button" onClick={() => setModal({ history: copy })} className="py-2 text-xs text-life-600 hover:underline dark:text-life-200">History</button>
+                  <button type="button" onClick={() => setModal({ history: copy })} className="inline-flex min-h-11 items-center py-2 text-xs text-life-600 hover:underline dark:text-life-200">History</button>
                 </li>
               ))}
             </ul>
@@ -667,8 +667,8 @@ export function MediaTitlePage() {
         <section className={cardClass}>
           <div className="mb-1 flex items-center gap-2">
             <h2 className="flex-1 font-semibold text-life-800 dark:text-life-50">{did}</h2>
-            <button type="button" onClick={today} className="text-sm text-life-600 hover:underline dark:text-life-200">{did} today</button>
-            <button type="button" onClick={() => setModal({ log: true })} className="text-sm text-life-600 hover:underline dark:text-life-200">+ Another day</button>
+            <button type="button" onClick={today} className="inline-flex min-h-11 items-center text-sm text-life-600 hover:underline dark:text-life-200">{did} today</button>
+            <button type="button" onClick={() => setModal({ log: true })} className="inline-flex min-h-11 items-center text-sm text-life-600 hover:underline dark:text-life-200">+ Another day</button>
           </div>
           {title.log.length === 0 ? <p className="text-sm text-gray-500 dark:text-life-200">Not yet. It also fills in when you add it to the time on a project.</p> : (
             <ul className="divide-y divide-life-50 dark:divide-life-700">
@@ -681,7 +681,7 @@ export function MediaTitlePage() {
                       {entry.project && entry.note ? ' · ' : ''}{entry.note}
                     </span>
                   </span>
-                  <button type="button" onClick={() => removeLog(entry)} className="text-xs text-gray-400 hover:text-red-600" aria-label={`Remove ${entry.day}`}>✕</button>
+                  <button type="button" onClick={() => removeLog(entry)} className="inline-flex min-h-11 min-w-11 items-center justify-center text-xs text-gray-400 hover:text-red-600" aria-label={`Remove ${entry.day}`}>✕</button>
                 </li>
               ))}
             </ul>

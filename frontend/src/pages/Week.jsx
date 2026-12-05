@@ -3,13 +3,19 @@ import { Link, useNavigate } from 'react-router-dom';
 import axios from 'axios';
 import { CopyWeek, Templates, copiedMessage, mondayOf } from '../components/WeekTools';
 import { MealPrep } from '../components/PrepSteps';
+import { useSignInKind } from '../components/signInKind';
 import { RecipePicker } from '../components/ListPicker';
-import { MealWeekSheet } from '../print/FilledSheets';
+import ListLook from '../components/ListLook';
+import CookLook from '../components/CookLook';
+import { MealWeekSheet, clockWords } from '../print/FilledSheets';
 import { PrintMenu } from '../print/PrintFrame';
+import CookingView from '../components/CookingView';
 import Modal, { Field, inputClass, buttonClass, quietButtonClass, cardClass, errorMessage, toDateInput, fromDateInput } from '../components/ui';
 
 const MEALS = ['breakfast', 'lunch', 'dinner', 'snack'];
 const cap = (s) => s[0].toUpperCase() + s.slice(1);
+/** What a planned meal is called on the week: Any time, one of the person's own names, or the built-in meal. */
+const mealLabel = (m) => (m.any_time ? 'Any time' : m.meal_name || cap(m.meal));
 
 function startOfWeek(d) {
   const day = new Date(d);
@@ -22,7 +28,11 @@ export default function Week() {
   const [start, setStart] = useState(() => startOfWeek(new Date()));
   const [meals, setMeals] = useState(null);
   const [adding, setAdding] = useState(null);
-  const [tool, setTool] = useState(null);                  // 'copy' or 'templates'
+  const [tool, setTool] = useState(null);                  // 'copy', 'templates', 'list' or 'names'
+  // A kid looks at the week and does not change it, so the controls that change meal names and meals are not shown to them.
+  const adult = useSignInKind() === 'adult';
+  const [names, setNames] = useState([]);                  // the four meals and the person's own meal names
+  const [changing, setChanging] = useState(null);          // the planned meal being changed
   const [message, setMessage] = useState('');
   // The grocery list as it stands, for the printed sheet that has it beside the meals.
   const [groceries, setGroceries] = useState([]);
@@ -31,6 +41,8 @@ export default function Week() {
   // Prep still to come for these meals ("Thaw the chicken: tonight 8 pm"), and the meal whose prep is being changed.
   const [prepList, setPrepList] = useState([]);
   const [prepFor, setPrepFor] = useState(null);
+  // The meal being cooked: one dish for each recipe on it, each remembering the meal it came from.
+  const [cookingMeal, setCookingMeal] = useState(null);
   const navigate = useNavigate();
   const startText = toDateInput(start);
   const load = useCallback(() => {
@@ -40,12 +52,30 @@ export default function Week() {
     axios.get('/api/prep/coming', { params: { meals_from: startText, days: 7 } }).then(({ data }) => setPrepList(data)).catch(() => setPrepList([]));
   }, [startText]);
   useEffect(() => { load(); }, [load]);
+  const loadNames = useCallback(() => axios.get('/api/kitchen/meal-names').then(({ data }) => setNames(data)).catch(() => {}), []);
+  useEffect(() => { loadNames(); }, [loadNames]);
   const move = (days) => { const d = new Date(start); d.setDate(d.getDate() + days); setStart(d); };
   const days = [...Array(7)].map((_, i) => { const d = new Date(start); d.setDate(d.getDate() + i); return d; });
   const today = toDateInput(new Date());
-  const cooked = async (m) => {
-    const { data } = await axios.post(`/api/kitchen/plan/${m.id}/cooked`).catch((err) => ({ data: { error: errorMessage(err, "Couldn't save") } }));
-    setMessage(data.error || (data.check_by_hand?.length ? `Taken out of the pantry. Check these by hand: ${data.check_by_hand.join(', ')}.` : 'Taken out of the pantry.'));
+  // Cooking is looked over first (CookLook). What came out is kept until the next thing happens, so it can be put back.
+  const [cooking, setCooking] = useState(null);            // the meal being looked over
+  const [cookTarget, setCookTarget] = useState(null);
+  const [undo, setUndo] = useState(null);                  // { meal_id, taken }
+  const cooked = (m) => { setCookTarget({ meal_id: m.id }); setCooking(m); };
+  const cookDone = (data) => {
+    const taken = data.taken.length;
+    const said = `${taken === 0 ? 'Marked as cooked. Nothing came out of the pantry.' : `Marked as cooked. ${taken} ${taken === 1 ? 'thing' : 'things'} came out of the pantry.`}${data.check_by_hand.length ? ` Check these by hand: ${data.check_by_hand.join(', ')}.` : ''}`;
+    setMessage(said);
+    setUndo({ meal_id: cooking.id, taken: data.taken, said });
+    setCooking(null);
+    load();
+  };
+  const undoCook = async () => {
+    try {
+      const { data } = await axios.post('/api/kitchen/cook/undo', { meal_id: undo.meal_id, taken: undo.taken });
+      setMessage(data.not_put_back.length ? `Put back, except ${data.not_put_back.join(', ')}. Change those by hand.` : 'Put back. The meal is not marked as cooked.');
+    } catch (err) { setMessage(errorMessage(err, "Couldn't put it back")); }
+    setUndo(null);
     load();
   };
   const remove = async (m) => { await axios.delete(`/api/kitchen/plan/${m.id}`).catch(() => {}); load(); };
@@ -59,14 +89,9 @@ export default function Week() {
       load();
     } catch (err) { setMessage(errorMessage(err, "Couldn't copy last week")); }
   };
-  const shop = async () => {
-    try {
-      const { data } = await axios.post('/api/kitchen/grocery/from-plan', { start: startText, days: 7 });
-      navigate('/groceries', { state: { check: data.check, added: data.added } });
-    } catch (err) {
-      setMessage(errorMessage(err, "Couldn't make the list"));
-    }
-  };
+  // The list is looked over first (ListLook), then made from what was decided there.
+  const shop = () => setTool('list');
+  const listMade = (data) => navigate('/groceries', { state: { check: data.check, added: data.added } });
   return (
     <div className="space-y-4">
       <div className="flex flex-wrap items-center gap-2">
@@ -80,12 +105,18 @@ export default function Week() {
         <button type="button" onClick={copyLast} className={`${quietButtonClass} min-h-[44px]`}>Copy last week</button>
         <button type="button" onClick={() => setTool('copy')} className={`${quietButtonClass} min-h-[44px]`}>Copy this week to…</button>
         <button type="button" onClick={() => setTool('templates')} className={`${quietButtonClass} min-h-[44px]`}>Templates</button>
+        {adult && <button type="button" onClick={() => setTool('names')} className={`${quietButtonClass} min-h-[44px]`}>Meal names</button>}
       </div>
       <PrintMenu ways={[['meals', 'Print meals and groceries']]} onPrint={() => setTimeout(() => window.print(), 60)}>
         <p className="text-sm text-gray-600 dark:text-life-100">One letter page: the week's meals with the grocery list beside them, a box to check on each grocery line. Too many lines show "and 4 more". Empty parts are blank lines to write on.</p>
       </PrintMenu>
       <p className="text-xs text-gray-500 dark:text-life-300">The grocery list is what these meals need, for the servings you planned, minus what's in your pantry.</p>
-      {message && <p className="rounded-lg bg-life-50 px-3 py-2 text-sm text-life-800 dark:bg-life-800 dark:text-life-100">{message}</p>}
+      {message && (
+        <p className="flex flex-wrap items-center gap-x-3 rounded-lg bg-life-50 px-3 py-2 text-sm text-life-800 dark:bg-life-800 dark:text-life-100">
+          <span className="min-w-0 flex-1">{message}</span>
+          {undo && undo.said === message && <button type="button" onClick={undoCook} className="min-h-[44px] px-2 font-medium underline">Undo</button>}
+        </p>
+      )}
       {short.length > 0 && (
         <div className="rounded-lg bg-honey-100 px-3 py-2 text-sm text-honey-700">
           <p className="font-medium">Not enough to cook these at once:</p>
@@ -107,25 +138,36 @@ export default function Week() {
             <section key={key} className={`${cardClass} ${key === today ? 'ring-2 ring-life-400' : ''}`}>
               <div className="mb-2 flex items-center justify-between">
                 <h2 className="font-semibold text-life-800 dark:text-life-50">{d.toLocaleDateString(undefined, { weekday: 'long', month: 'short', day: 'numeric' })}</h2>
-                <button type="button" onClick={() => setAdding(key)} className="text-sm text-life-600 hover:underline dark:text-life-200">+ Add</button>
+                <button type="button" onClick={() => setAdding(key)} className="inline-flex min-h-11 items-center text-sm text-life-600 hover:underline dark:text-life-200">+ Add</button>
               </div>
               {todays.length === 0 ? <p className="text-xs text-gray-400">Nothing planned.</p> : (
                 <ul className="space-y-2">
                   {todays.map((m) => (
                     <li key={m.id} className="border-b border-life-100 pb-1 last:border-b-0 dark:border-life-700">
                       <div className="flex items-start gap-2">
-                        <span className="w-16 shrink-0 pt-0.5 text-xs text-gray-500 dark:text-life-300">{cap(m.meal)}</span>
-                        <span className="flex-1 text-sm">
+                        <span className="w-20 shrink-0 break-words pt-0.5 text-xs text-gray-500 dark:text-life-300" data-meal-label>{mealLabel(m)}</span>
+                        <span className="min-w-0 flex-1 text-sm">
                           {m.recipe_id ? <Link to={`/recipes/${m.recipe_id}`} className="font-medium text-life-800 hover:underline dark:text-life-50">{m.recipe_title}</Link> : <span className="text-gray-800 dark:text-life-50">{m.title}</span>}
                           {m.servings && <span className="text-xs text-gray-500 dark:text-life-300"> · {m.servings} servings</span>}
+                          {m.leftover && <span className="ml-1 text-xs text-gray-500 dark:text-life-300" data-leftover>· Leftovers</span>}
                           {m.cooked_on && <span className="ml-1 text-xs text-life-600 dark:text-life-300">· cooked ✓</span>}
+                          {m.note && <span className="block whitespace-pre-wrap break-words text-xs text-gray-500 dark:text-life-300" data-meal-note>{m.note}</span>}
                         </span>
                       </div>
                       {prepList.filter((p) => p.meal_id === m.id).map((p) => (
-                        <p key={p.key} data-prep-line className="pl-[4.5rem] text-xs text-gray-600 dark:text-life-200">{p.words}: {p.label}</p>
+                        p.thaw ? (
+                          <p key={p.key} data-thaw-line className="pl-[5.5rem] text-xs text-gray-600 dark:text-life-200">{p.words}.{p.thaw.cold_water ? ` ${p.thaw.cold_water}` : ''}</p>
+                        ) : (
+                          <p key={p.key} data-prep-line className="pl-[5.5rem] text-xs text-gray-600 dark:text-life-200">{p.words}: {p.label}</p>
+                        )
                       ))}
-                      <div className="flex flex-wrap items-center gap-1 pl-[4.5rem]">
+                      <div className="flex flex-wrap items-center gap-1 pl-[5.5rem]">
+                        {adult && <button type="button" onClick={() => setChanging(m)} className="min-h-[44px] min-w-[44px] rounded-lg px-3 text-sm text-life-600 hover:underline dark:text-life-200" aria-label={`Change ${m.recipe_title || m.title}`}>Change</button>}
                         {!m.cooked_on && <button type="button" onClick={() => setPrepFor(m)} className="min-h-[44px] min-w-[44px] rounded-lg px-3 text-sm text-life-600 hover:underline dark:text-life-200" title="When you eat it, and things to do ahead">Prep</button>}
+                        {cookable(todays, m).length > 0 && todays.findIndex((x) => x.meal === m.meal) === todays.indexOf(m) && (
+                          <button type="button" onClick={() => setCookingMeal(cookable(todays, m))} aria-label={`Cook this meal: ${mealLabel(m)} on ${d.toLocaleDateString(undefined, { weekday: 'long' })}`}
+                            className="min-h-[44px] min-w-[44px] rounded-lg px-3 text-sm font-semibold text-life-700 hover:underline dark:text-life-100">Cook this meal</button>
+                        )}
                         {m.recipe_id && !m.cooked_on && <button type="button" onClick={() => cooked(m)} className="min-h-[44px] min-w-[44px] rounded-lg px-3 text-sm text-life-600 hover:underline dark:text-life-200" title="Take what it used out of the pantry">Cooked</button>}
                         <button type="button" onClick={() => remove(m)} className="min-h-[44px] min-w-[44px] rounded-lg px-3 text-sm text-gray-500 hover:text-red-600 dark:text-life-300" aria-label="Remove">Remove</button>
                       </div>
@@ -138,8 +180,12 @@ export default function Week() {
         })}
       </div>
       {meals && <MealWeekSheet start={start} meals={meals} groceries={groceries} />}
+      {tool === 'list' && <Modal title="Before the list" onClose={() => { setTool(null); load(); }}><ListLook start={startText} onDone={listMade} /></Modal>}
+      {cooking && <Modal title={`Cooked: ${cooking.recipe_title}`} onClose={() => setCooking(null)}><CookLook target={cookTarget} onDone={cookDone} /></Modal>}
       {tool === 'copy' && <Modal title="Copy this week to…" onClose={() => setTool(null)}><CopyWeek start={start} onDone={copied} /></Modal>}
+      {tool === 'names' && <Modal title="Meal names" onClose={() => { setTool(null); load(); }}><MealNames names={names} onChange={(list) => setNames(list)} /></Modal>}
       {tool === 'templates' && <Modal title="Week templates" onClose={() => setTool(null)}><Templates start={start} onDone={copied} /></Modal>}
+      {cookingMeal && <CookingView starts={cookingMeal} onDone={() => { setCookingMeal(null); load(); }} />}
       {prepFor && (
         <Modal title={`Prep for ${prepFor.recipe_title || prepFor.title}`} onClose={() => setPrepFor(null)}>
           <MealPrep meal={prepFor} onDone={() => { setPrepFor(null); load(); }} />
@@ -147,44 +193,122 @@ export default function Week() {
       )}
       {adding && (
         <Modal title={fromDateInput(adding).toLocaleDateString(undefined, { weekday: 'long', month: 'long', day: 'numeric' })} onClose={() => setAdding(null)}>
-          <AddMeal day={adding} onDone={() => { setAdding(null); load(); }} />
+          <MealForm day={adding} names={names} onDone={() => { setAdding(null); load(); }} />
+        </Modal>
+      )}
+      {changing && (
+        <Modal title={`Change ${changing.recipe_title || changing.title}`} onClose={() => setChanging(null)}>
+          <MealForm day={changing.day} meal={changing} names={names} onDone={() => { setChanging(null); load(); }} />
         </Modal>
       )}
     </div>
   );
 }
 
-function AddMeal({ day, onDone }) {
+/** The recipes on one meal of one day that are still to cook, as what the cooking view opens. */
+const cookable = (day, m) => day.filter((x) => x.meal === m.meal && x.recipe_id && !x.cooked_on).map((x) => ({ recipeId: x.recipe_id, servings: x.servings ?? null, mealPlanId: x.id }));
+
+/** Which meal a planned meal sits under, as a choice in the list: a built-in meal, one of your own names, or any time. */
+const choiceOf = (m) => (!m ? 'b:dinner' : m.any_time ? 'any' : m.meal_name_id ? `n:${m.meal_name_id}` : `b:${m.meal}`);
+const placeOf = (choice) => (choice === 'any' ? { any_time: true } : choice.startsWith('n:') ? { any_time: false, meal_name_id: Number(choice.slice(2)) } : { any_time: false, meal_name_id: null, meal: choice.slice(2) });
+
+/** Add a meal to a day, or (with `meal`) change one already planned: which meal, servings, leftovers and a note. */
+function MealForm({ day, meal, names, onDone }) {
   const [recipes, setRecipes] = useState([]);
-  const [form, setForm] = useState({ meal: 'dinner', recipe_id: '', title: '', servings: '' });
+  const [form, setForm] = useState({ choice: choiceOf(meal), recipe_id: '', title: meal?.recipe_id ? '' : meal?.title || '', servings: meal?.servings ?? '', leftover: Boolean(meal?.leftover), note: meal?.note || '' });
   const [error, setError] = useState('');
-  useEffect(() => { axios.get('/api/kitchen/recipes').then(({ data }) => setRecipes(data)).catch(() => {}); }, []);
+  useEffect(() => { if (!meal) axios.get('/api/kitchen/recipes').then(({ data }) => setRecipes(data)).catch(() => {}); }, [meal]);
   const submit = async (e) => {
     e.preventDefault();
+    const servings = form.servings === '' ? null : Number(form.servings);
     try {
-      await axios.post('/api/kitchen/plan', { day, meal: form.meal, recipe_id: form.recipe_id ? Number(form.recipe_id) : null, title: form.title,
-        servings: form.servings === '' ? null : Number(form.servings) });
+      if (meal) {
+        await axios.put(`/api/kitchen/plan/${meal.id}`, { ...placeOf(form.choice), leftover: form.leftover, note: form.note.trim() || null, servings, ...(meal.recipe_id ? {} : { title: form.title }) });
+      } else {
+        await axios.post('/api/kitchen/plan', { day, ...placeOf(form.choice), recipe_id: form.recipe_id ? Number(form.recipe_id) : null, title: form.title, servings, leftover: form.leftover, note: form.note.trim() || null });
+      }
       onDone();
     } catch (err) {
-      setError(errorMessage(err, "Couldn't add it"));
+      setError(errorMessage(err, meal ? "Couldn't change it" : "Couldn't add it"));
     }
   };
   return (
     <form onSubmit={submit} className="space-y-3">
       <div className="grid grid-cols-2 gap-3">
         <Field label="Meal">
-          <select value={form.meal} onChange={(e) => setForm({ ...form, meal: e.target.value })} className={inputClass}>
-            {MEALS.map((m) => <option key={m} value={m}>{cap(m)}</option>)}
+          <select value={form.choice} onChange={(e) => setForm({ ...form, choice: e.target.value })} className={`${inputClass} min-h-[44px]`}>
+            {names.length === 0 && MEALS.map((m) => <option key={m} value={`b:${m}`}>{cap(m)}</option>)}
+            {names.map((n) => <option key={n.id ?? n.meal} value={n.id ? `n:${n.id}` : `b:${n.meal}`}>{n.name}</option>)}
+            <option value="any">Any time</option>
           </select>
         </Field>
-        <Field label="Servings"><input type="number" min="0.5" step="0.5" value={form.servings} onChange={(e) => setForm({ ...form, servings: e.target.value })} placeholder="As written" className={inputClass} /></Field>
+        <Field label="Servings"><input type="number" min="0.5" step="0.5" value={form.servings} onChange={(e) => setForm({ ...form, servings: e.target.value })} placeholder="As written" className={`${inputClass} min-h-[44px]`} /></Field>
       </div>
-      <Field label="A recipe">
-        <RecipePicker value={form.recipe_id} recipes={recipes} onChange={(id) => setForm({ ...form, recipe_id: id })} />
-      </Field>
-      {!form.recipe_id && <Field label="Or just say what it is"><input value={form.title} onChange={(e) => setForm({ ...form, title: e.target.value })} placeholder="Leftovers, eating out, takeout" className={inputClass} /></Field>}
+      {!meal && (
+        <Field label="A recipe">
+          <RecipePicker value={form.recipe_id} recipes={recipes} onChange={(id) => setForm({ ...form, recipe_id: id })} />
+        </Field>
+      )}
+      {!(meal ? meal.recipe_id : form.recipe_id) && <Field label={meal ? 'What it is' : 'Or just say what it is'}><input value={form.title} onChange={(e) => setForm({ ...form, title: e.target.value })} placeholder="Leftovers, eating out, takeout" className={`${inputClass} min-h-[44px]`} /></Field>}
+      <label className="flex min-h-[44px] items-center gap-2 text-sm text-gray-700 dark:text-life-100">
+        <input type="checkbox" checked={form.leftover} onChange={(e) => setForm({ ...form, leftover: e.target.checked })} className="h-5 w-5" /> Leftovers
+      </label>
+      <Field label="Note (optional)"><input value={form.note} onChange={(e) => setForm({ ...form, note: e.target.value })} className={`${inputClass} min-h-[44px]`} /></Field>
       {error && <p className="text-sm text-red-600">{error}</p>}
-      <div className="flex justify-end"><button type="submit" className={buttonClass}>Add</button></div>
+      <div className="flex justify-end"><button type="submit" className={`${buttonClass} min-h-[44px]`}>{meal ? 'Save' : 'Add'}</button></div>
     </form>
+  );
+}
+
+/** Your own meal names ("Meal prep") beside the four usual meals, each with a time. Every change answers with the whole list. */
+function MealNames({ names, onChange }) {
+  const [error, setError] = useState('');
+  const [fresh, setFresh] = useState({ name: '', eat_time: '12:00' });
+  const [edits, setEdits] = useState({});            // id -> { name, eat_time } while being changed
+  const [asking, setAsking] = useState(null);
+  const own = names.filter((n) => n.id);
+  const run = async (what, call) => {
+    setError('');
+    try { onChange((await call()).data); return true; } catch (err) { setError(errorMessage(err, what)); return false; }
+  };
+  const add = async (e) => {
+    e.preventDefault();
+    if (await run("Couldn't add it", () => axios.post('/api/kitchen/meal-names', fresh))) setFresh({ name: '', eat_time: fresh.eat_time });
+  };
+  const draft = (n) => edits[n.id] ?? { name: n.name, eat_time: n.eat_time };
+  const save = async (n) => { if (await run("Couldn't save it", () => axios.put(`/api/kitchen/meal-names/${n.id}`, draft(n)))) setEdits(({ [n.id]: _gone, ...left }) => left); };
+  return (
+    <div className="space-y-4">
+      <ul className="text-sm text-gray-700 dark:text-life-100" aria-label="The usual meals">
+        {names.filter((n) => !n.id).map((n) => <li key={n.meal} className="flex justify-between py-1"><span>{n.name}</span><span className="text-gray-500 dark:text-life-300">{clockWords(n.eat_time)}</span></li>)}
+      </ul>
+      <div className="border-t border-life-100 pt-3 dark:border-life-700">
+        <h3 className="mb-1 text-sm font-semibold text-life-800 dark:text-life-50">Your own</h3>
+        {own.length === 0 && <p className="text-sm text-gray-500 dark:text-life-300">None yet. Add one, like Meal prep, with the time you usually have it.</p>}
+        <ul className="divide-y divide-life-50 dark:divide-life-700">
+          {own.map((n) => (
+            <li key={n.id} className="space-y-2 py-2" data-meal-name={n.name}>
+              <div className="flex flex-wrap items-center gap-2">
+                <input value={draft(n).name} onChange={(e) => setEdits({ ...edits, [n.id]: { ...draft(n), name: e.target.value } })} aria-label={`Name of ${n.name}`} className={`${inputClass} min-h-[44px] min-w-0 flex-1`} />
+                <input type="time" value={draft(n).eat_time} onChange={(e) => setEdits({ ...edits, [n.id]: { ...draft(n), eat_time: e.target.value } })} aria-label={`Time of ${n.name}`} className={`${inputClass} min-h-[44px] w-auto`} />
+              </div>
+              <div className="flex flex-wrap gap-2">
+                {edits[n.id] && <button type="button" onClick={() => save(n)} className={`${buttonClass} min-h-[44px]`} aria-label={`Save ${n.name}`}>Save</button>}
+                {asking === n.id
+                  ? <button type="button" onClick={async () => { await run("Couldn't delete it", () => axios.delete(`/api/kitchen/meal-names/${n.id}`)); setAsking(null); }} className="min-h-[44px] rounded-lg border border-red-300 px-3 text-sm text-red-700" aria-label={`Really delete ${n.name}`}>Really delete</button>
+                  : <button type="button" onClick={() => setAsking(n.id)} className={`${quietButtonClass} min-h-[44px]`} aria-label={`Delete ${n.name}`}>Delete</button>}
+              </div>
+            </li>
+          ))}
+        </ul>
+        <p className="mt-1 text-xs text-gray-500 dark:text-life-300">Deleting a name keeps its meals. They show under the usual meal nearest its time.</p>
+      </div>
+      <form onSubmit={add} className="space-y-2 border-t border-life-100 pt-3 dark:border-life-700">
+        <Field label="A new meal name"><input value={fresh.name} onChange={(e) => setFresh({ ...fresh, name: e.target.value })} placeholder="Meal prep" className={`${inputClass} min-h-[44px]`} /></Field>
+        <Field label="Usually at"><input type="time" value={fresh.eat_time} onChange={(e) => setFresh({ ...fresh, eat_time: e.target.value })} className={`${inputClass} min-h-[44px] w-auto`} /></Field>
+        <button type="submit" disabled={!fresh.name.trim() || !fresh.eat_time} className={`${buttonClass} min-h-[44px]`}>Add the name</button>
+      </form>
+      {error && <p className="text-sm text-red-600">{error}</p>}
+    </div>
   );
 }

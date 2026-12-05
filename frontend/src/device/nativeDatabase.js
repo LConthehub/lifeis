@@ -10,7 +10,8 @@
 import { CapacitorSQLite, SQLiteConnection } from '@capacitor-community/sqlite';
 import { serialDb } from '../../../core/src/index.ts';
 
-const NAME = 'lifeis';
+/** The name the database has always had. A phone that has had to start fresh holds another (kept.js: database_name), and the old file stays where it is. */
+export const FIRST_NAME = 'lifeis';
 
 function newKey() {
   const bytes = crypto.getRandomValues(new Uint8Array(32));
@@ -24,7 +25,17 @@ const fromPhone = (row) => {
   return row;
 };
 
-export async function openNativeDatabase() {
+/**
+ * Throws the phone's stored key away and makes a new one. Only for starting fresh when even a new database will not
+ * open with the old key. A database made with the old key cannot be read again after this.
+ */
+export async function replaceEncryptionSecret() {
+  const sqlite = new SQLiteConnection(CapacitorSQLite);
+  await sqlite.clearEncryptionSecret();
+  await sqlite.setEncryptionSecret(newKey());
+}
+
+export async function openNativeDatabase(NAME = FIRST_NAME) {
   const sqlite = new SQLiteConnection(CapacitorSQLite);
   if (!(await sqlite.isSecretStored()).result) await sqlite.setEncryptionSecret(newKey());
   // The page can be reloaded while the app stays open; then the phone still holds the connection.

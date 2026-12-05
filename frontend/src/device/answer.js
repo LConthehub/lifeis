@@ -15,6 +15,15 @@ import { Refusal } from '../../../server/src/http.ts';
 const pad = (n) => String(n).padStart(2, '0');
 const today = () => { const now = new Date(); return `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}`; };
 const clock = Object.assign(() => new Date(), { today });
+/**
+ * Weather is left out of the app keeping things on the phone: Open-Meteo's free service is for non-commercial use,
+ * and the app is sold. The core is told to hold it back (so a place saved in a backup from a hosted Life Is is never
+ * used and nothing can turn it on), and as a second lock the phone's way out refuses any open-meteo.com address.
+ */
+export const withoutOpenMeteo = (fetcher) => fetcher && (async (url, ...rest) => {
+  if (/(^|\.)open-meteo\.com$/i.test(new URL(url).hostname)) throw new Error('Weather is not in the phone app');
+  return fetcher(url, ...rest);
+});
 const notHere = async () => { throw new Refusal(400, "There are no accounts or passwords when Life Is keeps everything on this device. Its lock is the device's own."); };
 
 /** The one person this device belongs to. Made the first time the app opens. */
@@ -39,6 +48,7 @@ export async function deviceAnswers(db, outside = {}, held = null, extras = {}) 
   let standing = held ? await held.read() : { trial_started: null, unlocked: true };
   const access = () => accessNow(standing, new Date());
   const account = async () => ({ json: { idle_minutes: 0, idle_choices: [0] } });
+  const limited = { ...outside, noWeather: true, ...(outside.fetcher ? { fetcher: withoutOpenMeteo(outside.fetcher) } : {}) };
   const routes = [
     ['GET', /^\/api\/health$/, async () => ({ json: { status: 'ok' } })],
     ['GET', /^\/api\/access$/, async () => ({ json: access() })],
@@ -58,7 +68,7 @@ export async function deviceAnswers(db, outside = {}, held = null, extras = {}) 
       try { bytes = Uint8Array.from(atob(c.body.file), (ch) => ch.charCodeAt(0)); } catch { throw new Refusal(400, "That file isn't a Life Is backup"); }
       return { json: await restoreBackup(db, bytes, c.body.passphrase) };
     }],
-    ...everydayRoutes(db, outside),
+    ...everydayRoutes(db, limited),
   ];
 
   /** Answers one request: { status, data, headers }. Never throws for a refusal; that is an answer too. */
@@ -75,11 +85,16 @@ export async function deviceAnswers(db, outside = {}, held = null, extras = {}) 
       // can be read but not changed. Nothing is ever hidden.
       const allowed = decide(access(), method, path);
       if (allowed === 'read_only') throw new Refusal(402, ENDED_MESSAGE);
-      if (allowed === 'start') { standing = { ...standing, trial_started: new Date().toISOString() }; await held.begin(standing.trial_started); }
       reply = await route[2]({
         path, query: url.searchParams, id: Number(route[1].exec(path)[1] ?? 0), body: body && typeof body === 'object' ? body : {},
         user, kitchen: kitchen(db, user.id, clock), clock, token: undefined, ip: '', https: true, local: true,
       });
+      // The trial begins once something has really been written: a save that was refused (a form left blank) does not start it.
+      if (allowed === 'start' && (reply.status ?? 200) < 300 && !standing.trial_started) {
+        standing = { ...standing, trial_started: new Date().toISOString() };
+        // If the device cannot keep the day just now, what was written still stands, and the next change tries again.
+        await held.begin(standing.trial_started).catch((problem) => { console.error(problem); standing = { ...standing, trial_started: null }; });
+      }
     } catch (problem) {
       if (problem instanceof Problem || problem instanceof Refusal) reply = { status: problem.status, json: { detail: problem.message } };
       else { console.error(problem); reply = { status: 500, json: { detail: "That didn't work. Try again in a moment." } }; }

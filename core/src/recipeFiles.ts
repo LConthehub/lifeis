@@ -2,6 +2,7 @@
  * Recipes brought in from a file made by another app, and a grocery list pasted in from Notes or a message.
  *
  * Files read:
+ *   - MealBoard's export (its recipes file): recipes with their ingredients as a list of objects. See mealBoard.ts.
  *   - Paprika's export (.paprikarecipes): a zip of gzip-compressed JSON recipes. The unzipping and the gzip
  *     are done where the file is chosen (the page's own decompression, the same in a browser and on the
  *     phone), so this file only ever sees each recipe as a JSON object and needs no Node module.
@@ -17,8 +18,9 @@
  * Nothing here touches the database.
  */
 import type { RecipeInput } from './kitchenTypes.ts';
+import { isMealBoardRecipe, mealBoardDayFirst, recipeFromMealBoard } from './mealBoard.ts';
 import { Problem } from './problem.ts';
-import { cut, minutes, readSchemaOrg, splitLines } from './recipeText.ts';
+import { cut, goodTitle, minutes, readSchemaOrg, splitLines, tidyDescription, tidySteps } from './recipeText.ts';
 import { labelKey } from './small.ts';
 import { parseLine } from './units.ts';
 
@@ -123,9 +125,15 @@ function fromPaprika(data: Json): RecipeInput {
 
 const isSchemaRecipe = (data: Json) => String(data['@type']).includes('Recipe') || 'recipeIngredient' in data || 'recipeInstructions' in data;
 
-function toInput(data: unknown, original: string | null | undefined): RecipeInput {
+/** Page furniture that rode along in a recipe's title, steps or description is taken out. */
+function tidied(input: RecipeInput): RecipeInput {
+  return { ...input, title: goodTitle([input.title]), description: tidyDescription(input.description), steps_text: tidySteps(input.steps_text) };
+}
+
+function toInput(data: unknown, original: string | null | undefined, dayFirst = false): RecipeInput {
   if (!isObject(data)) throw new Problem(400, "That isn't a recipe");
-  if (!isSchemaRecipe(data) && ('ingredients' in data || 'directions' in data)) return fromPaprika(data);
+  if (isMealBoardRecipe(data)) return recipeFromMealBoard(data, dayFirst);
+  if (!isSchemaRecipe(data) && ('ingredients' in data || 'directions' in data)) return tidied(fromPaprika(data));
   if (!text(data.name).trim() && typeof data.name !== 'number') throw new Problem(400, 'It has no name');
   const input = readSchemaOrg(data);
   // Life Is's own export keeps the original beside the recipe; what an app wrote is kept otherwise.
@@ -154,6 +162,8 @@ export function readRecipeFile(file: RecipeFile): { recipes: FileRecipe[]; faile
   if (file.sources.length === 0 && !file.unreadable?.length) throw new Problem(400, 'No recipes were found in that file');
   const recipes: FileRecipe[] = [];
   const failed: Unread[] = [...(file.unreadable ?? [])];
+  // MealBoard writes dates month first, but some accounts write day first: one date over 12 in the file says which, for all of it.
+  const dayFirst = mealBoardDayFirst(file.sources.flatMap((source) => expand(source.data)));
   for (const source of file.sources) {
     const found = expand(source.data);
     for (const one of found) {
@@ -161,7 +171,7 @@ export function readRecipeFile(file: RecipeFile): { recipes: FileRecipe[]; faile
       try {
         // A picture belongs to a recipe only when the source holds just that one.
         const alone = found.length === 1;
-        recipes.push({ name, input: toInput(one, source.original), photo: alone ? source.photo ?? null : null, pictured: alone && Boolean(source.photo?.length || source.has_photo) });
+        recipes.push({ name, input: toInput(one, source.original, dayFirst), photo: alone ? source.photo ?? null : null, pictured: alone && Boolean(source.photo?.length || source.has_photo) });
       } catch (problem) {
         failed.push({ name, why: problem instanceof Problem ? problem.message : "It couldn't be read" });
       }

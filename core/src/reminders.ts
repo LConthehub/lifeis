@@ -118,7 +118,7 @@ export function countWords(n: number): { title: string; body: string } {
 }
 
 /** 15:00 as "3:00 pm", for a line that says when to leave. */
-const clockWords12 = (time: string): string => {
+export const clockWords12 = (time: string): string => {
   const [h, m] = time.split(':').map(Number) as [number, number];
   return `${h % 12 === 0 ? 12 : h % 12}:${pad(m)} ${h < 12 ? 'am' : 'pm'}`;
 };
@@ -249,7 +249,7 @@ export function reminders(db: Db, owner: number, clock: Clock = () => new Date()
       for (const e of today) {
         const minutes = e.id !== null && e.time ? away.get(e.id) : undefined;
         if (minutes !== undefined && e.time) lines.push({ kind: 'dates', icon: '📌', title: `${e.title} at ${clockWords12(e.time)}. Leave by ${clockWords12(leaveBy(e.time, minutes))}.`, detail: null, link: e.link ?? '/calendar', urgent: false });
-        else lines.push({ kind: 'dates', icon: '📌', title: e.title, detail: e.time ? `today at ${e.time}` : 'today', link: e.link ?? '/calendar', urgent: false });
+        else lines.push({ kind: 'dates', icon: '📌', title: e.title, detail: e.time ? `today at ${clockWords12(e.time)}` : 'today', link: e.link ?? '/calendar', urgent: false });
       }
       for (const p of await db.all<{ id: number; name: string; start_day: string }>(
         `SELECT id, name, start_day FROM plans WHERE ${seenWhere('owner_id', 'just_me', owner, reach)} AND start_day IN (?, ?) ORDER BY start_day, id`, [day, addDays(day, 1)])) {

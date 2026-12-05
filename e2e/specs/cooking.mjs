@@ -9,6 +9,8 @@ process.on('exit', () => console.log(results.join(String.fromCharCode(10))));
 
 const browser = await chromium.launch({ ...browserChoice, headless: true });
 const context = await browser.newContext({ viewport: { width: 375, height: 812 } });
+// This walk-through is of the layout that shows every step (cooking-mode.mjs is of the one big step, which is where it starts).
+await context.addInitScript(() => { try { localStorage.setItem('lifeis.cooking.layout', 'all'); } catch { /* blocked */ } });
 // Stand-ins for the beep and the buzz, which count what is asked of them.
 await context.addInitScript(() => {
   window.__audio = { made: 0, tones: 0 };
@@ -133,7 +135,8 @@ await page.screenshot({ path: shots + '/cooking-dark-375.png' });
 await page.evaluate(() => document.documentElement.classList.remove('dark'));
 
 // Leaving clears everything and lets the screen go.
-await page.getByRole('button', { name: 'Done cooking' }).first().click(); await wait(500);
+await page.getByRole('button', { name: 'Done cooking' }).first().click(); await wait(400);
+await page.getByRole('button', { name: 'Skip' }).click(); await wait(500);
 wake = await page.evaluate(() => window.__wake);
 check('"Done cooking" closes the view and the recipe is back', (await view.count()) === 0 && await page.getByRole('heading', { name: 'Slow Tomato Stew' }).isVisible());
 check('leaving lets the screen go', wake.released >= 1, JSON.stringify(wake));
@@ -141,6 +144,7 @@ await page.getByRole('button', { name: 'Start cooking' }).click(); await wait(60
 check('coming back, nothing is ticked', (await tickedCount()) === 0 && (await checks().count()) === 8);
 check('and nothing was kept on the server', (await send('GET', `/api/kitchen/recipes/${stew.id}`)).steps_text.startsWith('Warm the oil'));
 await page.getByRole('button', { name: 'Done cooking' }).first().click(); await wait(300);
+await page.getByRole('button', { name: 'Skip' }).click(); await wait(300);
 
 // The timers go on after leaving the view and after a reload: they are asked of the server.
 await page.reload(); await wait(1200);
@@ -160,6 +164,7 @@ await page.screenshot({ path: shots + '/cooking-timer-done-375.png' });
 await page.locator('[data-timer-done]').getByRole('button', { name: 'OK' }).click(); await wait(300);
 check('"OK" clears the notice', (await page.locator('[data-timer-done]').count()) === 0);
 await page.getByRole('button', { name: 'Done cooking' }).first().click(); await wait(300);
+await page.getByRole('button', { name: 'Skip' }).click(); await wait(300);
 for (const t of await send('GET', '/api/cooking/timers')) await send('DELETE', `/api/cooking/timers/${t.id}`);
 check('the timers address needs a sign-in (who sees whose is in the server tests)', (await fetch(base + '/api/cooking/timers')).status === 401);
 
@@ -173,7 +178,7 @@ check('Escape also leaves the cooking view', (await view.count()) === 0);
 
 // A browser with no screen lock: one quiet line, no error.
 const plain = await browser.newPage({ viewport: { width: 375, height: 812 } });
-await plain.addInitScript(() => { Object.defineProperty(navigator, 'wakeLock', { configurable: true, value: undefined }); });
+await plain.addInitScript(() => { try { localStorage.setItem('lifeis.cooking.layout', 'all'); } catch { /* blocked */ } Object.defineProperty(navigator, 'wakeLock', { configurable: true, value: undefined }); });
 const plainBad = [];
 plain.on('pageerror', (e) => plainBad.push(e.message));
 await plain.goto(base + '/'); await plain.waitForTimeout(700);
@@ -214,7 +219,7 @@ const startTimer = async (p, minutes) => {
 };
 {
   const ctx = await browser.newContext({ viewport: { width: 375, height: 812 } });
-  await ctx.addInitScript(() => { try { localStorage.setItem('lifeis.hide-now', '1'); } catch { /* blocked */ } });
+  await ctx.addInitScript(() => { try { localStorage.setItem('lifeis.hide-now', '1'); localStorage.setItem('lifeis.cooking.layout', 'all'); } catch { /* blocked */ } });
   const q = await ctx.newPage();
   await q.clock.install();
   const pause = (ms = 1500) => q.waitForTimeout(ms);
@@ -249,6 +254,22 @@ const startTimer = async (p, minutes) => {
   const after = await q.locator('body').innerText();
   check('6 minutes after the timer ended (limit 5), signed out', (await cooking.count()) === 0 && /signed out because nobody/.test(after), after.replace(/\s+/g, ' ').slice(0, 200));
 
+  // The open dish stays on the screen after the idle sign-out: checks and Next step work, private things are gone, nothing is sent.
+  const kept = q.locator('[data-cooking-kept]');
+  const sent = [];
+  q.on('request', (rq) => { if (rq.url().includes('/api/') && rq.method() !== 'GET') sent.push(rq.method() + ' ' + new URL(rq.url()).pathname); });
+  check('after the idle sign-out the open dish is still on the screen, with a Sign in button', await kept.isVisible() && (await kept.getByRole('button', { name: 'Sign in', exact: true }).count()) === 1 && (await kept.locator('[role=checkbox]').count()) === 8);
+  await q.locator('[data-timer-done]').getByRole('button', { name: 'OK' }).click(); await pause(300);
+  await kept.locator('[role=checkbox]').nth(0).click(); await pause(300);
+  check('its checks still work', (await kept.locator('[role=checkbox][aria-checked=true]').count()) >= 1);
+  await kept.getByRole('button', { name: 'One big step', exact: true }).click(); await pause(300);
+  const before = (await kept.locator('[data-step-count]').innerText()).trim();
+  await kept.getByRole('button', { name: 'Next step', exact: true }).click(); await pause(300);
+  check('Next step works', (await kept.locator('[data-step-count]').innerText()).trim() !== before);
+  check('private things are hidden: no Fix amounts, no note, no new timer, no Add a dish', (await kept.getByRole('button', { name: /Fix amounts|Add a dish|Timer$/ }).count()) === 0);
+  await q.screenshot({ path: shots + '/cooking-signed-out-375.png' });
+  check('nothing was sent to Life Is from it', sent.length === 0, sent.join('; '));
+
   // Hide now with a timer running: hidden at once, by the button and by Esc three times.
   await signInTo(q);
   await q.goto(`${base}/recipes/${stew.id}`); await pause(1200);
@@ -260,13 +281,14 @@ const startTimer = async (p, minutes) => {
   await ctx.close();
 
   const ctx2 = await browser.newContext({ viewport: { width: 375, height: 812 } });
-  await ctx2.addInitScript(() => { try { localStorage.setItem('lifeis.hide-now', '1'); } catch { /* blocked */ } });
+  await ctx2.addInitScript(() => { try { localStorage.setItem('lifeis.hide-now', '1'); localStorage.setItem('lifeis.cooking.layout', 'all'); } catch { /* blocked */ } });
   const r = await ctx2.newPage();
   await signInTo(r);
   await r.goto(`${base}/recipes/${stew.id}`); await r.waitForTimeout(1200);
   await r.getByRole('button', { name: 'Start cooking' }).click(); await r.waitForTimeout(800);
   check('the earlier timer is still running on the server', (await r.locator('[data-cooking] [data-timer]').count()) >= 1);
   await r.getByRole('button', { name: 'Done cooking' }).first().click(); await r.waitForTimeout(300);
+await r.getByRole('button', { name: 'Skip' }).click(); await r.waitForTimeout(300);
   await r.getByRole('button', { name: 'Hide now' }).click(); await r.waitForTimeout(250);
   check('a timer running, the Hide now button hides Life Is at once', await r.locator('[data-cover]').isVisible());
   await ctx2.close();

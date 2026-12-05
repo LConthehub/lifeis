@@ -1,5 +1,5 @@
 import { browserChoice } from '../browser.mjs';
-import { readFileSync } from 'node:fs';
+import { readFileSync, writeFileSync } from 'node:fs';
 import { chromium } from 'playwright-core';
 const [base, shots] = process.argv.slice(2);
 const PASS = 'a trial passphrase 4179';
@@ -195,6 +195,43 @@ await page.getByRole('button', { name: 'Back', exact: true }).click(); await wai
 await page.getByRole('button', { name: /Start on this phone/ }).click(); await wait(2500);
 await page.goto(base + '/recipes'); await wait(1500);
 say('and going back keeps what was here', /Only on this phone/.test(await text()));
+
+// ---------- a backup made by an older Life Is ----------
+// Made here, at the version just before the upgrade that marks who is in charge, with one recipe in it. Brought back,
+// it must be upgraded on the way in: the app works, and the fix-up that upgrade makes has been made.
+{
+  const { MIGRATIONS } = await import('../../core/src/migrations.ts');
+  const { makeBackup } = await import('../../core/src/backup.ts');
+  const { atomic } = await import('../../core/src/db.ts');
+  const { memoryDb } = await import('../../core/tests/memoryDb.ts');
+  const before = MIGRATIONS.find((m) => m.statements.some((s) => /UPDATE users SET in_charge = 1/.test(s))).number - 1;
+  const old = memoryDb();
+  for (const m of MIGRATIONS.filter((x) => x.number <= before)) {
+    await atomic(old, async (tx) => { for (const s of m.statements) await tx.run(s); await tx.run(`PRAGMA user_version = ${m.number}`); });
+  }
+  await old.run("INSERT INTO users (username, password_hash, is_admin, created_at) VALUES ('me', 'none', 1, '2046-01-01T00:00:00+00:00')");
+  // A recipe as that Life Is kept one: every column it insisted on gets something plain.
+  const needed = (await old.all('PRAGMA table_info(recipes)')).filter((c) => c.notnull && c.dflt_value === null && !c.pk);
+  const value = (c) => (c.name === 'title' ? 'From an older Life Is' : c.name === 'owner_id' ? 1 : /INT|REAL/i.test(c.type) ? 0 : '2046-01-01T00:00:00+00:00');
+  await old.run(`INSERT INTO recipes (${needed.map((c) => c.name).join(', ')}) VALUES (${needed.map(() => '?').join(', ')})`, needed.map(value));
+  const OLD_PASS = 'an older passphrase 3307';
+  const oldFile = shots + '/older-life-is.lifeis';
+  writeFileSync(oldFile, await makeBackup(old, OLD_PASS, () => new Date()));
+
+  await page.goto(base + '/settings/data'); await wait(1200);
+  await page.getByRole('button', { name: 'Bring a backup back' }).click(); await wait(300);
+  await page.getByLabel('The backup file').setInputFiles(oldFile);
+  await page.getByLabel('Its passphrase').fill(OLD_PASS);
+  await page.getByRole('button', { name: 'Replace what is here' }).click(); await wait(6000);
+  await page.goto(base + '/recipes'); await wait(1500);
+  await firstRun(2500);
+  const older = await text();
+  say(`a backup from an older Life Is (version ${before}) comes back, and replaces what was here`, /From an older Life Is/.test(older) && !/Only on this phone/.test(older));
+  await addRecipe('Written after the older backup');
+  await page.goto(base + '/recipes'); await wait(1500);
+  await page.screenshot({ path: shots + '/app-older-backup.png', fullPage: true });
+  say('and Life Is works on afterwards: a new recipe is kept', /Written after the older backup/.test(await text()) && /From an older Life Is/.test(await text()));
+}
 say('none of it asked anywhere else for anything: ' + JSON.stringify([...new Set(elsewhere)]), elsewhere.length === 0);
 console.log(bad.length ? 'PROBLEMS SEEN:\n' + [...new Set(bad)].join('\n') : 'no page errors');
 await browser.close();

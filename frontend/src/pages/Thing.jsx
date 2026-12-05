@@ -132,7 +132,7 @@ export default function Thing() {
 
   return (
     <div className="space-y-4">
-      <Link to="/things" className="text-sm text-life-600 hover:underline dark:text-life-200">← Things</Link>
+      <Link to="/things" className="inline-flex min-h-11 items-center text-sm text-life-600 hover:underline dark:text-life-200">← Things</Link>
       <div className="grid gap-4 md:grid-cols-[minmax(0,2fr)_minmax(0,3fr)]">
         <section className={`${cardClass} space-y-3`}>
           {item.photo ? (
@@ -145,7 +145,7 @@ export default function Thing() {
           <input ref={picker} type="file" accept="image/*" capture="environment" className="hidden" onChange={(e) => photo(e.target.files?.[0])} />
           {item.photo && (
             <div className="flex gap-2 text-xs">
-              <button type="button" onClick={() => picker.current?.click()} className="text-life-600 hover:underline dark:text-life-200">Another photo</button>
+              <button type="button" onClick={() => picker.current?.click()} className="inline-flex min-h-11 items-center text-life-600 hover:underline dark:text-life-200">Another photo</button>
               <button type="button" onClick={removePhoto} className="text-gray-500 hover:underline dark:text-life-300">Remove it</button>
             </div>
           )}
@@ -187,7 +187,7 @@ export default function Thing() {
             <span className="text-xs font-medium text-gray-600 dark:text-life-200">What it's for</span>
             <div className="mt-1 flex flex-wrap gap-1.5">
               {item.activities.length ? item.activities.map((a) => <Link key={a} to={`/things/activities?name=${encodeURIComponent(a)}`} className="rounded-full bg-life-50 px-2.5 py-0.5 text-life-700 hover:bg-life-100 dark:bg-life-700 dark:text-life-100">{a}</Link>)
-                : <button type="button" onClick={() => setModal('edit')} className="text-xs text-life-600 underline dark:text-life-200">Say what it's for</button>}
+                : <button type="button" onClick={() => setModal('edit')} className="inline-flex min-h-11 items-center text-xs text-life-600 underline dark:text-life-200">Say what it's for</button>}
             </div>
           </div>
           <p className="text-xs text-gray-500 dark:text-life-300">

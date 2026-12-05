@@ -28,7 +28,7 @@ export function TagChips({ tags, className = '' }) {
   return (
     <span className={`flex flex-wrap gap-1.5 ${className}`} data-tag-chips>
       {tags.map((t) => (
-        <Link key={t.id} to={`/tags/${t.id}`} title={t.path} className={`${chipClass} before:absolute before:inset-x-0 before:-top-[11px] before:-bottom-[11px] before:content-['']`}>{t.name}</Link>
+        <Link key={t.id} to={`/tags/${t.id}`} title={t.path} className={`${chipClass} before:absolute before:inset-x-0 before:-top-[12px] before:-bottom-[12px] before:content-['']`}>{t.name}</Link>
       ))}
     </span>
   );
@@ -129,7 +129,7 @@ export function useSelecting() {
 export function PickBox({ sel, id, name }) {
   if (!sel.on) return null;
   return (
-    <label className="flex h-11 w-11 shrink-0 items-center justify-center">
+    <label className="min-h-11 flex h-11 w-11 shrink-0 items-center justify-center">
       <input type="checkbox" checked={sel.ids.has(id)} onChange={() => sel.toggle(id)} aria-label={`Choose ${name}`} className="h-5 w-5 accent-life-600" />
     </label>
   );

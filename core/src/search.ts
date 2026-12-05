@@ -59,10 +59,12 @@ export async function search(db: Db, owner: number, query: string, only?: Search
     }
   }
   if (wants('pantry')) {
-    const w = every(['i.name', 'p.location']);
-    for (const p of await db.all<{ id: number; name: string; location: string | null }>(
-      `SELECT p.id, i.name, p.location FROM pantry p JOIN ingredients i ON i.id = p.ingredient_id WHERE ${within('p.owner_id', reach)} AND ${w.sql} ORDER BY i.name COLLATE NOCASE LIMIT ${PER_KIND}`, w.args)) {
-      out.push({ kind: 'pantry', id: p.id, icon: '🥫', title: p.name, detail: join('In the pantry', p.location), link: '/pantry' });
+    const spots = placePaths(await db.all('SELECT id, parent_id, name, note FROM places WHERE owner_id = ?', [owner]));
+    const w = every(['i.name', 'p.location', 'pl.name']);
+    for (const p of await db.all<{ id: number; name: string; location: string | null; place_id: number | null }>(
+      `SELECT p.id, i.name, p.location, p.place_id FROM pantry p JOIN ingredients i ON i.id = p.ingredient_id LEFT JOIN places pl ON pl.id = p.place_id WHERE ${within('p.owner_id', reach)} AND ${w.sql} ORDER BY i.name COLLATE NOCASE LIMIT ${PER_KIND}`, w.args)) {
+      // The place it is kept in; food with none says the old spot, if it had one.
+      out.push({ kind: 'pantry', id: p.id, icon: '🥫', title: p.name, detail: join('In the pantry', p.place_id !== null ? spots.get(p.place_id) : p.location), link: '/pantry' });
     }
   }
 

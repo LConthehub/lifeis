@@ -18,7 +18,7 @@ These pages are chips at the top of **Routines**, in the **on track** section: *
 
 A reminder says only something like "Morning routine: 1 step". It does not name the medicine, unless you check **Show medicine names in my reminders** at the top of the Medicines page. That choice is only for you.
 
-Only you see your list. To let someone in your house look at one medicine, choose **More** on it and check their name under **Who can see this**. They can look at it, with its photo, and cannot change it. It shows under **Shared with you** on their page. Medicines stay out of search and out of anything an AI app can read.
+Only you see your list. To let another adult in your house look at one medicine, choose **More** on it and check their name under **Who can see this**. Kids and helpers are not on that list. They can look at it, with its photo, and cannot change it. It shows under **Shared with you** on their page. Medicines stay out of search and out of anything an AI app can read.
 
 In the phone app, medicines need the unlock once the free trial ends. Reading them and checking one as taken stay free.
 

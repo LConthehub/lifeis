@@ -65,7 +65,8 @@ other is not enough.
 
 **Backups you already have.** Every deploy makes one before it changes anything:
 `private/backups/before-<name>-<date>.tgz`. The 5 newest are kept. Life Is also keeps its own copy of the database
-inside the data volume before each database upgrade (`lifeis.before-v<number>.db`).
+inside the data volume before each database upgrade (`lifeis.before-v<number>.db`). The phone app that keeps its data
+on the phone makes its own weekly backup when it is opened, in the phone's Documents folder.
 
 **Make one by hand** (Life Is is down for about a minute):
 
@@ -83,8 +84,15 @@ delete that one file and try again.
 Copy the newest `.tgz` to another disk or another computer now and then. Whoever holds that file holds everything
 in your Life Is, so keep it somewhere you trust.
 
-**From inside Life Is:** Settings, Your data, Export everything makes a zip of plain spreadsheets, pictures and
-papers that you can read without Life Is at all. It is the copy to make if you ever want to leave.
+**From inside Life Is:** Settings, Your data, Import and export, then Export everything, makes a zip of plain
+spreadsheets, pictures and papers that you can read without Life Is at all. It is the copy to make if you ever want to
+leave.
+
+**A second copy, made for you.** Settings, Your data, "A second backup copy" (the person in charge sees it) sends a
+locked copy off this computer each night, to a WebDAV folder such as your own Nextcloud, or to a folder on a second
+drive. It is off until you turn it on. You choose the passphrase, and without it the copy cannot be opened, so keep it
+somewhere safe. The newest three copies are kept. If a night's copy fails, the card shows why and the morning reminder
+says so. Keep making the by-hand copy above now and then too.
 
 ## 5. Put a backup back
 
@@ -119,20 +127,25 @@ When a change is ready on a branch, from that branch:
 bash scripts/deploy.sh --check
 ```
 
-`--check` runs every test first. Then the script builds the new version while the old one keeps running, makes a
-backup, starts the new version, checks that it answers, and only then merges and pushes. If the new version does
-not start, it puts the old one back by itself.
+`--check` runs every test and every browser walk-through first. Then the script builds the new version while the old
+one keeps running, makes a backup, starts the new version, checks that it answers, and only then merges and pushes.
+If the new version does not start, it puts the old one back by itself, and puts back the database it copied while
+Life Is was stopped. The one the new version left is kept in the data volume, in a folder named `failed-<time>`.
+After the push, GitHub publishes the website and the demo, which takes a minute or two. The script then checks that
+both answer and warns if one does not.
 
 How to read what it says:
 
 - `STOPPED: ... nothing was changed`: it stopped before touching anything. Fix what it names and run it again.
+  Typical causes: changes not yet committed, or Docker Desktop is not open.
 - `STOPPED: ... tests failed`: a test failed. Nothing was changed. One test that fails with "fetch failed" when the
   computer is busy, and passes when run alone, is not a real failure. Anything else is.
 - `the new version did not start; the previous one is running again`: the update was bad. You are back on the old
   version and the backup it names is safe.
 - `Done. Live: ...`: it worked.
 
-Run the script from the main Life Is folder, on a branch whose name has no slash in it.
+Run the script from the main Life Is folder. A branch name with a slash in it is fine. After a good deploy only the 5
+newest `before-*.tgz` backups are kept, and nothing else in `private/backups` is removed.
 
 ## 7. Go back to an earlier version
 
@@ -150,9 +163,15 @@ You do not need to do these yourself, but you need to know they exist so you can
 
 - **The tools Life Is is built on get security fixes.** Ask a helper: "Update the dependencies in core, server and
   frontend to their newest safe versions, run every test and walk-through, and tell me what changed." Then deploy.
-- **The phone apps must be rebuilt for the stores about once a year.** Google and Apple each ask that an app be
-  built against a recent version of their system, or it stops being offered to new people. Ask a helper: "Raise
-  the Android target version to what Google Play asks for now, rebuild, and test on a phone."
+- **The phone app must be rebuilt for the store about once a year.** Google asks that an app be built against a
+  recent version of Android, and a recent version of its Billing library (the part that takes the one-time unlock
+  payment), or it stops being offered to new people. There is no iPhone app yet. Ask a helper: "Raise the Android
+  target version and the Play Billing version to what Google Play asks for now, rebuild, and test on a phone." An
+  Android build needs your yes first, because it is heavy on this computer.
+- **Parts held back on Android.** The Android app leaves out Medicines, Caring for, Checkups, Check-in and Measures
+  for now, because Google Play will not publish medicine management from a personal account. They are listed in
+  `frontend/src/storeHold.js`. Nothing is deleted, and a browser or a Life Is you host shows them as before. To bring
+  them back, a helper empties that list and builds again.
 - **Node, the program Life Is runs on, gets new versions.** The `Dockerfile` names the one in use. A helper can
   raise it and run the tests.
 

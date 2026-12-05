@@ -33,9 +33,8 @@ const add = async (group, idea, fill) => {
 };
 await add('In an emergency', 'Breaker box', async (form) => {
   await form.getByLabel('What to know').fill('Gray panel on the back wall.\nEach switch is labeled.');
-  await form.getByLabel('Where it is').selectOption('new');
-  await form.getByLabel('The new place').fill('Garage › Back wall');
-  await form.getByRole('button', { name: 'Add', exact: true }).click(); await page.waitForTimeout(800);
+  await form.getByRole('combobox', { name: 'Where' }).click(); await form.getByRole('combobox', { name: 'Where' }).fill('Garage › Back wall'); await page.waitForTimeout(300);
+  await form.getByRole('option', { name: /Add a new spot called/ }).click(); await page.waitForTimeout(800);
 });
 await add('Who to call', 'Plumber', async (form) => { await form.getByLabel('A phone number').fill('555 0142'); await form.getByLabel('Anything to know about them').fill('Ask for Dana'); });
 await add('How the house works', 'Alarm', async (form) => { await form.getByLabel('What to know').fill('Code 4821'); await form.getByLabel(/Private/).check(); });

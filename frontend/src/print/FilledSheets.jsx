@@ -10,18 +10,12 @@
 import { createPortal } from 'react-dom';
 import PrintFrame from './PrintFrame';
 import { toDateInput } from '../components/ui';
+import { clockWords } from '../clock';
 
-const MEALS = ['breakfast', 'lunch', 'dinner', 'snack'];
+export { clockWords };
+
 const cap = (s) => s[0].toUpperCase() + s.slice(1);
 const at = (day) => new Date(`${day}T12:00:00`);
-
-/** "6:30 pm" from "18:30". */
-export function clockWords(time) {
-  const m = /^(\d{1,2}):(\d{2})$/.exec(time ?? '');
-  if (!m) return '';
-  const h = Number(m[1]);
-  return `${h % 12 || 12}:${m[2]} ${h < 12 ? 'am' : 'pm'}`;
-}
 
 /**
  * Keeps a list to `max` lines. When there is more, the last lines go and the final line says how many were left off
@@ -139,9 +133,9 @@ export function MealWeekSheet({ start, meals, groceries }) {
           <h3 className="fp-h font-display">Meals</h3>
           {days.map((d) => {
             const key = toDateInput(d);
+            // Already in order of the day (the server sorts them by time, "Any time" last); a meal's own name stands for it.
             const lines = meals.filter((m) => m.day === key)
-              .sort((a, b) => MEALS.indexOf(a.meal) - MEALS.indexOf(b.meal))
-              .map((m) => `${cap(m.meal)}: ${m.recipe_title || m.title || 'A meal'}`);
+              .map((m) => `${m.any_time ? 'Any time' : m.meal_name || cap(m.meal)}: ${m.recipe_title || m.title || 'A meal'}${m.leftover ? ' (leftovers)' : ''}${m.note ? ` - ${m.note}` : ''}`);
             return (
               <div key={key} data-day={key} className="fp-cell border-b border-gray-500" style={{ height: '0.98in', display: 'flex', gap: '0.08in' }}>
                 <b style={{ width: '0.55in', flex: 'none', fontSize: '10.5pt' }}>{d.toLocaleDateString('en-US', { weekday: 'short' })}<br /><span className="font-normal">{d.getMonth() + 1}/{d.getDate()}</span></b>

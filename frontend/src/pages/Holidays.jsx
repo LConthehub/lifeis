@@ -290,7 +290,7 @@ function HolidayStart({ id }) {
   };
   return (
     <div className="space-y-4">
-      <Link to="/plans/holidays" className="text-sm text-life-600 hover:underline dark:text-life-200">← Holidays</Link>
+      <Link to="/plans/holidays" className="inline-flex min-h-11 items-center text-sm text-life-600 hover:underline dark:text-life-200">← Holidays</Link>
       <div className="flex flex-wrap items-start gap-2">
         <div className="mr-auto">
           <h1 className="text-2xl font-semibold text-life-800 dark:text-life-50">{holiday.name}</h1>

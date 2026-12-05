@@ -1,0 +1,237 @@
+// Cooking mode: "Start cooking" opens one big step at a time (the other way, every step, is a tap away and is remembered on the
+// device); the amounts each step uses; Next step, Back and Undo; a fix to a step; your place kept across a reload and with no
+// connection; several dishes as tabs with one timer bar; Cook this meal on the week; Done cooking with a note; and how it all
+// fits a phone (375px, buttons 44px or taller) and a tablet either way up. Pictures go to the shots folder.
+import { browserChoice } from '../browser.mjs';
+import { chromium } from 'playwright-core';
+const [base, shots] = process.argv.slice(2);
+const results = [];
+const check = (name, ok, extra = '') => { results.push(`${ok ? 'PASS' : 'FAIL'} ${name}${!ok && extra ? ' :: ' + String(extra).replace(/\s+/g, ' ').slice(0, 400) : ''}`); };
+process.on('exit', () => console.log(results.join(String.fromCharCode(10))));
+
+const browser = await chromium.launch({ ...browserChoice, headless: true });
+const context = await browser.newContext({ viewport: { width: 375, height: 812 } });
+await context.addInitScript(() => {
+  Object.defineProperty(navigator, 'wakeLock', { configurable: true, value: { request: async () => ({ released: false, release: async () => {} }) } });
+});
+const page = await context.newPage();
+const bad = [];
+page.on('response', (r) => { if (r.url().includes('/api/') && r.status() >= 400) bad.push(`${r.request().method()} ${new URL(r.url()).pathname} ${r.status()}`); });
+page.on('pageerror', (e) => bad.push('page error: ' + e.message));
+const wait = (ms = 600) => page.waitForTimeout(ms);
+const send = (method, address, body) => page.evaluate(async ([m, a, b]) => { const r = await fetch(a, { method: m, headers: { 'Content-Type': 'application/json' }, body: b === undefined ? undefined : JSON.stringify(b) }); return r.status === 204 ? null : r.json(); }, [method, address, body]);
+const shot = (name) => page.screenshot({ path: `${shots}/cooking-mode-${name}.png` });
+
+await page.goto(base + '/'); await wait();
+await page.getByRole('textbox').first().fill('trial');
+await page.locator('input[type=password]').fill('trial-only-password-8021');
+await page.getByRole('button', { name: 'Sign in' }).click(); await wait(1500);
+
+const stew = await send('POST', '/api/kitchen/recipes', {
+  title: 'Slow Tomato Stew', servings: 4,
+  ingredients_text: '# For the base\n2 tbsp butter\n1 onion, chopped\n2 cups diced tomatoes\n1 tbsp olive oil\n1 tbsp sesame oil',
+  steps_text: 'Melt the butter in a wide pan.\n\nAdd the onion and cook until soft.\n\nAdd the oil and stir.\n\nSimmer gently, stirring now and then, until the sauce coats the back of a spoon, about 20 minutes.',
+});
+const soup = await send('POST', '/api/kitchen/recipes', {
+  title: 'Quick Carrot Soup', servings: 2,
+  ingredients_text: '1 cup stock\n2 carrots',
+  steps_text: 'Heat the stock.\n\nAdd the carrots and cook for 10 minutes.',
+});
+
+const view = page.locator('[data-cooking]');
+const stepText = async () => (await view.locator('[data-step-text]').innerText()).trim();
+const count = async () => (await view.locator('[data-step-count]').innerText()).trim();
+const overflow = () => page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth && document.body.scrollWidth <= window.innerWidth);
+const tall = async () => view.locator('button').evaluateAll((all) => all.filter((b) => b.getClientRects().length && getComputedStyle(b).visibility !== 'hidden')
+  .map((b) => [b.textContent.trim().slice(0, 24), Math.round(b.getBoundingClientRect().height)]).filter(([, h]) => h < 44));
+const open = async (id) => { await page.goto(`${base}/recipes/${id}`); await wait(900); await page.getByRole('button', { name: 'Start cooking' }).click(); await wait(900); };
+
+// ---- One big step ----
+await open(stew.id);
+check('"Start cooking" opens the cooking view', await view.isVisible());
+check('it starts with one big step: step 1 of 4 in large type', (await count()) === 'Step 1 of 4' && /^Melt the butter/.test(await stepText())
+  && (await view.locator('[data-step-text]').evaluate((el) => parseFloat(getComputedStyle(el).fontSize))) >= 28, await count());
+check('the amounts the step uses show under it ("Butter: 2 tbsp in the recipe")', /Butter: 2 tbsp in the recipe/.test(await view.locator('[data-uses]').innerText().catch(() => '')));
+check('one short line says these are the recipe\'s full amounts, once on the screen', (await view.innerText()).split('full amounts').length === 2);
+check('no line about numbers inside the words when the servings are the recipe\'s own', (await view.locator('[data-servings-line]').count()) === 0);
+check('the whole ingredient list is on the screen too (a phone opens it with a button)', (await view.getByRole('button', { name: 'Ingredients', exact: true }).count()) === 1);
+
+// Voice Control says the name on a button: each is used once.
+const names = (await view.locator('button:not([role=checkbox]):not([role=tab])').allInnerTexts()).map((t) => t.trim()).filter(Boolean);
+check('every button on the screen has a short visible name used only once: ' + names.join(' | '), new Set(names).size === names.length && names.includes('Next step') && names.includes('Back') && names.includes('Done cooking'), names.join(' | '));
+
+// Touching the words does nothing.
+await view.locator('[data-step-text]').click(); await view.locator('[data-uses]').click(); await wait(300);
+check('touching the recipe words does nothing', (await count()) === 'Step 1 of 4' && (await view.locator('[role=checkbox][aria-checked=true]').count()) === 0);
+
+// Next step, Back, Undo.
+const next = view.getByRole('button', { name: 'Next step', exact: true });
+await next.click(); await wait(500);
+check('Next step goes to step 2, with its own amounts', (await count()) === 'Step 2 of 4' && /^Add the onion/.test(await stepText()) && /Onion/.test(await view.locator('[data-uses]').innerText()));
+await next.click(); await wait(500);
+check('a step whose ingredient is not clear (just "oil") shows no amounts', (await count()) === 'Step 3 of 4' && (await view.locator('[data-uses]').count()) === 0);
+check('Undo shows after Next step', await view.getByRole('button', { name: 'Undo', exact: true }).isVisible());
+await view.getByRole('button', { name: 'Undo', exact: true }).click(); await wait(400);
+check('Undo puts it back to step 2', (await count()) === 'Step 2 of 4');
+await next.click(); await wait(400);
+await view.getByRole('button', { name: 'Back', exact: true }).click(); await wait(400);
+check('Back goes to the step before', (await count()) === 'Step 2 of 4');
+check('Undo is gone after Back', (await view.getByRole('button', { name: 'Undo', exact: true }).count()) === 0);
+await next.click(); await wait(400);
+await wait(6600);
+check('Undo goes away after about 6 seconds', (await view.getByRole('button', { name: 'Undo', exact: true }).count()) === 0);
+const where = async (id) => { const l = await send('GET', '/api/cooking/places'); return l.find((p) => p.recipe_id === id); };
+check('the place is kept on the server (step 3 of 4)', (await where(stew.id))?.position === 3 && (await where(stew.id))?.total === 4, JSON.stringify(await where(stew.id)));
+const bigNext = await next.evaluate((el) => Math.round(el.getBoundingClientRect().height));
+check('on a phone the Next step button is very tall (72px or more) and as wide as its column', bigNext >= 72, bigNext);
+
+// ---- A fix ----
+await view.getByRole('button', { name: 'Fix amounts', exact: true }).click(); await wait(400);
+const fix = page.locator('[data-fix]');
+check('"Fix amounts" opens a small form with a box for each ingredient', await fix.isVisible() && (await fix.locator('input[type=checkbox]').count()) === 5);
+await fix.getByRole('checkbox', { name: /olive oil/ }).check();
+await fix.getByLabel(/Amount for .*olive oil/).fill('1 tbsp');
+await shot('fix');
+await fix.getByRole('button', { name: 'Save fix' }).click(); await wait(700);
+check('after Save the step shows the fixed amount', /Olive oil: 1 tbsp/.test(await view.locator('[data-uses]').innerText().catch(() => '')) && (await fix.count()) === 0);
+
+// Phone shots.
+await shot('phone');
+await view.getByRole('button', { name: 'Ingredients', exact: true }).click(); await wait(400);
+check('on a phone the ingredients open with a button', await view.getByRole('heading', { name: /^Ingredients/ }).isVisible() && /olive oil/i.test(await view.innerText()));
+check('with the ingredients open the phone still fits, buttons 44px or taller', await overflow() && (await tall()).length === 0, JSON.stringify(await tall()));
+await shot('phone-ingredients');
+await view.getByRole('button', { name: 'Hide ingredients', exact: true }).click(); await wait(300);
+
+// ---- The place survives a reload; the fix is remembered ----
+await page.reload(); await wait(1000);
+await page.getByRole('button', { name: 'Start cooking' }).click(); await wait(1000);
+check('after a reload the place is where it was (step 3 of 4)', (await count()) === 'Step 3 of 4' && /^Add the oil/.test(await stepText()), await count());
+check('and the fix is still there', /Olive oil: 1 tbsp/.test(await view.locator('[data-uses]').innerText().catch(() => '')));
+
+// ---- With no connection ----
+await context.setOffline(true);
+await view.getByRole('button', { name: 'Next step', exact: true }).click(); await wait(500);
+check('with no connection cooking goes on (step 4 of 4)', (await count()) === 'Step 4 of 4');
+const kept = await page.evaluate(() => Object.entries(localStorage).filter(([k]) => k.startsWith('lifeis.cooking.place.')).map(([, v]) => JSON.parse(v)));
+check('the latest place is kept on the device, not yet sent', kept.length === 1 && kept[0].pending === true && kept[0].place.step === 3, JSON.stringify(kept));
+await context.setOffline(false);
+await page.evaluate(() => window.dispatchEvent(new Event('online'))); await wait(1800);
+check('when the connection is back it is sent', (await where(stew.id))?.position === 4, JSON.stringify(await where(stew.id)));
+const keptAfter = await page.evaluate(() => Object.entries(localStorage).filter(([k]) => k.startsWith('lifeis.cooking.place.')).map(([, v]) => JSON.parse(v)));
+check('and no longer waits on the device', keptAfter.length === 1 && keptAfter[0].pending === false, JSON.stringify(keptAfter));
+check('a timer step offers its timer: "Start 20 min timer"', (await view.getByRole('button', { name: 'Start 20 min timer' }).count()) === 1);
+await view.getByRole('button', { name: 'Back', exact: true }).click(); await wait(500);
+
+// ---- Two ways to lay it out ----
+await view.getByRole('button', { name: 'All steps', exact: true }).click(); await wait(500);
+const allSteps = view.locator('[data-all-steps]');
+check('"All steps" shows every step with the ingredients and a box to tick', await allSteps.isVisible() && (await view.locator('ol [role=checkbox]').count()) === 4);
+check('each step shows what it uses', /Butter: 2 tbsp in the recipe/.test(await allSteps.innerText()));
+await shot('all-steps');
+await page.reload(); await wait(1000);
+await page.getByRole('button', { name: 'Start cooking' }).click(); await wait(1000);
+check('the layout is remembered on this device', await view.locator('[data-all-steps]').isVisible());
+await view.getByRole('button', { name: 'One big step', exact: true }).click(); await wait(400);
+check('and the button switches back', (await view.locator('[data-all-steps]').count()) === 0 && (await count()).startsWith('Step 3 of 4'));
+
+// ---- Two dishes ----
+await view.getByRole('button', { name: 'Add a dish', exact: true }).click(); await wait(500);
+const picker = page.locator('[data-picker]');
+await picker.getByLabel('Find a recipe').fill('carrot'); await wait(300);
+check('"Add a dish" is a searchable list of the recipes', (await picker.getByRole('button', { name: /Quick Carrot Soup/ }).count()) === 1 && (await picker.getByRole('button', { name: /Slow Tomato Stew/ }).count()) === 0);
+await picker.getByRole('button', { name: /Quick Carrot Soup/ }).click(); await wait(1000);
+const tabs = view.getByRole('tab');
+check('two dishes are two tabs, each with its step', (await tabs.count()) === 2 && /Slow Tomato Stew\s+3 of 4/.test(await tabs.nth(0).innerText()) && /Quick Carrot Soup\s+1 of 2/.test(await tabs.nth(1).innerText()), (await view.getByRole('tablist').innerText()));
+check('the new dish is open at its own first step', (await count()) === 'Step 1 of 2' && /^Heat the stock/.test(await stepText()));
+await next.click(); await wait(500);
+await tabs.nth(0).click(); await wait(400);
+check('Next step changed only the open dish: the stew is still at step 3', (await count()) === 'Step 3 of 4');
+await tabs.nth(1).click(); await wait(400);
+check('and the soup is at step 2', (await count()) === 'Step 2 of 2');
+// A timer for the soup, named with its dish, in one bar.
+await view.getByRole('button', { name: /Set a timer for step/ }).click();
+await view.getByLabel('Minutes').fill('10');
+await view.getByRole('button', { name: 'Start', exact: true }).click(); await wait(800);
+await tabs.nth(0).click(); await wait(300);
+const bar = view.locator('[data-timers]');
+check('one timer bar for all dishes, naming the timer\'s dish, while the other dish is open', (await bar.count()) === 1 && /Quick Carrot Soup/.test(await bar.innerText()), await bar.innerText().catch(() => ''));
+check('with two dishes the phone still fits and every button is 44px or taller', await overflow() && (await tall()).length === 0, JSON.stringify(await tall()));
+await shot('dishes-timer');
+check('every place is on the server for each dish', (await send('GET', '/api/cooking/places')).length >= 2);
+
+// ---- Dark ----
+await page.evaluate(() => document.documentElement.classList.add('dark')); await wait(300);
+await shot('dark');
+await page.evaluate(() => document.documentElement.classList.remove('dark'));
+
+// ---- Tablets ----
+await page.setViewportSize({ width: 1180, height: 820 }); await wait(500);
+const box = (sel) => view.locator(sel).first().evaluate((el) => { const b = el.getBoundingClientRect(); return { x: Math.round(b.x), y: Math.round(b.y), w: Math.round(b.width), h: Math.round(b.height) }; });
+const ing = await box('aside');
+const area = await box('[data-step-area]');
+const nextBox = await box('[data-footer] button');
+check('tablet held sideways: the ingredients are beside the step', ing.x > area.x + area.w - 5 && Math.abs(ing.y - area.y) < 80, JSON.stringify([ing, area]));
+check('Next step is at least 96px tall and as wide as its column on a tablet', nextBox.h >= 96 && nextBox.w >= area.w - 40, JSON.stringify(nextBox));
+await shot('tablet-landscape');
+await page.setViewportSize({ width: 820, height: 1180 }); await wait(500);
+const ing2 = await box('aside');
+const area2 = await box('[data-step-area]');
+check('tablet held upright: the ingredients are above the step', ing2.y + ing2.h <= area2.y + 5, JSON.stringify([ing2, area2]));
+await shot('tablet-portrait');
+const before = (await box('[data-footer]')).y;
+await tabs.nth(1).click(); await wait(300);
+check('the buttons stay in the same place from one step and one dish to the next', (await box('[data-footer]')).y === before || Math.abs((await box('[data-footer]')).y - before) <= 1);
+await page.setViewportSize({ width: 375, height: 812 }); await wait(400);
+
+// ---- Done cooking, with a note ----
+await tabs.nth(0).click(); await wait(300);
+await view.getByRole('button', { name: 'Done cooking', exact: true }).click(); await wait(700);
+const done = page.locator('[data-done-screen]');
+check('Done cooking shows one screen that can be skipped, offering a note for next time', await done.isVisible() && /A note for next time/.test(await done.innerText()) && (await done.getByRole('button', { name: 'Skip', exact: true }).count()) === 1);
+check('this dish came from the recipe page, so there is no offer to mark a meal cooked', !/Mark meal cooked/.test(await done.innerText()));
+check('the place for that dish is cleared and the other stays', !(await where(stew.id)) && Boolean(await where(soup.id)));
+await shot('done');
+await done.getByLabel('A note for next time').fill('Use less sesame oil.'); await done.getByRole('button', { name: 'Save note' }).click(); await wait(700);
+check('Save note adds the line to the recipe notes', /Use less sesame oil\./.test((await send('GET', `/api/kitchen/recipes/${stew.id}`)).notes ?? ''));
+await done.getByRole('button', { name: 'Close', exact: true }).click(); await wait(500);
+check('the other dish stays open as a tab', (await tabs.count()) === 1 && /Quick Carrot Soup/.test(await tabs.nth(0).innerText()));
+await view.getByRole('button', { name: 'Done cooking', exact: true }).click(); await wait(500);
+await page.getByRole('button', { name: 'Skip', exact: true }).click(); await wait(500);
+check('skipping changes nothing but clearing the place; the cooking view closes with the last dish', (await view.count()) === 0 && !(await where(soup.id)) && !(await send('GET', `/api/kitchen/recipes/${soup.id}`)).notes);
+
+// ---- Cook this meal, from the week ----
+const day = new Date(); const dayText = `${day.getFullYear()}-${String(day.getMonth() + 1).padStart(2, '0')}-${String(day.getDate()).padStart(2, '0')}`;
+const meal1 = await send('POST', '/api/kitchen/plan', { day: dayText, meal: 'dinner', recipe_id: stew.id, servings: null });
+const meal2 = await send('POST', '/api/kitchen/plan', { day: dayText, meal: 'dinner', recipe_id: soup.id, servings: null });
+await page.goto(base + '/week'); await wait(1200);
+const cookBtn = page.getByRole('button', { name: /Cook this meal: Dinner/ });
+check('a day with recipes on a meal has "Cook this meal"', (await cookBtn.count()) === 1, await cookBtn.count());
+await cookBtn.click(); await wait(1500);
+check('it opens every recipe on the meal as tabs', (await tabs.count()) === 2, await view.getByRole('tablist').innerText().catch(() => ''));
+await next.click(); await wait(700);
+const placed = await send('GET', '/api/cooking/places');
+check('each dish keeps the meal it came from', placed.some((p) => p.recipe_id === stew.id && p.meal_plan_id === meal1.id), JSON.stringify(placed));
+await view.getByRole('button', { name: 'Done cooking', exact: true }).click(); await wait(700);
+const offer = page.locator('[data-done-screen]');
+check('a dish that came from the week offers to mark the meal cooked', /Mark meal cooked/.test(await offer.innerText()), await offer.innerText());
+await offer.getByRole('button', { name: 'Mark meal cooked' }).click(); await wait(900);
+check('marking it cooked says what happened, using the pantry', /Taken out of the pantry/.test(await offer.innerText()));
+await offer.getByRole('button', { name: 'Close', exact: true }).click(); await wait(400);
+await next.click(); await wait(600);
+await view.getByRole('button', { name: 'Leave', exact: true }).click(); await wait(600);
+check('Leave closes the view and keeps the place in the other dish', (await view.count()) === 0 && Boolean(await where(soup.id)));
+check('the week shows the stew cooked', /cooked ✓/.test(await page.locator('main').innerText()));
+await send('DELETE', `/api/cooking/places/${soup.id}`);
+await send('DELETE', `/api/kitchen/plan/${meal1.id}`); await send('DELETE', `/api/kitchen/plan/${meal2.id}`);
+
+// ---- A different serving count says numbers inside a step are not changed ----
+await page.goto(`${base}/recipes/${soup.id}`); await wait(900);
+await page.getByLabel('Serves').fill('4'); await wait(900);
+await page.getByRole('button', { name: 'Start cooking' }).click(); await wait(1000);
+check('with other servings, one short line says numbers inside a step\'s words are not changed', (await view.locator('[data-servings-line]').count()) === 1 && /Numbers written inside a step/.test(await view.innerText()));
+await view.getByRole('button', { name: 'Leave', exact: true }).click(); await wait(300);
+await send('DELETE', `/api/cooking/places/${soup.id}`);
+
+check('no failed requests or page errors', bad.length === 0, bad.join('; '));
+await browser.close();

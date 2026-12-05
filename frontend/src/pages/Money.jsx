@@ -74,7 +74,7 @@ export default function Money() {
       <section className={cardClass}>
         <div className="mb-1 flex items-center gap-2">
           <h2 className="flex-1 font-semibold text-life-800 dark:text-life-50">Categories</h2>
-          <button type="button" onClick={() => setModal({ category: {} })} className="text-sm text-life-600 hover:underline dark:text-life-200">+ Add</button>
+          <button type="button" onClick={() => setModal({ category: {} })} className="inline-flex min-h-11 items-center text-sm text-life-600 hover:underline dark:text-life-200">+ Add</button>
         </div>
         {data.categories.length === 0 && <p className="text-sm text-gray-500 dark:text-life-300">None yet. Add one for each kind of spending you want to keep an eye on (groceries, the house, fun) and give it an amount for the month.</p>}
         <ul className="divide-y divide-life-100 dark:divide-life-800">
@@ -82,7 +82,7 @@ export default function Money() {
             <li key={c.id} className="py-2.5" data-category={c.name}>
               <div className="flex flex-wrap items-baseline gap-x-2 text-sm">
                 {c.mine
-                  ? <button type="button" onClick={() => setModal({ category: c })} className="flex-1 text-left font-medium text-gray-800 hover:underline dark:text-life-50">{c.name}</button>
+                  ? <button type="button" onClick={() => setModal({ category: c })} className="min-h-11 flex-1 text-left font-medium text-gray-800 hover:underline dark:text-life-50">{c.name}</button>
                   : <span className="flex-1 font-medium text-gray-800 dark:text-life-50">{c.name}</span>}
                 <span className="tabular-nums text-gray-600 dark:text-life-100">{money(c.spent, sign)} of {money(c.monthly_cents, sign)}</span>
                 <span className={`tabular-nums ${c.left < 0 ? 'font-medium text-red-600' : 'text-gray-500 dark:text-life-300'}`}>{c.left < 0 ? `over by ${money(-c.left, sign)}` : `${money(c.left, sign)} left`}</span>
@@ -207,7 +207,7 @@ function CategoryForm({ category, people, onDone }) {
           <legend className="text-sm font-medium text-gray-700 dark:text-life-100">Who sees it</legend>
           <p className="mb-1 text-xs text-gray-500 dark:text-life-300">Only you, unless you check someone. They see this category and what's spent in it, and can add to it. They can't change its amount or see any other category.</p>
           {people.map((p) => (
-            <label key={p.id} className="flex items-center gap-2 py-1 text-sm text-gray-800 dark:text-life-50">
+            <label key={p.id} className="min-h-11 flex items-center gap-2 py-1 text-sm text-gray-800 dark:text-life-50">
               <input type="checkbox" checked={shared.includes(p.id)} onChange={() => toggle(p.id)} /> {p.name}
             </label>
           ))}

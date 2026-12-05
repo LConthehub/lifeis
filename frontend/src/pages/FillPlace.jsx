@@ -174,7 +174,7 @@ export default function FillPlace() {
 
   return (
     <div className="space-y-4">
-      <Link to={`/things/places/${placeId}`} className="text-sm text-life-600 hover:underline dark:text-life-200">← {place.name}</Link>
+      <Link to={`/things/places/${placeId}`} className="inline-flex min-h-11 items-center text-sm text-life-600 hover:underline dark:text-life-200">← {place.name}</Link>
       <div>
         <h1 className="text-xl font-semibold text-life-800 dark:text-life-50">Filling {place.name}</h1>
         {place.path !== place.name && <p className="text-xs text-gray-500 dark:text-life-300">{place.path}</p>}

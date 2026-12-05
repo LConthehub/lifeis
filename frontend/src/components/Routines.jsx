@@ -311,7 +311,7 @@ export function RoutinesCard() {
   if (times.length === 0) {
     return (
       <section className={cardClass} data-section="routines">
-        <div className="flex items-baseline gap-2"><h2 className="flex-1 font-semibold text-life-800 dark:text-life-50">Routines</h2><Link to="/routines" className="text-xs text-life-600 hover:underline dark:text-life-200">Routines →</Link></div>
+        <div className="flex items-baseline gap-2"><h2 className="flex-1 font-semibold text-life-800 dark:text-life-50">Routines</h2><Link to="/routines" className="inline-flex min-h-11 items-center text-xs text-life-600 hover:underline dark:text-life-200">Routines →</Link></div>
         <p className="text-sm text-gray-500 dark:text-life-300">Nothing to check off today.</p>
       </section>
     );

@@ -26,6 +26,8 @@ import { sharing, within } from './household.ts';
 import { holidays } from './holidays.ts';
 import { reminders, zoneNow, type Channel, type Digest, type ReminderTools } from './reminders.ts';
 import { addDays, clean, dayNumber, stamp, todayOf, type Clock } from './small.ts';
+import { placePaths } from './inventory.ts';
+import { coldWaterWords, isFreezerPath, thawLead } from './thaw.ts';
 
 export const PREP_RULES = ['night_before', 'morning_of', 'hours_before'] as const;
 export type PrepRule = (typeof PREP_RULES)[number];
@@ -39,8 +41,9 @@ const MAX_STEPS = 20;
 /** A reminder whose time went by this many minutes ago is still sent (the server looks once a minute); older is dropped. */
 export const GRACE_MINUTES = 15;
 
-export type PrepStepInput = { words: string; rule: PrepRule; at?: string | null; hours?: number | null };
-export type PrepStep = { id: number; words: string; rule: PrepRule; at: string | null; hours: number | null; /** In words: "the night before at 8 pm". */ when: string };
+/** `remind: false` keeps the step on the recipe and the week and sends no reminder for it. Left out: a reminder is sent. */
+export type PrepStepInput = { words: string; rule: PrepRule; at?: string | null; hours?: number | null; remind?: boolean };
+export type PrepStep = { id: number; words: string; rule: PrepRule; at: string | null; hours: number | null; remind: boolean; /** In words: "the night before at 8 pm". */ when: string };
 export type Moment = { day: string; time: string };
 export type Coming = {
   /** Stays the same for the same step, meal and time; used to send each reminder once. */
@@ -52,8 +55,12 @@ export type Coming = {
   what: string;
   eat_time: string;
   words: string;
+  /** False for a step that is shown but never sent. */
+  remind: boolean;
   /** 'recipe' for a step kept on the recipe, 'meal' for a one-off on the planned meal. */
-  source: 'recipe' | 'meal';
+  source: 'recipe' | 'meal' | 'thaw';
+  /** For 'thaw' (food only in a freezer, worked out, never kept): what to move, by which day in words, whether that day has passed, and the cold water way (only once it has). */
+  thaw?: { name: string; by: string; late: boolean; cold_water: string | null };
   due_day: string;
   due_time: string;
   /** "tonight 8 pm", "tomorrow morning 7 am". */
@@ -76,6 +83,20 @@ export function prepTime(step: { rule: PrepRule; at?: string | null; hours?: num
   const dayShift = Math.floor(total / 1440);
   const within = total - dayShift * 1440;
   return { day: addDays(day, dayShift), time: `${pad(Math.floor(within / 60))}:${pad(within % 60)}` };
+}
+
+/** The built-in meal whose usual time is nearest a time of day ("14:00" is a snack). A time that isn't one: dinner. */
+export function nearestMeal(time: string | null | undefined): Meal {
+  if (!timeOk(time)) return 'dinner';
+  const here = minutesOf(time);
+  let best: Meal = 'dinner';
+  let gap = Infinity;
+  for (const meal of ['breakfast', 'lunch', 'dinner', 'snack'] as const) {
+    const apart = Math.abs(minutesOf(EAT_DEFAULTS[meal]) - here);
+    const far = Math.min(apart, 1440 - apart);
+    if (far < gap) { gap = far; best = meal; }
+  }
+  return best;
 }
 
 /** Minutes since the start of day number 0, for comparing two moments. */
@@ -112,11 +133,11 @@ export function ruleWords(step: { rule: PrepRule; at?: string | null; hours?: nu
 }
 
 /** Steps as lines of text for the download: "night before 20:00: Thaw the chicken". */
-export function prepAsText(steps: { words: string; rule: PrepRule; at: string | null; hours: number | null }[]): string {
+export function prepAsText(steps: { words: string; rule: PrepRule; at: string | null; hours: number | null; remind?: boolean }[]): string {
   return steps.map((s) => {
     const rule = s.rule === 'night_before' ? `night before ${timeOk(s.at) ? s.at : NIGHT_AT}`
       : s.rule === 'morning_of' ? `morning of ${timeOk(s.at) ? s.at : MORNING_AT}` : `${Math.round(s.hours ?? 1)} hours before`;
-    return `${rule}: ${s.words.replace(/\s*\n\s*/g, ' ')}`;
+    return `${rule}${s.remind === false ? ' no reminder' : ''}: ${s.words.replace(/\s*\n\s*/g, ' ')}`;
   }).join('\n');
 }
 
@@ -124,12 +145,13 @@ export function prepAsText(steps: { words: string; rule: PrepRule; at: string | 
 export function prepFromText(text: string): PrepStepInput[] {
   const out: PrepStepInput[] = [];
   for (const line of text.replace(/\r/g, '').split('\n')) {
-    const m = /^\s*(?:(night before|morning of)\s+([01]\d|2[0-3]):([0-5]\d)|(\d{1,2})\s+hours?\s+before)\s*:\s*(.+?)\s*$/i.exec(line);
+    const m = /^\s*(?:(night before|morning of)\s+([01]\d|2[0-3]):([0-5]\d)|(\d{1,2})\s+hours?\s+before)(\s+no reminder)?\s*:\s*(.+?)\s*$/i.exec(line);
     if (!m) continue;
-    const words = clean(m[5], 300);
+    const words = clean(m[6], 300);
     if (!words) continue;
-    if (m[1]) out.push({ words, rule: m[1].toLowerCase() === 'night before' ? 'night_before' : 'morning_of', at: `${m[2]}:${m[3]}` });
-    else if (Number(m[4]) >= 1 && Number(m[4]) <= 72) out.push({ words, rule: 'hours_before', hours: Number(m[4]) });
+    const quiet = m[5] ? { remind: false } : {};
+    if (m[1]) out.push({ words, rule: m[1].toLowerCase() === 'night before' ? 'night_before' : 'morning_of', at: `${m[2]}:${m[3]}`, ...quiet });
+    else if (Number(m[4]) >= 1 && Number(m[4]) <= 72) out.push({ words, rule: 'hours_before', hours: Number(m[4]), ...quiet });
     if (out.length >= MAX_STEPS) break;
   }
   return out;
@@ -143,15 +165,15 @@ export function tidyStep(raw: PrepStepInput): PrepStepInput {
   if (raw.rule === 'hours_before') {
     const hours = Number(raw.hours);
     if (!Number.isInteger(hours) || hours < 1 || hours > 72) throw new Problem(400, 'Hours before is a whole number from 1 to 72');
-    return { words, rule: raw.rule, at: null, hours };
+    return { words, rule: raw.rule, at: null, hours, remind: raw.remind !== false };
   }
   const at = raw.at ?? (raw.rule === 'night_before' ? NIGHT_AT : MORNING_AT);
   if (!timeOk(at)) throw new Problem(400, 'Pick a time of day, like 20:00');
-  return { words, rule: raw.rule, at, hours: null };
+  return { words, rule: raw.rule, at, hours: null, remind: raw.remind !== false };
 }
 
-type StepRow = { id: number; words: string; rule: PrepRule; at_time: string | null; hours: number | null };
-const asStep = (r: StepRow): PrepStep => ({ id: r.id, words: r.words, rule: r.rule, at: r.at_time, hours: r.hours, when: ruleWords({ rule: r.rule, at: r.at_time, hours: r.hours }) });
+type StepRow = { id: number; words: string; rule: PrepRule; at_time: string | null; hours: number | null; remind: number };
+const asStep = (r: StepRow): PrepStep => ({ id: r.id, words: r.words, rule: r.rule, at: r.at_time, hours: r.hours, remind: r.remind !== 0, when: ruleWords({ rule: r.rule, at: r.at_time, hours: r.hours }) });
 
 export function prep(db: Db, owner: number, clock: Clock = () => new Date()) {
   // Whose rows this sign-in sees: every adult's, for an adult (household.ts). Set before each call.
@@ -166,7 +188,7 @@ export function prep(db: Db, owner: number, clock: Clock = () => new Date()) {
   }
 
   async function steps(q: Queries, column: 'recipe_id' | 'meal_plan_id', id: number): Promise<PrepStep[]> {
-    return (await q.all<StepRow>(`SELECT id, words, rule, at_time, hours FROM prep_steps WHERE ${mine()} AND ${column} = ? ORDER BY sort_order, id`, [id])).map(asStep);
+    return (await q.all<StepRow>(`SELECT id, words, rule, at_time, hours, remind FROM prep_steps WHERE ${mine()} AND ${column} = ? ORDER BY sort_order, id`, [id])).map(asStep);
   }
 
   async function replace(q: Queries, column: 'recipe_id' | 'meal_plan_id', id: number, list: PrepStepInput[]): Promise<void> {
@@ -175,31 +197,62 @@ export function prep(db: Db, owner: number, clock: Clock = () => new Date()) {
     const tidy = list.map(tidyStep);
     await q.run(`DELETE FROM prep_steps WHERE ${mine()} AND ${column} = ?`, [id]);
     for (const [i, s] of tidy.entries()) {
-      await q.run(`INSERT INTO prep_steps (owner_id, ${column}, words, rule, at_time, hours, sort_order) VALUES (?, ?, ?, ?, ?, ?, ?)`,
-        [owner, id, s.words, s.rule, s.at ?? null, s.hours ?? null, i]);
+      await q.run(`INSERT INTO prep_steps (owner_id, ${column}, words, rule, at_time, hours, remind, sort_order) VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
+        [owner, id, s.words, s.rule, s.at ?? null, s.hours ?? null, s.remind === false ? 0 : 1, i]);
     }
   }
 
-  type MealRow = { id: number; day: string; meal: Meal; recipe_id: number | null; title: string | null; recipe_title: string | null; eat_time: string | null };
+  type MealRow = { id: number; day: string; meal: Meal; recipe_id: number | null; title: string | null; recipe_title: string | null; eat_time: string | null; name_time: string | null };
   const mealRows = (from: string, to: string) => db.all<MealRow>(
-    `SELECT m.id, m.day, m.meal, m.recipe_id, m.title, r.title AS recipe_title, m.eat_time FROM meal_plan m LEFT JOIN recipes r ON r.id = m.recipe_id
+    `SELECT m.id, m.day, m.meal, m.recipe_id, m.title, r.title AS recipe_title, m.eat_time, n.eat_time AS name_time FROM meal_plan m
+     LEFT JOIN recipes r ON r.id = m.recipe_id LEFT JOIN meal_names n ON n.id = m.meal_name_id
      WHERE ${mine('m.owner_id')} AND m.day >= ? AND m.day <= ? AND m.cooked_on IS NULL ORDER BY m.day, m.id`, [from, to]);
+
+  /** Food a meal's recipe uses that the pantry keeps only in a freezer: when to move it to the fridge. Never sent late; a day gone by shows the cold water way. */
+  async function thaws(m: MealRow, eat: string, today: string, paths: () => Promise<Map<number, string>>): Promise<Coming[]> {
+    if (m.recipe_id === null || m.day < today) return [];
+    const rows = await db.all<{ id: number; name: string; quantity: number | null; unit: string | null; place_id: number | null; location: string | null; thawing_qty: number | null }>(
+      `SELECT DISTINCT p.id, i.name, p.quantity, p.unit, p.place_id, p.location, p.thawing_qty FROM recipe_lines l JOIN pantry p ON p.ingredient_id = l.ingredient_id
+       JOIN ingredients i ON i.id = p.ingredient_id WHERE l.recipe_id = ? AND l.part = 'ingredients' AND l.is_heading = 0 AND ${mine('p.owner_id')} ORDER BY i.name`, [m.recipe_id]);
+    const out: Coming[] = [];
+    for (const p of rows) {
+      if (p.quantity === 0 || (p.thawing_qty ?? 0) > 0) continue;
+      if (!(p.place_id !== null ? isFreezerPath((await paths()).get(p.place_id)) : p.location === 'freezer')) continue;
+      const lead = thawLead(p.quantity, p.unit);
+      const due: Moment = lead.big ? { day: addDays(m.day, -lead.days), time: '08:00' } : { day: addDays(m.day, -1), time: NIGHT_AT };
+      const late = due.day < today;
+      const gap = dayNumber(due.day) - dayNumber(today);
+      const by = gap === 0 ? 'today' : gap === 1 ? 'tomorrow' : gap >= 2 && gap <= 6 ? WEEKDAYS[new Date(`${due.day}T00:00:00Z`).getUTCDay()]! : due.day;
+      const name = p.name.charAt(0).toUpperCase() + p.name.slice(1);
+      out.push({
+        key: `${m.id}|thaw${p.id}|${due.day}T${due.time}`, meal_id: m.id, meal_day: m.day, meal: m.meal, what: m.recipe_title ?? m.title ?? m.meal,
+        eat_time: eat, words: late ? `${name} is still in the freezer` : `${name}: Move to the fridge by ${by}`, remind: !late, source: 'thaw',
+        due_day: due.day, due_time: due.time, label: whenWords(due, today),
+        thaw: { name: p.name, by, late, cold_water: late ? coldWaterWords(p.quantity, p.unit) : null },
+      });
+    }
+    return out;
+  }
 
   /** Every step of the meals eaten between two days, worked out. Past ones are left out unless `past` says otherwise. */
   async function coming(from: string, to: string, today: string, past: Moment | null): Promise<Coming[]> {
     const out: Coming[] = [];
+    let pathMap: Map<number, string> | null = null;
+    const paths = async () => (pathMap ??= placePaths(await db.all(`SELECT id, parent_id, name, note FROM places WHERE ${mine('owner_id')}`)));
     for (const m of await mealRows(from, to)) {
-      const eat = timeOk(m.eat_time) ? m.eat_time : EAT_DEFAULTS[m.meal];
+      // The meal's own time; else the time of its own meal name ("Meal prep" at 14:00); else the usual for the built-in meal it sits under.
+      const eat = timeOk(m.eat_time) ? m.eat_time : timeOk(m.name_time) ? m.name_time : EAT_DEFAULTS[m.meal];
       const rows = await db.all<StepRow & { source: 'recipe' | 'meal' }>(
-        `SELECT id, words, rule, at_time, hours, 'meal' AS source FROM prep_steps WHERE ${mine()} AND meal_plan_id = ?
-         UNION ALL SELECT id, words, rule, at_time, hours, 'recipe' AS source FROM prep_steps WHERE ${mine()} AND recipe_id = ? AND ? IS NOT NULL
+        `SELECT id, words, rule, at_time, hours, remind, 'meal' AS source FROM prep_steps WHERE ${mine()} AND meal_plan_id = ?
+         UNION ALL SELECT id, words, rule, at_time, hours, remind, 'recipe' AS source FROM prep_steps WHERE ${mine()} AND recipe_id = ? AND ? IS NOT NULL
          ORDER BY source DESC, id`, [m.id, m.recipe_id, m.recipe_id]);
+      out.push(...await thaws(m, eat, today, paths));
       for (const r of rows) {
         const due = prepTime({ rule: r.rule, at: r.at_time, hours: r.hours }, m.day, eat);
         if (past && momentMinutes(due) < momentMinutes(past)) continue;
         out.push({
           key: `${m.id}|${r.source}${r.id}|${due.day}T${due.time}`, meal_id: m.id, meal_day: m.day, meal: m.meal, what: m.recipe_title ?? m.title ?? m.meal,
-          eat_time: eat, words: r.words, source: r.source, due_day: due.day, due_time: due.time, label: whenWords(due, today),
+          eat_time: eat, words: r.words, remind: r.remind !== 0, source: r.source, due_day: due.day, due_time: due.time, label: whenWords(due, today),
         });
       }
     }
@@ -208,10 +261,11 @@ export function prep(db: Db, owner: number, clock: Clock = () => new Date()) {
 
   /** A planned meal's time to eat and its own prep steps (the recipe's are listed apart, as they belong to the recipe). */
   async function mealOf(mealId: number): Promise<{ meal_id: number; meal: Meal; eat_time: string | null; default_eat_time: string; steps: PrepStep[]; recipe_steps: PrepStep[] }> {
-    const m = await db.get<{ id: number; meal: Meal; recipe_id: number | null; eat_time: string | null }>(`SELECT id, meal, recipe_id, eat_time FROM meal_plan WHERE id = ? AND ${mine()}`, [mealId]);
+    const m = await db.get<{ id: number; meal: Meal; recipe_id: number | null; eat_time: string | null; name_time: string | null }>(
+      `SELECT m.id, m.meal, m.recipe_id, m.eat_time, n.eat_time AS name_time FROM meal_plan m LEFT JOIN meal_names n ON n.id = m.meal_name_id WHERE m.id = ? AND ${mine('m.owner_id')}`, [mealId]);
     if (!m) throw new Problem(404, "That meal isn't here anymore. It may have been deleted.");
     return {
-      meal_id: m.id, meal: m.meal, eat_time: m.eat_time, default_eat_time: EAT_DEFAULTS[m.meal],
+      meal_id: m.id, meal: m.meal, eat_time: m.eat_time, default_eat_time: timeOk(m.name_time) ? m.name_time : EAT_DEFAULTS[m.meal],
       steps: await steps(db, 'meal_plan_id', m.id), recipe_steps: m.recipe_id ? await steps(db, 'recipe_id', m.recipe_id) : [],
     };
   }
@@ -257,7 +311,7 @@ export function prep(db: Db, owner: number, clock: Clock = () => new Date()) {
       dayNumber(from); dayNumber(to);
       const now = await localNow();
       // A step is due at most 72 hours before its meal.
-      return (await coming(from, addDays(to, 4), now.day, keepPast ? null : now)).filter((c) => c.due_day >= from && c.due_day <= to);
+      return (await coming(from, addDays(to, 4), now.day, keepPast ? null : now)).filter((c) => (c.due_day >= from && c.due_day <= to) || (c.thaw?.late === true && c.meal_day >= from && c.meal_day <= to));
     },
   };
   return sharing(db, owner, (ids) => { reach = ids; }, part);
@@ -283,6 +337,7 @@ export async function prepDue(db: Db, now: Date, tools: ReminderTools): Promise<
     const nowMinutes = momentMinutes(here);
     const ready: Coming[] = [];
     for (const c of await mine.due(here.day, here.day, true)) {
+      if (!c.remind) continue; // shown on the recipe and the week, never sent
       const late = nowMinutes - momentMinutes({ day: c.due_day, time: c.due_time });
       if (late < 0 || late > GRACE_MINUTES) continue;
       const made = await db.run('INSERT OR IGNORE INTO prep_sent (owner_id, key, sent_at) VALUES (?, ?, ?)', [row.user_id, c.key, stamp(now)]);

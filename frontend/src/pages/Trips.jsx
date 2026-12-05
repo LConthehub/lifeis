@@ -181,7 +181,7 @@ export function CatchLogPage() {
   const del = (path) => act(() => axios.delete(`${API}/${path}`));
   return (
     <div className="space-y-4">
-      <Link to={`/plans/${planId}`} className="text-sm text-life-600 hover:underline dark:text-life-200">← {year.trip.name} {year.year}</Link>
+      <Link to={`/plans/${planId}`} className="inline-flex min-h-11 items-center text-sm text-life-600 hover:underline dark:text-life-200">← {year.trip.name} {year.year}</Link>
       <h1 className="text-2xl font-semibold text-life-800 dark:text-life-50">Catch log</h1>
       <nav aria-label="Years" className="flex flex-wrap gap-1.5">
         {year.trip.years.map((y) => (

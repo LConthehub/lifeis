@@ -74,6 +74,14 @@ it('a copied recipe page is read without its header, buttons, rating or photo cr
 });
 
 it('a recipe typed by hand keeps a first line that looks like a page button only when it is all there is', () => {
-  expect(readPasted('Save').title).toBe('Save');
+  expect(readPasted('Save').title).toBe('Untitled recipe');
   expect(readPasted('Rice\n4.8\n1 cup rice').title).toBe('Rice');
+});
+
+it('a recipe name that is a skip link is not used, in schema.org data or pasted text', () => {
+  const data = { '@type': 'Recipe', name: 'Skip to content', headline: 'Fried Plums', recipeIngredient: ['4 plums'], recipeInstructions: ['Fry.', 'Food Stylist: A Stylist'] };
+  expect(readSchemaOrg(data)).toMatchObject({ title: 'Fried Plums', steps_text: 'Fry.' });
+  expect(readSchemaOrg({ ...data, headline: undefined }).title).toBe('Untitled recipe');
+  expect(readPasted('Skip to content\nSave\n4 plums\nFry them.\nPrompt: not a credit').steps_text).toContain('Prompt: not a credit');
+  expect(readPasted('Fried Plums\nRate\nSave\n\n4 plums\nFry them.\nProp Stylist: A Person').steps_text).toBe('Fry them.');
 });

@@ -1,5 +1,5 @@
 import { beforeEach, expect, it } from 'vitest';
-import type { Db } from '../src/db.ts';
+import { atomic, type Db } from '../src/db.ts';
 import { memoryDb } from './memoryDb.ts';
 
 let db: Db;
@@ -46,4 +46,20 @@ it("someone else's write waits for an open transaction, and isn't undone with it
   await tx2.run('INSERT INTO pantry (name) VALUES (?)', ['second']);
   await tx2.commit();
   expect(await names()).toEqual(['outside', 'second']);
+});
+
+it('undoes everything when the commit itself is refused, and carries on working', async () => {
+  const db = memoryDb();
+  await db.run('CREATE TABLE people (id INTEGER PRIMARY KEY)');
+  await db.run('CREATE TABLE notes (id INTEGER PRIMARY KEY, person_id INTEGER NOT NULL REFERENCES people(id))');
+  await expect(atomic(db, async (tx) => {
+    await tx.run('PRAGMA defer_foreign_keys = ON');
+    await tx.run('INSERT INTO people (id) VALUES (1)');
+    await tx.run('INSERT INTO notes (person_id) VALUES (999)'); // points at nobody: found only at the commit
+  })).rejects.toThrow();
+  expect(await db.all('SELECT * FROM people')).toEqual([]);
+  // The next change is its own: it is kept, and a later failure does not take it away.
+  await atomic(db, async (tx) => { await tx.run('INSERT INTO people (id) VALUES (2)'); });
+  await expect(atomic(db, async (tx) => { await tx.run('INSERT INTO people (id) VALUES (3)'); throw new Error('no'); })).rejects.toThrow('no');
+  expect(await db.all('SELECT id FROM people')).toEqual([{ id: 2 }]);
 });

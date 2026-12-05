@@ -19,6 +19,15 @@ export function countWords(n) {
   };
 }
 
+/** 18:00 as "6 pm", 07:30 as "7:30 am", 12:00 as "noon" (the same words as core/src/prep.ts `clockWords`); anything else is left as it is. */
+export function clockWords(time) {
+  const found = /^([01]\d|2[0-3]):([0-5]\d)$/.exec(String(time));
+  if (!found) return time;
+  const h = Number(found[1]);
+  if (h === 12 && found[2] === '00') return 'noon';
+  return `${h % 12 === 0 ? 12 : h % 12}${found[2] === '00' ? '' : `:${found[2]}`} ${h < 12 ? 'am' : 'pm'}`;
+}
+
 const lineText = (l) => `${l.title}${l.detail ? `: ${l.detail}` : ''}`;
 
 /** A morning: `digest` is what /api/reminders/digest gave for that day. */
@@ -33,7 +42,7 @@ export function morningNote(digest, say) {
 /** A prep step ("Thaw the chicken"), as /api/prep/coming gives it. */
 export function prepNote(step, say) {
   if (!say) return { ...countWords(1), url: '/week' };
-  return { title: `Life Is: ${step.words}`, body: `For ${step.what} at ${step.eat_time}`, url: '/week' };
+  return { title: `Life Is: ${step.words}`, body: `For ${step.what} at ${clockWords(step.eat_time)}`, url: '/week' };
 }
 
 /** A time of a routine, as /api/routines/coming gives it. */

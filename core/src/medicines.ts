@@ -84,7 +84,7 @@ export type Medicine = {
 export type MedicineList = {
   mine: Medicine[]; shared: Medicine[]; subjects: Subject[];
   /** The people a medicine can be shared with. */
-  people: { id: number; name: string }[];
+  people: { id: number; name: string; adult: boolean }[];
   show_names: boolean;
 };
 
@@ -304,7 +304,11 @@ export function medicines(db: Db, viewer: number, clock: Clock = () => new Date(
       }
       return {
         mine: all.filter((m) => m.mine), shared: all.filter((m) => !m.mine), subjects,
-        people: await db.all<{ id: number; name: string }>(`SELECT u.id, ${shown('u')} AS name FROM users u WHERE u.id != ? ORDER BY name COLLATE NOCASE, u.id`, [viewer]),
+        // Adults, and any kid or helper one of these medicines was shared with before sharing became adults only (so they can be unchecked).
+        people: (await db.all<{ id: number; name: string; adult: number }>(
+          `SELECT u.id, ${shown('u')} AS name, (u.kind = 'adult') AS adult FROM users u
+           WHERE u.id != ? AND (u.kind = 'adult' OR EXISTS (SELECT 1 FROM medicine_shares x JOIN medicines m ON m.id = x.medicine_id WHERE x.user_id = u.id AND m.owner_id = ?))
+           ORDER BY name COLLATE NOCASE, u.id`, [viewer, viewer])).map((p) => ({ id: p.id, name: p.name, adult: p.adult === 1 })),
         show_names: await showsNames(db, viewer),
       };
     },
@@ -379,7 +383,10 @@ export function medicines(db: Db, viewer: number, clock: Clock = () => new Date(
         const wanted = [...new Set(people)];
         if (wanted.length > 50 || !wanted.every((p) => Number.isInteger(p) && p > 0)) throw new Problem(400, 'Pick people from the list');
         for (const person of wanted) {
-          if (person === viewer || !(await tx.get('SELECT id FROM users WHERE id = ?', [person]))) throw new Problem(400, 'Pick people from the list');
+          // Adults only. A kid or a helper it was shared with before this rule keeps it until the keeper unchecks them.
+          const fits = await tx.get(
+            "SELECT u.id FROM users u WHERE u.id = ? AND (u.kind = 'adult' OR EXISTS (SELECT 1 FROM medicine_shares x WHERE x.medicine_id = ? AND x.user_id = u.id))", [person, id]);
+          if (person === viewer || !fits) throw new Problem(400, 'Pick people from the list');
         }
         await tx.run('DELETE FROM medicine_shares WHERE medicine_id = ?', [id]);
         for (const person of wanted) await tx.run('INSERT INTO medicine_shares (medicine_id, user_id, created_at) VALUES (?, ?, ?)', [id, person, now()]);

@@ -312,3 +312,21 @@ it('does not count a pet\'s time as finished while a medicine step its viewer ca
   expect((await seeing(partner)).finished).toBe(true);
   expect(await db.get('SELECT 1 AS n FROM routine_finished WHERE time_id = ? AND day = ?', [morning.id, day])).toBeDefined();
 });
+
+it('offers only adults under "Who can see this", and refuses a kid or a helper', async () => {
+  const kid = await person('kid');
+  const helper = await person('helper');
+  await db.run("UPDATE users SET kind = 'kid' WHERE id = ?", [kid]);
+  await db.run("UPDATE users SET kind = 'helper' WHERE id = ?", [helper]);
+  const m = await meds().create({ name: 'Sertraline', make: ['Morning'] });
+  expect((await meds().list()).people.map((p) => p.id).sort()).toEqual([partner, third].sort());
+  await expect(meds().shareWith(m.id, [kid])).rejects.toMatchObject(problem(400));
+  await expect(meds().shareWith(m.id, [partner, helper])).rejects.toMatchObject(problem(400));
+  expect((await meds().get(m.id)).people).toEqual([]);
+  // One shared with a kid before this rule: the kid stays listed, marked not an adult, until the keeper unchecks them.
+  await db.run("INSERT INTO medicine_shares (medicine_id, user_id, created_at) VALUES (?, ?, 'now')", [m.id, kid]);
+  expect((await meds().list()).people.filter((p) => !p.adult).map((p) => p.id)).toEqual([kid]);
+  expect(await meds().shareWith(m.id, [kid, partner])).toEqual({ people: [kid, partner].sort((a, b) => a - b) });
+  expect(await meds().shareWith(m.id, [partner])).toEqual({ people: [partner] });
+  await expect(meds().shareWith(m.id, [kid, partner])).rejects.toMatchObject(problem(400));
+});

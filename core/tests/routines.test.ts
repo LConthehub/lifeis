@@ -498,6 +498,13 @@ it('keeps the pet link in the download and when it is brought in, and leaves a r
 it('upgrades from the version before pet routines: routines and ticks kept, ticks without a time, new ones with', async () => {
   const r = await mine().create({ name: 'Morning', times: [{ name: 'Morning', steps: [{ words: 'One' }, { words: 'Two' }] }] });
   await mine().tick(r.times[0]!.steps[0]!.id, true);
+  await db.run('DROP TABLE recipe_cooked');
+  await db.run('DROP TABLE cooking_step_fixes');
+  await db.run('DROP TABLE cooking_places');
+  await db.run('ALTER TABLE pantry DROP COLUMN frozen_on');
+  await db.run('ALTER TABLE pantry DROP COLUMN thawing_qty');
+  await db.run('ALTER TABLE pantry DROP COLUMN thawing_place_id');
+  await db.run('ALTER TABLE pantry DROP COLUMN thawing_expires_on');
   for (const table of ['routine_closed', 'dont_forget_hidden', 'ai_log', 'ai_connections', 'ai_clients']) await db.run(`DROP TABLE ${table}`);
   for (const table of ['incident_additions', 'incidents', 'checkins', 'checkups']) await db.run(`DROP TABLE ${table}`);
   await db.run('DROP TABLE measure_entries');
@@ -535,6 +542,13 @@ it('upgrades from the version before pet routines: routines and ticks kept, tick
   await db.run('ALTER TABLE pets DROP COLUMN shared');
   await db.run('ALTER TABLE users DROP COLUMN in_charge');
   await db.run('DROP TABLE kid_services');
+  await db.run('DROP TABLE ingredient_measures');
+  await db.run('DROP TABLE ingredient_names');
+  await db.run('ALTER TABLE ingredients DROP COLUMN never_buy');
+  await db.run('ALTER TABLE ingredients DROP COLUMN staple');
+  for (const sql of ['ALTER TABLE meal_plan DROP COLUMN meal_name_id', 'ALTER TABLE meal_plan DROP COLUMN any_time', 'ALTER TABLE meal_plan DROP COLUMN leftover', 'ALTER TABLE meal_plan DROP COLUMN note', 'ALTER TABLE recipes DROP COLUMN rating', 'ALTER TABLE recipes DROP COLUMN nutrition', 'DROP TABLE meal_names', 'DROP TABLE food_suggestions', 'ALTER TABLE prep_steps DROP COLUMN remind']) await db.run(sql);
+  await db.run('ALTER TABLE pantry DROP COLUMN place_id');
+  await db.run('ALTER TABLE pantry DROP COLUMN about');
   await db.run('DROP TABLE item_safe_for');
   for (const column of ['ready', 'safe_for']) await db.run(`ALTER TABLE kinds DROP COLUMN ${column}`);
   await db.run('ALTER TABLE kind_fields DROP COLUMN shown_for');
@@ -666,6 +680,13 @@ it('a workout comes back from a download with its kind and numbers, once', async
 it('upgrades from the version before workouts: routines and ticks stay, as plain ones with no numbers', async () => {
   const r = await mine().create({ name: 'Morning', times: [{ name: 'Morning', steps: [{ words: 'One' }] }] });
   await mine().tick(r.times[0]!.steps[0]!.id, true);
+  await db.run('DROP TABLE recipe_cooked');
+  await db.run('DROP TABLE cooking_step_fixes');
+  await db.run('DROP TABLE cooking_places');
+  await db.run('ALTER TABLE pantry DROP COLUMN frozen_on');
+  await db.run('ALTER TABLE pantry DROP COLUMN thawing_qty');
+  await db.run('ALTER TABLE pantry DROP COLUMN thawing_place_id');
+  await db.run('ALTER TABLE pantry DROP COLUMN thawing_expires_on');
   for (const table of ['routine_closed', 'dont_forget_hidden', 'ai_log', 'ai_connections', 'ai_clients']) await db.run(`DROP TABLE ${table}`);
   for (const table of ['incident_additions', 'incidents', 'checkins', 'checkups']) await db.run(`DROP TABLE ${table}`);
   await db.run('DROP TABLE measure_entries');
@@ -701,6 +722,13 @@ it('upgrades from the version before workouts: routines and ticks stay, as plain
   await db.run('ALTER TABLE pets DROP COLUMN shared');
   await db.run('ALTER TABLE users DROP COLUMN in_charge');
   await db.run('DROP TABLE kid_services');
+  await db.run('DROP TABLE ingredient_measures');
+  await db.run('DROP TABLE ingredient_names');
+  await db.run('ALTER TABLE ingredients DROP COLUMN never_buy');
+  await db.run('ALTER TABLE ingredients DROP COLUMN staple');
+  for (const sql of ['ALTER TABLE meal_plan DROP COLUMN meal_name_id', 'ALTER TABLE meal_plan DROP COLUMN any_time', 'ALTER TABLE meal_plan DROP COLUMN leftover', 'ALTER TABLE meal_plan DROP COLUMN note', 'ALTER TABLE recipes DROP COLUMN rating', 'ALTER TABLE recipes DROP COLUMN nutrition', 'DROP TABLE meal_names', 'DROP TABLE food_suggestions', 'ALTER TABLE prep_steps DROP COLUMN remind']) await db.run(sql);
+  await db.run('ALTER TABLE pantry DROP COLUMN place_id');
+  await db.run('ALTER TABLE pantry DROP COLUMN about');
   await db.run('DROP TABLE item_safe_for');
   for (const column of ['ready', 'safe_for']) await db.run(`ALTER TABLE kinds DROP COLUMN ${column}`);
   await db.run('ALTER TABLE kind_fields DROP COLUMN shown_for');

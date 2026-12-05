@@ -54,9 +54,8 @@ check('the boxes’ stickers are ready to print', (await page.locator('img[data-
 await page.goto(`${base}/things/packing`); await page.waitForTimeout(1000);
 await kitchen.getByRole('button', { name: 'Unpack it…' }).click(); await page.waitForTimeout(500);
 const unpack = page.getByRole('dialog');
-await unpack.getByLabel('Where its things go').selectOption('new');
-await unpack.getByLabel('The new place').fill('New kitchen › Cupboard');
-await unpack.getByRole('button', { name: 'Add', exact: true }).click(); await page.waitForTimeout(800);
+await unpack.getByRole('combobox', { name: 'Where' }).click(); await unpack.getByRole('combobox', { name: 'Where' }).fill('New kitchen › Cupboard'); await page.waitForTimeout(300);
+await unpack.getByRole('option', { name: /Add a new spot called/ }).click(); await page.waitForTimeout(800);
 await unpack.getByRole('button', { name: 'Unpack it' }).click(); await page.waitForTimeout(1500);
 check('unpacking says how many things were put away', (await page.getByRole('status').innerText()).includes('Box 1 is unpacked: 2 things put away'));
 check('the box is empty and marked unpacked', (await kitchen.locator('[data-box-state="unpacked"]').count()) === 1 && (await kitchen.innerText()).includes('empty'));

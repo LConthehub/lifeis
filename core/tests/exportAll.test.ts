@@ -2,6 +2,7 @@
 import { beforeEach, expect, it } from 'vitest';
 import type { Db } from '../src/db.ts';
 import { bringInDownload, bringInPictures, csvField, csvText, exportEverything, KINDS, lookAtDownload, makeZip, readZip, splitDownload, type PictureIn } from '../src/exportAll.ts';
+import { cookingMode } from '../src/cookingMode.ts';
 import { inventory } from '../src/inventory.ts';
 import { kitchen } from '../src/kitchen.ts';
 import { calendar } from '../src/calendar.ts';
@@ -23,6 +24,7 @@ import { projects } from '../src/projects.ts';
 import { tags as tagsOf } from '../src/tags.ts';
 import { upkeep } from '../src/upkeep.ts';
 import { signins } from '../src/signins.ts';
+import { shopping } from '../src/shopping.ts';
 import { memoryDb } from './memoryDb.ts';
 import { SETS, ready } from './ready.ts';
 
@@ -581,6 +583,66 @@ it('takes prep reminders and a time to eat along with the recipe and the meal', 
   expect([bobPrep.eat_time, bobPrep.steps.map((s) => s.words), bobPrep.recipe_steps.length]).toEqual(['19:30', ['Make the stock'], 2]);
 });
 
+/** Everything a MealBoard bring-in adds, made with the real functions. */
+async function fillMealBoard(owner: number) {
+  const k = kitchen(db, owner, clock);
+  const chili = await k.createRecipe({ title: 'Hank Chili', ingredients_text: '1 onion\n1 lb ground beef', rating: 4.5, nutrition: 'Calories: 410', added_on: '2024-09-06',
+    prep: [{ words: 'Soak the beans', rule: 'night_before', at: '20:30', remind: false }], aisles: [{ name: 'onion', aisle: 'Produce' }] });
+  const name = (await k.addMealName({ name: 'Meal prep', eat_time: '14:00' })).find((n) => n.name === 'Meal prep')!;
+  await k.addPlan({ day: '2046-03-06', recipe_id: chili.id, meal_name_id: name.id, leftover: true, note: 'Pack it' });
+  await k.addPlan({ day: '2046-03-06', title: 'Loretta soup', any_time: true });
+  await k.bringInMealBoard({ aisles: ['Produce', 'Meat'], names: ['Oat milk'], menus: [{ name: 'Easy week', mealPlanDays: [{ dayStr: '1', mealPlanItems: [{ name: 'Charlie pie', mealTypeName: 'Meal prep', sourceType: 'PantryItem', notes: 'Any pie' }] }] }] });
+  return chili.id;
+}
+
+it('what a MealBoard bring-in adds goes out and comes back: stars, nutrition, reminders, own meal names, any time, leftovers, weeks, aisle order, suggestions', async () => {
+  await fillMealBoard(ana);
+  const zip = (await exportEverything(db, ana, clock)).bytes;
+  const { files } = await splitDownload(zip);
+  for (const name of ['meal-names.csv', 'week-templates.csv', 'aisle-order.csv', 'food-suggestions.csv']) expect(Object.keys(files), name).toContain(name);
+  const done = await bringIn(bob, zip, ['recipes', 'meals', 'grocery']);
+  for (const kind of done.kinds) expect(kind.ok, `${kind.key}: ${kind.problem}`).toBe(true);
+  const theirs = kitchen(db, bob, clock);
+  const recipe = (await theirs.listRecipes()).find((r) => r.title === 'Hank Chili')!;
+  expect(recipe).toMatchObject({ rating: 4.5, nutrition: 'Calories: 410' });
+  expect((await theirs.getRecipe(recipe.id)).created_at.slice(0, 10)).toBe('2024-09-06');
+  expect((await prep(db, bob, clock).recipeSteps(recipe.id)).map((s) => [s.words, s.remind])).toEqual([['Soak the beans', false]]);
+  expect((await theirs.mealNames()).find((n) => n.name === 'Meal prep')).toMatchObject({ eat_time: '14:00', meal: 'snack' });
+  const week = await theirs.listPlan('2046-03-06', 1);
+  expect(week.map((m) => [m.meal_name, m.any_time, m.leftover, m.note, m.recipe_title ?? m.title])).toEqual([
+    ['Meal prep', false, true, 'Pack it', 'Hank Chili'], [null, true, false, null, 'Loretta soup'],
+  ]);
+  expect((await theirs.listTemplates()).map((t) => [t.name, t.meals.map((m) => [m.meal_name ?? null, m.note ?? null])])).toEqual([['Easy week', [['Meal prep', 'Any pie']]]]);
+  expect((await shopping(db, bob, clock).summary()).aisle_order).toEqual(['Produce', 'Meat']);
+  expect((await theirs.suggestFoods('oat')).map((f) => f.name)).toEqual(['Oat milk']);
+  // A second time adds nothing.
+  const again = await bringIn(bob, zip, ['recipes', 'meals', 'grocery']);
+  for (const kind of again.kinds) expect(kind.fresh, kind.key).toBe(0);
+  expect((await theirs.listPlan('2046-03-06', 1)).length).toBe(2);
+  expect((await theirs.listTemplates()).length).toBe(1);
+});
+
+it('a download from before the MealBoard parts still comes in, with the new parts simply left out', async () => {
+  await fillMealBoard(ana);
+  const { files } = await splitDownload((await exportEverything(db, ana, clock)).bytes);
+  for (const name of ['meal-names.csv', 'week-templates.csv', 'aisle-order.csv', 'food-suggestions.csv']) delete files[name];
+  // Take the new columns off the files that carry them, the way an older download had them.
+  const strip = (name: string, drop: string[]) => {
+    const text = files[name]!.replace(/^﻿/, '');
+    const rows = text.split('\r\n').filter((l) => l !== '').map((l) => l.match(/("([^"]|"")*"|[^,]*)(,|$)/g)!.map((c) => c.replace(/,$/, '')));
+    const keep = rows[0]!.map((h, i) => (drop.includes(h.replace(/"/g, '')) ? -1 : i)).filter((i) => i >= 0);
+    files[name] = '﻿' + rows.map((r) => keep.map((i) => r[i] ?? '').join(',')).join('\r\n') + '\r\n';
+  };
+  strip('recipes.csv', ['Rating', 'Nutrition', 'Added on']);
+  strip('meal-plan.csv', ['Meal name', 'Any time', 'Leftover', 'Note']);
+  const done = await bringInDownload(db, bob, files, KINDS.filter((k) => k.importable).map((k) => k.key), clock);
+  for (const kind of done.kinds) expect(kind.ok, `${kind.key}: ${kind.problem}`).toBe(true);
+  const theirs = kitchen(db, bob, clock);
+  expect((await theirs.listRecipes()).find((r) => r.title === 'Hank Chili')).toMatchObject({ rating: null, nutrition: null });
+  expect((await theirs.listPlan('2046-03-06', 1)).map((m) => [m.meal_name, m.any_time, m.leftover, m.note])).toEqual([[null, false, false, null], [null, false, false, null]]);
+  expect(await theirs.listTemplates()).toEqual([]);
+});
+
 it('the newer ways a yearly plan finds its day, and coming back every few years, go out and come back', async () => {
   const mine = holidays(db, ana, clock);
   await mine.create({ name: 'Lantern night at the lake', rule: { kind: 'after', month: 11, day: 2, weekday: 2 } });
@@ -896,4 +958,80 @@ it('splits and savings pots go out and come back: people by sign-in name, typed 
   const old = await bringInDownload(db, eve, older, ['splits', 'pots', 'money'], clock);
   for (const kind of old.kinds) expect(kind.ok, `${kind.key}: ${kind.problem}`).toBe(true);
   expect((await splits(db, eve, clock).list()).splits).toEqual([]);
+});
+
+it('cooking mode: a step fix goes out with the recipe, a place only in its own person\'s download, and both come back in once', async () => {
+  const k = kitchen(db, ana, clock);
+  const pasta = await k.createRecipe({ title: 'Pasta', servings: 4, ingredients_text: '4 tbsp butter\n2 cloves garlic', steps_text: '# Sauce\nMelt the butter.\n\nAdd the garlic.' });
+  const meal = await k.addPlan({ day: '2046-03-05', meal: 'dinner', recipe_id: pasta.id });
+  const hers = cookingMode(db, ana, clock);
+  await hers.fixStep(pasta.id, 1, [{ name: 'Butter', amount: 'half of it' }, { name: 'Garlic' }]);
+  await hers.fixStep(pasta.id, 2, []);
+  await hers.savePlace(pasta.id, { step: 2, servings: 6, checked_ingredients: [0], checked_steps: [1], meal_plan_id: meal.id, updated_at: '2046-03-05T10:00:00Z' });
+
+  const zip = await splitDownload((await exportEverything(db, ana, clock)).bytes);
+  expect(rowsOf(zip, 'cooking-step-fixes.csv')).toEqual([
+    'Recipe,Step,Ingredient,Amount', 'Pasta,add the garlic.,,', 'Pasta,melt the butter.,Butter,half of it', 'Pasta,melt the butter.,Garlic,',
+  ]);
+  expect(rowsOf(zip, 'cooking-places.csv')[1]).toBe('Pasta,2,6,0,1,2046-03-05,dinner,2046-03-05T10:00:00.000Z');
+  expect(zip.files['README.txt']).toContain('cooking-places.csv');
+  expect(zip.files['README.txt']).toContain('cooking-step-fixes.csv');
+
+  // Another adult in the household has the fix (the recipe is the household's) and not the place.
+  const cy = await person('cy');
+  const theirs = await splitDownload((await exportEverything(db, cy, clock)).bytes);
+  expect(rowsOf(theirs, 'cooking-step-fixes.csv')).toHaveLength(4);
+  expect(rowsOf(theirs, 'cooking-places.csv')).toHaveLength(1);
+
+  // Brought into someone else's Life Is: the recipe first, then the fix and the place.
+  const importable = KINDS.filter((k2) => k2.importable).map((k2) => k2.key);
+  const first = await bringIn(bob, (await exportEverything(db, ana, clock)).bytes, importable);
+  for (const kind of first.kinds) expect(kind.ok, `${kind.key}: ${kind.problem}`).toBe(true);
+  const byKey = Object.fromEntries(first.kinds.map((x) => [x.key, x]));
+  expect(byKey.stepfixes).toMatchObject({ found: 2, fresh: 2, already: 0 });
+  expect(byKey.cookingplaces).toMatchObject({ found: 1, fresh: 1, already: 0 });
+  const mine = cookingMode(db, bob, clock);
+  const bobsPasta = (await kitchen(db, bob, clock).listRecipes()).find((r) => r.title === 'Pasta')!;
+  const steps = (await mine.stepAmounts(bobsPasta.id)).steps;
+  expect(steps.map((s) => s.uses.map((u) => u.text))).toEqual([[], ['Butter: half of it', 'Garlic'], []]);
+  expect(await mine.getPlace(bobsPasta.id)).toMatchObject({ step: 2, servings: 6, checked_ingredients: [0], checked_steps: [1], updated_at: '2046-03-05T10:00:00.000Z' });
+  // Twice adds nothing.
+  const again = await bringIn(bob, (await exportEverything(db, ana, clock)).bytes, importable);
+  const twice = Object.fromEntries(again.kinds.map((x) => [x.key, x]));
+  expect(twice.stepfixes).toMatchObject({ fresh: 0, already: 2 });
+  expect(twice.cookingplaces).toMatchObject({ fresh: 0, already: 1 });
+  // Ana's own place did not change.
+  expect(await hers.getPlace(pasta.id)).toMatchObject({ step: 2 });
+});
+
+it('Cooked it notes and "or" lines go out with the recipe, come back in once, and an older download still comes back', async () => {
+  const k = kitchen(db, ana, clock);
+  const r = await k.createRecipe({ title: 'Turkey and gravy', ingredients_text: '1 lb ground meat: ground turkey or ground beef\n1 cup gravy with onions' });
+  await k.cookedIt(r.id, 'less salt');
+  await k.cookedIt(r.id, null);
+  const zip = await splitDownload((await exportEverything(db, ana, clock)).bytes);
+  expect(rowsOf(zip, 'recipe-cooked.csv').sort()).toEqual(['Recipe,Day,Note', 'Turkey and gravy,2046-03-05,', 'Turkey and gravy,2046-03-05,less salt'].sort());
+  expect(zip.files['README.txt']).toContain('recipe-cooked.csv');
+
+  const importable = KINDS.filter((k2) => k2.importable).map((k2) => k2.key);
+  const first = await bringIn(bob, (await exportEverything(db, ana, clock)).bytes, importable);
+  for (const kind of first.kinds) expect(kind.ok, `${kind.key}: ${kind.problem}`).toBe(true);
+  expect(first.kinds.find((x) => x.key === 'cooked')).toMatchObject({ found: 2, fresh: 2, already: 0 });
+  const theirs = kitchen(db, bob, clock);
+  const back = await theirs.getRecipe((await theirs.listRecipes()).find((x) => x.title === 'Turkey and gravy')!.id);
+  expect(back.cooked.map((c) => c.note).sort()).toEqual(['less salt', null]);
+  // The line with choices comes back with its amount and its first choice, and can be made from either.
+  expect([back.ingredients[0]!.quantity, back.ingredients[0]!.unit, back.ingredients[0]!.ingredient]).toEqual([1, 'lb', 'ground turkey']);
+  await theirs.savePantry({ name: 'ground beef', quantity: 1, unit: 'lb' });
+  expect((await theirs.canMake(back.id)).have).toBe(1);
+  // A second time adds nothing.
+  const again = await bringIn(bob, (await exportEverything(db, ana, clock)).bytes, importable);
+  expect(again.kinds.find((x) => x.key === 'cooked')).toMatchObject({ fresh: 0, already: 2 });
+  // A download made before Cooked it existed still comes back, with no days on the recipe.
+  const older = Object.fromEntries(Object.entries((await splitDownload((await exportEverything(db, ana, clock)).bytes)).files).filter(([name]) => name !== 'recipe-cooked.csv'));
+  const eve = await person('eve', 'kid');
+  const old = await bringInDownload(db, eve, older, importable, clock);
+  for (const kind of old.kinds) expect(kind.ok, `${kind.key}: ${kind.problem}`).toBe(true);
+  const eves = kitchen(db, eve, clock);
+  expect((await eves.getRecipe((await eves.listRecipes())[0]!.id)).cooked).toEqual([]);
 });

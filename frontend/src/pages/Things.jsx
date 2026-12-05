@@ -3,7 +3,8 @@ import { Link, useNavigate } from 'react-router-dom';
 import Icon, { Dots } from '../components/Icon';
 import axios from 'axios';
 import Modal, { Field, HowThisWorks, inputClass, buttonClass, quietButtonClass, cardClass, errorMessage } from '../components/ui';
-import { ScanSticker } from './Places';
+import { Long, ScanSticker } from './Places';
+import { countWords, placeCounts } from '../placeCounts';
 import PlacePicker from '../components/PlacePicker';
 import { kindChoices, useProjectKinds } from '../projectKinds';
 import { KindPicker } from '../components/ListPicker';
@@ -81,7 +82,7 @@ export default function Things() {
       <div className="space-y-4">
         <div className="flex flex-wrap items-center gap-2">
           <h1 className="mr-auto text-xl font-semibold text-life-800 dark:text-life-50">Things</h1>
-          <Link to="/things/kinds" className="px-1 py-2 text-sm text-life-600 underline dark:text-life-200">Manage kinds</Link>
+          <Link to="/things/kinds" className="inline-flex min-h-11 items-center px-1 text-sm text-life-600 underline dark:text-life-200">Manage kinds</Link>
           <button type="button" onClick={() => setEditing({ kind_id: null })} className={buttonClass}>+ Add</button>
         </div>
         <SharedWithYou shared={shared} />
@@ -181,7 +182,7 @@ export default function Things() {
         {items.length > 0 && <Link to="/things/report" className={quietButtonClass}><Icon of="home" /> Home inventory</Link>}
         {kinds.some((k) => k.guard === 'firearm') && <Link to="/things/guns/print" className={quietButtonClass}><Icon of="paper" /> List of guns</Link>}
         <HomeboxIn onDone={load} />
-        <Link to="/things/kinds" className="px-1 py-2 text-sm text-life-600 underline dark:text-life-200">Manage kinds</Link>
+        <Link to="/things/kinds" className="inline-flex min-h-11 items-center px-1 text-sm text-life-600 underline dark:text-life-200">Manage kinds</Link>
         <button type="button" onClick={() => setEditing({ kind_id: chosenKind })} className={buttonClass}>+ Add</button>
       </div>
       <SharedWithYou shared={shared} />
@@ -459,7 +460,7 @@ export function ItemForm({ item, kinds, places, onPlaces, onDone }) {
       {error && !askedAbout && <p className="text-sm text-red-600" role="alert">{error}</p>}
       <div className="flex items-center justify-between">
         {item.id ? <button type="button" onClick={remove} className="text-sm text-red-600 hover:underline">Remove</button>
-          : <Link to="/things/kinds" className="text-xs text-life-600 underline dark:text-life-200">Change this kind's fields</Link>}
+          : <Link to="/things/kinds" className="inline-flex min-h-11 items-center text-xs text-life-600 underline dark:text-life-200">Change this kind's fields</Link>}
         <button type="submit" className={buttonClass}>Save</button>
       </div>
     </form>
@@ -487,7 +488,7 @@ export function KindsPage() {
   };
   return (
     <div className="space-y-4">
-      <Link to="/things" className="inline-block py-2 text-sm text-life-600 underline dark:text-life-200">← Things</Link>
+      <Link to="/things" className="inline-flex min-h-11 items-center text-sm text-life-600 underline dark:text-life-200">← Things</Link>
       <div className="flex flex-wrap items-center gap-2">
         <h1 className="mr-auto text-xl font-semibold text-life-800 dark:text-life-50">Kinds of things</h1>
         <button type="button" onClick={() => setModal({ kind: {} })} className={buttonClass}>+ New kind</button>
@@ -500,19 +501,19 @@ export function KindsPage() {
             <div className="flex items-center gap-2">
               <h2 className="flex-1 font-semibold text-life-800 dark:text-life-50">{k.icon ? `${k.icon} ` : ''}{k.name}
                 <span className="ml-2 text-xs font-normal text-gray-500 dark:text-life-300">{k.items} {k.items === 1 ? 'thing' : 'things'}{k.unit ? ` · counted in ${k.unit}` : ''}{k.activity ? ` · for ${k.activity}` : ''}{k.safe_for ? ' · says what it is safe for' : ''}</span></h2>
-              <button type="button" onClick={() => setModal({ kind: k })} className="text-xs text-life-600 hover:underline dark:text-life-200">Edit</button>
-              {k.items === 0 && <button type="button" onClick={() => removeKind(k)} className="text-xs text-gray-400 hover:text-red-600">Remove</button>}
+              <button type="button" onClick={() => setModal({ kind: k })} className="inline-flex min-h-11 items-center text-xs text-life-600 hover:underline dark:text-life-200">Edit</button>
+              {k.items === 0 && <button type="button" onClick={() => removeKind(k)} className="inline-flex min-h-11 min-w-11 items-center justify-center text-xs text-gray-400 hover:text-red-600">Remove</button>}
             </div>
             <ul className="mt-2 divide-y divide-life-50 dark:divide-life-700">
               {k.fields.map((f) => (
                 <li key={f.id} className="flex items-center gap-2 py-1.5 text-sm">
-                  <button type="button" onClick={() => setModal({ field: f })} className="flex-1 text-left text-gray-800 hover:underline dark:text-life-50">{f.name}{f.shown_for && <span className="block text-xs text-gray-600 dark:text-life-200">Shows only when {f.shown_for.field} is {f.shown_for.is.join(' or ')}</span>}</button>
+                  <button type="button" onClick={() => setModal({ field: f })} className="min-h-11 flex-1 text-left text-gray-800 hover:underline dark:text-life-50">{f.name}{f.shown_for && <span className="block text-xs text-gray-600 dark:text-life-200">Shows only when {f.shown_for.field} is {f.shown_for.is.join(' or ')}</span>}</button>
                   <span className="text-xs text-gray-500 dark:text-life-300">{f.type === 'choice' ? f.choices.join(', ') : typeName(f.type)}{f.unit ? ` (${f.unit})` : ''}</span>
-                  <button type="button" onClick={() => removeField(f)} className="text-xs text-gray-400 hover:text-red-600" aria-label={`Remove the field ${f.name}`}>✕</button>
+                  <button type="button" onClick={() => removeField(f)} className="inline-flex min-h-11 min-w-11 items-center justify-center text-xs text-gray-400 hover:text-red-600" aria-label={`Remove the field ${f.name}`}>✕</button>
                 </li>
               ))}
             </ul>
-            <button type="button" onClick={() => setModal({ field: { kind_id: k.id } })} className="mt-2 text-sm text-life-600 hover:underline dark:text-life-200">+ Add a field</button>
+            <button type="button" onClick={() => setModal({ field: { kind_id: k.id } })} className="inline-flex min-h-11 items-center mt-2 text-sm text-life-600 hover:underline dark:text-life-200">+ Add a field</button>
           </section>
         ))}
       </div>
@@ -611,10 +612,18 @@ export function PlacesPage() {
   const [places, setPlaces] = useState(null);
   const [editing, setEditing] = useState(null);
   const [scanning, setScanning] = useState(false);
-  const load = useCallback(() => { axios.get('/api/things/places').then(({ data }) => setPlaces(data)).catch(() => setPlaces([])); }, []);
+  const [food, setFood] = useState([]);
+  const [find, setFind] = useState('');
+  const load = useCallback(() => {
+    axios.get('/api/things/places').then(({ data }) => setPlaces(data)).catch(() => setPlaces([]));
+    axios.get('/api/kitchen/pantry', { params: { look: 1 } }).then(({ data }) => setFood(data.items)).catch(() => setFood([]));
+  }, []);
   useEffect(() => { load(); }, [load]);
   if (!places) return null;
-  const depth = (p) => p.path.split(' › ').length - 1;
+  // The rooms, each with what is kept in it and in everything inside it; typing finds a spot at any depth.
+  const counts = placeCounts(places, food);
+  const word = find.trim().toLowerCase();
+  const shown = (word ? places.filter((p) => p.path.toLowerCase().includes(word)) : places.filter((p) => p.parent_id === null)).sort((x, y) => x.path.localeCompare(y.path));
   return (
     <div className="space-y-4">
       <div className="flex flex-wrap items-center gap-2">
@@ -635,17 +644,21 @@ export function PlacesPage() {
           </HowThisWorks>
         </div>
       ) : (
-        <section className={cardClass}>
-          <ul className="divide-y divide-life-50 dark:divide-life-700">
-            {places.map((p) => (
+        <section className={`${cardClass} space-y-2`}>
+          {<input value={find} onChange={(e) => setFind(e.target.value)} aria-label="Find a place" placeholder="Find a place" className={`${inputClass} min-h-[44px]`} />}
+          {shown.length === 0 && <p className="text-sm text-gray-500 dark:text-life-300">Nothing matches that.</p>}
+          <ul className="divide-y divide-life-100 dark:divide-life-700">
+            <Long items={shown}>{(p) => (
               <li key={p.id} className="flex items-center gap-2">
-                <Link to={`/things/places/${p.id}`} className="flex flex-1 items-center gap-2 py-2 text-left hover:underline" style={{ paddingLeft: `${depth(p) * 1.25}rem` }}>
-                  <span className="flex-1 text-sm text-gray-800 dark:text-life-50">{p.name}{p.note && <span className="ml-2 text-xs text-gray-500 dark:text-life-300">{p.note}</span>}</span>
-                  <span className="text-xs text-gray-500 dark:text-life-300">{p.items > 0 ? `${p.items} ${p.items === 1 ? 'thing' : 'things'}` : ''}</span>
+                <Link to={`/things/places/${p.id}`} className="flex min-h-[52px] flex-1 items-center gap-2 py-1 text-left hover:underline">
+                  <span className="flex-1 text-sm text-gray-800 dark:text-life-50">{p.name}{p.note && <span className="ml-2 text-xs text-gray-500 dark:text-life-300">{p.note}</span>}
+                    {word && p.path !== p.name && <span className="block text-xs text-gray-500 dark:text-life-300">{p.path.split(' › ').slice(0, -1).join(' › ')}</span>}</span>
+                  <span className="text-xs text-gray-500 dark:text-life-300">{countWords(counts.get(p.id))}</span>
+                  <span aria-hidden="true" className="text-gray-500 dark:text-life-300">›</span>
                 </Link>
-                <button type="button" onClick={() => setEditing(p)} aria-label={`Change ${p.name}`} className="text-xs text-life-600 hover:underline dark:text-life-200">Change</button>
+                <button type="button" onClick={() => setEditing(p)} aria-label={`Change ${p.name}`} className="min-h-[44px] px-1 text-xs text-life-600 hover:underline dark:text-life-200">Change</button>
               </li>
-            ))}
+            )}</Long>
           </ul>
         </section>
       )}

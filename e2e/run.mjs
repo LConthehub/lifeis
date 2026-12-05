@@ -79,6 +79,7 @@ const SUITE = [
   { specs: ['security'] },
   { specs: ['keys'] },
   { specs: ['assistant'] },
+  { specs: ['claude-chat'] },
   { specs: ['connector'] },
   { specs: ['privacy-check'] },
   // Clearing the screen when idle and Hide now, with a sign-in; and the same in the phone app's own pages. The calendar's Remove.
@@ -90,9 +91,12 @@ const SUITE = [
   { specs: ['busy-link'], account: TRIAL },
   { specs: ['collection'], account: TRIAL },
   { specs: ['bring-in'], account: TRIAL },
+  { specs: ['mealboard'], account: TRIAL },
+  { specs: ['pantry-places'], account: TRIAL },
   { specs: ['homebox-in'], account: TRIAL },
   { specs: ['recipe-photos'], account: TRIAL },
   { specs: ['cooking'], account: TRIAL },
+  { specs: ['cooking-mode'], account: TRIAL },
   { specs: ['mail'], account: TRIAL, docker: true },
   { specs: ['media-servers'], account: TRIAL, fixtures: [['jellyfin', 8097]] },
   { specs: ['recalls'], account: TRIAL, fixtures: [['nhtsa', 8100]], env: { NHTSA_API: 'http://127.0.0.1:8100' } },
@@ -102,8 +106,12 @@ const SUITE = [
   { specs: ['book-servers'], account: TRIAL, fixtures: [['books', 8099]] },
   { specs: ['photo-library'], account: TRIAL, docker: true },
   { specs: ['kitchen-week'], account: TRIAL },
+  { specs: ['list-look'], account: TRIAL },
+  { specs: ['cook-look'], account: TRIAL },
+  { specs: ['recipes-grow'], account: TRIAL },
   { specs: ['grocery-line-scan'], account: TRIAL },
   { specs: ['pantry-scan-row'], account: TRIAL },
+  { specs: ['freezer-thaw'], account: TRIAL },
   { specs: ['prep'], account: TRIAL },
   { specs: ['routines'], account: TRIAL },
   { specs: ['pet-routines'], account: TRIAL },
@@ -125,10 +133,12 @@ const SUITE = [
   { specs: ['browser-demo'], files: 'frontend/dist-demo' },
   { specs: ['trial'], phone: true },
   { specs: ['unlock'], phone: true },
+  { specs: ['open-fails'], phone: true },
   { specs: ['privacy-screen-phone'], phone: true },
   { specs: ['privacy-screen-leave'], phone: true },
   { specs: ['privacy-screen-demo'], demo: true },
   { specs: ['barcode-lookups'], online: true },
+  { specs: ['audit-targets'], demo: true, audit: true },
   { specs: ['screen-sizes'], slow: true },
 ];
 
@@ -141,7 +151,7 @@ if (unknown.length) {
   process.exit(2);
 }
 const chosen = SUITE.filter((g) => (named.length ? g.specs.some((s) => named.includes(s))
-  : (!g.online || flags.has('--online')) && (!g.slow || flags.has('--slow')) && (!g.docker || flags.has('--docker'))));
+  : !g.audit && (!g.online || flags.has('--online')) && (!g.slow || flags.has('--slow')) && (!g.docker || flags.has('--docker'))));
 const left = SUITE.filter((g) => !chosen.includes(g)).flatMap((g) => g.specs);
 
 if (flags.has('--build')) {

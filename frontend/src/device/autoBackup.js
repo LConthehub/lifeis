@@ -3,6 +3,9 @@
  * file with a passphrase the person chose once, and the file is put in the phone's Documents, in a folder called
  * Life Is (or, where the phone won't allow that, in the app's own storage). The newest two are kept.
  *
+ * One more file sits beside them: just before an app update changes what the phone holds, if weekly backups are on, a
+ * copy is made first (life-is-before-update.lifeis). Only one is kept; the next update replaces it.
+ *
  * The passphrase is remembered in the phone's keystore (kept.js), so nobody types it each week. Life Is sends
  * the file nowhere: it stays on the phone until the person, or the phone's own backup, copies it elsewhere.
  * The pages say so, because a copy that stays on the phone is lost with the phone.
@@ -18,6 +21,7 @@ import { kept } from './kept.js';
 const FOLDER = 'Life Is';
 const NEWEST = `${FOLDER}/life-is-automatic-backup.lifeis`;
 const BEFORE = `${FOLDER}/life-is-automatic-backup-before.lifeis`;
+const BEFORE_UPDATE = `${FOLDER}/life-is-before-update.lifeis`;
 const CARRIED = 'carried/life-is-automatic-backup.lifeis';
 // The phone's own backup takes at most 25 MB from an app, and takes nothing at all when there is more.
 const CARRIED_MOST = 24 * 1024 * 1024;
@@ -125,6 +129,38 @@ export async function turnOffAutoBackup() {
   await kept.remove(PASSPHRASE);
   await carried(null);
   await kept.set(STATE, { on: false, last: s.last, where: s.where });
+}
+
+/**
+ * Called by the app before an update changes the phone's database (the core's migrate tells it the old and new
+ * version). When weekly backups are on, makes a copy first and puts it beside the weekly ones. Whatever goes wrong,
+ * it answers false and records the problem for Settings; it never stops the app from opening. `makeBackup` is the
+ * core's, handed in by main.jsx: this file is also loaded by a web page (AutoBackup.jsx), and pages never import
+ * from core, or the image, which builds the pages from frontend/ alone, fails. (`files` is for tests: a stand-in for
+ * the phone's Filesystem.)
+ */
+export async function backupBeforeUpdate(db, makeBackup, files = null) {
+  let s = null;
+  try {
+    s = await autoBackupState();
+    const passphrase = await kept.get(PASSPHRASE);
+    if (!s.on || !passphrase) return false;
+    const bytes = await makeBackup(db, passphrase, () => new Date());
+    const { Filesystem, Directory } = files ?? (await import('@capacitor/filesystem'));
+    const data = base64(bytes);
+    let why;
+    for (const directory of [Directory.Documents, Directory.Data]) {
+      try { await Filesystem.writeFile({ path: BEFORE_UPDATE, data, directory, recursive: true }); return true; } catch (problem) { why = problem; }
+    }
+    throw why;
+  } catch (problem) {
+    console.error(problem);
+    try {
+      const now = s ?? (await autoBackupState());
+      await kept.set(STATE, { on: now.on, last: now.last, where: now.where, carry: now.carry, too_large: now.too_large, problem: `the copy before the update wasn't made (${String(problem?.message ?? problem)})` });
+    } catch (more) { console.error(more); }
+    return false;
+  }
 }
 
 /** Called when the app opens or comes back to the front: makes one if it is on and a week has gone by. */

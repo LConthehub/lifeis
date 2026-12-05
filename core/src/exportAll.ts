@@ -27,10 +27,12 @@ import { guardOfKindName, readyByKey } from './catalog.ts';
 import { MAX_SAFE_NOTE, MAX_TEMP_F, MIN_TEMP_F, SAFE_USES, STOVES } from './safeFor.ts';
 import { assetLabel, assetNumber, GONE_HOW, placePaths } from './inventory.ts';
 import { kitchen } from './kitchen.ts';
+import { stepKey } from './cookingMode.ts';
+import { readChoices } from './foodWords.ts';
 import { halvesOf } from './letterboxd.ts';
 import { BUILT_IN_NAMES, LIST_TYPES, TO_WATCH } from './mediaLists.ts';
 import { Problem } from './problem.ts';
-import { prepAsText, prepFromText, type PrepRule } from './prep.ts';
+import { nearestMeal, prepAsText, prepFromText, type PrepRule } from './prep.ts';
 import { recipeKey } from './recipeFiles.ts';
 import { hasPaperNumber, restoreCare } from './care.ts';
 import { restoreMedicine } from './medicines.ts';
@@ -74,6 +76,9 @@ export const KINDS: KindInfo[] = [
   { key: 'things', label: 'Things, with their photos and papers', file: 'things.csv', importable: true, matched: 'by name and place' },
   { key: 'recipes', label: 'Recipes', file: 'recipes.csv', importable: true, matched: 'by title and first ingredient' },
   { key: 'meals', label: "The week's meals", file: 'meal-plan.csv', importable: true, matched: 'by day, meal and recipe' },
+  { key: 'cooked', label: 'Cooked it: the days each recipe was cooked, with a short note', file: 'recipe-cooked.csv', importable: true, matched: 'by recipe, day and note' },
+  { key: 'stepfixes', label: 'Cooking mode: which ingredients a recipe step uses, as you fixed it', file: 'cooking-step-fixes.csv', importable: true, matched: 'by recipe and step' },
+  { key: 'cookingplaces', label: 'Cooking mode: your place in the dishes you have open (private to you: only your own download holds them)', file: 'cooking-places.csv', importable: true, matched: 'by recipe' },
   { key: 'grocery', label: 'Grocery list', file: 'grocery-list.csv', importable: true, matched: 'by what it is' },
   { key: 'pantry', label: 'Pantry', file: 'pantry.csv', importable: true, matched: 'by what it is' },
   { key: 'household', label: 'People in the household (for chores)', file: 'household.csv', importable: true, matched: 'by name' },
@@ -356,6 +361,40 @@ function plainAddress(address: string): string {
   } catch { return ''; }
 }
 
+/** The weeks a person saved (kept with their settings), read for the download. A week kept before own meal names has none of them. */
+async function weekTemplatesOf(q: Queries, owner: number): Promise<{ name: string; meals: { weekday: number; meal: string; meal_name?: string | null; any_time?: boolean; leftover?: boolean; note?: string | null; recipe_title: string | null; title: string | null; servings: number | null }[] }[]> {
+  const row = await q.get<{ value: string | null }>("SELECT value FROM user_settings WHERE user_id = ? AND key = 'week_templates'", [owner]);
+  try {
+    const list = JSON.parse(row?.value ?? '[]') as unknown;
+    return Array.isArray(list) ? list.filter((t) => t && typeof t.name === 'string' && Array.isArray(t.meals)) : [];
+  } catch { return []; }
+}
+
+/** The aisles in the person's own order, from their settings. */
+async function ownAisleOrderOf(q: Queries, owner: number): Promise<string[]> {
+  const row = await q.get<{ value: string | null }>("SELECT value FROM user_settings WHERE user_id = ? AND key = 'own_aisle_order'", [owner]);
+  try {
+    const list = JSON.parse(row?.value ?? 'null') as unknown;
+    return Array.isArray(list) ? list.filter((a): a is string => typeof a === 'string') : [];
+  } catch { return []; }
+}
+
+/** The ingredients a person's fix names, as kept: [{ name, amount }]. */
+function fixUses(text: Value | undefined): { name: string; amount: string }[] {
+  try {
+    const list = JSON.parse(String(text ?? '[]')) as unknown;
+    return Array.isArray(list) ? list.filter((u) => u && typeof u.name === 'string').map((u) => ({ name: u.name as string, amount: typeof u.amount === 'string' ? u.amount : '' })) : [];
+  } catch { return []; }
+}
+
+/** A kept list of positions as "0 2 3". */
+function numbersText(text: Value | undefined): string {
+  try {
+    const list = JSON.parse(String(text ?? '[]')) as unknown;
+    return Array.isArray(list) ? list.filter((n) => Number.isInteger(n)).join(' ') : '';
+  } catch { return ''; }
+}
+
 async function gather(q: Queries, owner: number, today: string, out: Out): Promise<string[]> {
   // The kitchen and the calendar are the household's: the download holds what this person can see (see `household`).
   const reach = await reachOf(q, owner);
@@ -372,22 +411,22 @@ async function gather(q: Queries, owner: number, today: string, out: Out): Promi
       .sort((a, b) => String(a[0]).toLowerCase() < String(b[0]).toLowerCase() ? -1 : 1));
 
   // ---------- recipes, the week's meals, the grocery list, the pantry ----------
-  const recipes = await all('SELECT id, title, description, servings, prep_minutes, cook_minutes, source_url, notes FROM recipes WHERE HOUSE(owner_id) ORDER BY title COLLATE NOCASE, id');
+  const recipes = await all('SELECT id, title, description, servings, prep_minutes, cook_minutes, source_url, notes, rating, nutrition, created_at FROM recipes WHERE HOUSE(owner_id) ORDER BY title COLLATE NOCASE, id');
   const recipeTags = await tagsOnto(q, owner, 'recipe', recipes.map((r) => r.id as number));
   const recipeLines = await all('SELECT l.recipe_id, l.part, l.is_heading, l.text FROM recipe_lines l JOIN recipes r ON r.id = l.recipe_id WHERE HOUSE(r.owner_id) ORDER BY l.recipe_id, l.part, l.sort_order, l.id');
   const prepOf = (column: 'recipe_id' | 'meal_plan_id') =>
-    all(`SELECT ${column} AS parent, words, rule, at_time, hours FROM prep_steps WHERE HOUSE(owner_id) AND ${column} IS NOT NULL ORDER BY ${column}, sort_order, id`);
+    all(`SELECT ${column} AS parent, words, rule, at_time, hours, remind FROM prep_steps WHERE HOUSE(owner_id) AND ${column} IS NOT NULL ORDER BY ${column}, sort_order, id`);
   const prepText = (rows: R[], parent: Value | undefined) => prepAsText(rows.filter((p) => p.parent === parent)
-    .map((p) => ({ words: str(p.words), rule: str(p.rule) as PrepRule, at: p.at_time === null || p.at_time === undefined ? null : str(p.at_time), hours: num(p.hours) || null })));
+    .map((p) => ({ words: str(p.words), rule: str(p.rule) as PrepRule, at: p.at_time === null || p.at_time === undefined ? null : str(p.at_time), hours: num(p.hours) || null, remind: num(p.remind) !== 0 })));
   const recipePrep = await prepOf('recipe_id');
   const equipment = await all('SELECT e.recipe_id, e.label, e.quantity FROM recipe_equipment e JOIN recipes r ON r.id = e.recipe_id WHERE HOUSE(r.owner_id) ORDER BY e.recipe_id, e.sort_order, e.id');
   const linesOf = (id: Value | undefined) => recipeLines.filter((l) => l.recipe_id === id).map((l) => ({ part: l.part as 'ingredients' | 'steps', text: str(l.text), is_heading: Boolean(l.is_heading) }));
-  out.csv('recipes.csv', ['Title', 'Description', 'Servings', 'Prep minutes', 'Cook minutes', 'Tags', 'Ingredients', 'Steps', 'Source address', 'Notes', 'Cooked in', 'Prep reminders'],
+  out.csv('recipes.csv', ['Title', 'Description', 'Servings', 'Prep minutes', 'Cook minutes', 'Tags', 'Ingredients', 'Steps', 'Source address', 'Notes', 'Cooked in', 'Prep reminders', 'Rating', 'Nutrition', 'Added on'],
     recipes.map((r) => [
       str(r.title), str(r.description), str(r.servings), str(r.prep_minutes), str(r.cook_minutes), (recipeTags.get(r.id as number) ?? []).map((t) => t.path).join(', '),
       linesAsText(linesOf(r.id), 'ingredients'), linesAsText(linesOf(r.id), 'steps'), str(r.source_url), str(r.notes),
       equipment.filter((e) => e.recipe_id === r.id).map((e) => (num(e.quantity) !== 1 ? `${str(e.label)} x${str(e.quantity)}` : str(e.label))).join('; '),
-      prepText(recipePrep, r.id),
+      prepText(recipePrep, r.id), str(r.rating), str(r.nutrition), str(r.created_at).slice(0, 10),
     ]));
   if (await hasTable(q, 'tags')) out.csv('tags.csv', ['Tag', 'Used on', 'Name'], await exportRows(q, owner));
   if (await hasTable(q, 'recipe_photos')) {
@@ -398,15 +437,44 @@ async function gather(q: Queries, owner: number, today: string, out: Out): Promi
   }
 
   const mealPrep = await prepOf('meal_plan_id');
-  out.csv('meal-plan.csv', ['Day', 'Meal', 'Recipe', 'Or something else', 'Servings', 'Cooked on', 'Eat at', 'Prep reminders'],
-    (await all(`SELECT m.id, m.day, m.meal, r.title AS recipe, m.title, m.servings, m.cooked_on, m.eat_time FROM meal_plan m LEFT JOIN recipes r ON r.id = m.recipe_id WHERE HOUSE(m.owner_id) ORDER BY m.day, m.id`))
-      .map((m) => [str(m.day), str(m.meal), str(m.recipe), str(m.title), str(m.servings), str(m.cooked_on), str(m.eat_time), prepText(mealPrep, m.id)]));
+  out.csv('meal-plan.csv', ['Day', 'Meal', 'Recipe', 'Or something else', 'Servings', 'Cooked on', 'Eat at', 'Prep reminders', 'Meal name', 'Any time', 'Leftover', 'Note'],
+    (await all(`SELECT m.id, m.day, m.meal, r.title AS recipe, m.title, m.servings, m.cooked_on, m.eat_time, n.name AS meal_name, m.any_time, m.leftover, m.note FROM meal_plan m LEFT JOIN recipes r ON r.id = m.recipe_id LEFT JOIN meal_names n ON n.id = m.meal_name_id WHERE HOUSE(m.owner_id) ORDER BY m.day, m.id`))
+      .map((m) => [str(m.day), str(m.meal), str(m.recipe), str(m.title), str(m.servings), str(m.cooked_on), str(m.eat_time), prepText(mealPrep, m.id), str(m.meal_name), yes(m.any_time), yes(m.leftover), str(m.note)]));
+  // The person's own meal names, with their times and in their order; the weeks they saved; their aisle order; and names offered while typing.
+  out.csv('meal-names.csv', ['Meal name', 'Eat at'],
+    (await all('SELECT name, eat_time FROM meal_names WHERE HOUSE(owner_id) ORDER BY owner_id = ? DESC, sort_order, id', [owner, owner])).map((n) => [str(n.name), str(n.eat_time)]));
+  const savedWeeks: Cell[][] = [];
+  for (const week of await weekTemplatesOf(q, owner)) {
+    for (const m of week.meals) {
+      savedWeeks.push([week.name, m.weekday + 1, str(m.meal), str(m.meal_name), yes(m.any_time ? 1 : 0), str(m.recipe_title), str(m.title), str(m.servings), yes(m.leftover ? 1 : 0), str(m.note)]);
+    }
+  }
+  out.csv('week-templates.csv', ['Week', 'Day of the week', 'Meal', 'Meal name', 'Any time', 'Recipe', 'Or something else', 'Servings', 'Leftover', 'Note'], savedWeeks);
+  out.csv('aisle-order.csv', ['Aisle'], (await ownAisleOrderOf(q, owner)).map((a) => [a]));
+  out.csv('food-suggestions.csv', ['Name'],
+    (await q.all<R>('SELECT name FROM food_suggestions WHERE owner_id = ? ORDER BY name COLLATE NOCASE, id', [owner])).map((s) => [str(s.name)]));
+  // The days a recipe was cooked, with the short line added each time.
+  out.csv('recipe-cooked.csv', ['Recipe', 'Day', 'Note'],
+    (await all('SELECT r.title AS recipe, c.day, c.note FROM recipe_cooked c JOIN recipes r ON r.id = c.recipe_id WHERE HOUSE(r.owner_id) ORDER BY r.title COLLATE NOCASE, r.id, c.day, c.id'))
+      .map((c) => [str(c.recipe), str(c.day), str(c.note)]));
+  // Cooking mode. A step is told by its words, so a fix comes back to the same step. A place is the person's own.
+  out.csv('cooking-step-fixes.csv', ['Recipe', 'Step', 'Ingredient', 'Amount'],
+    (await all('SELECT r.title AS recipe, f.step_key, f.uses FROM cooking_step_fixes f JOIN recipes r ON r.id = f.recipe_id WHERE HOUSE(r.owner_id) ORDER BY r.title COLLATE NOCASE, r.id, f.step_key'))
+      .flatMap((f) => {
+        const uses = fixUses(f.uses);
+        return uses.length ? uses.map((u) => [str(f.recipe), str(f.step_key), u.name, u.amount]) : [[str(f.recipe), str(f.step_key), '', '']];
+      }));
+  out.csv('cooking-places.csv', ['Recipe', 'Step', 'Servings', 'Checked ingredients', 'Checked steps', 'Meal day', 'Meal', 'Saved at'],
+    (await all(`SELECT r.title AS recipe, p.step, p.servings, p.checked_ingredients, p.checked_steps, m.day, m.meal, p.client_at
+      FROM cooking_places p JOIN recipes r ON r.id = p.recipe_id LEFT JOIN meal_plan m ON m.id = p.meal_plan_id WHERE p.owner_id = ? ORDER BY p.client_at, r.id`))
+      .map((p) => [str(p.recipe), str(p.step), str(p.servings), numbersText(p.checked_ingredients), numbersText(p.checked_steps), str(p.day), str(p.meal), new Date(p.client_at as number).toISOString()]));
   out.csv('grocery-list.csv', ['What', 'Amount', 'Unit', 'Notes', 'From the week’s meals', 'Got it'],
     (await all('SELECT label, quantity, unit, note, from_plan, done FROM grocery WHERE HOUSE(owner_id) ORDER BY done, id'))
       .map((g) => [str(g.label), str(g.quantity), str(g.unit), str(g.note), yes(g.from_plan), yes(g.done)]));
-  out.csv('pantry.csv', ['What', 'Amount', 'Unit', 'Where', 'Use by', 'Running low at'],
-    (await all('SELECT i.name, p.quantity, p.unit, p.location, p.expires_on, p.low_at FROM pantry p JOIN ingredients i ON i.id = p.ingredient_id WHERE HOUSE(p.owner_id) ORDER BY i.name COLLATE NOCASE'))
-      .map((p) => [str(p.name), str(p.quantity), str(p.unit), str(p.location), str(p.expires_on), str(p.low_at)]));
+  // "Where" is the place as its full path ("Kitchen › Fridge"); food with no place says its older spot. "Older spot" keeps that spot as it was saved.
+  out.csv('pantry.csv', ['What', 'Amount', 'Unit', 'Where', 'Use by', 'Running low at', 'Older spot', 'Frozen on', 'Thawing amount', 'Thawing where', 'Thawing use by'],
+    (await all('SELECT i.name, p.quantity, p.unit, p.location, p.place_id, p.expires_on, p.low_at, p.frozen_on, p.thawing_qty, p.thawing_place_id, p.thawing_expires_on FROM pantry p JOIN ingredients i ON i.id = p.ingredient_id WHERE HOUSE(p.owner_id) ORDER BY i.name COLLATE NOCASE'))
+      .map((p) => [str(p.name), str(p.quantity), str(p.unit), where(p.place_id) || str(p.location), str(p.expires_on), str(p.low_at), str(p.location), str(p.frozen_on), str(p.thawing_qty), where(p.thawing_place_id), str(p.thawing_expires_on)]));
   // "Price" is what was paid; "Saved" is what was taken off it (the full price is the two together).
   out.csv('prices.csv', ['What', 'Price', 'Amount', 'Unit', 'Shop', 'Day', 'A guess, not a receipt', 'Barcode', 'Saved'],
     (await all('SELECT label, cents, quantity, unit, store, day, assumed, barcode, saved_cents FROM prices WHERE HOUSE(owner_id) ORDER BY day, id'))
@@ -936,6 +1004,7 @@ async function gather(q: Queries, owner: number, today: string, out: Out): Promi
   const settingRows: Cell[][] = [];
   for (const s of await all('SELECT key, value FROM user_settings WHERE user_id = ? ORDER BY key')) {
     const key = str(s.key);
+    if (key === 'week_templates' || key === 'own_aisle_order') continue; // they have their own files: week-templates.csv and aisle-order.csv
     if (PLAIN_SETTINGS[key]) settingRows.push([PLAIN_SETTINGS[key], str(s.value)]);
     else missing.push(LEFT_SETTINGS[key] ?? (key.startsWith('license_lead_') ? LEFT_SETTINGS.license_lead_! : key));
   }
@@ -1000,10 +1069,17 @@ export async function exportEverything(db: Db, owner: number, clock: Clock = () 
 }
 
 const FILE_ABOUT: [string, string][] = [
-  ['recipes.csv', 'Your recipes: title, servings, times, tags, ingredients and steps as text, where it came from, notes.'],
+  ['recipes.csv', 'Your recipes: title, servings, times, tags, ingredients and steps as text, where it came from, notes, stars, nutrition, the day it was added, and prep reminders (one marked "no reminder" is shown and never sent).'],
   ['tags.csv', 'Your tags as paths such as Kitchen > Appliances, and each thing, recipe, project, plan, spending line, title, pet, job or date that carries them.'],
   ['recipes-open-format/', 'The same recipes in the open format other recipe apps read (a folder each, with a recipe.json). Put the Recipes folder into a Nextcloud Cookbook.'],
-  ['meal-plan.csv', 'The meals planned on the week.'],
+  ['meal-plan.csv', 'The meals planned on the week: which meal, or your own meal name, or any time; whether it is leftovers; and a note.'],
+  ['meal-names.csv', 'Your own meal names (such as Meal prep), each with its time of day, in your order.'],
+  ['week-templates.csv', 'The weeks you saved, one row for each meal in each week.'],
+  ['aisle-order.csv', 'The order you walk the aisles of a store in, first to last.'],
+  ['food-suggestions.csv', 'Names Life Is offers while you type a food. They are not foods until you pick one.'],
+  ['recipe-cooked.csv', 'Cooked it: each day a recipe was cooked, with the short line you added (less salt, the kids ate it all).'],
+  ['cooking-step-fixes.csv', 'Cooking mode: for a recipe step you fixed, the ingredients it uses and how much, in your words. A step is named by its words, in lower case. A row with no ingredient says the step uses none.'],
+  ['cooking-places.csv', 'Cooking mode: your place in each dish you have open (the step, the servings, what is checked off, and the meal of the week it was opened from). They are private to you, so only your own download holds them.'],
   ['grocery-list.csv', 'The grocery list, with what is already checked off.'],
   ['pantry.csv', 'What you have in the pantry, fridge and freezer.'],
   ['prices.csv', 'Prices you paid.'],
@@ -1253,7 +1329,9 @@ async function ingredientFor(tx: Queries, owner: number, name: string): Promise<
   if (!key) return null;
   const found = await tx.get<{ id: number }>(`SELECT id FROM ingredients WHERE ${within('owner_id', await reachOf(tx, owner))} AND key = ? ORDER BY owner_id = ? DESC, id LIMIT 1`, [key, owner]);
   if (found) return found.id;
-  return (await tx.run('INSERT INTO ingredients (owner_id, name, key) VALUES (?, ?, ?)', [owner, cut(name.trim(), 120), key])).lastId;
+  const made = await tx.run('INSERT INTO ingredients (owner_id, name, key) VALUES (?, ?, ?)', [owner, cut(name.trim(), 120), key]);
+  await tx.run('DELETE FROM food_suggestions WHERE owner_id = ? AND key = ?', [owner, key]); // a name only offered while typing is a food now
+  return made.lastId;
 }
 
 type Importer = (c: Ctx) => Promise<Done>;
@@ -1546,11 +1624,15 @@ const importers: Record<string, Importer> = {
       const servings = numberOf(cellOf(row, 'Servings'));
       const minutes = (text: string) => { const n = wholeOf(text); return n !== null && n >= 0 && n <= 100_000 ? n : null; };
       const tags = [...new Set(cellOf(row, 'Tags').split(/[,;]/).map((s) => s.trim()).filter(Boolean))].sort();
+      // An older download has no stars, nutrition or day added: the recipe then has none, and is added today.
+      const stars = numberOf(cellOf(row, 'Rating'));
+      const added = dayOf(cellOf(row, 'Added on'));
       const made = await c.tx.run(
-        `INSERT INTO recipes (title, description, servings, prep_minutes, cook_minutes, source_url, original_text, notes, owner_id, created_at, updated_at)
-         VALUES (?, ?, ?, ?, ?, ?, NULL, ?, ?, ?, ?)`,
+        `INSERT INTO recipes (title, description, servings, prep_minutes, cook_minutes, source_url, original_text, notes, owner_id, created_at, updated_at, rating, nutrition)
+         VALUES (?, ?, ?, ?, ?, ?, NULL, ?, ?, ?, ?, ?, ?)`,
         [title, clean(row.description, 5000), servings !== null && servings > 0 && servings <= 1000 ? servings : null, minutes(cellOf(row, 'Prep minutes')), minutes(cellOf(row, 'Cook minutes')),
-          clean(cellOf(row, 'Source address'), 1000), row.notes?.trim() || null, c.owner, c.at, c.at]);
+          clean(cellOf(row, 'Source address'), 1000), row.notes?.trim() || null, c.owner, added ? `${added}T12:00:00+00:00` : c.at, c.at,
+          stars !== null && stars >= 0.5 && stars <= 5 && stars * 2 === Math.round(stars * 2) ? stars : null, clean(row.nutrition, 5000)]);
       await setByPaths(c.tx, c.owner, 'recipe', made.lastId, tags, c.at);
       const parts: ['ingredients' | 'steps', ReturnType<typeof splitLines>][] = [['ingredients', splitLines(ingredients, 'ingredients')], ['steps', splitLines(steps, 'steps')]];
       for (const [part, lines] of parts) {
@@ -1559,10 +1641,12 @@ const importers: Record<string, Importer> = {
           let unit: string | null = null;
           let ingredient: number | null = null;
           if (part === 'ingredients' && !line.is_heading) {
-            const parsed = units.parseLine(line.text);
+            // A line with choices ("1 lb ground meat: turkey or beef") is read by its amount and its first choice.
+            const choices = readChoices(line.text);
+            const parsed = units.parseLine(choices ? choices.head : line.text);
             quantity = parsed.quantity;
             unit = parsed.unit;
-            ingredient = await ingredientFor(c.tx, c.owner, parsed.name);
+            ingredient = await ingredientFor(c.tx, c.owner, choices ? choices.choices[0]! : parsed.name);
           }
           await c.tx.run('INSERT INTO recipe_lines (recipe_id, part, is_heading, text, quantity, unit, ingredient_id, sort_order) VALUES (?, ?, ?, ?, ?, ?, ?, ?)',
             [made.lastId, part, line.is_heading ? 1 : 0, cut(line.text, 5000), quantity, unit, ingredient, i]);
@@ -1574,8 +1658,8 @@ const importers: Record<string, Importer> = {
         await c.tx.run('INSERT INTO recipe_equipment (recipe_id, item_id, label, quantity, note, sort_order) VALUES (?, NULL, ?, ?, NULL, ?)', [made.lastId, cut(m ? m[1]! : one, 200), count > 0 && count <= 1000 ? count : 1, i]);
       }
       for (const [i, step] of prepFromText(cellOf(row, 'Prep reminders')).entries()) {
-        await c.tx.run('INSERT INTO prep_steps (owner_id, recipe_id, words, rule, at_time, hours, sort_order) VALUES (?, ?, ?, ?, ?, ?, ?)',
-          [c.owner, made.lastId, step.words, step.rule, step.at ?? null, step.hours ?? null, i]);
+        await c.tx.run('INSERT INTO prep_steps (owner_id, recipe_id, words, rule, at_time, hours, remind, sort_order) VALUES (?, ?, ?, ?, ?, ?, ?, ?)',
+          [c.owner, made.lastId, step.words, step.rule, step.at ?? null, step.hours ?? null, step.remind === false ? 0 : 1, i]);
       }
       d.fresh += 1;
     }
@@ -1588,9 +1672,22 @@ const importers: Record<string, Importer> = {
     if (!t) return d;
     const recipes = new Map<string, number>();
     for (const r of await seenAll<{ id: number; title: string }>(c, 'SELECT id, title FROM recipes WHERE HOUSE(owner_id) ORDER BY id DESC')) recipes.set(labelKey(r.title), r.id);
-    const kept = await seenAll<{ day: string; meal: string; recipe: string | null; title: string | null }>(c,
-      'SELECT m.day, m.meal, r.title AS recipe, m.title FROM meal_plan m LEFT JOIN recipes r ON r.id = m.recipe_id WHERE HOUSE(m.owner_id)');
-    const seen = new Seen(kept.map((m) => `${m.day}\n${m.meal}\n${labelKey(m.recipe ?? m.title ?? '')}`));
+    // The person's own meal names come first (a download from before them has none), so a meal can sit under one.
+    const names = new Map((await c.tx.all<{ id: number; key: string }>('SELECT id, key FROM meal_names WHERE owner_id = ?', [c.owner])).map((n) => [n.key, n.id]));
+    let order = (await c.tx.get<{ n: number | null }>('SELECT MAX(sort_order) AS n FROM meal_names WHERE owner_id = ?', [c.owner]))?.n ?? 3;
+    for (const row of tableOf(c.files, 'meal-names.csv')?.rows ?? []) {
+      const name = clean(cellOf(row, 'Meal name'), 40);
+      const key = name ? labelKey(name) : '';
+      const time = cellOf(row, 'Eat at');
+      if (!name || names.has(key) || ['breakfast', 'lunch', 'dinner', 'snack', 'snacks'].includes(key) || names.size >= 50) continue;
+      order += 1;
+      names.set(key, (await c.tx.run('INSERT INTO meal_names (owner_id, name, key, eat_time, sort_order, created_at) VALUES (?, ?, ?, ?, ?, ?)',
+        [c.owner, name, key, /^([01]\d|2[0-3]):[0-5]\d$/.test(time) ? time : null, order, c.at])).lastId);
+    }
+    const kept = await seenAll<{ day: string; meal: string; recipe: string | null; title: string | null; any_time: number; meal_name_id: number | null }>(c,
+      'SELECT m.day, m.meal, r.title AS recipe, m.title, m.any_time, m.meal_name_id FROM meal_plan m LEFT JOIN recipes r ON r.id = m.recipe_id WHERE HOUSE(m.owner_id)');
+    const slotOf = (m: { meal: string; any_time: number | boolean; meal_name_id: number | null }) => (m.any_time ? 'any' : m.meal_name_id !== null ? `n${m.meal_name_id}` : m.meal);
+    const seen = new Seen(kept.map((m) => `${m.day}\n${slotOf(m)}\n${labelKey(m.recipe ?? m.title ?? '')}`));
     for (const [at, row] of t.rows.entries()) {
       const day = dayOf(cellOf(row, 'Day'));
       const meal = cellOf(row, 'Meal').toLowerCase();
@@ -1600,19 +1697,143 @@ const importers: Record<string, Importer> = {
       if (!['breakfast', 'lunch', 'dinner', 'snack'].includes(meal)) { skip(d, at, 'it is not breakfast, lunch, dinner or a snack'); continue; }
       if (!recipe && !other) { skip(d, at, 'it says no recipe and no meal'); continue; }
       d.found += 1;
-      if (seen.take(`${day}\n${meal}\n${labelKey(recipe || other || '')}`)) { d.already += 1; continue; }
+      const anyTime = yesOf(cellOf(row, 'Any time'));
+      const nameId = anyTime ? null : names.get(labelKey(cellOf(row, 'Meal name'))) ?? null;
+      if (seen.take(`${day}\n${slotOf({ meal, any_time: anyTime, meal_name_id: nameId })}\n${labelKey(recipe || other || '')}`)) { d.already += 1; continue; }
       const id = recipe ? recipes.get(labelKey(recipe)) ?? null : null;
       if (recipe && id === null) d.unlinked += 1;
       const servings = numberOf(cellOf(row, 'Servings'));
       const eatAt = cellOf(row, 'Eat at');
-      const made = await c.tx.run('INSERT INTO meal_plan (owner_id, day, meal, recipe_id, title, servings, cooked_on, eat_time, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)',
+      const made = await c.tx.run('INSERT INTO meal_plan (owner_id, day, meal, recipe_id, title, servings, cooked_on, eat_time, meal_name_id, any_time, leftover, note, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
         [c.owner, day, meal, id, id === null ? clean(recipe || other, 200) : clean(other, 200), servings !== null && servings > 0 && servings <= 1000 ? servings : null, dayOf(cellOf(row, 'Cooked on')),
-          /^([01]\d|2[0-3]):[0-5]\d$/.test(eatAt) ? eatAt : null, c.at]);
+          /^([01]\d|2[0-3]):[0-5]\d$/.test(eatAt) ? eatAt : null, nameId, anyTime ? 1 : 0, yesOf(cellOf(row, 'Leftover')) ? 1 : 0, clean(row.note, 500), c.at]);
       for (const [i, step] of prepFromText(cellOf(row, 'Prep reminders')).entries()) {
-        await c.tx.run('INSERT INTO prep_steps (owner_id, meal_plan_id, words, rule, at_time, hours, sort_order) VALUES (?, ?, ?, ?, ?, ?, ?)',
-          [c.owner, made.lastId, step.words, step.rule, step.at ?? null, step.hours ?? null, i]);
+        await c.tx.run('INSERT INTO prep_steps (owner_id, meal_plan_id, words, rule, at_time, hours, remind, sort_order) VALUES (?, ?, ?, ?, ?, ?, ?, ?)',
+          [c.owner, made.lastId, step.words, step.rule, step.at ?? null, step.hours ?? null, step.remind === false ? 0 : 1, i]);
       }
       d.fresh += 1;
+    }
+    // The weeks the person saved (a download from before them has none). A week by a name that is kept already is left as it is.
+    const weeks = new Map<string, { name: string; meals: Record<string, unknown>[] }>();
+    for (const row of tableOf(c.files, 'week-templates.csv')?.rows ?? []) {
+      const name = clean(cellOf(row, 'Week'), 60);
+      const weekday = wholeOf(cellOf(row, 'Day of the week'));
+      const meal = cellOf(row, 'Meal').toLowerCase();
+      if (!name || weekday === null || weekday < 1 || weekday > 7 || !['breakfast', 'lunch', 'dinner', 'snack'].includes(meal)) continue;
+      const recipe = cellOf(row, 'Recipe');
+      const other = clean(cellOf(row, 'Or something else'), 200);
+      if (!recipe && !other) continue;
+      const servings = numberOf(cellOf(row, 'Servings'));
+      const one = weeks.get(name.toLowerCase()) ?? { name, meals: [] };
+      const id = recipe ? recipes.get(labelKey(recipe)) ?? null : null;
+      one.meals.push({
+        weekday: weekday - 1, meal, recipe_id: id, recipe_title: id !== null ? recipe : null, title: id === null ? clean(recipe || other, 200) : null,
+        servings: servings !== null && servings > 0 && servings <= 1000 ? servings : null,
+        meal_name: clean(cellOf(row, 'Meal name'), 40), any_time: yesOf(cellOf(row, 'Any time')), leftover: yesOf(cellOf(row, 'Leftover')), note: clean(row.note, 500),
+      });
+      weeks.set(name.toLowerCase(), one);
+    }
+    if (weeks.size > 0) {
+      const have = await c.tx.get<{ value: string | null }>("SELECT value FROM user_settings WHERE user_id = ? AND key = 'week_templates'", [c.owner]);
+      let list: { id: number; name: string; meals: unknown[] }[] = [];
+      try { const given = JSON.parse(have?.value ?? '[]') as unknown; list = Array.isArray(given) ? given : []; } catch { list = []; }
+      let made = 0;
+      for (const week of weeks.values()) {
+        if (list.some((t) => String(t.name).toLowerCase() === week.name.toLowerCase()) || list.length >= 50) continue;
+        list.push({ id: Math.max(0, ...list.map((t) => Number(t.id) || 0)) + 1, name: week.name, meals: week.meals });
+        made += 1;
+      }
+      if (made > 0) {
+        await c.tx.run('INSERT INTO user_settings (user_id, key, value) VALUES (?, ?, ?) ON CONFLICT(user_id, key) DO UPDATE SET value = excluded.value', [c.owner, 'week_templates', JSON.stringify(list)]);
+        d.note = `${made} saved week${made === 1 ? '' : 's'} brought in`;
+      }
+    }
+    return d;
+  },
+
+  /** A fix for a recipe step. A recipe not kept, or a step it no longer has, is skipped. A step that already has a fix is left as it is. */
+  /** The days recipes were cooked. A day with the same words on the same recipe is left as it is. */
+  async cooked(c) {
+    const d = blank();
+    const t = tableOf(c.files, 'recipe-cooked.csv');
+    if (!t) return d;
+    const recipes = new Map<string, number>();
+    for (const r of await seenAll<{ id: number; title: string }>(c, 'SELECT id, title FROM recipes WHERE HOUSE(owner_id) ORDER BY id DESC')) recipes.set(labelKey(r.title), r.id);
+    const seen = new Seen((await c.tx.all<{ recipe_id: number; day: string; note: string | null }>('SELECT recipe_id, day, note FROM recipe_cooked WHERE owner_id = ?', [c.owner]))
+      .map((x) => `${x.recipe_id}|${x.day}|${labelKey(x.note ?? '')}`));
+    for (const [at, row] of t.rows.entries()) {
+      const recipe = recipes.get(labelKey(cellOf(row, 'Recipe')));
+      const day = dayOf(cellOf(row, 'Day'));
+      if (!day) { skip(d, at, 'its day is not a day'); continue; }
+      if (recipe === undefined) { skip(d, at, 'that recipe is not kept'); continue; }
+      d.found += 1;
+      const note = clean(cellOf(row, 'Note'), 300);
+      if (seen.take(`${recipe}|${day}|${labelKey(note ?? '')}`)) { d.already += 1; continue; }
+      await c.tx.run('INSERT INTO recipe_cooked (owner_id, recipe_id, day, note, auto, created_at) VALUES (?, ?, ?, ?, 0, ?)', [c.owner, recipe, day, note, c.at]);
+      d.fresh += 1;
+    }
+    return d;
+  },
+
+  async stepfixes(c) {
+    const d = blank();
+    const t = tableOf(c.files, 'cooking-step-fixes.csv');
+    if (!t) return d;
+    const recipes = new Map<string, number>();
+    for (const r of await seenAll<{ id: number; title: string }>(c, 'SELECT id, title FROM recipes WHERE HOUSE(owner_id) ORDER BY id DESC')) recipes.set(labelKey(r.title), r.id);
+    const steps = new Map<number, Set<string>>();
+    const groups = new Map<string, { at: number; recipe: number; step: string; uses: { name: string; amount: string | null }[] }>();
+    for (const [at, row] of t.rows.entries()) {
+      const title = cellOf(row, 'Recipe');
+      const step = stepKey(cellOf(row, 'Step'));
+      if (!title || !step) { skip(d, at, 'it has no recipe or no step'); continue; }
+      const recipe = recipes.get(labelKey(title));
+      if (recipe === undefined) { skip(d, at, 'that recipe is not kept'); continue; }
+      if (!steps.has(recipe)) {
+        steps.set(recipe, new Set((await c.tx.all<{ text: string }>("SELECT text FROM recipe_lines WHERE recipe_id = ? AND part = 'steps' AND is_heading = 0", [recipe])).map((l) => stepKey(l.text))));
+      }
+      if (!steps.get(recipe)!.has(step)) { skip(d, at, 'that step is not in the recipe'); continue; }
+      const key = `${recipe}\n${step}`;
+      const group = groups.get(key) ?? { at, recipe, step, uses: [] };
+      const name = clean(cellOf(row, 'Ingredient'), 80);
+      if (name && group.uses.length < 20 && !group.uses.some((u) => u.name.toLowerCase() === name.toLowerCase())) group.uses.push({ name, amount: clean(cellOf(row, 'Amount'), 80) });
+      groups.set(key, group);
+    }
+    for (const g of groups.values()) {
+      d.found += 1;
+      const made = await c.tx.run('INSERT OR IGNORE INTO cooking_step_fixes (recipe_id, step_key, uses, made_by, updated_at) VALUES (?, ?, ?, ?, ?)', [g.recipe, g.step, JSON.stringify(g.uses), c.owner, c.at]);
+      if (made.changes > 0) d.fresh += 1;
+      else d.already += 1;
+    }
+    return d;
+  },
+
+  /** The person's own places in dishes. Brought into the person doing the bringing-in. A dish that already has a place is left as it is. */
+  async cookingplaces(c) {
+    const d = blank();
+    const t = tableOf(c.files, 'cooking-places.csv');
+    if (!t) return d;
+    const recipes = new Map<string, number>();
+    for (const r of await seenAll<{ id: number; title: string }>(c, 'SELECT id, title FROM recipes WHERE HOUSE(owner_id) ORDER BY id DESC')) recipes.set(labelKey(r.title), r.id);
+    const reach = await reachOf(c.tx, c.owner);
+    const list = (text: string) => JSON.stringify([...new Set(text.split(/[\s,]+/).map(Number).filter((n) => Number.isInteger(n) && n >= 0 && n <= 10_000))].sort((a, b) => a - b).slice(0, 1000));
+    for (const [at, row] of t.rows.entries()) {
+      const title = cellOf(row, 'Recipe');
+      const recipe = recipes.get(labelKey(title));
+      if (!title) { skip(d, at, 'it has no recipe'); continue; }
+      d.found += 1;
+      if (recipe === undefined) { skip(d, at, 'that recipe is not kept'); continue; }
+      const step = wholeOf(cellOf(row, 'Step'));
+      const servings = numberOf(cellOf(row, 'Servings'));
+      const day = dayOf(cellOf(row, 'Meal day'));
+      const meals = day ? await c.tx.all<{ id: number }>(`SELECT id FROM meal_plan WHERE ${within('owner_id', reach)} AND day = ? AND meal = ? AND recipe_id = ? LIMIT 1`, [day, cellOf(row, 'Meal').toLowerCase(), recipe]) : [];
+      const saved = Date.parse(cellOf(row, 'Saved at'));
+      const made = await c.tx.run(
+        'INSERT OR IGNORE INTO cooking_places (owner_id, recipe_id, step, servings, checked_ingredients, checked_steps, meal_plan_id, client_at, saved_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)',
+        [c.owner, recipe, step !== null && step >= 0 && step <= 10_000 ? step : 0, servings !== null && servings > 0 && servings <= 1000 ? servings : null,
+          list(cellOf(row, 'Checked ingredients')), list(cellOf(row, 'Checked steps')), meals[0]?.id ?? null, Number.isFinite(saved) ? saved : Date.parse(c.at), c.at]);
+      if (made.changes > 0) d.fresh += 1;
+      else d.already += 1;
     }
     return d;
   },
@@ -1634,6 +1855,25 @@ const importers: Record<string, Importer> = {
         [c.owner, await ingredientFor(c.tx, c.owner, label), label, quantity, units.canonical(clean(cellOf(row, 'Unit'), 20)), clean(row.notes, 500), yesOf(cellOf(row, 'From the week’s meals')) ? 1 : 0, done, c.at]);
       d.fresh += 1;
     }
+    // The person's own aisle order (kept only when none is kept already), and the names offered while typing (a food or a suggestion that has the name is left alone).
+    const aisles = [...new Map((tableOf(c.files, 'aisle-order.csv')?.rows ?? []).map((row) => clean(cellOf(row, 'Aisle'), 60)).filter((a): a is string => a !== null).map((a) => [labelKey(a), a])).values()].slice(0, 100);
+    if (aisles.length > 0 && (await ownAisleOrderOf(c.tx, c.owner)).length === 0) {
+      await c.tx.run("INSERT INTO user_settings (user_id, key, value) VALUES (?, 'own_aisle_order', ?) ON CONFLICT(user_id, key) DO UPDATE SET value = excluded.value", [c.owner, JSON.stringify(aisles)]);
+    }
+    const taken = new Set([
+      ...(await seenAll<{ key: string }>(c, 'SELECT key FROM ingredients WHERE HOUSE(owner_id)')).map((r) => r.key),
+      ...(await c.tx.all<{ key: string }>('SELECT key FROM food_suggestions WHERE owner_id = ?', [c.owner])).map((r) => r.key),
+    ]);
+    let suggested = 0;
+    for (const row of tableOf(c.files, 'food-suggestions.csv')?.rows ?? []) {
+      const name = clean(cellOf(row, 'Name'), 120);
+      const key = name ? units.nameKey(name) : '';
+      if (!name || !key || taken.has(key)) continue;
+      taken.add(key);
+      await c.tx.run('INSERT INTO food_suggestions (owner_id, name, key, created_at) VALUES (?, ?, ?, ?)', [c.owner, name, key, c.at]);
+      suggested += 1;
+    }
+    if (suggested > 0) d.note = `${suggested} name${suggested === 1 ? '' : 's'} offered while typing brought in`;
     return d;
   },
 
@@ -1644,6 +1884,7 @@ const importers: Record<string, Importer> = {
     const kept = await seenAll<{ key: string }>(c, 'SELECT i.key FROM pantry p JOIN ingredients i ON i.id = p.ingredient_id WHERE HOUSE(p.owner_id)');
     const seen = new Seen(kept.map((p) => p.key));
     const here = ['fridge', 'freezer', 'pantry', 'spices', 'other'];
+    const book = await PlaceBook.load(c.tx, c.owner, c.at);
     for (const [at, row] of t.rows.entries()) {
       const name = clean(cellOf(row, 'What'), 120);
       const key = name ? units.nameKey(name) : '';
@@ -1651,10 +1892,20 @@ const importers: Record<string, Importer> = {
       d.found += 1;
       if (seen.take(key)) { d.already += 1; continue; }
       const quantity = numberOf(cellOf(row, 'Amount'));
-      const place = cellOf(row, 'Where').toLowerCase();
-      await c.tx.run('INSERT INTO pantry (owner_id, ingredient_id, quantity, unit, location, expires_on, low_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)',
-        [c.owner, await ingredientFor(c.tx, c.owner, name!), quantity !== null && quantity >= 0 ? quantity : null, units.canonical(clean(cellOf(row, 'Unit'), 20)), here.includes(place) ? place : null,
-          dayOf(cellOf(row, 'Use by')), numberOf(cellOf(row, 'Running low at')), c.at]);
+      const said = cellOf(row, 'Where');
+      const older = cellOf(row, 'Older spot').toLowerCase();
+      // An older download says only fridge, freezer, cabinet (pantry), spices or other. Fridge and freezer go to those places in Kitchen; the rest have no place.
+      const word = said.toLowerCase();
+      const path = word === 'fridge' ? 'Kitchen › Fridge' : word === 'freezer' ? 'Kitchen › Freezer' : here.includes(word) ? '' : said;
+      const placeId = path ? await book.ensure(path) : null;
+      const thawQty = numberOf(cellOf(row, 'Thawing amount'));
+      const thawPath = thawQty !== null && thawQty > 0 ? cellOf(row, 'Thawing where') : '';
+      const thawPlace = thawPath ? await book.ensure(thawPath) : null;
+      const place = here.includes(older) ? older : here.includes(word) ? word : '';
+      await c.tx.run('INSERT INTO pantry (owner_id, ingredient_id, quantity, unit, location, place_id, expires_on, low_at, frozen_on, thawing_qty, thawing_place_id, thawing_expires_on, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
+        [c.owner, await ingredientFor(c.tx, c.owner, name!), quantity !== null && quantity >= 0 ? quantity : null, units.canonical(clean(cellOf(row, 'Unit'), 20)), place || null, placeId,
+          dayOf(cellOf(row, 'Use by')), numberOf(cellOf(row, 'Running low at')), dayOf(cellOf(row, 'Frozen on')),
+          thawQty, thawPlace, thawQty !== null ? dayOf(cellOf(row, 'Thawing use by')) : null, c.at]);
       d.fresh += 1;
     }
     return d;
@@ -3219,7 +3470,7 @@ ${mediaId}`);
     return d;
   },
 };
-const ORDER = ['places', 'things', 'recipes', 'meals', 'grocery', 'pantry', 'household', 'care', 'pets', 'upkeep', 'routines', 'medicines', 'measures', 'jottings', 'checkups', 'checkins', 'incidents', 'manual', 'services', 'licenses', 'renting', 'collection', 'lists', 'events', 'money', 'stores', 'barcodes', 'prices', 'coupons', 'projects', 'plans', 'garden', 'holidays', 'trips', 'budget', 'splits', 'pots', 'tags'];
+const ORDER = ['places', 'things', 'recipes', 'meals', 'cooked', 'stepfixes', 'cookingplaces', 'grocery', 'pantry', 'household', 'care', 'pets', 'upkeep', 'routines', 'medicines', 'measures', 'jottings', 'checkups', 'checkins', 'incidents', 'manual', 'services', 'licenses', 'renting', 'collection', 'lists', 'events', 'money', 'stores', 'barcodes', 'prices', 'coupons', 'projects', 'plans', 'garden', 'holidays', 'trips', 'budget', 'splits', 'pots', 'tags'];
 
 function rowsIn(files: Files, info: KindInfo): number {
   return tableOf(files, info.file)?.rows.length ?? 0;

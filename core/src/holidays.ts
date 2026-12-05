@@ -85,6 +85,8 @@ export type CountdownStep = {
   step_id: number | null;
   /** A recipe that is also on the week's meals has its steps reminded there, so the countdown doesn't remind them twice. */
   reminded_on_week: boolean;
+  /** A recipe's prep step marked "no reminder": shown here, never sent. */
+  no_reminder?: boolean;
 };
 /**
  * The countdown of any plan with food: each step counted back from when it is served. `thaw` lists what starts frozen
@@ -353,10 +355,10 @@ export function holidays(db: Db, owner: number, clock: Clock = () => new Date())
     for (const r of await db.all<{ ref_id: number; title: string; meal_plan_id: number | null; cook_minutes: number | null }>(
       `SELECT i.ref_id, r.title, i.meal_plan_id, r.cook_minutes FROM plan_items i JOIN recipes r ON r.id = i.ref_id AND ${mine('r.owner_id')}
        WHERE i.plan_id = ? AND i.kind = 'recipe' ORDER BY i.sort_order, i.id`, [planId])) {
-      for (const s of await db.all<{ id: number; words: string; rule: PrepStepInput['rule']; at_time: string | null; hours: number | null }>(
-        `SELECT id, words, rule, at_time, hours FROM prep_steps WHERE ${mine()} AND recipe_id = ? ORDER BY sort_order, id`, [r.ref_id])) {
+      for (const s of await db.all<{ id: number; words: string; rule: PrepStepInput['rule']; at_time: string | null; hours: number | null; remind: number }>(
+        `SELECT id, words, rule, at_time, hours, remind FROM prep_steps WHERE ${mine()} AND recipe_id = ? ORDER BY sort_order, id`, [r.ref_id])) {
         const key = `r${r.ref_id}:${s.id}`;
-        add({ key, source: 'recipe', step_id: null, what: r.title, detail: null, reminded_on_week: r.meal_plan_id !== null, done: ticked.has(key), words: s.words, due: prepTime(s, day, eat) });
+        add({ key, source: 'recipe', step_id: null, what: r.title, detail: null, reminded_on_week: r.meal_plan_id !== null, done: ticked.has(key), words: s.words, due: prepTime(s, day, eat), ...(s.remind === 0 ? { no_reminder: true } : {}) });
       }
       if (r.cook_minutes) {
         const key = `c${r.ref_id}`;
@@ -904,7 +906,7 @@ export function holidays(db: Db, owner: number, clock: Clock = () => new Date())
          WHERE ${seen('p.owner_id', 'p.just_me')} AND p.served_at IS NOT NULL AND p.start_day >= ? AND p.start_day <= ? ORDER BY p.start_day, p.id`, [from, addDays(to, 70)])) {
         const c = await countdownOf(r.plan_id, r.day);
         for (const s of c.steps) {
-          if (s.done || s.reminded_on_week || s.due_day < from || s.due_day > to) continue;
+          if (s.done || s.reminded_on_week || s.no_reminder || s.due_day < from || s.due_day > to) continue;
           out.push({ key: `holiday|${r.plan_id}|${s.key}|${s.due_day}T${s.due_time}`, words: s.words, what: `${r.name} ${c.food_kind === 'meal' ? 'dinner' : 'refreshments'}`, eat_time: c.served_at!, due_day: s.due_day, due_time: s.due_time, link: `/plans/${r.plan_id}` });
         }
       }

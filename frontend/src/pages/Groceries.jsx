@@ -6,6 +6,7 @@ import ArrangeAisles from '../components/ArrangeAisles';
 import PasteList from '../components/PasteList';
 import Scanner from '../components/Scanner';
 import ShareList from '../components/ShareList';
+import { FoodDatalist, useFoodSuggestions } from '../components/FoodSuggestions';
 import { lookUpProduct } from '../components/productLookup';
 import Modal, { Field, inputClass, buttonClass, quietButtonClass, cardClass, errorMessage, fromDateInput } from '../components/ui';
 
@@ -28,6 +29,7 @@ export default function Groceries() {
   const [items, setItems] = useState(null);
   const [shop, setShop] = useState(null);
   const [text, setText] = useState('');
+  const suggested = useFoodSuggestions(text);
   const [typed, setTyped] = useState({});           // prices being typed, by line
   const [sizes, setSizes] = useState({});           // sizes being typed, by line
   const [putAway, setPutAway] = useState(true);
@@ -105,8 +107,8 @@ export default function Groceries() {
     <div className="space-y-4">
       <div className="flex flex-wrap items-center gap-2">
         <h1 className="mr-auto text-xl font-semibold text-life-800 dark:text-life-50">Groceries</h1>
-        <button type="button" onClick={() => setModal({ scan: true })} className={quietButtonClass}><Icon of="scan" /> Scan</button>
-        <button type="button" onClick={low} className={quietButtonClass}>Add what's running low</button>
+        <button type="button" onClick={() => setModal({ scan: true })} className={`${quietButtonClass} min-h-[44px]`}><Icon of="scan" /> Scan</button>
+        <button type="button" onClick={low} className={`${quietButtonClass} min-h-[44px]`}>Add what's running low</button>
         {items.length > 0 && <button type="button" onClick={() => setModal({ share: true })} className={`${quietButtonClass} min-h-[44px]`}>Share the list</button>}
       </div>
       {message && <p className="rounded-lg bg-life-50 px-3 py-2 text-sm text-life-800 dark:bg-life-800 dark:text-life-100">{message}</p>}
@@ -128,8 +130,9 @@ export default function Groceries() {
 
       <div className="flex flex-wrap items-end gap-2">
         <form onSubmit={add} className="flex w-full min-w-0 gap-2 sm:w-auto sm:flex-1">
-          <input value={text} onChange={(e) => setText(e.target.value)} placeholder="Add something: 2 lb chicken thighs" aria-label="Add to the list" className={inputClass} />
-          <button type="submit" disabled={!text.trim()} className={buttonClass}>Add</button>
+          <input value={text} onChange={(e) => setText(e.target.value)} list="food-names" placeholder="Add something: 2 lb chicken thighs" aria-label="Add to the list" className={`${inputClass} min-h-[44px]`} />
+          <FoodDatalist id="food-names" names={suggested} />
+          <button type="submit" disabled={!text.trim()} className={`${buttonClass} min-h-[44px]`}>Add</button>
         </form>
         <button type="button" onClick={() => setModal({ paste: true })} className="min-h-[44px] px-1 text-sm text-life-600 underline dark:text-life-200">Paste a list</button>
         <label className="w-full text-xs text-gray-600 dark:text-life-200 sm:w-40">Shopping at
@@ -143,10 +146,10 @@ export default function Groceries() {
           <span className="text-xs text-gray-500 dark:text-life-300">Laid out</span>
           {[['aisle', 'by aisle'], ['shop', 'by store']].map(([how, label]) => (
             <button key={how} type="button" onClick={() => layOut(how)} aria-pressed={by === how}
-              className={`rounded-full px-3 py-1 ${by === how ? 'bg-life-600 text-white' : 'bg-card text-life-700 ring-1 ring-life-100 hover:bg-life-50 dark:bg-life-800 dark:text-life-100 dark:ring-life-700'}`}>{label}</button>
+              className={`inline-flex min-h-[44px] items-center rounded-full px-3 py-1 ${by === how ? 'bg-life-600 text-white' : 'bg-card text-life-700 ring-1 ring-life-100 hover:bg-life-50 dark:bg-life-800 dark:text-life-100 dark:ring-life-700'}`}>{label}</button>
           ))}
           {canNarrow && (
-            <label className="ml-auto flex cursor-pointer items-center gap-1.5 text-xs text-gray-600 dark:text-life-200">
+            <label className="ml-auto flex min-h-[44px] cursor-pointer items-center gap-1.5 text-xs text-gray-600 dark:text-life-200">
               <input type="checkbox" checked={justHere} onChange={(e) => onlyHere(e.target.checked)} className="accent-life-600" />
               Just {shop.store}
             </label>
@@ -195,10 +198,10 @@ export default function Groceries() {
                 const l = lineOf(g);
                 return (
                   <li key={g.id} className="flex flex-wrap items-center gap-x-3 gap-y-1 py-2">
-                    <input type="checkbox" checked={false} onChange={() => tick(g)} aria-label={`Got ${g.label}`} className="h-5 w-5 accent-life-600" />
+                    <label className="min-h-11 -mx-3 flex h-11 w-11 shrink-0 cursor-pointer items-center justify-center"><input type="checkbox" checked={false} onChange={() => tick(g)} aria-label={`Got ${g.label}`} className="h-5 w-5 accent-life-600" /></label>
                     <span className="min-w-[8rem] flex-1 basis-[calc(100%-2rem)] text-sm sm:basis-0">
                       {g.ingredient_id
-                        ? <button type="button" onClick={() => setModal({ usual: g })} aria-label={`${g.label}: where and what size`} className="text-left text-gray-800 hover:underline dark:text-life-50">{g.label}</button>
+                        ? <button type="button" onClick={() => setModal({ usual: g })} aria-label={`${g.label}: where and what size`} className="py-3 text-left text-gray-800 hover:underline dark:text-life-50">{g.label}</button>
                         : <span className="text-gray-800 dark:text-life-50">{g.label}</span>}
                       {(g.amount || l.usual_size) && <span className="ml-2 text-gray-500 dark:text-life-300">{g.amount || l.usual_size}</span>}
                       {by !== 'shop' && l.usual_store && <span className="ml-2 rounded bg-life-50 px-1.5 text-[11px] text-life-700 dark:bg-life-700 dark:text-life-100">{l.usual_store}</span>}
@@ -222,7 +225,7 @@ export default function Groceries() {
                         </span>
                       )}
                       {l.last && (
-                        <button type="button" onClick={() => setModal({ history: g })} className="block text-xs text-gray-500 hover:underline dark:text-life-300">
+                        <button type="button" onClick={() => setModal({ history: g })} className="inline-flex min-h-11 items-center block text-xs text-gray-500 hover:underline dark:text-life-300">
                           last time {money(l.last.cents, sign)}{l.last.saved_cents > 0 ? `, ${money(l.last.saved_cents, sign)} off` : ''}{l.last.amount ? ` for ${l.last.amount}` : ''}{l.last.store ? ` · ${l.last.store}` : ''} · {shortDay(l.last.day)}
                         </button>
                       )}
@@ -230,13 +233,13 @@ export default function Groceries() {
                     {/* The list gives no amount, so the size is whatever was picked up: a 30 oz tin, a dozen. */}
                     {!g.amount && (
                       <input value={sizes[g.id] ?? ''} onChange={(e) => setSizes({ ...sizes, [g.id]: e.target.value })} placeholder={l.usual_size || l.last?.amount || 'size'}
-                        aria-label={`Size of ${g.label}`} className={`${inputClass} !w-16 !px-2 text-center`} />
+                        aria-label={`Size of ${g.label}`} className={`${inputClass} min-h-[44px] !w-16 !px-2 text-center`} />
                     )}
                     <input inputMode="decimal" value={typed[g.id] ?? ''} onChange={(e) => setTyped({ ...typed, [g.id]: e.target.value })} placeholder={l.last ? (l.last.cents / 100).toFixed(2) : 'price'}
-                      aria-label={`Price of ${g.label}`} className={`${inputClass} !w-20 text-right`} />
+                      aria-label={`Price of ${g.label}`} className={`${inputClass} min-h-[44px] !w-20 text-right`} />
                     <button type="button" onClick={() => setModal({ lineScan: g })} aria-label={`Scan ${g.label}`} data-line-scan
                       className="flex h-11 w-11 shrink-0 items-center justify-center rounded-lg text-life-600 hover:bg-life-50 dark:text-life-200 dark:hover:bg-life-700"><Icon of="scan" /></button>
-                    <button type="button" onClick={() => remove(g)} className="text-xs text-gray-400 hover:text-red-600" aria-label={`Remove ${g.label}`}>✕</button>
+                    <button type="button" onClick={() => remove(g)} className="-ml-2 flex h-11 w-11 shrink-0 items-center justify-center text-xs text-gray-400 hover:text-red-600" aria-label={`Remove ${g.label}`}>✕</button>
                   </li>
                 );
               })}
@@ -245,7 +248,7 @@ export default function Groceries() {
         ))}
         {elsewhere > 0 && <p className="mt-2 text-xs text-gray-500 dark:text-life-300">{elsewhere} more for other stores. Uncheck "Just {shop.store}" to see {elsewhere === 1 ? 'it' : 'them'}.</p>}
       </div>
-      <label className="flex items-center gap-2 text-sm text-gray-600 dark:text-life-200">
+      <label className="flex min-h-[44px] items-center gap-2 text-sm text-gray-600 dark:text-life-200">
         <input type="checkbox" checked={putAway} onChange={(e) => setPutAway(e.target.checked)} className="accent-life-600" /> Checking something off adds it to the pantry
       </label>
 
@@ -253,17 +256,17 @@ export default function Groceries() {
         <div className={cardClass}>
           <div className="mb-1 flex items-center justify-between">
             <h2 className="text-sm font-semibold text-gray-500 dark:text-life-300">Got it ({done.length})</h2>
-            <button type="button" onClick={clearDone} className="text-xs text-life-600 hover:underline dark:text-life-200">Clear these</button>
+            <button type="button" onClick={clearDone} className="min-h-[44px] px-1 text-xs text-life-600 hover:underline dark:text-life-200">Clear these</button>
           </div>
           <ul>
             {done.map((g) => {
               const l = lineOf(g);
               return (
                 <li key={g.id} className="flex items-center gap-3 py-1">
-                  <input type="checkbox" checked onChange={() => tick(g)} aria-label={`Not got ${g.label}`} className="h-5 w-5 accent-life-600" />
+                  <label className="min-h-11 -mx-3 flex h-11 w-11 shrink-0 cursor-pointer items-center justify-center"><input type="checkbox" checked onChange={() => tick(g)} aria-label={`Not got ${g.label}`} className="h-5 w-5 accent-life-600" /></label>
                   <span className="flex-1 text-sm text-gray-400"><span className="line-through">{g.label} {g.amount}</span>{!g.amount && l.size && <span className="ml-1 text-xs">{l.size}</span>}</span>
                   <button type="button" onClick={() => setModal({ price: g })} aria-label={`Price of ${g.label}`}
-                    className={`rounded px-1.5 text-sm ${l.price_cents === null ? 'text-life-600 underline dark:text-life-200' : l.assumed ? 'bg-honey-100 text-honey-700' : 'text-gray-700 dark:text-life-100'}`}>
+                    className={`min-h-[44px] rounded px-1.5 text-sm ${l.price_cents === null ? 'text-life-600 underline dark:text-life-200' : l.assumed ? 'bg-honey-100 text-honey-700' : 'text-gray-700 dark:text-life-100'}`}>
                     {l.price_cents === null ? 'add price' : `${l.assumed ? '≈ ' : ''}${money(l.price_cents, sign)}`}
                   </button>
                 </li>
@@ -277,13 +280,13 @@ export default function Groceries() {
       <div className={cardClass}>
         <div className="mb-2 flex items-baseline gap-2">
           <h2 className="flex-1 font-semibold text-life-800 dark:text-life-50">Coupons</h2>
-          <button type="button" onClick={() => setModal({ coupon: {} })} className="text-sm text-life-600 hover:underline dark:text-life-200">+ Add a coupon</button>
+          <button type="button" onClick={() => setModal({ coupon: {} })} className="min-h-[44px] text-sm text-life-600 hover:underline dark:text-life-200">+ Add a coupon</button>
         </div>
         {shop.coupons.length === 0 ? <p className="text-sm text-gray-400 dark:text-life-400">None. Add one and the list shows which item it's for; using it takes it off the total.</p> : (
           <ul className="divide-y divide-life-50 dark:divide-life-700">
             {shop.coupons.map((c) => (
               <li key={c.id} className="flex items-start gap-3 py-2">
-                <input type="checkbox" checked={Boolean(c.used_on)} onChange={() => use(c)} disabled={!c.used_on && c.days_left !== null && c.days_left < 0} aria-label={`Using ${c.label} today`} className="mt-0.5 h-5 w-5 accent-life-600" />
+                <label className="min-h-11 -mx-3 -my-3 flex h-11 w-11 shrink-0 cursor-pointer items-center justify-center"><input type="checkbox" checked={Boolean(c.used_on)} onChange={() => use(c)} disabled={!c.used_on && c.days_left !== null && c.days_left < 0} aria-label={`Using ${c.label} today`} className="h-5 w-5 accent-life-600" /></label>
                 <button type="button" onClick={() => setModal({ coupon: c })} className="min-w-0 flex-1 text-left text-sm">
                   <span className={c.days_left !== null && c.days_left < 0 ? 'text-gray-400 line-through' : 'text-gray-800 dark:text-life-50'}>{c.label}</span>
                   <span className="ml-2 font-medium text-life-700 dark:text-life-200">{couponWorth(c, sign)}</span>

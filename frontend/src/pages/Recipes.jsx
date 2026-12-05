@@ -6,6 +6,7 @@ import { inApp } from '../where';
 import CookingView from '../components/CookingView';
 import Picture from '../components/Picture';
 import RecipeFile from '../components/RecipeFile';
+import RecipeCooked from '../components/RecipeCooked';
 import { shrink } from '../components/shrink';
 import { BulkBar, PickBox, SelectButton, TagChips, TagFilter, TagPicker, saveTags, useSelecting } from '../components/tags';
 import { RecipePrep } from '../components/PrepSteps';
@@ -16,6 +17,10 @@ import { searchNow } from '../browserDemo.js';
 
 /** Where a recipe's picture is asked for; the version makes a changed picture show at once instead of the one remembered. */
 const photoAddress = (r) => `/api/kitchen/recipes/${r.id}/photo?v=${encodeURIComponent(r.photo_added_at || '')}`;
+
+/** Stars as words: 4.5 is "4.5 of 5". No pictures of stars. */
+const STAR_CHOICES = [...Array(10)].map((_, i) => (i + 1) / 2);
+const ratingWords = (n) => `${n} of 5`;
 
 /** The recipe box: search, tags, add, paste in, export. */
 export default function Recipes() {
@@ -53,7 +58,7 @@ export default function Recipes() {
               <div className={`${cardClass} flex h-full flex-col gap-2 hover:ring-life-300`}>
               <div className="flex gap-2">
               <PickBox sel={sel} id={r.id} name={r.title} />
-              <Link to={`/recipes/${r.id}`} className="flex min-w-0 flex-1 gap-3">
+              <Link to={`/recipes/${r.id}`} className="flex min-h-11 min-w-0 flex-1 gap-3">
                 {r.has_photo && (
                   <Picture src={photoAddress(r)} alt={r.title} loading="lazy" decoding="async" className="h-16 w-16 shrink-0 rounded-lg bg-life-50 object-cover dark:bg-life-700" />
                 )}
@@ -107,7 +112,7 @@ function BringIn({ onDraft, onDone }) {
       <div className="flex flex-wrap gap-1.5" role="group" aria-label="Where the recipe is">
         {WAYS.map(([key, label]) => (
           <button key={key} type="button" onClick={() => setWay(key)} aria-pressed={way === key}
-            className={`rounded-full px-3 py-1 text-sm ${way === key ? 'bg-life-600 text-white' : 'bg-card text-life-700 ring-1 ring-life-100 hover:bg-life-50 dark:bg-life-800 dark:text-life-100 dark:ring-life-700'}`}>{label}</button>
+            className={`inline-flex min-h-11 items-center rounded-full px-3 py-1 text-sm ${way === key ? 'bg-life-600 text-white' : 'bg-card text-life-700 ring-1 ring-life-100 hover:bg-life-50 dark:bg-life-800 dark:text-life-100 dark:ring-life-700'}`}>{label}</button>
         ))}
       </div>
       {way === 'web' && <FromWeb onDraft={onDraft} />}
@@ -263,6 +268,7 @@ export function RecipeForm({ recipe, draft, onSaved }) {
     title: from?.title || '', description: from?.description || '', servings: from?.servings ?? '',
     prep_minutes: from?.prep_minutes ?? '', cook_minutes: from?.cook_minutes ?? '', source_url: from?.source_url || '',
     ingredients_text: from?.ingredients_text || '', steps_text: from?.steps_text || '', notes: from?.notes || '',
+    rating: from?.rating ?? '', nutrition: from?.nutrition || '',
   });
   // What it came in with (a file, a page) is names with no tag behind them yet; each is found or made when the recipe is saved.
   const [tags, setTags] = useState(() => (from?.tag_list ?? (from?.tags || []).map((t) => ({ id: null, name: t, path: t }))));
@@ -278,6 +284,7 @@ export function RecipeForm({ recipe, draft, onSaved }) {
     e.preventDefault();
     // What was read is kept alongside, as it was, so a correction can always be checked against it.
     const body = { ...form, ...(draft?.original_text ? { original_text: draft.original_text } : {}), servings: num(form.servings), prep_minutes: num(form.prep_minutes), cook_minutes: num(form.cook_minutes),
+      rating: num(form.rating), nutrition: form.nutrition.trim() ? form.nutrition : null,
       equipment: equipment.filter((row) => row.item_id !== '' || row.label.trim()).map((row) => ({
         item_id: row.item_id === '' ? null : Number(row.item_id), label: row.item_id === '' ? row.label : null,
         quantity: row.quantity === '' ? null : Number(row.quantity), note: row.note || null })) };
@@ -302,6 +309,7 @@ export function RecipeForm({ recipe, draft, onSaved }) {
       <Field label="Ingredients: one a line. A line starting with # is a section, like # For the sauce">
         <textarea rows={10} value={form.ingredients_text} onChange={set('ingredients_text')} placeholder={'# For the sauce\n2 tbsp olive oil\n1 onion, finely chopped'} className={`${inputClass} font-mono text-xs`} />
       </Field>
+      <p className="-mt-1 text-xs text-gray-500 dark:text-life-300">Any one of a few will do? Write the choices after a colon: 1 lb ground meat: ground turkey or ground beef</p>
       <Field label="Method: one step a paragraph (a blank line between steps). # starts a section">
         <textarea rows={12} value={form.steps_text} onChange={set('steps_text')} className={`${inputClass} text-sm`} />
       </Field>
@@ -318,12 +326,21 @@ export function RecipeForm({ recipe, draft, onSaved }) {
             </select>
             {row.item_id === '' && <input value={row.label} onChange={(e) => setRow(i, { label: e.target.value })} placeholder="e.g. 8x8 baking dish" aria-label="What it is" className={`${inputClass} !w-auto flex-1`} />}
             <input value={row.note} onChange={(e) => setRow(i, { note: e.target.value })} placeholder="note" aria-label="A note" className={`${inputClass} !w-28`} />
-            <button type="button" onClick={() => setEquipment(equipment.filter((_, n) => n !== i))} className="text-xs text-gray-400 hover:text-red-600" aria-label="Take this off">✕</button>
+            <button type="button" onClick={() => setEquipment(equipment.filter((_, n) => n !== i))} className="inline-flex min-h-11 min-w-11 items-center justify-center text-xs text-gray-400 hover:text-red-600" aria-label="Take this off">✕</button>
           </div>
         ))}
-        <button type="button" onClick={() => setEquipment([...equipment, { item_id: things[0] ? String(things[0].id) : '', label: '', quantity: 1, note: '' }])} className="text-sm text-life-600 hover:underline dark:text-life-200">+ Add a pan, dish or tool</button>
+        <button type="button" onClick={() => setEquipment([...equipment, { item_id: things[0] ? String(things[0].id) : '', label: '', quantity: 1, note: '' }])} className="inline-flex min-h-11 items-center text-sm text-life-600 hover:underline dark:text-life-200">+ Add a pan, dish or tool</button>
       </div>
       <Field label="Notes"><textarea rows={3} value={form.notes} onChange={set('notes')} className={inputClass} /></Field>
+      <div className="grid gap-3 sm:grid-cols-2">
+        <Field label="Your rating">
+          <select value={form.rating} onChange={set('rating')} className={`${inputClass} min-h-[44px]`}>
+            <option value="">None</option>
+            {STAR_CHOICES.map((n) => <option key={n} value={n}>{ratingWords(n)}</option>)}
+          </select>
+        </Field>
+      </div>
+      <Field label="Nutrition"><textarea rows={3} value={form.nutrition} onChange={set('nutrition')} placeholder="Calories 320, protein 12 g" className={inputClass} /></Field>
       <div className="grid gap-3 sm:grid-cols-2">
         <TagPicker value={tags} onChange={setTags} />
         <Field label="Where it's from"><input value={form.source_url} onChange={set('source_url')} placeholder="A link, a book, Grandma" className={inputClass} /></Field>
@@ -345,6 +362,7 @@ export function RecipePage() {
   const [showOriginal, setShowOriginal] = useState(false);
   const [pictureError, setPictureError] = useState('');
   const [cooking, setCooking] = useState(false);
+  const [can, setCan] = useState(null);
   // On paper: the recipe page unless another way was chosen (?print=card opens the cards).
   const [way, setWay] = useState(() => { const w = new URLSearchParams(searchNow()).get('print'); return w === 'card' || w === 'page' ? w : null; });
   const stopCooking = useCallback(() => setCooking(false), []);
@@ -352,6 +370,7 @@ export function RecipePage() {
   const load = useCallback(() => {
     axios.get(`/api/kitchen/recipes/${id}`, { params: { servings: servings ? Number(servings) : undefined } })
       .then(({ data }) => setR(data)).catch(() => setMissing(true));
+    axios.get(`/api/kitchen/recipes/${id}/can-make`).then(({ data }) => setCan(data)).catch(() => setCan(null));
   }, [id, servings]);
   useEffect(() => { load(); }, [load]);
   if (missing) return <p className="text-sm text-gray-500">That recipe isn't here anymore. It may have been deleted. <Link to="/recipes" className="underline">All recipes</Link></p>;
@@ -379,11 +398,12 @@ export function RecipePage() {
     <article className="space-y-4 print:hidden">
       <div className="flex flex-wrap items-start gap-2">
         <div className="mr-auto">
-          <Link to="/recipes" className="text-xs text-life-600 hover:underline dark:text-life-200">← Recipes</Link>
+          <Link to="/recipes" className="inline-flex min-h-11 items-center text-xs text-life-600 hover:underline dark:text-life-200">← Recipes</Link>
           <h1 className="text-2xl font-semibold text-life-800 dark:text-life-50">{r.title}</h1>
           <p className="text-sm text-gray-500 dark:text-life-200">
             {[r.prep_minutes != null && `prep ${minutesText(r.prep_minutes)}`, r.cook_minutes != null && `cook ${minutesText(r.cook_minutes)}`, r.source_url].filter(Boolean).join(' · ')}
           </p>
+          {r.rating != null && <p className="text-sm text-gray-600 dark:text-life-100" data-rating>Rated {ratingWords(r.rating)}</p>}
         </div>
         <button type="button" onClick={() => setCooking(true)} className={buttonClass}>Start cooking</button>
         <button type="button" onClick={() => setModal('plan')} className={quietButtonClass}>Add to the week</button>
@@ -423,6 +443,12 @@ export function RecipePage() {
               ? <li key={l.id} className="pt-2 text-xs font-semibold uppercase tracking-wide text-life-600 dark:text-life-300">{l.text}</li>
               : <li key={l.id} className="text-gray-800 dark:text-life-50">{l.text}{l.scaled && <span className="ml-2 rounded bg-honey-100 px-1.5 text-xs text-honey-700">{l.scaled}</span>}</li>))}
           </ul>
+          {!r.ingredients.some((l) => !l.is_heading) && <button type="button" onClick={() => setModal('edit')} data-prompt="ingredients" className="inline-flex min-h-11 items-center text-sm text-life-600 hover:underline dark:text-life-200">+ Add ingredients</button>}
+          {can && can.total > 0 && (
+            <p className="mt-2 text-xs text-gray-600 dark:text-life-200" data-can-make>
+              {can.missing.length === 0 ? 'Your pantry has everything on this list.' : `Your pantry has ${can.have} of ${can.total}. Missing: ${can.missing.join('; ')}.`}
+            </p>
+          )}
           {servings !== '' && Number(servings) !== r.servings && <p className="mt-2 text-xs text-gray-500 dark:text-life-300">The highlighted amounts are for {servings}. The lines stay as written.</p>}
         </section>
         <section className={cardClass}>
@@ -443,6 +469,7 @@ export function RecipePage() {
             </div>
           )}
           <h2 className="mb-2 font-semibold text-life-800 dark:text-life-50">Method</h2>
+          {!r.steps.some((l) => !l.is_heading) && <button type="button" onClick={() => setModal('edit')} data-prompt="steps" className="inline-flex min-h-11 items-center text-sm text-life-600 hover:underline dark:text-life-200">+ Add steps</button>}
           <ol className="space-y-3">
             {r.steps.map((s) => (s.is_heading
               ? <li key={s.id} className="pt-1 text-xs font-semibold uppercase tracking-wide text-life-600 dark:text-life-300">{s.text}</li>
@@ -455,14 +482,16 @@ export function RecipePage() {
           </ol>
         </section>
       </div>
+      <RecipeCooked recipe={r} servings={servings === '' ? r.servings : Number(servings)} onChanged={load} />
       <RecipePrep recipeId={r.id} />
+      {r.nutrition && <section className={cardClass} data-section="nutrition"><h2 className="mb-1 font-semibold text-life-800 dark:text-life-50">Nutrition</h2><p className="whitespace-pre-wrap text-sm text-gray-700 dark:text-life-100">{r.nutrition}</p></section>}
       {r.notes && <section className={cardClass}><h2 className="mb-1 font-semibold text-life-800 dark:text-life-50">Notes</h2><p className="whitespace-pre-wrap text-sm text-gray-700 dark:text-life-100">{r.notes}</p></section>}
       <div className="flex flex-wrap items-center gap-3 text-xs text-gray-500 dark:text-life-300">
         {r.original_text && <button type="button" onClick={() => setShowOriginal(!showOriginal)} className="underline">{showOriginal ? 'Hide' : 'Show'} the original as it came in</button>}
         <button type="button" onClick={remove} className="ml-auto text-red-700 hover:underline dark:text-red-300">Delete recipe</button>
       </div>
       {showOriginal && <pre className="max-h-96 overflow-auto whitespace-pre-wrap rounded-xl bg-life-50 p-3 text-xs text-gray-700 dark:bg-life-800 dark:text-life-100">{r.original_text}</pre>}
-      {cooking && <CookingView recipe={r} servings={servings === '' ? r.servings : Number(servings)} onDone={stopCooking} />}
+      {cooking && <CookingView starts={[{ recipeId: r.id, servings: servings === '' ? r.servings : Number(servings) }]} onDone={() => { stopCooking(); load(); }} />}
       {modal === 'edit' && (
         <Modal title={`Edit ${r.title}`} onClose={() => setModal(null)} wide>
           <RecipeForm recipe={r} onSaved={() => { setModal(null); load(); }} />

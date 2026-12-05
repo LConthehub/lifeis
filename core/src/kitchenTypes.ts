@@ -3,6 +3,7 @@
  * prep_minutes), so a page can't tell whether the answer came from the server or from the app itself.
  */
 
+import type { PrepStepInput } from './prep.ts';
 import type { TagRef } from './tags.ts';
 
 export type Part = 'ingredients' | 'steps';
@@ -28,6 +29,16 @@ export type RecipeInput = {
   original_text?: string | null;
   /** What it's cooked in. Left out when changing a recipe: what it had stays. */
   equipment?: EquipmentInput[];
+  /** Stars, 0.5 to 5 in half steps; null is none. Left out when changing a recipe: it stays as it was; null clears it. */
+  rating?: number | null;
+  /** Nutrition facts, as written. */
+  nutrition?: string | null;
+  /** When it was first kept, as a day (2024-09-06) or a stamp. Used only when the recipe is made; ignored when it is changed. */
+  added_on?: string | null;
+  /** Prep steps, saved with the recipe when it is made (changing them later is the prep reminders' own address). */
+  prep?: PrepStepInput[];
+  /** The aisle each named food is in. A food the recipe's lines found gets it only when it has no aisle yet. Used only when the recipe is made. */
+  aisles?: { name: string; aisle: string; /** The ingredient line it sat on, as written, when the file says. */ line?: string | null }[];
 };
 
 /** A pan, dish or tool a recipe needs. */
@@ -98,11 +109,17 @@ export type RecipeSummary = {
   /** Its tags in full: where each sits. */
   tag_list: TagRef[];
   updated_at: string;
+  /** Stars, 0.5 to 5 in half steps, or null. */
+  rating: number | null;
+  nutrition: string | null;
   /** Whether it has a picture (asked for at /api/kitchen/recipes/:id/photo). */
   has_photo: boolean;
   /** When the picture was added: a page uses it to ask for the new picture after a change. */
   photo_added_at: string | null;
 };
+
+/** One time a recipe was cooked: the day, and the short line the person added ("less salt"), if any. */
+export type RecipeCooked = { id: number; day: string; note: string | null };
 
 export type Recipe =Omit<RecipeSummary, 'tags' | 'tag_list'> & {
   owner_id: number;
@@ -115,6 +132,8 @@ export type Recipe =Omit<RecipeSummary, 'tags' | 'tag_list'> & {
   ingredients: RecipeLine[];
   steps: RecipeLine[];
   equipment: RecipeEquipment[];
+  /** The days it was cooked, newest first. */
+  cooked: RecipeCooked[];
   ingredients_text: string;
   steps_text: string;
   showing_servings: number | null;
@@ -125,10 +144,26 @@ export type PantryInput = {
   /** Left out: "I have some". */
   quantity?: number | null;
   unit?: string | null;
+  /** The old fixed spots (fridge, freezer, pantry, spices, other). Still accepted: fridge and freezer mean those places. */
   location?: string | null;
+  /** One of the person's places. Left out: unchanged. null: no place. */
+  place_id?: number | null;
   /** A day, as 2046-03-05. */
   expires_on?: string | null;
   low_at?: number | null;
+  /** The day it was frozen, as 2046-03-05. Left out: unchanged. null: none. */
+  frozen_on?: string | null;
+};
+
+/** The part of a frozen food that was moved to a fridge place to thaw. */
+export type PantryThawing = {
+  quantity: number;
+  /** "1 block", or "some". */
+  amount: string;
+  place_id: number | null;
+  place: string | null;
+  expires_on: string | null;
+  days_left: number | null;
 };
 
 export type PantryItem = {
@@ -138,6 +173,10 @@ export type PantryItem = {
   quantity: number | null;
   unit: string | null;
   location: string | null;
+  /** Where it is kept: one of the person's places (the ones things use). */
+  place_id: number | null;
+  /** That place's full path, "Kitchen › Fridge". */
+  place: string | null;
   expires_on: string | null;
   low_at: number | null;
   updated_at: string;
@@ -145,8 +184,18 @@ export type PantryItem = {
   aisle: string | null;
   low: boolean;
   days_left: number | null;
-  /** "500 g", or "some" when no amount is known. */
+  /** "500 g", "about 4 1/2 lb", or "some" when no amount is known. */
   amount: string;
+  /** The amount leans on a kitchen estimate (a cup of flour is about 120 g), so it is shown as "about". */
+  about: boolean;
+  /** The day it was frozen, for quality. */
+  frozen_on: string | null;
+  /** Kept in a freezer place. */
+  in_freezer: boolean;
+  /** Days to use it after moving it to a fridge place (tofu 3, ground meat and poultry 1, roasts and chops 3), or null when no number is known. */
+  thaw_days: number | null;
+  /** The part that is thawing in a fridge place, or null. */
+  thawing: PantryThawing | null;
 };
 
 export type PlanInput = {
@@ -157,13 +206,28 @@ export type PlanInput = {
   /** A meal without a recipe ("leftovers", "out"). */
   title?: string | null;
   servings?: number | null;
+  /** One of the person's own meal names (see MealName). The built-in `meal` kept with it is the one nearest its time. */
+  meal_name_id?: number | null;
+  /** A meal with no time of day. Sorted last. */
+  any_time?: boolean;
+  leftover?: boolean;
+  note?: string | null;
 };
+
+/** A meal name: the four built-in meals (id null), then the person's own. `eat_time` is "HH:MM". */
+export type MealName = { id: number | null; name: string; builtin: boolean; meal: Meal; eat_time: string; sort_order: number };
 
 export type PlannedMeal = {
   id: number;
   owner_id: number;
   day: string;
   meal: Meal;
+  /** The person's own meal name, when the meal has one; `meal` is then the built-in meal nearest its time. */
+  meal_name_id: number | null;
+  meal_name: string | null;
+  any_time: boolean;
+  leftover: boolean;
+  note: string | null;
   recipe_id: number | null;
   title: string | null;
   servings: number | null;
