@@ -306,6 +306,10 @@ export function kitchen(db: Db, owner: number, clock: Clock = () => new Date()) 
         await tx.run('UPDATE pantry SET ingredient_id = ?, updated_at = ? WHERE id = ?', [into.id, now(), row.id]);
         continue;
       }
+      // Frozen food joined into frozen food: the earlier frozen day stays, and a thawing portion is not lost.
+      const frozen = [kept.frozen_on, row.frozen_on].filter((d): d is string => Boolean(d)).sort()[0] ?? null;
+      const keepThaw = (kept.thawing_qty ?? 0) >= (row.thawing_qty ?? 0) ? kept : row;
+      const thawing = (keepThaw.thawing_qty ?? 0) > 0 ? keepThaw : null;
       let next: [number | null, string | null, number] = [kept.quantity, kept.unit, kept.about];
       if (kept.quantity === null) next = [row.quantity, row.quantity === null ? kept.unit : row.unit, row.about];
       else if (row.quantity !== null) {
@@ -315,8 +319,9 @@ export function kitchen(db: Db, owner: number, clock: Clock = () => new Date()) 
         else if (row.quantity > 0) unadded = into.name;
       }
       const sooner = [kept.expires_on, row.expires_on].filter((d): d is string => Boolean(d)).sort()[0] ?? null;
-      await tx.run('UPDATE pantry SET quantity = ?, unit = ?, about = ?, location = ?, place_id = ?, expires_on = ?, low_at = ?, updated_at = ? WHERE id = ?',
-        [next[0], next[1], next[2], kept.location ?? row.location, kept.place_id ?? row.place_id, sooner, kept.low_at ?? row.low_at, now(), kept.id]);
+      await tx.run('UPDATE pantry SET quantity = ?, unit = ?, about = ?, location = ?, place_id = ?, expires_on = ?, low_at = ?, frozen_on = ?, thawing_qty = ?, thawing_place_id = ?, thawing_expires_on = ?, updated_at = ? WHERE id = ?',
+        [next[0], next[1], next[2], kept.location ?? row.location, kept.place_id ?? row.place_id, sooner, kept.low_at ?? row.low_at, frozen,
+          thawing ? thawing.thawing_qty : null, thawing ? thawing.thawing_place_id : null, thawing ? thawing.thawing_expires_on : null, now(), kept.id]);
       await tx.run('DELETE FROM pantry WHERE id = ?', [row.id]);
     }
     for (const table of ['recipe_lines', 'grocery', 'prices', 'coupons', 'ingredient_barcodes']) {
@@ -1850,15 +1855,18 @@ export function kitchen(db: Db, owner: number, clock: Clock = () => new Date()) 
     },
 
     /** For the AI connector: put more of something in the pantry (a new one is made). Sets no day and no place. */
-    async addPantryAmount(body: { name: string; quantity?: number | null; unit?: string | null; place_id?: number | null }): Promise<{ item: PantryItem; was_new: boolean }> {
+    async addPantryAmount(body: { name: string; quantity?: number | null; unit?: string | null; place_id?: number | null }): Promise<{ item: PantryItem; was_new: boolean; placed: boolean }> {
       if (body.quantity != null && !(body.quantity > 0 && body.quantity < 1e7)) throw new Problem(400, 'The amount is more than 0');
       return atomic(db, async (tx) => {
         const ingredient = await ingredientId(tx, body.name, 'said');
         if (!ingredient) throw new Problem(400, 'Say what it is');
-        const was_new = !(await pantryRows(tx)).some((p) => p.ingredient_id === ingredient);
+        const before = (await pantryRows(tx)).find((p) => p.ingredient_id === ingredient);
+        const was_new = !before;
         await addToPantry(tx, ingredient, body.quantity ?? null, body.quantity != null ? body.unit ?? null : null);
-        if (body.place_id != null) await tx.run(`UPDATE pantry SET place_id = ? WHERE ${mine()} AND ingredient_id = ?`, [body.place_id, ingredient]);
-        return { item: (await pantryRows(tx)).find((p) => p.ingredient_id === ingredient)!, was_new };
+        // The place is for food that is new, or had none. Food already kept somewhere stays where it is.
+        const placed = body.place_id != null && (was_new || (before!.place_id === null && !before!.location));
+        if (placed) await tx.run(`UPDATE pantry SET place_id = ? WHERE ${mine()} AND ingredient_id = ?`, [body.place_id!, ingredient]);
+        return { item: (await pantryRows(tx)).find((p) => p.ingredient_id === ingredient)!, was_new, placed };
       });
     },
 
@@ -1885,14 +1893,13 @@ export function kitchen(db: Db, owner: number, clock: Clock = () => new Date()) 
     async findPlace(name: string): Promise<number> {
       await firstPantryUse(db);
       const said = name.trim().toLowerCase().replace(/\s*(>|›|\/)\s*/g, ' › ');
-      const paths = [...placePaths(await db.all(`SELECT id, parent_id, name, note FROM places WHERE owner_id = ?`, [owner])).entries()];
+      const paths = [...placePaths(await db.all(`SELECT id, parent_id, name, note FROM places WHERE ${mine('owner_id')}`)).entries()];
       const whole = paths.filter(([, path]) => path.toLowerCase() === said);
       const last = paths.filter(([, path]) => path.split(' › ').pop()!.toLowerCase() === said);
       const hit = whole.length === 1 ? whole : whole.length === 0 ? last : [];
       if (hit.length === 1) return hit[0]![0];
-      const options = paths.map(([, path]) => path).sort().slice(0, 12).join(', ');
       if (whole.length + last.length > 1) throw new Problem(400, `More than one place is called "${name.trim()}". Use the full name, like "Kitchen › Freezer". Nothing was added.`);
-      throw new Problem(400, `There is no place called "${name.trim()}". Nothing was added.${options ? ` Places: ${options}.` : ''}`);
+      throw new Problem(400, `There is no place called "${name.trim()}". Nothing was added.`);
     },
 
     /**

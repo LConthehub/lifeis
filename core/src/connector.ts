@@ -441,7 +441,7 @@ const TOOLS: ToolDef[] = [
         const amount = one.amount;
         if (amount !== undefined && amount !== null && (typeof amount !== 'number' || !(amount > 0 && amount < 1e7))) throw new Problem(400, '"amount" is a number more than 0');
         const done = await kept.addPantryAmount({ name, quantity: typeof amount === 'number' ? amount : null, unit: text(one, 'unit', 30), place_id: spots.get(text(one, 'place', 200) ?? '') ?? null });
-        said.push(`${done.item.name} (now ${done.item.amount}${done.was_new ? ', new' : ''}${done.item.place && text(one, 'place', 200) ? `, in ${done.item.place}` : ''})`);
+        said.push(`${done.item.name} (now ${done.item.amount}${done.was_new ? ', new' : ''}${done.placed ? `, in ${done.item.place}` : text(one, 'place', 200) ? `, left where it already is${done.item.place ? `: ${done.item.place}` : ''}` : ''})`);
       }
       return { text: `Added to the pantry: ${joined(said)}.`, what: `Added to the pantry: ${joined(said)}` };
     },
