@@ -10,6 +10,7 @@ const AREAS = [
   ['projects', 'Projects', 'open projects, what they use and are short of, their budgets'],
   ['spending', 'Spending', 'this month’s categories and what was spent, including categories shared with you'],
   ['calendar', 'Calendar', 'the next 30 days; other calendars you follow go only as “busy”'],
+  ['media', 'Media', 'your films, shows, music, books and games, and your lists'],
 ];
 
 // Where the Ask box shows, once the assistant is on. Kept with the assistant's other settings, per person.
@@ -31,7 +32,7 @@ export function AssistantService() {
   const [message, setMessage] = useState('');
   useEffect(() => { axios.get('/api/assistant').then(({ data }) => setA(data)).catch(() => {}); }, []);
   if (!a) return null;
-  const start = () => { setForm({ enabled: true, source: a.source, url: a.url, model: a.model, cloud_ok: a.cloud_ok, key: '', areas: a.areas }); setMessage(''); setModels(null); };
+  const start = () => { setForm({ enabled: true, source: a.source, url: a.url, model: a.model, photo_model: a.photo_model || '', cloud_ok: a.cloud_ok, key: '', areas: a.areas }); setMessage(''); setModels(null); };
   const set = (name) => (e) => setForm({ ...form, [name]: e.target.type === 'checkbox' ? e.target.checked : e.target.value });
   const tick = (area) => setForm({ ...form, areas: form.areas.includes(area) ? form.areas.filter((x) => x !== area) : [...form.areas, area] });
   const onPhone = form?.source === 'phone';
@@ -82,7 +83,7 @@ export function AssistantService() {
         <div className="mt-2 flex flex-wrap items-center gap-2 text-sm text-gray-800 dark:text-life-50">
           {a.enabled && (a.source === 'phone'
             ? <span className="mr-auto">Using this device's own <span className="font-medium">{a.phone?.name}</span>. Nothing leaves the device.</span>
-            : <span className="mr-auto break-all">Using <span className="font-medium">{a.model || 'the default model'}</span> at {a.url}</span>)}
+            : <span className="mr-auto break-all">Using <span className="font-medium">{a.model || 'the default model'}</span> at {a.url}{a.photo_model ? <>; photos read by <span className="font-medium">{a.photo_model}</span></> : null}</span>)}
           <button type="button" onClick={start} className={quietButtonClass}>Change</button>
           {a.enabled && (
             <fieldset className="w-full pt-2" data-ask-place>
@@ -127,6 +128,10 @@ export function AssistantService() {
               ) : <input value={form.model} onChange={set('model')} placeholder="The server's default" className={inputClass} />}
             </Field>
           </div>
+          <Field label="Model for photos">
+            <input value={form.photo_model} onChange={set('photo_model')} placeholder="The same model" className={inputClass} data-photo-model />
+          </Field>
+          <p className="text-xs text-gray-500 dark:text-life-300">Optional. Reads photos of handwritten recipes, for a model better at handwriting, such as claude-sonnet-5-5.</p>
           <p className="text-xs text-gray-500 dark:text-life-300">Ollama: http://host.docker.internal:11434/v1. LM Studio: http://host.docker.internal:1234/v1. If Life Is isn't in Docker, use localhost instead of host.docker.internal.</p>
           <button type="button" onClick={look} className="inline-flex min-h-11 items-center text-sm text-life-600 hover:underline dark:text-life-200">Check it answers, and list its models</button>
           {models && models.length === 0 && <p className="text-sm text-gray-600 dark:text-life-100">It answered, but listed no models.</p>}
@@ -169,6 +174,86 @@ export function AssistantService() {
   );
 }
 
+/** **Bold** inside a line, as plain React text: the model's words never become HTML. */
+function inline(line) {
+  return line.split(/(\*\*[^*]+\*\*)/g).filter(Boolean).map((part, n) => (
+    /^\*\*[^*]+\*\*$/.test(part) ? <strong key={n} className="font-semibold">{part.slice(2, -2)}</strong> : part.replace(/(^|[\s(])[*_]([^*_\s][^*_]*)[*_](?=[\s.,;:!?)]|$)/g, '$1$2').replace(/`([^`]+)`/g, '$1')
+  ));
+}
+
+/** An answer as short paragraphs and lists: "- " and "1. " lines become lists, "# " lines a bold line. */
+export function Said({ text }) {
+  const blocks = [];
+  for (const raw of String(text || '').split('\n')) {
+    const line = raw.trimEnd();
+    const bullet = /^\s*[-*\u2022]\s+(.*)$/.exec(line);
+    const numbered = /^\s*\d{1,3}[.)]\s+(.*)$/.exec(line);
+    const last = blocks[blocks.length - 1];
+    if (bullet || numbered) {
+      const kind = bullet ? 'ul' : 'ol';
+      const item = (bullet || numbered)[1];
+      if (last?.kind === kind) last.items.push(item); else blocks.push({ kind, items: [item] });
+    } else if (!line.trim()) {
+      blocks.push({ kind: 'gap' });
+    } else {
+      const heading = /^\s*#{1,6}\s+(.*)$/.exec(line);
+      if (heading) blocks.push({ kind: 'strong', text: heading[1] });
+      else if (last?.kind === 'p') last.lines.push(line); else blocks.push({ kind: 'p', lines: [line] });
+    }
+  }
+  return (
+    <div className="space-y-2 text-sm text-gray-800 dark:text-life-50" data-answer>
+      {blocks.map((b, n) => {
+        if (b.kind === 'gap') return null;
+        if (b.kind === 'strong') return <p key={n} className="font-semibold">{inline(b.text)}</p>;
+        if (b.kind === 'p') return <p key={n}>{b.lines.map((l, i) => <span key={i}>{i > 0 && <br />}{inline(l)}</span>)}</p>;
+        const List = b.kind;
+        return <List key={n} className={`${b.kind === 'ul' ? 'list-disc' : 'list-decimal'} space-y-1 pl-5`}>{b.items.map((item, i) => <li key={i}>{inline(item)}</li>)}</List>;
+      })}
+    </div>
+  );
+}
+
+/** What was sent to the model for one answer, behind a tap. */
+function Sent({ given }) {
+  return (
+    <details className="text-xs text-gray-500 dark:text-life-300">
+      <summary className="inline-flex min-h-11 cursor-pointer items-center">What was sent to the model</summary>
+      <pre className="mt-1 max-h-64 overflow-auto whitespace-pre-wrap rounded bg-life-50 p-2 dark:bg-life-800">{JSON.stringify(given, null, 2)}</pre>
+    </details>
+  );
+}
+
+/** A change Claude suggests: nothing happens until Yes, which uses Life Is's usual pages. */
+function Suggested({ suggestion, onChange }) {
+  const { state } = suggestion;
+  const yes = async () => {
+    onChange({ state: 'busy' });
+    try {
+      if (suggestion.kind === 'grocery') await axios.post('/api/kitchen/grocery', { label: suggestion.label });
+      else await axios.post('/api/kitchen/plan', { day: suggestion.day, meal: suggestion.meal, ...(suggestion.recipe_id ? { recipe_id: suggestion.recipe_id } : { title: suggestion.title }) });
+      onChange({ state: 'done' });
+    } catch (err) { onChange({ state: null, error: errorMessage(err, "Couldn't make that change") }); }
+  };
+  return (
+    <div className="rounded-xl border border-life-200 bg-life-50/60 p-3 dark:border-life-700 dark:bg-life-800" data-suggestion={suggestion.kind}>
+      <p className="text-sm text-gray-800 dark:text-life-50">{suggestion.text}?</p>
+      {state === 'done' ? <p className="mt-1 text-sm text-life-700 dark:text-life-200" role="status">{suggestion.kind === 'grocery' ? 'Added to the grocery list.' : 'Put on the meal plan.'}</p>
+        : state === 'no' ? <p className="mt-1 text-sm text-gray-500 dark:text-life-300" role="status">Left as it is.</p>
+        : (
+          <div className="mt-2 flex gap-2">
+            <button type="button" onClick={yes} disabled={state === 'busy'} className={buttonClass}>{state === 'busy' ? 'Adding…' : 'Yes'}</button>
+            <button type="button" onClick={() => onChange({ state: 'no' })} disabled={state === 'busy'} className={quietButtonClass}>No</button>
+          </div>
+        )}
+      {suggestion.error && <p className="mt-1 text-sm text-red-600" role="alert">{suggestion.error}</p>}
+    </div>
+  );
+}
+
+/** How many earlier messages go with a new question; the server keeps to the same. */
+const HISTORY = 10;
+
 /** On the front page, once the assistant is on: ask, read the answer, and see exactly what was sent. */
 export function AskCard({ place = 'home', className = '' }) {
   const [a, setA] = useState(null);
@@ -182,8 +267,52 @@ export function AskCard({ place = 'home', className = '' }) {
     window.addEventListener('lifeis:assistant', heard);
     return () => window.removeEventListener('lifeis:assistant', heard);
   }, []);
+  const [turns, setTurns] = useState([]);
   const show = a?.show || 'home';
   if (!a?.enabled || show === 'nowhere' || (place === 'everywhere' && show !== 'everywhere')) return null;
+  const sentNote = a.source === 'phone' ? `Answered by this device's own ${a.phone?.name}; nothing leaves the device.` : a.local ? 'Answered by your own model; nothing leaves home.' : `Answered by a cloud AI at ${new URL(a.url).hostname}: what it looks at leaves this computer.`;
+  if (a.chat) {
+    // A chat with Claude: kept on this page only, for this visit. Leaving the page or Start over clears it.
+    const talk = async (e) => {
+      e.preventDefault();
+      const words = question.trim();
+      setBusy(true); setError('');
+      try {
+        const history = turns.map((t) => ({ role: t.role, text: t.text })).slice(-HISTORY);
+        const { data } = await axios.post('/api/assistant/ask', { question: words, history });
+        setTurns([...turns, { role: 'user', text: words }, { role: 'assistant', text: data.answer, given: data.given, suggestions: data.suggestions || [] }]);
+        setQuestion('');
+      } catch (err) { setError(errorMessage(err, "Couldn't get an answer")); }
+      setBusy(false);
+    };
+    const change = (turn, index) => (next) => setTurns((all) => all.map((t, n) => (n !== turn ? t : { ...t, suggestions: t.suggestions.map((x, i) => (i === index ? { ...x, ...next } : x)) })));
+    return (
+      <section className={`${className} rounded-2xl bg-card/90 p-4 shadow-sm ring-1 ring-life-100 dark:bg-life-900/70 dark:ring-life-700`} data-ask={place} data-chat>
+        {turns.length > 0 && (
+          <div className="mb-3 space-y-3" data-turns>
+            {turns.map((t, n) => (t.role === 'user'
+              ? <p key={n} className="ml-auto w-fit max-w-[85%] rounded-2xl bg-life-100 px-3 py-2 text-sm text-gray-800 dark:bg-life-700 dark:text-life-50" data-question>{t.text}</p>
+              : (
+                <div key={n} className="space-y-2">
+                  <Said text={t.text} />
+                  {t.suggestions.map((x, i) => <Suggested key={i} suggestion={x} onChange={change(n, i)} />)}
+                  <Sent given={t.given} />
+                </div>
+              )))}
+          </div>
+        )}
+        <form onSubmit={talk} className="flex gap-2">
+          <input value={question} onChange={(e) => setQuestion(e.target.value)} aria-label="Ask about your household" placeholder={turns.length ? 'Ask a follow-up…' : 'Ask about your household…'} className={`${inputClass} flex-1`} />
+          <button type="submit" disabled={busy || !question.trim()} className={buttonClass}>{busy ? 'Thinking…' : 'Ask'}</button>
+        </form>
+        {error && <p className="mt-2 text-sm text-red-600" role="alert">{error}</p>}
+        <div className="mt-1 flex flex-wrap items-center gap-2">
+          <p className="flex-1 text-xs text-gray-500 dark:text-life-300">{sentNote} This chat clears when you leave the page.</p>
+          {turns.length > 0 && <button type="button" onClick={() => { setTurns([]); setError(''); }} className={quietButtonClass}>Start over</button>}
+        </div>
+      </section>
+    );
+  }
   const ask = async (e) => {
     e.preventDefault();
     setBusy(true); setError(''); setAnswer(null);
@@ -196,15 +325,12 @@ export function AskCard({ place = 'home', className = '' }) {
         <input value={question} onChange={(e) => setQuestion(e.target.value)} aria-label="Ask about your household" placeholder="Ask about your household…" className={`${inputClass} flex-1`} />
         <button type="submit" disabled={busy || !question.trim()} className={buttonClass}>{busy ? 'Thinking…' : 'Ask'}</button>
       </form>
-      <p className="mt-1 text-xs text-gray-500 dark:text-life-300">{a.source === 'phone' ? `Answered by this device's own ${a.phone?.name}; nothing leaves the device.` : a.local ? 'Answered by your own model; nothing leaves home.' : `Answered by a cloud AI at ${new URL(a.url).hostname}: what it looks at leaves this computer.`}</p>
+      <p className="mt-1 text-xs text-gray-500 dark:text-life-300">{sentNote}</p>
       {error && <p className="mt-2 text-sm text-red-600" role="alert">{error}</p>}
       {answer && (
         <div className="mt-3 space-y-2">
-          <p className="whitespace-pre-wrap text-sm text-gray-800 dark:text-life-50" data-answer>{answer.answer}</p>
-          <details className="text-xs text-gray-500 dark:text-life-300">
-            <summary className="cursor-pointer">What was sent to the model</summary>
-            <pre className="mt-1 max-h-64 overflow-auto whitespace-pre-wrap rounded bg-life-50 p-2 dark:bg-life-800">{JSON.stringify(answer.given, null, 2)}</pre>
-          </details>
+          <Said text={answer.answer} />
+          <Sent given={answer.given} />
         </div>
       )}
     </section>

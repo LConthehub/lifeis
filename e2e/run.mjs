@@ -79,6 +79,7 @@ const SUITE = [
   { specs: ['security'] },
   { specs: ['keys'] },
   { specs: ['assistant'] },
+  { specs: ['claude-chat'] },
   { specs: ['connector'] },
   { specs: ['privacy-check'] },
   // Clearing the screen when idle and Hide now, with a sign-in; and the same in the phone app's own pages. The calendar's Remove.
