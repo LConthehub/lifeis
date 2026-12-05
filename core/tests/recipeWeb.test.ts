@@ -53,3 +53,35 @@ it('fetches only the address given, and says plainly when it cannot', async () =
   await expect(recipeFromWeb(fetcher, 'https://x.example/a')).rejects.toThrow(/Couldn't reach/);
   await expect(recipeFromWeb(undefined, 'https://x.example/a')).rejects.toThrow(/isn't set up to reach outside/);
 });
+
+// Made-up page: the recipe's name is a skip link and the description is menu words and an advert.
+const CLUTTERED = {
+  '@type': 'Recipe', name: 'SKIP TO CONTENT', headline: 'Pan Fried Plums',
+  description: 'Plum Corner\nSave\nRate\nBig Sale Starts Soon! Get $20 Off\nHome\nRecipes',
+  recipeIngredient: ['4 plums', '1 tbsp butter'],
+  recipeInstructions: [
+    { '@type': 'HowToStep', text: 'Credit: A Camera Person; Food Stylist: A Stylist' },
+    { '@type': 'HowToStep', text: 'Slice the plums.' },
+    { '@type': 'HowToStep', text: 'Photo: Someone Else\nFry them in butter.' },
+    { '@type': 'HowToStep', text: 'Prop Stylist: Another Person' },
+  ],
+};
+
+it('skips a title that is page furniture and falls back to the headline, then the page title', () => {
+  const read = recipeFromPage(page(CLUTTERED), 'https://x.example/');
+  expect(read.title).toBe('Pan Fried Plums');
+  expect(read.description).toBeNull();
+  expect(read.steps_text).toBe('Slice the plums.\n\nFry them in butter.');
+  const noHeadline = { ...CLUTTERED, headline: undefined };
+  const html = `<html><head><title>Pan Fried Plums | Plum Corner</title><meta property="og:site_name" content="Plum Corner"><script type="application/ld+json">${JSON.stringify(noHeadline)}</script></head></html>`;
+  expect(recipeFromPage(html, 'https://x.example/').title).toBe('Pan Fried Plums');
+  const og = html.replace('<title>', '<meta property="og:title" content="Plum Corner"><title>');
+  expect(recipeFromPage(og, 'https://x.example/').title).toBe('Pan Fried Plums');
+});
+
+it('keeps a recipe with nothing good for a title, under a plain stand-in; keeps a real description', () => {
+  const bare = `<html><head><script type="application/ld+json">${JSON.stringify({ ...CLUTTERED, headline: 'Print', description: 'Plums fried until soft and sweet.\nSave' })}</script></head></html>`;
+  const read = recipeFromPage(bare, 'https://x.example/');
+  expect(read.title).toBe('Untitled recipe');
+  expect(read.description).toBe('Plums fried until soft and sweet.');
+});

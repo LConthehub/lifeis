@@ -92,7 +92,7 @@ const RATING = /^\s*(\d\.\d|\(\d[\d,]*\)|\d[\d,]* (reviews?|ratings?))\s*$/i;
  * photo credits ("Credit: name; Food Stylist: name"). They are not part of the recipe, so they are left out.
  */
 const PAGE_BITS = /^\s*(skip to (main )?content|jump to recipe|print( recipe)?|save|saved|rate|share|pin( it)?)\s*$/i;
-const CREDIT = /^\s*(photo )?credits?\s*:|^\s*photo(graph)? by\b/i;
+const CREDIT = /^\s*((photo|image|video) )?credits?\s*:|^\s*photo(graph(y|er)?)?\s*(by\b|:)|^\s*(food|prop) styl(ist|ing)\s*(by\b|:)|^\s*styled by\b/i;
 const pageBit = (line: string) => PAGE_BITS.test(line) || RATING.test(line) || CREDIT.test(line);
 
 /**
@@ -156,8 +156,8 @@ export function readPasted(text: string): RecipeInput {
     }
   }
   return {
-    title: title || 'Untitled recipe',
-    description: sections.intro.join('\n').trim() || null,
+    title: !title || isFurnitureTitle(title) ? NO_TITLE : title,
+    description: tidyDescription(sections.intro.join('\n').trim()),
     servings,
     // An ingredient is a line, so the gaps between them (text read off a photo is full of them) say nothing.
     ingredients_text: sections.ingredients.filter((line) => line.trim()).join('\n').trim(),
@@ -165,6 +165,73 @@ export function readPasted(text: string): RecipeInput {
     notes: sections.notes.join('\n').trim() || null,
     original_text: text,
   };
+}
+
+// ---------- page furniture that rides along with an imported recipe ----------
+
+/** A title that is a button, a menu word or a skip link, not the name of a dish. */
+const FURNITURE_TITLE = /^(skip( to)?( the)?( main)?( content| recipe| navigation| nav)?|jump to( the)?( recipe| content| main content)|print( this)?( recipe)?|save( this)?( recipe)?|saved|rate( this recipe)?|share|pin( it)?|menu|search|home|recipes?|subscribe|log ?in|sign ?(in|up)|newsletter|comments?|reviews?|advertisement|loading|untitled( recipe)?|404|page not found|access denied)$/i;
+/** A line that is a button or a menu word. */
+const MENU_WORDS = /^(home|recipes?|menu|search|shop|about( us)?|contact( us)?|subscribe|newsletter|log ?in|sign ?(in|up)|my account|cart|comments?|reviews?|leave a review|advertisement|ad|more|read more|print|jump to recipe|skip to (main )?content|save|saved|rate|share|pin( it)?|facebook|twitter|instagram|pinterest|email)$/i;
+const AD_LINE = /\$\s?\d|\d+\s?% off|\b(sale|deals?|coupon|promo code)\b|\bshop now\b|\bsign up\b|\bsubscribe\b/i;
+
+const squash = (text: string) => text.replace(/\s+/g, ' ').trim().replace(/[.!:|\-–—\s]+$/g, '').trim();
+
+/** True when a title is page furniture, or only the site's own name. `sites` are names the page gives itself. */
+export function isFurnitureTitle(title: unknown, sites: string[] = []): boolean {
+  if (typeof title !== 'string') return true;
+  const t = squash(title).replace(/^[#\s]+/, '');
+  if (!t) return true;
+  if (FURNITURE_TITLE.test(t)) return true;
+  return sites.some((site) => squash(site).toLowerCase() === t.toLowerCase());
+}
+
+/** A photo credit line: "Credit: ...", "Photo: ...", "Food Stylist: ...", "Prop Stylist: ...". */
+export const isCreditLine = (line: string) => CREDIT.test(line);
+
+const wordCount = (line: string) => line.trim().split(/\s+/).filter(Boolean).length;
+const sameAsSite = (line: string, sites: string[]) => sites.some((site) => squash(site) && squash(site).toLowerCase() === squash(line).toLowerCase());
+const isFurnitureLine = (line: string, sites: string[]) => {
+  const t = squash(line);
+  return PAGE_BITS.test(t) || RATING.test(line) || CREDIT.test(line) || MENU_WORDS.test(t) || (AD_LINE.test(line) && wordCount(line) <= 14) || sameAsSite(line, sites);
+};
+
+/** Steps with their photo credit lines (and lone button words) taken out; a step left empty goes. */
+export function tidySteps(text: string | null | undefined, sites: string[] = []): string {
+  const dirty = (line: string) => CREDIT.test(line) || PAGE_BITS.test(squash(line)) || sameAsSite(line, sites);
+  return (text ?? '').split('\n\n')
+    .map((step) => (step.split('\n').some(dirty) ? step.split('\n').filter((line) => !dirty(line)).join('\n').trim() : step))
+    .filter((step) => step).join('\n\n');
+}
+
+/** A description without credits and page bits; null when only menu words, buttons and adverts were there. */
+export function tidyDescription(text: string | null | undefined, sites: string[] = []): string | null {
+  const lines = (text ?? '').split('\n').map((line) => line.trim()).filter(Boolean);
+  const kept = lines.filter((line) => !isFurnitureLine(line, sites));
+  if (!kept.length) return null;
+  // What is left of a cluttered description must read as a sentence, or it is more clutter.
+  if (kept.length < lines.length && !kept.some((line) => wordCount(line) >= 6)) return null;
+  return kept.join('\n');
+}
+
+export const NO_TITLE = 'Untitled recipe';
+
+/** The first title that is not furniture; else a plain stand-in the person is asked to fix on the look-over screen. */
+export function goodTitle(candidates: unknown[], sites: string[] = []): string {
+  for (const one of candidates) {
+    if (typeof one === 'string' && !isFurnitureTitle(one, sites)) return cut(one.trim(), 200);
+  }
+  return NO_TITLE;
+}
+
+/** The names a recipe's data gives its own site, so a lone site name can be told from a dish. */
+function siteNames(data: Record<string, unknown>): string[] {
+  const names: string[] = [];
+  for (const key of ['publisher', 'isPartOf']) {
+    const one = data[key];
+    if (typeof one === 'object' && one !== null && typeof (one as Record<string, unknown>).name === 'string') names.push(String((one as Record<string, unknown>).name));
+  }
+  return names;
 }
 
 /** ISO 8601 durations as recipe sites write them: PT1H30M -> 90. */
@@ -214,14 +281,15 @@ export function readSchemaOrg(given: unknown): RecipeInput {
   if (typeof keywords === 'string') keywords = keywords.split(',');
   const ingredients = Array.isArray(data.recipeIngredient) ? data.recipeIngredient : [];
   return {
-    title: cut(String(data.name), 200),
-    description: textOf(data.description) || null,
+    // A name that is only a skip link or a button falls back to the headline.
+    title: goodTitle([data.name, data.headline, data.alternativeHeadline], siteNames(data)),
+    description: tidyDescription(textOf(data.description), siteNames(data)),
     servings: amount && Number(amount[0]) > 0 ? Number(amount[0]) : null,
     prep_minutes: minutes(data.prepTime),
     cook_minutes: minutes(data.cookTime),
     source_url: typeof data.url === 'string' ? data.url : null,
     ingredients_text: ingredients.map((i) => String(i).trim()).filter(Boolean).join('\n'),
-    steps_text: steps.filter((s) => s && s !== '#').join('\n\n'),
+    steps_text: tidySteps(steps.filter((s) => s && s !== '#').join('\n\n'), siteNames(data)),
     tags: (Array.isArray(keywords) ? keywords : [])
       .filter((k): k is string => typeof k === 'string' && k.trim() !== '')
       .map((k) => k.trim())

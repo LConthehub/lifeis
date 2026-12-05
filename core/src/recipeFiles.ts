@@ -20,7 +20,7 @@
 import type { RecipeInput } from './kitchenTypes.ts';
 import { isMealBoardRecipe, mealBoardDayFirst, recipeFromMealBoard } from './mealBoard.ts';
 import { Problem } from './problem.ts';
-import { cut, minutes, readSchemaOrg, splitLines } from './recipeText.ts';
+import { cut, goodTitle, minutes, readSchemaOrg, splitLines, tidyDescription, tidySteps } from './recipeText.ts';
 import { labelKey } from './small.ts';
 import { parseLine } from './units.ts';
 
@@ -125,10 +125,15 @@ function fromPaprika(data: Json): RecipeInput {
 
 const isSchemaRecipe = (data: Json) => String(data['@type']).includes('Recipe') || 'recipeIngredient' in data || 'recipeInstructions' in data;
 
+/** Page furniture that rode along in a recipe's title, steps or description is taken out. */
+function tidied(input: RecipeInput): RecipeInput {
+  return { ...input, title: goodTitle([input.title]), description: tidyDescription(input.description), steps_text: tidySteps(input.steps_text) };
+}
+
 function toInput(data: unknown, original: string | null | undefined, dayFirst = false): RecipeInput {
   if (!isObject(data)) throw new Problem(400, "That isn't a recipe");
   if (isMealBoardRecipe(data)) return recipeFromMealBoard(data, dayFirst);
-  if (!isSchemaRecipe(data) && ('ingredients' in data || 'directions' in data)) return fromPaprika(data);
+  if (!isSchemaRecipe(data) && ('ingredients' in data || 'directions' in data)) return tidied(fromPaprika(data));
   if (!text(data.name).trim() && typeof data.name !== 'number') throw new Problem(400, 'It has no name');
   const input = readSchemaOrg(data);
   // Life Is's own export keeps the original beside the recipe; what an app wrote is kept otherwise.
