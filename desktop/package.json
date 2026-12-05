@@ -1,0 +1,28 @@
+{
+  "name": "lifeis-desktop",
+  "productName": "Life Is",
+  "version": "0.1.0",
+  "description": "Life Is as a desktop app. Your records stay on this computer.",
+  "private": true,
+  "license": "AGPL-3.0-only",
+  "main": "main.js",
+  "scripts": {
+    "start": "electron .",
+    "stage": "node scripts/stage.mjs",
+    "pack": "npm run stage && electron-builder --linux dir"
+  },
+  "build": {
+    "appId": "living.lifeis.app",
+    "productName": "Life Is",
+    "directories": { "output": "dist" },
+    "files": ["main.js", "package.json"],
+    "extraResources": [{ "from": "build/lifeis", "to": "lifeis" }],
+    "npmRebuild": false,
+    "linux": { "target": "dir", "executableName": "lifeis" }
+  },
+  "devDependencies": {
+    "@electron/rebuild": "^4.0.0",
+    "electron": "^45.6.1",
+    "electron-builder": "^26.0.0"
+  }
+}

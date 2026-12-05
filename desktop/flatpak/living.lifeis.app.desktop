@@ -1,0 +1,9 @@
+[Desktop Entry]
+Type=Application
+Name=Life Is
+Comment=A private home organizer
+Exec=lifeis-run
+Icon=living.lifeis.app
+Terminal=false
+Categories=Office;Utility;
+StartupWMClass=Life Is

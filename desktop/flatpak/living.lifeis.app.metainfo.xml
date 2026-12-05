@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<component type="desktop-application">
+  <id>living.lifeis.app</id>
+  <name>Life Is</name>
+  <summary>A private home organizer</summary>
+  <metadata_license>CC0-1.0</metadata_license>
+  <project_license>AGPL-3.0-only</project_license>
+  <url type="homepage">https://lifeis.living</url>
+  <description>
+    <p>Life Is keeps a household's plans, meals, shopping, money, health and chores in one place. Your records stay on this computer, in a database that is encrypted. The key that opens it is kept in a separate folder.</p>
+    <p>Nothing is sent anywhere unless you turn it on. Phones on your home network can connect while the app is open, if you choose that in the menu.</p>
+  </description>
+  <launchable type="desktop-id">living.lifeis.app.desktop</launchable>
+  <content_rating type="oars-1.1" />
+  <releases>
+    <release version="0.1.0" date="2026-12-05">
+      <description><p>First desktop version.</p></description>
+    </release>
+  </releases>
+  <!-- TODO before Flathub: add screenshots (real pictures of the app) and a developer name. -->
+</component>
