@@ -148,7 +148,7 @@ const pantryBox = box.getByRole('checkbox', { name: /^It may change pantry amoun
 check('the form has both boxes, adding checked and pantry amounts off', await addBox.isChecked() && !(await pantryBox.isChecked()));
 check('the pantry box says what it allows, and that it never removes an item', /It can set how much of something is in your pantry, or mark it used up\. It never removes an item\./.test(flat(await box.innerText())));
 const formText = flat(await box.innerText());
-check('the line under "It may add things" is short, and ends with "It never deletes."', formText.includes('It can add a grocery line, an event, a reminder, a list title, or more of something in your pantry. It never deletes.') && !/title on one of your own lists/.test(formText), formText.slice(0, 400));
+check('the line under "It may add things" is short, and ends with "This box never deletes anything."', formText.includes('It can add a grocery line, an event, a reminder, a list title, or more of something in your pantry. This box never deletes anything.') && !/title on one of your own lists/.test(formText), formText.slice(0, 400));
 const how = box.locator('form [data-how]');
 check('the rest is behind How this works', (await how.count()) === 1);
 await how.locator('summary').click(); await wait(300);

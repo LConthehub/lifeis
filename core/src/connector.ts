@@ -41,7 +41,7 @@ export const CONNECTOR_SERVICE = {
   name: 'Use Life Is from your AI app' as const,
   sends: 'Only when the AI app asks: what Life Is holds in the sections you check for that connection goes to the company that makes that AI app, through that company\'s servers. ' +
     'With "It may add things" checked, it can add a grocery line, a calendar event, a reminder, a title on a list, or more of something in the pantry. ' +
-    'It changes nothing unless you also check "It may change pantry amounts", and then only a pantry amount. It never deletes anything. ' +
+    'It changes nothing unless you also check "It may change pantry amounts", and then only a pantry amount. With "It may check off and remove grocery lines", it can check a grocery line off or remove one for good. It deletes nothing else. ' +
     'Nothing is sent at any other time.',
 };
 
@@ -60,7 +60,7 @@ const SECTION_IDS = CONNECTOR_SECTIONS.map((s) => s.id) as readonly SectionId[];
 const titleOf = (id: SectionId) => CONNECTOR_SECTIONS.find((s) => s.id === id)!.title;
 
 export const CONNECTOR_NEVER = 'Never included, whatever you check: guns and ammunition, measures, checkups, daily check-ins, the incident log, gift ideas and spending made for gifts, passwords and keys, the house manual, mail, and notes on the calendar.';
-export const CONNECTOR_ADDS = 'It can add a grocery line, an event, a reminder, a list title, or more of something in your pantry. It never deletes.';
+export const CONNECTOR_ADDS = 'It can add a grocery line, an event, a reminder, a list title, or more of something in your pantry. This box never deletes anything.';
 /** The rest of what "It may add things" means, kept behind "How this works". */
 export const CONNECTOR_ADDS_MORE = [
   'It changes nothing unless you also check "It may change pantry amounts", and then only a pantry amount.',
@@ -208,7 +208,7 @@ async function tick(db: Db, clock: Clock, live: Live, args: Args, done: boolean)
     // Only lines that the change would apply to can match a name; the exact name wins over a partial one.
     const pool = lines.filter((g) => g.done !== done);
     const exact = pool.filter((g) => labelKey(g.label) === key);
-    const found = exact.length ? exact : pool.filter((g) => labelKey(g.label).includes(key) || key.includes(labelKey(g.label)));
+    const found = exact.length ? exact : pool.filter((g) => labelKey(g.label).includes(key));
     if (found.length === 1) chosen.set(found[0]!.id, found[0]!.label);
     else if (found.length === 0) unknown.push(`"${one}"`);
     else asks.push(`"${one}" fits ${found.length} lines: ${joined(found.slice(0, 8).map((g) => `${g.id} ${[g.amount, g.label].filter(Boolean).join(' ')}`))}`);

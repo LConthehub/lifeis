@@ -129,7 +129,7 @@ export function ConnectorService() {
                             </label>
                             <label className="flex min-h-[44px] items-start gap-3 text-sm text-gray-800 dark:text-life-50">
                               <input type="checkbox" checked={editing.may_tidy_groceries} onChange={(e) => setEditing({ ...editing, may_tidy_groceries: e.target.checked })} className="mt-0.5 h-5 w-5 flex-none" />
-                              <span>It may check off and remove grocery lines <span className="block text-xs text-gray-500 dark:text-life-300">It can check lines off and put them back. It can also remove a line for good, and your AI app asks you first.</span></span>
+                              <span>It may check off and remove grocery lines <span className="block text-xs text-gray-500 dark:text-life-300">It can check lines off and put them back. It can also remove a line for good, and your AI app asks you first. It removes nothing else.</span></span>
                             </label>
                             <div className="flex flex-wrap gap-2">
                               <button type="submit" disabled={busy} className={solid}>Save</button>

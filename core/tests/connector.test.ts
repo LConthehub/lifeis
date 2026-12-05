@@ -509,6 +509,18 @@ it('asks which one when a name fits more than one line, and changes nothing', as
   expect((await grocery(ana)).find((g) => g.id === bread)!.done).toBe(false);
 });
 
+it('a name matches only a line that contains it: "ice cream" does not act on "ice", "chicken breast" not on "chicken"', async () => {
+  const [ice, chicken] = await groceryIds(ana, 'ice', 'chicken');
+  const live = await connection(ana, ['kitchen'], false, 'Tidier', { tidy: true });
+  expect(await call(live, 'check_off_groceries', { items: ['ice cream'] })).toMatch(/Not found: "ice cream"/);
+  expect(await call(live, 'check_off_groceries', { items: ['chicken breast'] })).toMatch(/Not found: "chicken breast"/);
+  expect((await grocery(ana)).filter((g) => g.done)).toEqual([]);
+  // A shorter name still finds the longer line, and the exact name still wins.
+  expect(await call(live, 'check_off_groceries', { items: ['ice'] })).toMatch(/Checked off: ice/);
+  expect((await grocery(ana)).find((g) => g.id === chicken)!.done).toBe(false);
+  expect((await grocery(ana)).find((g) => g.id === ice)!.done).toBe(true);
+});
+
 it('removes lines by id only, for good', async () => {
   const [milk, eggs] = await groceryIds(ana, 'milk', 'eggs');
   const live = await connection(ana, ['kitchen'], true, 'Tidier', { tidy: true });
