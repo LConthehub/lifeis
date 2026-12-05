@@ -118,6 +118,9 @@ export type RecipeSummary = {
   photo_added_at: string | null;
 };
 
+/** One time a recipe was cooked: the day, and the short line the person added ("less salt"), if any. */
+export type RecipeCooked = { id: number; day: string; note: string | null };
+
 export type Recipe =Omit<RecipeSummary, 'tags' | 'tag_list'> & {
   owner_id: number;
   source_url: string | null;
@@ -129,6 +132,8 @@ export type Recipe =Omit<RecipeSummary, 'tags' | 'tag_list'> & {
   ingredients: RecipeLine[];
   steps: RecipeLine[];
   equipment: RecipeEquipment[];
+  /** The days it was cooked, newest first. */
+  cooked: RecipeCooked[];
   ingredients_text: string;
   steps_text: string;
   showing_servings: number | null;
