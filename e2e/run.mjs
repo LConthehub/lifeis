@@ -111,6 +111,7 @@ const SUITE = [
   { specs: ['recipes-grow'], account: TRIAL },
   { specs: ['grocery-line-scan'], account: TRIAL },
   { specs: ['pantry-scan-row'], account: TRIAL },
+  { specs: ['freezer-thaw'], account: TRIAL },
   { specs: ['prep'], account: TRIAL },
   { specs: ['routines'], account: TRIAL },
   { specs: ['pet-routines'], account: TRIAL },
