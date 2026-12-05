@@ -32,6 +32,10 @@ Kinds give every thing of that kind the same fields. When one thing needs someth
 
 Each thing gets an asset number when you add it, such as `000-012`. The numbers count up from the last one. The number shows on the thing's page and in the home inventory, and it is printed on the thing's sticker. The Find box on the Things page finds a thing by its number.
 
+### Chargers and cables
+
+Link a charger or cable to the thing it powers, so you can find either one from the other. On the charger's page, **Powers** has **+ Link a thing**: search your things and tap one. On the phone's page, **Charged by** lists its chargers, and **+ Link a charger** adds one. **Remove** takes a link away and keeps both things. Only your own things can be linked, and deleting a thing removes its links. The **Fits** box on a charger is still just a note.
+
 ### Pieces
 
 Some things have small parts that go missing: the lid, the piercing pin of an egg cooker, the tray. On the thing's page, the **Pieces** card lists them. Choose **Add a piece**: what it is, **How many**, whether it is **Here**, **Missing** or **Broken**, and **Where it is kept** if you want to say. Pieces never fill your Things list, and search finds a thing by the names of its pieces.

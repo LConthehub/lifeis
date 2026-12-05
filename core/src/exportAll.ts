@@ -563,6 +563,13 @@ async function gather(q: Queries, owner: number, today: string, out: Out): Promi
         const t = itemName.get(p.item_id as number)!;
         return [str(t.name), where(t.place_id), str(p.name), str(p.quantity), str(p.place), str(p.state), str(p.every_n), str(p.every_unit), str(piecesChecked.get(p.item_id as number)?.on), str(piecesChecked.get(p.item_id as number)?.missing)];
       }));
+  out.csv('thing-links.csv', ['From', 'From place', 'Link', 'To', 'To place'],
+    (await all("SELECT l.from_thing_id, l.to_thing_id, l.kind FROM thing_links l JOIN items a ON a.id = l.from_thing_id JOIN items b ON b.id = l.to_thing_id WHERE l.owner_id = ? AND a.owner_id = ? AND b.owner_id = ? ORDER BY l.id", [owner, owner, owner]))
+      .flatMap((l) => {
+        const a = itemName.get(l.from_thing_id as number);
+        const b = itemName.get(l.to_thing_id as number);
+        return a && b ? [[str(a.name), where(a.place_id), str(l.kind), str(b.name), where(b.place_id)]] : [];
+      }));
   out.csv('thing-history.csv', ['Thing', 'Place now', 'What happened', 'Day', 'From', 'To', 'For project', 'For job', 'For activity', 'Notes'],
     (await all("SELECT h.item_id, h.what, h.day, h.from_place, h.to_place, h.project, h.job, h.activity, h.note FROM item_history h JOIN items i ON i.id = h.item_id WHERE h.owner_id = ? AND i.owner_id = ? ORDER BY h.item_id, h.day, h.id", [owner, owner]))
       .map((h) => { const t = itemName.get(h.item_id as number)!; return [str(t.name), where(t.place_id), str(h.what), str(h.day), str(h.from_place), str(h.to_place), str(h.project), str(h.job), str(h.activity), str(h.note)]; }));
@@ -1085,6 +1092,7 @@ const FILE_ABOUT: [string, string][] = [
   ['thing-own-fields.csv', 'The fields you added to one thing yourself: a name and a value for each.'],
   ['thing-safe-for.csv', 'What each kitchen thing is safe for (oven, microwave, stovetop, dishwasher, freezer, broiler). A use that is not here is not sure.'],
   ['thing-pieces.csv', 'The pieces some things list (a lid, a piercing pin): how many, where kept, whether each is here, missing or broken, how often it is replaced, and when the pieces were last checked.'],
+  ['thing-links.csv', 'Which thing powers which (a charger and the phone it charges): both things by name and place, and the kind of link. Both things are in things.csv.'],
   ['thing-papers.csv', 'The receipts, manuals and warranty cards kept with things, and the file each is in.'],
   ['thing-history.csv', 'Where each thing has been and what it was used for.'],
   ['upkeep.csv', 'Jobs that come round again, bills, renewals and chores: how often, when last done and next due.'],
@@ -1587,6 +1595,21 @@ const importers: Record<string, Importer> = {
           ['here', 'missing', 'broken'].includes(state) ? state : 'here', repeats ? n : null, repeats ? unit : null, job?.id ?? null, count + 1, c.at]);
       const on = dayOf(cellOf(row, 'Last checked'));
       if (on) await c.tx.run('UPDATE items SET pieces_checked_on = ?, pieces_checked_missing = ? WHERE id = ?', [on, Math.max(0, Math.floor(numberOf(cellOf(row, 'Missing at last check')) ?? 0)), id]);
+    }
+    // Links between things (a charger and what it powers): both ends are found among everything kept, by name and place. Gone or
+    // private things are skipped, as is a link already there.
+    const ends = new Map<string, number>();
+    for (const i of await c.tx.all<{ id: number; name: string; place_id: number | null; guard: string | null }>('SELECT i.id, i.name, i.place_id, k.guard FROM items i JOIN kinds k ON k.id = i.kind_id WHERE i.owner_id = ? ORDER BY i.id DESC', [c.owner])) {
+      if (!i.guard) ends.set(`${labelKey(i.name)}
+${labelKey(i.place_id === null ? '' : book.pathOf(i.place_id))}`, i.id);
+    }
+    for (const row of tableOf(c.files, 'thing-links.csv')?.rows ?? []) {
+      const from = ends.get(`${labelKey(cellOf(row, 'From'))}
+${labelKey(book.normal(cellOf(row, 'From place')))}`);
+      const to = ends.get(`${labelKey(cellOf(row, 'To'))}
+${labelKey(book.normal(cellOf(row, 'To place')))}`);
+      if (from === undefined || to === undefined || from === to) continue;
+      await c.tx.run('INSERT OR IGNORE INTO thing_links (owner_id, from_thing_id, to_thing_id, kind, created_at) VALUES (?, ?, ?, ?, ?)', [c.owner, from, to, 'powers', c.at]);
     }
     // The papers of the things that came in now.
     for (const row of tableOf(c.files, 'thing-papers.csv')?.rows ?? []) {
