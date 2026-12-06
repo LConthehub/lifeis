@@ -1085,3 +1085,22 @@ it('Cooked it notes and "or" lines go out with the recipe, come back in once, an
   const eves = kitchen(db, eve, clock);
   expect((await eves.getRecipe((await eves.listRecipes())[0]!.id)).cooked).toEqual([]);
 });
+
+it('the tax rate, trip budget, and foods marked taxable or a treat go out, and the marks come back in', async () => {
+  const cook = kitchen(db, ana, clock);
+  const mine = shopping(db, ana, clock);
+  await cook.addGrocery({ label: 'Cookies' });
+  const cookies = (await cook.listGrocery()).find((g) => g.label === 'Cookies')!;
+  await mine.setMarks(cookies.id, { taxable: true, treat: true });
+  await mine.setTax(825);
+  await mine.setTripBudget({ budget_cents: 5000, treat_cents: 500 });
+  const zip = (await exportEverything(db, ana, clock)).bytes;
+  const { files } = await splitDownload(zip);
+  expect(files['food-marks.csv']).toContain('Cookies,yes,yes');
+  expect(files['settings.csv']).toContain('825');
+  const done = await bringIn(bob, zip, ['grocery']);
+  for (const kind of done.kinds) expect(kind.ok, `${kind.key}: ${kind.problem}`).toBe(true);
+  await kitchen(db, bob, clock).addGrocery({ label: 'Cookies' });
+  const line = (await kitchen(db, bob, clock).listGrocery()).find((g) => g.label === 'Cookies')!;
+  expect((await shopping(db, bob, clock).summary()).lines.find((l) => l.id === line.id)).toMatchObject({ taxable: true, treat: true });
+});

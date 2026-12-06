@@ -2782,6 +2782,16 @@ export const MIGRATIONS: Migration[] = [
       `ALTER TABLE meal_plan ADD COLUMN leftover_id INTEGER REFERENCES leftovers(id) ON DELETE SET NULL`,
     ],
   },
+  {
+    number: 113,
+    name: 'shopping in the store: which foods are taxable and which are a treat (kept on the food; on the line when it has no food)',
+    statements: [
+      `ALTER TABLE ingredients ADD COLUMN taxable INTEGER NOT NULL DEFAULT 0`,
+      `ALTER TABLE ingredients ADD COLUMN treat INTEGER NOT NULL DEFAULT 0`,
+      `ALTER TABLE grocery ADD COLUMN taxable INTEGER NOT NULL DEFAULT 0`,
+      `ALTER TABLE grocery ADD COLUMN treat INTEGER NOT NULL DEFAULT 0`,
+    ],
+  },
 ];
 
 export const LATEST =MIGRATIONS[MIGRATIONS.length - 1]!.number;

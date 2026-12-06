@@ -333,6 +333,9 @@ const PLAIN_SETTINGS: Record<string, string> = {
   lookup_titles: 'Look films, music and games up from a barcode',
   shopping_currency: 'Money sign',
   shopping_store: 'Shop the grocery list is read by',
+  shopping_tax_bp: 'Sales tax rate for the grocery list, in hundredths of a percent (825 is 8.25%)',
+  shopping_trip_budget: 'Budget for this shopping trip, in cents',
+  shopping_trip_treat: 'Treat money for this shopping trip, in cents (part of the budget)',
   chore_point_cents: 'What a chore point is worth, in cents',
   allowance_paid: 'Allowance paid up to',
   recalls_on: 'Car recall alerts',
@@ -453,6 +456,9 @@ async function gather(q: Queries, owner: number, today: string, out: Out): Promi
   }
   out.csv('week-templates.csv', ['Week', 'Day of the week', 'Meal', 'Meal name', 'Any time', 'Recipe', 'Or something else', 'Servings', 'Leftover', 'Note'], savedWeeks);
   out.csv('aisle-order.csv', ['Aisle'], (await ownAisleOrderOf(q, owner)).map((a) => [a]));
+  // Foods marked taxable or a treat for the shopping trip's tax and treat money.
+  out.csv('food-marks.csv', ['Food', 'Taxable', 'Treat'],
+    (await all('SELECT name, taxable, treat FROM ingredients WHERE HOUSE(owner_id) AND (taxable = 1 OR treat = 1) ORDER BY name COLLATE NOCASE, id')).map((f) => [str(f.name), yes(f.taxable), yes(f.treat)]));
   out.csv('food-suggestions.csv', ['Name'],
     (await q.all<R>('SELECT name FROM food_suggestions WHERE owner_id = ? ORDER BY name COLLATE NOCASE, id', [owner])).map((s) => [str(s.name)]));
   // The days a recipe was cooked, with the short line added each time.
@@ -1096,6 +1102,7 @@ const FILE_ABOUT: [string, string][] = [
   ['meal-names.csv', 'Your own meal names (such as Meal prep), each with its time of day, in your order.'],
   ['week-templates.csv', 'The weeks you saved, one row for each meal in each week.'],
   ['aisle-order.csv', 'The order you walk the aisles of a store in, first to last.'],
+  ['food-marks.csv', 'Foods you marked as taxable or as a treat, for the tax and treat money on a shopping trip.'],
   ['food-suggestions.csv', 'Names Life Is offers while you type a food. They are not foods until you pick one.'],
   ['recipe-cooked.csv', 'Cooked it: each day a recipe was cooked, with the short line you added (less salt, the kids ate it all).'],
   ['cooking-step-fixes.csv', 'Cooking mode: for a recipe step you fixed, the ingredients it uses and how much, in your words. A step is named by its words, in lower case. A row with no ingredient says the step uses none.'],
@@ -1897,6 +1904,17 @@ ${labelKey(book.normal(cellOf(row, 'To place')))}`);
     if (aisles.length > 0 && (await ownAisleOrderOf(c.tx, c.owner)).length === 0) {
       await c.tx.run("INSERT INTO user_settings (user_id, key, value) VALUES (?, 'own_aisle_order', ?) ON CONFLICT(user_id, key) DO UPDATE SET value = excluded.value", [c.owner, JSON.stringify(aisles)]);
     }
+    // Foods marked taxable or a treat: marked here, never unmarked by a file.
+    let marked = 0;
+    for (const row of tableOf(c.files, 'food-marks.csv')?.rows ?? []) {
+      const name = clean(cellOf(row, 'Food'), 120);
+      const taxable = yesOf(cellOf(row, 'Taxable')) ? 1 : 0;
+      const treat = yesOf(cellOf(row, 'Treat')) ? 1 : 0;
+      const id = name && (taxable || treat) ? await ingredientFor(c.tx, c.owner, name) : null;
+      if (id === null) continue;
+      await c.tx.run('UPDATE ingredients SET taxable = MAX(taxable, ?), treat = MAX(treat, ?) WHERE id = ?', [taxable, treat, id]);
+      marked += 1;
+    }
     const taken = new Set([
       ...(await seenAll<{ key: string }>(c, 'SELECT key FROM ingredients WHERE HOUSE(owner_id)')).map((r) => r.key),
       ...(await c.tx.all<{ key: string }>('SELECT key FROM food_suggestions WHERE owner_id = ?', [c.owner])).map((r) => r.key),
@@ -1910,7 +1928,8 @@ ${labelKey(book.normal(cellOf(row, 'To place')))}`);
       await c.tx.run('INSERT INTO food_suggestions (owner_id, name, key, created_at) VALUES (?, ?, ?, ?)', [c.owner, name, key, c.at]);
       suggested += 1;
     }
-    if (suggested > 0) d.note = `${suggested} name${suggested === 1 ? '' : 's'} offered while typing brought in`;
+    if (marked > 0) d.note = `${marked} food${marked === 1 ? '' : 's'} marked taxable or a treat brought in`;
+    if (suggested > 0) d.note = [d.note, `${suggested} name${suggested === 1 ? '' : 's'} offered while typing brought in`].filter(Boolean).join('; ');
     return d;
   },
 

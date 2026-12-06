@@ -1428,6 +1428,7 @@ it('a database from before things and projects is upgraded, with a copy saved fi
     await database.db.run(`DROP TABLE ${table}`);
   }
   // Columns later added to a table that was already there go back too.
+  for (const column of ['treat', 'taxable']) { await database.db.run(`ALTER TABLE grocery DROP COLUMN ${column}`); await database.db.run(`ALTER TABLE ingredients DROP COLUMN ${column}`); }
   for (const column of ['usual_store', 'usual_size_quantity', 'usual_size_unit', 'never_buy', 'staple']) await database.db.run(`ALTER TABLE ingredients DROP COLUMN ${column}`);
   await database.db.run('ALTER TABLE pantry DROP COLUMN place_id');
   await database.db.run('ALTER TABLE pantry DROP COLUMN about');
@@ -1590,7 +1591,7 @@ it('prices, the running total and coupons answer over the web, in whole cents', 
   const again = (await admin.post('/api/kitchen/grocery', { label: 'coffee' })).json[0].id;
   expect((await admin.put(`/api/shopping/usual/${again}`, { store: 'Costco', size: '3 lb' })).json.lines).toEqual([{ id: again, price_cents: null, saved_cents: 0, deal: null, size: '', assumed: false,
     last: expect.objectContaining({ cents: 899, amount: '30 oz', store: 'Aldi on Main St' }), coupons: [], usual_store: 'Costco', usual_size: '3 lb', likely_store: 'Costco',
-    moved_to: null, store: 'Costco', estimate_cents: 899, cheaper: null }]);
+    moved_to: null, store: 'Costco', estimate_cents: 899, cheaper: null, taxable: false, treat: false }]);
   expect((await admin.put(`/api/shopping/usual/${again}`, { size: 'huge' })).status).toBe(400);
 });
 

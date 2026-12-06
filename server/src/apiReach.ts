@@ -120,6 +120,7 @@ export const SHUT: Record<string, string> = {
   'POST kitchen/grocery/paste/read': PAGE,
   'GET shopping': 'the shopping page, with prices and savings',
   'PUT shopping/settings': 'a setting, changed only in Settings',
+  'PUT shopping/budget': MONEY, 'PUT shopping/marks/:id': MONEY,
   'PUT shopping/prices/:id': MONEY, 'POST shopping/receipt': MONEY, 'GET shopping/trips/:id/receipt': MONEY, 'GET shopping/savings': MONEY,
   'GET shopping/trends': MONEY, 'GET shopping/prices/:id/history': MONEY, 'GET shopping/drops': MONEY, 'POST shopping/drops/:id/claim': MONEY,
   'POST shopping/coupons': MONEY, 'PUT shopping/coupons/:id': MONEY, 'DELETE shopping/coupons/:id': MONEY, 'POST shopping/coupons/:id/use': MONEY,

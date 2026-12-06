@@ -30,8 +30,16 @@ export function shoppingRoutes(db: Db): Route[] {
     ['PUT', at('/settings'), async (c) => {
       if (sent(c.body, 'currency')) await mine(c).setCurrency(read.text(c.body, 'currency'));
       if (sent(c.body, 'store')) await mine(c).setStore(read.maybeText(c.body, 'store'));
+      if (sent(c.body, 'tax_bp')) await mine(c).setTax(read.maybeWhole(c.body, 'tax_bp'));
       return { json: await mine(c).summary() };
     }],
+    // This trip's budget and treat money, and what makes a line taxable or a treat.
+    ['PUT', at('/budget'), async (c) => ({ json: await mine(c).setTripBudget({
+      ...(sent(c.body, 'budget_cents') ? { budget_cents: read.maybeWhole(c.body, 'budget_cents') } : {}), ...(sent(c.body, 'treat_cents') ? { treat_cents: read.maybeWhole(c.body, 'treat_cents') } : {}),
+    }) })],
+    ['PUT', at('/marks/:id'), async (c) => ({ json: await mine(c).setMarks(c.id, {
+      ...(sent(c.body, 'taxable') ? { taxable: read.yesNo(c.body, 'taxable') } : {}), ...(sent(c.body, 'treat') ? { treat: read.yesNo(c.body, 'treat') } : {}),
+    }) })],
     ['PUT', at('/prices/:id'), async (c) => {
       if (!sent(c.body, 'cents')) throw notUnderstood('cents');
       return { json: await mine(c).setPrice(c.id, read.maybeWhole(c.body, 'cents'), read.yesNo(c.body, 'assumed', false), read.maybeText(c.body, 'barcode'), read.maybeText(c.body, 'size'), read.maybeWhole(c.body, 'saved_cents') ?? 0) };

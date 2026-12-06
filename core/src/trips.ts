@@ -22,7 +22,7 @@ import { atomic, type Db } from './db.ts';
 import { reachOf, within } from './household.ts';
 import { Problem } from './problem.ts';
 import { projects } from './projects.ts';
-import { shopping } from './shopping.ts';
+import { shopping, TRIP_BUDGET, TRIP_TREAT } from './shopping.ts';
 import { MAX_THING_PHOTO } from './inventory.ts';
 import { readReceipt, tieToList, type Receipt, type Tie } from './receipt.ts';
 import { clean, dayOrNull, labelKey, pictureType, stamp, todayOf, type Clock } from './small.ts';
@@ -181,6 +181,10 @@ export function trips(db: Db, owner: number, clock: Clock = () => new Date()) {
           const marks = ids.map(() => '?').join(',');
           await tx.run(`UPDATE prices SET store = ?, trip_id = ?, day = ? WHERE ${within('owner_id', reach)} AND grocery_id IN (${marks})`, [name, tripId, day, ...ids]);
           await tx.run(`DELETE FROM grocery WHERE ${within('owner_id', reach)} AND id IN (${marks})`, ids);
+        }
+        // The budget was for this trip: once nothing is left in the buggy, it goes (a trip to a second store keeps it until the last).
+        if (!(await tx.get(`SELECT 1 AS x FROM grocery WHERE ${within('owner_id', reach)} AND done = 1`))) {
+          await tx.run('DELETE FROM user_settings WHERE user_id = ? AND key IN (?, ?)', [owner, TRIP_BUDGET, TRIP_TREAT]);
         }
         return { id: tripId, store: name, day, total_cents: total, estimate_cents: mine.lines.length > 0 ? mine.estimate_cents : null, saved_cents: saved, entries, got: ids.length, receipt: Boolean(input.photo) };
       });

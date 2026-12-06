@@ -47,7 +47,7 @@ it('prices add up as things go in the trolley, in whole cents', async () => {
   await k.tickGrocery(bread, { done: true, put_away: false });
   s = await shop.setPrice(bread, 20);
   expect([s.store, s.totals.trolley_cents, s.totals.to_pay_cents, s.totals.left_unknown]).toEqual(['Aldi', 728, 728, 0]);
-  expect(s.lines.find((l) => l.id === chicken)).toEqual({ id: chicken, price_cents: 698, saved_cents: 0, deal: null, size: '2 lb', assumed: false, last: null, coupons: [], usual_store: null, usual_size: '', likely_store: null, moved_to: null, store: 'Aldi', estimate_cents: 698, cheaper: null });
+  expect(s.lines.find((l) => l.id === chicken)).toEqual({ id: chicken, price_cents: 698, saved_cents: 0, deal: null, size: '2 lb', assumed: false, last: null, coupons: [], usual_store: null, usual_size: '', likely_store: null, moved_to: null, store: 'Aldi', estimate_cents: 698, cheaper: null, taxable: false, treat: false });
 
   // A price is replaced, not added to; and can be taken away again.
   s = await shop.setPrice(chicken, 649);
@@ -407,4 +407,32 @@ it("a plan's food gets a rough cost from the last price of each ingredient", asy
   expect(cost.unpriced).toHaveLength(2);
   await expect(shop.planCost(99999)).rejects.toEqual(expect.objectContaining({ status: 404 }));
   await expect(shopping(db, await person('visitor', 'kid'), clock).planCost(plan.id)).rejects.toEqual(expect.objectContaining({ status: 404 }));
+});
+
+it('a trip budget with tax and treat money: only taxable lines are taxed, treat comes out of the budget, and marks stick to the food', async () => {
+  for (const label of ['bread', 'chips', 'soap']) await k.addGrocery({ label });
+  const [bread, chips, soap] = [await idOf('bread'), await idOf('chips'), await idOf('soap')];
+  for (const [id, cents] of [[bread, 400], [chips, 300], [soap, 1000]] as const) { await k.tickGrocery(id, { done: true, put_away: false }); await shop.setPrice(id, cents); }
+  let s = await shop.summary();
+  expect(s.trip).toMatchObject({ budget_cents: null, treat_cents: null, tax_bp: 0, tax_cents: 0, total_cents: 1700, left_cents: null, over_budget: false, over_treat: false });
+  await shop.setTax(825);
+  await shop.setMarks(soap, { taxable: true });
+  await shop.setMarks(chips, { taxable: true, treat: true });
+  await shop.setTripBudget({ budget_cents: 2000, treat_cents: 300 });
+  s = await shop.summary();
+  // 1300 taxable at 8.25% is 107 (round(107.25)); chips alone are 300 plus 25 tax.
+  expect(s.trip).toMatchObject({ taxable_cents: 1300, tax_cents: 107, total_cents: 1807, left_cents: 193, treat_spent_cents: 325, treat_left_cents: -25, food_budget_cents: 1700, food_spent_cents: 1482, over_budget: false, over_treat: true });
+  expect(s.lines.find((l) => l.id === bread)).toMatchObject({ taxable: false, treat: false });
+  expect(s.lines.find((l) => l.id === chips)).toMatchObject({ taxable: true, treat: true });
+  s = await shop.setTripBudget({ budget_cents: 1800 });
+  expect([s.trip.over_budget, s.trip.left_cents, s.trip.treat_cents]).toEqual([true, -7, 300]);
+  await expect(shop.setTripBudget({ treat_cents: 5000 })).rejects.toEqual(problem(400));
+  await expect(shop.setTax(5000)).rejects.toEqual(problem(400));
+  // The mark is kept on the food: the same food on the list another day is still taxable and a treat.
+  await k.clearDone();
+  await k.addGrocery({ label: 'chips' });
+  const next = await idOf('chips');
+  expect((await shop.summary()).lines.find((l) => l.id === next)).toMatchObject({ taxable: true, treat: true });
+  s = await shop.setTripBudget({ budget_cents: null, treat_cents: null });
+  expect([s.trip.budget_cents, s.trip.treat_cents]).toEqual([null, null]);
 });
