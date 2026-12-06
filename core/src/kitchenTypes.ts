@@ -118,6 +118,9 @@ export type RecipeSummary = {
   photo_added_at: string | null;
 };
 
+/** One time a recipe was cooked: the day, and the short line the person added ("less salt"), if any. */
+export type RecipeCooked = { id: number; day: string; note: string | null };
+
 export type Recipe =Omit<RecipeSummary, 'tags' | 'tag_list'> & {
   owner_id: number;
   source_url: string | null;
@@ -129,6 +132,8 @@ export type Recipe =Omit<RecipeSummary, 'tags' | 'tag_list'> & {
   ingredients: RecipeLine[];
   steps: RecipeLine[];
   equipment: RecipeEquipment[];
+  /** The days it was cooked, newest first. */
+  cooked: RecipeCooked[];
   ingredients_text: string;
   steps_text: string;
   showing_servings: number | null;
@@ -146,6 +151,26 @@ export type PantryInput = {
   /** A day, as 2046-03-05. */
   expires_on?: string | null;
   low_at?: number | null;
+  /** The day it was frozen, as 2046-03-05. Left out: unchanged. null: none. */
+  frozen_on?: string | null;
+};
+
+/** One part of a food: how much, where, and its own days. A food with no split rows is one batch (id 0). */
+export type PantryBatch = {
+  /** 0 for the one batch of a food that was never split. */
+  id: number;
+  quantity: number | null;
+  /** "2 jars", or "some". */
+  amount: string;
+  place_id: number | null;
+  place: string | null;
+  in_freezer: boolean;
+  opened_on: string | null;
+  expires_on: string | null;
+  days_left: number | null;
+  frozen_on: string | null;
+  /** The day it left the freezer. */
+  thawed_on: string | null;
 };
 
 export type PantryItem = {
@@ -170,6 +195,20 @@ export type PantryItem = {
   amount: string;
   /** The amount leans on a kitchen estimate (a cup of flour is about 120 g), so it is shown as "about". */
   about: boolean;
+  /** The day it was frozen, for quality. */
+  frozen_on: string | null;
+  /** Kept in a freezer place. */
+  in_freezer: boolean;
+  /** Days to use it after moving it to a fridge place (tofu 3, ground meat and poultry 1, roasts and chops 3), or null when no number is known. */
+  thaw_days: number | null;
+  /** Days to use it after opening, from the built-in list, or null when the list has no number for it. */
+  open_days: number | null;
+  opened_on: string | null;
+  thawed_on: string | null;
+  /** Each part of the food and where it is. Always at least one. */
+  batches: PantryBatch[];
+  /** True when the food was split into more than one batch. */
+  split: boolean;
 };
 
 export type PlanInput = {

@@ -232,3 +232,72 @@ it('the times kept are the ones the clock gives', async () => {
   await expect(then.listPlan(MONDAY, 63)).rejects.toEqual(problem(400));
   await expect(then.listPlan('5 March')).rejects.toEqual(problem(400));
 });
+
+it('a recipe can be saved with only a name and grown later', async () => {
+  const r = await k.createRecipe({ title: 'Gravy night' });
+  expect([r.ingredients, r.steps, r.cooked, r.notes, r.has_photo]).toEqual([[], [], [], null, false]);
+  const grown = await k.updateRecipe(r.id, { title: 'Gravy night', ingredients_text: '1 lb ground turkey\n1 cup gravy with onions\n2 lb mashed potatoes' });
+  expect(grown.ingredients.map((l) => l.text)).toHaveLength(3);
+});
+
+it('Cooked it keeps each day with a short note, newest first, and a meal marked cooked puts the day on the recipe once', async () => {
+  const r = await k.createRecipe({ title: 'Turkey and gravy', ingredients_text: '1 lb ground turkey' });
+  const owner = (await db.get<{ owner_id: number }>('SELECT owner_id FROM recipes WHERE id = ?', [r.id]))!.owner_id;
+  const mine = (day: number) => kitchen(db, owner, () => new Date(2046, 2, day, 12, 0, 0));
+  await mine(5).cookedIt(r.id, 'less salt');
+  const list = await mine(7).cookedIt(r.id, '  kid ate it all ');
+  expect(list.map((c) => [c.day, c.note])).toEqual([['2046-03-07', 'kid ate it all'], ['2046-03-05', 'less salt']]);
+  expect((await k.getRecipe(r.id)).cooked.map((c) => c.note)).toEqual(['kid ate it all', 'less salt']);
+  // Marking a planned meal cooked records the day with no note; the note then goes on that same day.
+  const meal = await mine(9).addPlan({ day: '2046-03-09', recipe_id: r.id });
+  await mine(9).cooked(meal.id);
+  expect((await k.getRecipe(r.id)).cooked.map((c) => [c.day, c.note])[0]).toEqual(['2046-03-09', null]);
+  const added = await mine(9).cookedIt(r.id, 'needs more gravy');
+  expect(added.filter((c) => c.day === '2046-03-09').map((c) => c.note)).toEqual(['needs more gravy']);
+  // Taking the meal back leaves a day that has a note.
+  await mine(9).undoCook({ meal_id: meal.id, taken: [] });
+  expect((await k.getRecipe(r.id)).cooked).toHaveLength(3);
+  // A day with no note goes away with the undo; one can also be removed by hand.
+  const meal2 = await mine(11).addPlan({ day: '2046-03-11', recipe_id: r.id });
+  await mine(11).cooked(meal2.id);
+  expect((await k.getRecipe(r.id)).cooked).toHaveLength(4);
+  await mine(11).undoCook({ meal_id: meal2.id, taken: [] });
+  const left = (await k.getRecipe(r.id)).cooked;
+  expect(left).toHaveLength(3);
+  expect((await k.removeCooked(left[0]!.id)).map((c) => c.note)).toEqual(['kid ate it all', 'less salt']);
+  await expect(k.removeCooked(9999)).rejects.toEqual(problem(404));
+});
+
+it('a line with "or" choices: had when any choice is in the pantry; the list adds only the first choice, with the others named', async () => {
+  const r = await k.createRecipe({ title: 'Turkey and gravy', servings: 4,
+    ingredients_text: '1 lb ground meat: ground turkey or ground beef or ground chicken\n1 cup gravy with onions\n2 lb mashed potatoes' });
+  const line = r.ingredients[0]!;
+  expect([line.quantity, line.unit, line.ingredient]).toEqual([1, 'lb', 'ground turkey']);
+  expect(await k.canMake(r.id)).toEqual({ total: 3, have: 0, missing: ['ground turkey or ground beef or ground chicken', 'gravy with onions', 'mashed potatoes'] });
+  await k.addPlan({ day: MONDAY, recipe_id: r.id });
+  // Nothing on hand: only the first choice is added, with the others shown as "or ...".
+  let list = (await k.groceryFromPlan(MONDAY)).items;
+  const meat = list.find((g) => g.label === 'ground turkey')!;
+  expect([meat.amount, meat.note]).toEqual(['1 lb', 'or ground beef or ground chicken']);
+  expect(list.some((g) => /beef|chicken/.test(g.label))).toBe(false);
+  // Any choice in the pantry covers the line, whatever the amount; the list adds none of them.
+  await k.savePantry({ name: 'ground beef', quantity: 0.25, unit: 'lb' });
+  expect((await k.groceryFromPlan(MONDAY)).items.map((g) => g.label).sort()).toEqual(['gravy with onions', 'mashed potatoes']);
+  const look = (await k.planNeeds(MONDAY)).lines.find((l) => l.name === 'ground beef')!;
+  expect([look.group, look.why]).toEqual(['have', 'enough']);
+  await k.savePantry({ name: 'gravy with onions', quantity: 2, unit: 'cup' });
+  expect(await k.canMake(r.id)).toEqual({ total: 3, have: 2, missing: ['mashed potatoes'] });
+  // Checking off what was bought puts the first choice in the pantry, as any grocery item does.
+  await k.addPlan({ day: day(1), recipe_id: r.id });
+  const beef = (await k.listPantry()).items.find((p) => p.name === 'ground beef')!;
+  await k.deletePantry(beef.id);
+  list = (await k.groceryFromPlan(MONDAY)).items;
+  const turkey = list.find((g) => g.label === 'ground turkey')!;
+  expect(turkey.note).toBe('or ground beef or ground chicken');
+  await k.checkOff(turkey.id, { done: true });
+  expect((await k.listPantry()).items.some((p) => p.name === 'ground turkey')).toBe(true);
+  // Cooking takes from the choice that is in the pantry.
+  await k.savePantry({ name: 'ground chicken', quantity: 3, unit: 'lb' });
+  const taking = (await k.cookPreview({ recipe_id: r.id })).lines.map((l) => l.name);
+  expect(taking).toContain('ground turkey');
+});

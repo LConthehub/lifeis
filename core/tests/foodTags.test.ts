@@ -29,7 +29,7 @@ it('a food carries tags, the pantry list shows them, and the tag page lists the 
   const canned = await t.create('Food bank > Canned');
   expect((await t.set('food', beans.ingredient_id, [canned.id])).map((tag) => tag.path)).toEqual(['Food bank > Canned']);
   const { items } = await k.listPantry();
-  expect(items.map((p) => [p.name, p.tag_list.map((tag) => tag.path)])).toEqual([['Black beans', ['Food bank > Canned']], ['Rice', []]]);
+  expect(items.map((p) => [p.name, (p.tag_list ?? []).map((tag) => tag.path)])).toEqual([['Black beans', ['Food bank > Canned']], ['Rice', []]]);
   const page = await t.page(canned.id);
   expect(page.groups).toEqual([{ kind: 'food', label: 'Food', items: [expect.objectContaining({ kind: 'food', id: beans.ingredient_id, title: 'Black beans', link: '/pantry' })] }]);
   // Asking for the folder asks for the tags inside it too.

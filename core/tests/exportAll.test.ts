@@ -1003,3 +1003,35 @@ it('cooking mode: a step fix goes out with the recipe, a place only in its own p
   // Ana's own place did not change.
   expect(await hers.getPlace(pasta.id)).toMatchObject({ step: 2 });
 });
+
+it('Cooked it notes and "or" lines go out with the recipe, come back in once, and an older download still comes back', async () => {
+  const k = kitchen(db, ana, clock);
+  const r = await k.createRecipe({ title: 'Turkey and gravy', ingredients_text: '1 lb ground meat: ground turkey or ground beef\n1 cup gravy with onions' });
+  await k.cookedIt(r.id, 'less salt');
+  await k.cookedIt(r.id, null);
+  const zip = await splitDownload((await exportEverything(db, ana, clock)).bytes);
+  expect(rowsOf(zip, 'recipe-cooked.csv').sort()).toEqual(['Recipe,Day,Note', 'Turkey and gravy,2046-03-05,', 'Turkey and gravy,2046-03-05,less salt'].sort());
+  expect(zip.files['README.txt']).toContain('recipe-cooked.csv');
+
+  const importable = KINDS.filter((k2) => k2.importable).map((k2) => k2.key);
+  const first = await bringIn(bob, (await exportEverything(db, ana, clock)).bytes, importable);
+  for (const kind of first.kinds) expect(kind.ok, `${kind.key}: ${kind.problem}`).toBe(true);
+  expect(first.kinds.find((x) => x.key === 'cooked')).toMatchObject({ found: 2, fresh: 2, already: 0 });
+  const theirs = kitchen(db, bob, clock);
+  const back = await theirs.getRecipe((await theirs.listRecipes()).find((x) => x.title === 'Turkey and gravy')!.id);
+  expect(back.cooked.map((c) => c.note).sort()).toEqual(['less salt', null]);
+  // The line with choices comes back with its amount and its first choice, and can be made from either.
+  expect([back.ingredients[0]!.quantity, back.ingredients[0]!.unit, back.ingredients[0]!.ingredient]).toEqual([1, 'lb', 'ground turkey']);
+  await theirs.savePantry({ name: 'ground beef', quantity: 1, unit: 'lb' });
+  expect((await theirs.canMake(back.id)).have).toBe(1);
+  // A second time adds nothing.
+  const again = await bringIn(bob, (await exportEverything(db, ana, clock)).bytes, importable);
+  expect(again.kinds.find((x) => x.key === 'cooked')).toMatchObject({ fresh: 0, already: 2 });
+  // A download made before Cooked it existed still comes back, with no days on the recipe.
+  const older = Object.fromEntries(Object.entries((await splitDownload((await exportEverything(db, ana, clock)).bytes)).files).filter(([name]) => name !== 'recipe-cooked.csv'));
+  const eve = await person('eve', 'kid');
+  const old = await bringInDownload(db, eve, older, importable, clock);
+  for (const kind of old.kinds) expect(kind.ok, `${kind.key}: ${kind.problem}`).toBe(true);
+  const eves = kitchen(db, eve, clock);
+  expect((await eves.getRecipe((await eves.listRecipes())[0]!.id)).cooked).toEqual([]);
+});
