@@ -114,6 +114,7 @@ const SUITE = [
   { specs: ['pantry-scan-row'], account: TRIAL },
   { specs: ['freezer-thaw'], account: TRIAL },
   { specs: ['trash'], account: TRIAL },
+  { specs: ['webhooks'], account: TRIAL, fixtures: [['hooks', 8105]] },
   { specs: ['prep'], account: TRIAL },
   { specs: ['routines'], account: TRIAL },
   { specs: ['pet-routines'], account: TRIAL },

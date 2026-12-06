@@ -135,6 +135,7 @@ export const TRASHED: Record<string, Trashed> = {
 /** DELETE addresses that remove nothing kept, and why. */
 export const NOT_TRASHED: Record<string, string> = {
   'trash/:id': 'deleting from the trash is for good, on purpose',
+  'webhooks/:id': 'a connection turned off for good, like a key',
 
   // Settings and connections turned off
   'weather': 'turns the weather off; nothing kept',

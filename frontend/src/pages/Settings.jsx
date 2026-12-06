@@ -21,6 +21,7 @@ import { PeopleSignIn, SignInSecurity } from '../components/Security';
 import { HouseholdPeople } from '../components/HouseholdPeople';
 import { PersonalKeys } from '../components/Keys';
 import Trash from '../components/Trash';
+import { WebhooksService } from '../components/Webhooks';
 import YourFiles, { CopyNotice, noteCopyMade } from '../components/YourFiles';
 import BusyLink from '../components/BusyLink';
 import UnlockButtons, { AddWindows } from '../components/UnlockButtons';
@@ -71,6 +72,7 @@ const GROUPS = [
       { id: 'photos', title: 'Photos from Immich', words: 'immich pictures plans memories', render: () => <Plain><PhotoLibraryService /></Plain> },
       { id: 'media', title: 'Jellyfin or Emby', words: 'media server films shows music jellyfin emby', render: () => <MediaServers /> },
       { id: 'bank', title: 'Bank accounts (SimpleFIN)', words: 'bank account simplefin spending transactions read import card checking credit union token bridge', render: () => <Plain><BankReadingService /></Plain> },
+      { id: 'webhooks', title: 'Webhooks', words: 'webhook webhooks home assistant automation script notify when changes hook api signed secret', render: () => <Plain><WebhooksService /></Plain> },
       { id: 'recalls', title: 'Recall alerts', words: 'car vehicle recall nhtsa safety make model year vin', render: () => <Plain><RecallAlertsService /></Plain> },
       // Behind "More" on purpose (owner, Nov 25, 2026): many people want a space free of AI. It is there for
       // whoever looks (More, or searching), and opens by itself once it is on.

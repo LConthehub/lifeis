@@ -112,6 +112,7 @@ export const RULES: Record<string, Rule> = {
   'incidents': adults,
   'jottings': adults,
   'keys': adults,
+  'webhooks': adults,
   'lookups': adults,
   'mail': adults,
   'measures': adults,

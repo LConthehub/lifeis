@@ -2692,6 +2692,37 @@ export const MIGRATIONS: Migration[] = [
       `CREATE INDEX idx_trash_user ON trash(user_id, deleted_at)`,
     ],
   },
+  {
+    number: 109,
+    name: 'webhooks: a web address told when something changes, signed with its secret, with the last few deliveries',
+    statements: [
+      `CREATE TABLE webhooks (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        owner_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+        name TEXT NOT NULL,
+        url TEXT NOT NULL,
+        secret TEXT NOT NULL,
+        areas TEXT NOT NULL,
+        whole_house INTEGER NOT NULL DEFAULT 0 CHECK(whole_house IN (0, 1)),
+        is_on INTEGER NOT NULL DEFAULT 1 CHECK(is_on IN (0, 1)),
+        fails INTEGER NOT NULL DEFAULT 0,
+        last_at TEXT,
+        last_status TEXT,
+        created_at TEXT NOT NULL
+      )`,
+      `CREATE INDEX idx_webhooks_owner ON webhooks(owner_id)`,
+      `CREATE TABLE webhook_deliveries (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        hook_id INTEGER NOT NULL REFERENCES webhooks(id) ON DELETE CASCADE,
+        at TEXT NOT NULL,
+        event TEXT NOT NULL,
+        status INTEGER,
+        ok INTEGER NOT NULL CHECK(ok IN (0, 1)),
+        note TEXT
+      )`,
+      `CREATE INDEX idx_webhook_deliveries ON webhook_deliveries(hook_id, id)`,
+    ],
+  },
 ];
 
 export const LATEST =MIGRATIONS[MIGRATIONS.length - 1]!.number;
