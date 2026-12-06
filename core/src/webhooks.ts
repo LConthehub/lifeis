@@ -54,7 +54,7 @@ const HOUSE = new Set<HookArea>(['chores', 'things', 'pets', 'garden', 'media', 
  */
 const AREA_PATHS: [string, HookArea | null][] = [
   ['kitchen/grocery', 'groceries'], ['shopping', 'groceries'],
-  ['kitchen/pantry', 'pantry'],
+  ['kitchen/pantry', 'pantry'], ['kitchen/leftovers', 'pantry'],
   ['kitchen/plan', 'meals'], ['kitchen/cook', 'meals'], ['kitchen/meal-names', 'meals'], ['kitchen/mealboard', 'meals'], ['prep', 'meals'],
   ['kitchen/recipes', 'recipes'], ['kitchen/cooked', 'recipes'], ['kitchen/foods', 'recipes'], ['kitchen/ingredients', 'recipes'], ['cooking', 'recipes'],
   ['things/upkeep', 'chores'],

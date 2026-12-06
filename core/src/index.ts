@@ -8,6 +8,8 @@ export { LATEST, currentVersion, migrate } from './migrations.ts';
 export { Problem } from './problem.ts';
 export { kitchen, LOCATIONS, MEALS } from './kitchen.ts';
 export type { Clock, Kitchen, MealBoardAnswer, Suggestion } from './kitchen.ts';
+export { KEEP_DAYS as LEFTOVER_KEEP_DAYS, MAX_KEEP_DAYS as LEFTOVER_MAX_KEEP_DAYS, OUTCOMES as LEFTOVER_OUTCOMES } from './leftovers.ts';
+export type { Leftover, LeftoverInput, LeftoverChange, Outcome as LeftoverOutcome } from './leftovers.ts';
 export * as mealBoard from './mealBoard.ts';
 export type * from './kitchenTypes.ts';
 export { serialDb } from './serialDb.ts';

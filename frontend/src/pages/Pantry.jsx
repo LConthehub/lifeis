@@ -3,6 +3,7 @@ import axios from 'axios';
 import Icon from '../components/Icon';
 import ScanToPantry from '../components/ScanToPantry';
 import UseItUp from '../components/UseItUp';
+import { LeftoversSection } from '../components/Leftovers';
 import Art from '../components/Art';
 import { useSignInKind } from '../components/signInKind';
 import PlacePicker from '../components/PlacePicker';
@@ -63,6 +64,7 @@ export default function Pantry() {
           {data.expiring.length > 0 && <>Check the dates: {data.expiring.join(', ')}.</>}
         </p>
       )}
+      <LeftoversSection adult={adult} onChanged={load} />
       <UseItUp key={data.items.map((p) => `${p.id}${p.expires_on}`).join()} />
       {data.items.length === 0 ? (
         <div className={`${cardClass} space-y-2 text-sm text-gray-600 dark:text-life-100`}>

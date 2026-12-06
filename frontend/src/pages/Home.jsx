@@ -265,6 +265,13 @@ export default function Home({ user }) {
               </Link>
             </p>
           )}
+          {s.kitchen.eat_soon.length > 0 && (
+            <p className="mt-3 text-sm" data-eat-soon>
+              <Link to="/pantry" className="text-gray-800 hover:underline dark:text-life-50">
+                <span className="font-medium">Eat soon:</span> {s.kitchen.eat_soon.map((l) => `${l.label} (${l.days_left < 0 ? 'past its last day' : l.days_left === 0 ? 'today' : 'tomorrow'})`).join(', ')}
+              </Link>
+            </p>
+          )}
           <p className="mt-3 text-sm">
             <Link to="/groceries" className="text-life-700 hover:underline dark:text-life-100">{s.kitchen.to_buy === 0 ? 'Nothing on the grocery list' : `${s.kitchen.to_buy} to buy on the grocery list`} →</Link>
           </p>

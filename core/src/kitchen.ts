@@ -37,6 +37,7 @@ import { kind, measureText, pairOf, sameAmount, starterMeasures, withStarters, t
 import * as units from './units.ts';
 import { isFreezerPath, isFridgePath, thawUseByDays } from './thaw.ts';
 import { openedUseByDays } from './opened.ts';
+import { leftoversPart } from './leftovers.ts';
 
 export const MEALS: readonly string[] = ['breakfast', 'lunch', 'dinner', 'snack'];
 export const LOCATIONS: readonly string[] = ['fridge', 'freezer', 'pantry', 'spices', 'other'];
@@ -807,6 +808,42 @@ export function kitchen(db: Db, owner: number, clock: Clock = () => new Date()) 
     return { quantity: Math.min(same.quantity, row.quantity), unit: row.unit, was: row.quantity, was_about: Boolean(row.about) };
   }
 
+  /**
+   * Put more of a food in the pantry, with its place and use-by day. A food kept at 0 (used up, the row stays) is new again,
+   * so a day left from before does not hold the new food to it when `renew` says so.
+   */
+  async function putAmount(tx: Queries, body: { name: string; quantity?: number | null; unit?: string | null; place_id?: number | null; expires_on?: string | null }, renew = false): Promise<{ item: PantryItem; was_new: boolean; placed: boolean; dated: 'set' | 'kept' | null }> {
+    const ingredient = await ingredientId(tx, body.name, 'said');
+    if (!ingredient) throw new Problem(400, 'Say what it is');
+    const before = (await pantryRows(tx)).find((p) => p.ingredient_id === ingredient);
+    const was_new = !before || (renew && before.quantity === 0);
+    if (before && renew && before.quantity === 0) {
+      await tx.run('DELETE FROM pantry_batches WHERE pantry_id = ?', [before.id]);
+      await tx.run('UPDATE pantry SET expires_on = NULL, place_id = NULL, frozen_on = NULL, opened_on = NULL, thawed_on = NULL WHERE id = ?', [before.id]);
+    }
+    const got = await addToPantry(tx, ingredient, body.quantity ?? null, body.quantity != null ? body.unit ?? null : null);
+    // One part takes the new food: for a split food the part new groceries go to (reshape chose it), else the only batch.
+    // The place and the use-by day both go on that part.
+    const row = (await pantryRow(tx, ingredient))!;
+    const split = (await draftsOf(tx, row)).filter((d) => d.id > 0);
+    const target: Draft | undefined = got !== null ? split.find((d) => d.id === got) : split.length > 1 ? await addTarget(tx, row, split) : undefined;
+    const at = target ?? { id: 0, quantity: row.quantity ?? 0, place_id: row.place_id, opened_on: row.opened_on, expires_on: row.expires_on, frozen_on: row.frozen_on, thawed_on: row.thawed_on };
+    // The place is for food that is new, or whose part had none. Food already kept somewhere stays where it is.
+    const placed = body.place_id != null && (was_new || (at.place_id === null && !row.location));
+    if (placed) at.place_id = body.place_id!;
+    // The use-by day is set on new food or a part with none. A part that already has one keeps the earlier of the two (more food is not a new batch).
+    let dated: 'set' | 'kept' | null = null;
+    if (body.expires_on) {
+      if (was_new || !at.expires_on) { at.expires_on = body.expires_on; dated = 'set'; }
+      else { if (body.expires_on < at.expires_on) at.expires_on = body.expires_on; dated = 'kept'; }
+    }
+    if (placed || dated) {
+      if (target) await writeBatches(tx, row, split);
+      else await tx.run('UPDATE pantry SET place_id = ?, expires_on = ?, updated_at = ? WHERE id = ?', [at.place_id, at.expires_on, now(), row.id]);
+    }
+    return { item: (await pantryRows(tx)).find((p) => p.ingredient_id === ingredient)!, was_new, placed, dated };
+  }
+
   // ==================== THE WEEK'S MEALS ====================
 
   /** The time of day a planned meal sorts by when it has no name of its own: the built-in meal's usual time. */
@@ -1319,6 +1356,8 @@ export function kitchen(db: Db, owner: number, clock: Clock = () => new Date()) 
     }
     if (target.meal) {
       await tx.run('UPDATE meal_plan SET cooked_on = ? WHERE id = ?', [today(), target.meal.id]);
+      // A planned leftover that is eaten is done with.
+      if (target.meal.leftover_id != null) await leftovers.open.closeEaten(tx, target.meal.leftover_id);
       // The recipe remembers it was cooked today, unless the person already said so.
       if (target.recipe_id && !await tx.get('SELECT 1 AS x FROM recipe_cooked WHERE recipe_id = ? AND owner_id = ? AND day = ?', [target.recipe_id, owner, today()])) {
         await tx.run('INSERT INTO recipe_cooked (owner_id, recipe_id, day, note, meal_plan_id, auto, created_at) VALUES (?, ?, ?, NULL, ?, 1, ?)', [owner, target.recipe_id, today(), target.meal.id, now()]);
@@ -1505,7 +1544,51 @@ export function kitchen(db: Db, owner: number, clock: Clock = () => new Date()) 
 
   const goesBy = (key: string) => (food: Named) => [units.nameKey(food.said), units.nameKey(food.name), foodKey(food.name)].includes(key);
 
+  // ==================== LEFTOVERS ====================
+
+  const leftovers = leftoversPart({
+    db, owner, now, today, mine,
+    async recipeTitle(q, id) {
+      const row = await q.get<{ title: string }>(`SELECT title FROM recipes WHERE id = ? AND ${mine()}`, [id]);
+      if (!row) throw new Problem(404, "That recipe isn't here anymore. It may have been deleted.");
+      return row.title;
+    },
+    async placePath(q, id, check = false) {
+      if (id === null) return null;
+      const paths = placePaths(await q.all(`SELECT id, parent_id, name, note FROM places WHERE ${mine('owner_id')}`));
+      const path = paths.get(id) ?? null;
+      if (check && path === null) throw new Problem(404, "That place isn't one of yours");
+      return path;
+    },
+    async fridge(q) {
+      await firstPantryUse(q);
+      return kitchenSpot(q, 'Fridge', true);
+    },
+    async putFood(q, body) {
+      const done = await putAmount(q, body, true);
+      return done.item.id;
+    },
+    async takeFood(q, pantryId, quantity, unit) {
+      const row = await q.get<{ ingredient_id: number }>(`SELECT ingredient_id FROM pantry WHERE id = ? AND ${mine()}`, [pantryId]);
+      if (row) await takeFromPantry(q, row.ingredient_id, quantity, unit, true);
+    },
+    async setFoodDay(q, pantryId, day) {
+      // A food kept in more than one batch keeps each batch's own day: only a food kept whole is moved here.
+      if (await q.get('SELECT 1 AS x FROM pantry_batches WHERE pantry_id = ? LIMIT 1', [pantryId])) return;
+      await q.run(`UPDATE pantry SET expires_on = ?, updated_at = ? WHERE id = ? AND ${mine()}`, [day, now(), pantryId]);
+    },
+    async foodOf(q, pantryId) {
+      const row = await q.get<{ name: string; quantity: number | null }>(
+        `SELECT i.name, p.quantity FROM pantry p JOIN ingredients i ON i.id = p.ingredient_id WHERE p.id = ? AND ${mine('p.owner_id')}`, [pantryId]);
+      return row ?? null;
+    },
+  });
+
   const part = {
+    // ---------- leftovers ----------
+
+    ...leftovers.part,
+
     // ---------- ingredients ----------
 
     listIngredients(): Promise<Ingredient[]> {
@@ -1856,7 +1939,8 @@ export function kitchen(db: Db, owner: number, clock: Clock = () => new Date()) 
         items,
         low: items.filter((item) => item.low).map((item) => item.name),
         fridges: await fridgePlaces(db),
-        expiring: items.filter((item) => item.days_left !== null && item.days_left <= 3).map((item) => item.name),
+        // A food used up to 0 has nothing left to go off.
+        expiring: items.filter((item) => item.days_left !== null && item.days_left <= 3 && item.quantity !== 0).map((item) => item.name),
       };
     },
 
@@ -2022,33 +2106,7 @@ export function kitchen(db: Db, owner: number, clock: Clock = () => new Date()) 
     async addPantryAmount(body: { name: string; quantity?: number | null; unit?: string | null; place_id?: number | null; expires_on?: string | null }): Promise<{ item: PantryItem; was_new: boolean; placed: boolean; dated: 'set' | 'kept' | null }> {
       if (body.quantity != null && !(body.quantity > 0 && body.quantity < 1e7)) throw new Problem(400, 'The amount is more than 0');
       if (body.expires_on) dayNumber(body.expires_on);
-      return atomic(db, async (tx) => {
-        const ingredient = await ingredientId(tx, body.name, 'said');
-        if (!ingredient) throw new Problem(400, 'Say what it is');
-        const before = (await pantryRows(tx)).find((p) => p.ingredient_id === ingredient);
-        const was_new = !before;
-        const got = await addToPantry(tx, ingredient, body.quantity ?? null, body.quantity != null ? body.unit ?? null : null);
-        // One part takes the new food: for a split food the part new groceries go to (reshape chose it), else the only batch.
-        // The place and the use-by day both go on that part.
-        const row = (await pantryRow(tx, ingredient))!;
-        const split = (await draftsOf(tx, row)).filter((d) => d.id > 0);
-        const target: Draft | undefined = got !== null ? split.find((d) => d.id === got) : split.length > 1 ? await addTarget(tx, row, split) : undefined;
-        const at = target ?? { id: 0, quantity: row.quantity ?? 0, place_id: row.place_id, opened_on: row.opened_on, expires_on: row.expires_on, frozen_on: row.frozen_on, thawed_on: row.thawed_on };
-        // The place is for food that is new, or whose part had none. Food already kept somewhere stays where it is.
-        const placed = body.place_id != null && (was_new || (at.place_id === null && !row.location));
-        if (placed) at.place_id = body.place_id!;
-        // The use-by day is set on new food or a part with none. A part that already has one keeps the earlier of the two (more food is not a new batch).
-        let dated: 'set' | 'kept' | null = null;
-        if (body.expires_on) {
-          if (was_new || !at.expires_on) { at.expires_on = body.expires_on; dated = 'set'; }
-          else { if (body.expires_on < at.expires_on) at.expires_on = body.expires_on; dated = 'kept'; }
-        }
-        if (placed || dated) {
-          if (target) await writeBatches(tx, row, split);
-          else await tx.run('UPDATE pantry SET place_id = ?, expires_on = ?, updated_at = ? WHERE id = ?', [at.place_id, at.expires_on, now(), row.id]);
-        }
-        return { item: (await pantryRows(tx)).find((p) => p.ingredient_id === ingredient)!, was_new, placed, dated };
-      });
+      return atomic(db, (tx) => putAmount(tx, body));
     },
 
     /**
@@ -2192,12 +2250,15 @@ export function kitchen(db: Db, owner: number, clock: Clock = () => new Date()) 
       dayNumber(body.day);
       return atomic(db, async (tx) => {
         const where = await whereOf(tx, body);
+        // A saved leftover on a night: the meal is named for it, and eating it closes it.
+        const saved = body.leftover_id != null ? await leftovers.open.openOne(tx, body.leftover_id) : null;
         if (body.recipe_id != null) await readRecipe(tx, body.recipe_id);
-        else if (!clean(body.title)) throw new Problem(400, 'Choose a recipe, or say what the meal is');
+        else if (!clean(body.title) && !saved) throw new Problem(400, 'Choose a recipe, or say what the meal is');
         const made = await tx.run(
-          `INSERT INTO meal_plan (owner_id, day, meal, recipe_id, title, servings, meal_name_id, any_time, leftover, note, created_at)
-           VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-          [owner, body.day, where.meal, body.recipe_id ?? null, clean(body.title, 200), body.servings ?? null, where.meal_name_id, where.any_time ? 1 : 0, body.leftover ? 1 : 0, clean(body.note, 500), now()]);
+          `INSERT INTO meal_plan (owner_id, day, meal, recipe_id, title, servings, meal_name_id, any_time, leftover, leftover_id, note, created_at)
+           VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+          [owner, body.day, where.meal, body.recipe_id ?? null, clean(body.title, 200) ?? (saved ? clean(saved.label, 200) : null), body.servings ?? null, where.meal_name_id, where.any_time ? 1 : 0,
+            body.leftover || saved ? 1 : 0, saved?.id ?? null, clean(body.note, 500), now()]);
         return (await planRows(tx, body.day, body.day)).find((row) => row.id === made.lastId)!;
       });
     },
@@ -2495,6 +2556,8 @@ export function kitchen(db: Db, owner: number, clock: Clock = () => new Date()) 
         }
         if (body.meal_id != null) {
           await tx.run(`UPDATE meal_plan SET cooked_on = NULL WHERE id = ? AND ${mine()}`, [body.meal_id]);
+          // A leftover eaten by that meal is open again (one that counted as a food had its food taken out, so it stays closed).
+          await tx.run(`UPDATE leftovers SET closed_on = NULL, outcome = NULL WHERE as_food = 0 AND outcome = 'eaten' AND ${mine()} AND id IN (SELECT leftover_id FROM meal_plan WHERE id = ?)`, [body.meal_id]);
           // The day marking it cooked put on the recipe goes too, unless a note was added to it.
           await tx.run('DELETE FROM recipe_cooked WHERE meal_plan_id = ? AND auto = 1 AND owner_id = ?', [body.meal_id, owner]);
         }

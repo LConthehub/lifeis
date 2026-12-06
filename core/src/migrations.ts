@@ -2757,6 +2757,31 @@ export const MIGRATIONS: Migration[] = [
       )`,
     ],
   },
+  {
+    number: 112,
+    name: 'leftovers: cooked food kept for a few days, that can go on the meal plan and count as a pantry food',
+    statements: [
+      `CREATE TABLE leftovers (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        owner_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+        label TEXT NOT NULL,
+        recipe_id INTEGER REFERENCES recipes(id) ON DELETE SET NULL,
+        portions REAL,
+        made_on TEXT NOT NULL,
+        eat_by TEXT NOT NULL,
+        place_id INTEGER REFERENCES places(id) ON DELETE SET NULL,
+        pantry_id INTEGER REFERENCES pantry(id) ON DELETE SET NULL,
+        as_food INTEGER NOT NULL DEFAULT 0,
+        food_quantity REAL,
+        food_unit TEXT,
+        closed_on TEXT,
+        outcome TEXT,
+        created_at TEXT NOT NULL
+      )`,
+      `CREATE INDEX idx_leftovers_owner ON leftovers(owner_id, closed_on, eat_by)`,
+      `ALTER TABLE meal_plan ADD COLUMN leftover_id INTEGER REFERENCES leftovers(id) ON DELETE SET NULL`,
+    ],
+  },
 ];
 
 export const LATEST =MIGRATIONS[MIGRATIONS.length - 1]!.number;

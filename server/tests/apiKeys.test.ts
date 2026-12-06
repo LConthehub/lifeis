@@ -101,7 +101,7 @@ it('a key is made with the password, shown once, and kept only as a hint', async
   const listed = await admin.get('/api/api-keys');
   expect(JSON.stringify(listed.json)).not.toContain(made.json.key);
   expect(listed.json.keys[0]).toMatchObject({ name: 'Kitchen script', hint: made.json.key.slice(-4), grants: { groceries: 'read', pantry: 'change' }, on: true });
-  expect(listed.json.areas.find((a: { id: string }) => a.id === 'pantry').starts).toEqual(['/api/kitchen/pantry']);
+  expect(listed.json.areas.find((a: { id: string }) => a.id === 'pantry').starts).toEqual(['/api/kitchen/pantry', '/api/kitchen/leftovers']);
 
   // Only the parts there are, each to read or to change.
   for (const grants of [{ money: 'read' }, { measures: 'read' }, { gifts: 'read' }, { groceries: 'write' }, {}, ['groceries']]) {

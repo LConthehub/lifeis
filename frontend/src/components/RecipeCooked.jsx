@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import axios from 'axios';
 import CookLook from './CookLook';
+import { LeftoverAsk } from './Leftovers';
 import Modal, { buttonClass, cardClass, errorMessage, inputClass, quietButtonClass } from './ui';
 
 /** "2046-03-05" as "Mar 5". A day from another year shows the year too. */
@@ -21,12 +22,13 @@ export default function RecipeCooked({ recipe, servings, onChanged }) {
   const [look, setLook] = useState(false);
   const [said, setSaid] = useState('');
   const [undo, setUndo] = useState(null);
+  const [ask, setAsk] = useState(0);                 // counts up each time something was cooked, so the leftovers question comes back
   const save = async (e) => {
     e.preventDefault();
     setError('');
     try {
       await axios.post(`/api/kitchen/recipes/${recipe.id}/cooked`, { note: note.trim() || null });
-      setNote(''); setAdding(false); onChanged();
+      setNote(''); setAdding(false); setAsk((n) => n + 1); onChanged();
     } catch (err) { setError(errorMessage(err, "Couldn't save")); }
   };
   const remove = async (c) => {
@@ -38,6 +40,7 @@ export default function RecipeCooked({ recipe, servings, onChanged }) {
     setSaid(`${n === 0 ? 'Nothing came out of the pantry.' : `${n} ${n === 1 ? 'thing' : 'things'} came out of the pantry.`}${data.check_by_hand.length ? ` Check these by hand: ${data.check_by_hand.join(', ')}.` : ''}`);
     setUndo(n > 0 ? data.taken : null);
     setLook(false);
+    setAsk((n) => n + 1);
   };
   const putBack = async () => {
     try {
@@ -84,6 +87,7 @@ export default function RecipeCooked({ recipe, servings, onChanged }) {
         {said && <span className="text-xs text-gray-600 dark:text-life-200" data-cook-said>{said}</span>}
         {undo && <button type="button" onClick={putBack} className="inline-flex min-h-11 items-center text-sm text-life-600 underline dark:text-life-200">Put it back</button>}
       </div>
+      {ask > 0 && <div className="mt-1"><LeftoverAsk key={ask} recipe={{ id: recipe.id, title: recipe.title }} /></div>}
       {look && <Modal title={`Cooked: ${recipe.title}`} onClose={() => setLook(false)}><CookLook target={{ recipe_id: recipe.id, servings: servings || null }} onDone={cooked} /></Modal>}
     </section>
   );
