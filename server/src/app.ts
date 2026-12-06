@@ -19,7 +19,7 @@ import { keyRoutes, voiceRoutes } from './keyRoutes.ts';
 import { connectorPublic, connectorRoutes } from './connectorRoutes.ts';
 import { bearer, REFUSED, useKey, type KeyUse } from './personalKeys.ts';
 import { API_REFUSED, isApiKey, useApiKey } from './apiKeys.ts';
-import { aboutGuns, keyMayUse, scrubbed } from './apiReach.ts';
+import { aboutGuns, aboutMedicine, gunNumbers, keyMayUse, linkedAnswer, scrubbed } from './apiReach.ts';
 import type { MailTools } from './mailRoutes.ts';
 import { notUnderstood, read, readBody, MAX_PAPER_BODY_BYTES, Refusal, type Context, type Reply, type Route } from './http.ts';
 import type { Reach } from './connectionRoutes.ts';
@@ -444,7 +444,7 @@ export function createApp(options: Options) {
       // An API key only reaches the addresses listed for it, never a gun or ammunition, and never sees an amount or a gift (apiReach.ts).
       if (!keyMayUse(method, route[1], path)) throw new Refusal(403, "API keys can't reach that part of Life Is.");
       // The same answer as for a thing that isn't there, so a key can't learn which numbers are guns.
-      if (await aboutGuns(db, method, path, url.searchParams, body)) throw new Refusal(404, 'Not found');
+      if (await aboutGuns(db, method, path, url.searchParams, body) || await aboutMedicine(db, path)) throw new Refusal(404, 'Not found');
     }
     const reply = await route[2]({
       path, userAgent: String(req.headers['user-agent'] ?? '') || undefined, query: url.searchParams, id: Number(route[1].exec(path)![1] ?? 0), body,
@@ -453,7 +453,10 @@ export function createApp(options: Options) {
       kitchen: kitchen(db, user && user.kind !== 'adult' ? await householdAdult(db, user.id) : signedIn.id, theirClock), clock: theirClock, token, ip: visitorIp(req, proxies), https: isHttps(req), local: isLocal(req),
       origin: req.headers.host ? `${isHttps(req) ? 'https' : 'http'}://${String(req.headers.host).slice(0, 200)}` : undefined,
     });
-    return byApiKey && reply.json !== undefined ? { ...reply, json: scrubbed(reply.json) } : reply;
+    if (!byApiKey || reply.json === undefined) return reply;
+    const guns = await gunNumbers(db);
+    if (linkedAnswer(reply.json, guns)) throw new Refusal(404, 'Not found');
+    return { ...reply, json: scrubbed(reply.json, guns) };
   }
 
   /** What a helper was shared, in words, and who shared it: each choice whose parts are all shared. */

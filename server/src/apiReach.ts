@@ -164,42 +164,94 @@ export const reachKey = (method: string, pattern: RegExp) => `${method} ${routeK
 /** True for an address a key may use (layer 1). */
 export const keyMayUse = (method: string, pattern: RegExp, path: string) => Boolean(areaOf(path)) && OPEN.has(reachKey(method, pattern));
 
-/** The thing an address is about, by its number: a thing itself, or one of its pieces, uses or papers. */
-const THING_OF: [RegExp, string][] = [
+/**
+ * The things an address is about, by its number: a thing itself; a piece, use or paper of one; a chore (its thing,
+ * tools and supplies) or a time it was done; a project line; a routine, a time of one, or a step.
+ */
+const THINGS_OF: [RegExp, string][] = [
   [/^\/api\/things\/items\/(\d{1,15})(\/|$)/, 'SELECT ? AS item'],
   [/^\/api\/things\/pieces\/(\d{1,15})(\/|$)/, 'SELECT item_id AS item FROM item_pieces WHERE id = ?'],
   [/^\/api\/things\/uses\/(\d{1,15})$/, 'SELECT item_id AS item FROM item_history WHERE id = ?'],
   [/^\/api\/things\/documents\/(\d{1,15})$/, 'SELECT item_id AS item FROM item_documents WHERE id = ?'],
+  [/^\/api\/things\/upkeep\/(\d{1,15})(\/|$)/, `SELECT item_id AS item FROM upkeep_jobs WHERE id = ?
+     UNION ALL SELECT item_id FROM upkeep_tools WHERE job_id = ? UNION ALL SELECT item_id FROM upkeep_supplies WHERE job_id = ?`],
+  [/^\/api\/things\/upkeep\/done\/(\d{1,15})$/, `SELECT j.item_id AS item FROM upkeep_done d JOIN upkeep_jobs j ON j.id = d.job_id WHERE d.id = ?
+     UNION ALL SELECT t.item_id FROM upkeep_done d JOIN upkeep_tools t ON t.job_id = d.job_id WHERE d.id = ?
+     UNION ALL SELECT s.item_id FROM upkeep_done d JOIN upkeep_supplies s ON s.job_id = d.job_id WHERE d.id = ?`],
+  [/^\/api\/projects\/lines\/(\d{1,15})(\/|$)/, 'SELECT item_id AS item FROM project_items WHERE id = ?'],
+  [/^\/api\/routines\/(\d{1,15})(\/|$)/, 'SELECT s.item_id AS item FROM routine_steps s JOIN routine_times t ON t.id = s.time_id WHERE t.routine_id = ?'],
+  [/^\/api\/routine-day\/times\/(\d{1,15})(\/|$)/, 'SELECT item_id AS item FROM routine_steps WHERE time_id = ?'],
+  [/^\/api\/routine-day\/steps\/(\d{1,15})(\/|$)/, 'SELECT item_id AS item FROM routine_steps WHERE id = ?'],
 ];
 
+/** The numbers of every gun and every box of ammunition. */
+export async function gunNumbers(db: Db): Promise<Set<number>> {
+  return new Set((await db.all<{ id: number }>('SELECT i.id FROM items i JOIN kinds k ON k.id = i.kind_id WHERE k.guard IS NOT NULL')).map((r) => r.id));
+}
+
+/** Every thing named in what was sent: any item_id, at any depth, and the numbers in a tools list. */
+function namedIn(body: unknown, into: number[] = [], key = ''): number[] {
+  if (Array.isArray(body)) for (const v of body) { if (key === 'tools' && typeof v === 'number') into.push(v); else namedIn(v, into); }
+  else if (body && typeof body === 'object') for (const [k, v] of Object.entries(body)) { if (k === 'item_id' && typeof v === 'number') into.push(v); else namedIn(v, into, k); }
+  return into;
+}
+
 /**
- * Layer 2: true when an address is about a gun or ammunition, or makes or changes a thing into one. Webhooks use it
- * too, so a gun is never announced. Asked before the change, so a deleted gun is still known.
+ * Layer 2: true when an address is about a gun or ammunition (or a chore, project line or routine linked to one), or
+ * names one in what it sends, or makes or changes a thing into one. Webhooks use it too, so none of it is announced.
+ * Asked before the change, so a deleted gun is still known.
  */
 export async function aboutGuns(db: Db, method: string, path: string, query: URLSearchParams, body: Body): Promise<boolean> {
   if (query.get('guarded') === '1') return true;
-  for (const [pattern, sql] of THING_OF) {
-    const m = pattern.exec(path);
-    if (!m) continue;
-    const item = (await db.get<{ item: number | null }>(sql, [Number(m[1])]))?.item;
-    if (item == null) break;
-    if ((await db.get<{ guard: string | null }>('SELECT k.guard FROM items i LEFT JOIN kinds k ON k.id = i.kind_id WHERE i.id = ?', [item]))?.guard) return true;
-  }
   if ((method === 'POST' && path === '/api/things/items') || (method === 'PUT' && /^\/api\/things\/items\/\d{1,15}$/.test(path))) {
     const kind = (body as Record<string, unknown>).kind_id;
     if (typeof kind === 'number' && (await db.get<{ guard: string | null }>('SELECT guard FROM kinds WHERE id = ?', [kind]))?.guard) return true;
   }
+  const guns = await gunNumbers(db);
+  if (guns.size === 0) return false;
+  for (const [pattern, sql] of THINGS_OF) {
+    const m = pattern.exec(path);
+    if (!m) continue;
+    const items = await db.all<{ item: number | null }>(sql, Array(sql.split('?').length - 1).fill(Number(m[1])));
+    if (items.some((r) => r.item !== null && guns.has(r.item))) return true;
+  }
+  if (namedIn(body).some((id) => guns.has(id))) return true;
   return false;
 }
 
-/** Layer 3: what goes back, with every amount, every gift, and anything marked as a gun or ammunition taken out. */
-export function scrubbed(value: unknown): unknown {
-  if (Array.isArray(value)) return value.filter((v) => !(v && typeof v === 'object' && !Array.isArray(v) && (v as Record<string, unknown>).guard)).map(scrubbed);
+/** A routine step that is a medicine: health, which no key reaches. */
+export async function aboutMedicine(db: Db, path: string): Promise<boolean> {
+  const m = /^\/api\/routine-day\/steps\/(\d{1,15})(\/|$)/.exec(path);
+  return Boolean(m && (await db.get<{ medicine_id: number | null }>('SELECT medicine_id FROM routine_steps WHERE id = ?', [Number(m[1])]))?.medicine_id);
+}
+
+/** Money, gifts and serial numbers, by the name they go back under. Money is kept in cents, so "cents" catches every amount. */
+const PRIVATE_KEY = /cents|price|gift|budget|serial|cost|spent|saved|worth|paid|balance/i;
+
+/** Anything about a gun or ammunition (or linked to one through its thing, tools or supplies), or a medicine. */
+function linked(v: unknown, guns: Set<number>): boolean {
+  if (!v || typeof v !== 'object' || Array.isArray(v)) return false;
+  const o = v as Record<string, unknown>;
+  if (o.guard || (o.medicine_id !== undefined && o.medicine_id !== null)) return true;
+  if (typeof o.item_id === 'number' && guns.has(o.item_id)) return true;
+  // A chore names its thing as item: { id, name }. Read wider than needed, this only ever hides more.
+  if (o.item && typeof o.item === 'object' && guns.has((o.item as { id: number }).id)) return true;
+  if (Array.isArray(o.tools) && o.tools.some((t) => (typeof t === 'number' && guns.has(t)) || (t && typeof t === 'object' && guns.has((t as { id: number }).id)))) return true;
+  if (Array.isArray(o.supplies) && o.supplies.some((s) => linked(s, guns))) return true;
+  return false;
+}
+
+/** Layer 3: true when the whole answer is about a gun, ammunition or a medicine; it then goes back as "Not found". */
+export const linkedAnswer = (value: unknown, guns: Set<number>) => linked(value, guns);
+
+/** Layer 3: what goes back, with every amount, every gift, and anything about a gun, ammunition or a medicine taken out. */
+export function scrubbed(value: unknown, guns: Set<number> = new Set()): unknown {
+  if (Array.isArray(value)) return value.filter((v) => !linked(v, guns)).map((v) => scrubbed(v, guns));
   if (!value || typeof value !== 'object' || value instanceof Uint8Array || Buffer.isBuffer(value)) return value;
   const out: Record<string, unknown> = {};
   for (const [k, v] of Object.entries(value as Record<string, unknown>)) {
-    if (/cents|price|gift|budget|serial/i.test(k)) continue;
-    out[k] = scrubbed(v);
+    if (PRIVATE_KEY.test(k) || linked(v, guns)) continue;
+    out[k] = scrubbed(v, guns);
   }
   return out;
 }

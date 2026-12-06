@@ -193,7 +193,24 @@ it('guns and ammunition are never reached by a key, even one that may change thi
   const gunKind = kinds.find((k) => k.name === 'Firearms')!.id;
   const gun = (await admin.post('/api/things/items', { kind_id: gunKind, name: 'Deer rifle', records: { serial: 'ZX-90417-Q' } })).json;
   const ladder = (await admin.post('/api/things/items', { name: 'Ladder', kind_id: kinds.find((k) => k.name === 'Hunting gear')!.id })).json;
-  const s = script((await makeKey(admin, { things: 'change' })).key);
+  const rifleChore = (await admin.post('/api/things/upkeep', { name: 'Clean the rifle', item_id: gun.id })).json;
+  const toolChore = (await admin.post('/api/things/upkeep', { name: 'Range day', tools: [gun.id] })).json;
+  const plainChore = (await admin.post('/api/things/upkeep', { name: 'Sweep the porch' })).json;
+  expect([rifleChore.id, toolChore.id, plainChore.id].every((id) => typeof id === 'number')).toBe(true);
+  const s = script((await makeKey(admin, { things: 'change', chores: 'change' })).key);
+
+  // A chore linked to a gun, by its thing or its tools, is never opened or changed by a key; other chores are.
+  const chores = await s.get('/api/things/upkeep');
+  expect(chores.status).toBe(200);
+  expect(chores.text).toContain('Sweep the porch');
+  // A chore's own name is the person's words; the gun itself (its name, serial, amount, place) never comes back.
+  expect(chores.text).not.toMatch(/Deer rifle|ZX-90417/);
+  expect((await s.get(`/api/things/upkeep/${rifleChore.id}`)).status).toBe(404);
+  expect((await s.get(`/api/things/upkeep/${toolChore.id}`)).status).toBe(404);
+  expect((await s.post(`/api/things/upkeep/${toolChore.id}/done`, {})).status).toBe(404);
+  expect((await s.post('/api/things/upkeep', { name: 'New', tools: [gun.id] })).status).toBe(404);
+  expect((await s.put(`/api/things/upkeep/${plainChore.id}`, { name: 'Sweep the porch', item_id: gun.id })).status).toBe(404);
+  expect((await s.get(`/api/things/upkeep/${plainChore.id}`)).status).toBe(200);
 
   const listed = await s.get('/api/things/items');
   expect(listed.status).toBe(200);
@@ -233,4 +250,6 @@ it('a key never sees an amount or a gift in what comes back', async () => {
   }
   expect(scrubbed({ year: { gifts: [{ idea: 'Scarf' }], gift_note: 'x', people: [{ name: 'Sam', spent_cents: 2000 }] }, items: [{ name: 'Rifle', guard: 'firearm' }, { name: 'Ladder', guard: null }] }))
     .toEqual({ year: { people: [{ name: 'Sam' }] }, items: [{ name: 'Ladder', guard: null }] });
+  // A routine step that is a medicine is health: taken out.
+  expect(scrubbed({ steps: [{ words: 'Stretch', medicine_id: null }, { words: 'Pill', medicine_id: 4 }] })).toEqual({ steps: [{ words: 'Stretch', medicine_id: null }] });
 });
