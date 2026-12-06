@@ -47,6 +47,7 @@ import { renterRoutes } from './renterRoutes.ts';
 import { exportRoutes } from './exportRoutes.ts';
 import { tagRoutes } from './tagRoutes.ts';
 import { cookingModeRoutes } from './cookingModeRoutes.ts';
+import { trashRoutes, withTrash } from './trashRoutes.ts';
 
 export type Outside = {
   /** How the weather and the barcode lookups are asked. Left out: they can't be turned on. */
@@ -182,7 +183,8 @@ export function everydayRoutes(db: Db, options: Outside = {}): Route[] {
     };
   };
 
-  return [
+  // Every delete of something kept goes through the trash first (trashRoutes.ts).
+  return withTrash(db, [
     // What Life Is calls the person (their sign-in name stays as it is).
     ['GET', /^\/api\/account\/name$/, async (c) => ({ json: await displayName(db, c.user.id).get() })],
     ['PUT', /^\/api\/account\/name$/, async (c) => ({ json: await displayName(db, c.user.id).set(c.body.display_name) })],
@@ -582,5 +584,6 @@ export function everydayRoutes(db: Db, options: Outside = {}): Route[] {
     ...jottingRoutes(db),
     ...renterRoutes(db),
     ...recordRoutes(db),
-  ];
+    ...trashRoutes(db),
+  ]);
 }
