@@ -24,10 +24,24 @@ type Kept = { t: string; r: number; row: Record<string, unknown> };
 type Unset = { t: string; r: number; col: string; to: { t: string; r: number } };
 
 /** How a table is linked: its own foreign keys, and the ones in other tables that point at it. */
-type Link = { child: string; from: string; parent: string; to: string; onDelete: string };
+type Link = { child: string; from: string; parent: string; to: string; onDelete: string; when?: { col: string; value: string } };
 type Shape = { pk: string | null; cols: string[]; out: Link[]; in: Link[] };
 
 const NEVER = new Set(['trash', 'sqlite_sequence']);
+
+/**
+ * Links with no FOREIGN KEY, that the code deletes by hand along with what they point at: a tag on a recipe
+ * (tag_links names its kind and id), and the spending and savings a paid project cost made.
+ */
+const TAGGED: Record<string, string> = {
+  thing: 'items', recipe: 'recipes', project: 'projects', plan: 'plans', spending: 'money_entries',
+  title: 'media', pet: 'pets', job: 'upkeep_jobs', event: 'events', routine: 'routines',
+};
+const LOOSE: Omit<Link, 'to' | 'onDelete'>[] = [
+  ...Object.entries(TAGGED).map(([kind, table]) => ({ child: 'tag_links', from: 'target_id', parent: table, when: { col: 'kind', value: kind } })),
+  { child: 'money_entries', from: 'project_cost_id', parent: 'project_costs' },
+  { child: 'money_goal_saved', from: 'cost_id', parent: 'project_costs' },
+];
 const shapes = new WeakMap<object, Promise<Map<string, Shape>>>();
 
 /** Every table's columns and links, read once per database. */
@@ -54,6 +68,16 @@ function shapeOf(db: Db): Promise<Map<string, Shape>> {
       }
       // A link written without a column points at the parent's key.
       for (const s of map.values()) for (const l of s.out) if (!l.to) l.to = map.get(l.parent)!.pk ?? 'rowid';
+      // Links the code keeps by hand, with no FOREIGN KEY: they are followed the same way.
+      for (const loose of LOOSE) {
+        const child = map.get(loose.child);
+        const parent = map.get(loose.parent);
+        if (!child || !parent || !child.cols.includes(loose.from)) continue;
+        if (child.out.some((l) => l.from === loose.from && l.parent === loose.parent && !l.when)) continue;
+        const link: Link = { ...loose, to: parent.pk ?? 'rowid', onDelete: 'CASCADE' };
+        child.out.push(link);
+        parent.in.push(link);
+      }
       return map;
     })();
     shapes.set(db, known);
@@ -90,7 +114,7 @@ export type Copy = { rows: Kept[]; unset: Unset[] };
  * Copies the rows of `table` with these ids, and every row that belongs to them, before they are deleted.
  * Rows already gone are skipped. Call it, delete, then `file` the copy if the delete went through.
  */
-export async function copyBefore(db: Db, table: string, ids: number[]): Promise<Copy> {
+export async function copyBefore(db: Db, table: string, ids: number[], first: { table: string; ids: number[] }[] = []): Promise<Copy> {
   const shapes = await shapeOf(db);
   const rows: Kept[] = [];
   const unset: Unset[] = [];
@@ -115,11 +139,15 @@ export async function copyBefore(db: Db, table: string, ids: number[]): Promise<
           }
         } else if (link.onDelete !== 'SET DEFAULT') {
           // CASCADE goes with it; NO ACTION and RESTRICT rows are deleted by the code before it, so they go too.
-          await walk(link.child, `"${link.from}" = ?`, [value]);
+          if (link.when) await walk(link.child, `"${link.from}" = ? AND "${link.when.col}" = ?`, [value, link.when.value]);
+          else await walk(link.child, `"${link.from}" = ?`, [value]);
         }
       }
     }
   };
+  // Rows the same delete removes that the deleted row hangs on (the household member a care record is for) are copied
+  // first, so they come back first.
+  for (const f of first) for (const id of f.ids) await walk(f.table, 'rowid = ?', [id]);
   for (const id of ids) await walk(table, 'rowid = ?', [id]);
   return { rows, unset };
 }
@@ -169,6 +197,8 @@ export async function bringBack(db: Db, person: number, id: number): Promise<{ t
   const rows = JSON.parse(entry.rows) as Kept[];
   const unset = JSON.parse(entry.unset) as Unset[];
   return atomic(db, async (tx) => {
+    // Rows can come back in any order (a plant's chore may come back before its thing): links are checked at the end.
+    await tx.run('PRAGMA defer_foreign_keys = ON');
     const moved = new Map<string, number>();
     const now = (t: string, r: number) => moved.get(`${t}:${r}`) ?? r;
     for (const kept of rows) {
@@ -180,6 +210,7 @@ export async function bringBack(db: Db, person: number, id: number): Promise<{ t
       for (const link of shape.out) {
         const v = values[link.from];
         if (typeof v !== 'number') continue;
+        if (link.when && values[link.when.col] !== link.when.value) continue;
         const parentShape = shapes.get(link.parent)!;
         if (link.to === (parentShape.pk ?? 'rowid')) values[link.from] = now(link.parent, v);
       }
@@ -211,6 +242,11 @@ export async function bringBack(db: Db, person: number, id: number): Promise<{ t
     for (const u of unset) {
       await tx.run(`UPDATE "${u.t}" SET "${u.col}" = ? WHERE rowid = ? AND "${u.col}" IS NULL`, [linkValue(rows, u, now, shapes), u.r]);
     }
+    for (const t of new Set([...rows.map((k) => k.t), ...unset.map((u) => u.t)])) {
+      if ((await tx.all(`PRAGMA foreign_key_check("${t}")`)).length > 0) {
+        throw new CannotBringBack(`"${entry.label}" can't come back yet: something it belongs to was deleted too. Bring that back first.`);
+      }
+    }
     await tx.run('DELETE FROM trash WHERE id = ?', [id]);
     return { table: rows[0]!.t, id: now(rows[0]!.t, rows[0]!.r) };
   });
@@ -239,13 +275,13 @@ function sameValue(a: Value, b: Value): boolean {
  * Wraps a delete: copies first, runs it, and files the copy only if the delete went through.
  * `ids` and `label` are read before the delete, while the row is still there.
  */
-export async function deleting<T>(db: Db, how: { person: number; area: TrashArea; table: string; ids: number[]; label: string; now: Date }, work: () => Promise<T>): Promise<T> {
-  const copy = await copyBefore(db, how.table, how.ids);
+export async function deleting<T>(db: Db, how: { person: number; area: TrashArea; table: string; ids: number[]; label: string; now: Date; first?: { table: string; ids: number[] }[] }, work: () => Promise<T>): Promise<T> {
+  const copy = await copyBefore(db, how.table, how.ids, how.first);
   const result = await work();
   // What the delete really removed: rows still there were not deleted, so they are not kept.
   const gone: Kept[] = [];
   for (const k of copy.rows) if (!(await db.get(`SELECT 1 AS x FROM "${k.t}" WHERE rowid = ?`, [k.r]))) gone.push(k);
   const left = new Set(gone.map((k) => `${k.t}:${k.r}`));
-  if (gone.length > 0 && gone[0]!.t === how.table) await file(db, how.person, how.area, how.label, { rows: gone, unset: copy.unset.filter((u) => left.has(`${u.to.t}:${u.to.r}`)) }, how.now);
+  if (gone.some((k) => k.t === how.table && how.ids.includes(k.r))) await file(db, how.person, how.area, how.label, { rows: gone, unset: copy.unset.filter((u) => left.has(`${u.to.t}:${u.to.r}`)) }, how.now);
   return result;
 }
