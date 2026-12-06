@@ -367,3 +367,16 @@ it('on a shared list others can reorder and take off any title, but not rename, 
   await expect(listsOf(bob).remove(shared.id)).rejects.toEqual(problem(403));
   expect((await listsOf(ana).get(shared.id)).shared).toBe(true);
 });
+
+it('puts a thing to buy on your own Wanted list with its price, once, keeping a note it already has', async () => {
+  const first = await listsOf(ana).wish({ title: 'Paper towels, 12 rolls', note: '$21.99, at Costco' });
+  expect(first).toMatchObject({ title: 'Paper towels, 12 rolls', already: false });
+  const again = await listsOf(ana).wish({ title: 'paper towels, 12 rolls', note: '$19.99' });
+  expect(again).toEqual({ media_id: first.media_id, title: 'Paper towels, 12 rolls', already: true });
+  expect(await db.get('SELECT type, wanted, listed_only, note FROM media WHERE id = ?', [first.media_id])).toEqual({ type: 'other', wanted: 1, listed_only: 1, note: '$21.99, at Costco' });
+  const wanted = (await listsOf(ana).all()).find((l) => l.builtin === 'wanted')!;
+  expect((await listsOf(ana).get(wanted.id)).entries.map((e) => [e.title, e.type])).toEqual([['Paper towels, 12 rolls', 'other']]);
+  // Only on the person's own list; nothing typed, nothing added.
+  expect((await listsOf(bob).all()).find((l) => l.builtin === 'wanted')!.count).toBe(0);
+  await expect(listsOf(ana).wish({ title: '  ' })).rejects.toThrow('Give it a title');
+});

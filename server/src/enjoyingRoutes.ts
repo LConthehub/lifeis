@@ -123,6 +123,8 @@ export function enjoyingRoutes(db: Db, follow?: FollowTools): Route[] {
       json: await lists(c).update(c.id, { ...(sent(c.body, 'name') ? { name: read.maybeText(c.body, 'name') } : {}), ...(sent(c.body, 'shared') ? { shared: read.yesNo(c.body, 'shared', false) } : {}) }),
     })],
     ['DELETE', at('media/lists/:id'), async (c) => (await lists(c).remove(c.id), { status: 204 })],
+    // A thing to buy onto your own Wanted list, with a note (the price on its sign): the chat's Yes on a suggestion.
+    ['POST', at('media/wanted'), async (c) => ({ status: 201, json: await lists(c).wish({ title: read.maybeText(c.body, 'title'), note: read.maybeText(c.body, 'note') }) })],
     ['POST', at('media/lists/:id/titles'), async (c) => ({
       status: 201,
       json: await lists(c).add(c.id, {

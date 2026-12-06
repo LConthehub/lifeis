@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import axios from 'axios';
 import { buttonClass, errorMessage, quietButtonClass, toDateInput, useDialogFocus } from './ui';
+import AiBadge from './AiBadge';
 
 const FIVE_MINUTES = 300;
 const keyOf = (kind, id) => `lifeis.firstStep.${kind}.${id}`;
@@ -130,7 +131,7 @@ function Quiet({ kind, id, onClose, onChanged }) {
 
                 {helper && !shown && (
                   <div className="space-y-2">
-                    <button type="button" disabled={asking} onClick={breakDown} className="inline-flex min-h-[44px] items-center text-sm text-life-600 underline disabled:opacity-50 dark:text-life-200">{asking ? 'Asking…' : 'Break it down for me'}</button>
+                    <button type="button" disabled={asking} onClick={breakDown} className="inline-flex min-h-[44px] items-center gap-1.5 text-sm text-life-600 underline disabled:opacity-50 dark:text-life-200">{asking ? 'Asking…' : 'Break it down for me'} <AiBadge /></button>
                     {!offer && <p className="text-xs text-gray-500 dark:text-life-300">Sends the words of this step{view.name && view.name !== view.step ? ' and the name above it' : ''} to your assistant, and nothing else.</p>}
                   </div>
                 )}

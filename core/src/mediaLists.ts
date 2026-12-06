@@ -241,6 +241,29 @@ export function mediaLists(db: Db, owner: number, clock: Clock = () => new Date(
       });
     },
 
+    /**
+     * Put a thing to buy on your own Wanted list, as "other", with a note such as the price on its sign. Something
+     * already there stays once; a note it already has is kept. Used when you tap Yes on a suggestion in the chat.
+     */
+    async wish(input: { title?: string | null; note?: string | null }): Promise<{ media_id: number; title: string; already: boolean }> {
+      return atomic(db, async (tx) => {
+        await ensureBuiltIn(tx);
+        const typed = checkedTitle({ type: 'other', title: input.title });
+        const note = clean(input.note, 1000);
+        const same = await findTitle(tx, owner, 'other', typed.title);
+        if (same && await tx.get('SELECT id FROM media_copies WHERE media_id = ?', [same.id])) throw new Problem(400, 'You already have one of those');
+        if (same) {
+          await tx.run('UPDATE media SET wanted = 1, listed_only = 1, note = COALESCE(note, ?), updated_at = ? WHERE id = ?', [note, now(), same.id]);
+          const kept = (await tx.get<{ title: string }>('SELECT title FROM media WHERE id = ?', [same.id]))!;
+          return { media_id: same.id, title: kept.title, already: same.wanted === 1 };
+        }
+        const mediaId = (await tx.run(
+          `INSERT INTO media (owner_id, type, title, wanted, listed_only, note, created_at, updated_at) VALUES (?, 'other', ?, 1, 1, ?, ?, ?)`,
+          [owner, typed.title, note, now(), now()])).lastId;
+        return { media_id: mediaId, title: typed.title, already: false };
+      });
+    },
+
     /** Take a title off a list: anyone who sees a shared list can. The title itself is not deleted if it is owned. */
     async take(id: number, mediaId: number): Promise<ListView> {
       return atomic(db, async (tx) => {
