@@ -70,7 +70,14 @@ await page.screenshot({ path: path.join(shots, 'site-home-375.png'), fullPage: t
 const ticker = page.locator('.ticker');
 const shift = () => page.locator('.ticker .track').evaluate((t) => new DOMMatrix(getComputedStyle(t).transform).m41);
 const moved = async () => { const a = await shift(); await page.waitForTimeout(700); return Math.abs((await shift()) - a) > 1; };
-check('the ticker moves', await moved());
+check('the ticker moves, and while it moves the page is no wider than the phone', await moved()
+  && !(await page.evaluate(() => document.documentElement.scrollWidth > window.innerWidth + 1)));
+const stop = page.locator('.ticker .stop');
+const stopBox = await stop.boundingBox();
+await stop.click(); await page.mouse.move(5, 700);
+const pausedNow = !(await moved()) && (await stop.innerText()) === 'Play';
+await stop.click(); await page.mouse.move(5, 700); await page.locator('body').click({ position: { x: 5, y: 700 } });
+check('the Pause button stops it until pressed again, and is 44px tall', pausedNow && (await moved()) && (await stop.innerText()) === 'Pause' && stopBox.height >= 43.5, JSON.stringify(stopBox));
 await ticker.hover();
 check('the ticker stops while a pointer is on it', !(await moved()));
 await page.mouse.move(5, 700);

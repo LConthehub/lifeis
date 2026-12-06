@@ -208,7 +208,11 @@ const shots = SHOTS.filter(([file]) => {
 const YOURS = cardsOf('yours', 2).map((c) => c.cells);
 const PRICES = cardsOf('price', 2);
 // The ticker under the header: made-up lines from a home's day (docs/home.md, "## ticker"). Never real data.
-const TICKER = cardsOf('ticker', 1).map((c) => c.cells[0]);
+const TICKER_LINES = cardsOf('ticker', 1).map((c) => c.cells[0]);
+// Each copy of the lines must be wider than the widest screen, or the loop shows a gap: a short list is repeated to at
+// least 16 lines. The speed stays the same however many lines there are (7.5 seconds a line).
+const TICKER = Array.from({ length: Math.ceil(16 / TICKER_LINES.length) }, () => TICKER_LINES).flat();
+const TICKER_SECONDS = TICKER.length * 7.5;
 
 // The Android testers part. A link that is still a placeholder (not an https address) is never published:
 // the first button points to this part of the page and says the link is coming, the second shows its "soon" words.
@@ -254,17 +258,22 @@ ${share(say('page', 'title'), say('page', 'description'), '')}
   .ticker { position: relative; background: #f2ce47; color: #3a742f; overflow: hidden; outline: none; }
   .ticker::before { content: ""; display: block; height: 13px; background: linear-gradient(180deg, #5f361b 0 3px, #60304f 3px 10px, #5f361b 10px 13px); }
   .ticker::after { content: ""; display: block; height: 10px; background: linear-gradient(180deg, #5f361b 0 3px, #e7602c 3px 10px); }
-  .ticker .track { display: flex; width: max-content; animation: ticker 75s linear infinite; }
+  .ticker .track { display: flex; width: max-content; animation: ticker ${TICKER_SECONDS}s linear infinite; }
   .ticker ul { display: flex; margin: 0; padding: 0; list-style: none; }
   .ticker li { white-space: nowrap; font-weight: 800; font-size: 1.2rem; line-height: 2.8rem; padding: 0 1.2rem; }
   .ticker li::after { content: "\\2022"; margin-left: 2.4rem; opacity: .6; }
-  .ticker:hover .track, .ticker:focus .track, .ticker:focus-within .track { animation-play-state: paused; }
+  .ticker:hover .track, .ticker:focus .track, .ticker.paused .track { animation-play-state: paused; }
+  /* A Pause button at the right end, so anyone can stop it for good, not only while pointing at it. */
+  .ticker .stop { position: absolute; right: 0; top: 13px; bottom: 10px; z-index: 1; min-height: 44px; padding: 0 1rem 0 2.2rem; border: 0;
+    font: inherit; font-weight: 800; font-size: .95rem; color: #3a742f; cursor: pointer;
+    background: linear-gradient(90deg, rgba(242,206,71,0), #f2ce47 1.6rem); text-decoration: underline; }
+  .ticker .stop:focus-visible { outline: 3px solid #3a742f; outline-offset: -3px; }
   .ticker:focus-visible { box-shadow: inset 0 0 0 3px #3a742f; }
   @keyframes ticker { to { transform: translateX(-50%); } }
   @media (prefers-reduced-motion: reduce) {
     .ticker { overflow-x: auto; }
     .ticker .track { animation: none; }
-    .ticker ul[aria-hidden] { display: none; }
+    .ticker ul[aria-hidden], .ticker .stop { display: none; }
   }
   * { box-sizing: border-box; }
   body { margin: 0; background: var(--paper); color: var(--ink); font: 600 17px/1.6 "Nunito Variable", system-ui, -apple-system, "Segoe UI", sans-serif; }
@@ -333,7 +342,13 @@ ${homePart('hero').keys['tester button']
     <ul>${TICKER.map((t) => `<li>${words(t)}</li>`).join('')}</ul>
     <ul aria-hidden="true">${TICKER.map((t) => `<li>${words(t)}</li>`).join('')}</ul>
   </div>
+  <button type="button" class="stop" hidden>Pause</button>
 </div>
+<script>
+  // The Pause button needs a script, so it shows only when scripts run. It stops the ticker until pressed again.
+  (() => { const t = document.querySelector('.ticker'); const b = t.querySelector('.stop'); b.hidden = false;
+    b.addEventListener('click', () => { const p = t.classList.toggle('paused'); b.textContent = p ? 'Play' : 'Pause'; }); })();
+</script>
 <div class="wrap">
 ${shots[0] ? `<img class="shot" src="img/${shots[0][0]}" alt="${safe(shots[0][1])}" width="1280" height="900">` : ''}
 ${TESTERS_FIRST ? `\n${androidSection}\n` : ''}

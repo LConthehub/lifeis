@@ -34,17 +34,22 @@ b, strong { font-weight: 850; }
   .ticker { position: relative; background: #f2ce47; color: #3a742f; overflow: hidden; outline: none; }
   .ticker::before { content: ""; display: block; height: 13px; background: linear-gradient(180deg, #5f361b 0 3px, #60304f 3px 10px, #5f361b 10px 13px); }
   .ticker::after { content: ""; display: block; height: 10px; background: linear-gradient(180deg, #5f361b 0 3px, #e7602c 3px 10px); }
-  .ticker .track { display: flex; width: max-content; animation: ticker 75s linear infinite; }
+  .ticker .track { display: flex; width: max-content; animation: ticker 150s linear infinite; }
   .ticker ul { display: flex; margin: 0; padding: 0; list-style: none; }
   .ticker li { white-space: nowrap; font-weight: 800; font-size: 1.2rem; line-height: 2.8rem; padding: 0 1.2rem; }
   .ticker li::after { content: "\2022"; margin-left: 2.4rem; opacity: .6; }
-  .ticker:hover .track, .ticker:focus .track, .ticker:focus-within .track { animation-play-state: paused; }
+  .ticker:hover .track, .ticker:focus .track, .ticker.paused .track { animation-play-state: paused; }
+  /* A Pause button at the right end, so anyone can stop it for good, not only while pointing at it. */
+  .ticker .stop { position: absolute; right: 0; top: 13px; bottom: 10px; z-index: 1; min-height: 44px; padding: 0 1rem 0 2.2rem; border: 0;
+    font: inherit; font-weight: 800; font-size: .95rem; color: #3a742f; cursor: pointer;
+    background: linear-gradient(90deg, rgba(242,206,71,0), #f2ce47 1.6rem); text-decoration: underline; }
+  .ticker .stop:focus-visible { outline: 3px solid #3a742f; outline-offset: -3px; }
   .ticker:focus-visible { box-shadow: inset 0 0 0 3px #3a742f; }
   @keyframes ticker { to { transform: translateX(-50%); } }
   @media (prefers-reduced-motion: reduce) {
     .ticker { overflow-x: auto; }
     .ticker .track { animation: none; }
-    .ticker ul[aria-hidden] { display: none; }
+    .ticker ul[aria-hidden], .ticker .stop { display: none; }
   }
   * { box-sizing: border-box; }
   body { margin: 0; background: var(--paper); color: var(--ink); font: 600 17px/1.6 "Nunito Variable", system-ui, -apple-system, "Segoe UI", sans-serif; }
@@ -109,10 +114,16 @@ b, strong { font-weight: 850; }
 </header>
 <div class="ticker" tabindex="0" role="region" aria-label="An example day at home">
   <div class="track">
-    <ul><li>Tonight: turkey and mash</li><li>Eggs running low</li><li>Move the chicken to the fridge by 6 pm</li><li>Trash goes out tomorrow</li><li>Dentist Thursday at 3:30 pm</li><li>Furnace filter is due</li><li>Leftover soup: eat by Friday</li><li>Milk is on the list</li><li>George's flea treatment on Saturday</li><li>Car registration due in 3 weeks</li></ul>
-    <ul aria-hidden="true"><li>Tonight: turkey and mash</li><li>Eggs running low</li><li>Move the chicken to the fridge by 6 pm</li><li>Trash goes out tomorrow</li><li>Dentist Thursday at 3:30 pm</li><li>Furnace filter is due</li><li>Leftover soup: eat by Friday</li><li>Milk is on the list</li><li>George's flea treatment on Saturday</li><li>Car registration due in 3 weeks</li></ul>
+    <ul><li>Tonight: turkey and mash</li><li>Eggs running low</li><li>Move the chicken to the fridge by 6 pm</li><li>Trash goes out tomorrow</li><li>Dentist Thursday at 3:30 pm</li><li>Furnace filter is due</li><li>Leftover soup: eat by Friday</li><li>Milk is on the list</li><li>George's flea treatment on Saturday</li><li>Car registration due in 3 weeks</li><li>Tonight: turkey and mash</li><li>Eggs running low</li><li>Move the chicken to the fridge by 6 pm</li><li>Trash goes out tomorrow</li><li>Dentist Thursday at 3:30 pm</li><li>Furnace filter is due</li><li>Leftover soup: eat by Friday</li><li>Milk is on the list</li><li>George's flea treatment on Saturday</li><li>Car registration due in 3 weeks</li></ul>
+    <ul aria-hidden="true"><li>Tonight: turkey and mash</li><li>Eggs running low</li><li>Move the chicken to the fridge by 6 pm</li><li>Trash goes out tomorrow</li><li>Dentist Thursday at 3:30 pm</li><li>Furnace filter is due</li><li>Leftover soup: eat by Friday</li><li>Milk is on the list</li><li>George's flea treatment on Saturday</li><li>Car registration due in 3 weeks</li><li>Tonight: turkey and mash</li><li>Eggs running low</li><li>Move the chicken to the fridge by 6 pm</li><li>Trash goes out tomorrow</li><li>Dentist Thursday at 3:30 pm</li><li>Furnace filter is due</li><li>Leftover soup: eat by Friday</li><li>Milk is on the list</li><li>George's flea treatment on Saturday</li><li>Car registration due in 3 weeks</li></ul>
   </div>
+  <button type="button" class="stop" hidden>Pause</button>
 </div>
+<script>
+  // The Pause button needs a script, so it shows only when scripts run. It stops the ticker until pressed again.
+  (() => { const t = document.querySelector('.ticker'); const b = t.querySelector('.stop'); b.hidden = false;
+    b.addEventListener('click', () => { const p = t.classList.toggle('paused'); b.textContent = p ? 'Play' : 'Pause'; }); })();
+</script>
 <div class="wrap">
 <img class="shot" src="img/demo-home.png" alt="The front page: today, tomorrow and what needs you" width="1280" height="900">
 

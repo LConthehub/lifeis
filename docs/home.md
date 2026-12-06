@@ -38,7 +38,7 @@ quiet button: See what it does
 
 ## ticker
 <!-- The lines that move across the gold band under the top of the page: a made-up day at home, never real data.
-     One "- " line each. Keep them short. -->
+     One "- " line each. Keep them short. A short list is repeated so the band is always full. -->
 - Tonight: turkey and mash
 - Eggs running low
 - Move the chicken to the fridge by 6 pm
