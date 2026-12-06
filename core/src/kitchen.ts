@@ -2100,8 +2100,9 @@ export function kitchen(db: Db, owner: number, clock: Clock = () => new Date()) 
         const opening = !unknown && body.quantity != null && body.quantity < at.quantity - 1e-9 ? pieceOff(at, body.quantity, false) : at;
         if (opening !== at) { at.quantity = rounded(at.quantity - opening.quantity, 4); parts.push(opening); }
         opening.opened_on = today();
+        // A day given is the day. A day given as none leaves what it had. No word at all: the built-in list suggests one.
         if (body.expires_on) opening.expires_on = body.expires_on;
-        else {
+        else if (body.expires_on === undefined) {
           const days = openedUseByDays(name);
           if (days !== null) opening.expires_on = earliest([opening.expires_on, addDays(today(), days)]);
         }

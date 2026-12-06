@@ -63,9 +63,9 @@ it('carries the old recipe tags over: one top-level tag for each word, each owne
   await db.run('DROP TABLE cooking_step_fixes');
   await db.run('DROP TABLE cooking_places');
   await db.run('ALTER TABLE pantry DROP COLUMN frozen_on');
-  await db.run('ALTER TABLE pantry DROP COLUMN thawing_qty');
-  await db.run('ALTER TABLE pantry DROP COLUMN thawing_place_id');
-  await db.run('ALTER TABLE pantry DROP COLUMN thawing_expires_on');
+  await db.run('DROP TABLE pantry_batches');
+  await db.run('ALTER TABLE pantry DROP COLUMN opened_on');
+  await db.run('ALTER TABLE pantry DROP COLUMN thawed_on');
   for (const table of ['rental_photos', 'rental_rooms', 'leases', 'landlord_notes']) await db.run(`DROP TABLE ${table}`);
   for (const column of ['landlord', 'asked_on', 'fixed_on']) await db.run(`ALTER TABLE upkeep_jobs DROP COLUMN ${column}`);
   for (const table of ['plant_photos', 'plant_harvests', 'plants', 'garden_frost']) await db.run(`DROP TABLE ${table}`);
