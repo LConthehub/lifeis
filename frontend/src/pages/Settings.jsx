@@ -20,6 +20,7 @@ import { BankReadingService } from '../components/BankReading';
 import { PeopleSignIn, SignInSecurity } from '../components/Security';
 import { HouseholdPeople } from '../components/HouseholdPeople';
 import { PersonalKeys } from '../components/Keys';
+import Trash from '../components/Trash';
 import YourFiles, { CopyNotice, noteCopyMade } from '../components/YourFiles';
 import BusyLink from '../components/BusyLink';
 import UnlockButtons, { AddWindows } from '../components/UnlockButtons';
@@ -96,6 +97,7 @@ const GROUPS = [
     id: 'data', label: 'Your data', icon: 'data',
     sections: [
       { id: 'unlock', title: 'Unlocking Life Is', words: 'trial pay price purchase buy free', when: onDevice, render: () => <Unlock /> },
+      { id: 'trash', title: 'Trash', words: 'trash deleted delete undo bring back restore recover removed bin bring back 30 days', render: () => <Trash /> },
       { id: 'last-copy', title: 'Your copy', words: 'last copy made backup download how long ago lost phone remind digest', render: () => <CopyNotice hasBackup={onDevice()} /> },
       { id: 'backup', title: 'Backups', words: 'backup restore export file passphrase drive icloud', when: onDevice, render: () => <DeviceBackup /> },
       { id: 'backup-copy', title: 'A second backup copy', words: 'second copy off the computer webdav nextcloud second drive backup nightly passphrase offsite', when: (user) => server() && user.is_admin, render: () => <Plain><SecondCopy /></Plain> },
@@ -161,7 +163,7 @@ function Look() {
 const Plain = ({ children }) => <div className={`${cardClass} space-y-6 [&>div]:py-0 [&_h3]:font-semibold [&_h3]:text-life-800 dark:[&_h3]:text-life-50`}>{children}</div>;
 
 // A kid or a helper reaches only their own sign-in and look; the rest is for adults (the server holds the line, see server/src/kinds.ts).
-const OWN_ONLY = ['your-name', 'look', 'idle', 'password', 'sign-out'];
+const OWN_ONLY = ['your-name', 'look', 'idle', 'password', 'sign-out', 'trash'];
 const visibleGroups = (user) => GROUPS
   .map((g) => ({ ...g, sections: g.sections.filter((s) => (!s.when || s.when(user)) && (!user?.kind || user.kind === 'adult' || OWN_ONLY.includes(s.id))) }))
   .filter((g) => g.sections.length);
