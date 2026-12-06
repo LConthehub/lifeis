@@ -245,6 +245,7 @@ it('the listing of what is owned leaves a not-owned title out, and Wanted only s
 
 it('upgrading from before lists: what was marked wanted is on its owner’s Wanted list, and nothing is deleted or rebuilt', async () => {
   // Put the database back to how version 49 left it (version 51's tables go first).
+  await db.run('DROP TABLE thing_links');
   await db.run('DROP TABLE cooking_step_fixes');
   await db.run('DROP TABLE cooking_places');
   for (const table of ['rental_photos', 'rental_rooms', 'leases', 'landlord_notes']) await db.run(`DROP TABLE ${table}`);
