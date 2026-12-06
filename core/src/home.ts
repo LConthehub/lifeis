@@ -229,7 +229,7 @@ export function home(db: Db, owner: number, clock: Clock = () => new Date(), fet
         if (shows('kitchen')) {
           summary.kitchen = {
             meals: await k.listPlan(day, 1),
-            to_buy: (await k.listGrocery()).filter((item) => !item.done).length,
+            to_buy: await k.toBuyCount(),
             short: await k.equipmentCheck(day, 7),
             use_up: null,
             eat_soon: await k.eatSoon(1),

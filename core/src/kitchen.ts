@@ -38,6 +38,7 @@ import * as units from './units.ts';
 import { isFreezerPath, isFridgePath, thawUseByDays } from './thaw.ts';
 import { openedUseByDays } from './opened.ts';
 import { leftoversPart } from './leftovers.ts';
+import { coldFoods, coldOfAisle } from './coldLast.ts';
 
 export const MEALS: readonly string[] = ['breakfast', 'lunch', 'dinner', 'snack'];
 export const LOCATIONS: readonly string[] = ['fridge', 'freezer', 'pantry', 'spices', 'other'];
@@ -204,7 +205,7 @@ export type Food = {
 };
 /** Two of the person's ingredients that look like one food. `into` is the plainer name: the one that would be kept. */
 export type LookAlike = { kind: 'same' | 'maybe'; from: { id: number; name: string; recipes: number; in_pantry: boolean }; into: { id: number; name: string; recipes: number; in_pantry: boolean } };
-type GroceryRow = Omit<GroceryItem, 'done' | 'from_plan' | 'amount'> & { done: number; from_plan: number; put_away?: number };
+type GroceryRow = Omit<GroceryItem, 'done' | 'from_plan' | 'amount' | 'cold'> & { done: number; from_plan: number; put_away?: number };
 
 export function kitchen(db: Db, owner: number, clock: Clock = () => new Date()) {
   const now = () => stamp(clock());
@@ -1096,7 +1097,9 @@ export function kitchen(db: Db, owner: number, clock: Clock = () => new Date()) 
     const rows = await q.all<GroceryRow>(
       `SELECT g.*, i.aisle FROM grocery g LEFT JOIN ingredients i ON i.id = g.ingredient_id
        WHERE ${mine('g.owner_id')} ORDER BY g.done, COALESCE(i.aisle, '~') COLLATE NOCASE, g.label COLLATE NOCASE, g.id`);
-    return rows.map((row) => ({ ...row, done: Boolean(row.done), from_plan: Boolean(row.from_plan), amount: units.amount(row.quantity, row.unit) }));
+    const kept = await coldFoods(q, reach, [...new Set(rows.map((row) => row.ingredient_id).filter((id): id is number => id !== null))]);
+    const coldOf = (row: GroceryRow): GroceryItem['cold'] => (row.ingredient_id !== null && kept.has(row.ingredient_id) ? kept.get(row.ingredient_id)! : coldOfAisle(row.aisle));
+    return rows.map((row) => ({ ...row, done: Boolean(row.done), from_plan: Boolean(row.from_plan), amount: units.amount(row.quantity, row.unit), cold: coldOf(row) }));
   }
 
   /** One typed grocery line, read: "2 lb chicken thighs" is an amount, a unit and a name, as in a recipe. */
@@ -2569,6 +2572,17 @@ export function kitchen(db: Db, owner: number, clock: Clock = () => new Date()) 
 
     listGrocery(): Promise<GroceryItem[]> {
       return groceryRows(db);
+    },
+
+    /** How many things are still to buy (the front page only counts them). */
+    async toBuyCount(): Promise<number> {
+      return (await db.get<{ n: number }>(`SELECT COUNT(*) AS n FROM grocery WHERE ${mine()} AND done = 0`))!.n;
+    },
+
+    /** A typed line read the way the grocery list reads it, with its food made when it is new, so a line put away for later still has its aisle. */
+    async readForList(text: string): Promise<{ label: string; quantity: number | null; unit: string | null; note: string | null; ingredient_id: number | null }> {
+      const line = groceryLine({ label: text });
+      return { label: cut(line.name, 200), quantity: line.quantity, unit: line.unit, note: line.note, ingredient_id: await ingredientId(db, line.food) };
     },
 
     /** Something to buy, typed in. "2 lb chicken thighs" is read like a recipe line. */

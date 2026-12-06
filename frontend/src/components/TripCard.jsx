@@ -50,6 +50,7 @@ export default function TripCard({ again = 0 }) {
       <p className="mt-2 text-sm text-gray-700 dark:text-life-100" data-after-pantry>
         {card.put_away.length > 0 ? <>Went into the pantry: {card.put_away.join(', ')}.</> : 'Nothing went into the pantry.'}
       </p>
+      {card.next_trip?.length > 0 && <p className="mt-2 text-sm text-gray-700 dark:text-life-100" data-after-next>Now on the list from your next-trip list: {card.next_trip.join(', ')}.</p>}
       {card.not_found.length > 0 && (
         <div className="mt-2 text-sm text-gray-700 dark:text-life-100" data-after-missing>
           <p>Not found: {card.not_found.map((g) => g.label).join(', ')}. {card.kept ? 'Marked to look for next time.' : 'They are still on the list.'}</p>

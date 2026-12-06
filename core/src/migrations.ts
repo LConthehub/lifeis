@@ -2802,6 +2802,24 @@ export const MIGRATIONS: Migration[] = [
       `ALTER TABLE shopping_trips ADD COLUMN card_off INTEGER NOT NULL DEFAULT 0`,
     ],
   },
+  {
+    number: 115,
+    name: 'the next-trip list: things kept off the grocery list until this trip is done, each with the day its sale ends when that is known',
+    statements: [
+      `CREATE TABLE next_trip_items (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        owner_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+        ingredient_id INTEGER REFERENCES ingredients(id) ON DELETE SET NULL,
+        label TEXT NOT NULL,
+        quantity REAL,
+        unit TEXT,
+        note TEXT,
+        sale_until TEXT,
+        created_at TEXT NOT NULL
+      )`,
+      `CREATE INDEX idx_next_trip_owner ON next_trip_items(owner_id)`,
+    ],
+  },
 ];
 
 export const LATEST =MIGRATIONS[MIGRATIONS.length - 1]!.number;

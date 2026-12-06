@@ -124,6 +124,8 @@ for (const [label, aisle] of [['milk', 'Dairy'], ['apples', 'Produce'], ['frozen
   const list = await send('GET', '/api/kitchen/ingredients');
   await send('PUT', `/api/kitchen/ingredients/${list.find((i) => i.name === label).id}`, { aisle });
 }
+// Cold food goes last by default (shopping-lists.mjs walks that); here the aisles alone are checked.
+await send('PUT', '/api/kitchen/cold-last', { on: false });
 await page.goto(base + '/groceries'); await wait(1200);
 await page.getByLabel('Shopping at').fill('Aldi'); await page.getByLabel('Shopping at').blur(); await wait(900);
 const aisleHeads = async () => (await page.locator('main h2').allInnerTexts()).map((h) => h.toLowerCase().replace(/\s+where you are$/, '')).filter((h) => ['baking', 'dairy', 'frozen', 'produce'].includes(h));

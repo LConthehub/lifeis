@@ -267,6 +267,8 @@ export type GroceryItem = {
   created_at: string;
   aisle: string | null;
   amount: string;
+  /** Kept cold: in the fridge or the freezer (from the pantry's place, else the aisle's name), or null. coldLast.ts says how it is known. */
+  cold: 'fridge' | 'freezer' | null;
 };
 
 /** One file of an export: where it goes in the folder, and what's in it. */

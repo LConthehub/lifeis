@@ -73,6 +73,10 @@ Put recipes on days and meals. The front page shows today's, and the calendar sh
 
 Fill the list from the week's meals, less what the pantry already has, or add anything by hand. Scan a package to add it. The list can be shown by store, with each thing's usual size.
 
+**Cold food last.** On the list by aisle, fridge foods come after every other aisle, and freezer foods come very last, so they stay cold on the way home. Everything else, and the cold food inside its own group, follows the order you set for the store. A food is cold when the pantry keeps it in a fridge or freezer place, or else when its aisle is Frozen, Dairy, Meat, Seafood or the like. Uncheck **Cold food last** under the list to turn it off.
+
+**Next trip.** Tap **Next trip** on a line to keep it off today's list. It goes to the **Next trip** box under the list, and joins the list once this trip is done (when you finish the last store). You can also type things there, put one on the list right away, or take it off. Add the day a sale ends, or let Life Is use the end day from a savings book you typed in. A sale that ends before your next trip is likely says so. The next trip is counted from how far apart your last few trips were, a week if there are too few to tell.
+
 Every line also has its own scan button. Tap it on "Milk", scan the package, and that barcode is milk from then on. A grocery can have several barcodes, such as a store brand and an organic one. The line is checked off as soon as the scan matches, and the price box starts with last time's price. Change it, or leave it and that price is used and marked as a guess. If the barcode is already known as something else, such as oat milk, Life Is asks whether to get it in place of milk this time, or whether it is milk from now on.
 
 ## The pantry

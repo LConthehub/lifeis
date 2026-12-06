@@ -30,6 +30,7 @@ import { Problem } from './problem.ts';
 import { sharing, within } from './household.ts';
 import { readBook, sameThing, savingsSentence } from './receipt.ts';
 import { addDays, clean, dayNumber, dayOrNull, stamp, todayOf, type Clock } from './small.ts';
+import { likelyNextTrip, saleOf, type NextSale } from './nextTrip.ts';
 import * as units from './units.ts';
 
 export type LastPrice = { /** The full price: what was paid and what was saved on it. */ cents: number; /** What was saved on it, when something was; shown beside the full price. */ saved_cents: number; /** "2 lb", as it was bought. */ amount: string; store: string | null; day: string };
@@ -163,6 +164,8 @@ export type Shopping = {
   aisle_order: string[] | null;
   /** Whose order `aisle_order` is: today's store's, or the one you keep for every store; null when there is none. */
   aisle_order_from: 'store' | 'yours' | null;
+  /** The end day of a savings-book deal that is on now for each item on the next-trip list (nextTrip.ts) that has no sale day typed, by that item's id. */
+  next_deals: Record<number, NextSale>;
   lines: ShoppingLine[];
   /** The list split by store, each part with its estimate. */
   stops: Stop[];
@@ -461,6 +464,12 @@ export function shopping(db: Db, owner: number, clock: Clock = () => new Date())
        ORDER BY c.owner_id = ? DESC, c.sort_order, c.id LIMIT 1`, [owner, owner, owner]);
     const spentOn = category ? (await db.get<{ n: number | null }>('SELECT SUM(cents) AS n FROM money_entries WHERE category_id = ? AND day BETWEEN ? AND ?', [category.id, `${month}-01`, `${month}-31`]))?.n ?? 0 : 0;
     const wholeList = stops.reduce((sum, s) => sum + s.estimate_cents, 0);
+    const nextLikely = await likelyNextTrip(db, owner, day);
+    const nextDeals: Record<number, NextSale> = {};
+    for (const n of await db.all<{ id: number; label: string }>(`SELECT id, label FROM next_trip_items WHERE ${mine()} AND sale_until IS NULL ORDER BY id`)) {
+      const deal = dealFor({ id: 0, ingredient_id: null, label: n.label, quantity: null, unit: null, done: 0 }, null);
+      if (deal?.until) nextDeals[n.id] = saleOf(deal.until, 'deal', nextLikely, day);
+    }
     const here = await setting(STORE);
     const hereRow = here ? await storeNamed(db, here) : undefined;
     return {
@@ -470,6 +479,7 @@ export function shopping(db: Db, owner: number, clock: Clock = () => new Date())
       store_id: hereRow?.id ?? null,
       aisle_order: (hereRow ? await aisleOrder(hereRow.id) : null) ?? await ownAisleOrder(),
       aisle_order_from: (hereRow && await aisleOrder(hereRow.id)) ? 'store' : (await ownAisleOrder()) ? 'yours' : null,
+      next_deals: nextDeals,
       lines: lines.map((l) => ({
         id: l.id, price_cents: onLine.get(l.id)?.cents ?? null, saved_cents: onLine.get(l.id)?.saved_cents ?? 0, deal: l.done === 1 ? null : dealFor(l, storeOf(l)), size: onLine.has(l.id) ? units.amount(onLine.get(l.id)!.quantity, onLine.get(l.id)!.unit) : '',
         assumed: onLine.get(l.id)?.assumed === 1, last: lastFor(l),

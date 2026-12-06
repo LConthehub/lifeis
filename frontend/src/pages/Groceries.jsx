@@ -37,6 +37,7 @@ export default function Groceries() {
   const [typed, setTyped] = useState({});           // prices being typed, by line
   const [sizes, setSizes] = useState({});           // sizes being typed, by line
   const [putAway, setPutAway] = useState(true);
+  const [laterText, setLaterText] = useState('');
   // How the list is laid out: by aisle, or by the store each thing is got at. Remembered on this device.
   const [by, setBy] = useState(() => { try { return window.localStorage.getItem('grocery-by') === 'shop' ? 'shop' : 'aisle'; } catch { return 'aisle'; } });
   // By store: whether to show only where you are (with what can be got anywhere). Remembered on this device.
@@ -46,9 +47,11 @@ export default function Groceries() {
   const [modal, setModal] = useState(null);
   const [message, setMessage] = useState(state?.added != null
     ? `${state.added} item${state.added === 1 ? '' : 's'} from the week's meals.${state.check?.length ? ` You have some ${state.check.join(', ')}: check there's enough.` : ''}` : '');
+  const [next, setNext] = useState({ items: [], likely_day: '', cold_last: true, unavailable: true });   // the next-trip list, and whether cold food goes last
+  const loadNext = useCallback(() => axios.get('/api/kitchen/next-trip').then(({ data }) => setNext(data)).catch(() => {}), []);
   const loadShop = useCallback(() => axios.get('/api/shopping').then(({ data }) => setShop(data)).catch(() => {}), []);
   const loadHome = useCallback(() => axios.get('/api/kitchen/grocery/at-home').then(({ data }) => { setHome(data); return data; }).catch(() => []), []);
-  const load = useCallback(() => { axios.get('/api/kitchen/grocery').then(({ data }) => setItems(data)).catch(() => setItems([])); loadShop(); loadHome(); }, [loadShop, loadHome]);
+  const load = useCallback(() => { axios.get('/api/kitchen/grocery').then(({ data }) => setItems(data)).catch(() => setItems([])); loadShop(); loadHome(); loadNext(); }, [loadShop, loadHome, loadNext]);
   useEffect(() => { load(); }, [load]);
   if (!items || !shop) return null;
 
@@ -98,20 +101,39 @@ export default function Groceries() {
   const mark = async (g, change) => {
     try { setShop((await axios.put(`/api/shopping/marks/${g.id}`, change)).data); } catch (err) { setMessage(errorMessage(err, "Couldn't mark that")); }
   };
+  // A line for the trip after this one: it leaves today's list and joins it again once this trip is done.
+  const later = async (g) => {
+    try { setNext((await axios.post('/api/kitchen/next-trip', { grocery_id: g.id })).data); setMessage(`${g.label} is on the next-trip list. It joins this list once this trip is done.`); load(); } catch (err) { setMessage(errorMessage(err, "Couldn't move that")); }
+  };
+  const nextCall = async (call, then) => {
+    try { setNext((await call()).data); loadShop(); if (then) then(); } catch (err) { setMessage(errorMessage(err, "Couldn't change the next-trip list")); loadNext(); }
+  };
   const use = async (c) => setShop((await axios.post(`/api/shopping/coupons/${c.id}/use`, { using: !c.used_on })).data);
 
   const open = items.filter((g) => !g.done);
   const done = items.filter((g) => g.done);
   // The heading each thing sits under. By store, where you are now comes first and "any store" last.
-  const groupOf = (g) => (by === 'shop' ? lineOf(g).likely_store || 'Any store' : g.aisle || 'Everything else');
+  // Cold food last (on unless turned off): fridge foods after every aisle, freezer foods after those.
+  const coldOn = next.cold_last;
+  const COLD = { fridge: 'Fridge', freezer: 'Freezer' };
+  const groupOf = (g) => (by === 'shop' ? lineOf(g).likely_store || 'Any store' : coldOn && g.cold ? COLD[g.cold] : g.aisle || 'Everything else');
   const here = (shop.store || '').toLowerCase();
   // By aisle at a store with an order of its own: the aisles run in that order, any not in it after, as before.
   const walk = shop.aisle_order ? shop.aisle_order.map((a) => a.toLowerCase()) : [];
   const walked = (a) => { const i = walk.indexOf(a.toLowerCase()); return i < 0 ? 1e9 : i; };
-  const aisles = [...new Set(open.map(groupOf))].sort((a, b) => (by !== 'shop' ? walked(a) - walked(b)
+  const coldRank = (a) => (a === COLD.freezer ? 2 : a === COLD.fridge ? 1 : 0);
+  const aisles = [...new Set(open.map(groupOf))].sort((a, b) => (by !== 'shop' ? coldRank(a) - coldRank(b) || walked(a) - walked(b)
     : (b.toLowerCase() === here) - (a.toLowerCase() === here) || (a === 'Any store') - (b === 'Any store') || a.localeCompare(b)));
   const isHere = (group) => group.toLowerCase() === here;
   const canNarrow = by === 'shop' && aisles.some(isHere) && aisles.some((a) => !isHere(a) && a !== 'Any store');
+  // What sits in a group: in the cold groups, and by store, cold food after the rest, each kept in the store's aisle order.
+  const inGroup = (group) => {
+    const here = open.filter((g) => groupOf(g) === group);
+    if (!coldOn) return here;
+    const rank = (g) => (g.cold === 'freezer' ? 2 : g.cold === 'fridge' ? 1 : 0);
+    return by === 'shop' ? here.sort((a, b) => rank(a) - rank(b) || walked(a.aisle || 'Everything else') - walked(b.aisle || 'Everything else'))
+      : coldRank(group) > 0 ? here.sort((a, b) => walked(a.aisle || 'Everything else') - walked(b.aisle || 'Everything else')) : here;
+  };
   const shownGroups = canNarrow && justHere ? aisles.filter((a) => isHere(a) || a === 'Any store') : aisles;
   const elsewhere = open.filter((g) => !shownGroups.includes(groupOf(g))).length;
   const t = shop.totals;
@@ -235,7 +257,7 @@ export default function Groceries() {
           <div key={aisle} className="mb-3 last:mb-0">
             {(aisles.length > 1 || by === 'shop') && <h2 className="mb-1 text-xs font-semibold uppercase tracking-wide text-life-600 dark:text-life-300">{aisle}{by === 'shop' && aisle.toLowerCase() === here && <span className="ml-2 normal-case text-gray-500 dark:text-life-300">where you are</span>}{by === 'shop' && stopFor(aisle)?.estimate_cents > 0 && <span className="ml-2 normal-case text-gray-500 dark:text-life-300">about {money(stopFor(aisle).estimate_cents, sign)}</span>}</h2>}
             <ul className="divide-y divide-life-50 dark:divide-life-700">
-              {open.filter((g) => groupOf(g) === aisle).map((g) => {
+              {inGroup(aisle).map((g) => {
                 const l = lineOf(g);
                 return (
                   <li key={g.id} className="flex flex-wrap items-center gap-x-3 gap-y-1 py-2">
@@ -245,11 +267,13 @@ export default function Groceries() {
                         ? <button type="button" onClick={() => setModal({ usual: g })} aria-label={`${g.label}: where and what size`} className="py-3 text-left text-gray-800 hover:underline dark:text-life-50">{g.label}</button>
                         : <span className="text-gray-800 dark:text-life-50">{g.label}</span>}
                       {(g.amount || l.usual_size) && <span className="ml-2 text-gray-500 dark:text-life-300">{g.amount || l.usual_size}</span>}
+                      {by !== 'shop' && coldRank(aisle) > 0 && g.aisle && <span className="ml-2 rounded bg-life-50 px-1.5 text-[11px] text-life-700 dark:bg-life-700 dark:text-life-100">{g.aisle}</span>}
                       {by !== 'shop' && l.usual_store && <span className="ml-2 rounded bg-life-50 px-1.5 text-[11px] text-life-700 dark:bg-life-700 dark:text-life-100">{l.usual_store}</span>}
                       {l.coupons.length > 0 && <span className="ml-2 rounded bg-honey-100 px-1.5 text-[11px] text-honey-700"><Icon of="coupon" size={14} /> coupon</span>}
                       {l.taxable && <span className="ml-2 rounded bg-life-50 px-1.5 text-[11px] text-life-700 dark:bg-life-700 dark:text-life-100">taxable</span>}
                       {l.treat && <span className="ml-2 rounded bg-life-50 px-1.5 text-[11px] text-life-700 dark:bg-life-700 dark:text-life-100">treat</span>}
                       {g.note && <span className="block text-xs text-gray-400">{g.note}</span>}
+                      {!next.unavailable && <button type="button" onClick={() => later(g)} data-next-trip-add={g.label} className="ml-2 inline-flex min-h-[44px] items-center text-xs text-life-700 underline dark:text-life-200">Next trip</button>}
                       {atHome(g) && (
                         <span className="flex flex-wrap items-center gap-x-2 text-xs text-life-700 dark:text-life-200" data-at-home>
                           {atHome(g).note}
@@ -302,6 +326,49 @@ export default function Groceries() {
       <label className="flex min-h-[44px] items-center gap-2 text-sm text-gray-600 dark:text-life-200">
         <input type="checkbox" checked={putAway} onChange={(e) => setPutAway(e.target.checked)} className="accent-life-600" /> Checking something off adds it to the pantry
       </label>
+      {!next.unavailable && (
+        <div className="text-sm text-gray-600 dark:text-life-200" data-cold-last>
+          <label className="flex min-h-[44px] items-center gap-2">
+            <input type="checkbox" checked={next.cold_last} onChange={(e) => nextCall(() => axios.put('/api/kitchen/cold-last', { on: e.target.checked }))} className="accent-life-600" /> Cold food last
+          </label>
+          <p className="-mt-1 pl-6 text-xs text-gray-500 dark:text-life-300">Fridge and freezer foods go at the end, so they stay cold on the way home.</p>
+        </div>
+      )}
+
+      {!next.unavailable && (
+        <section className={cardClass} data-next-trip aria-label="The next-trip list">
+          <h2 className="font-semibold text-life-800 dark:text-life-50">Next trip{next.items.length > 0 ? ` (${next.items.length})` : ''}</h2>
+          <p className="text-xs text-gray-500 dark:text-life-300">Kept off today's list. They join the list once this trip is done.</p>
+          {next.items.length === 0 ? <p className="mt-2 text-sm text-gray-400 dark:text-life-400">Nothing yet. Tap "Next trip" on a line, or type something below.</p> : (
+            <ul className="mt-1 divide-y divide-life-50 dark:divide-life-700">
+              {next.items.map((it) => {
+                const sale = it.sale || shop.next_deals?.[it.id] || null;
+                return (
+                  <li key={it.id} className="py-2" data-next-item={it.label}>
+                    <div className="flex items-center gap-2">
+                      <span className="min-w-0 flex-1 text-sm text-gray-800 dark:text-life-50">{it.label}{it.amount && <span className="ml-2 text-gray-500 dark:text-life-300">{it.amount}</span>}</span>
+                      <button type="button" onClick={() => nextCall(() => axios.post(`/api/kitchen/next-trip/${it.id}/now`), load)} className={`${quietButtonClass} min-h-[44px] px-2 text-xs`} data-next-now>Put on the list now</button>
+                      <button type="button" onClick={() => nextCall(() => axios.delete(`/api/kitchen/next-trip/${it.id}`))} className="flex h-11 w-11 shrink-0 items-center justify-center text-xs text-gray-400 hover:text-red-600" aria-label={`Take ${it.label} off the next-trip list`}>✕</button>
+                    </div>
+                    {sale && (
+                      <p className={`text-xs ${sale.warn ? 'font-medium text-honey-700' : 'text-gray-500 dark:text-life-300'}`} data-next-sale={sale.warn ? 'warn' : 'ok'}>
+                        {sale.over ? `Sale ended ${shortDay(sale.until)}` : sale.warn ? `Sale ends ${shortDay(sale.until)}, before your next trip` : `On sale until ${shortDay(sale.until)}`}{sale.from === 'deal' ? ' (savings book)' : ''}
+                      </p>
+                    )}
+                    <label className="flex min-h-[44px] items-center gap-2 text-xs text-gray-500 dark:text-life-300">Sale ends
+                      <input type="date" value={it.sale?.until || ''} onChange={(e) => nextCall(() => axios.put(`/api/kitchen/next-trip/${it.id}`, { sale_until: e.target.value || null }))} aria-label={`Day the sale ends for ${it.label}`} className={`${inputClass} min-h-[44px] !w-40`} />
+                    </label>
+                  </li>
+                );
+              })}
+            </ul>
+          )}
+          <form onSubmit={(e) => { e.preventDefault(); if (!laterText.trim()) return; nextCall(() => axios.post('/api/kitchen/next-trip', { label: laterText }), () => setLaterText('')); }} className="mt-2 flex gap-2">
+            <input value={laterText} onChange={(e) => setLaterText(e.target.value)} placeholder="Add for next trip" aria-label="Add to the next-trip list" className={`${inputClass} min-h-[44px]`} />
+            <button type="submit" disabled={!laterText.trim()} className={`${buttonClass} min-h-[44px]`}>Keep</button>
+          </form>
+        </section>
+      )}
 
       {done.length > 0 && (
         <div className={cardClass}>

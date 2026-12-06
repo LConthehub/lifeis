@@ -333,6 +333,7 @@ const PLAIN_SETTINGS: Record<string, string> = {
   lookup_titles: 'Look films, music and games up from a barcode',
   shopping_currency: 'Money sign',
   shopping_store: 'Shop the grocery list is read by',
+  cold_last: 'Cold and frozen food last on the grocery list (0 is off; no line means on)',
   shopping_tax_bp: 'Sales tax rate for the grocery list, in hundredths of a percent (825 is 8.25%)',
   shopping_trip_budget: 'Budget for this shopping trip, in cents',
   shopping_trip_treat: 'Treat money for this shopping trip, in cents (part of the budget)',
@@ -479,6 +480,10 @@ async function gather(q: Queries, owner: number, today: string, out: Out): Promi
   out.csv('grocery-list.csv', ['What', 'Amount', 'Unit', 'Notes', 'From the week’s meals', 'Got it'],
     (await all('SELECT label, quantity, unit, note, from_plan, done FROM grocery WHERE HOUSE(owner_id) ORDER BY done, id'))
       .map((g) => [str(g.label), str(g.quantity), str(g.unit), str(g.note), yes(g.from_plan), yes(g.done)]));
+  // Things kept off the list for the next trip, with the day a sale ends when one was typed (a deal from the savings book is read again, not kept).
+  out.csv('next-trip.csv', ['What', 'Amount', 'Unit', 'Notes', 'Sale ends'],
+    (await all('SELECT label, quantity, unit, note, sale_until FROM next_trip_items WHERE HOUSE(owner_id) ORDER BY id'))
+      .map((n) => [str(n.label), str(n.quantity), str(n.unit), str(n.note), str(n.sale_until)]));
   // "Where" is the place as its full path ("Kitchen › Fridge"); food with no place says its older spot. "Older spot" keeps that spot as it was saved.
   // A food kept in more than one batch has one row for each batch, with the same name. "Opened on", "Frozen on" and "Thawed on" are each batch's own.
   out.csv('pantry.csv', ['What', 'Amount', 'Unit', 'Where', 'Use by', 'Running low at', 'Older spot', 'Frozen on', 'Opened on', 'Thawed on'],
@@ -1108,6 +1113,7 @@ const FILE_ABOUT: [string, string][] = [
   ['cooking-step-fixes.csv', 'Cooking mode: for a recipe step you fixed, the ingredients it uses and how much, in your words. A step is named by its words, in lower case. A row with no ingredient says the step uses none.'],
   ['cooking-places.csv', 'Cooking mode: your place in each dish you have open (the step, the servings, what is checked off, and the meal of the week it was opened from). They are private to you, so only your own download holds them.'],
   ['grocery-list.csv', 'The grocery list, with what is already checked off.'],
+  ['next-trip.csv', 'The things you kept for the next trip, off the grocery list, with the day a sale ends when you typed one.'],
   ['pantry.csv', 'What you have in the pantry, fridge and freezer.'],
   ['leftovers.csv', 'Leftovers: what was cooked, the day it was made, the last day to eat it, where it is kept, whether it counts as a pantry food, and how it ended. The meal plan says which leftover a night is for.'],
   ['prices.csv', 'Prices you paid.'],
@@ -1897,6 +1903,18 @@ ${labelKey(book.normal(cellOf(row, 'To place')))}`);
       const quantity = numberOf(cellOf(row, 'Amount'));
       await c.tx.run('INSERT INTO grocery (owner_id, ingredient_id, label, quantity, unit, note, from_plan, done, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)',
         [c.owner, await ingredientFor(c.tx, c.owner, label), label, quantity, units.canonical(clean(cellOf(row, 'Unit'), 20)), clean(row.notes, 500), yesOf(cellOf(row, 'From the week’s meals')) ? 1 : 0, done, c.at]);
+      d.fresh += 1;
+    }
+    // What was kept for the next trip (a food already kept is left alone).
+    const keptNext = new Seen((await seenAll<{ label: string }>(c, 'SELECT label FROM next_trip_items WHERE HOUSE(owner_id)')).map((n) => labelKey(n.label)));
+    for (const [at, row] of (tableOf(c.files, 'next-trip.csv')?.rows ?? []).entries()) {
+      const label = clean(cellOf(row, 'What'), 200);
+      if (!label) { skip(d, at, 'it says nothing'); continue; }
+      d.found += 1;
+      if (keptNext.take(labelKey(label))) { d.already += 1; continue; }
+      const sale = clean(cellOf(row, 'Sale ends'), 10);
+      await c.tx.run('INSERT INTO next_trip_items (owner_id, ingredient_id, label, quantity, unit, note, sale_until, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)',
+        [c.owner, await ingredientFor(c.tx, c.owner, label), label, numberOf(cellOf(row, 'Amount')), units.canonical(clean(cellOf(row, 'Unit'), 20)), clean(row.notes, 500), sale && /^\d{4}-\d{2}-\d{2}$/.test(sale) ? sale : null, c.at]);
       d.fresh += 1;
     }
     // The person's own aisle order (kept only when none is kept already), and the names offered while typing (a food or a suggestion that has the name is left alone).

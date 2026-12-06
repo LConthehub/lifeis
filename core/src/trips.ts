@@ -23,6 +23,7 @@ import { reachOf, within } from './household.ts';
 import { Problem } from './problem.ts';
 import { projects } from './projects.ts';
 import { shopping, TRIP_BUDGET, TRIP_TREAT } from './shopping.ts';
+import { bringNextTripBack } from './nextTrip.ts';
 import { MAX_THING_PHOTO } from './inventory.ts';
 import { readReceipt, tieToList, type Receipt, type Tie } from './receipt.ts';
 import { clean, dayOrNull, labelKey, pictureType, stamp, todayOf, type Clock } from './small.ts';
@@ -76,6 +77,8 @@ export type TripCard = {
   not_found: { id: number; label: string }[];
   /** Whether the not-found lines were marked to look for next time. */
   kept: boolean;
+  /** What came onto the list from the next-trip list when the trip was done (nextTrip.ts). */
+  next_trip: string[];
   receipt: boolean;
 };
 type KeptCard = Omit<TripCard, 'id' | 'store' | 'day' | 'total_cents' | 'saved_cents' | 'receipt' | 'not_found'> & { not_found: { id: number; label: string }[] };
@@ -101,7 +104,7 @@ export function trips(db: Db, owner: number, clock: Clock = () => new Date()) {
       const still = new Set((await db.all<{ id: number }>(`SELECT id FROM grocery WHERE ${within('owner_id', await reachOf(db, owner))} AND done = 0`)).map((g) => g.id));
       left = left.filter((g) => still.has(g.id));
     }
-    return { id: row.id, store: row.store, day: row.day, total_cents: row.total_cents, saved_cents: row.saved_cents, receipt: Boolean(row.receipt), ...kept, not_found: left };
+    return { id: row.id, store: row.store, day: row.day, total_cents: row.total_cents, saved_cents: row.saved_cents, receipt: Boolean(row.receipt), ...kept, next_trip: kept.next_trip ?? [], not_found: left };
   }
 
   async function plan(store: string | null): Promise<TripPlan> {
@@ -262,7 +265,7 @@ export function trips(db: Db, owner: number, clock: Clock = () => new Date()) {
         const t = shop.trip;
         const card: KeptCard = {
           currency: shop.currency, budget_cents: t.budget_cents, left_cents: t.budget_cents === null ? null : t.budget_cents - total,
-          treat_cents: t.treat_cents, treat_spent_cents: t.treat_cents === null ? null : t.treat_spent_cents, put_away: putAway, not_found: notFound, kept: false,
+          treat_cents: t.treat_cents, treat_spent_cents: t.treat_cents === null ? null : t.treat_spent_cents, put_away: putAway, not_found: notFound, kept: false, next_trip: [],
         };
         await tx.run('UPDATE shopping_trips SET card = ?, card_day = ?, card_off = 0 WHERE id = ?', [JSON.stringify(card), today(), tripId]);
         if (ids.length > 0) {
@@ -273,6 +276,9 @@ export function trips(db: Db, owner: number, clock: Clock = () => new Date()) {
         // The budget was for this trip: once nothing is left in the buggy, it goes (a trip to a second store keeps it until the last).
         if (!(await tx.get(`SELECT 1 AS x FROM grocery WHERE ${within('owner_id', reach)} AND done = 1`))) {
           await tx.run('DELETE FROM user_settings WHERE user_id = ? AND key IN (?, ?)', [owner, TRIP_BUDGET, TRIP_TREAT]);
+          // And what was kept for the next trip joins the list: this trip is done.
+          const joined = await bringNextTripBack(tx, owner, stamp(clock()));
+          if (joined.length > 0) await tx.run('UPDATE shopping_trips SET card = ? WHERE id = ?', [JSON.stringify({ ...card, next_trip: joined }), tripId]);
         }
         return { id: tripId, store: name, day, total_cents: total, estimate_cents: mine.lines.length > 0 ? mine.estimate_cents : null, saved_cents: saved, entries, got: ids.length, receipt: Boolean(input.photo), card: true };
       });
