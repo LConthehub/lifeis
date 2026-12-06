@@ -7,6 +7,7 @@ import Art from '../components/Art';
 import { useSignInKind } from '../components/signInKind';
 import PlacePicker from '../components/PlacePicker';
 import { FoodDatalist, useFoodSuggestions } from '../components/FoodSuggestions';
+import { TagPicker, TagWords, saveTags } from '../components/tags';
 import Modal, { Field, inputClass, buttonClass, quietButtonClass, cardClass, errorMessage, HowThisWorks } from '../components/ui';
 
 const BLANK = { name: '', quantity: '', unit: '', place_id: '', expires_on: '', low_at: '' };
@@ -31,7 +32,8 @@ export default function Pantry() {
   if (data === false) return <p className="text-sm text-gray-600 dark:text-life-200">Your pantry couldn't be loaded. Try again in a moment.</p>;
   if (!data) return null;
   const word = q.trim().toLowerCase();
-  const found = data.items.filter((p) => !word || p.name.toLowerCase().includes(word) || (p.place || '').toLowerCase().includes(word));
+  const found = data.items.filter((p) => !word || p.name.toLowerCase().includes(word) || (p.place || '').toLowerCase().includes(word)
+    || (p.tag_list || []).some((t) => t.path.toLowerCase().includes(word)));
   const edit = (p) => setEditing({ ...BLANK, ...p, quantity: p.quantity ?? '', unit: p.unit || '', place_id: p.place_id ?? '',
     expires_on: p.expires_on || '', low_at: p.low_at ?? '' });
   // Rooms are the first word of a path. Room chips only help once there are two or more.
@@ -105,7 +107,7 @@ export default function Pantry() {
                       {list.map((p) => (
                         <li key={p.id}>
                           <button type="button" onClick={() => edit(p)} className="flex min-h-[44px] w-full items-center gap-2 py-2 pl-6 text-left">
-                            <span className="flex-1 text-sm text-gray-800 dark:text-life-50">{p.name}</span>
+                            <span className="flex min-w-0 flex-1 flex-col gap-1"><span className="text-sm text-gray-800 dark:text-life-50">{p.name}</span><TagWords tags={p.tag_list} /></span>
                             {p.low && <span className="rounded bg-honey-100 px-1.5 text-[11px] text-honey-700">low</span>}
                             {p.days_left != null && p.days_left <= 3 && <span className="rounded bg-red-100 px-1.5 text-[11px] text-red-700">{p.days_left < 0 ? 'past its date' : p.days_left === 0 ? 'today' : `${p.days_left} days`}</span>}
                             <span className="text-sm text-gray-500 dark:text-life-300">{p.amount}</span>
@@ -130,15 +132,16 @@ export default function Pantry() {
       )}
       {editing && (
         <Modal title={editing.id ? editing.name : 'Add to the pantry'} onClose={() => setEditing(null)}>
-          <PantryForm item={editing} onDone={() => { setEditing(null); load(); }} />
+          <PantryForm item={editing} adult={adult} onDone={() => { setEditing(null); load(); }} />
         </Modal>
       )}
     </div>
   );
 }
 
-function PantryForm({ item, onDone }) {
+function PantryForm({ item, adult, onDone }) {
   const [form, setForm] = useState(item);
+  const [tags, setTags] = useState(item.tag_list || []);
   const [error, setError] = useState('');
   const [places, setPlaces] = useState([]);
   useEffect(() => { axios.get('/api/things/places').then(({ data }) => setPlaces(data)).catch(() => {}); }, []);
@@ -147,8 +150,10 @@ function PantryForm({ item, onDone }) {
   const submit = async (e) => {
     e.preventDefault();
     try {
-      await axios.put('/api/kitchen/pantry', { name: form.name, quantity: form.quantity === '' ? null : Number(form.quantity), unit: form.unit || null,
+      const { data } = await axios.put('/api/kitchen/pantry', { name: form.name, quantity: form.quantity === '' ? null : Number(form.quantity), unit: form.unit || null,
         place_id: form.place_id === '' ? null : form.place_id, expires_on: form.expires_on || null, low_at: form.low_at === '' ? null : Number(form.low_at) });
+      // Tags go on the food itself, so the same food on the grocery list and in recipes carries them too.
+      if (adult && (tags.length > 0 || (item.tag_list || []).length > 0)) await saveTags('food', data.ingredient_id, tags);
       onDone();
     } catch (err) {
       setError(errorMessage(err, "Couldn't save. Try again."));
@@ -174,6 +179,7 @@ function PantryForm({ item, onDone }) {
         <Field label="Use by"><input type="date" value={form.expires_on} onChange={set('expires_on')} className={inputClass} /></Field>
         <Field label="Low at"><input type="number" min="0" step="any" value={form.low_at} onChange={set('low_at')} className={inputClass} /></Field>
       </div>
+      {adult && <TagPicker value={tags} onChange={setTags} />}
       {error && <p className="text-sm text-red-600" role="alert">{error}</p>}
       <div className="flex items-center justify-between">
         {form.id ? <button type="button" onClick={remove} className="min-h-[44px] px-2 text-sm text-red-700 hover:underline dark:text-red-300">Delete</button> : <span />}
