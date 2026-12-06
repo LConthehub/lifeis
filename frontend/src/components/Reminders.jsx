@@ -87,14 +87,14 @@ export function RemindersSettings() {
       <fieldset className="grid gap-1 sm:grid-cols-2">
         <legend className="mb-1 text-xs font-medium text-gray-600 dark:text-life-200">What it covers</legend>
         {COVERS.map(([key, icon, label]) => (
-          <label key={key} className="flex items-center gap-2 text-sm text-gray-700 dark:text-life-100">
+          <label key={key} className="min-h-11 flex items-center gap-2 text-sm text-gray-700 dark:text-life-100">
             <input type="checkbox" checked={s.covers[key]} onChange={(e) => save({ covers: { [key]: e.target.checked } })} className="accent-life-600" /> <Icon of={icon} /> {label}
           </label>
         ))}
       </fieldset>
       {preview && (
         <details className="rounded-lg bg-life-50 p-3 text-sm dark:bg-life-700" data-preview>
-          <summary className="cursor-pointer text-gray-700 dark:text-life-100">What it would say this morning: {preview.title.toLowerCase()}</summary>
+          <summary className="flex min-h-11 cursor-pointer items-center text-gray-700 dark:text-life-100">What it would say this morning: {preview.title.toLowerCase()}</summary>
           {preview.lines.length > 0 && (
             <ul className="mt-2 space-y-0.5">
               {preview.lines.map((l, i) => <li key={i}><Link to={l.link} className="hover:underline">{l.icon} {l.title}</Link>{l.detail && <span className="text-xs text-gray-500 dark:text-life-300"> · {l.detail}</span>}</li>)}
@@ -188,7 +188,7 @@ function NtfyWay({ s, services, busy, said, save, tryIt }) {
         <div className="space-y-1 text-sm text-gray-700 dark:text-life-100">
           <p>In the ntfy app, subscribe to this topic{s.ntfy.server !== 'https://ntfy.sh' && <> on <span className="font-mono text-xs">{s.ntfy.server}</span></>}:</p>
           <CopyLine text={s.ntfy.topic} what="the topic" />
-          <label className="flex items-center gap-2">
+          <label className="min-h-11 flex items-center gap-2">
             <input type="checkbox" checked={s.ntfy.detail === 'full'} onChange={(e) => save({ ntfy: { ...s.ntfy, detail: e.target.checked ? 'full' : 'count' } }, 'ntfy')} className="accent-life-600" />
             Say what each thing is, not only how many {s.ntfy.server === 'https://ntfy.sh' && <span className="text-xs text-gray-500 dark:text-life-300">(ntfy.sh would be able to read it)</span>}
           </label>
@@ -196,7 +196,7 @@ function NtfyWay({ s, services, busy, said, save, tryIt }) {
       ) : (
         <div className="flex flex-wrap items-center gap-2 text-sm text-gray-700 dark:text-life-100">
           <label className="flex items-center gap-2">Server <input value={server} onChange={(e) => setServer(e.target.value)} aria-label="ntfy server" className={`${inputClass} !w-56`} /></label>
-          <label className="flex items-center gap-2"><input type="checkbox" checked={full} onChange={(e) => setFull(e.target.checked)} className="accent-life-600" /> Say what each thing is</label>
+          <label className="min-h-11 flex items-center gap-2"><input type="checkbox" checked={full} onChange={(e) => setFull(e.target.checked)} className="accent-life-600" /> Say what each thing is</label>
         </div>
       )}
     </Way>

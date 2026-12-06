@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import axios from 'axios';
 import { Field, inputClass, quietButtonClass, cardClass } from './ui';
+import { timesInWords } from '../clock';
 
 const tall = `${inputClass} min-h-[44px]`;
 const iconButton = 'flex h-11 w-11 flex-none items-center justify-center rounded-lg text-gray-500 hover:bg-life-50 hover:text-life-800 disabled:opacity-30 dark:text-life-300 dark:hover:bg-life-800';
@@ -37,8 +38,8 @@ export function JobPicker({ plan, onPick }) {
   );
 }
 
-/** A plan's times as words: "15:30 to 18:00", "15:30", or nothing. */
-export const timesText = (plan) => (plan.start_time ? (plan.end_time ? `${plan.start_time} to ${plan.end_time}` : plan.start_time) : '');
+/** A plan's times as words: "3:30 pm to 6:00 pm", "3:30 pm", or nothing. */
+export const timesText = (plan) => timesInWords(plan.start_time ? (plan.end_time ? `${plan.start_time} to ${plan.end_time}` : plan.start_time) : '');
 
 /**
  * When and where: a start time, an optional end time and a place, all in the person's own words. Nothing is looked up,

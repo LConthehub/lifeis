@@ -86,7 +86,8 @@ const DoAction = lazyPage(() => import('./pages/DoAction'));
 import { LifeFirstRun } from './components/LifeAreas';
 import Search from './components/Search';
 import AccessNote from './components/AccessNote';
-import { AskCard } from './components/Assistant';
+import { ChatButton } from './components/Assistant';
+import { clearChat } from './assistantChat';
 import Art, { BarStripe } from './components/Art';
 import PageLoading from './components/PageLoading';
 import { cardClass } from './components/ui';
@@ -216,7 +217,7 @@ export default function App() {
   useEffect(() => {
     // Any "not logged in" answer (the session ran out) goes back to the login page.
     const id = axios.interceptors.response.use((r) => r, (err) => {
-      if (err?.response?.status === 401 && !String(err.config?.url).startsWith('/api/auth/')) setAuth((a) => ({ ...a, user: null }));
+      if (err?.response?.status === 401 && !String(err.config?.url).startsWith('/api/auth/')) { clearChat(); setAuth((a) => ({ ...a, user: null })); }
       return Promise.reject(err);
     });
     return () => axios.interceptors.response.eject(id);
@@ -239,7 +240,7 @@ export default function App() {
     generation.current += 1;
     // Dishes being cooked stay on the screen after the idle sign-out (held in memory only). Any other way out clears them, and every place kept here.
     if (reason === 'idle') holdForSignOut(); else clearKept();
-    wipePlaces();
+    wipePlaces(); clearChat();
     heldNotice.current = reason === 'idle' ? IDLE_NOTICE : '';
     if (server && !device) markSignOutPending();
     const waiting = !device && signOutPending();
@@ -254,7 +255,7 @@ export default function App() {
   // Hide now. With a sign-in: cover, drop what is in memory, and sign out on the server (tried again until it is confirmed).
   // The phone app keeping its own data has no sign-in: it only covers.
   const putUpCover = useCallback((state, device) => {
-    clearKept(); wipePlaces();
+    clearKept(); wipePlaces(); clearChat();
     shield.show();
     generation.current += 1;
     flushSync(() => { setNotice(''); setCover(state); if (!device) setAuth({ user: null, setupRequired: false }); });
@@ -332,6 +333,8 @@ export default function App() {
   // is asked for again, with longer waits and whenever the connection or the tab comes back, until there is an answer; the
   // last answer for this person is kept if a later ask fails.
   const userId = auth.user?.id ?? null;
+  // Whenever nobody is signed in, or it is somebody else, no earlier chat is kept.
+  useEffect(() => { clearChat(); }, [userId]);
   useEffect(() => {
     if (userId === null || auth.onDevice) { setIdle({ id: null, minutes: 0 }); return undefined; }
     let live = true; let got = false; let tries = 0; let timer = null;
@@ -430,7 +433,7 @@ function Shell({ user, demo = false, onLogout, onHide = null }) {
     <div className="safe-sides min-h-screen">
       {/* The bar and the stripe under it stay in sight together. The stripe sits close under the bar's last row. */}
       <header ref={measureHeader} className="safe-top sticky top-0 z-30 bg-life-bar text-white shadow-sm print:hidden">
-        <div className="mx-auto flex max-w-5xl flex-wrap items-center gap-x-3 gap-y-1 px-4 pb-0.5 pt-3 xl:max-w-6xl">
+        <div className="mx-auto flex max-w-5xl flex-wrap items-center gap-x-1 gap-y-1 px-3 pb-0.5 pt-3 sm:gap-x-3 sm:px-4 xl:max-w-6xl">
           {/* The header reads as a sentence: "Life is busy". The last word is a button that drops the others down. */}
           <div className="flex items-center gap-x-2" data-life-sentence>
             <Link to="/" className="flex items-center gap-2 font-semibold text-white">
@@ -439,6 +442,7 @@ function Shell({ user, demo = false, onLogout, onHide = null }) {
             <SectionMenu showing={showing} section={section} atHome={pathname === '/'} />
           </div>
           <div className="order-2 ml-auto">{adult && <Search />}</div>
+          {adult && <ChatButton onHome={pathname === '/'} path={pathname} />}
           {onHide && (
             <button type="button" onClick={onHide} aria-label="Hide now" data-hide-now
               className="order-2 inline-flex min-h-[44px] min-w-[44px] items-center justify-center rounded-lg px-2 text-sm text-white/90 hover:bg-white/10 hover:text-white">Hide</button>
@@ -467,8 +471,6 @@ function Shell({ user, demo = false, onLogout, onHide = null }) {
           </p>
         )}
         <AccessNote show={adult && Boolean(section) && section.word !== 'eating' && pathname !== '/' && !pathname.startsWith('/settings')} pathname={pathname} />
-        {/* Only for someone who turned the assistant on and chose "on every page". Home has its own. */}
-        {adult && pathname !== '/' && !pathname.startsWith('/settings') && <AskCard place="everywhere" className="mb-4 print:hidden" />}
         <Suspense fallback={<PageLoading />}>
         {!reachableBy(user, pathname) ? <ForAdults /> : (
         <Routes>

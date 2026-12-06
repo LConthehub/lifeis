@@ -81,7 +81,7 @@ export default function ManualPage() {
           <section key={s.id} className={`${cardClass} break-inside-avoid-page print:bg-white print:p-0 print:shadow-none print:ring-0`} aria-label={s.title}>
             <div className="mb-1 flex items-baseline gap-2">
               <h2 className="flex-1 font-semibold text-life-800 dark:text-life-50 print:text-black"><Icon of={ICONS[s.id]} /> {s.title}</h2>
-              <button type="button" onClick={() => setEditing({ section: s.id, title: '' })} className="text-sm text-life-600 hover:underline dark:text-life-200 print:hidden">+ Add</button>
+              <button type="button" onClick={() => setEditing({ section: s.id, title: '' })} className="inline-flex min-h-11 items-center text-sm text-life-600 hover:underline dark:text-life-200 print:hidden">+ Add</button>
             </div>
             {s.entries.length === 0 && <p className="text-sm text-gray-500 dark:text-life-300 print:hidden">{s.hint}</p>}
             <ul className="divide-y divide-life-50 dark:divide-life-700">
@@ -90,7 +90,7 @@ export default function ManualPage() {
                   <div className="flex items-baseline gap-2">
                     <h3 className="flex-1 text-sm font-medium text-gray-800 dark:text-life-50 print:text-black">{e.title}
                       {e.private && <span className="ml-2 rounded bg-gray-100 px-1.5 text-[11px] font-normal text-gray-600 print:hidden">private: not on the shared link</span>}</h3>
-                    <button type="button" onClick={() => setEditing(e)} className="text-xs text-life-600 hover:underline dark:text-life-200 print:hidden">Change</button>
+                    <button type="button" onClick={() => setEditing(e)} className="inline-flex min-h-11 items-center text-xs text-life-600 hover:underline dark:text-life-200 print:hidden">Change</button>
                   </div>
                   {e.place && <p className="text-xs text-life-700 dark:text-life-200 print:text-black"><Icon of="place" /> {e.place_id ? <Link to={`/things/places/${e.place_id}`} className="hover:underline print:no-underline">{e.place}</Link> : e.place}</p>}
                   {e.phone && <p className="text-sm"><a href={telHref(e.phone)} className="font-semibold text-life-700 underline dark:text-life-100 print:text-black print:no-underline">{e.phone}</a></p>}
@@ -100,7 +100,7 @@ export default function ManualPage() {
             </ul>
             {s.ideas.length > 0 && (
               <div className="mt-2 flex flex-wrap gap-1.5 print:hidden" role="group" aria-label={`Ideas for ${s.title}`}>
-                {s.ideas.map((idea) => <button key={idea} type="button" onClick={() => setEditing({ section: s.id, title: idea })} className="rounded-full bg-life-50 px-2.5 py-1 text-xs text-life-700 hover:bg-life-100 dark:bg-life-700 dark:text-life-100">+ {idea}</button>)}
+                {s.ideas.map((idea) => <button key={idea} type="button" onClick={() => setEditing({ section: s.id, title: idea })} className="inline-flex min-h-11 items-center rounded-full bg-life-50 px-2.5 py-1 text-xs text-life-700 hover:bg-life-100 dark:bg-life-700 dark:text-life-100">+ {idea}</button>)}
               </div>
             )}
           </section>
@@ -174,7 +174,7 @@ function Sharing({ manual, onChanged }) {
                 <option value="1">a day</option><option value="3">3 days</option><option value="7">a week</option><option value="14">2 weeks</option><option value="30">a month</option><option value="">until I turn it off</option>
               </select>
             </label>
-            {manual.pets.length > 0 && <label className="flex items-center gap-2"><input type="checkbox" checked={pets} onChange={(e) => setPets(e.target.checked)} className="accent-life-600" /> with the pets</label>}
+            {manual.pets.length > 0 && <label className="min-h-11 flex items-center gap-2"><input type="checkbox" checked={pets} onChange={(e) => setPets(e.target.checked)} className="accent-life-600" /> with the pets</label>}
             <button type="button" onClick={turnOn} className={buttonClass}>Make the link</button>
           </div>
         </>
@@ -246,7 +246,7 @@ function EntryForm({ entry, sections, places, onPlaces, onDone }) {
         <Field label="A phone number"><input type="tel" value={form.phone} onChange={set('phone')} className={inputClass} /></Field>
         {!person && <Field label="Where it is"><PlacePicker value={form.place_id} places={places} onPlaces={onPlaces} onChange={(id) => setForm((f) => ({ ...f, place_id: id }))} /></Field>}
       </div>
-      <label className="flex items-center gap-2 text-sm text-gray-700 dark:text-life-100">
+      <label className="min-h-11 flex items-center gap-2 text-sm text-gray-700 dark:text-life-100">
         <input type="checkbox" checked={form.private} onChange={(e) => setForm({ ...form, private: e.target.checked })} className="accent-life-600" /> Private: keep it off the shared link
       </label>
       {error && <p className="text-sm text-red-600" role="alert">{error}</p>}

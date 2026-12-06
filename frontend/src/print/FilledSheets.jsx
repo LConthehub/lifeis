@@ -10,17 +10,12 @@
 import { createPortal } from 'react-dom';
 import PrintFrame from './PrintFrame';
 import { toDateInput } from '../components/ui';
+import { clockWords } from '../clock';
+
+export { clockWords };
 
 const cap = (s) => s[0].toUpperCase() + s.slice(1);
 const at = (day) => new Date(`${day}T12:00:00`);
-
-/** "6:30 pm" from "18:30". */
-export function clockWords(time) {
-  const m = /^(\d{1,2}):(\d{2})$/.exec(time ?? '');
-  if (!m) return '';
-  const h = Number(m[1]);
-  return `${h % 12 || 12}:${m[2]} ${h < 12 ? 'am' : 'pm'}`;
-}
 
 /**
  * Keeps a list to `max` lines. When there is more, the last lines go and the final line says how many were left off

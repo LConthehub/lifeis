@@ -46,10 +46,10 @@ export function ThingStickersPage() {
   return (
     <div className="space-y-4">
       <div className="space-y-3 print:hidden">
-        <Link to="/things" className="text-sm text-life-600 hover:underline dark:text-life-200">← Things</Link>
+        <Link to="/things" className="inline-flex min-h-11 items-center text-sm text-life-600 hover:underline dark:text-life-200">← Things</Link>
         <div className="flex flex-wrap items-center gap-2">
           <h1 className="mr-auto text-xl font-semibold text-life-800 dark:text-life-50">{blank ? 'Blank stickers for things' : 'Stickers for your things'}</h1>
-          <select aria-label="Sticker size" value={size} onChange={(e) => setSize(e.target.value)} className="rounded-lg border border-life-200 bg-card px-3 py-1.5 text-sm text-gray-800 dark:border-life-700 dark:bg-life-800 dark:text-life-50">
+          <select aria-label="Sticker size" value={size} onChange={(e) => setSize(e.target.value)} className="min-h-11 rounded-lg border border-life-200 bg-card px-3 py-1.5 text-sm text-gray-800 dark:border-life-700 dark:bg-life-800 dark:text-life-50">
             {Object.entries(SIZES).map(([key, [label]]) => <option key={key} value={key}>{label}</option>)}
           </select>
           <button type="button" disabled={!stickers.length} onClick={() => window.print()} className={buttonClass}>Print {stickers.length || ''}</button>

@@ -8,13 +8,22 @@
  * There is no sign-in, because there is nobody to tell apart: the device belongs to one person, and the
  * device's own lock is the front door. So the few addresses about accounts answer for that one person.
  */
-import { accessNow, decide, displayName, kitchen, makeBackup, restoreBackup, ENDED_MESSAGE, Problem } from '../../../core/src/index.ts';
+import { accessNow, decide, earlierTrial, displayName, kitchen, makeBackup, restoreBackup, ENDED_MESSAGE, Problem } from '../../../core/src/index.ts';
 import { everydayRoutes } from '../../../server/src/everydayRoutes.ts';
 import { Refusal } from '../../../server/src/http.ts';
 
 const pad = (n) => String(n).padStart(2, '0');
 const today = () => { const now = new Date(); return `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}`; };
 const clock = Object.assign(() => new Date(), { today });
+/**
+ * Weather is left out of the app keeping things on the phone: Open-Meteo's free service is for non-commercial use,
+ * and the app is sold. The core is told to hold it back (so a place saved in a backup from a hosted Life Is is never
+ * used and nothing can turn it on), and as a second lock the phone's way out refuses any open-meteo.com address.
+ */
+export const withoutOpenMeteo = (fetcher) => fetcher && (async (url, ...rest) => {
+  if (/(^|\.)open-meteo\.com$/i.test(new URL(url).hostname)) throw new Error('Weather is not in the phone app');
+  return fetcher(url, ...rest);
+});
 const notHere = async () => { throw new Refusal(400, "There are no accounts or passwords when Life Is keeps everything on this device. Its lock is the device's own."); };
 
 /** The one person this device belongs to. Made the first time the app opens. */
@@ -39,6 +48,7 @@ export async function deviceAnswers(db, outside = {}, held = null, extras = {}) 
   let standing = held ? await held.read() : { trial_started: null, unlocked: true };
   const access = () => accessNow(standing, new Date());
   const account = async () => ({ json: { idle_minutes: 0, idle_choices: [0] } });
+  const limited = { ...outside, noWeather: true, ...(outside.fetcher ? { fetcher: withoutOpenMeteo(outside.fetcher) } : {}) };
   const routes = [
     ['GET', /^\/api\/health$/, async () => ({ json: { status: 'ok' } })],
     ['GET', /^\/api\/access$/, async () => ({ json: access() })],
@@ -51,14 +61,22 @@ export async function deviceAnswers(db, outside = {}, held = null, extras = {}) 
     ['GET', /^\/api\/account$/, account],
     ['PUT', /^\/api\/account$/, account],
     // Everything on this device as one file only a passphrase opens, and bringing such a file back.
-    ['POST', /^\/api\/device\/backup$/, async (c) => ({ body: await makeBackup(db, c.body.passphrase, clock), headers: { 'Content-Type': 'application/octet-stream' } })],
+    ['POST', /^\/api\/device\/backup$/, async (c) => ({ body: await makeBackup(db, c.body.passphrase, clock, standing.trial_started), headers: { 'Content-Type': 'application/octet-stream' } })],
     ['POST', /^\/api\/device\/restore$/, async (c) => {
       if (typeof c.body.file !== 'string') throw new Refusal(422, 'Choose the backup file');
       let bytes;
       try { bytes = Uint8Array.from(atob(c.body.file), (ch) => ch.charCodeAt(0)); } catch { throw new Refusal(400, "That file isn't a Life Is backup"); }
-      return { json: await restoreBackup(db, bytes, c.body.passphrase) };
+      const done = await restoreBackup(db, bytes, c.body.passphrase);
+      // The trial day travels in the backup. Keep the earlier of it and this phone's own, so bringing a backup
+      // back never lengthens the trial. A backup with no day (made before this) changes nothing. The unlock is not touched.
+      if (held) standing = await held.read();
+      const day = earlierTrial(standing.trial_started, done.trial_started);
+      if (held && day && day !== standing.trial_started) {
+        await held.begin(day).then(() => { standing = { ...standing, trial_started: day }; }).catch((problem) => console.error(problem));
+      }
+      return { json: done };
     }],
-    ...everydayRoutes(db, outside),
+    ...everydayRoutes(db, limited),
   ];
 
   /** Answers one request: { status, data, headers }. Never throws for a refusal; that is an answer too. */

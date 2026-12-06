@@ -56,7 +56,7 @@ export default function Projects() {
                 <div key={p.id} className={`${cardClass} hover:ring-life-300`}>
                 <div className="flex items-start gap-2">
                 <PickBox sel={sel} id={p.id} name={p.name} />
-                <Link to={`/projects/${p.id}`} className="block min-w-0 flex-1">
+                <Link to={`/projects/${p.id}`} className="block min-h-11 min-w-0 flex-1">
                   <div className="flex items-start gap-2">
                     {p.cover_picture && <Picture src={pictureAddress(p.cover_picture)} alt="" loading="lazy" data-testid="project-cover" className="h-12 w-12 flex-none rounded-lg object-cover" />}
                     <span className="flex-1 font-medium text-life-800 dark:text-life-50">{p.name}</span>
@@ -163,7 +163,7 @@ export function ProjectPage() {
   return (
     <div className="space-y-4">
       <div>
-        <Link to="/projects" className="text-xs text-life-600 hover:underline dark:text-life-200">← Projects</Link>
+        <Link to="/projects" className="inline-flex min-h-11 items-center text-xs text-life-600 hover:underline dark:text-life-200">← Projects</Link>
         <div className="flex flex-wrap items-center gap-2">
           <h1 className="mr-auto text-2xl font-semibold text-life-800 dark:text-life-50">{project.name}</h1>
           <select value={project.status} onChange={(e) => setStatus(e.target.value)} aria-label="Where it's at" className={inputClass.replace('w-full', 'w-auto')}>
@@ -185,7 +185,7 @@ export function ProjectPage() {
         <section className={cardClass}>
           <div className="mb-1 flex items-center gap-2">
             <h2 className="flex-1 font-semibold text-life-800 dark:text-life-50">What it uses</h2>
-            <button type="button" onClick={() => setModal('line')} className="text-sm text-life-600 hover:underline dark:text-life-200">+ Add</button>
+            <button type="button" onClick={() => setModal('line')} className="inline-flex min-h-11 items-center text-sm text-life-600 hover:underline dark:text-life-200">+ Add</button>
           </div>
           {project.lines.length === 0 ? (
             <p className="text-sm text-gray-500 dark:text-life-200">Nothing yet. Add fabric with an amount to set it aside, or a pattern with no amount just to keep it with the project.</p>
@@ -202,9 +202,9 @@ export function ProjectPage() {
                   </span>
                   {line.short > 0 && <span className="rounded bg-honey-100 px-1.5 text-[11px] text-honey-700">short {line.short_text}</span>}
                   {open && !line.used_on && line.quantity !== null && line.item_id !== null && (
-                    <button type="button" onClick={() => use(line)} className="text-xs text-life-600 hover:underline dark:text-life-200" title="Take this amount out of your things">Used it</button>
+                    <button type="button" onClick={() => use(line)} className="inline-flex min-h-11 items-center text-xs text-life-600 hover:underline dark:text-life-200" title="Take this amount out of your things">Used it</button>
                   )}
-                  <button type="button" onClick={() => removeLine(line)} className="text-xs text-gray-400 hover:text-red-600" aria-label={`Take ${line.label} off the project`}>✕</button>
+                  <button type="button" onClick={() => removeLine(line)} className="inline-flex min-h-11 min-w-11 items-center justify-center text-xs text-gray-400 hover:text-red-600" aria-label={`Take ${line.label} off the project`}>✕</button>
                 </li>
               ))}
             </ul>
@@ -217,7 +217,7 @@ export function ProjectPage() {
         <section className={cardClass}>
           <div className="mb-1 flex items-center gap-2">
             <h2 className="flex-1 font-semibold text-life-800 dark:text-life-50">Time on it</h2>
-            <button type="button" onClick={() => setModal('session')} className="text-sm text-life-600 hover:underline dark:text-life-200">+ Add</button>
+            <button type="button" onClick={() => setModal('session')} className="inline-flex min-h-11 items-center text-sm text-life-600 hover:underline dark:text-life-200">+ Add</button>
           </div>
           {project.sessions.length === 0 ? (
             <p className="text-sm text-gray-500 dark:text-life-200">No time logged. Add a day you worked on it, and what you watched or listened to while you did.</p>
@@ -234,7 +234,7 @@ export function ProjectPage() {
                       ))}</span>
                     )}
                   </span>
-                  <button type="button" onClick={() => removeSession(s)} className="text-xs text-gray-400 hover:text-red-600" aria-label={`Remove the time on ${s.day}`}>✕</button>
+                  <button type="button" onClick={() => removeSession(s)} className="inline-flex min-h-11 min-w-11 items-center justify-center text-xs text-gray-400 hover:text-red-600" aria-label={`Remove the time on ${s.day}`}>✕</button>
                 </li>
               ))}
             </ul>
@@ -248,7 +248,7 @@ export function ProjectPage() {
           <ul className="divide-y divide-life-50 dark:divide-life-700">
             {gear.map((t) => (
               <li key={t.id} className="py-1.5 text-sm">
-                <Link to={`/things/${t.id}`} className="flex items-baseline gap-2 hover:underline">
+                <Link to={`/things/${t.id}`} className="flex min-h-11 items-baseline gap-2 hover:underline">
                   <span aria-hidden="true">{t.icon}</span>
                   <span className="flex-1 text-gray-800 dark:text-life-50">{t.name}</span>
                   <span className="text-xs text-gray-500 dark:text-life-300">{t.place ? <><Icon of="place" /> {t.place}</> : 'no place'}</span>

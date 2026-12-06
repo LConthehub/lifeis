@@ -248,6 +248,7 @@ it('upgrading from before lists: what was marked wanted is on its owner’s Want
   await db.run('DROP TABLE trip_items');
   await db.run('ALTER TABLE shopping_trips DROP COLUMN left_on_list');
   await db.run('ALTER TABLE shopping_trips DROP COLUMN card_open');
+  await db.run('DROP TABLE thing_links');
   await db.run('DROP TABLE cooking_step_fixes');
   await db.run('DROP TABLE cooking_places');
   for (const table of ['rental_photos', 'rental_rooms', 'leases', 'landlord_notes']) await db.run(`DROP TABLE ${table}`);

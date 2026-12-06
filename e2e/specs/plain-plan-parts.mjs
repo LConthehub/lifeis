@@ -111,7 +111,7 @@ const when = region('When and where');
 say('checking When and where shows the card', await when.isVisible());
 await when.getByLabel('Starts at').fill('12:00'); await when.getByLabel('Starts at').blur(); await wait(900);
 await when.getByLabel('Where').fill('Community center'); await when.getByLabel('Where').blur(); await wait(900);
-say('the plan page shows the time and the place', /12:00 · Community center/.test(await text()));
+say('the plan page shows the time and the place', /12:00 pm · Community center/.test(await text()));
 await fits('When and where');
 
 // ---------- Helpers and tasks ----------

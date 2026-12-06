@@ -93,9 +93,9 @@ export default function Calendar() {
                         {e.kind === 'event' && e.id !== null && <PickBox sel={sel} id={e.id} name={e.title} />}
                         <div className="min-w-0 flex-1">
                         {e.link
-                          ? <Link to={e.link} className="flex items-start gap-2 rounded-lg px-1 py-0.5 hover:bg-life-50 dark:hover:bg-life-700">{body}</Link>
+                          ? <Link to={e.link} className="flex min-h-11 items-start gap-2 rounded-lg px-1 py-0.5 hover:bg-life-50 dark:hover:bg-life-700">{body}</Link>
                           : e.kind === 'outside' ? <span className="flex items-start gap-2 px-1 py-0.5">{body}</span>
-                          : <button type="button" onClick={() => edit(e)} className="flex w-full items-start gap-2 rounded-lg px-1 py-0.5 text-left hover:bg-life-50 dark:hover:bg-life-700">{body}</button>}
+                          : <button type="button" onClick={() => edit(e)} className="flex min-h-11 w-full items-start gap-2 rounded-lg px-1 py-0.5 text-left hover:bg-life-50 dark:hover:bg-life-700">{body}</button>}
                         <TagChips tags={e.tag_list} className="pl-7" />
                         </div>
                       </li>

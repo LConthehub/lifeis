@@ -61,6 +61,8 @@ it('the file carries dates, plans and meals the way a calendar app reads them', 
   await dates.createEvent({ title: 'Leap day baby', day: '2044-02-29', yearly: true });
   await dates.createEvent({ title: 'Fair', day: '2046-03-20', end_day: '2046-03-22', time: '09:00' });
   await dates.createEvent({ title: 'Long ago', day: '2045-06-01' });
+  // Several days, a time after noon: said as "6:30 pm", the way the Calendar page says it.
+  await dates.createEvent({ title: 'Long show', day: '2046-03-28', end_day: '2046-03-29', time: '18:30' });
   const plan = await plans(db, owner, clock).create({ name: 'Easter', start_day: '2046-03-24', end_day: '2046-03-26', note: null, story: null });
   const k = kitchen(db, owner, clock);
   const soup = await k.createRecipe({ title: 'Leek soup', ingredients_text: '3 leeks' });
@@ -78,7 +80,8 @@ it('the file carries dates, plans and meals the way a calendar app reads them', 
   expect(by("Mum's birthday")[0]).toMatchObject({ 'DTSTART;VALUE=DATE': '19580307', 'DTEND;VALUE=DATE': '19580308', RRULE: 'FREQ=YEARLY' });
   // The 29th of February is on the 28th in the years without one.
   expect(by('Leap day baby').map((e) => e['DTSTART;VALUE=DATE'])).toEqual(['20460228', '20470228']);
-  expect(by('Fair')[0]).toMatchObject({ 'DTSTART;VALUE=DATE': '20460320', 'DTEND;VALUE=DATE': '20460323', DESCRIPTION: 'Starts at 09:00' });
+  expect(by('Fair')[0]).toMatchObject({ 'DTSTART;VALUE=DATE': '20460320', 'DTEND;VALUE=DATE': '20460323', DESCRIPTION: 'Starts at 9:00 am' });
+  expect(by('Long show')[0]).toMatchObject({ DESCRIPTION: 'Starts at 6:30 pm' });
   expect(by('Long ago')).toEqual([]);
   expect(by('Easter')[0]).toMatchObject({ UID: `plan-${plan.id}@lifeis`, 'DTSTART;VALUE=DATE': '20460324', 'DTEND;VALUE=DATE': '20460327', URL: `https://life.example.org/plans/${plan.id}` });
   expect(by('Dinner: Leek soup')[0]).toMatchObject({ 'DTSTART;VALUE=DATE': '20460306', URL: `https://life.example.org/recipes/${soup.id}` });

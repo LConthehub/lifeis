@@ -65,7 +65,7 @@ export default function BookServers() {
                   <h3 className="font-semibold text-life-800 dark:text-life-50">{s.name} {s.name !== bookServerName(s.kind) && <span className="text-xs font-normal text-gray-500 dark:text-life-300">{bookServerName(s.kind)}</span>}</h3>
                   <p className="truncate text-xs text-gray-500 dark:text-life-300">{s.url}</p>
                 </div>
-                <button type="button" onClick={() => setEditing(s)} aria-label={`Edit ${s.name}`} className="text-xs text-life-600 hover:underline dark:text-life-200">Edit</button>
+                <button type="button" onClick={() => setEditing(s)} aria-label={`Edit ${s.name}`} className="inline-flex min-h-11 items-center text-xs text-life-600 hover:underline dark:text-life-200">Edit</button>
               </div>
               <p className="mt-2 text-sm text-gray-700 dark:text-life-100">{s.copies} in the collection · {(EVERY.find(([h]) => h === s.every_hours) || EVERY[0])[1].toLowerCase()}</p>
               <p className={`text-xs ${s.last_ok === false ? 'text-red-600' : 'text-gray-500 dark:text-life-300'}`}>
@@ -148,7 +148,7 @@ function BookServerForm({ server, onDone }) {
         {server.id ? (
           <span className="flex flex-wrap items-center gap-2">
             <button type="button" onClick={remove} className="text-sm text-red-600 hover:underline">Disconnect</button>
-            <label className="flex items-center gap-1 text-xs text-gray-600 dark:text-life-200">
+            <label className="min-h-11 flex items-center gap-1 text-xs text-gray-600 dark:text-life-200">
               <input type="checkbox" checked={form.with_copies} onChange={(e) => setForm({ ...form, with_copies: e.target.checked })} className="accent-life-600" /> and take what it imported out of the collection
             </label>
           </span>

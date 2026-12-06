@@ -103,7 +103,7 @@ export default function ChoreChart() {
       {/* Only the sheet prints, on landscape paper. */}
       <style>{'@media print { @page { size: landscape; margin: 0.5in; } .chart-sheet { padding: 0 !important; border: 0 !important; } }'}</style>
       <div className="space-y-3 print:hidden">
-        <Link to="/things/upkeep" className="text-sm text-life-600 hover:underline dark:text-life-200">← Upkeep</Link>
+        <Link to="/things/upkeep" className="inline-flex min-h-11 items-center text-sm text-life-600 hover:underline dark:text-life-200">← Upkeep</Link>
         <div className="flex flex-wrap items-center gap-2">
           <h1 className="mr-auto text-xl font-semibold text-life-800 dark:text-life-50">Chore chart</h1>
           <button type="button" disabled={sheets.length === 0} onClick={() => window.print()} className={`${buttonClass} min-h-[44px]`}>Print</button>

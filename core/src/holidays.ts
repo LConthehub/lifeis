@@ -865,7 +865,8 @@ export function holidays(db: Db, owner: number, clock: Clock = () => new Date())
     /** What Home says: each holiday that has something to say now. */
     async cards(): Promise<HolidayCard[]> {
       const out: HolidayCard[] = [];
-      for (const h of await db.all<HolidayRow>(`SELECT ${HOLIDAY_COLUMNS} FROM holidays WHERE ${mine()} ORDER BY id`)) {
+      // Same question as list() asks (name order), so a page that wants both asks once; the cards still go in the order they were made.
+      for (const h of (await db.all<HolidayRow>(`SELECT ${HOLIDAY_COLUMNS} FROM holidays WHERE ${mine()} ORDER BY name COLLATE NOCASE, id`)).sort((x, y) => x.id - y.id)) {
         const years = await yearsOf(db, h.id);
         const s = await standing(h, years);
         if (s.stage === 'quiet') continue;

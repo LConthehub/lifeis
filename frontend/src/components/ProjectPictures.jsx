@@ -39,7 +39,7 @@ export default function ProjectPictures({ project, onChanged }) {
     <section aria-label="Pictures" className="min-w-0">
       <div className="mb-1 flex items-center gap-2">
         <h2 className="flex-1 text-sm font-semibold text-life-800 dark:text-life-50">Pictures</h2>
-        <button type="button" onClick={() => setModal({ add: true })} className={`${touch} px-1 text-sm text-life-600 hover:underline dark:text-life-200`}>+ Add a picture</button>
+        <button type="button" onClick={() => setModal({ add: true })} className={`inline-flex min-h-11 items-center ${touch} px-1 text-sm text-life-600 hover:underline dark:text-life-200`}>+ Add a picture</button>
       </div>
       {pictures.length === 0 ? (
         <p className="text-sm text-gray-400 dark:text-life-400">

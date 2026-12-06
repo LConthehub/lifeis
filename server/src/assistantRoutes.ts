@@ -17,6 +17,7 @@ export function assistantRoutes(db: Db, tools?: AssistantTools): Route[] {
         ...(sent(c.body, 'enabled') ? { enabled: read.yesNo(c.body, 'enabled') } : {}),
         ...(sent(c.body, 'url') ? { url: read.maybeText(c.body, 'url') } : {}),
         ...(sent(c.body, 'model') ? { model: read.maybeText(c.body, 'model') } : {}),
+        ...(sent(c.body, 'photo_model') ? { photo_model: read.maybeText(c.body, 'photo_model') ?? '' } : {}),
         ...(sent(c.body, 'cloud_ok') ? { cloud_ok: read.yesNo(c.body, 'cloud_ok') } : {}),
         ...(sent(c.body, 'key') ? { key: read.maybeText(c.body, 'key') } : {}),
         ...(sent(c.body, 'clear_key') ? { clear_key: read.yesNo(c.body, 'clear_key') } : {}),
@@ -31,6 +32,6 @@ export function assistantRoutes(db: Db, tools?: AssistantTools): Route[] {
     ['POST', /^\/api\/assistant\/read-recipe$/, async (c) => ({
       json: await helper(c).readRecipePhoto({ type: read.maybeText(c.body, 'type'), base64: read.maybeText(c.body, 'base64') }),
     })],
-    ['POST', /^\/api\/assistant\/ask$/, async (c) => ({ json: await helper(c).ask(read.maybeText(c.body, 'question')) })],
+    ['POST', /^\/api\/assistant\/ask$/, async (c) => ({ json: await helper(c).ask(read.maybeText(c.body, 'question'), c.body.history) })],
   ];
 }

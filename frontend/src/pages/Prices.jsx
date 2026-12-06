@@ -85,7 +85,7 @@ export default function Prices() {
       <section className={cardClass}>
         <div className="mb-2 flex items-baseline gap-2">
           <h2 className="flex-1 font-semibold text-life-800 dark:text-life-50">Your stores</h2>
-          <button type="button" onClick={() => setShop({})} className="text-sm text-life-600 hover:underline dark:text-life-200">+ Add a store</button>
+          <button type="button" onClick={() => setShop({})} className="inline-flex min-h-11 items-center text-sm text-life-600 hover:underline dark:text-life-200">+ Add a store</button>
         </div>
         {shops.length === 0 ? <p className="text-sm text-gray-400 dark:text-life-400">Add a store here, or type one in "Shopping at" on your grocery list.</p> : (
           <ul className="divide-y divide-life-50 dark:divide-life-700">

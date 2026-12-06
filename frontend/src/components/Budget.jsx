@@ -93,18 +93,18 @@ export default function Budget({ project, onChange }) {
                     Take it from the savings ({money(budget.saved.cents, sign)})
                   </label>
                 )}
-                <button type="submit" className="text-life-600 hover:underline dark:text-life-200">Paid</button>
+                <button type="submit" className="inline-flex min-h-11 items-center text-life-600 hover:underline dark:text-life-200">Paid</button>
                 <button type="button" onClick={() => setPaying(null)} className="text-gray-500 hover:underline">Cancel</button>
               </form>
             ) : c.paid_on ? (
               <>
                 <span className="tabular-nums text-gray-800 dark:text-life-50">{money(c.actual_cents, sign)} <span className="text-xs text-gray-500 dark:text-life-300">paid{c.planned_cents !== null && c.planned_cents !== c.actual_cents ? `, planned ${money(c.planned_cents, sign)}` : ''}{c.drawn_cents > 0 ? `, ${money(c.drawn_cents, sign)} from the savings` : ''}</span></span>
-                <button type="button" onClick={() => act(axios.post(`/api/projects/costs/${c.id}/unpay`))} className="text-xs text-gray-500 hover:underline">Mark not paid</button>
+                <button type="button" onClick={() => act(axios.post(`/api/projects/costs/${c.id}/unpay`))} className="inline-flex min-h-11 items-center text-xs text-gray-500 hover:underline">Mark not paid</button>
               </>
             ) : (
               <>
                 <span className="tabular-nums text-gray-600 dark:text-life-100">{c.planned_cents === null ? 'no amount yet' : money(c.planned_cents, sign)}</span>
-                <button type="button" onClick={() => setPaying({ id: c.id, amount: c.planned_cents === null ? '' : (c.planned_cents / 100).toFixed(2), fromSavings: budget.saved?.cents > 0 })} className="text-life-600 hover:underline dark:text-life-200">Mark paid</button>
+                <button type="button" onClick={() => setPaying({ id: c.id, amount: c.planned_cents === null ? '' : (c.planned_cents / 100).toFixed(2), fromSavings: budget.saved?.cents > 0 })} className="inline-flex min-h-11 items-center text-life-600 hover:underline dark:text-life-200">Mark paid</button>
                 <button type="button" aria-label={`Remove ${c.label}`} onClick={() => act(axios.delete(`/api/projects/costs/${c.id}`))} className="text-gray-400 hover:text-red-600">✕</button>
               </>
             )}

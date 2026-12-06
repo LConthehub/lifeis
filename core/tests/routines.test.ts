@@ -501,6 +501,7 @@ it('upgrades from the version before pet routines: routines and ticks kept, tick
   await db.run('DROP TABLE trip_items');
   await db.run('ALTER TABLE shopping_trips DROP COLUMN left_on_list');
   await db.run('ALTER TABLE shopping_trips DROP COLUMN card_open');
+  await db.run('DROP TABLE thing_links');
   await db.run('DROP TABLE cooking_step_fixes');
   await db.run('DROP TABLE cooking_places');
   for (const table of ['routine_closed', 'dont_forget_hidden', 'ai_log', 'ai_connections', 'ai_clients']) await db.run(`DROP TABLE ${table}`);
@@ -681,6 +682,7 @@ it('upgrades from the version before workouts: routines and ticks stay, as plain
   await db.run('DROP TABLE trip_items');
   await db.run('ALTER TABLE shopping_trips DROP COLUMN left_on_list');
   await db.run('ALTER TABLE shopping_trips DROP COLUMN card_open');
+  await db.run('DROP TABLE thing_links');
   await db.run('DROP TABLE cooking_step_fixes');
   await db.run('DROP TABLE cooking_places');
   for (const table of ['routine_closed', 'dont_forget_hidden', 'ai_log', 'ai_connections', 'ai_clients']) await db.run(`DROP TABLE ${table}`);
