@@ -12,6 +12,8 @@ const dayWords = (iso) => {
   return new Date(y, m - 1, d).toLocaleDateString(undefined, { month: 'short', day: 'numeric' });
 };
 const deletedWords = (iso) => new Date(iso).toLocaleDateString(undefined, { month: 'short', day: 'numeric' });
+// A name made from a day ("Walk on 2026-12-05") reads "Walk on Dec 5".
+const named = (label) => label.replace(/\d{4}-\d{2}-\d{2}/g, dayWords);
 
 export default function Trash() {
   const [entries, setEntries] = useState(null);
@@ -31,13 +33,13 @@ export default function Trash() {
   };
   const back = (e) => run(async () => {
     await axios.post(`/api/trash/${e.id}/back`);
-    setMessage({ ok: `"${e.label}" is back in ${e.area}.` });
+    setMessage({ ok: `"${named(e.label)}" is back in ${e.area}.` });
     await reload();
   });
   const forget = (e) => run(async () => {
     await axios.delete(`/api/trash/${e.id}`);
     setForgetting(null);
-    setMessage({ ok: `"${e.label}" is deleted for good.` });
+    setMessage({ ok: `"${named(e.label)}" is deleted for good.` });
     await reload();
   });
 
@@ -56,19 +58,19 @@ export default function Trash() {
           {entries.map((e) => (
             <li key={e.id} className="space-y-2 py-3" data-trash-entry={e.id}>
               <div className="min-w-0">
-                <span className="block font-medium text-gray-900 [overflow-wrap:anywhere] dark:text-life-50">{e.label}</span>
+                <span className="block font-medium text-gray-900 [overflow-wrap:anywhere] dark:text-life-50">{named(e.label)}</span>
                 <span className="block text-xs text-gray-600 dark:text-life-200">{e.area} · Deleted {deletedWords(e.deleted_at)} · Gone for good {dayWords(e.gone_on)}</span>
               </div>
               {forgetting === e.id ? (
                 <div className="flex flex-wrap items-center gap-2">
-                  <span className="text-sm text-gray-800 dark:text-life-50">Delete "{e.label}" for good? It can't be brought back.</span>
+                  <span className="text-sm text-gray-800 dark:text-life-50">Delete "{named(e.label)}" for good? It can't be brought back.</span>
                   <button type="button" disabled={busy} onClick={() => forget(e)} className={danger}>Yes, delete it</button>
                   <button type="button" onClick={() => setForgetting(null)} className={quiet}>Keep it</button>
                 </div>
               ) : (
                 <div className="flex flex-wrap gap-2">
-                  <button type="button" disabled={busy} onClick={() => back(e)} className={quiet} aria-label={`Bring back ${e.label}`}>Bring back</button>
-                  <button type="button" onClick={() => setForgetting(e.id)} className={danger} aria-label={`Delete ${e.label} for good`}>Delete for good</button>
+                  <button type="button" disabled={busy} onClick={() => back(e)} className={quiet} aria-label={`Bring back ${named(e.label)}`}>Bring back</button>
+                  <button type="button" onClick={() => setForgetting(e.id)} className={danger} aria-label={`Delete ${named(e.label)} for good`}>Delete for good</button>
                 </div>
               )}
             </li>
