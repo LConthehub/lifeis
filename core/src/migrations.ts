@@ -2608,6 +2608,13 @@ export const MIGRATIONS: Migration[] = [
       )`,
     ],
   },
+  {
+    number: 104,
+    name: 'an AI connection may check off and remove grocery lines, off unless the person checks it',
+    statements: [
+      `ALTER TABLE ai_connections ADD COLUMN may_tidy_groceries INTEGER NOT NULL DEFAULT 0`,
+    ],
+  },
 ];
 
 export const LATEST =MIGRATIONS[MIGRATIONS.length - 1]!.number;

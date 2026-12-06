@@ -146,9 +146,9 @@ await box.getByRole('button', { name: 'Change Claude on my phone' }).click(); aw
 const addBox = box.getByRole('checkbox', { name: /^It may add things/ });
 const pantryBox = box.getByRole('checkbox', { name: /^It may change pantry amounts/ });
 check('the form has both boxes, adding checked and pantry amounts off', await addBox.isChecked() && !(await pantryBox.isChecked()));
-check('the pantry box says what it allows, and that it never deletes', /It can set how much of something is in your pantry, or mark it used up\. It never deletes\./.test(flat(await box.innerText())));
+check('the pantry box says what it allows, and that it never removes an item', /It can set how much of something is in your pantry, or mark it used up\. It never removes an item\./.test(flat(await box.innerText())));
 const formText = flat(await box.innerText());
-check('the line under "It may add things" is short, and ends with "It never deletes."', formText.includes('It can add a grocery line, an event, a reminder, a list title, or more of something in your pantry. It never deletes.') && !/title on one of your own lists/.test(formText), formText.slice(0, 400));
+check('the line under "It may add things" is short, and ends with "This box never deletes anything."', formText.includes('It can add a grocery line, an event, a reminder, a list title, or more of something in your pantry. This box never deletes anything.') && !/title on one of your own lists/.test(formText), formText.slice(0, 400));
 const how = box.locator('form [data-how]');
 check('the rest is behind How this works', (await how.count()) === 1);
 await how.locator('summary').click(); await wait(300);
@@ -173,6 +173,40 @@ const pantryUsed = await mcp('tools/call', { name: 'change_pantry', arguments: {
 const pantryRead = await mcp('tools/call', { name: 'get_pantry', arguments: {} });
 check('used up keeps the item, now with none', !pantryUsed.json?.result?.isError && /walk-through flour/i.test(pantryRead.text) && /\\"amount\\":\\"0 cup/.test(pantryRead.text) || /"amount":"0 cup/.test(pantryRead.text), pantryRead.text.slice(0, 200));
 check('the log shows the pantry add and change', /Added to the pantry/.test(await box.innerText()) || (await page.reload(), await wait(1500), /Changed a pantry amount/.test(await page.locator('[data-connector]').innerText())));
+
+// ---- grocery lines: check off and remove need their own box ----
+const groceryTools = async () => ((await mcp('tools/list', {})).json?.result?.tools ?? []);
+check('without the grocery box, check off and remove are not offered', !(await groceryTools()).some((t) => /check_off_groceries|remove_groceries/.test(t.name)));
+await mcp('tools/call', { name: 'add_groceries', arguments: { items: ['walk-through eggs', 'walk-through oats'] } });
+const listIds = async () => JSON.parse((await mcp('tools/call', { name: 'get_grocery_list', arguments: { include_checked: true } })).json.result.content[0].text).grocery_list;
+const eggs = (await listIds()).find((g) => /walk-through eggs/.test(g.item));
+check('the grocery list gives each line an id and its checked state', Number.isInteger(eggs?.id) && eggs.checked === false, JSON.stringify(eggs));
+const tidyRefused = await mcp('tools/call', { name: 'check_off_groceries', arguments: { items: [eggs.id] } });
+check('checking off is refused in plain words that say where to turn it on', tidyRefused.json?.result?.isError === true && /It may check off and remove grocery lines/.test(tidyRefused.text) && /Settings/.test(tidyRefused.text), tidyRefused.text.slice(0, 200));
+await box.getByRole('button', { name: 'Change Claude on my phone' }).click(); await wait(500);
+const tidyBox = box.getByRole('checkbox', { name: /^It may check off and remove grocery lines/ });
+check('the form has the grocery box, off, and says the AI app asks first before removing', !(await tidyBox.isChecked()) && /It can also remove a line for good, and your AI app asks you first\./.test(flat(await box.innerText())));
+check('every control in the form is at least 44px tall', (await short('[data-connector]')).length === 0, (await short('[data-connector]')).join(', '));
+await tidyBox.check();
+await box.locator('form').scrollIntoViewIfNeeded();
+await aside('[data-connector]');
+await box.locator('form').screenshot({ path: `${shots}/connector-grocery-box-375.png` });
+await box.getByRole('button', { name: 'Save', exact: true }).click(); await wait(1200);
+check('the card now says it may check off and remove grocery lines', /It may check off and remove grocery lines\./.test(flat(await box.innerText())));
+const tidyTools = await groceryTools();
+check('the three grocery tools are offered, and only remove is marked as destructive', ['check_off_groceries', 'uncheck_groceries', 'remove_groceries'].every((n) => tidyTools.some((t) => t.name === n))
+  && tidyTools.filter((t) => t.annotations?.destructiveHint).map((t) => t.name).join() === 'remove_groceries' && /for good/.test(tidyTools.find((t) => t.name === 'remove_groceries').description));
+const tickedOff = await mcp('tools/call', { name: 'check_off_groceries', arguments: { items: [eggs.id, 'walk-through oats'] } });
+check('it checks off by id and by name', !tickedOff.json?.result?.isError && /walk-through eggs/.test(tickedOff.text) && /walk-through oats/.test(tickedOff.text), tickedOff.text.slice(0, 200));
+check('the list now shows both checked', (await listIds()).filter((g) => /walk-through (eggs|oats)/.test(g.item)).every((g) => g.checked));
+await mcp('tools/call', { name: 'uncheck_groceries', arguments: { items: ['walk-through oats'] } });
+check('it unchecks one', (await listIds()).find((g) => /walk-through oats/.test(g.item)).checked === false);
+const gone = await mcp('tools/call', { name: 'remove_groceries', arguments: { ids: [eggs.id] } });
+check('it removes a line by id, for good', !gone.json?.result?.isError && !(await listIds()).some((g) => g.id === eggs.id), gone.text.slice(0, 160));
+const byName = await mcp('tools/call', { name: 'remove_groceries', arguments: { ids: ['walk-through oats'] } });
+check('remove does not take a name', byName.json?.result?.isError === true && (await listIds()).some((g) => /walk-through oats/.test(g.item)), byName.text.slice(0, 160));
+await page.reload(); await wait(1500);
+check('the log shows the check off and the removal', /Checked off on the grocery list/.test(await page.locator('[data-connector]').innerText()) && /Removed from the grocery list/.test(await page.locator('[data-connector]').innerText()));
 
 // ---- cut it off ----
 await page.locator('[data-connector]').getByRole('button', { name: 'Cut off Claude on my phone' }).click(); await wait(300);
