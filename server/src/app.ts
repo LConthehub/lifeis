@@ -19,6 +19,7 @@ import { keyRoutes, voiceRoutes } from './keyRoutes.ts';
 import { connectorPublic, connectorRoutes } from './connectorRoutes.ts';
 import { bearer, REFUSED, useKey, type KeyUse } from './personalKeys.ts';
 import { API_REFUSED, isApiKey, useApiKey } from './apiKeys.ts';
+import { aboutGuns, keyMayUse, scrubbed } from './apiReach.ts';
 import type { MailTools } from './mailRoutes.ts';
 import { notUnderstood, read, readBody, MAX_PAPER_BODY_BYTES, Refusal, type Context, type Reply, type Route } from './http.ts';
 import type { Reach } from './connectionRoutes.ts';
@@ -401,6 +402,7 @@ export function createApp(options: Options) {
     const token = cookie(req, auth.SESSION_COOKIE);
     let user: auth.User | null = null;
     let key: KeyUse | undefined;
+    let byApiKey = false;
     if (path.startsWith('/api/voice/')) {
       // A voice address answers to a personal key and to nothing else (no cookie), as the person the key belongs to.
       if (options.demo) throw new Refusal(403, "Voice keys don't work in the demo");
@@ -421,6 +423,7 @@ export function createApp(options: Options) {
       // Only adults make keys; a key whose owner is no longer one stops.
       if (!owner || owner.kind !== 'adult') throw new Refusal(401, API_REFUSED);
       user = { ...owner, is_admin: Boolean(owner.is_admin) };
+      byApiKey = true;
     } else if (!PUBLIC_PATHS.has(path)) {
       user = await auth.userForToken(db, token, clock, idleDefault, req.headers['x-background'] !== '1');
       if (!user) throw new Refusal(401, 'You are signed out. Sign in again.');
@@ -436,13 +439,21 @@ export function createApp(options: Options) {
     if (!route) throw new Refusal(405, 'Method not allowed');
     const signedIn = user ?? { id: 0, username: '', name: '', is_admin: false, kind: 'adult' as const };
     const theirClock = clockFor(req);
-    return route[2]({
-      path, userAgent: String(req.headers['user-agent'] ?? '') || undefined, query: url.searchParams, id: Number(route[1].exec(path)![1] ?? 0), body: SAFE_METHODS.has(method) ? {} : await readBody(req, /^\/api\/things\/items\/\d+\/documents$/.test(path) ? MAX_PAPER_BODY_BYTES : undefined),
+    const body = SAFE_METHODS.has(method) ? {} : await readBody(req, /^\/api\/things\/items\/\d+\/documents$/.test(path) ? MAX_PAPER_BODY_BYTES : undefined);
+    if (byApiKey) {
+      // An API key only reaches the addresses listed for it, never a gun or ammunition, and never sees an amount or a gift (apiReach.ts).
+      if (!keyMayUse(method, route[1], path)) throw new Refusal(403, "API keys can't reach that part of Life Is.");
+      // The same answer as for a thing that isn't there, so a key can't learn which numbers are guns.
+      if (await aboutGuns(db, method, path, url.searchParams, body)) throw new Refusal(404, 'Not found');
+    }
+    const reply = await route[2]({
+      path, userAgent: String(req.headers['user-agent'] ?? '') || undefined, query: url.searchParams, id: Number(route[1].exec(path)![1] ?? 0), body,
       user: signedIn, key,
       // A kid or a helper reads the household's kitchen as the adult who made their sign-in does, so what a kid adds to the grocery list is every adult's too.
       kitchen: kitchen(db, user && user.kind !== 'adult' ? await householdAdult(db, user.id) : signedIn.id, theirClock), clock: theirClock, token, ip: visitorIp(req, proxies), https: isHttps(req), local: isLocal(req),
       origin: req.headers.host ? `${isHttps(req) ? 'https' : 'http'}://${String(req.headers.host).slice(0, 200)}` : undefined,
     });
+    return byApiKey && reply.json !== undefined ? { ...reply, json: scrubbed(reply.json) } : reply;
   }
 
   /** What a helper was shared, in words, and who shared it: each choice whose parts are all shared. */

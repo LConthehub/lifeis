@@ -158,8 +158,8 @@ export async function copyBefore(db: Db, table: string, ids: number[], first: { 
  */
 export async function file(db: Queries, person: number, area: TrashArea, label: string, copy: Copy, now: Date): Promise<number | null> {
   if (copy.rows.length === 0) return null;
-  const done = await db.run('INSERT INTO trash (user_id, area, label, root, rows, unset, deleted_at) VALUES (?, ?, ?, ?, ?, ?, ?)',
-    [person, area.slice(0, 60), (label.trim() || 'Something deleted').slice(0, 200), copy.rows[0]!.t, JSON.stringify(copy.rows), JSON.stringify(copy.unset), now.toISOString()]);
+  const done = await db.run('INSERT INTO trash (user_id, area, label, root, rows, parts, unset, deleted_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)',
+    [person, area.slice(0, 60), (label.trim() || 'Something deleted').slice(0, 200), copy.rows[0]!.t, JSON.stringify(copy.rows), copy.rows.length, JSON.stringify(copy.unset), now.toISOString()]);
   return done.lastId;
 }
 
@@ -170,9 +170,10 @@ const goneOn = (deletedAt: string) => new Date(new Date(deletedAt).getTime() + T
 /** What this person deleted in the last 30 days, newest first. */
 export async function trashOf(db: Db, person: number, now: Date): Promise<TrashEntry[]> {
   await tidy(db, now);
-  const rows = await db.all<{ id: number; area: string; label: string; deleted_at: string; rows: string }>(
-    'SELECT id, area, label, deleted_at, rows FROM trash WHERE user_id = ? ORDER BY deleted_at DESC, id DESC', [person]);
-  return rows.map((r) => ({ id: r.id, area: r.area, label: r.label, deleted_at: r.deleted_at, gone_on: goneOn(r.deleted_at), parts: (JSON.parse(r.rows) as unknown[]).length }));
+  // The parts were counted when it was filed, so the copies themselves (photos and papers among them) are never read here.
+  const rows = await db.all<{ id: number; area: string; label: string; deleted_at: string; parts: number }>(
+    'SELECT id, area, label, deleted_at, parts FROM trash WHERE user_id = ? ORDER BY deleted_at DESC, id DESC', [person]);
+  return rows.map((r) => ({ id: r.id, area: r.area, label: r.label, deleted_at: r.deleted_at, gone_on: goneOn(r.deleted_at), parts: r.parts }));
 }
 
 /** Removes for good what has been in the trash for 30 days. Returns how many entries went. */

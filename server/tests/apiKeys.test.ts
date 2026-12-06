@@ -7,6 +7,9 @@ import path from 'node:path';
 import { afterEach, beforeEach, expect, it } from 'vitest';
 import { createApp } from '../src/app.ts';
 import { openDatabase, type OpenDatabase } from '../src/database.ts';
+import { areaOf } from '../../core/src/index.ts';
+import { OPEN, reachKey, scrubbed, SHUT } from '../src/apiReach.ts';
+import { routeKey } from '../src/trashRoutes.ts';
 
 const PASSWORD = 'correct-horse-battery';
 const MONDAY = new Date(2046, 2, 5, 10, 0, 0);
@@ -171,4 +174,63 @@ it('a wrong, turned-off, deleted or long-unused key all get the same answer', as
   time = MONDAY;
   expect((await admin.delete(`/api/api-keys/${id}`)).status).toBe(200);
   expect((await s.get('/api/kitchen/grocery')).status).toBe(401);
+});
+
+it('every address in a part a key can be given is either open to keys or shut with a reason, never both', async () => {
+  const app = createApp({ db: database.db });
+  const inParts = app.routes.filter(([, pattern]) => areaOf('/api/' + routeKey(pattern).replaceAll(':id', '1').replaceAll(':n', '1')));
+  const keys = inParts.map(([m, p]) => reachKey(m, p));
+  expect(keys.filter((k) => !OPEN.has(k) && !SHUT[k]), 'put each in OPEN or SHUT in apiReach.ts').toEqual([]);
+  expect([...OPEN].filter((k) => SHUT[k])).toEqual([]);
+  // And nothing listed that isn't a real address (a typo would let nothing in, but should not hide).
+  expect([...OPEN, ...Object.keys(SHUT)].filter((k) => !keys.includes(k))).toEqual([]);
+});
+
+it('guns and ammunition are never reached by a key, even one that may change things', async () => {
+  const { admin } = await people();
+  for (const key of ['hunting.firearms', 'hunting.ammunition', 'hunting.hunting-gear']) await admin.post('/api/things/catalog/make', { key });
+  const kinds = (await admin.get('/api/things/kinds')).json as { id: number; name: string; guard: string | null }[];
+  const gunKind = kinds.find((k) => k.name === 'Firearms')!.id;
+  const gun = (await admin.post('/api/things/items', { kind_id: gunKind, name: 'Deer rifle', records: { serial: 'ZX-90417-Q' } })).json;
+  const ladder = (await admin.post('/api/things/items', { name: 'Ladder', kind_id: kinds.find((k) => k.name === 'Hunting gear')!.id })).json;
+  const s = script((await makeKey(admin, { things: 'change' })).key);
+
+  const listed = await s.get('/api/things/items');
+  expect(listed.status).toBe(200);
+  expect(listed.text).not.toMatch(/Deer rifle|ZX-90417/);
+  expect(listed.text).toContain('Ladder');
+  expect((await s.get(`/api/things/items/${ladder.id}`)).status).toBe(200);
+  expect((await s.get('/api/things/items?guarded=1')).status).toBe(404);
+  const seenKinds = await s.get('/api/things/kinds');
+  expect(seenKinds.text).not.toMatch(/Firearms|Ammunition/);
+  for (const [method, address, body] of [
+    ['GET', `/api/things/items/${gun.id}`], ['PUT', `/api/things/items/${gun.id}`, { name: 'x' }], ['DELETE', `/api/things/items/${gun.id}`],
+    ['GET', `/api/things/items/${gun.id}/photo`], ['GET', `/api/things/items/${gun.id}/history`], ['POST', `/api/things/items/${gun.id}/gone`, {}],
+    ['POST', '/api/things/items', { kind_id: gunKind, name: 'Another' }], ['PUT', `/api/things/items/${ladder.id}`, { kind_id: gunKind, name: 'Ladder' }],
+  ] as [string, string, unknown?][]) {
+    const r = method === 'GET' ? await s.get(address) : method === 'DELETE' ? await s.delete(address) : method === 'PUT' ? await s.put(address, body) : await s.post(address, body);
+    expect(r.status, `${method} ${address}`).toBe(404);
+  }
+  for (const address of ['/api/things/guns', '/api/things/collection', '/api/things/shared', '/api/things/catalog', '/api/things/packing']) {
+    expect((await s.get(address)).status, address).toBe(403);
+  }
+  // The gun is still there, untouched.
+  expect((await admin.get(`/api/things/items/${gun.id}`)).json.name).toBe('Deer rifle');
+});
+
+it('a key never sees an amount or a gift in what comes back', async () => {
+  const { admin } = await people();
+  const project = (await admin.post('/api/projects', { name: 'Deck' })).json;
+  expect((await admin.post(`/api/projects/${project.id}/costs`, { label: 'Lumber', planned_cents: 45000 })).status).toBeLessThan(300);
+  const s = script((await makeKey(admin, { projects: 'change', chores: 'read', groceries: 'read' })).key);
+  const seen = await s.get(`/api/projects/${project.id}`);
+  expect(seen.status).toBe(200);
+  expect(seen.text).toContain('Deck');
+  expect(seen.text).not.toMatch(/cents|45000|price|budget/i);
+  expect((await s.post(`/api/projects/${project.id}/costs`, { label: 'Nails', planned_cents: 900 })).status).toBe(403);
+  for (const address of ['/api/shopping', '/api/shopping/savings', '/api/shopping/trends', '/api/things/upkeep/allowance', `/api/plans/${project.id}/cost`]) {
+    expect((await s.get(address)).status, address).toBe(403);
+  }
+  expect(scrubbed({ year: { gifts: [{ idea: 'Scarf' }], gift_note: 'x', people: [{ name: 'Sam', spent_cents: 2000 }] }, items: [{ name: 'Rifle', guard: 'firearm' }, { name: 'Ladder', guard: null }] }))
+    .toEqual({ year: { people: [{ name: 'Sam' }] }, items: [{ name: 'Ladder', guard: null }] });
 });

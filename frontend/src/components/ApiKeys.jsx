@@ -120,7 +120,8 @@ export function ApiKeys() {
       <HowThisWorks>
         <p>Send the key in each request's Authorization header: "Bearer " and the key. The addresses and answers are the same ones these pages use. For example, to read the grocery list:</p>
         <p className="font-mono text-xs [overflow-wrap:anywhere]">curl -H "Authorization: Bearer lip_..." {origin}/api/kitchen/grocery</p>
-        <p>A key reaches only the parts you pick. Guns, measures, health records, gift ideas, money, mail, settings, sign-in and other keys are never reached by any key.</p>
+        <p>A key reaches only the parts you pick. Guns and ammunition, measures, health records, gift ideas, money, mail, settings, sign-in and other keys are never reached by any key. Amounts of money are left out of everything a key reads, and so are gifts.</p>
+        <p>Some steps that belong to a page are kept out too, like camera scans, imports, prices and receipts.</p>
         {state && (
           <ul className="space-y-0.5 text-xs" aria-label="Where each part's addresses start">
             {state.areas.map((a) => <li key={a.id}>{a.label}: <span className="font-mono [overflow-wrap:anywhere]">{a.starts.join(', ')}</span></li>)}

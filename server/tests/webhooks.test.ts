@@ -167,3 +167,20 @@ it('a web address must be whole, http or https, with no password in it', async (
     expect((await admin.post('/api/webhooks', { url, areas: ['groceries'] })).status, url).toBe(400);
   }
 });
+
+it('a gun or ammunition is never announced, not even to a whole-house webhook', async () => {
+  const { admin } = await people();
+  for (const key of ['hunting.firearms', 'hunting.ammunition', 'hunting.hunting-gear']) await admin.post('/api/things/catalog/make', { key });
+  const kinds = (await admin.get('/api/things/kinds')).json as { id: number; name: string }[];
+  await admin.post('/api/webhooks', { url: 'https://hooks.example.com/house', areas: ['things'], whole_house: true });
+  await settle();
+  sent = [];
+  const gun = (await admin.post('/api/things/items', { kind_id: kinds.find((k) => k.name === 'Firearms')!.id, name: 'Deer rifle' })).json;
+  await admin.put(`/api/things/items/${gun.id}`, { name: 'Old rifle' });
+  await admin.delete(`/api/things/items/${gun.id}`);
+  await settle();
+  expect(sent).toEqual([]);
+  await admin.post('/api/things/items', { name: 'Ladder', kind_id: kinds.find((k) => k.name === 'Hunting gear')!.id });
+  await settle();
+  expect(sent.map((s) => JSON.parse(s.body).event)).toEqual(['things.added']);
+});

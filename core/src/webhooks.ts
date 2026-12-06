@@ -159,10 +159,16 @@ async function deliver(db: Db, hook: HookRow, fetcher: Fetcher | undefined, payl
     }
   }
   const at = now.toISOString();
-  const fails = ok ? 0 : hook.fails + 1;
-  const off = !ok && fails >= MAX_FAILS;
-  await db.run('UPDATE webhooks SET last_at = ?, last_status = ?, fails = ?, is_on = CASE WHEN ? THEN 0 ELSE is_on END WHERE id = ?',
-    [at, ok ? 'Delivered' : off ? `Turned off after ${MAX_FAILS} failed tries in a row. ${note}` : note, fails, off ? 1 : 0, hook.id]);
+  // The count is kept by the database itself, so two messages going out at once can't miscount it.
+  if (ok) await db.run("UPDATE webhooks SET last_at = ?, last_status = 'Delivered', fails = 0 WHERE id = ?", [at, hook.id]);
+  else {
+    await db.run(
+      `UPDATE webhooks SET last_at = ?, fails = fails + 1,
+         last_status = CASE WHEN fails + 1 >= ? THEN ? ELSE ? END,
+         is_on = CASE WHEN fails + 1 >= ? THEN 0 ELSE is_on END
+       WHERE id = ?`,
+      [at, MAX_FAILS, `Turned off after ${MAX_FAILS} failed tries in a row. ${note}`, note, MAX_FAILS, hook.id]);
+  }
   await db.run('INSERT INTO webhook_deliveries (hook_id, at, event, status, ok, note) VALUES (?, ?, ?, ?, ?, ?)', [hook.id, at, event, status, ok ? 1 : 0, note]);
   await db.run('DELETE FROM webhook_deliveries WHERE hook_id = ? AND id NOT IN (SELECT id FROM webhook_deliveries WHERE hook_id = ? ORDER BY id DESC LIMIT ?)', [hook.id, hook.id, KEEP_DELIVERIES]);
   return ok;
@@ -178,16 +184,12 @@ export async function announce(db: Db, fetcher: Fetcher | undefined, change: { b
   const what = changeOf(change.method, change.path, change.status);
   if (!what) return 0;
   const hooks = await db.all<HookRow>("SELECT h.* FROM webhooks h JOIN users u ON u.id = h.owner_id WHERE h.is_on = 1 AND u.kind = 'adult'");
-  let sent = 0;
-  for (const hook of hooks) {
-    const areas = hook.areas.split(',');
-    if (!areas.includes(what.area)) continue;
-    const hears = hook.owner_id === change.by || SHARED.has(what.area) || (hook.whole_house === 1 && HOUSE.has(what.area));
-    if (!hears) continue;
-    const payload = { event: `${what.area}.${what.action}`, area: what.area, action: what.action, record_id: change.id, at: change.now.toISOString(), delivery: deliveryId() };
-    if (await deliver(db, hook, fetcher, payload, change.now)) sent += 1;
-  }
-  return sent;
+  const hearing = hooks.filter((hook) => hook.areas.split(',').includes(what.area)
+    && (hook.owner_id === change.by || SHARED.has(what.area) || (hook.whole_house === 1 && HOUSE.has(what.area))));
+  // Each webhook gets its message side by side, so one that is slow to answer never holds up the others.
+  const done = await Promise.all(hearing.map((hook) => deliver(db, hook, fetcher,
+    { event: `${what.area}.${what.action}`, area: what.area, action: what.action, record_id: change.id, at: change.now.toISOString(), delivery: deliveryId() }, change.now)));
+  return done.filter(Boolean).length;
 }
 
 /** One adult's webhooks: made, changed, tried and deleted by them alone. */

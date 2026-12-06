@@ -2686,6 +2686,7 @@ export const MIGRATIONS: Migration[] = [
         label TEXT NOT NULL,
         root TEXT NOT NULL,
         rows TEXT NOT NULL,
+        parts INTEGER NOT NULL DEFAULT 0,
         unset TEXT NOT NULL,
         deleted_at TEXT NOT NULL
       )`,

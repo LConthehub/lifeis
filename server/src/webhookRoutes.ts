@@ -7,6 +7,7 @@
  */
 import { announce, webhooks, type Db, type Fetcher } from '../../core/src/index.ts';
 import { read, type Body, type Context, type Route } from './http.ts';
+import { aboutGuns } from './apiReach.ts';
 
 const ID = '(\\d{1,15})';
 const at = (path: string) => new RegExp(`^/api/${path.replaceAll(':id', ID)}$`);
@@ -17,9 +18,11 @@ export function withHooks(db: Db, fetcher: Fetcher | undefined, routes: Route[],
     const [method, pattern, handler] = route;
     if (method === 'GET') return route;
     return [method, pattern, async (c: Context) => {
+      // A gun or ammunition is never announced, so it is looked up before the change (a deleted one is gone after).
+      const guns = await aboutGuns(db, method, c.path, c.query, c.body);
       const reply = await handler(c);
       const status = reply.status ?? 200;
-      if (status < 400) {
+      if (status < 400 && !guns) {
         const made = reply.json && typeof reply.json === 'object' && !Array.isArray(reply.json) && typeof (reply.json as { id?: unknown }).id === 'number' ? (reply.json as { id: number }).id : null;
         const id = c.id || (status === 201 ? made : null) || null;
         setTimeout(() => {
