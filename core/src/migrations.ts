@@ -2723,6 +2723,26 @@ export const MIGRATIONS: Migration[] = [
       `CREATE INDEX idx_webhook_deliveries ON webhook_deliveries(hook_id, id)`,
     ],
   },
+  {
+    number: 110,
+    name: 'API keys: a key a person makes for their own scripts and tools, reaching only the parts they check, to read or to change',
+    // Like a personal key (53): the key is shown once and never kept, only its SHA-256 hash (key_hash) and last four letters (hint).
+    // grants is a JSON object of part -> 'read' | 'change'. A part not in it is refused.
+    statements: [
+      `CREATE TABLE api_keys (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        owner_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+        name TEXT NOT NULL,
+        key_hash TEXT NOT NULL UNIQUE,
+        hint TEXT NOT NULL,
+        grants TEXT NOT NULL,
+        is_on INTEGER NOT NULL DEFAULT 1,
+        created_at TEXT NOT NULL,
+        last_used_on TEXT
+      )`,
+      `CREATE INDEX idx_api_keys_owner ON api_keys(owner_id)`,
+    ],
+  },
 ];
 
 export const LATEST =MIGRATIONS[MIGRATIONS.length - 1]!.number;

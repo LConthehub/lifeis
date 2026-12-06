@@ -18,6 +18,7 @@ import { securityRoutes } from './securityRoutes.ts';
 import { keyRoutes, voiceRoutes } from './keyRoutes.ts';
 import { connectorPublic, connectorRoutes } from './connectorRoutes.ts';
 import { bearer, REFUSED, useKey, type KeyUse } from './personalKeys.ts';
+import { API_REFUSED, isApiKey, useApiKey } from './apiKeys.ts';
 import type { MailTools } from './mailRoutes.ts';
 import { notUnderstood, read, readBody, MAX_PAPER_BODY_BYTES, Refusal, type Context, type Reply, type Route } from './http.ts';
 import type { Reach } from './connectionRoutes.ts';
@@ -409,6 +410,16 @@ export function createApp(options: Options) {
       const owner = await db.get<{ id: number; username: string; name: string; is_admin: number; kind: auth.User['kind'] }>(
         `SELECT u.id, u.username, ${shownName('u')} AS name, u.is_admin, u.kind FROM users u WHERE u.id = ?`, [key.owner]);
       if (!owner) throw new Refusal(401, REFUSED);
+      user = { ...owner, is_admin: Boolean(owner.is_admin) };
+    } else if (path.startsWith('/api/') && isApiKey(bearer(req.headers.authorization))) {
+      // An API key (apiKeys.ts): only the parts its owner checked, as that person, and never with a cookie.
+      if (options.demo) throw new Refusal(403, "API keys don't work in the demo");
+      if (!routes.some(([m, pattern]) => m === method && pattern.test(path))) throw new Refusal(404, 'Not found');
+      const used = await useApiKey(db, bearer(req.headers.authorization), method, path, visitorIp(req, proxies), clock);
+      const owner = await db.get<{ id: number; username: string; name: string; is_admin: number; kind: auth.User['kind'] }>(
+        `SELECT u.id, u.username, ${shownName('u')} AS name, u.is_admin, u.kind FROM users u WHERE u.id = ?`, [used.owner]);
+      // Only adults make keys; a key whose owner is no longer one stops.
+      if (!owner || owner.kind !== 'adult') throw new Refusal(401, API_REFUSED);
       user = { ...owner, is_admin: Boolean(owner.is_admin) };
     } else if (!PUBLIC_PATHS.has(path)) {
       user = await auth.userForToken(db, token, clock, idleDefault, req.headers['x-background'] !== '1');

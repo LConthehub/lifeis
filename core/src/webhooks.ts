@@ -70,13 +70,25 @@ const AREA_PATHS: [string, HookArea | null][] = [
 /** What a change was: the part, and added, changed or deleted. Null for an address no webhook hears. */
 export function changeOf(method: string, path: string, status: number): { area: HookArea; action: 'added' | 'changed' | 'deleted' } | null {
   if (method === 'GET' || method === 'HEAD' || status >= 400) return null;
+  const area = areaOf(path);
+  if (!area) return null;
+  return { area, action: method === 'DELETE' ? 'deleted' : status === 201 ? 'added' : 'changed' };
+}
+
+/**
+ * Which part an address is in (webhooks and API keys use the same parts), or null for one in no part: money, mail,
+ * health, measures, guns, gifts, settings, sign-in, keys.
+ */
+export function areaOf(path: string): HookArea | null {
   const rest = path.replace(/^\/api\//, '');
-  // A gift line on a holiday is a gift idea: never sent, wherever its address sits.
+  // A gift line on a holiday is a gift idea: in no part, wherever its address sits.
   if (/(^|\/)gifts(\/|$)/.test(rest)) return null;
   const found = AREA_PATHS.find(([start]) => rest === start || rest.startsWith(start + '/'));
-  if (!found || !found[1]) return null;
-  return { area: found[1], action: method === 'DELETE' ? 'deleted' : status === 201 ? 'added' : 'changed' };
+  return found?.[1] ?? null;
 }
+
+/** The address starts in each part, for the API's own help. */
+export const AREA_STARTS: { id: HookArea; starts: string[] }[] = HOOK_AREAS.map((a) => ({ id: a.id, starts: AREA_PATHS.filter(([, x]) => x === a.id).map(([s]) => '/api/' + s) }));
 
 export const MAX_HOOKS = 20;
 const MAX_FAILS = 20;
