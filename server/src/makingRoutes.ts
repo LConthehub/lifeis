@@ -2,7 +2,7 @@
  * The addresses for the things you keep (/api/things) and the projects that use them (/api/projects).
  * What they do is core/'s inventory.ts and projects.ts; this only reads what was sent and passes it on.
  */
-import { importHomebox, inventory, picker, pieces as piecesOf, sharedPhoto, sharedWithMe, lookOverHomebox, readHomebox, packing, pets, projects, upkeep, whatIsThis, MAX_PET_PHOTO, MAX_DOCUMENT, MAX_THING_PHOTO, STARTER_JOBS, type Db, type FieldInput, type FieldType, type JobInput, photoLibrary, MAX_PHOTO_BYTES, type Fetcher, type Sealer } from '../../core/src/index.ts';
+import { importHomebox, inventory, picker, pieces as piecesOf, thingLinks, sharedPhoto, sharedWithMe, lookOverHomebox, readHomebox, packing, pets, projects, upkeep, whatIsThis, MAX_PET_PHOTO, MAX_DOCUMENT, MAX_THING_PHOTO, STARTER_JOBS, type Db, type FieldInput, type FieldType, type JobInput, photoLibrary, MAX_PHOTO_BYTES, type Fetcher, type Sealer } from '../../core/src/index.ts';
 import { notUnderstood, queryNumber, read, Refusal, type Body, type Context, type Route } from './http.ts';
 
 const ID = '(\\d{1,15})';
@@ -126,6 +126,7 @@ export function makingRoutes(db: Db, tools?: { fetcher: Fetcher; sealer: Sealer 
   const library = (c: Context) => photoLibrary(db, c.user.id, c.clock, tools);
   const jobs = (c: Context) => upkeep(db, c.user.id, c.clock);
   const parts = (c: Context) => piecesOf(db, c.user.id, c.clock);
+  const links = (c: Context) => thingLinks(db, c.user.id, c.clock);
   const animals = (c: Context) => pets(db, c.user.id, c.clock);
   const boxes = (c: Context) => packing(db, c.user.id, c.clock);
   const petFrom = (body: Body) => ({
@@ -290,6 +291,15 @@ export function makingRoutes(db: Db, tools?: { fetcher: Fetcher; sealer: Sealer 
     ['PUT', at('things/pieces/:id'), async (c) => ({ json: await parts(c).update(c.id, pieceFrom(c.body)) })],
     ['DELETE', at('things/pieces/:id'), async (c) => ({ json: await parts(c).remove(c.id) })],
     ['POST', at('things/pieces/:id/shop'), async (c) => ({ json: await parts(c).shop(c.id) })],
+    // A thing's links: what a charger or cable powers, and what charges a thing. See core/'s thingLinks.ts.
+    ['GET', at('things/items/:id/links'), async (c) => ({ json: await links(c).list(c.id) })],
+    ['POST', at('things/items/:id/links'), async (c) => {
+      const other = c.body.other;
+      if (typeof other !== 'number' || !Number.isInteger(other)) throw new Refusal(400, 'Pick a thing to link.');
+      if (c.body.role !== 'powers' && c.body.role !== 'charged_by') throw new Refusal(400, 'Say whether it powers the thing or is charged by it.');
+      return { status: 201, json: await links(c).add(c.id, other, c.body.role) };
+    }],
+    ['DELETE', at('things/items/:id/links/[0-9]+'), async (c) => ({ json: await links(c).remove(c.id, Number(/\/([0-9]{1,15})$/.exec(c.path)?.[1] ?? 0)) })],
     ['GET', at('things/items/:id'), async (c) => ({ json: await things(c).getItem(c.id) })],
     ['PUT', at('things/items/:id'), async (c) => ({ json: await things(c).updateItem(c.id, itemFrom(c.body)) })],
     ['DELETE', at('things/items/:id'), async (c) => (await things(c).deleteItem(c.id), { status: 204 })],

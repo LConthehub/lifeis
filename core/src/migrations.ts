@@ -2615,6 +2615,23 @@ export const MIGRATIONS: Migration[] = [
       `ALTER TABLE ai_connections ADD COLUMN may_tidy_groceries INTEGER NOT NULL DEFAULT 0`,
     ],
   },
+  {
+    number: 105,
+    name: 'a thing can be linked to another thing, such as a charger to the phone it powers',
+    statements: [
+      // Nothing kept is changed. A link goes from one thing to another with a kind ('powers' for now: the first thing powers the second). Deleting either thing removes the link.
+      `CREATE TABLE thing_links (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        owner_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+        from_thing_id INTEGER NOT NULL REFERENCES items(id) ON DELETE CASCADE,
+        to_thing_id INTEGER NOT NULL REFERENCES items(id) ON DELETE CASCADE,
+        kind TEXT NOT NULL DEFAULT 'powers',
+        created_at TEXT NOT NULL,
+        UNIQUE (from_thing_id, to_thing_id, kind)
+      )`,
+      `CREATE INDEX thing_links_to ON thing_links (to_thing_id)`,
+    ],
+  },
 ];
 
 export const LATEST =MIGRATIONS[MIGRATIONS.length - 1]!.number;
