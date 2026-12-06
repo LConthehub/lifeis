@@ -114,3 +114,23 @@ it('links go out in the download and come back, only between things that match',
   const hers = (await inventory(db, carol, clock).listItems()).find((t) => t.name === 'Phone')!;
   expect((await links(carol).list(hers.id)).charged_by).toEqual([]);
 });
+
+it('two things with the same name and place: a link from a download goes to the older one (current behavior)', async () => {
+  // A second "Phone" with the same (empty) place, made after the first. The owner links the charger to the newer one.
+  const newer = (await things.createItem({ kind_id: await kindId(things, 'Gadgets'), name: 'Phone' })).id;
+  await links().add(charger, newer, 'powers');
+  expect(names((await links().list(newer)).charged_by)).toEqual(['Wall charger']);
+
+  const { files } = await splitDownload((await exportEverything(db, owner, clock)).bytes);
+  const bob = await person('bob');
+  const all = KINDS.filter((k) => k.importable).map((k) => k.key);
+  const done = await bringInDownload(db, bob, files, all, clock);
+  for (const kind of done.kinds) expect(kind.ok, `${kind.key}: ${kind.problem}`).toBe(true);
+
+  // Bob gets both Phones. The link lands on the older one (the lower id), not the one the owner linked.
+  const phones = (await inventory(db, bob, clock).listItems()).filter((t) => t.name === 'Phone').map((t) => t.id).sort((a, b) => a - b);
+  expect(phones).toHaveLength(2);
+  const [older, newest] = phones as [number, number];
+  expect(names((await links(bob).list(older)).charged_by)).toEqual(['Wall charger']);
+  expect((await links(bob).list(newest)).charged_by).toEqual([]);
+});

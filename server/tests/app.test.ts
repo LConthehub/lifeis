@@ -1367,6 +1367,39 @@ it("a charger is linked to the thing it powers over the web, found from both sid
   expect([removed.status, removed.json.charged_by]).toEqual([200, []]);
 }, 30_000);
 
+it('a link never reaches a private thing, a kid cannot link another person\'s thing, and a bad link is refused in plain words', async () => {
+  const admin = await owner();
+  expect((await admin.post('/api/things/catalog/make', { key: 'hunting.firearms' })).status).toBe(201);
+  const firearms = ((await admin.get('/api/things/kinds')).json as { id: number; name: string }[]).find((k) => k.name === 'Firearms')!.id;
+  const kind = ((await admin.post('/api/things/kinds', { name: 'Gadgets' })).json as { id: number; name: string }[]).find((k) => k.name === 'Gadgets')!.id;
+  const charger = (await admin.post('/api/things/items', { kind_id: kind, name: 'Wall charger' })).json.id;
+  const phone = (await admin.post('/api/things/items', { kind_id: kind, name: 'Phone' })).json.id;
+  const rifle = (await admin.post('/api/things/items', { kind_id: firearms, name: 'Deer rifle' })).json.id;
+
+  // A gun is never linked, shown or listed through the routes.
+  expect((await admin.post(`/api/things/items/${charger}/links`, { other: rifle, role: 'powers' })).status).toBe(404);
+  expect((await admin.post(`/api/things/items/${rifle}/links`, { other: charger, role: 'powers' })).status).toBe(404);
+  expect((await admin.get(`/api/things/items/${rifle}/links`)).status).toBe(404);
+  expect((await admin.get(`/api/things/items/${charger}/links`)).json.powers).toEqual([]);
+
+  // A kid's sign-in cannot link to the adult's thing.
+  await admin.post(`/api/things/items/${charger}/links`, { other: phone, role: 'powers' });
+  const kid = await kidMember(admin, 'junior');
+  const tried = await kid.post(`/api/things/items/${phone}/links`, { other: charger, role: 'charged_by' });
+  expect(tried.status).not.toBe(201);
+  expect((await admin.get(`/api/things/items/${phone}/links`)).json.charged_by.map((t: { name: string }) => t.name)).toEqual(['Wall charger']);
+
+  // A role other than the two, or a missing or non-whole thing, is a plain 400.
+  const bad = await admin.post(`/api/things/items/${charger}/links`, { other: phone, role: 'paid_by' });
+  expect([bad.status, bad.json.detail]).toEqual([400, 'Say whether it powers the thing or is charged by it.']);
+  const none = await admin.post(`/api/things/items/${charger}/links`, { role: 'powers' });
+  expect([none.status, none.json.detail]).toEqual([400, 'Pick a thing to link.']);
+  const text = await admin.post(`/api/things/items/${charger}/links`, { other: '4', role: 'powers' });
+  expect([text.status, text.json.detail]).toEqual([400, 'Pick a thing to link.']);
+  const half = await admin.post(`/api/things/items/${charger}/links`, { other: 1.5, role: 'powers' });
+  expect([half.status, half.json.detail]).toEqual([400, 'Pick a thing to link.']);
+}, 30_000);
+
 it('a database from before things and projects is upgraded, with a copy saved first', async () => {
   const admin = await owner();
   await admin.post('/api/kitchen/recipes', { title: 'Toast', ingredients_text: '2 slices bread' });

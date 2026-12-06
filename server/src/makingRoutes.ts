@@ -293,7 +293,12 @@ export function makingRoutes(db: Db, tools?: { fetcher: Fetcher; sealer: Sealer 
     ['POST', at('things/pieces/:id/shop'), async (c) => ({ json: await parts(c).shop(c.id) })],
     // A thing's links: what a charger or cable powers, and what charges a thing. See core/'s thingLinks.ts.
     ['GET', at('things/items/:id/links'), async (c) => ({ json: await links(c).list(c.id) })],
-    ['POST', at('things/items/:id/links'), async (c) => ({ status: 201, json: await links(c).add(c.id, (read.maybeWhole(c.body, 'other') ?? 0), c.body.role === 'charged_by' ? 'charged_by' : 'powers') })],
+    ['POST', at('things/items/:id/links'), async (c) => {
+      const other = c.body.other;
+      if (typeof other !== 'number' || !Number.isInteger(other)) throw new Refusal(400, 'Pick a thing to link.');
+      if (c.body.role !== 'powers' && c.body.role !== 'charged_by') throw new Refusal(400, 'Say whether it powers the thing or is charged by it.');
+      return { status: 201, json: await links(c).add(c.id, other, c.body.role) };
+    }],
     ['DELETE', at('things/items/:id/links/[0-9]+'), async (c) => ({ json: await links(c).remove(c.id, Number(/\/([0-9]{1,15})$/.exec(c.path)?.[1] ?? 0)) })],
     ['GET', at('things/items/:id'), async (c) => ({ json: await things(c).getItem(c.id) })],
     ['PUT', at('things/items/:id'), async (c) => ({ json: await things(c).updateItem(c.id, itemFrom(c.body)) })],

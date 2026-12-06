@@ -34,7 +34,7 @@ Each thing gets an asset number when you add it, such as `000-012`. The numbers 
 
 ### Chargers and cables
 
-Link a charger or cable to the thing it powers, so you can find either one from the other. On the charger's page, **Powers** has **+ Link a thing**: search your things and tap one. On the phone's page, **Charged by** lists its chargers, and **+ Link a charger** adds one. **Remove** takes a link away and keeps both things. Only your own things can be linked, and deleting a thing removes its links. The **Fits** box on a charger is still just a note.
+Link a charger or cable to the thing it powers, so you can find either one from the other. On the charger's page, **Powers** has **+ Link a thing**: search your things and tap one. On the phone's page, **Charged by** lists its chargers, and **+ Link a charger** adds one. **Remove** takes a link away and keeps both things. Only your own things can be linked, and deleting a thing removes its links. If two things have the same name and place, a link brought back from a download goes to the older one. The **Fits** box on a charger is still just a note.
 
 ### Pieces
 
