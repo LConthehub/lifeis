@@ -233,9 +233,11 @@ export async function remindHooks(db: Db, fetcher: Fetcher | undefined, now: Dat
     for (const w of wanted) {
       const before = await db.get<{ mark: string }>('SELECT mark FROM webhook_reminders WHERE hook_id = ? AND what = ? AND record_id = ?', [hook.id, w.event, w.id]);
       if (before?.mark === w.mark) continue;
-      await db.run('INSERT INTO webhook_reminders (hook_id, what, record_id, mark) VALUES (?, ?, ?, ?) ON CONFLICT(hook_id, what, record_id) DO UPDATE SET mark = excluded.mark', [hook.id, w.event, w.id, w.mark]);
       const action = w.event.split('.')[1]!;
-      if (await deliver(db, hook, fetcher, { event: w.event, area: w.area, action, record_id: w.id, at: now.toISOString(), delivery: deliveryId() }, now)) sent += 1;
+      // Kept as told only once it got there, so one that failed is tried again on the next run.
+      if (!await deliver(db, hook, fetcher, { event: w.event, area: w.area, action, record_id: w.id, at: now.toISOString(), delivery: deliveryId() }, now)) continue;
+      await db.run('INSERT INTO webhook_reminders (hook_id, what, record_id, mark) VALUES (?, ?, ?, ?) ON CONFLICT(hook_id, what, record_id) DO UPDATE SET mark = excluded.mark', [hook.id, w.event, w.id, w.mark]);
+      sent += 1;
     }
   }
   return sent;

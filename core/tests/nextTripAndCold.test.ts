@@ -3,7 +3,7 @@ import { beforeEach, expect, it } from 'vitest';
 import type { Db } from '../src/db.ts';
 import { kitchen, type Kitchen } from '../src/kitchen.ts';
 import { migrate } from '../src/migrations.ts';
-import { nextTrip, likelyNextTrip } from '../src/nextTrip.ts';
+import { nextTrip, likelyNextTrip, bringNextTripBack } from '../src/nextTrip.ts';
 import { coldOfAisle } from '../src/coldLast.ts';
 import { shopping } from '../src/shopping.ts';
 import { trips } from '../src/trips.ts';
@@ -70,6 +70,15 @@ it('uses a savings-book deal\'s end day for an item with none typed', async () =
   await nt.setSale(added.items[0]!.id, '2046-03-30');
   expect(Object.keys((await shop.summary()).next_deals)).toHaveLength(0);
   expect((await nt.setSale(added.items[0]!.id, null)).items[0]!.sale).toBeNull();
+});
+
+it('brings free-typed items back when the trip is done, even with a free-typed line already open', async () => {
+  // Neither line is a known food (no ingredient). One must not hide the other.
+  await db.run("INSERT INTO grocery (owner_id, ingredient_id, label, created_at) VALUES (?, NULL, 'paper towels', 'x')", [me]);
+  await db.run("INSERT INTO next_trip_items (owner_id, ingredient_id, label, created_at) VALUES (?, NULL, 'dish soap', 'x'), (?, NULL, 'Paper towels', 'x')", [me, me]);
+  expect(await bringNextTripBack(db, me, 'x')).toEqual(['dish soap']);
+  expect((await labels()).sort()).toEqual(['dish soap', 'paper towels']);
+  expect((await nextTrip(db, me, clock).view()).items).toHaveLength(0);
 });
 
 it('puts one item on the list now, or takes it off, without touching others', async () => {

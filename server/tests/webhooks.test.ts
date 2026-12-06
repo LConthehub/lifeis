@@ -211,4 +211,21 @@ it('a chore come due and pantry food run low are each told once, and low again o
   sent = [];
   await remindHooks(database.db, fetcher, new Date());
   expect(told()).toEqual([['pantry.low', milk.id]]);
+
+  // One that did not get there is tried again on the next run, and only until it does.
+  await admin.put('/api/kitchen/pantry', { name: 'milk', quantity: 4, unit: 'cup', low_at: 2 });
+  await remindHooks(database.db, fetcher, new Date());
+  await admin.put('/api/kitchen/pantry', { name: 'milk', quantity: 1, unit: 'cup', low_at: 2 });
+  await settle();
+  answer = 500;
+  sent = [];
+  await remindHooks(database.db, fetcher, new Date());
+  expect(told()).toEqual([['pantry.low', milk.id]]);
+  answer = 200;
+  sent = [];
+  await remindHooks(database.db, fetcher, new Date());
+  expect(told()).toEqual([['pantry.low', milk.id]]);
+  sent = [];
+  await remindHooks(database.db, fetcher, new Date());
+  expect(sent).toEqual([]);
 });

@@ -135,7 +135,7 @@ export function LeftoversSection({ adult, onChanged }) {
     <section className={`${cardClass} space-y-2`} data-section="leftovers">
       <div className="flex flex-wrap items-center gap-2">
         <h2 className="mr-auto font-semibold text-life-800 dark:text-life-50">Leftovers</h2>
-        {adult && <button type="button" onClick={() => setForm('new')} className={small}>+ Add</button>}
+        {adult && <button type="button" onClick={() => setForm('new')} className={small}>+ Add a leftover</button>}
       </div>
       {list.length === 0 ? (
         <>

@@ -46,7 +46,7 @@ export function saleOf(until: string, from: NextSale['from'], likelyDay: string,
 
 /** The day the next trip is likely to be: the usual gap after the last trip, and not before today. */
 export async function likelyNextTrip(q: Queries, owner: number, today: string): Promise<string> {
-  const days = (await q.all<{ day: string }>('SELECT day FROM shopping_trips WHERE owner_id = ? ORDER BY day DESC, id DESC LIMIT 6', [owner])).map((r) => r.day);
+  const days = (await q.all<{ day: string }>(`SELECT day FROM shopping_trips WHERE ${within('owner_id', await reachOf(q, owner))} ORDER BY day DESC, id DESC LIMIT 6`)).map((r) => r.day);
   const gaps = days.slice(0, -1).map((d, i) => dayNumber(d) - dayNumber(days[i + 1]!)).filter((g) => g > 0);
   const gap = gaps.length === 0 ? FALLBACK_GAP : Math.min(MOST_GAP, Math.max(LEAST_GAP, Math.round(gaps.reduce((a, b) => a + b, 0) / gaps.length)));
   const next = addDays(days[0] ?? today, gap);
@@ -64,10 +64,11 @@ export async function bringNextTripBack(tx: Queries, owner: number, at: string):
   const rows = await tx.all<Row>(`SELECT * FROM next_trip_items WHERE ${within('owner_id', reach)} ORDER BY id`);
   if (rows.length === 0) return [];
   const open = new Set((await tx.all<{ ingredient_id: number | null; label: string }>(`SELECT ingredient_id, label FROM grocery WHERE ${within('owner_id', reach)} AND done = 0`))
-    .flatMap((g) => [g.ingredient_id === null ? '' : `i${g.ingredient_id}`, `l${labelKey(g.label)}`]));
+    .flatMap((g) => g.ingredient_id === null ? [`l${labelKey(g.label)}`] : [`i${g.ingredient_id}`, `l${labelKey(g.label)}`]));
   const joined: string[] = [];
   for (const r of rows) {
-    if (!open.has(r.ingredient_id === null ? '' : `i${r.ingredient_id}`) && !open.has(`l${labelKey(r.label)}`)) {
+    const sameFood = r.ingredient_id !== null && open.has(`i${r.ingredient_id}`);
+    if (!sameFood && !open.has(`l${labelKey(r.label)}`)) {
       await tx.run('INSERT INTO grocery (owner_id, ingredient_id, label, quantity, unit, note, created_at) VALUES (?, ?, ?, ?, ?, ?, ?)',
         [owner, r.ingredient_id, r.label, r.quantity, r.unit, r.note, at]);
       joined.push(r.label);

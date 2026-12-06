@@ -252,7 +252,7 @@ await page.getByLabel('Add to the list').fill('zuc'); await wait(900);
 check('the groceries page does not scroll sideways', await noSideways());
 await shot('suggest');
 await page.goto(base + '/pantry'); await wait(1000);
-await page.getByRole('button', { name: '+ Add' }).click(); await wait(500);
+await page.getByRole('button', { name: '+ Add', exact: true }).click(); await wait(500);
 await dialog.getByLabel('Name *').fill('spin'); await wait(900);
 check('and the pantry offers it too', (await page.locator('#food-names option').evaluateAll((all) => all.map((o) => o.value))).includes('Spinach'));
 

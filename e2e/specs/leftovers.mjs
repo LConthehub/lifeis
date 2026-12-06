@@ -60,7 +60,7 @@ say('a recipe with cooked chicken sees it on hand: ' + JSON.stringify(can.missin
 // ---------- Added by hand, and the Pantry page ----------
 await page.goto(base + '/pantry'); await wait(1500);
 const section = page.locator('[data-section="leftovers"]');
-await section.getByRole('button', { name: '+ Add' }).click(); await wait(400);
+await section.getByRole('button', { name: '+ Add a leftover' }).click(); await wait(400);
 await dialog.getByLabel('What it is *').fill('Salmon');
 await dialog.getByLabel('Keeps (days)').fill('1');
 await dialog.getByRole('button', { name: 'Save leftovers' }).click(); await wait(1200);
