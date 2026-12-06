@@ -299,7 +299,7 @@ export function makingRoutes(db: Db, tools?: { fetcher: Fetcher; sealer: Sealer 
       if (c.body.role !== 'powers' && c.body.role !== 'charged_by') throw new Refusal(400, 'Say whether it powers the thing or is charged by it.');
       return { status: 201, json: await links(c).add(c.id, other, c.body.role) };
     }],
-    ['DELETE', at('things/items/:id/links/[0-9]+'), async (c) => ({ json: await links(c).remove(c.id, Number(/\/([0-9]{1,15})$/.exec(c.path)?.[1] ?? 0)) })],
+    ['DELETE', at('things/items/:id/links/[0-9]{1,15}'), async (c) => ({ json: await links(c).remove(c.id, Number(/\/([0-9]{1,15})$/.exec(c.path)?.[1] ?? 0)) })],
     ['GET', at('things/items/:id'), async (c) => ({ json: await things(c).getItem(c.id) })],
     ['PUT', at('things/items/:id'), async (c) => ({ json: await things(c).updateItem(c.id, itemFrom(c.body)) })],
     ['DELETE', at('things/items/:id'), async (c) => (await things(c).deleteItem(c.id), { status: 204 })],
