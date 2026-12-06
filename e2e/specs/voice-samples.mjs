@@ -537,6 +537,8 @@ if (voiceChecks) {
   await open('/pantry');
 }
 await page.getByRole('button', { name: /Flour/ }).first().click(); await wait(500);
+// A tap on a food shows its batches first; the form is behind "Edit food".
+await page.getByRole('button', { name: 'Edit food' }).click(); await wait(500);
 await page.getByRole('dialog').locator('form').screenshot({ path: shots + '/voice-' + prefix + '-pantry-form-375.png' });
 if (voiceChecks) {
   // Deleting that fails says so, and the food is still there.
