@@ -1756,7 +1756,6 @@ const importers: Record<string, Importer> = {
     return d;
   },
 
-  /** A fix for a recipe step. A recipe not kept, or a step it no longer has, is skipped. A step that already has a fix is left as it is. */
   /** The days recipes were cooked. A day with the same words on the same recipe is left as it is. */
   async cooked(c) {
     const d = blank();
@@ -1919,13 +1918,21 @@ const importers: Record<string, Importer> = {
       const added = await c.tx.run('INSERT INTO pantry (owner_id, ingredient_id, quantity, unit, location, place_id, expires_on, low_at, frozen_on, opened_on, thawed_on, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
         [c.owner, await ingredientFor(c.tx, c.owner, name!), quantity !== null && quantity >= 0 ? quantity : null, units.canonical(clean(cellOf(row, 'Unit'), 20)), place || null, placeId,
           first.expires_on, numberOf(cellOf(row, 'Running low at')), first.frozen_on, first.opened_on, first.thawed_on, c.at]);
-      if (quantity !== null && quantity > 0) made.set(key, { id: added.lastId, parts: [first] });
+      made.set(key, { id: added.lastId, parts: [first] });
       d.fresh += 1;
     }
     // A food with more than one row is split: the pantry row holds the total and the first batch's place and days.
     for (const one of made.values()) {
-      if (one.parts.length < 2) continue;
+      // A first row with no amount (or 0) is not a batch: the rows after it are the food.
+      one.parts = one.parts.filter((p) => p.quantity > 0);
+      if (one.parts.length === 0) continue;
       const total = one.parts.reduce((sum, p) => sum + p.quantity, 0);
+      if (one.parts.length === 1) {
+        const only = one.parts[0]!;
+        await c.tx.run('UPDATE pantry SET quantity = ?, place_id = ?, expires_on = ?, frozen_on = ?, opened_on = ?, thawed_on = ? WHERE id = ?',
+          [total, only.place_id, only.expires_on, only.frozen_on, only.opened_on, only.thawed_on, one.id]);
+        continue;
+      }
       const days = (pick: 'expires_on' | 'frozen_on' | 'thawed_on') => one.parts.map((p) => p[pick]).filter((x): x is string => Boolean(x)).sort()[0] ?? null;
       for (const p of one.parts) {
         await c.tx.run('INSERT INTO pantry_batches (pantry_id, quantity, place_id, opened_on, expires_on, frozen_on, thawed_on, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)',

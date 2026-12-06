@@ -190,7 +190,7 @@ function PantryForm({ item, onDone }) {
       </div>
       <datalist id="pantry-units">{['g', 'kg', 'oz', 'lb', 'ml', 'l', 'cup', 'tbsp', 'tsp', 'can', 'jar', 'bag', 'box', 'package'].map((u) => <option key={u} value={u} />)}</datalist>
       {form.split ? (
-        <p className="rounded-lg bg-life-50 p-3 text-sm text-gray-800 dark:bg-life-700 dark:text-life-50">This food is in {form.batches.length} batches. Change where each one is and its days from the food's page.</p>
+        <p className="rounded-lg bg-life-50 p-3 text-sm text-gray-800 dark:bg-life-700 dark:text-life-50">This food is in {form.batches.length} batches. Place and dates are set on each batch.</p>
       ) : (
         <>
           <Field label="Where">
@@ -329,7 +329,7 @@ function OpenedForm({ item, batch, send, error, back }) {
   const [many, setMany] = useState(batch.quantity !== null && batch.quantity > 1 ? '1' : batch.quantity !== null ? String(batch.quantity) : '');
   const [day, setDay] = useState(suggestion || printed || '');
   return (
-    <Sheet title="Opened" sub={`Open ${batchName(item, batch)} today.`} back={back} error={error}>
+    <Sheet title="Opened" sub={`${batchName(item, batch)}.`} back={back} error={error}>
       {batch.quantity !== null && batch.quantity > 1 && <HowMany batch={batch} value={many} onChange={setMany} label="How many you opened" />}
       <Field label="Use by"><input type="date" value={day} onChange={(e) => setDay(e.target.value)} className={`${inputClass} min-h-[44px]`} /></Field>
       <p data-suggestion className="text-sm text-gray-600 dark:text-life-200">

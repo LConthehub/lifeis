@@ -431,20 +431,28 @@ const TOOLS: ToolDef[] = [
       if (given.length > 40) throw new Problem(400, 'Add at most 40 things at a time');
       const kept = kitchen(db, live.owner, clock);
       const said: string[] = [];
-      // A place name nobody has is refused before anything is added.
+      // Every item is checked (name, amount, day, place) before the first is added, so a bad one adds nothing and a retry cannot double the rest.
       const spots = new Map<string, number>();
-      for (const one of given as Args[]) {
+      const checked: { name: string; amount: number | null; unit: string | null; date: string | null; place: string | null }[] = [];
+      for (const [at, one] of (given as Args[]).entries()) {
+        const where = (words: string) => given.length > 1 ? `Item ${at + 1}: ${words}` : words;
+        const name = text(one, 'name', 120, true)!;
+        if (!/[\p{L}\p{N}]/u.test(name)) throw new Problem(400, where('"name" says what it is, such as "flour". Nothing was added.'));
+        const amount = one.amount;
+        if (amount !== undefined && amount !== null && (typeof amount !== 'number' || !(amount > 0 && amount < 1e7))) throw new Problem(400, where('"amount" is a number more than 0. Nothing was added.'));
+        const date = text(one, 'date', 10);
+        if (date) {
+          try { dayNumber(date); } catch { throw new Problem(400, where('"date" is a day, like 2046-03-05. Nothing was added.')); }
+        }
         const place = text(one, 'place', 200);
         if (place && !spots.has(place)) spots.set(place, await kept.findPlace(place));
+        checked.push({ name, amount: typeof amount === 'number' ? amount : null, unit: text(one, 'unit', 30), date, place });
       }
-      for (const one of given as Args[]) {
-        const name = text(one, 'name', 120, true)!;
-        const amount = one.amount;
-        if (amount !== undefined && amount !== null && (typeof amount !== 'number' || !(amount > 0 && amount < 1e7))) throw new Problem(400, '"amount" is a number more than 0');
-        const date = text(one, 'date', 10);
-        if (date && !/^\d{4}-\d{2}-\d{2}$/.test(date)) throw new Problem(400, '"date" is a day, like 2046-03-05');
-        const done = await kept.addPantryAmount({ name, quantity: typeof amount === 'number' ? amount : null, unit: text(one, 'unit', 30), place_id: spots.get(text(one, 'place', 200) ?? '') ?? null, expires_on: date });
-        said.push(`${done.item.name} (now ${done.item.amount}${done.was_new ? ', new' : ''}${done.placed ? `, in ${done.item.place}` : text(one, 'place', 200) ? `, left where it already is${done.item.place ? `: ${done.item.place}` : ''}` : ''}${done.dated === 'set' ? `, use by ${date}` : done.dated === 'kept' ? `, it keeps its use-by day ${done.item.expires_on}` : ''})`);
+      for (const one of checked) {
+        const name = one.name;
+        const date = one.date;
+        const done = await kept.addPantryAmount({ name, quantity: one.amount, unit: one.unit, place_id: spots.get(one.place ?? '') ?? null, expires_on: date });
+        said.push(`${done.item.name} (now ${done.item.amount}${done.was_new ? ', new' : ''}${done.placed ? `, in ${done.item.place}` : one.place ? `, left where it already is${done.item.place ? `: ${done.item.place}` : ''}` : ''}${done.dated === 'set' ? `, use by ${date}` : done.dated === 'kept' ? `, it keeps its use-by day ${done.item.expires_on}` : ''})`);
       }
       return { text: `Added to the pantry: ${joined(said)}.`, what: `Added to the pantry: ${joined(said)}` };
     },

@@ -138,7 +138,6 @@ const tmdbAddress = (name: 'TMDB_API' | 'TMDB_IMAGES', real: string): string => 
   return set && /^https?:\/\//.test(set) ? set : real;
 };
 
-/** A number a page sent for a field of a title, or null for none. */
 /** A number the request has to carry. */
 const need = (value: number | null, name: string): number => value ?? (() => { throw notUnderstood(name); })();
 

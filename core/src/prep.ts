@@ -220,9 +220,13 @@ export function prep(db: Db, owner: number, clock: Clock = () => new Date()) {
       // A food split into batches: the frozen ones count (and the amount is theirs). Food with a batch already thawing needs no reminder.
       const parts = await db.all<{ quantity: number; place_id: number | null; thawed_on: string | null }>('SELECT quantity, place_id, thawed_on FROM pantry_batches WHERE pantry_id = ?', [p.id]);
       const list = parts.length > 0 ? parts : [{ quantity: p.quantity ?? 0, place_id: p.place_id, thawed_on: p.thawed_on }];
-      if (list.some((b) => b.thawed_on)) continue;
       const frozen: typeof list = [];
-      for (const b of list) if (b.place_id !== null ? isFreezerPath((await paths()).get(b.place_id)) : p.location === 'freezer') frozen.push(b);
+      const inFreezer = async (b: (typeof list)[number]) => (b.place_id !== null ? isFreezerPath((await paths()).get(b.place_id)) : p.location === 'freezer');
+      for (const b of list) if (await inFreezer(b)) frozen.push(b);
+      // Only a split food can have one batch thawing while another is frozen; a stale day on a plain row means nothing.
+      let thawing = false;
+      if (parts.length > 0) for (const b of parts) if (b.thawed_on && !(await inFreezer(b))) thawing = true;
+      if (thawing) continue;
       if (frozen.length === 0) continue;
       const lead = thawLead(parts.length > 0 ? frozen.reduce((sum, b) => sum + b.quantity, 0) : p.quantity, p.unit);
       const due: Moment = lead.big ? { day: addDays(m.day, -lead.days), time: '08:00' } : { day: addDays(m.day, -1), time: NIGHT_AT };
