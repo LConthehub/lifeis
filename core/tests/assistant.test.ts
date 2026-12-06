@@ -427,7 +427,7 @@ it("never shows Claude another person's things, films or private spending", asyn
   expect(all).toContain('Garden Hour');
   expect(all).not.toMatch(/Hidden skillet|Secret Film|Present for Ana|Necklace/);
   // No write tools without the kitchen, and the calendar is held to 60 days.
-  expect((asked[0]!.body as unknown as Sent).tools.map((t) => t.name)).toEqual(['get_things', 'get_spending', 'get_calendar', 'get_media']);
+  expect((asked[0]!.body as unknown as Sent).tools.map((t) => t.name)).toEqual(['get_things', 'get_spending', 'get_calendar', 'get_media', 'suggest_wanted']);
   expect((got.given.looked_up as { returned: { until?: string } }[])[3]!.returned.until).toBe('2046-05-03');
 });
 
