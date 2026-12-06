@@ -354,6 +354,26 @@ it('the MealBoard routes: an adult looks over and brings in, a kid can read name
   }
 });
 
+it('pasted MealBoard text: an adult looks it over and brings recipes in, a kid and a helper cannot', async () => {
+  const { owner, helperId } = await household();
+  const charlie = await signedIn('charlie');
+  const loretta = await signedIn('loretta');
+  const text = 'Subject: Fwd: Oat Bars\n\nOat Bars\nCategory: Snacks\nIngredients\n2 cups oats\nMethod\nMix and bake.\n\nSent from my iPhone';
+  const looked = await owner.post('/api/kitchen/mealboard/paste/read', { text });
+  expect([looked.status, looked.json]).toEqual([200, { recipes: [{ title: 'Oat Bars', tags: ['Snacks'], ingredients: 1, already: false, why: null }], groceries: [], skipped: 0 }]);
+  expect((await owner.get('/api/kitchen/recipes')).json).toEqual([]); // looking keeps nothing
+  const brought = await owner.post('/api/kitchen/mealboard/paste', { text });
+  expect([brought.status, brought.json]).toEqual([201, { added: 1, already: 0, left_out: 0, failed: [] }]);
+  expect((await owner.post('/api/kitchen/mealboard/paste', { text, leave: [0] })).json).toEqual({ added: 0, already: 0, left_out: 1, failed: [] });
+  expect((await owner.post('/api/kitchen/mealboard/paste/read', { text: '  ' })).status).toBe(400);
+  expect((await owner.post('/api/kitchen/mealboard/paste', { text, leave: 'all' })).status).toBe(422); // not understood
+  await owner.put(`/api/household/signins/${helperId}`, { parts: ['kitchen/grocery'] });
+  for (const address of ['/api/kitchen/mealboard/paste/read', '/api/kitchen/mealboard/paste']) {
+    expect(`${address} ${(await charlie.post(address, { text })).status}`).toBe(`${address} 403`);
+    expect(`${address} ${(await loretta.post(address, { text })).status}`).toBe(`${address} 403`);
+  }
+});
+
 it('a helper sees only what was shared by name, reads and checks off, and cannot add, change or remove', async () => {
   const { owner, helperId } = await household();
   const loretta = await signedIn('loretta');

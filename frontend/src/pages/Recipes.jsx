@@ -6,6 +6,7 @@ import { inApp } from '../where';
 import CookingView from '../components/CookingView';
 import Picture from '../components/Picture';
 import RecipeFile from '../components/RecipeFile';
+import MealBoardPaste from '../components/MealBoardPaste';
 import { shrink } from '../components/shrink';
 import { BulkBar, PickBox, SelectButton, TagChips, TagFilter, TagPicker, saveTags, useSelecting } from '../components/tags';
 import { RecipePrep } from '../components/PrepSteps';
@@ -101,7 +102,7 @@ export default function Recipes() {
   );
 }
 
-const WAYS = [['web', 'From a website'], ['photo', 'From a photo or a book'], ['text', 'Paste the text'], ['file', 'Many, from another app']];
+const WAYS = [['web', 'From a website'], ['photo', 'From a photo or a book'], ['text', 'Paste the text'], ['file', 'Many, from another app'], ['mealboard', 'From MealBoard']];
 
 /** A recipe from somewhere else: a web page, a photo of a page or a card, or text pasted in. */
 function BringIn({ onDraft, onDone }) {
@@ -118,6 +119,7 @@ function BringIn({ onDraft, onDone }) {
       {way === 'photo' && <FromPhoto onDraft={onDraft} />}
       {way === 'text' && <ImportForm onDone={onDone} />}
       {way === 'file' && <RecipeFile onDone={() => onDone([])} />}
+      {way === 'mealboard' && <MealBoardPaste onDone={() => onDone([])} />}
     </div>
   );
 }

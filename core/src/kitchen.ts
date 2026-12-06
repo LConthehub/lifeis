@@ -23,6 +23,7 @@ import type {
 } from './kitchenTypes.ts';
 import { EAT_DEFAULTS, nearestMeal, tidyStep } from './prep.ts';
 import { builtInMeal, readMealBoardRest, type BoardMeal, type BoardRest } from './mealBoard.ts';
+import { readMealBoardPaste } from './mealBoardPaste.ts';
 import { minutesInStep } from './cookTimer.ts';
 import { Problem } from './problem.ts';
 import { sharing, within } from './household.ts';
@@ -1520,6 +1521,57 @@ export function kitchen(db: Db, owner: number, clock: Clock = () => new Date()) 
           added += 1;
         }
         return { found: recipes.length + failed.length, added, already, pictures, failed };
+      });
+    },
+
+    /**
+     * What text pasted out of MealBoard's emails or messages holds, and nothing kept: each recipe (with whether
+     * it is in Life Is already, by the same name and first ingredient) and each thing to buy (with whether it is
+     * on the list already). A recipe that saving would refuse is named with why.
+     */
+    async lookOverMealBoardPaste(text: string): Promise<{
+      recipes: { title: string; tags: string[]; ingredients: number; already: boolean; why: string | null }[];
+      groceries: { text: string; label: string; amount: string | null; note: string | null; already: boolean }[];
+      skipped: number;
+    }> {
+      const read = readMealBoardPaste(text);
+      const kept = await keptRecipeKeys(db);
+      const recipes = read.recipes.map((input) => {
+        let why: string | null = null;
+        try { recipeValues(input); } catch (problem) { why = problem instanceof Problem ? problem.message : "It couldn't be read"; }
+        const key = recipeKey(input.title, input.ingredients_text);
+        const already = why === null && kept.has(key);
+        if (why === null) kept.add(key); // the same recipe twice in one paste is one new recipe
+        return { title: input.title, tags: input.tags ?? [], ingredients: splitLines(input.ingredients_text, 'ingredients').filter((l) => !l.is_heading).length, already, why };
+      });
+      const groceries = read.groceries.length ? (await part.lookOverGroceries(read.groceries.join('\n'))).lines : [];
+      return { recipes, groceries, skipped: read.skipped };
+    },
+
+    /**
+     * Keep the recipes found in text pasted out of MealBoard, all in one change, except those whose places in
+     * the look-over are in `leave`. A recipe already here is left as it is. Pasting the same text again adds
+     * nothing. Its grocery list is added through the pasted-list address, as the look-over showed it.
+     */
+    async bringInMealBoardPaste(text: string, leave: number[] = []): Promise<{ added: number; already: number; left_out: number; failed: Unread[] }> {
+      const read = readMealBoardPaste(text);
+      const skip = new Set(leave);
+      return atomic(db, async (tx) => {
+        const kept = await keptRecipeKeys(tx);
+        let added = 0;
+        let already = 0;
+        let leftOut = 0;
+        const failed: Unread[] = [];
+        for (const [place, input] of read.recipes.entries()) {
+          if (skip.has(place)) { leftOut += 1; continue; }
+          try { recipeValues(input); } catch (problem) { failed.push({ name: input.title, why: problem instanceof Problem ? problem.message : "It couldn't be read" }); continue; }
+          const key = recipeKey(input.title, input.ingredients_text);
+          if (kept.has(key)) { already += 1; continue; }
+          await createIn(tx, input);
+          kept.add(key);
+          added += 1;
+        }
+        return { added, already, left_out: leftOut, failed };
       });
     },
 
