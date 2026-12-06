@@ -718,7 +718,7 @@ export function kitchen(db: Db, owner: number, clock: Clock = () => new Date()) 
     await writeBatches(tx, row, parts);
   }
 
-  /** The household's places that are a fridge (any part of the path says so), for "Move to thaw". */
+  /** The household's places that are a fridge (any part of the path says so), for moving food out of a freezer. */
   async function fridgePlaces(q: Queries): Promise<{ id: number; path: string }[]> {
     const paths = placePaths(await q.all(`SELECT id, parent_id, name, note FROM places WHERE ${mine('owner_id')}`));
     return [...paths.entries()].filter(([, path]) => isFridgePath(path)).map(([id, path]) => ({ id, path })).sort((a, b) => a.path.localeCompare(b.path));

@@ -1,7 +1,7 @@
 /**
  * Frozen food and thawing. The few numbers the owner chose live here and nowhere else:
  *
- *   - "Move to thaw": the use-by day counts from the day the food is moved to a fridge place. Tofu 3 days, ground
+ *   - Moving a batch out of a freezer to a fridge place: the use-by day counts from the day it is moved. Tofu 3 days, ground
  *     meat and poultry 1 day, roasts and chops 3 days. Anything else: no use-by is set (the person can type one).
  *   - Thaw reminders from the meal plan: a small item goes to the fridge the night before. A big one with a weight
  *     (5 pounds or more) takes about one day per 5 pounds, plus one spare day, rounded up.

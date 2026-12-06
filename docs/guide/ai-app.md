@@ -54,7 +54,7 @@ Only when you check **It may add things** and also check the section it belongs 
 - A calendar event (Calendar).
 - A reminder (Calendar).
 - A title on a list (Lists).
-- More of something in the pantry, with an amount if it knows one (Kitchen). Something already there gets more, and a new one is made. It sets no use-by day and no place.
+- More of something in the pantry, with an amount if it knows one (Kitchen). Something already there gets more, and a new one is made. It can give a use-by day and a place. A food that already has a use-by day keeps the earlier one, and one that is kept somewhere stays there.
 
 Each grocery line, event, reminder and title it adds is marked "Added by" and the connection's name. The pantry has no place for that mark, so a pantry add shows only in the log.
 

@@ -1,4 +1,4 @@
-// Frozen food: "Move to thaw" on a pantry item kept in a freezer (a block of tofu: one of three moves, use-by 3 days on),
+// Frozen food: Move on a batch kept in a freezer (a block of tofu: one of three moves to the fridge, use-by 3 days on),
 // a 14 lb turkey (all of it moves; the meal says when to), the meal's "Move to the fridge by" line on the week and on Home,
 // the cold water way once the day has passed, and a Frozen on date. At phone width (375px), with pictures.
 import { browserChoice } from '../browser.mjs';
@@ -41,38 +41,44 @@ await page.goto(base + '/pantry'); await wait(1200);
 let t = await text();
 say('the freezer shows when the tofu was frozen: ' + /Frozen [A-Z][a-z]{2} \d/.test(t), /Frozen [A-Z][a-z]{2} \d/.test(t));
 await page.getByRole('button', { name: /Tofu/ }).first().click(); await wait(500);
-say('the tofu has a Frozen on date and a Move to thaw button', await dialog.getByLabel('Frozen on').inputValue() === inDays(-20) && await dialog.getByRole('button', { name: 'Move to thaw' }).isVisible());
-await dialog.getByRole('button', { name: 'Move to thaw' }).click(); await wait(300);
+say('the tofu has one batch with a Move button', await dialog.locator('[data-batch]').count() === 1 && await dialog.getByRole('button', { name: 'Move' }).isVisible());
+await dialog.getByRole('button', { name: 'Move' }).click(); await wait(300);
+await dialog.getByLabel('How many to move').fill('1');
+await dialog.getByRole('button', { name: 'Fridge', exact: true }).click(); await wait(300);
 const says = await dialog.locator('[data-thaw-says]').innerText();
-say('it says one moves and the use-by, counted from today: ' + says, /^One moves to the fridge\. Use by [A-Z][a-z]{2} \d+\.$/.test(says));
+say('it says it starts to thaw, with the use-by counted from today: ' + says, /^It starts to thaw\. Use by [A-Z][a-z]{2} \d+\.$/.test(says));
 await shot('choice');
-await dialog.getByRole('button', { name: 'Move to the fridge' }).click(); await wait(1000);
+await dialog.getByRole('button', { name: 'Move', exact: true }).last().click(); await wait(1000);
 const pantry = await send('GET', '/api/kitchen/pantry?look=1');
 const tofu = pantry.items.find((i) => i.name.toLowerCase() === 'tofu');
-say('one block is thawing in Kitchen > Fridge with a use-by 3 days on, two stay frozen: ' + JSON.stringify(tofu.thawing),
-  tofu.quantity === 3 && tofu.thawing?.quantity === 1 && tofu.thawing.expires_on === inDays(3) && tofu.thawing.place === 'Kitchen › Fridge' && tofu.place === 'Kitchen › Freezer');
-t = await text();
-say('the list says 1 block thawing with its use-by', /1 block thawing in Kitchen › Fridge, use by/.test(t));
+const warm = tofu.batches.find((b) => !b.in_freezer);
+say('one block is thawing in Kitchen > Fridge with a use-by 3 days on, two stay frozen: ' + JSON.stringify(tofu.batches.map((b) => [b.amount, b.place, b.expires_on])),
+  tofu.quantity === 3 && tofu.split && warm?.quantity === 1 && warm.expires_on === inDays(3) && warm.place === 'Kitchen › Fridge' && tofu.batches.some((b) => b.in_freezer && b.quantity === 2));
+say('the batch view stays open and lists both, one thawing', await dialog.locator('[data-batch]').count() === 2 && /Thawing since/.test(await dialog.innerText()));
 await shot('moved');
+await page.keyboard.press('Escape'); await wait(300);
+t = await text();
+say('the list says it is in 2 places', /In 2 places/.test(t));
 
 await page.getByRole('button', { name: /Turkey/ }).first().click(); await wait(500);
-await dialog.getByRole('button', { name: 'Move to thaw' }).click(); await wait(300);
-say('a weight moves all of it', /^It moves to the fridge\. Use by/.test(await dialog.locator('[data-thaw-says]').innerText()));
-await dialog.getByRole('button', { name: 'Not now' }).click(); await wait(200);
+await dialog.getByRole('button', { name: 'Move' }).click(); await wait(300);
+await dialog.getByRole('button', { name: 'Fridge', exact: true }).click(); await wait(300);
+say('a weight moves all of it, and says the use-by', /^It starts to thaw\. Use by/.test(await dialog.locator('[data-thaw-says]').innerText()));
 await page.keyboard.press('Escape');
 await wait(300);
 const peas = pantry.items.find((i) => i.name.toLowerCase() === 'peas');
 say('food with no number gets no use-by suggested', peas.thaw_days === null);
-await send('POST', `/api/kitchen/pantry/${peas.id}/thaw`, {});
+await send('POST', `/api/kitchen/pantry/${peas.id}/move`, { place_id: pantry.fridges[0].id });
 const peasNow = (await send('GET', '/api/kitchen/pantry?look=1')).items.find((i) => i.name.toLowerCase() === 'peas');
 say('and moving it sets none', peasNow.expires_on === null && peasNow.place === 'Kitchen › Fridge');
 
 // ---------- the meal plan says when ----------
 const bird = await send('POST', '/api/kitchen/recipes', { title: 'Roast turkey', servings: 8, ingredients_text: '14 lb turkey\n1 cup stock', steps_text: 'Roast.' });
 const bowl = await send('POST', '/api/kitchen/recipes', { title: 'Tofu bowl', servings: 2, ingredients_text: '1 block tofu\n1 cup rice', steps_text: 'Fry.' });
-await send('POST', `/api/kitchen/pantry/${tofu.id}/thawed-used`);
 // Turkey goes back to the freezer for the plan.
 await send('PUT', '/api/kitchen/pantry', { name: 'Turkey', quantity: 14, unit: 'lb', place_id: (await send('GET', '/api/things/places')).find((p) => p.path === 'Kitchen › Freezer').id });
+// A food with a batch already thawing has no thaw line, so start the tofu over, all frozen.
+await send('DELETE', `/api/kitchen/pantry/${tofu.id}`);
 await send('PUT', '/api/kitchen/pantry', { name: 'Tofu', quantity: 3, unit: 'block', place_id: (await send('GET', '/api/things/places')).find((p) => p.path === 'Kitchen › Freezer').id });
 const feast = await send('POST', '/api/kitchen/plan', { day: inDays(6), meal: 'dinner', recipe_id: bird.id });
 const supper = await send('POST', '/api/kitchen/plan', { day: inDays(2), meal: 'dinner', recipe_id: bowl.id });
