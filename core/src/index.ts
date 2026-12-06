@@ -14,6 +14,8 @@ export { serialDb } from './serialDb.ts';
 export type { Connection } from './serialDb.ts';
 export { inventory, sharedWithMe, sharedPhoto, stickerCode, thingStickerCode, plainBarcode, FIELD_TYPES, MAX_THING_PHOTO, GONE_HOW, assetLabel, assetNumber } from './inventory.ts';
 export type { GunLine, Guard, SharedThing, PlaceSticker, ThingSticker, ActivitySummary, Gone, GoneInput, GoneHow, OwnField } from './inventory.ts';
+export { thingLinks } from './thingLinks.ts';
+export type { LinkedThing, ThingLinks, ThingLinksOf } from './thingLinks.ts';
 export { pieces, PIECE_STATES } from './pieces.ts';
 export type { Piece, PieceInput, PieceState, Pieces, PiecesOf } from './pieces.ts';
 export type { HistoryEntry, HistoryWhat } from './history.ts';
@@ -77,7 +79,7 @@ export { followedCalendars, followedDue, readCalendar, FOLLOW_SERVICE, SHOWS } f
 export type { Followed, FollowedCalendars, FollowInput, ReadEvent, Show } from './follow.ts';
 export { recipeFromPage, recipeFromWeb, RECIPE_WEB_SERVICE } from './recipeWeb.ts';
 export { makeBackup, restoreBackup, PASSPHRASE_MIN } from './backup.ts';
-export { accessNow, decide, isPaidPath, ENDED_MESSAGE, PAID_PARTS, PRICE, TRIAL_DAYS, type Access, type Held } from './access.ts';
+export { accessNow, decide, earlierTrial, isPaidPath, ENDED_MESSAGE, PAID_PARTS, PRICE, TRIAL_DAYS, type Access, type Held } from './access.ts';
 export { money } from './money.ts';
 export { budget, perMonth, billPerMonth, incomeIn, billDates, INCOME_EVERY } from './budget.ts';
 export type { Budget, BudgetTools, BillLine, Goal, GoalQuestion, IncomeLine, Safe, Year } from './budget.ts';

@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import Icon from './Icon';
 import { StepTimer } from './CookTimers';
+import UnlockButtons from './UnlockButtons';
 
 /**
  * One dish on the cooking screen, in its two layouts, and the small form that fixes a step's amounts.
@@ -185,7 +186,7 @@ export function nameOf(text) {
   return name.charAt(0).toUpperCase() + name.slice(1);
 }
 
-export function FixAmounts({ dish, step, onSave, onClear, onClose }) {
+export function FixAmounts({ dish, step, onSave, onClear, onClose, ended = false, price = '' }) {
   const lines = dish.recipe.ingredients.map((l, index) => ({ l, index })).filter(({ l }) => !l.is_heading);
   const same = (a, b) => String(a).toLowerCase() === String(b).toLowerCase();
   const [rows, setRows] = useState(() => lines.map(({ l, index }) => {
@@ -215,22 +216,28 @@ export function FixAmounts({ dish, step, onSave, onClear, onClose }) {
         <h2 className="text-lg font-semibold text-life-800 dark:text-life-50">Fix amounts</h2>
         <p className="mt-1 break-words text-sm text-gray-700 dark:text-life-100">{step.text}</p>
         <p className="mt-2 text-sm text-gray-600 dark:text-life-200">Check what this step uses. Add an amount if you like. Everyone who cooks this recipe sees it.</p>
+        {ended && (
+          <div role="note" data-fix-ended className="mt-3 rounded-lg bg-honey-100 px-3 py-2 text-sm text-honey-700">
+            <p>The free trial has ended, so fixes can't be saved. Unlock Life Is to change them.</p>
+            <UnlockButtons price={price} />
+          </div>
+        )}
         <ul className="mt-3 space-y-2">
           {rows.map((r, i) => (
             <li key={r.index} className="rounded-xl border border-life-200 px-3 py-2 dark:border-life-600">
               <label className="flex min-h-[44px] items-center gap-3 text-base">
-                <input ref={i === 0 ? first : null} type="checkbox" checked={r.on} onChange={(e) => set(i, { on: e.target.checked })} className="h-6 w-6 shrink-0 accent-life-600" />
+                <input ref={i === 0 ? first : null} type="checkbox" disabled={ended} checked={r.on} onChange={(e) => set(i, { on: e.target.checked })} className="h-6 w-6 shrink-0 accent-life-600" />
                 <span className="min-w-0 break-words">{r.text}</span>
               </label>
-              {r.on && <input value={r.amount} onChange={(e) => set(i, { amount: e.target.value })} maxLength={80} aria-label={`Amount for ${r.text}`} placeholder="Amount (optional)"
+              {r.on && <input value={r.amount} disabled={ended} onChange={(e) => set(i, { amount: e.target.value })} maxLength={80} aria-label={`Amount for ${r.text}`} placeholder="Amount (optional)"
                 className="mt-1 min-h-[44px] w-full rounded-xl border-2 border-life-300 bg-card px-3 text-base text-gray-900 dark:border-life-500 dark:bg-life-900 dark:text-life-50" />}
             </li>
           ))}
         </ul>
         {problem && <p role="alert" className="mt-2 text-sm text-red-700 dark:text-red-300">{problem}</p>}
         <div className="mt-4 flex flex-wrap gap-2">
-          <button type="button" disabled={busy} onClick={save} className="min-h-[48px] rounded-full bg-life-700 px-6 text-base font-semibold text-white disabled:opacity-50">Save fix</button>
-          {step.fixed && <button type="button" disabled={busy} onClick={() => go(onClear)} className="min-h-[48px] rounded-full border-2 border-life-500 px-5 text-base font-semibold text-life-700 dark:border-life-300 dark:text-life-100">Clear my fix</button>}
+          <button type="button" disabled={busy || ended} onClick={save} className="min-h-[48px] rounded-full bg-life-700 px-6 text-base font-semibold text-white disabled:opacity-50">Save fix</button>
+          {step.fixed && <button type="button" disabled={busy || ended} onClick={() => go(onClear)} className="min-h-[48px] rounded-full border-2 border-life-500 px-5 text-base font-semibold text-life-700 dark:border-life-300 dark:text-life-100">Clear my fix</button>}
           <button type="button" onClick={onClose} className="min-h-[48px] rounded-full px-5 text-base font-semibold text-life-700 underline dark:text-life-100">Never mind</button>
         </div>
       </div>

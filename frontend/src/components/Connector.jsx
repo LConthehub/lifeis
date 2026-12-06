@@ -43,7 +43,7 @@ export function SectionTicks({ sections, value, onChange, name = 'sections' }) {
 
 export function ConnectorService() {
   const [c, setC] = useState(null);
-  const [editing, setEditing] = useState(null); // { id, name, sections, may_add, may_change_pantry }
+  const [editing, setEditing] = useState(null); // { id, name, sections, may_add, may_change_pantry, may_tidy_groceries }
   const [cutting, setCutting] = useState(null);
   const [message, setMessage] = useState(null);
   const [busy, setBusy] = useState(false);
@@ -61,7 +61,7 @@ export function ConnectorService() {
   const seeing = (conn) => (conn.sections.length ? conn.sections.map((id) => names[id] ?? id).join(', ') : 'Nothing yet');
   const save = (e) => {
     e.preventDefault();
-    run(() => axios.put(`/api/connector/connections/${editing.id}`, { name: editing.name, sections: editing.sections, may_add: editing.may_add, may_change_pantry: editing.may_change_pantry }), 'Saved.')
+    run(() => axios.put(`/api/connector/connections/${editing.id}`, { name: editing.name, sections: editing.sections, may_add: editing.may_add, may_change_pantry: editing.may_change_pantry, may_tidy_groceries: editing.may_tidy_groceries }), 'Saved.')
       .then(() => setEditing(null));
   };
 
@@ -125,7 +125,11 @@ export function ConnectorService() {
                             <HowThisWorks>{(c.adds_more ?? []).map((line) => <p key={line}>{line}</p>)}</HowThisWorks>
                             <label className="flex min-h-[44px] items-start gap-3 text-sm text-gray-800 dark:text-life-50">
                               <input type="checkbox" checked={editing.may_change_pantry} onChange={(e) => setEditing({ ...editing, may_change_pantry: e.target.checked })} className="mt-0.5 h-5 w-5 flex-none" />
-                              <span>It may change pantry amounts <span className="block text-xs text-gray-500 dark:text-life-300">It can set how much of something is in your pantry, or mark it used up. It never deletes.</span></span>
+                              <span>It may change pantry amounts <span className="block text-xs text-gray-500 dark:text-life-300">It can set how much of something is in your pantry, or mark it used up. It never removes an item.</span></span>
+                            </label>
+                            <label className="flex min-h-[44px] items-start gap-3 text-sm text-gray-800 dark:text-life-50">
+                              <input type="checkbox" checked={editing.may_tidy_groceries} onChange={(e) => setEditing({ ...editing, may_tidy_groceries: e.target.checked })} className="mt-0.5 h-5 w-5 flex-none" />
+                              <span>It may check off and remove grocery lines <span className="block text-xs text-gray-500 dark:text-life-300">It can check lines off and put them back. It can also remove a line for good, and your AI app asks you first. It removes nothing else.</span></span>
                             </label>
                             <div className="flex flex-wrap gap-2">
                               <button type="submit" disabled={busy} className={solid}>Save</button>
@@ -139,7 +143,7 @@ export function ConnectorService() {
                               <span className="text-xs text-gray-600 dark:text-life-200">{conn.app_name}</span>
                             </div>
                             <p className="text-sm text-gray-700 dark:text-life-100">May see: {seeing(conn)}</p>
-                            <p className="text-sm text-gray-700 dark:text-life-100">{conn.may_add ? 'It may add things.' : 'It may not add things.'}{conn.may_change_pantry ? ' It may change pantry amounts.' : ''}</p>
+                            <p className="text-sm text-gray-700 dark:text-life-100">{conn.may_add ? 'It may add things.' : 'It may not add things.'}{conn.may_change_pantry ? ' It may change pantry amounts.' : ''}{conn.may_tidy_groceries ? ' It may check off and remove grocery lines.' : ''}</p>
                             <p className="text-xs text-gray-600 dark:text-life-200">{conn.last_used_on ? `Last used ${dayWords(conn.last_used_on)}` : 'Never used'}. Ends by itself on {dayWords(conn.ends_on)} if it isn't used.</p>
                             {cutting === conn.id ? (
                               <div className="flex flex-wrap items-center gap-2">
@@ -149,7 +153,7 @@ export function ConnectorService() {
                               </div>
                             ) : (
                               <div className="flex flex-wrap gap-2">
-                                <button type="button" onClick={() => { setEditing({ id: conn.id, name: conn.name, sections: conn.sections, may_add: conn.may_add, may_change_pantry: conn.may_change_pantry }); setMessage(null); }} className={quiet} aria-label={`Change ${conn.name}`}>Change</button>
+                                <button type="button" onClick={() => { setEditing({ id: conn.id, name: conn.name, sections: conn.sections, may_add: conn.may_add, may_change_pantry: conn.may_change_pantry, may_tidy_groceries: conn.may_tidy_groceries }); setMessage(null); }} className={quiet} aria-label={`Change ${conn.name}`}>Change</button>
                                 <button type="button" onClick={() => setCutting(conn.id)} className={danger} aria-label={`Cut off ${conn.name}`}>Cut off</button>
                               </div>
                             )}

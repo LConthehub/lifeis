@@ -351,6 +351,7 @@ it('the upgrade on an existing database keeps its kinds, fields and things, and 
   const kind = old.find((k) => k.name === 'Cast iron')!;
   const skillet = await things().createItem({ kind_id: kind.id, name: 'Griswold skillet', values: { [kind.fields[0]!.id]: 'Griswold' } });
   await db.run('DROP TABLE recipe_cooked');
+  await db.run('DROP TABLE thing_links');
   await db.run('DROP TABLE cooking_step_fixes');
   await db.run('DROP TABLE cooking_places');
   await db.run('ALTER TABLE pantry DROP COLUMN frozen_on');
@@ -369,6 +370,7 @@ it('the upgrade on an existing database keeps its kinds, fields and things, and 
   await db.run('ALTER TABLE kinds DROP COLUMN safe_for');
   await db.run('ALTER TABLE kind_fields DROP COLUMN shown_for');
   for (const table of ['upkeep_jobs', 'money_goals']) await db.run(`ALTER TABLE ${table} DROP COLUMN made_on`);
+  await db.run('ALTER TABLE ai_connections DROP COLUMN may_tidy_groceries');
   await db.run('ALTER TABLE ai_connections DROP COLUMN may_change_pantry');
   await db.run('PRAGMA user_version = 90');
   expect(await migrate(db)).toBeGreaterThanOrEqual(91);

@@ -8,7 +8,7 @@
  * There is no sign-in, because there is nobody to tell apart: the device belongs to one person, and the
  * device's own lock is the front door. So the few addresses about accounts answer for that one person.
  */
-import { accessNow, decide, displayName, kitchen, makeBackup, restoreBackup, ENDED_MESSAGE, Problem } from '../../../core/src/index.ts';
+import { accessNow, decide, earlierTrial, displayName, kitchen, makeBackup, restoreBackup, ENDED_MESSAGE, Problem } from '../../../core/src/index.ts';
 import { everydayRoutes } from '../../../server/src/everydayRoutes.ts';
 import { Refusal } from '../../../server/src/http.ts';
 
@@ -61,12 +61,20 @@ export async function deviceAnswers(db, outside = {}, held = null, extras = {}) 
     ['GET', /^\/api\/account$/, account],
     ['PUT', /^\/api\/account$/, account],
     // Everything on this device as one file only a passphrase opens, and bringing such a file back.
-    ['POST', /^\/api\/device\/backup$/, async (c) => ({ body: await makeBackup(db, c.body.passphrase, clock), headers: { 'Content-Type': 'application/octet-stream' } })],
+    ['POST', /^\/api\/device\/backup$/, async (c) => ({ body: await makeBackup(db, c.body.passphrase, clock, standing.trial_started), headers: { 'Content-Type': 'application/octet-stream' } })],
     ['POST', /^\/api\/device\/restore$/, async (c) => {
       if (typeof c.body.file !== 'string') throw new Refusal(422, 'Choose the backup file');
       let bytes;
       try { bytes = Uint8Array.from(atob(c.body.file), (ch) => ch.charCodeAt(0)); } catch { throw new Refusal(400, "That file isn't a Life Is backup"); }
-      return { json: await restoreBackup(db, bytes, c.body.passphrase) };
+      const done = await restoreBackup(db, bytes, c.body.passphrase);
+      // The trial day travels in the backup. Keep the earlier of it and this phone's own, so bringing a backup
+      // back never lengthens the trial. A backup with no day (made before this) changes nothing. The unlock is not touched.
+      if (held) standing = await held.read();
+      const day = earlierTrial(standing.trial_started, done.trial_started);
+      if (held && day && day !== standing.trial_started) {
+        await held.begin(day).then(() => { standing = { ...standing, trial_started: day }; }).catch((problem) => console.error(problem));
+      }
+      return { json: done };
     }],
     ...everydayRoutes(db, limited),
   ];

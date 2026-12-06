@@ -1345,6 +1345,61 @@ it("a thing's pieces answer over the web: listed, checked, on the shopping list,
   expect((await other.put(`/api/things/pieces/${pinId}`, { name: 'Mine' })).status).toBe(404);
 });
 
+it("a charger is linked to the thing it powers over the web, found from both sides, and one person's only", async () => {
+  const admin = await owner();
+  const kind = (await admin.post('/api/things/kinds', { name: 'Gadgets' })).json[0].id;
+  const charger = (await admin.post('/api/things/items', { kind_id: kind, name: 'Wall charger' })).json.id;
+  const phone = (await admin.post('/api/things/items', { kind_id: kind, name: 'Phone' })).json.id;
+  const made = await admin.post(`/api/things/items/${charger}/links`, { other: phone, role: 'powers' });
+  expect([made.status, made.json.powers.map((t: { name: string }) => t.name)]).toEqual([201, ['Phone']]);
+  const seen = await admin.get(`/api/things/items/${phone}/links`);
+  expect(seen.json.charged_by.map((t: { name: string }) => t.name)).toEqual(['Wall charger']);
+  expect((await admin.post(`/api/things/items/${phone}/links`, { other: phone, role: 'charged_by' })).status).toBe(400);
+
+  // Someone else cannot see, add or remove them.
+  const other = await member(admin, 'partner');
+  expect((await other.get(`/api/things/items/${phone}/links`)).status).toBe(404);
+  expect((await other.post(`/api/things/items/${phone}/links`, { other: charger, role: 'charged_by' })).status).toBe(404);
+  const linkId = made.json.powers[0].link_id;
+  expect((await other.delete(`/api/things/items/${phone}/links/${linkId}`)).status).toBe(404);
+
+  const removed = await admin.delete(`/api/things/items/${phone}/links/${linkId}`);
+  expect([removed.status, removed.json.charged_by]).toEqual([200, []]);
+}, 30_000);
+
+it('a link never reaches a private thing, a kid cannot link another person\'s thing, and a bad link is refused in plain words', async () => {
+  const admin = await owner();
+  expect((await admin.post('/api/things/catalog/make', { key: 'hunting.firearms' })).status).toBe(201);
+  const firearms = ((await admin.get('/api/things/kinds')).json as { id: number; name: string }[]).find((k) => k.name === 'Firearms')!.id;
+  const kind = ((await admin.post('/api/things/kinds', { name: 'Gadgets' })).json as { id: number; name: string }[]).find((k) => k.name === 'Gadgets')!.id;
+  const charger = (await admin.post('/api/things/items', { kind_id: kind, name: 'Wall charger' })).json.id;
+  const phone = (await admin.post('/api/things/items', { kind_id: kind, name: 'Phone' })).json.id;
+  const rifle = (await admin.post('/api/things/items', { kind_id: firearms, name: 'Deer rifle' })).json.id;
+
+  // A gun is never linked, shown or listed through the routes.
+  expect((await admin.post(`/api/things/items/${charger}/links`, { other: rifle, role: 'powers' })).status).toBe(404);
+  expect((await admin.post(`/api/things/items/${rifle}/links`, { other: charger, role: 'powers' })).status).toBe(404);
+  expect((await admin.get(`/api/things/items/${rifle}/links`)).status).toBe(404);
+  expect((await admin.get(`/api/things/items/${charger}/links`)).json.powers).toEqual([]);
+
+  // A kid's sign-in cannot link to the adult's thing.
+  await admin.post(`/api/things/items/${charger}/links`, { other: phone, role: 'powers' });
+  const kid = await kidMember(admin, 'junior');
+  const tried = await kid.post(`/api/things/items/${phone}/links`, { other: charger, role: 'charged_by' });
+  expect(tried.status).not.toBe(201);
+  expect((await admin.get(`/api/things/items/${phone}/links`)).json.charged_by.map((t: { name: string }) => t.name)).toEqual(['Wall charger']);
+
+  // A role other than the two, or a missing or non-whole thing, is a plain 400.
+  const bad = await admin.post(`/api/things/items/${charger}/links`, { other: phone, role: 'paid_by' });
+  expect([bad.status, bad.json.detail]).toEqual([400, 'Say whether it powers the thing or is charged by it.']);
+  const none = await admin.post(`/api/things/items/${charger}/links`, { role: 'powers' });
+  expect([none.status, none.json.detail]).toEqual([400, 'Pick a thing to link.']);
+  const text = await admin.post(`/api/things/items/${charger}/links`, { other: '4', role: 'powers' });
+  expect([text.status, text.json.detail]).toEqual([400, 'Pick a thing to link.']);
+  const half = await admin.post(`/api/things/items/${charger}/links`, { other: 1.5, role: 'powers' });
+  expect([half.status, half.json.detail]).toEqual([400, 'Pick a thing to link.']);
+}, 30_000);
+
 it('a database from before things and projects is upgraded, with a copy saved first', async () => {
   const admin = await owner();
   await admin.post('/api/kitchen/recipes', { title: 'Toast', ingredients_text: '2 slices bread' });
@@ -1369,7 +1424,7 @@ it('a database from before things and projects is upgraded, with a copy saved fi
   for (const column of ['every_days', 'every_from']) await database.db.run(`ALTER TABLE routine_steps DROP COLUMN ${column}`);
   for (const column of ['meal_name_id', 'any_time', 'leftover', 'note']) await database.db.run(`ALTER TABLE meal_plan DROP COLUMN ${column}`);
   for (const column of ['rating', 'nutrition']) await database.db.run(`ALTER TABLE recipes DROP COLUMN ${column}`);
-  for (const table of ['recipe_cooked', 'food_suggestions', 'meal_names', 'ingredient_measures', 'ingredient_names', 'item_safe_for', 'kid_services', 'helper_shares', 'care_log', 'care_contacts', 'care_papers', 'care_visits', 'care_shares', 'care_people', 'project_pictures', 'split_shares', 'splits', 'money_pot_lines', 'money_pot_shares', 'money_pots', 'medicine_shares', 'medicines', 'jottings', 'rental_photos', 'rental_rooms', 'leases', 'landlord_notes', 'incident_additions', 'incidents', 'checkins', 'checkups', 'plant_photos', 'plant_harvests', 'plants', 'garden_frost', 'busy_shares', 'backup_copy', 'item_pieces', 'routine_closed','dont_forget_hidden', 'ai_log', 'ai_connections', 'ai_clients', 'measure_entries', 'measures', 'home_service_pins', 'home_service_people', 'home_services', 'media_list_items', 'media_lists', 'item_fields', 'outdoor_harvest', 'outdoor_catch', 'outdoor_seasons', 'outdoor_gear', 'outdoor_trip_years', 'outdoor_trips', 'holiday_ticks', 'holiday_steps', 'holiday_decor', 'holiday_gifts', 'holiday_people', 'holiday_years', 'holidays', 'trip_receipts', 'shopping_trips', 'routine_sent', 'routine_finished', 'routine_ticks', 'routine_steps', 'routine_times', 'routines', 'prep_sent', 'prep_steps', 'simplefin_accounts', 'simplefin_connections', 'money_goal_saved', 'money_goals', 'money_income', 'tag_links', 'tags', 'recipe_photos', 'auth_challenges', 'passkeys', 'recovery_codes', 'user_security', 'licenses','recall_checks', 'vehicle_recalls', 'manual_shares','manual_entries', 'pet_weights', 'item_documents', 'push_subscriptions', 'readings', 'upkeep_done', 'upkeep_supplies', 'upkeep_tools', 'upkeep_jobs', 'pets', 'household_members', 'item_history', 'item_activities', 'item_photos', 'money_entries', 'money_shares', 'money_categories', 'project_costs', 'followed_events', 'followed_calendars', 'calendar_feeds', 'stores', 'ingredient_barcodes', 'coupons', 'prices', 'plan_photos', 'plan_items', 'plans', 'mail_accounts', 'recipe_equipment', 'media_covers', 'media_log', 'media_copies', 'library_sources', 'media', 'media_sources', 'events', 'project_sessions', 'project_items', 'projects', 'item_values', 'items', 'places', 'kind_fields', 'kinds']) {
+  for (const table of ['recipe_cooked', 'thing_links', 'food_suggestions', 'meal_names', 'ingredient_measures', 'ingredient_names', 'item_safe_for', 'kid_services', 'helper_shares', 'care_log', 'care_contacts', 'care_papers', 'care_visits', 'care_shares', 'care_people', 'project_pictures', 'split_shares', 'splits', 'money_pot_lines', 'money_pot_shares', 'money_pots', 'medicine_shares', 'medicines', 'jottings', 'rental_photos', 'rental_rooms', 'leases', 'landlord_notes', 'incident_additions', 'incidents', 'checkins', 'checkups', 'plant_photos', 'plant_harvests', 'plants', 'garden_frost', 'busy_shares', 'backup_copy', 'item_pieces', 'routine_closed','dont_forget_hidden', 'ai_log', 'ai_connections', 'ai_clients', 'measure_entries', 'measures', 'home_service_pins', 'home_service_people', 'home_services', 'media_list_items', 'media_lists', 'item_fields', 'outdoor_harvest', 'outdoor_catch', 'outdoor_seasons', 'outdoor_gear', 'outdoor_trip_years', 'outdoor_trips', 'holiday_ticks', 'holiday_steps', 'holiday_decor', 'holiday_gifts', 'holiday_people', 'holiday_years', 'holidays', 'trip_receipts', 'shopping_trips', 'routine_sent', 'routine_finished', 'routine_ticks', 'routine_steps', 'routine_times', 'routines', 'prep_sent', 'prep_steps', 'simplefin_accounts', 'simplefin_connections', 'money_goal_saved', 'money_goals', 'money_income', 'tag_links', 'tags', 'recipe_photos', 'auth_challenges', 'passkeys', 'recovery_codes', 'user_security', 'licenses','recall_checks', 'vehicle_recalls', 'manual_shares','manual_entries', 'pet_weights', 'item_documents', 'push_subscriptions', 'readings', 'upkeep_done', 'upkeep_supplies', 'upkeep_tools', 'upkeep_jobs', 'pets', 'household_members', 'item_history', 'item_activities', 'item_photos', 'money_entries', 'money_shares', 'money_categories', 'project_costs', 'followed_events', 'followed_calendars', 'calendar_feeds', 'stores', 'ingredient_barcodes', 'coupons', 'prices', 'plan_photos', 'plan_items', 'plans', 'mail_accounts', 'recipe_equipment', 'media_covers', 'media_log', 'media_copies', 'library_sources', 'media', 'media_sources', 'events', 'project_sessions', 'project_items', 'projects', 'item_values', 'items', 'places', 'kind_fields', 'kinds']) {
     await database.db.run(`DROP TABLE ${table}`);
   }
   // Columns later added to a table that was already there go back too.
