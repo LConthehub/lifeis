@@ -149,6 +149,7 @@ it('carries the old recipe tags over: one top-level tag for each word, each owne
   await db.run('DROP TABLE kid_services');
   await db.run('DROP TABLE ingredient_measures');
   await db.run('DROP TABLE ingredient_names');
+  await db.run('ALTER TABLE grocery DROP COLUMN put_away');
   await db.run('ALTER TABLE grocery DROP COLUMN treat');
   await db.run('ALTER TABLE grocery DROP COLUMN taxable');
   await db.run('ALTER TABLE ingredients DROP COLUMN treat');

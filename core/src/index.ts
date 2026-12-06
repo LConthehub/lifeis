@@ -72,7 +72,7 @@ export { shopping, sizeOf } from './shopping.ts';
 export { trips } from './trips.ts';
 export { readReceipt, readBook, tieToList, sameThing, likeness, savingsSentence } from './receipt.ts';
 export type { Receipt, ReceiptItem, Tie, BookLine } from './receipt.ts';
-export type { TripDone, TripInput, TripPart, TripPlan, TripTools } from './trips.ts';
+export type { TripCard, TripDone, TripInput, TripPart, TripPlan, TripTools } from './trips.ts';
 export type { Store, BookItem, Deal, Drop, Savings } from './shopping.ts';
 export type { Coupon, CouponInput, GroceryBudget, LastPrice, MonthSpend, PlanCost, PricePoint, Scanned, Shopping, ShoppingLine, ShoppingOf, Stop, Trend } from './shopping.ts';
 export { calendarFeed, calendarFile, feedFor, FEED_KINDS } from './feed.ts';

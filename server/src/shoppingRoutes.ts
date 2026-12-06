@@ -61,6 +61,12 @@ export function shoppingRoutes(db: Db): Route[] {
     }) })],
     // A photo of the receipt, already read into words on the device: its lines, tied to what is in the buggy for the store. Nothing is saved.
     ['POST', at('/receipt'), async (c) => ({ json: await trips(db, c.user.id, c.clock).readReceipt(read.text(c.body, 'text'), read.maybeText(c.body, 'from')) })],
+    // The card after Done at the store: today's, or one trip's; dismissing it; keeping what was not found; adding the receipt photo afterwards.
+    ['GET', at('/trips/card'), async (c) => ({ json: { card: await trips(db, c.user.id, c.clock).cardNow() } })],
+    ['GET', at('/trips/:id/card'), async (c) => ({ json: { card: await trips(db, c.user.id, c.clock).card(c.id) } })],
+    ['POST', at('/trips/:id/dismiss'), async (c) => (await trips(db, c.user.id, c.clock).dismissCard(c.id), { status: 204 })],
+    ['POST', at('/trips/:id/keep'), async (c) => ({ json: { card: await trips(db, c.user.id, c.clock).keepNotFound(c.id) } })],
+    ['POST', at('/trips/:id/photo'), async (c) => ({ json: { card: await trips(db, c.user.id, c.clock).addReceipt(c.id, receiptPhoto(read.maybeText(c.body, 'photo'))) } })],
     ['GET', at('/trips/:id/receipt'), async (c) => {
       const photo = await trips(db, c.user.id, c.clock).receipt(c.id);
       if (!photo) return { status: 404, json: { detail: 'Not found' } };

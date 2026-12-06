@@ -4,6 +4,7 @@ import axios from 'axios';
 import { onDevice } from '../where';
 import { AskCard } from '../components/Assistant';
 import AskBack from '../components/AskBack';
+import TripCard from '../components/TripCard';
 import { Badge, Open } from '../components/ServiceLinks';
 import { StartCard, WeeklyCard, START_CHANGED } from '../components/Start';
 import { RoutinesCard } from '../components/Routines';
@@ -148,7 +149,7 @@ export default function Home({ user }) {
   // A card with nothing to show is `false` and leaves no box. Keys stay put, so a move never mounts a card again or fetches its data again.
   const parts = {
     jot: shows('jot') && <div className="col-span-full"><JotLine /></div>,
-    ask: <div data-home-ask className="col-span-full space-y-3 empty:hidden"><AskCard /><AskBack /></div>,
+    ask: <div data-home-ask className="col-span-full space-y-3 empty:hidden"><AskCard /><TripCard /><AskBack /></div>,
     days: shows('days') && (
         <Card title="The next three days" to="/calendar" link="Calendar" lead={s.first === 'days'}>
           <div className="space-y-3">

@@ -204,7 +204,7 @@ export type Food = {
 };
 /** Two of the person's ingredients that look like one food. `into` is the plainer name: the one that would be kept. */
 export type LookAlike = { kind: 'same' | 'maybe'; from: { id: number; name: string; recipes: number; in_pantry: boolean }; into: { id: number; name: string; recipes: number; in_pantry: boolean } };
-type GroceryRow = Omit<GroceryItem, 'done' | 'from_plan' | 'amount'> & { done: number; from_plan: number };
+type GroceryRow = Omit<GroceryItem, 'done' | 'from_plan' | 'amount'> & { done: number; from_plan: number; put_away?: number };
 
 export function kitchen(db: Db, owner: number, clock: Clock = () => new Date()) {
   const now = () => stamp(clock());
@@ -1252,7 +1252,7 @@ export function kitchen(db: Db, owner: number, clock: Clock = () => new Date()) 
         const there = (await pantryRows(tx)).find((p) => p.ingredient_id === item.ingredient_id);
         if (there) put_away = { ingredient_id: there.ingredient_id, name: there.name, added: bought.quantity !== null ? units.amount(bought.quantity, bought.unit) : 'some', now: there.amount };
       }
-      await tx.run('UPDATE grocery SET done = ? WHERE id = ?', [body.done ? 1 : 0, id]);
+      await tx.run('UPDATE grocery SET done = ?, put_away = ? WHERE id = ?', [body.done ? 1 : 0, body.done ? (put_away ? 1 : item.done ? item.put_away ?? 0 : 0) : 0, id]);
       return { items: await groceryRows(tx), put_away };
     });
   }
@@ -2672,6 +2672,36 @@ export function kitchen(db: Db, owner: number, clock: Clock = () => new Date()) 
 
     async deleteGrocery(id: number): Promise<void> {
       await db.run(`DELETE FROM grocery WHERE id = ? AND ${mine()}`, [id]);
+    },
+
+    /**
+     * What the pantry already has of the foods still to buy, so the list can say "You have 2 cups at home". Only a
+     * food kept in the pantry with some in date counts: not at 0, not past its day (a part of it that is in date still
+     * counts), and not when it is marked low (low means more is wanted). Lines made from the week's meals are left
+     * out: that list already took the pantry off (shoppingNeeds), so what is on it is what is missing. Nothing is changed.
+     */
+    async atHome(): Promise<{ id: number; ingredient_id: number; amount: string; note: string }[]> {
+      const open = await db.all<{ id: number; ingredient_id: number }>(
+        `SELECT g.id, g.ingredient_id FROM grocery g WHERE ${mine('g.owner_id')} AND g.done = 0 AND g.from_plan = 0 AND g.ingredient_id IS NOT NULL ORDER BY g.id`);
+      if (open.length === 0) return [];
+      const pantry = await pantryRows(db);
+      const out: { id: number; ingredient_id: number; amount: string; note: string }[] = [];
+      for (const line of open) {
+        const item = pantry.filter((p) => p.ingredient_id === line.ingredient_id).sort((a, b) => Number(b.owner_id === owner) - Number(a.owner_id === owner))[0];
+        if (!item || item.low) continue;
+        let amount: string;
+        if (item.split) {
+          const fresh = item.batches.filter((b) => (b.days_left === null || b.days_left >= 0) && (b.quantity ?? 0) > 0);
+          if (fresh.length === 0 || item.quantity === null) continue;
+          amount = shown(rounded(fresh.reduce((n, b) => n + (b.quantity ?? 0), 0), 3), item.unit, item.about);
+        } else {
+          if (item.days_left !== null && item.days_left < 0) continue;
+          if (item.quantity !== null && !(item.quantity > 0)) continue;
+          amount = item.quantity === null ? 'some' : item.amount;
+        }
+        out.push({ id: line.id, ingredient_id: line.ingredient_id, amount, note: amount === 'some' ? 'You have some at home' : `You have ${amount} at home` });
+      }
+      return out;
     },
 
     /** Add everything running low in the pantry that isn't on the list already. */

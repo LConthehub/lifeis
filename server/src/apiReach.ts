@@ -43,7 +43,7 @@ export const OPEN = new Set<string>([
   // leftovers
   'GET kitchen/leftovers', 'POST kitchen/leftovers', 'PUT kitchen/leftovers/:id', 'POST kitchen/leftovers/:id/close', 'DELETE kitchen/leftovers/:id',
   // groceries
-  'GET kitchen/grocery', 'POST kitchen/grocery', 'POST kitchen/grocery/from-plan', 'POST kitchen/grocery/:id/check-off', 'POST kitchen/grocery/clear-done',
+  'GET kitchen/grocery', 'GET kitchen/grocery/at-home', 'POST kitchen/grocery', 'POST kitchen/grocery/from-plan', 'POST kitchen/grocery/:id/check-off', 'POST kitchen/grocery/clear-done',
   'POST kitchen/grocery/from-pantry-low', 'POST kitchen/grocery/:id/tick', 'DELETE kitchen/grocery/:id', 'POST kitchen/grocery/paste',
   'GET shopping/stores', 'POST shopping/stores', 'PUT shopping/stores/:id', 'DELETE shopping/stores/:id', 'GET shopping/stores/:id/aisles', 'PUT shopping/stores/:id/aisles',
   'PUT shopping/move/:id',
@@ -125,6 +125,7 @@ export const SHUT: Record<string, string> = {
   'GET shopping/trends': MONEY, 'GET shopping/prices/:id/history': MONEY, 'GET shopping/drops': MONEY, 'POST shopping/drops/:id/claim': MONEY,
   'POST shopping/coupons': MONEY, 'PUT shopping/coupons/:id': MONEY, 'DELETE shopping/coupons/:id': MONEY, 'POST shopping/coupons/:id/use': MONEY,
   'POST shopping/book': MONEY, 'PUT shopping/usual/:id': MONEY,
+  'GET shopping/trips/card': MONEY, 'GET shopping/trips/:id/card': MONEY, 'POST shopping/trips/:id/dismiss': MONEY, 'POST shopping/trips/:id/keep': MONEY, 'POST shopping/trips/:id/photo': MONEY,
   'GET shopping/trip': 'a trip in the store, with its total', 'POST shopping/trip': 'a trip in the store, with its total',
   'GET shopping/scan': PAGE, 'PUT shopping/scan': PAGE, 'DELETE shopping/scan': PAGE,
   'POST things/kinds': 'a kind named for guns becomes a gun kind', 'PUT things/kinds/:id': GUNS, 'DELETE things/kinds/:id': GUNS,

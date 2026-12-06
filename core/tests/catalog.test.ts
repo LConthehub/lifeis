@@ -367,6 +367,10 @@ it('the upgrade on an existing database keeps its kinds, fields and things, and 
   await db.run('ALTER TABLE pantry DROP COLUMN thawed_on');
   await db.run('DROP TABLE ingredient_measures');
   await db.run('DROP TABLE ingredient_names');
+  await db.run('ALTER TABLE grocery DROP COLUMN put_away');
+  await db.run('ALTER TABLE shopping_trips DROP COLUMN card_off');
+  await db.run('ALTER TABLE shopping_trips DROP COLUMN card_day');
+  await db.run('ALTER TABLE shopping_trips DROP COLUMN card');
   await db.run('ALTER TABLE grocery DROP COLUMN treat');
   await db.run('ALTER TABLE grocery DROP COLUMN taxable');
   await db.run('ALTER TABLE ingredients DROP COLUMN treat');

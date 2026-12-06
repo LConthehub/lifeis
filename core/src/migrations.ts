@@ -2792,6 +2792,16 @@ export const MIGRATIONS: Migration[] = [
       `ALTER TABLE grocery ADD COLUMN treat INTEGER NOT NULL DEFAULT 0`,
     ],
   },
+  {
+    number: 114,
+    name: 'the card after a shopping trip: what went into the pantry (marked on the line) and the card kept with the trip until dismissed or the next day',
+    statements: [
+      `ALTER TABLE grocery ADD COLUMN put_away INTEGER NOT NULL DEFAULT 0`,
+      `ALTER TABLE shopping_trips ADD COLUMN card TEXT`,
+      `ALTER TABLE shopping_trips ADD COLUMN card_day TEXT`,
+      `ALTER TABLE shopping_trips ADD COLUMN card_off INTEGER NOT NULL DEFAULT 0`,
+    ],
+  },
 ];
 
 export const LATEST =MIGRATIONS[MIGRATIONS.length - 1]!.number;

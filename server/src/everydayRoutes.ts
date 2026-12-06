@@ -549,6 +549,8 @@ export function everydayRoutes(db: Db, options: Outside = {}): Route[] {
       }),
     })],
 
+    // What the pantry already has of what is on the list (in date, not marked low), for the note "You have 2 cups at home".
+    ['GET', /^\/api\/kitchen\/grocery\/at-home$/, async (c) => ({ json: await c.kitchen.atHome() })],
     ['GET', /^\/api\/kitchen\/grocery$/, async (c) => ({ json: await c.kitchen.listGrocery() })],
     ['POST', /^\/api\/kitchen\/grocery$/, async (c) => ({
       status: 201,

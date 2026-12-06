@@ -6,6 +6,7 @@ import ArrangeAisles from '../components/ArrangeAisles';
 import PasteList from '../components/PasteList';
 import Scanner from '../components/Scanner';
 import ShareList from '../components/ShareList';
+import TripCard from '../components/TripCard';
 import { FoodDatalist, useFoodSuggestions } from '../components/FoodSuggestions';
 import { lookUpProduct } from '../components/productLookup';
 import { readPriceTag } from '../components/priceTag';
@@ -28,6 +29,8 @@ const runsOut = (c) => (c.days_left === null ? null : c.days_left < 0 ? 'ran out
 export default function Groceries() {
   const { state } = useLocation();
   const [items, setItems] = useState(null);
+  const [home, setHome] = useState([]);              // what the pantry already has of what is on the list: [{ id, note }]
+  const [again, setAgain] = useState(0);             // changes when a trip was just written down, so its card is fetched
   const [shop, setShop] = useState(null);
   const [text, setText] = useState('');
   const suggested = useFoodSuggestions(text);
@@ -44,7 +47,8 @@ export default function Groceries() {
   const [message, setMessage] = useState(state?.added != null
     ? `${state.added} item${state.added === 1 ? '' : 's'} from the week's meals.${state.check?.length ? ` You have some ${state.check.join(', ')}: check there's enough.` : ''}` : '');
   const loadShop = useCallback(() => axios.get('/api/shopping').then(({ data }) => setShop(data)).catch(() => {}), []);
-  const load = useCallback(() => { axios.get('/api/kitchen/grocery').then(({ data }) => setItems(data)).catch(() => setItems([])); loadShop(); }, [loadShop]);
+  const loadHome = useCallback(() => axios.get('/api/kitchen/grocery/at-home').then(({ data }) => { setHome(data); return data; }).catch(() => []), []);
+  const load = useCallback(() => { axios.get('/api/kitchen/grocery').then(({ data }) => setItems(data)).catch(() => setItems([])); loadShop(); loadHome(); }, [loadShop, loadHome]);
   useEffect(() => { load(); }, [load]);
   if (!items || !shop) return null;
 
@@ -53,8 +57,14 @@ export default function Groceries() {
   const add = async (e) => {
     e.preventDefault();
     try {
+      const before = new Set(items.map((g) => g.id));
       const { data } = await axios.post('/api/kitchen/grocery', { label: text });
       setItems(data); setText(''); loadShop();
+      // Said right away, and nothing is blocked: the line is on the list either way.
+      const have = await loadHome();
+      const fresh = data.find((g) => !before.has(g.id));
+      const said = fresh && have.find((h) => h.id === fresh.id);
+      setMessage(said ? `${fresh.label}: ${said.note}.` : '');
     } catch (err) { setMessage(errorMessage(err, "Couldn't add it")); }
   };
   const price = async (g, cents, assumed = false, size = null) => {
@@ -72,6 +82,7 @@ export default function Groceries() {
     setTyped((all) => ({ ...all, [g.id]: undefined }));
     setSizes((all) => ({ ...all, [g.id]: undefined }));
   };
+  const atHome = (g) => home.find((h) => h.id === g.id);
   const remove = async (g) => { await axios.delete(`/api/kitchen/grocery/${g.id}`).catch(() => {}); load(); };
   const clearDone = async () => { const { data } = await axios.post('/api/kitchen/grocery/clear-done'); setItems(data); loadShop(); };
   const low = async () => {
@@ -116,6 +127,7 @@ export default function Groceries() {
         <button type="button" onClick={low} className={`${quietButtonClass} min-h-[44px]`}>Add what's running low</button>
         {items.length > 0 && <button type="button" onClick={() => setModal({ share: true })} className={`${quietButtonClass} min-h-[44px]`}>Share the list</button>}
       </div>
+      <TripCard again={again} />
       {message && <p className="rounded-lg bg-life-50 px-3 py-2 text-sm text-life-800 dark:bg-life-800 dark:text-life-100">{message}</p>}
 
       {/* The running total: stays in sight under the header (App.jsx measures it) while the list scrolls. */}
@@ -238,6 +250,12 @@ export default function Groceries() {
                       {l.taxable && <span className="ml-2 rounded bg-life-50 px-1.5 text-[11px] text-life-700 dark:bg-life-700 dark:text-life-100">taxable</span>}
                       {l.treat && <span className="ml-2 rounded bg-life-50 px-1.5 text-[11px] text-life-700 dark:bg-life-700 dark:text-life-100">treat</span>}
                       {g.note && <span className="block text-xs text-gray-400">{g.note}</span>}
+                      {atHome(g) && (
+                        <span className="flex flex-wrap items-center gap-x-2 text-xs text-life-700 dark:text-life-200" data-at-home>
+                          {atHome(g).note}
+                          <button type="button" onClick={() => remove(g)} className="inline-flex min-h-[44px] items-center underline" data-take-off aria-label={`Take ${g.label} off the list`}>Take it off the list</button>
+                        </span>
+                      )}
                       {l.cheaper && (
                         <span className="flex flex-wrap items-center gap-x-2 text-xs text-life-700 dark:text-life-200" data-cheaper>
                           {money(l.cheaper.saves_cents, sign)} less at {l.cheaper.store}
@@ -390,7 +408,7 @@ export default function Groceries() {
       )}
       {modal?.trip !== undefined && (
         <Modal title={`Done at ${modal.trip || 'the store'}`} onClose={() => setModal(null)}>
-          <TripDone store={modal.trip} sign={sign} onDone={(text) => { setModal(null); setMessage(text); load(); }} />
+          <TripDone store={modal.trip} sign={sign} onDone={(text) => { setModal(null); setMessage(text); load(); setAgain((n) => n + 1); }} />
         </Modal>
       )}
       {modal?.lineScan && (
@@ -416,7 +434,7 @@ export default function Groceries() {
       {modal?.paste && (
         <Modal title="Paste a list" onClose={() => setModal(null)}>
           <PasteList onDone={(data) => {
-            setItems(data.items); setModal(null); loadShop();
+            setItems(data.items); setModal(null); loadShop(); loadHome();
             setMessage(`Added ${data.added} item${data.added === 1 ? '' : 's'}${data.already ? `, and ${data.already} ${data.already === 1 ? 'was' : 'were'} already on the list` : ''}.`);
           }} />
         </Modal>
