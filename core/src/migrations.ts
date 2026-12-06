@@ -2633,11 +2633,52 @@ export const MIGRATIONS: Migration[] = [
     ],
   },
   {
+    number: 106,
+    name: 'a recipe keeps the days it was cooked, each with a short note',
+    statements: [
+      // One row each time a recipe is cooked. `auto` is 1 when marking a planned meal cooked made it (and no note was added yet).
+      `CREATE TABLE recipe_cooked (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        owner_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+        recipe_id INTEGER NOT NULL REFERENCES recipes(id) ON DELETE CASCADE,
+        day TEXT NOT NULL,
+        note TEXT,
+        meal_plan_id INTEGER REFERENCES meal_plan(id) ON DELETE SET NULL,
+        auto INTEGER NOT NULL DEFAULT 0 CHECK(auto IN (0, 1)),
+        created_at TEXT NOT NULL
+      )`,
+      `CREATE INDEX idx_recipe_cooked ON recipe_cooked(recipe_id, day)`,
+    ],
+  },
+  {
+    number: 107,
+    name: 'pantry food in batches: where each part is, and when it was frozen, opened or thawed',
+    statements: [
+      // Nothing kept is changed. A food with no batch rows is one batch (the columns on the pantry row). Batch rows exist only while a
+      // food is split in two or more: then pantry.quantity is their total, and the pantry row's place and days are those of the first batch.
+      `ALTER TABLE pantry ADD COLUMN frozen_on TEXT`,
+      `ALTER TABLE pantry ADD COLUMN opened_on TEXT`,
+      `ALTER TABLE pantry ADD COLUMN thawed_on TEXT`,
+      `CREATE TABLE pantry_batches (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        pantry_id INTEGER NOT NULL REFERENCES pantry(id) ON DELETE CASCADE,
+        quantity REAL NOT NULL,
+        place_id INTEGER REFERENCES places(id) ON DELETE SET NULL,
+        opened_on TEXT,
+        expires_on TEXT,
+        frozen_on TEXT,
+        thawed_on TEXT,
+        created_at TEXT NOT NULL
+      )`,
+      `CREATE INDEX idx_pantry_batches ON pantry_batches(pantry_id)`,
+    ],
+  },
+  {
     // After a shopping trip, a card at the top of Home lists what was got, to put away with a use-by day each, and how the trip
     // went against the list. `card_open` is 1 until the person puts the card away; trips from before this are 0, so no old card
     // shows. `left_on_list` is the list lines for that store that were not got, as a JSON list of their words. Each line got is
     // kept in trip_items, because the trip takes it off the list. No REFERENCES on the added columns, as in 44.
-    number: 106,
+    number: 108,
     name: 'the after-trip card: what a trip got, with a use-by day each',
     statements: [
       `ALTER TABLE shopping_trips ADD COLUMN card_open INTEGER NOT NULL DEFAULT 0`,

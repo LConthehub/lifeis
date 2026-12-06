@@ -101,6 +101,7 @@ export type { Job, JobInput, DoneInput, DoneRecord, Due, DueState, Upkeep } from
 export { reminders, remindersDue, zoneNow, digestText, newTopic, countWords, COVERS, NTFY_SERVICE, PUSH_SERVICE, EMAIL_SERVICE } from './reminders.ts';
 export { prep, prepDue, prepTime, prepAsText, prepFromText, whenWords, ruleWords, clockWords, EAT_DEFAULTS, PREP_RULES } from './prep.ts';
 export type { Prep, PrepStep, PrepStepInput, PrepRule, Coming } from './prep.ts';
+export { THAW_USE_BY, thawUseByDays, thawLead, coldWaterWords } from './thaw.ts';
 export { minutesInStep, timerName, MOST_TIMER_MINUTES } from './cookTimer.ts';
 export { cookingMode, ingredientsInStep, stepKey } from './cookingMode.ts';
 export type { CookingMode, FixInput, Place as CookingPlace, PlaceInput as CookingPlaceInput, RecipeAmounts, StepAmounts, StepUse } from './cookingMode.ts';

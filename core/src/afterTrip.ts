@@ -6,8 +6,9 @@
  * one way in, so a receipt scan can open the same card later without anything else changing.
  *
  * A use-by day typed on the card is kept on the trip's line, and goes on the pantry's row for that food when the food is
- * in the pantry. The pantry keeps one day per food, so it keeps the soonest: a day already there from older stock wins
- * when it is sooner and not past. A day this card put there is replaced when it is changed here.
+ * in the pantry (kitchen.ts `datePutAway`). For food kept in batches it goes on the batch new groceries go to. That batch
+ * keeps the soonest day: a day already there from older food wins when it is sooner and not past. A day this card put
+ * there is replaced when it is changed here.
  *
  * Foods that rarely come with a printed date (bananas, bread, lettuce) get a suggested day, from a short built-in list of
  * rough keeping times. It is only filled in on the card; nothing is kept until the person saves it.
@@ -16,6 +17,7 @@
  */
 import { atomic, type Db, type Queries } from './db.ts';
 import { reachOf, within } from './household.ts';
+import { kitchen } from './kitchen.ts';
 import { Problem } from './problem.ts';
 import { shopping } from './shopping.ts';
 import { addDays, dayOrNull, labelKey, stamp, todayOf, type Clock } from './small.ts';
@@ -136,7 +138,7 @@ export function afterTrip(db: Db, owner: number, clock: Clock = () => new Date()
         if (d.use_by !== null && dayOrNull(d.use_by) === null) throw new Problem(400, 'A use-by day should be a date, like 2026-12-09');
         return { id: d.id, use_by: d.use_by === null ? null : dayOrNull(d.use_by) };
       });
-      const reach = await reachOf(db, owner);
+      const food = kitchen(db, owner, clock);
       await atomic(db, async (tx) => {
         await openTrip(tx, tripId);
         for (const d of asked) {
@@ -144,15 +146,7 @@ export function afterTrip(db: Db, owner: number, clock: Clock = () => new Date()
           if (!item) throw new Problem(404, "That line isn't on this card anymore.");
           if (item.use_by === d.use_by) continue;
           await tx.run('UPDATE trip_items SET use_by = ? WHERE id = ?', [d.use_by, item.id]);
-          if (item.ingredient_id === null) continue;
-          const pantry = await tx.get<{ id: number; expires_on: string | null }>(
-            `SELECT id, expires_on FROM pantry WHERE ${within('owner_id', reach)} AND ingredient_id = ? ORDER BY owner_id = ? DESC, id LIMIT 1`, [item.ingredient_id, owner]);
-          if (!pantry) continue;
-          // The pantry's day is ours to change when there is none, it is past, or this card put it there. Otherwise older stock
-          // has a day of its own that is still to come, and the sooner of the two is kept.
-          const ours = pantry.expires_on === null || pantry.expires_on < today() || pantry.expires_on === item.use_by;
-          const next = ours ? d.use_by : d.use_by !== null && d.use_by < pantry.expires_on! ? d.use_by : pantry.expires_on;
-          if (next !== pantry.expires_on) await tx.run('UPDATE pantry SET expires_on = ?, updated_at = ? WHERE id = ?', [next, stamp(clock()), pantry.id]);
+          if (item.ingredient_id !== null) await food.datePutAway(tx, item.ingredient_id, d.use_by, item.use_by);
         }
       });
       return cards();

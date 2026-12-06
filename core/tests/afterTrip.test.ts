@@ -86,6 +86,22 @@ it('a saved use-by day goes on the card and the pantry, and older stock with a s
   await expect(card.saveDates(trip.id, [{ id: milk.id, use_by: 'next week' }])).rejects.toMatchObject({ status: 400 });
 });
 
+it('for food kept in batches, the day goes on the batch the new food went to, and the other batches keep theirs', async () => {
+  await k.savePantry({ name: 'milk', quantity: 2, unit: 'jug', location: 'fridge', expires_on: '2046-03-07' });
+  const milk = async () => (await k.listPantry()).items.find((p) => p.name === 'milk')!;
+  const opened = await k.openBatch((await milk()).id, { quantity: 1 });
+  const plain = opened.batches.find((b) => !b.opened_on)!;
+  await k.changeBatch(opened.id, { batch_id: plain.id, expires_on: null });
+  await got('milk', 399);
+  const trip = await trips(db, me, clock).finish({ store: 'Costco', total_cents: 399 });
+  const card = afterTrip(db, me, clock);
+  const line = (await card.cards())[0]!.items[0]!;
+  await card.saveDates(trip.id, [{ id: line.id, use_by: '2046-03-15' }]);
+  const after = await milk();
+  expect(after.batches.map((b) => [b.opened_on !== null, b.expires_on])).toEqual([[true, opened.batches.find((b) => b.opened_on)!.expires_on], [false, '2046-03-15']]);
+  expect(after.expires_on).toBe(opened.batches.find((b) => b.opened_on)!.expires_on);
+});
+
 it('the card stays until it is put away, and then is gone', async () => {
   await got('apples', 599);
   const trip = await trips(db, me, clock).finish({ store: 'Costco', total_cents: 599 });

@@ -138,7 +138,9 @@ const tmdbAddress = (name: 'TMDB_API' | 'TMDB_IMAGES', real: string): string => 
   return set && /^https?:\/\//.test(set) ? set : real;
 };
 
-/** A number a page sent for a field of a title, or null for none. */
+/** A number the request has to carry. */
+const need = (value: number | null, name: string): number => value ?? (() => { throw notUnderstood(name); })();
+
 /** A whole number the request has to carry. */
 const mustWhole = (body: Body, name: string): number => read.maybeWhole(body, name) ?? (() => { throw notUnderstood(name); })();
 /** What is being cooked: a planned meal, or a recipe, and for how many. */
@@ -393,6 +395,10 @@ export function everydayRoutes(db: Db, options: Outside = {}): Route[] {
     ['GET', /^\/api\/kitchen\/recipes\/(\d{1,15})$/, async (c) => ({ json: await c.kitchen.getRecipe(c.id, queryNumber(c.query, 'servings')) })],
     ['PUT', /^\/api\/kitchen\/recipes\/(\d{1,15})$/, async (c) => ({ json: await c.kitchen.updateRecipe(c.id, recipeFrom(c.body)) })],
     ['DELETE', /^\/api\/kitchen\/recipes\/(\d{1,15})$/, async (c) => (await c.kitchen.deleteRecipe(c.id), { status: 204 })],
+    // Can it be made from the pantry, and the days it was cooked ("Cooked it", with a short note).
+    ['GET', /^\/api\/kitchen\/recipes\/(\d{1,15})\/can-make$/, async (c) => ({ json: await c.kitchen.canMake(c.id) })],
+    ['POST', /^\/api\/kitchen\/recipes\/(\d{1,15})\/cooked$/, async (c) => ({ status: 201, json: await c.kitchen.cookedIt(c.id, read.maybeText(c.body, 'note')) })],
+    ['DELETE', /^\/api\/kitchen\/cooked\/(\d{1,15})$/, async (c) => ({ json: await c.kitchen.removeCooked(c.id) })],
     // A recipe's picture, sent as base64 text in "data" the way a thing's photo is.
     ['PUT', /^\/api\/kitchen\/recipes\/(\d{1,15})\/photo$/, async (c) => ({ json: await c.kitchen.setPhoto(c.id, pictureFrom(read.text(c.body, 'data'))) })],
     ['DELETE', /^\/api\/kitchen\/recipes\/(\d{1,15})\/photo$/, async (c) => ({ json: await c.kitchen.removePhoto(c.id) })],
@@ -407,8 +413,14 @@ export function everydayRoutes(db: Db, options: Outside = {}): Route[] {
       json: await c.kitchen.savePantry({
         name: read.text(c.body, 'name'), quantity: read.maybeNumber(c.body, 'quantity'), unit: read.maybeText(c.body, 'unit'),
         ...(Object.hasOwn(c.body, 'location') ? { location: read.maybeText(c.body, 'location') } : {}), ...(Object.hasOwn(c.body, 'place_id') ? { place_id: read.maybeNumber(c.body, 'place_id') } : {}), expires_on: read.maybeText(c.body, 'expires_on'), low_at: read.maybeNumber(c.body, 'low_at'),
+        ...(Object.hasOwn(c.body, 'frozen_on') ? { frozen_on: read.maybeText(c.body, 'frozen_on') } : {}),
       }),
     })],
+    // Batches: a food is split only when the person asks. Move out of a freezer into a fridge place is thawing.
+    ['POST', /^\/api\/kitchen\/pantry\/(\d{1,15})\/split$/, async (c) => ({ json: await c.kitchen.splitBatch(c.id, { batch_id: read.maybeNumber(c.body, 'batch_id'), quantity: need(read.maybeNumber(c.body, 'quantity'), 'quantity') }) })],
+    ['POST', /^\/api\/kitchen\/pantry\/(\d{1,15})\/move$/, async (c) => ({ json: await c.kitchen.moveBatch(c.id, { batch_id: read.maybeNumber(c.body, 'batch_id'), quantity: read.maybeNumber(c.body, 'quantity'), place_id: need(read.maybeNumber(c.body, 'place_id'), 'place_id') }) })],
+    ['POST', /^\/api\/kitchen\/pantry\/(\d{1,15})\/opened$/, async (c) => ({ json: await c.kitchen.openBatch(c.id, { batch_id: read.maybeNumber(c.body, 'batch_id'), quantity: read.maybeNumber(c.body, 'quantity'), ...(Object.hasOwn(c.body, 'expires_on') ? { expires_on: read.maybeText(c.body, 'expires_on') } : {}) }) })],
+    ['POST', /^\/api\/kitchen\/pantry\/(\d{1,15})\/batch$/, async (c) => ({ json: await c.kitchen.changeBatch(c.id, { batch_id: read.maybeNumber(c.body, 'batch_id'), ...(Object.hasOwn(c.body, 'quantity') ? { quantity: read.maybeNumber(c.body, 'quantity') } : {}), ...(Object.hasOwn(c.body, 'expires_on') ? { expires_on: read.maybeText(c.body, 'expires_on') } : {}) }) })],
     ['DELETE', /^\/api\/kitchen\/pantry\/(\d{1,15})$/, async (c) => (await c.kitchen.deletePantry(c.id), { status: 204 })],
 
     ['GET', /^\/api\/kitchen\/plan$/, async (c) => {

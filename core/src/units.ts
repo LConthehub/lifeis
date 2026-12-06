@@ -225,6 +225,7 @@ const PLURAL = new Map<string, string>([
   ['slice', 'slices'], ['stick', 'sticks'], ['sprig', 'sprigs'], ['bunch', 'bunches'], ['head', 'heads'],
   ['package', 'packages'], ['packet', 'packets'], ['bag', 'bags'], ['box', 'boxes'], ['handful', 'handfuls'],
   ['piece', 'pieces'], ['stalk', 'stalks'], ['leaf', 'leaves'], ['cup', 'cups'],
+  ['block', 'blocks'], ['bottle', 'bottles'], ['carton', 'cartons'], ['loaf', 'loaves'], ['bar', 'bars'], ['roll', 'rolls'], ['tub', 'tubs'], ['pack', 'packs'],
 ]);
 
 /** "2 cans", "1 1/2 cups", "500 g", "3" */

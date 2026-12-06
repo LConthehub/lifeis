@@ -353,9 +353,14 @@ it('the upgrade on an existing database keeps its kinds, fields and things, and 
   await db.run('DROP TABLE trip_items');
   await db.run('ALTER TABLE shopping_trips DROP COLUMN left_on_list');
   await db.run('ALTER TABLE shopping_trips DROP COLUMN card_open');
+  await db.run('DROP TABLE recipe_cooked');
   await db.run('DROP TABLE thing_links');
   await db.run('DROP TABLE cooking_step_fixes');
   await db.run('DROP TABLE cooking_places');
+  await db.run('ALTER TABLE pantry DROP COLUMN frozen_on');
+  await db.run('DROP TABLE pantry_batches');
+  await db.run('ALTER TABLE pantry DROP COLUMN opened_on');
+  await db.run('ALTER TABLE pantry DROP COLUMN thawed_on');
   await db.run('DROP TABLE ingredient_measures');
   await db.run('DROP TABLE ingredient_names');
   await db.run('ALTER TABLE ingredients DROP COLUMN never_buy');
