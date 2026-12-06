@@ -88,6 +88,8 @@ export type { CostLine, CostView, GoalPanel, GoalTools } from './goals.ts';
 export { splits, shareOut, fewestPayments } from './splits.ts';
 export type { Payment, SplitPersonInput, Preview, Settled, ShareView, SplitInput, SplitsPage, SplitTools, SplitView } from './splits.ts';
 export { pots } from './pots.ts';
+export { bringBack, CannotBringBack, copyBefore, deleting, file as fileInTrash, forget as forgetTrash, tidy as tidyTrash, trashOf, TRASH_DAYS } from './trash.ts';
+export type { Copy as TrashCopy, TrashEntry } from './trash.ts';
 export type { Pot, PotInput, PotLine, PotTools, PotsView } from './pots.ts';
 export { fmt as goalMoney, monthlyAsk, progressOf } from './goalFigures.ts';
 export type { Progress } from './goalFigures.ts';

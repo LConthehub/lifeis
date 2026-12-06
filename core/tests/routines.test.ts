@@ -498,6 +498,7 @@ it('keeps the pet link in the download and when it is brought in, and leaves a r
 it('upgrades from the version before pet routines: routines and ticks kept, ticks without a time, new ones with', async () => {
   const r = await mine().create({ name: 'Morning', times: [{ name: 'Morning', steps: [{ words: 'One' }, { words: 'Two' }] }] });
   await mine().tick(r.times[0]!.steps[0]!.id, true);
+  await db.run('DROP TABLE trash');
   await db.run('DROP TABLE recipe_cooked');
   await db.run('DROP TABLE thing_links');
   await db.run('DROP TABLE cooking_step_fixes');
@@ -681,6 +682,7 @@ it('a workout comes back from a download with its kind and numbers, once', async
 it('upgrades from the version before workouts: routines and ticks stay, as plain ones with no numbers', async () => {
   const r = await mine().create({ name: 'Morning', times: [{ name: 'Morning', steps: [{ words: 'One' }] }] });
   await mine().tick(r.times[0]!.steps[0]!.id, true);
+  await db.run('DROP TABLE trash');
   await db.run('DROP TABLE recipe_cooked');
   await db.run('DROP TABLE thing_links');
   await db.run('DROP TABLE cooking_step_fixes');

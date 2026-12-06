@@ -59,6 +59,7 @@ it('carries the old recipe tags over: one top-level tag for each word, each owne
   // Put the database back to how version 38 left it, with recipes that have a comma list of tags.
   // Version 53 comes last, then 52, then 51, then 50, then 49, then 48, then 47.
   // Version 57 comes last.
+  await db.run('DROP TABLE trash');
   await db.run('DROP TABLE recipe_cooked');
   await db.run('DROP TABLE thing_links');
   await db.run('DROP TABLE cooking_step_fixes');

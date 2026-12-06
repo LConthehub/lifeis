@@ -2673,6 +2673,25 @@ export const MIGRATIONS: Migration[] = [
       `CREATE INDEX idx_pantry_batches ON pantry_batches(pantry_id)`,
     ],
   },
+  {
+    number: 108,
+    name: 'the trash: what is deleted waits 30 days and can be brought back',
+    statements: [
+      // Each entry is a copy of the rows a delete removed (rows, JSON), and of the links it set to NULL (unset, JSON).
+      // Only the person who deleted it sees it. trash.ts removes entries older than 30 days.
+      `CREATE TABLE trash (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+        area TEXT NOT NULL,
+        label TEXT NOT NULL,
+        root TEXT NOT NULL,
+        rows TEXT NOT NULL,
+        unset TEXT NOT NULL,
+        deleted_at TEXT NOT NULL
+      )`,
+      `CREATE INDEX idx_trash_user ON trash(user_id, deleted_at)`,
+    ],
+  },
 ];
 
 export const LATEST =MIGRATIONS[MIGRATIONS.length - 1]!.number;
