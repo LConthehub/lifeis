@@ -20,7 +20,7 @@
  * that was moved or removed follows it.
  */
 import type { Db, Queries } from './db.ts';
-import { atomic } from './db.ts';
+import { allIn, atomic } from './db.ts';
 import { Problem } from './problem.ts';
 import { sharing, within } from './household.ts';
 import { holidays } from './holidays.ts';
@@ -209,16 +209,38 @@ export function prep(db: Db, owner: number, clock: Clock = () => new Date()) {
      WHERE ${mine('m.owner_id')} AND m.day >= ? AND m.day <= ? AND m.cooked_on IS NULL ORDER BY m.day, m.id`, [from, to]);
 
   /** Food a meal's recipe uses that the pantry keeps only in a freezer: when to move it to the fridge. Never sent late; a day gone by shows the cold water way. */
-  async function thaws(m: MealRow, eat: string, today: string, paths: () => Promise<Map<number, string>>): Promise<Coming[]> {
+  type ThawFood = { recipe_id: number; id: number; name: string; quantity: number | null; unit: string | null; place_id: number | null; location: string | null; thawed_on: string | null };
+  type ThawPart = { pantry_id: number; quantity: number; place_id: number | null; thawed_on: string | null };
+  type ThawInfo = { foods: Map<number, ThawFood[]>; parts: Map<number, ThawPart[]> };
+
+  /** The pantry food every one of these recipes uses, and its batches: two lookups for all the meals, not two per meal (the Home page has a query budget). */
+  async function thawInfo(recipeIds: number[]): Promise<ThawInfo> {
+    const foods = new Map<number, ThawFood[]>();
+    const parts = new Map<number, ThawPart[]>();
+    const ids = [...new Set(recipeIds)];
+    if (ids.length === 0) return { foods, parts };
+    const rows = await allIn<ThawFood>(db,
+      `SELECT DISTINCT l.recipe_id, p.id, i.name, p.quantity, p.unit, p.place_id, p.location, p.thawed_on FROM recipe_lines l JOIN pantry p ON p.ingredient_id = l.ingredient_id
+       JOIN ingredients i ON i.id = p.ingredient_id WHERE l.recipe_id IN ({IN}) AND l.part = 'ingredients' AND l.is_heading = 0 AND ${mine('p.owner_id')} ORDER BY l.recipe_id, i.name`, ids);
+    for (const r of rows) foods.set(r.recipe_id, [...(foods.get(r.recipe_id) ?? []), r]);
+    const pantryIds = [...new Set(rows.map((r) => r.id))];
+    if (pantryIds.length > 0) {
+      for (const b of await allIn<ThawPart>(db, 'SELECT pantry_id, quantity, place_id, thawed_on FROM pantry_batches WHERE pantry_id IN ({IN}) ORDER BY pantry_id, id', pantryIds)) {
+        parts.set(b.pantry_id, [...(parts.get(b.pantry_id) ?? []), b]);
+      }
+    }
+    return { foods, parts };
+  }
+
+  async function thaws(m: MealRow, eat: string, today: string, paths: () => Promise<Map<number, string>>, info: ThawInfo): Promise<Coming[]> {
     if (m.recipe_id === null || m.day < today) return [];
-    const rows = await db.all<{ id: number; name: string; quantity: number | null; unit: string | null; place_id: number | null; location: string | null; thawed_on: string | null }>(
-      `SELECT DISTINCT p.id, i.name, p.quantity, p.unit, p.place_id, p.location, p.thawed_on FROM recipe_lines l JOIN pantry p ON p.ingredient_id = l.ingredient_id
-       JOIN ingredients i ON i.id = p.ingredient_id WHERE l.recipe_id = ? AND l.part = 'ingredients' AND l.is_heading = 0 AND ${mine('p.owner_id')} ORDER BY i.name`, [m.recipe_id]);
+    const rows = info.foods.get(m.recipe_id) ?? [];
     const out: Coming[] = [];
+    const byFood = info.parts;
     for (const p of rows) {
       if (p.quantity === 0) continue;
       // A food split into batches: the frozen ones count (and the amount is theirs). Food with a batch already thawing needs no reminder.
-      const parts = await db.all<{ quantity: number; place_id: number | null; thawed_on: string | null }>('SELECT quantity, place_id, thawed_on FROM pantry_batches WHERE pantry_id = ?', [p.id]);
+      const parts: { quantity: number; place_id: number | null; thawed_on: string | null }[] = byFood.get(p.id) ?? [];
       const list = parts.length > 0 ? parts : [{ quantity: p.quantity ?? 0, place_id: p.place_id, thawed_on: p.thawed_on }];
       const frozen: typeof list = [];
       const inFreezer = async (b: (typeof list)[number]) => (b.place_id !== null ? isFreezerPath((await paths()).get(b.place_id)) : p.location === 'freezer');
@@ -249,14 +271,16 @@ export function prep(db: Db, owner: number, clock: Clock = () => new Date()) {
     const out: Coming[] = [];
     let pathMap: Map<number, string> | null = null;
     const paths = async () => (pathMap ??= placePaths(await db.all(`SELECT id, parent_id, name, note FROM places WHERE ${mine('owner_id')}`)));
-    for (const m of await mealRows(from, to)) {
+    const meals = await mealRows(from, to);
+    const info = await thawInfo(meals.filter((m) => m.recipe_id !== null && m.day >= today).map((m) => m.recipe_id!));
+    for (const m of meals) {
       // The meal's own time; else the time of its own meal name ("Meal prep" at 14:00); else the usual for the built-in meal it sits under.
       const eat = timeOk(m.eat_time) ? m.eat_time : timeOk(m.name_time) ? m.name_time : EAT_DEFAULTS[m.meal];
       const rows = await db.all<StepRow & { source: 'recipe' | 'meal' }>(
         `SELECT id, words, rule, at_time, hours, remind, 'meal' AS source FROM prep_steps WHERE ${mine()} AND meal_plan_id = ?
          UNION ALL SELECT id, words, rule, at_time, hours, remind, 'recipe' AS source FROM prep_steps WHERE ${mine()} AND recipe_id = ? AND ? IS NOT NULL
          ORDER BY source DESC, id`, [m.id, m.recipe_id, m.recipe_id]);
-      out.push(...await thaws(m, eat, today, paths));
+      out.push(...await thaws(m, eat, today, paths, info));
       for (const r of rows) {
         const due = prepTime({ rule: r.rule, at: r.at_time, hours: r.hours }, m.day, eat);
         if (past && momentMinutes(due) < momentMinutes(past)) continue;
