@@ -6,6 +6,7 @@ import { useDialogFocus, errorMessage } from './ui';
 import { TimerStrip, shortName, useCookTimers } from './CookTimers';
 import { AllSteps, FixAmounts, OneStep, stepsOf } from './CookingDish';
 import { IDLE_NOTICE } from '../screenGuard';
+import UnlockButtons from './UnlockButtons';
 import { forgetPlace, getLayout, heldDishes, keepNow, leaveCooking, readPlace, readPlaces, rememberPlace, setLayout, touchHeld } from '../cookingKeep';
 
 /** Keeps the screen on while this is open (Screen Wake Lock). Returns false where the browser has no such thing. */
@@ -99,6 +100,9 @@ export default function CookingView({ starts = [], onDone, signedOut = false }) 
   useDialogFocus(box);
   const able = useScreenOn();
   const cook = useCookTimers({ signedOut, initial: held ? { timers: held.timers ?? [], done: held.done ?? [] } : null });
+  const [ended, setEnded] = useState(false);   // the phone app's free trial of this part is over: places stay on this device, fixes are locked
+  const [price, setPrice] = useState('');
+  const [noteSeen, setNoteSeen] = useState(() => { try { return localStorage.getItem('lifeis.cooking.kept-note') === '1'; } catch { return false; } });
   const blocked = useRef(signedOut);        // saving stopped: signed out, or the free trial is over
   const sending = useRef(new Set());
 
@@ -136,7 +140,7 @@ export default function CookingView({ starts = [], onDone, signedOut = false }) 
           })).data;
         } catch (err) {
           const status = err?.response?.status;
-          if (status === 402) blocked.current = true;                       // the free trial is over: keep cooking, say nothing
+          if (status === 402) { blocked.current = true; setEnded(true); }   // the free trial is over: keep cooking; one small note says the place stays here
           else if (status && status < 500 && status !== 408 && status !== 429 && status !== 401) rememberPlace(me.user, id, { ...record, pending: false });
           break;                                                            // no connection or a busy server: it is sent later
         }
@@ -149,11 +153,31 @@ export default function CookingView({ starts = [], onDone, signedOut = false }) 
     } finally { sending.current.delete(id); }
   }, [adopt]);
 
+  const seeNote = () => { setNoteSeen(true); try { localStorage.setItem('lifeis.cooking.kept-note', '1'); } catch { /* the note may show again */ } };
+
   const flushAll = useCallback(() => {
     const me = whoRef.current;
     if (!me) return;
     for (const { recipe, record } of readPlaces(me.user)) if (record.pending) sync(recipe);
   }, [sync]);
+
+  // On the phone app only: whether the free trial has ended, so the fix form can say so before anyone types.
+  // Cooking never waits on this: a short timeout, one more try when the connection comes back.
+  // Once access is back, saving starts again and the places that waited are sent.
+  useEffect(() => {
+    if (!onDevice() || signedOut) return undefined;
+    let live = true;
+    const look = () => axios.get('/api/access', { headers: { 'X-Background': '1' }, timeout: 4000 }).then(({ data }) => {
+      if (!live) return;
+      const over = data.state === 'ended';
+      setEnded(over); setPrice(data.price ?? '');
+      if (!over && blocked.current) { blocked.current = false; flushAll(); }
+    }).catch(() => {});
+    look();
+    window.addEventListener('lifeis-access', look);
+    window.addEventListener('online', look);
+    return () => { live = false; window.removeEventListener('lifeis-access', look); window.removeEventListener('online', look); };
+  }, [signedOut, flushAll]);
 
   /** Changes a dish, keeps its place, and sends it. */
   const change = (id, make) => {
@@ -383,6 +407,12 @@ export default function CookingView({ starts = [], onDone, signedOut = false }) 
           <button type="button" onClick={onDone} className={`${small} ml-auto`}>{signedOut ? 'Close' : 'Leave'}</button>
         </div>
         {signedOut && <p role="note" className="text-sm text-gray-700 dark:text-life-100" data-signed-out-note>{IDLE_NOTICE} Your open dishes stay here. Private notes are hidden, and nothing is saved until you sign in.</p>}
+        {ended && !noteSeen && !signedOut && (
+          <p role="note" data-kept-here className="flex flex-wrap items-center gap-2 text-sm text-gray-700 dark:text-life-100">
+            <span>The free trial has ended, so your place is kept on this device only.</span>
+            <button type="button" onClick={seeNote} className="min-h-[44px] rounded-full px-3 font-semibold text-life-700 underline dark:text-life-100">Got it</button>
+          </p>
+        )}
         {!able && <p className="text-sm text-gray-600 dark:text-life-200" role="note">This screen may dim on its own; tap now and then to keep it on.</p>}
       </header>
       <TimerStrip cook={cook} titleOf={titleOf} onGo={goTo} />
@@ -400,7 +430,7 @@ export default function CookingView({ starts = [], onDone, signedOut = false }) 
           </>
         )}
       </div>
-      {fixing && active && stepInfo?.cur && who?.adult && <FixAmounts dish={active} step={stepInfo.cur} onSave={saveFix} onClear={clearFix} onClose={() => setFixing(false)} />}
+      {fixing && active && stepInfo?.cur && who?.adult && <FixAmounts ended={ended} price={price} dish={active} step={stepInfo.cur} onSave={saveFix} onClear={clearFix} onClose={() => setFixing(false)} />}
       {adding && <DishPicker open={dishes.map((d) => d.id)} onPick={addDish} onClose={() => setAdding(false)} />}
       {finished && <DoneScreen finished={finished} onClose={afterDone} />}
     </div>
