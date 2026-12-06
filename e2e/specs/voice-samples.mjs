@@ -123,7 +123,8 @@ if (voiceChecks) {
 await page.keyboard.press('Escape'); await wait(400);
 if (voiceChecks) {
   const card = (await page.locator('main section[aria-label="Upkeep"]').filter({ hasText: 'Electricity' }).innerText()).replace(/\s+/g, ' ');
-  const t = await mainText();
+  // The greeting says "Up late" between midnight and 5 am; that is not a count of days.
+  const t = (await mainText()).replace(/\bUp late\b/, '');
   check('Home: no sideways scroll', (await sideways()) <= 0);
   check('Home: nothing on it counts days late', !/\blate\b/i.test(t), (t.match(/.{0,30}\blate\b.{0,30}/i) || [''])[0]);
   check('Home: a late chore says Was due with its day', /Walk George.*?Was due [A-Z][a-z]{2} \d{1,2}/.test(card), card);
