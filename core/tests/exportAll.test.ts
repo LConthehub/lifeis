@@ -622,6 +622,56 @@ it('what a MealBoard bring-in adds goes out and comes back: stars, nutrition, re
   expect((await theirs.listTemplates()).length).toBe(1);
 });
 
+it('leftovers go out and come back: the recipe, place and food by name, the meal planned for one relinked, and a second time adds nothing', async () => {
+  const mine = kitchen(db, ana, clock);
+  const soup = await mine.createRecipe({ title: 'Leek soup', servings: 4, ingredients_text: '3 leeks', steps_text: 'Simmer.' });
+  const saved = await mine.addLeftover({ label: 'Soup', recipe_id: soup.id, portions: 3, made_on: '2046-03-04', keep_days: 4, as_food: true, food_name: 'cooked soup', food_quantity: 2, food_unit: 'cup' });
+  const plain = await mine.addLeftover({ label: 'Rice', made_on: '2046-03-03', eat_by: '2046-03-06' });
+  await mine.addPlan({ day: '2046-03-07', meal: 'lunch', leftover_id: saved.id });
+  await mine.addPlan({ day: '2046-03-08', meal: 'lunch', leftover_id: plain.id });
+  await db.run("UPDATE leftovers SET closed_on = '2046-03-05', outcome = 'tossed' WHERE id = ?", [plain.id]);
+  const zip = (await exportEverything(db, ana, clock)).bytes;
+  const split = await splitDownload(zip);
+  const rows = rowsOf(split, 'leftovers.csv');
+  expect(rows[0]).toContain('Eat by');
+  expect(rows.join('\n')).toContain('cooked soup');
+  expect(rows.join('\n')).toContain('tossed');
+  expect(rowsOf(split, 'meal-plan.csv').join('\n')).toContain('Soup,2046-03-04');
+  const done = await bringIn(bob, zip, ['recipes', 'meals', 'pantry', 'leftovers']);
+  for (const kind of done.kinds) expect(kind.ok, `${kind.key}: ${kind.problem}`).toBe(true);
+  expect(done.kinds.find((k) => k.key === 'leftovers')).toMatchObject({ found: 2, fresh: 2 });
+  const theirs = await db.all<{ label: string; recipe: string | null; portions: number | null; made_on: string; eat_by: string; as_food: number; pantry_id: number | null; food_quantity: number | null; food_unit: string | null; closed_on: string | null; outcome: string | null; food: string | null; day: string | null }>(
+    `SELECT l.label, r.title AS recipe, l.portions, l.made_on, l.eat_by, l.as_food, l.pantry_id, l.food_quantity, l.food_unit, l.closed_on, l.outcome, i.name AS food,
+      (SELECT m.day FROM meal_plan m WHERE m.leftover_id = l.id) AS day
+      FROM leftovers l LEFT JOIN recipes r ON r.id = l.recipe_id LEFT JOIN pantry p ON p.id = l.pantry_id LEFT JOIN ingredients i ON i.id = p.ingredient_id WHERE l.owner_id = ? ORDER BY l.made_on`, [bob]);
+  expect(theirs.map((l) => [l.label, l.recipe, l.made_on, l.eat_by, l.as_food, l.closed_on, l.outcome, l.day])).toEqual([
+    ['Rice', null, '2046-03-03', '2046-03-06', 0, '2046-03-05', 'tossed', '2046-03-08'],
+    ['Soup', 'Leek soup', '2046-03-04', '2046-03-08', 1, null, null, '2046-03-07'],
+  ]);
+  expect(theirs[1]).toMatchObject({ portions: 3, food: 'cooked soup', food_quantity: 2, food_unit: 'cup' });
+  expect(await db.get('SELECT 1 AS x FROM leftovers WHERE owner_id = ? AND pantry_id IS NOT NULL AND as_food = 0', [bob])).toBeUndefined();
+  const again = await bringIn(bob, zip, ['recipes', 'meals', 'pantry', 'leftovers']);
+  for (const kind of again.kinds) expect(kind.fresh, kind.key).toBe(0);
+  expect((await db.get<{ n: number }>('SELECT COUNT(*) AS n FROM leftovers WHERE owner_id = ?', [bob]))!.n).toBe(2);
+});
+
+it('a leftover whose food is not in the pantry comes in as a plain leftover, and an older download without leftovers still comes in', async () => {
+  const mine = kitchen(db, ana, clock);
+  const saved = await mine.addLeftover({ label: 'Stew', made_on: '2046-03-04', as_food: true, food_name: 'cooked stew', food_quantity: 1, food_unit: 'qt' });
+  await mine.addPlan({ day: '2046-03-07', meal: 'dinner', leftover_id: saved.id });
+  const { files } = await splitDownload((await exportEverything(db, ana, clock)).bytes);
+  // Without the pantry, nothing is there to link to; no pantry rows are made by the leftovers.
+  const done = await bringInDownload(db, bob, files, ['meals', 'leftovers'], clock);
+  for (const kind of done.kinds) expect(kind.ok, `${kind.key}: ${kind.problem}`).toBe(true);
+  expect(await db.get('SELECT 1 AS x FROM pantry WHERE owner_id = ?', [bob])).toBeUndefined();
+  expect(await db.get("SELECT label, as_food, pantry_id, food_quantity, food_unit FROM leftovers WHERE owner_id = ? AND label = 'Stew'", [bob])).toMatchObject({ as_food: 0, pantry_id: null, food_quantity: null, food_unit: null });
+  expect((await db.get<{ n: number }>('SELECT COUNT(*) AS n FROM meal_plan WHERE owner_id = ? AND leftover_id IS NOT NULL', [bob]))!.n).toBe(1);
+  // A download from before leftovers.
+  delete files['leftovers.csv'];
+  const old = await bringInDownload(db, ana, files, KINDS.filter((k) => k.importable).map((k) => k.key), clock);
+  for (const kind of old.kinds) expect(kind.ok, `${kind.key}: ${kind.problem}`).toBe(true);
+});
+
 it('a download from before the MealBoard parts still comes in, with the new parts simply left out', async () => {
   await fillMealBoard(ana);
   const { files } = await splitDownload((await exportEverything(db, ana, clock)).bytes);

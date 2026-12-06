@@ -81,6 +81,7 @@ export const KINDS: KindInfo[] = [
   { key: 'cookingplaces', label: 'Cooking mode: your place in the dishes you have open (private to you: only your own download holds them)', file: 'cooking-places.csv', importable: true, matched: 'by recipe' },
   { key: 'grocery', label: 'Grocery list', file: 'grocery-list.csv', importable: true, matched: 'by what it is' },
   { key: 'pantry', label: 'Pantry', file: 'pantry.csv', importable: true, matched: 'by what it is' },
+  { key: 'leftovers', label: 'Leftovers: what was cooked, its last day to eat it, and the meals planned for it', file: 'leftovers.csv', importable: true, matched: 'by name and the day it was made' },
   { key: 'household', label: 'People in the household (for chores)', file: 'household.csv', importable: true, matched: 'by name' },
   { key: 'pets', label: 'Pets, with their weights and photos', file: 'pets.csv', importable: true, matched: 'by name' },
   { key: 'upkeep', label: 'Upkeep jobs, bills, renewals and chores, with when each was done', file: 'upkeep.csv', importable: true, matched: 'by name (and pet)' },
@@ -437,9 +438,10 @@ async function gather(q: Queries, owner: number, today: string, out: Out): Promi
   }
 
   const mealPrep = await prepOf('meal_plan_id');
-  out.csv('meal-plan.csv', ['Day', 'Meal', 'Recipe', 'Or something else', 'Servings', 'Cooked on', 'Eat at', 'Prep reminders', 'Meal name', 'Any time', 'Leftover', 'Note'],
-    (await all(`SELECT m.id, m.day, m.meal, r.title AS recipe, m.title, m.servings, m.cooked_on, m.eat_time, n.name AS meal_name, m.any_time, m.leftover, m.note FROM meal_plan m LEFT JOIN recipes r ON r.id = m.recipe_id LEFT JOIN meal_names n ON n.id = m.meal_name_id WHERE HOUSE(m.owner_id) ORDER BY m.day, m.id`))
-      .map((m) => [str(m.day), str(m.meal), str(m.recipe), str(m.title), str(m.servings), str(m.cooked_on), str(m.eat_time), prepText(mealPrep, m.id), str(m.meal_name), yes(m.any_time), yes(m.leftover), str(m.note)]));
+  // "For leftover" and "For leftover made on" name the saved leftover a planned meal is for (see leftovers.csv).
+  out.csv('meal-plan.csv', ['Day', 'Meal', 'Recipe', 'Or something else', 'Servings', 'Cooked on', 'Eat at', 'Prep reminders', 'Meal name', 'Any time', 'Leftover', 'Note', 'For leftover', 'For leftover made on'],
+    (await all(`SELECT m.id, m.day, m.meal, r.title AS recipe, m.title, m.servings, m.cooked_on, m.eat_time, n.name AS meal_name, m.any_time, m.leftover, m.note, l.label AS for_label, l.made_on AS for_made FROM meal_plan m LEFT JOIN recipes r ON r.id = m.recipe_id LEFT JOIN meal_names n ON n.id = m.meal_name_id LEFT JOIN leftovers l ON l.id = m.leftover_id WHERE HOUSE(m.owner_id) ORDER BY m.day, m.id`))
+      .map((m) => [str(m.day), str(m.meal), str(m.recipe), str(m.title), str(m.servings), str(m.cooked_on), str(m.eat_time), prepText(mealPrep, m.id), str(m.meal_name), yes(m.any_time), yes(m.leftover), str(m.note), str(m.for_label), str(m.for_made)]));
   // The person's own meal names, with their times and in their order; the weeks they saved; their aisle order; and names offered while typing.
   out.csv('meal-names.csv', ['Meal name', 'Eat at'],
     (await all('SELECT name, eat_time FROM meal_names WHERE HOUSE(owner_id) ORDER BY owner_id = ? DESC, sort_order, id', [owner, owner])).map((n) => [str(n.name), str(n.eat_time)]));
@@ -480,6 +482,12 @@ async function gather(q: Queries, owner: number, today: string, out: Out): Promi
       CASE WHEN b.id IS NULL THEN p.thawed_on ELSE b.thawed_on END AS thawed_on
       FROM pantry p JOIN ingredients i ON i.id = p.ingredient_id LEFT JOIN pantry_batches b ON b.pantry_id = p.id WHERE HOUSE(p.owner_id) ORDER BY i.name COLLATE NOCASE, p.id, b.id`))
       .map((p) => [str(p.name), str(p.bid ? p.bq : p.quantity), str(p.unit), where(p.place_id) || str(p.location), str(p.expires_on), str(p.low_at), str(p.location), str(p.frozen_on), str(p.opened_on), str(p.thawed_on)]));
+  // Leftovers: "Where" is the place as its full path. "Food" is the pantry food a leftover counts as (by name); the pantry itself is in pantry.csv.
+  out.csv('leftovers.csv', ['What', 'Recipe', 'Portions', 'Made on', 'Eat by', 'Where', 'Counts as food', 'Food', 'Food amount', 'Food unit', 'Closed on', 'Outcome'],
+    (await all(`SELECT l.label, r.title AS recipe, l.portions, l.made_on, l.eat_by, l.place_id, l.as_food, i.name AS food, l.food_quantity, l.food_unit, l.closed_on, l.outcome
+      FROM leftovers l LEFT JOIN recipes r ON r.id = l.recipe_id LEFT JOIN pantry p ON p.id = l.pantry_id LEFT JOIN ingredients i ON i.id = p.ingredient_id
+      WHERE HOUSE(l.owner_id) ORDER BY l.made_on, l.id`))
+      .map((l) => [str(l.label), str(l.recipe), str(l.portions), str(l.made_on), str(l.eat_by), where(l.place_id), yes(l.as_food), str(l.food), str(l.food_quantity), str(l.food_unit), str(l.closed_on), str(l.outcome)]));
   // "Price" is what was paid; "Saved" is what was taken off it (the full price is the two together).
   out.csv('prices.csv', ['What', 'Price', 'Amount', 'Unit', 'Shop', 'Day', 'A guess, not a receipt', 'Barcode', 'Saved'],
     (await all('SELECT label, cents, quantity, unit, store, day, assumed, barcode, saved_cents FROM prices WHERE HOUSE(owner_id) ORDER BY day, id'))
@@ -1094,6 +1102,7 @@ const FILE_ABOUT: [string, string][] = [
   ['cooking-places.csv', 'Cooking mode: your place in each dish you have open (the step, the servings, what is checked off, and the meal of the week it was opened from). They are private to you, so only your own download holds them.'],
   ['grocery-list.csv', 'The grocery list, with what is already checked off.'],
   ['pantry.csv', 'What you have in the pantry, fridge and freezer.'],
+  ['leftovers.csv', 'Leftovers: what was cooked, the day it was made, the last day to eat it, where it is kept, whether it counts as a pantry food, and how it ended. The meal plan says which leftover a night is for.'],
   ['prices.csv', 'Prices you paid.'],
   ['coupons.csv', 'Coupons.'],
   ['stores.csv', 'The stores you use, to choose from.'],
@@ -1963,6 +1972,68 @@ ${labelKey(book.normal(cellOf(row, 'To place')))}`);
       }
       await c.tx.run('UPDATE pantry SET quantity = ?, place_id = ?, expires_on = ?, frozen_on = ?, opened_on = ?, thawed_on = ? WHERE id = ?',
         [total, one.parts[0]!.place_id, days('expires_on'), days('frozen_on'), one.parts.every((p) => p.opened_on) ? one.parts[0]!.opened_on : null, days('thawed_on'), one.id]);
+    }
+    return d;
+  },
+
+  // A leftover that counts as a food is linked to the pantry row of that name when there is one (the pantry is brought in on its own); no pantry rows are made here.
+  async leftovers(c) {
+    const d = blank();
+    const t = tableOf(c.files, 'leftovers.csv');
+    if (!t) return d;
+    const recipes = new Map<string, number>();
+    for (const r of await seenAll<{ id: number; title: string }>(c, 'SELECT id, title FROM recipes WHERE HOUSE(owner_id) ORDER BY id DESC')) recipes.set(labelKey(r.title), r.id);
+    const foods = new Map<string, number>();
+    for (const p of await seenAll<{ id: number; key: string }>(c, 'SELECT p.id, i.key FROM pantry p JOIN ingredients i ON i.id = p.ingredient_id WHERE HOUSE(p.owner_id) ORDER BY p.id DESC')) foods.set(p.key, p.id);
+    const kept = await seenAll<{ id: number; label: string; made_on: string }>(c, 'SELECT id, label, made_on FROM leftovers WHERE HOUSE(owner_id) ORDER BY id DESC');
+    const ids = new Map<string, number>();
+    for (const k of kept) ids.set(`${labelKey(k.label)}\n${k.made_on}`, k.id);
+    const seen = new Seen(kept.map((k) => `${labelKey(k.label)}\n${k.made_on}`));
+    const book = await PlaceBook.load(c.tx, c.owner, c.at);
+    for (const [at, row] of t.rows.entries()) {
+      const label = clean(cellOf(row, 'What'), 120);
+      const made = dayOf(cellOf(row, 'Made on'));
+      const eat = dayOf(cellOf(row, 'Eat by'));
+      if (!label) { skip(d, at, 'it says nothing'); continue; }
+      if (!made || !eat || dayNumber(eat) < dayNumber(made)) { skip(d, at, 'its days are not days, or the last day to eat it comes before the day it was made'); continue; }
+      d.found += 1;
+      const key = `${labelKey(label)}\n${made}`;
+      if (seen.take(key)) { d.already += 1; continue; }
+      const recipe = cellOf(row, 'Recipe');
+      const recipeId = recipe ? recipes.get(labelKey(recipe)) ?? null : null;
+      if (recipe && recipeId === null) d.unlinked += 1;
+      const portions = numberOf(cellOf(row, 'Portions'));
+      const path = cellOf(row, 'Where');
+      const placeId = path ? await book.ensure(path) : null;
+      const food = clean(cellOf(row, 'Food'), 120);
+      const pantryId = yesOf(cellOf(row, 'Counts as food')) && food ? foods.get(units.nameKey(food)) ?? null : null;
+      const amount = numberOf(cellOf(row, 'Food amount'));
+      const closed = dayOf(cellOf(row, 'Closed on'));
+      const said = cellOf(row, 'Outcome').toLowerCase();
+      const outcome = closed ? (['eaten', 'used', 'tossed'].includes(said) ? said : 'eaten') : null;
+      const added = await c.tx.run('INSERT INTO leftovers (owner_id, label, recipe_id, portions, made_on, eat_by, place_id, pantry_id, as_food, food_quantity, food_unit, closed_on, outcome, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
+        [c.owner, label, recipeId, portions !== null && portions > 0 && portions <= 1000 ? portions : null, made, eat, placeId, pantryId, pantryId === null ? 0 : 1,
+          pantryId !== null && amount !== null && amount > 0 && amount < 1e7 ? amount : null, pantryId !== null && amount !== null && amount > 0 ? units.canonical(clean(cellOf(row, 'Food unit'), 20)) || null : null,
+          closed, outcome, c.at]);
+      if (!ids.has(key)) ids.set(key, added.lastId);
+      d.fresh += 1;
+    }
+    // A planned meal that was for a leftover is put back on it (the meals come in before the leftovers). A meal that already has one is left alone.
+    const planned = (tableOf(c.files, 'meal-plan.csv')?.rows ?? []).filter((r) => cellOf(r, 'For leftover'));
+    if (planned.length > 0) {
+      const meals = await c.tx.all<{ id: number; day: string; meal: string; recipe: string | null; title: string | null }>(
+        'SELECT m.id, m.day, m.meal, r.title AS recipe, m.title FROM meal_plan m LEFT JOIN recipes r ON r.id = m.recipe_id WHERE m.owner_id = ? AND m.leftover_id IS NULL ORDER BY m.id', [c.owner]);
+      const taken = new Set<number>();
+      for (const row of planned) {
+        const id = ids.get(`${labelKey(cellOf(row, 'For leftover'))}\n${cellOf(row, 'For leftover made on')}`);
+        const day = dayOf(cellOf(row, 'Day'));
+        if (id === undefined || !day) continue;
+        const want = labelKey(cellOf(row, 'Recipe') || clean(cellOf(row, 'Or something else'), 200) || '');
+        const meal = meals.find((m) => !taken.has(m.id) && m.day === day && m.meal === cellOf(row, 'Meal').toLowerCase() && labelKey(m.recipe ?? m.title ?? '') === want);
+        if (!meal) continue;
+        taken.add(meal.id);
+        await c.tx.run('UPDATE meal_plan SET leftover_id = ? WHERE id = ? AND leftover_id IS NULL', [id, meal.id]);
+      }
     }
     return d;
   },
@@ -3526,7 +3597,7 @@ ${mediaId}`);
     return d;
   },
 };
-const ORDER = ['places', 'things', 'recipes', 'meals', 'cooked', 'stepfixes', 'cookingplaces', 'grocery', 'pantry', 'household', 'care', 'pets', 'upkeep', 'routines', 'medicines', 'measures', 'jottings', 'checkups', 'checkins', 'incidents', 'manual', 'services', 'licenses', 'renting', 'collection', 'lists', 'events', 'money', 'stores', 'barcodes', 'prices', 'coupons', 'projects', 'plans', 'garden', 'holidays', 'trips', 'budget', 'splits', 'pots', 'tags'];
+const ORDER = ['places', 'things', 'recipes', 'meals', 'cooked', 'stepfixes', 'cookingplaces', 'grocery', 'pantry', 'leftovers', 'household', 'care', 'pets', 'upkeep', 'routines', 'medicines', 'measures', 'jottings', 'checkups', 'checkins', 'incidents', 'manual', 'services', 'licenses', 'renting', 'collection', 'lists', 'events', 'money', 'stores', 'barcodes', 'prices', 'coupons', 'projects', 'plans', 'garden', 'holidays', 'trips', 'budget', 'splits', 'pots', 'tags'];
 
 function rowsIn(files: Files, info: KindInfo): number {
   return tableOf(files, info.file)?.rows.length ?? 0;
