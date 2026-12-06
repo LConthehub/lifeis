@@ -5,7 +5,7 @@ You can change any words below. The page's look and layout are not in this file.
 
 What you may change: the text after each "name:", and the text of each "- " card line.
 What must stay:
-  - Each "## name" heading (hero, menu, what, search, pictures, yours, price, android, demo, closing, footer).
+  - Each "## name" heading (hero, menu, ticker, what, search, pictures, yours, price, android, demo, closing, footer).
   - Each "name:" at the start of a line (the part before the colon).
   - On a card line, the " | " between the parts (a space, a bar, a space), and the order of the parts.
   - Lines that start with two spaces and "- " belong to the card above them.
@@ -35,6 +35,20 @@ text: Meals, things, upkeep, pets, records and plans, kept together on your own 
 button: Try the demo
 tester button: Become an Android tester
 quiet button: See what it does
+
+## ticker
+<!-- The lines that move across the gold band under the top of the page: a made-up day at home, never real data.
+     One "- " line each. Keep them short. -->
+- Tonight: turkey and mash
+- Eggs running low
+- Move the chicken to the fridge by 6 pm
+- Trash goes out tomorrow
+- Dentist Thursday at 3:30 pm
+- Furnace filter is due
+- Leftover soup: eat by Friday
+- Milk is on the list
+- George's flea treatment on Saturday
+- Car registration due in 3 weeks
 
 ## what
 heading: What it does

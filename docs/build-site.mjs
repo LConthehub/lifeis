@@ -207,6 +207,8 @@ const shots = SHOTS.filter(([file]) => {
 });
 const YOURS = cardsOf('yours', 2).map((c) => c.cells);
 const PRICES = cardsOf('price', 2);
+// The ticker under the header: made-up lines from a home's day (docs/home.md, "## ticker"). Never real data.
+const TICKER = cardsOf('ticker', 1).map((c) => c.cells[0]);
 
 // The Android testers part. A link that is still a placeholder (not an https address) is never published:
 // the first button points to this part of the page and says the link is coming, the second shows its "soon" words.
@@ -244,11 +246,30 @@ ${share(say('page', 'title'), say('page', 'description'), '')}
   @media (prefers-color-scheme: dark) { :root { ${DARK} } }
   h1, h2, .bar strong { ${DISPLAY} }
   ${bands("")}
-  .hero .bands { position: absolute; left: 0; right: 0; bottom: 0; }
+  /* The ticker: the stripe under the header, without its green band (owner, Dec 6, 2026), and its gold band made wide
+     enough to carry a line of green words that moves slowly to the left. The words are large and bold so brand green
+     on gold is easy to read. It stops while a pointer is on it or after a tap (it takes focus), and stays still, to be
+     swiped instead, when the device asks for less motion. The words are listed twice so the loop has no gap; the second
+     copy is hidden from screen readers. */
+  .ticker { position: relative; background: #f2ce47; color: #3a742f; overflow: hidden; outline: none; }
+  .ticker::before { content: ""; display: block; height: 13px; background: linear-gradient(180deg, #5f361b 0 3px, #60304f 3px 10px, #5f361b 10px 13px); }
+  .ticker::after { content: ""; display: block; height: 10px; background: linear-gradient(180deg, #5f361b 0 3px, #e7602c 3px 10px); }
+  .ticker .track { display: flex; width: max-content; animation: ticker 75s linear infinite; }
+  .ticker ul { display: flex; margin: 0; padding: 0; list-style: none; }
+  .ticker li { white-space: nowrap; font-weight: 800; font-size: 1.2rem; line-height: 2.8rem; padding: 0 1.2rem; }
+  .ticker li::after { content: "\\2022"; margin-left: 2.4rem; opacity: .6; }
+  .ticker:hover .track, .ticker:focus .track, .ticker:focus-within .track { animation-play-state: paused; }
+  .ticker:focus-visible { box-shadow: inset 0 0 0 3px #3a742f; }
+  @keyframes ticker { to { transform: translateX(-50%); } }
+  @media (prefers-reduced-motion: reduce) {
+    .ticker { overflow-x: auto; }
+    .ticker .track { animation: none; }
+    .ticker ul[aria-hidden] { display: none; }
+  }
   * { box-sizing: border-box; }
   body { margin: 0; background: var(--paper); color: var(--ink); font: 600 17px/1.6 "Nunito Variable", system-ui, -apple-system, "Segoe UI", sans-serif; }
   a { color: var(--teal); }
-  .hero { position: relative; background: ${HEADER_BROWN}; color: #fff; padding: 1rem 1.1rem 3.5rem; }
+  .hero { position: relative; background: ${HEADER_BROWN}; color: #fff; padding: 1rem 1.1rem 2.5rem; }
   .bar, .wrap { max-width: 64rem; margin: 0 auto; }
   .bar { display: flex; align-items: center; gap: .75rem; flex-wrap: wrap; }
   .bar strong { font-size: 1.15rem; margin-right: auto; display: flex; align-items: center; gap: .5rem; }
@@ -261,7 +282,7 @@ ${share(say('page', 'title'), say('page', 'description'), '')}
   .button { background: #f6ead0; color: #422a17; padding: .7rem 1.4rem; margin: 0 .5rem .5rem 0; }
   .button.quiet { background: rgba(255,255,255,.18); color: #fff; }
   .wrap { padding: 0 1.1rem; }
-  .shot { margin: -2.2rem auto 0; display: block; width: 100%; height: auto; border-radius: 1rem; box-shadow: 0 12px 40px rgba(0,0,0,.25); border: 1px solid var(--line); }
+  .shot { margin: 1.5rem auto 0; display: block; width: 100%; height: auto; border-radius: 1rem; box-shadow: 0 12px 40px rgba(0,0,0,.25); border: 1px solid var(--line); }
   h2 { font-size: 1.5rem; margin: 3.5rem 0 .4rem; }
   .lede { color: var(--soft); margin: 0 0 1.4rem; max-width: 60ch; }
   .grid { display: grid; gap: 1rem; grid-template-columns: repeat(auto-fill, minmax(17rem, 1fr)); }
@@ -306,8 +327,13 @@ ${homePart('hero').keys['tester button']
     ? `    <a class="button" href="#android-testers">${words(homePart('hero').keys['tester button'])}</a>\n    <a class="button quiet" href="${DEMO}">${words(say('hero', 'button'))}</a>`
     : `    <a class="button" href="${DEMO}">${words(say('hero', 'button'))}</a>\n    <a class="button quiet" href="#what">${words(say('hero', 'quiet button'))}</a>`}
   </div>
-  <div class="bands" aria-hidden="true"></div>
 </header>
+<div class="ticker" tabindex="0" role="region" aria-label="An example day at home">
+  <div class="track">
+    <ul>${TICKER.map((t) => `<li>${words(t)}</li>`).join('')}</ul>
+    <ul aria-hidden="true">${TICKER.map((t) => `<li>${words(t)}</li>`).join('')}</ul>
+  </div>
+</div>
 <div class="wrap">
 ${shots[0] ? `<img class="shot" src="img/${shots[0][0]}" alt="${safe(shots[0][1])}" width="1280" height="900">` : ''}
 ${TESTERS_FIRST ? `\n${androidSection}\n` : ''}

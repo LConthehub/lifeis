@@ -64,6 +64,27 @@ check('the front page has the Become an Android tester part, with its group butt
 check('no placeholder link is published on the front page', !/TESTER_GROUP_URL|PLAY_OPTIN_URL/.test(homeHtml) && testerLinks.every((b) => b.href === '#android-testers' || /^https:\/\//.test(b.href)), JSON.stringify(testerLinks));
 check('the front page has the sections it always had', (await page.locator('#what, #yours, #price').count()) === 3 && (await page.locator('.hero h1').count()) === 1);
 await page.screenshot({ path: path.join(shots, 'site-home-375.png'), fullPage: true });
+
+// The ticker under the header: it moves, stops under a pointer or after a tap, stays still when less motion is asked
+// for, is read once by a screen reader, and never makes the page wider than the phone.
+const ticker = page.locator('.ticker');
+const shift = () => page.locator('.ticker .track').evaluate((t) => new DOMMatrix(getComputedStyle(t).transform).m41);
+const moved = async () => { const a = await shift(); await page.waitForTimeout(700); return Math.abs((await shift()) - a) > 1; };
+check('the ticker moves', await moved());
+await ticker.hover();
+check('the ticker stops while a pointer is on it', !(await moved()));
+await page.mouse.move(5, 700);
+await ticker.focus();
+check('the ticker stops after a tap (it takes focus)', !(await moved()));
+await page.locator('body').click({ position: { x: 5, y: 700 } });
+const lines = await page.locator('.ticker ul').first().locator('li').count();
+check('the ticker lines are read once by a screen reader', lines >= 3 && (await page.locator('.ticker ul[aria-hidden="true"] li').count()) === lines
+  && (await ticker.getAttribute('aria-label')) !== null);
+await page.emulateMedia({ reducedMotion: 'reduce' });
+await page.reload(); await page.waitForTimeout(200);
+check('with less motion asked for, the ticker stays still and the page is no wider than the phone', !(await moved())
+  && !(await page.evaluate(() => document.documentElement.scrollWidth > window.innerWidth + 1)));
+await page.emulateMedia({ reducedMotion: 'no-preference' });
 await page.locator('#android-testers').evaluate((h) => { const box = document.createElement('div'); box.id = 'shot-box'; const lede = h.nextElementSibling; const cards = lede.nextElementSibling; h.before(box); box.append(h, lede, cards); });
 await page.locator('#shot-box').screenshot({ path: path.join(shots, 'site-tester-375.png') });
 await page.setViewportSize({ width: 1280, height: 900 });
