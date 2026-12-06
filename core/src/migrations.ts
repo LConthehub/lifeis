@@ -2632,6 +2632,47 @@ export const MIGRATIONS: Migration[] = [
       `CREATE INDEX thing_links_to ON thing_links (to_thing_id)`,
     ],
   },
+  {
+    number: 106,
+    name: 'a recipe keeps the days it was cooked, each with a short note',
+    statements: [
+      // One row each time a recipe is cooked. `auto` is 1 when marking a planned meal cooked made it (and no note was added yet).
+      `CREATE TABLE recipe_cooked (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        owner_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+        recipe_id INTEGER NOT NULL REFERENCES recipes(id) ON DELETE CASCADE,
+        day TEXT NOT NULL,
+        note TEXT,
+        meal_plan_id INTEGER REFERENCES meal_plan(id) ON DELETE SET NULL,
+        auto INTEGER NOT NULL DEFAULT 0 CHECK(auto IN (0, 1)),
+        created_at TEXT NOT NULL
+      )`,
+      `CREATE INDEX idx_recipe_cooked ON recipe_cooked(recipe_id, day)`,
+    ],
+  },
+  {
+    number: 107,
+    name: 'pantry food in batches: where each part is, and when it was frozen, opened or thawed',
+    statements: [
+      // Nothing kept is changed. A food with no batch rows is one batch (the columns on the pantry row). Batch rows exist only while a
+      // food is split in two or more: then pantry.quantity is their total, and the pantry row's place and days are those of the first batch.
+      `ALTER TABLE pantry ADD COLUMN frozen_on TEXT`,
+      `ALTER TABLE pantry ADD COLUMN opened_on TEXT`,
+      `ALTER TABLE pantry ADD COLUMN thawed_on TEXT`,
+      `CREATE TABLE pantry_batches (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        pantry_id INTEGER NOT NULL REFERENCES pantry(id) ON DELETE CASCADE,
+        quantity REAL NOT NULL,
+        place_id INTEGER REFERENCES places(id) ON DELETE SET NULL,
+        opened_on TEXT,
+        expires_on TEXT,
+        frozen_on TEXT,
+        thawed_on TEXT,
+        created_at TEXT NOT NULL
+      )`,
+      `CREATE INDEX idx_pantry_batches ON pantry_batches(pantry_id)`,
+    ],
+  },
 ];
 
 export const LATEST =MIGRATIONS[MIGRATIONS.length - 1]!.number;

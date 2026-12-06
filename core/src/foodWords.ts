@@ -185,6 +185,25 @@ const UNIT_AFTER: [RegExp, string][] = [
 const TAIL = /\s+(?:cut\s+(?:into|in|crosswise|lengthwise)|sliced\s+(?:into|in|crosswise|lengthwise)|chopped\s+into|torn\s+into|broken\s+into|at\s+room\s+temperature|plus\s+(?:more|extra|additional)|for\s+(?:serving|garnish|garnishing|dusting|greasing|frying|drizzling|sprinkling|brushing|rolling|topping|coating|the\s+pan)|to\s+(?:serve|garnish|finish)|if\s+(?:needed|desired|you\s+like)|such\s+as|or\s+(?:more\s+)?to\s+taste|or\s+as\s+needed)\b.*$/i;
 
 /**
+ * A recipe line that lists choices: "1 lb ground meat: turkey or beef or chicken". Before the colon is the amount (and
+ * a label); after it, the foods, any one of which will do. Null for any other line (a colon with no "or" after it is
+ * only a note). Nothing is guessed from the words themselves: the choices are what the person typed.
+ */
+export function readChoices(text: string): { head: string; choices: string[] } | null {
+  const colon = text.indexOf(':');
+  if (colon < 1) return null;
+  const tail = text.slice(colon + 1).trim();
+  if (!/\sor\s/i.test(tail)) return null;
+  const choices = tail.split(/\s*,\s*(?:or\s+)?|\s+or\s+/i).map((one) => one.trim().replace(/[.;]+$/, '')).filter(Boolean)
+    .filter((one) => !/^(?:to\s+taste|more|less|as\s+needed|as\s+desired|if\s+(?:needed|desired))$/i.test(one));
+  if (choices.length < 2 || choices.length > 8 || choices.some((one) => one.length > 80 || /^[\d¼-¾⅐-⅞]/.test(one))) return null;
+  // Before the colon must be an amount and a food ("1 lb ground meat"), not a label ("Note", "Salt").
+  const head = text.slice(0, colon).trim();
+  if (!/^(?:[-•*]\s+)?[\d¼-¾⅐-⅞]\s*(?:[\d/.¼-¾⅐-⅞]+\s*)*(?:[a-z]*\.?\s+)?[a-z]/i.test(head)) return null;
+  return { head, choices };
+}
+
+/**
  * The amount, the unit and the food read from a line of a recipe or a grocery list. The line itself is never
  * changed: this only works out what it means. Where the reading is unsure, it reads less, not more.
  */

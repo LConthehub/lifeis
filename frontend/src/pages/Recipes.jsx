@@ -7,6 +7,7 @@ import CookingView from '../components/CookingView';
 import Picture from '../components/Picture';
 import RecipeFile from '../components/RecipeFile';
 import MealBoardPaste from '../components/MealBoardPaste';
+import RecipeCooked from '../components/RecipeCooked';
 import { shrink } from '../components/shrink';
 import { BulkBar, PickBox, SelectButton, TagChips, TagFilter, TagPicker, saveTags, useSelecting } from '../components/tags';
 import { RecipePrep } from '../components/PrepSteps';
@@ -310,6 +311,7 @@ export function RecipeForm({ recipe, draft, onSaved }) {
       <Field label="Ingredients: one a line. A line starting with # is a section, like # For the sauce">
         <textarea rows={10} value={form.ingredients_text} onChange={set('ingredients_text')} placeholder={'# For the sauce\n2 tbsp olive oil\n1 onion, finely chopped'} className={`${inputClass} font-mono text-xs`} />
       </Field>
+      <p className="-mt-1 text-xs text-gray-500 dark:text-life-300">Any one of a few will do? Write the choices after a colon: 1 lb ground meat: ground turkey or ground beef</p>
       <Field label="Method: one step a paragraph (a blank line between steps). # starts a section">
         <textarea rows={12} value={form.steps_text} onChange={set('steps_text')} className={`${inputClass} text-sm`} />
       </Field>
@@ -362,6 +364,7 @@ export function RecipePage() {
   const [showOriginal, setShowOriginal] = useState(false);
   const [pictureError, setPictureError] = useState('');
   const [cooking, setCooking] = useState(false);
+  const [can, setCan] = useState(null);
   // On paper: the recipe page unless another way was chosen (?print=card opens the cards).
   const [way, setWay] = useState(() => { const w = new URLSearchParams(searchNow()).get('print'); return w === 'card' || w === 'page' ? w : null; });
   const stopCooking = useCallback(() => setCooking(false), []);
@@ -369,6 +372,7 @@ export function RecipePage() {
   const load = useCallback(() => {
     axios.get(`/api/kitchen/recipes/${id}`, { params: { servings: servings ? Number(servings) : undefined } })
       .then(({ data }) => setR(data)).catch(() => setMissing(true));
+    axios.get(`/api/kitchen/recipes/${id}/can-make`).then(({ data }) => setCan(data)).catch(() => setCan(null));
   }, [id, servings]);
   useEffect(() => { load(); }, [load]);
   if (missing) return <p className="text-sm text-gray-500">That recipe isn't here anymore. It may have been deleted. <Link to="/recipes" className="underline">All recipes</Link></p>;
@@ -441,6 +445,12 @@ export function RecipePage() {
               ? <li key={l.id} className="pt-2 text-xs font-semibold uppercase tracking-wide text-life-600 dark:text-life-300">{l.text}</li>
               : <li key={l.id} className="text-gray-800 dark:text-life-50">{l.text}{l.scaled && <span className="ml-2 rounded bg-honey-100 px-1.5 text-xs text-honey-700">{l.scaled}</span>}</li>))}
           </ul>
+          {!r.ingredients.some((l) => !l.is_heading) && <button type="button" onClick={() => setModal('edit')} data-prompt="ingredients" className="inline-flex min-h-11 items-center text-sm text-life-600 hover:underline dark:text-life-200">+ Add ingredients</button>}
+          {can && can.total > 0 && (
+            <p className="mt-2 text-xs text-gray-600 dark:text-life-200" data-can-make>
+              {can.missing.length === 0 ? 'Your pantry has everything on this list.' : `Your pantry has ${can.have} of ${can.total}. Missing: ${can.missing.join('; ')}.`}
+            </p>
+          )}
           {servings !== '' && Number(servings) !== r.servings && <p className="mt-2 text-xs text-gray-500 dark:text-life-300">The highlighted amounts are for {servings}. The lines stay as written.</p>}
         </section>
         <section className={cardClass}>
@@ -461,6 +471,7 @@ export function RecipePage() {
             </div>
           )}
           <h2 className="mb-2 font-semibold text-life-800 dark:text-life-50">Method</h2>
+          {!r.steps.some((l) => !l.is_heading) && <button type="button" onClick={() => setModal('edit')} data-prompt="steps" className="inline-flex min-h-11 items-center text-sm text-life-600 hover:underline dark:text-life-200">+ Add steps</button>}
           <ol className="space-y-3">
             {r.steps.map((s) => (s.is_heading
               ? <li key={s.id} className="pt-1 text-xs font-semibold uppercase tracking-wide text-life-600 dark:text-life-300">{s.text}</li>
@@ -473,6 +484,7 @@ export function RecipePage() {
           </ol>
         </section>
       </div>
+      <RecipeCooked recipe={r} servings={servings === '' ? r.servings : Number(servings)} onChanged={load} />
       <RecipePrep recipeId={r.id} />
       {r.nutrition && <section className={cardClass} data-section="nutrition"><h2 className="mb-1 font-semibold text-life-800 dark:text-life-50">Nutrition</h2><p className="whitespace-pre-wrap text-sm text-gray-700 dark:text-life-100">{r.nutrition}</p></section>}
       {r.notes && <section className={cardClass}><h2 className="mb-1 font-semibold text-life-800 dark:text-life-50">Notes</h2><p className="whitespace-pre-wrap text-sm text-gray-700 dark:text-life-100">{r.notes}</p></section>}

@@ -1,6 +1,6 @@
 /** Which food a line means: the reading that links recipes, the pantry and the grocery list. */
 import { describe, expect, it } from 'vitest';
-import { alike, foodKey, forShopper, mayBeSame, neverBought, plainName, readLine, sameFoodKeys } from '../src/foodWords.ts';
+import { alike, foodKey, forShopper, mayBeSame, neverBought, plainName, readChoices, readLine, sameFoodKeys } from '../src/foodWords.ts';
 
 describe('reading the food out of a line', () => {
   it.each([
@@ -147,5 +147,18 @@ describe('the same food under another name', () => {
     expect(mayBeSame('red onion', 'onion')).toBe(true);
     expect(mayBeSame('onion', 'red onion')).toBe(false);
     expect(mayBeSame('onion', 'onion')).toBe(false);
+  });
+});
+
+describe('lines that list choices', () => {
+  it('reads an amount and a food, then foods after the colon', () => {
+    expect(readChoices('1 lb ground meat: ground turkey or ground beef')).toEqual({ head: '1 lb ground meat', choices: ['ground turkey', 'ground beef'] });
+    expect(readChoices('2 eggs: large or medium')).not.toBeNull();
+  });
+  it('does not take a note for choices', () => {
+    expect(readChoices('Salt: 1 tsp or to taste')).toBeNull();
+    expect(readChoices('Note: use butter or oil')).toBeNull();
+    expect(readChoices('1 tsp salt: 2 tsp or to taste')).toBeNull();
+    expect(readChoices('1 cup flour: this or more')).toBeNull();
   });
 });

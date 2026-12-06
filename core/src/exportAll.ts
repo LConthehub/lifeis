@@ -28,6 +28,7 @@ import { MAX_SAFE_NOTE, MAX_TEMP_F, MIN_TEMP_F, SAFE_USES, STOVES } from './safe
 import { assetLabel, assetNumber, GONE_HOW, placePaths } from './inventory.ts';
 import { kitchen } from './kitchen.ts';
 import { stepKey } from './cookingMode.ts';
+import { readChoices } from './foodWords.ts';
 import { halvesOf } from './letterboxd.ts';
 import { BUILT_IN_NAMES, LIST_TYPES, TO_WATCH } from './mediaLists.ts';
 import { Problem } from './problem.ts';
@@ -75,6 +76,7 @@ export const KINDS: KindInfo[] = [
   { key: 'things', label: 'Things, with their photos and papers', file: 'things.csv', importable: true, matched: 'by name and place' },
   { key: 'recipes', label: 'Recipes', file: 'recipes.csv', importable: true, matched: 'by title and first ingredient' },
   { key: 'meals', label: "The week's meals", file: 'meal-plan.csv', importable: true, matched: 'by day, meal and recipe' },
+  { key: 'cooked', label: 'Cooked it: the days each recipe was cooked, with a short note', file: 'recipe-cooked.csv', importable: true, matched: 'by recipe, day and note' },
   { key: 'stepfixes', label: 'Cooking mode: which ingredients a recipe step uses, as you fixed it', file: 'cooking-step-fixes.csv', importable: true, matched: 'by recipe and step' },
   { key: 'cookingplaces', label: 'Cooking mode: your place in the dishes you have open (private to you: only your own download holds them)', file: 'cooking-places.csv', importable: true, matched: 'by recipe' },
   { key: 'grocery', label: 'Grocery list', file: 'grocery-list.csv', importable: true, matched: 'by what it is' },
@@ -451,6 +453,10 @@ async function gather(q: Queries, owner: number, today: string, out: Out): Promi
   out.csv('aisle-order.csv', ['Aisle'], (await ownAisleOrderOf(q, owner)).map((a) => [a]));
   out.csv('food-suggestions.csv', ['Name'],
     (await q.all<R>('SELECT name FROM food_suggestions WHERE owner_id = ? ORDER BY name COLLATE NOCASE, id', [owner])).map((s) => [str(s.name)]));
+  // The days a recipe was cooked, with the short line added each time.
+  out.csv('recipe-cooked.csv', ['Recipe', 'Day', 'Note'],
+    (await all('SELECT r.title AS recipe, c.day, c.note FROM recipe_cooked c JOIN recipes r ON r.id = c.recipe_id WHERE HOUSE(r.owner_id) ORDER BY r.title COLLATE NOCASE, r.id, c.day, c.id'))
+      .map((c) => [str(c.recipe), str(c.day), str(c.note)]));
   // Cooking mode. A step is told by its words, so a fix comes back to the same step. A place is the person's own.
   out.csv('cooking-step-fixes.csv', ['Recipe', 'Step', 'Ingredient', 'Amount'],
     (await all('SELECT r.title AS recipe, f.step_key, f.uses FROM cooking_step_fixes f JOIN recipes r ON r.id = f.recipe_id WHERE HOUSE(r.owner_id) ORDER BY r.title COLLATE NOCASE, r.id, f.step_key'))
@@ -466,9 +472,14 @@ async function gather(q: Queries, owner: number, today: string, out: Out): Promi
     (await all('SELECT label, quantity, unit, note, from_plan, done FROM grocery WHERE HOUSE(owner_id) ORDER BY done, id'))
       .map((g) => [str(g.label), str(g.quantity), str(g.unit), str(g.note), yes(g.from_plan), yes(g.done)]));
   // "Where" is the place as its full path ("Kitchen › Fridge"); food with no place says its older spot. "Older spot" keeps that spot as it was saved.
-  out.csv('pantry.csv', ['What', 'Amount', 'Unit', 'Where', 'Use by', 'Running low at', 'Older spot'],
-    (await all('SELECT i.name, p.quantity, p.unit, p.location, p.place_id, p.expires_on, p.low_at FROM pantry p JOIN ingredients i ON i.id = p.ingredient_id WHERE HOUSE(p.owner_id) ORDER BY i.name COLLATE NOCASE'))
-      .map((p) => [str(p.name), str(p.quantity), str(p.unit), where(p.place_id) || str(p.location), str(p.expires_on), str(p.low_at), str(p.location)]));
+  // A food kept in more than one batch has one row for each batch, with the same name. "Opened on", "Frozen on" and "Thawed on" are each batch's own.
+  out.csv('pantry.csv', ['What', 'Amount', 'Unit', 'Where', 'Use by', 'Running low at', 'Older spot', 'Frozen on', 'Opened on', 'Thawed on'],
+    (await all(`SELECT i.name, p.quantity, p.unit, p.location, p.low_at, b.quantity AS bq, COALESCE(b.id, 0) AS bid,
+      CASE WHEN b.id IS NULL THEN p.place_id ELSE b.place_id END AS place_id, CASE WHEN b.id IS NULL THEN p.expires_on ELSE b.expires_on END AS expires_on,
+      CASE WHEN b.id IS NULL THEN p.frozen_on ELSE b.frozen_on END AS frozen_on, CASE WHEN b.id IS NULL THEN p.opened_on ELSE b.opened_on END AS opened_on,
+      CASE WHEN b.id IS NULL THEN p.thawed_on ELSE b.thawed_on END AS thawed_on
+      FROM pantry p JOIN ingredients i ON i.id = p.ingredient_id LEFT JOIN pantry_batches b ON b.pantry_id = p.id WHERE HOUSE(p.owner_id) ORDER BY i.name COLLATE NOCASE, p.id, b.id`))
+      .map((p) => [str(p.name), str(p.bid ? p.bq : p.quantity), str(p.unit), where(p.place_id) || str(p.location), str(p.expires_on), str(p.low_at), str(p.location), str(p.frozen_on), str(p.opened_on), str(p.thawed_on)]));
   // "Price" is what was paid; "Saved" is what was taken off it (the full price is the two together).
   out.csv('prices.csv', ['What', 'Price', 'Amount', 'Unit', 'Shop', 'Day', 'A guess, not a receipt', 'Barcode', 'Saved'],
     (await all('SELECT label, cents, quantity, unit, store, day, assumed, barcode, saved_cents FROM prices WHERE HOUSE(owner_id) ORDER BY day, id'))
@@ -1078,6 +1089,7 @@ const FILE_ABOUT: [string, string][] = [
   ['week-templates.csv', 'The weeks you saved, one row for each meal in each week.'],
   ['aisle-order.csv', 'The order you walk the aisles of a store in, first to last.'],
   ['food-suggestions.csv', 'Names Life Is offers while you type a food. They are not foods until you pick one.'],
+  ['recipe-cooked.csv', 'Cooked it: each day a recipe was cooked, with the short line you added (less salt, the kids ate it all).'],
   ['cooking-step-fixes.csv', 'Cooking mode: for a recipe step you fixed, the ingredients it uses and how much, in your words. A step is named by its words, in lower case. A row with no ingredient says the step uses none.'],
   ['cooking-places.csv', 'Cooking mode: your place in each dish you have open (the step, the servings, what is checked off, and the meal of the week it was opened from). They are private to you, so only your own download holds them.'],
   ['grocery-list.csv', 'The grocery list, with what is already checked off.'],
@@ -1657,10 +1669,12 @@ ${labelKey(book.normal(cellOf(row, 'To place')))}`);
           let unit: string | null = null;
           let ingredient: number | null = null;
           if (part === 'ingredients' && !line.is_heading) {
-            const parsed = units.parseLine(line.text);
+            // A line with choices ("1 lb ground meat: turkey or beef") is read by its amount and its first choice.
+            const choices = readChoices(line.text);
+            const parsed = units.parseLine(choices ? choices.head : line.text);
             quantity = parsed.quantity;
             unit = parsed.unit;
-            ingredient = await ingredientFor(c.tx, c.owner, parsed.name);
+            ingredient = await ingredientFor(c.tx, c.owner, choices ? choices.choices[0]! : parsed.name);
           }
           await c.tx.run('INSERT INTO recipe_lines (recipe_id, part, is_heading, text, quantity, unit, ingredient_id, sort_order) VALUES (?, ?, ?, ?, ?, ?, ?, ?)',
             [made.lastId, part, line.is_heading ? 1 : 0, cut(line.text, 5000), quantity, unit, ingredient, i]);
@@ -1761,6 +1775,29 @@ ${labelKey(book.normal(cellOf(row, 'To place')))}`);
         await c.tx.run('INSERT INTO user_settings (user_id, key, value) VALUES (?, ?, ?) ON CONFLICT(user_id, key) DO UPDATE SET value = excluded.value', [c.owner, 'week_templates', JSON.stringify(list)]);
         d.note = `${made} saved week${made === 1 ? '' : 's'} brought in`;
       }
+    }
+    return d;
+  },
+
+  /** The days recipes were cooked. A day with the same words on the same recipe is left as it is. */
+  async cooked(c) {
+    const d = blank();
+    const t = tableOf(c.files, 'recipe-cooked.csv');
+    if (!t) return d;
+    const recipes = new Map<string, number>();
+    for (const r of await seenAll<{ id: number; title: string }>(c, 'SELECT id, title FROM recipes WHERE HOUSE(owner_id) ORDER BY id DESC')) recipes.set(labelKey(r.title), r.id);
+    const seen = new Seen((await c.tx.all<{ recipe_id: number; day: string; note: string | null }>('SELECT recipe_id, day, note FROM recipe_cooked WHERE owner_id = ?', [c.owner]))
+      .map((x) => `${x.recipe_id}|${x.day}|${labelKey(x.note ?? '')}`));
+    for (const [at, row] of t.rows.entries()) {
+      const recipe = recipes.get(labelKey(cellOf(row, 'Recipe')));
+      const day = dayOf(cellOf(row, 'Day'));
+      if (!day) { skip(d, at, 'its day is not a day'); continue; }
+      if (recipe === undefined) { skip(d, at, 'that recipe is not kept'); continue; }
+      d.found += 1;
+      const note = clean(cellOf(row, 'Note'), 300);
+      if (seen.take(`${recipe}|${day}|${labelKey(note ?? '')}`)) { d.already += 1; continue; }
+      await c.tx.run('INSERT INTO recipe_cooked (owner_id, recipe_id, day, note, auto, created_at) VALUES (?, ?, ?, ?, 0, ?)', [c.owner, recipe, day, note, c.at]);
+      d.fresh += 1;
     }
     return d;
   },
@@ -1876,13 +1913,23 @@ ${labelKey(book.normal(cellOf(row, 'To place')))}`);
     const seen = new Seen(kept.map((p) => p.key));
     const here = ['fridge', 'freezer', 'pantry', 'spices', 'other'];
     const book = await PlaceBook.load(c.tx, c.owner, c.at);
+    // More rows with the same name are more batches of the food just made.
+    const made = new Map<string, { id: number; parts: { quantity: number; place_id: number | null; opened_on: string | null; expires_on: string | null; frozen_on: string | null; thawed_on: string | null }[] }>();
     for (const [at, row] of t.rows.entries()) {
       const name = clean(cellOf(row, 'What'), 120);
       const key = name ? units.nameKey(name) : '';
       if (!key) { skip(d, at, 'it says nothing'); continue; }
       d.found += 1;
+      const again = made.get(key);
+      const amount = numberOf(cellOf(row, 'Amount'));
+      if (again && amount !== null && amount > 0) {
+        const word = cellOf(row, 'Where').toLowerCase();
+        const way = word === 'fridge' ? 'Kitchen › Fridge' : word === 'freezer' ? 'Kitchen › Freezer' : here.includes(word) ? '' : cellOf(row, 'Where');
+        again.parts.push({ quantity: amount, place_id: way ? await book.ensure(way) : null, opened_on: dayOf(cellOf(row, 'Opened on')), expires_on: dayOf(cellOf(row, 'Use by')), frozen_on: dayOf(cellOf(row, 'Frozen on')), thawed_on: dayOf(cellOf(row, 'Thawed on')) });
+        continue;
+      }
       if (seen.take(key)) { d.already += 1; continue; }
-      const quantity = numberOf(cellOf(row, 'Amount'));
+      const quantity = amount;
       const said = cellOf(row, 'Where');
       const older = cellOf(row, 'Older spot').toLowerCase();
       // An older download says only fridge, freezer, cabinet (pantry), spices or other. Fridge and freezer go to those places in Kitchen; the rest have no place.
@@ -1890,10 +1937,32 @@ ${labelKey(book.normal(cellOf(row, 'To place')))}`);
       const path = word === 'fridge' ? 'Kitchen › Fridge' : word === 'freezer' ? 'Kitchen › Freezer' : here.includes(word) ? '' : said;
       const placeId = path ? await book.ensure(path) : null;
       const place = here.includes(older) ? older : here.includes(word) ? word : '';
-      await c.tx.run('INSERT INTO pantry (owner_id, ingredient_id, quantity, unit, location, place_id, expires_on, low_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)',
+      const first = { quantity: quantity !== null && quantity >= 0 ? quantity : 0, place_id: placeId, opened_on: dayOf(cellOf(row, 'Opened on')), expires_on: dayOf(cellOf(row, 'Use by')), frozen_on: dayOf(cellOf(row, 'Frozen on')), thawed_on: dayOf(cellOf(row, 'Thawed on')) };
+      const added = await c.tx.run('INSERT INTO pantry (owner_id, ingredient_id, quantity, unit, location, place_id, expires_on, low_at, frozen_on, opened_on, thawed_on, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
         [c.owner, await ingredientFor(c.tx, c.owner, name!), quantity !== null && quantity >= 0 ? quantity : null, units.canonical(clean(cellOf(row, 'Unit'), 20)), place || null, placeId,
-          dayOf(cellOf(row, 'Use by')), numberOf(cellOf(row, 'Running low at')), c.at]);
+          first.expires_on, numberOf(cellOf(row, 'Running low at')), first.frozen_on, first.opened_on, first.thawed_on, c.at]);
+      made.set(key, { id: added.lastId, parts: [first] });
       d.fresh += 1;
+    }
+    // A food with more than one row is split: the pantry row holds the total and the first batch's place and days.
+    for (const one of made.values()) {
+      // A first row with no amount (or 0) is not a batch: the rows after it are the food.
+      one.parts = one.parts.filter((p) => p.quantity > 0);
+      if (one.parts.length === 0) continue;
+      const total = one.parts.reduce((sum, p) => sum + p.quantity, 0);
+      if (one.parts.length === 1) {
+        const only = one.parts[0]!;
+        await c.tx.run('UPDATE pantry SET quantity = ?, place_id = ?, expires_on = ?, frozen_on = ?, opened_on = ?, thawed_on = ? WHERE id = ?',
+          [total, only.place_id, only.expires_on, only.frozen_on, only.opened_on, only.thawed_on, one.id]);
+        continue;
+      }
+      const days = (pick: 'expires_on' | 'frozen_on' | 'thawed_on') => one.parts.map((p) => p[pick]).filter((x): x is string => Boolean(x)).sort()[0] ?? null;
+      for (const p of one.parts) {
+        await c.tx.run('INSERT INTO pantry_batches (pantry_id, quantity, place_id, opened_on, expires_on, frozen_on, thawed_on, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)',
+          [one.id, p.quantity, p.place_id, p.opened_on, p.expires_on, p.frozen_on, p.thawed_on, c.at]);
+      }
+      await c.tx.run('UPDATE pantry SET quantity = ?, place_id = ?, expires_on = ?, frozen_on = ?, opened_on = ?, thawed_on = ? WHERE id = ?',
+        [total, one.parts[0]!.place_id, days('expires_on'), days('frozen_on'), one.parts.every((p) => p.opened_on) ? one.parts[0]!.opened_on : null, days('thawed_on'), one.id]);
     }
     return d;
   },
@@ -3457,7 +3526,7 @@ ${mediaId}`);
     return d;
   },
 };
-const ORDER = ['places', 'things', 'recipes', 'meals', 'stepfixes', 'cookingplaces', 'grocery', 'pantry', 'household', 'care', 'pets', 'upkeep', 'routines', 'medicines', 'measures', 'jottings', 'checkups', 'checkins', 'incidents', 'manual', 'services', 'licenses', 'renting', 'collection', 'lists', 'events', 'money', 'stores', 'barcodes', 'prices', 'coupons', 'projects', 'plans', 'garden', 'holidays', 'trips', 'budget', 'splits', 'pots', 'tags'];
+const ORDER = ['places', 'things', 'recipes', 'meals', 'cooked', 'stepfixes', 'cookingplaces', 'grocery', 'pantry', 'household', 'care', 'pets', 'upkeep', 'routines', 'medicines', 'measures', 'jottings', 'checkups', 'checkins', 'incidents', 'manual', 'services', 'licenses', 'renting', 'collection', 'lists', 'events', 'money', 'stores', 'barcodes', 'prices', 'coupons', 'projects', 'plans', 'garden', 'holidays', 'trips', 'budget', 'splits', 'pots', 'tags'];
 
 function rowsIn(files: Files, info: KindInfo): number {
   return tableOf(files, info.file)?.rows.length ?? 0;
