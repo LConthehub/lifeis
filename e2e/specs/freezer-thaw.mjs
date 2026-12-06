@@ -109,6 +109,16 @@ if ((await text()).includes('Roast turkey') === false) { /* the week of today ho
 await shot('late');
 say('the cold water line shows on the meal', /Cold water way/.test(await text()));
 
+// The Opened panel's line is plain: the amount and the place, nothing more.
+await send('PUT', '/api/kitchen/pantry', { name: 'Mayo', quantity: 2, unit: 'jar', location: 'fridge' });
+await page.goto(base + '/pantry'); await wait(1200);
+await page.getByRole('button', { name: /Mayo/ }).first().click(); await wait(500);
+await dialog.getByRole('button', { name: 'Opened' }).first().click(); await wait(400);
+const opened = await dialog.innerText();
+say('the Opened panel says 2 jars in Fridge, with nothing about opening today: ' + JSON.stringify(opened.slice(0, 120)), /2 jars in Fridge\./.test(opened) && !/today\./.test(opened.split('Use by')[0]));
+await shot('opened');
+await page.keyboard.press('Escape'); await wait(300);
+
 say('the pantry fits 375px with no sideways scroll', await (async () => { await page.goto(base + '/pantry'); await wait(1000); return noSideways(); })());
 say('controls are at least 44px tall: ' + JSON.stringify(await tooSmall([page.locator('main button'), page.locator('main input')])), (await tooSmall([page.locator('main button')])).length === 0);
 say('the browser itself never talked to anyone but Life Is: ' + ([...outside].join(', ') || 'no one'), outside.size === 0);
