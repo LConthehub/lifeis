@@ -18,6 +18,9 @@
 import type { Db, Queries } from './db.ts';
 import type { Fetcher } from './connections.ts';
 import { Problem } from './problem.ts';
+import { kitchen } from './kitchen.ts';
+import { todayOf } from './small.ts';
+import { upkeep } from './upkeep.ts';
 
 export type HookArea = 'groceries' | 'pantry' | 'meals' | 'recipes' | 'chores' | 'things' | 'pets' | 'garden' | 'media' | 'projects' | 'calendar' | 'plans' | 'routines' | 'jottings';
 
@@ -190,6 +193,52 @@ export async function announce(db: Db, fetcher: Fetcher | undefined, change: { b
   const done = await Promise.all(hearing.map((hook) => deliver(db, hook, fetcher,
     { event: `${what.area}.${what.action}`, area: what.area, action: what.action, record_id: change.id, at: change.now.toISOString(), delivery: deliveryId() }, change.now)));
   return done.filter(Boolean).length;
+}
+
+/**
+ * Reminders to webhooks, looked at every few minutes: "chores.due" once when a chore comes due (or is late) on a day,
+ * and "pantry.low" once when a food is at or under its low mark (again only after it was back over it). Each is sent
+ * as any change is: the part, what happened, its number, and when. Nothing else.
+ */
+export async function remindHooks(db: Db, fetcher: Fetcher | undefined, now: Date): Promise<number> {
+  const hooks = (await db.all<HookRow>("SELECT h.* FROM webhooks h JOIN users u ON u.id = h.owner_id WHERE h.is_on = 1 AND u.kind = 'adult'"))
+    .filter((h) => h.areas.split(',').some((a) => a === 'chores' || a === 'pantry'));
+  if (hooks.length === 0) return 0;
+  const clock = () => now;
+  const today = todayOf(clock);
+  const adults = (await db.all<{ id: number }>("SELECT id FROM users WHERE kind = 'adult'")).map((r) => r.id);
+  const dueOf = new Map<number, { id: number }[]>();
+  const dueFor = async (person: number) => {
+    if (!dueOf.has(person)) dueOf.set(person, (await upkeep(db, person, clock).list()).filter((j) => j.mine && (j.due.state === 'due' || j.due.state === 'overdue')));
+    return dueOf.get(person)!;
+  };
+  let sent = 0;
+  for (const hook of hooks) {
+    const areas = hook.areas.split(',');
+    const wanted: { event: string; area: HookArea; id: number; mark: string }[] = [];
+    if (areas.includes('chores')) {
+      for (const person of hook.whole_house === 1 ? adults : [hook.owner_id]) {
+        for (const job of await dueFor(person)) wanted.push({ event: 'chores.due', area: 'chores', id: job.id, mark: today });
+      }
+    }
+    let lowNow: number[] = [];
+    if (areas.includes('pantry')) {
+      // The kitchen is shared, so the owner's pantry is the household's.
+      lowNow = (await kitchen(db, hook.owner_id, clock).listPantry()).items.filter((p) => p.low).map((p) => p.id);
+      for (const id of lowNow) wanted.push({ event: 'pantry.low', area: 'pantry', id, mark: 'low' });
+      // Back over its mark: forgotten, so the next time it runs low is told again.
+      const told = await db.all<{ record_id: number }>("SELECT record_id FROM webhook_reminders WHERE hook_id = ? AND what = 'pantry.low'", [hook.id]);
+      for (const t of told) if (!lowNow.includes(t.record_id)) await db.run("DELETE FROM webhook_reminders WHERE hook_id = ? AND what = 'pantry.low' AND record_id = ?", [hook.id, t.record_id]);
+    }
+    for (const w of wanted) {
+      const before = await db.get<{ mark: string }>('SELECT mark FROM webhook_reminders WHERE hook_id = ? AND what = ? AND record_id = ?', [hook.id, w.event, w.id]);
+      if (before?.mark === w.mark) continue;
+      await db.run('INSERT INTO webhook_reminders (hook_id, what, record_id, mark) VALUES (?, ?, ?, ?) ON CONFLICT(hook_id, what, record_id) DO UPDATE SET mark = excluded.mark', [hook.id, w.event, w.id, w.mark]);
+      const action = w.event.split('.')[1]!;
+      if (await deliver(db, hook, fetcher, { event: w.event, area: w.area, action, record_id: w.id, at: now.toISOString(), delivery: deliveryId() }, now)) sent += 1;
+    }
+  }
+  return sent;
 }
 
 /** One adult's webhooks: made, changed, tried and deleted by them alone. */

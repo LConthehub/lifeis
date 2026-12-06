@@ -90,7 +90,7 @@ export type { Payment, SplitPersonInput, Preview, Settled, ShareView, SplitInput
 export { pots } from './pots.ts';
 export { bringBack, CannotBringBack, copyBefore, deleting, file as fileInTrash, forget as forgetTrash, tidy as tidyTrash, trashOf, TRASH_DAYS } from './trash.ts';
 export type { Copy as TrashCopy, TrashEntry } from './trash.ts';
-export { announce, areaOf, AREA_STARTS, changeOf, HOOK_AREAS, hookSends, signBody, webhooks } from './webhooks.ts';
+export { announce, areaOf, remindHooks, AREA_STARTS, changeOf, HOOK_AREAS, hookSends, signBody, webhooks } from './webhooks.ts';
 export type { Hook, HookArea, HookInput } from './webhooks.ts';
 export type { Pot, PotInput, PotLine, PotTools, PotsView } from './pots.ts';
 export { fmt as goalMoney, monthlyAsk, progressOf } from './goalFigures.ts';

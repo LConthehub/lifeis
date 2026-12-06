@@ -124,6 +124,7 @@ export function WebhooksService() {
         <p>Each message says which part changed (like "groceries"), whether something was added, changed or deleted, its number, and when. It never has names, notes or amounts. Guns, measures, health records, gift ideas, passwords and keys, money and mail never send anything.</p>
         <p>A webhook hears your own changes, and anyone's changes to the shared kitchen: groceries, pantry, meals and recipes. The person in charge can also make one for the whole house, which hears everyone's chores, things, pets, garden, media and projects.</p>
         <p>Each message is signed: the X-LifeIs-Signature header is "sha256=" and the HMAC-SHA256 of the message, made with the webhook's secret. Your tool can check it to know the message came from your Life Is.</p>
+        <p>It can also remind: "chores.due" when a chore comes due, and "pantry.low" when food is at its low mark. Each is sent once, and pantry.low again only after the food was restocked.</p>
         <p>If one fails 20 times in a row, it turns itself off. Turning it back on starts the count again.</p>
         {onDevice() && <p>In the phone app, messages go out only while Life Is is open.</p>}
       </HowThisWorks>

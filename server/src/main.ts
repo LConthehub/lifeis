@@ -16,7 +16,7 @@ import { createServer } from 'node:http';
 import path from 'node:path';
 import { createApp } from './app.ts';
 import { patientFetcher, syncDue, webFetcher } from './connectionRoutes.ts';
-import { followedDue, prepDue, recalls, recallsDue, remindersDue, routinesDue, tidyTrash } from '../../core/src/index.ts';
+import { followedDue, prepDue, recalls, recallsDue, remindersDue, remindHooks, routinesDue, tidyTrash } from '../../core/src/index.ts';
 import { nhtsaBase } from './recallRoutes.ts';
 import { browserPush } from './push.ts';
 import { demoFromEnv, keepDemoFresh } from './demo.ts';
@@ -137,6 +137,13 @@ const trashTimer = setInterval(async () => {
   try { await tidyTrash(database.db, new Date()); } catch (problem) { console.error(problem); }
 }, 60 * 60_000);
 trashTimer.unref();
+
+// Webhook reminders: a chore come due or pantry food run low, told once each, looked at every 5 minutes.
+const hookTimer = setInterval(async () => {
+  if (demo) return;
+  try { await remindHooks(database.db, webFetcher, new Date()); } catch (problem) { console.error(problem); }
+}, 5 * 60_000);
+hookTimer.unref();
 
 for (const signal of ['SIGINT', 'SIGTERM'] as const) {
   process.on(signal, () => {

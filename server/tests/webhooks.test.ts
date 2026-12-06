@@ -6,7 +6,7 @@ import type { AddressInfo } from 'node:net';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { afterEach, beforeEach, expect, it } from 'vitest';
-import type { Fetcher } from '../../core/src/index.ts';
+import { remindHooks, type Fetcher } from '../../core/src/index.ts';
 import { createApp } from '../src/app.ts';
 import { openDatabase, type OpenDatabase } from '../src/database.ts';
 
@@ -183,4 +183,32 @@ it('a gun or ammunition is never announced, not even to a whole-house webhook', 
   await admin.post('/api/things/items', { name: 'Ladder', kind_id: kinds.find((k) => k.name === 'Hunting gear')!.id });
   await settle();
   expect(sent.map((s) => JSON.parse(s.body).event)).toEqual(['things.added']);
+});
+
+it('a chore come due and pantry food run low are each told once, and low again only after it was restocked', async () => {
+  const { admin } = await people();
+  await admin.post('/api/webhooks', { url: 'https://hooks.example.com/r', areas: ['chores', 'pantry'] });
+  const today = new Date().toLocaleDateString('en-CA');
+  const chore = (await admin.post('/api/things/upkeep', { name: 'Water the ferns', first_due: today, every_n: 1, every_unit: 'week' })).json;
+  const milk = (await admin.put('/api/kitchen/pantry', { name: 'milk', quantity: 1, unit: 'cup', low_at: 2 })).json;
+  await settle();
+  sent = [];
+  await remindHooks(database.db, fetcher, new Date());
+  const told = () => sent.map((s) => { const b = JSON.parse(s.body); return [b.event, b.record_id]; });
+  expect(told().sort()).toEqual([['chores.due', chore.id], ['pantry.low', milk.id]].sort());
+  expect(sent.every((s) => !/ferns|milk/i.test(s.body))).toBe(true);
+
+  // Looked at again: nothing new.
+  sent = [];
+  await remindHooks(database.db, fetcher, new Date());
+  expect(sent).toEqual([]);
+
+  // Restocked, then low again: told again.
+  await admin.put('/api/kitchen/pantry', { name: 'milk', quantity: 4, unit: 'cup', low_at: 2 });
+  await remindHooks(database.db, fetcher, new Date());
+  await admin.put('/api/kitchen/pantry', { name: 'milk', quantity: 1, unit: 'cup', low_at: 2 });
+  await settle();
+  sent = [];
+  await remindHooks(database.db, fetcher, new Date());
+  expect(told()).toEqual([['pantry.low', milk.id]]);
 });

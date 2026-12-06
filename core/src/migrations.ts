@@ -2744,6 +2744,19 @@ export const MIGRATIONS: Migration[] = [
       `CREATE INDEX idx_api_keys_owner ON api_keys(owner_id)`,
     ],
   },
+  {
+    number: 111,
+    name: 'webhook reminders: which chore-due and pantry-low messages a webhook was already sent, so each goes once',
+    statements: [
+      `CREATE TABLE webhook_reminders (
+        hook_id INTEGER NOT NULL REFERENCES webhooks(id) ON DELETE CASCADE,
+        what TEXT NOT NULL,
+        record_id INTEGER NOT NULL,
+        mark TEXT NOT NULL,
+        PRIMARY KEY (hook_id, what, record_id)
+      )`,
+    ],
+  },
 ];
 
 export const LATEST =MIGRATIONS[MIGRATIONS.length - 1]!.number;

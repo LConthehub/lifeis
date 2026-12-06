@@ -7,7 +7,7 @@ import React from 'react';
 import ReactDOM from 'react-dom/client';
 import axios from 'axios';
 import { Capacitor } from '@capacitor/core';
-import { makeBackup, migrate, tidyTrash } from '../../../core/src/index.ts';
+import { makeBackup, migrate, remindHooks, tidyTrash } from '../../../core/src/index.ts';
 import App from '../App';
 import '../index.css';
 import '../timeZone.js';
@@ -40,6 +40,8 @@ async function onThisPhone() {
   await tidyTrash(db, new Date()).catch(() => {});
   const { deviceAnswers } = await import('./answer.js');
   const fetcher = onPhone ? (await import('./outside.js')).phoneFetcher : undefined;
+  // Webhook reminders (a chore come due, pantry food run low) go only while the app is open: looked at now and every 5 minutes.
+  if (fetcher) { const remind = () => remindHooks(db, fetcher, new Date()).catch(() => {}); remind(); setInterval(remind, 5 * 60_000); }
   // The phone's own built-in AI, where it has one. In a browser, where the app is only tried out, a test can
   // hand in a stand-in as window.lifeisTryPhoneModel.
   const phone = onPhone ? (await import('./phoneModel.js')).phoneModel() : window.lifeisTryPhoneModel ?? null;
