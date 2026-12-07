@@ -219,7 +219,7 @@ it("sends a Claude model a length and no temperature, which Claude's address tur
   await me.ask('What can I cook?');
   expect(asked.at(-1)!.url).toBe('https://api.anthropic.com/v1/messages');
   expect(asked.at(-1)!.body).not.toHaveProperty('temperature');
-  expect(asked.at(-1)!.body).toMatchObject({ max_tokens: 1000 });
+  expect(asked.at(-1)!.body).toMatchObject({ max_tokens: 8000 });
   // Any other model keeps its temperature and gets no length, as before.
   await me.save({ model: 'big-model' });
   reply = { choices: [{ message: { content: 'Eggs are in the pantry.' } }] };
@@ -284,7 +284,7 @@ it("chats with Claude: it looks up only what it needs, in the checked parts, and
   expect(asked[0]!.headers).toMatchObject({ 'x-api-key': 'sk-ant-test', 'anthropic-version': '2023-06-01' });
   expect(asked[0]!.headers.Authorization).toBeUndefined();
   const first = asked[0]!.body as unknown as Sent;
-  expect(first).toMatchObject({ model: 'claude-haiku-5-5', max_tokens: 1000, output_config: { effort: 'low' } });
+  expect(first).toMatchObject({ model: 'claude-haiku-5-5', max_tokens: 8000, output_config: { effort: 'low' } });
   expect(first.messages).toEqual([{ role: 'user', content: 'Do I have eggs?' }]);
   // Only the kitchen is checked: only kitchen tools are offered, and no facts go up front.
   expect(first.tools.map((t) => t.name)).toEqual(['get_recipes', 'get_pantry', 'get_grocery_list', 'get_meal_plan', 'suggest_grocery_item', 'suggest_meal']);

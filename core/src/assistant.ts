@@ -46,8 +46,12 @@ export type Area = (typeof AREAS)[number];
 export const FACTS_LIMIT = 24_000;
 /** A phone's built-in model takes in far less (Apple's on-device model reads about 4,000 tokens in all). */
 export const PHONE_FACTS_LIMIT = 6_000;
-/** The longest answer to a question a paid model (Claude) may write, in tokens. About 700 words. */
-export const ASK_LENGTH = 1_000;
+/**
+ * The longest answer to a question a paid model (Claude) may write, in tokens: about 5,500 words. Room for a week's
+ * meal plan, where each suggested meal is a look-up of its own (1,000 ran out before any words were written, owner,
+ * Dec 6, 2026). Claude is paid only for what it writes, so a short answer costs the same as before.
+ */
+export const ASK_LENGTH = 8_000;
 /** The most messages from earlier in a visit sent with a new question to Claude: about five questions and answers. */
 export const HISTORY_LIMIT = 10;
 /** The most rounds of looking things up Claude may take for one question; after that it must answer. */
@@ -646,7 +650,7 @@ export function assistant(db: Db, owner: number, clock: Clock = () => new Date()
       }
       const data = await facts(k.areas);
       const got = await call(k, '/chat/completions', JSON.stringify({
-        // Answers are brief, so a Claude model is held to a short one: it keeps the cost of each question low.
+        // A Claude model is given a length (it needs one); it is paid only for what it writes.
         ...(k.model ? { model: k.model } : {}), ...tuned(k, 0.2, ASK_LENGTH),
         messages: [{ role: 'system', content: SYSTEM }, { role: 'user', content: prompt(data) }],
       }));
