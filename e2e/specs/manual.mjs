@@ -99,7 +99,7 @@ const plain = await withContacts(null);
 check('without a contact picker, no button and no promise about contacts', (await plain.getByRole('button', { name: pick }).count()) === 0 && !(await plain.getByRole('dialog').innerText()).includes('contact you choose'));
 await plain.close();
 
-const sharing = page.getByRole('region', { name: 'Sharing' });
+await openMore(); const sharing = page.getByRole('region', { name: 'Sharing' });
 check('sharing is off until asked for', (await sharing.innerText()).includes('Off'));
 await sharing.getByLabel('How long the link works').selectOption('3');
 await sharing.getByRole('button', { name: 'Make the link' }).click(); await page.waitForTimeout(1200);
@@ -144,3 +144,9 @@ for (const scheme of ['light', 'dark']) {
 await sharing.getByRole('button', { name: 'Turn it off' }).click(); await page.waitForTimeout(1000);
 check('turned off, the link stops working', (await guest.goto(link)).status() === 404);
 await browser.close();
+
+/** Now-and-then tools sit behind More: open it (once) before using one. */
+async function openMore(p = page) {
+  const more = p.getByRole('button', { name: 'More', exact: true });
+  if ((await more.count()) && (await more.first().getAttribute('aria-expanded')) === 'false') { await more.first().click(); await p.waitForTimeout(250); }
+}

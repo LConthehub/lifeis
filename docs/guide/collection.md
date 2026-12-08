@@ -42,7 +42,7 @@ If the server is on the same computer as Life Is, and Life Is runs in Docker, us
 
 These offer no way for another program to read your library, so Life Is cannot link to them as it does to a server. Two ways round it:
 
-- **Import a list.** In the Collection, choose **Import a list**. It takes the file Goodreads gives you (My Books, then Import and export), one from StoryGraph, any spreadsheet saved as CSV with a Title column, or plain lines such as `Dune by Frank Herbert`. You see what was found before anything is added. Books on a to-read shelf can become books you want. A book you already have is not added twice, so you can import the same list again later.
+- **Import a list.** In the Collection, choose **More**, then **Import a list**. It takes the file Goodreads gives you (My Books, then Import and export), one from StoryGraph, any spreadsheet saved as CSV with a Title column, or plain lines such as `Dune by Frank Herbert`. You see what was found before anything is added. Books on a to-read shelf can become books you want. A book you already have is not added twice, so you can import the same list again later.
 - **Keep a link on a copy.** Open the book in Kindle, Apple Books or Google Play Books, copy its address or use Share, and paste it into the copy. Life Is shows an **Open in Kindle** button. The link is only followed when you press it.
 
 Nothing in a list is looked up or sent anywhere.

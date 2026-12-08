@@ -12,7 +12,7 @@ import { BulkBar, PickBox, SelectButton, TagChips, TagFilter, TagPicker, saveTag
 import { RecipePrep } from '../components/PrepSteps';
 import { PrintMenu, printSoon } from '../print/PrintFrame';
 import RecipeSheets from '../print/RecipeSheets';
-import Modal, { Field, inputClass, buttonClass, quietButtonClass, cardClass, errorMessage, minutesText, toDateInput } from '../components/ui';
+import Modal, { Field, inputClass, buttonClass, quietButtonClass, cardClass, errorMessage, minutesText, toDateInput, MoreTools } from '../components/ui';
 import { searchNow } from '../browserDemo.js';
 
 /** Where a recipe's picture is asked for; the version makes a changed picture show at once instead of the one remembered. */
@@ -38,13 +38,15 @@ export default function Recipes() {
     <div className="space-y-4">
       <div className="flex flex-wrap items-center gap-2">
         <h1 className="mr-auto text-xl font-semibold text-life-800 dark:text-life-50">Recipes</h1>
-        <button type="button" onClick={() => setModal('import')} className={quietButtonClass}>Import one</button>
         <button type="button" onClick={() => setModal('new')} className={buttonClass}>+ New recipe</button>
       </div>
       <div className="flex flex-wrap items-center gap-2">
         <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Find a recipe or an ingredient" aria-label="Search recipes" className={`${inputClass} max-w-sm`} />
-        <TagFilter value={tag} onChange={setTag} />
-        {rows && rows.length > 0 && <SelectButton sel={sel} />}
+        <MoreTools startOpen={Boolean(tag) || sel.on}>
+          <button type="button" onClick={() => setModal('import')} className={`${quietButtonClass} min-h-[44px]`}>Import one</button>
+          <TagFilter value={tag} onChange={setTag} />
+          {rows && rows.length > 0 && <SelectButton sel={sel} />}
+        </MoreTools>
       </div>
       <BulkBar sel={sel} kind="recipe" list={(rows || []).map((r) => r.id)} noun="recipes" onDone={load} />
       {rows && rows.length === 0 ? (

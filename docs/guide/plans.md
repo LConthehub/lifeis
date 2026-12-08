@@ -4,7 +4,7 @@ blurb: Plans for a day or a trip, with food, things and checklists, and projects
 ---
 # Plans and projects
 
-Both are in the **on track** section. Its tabs are Calendar, Routines, Plans, Projects and Activities. Holidays and Trips are links at the top of Plans. Measures, Medicines, Caring for, Checkups, Check-in and Incident log are chips at the top of Routines.
+Both are in the **on track** section. Its tabs are Calendar, Routines, Plans, Projects and Activities. Holidays and Trips are links under **More** on Plans. Measures, Medicines, Caring for, Checkups, Check-in and Incident log are chips at the top of Routines.
 
 ## Plans
 

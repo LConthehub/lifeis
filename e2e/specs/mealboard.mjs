@@ -116,7 +116,7 @@ await page.getByRole('button', { name: 'Sign in' }).click(); await wait(1500);
 
 const openImport = async () => {
   await page.goto(base + '/recipes'); await wait(900);
-  await page.getByRole('button', { name: 'Import one' }).click(); await wait(400);
+  await openMore(); await page.getByRole('button', { name: 'Import one' }).click(); await wait(400);
   await dialog.getByRole('button', { name: 'Many, from another app' }).click(); await wait(300);
 };
 

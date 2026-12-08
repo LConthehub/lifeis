@@ -5,7 +5,7 @@ import Icon from '../components/Icon';
 import axios from 'axios';
 import Picture from '../components/Picture';
 import { shrink } from '../components/shrink';
-import Modal, { Field, inputClass, buttonClass, quietButtonClass, cardClass, errorMessage, toDateInput, shortDay, HowThisWorks } from '../components/ui';
+import Modal, { Field, inputClass, buttonClass, quietButtonClass, cardClass, errorMessage, toDateInput, shortDay, HowThisWorks, MoreTools } from '../components/ui';
 import { useSignInKind } from '../components/signInKind';
 import { DueBadge, scheduleText } from './Upkeep';
 import { PetRoutines } from './Routines';
@@ -56,10 +56,10 @@ export default function PetsPage() {
       <div className="flex flex-wrap items-center gap-2">
         <h1 className="mr-auto text-xl font-semibold text-life-800 dark:text-life-50">Pets</h1>
         <button type="button" onClick={() => setAdding(true)} className={buttonClass}>+ Add a pet</button>
-      </div>
-      <div className="flex flex-wrap items-center gap-2">
-        <TagFilter value={tag} onChange={setTag} />
-        {(pets.length > 0 || tag) && <SelectButton sel={sel} />}
+        <MoreTools startOpen={Boolean(tag) || sel.on}>
+          <TagFilter value={tag} onChange={setTag} />
+          {(pets.length > 0 || tag) && <SelectButton sel={sel} />}
+        </MoreTools>
       </div>
       <BulkBar sel={sel} kind="pet" list={pets.map((p) => p.id)} noun="pets" onDone={load} />
       {pets.length === 0 && tag ? <p className={`${cardClass} text-center text-sm text-gray-500 dark:text-life-200`}>Nothing matches.</p> : pets.length === 0 && !adult ? (

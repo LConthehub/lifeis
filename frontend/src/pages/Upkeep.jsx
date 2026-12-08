@@ -6,7 +6,7 @@ import axios from 'axios';
 import { BulkBar, PickBox, SelectButton, TagChips, TagFilter, TagPicker, saveTags, useSelecting } from '../components/tags';
 import { lastDoneText, todayHere } from '../ago';
 import FirstStep from '../components/FirstStep';
-import Modal, { Field, HowThisWorks, inputClass, buttonClass, quietButtonClass, cardClass, errorMessage, toDateInput, minutesText, shortDay } from '../components/ui';
+import Modal, { Field, HowThisWorks, inputClass, buttonClass, quietButtonClass, cardClass, errorMessage, toDateInput, minutesText, shortDay, MoreTools } from '../components/ui';
 import { searchNow } from '../browserDemo.js';
 
 const UNITS = [['day', 'days'], ['week', 'weeks'], ['month', 'months'], ['year', 'years']];
@@ -204,15 +204,17 @@ export default function UpkeepPage() {
         <h1 className="mr-auto text-xl font-semibold text-life-800 dark:text-life-50">Upkeep</h1>
         <button type="button" onClick={() => setModal({ job: { kind: kind || 'job' } })} className={buttonClass}>+ New</button>
       </div>
-      <div className="flex flex-wrap gap-1.5" role="group" aria-label="What to show">
+      <div className="flex flex-wrap items-center gap-1.5">
+      <div className="contents" role="group" aria-label="What to show">
         <button type="button" onClick={() => setKind('')} aria-pressed={!kind} className={chip(!kind)}>Everything <span className="opacity-80">{jobs.length || ''}</span></button>
         {Object.entries(KINDS).map(([k, [label, icon]]) => (
           <button key={k} type="button" onClick={() => setKind(k)} aria-pressed={kind === k} className={chip(kind === k)}><Icon of={icon} /> {label} <span className="opacity-80">{jobs.filter((j) => j.kind === k).length || ''}</span></button>
         ))}
       </div>
-      <div className="flex flex-wrap items-center gap-2">
-        <TagFilter value={tag} onChange={setTag} />
-        {(jobs.length > 0 || tag) && <SelectButton sel={sel} />}
+        <MoreTools startOpen={Boolean(tag) || sel.on}>
+          <TagFilter value={tag} onChange={setTag} />
+          {(jobs.length > 0 || tag) && <SelectButton sel={sel} />}
+        </MoreTools>
       </div>
       <BulkBar sel={sel} kind="job" list={shown.map((j) => j.id)} noun="jobs" onDone={load} />
       {(!kind || kind === 'bill' || kind === 'renewal') && perMonth > 0 && (

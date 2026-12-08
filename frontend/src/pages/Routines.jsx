@@ -8,7 +8,7 @@ import FirstStep from '../components/FirstStep';
 import { RoutineSheet } from '../print/FilledSheets';
 import { PrintMenu } from '../print/PrintFrame';
 import { useSignInKind } from '../components/signInKind';
-import Modal, { Field, inputClass, buttonClass, quietButtonClass, cardClass, errorMessage, HowThisWorks } from '../components/ui';
+import Modal, { Field, inputClass, buttonClass, quietButtonClass, cardClass, errorMessage, HowThisWorks, MoreTools } from '../components/ui';
 
 /**
  * Routines: the page where they are made and changed. Using them (ticking, going through one) is on the front
@@ -333,16 +333,16 @@ export default function RoutinesPage() {
       <div className="flex flex-wrap items-center gap-2">
         <h1 className="mr-auto text-xl font-semibold text-life-800 dark:text-life-50">Routines</h1>
         <button type="button" onClick={() => setModal({ routine: null })} className={`${buttonClass} min-h-[44px]`}>+ New</button>
-        <button type="button" onClick={() => setModal({ routine: null, kind: 'workout' })} className={`${quietButtonClass} min-h-[44px]`}>+ New workout</button>
+        <MoreTools startOpen={Boolean(tag) || sel.on}>
+          <button type="button" onClick={() => setModal({ routine: null, kind: 'workout' })} className={`${quietButtonClass} min-h-[44px]`}>+ New workout</button>
+          <PrintMenu inline ways={[['routines', 'Print morning and evening']]} onPrint={() => setTimeout(() => window.print(), 60)}>
+            <p className="text-sm text-gray-600 dark:text-life-100">One letter page of today's morning and evening steps, with boxes to check. Empty parts have lines to write on.</p>
+          </PrintMenu>
+          <TagFilter value={tag} onChange={setTag} />
+          {(list.length > 0 || tag) && <SelectButton sel={sel} />}
+        </MoreTools>
       </div>
       <p className="text-sm text-gray-600 dark:text-life-100">Checklists for parts of the day. Check yours off on the front page.</p>
-      <PrintMenu ways={[['routines', 'Print morning and evening']]} onPrint={() => setTimeout(() => window.print(), 60)}>
-        <p className="text-sm text-gray-600 dark:text-life-100">One letter page of today's morning and evening steps, with boxes to check. Empty parts have lines to write on.</p>
-      </PrintMenu>
-      <div className="flex flex-wrap items-center gap-2">
-        <TagFilter value={tag} onChange={setTag} />
-        {(list.length > 0 || tag) && <SelectButton sel={sel} />}
-      </div>
       <BulkBar sel={sel} kind="routine" list={list.filter((r) => r.mine).map((r) => r.id)} noun="routines" onDone={load} />
       {error && <p className="text-sm text-red-600">{error}</p>}
       {list.length === 0 && tag && <p className={`${cardClass} text-center text-sm text-gray-500 dark:text-life-200`}>Nothing matches.</p>}

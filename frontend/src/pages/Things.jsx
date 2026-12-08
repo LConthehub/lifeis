@@ -2,7 +2,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import Icon, { Dots } from '../components/Icon';
 import axios from 'axios';
-import Modal, { Field, HowThisWorks, inputClass, buttonClass, quietButtonClass, cardClass, errorMessage } from '../components/ui';
+import Modal, { Field, HowThisWorks, inputClass, buttonClass, quietButtonClass, cardClass, errorMessage, MoreTools } from '../components/ui';
 import { Long, ScanSticker } from './Places';
 import { countWords, placeCounts } from '../placeCounts';
 import PlacePicker from '../components/PlacePicker';
@@ -179,10 +179,6 @@ export default function Things() {
     <div className="space-y-4">
       <div className="flex flex-wrap items-center gap-2">
         <h1 className="mr-auto text-xl font-semibold text-life-800 dark:text-life-50">Things</h1>
-        {items.length > 0 && <Link to="/things/report" className={quietButtonClass}><Icon of="home" /> Home inventory</Link>}
-        {kinds.some((k) => k.guard === 'firearm') && <Link to="/things/guns/print" className={quietButtonClass}><Icon of="paper" /> List of guns</Link>}
-        <HomeboxIn onDone={load} />
-        <Link to="/things/kinds" className="inline-flex min-h-11 items-center px-1 text-sm text-life-600 underline dark:text-life-200">Manage kinds</Link>
         <button type="button" onClick={() => setEditing({ kind_id: chosenKind })} className={buttonClass}>+ Add</button>
       </div>
       <SharedWithYou shared={shared} />
@@ -202,15 +198,22 @@ export default function Things() {
           {kindsOfChosen.length > 1 && kindChips(kindsOfChosen, `Kind of thing in ${chosenGroup}`, `All ${chosenGroup}`)}
         </>
       ) : kindChips(kinds, 'Kind of thing', 'Everything')}
+      {/* One row of controls: find, the Collection chip, then More for the now-and-then tools. */}
       <div className="flex flex-wrap items-center gap-2">
-        <button type="button" onClick={() => setShowGone((on) => !on)} aria-pressed={showGone} className={chip(showGone)}>No longer have</button>
+        {(items.length > 6 || items.some((i) => i.safe_for_on) || q !== '') && <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Find something" aria-label="Find a thing" className={`${inputClass} max-w-sm`} />}
         {(collection.total.copies > 0 || showCollection) && (
           <button type="button" onClick={() => setShowCollection((on) => !on)} aria-pressed={showCollection} className={chip(showCollection)}>Collection <span className="opacity-80">{collection.total.copies}</span></button>
         )}
-        <Link to="/things/licenses" className={`${chip(false)} flex items-center`}>Licenses</Link>
-        {(items.length > 6 || items.some((i) => i.safe_for_on) || q !== '') && <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Find something" aria-label="Find a thing" className={`${inputClass} max-w-sm`} />}
-        <TagFilter value={tag} onChange={setTag} />
-        {items.length > 0 && <SelectButton sel={sel} />}
+        <MoreTools startOpen={showGone || Boolean(tag) || sel.on}>
+          <button type="button" onClick={() => setShowGone((on) => !on)} aria-pressed={showGone} className={chip(showGone)}>No longer have</button>
+          <Link to="/things/licenses" className={`${chip(false)} flex items-center`}>Licenses</Link>
+          {items.length > 0 && <Link to="/things/report" className={quietButtonClass}><Icon of="home" /> Home inventory</Link>}
+          {kinds.some((k) => k.guard === 'firearm') && <Link to="/things/guns/print" className={quietButtonClass}><Icon of="paper" /> List of guns</Link>}
+          <HomeboxIn onDone={load} />
+          <Link to="/things/kinds" className="inline-flex min-h-11 items-center px-1 text-sm text-life-600 underline dark:text-life-200">Manage kinds</Link>
+          <TagFilter value={tag} onChange={setTag} />
+          {items.length > 0 && <SelectButton sel={sel} />}
+        </MoreTools>
       </div>
       <BulkBar sel={sel} kind="thing" list={shownItems.map((i) => i.id)} noun="things" onDone={load} />
       {showCollection && !showGone && (

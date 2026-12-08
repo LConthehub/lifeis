@@ -6,7 +6,7 @@ blurb: Holidays that come back every year, planned from last year's: the dinner 
 
 A holiday is a plan that comes back each year. Each year gets its own copy, started from last year's, so you do not begin from nothing. Each year opens as a plan page, with the parts it has checked: the day, the countdown, guests, cards, gifts, decorations, budget and How it went. See [Plans and projects](plans.html). Life Is suggests no holidays. You add the ones you keep.
 
-Holidays are in the **on track** section, on the **Plans** tab. Choose **Holidays** at the top.
+Holidays are in the **on track** section, on the **Plans** tab. Choose **More**, then **Holidays**.
 
 ## Add a holiday
 

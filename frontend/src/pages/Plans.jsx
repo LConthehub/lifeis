@@ -11,7 +11,7 @@ import { timesInWords } from '../clock';
 import { Basics, Budget, Countdown, Decor, Ending, Gifts, GivenToYou, Heading, Hint, LastNote, NextYear, People, Remove, RuleFields, Shopping, ruleBody, ruleStart } from './Holidays';
 import { After, Ammo, Booking, BringList, CampChecks, Cost, Harvest, Licenses, Seasons, Tackle, TripBasics, TripEnding, TripNextYear } from './Trips';
 import { BulkBar, PickBox, SelectButton, TagFilter, TagPicker, saveTags, useSelecting } from '../components/tags';
-import Modal, { Field, inputClass, buttonClass, quietButtonClass, cardClass, errorMessage, toDateInput, fromDateInput } from '../components/ui';
+import Modal, { Field, inputClass, buttonClass, quietButtonClass, cardClass, errorMessage, toDateInput, fromDateInput, MoreTools } from '../components/ui';
 
 const ENTRY_ICONS = { meal: 'meal', session: 'session', media: 'media' };
 // What a plan can hold besides its checklist, where each is listed, and how one of them is named.
@@ -279,16 +279,19 @@ export default function PlansPage() {
         <h1 className="mr-auto text-xl font-semibold text-life-800 dark:text-life-50">Plans</h1>
         <button type="button" onClick={() => setAdding(true)} className={buttonClass}>+ New</button>
       </div>
-      <div className="flex flex-wrap gap-1.5" role="group" aria-label="Show">
+      <div className="flex flex-wrap items-center gap-1.5">
+      <div className="contents" role="group" aria-label="Show">
         {KINDS.map(([key, text]) => (
           <button key={key} type="button" aria-pressed={kind === key} onClick={() => setKind(key)}
             className={`flex min-h-[44px] items-center rounded-full px-3 py-1 text-sm ${kind === key ? 'bg-life-600 text-white' : 'bg-card text-life-700 ring-1 ring-life-100 hover:bg-life-50 dark:bg-life-800 dark:text-life-100 dark:ring-life-700'}`}>{text}</button>
         ))}
       </div>
-      <div className="flex flex-wrap items-center gap-2">
-        <TagFilter value={tag} onChange={setTag} />
-        {plainIds.length > 0 && <SelectButton sel={sel} />}
-        <span className="ml-auto text-xs"><Link to="/plans/holidays" className="text-life-700 hover:underline dark:text-life-100">Holidays</Link> · <Link to="/plans/trips" className="text-life-700 hover:underline dark:text-life-100">Trips</Link></span>
+        <MoreTools startOpen={Boolean(tag) || sel.on}>
+          <TagFilter value={tag} onChange={setTag} />
+          {plainIds.length > 0 && <SelectButton sel={sel} />}
+          <Link to="/plans/holidays" className="inline-flex min-h-[44px] items-center text-sm text-life-700 hover:underline dark:text-life-100">Holidays</Link>
+          <Link to="/plans/trips" className="inline-flex min-h-[44px] items-center text-sm text-life-700 hover:underline dark:text-life-100">Trips</Link>
+        </MoreTools>
       </div>
       <BulkBar sel={sel} kind="plan" list={plainIds} noun="plans" onDone={load} />
       {shown.length === 0 && (tag || kind !== 'all') && <div className={`${cardClass} text-center text-sm text-gray-500 dark:text-life-200`}>Nothing matches.</div>}
