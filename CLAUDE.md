@@ -81,6 +81,10 @@ bash scripts/deploy.sh            # build image, back up, start, health check, m
 bash scripts/deploy.sh --check    # the same, but runs every test first and stops if any fails
 ```
 
+**One path for every release** (owner, Dec 8, 2026): merge into `main`, deploy the self-hosted Life Is, then build the
+Android app from that same `main` commit. Never build the Android app from a side branch or a worktree, so the
+self-hosted app and the phone app always run the same code. Changes made for the phone app go through `main` first.
+
 The script builds the image before stopping anything, and puts the previous version back if the new one does not
 start. Never run the steps by hand unless the script fails. After a good deploy the script keeps the 5 newest
 `before-*.tgz` backups and removes older ones (owner, Nov 25, 2026); never delete anything else in `private/backups`.
