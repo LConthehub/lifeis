@@ -69,8 +69,8 @@ Press `/` anywhere, or tap the magnifying glass, and type. One search covers rec
 
 Four pages print filled in, each on one letter page, from your own information. Choose **Print** on the page, pick a **Print style**, and then the button that names the page:
 
-- **Print the week**, on the calendar: each day with what is on it, dinner and what is due.
-- **Print meals and groceries**, on The week: the week's meals, with the grocery list beside it.
+- **Print the week**, on the calendar (under **More**): each day with what is on it, dinner and what is due.
+- **Print meals and groceries**, on The week (under **More**): the week's meals, with the grocery list beside it.
 - **Print morning and evening**, on Routines: the steps as lines with a box to check by hand.
 - **Print today's Don't forget**, on the Don't forget card of the front page: its lines, a box beside each, and blank lines to write more.
 
