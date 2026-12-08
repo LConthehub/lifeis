@@ -1,0 +1,112 @@
+"""Asks Life Is every few minutes and turns what it sends into the few numbers the sensors show."""
+
+from __future__ import annotations
+
+from dataclasses import dataclass, field
+import logging
+from typing import Any
+
+from homeassistant.config_entries import ConfigEntry
+from homeassistant.core import HomeAssistant
+from homeassistant.exceptions import ConfigEntryAuthFailed
+from homeassistant.helpers.update_coordinator import DataUpdateCoordinator, UpdateFailed
+
+from .api import LifeIsBadKey, LifeIsClient, LifeIsError, LifeIsNoReach
+from .const import CHORE_KINDS, CONF_PARTS, DOMAIN, PART_CHORES, PART_GROCERIES, PART_PANTRY, SCAN_INTERVAL
+
+_LOGGER = logging.getLogger(__name__)
+
+MONTHS = ("Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec")
+
+type LifeIsConfigEntry = ConfigEntry[LifeIsCoordinator]
+
+
+@dataclass
+class LifeIsData:
+    """What the sensors show. None means the key can't reach that part right now."""
+
+    chores: list[dict[str, Any]] | None = None
+    groceries: list[str] | None = None
+    pantry_low: list[str] | None = None
+    reached: set[str] = field(default_factory=set)
+
+
+def short_day(day: str) -> str:
+    """'2026-11-17' as 'Nov 17'."""
+    try:
+        _, month, date = day.split("-")
+        return f"{MONTHS[int(month) - 1]} {int(date)}"
+    except (ValueError, IndexError):
+        return day
+
+
+def chores_due(jobs: Any) -> list[dict[str, Any]]:
+    """The chores due today or late, late ones first, as Life Is words them ('Was due Nov 17')."""
+    if not isinstance(jobs, list):
+        raise UpdateFailed("Life Is sent chores in a shape this integration doesn't know")
+    out = []
+    for job in jobs:
+        if not isinstance(job, dict) or job.get("kind") not in CHORE_KINDS:
+            continue
+        due = job.get("due") or {}
+        state = due.get("state")
+        if state not in ("overdue", "due"):
+            continue
+        next_day = due.get("next_day")
+        if state == "due":
+            when = "Today"
+        elif next_day:
+            when = f"Was due {short_day(next_day)}"
+        else:
+            when = "Due now"
+        who = (job.get("assigned_to") or job.get("member") or {}).get("name")
+        out.append({"name": job.get("name", ""), "due": when, "who": who, "late": state == "overdue"})
+    out.sort(key=lambda c: (not c["late"], c["name"].lower()))
+    return out
+
+
+def groceries_left(items: Any) -> list[str]:
+    """What is still to buy: the lines not yet checked off."""
+    if not isinstance(items, list):
+        raise UpdateFailed("Life Is sent the grocery list in a shape this integration doesn't know")
+    return [item.get("label", "") for item in items if isinstance(item, dict) and not item.get("done")]
+
+
+def pantry_low(pantry: Any) -> list[str]:
+    """The foods running low (at or under the low amount set on them in Life Is)."""
+    if not isinstance(pantry, dict) or not isinstance(pantry.get("low"), list):
+        raise UpdateFailed("Life Is sent the pantry in a shape this integration doesn't know")
+    return sorted((str(name) for name in pantry["low"]), key=str.lower)
+
+
+class LifeIsCoordinator(DataUpdateCoordinator[LifeIsData]):
+    """One reader per Life Is key."""
+
+    config_entry: LifeIsConfigEntry
+
+    def __init__(self, hass: HomeAssistant, entry: LifeIsConfigEntry, client: LifeIsClient) -> None:
+        super().__init__(hass, _LOGGER, config_entry=entry, name=DOMAIN, update_interval=SCAN_INTERVAL)
+        self.client = client
+        self.parts: list[str] = list(entry.data[CONF_PARTS])
+
+    async def _async_update_data(self) -> LifeIsData:
+        data = LifeIsData()
+        for part in self.parts:
+            try:
+                raw = await self.client.read_part(part)
+            except LifeIsBadKey as err:
+                raise ConfigEntryAuthFailed("The Life Is key isn't working. It may be off, deleted or unused for a year.") from err
+            except LifeIsNoReach:
+                # The key was changed in Life Is and no longer reaches this part. Its sensor shows as unavailable.
+                _LOGGER.warning("The Life Is key can no longer read %s. Check what it reaches in Life Is, Settings, API keys.", part)
+                continue
+            except LifeIsError as err:
+                raise UpdateFailed(f"Couldn't reach Life Is: {err}") from err
+            if part == PART_CHORES:
+                data.chores = chores_due(raw)
+            elif part == PART_GROCERIES:
+                data.groceries = groceries_left(raw)
+            elif part == PART_PANTRY:
+                data.pantry_low = pantry_low(raw)
+            data.reached.add(part)
+        return data

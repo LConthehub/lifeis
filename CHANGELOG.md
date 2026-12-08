@@ -6,6 +6,9 @@ All notable changes to Life Is are listed here. The format follows [Keep a Chang
 
 ### Added
 
+- Home Assistant: a Life Is integration, added through HACS, shows chores due today or late, what is left on the grocery
+  list and the pantry foods running low, with a pantry alert. It reads with an API key and changes nothing in Life Is.
+  Guide: `docs/guide/home-assistant.md`.
 - Pantry batches: tap a food in the Pantry to see each batch and where it is. **Split** makes a second batch, **Move** sends
   some of a batch to another place (frozen food moved to a fridge place starts thawing, with a use-by day), **Opened**
   suggests a use-by day for common foods, and **Change** sets one batch's amount and day. Using food up takes opened

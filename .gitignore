@@ -9,3 +9,7 @@ docker-compose.override.yml
 .env.demo
 /data/
 private-shots/
+
+# Python (the Home Assistant integration)
+__pycache__/
+*.pyc

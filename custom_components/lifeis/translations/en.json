@@ -1,0 +1,48 @@
+{
+  "config": {
+    "step": {
+      "user": {
+        "title": "Connect your Life Is",
+        "description": "Home Assistant reads your chores, grocery list and pantry from your Life Is with this key. It changes nothing in Life Is. Make the key in Life Is: Settings, Connections, API keys.",
+        "data": {
+          "url": "Life Is address",
+          "api_key": "API key",
+          "verify_ssl": "Check the site's certificate"
+        },
+        "data_description": {
+          "url": "The address you open Life Is at, like https://lifeis.example.com",
+          "api_key": "Starts with lip_. Give it Read on chores, groceries and pantry.",
+          "verify_ssl": "Leave this on unless your Life Is uses a certificate you made yourself."
+        }
+      },
+      "reauth_confirm": {
+        "title": "Your Life Is key stopped working",
+        "description": "The key for {url} is off, deleted or unused for a year. Make a new one in Life Is (Settings, Connections, API keys) and paste it here.",
+        "data": {
+          "api_key": "API key"
+        }
+      }
+    },
+    "error": {
+      "bad_url": "Give a whole web address, starting with https:// or http://.",
+      "not_api_key": "That isn't a Life Is API key. Keys start with lip_. A personal key for Siri won't work here.",
+      "bad_key": "Life Is didn't take that key. Check it was copied whole, and that it's turned on.",
+      "cannot_connect": "Couldn't reach Life Is at that address. Check the address, and that Home Assistant can reach it.",
+      "no_parts": "That key can't read chores, groceries or pantry. In Life Is, choose Change on the key and set at least one of them to Read."
+    },
+    "abort": {
+      "already_configured": "That key is already added.",
+      "reauth_successful": "The new key works. Your sensors are back."
+    }
+  },
+  "entity": {
+    "sensor": {
+      "chores_due": { "name": "Chores due" },
+      "grocery_list": { "name": "Grocery list" },
+      "pantry_low": { "name": "Pantry running low" }
+    },
+    "binary_sensor": {
+      "pantry_running_low": { "name": "Pantry needs restocking" }
+    }
+  }
+}

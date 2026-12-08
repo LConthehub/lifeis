@@ -425,6 +425,21 @@ Three private lists. Each belongs to one person and nobody else reads it.
   `keyRoutes.ts`, `personalKeys.ts`, `core/src/actions.ts`, `voice.ts`; tests `core/tests/actions.test.ts`,
   `voice.test.ts`, `server/tests/keys.test.ts`; walk-through `keys`
 
+### Home Assistant (a separate piece, in Python)
+
+This part is not inside the app. It runs inside a person's Home Assistant (a smart home program) and reads their Life
+Is with an API key, over the same `/api/...` addresses the pages use. It never changes anything in Life Is.
+
+- The integration: `custom_components/lifeis` (Python). `config_flow.py` is the setup screen, `api.py` reads Life Is,
+  `coordinator.py` asks every 5 minutes and counts chores due, groceries left and low pantry foods, `sensor.py` and
+  `binary_sensor.py` show them, `strings.json` holds every word on its screens (copy it to `translations/en.json`).
+- `hacs.json` at the top folder lets HACS (Home Assistant's add-on store) install it from this project.
+- What it reads: `server/src/apiKeys.ts` and `server/src/apiReach.ts` decide what a key may read; the answers come
+  from `core/src/upkeep.ts` (chores), `core/src/kitchen.ts` (grocery list and pantry).
+- Guide: `docs/guide/home-assistant.md`. Tests: `home-assistant-tests` (run with a Python that has Home Assistant:
+  `python -m unittest discover -s home-assistant-tests`); `home-assistant-tests/live_check.py` tries it against a real
+  Life Is and prints what the sensors show.
+
 ### Search
 
 - Piece: `frontend/src/components/Search.jsx`
@@ -605,6 +620,7 @@ Other files at the top: `Dockerfile` and `docker-compose.yml` (how Life Is runs 
 | A film, show or book lookup finds nothing | `core/src/lookups.ts`, `frontend/src/pages/Media.jsx` (lookups are off until turned on in Settings) |
 | The assistant or the AI-app connector will not answer | `core/src/assistant.ts`, `server/src/assistantRoutes.ts`, `core/src/connector.ts`, `server/src/connectorRoutes.ts` |
 | A page looks broken on a phone-sized screen | The page file in `frontend/src/pages`, then `node e2e/run.mjs screen-sizes --slow` and `touch-targets` |
+| Home Assistant shows no Life Is sensors, or wrong counts | `custom_components/lifeis/coordinator.py`, `custom_components/lifeis/api.py`; in Life Is, Settings, Connections, API keys (is the key on, and set to Read?) |
 | An update did not start and the old one came back | `scripts/deploy.sh` output and the log in `private/logs` |
 
 A good first message to a helper: name the part of the app and the symptom, then give the files from this map. For
