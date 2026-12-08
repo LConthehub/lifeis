@@ -11,6 +11,10 @@ The owner's list of ideas is a Claude Doc (see "The ideas list" below).
 
 ## Hard rules
 
+- **Keep the map true** (owner, Dec 8, 2026): `MAP.md` at the top is the plain-English front door to the code, so the
+  owner, a local model or another developer can work without Claude. A change that adds, moves, renames or removes a
+  folder or an important file, changes how something is built or deployed, or changes where data is kept updates
+  `MAP.md` (and `docs/map.md` for feature detail) in the same branch.
 - **Pages never import from `core/`** (except `frontend/src/device/`). The Docker image builds the pages from
   `frontend/` alone, so such an import works on this PC and fails in the image. Anything a page needs from core
   comes through the API. A test enforces this.

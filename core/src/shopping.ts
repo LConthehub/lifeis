@@ -30,6 +30,7 @@ import { Problem } from './problem.ts';
 import { sharing, within } from './household.ts';
 import { readBook, sameThing, savingsSentence } from './receipt.ts';
 import { addDays, clean, dayNumber, dayOrNull, stamp, todayOf, type Clock } from './small.ts';
+import { likelyNextTrip, saleOf, type NextSale } from './nextTrip.ts';
 import * as units from './units.ts';
 
 export type LastPrice = { /** The full price: what was paid and what was saved on it. */ cents: number; /** What was saved on it, when something was; shown beside the full price. */ saved_cents: number; /** "2 lb", as it was bought. */ amount: string; store: string | null; day: string };
@@ -62,6 +63,34 @@ export type ShoppingLine = {
   estimate_cents: number | null;
   /** Another store where it cost less last time, and by how much, for the same amount. Only offered; nothing moves until it is tapped. */
   cheaper: { store: string; saves_cents: number } | null;
+  /** Marked as taxable (the tax rate is added to its price). Kept for the food, so it holds next time. */
+  taxable: boolean;
+  /** Marked as a treat: it counts against the trip's treat money. Kept for the food. */
+  treat: boolean;
+};
+/** This trip's money: the budget, treat money, tax, and what is left, all from what is in the buggy. Money is whole cents. */
+export type TripMoney = {
+  /** The budget for this trip, treat money included; null when none is set. */
+  budget_cents: number | null;
+  /** Treat money, which is part of the budget and not on top of it; null when none is set. */
+  treat_cents: number | null;
+  /** The tax rate in hundredths of a percent (825 is 8.25%); 0 when none is set. */
+  tax_bp: number;
+  /** What the taxable lines in the buggy come to before tax, and the tax on them. */
+  taxable_cents: number;
+  tax_cents: number;
+  /** Prices in the buggy plus tax. */
+  total_cents: number;
+  /** The budget less the total; below zero when over. Null with no budget. */
+  left_cents: number | null;
+  /** What the treat lines in the buggy come to with their tax, and what is left of treat money. */
+  treat_spent_cents: number;
+  treat_left_cents: number | null;
+  /** The budget less treat money, and what the rest of the buggy has come to against it. Null with no budget. */
+  food_budget_cents: number | null;
+  food_spent_cents: number;
+  over_budget: boolean;
+  over_treat: boolean;
 };
 /** A line from a store's monthly savings book (a coupon marked as from the book), typed in by the person. */
 export type BookItem = {
@@ -135,11 +164,14 @@ export type Shopping = {
   aisle_order: string[] | null;
   /** Whose order `aisle_order` is: today's store's, or the one you keep for every store; null when there is none. */
   aisle_order_from: 'store' | 'yours' | null;
+  /** The end day of a savings-book deal that is on now for each item on the next-trip list (nextTrip.ts) that has no sale day typed, by that item's id. */
+  next_deals: Record<number, NextSale>;
   lines: ShoppingLine[];
   /** The list split by store, each part with its estimate. */
   stops: Stop[];
   grocery_budget: GroceryBudget | null;
   coupons: Coupon[];
+  trip: TripMoney;
   /** The savings book: lines typed in from a store's monthly book. Not coupons to use; they show on a list line they match. */
   book: BookItem[];
   totals: {
@@ -202,6 +234,11 @@ export type Scanned = {
 
 const CURRENCY = 'shopping_currency';
 const STORE = 'shopping_store';
+/** This trip's budget and treat money, and the tax rate (in hundredths of a percent), kept in the person's settings. */
+export const TRIP_BUDGET = 'shopping_trip_budget';
+export const TRIP_TREAT = 'shopping_trip_treat';
+const TAX_RATE = 'shopping_tax_bp';
+const MAX_TAX_BP = 3000;
 /** Each store's aisle order is kept in the person's settings under this key plus the store's id (no table of its own). */
 const AISLES = (storeId: number) => `shopping_aisles_${storeId}`;
 /** The person's own aisle order (brought in from another app, say). The list follows it when today's store has no order of its own. */
@@ -325,6 +362,31 @@ export function shopping(db: Db, owner: number, clock: Clock = () => new Date())
     const storeNames = (await db.all<{ name: string }>(`SELECT MIN(name) AS name FROM stores WHERE ${mine()} GROUP BY name COLLATE NOCASE ORDER BY name COLLATE NOCASE`)).map((r) => r.name);
     const done = lines.filter((l) => l.done === 1);
     const trolley = done.reduce((sum, l) => sum + (onLine.get(l.id)?.cents ?? 0), 0);
+    // Taxable and treat: kept on the food when the line has one, else on the line.
+    const marks = new Map((await db.all<{ id: number; taxable: number; treat: number }>(
+      `SELECT g.id, CASE WHEN g.ingredient_id IS NULL THEN g.taxable ELSE COALESCE(i.taxable, 0) END AS taxable, CASE WHEN g.ingredient_id IS NULL THEN g.treat ELSE COALESCE(i.treat, 0) END AS treat
+       FROM grocery g LEFT JOIN ingredients i ON i.id = g.ingredient_id WHERE ${mine('g.owner_id')}`)).map((m) => [m.id, m]));
+    const wholeSetting = async (key: string) => { const v = await setting(key); return v !== null && /^\d+$/.test(v) ? Number(v) : null; };
+    const taxBp = (await wholeSetting(TAX_RATE)) ?? 0;
+    const budget = await wholeSetting(TRIP_BUDGET);
+    const treatMoney = await wholeSetting(TRIP_TREAT);
+    let taxableCents = 0; let treatCents = 0; let treatTaxable = 0;
+    for (const l of done) {
+      const c = onLine.get(l.id)?.cents ?? 0;
+      const m = marks.get(l.id);
+      if (m?.taxable) taxableCents += c;
+      if (m?.treat) { treatCents += c; if (m.taxable) treatTaxable += c; }
+    }
+    const taxCents = Math.round(taxableCents * taxBp / 10000);
+    const totalCents = trolley + taxCents;
+    const treatSpent = treatCents + Math.round(treatTaxable * taxBp / 10000);
+    const trip: TripMoney = {
+      budget_cents: budget, treat_cents: treatMoney, tax_bp: taxBp, taxable_cents: taxableCents, tax_cents: taxCents, total_cents: totalCents,
+      left_cents: budget === null ? null : budget - totalCents,
+      treat_spent_cents: treatSpent, treat_left_cents: treatMoney === null ? null : treatMoney - treatSpent,
+      food_budget_cents: budget === null ? null : budget - (treatMoney ?? 0), food_spent_cents: totalCents - treatSpent,
+      over_budget: budget !== null && totalCents > budget, over_treat: treatMoney !== null && treatSpent > treatMoney,
+    };
     const worth = (c: CouponRow): number => {
       const target = c.ingredient_id !== null ? done.find((l) => l.ingredient_id === c.ingredient_id) : undefined;
       const base = c.ingredient_id !== null ? (target ? onLine.get(target.id)?.cents ?? 0 : 0) : trolley;
@@ -402,6 +464,12 @@ export function shopping(db: Db, owner: number, clock: Clock = () => new Date())
        ORDER BY c.owner_id = ? DESC, c.sort_order, c.id LIMIT 1`, [owner, owner, owner]);
     const spentOn = category ? (await db.get<{ n: number | null }>('SELECT SUM(cents) AS n FROM money_entries WHERE category_id = ? AND day BETWEEN ? AND ?', [category.id, `${month}-01`, `${month}-31`]))?.n ?? 0 : 0;
     const wholeList = stops.reduce((sum, s) => sum + s.estimate_cents, 0);
+    const nextLikely = await likelyNextTrip(db, owner, day);
+    const nextDeals: Record<number, NextSale> = {};
+    for (const n of await db.all<{ id: number; label: string }>(`SELECT id, label FROM next_trip_items WHERE ${mine()} AND sale_until IS NULL ORDER BY id`)) {
+      const deal = dealFor({ id: 0, ingredient_id: null, label: n.label, quantity: null, unit: null, done: 0 }, null);
+      if (deal?.until) nextDeals[n.id] = saleOf(deal.until, 'deal', nextLikely, day);
+    }
     const here = await setting(STORE);
     const hereRow = here ? await storeNamed(db, here) : undefined;
     return {
@@ -411,6 +479,7 @@ export function shopping(db: Db, owner: number, clock: Clock = () => new Date())
       store_id: hereRow?.id ?? null,
       aisle_order: (hereRow ? await aisleOrder(hereRow.id) : null) ?? await ownAisleOrder(),
       aisle_order_from: (hereRow && await aisleOrder(hereRow.id)) ? 'store' : (await ownAisleOrder()) ? 'yours' : null,
+      next_deals: nextDeals,
       lines: lines.map((l) => ({
         id: l.id, price_cents: onLine.get(l.id)?.cents ?? null, saved_cents: onLine.get(l.id)?.saved_cents ?? 0, deal: l.done === 1 ? null : dealFor(l, storeOf(l)), size: onLine.has(l.id) ? units.amount(onLine.get(l.id)!.quantity, onLine.get(l.id)!.unit) : '',
         assumed: onLine.get(l.id)?.assumed === 1, last: lastFor(l),
@@ -418,6 +487,7 @@ export function shopping(db: Db, owner: number, clock: Clock = () => new Date())
         usual_store: habitOf(l)?.usual_store ?? null, usual_size: units.amount(habitOf(l)?.usual_size_quantity, habitOf(l)?.usual_size_unit),
         likely_store: l.store ? proper(l.store) : habitOf(l)?.usual_store ?? lastFor(l)?.store ?? null, moved_to: l.store ? proper(l.store) : null, store: storeOf(l),
         estimate_cents: placed.find((p) => p.l.id === l.id)!.estimate, cheaper: cheaperFor(l, placed.find((p) => p.l.id === l.id)!.store),
+        taxable: Boolean(marks.get(l.id)?.taxable), treat: Boolean(marks.get(l.id)?.treat),
       })),
       stops,
       grocery_budget: category ? {
@@ -425,6 +495,7 @@ export function shopping(db: Db, owner: number, clock: Clock = () => new Date())
         estimate_cents: wholeList, after_cents: category.monthly_cents - spentOn - wholeList,
       } : null,
       coupons,
+      trip,
       book,
       totals: {
         trolley_cents: trolley, trolley_unpriced: done.filter((l) => !onLine.has(l.id)).length,
@@ -449,6 +520,40 @@ export function shopping(db: Db, owner: number, clock: Clock = () => new Date())
 
   const part = {
     summary,
+
+    /** The tax rate, in hundredths of a percent (825 is 8.25%), kept once. Empty (null) or 0 means no tax. */
+    async setTax(bp: number | null): Promise<Shopping> {
+      if (bp !== null && !(Number.isInteger(bp) && bp >= 0 && bp <= MAX_TAX_BP)) throw new Problem(400, 'A tax rate is a percent between 0 and 30, like 8.25');
+      await keep(TAX_RATE, bp ? String(bp) : null);
+      return summary();
+    },
+
+    /** This trip's budget and treat money, in cents. Only what is sent changes; null takes one away. Treat money is part of the budget, so it can't be more. */
+    async setTripBudget(input: { budget_cents?: number | null; treat_cents?: number | null }): Promise<Shopping> {
+      const pick = async (sent: number | null | undefined, key: string) => (sent === undefined ? Number((await setting(key)) ?? 'NaN') : sent);
+      const budget = await pick(input.budget_cents, TRIP_BUDGET);
+      const treat = await pick(input.treat_cents, TRIP_TREAT);
+      const have = (n: number | null) => (n !== null && !Number.isNaN(n) ? n : null);
+      const b = have(budget);
+      const t = have(treat);
+      if (input.budget_cents != null) cents(input.budget_cents, 'A budget');
+      if (input.treat_cents != null) cents(input.treat_cents, 'Treat money');
+      if (b !== null && t !== null && t > b) throw new Problem(400, 'Treat money comes out of the trip budget, so it can not be more than the budget.');
+      if (input.budget_cents !== undefined) await keep(TRIP_BUDGET, b === null ? null : String(b));
+      if (input.treat_cents !== undefined) await keep(TRIP_TREAT, t === null ? null : String(t));
+      return summary();
+    },
+
+    /** Mark a line taxable and/or a treat. Kept for the food when the line has one, so it holds every time; else on the line. */
+    async setMarks(groceryId: number, input: { taxable?: boolean; treat?: boolean }): Promise<Shopping> {
+      const l = await line(db, groceryId);
+      for (const [column, value] of [['taxable', input.taxable], ['treat', input.treat]] as const) {
+        if (value === undefined) continue;
+        if (l.ingredient_id !== null) await db.run(`UPDATE ingredients SET ${column} = ? WHERE id = ? AND ${mine()}`, [value ? 1 : 0, l.ingredient_id]);
+        else await db.run(`UPDATE grocery SET ${column} = ? WHERE id = ? AND ${mine()}`, [value ? 1 : 0, groceryId]);
+      }
+      return summary();
+    },
 
     /** Where today's shop is. Kept with each price from now on. A store not seen before joins your list. */
     async setStore(name: string | null): Promise<Shopping> {

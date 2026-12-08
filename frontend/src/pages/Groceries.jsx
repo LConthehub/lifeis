@@ -6,8 +6,10 @@ import ArrangeAisles from '../components/ArrangeAisles';
 import PasteList from '../components/PasteList';
 import Scanner from '../components/Scanner';
 import ShareList from '../components/ShareList';
+import TripCard from '../components/TripCard';
 import { FoodDatalist, useFoodSuggestions } from '../components/FoodSuggestions';
 import { lookUpProduct } from '../components/productLookup';
+import { readPriceTag } from '../components/priceTag';
 import Modal, { Field, inputClass, buttonClass, quietButtonClass, cardClass, errorMessage, fromDateInput } from '../components/ui';
 
 /** Cents as money: 349 is $3.49. */
@@ -27,12 +29,15 @@ const runsOut = (c) => (c.days_left === null ? null : c.days_left < 0 ? 'ran out
 export default function Groceries() {
   const { state } = useLocation();
   const [items, setItems] = useState(null);
+  const [home, setHome] = useState([]);              // what the pantry already has of what is on the list: [{ id, note }]
+  const [again, setAgain] = useState(0);             // changes when a trip was just written down, so its card is fetched
   const [shop, setShop] = useState(null);
   const [text, setText] = useState('');
   const suggested = useFoodSuggestions(text);
   const [typed, setTyped] = useState({});           // prices being typed, by line
   const [sizes, setSizes] = useState({});           // sizes being typed, by line
   const [putAway, setPutAway] = useState(true);
+  const [laterText, setLaterText] = useState('');
   // How the list is laid out: by aisle, or by the store each thing is got at. Remembered on this device.
   const [by, setBy] = useState(() => { try { return window.localStorage.getItem('grocery-by') === 'shop' ? 'shop' : 'aisle'; } catch { return 'aisle'; } });
   // By store: whether to show only where you are (with what can be got anywhere). Remembered on this device.
@@ -42,18 +47,27 @@ export default function Groceries() {
   const [modal, setModal] = useState(null);
   const [message, setMessage] = useState(state?.added != null
     ? `${state.added} item${state.added === 1 ? '' : 's'} from the week's meals.${state.check?.length ? ` You have some ${state.check.join(', ')}: check there's enough.` : ''}` : '');
+  const [next, setNext] = useState({ items: [], likely_day: '', cold_last: true, unavailable: true });   // the next-trip list, and whether cold food goes last
+  const loadNext = useCallback(() => axios.get('/api/kitchen/next-trip').then(({ data }) => setNext(data)).catch(() => {}), []);
   const loadShop = useCallback(() => axios.get('/api/shopping').then(({ data }) => setShop(data)).catch(() => {}), []);
-  const load = useCallback(() => { axios.get('/api/kitchen/grocery').then(({ data }) => setItems(data)).catch(() => setItems([])); loadShop(); }, [loadShop]);
+  const loadHome = useCallback(() => axios.get('/api/kitchen/grocery/at-home').then(({ data }) => { setHome(data); return data; }).catch(() => []), []);
+  const load = useCallback(() => { axios.get('/api/kitchen/grocery').then(({ data }) => setItems(data)).catch(() => setItems([])); loadShop(); loadHome(); loadNext(); }, [loadShop, loadHome, loadNext]);
   useEffect(() => { load(); }, [load]);
   if (!items || !shop) return null;
 
   const sign = shop.currency;
-  const lineOf = (g) => shop.lines.find((l) => l.id === g.id) || { price_cents: null, saved_cents: 0, deal: null, size: '', assumed: false, last: null, coupons: [], usual_store: null, usual_size: '', likely_store: null, moved_to: null, store: null, estimate_cents: null, cheaper: null };
+  const lineOf = (g) => shop.lines.find((l) => l.id === g.id) || { price_cents: null, saved_cents: 0, deal: null, size: '', assumed: false, last: null, coupons: [], usual_store: null, usual_size: '', likely_store: null, moved_to: null, store: null, estimate_cents: null, cheaper: null, taxable: false, treat: false };
   const add = async (e) => {
     e.preventDefault();
     try {
+      const before = new Set(items.map((g) => g.id));
       const { data } = await axios.post('/api/kitchen/grocery', { label: text });
       setItems(data); setText(''); loadShop();
+      // Said right away, and nothing is blocked: the line is on the list either way.
+      const have = await loadHome();
+      const fresh = data.find((g) => !before.has(g.id));
+      const said = fresh && have.find((h) => h.id === fresh.id);
+      setMessage(said ? `${fresh.label}: ${said.note}.` : '');
     } catch (err) { setMessage(errorMessage(err, "Couldn't add it")); }
   };
   const price = async (g, cents, assumed = false, size = null) => {
@@ -71,6 +85,7 @@ export default function Groceries() {
     setTyped((all) => ({ ...all, [g.id]: undefined }));
     setSizes((all) => ({ ...all, [g.id]: undefined }));
   };
+  const atHome = (g) => home.find((h) => h.id === g.id);
   const remove = async (g) => { await axios.delete(`/api/kitchen/grocery/${g.id}`).catch(() => {}); load(); };
   const clearDone = async () => { const { data } = await axios.post('/api/kitchen/grocery/clear-done'); setItems(data); loadShop(); };
   const low = async () => {
@@ -83,25 +98,48 @@ export default function Groceries() {
   const move = async (g, store) => {
     try { setShop((await axios.put(`/api/shopping/move/${g.id}`, { store })).data); } catch (err) { setMessage(errorMessage(err, "Couldn't move that")); }
   };
+  const mark = async (g, change) => {
+    try { setShop((await axios.put(`/api/shopping/marks/${g.id}`, change)).data); } catch (err) { setMessage(errorMessage(err, "Couldn't mark that")); }
+  };
+  // A line for the trip after this one: it leaves today's list and joins it again once this trip is done.
+  const later = async (g) => {
+    try { setNext((await axios.post('/api/kitchen/next-trip', { grocery_id: g.id })).data); setMessage(`${g.label} is on the next-trip list. It joins this list once this trip is done.`); load(); } catch (err) { setMessage(errorMessage(err, "Couldn't move that")); }
+  };
+  const nextCall = async (call, then) => {
+    try { setNext((await call()).data); loadShop(); if (then) then(); } catch (err) { setMessage(errorMessage(err, "Couldn't change the next-trip list")); loadNext(); }
+  };
   const use = async (c) => setShop((await axios.post(`/api/shopping/coupons/${c.id}/use`, { using: !c.used_on })).data);
 
   const open = items.filter((g) => !g.done);
   const done = items.filter((g) => g.done);
   // The heading each thing sits under. By store, where you are now comes first and "any store" last.
-  const groupOf = (g) => (by === 'shop' ? lineOf(g).likely_store || 'Any store' : g.aisle || 'Everything else');
+  // Cold food last (on unless turned off): fridge foods after every aisle, freezer foods after those.
+  const coldOn = next.cold_last;
+  const COLD = { fridge: 'Fridge', freezer: 'Freezer' };
+  const groupOf = (g) => (by === 'shop' ? lineOf(g).likely_store || 'Any store' : coldOn && g.cold ? COLD[g.cold] : g.aisle || 'Everything else');
   const here = (shop.store || '').toLowerCase();
   // By aisle at a store with an order of its own: the aisles run in that order, any not in it after, as before.
   const walk = shop.aisle_order ? shop.aisle_order.map((a) => a.toLowerCase()) : [];
   const walked = (a) => { const i = walk.indexOf(a.toLowerCase()); return i < 0 ? 1e9 : i; };
-  const aisles = [...new Set(open.map(groupOf))].sort((a, b) => (by !== 'shop' ? walked(a) - walked(b)
+  const coldRank = (a) => (a === COLD.freezer ? 2 : a === COLD.fridge ? 1 : 0);
+  const aisles = [...new Set(open.map(groupOf))].sort((a, b) => (by !== 'shop' ? coldRank(a) - coldRank(b) || walked(a) - walked(b)
     : (b.toLowerCase() === here) - (a.toLowerCase() === here) || (a === 'Any store') - (b === 'Any store') || a.localeCompare(b)));
   const isHere = (group) => group.toLowerCase() === here;
   const canNarrow = by === 'shop' && aisles.some(isHere) && aisles.some((a) => !isHere(a) && a !== 'Any store');
+  // What sits in a group: in the cold groups, and by store, cold food after the rest, each kept in the store's aisle order.
+  const inGroup = (group) => {
+    const here = open.filter((g) => groupOf(g) === group);
+    if (!coldOn) return here;
+    const rank = (g) => (g.cold === 'freezer' ? 2 : g.cold === 'fridge' ? 1 : 0);
+    return by === 'shop' ? here.sort((a, b) => rank(a) - rank(b) || walked(a.aisle || 'Everything else') - walked(b.aisle || 'Everything else'))
+      : coldRank(group) > 0 ? here.sort((a, b) => walked(a.aisle || 'Everything else') - walked(b.aisle || 'Everything else')) : here;
+  };
   const shownGroups = canNarrow && justHere ? aisles.filter((a) => isHere(a) || a === 'Any store') : aisles;
   const elsewhere = open.filter((g) => !shownGroups.includes(groupOf(g))).length;
   const t = shop.totals;
   const stops = shop.stops || [];
   const stopFor = (group) => stops.find((s) => (s.store || 'Any store').toLowerCase() === group.toLowerCase());
+  const trip = shop.trip;
   const anyMoney = t.trolley_cents > 0 || t.left_cents > 0 || shop.coupons.length > 0;
   return (
     <div className="space-y-4">
@@ -111,6 +149,7 @@ export default function Groceries() {
         <button type="button" onClick={low} className={`${quietButtonClass} min-h-[44px]`}>Add what's running low</button>
         {items.length > 0 && <button type="button" onClick={() => setModal({ share: true })} className={`${quietButtonClass} min-h-[44px]`}>Share the list</button>}
       </div>
+      <TripCard again={again} />
       {message && <p className="rounded-lg bg-life-50 px-3 py-2 text-sm text-life-800 dark:bg-life-800 dark:text-life-100">{message}</p>}
 
       {/* The running total: stays in sight under the header (App.jsx measures it) while the list scrolls. */}
@@ -126,6 +165,30 @@ export default function Groceries() {
             {t.trolley_unpriced > 0 && ` · ${t.trolley_unpriced} in the buggy with no price`}
           </p>
         </div>
+      )}
+
+      {items.length > 0 && (
+        <section className={cardClass} data-trip-money aria-label="This trip's budget">
+          <div className="flex items-center gap-2">
+            <h2 className="mr-auto font-semibold text-life-800 dark:text-life-50">This trip</h2>
+            <button type="button" onClick={() => setModal({ money: true })} className={`${quietButtonClass} min-h-[44px]`} data-trip-money-set>{trip.budget_cents === null && trip.treat_cents === null ? 'Set a budget' : 'Change'}</button>
+          </div>
+          {trip.budget_cents === null && trip.treat_cents === null ? (
+            <p className="text-sm text-gray-600 dark:text-life-200">Set a budget and the page shows what is left as things go in the buggy.</p>
+          ) : (
+            <dl className="mt-1 grid grid-cols-2 gap-x-3 gap-y-1 text-sm text-gray-700 dark:text-life-100" data-trip-figures>
+              {trip.budget_cents !== null && <><dt>Budget</dt><dd className="text-right tabular-nums" data-budget>{money(trip.budget_cents, sign)}</dd></>}
+              <dt>In the buggy{trip.tax_cents > 0 ? ' with tax' : ''}</dt><dd className="text-right tabular-nums" data-spent>{money(trip.total_cents, sign)}</dd>
+              {trip.tax_cents > 0 && <><dt className="text-gray-500 dark:text-life-300">Tax in that</dt><dd className="text-right tabular-nums text-gray-500 dark:text-life-300" data-tax>{money(trip.tax_cents, sign)}</dd></>}
+              {trip.left_cents !== null && <><dt className="font-medium">{trip.left_cents >= 0 ? 'Left' : 'Over by'}</dt><dd className="text-right font-medium tabular-nums" data-left>{money(Math.abs(trip.left_cents), sign)}</dd></>}
+              {trip.treat_cents !== null && <><dt>Treat money</dt><dd className="text-right tabular-nums" data-treat>{money(trip.treat_spent_cents, sign)} of {money(trip.treat_cents, sign)}</dd></>}
+              {trip.food_budget_cents !== null && trip.treat_cents !== null && <><dt className="text-gray-500 dark:text-life-300">Food budget</dt><dd className="text-right tabular-nums text-gray-500 dark:text-life-300" data-food>{money(trip.food_spent_cents, sign)} of {money(trip.food_budget_cents, sign)}</dd></>}
+            </dl>
+          )}
+          {trip.over_budget && <p className="mt-2 rounded-lg bg-honey-100 px-3 py-2 text-sm text-honey-700" role="status" data-warning="budget">The buggy is {money(-trip.left_cents, sign)} over the trip budget.</p>}
+          {trip.over_treat && <p className="mt-2 rounded-lg bg-honey-100 px-3 py-2 text-sm text-honey-700" role="status" data-warning="treat">Treats are {money(-trip.treat_left_cents, sign)} over the treat money.</p>}
+          {trip.tax_bp > 0 && !items.some((g) => lineOf(g).taxable) && <p className="mt-1 text-xs text-gray-500 dark:text-life-300">Tax is added only to items you mark taxable.</p>}
+        </section>
       )}
 
       <div className="flex flex-wrap items-end gap-2">
@@ -194,7 +257,7 @@ export default function Groceries() {
           <div key={aisle} className="mb-3 last:mb-0">
             {(aisles.length > 1 || by === 'shop') && <h2 className="mb-1 text-xs font-semibold uppercase tracking-wide text-life-600 dark:text-life-300">{aisle}{by === 'shop' && aisle.toLowerCase() === here && <span className="ml-2 normal-case text-gray-500 dark:text-life-300">where you are</span>}{by === 'shop' && stopFor(aisle)?.estimate_cents > 0 && <span className="ml-2 normal-case text-gray-500 dark:text-life-300">about {money(stopFor(aisle).estimate_cents, sign)}</span>}</h2>}
             <ul className="divide-y divide-life-50 dark:divide-life-700">
-              {open.filter((g) => groupOf(g) === aisle).map((g) => {
+              {inGroup(aisle).map((g) => {
                 const l = lineOf(g);
                 return (
                   <li key={g.id} className="flex flex-wrap items-center gap-x-3 gap-y-1 py-2">
@@ -204,9 +267,19 @@ export default function Groceries() {
                         ? <button type="button" onClick={() => setModal({ usual: g })} aria-label={`${g.label}: where and what size`} className="py-3 text-left text-gray-800 hover:underline dark:text-life-50">{g.label}</button>
                         : <span className="text-gray-800 dark:text-life-50">{g.label}</span>}
                       {(g.amount || l.usual_size) && <span className="ml-2 text-gray-500 dark:text-life-300">{g.amount || l.usual_size}</span>}
+                      {by !== 'shop' && coldRank(aisle) > 0 && g.aisle && <span className="ml-2 rounded bg-life-50 px-1.5 text-[11px] text-life-700 dark:bg-life-700 dark:text-life-100">{g.aisle}</span>}
                       {by !== 'shop' && l.usual_store && <span className="ml-2 rounded bg-life-50 px-1.5 text-[11px] text-life-700 dark:bg-life-700 dark:text-life-100">{l.usual_store}</span>}
                       {l.coupons.length > 0 && <span className="ml-2 rounded bg-honey-100 px-1.5 text-[11px] text-honey-700"><Icon of="coupon" size={14} /> coupon</span>}
+                      {l.taxable && <span className="ml-2 rounded bg-life-50 px-1.5 text-[11px] text-life-700 dark:bg-life-700 dark:text-life-100">taxable</span>}
+                      {l.treat && <span className="ml-2 rounded bg-life-50 px-1.5 text-[11px] text-life-700 dark:bg-life-700 dark:text-life-100">treat</span>}
                       {g.note && <span className="block text-xs text-gray-400">{g.note}</span>}
+                      {!next.unavailable && <button type="button" onClick={() => later(g)} data-next-trip-add={g.label} className="ml-2 inline-flex min-h-[44px] items-center text-xs text-life-700 underline dark:text-life-200">Next trip</button>}
+                      {atHome(g) && (
+                        <span className="flex flex-wrap items-center gap-x-2 text-xs text-life-700 dark:text-life-200" data-at-home>
+                          {atHome(g).note}
+                          <button type="button" onClick={() => remove(g)} className="inline-flex min-h-[44px] items-center underline" data-take-off aria-label={`Take ${g.label} off the list`}>Take it off the list</button>
+                        </span>
+                      )}
                       {l.cheaper && (
                         <span className="flex flex-wrap items-center gap-x-2 text-xs text-life-700 dark:text-life-200" data-cheaper>
                           {money(l.cheaper.saves_cents, sign)} less at {l.cheaper.store}
@@ -237,6 +310,8 @@ export default function Groceries() {
                     )}
                     <input inputMode="decimal" value={typed[g.id] ?? ''} onChange={(e) => setTyped({ ...typed, [g.id]: e.target.value })} placeholder={l.last ? (l.last.cents / 100).toFixed(2) : 'price'}
                       aria-label={`Price of ${g.label}`} className={`${inputClass} min-h-[44px] !w-20 text-right`} />
+                    <button type="button" onClick={() => setModal({ tag: g })} aria-label={`Photo of the price tag for ${g.label}`} data-line-tag
+                      className="flex h-11 w-11 shrink-0 items-center justify-center rounded-lg text-life-600 hover:bg-life-50 dark:text-life-200 dark:hover:bg-life-700"><Icon of="receipt" /></button>
                     <button type="button" onClick={() => setModal({ lineScan: g })} aria-label={`Scan ${g.label}`} data-line-scan
                       className="flex h-11 w-11 shrink-0 items-center justify-center rounded-lg text-life-600 hover:bg-life-50 dark:text-life-200 dark:hover:bg-life-700"><Icon of="scan" /></button>
                     <button type="button" onClick={() => remove(g)} className="-ml-2 flex h-11 w-11 shrink-0 items-center justify-center text-xs text-gray-400 hover:text-red-600" aria-label={`Remove ${g.label}`}>✕</button>
@@ -251,6 +326,49 @@ export default function Groceries() {
       <label className="flex min-h-[44px] items-center gap-2 text-sm text-gray-600 dark:text-life-200">
         <input type="checkbox" checked={putAway} onChange={(e) => setPutAway(e.target.checked)} className="accent-life-600" /> Checking something off adds it to the pantry
       </label>
+      {!next.unavailable && (
+        <div className="text-sm text-gray-600 dark:text-life-200" data-cold-last>
+          <label className="flex min-h-[44px] items-center gap-2">
+            <input type="checkbox" checked={next.cold_last} onChange={(e) => nextCall(() => axios.put('/api/kitchen/cold-last', { on: e.target.checked }))} className="accent-life-600" /> Cold food last
+          </label>
+          <p className="-mt-1 pl-6 text-xs text-gray-500 dark:text-life-300">Fridge and freezer foods go at the end, so they stay cold on the way home.</p>
+        </div>
+      )}
+
+      {!next.unavailable && (
+        <section className={cardClass} data-next-trip aria-label="The next-trip list">
+          <h2 className="font-semibold text-life-800 dark:text-life-50">Next trip{next.items.length > 0 ? ` (${next.items.length})` : ''}</h2>
+          <p className="text-xs text-gray-500 dark:text-life-300">Kept off today's list. They join the list once this trip is done.</p>
+          {next.items.length === 0 ? <p className="mt-2 text-sm text-gray-400 dark:text-life-400">Nothing yet. Tap "Next trip" on a line, or type something below.</p> : (
+            <ul className="mt-1 divide-y divide-life-50 dark:divide-life-700">
+              {next.items.map((it) => {
+                const sale = it.sale || shop.next_deals?.[it.id] || null;
+                return (
+                  <li key={it.id} className="py-2" data-next-item={it.label}>
+                    <div className="flex items-center gap-2">
+                      <span className="min-w-0 flex-1 text-sm text-gray-800 dark:text-life-50">{it.label}{it.amount && <span className="ml-2 text-gray-500 dark:text-life-300">{it.amount}</span>}</span>
+                      <button type="button" onClick={() => nextCall(() => axios.post(`/api/kitchen/next-trip/${it.id}/now`), load)} className={`${quietButtonClass} min-h-[44px] px-2 text-xs`} data-next-now>Put on the list now</button>
+                      <button type="button" onClick={() => nextCall(() => axios.delete(`/api/kitchen/next-trip/${it.id}`))} className="flex h-11 w-11 shrink-0 items-center justify-center text-xs text-gray-400 hover:text-red-600" aria-label={`Take ${it.label} off the next-trip list`}>✕</button>
+                    </div>
+                    {sale && (
+                      <p className={`text-xs ${sale.warn ? 'font-medium text-honey-700' : 'text-gray-500 dark:text-life-300'}`} data-next-sale={sale.warn ? 'warn' : 'ok'}>
+                        {sale.over ? `Sale ended ${shortDay(sale.until)}` : sale.warn ? `Sale ends ${shortDay(sale.until)}, before your next trip` : `On sale until ${shortDay(sale.until)}`}{sale.from === 'deal' ? ' (savings book)' : ''}
+                      </p>
+                    )}
+                    <label className="flex min-h-[44px] items-center gap-2 text-xs text-gray-500 dark:text-life-300">Sale ends
+                      <input type="date" value={it.sale?.until || ''} onChange={(e) => nextCall(() => axios.put(`/api/kitchen/next-trip/${it.id}`, { sale_until: e.target.value || null }))} aria-label={`Day the sale ends for ${it.label}`} className={`${inputClass} min-h-[44px] !w-40`} />
+                    </label>
+                  </li>
+                );
+              })}
+            </ul>
+          )}
+          <form onSubmit={(e) => { e.preventDefault(); if (!laterText.trim()) return; nextCall(() => axios.post('/api/kitchen/next-trip', { label: laterText }), () => setLaterText('')); }} className="mt-2 flex gap-2">
+            <input value={laterText} onChange={(e) => setLaterText(e.target.value)} placeholder="Add for next trip" aria-label="Add to the next-trip list" className={`${inputClass} min-h-[44px]`} />
+            <button type="submit" disabled={!laterText.trim()} className={`${buttonClass} min-h-[44px]`}>Keep</button>
+          </form>
+        </section>
+      )}
 
       {done.length > 0 && (
         <div className={cardClass}>
@@ -262,13 +380,19 @@ export default function Groceries() {
             {done.map((g) => {
               const l = lineOf(g);
               return (
-                <li key={g.id} className="flex items-center gap-3 py-1">
+                <li key={g.id} className="flex flex-wrap items-center gap-x-3 gap-y-0 py-1" data-got={g.label}>
                   <label className="min-h-11 -mx-3 flex h-11 w-11 shrink-0 cursor-pointer items-center justify-center"><input type="checkbox" checked onChange={() => tick(g)} aria-label={`Not got ${g.label}`} className="h-5 w-5 accent-life-600" /></label>
-                  <span className="flex-1 text-sm text-gray-400"><span className="line-through">{g.label} {g.amount}</span>{!g.amount && l.size && <span className="ml-1 text-xs">{l.size}</span>}</span>
+                  <span className="min-w-0 flex-1 text-sm text-gray-400"><span className="line-through">{g.label} {g.amount}</span>{!g.amount && l.size && <span className="ml-1 text-xs">{l.size}</span>}</span>
                   <button type="button" onClick={() => setModal({ price: g })} aria-label={`Price of ${g.label}`}
                     className={`min-h-[44px] rounded px-1.5 text-sm ${l.price_cents === null ? 'text-life-600 underline dark:text-life-200' : l.assumed ? 'bg-honey-100 text-honey-700' : 'text-gray-700 dark:text-life-100'}`}>
                     {l.price_cents === null ? 'add price' : `${l.assumed ? '≈ ' : ''}${money(l.price_cents, sign)}`}
                   </button>
+                  <span className="flex basis-full items-center gap-2 pl-8 text-xs" role="group" aria-label={`Marks for ${g.label}`}>
+                    {[['taxable', 'Taxable'], ['treat', 'Treat']].map(([key, label]) => (
+                      <button key={key} type="button" aria-pressed={l[key]} onClick={() => mark(g, { [key]: !l[key] })} data-mark={key}
+                        className={`inline-flex min-h-[44px] items-center rounded-full px-3 ${l[key] ? 'bg-life-600 text-white' : 'bg-card text-life-700 ring-1 ring-life-100 dark:bg-life-800 dark:text-life-100 dark:ring-life-700'}`}>{label}</button>
+                    ))}
+                  </span>
                 </li>
               );
             })}
@@ -336,12 +460,22 @@ export default function Groceries() {
 
       {modal?.price && (
         <Modal title={modal.price.label} onClose={() => setModal(null)}>
-          <PriceForm line={lineOf(modal.price)} fixedSize={modal.price.amount} sign={sign} onSave={async (cents, size) => { await price(modal.price, cents, false, size); setModal(null); }} />
+          <PriceForm line={lineOf(modal.price)} fixedSize={modal.price.amount} sign={sign} onTag={() => setModal({ tag: modal.price })} onSave={async (cents, size) => { await price(modal.price, cents, false, size); setModal(null); }} />
+        </Modal>
+      )}
+      {modal?.tag && (
+        <Modal title={`Price tag: ${modal.tag.label}`} onClose={() => setModal(null)}>
+          <PriceTag line={modal.tag} shopLine={lineOf(modal.tag)} sign={sign} putAway={putAway} onSaved={(text) => { setModal(null); setMessage(text); load(); }} />
+        </Modal>
+      )}
+      {modal?.money && (
+        <Modal title="This trip's money" onClose={() => setModal(null)}>
+          <TripMoneyForm trip={trip} sign={sign} onSaved={(data) => { setShop(data); setModal(null); }} />
         </Modal>
       )}
       {modal?.trip !== undefined && (
         <Modal title={`Done at ${modal.trip || 'the store'}`} onClose={() => setModal(null)}>
-          <TripDone store={modal.trip} sign={sign} onDone={(text) => { setModal(null); setMessage(text); load(); }} />
+          <TripDone store={modal.trip} sign={sign} onDone={(text) => { setModal(null); setMessage(text); load(); setAgain((n) => n + 1); }} />
         </Modal>
       )}
       {modal?.lineScan && (
@@ -367,14 +501,19 @@ export default function Groceries() {
       {modal?.paste && (
         <Modal title="Paste a list" onClose={() => setModal(null)}>
           <PasteList onDone={(data) => {
-            setItems(data.items); setModal(null); loadShop();
+            setItems(data.items); setModal(null); loadShop(); loadHome();
             setMessage(`Added ${data.added} item${data.added === 1 ? '' : 's'}${data.already ? `, and ${data.already} ${data.already === 1 ? 'was' : 'were'} already on the list` : ''}.`);
           }} />
         </Modal>
       )}
       {modal?.usual && (
         <Modal title={modal.usual.label} onClose={() => setModal(null)}>
-          <UsualForm line={lineOf(modal.usual)} hasAmount={Boolean(modal.usual.amount)} onSave={async (body) => { setShop((await axios.put(`/api/shopping/usual/${modal.usual.id}`, body)).data); setModal(null); }} />
+          <UsualForm line={lineOf(modal.usual)} hasAmount={Boolean(modal.usual.amount)} onSave={async (body, marks) => {
+            let data = (await axios.put(`/api/shopping/usual/${modal.usual.id}`, body)).data;
+            const was = lineOf(modal.usual);
+            if (marks.taxable !== was.taxable || marks.treat !== was.treat) data = (await axios.put(`/api/shopping/marks/${modal.usual.id}`, marks)).data;
+            setShop(data); setModal(null);
+          }} />
         </Modal>
       )}
       {modal?.history && <Modal title={`${modal.history.label}: what it has cost`} onClose={() => setModal(null)}><History line={modal.history} sign={sign} /></Modal>}
@@ -505,7 +644,7 @@ function TripDone({ store, sign, onDone }) {
         const mine = d.drops.filter((x) => x.store.toLowerCase() === data.store.toLowerCase());
         if (mine.length > 0) ask = ` Ask ${data.store} for ${mine.map((x) => `${money(x.ask_cents, sign)} back on ${x.item}`).join(', ')}.`;
       } catch { /* the note is only a help */ }
-      onDone(`Wrote ${money(data.total_cents, sign)} for ${data.store} as ${data.entries === 1 ? 'one spending entry' : `${data.entries} spending entries`}.${data.saved_cents > 0 ? ` You saved ${money(data.saved_cents, sign)}.` : ''}${data.receipt ? ' The receipt photo is kept with it.' : ''} If the bank brings in the same charge later, it won't be counted again.${data.got > 0 ? ' Add use-by days on Home as you put things away.' : ''}${ask}`);
+      onDone(`Wrote ${money(data.total_cents, sign)} for ${data.store} as ${data.entries === 1 ? 'one spending entry' : `${data.entries} spending entries`}.${data.saved_cents > 0 ? ` You saved ${money(data.saved_cents, sign)}.` : ''}${data.receipt ? ' The receipt photo is kept with it.' : ''} If the bank brings in the same charge later, it won't be counted again.${ask}`);
     } catch (err) { setError(errorMessage(err, "Couldn't save that")); }
   };
   return (
@@ -607,7 +746,7 @@ function TripDone({ store, sign, onDone }) {
   );
 }
 
-function PriceForm({ line, fixedSize, sign, onSave }) {
+function PriceForm({ line, fixedSize, sign, onSave, onTag }) {
   const [text, setText] = useState(line.price_cents === null ? '' : (line.price_cents / 100).toFixed(2));
   const [size, setSize] = useState(line.size || line.last?.amount || '');
   const cents = centsOf(text);
@@ -620,6 +759,7 @@ function PriceForm({ line, fixedSize, sign, onSave }) {
       </div>
       {!fixedSize && <p className="text-xs text-gray-500 dark:text-life-300">With a size, stores and package sizes can be compared for one ounce, pound or each.</p>}
       {line.assumed && <p className="text-xs text-gray-500 dark:text-life-300">This is last time's price, standing in. Saving it here records it as what you paid today.</p>}
+      <button type="button" onClick={onTag} className={`${quietButtonClass} min-h-[44px]`} data-price-tag-from-price>Read a price tag photo</button>
       <div className="flex items-center justify-between">
         <button type="button" onClick={() => onSave(null)} className="text-sm text-red-600 hover:underline">No price</button>
         <button type="submit" disabled={text.trim() !== '' && cents === null} className={buttonClass}>Save</button>
@@ -916,18 +1056,140 @@ function LineScan({ line, sign, putAway, onChanged, onClose }) {
   );
 }
 
+/**
+ * A photo of a shelf price tag, read on this device (nothing is sent anywhere). The price it finds is put in a box to check or fix,
+ * and saving it is the same as typing a price: the line goes in the buggy at that price.
+ */
+function PriceTag({ line, shopLine, sign, putAway, onSaved }) {
+  const [progress, setProgress] = useState(null);
+  const [error, setError] = useState('');
+  const [found, setFound] = useState(null);             // what the words said: { prices, unit, size }
+  const [text, setText] = useState('');
+  const [size, setSize] = useState('');
+  const [pasting, setPasting] = useState('');
+  const useWords = (words) => {
+    const read = readPriceTag(words);
+    setFound(read);
+    if (read.price === null) { setError("Couldn't find a price in that. Try again with the tag straight on and in good light, or type the price below."); return; }
+    setError('');
+    setText((read.price / 100).toFixed(2));
+    if (!line.amount && read.size) setSize(read.size);
+  };
+  const choose = async (e) => {
+    const file = e.target.files?.[0];
+    e.target.value = '';
+    if (!file) return;
+    setError(''); setFound(null);
+    setProgress('Getting the reader ready…');
+    try {
+      const { readPhotos } = await import('../components/readPhoto');
+      const words = await readPhotos([file], setProgress);
+      if (!words.trim()) { setError("Couldn't read any words from that photo. Try again with the tag straight on and in good light, or type the price below."); return; }
+      useWords(words);
+    } catch { setError("The photo couldn't be read on this device. You can type the price below."); } finally { setProgress(null); }
+  };
+  const cents = centsOf(text);
+  const save = async (e) => {
+    e.preventDefault();
+    if (cents === null) return;
+    setError('');
+    try {
+      if (!line.done) await axios.post(`/api/kitchen/grocery/${line.id}/tick`, { done: true, put_away: putAway });
+      await axios.put(`/api/shopping/prices/${line.id}`, { cents, assumed: false, size: line.amount ? null : size.trim() || null });
+      onSaved(`${line.label} is in the buggy at ${money(cents, sign)}.`);
+    } catch (err) { setError(errorMessage(err, "Couldn't save that price")); }
+  };
+  const unitText = found?.unit ? `${found.unit.value < 1 ? `${Math.round(found.unit.value * 100)}¢` : money(Math.round(found.unit.value * 100), sign)} per ${found.unit.per}` : '';
+  return (
+    <form onSubmit={save} className="space-y-3" data-price-tag>
+      <div className="space-y-1">
+        <label className={`${quietButtonClass} inline-flex min-h-[44px] cursor-pointer items-center gap-2`}>
+          <Icon of="receipt" size={18} /> {progress || (found ? 'Read another photo' : 'Take or choose a photo')}
+          <input type="file" accept="image/*" onChange={choose} disabled={progress !== null} className="sr-only" aria-label="Choose or take a photo of the price tag" data-tag-file />
+        </label>
+        <p className="text-xs text-gray-500 dark:text-life-300">The words are read <span className="font-medium">here on this device</span>. Nothing is sent to anyone.</p>
+        <details>
+          <summary className="flex min-h-[44px] cursor-pointer items-center text-xs text-life-700 dark:text-life-200">Or type the tag's words</summary>
+          <textarea rows={3} value={pasting} onChange={(e) => setPasting(e.target.value)} aria-label="The tag's words" className={inputClass} data-tag-words />
+          <button type="button" disabled={!pasting.trim()} onClick={() => useWords(pasting)} className={`${quietButtonClass} mt-1 min-h-[44px]`} data-tag-read>Read these words</button>
+        </details>
+      </div>
+      {error && <p className="text-sm text-red-600" role="alert" data-tag-error>{error}</p>}
+      {found && found.price !== null && (
+        <p className="text-xs text-gray-600 dark:text-life-100" data-tag-says>
+          The tag says {money(found.price, sign)}{found.size ? `, ${found.size}` : ''}{unitText ? `, ${unitText}` : ''}. Check it before you save.
+        </p>
+      )}
+      {found && found.prices.length > 1 && (
+        <div className="flex flex-wrap items-center gap-2 text-xs text-gray-600 dark:text-life-100">
+          <span>Other prices on it:</span>
+          {found.prices.filter((p) => p !== cents).map((p) => (
+            <button key={p} type="button" onClick={() => setText((p / 100).toFixed(2))} className={`${quietButtonClass} min-h-[44px]`} data-tag-other>{money(p, sign)}</button>
+          ))}
+        </div>
+      )}
+      <div className="grid grid-cols-2 gap-3">
+        <Field label={`Price (${sign})`}><input inputMode="decimal" value={text} onChange={(e) => setText(e.target.value)} placeholder={shopLine.last ? (shopLine.last.cents / 100).toFixed(2) : 'price'} className={inputClass} data-tag-price /></Field>
+        {line.amount ? <Field label="For"><input value={line.amount} disabled className={inputClass} /></Field>
+          : <Field label="Size"><input value={size} onChange={(e) => setSize(e.target.value)} placeholder={shopLine.usual_size || shopLine.last?.amount || '30 oz, 2 lb, 6'} className={inputClass} /></Field>}
+      </div>
+      <div className="text-right"><button type="submit" disabled={cents === null} className={`${buttonClass} min-h-[44px]`} data-tag-save>{line.done ? 'Save the price' : 'Put it in the buggy'}</button></div>
+    </form>
+  );
+}
+
+/** The budget for this trip, treat money (part of it), and the tax rate. Tax is added only to items marked taxable. */
+function TripMoneyForm({ trip, sign, onSaved }) {
+  const [budget, setBudget] = useState(trip.budget_cents === null ? '' : (trip.budget_cents / 100).toFixed(2));
+  const [treat, setTreat] = useState(trip.treat_cents === null ? '' : (trip.treat_cents / 100).toFixed(2));
+  const [tax, setTax] = useState(trip.tax_bp ? String(trip.tax_bp / 100) : '');
+  const [error, setError] = useState('');
+  const budgetCents = budget.trim() === '' ? null : centsOf(budget);
+  const treatCents = treat.trim() === '' ? null : centsOf(treat);
+  const taxBp = tax.trim() === '' ? null : Math.round(Number.parseFloat(tax.replace(',', '.')) * 100);
+  const taxOk = taxBp === null || (Number.isFinite(taxBp) && taxBp >= 0 && taxBp <= 3000);
+  const valid = (budget.trim() === '' || budgetCents !== null) && (treat.trim() === '' || treatCents !== null) && taxOk;
+  const save = async (e) => {
+    e.preventDefault();
+    setError('');
+    try {
+      await axios.put('/api/shopping/settings', { tax_bp: taxBp });
+      const { data } = await axios.put('/api/shopping/budget', { budget_cents: budgetCents, treat_cents: treatCents });
+      onSaved(data);
+    } catch (err) { setError(errorMessage(err, "Couldn't save that")); }
+  };
+  return (
+    <form onSubmit={save} className="space-y-3" data-trip-money-form>
+      <div className="grid grid-cols-2 gap-3">
+        <Field label={`Trip budget (${sign})`}><input inputMode="decimal" value={budget} onChange={(e) => setBudget(e.target.value)} placeholder="none" className={inputClass} data-budget-input /></Field>
+        <Field label={`Treat money (${sign})`}><input inputMode="decimal" value={treat} onChange={(e) => setTreat(e.target.value)} placeholder="none" className={inputClass} data-treat-input /></Field>
+      </div>
+      <p className="text-xs text-gray-500 dark:text-life-300">Treat money comes out of the budget. It is not extra. Lines you mark as a treat count against it.</p>
+      <Field label="Sales tax (%)"><input inputMode="decimal" value={tax} onChange={(e) => setTax(e.target.value)} placeholder="no tax" className={inputClass} data-tax-input /></Field>
+      <p className="text-xs text-gray-500 dark:text-life-300">Kept until you change it. Tax is added only to items you mark taxable. Nothing is taxed by default.</p>
+      {error && <p className="text-sm text-red-600" role="alert">{error}</p>}
+      <div className="text-right"><button type="submit" disabled={!valid} className={`${buttonClass} min-h-[44px]`} data-trip-money-save>Save</button></div>
+    </form>
+  );
+}
+
 /** Where a thing is usually bought, and in what size. Kept for the thing, so it holds every time it's on the list. */
-function UsualForm({ line, hasAmount, onSave }) {
+function UsualForm({ line, hasAmount, onSave, onMarks }) {
   const [form, setForm] = useState({ store: line.usual_store || '', size: line.usual_size || '' });
+  const [marks, setMarks] = useState({ taxable: line.taxable, treat: line.treat });
   const [error, setError] = useState('');
   const submit = async (e) => {
     e.preventDefault();
-    try { await onSave({ store: form.store.trim() || null, size: form.size.trim() || null }); } catch (err) { setError(errorMessage(err, "Couldn't save")); }
+    try { await onSave({ store: form.store.trim() || null, size: form.size.trim() || null }, marks); } catch (err) { setError(errorMessage(err, "Couldn't save")); }
   };
   return (
     <form onSubmit={submit} className="space-y-3">
       <Field label="Usually bought at"><input list="my-shops" value={form.store} onChange={(e) => setForm({ ...form, store: e.target.value })} placeholder={line.likely_store ? `last time: ${line.likely_store}` : 'any store'} className={inputClass} /></Field>
       <Field label="Usual size"><input value={form.size} onChange={(e) => setForm({ ...form, size: e.target.value })} placeholder="30 oz, 3 lb, 6" className={inputClass} /></Field>
+      <div className="space-y-1">
+        <label className="flex min-h-[44px] items-center gap-2 text-sm text-gray-800 dark:text-life-50"><input type="checkbox" checked={marks.taxable} onChange={(e) => setMarks({ ...marks, taxable: e.target.checked })} className="h-5 w-5 accent-life-600" data-mark-taxable /> Taxable</label>
+        <label className="flex min-h-[44px] items-center gap-2 text-sm text-gray-800 dark:text-life-50"><input type="checkbox" checked={marks.treat} onChange={(e) => setMarks({ ...marks, treat: e.target.checked })} className="h-5 w-5 accent-life-600" data-mark-treat /> A treat (counts against treat money)</label>
+      </div>
       <p className="text-xs text-gray-500 dark:text-life-300">
         This is remembered for the item itself, so it's here every time it's on the list. The store lets the list be laid out by store.
         The size shows on the list when a line gives no amount{hasAmount ? ' (this one does, so its own amount is used)' : ''}, and is the size a price is taken to be for unless you type another.

@@ -4,13 +4,13 @@ import axios from 'axios';
 import { onDevice } from '../where';
 import { AskCard } from '../components/Assistant';
 import AskBack from '../components/AskBack';
+import TripCard from '../components/TripCard';
 import { Badge, Open } from '../components/ServiceLinks';
 import { StartCard, WeeklyCard, START_CHANGED } from '../components/Start';
 import { RoutinesCard } from '../components/Routines';
 import GardenCard from '../components/GardenCard';
 import { HolidayRow } from '../components/HolidayCard';
 import DontForget from '../components/DontForget';
-import AfterTrip from '../components/AfterTrip';
 import JotLine from '../components/JotLine';
 import Icon, { hasIcon } from '../components/Icon';
 import { landingIndex, placeAt, scrollStep } from '../components/dragOrder';
@@ -149,7 +149,7 @@ export default function Home({ user }) {
   // A card with nothing to show is `false` and leaves no box. Keys stay put, so a move never mounts a card again or fetches its data again.
   const parts = {
     jot: shows('jot') && <div className="col-span-full"><JotLine /></div>,
-    ask: <div data-home-ask className="col-span-full space-y-3 empty:hidden"><AskCard /><AskBack /></div>,
+    ask: <div data-home-ask className="col-span-full space-y-3 empty:hidden"><AskCard /><TripCard /><AskBack /></div>,
     days: shows('days') && (
         <Card title="The next three days" to="/calendar" link="Calendar" lead={s.first === 'days'}>
           <div className="space-y-3">
@@ -263,6 +263,13 @@ export default function Home({ user }) {
             <p className="mt-3 text-sm">
               <Link to="/pantry" className="text-gray-800 hover:underline dark:text-life-50">
                 Use up soon: {s.kitchen.use_up.soon.join(', ')}.{s.kitchen.use_up.suggestion && ` ${s.kitchen.use_up.suggestion.title} uses ${s.kitchen.use_up.suggestion.uses.join(' and ')}.`}
+              </Link>
+            </p>
+          )}
+          {s.kitchen.eat_soon.length > 0 && (
+            <p className="mt-3 text-sm" data-eat-soon>
+              <Link to="/pantry" className="text-gray-800 hover:underline dark:text-life-50">
+                <span className="font-medium">Eat soon:</span> {s.kitchen.eat_soon.map((l) => `${l.label} (${l.days_left < 0 ? 'past its last day' : l.days_left === 0 ? 'today' : 'tomorrow'})`).join(', ')}
               </Link>
             </p>
           )}
@@ -446,7 +453,6 @@ export default function Home({ user }) {
         <button type="button" onClick={() => setChoosing(true)} className={quietButtonClass}>Customize</button>
       </div>
 
-      <AfterTrip />
       <StartCard onChanged={load} />
       <WeeklyCard />
 

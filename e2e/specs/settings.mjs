@@ -5,7 +5,7 @@ const PASS = 'trial-only-password-8031';
 const browser = await chromium.launch({ ...browserChoice, headless: true });
 const bad = [];
 const say = (what, ok) => console.log((ok ? 'ok   ' : 'FAIL ') + what);
-const EXPECTED = ['your-name', 'life', 'tags', 'mail-page', 'look', 'reminders', 'calendar-link', 'busy-link', 'other-calendars', 'assistant', 'ai-apps', 'weather', 'mail', 'bank', 'lookups', 'recalls', 'photos', 'media', 'recipe-web', 'idle', 'hide-now', 'password', 'security', 'keys', 'household', 'people', 'sign-out', 'last-copy', 'your-files', 'recipes-out', 'what-sends', 'backup-copy'];
+const EXPECTED = ['your-name', 'life', 'tags', 'mail-page', 'look', 'reminders', 'calendar-link', 'busy-link', 'other-calendars', 'assistant', 'ai-apps', 'weather', 'mail', 'bank', 'lookups', 'recalls', 'photos', 'media', 'recipe-web', 'idle', 'hide-now', 'password', 'security', 'keys', 'household', 'people', 'sign-out', 'last-copy', 'your-files', 'recipes-out', 'what-sends', 'backup-copy', 'trash', 'webhooks', 'api-keys'];
 
 async function signedIn(width, height) {
   const context = await browser.newContext({ viewport: { width, height } });
@@ -39,7 +39,7 @@ say('every setting from the old page is still there: ' + found.length, EXPECTED.
 await wide.goto(base + '/settings/connections'); await wide.waitForTimeout(1500);
 say('Connections ends with a More button, and says nothing of AI until it is pressed', await wide.locator('[data-settings-more]').isVisible() && !/\bAI\b/.test(await wide.locator('main').innerText()));
 const jump = wide.locator('[data-settings-jump]');
-say('a long group has links to its parts at the top', (await jump.getByRole('link').count()) === 8 && !/AI assistant/.test(await jump.innerText()));
+say('a long group has links to its parts at the top', (await jump.getByRole('link').count()) === 10 && !/AI assistant/.test(await jump.innerText()));
 await jump.getByRole('link', { name: 'Recall alerts' }).click(); await wide.waitForTimeout(1200);
 say('a link there goes to that part', wide.url().endsWith('/settings/connections#recalls') && await wide.locator('#recalls').isVisible());
 await wide.screenshot({ path: shots + '/settings-wide.png', fullPage: true });
@@ -81,7 +81,7 @@ await phone.getByRole('link', { name: '‹ All settings' }).click(); await phone
 say('and back to the list', await list.isVisible());
 await phone.goto(base + '/settings/connections'); await phone.waitForTimeout(1500);
 const chips = await phone.locator('[data-settings-jump] a').evaluateAll((all) => all.map((a) => a.getBoundingClientRect().height));
-say('on a phone the links to the parts are big enough to tap: ' + chips.join(','), chips.length === 8 && chips.every((h) => h >= 44));
+say('on a phone the links to the parts are big enough to tap: ' + chips.join(','), chips.length === 10 && chips.every((h) => h >= 44));
 say('and nothing runs off the side: ' + await phone.evaluate(() => document.documentElement.scrollWidth), (await phone.evaluate(() => document.documentElement.scrollWidth)) <= 390);
 await phone.screenshot({ path: shots + '/settings-phone-connections.png' });
 await phone.locator('[data-settings-more]').scrollIntoViewIfNeeded(); await phone.waitForTimeout(400);

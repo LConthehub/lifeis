@@ -6,10 +6,9 @@ All notable changes to Life Is are listed here. The format follows [Keep a Chang
 
 ### Added
 
-- After-trip card: tapping Done at a store opens a card at the top of Home. It lists what you got, each with a use-by
-  day to fill in as you put it away (a suggested day for food that rarely has one printed, like bananas and bread),
-  and the trip against the list: what is still on it, the receipt against the list's prices, and the grocery budget
-  left. A saved day goes on the pantry too. The card stays until you tap Done.
+- Use-by days on the card after a shopping trip: each thing that went into the pantry gets a date box. Bananas, bread,
+  lettuce and other food that rarely has a date printed get a suggested day. **Save dates** puts each day on the pantry
+  too; if older stock there has a sooner day, the pantry keeps the sooner one.
 - Pantry batches: tap a food in the Pantry to see each batch and where it is. **Split** makes a second batch, **Move** sends
   some of a batch to another place (frozen food moved to a fridge place starts thawing, with a use-by day), **Opened**
   suggests a use-by day for common foods, and **Change** sets one batch's amount and day. Using food up takes opened

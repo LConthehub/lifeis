@@ -86,15 +86,15 @@ Many routes live in one big file, `server/src/everydayRoutes.ts`. It also hands 
 ### Groceries and shopping
 
 - Page: `frontend/src/pages/Groceries.jsx`. Pieces: `frontend/src/components/groceryText.js`, `PasteList.jsx`,
-  `ArrangeAisles.jsx`, `Scanner.jsx`, `BulkScan.jsx`, `AfterTrip.jsx` (the after-trip card at the top of Home)
+  `ArrangeAisles.jsx`, `Scanner.jsx`, `BulkScan.jsx`
 - Routes: `server/src/everydayRoutes.ts` (`/api/kitchen/grocery`), `server/src/shoppingRoutes.ts` (`/api/shopping`:
-  prices, coupons, the running total, `/after-trip`)
+  prices, coupons, the running total)
 - Core: `core/src/kitchen.ts` (the list itself), `core/src/shopping.ts` (prices, total, coupons), `core/src/trips.ts`
-  (done shopping at a store: becomes spending), `core/src/afterTrip.ts` (the after-trip card: use-by days, the trip
-  against the list), `core/src/receipt.ts` (reading a receipt)
+  (done shopping at a store: becomes spending, and the card after it with use-by days), `core/src/keepTimes.ts`
+  (suggested use-by days), `core/src/receipt.ts` (reading a receipt)
 - Tests: `core/tests/shopping.test.ts`, `groceryText.test.ts`, `aisles.test.ts`, `receipt.test.ts`,
-  `receipts.test.ts`, `budgetTrips.test.ts`, `afterTrip.test.ts`
-- Walk-throughs: `kitchen-week`, `grocery-line-scan`, `receipts`, `budget-trips`, `after-trip`
+  `receipts.test.ts`, `budgetTrips.test.ts`, `atHomeAndTripCard.test.ts`, `tripUseBy.test.ts`
+- Walk-throughs: `kitchen-week`, `grocery-line-scan`, `receipts`, `budget-trips`
 
 ### Pantry and prices
 
@@ -529,7 +529,7 @@ Other files for the phone app:
   (`KEY_DIR`). See `server/src/database.ts` and `server/src/keys.ts`.
 - On the phone: the file made by `frontend/src/device/nativeDatabase.js`.
 - The shape of the database is `core/src/migrations.ts`. It is a numbered list of changes, called migrations
-  (the last is number 98 as of this map). Each runs once, in order, and the database remembers the last one it ran.
+  (the last is number 115 as of Dec 8, 2026). Each runs once, in order, and the database remembers the last one it ran.
 - The rules:
   - A new change is always a new migration at the end of the list. Never edit an old one.
   - One new migration at a time.

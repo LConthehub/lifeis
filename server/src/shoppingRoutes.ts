@@ -2,7 +2,7 @@
  * The addresses for prices, the running total and coupons (/api/shopping). What they do is core/'s
  * shopping.ts; this reads what was sent and passes it on. Money is always whole cents.
  */
-import { afterTrip, remembered, shopping, trips, type Db } from '../../core/src/index.ts';
+import { remembered, shopping, trips, type Db } from '../../core/src/index.ts';
 import { notUnderstood, read, Refusal, type Body, type Context, type Route } from './http.ts';
 import { MAX_THING_PHOTO } from '../../core/src/index.ts';
 
@@ -30,8 +30,16 @@ export function shoppingRoutes(db: Db): Route[] {
     ['PUT', at('/settings'), async (c) => {
       if (sent(c.body, 'currency')) await mine(c).setCurrency(read.text(c.body, 'currency'));
       if (sent(c.body, 'store')) await mine(c).setStore(read.maybeText(c.body, 'store'));
+      if (sent(c.body, 'tax_bp')) await mine(c).setTax(read.maybeWhole(c.body, 'tax_bp'));
       return { json: await mine(c).summary() };
     }],
+    // This trip's budget and treat money, and what makes a line taxable or a treat.
+    ['PUT', at('/budget'), async (c) => ({ json: await mine(c).setTripBudget({
+      ...(sent(c.body, 'budget_cents') ? { budget_cents: read.maybeWhole(c.body, 'budget_cents') } : {}), ...(sent(c.body, 'treat_cents') ? { treat_cents: read.maybeWhole(c.body, 'treat_cents') } : {}),
+    }) })],
+    ['PUT', at('/marks/:id'), async (c) => ({ json: await mine(c).setMarks(c.id, {
+      ...(sent(c.body, 'taxable') ? { taxable: read.yesNo(c.body, 'taxable') } : {}), ...(sent(c.body, 'treat') ? { treat: read.yesNo(c.body, 'treat') } : {}),
+    }) })],
     ['PUT', at('/prices/:id'), async (c) => {
       if (!sent(c.body, 'cents')) throw notUnderstood('cents');
       return { json: await mine(c).setPrice(c.id, read.maybeWhole(c.body, 'cents'), read.yesNo(c.body, 'assumed', false), read.maybeText(c.body, 'barcode'), read.maybeText(c.body, 'size'), read.maybeWhole(c.body, 'saved_cents') ?? 0) };
@@ -51,13 +59,17 @@ export function shoppingRoutes(db: Db): Route[] {
       store: read.maybeText(c.body, 'store'), ...(sent(c.body, 'from') ? { from: read.maybeText(c.body, 'from') } : {}), total_cents: read.maybeNumber(c.body, 'total_cents'), saved_cents: sent(c.body, 'saved_cents') ? read.maybeNumber(c.body, 'saved_cents') : undefined, photo: receiptPhoto(read.maybeText(c.body, 'photo')), day: read.maybeText(c.body, 'day'),
       parts: sent(c.body, 'parts') ? read.records(c.body, 'parts').map((p) => ({ label: read.maybeText(p, 'label'), cents: read.maybeNumber(p, 'cents'), category_id: read.maybeWhole(p, 'category_id'), project_id: read.maybeWhole(p, 'project_id') })) : undefined,
     }) })],
-    // The after-trip card on Home: what the trip got, with a use-by day each, until the person puts the card away.
-    ['GET', at('/after-trip'), async (c) => ({ json: await afterTrip(db, c.user.id, c.clock).cards() })],
-    ['PUT', at('/after-trip/:id'), async (c) => ({ json: await afterTrip(db, c.user.id, c.clock).saveDates(c.id,
-      read.records(c.body, 'items').map((d) => ({ id: read.maybeWhole(d, 'id') ?? -1, use_by: read.maybeText(d, 'use_by') }))) })],
-    ['POST', at('/after-trip/:id/close'), async (c) => ({ json: await afterTrip(db, c.user.id, c.clock).close(c.id) })],
     // A photo of the receipt, already read into words on the device: its lines, tied to what is in the buggy for the store. Nothing is saved.
     ['POST', at('/receipt'), async (c) => ({ json: await trips(db, c.user.id, c.clock).readReceipt(read.text(c.body, 'text'), read.maybeText(c.body, 'from')) })],
+    // The card after Done at the store: today's, or one trip's; dismissing it; keeping what was not found; adding the receipt photo afterwards.
+    ['GET', at('/trips/card'), async (c) => ({ json: { card: await trips(db, c.user.id, c.clock).cardNow() } })],
+    ['GET', at('/trips/:id/card'), async (c) => ({ json: { card: await trips(db, c.user.id, c.clock).card(c.id) } })],
+    ['POST', at('/trips/:id/dismiss'), async (c) => (await trips(db, c.user.id, c.clock).dismissCard(c.id), { status: 204 })],
+    ['POST', at('/trips/:id/keep'), async (c) => ({ json: { card: await trips(db, c.user.id, c.clock).keepNotFound(c.id) } })],
+    // Use-by days for what the trip put in the pantry; each goes on the pantry too.
+    ['PUT', at('/trips/:id/use-by'), async (c) => ({ json: { card: await trips(db, c.user.id, c.clock).saveUseBy(c.id,
+      read.records(c.body, 'items').map((d) => ({ id: read.maybeWhole(d, 'id') ?? -1, use_by: read.maybeText(d, 'use_by') }))) } })],
+    ['POST', at('/trips/:id/photo'), async (c) => ({ json: { card: await trips(db, c.user.id, c.clock).addReceipt(c.id, receiptPhoto(read.maybeText(c.body, 'photo'))) } })],
     ['GET', at('/trips/:id/receipt'), async (c) => {
       const photo = await trips(db, c.user.id, c.clock).receipt(c.id);
       if (!photo) return { status: 404, json: { detail: 'Not found' } };

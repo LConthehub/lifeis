@@ -69,7 +69,9 @@ export type HomeSummary = {
   usual: CardKey[];
   days: { day: string; entries: Entry[] }[];
   /** `use_up` is null when nothing in the pantry is going off; else what is, and the best recipe for it. */
-  kitchen: { meals: PlannedMeal[]; to_buy: number; short: EquipmentShortage[]; use_up: { soon: string[]; suggestion: { recipe_id: number; title: string; uses: string[] } | null } | null };
+  kitchen: { meals: PlannedMeal[]; to_buy: number; short: EquipmentShortage[]; use_up: { soon: string[]; suggestion: { recipe_id: number; title: string; uses: string[] } | null } | null;
+    /** Leftovers on their last safe day or the day before (or past it), the soonest first. */
+    eat_soon: { id: number; label: string; days_left: number }[] };
   pantry: { low: string[]; expiring: { name: string; days_left: number }[] };
   projects: ProjectSummary[];
   /** The home service links the person pinned, and may still see. */
@@ -212,7 +214,7 @@ export function home(db: Db, owner: number, clock: Clock = () => new Date(), fet
         day, cards, first: saved ? null : cards.find((key) => key === asked) ?? null,
         choices: inOrder.map((card) => ({ key: card.key, label: card.label, about: card.about, shown: !out.includes(card.key) })),
         custom_order: saved !== null, usual: leading(offeredKeys, lead),
-        days: [], kitchen: { meals: [], to_buy: 0, short: [], use_up: null }, pantry: { low: [], expiring: [] }, projects: [],
+        days: [], kitchen: { meals: [], to_buy: 0, short: [], use_up: null, eat_soon: [] }, pantry: { low: [], expiring: [] }, projects: [],
         services: [], things: { low: [], total: 0 }, ammo: [], upkeep: [], collection: { total: 0, wanted: 0, lent: [], lately: [], added: [], added_count: 0 },
         coming: { lines: [], holidays: [], upkeep: [] }, coupons: { currency: '$', soon: [] }, weather: null,
         week: { start: day, end: day, events: null, meals_planned: null, meals_cooked: null, sessions: null, minutes: null, enjoyed: null },
@@ -227,9 +229,10 @@ export function home(db: Db, owner: number, clock: Clock = () => new Date(), fet
         if (shows('kitchen')) {
           summary.kitchen = {
             meals: await k.listPlan(day, 1),
-            to_buy: (await k.listGrocery()).filter((item) => !item.done).length,
+            to_buy: await k.toBuyCount(),
             short: await k.equipmentCheck(day, 7),
             use_up: null,
+            eat_soon: await k.eatSoon(1),
           };
           // The same question the pantry page asks, with one answer: the best recipe for what is going off.
           const useUp = await k.useItUp(5, 1);

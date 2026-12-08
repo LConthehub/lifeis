@@ -2674,22 +2674,164 @@ export const MIGRATIONS: Migration[] = [
     ],
   },
   {
-    // After a shopping trip, a card at the top of Home lists what was got, to put away with a use-by day each, and how the trip
-    // went against the list. `card_open` is 1 until the person puts the card away; trips from before this are 0, so no old card
-    // shows. `left_on_list` is the list lines for that store that were not got, as a JSON list of their words. Each line got is
-    // kept in trip_items, because the trip takes it off the list. No REFERENCES on the added columns, as in 44.
     number: 108,
-    name: 'the after-trip card: what a trip got, with a use-by day each',
+    name: 'the trash: what is deleted waits 30 days and can be brought back',
     statements: [
-      `ALTER TABLE shopping_trips ADD COLUMN card_open INTEGER NOT NULL DEFAULT 0`,
-      `ALTER TABLE shopping_trips ADD COLUMN left_on_list TEXT`,
+      // Each entry is a copy of the rows a delete removed (rows, JSON), and of the links it set to NULL (unset, JSON).
+      // Only the person who deleted it sees it. trash.ts removes entries older than 30 days.
+      `CREATE TABLE trash (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+        area TEXT NOT NULL,
+        label TEXT NOT NULL,
+        root TEXT NOT NULL,
+        rows TEXT NOT NULL,
+        parts INTEGER NOT NULL DEFAULT 0,
+        unset TEXT NOT NULL,
+        deleted_at TEXT NOT NULL
+      )`,
+      `CREATE INDEX idx_trash_user ON trash(user_id, deleted_at)`,
+    ],
+  },
+  {
+    number: 109,
+    name: 'webhooks: a web address told when something changes, signed with its secret, with the last few deliveries',
+    statements: [
+      `CREATE TABLE webhooks (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        owner_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+        name TEXT NOT NULL,
+        url TEXT NOT NULL,
+        secret TEXT NOT NULL,
+        areas TEXT NOT NULL,
+        whole_house INTEGER NOT NULL DEFAULT 0 CHECK(whole_house IN (0, 1)),
+        is_on INTEGER NOT NULL DEFAULT 1 CHECK(is_on IN (0, 1)),
+        fails INTEGER NOT NULL DEFAULT 0,
+        last_at TEXT,
+        last_status TEXT,
+        created_at TEXT NOT NULL
+      )`,
+      `CREATE INDEX idx_webhooks_owner ON webhooks(owner_id)`,
+      `CREATE TABLE webhook_deliveries (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        hook_id INTEGER NOT NULL REFERENCES webhooks(id) ON DELETE CASCADE,
+        at TEXT NOT NULL,
+        event TEXT NOT NULL,
+        status INTEGER,
+        ok INTEGER NOT NULL CHECK(ok IN (0, 1)),
+        note TEXT
+      )`,
+      `CREATE INDEX idx_webhook_deliveries ON webhook_deliveries(hook_id, id)`,
+    ],
+  },
+  {
+    number: 110,
+    name: 'API keys: a key a person makes for their own scripts and tools, reaching only the parts they check, to read or to change',
+    // Like a personal key (53): the key is shown once and never kept, only its SHA-256 hash (key_hash) and last four letters (hint).
+    // grants is a JSON object of part -> 'read' | 'change'. A part not in it is refused.
+    statements: [
+      `CREATE TABLE api_keys (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        owner_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+        name TEXT NOT NULL,
+        key_hash TEXT NOT NULL UNIQUE,
+        hint TEXT NOT NULL,
+        grants TEXT NOT NULL,
+        is_on INTEGER NOT NULL DEFAULT 1,
+        created_at TEXT NOT NULL,
+        last_used_on TEXT
+      )`,
+      `CREATE INDEX idx_api_keys_owner ON api_keys(owner_id)`,
+    ],
+  },
+  {
+    number: 111,
+    name: 'webhook reminders: which chore-due and pantry-low messages a webhook was already sent, so each goes once',
+    statements: [
+      `CREATE TABLE webhook_reminders (
+        hook_id INTEGER NOT NULL REFERENCES webhooks(id) ON DELETE CASCADE,
+        what TEXT NOT NULL,
+        record_id INTEGER NOT NULL,
+        mark TEXT NOT NULL,
+        PRIMARY KEY (hook_id, what, record_id)
+      )`,
+    ],
+  },
+  {
+    number: 112,
+    name: 'leftovers: cooked food kept for a few days, that can go on the meal plan and count as a pantry food',
+    statements: [
+      `CREATE TABLE leftovers (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        owner_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+        label TEXT NOT NULL,
+        recipe_id INTEGER REFERENCES recipes(id) ON DELETE SET NULL,
+        portions REAL,
+        made_on TEXT NOT NULL,
+        eat_by TEXT NOT NULL,
+        place_id INTEGER REFERENCES places(id) ON DELETE SET NULL,
+        pantry_id INTEGER REFERENCES pantry(id) ON DELETE SET NULL,
+        as_food INTEGER NOT NULL DEFAULT 0,
+        food_quantity REAL,
+        food_unit TEXT,
+        closed_on TEXT,
+        outcome TEXT,
+        created_at TEXT NOT NULL
+      )`,
+      `CREATE INDEX idx_leftovers_owner ON leftovers(owner_id, closed_on, eat_by)`,
+      `ALTER TABLE meal_plan ADD COLUMN leftover_id INTEGER REFERENCES leftovers(id) ON DELETE SET NULL`,
+    ],
+  },
+  {
+    number: 113,
+    name: 'shopping in the store: which foods are taxable and which are a treat (kept on the food; on the line when it has no food)',
+    statements: [
+      `ALTER TABLE ingredients ADD COLUMN taxable INTEGER NOT NULL DEFAULT 0`,
+      `ALTER TABLE ingredients ADD COLUMN treat INTEGER NOT NULL DEFAULT 0`,
+      `ALTER TABLE grocery ADD COLUMN taxable INTEGER NOT NULL DEFAULT 0`,
+      `ALTER TABLE grocery ADD COLUMN treat INTEGER NOT NULL DEFAULT 0`,
+    ],
+  },
+  {
+    number: 114,
+    name: 'the card after a shopping trip: what went into the pantry (marked on the line) and the card kept with the trip until dismissed or the next day',
+    statements: [
+      `ALTER TABLE grocery ADD COLUMN put_away INTEGER NOT NULL DEFAULT 0`,
+      `ALTER TABLE shopping_trips ADD COLUMN card TEXT`,
+      `ALTER TABLE shopping_trips ADD COLUMN card_day TEXT`,
+      `ALTER TABLE shopping_trips ADD COLUMN card_off INTEGER NOT NULL DEFAULT 0`,
+    ],
+  },
+  {
+    number: 115,
+    name: 'the next-trip list: things kept off the grocery list until this trip is done, each with the day its sale ends when that is known',
+    statements: [
+      `CREATE TABLE next_trip_items (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        owner_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+        ingredient_id INTEGER REFERENCES ingredients(id) ON DELETE SET NULL,
+        label TEXT NOT NULL,
+        quantity REAL,
+        unit TEXT,
+        note TEXT,
+        sale_until TEXT,
+        created_at TEXT NOT NULL
+      )`,
+      `CREATE INDEX idx_next_trip_owner ON next_trip_items(owner_id)`,
+    ],
+  },
+  {
+    number: 116,
+    name: 'the card after a shopping trip keeps each thing that went into the pantry, with a use-by day for it',
+    statements: [
+      // One row for each grocery line that went into the pantry on a trip, kept because the trip takes the line off the list.
+      // `use_by` is the day typed on the trip card; it also goes on the pantry (kitchen.ts datePutAway).
       `CREATE TABLE trip_items (
         id INTEGER PRIMARY KEY AUTOINCREMENT,
         trip_id INTEGER NOT NULL REFERENCES shopping_trips(id) ON DELETE CASCADE,
         owner_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
         ingredient_id INTEGER REFERENCES ingredients(id) ON DELETE SET NULL,
         label TEXT NOT NULL,
-        cents INTEGER CHECK(cents IS NULL OR cents >= 0),
         use_by TEXT,
         created_at TEXT NOT NULL
       )`,

@@ -7,7 +7,7 @@ import React from 'react';
 import ReactDOM from 'react-dom/client';
 import axios from 'axios';
 import { Capacitor } from '@capacitor/core';
-import { makeBackup, migrate } from '../../../core/src/index.ts';
+import { makeBackup, migrate, remindHooks, tidyTrash } from '../../../core/src/index.ts';
 import App from '../App';
 import '../index.css';
 import '../timeZone.js';
@@ -36,8 +36,12 @@ async function onThisPhone() {
   // The trial day goes into that copy too, so it can bring the trial back with it.
   const withTrial = async (d, pass, clock) => { const day = await kept.get('trial_started'); return makeBackup(d, pass, clock, day instanceof Date ? day.toISOString() : day ?? null); };
   await migrate(db, () => import('./autoBackup.js').then((m) => m.backupBeforeUpdate(db, withTrial)).then(() => {}));
+  // What has been in the trash 30 days is deleted for good each time the app opens (and when the Trash page opens).
+  await tidyTrash(db, new Date()).catch(() => {});
   const { deviceAnswers } = await import('./answer.js');
   const fetcher = onPhone ? (await import('./outside.js')).phoneFetcher : undefined;
+  // Webhook reminders (a chore come due, pantry food run low) go only while the app is open: looked at now and every 5 minutes.
+  if (fetcher) { const remind = () => remindHooks(db, fetcher, new Date()).catch(() => {}); remind(); setInterval(remind, 5 * 60_000); }
   // The phone's own built-in AI, where it has one. In a browser, where the app is only tried out, a test can
   // hand in a stand-in as window.lifeisTryPhoneModel.
   const phone = onPhone ? (await import('./phoneModel.js')).phoneModel() : window.lifeisTryPhoneModel ?? null;
