@@ -6,6 +6,10 @@ All notable changes to Life Is are listed here. The format follows [Keep a Chang
 
 ### Added
 
+- Single sign-on (OpenID Connect), on a Life Is you run: sign in with your household's provider, such as Authentik,
+  Authelia or Pocket ID. Off until the admin turns it on in Settings › Account & sign-in, where they choose who gets in
+  the first time: only people they added, or anyone the provider lets in (never as an admin). People link or unlink
+  their own account there. Passwords keep working.
 - Pantry batches: tap a food in the Pantry to see each batch and where it is. **Split** makes a second batch, **Move** sends
   some of a batch to another place (frozen food moved to a fridge place starts thawing, with a use-by day), **Opened**
   suggests a use-by day for common foods, and **Change** sets one batch's amount and day. Using food up takes opened
