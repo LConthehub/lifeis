@@ -171,7 +171,7 @@ export default function MediaPage({ library = null }) {
           </div>
           {chips.length > 0 && (
             <div className="flex flex-wrap gap-1.5" role="group" aria-label={`${typeOf(type)[1]}, by format`} data-formats>
-              {chips.map((c) => <button key={c.id} type="button" onClick={() => setFormat(c.id)} aria-pressed={format === c.id} className={`${chip(format === c.id)} inline-flex min-h-[44px] items-center gap-1`}>{c.label} <span className="opacity-80">{c.count}</span></button>)}
+              {chips.map((c) => <button key={c.id} type="button" onClick={() => setFormat(c.id)} aria-pressed={format === c.id} className={`${chip(format === c.id)} inline-flex min-h-[44px] items-center gap-1 whitespace-nowrap`}>{c.label} <span className="opacity-80">{c.count}</span></button>)}
             </div>
           )}
           {type && format && !chips.some((c) => c.id === format && c.count > 0) && (
@@ -238,7 +238,7 @@ export default function MediaPage({ library = null }) {
                       <span className="block break-words font-medium text-life-800 dark:text-life-50">{m.title}{m.year && m.year <= new Date().getFullYear() + 5 ? <span className="font-normal text-gray-500 dark:text-life-300"> ({m.year})</span> : null}</span>
                       {m.creator && <span className="block min-w-0 text-xs text-gray-500 [overflow-wrap:anywhere] dark:text-life-300">{m.creator}</span>}
                       <span className="mt-1 flex flex-wrap gap-1">
-                        {m.formats.map((f) => <span key={f} className="rounded bg-life-50 px-1.5 text-[11px] text-life-700 dark:bg-life-700 dark:text-life-100">{[f, piecesText(f, m.pieces?.[f])].filter(Boolean).join(' · ')}</span>)}
+                        {m.formats.map((f) => <span key={f} className="rounded bg-life-50 px-1.5 text-[11px] text-life-700 dark:bg-life-700 dark:text-life-100">{[f.replace(/-/g, '‑'), piecesText(f, m.pieces?.[f])].filter(Boolean).join(' · ')}</span>)}
                         {m.wanted && <span className="rounded bg-honey-100 px-1.5 text-[11px] text-honey-700">wanted</span>}
                         {m.lent_to.map((who) => <span key={who} className="rounded bg-honey-100 px-1.5 text-[11px] text-honey-700">with {who}</span>)}
                       </span>
