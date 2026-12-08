@@ -14,7 +14,7 @@ The **entertaining** section is what you own and what you have watched, read or 
 
 ## Finding things by format
 
-The entertaining section has two tabs: **Collection** and **Connections**. In the Collection, choose Books, Films, Shows or Music, and a second row of chips shows what you own it on, each with a count:
+The entertaining section has two tabs: **Collection** and **Connections**. In the Collection, pick Books, Films, Shows or Music from **Show**, and a row of chips shows what you own it on, each with a count:
 
 - **Books:** Print, eBooks, Audiobooks. A book on CD or tape counts as an audiobook.
 - **Films and shows:** DVD, Blu-ray, 4K, Digital.

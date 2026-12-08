@@ -77,9 +77,9 @@ await page.getByRole('button', { name: 'Save' }).click(); await wait(900);
 say('with a copy it is owned, and wanted no more', /Paperback/.test(await text()) && !/You don.t have this one yet/.test(await text()));
 await page.goto(base + '/media'); await wait(700);
 say('and it is in the collection now', /Dune/.test(await text()));
-await page.getByRole('button', { name: /Music/ }).click(); await wait(300);
+await page.getByLabel('Show', { exact: true }).selectOption('music'); await wait(300);
 say('the music chip shows only music', /Rumours/.test(await text()) && !/Alien/.test(await text()));
-await page.getByRole('button', { name: /Everything/ }).click(); await wait(300);
+await page.getByLabel('Show', { exact: true }).selectOption(''); await wait(300);
 await page.screenshot({ path: shots + '/media.png' });
 
 // A book on CD that is twelve discs: the copy form asks for discs, and "12 discs" shows on the page and in Audiobooks.

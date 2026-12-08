@@ -217,11 +217,12 @@ export default function MediaPage({ library = null }) {
         </>
       ) : (
         <>
-          <div className="flex flex-wrap gap-1.5" role="group" aria-label="What to show">
-            <button type="button" onClick={() => pickType('')} aria-pressed={!type} className={chip(!type)}>Everything <span className="opacity-80">{titles.length}</span></button>
-            {TYPES.filter(([id]) => count(id) > 0).map(([id, label, icon]) => (
-              <button key={id} type="button" onClick={() => pickType(id)} aria-pressed={type === id} className={chip(type === id)}><Icon of={icon} /> {label} <span className="opacity-80">{count(id)}</span></button>
-            ))}
+          {/* What to show is one drop-down, not a row of chips, so it takes one line on a phone. */}
+          <div className="flex flex-wrap items-center gap-2" role="group" aria-label="What to show">
+            <select value={type} onChange={(e) => pickType(e.target.value)} aria-label="Show" className={`${inputClass} ${control} !w-auto max-w-full`} data-show-type>
+              <option value="">Everything ({titles.length})</option>
+              {TYPES.filter(([id]) => count(id) > 0 || id === type).map(([id, label]) => <option key={id} value={id}>{label} ({count(id)})</option>)}
+            </select>
             {mine.some((m) => m.lent_to.length) && <button type="button" onClick={() => setShow(show === 'lent' ? '' : 'lent')} aria-pressed={show === 'lent'} className={chip(show === 'lent')}>Lent out</button>}
           </div>
           {chips.length > 0 && (
