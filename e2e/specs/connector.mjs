@@ -148,12 +148,14 @@ const pantryBox = box.getByRole('checkbox', { name: /^It may change pantry amoun
 check('the form has both boxes, adding checked and pantry amounts off', await addBox.isChecked() && !(await pantryBox.isChecked()));
 check('the pantry box says what it allows, and that it never removes an item', /It can set how much of something is in your pantry, or mark it used up\. It never removes an item\./.test(flat(await box.innerText())));
 const formText = flat(await box.innerText());
-check('the line under "It may add things" is short, and ends with "This box never deletes anything."', formText.includes('It can add a grocery line, an event, a reminder, a list title, or more of something in your pantry. This box never deletes anything.') && !/title on one of your own lists/.test(formText), formText.slice(0, 400));
+check('the line under "It may add things" is short, and says it can move pantry items to the trash', formText.includes('It can add a grocery line, an event, a reminder, a list title or pantry items, and move pantry items to your trash.') && !/title on one of your own lists/.test(formText), formText.slice(0, 400));
+const trashBox = box.getByRole('checkbox', { name: /^It may move pantry items to the trash/ });
+check('the trash box sits under "It may add things", checked, and says they wait 30 days', await trashBox.isChecked() && /They stay in your trash for 30 days, where you can bring them back\. Your AI app asks you first\./.test(formText));
 const how = box.locator('form [data-how]');
 check('the rest is behind How this works', (await how.count()) === 1);
 await how.locator('summary').click(); await wait(300);
 const opened2 = flat(await how.innerText());
-check('opened, it says a pantry amount changes only with the second box, and which adds can be undone', /It changes nothing unless you also check "It may change pantry amounts", and then only a pantry amount\./.test(opened2) && /You can undo the grocery lines, events, reminders and titles it added\./.test(opened2), opened2);
+check('opened, it says a pantry amount changes only with the second box, and which adds can be undone', /It changes nothing else unless you also check "It may change pantry amounts", and then only a pantry amount\./.test(opened2) && /A pantry item it removes waits in your trash for 30 days, where you can bring it back\./.test(opened2) && /You can undo the grocery lines, events, reminders and titles it added\./.test(opened2), opened2);
 await how.locator('summary').click(); await wait(300);
 check('every control in the form is at least 44px tall', (await short('[data-connector]')).length === 0, (await short('[data-connector]')).join(', '));
 await pantryBox.check();
@@ -161,11 +163,11 @@ await box.locator('form').scrollIntoViewIfNeeded();
 await aside('[data-connector]');
 await box.locator('form').screenshot({ path: `${shots}/connector-pantry-375.png` });
 await box.getByRole('button', { name: 'Save', exact: true }).click(); await wait(1200);
-check('the card now says it may change pantry amounts', /It may add things\. It may change pantry amounts\./.test(flat(await box.innerText())));
+check('the card now says it may change pantry amounts', /It may add things and move pantry items to the trash\. It may change pantry amounts\./.test(flat(await box.innerText())));
 check('no sideways scroll after saving', (await sideways()) <= 0, String(await sideways()));
-check('the change tool is now offered, and there is no tool that deletes', await (async () => {
+check('the change tool is now offered, and the only tool that removes is the one that moves pantry items to the trash', await (async () => {
   const all = (await mcp('tools/list', {})).json?.result?.tools.map((t) => t.name) ?? [];
-  return all.includes('change_pantry') && !all.some((n) => /delet|remov|clear|erase/i.test(n));
+  return all.includes('change_pantry') && all.filter((n) => /delet|remov|clear|erase/i.test(n)).join() === 'remove_from_pantry';
 })());
 const pantrySet = await mcp('tools/call', { name: 'change_pantry', arguments: { name: 'walk-through flour', amount: 5 } });
 check('it sets an amount', !pantrySet.json?.result?.isError && /now 5/.test(pantrySet.text), pantrySet.text.slice(0, 160));
@@ -173,6 +175,26 @@ const pantryUsed = await mcp('tools/call', { name: 'change_pantry', arguments: {
 const pantryRead = await mcp('tools/call', { name: 'get_pantry', arguments: {} });
 check('used up keeps the item, now with none', !pantryUsed.json?.result?.isError && /walk-through flour/i.test(pantryRead.text) && /\\"amount\\":\\"0 cup/.test(pantryRead.text) || /"amount":"0 cup/.test(pantryRead.text), pantryRead.text.slice(0, 200));
 check('the log shows the pantry add and change', /Added to the pantry/.test(await box.innerText()) || (await page.reload(), await wait(1500), /Changed a pantry amount/.test(await page.locator('[data-connector]').innerText())));
+
+// ---- the pantry: an item removed through the connector waits in the trash, and comes back ----
+const pantryGone = await mcp('tools/call', { name: 'remove_from_pantry', arguments: { items: ['walk-through flour'] } });
+check('it moves a pantry item to the trash, and says it can come back for 30 days', !pantryGone.json?.result?.isError && /^Removed from the pantry: walk-through flour\. It is in the trash for 30 days/i.test(pantryGone.text), pantryGone.text.slice(0, 200));
+check('the pantry no longer has it', !/walk-through flour/i.test((await mcp('tools/call', { name: 'get_pantry', arguments: {} })).text));
+await page.reload(); await wait(1500);
+check('the log says it went to the trash', /Removed from the pantry \(to the trash\)/.test(await page.locator('[data-connector]').innerText()));
+await page.goto(base + '/settings/data#trash'); await wait(1500);
+const trashCard = page.locator('[data-trash]');
+const inTrash = flat(await trashCard.innerText());
+check('the trash lists it under Pantry', /walk-through flour/i.test(inTrash) && /Pantry · Deleted/.test(inTrash), inTrash.slice(0, 300));
+await trashCard.scrollIntoViewIfNeeded();
+await aside('[data-trash]');
+await trashCard.screenshot({ path: `${shots}/connector-trash-375.png` });
+await trashCard.getByRole('button', { name: /^Bring back walk-through flour/i }).click(); await wait(1200);
+check('bring back says so, and the trash is empty again', /Nothing in the trash\./.test(await trashCard.innerText()), flat(await trashCard.innerText()).slice(0, 200));
+await trashCard.screenshot({ path: `${shots}/connector-trash-back-375.png` });
+check('the pantry has it again', /walk-through flour/i.test((await mcp('tools/call', { name: 'get_pantry', arguments: {} })).text));
+await page.goto(base + '/settings/connections'); await wait(1500);
+await page.locator('[data-settings-more]').click(); await wait(800);
 
 // ---- grocery lines: check off and remove need their own box ----
 const groceryTools = async () => ((await mcp('tools/list', {})).json?.result?.tools ?? []);
@@ -185,7 +207,7 @@ const tidyRefused = await mcp('tools/call', { name: 'check_off_groceries', argum
 check('checking off is refused in plain words that say where to turn it on', tidyRefused.json?.result?.isError === true && /It may check off and remove grocery lines/.test(tidyRefused.text) && /Settings/.test(tidyRefused.text), tidyRefused.text.slice(0, 200));
 await box.getByRole('button', { name: 'Change Claude on my phone' }).click(); await wait(500);
 const tidyBox = box.getByRole('checkbox', { name: /^It may check off and remove grocery lines/ });
-check('the form has the grocery box, off, and says the AI app asks first before removing', !(await tidyBox.isChecked()) && /It can also remove a line for good, and your AI app asks you first\./.test(flat(await box.innerText())));
+check('the form has the grocery box, off, and says the AI app asks first before removing', !(await tidyBox.isChecked()) && /It can also move a line to your trash, and your AI app asks you first\./.test(flat(await box.innerText())));
 check('every control in the form is at least 44px tall', (await short('[data-connector]')).length === 0, (await short('[data-connector]')).join(', '));
 await tidyBox.check();
 await box.locator('form').scrollIntoViewIfNeeded();
@@ -194,15 +216,15 @@ await box.locator('form').screenshot({ path: `${shots}/connector-grocery-box-375
 await box.getByRole('button', { name: 'Save', exact: true }).click(); await wait(1200);
 check('the card now says it may check off and remove grocery lines', /It may check off and remove grocery lines\./.test(flat(await box.innerText())));
 const tidyTools = await groceryTools();
-check('the three grocery tools are offered, and only remove is marked as destructive', ['check_off_groceries', 'uncheck_groceries', 'remove_groceries'].every((n) => tidyTools.some((t) => t.name === n))
-  && tidyTools.filter((t) => t.annotations?.destructiveHint).map((t) => t.name).join() === 'remove_groceries' && /for good/.test(tidyTools.find((t) => t.name === 'remove_groceries').description));
+check('the three grocery tools are offered, and only the two that remove are marked as destructive', ['check_off_groceries', 'uncheck_groceries', 'remove_groceries'].every((n) => tidyTools.some((t) => t.name === n))
+  && tidyTools.filter((t) => t.annotations?.destructiveHint).map((t) => t.name).sort().join() === 'remove_from_pantry,remove_groceries' && /trash/.test(tidyTools.find((t) => t.name === 'remove_groceries').description));
 const tickedOff = await mcp('tools/call', { name: 'check_off_groceries', arguments: { items: [eggs.id, 'walk-through oats'] } });
 check('it checks off by id and by name', !tickedOff.json?.result?.isError && /walk-through eggs/.test(tickedOff.text) && /walk-through oats/.test(tickedOff.text), tickedOff.text.slice(0, 200));
 check('the list now shows both checked', (await listIds()).filter((g) => /walk-through (eggs|oats)/.test(g.item)).every((g) => g.checked));
 await mcp('tools/call', { name: 'uncheck_groceries', arguments: { items: ['walk-through oats'] } });
 check('it unchecks one', (await listIds()).find((g) => /walk-through oats/.test(g.item)).checked === false);
 const gone = await mcp('tools/call', { name: 'remove_groceries', arguments: { ids: [eggs.id] } });
-check('it removes a line by id, for good', !gone.json?.result?.isError && !(await listIds()).some((g) => g.id === eggs.id), gone.text.slice(0, 160));
+check('it removes a line by id, to the trash', !gone.json?.result?.isError && !(await listIds()).some((g) => g.id === eggs.id), gone.text.slice(0, 160));
 const byName = await mcp('tools/call', { name: 'remove_groceries', arguments: { ids: ['walk-through oats'] } });
 check('remove does not take a name', byName.json?.result?.isError === true && (await listIds()).some((g) => /walk-through oats/.test(g.item)), byName.text.slice(0, 160));
 await page.reload(); await wait(1500);

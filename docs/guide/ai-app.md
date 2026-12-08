@@ -29,7 +29,7 @@ Each person connects their own.
 3. Claude sends you to Life Is. Sign in to Life Is if it asks.
 4. Give the connection a name, like `Claude on my iPad`.
 5. Check what it may see. Everything starts unchecked.
-6. Check **It may add things** only if you want that.
+6. Check **It may add things** only if you want that. The box under it, **It may move pantry items to the trash**, then shows checked. Uncheck it if you don't want that.
 7. Choose **Allow**. Choose **Don't allow** to say no.
 
 The page tells you what will be sent, and to whom, before you choose.
@@ -58,6 +58,14 @@ Only when you check **It may add things** and also check the section it belongs 
 
 Each grocery line, event, reminder and title it adds is marked "Added by" and the connection's name. The pantry has no place for that mark, so a pantry add shows only in the log.
 
+## Remove pantry items
+
+Under **It may add things** is one more box, **It may move pantry items to the trash**. It is checked when you connect, and you can uncheck it then or later. With it, and with Kitchen checked, your AI app can take an item out of your pantry, with all its batches.
+
+It finds an item by the id Life Is gives it, or by its name. If a name fits more than one item, nothing is removed and it asks you which one. Removing is marked so your AI app asks you before it runs.
+
+A removed item goes to your trash, in Settings under **Your data**. It waits there for 30 days, and **Bring back** puts it back as it was. After 30 days it is deleted for good. Your AI app never deletes anything for good.
+
 ## What it can change
 
 It changes nothing unless you check the separate box **It may change pantry amounts**, and also check Kitchen. Then it can set how much of one thing in the pantry there is, or mark it used up. Used up means the amount goes to 0 and the item stays in your pantry. It cannot make a new item this way, and it changes nothing else. Checking **It may add things** does not turn this on.
@@ -67,13 +75,13 @@ It changes nothing unless you check the separate box **It may change pantry amou
 This has its own box, **It may check off and remove grocery lines**. It needs Kitchen checked too, and neither of the other two boxes turns it on. Then your AI app can:
 
 - **Check off** a grocery line, as if you bought it. It changes nothing in your pantry. It can also **uncheck** a line, so it goes back to still to buy.
-- **Remove** a grocery line for good. A removed line does not come back. You would add it again.
+- **Remove** a grocery line. It goes to your trash for 30 days, where you can bring it back.
 
 It finds a line by the id Life Is gives it. For checking off, it may also use the name. If a name fits more than one line, nothing changes and it asks you which one. It removes a line only by id, never by a name.
 
-Checking off happens at once. Removing is marked so your AI app asks you before it runs. Many apps show a button to allow or refuse. Whatever happens, the log shows it. Removing has no Undo, so check the line first.
+Checking off happens at once. Removing is marked so your AI app asks you before it runs. Many apps show a button to allow or refuse. Whatever happens, the log shows it.
 
-Apart from removing grocery lines, it **never** deletes anything. It cannot remove a pantry item, an event, a reminder, or a title on a list.
+Apart from grocery lines and pantry items, it **never** removes anything. It cannot remove an event, a reminder, or a title on a list. What it removes always goes to your trash first.
 
 ## What it never reaches
 
@@ -81,11 +89,11 @@ Whatever you check, it never reaches guns and ammunition, measures, gifts, passw
 
 ## The log, and undo
 
-Under **Use Life Is from your AI app** in Settings, the log lists what each connection read, added and changed (including checked off and removed grocery lines), with the date. It shows the newest 100 lines and keeps them for 90 days. Next to a grocery line, event, reminder or title it added, **Undo** takes it out again, if it is still there. Pantry adds, pantry changes, and checking off or removing a grocery line have no Undo. Uncheck a line in the grocery list, or add a removed one again. Fix the amount in the pantry by hand.
+Under **Use Life Is from your AI app** in Settings, the log lists what each connection read, added and changed (including checked off and removed grocery lines, and removed pantry items), with the date. It shows the newest 100 lines and keeps them for 90 days. Next to a grocery line, event, reminder or title it added, **Undo** takes it out again, if it is still there. Pantry adds, pantry changes, and checking off or removing have no Undo in the log. Uncheck a line in the grocery list, bring a removed line or pantry item back from the trash, and fix an amount in the pantry by hand.
 
 ## Change it or cut it off
 
-- **Change a connection:** rename it, or check and uncheck sections and the boxes for adding things, changing pantry amounts, and checking off and removing grocery lines. It takes effect at once.
+- **Change a connection:** rename it, or check and uncheck sections and the boxes for adding things, moving pantry items to the trash, changing pantry amounts, and checking off and removing grocery lines. It takes effect at once.
 - **Cut it off:** it stops working at once. The log keeps its name, so you can still see what it did.
 - **The household switch:** when the person in charge turns it off, every connection ends at once. Nobody's AI app can reach Life Is until it is turned on and people connect again.
 - **Not used for 90 days:** a connection ends by itself. Each connection shows the day it will end if it is not used again.

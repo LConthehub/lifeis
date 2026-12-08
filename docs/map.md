@@ -419,7 +419,9 @@ Three private lists. Each belongs to one person and nobody else reads it.
   `frontend/src/device/phoneModel.js` (the phone's own AI); test `core/tests/assistant.test.ts`; walk-through
   `assistant`
 - Use Life Is from your AI app: `frontend/src/pages/Connect.jsx`, `components/Connector.jsx`,
-  `server/src/connectorRoutes.ts`, `connectorAuth.ts` (the sign-in an AI app does), `core/src/connector.ts`; tests
+  `server/src/connectorRoutes.ts`, `connectorAuth.ts` (the sign-in an AI app does), `core/src/connector.ts` (its tool
+  `remove_from_pantry` and `remove_groceries` file what they remove in the trash, `core/src/trash.ts`; the
+  "It may move pantry items to the trash" tick is `ai_connections.may_trash_pantry`, migration 116, on by default); tests
   `core/tests/connector.test.ts`, `server/tests/connector.test.ts`; walk-through `connector`
 - Short requests and voice shortcuts: `frontend/src/pages/DoAction.jsx`, `server/src/actionRoutes.ts`,
   `keyRoutes.ts`, `personalKeys.ts`, `core/src/actions.ts`, `voice.ts`; tests `core/tests/actions.test.ts`,
