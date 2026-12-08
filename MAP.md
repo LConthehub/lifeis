@@ -129,18 +129,42 @@ for Intel and ARM and publishes it as `ghcr.io/lconthehub/lifeis`. The newest ta
 
 ### The Android app
 
-1. `cd frontend && npm run android`. This builds the phone version of the pages (into `frontend/dist-device`) and
-   copies them into the Android project.
-2. Raise both `versionCode` and `versionName` in `frontend/android/app/build.gradle`. Google Play refuses an upload
-   whose `versionCode` it has seen before.
-3. Build a signed release bundle (`.aab`), either in Android Studio (Build, Generate Signed Bundle) or with
-   `./gradlew bundleRelease` inside `frontend/android`. *Not confirmed: the repo does not write down which one the
-   owner uses; both are the standard Capacitor way.*
-4. Upload the `.aab` in the Google Play Console by hand.
+The Play Store version is a signed app bundle (`.aab`), built on the owner's Windows PC, where the signing key is.
+Nothing on GitHub builds it.
 
-The signing key is not in the repo. The build looks for `keystore.properties` in `<home>/lifeis-signing/` (or next to
-the Android project, where git ignores it). Without it the bundle comes out unsigned and Play will not take it.
-**Back up that key folder somewhere safe.** Losing it makes updating the Play app very hard.
+**How it is done today (confirmed from the Dec 7, 2026 build of 1.0.5 (6)):** the owner's PC runs a private helper,
+`bash private/phone-tools/build-release.sh <commit>`, from the top of the project. The `private/` folder is ignored by
+git, so the script is not on GitHub and its insides are not described here. From its output, it builds the chosen
+commit in a clean work folder, then checks three things: the app ID in the bundle is only `living.lifeis.app`, the
+bundle is signed by the Life Is upload key, and the version numbers. The bundle is then copied to
+`private/releases/life-is-<version>-<build>-for-google-play.aab`.
+
+**Doing it by hand** (the standard steps for this Gradle setup; *untested: they have not been run outside the
+owner's PC, and the cloud has no Android tools to try them*):
+
+1. Have Java 21 and the Android SDK for Android 16 (API 36). Installing Android Studio gives you both.
+2. Raise both `versionCode` and `versionName` in `frontend/android/app/build.gradle`. The new `versionCode` must be
+   higher than the last one in Google Play Console. Play refuses a number it has seen before.
+3. `cd frontend && npm run android`. This builds the phone version of the pages (into `frontend/dist-device`) and
+   copies them into the Android project.
+4. `cd android` and run `./gradlew bundleRelease` (on Windows: `gradlew.bat bundleRelease`).
+5. The bundle is `frontend/android/app/build/outputs/bundle/release/app-release.aab`. Give it a clear name, such as
+   `life-is-1.0.6-7-for-google-play.aab`, and keep it out of git.
+6. In Google Play Console: Life Is, Test and release, Closed testing, the track (Alpha), Create new release. Upload
+   the file, add a release name and notes, then Next, then Save and publish. The warnings about a missing
+   "deobfuscation file" and "debug symbols" are only warnings.
+
+**GitHub is behind Play.** `main` still says 1.0.3 (build 4). Play already has 1.0.4 (5) and 1.0.5 (6), built from
+branches on the PC that were never pushed (1.0.5 came from `closed-test-dec7`, commit `39b728a`). So the next build
+must be build 7 or higher. Check Play Console for the last number before you build.
+
+**The signing key** never goes in the repo. The build looks for a file named `keystore.properties`, first next to the
+Android project (`frontend/android/keystore.properties`, which git ignores), then in `<home>/lifeis-signing/`. On the
+owner's PC that is the `lifeis-signing` folder in the Windows user folder. The file has four lines, named `storeFile`
+(the full path to the key file), `storePassword`, `keyAlias` and `keyPassword`. The values are secret and are not
+written down here. Keep the key file itself in the same folder, outside the project. If the file is missing, the build
+still finishes but the bundle is unsigned, and Play will not take it. **Back up the `lifeis-signing` folder somewhere
+safe and private.** Losing it makes updating the Play app very hard.
 
 Some parts are hidden on Android only, because a personal Play account can't publish medicine features:
 Medicines, Caring for, Checkups, Check-in and Measures. The list is `frontend/src/storeHold.js`. Empty it to bring
@@ -158,6 +182,7 @@ An Android build is heavy on the owner's PC. Run it on its own.
 | Groceries, pantry or recipes wrong | `core/src/kitchen.ts` (the big one), `shopping.ts`, `units.ts`, and the page in `frontend/src/pages/` |
 | The phone app won't open, or lost its data | `frontend/src/device/main.jsx`, `nativeDatabase.js`, `core/src/migrations.ts` |
 | A part is missing on Android | `frontend/src/storeHold.js` (hidden on purpose) |
+| Play refuses the bundle | Is it signed (`keystore.properties` found)? Is the `versionCode` higher than Play's last one? See "The Android app" above. |
 | Morning reminders stopped | `core/src/reminders.ts`, `server/src/push.ts`; on the phone, `frontend/src/device/phoneReminders.js` |
 | The website or demo didn't update | The "Website" job under the Actions tab on GitHub |
 | A page looks broken on a phone | The page in `frontend/src/pages/`, then `node e2e/run.mjs screen-sizes --slow` |
