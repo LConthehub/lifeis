@@ -196,7 +196,6 @@ export default function UpkeepPage() {
   };
   const offered = starters.filter((s) => !have.has(s.name.toLowerCase()) && (!kind || (s.kind ?? 'job') === kind));
   const perMonth = monthly(jobs);
-  const chip = (active) => `inline-flex min-h-11 items-center gap-1.5 rounded-full px-3 py-1 text-sm ${active ? 'bg-life-600 text-white' : 'bg-card text-life-700 ring-1 ring-life-100 hover:bg-life-50 dark:bg-life-800 dark:text-life-100 dark:ring-life-700'}`;
 
   return (
     <div className="space-y-4">
@@ -204,12 +203,12 @@ export default function UpkeepPage() {
         <h1 className="mr-auto text-xl font-semibold text-life-800 dark:text-life-50">Upkeep</h1>
         <button type="button" onClick={() => setModal({ job: { kind: kind || 'job' } })} className={buttonClass}>+ New</button>
       </div>
-      <div className="flex flex-wrap items-center gap-1.5">
+      <div className="flex flex-wrap items-center gap-2">
       <div className="contents" role="group" aria-label="What to show">
-        <button type="button" onClick={() => setKind('')} aria-pressed={!kind} className={chip(!kind)}>Everything <span className="opacity-80">{jobs.length || ''}</span></button>
-        {Object.entries(KINDS).map(([k, [label, icon]]) => (
-          <button key={k} type="button" onClick={() => setKind(k)} aria-pressed={kind === k} className={chip(kind === k)}><Icon of={icon} /> {label} <span className="opacity-80">{jobs.filter((j) => j.kind === k).length || ''}</span></button>
-        ))}
+        <select value={kind} onChange={(e) => setKind(e.target.value)} aria-label="Show" className={`${inputClass} min-h-11 !w-auto max-w-full`}>
+          <option value="">Everything ({jobs.length})</option>
+          {Object.entries(KINDS).map(([k, [label]]) => <option key={k} value={k}>{label} ({jobs.filter((j) => j.kind === k).length})</option>)}
+        </select>
       </div>
         <MoreTools startOpen={Boolean(tag) || sel.on}>
           <TagFilter value={tag} onChange={setTag} />

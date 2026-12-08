@@ -279,12 +279,11 @@ export default function PlansPage() {
         <h1 className="mr-auto text-xl font-semibold text-life-800 dark:text-life-50">Plans</h1>
         <button type="button" onClick={() => setAdding(true)} className={buttonClass}>+ New</button>
       </div>
-      <div className="flex flex-wrap items-center gap-1.5">
-      <div className="contents" role="group" aria-label="Show">
-        {KINDS.map(([key, text]) => (
-          <button key={key} type="button" aria-pressed={kind === key} onClick={() => setKind(key)}
-            className={`flex min-h-[44px] items-center rounded-full px-3 py-1 text-sm ${kind === key ? 'bg-life-600 text-white' : 'bg-card text-life-700 ring-1 ring-life-100 hover:bg-life-50 dark:bg-life-800 dark:text-life-100 dark:ring-life-700'}`}>{text}</button>
-        ))}
+      <div className="flex flex-wrap items-center gap-2">
+      <div className="contents" role="group" aria-label="What to show">
+        <select value={kind} onChange={(e) => setKind(e.target.value)} aria-label="Show" className={`${inputClass} min-h-11 !w-auto max-w-full`}>
+          {KINDS.map(([key, text]) => <option key={key} value={key}>{text} ({lines.filter((l) => (key === 'all' || (key === 'yearly' ? l.yearly : l.kind === key))).length})</option>)}
+        </select>
       </div>
         <MoreTools startOpen={Boolean(tag) || sel.on}>
           <TagFilter value={tag} onChange={setTag} />

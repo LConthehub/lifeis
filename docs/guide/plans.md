@@ -10,7 +10,7 @@ Both are in the **on track** section. Its tabs are Calendar, Routines, Plans, Pr
 
 A plan is anything with a day and things that belong to it: a vacation with its menu, dishes and films, a dinner with guests, a birthday, or one afternoon of sewing. There is one kind of plan, and you check the parts it needs. A holiday and an outdoor trip are plans too, with more built in. A plan can be ahead of you, going on now, or already over. A day that has gone is fine: that is a memory, written down afterward.
 
-On **Plans**, choose **+ New**. Under **What kind of plan**, pick a starting point: **A trip**, **A gathering**, **A birthday** or **Something else**. Each checks the parts that kind of plan usually needs, and says which. Give the plan a name, a day (a first and last day for a trip), and a few words on what it is for. Press **Save**. The **All**, **Yearly**, **Trips** and **Gatherings** buttons at the top of the list narrow what you see. **Holidays** and **Trips** next to them open the pages that keep those.
+On **Plans**, choose **+ New**. Under **What kind of plan**, pick a starting point: **A trip**, **A gathering**, **A birthday** or **Something else**. Each checks the parts that kind of plan usually needs, and says which. Give the plan a name, a day (a first and last day for a trip), and a few words on what it is for. Press **Save**. Pick All, Yearly, Trips or Gatherings from **Show** at the top of the list to narrow what you see. **Holidays** and **Trips** next to them open the pages that keep those.
 
 ### The parts
 

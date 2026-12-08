@@ -120,14 +120,14 @@ export default function Things() {
   const safeFound = safeAsk ? items.filter((i) => !i.gone && !i.guard && i.safe_for_on && i.safe_for?.some((a) => a.use === safeAsk.use && a.answer === safeAsk.answer)) : [];
   const low = items.filter((i) => i.low && !i.gone).map((i) => i.name);
   const chip = (on) => `min-h-[44px] rounded-full px-4 py-2 text-sm ${on ? 'bg-life-600 text-white' : 'bg-card text-life-700 ring-1 ring-life-100 hover:bg-life-50 dark:bg-life-800 dark:text-life-100 dark:ring-life-700'}`;
-  const kindChips = (list, label, all) => (
-    <div className="flex flex-wrap gap-1.5" role="group" aria-label={label}>
-      {[{ id: null, name: all, items: list.reduce((n, k) => n + k.items, 0) + (list === kinds ? copiesOn : 0) }, ...list.filter((k) => k.items > 0 || !k.ready || k.id === chosenKind)].map((k) => (
-        <button key={k.id ?? 'all'} type="button" onClick={() => setKind(k.id)} aria-pressed={chosenKind === k.id} className={chip(chosenKind === k.id)}>
-          {k.icon ? `${k.icon} ` : ''}{k.name} <span className="opacity-80">{k.items}</span>
-        </button>
-      ))}
-    </div>
+  // Kinds are one drop-down, not a row of chips, so they take one line on a phone.
+  const kindSelect = (list, label, all, ariaLabel = 'Show') => (
+    <select value={chosenKind === null ? '' : String(chosenKind)} aria-label={ariaLabel}
+      onChange={(e) => { const k = list.find((x) => String(x.id) === e.target.value); setKind(k ? k.id : null); }}
+      className={`${inputClass} min-h-11 !w-auto max-w-full`}>
+      <option value="">{all} ({list.reduce((n, k) => n + k.items, 0) + (list === kinds ? copiesOn : 0)})</option>
+      {list.filter((k) => k.items > 0 || !k.ready || k.id === chosenKind).map((k) => <option key={k.id} value={String(k.id)}>{k.name} ({k.items})</option>)}
+    </select>
   );
   // The cards for the kinds in one list, each under its own heading (one level below the group's, when there is one).
   const cards = (list, Heading) => (
@@ -184,20 +184,16 @@ export default function Things() {
       <SharedWithYou shared={shared} />
       {low.length > 0 && <p className="rounded-lg bg-honey-100 px-3 py-2 text-sm text-honey-700">Running low: {low.join(', ')}.</p>}
       {grouped ? (
-        <>
-          <div className="flex flex-wrap gap-1.5" role="group" aria-label="Part of the house or hobby">
-            {/* A heading with nothing in it yet stays out of the row (unless it is the one picked), so a long list of
-                interests does not fill the row with zeros. Its kinds are still in the Add form. */}
-            {[{ name: 'Everything', id: null, count: items.length + copiesOn },
-              ...groupNames.map((g) => ({ name: g, id: g, count: groupItems(g) })).filter((g) => g.count > 0 || g.id === chosenGroup)].map((g) => (
-              <button key={g.name} type="button" onClick={() => pickGroup(g.id)} aria-pressed={chosenGroup === g.id} className={chip(chosenGroup === g.id)}>
-                {g.name} <span className="opacity-80">{g.count}</span>
-              </button>
-            ))}
-          </div>
-          {kindsOfChosen.length > 1 && kindChips(kindsOfChosen, `Kind of thing in ${chosenGroup}`, `All ${chosenGroup}`)}
-        </>
-      ) : kindChips(kinds, 'Kind of thing', 'Everything')}
+        <div className="flex flex-wrap items-center gap-2" role="group" aria-label="Part of the house or hobby">
+          {/* A heading with nothing in it yet stays out of the list (unless it is the one picked), so a long list of
+              interests does not fill it with zeros. Its kinds are still in the Add form. */}
+          <select value={chosenGroup ?? ''} onChange={(e) => pickGroup(e.target.value || null)} aria-label="Show" className={`${inputClass} min-h-11 !w-auto max-w-full`}>
+            <option value="">Everything ({items.length + copiesOn})</option>
+            {groupNames.map((g) => ({ name: g, count: groupItems(g) })).filter((g) => g.count > 0 || g.name === chosenGroup).map((g) => <option key={g.name} value={g.name}>{g.name} ({g.count})</option>)}
+          </select>
+          {kindsOfChosen.length > 1 && <span role="group" aria-label={`Kind of thing in ${chosenGroup}`}>{kindSelect(kindsOfChosen, `Kind of thing in ${chosenGroup}`, `All ${chosenGroup}`, 'Kind')}</span>}
+        </div>
+      ) : <div className="flex flex-wrap items-center gap-2" role="group" aria-label="Kind of thing">{kindSelect(kinds, 'Kind of thing', 'Everything')}</div>}
       {/* One row of controls: find, the Collection chip, then More for the now-and-then tools. */}
       <div className="flex flex-wrap items-center gap-2">
         {(items.length > 6 || items.some((i) => i.safe_for_on) || q !== '') && <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Find something" aria-label="Find a thing" className={`${inputClass} max-w-sm`} />}
