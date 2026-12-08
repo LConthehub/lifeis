@@ -543,7 +543,7 @@ Other files for the phone app:
   (`KEY_DIR`). See `server/src/database.ts` and `server/src/keys.ts`.
 - On the phone: the file made by `frontend/src/device/nativeDatabase.js`.
 - The shape of the database is `core/src/migrations.ts`. It is a numbered list of changes, called migrations
-  (the last is number 98 as of this map). Each runs once, in order, and the database remembers the last one it ran.
+  (the last is number 115 as of Dec 8, 2026). Each runs once, in order, and the database remembers the last one it ran.
 - The rules:
   - A new change is always a new migration at the end of the list. Never edit an old one.
   - One new migration at a time.

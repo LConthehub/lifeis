@@ -1,0 +1,223 @@
+# MAP: find your way around Life Is
+
+This is the front door to the code. Read it first. It is written so the owner, a local AI model, or a developer you
+hire can find their way without help.
+
+For more detail, two other files go with this one:
+
+- [docs/map.md](docs/map.md): every part of the app (groceries, money, pets...) with its exact page, server and logic
+  files, its tests, and a long "if X breaks" table.
+- [docs/handbook.md](docs/handbook.md): keeping a running Life Is healthy. Start, stop, back up, restore, update.
+- [CLAUDE.md](CLAUDE.md): the rules for anyone changing the code, person or AI. Despite the name, it applies to every
+  helper, not only Claude.
+
+Paths below are from the top folder of the repo. Last checked against the code on Dec 8, 2026 (main at `9341af8`).
+
+## What Life Is is
+
+A private home organizer: meals, groceries, pantry, belongings, upkeep, money, plans and more. It runs on your own
+computer (in Docker) or on an Android phone with no server at all, and the records are encrypted.
+
+## The folders
+
+| Folder | What it does | Written in |
+|---|---|---|
+| `core/` | All the logic. What a recipe is, how the grocery list is made, when a chore is due, the database layout. About 100 files, one per subject. | TypeScript |
+| `server/` | The program that runs in Docker. Answers the pages' requests, signs people in, opens the encrypted database. Almost no logic of its own; it passes work to `core/`. No web framework. | TypeScript, run straight by Node 24 |
+| `frontend/src/pages/` | One file per screen people see (Home, Groceries, Money...). | React (JSX) |
+| `frontend/src/components/` | Pieces that several screens share (pickers, the camera scanner, cooking timers). | React (JSX) |
+| `frontend/src/device/` | What lets the phone app work with no server. It answers the pages' requests inside the phone. | JavaScript |
+| `frontend/src/print/` | Printable sheets (recipes, house manual). | React (JSX) |
+| `frontend/android/` | The Android app shell. Mostly made by Capacitor; three small hand-written files for Google Play billing and printing. | Java, Gradle |
+| `frontend/public/` | Icons, fonts, the owner's art files. | Image and font files |
+| `e2e/` | Walk-throughs: scripts that open a real browser and click through the app like a person. | JavaScript (Playwright) |
+| `core/tests/`, `server/tests/` | Automatic checks for the logic and the server. | TypeScript (Vitest) |
+| `docs/guide/` | The how-to guides people read. One text file per part. | Markdown |
+| `docs/site-src/`, `docs/build-site.mjs` | Build the public website, lifeis.living, from the guides. | JavaScript |
+| `docs/site/` | The finished website. Made by the script above; do not edit by hand. | HTML |
+| `scripts/` | Deploy script, browser demo build, GitHub wiki copy. | Bash, JavaScript |
+| `.github/workflows/` | Jobs GitHub runs by itself: tests on every push, the website, the Docker image. | YAML |
+| `Dockerfile`, `docker-compose*.yml` | How Life Is is packed and run in Docker. | Docker files |
+
+Not in this repo: an iPhone project (none yet) and a Windows app. `frontend/src/device/pcCode.js` has the unlock code
+for a Windows version, but no Windows build project was found here.
+
+## How the pieces talk
+
+1. You tap something on a screen (`frontend/src/pages/...`).
+2. The screen asks for an address that starts with `/api/` (for example `/api/kitchen/grocery`).
+3. A "routes" file in `server/src/` answers that address. `everydayRoutes.ts` holds most of them and hands out to the
+   smaller `...Routes.ts` files.
+4. A file in `core/src/` does the work and reads or writes the database.
+5. The answer goes back to the screen.
+
+On the phone there is no server and no web in between. `frontend/src/device/answer.js` hands the request straight
+to the same routes files in step 3. That is why the routes files may not use anything that only works on a server.
+
+One hard rule: screens never pull in code from `core/` directly (only `frontend/src/device/` may). The Docker image
+builds the screens from `frontend/` alone, so that kind of shortcut works on your PC and breaks in Docker. A test
+checks it.
+
+## Where the data is
+
+| Version | Where | Locked how |
+|---|---|---|
+| Self-hosted (Docker) | One file, `lifeis.db`, in the data folder (`DATA_DIR`, the Docker volume `lifeis_data`). | Encrypted with SQLCipher. The key is a file (`database.key`) in its own folder (`KEY_DIR`, the volume `lifeis_keys`). Saved passwords for outside services are locked again with `settings.key`. See `server/src/database.ts`, `keys.ts`, `vault.ts`. |
+| Android app | A database on the phone. | Encrypted. The key is made on the phone and kept in the phone's keystore. See `frontend/src/device/nativeDatabase.js`. |
+| Browser demo | In the visitor's own browser storage. | Not locked. It holds only a made-up household and can't reach anything outside. |
+
+The database layout is `core/src/migrations.ts`: a numbered list of changes (115 as of this map). Each runs once, in
+order. Never edit an old one; add a new one at the end. CLAUDE.md has the full rules.
+
+**Never run `docker compose down -v`.** The `-v` deletes both volumes, which means the records and the key.
+
+## How to run and ship each version
+
+### Try it on your own computer (from the code)
+
+```
+docker compose up -d --build
+```
+
+Then open http://localhost:8020. This builds the image from the code in this folder.
+
+### Work on the code with live reload
+
+```
+docker compose -p lifeis-dev -f docker-compose.dev.yml up
+```
+
+The server is on http://localhost:8020 and the pages on http://localhost:5180. Stop your everyday Life Is first;
+they share a port.
+
+### Check the code (tests)
+
+Run from the top folder. Each line must pass.
+
+```
+cd core && npx tsc --noEmit -p . && npx vitest run
+cd server && npx tsc --noEmit -p . && npx vitest run
+cd frontend && npx vite build
+node docs/build-site.mjs && node e2e/site.mjs
+node e2e/run.mjs
+```
+
+The first three also run on GitHub for every push and pull request (`.github/workflows/test.yml`). The last line is
+the browser walk-throughs; give it names to run only some.
+
+### Update the owner's own Life Is (deploy)
+
+```
+bash scripts/deploy.sh --check
+```
+
+Run from the branch you want live. It runs every test, builds the new image while the old one keeps running, backs
+up the data, starts the new one, puts the old one back if it does not come up healthy, then merges to `main` and
+pushes. Backups go to `private/backups/` on the PC. `docs/handbook.md` section 6 covers it step by step.
+
+### The website and the demo
+
+Pushing to `main` does this by itself. GitHub's "Website" job (`.github/workflows/pages.yml`) publishes
+`docs/site` to lifeis.living and builds the browser demo at lifeis.living/demo/. If you change a guide, run
+`node docs/build-site.mjs` first and commit the result.
+
+### The public Docker image (for other people's servers)
+
+Push a version tag such as `v0.3.0`. GitHub's "Release image" job (`.github/workflows/release.yml`) builds the image
+for Intel and ARM and publishes it as `ghcr.io/lconthehub/lifeis`. The newest tag is `v0.2.0`, so people pulling
+`latest` get that version until a new tag is pushed.
+
+### The Android app
+
+The Play Store version is a signed app bundle (`.aab`), built on the owner's Windows PC, where the signing key is.
+Nothing on GitHub builds it.
+
+**How it is done today (confirmed from the Dec 7, 2026 build of 1.0.5 (6)):** the owner's PC runs a private helper,
+`bash private/phone-tools/build-release.sh <commit>`, from the top of the project. The `private/` folder is ignored by
+git, so the script is not on GitHub and its insides are not described here. From its output, it builds the chosen
+commit in a clean work folder, then checks three things: the app ID in the bundle is only `living.lifeis.app`, the
+bundle is signed by the Life Is upload key, and the version numbers. The bundle is then copied to
+`private/releases/life-is-<version>-<build>-for-google-play.aab`.
+
+**Doing it by hand** (the standard steps for this Gradle setup; *untested: they have not been run outside the
+owner's PC, and the cloud has no Android tools to try them*):
+
+1. Have Java 21 and the Android SDK for Android 16 (API 36). Installing Android Studio gives you both.
+2. Raise both `versionCode` and `versionName` in `frontend/android/app/build.gradle`. The new `versionCode` must be
+   higher than the last one in Google Play Console. Play refuses a number it has seen before.
+3. `cd frontend && npm run android`. This builds the phone version of the pages (into `frontend/dist-device`) and
+   copies them into the Android project.
+4. `cd android` and run `./gradlew bundleRelease` (on Windows: `gradlew.bat bundleRelease`).
+5. The bundle is `frontend/android/app/build/outputs/bundle/release/app-release.aab`. Give it a clear name, such as
+   `life-is-1.0.6-7-for-google-play.aab`, and keep it out of git.
+6. In Google Play Console: Life Is, Test and release, Closed testing, the track (Alpha), Create new release. Upload
+   the file, add a release name and notes, then Next, then Save and publish. The warnings about a missing
+   "deobfuscation file" and "debug symbols" are only warnings.
+
+**GitHub is behind Play.** `main` still says 1.0.3 (build 4). Play already has 1.0.4 (5) and 1.0.5 (6), built from
+branches on the PC that were never pushed (1.0.5 came from `closed-test-dec7`, commit `39b728a`). So the next build
+must be build 7 or higher. Check Play Console for the last number before you build.
+
+**The signing key** never goes in the repo. The build looks for a file named `keystore.properties`, first next to the
+Android project (`frontend/android/keystore.properties`, which git ignores), then in `<home>/lifeis-signing/`. On the
+owner's PC that is the `lifeis-signing` folder in the Windows user folder. The file has four lines, named `storeFile`
+(the full path to the key file), `storePassword`, `keyAlias` and `keyPassword`. The values are secret and are not
+written down here. Keep the key file itself in the same folder, outside the project. If the file is missing, the build
+still finishes but the bundle is unsigned, and Play will not take it. **Back up the `lifeis-signing` folder somewhere
+safe and private.** Losing it makes updating the Play app very hard.
+
+Some parts are hidden on Android only, because a personal Play account can't publish medicine features:
+Medicines, Caring for, Checkups, Check-in and Measures. The list is `frontend/src/storeHold.js`. Empty it to bring
+them back.
+
+An Android build is heavy on the owner's PC. Run it on its own.
+
+## When something breaks, look here first
+
+| What you see | Look at |
+|---|---|
+| Life Is won't start, or says the database can't be opened | `server/src/database.ts`, `server/src/keys.ts`. Is the keys volume attached? Then `docs/handbook.md` section 3. |
+| An update failed and the old version came back | The output of `scripts/deploy.sh` and the newest log in `private/logs/` |
+| Can't sign in | `server/src/auth.ts`, `secondStep.ts`, `passkeys.ts`, `frontend/src/pages/Login.jsx` |
+| Groceries, pantry or recipes wrong | `core/src/kitchen.ts` (the big one), `shopping.ts`, `units.ts`, and the page in `frontend/src/pages/` |
+| The phone app won't open, or lost its data | `frontend/src/device/main.jsx`, `nativeDatabase.js`, `core/src/migrations.ts` |
+| A part is missing on Android | `frontend/src/storeHold.js` (hidden on purpose) |
+| Play refuses the bundle | Is it signed (`keystore.properties` found)? Is the `versionCode` higher than Play's last one? See "The Android app" above. |
+| Morning reminders stopped | `core/src/reminders.ts`, `server/src/push.ts`; on the phone, `frontend/src/device/phoneReminders.js` |
+| The website or demo didn't update | The "Website" job under the Actions tab on GitHub |
+| A page looks broken on a phone | The page in `frontend/src/pages/`, then `node e2e/run.mjs screen-sizes --slow` |
+| Anything else | The full table at the end of [docs/map.md](docs/map.md) |
+
+A good first message to a helper names the part, the symptom, and the files from this map. For example: "Groceries
+won't add an item on the phone. Look at `frontend/src/pages/Groceries.jsx`, `core/src/kitchen.ts` and
+`frontend/src/device/answer.js`. Read CLAUDE.md and MAP.md first."
+
+## Words you'll see
+
+- **TypeScript**: JavaScript with labels on every value, so mistakes show up before the code runs. Files end in `.ts`.
+- **JavaScript**: the language web pages run. Files end in `.js` or `.mjs`.
+- **JSX / React**: React builds screens out of small pieces. JSX is JavaScript with page markup mixed in. Files end
+  in `.jsx`.
+- **Node**: runs JavaScript and TypeScript outside a browser. The server uses Node 24.
+- **Vite**: turns the `frontend/` files into finished pages. `npx vite build`.
+- **Tailwind**: the short style names in the pages (`p-4`, `text-sm`).
+- **SQLite / SQLCipher**: a database kept in one file. SQLCipher is SQLite with encryption.
+- **Migration**: one numbered change to the database layout.
+- **Docker, image, container, volume**: Docker runs a program in a sealed box. The image is the packed program; a
+  container is it running; a volume is a folder Docker keeps that survives updates.
+- **Capacitor**: wraps web pages as a phone app and gives them the camera, files and notifications.
+- **Gradle**: the tool that builds the Android app.
+- **`.aab`**: the file you upload to Google Play.
+- **Vitest**: runs the automatic checks in `core/tests` and `server/tests`.
+- **Playwright**: drives a real browser for the walk-throughs in `e2e/`.
+- **GitHub Actions**: jobs GitHub runs by itself when you push. Their files are in `.github/workflows/`.
+- **Route / API**: an address the server answers, like `/api/kitchen/grocery`.
+- **Branch, pull request (PR), main**: a branch is a side copy of the code for a change. A pull request asks to fold
+  it into `main`. `main` is what is live.
+- **Tesseract**: reads words off a photo, on the device. **ZXing**: reads barcodes.
+
+## Keeping this map true
+
+Any change that adds, moves, renames or removes a folder or an important file, changes how something is built or
+deployed, or changes where data is kept should update this file (and `docs/map.md` for feature-level detail) in the
+same pull request. If something here turns out wrong, fix it here first.
