@@ -14,7 +14,7 @@ A Life Is you run yourself is free, with every part included. The phone app has 
 
 ## Your first five minutes
 
-1. **Make your account.** On a computer, make the first account on that computer itself, at `http://localhost:8020`. That first account is the admin. Use a password of 12 or more characters and keep it somewhere safe: nobody can reset it for you.
+1. **Make your account.** On a computer, make the first account from your home network, such as at `http://localhost:8020` on the computer that runs Life Is. That first account is the admin. Use a password of 12 or more characters and keep it somewhere safe: nobody can reset it for you.
 2. **Say what bugs you most at home.** Pick one: meals, clutter, bills, the calendar, chores, or keeping track of things. Life Is starts there, and the front page opens on that card. You can skip it.
 3. **Say what Life Is should look after.** Check what you want: cooking, the things you keep, projects, films and books, money, the garden. The rest stays out of your way. You can change this later in Settings.
 4. **Look at the front page.** It shows the next three days, starting today, and what needs you. A **Start here** card lists three to five small steps, about two minutes each. Each one checks itself off when you do it. Hide the card with **Hide this**.

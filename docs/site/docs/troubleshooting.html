@@ -57,7 +57,8 @@
 <h2 id="the-phone-app-says-it-couldn-t-open-what-s-kept-on-the-phone">The phone app says it couldn't open what's kept on the phone</h2>
 <p>Choose <strong>Try again</strong>. If it still will not open, <strong>Start fresh on this phone</strong> makes a new, empty Life Is and leaves the old file on the phone. Then bring a backup back with <strong>I have a backup</strong>. See <a href="phone.html#if-the-phone-can-t-open-its-data">On your phone</a>.</p>
 <h2 id="i-cannot-make-the-first-account">I cannot make the first account</h2>
-<p>The first account can only be made on the computer Life Is runs on, at <code class="cmd" data-what="address">http://localhost:8020</code> (or the port you chose). That is deliberate: otherwise whoever found the address first could make themselves the admin.</p>
+<p>The first account can only be made from your home network: on the computer Life Is runs on, at <code class="cmd" data-what="address">http://localhost:8020</code> (or the port you chose), or from another computer at home. Not through a web address. That is deliberate: otherwise whoever found the address first could make themselves the admin.</p>
+<p>Behind a proxy of your own (Caddy, Nginx Proxy Manager), name it in the <code>TRUSTED_PROXY</code> setting, and a computer at home can make the first account through it.</p>
 <h2 id="i-forgot-my-password">I forgot my password</h2>
 <p>Nobody can reset it for you. That is deliberate: there is no back door, for you or for anyone else. Keep your password somewhere safe, such as a password manager. If someone else in your Life Is forgets theirs, the admin can add them again as a new person.</p>
 <h2 id="the-camera-will-not-scan">The camera will not scan</h2>

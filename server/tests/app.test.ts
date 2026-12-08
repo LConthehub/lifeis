@@ -132,7 +132,7 @@ it('the first account can only be made on this computer', async () => {
   const stranger = visitor();
   const refused = await stranger.post('/api/auth/setup', { username: 'stranger', password: PASSWORD }, { 'X-Forwarded-For': '203.0.113.9' });
   expect(refused.status).toBe(403);
-  expect(refused.json.detail).toContain('localhost');
+  expect(refused.json.detail).toContain('home network');
   expect((await stranger.get('/api/auth/status', { 'X-Forwarded-For': '203.0.113.9' })).json.local).toBe(false);
   expect((await stranger.get('/api/auth/status')).json.setup_required).toBe(true);
 });

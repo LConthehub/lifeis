@@ -576,6 +576,13 @@ builds the browser demo.
 Other files at the top: `Dockerfile` and `docker-compose.yml` (how Life Is runs in Docker),
 `docker-compose.demo.yml` (the old server demo), `CHANGELOG.md`, and the guides in `docs/guide` (the website's words).
 
+`listings/` holds the files for people who run Life Is themselves from the public image
+`ghcr.io/lconthehub/lifeis`: a plain `docker-compose.yml`, an Unraid template, a CasaOS app file and an Umbrel app
+store folder. `listings/README.md` lists the launch-day steps. The image is built and pushed only by
+`.github/workflows/release.yml`, and only when a `v*` tag is pushed. The first account can be made only from the home
+network (`isLocal` in `server/src/app.ts`); behind a proxy, `TRUSTED_PROXY` names it (addresses or ranges such as
+`10.21.0.0/16`), so a home visitor's address passed on by that proxy still counts as home.
+
 ## If X breaks, look here
 
 | What you see | Point a helper at |

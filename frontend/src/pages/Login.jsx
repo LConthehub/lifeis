@@ -144,7 +144,7 @@ export default function Login({ setupRequired, local = true, offline, demo = nul
         {heading(setupRequired ? 'Make your account. It stays on this computer.' : 'Sign in to your home.')}
         {waiting && <p className="rounded-lg bg-honey-100 px-3 py-2 text-sm text-gray-800" role="status" data-signing-out>One moment. Life Is is finishing the sign-out before anyone signs in.</p>}
         {signedOutNotice && <p className="rounded-lg bg-honey-100 px-3 py-2 text-sm text-gray-800" role="status" data-signed-out>{signedOutNotice}</p>}
-        {setupRequired && !local && <p className="rounded-lg bg-honey-100 px-3 py-2 text-sm text-honey-700">Nobody has signed up yet. The first account can only be made on the computer Life Is runs on.</p>}
+        {setupRequired && !local && <p className="rounded-lg bg-honey-100 px-3 py-2 text-sm text-honey-700">Nobody has signed up yet. The first account can only be made from your home network.</p>}
         {demo && !setupRequired && (
           <div className="space-y-2 rounded-xl bg-life-50 p-3 dark:bg-life-800" data-demo>
             <p className="text-sm text-gray-700 dark:text-life-100">This is a demo: a made-up household you can look around and change. Everything is reset each night.</p>

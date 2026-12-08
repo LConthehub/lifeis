@@ -1,0 +1,37 @@
+# Life Is from the ready-made image, with every setting it reads.
+# Save this file in a folder of its own, then run:  docker compose up -d   and open http://localhost:8020
+# Make the first account from your home network. That first account is the admin.
+#
+# Your records are kept in the two volumes below: the encrypted database, and the key that opens it, kept apart.
+# Never run "docker compose down -v": the -v deletes them.
+# To update:  docker compose pull && docker compose up -d
+
+name: lifeis
+
+services:
+  lifeis:
+    image: ghcr.io/lconthehub/lifeis:latest     # or a set version, such as ghcr.io/lconthehub/lifeis:1.0.0
+    ports:
+      # "127.0.0.1:" keeps Life Is to this computer. Reach it from your phone with Tailscale, or take the
+      # "127.0.0.1:" off to open it to your home network (a home server, a NAS).
+      - "127.0.0.1:8020:8008"
+    volumes:
+      - lifeis_data:/data          # the encrypted database, your photos and files
+      - lifeis_keys:/keys          # the key that opens the database. Lose it and the data can't be read
+      # A folder on a second drive, for the second backup copy (Settings > Backups). Leave out if you have none.
+      # - /mnt/second-drive/lifeis-copies:/copies
+    environment:
+      # Sign out after this many minutes unused. Each person can choose their own in Settings.
+      - SESSION_IDLE_MINUTES=15
+      # Proxies in front of Life Is (Caddy, Nginx Proxy Manager), by address or range, comma separated, such as
+      # 172.17.0.1 or 10.21.0.0/16. Only from these is the visitor's own address read. Empty: none is trusted.
+      - TRUSTED_PROXY=
+      # Where the second backup copy can be sent. Needs the folder above. Empty: only a WebDAV folder is offered.
+      # - BACKUP_COPY_DIR=/copies
+    extra_hosts:
+      - "host.docker.internal:host-gateway"     # so a Jellyfin on this same computer can be reached
+    restart: unless-stopped
+
+volumes:
+  lifeis_data:
+  lifeis_keys:
