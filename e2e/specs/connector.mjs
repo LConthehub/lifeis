@@ -148,12 +148,12 @@ const pantryBox = box.getByRole('checkbox', { name: /^It may change pantry amoun
 check('the form has both boxes, adding checked and pantry amounts off', await addBox.isChecked() && !(await pantryBox.isChecked()));
 check('the pantry box says what it allows, and that it never removes an item', /It can set how much of something is in your pantry, or mark it used up\. It never removes an item\./.test(flat(await box.innerText())));
 const formText = flat(await box.innerText());
-check('the line under "It may add things" is short, and ends with "This box never deletes anything."', formText.includes('It can add a grocery line, an event, a reminder, a list title, or more of something in your pantry. This box never deletes anything.') && !/title on one of your own lists/.test(formText), formText.slice(0, 400));
+check('the line under "It may add things" is short, and ends with "This box never deletes anything."', formText.includes('It can add a grocery line, an event, a reminder, a list title, a meal, a recipe, or more of something in your pantry. This box never deletes anything.') && !/title on one of your own lists/.test(formText), formText.slice(0, 400));
 const how = box.locator('form [data-how]');
 check('the rest is behind How this works', (await how.count()) === 1);
 await how.locator('summary').click(); await wait(300);
 const opened2 = flat(await how.innerText());
-check('opened, it says a pantry amount changes only with the second box, and which adds can be undone', /It changes nothing unless you also check "It may change pantry amounts", and then only a pantry amount\./.test(opened2) && /You can undo the grocery lines, events, reminders and titles it added\./.test(opened2), opened2);
+check('opened, it says a pantry amount changes only with the second box, and which adds can be undone', /It changes nothing unless you also check "It may change pantry amounts", and then only a pantry amount\./.test(opened2) && /You can undo the grocery lines, events, reminders, titles, meals and recipes it added\./.test(opened2), opened2);
 await how.locator('summary').click(); await wait(300);
 check('every control in the form is at least 44px tall', (await short('[data-connector]')).length === 0, (await short('[data-connector]')).join(', '));
 await pantryBox.check();
