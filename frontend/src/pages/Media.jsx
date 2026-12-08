@@ -134,7 +134,7 @@ export default function MediaPage({ library = null }) {
   const count = (id) => titles.filter((m) => m.type === id).length;
   const pickType = (id) => { setType(id); setFormat(''); };
   const chips = type ? formatChips(titles, type, format) : [];
-  const chip = (active) => `inline-flex min-h-11 items-center rounded-full px-3 py-1 text-sm ${active ? 'bg-life-600 text-white' : 'bg-card text-life-700 ring-1 ring-life-100 hover:bg-life-50 dark:bg-life-800 dark:text-life-100 dark:ring-life-700'}`;
+  const chip = (active) => `inline-flex min-h-11 items-center gap-1.5 rounded-full px-3 py-1 text-sm ${active ? 'bg-life-600 text-white' : 'bg-card text-life-700 ring-1 ring-life-100 hover:bg-life-50 dark:bg-life-800 dark:text-life-100 dark:ring-life-700'}`;
   // One row of controls under the chips: find, then More for the now-and-then tools.
   // `narrow` is the sort and the genre and year filters; More opens by itself while one of them narrows the list.
   const moreTools = (narrow = null) => (

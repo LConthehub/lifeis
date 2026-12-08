@@ -196,7 +196,7 @@ export default function UpkeepPage() {
   };
   const offered = starters.filter((s) => !have.has(s.name.toLowerCase()) && (!kind || (s.kind ?? 'job') === kind));
   const perMonth = monthly(jobs);
-  const chip = (active) => `inline-flex min-h-11 items-center rounded-full px-3 py-1 text-sm ${active ? 'bg-life-600 text-white' : 'bg-card text-life-700 ring-1 ring-life-100 hover:bg-life-50 dark:bg-life-800 dark:text-life-100 dark:ring-life-700'}`;
+  const chip = (active) => `inline-flex min-h-11 items-center gap-1.5 rounded-full px-3 py-1 text-sm ${active ? 'bg-life-600 text-white' : 'bg-card text-life-700 ring-1 ring-life-100 hover:bg-life-50 dark:bg-life-800 dark:text-life-100 dark:ring-life-700'}`;
 
   return (
     <div className="space-y-4">
@@ -302,7 +302,7 @@ export default function UpkeepPage() {
       )}
       {offered.length > 0 && !tag && (
         <details className={cardClass} role="region" aria-label="Common jobs" open={shown.length === 0 || Boolean(kind)} key={`${kind}-${shown.length === 0}`}>
-          <summary className="flex min-h-11 cursor-pointer items-center font-semibold text-life-800 dark:text-life-50">Common ones to start from <span className="text-sm font-normal text-gray-500 dark:text-life-300">{offered.length}</span></summary>
+          <summary className="flex min-h-11 cursor-pointer items-center gap-2 font-semibold text-life-800 dark:text-life-50">Common ones to start from <span className="text-sm font-normal text-gray-500 dark:text-life-300">{offered.length}</span></summary>
           <p className="mb-2 mt-1 text-xs text-gray-500 dark:text-life-300">Add one, then say when it's due and what it needs or costs.</p>
           <ul className="grid gap-1.5 sm:grid-cols-2">
             {offered.map((s) => (
