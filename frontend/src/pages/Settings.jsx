@@ -4,7 +4,7 @@ import Icon from '../components/Icon';
 import { Link, Navigate, useLocation, useNavigate, useParams } from 'react-router-dom';
 import axios from 'axios';
 import { OnOffBox, ForgetIt, usePaused } from '../components/OnOff';
-import { Field, HowThisWorks, inputClass, buttonClass, quietButtonClass, cardClass, errorMessage } from '../components/ui';
+import { Field, HowThisWorks, actionClass, inputClass, buttonClass, quietButtonClass, cardClass, errorMessage } from '../components/ui';
 import { hideNowOn, setHideNowOn } from '../screenGuard';
 import { isBrowserDemo } from '../browserDemo.js';
 import { LifeAreasPicker } from '../components/LifeAreas';
@@ -223,7 +223,7 @@ export default function Settings({ user, onLogout, onLifeChanged }) {
       <div>
         <h1 className="text-xl font-semibold text-life-800 dark:text-life-50">Settings</h1>
         {!onDevice() && <p className="text-sm text-gray-600 dark:text-life-200">Signed in as <span className="font-medium">{user.username}</span>{user.is_admin ? ' (admin)' : ''}</p>}
-        <Link to="/privacy-check" className="inline-flex min-h-[44px] items-center text-sm text-life-600 underline dark:text-life-200" data-privacy-link>Privacy check-up: what could other people see?</Link>
+        <Link to="/privacy-check" className={`${actionClass} mt-2`} data-privacy-link>Privacy check-up: what could other people see?</Link>
       </div>
 
       {/* Phone: the list of groups, until one is picked. */}

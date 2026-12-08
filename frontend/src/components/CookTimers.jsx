@@ -264,8 +264,8 @@ export function StepTimer({ step, name, cook, recipeId = null, bare = false }) {
   if (cook.signedOut) return null;
   return (
     <div className={`flex flex-wrap items-center gap-2 ${bare ? '' : 'pb-2 pl-16 pr-3'}`}>
-      {!typing && <button type="button" onClick={() => setTyping(true)} className={buttonClass} aria-label={`Set a timer for step: ${name}`}>Timer</button>}
-      {step.timer_minutes ? <button type="button" onClick={() => go(step.timer_minutes)} className={`${buttonClass} bg-life-50 dark:bg-life-700`}>Start {minutesWords(step.timer_minutes)} timer</button> : null}
+      {!typing && <button type="button" onClick={() => setTyping(true)} className={`${buttonClass} ${bare ? 'min-h-[48px] flex-1' : ''}`} aria-label={`Set a timer for step: ${name}`}>Timer</button>}
+      {step.timer_minutes ? <button type="button" onClick={() => go(step.timer_minutes)} className={`${buttonClass} bg-life-50 dark:bg-life-700 ${bare ? 'min-h-[48px] flex-[2]' : ''}`}>Start {minutesWords(step.timer_minutes)} timer</button> : null}
       {typing && (
         <form className="flex items-center gap-2" onSubmit={(e) => { e.preventDefault(); if (ok) go(Math.round(typed)); }}>
           <input type="number" inputMode="numeric" min="1" max="1440" value={minutes} onChange={(e) => setMinutes(e.target.value)} autoFocus

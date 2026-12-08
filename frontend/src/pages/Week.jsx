@@ -11,7 +11,7 @@ import { MealWeekSheet, clockWords } from '../print/FilledSheets';
 import { PrintMenu } from '../print/PrintFrame';
 import CookingView from '../components/CookingView';
 import { LeftoverAsk } from '../components/Leftovers';
-import Modal, { Field, inputClass, buttonClass, quietButtonClass, cardClass, errorMessage, toDateInput, fromDateInput } from '../components/ui';
+import Modal, { Field, inputClass, buttonClass, quietButtonClass, cardClass, errorMessage, toDateInput, fromDateInput, WeekNav } from '../components/ui';
 
 const MEALS = ['breakfast', 'lunch', 'dinner', 'snack'];
 const cap = (s) => s[0].toUpperCase() + s.slice(1);
@@ -107,11 +107,9 @@ export default function Week() {
     <div className="space-y-4">
       <div className="flex flex-wrap items-center gap-2">
         <h1 className="mr-auto text-xl font-semibold text-life-800 dark:text-life-50">The week</h1>
-        <button type="button" onClick={() => move(-7)} className={quietButtonClass} aria-label="Week before">←</button>
-        <button type="button" onClick={() => setStart(startOfWeek(new Date()))} className={quietButtonClass}>This week</button>
-        <button type="button" onClick={() => move(7)} className={quietButtonClass} aria-label="Week after">→</button>
         <button type="button" onClick={shop} className={buttonClass}>Make the grocery list</button>
       </div>
+      <WeekNav onBefore={() => move(-7)} onNow={() => setStart(startOfWeek(new Date()))} onAfter={() => move(7)} />
       <div className="flex flex-wrap items-center gap-2">
         <button type="button" onClick={copyLast} className={`${quietButtonClass} min-h-[44px]`}>Copy last week</button>
         <button type="button" onClick={() => setTool('copy')} className={`${quietButtonClass} min-h-[44px]`}>Copy this week to…</button>

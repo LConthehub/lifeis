@@ -5,7 +5,7 @@ import axios from 'axios';
 import { BulkBar, PickBox, SelectButton, TagChips, TagFilter, TagPicker, saveTags, useSelecting } from '../components/tags';
 import { WeekSheet, clockWords } from '../print/FilledSheets';
 import { PrintMenu } from '../print/PrintFrame';
-import Modal, { Field, inputClass, buttonClass, quietButtonClass, cardClass, errorMessage, toDateInput } from '../components/ui';
+import Modal, { Field, inputClass, buttonClass, quietButtonClass, cardClass, errorMessage, toDateInput, WeekNav } from '../components/ui';
 import { searchNow } from '../browserDemo.js';
 
 
@@ -47,15 +47,13 @@ export default function Calendar() {
   };
   return (
     <div className="space-y-4">
-      <div className="flex flex-wrap items-center gap-2">
-        <h1 className="mr-auto text-xl font-semibold text-life-800 dark:text-life-50">
+      <div className="flex items-center gap-2">
+        <h1 className="mr-auto min-w-0 text-xl font-semibold text-life-800 dark:text-life-50">
           {start.toLocaleDateString(undefined, { month: 'long', year: 'numeric' })}
         </h1>
-        <button type="button" onClick={() => move(-7)} className={quietButtonClass} aria-label="Week before">←</button>
-        <button type="button" onClick={() => setStart(startOfWeek(new Date()))} className={quietButtonClass}>This week</button>
-        <button type="button" onClick={() => move(7)} className={quietButtonClass} aria-label="Week after">→</button>
-        <button type="button" onClick={() => setEditing({ day: today })} className={buttonClass}>+ Add</button>
+        <button type="button" onClick={() => setEditing({ day: today })} className={`${buttonClass} shrink-0`}>+ Add</button>
       </div>
+      <WeekNav onBefore={() => move(-7)} onNow={() => setStart(startOfWeek(new Date()))} onAfter={() => move(7)} />
       <PrintMenu ways={[['week', 'Print the week']]} onPrint={() => setTimeout(() => window.print(), 60)}>
         <p className="text-sm text-gray-600 dark:text-life-100">One letter page, Monday to Sunday: each day's calendar, dinner and what is due. A day with too much shows "and 3 more". Empty parts are blank lines to write on.</p>
       </PrintMenu>
