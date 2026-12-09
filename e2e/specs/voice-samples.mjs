@@ -312,7 +312,7 @@ if (voiceChecks) {
   await howThisWorks('The routine form', { within: '[role=dialog]' });
 }
 await page.keyboard.press('Escape'); await wait(400);
-await formShot('+ New workout', 'workout-form');
+await openMore(); await formShot('+ New workout', 'workout-form');
 await page.keyboard.press('Escape'); await wait(400);
 await page.getByRole('button', { name: 'Look back at Leg day' }).click(); await wait(800);
 await page.screenshot({ path: shots + '/voice-' + prefix + '-workout-history-375.png' });
@@ -597,3 +597,8 @@ if (voiceChecks) {
 }
 
 await browser.close();
+/** Now-and-then tools sit behind More: open it (once) before using one. */
+async function openMore(p = page) {
+  const more = p.getByRole('button', { name: 'More', exact: true });
+  if ((await more.count()) && (await more.first().getAttribute('aria-expanded')) === 'false') { await more.first().click(); await p.waitForTimeout(250); }
+}

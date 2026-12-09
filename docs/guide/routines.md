@@ -39,7 +39,7 @@ Only the person who made the routine can change or delete it. Monthly meds and f
 
 ## Workouts
 
-A workout is a routine whose steps can carry numbers. Choose **+ New workout** on the **Routines** tab. It starts as yours alone, so it shows only on your front page. Choose someone else, or **Everyone's**, under **Whose is it?** to share it like any routine.
+A workout is a routine whose steps can carry numbers. Choose **More**, then **+ New workout**, on the **Routines** tab. It starts as yours alone, so it shows only on your front page. Choose someone else, or **Everyone's**, under **Whose is it?** to share it like any routine.
 
 Each step can have sets and reps, a weight, minutes or a distance. Fill in only the ones you want. A step with none is a plain checklist step. You type the unit: lb or kg, miles or km. Life Is remembers it with the step.
 
@@ -83,7 +83,7 @@ A medicine can be a step in a routine, where one tap means taken. Checkups, a da
 
 ## Printing a routine
 
-Choose **Print**, then **Print morning and evening**. It makes one letter page with the morning and evening routines as lines with a box to check by hand. See [Get started](getting-started.html#printing-a-page).
+Choose **More**, then **Print**, then **Print morning and evening**. It makes one letter page with the morning and evening routines as lines with a box to check by hand. See [Get started](getting-started.html#printing-a-page).
 
 ## The chore chart
 

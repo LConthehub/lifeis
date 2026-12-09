@@ -33,7 +33,7 @@ await wait(1000);
 // ---- a list, for the libraries nothing can read ----
 await page.locator('header button[aria-haspopup]').click(); await page.locator('nav[aria-label="Sections"]').getByRole('link', { name: 'entertaining', exact: true }).click(); await wait();
 await shelf('ebooks'); await wait();
-await page.getByRole('button', { name: 'Import a list' }).click();
+await openMore(); await page.getByRole('button', { name: 'Import a list' }).click();
 await field('Or the list itself').fill('Title,Author,ISBN13,Exclusive Shelf,Date Read,Binding\n"Dune (Dune Chronicles, #1)",Frank Herbert,"=""9780441172719""",read,2024/03/05,Kindle Edition\nThe Left Hand of Darkness,Ursula K. Le Guin,,to-read,,Paperback\n"Piranesi",Susanna Clarke,,read,,Kindle Edition\n');
 await dialog().getByRole('button', { name: 'Look it over' }).click(); await wait(900);
 let d = flat(await dialog().innerText());
@@ -122,3 +122,9 @@ say('disconnecting Calibre-Web with its copies takes its books, and leaves Dune:
 console.log(expected400.length === 2 ? 'two refusals seen, the bad link and the wrong token, as intended' : 'UNEXPECTED refusals: ' + expected400.join(' | '));
 console.log(bad.length ? 'PROBLEMS SEEN:\n' + bad.join('\n') : 'no other failed requests, no page errors');
 await browser.close();
+
+/** Now-and-then tools sit behind More: open it (once) before using one. */
+async function openMore(p = page) {
+  const more = p.getByRole('button', { name: 'More', exact: true });
+  if ((await more.count()) && (await more.first().getAttribute('aria-expanded')) === 'false') { await more.first().click(); await p.waitForTimeout(250); }
+}

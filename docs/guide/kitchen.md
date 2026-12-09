@@ -15,11 +15,11 @@ Import a recipe four ways:
 - **From a photo.** A card or a cookbook page is read on your own device. The photo goes nowhere.
 - **From handwriting.** The built-in reader can't make out handwriting. If you turn on the assistant in Settings with an AI model that can look at pictures, a handwritten card can be read too: choose **It's handwritten**. With a model on your own computer, the photo doesn't leave home. With a cloud AI, the photo is sent to it and nothing else is. Either way you check the copy against the card before it is saved.
 
-**Many at once.** Choose **Import one**, then **Many, from another app**, and pick a file: Paprika's export, a recipe `.json` file, a zip from **Download all recipes** in another Life Is, or a MealBoard export zip. The file is opened on your own device and nothing is sent anywhere but to Life Is. You see what was found first, and nothing is kept until you choose the **Import** button. A recipe you already have is not added twice.
+**Many at once.** Choose **More**, then **Import one**, then **Many, from another app**, and pick a file: Paprika's export, a recipe `.json` file, a zip from **Download all recipes** in another Life Is, or a MealBoard export zip. The file is opened on your own device and nothing is sent anywhere but to Life Is. You see what was found first, and nothing is kept until you choose the **Import** button. A recipe you already have is not added twice.
 
 **A MealBoard export** brings in more than recipes. The look-over says, in plain lines, what will be added: your recipes with their ratings and nutrition, days of meals, your own meal names, saved weeks (they go to **Templates**), your aisles as the order of your grocery list, and names to offer while you type. Choosing the same file again adds nothing: the lines say how many were already there. An aisle order you already keep is not changed.
 
-**No MealBoard export file?** Choose **Import one**, then **From MealBoard**. In MealBoard, share a recipe or your shopping list to yourself by email or message, copy the whole thing and paste it in. You can paste several at once. The mail around it is left out, a "Category:" line becomes the recipe's tags, and you check what was found before anything is kept. A recipe you already have, or a thing already on the list, is not added twice.
+**No MealBoard export file?** Choose **More**, then **Import one**, then **From MealBoard**. In MealBoard, share a recipe or your shopping list to yourself by email or message, copy the whole thing and paste it in. You can paste several at once. The mail around it is left out, a "Category:" line becomes the recipe's tags, and you check what was found before anything is kept. A recipe you already have, or a thing already on the list, is not added twice.
 
 **Life Is keeps what you wrote.** It does not shorten, reword or summarize a recipe. The original text is always there.
 
@@ -59,13 +59,13 @@ When a timer ends, the page shows a notice, beeps and buzzes where the browser a
 
 ## The week
 
-Choose **Print**, then **Print meals and groceries**, for one letter page with the week's meals and the grocery list beside them. See [Get started](getting-started.html#printing-a-page).
+Choose **More**, **Print**, then **Print meals and groceries**, for one letter page with the week's meals and the grocery list beside them. See [Get started](getting-started.html#printing-a-page).
 
 Put recipes on days and meals. The front page shows today's, and the calendar shows the week.
 
-**Meals.** A day has **Breakfast**, **Lunch**, **Dinner** and **Snack**, and **Any time** for a meal with no set time. An adult can choose **Meal names** to add your own, such as "Meal prep", each with the time you usually have it. Deleting a name keeps its meals, under the usual meal nearest its time. When you add a meal, you can check **Leftovers** and add a **Note (optional)**. Both show on the week. An adult can choose **Change** on a meal to move it to another meal, change its servings, leftovers or note, or, for a meal with no recipe, what it is. A kid can look at the week and not change it.
+**Meals.** A day has **Breakfast**, **Lunch**, **Dinner** and **Snack**, and **Any time** for a meal with no set time. An adult can choose **More**, then **Meal names**, to add your own, such as "Meal prep", each with the time you usually have it. Deleting a name keeps its meals, under the usual meal nearest its time. When you add a meal, you can check **Leftovers** and add a **Note (optional)**. Both show on the week. An adult can choose **Change** on a meal to move it to another meal, change its servings, leftovers or note, or, for a meal with no recipe, what it is. A kid can look at the week and not change it.
 
-**Saved weeks.** Choose **Templates** to save the week you are looking at under a name (**Save this week as a template**), then **Use it** on any other week. **Rename** and **Delete** are there too. Meals already on that week stay. **Copy last week** and **Copy this week to…** copy meals without saving them.
+**Saved weeks.** Under **More**, choose **Templates** to save the week you are looking at under a name (**Save this week as a template**), then **Use it** on any other week. **Rename** and **Delete** are there too. Meals already on that week stay. **Copy last week** and **Copy this week to…** copy meals without saving them.
 
 **Before the grocery list.** **Make the grocery list** first shows what the week's meals need, set against your pantry, in three groups: **To buy**, **Not sure** and **You have**. Each line has a box for whether it goes on the list, and says why, such as how much you have. Where the pantry holds something that may be the same food under another name, Life Is asks once: **Same** joins the two, **Keep apart** is remembered. Choose **Make the list** when it looks right.
 
@@ -74,6 +74,10 @@ Put recipes on days and meals. The front page shows today's, and the calendar sh
 ## Groceries
 
 Fill the list from the week's meals, less what the pantry already has, or add anything by hand. Scan a package to add it. The list can be shown by store, with each thing's usual size.
+
+**Cold food last.** On the list by aisle, fridge foods come after every other aisle, and freezer foods come very last, so they stay cold on the way home. Everything else, and the cold food inside its own group, follows the order you set for the store. A food is cold when the pantry keeps it in a fridge or freezer place, or else when its aisle is Frozen, Dairy, Meat, Seafood or the like. Uncheck **Cold food last** under the list to turn it off.
+
+**Next trip.** Tap **Next trip** on a line to keep it off today's list. It goes to the **Next trip** box under the list, and joins the list once this trip is done (when you finish the last store). You can also type things there, put one on the list right away, or take it off. Add the day a sale ends, or let Life Is use the end day from a savings book you typed in. A sale that ends before your next trip is likely says so. The next trip is counted from how far apart your last few trips were, a week if there are too few to tell.
 
 Every line also has its own scan button. Tap it on "Milk", scan the package, and that barcode is milk from then on. A grocery can have several barcodes, such as a store brand and an organic one. The line is checked off as soon as the scan matches, and the price box starts with last time's price. Change it, or leave it and that price is used and marked as a guess. If the barcode is already known as something else, such as oat milk, Life Is asks whether to get it in place of milk this time, or whether it is milk from now on.
 

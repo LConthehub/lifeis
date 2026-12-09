@@ -467,6 +467,7 @@ for (const [path, name] of OPENERS) {
   const label = `${path} dialog "${name.source.replace(/[\^$\\]/g, '').slice(0, 24)}"`;
   await dpage.emulateMedia({ colorScheme: 'light', reducedMotion: 'reduce' });
   await load(dpage, path);
+  if (path === '/groceries') { const more = dpage.getByRole('button', { name: 'More', exact: true }); if ((await more.count()) && (await more.first().getAttribute('aria-expanded')) === 'false') await more.first().click(); }
   const opener = dpage.getByRole('button', { name }).first();
   if (!(await opener.count())) { notes.push(`note ${label}: no such button on the page, so no dialog was tried`); continue; }
   await opener.focus();

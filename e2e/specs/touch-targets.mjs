@@ -36,7 +36,7 @@ await page.goto(base + '/groceries'); await wait(1000);
 for (const what of ['leeks', 'potatoes', 'coffee', 'soap']) await addLine(what);
 await usual('leeks', 'Aldi'); await usual('potatoes', 'Aldi'); await usual('coffee', 'Costco');
 await page.getByRole('button', { name: 'by store' }).click(); await wait(400);
-await page.getByLabel('Shopping at').fill('Aldi'); await page.getByLabel('Shopping at').blur(); await wait(800);
+await openMore(); await page.getByLabel('Shopping at').fill('Aldi'); await page.getByLabel('Shopping at').blur(); await wait(800);
 await page.getByLabel('Just Aldi').check(); await wait(500);
 let t = await text();
 say('"Just Aldi" leaves Aldi and what can be got anywhere, and says what is hidden', /ALDI[\s\S]*leeks[\s\S]*potatoes[\s\S]*ANY STORE[\s\S]*soap/i.test(t) && !/coffee/.test(t.split('Coupons')[0]) && /1 more for other stores/.test(t));
@@ -73,7 +73,7 @@ await page.addInitScript(() => {
 await page.setViewportSize({ width: 375, height: 812 });
 await page.goto(base + '/groceries'); await wait(1000);
 await addLine('2 lb chicken thighs'); await addLine('onions'); await usual('onions', 'Aldi');
-await page.getByRole('button', { name: 'Share the list' }).click(); await wait(500);
+await openMore(); await page.getByRole('button', { name: 'Share the list' }).click(); await wait(500);
 const preview = () => dialog.locator('[data-share-preview]').innerText();
 let shared = await preview();
 say('the sheet shows the list as it will be sent: ' + flat(shared).slice(0, 90), /^Groceries \(4 items\)\n/.test(shared) && /Aldi\n- onions/.test(shared) && /- 2 lb chicken thighs/.test(shared) && !/leeks|potatoes/.test(shared));
@@ -111,7 +111,7 @@ const sharedWith = await page.evaluate(() => window.__shared);
 say('Share hands the browser a title and the same text', sharedWith.length === 1 && sharedWith[0].title === 'Groceries' && sharedWith[0].text === boxed && Object.keys(sharedWith[0]).sort().join() === 'text,title');
 await page.evaluate(() => window.sessionStorage.setItem('no-share', '1'));
 await page.reload(); await wait(1000);
-await page.getByRole('button', { name: 'Share the list' }).click(); await wait(500);
+await openMore(); await page.getByRole('button', { name: 'Share the list' }).click(); await wait(500);
 say('where the browser cannot share, only Copy shows', (await dialog.getByRole('button', { name: 'Share…' }).count()) === 0 && (await dialog.getByRole('button', { name: 'Copy the list' }).count()) === 1);
 await page.evaluate(() => window.sessionStorage.removeItem('no-share'));
 
@@ -138,3 +138,9 @@ for (const [how, width, height] of [['upright', 375, 812], ['sideways', 820, 375
 
 console.log(bad.length ? 'PROBLEMS SEEN:\n' + bad.join('\n') : 'no failed requests, no page errors');
 await browser.close();
+
+/** Now-and-then tools sit behind More: open it (once) before using one. */
+async function openMore(p = page) {
+  const more = p.getByRole('button', { name: 'More', exact: true });
+  if ((await more.count()) && (await more.first().getAttribute('aria-expanded')) === 'false') { await more.first().click(); await p.waitForTimeout(250); }
+}

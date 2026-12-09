@@ -35,7 +35,7 @@ it('an empty home shows every card, with nothing on them', async () => {
   expect([s.day, s.cards]).toEqual([TODAY, ['jot', 'days', 'coming', 'kitchen', 'pantry', 'projects', 'upkeep', 'things', 'collection', 'week']]);
   expect(s.days.map((d) => [d.day, d.entries])).toEqual([[TODAY, []], ['2046-03-06', []], ['2046-03-07', []]]);
   expect([s.kitchen, s.pantry, s.projects, s.things, s.collection]).toEqual([
-    { meals: [], to_buy: 0, short: [], use_up: null }, { low: [], expiring: [] }, [], { low: [], total: 0 }, { total: 0, wanted: 0, lent: [], lately: [], added: [], added_count: 0 }]);
+    { meals: [], to_buy: 0, short: [], use_up: null, eat_soon: [] }, { low: [], expiring: [] }, [], { low: [], total: 0 }, { total: 0, wanted: 0, lent: [], lately: [], added: [], added_count: 0 }]);
 });
 
 it('the kitchen card names what is going off, and the best recipe for it, when something is', async () => {

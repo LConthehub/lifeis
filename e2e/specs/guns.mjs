@@ -169,7 +169,7 @@ await gone.getByLabel(/Who to/).fill('A friend at the club');
 await gone.getByRole('button', { name: 'Keep it' }).click(); await wait(1200);
 check('a gun marked as gone keeps its record and its serial', (await api(ana, 'GET', '/api/things/guns')).json.some((g) => g.name === 'Old shotgun' && g.serial === 'S-77' && g.gone?.how === 'sold'));
 await ana.goto(base + '/things'); await wait(1200);
-await ana.getByRole('link', { name: 'List of guns' }).click(); await wait(1500);
+await openMore(ana); await ana.getByRole('link', { name: 'List of guns' }).click(); await wait(1500);
 main = await ana.locator('main').innerText();
 check('the printable list has her rifle with its serial, maker, caliber, the day bought and the price', /Deer rifle/.test(main) && main.includes(SERIAL) && /Ruger/.test(main) && /\.308 Win/.test(main) && /November 2, 2040/.test(main) && /\$649\.00/.test(main));
 check('the sold gun is under No longer owned, with its serial', /No longer owned[\s\S]*Old shotgun[\s\S]*S-77/.test(main) && /No longer have it: Sold/.test(main));
@@ -192,3 +192,9 @@ for (const [file, url] of [['guns-gun-375-dark', `/things/${rifleId}`], ['guns-l
   await page.screenshot({ path: `${shots}/${file}.png`, fullPage: true });
 }
 await browser.close();
+
+/** Now-and-then tools sit behind More: open it (once) before using one. */
+async function openMore(p = page) {
+  const more = p.getByRole('button', { name: 'More', exact: true });
+  if ((await more.count()) && (await more.first().getAttribute('aria-expanded')) === 'false') { await more.first().click(); await p.waitForTimeout(250); }
+}

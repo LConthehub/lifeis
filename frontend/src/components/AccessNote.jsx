@@ -28,7 +28,7 @@ export default function AccessNote({ show, pathname }) {
   // Only on the screen: on paper it sat on top of every sheet, and pushed a whole-page sheet onto a second page.
   return (
     <div data-access={access.state} className={`mb-3 rounded-lg px-3 py-2 text-sm print:hidden ${access.state === 'ended' ? 'bg-honey-100 text-honey-700' : 'bg-life-50 text-life-800 dark:bg-life-800 dark:text-life-50'}`}>
-      {text} <Link to="/settings#unlock" className="font-medium underline">{unlockTools()?.mode() === 'windows' ? 'How to unlock' : `Unlock for ${access.price}, once`}</Link>
+      {text} <Link to="/settings#unlock" className="inline-flex min-h-11 items-center whitespace-nowrap font-semibold underline decoration-life-300 decoration-2 underline-offset-4 hover:decoration-life-600 dark:decoration-life-500">{unlockTools()?.mode() === 'windows' ? 'How to unlock' : `Unlock for ${access.price}, once`}</Link>
       {access.state === 'ended' && <UnlockButtons price={access.price} />}
     </div>
   );

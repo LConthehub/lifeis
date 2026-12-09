@@ -40,6 +40,7 @@ import { careRoutes } from './careRoutes.ts';
 import { householdRoutes } from './householdRoutes.ts';
 import { medicineRoutes } from './medicineRoutes.ts';
 import { shoppingRoutes } from './shoppingRoutes.ts';
+import { nextTripRoutes } from './nextTripRoutes.ts';
 import { recallRoutes } from './recallRoutes.ts';
 import { startRoutes } from './startRoutes.ts';
 import { licenseRoutes } from './licenseRoutes.ts';
@@ -47,6 +48,8 @@ import { renterRoutes } from './renterRoutes.ts';
 import { exportRoutes } from './exportRoutes.ts';
 import { tagRoutes } from './tagRoutes.ts';
 import { cookingModeRoutes } from './cookingModeRoutes.ts';
+import { trashRoutes, withTrash } from './trashRoutes.ts';
+import { webhookRoutes, withHooks } from './webhookRoutes.ts';
 
 export type Outside = {
   /** How the weather and the barcode lookups are asked. Left out: they can't be turned on. */
@@ -182,7 +185,9 @@ export function everydayRoutes(db: Db, options: Outside = {}): Route[] {
     };
   };
 
-  return [
+  // Every delete of something kept goes through the trash first (trashRoutes.ts), and every change is told to the
+  // webhooks that hear it (webhookRoutes.ts).
+  return withHooks(db, outside, withTrash(db, [
     // What Life Is calls the person (their sign-in name stays as it is).
     ['GET', /^\/api\/account\/name$/, async (c) => ({ json: await displayName(db, c.user.id).get() })],
     ['PUT', /^\/api\/account\/name$/, async (c) => ({ json: await displayName(db, c.user.id).set(c.body.display_name) })],
@@ -422,6 +427,28 @@ export function everydayRoutes(db: Db, options: Outside = {}): Route[] {
     ['POST', /^\/api\/kitchen\/pantry\/(\d{1,15})\/opened$/, async (c) => ({ json: await c.kitchen.openBatch(c.id, { batch_id: read.maybeNumber(c.body, 'batch_id'), quantity: read.maybeNumber(c.body, 'quantity'), ...(Object.hasOwn(c.body, 'expires_on') ? { expires_on: read.maybeText(c.body, 'expires_on') } : {}) }) })],
     ['POST', /^\/api\/kitchen\/pantry\/(\d{1,15})\/batch$/, async (c) => ({ json: await c.kitchen.changeBatch(c.id, { batch_id: read.maybeNumber(c.body, 'batch_id'), ...(Object.hasOwn(c.body, 'quantity') ? { quantity: read.maybeNumber(c.body, 'quantity') } : {}), ...(Object.hasOwn(c.body, 'expires_on') ? { expires_on: read.maybeText(c.body, 'expires_on') } : {}) }) })],
     ['DELETE', /^\/api\/kitchen\/pantry\/(\d{1,15})$/, async (c) => (await c.kitchen.deletePantry(c.id), { status: 204 })],
+    // Leftovers: cooked food kept a few days. Saved after cooking or by hand; closed as ate it, used it or tossed it.
+    ['GET', /^\/api\/kitchen\/leftovers$/, async (c) => ({ json: await c.kitchen.listLeftovers() })],
+    ['POST', /^\/api\/kitchen\/leftovers$/, async (c) => ({
+      status: 201,
+      json: await c.kitchen.addLeftover({
+        label: read.maybeText(c.body, 'label'), recipe_id: read.maybeWhole(c.body, 'recipe_id'), portions: read.maybeNumber(c.body, 'portions'),
+        made_on: read.maybeText(c.body, 'made_on'), keep_days: read.maybeWhole(c.body, 'keep_days'), eat_by: read.maybeText(c.body, 'eat_by'),
+        place_id: read.maybeWhole(c.body, 'place_id'), as_food: read.yesNo(c.body, 'as_food', false),
+        food_name: read.maybeText(c.body, 'food_name'), food_quantity: read.maybeNumber(c.body, 'food_quantity'), food_unit: read.maybeText(c.body, 'food_unit'),
+      }),
+    })],
+    ['PUT', /^\/api\/kitchen\/leftovers\/(\d{1,15})$/, async (c) => ({
+      json: await c.kitchen.changeLeftover(c.id, {
+        ...(Object.hasOwn(c.body, 'label') ? { label: read.maybeText(c.body, 'label') } : {}),
+        ...(Object.hasOwn(c.body, 'portions') ? { portions: read.maybeNumber(c.body, 'portions') } : {}),
+        ...(Object.hasOwn(c.body, 'eat_by') ? { eat_by: read.maybeText(c.body, 'eat_by') } : {}),
+        ...(Object.hasOwn(c.body, 'keep_days') ? { keep_days: read.maybeWhole(c.body, 'keep_days') } : {}),
+        ...(Object.hasOwn(c.body, 'place_id') ? { place_id: read.maybeWhole(c.body, 'place_id') } : {}),
+      }),
+    })],
+    ['POST', /^\/api\/kitchen\/leftovers\/(\d{1,15})\/close$/, async (c) => ({ json: await c.kitchen.closeLeftover(c.id, read.text(c.body, 'outcome')) })],
+    ['DELETE', /^\/api\/kitchen\/leftovers\/(\d{1,15})$/, async (c) => (await c.kitchen.deleteLeftover(c.id), { status: 204 })],
 
     ['GET', /^\/api\/kitchen\/plan$/, async (c) => {
       const start = c.query.get('start');
@@ -439,6 +466,7 @@ export function everydayRoutes(db: Db, options: Outside = {}): Route[] {
         day: read.text(c.body, 'day'), meal: read.maybeText(c.body, 'meal') ?? 'dinner', recipe_id: read.maybeWhole(c.body, 'recipe_id'),
         title: read.maybeText(c.body, 'title'), servings: read.maybeNumber(c.body, 'servings'),
         meal_name_id: read.maybeWhole(c.body, 'meal_name_id'), any_time: read.yesNo(c.body, 'any_time', false), leftover: read.yesNo(c.body, 'leftover', false), note: read.maybeText(c.body, 'note'),
+        leftover_id: read.maybeWhole(c.body, 'leftover_id'),
       }),
     })],
     // Change one planned meal: only what is sent changes (null clears a meal name, a note or the servings).
@@ -525,6 +553,8 @@ export function everydayRoutes(db: Db, options: Outside = {}): Route[] {
       }),
     })],
 
+    // What the pantry already has of what is on the list (in date, not marked low), for the note "You have 2 cups at home".
+    ['GET', /^\/api\/kitchen\/grocery\/at-home$/, async (c) => ({ json: await c.kitchen.atHome() })],
     ['GET', /^\/api\/kitchen\/grocery$/, async (c) => ({ json: await c.kitchen.listGrocery() })],
     ['POST', /^\/api\/kitchen\/grocery$/, async (c) => ({
       status: 201,
@@ -555,6 +585,7 @@ export function everydayRoutes(db: Db, options: Outside = {}): Route[] {
       ({ json: await c.kitchen.tickGrocery(c.id, { done: read.yesNo(c.body, 'done'), put_away: read.yesNo(c.body, 'put_away', true) }) })],
     ['DELETE', /^\/api\/kitchen\/grocery\/(\d{1,15})$/, async (c) => (await c.kitchen.deleteGrocery(c.id), { status: 204 })],
 
+    ...nextTripRoutes(db),
     ...makingRoutes(db, options.photos),
     ...moneyRoutes(db, options.bank),
     ...splitRoutes(db),
@@ -585,5 +616,7 @@ export function everydayRoutes(db: Db, options: Outside = {}): Route[] {
     ...jottingRoutes(db),
     ...renterRoutes(db),
     ...recordRoutes(db),
-  ];
+    ...trashRoutes(db),
+    ...webhookRoutes(db, outside),
+  ]));
 }

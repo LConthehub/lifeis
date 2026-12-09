@@ -233,6 +233,12 @@ export function reminders(db: Db, owner: number, clock: Clock = () => new Date()
         lines.push({ kind: 'low', icon: '🥫', title: p.name, detail: p.days_left < 0 ? 'past its date' : p.days_left === 0 ? 'use it today' : `use within ${plural(p.days_left, 'day')}`, link: '/pantry', urgent: p.days_left <= 0 });
       }
       for (const name of pantry.low) lines.push({ kind: 'low', icon: '🛒', title: name, detail: 'running low in the pantry', link: '/pantry', urgent: false });
+      // A leftover on its last safe day: said once, that morning.
+      for (const l of await kitchen(db, owner, clock).listLeftovers()) {
+        if (l.days_left !== 0) continue;
+        const what = /^[A-Z][a-z]/.test(l.label) ? l.label.charAt(0).toLowerCase() + l.label.slice(1) : l.label;
+        lines.push({ kind: 'low', icon: '🥫', title: `Eat the ${what} today`, detail: 'last safe day', link: '/pantry', urgent: true });
+      }
     }
     if (s.covers.dates) {
       const cal = calendar(db, owner, clock);

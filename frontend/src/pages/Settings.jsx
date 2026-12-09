@@ -4,7 +4,7 @@ import Icon from '../components/Icon';
 import { Link, Navigate, useLocation, useNavigate, useParams } from 'react-router-dom';
 import axios from 'axios';
 import { OnOffBox, ForgetIt, usePaused } from '../components/OnOff';
-import { Field, HowThisWorks, inputClass, buttonClass, quietButtonClass, cardClass, errorMessage } from '../components/ui';
+import { Field, HowThisWorks, actionClass, inputClass, buttonClass, quietButtonClass, cardClass, errorMessage } from '../components/ui';
 import { hideNowOn, setHideNowOn } from '../screenGuard';
 import { isBrowserDemo } from '../browserDemo.js';
 import { LifeAreasPicker } from '../components/LifeAreas';
@@ -18,8 +18,12 @@ import { RemindersSettings } from '../components/Reminders';
 import { RecallAlertsService } from '../components/Recalls';
 import { BankReadingService } from '../components/BankReading';
 import { PeopleSignIn, SignInSecurity } from '../components/Security';
+import SingleSignOn from '../components/SingleSignOn';
 import { HouseholdPeople } from '../components/HouseholdPeople';
 import { PersonalKeys } from '../components/Keys';
+import { ApiKeys } from '../components/ApiKeys';
+import Trash from '../components/Trash';
+import { WebhooksService } from '../components/Webhooks';
 import YourFiles, { CopyNotice, noteCopyMade } from '../components/YourFiles';
 import BusyLink from '../components/BusyLink';
 import UnlockButtons, { AddWindows } from '../components/UnlockButtons';
@@ -70,6 +74,8 @@ const GROUPS = [
       { id: 'photos', title: 'Photos from Immich', words: 'immich pictures plans memories', render: () => <Plain><PhotoLibraryService /></Plain> },
       { id: 'media', title: 'Jellyfin or Emby', words: 'media server films shows music jellyfin emby', render: () => <MediaServers /> },
       { id: 'bank', title: 'Bank accounts (SimpleFIN)', words: 'bank account simplefin spending transactions read import card checking credit union token bridge', render: () => <Plain><BankReadingService /></Plain> },
+      { id: 'webhooks', title: 'Webhooks', words: 'webhook webhooks home assistant automation script notify when changes hook api signed secret', render: () => <Plain><WebhooksService /></Plain> },
+      { id: 'api-keys', title: 'API keys', words: 'api key keys token bearer script scripts program developer read change automation curl home assistant hacs', when: server, render: () => <Plain><ApiKeys /></Plain> },
       { id: 'recalls', title: 'Recall alerts', words: 'car vehicle recall nhtsa safety make model year vin', render: () => <Plain><RecallAlertsService /></Plain> },
       // Behind "More" on purpose (owner, Nov 25, 2026): many people want a space free of AI. It is there for
       // whoever looks (More, or searching), and opens by itself once it is on.
@@ -86,6 +92,7 @@ const GROUPS = [
       { id: 'hide-now', title: 'Hide now', words: 'hide cover screen blank panic privacy quick esc escape sign out', when: () => !isBrowserDemo, render: () => <HideNow /> },
       { id: 'password', title: 'Password', words: 'change password', when: server, render: () => <PasswordForm /> },
       { id: 'security', title: 'Sign-in security', words: 'two-step 2fa authenticator totp passkey recovery codes fingerprint face webauthn lock', when: server, render: () => <SignInSecurity /> },
+      { id: 'single-sign-on', title: 'Single sign-on', words: 'sso openid connect oidc authentik authelia pocket id keycloak provider link unlink', when: () => server() && !linkedServer(), render: ({ user }) => <SingleSignOn user={user} /> },
       { id: 'keys', title: 'Personal keys', words: 'siri shortcuts voice key keys iphone api token bearer ask speak', render: () => <PersonalKeys /> },
       { id: 'household', title: 'Your household', words: 'children pets kids person in charge step down join same copies add rename remove adults', when: server, render: () => <HouseholdPeople /> },
       { id: 'people', title: 'People in this Life Is', words: 'user account add family person locked out two-step passkey', when: (user) => server() && user.is_admin, render: () => <div className="space-y-4"><AddPerson /><PeopleSignIn /></div> },
@@ -96,6 +103,7 @@ const GROUPS = [
     id: 'data', label: 'Your data', icon: 'data',
     sections: [
       { id: 'unlock', title: 'Unlocking Life Is', words: 'trial pay price purchase buy free', when: onDevice, render: () => <Unlock /> },
+      { id: 'trash', title: 'Trash', words: 'trash deleted delete undo bring back restore recover removed bin bring back 30 days', render: () => <Trash /> },
       { id: 'last-copy', title: 'Your copy', words: 'last copy made backup download how long ago lost phone remind digest', render: () => <CopyNotice hasBackup={onDevice()} /> },
       { id: 'backup', title: 'Backups', words: 'backup restore export file passphrase drive icloud', when: onDevice, render: () => <DeviceBackup /> },
       { id: 'backup-copy', title: 'A second backup copy', words: 'second copy off the computer webdav nextcloud second drive backup nightly passphrase offsite', when: (user) => server() && user.is_admin, render: () => <Plain><SecondCopy /></Plain> },
@@ -161,7 +169,7 @@ function Look() {
 const Plain = ({ children }) => <div className={`${cardClass} space-y-6 [&>div]:py-0 [&_h3]:font-semibold [&_h3]:text-life-800 dark:[&_h3]:text-life-50`}>{children}</div>;
 
 // A kid or a helper reaches only their own sign-in and look; the rest is for adults (the server holds the line, see server/src/kinds.ts).
-const OWN_ONLY = ['your-name', 'look', 'idle', 'password', 'sign-out'];
+const OWN_ONLY = ['your-name', 'look', 'idle', 'password', 'sign-out', 'trash'];
 const visibleGroups = (user) => GROUPS
   .map((g) => ({ ...g, sections: g.sections.filter((s) => (!s.when || s.when(user)) && (!user?.kind || user.kind === 'adult' || OWN_ONLY.includes(s.id))) }))
   .filter((g) => g.sections.length);
@@ -217,7 +225,7 @@ export default function Settings({ user, onLogout, onLifeChanged }) {
       <div>
         <h1 className="text-xl font-semibold text-life-800 dark:text-life-50">Settings</h1>
         {!onDevice() && <p className="text-sm text-gray-600 dark:text-life-200">Signed in as <span className="font-medium">{user.username}</span>{user.is_admin ? ' (admin)' : ''}</p>}
-        <Link to="/privacy-check" className="inline-flex min-h-[44px] items-center text-sm text-life-600 underline dark:text-life-200" data-privacy-link>Privacy check-up: what could other people see?</Link>
+        <Link to="/privacy-check" className={`${actionClass} mt-2`} data-privacy-link>Privacy check-up: what could other people see?</Link>
       </div>
 
       {/* Phone: the list of groups, until one is picked. */}

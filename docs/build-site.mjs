@@ -351,7 +351,7 @@ ${TESTERS_FIRST ? '' : androidSection}
 const RELEASED = true;
 const IMAGE = 'ghcr.io/lconthehub/lifeis:latest';
 // The order the guides are listed in.
-const GUIDES = ['getting-started', 'home', 'upkeep', 'licenses', 'garden', 'kitchen', 'money', 'routines', 'care', 'plans', 'holidays', 'trips', 'tags', 'collection', 'mail', 'bank-reading', 'phone', 'siri', 'ai-app', 'your-data', 'troubleshooting'];
+const GUIDES = ['getting-started', 'home', 'upkeep', 'licenses', 'garden', 'kitchen', 'money', 'routines', 'care', 'plans', 'holidays', 'trips', 'tags', 'collection', 'mail', 'bank-reading', 'phone', 'siri', 'home-assistant', 'ai-app', 'your-data', 'troubleshooting'];
 // Guides that have a page but stay out of the list, the side menu and the "Next" links: AI is kept out of sight for people who
 // want none of it (owner, Nov 25, 2026). They are reached from Your data, the privacy policy and the app's own Settings.
 const QUIET = ['ai-app'];

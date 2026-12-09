@@ -57,6 +57,8 @@ export function isPaidPath(path: string): boolean {
   const part = /^\/api\/([a-z-]+)/.exec(path)?.[1];
   // Working out what a split would come to writes nothing, so it stays free like reading.
   if (path === '/api/splits/preview') return false;
+  // Closing the after-trip card changes no money, so it can always be put away.
+  if (/^\/api\/shopping\/trips\/[0-9]+\/dismiss$/.test(path)) return false;
   // A short request from Siri, Google or a link belongs to the part of Life Is it touches.
   const action = /^\/api\/actions\/([a-z-]+)/.exec(path)?.[1];
   if (action) return ACTION_LIST.find((a) => a.id === action)?.part !== 'kitchen';
