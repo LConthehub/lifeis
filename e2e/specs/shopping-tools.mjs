@@ -46,7 +46,7 @@ await send('PUT', '/api/shopping/marks/' + (await send('GET', '/api/kitchen/groc
 await page.getByLabel('Price of soap').first().fill('10.00');
 await page.getByLabel('Got soap').click(); await wait(900);
 const t = (await send('GET', '/api/shopping')).trip;
-say('the bar counts the tax on the taxable item: ' + JSON.stringify([t.tax_cents, t.total_cents]), t.tax_cents === 83 && t.total_cents === 1483 && (await bar.getAttribute('aria-valuenow')) === '1483' && /with \$0\.83 tax/.test(await page.locator('[data-budget-line]').innerText()));
+say('the bar counts the tax on the taxable item: ' + JSON.stringify([t.tax_cents, t.total_cents]), t.tax_cents === 83 && t.total_cents === 1483 && (await bar.getAttribute('aria-valuenow')) === '1483' && /counting \$0\.83 tax/.test(await page.locator('[data-budget-line]').innerText()));
 await page.screenshot({ path: shots + '/shopping-tools-1-bar-375.png' });
 await noSideways('the Groceries page with the bar');
 
@@ -59,7 +59,7 @@ await page.getByLabel('Price of candy').first().fill('2.00');
 await page.getByLabel('Got candy').click(); await wait(900);
 await page.locator('[data-got="candy"] [data-mark="treat"]').click(); await wait(600);
 const said = flat(await page.locator('[data-treat-say]').innerText());
-say('the next treat says the money is used up, and goes in anyway: ' + said, /Treat money is used up\. candy goes in anyway/.test(said) && (await send('GET', '/api/kitchen/grocery')).find((g) => g.label === 'candy').done);
+say('the next treat says the money is used up, and goes in anyway: ' + said, /Treat money is used up\. Candy goes in anyway/.test(said) && (await send('GET', '/api/kitchen/grocery')).find((g) => g.label === 'candy').done);
 await page.screenshot({ path: shots + '/shopping-tools-2-treat-375.png' });
 say('the treat note does not fit more than the bar (fits 375px)', await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth));
 
