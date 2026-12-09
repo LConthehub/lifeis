@@ -66,6 +66,7 @@ const SUITE = [
   { specs: ['search'] },
   { specs: ['records'] },
   { specs: ['things-kept'] },
+  { specs: ['donate-pile'] },
   { specs: ['things-pieces'] },
   { specs: ['thing-links'] },
   { specs: ['collection-things'] },

@@ -53,6 +53,8 @@ export const OPEN = new Set<string>([
   'GET things/places', 'POST things/places', 'PUT things/places/:id', 'DELETE things/places/:id',
   'GET things/items', 'POST things/items', 'GET things/items/:id', 'PUT things/items/:id', 'DELETE things/items/:id',
   'POST things/items/:id/move', 'POST things/items/:id/gone', 'DELETE things/items/:id/gone', 'GET things/items/:id/history',
+  'GET things/donate', 'GET things/donated', 'GET things/donate/places', 'PUT things/donate/places/:id', 'DELETE things/donate/places/:id',
+  'PUT things/items/:id/donate', 'DELETE things/items/:id/donate', 'POST things/items/:id/dropped-off', 'DELETE things/items/:id/dropped-off',
   'POST things/items/:id/uses', 'DELETE things/uses/:id',
   'GET things/items/:id/documents', 'POST things/items/:id/documents', 'GET things/documents/:id', 'DELETE things/documents/:id',
   'GET things/items/:id/photo', 'PUT things/items/:id/photo', 'DELETE things/items/:id/photo',

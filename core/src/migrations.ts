@@ -2925,6 +2925,31 @@ export const MIGRATIONS: Migration[] = [
       )`,
     ],
   },
+  {
+    number: 125,
+    name: 'a donate pile for things: places to donate to, and the things marked to go there',
+    statements: [
+      // A place a person gives things to ("Goodwill on Main", "church sale"), with a note ("back door, closed Sundays"). Names typed before are offered again.
+      `CREATE TABLE donate_places (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        owner_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+        name TEXT NOT NULL,
+        note TEXT,
+        created_at TEXT NOT NULL,
+        UNIQUE (owner_id, name COLLATE NOCASE)
+      )`,
+      // A thing marked to donate. While dropped_on is empty it stays where it is, in Things and search. "Dropped off" sets dropped_on and
+      // dropped_to (the place's name then, so a later rename does not change a receipt list) and the thing leaves Things the way a given-away one does.
+      `CREATE TABLE item_donations (
+        item_id INTEGER PRIMARY KEY REFERENCES items(id) ON DELETE CASCADE,
+        place_id INTEGER NOT NULL REFERENCES donate_places(id),
+        marked_on TEXT NOT NULL,
+        dropped_on TEXT,
+        dropped_to TEXT
+      )`,
+      `CREATE INDEX idx_item_donations_place ON item_donations(place_id)`,
+    ],
+  },
 ];
 
 export const LATEST =MIGRATIONS[MIGRATIONS.length - 1]!.number;

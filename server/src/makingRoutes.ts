@@ -250,6 +250,18 @@ export function makingRoutes(db: Db, tools?: { fetcher: Fetcher; sealer: Sealer 
       json: await things(c).letGo(c.id, { how: read.text(c.body, 'how'), day: read.maybeText(c.body, 'day'), to: read.maybeText(c.body, 'to'), price_cents: read.maybeWhole(c.body, 'price_cents') }),
     })],
     ['DELETE', at('things/items/:id/gone'), async (c) => ({ json: await things(c).takeBack(c.id) })],
+    // The donate pile: mark a thing to donate (it stays in Things), change where, take the mark off, drop it off, undo that.
+    ['GET', at('things/donate'), async (c) => ({ json: await things(c).donatePile() })],
+    ['GET', at('things/donated'), async (c) => ({ json: await things(c).donated() })],
+    ['GET', at('things/donate/places'), async (c) => ({ json: await things(c).listDonatePlaces() })],
+    ['PUT', at('things/donate/places/:id'), async (c) => ({ json: await things(c).updateDonatePlace(c.id, { name: read.text(c.body, 'name'), note: read.maybeText(c.body, 'note') }) })],
+    ['DELETE', at('things/donate/places/:id'), async (c) => ({ json: await things(c).deleteDonatePlace(c.id) })],
+    ['PUT', at('things/items/:id/donate'), async (c) => ({
+      json: await things(c).markDonate(c.id, { place_id: read.maybeWhole(c.body, 'place_id'), place: read.maybeText(c.body, 'place'), ...(sent(c.body, 'note') ? { note: read.maybeText(c.body, 'note') } : {}) }),
+    })],
+    ['DELETE', at('things/items/:id/donate'), async (c) => ({ json: await things(c).clearDonate(c.id) })],
+    ['POST', at('things/items/:id/dropped-off'), async (c) => ({ json: await things(c).dropOff(c.id, read.maybeText(c.body, 'day')) })],
+    ['DELETE', at('things/items/:id/dropped-off'), async (c) => ({ json: await things(c).undoDropOff(c.id) })],
     ['GET', at('things/items/:id/history'), async (c) => ({ json: await things(c).itemHistory(c.id) })],
     ['POST', at('things/items/:id/uses'), async (c) => ({
       status: 201,

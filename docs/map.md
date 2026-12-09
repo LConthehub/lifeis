@@ -134,6 +134,7 @@ Many routes live in one big file, `server/src/everydayRoutes.ts`. It also hands 
 
 - Pages: `frontend/src/pages/Things.jsx`, `Thing.jsx`, `Places.jsx`, `FillPlace.jsx`, `WalkThrough.jsx`,
   `ThingStickers.jsx`, `SharedThing.jsx`, `HomeReport.jsx`, `GunList.jsx`, `Packing.jsx`. Pieces:
+  `components/DonatePile.jsx` (the Donate form, the To donate list by place, the Donated list),
   `components/ListPicker.jsx` (the one picker for a kind of thing or a recipe), `SafeFor.jsx` (oven, microwave,
   dishwasher and so on), `ThingPieces.jsx` (a thing's small parts that go missing)
 - Routes: `server/src/makingRoutes.ts` (`/api/things`, `/api/things/catalog` for the shared list of kinds)
@@ -143,6 +144,12 @@ Many routes live in one big file, `server/src/everydayRoutes.ts`. It also hands 
   as things, with nothing copied), `history.ts` (what happened to a thing), `whereabouts.ts` (what a scanned
   sticker was), `homebox.ts` (bringing things in from HomeBox), `packing.ts` (numbered boxes for a move)
 - Tables: `item_safe_for`, `item_pieces` (the rest of things are `items`, `kinds`, `places`)
+- Donate pile (migration 125): `donate_places` (name and note, typed once, offered again) and `item_donations` (one row per
+  marked thing; `dropped_on` and `dropped_to` set by "Dropped off"). A marked thing stays in Things. "Dropped off" also marks the
+  item gone as "given" (the way `letGo` does), so it leaves lists and search but the row is kept; undo or "I have it again"
+  clears it. Core: `markDonate`, `clearDonate`, `dropOff`, `undoDropOff`, `donatePile`, `donated` in `inventory.ts`. Routes:
+  `/api/things/donate`, `/donated`, `/donate/places`, and `/items/:id/donate` and `/dropped-off`. The connector's `find_things`
+  adds `to_donate`. Test: `core/tests/donatePile.test.ts`, walk-through `e2e/specs/donate-pile.mjs`. Not in the all-data download yet.
 - Tests: `core/tests/thingsKept.test.ts`, `records.test.ts`, `whereabouts.test.ts`, `homebox.test.ts`,
   `packing.test.ts`, `guns.test.ts`, `starters.test.ts` (the Things headings from the shared list), `safeFor.test.ts`,
   `pieces.test.ts`, `collectionThings.test.ts`, `hobbies.test.ts`, `cookware.test.ts`

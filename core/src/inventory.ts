@@ -111,6 +111,15 @@ export type DocumentKind = (typeof DOCUMENT_KINDS)[number];
 export type ItemDocument = { id: number; item_id: number; kind: DocumentKind; name: string; type: string; size: number; created_at: string };
 export const MAX_DOCUMENT = 12_000_000;
 const DOCUMENT_TYPES = ['application/pdf', 'image/jpeg', 'image/png', 'image/webp'];
+/** A thing marked to donate: where, since when, and (once it has been taken there) the day. */
+export type Donate = { place_id: number; place: string; note: string | null; marked_on: string; dropped_on: string | null };
+/** A place things are given to, with how many things wait for it and how many have gone there. */
+export type DonatePlace = { id: number; name: string; note: string | null; waiting: number; donated: number };
+export type DonatePlaceInput = { name: string; note?: string | null };
+/** What to mark a thing with: a place already kept (place_id), or a name typed (place, made if it is new, with its note). */
+export type DonateInput = { place_id?: number | null; place?: string | null; note?: string | null };
+export type DonatedLine = { item_id: number; name: string; kind: string; icon: string | null; place: string; on: string; marked_on: string };
+
 export type Item = {
   id: number;
   /** Saved with a vague name, to be named later. */
@@ -155,6 +164,8 @@ export type Item = {
   insured: boolean;
   /** When and how it went, if it did: it is then left out of the lists, but kept. Null for a thing that is here. */
   gone: Gone | null;
+  /** Marked to donate (it stays here until it is dropped off), or null. */
+  donate: Donate | null;
   /** The person's own fields on this thing. */
   own_fields: OwnField[];
   /** Whether its kind asks the "Safe for" questions. */
@@ -195,8 +206,8 @@ export function stickerCode(read: string): string | null {
   const m = /(?:^|\/p\/)([2-9A-HJ-NP-Za-hj-np-z]{10})\/?$/.exec(read.trim());
   return m ? m[1]!.toUpperCase() : null;
 }
-type ItemRow = Omit<Item, 'tag_list' | 'amount' | 'place' | 'low' | 'values' | 'set_aside' | 'free' | 'photo' | 'activities' | 'records' | 'serial_kept' | 'warranty_days' | 'asset_no' | 'insured' | 'gone' | 'own_fields' | 'safe_for_on' | 'safe_for' | 'hidden_fields' | 'needs_name'> & { photo: number; needs_name: number } & Records
-  & { asset_n: number; insured: number; gone_on: string | null; gone_how: string | null; gone_to: string | null; gone_cents: number | null; safe_on: number };
+type ItemRow = Omit<Item, 'tag_list' | 'amount' | 'place' | 'low' | 'values' | 'set_aside' | 'free' | 'photo' | 'activities' | 'records' | 'serial_kept' | 'warranty_days' | 'asset_no' | 'insured' | 'gone' | 'own_fields' | 'safe_for_on' | 'safe_for' | 'hidden_fields' | 'needs_name' | 'donate'> & { photo: number; needs_name: number } & Records
+  & { dn_place_id: number | null; dn_name: string | null; dn_note: string | null; dn_marked_on: string | null; dn_dropped_on: string | null; dn_dropped_to: string | null; asset_n: number; insured: number; gone_on: string | null; gone_how: string | null; gone_to: string | null; gone_cents: number | null; safe_on: number };
 
 /** The code out of a scanned thing's sticker: a web address ending in /t/ and the code. Null when it isn't one. */
 export function thingStickerCode(read: string): string | null {
@@ -539,9 +550,12 @@ export function inventory(db: Db, owner: number, clock: Clock = () => new Date()
       `SELECT i.id, i.kind_id, k.name AS kind, k.icon, k.guard AS guard, k.safe_for AS safe_on, i.name, i.quantity, i.unit, i.place_id, i.low_at, i.note, i.code, i.barcode,
               i.bought_on, i.bought_at, i.price_cents, i.value_cents, i.serial, i.model, i.warranty_until,
               i.asset_no AS asset_n, i.insured, i.gone_on, i.gone_how, i.gone_to, i.gone_cents, i.needs_name,
+              dn.place_id AS dn_place_id, dp.name AS dn_name, dp.note AS dn_note, dn.marked_on AS dn_marked_on, dn.dropped_on AS dn_dropped_on, dn.dropped_to AS dn_dropped_to,
               (SELECT COUNT(*) FROM item_documents d WHERE d.item_id = i.id) AS documents,
               EXISTS (SELECT 1 FROM item_photos ph WHERE ph.item_id = i.id) AS photo, i.created_at, i.updated_at
-       FROM items i JOIN kinds k ON k.id = i.kind_id WHERE i.owner_id = ?${whichSql(which)} ${where} ORDER BY i.name COLLATE NOCASE, i.id`, [owner, ...args]);
+       FROM items i JOIN kinds k ON k.id = i.kind_id
+       LEFT JOIN item_donations dn ON dn.item_id = i.id LEFT JOIN donate_places dp ON dp.id = dn.place_id
+       WHERE i.owner_id = ?${whichSql(which)} ${where} ORDER BY i.name COLLATE NOCASE, i.id`, [owner, ...args]);
     const doing = new Map<number, string[]>();
     for (const row of await q.all<{ item_id: number; activity: string }>(
       'SELECT a.item_id, a.activity FROM item_activities a JOIN items i ON i.id = a.item_id WHERE i.owner_id = ? ORDER BY a.activity COLLATE NOCASE', [owner])) {
@@ -571,7 +585,7 @@ export function inventory(db: Db, owner: number, clock: Clock = () => new Date()
       conditional.set(f.kind_id, [...(conditional.get(f.kind_id) ?? []), asField(f)]);
     }
     const answers = await safeForByItem(q, owner);
-    return tagged.map(({ bought_on, bought_at, price_cents, value_cents, serial, model, warranty_until, asset_n, insured, gone_on, gone_how, gone_to, gone_cents, safe_on, ...row }) => {
+    return tagged.map(({ bought_on, bought_at, price_cents, value_cents, serial, model, warranty_until, asset_n, insured, gone_on, gone_how, gone_to, gone_cents, safe_on, dn_place_id, dn_name, dn_note, dn_marked_on, dn_dropped_on, dn_dropped_to, ...row }) => {
       const setAside = rounded(aside.get(row.id) ?? 0, 4);
       return {
         ...row,
@@ -594,6 +608,7 @@ export function inventory(db: Db, owner: number, clock: Clock = () => new Date()
         photo: Boolean(row.photo),
         activities: doing.get(row.id) ?? [],
         needs_name: Boolean(row.needs_name),
+        donate: dn_place_id != null ? { place_id: dn_place_id, place: dn_dropped_to ?? dn_name!, note: dn_note, marked_on: dn_marked_on!, dropped_on: dn_dropped_on } : null,
       };
     });
   }
@@ -605,6 +620,18 @@ export function inventory(db: Db, owner: number, clock: Clock = () => new Date()
   }
 
   const when = () => ({ day: todayOf(clock), at: now() });
+
+  async function donatePlaces(q: Queries): Promise<DonatePlace[]> {
+    return q.all<DonatePlace>(
+      `SELECT p.id, p.name, p.note,
+              (SELECT COUNT(*) FROM item_donations d JOIN items i ON i.id = d.item_id WHERE d.place_id = p.id AND d.dropped_on IS NULL AND i.gone_on IS NULL) AS waiting,
+              (SELECT COUNT(*) FROM item_donations d WHERE d.place_id = p.id AND d.dropped_on IS NOT NULL) AS donated
+       FROM donate_places p WHERE p.owner_id = ? ORDER BY p.name COLLATE NOCASE, p.id`, [owner]);
+  }
+
+  async function donatePlaceRow(q: Queries, id: number): Promise<void> {
+    if (!(await q.get('SELECT 1 AS x FROM donate_places WHERE id = ? AND owner_id = ?', [id, owner]))) throw new Problem(404, "That place isn't there anymore");
+  }
 
   async function saveActivities(q: Queries, itemId: number, names: string[] | undefined) {
     if (names === undefined) return;
@@ -1084,8 +1111,123 @@ export function inventory(db: Db, owner: number, clock: Clock = () => new Date()
       return atomic(db, async (tx) => {
         await ownedItem(tx, id);
         await tx.run('UPDATE items SET gone_on = NULL, gone_how = NULL, gone_to = NULL, gone_cents = NULL, updated_at = ? WHERE id = ?', [now(), id]);
+        // Taken back after a drop-off: it is here again, and still marked to donate.
+        await tx.run('UPDATE item_donations SET dropped_on = NULL, dropped_to = NULL WHERE item_id = ?', [id]);
         return item(tx, id);
       });
+    },
+
+    // ---------- the donate pile ----------
+
+    /** Every place things are given to, typed before or not, with what waits there and what has gone. */
+    listDonatePlaces: () => donatePlaces(db),
+
+    /** Change a place's name or its note ("back door, closed Sundays"). Things already dropped off keep the name they went to. */
+    updateDonatePlace(id: number, input: DonatePlaceInput): Promise<DonatePlace[]> {
+      return atomic(db, async (tx) => {
+        await donatePlaceRow(tx, id);
+        const name = clean(input.name, 80);
+        if (!name) throw new Problem(400, 'Give the place a name');
+        const same = await tx.get<{ id: number }>('SELECT id FROM donate_places WHERE owner_id = ? AND name = ? COLLATE NOCASE AND id <> ?', [owner, name, id]);
+        if (same) throw new Problem(409, 'You already have a place with that name');
+        await tx.run('UPDATE donate_places SET name = ?, note = ? WHERE id = ?', [name, clean(input.note, 500), id]);
+        return donatePlaces(tx);
+      });
+    },
+
+    /** Take a place off the list. Only one nothing was marked for or dropped at: otherwise the receipts would lose it. */
+    deleteDonatePlace(id: number): Promise<DonatePlace[]> {
+      return atomic(db, async (tx) => {
+        await donatePlaceRow(tx, id);
+        if (await tx.get('SELECT 1 AS x FROM item_donations WHERE place_id = ?', [id])) {
+          throw new Problem(409, 'Things are marked for this place, or were dropped off there. Move them first, or keep the place.');
+        }
+        await tx.run('DELETE FROM donate_places WHERE id = ?', [id]);
+        return donatePlaces(tx);
+      });
+    },
+
+    /** Mark a thing to donate, or change where it is going. It stays where it is until it is dropped off. */
+    markDonate(id: number, input: DonateInput): Promise<Item> {
+      return atomic(db, async (tx) => {
+        const before = await item(tx, id);
+        if (before.gone) throw new Problem(409, 'That is not here anymore, so it cannot be marked to donate');
+        if (before.guard) throw new Problem(400, 'Guns and ammunition cannot be marked to donate here');
+        let place: number;
+        if (input.place_id != null) {
+          await donatePlaceRow(tx, input.place_id);
+          place = input.place_id;
+        } else {
+          const name = clean(input.place, 80);
+          if (!name) throw new Problem(400, 'Pick where it is going, or type a name');
+          const known = await tx.get<{ id: number }>('SELECT id FROM donate_places WHERE owner_id = ? AND name = ? COLLATE NOCASE', [owner, name]);
+          if (known) {
+            place = known.id;
+            if (input.note !== undefined) await tx.run('UPDATE donate_places SET note = ? WHERE id = ?', [clean(input.note, 500), place]);
+          } else {
+            place = (await tx.run('INSERT INTO donate_places (owner_id, name, note, created_at) VALUES (?, ?, ?, ?)', [owner, name, clean(input.note, 500), now()])).lastId;
+          }
+        }
+        if (await tx.get('SELECT 1 AS x FROM item_donations WHERE item_id = ?', [id])) {
+          await tx.run('UPDATE item_donations SET place_id = ?, dropped_on = NULL, dropped_to = NULL WHERE item_id = ?', [place, id]);
+        } else {
+          await tx.run('INSERT INTO item_donations (item_id, place_id, marked_on) VALUES (?, ?, ?)', [id, place, todayOf(clock)]);
+        }
+        await tx.run('UPDATE items SET updated_at = ? WHERE id = ?', [now(), id]);
+        return item(tx, id);
+      });
+    },
+
+    /** Take the mark off: it was never going anywhere. */
+    clearDonate(id: number): Promise<Item> {
+      return atomic(db, async (tx) => {
+        const before = await item(tx, id);
+        if (before.donate?.dropped_on) throw new Problem(409, 'That was already dropped off. Undo that first.');
+        await tx.run('DELETE FROM item_donations WHERE item_id = ?', [id]);
+        await tx.run('UPDATE items SET updated_at = ? WHERE id = ?', [now(), id]);
+        return item(tx, id);
+      });
+    },
+
+    /** "Dropped off": it leaves Things (kept, as given away to the place, on that day) and goes on the Donated list. */
+    dropOff(id: number, day?: string | null): Promise<Item> {
+      return atomic(db, async (tx) => {
+        const before = await item(tx, id);
+        if (before.gone) throw new Problem(409, 'That is not here anymore');
+        if (!before.donate) throw new Problem(400, 'Mark it to donate first');
+        if (day != null && day !== '' && !dayOrNull(day)) throw new Problem(400, 'Pick the day you dropped it off');
+        const on = dayOrNull(day) ?? todayOf(clock);
+        await tx.run('UPDATE items SET gone_on = ?, gone_how = ?, gone_to = ?, gone_cents = NULL, updated_at = ? WHERE id = ?', [on, 'given', before.donate.place, now(), id]);
+        await tx.run('UPDATE item_donations SET dropped_on = ?, dropped_to = ? WHERE item_id = ?', [on, before.donate.place, id]);
+        return item(tx, id);
+      });
+    },
+
+    /** Undo "dropped off": it is back in Things and still on the To donate list. */
+    undoDropOff(id: number): Promise<Item> {
+      return atomic(db, async (tx) => {
+        const before = await item(tx, id);
+        if (!before.donate?.dropped_on) throw new Problem(409, 'That was not dropped off');
+        await tx.run('UPDATE items SET gone_on = NULL, gone_how = NULL, gone_to = NULL, gone_cents = NULL, updated_at = ? WHERE id = ?', [now(), id]);
+        await tx.run('UPDATE item_donations SET dropped_on = NULL, dropped_to = NULL WHERE item_id = ?', [id]);
+        return item(tx, id);
+      });
+    },
+
+    /** What waits to be taken, grouped by place (only places with something waiting), and every place kept. */
+    async donatePile(): Promise<{ places: DonatePlace[]; groups: { place: DonatePlace; items: Item[] }[] }> {
+      const all = await donatePlaces(db);
+      const waiting = await items(db, ' AND k.guard IS NULL AND i.id IN (SELECT item_id FROM item_donations WHERE dropped_on IS NULL)');
+      const groups = all.map((place) => ({ place, items: waiting.filter((i) => i.donate?.place_id === place.id) })).filter((g) => g.items.length > 0);
+      return { places: all, groups };
+    },
+
+    /** What has been dropped off, newest first: the name, the place and the day, for a tax receipt. */
+    async donated(): Promise<DonatedLine[]> {
+      return db.all<DonatedLine>(
+        `SELECT i.id AS item_id, i.name, k.name AS kind, k.icon, d.dropped_to AS place, d.dropped_on AS "on", d.marked_on
+         FROM item_donations d JOIN items i ON i.id = d.item_id JOIN kinds k ON k.id = i.kind_id
+         WHERE i.owner_id = ? AND d.dropped_on IS NOT NULL ORDER BY d.dropped_on DESC, i.name COLLATE NOCASE, i.id`, [owner]);
     },
 
     /** Put a thing somewhere else (or nowhere), keeping where it was in its history. */
