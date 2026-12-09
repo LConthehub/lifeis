@@ -117,14 +117,57 @@ function clientIp(req: IncomingMessage): string {
   return plainAddress(req.socket.remoteAddress ?? '?');
 }
 
-/** The addresses in a TRUSTED_PROXY setting: comma separated, anything that is not an address left out. */
-export function parseProxies(setting: string | undefined): Set<string> {
-  const found = new Set<string>();
+/** The proxies a TRUSTED_PROXY setting names. `size` is how many entries were understood. */
+export type Proxies = { readonly size: number; has(address: string): boolean };
+
+/**
+ * The addresses in a TRUSTED_PROXY setting: comma separated. Each is one address (10.0.0.5) or a range of them
+ * (10.21.0.0/16, for an app store's own network such as Umbrel's). Anything else is left out, and so is a range wider
+ * than /8 (or /16 for IPv6), which would trust much of the internet.
+ */
+export function parseProxies(setting: string | undefined): Proxies {
+  const list = new BlockList();
+  let size = 0;
   for (const part of (setting ?? '').split(',')) {
-    const address = plainAddress(part.trim());
-    if (isIP(address) !== 0) found.add(address);
+    const [given, bits, ...extra] = part.trim().split('/');
+    const address = plainAddress(given ?? '');
+    const family = isIP(address);
+    if (family === 0 || extra.length) continue;
+    const type = family === 4 ? 'ipv4' : 'ipv6';
+    if (bits === undefined) {
+      list.addAddress(address, type);
+      size += 1;
+      continue;
+    }
+    const prefix = Number(bits);
+    if (!/^\d+$/.test(bits) || prefix < (family === 4 ? 8 : 16) || prefix > (family === 4 ? 32 : 128)) continue;
+    list.addSubnet(address, prefix, type);
+    size += 1;
   }
-  return found;
+  return {
+    size,
+    has(candidate: string) {
+      const address = plainAddress(candidate);
+      const family = isIP(address);
+      return size > 0 && family !== 0 && list.check(address, family === 4 ? 'ipv4' : 'ipv6');
+    },
+  };
+}
+
+/**
+ * The visitor a trusted proxy passed along: the right-most address in X-Forwarded-For that is not itself a trusted
+ * proxy. Nothing when the request did not come from a trusted proxy, or the header is missing or muddled.
+ */
+function forwardedVisitor(req: IncomingMessage, proxies: Proxies): string | undefined {
+  if (proxies.size === 0 || !proxies.has(clientIp(req))) return undefined;
+  const header = req.headers['x-forwarded-for'];
+  const hops = (Array.isArray(header) ? header.join(',') : header ?? '').split(',').map((hop) => plainAddress(hop.trim()));
+  for (let i = hops.length - 1; i >= 0; i--) {
+    const hop = hops[i]!;
+    if (isIP(hop) === 0) return undefined;
+    if (!proxies.has(hop)) return hop;
+  }
+  return undefined;
 }
 
 /**
@@ -132,28 +175,27 @@ export function parseProxies(setting: string | undefined): Set<string> {
  * named (TRUSTED_PROXY). Then it is the right-most address in X-Forwarded-For that is not itself a trusted proxy.
  * From any other address the header is ignored, so a visitor can't pick their own.
  */
-export function visitorIp(req: IncomingMessage, proxies: Set<string>): string {
-  const connecting = clientIp(req);
-  if (proxies.size === 0 || !proxies.has(connecting)) return connecting;
-  const header = req.headers['x-forwarded-for'];
-  const hops = (Array.isArray(header) ? header.join(',') : header ?? '').split(',').map((hop) => plainAddress(hop.trim()));
-  for (let i = hops.length - 1; i >= 0; i--) {
-    const hop = hops[i]!;
-    if (isIP(hop) === 0) return connecting;
-    if (!proxies.has(hop)) return hop;
-  }
-  return connecting;
+export function visitorIp(req: IncomingMessage, proxies: Proxies): string {
+  return forwardedVisitor(req, proxies) ?? clientIp(req);
 }
 
-/**
- * Opened on this computer (or from the home network), not through a web address. Requests that come through
- * a reverse proxy such as Caddy carry X-Forwarded-For, so they never count as local.
- */
-function isLocal(req: IncomingMessage): boolean {
-  if (req.headers['x-forwarded-for'] || req.headers.forwarded) return false;
-  const ip = clientIp(req);
+const nearby = (ip: string) => {
   const family = isIP(ip);
   return family !== 0 && NEARBY.check(ip, family === 4 ? 'ipv4' : 'ipv6');
+};
+
+/**
+ * Opened on this computer or from the home network, not through a web address. A request that came through a
+ * reverse proxy (it carries X-Forwarded-For or Forwarded) counts only when that proxy is trusted (TRUSTED_PROXY) and
+ * the visitor it names is on the home network too. That is how an app store that puts its own sign-in in front of
+ * Life Is (Umbrel does) can still make the first account; a proxy that is not named never counts as local.
+ */
+export function isLocal(req: IncomingMessage, proxies: Proxies): boolean {
+  if (req.headers['x-forwarded-for'] || req.headers.forwarded) {
+    const visitor = forwardedVisitor(req, proxies);
+    return visitor !== undefined && nearby(visitor);
+  }
+  return nearby(clientIp(req));
 }
 
 const isHttps = (req: IncomingMessage) => String(req.headers['x-forwarded-proto'] ?? '').split(',')[0]!.trim().toLowerCase() === 'https';
@@ -225,7 +267,7 @@ export function createApp(options: Options) {
     // Make the first (admin) account. Only works while there are none, and only on this computer: otherwise
     // whoever found the web address first could make themselves the admin.
     ['POST', /^\/api\/auth\/setup$/, async (c) => {
-      if (!c.local) throw new Refusal(403, 'Make the first account on the computer Life Is runs on (http://localhost:8020)');
+      if (!c.local) throw new Refusal(403, 'Make the first account from your home network, not through a web address');
       const username = read.text(c.body, 'username').trim().toLowerCase();
       const password = read.text(c.body, 'password');
       checkNew(username, password);
@@ -462,7 +504,7 @@ export function createApp(options: Options) {
       path, userAgent: String(req.headers['user-agent'] ?? '') || undefined, query: url.searchParams, id: Number(route[1].exec(path)![1] ?? 0), body,
       user: signedIn, key,
       // A kid or a helper reads the household's kitchen as the adult who made their sign-in does, so what a kid adds to the grocery list is every adult's too.
-      kitchen: kitchen(db, user && user.kind !== 'adult' ? await householdAdult(db, user.id) : signedIn.id, theirClock), clock: theirClock, token, ip: visitorIp(req, proxies), https: isHttps(req), local: isLocal(req),
+      kitchen: kitchen(db, user && user.kind !== 'adult' ? await householdAdult(db, user.id) : signedIn.id, theirClock), clock: theirClock, token, ip: visitorIp(req, proxies), https: isHttps(req), local: isLocal(req, proxies),
       origin: req.headers.host ? `${isHttps(req) ? 'https' : 'http'}://${String(req.headers.host).slice(0, 200)}` : undefined,
       cookie: (name: string) => cookie(req, name),
     });

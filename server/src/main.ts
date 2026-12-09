@@ -6,8 +6,9 @@
  *   STATIC_DIR             the built pages to serve; left out, only /api is answered
  *   PORT, HOST             where to listen                                    (8008, every address)
  *   SESSION_IDLE_MINUTES   sign out after this long unused                    (15)
- *   TRUSTED_PROXY          addresses of proxies in front of Life Is, comma separated; only from these is
- *                          X-Forwarded-For read, to count wrong sign-in guesses per visitor   (none)
+ *   TRUSTED_PROXY          addresses (or ranges, like 10.21.0.0/16) of proxies in front of Life Is, comma separated;
+ *                          only from these is X-Forwarded-For read, to count wrong sign-in guesses per visitor and
+ *                          to let a visitor on the home network make the first account through the proxy   (none)
  *   BACKUP_COPY_DIR        a folder on a second drive of this computer, where the second backup copy can be sent
  *                          (locked with the passphrase the person in charge chooses; the newest three are kept).
  *                          Left out, Settings offers only a WebDAV folder. The copy is off until turned on there   (none)
