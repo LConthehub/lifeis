@@ -1,9 +1,10 @@
 /**
- * Kinds of sign-in: Adult, Kid and Helper.
+ * Kinds of sign-in: Adult, Kid, Helper and Family screen.
  *
  * Every sign-in made before this is an Adult. An adult can make a Kid sign-in, tied to a child who is already in the
  * household (a shared `household_members` row). A person in charge can make a Helper sign-in. Either may have an end
- * date: the day after it, the sign-in no longer works. Nobody changes the kind of a sign-in, their own or anyone's:
+ * date: the day after it, the sign-in no longer works. A person in charge can also make a Family screen sign-in, for a
+ * shared screen in the house (familyScreen.ts): it stays signed in while the screen is on, and reaches only that screen. Nobody changes the kind of a sign-in, their own or anyone's:
  * a sign-in is made as one kind and stays that kind.
  *
  * What each kind may reach is decided in one place on the server (server/src/kinds.ts). This file keeps who is what,
@@ -11,6 +12,7 @@
  */
 import { atomic, type Db, type Queries } from './db.ts';
 import { NAME_SETTING, shown } from './displayName.ts';
+import { familySettings, saveFamilySettings, type FamilyScreenSettings } from './familySettings.ts';
 import { isInCharge } from './household.ts';
 import { Problem } from './problem.ts';
 import { addDays, clean, dayOrNull, stamp, zoneKnown, zoneNow, type Clock } from './small.ts';
@@ -18,7 +20,7 @@ import { addDays, clean, dayOrNull, stamp, zoneKnown, zoneNow, type Clock } from
 /** The outside services a kid can have, and the setting each look-up reads (see lookups.ts). */
 const LOOKUP_SWITCH: Record<string, string> = { books: 'lookup_books', groceries: 'lookup_groceries', titles: 'lookup_titles' };
 
-export type SignInKind = 'adult' | 'kid' | 'helper';
+export type SignInKind = 'adult' | 'kid' | 'helper' | 'family';
 
 export type SignIn = {
   id: number; username: string; name: string; kind: Exclude<SignInKind, 'adult'>;
@@ -30,6 +32,8 @@ export type SignIn = {
   parts: string[];
   /** For a kid: the outside services an adult turned on for them (everything else that reaches outside is off). */
   outside: string[];
+  /** For a family screen: the places it never names, and whether it shows the weather. */
+  screen: FamilyScreenSettings | null;
   made_by: string | null;
 };
 
@@ -89,8 +93,9 @@ export function signins(db: Db, viewer: number, clock: Clock) {
   /** Who may make or change this kind: any adult for a kid, a person in charge for a helper. */
   async function mayHandle(q: Queries, kind: SignInKind): Promise<void> {
     await mustBeAdult(q);
-    if (kind === 'helper') {
-      if (!(await isInCharge(q, viewer)) && await q.get('SELECT 1 AS one FROM users WHERE in_charge = 1')) throw new Problem(403, 'Only a person in charge can make or change a helper sign-in. Ask one of them.');
+    if (kind === 'helper' || kind === 'family') {
+      const what = kind === 'helper' ? 'a helper sign-in' : 'a family screen';
+      if (!(await isInCharge(q, viewer)) && await q.get('SELECT 1 AS one FROM users WHERE in_charge = 1')) throw new Problem(403, `Only a person in charge can make or change ${what}. Ask one of them.`);
     } else if (kind === 'adult') throw new Problem(403, "A sign-in's kind can't be changed. Make a new sign-in instead.");
   }
 
@@ -107,12 +112,13 @@ export function signins(db: Db, viewer: number, clock: Clock) {
       const out: SignIn[] = [];
       for (const r of rows) {
         out.push({ id: r.id, username: r.username, name: r.name, kind: r.kind as SignIn['kind'], child_id: r.member_id, child: r.child, ends_on: r.ends_on,
-          ended: hasEnded(r.ends_on, await signInDay(db, r.id, r.ends_on, clock())), parts: r.kind === 'helper' ? await parts(r.id) : [], outside: r.kind === 'kid' ? await servicesFor(db, r.id) : [], made_by: r.made_by });
+          ended: hasEnded(r.ends_on, await signInDay(db, r.id, r.ends_on, clock())), parts: r.kind === 'helper' ? await parts(r.id) : [], outside: r.kind === 'kid' ? await servicesFor(db, r.id) : [],
+          screen: r.kind === 'family' ? await familySettings(db, r.id) : null, made_by: r.made_by });
       }
       return out;
     },
 
-    /** Makes a kid or helper sign-in. The kind is set here and never changed afterward. */
+    /** Makes a kid, helper or family screen sign-in. The kind is set here and never changed afterward. */
     async add(input: NewSignIn): Promise<number> {
       return atomic(db, async (tx) => {
         await mayHandle(tx, input.kind);
@@ -128,13 +134,16 @@ export function signins(db: Db, viewer: number, clock: Clock) {
           if (await tx.get('SELECT 1 AS one FROM users WHERE member_id = ?', [child.id])) throw new Problem(409, `${child.name} already has a sign-in.`);
           childId = child.id;
           shownName = child.name;
-        } else if (input.child !== null && input.child !== undefined) throw new Problem(400, 'A helper is not tied to a child.');
+        } else if (input.child !== null && input.child !== undefined) throw new Problem(400, `A ${input.kind === 'family' ? 'family screen' : 'helper'} is not tied to a child.`);
         if (!shownName && input.kind === 'helper') throw new Problem(400, "Say the helper's name.");
+        if (!shownName && input.kind === 'family') shownName = 'Family screen';
         const endsOn = dayOrNull(input.ends_on ?? null);
         const made = await tx.run(
           'INSERT INTO users (username, password_hash, is_admin, in_charge, kind, member_id, ends_on, made_by, created_at) VALUES (?, ?, 0, 0, ?, ?, ?, ?, ?)',
           [username, input.hash, input.kind, childId, endsOn, viewer, now()]);
         if (shownName) await tx.run('INSERT INTO user_settings (user_id, key, value) VALUES (?, ?, ?)', [made.lastId, NAME_SETTING, shownName]);
+        // A family screen stays on in the family room: it is never signed out for sitting unused (it can't change this itself).
+        if (input.kind === 'family') await tx.run("INSERT INTO user_settings (user_id, key, value) VALUES (?, 'idle_minutes', '0')", [made.lastId]);
         return made.lastId;
       });
     },
@@ -180,6 +189,22 @@ export function signins(db: Db, viewer: number, clock: Clock) {
         }
       });
       return servicesFor(db, kid);
+    },
+
+    /** A family screen's settings: the places it never names, and whether it shows the weather. A person in charge changes them. */
+    async setScreen(screen: number, next: Partial<FamilyScreenSettings>): Promise<FamilyScreenSettings> {
+      await atomic(db, async (tx) => {
+        const target = await kindOf(tx, screen);
+        if (!target || target.kind !== 'family') throw new Problem(404, "That isn't a family screen sign-in.");
+        await mayHandle(tx, 'family');
+        const was = await familySettings(tx, screen);
+        if (next.hidden_places !== undefined) {
+          const mine = new Set((await tx.all<{ id: number }>('SELECT id FROM places WHERE owner_id = (SELECT made_by FROM users WHERE id = ?)', [screen])).map((p) => p.id));
+          if (next.hidden_places.some((id) => !mine.has(id))) throw new Problem(400, "That place isn't one of the screen's.");
+        }
+        await saveFamilySettings(tx, screen, { hidden_places: next.hidden_places ?? was.hidden_places, weather: next.weather ?? was.weather });
+      });
+      return familySettings(db, screen);
     },
 
     /** The parts an adult shares with this helper: replaces what was shared. Parts are checked by the caller. */
