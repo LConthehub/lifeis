@@ -11,6 +11,7 @@ const results = [];
 const check = (name, ok, extra = '') => { results.push(`${ok ? 'PASS' : 'FAIL'} ${name}${extra ? ' — ' + extra : ''}`); };
 process.on('exit', () => console.log(results.join(String.fromCharCode(10))));
 const wait = (ms = 700) => new Promise((r) => setTimeout(r, ms));
+const openRow = async (p, row) => { const b = p.locator(`${row} > h3 button[aria-expanded=false]`); if (await b.count()) { await b.click(); await p.waitForTimeout(400); } };
 const flat = (s) => s.replace(/\s+/g, ' ');
 
 const browser = await chromium.launch({ ...browserChoice, headless: true });
@@ -37,6 +38,7 @@ if (await first.isVisible().catch(() => false)) { await first.getByRole('button'
 await page.goto(base + '/settings/connections'); await wait(1500);
 check('nothing about AI apps shows before More is pressed', (await page.locator('[data-connector]').count()) === 0 && !/AI app/.test(await page.locator('main').innerText()));
 await page.locator('[data-settings-more]').click(); await wait(800);
+await openRow(page, '[data-connector]');
 const card = page.locator('[data-connector]');
 check('behind More there is a card, off, that says what it sends and what is never included', await card.isVisible() && /What it does:/.test(await card.innerText()) && /Never included/.test(await card.innerText()) && /90 days/.test(await card.innerText()));
 check('it says nothing is connected only once it is on', !/No AI app is connected/.test(await card.innerText()));
@@ -113,6 +115,7 @@ check('a section that was not ticked is refused', denied.json?.result?.isError =
 
 // ---- Settings shows the connection and the log ----
 await page.goto(base + '/settings/connections'); await wait(1800);
+await openRow(page, '[data-connector]');
 const opened = page.locator('[data-connector]');
 check('More opens by itself now there is a connection', (await page.locator('[data-settings-more]').count()) === 0 && await opened.isVisible());
 const shown = flat(await opened.innerText());
@@ -127,6 +130,7 @@ await opened.scrollIntoViewIfNeeded();
 await aside('[data-connector]');
 await opened.screenshot({ path: `${shots}/connector-settings-375.png` });
 await page.reload(); await wait(1500);
+await openRow(page, '[data-connector]');
 
 // ---- undo the add ----
 await page.locator('[data-connector]').getByRole('button', { name: 'Undo' }).click(); await wait(1200);
@@ -181,6 +185,7 @@ const pantryGone = await mcp('tools/call', { name: 'remove_from_pantry', argumen
 check('it moves a pantry item to the trash, and says it can come back for 30 days', !pantryGone.json?.result?.isError && /^Removed from the pantry: walk-through flour\. It is in the trash for 30 days/i.test(pantryGone.json?.result?.content?.[0]?.text ?? ''), pantryGone.text.slice(0, 200));
 check('the pantry no longer has it', !/walk-through flour/i.test((await mcp('tools/call', { name: 'get_pantry', arguments: {} })).text));
 await page.reload(); await wait(1500);
+await openRow(page, '[data-connector]');
 check('the log says it went to the trash', /Removed from the pantry \(to the trash\)/.test(await page.locator('[data-connector]').innerText()));
 await page.goto(base + '/settings/data#trash'); await wait(1500);
 const trashCard = page.locator('[data-trash]');
@@ -195,6 +200,7 @@ await trashCard.screenshot({ path: `${shots}/connector-trash-back-375.png` });
 check('the pantry has it again', /walk-through flour/i.test((await mcp('tools/call', { name: 'get_pantry', arguments: {} })).text));
 await page.goto(base + '/settings/connections'); await wait(1500);
 if (await page.locator('[data-settings-more]').count()) { await page.locator('[data-settings-more]').click(); await wait(800); }
+await openRow(page, '[data-connector]');
 
 // ---- grocery lines: check off and remove need their own box ----
 const groceryTools = async () => ((await mcp('tools/list', {})).json?.result?.tools ?? []);
@@ -228,6 +234,7 @@ check('it removes a line by id, to the trash', !gone.json?.result?.isError && !(
 const byName = await mcp('tools/call', { name: 'remove_groceries', arguments: { ids: ['walk-through oats'] } });
 check('remove does not take a name', byName.json?.result?.isError === true && (await listIds()).some((g) => /walk-through oats/.test(g.item)), byName.text.slice(0, 160));
 await page.reload(); await wait(1500);
+await openRow(page, '[data-connector]');
 check('the log shows the check off and the removal', /Checked off on the grocery list/.test(await page.locator('[data-connector]').innerText()) && /Removed from the grocery list/.test(await page.locator('[data-connector]').innerText()));
 
 // ---- it plans meals and saves a recipe (pictures: the Week page and the log) ----
@@ -242,6 +249,7 @@ check('the Week page shows both meals', /Walk-through chili/.test(weekText) && /
 check('no sideways scroll on the Week page', (await sideways()) <= 0, String(await sideways()));
 await page.screenshot({ path: `${shots}/connector-week-meals-375.png`, fullPage: true });
 await page.goto(base + '/settings/connections'); await wait(1800);
+await openRow(page, '[data-connector]');
 const logText = flat(await page.locator("[data-connector] [data-log]").allInnerTexts().then((a) => a.join(" | ")));
 check('the log shows the recipe and the meals, each with Undo', /Added a recipe: Walk-through chili/.test(logText) && /Added to the meal plan: .*Walk-through sandwiches/.test(logText), logText.slice(0, 500));
 await page.locator('[data-connector] [data-log]').first().scrollIntoViewIfNeeded();

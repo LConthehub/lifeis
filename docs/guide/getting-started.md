@@ -78,7 +78,7 @@ If there is too much for one page, the last lines are left off and the page says
 
 ## Sharing it with the people you live with
 
-On a computer you run, the admin adds people under **Settings › Account & sign-in**. Each person has their own sign-in and their own things. What is shared is shared by choice: a spending category, an upkeep job given to someone. Children without a sign-in can still be given chores: see [Upkeep](upkeep.html).
+On a computer you run, the admin adds people under **Settings › People**. Each person has their own sign-in and their own things. What is shared is shared by choice: a spending category, an upkeep job given to someone. Children without a sign-in can still be given chores: see [Upkeep](upkeep.html).
 
 ### Single sign-on
 

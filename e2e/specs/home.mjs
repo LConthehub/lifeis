@@ -70,9 +70,9 @@ await useUp.click(); await wait(1200);
 say('and following it opens the pantry, with the yogurt in it', /\/pantry$/.test(page.url()) && /yogurt/i.test(await text()));
 
 // The weather: off, explained, then on.
-await page.goto(base + '/settings/connections'); await wait(1000);
+await page.goto(base + '/settings/connections#weather'); await wait(1000);
 t = await text();
-say('settings lists outside services, with the weather off and what it sends', /Connections/.test(t) && /Each one is off until you turn it on/.test(t) && /What it's sent:/.test(t) && /Weather on the front page\s*Off/.test(flat(t)));
+say('settings lists outside services, with the weather off and what it sends', /Connections/.test(t) && /Each one is off until you turn it on/.test(t) && /What it's sent:/.test(t) && /Weather.*?Off/.test(flat(t)));
 say('nothing has been asked of the outside world so far: ' + [...outside].join(', '), outside.size === 0);
 say('unchecked, the weather hides its fields but still says what it sends', (await page.getByLabel('Your town, to turn it on').count()) === 0 && /What it's sent:/.test(await text()));
 await page.getByLabel('Turn on weather').click(); await wait(400);
@@ -82,7 +82,7 @@ t = await text();
 say('looking up a town offers places: ' + flat(t).match(/Springfield, [A-Za-z ]+, United States/)?.[0], /Springfield, \w+/.test(t));
 await page.getByRole('button', { name: /Springfield, Missouri/ }).first().click(); await wait(2500);
 t = await text();
-say('choosing one turns it on', /Weather on the front page\s*On/.test(flat(t)) && /Showing Springfield, Missouri/.test(flat(t)));
+say('choosing one turns it on', /Weather.*?On/.test(flat(t)) && /Showing Springfield, Missouri/.test(flat(t)));
 await page.screenshot({ path: shots + '/services.png', fullPage: true });
 
 await page.goto(base + '/'); await wait(1800);
@@ -118,12 +118,12 @@ say('Home fits a 375px phone: ' + homeWidth, homeWidth <= 375);
 await page.screenshot({ path: shots + '/display-name-home-375.png' });
 await page.setViewportSize({ width: 1100, height: 900 });
 
-await page.goto(base + '/settings/connections'); await wait(1000);
+await page.goto(base + '/settings/connections#weather'); await wait(1000);
 await page.getByLabel('Turn on weather').click(); await wait(1000);
-say('unchecking turns it off at once and keeps the place for later, with Forget it', /Weather on the front page\s*Off/.test(flat(await text())) && /Kept for later: Springfield, Missouri/.test(flat(await text())) && await page.getByRole('button', { name: 'Forget it' }).isVisible());
+say('unchecking turns it off at once and keeps the place for later, with Forget it', /Weather.*?Off/.test(flat(await text())) && /Kept for later: Springfield, Missouri/.test(flat(await text())) && await page.getByRole('button', { name: 'Forget it' }).isVisible());
 await page.goto(base + '/'); await wait(1200);
 say('turning it off takes the card away', !/Open-Meteo/.test(await text()));
-await page.goto(base + '/settings/connections'); await wait(1000);
+await page.goto(base + '/settings/connections#weather'); await wait(1000);
 await page.getByLabel('Turn on weather').click(); await wait(1500);
 say('checking it again brings back the kept place with no search', /Showing Springfield, Missouri/.test(flat(await text())));
 await page.getByLabel('Turn on weather').click(); await wait(800);
