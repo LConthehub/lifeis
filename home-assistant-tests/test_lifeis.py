@@ -20,6 +20,7 @@ from harness import start_home_assistant, stop_home_assistant  # noqa: E402
 
 from homeassistant.config_entries import SOURCE_USER  # noqa: E402
 from homeassistant.data_entry_flow import FlowResultType  # noqa: E402
+from homeassistant.exceptions import HomeAssistantError  # noqa: E402
 from homeassistant.helpers import entity_registry as er  # noqa: E402
 
 GOOD = "lip_" + "a" * 43
@@ -41,10 +42,11 @@ UPKEEP = [
      "due": {"state": "overdue", "next_day": None}},
 ]
 GROCERY = [
-    {"id": 1, "label": "Milk", "done": False},
-    {"id": 2, "label": "Eggs", "done": True},
-    {"id": 3, "label": "Bananas", "done": False},
+    {"id": 1, "label": "Milk", "amount": "", "done": False},
+    {"id": 2, "label": "Eggs", "amount": "1 dozen", "done": True},
+    {"id": 3, "label": "Bananas", "amount": "", "done": False},
 ]
+READ_ONLY = "lip_" + "r" * 43
 PANTRY = {"items": [], "low": ["rice", "Black beans"], "expiring": [], "fridges": []}
 
 PATHS = {"/api/things/upkeep": "chores", "/api/kitchen/grocery": "groceries", "/api/kitchen/pantry": "pantry"}
@@ -54,8 +56,13 @@ class FakeLifeIs:
     """Answers like a Life Is server does for an API key: 401 for a key that isn't working, 403 outside its parts."""
 
     def __init__(self) -> None:
-        self.keys: dict[str, set[str]] = {GOOD: {"chores", "groceries", "pantry"}, GROCERIES_ONLY: {"groceries"}}
+        self.keys: dict[str, set[str]] = {GOOD: {"chores", "groceries", "pantry"}, GROCERIES_ONLY: {"groceries"},
+                                          READ_ONLY: {"chores", "groceries", "pantry"}}
+        # Keys that may only read. A key not listed here has Change on every part it reaches.
+        self.read_only: set[str] = {READ_ONLY}
         self.seen_keys: list[str] = []
+        self.groceries = [dict(item) for item in GROCERY]
+        self.writes: list[tuple[str, str, dict | None]] = []
 
     async def handle(self, request: web.Request) -> web.Response:
         auth = request.headers.get("Authorization", "")
@@ -66,12 +73,39 @@ class FakeLifeIs:
         part = PATHS[request.path]
         if part not in self.keys[key]:
             return web.json_response({"detail": "This key can't reach that."}, status=403)
-        return web.json_response({"chores": UPKEEP, "groceries": GROCERY, "pantry": PANTRY}[part])
+        return web.json_response({"chores": UPKEEP, "groceries": self.groceries, "pantry": PANTRY}[part])
+
+    async def write(self, request: web.Request) -> web.Response:
+        """The grocery add, tick and delete addresses, as Life Is answers them."""
+        key = request.headers.get("Authorization", "").removeprefix("Bearer ")
+        self.seen_keys.append(key)
+        if key not in self.keys:
+            return web.json_response({"detail": "That key isn't working."}, status=401)
+        if "groceries" not in self.keys[key]:
+            return web.json_response({"detail": "This key can't reach the grocery list and shopping."}, status=403)
+        if key in self.read_only:
+            return web.json_response({"detail": "This key can only read the grocery list and shopping."}, status=403)
+        body = await request.json() if request.can_read_body else None
+        item_id = request.match_info.get("id")
+        if item_id is not None and int(item_id) not in {i["id"] for i in self.groceries}:
+            return web.json_response({"detail": "That grocery item isn't here anymore."}, status=404)
+        self.writes.append((request.method, request.path, body))
+        if request.method == "POST" and item_id is None:
+            self.groceries.append({"id": max(i["id"] for i in self.groceries) + 1, "label": body["label"], "amount": "", "done": False})
+            return web.json_response(self.groceries, status=201)
+        if request.method == "POST":
+            next(i for i in self.groceries if i["id"] == int(item_id))["done"] = body["done"]
+            return web.json_response(self.groceries)
+        self.groceries = [i for i in self.groceries if i["id"] != int(item_id)]
+        return web.Response(status=204)
 
     async def start(self) -> str:
         app = web.Application()
         for path in PATHS:
             app.router.add_get(path, self.handle)
+        app.router.add_post("/api/kitchen/grocery", self.write)
+        app.router.add_post("/api/kitchen/grocery/{id:\\d+}/tick", self.write)
+        app.router.add_delete("/api/kitchen/grocery/{id:\\d+}", self.write)
         app.router.add_get("/", lambda r: web.Response(text="<html>not Life Is</html>", content_type="text/html"))
         self.runner = web.AppRunner(app)
         await self.runner.setup()
@@ -159,6 +193,90 @@ class WithHomeAssistant(unittest.IsolatedAsyncioTestCase):
 
         # Every request carried the key, and only as a Bearer header.
         self.assertTrue(all(k == GOOD for k in self.life.seen_keys))
+
+    def todo_id(self) -> str:
+        entity_id = er.async_get(self.hass).async_get_entity_id(
+            "todo", "lifeis", f"{self.hass.config_entries.async_entries('lifeis')[0].entry_id}_grocery_todo")
+        self.assertIsNotNone(entity_id, "no to-do list was made")
+        return entity_id
+
+    async def todo_call(self, service: str, **data):
+        await self.hass.services.async_call("todo", service, {"entity_id": self.todo_id(), **data}, blocking=True)
+        await self.hass.async_block_till_done()
+
+    async def todo_items(self) -> list[dict]:
+        got = await self.hass.services.async_call(
+            "todo", "get_items", {"entity_id": self.todo_id()}, blocking=True, return_response=True)
+        return got[self.todo_id()]["items"]
+
+    async def test_todo_list_shows_items(self) -> None:
+        from homeassistant.components.todo import TodoListEntityFeature
+
+        await self.add()
+        self.assertEqual(self.hass.states.get(self.todo_id()).state, "2")  # what is still to do
+        items = await self.todo_items()
+        self.assertEqual([(i["summary"], i["status"]) for i in items],
+                         [("Milk", "needs_action"), ("Eggs", "completed"), ("Bananas", "needs_action")])
+        self.assertEqual(items[1]["description"], "1 dozen")
+        self.assertNotIn("description", items[0])
+        features = self.hass.states.get(self.todo_id()).attributes["supported_features"]
+        self.assertEqual(features, int(TodoListEntityFeature.CREATE_TODO_ITEM | TodoListEntityFeature.UPDATE_TODO_ITEM
+                                       | TodoListEntityFeature.DELETE_TODO_ITEM))
+
+    async def test_todo_add_check_off_and_delete(self) -> None:
+        await self.add()
+        await self.todo_call("add_item", item="Rice")
+        self.assertIn(("POST", "/api/kitchen/grocery", {"label": "Rice"}), self.life.writes)
+        items = await self.todo_items()
+        self.assertEqual([i["summary"] for i in items], ["Milk", "Eggs", "Bananas", "Rice"])  # read again after the change
+
+        await self.todo_call("update_item", item="Milk", status="completed")
+        self.assertIn(("POST", "/api/kitchen/grocery/1/tick", {"done": True}), self.life.writes)
+        self.assertEqual((await self.todo_items())[0]["status"], "completed")
+        await self.todo_call("update_item", item="Milk", status="needs_action")
+        self.assertEqual((await self.todo_items())[0]["status"], "needs_action")
+
+        await self.todo_call("remove_item", item=["Eggs"])
+        self.assertIn(("DELETE", "/api/kitchen/grocery/2", None), self.life.writes)
+        self.assertEqual([i["summary"] for i in await self.todo_items()], ["Milk", "Bananas", "Rice"])
+
+        # A rename is not something Life Is can do through a key: say so, change nothing.
+        before = len(self.life.writes)
+        with self.assertRaises(HomeAssistantError) as raised:
+            await self.todo_call("update_item", item="Milk", rename="Oat milk")
+        self.assertIn("can't be renamed", str(raised.exception))
+        self.assertEqual(len(self.life.writes), before)
+
+    async def test_todo_read_only_key_shows_list_and_refuses_changes(self) -> None:
+        await self.add(READ_ONLY)
+        self.assertEqual(self.state("grocery_list").state, "2")  # everything else works as before
+        self.assertEqual([i["summary"] for i in await self.todo_items()], ["Milk", "Eggs", "Bananas"])
+        self.assertEqual(self.hass.states.get(self.todo_id()).attributes["supported_features"], 0)
+        # Home Assistant itself turns the buttons off. Asking anyway is refused, and nothing reaches Life Is.
+        with self.assertRaises(HomeAssistantError):
+            await self.todo_call("add_item", item="Rice")
+        self.assertEqual(self.life.writes, [])
+        # The probe that finds this out changed nothing.
+        self.assertEqual(self.life.groceries, GROCERY)
+
+    async def test_todo_key_loses_change_after_setup_says_why(self) -> None:
+        await self.add()
+        self.life.read_only.add(GOOD)  # the key was set back to Read in Life Is, and Home Assistant has not noticed yet
+        with self.assertRaises(HomeAssistantError) as raised:
+            await self.todo_call("add_item", item="Rice")
+        message = str(raised.exception)
+        self.assertIn("can only read the grocery list", message)
+        self.assertIn("Change", message)
+        self.assertEqual(self.life.writes, [])
+        # It noticed: the buttons are gone now.
+        self.assertEqual(self.hass.states.get(self.todo_id()).attributes["supported_features"], 0)
+
+    async def test_todo_item_deleted_elsewhere_says_so(self) -> None:
+        await self.add()
+        self.life.groceries = [i for i in self.life.groceries if i["id"] != 1]
+        with self.assertRaises(HomeAssistantError) as raised:
+            await self.todo_call("update_item", item="Milk", status="completed")
+        self.assertIn("isn't on the grocery list anymore", str(raised.exception))
 
     async def test_part_the_key_cannot_reach_has_no_sensor(self) -> None:
         result = await self.add(GROCERIES_ONLY)

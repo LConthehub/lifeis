@@ -490,11 +490,11 @@ Settings, Connections, Webhooks (`frontend/src/components/Webhooks.jsx`). Tests:
 ### Home Assistant (a separate piece, in Python)
 
 This part is not inside the app. It runs inside a person's Home Assistant (a smart home program) and reads their Life
-Is with an API key, over the same `/api/...` addresses the pages use. It never changes anything in Life Is.
+Is with an API key, over the same `/api/...` addresses the pages use. It changes only the grocery list, and only when the key has Change on it.
 
-- The integration: `custom_components/lifeis` (Python). `config_flow.py` is the setup screen, `api.py` reads Life Is,
+- The integration: `custom_components/lifeis` (Python). `config_flow.py` is the setup screen, `api.py` talks to Life Is (reads, plus the grocery add, tick and delete),
   `coordinator.py` asks every 5 minutes and counts chores due, groceries left and low pantry foods, `sensor.py` and
-  `binary_sensor.py` show them, `strings.json` holds every word on its screens (copy it to `translations/en.json`).
+  `binary_sensor.py` show them, `todo.py` is the grocery to-do list (Change on groceries is found by asking to tick off line 0), `strings.json` holds every word on its screens (copy it to `translations/en.json`).
 - `hacs.json` at the top folder lets HACS (Home Assistant's add-on store) install it from this project.
 - What it reads: `server/src/apiKeys.ts` and `server/src/apiReach.ts` decide what a key may read; the answers come
   from `core/src/upkeep.ts` (chores), `core/src/kitchen.ts` (grocery list and pantry).

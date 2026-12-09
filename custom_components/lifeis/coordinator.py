@@ -27,6 +27,8 @@ class LifeIsData:
 
     chores: list[dict[str, Any]] | None = None
     groceries: list[str] | None = None
+    grocery_items: list[dict[str, Any]] | None = None
+    can_change_groceries: bool = False
     pantry_low: list[str] | None = None
     reached: set[str] = field(default_factory=set)
 
@@ -72,6 +74,17 @@ def groceries_left(items: Any) -> list[str]:
     return [item.get("label", "") for item in items if isinstance(item, dict) and not item.get("done")]
 
 
+def grocery_items(items: Any) -> list[dict[str, Any]]:
+    """Every line on the grocery list, checked or not, with the amount Life Is shows for it."""
+    if not isinstance(items, list):
+        raise UpdateFailed("Life Is sent the grocery list in a shape this integration doesn't know")
+    return [
+        {"id": item["id"], "label": str(item.get("label", "")), "amount": str(item.get("amount") or ""), "done": bool(item.get("done"))}
+        for item in items
+        if isinstance(item, dict) and isinstance(item.get("id"), int)
+    ]
+
+
 def pantry_low(pantry: Any) -> list[str]:
     """The foods running low (at or under the low amount set on them in Life Is)."""
     if not isinstance(pantry, dict) or not isinstance(pantry.get("low"), list):
@@ -106,6 +119,13 @@ class LifeIsCoordinator(DataUpdateCoordinator[LifeIsData]):
                 data.chores = chores_due(raw)
             elif part == PART_GROCERIES:
                 data.groceries = groceries_left(raw)
+                data.grocery_items = grocery_items(raw)
+                try:
+                    data.can_change_groceries = await self.client.can_change_groceries()
+                except LifeIsBadKey as err:
+                    raise ConfigEntryAuthFailed("The Life Is key isn't working. It may be off, deleted or unused for a year.") from err
+                except LifeIsError as err:
+                    raise UpdateFailed(f"Couldn't reach Life Is: {err}") from err
             elif part == PART_PANTRY:
                 data.pantry_low = pantry_low(raw)
             data.reached.add(part)
