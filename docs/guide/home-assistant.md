@@ -54,6 +54,26 @@ https://github.com/LConthehub/lifeis
 
 The lists are in each sensor's `items` attribute, for cards and automations. A food counts as low only when it has a low amount set in Life Is (on the food's pantry line).
 
+## Get alerts instead of waiting
+
+The sensors above are checked every 5 minutes. For an alert the moment something comes due, use a Life Is **webhook**. Life Is sends a short message to your Home Assistant, and an automation reacts. Webhooks work only on a Life Is you run.
+
+1. In Home Assistant, make an automation with the trigger **Webhook**. Copy its address (it ends in `/api/webhook/` and a name you pick). Leave **Allow external** off if your Life Is is on the same network.
+2. In Life Is, open **Settings**, then **Connections**, then **Webhooks**, and choose **Make a webhook**. Paste the address. Pick **Chores and upkeep** for chores, **Pantry** for low foods, or both.
+3. Choose **Send a test** to check it arrives.
+
+Three alerts come from this, each sent once:
+
+| Event | When | What it says |
+|---|---|---|
+| `chores.due` | A chore comes due | Its name, number and the day it is due |
+| `chores.late` | A chore is past its day | The same |
+| `pantry.low` | A food drops to its low amount or under | Its name, number, how much is left and its low amount |
+
+A food is told again only after it was back over its low amount. Bills and renewals are never sent, and no money is ever in a message. Other changes (a grocery line added, say) also send a short message, without names. Life Is sends messages only to the addresses you make a webhook for, and says so on that page.
+
+In the automation, use `{{ trigger.json.event }}` and `{{ trigger.json.name }}` to write the alert. Each message is signed with the webhook's secret in the `X-LifeIs-Signature` header; Home Assistant's webhook trigger does not check it, so keep the address private.
+
 ## If something goes wrong
 
 - **"Couldn't reach Life Is at that address"**: open the address in a browser on the same network as Home Assistant. If Life Is runs in Docker next to Home Assistant, use the computer's address, not `localhost`.

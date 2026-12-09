@@ -474,6 +474,15 @@ Three private lists. Each belongs to one person and nobody else reads it.
   `keyRoutes.ts`, `personalKeys.ts`, `core/src/actions.ts`, `voice.ts`; tests `core/tests/actions.test.ts`,
   `voice.test.ts`, `server/tests/keys.test.ts`; walk-through `keys`
 
+### Webhooks and their reminders
+
+`core/src/webhooks.ts` (`announce` for changes, `remindHooks` for reminders), `server/src/webhookRoutes.ts`, tables `webhooks`,
+`webhook_deliveries` and `webhook_reminders` (migration 111). `remindHooks` runs from the 5 minute timer in `server/src/main.ts`; no other
+timer. It sends `chores.due` (due on its day), `chores.late` (past its day) and `pantry.low`, each once per hook per due day or low crossing
+(the mark in `webhook_reminders`; a failed send is tried again). The body adds the name, `due_on` (chores) or `amount`, `unit` and `low_at`
+(food). Bills and renewals are left out and no money is ever sent. A person picks them with the Chores and upkeep and Pantry parts in
+Settings, Connections, Webhooks (`frontend/src/components/Webhooks.jsx`). Tests: `server/tests/webhooks.test.ts`, walk-through `webhooks`.
+
 ### Home Assistant (a separate piece, in Python)
 
 This part is not inside the app. It runs inside a person's Home Assistant (a smart home program) and reads their Life
