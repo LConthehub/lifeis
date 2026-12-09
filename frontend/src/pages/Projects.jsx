@@ -9,7 +9,7 @@ import ProjectPictures, { pictureAddress } from '../components/ProjectPictures';
 import { PlanGoal } from '../components/Goals';
 import { BulkBar, PickBox, SelectButton, TagChips, TagFilter, TagPicker, saveTags, useSelecting } from '../components/tags';
 import FirstStep from '../components/FirstStep';
-import Modal, { Field, inputClass, buttonClass, quietButtonClass, cardClass, errorMessage, toDateInput, minutesText } from '../components/ui';
+import Modal, { Field, inputClass, buttonClass, quietButtonClass, cardClass, errorMessage, toDateInput, minutesText, MoreTools } from '../components/ui';
 
 const STATUSES = [['idea', 'An idea'], ['planned', 'Planned'], ['active', 'Working on it'], ['paused', 'Paused'], ['done', 'Finished'], ['dropped', 'Dropped']];
 const statusName = (status) => (STATUSES.find(([id]) => id === status) || ['', status])[1];
@@ -32,10 +32,10 @@ export default function Projects() {
       <div className="flex flex-wrap items-center gap-2">
         <h1 className="mr-auto text-xl font-semibold text-life-800 dark:text-life-50">Projects</h1>
         <button type="button" onClick={() => setAdding(true)} className={buttonClass}>+ New project</button>
-      </div>
-      <div className="flex flex-wrap items-center gap-2">
-        <TagFilter value={tag} onChange={setTag} />
-        {(projects.length > 0 || tag) && <SelectButton sel={sel} />}
+        <MoreTools startOpen={Boolean(tag) || sel.on}>
+          <TagFilter value={tag} onChange={setTag} />
+          {(projects.length > 0 || tag) && <SelectButton sel={sel} />}
+        </MoreTools>
       </div>
       <BulkBar sel={sel} kind="project" list={projects.map((p) => p.id)} noun="projects" onDone={load} />
       {projects.length === 0 && tag && <div className={`${cardClass} text-center text-sm text-gray-500 dark:text-life-200`}>Nothing matches.</div>}

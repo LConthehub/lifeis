@@ -27,6 +27,8 @@ for (const [path, text, shot] of [['/things/upkeep', 'Car registration', 'demo-u
 }
 
 await page.goto(base + '/manual'); await page.waitForTimeout(1000);
+const moreTools = page.getByRole('button', { name: /^More/ });
+if (await moreTools.count() && (await moreTools.first().getAttribute('aria-expanded')) === 'false') { await moreTools.first().click(); await page.waitForTimeout(400); }
 await page.getByRole('region', { name: 'Sharing' }).getByRole('button', { name: 'Make the link' }).click(); await page.waitForTimeout(1000);
 check('sharing the manual is refused, in words', (await page.getByRole('region', { name: 'Sharing' }).innerText()).includes("can't be shared by a link"));
 await page.goto(base + '/settings/account'); await page.waitForTimeout(1200);

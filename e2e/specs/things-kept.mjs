@@ -80,7 +80,7 @@ check('the page says it was sold, to whom and for how much', banner.includes('So
 await page.screenshot({ path: `${shots}/things-kept-gone.png`, fullPage: true });
 await page.goto(`${base}/things`); await page.waitForTimeout(1200);
 check('it is gone from the list', !(await page.locator('main').innerText()).includes('Lamp'));
-await page.getByRole('button', { name: 'No longer have' }).click(); await page.waitForTimeout(1000);
+await openMore(); await page.getByRole('button', { name: 'No longer have' }).click(); await page.waitForTimeout(1000);
 check('and shown under "No longer have"', (await page.locator('main').innerText()).includes('Lamp') && (await page.locator('main').innerText()).includes('Sold'));
 await noSideways('the "No longer have" list');
 await page.getByRole('link', { name: /Lamp/ }).first().click(); await page.waitForTimeout(1200);
@@ -88,3 +88,9 @@ await page.getByRole('button', { name: 'I have it again' }).click(); await page.
 check('undoing it puts it back', (await page.locator('[data-gone]').count()) === 0 && (await page.getByRole('button', { name: 'No longer have it' }).count()) === 1);
 
 await browser.close();
+
+/** Now-and-then tools sit behind More: open it (once) before using one. */
+async function openMore(p = page) {
+  const more = p.getByRole('button', { name: 'More', exact: true });
+  if ((await more.count()) && (await more.first().getAttribute('aria-expanded')) === 'false') { await more.first().click(); await p.waitForTimeout(250); }
+}

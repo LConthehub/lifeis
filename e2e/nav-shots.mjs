@@ -119,7 +119,7 @@ try {
           await post('/api/media', { type: 'book', title: 'The Hobbit', copy: { format: 'Paperback' } });
         });
         await page.goto(base + '/media'); await page.waitForTimeout(1000);
-        await page.getByRole('group', { name: 'What to show' }).getByRole('button', { name: /^\W*Books\s+\d/ }).click(); await page.waitForTimeout(500);
+        await page.getByLabel('Show', { exact: true }).selectOption('book'); await page.waitForTimeout(500);
         const row = page.locator('[data-formats]');
         check(`${look} phone collection: Books opens a row of formats`, await row.isVisible(), (await row.innerText().catch(() => '')).replace(/\s+/g, ' '));
         const labels = (await row.innerText()).replace(/\s+/g, ' ');

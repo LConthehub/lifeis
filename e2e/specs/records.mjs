@@ -56,7 +56,7 @@ check('and comes back as it was sent', paper[0] === 200 && paper[1] === 'applica
 await page.screenshot({ path: `${shots}/records-thing.png`, fullPage: true });
 
 await page.goto(`${base}/things`); await page.waitForTimeout(1000);
-await page.getByRole('link', { name: 'Home inventory' }).click(); await page.waitForTimeout(1500);
+await openMore(); await page.getByRole('link', { name: 'Home inventory' }).click(); await page.waitForTimeout(1500);
 const sheet = (await page.getByLabel('The inventory').innerText()).replace(/\s+/g, ' ');
 check('the inventory totals what is kept and what has proof', sheet.includes('2 things · worth $500.00 in all · 0 with a photo · 1 with a receipt'), (await page.locator('[data-totals]').innerText()));
 check('it goes room by room, with the serial number', /Living room 1 thing · cost \$799\.00 · worth now \$500\.00/.test(sheet) && sheet.includes('S/N SN-12345') && sheet.includes('No place yet'), sheet.slice(0, 360));
@@ -176,3 +176,9 @@ await page.keyboard.press('/'); await page.waitForTimeout(300);
 await page.getByLabel('Search everything', { exact: true }).fill('SN-12345'); await page.waitForTimeout(1200);
 check('search finds a thing by its serial number', (await page.getByRole('list', { name: 'What was found' }).innerText()).includes('Television'));
 await browser.close();
+
+/** Now-and-then tools sit behind More: open it (once) before using one. */
+async function openMore(p = page) {
+  const more = p.getByRole('button', { name: 'More', exact: true });
+  if ((await more.count()) && (await more.first().getAttribute('aria-expanded')) === 'false') { await more.first().click(); await p.waitForTimeout(250); }
+}

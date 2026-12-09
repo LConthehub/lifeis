@@ -22,7 +22,8 @@ import { atomic, type Db } from './db.ts';
 import { reachOf, within } from './household.ts';
 import { Problem } from './problem.ts';
 import { projects } from './projects.ts';
-import { shopping } from './shopping.ts';
+import { shopping, TRIP_BUDGET, TRIP_TREAT } from './shopping.ts';
+import { bringNextTripBack } from './nextTrip.ts';
 import { MAX_THING_PHOTO } from './inventory.ts';
 import { readReceipt, tieToList, type Receipt, type Tie } from './receipt.ts';
 import { clean, dayOrNull, labelKey, pictureType, stamp, todayOf, type Clock } from './small.ts';
@@ -61,14 +62,50 @@ export type TripInput = {
   /** Left out: the whole receipt is one entry. Otherwise the amounts must add up to the total. */
   parts?: { label?: string | null; cents?: number | null; category_id?: number | null; project_id?: number | null }[];
 };
-export type TripDone = { id: number; store: string; day: string; total_cents: number; estimate_cents: number | null; saved_cents: number; entries: number; got: number; receipt: boolean };
+/**
+ * The card shown after Done at the store, kept with the trip: what was spent against the trip budget, what was saved,
+ * what went into the pantry, and what was not found. It shows until dismissed or until the next day.
+ */
+export type TripCard = {
+  id: number; store: string; day: string; currency: string;
+  total_cents: number; saved_cents: number;
+  /** The trip budget as it was when the trip ended, and what was left of it (negative when over); null when none was set. */
+  budget_cents: number | null; left_cents: number | null;
+  treat_cents: number | null; treat_spent_cents: number | null;
+  put_away: string[];
+  /** Lines on the list for this store (or any) that were not ticked off, and are still on it. */
+  not_found: { id: number; label: string }[];
+  /** Whether the not-found lines were marked to look for next time. */
+  kept: boolean;
+  /** What came onto the list from the next-trip list when the trip was done (nextTrip.ts). */
+  next_trip: string[];
+  receipt: boolean;
+};
+type KeptCard = Omit<TripCard, 'id' | 'store' | 'day' | 'total_cents' | 'saved_cents' | 'receipt' | 'not_found'> & { not_found: { id: number; label: string }[] };
+export type TripDone = { id: number; store: string; day: string; total_cents: number; estimate_cents: number | null; saved_cents: number; entries: number; got: number; receipt: boolean; card: boolean };
 
 const MOST = 100_000_000_00;
+const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 const HOUSEHOLD_AISLE = /household|cleaning|paper|laundry|pet|health|beauty|toiletr|personal|baby|pharmacy/i;
+
+type CardRow = { id: number; store: string; day: string; total_cents: number; saved_cents: number; card: string; receipt: number };
+const CARD_SQL = `SELECT t.id, t.store, t.day, t.total_cents, t.saved_cents, t.card, EXISTS (SELECT 1 FROM trip_receipts r WHERE r.trip_id = t.id) AS receipt FROM shopping_trips t`;
 
 export function trips(db: Db, owner: number, clock: Clock = () => new Date()) {
   const today = () => todayOf(clock);
   const SEEN = `SELECT c.id, c.name FROM money_categories c WHERE c.owner_id = ? OR EXISTS (SELECT 1 FROM money_shares s WHERE s.category_id = c.id AND s.user_id = ?)`;
+
+  /** The card as kept, less any not-found line that is gone from the list since (bought or taken off). */
+  async function cardFrom(row: CardRow | undefined): Promise<TripCard | null> {
+    if (!row) return null;
+    const kept = JSON.parse(row.card) as KeptCard;
+    let left = kept.not_found;
+    if (left.length > 0) {
+      const still = new Set((await db.all<{ id: number }>(`SELECT id FROM grocery WHERE ${within('owner_id', await reachOf(db, owner))} AND done = 0`)).map((g) => g.id));
+      left = left.filter((g) => still.has(g.id));
+    }
+    return { id: row.id, store: row.store, day: row.day, total_cents: row.total_cents, saved_cents: row.saved_cents, receipt: Boolean(row.receipt), ...kept, next_trip: kept.next_trip ?? [], not_found: left };
+  }
 
   async function plan(store: string | null): Promise<TripPlan> {
     const shop = await shopping(db, owner, clock).summary();
@@ -123,6 +160,47 @@ export function trips(db: Db, owner: number, clock: Clock = () => new Date()) {
       return (await db.get<{ type: string; bytes: Uint8Array }>('SELECT type, bytes FROM trip_receipts WHERE trip_id = ? AND owner_id = ?', [tripId, owner])) ?? null;
     },
 
+    /** One trip's card, or null (when the trip is not yours, or has none). */
+    async card(tripId: number): Promise<TripCard | null> {
+      return cardFrom(await db.get<CardRow>(`${CARD_SQL} WHERE t.id = ? AND t.owner_id = ? AND t.card IS NOT NULL`, [tripId, owner]));
+    },
+
+    /** The card to show on Home and Groceries: the newest trip's, from today, not dismissed. One question when there is none. */
+    async cardNow(): Promise<TripCard | null> {
+      return cardFrom(await db.get<CardRow>(`${CARD_SQL} WHERE t.owner_id = ? AND t.card IS NOT NULL AND t.card_off = 0 AND t.card_day = ? ORDER BY t.id DESC LIMIT 1`, [owner, today()]));
+    },
+
+    async dismissCard(tripId: number): Promise<void> {
+      if (!(await db.get('SELECT 1 AS x FROM shopping_trips WHERE id = ? AND owner_id = ?', [tripId, owner]))) throw new Problem(404, "That shopping trip isn't here anymore. It may have been deleted.");
+      await db.run('UPDATE shopping_trips SET card_off = 1 WHERE id = ? AND owner_id = ?', [tripId, owner]);
+    },
+
+    /** Keep what was not found for next time: each line still on the list gets a note saying where it was not found. The lines stay on the list. */
+    async keepNotFound(tripId: number): Promise<TripCard> {
+      const card = await this.card(tripId);
+      if (!card) throw new Problem(404, "That shopping trip isn't here anymore. It may have been deleted.");
+      const [, m, d] = card.day.split('-');
+      const note = `Not found at ${card.store}, ${MONTHS[Number(m) - 1]} ${Number(d)}`;
+      await atomic(db, async (tx) => {
+        const reach = await reachOf(tx, owner);
+        for (const g of card.not_found) {
+          await tx.run(`UPDATE grocery SET note = CASE WHEN note IS NULL OR note = '' THEN ? WHEN note LIKE 'Not found at %' THEN ? ELSE note || '. ' || ? END WHERE id = ? AND ${within('owner_id', reach)} AND done = 0`, [note, note, note, g.id]);
+        }
+        const row = await tx.get<{ card: string }>('SELECT card FROM shopping_trips WHERE id = ? AND owner_id = ?', [tripId, owner]);
+        await tx.run('UPDATE shopping_trips SET card = ? WHERE id = ? AND owner_id = ?', [JSON.stringify({ ...JSON.parse(row!.card), kept: true }), tripId, owner]);
+      });
+      return (await this.card(tripId))!;
+    },
+
+    /** Add the receipt photo to a trip that has none (already made small on the device). */
+    async addReceipt(tripId: number, photo: Uint8Array | null): Promise<TripCard> {
+      if (!(await db.get('SELECT 1 AS x FROM shopping_trips WHERE id = ? AND owner_id = ?', [tripId, owner]))) throw new Problem(404, "That shopping trip isn't here anymore. It may have been deleted.");
+      if (!photo || photo.length > MAX_THING_PHOTO || pictureType(photo) === null) throw new Problem(400, "That isn't a picture Life Is can keep (JPEG, PNG or WebP), or it is too large");
+      if (await db.get('SELECT 1 AS x FROM trip_receipts WHERE trip_id = ?', [tripId])) throw new Problem(400, 'This trip has a receipt photo already.');
+      await db.run('INSERT INTO trip_receipts (trip_id, owner_id, type, bytes, created_at) VALUES (?, ?, ?, ?, ?)', [tripId, owner, pictureType(photo)!, photo, stamp(clock())]);
+      return (await this.card(tripId))!;
+    },
+
     /** A receipt read from a photo's words: what it says, and which line in the buggy for this store each thing on it is. Nothing is changed. */
     async readReceipt(text: string, from: string | null): Promise<{ receipt: Receipt; ties: Tie[]; lines: TripLine[] }> {
       const receipt = readReceipt(text);
@@ -151,6 +229,7 @@ export function trips(db: Db, owner: number, clock: Clock = () => new Date()) {
       if (!Number.isInteger(saved) || saved < 0 || saved > MOST) throw new Problem(422, 'What the receipt saved should be an amount of money, not below zero');
       if (input.photo && (input.photo.length > MAX_THING_PHOTO || pictureType(input.photo) === null)) throw new Problem(400, "That isn't a picture Life Is can keep (JPEG, PNG or WebP), or it is too large");
       const added = parts.reduce((n, p) => n + p.cents, 0);
+      const shop = await shopping(db, owner, clock).summary();
       if (added !== total) throw new Problem(400, `The parts add up to ${(added / 100).toFixed(2)}, and the receipt total is ${(total / 100).toFixed(2)}. They should match.`);
       return atomic(db, async (tx) => {
         // The stores are the household's: a store any adult has is the one used.
@@ -177,12 +256,31 @@ export function trips(db: Db, owner: number, clock: Clock = () => new Date()) {
           entries += 1;
         }
         const ids = mine.lines.map((l) => l.id);
+        // The card: what went into the pantry (marked on the line when it was ticked off), and what was left unticked for this store or any.
+        const putAway = ids.length > 0
+          ? (await tx.all<{ label: string }>(`SELECT label FROM grocery WHERE ${within('owner_id', reach)} AND put_away = 1 AND id IN (${ids.map(() => '?').join(',')}) ORDER BY id`, ids)).map((r) => r.label) : [];
+        const want = name.toLowerCase();
+        const open = await tx.all<{ id: number; label: string }>(`SELECT id, label FROM grocery WHERE ${within('owner_id', reach)} AND done = 0 ORDER BY id`);
+        const notFound = open.filter((g) => { const at = (shop.lines.find((l) => l.id === g.id)?.store ?? '').toLowerCase(); return at === '' || at === want; });
+        const t = shop.trip;
+        const card: KeptCard = {
+          currency: shop.currency, budget_cents: t.budget_cents, left_cents: t.budget_cents === null ? null : t.budget_cents - total,
+          treat_cents: t.treat_cents, treat_spent_cents: t.treat_cents === null ? null : t.treat_spent_cents, put_away: putAway, not_found: notFound, kept: false, next_trip: [],
+        };
+        await tx.run('UPDATE shopping_trips SET card = ?, card_day = ?, card_off = 0 WHERE id = ?', [JSON.stringify(card), today(), tripId]);
         if (ids.length > 0) {
           const marks = ids.map(() => '?').join(',');
           await tx.run(`UPDATE prices SET store = ?, trip_id = ?, day = ? WHERE ${within('owner_id', reach)} AND grocery_id IN (${marks})`, [name, tripId, day, ...ids]);
           await tx.run(`DELETE FROM grocery WHERE ${within('owner_id', reach)} AND id IN (${marks})`, ids);
         }
-        return { id: tripId, store: name, day, total_cents: total, estimate_cents: mine.lines.length > 0 ? mine.estimate_cents : null, saved_cents: saved, entries, got: ids.length, receipt: Boolean(input.photo) };
+        // The budget was for this trip: once nothing is left in the buggy, it goes (a trip to a second store keeps it until the last).
+        if (!(await tx.get(`SELECT 1 AS x FROM grocery WHERE ${within('owner_id', reach)} AND done = 1`))) {
+          await tx.run('DELETE FROM user_settings WHERE user_id = ? AND key IN (?, ?)', [owner, TRIP_BUDGET, TRIP_TREAT]);
+          // And what was kept for the next trip joins the list: this trip is done.
+          const joined = await bringNextTripBack(tx, owner, stamp(clock()));
+          if (joined.length > 0) await tx.run('UPDATE shopping_trips SET card = ? WHERE id = ?', [JSON.stringify({ ...card, next_trip: joined }), tripId]);
+        }
+        return { id: tripId, store: name, day, total_cents: total, estimate_cents: mine.lines.length > 0 ? mine.estimate_cents : null, saved_cents: saved, entries, got: ids.length, receipt: Boolean(input.photo), card: true };
       });
     },
   };

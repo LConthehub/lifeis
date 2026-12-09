@@ -1,0 +1,33 @@
+<?xml version="1.0"?>
+<Container version="2">
+  <Name>LifeIs</Name>
+  <Repository>ghcr.io/lconthehub/lifeis:latest</Repository>
+  <Registry>https://github.com/LConthehub/lifeis/pkgs/container/lifeis</Registry>
+  <Network>bridge</Network>
+  <MyIP/>
+  <Shell>sh</Shell>
+  <Privileged>false</Privileged>
+  <Support>https://www.reddit.com/r/lifeisliving/</Support>
+  <Project>https://lifeis.living</Project>
+  <ReadMe>https://github.com/LConthehub/lifeis#readme</ReadMe>
+  <Overview>Life is for living. Not for looking for your stuff.&#xD;
+&#xD;
+A private home organizer you host yourself. Recipes, the week's meals, a grocery list that knows your pantry, the things you own and where they are, chores, upkeep, bills, a budget, the calendar, and your books, films and games. Your records stay on your server, in an encrypted database.&#xD;
+&#xD;
+After it starts, open the web page from a computer on your home network and make the first account. That first account is the admin. Keep the keys folder safe: without it the database can't be read.</Overview>
+  <Category>Productivity: Tools:</Category>
+  <WebUI>http://[IP]:[PORT:8008]/</WebUI>
+  <TemplateURL>https://raw.githubusercontent.com/LConthehub/lifeis/main/listings/unraid/lifeis.xml</TemplateURL>
+  <Icon>https://raw.githubusercontent.com/LConthehub/lifeis/main/frontend/public/icon-512.png</Icon>
+  <ExtraParams>--add-host=host.docker.internal:host-gateway</ExtraParams>
+  <PostArgs/>
+  <CPUset/>
+  <DonateText/>
+  <DonateLink/>
+  <Requires/>
+  <Config Name="Web page" Target="8008" Default="8020" Mode="tcp" Description="The port you open Life Is on." Type="Port" Display="always" Required="true" Mask="false">8020</Config>
+  <Config Name="Data" Target="/data" Default="/mnt/user/appdata/lifeis/data" Mode="rw" Description="The encrypted database, your photos and files." Type="Path" Display="always" Required="true" Mask="false">/mnt/user/appdata/lifeis/data</Config>
+  <Config Name="Keys" Target="/keys" Default="/mnt/user/appdata/lifeis/keys" Mode="rw" Description="The key that opens the database. Keep a copy somewhere safe, apart from the data." Type="Path" Display="always" Required="true" Mask="false">/mnt/user/appdata/lifeis/keys</Config>
+  <Config Name="Sign out after (minutes)" Target="SESSION_IDLE_MINUTES" Default="15" Mode="" Description="Sign out after this many minutes unused. Each person can choose their own in Settings." Type="Variable" Display="advanced" Required="false" Mask="false">15</Config>
+  <Config Name="Trusted proxy" Target="TRUSTED_PROXY" Default="" Mode="" Description="The address or range of a proxy in front of Life Is (such as 172.17.0.1 or 172.18.0.0/16), comma separated. Leave empty if you have none." Type="Variable" Display="advanced" Required="false" Mask="false"/>
+</Container>

@@ -102,6 +102,8 @@ it('covers shared costs and savings pots, and keeps reading and working out a sp
   // Working out what a split would come to writes nothing.
   expect(isPaidPath('/api/splits/preview')).toBe(false);
   expect(decide(ended, 'POST', '/api/splits/preview')).toBe('go');
+  expect(decide(ended, 'POST', '/api/shopping/trips/4/dismiss')).toBe('go');
+  expect(decide(ended, 'POST', '/api/shopping/trips/4/keep')).toBe('read_only');
   expect(decide(accessNow({ trial_started: null, unlocked: false }, at(BEGAN)), 'POST', '/api/pots')).toBe('start');
 });
 

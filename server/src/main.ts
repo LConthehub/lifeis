@@ -6,8 +6,9 @@
  *   STATIC_DIR             the built pages to serve; left out, only /api is answered
  *   PORT, HOST             where to listen                                    (8008, every address)
  *   SESSION_IDLE_MINUTES   sign out after this long unused                    (15)
- *   TRUSTED_PROXY          addresses of proxies in front of Life Is, comma separated; only from these is
- *                          X-Forwarded-For read, to count wrong sign-in guesses per visitor   (none)
+ *   TRUSTED_PROXY          addresses (or ranges, like 10.21.0.0/16) of proxies in front of Life Is, comma separated;
+ *                          only from these is X-Forwarded-For read, to count wrong sign-in guesses per visitor and
+ *                          to let a visitor on the home network make the first account through the proxy   (none)
  *   BACKUP_COPY_DIR        a folder on a second drive of this computer, where the second backup copy can be sent
  *                          (locked with the passphrase the person in charge chooses; the newest three are kept).
  *                          Left out, Settings offers only a WebDAV folder. The copy is off until turned on there   (none)
@@ -16,7 +17,7 @@ import { createServer } from 'node:http';
 import path from 'node:path';
 import { createApp } from './app.ts';
 import { patientFetcher, syncDue, webFetcher } from './connectionRoutes.ts';
-import { followedDue, prepDue, recalls, recallsDue, remindersDue, routinesDue } from '../../core/src/index.ts';
+import { followedDue, prepDue, recalls, recallsDue, remindersDue, remindHooks, routinesDue, tidyTrash } from '../../core/src/index.ts';
 import { nhtsaBase } from './recallRoutes.ts';
 import { browserPush } from './push.ts';
 import { demoFromEnv, keepDemoFresh } from './demo.ts';
@@ -57,6 +58,8 @@ const server = createServer(createApp({
     mail,
     push,
     backupCopy: backups,
+    // Single sign-on through the household's own provider: off until the admin turns it on. Its client secret is sealed.
+    sso: { fetcher: webFetcher, sealer: vault(keyDir, 'single_sign_on') },
   }),
   staticDir: process.env.STATIC_DIR || undefined,
   idleMinutes: Number.isInteger(idle) && idle >= 0 ? idle : 15,
@@ -131,6 +134,19 @@ const recallTimer = setInterval(async () => {
   }
 }, 60 * 60_000);
 recallTimer.unref();
+
+// The trash: what has been there 30 days is deleted for good, looked at once an hour (and whenever the Trash page opens).
+const trashTimer = setInterval(async () => {
+  try { await tidyTrash(database.db, new Date()); } catch (problem) { console.error(problem); }
+}, 60 * 60_000);
+trashTimer.unref();
+
+// Webhook reminders: a chore come due or pantry food run low, told once each, looked at every 5 minutes.
+const hookTimer = setInterval(async () => {
+  if (demo) return;
+  try { await remindHooks(database.db, webFetcher, new Date()); } catch (problem) { console.error(problem); }
+}, 5 * 60_000);
+hookTimer.unref();
 
 for (const signal of ['SIGINT', 'SIGTERM'] as const) {
   process.on(signal, () => {

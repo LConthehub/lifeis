@@ -8,7 +8,7 @@ import type { AddressInfo } from 'node:net';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { afterEach, expect, it } from 'vitest';
-import { createApp, parseProxies, visitorIp } from '../src/app.ts';
+import { createApp, isLocal, parseProxies, visitorIp } from '../src/app.ts';
 import { openDatabase, type OpenDatabase } from '../src/database.ts';
 
 const fake = (remote: string, forwarded?: string | string[]) =>
@@ -35,6 +35,38 @@ it('from a trusted proxy, the visitor is the right-most address that is not a tr
 it('from an address that is not trusted, the header is ignored', () => {
   const proxies = parseProxies('10.0.0.5');
   expect(visitorIp(fake('192.0.2.50', '203.0.113.7'), proxies)).toBe('192.0.2.50');
+});
+
+it('a setting can name a range of proxies, such as an app store network', () => {
+  const proxies = parseProxies('10.21.0.0/16, fd00::/64');
+  expect(proxies.size).toBe(2);
+  expect(visitorIp(fake('10.21.0.1', '192.168.1.20'), proxies)).toBe('192.168.1.20');
+  expect(visitorIp(fake('::ffff:10.21.4.9', '192.168.1.20'), proxies)).toBe('192.168.1.20');
+  expect(visitorIp(fake('10.22.0.1', '192.168.1.20'), proxies)).toBe('10.22.0.1');
+  // Ranges so wide they would trust much of the internet, and things that are not ranges, are left out.
+  expect(parseProxies('0.0.0.0/0, 10.0.0.0/7, ::/0, 10.0.0.0/33, 10.0.0.0/x, 10.0.0.0/8/8, nonsense').size).toBe(0);
+  expect(parseProxies('10.0.0.0/8').has('10.200.3.4')).toBe(true);
+});
+
+it('through a proxy, a visitor counts as on the home network only when the proxy is trusted and the visitor is nearby', () => {
+  const none = parseProxies(undefined);
+  const umbrel = parseProxies('10.21.0.0/16');
+  // Straight from the home network: local, as before.
+  expect(isLocal(fake('192.168.1.20'), none)).toBe(true);
+  expect(isLocal(fake('203.0.113.7'), none)).toBe(false);
+  // Through a proxy nobody named: never local, whatever it says.
+  expect(isLocal(fake('10.21.0.1', '192.168.1.20'), none)).toBe(false);
+  // Through a named proxy: the visitor it passes along decides.
+  expect(isLocal(fake('10.21.0.1', '192.168.1.20'), umbrel)).toBe(true);
+  expect(isLocal(fake('10.21.0.1', '127.0.0.1'), umbrel)).toBe(true);
+  expect(isLocal(fake('10.21.0.1', '203.0.113.7'), umbrel)).toBe(false);
+  // A visitor's own address typed in front of the one the proxy added changes nothing.
+  expect(isLocal(fake('10.21.0.1', '192.168.1.20, 203.0.113.7'), umbrel)).toBe(false);
+  // A header that names no visitor (only proxies, muddled, or Forwarded alone) is not local.
+  expect(isLocal(fake('10.21.0.1', '10.21.0.5'), umbrel)).toBe(false);
+  expect(isLocal(fake('10.21.0.1', 'not-an-address'), umbrel)).toBe(false);
+  const forwardedOnly = { socket: { remoteAddress: '10.21.0.1' }, headers: { forwarded: 'for=192.168.1.20' } } as unknown as IncomingMessage;
+  expect(isLocal(forwardedOnly, umbrel)).toBe(false);
 });
 
 let folder = '';
@@ -73,4 +105,17 @@ it('without a setting, a visitor cannot dodge the count by sending an address of
   const guess = await start(undefined);
   for (let i = 0; i < 20; i += 1) expect(await guess(`203.0.113.${i + 1}`, `nobody${i}`)).toBe(401);
   expect(await guess('198.51.100.4', 'nobody-new')).toBe(429);
+});
+
+it('behind a trusted proxy, the first account can be made from the home network and not from outside it', async () => {
+  await start('127.0.0.1');
+  const base = `http://127.0.0.1:${(server!.address() as AddressInfo).port}`;
+  const setup = (from: string) => fetch(base + '/api/auth/setup', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', 'X-Forwarded-For': from },
+    body: JSON.stringify({ username: 'owner', password: 'a-long-enough-password' }),
+  }).then((response) => response.status);
+  expect(await setup('203.0.113.7')).toBe(403);
+  expect(await setup('192.168.1.20')).toBe(201);
+  expect(await setup('192.168.1.20')).toBe(403);
 });

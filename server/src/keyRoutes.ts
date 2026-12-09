@@ -7,6 +7,7 @@ import { KEY_ACTIONS, readPut, voice, type Db, type KeyAction } from '../../core
 import * as auth from './auth.ts';
 import { read, Refusal, type Context, type Reply, type Route } from './http.ts';
 import { deleteKey, listKeys, makeKey, MOST_KEYS, REFUSED, turnKey } from './personalKeys.ts';
+import { changeApiKey, deleteApiKey, listApiKeys, makeApiKey, MOST_API_KEYS } from './apiKeys.ts';
 
 const ID = '(\\d{1,15})';
 
@@ -40,6 +41,27 @@ export function keyRoutes(db: Db, tools: { clock: auth.Clock; demo: boolean }): 
     ['DELETE', new RegExp(`^/api/keys/${ID}$`), async (c) => {
       await deleteKey(db, c.user.id, c.id);
       return { json: await state(c) };
+    }],
+
+    // API keys, for a person's own scripts and tools (apiKeys.ts). A hosted Life Is only: the phone app has none of these.
+    ['GET', /^\/api\/api-keys$/, async (c) => ({ json: { ...await listApiKeys(db, c.user.id), most: MOST_API_KEYS } })],
+    ['POST', /^\/api\/api-keys$/, async (c) => {
+      if (tools.demo) throw new Refusal(403, "API keys can't be made in the demo: everyone shares it");
+      await confirmPassword(c, read.text(c.body, 'password'));
+      const made = await makeApiKey(db, c.user.id, { name: read.text(c.body, 'name'), grants: c.body.grants }, tools.clock);
+      // The only time the key is shown: it is not kept, only a scrambled form of it.
+      return { status: 201, json: { key: made.key, made: made.info, ...await listApiKeys(db, c.user.id), most: MOST_API_KEYS } };
+    }],
+    ['PUT', new RegExp(`^/api/api-keys/${ID}$`), async (c) => {
+      await changeApiKey(db, c.user.id, c.id, {
+        ...(Object.hasOwn(c.body, 'on') ? { on: read.yesNo(c.body, 'on') } : {}),
+        ...(Object.hasOwn(c.body, 'grants') ? { grants: c.body.grants } : {}),
+      });
+      return { json: { ...await listApiKeys(db, c.user.id), most: MOST_API_KEYS } };
+    }],
+    ['DELETE', new RegExp(`^/api/api-keys/${ID}$`), async (c) => {
+      await deleteApiKey(db, c.user.id, c.id);
+      return { json: { ...await listApiKeys(db, c.user.id), most: MOST_API_KEYS } };
     }],
   ];
 }

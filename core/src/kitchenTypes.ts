@@ -224,6 +224,8 @@ export type PlanInput = {
   /** A meal with no time of day. Sorted last. */
   any_time?: boolean;
   leftover?: boolean;
+  /** One of the saved leftovers to put on this night. Its name is the title unless one is given. */
+  leftover_id?: number | null;
   note?: string | null;
 };
 
@@ -240,6 +242,8 @@ export type PlannedMeal = {
   meal_name: string | null;
   any_time: boolean;
   leftover: boolean;
+  /** The saved leftover this meal is, when it is one (see leftovers.ts). */
+  leftover_id: number | null;
   note: string | null;
   recipe_id: number | null;
   title: string | null;
@@ -263,6 +267,8 @@ export type GroceryItem = {
   created_at: string;
   aisle: string | null;
   amount: string;
+  /** Kept cold: in the fridge or the freezer (from the pantry's place, else the aisle's name), or null. coldLast.ts says how it is known. */
+  cold: 'fridge' | 'freezer' | null;
 };
 
 /** One file of an export: where it goes in the folder, and what's in it. */

@@ -369,10 +369,17 @@ Three private lists. Each belongs to one person and nobody else reads it.
   `server/src/pages.ts` is the same for pages. Pieces: `components/KindsOfSignIn.jsx`, `HouseholdPeople.jsx`
   (the adults, children and pets of a household). Core: `core/src/signins.ts`, `household.ts`. Routes:
   `server/src/householdRoutes.ts` (`/api/household`). Tables: `household_members`, `helper_shares`, `kid_services`.
+- Single sign-on (OpenID Connect): `server/src/singleSignOn.ts` (`/api/auth/sso`, `/begin`, `/callback`, `/link`: PKCE,
+  state, nonce and a browser-binding cookie; checks the ID token's signature against the provider's keys with
+  node:crypto). Its settings are the `single_sign_on` row in `settings` (client secret sealed by `vault.ts`); each
+  person's link is `sso_link` in `user_settings` (`issuer|sub`). No table of its own. Piece
+  `frontend/src/components/SingleSignOn.jsx` (Settings > Account & sign-in); the sign-in button is in `Login.jsx`;
+  `frontend/src/ssoWords.js` holds the words for each `?sso=` code (the same as the server's, a test checks). Test
+  `server/tests/singleSignOn.test.ts`; walk-through `single-sign-on` with the stand-in provider `e2e/fixtures/oidc.mjs`.
 - Tests: `server/tests/security.test.ts`, `server/tests/app.test.ts`, `server/tests/kinds.test.ts` (fails when an
   address has no row in `kinds.ts`), `server/tests/proxy.test.ts`; `core/tests/household.test.ts`,
   `householdWide.test.ts`
-- Walk-throughs: `security`, `household-people`, `household-wide`, `kinds-of-signin`, `kid-helper`
+- Walk-throughs: `security`, `single-sign-on`, `household-people`, `household-wide`, `kinds-of-signin`, `kid-helper`
 
 ### Clearing the screen
 
@@ -420,10 +427,30 @@ Three private lists. Each belongs to one person and nobody else reads it.
   `assistant`
 - Use Life Is from your AI app: `frontend/src/pages/Connect.jsx`, `components/Connector.jsx`,
   `server/src/connectorRoutes.ts`, `connectorAuth.ts` (the sign-in an AI app does), `core/src/connector.ts`; tests
-  `core/tests/connector.test.ts`, `server/tests/connector.test.ts`; walk-through `connector`
+  `core/tests/connector.test.ts`, `server/tests/connector.test.ts`; walk-through `connector`. Every tool is in the
+  `TOOLS` list in `core/src/connector.ts`: reads, then adds (grocery lines, events, reminders, list titles, pantry,
+  meals with `add_meals`, recipes with `add_recipe`), then the separately ticked checking off and pantry changes.
+  Undo for each kind of add is in `undo()` at the bottom of the same file. `remove_from_pantry` and `remove_groceries`
+  file what they remove in the trash (`core/src/trash.ts`); the "It may move pantry items to the trash" tick is
+  `ai_connections.may_trash_pantry` (migration 116, on by default).
 - Short requests and voice shortcuts: `frontend/src/pages/DoAction.jsx`, `server/src/actionRoutes.ts`,
   `keyRoutes.ts`, `personalKeys.ts`, `core/src/actions.ts`, `voice.ts`; tests `core/tests/actions.test.ts`,
   `voice.test.ts`, `server/tests/keys.test.ts`; walk-through `keys`
+
+### Home Assistant (a separate piece, in Python)
+
+This part is not inside the app. It runs inside a person's Home Assistant (a smart home program) and reads their Life
+Is with an API key, over the same `/api/...` addresses the pages use. It never changes anything in Life Is.
+
+- The integration: `custom_components/lifeis` (Python). `config_flow.py` is the setup screen, `api.py` reads Life Is,
+  `coordinator.py` asks every 5 minutes and counts chores due, groceries left and low pantry foods, `sensor.py` and
+  `binary_sensor.py` show them, `strings.json` holds every word on its screens (copy it to `translations/en.json`).
+- `hacs.json` at the top folder lets HACS (Home Assistant's add-on store) install it from this project.
+- What it reads: `server/src/apiKeys.ts` and `server/src/apiReach.ts` decide what a key may read; the answers come
+  from `core/src/upkeep.ts` (chores), `core/src/kitchen.ts` (grocery list and pantry).
+- Guide: `docs/guide/home-assistant.md`. Tests: `home-assistant-tests` (run with a Python that has Home Assistant:
+  `python -m unittest discover -s home-assistant-tests`); `home-assistant-tests/live_check.py` tries it against a real
+  Life Is and prints what the sensors show.
 
 ### Search
 
@@ -528,7 +555,7 @@ Other files for the phone app:
   (`KEY_DIR`). See `server/src/database.ts` and `server/src/keys.ts`.
 - On the phone: the file made by `frontend/src/device/nativeDatabase.js`.
 - The shape of the database is `core/src/migrations.ts`. It is a numbered list of changes, called migrations
-  (the last is number 98 as of this map). Each runs once, in order, and the database remembers the last one it ran.
+  (the last is number 115 as of Dec 8, 2026). Each runs once, in order, and the database remembers the last one it ran.
 - The rules:
   - A new change is always a new migration at the end of the list. Never edit an old one.
   - One new migration at a time.
@@ -576,6 +603,13 @@ builds the browser demo.
 Other files at the top: `Dockerfile` and `docker-compose.yml` (how Life Is runs in Docker),
 `docker-compose.demo.yml` (the old server demo), `CHANGELOG.md`, and the guides in `docs/guide` (the website's words).
 
+`listings/` holds the files for people who run Life Is themselves from the public image
+`ghcr.io/lconthehub/lifeis`: a plain `docker-compose.yml`, an Unraid template, a CasaOS app file and an Umbrel app
+store folder. `listings/README.md` lists the launch-day steps. The image is built and pushed only by
+`.github/workflows/release.yml`, and only when a `v*` tag is pushed. The first account can be made only from the home
+network (`isLocal` in `server/src/app.ts`); behind a proxy, `TRUSTED_PROXY` names it (addresses or ranges such as
+`10.21.0.0/16`), so a home visitor's address passed on by that proxy still counts as home.
+
 ## If X breaks, look here
 
 | What you see | Point a helper at |
@@ -590,7 +624,7 @@ Other files at the top: `Dockerfile` and `docker-compose.yml` (how Life Is runs 
 | The phone app lost or cannot read its data | `frontend/src/device/nativeDatabase.js`, `core/src/migrations.ts`, `core/src/db.ts` |
 | A backup will not make or will not restore | `core/src/backup.ts`, `frontend/src/device/autoBackup.js`, `frontend/src/components/YourFiles.jsx`, `server/src/exportRoutes.ts` |
 | "Download everything" is missing something | `core/src/exportAll.ts`, `server/src/exportRoutes.ts` |
-| Cannot sign in, or the second step fails | `server/src/auth.ts`, `server/src/secondStep.ts`, `server/src/passkeys.ts`, `frontend/src/pages/Login.jsx` |
+| Cannot sign in, or the second step fails | `server/src/auth.ts`, `server/src/secondStep.ts`, `server/src/passkeys.ts`, `server/src/singleSignOn.ts`, `frontend/src/pages/Login.jsx` |
 | The server says the database cannot be opened | `server/src/database.ts`, `server/src/keys.ts` (is the keys volume attached?) |
 | A medicine, checkup or care page is missing on the Android app | `frontend/src/storeHold.js` (it is held back on purpose) |
 | The screen clears too soon, or Hide will not show the sign-in | `frontend/src/components/ScreenGuard.jsx`, `frontend/src/screenGuard.js`, `server/src/auth.ts` |
@@ -605,6 +639,7 @@ Other files at the top: `Dockerfile` and `docker-compose.yml` (how Life Is runs 
 | A film, show or book lookup finds nothing | `core/src/lookups.ts`, `frontend/src/pages/Media.jsx` (lookups are off until turned on in Settings) |
 | The assistant or the AI-app connector will not answer | `core/src/assistant.ts`, `server/src/assistantRoutes.ts`, `core/src/connector.ts`, `server/src/connectorRoutes.ts` |
 | A page looks broken on a phone-sized screen | The page file in `frontend/src/pages`, then `node e2e/run.mjs screen-sizes --slow` and `touch-targets` |
+| Home Assistant shows no Life Is sensors, or wrong counts | `custom_components/lifeis/coordinator.py`, `custom_components/lifeis/api.py`; in Life Is, Settings, Connections, API keys (is the key on, and set to Read?) |
 | An update did not start and the old one came back | `scripts/deploy.sh` output and the log in `private/logs` |
 
 A good first message to a helper: name the part of the app and the symptom, then give the files from this map. For

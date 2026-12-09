@@ -13,6 +13,8 @@ blurb: Jobs, bills, renewals and chores, and how Life Is tells you what is due.
 | **Renewals** | Car registration, insurance, a passport | Renewed |
 | **Chores** | Trash, dishes, tidying a room | Done, with points |
 
+Pick a kind from **Show** at the top to see only that kind.
+
 ## How often
 
 A job comes round **by the calendar** ("every 3 months"), **by a reading** ("every 5,000 miles", "every 100 hours"), or both, whichever comes first.

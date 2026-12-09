@@ -19,7 +19,7 @@ const first = page.getByRole('dialog');
 if (await first.isVisible().catch(() => false)) { await first.getByRole('button', { name: 'Set up Life Is' }).click(); await page.waitForTimeout(1500); }
 
 await page.goto(`${base}/things/upkeep`); await page.waitForTimeout(1000);
-await page.getByRole('group', { name: 'What to show' }).getByRole('button', { name: /Chores/ }).click(); await page.waitForTimeout(500);
+await page.getByLabel('Show', { exact: true }).selectOption('chore'); await page.waitForTimeout(500);
 const board = page.getByRole('region', { name: 'Chores this week' });
 check('the chores view has a place for the household, before anyone has done anything', (await board.innerText()).includes('No chores done yet') && (await board.innerText()).includes('without a sign-in'));
 
@@ -55,7 +55,7 @@ await page.getByRole('button', { name: 'Add details to Tidy your room' }).click(
 await page.getByRole('dialog').getByLabel('Who did it').selectOption({ label: 'Mia' });
 await page.getByRole('dialog').getByRole('button', { name: 'Done', exact: true }).click(); await page.waitForTimeout(1200);
 
-await page.getByRole('group', { name: 'What to show' }).getByRole('button', { name: /Chores/ }).click(); await page.waitForTimeout(600);
+await page.getByLabel('Show', { exact: true }).selectOption('chore'); await page.waitForTimeout(600);
 const scores = (await board.innerText()).replace(/\s+/g, ' ');
 check('each child has their points, and what they are worth', /Leo 1 done 4 points · \$2\.00/.test(scores) && /Mia 1 done 4 points · \$2\.00/.test(scores), scores.slice(0, 200));
 await page.screenshot({ path: `${shots}/family.png`, fullPage: true });
@@ -83,7 +83,7 @@ await page.evaluate(async ([today, lastMonth]) => {
 
 // The allowance: Leo has 4 points this week and 4 last month, Mia 6 this week (4 and 2), at 50 cents a point.
 await page.goto(`${base}/things/upkeep`); await page.waitForTimeout(1000);
-await page.getByRole('group', { name: 'What to show' }).getByRole('button', { name: /Chores/ }).click(); await page.waitForTimeout(800);
+await page.getByLabel('Show', { exact: true }).selectOption('chore'); await page.waitForTimeout(800);
 const allowance = page.getByRole('region', { name: 'Allowance' });
 const child = async (name) => (await allowance.locator(`[data-child="${name}"]`).innerText()).replace(/\s+/g, ' ');
 check('the chores view has an allowance summary for each child', await allowance.isVisible() && (await child('Leo')).includes('4 points = $2.00') && (await child('Mia')).includes('6 points = $3.00'), `${await child('Leo')} | ${await child('Mia')}`);
@@ -119,7 +119,7 @@ check('the allowance controls are at least 44px tall', short.length === 0, short
 // The chore chart, from the household part of the chores view.
 await page.setViewportSize({ width: 393, height: 852 });
 await page.goto(`${base}/things/upkeep`); await page.waitForTimeout(1000);
-await page.getByRole('group', { name: 'What to show' }).getByRole('button', { name: /Chores/ }).click(); await page.waitForTimeout(600);
+await page.getByLabel('Show', { exact: true }).selectOption('chore'); await page.waitForTimeout(600);
 await page.getByRole('link', { name: 'Print a chore chart' }).click(); await page.waitForTimeout(1500);
 check('the household part links to the chore chart', /\/things\/upkeep\/chart$/.test(page.url()) && await page.getByRole('heading', { name: 'Chore chart', level: 1 }).isVisible(), page.url());
 const tables = page.getByRole('table');
