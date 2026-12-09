@@ -10,9 +10,9 @@ A tag is a short label you put on things. There is one list of tags for your hou
 
 Open the form of what you want to tag, such as a thing, a recipe or a project, and find the Tags box. Start typing. Life Is shows tags that match, or you can make a new one by typing its name. A tag comes off with its **x**.
 
-To tag many things at once, choose **Choose several** on a list, check the ones you want, and then use **Add a tag** or **Take a tag off**.
+To tag many things at once, choose **More**, then **Choose several**, on a list, check the ones you want, and then use **Add a tag** or **Take a tag off**.
 
-Most lists also have a tag filter. Pick a tag and only what has it is shown.
+Most lists also have a tag filter under **More**. Pick a tag and only what has it is shown.
 
 ## Nest tags
 

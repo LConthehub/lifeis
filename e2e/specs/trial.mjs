@@ -56,6 +56,7 @@ say('the trial line stays off paper', (await note().count()) === 1 && !(await no
 await page.emulateMedia({ media: null }); await wait(200);
 const here = page.url();
 await page.goto(base + '/manual'); await wait(1500);
+await openMore();
 const printOff = page.getByRole('button', { name: 'Print', exact: true });
 const dim = Number(await printOff.evaluate((b) => getComputedStyle(b).opacity));
 say('with nothing in the house manual, Print is off and looks off (opacity ' + dim + ')', (await printOff.isDisabled()) && dim < 1);
@@ -156,3 +157,8 @@ say('after Unlock the ended note is gone from Fix amounts', (await fixForm.locat
 say('and the boxes and Save are on again', (await fixForm.getByRole('checkbox').first().isEnabled()) && (await fixForm.getByRole('button', { name: 'Save fix' }).isEnabled()));
 console.log(bad.length ? 'PROBLEMS SEEN:\n' + [...new Set(bad)].join('\n') : 'no page errors');
 await browser.close();
+/** Now-and-then tools sit behind More: open it (once) before using one. */
+async function openMore(p = page) {
+  const more = p.getByRole('button', { name: 'More', exact: true });
+  if ((await more.count()) && (await more.first().getAttribute('aria-expanded')) === 'false') { await more.first().click(); await p.waitForTimeout(250); }
+}

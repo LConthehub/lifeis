@@ -116,7 +116,7 @@ await page.getByRole('button', { name: 'Sign in' }).click(); await wait(1500);
 
 const openImport = async () => {
   await page.goto(base + '/recipes'); await wait(900);
-  await page.getByRole('button', { name: 'Import one' }).click(); await wait(400);
+  await openMore(); await page.getByRole('button', { name: 'Import one' }).click(); await wait(400);
   await dialog.getByRole('button', { name: 'Many, from another app' }).click(); await wait(300);
 };
 
@@ -200,12 +200,12 @@ const past = await page.locator('main').innerText();
 check('a past week shows its meals, and the own name Preserving Time', /Pancakes with a Picture/.test(past) && /Charlie's Chili/.test(past) && /Pickled beets/.test(past) && /Preserving Time/.test(past), past);
 await page.getByRole('button', { name: 'This week', exact: true }).click(); await wait(900);
 
-await page.getByRole('button', { name: 'Templates' }).click(); await wait(600);
+await openMore(); await page.getByRole('button', { name: 'Templates' }).click(); await wait(600);
 check('Templates lists the saved menu', /School week/.test(await dialog.innerText()));
 await page.keyboard.press('Escape'); await wait(300);
 
 // An own meal name: added, then used.
-await page.getByRole('button', { name: 'Meal names' }).click(); await wait(600);
+await openMore(); await page.getByRole('button', { name: 'Meal names' }).click(); await wait(600);
 const names = await dialog.innerText();
 check('Meal names lists the usual meals and the ones that came in', /Breakfast/.test(names) && /Dinner/.test(names) && /keeps its meals/.test(names) && (await dialog.locator('[data-meal-name]').evaluateAll((all) => all.map((n) => n.dataset.mealName))).join('|') === 'Drink|Prep Ingredients|Meal Prep|Preserving Time', names);
 await dialog.getByLabel('A new meal name').fill('Second Breakfast');
@@ -259,3 +259,9 @@ check('and the pantry offers it too', (await page.locator('#food-names option').
 console.log(bad.length ? 'PROBLEMS SEEN:\n' + bad.join('\n') : 'no failed requests, no page errors');
 check('no request failed and the page had no errors', bad.length === 0, bad.join(' | '));
 await browser.close();
+
+/** The week and calendar keep their now-and-then tools behind More: open it (once) before using one. */
+async function openMore() {
+  const more = page.getByRole('button', { name: 'More', exact: true });
+  if ((await more.count()) && (await more.getAttribute('aria-expanded')) === 'false') { await more.click(); await wait(200); }
+}

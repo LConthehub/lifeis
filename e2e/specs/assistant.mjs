@@ -114,7 +114,7 @@ say('nowhere: not even on Home, and no chat button', (await page.locator('[data-
 
 // A handwritten card: the model copies it out, and the person checks it before it becomes a recipe.
 await page.locator('header button[aria-haspopup]').click(); await page.locator('nav[aria-label="Sections"]').getByRole('link', { name: 'cooking', exact: true }).click(); await wait(); await page.getByRole('navigation', { name: 'Life is cooking' }).getByRole('link', { name: 'Recipes' }).click(); await wait();
-await page.getByRole('button', { name: 'Import one' }).click();
+await openMore(); await page.getByRole('button', { name: 'Import one' }).click();
 await page.getByRole('button', { name: 'From a photo or a book' }).click(); await wait(600);
 const importing = page.getByRole('dialog');
 say('handwriting is offered, and says where the photo goes', /It's handwritten/.test(await importing.innerText()) && /on your own computer or network, so the photo doesn't leave home/.test(await importing.innerText()));
@@ -133,3 +133,9 @@ await page.screenshot({ path: shots + '/handwritten-recipe.png' });
 console.log(bad.length ? 'PROBLEMS SEEN:\n' + [...new Set(bad)].join('\n') : 'no page errors');
 await browser.close();
 model.close();
+
+/** Now-and-then tools sit behind More: open it (once) before using one. */
+async function openMore(p = page) {
+  const more = p.getByRole('button', { name: 'More', exact: true });
+  if ((await more.count()) && (await more.first().getAttribute('aria-expanded')) === 'false') { await more.first().click(); await p.waitForTimeout(250); }
+}

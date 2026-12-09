@@ -65,7 +65,7 @@ await page.getByRole('button', { name: 'Save' }).click(); await wait(900);
 await page.getByRole('link', { name: '← Collection' }).click(); await wait();
 t = await text();
 say('films, music and books sit together, with formats, wanted and lent: ' + flat(t).slice(0, 200), /Alien/.test(t) && /Rumours/.test(t) && /Vinyl/.test(t) && !/Dune/.test(t) && /with Sam/.test(t) && /Lent out/.test(t));
-say('a wanted title is not in the collection: it is on the Wanted list, which the collection points to', await page.locator('[data-wanted-list]').isVisible());
+await openMore(); say('a wanted title is not in the collection: it is on the Wanted list, which the collection points to', await page.locator('[data-wanted-list]').isVisible());
 await page.locator('[data-wanted-list]').click(); await wait(700);
 await page.getByRole('link', { name: /^Wanted/ }).click(); await wait(700);
 t = await text();
@@ -77,9 +77,9 @@ await page.getByRole('button', { name: 'Save' }).click(); await wait(900);
 say('with a copy it is owned, and wanted no more', /Paperback/.test(await text()) && !/You don.t have this one yet/.test(await text()));
 await page.goto(base + '/media'); await wait(700);
 say('and it is in the collection now', /Dune/.test(await text()));
-await page.getByRole('button', { name: /Music/ }).click(); await wait(300);
+await page.getByLabel('Show', { exact: true }).selectOption('music'); await wait(300);
 say('the music chip shows only music', /Rumours/.test(await text()) && !/Alien/.test(await text()));
-await page.getByRole('button', { name: /Everything/ }).click(); await wait(300);
+await page.getByLabel('Show', { exact: true }).selectOption(''); await wait(300);
 await page.screenshot({ path: shots + '/media.png' });
 
 // A book on CD that is twelve discs: the copy form asks for discs, and "12 discs" shows on the page and in Audiobooks.
@@ -114,7 +114,7 @@ await page.evaluate(async () => {
 });
 await page.goto(base + '/media'); await wait(900);
 const order = async () => page.locator('main ul.grid li a').evaluateAll((as) => as.map((a) => a.querySelector('span.font-medium')?.childNodes[0]?.textContent?.trim()).filter(Boolean));
-const sortBy = page.getByRole('combobox', { name: 'Sort by' });
+await openMore(); const sortBy = page.getByRole('combobox', { name: 'Sort by' });
 let o = await order();
 say('the list starts by title, ignoring a leading The, A or An, and still shows the titles as written: ' + o.join(' | '),
   JSON.stringify(o) === JSON.stringify(['Alien', 'Blade Runner', 'Dune', 'Dune on CD', 'An Education', 'Heat', 'Rumours', 'The Thing']));
@@ -166,12 +166,12 @@ await page.goto(base + '/media/audiobooks'); await wait(900);
 say('each tab adds up what it shows: ' + flat(await page.getByRole('region', { name: 'What it all comes to' }).innerText()).slice(0, 120),
   /Titles 1 Copies 1/.test(flat(await page.getByRole('region', { name: 'What it all comes to' }).innerText())) && /No prices typed yet/.test(await text()));
 await page.goto(base + '/media'); await wait(900);
-await sortBy.selectOption('value'); await wait(300);
+await openMore(); await sortBy.selectOption('value'); await wait(300);
 o = await order();
 say('by value, highest first, the ones with none last: ' + o.join(' | '),
   JSON.stringify(o) === JSON.stringify(['Heat', 'Alien', 'Blade Runner', 'Dune', 'Dune on CD', 'An Education', 'Rumours', 'The Thing']));
 await page.screenshot({ path: shots + '/collection-sorted.png', fullPage: true });
-await page.reload(); await wait(900);
+await page.reload(); await wait(900); await openMore();
 say('the sort is remembered on this device', (await sortBy.inputValue()) === 'value' && JSON.stringify(await order()).startsWith('["Heat","Alien"'));
 await sortBy.selectOption('title'); await wait(300);
 
@@ -182,8 +182,8 @@ await page.evaluate(async () => {
   await post({ type: 'film', title: 'Hello, "World"', creator: 'Pat', year: 1991, genres: ['Horror'], copy: { format: 'DVD' } });
 });
 await page.goto(base + '/media'); await wait(900);
-await genre.selectOption('Horror'); await wait(300);
-await page.getByRole('link', { name: 'Print or save a list' }).click(); await wait(1200);
+await openMore(); await genre.selectOption('Horror'); await wait(300);
+await openMore(); await page.getByRole('link', { name: 'Print or save a list' }).click(); await wait(1200);
 const sheet = page.locator('.list-sheet');
 const sheetText = async () => flat(await sheet.innerText());
 say('the print page carries the filter in the address: ' + page.url().replace(base, ''), /\/media\/print\?/.test(page.url()) && /genre=Horror/.test(page.url()) && /sort=title/.test(page.url()));
@@ -241,8 +241,8 @@ say('"Add as a new copy of it" puts a LaserDisc copy on the Alien already there:
 // Scan many, on a phone: the camera stays open (here, no camera, so the numbers are typed), and the lines gather below it.
 await page.setViewportSize({ width: 375, height: 1100 });
 await page.goto(base + '/media'); await wait(900);
-await page.getByRole('button', { name: 'Scan many' }).click(); await wait(1200);
-const bulk = page.getByRole('dialog', { name: 'Scan many' });
+await openMore(); await page.getByRole('button', { name: 'Scan many' }).click(); await wait(1200);
+await openMore(); const bulk = page.getByRole('dialog', { name: 'Scan many' });
 const typeCode = async (code) => { await bulk.getByLabel('Or type a barcode').fill(code); await bulk.getByLabel('Or type a barcode').press('Enter'); await wait(250); };
 await typeCode('012569834521'); await typeCode('555000111222'); await typeCode('555000111339'); await wait(3500);
 await typeCode('555000111222'); await wait(300);
@@ -278,7 +278,7 @@ say('and the one you had gained a copy only because it was asked for: ' + flat(a
 
 // A list of films and albums from another app: every column named, understood or ignored.
 await page.goto(base + '/media'); await wait(900);
-await page.getByRole('button', { name: 'Import a list' }).click();
+await openMore(); await page.getByRole('button', { name: 'Import a list' }).click();
 await field('Or the list itself').fill('Title,Director,Media,Price Paid,Mood\nJaws,Steven Spielberg,DVD,9.99,tense\nAbbey Road,The Beatles,Vinyl,25,calm\n');
 await page.getByRole('dialog').getByRole('button', { name: 'Look it over' }).click(); await wait(900);
 const look = flat(await page.getByRole('dialog').innerText());
@@ -348,10 +348,16 @@ const more = fresh.getByRole('link', { name: /^and \d+ more$/ });
 say('and a link to the rest, sorted newest first, with no sideways scroll', await more.isVisible() && (await more.getAttribute('href')) === '/media?sort=added' && await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth));
 await page.screenshot({ path: shots + '/home-new-titles-375.png' });
 await more.click(); await wait(1500);
-say('the collection opens sorted by recently added', (await page.getByLabel('Sort by').inputValue()) === 'added');
+await openMore(); say('the collection opens sorted by recently added', (await page.getByLabel('Sort by').inputValue()) === 'added');
 
 await page.setViewportSize({ width: 390, height: 780 });
 await page.goto(base + '/calendar'); await wait(900);
 await page.screenshot({ path: shots + '/calendar-phone.png' });
 console.log(bad.length ? 'PROBLEMS SEEN:\n' + bad.join('\n') : 'no failed requests, no page errors');
 await browser.close();
+
+/** Now-and-then tools sit behind More: open it (once) before using one. */
+async function openMore(p = page) {
+  const more = p.getByRole('button', { name: 'More', exact: true });
+  if ((await more.count()) && (await more.first().getAttribute('aria-expanded')) === 'false') { await more.first().click(); await p.waitForTimeout(250); }
+}

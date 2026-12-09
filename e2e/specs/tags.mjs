@@ -90,16 +90,16 @@ check('a recipe keeps tags found and made in its form', soup.tags.slice().sort()
 // ---- filter a list: a parent includes what is inside it ----
 await page.goto(base + '/things'); await wait(1000);
 check('before filtering, all four things show', /Blender/.test(await text()) && /Toaster/.test(await text()) && /Drill/.test(await text()));
-await page.getByLabel('Tag', { exact: true }).selectOption({ label: 'Kitchen (2)' }); await wait(1000);
+await openMore(); await page.getByLabel('Tag', { exact: true }).selectOption({ label: 'Kitchen (2)' }); await wait(1000);
 let t = await text();
 check('filtering by Kitchen shows the thing tagged Kitchen > Appliances and nothing else', /Toaster/.test(t) && !/Blender|Kettle|Drill/.test(t), flat(t).slice(0, 200));
 await page.goto(base + '/recipes'); await wait(1000);
-await page.getByLabel('Tag', { exact: true }).selectOption({ label: 'winter (1)' }); await wait(1000);
+await openMore(); await page.getByLabel('Tag', { exact: true }).selectOption({ label: 'winter (1)' }); await wait(1000);
 check('the recipe list filters by a tag too', /Leek soup/.test(await text()));
 
 // ---- choose several and tag them together ----
 await page.goto(base + '/things'); await wait(1000);
-await page.getByRole('button', { name: 'Choose several' }).click(); await wait(300);
+await openMore(); await page.getByRole('button', { name: 'Choose several' }).click(); await wait(300);
 const box = await page.getByLabel('Choose Blender').evaluate((b) => b.closest('label').getBoundingClientRect().height);
 check('the boxes are 44px tall', box >= 44, box);
 await page.getByLabel('Choose Blender').check();
@@ -116,7 +116,7 @@ let all = await send('GET', '/api/things/items');
 check('both are tagged at once, and the one not chosen is not', ['Blender', 'Kettle', 'Toaster'].every((n) => all.find((i) => i.name === n).tag_list.length === 1) && all.find((i) => i.name === 'Drill').tag_list.length === 0);
 check('choosing ends after the change', (await page.locator('[data-bulk-bar]').count()) === 0);
 // And take one off again.
-await page.getByRole('button', { name: 'Choose several' }).click();
+await openMore(); await page.getByRole('button', { name: 'Choose several' }).click();
 await page.getByLabel('Choose Kettle').check();
 await page.getByRole('button', { name: 'Take a tag off' }).click(); await wait(300);
 await dialog.getByLabel('Add to tags').fill('Appliances'); await wait(300);
@@ -178,3 +178,9 @@ await page.setViewportSize({ width: 1280, height: 1000 });
 
 if (bad.length) check('no failed requests or page errors', false, bad.join('; '));
 await browser.close();
+
+/** Now-and-then tools sit behind More: open it (once) before using one. */
+async function openMore(p = page) {
+  const more = p.getByRole('button', { name: 'More', exact: true });
+  if ((await more.count()) && (await more.first().getAttribute('aria-expanded')) === 'false') { await more.first().click(); await p.waitForTimeout(250); }
+}

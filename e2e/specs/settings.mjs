@@ -5,7 +5,7 @@ const PASS = 'trial-only-password-8031';
 const browser = await chromium.launch({ ...browserChoice, headless: true });
 const bad = [];
 const say = (what, ok) => console.log((ok ? 'ok   ' : 'FAIL ') + what);
-const EXPECTED = ['your-name', 'life', 'tags', 'mail-page', 'look', 'reminders', 'calendar-link', 'busy-link', 'other-calendars', 'assistant', 'ai-apps', 'weather', 'mail', 'bank', 'lookups', 'recalls', 'photos', 'media', 'recipe-web', 'idle', 'hide-now', 'password', 'security', 'keys', 'household', 'people', 'sign-out', 'last-copy', 'your-files', 'recipes-out', 'what-sends', 'backup-copy', 'trash', 'webhooks', 'api-keys'];
+const EXPECTED = ['your-name', 'life', 'tags', 'mail-page', 'look', 'reminders', 'calendar-link', 'busy-link', 'other-calendars', 'assistant', 'ai-apps', 'weather', 'mail', 'bank', 'lookups', 'recalls', 'photos', 'media', 'recipe-web', 'idle', 'hide-now', 'password', 'security', 'single-sign-on', 'keys', 'household', 'people', 'sign-out', 'last-copy', 'your-files', 'recipes-out', 'what-sends', 'backup-copy', 'trash', 'webhooks', 'api-keys'];
 
 async function signedIn(width, height) {
   const context = await browser.newContext({ viewport: { width, height } });

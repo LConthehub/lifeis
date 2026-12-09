@@ -38,6 +38,8 @@ computer (in Docker) or on an Android phone with no server at all, and the recor
 | `scripts/` | Deploy script, browser demo build, GitHub wiki copy. | Bash, JavaScript |
 | `.github/workflows/` | Jobs GitHub runs by itself: tests on every push, the website, the Docker image. | YAML |
 | `Dockerfile`, `docker-compose*.yml` | How Life Is is packed and run in Docker. | Docker files |
+| `listings/` | Ready-made files for people who run Life Is from the public image: a plain compose example, an Unraid template, a CasaOS file and an Umbrel community app store. Nothing here publishes anything; `listings/README.md` has the launch-day steps. | YAML, XML |
+| `custom_components/lifeis/`, `hacs.json`, `home-assistant-tests/` | The Home Assistant add-on (installed through HACS). It reads chores due, the grocery list and low pantry foods with a Life Is API key, and changes nothing. The tests run a real Home Assistant core against a fake Life Is. | Python |
 
 Not in this repo: an iPhone project (none yet) and a Windows app. `frontend/src/device/pcCode.js` has the unlock code
 for a Windows version, but no Windows build project was found here.
@@ -180,6 +182,10 @@ An Android build is heavy on the owner's PC. Run it on its own.
 | An update failed and the old version came back | The output of `scripts/deploy.sh` and the newest log in `private/logs/` |
 | Can't sign in | `server/src/auth.ts`, `secondStep.ts`, `passkeys.ts`, `frontend/src/pages/Login.jsx` |
 | "Sign in with" (single sign-on) fails, or the provider says the redirect address is wrong | `server/src/singleSignOn.ts` (TypeScript). Settings › Account & sign-in › Single sign-on shows the redirect address to give the provider. The words for each `?sso=` code are in `frontend/src/ssoWords.js`. |
+| Home Assistant shows nothing, or "can't reach Life Is" | `custom_components/lifeis/` (Python) and the guide `docs/guide/home-assistant.md`. Run `python -m unittest discover -s home-assistant-tests -v` (needs Python 3.13 and `pip install homeassistant`). |
+| The first account can't be made on Unraid, CasaOS or Umbrel | `isLocal` and `parseProxies` in `server/src/app.ts`; the `TRUSTED_PROXY` line in the listing in `listings/`. `server/tests/proxy.test.ts` |
+| An AI app (Claude) can't plan meals, save a recipe or move a pantry item to the trash | `core/src/connector.ts` (the `TOOLS` list: `add_meals`, `add_recipe`, `remove_from_pantry`); the trash tick is `ai_connections.may_trash_pantry` (migration 116). Walk-throughs `connector` and `trash`. |
+| The demo household fails to build on some date | `pastTrips` in `server/src/demoYear.ts`; `server/tests/demoTripDates.test.ts` checks every day |
 | Groceries, pantry or recipes wrong | `core/src/kitchen.ts` (the big one), `shopping.ts`, `units.ts`, and the page in `frontend/src/pages/` |
 | The card after a shopping trip, or its use-by days, wrong | `core/src/trips.ts` (the card), `keepTimes.ts` (suggested days), `frontend/src/components/TripCard.jsx` |
 | The phone app won't open, or lost its data | `frontend/src/device/main.jsx`, `nativeDatabase.js`, `core/src/migrations.ts` |

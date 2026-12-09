@@ -52,8 +52,8 @@ try {
     await page.goto(base + '/plans'); await page.waitForTimeout(1500);
     await shoot('plans-list');
     await sideways('the Plans list');
-    const chips = await page.getByRole('group', { name: 'Show' }).getByRole('button').evaluateAll((bs) => bs.map((b) => Math.round(b.getBoundingClientRect().height)));
-    check(`${tag}: four chips, each 44px or taller`, chips.length === 4 && chips.every((h) => h >= 44), chips.join(','));
+    const chips = [await page.getByLabel('Show', { exact: true }).locator('option').count(), await page.getByLabel('Show', { exact: true }).evaluate((e) => Math.round(e.getBoundingClientRect().height))];
+    check(`${tag}: one drop-down with four choices, 44px or taller`, chips[0] === 4 && chips[1] >= 44, chips.join(','));
     const list = await page.locator('main').innerText();
     check(`${tag}: the list holds a trip, Thanksgiving, Hank's birthday and the memorial lunch`, ['Thanksgiving', "Hank's birthday", 'memorial lunch'].every((w) => list.includes(w)) && /Deer hunting trip|Spot fishing|Outer Banks beach week/.test(list));
 
