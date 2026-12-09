@@ -9,13 +9,14 @@
  * already see is ever read.
  *
  * With "It may add things" ticked, and the part ticked too, it can add a grocery line, a calendar event, a
- * reminder, a title on one of the person's own lists, or more of something in the pantry. It changes nothing
+ * reminder, a title on one of the person's own lists, a meal on the meal plan, a new recipe, or more of something
+ * in the pantry. It never changes a planned meal or a saved recipe. It changes nothing
  * unless the person also ticks "It may change pantry amounts" (a separate tick, never implied by the first), and
  * then only a pantry amount: set it, or mark it used up (0, the item stays). Checking off, unchecking and removing
  * grocery lines is a third, separate tick ("It may check off and remove grocery lines"); removing is the only
  * thing it can take away, by id only, and its tool carries the destructive hint so the AI app asks first. Each added row says "Added by <the connection's name>" in its note, every call is written to a
  * log the person can read, and an add (except pantry amounts) can be undone (that removes exactly the rows it
- * added, if they are still there).
+ * added, if they are still there; a meal already cooked stays, and a recipe that a meal uses is refused).
  *
  * The person in charge has one household switch (off at first); turning it off ends every connection at once.
  * A connection that is not used for 90 days ends by itself. This file holds the rules and the reading and
@@ -40,7 +41,7 @@ export type SectionId = 'kitchen' | 'calendar' | 'things' | 'projects' | 'lists'
 export const CONNECTOR_SERVICE = {
   name: 'Use Life Is from your AI app' as const,
   sends: 'Only when the AI app asks: what Life Is holds in the sections you check for that connection goes to the company that makes that AI app, through that company\'s servers. ' +
-    'With "It may add things" checked, it can add a grocery line, a calendar event, a reminder, a title on a list, or more of something in the pantry. ' +
+    'With "It may add things" checked, it can add a grocery line, a calendar event, a reminder, a title on a list, a meal on the meal plan, a new recipe, or more of something in the pantry. ' +
     'It changes nothing unless you also check "It may change pantry amounts", and then only a pantry amount. With "It may check off and remove grocery lines", it can check a grocery line off or remove one for good. It deletes nothing else. ' +
     'Nothing is sent at any other time.',
 };
@@ -60,12 +61,13 @@ const SECTION_IDS = CONNECTOR_SECTIONS.map((s) => s.id) as readonly SectionId[];
 const titleOf = (id: SectionId) => CONNECTOR_SECTIONS.find((s) => s.id === id)!.title;
 
 export const CONNECTOR_NEVER = 'Never included, whatever you check: guns and ammunition, measures, checkups, daily check-ins, the incident log, gift ideas and spending made for gifts, passwords and keys, the house manual, mail, and notes on the calendar.';
-export const CONNECTOR_ADDS = 'It can add a grocery line, an event, a reminder, a list title, or more of something in your pantry. This box never deletes anything.';
+export const CONNECTOR_ADDS = 'It can add a grocery line, an event, a reminder, a list title, a meal, a recipe, or more of something in your pantry. This box never deletes anything.';
 /** The rest of what "It may add things" means, kept behind "How this works". */
 export const CONNECTOR_ADDS_MORE = [
   'It changes nothing unless you also check "It may change pantry amounts", and then only a pantry amount.',
   'Checking off and removing grocery lines has its own box, "It may check off and remove grocery lines".',
-  'You can undo the grocery lines, events, reminders and titles it added.',
+  'It adds meals and recipes, but never changes a planned meal or a saved recipe.',
+  'You can undo the grocery lines, events, reminders, titles, meals and recipes it added.',
 ];
 
 /** A connection that has not been used for this many days ends by itself. */
@@ -127,7 +129,7 @@ const parseSections = (list: string | null): SectionId[] => SECTION_IDS.filter((
 
 type Args = Record<string, unknown>;
 type Ctx = { db: Db; clock: Clock; live: Live; today: string };
-type Done = { text: string; what: string; added?: { kind: 'grocery' | 'event' | 'list_item'; ids: string[] } };
+type Done = { text: string; what: string; added?: { kind: 'grocery' | 'event' | 'list_item' | 'meal' | 'recipe'; ids: string[] } };
 /** `add` tools need "may add"; `change` tools need their own, separate tick (never implied by "may add"). No tool deletes. */
 type ToolDef = ToolInfo & { section: SectionId; add: boolean; change?: boolean; tidy?: boolean; run(ctx: Ctx, args: Args): Promise<Done> };
 
@@ -242,12 +244,21 @@ const TOOLS: ToolDef[] = [
   },
   {
     name: 'get_meals', section: 'kitchen', add: false, title: 'Read the planned meals', annotations: READ,
-    description: 'The meals planned from today, by day. Say how many days (1 to 14; 7 if left out).',
-    inputSchema: object({ days: { type: 'integer', minimum: 1, maximum: 14, description: 'How many days from today' } }),
+    description: 'The meal plan, by day: from today, or from the day given as "from" (like 2046-03-05). Say how many days (1 to 14; 7 if left out). ' +
+      'A meal that is a saved recipe says recipe: true; find_recipes shows that recipe. A meal on one of the person\'s own meal names (such as "Meal prep") gives that name too.',
+    inputSchema: object({
+      days: { type: 'integer', minimum: 1, maximum: 14, description: 'How many days' },
+      from: { type: 'string', description: 'The first day, like 2046-03-05. Left out: today' },
+    }),
     async run({ db, clock, live, today }, args) {
       const days = whole(args, 'days', 7, 1, 14);
-      const meals = (await kitchen(db, live.owner, clock).listPlan(today, days)).map((m) => ({ day: m.day, meal: m.meal, what: m.recipe_title ?? m.title ?? 'A meal', ...(m.cooked_on ? { cooked: true } : {}) }));
-      return { text: answer(today, { meals }), what: "Read the week's meals" };
+      const from = text(args, 'from', 10) ?? today;
+      try { dayNumber(from); } catch { throw new Problem(400, '"from" is a day, like 2046-03-05'); }
+      const meals = (await kitchen(db, live.owner, clock).listPlan(from, days)).map((m) => ({
+        day: m.day, meal: m.any_time ? 'any time' : m.meal, ...(m.meal_name ? { meal_name: m.meal_name } : {}), what: m.recipe_title ?? m.title ?? 'A meal',
+        ...(m.recipe_id !== null ? { recipe: true } : {}), ...(m.servings !== null ? { servings: m.servings } : {}), ...(m.leftover ? { leftovers: true } : {}), ...(m.cooked_on ? { cooked: true } : {}),
+      }));
+      return { text: answer(today, { ...(from === today ? {} : { from }), meals }), what: from === today ? "Read the week's meals" : `Read the meals from ${from}` };
     },
   },
   {
@@ -262,7 +273,7 @@ const TOOLS: ToolDef[] = [
   },
   {
     name: 'find_recipes', section: 'kitchen', add: false, title: 'Find recipes', annotations: READ,
-    description: 'Recipes with their ingredients. Give words to look for in a title or an ingredient, or leave it out to list them all. When three or fewer match, the steps come too.',
+    description: 'Recipes with their ingredients. Give words to look for in a title or an ingredient, or leave it out to list them all. When three or fewer match, the steps come too, and so do the steps of a recipe whose title is exactly the words given.',
     inputSchema: object({ query: { type: 'string', description: 'Words to look for in a title or an ingredient' } }),
     async run({ db, clock, live, today }, args) {
       const query = text(args, 'query', 100);
@@ -273,7 +284,7 @@ const TOOLS: ToolDef[] = [
         title: r.title, ...(r.tags.length ? { tags: r.tags.join(', ') } : {}), ...(r.description ? { description: r.description.slice(0, 300) } : {}),
         ...(r.servings !== null ? { servings: r.servings } : {}),
         ingredients: lines.filter((l) => l.recipe_id === r.id && l.part === 'ingredients').map((l) => l.text).slice(0, 40),
-        ...(found.length <= 3 ? { steps: lines.filter((l) => l.recipe_id === r.id && l.part === 'steps').map((l) => l.text).slice(0, 40) } : {}),
+        ...(found.length <= 3 || (query !== null && labelKey(r.title) === labelKey(query)) ? { steps: lines.filter((l) => l.recipe_id === r.id && l.part === 'steps').map((l) => l.text).slice(0, 40) } : {}),
       }));
       return { text: answer(today, { recipes }), what: query ? `Looked up recipes for "${query}"` : 'Looked through the recipes' };
     },
@@ -510,6 +521,145 @@ const TOOLS: ToolDef[] = [
       return { text: `Added to the pantry: ${joined(said)}.`, what: `Added to the pantry: ${joined(said)}` };
     },
   },
+
+  // ---------- the meal plan and recipes: adds only, never a change ----------
+  {
+    name: 'add_meals', section: 'kitchen', add: true, title: 'Add meals to the meal plan', annotations: ADD,
+    description: 'Put meals on the meal plan. Each has a day (like 2046-03-05), which meal it is (breakfast, lunch, dinner, snack, "any time", or one of the person\'s own meal names; dinner if left out), ' +
+      'and either "recipe", the title of a saved recipe, or "title", plain words such as "Tacos" or "Leftovers". A recipe is found by its title; if none or more than one fits, nothing is added and you are told which fit. ' +
+      'The same meal already planned for that day and meal is left alone. Nothing is cooked, and the pantry and grocery list do not change. Use add_recipe first to save a recipe that is not there yet.',
+    inputSchema: object({
+      meals: {
+        type: 'array', minItems: 1, maxItems: 42, description: 'The meals to plan',
+        items: object({
+          day: { type: 'string', description: 'The day, like 2046-03-05' },
+          meal: { type: 'string', description: 'breakfast, lunch, dinner, snack, "any time", or one of the person\'s own meal names. Left out: dinner' },
+          recipe: { type: 'string', description: 'The title of a saved recipe, as find_recipes gives it' },
+          title: { type: 'string', description: 'What the meal is, in plain words, when it is not a saved recipe' },
+          servings: { type: 'number', description: 'How many servings to plan for. Left out: the recipe\'s own' },
+          note: { type: 'string', description: 'A short note, such as "Thaw the chicken the night before"' },
+        }, ['day']),
+      },
+    }, ['meals']),
+    async run({ db, clock, live }, args) {
+      const given = args.meals;
+      if (!Array.isArray(given) || given.length === 0 || given.some((x) => x === null || typeof x !== 'object' || Array.isArray(x))) throw new Problem(400, '"meals" is a list of meals, each with a day');
+      if (given.length > 42) throw new Problem(400, 'Add at most 42 meals at a time');
+      const kept = kitchen(db, live.owner, clock);
+      const names = await kept.mealNames();
+      const recipes = await kept.listRecipes();
+      const label = marked(live.name);
+      type Slot = { meal: string | null; meal_name_id: number | null; any_time: boolean; name: string };
+      const slotOf = (words: string | null): Slot | null => {
+        if (!words) return { meal: 'dinner', meal_name_id: null, any_time: false, name: 'dinner' };
+        const key = labelKey(words);
+        if (key === 'any time' || key === 'anytime') return { meal: null, meal_name_id: null, any_time: true, name: 'any time' };
+        const one = names.find((n) => labelKey(n.name) === key);
+        if (!one) return null;
+        return one.builtin ? { meal: one.meal, meal_name_id: null, any_time: false, name: one.meal } : { meal: null, meal_name_id: one.id, any_time: false, name: one.name };
+      };
+      // Every meal is checked (day, meal, recipe) before the first is added, so a bad one adds nothing and a retry cannot double the rest.
+      const checked: { day: string; slot: Slot; recipe_id: number | null; title: string | null; what: string; servings: number | null; note: string }[] = [];
+      const asks: string[] = [];
+      for (const [at, one] of (given as Args[]).entries()) {
+        const where = (words: string) => given.length > 1 ? `Meal ${at + 1}: ${words}` : words;
+        const day = text(one, 'day', 10, true)!;
+        try { dayNumber(day); } catch { throw new Problem(400, where('"day" is a day, like 2046-03-05. Nothing was added.')); }
+        const slot = slotOf(text(one, 'meal', 40));
+        if (!slot) throw new Problem(400, where(`"meal" is one of: ${joined(names.map((n) => n.builtin ? n.meal : n.name))}, or "any time". Nothing was added.`));
+        const asked = text(one, 'recipe', 200);
+        const title = text(one, 'title', 200);
+        if (asked && title) throw new Problem(400, where('Give "recipe" or "title", not both. Nothing was added.'));
+        if (!asked && !title) throw new Problem(400, where('Give "recipe", the title of a saved recipe, or "title", what the meal is. Nothing was added.'));
+        let recipe: { id: number; title: string } | null = null;
+        if (asked) {
+          const key = labelKey(asked);
+          const exact = recipes.filter((r) => labelKey(r.title) === key);
+          const fits = exact.length ? exact : recipes.filter((r) => labelKey(r.title).includes(key));
+          if (fits.length === 0) throw new Problem(400, where(`No saved recipe is called "${asked}". Use find_recipes to see the titles, or give the meal as "title" instead. Nothing was added.`));
+          if (fits.length > 1) { asks.push(`"${asked}" fits ${fits.length} recipes: ${joined(fits.slice(0, 8).map((r) => `"${r.title}"`))}`); continue; }
+          recipe = { id: fits[0]!.id, title: fits[0]!.title };
+        }
+        const servings = one.servings;
+        if (servings !== undefined && servings !== null && (typeof servings !== 'number' || !(servings > 0 && servings <= 1000))) throw new Problem(400, where('"servings" is a number above 0. Nothing was added.'));
+        const note = text(one, 'note', 200);
+        checked.push({ day, slot, recipe_id: recipe?.id ?? null, title: recipe ? null : title, what: recipe?.title ?? title!, servings: typeof servings === 'number' ? servings : null, note: note ? `${note} · ${label}` : label });
+      }
+      if (asks.length) return { text: `Which recipe? Nothing was added. ${asks.join('. ')}. Ask the person which one, then give its whole title.`, what: 'Tried to add meals to the meal plan (asked which recipe)' };
+      const said: string[] = [];
+      const already: string[] = [];
+      const ids: string[] = [];
+      const taken = new Set<string>();
+      for (const one of checked) {
+        const at = `${one.day} ${one.slot.name}: ${one.what}`;
+        const key = `${one.day}|${one.slot.any_time ? 'any' : one.slot.meal_name_id ?? one.slot.meal}|${one.recipe_id ?? labelKey(one.what)}`;
+        const there = (await kept.listPlan(one.day, 1)).some((m) => m.day === one.day
+          && (one.slot.any_time ? m.any_time : !m.any_time && (one.slot.meal_name_id !== null ? m.meal_name_id === one.slot.meal_name_id : m.meal_name_id === null && m.meal === one.slot.meal))
+          && (one.recipe_id !== null ? m.recipe_id === one.recipe_id : m.recipe_id === null && labelKey(m.title ?? '') === labelKey(one.what)));
+        if (there || taken.has(key)) { already.push(at); continue; }
+        taken.add(key);
+        const made = await kept.addPlan({
+          day: one.day, ...(one.slot.meal ? { meal: one.slot.meal } : {}), meal_name_id: one.slot.meal_name_id, any_time: one.slot.any_time,
+          recipe_id: one.recipe_id, title: one.title, servings: one.servings, note: one.note,
+        });
+        ids.push(String(made.id));
+        said.push(`${at}${one.recipe_id !== null ? ' (recipe)' : ''}`);
+      }
+      const rest = already.length ? ` Already planned, left alone: ${already.join('; ')}.` : '';
+      if (said.length === 0) return { text: `Those were already on the meal plan. Nothing was added.${rest}`, what: `Tried to add to the meal plan: ${already.join('; ')} (already there)` };
+      return { text: `Added to the meal plan: ${said.join('; ')}.${rest}`, what: `Added to the meal plan: ${said.join('; ')}`, added: { kind: 'meal', ids } };
+    },
+  },
+  {
+    name: 'add_recipe', section: 'kitchen', add: true, title: 'Add a recipe', annotations: ADD,
+    description: 'Save a new recipe. Only a title is needed. Give the ingredients one to a line, such as "2 cups flour" (a line starting with "# " is a heading, such as "# For the sauce"), and the steps in order. ' +
+      'It can also give servings, prep and cook minutes, a short description, tags, and the web address it came from. A recipe already saved with the same title is left alone; find_recipes reads it. It cannot change a saved recipe.',
+    inputSchema: object({
+      title: { type: 'string', description: 'The name of the recipe' },
+      ingredients: { type: 'array', items: { type: 'string' }, maxItems: 80, description: 'One ingredient a line, such as "2 cups flour"' },
+      steps: { type: 'array', items: { type: 'string' }, maxItems: 60, description: 'The steps, in order, one to an entry' },
+      servings: { type: 'number', description: 'How many it serves' },
+      prep_minutes: { type: 'integer', minimum: 0, description: 'Minutes to get it ready' },
+      cook_minutes: { type: 'integer', minimum: 0, description: 'Minutes to cook it' },
+      description: { type: 'string', description: 'A line or two about it' },
+      tags: { type: 'array', items: { type: 'string' }, maxItems: 10, description: 'Words to group it by, such as "dinner" or "freezer"' },
+      source_url: { type: 'string', description: 'The web address it came from, starting with https://' },
+    }, ['title']),
+    async run({ db, clock, live }, args) {
+      const title = text(args, 'title', 200, true)!;
+      const list = (key: string, most: number, limit: number): string[] => {
+        const got = args[key];
+        if (got === undefined || got === null) return [];
+        if (!Array.isArray(got) || got.some((x) => typeof x !== 'string')) throw new Problem(400, `"${key}" is a list of text. Nothing was added.`);
+        if (got.length > most) throw new Problem(400, `Give at most ${most} in "${key}". Nothing was added.`);
+        return (got as string[]).map((x) => clean(x, limit)).filter((x): x is string => x !== null);
+      };
+      const ingredients = list('ingredients', 80, 300).map((x) => x.replace(/\s+/g, ' '));
+      const steps = list('steps', 60, 2000).map((x) => x.replace(/\s*\n\s*/g, ' '));
+      const tags = list('tags', 10, 40);
+      const servings = args.servings;
+      if (servings !== undefined && servings !== null && (typeof servings !== 'number' || !(servings > 0 && servings <= 1000))) throw new Problem(400, '"servings" is a number above 0. Nothing was added.');
+      const minutes = (key: string): number | null => {
+        const got = args[key];
+        if (got === undefined || got === null) return null;
+        if (typeof got !== 'number' || !Number.isInteger(got) || got < 0 || got > 100_000) throw new Problem(400, `"${key}" is a whole number of minutes. Nothing was added.`);
+        return got;
+      };
+      const prep = minutes('prep_minutes');
+      const cook = minutes('cook_minutes');
+      const source = text(args, 'source_url', 1000);
+      if (source && !/^https?:\/\/[^\s/]+\.[^\s]*$/i.test(source)) throw new Problem(400, '"source_url" is a web address starting with https://. Nothing was added.');
+      const kept = kitchen(db, live.owner, clock);
+      const same = (await kept.listRecipes()).find((r) => labelKey(r.title) === labelKey(title));
+      if (same) return { text: `A recipe called "${same.title}" is already saved. Nothing was added. find_recipes reads it.`, what: `Tried to add a recipe: ${title} (already there)` };
+      const made = await kept.createRecipe({
+        title, description: text(args, 'description', 1000), servings: typeof servings === 'number' ? servings : null, prep_minutes: prep, cook_minutes: cook,
+        source_url: source, ingredients_text: ingredients.join('\n') || null, steps_text: steps.join('\n\n') || null, notes: marked(live.name), tags,
+      });
+      const counts = [ingredients.length ? `${ingredients.length} ingredient${ingredients.length === 1 ? '' : 's'}` : '', steps.length ? `${steps.length} step${steps.length === 1 ? '' : 's'}` : ''].filter(Boolean).join(', ');
+      return { text: `Added the recipe ${made.title}${counts ? ` (${counts})` : ''}.`, what: `Added a recipe: ${made.title}`, added: { kind: 'recipe', ids: [String(made.id)] } };
+    },
+  },
   {
     name: 'check_off_groceries', section: 'kitchen', add: false, tidy: true, title: 'Check off grocery lines', annotations: ADD,
     description: 'Check lines off the grocery list, as if bought. Give each line as its id from get_grocery_list, or as its name. If a name fits more than one line, nothing is checked off and you are told which lines fit: ask the person which one, then use its id. It changes nothing in the pantry. A checked line can be unchecked with uncheck_groceries.',
@@ -710,6 +860,20 @@ export function connector(db: Db, owner: number, clock: Clock = () => new Date()
             ? await db.get('SELECT id FROM media WHERE id = ? AND owner_id = ? AND wanted = 1', [mediaId, owner])
             : await db.get('SELECT id FROM media_list_items WHERE list_id = ? AND media_id = ?', [listId, mediaId]);
           if (there) await lists.take(listId, mediaId);
+        }
+      } else if (line.added_kind === 'meal') {
+        // A meal already cooked stays: cooking took food out of the pantry, and the meal is the record of it.
+        const kept = kitchen(db, owner, clock);
+        for (const id of ids) if (await db.get('SELECT id FROM meal_plan WHERE id = ? AND owner_id = ? AND cooked_on IS NULL', [Number(id), owner])) await kept.deletePlan(Number(id));
+      } else if (line.added_kind === 'recipe') {
+        // Taking out a recipe that a planned meal uses, or that was cooked, would leave that meal or its record empty, so it is refused.
+        const id = Number(ids[0]);
+        const there = await db.get('SELECT id FROM recipes WHERE id = ? AND owner_id = ?', [id, owner]);
+        if (there) {
+          if (await db.get('SELECT id FROM meal_plan WHERE recipe_id = ? UNION ALL SELECT id FROM recipe_cooked WHERE recipe_id = ? LIMIT 1', [id, id])) {
+            throw new Problem(409, 'A planned or cooked meal uses this recipe, so it stays. Remove that meal first, or remove the recipe in Kitchen.');
+          }
+          await kitchen(db, owner, clock).deleteRecipe(id);
         }
       }
       await db.run('UPDATE ai_log SET undone_at = ? WHERE id = ? AND owner_id = ?', [stamp(clock()), logId, owner]);

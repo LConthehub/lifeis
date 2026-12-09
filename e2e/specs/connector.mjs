@@ -148,12 +148,12 @@ const pantryBox = box.getByRole('checkbox', { name: /^It may change pantry amoun
 check('the form has both boxes, adding checked and pantry amounts off', await addBox.isChecked() && !(await pantryBox.isChecked()));
 check('the pantry box says what it allows, and that it never removes an item', /It can set how much of something is in your pantry, or mark it used up\. It never removes an item\./.test(flat(await box.innerText())));
 const formText = flat(await box.innerText());
-check('the line under "It may add things" is short, and ends with "This box never deletes anything."', formText.includes('It can add a grocery line, an event, a reminder, a list title, or more of something in your pantry. This box never deletes anything.') && !/title on one of your own lists/.test(formText), formText.slice(0, 400));
+check('the line under "It may add things" is short, and ends with "This box never deletes anything."', formText.includes('It can add a grocery line, an event, a reminder, a list title, a meal, a recipe, or more of something in your pantry. This box never deletes anything.') && !/title on one of your own lists/.test(formText), formText.slice(0, 400));
 const how = box.locator('form [data-how]');
 check('the rest is behind How this works', (await how.count()) === 1);
 await how.locator('summary').click(); await wait(300);
 const opened2 = flat(await how.innerText());
-check('opened, it says a pantry amount changes only with the second box, and which adds can be undone', /It changes nothing unless you also check "It may change pantry amounts", and then only a pantry amount\./.test(opened2) && /You can undo the grocery lines, events, reminders and titles it added\./.test(opened2), opened2);
+check('opened, it says a pantry amount changes only with the second box, and which adds can be undone', /It changes nothing unless you also check "It may change pantry amounts", and then only a pantry amount\./.test(opened2) && /You can undo the grocery lines, events, reminders, titles, meals and recipes it added\./.test(opened2), opened2);
 await how.locator('summary').click(); await wait(300);
 check('every control in the form is at least 44px tall', (await short('[data-connector]')).length === 0, (await short('[data-connector]')).join(', '));
 await pantryBox.check();
@@ -207,6 +207,24 @@ const byName = await mcp('tools/call', { name: 'remove_groceries', arguments: { 
 check('remove does not take a name', byName.json?.result?.isError === true && (await listIds()).some((g) => /walk-through oats/.test(g.item)), byName.text.slice(0, 160));
 await page.reload(); await wait(1500);
 check('the log shows the check off and the removal', /Checked off on the grocery list/.test(await page.locator('[data-connector]').innerText()) && /Removed from the grocery list/.test(await page.locator('[data-connector]').innerText()));
+
+// ---- it plans meals and saves a recipe (pictures: the Week page and the log) ----
+const dayIs = (n) => { const d = new Date(); d.setDate(d.getDate() + n); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; };
+const saved = await mcp('tools/call', { name: 'add_recipe', arguments: { title: 'Walk-through chili', servings: 4, ingredients: ['1 lb ground beef', '2 cans beans'], steps: ['Brown the beef.', 'Add the beans and simmer 30 minutes.'] } });
+check('it saves a recipe', !saved.json?.result?.isError && /Walk-through chili/.test(saved.text), saved.text.slice(0, 160));
+const planned = await mcp('tools/call', { name: 'add_meals', arguments: { meals: [{ day: dayIs(0), meal: 'dinner', recipe: 'Walk-through chili' }, { day: dayIs(1), meal: 'lunch', title: 'Walk-through sandwiches' }] } });
+check('it plans a recipe and a plain meal', !planned.json?.result?.isError && /Walk-through chili/.test(planned.text) && /Walk-through sandwiches/.test(planned.text), planned.text.slice(0, 200));
+await page.goto(base + '/week'); await wait(1800);
+const weekText = flat(await page.locator('main').innerText());
+check('the Week page shows both meals', /Walk-through chili/.test(weekText) && /Walk-through sandwiches/.test(weekText), weekText.slice(0, 200));
+check('no sideways scroll on the Week page', (await sideways()) <= 0, String(await sideways()));
+await page.screenshot({ path: `${shots}/connector-week-meals-375.png`, fullPage: true });
+await page.goto(base + '/settings/connections'); await wait(1800);
+const logText = flat(await page.locator("[data-connector] [data-log]").allInnerTexts().then((a) => a.join(" | ")));
+check('the log shows the recipe and the meals, each with Undo', /Added a recipe: Walk-through chili/.test(logText) && /Added to the meal plan: .*Walk-through sandwiches/.test(logText), logText.slice(0, 500));
+await page.locator('[data-connector] [data-log]').first().scrollIntoViewIfNeeded();
+await aside('[data-connector]');
+await page.locator('[data-connector]').screenshot({ path: `${shots}/connector-meals-log-375.png` });
 
 // ---- cut it off ----
 await page.locator('[data-connector]').getByRole('button', { name: 'Cut off Claude on my phone' }).click(); await wait(300);

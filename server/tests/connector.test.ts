@@ -546,3 +546,37 @@ it('checks off and removes grocery lines only with their own tick, set in Settin
   expect((await lines()).map((l) => l.item)).toEqual(['plums']);
   expect((await admin.get('/api/kitchen/pantry')).json.items).toEqual([]);
 });
+
+it('adds a recipe and meals through the connector, which show in the kitchen and can be undone from Settings', async () => {
+  const admin = await owner();
+  await admin.put('/api/connector/household', { on: true });
+  const app = visitor();
+  const { access_token: access } = await connect(admin, app, { sections: ['kitchen'], may_add: true });
+  const names = ((await rpc(app, access, { jsonrpc: '2.0', id: 1, method: 'tools/list' })).json.result.tools as { name: string; annotations: { destructiveHint: boolean } }[]);
+  expect(names.filter((t) => ['add_meals', 'add_recipe'].includes(t.name)).map((t) => [t.name, t.annotations.destructiveHint])).toEqual([['add_meals', false], ['add_recipe', false]]);
+
+  const recipe = await call(app, access, 'add_recipe', { title: 'Turkey chili', servings: 6, ingredients: ['1 lb ground turkey', '1 can beans'], steps: ['Brown the turkey.', 'Add the beans and simmer 20 minutes.'] });
+  expect(recipe.json.result.isError).toBeUndefined();
+  expect(recipe.json.result.content[0].text).toBe('Added the recipe Turkey chili (2 ingredients, 2 steps).');
+  const meals = await call(app, access, 'add_meals', { meals: [{ day: '2046-03-06', recipe: 'Turkey chili' }, { day: '2046-03-07', meal: 'lunch', title: 'Leftover chili' }] });
+  expect(meals.json.result.content[0].text).toBe('Added to the meal plan: 2046-03-06 dinner: Turkey chili (recipe); 2046-03-07 lunch: Leftover chili.');
+
+  const kept = (await admin.get('/api/kitchen/recipes')).json as { title: string }[];
+  expect(kept.map((r) => r.title)).toEqual(['Turkey chili']);
+  const plan = (await admin.get('/api/kitchen/plan?start=2046-03-06&days=2')).json as { day: string; meal: string; recipe_title: string | null; title: string | null; note: string | null }[];
+  expect(plan.map((m) => [m.day, m.meal, m.recipe_title ?? m.title])).toEqual([['2046-03-06', 'dinner', 'Turkey chili'], ['2046-03-07', 'lunch', 'Leftover chili']]);
+  expect(plan.every((m) => /^Added by /.test(m.note ?? ''))).toBe(true);
+
+  const read = JSON.parse((await call(app, access, 'get_meals', { from: '2046-03-06', days: 2 })).json.result.content[0].text);
+  expect(read.meals.map((m: { what: string }) => m.what)).toEqual(['Turkey chili', 'Leftover chili']);
+
+  // Undo from Settings: the recipe waits while a meal uses it; the meals go first, then it can.
+  const log = (await admin.get('/api/connector')).json.log as { id: number; what: string; can_undo: boolean }[];
+  const recipeLine = log.find((l) => l.what === 'Added a recipe: Turkey chili')!;
+  const mealLine = log.find((l) => l.what.startsWith('Added to the meal plan'))!;
+  expect((await admin.post(`/api/connector/log/${recipeLine.id}/undo`, {})).status).toBe(409);
+  expect((await admin.post(`/api/connector/log/${mealLine.id}/undo`, {})).status).toBeLessThan(300);
+  expect((await admin.post(`/api/connector/log/${recipeLine.id}/undo`, {})).status).toBeLessThan(300);
+  expect((await admin.get('/api/kitchen/recipes')).json).toEqual([]);
+  expect((await admin.get('/api/kitchen/plan?start=2046-03-06&days=2')).json).toEqual([]);
+});

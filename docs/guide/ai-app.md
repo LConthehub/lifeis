@@ -54,9 +54,13 @@ Only when you check **It may add things** and also check the section it belongs 
 - A calendar event (Calendar).
 - A reminder (Calendar).
 - A title on a list (Lists).
+- A meal on the meal plan (Kitchen). It names the day and the meal (breakfast, lunch, dinner, a snack, any time, or one of your own meal names), and either one of your saved recipes or plain words, like "Tacos". The same meal already planned that day is left alone. Nothing is cooked, and your pantry and grocery list stay as they are.
+- A new recipe (Kitchen), with its ingredients, steps, servings, times, tags and the web address it came from, if it knows them. A recipe with the same name already saved is left alone.
 - More of something in the pantry, with an amount if it knows one (Kitchen). Something already there gets more, and a new one is made. It can give a use-by day and a place. A food that already has a use-by day keeps the earlier one, and one that is kept somewhere stays there.
 
-Each grocery line, event, reminder and title it adds is marked "Added by" and the connection's name. The pantry has no place for that mark, so a pantry add shows only in the log.
+It never changes a planned meal or a saved recipe. You change those in Kitchen.
+
+Each grocery line, event, reminder, title, meal and recipe it adds is marked "Added by" and the connection's name. The pantry has no place for that mark, so a pantry add shows only in the log.
 
 ## What it can change
 
@@ -73,7 +77,7 @@ It finds a line by the id Life Is gives it. For checking off, it may also use th
 
 Checking off happens at once. Removing is marked so your AI app asks you before it runs. Many apps show a button to allow or refuse. Whatever happens, the log shows it. Removing has no Undo, so check the line first.
 
-Apart from removing grocery lines, it **never** deletes anything. It cannot remove a pantry item, an event, a reminder, or a title on a list.
+Apart from removing grocery lines, it **never** deletes anything. It cannot remove a pantry item, an event, a reminder, a title on a list, a meal or a recipe.
 
 ## What it never reaches
 
@@ -81,7 +85,7 @@ Whatever you check, it never reaches guns and ammunition, measures, gifts, passw
 
 ## The log, and undo
 
-Under **Use Life Is from your AI app** in Settings, the log lists what each connection read, added and changed (including checked off and removed grocery lines), with the date. It shows the newest 100 lines and keeps them for 90 days. Next to a grocery line, event, reminder or title it added, **Undo** takes it out again, if it is still there. Pantry adds, pantry changes, and checking off or removing a grocery line have no Undo. Uncheck a line in the grocery list, or add a removed one again. Fix the amount in the pantry by hand.
+Under **Use Life Is from your AI app** in Settings, the log lists what each connection read, added and changed (including checked off and removed grocery lines), with the date. It shows the newest 100 lines and keeps them for 90 days. Next to a grocery line, event, reminder, title, meal or recipe it added, **Undo** takes it out again, if it is still there. A meal you already cooked stays. A recipe stays while a planned or cooked meal uses it, so undo the meals first. Pantry adds, pantry changes, and checking off or removing a grocery line have no Undo. Uncheck a line in the grocery list, or add a removed one again. Fix the amount in the pantry by hand.
 
 ## Change it or cut it off
 
