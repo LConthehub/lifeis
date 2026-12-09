@@ -2822,6 +2822,13 @@ export const MIGRATIONS: Migration[] = [
   },
   {
     number: 116,
+    name: 'an AI connection that may add things may also move pantry items to the trash (on unless the person unchecks it)',
+    statements: [
+      `ALTER TABLE ai_connections ADD COLUMN may_trash_pantry INTEGER NOT NULL DEFAULT 1`,
+    ],
+  },
+  {
+    number: 117,
     name: 'the card after a shopping trip keeps each thing that went into the pantry, with a use-by day for it',
     statements: [
       // One row for each grocery line that went into the pantry on a trip, kept because the trip takes the line off the list.

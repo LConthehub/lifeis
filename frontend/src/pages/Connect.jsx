@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import { useLocation } from 'react-router-dom';
 import axios from 'axios';
 import { Field, inputClass, buttonClass, quietButtonClass, cardClass, errorMessage, Details, errorDetails, HowThisWorks } from '../components/ui';
-import { SectionTicks } from '../components/Connector';
+import { SectionTicks, TrashTick } from '../components/Connector';
 
 // The page an AI app sends a signed-in person to. They name the connection, tick what it may see, and answer.
 // Nothing is shared until they press Allow. Either answer sends them back to the app.
@@ -16,6 +16,7 @@ export default function Connect() {
   const [name, setName] = useState('');
   const [sections, setSections] = useState([]);
   const [mayAdd, setMayAdd] = useState(false);
+  const [mayTrash, setMayTrash] = useState(true);
   const [error, setError] = useState('');
   const [why, setWhy] = useState('');
   const [busy, setBusy] = useState(false);
@@ -30,7 +31,7 @@ export default function Connect() {
   const answer = async (kind) => {
     setBusy(true); setError('');
     const body = { client_id: query.client_id, redirect_uri: query.redirect_uri, state: query.state };
-    if (kind === 'allow') Object.assign(body, { code_challenge: query.code_challenge, code_challenge_method: query.code_challenge_method, resource: query.resource, name, sections, may_add: mayAdd });
+    if (kind === 'allow') Object.assign(body, { code_challenge: query.code_challenge, code_challenge_method: query.code_challenge_method, resource: query.resource, name, sections, may_add: mayAdd, may_trash_pantry: mayTrash });
     try {
       const { data } = await axios.post(`/api/connector/${kind}`, body);
       window.location.assign(data.redirect);
@@ -55,6 +56,7 @@ export default function Connect() {
               <input type="checkbox" checked={mayAdd} onChange={(e) => setMayAdd(e.target.checked)} className="mt-0.5 h-5 w-5 flex-none" />
               <span>It may add things <span className="block text-xs text-gray-500 dark:text-life-300">{ask.adds}</span></span>
             </label>
+            {mayAdd && <TrashTick checked={mayTrash} onChange={setMayTrash} />}
             <HowThisWorks>{(ask.adds_more ?? []).map((line) => <p key={line}>{line}</p>)}</HowThisWorks>
             <p className="text-sm text-gray-600 dark:text-life-100">{ask.never}</p>
             <p className="text-sm text-gray-600 dark:text-life-100">A connection ends by itself if you don't use it for {ask.unused_days} days. You can change or cut it off in Settings at any time.</p>
