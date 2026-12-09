@@ -208,6 +208,24 @@ check('remove does not take a name', byName.json?.result?.isError === true && (a
 await page.reload(); await wait(1500);
 check('the log shows the check off and the removal', /Checked off on the grocery list/.test(await page.locator('[data-connector]').innerText()) && /Removed from the grocery list/.test(await page.locator('[data-connector]').innerText()));
 
+// ---- it plans meals and saves a recipe (pictures: the Week page and the log) ----
+const dayIs = (n) => { const d = new Date(); d.setDate(d.getDate() + n); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; };
+const saved = await mcp('tools/call', { name: 'add_recipe', arguments: { title: 'Walk-through chili', servings: 4, ingredients: ['1 lb ground beef', '2 cans beans'], steps: ['Brown the beef.', 'Add the beans and simmer 30 minutes.'] } });
+check('it saves a recipe', !saved.json?.result?.isError && /Walk-through chili/.test(saved.text), saved.text.slice(0, 160));
+const planned = await mcp('tools/call', { name: 'add_meals', arguments: { meals: [{ day: dayIs(0), meal: 'dinner', recipe: 'Walk-through chili' }, { day: dayIs(1), meal: 'lunch', title: 'Walk-through sandwiches' }] } });
+check('it plans a recipe and a plain meal', !planned.json?.result?.isError && /Walk-through chili/.test(planned.text) && /Walk-through sandwiches/.test(planned.text), planned.text.slice(0, 200));
+await page.goto(base + '/week'); await wait(1800);
+const weekText = flat(await page.locator('main').innerText());
+check('the Week page shows both meals', /Walk-through chili/.test(weekText) && /Walk-through sandwiches/.test(weekText), weekText.slice(0, 200));
+check('no sideways scroll on the Week page', (await sideways()) <= 0, String(await sideways()));
+await page.screenshot({ path: `${shots}/connector-week-meals-375.png`, fullPage: true });
+await page.goto(base + '/settings/connections'); await wait(1800);
+const logText = flat(await page.locator("[data-connector] [data-log]").allInnerTexts().then((a) => a.join(" | ")));
+check('the log shows the recipe and the meals, each with Undo', /Added a recipe: Walk-through chili/.test(logText) && /Added to the meal plan: .*Walk-through sandwiches/.test(logText), logText.slice(0, 500));
+await page.locator('[data-connector] [data-log]').first().scrollIntoViewIfNeeded();
+await aside('[data-connector]');
+await page.locator('[data-connector]').screenshot({ path: `${shots}/connector-meals-log-375.png` });
+
 // ---- cut it off ----
 await page.locator('[data-connector]').getByRole('button', { name: 'Cut off Claude on my phone' }).click(); await wait(300);
 await page.locator('[data-connector]').getByRole('button', { name: 'Yes, cut it off' }).click(); await wait(1200);
