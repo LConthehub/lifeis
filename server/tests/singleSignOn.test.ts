@@ -334,6 +334,8 @@ it('refuses an ID token that fails any check', async () => {
     { claims: { iss: 'https://evil.example.test' } },
     { claims: { exp: Math.floor(START.getTime() / 1000) - 3600 } },
     { claims: { azp: 'someone-else', aud: [CLIENT, 'someone-else'] } },
+    { claims: { aud: [CLIENT, 'someone-else'] } },
+    { claims: { nbf: Math.floor(START.getTime() / 1000) + 3600 } },
     { key: other },
     { alg: 'none' },
     { header: { kid: 'unknown' } },

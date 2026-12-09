@@ -249,6 +249,9 @@ export async function checkIdToken(token: string, expect: { issuer: string; clie
   if (typeof claims.iss !== 'string' || noSlash(claims.iss) !== noSlash(expect.issuer)) throw new Refusal(401, 'checks');
   if (!audience.includes(expect.clientId)) throw new Refusal(401, 'checks');
   if (claims.azp !== undefined && claims.azp !== expect.clientId) throw new Refusal(401, 'checks');
+  // With more than one audience, the token must say which one it was handed to (OpenID Connect Core, 2).
+  if (audience.length > 1 && claims.azp !== expect.clientId) throw new Refusal(401, 'checks');
+  if (typeof claims.nbf === 'number' && claims.nbf - SKEW > at) throw new Refusal(401, 'checks');
   if (typeof claims.exp !== 'number' || claims.exp + SKEW < at) throw new Refusal(401, 'checks');
   if (typeof claims.iat === 'number' && claims.iat - SKEW > at) throw new Refusal(401, 'checks');
   if (typeof claims.nonce !== 'string' || !same(claims.nonce, expect.nonce)) throw new Refusal(401, 'checks');
