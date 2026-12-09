@@ -88,6 +88,7 @@ const SUITE = [
   { specs: ['privacy-screen'], account: TRIAL },
   { specs: ['privacy-screen-fails'], account: TRIAL },
   { specs: ['calendar-remove'], account: TRIAL },
+  { specs: ['move-days'], account: TRIAL },
   { specs: ['home'], account: TRIAL, online: true },
   { specs: ['calendar-link'], account: TRIAL },
   { specs: ['busy-link'], account: TRIAL },

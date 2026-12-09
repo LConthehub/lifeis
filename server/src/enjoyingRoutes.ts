@@ -97,6 +97,8 @@ export function enjoyingRoutes(db: Db, follow?: FollowTools): Route[] {
     ['POST', at('calendar/events'), async (c) => ({ status: 201, json: await dates(c).createEvent(eventFrom(c.body)) })],
     ['GET', at('calendar/events/:id'), async (c) => ({ json: await dates(c).getEvent(c.id) })],
     ['PUT', at('calendar/events/:id'), async (c) => ({ json: await dates(c).updateEvent(c.id, eventFrom(c.body)) })],
+    // Move an event to another day, keeping its time: { from_day (where it was shown), to_day }. Moving it back is the same call swapped.
+    ['POST', at('calendar/events/:id/move'), async (c) => ({ json: await dates(c).moveEvent(c.id, read.text(c.body, 'from_day'), read.text(c.body, 'to_day')) })],
     ['DELETE', at('calendar/events/:id'), async (c) => (await dates(c).deleteEvent(c.id), { status: 204 })],
 
     // ==================== FILMS, SHOWS, MUSIC, BOOKS AND GAMES ====================

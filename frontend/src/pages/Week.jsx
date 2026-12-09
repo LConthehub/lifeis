@@ -11,6 +11,7 @@ import { MealWeekSheet, clockWords } from '../print/FilledSheets';
 import { PrintMenu } from '../print/PrintFrame';
 import CookingView from '../components/CookingView';
 import { LeftoverAsk } from '../components/Leftovers';
+import { MoveDayPicker, draggableClass, useDragToDay } from '../components/DragToDay';
 import Modal, { Field, inputClass, buttonClass, quietButtonClass, cardClass, errorMessage, toDateInput, fromDateInput, WeekNav, MoreTools } from '../components/ui';
 
 const MEALS = ['breakfast', 'lunch', 'dinner', 'snack'];
@@ -89,6 +90,27 @@ export default function Week() {
     } catch (err) { setMessage(errorMessage(err, "Couldn't save that. Try again.")); }
     load();
   };
+  // Moving a meal to another day: by dragging it, or with its Move button. Only the day changes (the meal, servings and note stay).
+  const [moving, setMoving] = useState(null);          // the meal whose Move picker is open
+  const [movedBack, setMovedBack] = useState(null);    // { id, day, said }: what Undo puts back
+  const dayWords = (key, style = 'long') => fromDateInput(key).toLocaleDateString(undefined, { weekday: style, month: 'short', day: 'numeric' });
+  const moveMeal = async (m, to) => {
+    setMoving(null);
+    try {
+      await axios.put(`/api/kitchen/plan/${m.id}`, { day: to });
+      const said = `Moved ${m.recipe_title || m.title} to ${dayWords(to)}.`;
+      setUndo(null); setAskFor(null); setMovedBack({ id: m.id, day: m.day, said }); setMessage(said);
+    } catch (err) { setMovedBack(null); setMessage(errorMessage(err, "Couldn't move it. It is still on its day.")); }
+    load();
+  };
+  const undoMove = async () => {
+    const back = movedBack;
+    setMovedBack(null);
+    try { await axios.put(`/api/kitchen/plan/${back.id}`, { day: back.day }); setMessage(`Put back on ${dayWords(back.day)}.`); } catch (err) { setMessage(errorMessage(err, "Couldn't put it back")); }
+    load();
+  };
+  const drag = useDragToDay((id, from, to) => { const m = (meals || []).find((x) => x.id === id); if (m) moveMeal(m, to); });
+  const canMove = (m) => adult && !m.cooked_on;
   const remove = async (m) => { await axios.delete(`/api/kitchen/plan/${m.id}`).catch(() => {}); load(); };
   // A copy or a template used: say what happened, and show the week it went to.
   const copied = (said, target) => { setTool(null); setMessage(said); setStart(mondayOf(target)); load(); };
@@ -124,8 +146,9 @@ export default function Week() {
       </div>
       <p className="text-xs text-gray-500 dark:text-life-300">The grocery list is what these meals need, for the servings you planned, minus what's in your pantry.</p>
       {message && (
-        <p className="flex flex-wrap items-center gap-x-3 rounded-lg bg-life-50 px-3 py-2 text-sm text-life-800 dark:bg-life-800 dark:text-life-100">
+        <p role="status" className="flex flex-wrap items-center gap-x-3 rounded-lg bg-life-50 px-3 py-2 text-sm text-life-800 dark:bg-life-800 dark:text-life-100">
           <span className="min-w-0 flex-1">{message}</span>
+          {movedBack && movedBack.said === message && <button type="button" onClick={undoMove} className="min-h-[44px] px-2 font-medium underline">Undo</button>}
           {undo && undo.said === message && <button type="button" onClick={undoCook} className="min-h-[44px] px-2 font-medium underline">Undo</button>}
           {askFor && undo && undo.said === message && <LeftoverAsk key={askFor.key} recipe={{ id: askFor.id, title: askFor.title }} onSaved={() => { setAskFor(null); setUndo(null); setMessage('Leftovers saved.'); }} />}
         </p>
@@ -148,7 +171,7 @@ export default function Week() {
           const key = toDateInput(d);
           const todays = (meals || []).filter((m) => m.day === key);
           return (
-            <section key={key} className={`${cardClass} ${key === today ? 'ring-2 ring-life-400' : ''}`}>
+            <section key={key} data-day={key} className={`${cardClass} ${drag.over === key && drag.from !== key ? 'ring-4 ring-life-600 bg-life-50 dark:bg-life-700' : key === today ? 'ring-2 ring-life-400' : ''}`}>
               <div className="mb-2 flex items-center justify-between">
                 <h2 className="font-semibold text-life-800 dark:text-life-50">{d.toLocaleDateString(undefined, { weekday: 'long', month: 'short', day: 'numeric' })}</h2>
                 <button type="button" onClick={() => setAdding(key)} className="inline-flex min-h-11 items-center text-sm text-life-600 hover:underline dark:text-life-200">+ Add</button>
@@ -156,7 +179,8 @@ export default function Week() {
               {todays.length === 0 ? <p className="text-xs text-gray-400">Nothing planned.</p> : (
                 <ul className="space-y-2">
                   {todays.map((m) => (
-                    <li key={m.id} className="border-b border-life-100 pb-1 last:border-b-0 dark:border-life-700">
+                    <li key={m.id} {...(canMove(m) ? drag.grab(m.id, m.recipe_title || m.title, key) : {})}
+                      className={`border-b border-life-100 pb-1 last:border-b-0 dark:border-life-700 ${canMove(m) ? draggableClass : ''} ${drag.dragging === m.id ? 'opacity-40' : ''}`}>
                       <div className="flex items-start gap-2">
                         <span className="w-20 shrink-0 break-words pt-0.5 text-xs text-gray-500 dark:text-life-300" data-meal-label>{mealLabel(m)}</span>
                         <span className="min-w-0 flex-1 text-sm">
@@ -175,6 +199,7 @@ export default function Week() {
                         )
                       ))}
                       <div className="flex flex-wrap items-center gap-1 pl-[5.5rem]">
+                        {canMove(m) && <button type="button" onClick={() => setMoving(m)} data-move-meal aria-label={`Move ${m.recipe_title || m.title} to another day`} className="min-h-[44px] min-w-[44px] rounded-lg px-3 text-sm text-life-600 hover:underline dark:text-life-200">Move</button>}
                         {adult && <button type="button" onClick={() => setChanging(m)} className="min-h-[44px] min-w-[44px] rounded-lg px-3 text-sm text-life-600 hover:underline dark:text-life-200" aria-label={`Change ${m.recipe_title || m.title}`}>Change</button>}
                         {!m.cooked_on && <button type="button" onClick={() => setPrepFor(m)} className="min-h-[44px] min-w-[44px] rounded-lg px-3 text-sm text-life-600 hover:underline dark:text-life-200" title="When you eat it, and things to do ahead">Prep</button>}
                         {cookable(todays, m).length > 0 && todays.findIndex((x) => x.meal === m.meal) === todays.indexOf(m) && (
@@ -193,6 +218,12 @@ export default function Week() {
           );
         })}
       </div>
+      {drag.ghost}
+      {moving && (
+        <MoveDayPicker title={`Move ${moving.recipe_title || moving.title}`} from={moving.day} hint={`Now on ${dayWords(moving.day)}. Pick the day it goes to.`}
+          days={days.map((d) => ({ key: toDateInput(d), text: d.toLocaleDateString(undefined, { weekday: 'long', month: 'short', day: 'numeric' }) }))}
+          onPick={(to) => moveMeal(moving, to)} onClose={() => setMoving(null)} />
+      )}
       {meals && <MealWeekSheet start={start} meals={meals} groceries={groceries} />}
       {tool === 'list' && <Modal title="Before the list" onClose={() => { setTool(null); load(); }}><ListLook start={startText} onDone={listMade} /></Modal>}
       {cooking && <Modal title={`Cooked: ${cooking.recipe_title}`} onClose={() => setCooking(null)}><CookLook target={cookTarget} onDone={cookDone} /></Modal>}

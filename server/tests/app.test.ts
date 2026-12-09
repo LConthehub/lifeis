@@ -906,6 +906,10 @@ it('the collection and the calendar answer over the web', async () => {
     '05 event Dentist', '05 session Shirt dress', '05 media Alien', '06 media Alien']);
   expect((await admin.get('/api/calendar')).status).toBe(422);
   expect((await admin.put(`/api/calendar/events/${dentist.json.id}`, { title: 'Dentist', day: '2046-03-06' })).json).toMatchObject({ day: '2046-03-06', time: null });
+  const shifted = await admin.post(`/api/calendar/events/${dentist.json.id}/move`, { from_day: '2046-03-06', to_day: '2046-03-08' });
+  expect(shifted.json).toMatchObject({ day: '2046-03-08', time: null });
+  expect((await admin.post(`/api/calendar/events/${dentist.json.id}/move`, { from_day: '2046-03-08' })).status).toBe(422);
+  expect((await admin.post(`/api/calendar/events/99999/move`, { from_day: '2046-03-08', to_day: '2046-03-09' })).status).toBe(404);
   expect((await admin.delete(`/api/calendar/events/${dentist.json.id}`)).status).toBe(204);
 
   // Each person has their own.

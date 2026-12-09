@@ -57,6 +57,8 @@ export type Entry = {
   id: number | null;
   /** For an event: its tags. */
   tag_list?: TagRef[];
+  /** For an event that comes every year: true. Moving it moves it every year. */
+  yearly?: boolean;
 };
 
 const KIND_ORDER: EntryKind[] = ['plan', 'event', 'care', 'outside', 'due', 'upkeep', 'meal', 'session', 'media', 'use_by'];
@@ -161,7 +163,7 @@ export function calendar(db: Db, owner: number, clock: Clock = () => new Date())
         }
       }
       for (const y of await yearlyIn(start, end)) {
-        entries.push({ kind: 'event', day: y.day, time: y.time, title: y.title, detail: [y.years > 0 ? yearsText(y.years) : null, y.note].filter(Boolean).join(' · ') || null, link: null, id: y.id });
+        entries.push({ kind: 'event', day: y.day, time: y.time, title: y.title, detail: [y.years > 0 ? yearsText(y.years) : null, y.note].filter(Boolean).join(' · ') || null, link: null, id: y.id, yearly: true });
       }
       for (const m of await db.all<{ day: string; meal: string; title: string | null; recipe_id: number | null; recipe: string | null }>(
         `SELECT m.day, m.meal, m.title, m.recipe_id, r.title AS recipe FROM meal_plan m LEFT JOIN recipes r ON r.id = m.recipe_id
@@ -234,6 +236,28 @@ export function calendar(db: Db, owner: number, clock: Clock = () => new Date())
       // Only the one who made it says whether it is just for them. Left out, it stays as it was.
       const justMe = before.mine && input.just_me !== undefined ? (input.just_me ? 1 : 0) : (before.just_me ? 1 : 0);
       await db.run(`UPDATE events SET title = ?, day = ?, end_day = ?, time = ?, note = ?, yearly = ?, travel_minutes = ?, just_me = ?, updated_at = ? WHERE id = ? AND ${seen()}`, [...values, justMe, now(), id]);
+      return event(id);
+    },
+
+    /**
+     * Move an event to another day and change nothing else, so its time stays. `from` is the day it was shown on, `to` the day it was
+     * dropped on. An event over several days shifts by the same number of days (all of it moves). A yearly date keeps its first year
+     * and takes the new month and day, so it moves every year. Moving it back (from and to swapped) puts it exactly as it was.
+     */
+    async moveEvent(id: number, from: string, to: string): Promise<Event> {
+      const by = dayNumber(to) - dayNumber(from);
+      const before = await event(id);
+      let day = before.day;
+      let end = before.end_day;
+      if (before.yearly) {
+        const year = Number(before.day.slice(0, 4));
+        if (to.slice(5) === '02-29' && !leap(year)) throw new Problem(400, "Something that comes every year can't move to February 29. Pick another day.");
+        day = `${before.day.slice(0, 4)}${to.slice(4)}`;
+      } else {
+        day = addDays(before.day, by);
+        end = end === null ? null : addDays(end, by);
+      }
+      await db.run(`UPDATE events SET day = ?, end_day = ?, updated_at = ? WHERE id = ? AND ${seen()}`, [day, end, now(), id]);
       return event(id);
     },
 
