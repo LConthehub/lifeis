@@ -263,9 +263,9 @@ export default function Groceries() {
               {inGroup(aisle).map((g) => {
                 const l = lineOf(g);
                 return (
-                  <li key={g.id} className="flex flex-wrap items-center gap-x-3 gap-y-1 py-2">
+                  <li key={g.id} className="flex flex-wrap items-center gap-x-0.5 gap-y-0 py-1">
                     <label className="min-h-11 -mx-3 flex h-11 w-11 shrink-0 cursor-pointer items-center justify-center"><input type="checkbox" checked={false} onChange={() => tick(g)} aria-label={`Got ${g.label}`} className="h-5 w-5 accent-life-600" /></label>
-                    <span className="min-w-[8rem] flex-1 basis-[calc(100%-2rem)] text-sm sm:basis-0">
+                    <span className="min-w-[8rem] flex-1 basis-[calc(100%-2rem)] pl-2 text-sm sm:basis-0">
                       {g.ingredient_id
                         ? <button type="button" onClick={() => setModal({ usual: g })} aria-label={`${g.label}: where and what size`} className="py-3 text-left text-gray-800 hover:underline dark:text-life-50">{g.label}</button>
                         : <span className="text-gray-800 dark:text-life-50">{g.label}</span>}
@@ -309,15 +309,15 @@ export default function Groceries() {
                     {/* The list gives no amount, so the size is whatever was picked up: a 30 oz tin, a dozen. */}
                     {!g.amount && (
                       <input value={sizes[g.id] ?? ''} onChange={(e) => setSizes({ ...sizes, [g.id]: e.target.value })} placeholder={l.usual_size || l.last?.amount || 'size'}
-                        aria-label={`Size of ${g.label}`} className={`${inputClass} min-h-[44px] !w-16 !px-2 text-center`} />
+                        aria-label={`Size of ${g.label}`} className={`${inputClass} min-h-[44px] !w-14 !px-1 text-center`} />
                     )}
                     <input inputMode="decimal" value={typed[g.id] ?? ''} onChange={(e) => setTyped({ ...typed, [g.id]: e.target.value })} placeholder={l.last ? (l.last.cents / 100).toFixed(2) : 'price'}
-                      aria-label={`Price of ${g.label}`} className={`${inputClass} min-h-[44px] !w-20 text-right`} />
+                      aria-label={`Price of ${g.label}`} className={`${inputClass} min-h-[44px] !w-16 !px-2 text-right`} />
                     <button type="button" onClick={() => setModal({ tag: g })} aria-label={`Photo of the price tag for ${g.label}`} data-line-tag
                       className="flex h-11 w-11 shrink-0 items-center justify-center rounded-lg text-life-600 hover:bg-life-50 dark:text-life-200 dark:hover:bg-life-700"><Icon of="receipt" /></button>
                     <button type="button" onClick={() => setModal({ lineScan: g })} aria-label={`Scan ${g.label}`} data-line-scan
                       className="flex h-11 w-11 shrink-0 items-center justify-center rounded-lg text-life-600 hover:bg-life-50 dark:text-life-200 dark:hover:bg-life-700"><Icon of="scan" /></button>
-                    <button type="button" onClick={() => remove(g)} className="-ml-2 flex h-11 w-11 shrink-0 items-center justify-center text-xs text-gray-400 hover:text-red-600" aria-label={`Remove ${g.label}`}>✕</button>
+                    <button type="button" onClick={() => remove(g)} className="flex h-11 w-11 shrink-0 items-center justify-center text-xs text-gray-400 hover:text-red-600" aria-label={`Remove ${g.label}`}>✕</button>
                   </li>
                 );
               })}
