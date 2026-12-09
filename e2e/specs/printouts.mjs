@@ -156,7 +156,7 @@ await asScreen(); await setStyle('Life Is look');
 
 // ---- the house manual, three ways ----
 await open('/manual');
-await page.getByRole('button', { name: 'Print', exact: true }).click(); await wait(200);
+await openMore(); await page.getByRole('button', { name: 'Print', exact: true }).click(); await wait(200);
 check('the manual offers the full manual, a fridge sheet and a pocket zine', (await page.getByRole('group', { name: 'How to print' }).getByRole('button').allInnerTexts()).join('|') === 'Full manual|Fridge sheet|Pocket zine');
 await page.evaluate(() => { window.__printed = 0; });
 await page.getByRole('button', { name: 'Fridge sheet' }).click(); await wait(600);
@@ -262,3 +262,8 @@ await asScreen();
 
 check('no page errors and no failed requests', bad.length === 0, bad.slice(0, 4).join(' | '));
 await browser.close();
+/** Now-and-then tools sit behind More: open it (once) before using one. */
+async function openMore(p = page) {
+  const more = p.getByRole('button', { name: 'More', exact: true });
+  if ((await more.count()) && (await more.first().getAttribute('aria-expanded')) === 'false') { await more.first().click(); await p.waitForTimeout(250); }
+}

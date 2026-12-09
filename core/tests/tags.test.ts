@@ -59,8 +59,22 @@ it('carries the old recipe tags over: one top-level tag for each word, each owne
   // Put the database back to how version 38 left it, with recipes that have a comma list of tags.
   // Version 53 comes last, then 52, then 51, then 50, then 49, then 48, then 47.
   // Version 57 comes last.
+  await db.run('ALTER TABLE meal_plan DROP COLUMN leftover_id');
+  await db.run('DROP TABLE next_trip_items');
+  await db.run('DROP TABLE leftovers');
+  await db.run('DROP TABLE webhook_reminders');
+  await db.run('DROP TABLE api_keys');
+  await db.run('DROP TABLE webhook_deliveries');
+  await db.run('DROP TABLE webhooks');
+  await db.run('DROP TABLE trash');
+  await db.run('DROP TABLE recipe_cooked');
+  await db.run('DROP TABLE thing_links');
   await db.run('DROP TABLE cooking_step_fixes');
   await db.run('DROP TABLE cooking_places');
+  await db.run('ALTER TABLE pantry DROP COLUMN frozen_on');
+  await db.run('DROP TABLE pantry_batches');
+  await db.run('ALTER TABLE pantry DROP COLUMN opened_on');
+  await db.run('ALTER TABLE pantry DROP COLUMN thawed_on');
   for (const table of ['rental_photos', 'rental_rooms', 'leases', 'landlord_notes']) await db.run(`DROP TABLE ${table}`);
   for (const column of ['landlord', 'asked_on', 'fixed_on']) await db.run(`ALTER TABLE upkeep_jobs DROP COLUMN ${column}`);
   for (const table of ['plant_photos', 'plant_harvests', 'plants', 'garden_frost']) await db.run(`DROP TABLE ${table}`);
@@ -136,6 +150,11 @@ it('carries the old recipe tags over: one top-level tag for each word, each owne
   await db.run('DROP TABLE kid_services');
   await db.run('DROP TABLE ingredient_measures');
   await db.run('DROP TABLE ingredient_names');
+  await db.run('ALTER TABLE grocery DROP COLUMN put_away');
+  await db.run('ALTER TABLE grocery DROP COLUMN treat');
+  await db.run('ALTER TABLE grocery DROP COLUMN taxable');
+  await db.run('ALTER TABLE ingredients DROP COLUMN treat');
+  await db.run('ALTER TABLE ingredients DROP COLUMN taxable');
   await db.run('ALTER TABLE ingredients DROP COLUMN never_buy');
   await db.run('ALTER TABLE ingredients DROP COLUMN staple');
   for (const sql of ['ALTER TABLE meal_plan DROP COLUMN meal_name_id', 'ALTER TABLE meal_plan DROP COLUMN any_time', 'ALTER TABLE meal_plan DROP COLUMN leftover', 'ALTER TABLE meal_plan DROP COLUMN note', 'ALTER TABLE recipes DROP COLUMN rating', 'ALTER TABLE recipes DROP COLUMN nutrition', 'DROP TABLE meal_names', 'DROP TABLE food_suggestions']) await db.run(sql);

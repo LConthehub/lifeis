@@ -14,7 +14,7 @@ A Life Is you run yourself is free, with every part included. The phone app has 
 
 ## Your first five minutes
 
-1. **Make your account.** On a computer, make the first account on that computer itself, at `http://localhost:8020`. That first account is the admin. Use a password of 12 or more characters and keep it somewhere safe: nobody can reset it for you.
+1. **Make your account.** On a computer, make the first account from your home network, such as at `http://localhost:8020` on the computer that runs Life Is. That first account is the admin. Use a password of 12 or more characters and keep it somewhere safe: nobody can reset it for you.
 2. **Say what bugs you most at home.** Pick one: meals, clutter, bills, the calendar, chores, or keeping track of things. Life Is starts there, and the front page opens on that card. You can skip it.
 3. **Say what Life Is should look after.** Check what you want: cooking, the things you keep, projects, films and books, money, the garden. The rest stays out of your way. You can change this later in Settings.
 4. **Look at the front page.** It shows the next three days, starting today, and what needs you. A **Start here** card lists three to five small steps, about two minutes each. Each one checks itself off when you do it. Hide the card with **Hide this**.
@@ -69,9 +69,9 @@ Press `/` anywhere, or tap the magnifying glass, and type. One search covers rec
 
 Four pages print filled in, each on one letter page, from your own information. Choose **Print** on the page, pick a **Print style**, and then the button that names the page:
 
-- **Print the week**, on the calendar: each day with what is on it, dinner and what is due.
-- **Print meals and groceries**, on The week: the week's meals, with the grocery list beside it.
-- **Print morning and evening**, on Routines: the steps as lines with a box to check by hand.
+- **Print the week**, on the calendar (under **More**): each day with what is on it, dinner and what is due.
+- **Print meals and groceries**, on The week (under **More**): the week's meals, with the grocery list beside it.
+- **Print morning and evening**, on Routines (under **More**): the steps as lines with a box to check by hand.
 - **Print today's Don't forget**, on the Don't forget card of the front page: its lines, a box beside each, and blank lines to write more.
 
 If there is too much for one page, the last lines are left off and the page says, for example, "and 4 more". A part with nothing in it is left as blank lines to write on. Pages like the chore chart, the home inventory and the House Manual print the same way.
@@ -79,6 +79,23 @@ If there is too much for one page, the last lines are left off and the page says
 ## Sharing it with the people you live with
 
 On a computer you run, the admin adds people under **Settings › Account & sign-in**. Each person has their own sign-in and their own things. What is shared is shared by choice: a spending category, an upkeep job given to someone. Children without a sign-in can still be given chores: see [Upkeep](upkeep.html).
+
+### Single sign-on
+
+If your household already signs in to its home services with one provider, such as Authentik, Authelia or Pocket ID, Life Is can use it too. It is off until the admin turns it on, and passwords keep working.
+
+1. In your provider, make an OpenID Connect client (some call it an application) for Life Is. Copy its client ID and secret.
+2. In Life Is, open **Settings › Account & sign-in › Single sign-on**. Copy the **Redirect address** shown there into the client in your provider.
+3. Fill in the provider's address, the client ID and the secret, choose who gets in the first time, and press **Turn on**. Life Is checks the provider first, so a wrong address shows right away.
+
+The sign-in page then has a **Sign in with** button for your provider. The first time:
+
+- **Only people you added** (the usual choice): someone you added is matched by their username at the provider. Anyone else is turned away.
+- **Anyone your provider lets in**: Life Is makes an account for them. It is never an admin, and it has no password, so it always signs in through the provider.
+
+After that first time, a person's provider account opens their Life Is account, even if their username there changes. An admin, or an account with two-step sign-in or a passkey, is never matched by username: that person links their account in the same section, while signed in. Anyone can unlink theirs there too.
+
+While someone signs in this way, Life Is sends the provider the one-time code from that sign-in, its client ID and secret, and its own web address. The provider answers with the person's ID there, name, username and email. Single sign-on is only on a Life Is you run, not in the phone app.
 
 ## Run it on your own computer
 

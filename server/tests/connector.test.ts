@@ -521,3 +521,109 @@ it('changes pantry amounts only with their own tick, which is set in Settings an
   expect(noAdd.json.result.content[0].text).toMatch(/may not add things/);
   expect(await listed()).not.toContain('add_to_pantry');
 });
+
+it('checks off and removes grocery lines only with their own tick, set in Settings', async () => {
+  const admin = await owner();
+  await admin.put('/api/connector/household', { on: true });
+  const app = visitor();
+  const { access_token: access } = await connect(admin, app, { sections: ['kitchen'], may_add: true });
+  const listed = async () => ((await rpc(app, access, { jsonrpc: '2.0', id: 1, method: 'tools/list' })).json.result.tools as { name: string; annotations: { destructiveHint: boolean } }[]);
+  expect((await listed()).map((t) => t.name)).not.toContain('remove_groceries');
+  await call(app, access, 'add_groceries', { items: ['pears', 'plums'] });
+  const lines = async () => JSON.parse((await call(app, access, 'get_grocery_list', { include_checked: true })).json.result.content[0].text).grocery_list as { id: number; item: string; checked: boolean }[];
+  const pears = (await lines()).find((l) => l.item === 'pears')!;
+  const refused = await call(app, access, 'remove_groceries', { ids: [pears.id] });
+  expect(refused.json.result.isError).toBe(true);
+  expect(refused.json.result.content[0].text).toMatch(/may not check off or remove grocery lines.*Settings, under Connections/);
+  expect((await lines()).length).toBe(2);
+
+  const id = (await admin.get('/api/connector')).json.connections[0].id as number;
+  expect((await admin.put(`/api/connector/connections/${id}`, { may_tidy_groceries: true })).json.connections[0]).toMatchObject({ may_add: true, may_change_pantry: false, may_tidy_groceries: true });
+  expect((await listed()).filter((t) => t.annotations.destructiveHint).map((t) => t.name)).toEqual(['remove_groceries', 'remove_from_pantry']);
+  expect((await call(app, access, 'check_off_groceries', { items: ['plums'] })).json.result.content[0].text).toMatch(/^Checked off: plums/);
+  expect((await lines()).find((l) => l.item === 'plums')!.checked).toBe(true);
+  expect((await call(app, access, 'remove_groceries', { ids: [pears.id] })).json.result.content[0].text).toMatch(/^Removed from the grocery list: pears/);
+  expect((await lines()).map((l) => l.item)).toEqual(['plums']);
+  expect((await admin.get('/api/kitchen/pantry')).json.items).toEqual([]);
+});
+
+it('moves pantry items to the trash through the connector, on by default, and they come back from the trash', async () => {
+  const admin = await owner();
+  await admin.put('/api/connector/household', { on: true });
+  expect((await admin.put('/api/kitchen/pantry', { name: 'Flour', quantity: 2, unit: 'cup' })).status).toBeLessThan(300);
+  expect((await admin.put('/api/kitchen/pantry', { name: 'Rice' })).status).toBeLessThan(300);
+  const app = visitor();
+  const { access_token: access } = await connect(admin, app, { sections: ['kitchen'], may_add: true });
+  const listed = async () => ((await rpc(app, access, { jsonrpc: '2.0', id: 1, method: 'tools/list' })).json.result.tools as { name: string; annotations: { destructiveHint: boolean } }[]);
+  expect((await listed()).filter((t) => t.annotations.destructiveHint).map((t) => t.name)).toEqual(['remove_from_pantry']);
+  const id = (await admin.get('/api/connector')).json.connections[0].id as number;
+  expect((await admin.get('/api/connector')).json.connections[0]).toMatchObject({ may_add: true, may_trash_pantry: true });
+
+  const removed = await call(app, access, 'remove_from_pantry', { items: ['flour'] });
+  expect(removed.json.result.isError).toBeUndefined();
+  expect(removed.json.result.content[0].text).toMatch(/^Removed from the pantry: Flour\. It is in the trash for 30 days/);
+  expect(((await admin.get('/api/kitchen/pantry')).json.items as { name: string }[]).map((p) => p.name)).toEqual(['Rice']);
+  const trash = (await admin.get('/api/trash')).json as { id: number; area: string; label: string }[];
+  expect(trash).toHaveLength(1);
+  expect(trash[0]).toMatchObject({ area: 'Pantry', label: 'Flour' });
+  expect((await admin.get('/api/connector')).json.log[0].what).toMatch(/Removed from the pantry \(to the trash\): Flour/);
+
+  expect((await admin.post(`/api/trash/${trash[0]!.id}/back`)).status).toBe(200);
+  const back = (await admin.get('/api/kitchen/pantry')).json.items as { name: string; quantity: number | null }[];
+  expect(back.map((p) => [p.name, p.quantity])).toEqual([['Flour', 2], ['Rice', null]]);
+  expect((await admin.get('/api/trash')).json).toEqual([]);
+
+  // The person unchecks the tick in Settings: the tool is gone and a call is refused.
+  expect((await admin.put(`/api/connector/connections/${id}`, { may_trash_pantry: false })).json.connections[0]).toMatchObject({ may_add: true, may_trash_pantry: false });
+  expect((await listed()).map((t) => t.name)).not.toContain('remove_from_pantry');
+  const refused = await call(app, access, 'remove_from_pantry', { items: ['Rice'] });
+  expect(refused.json.result.isError).toBe(true);
+  expect(refused.json.result.content[0].text).toMatch(/may not remove pantry items.*Settings, under Connections/);
+  expect(((await admin.get('/api/kitchen/pantry')).json.items as unknown[])).toHaveLength(2);
+});
+
+it('lets the person uncheck pantry removal when they first allow the AI app', async () => {
+  const admin = await owner();
+  await admin.put('/api/connector/household', { on: true });
+  await admin.put('/api/kitchen/pantry', { name: 'Oats' });
+  const app = visitor();
+  const { access_token: access } = await connect(admin, app, { sections: ['kitchen'], may_add: true, may_trash_pantry: false });
+  expect((await admin.get('/api/connector')).json.connections[0]).toMatchObject({ may_add: true, may_trash_pantry: false });
+  const names = ((await rpc(app, access, { jsonrpc: '2.0', id: 1, method: 'tools/list' })).json.result.tools as { name: string }[]).map((t) => t.name);
+  expect(names).toContain('add_to_pantry');
+  expect(names).not.toContain('remove_from_pantry');
+});
+
+it('adds a recipe and meals through the connector, which show in the kitchen and can be undone from Settings', async () => {
+  const admin = await owner();
+  await admin.put('/api/connector/household', { on: true });
+  const app = visitor();
+  const { access_token: access } = await connect(admin, app, { sections: ['kitchen'], may_add: true });
+  const names = ((await rpc(app, access, { jsonrpc: '2.0', id: 1, method: 'tools/list' })).json.result.tools as { name: string; annotations: { destructiveHint: boolean } }[]);
+  expect(names.filter((t) => ['add_meals', 'add_recipe'].includes(t.name)).map((t) => [t.name, t.annotations.destructiveHint])).toEqual([['add_meals', false], ['add_recipe', false]]);
+
+  const recipe = await call(app, access, 'add_recipe', { title: 'Turkey chili', servings: 6, ingredients: ['1 lb ground turkey', '1 can beans'], steps: ['Brown the turkey.', 'Add the beans and simmer 20 minutes.'] });
+  expect(recipe.json.result.isError).toBeUndefined();
+  expect(recipe.json.result.content[0].text).toBe('Added the recipe Turkey chili (2 ingredients, 2 steps).');
+  const meals = await call(app, access, 'add_meals', { meals: [{ day: '2046-03-06', recipe: 'Turkey chili' }, { day: '2046-03-07', meal: 'lunch', title: 'Leftover chili' }] });
+  expect(meals.json.result.content[0].text).toBe('Added to the meal plan: 2046-03-06 dinner: Turkey chili (recipe); 2046-03-07 lunch: Leftover chili.');
+
+  const kept = (await admin.get('/api/kitchen/recipes')).json as { title: string }[];
+  expect(kept.map((r) => r.title)).toEqual(['Turkey chili']);
+  const plan = (await admin.get('/api/kitchen/plan?start=2046-03-06&days=2')).json as { day: string; meal: string; recipe_title: string | null; title: string | null; note: string | null }[];
+  expect(plan.map((m) => [m.day, m.meal, m.recipe_title ?? m.title])).toEqual([['2046-03-06', 'dinner', 'Turkey chili'], ['2046-03-07', 'lunch', 'Leftover chili']]);
+  expect(plan.every((m) => /^Added by /.test(m.note ?? ''))).toBe(true);
+
+  const read = JSON.parse((await call(app, access, 'get_meals', { from: '2046-03-06', days: 2 })).json.result.content[0].text);
+  expect(read.meals.map((m: { what: string }) => m.what)).toEqual(['Turkey chili', 'Leftover chili']);
+
+  // Undo from Settings: the recipe waits while a meal uses it; the meals go first, then it can.
+  const log = (await admin.get('/api/connector')).json.log as { id: number; what: string; can_undo: boolean }[];
+  const recipeLine = log.find((l) => l.what === 'Added a recipe: Turkey chili')!;
+  const mealLine = log.find((l) => l.what.startsWith('Added to the meal plan'))!;
+  expect((await admin.post(`/api/connector/log/${recipeLine.id}/undo`, {})).status).toBe(409);
+  expect((await admin.post(`/api/connector/log/${mealLine.id}/undo`, {})).status).toBeLessThan(300);
+  expect((await admin.post(`/api/connector/log/${recipeLine.id}/undo`, {})).status).toBeLessThan(300);
+  expect((await admin.get('/api/kitchen/recipes')).json).toEqual([]);
+  expect((await admin.get('/api/kitchen/plan?start=2046-03-06&days=2')).json).toEqual([]);
+});

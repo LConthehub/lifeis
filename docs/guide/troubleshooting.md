@@ -16,7 +16,9 @@ Choose **Try again**. If it still will not open, **Start fresh on this phone** m
 
 ## I cannot make the first account
 
-The first account can only be made on the computer Life Is runs on, at `http://localhost:8020` (or the port you chose). That is deliberate: otherwise whoever found the address first could make themselves the admin.
+The first account can only be made from your home network: on the computer Life Is runs on, at `http://localhost:8020` (or the port you chose), or from another computer at home. Not through a web address. That is deliberate: otherwise whoever found the address first could make themselves the admin.
+
+Behind a proxy of your own (Caddy, Nginx Proxy Manager), name it in the `TRUSTED_PROXY` setting, and a computer at home can make the first account through it.
 
 ## I forgot my password
 

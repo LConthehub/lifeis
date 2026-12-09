@@ -9,12 +9,17 @@
  * already see is ever read.
  *
  * With "It may add things" ticked, and the part ticked too, it can add a grocery line, a calendar event, a
- * reminder, a title on one of the person's own lists, or more of something in the pantry. It changes nothing
+ * reminder, a title on one of the person's own lists, a meal on the meal plan, a new recipe, or more of something
+ * in the pantry. It never changes a planned meal or a saved recipe. It changes nothing
  * unless the person also ticks "It may change pantry amounts" (a separate tick, never implied by the first), and
- * then only a pantry amount: set it, or mark it used up (0, the item stays). It never deletes anything: there is
- * no delete tool. Each added row says "Added by <the connection's name>" in its note, every call is written to a
+ * then only a pantry amount: set it, or mark it used up (0, the item stays). Checking off, unchecking and removing
+ * grocery lines is a third, separate tick ("It may check off and remove grocery lines"); a line is removed by id only.
+ * A connection that may add things may also move pantry items to the trash, unless the person unchecks "It may move
+ * pantry items to the trash" (checked to begin with, owner Dec 8, 2026). Nothing a connection removes is deleted for
+ * good: it goes to the person's trash (trash.ts) for 30 days, where it can be brought back. Every tool that removes
+ * carries the destructive hint so the AI app asks first. Each added row says "Added by <the connection's name>" in its note, every call is written to a
  * log the person can read, and an add (except pantry amounts) can be undone (that removes exactly the rows it
- * added, if they are still there).
+ * added, if they are still there; a meal already cooked stays, and a recipe that a meal uses is refused).
  *
  * The person in charge has one household switch (off at first); turning it off ends every connection at once.
  * A connection that is not used for 90 days ends by itself. This file holds the rules and the reading and
@@ -24,6 +29,7 @@ import { atomic, type Db } from './db.ts';
 import { calendar } from './calendar.ts';
 import { goalEntryIds } from './goalFigures.ts';
 import { reachOf, seenWhere } from './household.ts';
+import { deleting } from './trash.ts';
 import { jottings } from './jottings.ts';
 import { placePaths } from './inventory.ts';
 import { kitchen } from './kitchen.ts';
@@ -39,8 +45,10 @@ export type SectionId = 'kitchen' | 'calendar' | 'things' | 'projects' | 'lists'
 export const CONNECTOR_SERVICE = {
   name: 'Use Life Is from your AI app' as const,
   sends: 'Only when the AI app asks: what Life Is holds in the sections you check for that connection goes to the company that makes that AI app, through that company\'s servers. ' +
-    'With "It may add things" checked, it can add a grocery line, a calendar event, a reminder, a title on a list, or more of something in the pantry. ' +
-    'It changes nothing unless you also check "It may change pantry amounts", and then only a pantry amount. It never deletes anything. ' +
+    'With "It may add things" checked, it can add a grocery line, a calendar event, a reminder, a title on a list, a meal on the meal plan, a new recipe, or more of something in the pantry. ' +
+    'With "It may add things" checked, it can also move pantry items to your trash, unless you uncheck "It may move pantry items to the trash". ' +
+    'It changes nothing else unless you also check "It may change pantry amounts", and then only a pantry amount. With "It may check off and remove grocery lines", it can check a grocery line off or move one to your trash. ' +
+    'What it removes stays in your trash for 30 days, where you can bring it back. It deletes nothing for good. ' +
     'Nothing is sent at any other time.',
 };
 
@@ -59,11 +67,14 @@ const SECTION_IDS = CONNECTOR_SECTIONS.map((s) => s.id) as readonly SectionId[];
 const titleOf = (id: SectionId) => CONNECTOR_SECTIONS.find((s) => s.id === id)!.title;
 
 export const CONNECTOR_NEVER = 'Never included, whatever you check: guns and ammunition, measures, checkups, daily check-ins, the incident log, gift ideas and spending made for gifts, passwords and keys, the house manual, mail, and notes on the calendar.';
-export const CONNECTOR_ADDS = 'It can add a grocery line, an event, a reminder, a list title, or more of something in your pantry. It never deletes.';
+export const CONNECTOR_ADDS = 'It can add a grocery line, an event, a reminder, a list title, a meal, a recipe or pantry items, and move pantry items to your trash.';
 /** The rest of what "It may add things" means, kept behind "How this works". */
 export const CONNECTOR_ADDS_MORE = [
-  'It changes nothing unless you also check "It may change pantry amounts", and then only a pantry amount.',
-  'You can undo the grocery lines, events, reminders and titles it added.',
+  'A pantry item it removes waits in your trash for 30 days, where you can bring it back. Uncheck "It may move pantry items to the trash" to stop it removing anything from the pantry.',
+  'It changes nothing else unless you also check "It may change pantry amounts", and then only a pantry amount.',
+  'Checking off and removing grocery lines has its own box, "It may check off and remove grocery lines".',
+  'It adds meals and recipes, but never changes a planned meal or a saved recipe.',
+  'You can undo the grocery lines, events, reminders, titles, meals and recipes it added.',
 ];
 
 /** A connection that has not been used for this many days ends by itself. */
@@ -78,7 +89,7 @@ const LOG_SHOWN = 100;
 const DAY_MS = 86_400_000;
 
 export type ConnectionInfo = {
-  id: number; name: string; app_name: string; sections: SectionId[]; may_add: boolean; may_change_pantry: boolean;
+  id: number; name: string; app_name: string; sections: SectionId[]; may_add: boolean; may_change_pantry: boolean; may_tidy_groceries: boolean; may_trash_pantry: boolean;
   created_at: string; last_used_on: string | null;
   /** The day it ends if it is not used again. */
   ends_on: string;
@@ -88,10 +99,10 @@ export type ConnectorStatus = {
   household_on: boolean; service: typeof CONNECTOR_SERVICE; sections: typeof CONNECTOR_SECTIONS; never: string; adds: string; adds_more: string[]; unused_days: number;
   connections: ConnectionInfo[]; log: LogLine[];
 };
-export type Live = { id: number; owner: number; name: string; sections: SectionId[]; may_add: boolean; may_change_pantry?: boolean };
+export type Live = { id: number; owner: number; name: string; sections: SectionId[]; may_add: boolean; may_change_pantry?: boolean; may_tidy_groceries?: boolean; may_trash_pantry?: boolean };
 export type ToolInfo = {
   name: string; title: string; description: string; inputSchema: object;
-  annotations: { readOnlyHint: boolean; destructiveHint: false; openWorldHint: false };
+  annotations: { readOnlyHint: boolean; destructiveHint: boolean; openWorldHint: false };
 };
 
 // ---------- the household switch, and checking what was sent ----------
@@ -101,13 +112,15 @@ export async function householdOn(db: Db): Promise<boolean> {
 }
 
 /** Tidies and checks what the approval page or Settings sent. */
-export function checkConnection(input: { name?: string | null; sections?: string[]; may_add?: boolean; may_change_pantry?: boolean }): { name: string; sections: SectionId[]; may_add: boolean; may_change_pantry: boolean } {
+export function checkConnection(input: { name?: string | null; sections?: string[]; may_add?: boolean; may_change_pantry?: boolean; may_tidy_groceries?: boolean; may_trash_pantry?: boolean }): { name: string; sections: SectionId[]; may_add: boolean; may_change_pantry: boolean; may_tidy_groceries: boolean; may_trash_pantry: boolean } {
   const name = clean(input.name, 60);
   if (!name) throw new Problem(400, 'Give this connection a name, such as "Claude on my iPad"');
   const asked = input.sections ?? [];
   if (!Array.isArray(asked)) throw new Problem(400, 'Say which sections it may look at');
   for (const s of asked) if (!(SECTION_IDS as readonly unknown[]).includes(s)) throw new Problem(400, 'That is not a section a connection can be given');
-  return { name, sections: SECTION_IDS.filter((id) => asked.includes(id)), may_add: input.may_add === true, may_change_pantry: input.may_change_pantry === true };
+  return { name, sections: SECTION_IDS.filter((id) => asked.includes(id)), may_add: input.may_add === true, may_change_pantry: input.may_change_pantry === true, may_tidy_groceries: input.may_tidy_groceries === true,
+    // Checked unless the person unchecks it: only a plain false turns it off.
+    may_trash_pantry: input.may_trash_pantry !== false };
 }
 
 const baseDay = (row: { created_at: string; last_used_on: string | null }) => row.last_used_on ?? row.created_at.slice(0, 10);
@@ -125,13 +138,19 @@ const parseSections = (list: string | null): SectionId[] => SECTION_IDS.filter((
 
 type Args = Record<string, unknown>;
 type Ctx = { db: Db; clock: Clock; live: Live; today: string };
-type Done = { text: string; what: string; added?: { kind: 'grocery' | 'event' | 'list_item'; ids: string[] } };
-/** `add` tools need "may add"; `change` tools need their own, separate tick (never implied by "may add"). No tool deletes. */
-type ToolDef = ToolInfo & { section: SectionId; add: boolean; change?: boolean; run(ctx: Ctx, args: Args): Promise<Done> };
+type Done = { text: string; what: string; added?: { kind: 'grocery' | 'event' | 'list_item' | 'meal' | 'recipe'; ids: string[] } };
+/**
+ * `add` tools need "may add"; `change` and `tidy` tools need their own, separate tick (never implied by "may add");
+ * `trash` tools need "may add" and their own tick, which is checked to begin with. No tool deletes for good: what a
+ * tool removes goes to the person's trash.
+ */
+type ToolDef = ToolInfo & { section: SectionId; add: boolean; change?: boolean; tidy?: boolean; trash?: boolean; run(ctx: Ctx, args: Args): Promise<Done> };
 
 const object = (properties: Record<string, unknown>, required: string[] = []) => ({ type: 'object', properties, required, additionalProperties: false });
 const READ = { readOnlyHint: true, destructiveHint: false, openWorldHint: false } as const;
 const ADD = { readOnlyHint: false, destructiveHint: false, openWorldHint: false } as const;
+/** Takes something away (to the trash), so the AI app asks the person before it runs. */
+const REMOVE = { readOnlyHint: false, destructiveHint: true, openWorldHint: false } as const;
 
 function text(args: Args, key: string, limit: number, required = false): string | null {
   const given = args[key];
@@ -177,38 +196,104 @@ async function guarded(db: Db, owner: number): Promise<{ ids: Set<number>; names
 const joined = (names: string[]) => names.join(', ');
 const marked = (name: string) => `Added by ${name}`;
 
+/** Said after anything a tool removes. */
+const TRASH_NOTE = 'It is in the trash for 30 days: the person can bring it back from Settings, under Trash.';
+const pantryRefs = {
+  type: 'array', minItems: 1, maxItems: 40, description: 'The pantry items to remove',
+  items: { description: 'An item id (a whole number) from get_pantry, or the name of an item', oneOf: [{ type: 'integer' }, { type: 'string' }] },
+};
+
+const groceryRefs = (description: string) => ({
+  type: 'array', minItems: 1, maxItems: 40, description,
+  items: { description: 'A line id (a whole number) from get_grocery_list, or the name of a line', oneOf: [{ type: 'integer' }, { type: 'string' }] },
+});
+
+/** Check lines off or put them back. Lines are given by id or by name; a name that fits more than one line changes nothing. */
+async function tick(db: Db, clock: Clock, live: Live, args: Args, done: boolean): Promise<Done> {
+  const given = args.items;
+  if (!Array.isArray(given) || given.length === 0 || given.some((x) => !(typeof x === 'string' || (typeof x === 'number' && Number.isInteger(x))))) throw new Problem(400, '"items" is a list of line ids or names from the grocery list');
+  if (given.length > 40) throw new Problem(400, 'Change at most 40 lines at a time');
+  const kept = kitchen(db, live.owner, clock);
+  const lines = await kept.listGrocery();
+  const verb = done ? 'check off' : 'uncheck';
+  const chosen = new Map<number, string>();
+  const unknown: string[] = [];
+  const asks: string[] = [];
+  for (const one of given as (string | number)[]) {
+    if (typeof one === 'number') {
+      const line = lines.find((g) => g.id === one);
+      if (line) chosen.set(line.id, line.label); else unknown.push(`id ${one}`);
+      continue;
+    }
+    const key = labelKey(clean(one, 200) ?? '');
+    if (!key) { unknown.push('an empty name'); continue; }
+    // Only lines that the change would apply to can match a name; the exact name wins over a partial one.
+    const pool = lines.filter((g) => g.done !== done);
+    const exact = pool.filter((g) => labelKey(g.label) === key);
+    const found = exact.length ? exact : pool.filter((g) => labelKey(g.label).includes(key));
+    if (found.length === 1) chosen.set(found[0]!.id, found[0]!.label);
+    else if (found.length === 0) unknown.push(`"${one}"`);
+    else asks.push(`"${one}" fits ${found.length} lines: ${joined(found.slice(0, 8).map((g) => `${g.id} ${[g.amount, g.label].filter(Boolean).join(' ')}`))}`);
+  }
+  if (asks.length) {
+    return { text: `Which one? Nothing was changed. ${asks.join('. ')}. Ask the person which line, then use its id.`, what: `Tried to ${verb} grocery lines (asked which one)` };
+  }
+  const todo = [...chosen].filter(([id]) => lines.find((g) => g.id === id)!.done !== done);
+  const same = chosen.size - todo.length;
+  for (const [id] of todo) await kept.checkOff(id, { done, put_away: false });
+  const names = todo.map(([, label]) => label);
+  const rest = [
+    same ? `${same === 1 ? 'One was' : `${same} were`} already ${done ? 'checked off' : 'unchecked'}.` : '',
+    unknown.length ? `Not found: ${joined(unknown)}.` : '',
+  ].filter(Boolean).join(' ');
+  if (names.length === 0) return { text: `Nothing was changed. ${rest}`.trim(), what: `Tried to ${verb} grocery lines (nothing changed)` };
+  return { text: `${done ? 'Checked off' : 'Unchecked'}: ${joined(names)}.${rest ? ` ${rest}` : ''}`, what: `${done ? 'Checked off' : 'Unchecked'} on the grocery list: ${joined(names)}` };
+}
+
 const TOOLS: ToolDef[] = [
   {
     name: 'get_grocery_list', section: 'kitchen', add: false, title: 'Read the grocery list', annotations: READ,
-    description: 'What is still to buy on the grocery list.', inputSchema: object({}),
-    async run({ db, clock, live, today }) {
-      const items = (await kitchen(db, live.owner, clock).listGrocery()).filter((g) => !g.done)
-        .map((g) => ({ item: [g.amount, g.label].filter(Boolean).join(' '), ...(g.note ? { note: g.note } : {}) }));
+    description: 'What is still to buy on the grocery list. Each line has an id, for the tools that check lines off or remove them. Say include_checked to see the checked lines too.',
+    inputSchema: object({ include_checked: { type: 'boolean', description: 'Also list the lines already checked off' } }),
+    async run({ db, clock, live, today }, args) {
+      if (args.include_checked !== undefined && typeof args.include_checked !== 'boolean') throw new Problem(400, '"include_checked" is true or false');
+      const items = (await kitchen(db, live.owner, clock).listGrocery()).filter((g) => !g.done || args.include_checked === true)
+        .map((g) => ({ id: g.id, item: [g.amount, g.label].filter(Boolean).join(' '), checked: g.done, ...(g.note ? { note: g.note } : {}) }));
       return { text: answer(today, { grocery_list: items }), what: 'Read the grocery list' };
     },
   },
   {
     name: 'get_meals', section: 'kitchen', add: false, title: 'Read the planned meals', annotations: READ,
-    description: 'The meals planned from today, by day. Say how many days (1 to 14; 7 if left out).',
-    inputSchema: object({ days: { type: 'integer', minimum: 1, maximum: 14, description: 'How many days from today' } }),
+    description: 'The meal plan, by day: from today, or from the day given as "from" (like 2046-03-05). Say how many days (1 to 14; 7 if left out). ' +
+      'A meal that is a saved recipe says recipe: true; find_recipes shows that recipe. A meal on one of the person\'s own meal names (such as "Meal prep") gives that name too.',
+    inputSchema: object({
+      days: { type: 'integer', minimum: 1, maximum: 14, description: 'How many days' },
+      from: { type: 'string', description: 'The first day, like 2046-03-05. Left out: today' },
+    }),
     async run({ db, clock, live, today }, args) {
       const days = whole(args, 'days', 7, 1, 14);
-      const meals = (await kitchen(db, live.owner, clock).listPlan(today, days)).map((m) => ({ day: m.day, meal: m.meal, what: m.recipe_title ?? m.title ?? 'A meal', ...(m.cooked_on ? { cooked: true } : {}) }));
-      return { text: answer(today, { meals }), what: "Read the week's meals" };
+      const from = text(args, 'from', 10) ?? today;
+      try { dayNumber(from); } catch { throw new Problem(400, '"from" is a day, like 2046-03-05'); }
+      const meals = (await kitchen(db, live.owner, clock).listPlan(from, days)).map((m) => ({
+        day: m.day, meal: m.any_time ? 'any time' : m.meal, ...(m.meal_name ? { meal_name: m.meal_name } : {}), what: m.recipe_title ?? m.title ?? 'A meal',
+        ...(m.recipe_id !== null ? { recipe: true } : {}), ...(m.servings !== null ? { servings: m.servings } : {}), ...(m.leftover ? { leftovers: true } : {}), ...(m.cooked_on ? { cooked: true } : {}),
+      }));
+      return { text: answer(today, { ...(from === today ? {} : { from }), meals }), what: from === today ? "Read the week's meals" : `Read the meals from ${from}` };
     },
   },
   {
     name: 'get_pantry', section: 'kitchen', add: false, title: 'Read the pantry', annotations: READ,
-    description: 'What is in the pantry, with amounts and use-by days.', inputSchema: object({}),
+    description: 'What is in the pantry, with amounts, the place each is kept in, and use-by days. Food kept in more than one batch lists each batch. Each item has an id, for the tool that removes items.', inputSchema: object({}),
     async run({ db, clock, live, today }) {
       const items = (await kitchen(db, live.owner, clock).listPantry()).items
-        .map((p) => ({ name: p.name, ...(p.quantity !== null ? { amount: p.amount } : {}), ...(p.expires_on ? { use_by: p.expires_on } : {}), ...(p.low ? { running_low: true } : {}) }));
+        .map((p) => ({ id: p.id, name: p.name, ...(p.quantity !== null ? { amount: p.amount } : {}), ...(p.place ? { place: p.place } : {}), ...(p.expires_on ? { use_by: p.expires_on } : {}), ...(p.frozen_on ? { frozen_on: p.frozen_on } : {}),
+          ...(p.split ? { batches: p.batches.map((b) => ({ amount: b.amount, ...(b.place ? { place: b.place } : {}), ...(b.opened_on ? { opened_on: b.opened_on } : {}), ...(b.expires_on ? { use_by: b.expires_on } : {}), ...(b.frozen_on ? { frozen_on: b.frozen_on } : {}), ...(b.thawed_on ? { thawed_on: b.thawed_on } : {}) })) } : {}), ...(p.opened_on && !p.split ? { opened_on: p.opened_on } : {}), ...(p.low ? { running_low: true } : {}) }));
       return { text: answer(today, { pantry: items }), what: 'Read the pantry' };
     },
   },
   {
     name: 'find_recipes', section: 'kitchen', add: false, title: 'Find recipes', annotations: READ,
-    description: 'Recipes with their ingredients. Give words to look for in a title or an ingredient, or leave it out to list them all. When three or fewer match, the steps come too.',
+    description: 'Recipes with their ingredients. Give words to look for in a title or an ingredient, or leave it out to list them all. When three or fewer match, the steps come too, and so do the steps of a recipe whose title is exactly the words given.',
     inputSchema: object({ query: { type: 'string', description: 'Words to look for in a title or an ingredient' } }),
     async run({ db, clock, live, today }, args) {
       const query = text(args, 'query', 100);
@@ -219,7 +304,7 @@ const TOOLS: ToolDef[] = [
         title: r.title, ...(r.tags.length ? { tags: r.tags.join(', ') } : {}), ...(r.description ? { description: r.description.slice(0, 300) } : {}),
         ...(r.servings !== null ? { servings: r.servings } : {}),
         ingredients: lines.filter((l) => l.recipe_id === r.id && l.part === 'ingredients').map((l) => l.text).slice(0, 40),
-        ...(found.length <= 3 ? { steps: lines.filter((l) => l.recipe_id === r.id && l.part === 'steps').map((l) => l.text).slice(0, 40) } : {}),
+        ...(found.length <= 3 || (query !== null && labelKey(r.title) === labelKey(query)) ? { steps: lines.filter((l) => l.recipe_id === r.id && l.part === 'steps').map((l) => l.text).slice(0, 40) } : {}),
       }));
       return { text: answer(today, { recipes }), what: query ? `Looked up recipes for "${query}"` : 'Looked through the recipes' };
     },
@@ -411,7 +496,7 @@ const TOOLS: ToolDef[] = [
   },
   {
     name: 'add_to_pantry', section: 'kitchen', add: true, title: 'Add to the pantry', annotations: ADD,
-    description: 'Put things in the pantry: a name, and an amount with its unit if known (such as 2 and "cups"). Something already there gets more; a new one is made. It sets no use-by day and no place. Use change_pantry, if it is allowed, to correct an amount.',
+    description: 'Put things in the pantry: a name, and an amount with its unit if known (such as 2 and "cups"). Something already there gets more; a new one is made. It can give a use-by day, as 2046-03-05; food that already has a day keeps the earlier one. It can name a place, such as "Kitchen › Freezer", for where it is kept; a place that does not exist is refused. Moving food between places is done in the app. Use change_pantry, if it is allowed, to correct an amount.',
     inputSchema: object({
       items: {
         type: 'array', minItems: 1, maxItems: 40, description: 'What to put in the pantry',
@@ -419,6 +504,8 @@ const TOOLS: ToolDef[] = [
           name: { type: 'string', description: 'What it is, such as "flour"' },
           amount: { type: 'number', description: 'How much to add, more than 0. Left out: some' },
           unit: { type: 'string', description: 'Its unit, such as cups, lb or can' },
+          date: { type: 'string', description: 'The use-by day printed on it, as 2046-03-05. Left out: no day is set' },
+          place: { type: 'string', description: 'Where it is kept, by the name of one of the person\'s places, such as "Kitchen › Freezer". Left out: the place is not changed' },
         }, ['name']),
       },
     }, ['items']),
@@ -428,14 +515,240 @@ const TOOLS: ToolDef[] = [
       if (given.length > 40) throw new Problem(400, 'Add at most 40 things at a time');
       const kept = kitchen(db, live.owner, clock);
       const said: string[] = [];
-      for (const one of given as Args[]) {
+      // Every item is checked (name, amount, day, place) before the first is added, so a bad one adds nothing and a retry cannot double the rest.
+      const spots = new Map<string, number>();
+      const checked: { name: string; amount: number | null; unit: string | null; date: string | null; place: string | null }[] = [];
+      for (const [at, one] of (given as Args[]).entries()) {
+        const where = (words: string) => given.length > 1 ? `Item ${at + 1}: ${words}` : words;
         const name = text(one, 'name', 120, true)!;
+        if (!/[\p{L}\p{N}]/u.test(name)) throw new Problem(400, where('"name" says what it is, such as "flour". Nothing was added.'));
         const amount = one.amount;
-        if (amount !== undefined && amount !== null && (typeof amount !== 'number' || !(amount > 0 && amount < 1e7))) throw new Problem(400, '"amount" is a number more than 0');
-        const done = await kept.addPantryAmount({ name, quantity: typeof amount === 'number' ? amount : null, unit: text(one, 'unit', 30) });
-        said.push(`${done.item.name} (now ${done.item.amount}${done.was_new ? ', new' : ''})`);
+        if (amount !== undefined && amount !== null && (typeof amount !== 'number' || !(amount > 0 && amount < 1e7))) throw new Problem(400, where('"amount" is a number more than 0. Nothing was added.'));
+        const date = text(one, 'date', 10);
+        if (date) {
+          try { dayNumber(date); } catch { throw new Problem(400, where('"date" is a day, like 2046-03-05. Nothing was added.')); }
+        }
+        const place = text(one, 'place', 200);
+        if (place && !spots.has(place)) spots.set(place, await kept.findPlace(place));
+        checked.push({ name, amount: typeof amount === 'number' ? amount : null, unit: text(one, 'unit', 30), date, place });
+      }
+      for (const one of checked) {
+        const name = one.name;
+        const date = one.date;
+        const done = await kept.addPantryAmount({ name, quantity: one.amount, unit: one.unit, place_id: spots.get(one.place ?? '') ?? null, expires_on: date });
+        said.push(`${done.item.name} (now ${done.item.amount}${done.was_new ? ', new' : ''}${done.placed ? `, in ${done.item.place}` : one.place ? `, left where it already is${done.item.place ? `: ${done.item.place}` : ''}` : ''}${done.dated === 'set' ? `, use by ${date}` : done.dated === 'kept' ? `, it keeps its use-by day ${done.item.expires_on}` : ''})`);
       }
       return { text: `Added to the pantry: ${joined(said)}.`, what: `Added to the pantry: ${joined(said)}` };
+    },
+  },
+
+  // ---------- the meal plan and recipes: adds only, never a change ----------
+  {
+    name: 'add_meals', section: 'kitchen', add: true, title: 'Add meals to the meal plan', annotations: ADD,
+    description: 'Put meals on the meal plan. Each has a day (like 2046-03-05), which meal it is (breakfast, lunch, dinner, snack, "any time", or one of the person\'s own meal names; dinner if left out), ' +
+      'and either "recipe", the title of a saved recipe, or "title", plain words such as "Tacos" or "Leftovers". A recipe is found by its title; if none or more than one fits, nothing is added and you are told which fit. ' +
+      'The same meal already planned for that day and meal is left alone. Nothing is cooked, and the pantry and grocery list do not change. Use add_recipe first to save a recipe that is not there yet.',
+    inputSchema: object({
+      meals: {
+        type: 'array', minItems: 1, maxItems: 42, description: 'The meals to plan',
+        items: object({
+          day: { type: 'string', description: 'The day, like 2046-03-05' },
+          meal: { type: 'string', description: 'breakfast, lunch, dinner, snack, "any time", or one of the person\'s own meal names. Left out: dinner' },
+          recipe: { type: 'string', description: 'The title of a saved recipe, as find_recipes gives it' },
+          title: { type: 'string', description: 'What the meal is, in plain words, when it is not a saved recipe' },
+          servings: { type: 'number', description: 'How many servings to plan for. Left out: the recipe\'s own' },
+          note: { type: 'string', description: 'A short note, such as "Thaw the chicken the night before"' },
+        }, ['day']),
+      },
+    }, ['meals']),
+    async run({ db, clock, live }, args) {
+      const given = args.meals;
+      if (!Array.isArray(given) || given.length === 0 || given.some((x) => x === null || typeof x !== 'object' || Array.isArray(x))) throw new Problem(400, '"meals" is a list of meals, each with a day');
+      if (given.length > 42) throw new Problem(400, 'Add at most 42 meals at a time');
+      const kept = kitchen(db, live.owner, clock);
+      const names = await kept.mealNames();
+      const recipes = await kept.listRecipes();
+      const label = marked(live.name);
+      type Slot = { meal: string | null; meal_name_id: number | null; any_time: boolean; name: string };
+      const slotOf = (words: string | null): Slot | null => {
+        if (!words) return { meal: 'dinner', meal_name_id: null, any_time: false, name: 'dinner' };
+        const key = labelKey(words);
+        if (key === 'any time' || key === 'anytime') return { meal: null, meal_name_id: null, any_time: true, name: 'any time' };
+        const one = names.find((n) => labelKey(n.name) === key);
+        if (!one) return null;
+        return one.builtin ? { meal: one.meal, meal_name_id: null, any_time: false, name: one.meal } : { meal: null, meal_name_id: one.id, any_time: false, name: one.name };
+      };
+      // Every meal is checked (day, meal, recipe) before the first is added, so a bad one adds nothing and a retry cannot double the rest.
+      const checked: { day: string; slot: Slot; recipe_id: number | null; title: string | null; what: string; servings: number | null; note: string }[] = [];
+      const asks: string[] = [];
+      for (const [at, one] of (given as Args[]).entries()) {
+        const where = (words: string) => given.length > 1 ? `Meal ${at + 1}: ${words}` : words;
+        const day = text(one, 'day', 10, true)!;
+        try { dayNumber(day); } catch { throw new Problem(400, where('"day" is a day, like 2046-03-05. Nothing was added.')); }
+        const slot = slotOf(text(one, 'meal', 40));
+        if (!slot) throw new Problem(400, where(`"meal" is one of: ${joined(names.map((n) => n.builtin ? n.meal : n.name))}, or "any time". Nothing was added.`));
+        const asked = text(one, 'recipe', 200);
+        const title = text(one, 'title', 200);
+        if (asked && title) throw new Problem(400, where('Give "recipe" or "title", not both. Nothing was added.'));
+        if (!asked && !title) throw new Problem(400, where('Give "recipe", the title of a saved recipe, or "title", what the meal is. Nothing was added.'));
+        let recipe: { id: number; title: string } | null = null;
+        if (asked) {
+          const key = labelKey(asked);
+          const exact = recipes.filter((r) => labelKey(r.title) === key);
+          const fits = exact.length ? exact : recipes.filter((r) => labelKey(r.title).includes(key));
+          if (fits.length === 0) throw new Problem(400, where(`No saved recipe is called "${asked}". Use find_recipes to see the titles, or give the meal as "title" instead. Nothing was added.`));
+          if (fits.length > 1) { asks.push(`"${asked}" fits ${fits.length} recipes: ${joined(fits.slice(0, 8).map((r) => `"${r.title}"`))}`); continue; }
+          recipe = { id: fits[0]!.id, title: fits[0]!.title };
+        }
+        const servings = one.servings;
+        if (servings !== undefined && servings !== null && (typeof servings !== 'number' || !(servings > 0 && servings <= 1000))) throw new Problem(400, where('"servings" is a number above 0. Nothing was added.'));
+        const note = text(one, 'note', 200);
+        checked.push({ day, slot, recipe_id: recipe?.id ?? null, title: recipe ? null : title, what: recipe?.title ?? title!, servings: typeof servings === 'number' ? servings : null, note: note ? `${note} · ${label}` : label });
+      }
+      if (asks.length) return { text: `Which recipe? Nothing was added. ${asks.join('. ')}. Ask the person which one, then give its whole title.`, what: 'Tried to add meals to the meal plan (asked which recipe)' };
+      const said: string[] = [];
+      const already: string[] = [];
+      const ids: string[] = [];
+      const taken = new Set<string>();
+      for (const one of checked) {
+        const at = `${one.day} ${one.slot.name}: ${one.what}`;
+        const key = `${one.day}|${one.slot.any_time ? 'any' : one.slot.meal_name_id ?? one.slot.meal}|${one.recipe_id ?? labelKey(one.what)}`;
+        const there = (await kept.listPlan(one.day, 1)).some((m) => m.day === one.day
+          && (one.slot.any_time ? m.any_time : !m.any_time && (one.slot.meal_name_id !== null ? m.meal_name_id === one.slot.meal_name_id : m.meal_name_id === null && m.meal === one.slot.meal))
+          && (one.recipe_id !== null ? m.recipe_id === one.recipe_id : m.recipe_id === null && labelKey(m.title ?? '') === labelKey(one.what)));
+        if (there || taken.has(key)) { already.push(at); continue; }
+        taken.add(key);
+        const made = await kept.addPlan({
+          day: one.day, ...(one.slot.meal ? { meal: one.slot.meal } : {}), meal_name_id: one.slot.meal_name_id, any_time: one.slot.any_time,
+          recipe_id: one.recipe_id, title: one.title, servings: one.servings, note: one.note,
+        });
+        ids.push(String(made.id));
+        said.push(`${at}${one.recipe_id !== null ? ' (recipe)' : ''}`);
+      }
+      const rest = already.length ? ` Already planned, left alone: ${already.join('; ')}.` : '';
+      if (said.length === 0) return { text: `Those were already on the meal plan. Nothing was added.${rest}`, what: `Tried to add to the meal plan: ${already.join('; ')} (already there)` };
+      return { text: `Added to the meal plan: ${said.join('; ')}.${rest}`, what: `Added to the meal plan: ${said.join('; ')}`, added: { kind: 'meal', ids } };
+    },
+  },
+  {
+    name: 'add_recipe', section: 'kitchen', add: true, title: 'Add a recipe', annotations: ADD,
+    description: 'Save a new recipe. Only a title is needed. Give the ingredients one to a line, such as "2 cups flour" (a line starting with "# " is a heading, such as "# For the sauce"), and the steps in order. ' +
+      'It can also give servings, prep and cook minutes, a short description, tags, and the web address it came from. A recipe already saved with the same title is left alone; find_recipes reads it. It cannot change a saved recipe.',
+    inputSchema: object({
+      title: { type: 'string', description: 'The name of the recipe' },
+      ingredients: { type: 'array', items: { type: 'string' }, maxItems: 80, description: 'One ingredient a line, such as "2 cups flour"' },
+      steps: { type: 'array', items: { type: 'string' }, maxItems: 60, description: 'The steps, in order, one to an entry' },
+      servings: { type: 'number', description: 'How many it serves' },
+      prep_minutes: { type: 'integer', minimum: 0, description: 'Minutes to get it ready' },
+      cook_minutes: { type: 'integer', minimum: 0, description: 'Minutes to cook it' },
+      description: { type: 'string', description: 'A line or two about it' },
+      tags: { type: 'array', items: { type: 'string' }, maxItems: 10, description: 'Words to group it by, such as "dinner" or "freezer"' },
+      source_url: { type: 'string', description: 'The web address it came from, starting with https://' },
+    }, ['title']),
+    async run({ db, clock, live }, args) {
+      const title = text(args, 'title', 200, true)!;
+      const list = (key: string, most: number, limit: number): string[] => {
+        const got = args[key];
+        if (got === undefined || got === null) return [];
+        if (!Array.isArray(got) || got.some((x) => typeof x !== 'string')) throw new Problem(400, `"${key}" is a list of text. Nothing was added.`);
+        if (got.length > most) throw new Problem(400, `Give at most ${most} in "${key}". Nothing was added.`);
+        return (got as string[]).map((x) => clean(x, limit)).filter((x): x is string => x !== null);
+      };
+      const ingredients = list('ingredients', 80, 300).map((x) => x.replace(/\s+/g, ' '));
+      const steps = list('steps', 60, 2000).map((x) => x.replace(/\s*\n\s*/g, ' '));
+      const tags = list('tags', 10, 40);
+      const servings = args.servings;
+      if (servings !== undefined && servings !== null && (typeof servings !== 'number' || !(servings > 0 && servings <= 1000))) throw new Problem(400, '"servings" is a number above 0. Nothing was added.');
+      const minutes = (key: string): number | null => {
+        const got = args[key];
+        if (got === undefined || got === null) return null;
+        if (typeof got !== 'number' || !Number.isInteger(got) || got < 0 || got > 100_000) throw new Problem(400, `"${key}" is a whole number of minutes. Nothing was added.`);
+        return got;
+      };
+      const prep = minutes('prep_minutes');
+      const cook = minutes('cook_minutes');
+      const source = text(args, 'source_url', 1000);
+      if (source && !/^https?:\/\/[^\s/]+\.[^\s]*$/i.test(source)) throw new Problem(400, '"source_url" is a web address starting with https://. Nothing was added.');
+      const kept = kitchen(db, live.owner, clock);
+      const same = (await kept.listRecipes()).find((r) => labelKey(r.title) === labelKey(title));
+      if (same) return { text: `A recipe called "${same.title}" is already saved. Nothing was added. find_recipes reads it.`, what: `Tried to add a recipe: ${title} (already there)` };
+      const made = await kept.createRecipe({
+        title, description: text(args, 'description', 1000), servings: typeof servings === 'number' ? servings : null, prep_minutes: prep, cook_minutes: cook,
+        source_url: source, ingredients_text: ingredients.join('\n') || null, steps_text: steps.join('\n\n') || null, notes: marked(live.name), tags,
+      });
+      const counts = [ingredients.length ? `${ingredients.length} ingredient${ingredients.length === 1 ? '' : 's'}` : '', steps.length ? `${steps.length} step${steps.length === 1 ? '' : 's'}` : ''].filter(Boolean).join(', ');
+      return { text: `Added the recipe ${made.title}${counts ? ` (${counts})` : ''}.`, what: `Added a recipe: ${made.title}`, added: { kind: 'recipe', ids: [String(made.id)] } };
+    },
+  },
+  {
+    name: 'check_off_groceries', section: 'kitchen', add: false, tidy: true, title: 'Check off grocery lines', annotations: ADD,
+    description: 'Check lines off the grocery list, as if bought. Give each line as its id from get_grocery_list, or as its name. If a name fits more than one line, nothing is checked off and you are told which lines fit: ask the person which one, then use its id. It changes nothing in the pantry. A checked line can be unchecked with uncheck_groceries.',
+    inputSchema: object({ items: groceryRefs('The lines to check off') }, ['items']),
+    async run({ db, clock, live }, args) { return tick(db, clock, live, args, true); },
+  },
+  {
+    name: 'uncheck_groceries', section: 'kitchen', add: false, tidy: true, title: 'Uncheck grocery lines', annotations: ADD,
+    description: 'Put checked lines back on the grocery list as still to buy. Give each line as its id (get_grocery_list with include_checked shows checked lines) or its name. A name that fits more than one line changes nothing and you are told which lines fit.',
+    inputSchema: object({ items: groceryRefs('The checked lines to put back') }, ['items']),
+    async run({ db, clock, live }, args) { return tick(db, clock, live, args, false); },
+  },
+  {
+    name: 'remove_groceries', section: 'kitchen', add: false, tidy: true, title: 'Remove grocery lines', annotations: REMOVE,
+    description: 'Removes grocery lines from the list. They go to the person\'s trash, where the person can bring them back for 30 days. Only ids from get_grocery_list are accepted, never names. To cross off something that was bought, use check_off_groceries instead.',
+    inputSchema: object({ ids: { type: 'array', items: { type: 'integer' }, minItems: 1, maxItems: 40, description: 'The ids of the lines to remove' } }, ['ids']),
+    async run({ db, clock, live }, args) {
+      const given = args.ids;
+      if (!Array.isArray(given) || given.length === 0 || given.some((x) => typeof x !== 'number' || !Number.isInteger(x))) throw new Problem(400, '"ids" is a list of line ids from get_grocery_list');
+      if (given.length > 40) throw new Problem(400, 'Remove at most 40 lines at a time');
+      const kept = kitchen(db, live.owner, clock);
+      const lines = await kept.listGrocery();
+      const ids = [...new Set(given as number[])];
+      const missing = ids.filter((id) => !lines.some((g) => g.id === id));
+      if (missing.length) return { text: `No grocery line has the id ${joined(missing.map(String))}. Nothing was removed. Read get_grocery_list for the ids.`, what: 'Tried to remove grocery lines (none removed: an id was not found)' };
+      const names = ids.map((id) => lines.find((g) => g.id === id)!.label);
+      for (const id of ids) {
+        const label = lines.find((g) => g.id === id)!.label;
+        await deleting(db, { person: live.owner, area: 'Groceries', table: 'grocery', ids: [id], label, now: clock() }, () => kept.deleteGrocery(id));
+      }
+      return { text: `Removed from the grocery list: ${joined(names)}. ${TRASH_NOTE}`, what: `Removed from the grocery list (to the trash): ${joined(names)}` };
+    },
+  },
+  {
+    name: 'remove_from_pantry', section: 'kitchen', add: true, trash: true, title: 'Remove pantry items to the trash', annotations: REMOVE,
+    description: 'Takes items out of the pantry, such as food that was thrown out or eaten up. Each item, with all its batches, goes to the person\'s trash, where the person can bring it back for 30 days. Give each item as its id from get_pantry, or its name. If a name fits more than one item, nothing is removed and you are told which items fit: ask the person which one, then use its id. To lower an amount and keep the item, use change_pantry, if it is allowed.',
+    inputSchema: object({ items: pantryRefs }, ['items']),
+    async run({ db, clock, live }, args) {
+      const given = args.items;
+      if (!Array.isArray(given) || given.length === 0 || given.some((x) => !(typeof x === 'string' || (typeof x === 'number' && Number.isInteger(x))))) throw new Problem(400, '"items" is a list of pantry item ids or names from get_pantry');
+      if (given.length > 40) throw new Problem(400, 'Remove at most 40 items at a time');
+      const kept = kitchen(db, live.owner, clock);
+      const items = (await kept.listPantry()).items;
+      const chosen = new Map<number, string>();
+      const unknown: string[] = [];
+      const asks: string[] = [];
+      for (const one of given as (string | number)[]) {
+        if (typeof one === 'number') {
+          const item = items.find((p) => p.id === one);
+          if (item) chosen.set(item.id, item.name); else unknown.push(`id ${one}`);
+          continue;
+        }
+        const key = labelKey(clean(one, 200) ?? '');
+        if (!key) { unknown.push('an empty name'); continue; }
+        // The exact name wins over a partial one; a partial name must fit only one item.
+        const exact = items.filter((p) => labelKey(p.name) === key);
+        const found = exact.length ? exact : items.filter((p) => labelKey(p.name).includes(key));
+        if (found.length === 1) chosen.set(found[0]!.id, found[0]!.name);
+        else if (found.length === 0) unknown.push(`"${one}"`);
+        else asks.push(`"${one}" fits ${found.length} items: ${joined(found.slice(0, 8).map((p) => `${p.id} ${p.name}${p.place ? ` (${p.place})` : ''}`))}`);
+      }
+      // Nothing is removed until every item is known, so a retry cannot remove twice.
+      if (asks.length) return { text: `Which one? Nothing was removed. ${asks.join('. ')}. Ask the person which item, then use its id.`, what: 'Tried to remove pantry items (asked which one)' };
+      if (unknown.length) return { text: `Not in the pantry: ${joined(unknown)}. Nothing was removed. Read get_pantry for the names and ids.`, what: 'Tried to remove pantry items (none removed: one was not found)' };
+      for (const [id, name] of chosen) {
+        await deleting(db, { person: live.owner, area: 'Pantry', table: 'pantry', ids: [id], label: name, now: clock() }, () => kept.deletePantry(id));
+      }
+      const names = [...chosen.values()];
+      return { text: `Removed from the pantry: ${joined(names)}. ${TRASH_NOTE}`, what: `Removed from the pantry (to the trash): ${joined(names)}` };
     },
   },
   {
@@ -475,9 +788,9 @@ async function addEvent(db: Db, clock: Clock, live: Live, input: { title: string
 
 const asInfo = (t: ToolDef): ToolInfo => ({ name: t.name, title: t.title, description: t.description, inputSchema: t.inputSchema, annotations: t.annotations });
 
-/** The tools this connection may see: reads for its sections, adds only with "may add", pantry changes only with their own tick, and the section too. */
-export function connectionTools(live: Pick<Live, 'sections' | 'may_add' | 'may_change_pantry'>): ToolInfo[] {
-  return TOOLS.filter((t) => live.sections.includes(t.section) && (!t.add || live.may_add) && (!t.change || live.may_change_pantry === true)).map(asInfo);
+/** The tools this connection may see: reads for its sections, adds only with "may add", pantry changes and removals only with their own tick, and the section too. */
+export function connectionTools(live: Pick<Live, 'sections' | 'may_add' | 'may_change_pantry' | 'may_tidy_groceries' | 'may_trash_pantry'>): ToolInfo[] {
+  return TOOLS.filter((t) => live.sections.includes(t.section) && (!t.add || live.may_add) && (!t.change || live.may_change_pantry === true) && (!t.tidy || live.may_tidy_groceries === true) && (!t.trash || live.may_trash_pantry === true)).map(asInfo);
 }
 
 // ---------- the log ----------
@@ -501,18 +814,20 @@ export async function callTool(db: Db, clock: Clock, live: Live, tool: string, a
   if (!live.sections.includes(def.section)) throw new Problem(403, `This connection was not allowed to use ${titleOf(def.section)}. Change what it may use in Settings, under Connections.`);
   if (def.add && !live.may_add) throw new Problem(403, 'This connection may not add things. Check "It may add things" for it in Settings, under Connections.');
   if (def.change && live.may_change_pantry !== true) throw new Problem(403, 'This connection may not change pantry amounts. Check "It may change pantry amounts" for it in Settings, under Connections.');
+  if (def.tidy && live.may_tidy_groceries !== true) throw new Problem(403, 'This connection may not check off or remove grocery lines. Check "It may check off and remove grocery lines" for it in Settings, under Connections.');
+  if (def.trash && live.may_trash_pantry !== true) throw new Problem(403, 'This connection may not remove pantry items. Check "It may move pantry items to the trash" for it in Settings, under Connections.');
   if (args === null || typeof args !== 'object' || Array.isArray(args)) throw new Problem(400, 'The arguments must be an object');
   const today = todayOf(clock);
   const done = await def.run({ db, clock, live, today }, args);
   await db.run('UPDATE ai_connections SET last_used_on = ? WHERE id = ?', [today, live.id]);
-  await writeLog(db, clock, live, def.change ? 'change' : def.add ? 'add' : 'read', done.what, done.added);
+  await writeLog(db, clock, live, def.change || def.tidy || def.trash ? 'change' : def.add ? 'add' : 'read', done.what, done.added);
   return done.text.length > RESULT_LIMIT ? done.text.slice(0, RESULT_LIMIT) : done.text;
 }
 
 // ---------- one person's connections ----------
 
 type Row = {
-  id: number; owner_id: number; app_name: string; name: string; sections: string; may_add: number; may_change_pantry: number;
+  id: number; owner_id: number; app_name: string; name: string; sections: string; may_add: number; may_change_pantry: number; may_tidy_groceries: number; may_trash_pantry: number;
   created_at: string; last_used_on: string | null; ended_at: string | null;
 };
 const CLEARED = 'code_hash = NULL, code_challenge = NULL, code_redirect = NULL, code_expires_at = NULL, access_hash = NULL, access_expires_at = NULL, refresh_hash = NULL, old_refresh_hash = NULL, old_refresh_until = NULL';
@@ -521,10 +836,10 @@ export function connector(db: Db, owner: number, clock: Clock = () => new Date()
   const today = () => todayOf(clock);
 
   const info = (r: Row): ConnectionInfo => ({
-    id: r.id, name: r.name, app_name: r.app_name, sections: parseSections(r.sections), may_add: r.may_add === 1, may_change_pantry: r.may_change_pantry === 1,
+    id: r.id, name: r.name, app_name: r.app_name, sections: parseSections(r.sections), may_add: r.may_add === 1, may_change_pantry: r.may_change_pantry === 1, may_tidy_groceries: r.may_tidy_groceries === 1, may_trash_pantry: r.may_trash_pantry === 1,
     created_at: r.created_at, last_used_on: r.last_used_on, ends_on: endsOn(r),
   });
-  const COLUMNS = 'id, owner_id, app_name, name, sections, may_add, may_change_pantry, created_at, last_used_on, ended_at';
+  const COLUMNS = 'id, owner_id, app_name, name, sections, may_add, may_change_pantry, may_tidy_groceries, may_trash_pantry, created_at, last_used_on, ended_at';
 
   /** One of this person's own connections that has not ended. Anyone else's is not there. */
   async function mine(id: number): Promise<Row> {
@@ -562,16 +877,18 @@ export function connector(db: Db, owner: number, clock: Clock = () => new Date()
       });
     },
 
-    async update(id: number, input: { name?: string | null; sections?: string[]; may_add?: boolean; may_change_pantry?: boolean }): Promise<ConnectionInfo> {
+    async update(id: number, input: { name?: string | null; sections?: string[]; may_add?: boolean; may_change_pantry?: boolean; may_tidy_groceries?: boolean; may_trash_pantry?: boolean }): Promise<ConnectionInfo> {
       const row = await mine(id);
       const next = checkConnection({
         name: input.name === undefined || input.name === null ? row.name : input.name,
         sections: input.sections === undefined ? parseSections(row.sections) : input.sections,
         may_add: input.may_add === undefined ? row.may_add === 1 : input.may_add,
         may_change_pantry: input.may_change_pantry === undefined ? row.may_change_pantry === 1 : input.may_change_pantry,
+        may_tidy_groceries: input.may_tidy_groceries === undefined ? row.may_tidy_groceries === 1 : input.may_tidy_groceries,
+        may_trash_pantry: input.may_trash_pantry === undefined ? row.may_trash_pantry === 1 : input.may_trash_pantry,
       });
-      await db.run('UPDATE ai_connections SET name = ?, sections = ?, may_add = ?, may_change_pantry = ? WHERE id = ? AND owner_id = ?',
-        [next.name, next.sections.join(','), next.may_add ? 1 : 0, next.may_change_pantry ? 1 : 0, id, owner]);
+      await db.run('UPDATE ai_connections SET name = ?, sections = ?, may_add = ?, may_change_pantry = ?, may_tidy_groceries = ?, may_trash_pantry = ? WHERE id = ? AND owner_id = ?',
+        [next.name, next.sections.join(','), next.may_add ? 1 : 0, next.may_change_pantry ? 1 : 0, next.may_tidy_groceries ? 1 : 0, next.may_trash_pantry ? 1 : 0, id, owner]);
       return info((await db.get<Row>(`SELECT ${COLUMNS} FROM ai_connections WHERE id = ?`, [id]))!);
     },
 
@@ -606,6 +923,20 @@ export function connector(db: Db, owner: number, clock: Clock = () => new Date()
             ? await db.get('SELECT id FROM media WHERE id = ? AND owner_id = ? AND wanted = 1', [mediaId, owner])
             : await db.get('SELECT id FROM media_list_items WHERE list_id = ? AND media_id = ?', [listId, mediaId]);
           if (there) await lists.take(listId, mediaId);
+        }
+      } else if (line.added_kind === 'meal') {
+        // A meal already cooked stays: cooking took food out of the pantry, and the meal is the record of it.
+        const kept = kitchen(db, owner, clock);
+        for (const id of ids) if (await db.get('SELECT id FROM meal_plan WHERE id = ? AND owner_id = ? AND cooked_on IS NULL', [Number(id), owner])) await kept.deletePlan(Number(id));
+      } else if (line.added_kind === 'recipe') {
+        // Taking out a recipe that a planned meal uses, or that was cooked, would leave that meal or its record empty, so it is refused.
+        const id = Number(ids[0]);
+        const there = await db.get('SELECT id FROM recipes WHERE id = ? AND owner_id = ?', [id, owner]);
+        if (there) {
+          if (await db.get('SELECT id FROM meal_plan WHERE recipe_id = ? UNION ALL SELECT id FROM recipe_cooked WHERE recipe_id = ? LIMIT 1', [id, id])) {
+            throw new Problem(409, 'A planned or cooked meal uses this recipe, so it stays. Remove that meal first, or remove the recipe in Kitchen.');
+          }
+          await kitchen(db, owner, clock).deleteRecipe(id);
         }
       }
       await db.run('UPDATE ai_log SET undone_at = ? WHERE id = ? AND owner_id = ?', [stamp(clock()), logId, owner]);

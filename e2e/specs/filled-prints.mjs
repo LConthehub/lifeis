@@ -32,7 +32,7 @@ async function printIt(url, way, label, shot) {
   await page.emulateMedia({ media: 'screen' });
   await page.goto(base + url); await wait(1500);
   const fits = await noSideways();
-  const tall = await page.getByRole('button', { name: 'Print', exact: true }).evaluate((b) => b.getBoundingClientRect().height);
+  await openMore(); const tall = await page.getByRole('button', { name: 'Print', exact: true }).evaluate((b) => b.getBoundingClientRect().height);
   const before = await page.evaluate(() => window.__printed);
   await page.getByRole('button', { name: 'Print', exact: true }).click(); await wait(300);
   await page.getByRole('button', { name: label }).click(); await wait(400);
@@ -108,3 +108,9 @@ if (await card.count()) {
 const words = JSON.stringify(results);
 check('nothing on the sheets scolds or counts', !/overdue|late|streak|missed|behind/i.test(words));
 await browser.close();
+
+/** The week and calendar keep their now-and-then tools behind More: open it (once) before using one. */
+async function openMore() {
+  const more = page.getByRole('button', { name: 'More', exact: true });
+  if ((await more.count()) && (await more.getAttribute('aria-expanded')) === 'false') { await more.click(); await wait(200); }
+}

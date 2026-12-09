@@ -42,11 +42,23 @@ export function accessNow(held: Held, now: Date): Access {
   return left > 0 ? { state: 'trial', days_left: left, ...base } : { state: 'ended', days_left: 0, ...base };
 }
 
+/**
+ * The trial day to keep after bringing a backup back: the earlier of the phone's own and the backup's, so a
+ * restore can never make a trial longer. Either may be missing (an older backup has none).
+ */
+export function earlierTrial(own: string | null | undefined, restored: string | null | undefined): string | null {
+  const days = [own, restored].filter((d): d is string => typeof d === 'string' && !Number.isNaN(Date.parse(d)));
+  if (days.length === 0) return null;
+  return days.reduce((a, b) => (Date.parse(b) < Date.parse(a) ? b : a));
+}
+
 /** Whether an address belongs to a part the unlock covers. */
 export function isPaidPath(path: string): boolean {
   const part = /^\/api\/([a-z-]+)/.exec(path)?.[1];
   // Working out what a split would come to writes nothing, so it stays free like reading.
   if (path === '/api/splits/preview') return false;
+  // Closing the after-trip card changes no money, so it can always be put away.
+  if (/^\/api\/shopping\/trips\/[0-9]+\/dismiss$/.test(path)) return false;
   // A short request from Siri, Google or a link belongs to the part of Life Is it touches.
   const action = /^\/api\/actions\/([a-z-]+)/.exec(path)?.[1];
   if (action) return ACTION_LIST.find((a) => a.id === action)?.part !== 'kitchen';

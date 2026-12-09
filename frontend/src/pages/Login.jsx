@@ -6,15 +6,18 @@ import { linkedServer } from '../where';
 import LeaveServer from '../components/LeaveServer';
 import { signInBlocked } from '../screenGuard';
 import Art, { Stripe } from '../components/Art';
+import { startSingleSignOn } from '../components/SingleSignOn';
+import { takeSsoWord } from '../ssoWords';
 
 const tall = 'min-h-[44px]';
 const input = `${inputClass} ${tall}`;
 const solid = `${buttonClass} ${tall}`;
 const link = `${tall} rounded-lg px-2 text-sm text-life-700 underline dark:text-life-100`;
 
-export default function Login({ setupRequired, local = true, offline, demo = null, signedOutNotice = '', waiting = false, onDone }) {
+export default function Login({ setupRequired, local = true, offline, demo = null, sso = null, signedOutNotice = '', waiting = false, onDone }) {
   const [form, setForm] = useState({ username: '', password: '' });
-  const [error, setError] = useState('');
+  // Why a sign-in through the provider didn't finish, when it came back here with ?sso=<code>.
+  const [error, setError] = useState(() => takeSsoWord()?.words ?? '');
   const [busy, setBusy] = useState(false);
   // After the right password, when two-step is on: { pending, passkey } until the code is typed.
   const [second, setSecond] = useState(null);
@@ -75,6 +78,13 @@ export default function Login({ setupRequired, local = true, offline, demo = nul
     } finally {
       setBusy(false);
     }
+  };
+
+  // Single sign-on: the browser goes to the household's sign-in provider and comes back signed in.
+  const useProvider = async () => {
+    if (signInBlocked()) { setError('Signing you out first. Try again in a moment.'); return; }
+    setBusy(true); setError('');
+    try { await startSingleSignOn(); } catch (err) { setError(errorMessage(err, "Couldn't reach your sign-in provider")); setBusy(false); }
   };
 
   // A demo's sign-in is the same for everyone, so it's one tap.
@@ -144,7 +154,7 @@ export default function Login({ setupRequired, local = true, offline, demo = nul
         {heading(setupRequired ? 'Make your account. It stays on this computer.' : 'Sign in to your home.')}
         {waiting && <p className="rounded-lg bg-honey-100 px-3 py-2 text-sm text-gray-800" role="status" data-signing-out>One moment. Life Is is finishing the sign-out before anyone signs in.</p>}
         {signedOutNotice && <p className="rounded-lg bg-honey-100 px-3 py-2 text-sm text-gray-800" role="status" data-signed-out>{signedOutNotice}</p>}
-        {setupRequired && !local && <p className="rounded-lg bg-honey-100 px-3 py-2 text-sm text-honey-700">Nobody has signed up yet. The first account can only be made on the computer Life Is runs on.</p>}
+        {setupRequired && !local && <p className="rounded-lg bg-honey-100 px-3 py-2 text-sm text-honey-700">Nobody has signed up yet. The first account can only be made from your home network.</p>}
         {demo && !setupRequired && (
           <div className="space-y-2 rounded-xl bg-life-50 p-3 dark:bg-life-800" data-demo>
             <p className="text-sm text-gray-700 dark:text-life-100">This is a demo: a made-up household you can look around and change. Everything is reset each night.</p>
@@ -160,6 +170,9 @@ export default function Login({ setupRequired, local = true, offline, demo = nul
         <button type="submit" disabled={busy || waiting} className={`${solid} w-full`}>{setupRequired ? 'Make my account' : 'Sign in'}</button>
         {!setupRequired && !demo && passkeysUsable() && (
           <button type="button" disabled={busy || waiting} onClick={() => usePasskey(false)} className={`${tall} w-full rounded-full border border-life-300 px-4 py-2 text-sm font-medium text-life-700 hover:bg-life-50 disabled:opacity-50 dark:border-life-600 dark:text-life-100 dark:hover:bg-life-800`}>Sign in with a passkey</button>
+        )}
+        {sso && !setupRequired && !demo && !linkedServer() && (
+          <button type="button" disabled={busy || waiting} onClick={useProvider} className={`${tall} w-full rounded-full border border-life-300 px-4 py-2 text-sm font-medium text-life-700 hover:bg-life-50 disabled:opacity-50 dark:border-life-600 dark:text-life-100 dark:hover:bg-life-800`} data-sso-button>Sign in with {sso.label}</button>
         )}
         {linkedServer() && <p className="text-center text-xs text-gray-500 dark:text-life-200">At <span className="break-all">{linkedServer()}</span>. <LeaveServer className="underline">Use a different one</LeaveServer></p>}
       </form>

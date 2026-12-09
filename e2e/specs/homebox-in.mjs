@@ -27,7 +27,7 @@ await page.getByRole('button', { name: 'Sign in' }).click(); await wait(1500);
 say('the account starts with no things', (await send('GET', '/api/things/items')).length === 0);
 const open = async () => {
   await page.goto(base + '/things'); await wait(900);
-  await page.getByRole('button', { name: 'Bring in from HomeBox' }).click(); await wait(400);
+  await openMore(); await page.getByRole('button', { name: 'Bring in from HomeBox' }).click(); await wait(400);
 };
 await open();
 await dialog.getByLabel('A file (.csv)').setInputFiles(file);
@@ -72,3 +72,9 @@ say('still five things, one in the gone list', (await send('GET', '/api/things/i
 
 console.log(bad.length ? 'PROBLEMS SEEN:\n' + bad.join('\n') : 'no failed requests, no page errors');
 await browser.close();
+
+/** Now-and-then tools sit behind More: open it (once) before using one. */
+async function openMore(p = page) {
+  const more = p.getByRole('button', { name: 'More', exact: true });
+  if ((await more.count()) && (await more.first().getAttribute('aria-expanded')) === 'false') { await more.first().click(); await p.waitForTimeout(250); }
+}

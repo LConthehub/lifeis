@@ -48,6 +48,8 @@ export const RULES: Record<string, Rule> = {
   'account': { kid: true, kidOwn: true, helper: 'open' },
   'life': { kid: true, kidOwn: true, helper: 'open' },
   'health': { kid: true, kidOwn: true, helper: 'open' },
+  // What you deleted yourself, for 30 days. A helper deletes nothing, so has none.
+  'trash': kidOwn,
 
   // ----- allowed for a kid: the family's everyday parts, to look at -----
   'calendar': kidOnly,
@@ -110,6 +112,8 @@ export const RULES: Record<string, Rule> = {
   'incidents': adults,
   'jottings': adults,
   'keys': adults,
+  'webhooks': adults,
+  'api-keys': adults,
   'lookups': adults,
   'mail': adults,
   'measures': adults,

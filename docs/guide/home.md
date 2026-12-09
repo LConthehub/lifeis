@@ -20,7 +20,7 @@ Wherever Life Is asks where something is (**Where** for pantry food, **Where it 
 
 You make your own **kinds** (Fabric, Tools, Board games) and give each the fields you care about: a fabric's width, a game's number of players. Ready-made sets get you started, and every part of them can be changed.
 
-The ready-made **Hunting and shooting** set adds Firearms, Ammunition and Hunting gear, and is off until you add it. Guns and ammunition are private to you: nobody else can see them unless you pick them on the gun's page, and they stay out of search, the Home page, the home inventory and the assistant. **List of guns** on the Things page prints your guns with their serial numbers and photos.
+The ready-made **Hunting and shooting** set adds Firearms, Ammunition and Hunting gear, and is off until you add it. Guns and ammunition are private to you: nobody else can see them unless you pick them on the gun's page, and they stay out of search, the Home page, the home inventory and the assistant. Choose **More**, then **List of guns**, on the Things page to print your guns with their serial numbers and photos.
 
 Each thing has a page of its own with a photo, where it is, what it is for, its records, and its history.
 
@@ -31,6 +31,10 @@ Kinds give every thing of that kind the same fields. When one thing needs someth
 ### Asset numbers
 
 Each thing gets an asset number when you add it, such as `000-012`. The numbers count up from the last one. The number shows on the thing's page and in the home inventory, and it is printed on the thing's sticker. The Find box on the Things page finds a thing by its number.
+
+### Chargers and cables
+
+Link a charger or cable to the thing it powers, so you can find either one from the other. On the charger's page, **Powers** has **+ Link a thing**: search your things and tap one. On the phone's page, **Charged by** lists its chargers, and **+ Link a charger** adds one. **Remove** takes a link away and keeps both things. Only your own things can be linked, and deleting a thing removes its links. If two things have the same name and place, a link brought back from a download goes to the older one. The **Fits** box on a charger is still just a note.
 
 ### Pieces
 
@@ -47,7 +51,7 @@ On a thing, check **Insured** if your insurance covers it. The home inventory ca
 
 ### Things you no longer have
 
-When you sell something, give it away, throw it out, or it is stolen, open it and choose **No longer have it**. Pick what happened and the day. You can say who it went to, and for a sale, what you got. The thing leaves your lists and totals, but its record is kept. To see those things, choose **No longer have** on the Things page.
+When you sell something, give it away, throw it out, or it is stolen, open it and choose **No longer have it**. Pick what happened and the day. You can say who it went to, and for a sale, what you got. The thing leaves your lists and totals, but its record is kept. To see those things, choose **More**, then **No longer have**, on the Things page.
 
 Changed your mind, or marked the wrong one? Open it and choose **I have it again**.
 
@@ -57,7 +61,7 @@ Your films, records, printed books and cartridges live in your [Collection](coll
 
 ### Bringing in from HomeBox
 
-If you keep your things in HomeBox, export its inventory as a CSV file. On Things, choose **Bring in from HomeBox** and pick the file. The file is read on your own Life Is and sent nowhere. You see what is in it first: how many things, which kinds, places and tags are new, which things will go under "No longer have", and any asset numbers that were already taken and will get the next free number. Nothing is kept until you say so. Bringing in the same file again adds nothing.
+If you keep your things in HomeBox, export its inventory as a CSV file. On Things, choose **More**, then **Bring in from HomeBox**, and pick the file. The file is read on your own Life Is and sent nowhere. You see what is in it first: how many things, which kinds, places and tags are new, which things will go under "No longer have", and any asset numbers that were already taken and will get the next free number. Nothing is kept until you say so. Bringing in the same file again adds nothing.
 
 ## Renting
 
@@ -123,7 +127,7 @@ If a thing is a car, Life Is can also look for safety recalls on it. See [Licens
 
 ### The home inventory
 
-On the Things page, **Home inventory** lists everything room by room, with what each is worth, its serial number, and whether there is a photo and a receipt to show for it. It says how many things still have no value, so you know what is left to do.
+On the Things page, choose **More**, then **Home inventory**. It lists everything room by room, with what each is worth, its serial number, and whether there is a photo and a receipt to show for it. It says how many things still have no value, so you know what is left to do.
 
 Before you print, choose what goes in it: all rooms or only the ones you pick, only things worth at least an amount, things with no value or not, **Only insured things**, photos, and one room per page. **Download as a spreadsheet (CSV)** gives a row for each thing with its room, model, serial number, purchase, cost, worth, warranty, asset number and whether it is insured. Photos and papers are not in the spreadsheet.
 
@@ -148,7 +152,7 @@ The House Manual is what someone else needs to know to look after your home: a s
 
 An entry can say where a thing is, using the places you already keep, and carry a phone number to tap. On a phone, under **Who to call**, tap **Choose from your contacts** to fill in a name and number. Only the one contact you tap is read, and Life Is asks for no access to your address book. Your pets appear by themselves, with their food and vet.
 
-Press **Print** and choose how:
+Choose **More**, then **Print**, and choose how:
 
 - **Full manual:** letter pages with page numbers. Emergencies and who to call come first, then the Wi-Fi with a code a phone can read to join, the pets, how the house works, and your Home lab.
 - **Fridge sheet:** one page with emergency numbers, the Wi-Fi code, and how to feed the pets.
@@ -156,7 +160,7 @@ Press **Print** and choose how:
 
 Private entries are left off the paper unless you check the box. The Wi-Fi code is drawn on your device. Choose a **Print style** first: Life Is look, Plain chocolate or Plain black.
 
-Or use **Share it by a link**, for a sitter. The link opens the manual on their phone with no sign-in. You choose how long it works: a day, a week, or until you turn it off. Making a new link stops the old one.
+Or choose **More**, then use **Share it by a link**, for a sitter. The link opens the manual on their phone with no sign-in. You choose how long it works: a day, a week, or until you turn it off. Making a new link stops the old one.
 
 Mark an entry **private**, such as an alarm code, and it is never on the shared link. The shared page is plain: nothing on it can be changed, and it shows nothing else of your Life Is.
 

@@ -12,6 +12,7 @@ import { DueBadge } from './Upkeep';
 import Records from '../components/Records';
 import { ThingRecalls } from '../components/Recalls';
 import ThingPieces from '../components/ThingPieces';
+import ThingLinks from '../components/ThingLinks';
 import { lastUsedText, todayHere } from '../ago';
 
 const dayText = (day) => new Date(`${day}T12:00:00`).toLocaleDateString(undefined, { day: 'numeric', month: 'short', year: 'numeric' });
@@ -217,6 +218,8 @@ export default function Thing() {
       <ThingRecalls itemId={id} key={`${id}-${item.updated_at}`} />
 
       <Records item={item} onChanged={(saved) => (saved ? setItem(saved) : load())} />
+
+      {!item.guard && <ThingLinks item={item} key={`links-${item.id}`} />}
 
       {!item.guard && <ThingPieces item={item} lent={lent?.who ?? null} onBack={cameBack} offer={offer} onChanged={loadJobs} />}
 

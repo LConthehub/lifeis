@@ -4,6 +4,7 @@ import axios from 'axios';
 import { onDevice } from '../where';
 import { AskCard } from '../components/Assistant';
 import AskBack from '../components/AskBack';
+import TripCard from '../components/TripCard';
 import { Badge, Open } from '../components/ServiceLinks';
 import { StartCard, WeeklyCard, START_CHANGED } from '../components/Start';
 import { RoutinesCard } from '../components/Routines';
@@ -134,7 +135,7 @@ export default function Home({ user }) {
     next.setDate(next.getDate() + 1);
     const tomorrow = toDateInput(next);
     axios.get('/api/prep/coming', { params: { from: s.day, days: 2 } })
-      .then(({ data }) => setPrepSoon(data.filter((p) => p.due_day === s.day || (p.due_day === tomorrow && p.due_time < '12:00'))))
+      .then(({ data }) => setPrepSoon(data.filter((p) => p.due_day === s.day || p.thaw?.late || (p.due_day === tomorrow && p.due_time < '12:00'))))
       .catch(() => setPrepSoon([]));
   }, [s]);
   const wantsMail = Boolean(s && s.cards.includes('mail'));
@@ -148,7 +149,7 @@ export default function Home({ user }) {
   // A card with nothing to show is `false` and leaves no box. Keys stay put, so a move never mounts a card again or fetches its data again.
   const parts = {
     jot: shows('jot') && <div className="col-span-full"><JotLine /></div>,
-    ask: <div data-home-ask className="col-span-full space-y-3 empty:hidden"><AskCard /><AskBack /></div>,
+    ask: <div data-home-ask className="col-span-full space-y-3 empty:hidden"><AskCard /><TripCard /><AskBack /></div>,
     days: shows('days') && (
         <Card title="The next three days" to="/calendar" link="Calendar" lead={s.first === 'days'}>
           <div className="space-y-3">
@@ -157,7 +158,7 @@ export default function Home({ user }) {
                 <h3 className="text-xs font-semibold uppercase tracking-wide text-life-600 dark:text-life-300">Prep</h3>
                 <ul className="mt-1 space-y-1">
                   {prepSoon.map((p) => (
-                    <li key={p.key}><Link to="/week" className="flex items-start gap-2 text-sm text-gray-800 hover:underline dark:text-life-50">{p.words}: {p.label}<span className="text-xs text-gray-500 dark:text-life-300">for {p.what}</span></Link></li>
+                    <li key={p.key}><Link to="/week" className="flex items-start gap-2 text-sm text-gray-800 hover:underline dark:text-life-50">{p.thaw ? `${p.words}.${p.thaw.cold_water ? ` ${p.thaw.cold_water}` : ''}` : `${p.words}: ${p.label}`}<span className="text-xs text-gray-500 dark:text-life-300">for {p.what}</span></Link></li>
                   ))}
                 </ul>
               </div>
@@ -262,6 +263,13 @@ export default function Home({ user }) {
             <p className="mt-3 text-sm">
               <Link to="/pantry" className="text-gray-800 hover:underline dark:text-life-50">
                 Use up soon: {s.kitchen.use_up.soon.join(', ')}.{s.kitchen.use_up.suggestion && ` ${s.kitchen.use_up.suggestion.title} uses ${s.kitchen.use_up.suggestion.uses.join(' and ')}.`}
+              </Link>
+            </p>
+          )}
+          {s.kitchen.eat_soon.length > 0 && (
+            <p className="mt-3 text-sm" data-eat-soon>
+              <Link to="/pantry" className="text-gray-800 hover:underline dark:text-life-50">
+                <span className="font-medium">Eat soon:</span> {s.kitchen.eat_soon.map((l) => `${l.label} (${l.days_left < 0 ? 'past its last day' : l.days_left === 0 ? 'today' : 'tomorrow'})`).join(', ')}
               </Link>
             </p>
           )}

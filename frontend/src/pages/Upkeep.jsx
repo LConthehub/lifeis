@@ -6,7 +6,7 @@ import axios from 'axios';
 import { BulkBar, PickBox, SelectButton, TagChips, TagFilter, TagPicker, saveTags, useSelecting } from '../components/tags';
 import { lastDoneText, todayHere } from '../ago';
 import FirstStep from '../components/FirstStep';
-import Modal, { Field, HowThisWorks, inputClass, buttonClass, quietButtonClass, cardClass, errorMessage, toDateInput, minutesText, shortDay } from '../components/ui';
+import Modal, { Field, HowThisWorks, inputClass, buttonClass, quietButtonClass, cardClass, errorMessage, toDateInput, minutesText, shortDay, MoreTools } from '../components/ui';
 import { searchNow } from '../browserDemo.js';
 
 const UNITS = [['day', 'days'], ['week', 'weeks'], ['month', 'months'], ['year', 'years']];
@@ -196,7 +196,6 @@ export default function UpkeepPage() {
   };
   const offered = starters.filter((s) => !have.has(s.name.toLowerCase()) && (!kind || (s.kind ?? 'job') === kind));
   const perMonth = monthly(jobs);
-  const chip = (active) => `inline-flex min-h-11 items-center rounded-full px-3 py-1 text-sm ${active ? 'bg-life-600 text-white' : 'bg-card text-life-700 ring-1 ring-life-100 hover:bg-life-50 dark:bg-life-800 dark:text-life-100 dark:ring-life-700'}`;
 
   return (
     <div className="space-y-4">
@@ -204,15 +203,17 @@ export default function UpkeepPage() {
         <h1 className="mr-auto text-xl font-semibold text-life-800 dark:text-life-50">Upkeep</h1>
         <button type="button" onClick={() => setModal({ job: { kind: kind || 'job' } })} className={buttonClass}>+ New</button>
       </div>
-      <div className="flex flex-wrap gap-1.5" role="group" aria-label="What to show">
-        <button type="button" onClick={() => setKind('')} aria-pressed={!kind} className={chip(!kind)}>Everything <span className="opacity-80">{jobs.length || ''}</span></button>
-        {Object.entries(KINDS).map(([k, [label, icon]]) => (
-          <button key={k} type="button" onClick={() => setKind(k)} aria-pressed={kind === k} className={chip(kind === k)}><Icon of={icon} /> {label} <span className="opacity-80">{jobs.filter((j) => j.kind === k).length || ''}</span></button>
-        ))}
-      </div>
       <div className="flex flex-wrap items-center gap-2">
-        <TagFilter value={tag} onChange={setTag} />
-        {(jobs.length > 0 || tag) && <SelectButton sel={sel} />}
+      <div className="contents" role="group" aria-label="What to show">
+        <select value={kind} onChange={(e) => setKind(e.target.value)} aria-label="Show" className={`${inputClass} min-h-11 !w-auto max-w-full`}>
+          <option value="">Everything ({jobs.length})</option>
+          {Object.entries(KINDS).map(([k, [label]]) => <option key={k} value={k}>{label} ({jobs.filter((j) => j.kind === k).length})</option>)}
+        </select>
+      </div>
+        <MoreTools startOpen={Boolean(tag) || sel.on}>
+          <TagFilter value={tag} onChange={setTag} />
+          {(jobs.length > 0 || tag) && <SelectButton sel={sel} />}
+        </MoreTools>
       </div>
       <BulkBar sel={sel} kind="job" list={shown.map((j) => j.id)} noun="jobs" onDone={load} />
       {(!kind || kind === 'bill' || kind === 'renewal') && perMonth > 0 && (
@@ -300,7 +301,7 @@ export default function UpkeepPage() {
       )}
       {offered.length > 0 && !tag && (
         <details className={cardClass} role="region" aria-label="Common jobs" open={shown.length === 0 || Boolean(kind)} key={`${kind}-${shown.length === 0}`}>
-          <summary className="flex min-h-11 cursor-pointer items-center font-semibold text-life-800 dark:text-life-50">Common ones to start from <span className="text-sm font-normal text-gray-500 dark:text-life-300">{offered.length}</span></summary>
+          <summary className="flex min-h-11 cursor-pointer items-center gap-2 font-semibold text-life-800 dark:text-life-50">Common ones to start from <span className="text-sm font-normal text-gray-500 dark:text-life-300">{offered.length}</span></summary>
           <p className="mb-2 mt-1 text-xs text-gray-500 dark:text-life-300">Add one, then say when it's due and what it needs or costs.</p>
           <ul className="grid gap-1.5 sm:grid-cols-2">
             {offered.map((s) => (

@@ -16,7 +16,7 @@ import { formatChips, formatGroupName, inFormatGroup } from '../components/forma
 import { onDevice } from '../where';
 import { HistoryList } from './Thing';
 import { stickerCode } from './Places';
-import Modal, { Field, inputClass, buttonClass, quietButtonClass, cardClass, errorMessage, toDateInput, minutesText } from '../components/ui';
+import Modal, { Field, inputClass, buttonClass, quietButtonClass, cardClass, errorMessage, toDateInput, minutesText, MoreTools } from '../components/ui';
 import { searchNow } from '../browserDemo.js';
 
 export const TYPES = [['film', 'Films', 'film', 'Film'], ['show', 'Shows', 'show', 'Show'], ['music', 'Music', 'music', 'Music'], ['book', 'Books', 'book', 'Book'], ['game', 'Games', 'game', 'Game'], ['other', 'Other', 'other', 'Something else']];
@@ -134,93 +134,113 @@ export default function MediaPage({ library = null }) {
   const count = (id) => titles.filter((m) => m.type === id).length;
   const pickType = (id) => { setType(id); setFormat(''); };
   const chips = type ? formatChips(titles, type, format) : [];
-  const chip = (active) => `inline-flex min-h-11 items-center rounded-full px-3 py-1 text-sm ${active ? 'bg-life-600 text-white' : 'bg-card text-life-700 ring-1 ring-life-100 hover:bg-life-50 dark:bg-life-800 dark:text-life-100 dark:ring-life-700'}`;
+  const chip = (active) => `inline-flex min-h-11 items-center gap-1.5 rounded-full px-3 py-1 text-sm ${active ? 'bg-life-600 text-white' : 'bg-card text-life-700 ring-1 ring-life-100 hover:bg-life-50 dark:bg-life-800 dark:text-life-100 dark:ring-life-700'}`;
+  // One row of controls under the chips: find, then More for the now-and-then tools.
+  // `narrow` is the sort and the genre and year filters; More opens by itself while one of them narrows the list.
+  const moreTools = (narrow = null) => (
+    <MoreTools startOpen={Boolean(tag) || sel.on || Boolean(narrow && (genre || from !== '' || to !== ''))}>
+      {narrow}
+      {mine.length > 0 && <Link to={printAddress} className={`${quietButtonClass} ${control} inline-flex items-center`}>Print or save a list</Link>}
+      <button type="button" onClick={() => setListing(true)} className={`${quietButtonClass} ${control}`}>Import a list</button>
+      <button type="button" onClick={() => setScanMany(true)} className={`${quietButtonClass} ${control}`}><Icon of="scan" /> Scan many</button>
+      <Link to="/media/lists" className={`${chip(false)} inline-flex min-h-[44px] items-center`} data-wanted-list>Wanted list</Link>
+      <TagFilter value={tag} onChange={setTag} />
+      {mine.length > 0 && <SelectButton sel={sel} />}
+    </MoreTools>
+  );
+  const scanButton = <button type="button" onClick={() => setScanning(true)} className={`${quietButtonClass} ${control}`}><Icon of="scan" /> Scan a barcode</button>;
+  const sortGrid = (
+        <div className="basis-full grid grid-cols-[minmax(0,1fr)_minmax(0,1fr)] items-end gap-3 sm:flex sm:flex-wrap" role="group" aria-label="Sort and narrow down">
+          {mine.length > 1 && (
+            <div className="col-span-2 space-y-1 sm:col-span-1">
+              <span id="sort-by" className="block text-xs font-medium text-gray-600 dark:text-life-200">Sort by</span>
+              <select aria-labelledby="sort-by" value={sort} onChange={(e) => { setSort(e.target.value); saveSort(e.target.value); }} className={`${inputClass} ${control}`}>
+                {SORTS.map(([id, label]) => <option key={id} value={id}>{label}</option>)}
+              </select>
+            </div>
+          )}
+          {genres.length > 0 && (
+            <div className="space-y-1">
+              <span id="genre-is" className="block text-xs font-medium text-gray-600 dark:text-life-200">Genre</span>
+              <select aria-labelledby="genre-is" value={genre} onChange={(e) => setGenre(e.target.value)} className={`${inputClass} ${control}`}>
+                <option value="">Any genre</option>
+                {genres.map((g) => <option key={g} value={g}>{g}</option>)}
+              </select>
+            </div>
+          )}
+          {decades.length > 0 && (
+            <div className="space-y-1">
+              <span id="decade-is" className="block text-xs font-medium text-gray-600 dark:text-life-200">Decade</span>
+              <select aria-labelledby="decade-is" value={decade} onChange={(e) => { const d = e.target.value; setFrom(d); setTo(d === '' ? '' : String(Number(d) + 9)); }} className={`${inputClass} ${control}`}>
+                <option value="">Any decade</option>
+                {decades.map((d) => <option key={d} value={d}>{d}s</option>)}
+              </select>
+            </div>
+          )}
+          {decades.length > 0 && (
+            <fieldset className="col-span-2 sm:col-span-1">
+              <legend className="mb-1 text-xs font-medium text-gray-600 dark:text-life-200">Years, from and to</legend>
+              <span className="flex items-center gap-2">
+                <input type="number" inputMode="numeric" min="0" max="9999" value={from} onChange={(e) => setFrom(e.target.value)} placeholder="From" aria-label="Year from" className={`${inputClass} ${control} sm:w-24`} />
+                <span aria-hidden="true" className="text-gray-500 dark:text-life-300">to</span>
+                <input type="number" inputMode="numeric" min="0" max="9999" value={to} onChange={(e) => setTo(e.target.value)} placeholder="To" aria-label="Year to" className={`${inputClass} ${control} sm:w-24`} />
+              </span>
+            </fieldset>
+          )}
+        </div>
+  );
   return (
     <div className="space-y-4">
       <div className="flex flex-wrap items-center gap-2">
         <h1 className="mr-auto text-xl font-semibold text-life-800 dark:text-life-50">Collection</h1>
         {lib && <span hidden data-title-part>{lib.title}</span>}
-        {mine.length > 0 && <Link to={printAddress} className={`${quietButtonClass} ${control} inline-flex items-center`}>Print or save a list</Link>}
-        <button type="button" onClick={() => setListing(true)} className={`${quietButtonClass} ${control}`}>Import a list</button>
-        <button type="button" onClick={() => setScanning(true)} className={`${quietButtonClass} ${control}`}><Icon of="scan" /> Scan a barcode</button>
-        <button type="button" onClick={() => setScanMany(true)} className={`${quietButtonClass} ${control}`}><Icon of="scan" /> Scan many</button>
         <button type="button" onClick={() => setAdding({ type: type || 'film', format: addFormat })} className={`${buttonClass} ${control}`}>+ Add</button>
       </div>
       {mine.length === 0 && tag ? (
         <>
-          <div className="flex flex-wrap items-center gap-2"><TagFilter value={tag} onChange={setTag} /></div>
+          <div className="flex flex-wrap items-center gap-2">{scanButton}{moreTools()}</div>
           <div className={`${cardClass} text-center text-sm text-gray-500 dark:text-life-200`}>Nothing with that tag.</div>
         </>
       ) : mine.length === 0 && lib ? (
-        <div className={`${cardClass} text-center text-sm text-gray-500 dark:text-life-200`}><Art slot="empty" className="mx-auto mb-2 block h-12 w-12" />{lib.empty}</div>
+        <>
+          <div className="flex flex-wrap items-center gap-2">{scanButton}{moreTools()}</div>
+          <div className={`${cardClass} text-center text-sm text-gray-500 dark:text-life-200`}><Art slot="empty" className="mx-auto mb-2 block h-12 w-12" />{lib.empty}</div>
+        </>
       ) : mine.length === 0 ? (
-        <div className={`${cardClass} text-center text-sm text-gray-500 dark:text-life-200`}>
-          <Art slot="empty" className="mx-auto mb-2 block h-12 w-12" />
-          Nothing here yet. Add a film, an album or a book, and say what you have it on: VHS, Blu-ray, vinyl, paperback, anything.
-          The same title on two formats is one title with two copies.
-        </div>
+        <>
+          <div className="flex flex-wrap items-center gap-2">{scanButton}{moreTools()}</div>
+          <div className={`${cardClass} text-center text-sm text-gray-500 dark:text-life-200`}>
+            <Art slot="empty" className="mx-auto mb-2 block h-12 w-12" />
+            Nothing here yet. Add a film, an album or a book, and say what you have it on: VHS, Blu-ray, vinyl, paperback, anything.
+            The same title on two formats is one title with two copies.
+          </div>
+        </>
       ) : (
         <>
-          <div className="flex flex-wrap gap-1.5" role="group" aria-label="What to show">
-            <button type="button" onClick={() => pickType('')} aria-pressed={!type} className={chip(!type)}>Everything <span className="opacity-80">{titles.length}</span></button>
-            {TYPES.filter(([id]) => count(id) > 0).map(([id, label, icon]) => (
-              <button key={id} type="button" onClick={() => pickType(id)} aria-pressed={type === id} className={chip(type === id)}><Icon of={icon} /> {label} <span className="opacity-80">{count(id)}</span></button>
-            ))}
-            <Link to="/media/lists" className={`${chip(false)} inline-flex min-h-[44px] items-center`} data-wanted-list>Wanted list</Link>
+          {/* What to show is one drop-down, not a row of chips, so it takes one line on a phone. */}
+          <div className="flex flex-wrap items-center gap-2" role="group" aria-label="What to show">
+            <select value={type} onChange={(e) => pickType(e.target.value)} aria-label="Show" className={`${inputClass} ${control} !w-auto max-w-full`} data-show-type>
+              <option value="">Everything ({titles.length})</option>
+              {TYPES.filter(([id]) => count(id) > 0 || id === type).map(([id, label]) => <option key={id} value={id}>{label} ({count(id)})</option>)}
+            </select>
             {mine.some((m) => m.lent_to.length) && <button type="button" onClick={() => setShow(show === 'lent' ? '' : 'lent')} aria-pressed={show === 'lent'} className={chip(show === 'lent')}>Lent out</button>}
           </div>
           {chips.length > 0 && (
             <div className="flex flex-wrap gap-1.5" role="group" aria-label={`${typeOf(type)[1]}, by format`} data-formats>
-              {chips.map((c) => <button key={c.id} type="button" onClick={() => setFormat(c.id)} aria-pressed={format === c.id} className={`${chip(format === c.id)} inline-flex min-h-[44px] items-center gap-1`}>{c.label} <span className="opacity-80">{c.count}</span></button>)}
+              {chips.map((c) => <button key={c.id} type="button" onClick={() => setFormat(c.id)} aria-pressed={format === c.id} className={`${chip(format === c.id)} inline-flex min-h-[44px] items-center gap-1 whitespace-nowrap`}>{c.label} <span className="opacity-80">{c.count}</span></button>)}
             </div>
           )}
           {type && format && !chips.some((c) => c.id === format && c.count > 0) && (
             <p className="text-sm text-gray-600 dark:text-life-200" data-format-hint>{emptyHint(type, format)}</p>
           )}
-          {mine.length > 6 && <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Find a title, a person, a genre or a format" aria-label="Find in the collection" className={`${inputClass} ${control} max-w-sm`} />}
-          <div className="grid grid-cols-[minmax(0,1fr)_minmax(0,1fr)] items-end gap-3 sm:flex sm:flex-wrap" role="group" aria-label="Sort and narrow down">
-            {mine.length > 1 && (
-              <div className="col-span-2 space-y-1 sm:col-span-1">
-                <span id="sort-by" className="block text-xs font-medium text-gray-600 dark:text-life-200">Sort by</span>
-                <select aria-labelledby="sort-by" value={sort} onChange={(e) => { setSort(e.target.value); saveSort(e.target.value); }} className={`${inputClass} ${control}`}>
-                  {SORTS.map(([id, label]) => <option key={id} value={id}>{label}</option>)}
-                </select>
-              </div>
-            )}
-            {genres.length > 0 && (
-              <div className="space-y-1">
-                <span id="genre-is" className="block text-xs font-medium text-gray-600 dark:text-life-200">Genre</span>
-                <select aria-labelledby="genre-is" value={genre} onChange={(e) => setGenre(e.target.value)} className={`${inputClass} ${control}`}>
-                  <option value="">Any genre</option>
-                  {genres.map((g) => <option key={g} value={g}>{g}</option>)}
-                </select>
-              </div>
-            )}
-            <div className="self-end"><TagFilter value={tag} onChange={setTag} className={control} /></div>
-            {decades.length > 0 && (
-              <div className="space-y-1">
-                <span id="decade-is" className="block text-xs font-medium text-gray-600 dark:text-life-200">Decade</span>
-                <select aria-labelledby="decade-is" value={decade} onChange={(e) => { const d = e.target.value; setFrom(d); setTo(d === '' ? '' : String(Number(d) + 9)); }} className={`${inputClass} ${control}`}>
-                  <option value="">Any decade</option>
-                  {decades.map((d) => <option key={d} value={d}>{d}s</option>)}
-                </select>
-              </div>
-            )}
-            {decades.length > 0 && (
-              <fieldset className="col-span-2 sm:col-span-1">
-                <legend className="mb-1 text-xs font-medium text-gray-600 dark:text-life-200">Years, from and to</legend>
-                <span className="flex items-center gap-2">
-                  <input type="number" inputMode="numeric" min="0" max="9999" value={from} onChange={(e) => setFrom(e.target.value)} placeholder="From" aria-label="Year from" className={`${inputClass} ${control} sm:w-24`} />
-                  <span aria-hidden="true" className="text-gray-500 dark:text-life-300">to</span>
-                  <input type="number" inputMode="numeric" min="0" max="9999" value={to} onChange={(e) => setTo(e.target.value)} placeholder="To" aria-label="Year to" className={`${inputClass} ${control} sm:w-24`} />
-                </span>
-              </fieldset>
-            )}
+          <div className="flex flex-wrap items-center gap-2">
+            {mine.length > 6 && <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Find a title, a person, a genre or a format" aria-label="Find in the collection" className={`${inputClass} ${control} max-w-sm`} />}
+            {scanButton}
+            {moreTools(sortGrid)}
           </div>
           <p className="flex flex-wrap items-center gap-x-3 text-xs text-gray-500 dark:text-life-300" role="status">
             <span>Showing {shown.length} of {mine.length}</span>
             {filtering && <button type="button" onClick={clearFilters} className="inline-flex min-h-[44px] items-center text-sm text-life-600 underline dark:text-life-200">Clear filters</button>}
-            <SelectButton sel={sel} />
           </p>
           <BulkBar sel={sel} kind="title" list={shown.map((m) => m.id)} noun="titles" onDone={load} />
           <CollectionSummary titles={shown} />
@@ -238,7 +258,7 @@ export default function MediaPage({ library = null }) {
                       <span className="block break-words font-medium text-life-800 dark:text-life-50">{m.title}{m.year && m.year <= new Date().getFullYear() + 5 ? <span className="font-normal text-gray-500 dark:text-life-300"> ({m.year})</span> : null}</span>
                       {m.creator && <span className="block min-w-0 text-xs text-gray-500 [overflow-wrap:anywhere] dark:text-life-300">{m.creator}</span>}
                       <span className="mt-1 flex flex-wrap gap-1">
-                        {m.formats.map((f) => <span key={f} className="rounded bg-life-50 px-1.5 text-[11px] text-life-700 dark:bg-life-700 dark:text-life-100">{[f, piecesText(f, m.pieces?.[f])].filter(Boolean).join(' · ')}</span>)}
+                        {m.formats.map((f) => <span key={f} className="rounded bg-life-50 px-1.5 text-[11px] text-life-700 dark:bg-life-700 dark:text-life-100">{[f.replace(/-/g, '‑'), piecesText(f, m.pieces?.[f])].filter(Boolean).join(' · ')}</span>)}
                         {m.wanted && <span className="rounded bg-honey-100 px-1.5 text-[11px] text-honey-700">wanted</span>}
                         {m.lent_to.map((who) => <span key={who} className="rounded bg-honey-100 px-1.5 text-[11px] text-honey-700">with {who}</span>)}
                       </span>

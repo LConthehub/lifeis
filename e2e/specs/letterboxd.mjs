@@ -105,7 +105,7 @@ await api(page, 'POST', `/api/media/${own.id}/copies`, { format: 'DVD' });
 const own2 = (await api(page, 'POST', '/api/media', { type: 'book', title: 'A Book I Own' })).json;
 await api(page, 'POST', `/api/media/${own2.id}/copies`, { format: 'Paperback' });
 await page.goto(base + '/media'); await wait(1200);
-check('the Collection page has a sort by rating', (await page.locator('select option', { hasText: 'My rating, highest first' }).count()) > 0);
+await openMore(); check('the Collection page has a sort by rating', (await page.locator('select option', { hasText: 'My rating, highest first' }).count()) > 0);
 
 // ---- bring it in again: nothing is added ----
 await page.goto(base + '/media/lists'); await wait(1000);
@@ -187,3 +187,9 @@ check('dark: the review screen does not scroll sideways', (await sideways(dark))
 
 await browser.close();
 if (results.some((r) => r.startsWith('FAIL'))) process.exitCode = 1;
+
+/** The Collection keeps its now-and-then tools behind More: open it (once) before using one. */
+async function openMore() {
+  const more = page.getByRole('button', { name: 'More', exact: true });
+  if ((await more.count()) && (await more.getAttribute('aria-expanded')) === 'false') { await more.click(); await page.waitForTimeout(200); }
+}

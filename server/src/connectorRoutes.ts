@@ -22,7 +22,7 @@ const VERSION = '0.2.0';
 const MAX_OAUTH_BODY = 64 * 1024;
 const MAX_MCP_BODY = 1024 * 1024;
 const PROTOCOLS = ['2025-11-25', '2025-06-18', '2025-03-26', '2024-11-05'];
-const INSTRUCTIONS = 'Life Is is a private home organizer. These tools read what the person allowed and, if they allowed it, add a few simple things. Nothing is ever changed or deleted.';
+const INSTRUCTIONS = 'Life Is is a private home organizer. These tools read what the person allowed and, if they allowed it, add a few simple things, change pantry amounts, and check off or remove grocery lines. Nothing else is changed or deleted.';
 const sent = (body: Body, name: string) => Object.hasOwn(body, name);
 
 /** Whether an AI app out on the internet could reach this address. Looks at the address only; never contacts anything. */
@@ -79,6 +79,8 @@ export function connectorRoutes(db: Db, tools: { clock: Clock; demo: boolean }):
         ...(sent(c.body, 'sections') ? { sections: read.texts(c.body, 'sections') } : {}),
         ...(sent(c.body, 'may_add') ? { may_add: read.yesNo(c.body, 'may_add') } : {}),
         ...(sent(c.body, 'may_change_pantry') ? { may_change_pantry: read.yesNo(c.body, 'may_change_pantry') } : {}),
+        ...(sent(c.body, 'may_tidy_groceries') ? { may_tidy_groceries: read.yesNo(c.body, 'may_tidy_groceries') } : {}),
+        ...(sent(c.body, 'may_trash_pantry') ? { may_trash_pantry: read.yesNo(c.body, 'may_trash_pantry') } : {}),
       });
       return { json: await state(c) };
     }],
@@ -111,7 +113,7 @@ export function connectorRoutes(db: Db, tools: { clock: Clock; demo: boolean }):
       checkResource(c, q.resource);
       const code = await sign.makeCode(db, c.user.id,
         { client_id: q.client_id ?? '', redirect_uri: q.redirect_uri ?? '', code_challenge: q.code_challenge ?? '', code_challenge_method: q.code_challenge_method ?? '' },
-        { name: read.maybeText(c.body, 'name'), sections: read.texts(c.body, 'sections'), may_add: read.yesNo(c.body, 'may_add', false) }, c.clock);
+        { name: read.maybeText(c.body, 'name'), sections: read.texts(c.body, 'sections'), may_add: read.yesNo(c.body, 'may_add', false), may_trash_pantry: read.yesNo(c.body, 'may_trash_pantry', true) }, c.clock);
       return { json: { redirect: redirectWith(q.redirect_uri!, { code, state: q.state }) } };
     }],
     ['POST', /^\/api\/connector\/deny$/, async (c) => {

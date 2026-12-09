@@ -151,7 +151,7 @@ export function checkChallenge(asked: { code_challenge?: string | null; code_cha
 }
 
 /** Makes the connection and its one-time code, for the person who said yes. The code is in the answer once and nowhere else. */
-export async function makeCode(db: Db, owner: number, asked: Asking, input: { name?: string | null; sections?: string[]; may_add?: boolean }, clock: Clock): Promise<string> {
+export async function makeCode(db: Db, owner: number, asked: Asking, input: { name?: string | null; sections?: string[]; may_add?: boolean; may_trash_pantry?: boolean }, clock: Clock): Promise<string> {
   const client = await checkAsking(db, asked);
   const challenge = checkChallenge(asked);
   const chosen = checkConnection(input);
@@ -166,9 +166,9 @@ export async function makeCode(db: Db, owner: number, asked: Asking, input: { na
       throw new Refusal(400, `That's ${MOST_CONNECTIONS} connections. Cut one off that you don't use first.`);
     }
     await tx.run(
-      `INSERT INTO ai_connections (owner_id, client_id, app_name, name, sections, may_add, code_hash, code_challenge, code_redirect, code_expires_at, created_at)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-      [owner, client.client_id, client.name, chosen.name, chosen.sections.join(','), chosen.may_add ? 1 : 0, hashOf(code), challenge,
+      `INSERT INTO ai_connections (owner_id, client_id, app_name, name, sections, may_add, may_trash_pantry, code_hash, code_challenge, code_redirect, code_expires_at, created_at)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+      [owner, client.client_id, client.name, chosen.name, chosen.sections.join(','), chosen.may_add ? 1 : 0, chosen.may_trash_pantry ? 1 : 0, hashOf(code), challenge,
         asked.redirect_uri, later(clock, CODE_SECONDS), stamp(clock())]);
   });
   return code;
@@ -270,8 +270,8 @@ export async function useToken(db: Db, token: string | undefined, ip: string, cl
   if (wait) throw new Refusal(429, `Too many wrong tokens. Try again in ${wait} seconds.`);
   const hash = token && ACCESS_FORMAT.test(token) ? hashOf(token) : '';
   const row = hash
-    ? await db.get<{ id: number; owner_id: number; name: string; sections: string; may_add: number; may_change_pantry: number; created_at: string; last_used_on: string | null; ended_at: string | null; access_expires_at: string | null }>(
-      'SELECT id, owner_id, name, sections, may_add, may_change_pantry, created_at, last_used_on, ended_at, access_expires_at FROM ai_connections WHERE access_hash = ?', [hash])
+    ? await db.get<{ id: number; owner_id: number; name: string; sections: string; may_add: number; may_change_pantry: number; may_tidy_groceries: number; may_trash_pantry: number; created_at: string; last_used_on: string | null; ended_at: string | null; access_expires_at: string | null }>(
+      'SELECT id, owner_id, name, sections, may_add, may_change_pantry, may_tidy_groceries, may_trash_pantry, created_at, last_used_on, ended_at, access_expires_at FROM ai_connections WHERE access_hash = ?', [hash])
     : undefined;
   if (!row) {
     // An app's first call carries no token at all (that is how it finds out where to sign in), so only a wrong one is counted.
@@ -291,5 +291,5 @@ export async function useToken(db: Db, token: string | undefined, ip: string, cl
   times.push(now);
   recent.set(row.id, times);
   if (row.last_used_on !== day) await db.run('UPDATE ai_connections SET last_used_on = ? WHERE id = ?', [day, row.id]);
-  return { id: row.id, owner: row.owner_id, name: row.name, sections: sectionsOf(row.sections), may_add: row.may_add === 1, may_change_pantry: row.may_change_pantry === 1 };
+  return { id: row.id, owner: row.owner_id, name: row.name, sections: sectionsOf(row.sections), may_add: row.may_add === 1, may_change_pantry: row.may_change_pantry === 1, may_tidy_groceries: row.may_tidy_groceries === 1, may_trash_pantry: row.may_trash_pantry === 1 };
 }

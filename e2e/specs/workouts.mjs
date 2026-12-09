@@ -31,7 +31,7 @@ await page.getByRole('button', { name: 'Sign in' }).click(); await wait(1500);
 
 // ---------- making a workout ----------
 await page.goto(base + '/routines'); await wait(1200);
-await page.getByRole('button', { name: '+ New workout' }).click(); await wait(600);
+await openMore(); await page.getByRole('button', { name: '+ New workout' }).click(); await wait(600);
 say('a new workout says its steps can have numbers, and that only you can see it', (await dialog.innerText()).includes('Steps can have numbers') && (await dialog.innerText()).includes('Only visible to you.'));
 say('it starts as Mine', (await dialog.getByLabel('Whose is it').inputValue()) === 'me');
 await dialog.getByLabel('Name of the routine').fill('Leg day');
@@ -121,3 +121,9 @@ await dialog.getByRole('button', { name: 'Close' }).click(); await wait(300);
 say('nothing was asked of another address' + (outside.size ? ` (${[...outside]})` : ''), outside.size === 0);
 say('no failed requests or errors' + (bad.length ? `: ${bad.join('; ')}` : ''), bad.length === 0);
 await browser.close();
+
+/** Now-and-then tools sit behind More: open it (once) before using one. */
+async function openMore(p = page) {
+  const more = p.getByRole('button', { name: 'More', exact: true });
+  if ((await more.count()) && (await more.first().getAttribute('aria-expanded')) === 'false') { await more.first().click(); await p.waitForTimeout(250); }
+}

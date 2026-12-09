@@ -3,14 +3,20 @@ import axios from 'axios';
 import Icon from '../components/Icon';
 import ScanToPantry from '../components/ScanToPantry';
 import UseItUp from '../components/UseItUp';
+import { LeftoversSection } from '../components/Leftovers';
 import Art from '../components/Art';
 import { useSignInKind } from '../components/signInKind';
 import PlacePicker from '../components/PlacePicker';
 import { FoodDatalist, useFoodSuggestions } from '../components/FoodSuggestions';
 import Modal, { Field, inputClass, buttonClass, quietButtonClass, cardClass, errorMessage, HowThisWorks } from '../components/ui';
 
-const BLANK = { name: '', quantity: '', unit: '', place_id: '', expires_on: '', low_at: '' };
+const BLANK = { name: '', quantity: '', unit: '', place_id: '', expires_on: '', low_at: '', frozen_on: '' };
+const dayWords = (day) => new Date(`${day}T00:00:00`).toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
 const NO_SPOT = 'No spot yet';
+const toDay = (d) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+const inDays = (n) => { const d = new Date(); d.setDate(d.getDate() + n); return toDay(d); };
+const lastPart = (path) => (path ? path.split(' › ').pop() : 'No spot yet');
+const dateChip = (left) => (left < 0 ? 'past its date' : left === 0 ? 'today' : left === 1 ? '1 day' : `${left} days`);
 const SHOW = 5;
 const chip = (on) => `min-h-[44px] shrink-0 whitespace-nowrap rounded-full px-4 text-sm ${on ? 'bg-life-700 text-white dark:bg-life-500' : 'bg-life-50 text-life-800 dark:bg-life-700 dark:text-life-50'}`;
 
@@ -18,6 +24,7 @@ const chip = (on) => `min-h-[44px] shrink-0 whitespace-nowrap rounded-full px-4 
 export default function Pantry() {
   const [data, setData] = useState(null);
   const [editing, setEditing] = useState(null);
+  const [viewing, setViewing] = useState(null);   // the id of the food whose batches are open
   const [q, setQ] = useState('');
   const [scanning, setScanning] = useState(false);
   const [room, setRoom] = useState(null);         // a room chip, or null for all
@@ -31,9 +38,9 @@ export default function Pantry() {
   if (data === false) return <p className="text-sm text-gray-600 dark:text-life-200">Your pantry couldn't be loaded. Try again in a moment.</p>;
   if (!data) return null;
   const word = q.trim().toLowerCase();
-  const found = data.items.filter((p) => !word || p.name.toLowerCase().includes(word) || (p.place || '').toLowerCase().includes(word));
+  const found = data.items.filter((p) => !word || p.name.toLowerCase().includes(word) || (p.place || '').toLowerCase().includes(word) || p.batches.some((b) => (b.place || '').toLowerCase().includes(word)));
   const edit = (p) => setEditing({ ...BLANK, ...p, quantity: p.quantity ?? '', unit: p.unit || '', place_id: p.place_id ?? '',
-    expires_on: p.expires_on || '', low_at: p.low_at ?? '' });
+    expires_on: p.expires_on || '', low_at: p.low_at ?? '', frozen_on: p.frozen_on || '' });
   // Rooms are the first word of a path. Room chips only help once there are two or more.
   const roomOf = (p) => (p.place ? p.place.split(' › ')[0] : null);
   const rooms = [...new Set(found.map(roomOf).filter(Boolean))].sort((x, y) => x.toLowerCase().localeCompare(y.toLowerCase()));
@@ -57,6 +64,7 @@ export default function Pantry() {
           {data.expiring.length > 0 && <>Check the dates: {data.expiring.join(', ')}.</>}
         </p>
       )}
+      <LeftoversSection adult={adult} onChanged={load} />
       <UseItUp key={data.items.map((p) => `${p.id}${p.expires_on}`).join()} />
       {data.items.length === 0 ? (
         <div className={`${cardClass} space-y-2 text-sm text-gray-600 dark:text-life-100`}>
@@ -104,11 +112,14 @@ export default function Pantry() {
                     <ul>
                       {list.map((p) => (
                         <li key={p.id}>
-                          <button type="button" onClick={() => edit(p)} className="flex min-h-[44px] w-full items-center gap-2 py-2 pl-6 text-left">
+                          <button type="button" onClick={() => setViewing(p.id)} className="flex min-h-[44px] w-full flex-wrap items-center gap-x-2 py-2 pl-6 text-left">
                             <span className="flex-1 text-sm text-gray-800 dark:text-life-50">{p.name}</span>
                             {p.low && <span className="rounded bg-honey-100 px-1.5 text-[11px] text-honey-700">low</span>}
-                            {p.days_left != null && p.days_left <= 3 && <span className="rounded bg-red-100 px-1.5 text-[11px] text-red-700">{p.days_left < 0 ? 'past its date' : p.days_left === 0 ? 'today' : `${p.days_left} days`}</span>}
+                            {p.days_left != null && p.days_left <= 3 && <span className="rounded bg-red-100 px-1.5 text-[11px] text-red-700">{dateChip(p.days_left)}</span>}
                             <span className="text-sm text-gray-500 dark:text-life-300">{p.amount}</span>
+                            {p.split && <span data-batches className="basis-full text-xs text-gray-600 dark:text-life-200">{spotsWords(p)}</span>}
+                            {p.expires_on && p.days_left > 3 && <span data-use-by className="basis-full text-xs text-gray-500 dark:text-life-300">Use by {dayWords(p.expires_on)}</span>}
+                            {p.in_freezer && p.frozen_on && !p.split && <span className="basis-full text-xs text-gray-500 dark:text-life-300">Frozen {dayWords(p.frozen_on)}</span>}
                           </button>
                         </li>
                       ))}
@@ -128,6 +139,12 @@ export default function Pantry() {
           <ScanToPantry onChanged={load} closeAsks={closeAsks} onClose={() => { setScanning(false); setCloseAsks(0); load(); }} />
         </Modal>
       )}
+      {viewing !== null && data.items.find((p) => p.id === viewing) && (
+        <Modal title={data.items.find((p) => p.id === viewing).name} onClose={() => setViewing(null)}>
+          <FoodView item={data.items.find((p) => p.id === viewing)} fridges={data.fridges || []} adult={adult} onChanged={load}
+            onEdit={() => { const p = data.items.find((x) => x.id === viewing); setViewing(null); edit(p); }} />
+        </Modal>
+      )}
       {editing && (
         <Modal title={editing.id ? editing.name : 'Add to the pantry'} onClose={() => setEditing(null)}>
           <PantryForm item={editing} onDone={() => { setEditing(null); load(); }} />
@@ -135,6 +152,12 @@ export default function Pantry() {
       )}
     </div>
   );
+}
+
+/** "In 2 places", or "2 batches" when they are all in one place. */
+function spotsWords(p) {
+  const spots = new Set(p.batches.map((b) => b.place || ''));
+  return spots.size > 1 ? `In ${spots.size} places` : `${p.batches.length} batches`;
 }
 
 function PantryForm({ item, onDone }) {
@@ -148,7 +171,8 @@ function PantryForm({ item, onDone }) {
     e.preventDefault();
     try {
       await axios.put('/api/kitchen/pantry', { name: form.name, quantity: form.quantity === '' ? null : Number(form.quantity), unit: form.unit || null,
-        place_id: form.place_id === '' ? null : form.place_id, expires_on: form.expires_on || null, low_at: form.low_at === '' ? null : Number(form.low_at) });
+        ...(form.split ? {} : { place_id: form.place_id === '' ? null : form.place_id, expires_on: form.expires_on || null, frozen_on: form.frozen_on || null }),
+        low_at: form.low_at === '' ? null : Number(form.low_at) });
       onDone();
     } catch (err) {
       setError(errorMessage(err, "Couldn't save. Try again."));
@@ -167,18 +191,172 @@ function PantryForm({ item, onDone }) {
         <Field label="Unit"><input list="pantry-units" value={form.unit} onChange={set('unit')} placeholder="g, lb, cup, can…" className={inputClass} /></Field>
       </div>
       <datalist id="pantry-units">{['g', 'kg', 'oz', 'lb', 'ml', 'l', 'cup', 'tbsp', 'tsp', 'can', 'jar', 'bag', 'box', 'package'].map((u) => <option key={u} value={u} />)}</datalist>
-      <Field label="Where">
-        <PlacePicker value={form.place_id} places={places} onPlaces={setPlaces} onChange={(id) => setForm((f) => ({ ...f, place_id: id }))} />
-      </Field>
-      <div className="grid grid-cols-2 gap-3">
-        <Field label="Use by"><input type="date" value={form.expires_on} onChange={set('expires_on')} className={inputClass} /></Field>
-        <Field label="Low at"><input type="number" min="0" step="any" value={form.low_at} onChange={set('low_at')} className={inputClass} /></Field>
-      </div>
+      {form.split ? (
+        <p className="rounded-lg bg-life-50 p-3 text-sm text-gray-800 dark:bg-life-700 dark:text-life-50">This food is in {form.batches.length} batches. Place and dates are set on each batch.</p>
+      ) : (
+        <>
+          <Field label="Where">
+            <PlacePicker value={form.place_id} places={places} onPlaces={setPlaces} onChange={(id) => setForm((f) => ({ ...f, place_id: id }))} />
+          </Field>
+          <div className="grid grid-cols-2 gap-3">
+            <Field label="Use by"><input type="date" value={form.expires_on} onChange={set('expires_on')} className={inputClass} /></Field>
+            <Field label="Low at"><input type="number" min="0" step="any" value={form.low_at} onChange={set('low_at')} className={inputClass} /></Field>
+          </div>
+          <Field label="Frozen on"><input type="date" value={form.frozen_on} onChange={set('frozen_on')} className={inputClass} /></Field>
+        </>
+      )}
+      {form.split && <Field label="Low at"><input type="number" min="0" step="any" value={form.low_at} onChange={set('low_at')} className={inputClass} /></Field>}
       {error && <p className="text-sm text-red-600" role="alert">{error}</p>}
       <div className="flex items-center justify-between">
         {form.id ? <button type="button" onClick={remove} className="min-h-[44px] px-2 text-sm text-red-700 hover:underline dark:text-red-300">Delete</button> : <span />}
         <button type="submit" className={buttonClass}>Save</button>
       </div>
     </form>
+  );
+}
+
+const smallButton = `${quietButtonClass} min-h-[44px]`;
+
+/** One food, each batch of it and where it is, with Split, Move, Opened and Change for each. */
+function FoodView({ item, fridges, adult, onChanged, onEdit }) {
+  const [act, setAct] = useState(null);   // { kind: 'split' | 'move' | 'opened' | 'change', batch }
+  const [error, setError] = useState('');
+  const send = async (path, body) => {
+    setError('');
+    try { await axios.post(`/api/kitchen/pantry/${item.id}/${path}`, body); setAct(null); onChanged(); } catch (err) { setError(errorMessage(err, "Couldn't save. Try again.")); }
+  };
+  if (act) {
+    const props = { item, batch: act.batch, fridges, send, error, back: () => { setAct(null); setError(''); } };
+    return act.kind === 'split' ? <SplitForm {...props} /> : act.kind === 'move' ? <MoveForm {...props} /> : act.kind === 'opened' ? <OpenedForm {...props} /> : <ChangeForm {...props} />;
+  }
+  return (
+    <div className="space-y-3">
+      <p className="text-sm text-gray-600 dark:text-life-200">{item.split ? `${item.amount} in ${item.batches.length} batches.` : item.amount === 'some' ? 'You have some.' : `${item.amount}.`}</p>
+      <ul className="space-y-2">
+        {item.batches.map((b) => (
+          <li key={b.id} data-batch className="space-y-1 rounded-lg bg-life-50 p-3 dark:bg-life-700">
+            <p className="flex flex-wrap items-baseline gap-x-2">
+              <span className="font-semibold text-life-800 dark:text-life-50">{b.amount}</span>
+              <span className="text-sm text-gray-700 dark:text-life-100">{b.place ? `in ${b.place}` : 'No spot yet'}</span>
+            </p>
+            <p className="text-xs text-gray-600 dark:text-life-200">
+              {b.thawed_on ? `Thawing since ${dayWords(b.thawed_on)}. ` : b.in_freezer && b.frozen_on ? `Frozen ${dayWords(b.frozen_on)}. ` : ''}
+              {b.opened_on ? `Opened ${dayWords(b.opened_on)}. ` : ''}
+              {b.expires_on ? `Use by ${dayWords(b.expires_on)}${b.days_left != null && b.days_left <= 3 ? ` (${dateChip(b.days_left)})` : ''}.` : ''}
+            </p>
+            {adult && (
+              <div className="flex flex-wrap gap-2 pt-1">
+                {b.quantity !== null && b.quantity > 1 && <button type="button" onClick={() => setAct({ kind: 'split', batch: b })} className={smallButton}>Split</button>}
+                <button type="button" onClick={() => setAct({ kind: 'move', batch: b })} className={smallButton}>Move</button>
+                {!b.opened_on && <button type="button" onClick={() => setAct({ kind: 'opened', batch: b })} className={smallButton}>Opened</button>}
+                <button type="button" onClick={() => setAct({ kind: 'change', batch: b })} className={smallButton}>Change</button>
+              </div>
+            )}
+          </li>
+        ))}
+      </ul>
+      {error && <p className="text-sm text-red-600" role="alert">{error}</p>}
+      {adult && <div className="flex justify-end"><button type="button" onClick={onEdit} className={smallButton}>Edit food</button></div>}
+    </div>
+  );
+}
+
+const batchName = (item, batch) => `${batch.amount}${batch.place ? ` in ${lastPart(batch.place)}` : ''}`;
+
+function Sheet({ title, sub, back, error, children }) {
+  return (
+    <div className="space-y-3">
+      <button type="button" onClick={back} className="min-h-[44px] text-sm font-semibold text-life-700 dark:text-life-100">‹ Back</button>
+      <div>
+        <h3 className="font-semibold text-life-800 dark:text-life-50">{title}</h3>
+        {sub && <p className="text-sm text-gray-600 dark:text-life-200">{sub}</p>}
+      </div>
+      {children}
+      {error && <p className="text-sm text-red-600" role="alert">{error}</p>}
+    </div>
+  );
+}
+
+function HowMany({ batch, value, onChange, label }) {
+  if (batch.quantity === null) return null;
+  return (
+    <Field label={label}>
+      <input type="number" inputMode="decimal" min="0" step="any" max={batch.quantity} value={value} onChange={(e) => onChange(e.target.value)} className={`${inputClass} min-h-[44px]`} />
+    </Field>
+  );
+}
+
+function SplitForm({ item, batch, send, error, back }) {
+  const [many, setMany] = useState('1');
+  return (
+    <Sheet title="Split" sub={`Make a new batch from ${batchName(item, batch)}. It starts with the same place and dates.`} back={back} error={error}>
+      <HowMany batch={batch} value={many} onChange={setMany} label="How many in the new batch" />
+      <button type="button" disabled={!(Number(many) > 0 && Number(many) < batch.quantity)} onClick={() => send('split', { batch_id: batch.id, quantity: Number(many) })} className={`${buttonClass} min-h-[44px] disabled:opacity-50`}>Split</button>
+    </Sheet>
+  );
+}
+
+function MoveForm({ item, batch, fridges, send, error, back }) {
+  const [many, setMany] = useState(batch.quantity !== null ? String(batch.quantity) : '');
+  const [place, setPlace] = useState('');
+  const [places, setPlaces] = useState([]);
+  useEffect(() => { axios.get('/api/things/places').then(({ data }) => setPlaces(data)).catch(() => {}); }, []);
+  const target = places.find((p) => p.id === place);
+  const toFridge = batch.in_freezer && target && /fridge|refrigerator/i.test(target.path || target.name);
+  const useBy = toFridge && item.thaw_days ? dayWords(inDays(item.thaw_days)) : '';
+  return (
+    <Sheet title="Move" sub={`From ${batchName(item, batch)}. The part you move becomes its own batch.`} back={back} error={error}>
+      <HowMany batch={batch} value={many} onChange={setMany} label="How many to move" />
+      <Field label="To">
+        <PlacePicker value={place} places={places} onPlaces={setPlaces} onChange={(id) => setPlace(id)} />
+      </Field>
+      {batch.in_freezer && fridges.length > 0 && (
+        <div className="flex flex-wrap gap-2">
+          {fridges.map((f) => <button key={f.id} type="button" onClick={() => setPlace(f.id)} aria-pressed={place === f.id} className={chip(place === f.id)}>{f.path.split(' › ').pop()}</button>)}
+        </div>
+      )}
+      {toFridge && <p data-thaw-says className="text-sm text-gray-800 dark:text-life-50">It starts to thaw. {useBy ? `Use by ${useBy}.` : 'No use-by is set. You can type one after.'}</p>}
+      <button type="button" disabled={typeof place !== 'number' || (batch.quantity !== null && !(Number(many) > 0))}
+        onClick={() => send('move', { batch_id: batch.id, place_id: place, ...(batch.quantity !== null && Number(many) < batch.quantity ? { quantity: Number(many) } : {}) })}
+        className={`${buttonClass} min-h-[44px] disabled:opacity-50`}>Move</button>
+    </Sheet>
+  );
+}
+
+function OpenedForm({ item, batch, send, error, back }) {
+  // The suggestion: the listed days from today, or the printed day when that comes first.
+  const days = item.open_days;
+  const printed = batch.expires_on;
+  const suggestion = days ? [inDays(days), printed].filter(Boolean).sort()[0] : '';
+  const [many, setMany] = useState(batch.quantity !== null && batch.quantity > 1 ? '1' : batch.quantity !== null ? String(batch.quantity) : '');
+  const [day, setDay] = useState(suggestion || printed || '');
+  return (
+    <Sheet title="Opened" sub={`${batchName(item, batch)}.`} back={back} error={error}>
+      {batch.quantity !== null && batch.quantity > 1 && <HowMany batch={batch} value={many} onChange={setMany} label="How many you opened" />}
+      <Field label="Use by"><input type="date" value={day} onChange={(e) => setDay(e.target.value)} className={`${inputClass} min-h-[44px]`} /></Field>
+      <p data-suggestion className="text-sm text-gray-600 dark:text-life-200">
+        {days ? `Suggested: ${days} days after opening. You can change it.` : 'No suggestion for this food. Type a date if you want one.'}
+      </p>
+      <button type="button" disabled={batch.quantity !== null && batch.quantity > 1 && !(Number(many) > 0 && Number(many) <= batch.quantity)}
+        onClick={() => send('opened', { batch_id: batch.id, expires_on: day || null, ...(batch.quantity !== null && Number(many) < batch.quantity ? { quantity: Number(many) } : {}) })}
+        className={`${buttonClass} min-h-[44px] disabled:opacity-50`}>Mark opened</button>
+    </Sheet>
+  );
+}
+
+function ChangeForm({ item, batch, send, error, back }) {
+  const [many, setMany] = useState(batch.quantity !== null ? String(batch.quantity) : '');
+  const [day, setDay] = useState(batch.expires_on || '');
+  return (
+    <Sheet title="Change" sub={`This batch only: ${batchName(item, batch)}.`} back={back} error={error}>
+      {batch.quantity !== null && (
+        <Field label="How much">
+          <input type="number" inputMode="decimal" min="0" step="any" value={many} onChange={(e) => setMany(e.target.value)} className={`${inputClass} min-h-[44px]`} />
+        </Field>
+      )}
+      <Field label="Use by"><input type="date" value={day} onChange={(e) => setDay(e.target.value)} className={`${inputClass} min-h-[44px]`} /></Field>
+      {batch.quantity !== null && <p className="text-sm text-gray-600 dark:text-life-200">Set the amount to 0 to take this batch off.</p>}
+      <button type="button" onClick={() => send('batch', { batch_id: batch.id, ...(batch.quantity !== null && many !== '' ? { quantity: Number(many) } : {}), expires_on: day || null })} className={`${buttonClass} min-h-[44px]`}>Save</button>
+    </Sheet>
   );
 }
