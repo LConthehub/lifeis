@@ -1,6 +1,6 @@
 /** The assistant: a model you choose, given only the parts of Life Is you tick, and never another person's. */
 import { beforeEach, expect, it } from 'vitest';
-import { assistant, isLocal, tidyHistory, FACTS_LIMIT, HISTORY_LIMIT, TOOL_ROUNDS } from '../src/assistant.ts';
+import { assistant, isLocal, signReading, tidyHistory, FACTS_LIMIT, HISTORY_LIMIT, TOOL_ROUNDS } from '../src/assistant.ts';
 import type { Fetcher, Sealer } from '../src/connections.ts';
 import type { Db } from '../src/db.ts';
 import { inventory } from '../src/inventory.ts';
@@ -206,6 +206,40 @@ it('copies a handwritten recipe out of a photo: the photo alone goes to the mode
   await expect(me.readRecipePhoto(photo)).rejects.toThrow("a cloud AI hasn't been allowed");
 });
 
+it('reads a store photo for Wanted: the photo alone goes, and it comes back as a suggestion only', async () => {
+  const me = helper(ana);
+  const photo = { type: 'image/jpeg', base64: '/9j/4AAQSkZJRg==' };
+  await expect(me.readSign(photo)).rejects.toThrow('Turn the assistant on');
+  await me.save({ enabled: true, url: 'http://host.docker.internal:1234/v1', model: 'a-model-that-sees', photo_model: 'sharp-eyes' });
+  await kitchen(db, ana).createRecipe({ title: 'Secret family stew', ingredients_text: '1 secret' });
+  reply = { choices: [{ message: { content: '<think>a sign</think>```json\n{"name": "Paper towels, 12 rolls", "price": "$21.99", "store": "Costco", "item_number": 1234567}\n```' } }] };
+  const got = await me.readSign(photo);
+  expect(got.answer).toBe('The photo shows **Paper towels, 12 rolls**, $21.99, at Costco, item 1234567.');
+  expect(got.suggestions).toEqual([{ kind: 'wanted', title: 'Paper towels, 12 rolls', note: '$21.99, at Costco, item 1234567', text: 'Put "Paper towels, 12 rolls" ($21.99, at Costco, item 1234567) on your Wanted list' }]);
+  const sent = asked.at(-1)!;
+  expect(sent.url).toBe('http://host.docker.internal:1234/v1/chat/completions');
+  // The photo model reads it, and nothing of the household goes with the photo.
+  expect(sent.body!.model).toBe('sharp-eyes');
+  const content = (sent.body!.messages as { content: { type: string; text?: string; image_url?: { url: string } }[] }[])[0]!.content;
+  expect(content[1]).toEqual({ type: 'image_url', image_url: { url: 'data:image/jpeg;base64,/9j/4AAQSkZJRg==' } });
+  expect(JSON.stringify(sent.body)).not.toContain('Secret family stew');
+  // Nothing was put on Wanted.
+  expect(await db.all("SELECT id FROM media WHERE owner_id = ?", [ana])).toEqual([]);
+
+  reply = { choices: [{ message: { content: 'NOTHING' } }] };
+  await expect(me.readSign(photo)).rejects.toThrow("couldn't tell what that is");
+  await expect(me.readSign({ type: 'application/pdf', base64: 'AAAA' })).rejects.toThrow('Choose a photo');
+  await db.run("UPDATE user_settings SET value = json_set(value, '$.url', 'https://api.example.com/v1') WHERE user_id = ? AND key = 'assistant'", [ana]);
+  await expect(me.readSign(photo)).rejects.toThrow("a cloud AI hasn't been allowed");
+});
+
+it("keeps only short plain words from a store photo's reading, and nothing it can't use", () => {
+  expect(signReading('{"name": "Milk", "price": "$3.49"}')).toEqual({ name: 'Milk', price: '$3.49', store: null, item_number: null, until: null });
+  expect(signReading('Here you go: {"name": "Rice", "until": "Dec 24", "extra": "ignored"} Hope that helps')).toMatchObject({ name: 'Rice', until: 'Dec 24' });
+  for (const nothing of ['NOTHING', 'nothing.', 'no json here', '{"price": "$2"}', '{"name": ""}', '[1, 2]', '{not json}', '']) expect([nothing, signReading(nothing)]).toEqual([nothing, null]);
+  expect(signReading(`{"name": "${'x'.repeat(500)}"}`)!.name.length).toBeLessThanOrEqual(200);
+});
+
 it("sends a Claude model a length and no temperature, which Claude's address turns away", async () => {
   const me = helper(ana);
   await me.save({ enabled: true, url: 'https://api.anthropic.com/v1', cloud_ok: true, key: 'sk-ant-test', model: 'claude-sonnet-5-5', areas: ['kitchen'] });
@@ -287,7 +321,8 @@ it("chats with Claude: it looks up only what it needs, in the checked parts, and
   expect(first).toMatchObject({ model: 'claude-haiku-5-5', max_tokens: 8000, output_config: { effort: 'low' } });
   expect(first.messages).toEqual([{ role: 'user', content: 'Do I have eggs?' }]);
   // Only the kitchen is checked: only kitchen tools are offered, and no facts go up front.
-  expect(first.tools.map((t) => t.name)).toEqual(['get_recipes', 'get_pantry', 'get_grocery_list', 'get_meal_plan', 'suggest_grocery_item', 'suggest_meal']);
+  // Wanted is offered whatever is checked: it reads nothing of their records.
+  expect(first.tools.map((t) => t.name)).toEqual(['get_recipes', 'get_pantry', 'get_grocery_list', 'get_meal_plan', 'suggest_grocery_item', 'suggest_meal', 'suggest_wanted']);
   expect(JSON.stringify(first)).not.toContain('eggs"');
   // Claude's turn goes back as it came (its thinking too), and the look-up's result follows.
   const second = asked[1]!.body as unknown as Sent;
@@ -351,6 +386,22 @@ it('a suggested change changes nothing: the grocery item and the meal come back 
   expect(await cook.listPlan('2046-03-01', 14)).toEqual([]);
 });
 
+it('suggests a thing for Wanted while shopping, with its price, and adds nothing', async () => {
+  const me = await toClaude(['calendar']);
+  replies = [
+    { stop_reason: 'tool_use', content: [
+      { type: 'tool_use', id: 'a', name: 'suggest_wanted', input: { item: 'Stand mixer', note: '$299.99 at Costco' } },
+      { type: 'tool_use', id: 'b', name: 'suggest_wanted', input: { item: '  ' } },
+    ] },
+    says('Tap Yes to put it on Wanted.'),
+  ];
+  const got = await me.ask('I want that stand mixer, $299.99 at Costco');
+  expect(got.suggestions).toEqual([{ kind: 'wanted', title: 'Stand mixer', note: '$299.99 at Costco', text: 'Put "Stand mixer" ($299.99 at Costco) on your Wanted list' }]);
+  const results = (asked.at(-1)!.body as unknown as Sent).messages.at(-1)!.content as { tool_use_id: string; is_error?: boolean }[];
+  expect(results.map((r) => [r.tool_use_id, r.is_error ?? false])).toEqual([['a', false], ['b', true]]);
+  expect(await db.all("SELECT id FROM media WHERE owner_id = ?", [ana])).toEqual([]);
+});
+
 it("never shows Claude another person's things, films or private spending", async () => {
   const theirs = inventory(db, ben, clock);
   const kinds = await ready(theirs, ...SETS.cookware);
@@ -376,7 +427,7 @@ it("never shows Claude another person's things, films or private spending", asyn
   expect(all).toContain('Garden Hour');
   expect(all).not.toMatch(/Hidden skillet|Secret Film|Present for Ana|Necklace/);
   // No write tools without the kitchen, and the calendar is held to 60 days.
-  expect((asked[0]!.body as unknown as Sent).tools.map((t) => t.name)).toEqual(['get_things', 'get_spending', 'get_calendar', 'get_media']);
+  expect((asked[0]!.body as unknown as Sent).tools.map((t) => t.name)).toEqual(['get_things', 'get_spending', 'get_calendar', 'get_media', 'suggest_wanted']);
   expect((got.given.looked_up as { returned: { until?: string } }[])[3]!.returned.until).toBe('2046-05-03');
 });
 

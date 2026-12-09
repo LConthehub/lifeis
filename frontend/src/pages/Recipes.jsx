@@ -14,6 +14,7 @@ import { PrintMenu, printSoon } from '../print/PrintFrame';
 import RecipeSheets from '../print/RecipeSheets';
 import Modal, { Field, inputClass, buttonClass, quietButtonClass, cardClass, errorMessage, minutesText, toDateInput, MoreTools } from '../components/ui';
 import { searchNow } from '../browserDemo.js';
+import AiBadge from '../components/AiBadge';
 
 /** Where a recipe's picture is asked for; the version makes a changed picture show at once instead of the one remembered. */
 const photoAddress = (r) => `/api/kitchen/recipes/${r.id}/photo?v=${encodeURIComponent(r.photo_added_at || '')}`;
@@ -209,7 +210,7 @@ function FromPhoto({ onDraft }) {
       {canWrite ? (
         <div className="space-y-1 rounded-lg bg-life-50 p-3 dark:bg-life-700">
           <label className={`${quietButtonClass} inline-block cursor-pointer`}>
-            <Icon of="handwritten" /> It's handwritten
+            <Icon of="handwritten" /> It's handwritten <AiBadge className="ml-1" />
             <input type="file" accept="image/*" multiple onChange={handwritten} disabled={progress !== null} className="sr-only" aria-label="Choose or take a photo of a handwritten recipe" />
           </label>
           <p className="text-xs text-gray-600 dark:text-life-200">

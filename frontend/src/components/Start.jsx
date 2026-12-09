@@ -6,6 +6,7 @@ import { actionClass, cardClass, errorMessage, useDialogFocus } from './ui';
 import { LifeAreasPicker } from './LifeAreas';
 import HobbyLines from './HobbyLines';
 import { onDevice } from '../where';
+import AiBadge from './AiBadge';
 
 // The two-minute start: a few short questions for a household that is just beginning. Every step is saved when
 // Next is pressed (server/src/startRoutes.ts), so closing part way keeps what was done and the front page offers
@@ -67,6 +68,8 @@ export function StartDialog({ onDone, onClose, fresh = false }) {
   const [error, setError] = useState(null);
   const [finished, setFinished] = useState(null);
   const [everything, setEverything] = useState(false);
+  // The AI question at the end: asked only when this Life Is can use an AI and it isn't on yet. 'no' once declined.
+  const [ai, setAi] = useState(null);
   const touched = useRef(false);
   const heading = useRef(null);
 
@@ -86,6 +89,11 @@ export function StartDialog({ onDone, onClose, fresh = false }) {
     }).catch(() => setError("Couldn't start. Try again in a moment."));
   }, []);
   useEffect(() => { heading.current?.focus(); }, [step, finished, everything, asking, s === null]);
+  // Once finished, ask about AI only when this Life Is can use one and it isn't on yet. Above the early return, as hooks must be.
+  useEffect(() => {
+    if (!finished) return;
+    axios.get('/api/assistant').then(({ data }) => setAi(data?.available && !data.enabled ? 'ask' : null)).catch(() => setAi(null));
+  }, [finished]);
 
   if (!s) return <Shell title="A two-minute start" onClose={onClose}>{error ? <p role="alert" className="text-sm text-red-700">{error}</p> : <p className="text-sm text-gray-500">One moment…</p>}</Shell>;
 
@@ -216,6 +224,17 @@ export function StartDialog({ onDone, onClose, fresh = false }) {
         {head('You’re all set')}
         <p className="mt-2 text-sm text-gray-700 dark:text-life-100">{finished.summary}</p>
         <p className="mt-2 text-xs text-gray-500 dark:text-life-300">{onDevice() ? 'Outside services' : 'Weather and other outside services'} can be turned on in Settings. Nothing reaches outside Life Is until you do.</p>
+        {ai === 'ask' && (
+          <div className="mt-3 rounded-lg border border-life-200 p-3 dark:border-life-700" data-start-ai>
+            <p className="text-sm font-medium text-gray-800 dark:text-life-50">Use AI features? <AiBadge className="ml-1" /></p>
+            <p className="mt-1 text-sm text-gray-600 dark:text-life-100">An AI you pick answers questions about your home and reads store photos into Wanted. They are off until you set them up.</p>
+            <div className="mt-2 flex flex-wrap gap-2">
+              <button type="button" onClick={() => leave('/settings/connections#assistant')} className={quiet} data-start-ai-yes>Set up AI</button>
+              <button type="button" onClick={() => setAi('no')} className={quiet} data-start-ai-no>Leave them off</button>
+            </div>
+          </div>
+        )}
+        {ai === 'no' && <p className="mt-3 text-sm text-gray-600 dark:text-life-100" role="status">AI features stay off. You can turn them on in Settings any time.</p>}
         <div className="mt-4 flex flex-wrap justify-end gap-2">
           <button type="button" onClick={() => leave(null)} className={quiet}>Stay on the front page</button>
           <button type="button" onClick={() => leave(where.to)} className={primary}>{where.label}</button>

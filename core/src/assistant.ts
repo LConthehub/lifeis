@@ -16,8 +16,13 @@
  *
  * The assistant answers; it never changes anything in Life Is by itself. With a Claude model at Claude's own address,
  * it can hold a short chat: it looks up what it needs in the checked parts, one tool for each, and it may suggest
- * two small changes (a grocery item, a planned meal). A suggestion changes nothing: the page shows it with Yes and
- * No, and only Yes makes the change, through Life Is's usual pages. Nothing of the chat is kept on the server.
+ * three small changes (a grocery item, a planned meal, a thing on Wanted). A suggestion changes nothing: the page
+ * shows it with Yes and No, and only Yes makes the change, through Life Is's usual pages. Nothing of the chat is
+ * kept on the server.
+ *
+ * In the chat you can also choose a photo of a price sign or a thing in a store. The photo alone goes to the model,
+ * which reads what it is and its price, and the page offers to put it on your Wanted list. None of your records go
+ * with the photo.
  */
 import type { Db } from './db.ts';
 import type { Fetcher, Sealer } from './connections.ts';
@@ -35,7 +40,8 @@ export const ASSISTANT_SERVICE = {
   name: 'An AI assistant',
   sends: 'Only when you ask a question: your question, and what Life Is holds in the parts you check below, go to the model at the address you give. ' +
     'With a Claude model at Claude\'s own address, the last few questions and answers of this visit go too, and Claude is sent only what it looks up in those parts. ' +
-    'Nothing is sent at any other time. The assistant changes nothing by itself: it can suggest a grocery item or a meal, and only your Yes adds it. ' +
+    'When you choose a photo in the chat, such as a price sign, the photo alone goes to that model, and none of your records go with it. ' +
+    'Nothing is sent at any other time. The assistant changes nothing by itself: it can suggest a grocery item, a meal or a thing for your Wanted list, and only your Yes adds it. ' +
     'With a model on your own computer or network, nothing leaves home.',
 };
 /** LM Studio on the computer running Docker. Ollama is the same address with port 11434. */
@@ -111,7 +117,8 @@ export type ChatTurn = { role: 'user' | 'assistant'; text: string };
 /** A change Claude suggests. It is only shown; the page makes it when the person taps Yes. */
 export type Suggestion =
   | { kind: 'grocery'; label: string; text: string }
-  | { kind: 'meal'; day: string; meal: string; recipe_id: number | null; title: string; text: string };
+  | { kind: 'meal'; day: string; meal: string; recipe_id: number | null; title: string; text: string }
+  | { kind: 'wanted'; title: string; note: string | null; text: string };
 /** One look-up Claude made, and exactly what it was handed back. */
 export type LookedUp = { tool: string; asked: Record<string, unknown>; returned: unknown };
 export type Answer = { answer: string; given: Record<string, unknown>; suggestions?: Suggestion[] };
@@ -144,6 +151,18 @@ const COPY_OUT = 'You are shown a photo of a recipe, handwritten or printed. Cop
   'the same amounts and the same order. Do not correct, reword, translate, shorten or add anything, and do not comment. ' +
   'Put the title on the first line. Then the ingredients, one to a line. Then the steps, one to a line. ' +
   'Where a word cannot be read, write [?] in its place. If the photo is not a recipe, or nothing can be read, answer with exactly: NOTHING';
+/**
+ * What a model is told when it is handed a photo from a store: a price sign, a shelf tag, or the thing itself. It
+ * reads; it doesn't guess a price that isn't shown. The answer is a small piece of JSON Life Is checks.
+ */
+const READ_SIGN = 'You are shown a photo taken in a store: a price sign, a shelf tag, a box, or the thing itself. ' +
+  'Say what the thing is and what the photo shows about it. Answer with only one JSON object and nothing else, like ' +
+  '{"name": "Paper towels, 12 rolls", "price": "$21.99", "store": "Costco", "item_number": "1234567", "until": "Dec 24"}. ' +
+  'name: what it is, short, as a shopper would write it, with its size or count if shown. ' +
+  'price: the price as shown, with its sign; if a sale price and a regular price are both shown, give the sale price. ' +
+  'store: the store, only if the photo shows it. item_number: the store\'s item or product number, only if shown. ' +
+  'until: when a sale or rebate ends, only if shown. Leave out anything the photo does not show; never guess. ' +
+  'If the photo shows no thing to buy, answer with exactly: NOTHING';
 /** A photo no larger than this is sent as it is; the page shrinks photos well below it. */
 const MAX_PICTURE_BYTES = 4_000_000;
 
@@ -161,8 +180,9 @@ const CHAT_SYSTEM = (today: string) => [
   'Answer only from their records, which you read with the tools. Look up what you need before you answer; do not guess.',
   'If their records do not hold the answer, say so in one short line and stop. Never list unrelated things to fill the answer.',
   'Keep answers short and concrete. Use a short list or **bold** only when it helps.',
-  'You cannot change anything yourself. The only changes you may suggest are adding an item to the grocery list and putting a meal on the meal plan, ' +
-    'with the suggest tools, and only when the person asks for it or clearly wants it. They tap Yes or No on each one. For anything else, say where in Life Is they can do it.',
+  'You cannot change anything yourself. The only changes you may suggest are adding an item to the grocery list, putting a meal on the meal plan, ' +
+    'and putting a thing they want to buy or get on their Wanted list, with the suggest tools, and only when the person asks for it or clearly wants it. ' +
+    'They tap Yes or No on each one. For anything else, say where in Life Is they can do it.',
   'Money in the records is in cents; write it as dollars and cents in the currency the records give.',
 ].join('\n');
 
@@ -199,6 +219,24 @@ function fit(out: Record<string, unknown>, limit: number): Record<string, unknow
     out.note = 'Some lists were shortened to fit; say so if the answer might be in what was left out.';
   }
   return out;
+}
+
+/** A thing for the Wanted list, as the chat shows it: what it is, and the note that goes with it (its price). */
+const wantedSuggestion = (title: string, note: string | null): Suggestion => ({ kind: 'wanted', title, note, text: `Put "${title}"${note ? ` (${note})` : ''} on your Wanted list` });
+
+/** The model's reading of a store photo, checked: only short plain words, each left out when the model left it out. */
+export function signReading(said: string): { name: string; price: string | null; store: string | null; item_number: string | null; until: string | null } | null {
+  const text = answerOnly(said).replace(/^```[a-z]*\s*|\s*```$/g, '').trim();
+  if (!text || /^NOTHING\.?$/i.test(text)) return null;
+  const json = /\{[\s\S]*\}/.exec(text)?.[0];
+  if (!json) return null;
+  let got: Record<string, unknown>;
+  try { got = JSON.parse(json) as Record<string, unknown>; } catch { return null; }
+  if (!got || typeof got !== 'object' || Array.isArray(got)) return null;
+  const word = (name: string, most: number) => (typeof got[name] === 'string' || typeof got[name] === 'number' ? clean(String(got[name]), most) : null);
+  const name = word('name', 200);
+  if (!name) return null;
+  return { name, price: word('price', 30), store: word('store', 60), item_number: word('item_number', 40), until: word('until', 40) };
 }
 
 const has = (search: string) => { const word = search.toLowerCase(); return (...texts: (string | null | undefined)[]) => texts.some((t) => (t ?? '').toLowerCase().includes(word)); };
@@ -374,8 +412,9 @@ export function assistant(db: Db, owner: number, clock: Clock = () => new Date()
 
   // ---------- the chat with Claude: one tool for each checked part, and two that only suggest ----------
 
+  /** `area`: the part that must be checked for the tool to be offered. null: it reads nothing, so it is always offered. */
   type Tool = {
-    name: string; area: Area; description: string; input_schema: Record<string, unknown>;
+    name: string; area: Area | null; description: string; input_schema: Record<string, unknown>;
     run(input: Record<string, unknown>, reach: number[], suggestions: Suggestion[]): Promise<unknown>;
   };
   const text = (input: Record<string, unknown>, name: string, most = 200) => (typeof input[name] === 'string' ? clean(input[name] as string, most) : null) ?? '';
@@ -455,13 +494,27 @@ export function assistant(db: Db, owner: number, clock: Clock = () => new Date()
         suggestions.push({ kind: 'meal', day, meal, recipe_id: recipe?.id ?? null, title, text: `Plan ${title} for ${meal}, ${dayWords(day)}` });
         return { shown: 'The suggestion is shown with Yes and No. Nothing is planned unless they tap Yes.' };
       } },
+    // Reads nothing of their records, so it is offered whatever parts are checked: a wish while shopping needs no look-up.
+    { name: 'suggest_wanted', area: null,
+      input_schema: { type: 'object', properties: {
+        item: { type: 'string', description: 'What it is, short, as they would write it, such as "Paper towels, 12 rolls".' },
+        note: { type: 'string', description: 'Optional: its price, store, item number or sale end, as they said it, such as "$21.99 at Costco".' },
+      }, required: ['item'] },
+      description: 'Suggest putting one thing they want to buy or get on their Wanted list (their wish list). This changes nothing: they see the suggestion and tap Yes or No.',
+      async run(input, _reach, suggestions) {
+        const title = text(input, 'item', 200);
+        if (!title) throw new Problem(400, 'Say what it is.');
+        if (suggestions.length >= MOST_SUGGESTIONS) throw new Problem(400, 'That is enough suggestions for one answer.');
+        suggestions.push(wantedSuggestion(title, text(input, 'note', 300) || null));
+        return { shown: 'The suggestion is shown with Yes and No. Nothing is added unless they tap Yes.' };
+      } },
   ];
 
   type Block = { type: string; text?: string; id?: string; name?: string; input?: unknown };
   /** A chat turn with Claude: earlier messages of this visit, the new question, and the look-ups it asks for. */
   async function chat(k: Kept, question: string, history: ChatTurn[]): Promise<Answer> {
     const reach = await reachOf(db, owner);
-    const offered = TOOLS.filter((t) => k.areas.includes(t.area));
+    const offered = TOOLS.filter((t) => t.area === null || k.areas.includes(t.area));
     const looked: LookedUp[] = [];
     const suggestions: Suggestion[] = [];
     const messages: { role: 'user' | 'assistant'; content: unknown }[] = [...history.map((h) => ({ role: h.role, content: h.text })), { role: 'user', content: question }];
@@ -587,6 +640,37 @@ export function assistant(db: Db, owner: number, clock: Clock = () => new Date()
       const text = answerOnly(said).replace(/^```[a-z]*\s*|\s*```$/g, '').trim();
       if (!text || /^NOTHING\.?$/i.test(text)) throw new Problem(400, "The model couldn't read a recipe in that photo. A sharper photo, straight on and in good light, reads best.");
       return { text: text.slice(0, 20_000) };
+    },
+
+    /**
+     * What a store photo shows (a price sign, a shelf tag, the thing itself), read by the model at the address you
+     * gave, and a suggestion to put it on your Wanted list. Only the photo goes; none of your records go with it.
+     * Nothing is added here: the page shows the suggestion with Yes and No.
+     */
+    async readSign(picture: { type?: string | null; base64?: string | null }): Promise<{ answer: string; suggestions: Suggestion[]; given: Record<string, unknown> }> {
+      const type = picture.type ?? '';
+      const data = (picture.base64 ?? '').replace(/\s+/g, '');
+      if (!/^image\/(jpeg|png|webp)$/.test(type) || !/^[A-Za-z0-9+/]+=*$/.test(data)) throw new Problem(400, 'Choose a photo saved as JPEG or PNG.');
+      if (data.length * 0.75 > MAX_PICTURE_BYTES) throw new Problem(400, 'That photo is too large to send. Take it again a little further back.');
+      const saved = await kept();
+      const k = saved.photo_model ? { ...saved, model: saved.photo_model } : saved;
+      if (!k.enabled) throw new Problem(409, 'Turn the assistant on in Settings, under "Connections"');
+      if (k.source === 'phone') throw new Problem(409, "The phone's built-in AI can't look at photos. Choose a model at an address in Settings to read photos.");
+      if (!isLocal(k.url) && !k.cloud_ok) throw new Problem(409, "The assistant's address isn't on this computer or your network, and a cloud AI hasn't been allowed");
+      const got = await call(k, '/chat/completions', JSON.stringify({
+        ...(k.model ? { model: k.model } : {}), ...tuned(k, 0, 1000),
+        messages: [{ role: 'user', content: [{ type: 'text', text: READ_SIGN }, { type: 'image_url', image_url: { url: `data:${type};base64,${data}` } }] }],
+      }));
+      const said = (got.choices as { message?: { content?: unknown } }[] | undefined)?.[0]?.message?.content;
+      if (typeof said !== 'string') throw new Problem(400, "The model's server sent something that isn't an answer. Is it a model that can look at pictures?");
+      const sign = signReading(said);
+      if (!sign) throw new Problem(400, "The model couldn't tell what that is. A sharper photo of the sign, straight on and in good light, reads best.");
+      const note = [sign.price, sign.store && `at ${sign.store}`, sign.item_number && `item ${sign.item_number}`, sign.until && `until ${sign.until}`].filter(Boolean).join(', ') || null;
+      return {
+        answer: `The photo shows **${sign.name}**${note ? `, ${note}` : ''}.`,
+        suggestions: [wantedSuggestion(sign.name, note)],
+        given: { photo: `one photo (${type}), and nothing else`, model: k.model || 'the default model', read: sign },
+      };
     },
 
     /**
