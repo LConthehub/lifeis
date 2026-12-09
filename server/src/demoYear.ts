@@ -63,9 +63,19 @@ export function pastTrips(today: string) {
   const by = addDays(today, -3);
   // The turn of the year is 364 days, so a trip can land a day or two more than a year back: then it moves a week on.
   const inYear = (day: string) => (dayNumber(today) - dayNumber(day) > 365 ? addDays(day, 7) : day);
-  const spotDay = inYear(lastWith(by, 271));
-  const beachDay = inYear(lastWith(by, 194));
-  const deerDay = inYear(lastWith(by, 340));
+  // The trip that is coming gets a year of its own, in the calendar year it falls in. A trip already over in that same
+  // calendar year (a deer hunt on Dec 4, with the next one on Dec 26) would be taken for the coming year, not last
+  // year's, so it moves back to the year before, then forward by weeks while it is still more than a year ago.
+  const comingYear = addDays(today, 18).slice(0, 4);
+  const lastYear = (day: string) => {
+    if (day.slice(0, 4) !== comingYear) return day;
+    let d = addDays(day, -364);
+    while (dayNumber(today) - dayNumber(d) > 365 && addDays(d, 7).slice(0, 4) !== comingYear) d = addDays(d, 7);
+    return d;
+  };
+  const spotDay = lastYear(inYear(lastWith(by, 271)));
+  const beachDay = lastYear(inYear(lastWith(by, 194)));
+  const deerDay = lastYear(inYear(lastWith(by, 340)));
   return {
     spot: { day: spotDay, end: addDays(spotDay, 1) },
     beach: { day: beachDay, end: addDays(beachDay, 7) },
