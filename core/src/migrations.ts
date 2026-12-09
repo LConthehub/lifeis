@@ -2941,7 +2941,7 @@ export const MIGRATIONS: Migration[] = [
     number: 125,
     name: 'a donate pile for things: places to donate to, and the things marked to go there',
     statements: [
-      // A place a person gives things to ("Goodwill on Main", "church sale"), with a note ("back door, closed Sundays"). Names typed before are offered again.
+      // A place a person gives things to ("Goodwill on Main", "school swap"), with a note ("back door, closed Sundays"). Names typed before are offered again.
       `CREATE TABLE donate_places (
         id INTEGER PRIMARY KEY AUTOINCREMENT,
         owner_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,

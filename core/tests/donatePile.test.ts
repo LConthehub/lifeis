@@ -45,10 +45,10 @@ it('a marked thing stays in its place, in Things and in search, with where it is
 it('places typed before are offered again, are not repeated by case, and can be renamed, noted and removed when unused', async () => {
   const a = await me.createItem({ kind_id: kind, name: 'Coat' });
   const b = await me.createItem({ kind_id: kind, name: 'Boots' });
-  await me.markDonate(a.id, { place: 'Church sale' });
-  await me.markDonate(b.id, { place: 'church SALE', note: 'Saturdays' });
+  await me.markDonate(a.id, { place: 'School swap' });
+  await me.markDonate(b.id, { place: 'school SWAP', note: 'Saturdays' });
   const places = await me.listDonatePlaces();
-  expect(places.map((p) => [p.name, p.note, p.waiting])).toEqual([['Church sale', 'Saturdays', 2]]);
+  expect(places.map((p) => [p.name, p.note, p.waiting])).toEqual([['School swap', 'Saturdays', 2]]);
   const id = places[0]!.id;
   expect((await me.updateDonatePlace(id, { name: 'St. Mark sale', note: null }))[0]).toMatchObject({ name: 'St. Mark sale', note: null });
   await expect(me.deleteDonatePlace(id)).rejects.toEqual(problem(409));

@@ -24,8 +24,8 @@ it('finds the first, second and third of a weekday, and a weekday that is the fi
 });
 
 it('keeps the same date every year, and the 29th of February on the 28th in years without one', () => {
-  const christmas: DateRule = { kind: 'fixed', month: 12, day: 25 };
-  expect([2026, 2027].map((y) => dateInYear(christmas, y))).toEqual(['2026-12-25', '2027-12-25']);
+  const yearEnd: DateRule = { kind: 'fixed', month: 12, day: 25 };
+  expect([2026, 2027].map((y) => dateInYear(yearEnd, y))).toEqual(['2026-12-25', '2027-12-25']);
   const leapDay: DateRule = { kind: 'fixed', month: 2, day: 29 };
   expect([2027, 2028, 2100].map((y) => dateInYear(leapDay, y))).toEqual(['2027-02-28', '2028-02-29', '2100-02-28']);
 });
