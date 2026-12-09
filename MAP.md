@@ -68,7 +68,7 @@ checks it.
 | Android app | A database on the phone. | Encrypted. The key is made on the phone and kept in the phone's keystore. See `frontend/src/device/nativeDatabase.js`. |
 | Browser demo | In the visitor's own browser storage. | Not locked. It holds only a made-up household and can't reach anything outside. |
 
-The database layout is `core/src/migrations.ts`: a numbered list of changes (120 as of this map). Each runs once, in
+The database layout is `core/src/migrations.ts`: a numbered list of changes (121 as of this map). Each runs once, in
 order. Never edit an old one; add a new one at the end. CLAUDE.md has the full rules.
 
 **Never run `docker compose down -v`.** The `-v` deletes both volumes, which means the records and the key.

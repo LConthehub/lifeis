@@ -106,7 +106,12 @@ Many routes live in one big file, `server/src/everydayRoutes.ts`. It also hands 
 - "You have this" (the pantry already has it): `atHome`, `haveAtHome` and `dismissAtHome` in `core/src/kitchen.ts` (same food only, so
   "milk" is not "Milk chocolate"; `grocery.home_ok`, migration 119), `GET /api/kitchen/grocery/at-home`, `GET /api/kitchen/grocery/have`,
   `POST /api/kitchen/grocery/:id/have-ok`; the note on each line and in `PriceTag` in `Groceries.jsx`
-- Walk-throughs: `kitchen-week`, `grocery-line-scan`, `receipts`, `budget-trips`, `shopping-store`, `shopping-tools`, `you-have-this`, `next-trip`
+- Learned aisle order: `core/src/aisleLearn.ts` keeps a row in `aisle_ticks` (migration 121) each time a line with an aisle and no cold food is checked off
+  at the store being shopped at (`tick` in `core/src/kitchen.ts`), reads them trip by trip with newer trips counting more, and `summary` in
+  `core/src/shopping.ts` uses it only when no hand-set order exists (`aisle_order_from: 'learned'`). The one line and **Set it by hand** are in
+  `Groceries.jsx` (`data-learned-note`). Tests: `core/tests/aisleLearn.test.ts`, walk-through `aisle-learned`
+- Download everything holds wishlists as `wishlists.csv` (`core/src/exportAll.ts`, not importable, never a wish for the person downloading). Test: `core/tests/exportWishlist.test.ts`
+- Walk-throughs: `kitchen-week`, `grocery-line-scan`, `receipts`, `budget-trips`, `shopping-store`, `shopping-tools`, `you-have-this`, `next-trip`, `aisle-learned`
 
 ### Pantry and prices
 
