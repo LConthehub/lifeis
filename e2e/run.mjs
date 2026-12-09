@@ -78,6 +78,7 @@ const SUITE = [
   { specs: ['backup'], phone: true },
   { specs: ['settings'] },
   { specs: ['security'] },
+  { specs: ['single-sign-on'], account: TRIAL, fixtures: [['oidc', 8111]] },
   { specs: ['keys'] },
   { specs: ['assistant'] },
   { specs: ['claude-chat'] },

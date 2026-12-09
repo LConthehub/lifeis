@@ -370,10 +370,17 @@ Three private lists. Each belongs to one person and nobody else reads it.
   `server/src/pages.ts` is the same for pages. Pieces: `components/KindsOfSignIn.jsx`, `HouseholdPeople.jsx`
   (the adults, children and pets of a household). Core: `core/src/signins.ts`, `household.ts`. Routes:
   `server/src/householdRoutes.ts` (`/api/household`). Tables: `household_members`, `helper_shares`, `kid_services`.
+- Single sign-on (OpenID Connect): `server/src/singleSignOn.ts` (`/api/auth/sso`, `/begin`, `/callback`, `/link`: PKCE,
+  state, nonce and a browser-binding cookie; checks the ID token's signature against the provider's keys with
+  node:crypto). Its settings are the `single_sign_on` row in `settings` (client secret sealed by `vault.ts`); each
+  person's link is `sso_link` in `user_settings` (`issuer|sub`). No table of its own. Piece
+  `frontend/src/components/SingleSignOn.jsx` (Settings > Account & sign-in); the sign-in button is in `Login.jsx`;
+  `frontend/src/ssoWords.js` holds the words for each `?sso=` code (the same as the server's, a test checks). Test
+  `server/tests/singleSignOn.test.ts`; walk-through `single-sign-on` with the stand-in provider `e2e/fixtures/oidc.mjs`.
 - Tests: `server/tests/security.test.ts`, `server/tests/app.test.ts`, `server/tests/kinds.test.ts` (fails when an
   address has no row in `kinds.ts`), `server/tests/proxy.test.ts`; `core/tests/household.test.ts`,
   `householdWide.test.ts`
-- Walk-throughs: `security`, `household-people`, `household-wide`, `kinds-of-signin`, `kid-helper`
+- Walk-throughs: `security`, `single-sign-on`, `household-people`, `household-wide`, `kinds-of-signin`, `kid-helper`
 
 ### Clearing the screen
 
@@ -597,6 +604,13 @@ builds the browser demo.
 Other files at the top: `Dockerfile` and `docker-compose.yml` (how Life Is runs in Docker),
 `docker-compose.demo.yml` (the old server demo), `CHANGELOG.md`, and the guides in `docs/guide` (the website's words).
 
+`listings/` holds the files for people who run Life Is themselves from the public image
+`ghcr.io/lconthehub/lifeis`: a plain `docker-compose.yml`, an Unraid template, a CasaOS app file and an Umbrel app
+store folder. `listings/README.md` lists the launch-day steps. The image is built and pushed only by
+`.github/workflows/release.yml`, and only when a `v*` tag is pushed. The first account can be made only from the home
+network (`isLocal` in `server/src/app.ts`); behind a proxy, `TRUSTED_PROXY` names it (addresses or ranges such as
+`10.21.0.0/16`), so a home visitor's address passed on by that proxy still counts as home.
+
 ## If X breaks, look here
 
 | What you see | Point a helper at |
@@ -611,7 +625,7 @@ Other files at the top: `Dockerfile` and `docker-compose.yml` (how Life Is runs 
 | The phone app lost or cannot read its data | `frontend/src/device/nativeDatabase.js`, `core/src/migrations.ts`, `core/src/db.ts` |
 | A backup will not make or will not restore | `core/src/backup.ts`, `frontend/src/device/autoBackup.js`, `frontend/src/components/YourFiles.jsx`, `server/src/exportRoutes.ts` |
 | "Download everything" is missing something | `core/src/exportAll.ts`, `server/src/exportRoutes.ts` |
-| Cannot sign in, or the second step fails | `server/src/auth.ts`, `server/src/secondStep.ts`, `server/src/passkeys.ts`, `frontend/src/pages/Login.jsx` |
+| Cannot sign in, or the second step fails | `server/src/auth.ts`, `server/src/secondStep.ts`, `server/src/passkeys.ts`, `server/src/singleSignOn.ts`, `frontend/src/pages/Login.jsx` |
 | The server says the database cannot be opened | `server/src/database.ts`, `server/src/keys.ts` (is the keys volume attached?) |
 | A medicine, checkup or care page is missing on the Android app | `frontend/src/storeHold.js` (it is held back on purpose) |
 | The screen clears too soon, or Hide will not show the sign-in | `frontend/src/components/ScreenGuard.jsx`, `frontend/src/screenGuard.js`, `server/src/auth.ts` |

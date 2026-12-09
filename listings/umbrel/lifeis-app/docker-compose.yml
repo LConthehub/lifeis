@@ -1,0 +1,28 @@
+version: "3.7"
+
+services:
+  app_proxy:
+    environment:
+      APP_HOST: lifeis-app_web_1
+      APP_PORT: 8008
+      # Umbrel's sign-in stays in front of the pages. These addresses carry their own key instead, because the phone
+      # app, AI apps, calendar apps and the people a link is shared with can't sign in to Umbrel: the app's addresses
+      # (each needs a Life Is sign-in or key), the calendar link, the shared house manual, the shared busy times, and
+      # an AI app's sign-in steps.
+      PROXY_AUTH_WHITELIST: "/api/*,/cal/*,/m/*,/b/*,/mcp,/register,/token,/oauth/*,/.well-known/*"
+      # Making the first account always goes through Umbrel's sign-in, so nobody else can make themselves the admin.
+      PROXY_AUTH_BLACKLIST: "/api/auth/setup"
+
+  web:
+    # On launch day, add the digest of this version: ghcr.io/lconthehub/lifeis:1.0.0@sha256:...
+    image: ghcr.io/lconthehub/lifeis:1.0.0
+    user: "1000:1000"
+    init: true
+    restart: on-failure
+    environment:
+      SESSION_IDLE_MINUTES: "15"
+      # Umbrel's own network passes each visitor on. Trusting it lets a computer at home make the first account.
+      TRUSTED_PROXY: "${NETWORK_IP}/16"
+    volumes:
+      - ${APP_DATA_DIR}/data/db:/data
+      - ${APP_DATA_DIR}/data/keys:/keys

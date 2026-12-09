@@ -18,6 +18,7 @@ import { RemindersSettings } from '../components/Reminders';
 import { RecallAlertsService } from '../components/Recalls';
 import { BankReadingService } from '../components/BankReading';
 import { PeopleSignIn, SignInSecurity } from '../components/Security';
+import SingleSignOn from '../components/SingleSignOn';
 import { HouseholdPeople } from '../components/HouseholdPeople';
 import { PersonalKeys } from '../components/Keys';
 import { ApiKeys } from '../components/ApiKeys';
@@ -91,6 +92,7 @@ const GROUPS = [
       { id: 'hide-now', title: 'Hide now', words: 'hide cover screen blank panic privacy quick esc escape sign out', when: () => !isBrowserDemo, render: () => <HideNow /> },
       { id: 'password', title: 'Password', words: 'change password', when: server, render: () => <PasswordForm /> },
       { id: 'security', title: 'Sign-in security', words: 'two-step 2fa authenticator totp passkey recovery codes fingerprint face webauthn lock', when: server, render: () => <SignInSecurity /> },
+      { id: 'single-sign-on', title: 'Single sign-on', words: 'sso openid connect oidc authentik authelia pocket id keycloak provider link unlink', when: () => server() && !linkedServer(), render: ({ user }) => <SingleSignOn user={user} /> },
       { id: 'keys', title: 'Personal keys', words: 'siri shortcuts voice key keys iphone api token bearer ask speak', render: () => <PersonalKeys /> },
       { id: 'household', title: 'Your household', words: 'children pets kids person in charge step down join same copies add rename remove adults', when: server, render: () => <HouseholdPeople /> },
       { id: 'people', title: 'People in this Life Is', words: 'user account add family person locked out two-step passkey', when: (user) => server() && user.is_admin, render: () => <div className="space-y-4"><AddPerson /><PeopleSignIn /></div> },

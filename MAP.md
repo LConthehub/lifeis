@@ -179,6 +179,7 @@ An Android build is heavy on the owner's PC. Run it on its own.
 | Life Is won't start, or says the database can't be opened | `server/src/database.ts`, `server/src/keys.ts`. Is the keys volume attached? Then `docs/handbook.md` section 3. |
 | An update failed and the old version came back | The output of `scripts/deploy.sh` and the newest log in `private/logs/` |
 | Can't sign in | `server/src/auth.ts`, `secondStep.ts`, `passkeys.ts`, `frontend/src/pages/Login.jsx` |
+| "Sign in with" (single sign-on) fails, or the provider says the redirect address is wrong | `server/src/singleSignOn.ts` (TypeScript). Settings › Account & sign-in › Single sign-on shows the redirect address to give the provider. The words for each `?sso=` code are in `frontend/src/ssoWords.js`. |
 | Groceries, pantry or recipes wrong | `core/src/kitchen.ts` (the big one), `shopping.ts`, `units.ts`, and the page in `frontend/src/pages/` |
 | The card after a shopping trip, or its use-by days, wrong | `core/src/trips.ts` (the card), `keepTimes.ts` (suggested days), `frontend/src/components/TripCard.jsx` |
 | The phone app won't open, or lost its data | `frontend/src/device/main.jsx`, `nativeDatabase.js`, `core/src/migrations.ts` |
@@ -215,6 +216,8 @@ won't add an item on the phone. Look at `frontend/src/pages/Groceries.jsx`, `cor
 - **Route / API**: an address the server answers, like `/api/kitchen/grocery`.
 - **Branch, pull request (PR), main**: a branch is a side copy of the code for a change. A pull request asks to fold
   it into `main`. `main` is what is live.
+- **Single sign-on, OpenID Connect (OIDC)**: signing in through another program the household already uses (Authentik,
+  Authelia, Pocket ID). That program is the **provider**; it sends the person back to Life Is with a one-time code.
 - **Tesseract**: reads words off a photo, on the device. **ZXing**: reads barcodes.
 
 ## Keeping this map true
