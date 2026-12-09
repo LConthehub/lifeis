@@ -356,6 +356,7 @@ const LEFT_SETTINGS: Record<string, string> = {
   weekly_question: 'how many weeks the weekly question has gone',
   recalls_checked_at: 'when car recalls were last checked',
   license_lead_: 'how long before each license runs out you are reminded',
+  sso_link: 'which sign-in provider account opens yours',
 };
 
 /** A server's address without anything that could be a sign-in in it (a name and password in the address, or a key after the ?). */

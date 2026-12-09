@@ -6,6 +6,10 @@ All notable changes to Life Is are listed here. The format follows [Keep a Chang
 
 ### Added
 
+- Single sign-on (OpenID Connect), on a Life Is you run: sign in with your household's provider, such as Authentik,
+  Authelia or Pocket ID. Off until the admin turns it on in Settings › Account & sign-in, where they choose who gets in
+  the first time: only people they added, or anyone the provider lets in (never as an admin). People link or unlink
+  their own account there. Passwords keep working.
 - Home Assistant: a Life Is integration, added through HACS, shows chores due today or late, what is left on the grocery
   list and the pantry foods running low, with a pantry alert. It reads with an API key and changes nothing in Life Is.
   Guide: `docs/guide/home-assistant.md`.
