@@ -39,6 +39,7 @@ import { isFreezerPath, isFridgePath, thawUseByDays } from './thaw.ts';
 import { openedUseByDays } from './opened.ts';
 import { leftoversPart } from './leftovers.ts';
 import { coldFoods, coldOfAisle } from './coldLast.ts';
+import { noteCheckOff, takeBackCheckOff } from './aisleLearn.ts';
 
 export const MEALS: readonly string[] = ['breakfast', 'lunch', 'dinner', 'snack'];
 export const LOCATIONS: readonly string[] = ['fridge', 'freezer', 'pantry', 'spices', 'other'];
@@ -1270,6 +1271,9 @@ export function kitchen(db: Db, owner: number, clock: Clock = () => new Date()) 
         if (there) put_away = { ingredient_id: there.ingredient_id, name: there.name, added: bought.quantity !== null ? units.amount(bought.quantity, bought.unit) : 'some', now: there.amount };
       }
       await tx.run('UPDATE grocery SET done = ?, put_away = ? WHERE id = ?', [body.done ? 1 : 0, body.done ? (put_away ? 1 : item.done ? item.put_away ?? 0 : 0) : 0, id]);
+      // The order things are checked off at a store is how its aisle order is learned (aisleLearn.ts).
+      if (body.done && !item.done) await noteCheckOff(tx, owner, reach, item, stamp(clock()));
+      else if (!body.done && item.done) await takeBackCheckOff(tx, id);
       return { items: await groceryRows(tx), put_away };
     });
   }

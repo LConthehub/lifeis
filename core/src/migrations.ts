@@ -2883,6 +2883,24 @@ export const MIGRATIONS: Migration[] = [
       `CREATE INDEX idx_wishlist_for_member ON wishlist_items(for_member)`,
     ],
   },
+  {
+    number: 121,
+    name: 'the order things are checked off at a store, so the grocery list can learn the order of its aisles',
+    statements: [
+      // One row each time a grocery line with an aisle is checked off while shopping at a listed store. aisleLearn.ts reads the rows of a store
+      // trip by trip, newest first, to work out the order its aisles run in. grocery_id lets an unchecked line take its row back.
+      `CREATE TABLE aisle_ticks (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        owner_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+        store_id INTEGER NOT NULL REFERENCES stores(id) ON DELETE CASCADE,
+        grocery_id INTEGER NOT NULL,
+        aisle TEXT NOT NULL,
+        checked_at TEXT NOT NULL
+      )`,
+      `CREATE INDEX idx_aisle_ticks_store ON aisle_ticks(owner_id, store_id, checked_at)`,
+      `CREATE INDEX idx_aisle_ticks_grocery ON aisle_ticks(grocery_id)`,
+    ],
+  },
 ];
 
 export const LATEST =MIGRATIONS[MIGRATIONS.length - 1]!.number;

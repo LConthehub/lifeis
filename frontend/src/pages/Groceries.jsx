@@ -295,6 +295,12 @@ export default function Groceries() {
           </p>
         </section>
       )}
+      {by === 'aisle' && shop.aisle_order_from === 'learned' && shop.store_id !== null && open.length > 0 && (
+        <p className="flex flex-wrap items-center gap-x-2 text-xs text-gray-500 dark:text-life-300" data-learned-note>
+          Order learned from your past trips to {shop.store}.
+          <button type="button" onClick={() => setModal({ arrange: true })} className="inline-flex min-h-[44px] items-center underline">Set it by hand</button>
+        </p>
+      )}
       <div className={cardClass}>
         {open.length === 0 ? <p className="py-4 text-center text-sm text-gray-500 dark:text-life-200">Nothing to buy. Plan the week and press "Make the grocery list", or add items here.</p> : shownGroups.map((aisle) => (
           <div key={aisle} className="mb-3 last:mb-0">

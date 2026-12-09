@@ -32,6 +32,7 @@ import { readBook, sameThing, savingsSentence } from './receipt.ts';
 import { addDays, clean, dayNumber, dayOrNull, stamp, todayOf, type Clock } from './small.ts';
 import { likelyNextTrip, saleOf, type NextSale } from './nextTrip.ts';
 import * as units from './units.ts';
+import { learnedAisleOrder, STORE_SETTING } from './aisleLearn.ts';
 
 export type LastPrice = { /** The price per pound, when it was sold by the pound. */ per_lb_cents?: number | null; /** The full price: what was paid and what was saved on it. */ cents: number; /** What was saved on it, when something was; shown beside the full price. */ saved_cents: number; /** "2 lb", as it was bought. */ amount: string; store: string | null; day: string };
 export type ShoppingLine = {
@@ -165,7 +166,7 @@ export type Shopping = {
   /** The order the aisles run in at today's shop; null when none has been set, and the list keeps its usual order. */
   aisle_order: string[] | null;
   /** Whose order `aisle_order` is: today's store's, or the one you keep for every store; null when there is none. */
-  aisle_order_from: 'store' | 'yours' | null;
+  aisle_order_from: 'store' | 'yours' | 'learned' | null;
   /** The end day of a savings-book deal that is on now for each item on the next-trip list (nextTrip.ts) that has no sale day typed, by that item's id. */
   next_deals: Record<number, NextSale>;
   lines: ShoppingLine[];
@@ -235,7 +236,7 @@ export type Scanned = {
 };
 
 const CURRENCY = 'shopping_currency';
-const STORE = 'shopping_store';
+const STORE = STORE_SETTING;
 /** This trip's budget and treat money, and the tax rate (in hundredths of a percent), kept in the person's settings. */
 export const TRIP_BUDGET = 'shopping_trip_budget';
 export const TRIP_TREAT = 'shopping_trip_treat';
@@ -474,13 +475,18 @@ export function shopping(db: Db, owner: number, clock: Clock = () => new Date())
     }
     const here = await setting(STORE);
     const hereRow = here ? await storeNamed(db, here) : undefined;
+    // By hand wins: the store's own order, then yours for every store, then the one learned from trips there.
+    const handOrder = hereRow ? await aisleOrder(hereRow.id) : null;
+    const ownOrder = handOrder ? null : await ownAisleOrder();
+    const learned = handOrder || ownOrder || !hereRow ? null : await learnedAisleOrder(db, owner, hereRow.id);
+    const order: { list: string[] | null; from: Shopping['aisle_order_from'] } = handOrder ? { list: handOrder, from: 'store' } : ownOrder ? { list: ownOrder, from: 'yours' } : learned ? { list: learned, from: 'learned' } : { list: null, from: null };
     return {
       currency: (await setting(CURRENCY)) ?? '$',
       store: here,
       stores: storeNames,
       store_id: hereRow?.id ?? null,
-      aisle_order: (hereRow ? await aisleOrder(hereRow.id) : null) ?? await ownAisleOrder(),
-      aisle_order_from: (hereRow && await aisleOrder(hereRow.id)) ? 'store' : (await ownAisleOrder()) ? 'yours' : null,
+      aisle_order: order.list,
+      aisle_order_from: order.from,
       next_deals: nextDeals,
       lines: lines.map((l) => ({
         id: l.id, price_cents: onLine.get(l.id)?.cents ?? null, saved_cents: onLine.get(l.id)?.saved_cents ?? 0, deal: l.done === 1 ? null : dealFor(l, storeOf(l)), size: onLine.has(l.id) ? units.amount(onLine.get(l.id)!.quantity, onLine.get(l.id)!.unit) : '',
@@ -633,6 +639,7 @@ export function shopping(db: Db, owner: number, clock: Clock = () => new Date())
     /** Take a store off your list. What you paid there stays in the prices, under its name. */
     async removeStore(id: number): Promise<Store[]> {
       await db.run(`DELETE FROM stores WHERE id = ? AND ${mine()}`, [id]);
+      await db.run('DELETE FROM aisle_ticks WHERE store_id = ? AND owner_id = ?', [id, owner]);
       await keep(AISLES(id), null);
       return this.stores();
     },
