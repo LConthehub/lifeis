@@ -2820,6 +2820,13 @@ export const MIGRATIONS: Migration[] = [
       `CREATE INDEX idx_next_trip_owner ON next_trip_items(owner_id)`,
     ],
   },
+  {
+    number: 116,
+    name: 'an AI connection that may add things may also move pantry items to the trash (on unless the person unchecks it)',
+    statements: [
+      `ALTER TABLE ai_connections ADD COLUMN may_trash_pantry INTEGER NOT NULL DEFAULT 1`,
+    ],
+  },
 ];
 
 export const LATEST =MIGRATIONS[MIGRATIONS.length - 1]!.number;
