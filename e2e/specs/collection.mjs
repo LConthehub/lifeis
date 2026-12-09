@@ -64,7 +64,7 @@ await page.getByLabel(/I don.t have it yet/).check();
 await page.getByRole('button', { name: 'Save' }).click(); await wait(900);
 await page.getByRole('link', { name: '← Collection' }).click(); await wait();
 t = await text();
-say('films, music and books sit together, with formats, wanted and lent: ' + flat(t).slice(0, 200), /Alien/.test(t) && /Rumours/.test(t) && /Vinyl/.test(t) && !/Dune/.test(t) && /with Sam/.test(t) && /Lent out/.test(t));
+say('films, music and books sit together, with formats, wanted and lent: ' + flat(t).slice(0, 200), /Alien/.test(t) && /Rumours/.test(t) && /Vinyl/.test(t) && !/Dune/.test(t) && /with Sam/.test(t) && /Checked out/.test(t));
 await openMore(); say('a wanted title is not in the collection: it is on the Wanted list, which the collection points to', await page.locator('[data-wanted-list]').isVisible());
 await page.locator('[data-wanted-list]').click(); await wait(700);
 await page.getByRole('link', { name: /^Wanted/ }).click(); await wait(700);

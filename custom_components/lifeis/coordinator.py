@@ -12,7 +12,7 @@ from homeassistant.exceptions import ConfigEntryAuthFailed
 from homeassistant.helpers.update_coordinator import DataUpdateCoordinator, UpdateFailed
 
 from .api import LifeIsBadKey, LifeIsClient, LifeIsError, LifeIsNoReach
-from .const import CHORE_KINDS, CONF_PARTS, DOMAIN, PART_CHORES, PART_GROCERIES, PART_PANTRY, SCAN_INTERVAL
+from .const import CHORE_KINDS, CONF_PARTS, DOMAIN, PART_CHORES, PART_GROCERIES, PART_MEDIA, PART_PANTRY, SCAN_INTERVAL
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -30,6 +30,7 @@ class LifeIsData:
     grocery_items: list[dict[str, Any]] | None = None
     can_change_groceries: bool = False
     pantry_low: list[str] | None = None
+    movies_out: list[dict[str, Any]] | None = None
     reached: set[str] = field(default_factory=set)
 
 
@@ -85,6 +86,20 @@ def grocery_items(items: Any) -> list[dict[str, Any]]:
     ]
 
 
+def movies_out(groups: Any) -> list[dict[str, Any]]:
+    """Every copy that is checked out, as the title, who has it, and since when, by person."""
+    if not isinstance(groups, list):
+        raise UpdateFailed("Life Is sent the checked out list in a shape this integration doesn't know")
+    out = []
+    for group in groups:
+        if not isinstance(group, dict):
+            continue
+        for item in group.get("items") or []:
+            out.append({"title": str(item.get("title", "")), "person": str(group.get("person", "")),
+                        "since": item.get("since"), "format": item.get("format")})
+    return out
+
+
 def pantry_low(pantry: Any) -> list[str]:
     """The foods running low (at or under the low amount set on them in Life Is)."""
     if not isinstance(pantry, dict) or not isinstance(pantry.get("low"), list):
@@ -128,5 +143,7 @@ class LifeIsCoordinator(DataUpdateCoordinator[LifeIsData]):
                     raise UpdateFailed(f"Couldn't reach Life Is: {err}") from err
             elif part == PART_PANTRY:
                 data.pantry_low = pantry_low(raw)
+            elif part == PART_MEDIA:
+                data.movies_out = movies_out(raw)
             data.reached.add(part)
         return data

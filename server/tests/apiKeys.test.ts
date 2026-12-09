@@ -262,3 +262,28 @@ it('a key never sees an amount or a gift in what comes back', async () => {
   // A routine step that is a medicine is health: taken out.
   expect(scrubbed({ steps: [{ words: 'Stretch', medicine_id: null }, { words: 'Pill', medicine_id: 4 }] })).toEqual({ steps: [{ words: 'Stretch', medicine_id: null }] });
 });
+
+it('a key with Change on media checks a movie out to a household member and back in, and a key that only reads cannot', async () => {
+  const { admin } = await people();
+  const kid = await admin.post('/api/things/upkeep/members', { name: 'Sam' });
+  expect(kid.status).toBe(201);
+  const made = await admin.post('/api/media', { type: 'film', title: 'Moana', copy: { format: 'DVD' } });
+  expect(made.status).toBe(201);
+  const copy = made.json.copies[0].id as number;
+  const { key } = await makeKey(admin, { media: 'change' }, 'Movie night');
+  const { key: reader } = await makeKey(admin, { media: 'read' }, 'Just looking');
+
+  const out = await script(key).post(`/api/media/copies/${copy}/check-out`, { to: 'Sam' });
+  expect(out.status).toBe(200);
+  expect(out.json.copies[0]).toMatchObject({ lent_to: 'Sam' });
+  const list = await script(reader).get('/api/media/out');
+  expect(list.status).toBe(200);
+  expect(list.json.map((g: { person: string }) => g.person)).toEqual(['Sam']);
+  expect((await script(reader).post(`/api/media/copies/${copy}/check-in`)).status).toBe(403);
+  expect((await script(key).post(`/api/media/copies/${copy}/check-out`, { to: 'Aunt Joan' })).status).toBe(409);
+  expect((await script(key).post(`/api/media/copies/${copy}/check-in`)).status).toBe(200);
+  expect((await script(key).get('/api/media/out')).json).toEqual([]);
+  // A key without media at all reaches none of it.
+  const { key: groceries } = await makeKey(admin, { groceries: 'change' }, 'Groceries');
+  expect((await script(groceries).get('/api/media/out')).status).toBe(403);
+});

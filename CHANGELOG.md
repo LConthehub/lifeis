@@ -20,6 +20,12 @@ All notable changes to Life Is are listed here. The format follows [Keep a Chang
   Authelia or Pocket ID. Off until the admin turns it on in Settings › Account & sign-in, where they choose who gets in
   the first time: only people they added, or anyone the provider lets in (never as an admin). People link or unlink
   their own account there. Passwords keep working.
+- Checking out movies: a copy can be checked out to someone in the household (a child or an adult who signs in) or to a
+  typed name, in one tap, and put **Back on the shelf** in one tap. Scanning a copy's barcode offers **Check out to...**
+  or **Back on the shelf**. **Checked out** on the Collection lists what each person has and since when. A copy out over
+  a month is mentioned calmly in your morning list. API keys with Change on Media can check out and in. Home Assistant
+  version 0.3.0 adds `lifeis.check_out` and `lifeis.check_in` (by title, for Assist) and a **Movies checked out** sensor.
+  (Migration 126.)
 - Home Assistant: the grocery list is also a to-do list (version 0.2.0 of the integration). Add, check off and remove items
   from Home Assistant, or by voice with Assist, when the API key has Change on groceries. A key with only Read still
   shows the list. Guide: `docs/guide/home-assistant.md`.

@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import asyncio
 from typing import Any
+from urllib.parse import urlencode
 
 import aiohttp
 
@@ -36,6 +37,18 @@ class LifeIsGone(LifeIsError):
     """The item is not on the list anymore."""
 
 
+class LifeIsConflict(LifeIsError):
+    """Life Is would not do it, and said why in words for a person (a movie already with someone else)."""
+
+
+async def _detail(resp: aiohttp.ClientResponse) -> str:
+    """The sentence Life Is gave with a refusal, or nothing."""
+    try:
+        return str((await resp.json(content_type=None)).get("detail", ""))
+    except (aiohttp.ClientError, ValueError, AttributeError):
+        return ""
+
+
 class LifeIsClient:
     """A small reader for the Life Is API."""
 
@@ -63,6 +76,23 @@ class LifeIsClient:
             return True
         return True
 
+    async def find_titles(self, words: str) -> list[dict[str, Any]]:
+        """The titles in the collection that match some words (the title, who made it, or a genre)."""
+        found = await self._get("/api/media?" + urlencode({"q": words}))
+        return [t for t in found if isinstance(t, dict)] if isinstance(found, list) else []
+
+    async def get_title(self, title_id: int) -> dict[str, Any]:
+        """One title, with its copies and who has each."""
+        return await self._get(f"/api/media/{int(title_id)}")
+
+    async def check_out(self, copy_id: int, person: str) -> None:
+        """Checks a copy out to a person. Life Is links the name to someone in the household when it is one."""
+        await self._send("POST", f"/api/media/copies/{int(copy_id)}/check-out", {"to": person}, media=True)
+
+    async def check_in(self, copy_id: int) -> None:
+        """Puts a copy back on the shelf."""
+        await self._send("POST", f"/api/media/copies/{int(copy_id)}/check-in", media=True)
+
     async def add_grocery(self, label: str) -> None:
         """Adds a line to the grocery list. Life Is reads amounts typed into the name, like "2 lb rice"."""
         await self._send("POST", "/api/kitchen/grocery", {"label": label})
@@ -75,7 +105,7 @@ class LifeIsClient:
         """Removes a line. Life Is keeps it in the trash for a while."""
         await self._send("DELETE", f"/api/kitchen/grocery/{int(item_id)}")
 
-    async def _send(self, method: str, path: str, body: dict[str, Any] | None = None) -> None:
+    async def _send(self, method: str, path: str, body: dict[str, Any] | None = None, media: bool = False) -> None:
         try:
             async with self._session.request(
                 method,
@@ -88,9 +118,14 @@ class LifeIsClient:
                 if resp.status == 401:
                     raise LifeIsBadKey
                 if resp.status == 403:
+                    # For media, tell "can't reach it at all" from "may only read it" by what Life Is says.
+                    if media and "can't reach" in await _detail(resp):
+                        raise LifeIsNoReach
                     raise LifeIsReadOnly
                 if resp.status == 404:
                     raise LifeIsGone
+                if resp.status == 409 and media:
+                    raise LifeIsConflict(await _detail(resp))
                 if resp.status == 429:
                     raise LifeIsCannotConnect("Life Is asked to slow down")
                 if resp.status not in (200, 201, 204):

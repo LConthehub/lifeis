@@ -247,6 +247,7 @@ it('upgrading from before lists: what was marked wanted is on its owner’s Want
   // Put the database back to how version 49 left it (version 51's tables go first).
   await db.run('ALTER TABLE meal_plan DROP COLUMN leftover_id');
   await db.run('DROP TABLE recipe_stars');
+  await db.run('ALTER TABLE media_copies DROP COLUMN lent_member');
   await db.run('ALTER TABLE ai_connections DROP COLUMN may_change_wishlist');
   await db.run('ALTER TABLE recipes DROP COLUMN go_to');
   await db.run('ALTER TABLE items DROP COLUMN needs_name');

@@ -283,10 +283,15 @@ Three private lists. Each belongs to one person and nobody else reads it.
 - Core: `core/src/media.ts`, `mediaLists.ts`, `connections.ts` (Jellyfin and Emby), `libraries.ts` (book servers),
   `letterboxd.ts`, `bookList.ts`, `lookups.ts` (looking a title up from a barcode; off until turned on),
   `digest.ts` (one way of signing in to a book server)
-- Tests: `core/tests/mediaLists.test.ts`, `libraries.test.ts`, `letterboxd.test.ts`, `audiobooks.test.ts`,
+- Tests: `core/tests/mediaCheckout.test.ts`, `mediaLists.test.ts`, `libraries.test.ts`, `letterboxd.test.ts`, `audiobooks.test.ts`,
   `lookups.test.ts`, `enjoying.test.ts`; `server/tests/connections.test.ts`, `libraries.test.ts`,
   `letterboxd.test.ts`
-- Walk-throughs: `collection`, `book-servers`, `media-servers`, `letterboxd`, `film-lookup`, `bring-in`
+- Checking out (a copy lent to a household member or a typed name): `media.ts` `checkOut`, `checkIn`, `checkedOut`,
+  `borrowers`; `media_copies.lent_member` (migration 126; `lent_to` keeps the name); addresses `GET /api/media/out`,
+  `GET /api/media/borrowers`, `POST /api/media/copies/:id/check-out` and `check-in` (also open to API keys with Media);
+  the picker, the Checked out list and the scan offer in `Media.jsx`; the long-loan reminder in `reminders.ts`. A kid
+  sign-in reaches none of it (`kinds.ts`, `media` is adults only).
+- Walk-throughs: `collection`, `movie-checkout`, `book-servers`, `media-servers`, `letterboxd`, `film-lookup`, `bring-in`
 
 ### Pets
 
@@ -490,11 +495,11 @@ Settings, Connections, Webhooks (`frontend/src/components/Webhooks.jsx`). Tests:
 ### Home Assistant (a separate piece, in Python)
 
 This part is not inside the app. It runs inside a person's Home Assistant (a smart home program) and reads their Life
-Is with an API key, over the same `/api/...` addresses the pages use. It changes only the grocery list, and only when the key has Change on it.
+Is with an API key, over the same `/api/...` addresses the pages use. It changes only the grocery list and what is checked out, and only when the key has Change on groceries or Media.
 
 - The integration: `custom_components/lifeis` (Python). `config_flow.py` is the setup screen, `api.py` talks to Life Is (reads, plus the grocery add, tick and delete),
   `coordinator.py` asks every 5 minutes and counts chores due, groceries left and low pantry foods, `sensor.py` and
-  `binary_sensor.py` show them, `todo.py` is the grocery to-do list (Change on groceries is found by asking to tick off line 0), `strings.json` holds every word on its screens (copy it to `translations/en.json`).
+  `binary_sensor.py` show them, `todo.py` is the grocery to-do list (Change on groceries is found by asking to tick off line 0), `services.py` adds the `lifeis.check_out` and `lifeis.check_in` actions (find a movie by title, say which ones fit when more than one does), `strings.json` holds every word on its screens (copy it to `translations/en.json`).
 - `hacs.json` at the top folder lets HACS (Home Assistant's add-on store) install it from this project.
 - What it reads: `server/src/apiKeys.ts` and `server/src/apiReach.ts` decide what a key may read; the answers come
   from `core/src/upkeep.ts` (chores), `core/src/kitchen.ts` (grocery list and pantry).

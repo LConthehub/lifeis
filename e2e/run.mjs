@@ -96,6 +96,7 @@ const SUITE = [
   { specs: ['calendar-link'], account: TRIAL },
   { specs: ['busy-link'], account: TRIAL },
   { specs: ['collection'], account: TRIAL },
+  { specs: ['movie-checkout'], account: TRIAL },
   { specs: ['bring-in'], account: TRIAL },
   { specs: ['mealboard'], account: TRIAL },
   { specs: ['pantry-places'], account: TRIAL },

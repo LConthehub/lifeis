@@ -595,3 +595,12 @@ it('stars and sections: a kid sees stars but cannot change them, and only a pers
   expect((await kid.get('/api/life')).json.features.filter((f: { on: boolean }) => !f.on).map((f: { key: string }) => f.key)).toEqual(['pantry']);
   expect((await owner.put('/api/features', { off: ['nonsense'] })).status).toBe(400);
 });
+
+it('a kid sign-in sees no one\'s collection, so checking a movie out or in is for adults', () => {
+  for (const path of ['/api/media/out', '/api/media/borrowers']) expect(refusal('kid', 'GET', path, [])).toBe(ADULTS);
+  for (const path of ['/api/media/copies/3/check-out', '/api/media/copies/3/check-in']) {
+    expect(refusal('kid', 'POST', path, [])).toBe(ADULTS);
+    expect(refusal('helper', 'POST', path, ['kitchen/grocery'])).not.toBeNull();
+    expect(refusal('adult', 'POST', path, [])).toBeNull();
+  }
+});

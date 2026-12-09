@@ -49,7 +49,18 @@ GROCERY = [
 READ_ONLY = "lip_" + "r" * 43
 PANTRY = {"items": [], "low": ["rice", "Black beans"], "expiring": [], "fridges": []}
 
-PATHS = {"/api/things/upkeep": "chores", "/api/kitchen/grocery": "groceries", "/api/kitchen/pantry": "pantry"}
+PATHS = {"/api/things/upkeep": "chores", "/api/kitchen/grocery": "groceries", "/api/kitchen/pantry": "pantry", "/api/media/out": "media"}
+MOVIES = "lip_" + "m" * 43
+MOVIES_READ = "lip_" + "v" * 43
+TITLES = [
+    {"id": 1, "title": "Moana", "year": 2016, "copies": [{"id": 11, "format": "DVD", "lent_to": None}]},
+    {"id": 2, "title": "Moana 2", "year": 2024, "copies": [{"id": 21, "format": "DVD", "lent_to": None}]},
+    {"id": 3, "title": "Up", "year": 2009, "copies": [{"id": 31, "format": "Blu-ray", "lent_to": "Sam", "lent_on": "2026-11-03"}]},
+    {"id": 4, "title": "Dune", "year": 1984, "copies": [{"id": 41, "format": "VHS", "lent_to": None}]},
+    {"id": 5, "title": "Dune", "year": 2021, "copies": [{"id": 51, "format": "DVD", "lent_to": None}]},
+    {"id": 6, "title": "Wall-E", "year": 2008, "copies": [{"id": 61, "format": "DVD", "lent_to": None}]},
+    {"id": 7, "title": "Cars", "year": 2006, "copies": [{"id": 71, "format": "DVD", "lent_to": None}, {"id": 72, "format": "Blu-ray", "lent_to": None}]},
+]
 
 
 class FakeLifeIs:
@@ -63,6 +74,10 @@ class FakeLifeIs:
         self.seen_keys: list[str] = []
         self.groceries = [dict(item) for item in GROCERY]
         self.writes: list[tuple[str, str, dict | None]] = []
+        self.keys[MOVIES] = {"chores", "groceries", "pantry", "media"}
+        self.keys[MOVIES_READ] = {"media"}
+        self.read_only.add(MOVIES_READ)
+        self.titles = [{**t, "copies": [dict(c) for c in t["copies"]]} for t in TITLES]
 
     async def handle(self, request: web.Request) -> web.Response:
         auth = request.headers.get("Authorization", "")
@@ -99,10 +114,74 @@ class FakeLifeIs:
         self.groceries = [i for i in self.groceries if i["id"] != int(item_id)]
         return web.Response(status=204)
 
+    def _who(self, request: web.Request, writing: bool) -> web.Response | None:
+        key = request.headers.get("Authorization", "").removeprefix("Bearer ")
+        self.seen_keys.append(key)
+        if key not in self.keys:
+            return web.json_response({"detail": "That key isn't working."}, status=401)
+        if "media" not in self.keys[key]:
+            return web.json_response({"detail": "This key can't reach media."}, status=403)
+        if writing and key in self.read_only:
+            return web.json_response({"detail": "This key can only read media."}, status=403)
+        return None
+
+    def _summary(self, title: dict) -> dict:
+        return {"id": title["id"], "title": title["title"], "year": title["year"], "lent_to": [c["lent_to"] for c in title["copies"] if c["lent_to"]]}
+
+    async def media_search(self, request: web.Request) -> web.Response:
+        refused = self._who(request, False)
+        if refused:
+            return refused
+        q = request.query.get("q", "").lower()
+        return web.json_response([self._summary(t) for t in self.titles if q in t["title"].lower()])
+
+    async def media_title(self, request: web.Request) -> web.Response:
+        refused = self._who(request, False)
+        if refused:
+            return refused
+        found = next((t for t in self.titles if t["id"] == int(request.match_info["id"])), None)
+        return web.json_response(found) if found else web.json_response({"detail": "That title isn't here."}, status=404)
+
+    async def media_out(self, request: web.Request) -> web.Response:
+        refused = self._who(request, False)
+        if refused:
+            return refused
+        groups: dict[str, list] = {}
+        for t in self.titles:
+            for c in t["copies"]:
+                if c["lent_to"]:
+                    groups.setdefault(c["lent_to"], []).append({"copy_id": c["id"], "media_id": t["id"], "title": t["title"], "format": c["format"], "since": c.get("lent_on")})
+        return web.json_response([{"person": p, "member_id": None, "items": items} for p, items in sorted(groups.items())])
+
+    async def media_write(self, request: web.Request) -> web.Response:
+        refused = self._who(request, True)
+        if refused:
+            return refused
+        copy_id = int(request.match_info["id"])
+        found = next(((t, c) for t in self.titles for c in t["copies"] if c["id"] == copy_id), None)
+        if not found:
+            return web.json_response({"detail": "That copy isn't here."}, status=404)
+        title, copy = found
+        body = await request.json() if request.can_read_body else {}
+        self.writes.append((request.method, request.path, body or None))
+        if request.path.endswith("check-out"):
+            if copy["lent_to"] and copy["lent_to"] != body["to"]:
+                return web.json_response({"detail": f"{title['title']} is with {copy['lent_to']}. Check it in first."}, status=409)
+            copy["lent_to"], copy["lent_on"] = body["to"], "2026-12-08"
+        else:
+            copy["lent_to"] = None
+        return web.json_response(title)
+
     async def start(self) -> str:
         app = web.Application()
+        app.router.add_get("/api/media/out", self.media_out)
+        app.router.add_get("/api/media", self.media_search)
+        app.router.add_get("/api/media/{id:\d+}", self.media_title)
+        app.router.add_post("/api/media/copies/{id:\d+}/check-out", self.media_write)
+        app.router.add_post("/api/media/copies/{id:\d+}/check-in", self.media_write)
         for path in PATHS:
-            app.router.add_get(path, self.handle)
+            if path != "/api/media/out":
+                app.router.add_get(path, self.handle)
         app.router.add_post("/api/kitchen/grocery", self.write)
         app.router.add_post("/api/kitchen/grocery/{id:\\d+}/tick", self.write)
         app.router.add_delete("/api/kitchen/grocery/{id:\\d+}", self.write)
@@ -144,6 +223,28 @@ class PureParts(unittest.TestCase):
         self.assertEqual(clean_url(" http://192.168.1.5:8020 "), "http://192.168.1.5:8020")
         self.assertIsNone(clean_url("ftp://example.com"))
         self.assertIsNone(clean_url("https://user:pass@example.com"))
+
+
+class MovieWords(unittest.TestCase):
+    """How a spoken title is matched, and how the candidates are named."""
+
+    def test_exact_name_wins_over_longer_names(self) -> None:
+        from custom_components.lifeis.services import choose
+
+        got = choose("moana", [{"title": "Moana"}, {"title": "Moana 2"}])
+        self.assertEqual([t["title"] for t in got], ["Moana"])
+        got = choose("Moan", [{"title": "Moana"}, {"title": "Moana 2"}])
+        self.assertEqual([t["title"] for t in got], ["Moana", "Moana 2"])
+        self.assertEqual(choose("Wall E", [{"title": "Wall-E"}]), [{"title": "Wall-E"}])
+        self.assertEqual(choose("Cars", [{"title": "Up"}]), [])
+
+    def test_names_for_assist_to_say(self) -> None:
+        from custom_components.lifeis.services import names
+
+        self.assertEqual(names([{"title": "Moana"}, {"title": "Moana 2"}]), "Moana and Moana 2")
+        self.assertEqual(names([{"title": "A"}, {"title": "B"}, {"title": "C"}]), "A, B and C")
+        self.assertEqual(names([{"title": "Dune", "year": 1984}, {"title": "Dune", "year": 2021}]), "Dune (1984) and Dune (2021)")
+        self.assertEqual(names([{"title": t} for t in "ABCDEFG"]), "A, B, C, D, E and 2 more")
 
 
 class WithHomeAssistant(unittest.IsolatedAsyncioTestCase):
@@ -325,6 +426,88 @@ class WithHomeAssistant(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(entry.data["api_key"], NEW)
         self.assertEqual(self.state("grocery_list").state, "2")
 
+    async def movie(self, service: str, **data):
+        return await self.hass.services.async_call("lifeis", service, data, blocking=True, return_response=True)
+
+    def copy(self, copy_id: int) -> dict:
+        return next(c for t in self.life.titles for c in t["copies"] if c["id"] == copy_id)
+
+    async def test_movie_sensor_lists_who_has_what(self) -> None:
+        result = await self.add(MOVIES)
+        self.assertEqual(result["data"]["parts"], ["chores", "groceries", "pantry", "media"])
+        out = self.state("movies_out")
+        self.assertEqual(out.state, "1")
+        self.assertEqual(out.attributes["items"], [{"title": "Up", "person": "Sam", "since": "2026-11-03", "format": "Blu-ray"}])
+        self.assertEqual(out.attributes["unit_of_measurement"], "movies")
+
+    async def test_check_out_and_check_in_by_title(self) -> None:
+        await self.add(MOVIES)
+        got = await self.movie("check_out", title="Wall E", person="Sam")
+        self.assertEqual(got, {"message": "Wall-E is checked out to Sam."})
+        self.assertEqual(self.copy(61)["lent_to"], "Sam")
+        self.assertIn(("POST", "/api/media/copies/61/check-out", {"to": "Sam"}), self.life.writes)
+        self.assertEqual(self.state("movies_out").state, "2")  # read again after the change
+
+        got = await self.movie("check_in", title="wall-e")
+        self.assertEqual(got, {"message": "Wall-E is back on the shelf."})
+        self.assertIsNone(self.copy(61)["lent_to"])
+        self.assertEqual(self.state("movies_out").state, "1")
+
+    async def test_the_exact_title_is_taken_and_the_first_copy_on_the_shelf(self) -> None:
+        await self.add(MOVIES)
+        await self.movie("check_out", title="moana", person="Mia")  # Moana 2 also fits, but Moana is exactly it
+        self.assertEqual(self.copy(11)["lent_to"], "Mia")
+        self.assertIsNone(self.copy(21)["lent_to"])
+        await self.movie("check_out", title="Cars", person="Mia")
+        self.assertEqual((self.copy(71)["lent_to"], self.copy(72)["lent_to"]), ("Mia", None))
+
+    async def test_more_than_one_match_names_them(self) -> None:
+        await self.add(MOVIES)
+        with self.assertRaises(HomeAssistantError) as raised:
+            await self.movie("check_out", title="Moan", person="Sam")
+        self.assertEqual(str(raised.exception), "Found Moana and Moana 2. Which one?")
+        with self.assertRaises(HomeAssistantError) as raised:
+            await self.movie("check_out", title="Dune", person="Sam")
+        self.assertEqual(str(raised.exception), "Found Dune (1984) and Dune (2021). Which one?")
+        self.assertEqual(self.life.writes, [])
+
+    async def test_no_match_and_not_out_and_already_out(self) -> None:
+        await self.add(MOVIES)
+        with self.assertRaises(HomeAssistantError) as raised:
+            await self.movie("check_out", title="Frozen", person="Sam")
+        self.assertEqual(str(raised.exception).rstrip("."), "Life Is has no title called Frozen")  # Home Assistant may leave off the last full stop
+        with self.assertRaises(HomeAssistantError) as raised:
+            await self.movie("check_in", title="Moana")
+        self.assertEqual(str(raised.exception).rstrip("."), "Moana isn't checked out")  # Home Assistant may leave off the last full stop
+        with self.assertRaises(HomeAssistantError) as raised:
+            await self.movie("check_in", title="Moan")
+        self.assertEqual(str(raised.exception).rstrip("."), "None of Moana and Moana 2 are checked out")  # Home Assistant may leave off the last full stop
+        with self.assertRaises(HomeAssistantError) as raised:
+            await self.movie("check_out", title="Up", person="Mia")
+        self.assertEqual(str(raised.exception).rstrip("."), "Up is already with Sam. Check it in first")  # Home Assistant may leave off the last full stop
+        self.assertEqual(self.life.writes, [])
+
+    async def test_check_in_only_among_the_ones_that_are_out(self) -> None:
+        await self.add(MOVIES)
+        await self.movie("check_out", title="Moana 2", person="Sam")
+        got = await self.movie("check_in", title="moan")  # Moana is on the shelf, so only one fits
+        self.assertEqual(got, {"message": "Moana 2 is back on the shelf."})
+
+    async def test_a_key_that_only_reads_media_says_so(self) -> None:
+        await self.add(MOVIES_READ)
+        self.assertEqual(self.state("movies_out").state, "1")
+        with self.assertRaises(HomeAssistantError) as raised:
+            await self.movie("check_out", title="Moana", person="Sam")
+        self.assertIn("can only read Media", str(raised.exception))
+        self.assertIn("Change", str(raised.exception))
+        self.assertEqual(self.life.writes, [])
+
+    async def test_a_key_without_media_says_so(self) -> None:
+        await self.add(GOOD)  # chores, groceries and pantry only
+        with self.assertRaises(HomeAssistantError) as raised:
+            await self.movie("check_in", title="Up")
+        self.assertIn("can't reach Media", str(raised.exception))
+
     async def test_diagnostics_leave_out_key_address_and_names(self) -> None:
         from custom_components.lifeis.diagnostics import async_get_config_entry_diagnostics
 
@@ -335,7 +518,7 @@ class WithHomeAssistant(unittest.IsolatedAsyncioTestCase):
         self.assertNotIn(GOOD, text)
         self.assertNotIn("127.0.0.1", text)
         self.assertNotIn("Milk", text)
-        self.assertEqual(diag["counts"], {"chores_due": 3, "grocery_list": 2, "pantry_low": 2})
+        self.assertEqual(diag["counts"], {"chores_due": 3, "grocery_list": 2, "pantry_low": 2, "movies_out": None})
 
 
 if __name__ == "__main__":

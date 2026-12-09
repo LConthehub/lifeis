@@ -41,9 +41,11 @@ check('the form starts filled in', (await form.getByLabel('Title *').inputValue(
 await form.getByLabel("What it's on *").fill('Paperback');
 await form.getByRole('button', { name: 'Save' }).click(); await page.waitForTimeout(1200);
 
-// The same barcode again goes straight to it.
-await scan('9780441172719');
-check('scanning it again opens it', /\/media\/\d+$/.test(page.url()), page.url());
+// The same barcode again finds the copy: it offers to check it out, or to open it.
+box = await scan('9780441172719');
+check('scanning it again offers to check it out, or open it', await box.getByRole('button', { name: 'Check out to…' }).isVisible() && await box.getByRole('link', { name: 'Open it' }).isVisible());
+await box.getByRole('link', { name: 'Open it' }).click(); await page.waitForTimeout(700);
+check('Open it goes to the title', /\/media\/\d+$/.test(page.url()), page.url());
 
 // An album and a film: off at first, turned on from the scan.
 box = await scan('634904052126');

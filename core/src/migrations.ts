@@ -2937,6 +2937,16 @@ export const MIGRATIONS: Migration[] = [
       `ALTER TABLE ai_connections ADD COLUMN may_change_wishlist INTEGER NOT NULL DEFAULT 0`,
     ],
   },
+  {
+    // Number 125 is kept for another branch; this one is 126 on purpose.
+    number: 126,
+    name: 'a copy lent out can be with a person in the household',
+    statements: [
+      // The household member a copy is checked out to (NULL: a name typed for someone outside the house, or not lent).
+      // media_copies.lent_to still holds the name, so a list, a reminder or a search that reads it keeps working.
+      `ALTER TABLE media_copies ADD COLUMN lent_member INTEGER REFERENCES household_members(id) ON DELETE SET NULL`,
+    ],
+  },
 ];
 
 export const LATEST =MIGRATIONS[MIGRATIONS.length - 1]!.number;

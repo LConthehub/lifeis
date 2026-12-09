@@ -10,7 +10,7 @@ from homeassistant.components.sensor import SensorEntity, SensorEntityDescriptio
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers.entity_platform import AddConfigEntryEntitiesCallback
 
-from .const import PART_CHORES, PART_GROCERIES, PART_PANTRY
+from .const import PART_CHORES, PART_GROCERIES, PART_MEDIA, PART_PANTRY
 from .coordinator import LifeIsConfigEntry, LifeIsCoordinator, LifeIsData
 from .entity import LifeIsEntity
 
@@ -47,6 +47,14 @@ SENSORS = (
         native_unit_of_measurement="items",
         state_class=SensorStateClass.MEASUREMENT,
         items=lambda d: d.pantry_low,
+    ),
+    LifeIsSensorDescription(
+        key="movies_out",
+        part=PART_MEDIA,
+        icon="mdi:movie-open",
+        native_unit_of_measurement="movies",
+        state_class=SensorStateClass.MEASUREMENT,
+        items=lambda d: d.movies_out,
     ),
 )
 

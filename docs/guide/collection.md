@@ -80,6 +80,18 @@ Any title can have your own rating, from half a star to five stars, in half step
 
 **Making a file for Letterboxd.** Open any list and choose **Make a Letterboxd file**. Life Is saves a CSV with the title, year, director if known and, on your own lists, your rating, the days you watched it and your reviews. On Letterboxd, use its Import your data page (it has a help page called Importing your data) and choose the file. Only films go in it. If the list also holds shows, music, books or games, they are left out, and Life Is says how many. On a list someone else shared with you, only titles and years go in the file, never their ratings or days.
 
-## Lending and the log
+## Checking out and the log
 
-A copy can be lent to someone, with the day. Each time you watch, read or listen can go in the title's log, and a log line can belong to a project session: "listened while sewing".
+A copy can be checked out to someone, with the day. This is for the family's own shelf: a child borrows a movie for the TV in their room.
+
+- **Check out.** On a title's page, tap **Check out** by a copy, then tap a person. The people are the children in your household and the adults who sign in. For anyone else, type a name under **Someone else**. The day it went is today.
+- **Back on the shelf.** Tap **Back on the shelf** by the copy. That clears who has it and the day.
+- **By barcode.** In **Scan a barcode**, scanning a copy that has its barcode kept offers **Check out to...**, or **Back on the shelf** if it is out. **Open it** goes to the title.
+- **What is out.** On the Collection, tap **Checked out**. It lists each person with what they have and since when, and each has **Back on the shelf**.
+- **Reminders.** A copy out for over a month shows in your morning list. For someone in your household it reads "Moana is with Sam since Nov 3". For anyone else it says how many days.
+- **Who can do it.** Adults. A kid sign-in cannot see the family's collection, so it cannot check anything out or in.
+- **Voice and scripts.** With Home Assistant, say "check out Moana to Sam". See [Home Assistant](home-assistant.html#movies-by-voice). An API key with **Change** on Media can check copies out and in too.
+
+The copy's own form still has **Lent to** and **Lent on**, for a correction or a date in the past.
+
+Each time you watch, read or listen can go in the title's log, and a log line can belong to a project session: "listened while sewing".
