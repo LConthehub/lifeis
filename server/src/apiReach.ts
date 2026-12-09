@@ -74,7 +74,7 @@ export const OPEN = new Set<string>([
   // calendar
   'POST calendar/events', 'GET calendar/events/:id', 'PUT calendar/events/:id', 'POST calendar/events/:id/move', 'DELETE calendar/events/:id',
   // media
-  'GET media', 'GET media/lists', 'POST media/lists', 'GET media/lists/:id', 'PUT media/lists/:id', 'DELETE media/lists/:id',
+  'GET media', 'GET media/lists', 'POST media/lists', 'POST media/wanted', 'GET media/lists/:id', 'PUT media/lists/:id', 'DELETE media/lists/:id',
   'POST media/lists/:id/titles', 'POST media/lists/:id/take', 'POST media/lists/:id/watched', 'POST media/lists/:id/move',
   'POST media', 'GET media/formats', 'GET media/:id', 'PUT media/:id', 'DELETE media/:id',
   'POST media/:id/copies', 'PUT media/copies/:id', 'POST media/copies/:id/move', 'GET media/copies/:id/history', 'DELETE media/copies/:id',
