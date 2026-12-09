@@ -42,7 +42,7 @@ export function shoppingRoutes(db: Db): Route[] {
     }) })],
     ['PUT', at('/prices/:id'), async (c) => {
       if (!sent(c.body, 'cents')) throw notUnderstood('cents');
-      return { json: await mine(c).setPrice(c.id, read.maybeWhole(c.body, 'cents'), read.yesNo(c.body, 'assumed', false), read.maybeText(c.body, 'barcode'), read.maybeText(c.body, 'size'), read.maybeWhole(c.body, 'saved_cents') ?? 0) };
+      return { json: await mine(c).setPrice(c.id, read.maybeWhole(c.body, 'cents'), read.yesNo(c.body, 'assumed', false), read.maybeText(c.body, 'barcode'), read.maybeText(c.body, 'size'), read.maybeWhole(c.body, 'saved_cents') ?? 0, read.maybeWhole(c.body, 'per_lb_cents')) };
     }],
     // A grocery's barcode: what it is, teaching it, and forgetting it.
     ['GET', at('/scan'), async (c) => ({ json: await mine(c).scan(c.query.get('code') ?? '') })],

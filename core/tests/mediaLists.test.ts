@@ -316,6 +316,7 @@ it('upgrading from before lists: what was marked wanted is on its owner’s Want
   await db.run('ALTER TABLE shopping_trips DROP COLUMN card_off');
   await db.run('ALTER TABLE shopping_trips DROP COLUMN card_day');
   await db.run('ALTER TABLE shopping_trips DROP COLUMN card');
+  await db.run('ALTER TABLE prices DROP COLUMN per_lb_cents');
   await db.run('ALTER TABLE grocery DROP COLUMN treat');
   await db.run('ALTER TABLE grocery DROP COLUMN taxable');
   await db.run('ALTER TABLE ingredients DROP COLUMN treat');

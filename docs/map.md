@@ -88,13 +88,16 @@ Many routes live in one big file, `server/src/everydayRoutes.ts`. It also hands 
 - Page: `frontend/src/pages/Groceries.jsx`. Pieces: `frontend/src/components/groceryText.js`, `PasteList.jsx`,
   `ArrangeAisles.jsx`, `Scanner.jsx`, `BulkScan.jsx`
 - Routes: `server/src/everydayRoutes.ts` (`/api/kitchen/grocery`), `server/src/shoppingRoutes.ts` (`/api/shopping`:
-  prices, coupons, the running total)
+  prices, coupons, the running total, the trip budget, tax and treat money, and the price per pound)
 - Core: `core/src/kitchen.ts` (the list itself), `core/src/shopping.ts` (prices, total, coupons), `core/src/trips.ts`
   (done shopping at a store: becomes spending, and the card after it with use-by days), `core/src/keepTimes.ts`
   (suggested use-by days), `core/src/receipt.ts` (reading a receipt)
 - Tests: `core/tests/shopping.test.ts`, `groceryText.test.ts`, `aisles.test.ts`, `receipt.test.ts`,
   `receipts.test.ts`, `budgetTrips.test.ts`, `atHomeAndTripCard.test.ts`, `tripUseBy.test.ts`
-- Walk-throughs: `kitchen-week`, `grocery-line-scan`, `receipts`, `budget-trips`
+- In the store (price tag button, price per pound, the trip budget bar, treat money): `frontend/src/pages/Groceries.jsx`
+  (`PriceTag`, `TripMoneyForm`, the buggy bar), `frontend/src/components/priceTag.js` (reads a tag's words),
+  `core/src/shopping.ts` (`trip`, `setTripBudget`, `setMarks`, `setPrice` with `per_lb_cents`, migration 118)
+- Walk-throughs: `kitchen-week`, `grocery-line-scan`, `receipts`, `budget-trips`, `shopping-store`, `shopping-tools`
 
 ### Pantry and prices
 

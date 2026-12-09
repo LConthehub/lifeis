@@ -2845,6 +2845,14 @@ export const MIGRATIONS: Migration[] = [
       `CREATE INDEX idx_trip_items ON trip_items(trip_id)`,
     ],
   },
+  {
+    number: 118,
+    name: 'a price can be a price per pound, kept beside the total for the weight typed',
+    statements: [
+      // Sold by the pound: the shelf price per pound, in cents. `cents` is still what this weight came to.
+      `ALTER TABLE prices ADD COLUMN per_lb_cents INTEGER`,
+    ],
+  },
 ];
 
 export const LATEST =MIGRATIONS[MIGRATIONS.length - 1]!.number;

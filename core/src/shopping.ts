@@ -33,7 +33,7 @@ import { addDays, clean, dayNumber, dayOrNull, stamp, todayOf, type Clock } from
 import { likelyNextTrip, saleOf, type NextSale } from './nextTrip.ts';
 import * as units from './units.ts';
 
-export type LastPrice = { /** The full price: what was paid and what was saved on it. */ cents: number; /** What was saved on it, when something was; shown beside the full price. */ saved_cents: number; /** "2 lb", as it was bought. */ amount: string; store: string | null; day: string };
+export type LastPrice = { /** The price per pound, when it was sold by the pound. */ per_lb_cents?: number | null; /** The full price: what was paid and what was saved on it. */ cents: number; /** What was saved on it, when something was; shown beside the full price. */ saved_cents: number; /** "2 lb", as it was bought. */ amount: string; store: string | null; day: string };
 export type ShoppingLine = {
   /** The grocery line's id. */
   id: number;
@@ -47,6 +47,8 @@ export type ShoppingLine = {
   /** True when the price is last time's, standing in until the real one is typed. */
   assumed: boolean;
   last: LastPrice | null;
+  /** Sold by the pound: the shelf price per pound, in cents, kept with this line's price. Null when it was not. */
+  per_lb_cents: number | null;
   /** Coupons that could be used on this line. */
   coupons: number[];
   /** The store this is usually bought at, when one has been said. */
@@ -265,7 +267,7 @@ export function sizeOf(text: string | null | undefined): { quantity: number; uni
 const family = (unit: string | null) => (unit === null ? 'count' : units.kindOf(unit));
 /** What one "per" is for a unit: a pound, an ounce, each; but 100 g and 100 ml, since one gram costs next to nothing. */
 const perOf = (unit: string | null): { label: string; of: number } => (unit === null ? { label: 'each', of: 1 } : ['g', 'ml'].includes(unit) ? { label: `100 ${unit}`, of: 100 } : { label: unit, of: 1 });
-type PriceRow = { grocery_id: number | null; ingredient_id: number | null; label: string; cents: number; quantity: number | null; unit: string | null; store: string | null; day: string; assumed: number; saved_cents: number };
+type PriceRow = { grocery_id: number | null; ingredient_id: number | null; label: string; cents: number; quantity: number | null; unit: string | null; store: string | null; day: string; assumed: number; saved_cents: number; per_lb_cents: number | null };
 
 const keyOf = (line: { ingredient_id: number | null; label: string }) => (line.ingredient_id !== null ? `#${line.ingredient_id}` : `~${line.label.trim().toLowerCase()}`);
 
@@ -335,12 +337,12 @@ export function shopping(db: Db, owner: number, clock: Clock = () => new Date())
     const day = today();
     const lines = await db.all<Line>(`SELECT id, ingredient_id, label, quantity, unit, done, store FROM grocery WHERE ${mine()} ORDER BY id`);
     const prices = await db.all<PriceRow>(
-      `SELECT grocery_id, ingredient_id, label, cents, quantity, unit, store, day, assumed, saved_cents FROM prices WHERE ${mine()} ORDER BY day DESC, id DESC`);
+      `SELECT grocery_id, ingredient_id, label, cents, quantity, unit, store, day, assumed, saved_cents, per_lb_cents FROM prices WHERE ${mine()} ORDER BY day DESC, id DESC`);
     const onLine = new Map(prices.filter((p) => p.grocery_id !== null).map((p) => [p.grocery_id!, p]));
     // Last time's price: the newest one somebody actually saw, for the same ingredient, on some other line.
     const lastFor = (l: Line): LastPrice | null => {
       const found = prices.find((p) => p.assumed === 0 && p.grocery_id !== l.id && keyOf(p) === keyOf(l));
-      return found ? { cents: found.cents + found.saved_cents, saved_cents: found.saved_cents, amount: units.amount(found.quantity, found.unit), store: found.store, day: found.day } : null;
+      return found ? { cents: found.cents + found.saved_cents, saved_cents: found.saved_cents, amount: units.amount(found.quantity, found.unit), store: found.store, day: found.day, ...(found.per_lb_cents !== null ? { per_lb_cents: found.per_lb_cents } : {}) } : null;
     };
 
     // The newest price somebody saw at each store, for each thing: what the same thing cost in other places.
@@ -482,7 +484,7 @@ export function shopping(db: Db, owner: number, clock: Clock = () => new Date())
       next_deals: nextDeals,
       lines: lines.map((l) => ({
         id: l.id, price_cents: onLine.get(l.id)?.cents ?? null, saved_cents: onLine.get(l.id)?.saved_cents ?? 0, deal: l.done === 1 ? null : dealFor(l, storeOf(l)), size: onLine.has(l.id) ? units.amount(onLine.get(l.id)!.quantity, onLine.get(l.id)!.unit) : '',
-        assumed: onLine.get(l.id)?.assumed === 1, last: lastFor(l),
+        assumed: onLine.get(l.id)?.assumed === 1, last: lastFor(l), per_lb_cents: onLine.get(l.id)?.per_lb_cents ?? null,
         coupons: coupons.filter((c) => c.used_on === null && (c.days_left === null || c.days_left >= 0) && c.ingredient_id !== null && c.ingredient_id === l.ingredient_id).map((c) => c.id),
         usual_store: habitOf(l)?.usual_store ?? null, usual_size: units.amount(habitOf(l)?.usual_size_quantity, habitOf(l)?.usual_size_unit),
         likely_store: l.store ? proper(l.store) : habitOf(l)?.usual_store ?? lastFor(l)?.store ?? null, moved_to: l.store ? proper(l.store) : null, store: storeOf(l),
@@ -670,7 +672,7 @@ export function shopping(db: Db, owner: number, clock: Clock = () => new Date())
      * What a line on the list cost, in cents; null takes the price away again. `assumed` marks last time's
      * price standing in. The line's price is replaced, never added to.
      */
-    async setPrice(groceryId: number, price: number | null, assumed = false, barcode?: string | null, size?: string | null, saved = 0): Promise<Shopping> {
+    async setPrice(groceryId: number, price: number | null, assumed = false, barcode?: string | null, size?: string | null, saved = 0, perLb: number | null = null): Promise<Shopping> {
       const l = await line(db, groceryId);
       // The size bought: what was typed; else the amount on the list; else the packet's own; else the usual size; else what it was last time.
       const habit = l.ingredient_id !== null ? await db.get<Habit>(`SELECT id, usual_store, usual_size_quantity, usual_size_unit FROM ingredients WHERE id = ? AND ${mine()}`, [l.ingredient_id]) : undefined;
@@ -690,8 +692,8 @@ export function shopping(db: Db, owner: number, clock: Clock = () => new Date())
       await db.run(`DELETE FROM prices WHERE ${mine()} AND grocery_id = ?`, [groceryId]);
       if (price !== null) {
         await db.run(
-          'INSERT INTO prices (owner_id, ingredient_id, grocery_id, label, cents, saved_cents, quantity, unit, store, day, assumed, barcode, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
-          [owner, l.ingredient_id, groceryId, l.label, cents(price, 'A price'), assumed ? 0 : cents(saved, 'A saving'), l.quantity, l.unit, await setting(STORE), today(), assumed ? 1 : 0, barcode ? barcodeKey(barcode) : null, stamp(clock())]);
+          'INSERT INTO prices (owner_id, ingredient_id, grocery_id, label, cents, saved_cents, quantity, unit, store, day, assumed, barcode, per_lb_cents, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
+          [owner, l.ingredient_id, groceryId, l.label, cents(price, 'A price'), assumed ? 0 : cents(saved, 'A saving'), l.quantity, l.unit, await setting(STORE), today(), assumed ? 1 : 0, barcode ? barcodeKey(barcode) : null, perLb === null ? null : cents(perLb, 'A price per pound'), stamp(clock())]);
       }
       return summary();
     },

@@ -106,6 +106,20 @@ On the grocery list you can add:
 
 Coupons about to run out appear on the front page.
 
+## In the store: price tags, a trip budget and treat money
+
+The grey bar at the top of the list is **In the buggy**. It adds up what you have checked off as you shop.
+
+**Price tag.** Choose **Price tag** at the top of the list, then take a photo of the shelf tag. The words are read on your own device, and nothing is sent to anyone. Life Is shows the price it found, and the other prices on the tag, for you to check. Pick a thing on the list, or type a new one. Choosing **Put it in the buggy** checks it off at that price. A thing that was not on the list is added, then checked off. Above that button, Life Is says how much of the trip budget is left after it. Each line also has its own tag button.
+
+**Sold by the pound.** When a tag gives only a price per pound, Life Is asks for the weight. Type it, and the price is worked out. The price per pound is kept, and shows the next time you buy it.
+
+**A trip budget.** Under **More**, choose **Set a budget**. Type a budget for this trip, and a sales tax rate once. Tax is added only to things you mark **Taxable**, and nothing is taxed until you do. A bar under the total fills as things go in the buggy, tax included. Beside it is what is left of this month's food budget, when you have a budget for groceries. The trip budget is cleared when you choose **Done at** a store; the tax rate stays.
+
+**Treat money.** Type a treat amount with the budget. It is part of the budget, not extra. Once something is in the buggy, mark it **Treat** to count it against treat money. When the treat money is used up and another treat goes in, Life Is says so. The treat still goes in.
+
+The photo reading is free. The budget, tax and treat money are part of the one-time unlock, and after the free trial they can be read but not changed.
+
 ## When the shopping is done
 
 When you have checked off what you got at a store, choose **Done at** that store. Life Is fills in what the receipt should come to from the prices you paid. Type what the receipt really says, and press **Write it down**. It becomes a spending entry, so the [budget](money.html) counts it. If your bank later brings in the same charge, it is not counted twice.

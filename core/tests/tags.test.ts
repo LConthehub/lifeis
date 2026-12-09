@@ -127,7 +127,7 @@ it('carries the old recipe tags over: one top-level tag for each word, each owne
   for (const table of ['outdoor_harvest', 'outdoor_catch', 'outdoor_seasons', 'outdoor_gear', 'outdoor_trip_years', 'outdoor_trips', 'holiday_ticks', 'holiday_steps', 'holiday_decor', 'holiday_gifts', 'holiday_people', 'holiday_years', 'holidays']) await db.run(`DROP TABLE ${table}`);
   await db.run('ALTER TABLE plan_photos DROP COLUMN spot');
   await db.run('DROP TABLE trip_receipts');
-  for (const column of ['saved_cents', 'trip_id', 'claimed_on']) await db.run(`ALTER TABLE prices DROP COLUMN ${column}`);
+  for (const column of ['saved_cents', 'trip_id', 'claimed_on', 'per_lb_cents']) await db.run(`ALTER TABLE prices DROP COLUMN ${column}`);
   await db.run('ALTER TABLE stores DROP COLUMN adjust_days');
   for (const column of ['book', 'item', 'starts_on']) await db.run(`ALTER TABLE coupons DROP COLUMN ${column}`);
   await db.run('DROP TABLE shopping_trips'); // version 44 comes before

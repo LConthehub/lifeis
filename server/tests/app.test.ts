@@ -1590,10 +1590,15 @@ it('prices, the running total and coupons answer over the web, in whole cents', 
   // Clearing the list keeps what things cost.
   await admin.post('/api/kitchen/grocery/clear-done');
   const again = (await admin.post('/api/kitchen/grocery', { label: 'coffee' })).json[0].id;
-  expect((await admin.put(`/api/shopping/usual/${again}`, { store: 'Costco', size: '3 lb' })).json.lines).toEqual([{ id: again, price_cents: null, saved_cents: 0, deal: null, size: '', assumed: false,
+  expect((await admin.put(`/api/shopping/usual/${again}`, { store: 'Costco', size: '3 lb' })).json.lines).toEqual([{ id: again, price_cents: null, saved_cents: 0, deal: null, size: '', assumed: false, per_lb_cents: null,
     last: expect.objectContaining({ cents: 899, amount: '30 oz', store: 'Aldi on Main St' }), coupons: [], usual_store: 'Costco', usual_size: '3 lb', likely_store: 'Costco',
     moved_to: null, store: 'Costco', estimate_cents: 899, cheaper: null, taxable: false, treat: false }]);
   expect((await admin.put(`/api/shopping/usual/${again}`, { size: 'huge' })).status).toBe(400);
+  // Sold by the pound: the price per pound is kept with the weight's total.
+  await admin.post(`/api/kitchen/grocery/${again}/tick`, { done: true, put_away: false });
+  const byWeight = (await admin.put(`/api/shopping/prices/${again}`, { cents: 298, size: '1.5 lb', per_lb_cents: 199 })).json.lines.find((l: { id: number }) => l.id === again);
+  expect(byWeight).toMatchObject({ price_cents: 298, per_lb_cents: 199 });
+  expect((await admin.put(`/api/shopping/prices/${again}`, { cents: 298, per_lb_cents: -4 })).status).toBe(400);
 });
 
 it('a trip to a store, a moved line and a paid project cost answer over the web, and the bank charge is not counted again', async () => {

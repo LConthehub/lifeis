@@ -20,6 +20,16 @@ const centsOf = (typed) => {
   const value = Number.parseFloat(tidy);
   return tidy && Number.isFinite(value) && value >= 0 ? Math.round(value * 100) : null;
 };
+/**
+ * What to say when a treat goes into the buggy and the treat money is used up, from the money before and after. Nothing is blocked:
+ * the treat goes in either way. Empty when no treat was added, or when there is still treat money left.
+ */
+const treatNote = (before, after, label, sign) => {
+  const was = before.trip; const now = after.trip;
+  if (now.treat_cents === null || now.treat_spent_cents <= was.treat_spent_cents || now.treat_left_cents > 0) return '';
+  const over = now.treat_left_cents < 0 ? ` Treats are ${money(-now.treat_left_cents, sign)} over.` : '';
+  return was.treat_left_cents <= 0 ? `Treat money is used up. ${label} goes in anyway.${over}` : `${label} uses up the treat money. It goes in anyway.${over}`;
+};
 const shortDay = (day) => fromDateInput(day).toLocaleDateString(undefined, { day: 'numeric', month: 'short' });
 const couponWorth = (c, sign) => (c.percent_off !== null ? `${c.percent_off}% off` : `${money(c.cents_off, sign)} off`);
 const dealWorth = (d, sign) => (d.percent_off !== null ? `${d.percent_off}% off` : `${money(d.cents_off, sign)} off`);
@@ -37,6 +47,7 @@ export default function Groceries() {
   const [typed, setTyped] = useState({});           // prices being typed, by line
   const [sizes, setSizes] = useState({});           // sizes being typed, by line
   const [putAway, setPutAway] = useState(true);
+  const [treatSay, setTreatSay] = useState('');      // said when a treat goes in and the treat money is used up
   const [laterText, setLaterText] = useState('');
   // How the list is laid out: by aisle, or by the store each thing is got at. Remembered on this device.
   const [by, setBy] = useState(() => { try { return window.localStorage.getItem('grocery-by') === 'shop' ? 'shop' : 'aisle'; } catch { return 'aisle'; } });
@@ -71,17 +82,19 @@ export default function Groceries() {
     } catch (err) { setMessage(errorMessage(err, "Couldn't add it")); }
   };
   const price = async (g, cents, assumed = false, size = null) => {
-    try { setShop((await axios.put(`/api/shopping/prices/${g.id}`, { cents, assumed, size: size || null })).data); } catch (err) { setMessage(errorMessage(err, "Couldn't save that price")); loadShop(); }
+    try { const { data } = await axios.put(`/api/shopping/prices/${g.id}`, { cents, assumed, size: size || null }); setShop(data); return data; } catch (err) { setMessage(errorMessage(err, "Couldn't save that price")); loadShop(); return null; }
   };
   // Into the cart: with the price typed, or else last time's standing in. Out of it: the price goes too.
   const tick = async (g) => {
     const { data } = await axios.post(`/api/kitchen/grocery/${g.id}/tick`, { done: !g.done, put_away: putAway });
     setItems(data);
+    setTreatSay('');
     if (g.done) { await price(g, null); return; }
     const mine = centsOf(typed[g.id] ?? '');
     const last = lineOf(g).last;
     const size = (sizes[g.id] ?? '').trim();
-    if (mine !== null) await price(g, mine, false, size); else if (last) await price(g, last.cents, true, size); else loadShop();
+    const after = mine !== null ? await price(g, mine, false, size) : last ? await price(g, last.cents, true, size) : (loadShop(), null);
+    if (after) setTreatSay(treatNote(shop, after, g.label, sign));
     setTyped((all) => ({ ...all, [g.id]: undefined }));
     setSizes((all) => ({ ...all, [g.id]: undefined }));
   };
@@ -99,7 +112,10 @@ export default function Groceries() {
     try { setShop((await axios.put(`/api/shopping/move/${g.id}`, { store })).data); } catch (err) { setMessage(errorMessage(err, "Couldn't move that")); }
   };
   const mark = async (g, change) => {
-    try { setShop((await axios.put(`/api/shopping/marks/${g.id}`, change)).data); } catch (err) { setMessage(errorMessage(err, "Couldn't mark that")); }
+    try {
+      const { data } = await axios.put(`/api/shopping/marks/${g.id}`, change);
+      setShop(data); setTreatSay(change.treat ? treatNote(shop, data, g.label, sign) : '');
+    } catch (err) { setMessage(errorMessage(err, "Couldn't mark that")); }
   };
   // A line for the trip after this one: it leaves today's list and joins it again once this trip is done.
   const later = async (g) => {
@@ -146,6 +162,7 @@ export default function Groceries() {
     <div className="space-y-4">
       <div className="flex flex-wrap items-center gap-2">
         <h1 className="mr-auto text-xl font-semibold text-life-800 dark:text-life-50">Groceries</h1>
+        <button type="button" onClick={() => setModal({ tagNew: true })} className={`${quietButtonClass} min-h-[44px]`} data-tag-new><Icon of="receipt" /> Price tag</button>
         <button type="button" onClick={() => setModal({ scan: true })} className={`${quietButtonClass} min-h-[44px]`}><Icon of="scan" /> Scan</button>
       </div>
       <TripCard again={again} />
@@ -163,6 +180,20 @@ export default function Groceries() {
             {open.length > 0 && t.left_unknown > 0 && t.left_cents > 0 && `, and ${t.left_unknown} with no price yet`}
             {t.trolley_unpriced > 0 && ` · ${t.trolley_unpriced} in the buggy with no price`}
           </p>
+          {trip.budget_cents !== null && trip.budget_cents > 0 && (
+            <div className="mt-2" data-budget-bar-wrap>
+              <div role="progressbar" aria-label="Trip budget used" aria-valuemin={0} aria-valuemax={trip.budget_cents} aria-valuenow={Math.min(trip.total_cents, trip.budget_cents)}
+                className="flex h-2.5 w-full overflow-hidden rounded-full bg-white/25" data-budget-bar data-over={trip.over_budget ? 'yes' : 'no'}>
+                <div style={{ width: `${Math.min(100, Math.max(0, trip.total_cents - trip.treat_spent_cents) / trip.budget_cents * 100)}%` }} className={trip.over_budget ? 'bg-honey-100' : 'bg-white'} data-bar-food />
+                <div style={{ width: `${Math.min(100, Math.max(0, trip.treat_spent_cents) / trip.budget_cents * 100)}%` }} className="bg-honey-400" data-bar-treat />
+              </div>
+              <p className="mt-1 text-xs text-white/80" data-budget-line>
+                {trip.left_cents >= 0 ? `${money(trip.left_cents, sign)} left of ${money(trip.budget_cents, sign)}` : `${money(-trip.left_cents, sign)} over the ${money(trip.budget_cents, sign)} budget`}
+                {trip.tax_cents > 0 && `, with ${money(trip.tax_cents, sign)} tax`}
+              </p>
+            </div>
+          )}
+          {treatSay && <p className="mt-2 rounded-lg bg-honey-100 px-3 py-2 text-sm text-honey-700" role="status" data-treat-say>{treatSay}</p>}
         </div>
       )}
 
@@ -179,6 +210,7 @@ export default function Groceries() {
               {trip.tax_cents > 0 && <><dt className="text-gray-500 dark:text-life-300">Tax in that</dt><dd className="text-right tabular-nums text-gray-500 dark:text-life-300" data-tax>{money(trip.tax_cents, sign)}</dd></>}
               {trip.left_cents !== null && <><dt className="font-medium">{trip.left_cents >= 0 ? 'Left' : 'Over by'}</dt><dd className="text-right font-medium tabular-nums" data-left>{money(Math.abs(trip.left_cents), sign)}</dd></>}
               {trip.treat_cents !== null && <><dt>Treat money</dt><dd className="text-right tabular-nums" data-treat>{money(trip.treat_spent_cents, sign)} of {money(trip.treat_cents, sign)}</dd></>}
+              {shop.grocery_budget && <><dt className="text-gray-500 dark:text-life-300">Food this month</dt><dd className="text-right tabular-nums text-gray-500 dark:text-life-300" data-month-food>{shop.grocery_budget.left_cents >= 0 ? `${money(shop.grocery_budget.left_cents, sign)} left of ${money(shop.grocery_budget.planned_cents, sign)}` : `${money(-shop.grocery_budget.left_cents, sign)} over ${money(shop.grocery_budget.planned_cents, sign)}`}</dd></>}
               {trip.food_budget_cents !== null && trip.treat_cents !== null && <><dt className="text-gray-500 dark:text-life-300">Food budget</dt><dd className="text-right tabular-nums text-gray-500 dark:text-life-300" data-food>{money(trip.food_spent_cents, sign)} of {money(trip.food_budget_cents, sign)}</dd></>}
             </dl>
           )}
@@ -466,14 +498,19 @@ export default function Groceries() {
           <PriceForm line={lineOf(modal.price)} fixedSize={modal.price.amount} sign={sign} onTag={() => setModal({ tag: modal.price })} onSave={async (cents, size) => { await price(modal.price, cents, false, size); setModal(null); }} />
         </Modal>
       )}
+      {modal?.tagNew && (
+        <Modal title="Price tag" onClose={() => setModal(null)}>
+          <PriceTag line={null} lines={open} shop={shop} sign={sign} putAway={putAway} onSaved={(text, data, label) => { setModal(null); setMessage(text); if (data) setTreatSay(treatNote(shop, data, label, sign)); load(); }} />
+        </Modal>
+      )}
       {modal?.tag && (
         <Modal title={`Price tag: ${modal.tag.label}`} onClose={() => setModal(null)}>
-          <PriceTag line={modal.tag} shopLine={lineOf(modal.tag)} sign={sign} putAway={putAway} onSaved={(text) => { setModal(null); setMessage(text); load(); }} />
+          <PriceTag line={modal.tag} lines={open} shop={shop} sign={sign} putAway={putAway} onSaved={(text, data, label) => { setModal(null); setMessage(text); if (data) setTreatSay(treatNote(shop, data, label, sign)); load(); }} />
         </Modal>
       )}
       {modal?.money && (
         <Modal title="This trip's money" onClose={() => setModal(null)}>
-          <TripMoneyForm trip={trip} sign={sign} onSaved={(data) => { setShop(data); setModal(null); }} />
+          <TripMoneyForm trip={trip} food={shop.grocery_budget} sign={sign} onSaved={(data) => { setShop(data); setModal(null); }} />
         </Modal>
       )}
       {modal?.trip !== undefined && (
@@ -1061,22 +1098,35 @@ function LineScan({ line, sign, putAway, onChanged, onClose }) {
 
 /**
  * A photo of a shelf price tag, read on this device (nothing is sent anywhere). The price it finds is put in a box to check or fix,
- * and saving it is the same as typing a price: the line goes in the buggy at that price.
+ * and saving it is the same as typing a price: the line goes in the buggy at that price. With no line chosen (line is null), the
+ * tag is for a line on the list the person names, or for a new item, which is added to the list and put in the buggy. Sold by the
+ * pound: the price per pound is kept and the person types the weight.
  */
-function PriceTag({ line, shopLine, sign, putAway, onSaved }) {
+function PriceTag({ line, lines, shop, sign, putAway, onSaved }) {
+  const shopLine = (line && shop.lines.find((l) => l.id === line.id)) || { last: null, usual_size: '', price_cents: null, taxable: false, per_lb_cents: null };
+  const trip = shop.trip;
   const [progress, setProgress] = useState(null);
   const [error, setError] = useState('');
-  const [found, setFound] = useState(null);             // what the words said: { prices, unit, size }
+  const [found, setFound] = useState(null);             // what the words said: { prices, unit, size, per_lb_cents, by_the_pound }
   const [text, setText] = useState('');
   const [size, setSize] = useState('');
   const [pasting, setPasting] = useState('');
+  const [item, setItem] = useState('');                 // with no line chosen: what the tag is for
+  const [byPound, setByPound] = useState(false);
+  const [perLbText, setPerLbText] = useState('');
+  const [weightText, setWeightText] = useState('');
+  const lastPerLb = shopLine.per_lb_cents ?? shopLine.last?.per_lb_cents ?? null;
   const useWords = (words) => {
     const read = readPriceTag(words);
     setFound(read);
+    // With no line chosen, a line on the list named on the tag is the one.
+    if (!line && !item.trim()) { const named = lines.find((g) => words.toLowerCase().includes(g.label.toLowerCase())); if (named) setItem(named.label); }
+    if (read.by_the_pound) { setError(''); setByPound(true); setPerLbText((read.per_lb_cents / 100).toFixed(2)); setText(''); return; }
     if (read.price === null) { setError("Couldn't find a price in that. Try again with the tag straight on and in good light, or type the price below."); return; }
     setError('');
+    setByPound(false);
     setText((read.price / 100).toFixed(2));
-    if (!line.amount && read.size) setSize(read.size);
+    if (!line?.amount && read.size) setSize(read.size);
   };
   const choose = async (e) => {
     const file = e.target.files?.[0];
@@ -1091,15 +1141,36 @@ function PriceTag({ line, shopLine, sign, putAway, onSaved }) {
       useWords(words);
     } catch { setError("The photo couldn't be read on this device. You can type the price below."); } finally { setProgress(null); }
   };
-  const cents = centsOf(text);
+  const perLb = centsOf(perLbText);
+  const weight = Number.parseFloat(weightText.replace(',', '.'));
+  const weightOk = Number.isFinite(weight) && weight > 0 && weight <= 999;
+  const cents = byPound ? (perLb !== null && weightOk ? Math.round(perLb * weight) : null) : centsOf(text);
+  // Budget first: what the trip budget has left once this is in the buggy (with tax when the item is marked taxable).
+  const taxOn = (c) => (shopLine.taxable ? Math.round(c * trip.tax_bp / 10000) : 0);
+  const budgetAfter = trip.left_cents !== null && cents !== null
+    ? trip.left_cents - (cents + taxOn(cents)) + (line?.done && shopLine.price_cents !== null ? shopLine.price_cents + taxOn(shopLine.price_cents) : 0) : null;
+  const name = line ? line.label : item.trim();
   const save = async (e) => {
     e.preventDefault();
-    if (cents === null) return;
+    if (cents === null || !name) return;
     setError('');
     try {
-      if (!line.done) await axios.post(`/api/kitchen/grocery/${line.id}/tick`, { done: true, put_away: putAway });
-      await axios.put(`/api/shopping/prices/${line.id}`, { cents, assumed: false, size: line.amount ? null : size.trim() || null });
-      onSaved(`${line.label} is in the buggy at ${money(cents, sign)}.`);
+      let target = line;
+      let isNew = false;
+      if (!target) {
+        target = lines.find((g) => g.label.toLowerCase() === name.toLowerCase());
+        if (!target) {
+          const known = new Set(lines.map((g) => g.id));
+          const { data: all } = await axios.post('/api/kitchen/grocery', { label: name });
+          target = all.find((g) => !g.done && !known.has(g.id)) || all.find((g) => g.label.toLowerCase() === name.toLowerCase());
+          isNew = true;
+        }
+      }
+      if (!target.done) await axios.post(`/api/kitchen/grocery/${target.id}/tick`, { done: true, put_away: putAway });
+      const body = { cents, assumed: false, size: byPound ? `${weight} lb` : target.amount ? null : size.trim() || null };
+      if (byPound) body.per_lb_cents = perLb;
+      const { data } = await axios.put(`/api/shopping/prices/${target.id}`, body);
+      onSaved(`${target.label} is ${isNew ? 'on the list and ' : ''}in the buggy at ${money(cents, sign)}${byPound ? ` (${weight} lb at ${money(perLb, sign)} a pound)` : ''}.`, data, target.label);
     } catch (err) { setError(errorMessage(err, "Couldn't save that price")); }
   };
   const unitText = found?.unit ? `${found.unit.value < 1 ? `${Math.round(found.unit.value * 100)}¢` : money(Math.round(found.unit.value * 100), sign)} per ${found.unit.per}` : '';
@@ -1118,12 +1189,13 @@ function PriceTag({ line, shopLine, sign, putAway, onSaved }) {
         </details>
       </div>
       {error && <p className="text-sm text-red-600" role="alert" data-tag-error>{error}</p>}
-      {found && found.price !== null && (
+      {found && (found.price !== null || found.by_the_pound) && (
         <p className="text-xs text-gray-600 dark:text-life-100" data-tag-says>
-          The tag says {money(found.price, sign)}{found.size ? `, ${found.size}` : ''}{unitText ? `, ${unitText}` : ''}. Check it before you save.
+          {found.by_the_pound ? `The tag says ${money(found.per_lb_cents, sign)} a pound. Type the weight.`
+            : `The tag says ${money(found.price, sign)}${found.size ? `, ${found.size}` : ''}${unitText ? `, ${unitText}` : ''}. Check it before you save.`}
         </p>
       )}
-      {found && found.prices.length > 1 && (
+      {found && !byPound && found.prices.length > 1 && (
         <div className="flex flex-wrap items-center gap-2 text-xs text-gray-600 dark:text-life-100">
           <span>Other prices on it:</span>
           {found.prices.filter((p) => p !== cents).map((p) => (
@@ -1131,18 +1203,42 @@ function PriceTag({ line, shopLine, sign, putAway, onSaved }) {
           ))}
         </div>
       )}
-      <div className="grid grid-cols-2 gap-3">
-        <Field label={`Price (${sign})`}><input inputMode="decimal" value={text} onChange={(e) => setText(e.target.value)} placeholder={shopLine.last ? (shopLine.last.cents / 100).toFixed(2) : 'price'} className={inputClass} data-tag-price /></Field>
-        {line.amount ? <Field label="For"><input value={line.amount} disabled className={inputClass} /></Field>
-          : <Field label="Size"><input value={size} onChange={(e) => setSize(e.target.value)} placeholder={shopLine.usual_size || shopLine.last?.amount || '30 oz, 2 lb, 6'} className={inputClass} /></Field>}
-      </div>
-      <div className="text-right"><button type="submit" disabled={cents === null} className={`${buttonClass} min-h-[44px]`} data-tag-save>{line.done ? 'Save the price' : 'Put it in the buggy'}</button></div>
+      {!line && (
+        <Field label="What is it">
+          <input value={item} onChange={(e) => setItem(e.target.value)} list="tag-items" placeholder="on the list, or a new item" className={inputClass} data-tag-item />
+          <datalist id="tag-items">{lines.map((g) => <option key={g.id} value={g.label} />)}</datalist>
+        </Field>
+      )}
+      <label className="flex min-h-[44px] cursor-pointer items-center gap-2 text-sm text-gray-800 dark:text-life-50">
+        <input type="checkbox" checked={byPound} onChange={(e) => { setByPound(e.target.checked); if (e.target.checked && !perLbText && lastPerLb !== null) setPerLbText((lastPerLb / 100).toFixed(2)); }} className="h-5 w-5 accent-life-600" data-tag-by-pound /> Sold by the pound
+      </label>
+      {byPound ? (
+        <>
+          <div className="grid grid-cols-2 gap-3">
+            <Field label={`Per pound (${sign})`}><input inputMode="decimal" value={perLbText} onChange={(e) => setPerLbText(e.target.value)} placeholder="price" className={inputClass} data-tag-per-lb /></Field>
+            <Field label="Weight (lb)"><input inputMode="decimal" value={weightText} onChange={(e) => setWeightText(e.target.value)} placeholder="1.5" className={inputClass} data-tag-weight /></Field>
+          </div>
+          <p className="text-sm text-gray-800 dark:text-life-50" data-tag-total>{cents === null ? 'Type the weight to get the price.' : `${weight} lb comes to ${money(cents, sign)}.`}</p>
+        </>
+      ) : (
+        <div className="grid grid-cols-2 gap-3">
+          <Field label={`Price (${sign})`}><input inputMode="decimal" value={text} onChange={(e) => setText(e.target.value)} placeholder={shopLine.last ? (shopLine.last.cents / 100).toFixed(2) : 'price'} className={inputClass} data-tag-price /></Field>
+          {line?.amount ? <Field label="For"><input value={line.amount} disabled className={inputClass} /></Field>
+            : <Field label="Size"><input value={size} onChange={(e) => setSize(e.target.value)} placeholder={shopLine.usual_size || shopLine.last?.amount || '30 oz, 2 lb, 6'} className={inputClass} /></Field>}
+        </div>
+      )}
+      {budgetAfter !== null && (
+        <p className={`rounded-lg px-3 py-2 text-sm ${budgetAfter < 0 ? 'bg-honey-100 text-honey-700' : 'bg-life-50 text-life-800 dark:bg-life-800 dark:text-life-100'}`} role="status" data-tag-budget>
+          {budgetAfter >= 0 ? `${money(budgetAfter, sign)} left of the trip budget after this.` : `That puts the buggy ${money(-budgetAfter, sign)} over the trip budget. It can still go in.`}
+        </p>
+      )}
+      <div className="text-right"><button type="submit" disabled={cents === null || !name} className={`${buttonClass} min-h-[44px]`} data-tag-save>{line?.done ? 'Save the price' : 'Put it in the buggy'}</button></div>
     </form>
   );
 }
 
 /** The budget for this trip, treat money (part of it), and the tax rate. Tax is added only to items marked taxable. */
-function TripMoneyForm({ trip, sign, onSaved }) {
+function TripMoneyForm({ trip, food, sign, onSaved }) {
   const [budget, setBudget] = useState(trip.budget_cents === null ? '' : (trip.budget_cents / 100).toFixed(2));
   const [treat, setTreat] = useState(trip.treat_cents === null ? '' : (trip.treat_cents / 100).toFixed(2));
   const [tax, setTax] = useState(trip.tax_bp ? String(trip.tax_bp / 100) : '');
@@ -1168,6 +1264,7 @@ function TripMoneyForm({ trip, sign, onSaved }) {
         <Field label={`Treat money (${sign})`}><input inputMode="decimal" value={treat} onChange={(e) => setTreat(e.target.value)} placeholder="none" className={inputClass} data-treat-input /></Field>
       </div>
       <p className="text-xs text-gray-500 dark:text-life-300">Treat money comes out of the budget. It is not extra. Lines you mark as a treat count against it.</p>
+      {food && <p className="text-xs text-gray-500 dark:text-life-300" data-month-hint>Food budget this month: {money(Math.max(0, food.left_cents), sign)} left of {money(food.planned_cents, sign)}.</p>}
       <Field label="Sales tax (%)"><input inputMode="decimal" value={tax} onChange={(e) => setTax(e.target.value)} placeholder="no tax" className={inputClass} data-tax-input /></Field>
       <p className="text-xs text-gray-500 dark:text-life-300">Kept until you change it. Tax is added only to items you mark taxable. Nothing is taxed by default.</p>
       {error && <p className="text-sm text-red-600" role="alert">{error}</p>}
