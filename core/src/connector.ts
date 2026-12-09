@@ -715,7 +715,7 @@ const TOOLS: ToolDef[] = [
   },
   {
     name: 'remove_from_pantry', section: 'kitchen', add: true, trash: true, title: 'Remove pantry items to the trash', annotations: REMOVE,
-    description: 'Takes items out of the pantry, such as food that was thrown out or eaten up. Each item, with all its batches, goes to the person\'s trash, where the person can bring it back for 30 days. Give each item as its id from get_pantry, or its name. If a name fits more than one item, nothing is removed and you are told which items fit: ask the person which one, then use its id. To lower an amount and keep the item, use change_pantry, if it is allowed.',
+    description: 'Takes items out of the pantry, such as food that was thrown out or eaten up. Each item, with all its batches, goes to the person\'s trash, where the person can bring it back for 30 days. Give each item as its id from get_pantry, or its exact name. A name that is only part of an item\'s name, or fits more than one item, removes nothing: you are told which items fit, so ask the person which one, then use its id. To lower an amount and keep the item, use change_pantry, if it is allowed.',
     inputSchema: object({ items: pantryRefs }, ['items']),
     async run({ db, clock, live }, args) {
       const given = args.items;
@@ -734,12 +734,15 @@ const TOOLS: ToolDef[] = [
         }
         const key = labelKey(clean(one, 200) ?? '');
         if (!key) { unknown.push('an empty name'); continue; }
-        // The exact name wins over a partial one; a partial name must fit only one item.
+        // Only the exact name removes. A partial name never does, even when it fits one item ("milk" is not
+        // "Milk chocolate"): the item is named back, to be removed by its id once the person says so.
         const exact = items.filter((p) => labelKey(p.name) === key);
         const found = exact.length ? exact : items.filter((p) => labelKey(p.name).includes(key));
-        if (found.length === 1) chosen.set(found[0]!.id, found[0]!.name);
+        const list = () => joined(found.slice(0, 8).map((p) => `${p.id} ${p.name}${p.place ? ` (${p.place})` : ''}`));
+        if (exact.length === 1) chosen.set(found[0]!.id, found[0]!.name);
         else if (found.length === 0) unknown.push(`"${one}"`);
-        else asks.push(`"${one}" fits ${found.length} items: ${joined(found.slice(0, 8).map((p) => `${p.id} ${p.name}${p.place ? ` (${p.place})` : ''}`))}`);
+        else if (exact.length) asks.push(`"${one}" fits ${found.length} items: ${list()}`);
+        else asks.push(`"${one}" is not the exact name of any item. It is part of ${found.length === 1 ? 'the name of' : 'these'}: ${list()}`);
       }
       // Nothing is removed until every item is known, so a retry cannot remove twice.
       if (asks.length) return { text: `Which one? Nothing was removed. ${asks.join('. ')}. Ask the person which item, then use its id.`, what: 'Tried to remove pantry items (asked which one)' };

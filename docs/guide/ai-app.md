@@ -66,7 +66,7 @@ Each grocery line, event, reminder, title, meal and recipe it adds is marked "Ad
 
 Under **It may add things** is one more box, **It may move pantry items to the trash**. It is checked when you connect, and you can uncheck it then or later. With it, and with Kitchen checked, your AI app can take an item out of your pantry, with all its batches.
 
-It finds an item by the id Life Is gives it, or by its name. If a name fits more than one item, nothing is removed and it asks you which one. Removing is marked so your AI app asks you before it runs.
+It finds an item by the id Life Is gives it, or by its exact name. If a name is only part of an item's name ("milk" for "Milk chocolate"), or fits more than one item, nothing is removed and it asks you which one. Removing is marked so your AI app asks you before it runs.
 
 A removed item goes to your trash, in Settings under **Your data**. It waits there for 30 days, and **Bring back** puts it back as it was. After 30 days it is deleted for good. Your AI app never deletes anything for good.
 
