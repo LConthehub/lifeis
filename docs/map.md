@@ -510,6 +510,12 @@ Is with an API key, over the same `/api/...` addresses the pages use. It never c
 
 ### The look
 
+- The ticker (off by default, a switch in Settings, Look): lines are made in `core/src/ticker.ts`, answered at `/api/ticker`
+  by `server/src/tickerRoutes.ts` (kinds.ts row `ticker`), and the switch and the "tip done" flag live in `user_settings`
+  (`ticker_on`, `ticker_tip_done`), so there is no table. The band is `TickerBand` in `frontend/src/components/Ticker.jsx`
+  (styles `.life-ticker` in `frontend/src/index.css`, shared state in `frontend/src/tickerStore.js`), the one-time tip is
+  `TickerTip` on Home, and the switch is `TickerSwitch` in Settings. Tests: `core/tests/ticker.test.ts`, the ticker test
+  at the end of `server/tests/kinds.test.ts`. Walk-through: `ticker`.
 - The top bar and the wide flat stripe under it: `frontend/src/App.jsx` and `BarStripe` in
   `frontend/src/components/Art.jsx` (the colors are `life-stripe` in `frontend/tailwind.config.js`). The sign-in
   card has its own stripe in the same file.

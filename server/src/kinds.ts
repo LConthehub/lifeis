@@ -48,6 +48,8 @@ export const RULES: Record<string, Rule> = {
   'account': { kid: true, kidOwn: true, helper: 'open' },
   'life': { kid: true, kidOwn: true, helper: 'open' },
   'health': { kid: true, kidOwn: true, helper: 'open' },
+  // The ticker's own switch and its lines; the lines hold only what that sign-in already reaches (tickerRoutes.ts).
+  'ticker': { kid: true, kidOwn: true, helper: 'any' },
   // What you deleted yourself, for 30 days. A helper deletes nothing, so has none.
   'trash': kidOwn,
 

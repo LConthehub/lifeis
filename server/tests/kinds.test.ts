@@ -545,3 +545,29 @@ it('someone in Caring for can be shared with adults only, so their visits are ne
   expect((await hank.put(`/api/care/${mom.json.id}/sharing`, { people: [ownerId] })).status).toBe(200);
   expect(JSON.stringify((await owner.get('/api/calendar?start=2046-03-04&days=7')).json)).toMatch(/Heart clinic/);
 });
+
+it('the ticker is off for everyone; each sign-in turns on its own; a helper has none to show', async () => {
+  const { owner, hank } = await household();
+  const kid = await signedIn('charlie');
+  const helper = await signedIn('loretta');
+  await owner.post('/api/kitchen/plan', { day: new Date(Date.now() + 86_400_000).toISOString().slice(0, 10), meal: 'dinner', title: 'Turkey and mash' });
+  await owner.put('/api/kitchen/pantry', { name: 'Eggs', quantity: 1, unit: 'dozen', low_at: 2 });
+  for (const who of [owner, hank, kid]) expect((await who.get('/api/ticker')).json).toEqual({ available: true, on: false, tip_done: false, lines: [] });
+  expect((await helper.get('/api/ticker')).json).toEqual({ available: false, on: false, tip_done: false, lines: [] });
+
+  const turned = (await kid.put('/api/ticker', { on: true })).json;
+  expect(turned.on).toBe(true);
+  expect(turned.tip_done).toBe(true);
+  expect(turned.lines.join(' ')).toMatch(/Turkey and mash/);
+  expect((await owner.get('/api/ticker')).json.on).toBe(false);
+  expect((await hank.get('/api/ticker')).json.tip_done).toBe(false);
+
+  // A helper may flip the switch, but is given nothing to scroll.
+  const flipped = (await helper.put('/api/ticker', { on: true })).json;
+  expect(flipped).toMatchObject({ available: false, on: true, lines: [] });
+
+  const mine = (await owner.put('/api/ticker', { on: true })).json;
+  expect(mine.lines.join(' ')).toMatch(/Turkey and mash/);
+  expect(mine.lines.join(' ')).toMatch(/Running low: Eggs/);
+  expect((await owner.put('/api/ticker', { tip_done: 'yes' })).status).toBe(422);
+});

@@ -18,6 +18,7 @@ import { whoText, whenText } from './Mail';
 import { money as moneyText } from '../components/Budget';
 import { clockWords, timesInWords } from '../clock';
 import Modal, { buttonClass, quietButtonClass, cardClass, HowThisWorks, shortDay, fromDateInput, minutesText, toDateInput, Details, errorDetails, errorMessage } from '../components/ui';
+import { TickerTip } from '../components/Ticker';
 
 /** A weather mark from the server: an icon where there is one, else the mark as sent. */
 const Weather = ({ mark, size }) => (hasIcon(mark) ? <Icon of={mark} size={size} /> : <span aria-hidden="true">{mark}</span>);
@@ -453,6 +454,7 @@ export default function Home({ user }) {
         <button type="button" onClick={() => setChoosing(true)} className={quietButtonClass}>Customize</button>
       </div>
 
+      <TickerTip />
       <StartCard onChanged={load} />
       <WeeklyCard />
 

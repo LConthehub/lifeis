@@ -309,12 +309,12 @@ export default function Groceries() {
               {inGroup(aisle).map((g) => {
                 const l = lineOf(g);
                 return (
-                  <li key={g.id} className="flex flex-wrap items-center gap-x-0.5 gap-y-0 py-1">
+                  <li key={g.id} className="flex flex-wrap items-start gap-x-0.5 gap-y-0 py-1">
                     <label className="min-h-11 -mx-3 flex h-11 w-11 shrink-0 cursor-pointer items-center justify-center"><input type="checkbox" checked={false} onChange={() => tick(g)} aria-label={`Got ${g.label}`} className="h-5 w-5 accent-life-600" /></label>
                     <span className="min-w-[8rem] flex-1 basis-[calc(100%-2rem)] pl-2 text-sm sm:basis-0">
                       {g.ingredient_id
                         ? <button type="button" onClick={() => setModal({ usual: g })} aria-label={`${g.label}: where and what size`} className="py-3 text-left text-gray-800 hover:underline dark:text-life-50">{g.label}</button>
-                        : <span className="text-gray-800 dark:text-life-50">{g.label}</span>}
+                        : <span className="inline-block py-3 text-gray-800 dark:text-life-50">{g.label}</span>}
                       {(g.amount || l.usual_size) && <span className="ml-2 text-gray-500 dark:text-life-300">{g.amount || l.usual_size}</span>}
                       {by !== 'shop' && coldRank(aisle) > 0 && g.aisle && <span className="ml-2 rounded bg-life-50 px-1.5 text-[11px] text-life-700 dark:bg-life-700 dark:text-life-100">{g.aisle}</span>}
                       {by !== 'shop' && l.usual_store && <span className="ml-2 rounded bg-life-50 px-1.5 text-[11px] text-life-700 dark:bg-life-700 dark:text-life-100">{l.usual_store}</span>}

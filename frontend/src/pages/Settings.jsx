@@ -29,6 +29,7 @@ import BusyLink from '../components/BusyLink';
 import UnlockButtons, { AddWindows } from '../components/UnlockButtons';
 import SecondCopy from '../components/SecondCopy';
 import ServiceRow from '../components/ServiceRow';
+import { TickerSwitch } from '../components/Ticker';
 
 const IDLE_TEXT = { 5: '5 minutes', 15: '15 minutes', 30: '30 minutes', 60: '1 hour', 120: '2 hours', 480: '8 hours', 0: 'Stay signed in' };
 
@@ -149,7 +150,7 @@ function Look() {
     else document.documentElement.classList.toggle('dark', c === 'dark' || (c === 'system' && window.matchMedia('(prefers-color-scheme: dark)').matches));
   };
   return (
-    <Titled title="Look" hint="Cream paper by day, a deep chocolate night after dark. This is kept on this device only.">
+    <Titled title="Look" hint="Cream paper by day, a deep chocolate night after dark. Light or dark is kept on this device only.">
       <fieldset>
         <legend className="sr-only">Look</legend>
         <div className="grid gap-2 sm:grid-cols-3" data-look-choices>
@@ -167,6 +168,7 @@ function Look() {
           ))}
         </div>
       </fieldset>
+      <TickerSwitch />
     </Titled>
   );
 }

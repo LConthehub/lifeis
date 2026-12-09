@@ -61,6 +61,8 @@ Under the top bar, each part has its own tabs, such as Week, Groceries and Recip
 
 Only the parts you chose in step 3 above show up. You can change that in Settings.
 
+**The ticker.** The stripe under the top bar can scroll a few short lines: your next planned meal, your next reminder and what is running low. It is off until you turn it on. Open **Settings › Look** and check **Show a ticker under the top bar**. The front page tells you about it once, with a **Not now** button, and then does not bring it up again. **Pause** stops the scrolling, and **Play** starts it. If your device asks for less motion, nothing scrolls: the lines show one at a time. With nothing to say there is no band, only the usual stripe. The ticker reads your own things on your own Life Is and sends nothing anywhere. A kid sees only what they can already open. A helper sees no lines, because the plan and the pantry are not shared with helpers.
+
 ## Finding things
 
 Press `/` anywhere, or tap the magnifying glass, and type. One search covers recipes, things, places, books, pets, upkeep and plans. Type "kettle" and it says which shelf or box it is on. A thing that has pieces is found by the names of its pieces too.

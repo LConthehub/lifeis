@@ -26,6 +26,7 @@ import { moneyRoutes } from './moneyRoutes.ts';
 import { splitRoutes } from './splitRoutes.ts';
 import { assistantRoutes } from './assistantRoutes.ts';
 import { pausedRoutes } from './pausedRoutes.ts';
+import { tickerRoutes } from './tickerRoutes.ts';
 import { privacyRoutes } from './privacyRoutes.ts';
 import { firstStepRoutes } from './firstStepRoutes.ts';
 import { actionRoutes } from './actionRoutes.ts';
@@ -592,6 +593,7 @@ export function everydayRoutes(db: Db, options: Outside = {}): Route[] {
     ...splitRoutes(db),
     ...assistantRoutes(db, options.assistant),
     ...pausedRoutes(db),
+    ...tickerRoutes(db),
     ...privacyRoutes(db),
     ...firstStepRoutes(db, options.assistant),
     ...actionRoutes(db),

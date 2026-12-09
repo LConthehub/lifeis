@@ -154,6 +154,8 @@ export { manual, manualFor, manualHtml, MANUAL_SECTIONS } from './manual.ts';
 export { backupCopy, copyDue, copyProblem, COPY_SERVICE, KEEP_COPIES } from './backupCopy.ts';
 export type { CopyState, CopyTarget, CopyTools, CopyPlace } from './backupCopy.ts';
 export { busyLink, busyFor, busyHtml, busyBlocks, BUSY_DAYS } from './busy.ts';
+export { ticker, tickerLines, TICKER_LINES } from './ticker.ts';
+export type { TickerReach, TickerState } from './ticker.ts';
 export type { BusyLink, SharedBusy, BusyDay } from './busy.ts';
 export { homeServices, SERVICE_COLORS, SERVICE_ICONS } from './homeServices.ts';
 export type { ServiceInput, ServiceList, ServiceView, SharedService } from './homeServices.ts';

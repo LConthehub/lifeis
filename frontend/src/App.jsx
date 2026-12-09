@@ -89,6 +89,8 @@ import AccessNote from './components/AccessNote';
 import { ChatButton } from './components/Assistant';
 import { clearChat } from './assistantChat';
 import Art, { BarStripe } from './components/Art';
+import { TickerBand, TickerTip } from './components/Ticker';
+import { refreshTicker } from './tickerStore';
 import PageLoading from './components/PageLoading';
 import { cardClass } from './components/ui';
 import lazyPage from './lazyPage';
@@ -401,6 +403,8 @@ function Shell({ user, demo = false, onLogout, onHide = null }) {
   const [life, setLife] = useState(null);
   const loadLife = useCallback(() => { axios.get('/api/life').then(({ data }) => setLife(data)).catch(() => {}); }, []);
   useEffect(() => { loadLife(); }, [loadLife]);
+  // The ticker's lines are read again on each page, so they follow what changed.
+  useEffect(() => { refreshTicker(); }, [pathname]);
   // The tab, and a screen reader, say which page this is: the page's own top heading, then the name.
   useEffect(() => {
     const name = () => {
@@ -458,7 +462,7 @@ function Shell({ user, demo = false, onLogout, onHide = null }) {
           )}
         </div>
         {/* The artwork's bands (plum, green, gold, orange) with the bar's brown between them. */}
-        <BarStripe />
+        <TickerBand plain={<BarStripe />} />
       </header>
       <main className="mx-auto max-w-5xl px-3 min-[360px]:px-4 pb-[calc(5.5rem+env(safe-area-inset-bottom))] pt-4 sm:px-4 sm:pb-4 xl:max-w-6xl print:pb-4">
         {/* The page is a sheet of frosted glass over the cream (or coffee), so everything on it reads clearly. */}
@@ -585,6 +589,7 @@ function OtherKindsHome({ user }) {
   return (
     <section className="space-y-4" data-other-home>
       <h1 className="font-display text-xl font-bold text-life-800 dark:text-life-50">Hi {user.name}</h1>
+      <TickerTip />
       {helper
         ? <p className="text-sm text-gray-700 dark:text-life-100">You can look at what an adult shares with you, and check things off. You can't add, change or remove.</p>
         : <p className="text-sm text-gray-700 dark:text-life-100">Here is what you can open. Money and the things adults keep private are not here.</p>}
