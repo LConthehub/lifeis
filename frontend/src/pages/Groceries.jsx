@@ -61,9 +61,11 @@ export default function Groceries() {
     ? `${state.added} item${state.added === 1 ? '' : 's'} from the week's meals.${state.check?.length ? ` You have some ${state.check.join(', ')}: check there's enough.` : ''}` : '');
   const [next, setNext] = useState({ items: [], likely_day: '', cold_last: true, unavailable: true });   // the next-trip list, and whether cold food goes last
   const loadNext = useCallback(() => axios.get('/api/kitchen/next-trip').then(({ data }) => setNext(data)).catch(() => {}), []);
+  const [wish, setWish] = useState({ people: [], unavailable: true });   // gift wishlists, one for each person (adults only)
+  const loadWish = useCallback(() => axios.get('/api/wishlist').then(({ data }) => setWish(data)).catch(() => setWish({ people: [], unavailable: true })), []);
   const loadShop = useCallback(() => axios.get('/api/shopping').then(({ data }) => setShop(data)).catch(() => {}), []);
   const loadHome = useCallback(() => axios.get('/api/kitchen/grocery/at-home').then(({ data }) => { setHome(data); return data; }).catch(() => []), []);
-  const load = useCallback(() => { axios.get('/api/kitchen/grocery').then(({ data }) => setItems(data)).catch(() => setItems([])); loadShop(); loadHome(); loadNext(); }, [loadShop, loadHome, loadNext]);
+  const load = useCallback(() => { axios.get('/api/kitchen/grocery').then(({ data }) => setItems(data)).catch(() => setItems([])); loadShop(); loadHome(); loadNext(); loadWish(); }, [loadShop, loadHome, loadNext, loadWish]);
   useEffect(() => { load(); }, [load]);
   if (!items || !shop) return null;
 
@@ -123,6 +125,9 @@ export default function Groceries() {
   // A line for the trip after this one: it leaves today's list and joins it again once this trip is done.
   const later = async (g) => {
     try { setNext((await axios.post('/api/kitchen/next-trip', { grocery_id: g.id })).data); setMessage(`${g.label} is on the next-trip list. It joins this list once this trip is done.`); load(); } catch (err) { setMessage(errorMessage(err, "Couldn't move that")); }
+  };
+  const wishCall = async (call) => {
+    try { setWish((await call()).data); } catch (err) { setMessage(errorMessage(err, "Couldn't change the wishlist")); loadWish(); }
   };
   const nextCall = async (call, then) => {
     try { setNext((await call()).data); loadShop(); if (then) then(); } catch (err) { setMessage(errorMessage(err, "Couldn't change the next-trip list")); loadNext(); }
@@ -409,6 +414,39 @@ export default function Groceries() {
         </section>
       )}
 
+      {!wish.unavailable && wish.people.some((p) => p.items.length > 0) && (
+        <section className={cardClass} data-wishlists aria-label="Wishlists">
+          <h2 className="font-semibold text-life-800 dark:text-life-50">Wishlists</h2>
+          <p className="text-xs text-gray-500 dark:text-life-300">Gifts you spotted. Someone who signs in never sees their own list.</p>
+          {wish.people.filter((p) => p.items.length > 0).map((p) => (
+            <div key={p.key} className="mt-2" data-wish-person={p.name}>
+              <h3 className="text-sm font-medium text-gray-800 dark:text-life-50">{p.name}</h3>
+              <ul className="divide-y divide-life-50 dark:divide-life-700">
+                {p.items.map((it) => (
+                  <li key={it.id} className="py-2" data-wish-item={it.label}>
+                    <div className="flex items-center gap-2">
+                      <span className="min-w-0 flex-1 text-sm text-gray-800 dark:text-life-50">{it.label}
+                        {it.cents !== null && <span className="ml-2 text-gray-500 dark:text-life-300">{money(it.cents, sign)}</span>}
+                        {it.store && <span className="ml-2 text-gray-500 dark:text-life-300">at {it.store}</span>}
+                      </span>
+                      <button type="button" onClick={() => wishCall(() => axios.delete(`/api/wishlist/${it.id}`))} className="flex h-11 w-11 shrink-0 items-center justify-center text-xs text-gray-400 hover:text-red-600" aria-label={`Take ${it.label} off the wishlist for ${p.name}`}>✕</button>
+                    </div>
+                    {it.sale && (
+                      <p className={`text-xs ${it.sale.soon ? 'font-medium text-honey-700' : 'text-gray-500 dark:text-life-300'}`} data-wish-sale>
+                        {it.sale.over ? `Sale ended ${shortDay(it.sale.until)}` : `Sale ends ${shortDay(it.sale.until)}`}
+                      </p>
+                    )}
+                    <label className="flex min-h-[44px] items-center gap-2 text-xs text-gray-500 dark:text-life-300">Sale ends
+                      <input type="date" value={it.sale?.until || ''} onChange={(e) => wishCall(() => axios.put(`/api/wishlist/${it.id}`, { sale_until: e.target.value || null }))} aria-label={`Day the sale ends for ${it.label}`} className={`${inputClass} min-h-[44px] !w-40`} />
+                    </label>
+                  </li>
+                ))}
+              </ul>
+            </div>
+          ))}
+        </section>
+      )}
+
       {done.length > 0 && (
         <div className={cardClass}>
           <div className="mb-1 flex items-center justify-between">
@@ -504,12 +542,12 @@ export default function Groceries() {
       )}
       {modal?.tagNew && (
         <Modal title="Price tag" onClose={() => setModal(null)}>
-          <PriceTag line={null} lines={open} shop={shop} sign={sign} putAway={putAway} onSaved={(text, data, label) => { setModal(null); setMessage(text); if (data) setTreatSay(treatNote(shop, data, label, sign)); load(); }} />
+          <PriceTag line={null} lines={open} shop={shop} sign={sign} putAway={putAway} people={wish.unavailable ? [] : wish.people} onSaved={(text, data, label) => { setModal(null); setMessage(text); if (data) setTreatSay(treatNote(shop, data, label, sign)); load(); }} />
         </Modal>
       )}
       {modal?.tag && (
         <Modal title={`Price tag: ${modal.tag.label}`} onClose={() => setModal(null)}>
-          <PriceTag line={modal.tag} lines={open} shop={shop} sign={sign} putAway={putAway} onSaved={(text, data, label) => { setModal(null); setMessage(text); if (data) setTreatSay(treatNote(shop, data, label, sign)); load(); }} />
+          <PriceTag line={modal.tag} lines={open} shop={shop} sign={sign} putAway={putAway} people={wish.unavailable ? [] : wish.people} onSaved={(text, data, label) => { setModal(null); setMessage(text); if (data) setTreatSay(treatNote(shop, data, label, sign)); load(); }} />
         </Modal>
       )}
       {modal?.money && (
@@ -1106,7 +1144,7 @@ function LineScan({ line, sign, putAway, onChanged, onClose }) {
  * tag is for a line on the list the person names, or for a new item, which is added to the list and put in the buggy. Sold by the
  * pound: the price per pound is kept and the person types the weight.
  */
-function PriceTag({ line, lines, shop, sign, putAway, onSaved }) {
+function PriceTag({ line, lines, shop, sign, putAway, people = [], onSaved }) {
   const shopLine = (line && shop.lines.find((l) => l.id === line.id)) || { last: null, usual_size: '', price_cents: null, taxable: false, per_lb_cents: null };
   const trip = shop.trip;
   const [progress, setProgress] = useState(null);
@@ -1119,6 +1157,10 @@ function PriceTag({ line, lines, shop, sign, putAway, onSaved }) {
   const [byPound, setByPound] = useState(false);
   const [perLbText, setPerLbText] = useState('');
   const [weightText, setWeightText] = useState('');
+  const [where, setWhere] = useState('buggy');          // where the tag goes: 'buggy' (today), 'next' (next-trip list) or 'wish' (a person's wishlist)
+  const [person, setPerson] = useState(people[0]?.key || '');
+  const [storeText, setStoreText] = useState(shop.store || '');
+  const [saleDay, setSaleDay] = useState('');
   const lastPerLb = shopLine.per_lb_cents ?? shopLine.last?.per_lb_cents ?? null;
   const useWords = (words) => {
     const read = readPriceTag(words);
@@ -1148,7 +1190,8 @@ function PriceTag({ line, lines, shop, sign, putAway, onSaved }) {
   const perLb = centsOf(perLbText);
   const weight = Number.parseFloat(weightText.replace(',', '.'));
   const weightOk = Number.isFinite(weight) && weight > 0 && weight <= 999;
-  const cents = byPound ? (perLb !== null && weightOk ? Math.round(perLb * weight) : null) : centsOf(text);
+  const pound = byPound && where === 'buggy';
+  const cents = pound ? (perLb !== null && weightOk ? Math.round(perLb * weight) : null) : centsOf(text);
   // Budget first: what the trip budget has left once this is in the buggy (with tax when the item is marked taxable).
   const taxOn = (c) => (shopLine.taxable ? Math.round(c * trip.tax_bp / 10000) : 0);
   const budgetAfter = trip.left_cents !== null && cents !== null
@@ -1165,8 +1208,23 @@ function PriceTag({ line, lines, shop, sign, putAway, onSaved }) {
   }, [name]);
   const save = async (e) => {
     e.preventDefault();
-    if (cents === null || !name) return;
+    if (!name || (where === 'buggy' && cents === null)) return;
     setError('');
+    if (where !== 'buggy') {
+      try {
+        if (where === 'next') {
+          const same = line || lines.find((g) => g.label.toLowerCase() === name.toLowerCase());
+          await axios.post('/api/kitchen/next-trip', { ...(same ? { grocery_id: same.id } : { label: name }), sale_until: saleDay || null });
+          onSaved(`${name} is on the next-trip list${saleDay ? `, with the sale ending ${shortDay(saleDay)}` : ''}.`, null, name);
+        } else {
+          const who = people.find((p) => p.key === person);
+          if (!who) return;
+          await axios.post('/api/wishlist', { for_user: who.user_id, for_member: who.member_id, label: name, cents, store: storeText.trim() || null, sale_until: saleDay || null });
+          onSaved(`${name} is on the wishlist for ${who.name}.`, null, name);
+        }
+      } catch (err) { setError(errorMessage(err, "Couldn't save that")); }
+      return;
+    }
     try {
       let target = line;
       let isNew = false;
@@ -1186,6 +1244,7 @@ function PriceTag({ line, lines, shop, sign, putAway, onSaved }) {
       onSaved(`${target.label} is ${isNew ? 'on the list and ' : ''}in the buggy at ${money(cents, sign)}${byPound ? ` (${weight} lb at ${money(perLb, sign)} a pound)` : ''}.`, data, target.label);
     } catch (err) { setError(errorMessage(err, "Couldn't save that price")); }
   };
+  const chosen = people.find((p) => p.key === person) || people[0] || null;
   const unitText = found?.unit ? `${found.unit.value < 1 ? `${Math.round(found.unit.value * 100)}¢` : money(Math.round(found.unit.value * 100), sign)} per ${found.unit.per}` : '';
   return (
     <form onSubmit={save} className="space-y-3" data-price-tag>
@@ -1222,10 +1281,28 @@ function PriceTag({ line, lines, shop, sign, putAway, onSaved }) {
           <datalist id="tag-items">{lines.map((g) => <option key={g.id} value={g.label} />)}</datalist>
         </Field>
       )}
-      <label className="flex min-h-[44px] cursor-pointer items-center gap-2 text-sm text-gray-800 dark:text-life-50">
+      <div role="radiogroup" aria-label="Put it" className="space-y-1" data-tag-where>
+        <p className="text-sm font-medium text-gray-800 dark:text-life-50">Put it</p>
+        {[['buggy', 'In the buggy'], ['next', 'On the next trip'], ...(chosen ? [['wish', `On the wishlist for ${chosen.name}`]] : [])].map(([key, words]) => (
+          <button key={key} type="button" role="radio" aria-checked={where === key} onClick={() => setWhere(key)}
+            className={`flex min-h-[44px] w-full items-center rounded-xl border px-3 text-left text-sm ${where === key ? 'border-life-700 bg-life-100 font-medium text-life-800 dark:bg-life-700 dark:text-life-50' : 'border-life-200 text-gray-800 dark:border-life-600 dark:text-life-50'}`} data-tag-where-option={key}>{words}</button>
+        ))}
+        {where === 'wish' && people.length > 1 && (
+          <Field label="Wishlist for"><select value={chosen?.key || ''} onChange={(e) => setPerson(e.target.value)} className={`${inputClass} min-h-[44px]`} data-tag-person>{people.map((p) => <option key={p.key} value={p.key}>{p.name}</option>)}</select></Field>
+        )}
+        {where === 'wish' && chosen?.user_id !== null && chosen && <p className="text-xs text-gray-500 dark:text-life-300">{chosen.name} will not see this.</p>}
+      </div>
+      {where !== 'buggy' && (
+        <div className="grid grid-cols-1 gap-3">
+          {where === 'wish' && <Field label="Store"><input value={storeText} onChange={(e) => setStoreText(e.target.value)} list="my-shops" placeholder="which store" className={inputClass} data-tag-store /></Field>}
+          <Field label="Sale ends (optional)"><input type="date" value={saleDay} onChange={(e) => setSaleDay(e.target.value)} className={inputClass} data-tag-sale /></Field>
+          <p className="text-xs text-gray-500 dark:text-life-300">{where === 'next' ? 'Life Is reminds you before the sale ends.' : 'Life Is reminds you before the sale ends. The price is optional.'}</p>
+        </div>
+      )}
+      {where === 'buggy' && <label className="flex min-h-[44px] cursor-pointer items-center gap-2 text-sm text-gray-800 dark:text-life-50">
         <input type="checkbox" checked={byPound} onChange={(e) => { setByPound(e.target.checked); if (e.target.checked && !perLbText && lastPerLb !== null) setPerLbText((lastPerLb / 100).toFixed(2)); }} className="h-5 w-5 accent-life-600" data-tag-by-pound /> Sold by the pound
-      </label>
-      {byPound ? (
+      </label>}
+      {pound ? (
         <>
           <div className="grid grid-cols-2 gap-3">
             <Field label={`Per pound (${sign})`}><input inputMode="decimal" value={perLbText} onChange={(e) => setPerLbText(e.target.value)} placeholder="price" className={inputClass} data-tag-per-lb /></Field>
@@ -1246,12 +1323,12 @@ function PriceTag({ line, lines, shop, sign, putAway, onSaved }) {
           <button type="button" onClick={() => setHaveShut(name)} className="inline-flex min-h-[44px] items-center underline" data-tag-have-ok>Dismiss</button>
         </p>
       )}
-      {budgetAfter !== null && (
+      {where === 'buggy' && budgetAfter !== null && (
         <p className={`rounded-lg px-3 py-2 text-sm ${budgetAfter < 0 ? 'bg-honey-100 text-honey-700' : 'bg-life-50 text-life-800 dark:bg-life-800 dark:text-life-100'}`} role="status" data-tag-budget>
           {budgetAfter >= 0 ? `${money(budgetAfter, sign)} left of the trip budget after this.` : `That puts the buggy ${money(-budgetAfter, sign)} over the trip budget. It can still go in.`}
         </p>
       )}
-      <div className="text-right"><button type="submit" disabled={cents === null || !name} className={`${buttonClass} min-h-[44px]`} data-tag-save>{line?.done ? 'Save the price' : 'Put it in the buggy'}</button></div>
+      <div className="text-right"><button type="submit" disabled={!name || (where === 'buggy' && cents === null)} className={`${buttonClass} min-h-[44px]`} data-tag-save>{where === 'next' ? 'Keep for next trip' : where === 'wish' ? 'Put on the wishlist' : line?.done ? 'Save the price' : 'Put it in the buggy'}</button></div>
     </form>
   );
 }

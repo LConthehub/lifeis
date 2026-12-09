@@ -86,6 +86,8 @@ export function areaOf(path: string): HookArea | null {
   const rest = path.replace(/^\/api\//, '');
   // A gift line on a holiday is a gift idea: in no part, wherever its address sits.
   if (/(^|\/)gifts(\/|$)/.test(rest)) return null;
+  // A wish on someone's wishlist is a gift idea too.
+  if (/(^|\/)wishlist(\/|$)/.test(rest)) return null;
   const found = AREA_PATHS.find(([start]) => rest === start || rest.startsWith(start + '/'));
   return found?.[1] ?? null;
 }

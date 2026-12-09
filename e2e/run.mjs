@@ -123,6 +123,7 @@ const SUITE = [
   { specs: ['shopping-home'], account: TRIAL },
   { specs: ['you-have-this'], account: TRIAL },
   { specs: ['shopping-lists'], account: TRIAL },
+  { specs: ['next-trip'], account: TRIAL },
   { specs: ['prep'], account: TRIAL },
   { specs: ['routines'], account: TRIAL },
   { specs: ['pet-routines'], account: TRIAL },

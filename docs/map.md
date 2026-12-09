@@ -97,10 +97,16 @@ Many routes live in one big file, `server/src/everydayRoutes.ts`. It also hands 
 - In the store (price tag button, price per pound, the trip budget bar, treat money): `frontend/src/pages/Groceries.jsx`
   (`PriceTag`, `TripMoneyForm`, the buggy bar), `frontend/src/components/priceTag.js` (reads a tag's words),
   `core/src/shopping.ts` (`trip`, `setTripBudget`, `setMarks`, `setPrice` with `per_lb_cents`, migration 118)
+- Next trip and wishlists from the price tag: the sheet's "Put it" choice is in `PriceTag` in `Groceries.jsx`. The next-trip list is
+  `core/src/nextTrip.ts` (`/api/kitchen/next-trip`, `server/src/nextTripRoutes.ts`). A wishlist for each person (a gift with price, store and
+  sale day) is `core/src/wishlist.ts` (`wishlist_items`, migration 120) over `/api/wishlist` in `server/src/wishlistRoutes.ts`: a wish for an adult who
+  signs in is hidden from that adult (list, change, remove and reminders), adults only in `server/src/kinds.ts`, in no API key part
+  (`apiReach.ts`), never sent by webhooks (`webhooks.ts`) and left out of the AI connector. A sale ending in two days is a line in the morning digest
+  (`core/src/reminders.ts`, the coupons cover). Tests: `core/tests/wishlist.test.ts`, `server/tests/wishlist.test.ts`, walk-through `next-trip`
 - "You have this" (the pantry already has it): `atHome`, `haveAtHome` and `dismissAtHome` in `core/src/kitchen.ts` (same food only, so
   "milk" is not "Milk chocolate"; `grocery.home_ok`, migration 119), `GET /api/kitchen/grocery/at-home`, `GET /api/kitchen/grocery/have`,
   `POST /api/kitchen/grocery/:id/have-ok`; the note on each line and in `PriceTag` in `Groceries.jsx`
-- Walk-throughs: `kitchen-week`, `grocery-line-scan`, `receipts`, `budget-trips`, `shopping-store`, `shopping-tools`, `you-have-this`
+- Walk-throughs: `kitchen-week`, `grocery-line-scan`, `receipts`, `budget-trips`, `shopping-store`, `shopping-tools`, `you-have-this`, `next-trip`
 
 ### Pantry and prices
 

@@ -57,6 +57,8 @@ export const RULES: Record<string, Rule> = {
   'calendar/others': adults,
   'plans': kidOnly,
   'plans/holidays': adults,
+  // Gift wishlists: a wish for someone is hidden from them, so a kid or helper reaches none (core/src/wishlist.ts).
+  'wishlist': adults,
   'plans/trips': adults,
   'cooking': kidOwn,
   // A kid reads a recipe's steps with their amounts (GET only) and keeps their own place (cooking/places, under cooking). Fixing a step and adding a note change the recipe for everyone, so a kid cannot.

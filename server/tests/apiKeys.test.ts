@@ -142,6 +142,15 @@ it('a gift idea is never reached, even with plans to change', async () => {
   expect(r.json.detail).toBe("API keys can't reach that part of Life Is.");
 });
 
+it('a wishlist is never reached, even with groceries and plans to change', async () => {
+  const { admin } = await people();
+  const s = script((await makeKey(admin, { groceries: 'change', plans: 'change' })).key);
+  for (const r of [await s.get('/api/wishlist'), await s.post('/api/wishlist', { label: 'Hat' }), await s.delete('/api/wishlist/1')]) {
+    expect(r.status).toBe(403);
+    expect(r.json.detail).toBe("API keys can't reach that part of Life Is.");
+  }
+});
+
 it("a key acts as the person who made it: another adult's key does not see their own jottings", async () => {
   const { admin, second } = await people();
   await admin.post('/api/jottings', { text: 'Owner only' });

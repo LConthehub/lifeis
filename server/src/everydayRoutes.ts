@@ -41,6 +41,7 @@ import { householdRoutes } from './householdRoutes.ts';
 import { medicineRoutes } from './medicineRoutes.ts';
 import { shoppingRoutes } from './shoppingRoutes.ts';
 import { nextTripRoutes } from './nextTripRoutes.ts';
+import { wishlistRoutes } from './wishlistRoutes.ts';
 import { recallRoutes } from './recallRoutes.ts';
 import { startRoutes } from './startRoutes.ts';
 import { licenseRoutes } from './licenseRoutes.ts';
@@ -585,6 +586,7 @@ export function everydayRoutes(db: Db, options: Outside = {}): Route[] {
     ['DELETE', /^\/api\/kitchen\/grocery\/(\d{1,15})$/, async (c) => (await c.kitchen.deleteGrocery(c.id), { status: 204 })],
 
     ...nextTripRoutes(db),
+    ...wishlistRoutes(db),
     ...makingRoutes(db, options.photos),
     ...moneyRoutes(db, options.bank),
     ...splitRoutes(db),

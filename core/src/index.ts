@@ -72,6 +72,8 @@ export { shopping, sizeOf } from './shopping.ts';
 export { trips } from './trips.ts';
 export { nextTrip, saleOf, likelyNextTrip } from './nextTrip.ts';
 export type { NextTripView, NextTripItem, NextSale } from './nextTrip.ts';
+export { wishlist } from './wishlist.ts';
+export type { WishlistView, WishPerson, WishItem } from './wishlist.ts';
 export { coldOfAisle, COLD_LAST } from './coldLast.ts';
 export type { Cold } from './coldLast.ts';
 export { readReceipt, readBook, tieToList, sameThing, likeness, savingsSentence } from './receipt.ts';

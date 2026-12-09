@@ -137,6 +137,7 @@ export const TRASHED: Record<string, Trashed> = {
 export const NOT_TRASHED: Record<string, string> = {
   'trash/:id': 'deleting from the trash is for good, on purpose',
   'webhooks/:id': 'a connection turned off for good, like a key',
+  'wishlist/:id': 'a gift wish; taking it off keeps nothing, so a hidden gift is never in a trash a person can see',
   'kitchen/next-trip/:id': 'a note to buy something next trip; taking it off keeps nothing, and it can be typed again',
 
   // Settings and connections turned off

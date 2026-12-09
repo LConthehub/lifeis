@@ -2861,6 +2861,28 @@ export const MIGRATIONS: Migration[] = [
       `ALTER TABLE grocery ADD COLUMN home_ok INTEGER NOT NULL DEFAULT 0`,
     ],
   },
+  {
+    number: 120,
+    name: 'a wishlist for each person in the household: gifts spotted in a store, with price, store and the day the sale ends',
+    statements: [
+      // One row for each wish. The person it is for is an adult who signs in (for_user) or a child without a sign-in (for_member), one of the two.
+      // A wish for an adult who signs in is never shown to that adult (wishlist.ts). cents is the price, when known.
+      `CREATE TABLE wishlist_items (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        owner_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+        for_user INTEGER REFERENCES users(id) ON DELETE CASCADE,
+        for_member INTEGER REFERENCES household_members(id) ON DELETE CASCADE,
+        label TEXT NOT NULL,
+        cents INTEGER CHECK(cents IS NULL OR cents >= 0),
+        store TEXT,
+        sale_until TEXT,
+        created_at TEXT NOT NULL
+      )`,
+      `CREATE INDEX idx_wishlist_owner ON wishlist_items(owner_id)`,
+      `CREATE INDEX idx_wishlist_for_user ON wishlist_items(for_user)`,
+      `CREATE INDEX idx_wishlist_for_member ON wishlist_items(for_member)`,
+    ],
+  },
 ];
 
 export const LATEST =MIGRATIONS[MIGRATIONS.length - 1]!.number;

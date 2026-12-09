@@ -28,6 +28,7 @@ import { medicines } from './medicines.ts';
 import { Problem } from './problem.ts';
 import { renters } from './renters.ts';
 import { start } from './start.ts';
+import { wishlist } from './wishlist.ts';
 import { addDays, clean, dayNumber, todayOf, zoneNow, type Clock } from './small.ts';
 import { lateWords, upkeep } from './upkeep.ts';
 
@@ -273,6 +274,16 @@ export function reminders(db: Db, owner: number, clock: Clock = () => new Date()
         `SELECT id, label, store, expires_on FROM coupons WHERE ${within('owner_id', await reachOf(db, owner))} AND used_on IS NULL AND expires_on >= ? AND expires_on <= ? ORDER BY expires_on, id`, [day, addDays(day, 2)])) {
         const left = dayNumber(c.expires_on) - dayNumber(day);
         lines.push({ kind: 'coupons', icon: '🏷', title: `Coupon: ${c.label}`, detail: [c.store, left === 0 ? 'last day today' : `${plural(left, 'day')} left`].filter(Boolean).join(' · '), link: '/prices', urgent: left === 0 });
+      }
+      // A sale that ends today or in the next two days: things kept for the next trip, and gifts on a wishlist (never one for the person reading).
+      for (const n of await db.all<{ id: number; label: string; sale_until: string }>(
+        `SELECT id, label, sale_until FROM next_trip_items WHERE ${within('owner_id', await reachOf(db, owner))} AND sale_until IS NOT NULL AND sale_until >= ? AND sale_until <= ? ORDER BY sale_until, id`, [day, addDays(day, 2)])) {
+        const left = dayNumber(n.sale_until) - dayNumber(day);
+        lines.push({ kind: 'coupons', icon: '🛒', title: `Sale ends: ${n.label}`, detail: ['next trip', left === 0 ? 'last day today' : `${plural(left, 'day')} left`].join(' · '), link: '/groceries', urgent: left === 0 });
+      }
+      for (const w of await wishlist(db, owner, clock).saleEnding(day, 2)) {
+        const left = dayNumber(w.until) - dayNumber(day);
+        lines.push({ kind: 'coupons', icon: '🎁', title: `Sale ends: ${w.label}`, detail: [`for ${w.who}`, w.store, left === 0 ? 'last day today' : `${plural(left, 'day')} left`].filter(Boolean).join(' · '), link: '/groceries', urgent: left === 0 });
       }
       for (const m of await db.all<{ id: number; title: string; lent_to: string; lent_on: string }>(
         `SELECT m.id, m.title, c.lent_to, c.lent_on FROM media_copies c JOIN media m ON m.id = c.media_id
