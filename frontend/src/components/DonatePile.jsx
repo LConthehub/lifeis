@@ -10,7 +10,7 @@ const dayText = (day) => new Date(`${day}T12:00:00`).toLocaleDateString(undefine
 /** True for a thing marked to donate that has not been dropped off. */
 export const waitingToDonate = (item) => Boolean(item.donate && !item.donate.dropped_on && !item.gone);
 
-/** "To donate: Goodwill", the small tag shown on a thing in its place. */
+/** "To donate: Classy Seconds", the small tag shown on a thing in its place. */
 export function DonateTag({ item }) {
   if (!waitingToDonate(item)) return null;
   return <span data-donate-tag className="rounded bg-life-50 px-1.5 text-[11px] text-life-700 dark:bg-life-700 dark:text-life-100">To donate: {item.donate.place}</span>;
@@ -54,7 +54,7 @@ export function DonateForm({ item, onDone }) {
       {!typing && chosen?.note && <p className="text-sm text-gray-700 dark:text-life-100" data-place-note>{chosen.note}</p>}
       {typing && (
         <>
-          <Field label="Name of the place"><input value={name} onChange={(e) => setName(e.target.value)} required maxLength={80} placeholder="Goodwill on Main" className={`${inputClass} min-h-[44px]`} /></Field>
+          <Field label="Name of the place"><input value={name} onChange={(e) => setName(e.target.value)} required maxLength={80} placeholder="Classy Seconds" className={`${inputClass} min-h-[44px]`} /></Field>
           <Field label="A note (if you want one)"><input value={note} onChange={(e) => setNote(e.target.value)} maxLength={500} placeholder="Drop-off at the back door, closed Sundays" className={`${inputClass} min-h-[44px]`} /></Field>
         </>
       )}

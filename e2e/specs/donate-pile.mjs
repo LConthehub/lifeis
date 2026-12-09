@@ -35,12 +35,12 @@ await page.goto(`${base}/things/${ids.lamp}`); await page.waitForTimeout(1200);
 const donateBtn = page.getByRole('button', { name: 'Donate', exact: true });
 check('a thing has a Donate button at least 44px tall', (await donateBtn.boundingBox()).height >= 44);
 await donateBtn.click(); await page.waitForTimeout(500);
-await page.getByLabel('Name of the place').fill('Goodwill on Main');
+await page.getByLabel('Name of the place').fill('Classy Seconds');
 await page.getByLabel('A note (if you want one)').fill('Back door, closed Sundays');
 await page.screenshot({ path: `${shots}/donate-picker.png` });
 await page.getByRole('button', { name: 'Mark to donate' }).click(); await page.waitForTimeout(1200);
 let main = await text();
-check('the thing page says To donate with the place and note', main.includes('To donate: Goodwill on Main') && main.includes('Back door, closed Sundays'), main.slice(0, 300));
+check('the thing page says To donate with the place and note', main.includes('To donate: Classy Seconds') && main.includes('Back door, closed Sundays'), main.slice(0, 300));
 check('it is still in its place', main.includes('Attic'));
 await noSideways('the thing page');
 
@@ -48,7 +48,7 @@ await noSideways('the thing page');
 await page.goto(`${base}/things/${ids.coat}`); await page.waitForTimeout(1200);
 await page.getByRole('button', { name: 'Donate', exact: true }).click(); await page.waitForTimeout(500);
 const offered = await page.getByLabel('Where it is going').locator('option').allInnerTexts();
-check('the place typed before is offered again', offered.includes('Goodwill on Main'), offered.join(','));
+check('the place typed before is offered again', offered.includes('Classy Seconds'), offered.join(','));
 await page.getByRole('button', { name: 'Mark to donate' }).click(); await page.waitForTimeout(1200);
 // A second place for the third thing.
 await page.goto(`${base}/things/${ids.toaster}`); await page.waitForTimeout(1200);
@@ -60,7 +60,7 @@ await page.getByRole('button', { name: 'Mark to donate' }).click(); await page.w
 // In Things: still there, with the tag, and found by search.
 await page.goto(`${base}/things`); await page.waitForTimeout(1500);
 main = await text();
-check('the things stay in Things with a To donate tag', main.includes('Brass lamp') && main.includes('To donate: Goodwill on Main') && main.includes('To donate: Library sale'), main.slice(0, 400));
+check('the things stay in Things with a To donate tag', main.includes('Brass lamp') && main.includes('To donate: Classy Seconds') && main.includes('To donate: Library sale'), main.slice(0, 400));
 const found = await page.evaluate(async () => (await fetch('/api/things/items?q=lamp').then((r) => r.json())).map((t) => t.name));
 check('search still finds a thing marked to donate', JSON.stringify(found) === '["Brass lamp"]');
 await page.screenshot({ path: `${shots}/donate-tag.png`, fullPage: true });
@@ -68,7 +68,7 @@ await page.screenshot({ path: `${shots}/donate-tag.png`, fullPage: true });
 // The To donate list, by place, with the note.
 await page.getByRole('button', { name: /^To donate/ }).click(); await page.waitForTimeout(1000);
 main = await text();
-check('the To donate list groups by place with each place\'s note', main.includes('Goodwill on Main') && main.includes('Back door, closed Sundays') && main.includes('Library sale') && main.includes('Brass lamp') && main.includes('Winter coat'), main.slice(0, 500));
+check('the To donate list groups by place with each place\'s note', main.includes('Classy Seconds') && main.includes('Back door, closed Sundays') && main.includes('Library sale') && main.includes('Brass lamp') && main.includes('Winter coat'), main.slice(0, 500));
 const tall = await page.locator('[data-donate-pile] button, [data-donate-pile] a').evaluateAll((els) => els.filter((e) => e.getBoundingClientRect().height > 0).map((e) => e.getBoundingClientRect().height));
 check('the buttons in the list are at least 44px tall', tall.length > 0 && tall.every((h) => h >= 44), tall.join(','));
 await noSideways('the To donate list');
@@ -82,9 +82,9 @@ check('a place can be edited in the list', (await text()).includes('Ask at the f
 
 // Change a thing's place, then drop one off.
 await page.locator('li').filter({ hasText: 'Toaster' }).getByRole('button', { name: 'Change place' }).click(); await page.waitForTimeout(500);
-await page.getByLabel('Where it is going').selectOption({ label: 'Goodwill on Main' });
+await page.getByLabel('Where it is going').selectOption({ label: 'Classy Seconds' });
 await page.getByRole('button', { name: 'Change place' }).last().click(); await page.waitForTimeout(1000);
-check('changing the place moves it into the other group', (await page.locator('[data-donate-place]').filter({ hasText: 'Goodwill on Main' }).innerText()).includes('Toaster'));
+check('changing the place moves it into the other group', (await page.locator('[data-donate-place]').filter({ hasText: 'Classy Seconds' }).innerText()).includes('Toaster'));
 await page.locator('li').filter({ hasText: 'Winter coat' }).getByRole('button', { name: 'Dropped off' }).click(); await page.waitForTimeout(300);
 await page.getByRole('button', { name: 'Done', exact: true }).click(); await page.waitForTimeout(1000);
 check('dropped off leaves the To donate list', !(await text()).includes('Winter coat'));
@@ -95,7 +95,7 @@ check('it left Things', !(await text()).includes('Winter coat'));
 await page.getByRole('button', { name: 'More' }).click().catch(() => {}); await page.waitForTimeout(300);
 await page.getByRole('button', { name: 'Donated', exact: true }).click(); await page.waitForTimeout(1000);
 main = await text();
-check('the Donated list keeps the name, place and date', main.includes('Winter coat') && main.includes('Goodwill on Main') && new RegExp(String(new Date().getFullYear())).test(main), main.slice(0, 300));
+check('the Donated list keeps the name, place and date', main.includes('Winter coat') && main.includes('Classy Seconds') && new RegExp(String(new Date().getFullYear())).test(main), main.slice(0, 300));
 await page.screenshot({ path: `${shots}/donate-donated.png`, fullPage: true });
 await page.getByRole('button', { name: 'Undo' }).click(); await page.waitForTimeout(1000);
 check('undo takes it off the Donated list', (await text()).includes('Nothing dropped off yet'));

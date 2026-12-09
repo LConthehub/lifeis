@@ -27,17 +27,17 @@ beforeEach(async () => {
 it('a marked thing stays in its place, in Things and in search, with where it is going', async () => {
   const room = (await me.createPlace({ name: 'Attic' }))[0]!.id;
   const lamp = await me.createItem({ kind_id: kind, name: 'Brass lamp', place_id: room });
-  const marked = await me.markDonate(lamp.id, { place: 'Goodwill', note: 'Back door, closed Sundays' });
-  expect(marked.donate).toEqual({ place_id: expect.any(Number), place: 'Goodwill', note: 'Back door, closed Sundays', marked_on: '2046-03-05', dropped_on: null });
+  const marked = await me.markDonate(lamp.id, { place: 'Classy Seconds', note: 'Back door, closed Sundays' });
+  expect(marked.donate).toEqual({ place_id: expect.any(Number), place: 'Classy Seconds', note: 'Back door, closed Sundays', marked_on: '2046-03-05', dropped_on: null });
   expect(marked.place).toBe('Attic');
-  expect((await me.listItems()).map((t) => [t.name, t.donate?.place])).toEqual([['Brass lamp', 'Goodwill']]);
+  expect((await me.listItems()).map((t) => [t.name, t.donate?.place])).toEqual([['Brass lamp', 'Classy Seconds']]);
   expect((await me.listPlaces())[0]!.items).toBe(1);
   expect((await search(db, 1, 'brass')).map((r) => r.title)).toEqual(['Brass lamp']);
   // The connector says so too, read only, and drops it once it is dropped off.
   const made = await db.run("INSERT INTO ai_connections (owner_id, client_id, app_name, name, sections, may_add, access_hash, refresh_hash, created_at) VALUES (1, 'c', 'c', 'Claude', 'things', 0, 'h', 'r', '2046-03-01T10:00:00Z')");
   const live: Live = { id: made.lastId, owner: 1, name: 'Claude', sections: ['things'], may_add: false, may_change_pantry: false, may_tidy_groceries: false, may_trash_pantry: false };
   const found = JSON.parse(await callTool(db, clock, live, 'find_things', {}));
-  expect(found.things).toEqual([expect.objectContaining({ name: 'Brass lamp', where: 'Attic', to_donate: 'Goodwill' })]);
+  expect(found.things).toEqual([expect.objectContaining({ name: 'Brass lamp', where: 'Attic', to_donate: 'Classy Seconds' })]);
   await me.dropOff(lamp.id);
   expect(JSON.parse(await callTool(db, clock, live, 'find_things', {})).things).toEqual([]);
 });
@@ -65,27 +65,27 @@ it('the pile is grouped by place, the place can be changed, and dropping off mov
   const a = await me.createItem({ kind_id: kind, name: 'Coat' });
   const b = await me.createItem({ kind_id: kind, name: 'Boots' });
   const c = await me.createItem({ kind_id: kind, name: 'Toaster' });
-  await me.markDonate(a.id, { place: 'Goodwill' });
-  await me.markDonate(b.id, { place: 'Goodwill' });
+  await me.markDonate(a.id, { place: 'Classy Seconds' });
+  await me.markDonate(b.id, { place: 'Classy Seconds' });
   await me.markDonate(c.id, { place: 'Library sale', note: 'Ask at the desk' });
   const pile = await me.donatePile();
-  expect(pile.groups.map((g) => [g.place.name, g.items.map((i) => i.name)])).toEqual([['Goodwill', ['Boots', 'Coat']], ['Library sale', ['Toaster']]]);
+  expect(pile.groups.map((g) => [g.place.name, g.items.map((i) => i.name)])).toEqual([['Classy Seconds', ['Boots', 'Coat']], ['Library sale', ['Toaster']]]);
   expect(pile.groups[1]!.place.note).toBe('Ask at the desk');
   // Change where one is going.
   await me.markDonate(b.id, { place_id: pile.groups[1]!.place.id });
   expect((await me.donatePile()).groups.map((g) => g.items.map((i) => i.name))).toEqual([['Coat'], ['Boots', 'Toaster']]);
 
   const dropped = await me.dropOff(a.id, '2046-03-04');
-  expect(dropped.gone).toMatchObject({ on: '2046-03-04', how: 'given', to: 'Goodwill' });
+  expect(dropped.gone).toMatchObject({ on: '2046-03-04', how: 'given', to: 'Classy Seconds' });
   expect((await me.listItems()).map((t) => t.name)).toEqual(['Boots', 'Toaster']);
   expect((await me.listItems({ gone: true })).map((t) => t.name)).toEqual(['Coat']);
-  expect((await me.donated()).map((d) => [d.name, d.place, d.on])).toEqual([['Coat', 'Goodwill', '2046-03-04']]);
+  expect((await me.donated()).map((d) => [d.name, d.place, d.on])).toEqual([['Coat', 'Classy Seconds', '2046-03-04']]);
   expect((await me.donatePile()).groups.map((g) => g.items.map((i) => i.name))).toEqual([['Boots', 'Toaster']]);
   // The row is kept, a rename does not change the receipt, and the mark cannot be removed from what has gone.
-  await me.updateDonatePlace(pile.places.find((p) => p.name === 'Goodwill')!.id, { name: 'Goodwill Main St' });
-  expect((await me.donated())[0]!.place).toBe('Goodwill');
+  await me.updateDonatePlace(pile.places.find((p) => p.name === 'Classy Seconds')!.id, { name: 'Classy Seconds Main St' });
+  expect((await me.donated())[0]!.place).toBe('Classy Seconds');
   await expect(me.clearDonate(a.id)).rejects.toEqual(problem(409));
-  await expect(me.markDonate(a.id, { place: 'Goodwill' })).rejects.toEqual(problem(409));
+  await expect(me.markDonate(a.id, { place: 'Classy Seconds' })).rejects.toEqual(problem(409));
   await expect(me.dropOff(a.id)).rejects.toEqual(problem(409));
 
   const back = await me.undoDropOff(a.id);
@@ -105,10 +105,10 @@ it('needs a place, and nothing that is not here or is private can be marked', as
   await expect(me.markDonate(a.id, { place: '  ' })).rejects.toEqual(problem(400));
   await expect(me.dropOff(a.id)).rejects.toEqual(problem(400));
   await me.letGo(a.id, { how: 'sold' });
-  await expect(me.markDonate(a.id, { place: 'Goodwill' })).rejects.toEqual(problem(409));
+  await expect(me.markDonate(a.id, { place: 'Classy Seconds' })).rejects.toEqual(problem(409));
   const gun = (await me.createKind({ name: 'Rifles' })).find((k) => k.name === 'Rifles')!;
   if (gun.guard) {
     const g = await me.createItem({ kind_id: gun.id, name: 'Old rifle' });
-    await expect(me.markDonate(g.id, { place: 'Goodwill' })).rejects.toEqual(problem(400));
+    await expect(me.markDonate(g.id, { place: 'Classy Seconds' })).rejects.toEqual(problem(400));
   }
 });
