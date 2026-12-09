@@ -245,9 +245,22 @@ it('the listing of what is owned leaves a not-owned title out, and Wanted only s
 
 it('upgrading from before lists: what was marked wanted is on its owner’s Wanted list, and nothing is deleted or rebuilt', async () => {
   // Put the database back to how version 49 left it (version 51's tables go first).
+  await db.run('ALTER TABLE meal_plan DROP COLUMN leftover_id');
+  await db.run('DROP TABLE next_trip_items');
+  await db.run('DROP TABLE leftovers');
+  await db.run('DROP TABLE webhook_reminders');
+  await db.run('DROP TABLE api_keys');
+  await db.run('DROP TABLE webhook_deliveries');
+  await db.run('DROP TABLE webhooks');
+  await db.run('DROP TABLE trash');
+  await db.run('DROP TABLE recipe_cooked');
   await db.run('DROP TABLE thing_links');
   await db.run('DROP TABLE cooking_step_fixes');
   await db.run('DROP TABLE cooking_places');
+  await db.run('ALTER TABLE pantry DROP COLUMN frozen_on');
+  await db.run('DROP TABLE pantry_batches');
+  await db.run('ALTER TABLE pantry DROP COLUMN opened_on');
+  await db.run('ALTER TABLE pantry DROP COLUMN thawed_on');
   for (const table of ['rental_photos', 'rental_rooms', 'leases', 'landlord_notes']) await db.run(`DROP TABLE ${table}`);
   for (const column of ['landlord', 'asked_on', 'fixed_on']) await db.run(`ALTER TABLE upkeep_jobs DROP COLUMN ${column}`);
   for (const table of ['plant_photos', 'plant_harvests', 'plants', 'garden_frost']) await db.run(`DROP TABLE ${table}`);
@@ -298,6 +311,14 @@ it('upgrading from before lists: what was marked wanted is on its owner’s Want
   await db.run('DROP TABLE kid_services');
   await db.run('DROP TABLE ingredient_measures');
   await db.run('DROP TABLE ingredient_names');
+  await db.run('ALTER TABLE grocery DROP COLUMN put_away');
+  await db.run('ALTER TABLE shopping_trips DROP COLUMN card_off');
+  await db.run('ALTER TABLE shopping_trips DROP COLUMN card_day');
+  await db.run('ALTER TABLE shopping_trips DROP COLUMN card');
+  await db.run('ALTER TABLE grocery DROP COLUMN treat');
+  await db.run('ALTER TABLE grocery DROP COLUMN taxable');
+  await db.run('ALTER TABLE ingredients DROP COLUMN treat');
+  await db.run('ALTER TABLE ingredients DROP COLUMN taxable');
   await db.run('ALTER TABLE ingredients DROP COLUMN never_buy');
   await db.run('ALTER TABLE ingredients DROP COLUMN staple');
   for (const sql of ['ALTER TABLE meal_plan DROP COLUMN meal_name_id', 'ALTER TABLE meal_plan DROP COLUMN any_time', 'ALTER TABLE meal_plan DROP COLUMN leftover', 'ALTER TABLE meal_plan DROP COLUMN note', 'ALTER TABLE recipes DROP COLUMN rating', 'ALTER TABLE recipes DROP COLUMN nutrition', 'DROP TABLE meal_names', 'DROP TABLE food_suggestions', 'ALTER TABLE prep_steps DROP COLUMN remind']) await db.run(sql);

@@ -1,0 +1,164 @@
+import { useCallback, useEffect, useState } from 'react';
+import axios from 'axios';
+import { CopyLine } from './Copy';
+import { Field, HowThisWorks, inputClass, buttonClass, quietButtonClass, cardClass, errorMessage } from './ui';
+import { onDevice } from '../where';
+
+// Webhooks, in Settings > Connections: a web address told when something changes (core/src/webhooks.ts says what is sent).
+// Off until one is made. Each adult sees only their own.
+const tall = 'min-h-[44px]';
+const input = `${inputClass} ${tall}`;
+const solid = `${buttonClass} ${tall}`;
+const quiet = `${quietButtonClass} ${tall}`;
+const danger = `${quiet} !border-red-300 !text-red-700 dark:!text-red-300`;
+const when = (iso) => new Date(iso).toLocaleString(undefined, { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' });
+
+function Areas({ all, picked, onChange, name }) {
+  const flip = (id) => onChange(picked.includes(id) ? picked.filter((a) => a !== id) : [...picked, id]);
+  return (
+    <fieldset>
+      <legend className="text-xs font-medium text-gray-600 dark:text-life-200">What it hears about</legend>
+      <div className="mt-1 grid gap-x-3 sm:grid-cols-2">
+        {all.map((a) => (
+          <label key={a.id} className="flex min-h-[44px] cursor-pointer items-center gap-3 text-sm text-gray-800 dark:text-life-50">
+            <input type="checkbox" name={`${name}-${a.id}`} checked={picked.includes(a.id)} onChange={() => flip(a.id)} className="h-5 w-5 flex-none accent-life-600" />
+            {a.label}
+          </label>
+        ))}
+      </div>
+    </fieldset>
+  );
+}
+
+function Hook({ hook, all, run, busy, reload }) {
+  const [editing, setEditing] = useState(false);
+  const [areas, setAreas] = useState(hook.areas);
+  const [removing, setRemoving] = useState(false);
+  const [showLog, setShowLog] = useState(false);
+  const save = () => run(async () => { await axios.put(`/api/webhooks/${hook.id}`, { areas }); setEditing(false); await reload(); });
+  return (
+    <li className="space-y-2 rounded-xl border border-life-100 p-3 dark:border-life-700" data-hook={hook.id}>
+      <div className="flex flex-wrap items-baseline justify-between gap-x-3">
+        <span className="font-medium text-gray-900 [overflow-wrap:anywhere] dark:text-life-50">{hook.name}</span>
+        <span className={`text-xs font-semibold ${hook.on ? 'text-green-700 dark:text-green-300' : 'text-gray-600 dark:text-life-200'}`}>{hook.on ? 'On' : 'Off'}</span>
+      </div>
+      <p className="text-xs text-gray-600 [overflow-wrap:anywhere] dark:text-life-200">{hook.url}</p>
+      <p className="text-sm text-gray-700 dark:text-life-100" data-hook-sends>{hook.sends}</p>
+      <p className="text-sm text-gray-700 dark:text-life-100">
+        Hears about: {all.filter((a) => hook.areas.includes(a.id)).map((a) => a.label).join(', ')}{hook.whole_house ? '. For the whole house.' : '.'}
+      </p>
+      {hook.last_at && <p className="text-xs text-gray-600 dark:text-life-200" data-hook-last>Last sent {when(hook.last_at)}: {hook.last_status}</p>}
+      <div className="space-y-1 text-sm">
+        <span className="block text-xs font-medium text-gray-600 dark:text-life-200">Secret, to check a message is from your Life Is</span>
+        <CopyLine text={hook.secret} what="the secret" />
+      </div>
+      {editing && (
+        <div className="space-y-2">
+          <Areas all={all} picked={areas} onChange={setAreas} name={`hook-${hook.id}`} />
+          <div className="flex flex-wrap gap-2">
+            <button type="button" disabled={busy || areas.length === 0} onClick={save} className={solid}>Save</button>
+            <button type="button" onClick={() => { setEditing(false); setAreas(hook.areas); }} className={quiet}>Cancel</button>
+          </div>
+        </div>
+      )}
+      {showLog && (
+        <ul className="space-y-1 text-xs text-gray-700 dark:text-life-100" aria-label={`What was sent to ${hook.name}`}>
+          {hook.deliveries.length === 0 && <li>Nothing sent yet.</li>}
+          {hook.deliveries.map((d, i) => <li key={i}>{when(d.at)} · {d.event} · {d.ok ? 'Delivered' : d.note}</li>)}
+        </ul>
+      )}
+      {removing ? (
+        <div className="flex flex-wrap items-center gap-2">
+          <span className="text-sm text-gray-800 dark:text-life-50">Delete "{hook.name}"? Nothing more is sent to it.</span>
+          <button type="button" disabled={busy} onClick={() => run(async () => { await axios.delete(`/api/webhooks/${hook.id}`); await reload(); })} className={danger}>Yes, delete it</button>
+          <button type="button" onClick={() => setRemoving(false)} className={quiet}>Keep it</button>
+        </div>
+      ) : !editing && (
+        <div className="flex flex-wrap gap-2">
+          <button type="button" disabled={busy} onClick={() => run(async () => { await axios.post(`/api/webhooks/${hook.id}/test`); await reload(); })} className={quiet} aria-label={`Send a test to ${hook.name}`}>Send a test</button>
+          <button type="button" onClick={() => setShowLog(!showLog)} className={quiet} aria-expanded={showLog}>{showLog ? 'Hide what was sent' : 'What was sent'}</button>
+          <button type="button" onClick={() => setEditing(true)} className={quiet} aria-label={`Change what ${hook.name} hears about`}>Change</button>
+          <button type="button" disabled={busy} onClick={() => run(async () => { await axios.put(`/api/webhooks/${hook.id}`, { on: !hook.on }); await reload(); })} className={quiet} aria-label={`${hook.on ? 'Turn off' : 'Turn on'} ${hook.name}`}>{hook.on ? 'Turn off' : 'Turn on'}</button>
+          <button type="button" disabled={busy} onClick={() => run(async () => { await axios.post(`/api/webhooks/${hook.id}/secret`); await reload(); })} className={quiet} aria-label={`New secret for ${hook.name}`}>New secret</button>
+          <button type="button" onClick={() => setRemoving(true)} className={danger} aria-label={`Delete ${hook.name}`}>Delete</button>
+        </div>
+      )}
+    </li>
+  );
+}
+
+export function WebhooksService() {
+  const [state, setState] = useState(null);
+  const [making, setMaking] = useState(false);
+  const [name, setName] = useState('');
+  const [url, setUrl] = useState('');
+  const [areas, setAreas] = useState(['groceries']);
+  const [whole, setWhole] = useState(false);
+  const [message, setMessage] = useState(null);
+  const [busy, setBusy] = useState(false);
+
+  const reload = useCallback(async () => {
+    try { setState((await axios.get('/api/webhooks')).data); } catch (err) { setMessage({ error: errorMessage(err, "Your webhooks couldn't be loaded. Try again in a moment.") }); }
+  }, []);
+  useEffect(() => { reload(); }, [reload]);
+  const run = async (work) => {
+    setMessage(null);
+    setBusy(true);
+    try { await work(); } catch (err) { setMessage({ error: errorMessage(err, "That didn't work. Try again in a moment.") }); } finally { setBusy(false); }
+  };
+  const make = (e) => {
+    e.preventDefault();
+    run(async () => {
+      await axios.post('/api/webhooks', { name, url, areas, whole_house: whole });
+      setMaking(false); setName(''); setUrl(''); setAreas(['groceries']); setWhole(false);
+      await reload();
+    });
+  };
+
+  return (
+    <div className="space-y-3" data-webhooks>
+      <h3>Webhooks</h3>
+      <p className="text-sm text-gray-600 dark:text-life-100">Tell your own tools, like Home Assistant, when something changes. Off until you make one.</p>
+      <p className="text-sm text-gray-700 dark:text-life-100" data-webhooks-sends>{state?.sends}</p>
+      <HowThisWorks>
+        <p>Each message says which part changed (like "groceries"), whether something was added, changed or deleted, its number, and when. It never has names, notes or amounts. Guns, measures, health records, gift ideas, passwords and keys, money and mail never send anything.</p>
+        <p>A webhook hears your own changes, and anyone's changes to the shared kitchen: groceries, pantry, meals and recipes. The person in charge can also make one for the whole house, which hears everyone's chores, things, pets, garden, media and projects.</p>
+        <p>Each message is signed: the X-LifeIs-Signature header is "sha256=" and the HMAC-SHA256 of the message, made with the webhook's secret. Your tool can check it to know the message came from your Life Is.</p>
+        <p>It can also remind: "chores.due" when a chore comes due, and "pantry.low" when food is at its low mark. Each is sent once, and pantry.low again only after the food was restocked.</p>
+        <p>If one fails 20 times in a row, it turns itself off. Turning it back on starts the count again.</p>
+        {onDevice() && <p>In the phone app, messages go out only while Life Is is open.</p>}
+      </HowThisWorks>
+
+      {message?.error && <p role="alert" className="text-sm text-red-700 dark:text-red-300">{message.error}</p>}
+      {state && !state.can_send && <p className="text-sm text-gray-700 dark:text-life-100">This copy of Life Is can't reach other addresses, so webhooks can't be used here.</p>}
+      {state && state.hooks.length === 0 && !making && state.can_send && <p className="text-sm text-gray-700 dark:text-life-100">You have no webhooks.</p>}
+
+      {state && state.hooks.length > 0 && (
+        <ul className="space-y-3" aria-label="Your webhooks">
+          {state.hooks.map((h) => <Hook key={h.id} hook={h} all={state.areas} run={run} busy={busy} reload={reload} />)}
+        </ul>
+      )}
+
+      {state?.can_send && (making ? (
+        <form onSubmit={make} className="space-y-3 rounded-xl border border-life-100 p-3 dark:border-life-700" data-new-hook>
+          <Field label="Web address it sends to"><input type="url" required value={url} onChange={(e) => setUrl(e.target.value)} placeholder="https://" className={input} /></Field>
+          <Field label="Name (for you)"><input value={name} onChange={(e) => setName(e.target.value)} placeholder="Kitchen display" maxLength={80} className={input} /></Field>
+          <Areas all={state.areas} picked={areas} onChange={setAreas} name="new-hook" />
+          {state.may_whole_house && (
+            <label className="flex min-h-[44px] cursor-pointer items-center gap-3 text-sm text-gray-800 dark:text-life-50">
+              <input type="checkbox" checked={whole} onChange={(e) => setWhole(e.target.checked)} className="h-5 w-5 flex-none accent-life-600" />
+              For the whole house: also everyone's chores, things, pets, garden, media and projects
+            </label>
+          )}
+          {url && <p className="text-sm text-gray-700 dark:text-life-100" data-new-hook-sends>Before you make it: it sends to {(() => { try { return new URL(url).host; } catch { return 'that address'; } })()} which part changed, added, changed or deleted, its number, and when. Never names, notes or amounts.</p>}
+          <div className="flex flex-wrap gap-2">
+            <button type="submit" disabled={busy || !url || areas.length === 0} className={solid}>Make the webhook</button>
+            <button type="button" onClick={() => setMaking(false)} className={quiet}>Cancel</button>
+          </div>
+        </form>
+      ) : (
+        <button type="button" onClick={() => { setMaking(true); setMessage(null); }} className={quiet}>Make a webhook</button>
+      ))}
+    </div>
+  );
+}

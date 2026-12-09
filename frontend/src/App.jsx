@@ -181,7 +181,7 @@ export default function App() {
       // reloading Life Is has always counted as use (its own requests move the server's last-seen), and the server still ends a
       // session that is past its own limit, whatever this page does.
       if (data.user && data.user.id !== authRef.current.user?.id) resetUse();
-      setAuth({ user: data.user, setupRequired: data.setup_required, local: data.local, demo: data.demo ?? null, onDevice: Boolean(data.on_device) });
+      setAuth({ user: data.user, setupRequired: data.setup_required, local: data.local, demo: data.demo ?? null, onDevice: Boolean(data.on_device), sso: data.sso ?? null });
     } catch {
       if (mine !== generation.current) return;
       setAuth({ user: null, setupRequired: false, offline: true });
@@ -370,7 +370,7 @@ export default function App() {
   if (out === 'failed') return <SignOutPending onTry={finish} />;
   if (!auth.user && keptCooking) return <CookingView signedOut onDone={clearKept} />;
   if (auth.user === undefined) return null;
-  if (!auth.user) return <Login setupRequired={auth.setupRequired} local={auth.local} offline={auth.offline} demo={auth.demo} signedOutNotice={notice} waiting={out === 'working'} onDone={signedIn} />;
+  if (!auth.user) return <Login setupRequired={auth.setupRequired} local={auth.local} offline={auth.offline} demo={auth.demo} sso={auth.sso} signedOutNotice={notice} waiting={out === 'working'} onDone={signedIn} />;
 
   return (
     <Router>

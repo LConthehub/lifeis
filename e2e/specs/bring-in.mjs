@@ -79,7 +79,7 @@ await send('POST', '/api/kitchen/recipes', { title: 'Buttermilk Pancakes (spelt)
 
 const bringInWay = async () => {
   await page.goto(base + '/recipes'); await wait(900);
-  await page.getByRole('button', { name: 'Import one' }).click(); await wait(400);
+  await openMore(); await page.getByRole('button', { name: 'Import one' }).click(); await wait(400);
   await dialog.getByRole('button', { name: 'Many, from another app' }).click(); await wait(300);
 };
 await bringInWay();
@@ -143,7 +143,7 @@ say('the JSON recipe came in', (await send('GET', '/api/kitchen/recipes')).some(
 await send('POST', '/api/kitchen/grocery', { label: 'Eggs' });
 await page.setViewportSize({ width: 375, height: 812 });
 await page.goto(base + '/groceries'); await wait(1200);
-await page.getByRole('button', { name: 'Paste a list' }).click(); await wait(500);
+await openMore(); await page.getByRole('button', { name: 'Paste a list' }).click(); await wait(500);
 await dialog.getByLabel('The list').fill('Produce:\n- apples\n- 2 lb chicken thighs\n[ ] milk, eggs, bread\n\n1. rice\n☐ tomatoes, diced\n');
 await dialog.getByRole('button', { name: 'Look it over' }).click(); await wait(900);
 const preview = await dialog.innerText();
@@ -163,3 +163,9 @@ say('Eggs is there once', items.filter((l) => /^eggs$/i.test(l)).length === 1 &&
 
 console.log(bad.length ? 'PROBLEMS SEEN:\n' + bad.join('\n') : 'no failed requests, no page errors');
 await browser.close();
+
+/** Now-and-then tools sit behind More: open it (once) before using one. */
+async function openMore(p = page) {
+  const more = p.getByRole('button', { name: 'More', exact: true });
+  if ((await more.count()) && (await more.first().getAttribute('aria-expanded')) === 'false') { await more.first().click(); await p.waitForTimeout(250); }
+}

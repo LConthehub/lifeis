@@ -4,7 +4,8 @@ Not published by this file. This is the text and the answers to paste into the P
 are written once and looked over before anything goes live. The account holder pastes and submits; nothing here
 is sent anywhere by itself.
 
-Last matched to the app: 2026-12-04, Android build 1.0.3 (versionCode 4), main at the stripe look.
+Last matched to the app: 2026-12-04, main at the stripe look. Android build 1.0.5 (versionCode 6) made 2026-12-07 for
+the closed test (Play held 1.0.2 (3) before it).
 
 ## Where things stand
 

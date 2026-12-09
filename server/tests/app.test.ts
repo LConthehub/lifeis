@@ -132,7 +132,7 @@ it('the first account can only be made on this computer', async () => {
   const stranger = visitor();
   const refused = await stranger.post('/api/auth/setup', { username: 'stranger', password: PASSWORD }, { 'X-Forwarded-For': '203.0.113.9' });
   expect(refused.status).toBe(403);
-  expect(refused.json.detail).toContain('localhost');
+  expect(refused.json.detail).toContain('home network');
   expect((await stranger.get('/api/auth/status', { 'X-Forwarded-For': '203.0.113.9' })).json.local).toBe(false);
   expect((await stranger.get('/api/auth/status')).json.setup_required).toBe(true);
 });
@@ -1405,6 +1405,10 @@ it('a database from before things and projects is upgraded, with a copy saved fi
   await admin.post('/api/kitchen/recipes', { title: 'Toast', ingredients_text: '2 slices bread' });
   // Put the database back to how version 2 left it: the kitchen, and none of the newer tables.
   await database.db.run('DROP TABLE cooking_places');
+  await database.db.run('ALTER TABLE pantry DROP COLUMN frozen_on');
+  await database.db.run('ALTER TABLE pantry DROP COLUMN opened_on');
+  await database.db.run('ALTER TABLE pantry DROP COLUMN thawed_on');
+  await database.db.run('DROP TABLE pantry_batches');
   await database.db.run('DROP TABLE cooking_step_fixes');
   await database.db.run('ALTER TABLE events DROP COLUMN travel_minutes');
   await database.db.run('DROP TABLE money_goal_lines');
@@ -1418,12 +1422,14 @@ it('a database from before things and projects is upgraded, with a copy saved fi
   for (const column of ['returned', 'after_trip', 'after_done', 'job_id', 'job_seen', 'thaw_pounds']) await database.db.run(`ALTER TABLE plan_items DROP COLUMN ${column}`);
   for (const column of ['served_at', 'food_kind', 'parts', 'start_time', 'end_time', 'place']) await database.db.run(`ALTER TABLE plans DROP COLUMN ${column}`);
   for (const column of ['every_days', 'every_from']) await database.db.run(`ALTER TABLE routine_steps DROP COLUMN ${column}`);
-  for (const column of ['meal_name_id', 'any_time', 'leftover', 'note']) await database.db.run(`ALTER TABLE meal_plan DROP COLUMN ${column}`);
+  for (const column of ['leftover_id', 'meal_name_id', 'any_time', 'leftover', 'note']) await database.db.run(`ALTER TABLE meal_plan DROP COLUMN ${column}`);
   for (const column of ['rating', 'nutrition']) await database.db.run(`ALTER TABLE recipes DROP COLUMN ${column}`);
-  for (const table of ['thing_links', 'food_suggestions', 'meal_names', 'ingredient_measures', 'ingredient_names', 'item_safe_for', 'kid_services', 'helper_shares', 'care_log', 'care_contacts', 'care_papers', 'care_visits', 'care_shares', 'care_people', 'project_pictures', 'split_shares', 'splits', 'money_pot_lines', 'money_pot_shares', 'money_pots', 'medicine_shares', 'medicines', 'jottings', 'rental_photos', 'rental_rooms', 'leases', 'landlord_notes', 'incident_additions', 'incidents', 'checkins', 'checkups', 'plant_photos', 'plant_harvests', 'plants', 'garden_frost', 'busy_shares', 'backup_copy', 'item_pieces', 'routine_closed','dont_forget_hidden', 'ai_log', 'ai_connections', 'ai_clients', 'measure_entries', 'measures', 'home_service_pins', 'home_service_people', 'home_services', 'media_list_items', 'media_lists', 'item_fields', 'outdoor_harvest', 'outdoor_catch', 'outdoor_seasons', 'outdoor_gear', 'outdoor_trip_years', 'outdoor_trips', 'holiday_ticks', 'holiday_steps', 'holiday_decor', 'holiday_gifts', 'holiday_people', 'holiday_years', 'holidays', 'trip_receipts', 'shopping_trips', 'routine_sent', 'routine_finished', 'routine_ticks', 'routine_steps', 'routine_times', 'routines', 'prep_sent', 'prep_steps', 'simplefin_accounts', 'simplefin_connections', 'money_goal_saved', 'money_goals', 'money_income', 'tag_links', 'tags', 'recipe_photos', 'auth_challenges', 'passkeys', 'recovery_codes', 'user_security', 'licenses','recall_checks', 'vehicle_recalls', 'manual_shares','manual_entries', 'pet_weights', 'item_documents', 'push_subscriptions', 'readings', 'upkeep_done', 'upkeep_supplies', 'upkeep_tools', 'upkeep_jobs', 'pets', 'household_members', 'item_history', 'item_activities', 'item_photos', 'money_entries', 'money_shares', 'money_categories', 'project_costs', 'followed_events', 'followed_calendars', 'calendar_feeds', 'stores', 'ingredient_barcodes', 'coupons', 'prices', 'plan_photos', 'plan_items', 'plans', 'mail_accounts', 'recipe_equipment', 'media_covers', 'media_log', 'media_copies', 'library_sources', 'media', 'media_sources', 'events', 'project_sessions', 'project_items', 'projects', 'item_values', 'items', 'places', 'kind_fields', 'kinds']) {
+  for (const table of ['next_trip_items', 'leftovers', 'webhook_reminders', 'api_keys', 'webhook_deliveries', 'webhooks', 'trash', 'recipe_cooked', 'thing_links', 'food_suggestions', 'meal_names', 'ingredient_measures', 'ingredient_names', 'item_safe_for', 'kid_services', 'helper_shares', 'care_log', 'care_contacts', 'care_papers', 'care_visits', 'care_shares', 'care_people', 'project_pictures', 'split_shares', 'splits', 'money_pot_lines', 'money_pot_shares', 'money_pots', 'medicine_shares', 'medicines', 'jottings', 'rental_photos', 'rental_rooms', 'leases', 'landlord_notes', 'incident_additions', 'incidents', 'checkins', 'checkups', 'plant_photos', 'plant_harvests', 'plants', 'garden_frost', 'busy_shares', 'backup_copy', 'item_pieces', 'routine_closed','dont_forget_hidden', 'ai_log', 'ai_connections', 'ai_clients', 'measure_entries', 'measures', 'home_service_pins', 'home_service_people', 'home_services', 'media_list_items', 'media_lists', 'item_fields', 'outdoor_harvest', 'outdoor_catch', 'outdoor_seasons', 'outdoor_gear', 'outdoor_trip_years', 'outdoor_trips', 'holiday_ticks', 'holiday_steps', 'holiday_decor', 'holiday_gifts', 'holiday_people', 'holiday_years', 'holidays', 'trip_receipts', 'shopping_trips', 'routine_sent', 'routine_finished', 'routine_ticks', 'routine_steps', 'routine_times', 'routines', 'prep_sent', 'prep_steps', 'simplefin_accounts', 'simplefin_connections', 'money_goal_saved', 'money_goals', 'money_income', 'tag_links', 'tags', 'recipe_photos', 'auth_challenges', 'passkeys', 'recovery_codes', 'user_security', 'licenses','recall_checks', 'vehicle_recalls', 'manual_shares','manual_entries', 'pet_weights', 'item_documents', 'push_subscriptions', 'readings', 'upkeep_done', 'upkeep_supplies', 'upkeep_tools', 'upkeep_jobs', 'pets', 'household_members', 'item_history', 'item_activities', 'item_photos', 'money_entries', 'money_shares', 'money_categories', 'project_costs', 'followed_events', 'followed_calendars', 'calendar_feeds', 'stores', 'ingredient_barcodes', 'coupons', 'prices', 'plan_photos', 'plan_items', 'plans', 'mail_accounts', 'recipe_equipment', 'media_covers', 'media_log', 'media_copies', 'library_sources', 'media', 'media_sources', 'events', 'project_sessions', 'project_items', 'projects', 'item_values', 'items', 'places', 'kind_fields', 'kinds']) {
     await database.db.run(`DROP TABLE ${table}`);
   }
   // Columns later added to a table that was already there go back too.
+  await database.db.run('ALTER TABLE grocery DROP COLUMN put_away');
+  for (const column of ['treat', 'taxable']) { await database.db.run(`ALTER TABLE grocery DROP COLUMN ${column}`); await database.db.run(`ALTER TABLE ingredients DROP COLUMN ${column}`); }
   for (const column of ['usual_store', 'usual_size_quantity', 'usual_size_unit', 'never_buy', 'staple']) await database.db.run(`ALTER TABLE ingredients DROP COLUMN ${column}`);
   await database.db.run('ALTER TABLE pantry DROP COLUMN place_id');
   await database.db.run('ALTER TABLE pantry DROP COLUMN about');
@@ -1586,7 +1592,7 @@ it('prices, the running total and coupons answer over the web, in whole cents', 
   const again = (await admin.post('/api/kitchen/grocery', { label: 'coffee' })).json[0].id;
   expect((await admin.put(`/api/shopping/usual/${again}`, { store: 'Costco', size: '3 lb' })).json.lines).toEqual([{ id: again, price_cents: null, saved_cents: 0, deal: null, size: '', assumed: false,
     last: expect.objectContaining({ cents: 899, amount: '30 oz', store: 'Aldi on Main St' }), coupons: [], usual_store: 'Costco', usual_size: '3 lb', likely_store: 'Costco',
-    moved_to: null, store: 'Costco', estimate_cents: 899, cheaper: null }]);
+    moved_to: null, store: 'Costco', estimate_cents: 899, cheaper: null, taxable: false, treat: false }]);
   expect((await admin.put(`/api/shopping/usual/${again}`, { size: 'huge' })).status).toBe(400);
 });
 

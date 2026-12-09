@@ -11,6 +11,10 @@ The owner's list of ideas is a Claude Doc (see "The ideas list" below).
 
 ## Hard rules
 
+- **Keep the map true** (owner, Dec 8, 2026): `MAP.md` at the top is the plain-English front door to the code, so the
+  owner, a local model or another developer can work without Claude. A change that adds, moves, renames or removes a
+  folder or an important file, changes how something is built or deployed, or changes where data is kept updates
+  `MAP.md` (and `docs/map.md` for feature detail) in the same branch.
 - **Pages never import from `core/`** (except `frontend/src/device/`). The Docker image builds the pages from
   `frontend/` alone, so such an import works on this PC and fails in the image. Anything a page needs from core
   comes through the API. A test enforces this.
@@ -80,6 +84,10 @@ Only when the owner says so ("deploy", "merge and deploy"). Then, from the branc
 bash scripts/deploy.sh            # build image, back up, start, health check, merge to main, push, demo, website
 bash scripts/deploy.sh --check    # the same, but runs every test first and stops if any fails
 ```
+
+**One path for every release** (owner, Dec 8, 2026): merge into `main`, deploy the self-hosted Life Is, then build the
+Android app from that same `main` commit. Never build the Android app from a side branch or a worktree, so the
+self-hosted app and the phone app always run the same code. Changes made for the phone app go through `main` first.
 
 The script builds the image before stopping anything, and puts the previous version back if the new one does not
 start. Never run the steps by hand unless the script fails. After a good deploy the script keeps the 5 newest

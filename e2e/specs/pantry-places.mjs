@@ -100,7 +100,7 @@ check('Find food matches a name', (await spotButtons.count()) === 1 && /Food 005
 await page.getByLabel('Find in the pantry').fill('');
 
 // ---- Where: Used lately, typing, browse, add a new spot ----
-await page.getByRole('button', { name: '+ Add' }).click(); await wait(500);
+await page.getByRole('button', { name: '+ Add', exact: true }).click(); await wait(500);
 await dialog.getByLabel('Name *').fill('Peas');
 await where().click(); await wait(300);
 let list = await dialog.getByRole('listbox').innerText();

@@ -39,24 +39,24 @@ await send('POST', '/api/kitchen/plan', { day: mon(-1, 2), meal: 'lunch', title:
 await send('POST', `/api/kitchen/plan/${cookedMeal.id}/cooked`);
 await send('POST', '/api/kitchen/plan', { day: mon(0), meal: 'dinner', title: 'Takeout' });
 await page.goto(base + '/week'); await wait(1200);
-await page.getByRole('button', { name: 'Copy last week' }).click(); await wait(900);
+await openMore(); await page.getByRole('button', { name: 'Copy last week' }).click(); await wait(900);
 let t = await text();
 say('"Copy last week" adds last week\'s meals beside what was there: ' + flat(t).match(/Added [^.]*\.[^.]*\./)?.[0], /Added 2 meals to the week of/.test(t) && /1 of those days already had something, and what was there was kept/.test(t));
 say('this week now has the soup (as 6 servings), the leftovers and the takeout', /Leek soup/.test(t) && /6 servings/.test(t) && /Leftovers/.test(t) && /Takeout/.test(t));
 say('and the copied soup is not marked as cooked', !/cooked ✓/.test(t));
 await page.screenshot({ path: shots + '/copy-week.png', fullPage: true });
-await page.getByRole('button', { name: 'Copy last week' }).click(); await wait(900);
+await openMore(); await page.getByRole('button', { name: 'Copy last week' }).click(); await wait(900);
 say('copying again adds nothing twice', /Nothing was added/.test(await text()) && /2 meals were already there/.test(await text()));
 
 // ---------- copy this week to another ----------
-await page.getByRole('button', { name: 'Copy this week to…' }).click(); await wait(400);
+await openMore(); await page.getByRole('button', { name: 'Copy this week to…' }).click(); await wait(400);
 await dialog.getByRole('button', { name: 'Next week' }).click();
 await dialog.getByRole('button', { name: 'Copy the meals' }).click(); await wait(1000);
 t = await text();
 say('"Copy this week to…" takes you to the week it went to, with the three meals', /Added 3 meals/.test(t) && (t.match(/Leek soup|Leftovers|Takeout/g) || []).length === 3);
 
 // ---------- templates ----------
-await page.getByRole('button', { name: 'Templates' }).click(); await wait(500);
+await openMore(); await page.getByRole('button', { name: 'Templates' }).click(); await wait(500);
 await dialog.getByPlaceholder('School week, Vacation').fill('School week');
 await dialog.getByRole('button', { name: 'Save this week as a template' }).click(); await wait(700);
 say('a week is saved as a named template', /School week/.test(await dialog.innerText()) && /3 meals/.test(await dialog.innerText()));
@@ -68,7 +68,7 @@ await page.keyboard.press('Escape'); await wait(300);
 if (await dialog.isVisible().catch(() => false)) await dialog.getByRole('button', { name: /close/i }).click();
 await page.getByRole('button', { name: 'Week after' }).click(); await wait(800);
 say('the week after is empty', /Nothing planned/.test(await text()) && !/Leek soup/.test(await text()));
-await page.getByRole('button', { name: 'Templates' }).click(); await wait(500);
+await openMore(); await page.getByRole('button', { name: 'Templates' }).click(); await wait(500);
 await dialog.getByRole('button', { name: 'Use Term time' }).click(); await wait(1000);
 t = await text();
 say('using a template puts its meals on that week: ' + flat(t).match(/Added [^.]*\./)?.[0], /Added 3 meals/.test(t) && /Leek soup/.test(t) && /Leftovers/.test(t));
@@ -124,6 +124,8 @@ for (const [label, aisle] of [['milk', 'Dairy'], ['apples', 'Produce'], ['frozen
   const list = await send('GET', '/api/kitchen/ingredients');
   await send('PUT', `/api/kitchen/ingredients/${list.find((i) => i.name === label).id}`, { aisle });
 }
+// Cold food goes last by default (shopping-lists.mjs walks that); here the aisles alone are checked.
+await send('PUT', '/api/kitchen/cold-last', { on: false });
 await page.goto(base + '/groceries'); await wait(1200);
 await page.getByLabel('Shopping at').fill('Aldi'); await page.getByLabel('Shopping at').blur(); await wait(900);
 const aisleHeads = async () => (await page.locator('main h2').allInnerTexts()).map((h) => h.toLowerCase().replace(/\s+where you are$/, '')).filter((h) => ['baking', 'dairy', 'frozen', 'produce'].includes(h));
@@ -154,9 +156,9 @@ await page.keyboard.press('Escape'); await wait(300);
 if (await dialog.isVisible().catch(() => false)) await dialog.getByRole('button', { name: /close/i }).click();
 
 await page.goto(base + '/week'); await wait(1200);
-const weekSmall = await tooSmall([page.getByRole('button', { name: /Copy last week|Copy this week to…|Templates/ })]);
+await openMore(); const weekSmall = await tooSmall([page.getByRole('button', { name: /Copy last week|Copy this week to…|Templates/ })]);
 say('at 375px the week\'s copy buttons are 44px tall and nothing scrolls sideways' + (weekSmall.length ? ` (too small: ${weekSmall})` : ''), weekSmall.length === 0 && await noSideways());
-await page.getByRole('button', { name: 'Templates' }).click(); await wait(500);
+await openMore(); await page.getByRole('button', { name: 'Templates' }).click(); await wait(500);
 say('and so are the template buttons', (await tooSmall([dialog.getByRole('button'), dialog.locator('input')])).length === 0 && await noSideways());
 await page.keyboard.press('Escape'); await wait(300);
 if (await dialog.isVisible().catch(() => false)) await dialog.getByRole('button', { name: /close/i }).click();
@@ -173,3 +175,9 @@ await page.keyboard.press('Escape');
 say('the browser itself never talked to anyone but Life Is: ' + ([...outside].join(', ') || 'no one'), outside.size === 0);
 console.log(bad.length ? 'PROBLEMS SEEN:\n' + bad.join('\n') : 'no failed requests, no page errors');
 await browser.close();
+
+/** The week and calendar keep their now-and-then tools behind More: open it (once) before using one. */
+async function openMore() {
+  const more = page.getByRole('button', { name: 'More', exact: true });
+  if ((await more.count()) && (await more.getAttribute('aria-expanded')) === 'false') { await more.click(); await wait(200); }
+}

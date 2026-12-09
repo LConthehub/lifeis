@@ -1,0 +1,4 @@
+# Copy this folder into a public repository of its own on launch day. People add that repository's address to their
+# Umbrel (App Store, then Community App Stores), and Life Is shows up there. Umbrel reads this file at the top.
+id: lifeis
+name: Life Is

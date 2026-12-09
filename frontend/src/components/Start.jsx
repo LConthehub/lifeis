@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { createPortal } from 'react-dom';
 import axios from 'axios';
-import { cardClass, errorMessage, useDialogFocus } from './ui';
+import { actionClass, cardClass, errorMessage, useDialogFocus } from './ui';
 import { LifeAreasPicker } from './LifeAreas';
 import HobbyLines from './HobbyLines';
 import { onDevice } from '../where';
@@ -401,9 +401,9 @@ export function StartCard({ onChanged }) {
       )}
       {card?.kind === 'started' && (
         <section className={cardClass} aria-label="Start here">
-          <div className="flex items-baseline justify-between gap-2">
+          <div className="flex items-center justify-between gap-2">
             <h2 className="font-semibold text-life-800 dark:text-life-50">Start here</h2>
-            <button type="button" onClick={dismiss} disabled={busy} className="min-h-[44px] text-xs text-gray-500 underline dark:text-life-300">Hide this</button>
+            <button type="button" onClick={dismiss} disabled={busy} className={`${actionClass} shrink-0`}>Hide this</button>
           </div>
           {card.steps.length > 0 && (
             <ul className="mt-1 grid gap-2 sm:grid-cols-2">

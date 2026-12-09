@@ -23,7 +23,7 @@ const ON_LOAD = [
 // Set from what the page costs now, with a little room. Before the fix it cost 2,066 (examples) and 1,908 (sample), 1,504 and 1,339 of them for /api/home.
 // If one of these fails, a page is asking the database one question per thing again: batch it with allIn() (core/src/db.ts) instead of raising the number.
 const BUDGET_EXAMPLES = 160;
-const BUDGET_HOME_EXAMPLES = 60;
+const BUDGET_HOME_EXAMPLES = 61; // one more question: leftovers to eat soon
 const BUDGET_SAMPLE = 215;
 const BUDGET_HOME_SAMPLE = 110;
 /** How many more questions the front page may ask when the household has grown a lot (see the last test). */

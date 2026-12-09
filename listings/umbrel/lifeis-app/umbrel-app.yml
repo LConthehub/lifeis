@@ -1,0 +1,32 @@
+manifestVersion: 1
+id: lifeis-app
+storage:
+  dataRoot: data
+category: files
+name: Life Is
+version: "1.0.0"
+tagline: Life is for living. Not for looking for your stuff.
+icon: https://raw.githubusercontent.com/LConthehub/lifeis/main/frontend/public/icon-512.png
+description: >-
+  After it starts, open Life Is and make the first account. That first account is the admin.
+
+
+  A private home organizer you host yourself. Recipes, the week's meals, a grocery list that knows your pantry, the
+  things you own and where they are, chores, upkeep, bills, a budget, the calendar, and your books, films and games.
+
+
+  Your records stay on your Umbrel, in an encrypted database. The key that opens it is kept in its own folder beside
+  the data, so an Umbrel backup holds both. Keep that backup somewhere safe.
+releaseNotes: ""
+developer: LC
+website: https://lifeis.living
+dependencies: []
+repo: https://github.com/LConthehub/lifeis
+support: https://www.reddit.com/r/lifeisliving/
+port: 8028
+gallery: []
+path: ""
+defaultUsername: ""
+defaultPassword: ""
+submitter: LC
+submission: https://github.com/LConthehub/lifeis

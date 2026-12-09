@@ -45,6 +45,8 @@ export type Context = {
   local: boolean;
   /** Where the person reached Life Is (https://life.example), for links back to it. */
   origin?: string;
+  /** One of the request's cookies by name. Only single sign-on reads one besides the session's. */
+  cookie?: (name: string) => string | undefined;
 };
 export type Handler = (c: Context) => Promise<Reply>;
 export type Route = [method: string, path: RegExp, handler: Handler];

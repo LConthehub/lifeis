@@ -60,7 +60,7 @@ let t = await text();
 const tabs = flat(await page.locator('nav[aria-label="Life is entertaining"]').innerText());
 say('the tabs are Collection, Lists, Connections: ' + tabs, /Collection\s+Lists\s+Connections/.test(tabs));
 say('a title only on a list is not in the collection: ' + flat(t).slice(0, 90), !/Lantern Festival|Harbor Lights|Pip and the Paper Boat/.test(t) && /Spirited Away/.test(t));
-say('the Wanted chip is gone, and a link to the Wanted list is there', !(await page.getByRole('button', { name: /^Wanted/ }).count()) && await page.locator('[data-wanted-list]').isVisible());
+await openMore(); say('the Wanted chip is gone, and a link to the Wanted list is there', !(await page.getByRole('button', { name: /^Wanted/ }).count()) && await page.locator('[data-wanted-list]').isVisible());
 await page.getByRole('link', { name: 'Lists', exact: true }).click(); await wait(900);
 t = await text();
 say('the Lists tab shows Wanted, To watch, read or hear and the shared list: ' + flat(t).slice(0, 200), /Wanted\s+1 title/.test(t) && /To watch, read or hear\s+3 titles/.test(t) && /Family movie night\s+3 titles · shared with the household/.test(t));
@@ -126,3 +126,9 @@ console.log(bad.length ? 'PROBLEMS SEEN:\n' + bad.join('\n') : 'no failed reques
 await page.close();
 
 await browser.close();
+
+/** Now-and-then tools sit behind More: open it (once) before using one. */
+async function openMore(p = page) {
+  const more = p.getByRole('button', { name: 'More', exact: true });
+  if ((await more.count()) && (await more.first().getAttribute('aria-expanded')) === 'false') { await more.first().click(); await p.waitForTimeout(250); }
+}

@@ -16,7 +16,8 @@ import UnlockButtons from './UnlockButtons';
 
 const boxClass = (done) => `flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border-2 text-xl font-bold ${done ? 'border-life-600 bg-life-600 text-white' : 'border-life-400 text-transparent dark:border-life-300'}`;
 const quiet = 'min-h-[48px] rounded-2xl border-2 border-life-500 px-3 text-base font-semibold text-life-700 disabled:opacity-40 dark:border-life-300 dark:text-life-100';
-const smallClass = 'min-h-[44px] min-w-0 flex-1 rounded-full border-2 border-life-500 px-2 text-sm font-semibold text-life-700 dark:border-life-300 dark:text-life-100';
+// The bottom pills: 48px tall, and at least 7rem wide so three wrap to a second line on a narrow phone instead of crowding.
+const smallClass = 'min-h-[48px] min-w-[7rem] flex-1 rounded-full border-2 border-life-500 px-3 text-sm font-semibold text-life-700 dark:border-life-300 dark:text-life-100';
 
 /** The steps that are not headings, and where the open one is among them. */
 export function stepsOf(dish) {
@@ -64,7 +65,7 @@ export function OneStep({ dish, adult, cook, act, showIng, undoReady }) {
           <h2 className="mr-auto text-lg font-semibold text-life-700 dark:text-life-200">
             Ingredients{dish.servings ? <span className="ml-2 text-sm font-normal text-gray-600 dark:text-life-200">for {dish.servings}</span> : null}
           </h2>
-          <button type="button" onClick={() => act.setShowIng(false)} className={`${smallClass} !flex-none px-4 md:hidden`}>Hide ingredients</button>
+          <button type="button" onClick={() => act.setShowIng(false)} className={`${smallClass} !min-w-0 !flex-none px-4 md:hidden`}>Hide ingredients</button>
         </div>
         <div className="min-h-0 flex-1 overflow-y-auto pb-3"><IngredientsOne dish={dish} used={used} act={act} /></div>
       </aside>
@@ -99,7 +100,7 @@ export function OneStep({ dish, adult, cook, act, showIng, undoReady }) {
           <div className="min-h-[44px]">
             {cur && <StepTimer step={{ timer_minutes: timerMinutes(dish, cur.position) }} name={cur.text} cook={cook} recipeId={dish.id} bare />}
           </div>
-          <div className="flex gap-2">
+          <div className="flex flex-wrap gap-2">
             {!showIng && <button type="button" onClick={() => act.setShowIng(true)} className={`${smallClass} md:hidden`}>Ingredients</button>}
             {adult && cur && <button type="button" onClick={act.openFix} className={smallClass}>Fix amounts</button>}
             <button type="button" onClick={act.finish} className={smallClass}>Done cooking</button>

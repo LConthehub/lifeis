@@ -51,6 +51,13 @@ function connectionsFrom(d) {
   add('assistant', 'AI assistant', !a ? 'missing' : a.enabled ? 'on' : 'off', a?.service?.sends, '/settings/connections#assistant', { ai: true });
   const k = d.connector;
   if (!k || k.available !== false) add('ai-apps', 'Use Life Is from your AI app', !k ? 'missing' : k.household_on ? 'on' : 'off', k?.service?.sends, '/settings/connections#ai-apps', { ai: true });
+  const h = d.webhooks;
+  add('webhooks', 'Webhooks', !h || !h.can_send ? 'missing' : h.hooks.some((x) => x.on) ? 'on' : 'off', h?.sends, '/settings/connections#webhooks');
+  // Single sign-on lives on a Life Is the person hosts. Its sentence says what is sent while someone signs in that way.
+  const sso = d.sso;
+  if (!onDevice() && !linkedServer() && (!sso || sso.available)) {
+    add('single-sign-on', 'Single sign-on', !sso ? 'missing' : sso.on ? 'on' : sso.settings ? 'off' : 'admin', sso?.sends, '/settings/account#single-sign-on');
+  }
   if (onDevice() && unlockTools()) add('unlock', 'Unlock Life Is, through Google Play', 'ask', null, '/settings/data#unlock', { says: PLAY_WORDS });
   return rows;
 }
@@ -111,9 +118,9 @@ export default function WhatSends() {
     Promise.all([
       get('/api/paused'), get('/api/weather'), get('/api/mail'), get('/api/lookups'), get('/api/photos'), get('/api/connections'), get('/api/libraries'),
       get('/api/money/simplefin'), get('/api/recalls'), get('/api/calendar/others'), get('/api/reminders'), get('/api/backup-copy'),
-      get('/api/kitchen/recipes/from-web'), get('/api/assistant'), get('/api/connector'),
-    ]).then(([paused, weather, mail, lookups, photos, servers, libraries, bank, recalls, calendars, reminders, backupCopy, recipeWeb, assistant, connector]) => {
-      if (live) setData({ paused, weather, mail, lookups, photos, servers, libraries, bank, recalls, calendars, reminders, backupCopy, recipeWeb, assistant, connector });
+      get('/api/kitchen/recipes/from-web'), get('/api/assistant'), get('/api/connector'), get('/api/webhooks'), get('/api/auth/sso'),
+    ]).then(([paused, weather, mail, lookups, photos, servers, libraries, bank, recalls, calendars, reminders, backupCopy, recipeWeb, assistant, connector, webhooks, sso]) => {
+      if (live) setData({ paused, weather, mail, lookups, photos, servers, libraries, bank, recalls, calendars, reminders, backupCopy, recipeWeb, assistant, connector, webhooks, sso });
     });
     return () => { live = false; };
   }, []);

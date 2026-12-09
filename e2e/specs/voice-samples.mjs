@@ -123,7 +123,8 @@ if (voiceChecks) {
 await page.keyboard.press('Escape'); await wait(400);
 if (voiceChecks) {
   const card = (await page.locator('main section[aria-label="Upkeep"]').filter({ hasText: 'Electricity' }).innerText()).replace(/\s+/g, ' ');
-  const t = await mainText();
+  // The greeting says "Up late" between midnight and 5 am; that is not a count of days.
+  const t = (await mainText()).replace(/\bUp late\b/, '');
   check('Home: no sideways scroll', (await sideways()) <= 0);
   check('Home: nothing on it counts days late', !/\blate\b/i.test(t), (t.match(/.{0,30}\blate\b.{0,30}/i) || [''])[0]);
   check('Home: a late chore says Was due with its day', /Walk George.*?Was due [A-Z][a-z]{2} \d{1,2}/.test(card), card);
@@ -311,7 +312,7 @@ if (voiceChecks) {
   await howThisWorks('The routine form', { within: '[role=dialog]' });
 }
 await page.keyboard.press('Escape'); await wait(400);
-await formShot('+ New workout', 'workout-form');
+await openMore(); await formShot('+ New workout', 'workout-form');
 await page.keyboard.press('Escape'); await wait(400);
 await page.getByRole('button', { name: 'Look back at Leg day' }).click(); await wait(800);
 await page.screenshot({ path: shots + '/voice-' + prefix + '-workout-history-375.png' });
@@ -537,6 +538,8 @@ if (voiceChecks) {
   await open('/pantry');
 }
 await page.getByRole('button', { name: /Flour/ }).first().click(); await wait(500);
+// A tap on a food shows its batches first; the form is behind "Edit food".
+await page.getByRole('button', { name: 'Edit food' }).click(); await wait(500);
 await page.getByRole('dialog').locator('form').screenshot({ path: shots + '/voice-' + prefix + '-pantry-form-375.png' });
 if (voiceChecks) {
   // Deleting that fails says so, and the food is still there.
@@ -594,3 +597,8 @@ if (voiceChecks) {
 }
 
 await browser.close();
+/** Now-and-then tools sit behind More: open it (once) before using one. */
+async function openMore(p = page) {
+  const more = p.getByRole('button', { name: 'More', exact: true });
+  if ((await more.count()) && (await more.first().getAttribute('aria-expanded')) === 'false') { await more.first().click(); await p.waitForTimeout(250); }
+}
