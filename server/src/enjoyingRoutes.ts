@@ -53,6 +53,7 @@ function letterboxdFiles(body: Body): Record<string, string> {
 const copyFrom = (body: Body) => ({
   format: read.text(body, 'format'), place_id: read.maybeWhole(body, 'place_id'), barcode: read.maybeText(body, 'barcode'),
   lent_to: read.maybeText(body, 'lent_to'), lent_on: read.maybeText(body, 'lent_on'), note: read.maybeText(body, 'note'),
+  ...(Object.hasOwn(body, 'lent_member') ? { lent_member: read.maybeWhole(body, 'lent_member') } : {}),
   ...(Object.hasOwn(body, 'link') ? { link: read.maybeText(body, 'link') } : {}),
   ...(Object.hasOwn(body, 'pieces') ? { pieces: read.maybeWhole(body, 'pieces') } : {}),
   // What it cost and is worth, in cents, typed by the person. Left out: unchanged.
@@ -137,6 +138,9 @@ export function enjoyingRoutes(db: Db, follow?: FollowTools): Route[] {
     ['POST', at('media/lists/:id/take'), async (c) => ({ json: await lists(c).take(c.id, needWhole(c.body, 'media_id')) })],
     ['POST', at('media/lists/:id/watched'), async (c) => ({ json: await lists(c).watched(c.id, needWhole(c.body, 'media_id'), read.text(c.body, 'day')) })],
     ['POST', at('media/lists/:id/move'), async (c) => ({ json: await lists(c).move(c.id, needWhole(c.body, 'media_id'), read.text(c.body, 'way') as 'up' | 'down') })],
+    // What is checked out, by person, and who a copy can be checked out to.
+    ['GET', at('media/out'), async (c) => ({ json: await shelf(c).checkedOut() })],
+    ['GET', at('media/borrowers'), async (c) => ({ json: await shelf(c).borrowers() })],
     ['GET', at('media/barcode'), async (c) => ({ json: await shelf(c).findBarcode(c.query.get('code') ?? '') })],
     ['POST', at('media'), async (c) => {
       const copy = read.record(c.body, 'copy');
@@ -149,6 +153,9 @@ export function enjoyingRoutes(db: Db, follow?: FollowTools): Route[] {
 
     ['POST', at('media/:id/copies'), async (c) => ({ status: 201, json: await shelf(c).addCopy(c.id, copyFrom(c.body)) })],
     ['PUT', at('media/copies/:id'), async (c) => ({ json: await shelf(c).updateCopy(c.id, copyFrom(c.body)) })],
+    // One tap: check a copy out to a household member (member_id) or a typed name (to), and back in.
+    ['POST', at('media/copies/:id/check-out'), async (c) => ({ json: await shelf(c).checkOut(c.id, { to: read.maybeText(c.body, 'to'), member_id: read.maybeWhole(c.body, 'member_id'), on: read.maybeText(c.body, 'on') }) })],
+    ['POST', at('media/copies/:id/check-in'), async (c) => ({ json: await shelf(c).checkIn(c.id) })],
     ['POST', at('media/copies/:id/move'), async (c) => ({ json: await shelf(c).moveCopy(c.id, read.maybeWhole(c.body, 'place_id')) })],
     ['GET', at('media/copies/:id/history'), async (c) => ({ json: await shelf(c).copyHistory(c.id) })],
     ['DELETE', at('media/copies/:id'), async (c) => ({ json: await shelf(c).removeCopy(c.id) })],

@@ -223,7 +223,7 @@ export default function MediaPage({ library = null }) {
               <option value="">Everything ({titles.length})</option>
               {TYPES.filter(([id]) => count(id) > 0 || id === type).map(([id, label]) => <option key={id} value={id}>{label} ({count(id)})</option>)}
             </select>
-            {mine.some((m) => m.lent_to.length) && <button type="button" onClick={() => setShow(show === 'lent' ? '' : 'lent')} aria-pressed={show === 'lent'} className={chip(show === 'lent')}>Lent out</button>}
+            {mine.some((m) => m.lent_to.length) && <button type="button" onClick={() => setShow(show === 'lent' ? '' : 'lent')} aria-pressed={show === 'lent'} className={chip(show === 'lent')} data-checked-out>Checked out</button>}
           </div>
           {chips.length > 0 && (
             <div className="flex flex-wrap gap-1.5" role="group" aria-label={`${typeOf(type)[1]}, by format`} data-formats>
@@ -243,8 +243,8 @@ export default function MediaPage({ library = null }) {
             {filtering && <button type="button" onClick={clearFilters} className="inline-flex min-h-[44px] items-center text-sm text-life-600 underline dark:text-life-200">Clear filters</button>}
           </p>
           <BulkBar sel={sel} kind="title" list={shown.map((m) => m.id)} noun="titles" onDone={load} />
-          <CollectionSummary titles={shown} />
-          {shown.length === 0 ? <div className={`${cardClass} text-center text-sm text-gray-500 dark:text-life-200`}>Nothing matches.</div> : (
+          {show !== 'lent' && <CollectionSummary titles={shown} />}
+          {show === 'lent' ? <CheckedOutList onChanged={load} /> : shown.length === 0 ? <div className={`${cardClass} text-center text-sm text-gray-500 dark:text-life-200`}>Nothing matches.</div> : (
             <ul className="grid grid-cols-[minmax(0,1fr)] gap-3 sm:grid-cols-2 lg:grid-cols-3">
               {shown.map((m) => (
                 <li key={m.id} className="min-w-0">
@@ -343,13 +343,13 @@ function ScanToFind({ onAdd }) {
   const [round, setRound] = useState(0);
   const [found, setFound] = useState(null);         // null while scanning, else what was found, or { code, error }
   const [busy, setBusy] = useState(false);
+  const [picking, setPicking] = useState(null);     // a scanned copy being checked out: { copy_id, title }
   const navigate = useNavigate();
   const look = useCallback(async (code) => {
     // A place's sticker, scanned from here, goes to its place all the same.
     if (stickerCode(code)) { navigate(`/p/${stickerCode(code)}`); return; }
     try {
       const { data } = await axios.get('/api/media/barcode', { params: { code } });
-      if (data.length === 1) { navigate(`/media/${data[0].id}`); return; }
       setFound({ code, matches: data, ...(data.length === 0 ? await lookUp(code) : {}) });
     } catch (err) { setFound({ code, error: errorMessage(err, "Couldn't look that up") }); }
   }, [navigate]);
@@ -390,13 +390,100 @@ function ScanToFind({ onAdd }) {
       </div>
     );
   }
+  if (picking) {
+    return <CheckOutTo copyId={picking.copy_id} name={picking.title} onDone={(data) => { setPicking(null); setFound({ ...found, matches: found.matches.map((m) => m.copy_id === picking.copy_id ? { ...m, lent_to: data.copies.find((c) => c.id === picking.copy_id)?.lent_to ?? null } : m), said: `${picking.title} is checked out.` }); }} onCancel={() => setPicking(null)} />;
+  }
+  const checkIn = async (m) => {
+    try {
+      const { data } = await axios.post(`/api/media/copies/${m.copy_id}/check-in`);
+      setFound({ ...found, matches: found.matches.map((x) => x.copy_id === m.copy_id ? { ...x, lent_to: data.copies.find((c) => c.id === m.copy_id)?.lent_to ?? null } : x), said: `${m.title} is back on the shelf.` });
+    } catch (err) { setFound({ ...found, said: errorMessage(err, "Couldn't check it in") }); }
+  };
   return (
-    <div className="space-y-3">
-      <p className="text-sm text-gray-800 dark:text-life-50">More than one copy has the barcode <span className="font-mono">{found.code}</span>:</p>
-      <ul className="space-y-1">
-        {found.matches.map((m, i) => <li key={`${m.id}-${i}`}><Link to={`/media/${m.id}`} className="text-sm text-life-700 hover:underline dark:text-life-100"><Icon of={typeOf(m.type)[2]} /> {m.title}{m.year ? ` (${m.year})` : ''} · {m.format}</Link></li>)}
+    <div className="space-y-3" data-scan-offer>
+      {found.matches.length > 1 && <p className="text-sm text-gray-800 dark:text-life-50">More than one copy has the barcode <span className="font-mono">{found.code}</span>:</p>}
+      {found.said && <p className="text-sm text-life-700 dark:text-life-100" role="status">{found.said}</p>}
+      <ul className="space-y-2">
+        {found.matches.map((m, i) => (
+          <li key={`${m.copy_id}-${i}`} className="space-y-2 rounded-lg bg-life-50 p-3 dark:bg-life-700">
+            <p className="text-sm font-medium text-gray-800 dark:text-life-50"><Icon of={typeOf(m.type)[2]} /> {m.title}{m.year ? ` (${m.year})` : ''} · {m.format}</p>
+            <p className="text-xs text-gray-600 dark:text-life-200">{m.lent_to ? `With ${m.lent_to}.` : 'On the shelf.'}</p>
+            <div className="flex flex-wrap items-center gap-2">
+              {m.lent_to
+                ? <button type="button" onClick={() => checkIn(m)} className={buttonClass}>Back on the shelf</button>
+                : <button type="button" onClick={() => setPicking(m)} className={buttonClass}>Check out to…</button>}
+              <Link to={`/media/${m.id}`} className={`${quietButtonClass} inline-flex min-h-11 items-center`}>Open it</Link>
+            </div>
+          </li>
+        ))}
       </ul>
       {again}
+    </div>
+  );
+}
+
+/**
+ * Who a copy goes to: one tap on a person in the household, or a name typed for someone outside the house.
+ * Checking out is the one tap; the day it went is today.
+ */
+function CheckOutTo({ copyId, name, onDone, onCancel }) {
+  const [people, setPeople] = useState(null);
+  const [typed, setTyped] = useState('');
+  const [error, setError] = useState('');
+  const [busy, setBusy] = useState(false);
+  useEffect(() => { axios.get('/api/media/borrowers').then(({ data }) => setPeople(data)).catch(() => setPeople([])); }, []);
+  const go = async (body) => {
+    setBusy(true);
+    try { onDone((await axios.post(`/api/media/copies/${copyId}/check-out`, body)).data); } catch (err) { setError(errorMessage(err, "Couldn't check it out")); setBusy(false); }
+  };
+  if (!people) return null;
+  const choose = (p) => (p.id !== null ? { member_id: p.id } : { to: p.name });
+  return (
+    <div className="space-y-3" data-check-out-to>
+      <p className="text-sm text-gray-800 dark:text-life-50">Who is taking {name}?</p>
+      <div className="flex flex-wrap gap-2">
+        {people.map((p) => <button key={`${p.kind}-${p.name}`} type="button" disabled={busy} onClick={() => go(choose(p))} className={`${quietButtonClass} min-h-11`}>{p.name}</button>)}
+      </div>
+      <form onSubmit={(e) => { e.preventDefault(); if (typed.trim()) go({ to: typed.trim() }); }} className="flex items-end gap-2">
+        <Field label="Someone else"><input value={typed} onChange={(e) => setTyped(e.target.value)} placeholder="A name" className={`${inputClass} min-h-11`} /></Field>
+        <button type="submit" disabled={busy || !typed.trim()} className={`${buttonClass} min-h-11`}>Check out</button>
+      </form>
+      {error && <p className="text-sm text-red-600">{error}</p>}
+      <div className="text-right"><button type="button" onClick={onCancel} className={`${quietButtonClass} min-h-11`}>Cancel</button></div>
+    </div>
+  );
+}
+
+/** What is checked out, by person: who has what, and since when. Each has a one-tap way back on the shelf. */
+function CheckedOutList({ onChanged }) {
+  const [groups, setGroups] = useState(null);
+  const [error, setError] = useState('');
+  const load = useCallback(() => { axios.get('/api/media/out').then(({ data }) => setGroups(data)).catch(() => setGroups([])); }, []);
+  useEffect(() => { load(); }, [load]);
+  if (!groups) return null;
+  if (groups.length === 0) return <div className={`${cardClass} text-center text-sm text-gray-500 dark:text-life-200`}>Nothing is checked out. Everything is on the shelf.</div>;
+  const back = async (item) => {
+    try { await axios.post(`/api/media/copies/${item.copy_id}/check-in`); setError(''); load(); onChanged(); } catch (err) { setError(errorMessage(err, "Couldn't check it in")); }
+  };
+  return (
+    <div className="space-y-3" data-checked-out-list>
+      {error && <p className="text-sm text-red-600">{error}</p>}
+      {groups.map((g) => (
+        <section key={g.person} className={cardClass} aria-label={g.person}>
+          <h2 className="mb-1 font-semibold text-life-800 dark:text-life-50">{g.person} <span className="text-sm font-normal text-gray-500 dark:text-life-300">({g.items.length})</span></h2>
+          <ul className="divide-y divide-life-50 dark:divide-life-700">
+            {g.items.map((item) => (
+              <li key={item.copy_id} className="flex items-center gap-2">
+                <Link to={`/media/${item.media_id}`} className="flex min-h-11 min-w-0 flex-1 flex-col justify-center py-1">
+                  <span className="break-words text-sm text-life-800 dark:text-life-50">{item.title}{item.year ? ` (${item.year})` : ''}</span>
+                  <span className="text-xs text-gray-500 dark:text-life-300">{item.format}{item.format && item.since ? ' · ' : ''}{item.since && <span className="whitespace-nowrap">since {item.since}</span>}</span>
+                </Link>
+                <button type="button" onClick={() => back(item)} className={`${quietButtonClass} min-h-11 whitespace-nowrap`}>Back on the shelf</button>
+              </li>
+            ))}
+          </ul>
+        </section>
+      ))}
     </div>
   );
 }
@@ -618,6 +705,7 @@ export function MediaTitlePage() {
   const saved = (data) => { setTitle(data); setModal(null); };
   const did = DID[title.type];
   const today = async () => { saved((await axios.post(`/api/media/${id}/log`, { day: toDateInput(new Date()) })).data); };
+  const checkIn = async (copy) => { try { saved((await axios.post(`/api/media/copies/${copy.id}/check-in`)).data); } catch { load(); } };
   const removeLog = async (entry) => { await axios.delete(`/api/media/log/${entry.id}`).catch(() => {}); load(); };
   const remove = async () => {
     if (!window.confirm(`Remove ${title.title} from your collection, with its copies and its log?`)) return;
@@ -677,6 +765,9 @@ export function MediaTitlePage() {
                     </span>
                     {copy.lent_to && <span className="rounded bg-honey-100 px-1.5 text-[11px] text-honey-700">with {copy.lent_to} since {copy.lent_on}</span>}
                   </button>
+                  {copy.lent_to
+                    ? <button type="button" onClick={() => checkIn(copy)} className="inline-flex min-h-11 items-center py-2 text-xs font-medium text-life-600 hover:underline dark:text-life-200">Back on the shelf</button>
+                    : <button type="button" onClick={() => setModal({ checkOut: copy })} className="inline-flex min-h-11 items-center py-2 text-xs font-medium text-life-600 hover:underline dark:text-life-200">Check out</button>}
                   {copy.link && <a href={copy.link} target="_blank" rel="noopener noreferrer" className="py-2 text-xs font-medium text-life-600 hover:underline dark:text-life-200">Open in {opensIn(copy.link, copy.source)}</a>}
                   <button type="button" onClick={() => setModal({ history: copy })} className="inline-flex min-h-11 items-center py-2 text-xs text-life-600 hover:underline dark:text-life-200">History</button>
                 </li>
@@ -712,6 +803,7 @@ export function MediaTitlePage() {
       {modal?.edit && <Modal title={title.title} onClose={() => setModal(null)}><TitleForm title={title} onDone={saved} /></Modal>}
       {modal?.history && <Modal title={`Where the ${modal.history.format.toLowerCase()} has been`} onClose={() => setModal(null)}><CopyHistory copy={modal.history} /></Modal>}
       {modal?.copy && <Modal title={modal.copy.id ? modal.copy.format : 'A copy'} onClose={() => setModal(null)}><CopyForm title={title} copy={modal.copy} onDone={saved} /></Modal>}
+      {modal?.checkOut && <Modal title={`Check out ${title.title}`} onClose={() => setModal(null)}><CheckOutTo copyId={modal.checkOut.id} name={title.title} onDone={saved} onCancel={() => setModal(null)} /></Modal>}
       {modal?.log && <Modal title={did} onClose={() => setModal(null)}><LogForm mediaId={title.id} onDone={saved} /></Modal>}
     </div>
   );

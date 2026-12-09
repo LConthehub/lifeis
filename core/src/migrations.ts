@@ -2962,6 +2962,15 @@ export const MIGRATIONS: Migration[] = [
       `CREATE INDEX idx_item_donations_place ON item_donations(place_id)`,
     ],
   },
+  {
+    number: 126,
+    name: 'a copy lent out can be with a person in the household',
+    statements: [
+      // The household member a copy is checked out to (NULL: a name typed for someone outside the house, or not lent).
+      // media_copies.lent_to still holds the name, so a list, a reminder or a search that reads it keeps working.
+      `ALTER TABLE media_copies ADD COLUMN lent_member INTEGER REFERENCES household_members(id) ON DELETE SET NULL`,
+    ],
+  },
 ];
 
 export const LATEST =MIGRATIONS[MIGRATIONS.length - 1]!.number;

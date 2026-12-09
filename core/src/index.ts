@@ -43,7 +43,7 @@ export { bringInLetterboxd, letterboxdFile, readLetterboxd, halvesOf } from './l
 export type { LetterboxdFile, LetterboxdReport } from './letterboxd.ts';
 export type { ListEntry, ListSummary, ListView, MediaLists } from './mediaLists.ts';
 export type { BarcodeMatch } from './media.ts';
-export type { Copy, CopyInput, LogEntry, LogInput, Media, MediaCollection, MediaInput, MediaSummary, MediaType } from './media.ts';
+export type { Borrower, CheckedOut, CheckedOutGroup, Copy, CopyInput, LogEntry, LogInput, Media, MediaCollection, MediaInput, MediaSummary, MediaType } from './media.ts';
 export { connections, connectionsDue, EVERY_CHOICES, SERVER_KINDS } from './connections.ts';
 export type { Answer, Connection as ServerConnection, ConnectionInput, Connections, Fetcher, Sealer, ServerKind, SyncResult } from './connections.ts';
 export { displayName, shown as shownName, MAX_NAME } from './displayName.ts';

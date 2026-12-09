@@ -133,7 +133,7 @@ export default function CollectionPrint() {
   const totals = collectionTotals(shown);
 
   const describe = [
-    type ? TYPES.find(([id]) => id === type)?.[1] : 'Everything', format && formatGroupName(type, format), show === 'wanted' && 'Wanted', show === 'lent' && 'Lent out',
+    type ? TYPES.find(([id]) => id === type)?.[1] : 'Everything', format && formatGroupName(type, format), show === 'wanted' && 'Wanted', show === 'lent' && 'Checked out',
     q && `matching “${q}”`, genre && `genre ${genre}`, (lo !== null || hi !== null) && `years ${lo ?? 'any'} to ${hi ?? 'any'}`,
   ].filter(Boolean).join(' · ');
 
