@@ -26,7 +26,7 @@ import { builtInMeal, readMealBoardRest, type BoardMeal, type BoardRest } from '
 import { minutesInStep } from './cookTimer.ts';
 import { Problem } from './problem.ts';
 import { reachOf, sharing, within } from './household.ts';
-import { attachTags, onlyTagged, setByNames, unlink, type TagRef } from './tags.ts';
+import { attachTags, onlyTagged, setByNames, tagsOnto, unlink, type TagRef } from './tags.ts';
 import { addDays, clean, dayNumber, inOrder, labelKey, pictureType, rounded, stamp, todayOf, type Clock } from './small.ts';
 import { cut, folderName, linesAsText, readImport, splitLines, TEXT_LIMIT, toSchemaOrg, type TextLine } from './recipeText.ts';
 import { MAX_PASTED_GROCERIES, readGroceryList, readRecipeFile, recipeKey, type RecipeFile, type Unread } from './recipeFiles.ts';
@@ -365,6 +365,9 @@ export function kitchen(db: Db, owner: number, clock: Clock = () => new Date()) 
     // What the kept one doesn't know yet, it learns from the one joined in.
     await tx.run('UPDATE ingredients SET aisle = ?, usual_store = ?, usual_size_quantity = ?, usual_size_unit = CASE WHEN usual_size_quantity IS NULL THEN ? ELSE usual_size_unit END WHERE id = ?',
       [into.aisle ?? from.aisle, into.usual_store ?? from.usual_store, into.usual_size_quantity ?? from.usual_size_quantity, from.usual_size_unit, into.id]);
+    // Its tags come along too: a tag both had stays once.
+    await tx.run("UPDATE OR IGNORE tag_links SET target_id = ? WHERE kind = 'food' AND target_id = ?", [into.id, from.id]);
+    await tx.run("DELETE FROM tag_links WHERE kind = 'food' AND target_id = ?", [from.id]);
     await tx.run('DELETE FROM ingredients WHERE id = ?', [from.id]);
     return unadded;
   }
@@ -1953,9 +1956,12 @@ export function kitchen(db: Db, owner: number, clock: Clock = () => new Date()) 
      * `opening`: the person opened the pantry page, so Kitchen > Fridge and > Freezer are made now if they are not yet.
      * Other readers (the front page, search, "Don't forget") only make them once there is food in the pantry.
      */
-    async listPantry(opening = false): Promise<{ items: PantryItem[]; low: string[]; expiring: string[]; fridges: { id: number; path: string }[] }> {
+    async listPantry(opening = false): Promise<{ items: (PantryItem & { tag_list?: TagRef[] })[]; low: string[]; expiring: string[]; fridges: { id: number; path: string }[] }> {
       if (opening || await db.get('SELECT 1 AS x FROM pantry WHERE owner_id = ? LIMIT 1', [owner])) await firstPantryUse(db);
-      const items = await pantryRows(db);
+      const rows = await pantryRows(db);
+      // Each food's tags, the ones this person can see, on its pantry line.
+      const onFood = await tagsOnto(db, owner, 'food', [...new Set(rows.map((row) => row.ingredient_id))]);
+      const items = rows.map((row) => ({ ...row, tag_list: onFood.get(row.ingredient_id) ?? [] }));
       return {
         items,
         low: items.filter((item) => item.low).map((item) => item.name),

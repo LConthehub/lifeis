@@ -489,8 +489,9 @@ Is with an API key, over the same `/api/...` addresses the pages use. It never c
 
 - Page: `frontend/src/pages/Tags.jsx`. Piece: `frontend/src/components/tags.jsx`
 - Routes: `server/src/tagRoutes.ts`
-- Core: `core/src/tags.ts`
-- Tests: `core/tests/tags.test.ts`
+- Core: `core/src/tags.ts` (the `KINDS` list says what can be tagged; `food` is a pantry food, so the tag sits on
+  the food itself; `joinInto` in `kitchen.ts` moves a food's tags when two foods are joined)
+- Tests: `core/tests/tags.test.ts`, `foodTags.test.ts`
 - Walk-throughs: `tags`
 
 ### Free versus unlocked
