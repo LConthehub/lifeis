@@ -80,7 +80,7 @@ export function familyScreen(db: Db, screen: number, clock: Clock = () => new Da
       const lines: FamilyLine[] = [];
       for (const e of entries) {
         if (!SHOWN_KINDS.includes(e.kind)) continue;
-        const detail = e.kind === 'meal' ? e.detail : e.kind === 'use_by' ? 'use by' : null;
+        const detail = e.kind === 'meal' ? e.detail : null;
         lines.push({ kind: e.kind as FamilyLine['kind'], day: e.day, time: e.time, title: e.title, detail });
       }
       // Chores and home jobs from the adult who made the screen: by name, with who does it. Never a bill or a renewal.

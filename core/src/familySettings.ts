@@ -6,9 +6,9 @@ import type { Queries } from './db.ts';
 
 export const FAMILY_SCREEN_SETTING = 'family_screen';
 
-/** What the screen says about the weather switch, before it is turned on. */
+/** What Settings says is sent when the weather is on for a family screen (after "What is sent:"). */
 export const FAMILY_WEATHER_SENDS =
-  'Shows the forecast from your own weather setting. Open-Meteo gets your place\'s rough position about every 30 minutes, as it already does for you.';
+  'The position of your weather place (rounded to about half a mile), to Open-Meteo, about every 30 minutes while the screen is on. Nothing else.';
 
 export type FamilyScreenSettings = {
   /** Places (and everything in them) the screen never names. */

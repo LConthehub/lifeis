@@ -186,6 +186,7 @@ An Android build is heavy on the owner's PC. Run it on its own.
 | The first account can't be made on Unraid, CasaOS or Umbrel | `isLocal` and `parseProxies` in `server/src/app.ts`; the `TRUSTED_PROXY` line in the listing in `listings/`. `server/tests/proxy.test.ts` |
 | An AI app (Claude) can't plan meals, save a recipe or move a pantry item to the trash | `core/src/connector.ts` (the `TOOLS` list: `add_meals`, `add_recipe`, `remove_from_pantry`); the trash tick is `ai_connections.may_trash_pantry` (migration 116). Walk-throughs `connector` and `trash`. |
 | The demo household fails to build on some date | `pastTrips` in `server/src/demoYear.ts`; `server/tests/demoTripDates.test.ts` checks every day |
+| The family screen (photo frame) shows too much, too little, or signs out | `core/src/familyScreen.ts` (what it shows), `FAMILY_REACHES` in `server/src/kinds.ts` (what it may reach), `server/src/familyScreenRoutes.ts`, `frontend/src/pages/FamilyScreen.jsx`. Pictures: `node e2e/family-screen-shots.mjs`. Details in docs/map.md, "The family screen". |
 | Groceries, pantry or recipes wrong | `core/src/kitchen.ts` (the big one), `shopping.ts`, `units.ts`, and the page in `frontend/src/pages/` |
 | The phone app won't open, or lost its data | `frontend/src/device/main.jsx`, `nativeDatabase.js`, `core/src/migrations.ts` |
 | A part is missing on Android | `frontend/src/storeHold.js` (hidden on purpose) |
