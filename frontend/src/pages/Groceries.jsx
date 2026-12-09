@@ -28,7 +28,8 @@ const treatNote = (before, after, label, sign) => {
   const was = before.trip; const now = after.trip;
   if (now.treat_cents === null || now.treat_spent_cents <= was.treat_spent_cents || now.treat_left_cents > 0) return '';
   const over = now.treat_left_cents < 0 ? ` Treats are ${money(-now.treat_left_cents, sign)} over.` : '';
-  return was.treat_left_cents <= 0 ? `Treat money is used up. ${label} goes in anyway.${over}` : `${label} uses up the treat money. It goes in anyway.${over}`;
+  const name = label ? label.charAt(0).toUpperCase() + label.slice(1) : label;
+  return was.treat_left_cents <= 0 ? `Treat money is used up. ${name} goes in anyway.${over}` : `${name} uses up the treat money. It goes in anyway.${over}`;
 };
 const shortDay = (day) => fromDateInput(day).toLocaleDateString(undefined, { day: 'numeric', month: 'short' });
 const couponWorth = (c, sign) => (c.percent_off !== null ? `${c.percent_off}% off` : `${money(c.cents_off, sign)} off`);
@@ -189,7 +190,7 @@ export default function Groceries() {
               </div>
               <p className="mt-1 text-xs text-white/80" data-budget-line>
                 {trip.left_cents >= 0 ? `${money(trip.left_cents, sign)} left of ${money(trip.budget_cents, sign)}` : `${money(-trip.left_cents, sign)} over the ${money(trip.budget_cents, sign)} budget`}
-                {trip.tax_cents > 0 && `, with ${money(trip.tax_cents, sign)} tax`}
+                {trip.tax_cents > 0 && `, counting ${money(trip.tax_cents, sign)} tax`}
               </p>
             </div>
           )}
