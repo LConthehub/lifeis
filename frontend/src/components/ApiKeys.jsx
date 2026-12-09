@@ -3,6 +3,7 @@ import axios from 'axios';
 import { CopyLine } from './Copy';
 import { Field, HowThisWorks, inputClass, buttonClass, quietButtonClass, errorMessage } from './ui';
 import { serverOrigin } from '../where';
+import ServiceRow from './ServiceRow';
 
 // API keys, in Settings > Connections: a key for your own scripts and tools, reaching only the parts you pick, to read
 // or to change (server/src/apiKeys.ts). A hosted Life Is only; Settings leaves this out of the phone app.
@@ -113,9 +114,7 @@ export function ApiKeys() {
   const origin = serverOrigin();
 
   return (
-    <div className="space-y-3" data-api-keys>
-      <h3>API keys</h3>
-      <p className="text-sm text-gray-600 dark:text-life-100">Let your own scripts and tools read or change the parts you pick. Off until you make a key.</p>
+    <ServiceRow icon="lock" title="API keys" line="Let your own scripts and tools read or change the parts you pick. Off until you make a key." on={Boolean(state?.keys?.length)} anchors={['api-keys']} data-api-keys>
       <p className="text-sm text-gray-700 dark:text-life-100">Anyone with a key can do what it allows, as you.</p>
       <HowThisWorks>
         <p>Send the key in each request's Authorization header: "Bearer " and the key. The addresses and answers are the same ones these pages use. For example, to read the grocery list:</p>
@@ -170,6 +169,6 @@ export function ApiKeys() {
           </div>
         </form>
       )}
-    </div>
+    </ServiceRow>
   );
 }

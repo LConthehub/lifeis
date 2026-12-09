@@ -435,9 +435,9 @@ function Shell({ user, demo = false, onLogout, onHide = null }) {
       <header ref={measureHeader} className="safe-top sticky top-0 z-30 bg-life-bar text-white shadow-sm print:hidden">
         <div className="mx-auto flex max-w-5xl flex-wrap items-center gap-x-1 gap-y-1 px-3 pb-0.5 pt-3 sm:gap-x-3 sm:px-4 xl:max-w-6xl">
           {/* The header reads as a sentence: "Life is busy". The last word is a button that drops the others down. */}
-          <div className="flex items-center gap-x-2" data-life-sentence>
-            <Link to="/" className="flex items-center gap-2 font-semibold text-white">
-              <img src={asset('mark-192.png')} alt="" className="h-9 w-9" /> <span className="font-display text-lg font-bold leading-none">Life is</span> <Art slot="mark" className="-ml-0.5 h-6 w-6" />
+          <div className="flex items-center gap-x-1 sm:gap-x-2" data-life-sentence>
+            <Link to="/" className="flex items-center gap-1.5 font-semibold text-white sm:gap-2">
+              <img src={asset('mark-192.png')} alt="" className={`h-8 w-8 sm:h-9 sm:w-9 ${onHide ? 'max-[399px]:hidden' : ''}`} /> <span className="font-display text-base font-bold leading-none sm:text-lg">Life is</span> <Art slot="mark" className="-ml-0.5 h-6 w-6 max-[399px]:hidden" />
             </Link>
             <SectionMenu showing={showing} section={section} atHome={pathname === '/'} />
           </div>
@@ -445,9 +445,9 @@ function Shell({ user, demo = false, onLogout, onHide = null }) {
           {adult && <ChatButton onHome={pathname === '/'} path={pathname} />}
           {onHide && (
             <button type="button" onClick={onHide} aria-label="Hide now" data-hide-now
-              className="order-2 inline-flex min-h-[44px] min-w-[44px] items-center justify-center rounded-lg px-2 text-sm text-white/90 hover:bg-white/10 hover:text-white">Hide</button>
+              className="order-2 inline-flex min-h-[44px] min-w-[44px] items-center justify-center rounded-lg px-1 text-sm text-white/90 hover:bg-white/10 hover:text-white sm:px-2">Hide</button>
           )}
-          <NavLink to="/settings" aria-label="Settings" className="order-2 text-sm text-white/90 hover:text-white hover:underline"><span className="hidden sm:inline">Settings</span><span aria-hidden="true" className="sm:hidden"><Icon of="settings" size={22} /></span></NavLink>
+          <NavLink to="/settings" aria-label="Settings" className="order-2 inline-flex min-h-[44px] min-w-[32px] items-center justify-center text-sm text-white/90 hover:text-white hover:underline"><span className="hidden sm:inline">Settings</span><span aria-hidden="true" className="sm:hidden"><Icon of="settings" size={22} /></span></NavLink>
           {tabs.length > 1 && (
             <nav className="order-4 flex w-full min-w-0 flex-nowrap justify-between gap-0 overflow-x-auto sm:justify-start sm:gap-1" aria-label={`Life is ${section.shown ?? section.word}`}>
               {/* One row, always (owner, Nov 25, 2026): on a phone the five tabs share the width with less space around each. */}
@@ -640,7 +640,7 @@ function SectionMenu({ showing, section, atHome }) {
   return (
     <div ref={box} className="relative">
       <button type="button" aria-haspopup="true" aria-expanded={open} aria-label={word ? undefined : 'Choose a section'} onClick={() => setOpen((o) => !o)}
-        className="flex min-h-[44px] items-center gap-1 rounded-lg px-1 font-display text-lg font-bold leading-none text-avocado-100 hover:text-white">
+        className="flex min-h-[44px] items-center gap-1 rounded-lg px-0.5 font-display text-base font-bold leading-none text-avocado-100 hover:text-white sm:text-lg">
         {word && <span className="underline decoration-dotted decoration-2 underline-offset-4">{word}</span>}
         <svg aria-hidden="true" viewBox="0 0 10 6" className={`h-2 w-3 fill-current transition-transform ${open ? 'rotate-180' : ''}`}><path d="M0 0h10L5 6z" /></svg>
       </button>

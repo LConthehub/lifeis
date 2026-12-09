@@ -368,6 +368,10 @@ Three private lists. Each belongs to one person and nobody else reads it.
 - Page: `frontend/src/pages/Settings.jsx` (one big page that holds many groups)
 - Routes: many, since Settings calls the address of whatever it shows (reminders, backups, the assistant, mail,
   the calendar link and more)
+- Groups, each at `/settings/<group>`: home, people (`/settings/people`: Your household and People in this Life Is),
+  reminders, calendars, connections, account, data. One search box at the top of every Settings page finds a part
+  by its name. A link with `#part` opens that part's group; on Connections it also opens that service's row
+  (`frontend/src/components/ServiceRow.jsx` folds each outside service to a name, one line and its On/Off badge).
 - Walk-throughs: `settings`, `household`
 - Also: `frontend/src/pages/PrivacyCheck.jsx` (the privacy check-up: what other people who sign in could see, from
   `server/src/privacyRoutes.ts`, `/api/privacy/people`, and `core/src/privacyCheck.ts`; test

@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import axios from 'axios';
 import { OnOffBox, ForgetIt } from './OnOff';
 import Icon from './Icon';
+import ServiceRow from './ServiceRow';
 import { Field, inputClass, buttonClass, quietButtonClass, errorMessage } from './ui';
 import { onDevice } from '../where';
 import { money } from './Budget';
@@ -102,11 +103,7 @@ export function BankReadingService() {
   const c = s.connection;
   const chosen = s.accounts.filter((a) => a.chosen).length;
   return (
-    <div className="py-3" data-bank>
-      <div className="flex items-baseline gap-2">
-        <h3 className="flex-1 font-medium text-gray-800 dark:text-life-50"><Icon of="bank" /> Read your bank accounts (SimpleFIN)</h3>
-        <span className={`rounded px-1.5 text-[11px] ${s.on && c ? 'bg-life-100 text-life-700' : 'bg-gray-100 text-gray-600'}`}>{s.on && c ? 'On' : 'Off'}</span>
-      </div>
+    <ServiceRow icon="bank" title="Bank accounts (SimpleFIN)" line="Brings in what you spent from your bank, read only, so you don't type it." on={Boolean(s.on && c)} anchors={['bank']} data-bank>
       <p className="mt-1 text-sm text-gray-600 dark:text-life-100">
         Bring what you spent into Life Is straight from your bank accounts, so you don't type it or download a file. It is read only. It goes through <a href={s.service.site} target="_blank" rel="noreferrer" className="underline">SimpleFIN</a>, a service you sign up for yourself at <a href={s.service.bridge} target="_blank" rel="noreferrer" className="underline">the SimpleFIN Bridge</a>; see those pages for what it costs and which banks it reaches.
         {' '}<span className="font-medium">What it's sent:</span> <span data-bank-sends>{s.service.sends}</span>
@@ -184,7 +181,7 @@ export function BankReadingService() {
           {result.errors.length > 0 && <SaysErrors errors={result.errors} />}
         </div>
       )}
-    </div>
+    </ServiceRow>
   );
 }
 

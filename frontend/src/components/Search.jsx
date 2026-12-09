@@ -26,7 +26,7 @@ export default function Search() {
   return (
     <>
       <button type="button" onClick={() => setOpen(true)} aria-label="Search everything in Life Is"
-        className="flex items-center gap-2 rounded-full bg-white/10 px-3 py-1.5 text-left text-sm text-white/90 hover:bg-white/20">
+        className="flex items-center gap-2 rounded-full bg-white/10 px-2.5 py-1.5 sm:px-3 text-left text-sm text-white/90 hover:bg-white/20">
         <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="2" className="h-4 w-4 shrink-0" aria-hidden="true">
           <circle cx="8.5" cy="8.5" r="5.5" /><path d="M13 13l4 4" strokeLinecap="round" />
         </svg>

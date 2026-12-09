@@ -3,6 +3,7 @@ import axios from 'axios';
 import { CopyLine } from './Copy';
 import { Field, HowThisWorks, inputClass, buttonClass, quietButtonClass, cardClass, errorMessage } from './ui';
 import { onDevice } from '../where';
+import ServiceRow from './ServiceRow';
 
 // Webhooks, in Settings > Connections: a web address told when something changes (core/src/webhooks.ts says what is sent).
 // Off until one is made. Each adult sees only their own.
@@ -116,9 +117,7 @@ export function WebhooksService() {
   };
 
   return (
-    <div className="space-y-3" data-webhooks>
-      <h3>Webhooks</h3>
-      <p className="text-sm text-gray-600 dark:text-life-100">Tell your own tools, like Home Assistant, when something changes. Off until you make one.</p>
+    <ServiceRow icon="link" title="Webhooks" line="Tell your own tools, like Home Assistant, when something changes. Off until you make one." on={Boolean(state?.hooks?.length)} anchors={['webhooks']} data-webhooks>
       <p className="text-sm text-gray-700 dark:text-life-100" data-webhooks-sends>{state?.sends}</p>
       <HowThisWorks>
         <p>Each message says which part changed (like "groceries"), whether something was added, changed or deleted, its number, and when. It never has names, notes or amounts. Guns, measures, health records, gift ideas, passwords and keys, money and mail never send anything.</p>
@@ -159,6 +158,6 @@ export function WebhooksService() {
       ) : (
         <button type="button" onClick={() => { setMaking(true); setMessage(null); }} className={quiet}>Make a webhook</button>
       ))}
-    </div>
+    </ServiceRow>
   );
 }

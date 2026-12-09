@@ -20,7 +20,7 @@ Bills and renewals are never counted, and no amounts are shown. Life Is takes ev
 
 ## Make a key
 
-1. In Life Is, open **Settings**, then **Connections**, then **API keys**.
+1. In Life Is, open **Settings**, then **Connections**, then tap **API keys** to open it.
 2. Choose **Make an API key**.
 3. Name it for where it lives, like `Home Assistant`.
 4. Under what it may reach, set **Chores and upkeep**, **Grocery list and shopping** and **Pantry** to **Read**. Leave everything else at **No**. You can leave out any of the three; its sensor is then left out too.

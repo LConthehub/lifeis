@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import axios from 'axios';
 import Icon from './Icon';
+import ServiceRow from './ServiceRow';
 import { OnOffBox, ForgetIt } from './OnOff';
 import { chat, clearChat, useChat } from '../assistantChat';
 import { Field, inputClass, buttonClass, quietButtonClass, errorMessage } from './ui';
@@ -70,11 +71,7 @@ export function AssistantService() {
   };
 
   return (
-    <div className="py-3" data-assistant-settings>
-      <div className="flex items-baseline gap-2">
-        <h3 className="flex-1 font-medium text-gray-800 dark:text-life-50"><Icon of="assistant" /> An AI assistant</h3>
-        <span className={`rounded px-1.5 text-[11px] ${a.enabled ? 'bg-life-100 text-life-700' : 'bg-gray-100 text-gray-600'}`}>{a.enabled ? (a.source === 'phone' ? 'On, this device' : a.local ? 'On, at home' : 'On, cloud') : 'Off'}</span>
-      </div>
+    <ServiceRow icon="assistant" title="An AI assistant" line="Ask questions about your household in your own words." on={Boolean(a.enabled)} status={a.enabled ? (a.source === 'phone' ? 'On, this device' : a.local ? 'On, at home' : 'On, cloud') : 'Off'} anchors={['assistant']} data-assistant-settings>
       <p className="mt-1 text-sm text-gray-600 dark:text-life-100">
         Ask questions about your household in your own words. {a.phone ? `It can use this device's own ${a.phone.name}, or a model you run yourself.` : 'It uses a model you run yourself, such as Ollama or LM Studio.'} <span className="font-medium">What it does:</span> {a.service.sends}
       </p>
@@ -173,7 +170,7 @@ export function AssistantService() {
         </form>
       )}
       </>}
-    </div>
+    </ServiceRow>
   );
 }
 
@@ -393,7 +390,7 @@ export function ChatButton({ onHome = false, path = '' }) {
   return (
     <>
       <button ref={button} type="button" onClick={() => setOpen(true)} aria-label="Ask Life Is" aria-haspopup="dialog" aria-expanded={open} data-chat-button
-        className="order-2 inline-flex min-h-[44px] min-w-[44px] items-center justify-center gap-1.5 rounded-lg px-2 text-sm text-white/90 hover:bg-white/10 hover:text-white print:hidden">
+        className="order-2 inline-flex min-h-[44px] min-w-[44px] items-center justify-center gap-1.5 rounded-lg px-1 text-sm text-white/90 hover:bg-white/10 hover:text-white sm:px-2 print:hidden">
         <Icon of="assistant" size={22} /><span className="hidden sm:inline">Ask</span>
       </button>
       {open && createPortal(

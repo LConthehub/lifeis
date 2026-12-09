@@ -14,6 +14,7 @@ page.on('pageerror', (e) => bad.push('page error: ' + e.message));
 page.on('console', (m) => { if (m.type() === 'error') bad.push('console: ' + m.text().slice(0, 300)); });
 const say = (what, ok) => console.log((ok ? 'ok   ' : 'FAIL ') + what);
 const wait = (ms = 800) => page.waitForTimeout(ms);
+const openRow = async (p, row) => { const b = p.locator(`${row} > h3 button[aria-expanded=false]`); if (await b.count()) { await b.click(); await p.waitForTimeout(400); } };
 
 await page.goto(base + '/'); await wait(1200);
 await page.getByRole('textbox').first().fill('ana');
@@ -160,6 +161,7 @@ say('going to another page (the back button, say) closes the panel', (await page
 
 // Settings: the model for photos and the Media part.
 await page.goto(base + '/settings/connections'); await wait(1500);
+await openRow(page, '[data-assistant-settings]');
 const card = page.locator('[data-assistant-settings]');
 say('Settings words the place as a chat button on every page, and Nowhere', /On Home, plus a chat button on every page/.test(await card.locator('[data-ask-place]').innerText()) && /Nowhere/.test(await card.locator('[data-ask-place]').innerText()) && (await card.locator('[data-ask-place] input[type=radio]:checked').count()) === 1);
 await card.locator('[data-ask-place]').scrollIntoViewIfNeeded();

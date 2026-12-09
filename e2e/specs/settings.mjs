@@ -26,7 +26,7 @@ const wide = await signedIn(1200, 900);
 await wide.goto(base + '/settings'); await wide.waitForTimeout(1500);
 const menu = wide.getByRole('navigation', { name: 'Settings' });
 const groups = await menu.getByRole('link').allInnerTexts();
-say('a menu of groups beside the settings: ' + groups.map((g) => g.trim()).join(' | '), groups.length === 6);
+say('a menu of groups beside the settings: ' + groups.map((g) => g.trim()).join(' | '), groups.length === 7);
 say('the menu never says AI', !/\bAI\b/.test(await menu.innerText()));
 say('the first group shows by itself, not the whole long page', (await wide.locator('[data-settings-group] > div[id]').count()) === 5);
 const found = [];
@@ -43,8 +43,8 @@ say('a long group has links to its parts at the top', (await jump.getByRole('lin
 await jump.getByRole('link', { name: 'Recall alerts' }).click(); await wide.waitForTimeout(1200);
 say('a link there goes to that part', wide.url().endsWith('/settings/connections#recalls') && await wide.locator('#recalls').isVisible());
 await wide.screenshot({ path: shots + '/settings-wide.png', fullPage: true });
-await menu.getByLabel('Find a setting').fill('ollama');
-const hit = menu.getByRole('button', { name: /AI assistant/ });
+await wide.getByLabel('Find a setting').fill('ollama');
+const hit = wide.locator('[data-settings-groups]').getByRole('button', { name: /AI assistant/ });
 say('the search finds a setting by what it is about', await hit.isVisible());
 await hit.click(); await wide.waitForTimeout(1500);
 say('and goes to it: ' + new URL(wide.url()).pathname + new URL(wide.url()).hash, wide.url().endsWith('/settings/connections#assistant') && await wide.locator('[data-assistant-settings]').isVisible());
@@ -70,7 +70,7 @@ say('empty goes back to the sign-in name', /uses your sign-in name/.test(await w
 const phone = await signedIn(390, 844);
 await phone.goto(base + '/settings'); await phone.waitForTimeout(1500);
 const list = phone.locator('[data-settings-groups]');
-say('on a phone, a list of groups to tap into', (await list.getByRole('link').count()) === 6 && !/\bAI\b/.test(await phone.locator('main').innerText()) && (await phone.locator('[data-settings-group] > div[id]').isVisible().catch(() => false)) === false);
+say('on a phone, a list of groups to tap into', (await list.getByRole('link').count()) === 7 && !/\bAI\b/.test(await phone.locator('main').innerText()) && (await phone.locator('[data-settings-group] > div[id]').isVisible().catch(() => false)) === false);
 await phone.screenshot({ path: shots + '/settings-phone-list.png' });
 await list.getByRole('link', { name: /Account/ }).click(); await phone.waitForTimeout(1500);
 say('tapping one opens it, with a way back', /Password/.test(await phone.locator('main').innerText()) && await phone.getByRole('link', { name: '‹ All settings' }).isVisible());

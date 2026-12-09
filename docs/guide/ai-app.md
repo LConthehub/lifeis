@@ -15,7 +15,7 @@ This is not the built-in assistant in Settings. That one sits inside Life Is. Th
 
 ## Turn it on
 
-1. The person in charge opens **Settings**, then **Connections**, then **More**, and finds **Use Life Is from your AI app**.
+1. The person in charge opens **Settings**, then **Connections**, then **More**, and taps **Use Life Is from your AI app** to open it.
 2. They turn it on for the household. Nothing is shared yet. It only lets each person make their own connection.
 
 Settings shows a reason if your address cannot work, such as an address that is not https.

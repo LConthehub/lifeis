@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from 'react';
 import axios from 'axios';
 import { CopyLine } from './Copy';
 import { OnOffBox } from './OnOff';
+import ServiceRow from './ServiceRow';
 import { Field, inputClass, buttonClass, quietButtonClass, errorMessage, HowThisWorks } from './ui';
 
 // Settings → Connections, behind More: letting an AI app read (and, if allowed, add to) this Life Is.
@@ -76,11 +77,7 @@ export function ConnectorService() {
   };
 
   return (
-    <div className="py-3" data-connector>
-      <div className="flex items-baseline gap-2">
-        <h3 className="flex-1 font-medium text-gray-800 dark:text-life-50">Use Life Is from your AI app</h3>
-        <span className={`rounded px-1.5 text-[11px] ${c.household_on ? 'bg-life-100 text-life-700' : 'bg-gray-100 text-gray-600'}`}>{c.household_on ? 'On' : 'Off'}</span>
-      </div>
+    <ServiceRow icon="assistant" title="Use Life Is from your AI app" line="Lets an AI app, such as Claude, look at the parts you pick." on={Boolean(c.household_on)} anchors={['ai-apps']} data-connector>
       <p className="mt-1 text-sm text-gray-600 dark:text-life-100">
         An AI app, such as Claude, can look at parts of your Life Is that you pick, and add a few things if you let it. <span className="font-medium">What it does:</span> {c.service.sends}
       </p>
@@ -197,6 +194,6 @@ export function ConnectorService() {
           )}
         </div>
       )}
-    </div>
+    </ServiceRow>
   );
 }

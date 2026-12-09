@@ -41,7 +41,7 @@ const api = (page, method, url, body) => page.evaluate(async ([m, u, b]) => {
   return { status: r.status, json, text };
 }, [method, url, body]);
 const household = (page) => page.locator('[data-household]');
-const open = async (page) => { await page.goto(`${base}/settings/account`); await wait(1500); await household(page).scrollIntoViewIfNeeded(); };
+const open = async (page) => { await page.goto(`${base}/settings/people`); await wait(1500); await household(page).scrollIntoViewIfNeeded(); };
 const peopleText = async (page) => (await household(page).getByRole('list', { name: 'Children and pets' }).innerText().catch(() => '')).replace(/\s+/g, ' ');
 
 // ---- the first sign-in, and two more adults ----
