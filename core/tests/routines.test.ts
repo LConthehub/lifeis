@@ -499,6 +499,8 @@ it('upgrades from the version before pet routines: routines and ticks kept, tick
   const r = await mine().create({ name: 'Morning', times: [{ name: 'Morning', steps: [{ words: 'One' }, { words: 'Two' }] }] });
   await mine().tick(r.times[0]!.steps[0]!.id, true);
   await db.run('ALTER TABLE meal_plan DROP COLUMN leftover_id');
+  await db.run('DROP TABLE item_donations');
+  await db.run('DROP TABLE donate_places');
   await db.run('DROP TABLE recipe_stars');
   await db.run('ALTER TABLE ai_connections DROP COLUMN may_change_wishlist');
   await db.run('ALTER TABLE recipes DROP COLUMN go_to');
@@ -708,6 +710,8 @@ it('upgrades from the version before workouts: routines and ticks stay, as plain
   const r = await mine().create({ name: 'Morning', times: [{ name: 'Morning', steps: [{ words: 'One' }] }] });
   await mine().tick(r.times[0]!.steps[0]!.id, true);
   await db.run('ALTER TABLE meal_plan DROP COLUMN leftover_id');
+  await db.run('DROP TABLE item_donations');
+  await db.run('DROP TABLE donate_places');
   await db.run('DROP TABLE recipe_stars');
   await db.run('ALTER TABLE ai_connections DROP COLUMN may_change_wishlist');
   await db.run('ALTER TABLE recipes DROP COLUMN go_to');

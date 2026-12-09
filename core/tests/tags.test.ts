@@ -60,6 +60,8 @@ it('carries the old recipe tags over: one top-level tag for each word, each owne
   // Version 53 comes last, then 52, then 51, then 50, then 49, then 48, then 47.
   // Version 57 comes last.
   await db.run('ALTER TABLE meal_plan DROP COLUMN leftover_id');
+  await db.run('DROP TABLE item_donations');
+  await db.run('DROP TABLE donate_places');
   await db.run('DROP TABLE recipe_stars');
   await db.run('ALTER TABLE ai_connections DROP COLUMN may_change_wishlist');
   await db.run('ALTER TABLE recipes DROP COLUMN go_to');

@@ -60,7 +60,7 @@ const AREA_PATHS: [string, HookArea | null][] = [
   ['kitchen/recipes', 'recipes'], ['kitchen/cooked', 'recipes'], ['kitchen/foods', 'recipes'], ['kitchen/ingredients', 'recipes'], ['cooking', 'recipes'],
   ['things/upkeep', 'chores'],
   ['things/pets', 'pets'],
-  ['things/items', 'things'], ['things/places', 'things'], ['things/kinds', 'things'], ['things/fields', 'things'], ['things/pieces', 'things'],
+  ['things/items', 'things'], ['things/places', 'things'], ['things/donate', 'things'], ['things/donated', 'things'], ['things/kinds', 'things'], ['things/fields', 'things'], ['things/pieces', 'things'],
   ['things/uses', 'things'], ['things/documents', 'things'], ['things/packing', 'things'], ['things/catalog', 'things'], ['things/homebox', 'things'],
   ['garden', 'garden'],
   ['media', 'media'],

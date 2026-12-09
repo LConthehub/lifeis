@@ -15,7 +15,7 @@ export type * from './kitchenTypes.ts';
 export { serialDb } from './serialDb.ts';
 export type { Connection } from './serialDb.ts';
 export { inventory, sharedWithMe, sharedPhoto, stickerCode, thingStickerCode, plainBarcode, FIELD_TYPES, MAX_THING_PHOTO, GONE_HOW, assetLabel, assetNumber } from './inventory.ts';
-export type { GunLine, Guard, SharedThing, PlaceSticker, ThingSticker, ActivitySummary, Gone, GoneInput, GoneHow, OwnField } from './inventory.ts';
+export type { Donate, DonatePlace, DonatePlaceInput, DonateInput, DonatedLine, GunLine, Guard, SharedThing, PlaceSticker, ThingSticker, ActivitySummary, Gone, GoneInput, GoneHow, OwnField } from './inventory.ts';
 export { thingLinks } from './thingLinks.ts';
 export type { LinkedThing, ThingLinks, ThingLinksOf } from './thingLinks.ts';
 export { pieces, PIECE_STATES } from './pieces.ts';

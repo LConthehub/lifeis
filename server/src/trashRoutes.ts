@@ -156,6 +156,9 @@ export const NOT_TRASHED: Record<string, string> = {
 
   // Undos and take-backs
   'things/items/:id/gone': 'undo: puts a thing back as still here',
+  'things/items/:id/donate': 'takes the donate mark off a thing, which stays; mark it again to undo',
+  'things/items/:id/dropped-off': 'undo: puts a dropped-off thing back in Things',
+  'things/donate/places/:id': 'a place you typed, with nothing marked or dropped there; type it again',
   'things/uses/:id': 'undo: takes back a recorded use',
   'things/upkeep/done/:id': 'undo: takes back a chore marked done',
   'things/upkeep/allowance/paid/:id': 'undo: takes back a payment mark, a setting not a row',

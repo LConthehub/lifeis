@@ -361,16 +361,18 @@ const TOOLS: ToolDef[] = [
   },
   {
     name: 'find_things', section: 'things', add: false, title: 'Find things you own', annotations: READ,
-    description: 'The things the person keeps, with the amount and where each is. Give words to look for in a name or kind, or leave it out to list them all.',
+    description: 'The things the person keeps, with the amount and where each is, and "to_donate" (the place) for one marked to donate but not yet dropped off. Give words to look for in a name or kind, or leave it out to list them all.',
     inputSchema: object({ query: { type: 'string', description: 'Words to look for in a name or kind' } }),
     async run({ db, live, today }, args) {
       const query = text(args, 'query', 100);
       const places = placePaths(await db.all('SELECT id, parent_id, name, note FROM places WHERE owner_id = ?', [live.owner]));
-      const rows = await db.all<{ name: string; kind: string; quantity: number | null; unit: string | null; place_id: number | null }>(
-        'SELECT i.name, k.name AS kind, i.quantity, i.unit, i.place_id FROM items i JOIN kinds k ON k.id = i.kind_id WHERE i.owner_id = ? AND i.gone_on IS NULL AND k.guard IS NULL ORDER BY k.name, i.name', [live.owner]);
+      const rows = await db.all<{ name: string; kind: string; quantity: number | null; unit: string | null; place_id: number | null; donate_to: string | null }>(
+        `SELECT i.name, k.name AS kind, i.quantity, i.unit, i.place_id,
+                (SELECT p.name FROM item_donations d JOIN donate_places p ON p.id = d.place_id WHERE d.item_id = i.id AND d.dropped_on IS NULL) AS donate_to
+         FROM items i JOIN kinds k ON k.id = i.kind_id WHERE i.owner_id = ? AND i.gone_on IS NULL AND k.guard IS NULL ORDER BY k.name, i.name`, [live.owner]);
       const key = query ? labelKey(query) : '';
       const things = rows.filter((t) => !key || labelKey(`${t.name} ${t.kind}`).includes(key))
-        .map((t) => ({ name: t.name, kind: t.kind, ...(t.quantity !== null ? { amount: [t.quantity, t.unit].filter((x) => x !== null).join(' ') } : {}), ...(t.place_id !== null && places.has(t.place_id) ? { where: places.get(t.place_id) } : {}) }));
+        .map((t) => ({ name: t.name, kind: t.kind, ...(t.quantity !== null ? { amount: [t.quantity, t.unit].filter((x) => x !== null).join(' ') } : {}), ...(t.place_id !== null && places.has(t.place_id) ? { where: places.get(t.place_id) } : {}), ...(t.donate_to ? { to_donate: t.donate_to } : {}) }));
       return { text: answer(today, { things }), what: query ? `Looked through your things for "${query}"` : 'Looked through your things' };
     },
   },

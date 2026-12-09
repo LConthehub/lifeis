@@ -7,6 +7,7 @@ import PlacePicker from '../components/PlacePicker';
 import { shrink } from '../components/shrink';
 import Modal, { Field, inputClass, buttonClass, quietButtonClass, cardClass, errorMessage, toDateInput } from '../components/ui';
 import { ItemForm, goneText } from './Things';
+import { DonateForm, DropOff, waitingToDonate } from '../components/DonatePile';
 import { SafeForSection } from '../components/SafeFor';
 import { DueBadge } from './Upkeep';
 import Records from '../components/Records';
@@ -106,6 +107,10 @@ export default function Thing() {
     setError('');
     try { setItem((await axios.delete(`/api/things/items/${id}/gone`)).data); load(); } catch (err) { setError(errorMessage(err, "Couldn't undo that")); }
   };
+  const takeOffDonate = async () => {
+    setError('');
+    try { setItem((await axios.delete(`/api/things/items/${id}/donate`)).data); load(); } catch (err) { setError(errorMessage(err, "Couldn't take that off")); }
+  };
   const usedIt = async () => {
     setError('');
     try { const { data } = await axios.post(`/api/things/items/${id}/uses`, {}); setHistory(data); setQuick({ rec: Math.max(...data.map((h) => h.id)), details: false }); } catch (err) { setError(errorMessage(err, "Couldn't save that")); }
@@ -180,6 +185,16 @@ export default function Thing() {
               <button type="button" onClick={takeBack} className="min-h-[44px] rounded-xl border border-honey-700 px-3 text-sm">I have it again</button>
             </div>
           )}
+          {waitingToDonate(item) && (
+            <div className="space-y-2 rounded-lg bg-life-50 px-3 py-2 text-sm text-life-700 dark:bg-life-700 dark:text-life-100" role="status" data-donate>
+              <p>To donate: {item.donate.place}{item.donate.note ? `. ${item.donate.note}` : ''}</p>
+              <div className="flex flex-wrap items-center gap-2">
+                <DropOff item={item} onDone={(saved) => { setItem(saved); load(); }} onError={setError} />
+                <button type="button" onClick={() => setModal('donate')} className={quietButtonClass}>Change place</button>
+                <button type="button" onClick={takeOffDonate} className={quietButtonClass}>Take the mark off</button>
+              </div>
+            </div>
+          )}
           {item.safe_for_on && item.safe_for && <SafeForSection answers={item.safe_for} />}
           <Field label="Where it is">
             <PlacePicker value={item.place_id ?? ''} places={places} onPlaces={setPlaces} onChange={move} />
@@ -210,7 +225,12 @@ export default function Thing() {
             </dl>
           )}
           {item.note && <p className="whitespace-pre-line text-sm text-gray-700 dark:text-life-100">{item.note}</p>}
-          {!item.gone && <button type="button" onClick={() => setModal('gone')} className={`${quietButtonClass} min-h-[44px]`}>No longer have it</button>}
+          {!item.gone && (
+            <div className="flex flex-wrap gap-2">
+              {!item.guard && !waitingToDonate(item) && <button type="button" onClick={() => setModal('donate')} className={`${quietButtonClass} min-h-[44px]`} data-donate-button>Donate</button>}
+              <button type="button" onClick={() => setModal('gone')} className={`${quietButtonClass} min-h-[44px]`}>No longer have it</button>
+            </div>
+          )}
           {error && <p className="text-sm text-red-600" role="alert">{error}</p>}
         </section>
       </div>
@@ -259,6 +279,11 @@ export default function Thing() {
       {modal === 'edit' && (
         <Modal title={`Change ${item.name}`} onClose={() => setModal(null)}>
           <ItemForm item={item} kinds={kinds} places={places} onPlaces={setPlaces} onDone={() => { setModal(null); axios.get(`/api/things/items/${id}`).then(({ data }) => { if (lent && !lentOut(data, kinds)) setOffer((n) => n + 1); setItem(data); load(); }).catch(() => navigate('/things')); }} />
+        </Modal>
+      )}
+      {modal === 'donate' && (
+        <Modal title={`Donate ${item.name}`} onClose={() => setModal(null)}>
+          <DonateForm item={item} onDone={(saved) => { setItem(saved); setModal(null); load(); }} />
         </Modal>
       )}
       {modal === 'gone' && (
