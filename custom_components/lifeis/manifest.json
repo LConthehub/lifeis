@@ -1,0 +1,13 @@
+{
+  "domain": "lifeis",
+  "name": "Life Is",
+  "codeowners": [],
+  "config_flow": true,
+  "dependencies": [],
+  "documentation": "https://github.com/LConthehub/lifeis/blob/main/docs/guide/home-assistant.md",
+  "integration_type": "service",
+  "iot_class": "local_polling",
+  "issue_tracker": "https://github.com/LConthehub/lifeis/issues",
+  "requirements": [],
+  "version": "0.1.0"
+}
