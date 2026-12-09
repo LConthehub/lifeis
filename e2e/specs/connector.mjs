@@ -117,7 +117,7 @@ const opened = page.locator('[data-connector]');
 check('More opens by itself now there is a connection', (await page.locator('[data-settings-more]').count()) === 0 && await opened.isVisible());
 const shown = flat(await opened.innerText());
 check('the card shows the connection: name, app, what it may see, adds, last used, when it ends',
-  /Claude on my phone/.test(shown) && /Walk-through app/.test(shown) && /May see: Kitchen|May see: .*Kitchen/.test(shown) && /It may add things\./.test(shown) && /Last used/.test(shown) && /Ends by itself on .* if it isn't used/.test(shown), shown.slice(0, 300));
+  /Claude on my phone/.test(shown) && /Walk-through app/.test(shown) && /May see: Kitchen|May see: .*Kitchen/.test(shown) && /It may add things( and move pantry items to the trash)?\./.test(shown) && /Last used/.test(shown) && /Ends by itself on .* if it isn't used/.test(shown), shown.slice(0, 300));
 const lines = opened.locator('[data-log]');
 check('the log has the read and the add, with the connection name', (await lines.count()) >= 2 && /Claude on my phone/.test(await lines.first().innerText()) && /walk-through milk/.test(await opened.innerText()));
 check('the add has an Undo button', await opened.getByRole('button', { name: 'Undo' }).count() === 1);
@@ -178,7 +178,7 @@ check('the log shows the pantry add and change', /Added to the pantry/.test(awai
 
 // ---- the pantry: an item removed through the connector waits in the trash, and comes back ----
 const pantryGone = await mcp('tools/call', { name: 'remove_from_pantry', arguments: { items: ['walk-through flour'] } });
-check('it moves a pantry item to the trash, and says it can come back for 30 days', !pantryGone.json?.result?.isError && /^Removed from the pantry: walk-through flour\. It is in the trash for 30 days/i.test(pantryGone.text), pantryGone.text.slice(0, 200));
+check('it moves a pantry item to the trash, and says it can come back for 30 days', !pantryGone.json?.result?.isError && /^Removed from the pantry: walk-through flour\. It is in the trash for 30 days/i.test(pantryGone.json?.result?.content?.[0]?.text ?? ''), pantryGone.text.slice(0, 200));
 check('the pantry no longer has it', !/walk-through flour/i.test((await mcp('tools/call', { name: 'get_pantry', arguments: {} })).text));
 await page.reload(); await wait(1500);
 check('the log says it went to the trash', /Removed from the pantry \(to the trash\)/.test(await page.locator('[data-connector]').innerText()));
@@ -194,7 +194,7 @@ check('bring back says so, and the trash is empty again', /Nothing in the trash\
 await trashCard.screenshot({ path: `${shots}/connector-trash-back-375.png` });
 check('the pantry has it again', /walk-through flour/i.test((await mcp('tools/call', { name: 'get_pantry', arguments: {} })).text));
 await page.goto(base + '/settings/connections'); await wait(1500);
-await page.locator('[data-settings-more]').click(); await wait(800);
+if (await page.locator('[data-settings-more]').count()) { await page.locator('[data-settings-more]').click(); await wait(800); }
 
 // ---- grocery lines: check off and remove need their own box ----
 const groceryTools = async () => ((await mcp('tools/list', {})).json?.result?.tools ?? []);
