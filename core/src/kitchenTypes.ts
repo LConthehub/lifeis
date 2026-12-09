@@ -175,6 +175,8 @@ export type PantryBatch = {
 
 export type PantryItem = {
   id: number;
+  /** Saved with a vague scan name, to be named later. */
+  needs_name: boolean;
   owner_id: number;
   ingredient_id: number;
   quantity: number | null;

@@ -58,6 +58,7 @@ export default function Things() {
   const [kind, setKind] = useState(null);
   const [q, setQ] = useState('');
   const [tag, setTag] = useState('');
+  const [onlyUnnamed, setOnlyUnnamed] = useState(false);   // only the things saved with a vague name
   const [showGone, setShowGone] = useState(false);   // the "No longer have" list: sold, given away, thrown out, stolen
   const [showCollection, setShowCollection] = useState(false);   // the Collection chip: physical discs, records, books and cartridges as rows
   const [collection, setCollection] = useState({ copies: [], total: { copies: 0, worth_cents: 0, price_cents: 0 } });
@@ -111,7 +112,8 @@ export default function Things() {
   const safeAsk = readSafeQuestion(q);
   const word = q.trim().toLowerCase();
   const matches = (item) => !word || [item.name, item.note, item.place, item.asset_no, ...Object.values(item.values), ...(item.own_fields || []).flatMap((f) => [f.name, f.value])].some((v) => String(v ?? '').toLowerCase().includes(word));
-  const shownItems = items.filter((i) => (chosenKind === null || i.kind_id === chosenKind) && inGroup.some((k) => k.id === i.kind_id) && matches(i));
+  const shownItems = items.filter((i) => (chosenKind === null || i.kind_id === chosenKind) && inGroup.some((k) => k.id === i.kind_id) && matches(i) && (!onlyUnnamed || i.needs_name));
+  const unnamedCount = items.filter((i) => i.needs_name && !i.gone).length;
   // The Collection chip: with it on, the physical copies are rows among the things and are counted in the totals. Off: nothing changes.
   const copyRows = collection.copies.filter((c) => !word || [c.title, c.format, c.place, c.type].some((v) => String(v ?? '').toLowerCase().includes(word)));
   const copiesOn = showCollection ? collection.total.copies : 0;
@@ -155,6 +157,7 @@ export default function Things() {
                         {item.gone && <span className="block text-xs text-honey-700">{goneText(item.gone)}</span>}
                         {item.set_aside > 0 && <span className="block text-xs text-life-600 dark:text-life-200">{item.set_aside} {item.unit || ''} set aside for projects</span>}
                       </span>
+                      {item.needs_name && <span data-needs-name className="rounded bg-honey-100 px-1.5 text-[11px] text-honey-700">needs a name</span>}
                       {item.low && <span className="rounded bg-honey-100 px-1.5 text-[11px] text-honey-700">low</span>}
                       <span className="text-sm text-gray-500 dark:text-life-300">{item.amount}</span>
                     </Link>
@@ -197,6 +200,9 @@ export default function Things() {
       {/* One row of controls: find, the Collection chip, then More for the now-and-then tools. */}
       <div className="flex flex-wrap items-center gap-2">
         {(items.length > 6 || items.some((i) => i.safe_for_on) || q !== '') && <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Find something" aria-label="Find a thing" className={`${inputClass} max-w-sm`} />}
+        {(unnamedCount > 0 || onlyUnnamed) && (
+          <button type="button" onClick={() => setOnlyUnnamed((on) => !on)} aria-pressed={onlyUnnamed} className={chip(onlyUnnamed)}>Needs a name <span className="opacity-80">{unnamedCount}</span></button>
+        )}
         {(collection.total.copies > 0 || showCollection) && (
           <button type="button" onClick={() => setShowCollection((on) => !on)} aria-pressed={showCollection} className={chip(showCollection)}>Collection <span className="opacity-80">{collection.total.copies}</span></button>
         )}

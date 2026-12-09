@@ -85,6 +85,8 @@ Open a place and choose **Fill this place**. Then keep scanning:
 
 No barcode? Type the name and press Enter.
 
+**Vague names.** A name like "Green box", "Jar with red lid" or "Unlabeled cans" says what a thing looks like, not what it is. Before it is saved, Life Is asks: **Name it now** takes you back to the name, and **Save, rename later** keeps it. A thing kept for later shows **needs a name**, and a **Needs a name** button on the Things page lists only those. Giving it a real name takes the mark off. A photo you snap is marked the same way until you name it.
+
 Looking a barcode up asks an outside catalog, so it is off until you turn it on. It sends the number under the barcode, and nothing else.
 
 ## Stickers

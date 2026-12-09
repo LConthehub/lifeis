@@ -31,6 +31,7 @@ const itemFrom = (body: Body) => ({
   ...(sent(body, 'activities') ? { activities: read.texts(body, 'activities') } : {}),
   ...(sent(body, 'records') ? { records: recordsFrom(read.record(body, 'records')) } : {}),
   ...(sent(body, 'insured') ? { insured: read.yesNo(body, 'insured') } : {}),
+  ...(sent(body, 'needs_name') ? { needs_name: read.yesNo(body, 'needs_name') } : {}),
   ...(sent(body, 'own_fields') ? { own_fields: read.records(body, 'own_fields').map((f) => ({ name: read.maybeText(f, 'name') ?? '', value: read.maybeText(f, 'value') ?? '' })) } : {}),
   // "Safe for": one entry for each use to say or change; a use left out stays as it is.
   ...(sent(body, 'safe_for') ? { safe_for: read.records(body, 'safe_for').map(safeFrom) } : {}),
@@ -200,7 +201,7 @@ export function makingRoutes(db: Db, tools?: { fetcher: Fetcher; sealer: Sealer 
       return {
         json: await things(c).listItems({
           kind_id: queryNumber(c.query, 'kind_id'), place_id: queryNumber(c.query, 'place_id'), q, low: c.query.get('low') === '1', tag: queryNumber(c.query, 'tag'),
-          gone: c.query.get('gone') === '1', guarded: c.query.get('guarded') === '1',
+          gone: c.query.get('gone') === '1', guarded: c.query.get('guarded') === '1', needs_name: c.query.get('needs_name') === '1',
         }),
       };
     }],

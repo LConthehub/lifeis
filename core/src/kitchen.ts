@@ -98,7 +98,7 @@ const MAX_TEMPLATES = 50;
 
 type RecipeRow = Omit<Recipe, 'tags' | 'tag_list' | 'ingredients' | 'steps' | 'equipment' | 'cooked' | 'ingredients_text' | 'steps_text' | 'showing_servings' | 'has_photo'> & { tags: string | null; photo_added_at: string | null };
 type LineRow = Omit<RecipeLine, 'is_heading' | 'scaled'> & { is_heading: number };
-type PantryRow = Omit<PantryItem, 'low' | 'days_left' | 'amount' | 'about' | 'place' | 'in_freezer' | 'thaw_days' | 'open_days' | 'batches' | 'split'> & { about: number };
+type PantryRow = Omit<PantryItem, 'needs_name' | 'low' | 'days_left' | 'amount' | 'about' | 'place' | 'in_freezer' | 'thaw_days' | 'open_days' | 'batches' | 'split'> & { about: number; needs_name: number };
 /** One part of a food as kept. `id` 0 is the one batch of a food that was never split (its days live on the pantry row). */
 type Draft = { id: number; quantity: number; place_id: number | null; opened_on: string | null; expires_on: string | null; frozen_on: string | null; thawed_on: string | null };
 /** The order food is used up in: opened first, then the soonest use-by day (none last). */
@@ -694,7 +694,7 @@ export function kitchen(db: Db, owner: number, clock: Clock = () => new Date()) 
   async function pantryRows(q: Queries): Promise<PantryItem[]> {
     const day = dayNumber(today());
     const rows = await q.all<PantryRow>(
-      `SELECT p.*, i.name, i.aisle FROM pantry p JOIN ingredients i ON i.id = p.ingredient_id
+      `SELECT p.*, i.name, i.aisle, i.needs_name FROM pantry p JOIN ingredients i ON i.id = p.ingredient_id
        WHERE ${mine('p.owner_id')} ORDER BY i.name COLLATE NOCASE`);
     const parts = new Map<number, Draft[]>();
     for (const d of await q.all<Draft & { pantry_id: number }>(
@@ -718,6 +718,7 @@ export function kitchen(db: Db, owner: number, clock: Clock = () => new Date()) 
       }));
       return {
         ...row,
+        needs_name: Boolean(row.needs_name),
         place,
         about: Boolean(row.about),
         low: row.low_at !== null && row.quantity !== null && row.quantity <= row.low_at,
@@ -1630,7 +1631,7 @@ export function kitchen(db: Db, owner: number, clock: Clock = () => new Date()) 
           throw new Problem(409, 'You already have an ingredient by that name');
         }
         const aisle = body.aisle != null ? clean(body.aisle, 60) : row.aisle;
-        await tx.run('UPDATE ingredients SET name = ?, key = ?, aisle = ? WHERE id = ?', [name, key, aisle, id]);
+        await tx.run('UPDATE ingredients SET name = ?, key = ?, aisle = ?, needs_name = CASE WHEN name = ? THEN needs_name ELSE 0 END WHERE id = ?', [name, key, aisle, name, id]);
         // The old name still means this food, so recipes that say it keep finding it.
         const oldKey = units.nameKey(row.name);
         if (oldKey && oldKey !== key) {
@@ -2072,7 +2073,7 @@ export function kitchen(db: Db, owner: number, clock: Clock = () => new Date()) 
      * ingredient it is (one of yours by `ingredient_id`, or a `name`), and is remembered from then on. The amount
      * left out is the usual size of that product; null is "some".
      */
-    async addScanned(body: { code: string; quantity?: number | null; unit?: string | null; ingredient_id?: number | null; name?: string | null; product?: string | null; size?: string | null }):
+    async addScanned(body: { code: string; quantity?: number | null; unit?: string | null; ingredient_id?: number | null; name?: string | null; product?: string | null; size?: string | null; needs_name?: boolean }):
       Promise<{ item: PantryItem; learned: boolean; added: PantryAdded }> {
       const barcode = barcodeKey(body.code);
       if (!/^[0-9A-Z]{4,40}$/.test(barcode)) throw new Problem(400, "That isn't a barcode");
@@ -2088,7 +2089,10 @@ export function kitchen(db: Db, owner: number, clock: Clock = () => new Date()) 
             if (!(await tx.get(`SELECT id FROM ingredients WHERE id = ? AND ${mine()}`, [body.ingredient_id]))) throw new Problem(404, "That isn't one of your ingredients");
             ingredient = body.ingredient_id;
           } else {
+            const before = await tx.get<{ id: number }>('SELECT id FROM ingredients WHERE owner_id = ? AND key = ?', [owner, units.nameKey(body.name ?? '')]);
             ingredient = await ingredientId(tx, body.name ?? '', 'said');
+            // Only a food made by this scan is flagged: one you already had keeps the name you gave it.
+            if (ingredient !== null && !before && body.needs_name) await tx.run('UPDATE ingredients SET needs_name = 1 WHERE id = ?', [ingredient]);
           }
           if (ingredient === null) throw new Problem(400, 'Say what it is');
           await tx.run(

@@ -2901,6 +2901,15 @@ export const MIGRATIONS: Migration[] = [
       `CREATE INDEX idx_aisle_ticks_grocery ON aisle_ticks(grocery_id)`,
     ],
   },
+  {
+    number: 122,
+    name: 'a flag on things and pantry foods saved with a vague scan name, so they can be found and named later',
+    statements: [
+      // 1 when the person chose "Save, rename later" for a name like "Green box". Giving it a real name clears it.
+      `ALTER TABLE items ADD COLUMN needs_name INTEGER NOT NULL DEFAULT 0`,
+      `ALTER TABLE ingredients ADD COLUMN needs_name INTEGER NOT NULL DEFAULT 0`,
+    ],
+  },
 ];
 
 export const LATEST =MIGRATIONS[MIGRATIONS.length - 1]!.number;

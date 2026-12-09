@@ -65,7 +65,9 @@ Only the parts you chose in step 3 above show up. You can change that in Setting
 
 ## Finding things
 
-Press `/` anywhere, or tap the magnifying glass, and type. One search covers recipes, things, places, books, pets, upkeep and plans. Type "kettle" and it says which shelf or box it is on. A thing that has pieces is found by the names of its pieces too.
+Press `/` anywhere, or tap the magnifying glass, and type. One search covers recipes, things, places, books, pets, upkeep and plans. Type "kettle" and it says which shelf or box it is on. A thing that has pieces is found by the names of its pieces too. When one thing matches, it shows as a big card with its name and the full place it is in, such as "Kitchen › Junk drawer".
+
+**Voice search.** Where your browser has voice typing that runs on the device itself, a mic shows in the search box. The words are worked out on your device and the sound is not sent anywhere, and the screen says so. Some browsers send the sound to their maker (Chrome's usual voice typing sends it to Google). Life Is cannot always tell, so it shows the mic only where the browser says it stays on the device. If there is no mic, your browser does not offer that. The phone app has no mic yet.
 
 ## Printing a page
 

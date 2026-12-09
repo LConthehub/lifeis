@@ -84,6 +84,8 @@ export type ItemInput = {
   own_fields?: { name: string; value: string }[];
   /** "Safe for" answers: one for each use to say or change. A use left out is unchanged; "unsure" takes an answer back. */
   safe_for?: SafeForInput[];
+  /** Saved with a vague name to fix later ("Green box"). Left out: unchanged, but a new name clears it. */
+  needs_name?: boolean;
 };
 /** How a thing went: sold, given away, thrown out, stolen. A later feature (guns) may take more. */
 export const GONE_HOW = ['sold', 'given', 'thrown', 'stolen'] as const;
@@ -111,6 +113,8 @@ export const MAX_DOCUMENT = 12_000_000;
 const DOCUMENT_TYPES = ['application/pdf', 'image/jpeg', 'image/png', 'image/webp'];
 export type Item = {
   id: number;
+  /** Saved with a vague name, to be named later. */
+  needs_name: boolean;
   tag_list: TagRef[];
   kind_id: number;
   kind: string;
@@ -191,7 +195,7 @@ export function stickerCode(read: string): string | null {
   const m = /(?:^|\/p\/)([2-9A-HJ-NP-Za-hj-np-z]{10})\/?$/.exec(read.trim());
   return m ? m[1]!.toUpperCase() : null;
 }
-type ItemRow = Omit<Item, 'tag_list' | 'amount' | 'place' | 'low' | 'values' | 'set_aside' | 'free' | 'photo' | 'activities' | 'records' | 'serial_kept' | 'warranty_days' | 'asset_no' | 'insured' | 'gone' | 'own_fields' | 'safe_for_on' | 'safe_for' | 'hidden_fields'> & { photo: number } & Records
+type ItemRow = Omit<Item, 'tag_list' | 'amount' | 'place' | 'low' | 'values' | 'set_aside' | 'free' | 'photo' | 'activities' | 'records' | 'serial_kept' | 'warranty_days' | 'asset_no' | 'insured' | 'gone' | 'own_fields' | 'safe_for_on' | 'safe_for' | 'hidden_fields' | 'needs_name'> & { photo: number; needs_name: number } & Records
   & { asset_n: number; insured: number; gone_on: string | null; gone_how: string | null; gone_to: string | null; gone_cents: number | null; safe_on: number };
 
 /** The code out of a scanned thing's sticker: a web address ending in /t/ and the code. Null when it isn't one. */
@@ -534,7 +538,7 @@ export function inventory(db: Db, owner: number, clock: Clock = () => new Date()
     const rows = await q.all<ItemRow>(
       `SELECT i.id, i.kind_id, k.name AS kind, k.icon, k.guard AS guard, k.safe_for AS safe_on, i.name, i.quantity, i.unit, i.place_id, i.low_at, i.note, i.code, i.barcode,
               i.bought_on, i.bought_at, i.price_cents, i.value_cents, i.serial, i.model, i.warranty_until,
-              i.asset_no AS asset_n, i.insured, i.gone_on, i.gone_how, i.gone_to, i.gone_cents,
+              i.asset_no AS asset_n, i.insured, i.gone_on, i.gone_how, i.gone_to, i.gone_cents, i.needs_name,
               (SELECT COUNT(*) FROM item_documents d WHERE d.item_id = i.id) AS documents,
               EXISTS (SELECT 1 FROM item_photos ph WHERE ph.item_id = i.id) AS photo, i.created_at, i.updated_at
        FROM items i JOIN kinds k ON k.id = i.kind_id WHERE i.owner_id = ?${whichSql(which)} ${where} ORDER BY i.name COLLATE NOCASE, i.id`, [owner, ...args]);
@@ -589,6 +593,7 @@ export function inventory(db: Db, owner: number, clock: Clock = () => new Date()
         free: row.quantity !== null ? rounded(Math.max(0, row.quantity - setAside), 4) : null,
         photo: Boolean(row.photo),
         activities: doing.get(row.id) ?? [],
+        needs_name: Boolean(row.needs_name),
       };
     });
   }
@@ -965,7 +970,7 @@ export function inventory(db: Db, owner: number, clock: Clock = () => new Date()
     // ---------- things ----------
 
     /** The person's things: all of them, or of one kind, in one place (and the places inside it), or matching some words. */
-    async listItems(find: { kind_id?: number | null; place_id?: number | null; q?: string | null; low?: boolean; tag?: number | null; gone?: boolean; guarded?: boolean } = {}): Promise<Item[]> {
+    async listItems(find: { kind_id?: number | null; place_id?: number | null; q?: string | null; low?: boolean; tag?: number | null; gone?: boolean; guarded?: boolean; needs_name?: boolean } = {}): Promise<Item[]> {
       // Private things (guns, ammunition) are only here when asked for: the Things page asks, nothing else does.
       let where = find.guarded ? '' : ' AND k.guard IS NULL';
       const args: Value[] = [];
@@ -986,6 +991,7 @@ export function inventory(db: Db, owner: number, clock: Clock = () => new Date()
           OR printf('%03d-%03d', i.asset_no / 1000, i.asset_no % 1000) LIKE ?)`;
         args.push(like, like, like, like, like, like);
       }
+      if (find.needs_name) where += ' AND i.needs_name = 1';
       let found = await items(db, where, args, find.gone ? 'gone' : 'here');
       if (find.place_id != null) {
         const rows = await placeRows(db);
@@ -1021,6 +1027,7 @@ export function inventory(db: Db, owner: number, clock: Clock = () => new Date()
           `INSERT INTO items (owner_id, kind_id, name, quantity, unit, place_id, low_at, note, code, barcode, insured, asset_no, created_at, updated_at)
            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, (SELECT COALESCE(MAX(asset_no), 0) + 1 FROM items WHERE owner_id = ?), ?, ?)`,
           [owner, kind.id, ...(await itemValues(tx, input, kind)), code, plainBarcode(input.barcode), input.insured ? 1 : 0, owner, now(), now()]);
+        if (input.needs_name) await tx.run('UPDATE items SET needs_name = 1 WHERE id = ?', [made.lastId]);
         await saveValues(tx, made.lastId, kind.id, input.values);
         // Nothing said it's for: it's for what its kind is for.
         await saveActivities(tx, made.lastId, input.activities?.some((a) => clean(String(a), 60)) ? input.activities : kind.activity ? [kind.activity] : input.activities);
@@ -1040,6 +1047,9 @@ export function inventory(db: Db, owner: number, clock: Clock = () => new Date()
         await tx.run('UPDATE items SET name = ?, quantity = ?, unit = ?, place_id = ?, low_at = ?, note = ?, updated_at = ? WHERE id = ?',
           [...(await itemValues(tx, { ...input, kind_id: kind.id }, kind)), now(), id]);
         if (input.barcode !== undefined) await tx.run('UPDATE items SET barcode = ? WHERE id = ?', [plainBarcode(input.barcode), id]);
+        // A new name settles it, unless the person says it still needs one.
+        const renamed = clean(input.name, 200) !== before.name;
+        if (input.needs_name !== undefined || renamed) await tx.run('UPDATE items SET needs_name = ? WHERE id = ?', [input.needs_name ?? false ? 1 : 0, id]);
         await saveValues(tx, id, kind.id, input.values);
         await saveActivities(tx, id, input.activities);
         await saveRecords(tx, id, input.records);

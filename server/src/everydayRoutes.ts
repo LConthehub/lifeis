@@ -541,6 +541,7 @@ export function everydayRoutes(db: Db, options: Outside = {}): Route[] {
       json: await c.kitchen.addScanned({
         code: read.text(c.body, 'code'), quantity: Object.hasOwn(c.body, 'quantity') ? read.maybeNumber(c.body, 'quantity') : undefined, unit: read.maybeText(c.body, 'unit'),
         ingredient_id: read.maybeWhole(c.body, 'ingredient_id'), name: read.maybeText(c.body, 'name'), product: read.maybeText(c.body, 'product'), size: read.maybeText(c.body, 'size'),
+        needs_name: Object.hasOwn(c.body, 'needs_name') ? read.yesNo(c.body, 'needs_name') : undefined,
       }),
     })],
 

@@ -29,6 +29,7 @@ export default function Pantry() {
   const [q, setQ] = useState('');
   const [scanning, setScanning] = useState(false);
   const [room, setRoom] = useState(null);         // a room chip, or null for all
+  const [unnamed, setUnnamed] = useState(false);   // only the foods saved with a vague name
   const [toggled, setToggled] = useState({});     // spot path -> opened or folded by the person
   const [more, setMore] = useState(new Set());    // spots showing every food, not the first five
   const [closeAsks, setCloseAsks] = useState(0);   // the scan sheet's X was pressed; the sheet decides whether to ask first
@@ -41,13 +42,15 @@ export default function Pantry() {
   const word = q.trim().toLowerCase();
   const found = data.items.filter((p) => !word || p.name.toLowerCase().includes(word) || (p.place || '').toLowerCase().includes(word) || p.batches.some((b) => (b.place || '').toLowerCase().includes(word))
     || (p.tag_list || []).some((t) => t.path.toLowerCase().includes(word)));
+  const unnamedCount = data.items.filter((p) => p.needs_name).length;
+  const shown = unnamed && unnamedCount > 0 ? found.filter((p) => p.needs_name) : found;
   const edit = (p) => setEditing({ ...BLANK, ...p, quantity: p.quantity ?? '', unit: p.unit || '', place_id: p.place_id ?? '',
     expires_on: p.expires_on || '', low_at: p.low_at ?? '', frozen_on: p.frozen_on || '' });
   // Rooms are the first word of a path. Room chips only help once there are two or more.
   const roomOf = (p) => (p.place ? p.place.split(' › ')[0] : null);
-  const rooms = [...new Set(found.map(roomOf).filter(Boolean))].sort((x, y) => x.toLowerCase().localeCompare(y.toLowerCase()));
+  const rooms = [...new Set(shown.map(roomOf).filter(Boolean))].sort((x, y) => x.toLowerCase().localeCompare(y.toLowerCase()));
   const allRooms = new Set(data.items.map(roomOf).filter(Boolean));
-  const inRoom = room && allRooms.has(room) ? found.filter((p) => roomOf(p) === room) : found;
+  const inRoom = room && allRooms.has(room) ? shown.filter((p) => roomOf(p) === room) : shown;
   // By spot: its name as the heading and the rooms it is in small under it. Food with no spot comes last.
   const groups = [...new Set(inRoom.map((p) => p.place || ''))].sort((x, y) => (x === '' ? 1 : y === '' ? -1 : x.toLowerCase() < y.toLowerCase() ? -1 : 1))
     .map((path) => ({ path, items: inRoom.filter((p) => (p.place || '') === path) }));
@@ -85,6 +88,11 @@ export default function Pantry() {
       ) : (
         <section className={`${cardClass} space-y-2`}>
           <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Find food" aria-label="Find in the pantry" className={`${inputClass} min-h-[44px]`} />
+          {unnamedCount > 0 && (
+            <div className="flex gap-2 overflow-x-auto pb-1" role="group" aria-label="Names">
+              <button type="button" onClick={() => setUnnamed(!unnamed)} aria-pressed={unnamed} className={chip(unnamed)}>Needs a name {unnamedCount}</button>
+            </div>
+          )}
           {allRooms.size >= 2 && (
             <div className="flex gap-2 overflow-x-auto pb-1" role="group" aria-label="Rooms">
               <button type="button" onClick={() => setRoom(null)} aria-pressed={!room} className={chip(!room)}>All {found.length}</button>
@@ -116,6 +124,7 @@ export default function Pantry() {
                         <li key={p.id}>
                           <button type="button" onClick={() => setViewing(p.id)} className="flex min-h-[44px] w-full flex-wrap items-center gap-x-2 py-2 pl-6 text-left">
                             <span className="flex min-w-0 flex-1 flex-col gap-1"><span className="text-sm text-gray-800 dark:text-life-50">{p.name}</span><TagWords tags={p.tag_list} /></span>
+                            {p.needs_name && <span data-needs-name className="rounded bg-honey-100 px-1.5 text-[11px] text-honey-700">needs a name</span>}
                             {p.low && <span className="rounded bg-honey-100 px-1.5 text-[11px] text-honey-700">low</span>}
                             {p.days_left != null && p.days_left <= 3 && <span className="rounded bg-red-100 px-1.5 text-[11px] text-red-700">{dateChip(p.days_left)}</span>}
                             <span className="text-sm text-gray-500 dark:text-life-300">{p.amount}</span>
@@ -173,7 +182,11 @@ function PantryForm({ item, adult, onDone }) {
   const submit = async (e) => {
     e.preventDefault();
     try {
-      const { data } = await axios.put('/api/kitchen/pantry', { name: form.name, quantity: form.quantity === '' ? null : Number(form.quantity), unit: form.unit || null,
+      let name = form.name.trim();
+      // A food saved to name later: a new name here names the food itself, and clears "needs a name".
+      if (item.needs_name && name && name !== item.name) await axios.put(`/api/kitchen/ingredients/${item.ingredient_id}`, { name });
+      else name = form.name;
+      const { data } = await axios.put('/api/kitchen/pantry', { name, quantity: form.quantity === '' ? null : Number(form.quantity), unit: form.unit || null,
         ...(form.split ? {} : { place_id: form.place_id === '' ? null : form.place_id, expires_on: form.expires_on || null, frozen_on: form.frozen_on || null }),
         low_at: form.low_at === '' ? null : Number(form.low_at) });
       // Tags go on the food itself, so the same food on the grocery list and in recipes carries them too.
@@ -189,7 +202,7 @@ function PantryForm({ item, adult, onDone }) {
   };
   return (
     <form onSubmit={submit} className="space-y-3">
-      <Field label="Name *"><input required autoFocus={!form.id} readOnly={!!form.id} value={form.name} onChange={set('name')} list="food-names" placeholder="e.g. Flour" className={inputClass} /></Field>
+      <Field label="Name *"><input required autoFocus={!form.id} readOnly={!!form.id && !item.needs_name} value={form.name} onChange={set('name')} list="food-names" placeholder="e.g. Flour" className={inputClass} /></Field>
       <FoodDatalist id="food-names" names={suggested} />
       <div className="grid grid-cols-2 gap-3">
         <Field label="How much (optional)"><input type="number" min="0" step="any" value={form.quantity} onChange={set('quantity')} className={inputClass} /></Field>

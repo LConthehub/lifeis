@@ -103,6 +103,8 @@ While you type a food's name, in the Pantry or on the grocery list, Life Is offe
 
 **Scan to add** keeps the camera open for can after can. A barcode Life Is already knows goes in the pantry right away, one of it, and a line under the camera says what it is now, such as "Black beans, now 3". Scan the same can again to add another. A barcode Life Is has not seen is set aside. Tap **Done** to close the camera. You see what went in, each with **Undo**, which takes that one back out and keeps the item. Then you name each new barcode, or skip it. If you turned on grocery look-ups, Life Is asks Open Food Facts about a new barcode only then, and sends only the number.
 
+**Vague names.** If you name a new barcode something like "Green box" or "Unlabeled cans", Life Is asks first: **Name it now** or **Save, rename later**. A food saved for later shows **needs a name**, and a **Needs a name** button above the list shows only those. To name it, tap the food, choose **Edit food** and type the name. That takes the mark off.
+
 ## Prices, coupons and savings
 
 Note what something cost and where. Life Is shows how the price has moved and roughly what a planned meal will cost. The **Prices** tab shows what you spent on groceries by month, how the stores compare on each thing, and your stores.

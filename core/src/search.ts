@@ -16,7 +16,7 @@ import { idsWithAny, tagsMatching, tagsOnto, type TagKind } from './tags.ts';
 
 export const SEARCH_KINDS = ['tag', 'recipe', 'pantry', 'thing', 'place', 'title', 'list', 'service', 'project', 'job', 'pet', 'license', 'plan', 'event', 'routine'] as const;
 export type SearchKind = (typeof SEARCH_KINDS)[number];
-export type SearchResult = { kind: SearchKind; id: number; icon: string; title: string; detail: string | null; link: string; /** For "microwave safe" and the like: what was answered, with its note, highest temperature and stoves. */ safe_for?: SafeAnswer };
+export type SearchResult = { kind: SearchKind; id: number; icon: string; title: string; detail: string | null; link: string; /** The full place path, "Kitchen › Junk drawer", for something kept in a place. */ place?: string; /** For "microwave safe" and the like: what was answered, with its note, highest temperature and stoves. */ safe_for?: SafeAnswer };
 
 const PER_KIND = 8;
 const MEDIA_ICONS: Record<string, string> = { film: '🎬', show: '📺', music: '🎵', book: '📚', game: '🎮', other: '🗃' };
@@ -64,7 +64,8 @@ export async function search(db: Db, owner: number, query: string, only?: Search
     for (const p of await db.all<{ id: number; name: string; location: string | null; place_id: number | null }>(
       `SELECT p.id, i.name, p.location, p.place_id FROM pantry p JOIN ingredients i ON i.id = p.ingredient_id LEFT JOIN places pl ON pl.id = p.place_id WHERE ${within('p.owner_id', reach)} AND ${w.sql} ORDER BY i.name COLLATE NOCASE LIMIT ${PER_KIND}`, w.args)) {
       // The place it is kept in; food with none says the old spot, if it had one.
-      out.push({ kind: 'pantry', id: p.id, icon: '🥫', title: p.name, detail: join('In the pantry', p.place_id !== null ? spots.get(p.place_id) : p.location), link: '/pantry' });
+      out.push({ kind: 'pantry', id: p.id, icon: '🥫', title: p.name, detail: join('In the pantry', p.place_id !== null ? spots.get(p.place_id) : p.location), link: '/pantry',
+        ...(p.place_id !== null && spots.get(p.place_id) ? { place: spots.get(p.place_id)! } : {}) });
     }
   }
 
@@ -81,7 +82,7 @@ export async function search(db: Db, owner: number, query: string, only?: Search
        FROM items i JOIN kinds k ON k.id = i.kind_id JOIN item_safe_for s ON s.item_id = i.id
        WHERE i.owner_id = ? AND i.gone_on IS NULL AND k.guard IS NULL AND k.safe_for = 1 AND s.use = ? AND s.answer = ? ORDER BY i.name COLLATE NOCASE LIMIT ${PER_KIND}`, [owner, safeAsked.use, safeAsked.answer])) {
       const said = allSix([{ item_id: t.id, use: t.use, answer: t.answer, max_temp_f: t.max_temp_f, stoves: t.stoves, note: t.note }])[SAFE_USES.indexOf(t.use)]!;
-      out.push({ kind: 'thing', id: t.id, icon: t.icon || '📦', title: t.name, detail: join(t.kind, safeLine(said), where(t.place_id) && `📍 ${where(t.place_id)}`), link: `/things/${t.id}`, safe_for: said });
+      out.push({ kind: 'thing', id: t.id, icon: t.icon || '📦', title: t.name, detail: join(t.kind, safeLine(said), where(t.place_id) && `📍 ${where(t.place_id)}`), link: `/things/${t.id}`, safe_for: said, ...(where(t.place_id) ? { place: where(t.place_id)! } : {}) });
     }
   } else if (wants('thing')) {
     const w = every(['i.name', 'i.note', 'i.barcode', 'i.serial', 'i.model', 'i.bought_at', 'k.name', "printf('%03d-%03d', i.asset_no / 1000, i.asset_no % 1000)",
@@ -94,7 +95,7 @@ export async function search(db: Db, owner: number, query: string, only?: Search
       // A piece that matched is named, so the answer says why the thing was found. The piece itself never gets a line of its own.
       const piece = (await db.all<{ name: string }>('SELECT name FROM item_pieces WHERE item_id = ? ORDER BY sort_order, id', [t.id]))
         .find((p) => words.some((word) => p.name.toLowerCase().includes(word)));
-      out.push({ kind: 'thing', id: t.id, icon: t.icon || '📦', title: t.name, detail: join(t.kind, piece && `piece: ${piece.name}`, where(t.place_id) && `📍 ${where(t.place_id)}`), link: `/things/${t.id}` });
+      out.push({ kind: 'thing', id: t.id, icon: t.icon || '📦', title: t.name, detail: join(t.kind, piece && `piece: ${piece.name}`, where(t.place_id) && `📍 ${where(t.place_id)}`), link: `/things/${t.id}`, ...(where(t.place_id) ? { place: where(t.place_id)! } : {}) });
     }
   }
   if (wants('place')) {
@@ -113,7 +114,8 @@ export async function search(db: Db, owner: number, query: string, only?: Search
               (SELECT c.lent_to FROM media_copies c WHERE c.media_id = m.id AND c.lent_to IS NOT NULL ORDER BY c.id LIMIT 1) AS lent_to
        FROM media m WHERE m.owner_id = ? AND (${w.sql}${await tagged('title', 'm.id')}) ORDER BY m.title COLLATE NOCASE LIMIT ${PER_KIND}`, [owner, ...w.args])) {
       out.push({ kind: 'title', id: m.id, icon: MEDIA_ICONS[m.type] ?? '🗃', title: m.title,
-        detail: join(m.creator, m.year, m.unowned ? `On a list: ${[m.wanted ? 'Wanted' : '', m.lists ?? ''].filter(Boolean).join(', ') || 'none'}` : m.lent_to ? `with ${m.lent_to}` : where(m.place_id) && `📍 ${where(m.place_id)}`), link: `/media/${m.id}` });
+        detail: join(m.creator, m.year, m.unowned ? `On a list: ${[m.wanted ? 'Wanted' : '', m.lists ?? ''].filter(Boolean).join(', ') || 'none'}` : m.lent_to ? `with ${m.lent_to}` : where(m.place_id) && `📍 ${where(m.place_id)}`), link: `/media/${m.id}`,
+        ...(!m.unowned && !m.lent_to && where(m.place_id) ? { place: where(m.place_id)! } : {}) });
     }
   }
   if (wants('list')) {

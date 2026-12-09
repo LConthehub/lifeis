@@ -143,6 +143,9 @@ Many routes live in one big file, `server/src/everydayRoutes.ts`. It also hands 
 - Tests: `core/tests/thingsKept.test.ts`, `records.test.ts`, `whereabouts.test.ts`, `homebox.test.ts`,
   `packing.test.ts`, `guns.test.ts`, `starters.test.ts` (the Things headings from the shared list), `safeFor.test.ts`,
   `pieces.test.ts`, `collectionThings.test.ts`, `hobbies.test.ts`, `cookware.test.ts`
+- Vague scan names: `frontend/src/components/vagueName.js` (the guess) and `NameNowChoice.jsx` (Name it now / Save, rename
+  later). Saved for later sets `needs_name` (migration 122, columns on `items` and `ingredients`); a new name clears it.
+  Shown as a "Needs a name" chip on `Things.jsx` and `Pantry.jsx`. Walk-through: `name-it-now`
 - Walk-throughs: `books-and-places`, `fill-a-place`, `things-kept`, `gear-and-copy-history`, `homebox-in`, `packing`,
   `records`, `guns`, `kinds-list`, `things-pieces`, `collection-things`
 
@@ -480,11 +483,13 @@ Is with an API key, over the same `/api/...` addresses the pages use. It never c
 
 ### Search
 
-- Piece: `frontend/src/components/Search.jsx`
+- Piece: `frontend/src/components/Search.jsx` (one answer shows as a big card with the full place path from `place` in
+  the result; the mic shows only when the browser says its voice typing runs on the device, `SpeechRecognition.available`
+  with `processLocally`. No cloud service and no phone plugin)
 - Routes: `server/src/everydayRoutes.ts` (`/api/search`)
 - Core: `core/src/search.ts`
 - Tests: `core/tests/search.test.ts`
-- Walk-throughs: `search`
+- Walk-throughs: `search`, `friendly-search`
 
 ### Tags
 
