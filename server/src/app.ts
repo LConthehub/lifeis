@@ -15,6 +15,7 @@ import * as auth from './auth.ts';
 import { HELPER_PARTS, HELPER_SHARES, KID_SERVICES, refusal } from './kinds.ts';
 import { sealerFromEnvironment, secondStepOn } from './secondStep.ts';
 import { securityRoutes } from './securityRoutes.ts';
+import { singleSignOnRoutes, type SsoTools } from './singleSignOn.ts';
 import { keyRoutes, voiceRoutes } from './keyRoutes.ts';
 import { connectorPublic, connectorRoutes } from './connectorRoutes.ts';
 import { bearer, REFUSED, useKey, type KeyUse } from './personalKeys.ts';
@@ -34,7 +35,9 @@ import { zip } from './zip.ts';
 const PUBLIC_PATHS = new Set(['/api/health', '/api/auth/status', '/api/auth/setup', '/api/auth/login', '/api/auth/logout',
   // The second step of signing in, and signing in with a passkey: asked before anybody is signed in.
   '/api/auth/second-step', '/api/auth/second-step/passkey/begin', '/api/auth/second-step/passkey/finish',
-  '/api/auth/passkey/begin', '/api/auth/passkey/finish']);
+  '/api/auth/passkey/begin', '/api/auth/passkey/finish',
+  // Signing in through the household's own sign-in provider (singleSignOn.ts): started and finished before anybody is signed in.
+  '/api/auth/sso/begin', '/api/auth/sso/callback']);
 const PASSKEY_PATHS = /^\/api\/(auth\/(passkey|second-step\/passkey)\/(begin|finish)|security\/passkeys\/(begin|finish))$/;
 const SAFE_METHODS = new Set(['GET', 'HEAD', 'OPTIONS']);
 const SECURITY_HEADERS: Record<string, string> = {
@@ -72,6 +75,8 @@ export type Options = {
   sealer?: Sealer;
   /** Cooking timers. Left out: the server keeps its own, in its memory. A test gives one with a clock it can move. */
   timers?: CookTimers;
+  /** How Life Is reaches the household's own sign-in provider and locks its client secret. Left out (and in the demo): single sign-on isn't offered. */
+  sso?: SsoTools;
   /** Told about anything that went wrong inside Life Is itself (never about a person's mistake). */
   onError?: (problem: unknown) => void;
   /** Told one line per step an AI app takes to sign in or call Life Is (see connectorNote). Left out: nothing is noted. */
@@ -232,6 +237,9 @@ export function createApp(options: Options) {
   // Two-step sign-in and passkeys (securityRoutes.ts).
   const security = securityRoutes(db, { clock, sealer: () => options.sealer ?? sealerFromEnvironment(), demo: Boolean(options.demo), signIn });
 
+  // Signing in through the household's own sign-in provider (singleSignOn.ts). Off until the admin turns it on.
+  const sso = singleSignOnRoutes(db, { tools: options.sso, demo: Boolean(options.demo), clock, signIn });
+
   const account = async (c: Context): Promise<Reply> =>
     ({ json: { idle_minutes: await auth.idleMinutesFor(db, c.user.id, idleDefault), idle_choices: auth.IDLE_CHOICES } });
 
@@ -248,7 +256,10 @@ export function createApp(options: Options) {
       const who = await auth.userForToken(db, c.token, clock, idleDefault, false);
       // A helper's start page says what was shared with them and by whom.
       const shares = who?.kind === 'helper' ? await sharesOf(db, who.id) : undefined;
+      // When single sign-on is on, the sign-in page offers its button, with the words the admin chose.
+      const single = who ? null : await sso.status();
       return { json: { setup_required: people === 0, local: c.local, user: who && shares ? { ...who, shares } : who,
+        ...(single ? { sso: single } : {}),
         // A demo says so, and hands out its sign-in: it is the same for everyone and opens only made-up data.
         ...(options.demo ? { demo: options.demo } : {}) } };
     }],
@@ -361,6 +372,7 @@ export function createApp(options: Options) {
     }],
 
     ...security.routes,
+    ...sso.routes,
 
     // Personal keys for a voice shortcut, and the few addresses a key opens (keyRoutes.ts).
     ...keyRoutes(db, { clock, demo: Boolean(options.demo) }),
@@ -494,6 +506,7 @@ export function createApp(options: Options) {
       // A kid or a helper reads the household's kitchen as the adult who made their sign-in does, so what a kid adds to the grocery list is every adult's too.
       kitchen: kitchen(db, user && user.kind !== 'adult' ? await householdAdult(db, user.id) : signedIn.id, theirClock), clock: theirClock, token, ip: visitorIp(req, proxies), https: isHttps(req), local: isLocal(req, proxies),
       origin: req.headers.host ? `${isHttps(req) ? 'https' : 'http'}://${String(req.headers.host).slice(0, 200)}` : undefined,
+      cookie: (name: string) => cookie(req, name),
     });
     if (!byApiKey || reply.json === undefined) return reply;
     const guns = await gunNumbers(db);

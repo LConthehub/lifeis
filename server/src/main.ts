@@ -58,6 +58,8 @@ const server = createServer(createApp({
     mail,
     push,
     backupCopy: backups,
+    // Single sign-on through the household's own provider: off until the admin turns it on. Its client secret is sealed.
+    sso: { fetcher: webFetcher, sealer: vault(keyDir, 'single_sign_on') },
   }),
   staticDir: process.env.STATIC_DIR || undefined,
   idleMinutes: Number.isInteger(idle) && idle >= 0 ? idle : 15,

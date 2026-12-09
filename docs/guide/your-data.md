@@ -34,6 +34,7 @@ The things that can reach outside:
 | A personal key, for Siri Shortcuts (on a Life Is you run) | Nothing. A key only lets your own phone ask your own Life Is for a few things, with the key. Life Is sends nothing anywhere because of one. See [Siri and Shortcuts](siri.html) |
 | Use Life Is from your AI app (on a Life Is you run) | Only when your AI app asks: what is in the sections you checked for that connection, to the company that makes the app (Anthropic, for Claude). See [Use Life Is from your AI app](ai-app.html) |
 | A second backup copy (on a Life Is you run) | Everything, as one backup file locked with your passphrase, to the one place you chose. See below |
+| Single sign-on (on a Life Is you run) | Only while someone signs in with it: the one-time code from that sign-in, Life Is's client ID and secret, and its web address, to the sign-in provider the admin chose. See [Get started](getting-started.html#single-sign-on) |
 | Reading your bank | Only on a Life Is you run, and only when you press Read now. Your setup token once, then a read-only request for the accounts you chose. Nothing of yours is sent. See [Reading your bank](bank-reading.html) |
 
 All of them are listed in one place: **Settings › Connections**, and on one page of their own, below. The phone app can also show its own morning reminders, made on the phone, with nothing sent. The [privacy policy](../privacy) has the full list.
