@@ -539,12 +539,59 @@ it('checks off and removes grocery lines only with their own tick, set in Settin
 
   const id = (await admin.get('/api/connector')).json.connections[0].id as number;
   expect((await admin.put(`/api/connector/connections/${id}`, { may_tidy_groceries: true })).json.connections[0]).toMatchObject({ may_add: true, may_change_pantry: false, may_tidy_groceries: true });
-  expect((await listed()).filter((t) => t.annotations.destructiveHint).map((t) => t.name)).toEqual(['remove_groceries']);
+  expect((await listed()).filter((t) => t.annotations.destructiveHint).map((t) => t.name)).toEqual(['remove_groceries', 'remove_from_pantry']);
   expect((await call(app, access, 'check_off_groceries', { items: ['plums'] })).json.result.content[0].text).toMatch(/^Checked off: plums/);
   expect((await lines()).find((l) => l.item === 'plums')!.checked).toBe(true);
   expect((await call(app, access, 'remove_groceries', { ids: [pears.id] })).json.result.content[0].text).toMatch(/^Removed from the grocery list: pears/);
   expect((await lines()).map((l) => l.item)).toEqual(['plums']);
   expect((await admin.get('/api/kitchen/pantry')).json.items).toEqual([]);
+});
+
+it('moves pantry items to the trash through the connector, on by default, and they come back from the trash', async () => {
+  const admin = await owner();
+  await admin.put('/api/connector/household', { on: true });
+  expect((await admin.put('/api/kitchen/pantry', { name: 'Flour', quantity: 2, unit: 'cup' })).status).toBeLessThan(300);
+  expect((await admin.put('/api/kitchen/pantry', { name: 'Rice' })).status).toBeLessThan(300);
+  const app = visitor();
+  const { access_token: access } = await connect(admin, app, { sections: ['kitchen'], may_add: true });
+  const listed = async () => ((await rpc(app, access, { jsonrpc: '2.0', id: 1, method: 'tools/list' })).json.result.tools as { name: string; annotations: { destructiveHint: boolean } }[]);
+  expect((await listed()).filter((t) => t.annotations.destructiveHint).map((t) => t.name)).toEqual(['remove_from_pantry']);
+  const id = (await admin.get('/api/connector')).json.connections[0].id as number;
+  expect((await admin.get('/api/connector')).json.connections[0]).toMatchObject({ may_add: true, may_trash_pantry: true });
+
+  const removed = await call(app, access, 'remove_from_pantry', { items: ['flour'] });
+  expect(removed.json.result.isError).toBeUndefined();
+  expect(removed.json.result.content[0].text).toMatch(/^Removed from the pantry: Flour\. It is in the trash for 30 days/);
+  expect(((await admin.get('/api/kitchen/pantry')).json.items as { name: string }[]).map((p) => p.name)).toEqual(['Rice']);
+  const trash = (await admin.get('/api/trash')).json as { id: number; area: string; label: string }[];
+  expect(trash).toHaveLength(1);
+  expect(trash[0]).toMatchObject({ area: 'Pantry', label: 'Flour' });
+  expect((await admin.get('/api/connector')).json.log[0].what).toMatch(/Removed from the pantry \(to the trash\): Flour/);
+
+  expect((await admin.post(`/api/trash/${trash[0]!.id}/back`)).status).toBe(200);
+  const back = (await admin.get('/api/kitchen/pantry')).json.items as { name: string; quantity: number | null }[];
+  expect(back.map((p) => [p.name, p.quantity])).toEqual([['Flour', 2], ['Rice', null]]);
+  expect((await admin.get('/api/trash')).json).toEqual([]);
+
+  // The person unchecks the tick in Settings: the tool is gone and a call is refused.
+  expect((await admin.put(`/api/connector/connections/${id}`, { may_trash_pantry: false })).json.connections[0]).toMatchObject({ may_add: true, may_trash_pantry: false });
+  expect((await listed()).map((t) => t.name)).not.toContain('remove_from_pantry');
+  const refused = await call(app, access, 'remove_from_pantry', { items: ['Rice'] });
+  expect(refused.json.result.isError).toBe(true);
+  expect(refused.json.result.content[0].text).toMatch(/may not remove pantry items.*Settings, under Connections/);
+  expect(((await admin.get('/api/kitchen/pantry')).json.items as unknown[])).toHaveLength(2);
+});
+
+it('lets the person uncheck pantry removal when they first allow the AI app', async () => {
+  const admin = await owner();
+  await admin.put('/api/connector/household', { on: true });
+  await admin.put('/api/kitchen/pantry', { name: 'Oats' });
+  const app = visitor();
+  const { access_token: access } = await connect(admin, app, { sections: ['kitchen'], may_add: true, may_trash_pantry: false });
+  expect((await admin.get('/api/connector')).json.connections[0]).toMatchObject({ may_add: true, may_trash_pantry: false });
+  const names = ((await rpc(app, access, { jsonrpc: '2.0', id: 1, method: 'tools/list' })).json.result.tools as { name: string }[]).map((t) => t.name);
+  expect(names).toContain('add_to_pantry');
+  expect(names).not.toContain('remove_from_pantry');
 });
 
 it('adds a recipe and meals through the connector, which show in the kitchen and can be undone from Settings', async () => {

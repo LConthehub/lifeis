@@ -80,6 +80,7 @@ export function connectorRoutes(db: Db, tools: { clock: Clock; demo: boolean }):
         ...(sent(c.body, 'may_add') ? { may_add: read.yesNo(c.body, 'may_add') } : {}),
         ...(sent(c.body, 'may_change_pantry') ? { may_change_pantry: read.yesNo(c.body, 'may_change_pantry') } : {}),
         ...(sent(c.body, 'may_tidy_groceries') ? { may_tidy_groceries: read.yesNo(c.body, 'may_tidy_groceries') } : {}),
+        ...(sent(c.body, 'may_trash_pantry') ? { may_trash_pantry: read.yesNo(c.body, 'may_trash_pantry') } : {}),
       });
       return { json: await state(c) };
     }],
@@ -112,7 +113,7 @@ export function connectorRoutes(db: Db, tools: { clock: Clock; demo: boolean }):
       checkResource(c, q.resource);
       const code = await sign.makeCode(db, c.user.id,
         { client_id: q.client_id ?? '', redirect_uri: q.redirect_uri ?? '', code_challenge: q.code_challenge ?? '', code_challenge_method: q.code_challenge_method ?? '' },
-        { name: read.maybeText(c.body, 'name'), sections: read.texts(c.body, 'sections'), may_add: read.yesNo(c.body, 'may_add', false) }, c.clock);
+        { name: read.maybeText(c.body, 'name'), sections: read.texts(c.body, 'sections'), may_add: read.yesNo(c.body, 'may_add', false), may_trash_pantry: read.yesNo(c.body, 'may_trash_pantry', true) }, c.clock);
       return { json: { redirect: redirectWith(q.redirect_uri!, { code, state: q.state }) } };
     }],
     ['POST', /^\/api\/connector\/deny$/, async (c) => {
