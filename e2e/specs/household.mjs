@@ -21,11 +21,11 @@ await page.getByRole('button', { name: /Make my account|Sign in/ }).click(); awa
 const first = page.getByRole('dialog');
 if (await first.isVisible().catch(() => false)) { await first.getByRole('button', { name: 'Set up Life Is' }).click(); await page.waitForTimeout(1500); }
 
-const show = (what) => page.getByRole('group', { name: 'What to show' }).getByRole('button', { name: what });
+const show = (value) => ({ click: () => page.getByLabel('Show', { exact: true }).selectOption(value) });
 const common = () => page.getByRole('region', { name: 'Common jobs' });
 
 await page.goto(`${base}/things/upkeep`); await page.waitForTimeout(1000);
-await show(/Bills/).click(); await page.waitForTimeout(400);
+await show('bill').click(); await page.waitForTimeout(400);
 const offered = await common().innerText();
 check('choosing Bills offers common bills, not jobs', offered.includes('Rent or mortgage') && !offered.includes('furnace'));
 
@@ -55,7 +55,7 @@ check('the payment is in this month’s spending', JSON.stringify(spent) === JSO
 
 // A renewal from the common ones opens straight to its form, to say when it runs out.
 await page.goto(`${base}/things/upkeep`); await page.waitForTimeout(1000);
-await show(/Renewals/).click(); await page.waitForTimeout(400);
+await show('renewal').click(); await page.waitForTimeout(400);
 await common().getByRole('listitem').filter({ hasText: 'Car registration' }).getByRole('button', { name: 'Add' }).click(); await page.waitForTimeout(1500);
 const renew = page.getByRole('dialog');
 check('a common renewal opens ready to be filled in', await renew.getByLabel('Runs out on').isVisible());
@@ -67,7 +67,7 @@ const total = await page.locator('[data-monthly]').innerText();
 check('the page says what bills and renewals come to a month', total.includes('$99.50'), total); // 84.50 + 180/12
 
 // Chores: two from the common ones, done, and counted.
-await show(/Chores/).click(); await page.waitForTimeout(400);
+await show('chore').click(); await page.waitForTimeout(400);
 for (const chore of ['Take out the trash', 'Clean the bathroom']) {
   await common().getByRole('listitem').filter({ hasText: chore }).getByRole('button', { name: 'Add' }).click(); await page.waitForTimeout(900);
 }
@@ -78,7 +78,7 @@ for (const chore of ['Take out the trash', 'Clean the bathroom']) {
 const board = (await page.getByRole('region', { name: 'Chores this week' }).innerText()).replace(/\s+/g, ' ');
 check('the week’s points are counted for whoever did them', board.includes('ana') && board.includes('2 done') && board.includes('7 points'), board);
 await page.screenshot({ path: `${shots}/household-chores.png`, fullPage: true });
-await show(/Everything/).click(); await page.waitForTimeout(400);
+await show('').click(); await page.waitForTimeout(400);
 const everything = await page.locator('main').innerText();
 check('everything together shows all the kinds', ['Electricity', 'Car registration', 'Take out the trash'].every((t) => everything.includes(t)));
 await page.screenshot({ path: `${shots}/household-all.png`, fullPage: true });

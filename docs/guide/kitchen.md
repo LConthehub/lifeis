@@ -15,7 +15,7 @@ Import a recipe four ways:
 - **From a photo.** A card or a cookbook page is read on your own device. The photo goes nowhere.
 - **From handwriting.** The built-in reader can't make out handwriting. If you turn on the assistant in Settings with an AI model that can look at pictures, a handwritten card can be read too: choose **It's handwritten**. With a model on your own computer, the photo doesn't leave home. With a cloud AI, the photo is sent to it and nothing else is. Either way you check the copy against the card before it is saved.
 
-**Many at once.** Choose **Import one**, then **Many, from another app**, and pick a file: Paprika's export, a recipe `.json` file, a zip from **Download all recipes** in another Life Is, or a MealBoard export zip. The file is opened on your own device and nothing is sent anywhere but to Life Is. You see what was found first, and nothing is kept until you choose the **Import** button. A recipe you already have is not added twice.
+**Many at once.** Choose **More**, then **Import one**, then **Many, from another app**, and pick a file: Paprika's export, a recipe `.json` file, a zip from **Download all recipes** in another Life Is, or a MealBoard export zip. The file is opened on your own device and nothing is sent anywhere but to Life Is. You see what was found first, and nothing is kept until you choose the **Import** button. A recipe you already have is not added twice.
 
 **A MealBoard export** brings in more than recipes. The look-over says, in plain lines, what will be added: your recipes with their ratings and nutrition, days of meals, your own meal names, saved weeks (they go to **Templates**), your aisles as the order of your grocery list, and names to offer while you type. Choosing the same file again adds nothing: the lines say how many were already there. An aisle order you already keep is not changed.
 
@@ -57,13 +57,13 @@ When a timer ends, the page shows a notice, beeps and buzzes where the browser a
 
 ## The week
 
-Choose **Print**, then **Print meals and groceries**, for one letter page with the week's meals and the grocery list beside them. See [Get started](getting-started.html#printing-a-page).
+Choose **More**, **Print**, then **Print meals and groceries**, for one letter page with the week's meals and the grocery list beside them. See [Get started](getting-started.html#printing-a-page).
 
 Put recipes on days and meals. The front page shows today's, and the calendar shows the week.
 
-**Meals.** A day has **Breakfast**, **Lunch**, **Dinner** and **Snack**, and **Any time** for a meal with no set time. An adult can choose **Meal names** to add your own, such as "Meal prep", each with the time you usually have it. Deleting a name keeps its meals, under the usual meal nearest its time. When you add a meal, you can check **Leftovers** and add a **Note (optional)**. Both show on the week. An adult can choose **Change** on a meal to move it to another meal, change its servings, leftovers or note, or, for a meal with no recipe, what it is. A kid can look at the week and not change it.
+**Meals.** A day has **Breakfast**, **Lunch**, **Dinner** and **Snack**, and **Any time** for a meal with no set time. An adult can choose **More**, then **Meal names**, to add your own, such as "Meal prep", each with the time you usually have it. Deleting a name keeps its meals, under the usual meal nearest its time. When you add a meal, you can check **Leftovers** and add a **Note (optional)**. Both show on the week. An adult can choose **Change** on a meal to move it to another meal, change its servings, leftovers or note, or, for a meal with no recipe, what it is. A kid can look at the week and not change it.
 
-**Saved weeks.** Choose **Templates** to save the week you are looking at under a name (**Save this week as a template**), then **Use it** on any other week. **Rename** and **Delete** are there too. Meals already on that week stay. **Copy last week** and **Copy this week to…** copy meals without saving them.
+**Saved weeks.** Under **More**, choose **Templates** to save the week you are looking at under a name (**Save this week as a template**), then **Use it** on any other week. **Rename** and **Delete** are there too. Meals already on that week stay. **Copy last week** and **Copy this week to…** copy meals without saving them.
 
 **Before the grocery list.** **Make the grocery list** first shows what the week's meals need, set against your pantry, in three groups: **To buy**, **Not sure** and **You have**. Each line has a box for whether it goes on the list, and says why, such as how much you have. Where the pantry holds something that may be the same food under another name, Life Is asks once: **Same** joins the two, **Keep apart** is remembered. Choose **Make the list** when it looks right.
 

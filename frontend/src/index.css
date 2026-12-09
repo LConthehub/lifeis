@@ -11,14 +11,17 @@
 html { -webkit-text-size-adjust: 100%; }
 
 /* Room for what the device itself draws over the edges of the screen: the notch or camera, the status bar, the
-   rounded corners, the home bar. Phones report these as env(safe-area-inset-*); Android's app also hands them in
-   as --safe-area-inset-* where its browser part doesn't. Elsewhere they are 0 and change nothing. */
-.safe-top { padding-top: max(env(safe-area-inset-top), var(--safe-area-inset-top, 0px)); }
+   rounded corners, the home bar. Phones report these as env(safe-area-inset-*); elsewhere they are 0.
+   Only env() is used. Android's app (Capacitor 8) also hands in --safe-area-inset-*, but on Android 14 and older the
+   app already sits between the bars while those still give the bars' size, so adding them padded twice (seen on a
+   Moto G Play, Android 14, Dec 7, 2026). Where the page does sit under the bars (Android 15 and newer), env() has the
+   right size, and with an older web view Capacitor pads the app itself. */
+.safe-top { padding-top: env(safe-area-inset-top); }
 .safe-sides {
-  padding-left: max(env(safe-area-inset-left), var(--safe-area-inset-left, 0px));
-  padding-right: max(env(safe-area-inset-right), var(--safe-area-inset-right, 0px));
+  padding-left: env(safe-area-inset-left);
+  padding-right: env(safe-area-inset-right);
 }
-.safe-bottom { padding-bottom: max(env(safe-area-inset-bottom), var(--safe-area-inset-bottom, 0px)); }
+.safe-bottom { padding-bottom: env(safe-area-inset-bottom); }
 body { @apply text-gray-800 dark:text-life-50; }
 
 /* Behind everything, a quiet cream (or coffee in the dark): the look of a 1970s kitchen, kept calm. Each page lies on a

@@ -34,12 +34,12 @@ await page.goto(base + '/groceries'); await wait(1500);
 
 // ---------- The trip card before a budget is set ----------
 const card = page.locator('[data-trip-money]');
-say('the trip card invites a budget', /Set a budget/.test(flat(await card.innerText())));
+await openMore(); say('with no budget, Set a budget is under More and the trip card is not on the page', (await card.count()) === 0 && await page.locator('[data-trip-money-set]').isVisible());
 await page.screenshot({ path: shots + '/shopping-store-1-list-375.png' });
 await noSideways('the Groceries page');
 
 // ---------- Budget, treat money and tax ----------
-await card.getByRole('button', { name: 'Set a budget' }).click(); await wait(400);
+await openMore(); await page.getByRole('button', { name: 'Set a budget' }).click(); await wait(400);
 await dialog.locator('[data-budget-input]').fill('20.00');
 await dialog.locator('[data-treat-input]').fill('3.00');
 await dialog.locator('[data-tax-input]').fill('8.25');
@@ -135,3 +135,8 @@ say('the budget was for the trip: it is gone after Done, the tax rate stays', sh
 
 say('nothing went wrong behind the pages' + (bad.length ? ': ' + bad.join(' | ') : ''), bad.length === 0);
 await browser.close();
+/** Now-and-then tools sit behind More: open it (once) before using one. */
+async function openMore(p = page) {
+  const more = p.getByRole('button', { name: 'More', exact: true });
+  if ((await more.count()) && (await more.first().getAttribute('aria-expanded')) === 'false') { await more.first().click(); await p.waitForTimeout(250); }
+}

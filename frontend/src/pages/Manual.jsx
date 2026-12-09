@@ -5,7 +5,7 @@ import axios from 'axios';
 import SubChips, { MANUAL_CHIPS } from '../components/SubChips';
 import PlacePicker from '../components/PlacePicker';
 import CopyButton from '../components/Copy';
-import Modal, { Field, inputClass, buttonClass, quietButtonClass, cardClass, errorMessage } from '../components/ui';
+import Modal, { Field, inputClass, buttonClass, quietButtonClass, cardClass, errorMessage, MoreTools } from '../components/ui';
 import { onDevice, serverOrigin } from '../where';
 import { PrintMenu, printSoon } from '../print/PrintFrame';
 import ManualSheets from '../print/ManualSheets';
@@ -54,8 +54,9 @@ export default function ManualPage() {
       <SubChips items={MANUAL_CHIPS} label="House manual and Home lab" />
       <div className="flex flex-wrap items-center gap-2 print:hidden">
         <h1 className="mr-auto text-xl font-semibold text-life-800 dark:text-life-50">House Manual</h1>
-      </div>
+        <MoreTools startOpen={!onDevice() && manual.share.on}>
       <PrintMenu
+        inline
         disabled={!written && !manual.pets.length}
         ways={[['full', 'Full manual'], ['fridge', 'Fridge sheet'], ['zine', 'Pocket zine']]}
         onPrint={(id) => printSoon(setWay, id)}
@@ -68,11 +69,13 @@ export default function ManualPage() {
           <input type="checkbox" checked={includePrivate} onChange={(e) => setIncludePrivate(e.target.checked)} className="h-5 w-5 accent-life-600" /> Put private entries on the paper too
         </label>
       </PrintMenu>
+          {!onDevice() && <div className="w-full"><Sharing manual={manual} onChanged={setManual} /></div>}
+        </MoreTools>
+      </div>
       <p className="text-sm text-gray-600 dark:text-life-100 print:hidden">
         What someone else needs to know to look after your home: a sitter, a guest, family, or you on the day something goes wrong.
         Tap an idea to start, and write it the way you'd say it.
       </p>
-      {!onDevice() && <Sharing manual={manual} onChanged={setManual} />}
 
       <ManualSheets way={way ?? 'full'} manual={manual} services={services} routines={routines} wifiPicture={wifiPicture} includePrivate={includePrivate} />
 

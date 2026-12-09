@@ -10,7 +10,7 @@ import TripCard from '../components/TripCard';
 import { FoodDatalist, useFoodSuggestions } from '../components/FoodSuggestions';
 import { lookUpProduct } from '../components/productLookup';
 import { readPriceTag } from '../components/priceTag';
-import Modal, { Field, inputClass, buttonClass, quietButtonClass, cardClass, errorMessage, fromDateInput } from '../components/ui';
+import Modal, { Field, inputClass, buttonClass, quietButtonClass, cardClass, errorMessage, fromDateInput, MoreTools } from '../components/ui';
 
 /** Cents as money: 349 is $3.49. */
 const money = (cents, sign) => `${sign}${(cents / 100).toFixed(2)}`;
@@ -140,14 +140,13 @@ export default function Groceries() {
   const stops = shop.stops || [];
   const stopFor = (group) => stops.find((s) => (s.store || 'Any store').toLowerCase() === group.toLowerCase());
   const trip = shop.trip;
+  const tripSet = trip.budget_cents !== null || trip.treat_cents !== null;
   const anyMoney = t.trolley_cents > 0 || t.left_cents > 0 || shop.coupons.length > 0;
   return (
     <div className="space-y-4">
       <div className="flex flex-wrap items-center gap-2">
         <h1 className="mr-auto text-xl font-semibold text-life-800 dark:text-life-50">Groceries</h1>
         <button type="button" onClick={() => setModal({ scan: true })} className={`${quietButtonClass} min-h-[44px]`}><Icon of="scan" /> Scan</button>
-        <button type="button" onClick={low} className={`${quietButtonClass} min-h-[44px]`}>Add what's running low</button>
-        {items.length > 0 && <button type="button" onClick={() => setModal({ share: true })} className={`${quietButtonClass} min-h-[44px]`}>Share the list</button>}
       </div>
       <TripCard again={again} />
       {message && <p className="rounded-lg bg-life-50 px-3 py-2 text-sm text-life-800 dark:bg-life-800 dark:text-life-100">{message}</p>}
@@ -167,15 +166,13 @@ export default function Groceries() {
         </div>
       )}
 
-      {items.length > 0 && (
+      {items.length > 0 && (tripSet || (trip.tax_bp > 0 && !items.some((g) => lineOf(g).taxable))) && (
         <section className={cardClass} data-trip-money aria-label="This trip's budget">
           <div className="flex items-center gap-2">
             <h2 className="mr-auto font-semibold text-life-800 dark:text-life-50">This trip</h2>
-            <button type="button" onClick={() => setModal({ money: true })} className={`${quietButtonClass} min-h-[44px]`} data-trip-money-set>{trip.budget_cents === null && trip.treat_cents === null ? 'Set a budget' : 'Change'}</button>
+            {tripSet && <button type="button" onClick={() => setModal({ money: true })} className={`${quietButtonClass} min-h-[44px]`} data-trip-money-set>Change</button>}
           </div>
-          {trip.budget_cents === null && trip.treat_cents === null ? (
-            <p className="text-sm text-gray-600 dark:text-life-200">Set a budget and the page shows what is left as things go in the buggy.</p>
-          ) : (
+          {!tripSet ? null : (
             <dl className="mt-1 grid grid-cols-2 gap-x-3 gap-y-1 text-sm text-gray-700 dark:text-life-100" data-trip-figures>
               {trip.budget_cents !== null && <><dt>Budget</dt><dd className="text-right tabular-nums" data-budget>{money(trip.budget_cents, sign)}</dd></>}
               <dt>In the buggy{trip.tax_cents > 0 ? ' with tax' : ''}</dt><dd className="text-right tabular-nums" data-spent>{money(trip.total_cents, sign)}</dd>
@@ -191,40 +188,46 @@ export default function Groceries() {
         </section>
       )}
 
-      <div className="flex flex-wrap items-end gap-2">
-        <form onSubmit={add} className="flex w-full min-w-0 gap-2 sm:w-auto sm:flex-1">
-          <input value={text} onChange={(e) => setText(e.target.value)} list="food-names" placeholder="Add something: 2 lb chicken thighs" aria-label="Add to the list" className={`${inputClass} min-h-[44px]`} />
-          <FoodDatalist id="food-names" names={suggested} />
-          <button type="submit" disabled={!text.trim()} className={`${buttonClass} min-h-[44px]`}>Add</button>
-        </form>
-        <button type="button" onClick={() => setModal({ paste: true })} className="min-h-[44px] px-1 text-sm text-life-600 underline dark:text-life-200">Paste a list</button>
-        <label className="w-full text-xs text-gray-600 dark:text-life-200 sm:w-40">Shopping at
-          <input key={shop.store || ''} list="my-shops" defaultValue={shop.store || ''} onBlur={saveStore} placeholder="which store" aria-label="Shopping at" className={`${inputClass} mt-0.5`} />
-        </label>
-        <datalist id="my-shops">{shop.stores.map((name) => <option key={name} value={name} />)}</datalist>
-      </div>
+      <form onSubmit={add} className="flex w-full min-w-0 gap-2">
+        <input value={text} onChange={(e) => setText(e.target.value)} list="food-names" placeholder="Add something: 2 lb chicken thighs" aria-label="Add to the list" className={`${inputClass} min-h-[44px]`} />
+        <FoodDatalist id="food-names" names={suggested} />
+        <button type="submit" disabled={!text.trim()} className={`${buttonClass} min-h-[44px]`}>Add</button>
+      </form>
 
-      {open.length > 1 && (
-        <div className="flex items-center gap-1.5 text-sm" role="group" aria-label="How the list is laid out">
-          <span className="text-xs text-gray-500 dark:text-life-300">Laid out</span>
-          {[['aisle', 'by aisle'], ['shop', 'by store']].map(([how, label]) => (
-            <button key={how} type="button" onClick={() => layOut(how)} aria-pressed={by === how}
-              className={`inline-flex min-h-[44px] items-center rounded-full px-3 py-1 ${by === how ? 'bg-life-600 text-white' : 'bg-card text-life-700 ring-1 ring-life-100 hover:bg-life-50 dark:bg-life-800 dark:text-life-100 dark:ring-life-700'}`}>{label}</button>
-          ))}
-          {canNarrow && (
-            <label className="ml-auto flex min-h-[44px] cursor-pointer items-center gap-1.5 text-xs text-gray-600 dark:text-life-200">
-              <input type="checkbox" checked={justHere} onChange={(e) => onlyHere(e.target.checked)} className="accent-life-600" />
-              Just {shop.store}
-            </label>
+      {/* One row of controls: how the list is laid out, then More for the now-and-then tools. */}
+      <div className="flex flex-wrap items-center gap-2 text-sm">
+        {open.length > 1 && (
+          <div className="flex items-center gap-1.5" role="group" aria-label="How the list is laid out">
+            <span className="text-xs text-gray-500 dark:text-life-300">Laid out</span>
+            {[['aisle', 'by aisle'], ['shop', 'by store']].map(([how, label]) => (
+              <button key={how} type="button" onClick={() => layOut(how)} aria-pressed={by === how}
+                className={`inline-flex min-h-[44px] items-center rounded-full px-3 py-1 ${by === how ? 'bg-life-600 text-white' : 'bg-card text-life-700 ring-1 ring-life-100 hover:bg-life-50 dark:bg-life-800 dark:text-life-100 dark:ring-life-700'}`}>{label}</button>
+            ))}
+          </div>
+        )}
+        {open.length > 1 && canNarrow && (
+          <label className="flex min-h-[44px] cursor-pointer items-center gap-1.5 text-xs text-gray-600 dark:text-life-200">
+            <input type="checkbox" checked={justHere} onChange={(e) => onlyHere(e.target.checked)} className="accent-life-600" />
+            Just {shop.store}
+          </label>
+        )}
+        <MoreTools>
+          <button type="button" onClick={low} className={`${quietButtonClass} min-h-[44px]`}>Add what's running low</button>
+          {items.length > 0 && <button type="button" onClick={() => setModal({ share: true })} className={`${quietButtonClass} min-h-[44px]`}>Share the list</button>}
+          <button type="button" onClick={() => setModal({ paste: true })} className="min-h-[44px] px-1 text-sm text-life-600 underline dark:text-life-200">Paste a list</button>
+          {items.length > 0 && !tripSet && <button type="button" onClick={() => setModal({ money: true })} className={`${quietButtonClass} min-h-[44px]`} data-trip-money-set>Set a budget</button>}
+          <label className="w-full text-xs text-gray-600 dark:text-life-200 sm:w-40">Shopping at
+            <input key={shop.store || ''} list="my-shops" defaultValue={shop.store || ''} onBlur={saveStore} placeholder="which store" aria-label="Shopping at" className={`${inputClass} mt-0.5`} />
+          </label>
+          <datalist id="my-shops">{shop.stores.map((name) => <option key={name} value={name} />)}</datalist>
+          {by === 'aisle' && shop.store_id !== null && (
+            <span className="flex flex-wrap items-center gap-2 text-xs text-gray-500 dark:text-life-300">
+              <button type="button" onClick={() => setModal({ arrange: true })} className={`${quietButtonClass} min-h-[44px]`}>Arrange aisles for {shop.store}</button>
+              {shop.aisle_order ? <span>In {shop.store}'s order.</span> : <span>The usual order.</span>}
+            </span>
           )}
-        </div>
-      )}
-      {by === 'aisle' && shop.store_id !== null && (
-        <div className="flex flex-wrap items-center gap-2 text-xs text-gray-500 dark:text-life-300">
-          <button type="button" onClick={() => setModal({ arrange: true })} className={`${quietButtonClass} min-h-[44px]`}>Arrange aisles for {shop.store}</button>
-          {shop.aisle_order ? <span>In {shop.store}'s order.</span> : <span>The usual order.</span>}
-        </div>
-      )}
+        </MoreTools>
+      </div>
       {items.length > 0 && stops.some((s) => s.store) && (
         <section className={cardClass} data-trip-card aria-label="The list by store">
           <h2 className="mb-1 font-semibold text-life-800 dark:text-life-50">The list by store</h2>

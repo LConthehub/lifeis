@@ -83,6 +83,7 @@ export async function audit(base, shots) {
   const dialogs = [];
   for (const [p, label] of OPENERS) {
     await page.goto(base + p); await settle();
+    if (p === '/groceries') { const more = page.getByRole('button', { name: 'More', exact: true }); if ((await more.count()) && (await more.first().getAttribute('aria-expanded')) === 'false') await more.first().click(); }
     const button = page.locator('main button, main a[role=button]').filter({ hasText: label }).first();
     if (!(await button.isVisible().catch(() => false))) { dialogs.push({ where: `${p} (no opener found)`, list: [], skipped: true }); continue; }
     await button.click().catch(() => {}); await page.waitForTimeout(500);

@@ -1,10 +1,40 @@
-import { useEffect, useRef } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 
 export const inputClass = 'min-h-11 w-full rounded-xl border border-life-200 bg-card px-3 py-2 text-sm text-gray-800 focus:border-life-500 focus:outline-none focus:ring-2 focus:ring-life-200 dark:border-life-700 dark:bg-life-800 dark:text-life-50';
 export const buttonClass = 'inline-flex min-h-11 items-center justify-center rounded-full bg-gradient-to-br from-life-500 to-life-700 px-4 py-2 text-sm font-semibold text-white shadow-md shadow-life-800/25 hover:from-life-600 hover:to-life-800 disabled:opacity-50';
-export const quietButtonClass = 'inline-flex min-h-11 items-center justify-center rounded-xl border border-life-200 px-3 py-1.5 text-sm text-life-700 hover:bg-life-50 disabled:opacity-50 dark:border-life-700 dark:text-life-100 dark:hover:bg-life-800';
+export const quietButtonClass = 'inline-flex min-h-11 items-center justify-center gap-1.5 rounded-xl border border-life-200 px-3 py-1.5 text-sm text-life-700 hover:bg-life-50 disabled:opacity-50 dark:border-life-700 dark:text-life-100 dark:hover:bg-life-800';
 export const cardClass = 'rounded-2xl bg-card p-4 shadow-sm ring-1 ring-life-100 dark:bg-life-800 dark:ring-life-700 sm:p-5';
+/** A small action that reads as a button, not a web link: "Hide this", "Unlock", a link to another page. */
+export const actionClass = 'inline-flex min-h-11 items-center justify-center rounded-full border border-life-300 bg-card/60 px-3 py-1.5 text-sm font-medium text-life-700 hover:bg-life-50 disabled:opacity-50 dark:border-life-600 dark:bg-transparent dark:text-life-100 dark:hover:bg-life-700';
+
+/**
+ * A "More" button for the tools used now and then, so a page shows its content sooner. It sits in its parent's
+ * row of buttons (a flex-wrap row); the tools open on a line of their own under that row. `startOpen` opens it
+ * when one of its tools is in use (a tag picked, say), so nothing in use is ever hidden.
+ */
+export function MoreTools({ children, startOpen = false, label = 'More' }) {
+  const [open, setOpen] = useState(startOpen);
+  useEffect(() => { if (startOpen) setOpen(true); }, [startOpen]);
+  return (
+    <div className="contents">
+      <button type="button" aria-expanded={open} onClick={() => setOpen(!open)} className={quietButtonClass}>{label} <span aria-hidden="true" className="ml-1">{open ? '▴' : '▾'}</span></button>
+      {open && <div role="group" aria-label={label} className="order-last flex basis-full flex-wrap items-center gap-2">{children}</div>}
+    </div>
+  );
+}
+
+/** Week before, this week, week after: one joined group that never splits across lines. */
+export function WeekNav({ onBefore, onNow, onAfter }) {
+  const part = 'inline-flex min-h-11 min-w-11 items-center justify-center px-3 text-sm text-life-700 hover:bg-life-50 dark:text-life-100 dark:hover:bg-life-800';
+  return (
+    <div role="group" aria-label="Choose a week" className="inline-flex shrink-0 divide-x divide-life-200 overflow-hidden rounded-xl border border-life-200 dark:divide-life-700 dark:border-life-700">
+      <button type="button" onClick={onBefore} className={part} aria-label="Week before">←</button>
+      <button type="button" onClick={onNow} className={part}>This week</button>
+      <button type="button" onClick={onAfter} className={part} aria-label="Week after">→</button>
+    </div>
+  );
+}
 
 export function errorMessage(err, fallback) {
   const d = err?.response?.data?.detail;
