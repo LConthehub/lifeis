@@ -2853,6 +2853,14 @@ export const MIGRATIONS: Migration[] = [
       `ALTER TABLE prices ADD COLUMN per_lb_cents INTEGER`,
     ],
   },
+  {
+    number: 119,
+    name: 'a grocery line can have its "You have this" note dismissed',
+    statements: [
+      // 1 once the person dismissed the note that says the pantry already has this food. The line stays on the list.
+      `ALTER TABLE grocery ADD COLUMN home_ok INTEGER NOT NULL DEFAULT 0`,
+    ],
+  },
 ];
 
 export const LATEST =MIGRATIONS[MIGRATIONS.length - 1]!.number;

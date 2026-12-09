@@ -100,6 +100,8 @@ export default function Groceries() {
     setSizes((all) => ({ ...all, [g.id]: undefined }));
   };
   const atHome = (g) => home.find((h) => h.id === g.id);
+  // The person has seen the note and wants it gone for this line. It stays on the list.
+  const dismissHome = async (g) => { setHome((all) => all.filter((h) => h.id !== g.id)); await axios.post(`/api/kitchen/grocery/${g.id}/have-ok`).catch(() => loadHome()); };
   const remove = async (g) => { await axios.delete(`/api/kitchen/grocery/${g.id}`).catch(() => {}); load(); };
   const clearDone = async () => { const { data } = await axios.post('/api/kitchen/grocery/clear-done'); setItems(data); loadShop(); };
   const low = async () => {
@@ -313,7 +315,8 @@ export default function Groceries() {
                       {atHome(g) && (
                         <span className="flex flex-wrap items-center gap-x-2 text-xs text-life-700 dark:text-life-200" data-at-home>
                           {atHome(g).note}
-                          <button type="button" onClick={() => remove(g)} className="inline-flex min-h-[44px] items-center underline" data-take-off aria-label={`Take ${g.label} off the list`}>Take it off the list</button>
+                          <button type="button" onClick={() => remove(g)} className="inline-flex min-h-[44px] items-center underline" data-take-off aria-label={`Take ${g.label} off the list`}>Take off</button>
+                          <button type="button" onClick={() => dismissHome(g)} className="inline-flex min-h-[44px] items-center underline" data-home-ok aria-label={`Dismiss the note about ${g.label}`}>Dismiss</button>
                         </span>
                       )}
                       {l.cheaper && (
@@ -1151,6 +1154,15 @@ function PriceTag({ line, lines, shop, sign, putAway, onSaved }) {
   const budgetAfter = trip.left_cents !== null && cents !== null
     ? trip.left_cents - (cents + taxOn(cents)) + (line?.done && shopLine.price_cents !== null ? shopLine.price_cents + taxOn(shopLine.price_cents) : 0) : null;
   const name = line ? line.label : item.trim();
+  // A gentle note when the pantry already has this food. Nothing is blocked, and it can be dismissed for this item.
+  const [have, setHave] = useState(null);
+  const [haveShut, setHaveShut] = useState('');
+  useEffect(() => {
+    if (!name) { setHave(null); return undefined; }
+    let live = true;
+    const timer = setTimeout(() => { axios.get('/api/kitchen/grocery/have', { params: { name } }).then(({ data }) => { if (live) setHave(data); }).catch(() => { if (live) setHave(null); }); }, 400);
+    return () => { live = false; clearTimeout(timer); };
+  }, [name]);
   const save = async (e) => {
     e.preventDefault();
     if (cents === null || !name) return;
@@ -1227,6 +1239,12 @@ function PriceTag({ line, lines, shop, sign, putAway, onSaved }) {
           {line?.amount ? <Field label="For"><input value={line.amount} disabled className={inputClass} /></Field>
             : <Field label="Size"><input value={size} onChange={(e) => setSize(e.target.value)} placeholder={shopLine.usual_size || shopLine.last?.amount || '30 oz, 2 lb, 6'} className={inputClass} /></Field>}
         </div>
+      )}
+      {have && haveShut !== name && (
+        <p className="flex flex-wrap items-center gap-x-2 rounded-lg bg-life-50 px-3 text-sm text-life-800 dark:bg-life-800 dark:text-life-100" role="status" data-tag-have>
+          {have.note}.
+          <button type="button" onClick={() => setHaveShut(name)} className="inline-flex min-h-[44px] items-center underline" data-tag-have-ok>Dismiss</button>
+        </p>
       )}
       {budgetAfter !== null && (
         <p className={`rounded-lg px-3 py-2 text-sm ${budgetAfter < 0 ? 'bg-honey-100 text-honey-700' : 'bg-life-50 text-life-800 dark:bg-life-800 dark:text-life-100'}`} role="status" data-tag-budget>

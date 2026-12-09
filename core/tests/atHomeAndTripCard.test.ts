@@ -104,3 +104,32 @@ it('another person cannot see or change a trip card', async () => {
   expect(await trips(db, other, clock).card(done.id)).toBeNull();
   await expect(trips(db, other, clock).dismissCard(done.id)).rejects.toMatchObject({ status: 404 });
 });
+
+it('matches the same food only: "milk" is not "Milk chocolate", and an amount is shown as the pantry keeps it', async () => {
+  await k.savePantry({ name: 'Milk chocolate', quantity: 1, unit: 'bar' });
+  await k.savePantry({ name: 'flour', quantity: 2, unit: 'bag' });
+  for (const label of ['milk', 'flour', 'chocolate']) await k.addGrocery({ label });
+  expect(await noteOf('milk')).toBeNull();
+  expect(await noteOf('chocolate')).toBeNull();
+  expect(await noteOf('flour')).toBe('You have 2 bags at home');
+  expect(await k.haveAtHome('milk')).toBeNull();
+  expect(await k.haveAtHome('Milk Chocolate')).toEqual({ amount: '1 bar', note: 'You have 1 bar at home' });
+  expect(await k.haveAtHome('flour')).toEqual({ amount: '2 bags', note: 'You have 2 bags at home' });
+  expect(await k.haveAtHome('')).toBeNull();
+  expect(await k.haveAtHome('socks')).toBeNull();
+});
+
+it('a dismissed note stays gone for that line only, and the line stays on the list', async () => {
+  await k.savePantry({ name: 'rice', quantity: 2, unit: 'cup' });
+  await k.addGrocery({ label: 'rice' });
+  const id = (await k.listGrocery())[0]!.id;
+  expect(await k.haveAtHome('rice')).not.toBeNull();
+  await k.dismissAtHome(id);
+  expect(await k.atHome()).toHaveLength(0);
+  expect(await k.haveAtHome('rice')).toBeNull();
+  expect(await k.listGrocery()).toHaveLength(1);
+  // Taken off the list and added again, the note comes back.
+  await k.deleteGrocery(id);
+  await k.addGrocery({ label: 'rice' });
+  expect(await k.atHome()).toHaveLength(1);
+});

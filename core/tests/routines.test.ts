@@ -561,6 +561,7 @@ it('upgrades from the version before pet routines: routines and ticks kept, tick
   await db.run('ALTER TABLE prices DROP COLUMN per_lb_cents');
   await db.run('ALTER TABLE grocery DROP COLUMN treat');
   await db.run('ALTER TABLE grocery DROP COLUMN taxable');
+  await db.run('ALTER TABLE grocery DROP COLUMN home_ok');
   await db.run('ALTER TABLE ingredients DROP COLUMN treat');
   await db.run('ALTER TABLE ingredients DROP COLUMN taxable');
   await db.run('ALTER TABLE ingredients DROP COLUMN never_buy');
@@ -760,6 +761,7 @@ it('upgrades from the version before workouts: routines and ticks stay, as plain
   await db.run('ALTER TABLE prices DROP COLUMN per_lb_cents');
   await db.run('ALTER TABLE grocery DROP COLUMN treat');
   await db.run('ALTER TABLE grocery DROP COLUMN taxable');
+  await db.run('ALTER TABLE grocery DROP COLUMN home_ok');
   await db.run('ALTER TABLE ingredients DROP COLUMN treat');
   await db.run('ALTER TABLE ingredients DROP COLUMN taxable');
   await db.run('ALTER TABLE ingredients DROP COLUMN never_buy');

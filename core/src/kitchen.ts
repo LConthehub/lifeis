@@ -1093,6 +1093,20 @@ export function kitchen(db: Db, owner: number, clock: Clock = () => new Date()) 
     return { lines, buy, check };
   }
 
+  /** What the pantry has of a food, as it keeps it ("2 cups", "some"), or null when it has none worth saying (used up, past its day, or low, which means more is wanted). */
+  function haveAmount(pantry: PantryItem[], ingredient: number): string | null {
+    const item = pantry.filter((p) => p.ingredient_id === ingredient).sort((a, b) => Number(b.owner_id === owner) - Number(a.owner_id === owner))[0];
+    if (!item || item.low) return null;
+    if (item.split) {
+      const fresh = item.batches.filter((b) => (b.days_left === null || b.days_left >= 0) && (b.quantity ?? 0) > 0);
+      if (fresh.length === 0 || item.quantity === null) return null;
+      return shown(rounded(fresh.reduce((n, b) => n + (b.quantity ?? 0), 0), 3), item.unit, item.about);
+    }
+    if (item.days_left !== null && item.days_left < 0) return null;
+    if (item.quantity !== null && !(item.quantity > 0)) return null;
+    return item.quantity === null ? 'some' : item.amount;
+  }
+
   async function groceryRows(q: Queries): Promise<GroceryItem[]> {
     const rows = await q.all<GroceryRow>(
       `SELECT g.*, i.aisle FROM grocery g LEFT JOIN ingredients i ON i.id = g.ingredient_id
@@ -2715,30 +2729,40 @@ export function kitchen(db: Db, owner: number, clock: Clock = () => new Date()) 
      * What the pantry already has of the foods still to buy, so the list can say "You have 2 cups at home". Only a
      * food kept in the pantry with some in date counts: not at 0, not past its day (a part of it that is in date still
      * counts), and not when it is marked low (low means more is wanted). Lines made from the week's meals are left
-     * out: that list already took the pantry off (shoppingNeeds), so what is on it is what is missing. Nothing is changed.
+     * out: that list already took the pantry off (shoppingNeeds), so what is on it is what is missing. A line whose
+     * note the person dismissed is left out too. The food must be the same food, not one that shares a word
+     * ("milk" is not "Milk chocolate"). Amounts are shown as the pantry keeps them. Nothing is changed.
      */
     async atHome(): Promise<{ id: number; ingredient_id: number; amount: string; note: string }[]> {
       const open = await db.all<{ id: number; ingredient_id: number }>(
-        `SELECT g.id, g.ingredient_id FROM grocery g WHERE ${mine('g.owner_id')} AND g.done = 0 AND g.from_plan = 0 AND g.ingredient_id IS NOT NULL ORDER BY g.id`);
+        `SELECT g.id, g.ingredient_id FROM grocery g WHERE ${mine('g.owner_id')} AND g.done = 0 AND g.from_plan = 0 AND g.home_ok = 0 AND g.ingredient_id IS NOT NULL ORDER BY g.id`);
       if (open.length === 0) return [];
       const pantry = await pantryRows(db);
       const out: { id: number; ingredient_id: number; amount: string; note: string }[] = [];
       for (const line of open) {
-        const item = pantry.filter((p) => p.ingredient_id === line.ingredient_id).sort((a, b) => Number(b.owner_id === owner) - Number(a.owner_id === owner))[0];
-        if (!item || item.low) continue;
-        let amount: string;
-        if (item.split) {
-          const fresh = item.batches.filter((b) => (b.days_left === null || b.days_left >= 0) && (b.quantity ?? 0) > 0);
-          if (fresh.length === 0 || item.quantity === null) continue;
-          amount = shown(rounded(fresh.reduce((n, b) => n + (b.quantity ?? 0), 0), 3), item.unit, item.about);
-        } else {
-          if (item.days_left !== null && item.days_left < 0) continue;
-          if (item.quantity !== null && !(item.quantity > 0)) continue;
-          amount = item.quantity === null ? 'some' : item.amount;
-        }
-        out.push({ id: line.id, ingredient_id: line.ingredient_id, amount, note: amount === 'some' ? 'You have some at home' : `You have ${amount} at home` });
+        const amount = haveAmount(pantry, line.ingredient_id);
+        if (amount !== null) out.push({ id: line.id, ingredient_id: line.ingredient_id, amount, note: amount === 'some' ? 'You have some at home' : `You have ${amount} at home` });
       }
       return out;
+    },
+
+    /**
+     * The same check for a name that is not on the list yet (something being put in the buggy off the list): what the
+     * pantry has of that food, or null. Nothing is made or changed. Null as well when that food is on the list and its note was dismissed, or the line came from the week's meals (which already took the pantry off).
+     */
+    async haveAtHome(name: string): Promise<{ amount: string; note: string } | null> {
+      const text = clean(name, 200);
+      if (!text) return null;
+      const id = await findFood(db, groceryLine({ label: text }).food);
+      if (id === null) return null;
+      if (await db.get('SELECT 1 AS x FROM grocery WHERE ' + mine('owner_id') + ' AND ingredient_id = ? AND done = 0 AND (home_ok = 1 OR from_plan = 1)', [id])) return null;
+      const amount = haveAmount(await pantryRows(db), id);
+      return amount === null ? null : { amount, note: amount === 'some' ? 'You have some at home' : `You have ${amount} at home` };
+    },
+
+    /** The person has seen the "You have this" note on a line and wants it gone. The line stays on the list. */
+    async dismissAtHome(id: number): Promise<void> {
+      await db.run(`UPDATE grocery SET home_ok = 1 WHERE id = ? AND ${mine('owner_id')}`, [id]);
     },
 
     /** Add everything running low in the pantry that isn't on the list already. */

@@ -257,6 +257,18 @@ it('the kitchen answers the pages as it always has', async () => {
   expect((await admin.post(`/api/kitchen/plan/${meal.id}/cooked`)).status).toBe(409);
   expect((await admin.post('/api/kitchen/grocery/clear-done')).json.map((i: { label: string }) => i.label)).toEqual(['Salt']);
 
+  // "You have this": a food on the list that the pantry already has, the same check for a name off the list, and a dismissal that keeps the line.
+  await admin.put('/api/kitchen/pantry', { name: 'rice', quantity: 2, unit: 'cup' });
+  await admin.put('/api/kitchen/pantry', { name: 'Milk chocolate', quantity: 1, unit: 'bar' });
+  const riceLine = (await admin.post('/api/kitchen/grocery', { label: 'rice' })).json.find((i: { label: string }) => i.label === 'rice');
+  await admin.post('/api/kitchen/grocery', { label: 'milk' });
+  expect((await admin.get('/api/kitchen/grocery/at-home')).json.map((h: { note: string }) => h.note)).toEqual(['You have 2 cups at home']);
+  expect((await admin.get('/api/kitchen/grocery/have?name=milk')).json).toBeNull();
+  expect((await admin.get('/api/kitchen/grocery/have?name=milk%20chocolate')).json).toEqual({ amount: '1 bar', note: 'You have 1 bar at home' });
+  expect((await admin.post(`/api/kitchen/grocery/${riceLine.id}/have-ok`)).status).toBe(204);
+  expect((await admin.get('/api/kitchen/grocery/at-home')).json).toEqual([]);
+  expect((await admin.get('/api/kitchen/grocery')).json.some((i: { label: string }) => i.label === 'rice')).toBe(true);
+
   // A kid reads the family's kitchen and does not change it (kinds.test.ts has the rest).
   const other = await kidMember(admin, 'partner');
   expect((await other.get(`/api/kitchen/recipes/${id}`)).status).toBe(200);
@@ -1435,6 +1447,7 @@ it('a database from before things and projects is upgraded, with a copy saved fi
   await database.db.run('ALTER TABLE pantry DROP COLUMN about');
   await database.db.run('ALTER TABLE meal_plan DROP COLUMN eat_time');
   await database.db.run('ALTER TABLE grocery DROP COLUMN store');
+  await database.db.run('ALTER TABLE grocery DROP COLUMN home_ok');
   await database.db.run('ALTER TABLE users DROP COLUMN in_charge');
   for (const column of ['kind', 'member_id', 'ends_on', 'made_by']) await database.db.run(`ALTER TABLE users DROP COLUMN ${column}`);
   await database.db.run('PRAGMA user_version = 2');
