@@ -431,17 +431,22 @@ export default function Groceries() {
                 {p.items.map((it) => (
                   <li key={it.id} className="py-2" data-wish-item={it.label}>
                     <div className="flex items-center gap-2">
-                      <span className="min-w-0 flex-1 text-sm text-gray-800 dark:text-life-50">{it.label}
+                      <span className={`min-w-0 flex-1 text-sm text-gray-800 dark:text-life-50 ${it.got_on ? 'line-through opacity-60' : ''}`}>{it.label}
                         {it.cents !== null && <span className="ml-2 text-gray-500 dark:text-life-300">{money(it.cents, sign)}</span>}
                         {it.store && <span className="ml-2 text-gray-500 dark:text-life-300">at {it.store}</span>}
                       </span>
                       <button type="button" onClick={() => wishCall(() => axios.delete(`/api/wishlist/${it.id}`))} className="flex h-11 w-11 shrink-0 items-center justify-center text-xs text-gray-400 hover:text-red-600" aria-label={`Take ${it.label} off the wishlist for ${p.name}`}>✕</button>
                     </div>
-                    {it.sale && (
+                    {it.note && <p className="text-xs text-gray-500 dark:text-life-300" data-wish-note>{it.note}</p>}
+                    {it.link && <p className="text-xs"><a href={it.link} target="_blank" rel="noreferrer" className="inline-flex min-h-[44px] items-center break-all text-life-700 underline dark:text-life-200" data-wish-link>Open the link for {it.label}</a></p>}
+                    {it.sale && !it.got_on && (
                       <p className={`text-xs ${it.sale.soon ? 'font-medium text-honey-700' : 'text-gray-500 dark:text-life-300'}`} data-wish-sale>
                         {it.sale.over ? `Sale ended ${shortDay(it.sale.until)}` : `Sale ends ${shortDay(it.sale.until)}`}
                       </p>
                     )}
+                    <button type="button" onClick={() => wishCall(() => axios.put(`/api/wishlist/${it.id}`, { got: !it.got_on }))} aria-pressed={Boolean(it.got_on)} aria-label={it.got_on ? `Put ${it.label} back as not got for ${p.name}` : `Mark ${it.label} got for ${p.name}`} className="min-h-[44px] px-1 text-xs text-life-700 hover:underline dark:text-life-200" data-wish-got>
+                      {it.got_on ? `Got it ${shortDay(it.got_on)}. Not got yet?` : 'Mark got'}
+                    </button>
                     <label className="flex min-h-[44px] items-center gap-2 text-xs text-gray-500 dark:text-life-300">Sale ends
                       <input type="date" value={it.sale?.until || ''} onChange={(e) => wishCall(() => axios.put(`/api/wishlist/${it.id}`, { sale_until: e.target.value || null }))} aria-label={`Day the sale ends for ${it.label}`} className={`${inputClass} min-h-[44px] !w-40`} />
                     </label>

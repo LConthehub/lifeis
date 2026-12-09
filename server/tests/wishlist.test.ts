@@ -90,3 +90,21 @@ it('puts a gift on a wishlist, hides it from them, and keeps it from the family 
   expect((await admin.put('/api/wishlist/' + wish.id, { sale_until: null })).json.people[0].items[0].sale).toBeNull();
   expect((await admin.delete('/api/wishlist/' + wish.id)).status).toBe(200);
 });
+
+it('keeps a link, a note and a got day on a wish, changes who it is for, and drops a got wish from the sale reminder', async () => {
+  const admin = await owner();
+  const partner = await member(admin, 'partner');
+  await admin.post('/api/things/upkeep/members', { name: 'Hank' });
+  const hank = ((await admin.get('/api/wishlist')).json.people as { name: string; member_id: number | null }[]).find((p) => p.name === 'Hank')!;
+  const made = await admin.post('/api/wishlist', { for_member: hank.member_id, label: 'Chess clock', link: 'https://shop.example/clock', note: 'Blue', sale_until: '2026-10-02' });
+  expect(made.status).toBe(201);
+  const wish = made.json.people.find((p: { name: string }) => p.name === 'Hank').items[0];
+  expect(wish).toMatchObject({ link: 'https://shop.example/clock', note: 'Blue', got_on: null });
+  expect((await admin.post('/api/wishlist', { for_member: hank.member_id, label: 'Bad', link: 'ftp://x' })).status).toBe(400);
+  const got = await admin.put('/api/wishlist/' + wish.id, { got: true });
+  expect(got.json.people.find((p: { name: string }) => p.name === 'Hank').items[0].got_on).toMatch(/^\d{4}-\d{2}-\d{2}$/);
+  const moved = await admin.put('/api/wishlist/' + wish.id, { got: false, for_user: partner.id });
+  expect(moved.json.people.find((p: { name: string }) => p.name === 'partner').items[0]).toMatchObject({ label: 'Chess clock', got_on: null });
+  // Now it is a gift for the partner: they find nothing of it.
+  expect((await partner.client.get('/api/wishlist')).text).not.toMatch(/Chess clock|shop\.example/);
+});

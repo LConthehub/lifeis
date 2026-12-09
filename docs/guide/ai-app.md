@@ -44,6 +44,7 @@ Only the sections you check for that connection, and only what you can see yours
 - **Projects:** your projects.
 - **Lists:** your lists of films, shows, books and music.
 - **Money:** this month's spending. This one carries its own warning on the page.
+- **Wishlist:** the wishlists of the people in your household, with price, link and note. A wish someone put on your own list as a gift for you is never shown.
 - **Jottings:** your own private jottings, to read only. This one carries its own warning on the page too.
 
 ## What it can add
@@ -87,17 +88,31 @@ Checking off happens at once. Removing is marked so your AI app asks you before 
 
 Apart from grocery lines and pantry items, it **never** removes anything. It cannot remove an event, a reminder, a title on a list, a meal or a recipe. What it removes always goes to your trash first.
 
+## Add to and change the wishlist
+
+This has its own box, **It may add to and change the wishlist**. It is off when you connect, and you turn it on in Settings, under **Use Life Is from your AI app**, with **Change** on that connection. It needs Wishlist checked too, and **It may add things** does not turn it on. Then your AI app can:
+
+- **Add** a wish to someone's list: what it is, who it is for, and, if it knows them, the price, a link and a note. The note ends with "Added by" and the connection's name.
+- **Change** a wish: its name, link, note, price or who it is for. Only what it sends changes.
+- **Mark** a wish **got**, or put it back as not got yet. The wish stays on the list.
+
+It never takes a wish off a list. Only you can do that, on the Groceries page.
+
+A wish meant as a gift for you stays hidden from you, and so from your AI app. It cannot read one, change one, mark one got, or put one on your own list. It is told "not found", the same as for a wish that was never there.
+
+The log shows each wish it adds, and **Undo** takes that wish off again if it is still there. Changes and got marks are in the log without an Undo.
+
 ## What it never reaches
 
-Whatever you check, it never reaches guns and ammunition, measures, gifts, passwords and keys, the house manual, or mail. Other calendars you follow show only as "busy".
+Whatever you check, it never reaches guns and ammunition, measures, gifts (including a wish meant as a gift for you), passwords and keys, the house manual, or mail. Other calendars you follow show only as "busy".
 
 ## The log, and undo
 
-Under **Use Life Is from your AI app** in Settings, the log lists what each connection read, added and changed (including checked off and removed grocery lines, and removed pantry items), with the date. It shows the newest 100 lines and keeps them for 90 days. Next to a grocery line, event, reminder, title, meal or recipe it added, **Undo** takes it out again, if it is still there. A meal you already cooked stays. A recipe stays while a planned or cooked meal uses it, so undo the meals first. Pantry adds, pantry changes, and checking off or removing have no Undo in the log. Uncheck a line in the grocery list, bring a removed line or pantry item back from the trash, and fix an amount in the pantry by hand.
+Under **Use Life Is from your AI app** in Settings, the log lists what each connection read, added and changed (including checked off and removed grocery lines, and removed pantry items), with the date. It shows the newest 100 lines and keeps them for 90 days. Next to a grocery line, event, reminder, title, meal, recipe or wish it added, **Undo** takes it out again, if it is still there. A meal you already cooked stays. A recipe stays while a planned or cooked meal uses it, so undo the meals first. Pantry adds, pantry changes, and checking off or removing have no Undo in the log. Uncheck a line in the grocery list, bring a removed line or pantry item back from the trash, and fix an amount in the pantry by hand.
 
 ## Change it or cut it off
 
-- **Change a connection:** rename it, or check and uncheck sections and the boxes for adding things, moving pantry items to the trash, changing pantry amounts, and checking off and removing grocery lines. It takes effect at once.
+- **Change a connection:** rename it, or check and uncheck sections and the boxes for adding things, moving pantry items to the trash, changing pantry amounts, checking off and removing grocery lines, and adding to and changing the wishlist. It takes effect at once.
 - **Cut it off:** it stops working at once. The log keeps its name, so you can still see what it did.
 - **The household switch:** when the person in charge turns it off, every connection ends at once. Nobody's AI app can reach Life Is until it is turned on and people connect again.
 - **Not used for 90 days:** a connection ends by itself. Each connection shows the day it will end if it is not used again.

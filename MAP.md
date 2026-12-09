@@ -69,7 +69,7 @@ checks it.
 | Android app | A database on the phone. | Encrypted. The key is made on the phone and kept in the phone's keystore. See `frontend/src/device/nativeDatabase.js`. |
 | Browser demo | In the visitor's own browser storage. | Not locked. It holds only a made-up household and can't reach anything outside. |
 
-The database layout is `core/src/migrations.ts`: a numbered list of changes (123 as of this map). Each runs once, in
+The database layout is `core/src/migrations.ts`: a numbered list of changes (124 as of this map). Each runs once, in
 order. Never edit an old one; add a new one at the end. CLAUDE.md has the full rules.
 
 **Never run `docker compose down -v`.** The `-v` deletes both volumes, which means the records and the key.
@@ -185,7 +185,7 @@ An Android build is heavy on the owner's PC. Run it on its own.
 | "Sign in with" (single sign-on) fails, or the provider says the redirect address is wrong | `server/src/singleSignOn.ts` (TypeScript). Settings › Account & sign-in › Single sign-on shows the redirect address to give the provider. The words for each `?sso=` code are in `frontend/src/ssoWords.js`. |
 | Home Assistant shows nothing, or "can't reach Life Is" | `custom_components/lifeis/` (Python) and the guide `docs/guide/home-assistant.md`. Run `python -m unittest discover -s home-assistant-tests -v` (needs Python 3.13 and `pip install homeassistant`). |
 | The first account can't be made on Unraid, CasaOS or Umbrel | `isLocal` and `parseProxies` in `server/src/app.ts`; the `TRUSTED_PROXY` line in the listing in `listings/`. `server/tests/proxy.test.ts` |
-| An AI app (Claude) can't plan meals, save a recipe or move a pantry item to the trash | `core/src/connector.ts` (the `TOOLS` list: `add_meals`, `add_recipe`, `remove_from_pantry`); the trash tick is `ai_connections.may_trash_pantry` (migration 116). Walk-throughs `connector` and `trash`. |
+| An AI app (Claude) can't plan meals, save a recipe or move a pantry item to the trash | `core/src/connector.ts` (the `TOOLS` list: `add_meals`, `add_recipe`, `remove_from_pantry`); the wishlist tools (`get_wishlist`, `add_wish`, `change_wish`, `mark_wish_got`) have their own tick, `ai_connections.may_change_wishlist` (migration 124); the trash tick is `ai_connections.may_trash_pantry` (migration 116). Walk-throughs `connector` and `trash`. |
 | The demo household fails to build on some date | `pastTrips` in `server/src/demoYear.ts`; `server/tests/demoTripDates.test.ts` checks every day |
 | A tag on a pantry food is missing or won't save | `KINDS` (`food`) in `core/src/tags.ts`, `listPantry` and `joinInto` in `core/src/kitchen.ts`, the form in `frontend/src/pages/Pantry.jsx`. `core/tests/foodTags.test.ts` |
 | Groceries, pantry or recipes wrong | `core/src/kitchen.ts` (the big one), `shopping.ts`, `units.ts`, and the page in `frontend/src/pages/` |

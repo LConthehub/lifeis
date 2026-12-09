@@ -81,6 +81,7 @@ export function connectorRoutes(db: Db, tools: { clock: Clock; demo: boolean }):
         ...(sent(c.body, 'may_change_pantry') ? { may_change_pantry: read.yesNo(c.body, 'may_change_pantry') } : {}),
         ...(sent(c.body, 'may_tidy_groceries') ? { may_tidy_groceries: read.yesNo(c.body, 'may_tidy_groceries') } : {}),
         ...(sent(c.body, 'may_trash_pantry') ? { may_trash_pantry: read.yesNo(c.body, 'may_trash_pantry') } : {}),
+        ...(sent(c.body, 'may_change_wishlist') ? { may_change_wishlist: read.yesNo(c.body, 'may_change_wishlist') } : {}),
       });
       return { json: await state(c) };
     }],

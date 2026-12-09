@@ -105,7 +105,8 @@ Many routes live in one big file, `server/src/everydayRoutes.ts`. It also hands 
   `core/src/nextTrip.ts` (`/api/kitchen/next-trip`, `server/src/nextTripRoutes.ts`). A wishlist for each person (a gift with price, store and
   sale day) is `core/src/wishlist.ts` (`wishlist_items`, migration 120) over `/api/wishlist` in `server/src/wishlistRoutes.ts`: a wish for an adult who
   signs in is hidden from that adult (list, change, remove and reminders), adults only in `server/src/kinds.ts`, in no API key part
-  (`apiReach.ts`), never sent by webhooks (`webhooks.ts`) and left out of the AI connector. A sale ending in two days is a line in the morning digest
+  (`apiReach.ts`), never sent by webhooks (`webhooks.ts`) and reached by the AI connector only through its own tick (see the connector entry). A wish
+  also has a link, a note and a got day (`wishlist_items.link`, `note`, `got_on`, migration 124); a got wish is left out of the sale reminder. A sale ending in two days is a line in the morning digest
   (`core/src/reminders.ts`, the coupons cover). Tests: `core/tests/wishlist.test.ts`, `server/tests/wishlist.test.ts`, walk-through `next-trip`
 - "You have this" (the pantry already has it): `atHome`, `haveAtHome` and `dismissAtHome` in `core/src/kitchen.ts` (same food only, so
   "milk" is not "Milk chocolate"; `grocery.home_ok`, migration 119), `GET /api/kitchen/grocery/at-home`, `GET /api/kitchen/grocery/have`,
@@ -469,7 +470,10 @@ Three private lists. Each belongs to one person and nobody else reads it.
   meals with `add_meals`, recipes with `add_recipe`), then the separately ticked checking off and pantry changes.
   Undo for each kind of add is in `undo()` at the bottom of the same file. `remove_from_pantry` and `remove_groceries`
   file what they remove in the trash (`core/src/trash.ts`); the "It may move pantry items to the trash" tick is
-  `ai_connections.may_trash_pantry` (migration 116, on by default).
+  `ai_connections.may_trash_pantry` (migration 116, on by default). The wishlist has its own section (`wishlist`) and its
+  own tick, `ai_connections.may_change_wishlist` (migration 124, off by default): `get_wishlist` reads, `add_wish`,
+  `change_wish` and `mark_wish_got` write, all through `core/src/wishlist.ts` so a wish for the connection's own person is
+  neither read nor changed. No tool takes a wish off. Undo of `add_wish` is the `'wish'` branch of `undo()`.
 - Short requests and voice shortcuts: `frontend/src/pages/DoAction.jsx`, `server/src/actionRoutes.ts`,
   `keyRoutes.ts`, `personalKeys.ts`, `core/src/actions.ts`, `voice.ts`; tests `core/tests/actions.test.ts`,
   `voice.test.ts`, `server/tests/keys.test.ts`; walk-through `keys`

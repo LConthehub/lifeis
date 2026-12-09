@@ -19,14 +19,18 @@ export function wishlistRoutes(db: Db): Route[] {
       json: await mine(c).add({
         user_id: read.maybeWhole(c.body, 'for_user'), member_id: read.maybeWhole(c.body, 'for_member'), label: read.maybeText(c.body, 'label'),
         cents: read.maybeWhole(c.body, 'cents'), store: read.maybeText(c.body, 'store'), sale_until: read.maybeText(c.body, 'sale_until'),
+        link: read.maybeText(c.body, 'link'), note: read.maybeText(c.body, 'note'),
       }),
     })],
     ['PUT', at('wishlist/:id'), async (c) => {
-      if (!['label', 'cents', 'store', 'sale_until'].some((n) => sent(c, n))) throw notUnderstood('sale_until');
+      if (!['label', 'cents', 'store', 'sale_until', 'link', 'note', 'got', 'for_user', 'for_member'].some((n) => sent(c, n))) throw notUnderstood('sale_until');
       return {
         json: await mine(c).change(c.id, {
           ...(sent(c, 'label') ? { label: read.maybeText(c.body, 'label') } : {}), ...(sent(c, 'cents') ? { cents: read.maybeWhole(c.body, 'cents') } : {}),
           ...(sent(c, 'store') ? { store: read.maybeText(c.body, 'store') } : {}), ...(sent(c, 'sale_until') ? { sale_until: read.maybeText(c.body, 'sale_until') } : {}),
+          ...(sent(c, 'link') ? { link: read.maybeText(c.body, 'link') } : {}), ...(sent(c, 'note') ? { note: read.maybeText(c.body, 'note') } : {}),
+          ...(sent(c, 'got') ? { got: read.yesNo(c.body, 'got') } : {}),
+          ...(sent(c, 'for_user') || sent(c, 'for_member') ? { user_id: read.maybeWhole(c.body, 'for_user'), member_id: read.maybeWhole(c.body, 'for_member') } : {}),
         }),
       };
     }],

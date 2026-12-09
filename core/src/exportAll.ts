@@ -113,7 +113,7 @@ export const KINDS: KindInfo[] = [
   { key: 'pots', label: 'Savings pots, with each line put in or taken out', file: 'money-pots.csv', importable: true, matched: 'a pot by name; a line by day, amount and note' },
   { key: 'holidays', label: 'Holidays: how each finds its day, and what each year kept (guests, cards, gifts, decorations, countdown)', file: 'holidays.csv', importable: true, matched: 'by name; a year by its plan' },
   { key: 'trips', label: 'Outdoor trips: the parts each has on, and what each year kept (bring list, seasons, catch and harvest logs, site booking)', file: 'outdoor-trips.csv', importable: true, matched: 'by name; a year by its plan' },
-  { key: 'wishlists', label: 'Wishlists: gifts spotted in a store, with price, store and the day a sale ends (never a wish for you)', file: 'wishlists.csv', importable: false, matched: '' },
+  { key: 'wishlists', label: 'Wishlists: gifts spotted in a store, with price, store, link, note and the day a sale ends (never a wish for you)', file: 'wishlists.csv', importable: false, matched: '' },
   { key: 'tags', label: 'Tags, and what carries them', file: 'tags.csv', importable: true, matched: 'by path; a tag on something by that thing’s name' },
   { key: 'connections', label: 'Servers and accounts you connected (names and addresses only)', file: 'connections.csv', importable: false, matched: '' },
   { key: 'signins', label: 'Sign-ins made for kids and helpers: who each is for, when each ends, what a helper was shared, and what outside services a kid may use (never a password)', file: 'sign-ins.csv', importable: false, matched: '' },
@@ -509,10 +509,10 @@ async function gather(q: Queries, owner: number, today: string, out: Out): Promi
     (await all('SELECT c.label, i.name AS what, c.cents_off, c.percent_off, c.store, c.code, c.expires_on, c.used_on, c.note, c.book, c.starts_on FROM coupons c LEFT JOIN ingredients i ON i.id = c.ingredient_id WHERE HOUSE(c.owner_id) ORDER BY c.id'))
       .map((c) => [str(c.label), str(c.what), dollars(c.cents_off), str(c.percent_off), str(c.store), str(c.code), str(c.expires_on), str(c.used_on), str(c.note), yes(c.book), str(c.starts_on)]));
   // A wish for an adult who signs in is a gift idea: it is never in that adult's own download (the same rule as a holiday gift).
-  out.csv('wishlists.csv', ['For', 'Item', 'Price', 'Store', 'Sale ends on', 'Added by'],
-    (await all(`SELECT u.username AS signin, m.name AS member, w.label, w.cents, w.store, w.sale_until, a.username AS added FROM wishlist_items w JOIN users a ON a.id = w.owner_id
+  out.csv('wishlists.csv', ['For', 'Item', 'Price', 'Store', 'Sale ends on', 'Added by', 'Link', 'Note', 'Got on'],
+    (await all(`SELECT u.username AS signin, m.name AS member, w.label, w.cents, w.store, w.sale_until, w.link, w.note, w.got_on, a.username AS added FROM wishlist_items w JOIN users a ON a.id = w.owner_id
       LEFT JOIN users u ON u.id = w.for_user LEFT JOIN household_members m ON m.id = w.for_member WHERE HOUSE(w.owner_id) AND (w.for_user IS NULL OR w.for_user != ${Math.trunc(owner)}) ORDER BY w.id`))
-      .map((w) => [str(w.signin ?? w.member), str(w.label), dollars(w.cents), str(w.store), str(w.sale_until), str(w.added)]));
+      .map((w) => [str(w.signin ?? w.member), str(w.label), dollars(w.cents), str(w.store), str(w.sale_until), str(w.added), str(w.link), str(w.note), str(w.got_on)]));
   out.csv('stores.csv', ['Store', 'Notes', 'Price adjustment days'],
     (await all('SELECT name, note, adjust_days FROM stores WHERE HOUSE(owner_id) ORDER BY name COLLATE NOCASE, id')).map((s) => [str(s.name), str(s.note), str(s.adjust_days)]));
   if (await hasTable(q, 'trip_receipts')) {
@@ -1166,7 +1166,7 @@ const FILE_ABOUT: [string, string][] = [
   ['plans.csv', 'Plans (with when the food is served), and plan-items.csv and plan-photos.csv for what belongs to each. In plan-items.csv, rows of kind food are food that is bought or brought; a frozen weight makes a step to thaw it.'],
   ['holidays.csv', 'Holidays: how each finds its day. holiday-years.csv has each year (its plan, days to put up and take down, notes for next year) and holiday-lists.csv has what each year keeps: guests, cards, gifts, decorations and countdown steps.'],
   ['outdoor-trips.csv', 'Outdoor trips: the parts each has on. outdoor-trip-years.csv has each year (its plan, the water, the site booking, notes for next year) and outdoor-trip-lists.csv has what each year kept: the bring list, seasons, the catch log and the harvest log.'],
-  ['wishlists.csv', 'Wishlists: each gift idea, who it is for, the price, the store, the day its sale ends and who added it. A wish for you is never here, so a gift stays a surprise. It is not brought in again.'],
+  ['wishlists.csv', 'Wishlists: each gift idea, who it is for, the price, the store, the day its sale ends, who added it, its link and note, and the day it was got. A wish for you is never here, so a gift stays a surprise. It is not brought in again.'],
   ['money-categories.csv', 'Your spending categories and what each is for a month.'],
   ['money-entries.csv', 'What you wrote down as spent.'],
   ['money-income.csv', 'What comes in, and how often; money-goals.csv and money-goal-saved.csv for goals (and the plan or project each is for) and what was put toward each; money-goal-lines.csv for the costs typed on a goal, with who each is hidden from. Bills are in upkeep.csv.'],

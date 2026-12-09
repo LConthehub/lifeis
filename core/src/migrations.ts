@@ -2925,6 +2925,18 @@ export const MIGRATIONS: Migration[] = [
       )`,
     ],
   },
+  {
+    number: 124,
+    name: 'wish list items get a link, a note and a got day, and a connection can be allowed to change the wish list',
+    statements: [
+      // The page where the gift is sold, a few words about it, and the day it was got (NULL: not got yet).
+      `ALTER TABLE wishlist_items ADD COLUMN link TEXT`,
+      `ALTER TABLE wishlist_items ADD COLUMN note TEXT`,
+      `ALTER TABLE wishlist_items ADD COLUMN got_on TEXT`,
+      // 1 when the person ticked "It may add to and change the wishlist" for an AI app connection. Off to begin with.
+      `ALTER TABLE ai_connections ADD COLUMN may_change_wishlist INTEGER NOT NULL DEFAULT 0`,
+    ],
+  },
 ];
 
 export const LATEST =MIGRATIONS[MIGRATIONS.length - 1]!.number;

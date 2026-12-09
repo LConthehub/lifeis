@@ -500,6 +500,7 @@ it('upgrades from the version before pet routines: routines and ticks kept, tick
   await mine().tick(r.times[0]!.steps[0]!.id, true);
   await db.run('ALTER TABLE meal_plan DROP COLUMN leftover_id');
   await db.run('DROP TABLE recipe_stars');
+  await db.run('ALTER TABLE ai_connections DROP COLUMN may_change_wishlist');
   await db.run('ALTER TABLE recipes DROP COLUMN go_to');
   await db.run('ALTER TABLE items DROP COLUMN needs_name');
   await db.run('ALTER TABLE ingredients DROP COLUMN needs_name');
@@ -708,6 +709,7 @@ it('upgrades from the version before workouts: routines and ticks stay, as plain
   await mine().tick(r.times[0]!.steps[0]!.id, true);
   await db.run('ALTER TABLE meal_plan DROP COLUMN leftover_id');
   await db.run('DROP TABLE recipe_stars');
+  await db.run('ALTER TABLE ai_connections DROP COLUMN may_change_wishlist');
   await db.run('ALTER TABLE recipes DROP COLUMN go_to');
   await db.run('ALTER TABLE items DROP COLUMN needs_name');
   await db.run('ALTER TABLE ingredients DROP COLUMN needs_name');
