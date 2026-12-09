@@ -7,6 +7,8 @@ import { WeekSheet, clockWords } from '../print/FilledSheets';
 import { PrintMenu } from '../print/PrintFrame';
 import Modal, { Field, inputClass, buttonClass, quietButtonClass, cardClass, errorMessage, toDateInput, WeekNav, MoreTools } from '../components/ui';
 import { searchNow } from '../browserDemo.js';
+import { useSignInKind } from '../components/signInKind';
+import { MoveDayPicker, draggableClass, useDragToDay } from '../components/DragToDay';
 
 
 function startOfWeek(d) {
@@ -41,6 +43,28 @@ export default function Calendar() {
   const move = (days) => { const d = new Date(start); d.setDate(d.getDate() + days); setStart(d); };
   const days = [...Array(7)].map((_, i) => { const d = new Date(start); d.setDate(d.getDate() + i); return d; });
   const today = toDateInput(new Date());
+  // Moving an event to another day, by dragging it or with its Move button. Only the day changes; its time stays.
+  // Events that come in from another calendar (outside) are shown only, and so is everything that lives on another page.
+  const adult = useSignInKind() === 'adult';
+  const [moving, setMoving] = useState(null);              // the entry whose Move picker is open
+  const [said, setSaid] = useState(null);                  // { text, id, from, to } the note after a move, with what Undo needs
+  const dayWords = (key) => new Date(`${key}T12:00:00`).toLocaleDateString(undefined, { weekday: 'long', month: 'short', day: 'numeric' });
+  const movable = (e) => adult && e.kind === 'event' && e.id !== null;
+  const send = (id, from, to) => axios.post(`/api/calendar/events/${id}/move`, { from_day: from, to_day: to });
+  const moveEntry = async (e, to) => {
+    setMoving(null);
+    try {
+      await send(e.id, e.day, to);
+      setSaid({ text: `Moved ${e.title} to ${dayWords(to)}.${e.yearly ? ' It comes every year, so it moved every year.' : ''}`, id: e.id, from: e.day, to });
+    } catch (err) { setSaid({ text: errorMessage(err, "Couldn't move it. It is still on its day."), id: null }); }
+    load();
+  };
+  const undoMove = async () => {
+    const back = said;
+    try { await send(back.id, back.to, back.from); setSaid({ text: `Put back on ${dayWords(back.from)}.`, id: null }); } catch (err) { setSaid({ text: errorMessage(err, "Couldn't put it back"), id: null }); }
+    load();
+  };
+  const drag = useDragToDay((key, from, to) => { const e = (entries || []).find((x) => `${x.id}@${x.day}` === key); if (e) moveEntry(e, to); });
   const edit = async (entry) => {
     const { data } = await axios.get(`/api/calendar/events/${entry.id}`).catch(() => ({ data: null }));
     if (data) setEditing(data);
@@ -67,12 +91,18 @@ export default function Calendar() {
       <BulkBar sel={sel} kind="event" list={[...new Set((entries || []).filter((e) => e.kind === 'event' && e.id !== null).map((e) => e.id))]} noun="dates" onDone={load} />
       {tag && <p className="text-sm text-gray-600 dark:text-life-200">Showing only the dates with this tag.</p>}
       <p className="text-xs text-gray-500 dark:text-life-300">Meals, project time, use-by dates and what you watched show here from their own pages. Tap one to go there. <Link to="/settings#calendar-link" className="text-life-600 hover:underline dark:text-life-200">See this on your phone's calendar</Link></p>
+      {said && (
+        <p role="status" className="flex flex-wrap items-center gap-x-3 rounded-lg bg-life-50 px-3 py-2 text-sm text-life-800 dark:bg-life-800 dark:text-life-100">
+          <span className="min-w-0 flex-1">{said.text}</span>
+          {said.id !== null && <button type="button" onClick={undoMove} className="min-h-[44px] px-2 font-medium underline">Undo</button>}
+        </p>
+      )}
       <div className="grid gap-3 md:grid-cols-2 lg:grid-cols-3">
         {days.map((d) => {
           const key = toDateInput(d);
           const here = (entries || []).filter((e) => e.day === key);
           return (
-            <section key={key} className={`${cardClass} ${key === today ? 'ring-2 ring-life-400' : ''}`}>
+            <section key={key} data-day={key} className={`${cardClass} ${drag.over === key && drag.from !== key ? 'ring-4 ring-life-600 bg-life-50 dark:bg-life-700' : key === today ? 'ring-2 ring-life-400' : ''}`}>
               <div className="mb-1 flex items-center gap-2">
                 <h2 className="flex-1 font-semibold text-life-800 dark:text-life-50">{d.toLocaleDateString(undefined, { weekday: 'long', day: 'numeric', month: 'short' })}</h2>
                 <button type="button" onClick={() => setEditing({ day: key })} className="text-sm text-life-600 hover:underline dark:text-life-200" aria-label={`Add to ${key}`}>+ Add</button>
@@ -89,16 +119,21 @@ export default function Calendar() {
                         </span>
                       </>
                     );
+                    const grabKey = `${e.id}@${e.day}`;
+                    const lift = movable(e) ? { ...drag.grab(grabKey, e.title, e.day), className: draggableClass, 'data-drag-ok': true } : {};
                     return (
-                      <li key={`${e.kind}-${e.id ?? e.link}-${i}`} className="flex flex-wrap items-start">
+                      <li key={`${e.kind}-${e.id ?? e.link}-${i}`} className={`flex flex-wrap items-start ${drag.dragging === grabKey ? 'opacity-40' : ''}`}>
                         {e.kind === 'event' && e.id !== null && <PickBox sel={sel} id={e.id} name={e.title} />}
                         <div className="min-w-0 flex-1">
+                        <div {...lift}>
                         {e.link
                           ? <Link to={e.link} className="flex min-h-11 items-start gap-2 rounded-lg px-1 py-0.5 hover:bg-life-50 dark:hover:bg-life-700">{body}</Link>
                           : e.kind === 'outside' ? <span className="flex items-start gap-2 px-1 py-0.5">{body}</span>
                           : <button type="button" onClick={() => edit(e)} className="flex min-h-11 w-full items-start gap-2 rounded-lg px-1 py-0.5 text-left hover:bg-life-50 dark:hover:bg-life-700">{body}</button>}
+                        </div>
                         <TagChips tags={e.tag_list} className="pl-7" />
                         </div>
+                        {movable(e) && <button type="button" onClick={() => setMoving(e)} data-move-event aria-label={`Move ${e.title} to another day`} className="min-h-[44px] min-w-[44px] rounded-lg px-2 text-sm text-life-600 hover:underline dark:text-life-200">Move</button>}
                       </li>
                     );
                   })}
@@ -112,6 +147,13 @@ export default function Calendar() {
         <Modal title={editing.id ? editing.title : 'Something on the calendar'} onClose={() => setEditing(null)}>
           <EventForm event={editing} onDone={() => { setEditing(null); load(); }} />
         </Modal>
+      )}
+      {drag.ghost}
+      {moving && (
+        <MoveDayPicker title={`Move ${moving.title}`} from={moving.day}
+          hint={`Now on ${dayWords(moving.day)}.${moving.time ? ' Its time stays the same.' : ''}${moving.yearly ? ' It comes every year, so this moves it every year.' : ''}`}
+          days={days.map((d) => ({ key: toDateInput(d), text: d.toLocaleDateString(undefined, { weekday: 'long', month: 'short', day: 'numeric' }) }))}
+          onPick={(to) => moveEntry(moving, to)} onClose={() => setMoving(null)} />
       )}
       {entries && <WeekSheet start={start} entries={entries} />}
     </div>

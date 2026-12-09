@@ -6,6 +6,14 @@ blurb: Plans for a day or a trip, with food, things and checklists, and projects
 
 Both are in the **on track** section. Its tabs are Calendar, Routines, Plans, Projects and Activities. Holidays and Trips are links under **More** on Plans. Measures, Medicines, Caring for, Checkups, Check-in and Incident log are chips at the top of Routines.
 
+## The calendar: moving a date
+
+An adult can move something on the calendar to another day. Drag it onto the day you want. With a mouse, just drag. On a phone or iPad, press and hold it for a moment, then drag. A plain swipe still scrolls the page. Or choose **Move** beside it, pick a day (or **Another day**), and it moves. **Move** works with a keyboard and a screen reader.
+
+Only the day changes. The time stays. A date that runs over several days moves as a whole. A date marked **Every year** moves every year, and the note says so. A note appears after each move, with **Undo**.
+
+Dates you made in Life Is can move. Everything else on the calendar is shown only: a phone or other calendar you follow, meals, plans, projects, use-by dates and the rest. Change those on their own pages. [The week's meals](kitchen.html#the-week) can be moved too.
+
 ## Plans
 
 A plan is anything with a day and things that belong to it: a vacation with its menu, dishes and films, a dinner with guests, a birthday, or one afternoon of sewing. There is one kind of plan, and you check the parts it needs. A holiday and an outdoor trip are plans too, with more built in. A plan can be ahead of you, going on now, or already over. A day that has gone is fine: that is a memory, written down afterward.

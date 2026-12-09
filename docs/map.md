@@ -77,11 +77,12 @@ Many routes live in one big file, `server/src/everydayRoutes.ts`. It also hands 
 
 ### The week and prep reminders
 
-- Page: `frontend/src/pages/Week.jsx`. Piece: `frontend/src/components/WeekTools.jsx`, `PrepSteps.jsx`
+- Page: `frontend/src/pages/Week.jsx`. Piece: `frontend/src/components/WeekTools.jsx`, `PrepSteps.jsx`, `DragToDay.jsx` (drag a meal or
+  a calendar date to another day, and the Move button's day picker)
 - Routes: `server/src/everydayRoutes.ts` (`/api/kitchen/plan`, `/api/prep/...`)
 - Core: `core/src/kitchen.ts` (the week's meals), `core/src/prep.ts` ("thaw the chicken the night before")
 - Tests: `core/tests/week.test.ts`, `prep.test.ts`
-- Walk-throughs: `kitchen-week`, `prep`
+- Walk-throughs: `kitchen-week`, `prep`, `move-days`
 
 ### Groceries and shopping
 
@@ -218,14 +219,16 @@ Three private lists. Each belongs to one person and nobody else reads it.
 
 ### Calendar
 
-- Page: `frontend/src/pages/Calendar.jsx`. Piece: `frontend/src/components/BusyLink.jsx`
-- Routes: `server/src/enjoyingRoutes.ts` (`/api/calendar`); `server/src/everydayRoutes.ts` (`/api/busy/link`)
+- Page: `frontend/src/pages/Calendar.jsx`. Pieces: `frontend/src/components/BusyLink.jsx`, `DragToDay.jsx` (drag a date to another
+  day; Move button)
+- Routes: `server/src/enjoyingRoutes.ts` (`/api/calendar`, and `POST /api/calendar/events/:id/move`, which changes only the day:
+  a several-day date shifts whole, a yearly date takes the new month and day every year); `server/src/everydayRoutes.ts` (`/api/busy/link`)
 - Core: `core/src/calendar.ts` (gathers each day from other sections), `feed.ts` (the link a phone's calendar app
   reads), `follow.ts` (other calendars shown busy-only), `busy.ts` (a link of busy and free blocks and nothing else,
   to give someone planning around you)
 - Tables: `calendar_feeds`, `followed_calendars`, `followed_events`, `busy_shares`
 - Tests: `core/tests/feed.test.ts`, `follow.test.ts`, `enjoying.test.ts`, `busy.test.ts`
-- Walk-throughs: `calendar-link`, `calendar-remove`, `busy-link`
+- Walk-throughs: `calendar-link`, `calendar-remove`, `busy-link`, `move-days`
 
 ### Plans, holidays and trips
 
