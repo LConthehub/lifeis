@@ -625,6 +625,20 @@ it('remove_from_pantry asks which one when a name fits more than one item, and r
   await expect(call(live, 'remove_from_pantry', { items: [1.5] })).rejects.toEqual(problem(400));
 });
 
+it('remove_from_pantry removes only by exact name or id: "milk" never takes "Milk chocolate"', async () => {
+  const k = kitchen(db, ana, clock);
+  await k.savePantry({ name: 'Milk chocolate' });
+  const live = await connection(ana, ['kitchen'], true);
+  const ids = await pantryIds(ana);
+  const said = await call(live, 'remove_from_pantry', { items: ['milk'] });
+  expect(said).toMatch(/^Which one\? Nothing was removed\. "milk" is not the exact name of any item\./);
+  expect(said).toContain(`${ids['Milk chocolate']} Milk chocolate`);
+  expect(Object.keys(await pantryIds(ana))).toEqual(['Milk chocolate']);
+  expect(await trashOf(db, ana, clock())).toEqual([]);
+  // Its exact name, in any case, or its id, still removes it.
+  expect(await call(live, 'remove_from_pantry', { items: ['milk CHOCOLATE'] })).toMatch(/^Removed from the pantry: Milk chocolate\./);
+});
+
 it('remove_from_pantry needs the kitchen, "may add" and its own tick, and never reaches outside the household', async () => {
   await kitchen(db, ana, clock).savePantry({ name: 'Flour', quantity: 2, unit: 'cup' });
   const outsider = (await db.run("INSERT INTO users (username, password_hash, is_admin, kind, created_at) VALUES ('outsider', 'x', 0, 'helper', 'now')")).lastId;
