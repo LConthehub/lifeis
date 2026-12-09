@@ -89,6 +89,11 @@ export function StartDialog({ onDone, onClose, fresh = false }) {
     }).catch(() => setError("Couldn't start. Try again in a moment."));
   }, []);
   useEffect(() => { heading.current?.focus(); }, [step, finished, everything, asking, s === null]);
+  // Once finished, ask about AI only when this Life Is can use one and it isn't on yet. Above the early return, as hooks must be.
+  useEffect(() => {
+    if (!finished) return;
+    axios.get('/api/assistant').then(({ data }) => setAi(data?.available && !data.enabled ? 'ask' : null)).catch(() => setAi(null));
+  }, [finished]);
 
   if (!s) return <Shell title="A two-minute start" onClose={onClose}>{error ? <p role="alert" className="text-sm text-red-700">{error}</p> : <p className="text-sm text-gray-500">One moment…</p>}</Shell>;
 
@@ -106,11 +111,6 @@ export function StartDialog({ onDone, onClose, fresh = false }) {
   const lifeNow = async () => (await axios.get('/api/life')).data;
 
   /** Leave: tell the page its sections may have changed, and where to go. */
-  useEffect(() => {
-    if (!finished) return;
-    axios.get('/api/assistant').then(({ data }) => setAi(data?.available && !data.enabled ? 'ask' : null)).catch(() => setAi(null));
-  }, [finished]);
-
   const leave = async (to) => {
     const profile = await lifeNow().catch(() => null);
     if (fresh) { window.location.assign(to || '/'); return; }

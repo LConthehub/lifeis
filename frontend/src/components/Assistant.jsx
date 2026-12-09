@@ -369,8 +369,7 @@ export function AskCard({ place = 'home', className = '', bare = false }) {
         {readingNote}
         {error && <p className="mt-2 text-sm text-red-600" role="alert">{error}</p>}
         <div className="mt-1 flex flex-wrap items-center gap-2">
-          <AiBadge />
-          <p className="flex-1 text-xs text-gray-500 dark:text-life-300">{sentNote}{photoNote} This chat is not saved. It clears when you sign out.</p>
+          <p className="basis-full text-xs text-gray-500 dark:text-life-300"><AiBadge className="mr-1" />{sentNote}{photoNote} This chat is not saved. It clears when you sign out.</p>
           {photo}
           {turns.length > 0 && <button type="button" onClick={() => { clearChat(); setError(''); }} className={quietButtonClass}>Start over</button>}
         </div>
@@ -396,8 +395,7 @@ export function AskCard({ place = 'home', className = '', bare = false }) {
         <button type="submit" disabled={busy || reading || !question.trim()} className={buttonClass}>{busy ? 'Thinking…' : 'Ask'}</button>
       </form>
       <div className="mt-1 flex flex-wrap items-center gap-2">
-        <AiBadge />
-        <p className="flex-1 text-xs text-gray-500 dark:text-life-300">{sentNote}{photoNote}</p>
+        <p className="basis-full text-xs text-gray-500 dark:text-life-300"><AiBadge className="mr-1" />{sentNote}{photoNote}</p>
         {photo}
       </div>
       {readingNote}
