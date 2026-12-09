@@ -56,7 +56,8 @@ export function shoppingRoutes(db: Db): Route[] {
     ['PUT', at('/move/:id'), async (c) => ({ json: await mine(c).moveLine(c.id, read.maybeText(c.body, 'store')) })],
     ['GET', at('/trip'), async (c) => ({ json: await trips(db, c.user.id, c.clock).plan(c.query.get('store')) })],
     ['POST', at('/trip'), async (c) => ({ status: 201, json: await trips(db, c.user.id, c.clock).finish({
-      store: read.maybeText(c.body, 'store'), ...(sent(c.body, 'from') ? { from: read.maybeText(c.body, 'from') } : {}), total_cents: read.maybeNumber(c.body, 'total_cents'), saved_cents: sent(c.body, 'saved_cents') ? read.maybeNumber(c.body, 'saved_cents') : undefined, photo: receiptPhoto(read.maybeText(c.body, 'photo')), day: read.maybeText(c.body, 'day'),
+      store: read.maybeText(c.body, 'store'), ...(sent(c.body, 'from') ? { from: read.maybeText(c.body, 'from') } : {}), total_cents: read.maybeNumber(c.body, 'total_cents'), saved_cents: sent(c.body, 'saved_cents') ? read.maybeNumber(c.body, 'saved_cents') : undefined, photo: receiptPhoto(read.maybeText(c.body, 'photo')), day: read.maybeText(c.body, 'day'), away: read.yesNo(c.body, 'away', false),
+      amounts: sent(c.body, 'amounts') ? read.records(c.body, 'amounts').map((x) => ({ id: read.maybeWhole(x, 'id') ?? -1, amount: read.maybeText(x, 'amount') })) : undefined,
       parts: sent(c.body, 'parts') ? read.records(c.body, 'parts').map((p) => ({ label: read.maybeText(p, 'label'), cents: read.maybeNumber(p, 'cents'), category_id: read.maybeWhole(p, 'category_id'), project_id: read.maybeWhole(p, 'project_id') })) : undefined,
     }) })],
     // A photo of the receipt, already read into words on the device: its lines, tied to what is in the buggy for the store. Nothing is saved.

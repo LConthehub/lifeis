@@ -656,6 +656,7 @@ function TripDone({ store, sign, onDone }) {
   const [photo, setPhoto] = useState(null);               // the receipt photo, made small, as base64
   const [keepPhoto, setKeepPhoto] = useState(true);
   const [seen, setSeen] = useState({ day: null, loose: 0, note: '' });
+  const [away, setAway] = useState({});                 // checkout: the amount typed for a line that goes to the pantry, by line
   const load = useCallback(async () => {
     const { data } = await axios.get('/api/shopping/trip', { params: { store } });   // the lines are listed under the store they came with
     setPlan(data);
@@ -668,6 +669,17 @@ function TripDone({ store, sign, onDone }) {
   const cents = (p, i) => (amounts[p.key] !== undefined ? centsOf(amounts[p.key]) : guess[i]);
   const placed = plan.parts.reduce((n, p, i) => n + (cents(p, i) ?? 0), 0);
   const off = totalCents === null ? 0 : totalCents - placed;
+  const will = plan.lines.filter((l) => l.pantry === 'will');
+  const skipped = plan.lines.filter((l) => l.pantry === 'not_food' || l.pantry === 'never_buy');
+  // A line that did not come home leaves the buggy and stays on the list. One already in the pantry stays: ticking it off put it there.
+  const takeOut = async (line) => {
+    setError('');
+    try {
+      await axios.post(`/api/kitchen/grocery/${line.id}/tick`, { done: false, put_away: false });
+      const data = await load();
+      if (!touched) setTotal((data.estimate_cents / 100).toFixed(2));
+    } catch (err) { setError(errorMessage(err, "Couldn't take that out")); }
+  };
   const setPrice = async (line, typed, savedTyped) => {
     const value = centsOf(typed ?? (line.cents === null ? '' : (line.cents / 100).toFixed(2)));
     if (value === null) return;
@@ -729,6 +741,8 @@ function TripDone({ store, sign, onDone }) {
       body.saved_cents = plan.saved_cents + seen.loose;
       if (seen.day) body.day = seen.day;
       if (photo && keepPhoto) body.photo = photo;
+      body.away = true;
+      body.amounts = will.filter((l) => (away[l.id] ?? '').trim() !== '' && away[l.id].trim() !== l.adds).map((l) => ({ id: l.id, amount: away[l.id].trim() }));
       if (split && plan.parts.length > 0) body.parts = plan.parts.map((p, i) => ({ label: p.label, cents: cents(p, i), category_id: places[p.key] !== undefined ? (places[p.key] === '' ? null : Number(places[p.key])) : p.category_id, project_id: p.project_id }));
       const { data } = await axios.post('/api/shopping/trip', body);
       let ask = '';
@@ -737,7 +751,7 @@ function TripDone({ store, sign, onDone }) {
         const mine = d.drops.filter((x) => x.store.toLowerCase() === data.store.toLowerCase());
         if (mine.length > 0) ask = ` Ask ${data.store} for ${mine.map((x) => `${money(x.ask_cents, sign)} back on ${x.item}`).join(', ')}.`;
       } catch { /* the note is only a help */ }
-      onDone(`Wrote ${money(data.total_cents, sign)} for ${data.store} as ${data.entries === 1 ? 'one spending entry' : `${data.entries} spending entries`}.${data.saved_cents > 0 ? ` You saved ${money(data.saved_cents, sign)}.` : ''}${data.receipt ? ' The receipt photo is kept with it.' : ''} If the bank brings in the same charge later, it won't be counted again.${ask}`);
+      onDone(`${data.moved > 0 ? `Moved ${data.moved} ${data.moved === 1 ? 'food' : 'foods'} to the pantry. ` : ''}Wrote ${money(data.total_cents, sign)} for ${data.store} as ${data.entries === 1 ? 'one spending entry' : `${data.entries} spending entries`}.${data.saved_cents > 0 ? ` You saved ${money(data.saved_cents, sign)}.` : ''}${data.receipt ? ' The receipt photo is kept with it.' : ''} If the bank brings in the same charge later, it won't be counted again.${ask}`);
     } catch (err) { setError(errorMessage(err, "Couldn't save that")); }
   };
   return (
@@ -791,6 +805,29 @@ function TripDone({ store, sign, onDone }) {
           <input type="checkbox" checked={keepPhoto} onChange={(e) => setKeepPhoto(e.target.checked)} className="h-5 w-5 accent-life-600" data-keep-photo /> Keep the photo with the spending
         </label>
       )}
+      {plan.lines.length > 0 && (
+        <section className="space-y-2 rounded-xl bg-life-50/70 p-3 dark:bg-life-700/60" data-checkout aria-label="Checkout">
+          <h3 className="font-semibold text-life-800 dark:text-life-50">Checkout</h3>
+          <p className="text-xs text-gray-600 dark:text-life-100">Check what came home. Take out anything that did not, and fix an amount. Then it all goes in the pantry.</p>
+          <ul className="divide-y divide-life-100 dark:divide-life-700" aria-label="In the buggy">
+            {plan.lines.map((l) => (
+              <li key={l.id} className="flex items-center gap-2 py-1 text-sm" data-checkout-line={l.label} data-pantry={l.pantry}>
+                <span className="min-w-0 flex-1 text-gray-800 dark:text-life-50">{l.label}
+                  <span className="block text-xs text-gray-500 dark:text-life-300">
+                    {l.pantry === 'in' ? 'Already in the pantry' : l.pantry === 'will' ? 'Goes in the pantry' : l.pantry === 'never_buy' ? 'A food you never buy, so it stays out of the pantry' : 'Not food, so it stays out of the pantry'}
+                  </span>
+                </span>
+                {l.pantry === 'will' && <input value={away[l.id] ?? l.adds} onChange={(e) => setAway({ ...away, [l.id]: e.target.value })} aria-label={`Amount of ${l.label} that came home`} className={`${inputClass} min-h-[44px] !w-24 text-right`} data-checkout-amount />}
+                {l.pantry !== 'in' && <button type="button" onClick={() => takeOut(l)} className={`${quietButtonClass} min-h-[44px] px-2 text-xs`} aria-label={`Take ${l.label} out of the buggy`} data-checkout-out>Take out</button>}
+              </li>
+            ))}
+          </ul>
+          <p className="text-sm text-gray-700 dark:text-life-100" data-checkout-count>
+            {will.length > 0 ? `${will.length} ${will.length === 1 ? 'food goes' : 'foods go'} in the pantry.` : 'Nothing more goes in the pantry.'}
+            {skipped.length > 0 && ` Left out: ${skipped.map((l) => l.label).join(', ')}.`}
+          </p>
+        </section>
+      )}
       <ul className="divide-y divide-life-50 dark:divide-life-700" aria-label="What was got">
         {plan.lines.length === 0 && <li className="py-2 text-sm text-gray-500 dark:text-life-300">Nothing from the list is in the buggy for this store. You can still write down what the receipt came to.</li>}
         {plan.lines.map((l) => (
@@ -834,7 +871,7 @@ function TripDone({ store, sign, onDone }) {
         </div>
       )}
       {error && <p className="text-sm text-red-600" role="alert">{error}</p>}
-      <div className="text-right"><button type="submit" disabled={totalCents === null || !name.trim() || (split && off !== 0)} className={buttonClass} data-trip-save>Write it down</button></div>
+      <div className="text-right"><button type="submit" disabled={totalCents === null || !name.trim() || (split && off !== 0)} className={buttonClass} data-trip-save>{will.length > 0 ? 'Put away and write it down' : 'Write it down'}</button></div>
     </form>
   );
 }

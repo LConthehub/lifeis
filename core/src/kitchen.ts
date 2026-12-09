@@ -2326,6 +2326,51 @@ export function kitchen(db: Db, owner: number, clock: Clock = () => new Date()) 
       return true;
     },
 
+    /**
+     * What checkout would do with each of these lines in the buggy, inside the caller's transaction or not: already in
+     * the pantry (ticked off with "put away"), going in (with how much), or skipped because there is no pantry food
+     * to put it in (not food) or the food is one that is never bought. Nothing is changed.
+     */
+    async checkoutLines(q: Queries, ids: number[]): Promise<Map<number, { pantry: 'in' | 'will' | 'not_food' | 'never_buy'; adds: string }>> {
+      reach = await reachOf(q, owner);
+      const out = new Map<number, { pantry: 'in' | 'will' | 'not_food' | 'never_buy'; adds: string }>();
+      for (const id of ids) {
+        const item = await q.get<GroceryRow>(`SELECT g.*, NULL AS aisle FROM grocery g WHERE id = ? AND ${mine('g.owner_id')}`, [id]);
+        if (!item) continue;
+        if (item.put_away) { out.set(id, { pantry: 'in', adds: '' }); continue; }
+        const food = item.ingredient_id ? await q.get<{ never_buy: number }>('SELECT never_buy FROM ingredients WHERE id = ?', [item.ingredient_id]) : undefined;
+        if (!food) { out.set(id, { pantry: 'not_food', adds: '' }); continue; }
+        if (food.never_buy) { out.set(id, { pantry: 'never_buy', adds: '' }); continue; }
+        const bought = await boughtAmount(q, item);
+        out.set(id, { pantry: 'will', adds: bought.quantity !== null ? units.amount(bought.quantity, bought.unit) : 'some' });
+      }
+      return out;
+    },
+
+    /**
+     * Checkout: put these lines of the buggy in the pantry, inside the caller's transaction, the same way ticking a line
+     * off does. A line already put away is left alone, so nothing goes in twice. A line with no pantry food, or a food
+     * that is never bought, is skipped and said so. `bought` is what really came home, when the person fixed it.
+     */
+    async putAwayLines(tx: Queries, lines: { id: number; bought?: { quantity: number | null; unit?: string | null } | null }[]):
+      Promise<{ moved: { id: number; ingredient_id: number; name: string; added: string; now: string }[]; skipped: { id: number; label: string; why: 'not_food' | 'never_buy' }[] }> {
+      reach = await reachOf(tx, owner);
+      const moved: { id: number; ingredient_id: number; name: string; added: string; now: string }[] = [];
+      const skipped: { id: number; label: string; why: 'not_food' | 'never_buy' }[] = [];
+      for (const line of lines) {
+        const item = await tx.get<GroceryRow>(`SELECT g.*, NULL AS aisle FROM grocery g WHERE id = ? AND ${mine('g.owner_id')}`, [line.id]);
+        if (!item || !item.done || item.put_away) continue;
+        const food = item.ingredient_id ? await tx.get<{ never_buy: number }>('SELECT never_buy FROM ingredients WHERE id = ?', [item.ingredient_id]) : undefined;
+        if (!food || food.never_buy) { skipped.push({ id: item.id, label: item.label, why: food ? 'never_buy' : 'not_food' }); continue; }
+        const bought = await boughtAmount(tx, item, line.bought);
+        await addToPantry(tx, item.ingredient_id!, bought.quantity, bought.unit);
+        const there = (await pantryRows(tx)).find((p) => p.ingredient_id === item.ingredient_id);
+        await tx.run('UPDATE grocery SET put_away = 1 WHERE id = ?', [item.id]);
+        moved.push({ id: item.id, ingredient_id: item.ingredient_id!, name: there?.name ?? item.label, added: bought.quantity !== null ? units.amount(bought.quantity, bought.unit) : 'some', now: there?.amount ?? '' });
+      }
+      return { moved, skipped };
+    },
+
     async deletePantry(id: number): Promise<void> {
       await db.run(`DELETE FROM pantry WHERE id = ? AND ${mine()}`, [id]);
     },
@@ -2835,7 +2880,7 @@ export function kitchen(db: Db, owner: number, clock: Clock = () => new Date()) 
     },
   };
   // datePutAway runs inside a caller's transaction, so it reads whose rows it sees there, not before it.
-  return sharing(db, owner, (ids) => { reach = ids; }, part, ['datePutAway']);
+  return sharing(db, owner, (ids) => { reach = ids; }, part, ['datePutAway', 'checkoutLines', 'putAwayLines']);
 }
 
 export type Kitchen = ReturnType<typeof kitchen>;

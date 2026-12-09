@@ -24,14 +24,16 @@ import { keepsFor } from './keepTimes.ts';
 import { reachOf, within } from './household.ts';
 import { Problem } from './problem.ts';
 import { projects } from './projects.ts';
-import { shopping, TRIP_BUDGET, TRIP_TREAT } from './shopping.ts';
+import { shopping, sizeOf, TRIP_BUDGET, TRIP_TREAT } from './shopping.ts';
 import { bringNextTripBack } from './nextTrip.ts';
 import { MAX_THING_PHOTO } from './inventory.ts';
 import { readReceipt, tieToList, type Receipt, type Tie } from './receipt.ts';
 import { addDays, clean, dayOrNull, labelKey, pictureType, stamp, todayOf, type Clock } from './small.ts';
 
 export type Belongs = 'menu' | 'project' | 'household' | 'groceries';
-export type TripLine = { id: number; label: string; cents: number | null; /** What was saved on it; the full price is the two together. */ saved_cents: number; assumed: boolean; belongs: Belongs; project_id: number | null; project: string | null };
+export type TripLine = { id: number; label: string; cents: number | null; /** What was saved on it; the full price is the two together. */ saved_cents: number; assumed: boolean;
+  /** At checkout: already in the pantry, going in (`adds` says how much), or skipped: no pantry food for it, or a food that is never bought. */
+  pantry: 'in' | 'will' | 'not_food' | 'never_buy'; adds: string; belongs: Belongs; project_id: number | null; project: string | null };
 export type TripPart = { key: string; label: string; cents: number; lines: number; category_id: number | null; project_id: number | null };
 export type TripPlan = {
   currency: string;
@@ -63,6 +65,10 @@ export type TripInput = {
   day?: string | null;
   /** Left out: the whole receipt is one entry. Otherwise the amounts must add up to the total. */
   parts?: { label?: string | null; cents?: number | null; category_id?: number | null; project_id?: number | null }[];
+  /** Checkout: put what is in the buggy and not in the pantry yet into the pantry, as the trip ends. */
+  away?: boolean;
+  /** What really came home for a line, as typed ("2 lb"), when it is not what the list says. */
+  amounts?: { id: number; amount?: string | null }[];
 };
 /**
  * The card shown after Done at the store, kept with the trip: what was spent against the trip budget, what was saved,
@@ -75,6 +81,9 @@ export type TripCard = {
   budget_cents: number | null; left_cents: number | null;
   treat_cents: number | null; treat_spent_cents: number | null;
   put_away: string[];
+  /** How many of those checkout put in (the rest were ticked off with "put away" earlier), and what it skipped. */
+  moved: number;
+  skipped: { label: string; why: 'not_food' | 'never_buy' }[];
   /**
    * What went into the pantry, each with a use-by day. A saved day also goes on the pantry (kitchen.ts datePutAway).
    * `suggested_on` is a rough day for food that rarely has one printed (keepTimes.ts), only while none is saved.
@@ -89,8 +98,8 @@ export type TripCard = {
   receipt: boolean;
 };
 export type TripItem = { id: number; label: string; use_by: string | null; suggested_on: string | null; in_pantry: boolean };
-type KeptCard = Omit<TripCard, 'id' | 'store' | 'day' | 'total_cents' | 'saved_cents' | 'receipt' | 'not_found' | 'items'> & { not_found: { id: number; label: string }[] };
-export type TripDone = { id: number; store: string; day: string; total_cents: number; estimate_cents: number | null; saved_cents: number; entries: number; got: number; receipt: boolean; card: boolean };
+type KeptCard = Omit<TripCard, 'id' | 'store' | 'day' | 'total_cents' | 'saved_cents' | 'receipt' | 'not_found' | 'items' | 'moved' | 'skipped'> & { moved?: number; skipped?: { label: string; why: 'not_food' | 'never_buy' }[] } & { not_found: { id: number; label: string }[] };
+export type TripDone = { id: number; store: string; day: string; total_cents: number; estimate_cents: number | null; saved_cents: number; entries: number; got: number; receipt: boolean; card: boolean; moved: number; skipped: { label: string; why: 'not_food' | 'never_buy' }[] };
 
 const MOST = 100_000_000_00;
 const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
@@ -120,7 +129,7 @@ export function trips(db: Db, owner: number, clock: Clock = () => new Date()) {
       const keeps = r.use_by ? null : keepsFor(r.label);
       return { id: r.id, label: r.label, use_by: r.use_by, suggested_on: keeps === null ? null : addDays(row.day, keeps), in_pantry: r.in_pantry === 1 };
     });
-    return { id: row.id, store: row.store, day: row.day, total_cents: row.total_cents, saved_cents: row.saved_cents, receipt: Boolean(row.receipt), ...kept, next_trip: kept.next_trip ?? [], not_found: left, items };
+    return { id: row.id, store: row.store, day: row.day, total_cents: row.total_cents, saved_cents: row.saved_cents, receipt: Boolean(row.receipt), moved: 0, skipped: [], ...kept, next_trip: kept.next_trip ?? [], not_found: left, items };
   }
 
   async function plan(store: string | null): Promise<TripPlan> {
@@ -132,13 +141,14 @@ export function trips(db: Db, owner: number, clock: Clock = () => new Date()) {
       `SELECT l.label, p.id AS project_id, p.name AS project FROM project_items l JOIN projects p ON p.id = l.project_id
        WHERE p.owner_id = ? AND l.used_on IS NULL AND p.status IN ('idea', 'planned', 'active', 'paused') ORDER BY p.id, l.id`, [owner]);
     const lines: TripLine[] = [];
+    const checkout = await kitchen(db, owner, clock).checkoutLines(db, rows.map((r) => r.id));
     for (const r of rows) {
       const l = shop.lines.find((x) => x.id === r.id);
       if (!l || (l.store ?? '').toLowerCase() !== want) continue;
       const a = labelKey(r.label);
       const supply = r.from_plan ? undefined : supplies.find((s) => { const b = labelKey(s.label); return b.length >= 3 && (a === b || a.includes(b) || b.includes(a)); });
       const belongs: Belongs = r.from_plan ? 'menu' : supply ? 'project' : r.aisle && HOUSEHOLD_AISLE.test(r.aisle) ? 'household' : 'groceries';
-      lines.push({ id: r.id, label: r.label, cents: l.price_cents, saved_cents: l.saved_cents, assumed: l.assumed, belongs, project_id: supply?.project_id ?? null, project: supply?.project ?? null });
+      lines.push({ id: r.id, label: r.label, cents: l.price_cents, saved_cents: l.saved_cents, assumed: l.assumed, pantry: checkout.get(r.id)?.pantry ?? 'not_food', adds: checkout.get(r.id)?.adds ?? '', belongs, project_id: supply?.project_id ?? null, project: supply?.project ?? null });
     }
     const categories = await db.all<{ id: number; name: string }>(`${SEEN} ORDER BY c.owner_id = ? DESC, c.sort_order, c.id`, [owner, owner, owner]);
     const groceries = shop.grocery_budget?.category_id ?? null;
@@ -294,6 +304,15 @@ export function trips(db: Db, owner: number, clock: Clock = () => new Date()) {
           entries += 1;
         }
         const ids = mine.lines.map((l) => l.id);
+        // Checkout: what is in the buggy and not in the pantry yet goes in now, by the same rule as ticking a line off.
+        let moved = 0;
+        let skipped: { label: string; why: 'not_food' | 'never_buy' }[] = [];
+        if (input.away) {
+          const said = new Map((input.amounts ?? []).map((a) => [a.id, sizeOf(a.amount)]));
+          const done = await kitchen(db, owner, clock).putAwayLines(tx, mine.lines.filter((l) => l.pantry !== 'in').map((l) => ({ id: l.id, bought: said.get(l.id) ?? null })));
+          moved = done.moved.length;
+          skipped = done.skipped.map((x) => ({ label: x.label, why: x.why }));
+        }
         // The card: what went into the pantry (marked on the line when it was ticked off), and what was left unticked for this store or any.
         const wentIn = ids.length > 0
           ? await tx.all<{ label: string; ingredient_id: number | null }>(`SELECT label, ingredient_id FROM grocery WHERE ${within('owner_id', reach)} AND put_away = 1 AND id IN (${ids.map(() => '?').join(',')}) ORDER BY id`, ids) : [];
@@ -306,7 +325,7 @@ export function trips(db: Db, owner: number, clock: Clock = () => new Date()) {
         const t = shop.trip;
         const card: KeptCard = {
           currency: shop.currency, budget_cents: t.budget_cents, left_cents: t.budget_cents === null ? null : t.budget_cents - total,
-          treat_cents: t.treat_cents, treat_spent_cents: t.treat_cents === null ? null : t.treat_spent_cents, put_away: putAway, not_found: notFound, kept: false, next_trip: [],
+          treat_cents: t.treat_cents, treat_spent_cents: t.treat_cents === null ? null : t.treat_spent_cents, put_away: putAway, moved, skipped, not_found: notFound, kept: false, next_trip: [],
         };
         await tx.run('UPDATE shopping_trips SET card = ?, card_day = ?, card_off = 0 WHERE id = ?', [JSON.stringify(card), today(), tripId]);
         if (ids.length > 0) {
@@ -321,7 +340,7 @@ export function trips(db: Db, owner: number, clock: Clock = () => new Date()) {
           const joined = await bringNextTripBack(tx, owner, stamp(clock()));
           if (joined.length > 0) await tx.run('UPDATE shopping_trips SET card = ? WHERE id = ?', [JSON.stringify({ ...card, next_trip: joined }), tripId]);
         }
-        return { id: tripId, store: name, day, total_cents: total, estimate_cents: mine.lines.length > 0 ? mine.estimate_cents : null, saved_cents: saved, entries, got: ids.length, receipt: Boolean(input.photo), card: true };
+        return { id: tripId, store: name, day, total_cents: total, estimate_cents: mine.lines.length > 0 ? mine.estimate_cents : null, saved_cents: saved, entries, got: ids.length, receipt: Boolean(input.photo), card: true, moved, skipped };
       });
     },
   };
