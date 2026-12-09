@@ -39,7 +39,7 @@ computer (in Docker) or on an Android phone with no server at all, and the recor
 | `.github/workflows/` | Jobs GitHub runs by itself: tests on every push, the website, the Docker image. | YAML |
 | `Dockerfile`, `docker-compose*.yml` | How Life Is is packed and run in Docker. | Docker files |
 | `listings/` | Ready-made files for people who run Life Is from the public image: a plain compose example, an Unraid template, a CasaOS file and an Umbrel community app store. Nothing here publishes anything; `listings/README.md` has the launch-day steps. | YAML, XML |
-| `custom_components/lifeis/`, `hacs.json`, `home-assistant-tests/` | The Home Assistant add-on (installed through HACS). It reads chores due, the grocery list and low pantry foods with a Life Is API key, and changes nothing. The tests run a real Home Assistant core against a fake Life Is. | Python |
+| `custom_components/lifeis/`, `hacs.json`, `home-assistant-tests/` | The Home Assistant add-on (installed through HACS). It reads chores due, the grocery list and low pantry foods with a Life Is API key. `todo.py` shows the grocery list as a to-do list that can add, check off and remove items when the key has Change on groceries. The tests run a real Home Assistant core against a fake Life Is. | Python |
 
 Not in this repo: an iPhone project (none yet) and a Windows app. `frontend/src/device/pcCode.js` has the unlock code
 for a Windows version, but no Windows build project was found here.

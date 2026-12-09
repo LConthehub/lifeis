@@ -3,7 +3,7 @@
     "step": {
       "user": {
         "title": "Connect your Life Is",
-        "description": "Home Assistant reads your chores, grocery list and pantry from your Life Is with this key. It changes nothing in Life Is. Make the key in Life Is: Settings, Connections, API keys.",
+        "description": "Home Assistant reads your chores, grocery list and pantry from your Life Is with this key. It changes nothing unless the key has Change on Grocery list, and then only that list. Make the key in Life Is: Settings, Connections, API keys.",
         "data": {
           "url": "Life Is address",
           "api_key": "API key",
@@ -11,7 +11,7 @@
         },
         "data_description": {
           "url": "The address you open Life Is at, like https://lifeis.example.com",
-          "api_key": "Starts with lip_. Give it Read on chores, groceries and pantry.",
+          "api_key": "Starts with lip_. Give it Read on chores, groceries and pantry. Choose Change on groceries to add and check off items from Home Assistant.",
           "verify_ssl": "Leave this on unless your Life Is uses a certificate you made yourself."
         }
       },
@@ -37,12 +37,42 @@
   },
   "entity": {
     "sensor": {
-      "chores_due": { "name": "Chores due" },
-      "grocery_list": { "name": "Grocery list" },
-      "pantry_low": { "name": "Pantry running low" }
+      "chores_due": {
+        "name": "Chores due"
+      },
+      "grocery_list": {
+        "name": "Grocery list"
+      },
+      "pantry_low": {
+        "name": "Pantry running low"
+      }
     },
     "binary_sensor": {
-      "pantry_running_low": { "name": "Pantry needs restocking" }
+      "pantry_running_low": {
+        "name": "Pantry needs restocking"
+      }
+    },
+    "todo": {
+      "grocery_todo": {
+        "name": "Grocery list"
+      }
+    }
+  },
+  "exceptions": {
+    "needs_change": {
+      "message": "Life Is didn't make that change. The key can only read the grocery list. In Life Is, Settings, Connections, API keys, set Grocery list to Change on this key."
+    },
+    "item_gone": {
+      "message": "That item isn't on the grocery list anymore. The list has been refreshed."
+    },
+    "cannot_rename": {
+      "message": "A grocery item can't be renamed here. Remove it and add it again with the new name."
+    },
+    "key_stopped": {
+      "message": "The Life Is key isn't working. It may be off, deleted or unused for a year. Make a new one in Life Is."
+    },
+    "cannot_reach": {
+      "message": "Couldn't reach Life Is: {error}. Nothing was changed. Try again in a minute."
     }
   }
 }

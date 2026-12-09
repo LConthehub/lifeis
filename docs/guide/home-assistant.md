@@ -1,10 +1,10 @@
 ---
 title: Home Assistant
-blurb: Show chores due, the grocery list and low pantry foods on your Home Assistant dashboard, with an API key.
+blurb: Show chores due, the grocery list and low pantry foods in Home Assistant, and add to the grocery list by voice, with an API key.
 ---
 # Home Assistant
 
-The Life Is integration shows three things from your own Life Is on your Home Assistant dashboard: chores due today or late, how much is left on the grocery list, and the pantry foods running low. It reads with an **API key** you make in Life Is. It changes nothing in Life Is.
+The Life Is integration shows three things from your own Life Is on your Home Assistant dashboard: chores due today or late, how much is left on the grocery list, and the pantry foods running low. It also gives you the grocery list as a **to-do list**, so you can add, check off and remove items from Home Assistant. It uses an **API key** you make in Life Is. It only reads, unless you give the key **Change** on the grocery list.
 
 ## What you need
 
@@ -24,6 +24,7 @@ Bills and renewals are never counted, and no amounts are shown. Life Is takes ev
 2. Choose **Make an API key**.
 3. Name it for where it lives, like `Home Assistant`.
 4. Under what it may reach, set **Chores and upkeep**, **Grocery list and shopping** and **Pantry** to **Read**. Leave everything else at **No**. You can leave out any of the three; its sensor is then left out too.
+   To add, check off and remove grocery items from Home Assistant, set **Grocery list and shopping** to **Change** instead of Read.
 5. Type your password and choose **Make the key**.
 6. Copy the key. **Life Is shows it once.** If you lose it, make a new key and delete the old one.
 
@@ -51,12 +52,32 @@ https://github.com/LConthehub/lifeis
 | Grocery list | How many things are left to buy | What is left to buy |
 | Pantry running low | How many foods are at or under their low amount | The foods running low |
 | Pantry needs restocking | On when any food is running low | The foods running low |
+| Grocery list (to-do list) | The items on the list, checked ones as done | Add, check off, uncheck and remove, with Change on the key |
 
 The lists are in each sensor's `items` attribute, for cards and automations. A food counts as low only when it has a low amount set in Life Is (on the food's pantry line).
+
+## The grocery to-do list
+
+The **Grocery list** to-do list shows every item on your Life Is grocery list. Items you checked off in Life Is show as done, and an amount shows under the name. Find it on the **To-do** page in Home Assistant, or on a to-do list card.
+
+With **Change** on the key's grocery list, you can:
+
+- add an item (type "2 lb rice" and Life Is reads the amount),
+- check an item off, or put it back,
+- remove an item. Life Is keeps it in the trash for a while.
+
+Checking an item off in Home Assistant does what it does in Life Is: if the food is kept in your pantry, it is added there. Putting an item back does not take it out of the pantry again.
+
+Items can't be renamed from Home Assistant. Remove the item and add it again.
+
+**With Assist** you can say, "Add milk to the grocery list". Assist needs the list to be exposed to it: in Home Assistant, open **Settings**, then **Voice assistants**, then **Expose**, and turn on **Grocery list**.
+
+**Changes need Change on the key.** With only Read, the list shows and the add, check and remove controls are left out. If a change is refused anyway, for example after you took Change off the key, Home Assistant says the key can only read the grocery list, and nothing changes. In Life Is, open **Settings**, **Connections**, **API keys**, and set **Grocery list and shopping** to **Change**. Home Assistant notices within 5 minutes. To check, it asks Life Is to check off a grocery line that never exists. Nothing is changed by that.
 
 ## If something goes wrong
 
 - **"Couldn't reach Life Is at that address"**: open the address in a browser on the same network as Home Assistant. If Life Is runs in Docker next to Home Assistant, use the computer's address, not `localhost`.
 - **"Life Is didn't take that key"**: copy the key again, whole. In Life Is, check the key is turned on.
+- **"The key can only read the grocery list"**: the key has Read, not Change, on the grocery list. Set it to **Change** in Life Is.
 - **A sensor shows as unavailable**: the key no longer reaches that part. In Life Is, choose **Change** on the key and set the part back to **Read**.
 - **The counts are a few minutes behind**: Home Assistant asks every 5 minutes. To see a change now, run the `homeassistant.update_entity` action on one of the sensors.

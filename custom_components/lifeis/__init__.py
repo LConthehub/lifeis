@@ -1,6 +1,7 @@
 """Life Is for Home Assistant: shows chores due, the grocery list and low pantry foods from your own Life Is.
 
-It reads your Life Is with an API key you make in Life Is (Settings, API keys) and changes nothing there.
+It reads your Life Is with an API key you make in Life Is (Settings, API keys). It changes only the grocery list, and
+only when the key has Change on groceries.
 """
 
 from __future__ import annotations
@@ -12,7 +13,7 @@ from homeassistant.helpers.aiohttp_client import async_get_clientsession
 from .api import LifeIsClient
 from .coordinator import LifeIsConfigEntry, LifeIsCoordinator
 
-PLATFORMS: list[Platform] = [Platform.BINARY_SENSOR, Platform.SENSOR]
+PLATFORMS: list[Platform] = [Platform.BINARY_SENSOR, Platform.SENSOR, Platform.TODO]
 
 
 async def async_setup_entry(hass: HomeAssistant, entry: LifeIsConfigEntry) -> bool:
