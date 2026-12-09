@@ -27,7 +27,7 @@ A self-hosted "groceries and household management" tool. It tracks food stock, m
 
 - **Choose Grocy if** you want the most detailed food stock tracking, with minimum amounts, due dates and an API, and you are happy to run a server.
 - **Choose Life Is if** you want food to sit beside the rest of the home (things, upkeep, money), and you want a phone app that works without any server.
-- **Where Life Is lacks:** Grocy has a REST API and a larger set of add-ons and community apps. Life Is has no Home Assistant add-on.
+- **Where Life Is lacks:** Grocy has a larger set of add-ons and community apps. Life Is has a REST API too, and a Home Assistant integration that reads chores, groceries and low pantry foods, but nothing that changes Life Is from Home Assistant yet.
 
 Checked: https://grocy.info/
 
