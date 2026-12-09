@@ -38,7 +38,7 @@ The page tells you what will be sent, and to whom, before you choose.
 
 Only the sections you check for that connection, and only what you can see yourself:
 
-- **Kitchen:** the grocery list, the week's meals, the pantry, and recipes.
+- **Kitchen:** the grocery list, the week's meals, the pantry, and recipes. A recipe the household starred as a go-to says so, and the app can list just those, so it can find your staple meals. Your own personal stars are never shown.
 - **Calendar:** events and plans coming up. Meals, chores and project dates show there only when their own section is checked too.
 - **Things:** what you own and where it is.
 - **Projects:** your projects.

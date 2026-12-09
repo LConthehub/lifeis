@@ -15,6 +15,8 @@ import RecipeSheets from '../print/RecipeSheets';
 import Modal, { Field, inputClass, buttonClass, quietButtonClass, cardClass, errorMessage, minutesText, toDateInput, MoreTools } from '../components/ui';
 import { searchNow } from '../browserDemo.js';
 import AiBadge from '../components/AiBadge';
+import { StarBadges, StarButtons, StarMark } from '../components/RecipeStars';
+import { useSignInKind } from '../components/signInKind';
 
 /** Where a recipe's picture is asked for; the version makes a changed picture show at once instead of the one remembered. */
 const photoAddress = (r) => `/api/kitchen/recipes/${r.id}/photo?v=${encodeURIComponent(r.photo_added_at || '')}`;
@@ -28,12 +30,14 @@ export default function Recipes() {
   const [rows, setRows] = useState(null);
   const [q, setQ] = useState('');
   const [tag, setTag] = useState('');
+  // Only the recipes with a star on them: the household's go-tos and the person's own.
+  const [starred, setStarred] = useState(false);
   const sel = useSelecting();
   const [modal, setModal] = useState(null);
   const navigate = useNavigate();
   const load = useCallback(() => {
-    axios.get('/api/kitchen/recipes', { params: { q: q || undefined, tag: tag || undefined } }).then(({ data }) => setRows(data)).catch(() => setRows([]));
-  }, [q, tag]);
+    axios.get('/api/kitchen/recipes', { params: { q: q || undefined, tag: tag || undefined, starred: starred ? 1 : undefined } }).then(({ data }) => setRows(data)).catch(() => setRows([]));
+  }, [q, tag, starred]);
   useEffect(() => { const t = setTimeout(load, 200); return () => clearTimeout(t); }, [load]);
   return (
     <div className="space-y-4">
@@ -43,6 +47,10 @@ export default function Recipes() {
       </div>
       <div className="flex flex-wrap items-center gap-2">
         <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Find a recipe or an ingredient" aria-label="Search recipes" className={`${inputClass} max-w-sm`} />
+        <button type="button" aria-pressed={starred} onClick={() => setStarred((on) => !on)} data-starred-filter
+          className={`inline-flex min-h-[44px] items-center gap-2 rounded-lg border px-3 py-2 text-sm font-medium ${starred ? 'border-life-600 bg-life-100 text-life-800 dark:border-life-300 dark:bg-life-700 dark:text-life-50' : 'border-life-200 text-life-700 hover:bg-life-50 dark:border-life-700 dark:text-life-100 dark:hover:bg-life-800'}`}>
+          <StarMark filled={starred} size={18} /> Starred: {starred ? 'on' : 'off'}
+        </button>
         <MoreTools startOpen={Boolean(tag) || sel.on}>
           <button type="button" onClick={() => setModal('import')} className={`${quietButtonClass} min-h-[44px]`}>Import one</button>
           <TagFilter value={tag} onChange={setTag} />
@@ -52,7 +60,7 @@ export default function Recipes() {
       <BulkBar sel={sel} kind="recipe" list={(rows || []).map((r) => r.id)} noun="recipes" onDone={load} />
       {rows && rows.length === 0 ? (
         <div className={`${cardClass} text-center text-sm text-gray-500 dark:text-life-200`}>
-          {q || tag ? 'Nothing matches.' : 'No recipes yet. Add one, or paste one in from anywhere: it’s kept exactly as written.'}
+          {starred && !q && !tag ? 'No starred recipes yet. Open a recipe and use Household or Mine to star it.' : q || tag || starred ? 'Nothing matches.' : 'No recipes yet. Add one, or paste one in from anywhere: it’s kept exactly as written.'}
         </div>
       ) : (
         <ul className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
@@ -70,6 +78,7 @@ export default function Recipes() {
                   <span className="block text-xs text-gray-500 dark:text-life-200">
                     {[r.servings && `serves ${r.servings}`, (r.prep_minutes || r.cook_minutes) && minutesText((r.prep_minutes || 0) + (r.cook_minutes || 0))].filter(Boolean).join(' · ')}
                   </span>
+                  <StarBadges recipe={r} className="mt-1" />
                   {r.description && <span className="mt-1 block line-clamp-2 text-sm text-gray-600 dark:text-life-100">{r.description}</span>}
                 </span>
               </Link>
@@ -357,6 +366,7 @@ export function RecipeForm({ recipe, draft, onSaved }) {
 /** One recipe, exactly as written, with a servings scaler and "add to the week". */
 export function RecipePage() {
   const { id } = useParams();
+  const adult = useSignInKind() === 'adult';
   const navigate = useNavigate();
   const [r, setR] = useState(null);
   const [servings, setServings] = useState('');
@@ -407,6 +417,7 @@ export function RecipePage() {
             {[r.prep_minutes != null && `prep ${minutesText(r.prep_minutes)}`, r.cook_minutes != null && `cook ${minutesText(r.cook_minutes)}`, r.source_url].filter(Boolean).join(' · ')}
           </p>
           {r.rating != null && <p className="text-sm text-gray-600 dark:text-life-100" data-rating>Rated {ratingWords(r.rating)}</p>}
+          {adult ? <div className="mt-2"><StarButtons recipe={r} onChange={() => load()} /></div> : <StarBadges recipe={r} className="mt-1" />}
         </div>
         <button type="button" onClick={() => setCooking(true)} className={buttonClass}>Start cooking</button>
         <button type="button" onClick={() => setModal('plan')} className={quietButtonClass}>Add to the week</button>

@@ -112,6 +112,10 @@ export type RecipeSummary = {
   /** Stars, 0.5 to 5 in half steps, or null. */
   rating: number | null;
   nutrition: string | null;
+  /** A household go-to: the whole household's star. */
+  go_to: boolean;
+  /** The person's own star, seen only by them. */
+  starred: boolean;
   /** Whether it has a picture (asked for at /api/kitchen/recipes/:id/photo). */
   has_photo: boolean;
   /** When the picture was added: a page uses it to ask for the new picture after a change. */

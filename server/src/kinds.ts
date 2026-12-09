@@ -47,6 +47,8 @@ export const RULES: Record<string, Rule> = {
   'auth': { kid: true, kidOwn: true, helper: 'any' },
   'account': { kid: true, kidOwn: true, helper: 'open' },
   'life': { kid: true, kidOwn: true, helper: 'open' },
+  // Which sections are on or off. A kid or helper reads them with their life profile; changing them is for adults (and then only a person in charge).
+  'features': adults,
   'health': { kid: true, kidOwn: true, helper: 'open' },
   // The ticker's own switch and its lines; the lines hold only what that sign-in already reaches (tickerRoutes.ts).
   'ticker': { kid: true, kidOwn: true, helper: 'any' },

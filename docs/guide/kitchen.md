@@ -23,6 +23,8 @@ Import a recipe four ways:
 
 **Rating and nutrition.** A recipe can have **Your rating**, from 0.5 to 5 in half steps, shown as "Rated 4 of 5". It can also have **Nutrition**, kept as the words you type, such as "Calories 320, protein 12 g".
 
+**Stars: Household and Mine.** A recipe can carry two kinds of star. **Household** (a filled star) is a go-to the whole household shares, such as the meals you make again and again. **Mine** (an outline star) is your own and only visible to you. Each is a switch on the recipe, with the words on the button, so you can tell them apart without the color. On the list, a starred recipe shows its stars, and **Starred** shows only the recipes with a star, yours or the household's. A child's sign-in sees the stars but cannot change them, like the rest of a recipe. Stars are different from **Your rating**.
+
 **Prep reminders.** On a recipe, **Prep reminders** are things to do ahead, like thawing the chicken the night before. Each has **When**: **The night before**, **The morning of** or **Hours before**, counted back from when the meal is eaten. Each time the recipe is on the week, Life Is reminds you. Uncheck **Send a reminder** on a step to keep it as a note only. It stays on the recipe, marked "a note, no reminder", and nothing is sent.
 
 A recipe can say which pans and dishes it needs, from the things you keep. Planning a big meal, Life Is tells you if you are short of an 8x8 dish before the day.
@@ -60,6 +62,8 @@ When a timer ends, the page shows a notice, beeps and buzzes where the browser a
 Choose **More**, **Print**, then **Print meals and groceries**, for one letter page with the week's meals and the grocery list beside them. See [Get started](getting-started.html#printing-a-page).
 
 Put recipes on days and meals. The front page shows today's, and the calendar shows the week.
+
+**Suggest a meal.** When you add a meal, **Suggest a meal** offers a short list: the household's go-to recipes first, then your own stars, then other recipes. Nothing is suggested until you ask. Tap one to use it.
 
 **Meals.** A day has **Breakfast**, **Lunch**, **Dinner** and **Snack**, and **Any time** for a meal with no set time. An adult can choose **More**, then **Meal names**, to add your own, such as "Meal prep", each with the time you usually have it. Deleting a name keeps its meals, under the usual meal nearest its time. When you add a meal, you can check **Leftovers** and add a **Note (optional)**. Both show on the week. An adult can choose **Change** on a meal to move it to another meal, change its servings, leftovers or note, or, for a meal with no recipe, what it is. A kid can look at the week and not change it.
 

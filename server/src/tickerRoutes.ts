@@ -3,7 +3,7 @@
  * few lines it scrolls. What the lines are made of is core/'s ticker.ts. Each sign-in is given only the parts it
  * already reaches (kinds.ts): an adult all three, a kid the meals, prep and pantry the family shares, a helper none.
  */
-import { prep, remembered, ticker, tickerLines, type Db, type TickerReach } from '../../core/src/index.ts';
+import { featuresOff, prep, remembered, ticker, tickerLines, type Db, type TickerReach } from '../../core/src/index.ts';
 import { addDays } from '../../core/src/small.ts';
 import { read, type Context, type Route } from './http.ts';
 
@@ -11,6 +11,10 @@ const reachOf = (kind: string): TickerReach => (kind === 'helper' ? { meals: fal
 
 async function answer(db: Db, c: Context) {
   const reach = reachOf(c.user.kind);
+  // A section the household turned off adds nothing to the ticker (features.ts).
+  const off = await featuresOff(db);
+  if (off.includes('meals')) reach.meals = false;
+  if (off.includes('pantry')) reach.pantry = false;
   const available = reach.meals || reach.reminders || reach.pantry;
   const state = await ticker(db, c.user.id).state();
   let lines: string[] = [];

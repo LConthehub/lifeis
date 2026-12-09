@@ -7,6 +7,7 @@
  * somewhere in an answer, in any order ("blue linen" finds "Linen, blue").
  */
 import type { Db, Value } from './db.ts';
+import { featuresOff, type FeatureKey } from './features.ts';
 import { servicesSeenBy } from './homeServices.ts';
 import { reachOf, seenWhere, within } from './household.ts';
 import { placePaths } from './inventory.ts';
@@ -28,7 +29,10 @@ export async function search(db: Db, owner: number, query: string, only?: Search
   if (!words.length) return [];
   if (query.length > 100) throw new Problem(400, 'Search for something shorter');
   if (only != null && !SEARCH_KINDS.includes(only)) throw new Problem(400, "That isn't something Life Is can search for");
-  const wants = (kind: SearchKind) => !only || only === kind;
+  // A section the household turned off is tucked away: nothing from it is found (features.ts). Its data is untouched.
+  const off = await featuresOff(db);
+  const IN: Partial<Record<SearchKind, FeatureKey>> = { recipe: 'meals', pantry: 'pantry', thing: 'things', place: 'things', service: 'manual', event: 'calendar', license: 'things' };
+  const wants = (kind: SearchKind) => (!only || only === kind) && !off.includes(IN[kind] as FeatureKey);
   // The kitchen and the calendar are the household's: an adult finds what any adult added, except another's just-me events and plans.
   const reach = await reachOf(db, owner);
 

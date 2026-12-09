@@ -96,7 +96,7 @@ const WEEK_TEMPLATES = 'week_templates';
 const MAX_TEMPLATES = 50;
 
 
-type RecipeRow = Omit<Recipe, 'tags' | 'tag_list' | 'ingredients' | 'steps' | 'equipment' | 'cooked' | 'ingredients_text' | 'steps_text' | 'showing_servings' | 'has_photo'> & { tags: string | null; photo_added_at: string | null };
+type RecipeRow = Omit<Recipe, 'tags' | 'tag_list' | 'ingredients' | 'steps' | 'equipment' | 'cooked' | 'ingredients_text' | 'steps_text' | 'showing_servings' | 'has_photo' | 'go_to' | 'starred'> & { tags: string | null; photo_added_at: string | null; go_to: number };
 type LineRow = Omit<RecipeLine, 'is_heading' | 'scaled'> & { is_heading: number };
 type PantryRow = Omit<PantryItem, 'needs_name' | 'low' | 'days_left' | 'amount' | 'about' | 'place' | 'in_freezer' | 'thaw_days' | 'open_days' | 'batches' | 'split'> & { about: number; needs_name: number };
 /** One part of a food as kept. `id` 0 is the one batch of a food that was never split (its days live on the pantry row). */
@@ -459,8 +459,11 @@ export function kitchen(db: Db, owner: number, clock: Clock = () => new Date()) 
       // A step that names a time ('simmer 12 minutes') offers a timer for it in the cooking view.
       timer_minutes: line.part === 'steps' && !line.is_heading ? minutesInStep(line.text) : null,
     }));
+    const star = await q.get<{ recipe_id: number }>('SELECT recipe_id FROM recipe_stars WHERE recipe_id = ? AND user_id = ?', [id, owner]);
     return {
       ...row,
+      go_to: row.go_to === 1,
+      starred: star !== undefined,
       has_photo: row.photo_added_at !== null,
       ingredients: lines.filter((line) => line.part === 'ingredients'),
       steps: lines.filter((line) => line.part === 'steps'),
@@ -1768,14 +1771,23 @@ export function kitchen(db: Db, owner: number, clock: Clock = () => new Date()) 
 
     // ---------- recipes ----------
 
-    async listRecipes(find: { q?: string | null; tag?: number | string | null } = {}): Promise<RecipeSummary[]> {
-      let sql = `SELECT id, title, description, servings, prep_minutes, cook_minutes, updated_at, rating, nutrition, (SELECT p.added_at FROM recipe_photos p WHERE p.recipe_id = recipes.id) AS photo_added_at FROM recipes WHERE ${mine()}`;
-      const args: Value[] = [];
+    /**
+     * The recipes. `starred` keeps the ones with a star: the household's go-to or the person's own. `goTo` keeps
+     * only the household's go-tos (what the connector reads).
+     */
+    async listRecipes(find: { q?: string | null; tag?: number | string | null; starred?: boolean; goTo?: boolean } = {}): Promise<RecipeSummary[]> {
+      let sql = `SELECT id, title, description, servings, prep_minutes, cook_minutes, updated_at, rating, nutrition, go_to, EXISTS(SELECT 1 FROM recipe_stars s WHERE s.recipe_id = recipes.id AND s.user_id = ?) AS starred, (SELECT p.added_at FROM recipe_photos p WHERE p.recipe_id = recipes.id) AS photo_added_at FROM recipes WHERE ${mine()}`;
+      const args: Value[] = [owner];
+      if (find.goTo) sql += ' AND go_to = 1';
+      if (find.starred) {
+        sql += ' AND (go_to = 1 OR EXISTS(SELECT 1 FROM recipe_stars s WHERE s.recipe_id = recipes.id AND s.user_id = ?))';
+        args.push(owner);
+      }
       if (find.q) {
         sql += " AND (title LIKE ? OR id IN (SELECT recipe_id FROM recipe_lines WHERE part = 'ingredients' AND text LIKE ?))";
         args.push(`%${find.q.trim()}%`, `%${find.q.trim()}%`);
       }
-      const rows = await db.all<Omit<RecipeSummary, 'tags' | 'tag_list' | 'has_photo'>>(sql + ' ORDER BY title COLLATE NOCASE', args);
+      const rows = await db.all<Omit<RecipeSummary, 'tags' | 'tag_list' | 'has_photo' | 'go_to' | 'starred'> & { go_to: number; starred: number }>(sql + ' ORDER BY title COLLATE NOCASE', args);
       let tag: number | null = null;
       if (typeof find.tag === 'string' && !/^\d+$/.test(find.tag.trim())) {
         // A tag asked for by its name: the top-level one of that name, else any.
@@ -1784,7 +1796,33 @@ export function kitchen(db: Db, owner: number, clock: Clock = () => new Date()) 
         tag = named.id;
       } else if (find.tag != null && find.tag !== '') tag = Number(find.tag);
       const shown = await attachTags(db, owner, 'recipe', await onlyTagged(db, owner, 'recipe', rows, tag));
-      return shown.map((row) => ({ ...row, tags: row.tag_list.map((t) => t.name), has_photo: row.photo_added_at !== null }));
+      return shown.map((row) => ({ ...row, go_to: row.go_to === 1, starred: row.starred === 1, tags: row.tag_list.map((t) => t.name), has_photo: row.photo_added_at !== null }));
+    },
+
+    /**
+     * Put a star on a recipe, or take it off. "household" is the go-to everyone shares (any adult may set it, the
+     * recipes being the household's); "mine" is the person's own and is seen only by them.
+     */
+    async setStar(id: number, which: 'household' | 'mine', on: boolean): Promise<Recipe> {
+      return atomic(db, async (tx) => {
+        await readRecipe(tx, id); // 404 unless it is in reach
+        if (which === 'household') await tx.run('UPDATE recipes SET go_to = ? WHERE id = ?', [on ? 1 : 0, id]);
+        else if (on) await tx.run('INSERT INTO recipe_stars (recipe_id, user_id, starred_at) VALUES (?, ?, ?) ON CONFLICT(recipe_id, user_id) DO NOTHING', [id, owner, now()]);
+        else await tx.run('DELETE FROM recipe_stars WHERE recipe_id = ? AND user_id = ?', [id, owner]);
+        return readRecipe(tx, id);
+      });
+    },
+
+    /**
+     * Meals to suggest, asked for by the person: the household's go-tos first, then their own stars, then the rest,
+     * each group in title order. Nothing is suggested unless this is called.
+     */
+    async suggestMeals(limit = 8): Promise<(RecipeSummary & { star: 'household' | 'mine' | null })[]> {
+      if (!(Number.isInteger(limit) && limit >= 1 && limit <= 50)) throw new Problem(400, '1 to 50 recipes');
+      const all = await this.listRecipes();
+      const rank = (r: RecipeSummary) => (r.go_to ? 0 : r.starred ? 1 : 2);
+      return all.map((r) => ({ ...r, star: r.go_to ? 'household' as const : r.starred ? 'mine' as const : null }))
+        .sort((a, b) => rank(a) - rank(b) || inOrder(a.title.toLowerCase(), b.title.toLowerCase())).slice(0, limit);
     },
 
     /** A recipe, with amounts for other servings shown beside the lines when asked. */

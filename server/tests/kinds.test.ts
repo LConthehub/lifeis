@@ -571,3 +571,27 @@ it('the ticker is off for everyone; each sign-in turns on its own; a helper has 
   expect(mine.lines.join(' ')).toMatch(/Running low: Eggs/);
   expect((await owner.put('/api/ticker', { tip_done: 'yes' })).status).toBe(422);
 });
+
+it('stars and sections: a kid sees stars but cannot change them, and only a person in charge turns a part off', async () => {
+  const { owner, hank, charlie: child } = await household();
+  const kid = await signedIn(child.name.toLowerCase());
+  const made = (await owner.post('/api/kitchen/recipes', { title: 'Lentil soup' })).json as { id: number };
+  expect((await owner.put(`/api/kitchen/recipes/${made.id}/star`, { which: 'household', on: true })).json.go_to).toBe(true);
+  expect((await hank.put(`/api/kitchen/recipes/${made.id}/star`, { which: 'mine', on: true })).json).toMatchObject({ go_to: true, starred: true });
+  expect((await owner.get('/api/kitchen/recipes')).json[0]).toMatchObject({ go_to: true, starred: false });
+  // The kid sees the household's star, and the list can be filtered, but changing anything follows the recipe rules.
+  expect((await kid.get('/api/kitchen/recipes?starred=1')).json.map((r: { title: string }) => r.title)).toEqual(['Lentil soup']);
+  expect((await kid.put(`/api/kitchen/recipes/${made.id}/star`, { which: 'household', on: false })).status).toBe(403);
+  expect((await kid.get('/api/kitchen/suggest-meals')).json[0]).toMatchObject({ title: 'Lentil soup', star: 'household' });
+  expect((await owner.put(`/api/kitchen/recipes/${made.id}/star`, { which: 'nope', on: true })).status).toBe(422);
+
+  // Sections: everyone reads them with their profile; a person in charge changes them; others are refused.
+  expect((await kid.get('/api/life')).json.features.every((f: { on: boolean }) => f.on)).toBe(true);
+  expect((await hank.put('/api/features', { off: ['pantry'] })).status).toBe(403);
+  expect((await kid.put('/api/features', { off: ['pantry'] })).status).toBe(403);
+  const saved = await owner.put('/api/features', { off: ['pantry'] });
+  expect(saved.status).toBe(200);
+  expect(saved.json.features.filter((f: { on: boolean }) => !f.on).map((f: { key: string }) => f.key)).toEqual(['pantry']);
+  expect((await kid.get('/api/life')).json.features.filter((f: { on: boolean }) => !f.on).map((f: { key: string }) => f.key)).toEqual(['pantry']);
+  expect((await owner.put('/api/features', { off: ['nonsense'] })).status).toBe(400);
+});

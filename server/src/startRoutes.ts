@@ -17,7 +17,7 @@ export function startRoutes(db: Db): Route[] {
     ['GET', at('/weekly'), async (c) => ({ json: await mine(c).weekly() })],
     ['POST', at('/weekly'), async (c) => ({ json: await mine(c).weeklyAnswer(c.body.answer) })],
     ['PUT', at('/people'), async (c) => ({ json: await mine(c).people({ adults: c.body.adults, children: c.body.children, pets: c.body.pets }) })],
-    ['PUT', at('/interests'), async (c) => ({ json: await mine(c).interests({ wants: c.body.wants, hobbies: c.body.hobbies }) })],
+    ['PUT', at('/interests'), async (c) => ({ json: await mine(c).interests({ wants: c.body.wants, hobbies: c.body.hobbies, features: c.body.features }) })],
     ['PUT', at('/upkeep'), async (c) => ({ json: await mine(c).upkeep({ sets: c.body.sets, has_car: c.body.has_car }) })],
     ['PUT', at('/examples'), async (c) => ({ json: await mine(c).examples(read.yesNo(c.body, 'on')) })],
     ['POST', at('/finish'), async (c) => ({ json: await (read.yesNo(c.body, 'early', false) ? mine(c).finishNow() : mine(c).finish()) })],

@@ -57,6 +57,8 @@ export function StartDialog({ onDone, onClose, fresh = false }) {
   const [children, setChildren] = useState('');
   const [pets, setPets] = useState([]);
   const [wants, setWants] = useState(FIRST);
+  // The parts to keep on (one tick each); the rest are turned off for the household. Everything starts ticked.
+  const [parts, setParts] = useState(null);
   const [hobbies, setHobbies] = useState([]);
   const [hasCar, setHasCar] = useState(null);
   const [sets, setSets] = useState(['house']);
@@ -82,6 +84,7 @@ export function StartDialog({ onDone, onClose, fresh = false }) {
       setChildren(a.children.join(', '));
       setPets(a.pets);
       if (a.wants.length > 0 || data.step > 2) { setWants(a.wants); setHobbies(a.hobbies); }
+      setParts(a.features ?? (data.options.features ?? []).map((f) => f.key));
       setHasCar(a.has_car);
       if (a.sets.length > 0) setSets(a.sets);
       setProblem(a.problem && a.problem !== 'none' ? a.problem : null);
@@ -131,7 +134,7 @@ export function StartDialog({ onDone, onClose, fresh = false }) {
       await axios.put('/api/start/people', { adults: names(adults), children: names(children), pets: pets.filter((p) => p.name.trim()) });
       go(2);
     } else if (step === 2) {
-      const { data } = await axios.put('/api/start/interests', { wants, hobbies });
+      const { data } = await axios.put('/api/start/interests', { wants, hobbies, ...(parts ? { features: parts } : {}) });
       go(data.step);
     } else if (step === 3) {
       await axios.put('/api/start/upkeep', { sets, has_car: hasCar });
@@ -159,6 +162,12 @@ export function StartDialog({ onDone, onClose, fresh = false }) {
   const setCount = (n) => setPets((list) => Array.from({ length: n }, (_, i) => list[i] ?? { kind: 'dog', name: '' }));
   const setPet = (i, patch) => setPets((list) => list.map((p, j) => (j === i ? { ...p, ...patch } : p)));
   const toggle = (list, setList, key) => setList(list.includes(key) ? list.filter((k) => k !== key) : [...list, key]);
+  // Turning a part off also takes its first steps off the list below.
+  const SAME_WANT = { meals: 'meals', things: 'things', calendar: 'calendar' };
+  const togglePart = (key) => {
+    toggle(parts, setParts, key);
+    if (parts.includes(key) && SAME_WANT[key]) setWants((list) => list.filter((k) => k !== SAME_WANT[key]));
+  };
   const chooseCar = (yes) => {
     setHasCar(yes);
     setSets((list) => (yes ? [...new Set([...list, 'car'])] : list.filter((k) => k !== 'car')));
@@ -282,9 +291,20 @@ export function StartDialog({ onDone, onClose, fresh = false }) {
 
       {step === 2 && (
         <div className="space-y-3">
-          {head('What would you like help with?')}
-          <p className="text-sm text-gray-600 dark:text-life-100">Pick what you want to see. You can change it in Settings.</p>
-          <div role="group" aria-label="What you would like help with" className="space-y-2">
+          {head('What do you want help with?')}
+          <p className="text-sm text-gray-600 dark:text-life-100">Untick what you don’t need. It is tucked away, not deleted. You can change it in Settings.</p>
+          {s.options.features && parts && (
+            <div role="group" aria-label="Parts to show" className="space-y-2" data-start-parts>
+              {s.options.features.map((f) => (
+                <label key={f.key} className={picked(parts.includes(f.key))}>
+                  <input type="checkbox" checked={parts.includes(f.key)} onChange={() => togglePart(f.key)} className={tick} data-part={f.key} />
+                  <span><span className="block font-medium text-gray-800 dark:text-life-50">{f.label}</span><span className="block text-xs text-gray-500 dark:text-life-300">{f.about}</span></span>
+                </label>
+              ))}
+            </div>
+          )}
+          <p className="pt-1 text-sm font-medium text-gray-700 dark:text-life-100">What to set up first</p>
+          <div role="group" aria-label="What to set up first" className="space-y-2">
             {s.options.wants.map((w) => (
               <div key={w.key} className="space-y-2">
                 <label className={picked(wants.includes(w.key))}>

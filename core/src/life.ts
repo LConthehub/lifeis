@@ -10,6 +10,7 @@
  */
 import type { Db } from './db.ts';
 import { GROUPS } from './catalog.ts';
+import { featureViews, featuresOff, type FeatureView } from './features.ts';
 import { Problem } from './problem.ts';
 import type { Clock } from './small.ts';
 
@@ -96,6 +97,8 @@ export type LifeProfile = {
   lines: Line[];
   /** The heading for each group of interests: home, doing and car. */
   group_titles: typeof GROUP_TITLES;
+  /** The sections the household can turn off, and whether each is on (features.ts). */
+  features: FeatureView[];
 };
 
 const SETTING = 'life_areas';
@@ -119,8 +122,9 @@ export function life(db: Db, owner: number, _clock: Clock = () => new Date()) {
     }
   }
 
-  const profile = (areas: string[] | null): LifeProfile => ({
+  const profile = async (areas: string[] | null): Promise<LifeProfile> => ({
     areas, sections: sectionsFor(areas), options: AREAS.map(({ key, label, about, group }) => ({ key, label, about, group })), lines: LINES, group_titles: GROUP_TITLES,
+    features: featureViews(await featuresOff(db)),
   });
 
   return {
@@ -140,7 +144,7 @@ export function life(db: Db, owner: number, _clock: Clock = () => new Date()) {
       await db.run(
         `INSERT INTO user_settings (user_id, key, value) VALUES (?, ?, ?)
          ON CONFLICT(user_id, key) DO UPDATE SET value = excluded.value`, [owner, SETTING, JSON.stringify(keys)]);
-      return { ...profile(keys), added: [] };
+      return { ...(await profile(keys)), added: [] };
     },
   };
 }

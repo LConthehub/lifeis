@@ -112,6 +112,8 @@ const SUITE = [
   { specs: ['book-servers'], account: TRIAL, fixtures: [['books', 8099]] },
   { specs: ['photo-library'], account: TRIAL, docker: true },
   { specs: ['kitchen-week'], account: TRIAL },
+  { specs: ['staples'], account: TRIAL },
+  { specs: ['sections'], account: TRIAL },
   { specs: ['list-look'], account: TRIAL },
   { specs: ['cook-look'], account: TRIAL },
   { specs: ['recipes-grow'], account: TRIAL },

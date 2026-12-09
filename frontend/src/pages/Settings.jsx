@@ -8,6 +8,7 @@ import { Field, HowThisWorks, actionClass, inputClass, buttonClass, quietButtonC
 import { hideNowOn, setHideNowOn } from '../screenGuard';
 import { isBrowserDemo } from '../browserDemo.js';
 import { LifeAreasPicker } from '../components/LifeAreas';
+import PartsSwitches from '../components/PartsSwitches';
 import AutoBackup from '../components/AutoBackup';
 import LeaveServer from '../components/LeaveServer';
 import { inApp, linkedServer, onDevice, serverOrigin, unlockTools } from '../where';
@@ -45,6 +46,7 @@ const GROUPS = [
     sections: [
       { id: 'your-name', title: 'Your name', words: 'name call display nickname greeting called', render: () => <YourName /> },
       { id: 'life', title: 'What Life Is looks after', words: 'sections areas sewing garden cookware clothing money spending show hide', render: ({ onLifeChanged }) => <Titled title="What Life Is looks after" hint="Decides which sections and kinds show first. Nothing is removed by unchecking."><LifeAreasPicker onSaved={onLifeChanged} /></Titled> },
+      { id: 'parts', title: 'Parts of Life Is', words: 'parts sections switch turn off on hide show tuck away inventory things places pantry meals calendar house manual household in charge', render: ({ onLifeChanged }) => <Titled title="Parts of Life Is" hint="Turn off what you don’t use. Nothing is deleted, and turning it on brings it all back."><PartsSwitches onSaved={onLifeChanged} /></Titled> },
       { id: 'tags', title: 'Tags', words: 'tags labels organize nest merge rename categories', render: () => <TagsSetting /> },
       { id: 'mail-page', title: 'Mail', words: 'mail inbox email letters messages read', render: () => <MailSetting /> },
       { id: 'look', title: 'Look', words: 'theme dark mode light night day colour color appearance device system brown cream mushroom', render: () => <Look /> },

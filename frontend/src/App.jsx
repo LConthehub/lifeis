@@ -138,6 +138,10 @@ const SECTIONS = [
     tabs: [['/media', 'Collection', ['/media/books', '/media/ebooks', '/media/audiobooks']], ['/media/lists', 'Lists'], ['/media/connections', 'Connections', ['/media/servers']]] },
 ];
 
+// The tabs a household can turn off (Settings, "What Life Is shows"). A tab whose section is off is tucked away, never deleted:
+// its page still opens from a saved link, and turning the section back on brings the tab back.
+const TAB_FEATURE = { '/things': 'things', '/things/places': 'things', '/pantry': 'pantry', '/week': 'meals', '/recipes': 'meals', '/calendar': 'calendar', '/manual': 'manual' };
+
 // A kid or a helper sees only some pages (the server holds the line, see server/src/kinds.ts; this only keeps the menu and the
 // address bar honest). Anywhere else shows "This part is for adults" without asking the server for anything.
 // A kid: the family's everyday parts. A helper: only what an adult shared with them (user.shares, each with the page it opens).
@@ -425,10 +429,18 @@ function Shell({ user, demo = false, onLogout, onHide = null }) {
   const opens = useCallback((to) => reachableBy(user, to), [user]);
   useHideWhatRefuses(user.kind ?? 'adult', pathname, opens);
   // The calendar ("planning") lives in "on track", so choosing it shows that.
+  const off = new Set((life?.features ?? []).filter((f) => !f.on).map((f) => f.key));
+  // A tab is tucked away while its section is off, unless that page is the one open right now.
+  // (Things also owns /things/upkeep and the rest, so only a thing's own page, /things/12, counts as being on it.)
+  const tabShown = (to) => !off.has(TAB_FEATURE[to]) || pathname === to || (to === '/things' ? /^\/things\/\d+/.test(pathname) : pathname.startsWith(to + '/'));
+  // Where a section opens from the bottom bar and the menu: its first tab that is not tucked away.
+  const homeOf = (s) => s.tabs.find(([to]) => tabShown(to) && reachableBy(user, to))?.[0] ?? s.home;
   const showing = SECTIONS.filter((s) => !life || life.sections.includes(s.word) || (s.word === 'making' && life.sections.includes('planning')) || s === section)
-    .filter((s) => adult || s.tabs.some(([to]) => reachableBy(user, to)));
+    .filter((s) => s === section || s.tabs.some(([to]) => tabShown(to)))
+    .filter((s) => adult || s.tabs.some(([to]) => reachableBy(user, to)))
+    .map((s) => ({ ...s, home: homeOf(s) }));
   // The Garden tab shows once gardening is checked in "What Life Is looks after" (or while a garden page is open).
-  const tabs = section ? section.tabs.filter(([to]) => (to !== '/garden' || pathname.startsWith('/garden') || life?.areas?.includes('gardening')) && reachableBy(user, to)) : [];
+  const tabs = section ? section.tabs.filter(([to]) => tabShown(to)).filter(([to]) => (to !== '/garden' || pathname.startsWith('/garden') || life?.areas?.includes('gardening')) && reachableBy(user, to)) : [];
   const exact = (to) => ['/recipes', '/things', '/projects', '/media', '/calendar', '/money'].includes(to);
   // The page an AI app sends a person to stands alone, without the menu bar.
   if (pathname === '/connect') return <main className="safe-sides mx-auto max-w-5xl px-3 py-4"><Suspense fallback={<PageLoading />}><Connect /></Suspense></main>;
@@ -573,7 +585,7 @@ function Shell({ user, demo = false, onLogout, onHide = null }) {
       <nav aria-label="Home and sections" className="safe-bottom safe-sides fixed inset-x-0 bottom-0 z-30 bg-life-bar text-white shadow-[0_-2px_8px_rgba(0,0,0,0.15)] sm:hidden print:hidden">
         <div className="flex px-2">
           <BarLink to="/" mark word="Life is" current={pathname === '/'} />
-          {showing.map((s) => <BarLink key={s.word} to={s.home} icon={s.icon} word={s.shown ?? s.word} current={s === section} />)}
+          {showing.map((s) => <BarLink key={s.word} to={s.home} icon={s.icon} word={s.shown ?? s.word} current={s.word === section?.word} />)}
         </div>
       </nav>
       <LifeFirstRun open={adult && !!life && life.areas === null} onDone={(data) => (data ? setLife(data) : loadLife())} />
@@ -654,7 +666,7 @@ function SectionMenu({ showing, section, atHome }) {
           <p className="px-3 pb-1 pt-1 text-sm text-white/70">Life is ...</p>
           <Link to="/" aria-current={atHome ? 'page' : undefined} className={row(atHome)}><Icon of="home" size={22} /><span>home</span></Link>
           {showing.map((s) => (
-            <Link key={s.word} to={s.home} aria-current={s === section ? 'page' : undefined} className={row(s === section)}><Icon of={s.icon} size={22} /><span>{s.shown ?? s.word}</span></Link>
+            <Link key={s.word} to={s.home} aria-current={s.word === section?.word ? 'page' : undefined} className={row(s.word === section?.word)}><Icon of={s.icon} size={22} /><span>{s.shown ?? s.word}</span></Link>
           ))}
         </nav>
       )}

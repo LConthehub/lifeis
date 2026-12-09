@@ -16,12 +16,18 @@ A Life Is you run yourself is free, with every part included. The phone app has 
 
 1. **Make your account.** On a computer, make the first account from your home network, such as at `http://localhost:8020` on the computer that runs Life Is. That first account is the admin. Use a password of 12 or more characters and keep it somewhere safe: nobody can reset it for you.
 2. **Say what bugs you most at home.** Pick one: meals, clutter, bills, the calendar, chores, or keeping track of things. Life Is starts there, and the front page opens on that card. You can skip it.
-3. **Say what Life Is should look after.** Check what you want: cooking, the things you keep, projects, films and books, money, the garden. The rest stays out of your way. You can change this later in Settings.
+3. **Say what you want help with.** Tick the parts you want: Things and Places, Pantry, Meals, Calendar and House Manual. Untick what you don't need. It is tucked away, not deleted. Below that, check what to set up first: cooking, the things you keep, projects, films and books, money, the garden. The rest stays out of your way. You can change both later in Settings.
 4. **Look at the front page.** It shows the next three days, starting today, and what needs you. A **Start here** card lists three to five small steps, about two minutes each. Each one checks itself off when you do it. Hide the card with **Hide this**.
 
 The pages start with a few made-up examples in the parts you picked. Each says **Example**. Tap **Clear the examples** to take them all away. Anything you added yourself stays.
 
 If you set up reminders, a short question comes each Monday: what do you want to get done this week? After two weeks it asks once whether to keep it.
+
+## Turn parts on and off
+
+Not everyone wants everything. In **Settings**, under **Your home**, **Parts of Life Is** has one switch each for **Things and Places**, **Pantry**, **Meals**, **Calendar** and **House Manual**. Everything is on until you turn it off, and an older Life Is keeps everything on.
+
+The switches are for the whole household, so everyone sees the same parts. Only a person in charge can change them. A part that is off is tucked away: it leaves the bar along the bottom, the menus, search and the cards on the front page. Nothing in it is deleted. Turn it back on and it all comes back. Meals, groceries and the calendar work the same with the pantry off, and with nothing in it.
 
 ## Three things worth doing on day one
 

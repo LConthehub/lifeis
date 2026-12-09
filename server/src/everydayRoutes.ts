@@ -13,7 +13,7 @@ import { remembered, search, type SearchKind } from '../../core/src/index.ts';
 import { busyLink, homeServices, householdAdult, manual } from '../../core/src/index.ts';
 import { prep, type PrepStepInput } from '../../core/src/index.ts';
 import { reminders, COVERS, EMAIL_SERVICE, NTFY_SERVICE, PUSH_SERVICE, type PushSender, type ReminderSettings } from '../../core/src/index.ts';
-import { displayName, dontForget, home, life, lookups, MAX_THING_PHOTO, recipeFromWeb, recipeText, weather, BOOK_SERVICE, GROCERY_SERVICE, RECIPE_WEB_SERVICE, TITLE_SERVICES, WEATHER_SERVICE, type Db, type Fetcher } from '../../core/src/index.ts';
+import { displayName, dontForget, features, home, life, mayChangeFeatures, lookups, MAX_THING_PHOTO, recipeFromWeb, recipeText, weather, BOOK_SERVICE, GROCERY_SERVICE, RECIPE_WEB_SERVICE, TITLE_SERVICES, WEATHER_SERVICE, type Db, type Fetcher } from '../../core/src/index.ts';
 import { FILM_SERVICE, fillFrom, TMDB_API, TMDB_IMAGES } from '../../core/src/lookups.ts';
 import { connectionRoutes, type Reach } from './connectionRoutes.ts';
 import type { AssistantTools } from '../../core/src/index.ts';
@@ -155,6 +155,8 @@ const maybeCount = (v: unknown): number | null => (v === '' || v == null || !Num
 
 export function everydayRoutes(db: Db, options: Outside = {}): Route[] {
   const outside = options.fetcher;
+  /** A person's profile with whether they may turn parts of Life Is on or off (only a person in charge), for the pages. */
+  const withMay = async <T extends object>(c: Context, profile: T) => ({ ...profile, can_change_features: await mayChangeFeatures(db, c.user.id) });
   const skies = (c: Context) => weather(db, c.user.id, c.clock, outside, options.noWeather);
   // TMDB's key is locked with the same lock as the assistant's (or a media server's), and so is kept only where one of them is.
   const finder = (c: Context) => lookups(db, c.user.id, c.clock, outside, {
@@ -344,11 +346,19 @@ export function everydayRoutes(db: Db, options: Outside = {}): Route[] {
       return { json: await reminderState(c) };
     }],
 
+    // The sections the household has on or off. Everyone reads them (the menus follow them); only a person in charge changes them.
+    ['GET', /^\/api\/features$/, async (c) => ({ json: await features(db, c.user.id).list() })],
+    ['PUT', /^\/api\/features$/, async (c) => {
+      if (!Array.isArray(c.body.off)) throw notUnderstood('off');
+      await features(db, c.user.id).save(read.texts(c.body, 'off'));
+      return { json: await withMay(c, await life(db, c.user.id, c.clock).getProfile()) };
+    }],
+
     // What the person wants Life Is to look after: asked once, theirs to change.
-    ['GET', /^\/api\/life$/, async (c) => ({ json: await life(db, c.user.id, c.clock).getProfile() })],
+    ['GET', /^\/api\/life$/, async (c) => ({ json: await withMay(c, await life(db, c.user.id, c.clock).getProfile()) })],
     ['PUT', /^\/api\/life$/, async (c) => {
       if (!Array.isArray(c.body.areas)) throw notUnderstood('areas');
-      return { json: await life(db, c.user.id, c.clock).saveProfile(read.texts(c.body, 'areas')) };
+      return { json: await withMay(c, await life(db, c.user.id, c.clock).saveProfile(read.texts(c.body, 'areas'))) };
     }],
 
     // ==================== THE KITCHEN ====================
@@ -386,8 +396,16 @@ export function everydayRoutes(db: Db, options: Outside = {}): Route[] {
       const tag = c.query.get('tag');
       if ((q?.length ?? 0) > 100) throw notUnderstood('q');
       if ((tag?.length ?? 0) > 40) throw notUnderstood('tag');
-      return { json: await c.kitchen.listRecipes({ q, tag }) };
+      return { json: await c.kitchen.listRecipes({ q, tag, starred: c.query.get('starred') === '1' }) };
     }],
+    // A star on a recipe: "household" is the go-to everyone shares, "mine" is the person's own. Changing one follows the recipe rules (kinds.ts).
+    ['PUT', /^\/api\/kitchen\/recipes\/(\d{1,15})\/star$/, async (c) => {
+      const which = read.text(c.body, 'which');
+      if (which !== 'household' && which !== 'mine') throw notUnderstood('which');
+      return { json: await c.kitchen.setStar(c.id, which, read.yesNo(c.body, 'on')) };
+    }],
+    // Meals to suggest, only when asked: the household's go-tos first, then the person's own stars, then the rest.
+    ['GET', /^\/api\/kitchen\/suggest-meals$/, async (c) => ({ json: await c.kitchen.suggestMeals(queryNumber(c.query, 'limit') ?? 8) })],
     ['POST', /^\/api\/kitchen\/recipes$/, async (c) => ({ status: 201, json: await c.kitchen.createRecipe(recipeFrom(c.body)) })],
     // A recipe read from text (typed, pasted, or read off a photo) or from a web page, given back as a draft
     // to look over. Nothing is saved by these two.

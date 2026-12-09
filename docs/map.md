@@ -59,6 +59,9 @@ Many routes live in one big file, `server/src/everydayRoutes.ts`. It also hands 
 
 ### Recipes and cooking
 
+- Stars on recipes (go-to for the household, plus each person's own): `core/src/kitchen.ts` (`setStar`, `suggestMeals`, the `starred`
+  filter of `listRecipes`), table `recipe_stars` and column `recipes.go_to` (migration 123), `components/RecipeStars.jsx`,
+  the "Suggest a meal" button in `pages/Week.jsx`, the connector's `find_recipes` (`household_go_to`). Test `core/tests/staples.test.ts`.
 - Pages: `frontend/src/pages/Recipes.jsx`. Pieces: `frontend/src/components/CookingView.jsx`, `CookTimers.jsx`,
   `RecipeFile.jsx`, `unpackRecipes.js`
 - Routes: `server/src/everydayRoutes.ts` (`/api/kitchen/recipes`), `server/src/cookingTimerRoutes.ts` and
@@ -445,6 +448,11 @@ Three private lists. Each belongs to one person and nobody else reads it.
 - Routes: `server/src/startRoutes.ts` (`/api/start`)
 - Core: `core/src/start.ts`, `life.ts`, `catalog.ts` (the shared list of kinds)
 - Also: `components/LifeAreas.jsx` and `HobbyLines.jsx` show the choices of what Life Is looks after
+- Parts on and off (Things and Places, Pantry, Meals, Calendar, House Manual; household-wide, only a person in charge
+  changes them): `core/src/features.ts` (kept in the `settings` table as `features_off`, no migration), `/api/features`
+  in `everydayRoutes.ts`, read with the profile at `/api/life`. Used by `home.ts` (cards), `search.ts`,
+  `server/src/tickerRoutes.ts` and `frontend/src/App.jsx` (`TAB_FEATURE`: the bottom bar and menus). The ticks are in
+  `components/Start.jsx` (step 2) and `components/PartsSwitches.jsx` (Settings, Your home). Test `core/tests/staples.test.ts`
 - Tests: `core/tests/start.test.ts`, `life.test.ts`, `hobbies.test.ts`
 - Walk-throughs: `start`, `easing-in`
 

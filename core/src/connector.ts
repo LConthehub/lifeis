@@ -293,15 +293,20 @@ const TOOLS: ToolDef[] = [
   },
   {
     name: 'find_recipes', section: 'kitchen', add: false, title: 'Find recipes', annotations: READ,
-    description: 'Recipes with their ingredients. Give words to look for in a title or an ingredient, or leave it out to list them all. When three or fewer match, the steps come too, and so do the steps of a recipe whose title is exactly the words given.',
-    inputSchema: object({ query: { type: 'string', description: 'Words to look for in a title or an ingredient' } }),
+    description: 'Recipes with their ingredients. Give words to look for in a title or an ingredient, or leave it out to list them all. When three or fewer match, the steps come too, and so do the steps of a recipe whose title is exactly the words given. ' +
+      "The household's go-to recipes, its staple meals, say household_go_to: true. Say go_to_only to list just those. Nobody's personal stars are shown.",
+    inputSchema: object({
+      query: { type: 'string', description: 'Words to look for in a title or an ingredient' },
+      go_to_only: { type: 'boolean', description: "Only the household's go-to recipes" },
+    }),
     async run({ db, clock, live, today }, args) {
       const query = text(args, 'query', 100);
-      const found = (await kitchen(db, live.owner, clock).listRecipes({ q: query })).slice(0, 60);
+      if (args.go_to_only !== undefined && typeof args.go_to_only !== 'boolean') throw new Problem(400, '"go_to_only" is true or false');
+      const found = (await kitchen(db, live.owner, clock).listRecipes({ q: query, goTo: args.go_to_only === true })).slice(0, 60);
       const lines = found.length === 0 ? [] : await db.all<{ recipe_id: number; part: string; text: string }>(
         `SELECT recipe_id, part, text FROM recipe_lines WHERE recipe_id IN (${found.map(() => '?').join(',')}) AND is_heading = 0 ORDER BY recipe_id, sort_order`, found.map((r) => r.id));
       const recipes = found.map((r) => ({
-        title: r.title, ...(r.tags.length ? { tags: r.tags.join(', ') } : {}), ...(r.description ? { description: r.description.slice(0, 300) } : {}),
+        title: r.title, ...(r.go_to ? { household_go_to: true } : {}), ...(r.tags.length ? { tags: r.tags.join(', ') } : {}), ...(r.description ? { description: r.description.slice(0, 300) } : {}),
         ...(r.servings !== null ? { servings: r.servings } : {}),
         ingredients: lines.filter((l) => l.recipe_id === r.id && l.part === 'ingredients').map((l) => l.text).slice(0, 40),
         ...(found.length <= 3 || (query !== null && labelKey(r.title) === labelKey(query)) ? { steps: lines.filter((l) => l.recipe_id === r.id && l.part === 'steps').map((l) => l.text).slice(0, 40) } : {}),

@@ -29,6 +29,8 @@ export type { Line, LineInput, Project, ProjectInput, ProjectPicture, Projects, 
 export { GROUPS, READY_KINDS, KIND_GROUPS, PROJECT_KINDS, readyByKey, readyByName, groupOfKind, searchReady } from './catalog.ts';
 export { picker } from './catalogView.ts';
 export { SAFE_USES, STOVES } from './safeFor.ts';
+export { features, featuresOff, featureViews, FEATURES, isFeature, mayChangeFeatures } from './features.ts';
+export type { FeatureKey, FeatureView } from './features.ts';
 export { life, AREAS, LINES, SECTIONS, sectionsFor, readAreas } from './life.ts';
 export { garden, CROPS, PLANT_KINDS, SEED_KIND, cropFor, frostFromYears, waterState, tasksThisWeek, warningsFrom, RAIN_WATERS } from './garden.ts';
 export type { GardenCard, Plant, PlantLine, PlantInput, Frost as GardenFrost } from './garden.ts';

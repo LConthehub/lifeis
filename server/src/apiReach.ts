@@ -29,7 +29,7 @@ export const OPEN = new Set<string>([
   'GET kitchen/foods', 'GET kitchen/foods/look-alikes', 'GET kitchen/foods/:id', 'POST kitchen/foods/same', 'POST kitchen/foods/apart',
   'POST kitchen/foods/:id/names', 'DELETE kitchen/foods/names/:id', 'PUT kitchen/foods/:id/buying', 'POST kitchen/foods/:id/measures', 'DELETE kitchen/foods/measures/:id',
   'GET kitchen/recipes', 'POST kitchen/recipes', 'GET kitchen/recipes/:id', 'PUT kitchen/recipes/:id', 'DELETE kitchen/recipes/:id',
-  'GET kitchen/recipes/:id/can-make', 'POST kitchen/recipes/:id/cooked', 'DELETE kitchen/cooked/:id',
+  'GET kitchen/recipes/:id/can-make', 'PUT kitchen/recipes/:id/star', 'POST kitchen/recipes/:id/cooked', 'DELETE kitchen/cooked/:id',
   'GET kitchen/recipes/:id/photo', 'PUT kitchen/recipes/:id/photo', 'DELETE kitchen/recipes/:id/photo',
   'GET cooking/recipes/:id/steps', 'POST cooking/recipes/:id/note',
   // meals

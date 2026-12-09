@@ -5,6 +5,7 @@ import { CopyWeek, Templates, copiedMessage, mondayOf } from '../components/Week
 import { MealPrep } from '../components/PrepSteps';
 import { useSignInKind } from '../components/signInKind';
 import { RecipePicker } from '../components/ListPicker';
+import { StarBadges } from '../components/RecipeStars';
 import ListLook from '../components/ListLook';
 import CookLook from '../components/CookLook';
 import { MealWeekSheet, clockWords } from '../print/FilledSheets';
@@ -263,6 +264,9 @@ function MealForm({ day, meal, names, onDone }) {
   const [leftovers, setLeftovers] = useState([]);
   const [form, setForm] = useState({ choice: choiceOf(meal), recipe_id: '', leftover_id: '', title: meal?.recipe_id ? '' : meal?.title || '', servings: meal?.servings ?? '', leftover: Boolean(meal?.leftover), note: meal?.note || '' });
   const [error, setError] = useState('');
+  // Ideas, only when asked: the household's go-tos first, then your own stars, then the rest.
+  const [ideas, setIdeas] = useState(null);
+  const suggest = () => axios.get('/api/kitchen/suggest-meals', { params: { limit: 6 } }).then(({ data }) => setIdeas(data)).catch(() => setError("Couldn't get ideas. Try again."));
   useEffect(() => { if (!meal) axios.get('/api/kitchen/recipes').then(({ data }) => setRecipes(data)).catch(() => {}); }, [meal]);
   useEffect(() => { if (!meal) axios.get('/api/kitchen/leftovers').then(({ data }) => setLeftovers(data)).catch(() => {}); }, [meal]);
   const submit = async (e) => {
@@ -295,6 +299,25 @@ function MealForm({ day, meal, names, onDone }) {
         <Field label="A recipe">
           <RecipePicker value={form.recipe_id} recipes={recipes} onChange={(id) => setForm({ ...form, recipe_id: id })} />
         </Field>
+      )}
+      {!meal && !form.recipe_id && (
+        <div className="space-y-2" data-suggest>
+          <button type="button" onClick={suggest} className={`${quietButtonClass} min-h-[44px]`}>Suggest a meal</button>
+          {ideas && ideas.length === 0 && <p className="text-sm text-gray-600 dark:text-life-200">No recipes yet. Add one in Recipes first.</p>}
+          {ideas && ideas.length > 0 && (
+            <ul className="space-y-1" aria-label="Meal ideas">
+              {ideas.map((r) => (
+                <li key={r.id}>
+                  <button type="button" onClick={() => setForm({ ...form, recipe_id: String(r.id), title: '', leftover_id: '' })} data-idea={r.id}
+                    className="flex min-h-[44px] w-full items-center justify-between gap-2 rounded-lg border border-life-200 px-3 py-2 text-left text-sm text-life-800 hover:bg-life-50 dark:border-life-700 dark:text-life-50 dark:hover:bg-life-800">
+                    <span className="min-w-0 flex-1 truncate">{r.title}</span>
+                    {r.star && <StarBadges recipe={r} />}
+                  </button>
+                </li>
+              ))}
+            </ul>
+          )}
+        </div>
       )}
       {!meal && leftovers.length > 0 && !form.recipe_id && (
         <Field label="Or a leftover">

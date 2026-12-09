@@ -2910,6 +2910,21 @@ export const MIGRATIONS: Migration[] = [
       `ALTER TABLE ingredients ADD COLUMN needs_name INTEGER NOT NULL DEFAULT 0`,
     ],
   },
+  {
+    number: 123,
+    name: 'go-to stars on recipes: one for the household, one for each person',
+    statements: [
+      // go_to = 1: a household go-to (recipes are the household's, so one flag serves everyone).
+      `ALTER TABLE recipes ADD COLUMN go_to INTEGER NOT NULL DEFAULT 0`,
+      // A person's own star: seen only by them.
+      `CREATE TABLE recipe_stars (
+        recipe_id INTEGER NOT NULL REFERENCES recipes(id) ON DELETE CASCADE,
+        user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+        starred_at TEXT NOT NULL,
+        PRIMARY KEY (recipe_id, user_id)
+      )`,
+    ],
+  },
 ];
 
 export const LATEST =MIGRATIONS[MIGRATIONS.length - 1]!.number;

@@ -6,6 +6,13 @@ All notable changes to Life Is are listed here. The format follows [Keep a Chang
 
 ### Added
 
+- Staple meals: a recipe can have a Household star (a filled star, a go-to the whole household shares) and your own Mine
+  star (an outline, only visible to you), each with its words. The recipe list can show only starred recipes. **Suggest a
+  meal**, when you add a meal to the week, offers the household's go-tos first, only when you ask. Your AI app can read
+  which recipes are household go-tos. (Migration 123.)
+- Parts on and off: in Settings, **Parts of Life Is** turns Things and Places, Pantry, Meals, Calendar and House Manual
+  off for the whole household (only a person in charge changes it), and the setup asks "What do you want help with?"
+  first. A part that is off is tucked away from the bar, menus, search and the front page; nothing is deleted.
 - Use-by days on the card after a shopping trip: each thing that went into the pantry gets a date box. Bananas, bread,
   lettuce and other food that rarely has a date printed get a suggested day. **Save dates** puts each day on the pantry
   too; if older stock there has a sooner day, the pantry keeps the sooner one.
