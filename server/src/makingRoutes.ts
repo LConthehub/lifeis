@@ -2,7 +2,7 @@
  * The addresses for the things you keep (/api/things) and the projects that use them (/api/projects).
  * What they do is core/'s inventory.ts and projects.ts; this only reads what was sent and passes it on.
  */
-import { importHomebox, inventory, picker, pieces as piecesOf, thingLinks, sharedPhoto, sharedWithMe, lookOverHomebox, readHomebox, packing, pets, projects, upkeep, whatIsThis, MAX_PET_PHOTO, MAX_DOCUMENT, MAX_THING_PHOTO, STARTER_JOBS, type Db, type FieldInput, type FieldType, type JobInput, photoLibrary, MAX_PHOTO_BYTES, type Fetcher, type Sealer } from '../../core/src/index.ts';
+import { importHomebox, inventory, roomMap, picker, pieces as piecesOf, thingLinks, sharedPhoto, sharedWithMe, lookOverHomebox, readHomebox, packing, pets, projects, upkeep, whatIsThis, MAX_PET_PHOTO, MAX_DOCUMENT, MAX_THING_PHOTO, STARTER_JOBS, type Db, type FieldInput, type FieldType, type JobInput, photoLibrary, MAX_PHOTO_BYTES, type Fetcher, type Sealer } from '../../core/src/index.ts';
 import { notUnderstood, queryNumber, read, Refusal, type Body, type Context, type Route } from './http.ts';
 
 const ID = '(\\d{1,15})';
@@ -123,6 +123,7 @@ const sent = (body: Body, name: string) => Object.hasOwn(body, name);
 
 export function makingRoutes(db: Db, tools?: { fetcher: Fetcher; sealer: Sealer }): Route[] {
   const things = (c: Context) => inventory(db, c.user.id, c.clock);
+  const maps = (c: Context) => roomMap(db, c.user.id, c.clock);
   const making = (c: Context) => projects(db, c.user.id, c.clock);
   const library = (c: Context) => photoLibrary(db, c.user.id, c.clock, tools);
   const jobs = (c: Context) => upkeep(db, c.user.id, c.clock);
@@ -194,6 +195,23 @@ export function makingRoutes(db: Db, tools?: { fetcher: Fetcher; sealer: Sealer 
     ['POST', at('things/places'), async (c) => ({ status: 201, json: await things(c).createPlace(placeFrom(c.body)) })],
     ['PUT', at('things/places/:id'), async (c) => ({ json: await things(c).updatePlace(c.id, placeFrom(c.body)) })],
     ['DELETE', at('things/places/:id'), async (c) => ({ json: await things(c).deletePlace(c.id) })],
+
+    // A room's map: its grid, where each spot sits on it, what is kept in a spot, and which spots hold what was searched for. See core/'s roomMap.ts.
+    ['GET', at('things/places/:id/map'), async (c) => ({ json: await maps(c).get(c.id) })],
+    ['PUT', at('things/places/:id/map'), async (c) => ({ json: sent(c.body, 'cols') && c.body.cols === null ? await maps(c).removeGrid(c.id) : await maps(c).setGrid(c.id, read.maybeWhole(c.body, 'cols') ?? NaN, read.maybeWhole(c.body, 'rows') ?? NaN) })],
+    ['PUT', at('things/places/:id/map/spot'), async (c) => {
+      const spot = read.maybeWhole(c.body, 'spot_id') ?? (() => { throw notUnderstood('spot_id'); })();
+      if (sent(c.body, 'x') && c.body.x === null) return { json: await maps(c).clearSpot(c.id, spot) };
+      const box = { x: read.maybeWhole(c.body, 'x') ?? NaN, y: read.maybeWhole(c.body, 'y') ?? NaN, w: read.maybeWhole(c.body, 'w') ?? NaN, h: read.maybeWhole(c.body, 'h') ?? NaN };
+      return { json: await maps(c).placeSpot(c.id, spot, box) };
+    }],
+    ['GET', at('things/places/:id/map/spot'), async (c) => ({ json: await maps(c).spotContents(c.id, queryNumber(c.query, 'spot') ?? (() => { throw notUnderstood('spot'); })()) })],
+    ['GET', at('things/places/:id/map/find'), async (c) => {
+      const q = c.query.get('q') ?? '';
+      if (q.length > 100) throw notUnderstood('q');
+      return { json: await maps(c).find(c.id, q) };
+    }],
+    ['GET', at('things/maps'), async (c) => ({ json: await maps(c).list() })],
 
     ['GET', at('things/items'), async (c) => {
       const q = c.query.get('q');

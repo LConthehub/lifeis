@@ -157,6 +157,13 @@ Many routes live in one big file, `server/src/everydayRoutes.ts`. It also hands 
   clears it. Core: `markDonate`, `clearDonate`, `dropOff`, `undoDropOff`, `donatePile`, `donated` in `inventory.ts`. Routes:
   `/api/things/donate`, `/donated`, `/donate/places`, and `/items/:id/donate` and `/dropped-off`. The connector's `find_things`
   adds `to_donate`. Test: `core/tests/donatePile.test.ts`, walk-through `e2e/specs/donate-pile.mjs`. Not in the all-data download yet.
+- Room map (migration 132): a room keeps `map_cols` and `map_rows` (up to 7 across so boxes stay tappable on a phone, 12 down); each spot (a child place) keeps
+  `map_x`, `map_y`, `map_w`, `map_h` in boxes from the top left. Null means no map, or not on it. Moving a spot to another
+  place, or removing its room, takes it off the map (`updatePlace`, `deletePlace` in `inventory.ts`). Core:
+  `core/src/roomMap.ts`. Routes: `/api/things/places/:id/map` (read, lay out), `/map/spot` (place a spot), `/map/find`
+  (search lights spots), `/api/things/maps` (rooms with a map, for the House Manual). The spot route shows House Manual
+  notes, so API keys never reach it (`server/src/apiReach.ts`). Page: `frontend/src/pages/RoomMap.jsx`. In the download
+  as six more columns of `places.csv`. Test: `core/tests/roomMap.test.ts`, walk-through `e2e/specs/room-map.mjs`.
 - Tests: `core/tests/thingsKept.test.ts`, `records.test.ts`, `whereabouts.test.ts`, `homebox.test.ts`,
   `packing.test.ts`, `guns.test.ts`, `starters.test.ts` (the Things headings from the shared list), `safeFor.test.ts`,
   `pieces.test.ts`, `collectionThings.test.ts`, `hobbies.test.ts`, `cookware.test.ts`

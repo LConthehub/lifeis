@@ -2329,3 +2329,34 @@ it('the shared list of kinds over the web: one answer for the picker, a kind mad
   expect((await partner.get('/api/things/catalog')).json.mine).toEqual([]);
   expect((await admin.get(`/api/things/items/${pan.json.id}`)).json.safe_for[0].answer).toBe('yes');
 });
+
+it('a room map over the web: a grid, spots on it, what is kept in a spot, a search, and only adults', async () => {
+  const admin = await owner();
+  const room = (await admin.post('/api/things/places', { name: 'Garage' })).json[0].id;
+  const shelf = (await admin.post('/api/things/places', { name: 'Tool shelf', parent_id: room })).json.find((p: { name: string }) => p.name === 'Tool shelf').id;
+  const bin = (await admin.post('/api/things/places', { name: 'Blue bin', parent_id: room })).json.find((p: { name: string }) => p.name === 'Blue bin').id;
+  expect((await admin.get(`/api/things/places/${room}/map`)).json).toMatchObject({ grid: null });
+  expect((await admin.put(`/api/things/places/${room}/map`, { cols: 4, rows: 3 })).json.grid).toEqual({ cols: 4, rows: 3 });
+  expect((await admin.put(`/api/things/places/${room}/map`, { cols: 40, rows: 3 })).status).toBe(400);
+  const placed = await admin.put(`/api/things/places/${room}/map/spot`, { spot_id: shelf, x: 0, y: 0, w: 2, h: 1 });
+  expect(placed.json.spots[0]).toMatchObject({ name: 'Tool shelf', box: { x: 0, y: 0, w: 2, h: 1 } });
+  expect((await admin.put(`/api/things/places/${room}/map/spot`, { spot_id: bin, x: 1, y: 0, w: 1, h: 1 })).status).toBe(409);
+  expect((await admin.put(`/api/things/places/${room}/map/spot`, { spot_id: bin, x: 3, y: 2, w: 2, h: 1 })).status).toBe(400);
+  expect((await admin.put(`/api/things/places/${room}/map/spot`, { x: 0, y: 0, w: 1, h: 1 })).status).toBe(422);
+  expect((await admin.put(`/api/things/places/${room}/map/spot`, { spot_id: bin, x: 3, y: 2, w: 1, h: 1 })).status).toBe(200);
+  const kind = (await admin.post('/api/things/kinds', { name: 'Tools' })).json[0].id;
+  await admin.post('/api/things/items', { kind_id: kind, name: 'Hammer', place_id: shelf });
+  await admin.post('/api/manual/entries', { section: 'house', title: 'Breaker key', body: 'Behind the hammer', place_id: shelf, private: true });
+  const inside = (await admin.get(`/api/things/places/${room}/map/spot?spot=${shelf}`)).json;
+  expect([inside.things.map((x: { name: string }) => x.name), inside.notes.map((n: { title: string; private: boolean }) => [n.title, n.private])]).toEqual([['Hammer'], [['Breaker key', true]]]);
+  expect((await admin.get(`/api/things/places/${room}/map/spot`)).status).toBe(422);
+  expect((await admin.get(`/api/things/places/${room}/map/find?q=hammer`)).json.spots).toEqual([shelf]);
+  expect((await admin.get('/api/things/maps')).json).toEqual([expect.objectContaining({ id: room, cols: 4, rows: 3 })]);
+  expect((await admin.put(`/api/things/places/${room}/map/spot`, { spot_id: bin, x: null })).json.spots.find((s: { id: number }) => s.id === bin).box).toBeNull();
+
+  // Same as Places: adults only.
+  const kid = await kidMember(admin, 'junior');
+  expect((await kid.get(`/api/things/places/${room}/map`)).status).toBe(403);
+  expect((await kid.put(`/api/things/places/${room}/map`, { cols: 2, rows: 2 })).status).toBe(403);
+  expect((await admin.put(`/api/things/places/${room}/map`, { cols: null })).json.grid).toBeNull();
+});

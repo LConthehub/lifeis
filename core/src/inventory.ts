@@ -977,7 +977,10 @@ export function inventory(db: Db, owner: number, clock: Clock = () => new Date()
       return atomic(db, async (tx) => {
         if (!(await tx.get('SELECT id FROM places WHERE id = ? AND owner_id = ?', [id, owner]))) throw new Problem(404, "That place isn't here anymore. It may have been deleted.");
         const place = await checkedPlace(tx, input, id);
+        const before = await tx.get<{ parent_id: number | null }>('SELECT parent_id FROM places WHERE id = ?', [id]);
         await tx.run('UPDATE places SET parent_id = ?, name = ?, note = ? WHERE id = ?', [place.parent, place.name, place.note, id]);
+        // Moved into another place, a spot is no longer on the old room's map.
+        if ((before?.parent_id ?? null) !== place.parent) await tx.run('UPDATE places SET map_x = NULL, map_y = NULL, map_w = NULL, map_h = NULL WHERE id = ?', [id]);
         return places(tx);
       });
     },
@@ -987,7 +990,8 @@ export function inventory(db: Db, owner: number, clock: Clock = () => new Date()
       return atomic(db, async (tx) => {
         const row = await tx.get<PlaceRow>('SELECT id, parent_id, name, note FROM places WHERE id = ? AND owner_id = ?', [id, owner]);
         if (row) {
-          await tx.run('UPDATE places SET parent_id = ? WHERE parent_id = ?', [row.parent_id, id]);
+          // Places inside move up, and are no longer on the removed room's map.
+          await tx.run('UPDATE places SET parent_id = ?, map_x = NULL, map_y = NULL, map_w = NULL, map_h = NULL WHERE parent_id = ?', [row.parent_id, id]);
           await tx.run('DELETE FROM places WHERE id = ?', [id]);
         }
         return places(tx);
