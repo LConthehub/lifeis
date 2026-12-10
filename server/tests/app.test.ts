@@ -588,6 +588,15 @@ it('canning batches over the web: put up, seal check with one unsealed, a kid ca
   expect((await admin.get('/api/home')).json.pantry.seals).toEqual([{ id: made.json.id, what: 'Peaches', count: 7 }]);
   const kid = await kidMember(admin, 'junior');
   expect((await kid.get('/api/kitchen/pantry/preserving')).status).toBe(200);
+  // A kid sees the batches but none of the things behind them (jars, lids, rings, the canner).
+  const kindId = (await admin.post('/api/things/kinds', { name: 'Kitchen tools' })).json.find((k: { name: string }) => k.name === 'Kitchen tools').id;
+  const jarThing = (await admin.post('/api/things/items', { kind_id: kindId, name: 'Pint jars', quantity: 4 })).json.id;
+  expect((await admin.post('/api/kitchen/pantry/preserving/supplies', { size: 'pint', jar: { item_id: jarThing } })).status).toBe(201);
+  expect((await admin.put(`/api/kitchen/pantry/preserving/${made.json.id}`, { gear_id: jarThing })).json.gear.name).toBe('Pint jars');
+  const kidSees = (await kid.get('/api/kitchen/pantry/preserving')).json;
+  expect([kidSees.supplies, kidSees.batches[0].gear, JSON.stringify(kidSees).includes('Pint jars')]).toEqual([[], null, false]);
+  expect((await kid.get(`/api/kitchen/pantry/preserving/${made.json.id}`)).json.gear).toBeNull();
+  expect((await admin.put(`/api/kitchen/pantry/preserving/${made.json.id}`, { gear_id: null })).json.gear).toBeNull();
   expect((await kid.post(`/api/kitchen/pantry/preserving/${made.json.id}/seal`, {})).status).toBe(403);
   const sealed = await admin.post(`/api/kitchen/pantry/preserving/${made.json.id}/seal`, { unsealed: 1 });
   expect([sealed.json.seal_state, sealed.json.unsealed, sealed.json.left]).toEqual(['done', 1, 6]);

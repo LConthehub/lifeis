@@ -15,9 +15,9 @@ const API = '/api/kitchen/allergies';
 const flagClass = 'rounded bg-honey-100 px-1.5 text-[11px] font-medium text-honey-700';
 
 /** What is watched, the last check of each food, and the grocery lines that say "Check the label". */
-export function useAllergyStatus() {
+export function useAllergyStatus(enabled = true) {
   const [status, setStatus] = useState({ on: false, foods: [], grocery_ids: [] });
-  const load = useCallback(() => { axios.get(`${API}/status`).then(({ data }) => setStatus(data)).catch(() => {}); }, []);
+  const load = useCallback(() => { if (enabled) axios.get(`${API}/status`).then(({ data }) => setStatus(data)).catch(() => {}); }, [enabled]);
   useEffect(() => { load(); }, [load]);
   return [status, load];
 }

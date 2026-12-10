@@ -35,6 +35,13 @@ async function world() {
   return { dishes, trash, bill, feed, walk, mine, made, helper, as: (id: number) => ({ jobs: upkeep(db, id, clock), lists: routines(db, id, clock) }) };
 }
 
+it('nothing is given from a part that is not shared with the helper', async () => {
+  const w = await world();
+  await w.made.shareParts(w.helper, ['things/upkeep']);
+  await expect(w.made.giveTo(w.helper, { lists: [w.feed.id] })).rejects.toEqual(problem(400));
+  expect(await w.made.giveTo(w.helper, { chores: [w.dishes.id] })).toMatchObject({ chores: [w.dishes.id], lists: [] });
+});
+
 it('a helper shared the parts after this change sees nothing until an adult gives them something', async () => {
   const w = await world();
   await w.made.shareParts(w.helper, ['things/upkeep', 'routines', 'routine-day']);

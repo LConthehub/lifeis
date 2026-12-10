@@ -12,7 +12,7 @@ export default function SharedGroceries({ user }) {
   const [label, setLabel] = useState('');
   const [error, setError] = useState('');
   const kid = user.kind === 'kid';
-  const [allergy] = useAllergyStatus();
+  const [allergy] = useAllergyStatus(kid); // a helper has no access to it
   const load = useCallback(() => { axios.get('/api/kitchen/grocery').then(({ data }) => setItems(data)).catch((err) => { setItems([]); setError(errorMessage(err, "Couldn't open the list")); }); }, []);
   useEffect(() => { load(); }, [load]);
   if (!items) return null;

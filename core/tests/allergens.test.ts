@@ -28,6 +28,16 @@ it('finds whole words, in any case, with plurals', () => {
   expect(found('sauce with anchovies', 'fish')).toEqual(['anchovy']);
 });
 
+it('knows some plain extra words', () => {
+  expect(found('1 tbsp coffee creamer', 'dairy')).toEqual(['creamer']);
+  expect(found('feta and brie', 'dairy')).toEqual(['brie', 'feta']);
+  expect(found('2 yolks', 'eggs')).toEqual(['yolk']);
+  expect(found('arachis oil', 'peanuts')).toEqual(['arachis oil']);
+  expect(found('grilled flounder', 'fish')).toEqual(['flounder']);
+  expect(found('1 cup orzo', 'wheat')).toEqual(['orzo']);
+  expect(found('a peeled apple', 'fish')).toEqual([]);
+});
+
 it('does not find a word inside a longer, different word', () => {
   expect(found('1 eggplant, diced', 'eggs')).toEqual([]);
   expect(found('butternut squash', 'dairy')).toEqual([]);

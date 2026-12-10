@@ -77,6 +77,10 @@ export const RULES: Record<string, Rule> = {
   'kitchen/plan': kidOnly,
   'kitchen/pantry': kidOnly,
   'kitchen/recipes/from-web': adults,
+  // The allergy setup holds the names typed for each allergen and the words and swaps lists: adults only. A kid still sees the flags on recipes and the status.
+  'kitchen/allergies': adults,
+  'kitchen/allergies/recipes': kidOnly,
+  'kitchen/allergies/status': kidOnly,
   'kitchen/mealboard': adults,
   // Planning two weeks of dinners is for adults, like the meals themselves.
   'kitchen/two-weeks': adults,

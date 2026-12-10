@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import axios from 'axios';
 import { OnOffBox } from './OnOff';
 import { buttonClass, errorMessage, Field, inputClass, quietButtonClass } from './ui';
@@ -43,9 +43,17 @@ export function KindsOfSignIn({ home, reload }) {
     return choose(s, { parts: [...wanted] }, 'Saved.');
   };
   // The chores and routines given to a helper: the helper sees only these. Each box saves at once.
+  // Two quick taps must both count: the list is kept here as it is changed, and the saves go one after the other, each with the latest list.
+  const given = useRef({});
+  const saves = useRef(Promise.resolve());
   const toggleGive = (s, kind, id, on) => {
-    const now = s.gives[kind];
-    return choose(s, { gives: { [kind]: on ? [...new Set([...now, id])] : now.filter((x) => x !== id) } }, 'Saved.');
+    const key = `${s.id}:${kind}`;
+    const now = given.current[key] ?? s.gives[kind];
+    const next = on ? [...new Set([...now, id])] : now.filter((x) => x !== id);
+    given.current[key] = next;
+    saves.current = saves.current.then(() => choose(s, { gives: { [kind]: given.current[key] } }, 'Saved.'))
+      .finally(() => { if (given.current[key] === next) delete given.current[key]; });
+    return saves.current;
   };
   const setEnd = (s, day) => attempt(async () => { await axios.put(`/api/household/signins/${s.id}`, { ends_on: day || null }); setEnds((all) => ({ ...all, [s.id]: undefined })); },
     day ? 'Saved.' : 'Saved. This sign-in has no end date.');

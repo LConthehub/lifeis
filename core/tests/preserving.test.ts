@@ -183,11 +183,15 @@ it('a jar size is set up from things, a batch takes jars, lids and rings from th
   await k.setPantryAmount({ name: 'Peaches', quantity: 3 });
   expect((await k.preserving()).batches[0]).toMatchObject({ left: 3, jars_back: 4 });
   await k.listPantry();
+  // Looking moves nothing; settling does, once.
+  expect((await thingOf('Pint jars (empty)')).quantity).toBe(6);
+  await k.returnJars();
+  await k.returnJars();
   expect((await thingOf('Pint jars (empty)')).quantity).toBe(9);
   expect((await thingOf('Pint lids')).quantity).toBe(3);
   // Never more than were taken.
   await k.setPantryAmount({ name: 'Peaches', quantity: 0 });
-  await k.preserving();
+  await k.returnJars();
   expect([(await thingOf('Pint jars (empty)')).quantity, (await thingOf('Pint rings')).quantity]).toEqual([12, 12]);
   await expect(k.openOne(made.id)).rejects.toEqual(problem(400));
 });
@@ -198,7 +202,41 @@ it('two looks at once send eaten jars back only once', async () => {
   expect((await thingOf('Quart jars (empty)')).quantity).toBe(4);
   await k.setPantryAmount({ name: 'Dill pickles', quantity: 2 });
   await Promise.all([k.preserving(), k.listPantry(), k.preserving(), k.listPantry()]);
+  expect([(await thingOf('Quart jars (empty)')).quantity, (await thingOf('Quart rings')).quantity]).toEqual([4, 4]);
+  await Promise.all([k.returnJars(), k.returnJars(), k.returnJars()]);
   expect([(await thingOf('Quart jars (empty)')).quantity, (await thingOf('Quart rings')).quantity]).toEqual([8, 8]);
+});
+
+it('a batch only ever uses its own part of the food', async () => {
+  const a = await k.putUp({ what: 'Plum jam', method: 'Water bath canning', count: 3, place_id: shelf });
+  const b = await k.putUp({ what: 'Plum jam', method: 'Water bath canning', count: 4, place_id: shelf });
+  expect([(await k.batch(a.id)).left, (await k.batch(b.id)).left]).toEqual([3, 4]);
+  // A's jars are all eaten: A reads 0 and B keeps its own 4.
+  await k.openOne(a.id); await k.openOne(a.id); await k.openOne(a.id);
+  expect([(await k.batch(a.id)).left, (await k.batch(b.id)).left]).toEqual([0, 4]);
+  // A seal check on A never takes jars out of B.
+  await k.sealCheck(b.id, { unsealed: 0 });
+  expect((await k.batch(b.id)).left).toBe(4);
+});
+
+it('jars never come back beyond what was taken', async () => {
+  await k.addSupply({ size: 'half pint', jar: { make: 2 } });
+  const made = await k.putUp({ what: 'Fig jam', method: 'Fridge pickles', count: 5, place_id: shelf, used: { size: 'half pint', jars: 5 } });
+  expect(made.jars_used).toBe(2);
+  expect((await thingOf('Half pint jars (empty)')).quantity).toBe(0);
+  await k.setPantryAmount({ name: 'Fig jam', quantity: 0 });
+  await k.returnJars();
+  expect((await thingOf('Half pint jars (empty)')).quantity).toBe(2);
+});
+
+it('looking at the log changes nothing', async () => {
+  await k.addSupply({ size: 'pint', jar: { make: 5 } });
+  await k.putUp({ what: 'Beets', method: 'Pressure canning', count: 3, place_id: shelf, used: { size: 'pint', jars: 3 } });
+  await k.setPantryAmount({ name: 'Beets', quantity: 0 });
+  const looked = await k.preserving({ things: false });
+  expect(looked.supplies).toEqual([]);
+  expect(looked.batches[0]!.gear).toBeNull();
+  expect((await thingOf('Pint jars (empty)')).quantity).toBe(2);
 });
 
 it('a household with no jar sizes sees no change, and a size or thing that is not theirs is refused', async () => {

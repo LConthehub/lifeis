@@ -173,20 +173,23 @@ export function twoWeeks(db: Db, owner: number, clock: Clock = () => new Date())
       if (items.length > PLAN_DAYS * 2) throw new Problem(400, 'That is more dinners than two weeks hold');
       const days = items.map((i) => { dayNumber(i.day); return i.day; });
       const lo = days.reduce((a, b) => (a < b ? a : b));
+      // Every day must be inside the two weeks that start on the first day chosen.
+      if (days.some((d) => dayNumber(d) - dayNumber(lo) >= PLAN_DAYS)) throw new Problem(400, `Those days are more than ${PLAN_DAYS} days apart. Pick dinners within two weeks of each other.`);
       const taken = new Map<string, number>();
-      for (const m of await kept.listPlan(lo, 62)) if (m.meal === 'dinner' && !m.any_time && !taken.has(m.day)) taken.set(m.day, m.id);
+      for (const m of await kept.listPlan(lo, PLAN_DAYS)) if (m.meal === 'dinner' && !m.any_time && !taken.has(m.day)) taken.set(m.day, m.id);
       const skipped: string[] = [];
-      let added = 0;
       const used = new Set<string>();
+      const toAdd: Parameters<typeof kept.addPlans>[0] = [];
       for (const item of items) {
         if (taken.has(item.day) || used.has(item.day)) { skipped.push(item.day); continue; }
         const title = clean(item.title, 200);
         if (item.recipe_id == null && !title) continue;
-        await kept.addPlan({ day: item.day, meal: 'dinner', ...(item.recipe_id != null ? { recipe_id: item.recipe_id } : { title }) });
+        toAdd.push({ day: item.day, meal: 'dinner', ...(item.recipe_id != null ? { recipe_id: item.recipe_id } : { title }) });
         used.add(item.day);
-        added += 1;
       }
-      return { added, skipped };
+      // All of them are added, or none: a dinner that can't be added leaves the Week as it was.
+      if (toAdd.length > 0) await kept.addPlans(toAdd);
+      return { added: toAdd.length, skipped };
     },
 
     /** What the AI draft is built from, and the days it may fill. Names and amounts only. */

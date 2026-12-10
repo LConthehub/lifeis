@@ -35,7 +35,8 @@ export const ALLERGENS: Allergen[] = [
   {
     key: 'dairy', label: 'Dairy',
     words: ['milk', 'butter', 'cream', 'cheese', 'whey', 'casein', 'caseinate', 'lactose', 'ghee', 'curds', 'lactalbumin', 'lactoglobulin', 'buttermilk', 'yogurt', 'yoghurt', 'kefir',
-      'sour cream', 'half and half', 'ice cream', 'gelato', 'custard', 'ricotta', 'mozzarella', 'parmesan', 'cheddar', 'mascarpone', 'paneer', 'creme fraiche', 'milk powder', 'evaporated milk', 'condensed milk'],
+      'sour cream', 'half and half', 'ice cream', 'gelato', 'custard', 'ricotta', 'mozzarella', 'parmesan', 'cheddar', 'mascarpone', 'paneer', 'creme fraiche', 'milk powder', 'evaporated milk', 'condensed milk',
+      'creamer', 'brie', 'feta', 'gouda', 'provolone', 'romano', 'gruyere', 'camembert', 'halloumi', 'milk solids'],
     except: ['peanut butter', 'almond butter', 'cashew butter', 'nut butter', 'seed butter', 'sunflower seed butter', 'cocoa butter', 'shea butter', 'apple butter', 'coconut butter', 'butter beans', 'butter bean',
       'butter lettuce', 'butter bean', 'coconut milk', 'almond milk', 'oat milk', 'soy milk', 'rice milk', 'cashew milk', 'hemp milk', 'pea milk', 'coconut cream', 'cream of coconut', 'cream of tartar',
       'cream of wheat', 'cream of rice', 'cream soda', 'milk thistle', 'dairy free butter', 'dairy free milk', 'dairy free cheese', 'dairy free cream', 'dairy free yogurt', 'nut milk', 'oat cream'],
@@ -61,7 +62,7 @@ export const ALLERGENS: Allergen[] = [
   },
   {
     key: 'eggs', label: 'Eggs',
-    words: ['egg', 'albumin', 'albumen', 'ovalbumin', 'lysozyme', 'mayonnaise', 'meringue', 'mayo', 'ovomucoid', 'ovomucin', 'ovovitellin', 'eggnog', 'aioli', 'egg white', 'egg yolk', 'custard', 'dried egg', 'egg powder'],
+    words: ['egg', 'albumin', 'albumen', 'ovalbumin', 'lysozyme', 'mayonnaise', 'meringue', 'mayo', 'ovomucoid', 'ovomucin', 'ovovitellin', 'eggnog', 'aioli', 'egg white', 'egg yolk', 'yolk', 'custard', 'dried egg', 'egg powder'],
     except: ['egg free', 'egg replacer', 'egg substitute', 'eggless', 'egg free mayo', 'vegan mayonnaise', 'vegan mayo', 'egg noodle free'],
     swaps: {
       'egg': 'for baking, 1 tbsp ground flax stirred into 3 tbsp water for each egg, or 1/4 cup applesauce',
@@ -76,7 +77,7 @@ export const ALLERGENS: Allergen[] = [
   },
   {
     key: 'peanuts', label: 'Peanuts',
-    words: ['peanut', 'groundnut', 'arachis', 'goober', 'peanut flour', 'peanut oil', 'peanut butter', 'monkey nut'],
+    words: ['peanut', 'groundnut', 'arachis', 'goober', 'peanut flour', 'peanut oil', 'peanut butter', 'monkey nut', 'arachis oil'],
     except: ['peanut free', 'peanut allergy'],
     swaps: {
       'peanut': 'sunflower seeds or pumpkin seeds, same amount',
@@ -100,7 +101,7 @@ export const ALLERGENS: Allergen[] = [
   },
   {
     key: 'wheat', label: 'Wheat',
-    words: ['wheat', 'flour', 'semolina', 'spelt', 'farina', 'durum', 'couscous', 'bulgur', 'seitan', 'gluten', 'bread', 'breadcrumbs', 'pasta', 'noodle', 'spaghetti', 'macaroni', 'kamut', 'einkorn', 'farro', 'graham', 'panko', 'cracker', 'tortilla', 'bran', 'wheat germ'],
+    words: ['wheat', 'flour', 'semolina', 'spelt', 'farina', 'durum', 'couscous', 'bulgur', 'seitan', 'gluten', 'bread', 'breadcrumbs', 'pasta', 'noodle', 'spaghetti', 'macaroni', 'kamut', 'einkorn', 'farro', 'graham', 'panko', 'cracker', 'tortilla', 'bran', 'wheat germ', 'orzo', 'udon', 'pita', 'bagel', 'naan'],
     except: ['almond flour', 'coconut flour', 'rice flour', 'corn flour', 'oat flour', 'chickpea flour', 'tapioca flour', 'potato flour', 'cassava flour', 'buckwheat flour', 'sorghum flour', 'gluten free flour',
       'gluten free bread', 'gluten free pasta', 'gluten free breadcrumbs', 'gluten free', 'rice noodle', 'rice noodles', 'corn tortilla', 'corn tortillas', 'rice pasta', 'corn pasta', 'rice cracker', 'rice crackers', 'oat bran', 'rice bran', 'sweet potato flour', 'nut flour', 'seed flour', 'bean flour'],
     swaps: {
@@ -132,7 +133,7 @@ export const ALLERGENS: Allergen[] = [
   },
   {
     key: 'fish', label: 'Fish',
-    words: ['fish', 'salmon', 'tuna', 'cod', 'tilapia', 'halibut', 'trout', 'anchovy', 'sardine', 'mackerel', 'haddock', 'bass', 'snapper', 'herring', 'pollock', 'catfish', 'fish sauce', 'worcestershire', 'fish oil', 'surimi', 'swordfish', 'mahi'],
+    words: ['fish', 'salmon', 'tuna', 'cod', 'tilapia', 'halibut', 'trout', 'anchovy', 'sardine', 'mackerel', 'haddock', 'bass', 'snapper', 'herring', 'pollock', 'catfish', 'fish sauce', 'worcestershire', 'fish oil', 'surimi', 'swordfish', 'mahi', 'flounder', 'perch', 'pike', 'carp', 'eel', 'grouper', 'monkfish', 'bonito'],
     except: ['fish free'],
     swaps: {
       'fish sauce': 'a little soy sauce and lime juice, if soy is fine for you',
@@ -142,7 +143,7 @@ export const ALLERGENS: Allergen[] = [
   },
   {
     key: 'shellfish', label: 'Shellfish',
-    words: ['shellfish', 'shrimp', 'prawn', 'crab', 'lobster', 'crawfish', 'crayfish', 'clam', 'mussel', 'oyster', 'scallop', 'squid', 'calamari', 'abalone', 'krill', 'langoustine', 'oyster sauce'],
+    words: ['shellfish', 'shrimp', 'prawn', 'crab', 'lobster', 'crawfish', 'crayfish', 'clam', 'mussel', 'oyster', 'scallop', 'squid', 'calamari', 'abalone', 'krill', 'langoustine', 'oyster sauce', 'cockle', 'whelk', 'octopus', 'cuttlefish'],
     except: ['crab apple', 'crab apples', 'oyster mushroom', 'oyster mushrooms', 'king oyster mushroom', 'shellfish free', 'oyster cracker', 'oyster crackers'],
     swaps: {
       'oyster sauce': 'a little soy sauce with a pinch of sugar, if soy is fine for you',
