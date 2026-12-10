@@ -222,6 +222,25 @@ say('We opened one uses one jar from its pantry line: ' + (await found('Strawber
 say('the batch page fits 375px, controls 44px', await noSideways() && (await tooSmall([page.locator('main button'), page.locator('main a')])).length === 0);
 await shot('opened');
 
+// ---------- part 2, B: the garden ----------
+const plant = await send('POST', '/api/garden/plants', { name: 'Cucumbers', kind: 'veg', crop: 'cucumber' });
+await send('POST', `/api/garden/plants/${plant.id}/harvests`, { amount: 12, unit: 'lb', note: null, pantry: false });
+await page.goto(`${base}/garden/${plant.id}`); await wait(1500);
+await page.getByRole('button', { name: /^Put some up/ }).first().click(); await wait(700);
+say('a garden harvest offers Put some up, which opens the sheet filled with what was harvested', await dialog.getByLabel('What *').inputValue() === 'Cucumbers' && (await dialog.getByLabel('Note (optional)').inputValue()) === 'From the garden, 12 lb');
+say('the garden sheet fits and its controls are 44px tall', (await fits()).length === 0 && (await tooSmall([dialog.locator('button'), dialog.locator('select'), dialog.locator('input')])).length === 0 && await noSideways());
+await dialog.getByLabel('Method *').selectOption('Fridge pickles');
+await dialog.getByLabel('How many *').fill('3');
+await dialog.getByRole('button', { name: 'Save' }).click(); await wait(1200);
+say('saving puts the batch in the log and says where to find it', (await send('GET', '/api/kitchen/pantry/preserving')).batches.some((b) => b.what === 'Cucumbers' && b.note === 'From the garden, 12 lb') && /Put up\. See it under Batches/.test(await text()));
+await page.locator('main').getByText('Put up. See it under Batches').scrollIntoViewIfNeeded();
+await shot('garden-harvest');
+await page.goto(`${base}/garden`); await wait(1500);
+const notesBox = page.locator('[data-put-up-more]');
+say('the garden page shows the Put up more next year notes: ' + (await notesBox.innerText().catch(() => 'none')).replace(/ /g, ' '), /Double the batch/.test(await notesBox.innerText()));
+say('the garden page fits 375px with no sideways scroll, buttons 44px: ' + JSON.stringify(await tooSmall([page.locator('main button'), page.locator('[data-put-up-more] a')])), await noSideways() && (await tooSmall([page.locator('main button'), page.locator('[data-put-up-more] a')])).length === 0);
+await shot('garden');
+
 say('the browser itself never talked to anyone but Life Is: ' + ([...outside].join(', ') || 'no one'), outside.size === 0);
 console.log(bad.length ? 'PROBLEMS SEEN:\n' + bad.join('\n') : 'no failed requests, no page errors');
 await browser.close();
