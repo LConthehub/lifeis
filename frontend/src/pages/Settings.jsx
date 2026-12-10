@@ -48,6 +48,7 @@ const GROUPS = [
       { id: 'life', title: 'What Life Is looks after', words: 'sections areas sewing garden cookware clothing money spending show hide', render: ({ onLifeChanged }) => <Titled title="What Life Is looks after" hint="Decides which sections and kinds show first. Nothing is removed by unchecking."><LifeAreasPicker onSaved={onLifeChanged} /></Titled> },
       { id: 'parts', title: 'Parts of Life Is', words: 'parts sections switch turn off on hide show tuck away inventory things places pantry meals calendar house manual household in charge', render: ({ onLifeChanged }) => <Titled title="Parts of Life Is" hint="Turn off what you don’t use. Nothing is deleted, and turning it on brings it all back."><PartsSwitches onSaved={onLifeChanged} /></Titled> },
       { id: 'tags', title: 'Tags', words: 'tags labels organize nest merge rename categories', render: () => <TagsSetting /> },
+      { id: 'snap', title: 'SNAP / EBT', words: 'snap ebt food stamps groceries tag eligible counts benefits shopping', render: () => <SnapSetting /> },
       { id: 'mail-page', title: 'Mail', words: 'mail inbox email letters messages read', render: () => <MailSetting /> },
       { id: 'look', title: 'Look', words: 'theme dark mode light night day colour color appearance device system brown cream mushroom', render: () => <Look /> },
     ],
@@ -355,6 +356,28 @@ function RecipesOut() {
   return (
     <Titled title="Your recipes, yours to take" hint="Download every recipe as Nextcloud Cookbook folders (each one a recipe.json, with the original text beside it). Unzip them into the Recipes folder in your Nextcloud and the Cookbook app shows them.">
       <a href="/api/kitchen/recipes-export.zip" className={quietButtonClass}>Download recipes</a>
+    </Titled>
+  );
+}
+
+/** SNAP tags on groceries: off until a person in charge turns them on, for the whole household (core/src/snap.ts). */
+function SnapSetting() {
+  const [snap, setSnap] = useState(null);
+  const [error, setError] = useState('');
+  useEffect(() => { axios.get('/api/shopping/snap').then(({ data }) => setSnap(data)).catch(() => setError("Couldn't load this. Try again in a moment.")); }, []);
+  const turn = async (on) => {
+    setError('');
+    try { setSnap((await axios.put('/api/shopping/snap', { on })).data); } catch (err) { setError(errorMessage(err, "Couldn't change this")); }
+  };
+  return (
+    <Titled title="SNAP / EBT" hint="Adds a small SNAP tag to groceries that usually count. Off until you turn it on.">
+      {snap && <OnOffBox name="snap-on" label="Show SNAP tags" checked={snap.on} onChange={turn} disabled={!snap.can_change} why="Only a person in charge can change this." />}
+      <p className="mt-2 text-xs text-gray-500 dark:text-life-300" data-snap-words>It is one setting for the whole household. {snap?.line}</p>
+      <HowThisWorks>
+        <p>Life Is goes by the USDA's general rules on food types. Food you make at home counts. Hot prepared food, alcohol, tobacco, vitamins and supplements, and things that are not food do not. When Life Is can't tell, it shows no tag.</p>
+        <p className="mt-2">Tap a grocery line, or open a pantry food, to say it counts or doesn't. Only that fix is kept.</p>
+      </HowThisWorks>
+      {error && <p className="mt-2 text-sm text-red-600">{error}</p>}
     </Titled>
   );
 }

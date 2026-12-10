@@ -33,7 +33,7 @@ import { addDays, clean, dayOrNull, labelKey, pictureType, stamp, todayOf, type 
 export type Belongs = 'menu' | 'project' | 'household' | 'groceries';
 export type TripLine = { id: number; label: string; cents: number | null; /** What was saved on it; the full price is the two together. */ saved_cents: number; assumed: boolean;
   /** At checkout: already in the pantry, going in (`adds` says how much), or skipped: no pantry food for it, or a food that is never bought. */
-  pantry: 'in' | 'will' | 'not_food' | 'never_buy'; adds: string; belongs: Belongs; project_id: number | null; project: string | null };
+  pantry: 'in' | 'will' | 'not_food' | 'never_buy'; adds: string; /** The SNAP tag, while SNAP tags are on; null when not sure or off. */ snap: 'yes' | 'no' | null; belongs: Belongs; project_id: number | null; project: string | null };
 export type TripPart = { key: string; label: string; cents: number; lines: number; category_id: number | null; project_id: number | null };
 export type TripPlan = {
   currency: string;
@@ -45,6 +45,8 @@ export type TripPlan = {
   estimate_cents: number;
   /** What the lines saved, in all. */
   saved_cents: number;
+  /** With SNAP tags on: what the lines tagged SNAP come to, and the rest. Null while they are off. */
+  snap: { snap_cents: number; other_cents: number } | null;
   /** Lines in the buggy with no price at all. */
   unpriced: number;
   /** The suggested split of the receipt. One part when everything belongs together. */
@@ -79,6 +81,8 @@ export type TripCard = {
   total_cents: number; saved_cents: number;
   /** The trip budget as it was when the trip ended, and what was left of it (negative when over); null when none was set. */
   budget_cents: number | null; left_cents: number | null;
+  /** With SNAP tags on when the trip ended: the lines tagged SNAP, and the rest of the receipt. */
+  snap?: { snap_cents: number; other_cents: number } | null;
   treat_cents: number | null; treat_spent_cents: number | null;
   put_away: string[];
   /** How many of those checkout put in (the rest were ticked off with "put away" earlier), and what it skipped. */
@@ -132,6 +136,12 @@ export function trips(db: Db, owner: number, clock: Clock = () => new Date()) {
     return { id: row.id, store: row.store, day: row.day, total_cents: row.total_cents, saved_cents: row.saved_cents, receipt: Boolean(row.receipt), moved: 0, skipped: [], ...kept, next_trip: kept.next_trip ?? [], not_found: left, items };
   }
 
+  /** What the lines tagged SNAP come to, and what is left of the total. */
+  const splitOf = (lines: TripLine[], total: number) => {
+    const snap = Math.min(total, lines.reduce((n, l) => n + (l.snap === 'yes' ? l.cents ?? 0 : 0), 0));
+    return { snap_cents: snap, other_cents: total - snap };
+  };
+
   async function plan(store: string | null): Promise<TripPlan> {
     const shop = await shopping(db, owner, clock).summary();
     const want = (clean(store, 100) ?? '').toLowerCase();
@@ -148,7 +158,7 @@ export function trips(db: Db, owner: number, clock: Clock = () => new Date()) {
       const a = labelKey(r.label);
       const supply = r.from_plan ? undefined : supplies.find((s) => { const b = labelKey(s.label); return b.length >= 3 && (a === b || a.includes(b) || b.includes(a)); });
       const belongs: Belongs = r.from_plan ? 'menu' : supply ? 'project' : r.aisle && HOUSEHOLD_AISLE.test(r.aisle) ? 'household' : 'groceries';
-      lines.push({ id: r.id, label: r.label, cents: l.price_cents, saved_cents: l.saved_cents, assumed: l.assumed, pantry: checkout.get(r.id)?.pantry ?? 'not_food', adds: checkout.get(r.id)?.adds ?? '', belongs, project_id: supply?.project_id ?? null, project: supply?.project ?? null });
+      lines.push({ id: r.id, label: r.label, cents: l.price_cents, saved_cents: l.saved_cents, assumed: l.assumed, pantry: checkout.get(r.id)?.pantry ?? 'not_food', adds: checkout.get(r.id)?.adds ?? '', snap: l.snap, belongs, project_id: supply?.project_id ?? null, project: supply?.project ?? null });
     }
     const categories = await db.all<{ id: number; name: string }>(`${SEEN} ORDER BY c.owner_id = ? DESC, c.sort_order, c.id`, [owner, owner, owner]);
     const groceries = shop.grocery_budget?.category_id ?? null;
@@ -170,7 +180,8 @@ export function trips(db: Db, owner: number, clock: Clock = () => new Date()) {
     const parts = [...groups.values()].sort((a, b) => order(a) - order(b));
     return {
       currency: shop.currency, store: store ? clean(store, 100) : null, day: today(), lines,
-      estimate_cents: lines.reduce((n, l) => n + (l.cents ?? 0), 0), saved_cents: lines.reduce((n, l) => n + l.saved_cents, 0), unpriced: lines.filter((l) => l.cents === null).length,
+      estimate_cents: lines.reduce((n, l) => n + (l.cents ?? 0), 0), saved_cents: lines.reduce((n, l) => n + l.saved_cents, 0),
+      snap: shop.snap_on ? splitOf(lines, lines.reduce((n, l) => n + (l.cents ?? 0), 0)) : null, unpriced: lines.filter((l) => l.cents === null).length,
       parts, categories, projects: await db.all<{ id: number; name: string }>(
         `SELECT id, name FROM projects WHERE owner_id = ? AND status IN ('idea', 'planned', 'active', 'paused') ORDER BY name COLLATE NOCASE`, [owner]),
     };
@@ -324,7 +335,7 @@ export function trips(db: Db, owner: number, clock: Clock = () => new Date()) {
         const notFound = open.filter((g) => { const at = (shop.lines.find((l) => l.id === g.id)?.store ?? '').toLowerCase(); return at === '' || at === want; });
         const t = shop.trip;
         const card: KeptCard = {
-          currency: shop.currency, budget_cents: t.budget_cents, left_cents: t.budget_cents === null ? null : t.budget_cents - total,
+          currency: shop.currency, snap: shop.snap_on ? splitOf(mine.lines, total) : null, budget_cents: t.budget_cents, left_cents: t.budget_cents === null ? null : t.budget_cents - total,
           treat_cents: t.treat_cents, treat_spent_cents: t.treat_cents === null ? null : t.treat_spent_cents, put_away: putAway, moved, skipped, not_found: notFound, kept: false, next_trip: [],
         };
         await tx.run('UPDATE shopping_trips SET card = ?, card_day = ?, card_off = 0 WHERE id = ?', [JSON.stringify(card), today(), tripId]);

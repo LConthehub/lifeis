@@ -69,7 +69,7 @@ checks it.
 | Android app | A database on the phone. | Encrypted. The key is made on the phone and kept in the phone's keystore. See `frontend/src/device/nativeDatabase.js`. |
 | Browser demo | In the visitor's own browser storage. | Not locked. It holds only a made-up household and can't reach anything outside. |
 
-The database layout is `core/src/migrations.ts`: a numbered list of changes (127 as of this map). Each runs once, in
+The database layout is `core/src/migrations.ts`: a numbered list of changes (128 as of this map). Each runs once, in
 order. Never edit an old one; add a new one at the end. CLAUDE.md has the full rules.
 
 **Never run `docker compose down -v`.** The `-v` deletes both volumes, which means the records and the key.
@@ -188,6 +188,7 @@ An Android build is heavy on the owner's PC. Run it on its own.
 | An AI app (Claude) can't plan meals, save a recipe or move a pantry item to the trash | `core/src/connector.ts` (the `TOOLS` list: `add_meals`, `add_recipe`, `remove_from_pantry`); the wishlist tools (`get_wishlist`, `add_wish`, `change_wish`, `mark_wish_got`) have their own tick, `ai_connections.may_change_wishlist` (migration 124); the trash tick is `ai_connections.may_trash_pantry` (migration 116). Walk-throughs `connector` and `trash`. |
 | The demo household fails to build on some date | `pastTrips` in `server/src/demoYear.ts`; `server/tests/demoTripDates.test.ts` checks every day |
 | A tag on a pantry food is missing or won't save | `KINDS` (`food`) in `core/src/tags.ts`, `listPantry` and `joinInto` in `core/src/kitchen.ts`, the form in `frontend/src/pages/Pantry.jsx`. `core/tests/foodTags.test.ts` |
+| A SNAP tag is missing, wrong, or shows when it should not | `core/src/snap.ts` (the rules, the household setting `snap_on`), `ingredients.snap` (migration 128), the tag in `frontend/src/components/SnapTag.jsx`. `core/tests/snap.test.ts`, walk-through `snap-tags` |
 | Groceries, pantry or recipes wrong | `core/src/kitchen.ts` (the big one), `shopping.ts`, `units.ts`, and the page in `frontend/src/pages/` |
 | The card after a shopping trip, or its use-by days, wrong | `core/src/trips.ts` (the card), `keepTimes.ts` (suggested days), `frontend/src/components/TripCard.jsx` |
 | The phone app won't open, or lost its data | `frontend/src/device/main.jsx`, `nativeDatabase.js`, `core/src/migrations.ts` |

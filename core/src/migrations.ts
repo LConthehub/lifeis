@@ -2979,6 +2979,14 @@ export const MIGRATIONS: Migration[] = [
       `ALTER TABLE media ADD COLUMN grown_ups INTEGER NOT NULL DEFAULT 0`,
     ],
   },
+  {
+    number: 128,
+    name: 'SNAP tags: a food can be fixed by hand to count or not count',
+    statements: [
+      // 'yes' or 'no' when a person fixed the SNAP tag of a food by hand; empty means the usual rule (snap.ts). Nothing else about SNAP is kept per food.
+      `ALTER TABLE ingredients ADD COLUMN snap TEXT`,
+    ],
+  },
 ];
 
 export const LATEST =MIGRATIONS[MIGRATIONS.length - 1]!.number;

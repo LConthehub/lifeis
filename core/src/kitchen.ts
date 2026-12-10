@@ -40,6 +40,7 @@ import { openedUseByDays } from './opened.ts';
 import { leftoversPart } from './leftovers.ts';
 import { coldFoods, coldOfAisle } from './coldLast.ts';
 import { noteCheckOff, takeBackCheckOff } from './aisleLearn.ts';
+import { snapOf, snapOn } from './snap.ts';
 
 export const MEALS: readonly string[] = ['breakfast', 'lunch', 'dinner', 'snack'];
 export const LOCATIONS: readonly string[] = ['fridge', 'freezer', 'pantry', 'spices', 'other'];
@@ -98,7 +99,7 @@ const MAX_TEMPLATES = 50;
 
 type RecipeRow = Omit<Recipe, 'tags' | 'tag_list' | 'ingredients' | 'steps' | 'equipment' | 'cooked' | 'ingredients_text' | 'steps_text' | 'showing_servings' | 'has_photo' | 'go_to' | 'starred'> & { tags: string | null; photo_added_at: string | null; go_to: number };
 type LineRow = Omit<RecipeLine, 'is_heading' | 'scaled'> & { is_heading: number };
-type PantryRow = Omit<PantryItem, 'needs_name' | 'low' | 'days_left' | 'amount' | 'about' | 'place' | 'in_freezer' | 'thaw_days' | 'open_days' | 'batches' | 'split'> & { about: number; needs_name: number };
+type PantryRow = Omit<PantryItem, 'snap' | 'snap_fix' | 'needs_name' | 'low' | 'days_left' | 'amount' | 'about' | 'place' | 'in_freezer' | 'thaw_days' | 'open_days' | 'batches' | 'split'> & { about: number; needs_name: number; snap_fix: string | null };
 /** One part of a food as kept. `id` 0 is the one batch of a food that was never split (its days live on the pantry row). */
 type Draft = { id: number; quantity: number; place_id: number | null; opened_on: string | null; expires_on: string | null; frozen_on: string | null; thawed_on: string | null };
 /** The order food is used up in: opened first, then the soonest use-by day (none last). */
@@ -696,8 +697,9 @@ export function kitchen(db: Db, owner: number, clock: Clock = () => new Date()) 
 
   async function pantryRows(q: Queries): Promise<PantryItem[]> {
     const day = dayNumber(today());
+    const snapIsOn = await snapOn(q);
     const rows = await q.all<PantryRow>(
-      `SELECT p.*, i.name, i.aisle, i.needs_name FROM pantry p JOIN ingredients i ON i.id = p.ingredient_id
+      `SELECT p.*, i.name, i.aisle, i.needs_name, i.snap AS snap_fix FROM pantry p JOIN ingredients i ON i.id = p.ingredient_id
        WHERE ${mine('p.owner_id')} ORDER BY i.name COLLATE NOCASE`);
     const parts = new Map<number, Draft[]>();
     for (const d of await q.all<Draft & { pantry_id: number }>(
@@ -722,6 +724,8 @@ export function kitchen(db: Db, owner: number, clock: Clock = () => new Date()) 
       return {
         ...row,
         needs_name: Boolean(row.needs_name),
+        snap: snapIsOn ? snapOf(row.snap_fix, row.name, row.aisle) : null,
+        snap_fix: snapIsOn && (row.snap_fix === 'yes' || row.snap_fix === 'no') ? row.snap_fix : null,
         place,
         about: Boolean(row.about),
         low: row.low_at !== null && row.quantity !== null && row.quantity <= row.low_at,
@@ -1995,7 +1999,7 @@ export function kitchen(db: Db, owner: number, clock: Clock = () => new Date()) 
      * `opening`: the person opened the pantry page, so Kitchen > Fridge and > Freezer are made now if they are not yet.
      * Other readers (the front page, search, "Don't forget") only make them once there is food in the pantry.
      */
-    async listPantry(opening = false): Promise<{ items: (PantryItem & { tag_list?: TagRef[] })[]; low: string[]; expiring: string[]; fridges: { id: number; path: string }[] }> {
+    async listPantry(opening = false): Promise<{ items: (PantryItem & { tag_list?: TagRef[] })[]; low: string[]; expiring: string[]; fridges: { id: number; path: string }[]; snap_on: boolean }> {
       if (opening || await db.get('SELECT 1 AS x FROM pantry WHERE owner_id = ? LIMIT 1', [owner])) await firstPantryUse(db);
       const rows = await pantryRows(db);
       // Each food's tags, the ones this person can see, on its pantry line.
@@ -2005,6 +2009,7 @@ export function kitchen(db: Db, owner: number, clock: Clock = () => new Date()) 
         items,
         low: items.filter((item) => item.low).map((item) => item.name),
         fridges: await fridgePlaces(db),
+        snap_on: await snapOn(db),
         // A food used up to 0 has nothing left to go off.
         expiring: items.filter((item) => item.days_left !== null && item.days_left <= 3 && item.quantity !== 0).map((item) => item.name),
       };

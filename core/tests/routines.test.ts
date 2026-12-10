@@ -502,6 +502,7 @@ it('upgrades from the version before pet routines: routines and ticks kept, tick
   await db.run('DROP TABLE item_donations');
   await db.run('DROP TABLE donate_places');
   await db.run('DROP TABLE recipe_stars');
+  await db.run('ALTER TABLE ingredients DROP COLUMN snap');
   await db.run('ALTER TABLE media DROP COLUMN grown_ups');
   await db.run('ALTER TABLE media_copies DROP COLUMN lent_member');
   await db.run('ALTER TABLE ai_connections DROP COLUMN may_change_wishlist');
@@ -715,6 +716,7 @@ it('upgrades from the version before workouts: routines and ticks stay, as plain
   await db.run('DROP TABLE item_donations');
   await db.run('DROP TABLE donate_places');
   await db.run('DROP TABLE recipe_stars');
+  await db.run('ALTER TABLE ingredients DROP COLUMN snap');
   await db.run('ALTER TABLE media DROP COLUMN grown_ups');
   await db.run('ALTER TABLE media_copies DROP COLUMN lent_member');
   await db.run('ALTER TABLE ai_connections DROP COLUMN may_change_wishlist');

@@ -129,6 +129,7 @@ const SUITE = [
   { specs: ['leftovers'], account: TRIAL },
   { specs: ['shopping-store'], account: TRIAL },
   { specs: ['shopping-tools'], account: TRIAL },
+  { specs: ['snap-tags'], account: TRIAL },
   { specs: ['shopping-home'], account: TRIAL },
   { specs: ['you-have-this'], account: TRIAL },
   { specs: ['shopping-lists'], account: TRIAL },

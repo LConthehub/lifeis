@@ -33,6 +33,7 @@ import { addDays, clean, dayNumber, dayOrNull, stamp, todayOf, type Clock } from
 import { likelyNextTrip, saleOf, type NextSale } from './nextTrip.ts';
 import * as units from './units.ts';
 import { learnedAisleOrder, STORE_SETTING } from './aisleLearn.ts';
+import { snapOf, snapOn, setSnapFix, type Snap } from './snap.ts';
 
 export type LastPrice = { /** The price per pound, when it was sold by the pound. */ per_lb_cents?: number | null; /** The full price: what was paid and what was saved on it. */ cents: number; /** What was saved on it, when something was; shown beside the full price. */ saved_cents: number; /** "2 lb", as it was bought. */ amount: string; store: string | null; day: string };
 export type ShoppingLine = {
@@ -70,6 +71,12 @@ export type ShoppingLine = {
   taxable: boolean;
   /** Marked as a treat: it counts against the trip's treat money. Kept for the food. */
   treat: boolean;
+  /** Whether the food usually counts for SNAP (a hand fix, else the general rules); null when not sure, and always null while SNAP tags are off. */
+  snap: Snap | null;
+  /** The hand fix on its food, when there is one; null for the usual rule. */
+  snap_fix: Snap | null;
+  /** Whether the line has a food a fix can be kept on. */
+  snap_food: boolean;
 };
 /** This trip's money: the budget, treat money, tax, and what is left, all from what is in the buggy. Money is whole cents. */
 export type TripMoney = {
@@ -94,6 +101,8 @@ export type TripMoney = {
   food_spent_cents: number;
   over_budget: boolean;
   over_treat: boolean;
+  /** With SNAP tags on: what is in the buggy that counts, and the rest (not sure, tax and all). Null while they are off. */
+  snap: { snap_cents: number; other_cents: number } | null;
 };
 /** A line from a store's monthly savings book (a coupon marked as from the book), typed in by the person. */
 export type BookItem = {
@@ -157,6 +166,8 @@ export type Coupon = {
 };
 export type Shopping = {
   currency: string;
+  /** Whether the household turned SNAP tags on (snap.ts). */
+  snap_on: boolean;
   /** Where today's shop is, kept with each price. */
   store: string | null;
   /** Your stores, to choose from, by name. */
@@ -373,10 +384,16 @@ export function shopping(db: Db, owner: number, clock: Clock = () => new Date())
     const taxBp = (await wholeSetting(TAX_RATE)) ?? 0;
     const budget = await wholeSetting(TRIP_BUDGET);
     const treatMoney = await wholeSetting(TRIP_TREAT);
-    let taxableCents = 0; let treatCents = 0; let treatTaxable = 0;
+    // SNAP tags, only while the household has them on: the hand fix on the food, else the general rules.
+    const snapIsOn = await snapOn(db);
+    const snapFood = new Map((snapIsOn ? await db.all<{ id: number; fix: string | null; aisle: string | null; ing: number | null }>(
+      `SELECT g.id, i.snap AS fix, i.aisle, g.ingredient_id AS ing FROM grocery g LEFT JOIN ingredients i ON i.id = g.ingredient_id WHERE ${mine('g.owner_id')}`) : []).map((r) => [r.id, r]));
+    const snapLine = (l: Line): Snap | null => { const r = snapFood.get(l.id); return snapIsOn ? snapOf(r?.fix, l.label, r?.aisle) : null; };
+    let taxableCents = 0; let treatCents = 0; let treatTaxable = 0; let snapCents = 0;
     for (const l of done) {
       const c = onLine.get(l.id)?.cents ?? 0;
       const m = marks.get(l.id);
+      if (snapLine(l) === 'yes') snapCents += c;
       if (m?.taxable) taxableCents += c;
       if (m?.treat) { treatCents += c; if (m.taxable) treatTaxable += c; }
     }
@@ -389,6 +406,7 @@ export function shopping(db: Db, owner: number, clock: Clock = () => new Date())
       treat_spent_cents: treatSpent, treat_left_cents: treatMoney === null ? null : treatMoney - treatSpent,
       food_budget_cents: budget === null ? null : budget - (treatMoney ?? 0), food_spent_cents: totalCents - treatSpent,
       over_budget: budget !== null && totalCents > budget, over_treat: treatMoney !== null && treatSpent > treatMoney,
+      snap: snapIsOn ? { snap_cents: snapCents, other_cents: totalCents - snapCents } : null,
     };
     const worth = (c: CouponRow): number => {
       const target = c.ingredient_id !== null ? done.find((l) => l.ingredient_id === c.ingredient_id) : undefined;
@@ -482,6 +500,7 @@ export function shopping(db: Db, owner: number, clock: Clock = () => new Date())
     const order: { list: string[] | null; from: Shopping['aisle_order_from'] } = handOrder ? { list: handOrder, from: 'store' } : ownOrder ? { list: ownOrder, from: 'yours' } : learned ? { list: learned, from: 'learned' } : { list: null, from: null };
     return {
       currency: (await setting(CURRENCY)) ?? '$',
+      snap_on: snapIsOn,
       store: here,
       stores: storeNames,
       store_id: hereRow?.id ?? null,
@@ -496,6 +515,7 @@ export function shopping(db: Db, owner: number, clock: Clock = () => new Date())
         likely_store: l.store ? proper(l.store) : habitOf(l)?.usual_store ?? lastFor(l)?.store ?? null, moved_to: l.store ? proper(l.store) : null, store: storeOf(l),
         estimate_cents: placed.find((p) => p.l.id === l.id)!.estimate, cheaper: cheaperFor(l, placed.find((p) => p.l.id === l.id)!.store),
         taxable: Boolean(marks.get(l.id)?.taxable), treat: Boolean(marks.get(l.id)?.treat),
+        snap: snapLine(l), snap_fix: snapIsOn && (snapFood.get(l.id)?.fix === 'yes' || snapFood.get(l.id)?.fix === 'no') ? snapFood.get(l.id)!.fix as Snap : null, snap_food: snapIsOn && snapFood.get(l.id)?.ing != null,
       })),
       stops,
       grocery_budget: category ? {
@@ -561,6 +581,19 @@ export function shopping(db: Db, owner: number, clock: Clock = () => new Date())
         else await db.run(`UPDATE grocery SET ${column} = ? WHERE id = ? AND ${mine()}`, [value ? 1 : 0, groceryId]);
       }
       return summary();
+    },
+
+    /** Fix a line's SNAP tag by hand: 'yes' counts, 'no' doesn't, null goes back to the usual rule. Kept on its food. */
+    async setSnap(groceryId: number, fix: Snap | null): Promise<Shopping> {
+      const l = await line(db, groceryId);
+      if (l.ingredient_id === null) throw new Problem(400, "That line isn't a food Life Is knows, so a fix can't be kept for it");
+      await setSnapFix(db, reach, l.ingredient_id, fix);
+      return summary();
+    },
+
+    /** Fix a pantry food's SNAP tag by hand (null goes back to the usual rule). Not a grocery line: the food itself. */
+    async setFoodSnap(ingredientId: number, fix: Snap | null): Promise<void> {
+      await setSnapFix(db, reach, ingredientId, fix);
     },
 
     /** Where today's shop is. Kept with each price from now on. A store not seen before joins your list. */

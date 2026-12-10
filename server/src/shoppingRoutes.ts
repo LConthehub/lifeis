@@ -2,7 +2,7 @@
  * The addresses for prices, the running total and coupons (/api/shopping). What they do is core/'s
  * shopping.ts; this reads what was sent and passes it on. Money is always whole cents.
  */
-import { remembered, shopping, trips, type Db } from '../../core/src/index.ts';
+import { mayChangeSnap, remembered, setSnapOn, shopping, snapOn, SNAP_LINE, trips, type Db } from '../../core/src/index.ts';
 import { notUnderstood, read, Refusal, type Body, type Context, type Route } from './http.ts';
 import { MAX_THING_PHOTO } from '../../core/src/index.ts';
 
@@ -23,6 +23,14 @@ const couponFrom = (body: Body) => ({
   store: read.maybeText(body, 'store'), code: read.maybeText(body, 'code'), expires_on: read.maybeText(body, 'expires_on'), note: read.maybeText(body, 'note'),
 });
 
+/** A hand fix as sent: "yes" (counts), "no" (doesn't), or empty for the usual rule. */
+const fixOf = (body: Body): 'yes' | 'no' | null => {
+  const fix = read.maybeText(body, 'fix');
+  if (fix === null) return null;
+  if (fix !== 'yes' && fix !== 'no') throw notUnderstood('fix');
+  return fix;
+};
+
 export function shoppingRoutes(db: Db): Route[] {
   const mine = (c: Context) => shopping(db, c.user.id, c.clock);
   return [
@@ -37,6 +45,11 @@ export function shoppingRoutes(db: Db): Route[] {
     ['PUT', at('/budget'), async (c) => ({ json: await mine(c).setTripBudget({
       ...(sent(c.body, 'budget_cents') ? { budget_cents: read.maybeWhole(c.body, 'budget_cents') } : {}), ...(sent(c.body, 'treat_cents') ? { treat_cents: read.maybeWhole(c.body, 'treat_cents') } : {}),
     }) })],
+    // SNAP tags: the household's setting (a person in charge changes it), and the hand fix on a line's food or on a food.
+    ['GET', at('/snap'), async (c) => ({ json: { on: await snapOn(db), can_change: await mayChangeSnap(db, c.user.id), line: SNAP_LINE } })],
+    ['PUT', at('/snap'), async (c) => { await setSnapOn(db, c.user.id, read.yesNo(c.body, 'on')); return { json: { on: await snapOn(db), can_change: await mayChangeSnap(db, c.user.id), line: SNAP_LINE } }; }],
+    ['PUT', at('/snap-fix/:id'), async (c) => ({ json: await mine(c).setSnap(c.id, fixOf(c.body)) })],
+    ['PUT', at('/snap-food/:id'), async (c) => { await mine(c).setFoodSnap(c.id, fixOf(c.body)); return { status: 204 }; }],
     ['PUT', at('/marks/:id'), async (c) => ({ json: await mine(c).setMarks(c.id, {
       ...(sent(c.body, 'taxable') ? { taxable: read.yesNo(c.body, 'taxable') } : {}), ...(sent(c.body, 'treat') ? { treat: read.yesNo(c.body, 'treat') } : {}),
     }) })],

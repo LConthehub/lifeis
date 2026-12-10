@@ -71,6 +71,8 @@ export type { FoodKind, FoodLine, Plan, PlanInput, PlanItem, PlanItemInput, Plan
 export { photoLibrary, PHOTO_SERVICE } from './photos.ts';
 export type { LibraryPhoto, PhotoLibrary, Photos } from './photos.ts';
 export { shopping, sizeOf } from './shopping.ts';
+export { snapOn, setSnapOn, mayChangeSnap, snapRule, SNAP_LINE } from './snap.ts';
+export type { Snap } from './snap.ts';
 export { trips } from './trips.ts';
 export { nextTrip, saleOf, likelyNextTrip } from './nextTrip.ts';
 export type { NextTripView, NextTripItem, NextSale } from './nextTrip.ts';

@@ -1440,6 +1440,7 @@ it('a database from before things and projects is upgraded, with a copy saved fi
   for (const column of ['every_days', 'every_from']) await database.db.run(`ALTER TABLE routine_steps DROP COLUMN ${column}`);
   for (const column of ['leftover_id', 'meal_name_id', 'any_time', 'leftover', 'note']) await database.db.run(`ALTER TABLE meal_plan DROP COLUMN ${column}`);
   for (const column of ['rating', 'nutrition']) await database.db.run(`ALTER TABLE recipes DROP COLUMN ${column}`);
+  await database.db.run('ALTER TABLE ingredients DROP COLUMN snap');
   await database.db.run('ALTER TABLE media DROP COLUMN grown_ups');
   await database.db.run('ALTER TABLE media_copies DROP COLUMN lent_member');
   await database.db.run('ALTER TABLE ai_connections DROP COLUMN may_change_wishlist');
