@@ -105,7 +105,11 @@ export default function SpineReader({ spot, onSaved, onClose }) {
     <li key={r.n} className="min-w-0 space-y-1 border-t border-life-100 pt-2 first:border-t-0 first:pt-0 dark:border-life-700" data-spine={r.n - 1}>
       {columns > 1 && r.column && !r.lying && (!last || last.column !== r.column) && <p className="text-xs font-semibold uppercase tracking-wide text-life-700 dark:text-life-200" data-spine-column>Column {r.column}</p>}
       <p className="break-words text-sm font-medium text-life-800 dark:text-life-50">
-        {r.n}. {r.title || <span className="font-normal text-gray-500 dark:text-life-300">No title read</span>}{r.creator ? <span className="font-normal text-gray-500 dark:text-life-300">{r.title ? ' by ' : ' '}{r.creator}</span> : null}
+        {r.n}. {r.title
+          ? <>{r.title}{r.creator ? <span className="font-normal text-gray-500 dark:text-life-300"> by {r.creator}</span> : null}</>
+          : r.creator
+            ? <>{r.creator} <span className="font-normal text-gray-500 dark:text-life-300">(no title on the spine)</span></>
+            : <span className="font-normal text-gray-500 dark:text-life-300">No title read</span>}
       </p>
       {!open && (
         <div className="flex items-center gap-2">
