@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { DRM_MESSAGE, findBookRecipes, pageBlocks, refuseLocked, decodeText } from '../src/bookRecipes.ts';
+import { DRM_MESSAGE, PAGE_CAP, findBookRecipes, pageBlocks, refuseLocked, decodeText } from '../src/bookRecipes.ts';
 import { filesOf, weeknightFiles } from './bookFixture.ts';
 
 describe('finding recipes in a book', () => {
@@ -68,5 +68,28 @@ describe('a locked book', () => {
   });
   it('is refused before anything else is read', () => {
     expect(() => findBookRecipes(filesOf({ 'META-INF/rights.xml': '<rights/>' }))).toThrow(DRM_MESSAGE);
+  });
+
+  it('keeps table cells and neighboring spans apart', () => {
+    const blocks = pageBlocks('<table><tr><td>1 cup</td><td>flour</td></tr><tr><th>2</th><td><span>3</span><span>eggs</span></td></tr></table>');
+    expect(blocks.map((b) => b.text)).toEqual(['1 cup flour', '2 3 eggs']);
+    expect(pageBlocks('<ul><li>2</li><li>pears</li></ul>').map((b) => b.text)).toEqual(['2', 'pears']);
+  });
+
+  it('reads a hostile page in a moment: unclosed pieces repeated for millions of characters', () => {
+    const started = Date.now();
+    for (const piece of ['<head ', '<a ', '<!-- ', '<script>', '<svg><', '<!DOCTYPE x [']) {
+      const note = { cut: false };
+      const blocks = pageBlocks(`<p>Salt</p>${piece.repeat(Math.ceil(5_000_000 / piece.length))}`, note);
+      expect(note.cut).toBe(true);
+      expect(blocks[0]).toEqual({ kind: 'p', text: 'Salt' });
+    }
+    expect(Date.now() - started).toBeLessThan(2000);
+  });
+
+  it('cuts a page at the cap and says so in the book', () => {
+    const files = weeknightFiles({ 'OEBPS/about.xhtml': `<body><h1>Big</h1><p>${'word '.repeat(PAGE_CAP / 5 + 10)}</p></body>` });
+    expect(findBookRecipes(filesOf(files)).pages_cut).toBe(1);
+    expect(findBookRecipes(filesOf(weeknightFiles())).pages_cut).toBe(0);
   });
 });

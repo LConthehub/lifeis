@@ -24,6 +24,8 @@ import { parseLine } from './units.ts';
 export const DRM_MESSAGE = 'This book is locked (DRM). Life Is only reads books without DRM.';
 /** What a recipe from a book carries in its "Where it's from" line, before the book's title. Recipes with it stay private to the household. */
 export const BOOK_MARK = 'Book: ';
+/** What marks a recipe as from a book: kept in the old, unused `tags` column, set only by the book import. Typing "Book: ..." by hand marks nothing. */
+export const BOOK_FLAG = 'book';
 export const MAX_BOOK_RECIPES = 500;
 const MAX_PAGES = 2000;
 
@@ -40,7 +42,7 @@ export type BookRecipe = {
   input: RecipeInput;
 };
 export type BookChapter = { title: string; recipes: string[] };
-export type Book = { title: string; chapters: BookChapter[]; recipes: BookRecipe[] };
+export type Book = { title: string; chapters: BookChapter[]; recipes: BookRecipe[]; /** How many pages were longer than PAGE_CAP and read only in part. */ pages_cut: number };
 
 // ---------- locked books ----------
 
@@ -123,13 +125,25 @@ type Block = { kind: Kind; text: string };
 
 const BLOCKS = new Set(['p', 'div', 'li', 'ul', 'ol', 'br', 'tr', 'section', 'article', 'blockquote', 'table', 'dd', 'dt', 'figure', 'figcaption', 'h1', 'h2', 'h3', 'h4', 'h5', 'h6', 'body', 'header', 'footer', 'nav', 'aside', 'pre']);
 
-/** A page's text as blocks: headings, list lines (plain or numbered) and paragraphs. */
-export function pageBlocks(html: string): Block[] {
-  const cleaned = html
-    .replace(/<!--[\s\S]*?-->/g, ' ').replace(/<!DOCTYPE[^\[>]*(?:\[[\s\S]*?\]\s*)?>/gi, ' ').replace(/<\?[\s\S]*?\?>/g, ' ')
-    .replace(/<(script|style|head|svg|math)\b[\s\S]*?<\/\1\s*>/gi, ' ');
+/** The most of one page that is read. A page longer than this is cut here, and the book's result says so. */
+export const PAGE_CAP = 2_000_000;
+const RAW = new Set(['script', 'style', 'head', 'svg', 'math']);
+const INLINE_BREAKS = new Set(['td', 'th']);
+const isNameChar = (c: string) => /[a-zA-Z0-9]/.test(c);
+
+/**
+ * A page's text as blocks: headings, list lines (plain or numbered) and paragraphs. The page is walked once with
+ * indexOf, with no pattern that can run to the end of the page and start again, so a hostile page costs time in
+ * proportion to its size. Table cells are kept apart by a space, and rows are lines. `note.cut` is set when the page
+ * was longer than PAGE_CAP and only the first part was read.
+ */
+export function pageBlocks(html: string, note?: { cut: boolean }): Block[] {
+  const s = html.length > PAGE_CAP ? html.slice(0, PAGE_CAP) : html;
+  if (note && s.length < html.length) note.cut = true;
+  const n = s.length;
   const out: Block[] = [];
   const lists: ('ul' | 'ol')[] = [];
+  const noCloser = new Set<string>();
   let kind: Kind = 'p';
   let buffer = '';
   const flush = () => {
@@ -137,20 +151,76 @@ export function pageBlocks(html: string): Block[] {
     buffer = '';
     if (text) out.push({ kind, text });
   };
-  for (const m of cleaned.matchAll(/<(\/?)([a-zA-Z][a-zA-Z0-9]*)\b[^>]*?(\/?)>|([^<]+)/g)) {
-    if (m[4] !== undefined) { buffer += m[4]; continue; }
-    const closing = m[1] === '/';
-    const name = m[2]!.toLowerCase();
-    if (!BLOCKS.has(name)) continue;
-    flush();
-    if (name === 'ul' || name === 'ol') {
-      if (closing) lists.pop(); else lists.push(name);
-      kind = 'p';
-    } else if (closing || name === 'br') {
-      if (name !== 'br') kind = 'p';
-    } else if (/^h[1-6]$/.test(name)) kind = 'h';
-    else if (name === 'li') kind = lists[lists.length - 1] === 'ol' ? 'oli' : 'li';
-    else kind = 'p';
+  const space = () => { if (buffer !== '' && !buffer.endsWith(' ')) buffer += ' '; };
+  /** The position just past the closer of a raw element (script, style...), or -1 when there is none. */
+  const pastCloser = (name: string, from: number): number => {
+    let at = s.indexOf('</', from);
+    while (at !== -1) {
+      if (s.slice(at + 2, at + 2 + name.length).toLowerCase() === name && !isNameChar(s[at + 2 + name.length] ?? ' ')) {
+        const close = s.indexOf('>', at);
+        return close === -1 ? n : close + 1;
+      }
+      at = s.indexOf('</', at + 2);
+    }
+    return -1;
+  };
+  let i = 0;
+  while (i < n) {
+    const lt = s.indexOf('<', i);
+    if (lt === -1) { buffer += s.slice(i); break; }
+    if (lt > i) buffer += s.slice(i, lt);
+    i = lt;
+    const next = s[i + 1] ?? '';
+    if (s.startsWith('<!--', i)) {
+      const end = s.indexOf('-->', i + 4);
+      if (end === -1) break;
+      buffer += ' ';
+      i = end + 3;
+    } else if (next === '!' || next === '?') {
+      // A doctype (with its own list of definitions in [ ]) or a processing line: skipped, never read.
+      let from = i + 2;
+      if (next === '!') {
+        const close = s.indexOf('>', i);
+        const bracket = s.indexOf('[', i + 2);
+        if (bracket !== -1 && (close === -1 || bracket < close)) { const ends = s.indexOf(']', bracket); if (ends === -1) break; from = ends; }
+      }
+      const end = s.indexOf(next === '?' ? '?>' : '>', from);
+      if (end === -1) break;
+      buffer += ' ';
+      i = end + (next === '?' ? 2 : 1);
+    } else if (/[a-zA-Z]/.test(next) || (next === '/' && /[a-zA-Z]/.test(s[i + 2] ?? ''))) {
+      const closing = next === '/';
+      let k = i + (closing ? 2 : 1);
+      while (k < n && isNameChar(s[k]!)) k += 1;
+      const name = s.slice(i + (closing ? 2 : 1), k).toLowerCase();
+      const end = s.indexOf('>', k);
+      if (end === -1) break; // no tag ends after this, so nothing after is a tag
+      if (!closing && RAW.has(name) && !noCloser.has(name) && s[end - 1] !== '/') {
+        const past = pastCloser(name, end + 1);
+        if (past === -1) noCloser.add(name);
+        else { buffer += ' '; i = past; continue; }
+      }
+      i = end + 1;
+      if (INLINE_BREAKS.has(name)) { space(); continue; }
+      if (name === 'span') {
+        // Neighboring spans are separate words ("1</span><span>cup"), so they get a space between.
+        if (closing && s.startsWith('<span', i)) space();
+        continue;
+      }
+      if (!BLOCKS.has(name)) continue;
+      flush();
+      if (name === 'ul' || name === 'ol') {
+        if (closing) lists.pop(); else lists.push(name);
+        kind = 'p';
+      } else if (closing || name === 'br') {
+        if (name !== 'br') kind = 'p';
+      } else if (/^h[1-6]$/.test(name)) kind = 'h';
+      else if (name === 'li') kind = lists[lists.length - 1] === 'ol' ? 'oli' : 'li';
+      else kind = 'p';
+    } else {
+      buffer += '<';
+      i += 1;
+    }
   }
   flush();
   return out;
@@ -241,10 +311,13 @@ export function findBookRecipes(files: BookFiles): Book {
   const { title, pages } = readSpine(files);
   const chapters: BookChapter[] = [];
   const recipes: BookRecipe[] = [];
+  let pagesCut = 0;
   for (const [index, page] of pages.entries()) {
     const html = files.text(page);
     if (html === null) continue;
-    const blocks = pageBlocks(html);
+    const note = { cut: false };
+    const blocks = pageBlocks(html, note);
+    if (note.cut) pagesCut += 1;
     if (blocks.length === 0) continue;
     const name = decodeText(page.split('/').pop()!.replace(/\.[a-z0-9]+$/i, '')).replace(/[-_]+/g, ' ').trim();
     const heading = blocks.find((b) => b.kind === 'h')?.text ?? (name || `Part ${index + 1}`);
@@ -264,5 +337,5 @@ export function findBookRecipes(files: BookFiles): Book {
     }
     chapters.push(chapter);
   }
-  return { title, chapters, recipes };
+  return { title, chapters, recipes, pages_cut: pagesCut };
 }
