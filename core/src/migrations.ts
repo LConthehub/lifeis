@@ -2987,6 +2987,14 @@ export const MIGRATIONS: Migration[] = [
       `ALTER TABLE ingredients ADD COLUMN snap TEXT`,
     ],
   },
+  {
+    number: 129,
+    name: 'kid keys: an API key an adult made to act as a kid records the adult',
+    statements: [
+      // The adult who made a key for a kid (the key's owner is the kid). Empty for every older key, which acts as today.
+      `ALTER TABLE api_keys ADD COLUMN made_by INTEGER REFERENCES users(id) ON DELETE SET NULL`,
+    ],
+  },
 ];
 
 export const LATEST =MIGRATIONS[MIGRATIONS.length - 1]!.number;

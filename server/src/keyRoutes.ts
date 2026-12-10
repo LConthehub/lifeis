@@ -48,7 +48,7 @@ export function keyRoutes(db: Db, tools: { clock: auth.Clock; demo: boolean }): 
     ['POST', /^\/api\/api-keys$/, async (c) => {
       if (tools.demo) throw new Refusal(403, "API keys can't be made in the demo: everyone shares it");
       await confirmPassword(c, read.text(c.body, 'password'));
-      const made = await makeApiKey(db, c.user.id, { name: read.text(c.body, 'name'), grants: c.body.grants }, tools.clock);
+      const made = await makeApiKey(db, c.user.id, { name: read.text(c.body, 'name'), grants: c.body.grants, kid: read.maybeWhole(c.body, 'for_kid') }, tools.clock);
       // The only time the key is shown: it is not kept, only a scrambled form of it.
       return { status: 201, json: { key: made.key, made: made.info, ...await listApiKeys(db, c.user.id), most: MOST_API_KEYS } };
     }],
