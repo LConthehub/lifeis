@@ -624,8 +624,11 @@ export function kitchen(db: Db, owner: number, clock: Clock = () => new Date()) 
   async function writeBatches(tx: Queries, row: PantryRow, parts: Draft[], wanted?: number): Promise<void> {
     const kept = parts.filter((d) => d.quantity > 1e-9);
     for (const d of kept) d.quantity = rounded(d.quantity, 4);
-    const existing = new Set((await tx.all<{ id: number }>('SELECT id FROM pantry_batches WHERE pantry_id = ?', [row.id])).map((b) => b.id));
+    const before = await tx.all<{ id: number }>('SELECT id FROM pantry_batches WHERE pantry_id = ?', [row.id]);
+    const existing = new Set(before.map((b) => b.id));
+    const whole = kept.find((d) => d.id === 0);
     if (kept.length === 0) {
+      await tx.run('UPDATE preserve_batches SET pantry_batch_id = -1 WHERE pantry_id = ? AND pantry_batch_id > 0', [row.id]);
       await tx.run('DELETE FROM pantry_batches WHERE pantry_id = ?', [row.id]);
       await tx.run('UPDATE pantry SET quantity = 0, updated_at = ? WHERE id = ?', [now(), row.id]);
       return;
@@ -656,6 +659,12 @@ export function kitchen(db: Db, owner: number, clock: Clock = () => new Date()) 
       }
     }
     for (const id of existing) if (!staying.has(id)) await tx.run('DELETE FROM pantry_batches WHERE id = ?', [id]);
+    // The jars logged under Canning and preserving keep pointing at their own part. A food that was whole is now split: its batch gets the part it was.
+    if (whole && whole.id > 0) await tx.run('UPDATE preserve_batches SET pantry_batch_id = ? WHERE pantry_id = ? AND pantry_batch_id IS NULL', [whole.id, row.id]);
+    // A part that went away has no jars left: its batch has no part (-1). The one part left of a food that is whole again is the whole food (no part id).
+    for (const gone of before.filter((b) => !staying.has(b.id))) {
+      await tx.run(`UPDATE preserve_batches SET pantry_batch_id = ${kept.length === 1 && kept[0]!.id === gone.id ? 'NULL' : '-1'} WHERE pantry_id = ? AND pantry_batch_id = ?`, [row.id, gone.id]);
+    }
     await tx.run('UPDATE pantry SET quantity = ?, place_id = ?, expires_on = ?, frozen_on = ?, opened_on = ?, thawed_on = ?, updated_at = ? WHERE id = ?',
       [total, main.place_id, earliest(kept.map((d) => d.expires_on)), earliest(kept.map((d) => d.frozen_on)), kept.length > 1 ? opened : kept[0]!.opened_on,
         earliest(kept.map((d) => d.thawed_on)), now(), row.id]);
@@ -834,6 +843,7 @@ export function kitchen(db: Db, owner: number, clock: Clock = () => new Date()) 
     const before = (await pantryRows(tx)).find((p) => p.ingredient_id === ingredient);
     const was_new = !before || (renew && before.quantity === 0);
     if (before && renew && before.quantity === 0) {
+      await tx.run('UPDATE preserve_batches SET pantry_batch_id = -1 WHERE pantry_id = ? AND (pantry_batch_id IS NULL OR pantry_batch_id > 0)', [before.id]);
       await tx.run('DELETE FROM pantry_batches WHERE pantry_id = ?', [before.id]);
       await tx.run('UPDATE pantry SET expires_on = NULL, place_id = NULL, frozen_on = NULL, opened_on = NULL, thawed_on = NULL WHERE id = ?', [before.id]);
     }
@@ -1621,14 +1631,24 @@ export function kitchen(db: Db, owner: number, clock: Clock = () => new Date()) 
 
   // ==================== CANNING AND PRESERVING ====================
 
-  /** The part of a food that is this batch of jars: by its id, else by its place and use-by day, else the only part left. */
+  /**
+   * The part of a food that is this batch of jars, and only this batch's own. A batch with a part id (set when the food was split,
+   * and kept up to date as parts move or join) uses that part and nothing else: if the part is gone, it has none (id -1 means gone).
+   * A batch with no part id is the whole food while the food is not split. Only a batch from an older version, or one that came back from
+   * a download, may still be found by its place and use-by day, and only when exactly one part is free to match and nothing else could claim it.
+   */
   async function jarsPart(q: Queries, row: PantryRow, ref: JarRef): Promise<{ parts: Draft[]; at: Draft | undefined }> {
     const parts = await draftsOf(q, row);
-    let at = ref.batch_id !== null ? parts.find((d) => d.id === ref.batch_id) : undefined;
-    at ??= parts.find((d) => d.place_id === ref.place_id && d.expires_on === ref.use_by);
-    if (!at && parts.length === 1 && parts[0]!.quantity > 0
-      && !(await q.get('SELECT 1 AS x FROM preserve_batches WHERE pantry_id = ? AND id != ? LIMIT 1', [ref.pantry_id, ref.id]))) at = parts[0];
-    return { parts, at };
+    if (ref.batch_id !== null) return { parts, at: parts.find((d) => d.id === ref.batch_id) };
+    if (parts.length === 1 && parts[0]!.id === 0) {
+      // The whole food. If a newer batch of the same food also has no part id, that one is the food now.
+      const newer = await q.get('SELECT 1 AS x FROM preserve_batches WHERE pantry_id = ? AND pantry_batch_id IS NULL AND id > ? LIMIT 1', [ref.pantry_id, ref.id]);
+      return { parts, at: newer ? undefined : parts[0] };
+    }
+    const claimed = new Set((await q.all<{ b: number }>('SELECT pantry_batch_id AS b FROM preserve_batches WHERE pantry_id = ? AND id != ? AND pantry_batch_id IS NOT NULL', [ref.pantry_id, ref.id])).map((r) => r.b));
+    const same = parts.filter((d) => !claimed.has(d.id) && d.place_id === ref.place_id && d.expires_on === ref.use_by);
+    const rivals = await q.get('SELECT 1 AS x FROM preserve_batches WHERE pantry_id = ? AND id != ? AND pantry_batch_id IS NULL AND place_id IS ? AND use_by IS ? LIMIT 1', [ref.pantry_id, ref.id, ref.place_id, ref.use_by]);
+    return { parts, at: same.length === 1 && !rivals ? same[0] : undefined };
   }
 
   const preserving = preservingPart({
@@ -1657,7 +1677,8 @@ export function kitchen(db: Db, owner: number, clock: Clock = () => new Date()) 
         return { pantry_id: made.lastId, batch_id: null };
       }
       if (row.quantity === null || row.quantity === 0) {
-        // Used up, or only "some": the new jars are the food now.
+        // Used up, or only "some": the new jars are the food now. Older batches of this food no longer have a part of it.
+        await q.run('UPDATE preserve_batches SET pantry_batch_id = -1 WHERE pantry_id = ? AND (pantry_batch_id IS NULL OR pantry_batch_id > 0)', [row.id]);
         await q.run('DELETE FROM pantry_batches WHERE pantry_id = ?', [row.id]);
         await q.run('UPDATE pantry SET quantity = ?, unit = ?, about = 0, place_id = ?, expires_on = ?, frozen_on = ?, opened_on = NULL, thawed_on = NULL, updated_at = ? WHERE id = ?',
           [body.count, unit, body.place_id, body.expires_on, body.frozen_on, now(), row.id]);
@@ -2101,7 +2122,6 @@ export function kitchen(db: Db, owner: number, clock: Clock = () => new Date()) 
      */
     async listPantry(opening = false): Promise<{ items: (PantryItem & { tag_list?: TagRef[] })[]; low: string[]; expiring: string[]; fridges: { id: number; path: string }[]; snap_on: boolean }> {
       if (opening || await db.get('SELECT 1 AS x FROM pantry WHERE owner_id = ? LIMIT 1', [owner])) await firstPantryUse(db);
-      await preserving.part.returnJars();
       const rows = await pantryRows(db);
       // Each food's tags, the ones this person can see, on its pantry line.
       const onFood = await tagsOnto(db, owner, 'food', [...new Set(rows.map((row) => row.ingredient_id))]);

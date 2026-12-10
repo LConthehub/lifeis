@@ -68,6 +68,12 @@ export type ThingChoice = { item_id?: number | null; make?: number | null; low_a
 export type SupplyInput = { size: string; jar?: ThingChoice; lid?: ThingChoice; ring?: ThingChoice };
 export type Used = { size: string; jars?: number | null; lids?: number | null; rings?: number | null };
 
+/**
+ * Who is asking. `things: false` (a kid) leaves out the Things behind a batch (the jar sizes' jars, lids and rings, and the canner).
+ * `linked: true` (an API key) lets a batch or jar size use only a Thing the household already linked here, never any other.
+ */
+export type Reach = { things?: boolean; linked?: boolean };
+
 export type PreserveInput = {
   what: string;
   method: string;
@@ -135,6 +141,21 @@ export function preservingPart(ctx: PreserveContext) {
   const moveThing = (q: Queries, id: number, by: number) => q.run(
     'UPDATE items SET quantity = MAX(0, quantity + ?), updated_at = ? WHERE id = ? AND owner_id = ? AND quantity IS NOT NULL', [by, now(), id, owner]);
 
+  /** The Things this household already linked here: any jar size's jar, lid or ring, or the gear of a batch. */
+  async function linkedThings(q: Queries): Promise<Set<number>> {
+    const ids = new Set<number>();
+    for (const r of await q.all<SupplyRow>('SELECT id, size, jar_item_id, lid_item_id, ring_item_id FROM preserve_supplies WHERE owner_id = ?', [owner])) {
+      for (const v of [r.jar_item_id, r.lid_item_id, r.ring_item_id]) if (v !== null) ids.add(v);
+    }
+    for (const r of await q.all<{ id: number }>('SELECT gear_item_id AS id FROM preserve_batches WHERE owner_id = ? AND gear_item_id IS NOT NULL', [owner])) ids.add(r.id);
+    return ids;
+  }
+  /** A pick of a Thing: one of the person's own, and for a key only one already linked. */
+  async function pickable(q: Queries, id: number, reach: Reach | undefined): Promise<void> {
+    if (reach?.linked && !(await linkedThings(q)).has(id)) throw new Problem(403, 'A key can only use a thing that was linked here on the page. Link it there first.');
+    if (!(await thingRow(q, id))) throw new Problem(404, "That thing isn't here anymore.");
+  }
+
   async function supplyRows(q: Queries): Promise<Supply[]> {
     const rows = await q.all<SupplyRow>('SELECT id, size, jar_item_id, lid_item_id, ring_item_id FROM preserve_supplies WHERE owner_id = ? ORDER BY size COLLATE NOCASE, id', [owner]);
     const out: Supply[] = [];
@@ -144,7 +165,8 @@ export function preservingPart(ctx: PreserveContext) {
 
   const refOf = (row: Row): JarRef | null => (row.pantry_id === null ? null : { id: row.id, pantry_id: row.pantry_id, batch_id: row.pantry_batch_id, place_id: row.place_id, use_by: row.use_by, count: row.count });
 
-  async function show(q: Queries, row: Row): Promise<PreserveBatch> {
+  /** One batch for the page. Only `write` (an adult's change, or settling the jars) saves anything; looking never does. */
+  async function show(q: Queries, row: Row, write = false, reach?: Reach): Promise<PreserveBatch> {
     const ref = refOf(row);
     const there = ref ? await ctx.jarsLeft(q, ref) : { left: 0, changed_on: null, found: false };
     const left = Math.max(0, Math.min(row.count - row.unsealed, there.left));
@@ -154,6 +176,7 @@ export function preservingPart(ctx: PreserveContext) {
       const back = async (item: number | null, taken: number, had: number, column: 'jars_back' | 'rings_back') => {
         const should = Math.min(eaten, taken);
         if (item === null || should <= had) return had;
+        if (!write) return should;
         if (!(await thingRow(q, item))) return had;
         // Claim the jars first, and only if no other load already did: two loads at once must not send them back twice.
         const claimed = await q.run(`UPDATE preserve_batches SET ${column} = ? WHERE id = ? AND ${column} = ?`, [should, row.id, had]);
@@ -167,17 +190,17 @@ export function preservingPart(ctx: PreserveContext) {
     let ended = row.ended_on;
     if (left === 0 && ended === null) {
       ended = there.changed_on && there.changed_on >= row.made_on && there.changed_on <= today() ? there.changed_on : today();
-      await q.run('UPDATE preserve_batches SET ended_on = ? WHERE id = ?', [ended, row.id]);
+      if (write) await q.run('UPDATE preserve_batches SET ended_on = ? WHERE id = ?', [ended, row.id]);
     } else if (left > 0 && ended !== null) {
       ended = null;
-      await q.run('UPDATE preserve_batches SET ended_on = NULL WHERE id = ?', [row.id]);
+      if (write) await q.run('UPDATE preserve_batches SET ended_on = NULL WHERE id = ?', [row.id]);
     }
     return {
       id: row.id, what: row.what, method: row.method, source: row.source, made_on: row.made_on, year: Number(row.made_on.slice(0, 4)), count: row.count, unit: row.unit,
       size: row.size, note: row.note, use_by: row.use_by, place: await ctx.placePath(q, row.place_id).catch(() => null), place_id: row.place_id, left, ended_on: ended, next_year: row.next_year,
       seal_state: row.seal_state === 'pending' || row.seal_state === 'done' ? row.seal_state : null, unsealed: row.unsealed,
       supply_size: row.supply_size, jars_used: row.jars_taken, lids_used: row.lids_taken, rings_used: row.rings_taken, jars_back: row.jars_back, rings_back: row.rings_back,
-      gear: await gearOf(q, row.gear_item_id),
+      gear: reach?.things === false ? null : await gearOf(q, row.gear_item_id),
     };
   }
 
@@ -210,30 +233,30 @@ export function preservingPart(ctx: PreserveContext) {
 
   const part = {
     /** The batches (newest first), the seal checks that are due, and the use-by quick buttons. */
-    async preserving(): Promise<{ methods: readonly string[]; canning: string[]; sources: readonly string[]; units: readonly string[]; batches: PreserveBatch[]; seals: PreserveBatch[]; quick: Record<string, number[]>; supplies: Supply[] }> {
+    async preserving(reach?: Reach): Promise<{ methods: readonly string[]; canning: string[]; sources: readonly string[]; units: readonly string[]; batches: PreserveBatch[]; seals: PreserveBatch[]; quick: Record<string, number[]>; supplies: Supply[] }> {
       const rows = await db.all<Row>(`SELECT * FROM preserve_batches WHERE ${mine()} ORDER BY made_on DESC, id DESC`);
       const batches: PreserveBatch[] = [];
-      for (const row of rows) batches.push(await show(db, row));
+      for (const row of rows) batches.push(await show(db, row, false, reach));
       return {
         methods: METHODS, canning: CANNING, sources: SOURCES, units: UNITS, batches,
         // From the morning after it was put up, until it is answered.
         seals: batches.filter((b) => b.seal_state === 'pending' && b.made_on < today()).reverse(),
         quick: quickDays(rows),
-        supplies: await supplyRows(db),
+        supplies: reach?.things === false ? [] : await supplyRows(db),
       };
     },
 
     /** Jars (and rings) that came back to Things as jars were eaten, for every batch that took some. Cheap when none did. */
     async returnJars(): Promise<void> {
       const rows = await db.all<Row>(`SELECT * FROM preserve_batches WHERE ${mine()} AND (jar_item_id IS NOT NULL OR ring_item_id IS NOT NULL) AND (jars_back < jars_taken OR rings_back < rings_taken)`);
-      for (const row of rows) await show(db, row);
+      for (const row of rows) await show(db, row, true);
     },
 
     /** The jar sizes set up, each with its things (empty jars, lids, rings) and how many are in each. */
-    supplies(): Promise<Supply[]> { return supplyRows(db); },
+    supplies(reach?: Reach): Promise<Supply[]> { return reach?.things === false ? Promise.resolve([]) : supplyRows(db); },
 
     /** Set up a jar size. Each of jars, lids and rings is one of the person's things, a new one made with this many, or not counted. */
-    async addSupply(body: SupplyInput): Promise<Supply[]> {
+    async addSupply(body: SupplyInput, reach?: Reach): Promise<Supply[]> {
       const size = clean(body.size, 40);
       if (!size) throw new Problem(400, 'Say the size, like pint.');
       if (await db.get('SELECT 1 AS x FROM preserve_supplies WHERE owner_id = ? AND size = ? COLLATE NOCASE', [owner, size])) throw new Problem(409, `${first(size)} is already set up.`);
@@ -241,7 +264,7 @@ export function preservingPart(ctx: PreserveContext) {
       // Look at every pick before anything is made.
       for (const [, choice] of roles) {
         if (!choice) continue;
-        if (choice.item_id != null && !(await thingRow(db, choice.item_id))) throw new Problem(404, "That thing isn't here anymore.");
+        if (choice.item_id != null) await pickable(db, choice.item_id, reach);
         if (choice.item_id == null && choice.make != null && !(Number.isInteger(choice.make) && choice.make >= 0 && choice.make <= 100000)) throw new Problem(400, 'Say how many you have, 0 or more.');
         if (choice.low_at != null && !(choice.low_at >= 0 && choice.low_at < 1e6)) throw new Problem(400, '"Running low" is an amount, 0 or more.');
       }
@@ -271,23 +294,23 @@ export function preservingPart(ctx: PreserveContext) {
         const there = ref ? await ctx.jarsLeft(tx, ref) : null;
         if (!ref || !there?.found || there.left < 1) throw new Problem(400, "There isn't one left in the pantry to open. Change the amount in the pantry if you have more.");
         await ctx.takeJars(tx, ref, 1);
-        return show(tx, await one(tx, id));
+        return show(tx, await one(tx, id), true);
       });
     },
 
     /** One batch, for the page its label opens. */
-    async batch(id: number): Promise<PreserveBatch> { return show(db, await one(db, id)); },
+    async batch(id: number, reach?: Reach): Promise<PreserveBatch> { return show(db, await one(db, id), false, reach); },
 
     /** Only the seal checks that are due (for the front page). */
     async sealChecks(): Promise<PreserveBatch[]> {
       const rows = await db.all<Row>(`SELECT * FROM preserve_batches WHERE ${mine()} AND seal_state = 'pending' AND made_on < ? ORDER BY made_on, id`, [today()]);
       const out: PreserveBatch[] = [];
-      for (const row of rows) out.push(await show(db, row));
+      for (const row of rows) out.push(await show(db, row, false, { things: false }));
       return out;
     },
 
     /** Put up a batch: it is logged, and its jars go in the pantry at the place picked. */
-    async putUp(body: PreserveInput): Promise<PreserveBatch> {
+    async putUp(body: PreserveInput, reach?: Reach): Promise<PreserveBatch> {
       const what = clean(body.what, 120);
       if (!what) throw new Problem(400, 'Say what you put up.');
       if (!(METHODS as readonly string[]).includes(body.method)) throw new Problem(400, 'Pick a method.');
@@ -310,8 +333,17 @@ export function preservingPart(ctx: PreserveContext) {
           if (!sup) throw new Problem(404, "That jar size isn't set up.");
           const n = (v: number | null | undefined) => { const x = v ?? 0; if (!Number.isInteger(x) || x < 0 || x > MAX_USED) throw new Problem(400, `Say how many, from 0 to ${MAX_USED}.`); return x; };
           took = { size: sup.size, jars: sup.jar_item_id === null ? 0 : n(body.used.jars), lids: sup.lid_item_id === null ? 0 : n(body.used.lids), rings: sup.ring_item_id === null ? 0 : n(body.used.rings), row: sup };
+          // Only what the Things really have is taken (and later sent back): a count never goes below 0, so the rest is not "taken".
+          const most = async (item: number | null, want: number) => {
+            if (item === null || want === 0) return want;
+            const have = (await thingRow(tx, item))?.quantity;
+            return have === null || have === undefined ? want : Math.max(0, Math.min(want, Math.floor(have)));
+          };
+          took.jars = await most(sup.jar_item_id, took.jars);
+          took.lids = await most(sup.lid_item_id, took.lids);
+          took.rings = await most(sup.ring_item_id, took.rings);
         }
-        if (body.gear_id != null && !(await thingRow(tx, body.gear_id))) throw new Problem(404, "That thing isn't here anymore.");
+        if (body.gear_id != null) await pickable(tx, body.gear_id, reach);
         const path = await ctx.placePath(tx, body.place_id ?? null, true);
         const frozen = body.method === 'Freezing' && isFreezerPath(path) ? made : null;
         const put = await ctx.putJars(tx, { name: what, count, unit, place_id: body.place_id ?? null, expires_on: useBy, frozen_on: frozen });
@@ -327,7 +359,7 @@ export function preservingPart(ctx: PreserveContext) {
           if (took.lids > 0 && took.row.lid_item_id !== null) await moveThing(tx, took.row.lid_item_id, -took.lids);
           if (took.rings > 0 && took.row.ring_item_id !== null) await moveThing(tx, took.row.ring_item_id, -took.rings);
         }
-        return show(tx, await one(tx, added.lastId));
+        return show(tx, await one(tx, added.lastId), true);
       });
     },
 
@@ -345,7 +377,7 @@ export function preservingPart(ctx: PreserveContext) {
           await ctx.putJars(tx, { name: `${row.what} (didn't seal)`, count: n, unit: row.unit, place_id: fridge, expires_on: null, frozen_on: null });
         }
         await tx.run("UPDATE preserve_batches SET seal_state = 'done', unsealed = ? WHERE id = ?", [n, id]);
-        return show(tx, await one(tx, id));
+        return show(tx, await one(tx, id), true);
       });
     },
 
@@ -353,7 +385,7 @@ export function preservingPart(ctx: PreserveContext) {
      * Fix a logged batch. The count is not here: the jars are pantry food, and their number is changed in the pantry.
      * The pantry line keeps the name it was given. A method that is not canning clears the source and any pending seal check.
      */
-    async change(id: number, body: { what?: string; method?: string; source?: string | null; made_on?: string | null; size?: string | null; note?: string | null; gear_id?: number | null }): Promise<PreserveBatch> {
+    async change(id: number, body: { what?: string; method?: string; source?: string | null; made_on?: string | null; size?: string | null; note?: string | null; gear_id?: number | null }, reach?: Reach): Promise<PreserveBatch> {
       return atomic(db, async (tx) => {
         const row = await one(tx, id);
         const what = body.what === undefined ? row.what : clean(body.what, 120);
@@ -363,7 +395,7 @@ export function preservingPart(ctx: PreserveContext) {
         const made = body.made_on === undefined ? row.made_on : body.made_on || row.made_on;
         dayNumber(made);
         const canning = isCanning(method);
-        if (body.gear_id != null && !(await thingRow(tx, body.gear_id))) throw new Problem(404, "That thing isn't here anymore.");
+        if (body.gear_id != null) await pickable(tx, body.gear_id, reach);
         if (body.gear_id !== undefined) await tx.run('UPDATE preserve_batches SET gear_item_id = ? WHERE id = ?', [body.gear_id, id]);
         const source = !canning ? null : body.source === undefined ? row.source : body.source || null;
         if (source !== null && !(SOURCES as readonly string[]).includes(source)) throw new Problem(400, 'Pick where the recipe is from.');
@@ -371,7 +403,7 @@ export function preservingPart(ctx: PreserveContext) {
         const seal = canning ? row.seal_state : row.seal_state === 'pending' ? null : row.seal_state;
         await tx.run('UPDATE preserve_batches SET what = ?, method = ?, source = ?, made_on = ?, size = ?, note = ?, seal_state = ? WHERE id = ?', [
           what, method, source, made, body.size === undefined ? row.size : clean(body.size, 40), body.note === undefined ? row.note : clean(body.note, 500), seal, id]);
-        return show(tx, await one(tx, id));
+        return show(tx, await one(tx, id), true);
       });
     },
 
@@ -385,7 +417,7 @@ export function preservingPart(ctx: PreserveContext) {
     async nextYearNote(id: number, text: string | null): Promise<PreserveBatch> {
       await one(db, id);
       await db.run('UPDATE preserve_batches SET next_year = ? WHERE id = ?', [clean(text, 500), id]);
-      return show(db, await one(db, id));
+      return show(db, await one(db, id), true);
     },
   };
   return { part };

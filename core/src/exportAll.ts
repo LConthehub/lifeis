@@ -2079,7 +2079,7 @@ ${labelKey(book.normal(cellOf(row, 'To place')))}`);
 ${method}
 ${made}`;
     const things = new Map<string, number>();
-    for (const i of await seenAll<{ id: number; name: string }>(c, 'SELECT id, name FROM items WHERE HOUSE(owner_id) AND gone_on IS NULL ORDER BY id DESC')) things.set(labelKey(i.name), i.id);
+    for (const i of await seenAll<{ id: number; name: string }>(c, 'SELECT i.id, i.name FROM items i JOIN kinds k ON k.id = i.kind_id WHERE HOUSE(i.owner_id) AND i.gone_on IS NULL AND k.guard IS NULL ORDER BY i.id DESC')) things.set(labelKey(i.name), i.id);
     const thing = (name: string) => (name ? things.get(labelKey(name)) ?? null : null);
     const whole = (cell: string) => Math.min(1000, Math.max(0, Math.floor(numberOf(cell) ?? 0)));
     const kept = await seenAll<{ what: string; method: string; made_on: string }>(c, 'SELECT what, method, made_on FROM preserve_batches WHERE HOUSE(owner_id)');
@@ -2127,7 +2127,7 @@ ${made}`;
     const t = tableOf(c.files, 'preserving-supplies.csv');
     if (!t) return d;
     const things = new Map<string, number>();
-    for (const i of await seenAll<{ id: number; name: string }>(c, 'SELECT id, name FROM items WHERE HOUSE(owner_id) AND gone_on IS NULL ORDER BY id DESC')) things.set(labelKey(i.name), i.id);
+    for (const i of await seenAll<{ id: number; name: string }>(c, 'SELECT i.id, i.name FROM items i JOIN kinds k ON k.id = i.kind_id WHERE HOUSE(i.owner_id) AND i.gone_on IS NULL AND k.guard IS NULL ORDER BY i.id DESC')) things.set(labelKey(i.name), i.id);
     const thing = (name: string) => (name ? things.get(labelKey(name)) ?? null : null);
     const kept = new Set((await seenAll<{ size: string }>(c, 'SELECT size FROM preserve_supplies WHERE HOUSE(owner_id)')).map((s) => labelKey(s.size)));
     for (const [at, row] of t.rows.entries()) {
