@@ -248,7 +248,8 @@ export function preservingPart(ctx: PreserveContext) {
 
     /** Jars (and rings) that came back to Things as jars were eaten, for every batch that took some. Cheap when none did. */
     async returnJars(): Promise<void> {
-      const rows = await db.all<Row>(`SELECT * FROM preserve_batches WHERE ${mine()} AND (jar_item_id IS NOT NULL OR ring_item_id IS NOT NULL) AND (jars_back < jars_taken OR rings_back < rings_taken)`);
+      const rows = await db.all<Row>(`SELECT * FROM preserve_batches WHERE ${mine()} AND ((jar_item_id IS NOT NULL AND jars_back < jars_taken AND EXISTS (SELECT 1 FROM items i WHERE i.id = jar_item_id AND i.gone_on IS NULL))
+      OR (ring_item_id IS NOT NULL AND rings_back < rings_taken AND EXISTS (SELECT 1 FROM items i WHERE i.id = ring_item_id AND i.gone_on IS NULL)))`);
       for (const row of rows) await show(db, row, true);
     },
 
@@ -268,6 +269,8 @@ export function preservingPart(ctx: PreserveContext) {
         if (choice.item_id == null && choice.make != null && !(Number.isInteger(choice.make) && choice.make >= 0 && choice.make <= 100000)) throw new Problem(400, 'Say how many you have, 0 or more.');
         if (choice.low_at != null && !(choice.low_at >= 0 && choice.low_at < 1e6)) throw new Problem(400, '"Running low" is an amount, 0 or more.');
       }
+      // A key may use only a thing the household already linked here: it never makes a new one.
+      if (reach?.linked && roles.some(([, choice]) => choice && choice.item_id == null && choice.make != null)) throw new Problem(403, "An API key can't make new things. Pick things that are already in Things.");
       const ids: (number | null)[] = [];
       for (const [role, choice, name] of roles) {
         if (!choice) ids.push(null);

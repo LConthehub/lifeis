@@ -159,14 +159,24 @@ const maybeCount = (v: unknown): number | null => (v === '' || v == null || !Num
 /** Who is asking, for canning and preserving: a kid sees no Things behind a batch, and a key uses only Things already linked there. */
 const reachOf = (c: Context) => ({ things: c.user.kind === 'adult', linked: Boolean(c.viaKey) });
 
-/** After an adult changes something in the kitchen, empty jars and rings go back to Things for jars eaten. Looking never moves them. */
+/**
+ * Where a change can use up jars: the pantry and its batches, cooking a meal, and the meal plan. Only these send empty
+ * jars and rings back to Things. Reading routes that happen to be a POST (a recipe from the web, an allergy check,
+ * a note or book read, "cook/look") are not listed.
+ */
+const SETTLING_AFTER = ['^\\/api\\/kitchen\\/pantry', '^\\/api\\/kitchen\\/cook$', '^\\/api\\/kitchen\\/cook\\/undo$', '^\\/api\\/kitchen\\/plan'];
+
+/**
+ * After a signed-in adult changes one of those, empty jars and rings go back to Things for jars eaten. Looking never
+ * moves them, and neither does an API key (a key's writes never change Things).
+ */
 function settling(routes: Route[]): Route[] {
   return routes.map((route) => {
     const [method, pattern, handler] = route;
-    if (method === 'GET' || !['^\\/api\\/kitchen\\/', '^\\/api\\/cooking\\/'].some((start) => pattern.source.startsWith(start))) return route;
+    if (method === 'GET' || !SETTLING_AFTER.some((start) => pattern.source.startsWith(start))) return route;
     return [method, pattern, async (c: Context) => {
       const reply = await handler(c);
-      if (c.user.kind === 'adult') await c.kitchen.returnJars().catch(() => undefined);
+      if (c.user.kind === 'adult' && !c.viaKey) await c.kitchen.returnJars().catch(() => undefined);
       return reply;
     }];
   });

@@ -513,7 +513,7 @@ export function createApp(options: Options) {
       path, userAgent: String(req.headers['user-agent'] ?? '') || undefined, query: url.searchParams, id: Number(route[1].exec(path)![1] ?? 0), body,
       user: signedIn, key, viaKey: byApiKey,
       // A kid or a helper reads the household's kitchen as the adult who made their sign-in does, so what a kid adds to the grocery list is every adult's too.
-      kitchen: kitchen(db, user && user.kind !== 'adult' ? await householdAdult(db, user.id) : signedIn.id, theirClock),
+      kitchen: kitchen(db, user && user.kind !== 'adult' ? await householdAdult(db, user.id) : signedIn.id, theirClock, signedIn.id),
       kid: user?.kind === 'kid' ? { adult: await householdAdult(db, user.id), member: (await db.get<{ member_id: number | null }>('SELECT member_id FROM users WHERE id = ?', [user.id]))?.member_id ?? null } : undefined,
       clock: theirClock, token, ip: visitorIp(req, proxies), https: isHttps(req), local: isLocal(req, proxies),
       origin: req.headers.host ? `${isHttps(req) ? 'https' : 'http'}://${String(req.headers.host).slice(0, 200)}` : undefined,
