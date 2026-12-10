@@ -361,6 +361,8 @@ it('the upgrade on an existing database keeps its kinds, fields and things, and 
   await db.run('DROP TABLE item_donations');
   await db.run('DROP TABLE donate_places');
   await db.run('DROP TABLE recipe_stars');
+  await db.run('DROP TABLE helper_gives');
+  await db.run('ALTER TABLE helper_shares DROP COLUMN scoped');
   await db.run('DROP TABLE allergen_swaps');
   await db.run('DROP TABLE allergen_words');
   await db.run('DROP TABLE allergen_watch');

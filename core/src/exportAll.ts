@@ -122,7 +122,7 @@ export const KINDS: KindInfo[] = [
   { key: 'wishlists', label: 'Wishlists: gifts spotted in a store, with price, store, link, note and the day a sale ends (never a wish for you)', file: 'wishlists.csv', importable: false, matched: '' },
   { key: 'tags', label: 'Tags, and what carries them', file: 'tags.csv', importable: true, matched: 'by path; a tag on something by that thing’s name' },
   { key: 'connections', label: 'Servers and accounts you connected (names and addresses only)', file: 'connections.csv', importable: false, matched: '' },
-  { key: 'signins', label: 'Sign-ins made for kids and helpers: who each is for, when each ends, what a helper was shared, and what outside services a kid may use (never a password)', file: 'sign-ins.csv', importable: false, matched: '' },
+  { key: 'signins', label: 'Sign-ins made for kids and helpers: who each is for, when each ends, what a helper was shared and given, and what outside services a kid may use (never a password)', file: 'sign-ins.csv', importable: false, matched: '' },
   { key: 'settings', label: 'Preferences', file: 'settings.csv', importable: false, matched: '' },
 ];
 
@@ -1065,9 +1065,12 @@ async function gather(q: Queries, owner: number, today: string, out: Out): Promi
   for (const u of await all(`SELECT u.id, u.username, u.kind, u.ends_on, m.name AS child, b.username AS made_by FROM users u LEFT JOIN household_members m ON m.id = u.member_id LEFT JOIN users b ON b.id = u.made_by WHERE u.kind != 'adult' ORDER BY u.id`, [])) {
     const shared = (await all('SELECT part FROM helper_shares WHERE helper_id = ? ORDER BY part', [u.id as number])).map((r) => str(r.part)).join('; ');
     const outside = (await all('SELECT service FROM kid_services WHERE kid_id = ? ORDER BY service', [u.id as number])).map((r) => str(r.service)).join('; ');
-    signInRows.push([str(u.username), str(u.kind) === 'kid' ? 'Kid' : 'Helper', str(u.child), str(u.ends_on), shared, outside, str(u.made_by)]);
+    const gave = (column: string, table: string) => `SELECT t.name FROM helper_gives g JOIN ${table} t ON t.id = g.${column} WHERE g.helper_id = ? ORDER BY g.id`;
+    const chores = (await all(gave('chore_id', 'upkeep_jobs'), [u.id as number])).map((r) => str(r.name)).join('; ');
+    const lists = (await all(gave('routine_id', 'routines'), [u.id as number])).map((r) => str(r.name)).join('; ');
+    signInRows.push([str(u.username), str(u.kind) === 'kid' ? 'Kid' : 'Helper', str(u.child), str(u.ends_on), shared, outside, str(u.made_by), chores, lists]);
   }
-  out.csv('sign-ins.csv', ['Sign-in name', 'Kind', 'The child it is for', 'Last day it works', 'Shared with a helper', 'Outside services turned on for a kid', 'Made by'], signInRows);
+  out.csv('sign-ins.csv', ['Sign-in name', 'Kind', 'The child it is for', 'Last day it works', 'Shared with a helper', 'Outside services turned on for a kid', 'Made by', 'Chores given to a helper', 'Lists given to a helper'], signInRows);
 
   // ---------- preferences ----------
   const settingRows: Cell[][] = [];
@@ -1207,7 +1210,7 @@ const FILE_ABOUT: [string, string][] = [
   ['splits.csv', 'Bills and purchases split between people: a row for each person in each split, with the share, who paid and what was settled. People who sign in are by sign-in name; typed names are as typed.'],
   ['money-pots.csv', 'Savings pots you made, with each line put in or taken out, who it is shared with, and when it was closed.'],
   ['connections.csv', 'Servers and accounts you connected: names and addresses only, never a key or a password.'],
-  ['sign-ins.csv', 'The kid and helper sign-ins in this household: the name, the kind, the child a kid sign-in is for, the last day it works, what a helper was shared, and what outside services a kid may use. Never a password. They are not brought in again: make them again on the new Life Is.'],
+  ['sign-ins.csv', 'The kid and helper sign-ins in this household: the name, the kind, the child a kid sign-in is for, the last day it works, what a helper was shared and which chores and lists they were given, and what outside services a kid may use. Never a password. They are not brought in again: make them again on the new Life Is.'],
   ['settings.csv', 'Your plain preferences.'],
   ['pictures/ and papers/', 'Every photo, cover and paper, in a folder named for what it belongs to. The spreadsheets say which file is whose.'],
 ];

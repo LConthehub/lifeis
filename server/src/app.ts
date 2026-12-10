@@ -368,6 +368,11 @@ export function createApp(options: Options) {
         if (parts.some((part) => !HELPER_PARTS.includes(part))) throw new Refusal(400, "That can't be shared with a helper");
         await mine.shareParts(c.id, parts);
       }
+      // The chores and lists an adult gives a helper: a helper sees only these (core/'s signins.ts).
+      if (Object.hasOwn(c.body, 'gives')) {
+        const gives = read.record(c.body, 'gives');
+        await mine.giveTo(c.id, { ...(Object.hasOwn(gives, 'chores') ? { chores: read.wholes(gives, 'chores') } : {}), ...(Object.hasOwn(gives, 'lists') ? { lists: read.wholes(gives, 'lists') } : {}) });
+      }
       return { json: { signins: await mine.list() } };
     }],
 

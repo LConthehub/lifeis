@@ -3101,6 +3101,27 @@ export const MIGRATIONS: Migration[] = [
       `ALTER TABLE ingredients ADD COLUMN allergen_text TEXT`,
     ],
   },
+  {
+    number: 134,
+    name: 'helpers see only the chores and routines an adult gave them',
+    statements: [
+      // scoped = 1: the helper sees only what is given to them in this part. 0 (every helper that had the part before): sees all of it
+      // until an adult gives them at least one.
+      `ALTER TABLE helper_shares ADD COLUMN scoped INTEGER NOT NULL DEFAULT 0`,
+      // One row for each chore or routine given to a helper. If the chore, routine or helper goes, the row goes.
+      `CREATE TABLE helper_gives (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        helper_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+        chore_id INTEGER REFERENCES upkeep_jobs(id) ON DELETE CASCADE,
+        routine_id INTEGER REFERENCES routines(id) ON DELETE CASCADE,
+        given_by INTEGER,
+        created_at TEXT NOT NULL,
+        CHECK((chore_id IS NULL) != (routine_id IS NULL))
+      )`,
+      `CREATE UNIQUE INDEX idx_helper_gives_chore ON helper_gives(helper_id, chore_id) WHERE chore_id IS NOT NULL`,
+      `CREATE UNIQUE INDEX idx_helper_gives_routine ON helper_gives(helper_id, routine_id) WHERE routine_id IS NOT NULL`,
+    ],
+  },
 ];
 
 export const LATEST =MIGRATIONS[MIGRATIONS.length - 1]!.number;

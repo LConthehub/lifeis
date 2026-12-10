@@ -182,6 +182,7 @@ An Android build is heavy on the owner's PC. Run it on its own.
 | Life Is won't start, or says the database can't be opened | `server/src/database.ts`, `server/src/keys.ts`. Is the keys volume attached? Then `docs/handbook.md` section 3. |
 | An update failed and the old version came back | The output of `scripts/deploy.sh` and the newest log in `private/logs/` |
 | Can't sign in | `server/src/auth.ts`, `secondStep.ts`, `passkeys.ts`, `frontend/src/pages/Login.jsx` |
+| A helper sees too many or too few chores or routines | `core/src/signins.ts` (what is given), `core/src/upkeep.ts` and `core/src/routines.ts` (what is shown). Given in Settings > People, under the helper. |
 | "Sign in with" (single sign-on) fails, or the provider says the redirect address is wrong | `server/src/singleSignOn.ts` (TypeScript). Settings › Account & sign-in › Single sign-on shows the redirect address to give the provider. The words for each `?sso=` code are in `frontend/src/ssoWords.js`. |
 | Home Assistant shows nothing, or "can't reach Life Is" | `custom_components/lifeis/` (Python) and the guide `docs/guide/home-assistant.md`. Run `python -m unittest discover -s home-assistant-tests -v` (needs Python 3.13 and `pip install homeassistant`). |
 | The first account can't be made on Unraid, CasaOS or Umbrel | `isLocal` and `parseProxies` in `server/src/app.ts`; the `TRUSTED_PROXY` line in the listing in `listings/`. `server/tests/proxy.test.ts` |

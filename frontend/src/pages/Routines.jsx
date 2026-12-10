@@ -307,7 +307,8 @@ export default function RoutinesPage() {
   // Today's routine times, for the printed morning and evening sheet.
   const [today, setToday] = useState([]);
   const sel = useSelecting();
-  const adult = useSignInKind() === 'adult';
+  const kind = useSignInKind();
+  const adult = kind === 'adult';
   const load = useCallback(() => {
     axios.get('/api/routines', { params: { tag: tag || undefined } }).then(({ data }) => setList(data)).catch(() => setList([]));
     axios.get('/api/routines/starters').then(({ data }) => setStarters(data)).catch(() => {});
@@ -346,7 +347,7 @@ export default function RoutinesPage() {
       <BulkBar sel={sel} kind="routine" list={list.filter((r) => r.mine).map((r) => r.id)} noun="routines" onDone={load} />
       {error && <p className="text-sm text-red-600">{error}</p>}
       {list.length === 0 && tag && <p className={`${cardClass} text-center text-sm text-gray-500 dark:text-life-200`}>Nothing matches.</p>}
-      {list.length === 0 && !tag && !adult && <p className={`${cardClass} text-sm text-gray-600 dark:text-life-100`}>No routines here yet. An adult in the household can add one.</p>}
+      {list.length === 0 && !tag && !adult && <p className={`${cardClass} text-sm text-gray-600 dark:text-life-100`} data-empty-given>{kind === 'helper' ? 'No routines given to you yet.' : 'No routines here yet. An adult in the household can add one.'}</p>}
       {list.length === 0 && !tag && adult && (
         <div className={`${cardClass} space-y-2 text-sm text-gray-600 dark:text-life-100`}>
           <p>Add a routine to see today's steps on the front page.</p>
