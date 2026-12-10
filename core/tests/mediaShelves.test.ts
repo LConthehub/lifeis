@@ -118,3 +118,30 @@ it('a database from before the shelves still opens: the order column starts empt
   await shelf.create({ type: 'film', title: 'Alpha' }, { format: 'DVD', place_id: tall });
   expect((await db.all<{ shelf_order: number | null }>('SELECT shelf_order FROM media_copies')).map((r) => r.shelf_order)).toEqual([null]);
 });
+
+it('the room map search can leave out the Collection (for a key with only the Things part)', async () => {
+  await db.run('UPDATE places SET map_cols = 4, map_rows = 3 WHERE id = ?', [den]);
+  await db.run('UPDATE places SET map_x = 0, map_y = 0, map_w = 1, map_h = 1 WHERE id = ?', [tall]);
+  await shelf.create({ type: 'film', title: 'Alpha' }, { format: 'DVD', place_id: tall });
+  const found = await roomMap(db, owner, clock).find(den, 'alpha', false);
+  expect(found).toEqual({ spots: [], things: [] });
+  expect((await roomMap(db, owner, clock).find(den, 'alpha')).things).toHaveLength(1);
+});
+
+it('adding a shelf photo spine as new keeps what a wish-list title already had', async () => {
+  const wish = await shelf.create({ type: 'book', title: 'Wish Book', creator: 'A. Writer', year: 1999, summary: 'About a wish.', genres: ['Drama'], minutes: 300, note: 'for the aunt', wanted: true });
+  expect(wish.unowned).toBe(true);
+  await shelf.spineSave(tall, [{ add: { title: 'wish book', type: 'book', format: 'Paperback' } }]);
+  const after = await shelf.get(wish.id);
+  expect(after).toMatchObject({ creator: 'A. Writer', year: 1999, summary: 'About a wish.', genres: ['Drama'], minutes: 300, note: 'for the aunt' });
+  expect(after.copies).toHaveLength(1);
+  // The full form still replaces what it is given.
+  const again = await shelf.create({ type: 'book', title: 'Another', creator: 'Old' }, null);
+  expect(again.creator).toBe('Old');
+});
+
+it('saving or moving more than 200 at once is refused with a plain message', async () => {
+  const many = Array.from({ length: 201 }, (_, n) => ({ copy_id: n + 1 }));
+  await expect(shelf.spineSave(tall, many)).rejects.toMatchObject({ status: 400 });
+  await expect(shelf.shelfAdd(tall, many.map((m) => m.copy_id))).rejects.toMatchObject({ status: 400 });
+});

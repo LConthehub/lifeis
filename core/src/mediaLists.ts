@@ -154,7 +154,8 @@ export function mediaLists(db: Db, owner: number, clock: Clock = () => new Date(
   /** The title on a person's own shelf with this type and name, if one is there (watched, owned, wanted or only on a list). */
   async function findTitle(q: Queries, ownerId: number, type: string, title: string): Promise<{ id: number; wanted: number; listed_only: number } | null> {
     const key = labelKey(title);
-    const rows = await q.all<{ id: number; title: string; wanted: number; listed_only: number }>('SELECT id, title, wanted, listed_only FROM media WHERE owner_id = ? AND type = ? ORDER BY id', [ownerId, type]);
+    // A kid typing a title never lands on a title that is for grown-ups only: it gets an entry of its own.
+    const rows = await q.all<{ id: number; title: string; wanted: number; listed_only: number }>(`SELECT id, title, wanted, listed_only FROM media WHERE owner_id = ? AND type = ?${asKid ? ' AND grown_ups = 0' : ''} ORDER BY id`, [ownerId, type]);
     return rows.find((r) => labelKey(r.title) === key) ?? null;
   }
 

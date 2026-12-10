@@ -71,8 +71,16 @@ it('a kid sees the collection without the grown-ups titles: list, search words, 
   expect((await samKid.list()).map((m) => m.title)).toEqual(['Cars']);
   expect((await samKid.list({ q: 'Grim' })).map((m) => m.title)).toEqual([]);
   expect((await samKid.list({ lent: true })).map((m) => m.title)).toEqual(['Cars']);
-  expect((await samKid.list({ wanted: true })).map((m) => m.title)).toEqual(['Kind Wish']);
-  expect(await samKid.wantedCount()).toBe(1);
+  // The Wanted list is the adult's own: a kid asking for it gets the plain collection, and never a wished-for title, its notes or its stars.
+  expect((await samKid.list({ wanted: true })).map((m) => m.title)).toEqual(['Cars']);
+  expect(await samKid.wantedCount()).toBe(0);
+  const wish = (await shelf.list({ wanted: true })).find((m) => m.title === 'Kind Wish')!;
+  await shelf.update(wish.id, { type: 'film', title: 'Kind Wish', wanted: true, note: 'buy it for the aunt' });
+  await expect(samKid.get(wish.id)).rejects.toEqual(problem(404));
+  const listed = await shelf.create({ type: 'film', title: 'Only Listed' });
+  await db.run('UPDATE media SET listed_only = 1 WHERE id = ?', [listed.id]);
+  await expect(samKid.get(listed.id)).rejects.toEqual(problem(404));
+  await expect(samKid.log(listed.id, { day: '2046-03-05' })).rejects.toMatchObject({ status: 403 });
   expect((await shelf.list()).length).toBe(2); // an adult sees both
   await expect(samKid.get(grim.id)).rejects.toEqual(problem(404));
   expect((await samKid.get(cars.id)).title).toBe('Cars');
@@ -148,14 +156,21 @@ it('a copy of a grown-ups title is never checked out to a kid: a member, a typed
   expect((await shelf.checkOut(family.copies[0]!.id, { member_id: sam })).copies[0]!.lent_to).toBe('Sam');
 });
 
-it('marking a title for grown-ups later does not unlend it, and a kid cannot reach it any more', async () => {
+it('a title cannot be made grown-ups only while a kid has a copy, so they are never stuck unable to check it in', async () => {
   const { cars } = await two();
   await samKid.checkOut(cars.copies[0]!.id, {});
+  await expect(shelf.setGrownUps([cars.id], true)).rejects.toEqual(problem(409, 'Sam has a copy of this. Check it in first, then make it grown-ups only.'));
+  await expect(shelf.update(cars.id, { type: 'film', title: 'Cars', grown_ups: true })).rejects.toEqual(problem(409));
+  expect((await shelf.get(cars.id)).grown_ups).toBe(false);
+  expect((await samKid.checkedOut())[0]!.items[0]).toMatchObject({ title: 'Cars' });
+  await samKid.checkIn(cars.copies[0]!.id);
   await shelf.setGrownUps([cars.id], true);
   expect(await samKid.list()).toEqual([]);
-  expect(await samKid.checkedOut()).toEqual([]);
-  await expect(samKid.checkIn(cars.copies[0]!.id)).rejects.toEqual(problem(404));
-  expect((await shelf.checkedOut())[0]!.items[0]).toMatchObject({ title: 'Cars', grown_ups: true });
+  // A copy with an adult or a typed name does not stop it.
+  const other = await shelf.create({ type: 'film', title: 'Other' }, { format: 'DVD' });
+  await shelf.checkOut(other.copies[0]!.id, { to: 'Aunt Joan' });
+  await shelf.setGrownUps([other.id], true);
+  expect((await shelf.checkedOut())[0]!.items[0]).toMatchObject({ title: 'Other', grown_ups: true });
 });
 
 it('the borrower list shows each person once: a sign-in tied to a member, and an adult with a member\'s name, are the member', async () => {
@@ -206,4 +221,19 @@ it('an AI app acting for a kid never reads a grown-ups title off a list', async 
   expect(forKid).toContain('Cars');
   expect(forKid).not.toContain('Grim Night');
   expect(JSON.stringify(await callTool(db, clock, await made(adult), 'get_lists', {}))).toContain('Grim Night');
+});
+
+it('a kid typing a title onto a shared list never lands on the adult grown-ups title of that name', async () => {
+  const { grim } = await two();
+  const list = await mediaLists(db, adult, clock).create({ name: 'Movie night', shared: true });
+  const kidId = (await db.get<{ id: number }>("SELECT id FROM users WHERE username = 'sam'"))!.id;
+  const kidLists = mediaLists(db, kidId, clock, true);
+  const view = await kidLists.add(list.id, { type: 'film', title: 'Grim Night' });
+  expect(view.entries.map((e) => e.title)).toEqual(['Grim Night']);
+  const rows = await db.all<{ id: number; grown_ups: number }>("SELECT id, grown_ups FROM media WHERE title = 'Grim Night' ORDER BY id");
+  expect(rows).toHaveLength(2);
+  expect(view.entries[0]!.media_id).not.toBe(grim.id);
+  // An adult typing the same still finds the adult's own title.
+  const again = await mediaLists(db, adult, clock).add(list.id, { type: 'film', title: 'Grim Night' });
+  expect(again.entries.some((e) => e.media_id === grim.id)).toBe(true);
 });

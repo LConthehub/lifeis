@@ -230,3 +230,13 @@ it('the shelves view and its calls are for adults: a kid is refused, an adult se
     expect(refused.status, address).toBe(403);
   }
 });
+
+it('a kid never reads the adult Wanted list or a title only kept on a list, whatever address they ask', async () => {
+  const { owner, kid } = await house();
+  const wish = (await owner.post('/api/media', { type: 'film', title: 'Kind Wish', wanted: true, note: 'a private note' })).json;
+  expect((await owner.get('/api/media?wanted=1')).json.map((m: { title: string }) => m.title)).toEqual(['Kind Wish']);
+  expect(JSON.stringify((await kid.get('/api/media?wanted=1')).json)).not.toContain('Kind Wish');
+  const direct = await kid.get(`/api/media/${wish.id}`);
+  expect(direct.status).toBe(404);
+  expect(direct.text).not.toContain('a private note');
+});
