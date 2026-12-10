@@ -214,16 +214,43 @@ it('reads the spines on a shelf photo: the photo alone goes, in order, and nothi
   await media(db, ana, clock).create({ type: 'book', title: 'Secret family stew' }, { format: 'Paperback' });
   reply = { choices: [{ message: { content: '```json\n[{"title": "Maps of Nowhere", "creator": "A. Writer", "format": "Paperback"}, "Apple Hill", {"creator": "no title"}]\n```' } }] };
   const got = await me.readSpines(photo);
-  expect(got.spines).toEqual([{ title: 'Maps of Nowhere', creator: 'A. Writer', format: 'Paperback' }, { title: 'Apple Hill', creator: null, format: null }]);
+  expect(got.spines).toEqual([
+    { title: 'Maps of Nowhere', creator: 'A. Writer', format: 'Paperback', type: null, column: null, lying: false },
+    { title: 'Apple Hill', creator: null, format: null, type: null, column: null, lying: false },
+    { title: '', creator: 'no title', format: null, type: null, column: null, lying: false },
+  ]);
+  expect(got.note).toBeNull();
   const sent = asked.at(-1)!;
   const content = (sent.body!.messages as { content: { type: string; text?: string }[] }[])[0]!.content;
-  expect(content[0]!.text).toMatch(/spines from left to right/);
+  expect(content[0]!.text).toMatch(/top to bottom down the leftmost column/);
+  expect(content[0]!.text).toMatch(/Cassette/);
+  expect(content[0]!.text).toMatch(/"lying": true/);
+  expect(content[0]!.text).toMatch(/Blu-ray band/);
   expect(JSON.stringify(sent.body)).not.toContain('Secret family stew');
   reply = { choices: [{ message: { content: 'NOTHING' } }] };
   await expect(me.readSpines(photo)).rejects.toThrow("couldn't read any spines");
   await expect(me.readSpines({ type: 'application/pdf', base64: 'AAAA' })).rejects.toThrow('Choose a photo');
   await db.run("UPDATE user_settings SET value = json_set(value, '$.url', 'https://api.example.com/v1') WHERE user_id = ? AND key = 'assistant'", [ana]);
   await expect(me.readSpines(photo)).rejects.toThrow("a cloud AI hasn't been allowed");
+});
+
+it('a cut-off answer still gives the spines read so far, with a note to read the rest in a second photo', async () => {
+  const me = helper(ana);
+  await me.save({ enabled: true, url: 'http://host.docker.internal:1234/v1', model: 'a-model-that-sees' });
+  const photo = { type: 'image/jpeg', base64: '/9j/4AAQSkZJRg==' };
+  reply = { choices: [{ message: { content: '[{"title": "Maps of Nowhere", "column": 1}, {"title": "Apple, {Hill}", "column": 1}, {"creator": "The Example Band", "type": "tv", "column": 2}, {"title": "Cut of' } }] };
+  const got = await me.readSpines(photo);
+  expect(got.spines.map((s) => s.title)).toEqual(['Maps of Nowhere', 'Apple, {Hill}', '']);
+  expect(got.spines[2]).toMatchObject({ creator: 'The Example Band', type: 'show', column: 2 });
+  expect(got.note).toMatch(/second photo/);
+  reply = { choices: [{ finish_reason: 'length', message: { content: '[{"title": "One"}, {"title": "Two"}]' } }] };
+  expect((await me.readSpines(photo)).note).toMatch(/second photo/);
+  const many = JSON.stringify(Array.from({ length: 230 }, (_, n) => ({ title: `Title ${n + 1}` })));
+  reply = { choices: [{ message: { content: many } }] };
+  const big = await me.readSpines(photo);
+  expect(big.spines).toHaveLength(200);
+  expect(big.spines[199]!.title).toBe('Title 200');
+  expect(big.note).toMatch(/second photo/);
 });
 
 it('reads a store photo for Wanted: the photo alone goes, and it comes back as a suggestion only', async () => {

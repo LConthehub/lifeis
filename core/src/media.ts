@@ -23,7 +23,7 @@ import { atomic, type Db, type Queries, type Value } from './db.ts';
 import { shown } from './displayName.ts';
 import { historyOf, noteHistory, noteMove, placePath, type HistoryEntry } from './history.ts';
 import { placePaths } from './inventory.ts';
-import { matchSpines, type SpineIn, type SpineMatch } from './spines.ts';
+import { matchSpines, MOST_SPINES, type SpineIn, type SpineMatch } from './spines.ts';
 import { Problem } from './problem.ts';
 import { attachTags, onlyTagged, unlink, type TagRef } from './tags.ts';
 import { clean, dayNumber, dayOrNull, inOrder, labelKey, stamp, todayOf, type Clock } from './small.ts';
@@ -856,11 +856,11 @@ function mediaOf(db: Db, owner: number, clock: Clock, view?: KidView) {
       const view = await shelvesOf(db, null);
       // Copies with no place and none on a shelf (a file on a server) are not on any shelf, so they are not offered.
       const copies = view.items.map((i) => ({ copy_id: i.copy_id, media_id: i.media_id, title: i.title, creator: i.creator, format: i.format, type: i.type, place_id: i.place_id }));
-      return { spines: matchSpines(spines.slice(0, 200), copies, placeId), copies: view.items.map((i) => ({ copy_id: i.copy_id, title: i.title, format: i.format, type: i.type, place: i.place })) };
+      return { spines: matchSpines(spines.slice(0, MOST_SPINES), copies, placeId), copies: view.items.map((i) => ({ copy_id: i.copy_id, title: i.title, format: i.format, type: i.type, place: i.place })) };
     },
 
     /**
-     * Put what a shelf photo showed on the shelf, in the photo's order (left to right). Each entry is a copy already
+     * Put what a shelf photo showed on the shelf, in the order the photo was read (a row left to right; columns top to bottom, then the next column). Each entry is a copy already
      * kept, or a new title with a type and format. The copies already on the shelf that the photo did not show stay,
      * after these, in their old order.
      */
@@ -876,6 +876,7 @@ function mediaOf(db: Db, owner: number, clock: Clock, view?: KidView) {
             await ownedCopy(tx, entry.copy_id);
             id = entry.copy_id;
           } else {
+            if (!clean(entry.add.title, 200)) throw new Problem(400, 'Add a title to each new one, or leave it out.');
             const format = clean(entry.add.format, 60);
             if (!format) throw new Problem(400, 'Say the format of each new title.');
             const mediaId = await createIn(tx, { type: entry.add.type, title: entry.add.title, creator: entry.add.creator ?? null }, { format, place_id: placeId });

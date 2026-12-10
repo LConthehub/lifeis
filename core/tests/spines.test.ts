@@ -3,7 +3,8 @@ import { beforeEach, expect, it } from 'vitest';
 import type { Db } from '../src/db.ts';
 import { media, type MediaCollection } from '../src/media.ts';
 import { migrate } from '../src/migrations.ts';
-import { guessKind, spineKey } from '../src/spines.ts';
+import { spinesRead } from '../src/assistant.ts';
+import { guessKind, matchSpines, spineKey, type SpineCopy } from '../src/spines.ts';
 import { memoryDb } from './memoryDb.ts';
 
 let db: Db;
@@ -87,4 +88,68 @@ it('a kid cannot use the spine calls', async () => {
   const view = media(db, kid, clock, { kid: { member: null } });
   await expect(view.spineMatch(tall, [])).rejects.toMatchObject({ status: 403 });
   await expect(view.spineSave(tall, [{ copy_id: 1 }])).rejects.toMatchObject({ status: 403 });
+});
+
+const copy = (id: number, title: string, creator: string | null, place: number | null = null): SpineCopy => ({ copy_id: id, media_id: id, title, creator, format: 'Cassette', type: 'music', place_id: place });
+
+it('guesses cassette and the type the model gave', () => {
+  expect(guessKind('cassette')).toEqual({ type: 'music', format: 'Cassette' });
+  expect(guessKind('8-track')).toEqual({ type: 'music', format: '8-track' });
+  expect(guessKind(null, 'music')).toEqual({ type: 'music', format: '' });
+  expect(guessKind('Cassette', 'tv')).toEqual({ type: 'show', format: 'Cassette' });
+  expect(guessKind(null, 'nonsense')).toEqual({ type: 'book', format: 'Paperback' });
+});
+
+it('keeps the order read and the column of each spine, and reads the column from the answer', () => {
+  const got = spinesRead('[{"title":"Alpha Song","column":1},{"title":"Bravo Song","column":1},{"title":"Charlie Song","column":2},{"title":"Delta Song","column":"two"}]');
+  expect(got.spines.map((s) => [s.title, s.column])).toEqual([['Alpha Song', 1], ['Bravo Song', 1], ['Charlie Song', 2], ['Delta Song', null]]);
+  const m = matchSpines(got.spines, [], 1);
+  expect(m.map((x) => x.title)).toEqual(['Alpha Song', 'Bravo Song', 'Charlie Song', 'Delta Song']);
+  expect(m.map((x) => x.column)).toEqual([1, 1, 2, null]);
+});
+
+it('a spine with only a creator matches the one unused copy of that maker; two copies means check', () => {
+  const one = matchSpines([{ title: '', creator: 'The Example Band', format: 'Cassette', type: 'music' }], [copy(1, 'First Record', 'The Example Band'), copy(2, 'Other Record', 'Someone Else')], 9);
+  expect(one[0]).toMatchObject({ copy_id: 1, status: 'match' });
+  const two = matchSpines([{ title: '', creator: 'The Example Band' }], [copy(1, 'First Record', 'The Example Band'), copy(2, 'Second Record', 'the example band')], 9);
+  expect(two[0]).toMatchObject({ copy_id: null, status: 'check' });
+  // A copy used by an earlier spine is not counted: the second artist-only spine finds exactly one left.
+  const used = matchSpines([{ title: 'First Record' }, { title: '', creator: 'The Example Band' }], [copy(1, 'First Record', 'The Example Band'), copy(2, 'Second Record', 'The Example Band')], 9);
+  expect(used.map((x) => x.copy_id)).toEqual([1, 2]);
+  const none = matchSpines([{ title: '', creator: 'Nobody Here' }], [copy(1, 'First Record', 'The Example Band')], 9);
+  expect(none[0]).toMatchObject({ copy_id: null, status: 'check', type: 'book' });
+});
+
+it('sorts spines into match, check and new', () => {
+  const copies = [copy(1, 'Maps of Nowhere', null), copy(2, 'Garden Atlas', null)];
+  const got = matchSpines([{ title: 'Maps of Nowhere' }, { title: 'Garden Atlsa' }, { title: 'Totally Other Thing', format: 'Cassette' }], copies, 9);
+  expect(got.map((x) => x.status)).toEqual(['match', 'check', 'new']);
+  expect(got[1]!.copy_id).toBe(2);
+  expect(got[2]).toMatchObject({ type: 'music', guess_format: 'Cassette' });
+});
+
+it('a cut-off answer gives every whole item read, and says it was cut', () => {
+  const whole = spinesRead('[{"title":"Alpha Song","creator":"Band One"},{"title":"Bravo Song"}]');
+  expect(whole).toMatchObject({ cut: false });
+  const cut = spinesRead('```json\n[{"title":"Alpha Song","creator":"Band One"},{"title":"Bravo \\"Song\\""},{"title":"Charlie So');
+  expect(cut.cut).toBe(true);
+  expect(cut.spines.map((s) => s.title)).toEqual(['Alpha Song', 'Bravo "Song"']);
+  expect(spinesRead('[{"titl').spines).toEqual([]);
+});
+
+it('reads what lies across the top or flat in front as lying, and keeps it on the spine', () => {
+  const got = spinesRead('[{"title":"Row One"},{"title":"Flat Case","lying":true},{"title":"Row Two"},{"creator":"Band Name","lying":"yes"}]');
+  expect(got.spines.map((s) => s.lying)).toEqual([false, true, false, false]);
+  expect(matchSpines(got.spines, [], 1).map((x) => x.lying)).toEqual([false, true, false, false]);
+});
+
+it('keeps at most 200 spines', () => {
+  const many = JSON.stringify(Array.from({ length: 210 }, (_, n) => ({ title: `Song ${n}` })));
+  const got = spinesRead(many);
+  expect(got.spines).toHaveLength(200);
+  expect(got.cut).toBe(true);
+});
+
+it('will not save a new title with no title', async () => {
+  await expect(shelf.spineSave(tall, [{ add: { title: ' ', type: 'music', format: 'Cassette', creator: 'The Example Band' } }])).rejects.toMatchObject({ status: 400 });
 });
