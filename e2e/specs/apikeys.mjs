@@ -45,6 +45,10 @@ t = await card.locator('[data-new-api-key-reaches]').innerText();
 say('before it is made, it says what anyone with it can do: ' + JSON.stringify(t), /anyone with this key reads and changes jottings, and reads grocery list and shopping\./.test(t));
 await card.getByLabel('Your password, to make it').fill('trial-only-password-8021');
 await shot('making');
+say('each "What it may reach" box stays inside the form on a phone', await card.locator('form[aria-label="Make an API key"]').evaluate((form) => {
+  const edge = form.getBoundingClientRect().right;
+  return [...form.querySelectorAll('fieldset select')].every((s) => s.getBoundingClientRect().right <= edge);
+}));
 await card.getByRole('button', { name: 'Make the key' }).click(); await wait(1000);
 t = await card.locator('[data-new-api-key]').innerText();
 const key = t.match(/lip_[A-Za-z0-9_-]{43}/)?.[0];

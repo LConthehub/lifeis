@@ -26,8 +26,9 @@ function Grants({ areas, grants, onChange, name }) {
       <legend className="text-xs font-medium text-gray-600 dark:text-life-200">What it may reach</legend>
       {areas.map((a) => (
         <label key={a.id} className="flex min-h-[44px] items-center justify-between gap-3 text-sm text-gray-800 dark:text-life-50">
-          <span>{a.label}</span>
-          <select name={`${name}-${a.id}`} aria-label={a.label} value={grants[a.id] ?? ''} className={`${inputClass} ${tall} w-44 flex-none`}
+          <span className="min-w-0">{a.label}</span>
+          {/* inputClass carries w-full, which beat w-44 and pushed the box past the card on a phone. */}
+          <select name={`${name}-${a.id}`} aria-label={a.label} value={grants[a.id] ?? ''} className={`${inputClass.replace('w-full', 'w-40')} ${tall} flex-none`}
             onChange={(e) => { const next = { ...grants }; if (e.target.value) next[a.id] = e.target.value; else delete next[a.id]; onChange(next); }}>
             {CHOICES.map(([v, l]) => <option key={v} value={v}>{l}</option>)}
           </select>
