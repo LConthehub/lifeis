@@ -121,7 +121,7 @@ export function PutUpForm({ data, start, onDone }) {
         </Field>
       </div>
       <Field label="Size (optional)"><input value={form.size} onChange={set('size')} placeholder="e.g. pint" className={inputClass} /></Field>
-      <Field label="Where does it go?">
+      <Field label="Where">
         <PlacePicker value={form.place_id} places={places} onPlaces={setPlaces} onChange={(id) => setForm((f) => ({ ...f, place_id: id }))} />
       </Field>
       <Field label="Use by (optional)"><input type="date" value={form.use_by} onChange={set('use_by')} className={inputClass} /></Field>

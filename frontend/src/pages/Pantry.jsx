@@ -65,7 +65,7 @@ export default function Pantry() {
     <div className="space-y-4">
       <div className="flex flex-wrap items-center gap-2">
         <h1 className="mr-auto text-xl font-semibold text-life-800 dark:text-life-50">Pantry</h1>
-        <button type="button" onClick={() => setView(view === 'batches' ? 'food' : 'batches')} aria-pressed={view === 'batches'} className={`${quietButtonClass} min-h-[44px]`}>{view === 'batches' ? 'Food' : 'Batches'}</button>
+        <button type="button" onClick={() => { loadLog(); setView(view === 'batches' ? 'food' : 'batches'); }} aria-pressed={view === 'batches'} className={`${quietButtonClass} min-h-[44px]`}>{view === 'batches' ? 'Food' : 'Batches'}</button>
         {adult && log && <button type="button" onClick={() => setPutting({})} className={`${quietButtonClass} min-h-[44px]`}>Put up a batch</button>}
         {adult && <button type="button" onClick={() => setScanning(true)} className={`${quietButtonClass} min-h-[44px]`}><Icon of="scan" /> Scan to add</button>}
         {adult && <button type="button" onClick={() => setEditing({ ...BLANK })} className={`${buttonClass} min-h-[44px]`}>+ Add</button>}
