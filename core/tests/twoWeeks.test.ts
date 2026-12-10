@@ -104,6 +104,11 @@ it('puts dinners on the Week and skips days that already have a dinner, and lets
   expect(week).toEqual([[day(1), 'Chicken and rice'], [day(2), 'Takeout'], [day(3), 'Spinach pasta'], [day(4), 'Tacos']]);
   await expect(t.put([])).rejects.toMatchObject({ status: 400 });
   await expect(t.put([{ day: 'tomorrow', title: 'x' }])).rejects.toBeTruthy();
+  // Days more than two weeks apart are refused, and nothing is added.
+  await expect(t.put([{ day: day(5), title: 'Stew' }, { day: day(40), title: 'Chili' }])).rejects.toMatchObject({ status: 400 });
+  // A dinner that can't be added leaves the Week as it was.
+  await expect(t.put([{ day: day(6), title: 'Soup night' }, { day: day(7), recipe_id: 999999 }])).rejects.toMatchObject({ status: 404 });
+  expect((await k.listPlan(day(1), 14)).filter((m) => m.meal === 'dinner')).toHaveLength(4);
 });
 
 // ---------- the AI draft, with a stand-in AI: no real service is ever called ----------

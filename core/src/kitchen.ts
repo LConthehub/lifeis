@@ -1714,6 +1714,25 @@ export function kitchen(db: Db, owner: number, clock: Clock = () => new Date()) 
     },
   });
 
+  function checkPlan(body: PlanInput): void {
+    if (body.meal != null && !MEALS.includes(body.meal)) throw new Problem(400, 'Pick one: breakfast, lunch, dinner or a snack.');
+    if (body.servings != null && !(body.servings > 0 && body.servings <= 1000)) throw new Problem(400, 'Servings is a number above 0');
+    dayNumber(body.day);
+  }
+  async function planIn(tx: Queries, body: PlanInput): Promise<PlannedMeal> {
+    const where = await whereOf(tx, body);
+    // A saved leftover on a night: the meal is named for it, and eating it closes it.
+    const saved = body.leftover_id != null ? await leftovers.open.openOne(tx, body.leftover_id) : null;
+    if (body.recipe_id != null) await readRecipe(tx, body.recipe_id);
+    else if (!clean(body.title) && !saved) throw new Problem(400, 'Choose a recipe, or say what the meal is');
+    const made = await tx.run(
+      `INSERT INTO meal_plan (owner_id, day, meal, recipe_id, title, servings, meal_name_id, any_time, leftover, leftover_id, note, created_at)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+      [owner, body.day, where.meal, body.recipe_id ?? null, clean(body.title, 200) ?? (saved ? clean(saved.label, 200) : null), body.servings ?? null, where.meal_name_id, where.any_time ? 1 : 0,
+        body.leftover || saved ? 1 : 0, saved?.id ?? null, clean(body.note, 500), now()]);
+    return (await planRows(tx, body.day, body.day)).find((row) => row.id === made.lastId)!;
+  }
+
   const part = {
     // ---------- canning and preserving ----------
 
@@ -2507,23 +2526,19 @@ export function kitchen(db: Db, owner: number, clock: Clock = () => new Date()) 
       return planRows(db, ...planWindow(start, days));
     },
 
-    async addPlan(body: PlanInput): Promise<PlannedMeal> {
-      if (body.meal != null && !MEALS.includes(body.meal)) throw new Problem(400, 'Pick one: breakfast, lunch, dinner or a snack.');
-      if (body.servings != null && !(body.servings > 0 && body.servings <= 1000)) throw new Problem(400, 'Servings is a number above 0');
-      dayNumber(body.day);
+    /** Several meals on the Week, all added or none. */
+    async addPlans(bodies: PlanInput[]): Promise<PlannedMeal[]> {
+      for (const body of bodies) checkPlan(body);
       return atomic(db, async (tx) => {
-        const where = await whereOf(tx, body);
-        // A saved leftover on a night: the meal is named for it, and eating it closes it.
-        const saved = body.leftover_id != null ? await leftovers.open.openOne(tx, body.leftover_id) : null;
-        if (body.recipe_id != null) await readRecipe(tx, body.recipe_id);
-        else if (!clean(body.title) && !saved) throw new Problem(400, 'Choose a recipe, or say what the meal is');
-        const made = await tx.run(
-          `INSERT INTO meal_plan (owner_id, day, meal, recipe_id, title, servings, meal_name_id, any_time, leftover, leftover_id, note, created_at)
-           VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-          [owner, body.day, where.meal, body.recipe_id ?? null, clean(body.title, 200) ?? (saved ? clean(saved.label, 200) : null), body.servings ?? null, where.meal_name_id, where.any_time ? 1 : 0,
-            body.leftover || saved ? 1 : 0, saved?.id ?? null, clean(body.note, 500), now()]);
-        return (await planRows(tx, body.day, body.day)).find((row) => row.id === made.lastId)!;
+        const out: PlannedMeal[] = [];
+        for (const body of bodies) out.push(await planIn(tx, body));
+        return out;
       });
+    },
+
+    async addPlan(body: PlanInput): Promise<PlannedMeal> {
+      checkPlan(body);
+      return atomic(db, (tx) => planIn(tx, body));
     },
 
     /**
