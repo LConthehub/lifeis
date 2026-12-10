@@ -30,7 +30,7 @@ import { attachTags, onlyTagged, setByNames, tagsOnto, unlink, type TagRef } fro
 import { addDays, clean, dayNumber, inOrder, labelKey, pictureType, rounded, stamp, todayOf, type Clock } from './small.ts';
 import { cut, folderName, linesAsText, readImport, splitLines, TEXT_LIMIT, toSchemaOrg, type TextLine } from './recipeText.ts';
 import { MAX_PASTED_GROCERIES, readGroceryList, readRecipeFile, recipeKey, type RecipeFile, type Unread } from './recipeFiles.ts';
-import { BOOK_MARK, MAX_BOOK_RECIPES } from './bookRecipes.ts';
+import { BOOK_FLAG, BOOK_MARK, MAX_BOOK_RECIPES } from './bookRecipes.ts';
 import { notFromBook } from './bookImport.ts';
 import { barcodeKey } from './media.ts';
 import { OWN_AISLE_ORDER, sizeOf } from './shopping.ts';
@@ -214,7 +214,8 @@ export type Food = {
 export type LookAlike = { kind: 'same' | 'maybe'; from: { id: number; name: string; recipes: number; in_pantry: boolean }; into: { id: number; name: string; recipes: number; in_pantry: boolean } };
 type GroceryRow = Omit<GroceryItem, 'done' | 'from_plan' | 'amount' | 'cold'> & { done: number; from_plan: number; put_away?: number };
 
-export function kitchen(db: Db, owner: number, clock: Clock = () => new Date()) {
+/** `viewer`: who is signed in, when that is not `owner` (a kid or helper reads as the adult who made their sign-in). Stars are the viewer's own. */
+export function kitchen(db: Db, owner: number, clock: Clock = () => new Date(), viewer: number = owner) {
   const now = () => stamp(clock());
   const today = () => todayOf(clock);
   // Whose rows this sign-in sees: every adult's, for an adult (household.ts). Set before each call.
@@ -465,7 +466,7 @@ export function kitchen(db: Db, owner: number, clock: Clock = () => new Date()) 
       // A step that names a time ('simmer 12 minutes') offers a timer for it in the cooking view.
       timer_minutes: line.part === 'steps' && !line.is_heading ? minutesInStep(line.text) : null,
     }));
-    const star = await q.get<{ recipe_id: number }>('SELECT recipe_id FROM recipe_stars WHERE recipe_id = ? AND user_id = ?', [id, owner]);
+    const star = await q.get<{ recipe_id: number }>('SELECT recipe_id FROM recipe_stars WHERE recipe_id = ? AND user_id = ?', [id, viewer]);
     return {
       ...row,
       go_to: row.go_to === 1,
@@ -547,8 +548,9 @@ export function kitchen(db: Db, owner: number, clock: Clock = () => new Date()) 
     await setByNames(q, owner, 'recipe', id, [...new Set(names.map((t) => cut(t.trim().toLowerCase(), 40)).filter(Boolean))].sort(), now());
   }
 
-  async function createIn(q: Queries, body: RecipeInput): Promise<number> {
+  async function createIn(q: Queries, body: RecipeInput, fromBookImport = false): Promise<number> {
     const values = recipeValues(body);
+    if (fromBookImport) values[8] = BOOK_FLAG;
     const extra = starsAndNutrition(body);
     const prepSteps = (body.prep ?? []).map(tidyStep); // checked before anything is saved
     if (prepSteps.length > 20) throw new Problem(400, 'Keep it to 20 prep steps');
@@ -1905,12 +1907,12 @@ export function kitchen(db: Db, owner: number, clock: Clock = () => new Date()) 
     /** `outward`: the list is going to somewhere outside Life Is (an AI app, the assistant), so recipes from a book are left out. */
     async listRecipes(find: { q?: string | null; tag?: number | string | null; starred?: boolean; goTo?: boolean; outward?: boolean } = {}): Promise<RecipeSummary[]> {
       let sql = `SELECT id, title, description, servings, prep_minutes, cook_minutes, updated_at, rating, nutrition, go_to, EXISTS(SELECT 1 FROM recipe_stars s WHERE s.recipe_id = recipes.id AND s.user_id = ?) AS starred, (SELECT p.added_at FROM recipe_photos p WHERE p.recipe_id = recipes.id) AS photo_added_at FROM recipes WHERE ${mine()}`;
-      const args: Value[] = [owner];
+      const args: Value[] = [viewer];
       if (find.goTo) sql += ' AND go_to = 1';
       if (find.outward) sql += ` AND ${notFromBook()}`;
       if (find.starred) {
         sql += ' AND (go_to = 1 OR EXISTS(SELECT 1 FROM recipe_stars s WHERE s.recipe_id = recipes.id AND s.user_id = ?))';
-        args.push(owner);
+        args.push(viewer);
       }
       if (find.q) {
         sql += " AND (title LIKE ? OR id IN (SELECT recipe_id FROM recipe_lines WHERE part = 'ingredients' AND text LIKE ?))";
@@ -1936,8 +1938,8 @@ export function kitchen(db: Db, owner: number, clock: Clock = () => new Date()) 
       return atomic(db, async (tx) => {
         await readRecipe(tx, id); // 404 unless it is in reach
         if (which === 'household') await tx.run('UPDATE recipes SET go_to = ? WHERE id = ?', [on ? 1 : 0, id]);
-        else if (on) await tx.run('INSERT INTO recipe_stars (recipe_id, user_id, starred_at) VALUES (?, ?, ?) ON CONFLICT(recipe_id, user_id) DO NOTHING', [id, owner, now()]);
-        else await tx.run('DELETE FROM recipe_stars WHERE recipe_id = ? AND user_id = ?', [id, owner]);
+        else if (on) await tx.run('INSERT INTO recipe_stars (recipe_id, user_id, starred_at) VALUES (?, ?, ?) ON CONFLICT(recipe_id, user_id) DO NOTHING', [id, viewer, now()]);
+        else await tx.run('DELETE FROM recipe_stars WHERE recipe_id = ? AND user_id = ?', [id, viewer]);
         return readRecipe(tx, id);
       });
     },
@@ -2033,9 +2035,12 @@ export function kitchen(db: Db, owner: number, clock: Clock = () => new Date()) 
         const extra = starsAndNutrition(body);
         if (values[6] === null) values[6] = before.original_text; // editing never throws away the original
         // A recipe from a book stays marked as one: editing "Where it's from" must not make it shareable.
-        if (before.source_url?.startsWith(BOOK_MARK) && !(typeof values[5] === 'string' && values[5].startsWith(BOOK_MARK))) {
-          const rest = typeof values[5] === 'string' && values[5].trim() ? values[5].trim() : before.source_url.slice(BOOK_MARK.length);
-          values[5] = BOOK_MARK + rest;
+        if ((await tx.get<{ tags: string | null }>('SELECT tags FROM recipes WHERE id = ?', [id]))?.tags === BOOK_FLAG) {
+          values[8] = BOOK_FLAG;
+          if (!(typeof values[5] === 'string' && values[5].startsWith(BOOK_MARK))) {
+            const rest = typeof values[5] === 'string' && values[5].trim() ? values[5].trim() : (before.source_url ?? '').replace(BOOK_MARK, '');
+            values[5] = BOOK_MARK + rest;
+          }
         }
         await tx.run(
           `UPDATE recipes SET title = ?, description = ?, servings = ?, prep_minutes = ?, cook_minutes = ?, source_url = ?,
@@ -2143,7 +2148,7 @@ export function kitchen(db: Db, owner: number, clock: Clock = () => new Date()) 
           try { recipeValues(input); } catch (problem) { failed.push({ name: String(one.title ?? '').slice(0, 100), why: problem instanceof Problem ? problem.message : "It couldn't be read" }); continue; }
           const key = recipeKey(input.title, input.ingredients_text);
           if (kept.has(key)) { already += 1; continue; }
-          ids.push(await createIn(tx, input));
+          ids.push(await createIn(tx, input, true));
           kept.add(key);
         }
         return { added: ids.length, already, ids, failed };

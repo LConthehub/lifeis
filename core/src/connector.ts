@@ -350,7 +350,7 @@ const TOOLS: ToolDef[] = [
       // What the calendar borrows from another part (meals, project dates, chores) shows only when that part is ticked too.
       const part: Record<string, SectionId> = { meal: 'kitchen', use_by: 'kitchen', session: 'projects', due: 'projects', media: 'lists', upkeep: 'things' };
       const own = ['event', 'outside', 'plan'];
-      const entries = (await calendar(db, live.owner, clock).between(today, days))
+      const entries = (await calendar(db, live.owner, clock).between(today, days, null, true))
         .filter((e) => !(e.link && hidden.has(e.link)))
         .filter((e) => own.includes(e.kind) || (part[e.kind] !== undefined && live.sections.includes(part[e.kind]!)))
         .map((e) => e.kind === 'outside'
