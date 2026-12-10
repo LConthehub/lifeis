@@ -125,7 +125,7 @@ export const SHUT: Record<string, string> = {
   'POST kitchen/cook/look': PAGE, 'POST kitchen/cook': PAGE, 'POST kitchen/cook/undo': PAGE,
   'POST kitchen/mealboard/read': IMPORT, 'POST kitchen/mealboard': IMPORT,
   'GET kitchen/pantry/scan': PAGE, 'POST kitchen/pantry/scan': PAGE, 'POST kitchen/pantry/scan/undo': PAGE,
-  'POST kitchen/grocery/paste/read': PAGE,
+  'POST kitchen/grocery/paste/read': PAGE, 'POST kitchen/grocery/note/read': PAGE,
   'GET shopping': 'the shopping page, with prices and savings',
   'PUT shopping/settings': 'a setting, changed only in Settings',
   'PUT shopping/budget': MONEY, 'PUT shopping/marks/:id': MONEY,

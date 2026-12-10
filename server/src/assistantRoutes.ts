@@ -32,6 +32,10 @@ export function assistantRoutes(db: Db, tools?: AssistantTools): Route[] {
     ['POST', /^\/api\/assistant\/read-recipe$/, async (c) => ({
       json: await helper(c).readRecipePhoto({ type: read.maybeText(c.body, 'type'), base64: read.maybeText(c.body, 'base64') }),
     })],
+    // A photo of a handwritten note (a shopping or to-do list), copied out by the model. The photo goes to the model and is not kept.
+    ['POST', /^\/api\/assistant\/read-note$/, async (c) => ({
+      json: await helper(c).readNotePhoto({ type: read.maybeText(c.body, 'type'), base64: read.maybeText(c.body, 'base64') }),
+    })],
     // A photo from a store (a price sign), read by the model and offered for the Wanted list. Not kept; nothing is added.
     ['POST', /^\/api\/assistant\/read-sign$/, async (c) => ({
       json: await helper(c).readSign({ type: read.maybeText(c.body, 'type'), base64: read.maybeText(c.body, 'base64') }),

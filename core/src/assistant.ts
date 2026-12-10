@@ -152,6 +152,10 @@ const COPY_OUT = 'You are shown a photo of a recipe, handwritten or printed. Cop
   'the same amounts and the same order. Do not correct, reword, translate, shorten or add anything, and do not comment. ' +
   'Put the title on the first line. Then the ingredients, one to a line. Then the steps, one to a line. ' +
   'Where a word cannot be read, write [?] in its place. If the photo is not a recipe, or nothing can be read, answer with exactly: NOTHING';
+/** What a model is told when it is handed a photo of a handwritten note: copy the lines out, nothing more. */
+const COPY_NOTE = 'You are shown a photo of a handwritten or printed note, such as a shopping list or a to-do list. Copy out exactly what is written, ' +
+  'one item to a line, in the same words and the same order. Keep amounts such as "2 lb" with their item. Do not correct, reword, translate, shorten ' +
+  'or add anything, and do not comment. Where a word cannot be read, write [?] in its place. If nothing can be read, answer with exactly: NOTHING';
 /**
  * What a model is told when it is handed a photo from a store: a price sign, a shelf tag, or the thing itself. It
  * reads; it doesn't guess a price that isn't shown. The answer is a small piece of JSON Life Is checks.
@@ -671,6 +675,32 @@ export function assistant(db: Db, owner: number, clock: Clock = () => new Date()
       const text = answerOnly(said).replace(/^```[a-z]*\s*|\s*```$/g, '').trim();
       if (!text || /^NOTHING\.?$/i.test(text)) throw new Problem(400, "The model couldn't read a recipe in that photo. A sharper photo, straight on and in good light, reads best.");
       return { text: text.slice(0, 20_000) };
+    },
+
+    /**
+     * The lines of a handwritten note (a shopping list, a to-do list), copied out by the model at the address you gave,
+     * for handwriting the reader built into Life Is can't make out. Only the photo goes, only when asked, and none of
+     * your records go with it. Nothing is added here: the page shows the lines to check first. The photo is not kept.
+     */
+    async readNotePhoto(picture: { type?: string | null; base64?: string | null }): Promise<{ text: string }> {
+      const type = picture.type ?? '';
+      const data = (picture.base64 ?? '').replace(/\s+/g, '');
+      if (!/^image\/(jpeg|png|webp)$/.test(type) || !/^[A-Za-z0-9+/]+=*$/.test(data)) throw new Problem(400, 'Choose a photo saved as JPEG or PNG.');
+      if (data.length * 0.75 > MAX_PICTURE_BYTES) throw new Problem(400, 'That photo is too large to send. Take it again a little further back.');
+      const saved = await kept();
+      const k = saved.photo_model ? { ...saved, model: saved.photo_model } : saved;
+      if (!k.enabled) throw new Problem(409, 'Turn the assistant on in Settings, under "Connections"');
+      if (k.source === 'phone') throw new Problem(409, "The phone's built-in AI can't look at photos. Choose a model at an address in Settings to read handwriting.");
+      if (!isLocal(k.url) && !k.cloud_ok) throw new Problem(409, "The assistant's address isn't on this computer or your network, and a cloud AI hasn't been allowed");
+      const got = await call(k, '/chat/completions', JSON.stringify({
+        ...(k.model ? { model: k.model } : {}), ...tuned(k, 0, 3000),
+        messages: [{ role: 'user', content: [{ type: 'text', text: COPY_NOTE }, { type: 'image_url', image_url: { url: `data:${type};base64,${data}` } }] }],
+      }));
+      const said = (got.choices as { message?: { content?: unknown } }[] | undefined)?.[0]?.message?.content;
+      if (typeof said !== 'string') throw new Problem(400, "The model's server sent something that isn't an answer. Is it a model that can look at pictures?");
+      const text = answerOnly(said).replace(/^```[a-z]*\s*|\s*```$/g, '').trim();
+      if (!text || /^NOTHING\.?$/i.test(text)) throw new Problem(400, "The model couldn't read a note in that photo. A sharper photo, straight on and in good light, reads best.");
+      return { text: text.slice(0, 5_000) };
     },
 
     /**

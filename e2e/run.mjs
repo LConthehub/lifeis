@@ -136,6 +136,7 @@ const SUITE = [
   { specs: ['allergies'], account: TRIAL },
   { specs: ['shopping-home'], account: TRIAL },
   { specs: ['you-have-this'], account: TRIAL },
+  { specs: ['note-scan'], account: TRIAL },
   { specs: ['shopping-lists'], account: TRIAL },
   { specs: ['next-trip'], account: TRIAL },
   { specs: ['checkout'], account: TRIAL },
