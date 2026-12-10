@@ -75,7 +75,9 @@ export type HomeSummary = {
   kitchen: { meals: PlannedMeal[]; to_buy: number; short: EquipmentShortage[]; use_up: { soon: string[]; suggestion: { recipe_id: number; title: string; uses: string[] } | null } | null;
     /** Leftovers on their last safe day or the day before (or past it), the soonest first. */
     eat_soon: { id: number; label: string; days_left: number }[] };
-  pantry: { low: string[]; expiring: { name: string; days_left: number }[] };
+  pantry: { low: string[]; expiring: { name: string; days_left: number }[];
+    /** Canned batches put up before today whose jars have not been checked for a seal yet. */
+    seals: { id: number; what: string; count: number }[] };
   projects: ProjectSummary[];
   /** The home service links the person pinned, and may still see. */
   services: ServiceView[];
@@ -219,7 +221,7 @@ export function home(db: Db, owner: number, clock: Clock = () => new Date(), fet
         day, cards, first: saved ? null : cards.find((key) => key === asked) ?? null,
         choices: inOrder.map((card) => ({ key: card.key, label: card.label, about: card.about, shown: !out.includes(card.key) })),
         custom_order: saved !== null, usual: leading(offeredKeys, lead),
-        days: [], kitchen: { meals: [], to_buy: 0, short: [], use_up: null, eat_soon: [] }, pantry: { low: [], expiring: [] }, projects: [],
+        days: [], kitchen: { meals: [], to_buy: 0, short: [], use_up: null, eat_soon: [] }, pantry: { low: [], expiring: [], seals: [] }, projects: [],
         services: [], things: { low: [], total: 0 }, ammo: [], upkeep: [], collection: { total: 0, wanted: 0, lent: [], lately: [], added: [], added_count: 0 },
         coming: { lines: [], holidays: [], upkeep: [] }, coupons: { currency: '$', soon: [] }, weather: null,
         week: { start: day, end: day, events: null, meals_planned: null, meals_cooked: null, sessions: null, minutes: null, enjoyed: null },
@@ -251,6 +253,7 @@ export function home(db: Db, owner: number, clock: Clock = () => new Date(), fet
           summary.pantry = {
             low: pantry.low,
             expiring: pantry.items.filter((item) => item.days_left !== null && item.days_left <= 3).map((item) => ({ name: item.name, days_left: item.days_left! })),
+            seals: (await k.sealChecks()).map((b) => ({ id: b.id, what: b.what, count: b.count })),
           };
         }
       }

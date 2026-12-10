@@ -672,6 +672,35 @@ it('a leftover whose food is not in the pantry comes in as a plain leftover, and
   for (const kind of old.kinds) expect(kind.ok, `${kind.key}: ${kind.problem}`).toBe(true);
 });
 
+it('canning batches go out and come back: the method, recipe source, place, seal check and note, linked to the pantry food; a second time adds nothing; an older download still comes in', async () => {
+  const mine = kitchen(db, ana, clock);
+  const room = (await db.run('INSERT INTO places (owner_id, parent_id, name, created_at) VALUES (?, NULL, ?, ?)', [ana, 'Cellar', 'now'])).lastId;
+  const made = await mine.putUp({ what: 'Peaches', method: 'Water bath canning', source: 'USDA guide', count: 7, size: 'pint', place_id: room, use_by: '2047-03-05', note: 'Loretta helped' });
+  await mine.putUp({ what: 'Green beans', method: 'Freezing', count: 4, unit: 'container', made_on: '2046-03-01' });
+  await mine.nextYearNote(made.id, 'Make double');
+  const split = await splitDownload((await exportEverything(db, ana, clock)).bytes);
+  const rows = rowsOf(split, 'preserving.csv');
+  expect(rows[0]).toContain('Recipe from');
+  expect(rows.join('|')).toContain('USDA guide');
+  expect(rows.join('|')).toContain('Make double');
+  const done = await bringIn(bob, (await exportEverything(db, ana, clock)).bytes, ['places', 'pantry', 'preserving']);
+  for (const kind of done.kinds) expect(kind.ok, `${kind.key}: ${kind.problem}`).toBe(true);
+  expect(done.kinds.find((k) => k.key === 'preserving')).toMatchObject({ found: 2, fresh: 2 });
+  const theirs = await kitchen(db, bob, clock).preserving();
+  expect(theirs.batches.map((b) => [b.what, b.method, b.source, b.count, b.unit, b.size, b.use_by, b.place, b.seal_state, b.next_year, b.left]).sort()).toEqual([
+    ['Green beans', 'Freezing', null, 4, 'container', null, null, null, null, null, 4],
+    ['Peaches', 'Water bath canning', 'USDA guide', 7, 'jar', 'pint', '2047-03-05', 'Cellar', 'pending', 'Make double', 7],
+  ]);
+  const again = await bringIn(bob, (await exportEverything(db, ana, clock)).bytes, ['places', 'pantry', 'preserving']);
+  for (const kind of again.kinds) expect(kind.fresh, kind.key).toBe(0);
+  expect((await db.get<{ n: number }>('SELECT COUNT(*) AS n FROM preserve_batches WHERE owner_id = ?', [bob]))!.n).toBe(2);
+  // A download from before canning batches.
+  const { files } = split;
+  delete files['preserving.csv'];
+  const old = await bringInDownload(db, ana, files, KINDS.filter((k) => k.importable).map((k) => k.key), clock);
+  for (const kind of old.kinds) expect(kind.ok, `${kind.key}: ${kind.problem}`).toBe(true);
+});
+
 it('a download from before the MealBoard parts still comes in, with the new parts simply left out', async () => {
   await fillMealBoard(ana);
   const { files } = await splitDownload((await exportEverything(db, ana, clock)).bytes);

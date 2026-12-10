@@ -2995,6 +2995,36 @@ export const MIGRATIONS: Migration[] = [
       `ALTER TABLE api_keys ADD COLUMN made_by INTEGER REFERENCES users(id) ON DELETE SET NULL`,
     ],
   },
+  {
+    number: 130,
+    name: 'canning and preserving: a log of the batches put up, with where the jars went in the pantry',
+    statements: [
+      // One row for each batch put up. The jars themselves are pantry food (pantry_id, and pantry_batch_id while the food is kept in parts);
+      // how many are left is read from the pantry. seal_state is null (not asked), 'pending' (ask the next morning) or 'done'.
+      `CREATE TABLE preserve_batches (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        owner_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+        what TEXT NOT NULL,
+        method TEXT NOT NULL,
+        source TEXT,
+        made_on TEXT NOT NULL,
+        count INTEGER NOT NULL,
+        unit TEXT NOT NULL DEFAULT 'jar',
+        size TEXT,
+        note TEXT,
+        use_by TEXT,
+        place_id INTEGER REFERENCES places(id) ON DELETE SET NULL,
+        pantry_id INTEGER REFERENCES pantry(id) ON DELETE SET NULL,
+        pantry_batch_id INTEGER,
+        seal_state TEXT,
+        unsealed INTEGER NOT NULL DEFAULT 0,
+        ended_on TEXT,
+        next_year TEXT,
+        created_at TEXT NOT NULL
+      )`,
+      `CREATE INDEX idx_preserve_batches_owner ON preserve_batches(owner_id, made_on)`,
+    ],
+  },
 ];
 
 export const LATEST =MIGRATIONS[MIGRATIONS.length - 1]!.number;

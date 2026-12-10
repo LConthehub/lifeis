@@ -10,6 +10,7 @@ import PlacePicker from '../components/PlacePicker';
 import { FoodDatalist, useFoodSuggestions } from '../components/FoodSuggestions';
 import { TagPicker, TagWords, saveTags } from '../components/tags';
 import { SnapChoice, SnapTag } from '../components/SnapTag';
+import { BatchesView, PutUpSheet, SealCheck, again, usePreserving } from '../components/Preserving';
 import Modal, { Field, inputClass, buttonClass, quietButtonClass, cardClass, errorMessage, HowThisWorks } from '../components/ui';
 
 const BLANK = { name: '', quantity: '', unit: '', place_id: '', expires_on: '', low_at: '', frozen_on: '' };
@@ -34,6 +35,9 @@ export default function Pantry() {
   const [toggled, setToggled] = useState({});     // spot path -> opened or folded by the person
   const [more, setMore] = useState(new Set());    // spots showing every food, not the first five
   const [closeAsks, setCloseAsks] = useState(0);   // the scan sheet's X was pressed; the sheet decides whether to ask first
+  const [view, setView] = useState('food');         // 'food' or 'batches' (the canning and preserving log)
+  const [putting, setPutting] = useState(null);     // the form to put up a batch: its starting answers, or null when closed
+  const [log, loadLog] = usePreserving();
   // A kid can look at the pantry and not change it, so nothing here asks them to.
   const adult = useSignInKind() === 'adult';
   const load = useCallback(() => { axios.get('/api/kitchen/pantry').then(({ data: d }) => setData(d)).catch(() => setData(false)); }, []);
@@ -61,6 +65,8 @@ export default function Pantry() {
     <div className="space-y-4">
       <div className="flex flex-wrap items-center gap-2">
         <h1 className="mr-auto text-xl font-semibold text-life-800 dark:text-life-50">Pantry</h1>
+        <button type="button" onClick={() => { loadLog(); setView(view === 'batches' ? 'food' : 'batches'); }} aria-pressed={view === 'batches'} className={`${quietButtonClass} min-h-[44px]`}>{view === 'batches' ? 'Food' : 'Batches'}</button>
+        {adult && log && <button type="button" onClick={() => setPutting({})} className={`${quietButtonClass} min-h-[44px]`}>Put up a batch</button>}
         {adult && <button type="button" onClick={() => setScanning(true)} className={`${quietButtonClass} min-h-[44px]`}><Icon of="scan" /> Scan to add</button>}
         {adult && <button type="button" onClick={() => setEditing({ ...BLANK })} className={`${buttonClass} min-h-[44px]`}>+ Add</button>}
       </div>
@@ -70,9 +76,11 @@ export default function Pantry() {
           {data.expiring.length > 0 && <>Check the dates: {data.expiring.join(', ')}.</>}
         </p>
       )}
-      <LeftoversSection adult={adult} onChanged={load} />
-      <UseItUp key={data.items.map((p) => `${p.id}${p.expires_on}`).join()} />
-      {data.items.length === 0 ? (
+      {log && <SealCheck seals={log.seals} onChanged={() => { loadLog(); load(); }} />}
+      {view === 'batches' && log && <BatchesView data={log} adult={adult} onMakeAgain={(b) => setPutting(again(b))} onChanged={loadLog} />}
+      {view === 'food' && <LeftoversSection adult={adult} onChanged={load} />}
+      {view === 'food' && <UseItUp key={data.items.map((p) => `${p.id}${p.expires_on}`).join()} />}
+      {view === 'batches' ? null : data.items.length === 0 ? (
         <div className={`${cardClass} space-y-2 text-sm text-gray-600 dark:text-life-100`}>
           <Art slot="empty" className="mx-auto block h-12 w-12" />
           {adult ? (
@@ -147,6 +155,7 @@ export default function Pantry() {
           </div>
         </section>
       )}
+      {putting && log && <PutUpSheet data={log} start={putting} onClose={() => setPutting(null)} onDone={() => { setPutting(null); setView('batches'); loadLog(); load(); }} />}
       {scanning && (
         <Modal title="Scan to add to the pantry" onClose={() => setCloseAsks((n) => n + 1)}>
           <ScanToPantry onChanged={load} closeAsks={closeAsks} onClose={() => { setScanning(false); setCloseAsks(0); load(); }} />

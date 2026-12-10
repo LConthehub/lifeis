@@ -38,6 +38,7 @@ import * as units from './units.ts';
 import { isFreezerPath, isFridgePath, thawUseByDays } from './thaw.ts';
 import { openedUseByDays } from './opened.ts';
 import { leftoversPart } from './leftovers.ts';
+import { preservingPart, type JarRef } from './preserving.ts';
 import { coldFoods, coldOfAisle } from './coldLast.ts';
 import { noteCheckOff, takeBackCheckOff } from './aisleLearn.ts';
 import { snapOf, snapOn } from './snap.ts';
@@ -1616,7 +1617,79 @@ export function kitchen(db: Db, owner: number, clock: Clock = () => new Date()) 
     },
   });
 
+  // ==================== CANNING AND PRESERVING ====================
+
+  /** The part of a food that is this batch of jars: by its id, else by its place and use-by day, else the only part left. */
+  async function jarsPart(q: Queries, row: PantryRow, ref: JarRef): Promise<{ parts: Draft[]; at: Draft | undefined }> {
+    const parts = await draftsOf(q, row);
+    let at = ref.batch_id !== null ? parts.find((d) => d.id === ref.batch_id) : undefined;
+    at ??= parts.find((d) => d.place_id === ref.place_id && d.expires_on === ref.use_by);
+    if (!at && parts.length === 1 && parts[0]!.quantity > 0
+      && !(await q.get('SELECT 1 AS x FROM preserve_batches WHERE pantry_id = ? AND id != ? LIMIT 1', [ref.pantry_id, ref.id]))) at = parts[0];
+    return { parts, at };
+  }
+
+  const preserving = preservingPart({
+    db, owner, now, today, mine,
+    async fridge(q) {
+      await firstPantryUse(q);
+      const fridges = await fridgePlaces(q);
+      return (fridges.find((f) => f.path === 'Kitchen › Fridge') ?? fridges[0])?.id ?? kitchenSpot(q, 'Fridge', true);
+    },
+    async placePath(q, id, check = false) {
+      if (id === null) return null;
+      const paths = placePaths(await q.all(`SELECT id, parent_id, name, note FROM places WHERE ${mine('owner_id')}`));
+      const path = paths.get(id) ?? null;
+      if (check && path === null) throw new Problem(404, "That place isn't one of yours");
+      return path;
+    },
+    async putJars(q, body) {
+      await firstPantryUse(q);
+      const ingredient = await ingredientId(q, body.name, 'said');
+      if (!ingredient) throw new Problem(400, 'Say what it is');
+      const unit = units.canonical(body.unit);
+      const row = await pantryRow(q, ingredient);
+      if (!row) {
+        const made = await q.run('INSERT INTO pantry (owner_id, ingredient_id, quantity, unit, place_id, expires_on, frozen_on, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)',
+          [owner, ingredient, body.count, unit, body.place_id, body.expires_on, body.frozen_on, now()]);
+        return { pantry_id: made.lastId, batch_id: null };
+      }
+      if (row.quantity === null || row.quantity === 0) {
+        // Used up, or only "some": the new jars are the food now.
+        await q.run('DELETE FROM pantry_batches WHERE pantry_id = ?', [row.id]);
+        await q.run('UPDATE pantry SET quantity = ?, unit = ?, about = 0, place_id = ?, expires_on = ?, frozen_on = ?, opened_on = NULL, thawed_on = NULL, updated_at = ? WHERE id = ?',
+          [body.count, unit, body.place_id, body.expires_on, body.frozen_on, now(), row.id]);
+        return { pantry_id: row.id, batch_id: null };
+      }
+      const more = units.convert(body.count, unit, row.unit);
+      if (more === null) throw new Problem(400, 'The pantry keeps this food in a different unit. Change its unit in the pantry, or give this batch another name.');
+      const parts = await draftsOf(q, row);
+      const piece: Draft = { id: -1, quantity: more, place_id: body.place_id, opened_on: null, expires_on: body.expires_on, frozen_on: body.frozen_on, thawed_on: null };
+      await writeBatches(q, row, [...parts, piece], rounded(row.quantity + more, 4));
+      return { pantry_id: row.id, batch_id: piece.id > 0 ? piece.id : null };
+    },
+    async jarsLeft(q, ref) {
+      const row = await q.get<PantryRow & { updated_at: string }>(`SELECT * FROM pantry WHERE id = ? AND ${mine()}`, [ref.pantry_id]);
+      if (!row) return { left: 0, changed_on: null };
+      if (row.quantity === null) return { left: ref.count, changed_on: null };
+      const { at } = await jarsPart(q, row, ref);
+      return { left: at ? at.quantity : 0, changed_on: row.updated_at ? row.updated_at.slice(0, 10) : null };
+    },
+    async takeJars(q, ref, count) {
+      const row = await q.get<PantryRow>(`SELECT * FROM pantry WHERE id = ? AND ${mine()}`, [ref.pantry_id]);
+      if (!row || row.quantity === null) return;
+      const { parts, at } = await jarsPart(q, row, ref);
+      if (!at) return;
+      at.quantity = Math.max(0, rounded(at.quantity - count, 4));
+      await writeBatches(q, row, parts);
+    },
+  });
+
   const part = {
+    // ---------- canning and preserving ----------
+
+    ...preserving.part,
+
     // ---------- leftovers ----------
 
     ...leftovers.part,

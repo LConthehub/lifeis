@@ -5,6 +5,7 @@ import { onDevice } from '../where';
 import { AskCard } from '../components/Assistant';
 import AskBack from '../components/AskBack';
 import TripCard from '../components/TripCard';
+import { SealCheck } from '../components/Preserving';
 import { Badge, Open } from '../components/ServiceLinks';
 import { StartCard, WeeklyCard, START_CHANGED } from '../components/Start';
 import { RoutinesCard } from '../components/Routines';
@@ -297,8 +298,9 @@ export default function Home({ user }) {
       ),
     pantry: shows('pantry') && (
         <Card title="Pantry" to="/pantry">
-          {s.pantry.low.length === 0 && s.pantry.expiring.length === 0 ? <Quiet>Nothing running low, nothing to use up.</Quiet> : (
+          {s.pantry.low.length === 0 && s.pantry.expiring.length === 0 && !(s.pantry.seals || []).length ? <Quiet>Nothing running low, nothing to use up.</Quiet> : (
             <div className="space-y-2 text-sm text-gray-800 dark:text-life-50">
+              <SealCheck seals={s.pantry.seals} onChanged={load} />
               {s.pantry.expiring.length > 0 && (
                 <p><span className="font-medium">Check the dates:</span> {s.pantry.expiring.map((p) => `${p.name} (${p.days_left < 0 ? 'past its date' : p.days_left === 0 ? 'today' : `${p.days_left} days`})`).join(', ')}</p>
               )}

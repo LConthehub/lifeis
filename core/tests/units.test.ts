@@ -43,6 +43,13 @@ describe('a dozen', () => {
     expect(amount(2, 'dozen')).toBe('2 dozen');
     expect(amount(1, 'dozen')).toBe('1 dozen');
   });
+
+  it('says containers, pouches and tubes when there is more than one, as put-up batches use them', () => {
+    expect(amount(4, 'container')).toBe('4 containers');
+    expect(amount(1, 'container')).toBe('1 container');
+    expect(amount(3, 'pouch')).toBe('3 pouches');
+    expect(amount(2, 'tube')).toBe('2 tubes');
+  });
 });
 
 it('units convert only within their kind', () => {
