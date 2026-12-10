@@ -164,6 +164,16 @@ const READ_SIGN = 'You are shown a photo taken in a store: a price sign, a shelf
   'store: the store, only if the photo shows it. item_number: the store\'s item or product number, only if shown. ' +
   'until: when a sale or rebate ends, only if shown. Leave out anything the photo does not show; never guess. ' +
   'If the photo shows no thing to buy, answer with exactly: NOTHING';
+/**
+ * What a model is told when it is handed a photo of a shelf. It reads the spines left to right and nothing else. The
+ * answer is JSON Life Is checks; matching to the collection happens here, never by sending the collection to the model.
+ */
+const READ_SPINES = 'You are shown a photo of a shelf of books, discs, tapes or games, seen from the front. ' +
+  'List the spines from left to right. Answer with only one JSON array and nothing else, like ' +
+  '[{"title": "Maps of Nowhere", "creator": "A. Writer", "format": "Paperback"}, {"title": "Apple Hill"}]. ' +
+  'title: the title as printed on the spine. creator: the author or artist, only if the spine shows it. ' +
+  'format: one word such as Paperback, Hardcover, DVD, Blu-ray, VHS, CD or Vinyl, only if you can see it. ' +
+  'Skip anything you cannot read, and never guess a title or a name. If the photo shows no spines, answer with exactly: NOTHING';
 /** A photo no larger than this is sent as it is; the page shrinks photos well below it. */
 const MAX_PICTURE_BYTES = 4_000_000;
 
@@ -238,6 +248,28 @@ export function signReading(said: string): { name: string; price: string | null;
   const name = word('name', 200);
   if (!name) return null;
   return { name, price: word('price', 30), store: word('store', 60), item_number: word('item_number', 40), until: word('until', 40) };
+}
+
+/** The model's reading of a shelf photo, checked: plain short words, left to right, at most 200 spines. */
+export type Spine = { title: string; creator: string | null; format: string | null };
+export function spinesReading(said: string): Spine[] {
+  const text = answerOnly(said).replace(/^```[a-z]*\s*|\s*```$/g, '').trim();
+  if (!text || /^NOTHING\.?$/i.test(text)) return [];
+  const json = /\[[\s\S]*\]/.exec(text)?.[0] ?? /\{[\s\S]*\}/.exec(text)?.[0];
+  if (!json) return [];
+  let got: unknown;
+  try { got = JSON.parse(json); } catch { return []; }
+  const list = Array.isArray(got) ? got : got && typeof got === 'object' && Array.isArray((got as { spines?: unknown }).spines) ? (got as { spines: unknown[] }).spines : [];
+  const out: Spine[] = [];
+  for (const one of list) {
+    const row = typeof one === 'string' ? { title: one } : one && typeof one === 'object' ? one as Record<string, unknown> : null;
+    if (!row) continue;
+    const word = (name: string, most: number) => (typeof row[name] === 'string' ? clean(row[name] as string, most) : null);
+    const title = word('title', 200);
+    if (title) out.push({ title, creator: word('creator', 120), format: word('format', 40) });
+    if (out.length >= 200) break;
+  }
+  return out;
 }
 
 const has = (search: string) => { const word = search.toLowerCase(); return (...texts: (string | null | undefined)[]) => texts.some((t) => (t ?? '').toLowerCase().includes(word)); };
@@ -702,6 +734,32 @@ export function assistant(db: Db, owner: number, clock: Clock = () => new Date()
         suggestions: [wantedSuggestion(sign.name, note)],
         given: { photo: `one photo (${type}), and nothing else`, model: k.model || 'the default model', read: sign },
       };
+    },
+
+    /**
+     * The spines on a photo of a shelf, read left to right by the model at the address you gave. Only the photo
+     * goes; none of your records go with it, and nothing is saved here. Matching to your Collection happens on this
+     * side, in media.ts.
+     */
+    async readSpines(picture: { type?: string | null; base64?: string | null }): Promise<{ spines: Spine[]; given: Record<string, unknown> }> {
+      const type = picture.type ?? '';
+      const data = (picture.base64 ?? '').replace(/\s+/g, '');
+      if (!/^image\/(jpeg|png|webp)$/.test(type) || !/^[A-Za-z0-9+/]+=*$/.test(data)) throw new Problem(400, 'Choose a photo saved as JPEG or PNG.');
+      if (data.length * 0.75 > MAX_PICTURE_BYTES) throw new Problem(400, 'That photo is too large to send. Take it again a little further back.');
+      const saved = await kept();
+      const k = saved.photo_model ? { ...saved, model: saved.photo_model } : saved;
+      if (!k.enabled) throw new Problem(409, 'Turn the assistant on in Settings, under "Connections"');
+      if (k.source === 'phone') throw new Problem(409, "The phone's built-in AI can't look at photos. Choose a model at an address in Settings to read photos.");
+      if (!isLocal(k.url) && !k.cloud_ok) throw new Problem(409, "The assistant's address isn't on this computer or your network, and a cloud AI hasn't been allowed");
+      const got = await call(k, '/chat/completions', JSON.stringify({
+        ...(k.model ? { model: k.model } : {}), ...tuned(k, 0, 4000),
+        messages: [{ role: 'user', content: [{ type: 'text', text: READ_SPINES }, { type: 'image_url', image_url: { url: `data:${type};base64,${data}` } }] }],
+      }));
+      const said = (got.choices as { message?: { content?: unknown } }[] | undefined)?.[0]?.message?.content;
+      if (typeof said !== 'string') throw new Problem(400, "The model's server sent something that isn't an answer. Is it a model that can look at pictures?");
+      const spines = spinesReading(said);
+      if (spines.length === 0) throw new Problem(400, "The model couldn't read any spines in that photo. A sharper photo, straight on and in good light, reads best.");
+      return { spines, given: { photo: `one photo (${type}), and nothing else`, model: k.model || 'the default model' } };
     },
 
     /**

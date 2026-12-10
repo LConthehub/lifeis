@@ -157,6 +157,15 @@ export function enjoyingRoutes(db: Db, follow?: FollowTools): Route[] {
       return { json: await shelf(c).shelves({ q }) };
     }],
     ['POST', at('media/shelves/:id/add'), async (c) => ({ json: await shelf(c).shelfAdd(c.id, read.wholes(c.body, 'copy_ids')) })],
+    // Reading a shelf photo's spines (the photo goes to the person's model in assistantRoutes.ts; these never send anything): match them to copies, then save what the person approved.
+    ['POST', at('media/shelves/:id/spines/match'), async (c) => ({
+      json: await shelf(c).spineMatch(c.id, read.records(c.body, 'spines').map((r) => ({ title: read.text(r, 'title'), creator: read.maybeText(r, 'creator'), format: read.maybeText(r, 'format') }))),
+    })],
+    ['POST', at('media/shelves/:id/spines'), async (c) => ({
+      json: await shelf(c).spineSave(c.id, read.records(c.body, 'entries').map((r) => (read.maybeWhole(r, 'copy_id') !== null
+        ? { copy_id: read.maybeWhole(r, 'copy_id')! }
+        : { add: { title: read.text(r, 'title'), type: read.text(r, 'type'), format: read.text(r, 'format'), creator: read.maybeText(r, 'creator') } }))),
+    })],
     ['POST', at('media/copies/:id/shelf-move'), async (c) => ({ json: await shelf(c).shelfMove(c.id, read.text(c.body, 'way')) })],
     ['GET', at('media/formats'), async (c) => ({ json: await shelf(c).formats(c.query.get('type') ?? 'other') })],
     ['GET', at('media/:id'), async (c) => ({ json: await shelf(c).get(c.id) })],
