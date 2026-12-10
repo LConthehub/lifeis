@@ -77,6 +77,10 @@ say('recipes come best first, ready ones before the rest, and far off ones are l
 say('it says what is short and what to use soon', /Short on: lemon/.test(t) && /Use soon: chicken thighs, spinach/.test(t) && /Uses food to use soon: chicken thighs/.test(t));
 say('a Mine star shows on Cream rice', (await dialog.locator('[data-recipe] [data-star="mine"]').count()) === 1);
 say('no AI section while the assistant is off', (await dialog.locator('[data-ai-plan]').count()) === 0);
+say('the recipes to pick from come before the 14 days, so they are near the top on a phone', await dialog.evaluate((d) => {
+  const recipes = d.querySelector('[aria-label="Recipes you can make"]'), days = d.querySelector('[data-days]');
+  return Boolean(recipes && days && (recipes.compareDocumentPosition(days) & Node.DOCUMENT_POSITION_FOLLOWING));
+}));
 await page.screenshot({ path: shots + '/two-week-picker-375.png' });
 
 const addButton = (title) => dialog.getByRole('button', { name: `Put ${title} on a day` });
