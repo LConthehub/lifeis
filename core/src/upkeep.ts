@@ -420,7 +420,10 @@ export function upkeep(db: Db, viewer: number, clock: Clock = () => new Date()) 
    * the chores given to their own child; a helper sees the chores an adult shared with them (server/src/kinds.ts).
    */
   const me = Number(viewer);
-  const others = `(j.kind = 'chore' AND (j.assigned_member = (SELECT member_id FROM users WHERE id = ${me} AND kind = 'kid') OR (SELECT kind FROM users WHERE id = ${me}) = 'helper'))`;
+  // A helper sees only the chores an adult gave them. A helper that had the chore list before (scoped = 0) sees them all until one is given (signins.ts).
+  const others = `(j.kind = 'chore' AND (j.assigned_member = (SELECT member_id FROM users WHERE id = ${me} AND kind = 'kid')
+    OR ((SELECT kind FROM users WHERE id = ${me}) = 'helper' AND (EXISTS (SELECT 1 FROM helper_shares s WHERE s.helper_id = ${me} AND s.part = 'things/upkeep' AND s.scoped = 0)
+      OR j.id IN (SELECT chore_id FROM helper_gives WHERE helper_id = ${me} AND chore_id IS NOT NULL)))))`;
 
   async function rows(q: Queries, where = '', args: Value[] = []): Promise<JobRow[]> {
     return q.all<JobRow>(

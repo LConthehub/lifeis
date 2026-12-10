@@ -344,8 +344,8 @@ const BASE = `SELECT r.id, r.owner_id, r.name, r.kind, r.for_user, r.for_member,
   FROM routines r LEFT JOIN users fu ON fu.id = r.for_user LEFT JOIN household_members hm ON hm.id = r.for_member LEFT JOIN pets pt ON pt.id = r.for_pet`;
 /**
  * What a person may see and tick: their own, ones made for them, and everyone's (a pet's routine is everyone's). A kid sees
- * only the ones for their own child, and a helper only the ones for the household's children and pets (an adult shares
- * them by name, see server/src/kinds.ts): neither sees the adults' own routines or the ones for everyone. A person in
+ * only the ones for their own child, and a helper only the ones for the household's children and pets that an adult gave them (see signins.ts; an older
+ * helper sees them all until one is given): neither sees the adults' own routines or the ones for everyone. A person in
  * someone's private Caring for (care.ts) is a household member too, but not a shared one: a helper never sees theirs.
  */
 const visibleTo = (viewer: number): string => {
@@ -354,7 +354,9 @@ const visibleTo = (viewer: number): string => {
   const kind = `(SELECT kind FROM users WHERE id = ${me})`;
   return `(r.owner_id = ? OR r.for_user = ? OR (r.for_user IS NULL AND r.for_member IS NULL AND ${kind} = 'adult')
     OR r.for_member = (SELECT member_id FROM users WHERE id = ${me} AND kind = 'kid')
-    OR ((r.for_pet IS NOT NULL OR r.for_member IN (SELECT id FROM household_members WHERE shared = 1 AND id NOT IN (SELECT member_id FROM care_people))) AND ${kind} = 'helper'))`;
+    OR ((r.for_pet IS NOT NULL OR r.for_member IN (SELECT id FROM household_members WHERE shared = 1 AND id NOT IN (SELECT member_id FROM care_people))) AND ${kind} = 'helper'
+      AND (EXISTS (SELECT 1 FROM helper_shares s WHERE s.helper_id = ${me} AND s.part = 'routines' AND s.scoped = 0)
+        OR r.id IN (SELECT routine_id FROM helper_gives WHERE helper_id = ${me} AND routine_id IS NOT NULL))))`;
 };
 
 const asStep = (r: StepRow, cycle: number | null): Step => {
