@@ -137,6 +137,8 @@ export const TRASHED: Record<string, Trashed> = {
 /** DELETE addresses that remove nothing kept, and why. */
 export const NOT_TRASHED: Record<string, string> = {
   'trash/:id': 'deleting from the trash is for good, on purpose',
+  'kitchen/pantry/preserving/supplies/:id': 'a jar size set up for canning; its jars, lids and rings stay in Things, and the size can be set up again',
+  'kitchen/allergies/words/:id': 'a word added to an allergen; taking it off keeps nothing, and it can be typed again',
   'webhooks/:id': 'a connection turned off for good, like a key',
   'wishlist/:id': 'a gift wish; taking it off keeps nothing, so a hidden gift is never in a trash a person can see',
   'kitchen/next-trip/:id': 'a note to buy something next trip; taking it off keeps nothing, and it can be typed again',
