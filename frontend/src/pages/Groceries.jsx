@@ -4,6 +4,7 @@ import Icon from '../components/Icon';
 import axios from 'axios';
 import ArrangeAisles from '../components/ArrangeAisles';
 import PasteList from '../components/PasteList';
+import ScanNote from '../components/ScanNote';
 import Scanner from '../components/Scanner';
 import ShareList from '../components/ShareList';
 import TripCard from '../components/TripCard';
@@ -258,6 +259,7 @@ export default function Groceries() {
             Just {shop.store}
           </label>
         )}
+        <button type="button" onClick={() => setModal({ scanNote: true })} className={`${quietButtonClass} min-h-[44px]`} data-scan-note><Icon of="scan" /> Scan a note</button>
         <MoreTools>
           <button type="button" onClick={low} className={`${quietButtonClass} min-h-[44px]`}>Add what's running low</button>
           {items.length > 0 && <button type="button" onClick={() => setModal({ share: true })} className={`${quietButtonClass} min-h-[44px]`}>Share the list</button>}
@@ -606,6 +608,11 @@ export default function Groceries() {
             setItems(data.items); setModal(null); loadShop(); loadHome();
             setMessage(`Added ${data.added} item${data.added === 1 ? '' : 's'}${data.already ? `, and ${data.already} ${data.already === 1 ? 'was' : 'were'} already on the list` : ''}.`);
           }} />
+        </Modal>
+      )}
+      {modal?.scanNote && (
+        <Modal title="Scan a note" onClose={() => setModal(null)}>
+          <ScanNote onDone={(said) => { setModal(null); load(); setMessage(said); }} />
         </Modal>
       )}
       {modal?.usual && (

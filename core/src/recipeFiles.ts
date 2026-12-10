@@ -249,6 +249,14 @@ function splitThings(line: string): string[] {
 export function readGroceryList(pasted: string): string[] {
   if (typeof pasted !== 'string' || !pasted.trim()) throw new Problem(400, 'Paste a list first');
   if (pasted.length > 100_000) throw new Problem(400, "That's too much to paste at once");
+  const things = listPieces(pasted);
+  if (things.length === 0) throw new Problem(400, 'There was nothing to buy in that');
+  if (things.length > MAX_PASTED_GROCERIES) throw new Problem(400, `That's more than ${MAX_PASTED_GROCERIES} things. Paste it in two parts.`);
+  return things;
+}
+
+/** The lines of any pasted or read list, one thing each (what readGroceryList does, without the limits). Used for a scanned note too. */
+export function listPieces(pasted: string): string[] {
   const things: string[] = [];
   for (const raw of pasted.replace(/^﻿/, '').split(/\r?\n/)) {
     let line = raw.trim();
@@ -260,7 +268,5 @@ export function readGroceryList(pasted: string): string[] {
     if (!line || line.endsWith(':') || /^#+\s/.test(line)) continue;
     things.push(...splitThings(line).filter(Boolean));
   }
-  if (things.length === 0) throw new Problem(400, 'There was nothing to buy in that');
-  if (things.length > MAX_PASTED_GROCERIES) throw new Problem(400, `That's more than ${MAX_PASTED_GROCERIES} things. Paste it in two parts.`);
   return things;
 }

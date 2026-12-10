@@ -120,6 +120,8 @@ const GROUPS = [
       { id: 'backup', title: 'Backups', words: 'backup restore export file passphrase drive icloud', when: onDevice, render: () => <DeviceBackup /> },
       { id: 'backup-copy', title: 'A second backup copy', words: 'second copy off the computer webdav nextcloud second drive backup nightly passphrase offsite', when: (user) => server() && user.is_admin, render: () => <Plain><SecondCopy /></Plain> },
       { id: 'your-files', title: 'Import and export', words: 'download everything export import bring in zip csv spreadsheet open files data stays with you portable pictures merge', render: () => <YourFiles hasBackup={onDevice()} /> },
+      // Offered only on a Life Is you host, never in the phone app keeping data on the phone: the server has no such address there.
+      { id: 'recipe-books', title: 'Recipes from your books', words: 'epub book cookbook import ebook drm recipes bring in', when: server, render: () => <RecipeBooksSetting /> },
       { id: 'recipe-web', title: 'Recipes from a website', words: 'import url link page photo ocr', render: () => <RecipesFromWeb /> },
       { id: 'recipes-out', title: 'Download recipes', words: 'export nextcloud cookbook zip', when: () => !inApp(), render: () => <RecipesOut /> },
     ],
@@ -408,6 +410,36 @@ function MediaServers() {
         <Link to="/media/connections" className="inline-flex min-h-11 items-center text-sm text-life-600 hover:underline dark:text-life-200">Your book and media servers, under Entertaining →</Link>
       </ServiceRow>
     </Rowed>
+  );
+}
+
+/** Recipes from an epub book: off until a person in charge turns it on. Not shown at all in the phone app keeping data on the phone, or in the demo. */
+function RecipeBooksSetting() {
+  const [s, setS] = useState(null);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState('');
+  useEffect(() => { axios.get('/api/kitchen/book-import').then(({ data }) => setS(data)).catch(() => {}); }, []);
+  if (!s || !s.available) return null;
+  const turn = async (on) => {
+    setBusy(true); setError('');
+    setS((was) => ({ ...was, on }));
+    try { setS((await axios.put('/api/kitchen/book-import', { on })).data); } catch (err) { setS((was) => ({ ...was, on: !on })); setError(errorMessage(err, "Couldn't change that")); }
+    setBusy(false);
+  };
+  return (
+    <Titled icon="recipe" title="Recipes from your books" hint="Off until you turn it on. Reads an epub book here and saves the recipes you choose.">
+      <div data-book-import>
+        <OnOffBox name="book-import" label="Turn on recipes from your books" checked={s.on} disabled={!s.can_change || busy} why="Only a person in charge can change this." onChange={turn} />
+        {s.on && <p className="text-sm text-gray-600 dark:text-life-100">Find it under Recipes, Import a recipe, From an epub book.</p>}
+        {error && <p className="text-sm text-red-600">{error}</p>}
+        <p className="mt-2 text-xs text-gray-500 dark:text-life-300">Recipes from your books stay private to your household.</p>
+        <HowThisWorks>
+          <p>{s.service.sends} Only books up to {s.most_mb} MB, and only books without DRM.</p>
+          <p>Recipes are found by plain rules, with no AI: a part with ingredients, then steps. Pictures in the book are left out.</p>
+          <p>Adults can bring a book in. A person in charge turns this on or off. Kids and helpers cannot.</p>
+        </HowThisWorks>
+      </div>
+    </Titled>
   );
 }
 

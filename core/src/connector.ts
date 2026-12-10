@@ -327,7 +327,7 @@ const TOOLS: ToolDef[] = [
     async run({ db, clock, live, today }, args) {
       const query = text(args, 'query', 100);
       if (args.go_to_only !== undefined && typeof args.go_to_only !== 'boolean') throw new Problem(400, '"go_to_only" is true or false');
-      const found = (await kitchen(db, live.owner, clock).listRecipes({ q: query, goTo: args.go_to_only === true })).slice(0, 60);
+      const found = (await kitchen(db, live.owner, clock).listRecipes({ q: query, goTo: args.go_to_only === true, outward: true })).slice(0, 60);
       const lines = found.length === 0 ? [] : await db.all<{ recipe_id: number; part: string; text: string }>(
         `SELECT recipe_id, part, text FROM recipe_lines WHERE recipe_id IN (${found.map(() => '?').join(',')}) AND is_heading = 0 ORDER BY recipe_id, sort_order`, found.map((r) => r.id));
       const recipes = found.map((r) => ({
@@ -684,7 +684,7 @@ const TOOLS: ToolDef[] = [
       if (given.length > 42) throw new Problem(400, 'Add at most 42 meals at a time');
       const kept = kitchen(db, live.owner, clock);
       const names = await kept.mealNames();
-      const recipes = await kept.listRecipes();
+      const recipes = await kept.listRecipes({ outward: true });
       const label = marked(live.name);
       type Slot = { meal: string | null; meal_name_id: number | null; any_time: boolean; name: string };
       const slotOf = (words: string | null): Slot | null => {

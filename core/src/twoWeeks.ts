@@ -195,7 +195,8 @@ export function twoWeeks(db: Db, owner: number, clock: Clock = () => new Date())
     /** What the AI draft is built from, and the days it may fill. Names and amounts only. */
     async forAssistant(given?: string | null) {
       const start = first(given);
-      const [{ facts: f, pantry }, taken] = await Promise.all([facts(), dinners(start)]);
+      const [{ facts: f, pantry }, taken, open] = await Promise.all([facts(), dinners(start), kept.listRecipes({ outward: true })]);
+      const sendable = new Set(open.map((r) => r.id)); // recipes from a book stay home
       const days = [...Array(PLAN_DAYS)].map((_, i) => addDays(start, i));
       return {
         start,
@@ -203,7 +204,7 @@ export function twoWeeks(db: Db, owner: number, clock: Clock = () => new Date())
         taken: days.filter((d) => taken.has(d)).map((d) => ({ day: d, title: taken.get(d)!.title })),
         pantry: pantry.map((p) => ({ name: p.name, ...(p.amount ? { amount: p.amount } : {}) })),
         use_soon: [...new Set(f.soon.values())],
-        recipes: f.recipes.map((r) => ({ id: r.id, title: r.title })),
+        recipes: f.recipes.filter((r) => sendable.has(r.id)).map((r) => ({ id: r.id, title: r.title })),
       };
     },
   };

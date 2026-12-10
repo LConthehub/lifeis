@@ -2,10 +2,11 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import Icon from '../components/Icon';
 import axios from 'axios';
-import { inApp } from '../where';
+import { inApp, onDevice } from '../where';
 import CookingView from '../components/CookingView';
 import Picture from '../components/Picture';
 import RecipeFile from '../components/RecipeFile';
+import RecipeBook from '../components/RecipeBook';
 import RecipeCooked from '../components/RecipeCooked';
 import { shrink } from '../components/shrink';
 import { BulkBar, PickBox, SelectButton, TagChips, TagFilter, TagPicker, saveTags, useSelecting } from '../components/tags';
@@ -121,14 +122,18 @@ export default function Recipes() {
 }
 
 const WAYS = [['web', 'From a website'], ['photo', 'From a photo or a book'], ['text', 'Paste the text'], ['file', 'Many, from another app']];
+// Offered only on a Life Is you host, once a person in charge has turned it on in Settings (the server refuses it otherwise).
+const BOOK_WAY = ['book', 'From an epub book'];
 
 /** A recipe from somewhere else: a web page, a photo of a page or a card, or text pasted in. */
 function BringIn({ onDraft, onDone }) {
   const [way, setWay] = useState('web');
+  const [bookOn, setBookOn] = useState(false);
+  useEffect(() => { if (!onDevice()) axios.get('/api/kitchen/book-import').then(({ data }) => setBookOn(Boolean(data.available && data.on))).catch(() => {}); }, []);
   return (
     <div className="space-y-3">
       <div className="flex flex-wrap gap-1.5" role="group" aria-label="Where the recipe is">
-        {WAYS.map(([key, label]) => (
+        {(bookOn ? [...WAYS, BOOK_WAY] : WAYS).map(([key, label]) => (
           <button key={key} type="button" onClick={() => setWay(key)} aria-pressed={way === key}
             className={`inline-flex min-h-11 items-center gap-1.5 rounded-full px-3 py-1 text-sm ${way === key ? 'bg-life-600 text-white' : 'bg-card text-life-700 ring-1 ring-life-100 hover:bg-life-50 dark:bg-life-800 dark:text-life-100 dark:ring-life-700'}`}>{label}</button>
         ))}
@@ -137,6 +142,7 @@ function BringIn({ onDraft, onDone }) {
       {way === 'photo' && <FromPhoto onDraft={onDraft} />}
       {way === 'text' && <ImportForm onDone={onDone} />}
       {way === 'file' && <RecipeFile onDone={() => onDone([])} />}
+      {way === 'book' && bookOn && <RecipeBook onDone={() => onDone([])} />}
     </div>
   );
 }
