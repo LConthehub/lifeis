@@ -36,6 +36,7 @@ page.on('pageerror', (e) => bad.push('page error: ' + e.message));
 page.on('console', (m) => { if (m.type() === 'error') bad.push('console: ' + m.text().slice(0, 300)); });
 const say = (what, ok) => console.log((ok ? 'ok   ' : 'FAIL ') + what);
 const wait = (ms = 800) => page.waitForTimeout(ms);
+const openRow = async (p, row) => { const b = p.locator(`${row} > h3 button[aria-expanded=false]`); if (await b.count()) { await b.click(); await p.waitForTimeout(400); } };
 const text = async () => (await page.locator('main').innerText()).replace(/\s+/g, ' ');
 
 await page.goto(base + '/'); await wait(1200);
@@ -57,6 +58,7 @@ say('nothing to ask on the front page while the assistant is off', (await page.l
 await page.goto(base + '/settings/connections'); await wait(1500);
 say('Connections keeps the assistant out of sight behind More', (await page.locator('[data-assistant-settings]').count()) === 0 && !/\bAI\b/.test(await page.locator('main').innerText()));
 await page.locator('[data-settings-more]').click(); await wait(800);
+await openRow(page, '[data-assistant-settings]');
 const card = page.locator('[data-assistant-settings]');
 say('Settings lists the assistant as off, and says what it sends', /Off/.test(await card.innerText()) && /Only when you ask a question/.test(await card.innerText()));
 await card.getByLabel('Turn on the AI assistant').click(); await wait(400);
@@ -98,6 +100,7 @@ say('and nothing from the parts not ticked', !/Secret gift|Necklace/.test(sent))
 await page.goto(base + '/money'); await wait(1500);
 say('at first there is no Ask box in the page, only the chat button', (await page.locator('[data-ask]').count()) === 0 && await page.getByRole('button', { name: 'Ask Life Is' }).isVisible());
 await page.goto(base + '/settings/connections'); await wait(1500);
+await openRow(page, '[data-assistant-settings]');
 const placing = page.locator('[data-ask-place]');
 say('once on, the assistant is open without pressing More, with where the Ask box shows', await placing.isVisible() && (await page.locator('[data-settings-more]').count()) === 0);
 say('Settings words it as Home plus a chat button on every page', await placing.getByRole('radio', { name: 'On Home, plus a chat button on every page' }).isChecked());
@@ -108,6 +111,7 @@ await page.screenshot({ path: shots + '/assistant-every-page.png' });
 await page.keyboard.press('Escape'); await wait(300);
 await page.goto(base + '/settings/connections'); await wait(1500);
 await page.goto(base + '/settings/connections'); await wait(1500);
+await openRow(page, '[data-assistant-settings]');
 await page.locator('[data-ask-place]').getByRole('radio', { name: /^Nowhere/ }).click(); await wait(800);
 await page.goto(base + '/'); await wait(1500);
 say('nowhere: not even on Home, and no chat button', (await page.locator('[data-ask]').count()) === 0 && (await page.getByRole('button', { name: 'Ask Life Is' }).count()) === 0);

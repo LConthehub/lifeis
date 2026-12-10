@@ -112,6 +112,10 @@ export type RecipeSummary = {
   /** Stars, 0.5 to 5 in half steps, or null. */
   rating: number | null;
   nutrition: string | null;
+  /** A household go-to: the whole household's star. */
+  go_to: boolean;
+  /** The person's own star, seen only by them. */
+  starred: boolean;
   /** Whether it has a picture (asked for at /api/kitchen/recipes/:id/photo). */
   has_photo: boolean;
   /** When the picture was added: a page uses it to ask for the new picture after a change. */
@@ -175,6 +179,12 @@ export type PantryBatch = {
 
 export type PantryItem = {
   id: number;
+  /** The SNAP tag, when the household has SNAP tags on (snap.ts): a hand fix, else the general rules; null when not sure or off. */
+  snap: 'yes' | 'no' | null;
+  /** The hand fix on this food, when there is one. */
+  snap_fix: 'yes' | 'no' | null;
+  /** Saved with a vague scan name, to be named later. */
+  needs_name: boolean;
   owner_id: number;
   ingredient_id: number;
   quantity: number | null;

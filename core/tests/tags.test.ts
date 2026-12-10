@@ -60,6 +60,34 @@ it('carries the old recipe tags over: one top-level tag for each word, each owne
   // Version 53 comes last, then 52, then 51, then 50, then 49, then 48, then 47.
   // Version 57 comes last.
   await db.run('ALTER TABLE meal_plan DROP COLUMN leftover_id');
+  await db.run('ALTER TABLE places DROP COLUMN map_cols');
+  await db.run('ALTER TABLE places DROP COLUMN map_rows');
+  await db.run('ALTER TABLE places DROP COLUMN map_x');
+  await db.run('ALTER TABLE places DROP COLUMN map_y');
+  await db.run('ALTER TABLE places DROP COLUMN map_w');
+  await db.run('ALTER TABLE places DROP COLUMN map_h');
+  await db.run('DROP TABLE preserve_supplies');
+  await db.run('DROP TABLE preserve_batches');
+  await db.run('DROP TABLE item_donations');
+  await db.run('DROP TABLE donate_places');
+  await db.run('DROP TABLE recipe_stars');
+  await db.run('ALTER TABLE media_copies DROP COLUMN shelf_order');
+  await db.run('DROP TABLE allergen_swaps');
+  await db.run('DROP TABLE allergen_words');
+  await db.run('DROP TABLE allergen_watch');
+  await db.run('ALTER TABLE ingredients DROP COLUMN allergen_checked_on');
+  await db.run('ALTER TABLE ingredients DROP COLUMN allergen_found');
+  await db.run('ALTER TABLE ingredients DROP COLUMN allergen_text');
+  await db.run('ALTER TABLE ingredients DROP COLUMN snap');
+  await db.run('ALTER TABLE media DROP COLUMN grown_ups');
+  await db.run('ALTER TABLE media_copies DROP COLUMN lent_member');
+  await db.run('ALTER TABLE ai_connections DROP COLUMN may_change_wishlist');
+  await db.run('ALTER TABLE recipes DROP COLUMN go_to');
+  await db.run('ALTER TABLE items DROP COLUMN needs_name');
+  await db.run('ALTER TABLE ingredients DROP COLUMN needs_name');
+  await db.run('DROP TABLE aisle_ticks');
+  await db.run('DROP TABLE wishlist_items');
+  await db.run('DROP TABLE trip_items');
   await db.run('DROP TABLE next_trip_items');
   await db.run('DROP TABLE leftovers');
   await db.run('DROP TABLE webhook_reminders');
@@ -126,7 +154,7 @@ it('carries the old recipe tags over: one top-level tag for each word, each owne
   for (const table of ['outdoor_harvest', 'outdoor_catch', 'outdoor_seasons', 'outdoor_gear', 'outdoor_trip_years', 'outdoor_trips', 'holiday_ticks', 'holiday_steps', 'holiday_decor', 'holiday_gifts', 'holiday_people', 'holiday_years', 'holidays']) await db.run(`DROP TABLE ${table}`);
   await db.run('ALTER TABLE plan_photos DROP COLUMN spot');
   await db.run('DROP TABLE trip_receipts');
-  for (const column of ['saved_cents', 'trip_id', 'claimed_on']) await db.run(`ALTER TABLE prices DROP COLUMN ${column}`);
+  for (const column of ['saved_cents', 'trip_id', 'claimed_on', 'per_lb_cents']) await db.run(`ALTER TABLE prices DROP COLUMN ${column}`);
   await db.run('ALTER TABLE stores DROP COLUMN adjust_days');
   for (const column of ['book', 'item', 'starts_on']) await db.run(`ALTER TABLE coupons DROP COLUMN ${column}`);
   await db.run('DROP TABLE shopping_trips'); // version 44 comes before
@@ -153,6 +181,7 @@ it('carries the old recipe tags over: one top-level tag for each word, each owne
   await db.run('ALTER TABLE grocery DROP COLUMN put_away');
   await db.run('ALTER TABLE grocery DROP COLUMN treat');
   await db.run('ALTER TABLE grocery DROP COLUMN taxable');
+  await db.run('ALTER TABLE grocery DROP COLUMN home_ok');
   await db.run('ALTER TABLE ingredients DROP COLUMN treat');
   await db.run('ALTER TABLE ingredients DROP COLUMN taxable');
   await db.run('ALTER TABLE ingredients DROP COLUMN never_buy');
@@ -164,6 +193,7 @@ it('carries the old recipe tags over: one top-level tag for each word, each owne
   for (const column of ['ready', 'safe_for']) await db.run(`ALTER TABLE kinds DROP COLUMN ${column}`);
   await db.run('ALTER TABLE kind_fields DROP COLUMN shown_for');
   await db.run('ALTER TABLE upkeep_jobs DROP COLUMN made_on'); // money_goals went with its whole table, above
+  await db.run('DROP TABLE helper_gives');
   await db.run('DROP TABLE helper_shares');
   for (const column of ['kind', 'member_id', 'ends_on', 'made_by']) await db.run(`ALTER TABLE users DROP COLUMN ${column}`);
   await db.run('PRAGMA user_version = 38');

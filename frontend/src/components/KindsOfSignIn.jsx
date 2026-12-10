@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import axios from 'axios';
 import { OnOffBox } from './OnOff';
 import { buttonClass, errorMessage, Field, inputClass, quietButtonClass } from './ui';
@@ -42,6 +42,19 @@ export function KindsOfSignIn({ home, reload }) {
     for (const part of share.parts) { if (on) wanted.add(part); else wanted.delete(part); }
     return choose(s, { parts: [...wanted] }, 'Saved.');
   };
+  // The chores and routines given to a helper: the helper sees only these. Each box saves at once.
+  // Two quick taps must both count: the list is kept here as it is changed, and the saves go one after the other, each with the latest list.
+  const given = useRef({});
+  const saves = useRef(Promise.resolve());
+  const toggleGive = (s, kind, id, on) => {
+    const key = `${s.id}:${kind}`;
+    const now = given.current[key] ?? s.gives[kind];
+    const next = on ? [...new Set([...now, id])] : now.filter((x) => x !== id);
+    given.current[key] = next;
+    saves.current = saves.current.then(() => choose(s, { gives: { [kind]: given.current[key] } }, 'Saved.'))
+      .finally(() => { if (given.current[key] === next) delete given.current[key]; });
+    return saves.current;
+  };
   const setEnd = (s, day) => attempt(async () => { await axios.put(`/api/household/signins/${s.id}`, { ends_on: day || null }); setEnds((all) => ({ ...all, [s.id]: undefined })); },
     day ? 'Saved.' : 'Saved. This sign-in has no end date.');
 
@@ -59,8 +72,8 @@ export function KindsOfSignIn({ home, reload }) {
         grocery list (what a kid adds goes on the shared list), and the chores and routine steps a kid checks off (they carry the kid's name).
       </p>
       <p className="text-sm text-gray-700 dark:text-life-100">
-        A helper sees only what an adult shares with them by name, and only until their last day. They can look and check things off. They cannot add, change
-        or remove. Choose what each helper sees under their name below.
+        A helper sees only what an adult shares with them by name, and only until their last day. For chores and routines, only the ones you give them.
+        They can look and check things off. They cannot add, change or remove. Choose what each helper sees under their name below.
       </p>
 
       {home.signins.length > 0 && (
@@ -95,6 +108,26 @@ export function KindsOfSignIn({ home, reload }) {
                   </p>
                   {(home.helper_shares ?? []).map((share) => (
                     <OnOffBox key={share.key} label={share.label} checked={share.parts.every((p) => s.parts.includes(p))} onChange={(on) => toggleShare(s, share, on)} />
+                  ))}
+                </fieldset>
+              )}
+              {s.kind === 'helper' && s.parts.includes('things/upkeep') && (
+                <fieldset className="space-y-1" data-helper-gives="chores">
+                  <legend className="text-sm font-medium text-life-800 dark:text-life-50">Chores given to {s.name}</legend>
+                  <p className="text-xs text-gray-600 dark:text-life-200">{s.gives.sees_all_chores ? 'Sees all chores until you give some.' : `${s.name} sees only the chores checked here.`}</p>
+                  {(home.give_choices?.chores ?? []).length === 0 && <p className="text-xs text-gray-600 dark:text-life-200">No chores yet.</p>}
+                  {(home.give_choices?.chores ?? []).map((c) => (
+                    <OnOffBox key={c.id} label={c.name} checked={s.gives.chores.includes(c.id)} onChange={(on) => toggleGive(s, 'chores', c.id, on)} />
+                  ))}
+                </fieldset>
+              )}
+              {s.kind === 'helper' && s.parts.includes('routines') && (
+                <fieldset className="space-y-1" data-helper-gives="lists">
+                  <legend className="text-sm font-medium text-life-800 dark:text-life-50">Routines given to {s.name}</legend>
+                  <p className="text-xs text-gray-600 dark:text-life-200">{s.gives.sees_all_lists ? 'Sees all routines until you give some.' : `${s.name} sees only the routines checked here.`}</p>
+                  {(home.give_choices?.lists ?? []).length === 0 && <p className="text-xs text-gray-600 dark:text-life-200">No routines for a child or a pet yet.</p>}
+                  {(home.give_choices?.lists ?? []).map((r) => (
+                    <OnOffBox key={r.id} label={r.who ? `${r.name} (${r.who})` : r.name} checked={s.gives.lists.includes(r.id)} onChange={(on) => toggleGive(s, 'lists', r.id, on)} />
                   ))}
                 </fieldset>
               )}

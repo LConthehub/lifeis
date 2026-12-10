@@ -59,6 +59,9 @@ Many routes live in one big file, `server/src/everydayRoutes.ts`. It also hands 
 
 ### Recipes and cooking
 
+- Stars on recipes (go-to for the household, plus each person's own): `core/src/kitchen.ts` (`setStar`, `suggestMeals`, the `starred`
+  filter of `listRecipes`), table `recipe_stars` and column `recipes.go_to` (migration 123), `components/RecipeStars.jsx`,
+  the "Suggest a meal" button in `pages/Week.jsx`, the connector's `find_recipes` (`household_go_to`). Test `core/tests/staples.test.ts`.
 - Pages: `frontend/src/pages/Recipes.jsx`. Pieces: `frontend/src/components/CookingView.jsx`, `CookTimers.jsx`,
   `RecipeFile.jsx`, `unpackRecipes.js`, `MealBoardPaste.jsx` (recipes and lists pasted from MealBoard's emails)
 - Routes: `server/src/everydayRoutes.ts` (`/api/kitchen/recipes`), `server/src/cookingTimerRoutes.ts` and
@@ -78,23 +81,49 @@ Many routes live in one big file, `server/src/everydayRoutes.ts`. It also hands 
 
 ### The week and prep reminders
 
-- Page: `frontend/src/pages/Week.jsx`. Piece: `frontend/src/components/WeekTools.jsx`, `PrepSteps.jsx`
+- Page: `frontend/src/pages/Week.jsx`. Piece: `frontend/src/components/WeekTools.jsx`, `PrepSteps.jsx`, `DragToDay.jsx` (drag a meal or
+  a calendar date to another day, and the Move button's day picker)
 - Routes: `server/src/everydayRoutes.ts` (`/api/kitchen/plan`, `/api/prep/...`)
 - Core: `core/src/kitchen.ts` (the week's meals), `core/src/prep.ts` ("thaw the chicken the night before")
 - Tests: `core/tests/week.test.ts`, `prep.test.ts`
-- Walk-throughs: `kitchen-week`, `prep`
+- Walk-throughs: `kitchen-week`, `prep`, `move-days`
 
 ### Groceries and shopping
 
 - Page: `frontend/src/pages/Groceries.jsx`. Pieces: `frontend/src/components/groceryText.js`, `PasteList.jsx`,
   `ArrangeAisles.jsx`, `Scanner.jsx`, `BulkScan.jsx`
 - Routes: `server/src/everydayRoutes.ts` (`/api/kitchen/grocery`), `server/src/shoppingRoutes.ts` (`/api/shopping`:
-  prices, coupons, the running total)
+  prices, coupons, the running total, the trip budget, tax and treat money, and the price per pound)
 - Core: `core/src/kitchen.ts` (the list itself), `core/src/shopping.ts` (prices, total, coupons), `core/src/trips.ts`
-  (done shopping at a store: becomes spending), `core/src/receipt.ts` (reading a receipt)
+  (done shopping at a store: checkout puts what is in the buggy into the pantry once, through `kitchen.putAwayLines`, then it becomes spending, and the card after it with use-by days), `core/src/keepTimes.ts`
+  (suggested use-by days), `core/src/receipt.ts` (reading a receipt)
 - Tests: `core/tests/shopping.test.ts`, `groceryText.test.ts`, `aisles.test.ts`, `receipt.test.ts`,
-  `receipts.test.ts`, `budgetTrips.test.ts`
-- Walk-throughs: `kitchen-week`, `grocery-line-scan`, `receipts`, `budget-trips`
+  `receipts.test.ts`, `budgetTrips.test.ts`, `atHomeAndTripCard.test.ts`, `tripUseBy.test.ts`, `checkout.test.ts`
+- In the store (price tag button, price per pound, the trip budget bar, treat money): `frontend/src/pages/Groceries.jsx`
+  (`PriceTag`, `TripMoneyForm`, the buggy bar), `frontend/src/components/priceTag.js` (reads a tag's words),
+  `core/src/shopping.ts` (`trip`, `setTripBudget`, `setMarks`, `setPrice` with `per_lb_cents`, migration 118)
+- SNAP tags (off by default, free): `core/src/snap.ts` holds the general rules (`snapRule`: home food counts; hot food, alcohol, tobacco, vitamins and
+  non-food do not; unknown is null), the household setting (`settings` key `snap_on`, only a person in charge changes it) and the hand fix
+  (`ingredients.snap` 'yes' or 'no', migration 128). `shopping.ts` puts `snap`, `snap_fix` and `snap_food` on each line and `trip.snap` (the SNAP / Other split) on
+  the summary; `trips.ts` puts the split on the checkout plan and the after-trip card; `kitchen.ts` puts `snap` on pantry rows. Addresses
+  `/api/shopping/snap`, `snap-fix/:id`, `snap-food/:id` in `server/src/shoppingRoutes.ts`. Pages: `frontend/src/components/SnapTag.jsx`, `SnapSetting` in
+  `Settings.jsx`, `Groceries.jsx`, `Pantry.jsx`, `TripCard.jsx`. Tests: `core/tests/snap.test.ts`, `server/tests/snap.test.ts`, walk-through `snap-tags`
+- Next trip and wishlists from the price tag: the sheet's "Put it" choice is in `PriceTag` in `Groceries.jsx`. The next-trip list is
+  `core/src/nextTrip.ts` (`/api/kitchen/next-trip`, `server/src/nextTripRoutes.ts`). A wishlist for each person (a gift with price, store and
+  sale day) is `core/src/wishlist.ts` (`wishlist_items`, migration 120) over `/api/wishlist` in `server/src/wishlistRoutes.ts`: a wish for an adult who
+  signs in is hidden from that adult (list, change, remove and reminders), adults only in `server/src/kinds.ts`, in no API key part
+  (`apiReach.ts`), never sent by webhooks (`webhooks.ts`) and reached by the AI connector only through its own tick (see the connector entry). A wish
+  also has a link, a note and a got day (`wishlist_items.link`, `note`, `got_on`, migration 124); a got wish is left out of the sale reminder. A sale ending in two days is a line in the morning digest
+  (`core/src/reminders.ts`, the coupons cover). Tests: `core/tests/wishlist.test.ts`, `server/tests/wishlist.test.ts`, walk-through `next-trip`
+- "You have this" (the pantry already has it): `atHome`, `haveAtHome` and `dismissAtHome` in `core/src/kitchen.ts` (same food only, so
+  "milk" is not "Milk chocolate"; `grocery.home_ok`, migration 119), `GET /api/kitchen/grocery/at-home`, `GET /api/kitchen/grocery/have`,
+  `POST /api/kitchen/grocery/:id/have-ok`; the note on each line and in `PriceTag` in `Groceries.jsx`
+- Learned aisle order: `core/src/aisleLearn.ts` keeps a row in `aisle_ticks` (migration 121) each time a line with an aisle and no cold food is checked off
+  at the store being shopped at (`tick` in `core/src/kitchen.ts`), reads them trip by trip with newer trips counting more, and `summary` in
+  `core/src/shopping.ts` uses it only when no hand-set order exists (`aisle_order_from: 'learned'`). The one line and **Set it by hand** are in
+  `Groceries.jsx` (`data-learned-note`). Tests: `core/tests/aisleLearn.test.ts`, walk-through `aisle-learned`
+- Download everything holds wishlists as `wishlists.csv` (`core/src/exportAll.ts`, not importable, never a wish for the person downloading). Test: `core/tests/exportWishlist.test.ts`
+- Walk-throughs: `kitchen-week`, `grocery-line-scan`, `receipts`, `budget-trips`, `shopping-store`, `shopping-tools`, `you-have-this`, `next-trip`, `aisle-learned`
 
 ### Pantry and prices
 
@@ -113,6 +142,7 @@ Many routes live in one big file, `server/src/everydayRoutes.ts`. It also hands 
 
 - Pages: `frontend/src/pages/Things.jsx`, `Thing.jsx`, `Places.jsx`, `FillPlace.jsx`, `WalkThrough.jsx`,
   `ThingStickers.jsx`, `SharedThing.jsx`, `HomeReport.jsx`, `GunList.jsx`, `Packing.jsx`. Pieces:
+  `components/DonatePile.jsx` (the Donate form, the To donate list by place, the Donated list),
   `components/ListPicker.jsx` (the one picker for a kind of thing or a recipe), `SafeFor.jsx` (oven, microwave,
   dishwasher and so on), `ThingPieces.jsx` (a thing's small parts that go missing)
 - Routes: `server/src/makingRoutes.ts` (`/api/things`, `/api/things/catalog` for the shared list of kinds)
@@ -122,9 +152,25 @@ Many routes live in one big file, `server/src/everydayRoutes.ts`. It also hands 
   as things, with nothing copied), `history.ts` (what happened to a thing), `whereabouts.ts` (what a scanned
   sticker was), `homebox.ts` (bringing things in from HomeBox), `packing.ts` (numbered boxes for a move)
 - Tables: `item_safe_for`, `item_pieces` (the rest of things are `items`, `kinds`, `places`)
+- Donate pile (migration 125): `donate_places` (name and note, typed once, offered again) and `item_donations` (one row per
+  marked thing; `dropped_on` and `dropped_to` set by "Dropped off"). A marked thing stays in Things. "Dropped off" also marks the
+  item gone as "given" (the way `letGo` does), so it leaves lists and search but the row is kept; undo or "I have it again"
+  clears it. Core: `markDonate`, `clearDonate`, `dropOff`, `undoDropOff`, `donatePile`, `donated` in `inventory.ts`. Routes:
+  `/api/things/donate`, `/donated`, `/donate/places`, and `/items/:id/donate` and `/dropped-off`. The connector's `find_things`
+  adds `to_donate`. Test: `core/tests/donatePile.test.ts`, walk-through `e2e/specs/donate-pile.mjs`. Not in the all-data download yet.
+- Room map (migration 132): a room keeps `map_cols` and `map_rows` (up to 7 across so boxes stay tappable on a phone, 12 down); each spot (a child place) keeps
+  `map_x`, `map_y`, `map_w`, `map_h` in boxes from the top left. Null means no map, or not on it. Moving a spot to another
+  place, or removing its room, takes it off the map (`updatePlace`, `deletePlace` in `inventory.ts`). Core:
+  `core/src/roomMap.ts`. Routes: `/api/things/places/:id/map` (read, lay out), `/map/spot` (place a spot), `/map/find`
+  (search lights spots), `/api/things/maps` (rooms with a map, for the House Manual). The spot route shows House Manual
+  notes, so API keys never reach it (`server/src/apiReach.ts`). Page: `frontend/src/pages/RoomMap.jsx`. In the download
+  as six more columns of `places.csv`. Test: `core/tests/roomMap.test.ts`, walk-through `e2e/specs/room-map.mjs`.
 - Tests: `core/tests/thingsKept.test.ts`, `records.test.ts`, `whereabouts.test.ts`, `homebox.test.ts`,
   `packing.test.ts`, `guns.test.ts`, `starters.test.ts` (the Things headings from the shared list), `safeFor.test.ts`,
   `pieces.test.ts`, `collectionThings.test.ts`, `hobbies.test.ts`, `cookware.test.ts`
+- Vague scan names: `frontend/src/components/vagueName.js` (the guess) and `NameNowChoice.jsx` (Name it now / Save, rename
+  later). Saved for later sets `needs_name` (migration 122, columns on `items` and `ingredients`); a new name clears it.
+  Shown as a "Needs a name" chip on `Things.jsx` and `Pantry.jsx`. Walk-through: `name-it-now`
 - Walk-throughs: `books-and-places`, `fill-a-place`, `things-kept`, `gear-and-copy-history`, `homebox-in`, `packing`,
   `records`, `guns`, `kinds-list`, `things-pieces`, `collection-things`
 
@@ -201,14 +247,16 @@ Three private lists. Each belongs to one person and nobody else reads it.
 
 ### Calendar
 
-- Page: `frontend/src/pages/Calendar.jsx`. Piece: `frontend/src/components/BusyLink.jsx`
-- Routes: `server/src/enjoyingRoutes.ts` (`/api/calendar`); `server/src/everydayRoutes.ts` (`/api/busy/link`)
+- Page: `frontend/src/pages/Calendar.jsx`. Pieces: `frontend/src/components/BusyLink.jsx`, `DragToDay.jsx` (drag a date to another
+  day; Move button)
+- Routes: `server/src/enjoyingRoutes.ts` (`/api/calendar`, and `POST /api/calendar/events/:id/move`, which changes only the day:
+  a several-day date shifts whole, a yearly date takes the new month and day every year); `server/src/everydayRoutes.ts` (`/api/busy/link`)
 - Core: `core/src/calendar.ts` (gathers each day from other sections), `feed.ts` (the link a phone's calendar app
   reads), `follow.ts` (other calendars shown busy-only), `busy.ts` (a link of busy and free blocks and nothing else,
   to give someone planning around you)
 - Tables: `calendar_feeds`, `followed_calendars`, `followed_events`, `busy_shares`
 - Tests: `core/tests/feed.test.ts`, `follow.test.ts`, `enjoying.test.ts`, `busy.test.ts`
-- Walk-throughs: `calendar-link`, `calendar-remove`, `busy-link`
+- Walk-throughs: `calendar-link`, `calendar-remove`, `busy-link`, `move-days`
 
 ### Plans, holidays and trips
 
@@ -256,10 +304,38 @@ Three private lists. Each belongs to one person and nobody else reads it.
 - Core: `core/src/media.ts`, `mediaLists.ts`, `connections.ts` (Jellyfin and Emby), `libraries.ts` (book servers),
   `letterboxd.ts`, `bookList.ts`, `lookups.ts` (looking a title up from a barcode; off until turned on),
   `digest.ts` (one way of signing in to a book server)
-- Tests: `core/tests/mediaLists.test.ts`, `libraries.test.ts`, `letterboxd.test.ts`, `audiobooks.test.ts`,
+- Tests: `core/tests/mediaCheckout.test.ts`, `mediaLists.test.ts`, `libraries.test.ts`, `letterboxd.test.ts`, `audiobooks.test.ts`,
   `lookups.test.ts`, `enjoying.test.ts`; `server/tests/connections.test.ts`, `libraries.test.ts`,
   `letterboxd.test.ts`
-- Walk-throughs: `collection`, `book-servers`, `media-servers`, `letterboxd`, `film-lookup`, `bring-in`
+- Checking out (a copy lent to a household member or a typed name): `media.ts` `checkOut`, `checkIn`, `checkedOut`,
+  `borrowers`; `media_copies.lent_member` (migration 126; `lent_to` keeps the name); addresses `GET /api/media/out`,
+  `GET /api/media/borrowers`, `POST /api/media/copies/:id/check-out` and `check-in` (also open to API keys with Media);
+  the picker, the Checked out list and the scan offer in `Media.jsx`; the long-loan reminder in `reminders.ts`.
+- Grown-ups only (migration 127, `media.grown_ups`): `media.ts` `setGrownUps`, `GROWN_UPS_ONLY`, the kid view
+  (`media(db, owner, clock, {kid})` filters every read and refuses every other method); `POST /api/media/grown-ups`
+  (bulk, adults only); `mediaLists.ts` and `letterboxd.ts` take an `asKid` flag. A kid sign-in reaches only the
+  addresses in `kinds.ts` `kidPaths` for `media` (read, cover, barcode, out, check out and in for themselves). Tests:
+  `core/tests/grownUps.test.ts`, `server/tests/grownUps.test.ts`, walk-through `grown-ups`.
+- Shelves view (migration 135, `media_copies.shelf_order`; a copy's place is the existing `media_copies.place_id`): `media.ts`
+  `shelves`, `shelfMove`, `shelfAdd`; addresses `GET /api/media/shelves`, `POST /api/media/shelves/:id/add`,
+  `POST /api/media/copies/:id/shelf-move` (adults only; open to API keys with Media). The page is
+  `frontend/src/components/Shelves.jsx`, opened by the Titles / Shelves buttons in `Media.jsx`. `roomMap.ts` `find` also
+  lights the spot a title is kept in. The download keeps it in `copies.csv` ("Order on the shelf"). Tests:
+  `core/tests/mediaShelves.test.ts`, `exportAll.test.ts`, `server/tests/grownUps.test.ts`; walk-through `media-shelf`.
+- Reading the spines (no migration): "Read the spines" on a shelf's section in `Shelves.jsx` opens `SpineReader.jsx`. A photo goes
+  to the model the person chose in Settings (`POST /api/assistant/read-spines`, `assistant.ts` `readSpines`, same rules as the
+  recipe and store-sign photos: assistant on, an address model, a cloud model only when allowed; the photo alone goes). With no
+  model, the on-device reader (`readPhoto.js`) gives lines that become candidate titles. Matching is in `spines.ts`
+  (`matchSpines`: article and punctuation ignored, small typos forgiven, one copy per spine, this shelf's copies first) and is
+  never sent out: `POST /api/media/shelves/:id/spines/match`. `POST /api/media/shelves/:id/spines` (`spineSave`) puts the
+  approved copies and new titles on the shelf in the order read, the rest of the shelf after them. Both shut to API keys.
+  The model is asked for the order a person reads a shelf (a row left to right; flat stacks or rack columns top to bottom, then
+  the next column), plus `type`, `format` (Cassette included) and `column`. A spine may show only an artist (title empty).
+  `matchSpines` gives each spine a `status`: match, check (weak match, several copies of an artist, or no title) or new. The
+  review (`SpineReader.jsx`) shows "Check these", a folded "Matched", and "New" with a "New ones are" type and format for all.
+  Things lying across the top or flat in front are marked `lying`, shown under "Lying flat" and saved after the row. An answer cut off at its length keeps the whole items read (`spinesRead`) and says to read the rest in a second photo; most 200.
+  Tests: `core/tests/spines.test.ts`, `assistant.test.ts`, `server/tests/spineReading.test.ts`; walk-through `spine-reading`.
+- Walk-throughs: `collection`, `movie-checkout`, `book-servers`, `media-servers`, `letterboxd`, `film-lookup`, `bring-in`, `media-shelf`, `spine-reading`
 
 ### Pets
 
@@ -351,6 +427,10 @@ Three private lists. Each belongs to one person and nobody else reads it.
 - Page: `frontend/src/pages/Settings.jsx` (one big page that holds many groups)
 - Routes: many, since Settings calls the address of whatever it shows (reminders, backups, the assistant, mail,
   the calendar link and more)
+- Groups, each at `/settings/<group>`: home, people (`/settings/people`: Your household and People in this Life Is),
+  reminders, calendars, connections, account, data. One search box at the top of every Settings page finds a part
+  by its name. A link with `#part` opens that part's group; on Connections it also opens that service's row
+  (`frontend/src/components/ServiceRow.jsx` folds each outside service to a name, one line and its On/Off badge).
 - Walk-throughs: `settings`, `household`
 - Also: `frontend/src/pages/PrivacyCheck.jsx` (the privacy check-up: what other people who sign in could see, from
   `server/src/privacyRoutes.ts`, `/api/privacy/people`, and `core/src/privacyCheck.ts`; test
@@ -370,6 +450,10 @@ Three private lists. Each belongs to one person and nobody else reads it.
   `server/src/pages.ts` is the same for pages. Pieces: `components/KindsOfSignIn.jsx`, `HouseholdPeople.jsx`
   (the adults, children and pets of a household). Core: `core/src/signins.ts`, `household.ts`. Routes:
   `server/src/householdRoutes.ts` (`/api/household`). Tables: `household_members`, `helper_shares`, `kid_services`.
+  A helper sees only the chores and routines an adult gave them: table `helper_gives` (migration 134) and the `scoped`
+  column on `helper_shares` (an older helper sees all until one is given). The rule is in `core/src/upkeep.ts` (`others`)
+  and `core/src/routines.ts` (`visibleTo`); the choices are `choicesFor` in `core/src/signins.ts`; the boxes are in
+  `KindsOfSignIn.jsx`; test `core/tests/helperScope.test.ts`; walk-through `helper-scope`.
 - Single sign-on (OpenID Connect): `server/src/singleSignOn.ts` (`/api/auth/sso`, `/begin`, `/callback`, `/link`: PKCE,
   state, nonce and a browser-binding cookie; checks the ID token's signature against the provider's keys with
   node:crypto). Its settings are the `single_sign_on` row in `settings` (client secret sealed by `vault.ts`); each
@@ -380,7 +464,7 @@ Three private lists. Each belongs to one person and nobody else reads it.
 - Tests: `server/tests/security.test.ts`, `server/tests/app.test.ts`, `server/tests/kinds.test.ts` (fails when an
   address has no row in `kinds.ts`), `server/tests/proxy.test.ts`; `core/tests/household.test.ts`,
   `householdWide.test.ts`
-- Walk-throughs: `security`, `single-sign-on`, `household-people`, `household-wide`, `kinds-of-signin`, `kid-helper`
+- Walk-throughs: `security`, `single-sign-on`, `household-people`, `household-wide`, `kinds-of-signin`, `kid-helper`, `helper-scope`
 
 ### Clearing the screen
 
@@ -418,6 +502,11 @@ Three private lists. Each belongs to one person and nobody else reads it.
 - Routes: `server/src/startRoutes.ts` (`/api/start`)
 - Core: `core/src/start.ts`, `life.ts`, `catalog.ts` (the shared list of kinds)
 - Also: `components/LifeAreas.jsx` and `HobbyLines.jsx` show the choices of what Life Is looks after
+- Parts on and off (Things and Places, Pantry, Meals, Calendar, House Manual; household-wide, only a person in charge
+  changes them): `core/src/features.ts` (kept in the `settings` table as `features_off`, no migration), `/api/features`
+  in `everydayRoutes.ts`, read with the profile at `/api/life`. Used by `home.ts` (cards), `search.ts`,
+  `server/src/tickerRoutes.ts` and `frontend/src/App.jsx` (`TAB_FEATURE`: the bottom bar and menus). The ticks are in
+  `components/Start.jsx` (step 2) and `components/PartsSwitches.jsx` (Settings, Your home). Test `core/tests/staples.test.ts`
 - Tests: `core/tests/start.test.ts`, `life.test.ts`, `hobbies.test.ts`
 - Walk-throughs: `start`, `easing-in`
 
@@ -425,7 +514,8 @@ Three private lists. Each belongs to one person and nobody else reads it.
 
 - Assistant: `frontend/src/components/Assistant.jsx`, `server/src/assistantRoutes.ts`, `core/src/assistant.ts`,
   `frontend/src/device/phoneModel.js` (the phone's own AI); test `core/tests/assistant.test.ts`; walk-through
-  `assistant`
+  `assistant`. The chat's Photo button reads a store photo (`/api/assistant/read-sign`) and offers it for Wanted
+  (`/api/media/wanted`, `core/src/mediaLists.ts` `wish`). `components/AiBadge.jsx` is the one AI mark on every AI action.
 - Use Life Is from your AI app: `frontend/src/pages/Connect.jsx`, `components/Connector.jsx`,
   `server/src/connectorRoutes.ts`, `connectorAuth.ts` (the sign-in an AI app does), `core/src/connector.ts`; tests
   `core/tests/connector.test.ts`, `server/tests/connector.test.ts`; walk-through `connector`. Every tool is in the
@@ -433,19 +523,31 @@ Three private lists. Each belongs to one person and nobody else reads it.
   meals with `add_meals`, recipes with `add_recipe`), then the separately ticked checking off and pantry changes.
   Undo for each kind of add is in `undo()` at the bottom of the same file. `remove_from_pantry` and `remove_groceries`
   file what they remove in the trash (`core/src/trash.ts`); the "It may move pantry items to the trash" tick is
-  `ai_connections.may_trash_pantry` (migration 116, on by default).
+  `ai_connections.may_trash_pantry` (migration 116, on by default). The wishlist has its own section (`wishlist`) and its
+  own tick, `ai_connections.may_change_wishlist` (migration 124, off by default): `get_wishlist` reads, `add_wish`,
+  `change_wish` and `mark_wish_got` write, all through `core/src/wishlist.ts` so a wish for the connection's own person is
+  neither read nor changed. No tool takes a wish off. Undo of `add_wish` is the `'wish'` branch of `undo()`.
 - Short requests and voice shortcuts: `frontend/src/pages/DoAction.jsx`, `server/src/actionRoutes.ts`,
   `keyRoutes.ts`, `personalKeys.ts`, `core/src/actions.ts`, `voice.ts`; tests `core/tests/actions.test.ts`,
   `voice.test.ts`, `server/tests/keys.test.ts`; walk-through `keys`
 
+### Webhooks and their reminders
+
+`core/src/webhooks.ts` (`announce` for changes, `remindHooks` for reminders), `server/src/webhookRoutes.ts`, tables `webhooks`,
+`webhook_deliveries` and `webhook_reminders` (migration 111). `remindHooks` runs from the 5 minute timer in `server/src/main.ts`; no other
+timer. It sends `chores.due` (due on its day), `chores.late` (past its day) and `pantry.low`, each once per hook per due day or low crossing
+(the mark in `webhook_reminders`; a failed send is tried again). The body adds the name, `due_on` (chores) or `amount`, `unit` and `low_at`
+(food). Bills and renewals are left out and no money is ever sent. A person picks them with the Chores and upkeep and Pantry parts in
+Settings, Connections, Webhooks (`frontend/src/components/Webhooks.jsx`). Tests: `server/tests/webhooks.test.ts`, walk-through `webhooks`.
+
 ### Home Assistant (a separate piece, in Python)
 
 This part is not inside the app. It runs inside a person's Home Assistant (a smart home program) and reads their Life
-Is with an API key, over the same `/api/...` addresses the pages use. It never changes anything in Life Is.
+Is with an API key, over the same `/api/...` addresses the pages use. It changes only the grocery list and what is checked out, and only when the key has Change on groceries or Media.
 
-- The integration: `custom_components/lifeis` (Python). `config_flow.py` is the setup screen, `api.py` reads Life Is,
-  `coordinator.py` asks every 5 minutes and counts chores due, groceries left and low pantry foods, `sensor.py` and
-  `binary_sensor.py` show them, `strings.json` holds every word on its screens (copy it to `translations/en.json`).
+- The integration: `custom_components/lifeis` (Python). `config_flow.py` is the setup screen, `api.py` talks to Life Is (reads, plus the grocery add, tick and delete),
+  `coordinator.py` asks every 5 minutes and counts chores due, groceries left and low pantry foods (grown-ups only titles are counted, never named), `sensor.py` and
+  `binary_sensor.py` show them, `todo.py` is the grocery to-do list (Change on groceries is found by asking to tick off line 0), `services.py` adds the `lifeis.check_out` and `lifeis.check_in` actions (find a movie by title, say which ones fit when more than one does), `strings.json` holds every word on its screens (copy it to `translations/en.json`).
 - `hacs.json` at the top folder lets HACS (Home Assistant's add-on store) install it from this project.
 - What it reads: `server/src/apiKeys.ts` and `server/src/apiReach.ts` decide what a key may read; the answers come
   from `core/src/upkeep.ts` (chores), `core/src/kitchen.ts` (grocery list and pantry).
@@ -455,18 +557,21 @@ Is with an API key, over the same `/api/...` addresses the pages use. It never c
 
 ### Search
 
-- Piece: `frontend/src/components/Search.jsx`
+- Piece: `frontend/src/components/Search.jsx` (one answer shows as a big card with the full place path from `place` in
+  the result; the mic shows only when the browser says its voice typing runs on the device, `SpeechRecognition.available`
+  with `processLocally`. No cloud service and no phone plugin)
 - Routes: `server/src/everydayRoutes.ts` (`/api/search`)
 - Core: `core/src/search.ts`
 - Tests: `core/tests/search.test.ts`
-- Walk-throughs: `search`
+- Walk-throughs: `search`, `friendly-search`
 
 ### Tags
 
 - Page: `frontend/src/pages/Tags.jsx`. Piece: `frontend/src/components/tags.jsx`
 - Routes: `server/src/tagRoutes.ts`
-- Core: `core/src/tags.ts`
-- Tests: `core/tests/tags.test.ts`
+- Core: `core/src/tags.ts` (the `KINDS` list says what can be tagged; `food` is a pantry food, so the tag sits on
+  the food itself; `joinInto` in `kitchen.ts` moves a food's tags when two foods are joined)
+- Tests: `core/tests/tags.test.ts`, `foodTags.test.ts`
 - Walk-throughs: `tags`
 
 ### Free versus unlocked
@@ -484,6 +589,12 @@ Is with an API key, over the same `/api/...` addresses the pages use. It never c
 
 ### The look
 
+- The ticker (off by default, a switch in Settings, Look): lines are made in `core/src/ticker.ts`, answered at `/api/ticker`
+  by `server/src/tickerRoutes.ts` (kinds.ts row `ticker`), and the switch and the "tip done" flag live in `user_settings`
+  (`ticker_on`, `ticker_tip_done`), so there is no table. The band is `TickerBand` in `frontend/src/components/Ticker.jsx`
+  (styles `.life-ticker` in `frontend/src/index.css`, shared state in `frontend/src/tickerStore.js`), the one-time tip is
+  `TickerTip` on Home, and the switch is `TickerSwitch` in Settings. Tests: `core/tests/ticker.test.ts`, the ticker test
+  at the end of `server/tests/kinds.test.ts`. Walk-through: `ticker`.
 - The top bar and the wide flat stripe under it: `frontend/src/App.jsx` and `BarStripe` in
   `frontend/src/components/Art.jsx` (the colors are `life-stripe` in `frontend/tailwind.config.js`). The sign-in
   card has its own stripe in the same file.

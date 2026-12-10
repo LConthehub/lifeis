@@ -80,7 +80,12 @@ await dialog.locator('[data-trip-save]').click(); await wait(1500);
 const after = page.locator('[data-trip-after]');
 const text = flat(await after.innerText());
 say('the card shows what was spent against the budget: ' + text, /Spent \$8\.80/.test(text) && /Trip budget \$10\.00/.test(text) && /Under by \$1\.20/.test(text));
-say('the card says what went into the pantry', /Went into the pantry: bread/.test(text));
+say('the card says what went into the pantry', /Went into the pantry/.test(text) && (await after.locator('[data-item="bread"]').count()) === 1 && (await after.locator('[data-item="eggs"]').count()) === 1);   // eggs were ticked without put away; checkout puts them in
+say('bread gets a suggested use-by day', (await after.locator('[data-item="bread"] [data-use-by]').inputValue()) === (await send('GET', '/api/shopping/trips/card')).card.items[0].suggested_on);
+await after.locator('[data-item="bread"] [data-use-by]').fill('2030-01-09');
+await after.locator('[data-save-dates]').click(); await wait(900);
+say('a saved use-by day goes on the pantry too', (await send('GET', '/api/shopping/trips/card')).card.items[0].use_by === '2030-01-09'
+  && (await send('GET', '/api/kitchen/pantry')).items.some((p) => /bread/i.test(p.name) && p.expires_on === '2030-01-09'));
 say('the card says what was not found', /Not found: .*soap/.test(text) && /\bpepper\b/.test(text) === /pepper/.test(text));
 say('the card offers the receipt photo', (await after.locator('[data-after-photo]').count()) === 1);
 await after.scrollIntoViewIfNeeded();

@@ -62,3 +62,13 @@ it('a % or _ typed is looked for as itself, and nobody finds anyone else’s', a
   await expect(search(db, owner, 'x'.repeat(101))).rejects.toMatchObject({ name: 'Problem', status: 400 });
   await expect(search(db, owner, 'blue', 'secrets' as never)).rejects.toMatchObject({ name: 'Problem', status: 400 });
 });
+
+it('a title lent to a household member shows the member\'s name now, after a rename', async () => {
+  const sam = (await upkeep(db, owner, clock).addMember('Sam')).find((m) => m.name === 'Sam')!.id;
+  const made = await media(db, owner, clock).create({ type: 'film', title: 'Kitten Day' }, { format: 'DVD' });
+  await media(db, owner, clock).checkOut(made.copies[0]!.id, { member_id: sam });
+  await db.run('UPDATE household_members SET name = ? WHERE id = ?', ['Samuel', sam]);
+  expect((await search(db, owner, 'kitten')).map((r) => r.detail)).toEqual(['with Samuel']);
+  expect((await search(db, owner, 'samuel')).map((r) => r.title)).toEqual(['Kitten Day']);
+  expect(await search(db, owner, 'kitten sam ')).toBeDefined();
+});

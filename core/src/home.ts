@@ -11,6 +11,7 @@ import { planList, PLAN_SOON_DAYS, type PlanLine } from './planList.ts';
 import type { Fetcher } from './connections.ts';
 import { atomic, remembered, type Db, type Queries } from './db.ts';
 import { homeServices, type ServiceView } from './homeServices.ts';
+import type { FeatureKey } from './features.ts';
 import { holidays, type HolidayCard } from './holidays.ts';
 import { reachOf, within } from './household.ts';
 import { inventory } from './inventory.ts';
@@ -50,6 +51,8 @@ export const CARDS = [
   { key: 'week', label: 'This week in numbers', about: 'Events, meals, project time and what you enjoyed.', section: null },
 ] as const satisfies readonly { key: string; label: string; about: string; section: Section | null }[];
 export type CardKey = (typeof CARDS)[number]['key'];
+/** The household switch (features.ts) that tucks a card away: a section turned off hides its cards, and turning it back on shows them. */
+const CARD_FEATURE: Partial<Record<CardKey, FeatureKey>> = { days: 'calendar', kitchen: 'meals', pantry: 'pantry', things: 'things', services: 'manual' };
 
 export type HomeSummary = {
   /** Today where the person is, as 2046-03-05. */
@@ -72,7 +75,9 @@ export type HomeSummary = {
   kitchen: { meals: PlannedMeal[]; to_buy: number; short: EquipmentShortage[]; use_up: { soon: string[]; suggestion: { recipe_id: number; title: string; uses: string[] } | null } | null;
     /** Leftovers on their last safe day or the day before (or past it), the soonest first. */
     eat_soon: { id: number; label: string; days_left: number }[] };
-  pantry: { low: string[]; expiring: { name: string; days_left: number }[] };
+  pantry: { low: string[]; expiring: { name: string; days_left: number }[];
+    /** Canned batches put up before today whose jars have not been checked for a seal yet. */
+    seals: { id: number; what: string; count: number }[] };
   projects: ProjectSummary[];
   /** The home service links the person pinned, and may still see. */
   services: ServiceView[];
@@ -174,6 +179,7 @@ export function home(db: Db, owner: number, clock: Clock = () => new Date(), fet
   /** Every card this person could show right now (before the hidden ones are taken out), in the usual order. */
   async function available(q: Db, profile: Awaited<ReturnType<ReturnType<typeof life>['getProfile']>>) {
     const sections = profile.sections;
+    const off = profile.features.filter((f) => !f.on).map((f) => f.key);
     const skies = weather(q, owner, clock, fetcher, noWeather);
     const place = await skies.place();
     const hasMail = (await q.get<{ n: number }>('SELECT COUNT(*) AS n FROM mail_accounts WHERE owner_id = ?', [owner]))!.n > 0 && !await isPaused(q, owner, 'mail');
@@ -185,7 +191,7 @@ export function home(db: Db, owner: number, clock: Clock = () => new Date(), fet
     // Routines for this person (or for everyone); a household member's show on the chore chart instead.
     const hasRoutines = Boolean(await q.get('SELECT 1 AS n FROM routines WHERE for_member IS NULL AND (for_user = ? OR for_user IS NULL) AND (owner_id = ? OR for_user = ? OR for_user IS NULL) LIMIT 1', [owner, owner, owner]));
     const offered = CARDS.filter((card) => (card.key === 'weather' ? place !== null : card.key === 'mail' ? hasMail : card.key === 'routines' ? hasRoutines : card.key === 'garden' ? Boolean(profile.areas?.includes('gardening'))
-      : (card.section === null || sections.includes(card.section)) && (card.key !== 'coupons' || hasCoupons) && (card.key !== 'services' || hasServices)));
+      : (card.section === null || sections.includes(card.section)) && !off.includes(CARD_FEATURE[card.key] as FeatureKey) && (card.key !== 'coupons' || hasCoupons) && (card.key !== 'services' || hasServices)));
     return { offered, place, skies };
   }
 
@@ -197,6 +203,7 @@ export function home(db: Db, owner: number, clock: Clock = () => new Date(), fet
       dayNumber(day);
       const profile = await life(q, owner, clock).getProfile();
       const sections = profile.sections;
+      const off = profile.features.filter((f) => !f.on).map((f) => f.key);
       const { hidden: out, order: saved } = await settings(q);
       const { offered, place, skies } = await available(q, profile);
       // Their order when they have one (cards they cannot see are not in it), else the usual.
@@ -214,7 +221,7 @@ export function home(db: Db, owner: number, clock: Clock = () => new Date(), fet
         day, cards, first: saved ? null : cards.find((key) => key === asked) ?? null,
         choices: inOrder.map((card) => ({ key: card.key, label: card.label, about: card.about, shown: !out.includes(card.key) })),
         custom_order: saved !== null, usual: leading(offeredKeys, lead),
-        days: [], kitchen: { meals: [], to_buy: 0, short: [], use_up: null, eat_soon: [] }, pantry: { low: [], expiring: [] }, projects: [],
+        days: [], kitchen: { meals: [], to_buy: 0, short: [], use_up: null, eat_soon: [] }, pantry: { low: [], expiring: [], seals: [] }, projects: [],
         services: [], things: { low: [], total: 0 }, ammo: [], upkeep: [], collection: { total: 0, wanted: 0, lent: [], lately: [], added: [], added_count: 0 },
         coming: { lines: [], holidays: [], upkeep: [] }, coupons: { currency: '$', soon: [] }, weather: null,
         week: { start: day, end: day, events: null, meals_planned: null, meals_cooked: null, sessions: null, minutes: null, enjoyed: null },
@@ -230,12 +237,12 @@ export function home(db: Db, owner: number, clock: Clock = () => new Date(), fet
           summary.kitchen = {
             meals: await k.listPlan(day, 1),
             to_buy: await k.toBuyCount(),
-            short: await k.equipmentCheck(day, 7),
+            short: off.includes('things') ? [] : await k.equipmentCheck(day, 7),
             use_up: null,
             eat_soon: await k.eatSoon(1),
           };
           // The same question the pantry page asks, with one answer: the best recipe for what is going off.
-          const useUp = await k.useItUp(5, 1);
+          const useUp = off.includes('pantry') ? { soon: [], suggestions: [] } : await k.useItUp(5, 1);
           if (useUp.soon.length > 0) {
             const best = useUp.suggestions[0];
             summary.kitchen.use_up = { soon: useUp.soon.map((item) => item.name), suggestion: best ? { recipe_id: best.recipe_id, title: best.title, uses: best.uses } : null };
@@ -246,6 +253,7 @@ export function home(db: Db, owner: number, clock: Clock = () => new Date(), fet
           summary.pantry = {
             low: pantry.low,
             expiring: pantry.items.filter((item) => item.days_left !== null && item.days_left <= 3).map((item) => ({ name: item.name, days_left: item.days_left! })),
+            seals: (await k.sealChecks()).map((b) => ({ id: b.id, what: b.what, count: b.count })),
           };
         }
       }
@@ -306,12 +314,12 @@ export function home(db: Db, owner: number, clock: Clock = () => new Date(), fet
         const end = addDays(start, 6);
         const count = async (sql: string) => (await q.get<{ n: number; total: number | null }>(sql, [owner, start, end]))!;
         const week: HomeSummary['week'] = { ...summary.week, start, end };
-        if (sections.includes('planning')) {
+        if (sections.includes('planning') && !off.includes('calendar')) {
           const reach = await reachOf(q, owner);
           week.events = (await count(`SELECT COUNT(*) AS n, 0 AS total FROM events WHERE (owner_id = ? OR (just_me = 0 AND ${within('owner_id', reach)})) AND yearly = 0 AND COALESCE(end_day, day) >= ? AND day <= ?`)).n
             + (await calendar(q, owner, clock).yearly(start, 7)).length;
         }
-        if (sections.includes('eating')) {
+        if (sections.includes('eating') && !off.includes('meals')) {
           const meals = await count(`SELECT COUNT(*) AS n, COUNT(cooked_on) AS total FROM meal_plan WHERE (owner_id = ? OR ${within('owner_id', await reachOf(q, owner))}) AND day >= ? AND day <= ?`);
           [week.meals_planned, week.meals_cooked] = [meals.n, meals.total ?? 0];
         }

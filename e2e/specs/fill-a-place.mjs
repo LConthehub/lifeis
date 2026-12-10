@@ -66,7 +66,9 @@ check('naming it adds the thing with that sticker', (await lines())[0]?.includes
 await scan('2000000000015', 5000);
 check('an unknown barcode asks what it is', (await lines())[0]?.includes('not known'), (await lines())[0]);
 await page.getByLabel('Its name').first().fill('Mystery box');
-await page.getByLabel('Its name').first().press('Enter'); await page.waitForTimeout(1200);
+await page.getByLabel('Its name').first().press('Enter'); await page.waitForTimeout(500);
+// "Mystery box" is a vague name, so it asks first.
+await page.getByRole('button', { name: 'Save, rename later' }).click(); await page.waitForTimeout(1200);
 await scan('9780441172719');
 check('scanning it again says it is already here', (await lines())[0]?.includes('already here'), (await lines())[0]);
 await page.screenshot({ path: `${shots}/fill-phone.png`, fullPage: true });

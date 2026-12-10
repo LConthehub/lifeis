@@ -6,10 +6,36 @@ All notable changes to Life Is are listed here. The format follows [Keep a Chang
 
 ### Added
 
+- Staple meals: a recipe can have a Household star (a filled star, a go-to the whole household shares) and your own Mine
+  star (an outline, only visible to you), each with its words. The recipe list can show only starred recipes. **Suggest a
+  meal**, when you add a meal to the week, offers the household's go-tos first, only when you ask. Your AI app can read
+  which recipes are household go-tos. (Migration 123.)
+- Parts on and off: in Settings, **Parts of Life Is** turns Things and Places, Pantry, Meals, Calendar and House Manual
+  off for the whole household (only a person in charge changes it), and the setup asks "What do you want help with?"
+  first. A part that is off is tucked away from the bar, menus, search and the front page; nothing is deleted.
+- Use-by days on the card after a shopping trip: each thing that went into the pantry gets a date box. Bananas, bread,
+  lettuce and other food that rarely has a date printed get a suggested day. **Save dates** puts each day on the pantry
+  too; if older stock there has a sooner day, the pantry keeps the sooner one.
 - Single sign-on (OpenID Connect), on a Life Is you run: sign in with your household's provider, such as Authentik,
   Authelia or Pocket ID. Off until the admin turns it on in Settings › Account & sign-in, where they choose who gets in
   the first time: only people they added, or anyone the provider lets in (never as an admin). People link or unlink
   their own account there. Passwords keep working.
+- Grown-ups only titles: an adult can mark a title (or several at once, with Select) as grown-ups only. A kid sign-in
+  never sees it anywhere: not in the collection, search, a barcode scan, Checked out, counts, lists or exports. Kid
+  sign-ins can now open the Collection, see the rest of it, and check copies out to themselves and back in, with no
+  prices and no changes. A grown-ups only copy is never checked out to a kid ("That one is for grown-ups."), in the
+  app, by API key or by voice. Home Assistant version 0.3.1 counts those titles in **Movies checked out** but names
+  none of them ("1 grown-ups title"). The person picker no longer lists a household member who signs in twice.
+  (Migration 127.)
+- Checking out movies: a copy can be checked out to someone in the household (a child or an adult who signs in) or to a
+  typed name, in one tap, and put **Back on the shelf** in one tap. Scanning a copy's barcode offers **Check out to...**
+  or **Back on the shelf**. **Checked out** on the Collection lists what each person has and since when. A copy out over
+  a month is mentioned calmly in your morning list. API keys with Change on Media can check out and in. Home Assistant
+  version 0.3.0 adds `lifeis.check_out` and `lifeis.check_in` (by title, for Assist) and a **Movies checked out** sensor.
+  (Migration 126.)
+- Home Assistant: the grocery list is also a to-do list (version 0.2.0 of the integration). Add, check off and remove items
+  from Home Assistant, or by voice with Assist, when the API key has Change on groceries. A key with only Read still
+  shows the list. Guide: `docs/guide/home-assistant.md`.
 - Home Assistant: a Life Is integration, added through HACS, shows chores due today or late, what is left on the grocery
   list and the pantry foods running low, with a pantry alert. It reads with an API key and changes nothing in Life Is.
   Guide: `docs/guide/home-assistant.md`.

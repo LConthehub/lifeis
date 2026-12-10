@@ -85,7 +85,7 @@ await page.goto(base + '/media/connections'); await wait(1500);
 
 await page.getByRole('link', { name: 'Collection' }).first().click(); await wait(1200);
 t = await text();
-say('the library sits beside the tape, and Alien is one film with both: ' + flat(t).slice(0, 230), /Alien[\s\S]*VHS\s*Jellyfin/.test(t) && /Twin Peaks/.test(t) && /Joni Mitchell/.test(t) && /Everything 5/.test(flat(t)));
+say('the library sits beside the tape, and Alien is one film with both: ' + flat(t).slice(0, 230), /Alien[\s\S]*VHS\s*Jellyfin/.test(t) && /Twin Peaks/.test(t) && /Joni Mitchell/.test(t) && /Everything \(?5\)?/.test(flat(t)));
 const covers = await page.locator('main img').evaluateAll((imgs) => imgs.map((img) => [img.getAttribute('src'), img.complete && img.naturalWidth > 0]));
 say('covers are shown from Life Is itself: ' + JSON.stringify(covers), covers.length === 3 && covers.every(([src, loaded]) => src.startsWith('/api/media/') && loaded));
 await page.screenshot({ path: shots + '/collection-with-server.png' });

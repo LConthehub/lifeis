@@ -8,6 +8,10 @@ import Art from '../components/Art';
 import { useSignInKind } from '../components/signInKind';
 import PlacePicker from '../components/PlacePicker';
 import { FoodDatalist, useFoodSuggestions } from '../components/FoodSuggestions';
+import { TagPicker, TagWords, saveTags } from '../components/tags';
+import { SnapChoice, SnapTag } from '../components/SnapTag';
+import { LabelCheck, LastCheck, useAllergyStatus } from '../components/Allergies';
+import { BatchesView, PutUpSheet, SealCheck, again, usePreserving } from '../components/Preserving';
 import Modal, { Field, inputClass, buttonClass, quietButtonClass, cardClass, errorMessage, HowThisWorks } from '../components/ui';
 
 const BLANK = { name: '', quantity: '', unit: '', place_id: '', expires_on: '', low_at: '', frozen_on: '' };
@@ -28,9 +32,13 @@ export default function Pantry() {
   const [q, setQ] = useState('');
   const [scanning, setScanning] = useState(false);
   const [room, setRoom] = useState(null);         // a room chip, or null for all
+  const [unnamed, setUnnamed] = useState(false);   // only the foods saved with a vague name
   const [toggled, setToggled] = useState({});     // spot path -> opened or folded by the person
   const [more, setMore] = useState(new Set());    // spots showing every food, not the first five
   const [closeAsks, setCloseAsks] = useState(0);   // the scan sheet's X was pressed; the sheet decides whether to ask first
+  const [view, setView] = useState('food');         // 'food' or 'batches' (the canning and preserving log)
+  const [putting, setPutting] = useState(null);     // the form to put up a batch: its starting answers, or null when closed
+  const [log, loadLog] = usePreserving();
   // A kid can look at the pantry and not change it, so nothing here asks them to.
   const adult = useSignInKind() === 'adult';
   const load = useCallback(() => { axios.get('/api/kitchen/pantry').then(({ data: d }) => setData(d)).catch(() => setData(false)); }, []);
@@ -38,14 +46,17 @@ export default function Pantry() {
   if (data === false) return <p className="text-sm text-gray-600 dark:text-life-200">Your pantry couldn't be loaded. Try again in a moment.</p>;
   if (!data) return null;
   const word = q.trim().toLowerCase();
-  const found = data.items.filter((p) => !word || p.name.toLowerCase().includes(word) || (p.place || '').toLowerCase().includes(word) || p.batches.some((b) => (b.place || '').toLowerCase().includes(word)));
+  const found = data.items.filter((p) => !word || p.name.toLowerCase().includes(word) || (p.place || '').toLowerCase().includes(word) || p.batches.some((b) => (b.place || '').toLowerCase().includes(word))
+    || (p.tag_list || []).some((t) => t.path.toLowerCase().includes(word)));
+  const unnamedCount = data.items.filter((p) => p.needs_name).length;
+  const shown = unnamed && unnamedCount > 0 ? found.filter((p) => p.needs_name) : found;
   const edit = (p) => setEditing({ ...BLANK, ...p, quantity: p.quantity ?? '', unit: p.unit || '', place_id: p.place_id ?? '',
     expires_on: p.expires_on || '', low_at: p.low_at ?? '', frozen_on: p.frozen_on || '' });
   // Rooms are the first word of a path. Room chips only help once there are two or more.
   const roomOf = (p) => (p.place ? p.place.split(' › ')[0] : null);
-  const rooms = [...new Set(found.map(roomOf).filter(Boolean))].sort((x, y) => x.toLowerCase().localeCompare(y.toLowerCase()));
+  const rooms = [...new Set(shown.map(roomOf).filter(Boolean))].sort((x, y) => x.toLowerCase().localeCompare(y.toLowerCase()));
   const allRooms = new Set(data.items.map(roomOf).filter(Boolean));
-  const inRoom = room && allRooms.has(room) ? found.filter((p) => roomOf(p) === room) : found;
+  const inRoom = room && allRooms.has(room) ? shown.filter((p) => roomOf(p) === room) : shown;
   // By spot: its name as the heading and the rooms it is in small under it. Food with no spot comes last.
   const groups = [...new Set(inRoom.map((p) => p.place || ''))].sort((x, y) => (x === '' ? 1 : y === '' ? -1 : x.toLowerCase() < y.toLowerCase() ? -1 : 1))
     .map((path) => ({ path, items: inRoom.filter((p) => (p.place || '') === path) }));
@@ -55,6 +66,8 @@ export default function Pantry() {
     <div className="space-y-4">
       <div className="flex flex-wrap items-center gap-2">
         <h1 className="mr-auto text-xl font-semibold text-life-800 dark:text-life-50">Pantry</h1>
+        <button type="button" onClick={() => { loadLog(); setView(view === 'batches' ? 'food' : 'batches'); }} aria-pressed={view === 'batches'} className={`${quietButtonClass} min-h-[44px]`}>{view === 'batches' ? 'Food' : 'Batches'}</button>
+        {adult && log && <button type="button" onClick={() => setPutting({})} className={`${quietButtonClass} min-h-[44px]`}>Put up a batch</button>}
         {adult && <button type="button" onClick={() => setScanning(true)} className={`${quietButtonClass} min-h-[44px]`}><Icon of="scan" /> Scan to add</button>}
         {adult && <button type="button" onClick={() => setEditing({ ...BLANK })} className={`${buttonClass} min-h-[44px]`}>+ Add</button>}
       </div>
@@ -64,9 +77,11 @@ export default function Pantry() {
           {data.expiring.length > 0 && <>Check the dates: {data.expiring.join(', ')}.</>}
         </p>
       )}
-      <LeftoversSection adult={adult} onChanged={load} />
-      <UseItUp key={data.items.map((p) => `${p.id}${p.expires_on}`).join()} />
-      {data.items.length === 0 ? (
+      {log && <SealCheck seals={log.seals} onChanged={() => { loadLog(); load(); }} />}
+      {view === 'batches' && log && <BatchesView data={log} adult={adult} onMakeAgain={(b) => setPutting(again(b))} onChanged={loadLog} />}
+      {view === 'food' && <LeftoversSection adult={adult} onChanged={load} />}
+      {view === 'food' && <UseItUp key={data.items.map((p) => `${p.id}${p.expires_on}`).join()} />}
+      {view === 'batches' ? null : data.items.length === 0 ? (
         <div className={`${cardClass} space-y-2 text-sm text-gray-600 dark:text-life-100`}>
           <Art slot="empty" className="mx-auto block h-12 w-12" />
           {adult ? (
@@ -83,6 +98,11 @@ export default function Pantry() {
       ) : (
         <section className={`${cardClass} space-y-2`}>
           <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Find food" aria-label="Find in the pantry" className={`${inputClass} min-h-[44px]`} />
+          {unnamedCount > 0 && (
+            <div className="flex gap-2 overflow-x-auto pb-1" role="group" aria-label="Names">
+              <button type="button" onClick={() => setUnnamed(!unnamed)} aria-pressed={unnamed} className={chip(unnamed)}>Needs a name {unnamedCount}</button>
+            </div>
+          )}
           {allRooms.size >= 2 && (
             <div className="flex gap-2 overflow-x-auto pb-1" role="group" aria-label="Rooms">
               <button type="button" onClick={() => setRoom(null)} aria-pressed={!room} className={chip(!room)}>All {found.length}</button>
@@ -113,7 +133,9 @@ export default function Pantry() {
                       {list.map((p) => (
                         <li key={p.id}>
                           <button type="button" onClick={() => setViewing(p.id)} className="flex min-h-[44px] w-full flex-wrap items-center gap-x-2 py-2 pl-6 text-left">
-                            <span className="flex-1 text-sm text-gray-800 dark:text-life-50">{p.name}</span>
+                            <span className="flex min-w-0 flex-1 flex-col gap-1"><span className="text-sm text-gray-800 dark:text-life-50">{p.name}</span><TagWords tags={p.tag_list} /></span>
+                            {data.snap_on && <SnapTag snap={p.snap} />}
+                            {p.needs_name && <span data-needs-name className="rounded bg-honey-100 px-1.5 text-[11px] text-honey-700">needs a name</span>}
                             {p.low && <span className="rounded bg-honey-100 px-1.5 text-[11px] text-honey-700">low</span>}
                             {p.days_left != null && p.days_left <= 3 && <span className="rounded bg-red-100 px-1.5 text-[11px] text-red-700">{dateChip(p.days_left)}</span>}
                             <span className="text-sm text-gray-500 dark:text-life-300">{p.amount}</span>
@@ -134,6 +156,7 @@ export default function Pantry() {
           </div>
         </section>
       )}
+      {putting && log && <PutUpSheet data={log} start={putting} onClose={() => setPutting(null)} onDone={() => { setPutting(null); setView('batches'); loadLog(); load(); }} />}
       {scanning && (
         <Modal title="Scan to add to the pantry" onClose={() => setCloseAsks((n) => n + 1)}>
           <ScanToPantry onChanged={load} closeAsks={closeAsks} onClose={() => { setScanning(false); setCloseAsks(0); load(); }} />
@@ -147,7 +170,7 @@ export default function Pantry() {
       )}
       {editing && (
         <Modal title={editing.id ? editing.name : 'Add to the pantry'} onClose={() => setEditing(null)}>
-          <PantryForm item={editing} onDone={() => { setEditing(null); load(); }} />
+          <PantryForm item={editing} adult={adult} snapOn={Boolean(data.snap_on)} onDone={() => { setEditing(null); load(); }} />
         </Modal>
       )}
     </div>
@@ -160,8 +183,10 @@ function spotsWords(p) {
   return spots.size > 1 ? `In ${spots.size} places` : `${p.batches.length} batches`;
 }
 
-function PantryForm({ item, onDone }) {
+function PantryForm({ item, adult, snapOn, onDone }) {
   const [form, setForm] = useState(item);
+  const [snapFix, setSnapFix] = useState(item.snap_fix || '');
+  const [tags, setTags] = useState(item.tag_list || []);
   const [error, setError] = useState('');
   const [places, setPlaces] = useState([]);
   useEffect(() => { axios.get('/api/things/places').then(({ data }) => setPlaces(data)).catch(() => {}); }, []);
@@ -170,9 +195,16 @@ function PantryForm({ item, onDone }) {
   const submit = async (e) => {
     e.preventDefault();
     try {
-      await axios.put('/api/kitchen/pantry', { name: form.name, quantity: form.quantity === '' ? null : Number(form.quantity), unit: form.unit || null,
+      let name = form.name.trim();
+      // A food saved to name later: a new name here names the food itself, and clears "needs a name".
+      if (item.needs_name && name && name !== item.name) await axios.put(`/api/kitchen/ingredients/${item.ingredient_id}`, { name });
+      else name = form.name;
+      const { data } = await axios.put('/api/kitchen/pantry', { name, quantity: form.quantity === '' ? null : Number(form.quantity), unit: form.unit || null,
         ...(form.split ? {} : { place_id: form.place_id === '' ? null : form.place_id, expires_on: form.expires_on || null, frozen_on: form.frozen_on || null }),
         low_at: form.low_at === '' ? null : Number(form.low_at) });
+      // Tags go on the food itself, so the same food on the grocery list and in recipes carries them too.
+      if (adult && (tags.length > 0 || (item.tag_list || []).length > 0)) await saveTags('food', data.ingredient_id, tags);
+      if (adult && snapOn && snapFix !== (item.snap_fix || '')) await axios.put(`/api/shopping/snap-food/${data.ingredient_id}`, { fix: snapFix || null });
       onDone();
     } catch (err) {
       setError(errorMessage(err, "Couldn't save. Try again."));
@@ -184,7 +216,7 @@ function PantryForm({ item, onDone }) {
   };
   return (
     <form onSubmit={submit} className="space-y-3">
-      <Field label="Name *"><input required autoFocus={!form.id} readOnly={!!form.id} value={form.name} onChange={set('name')} list="food-names" placeholder="e.g. Flour" className={inputClass} /></Field>
+      <Field label="Name *"><input required autoFocus={!form.id} readOnly={!!form.id && !item.needs_name} value={form.name} onChange={set('name')} list="food-names" placeholder="e.g. Flour" className={inputClass} /></Field>
       <FoodDatalist id="food-names" names={suggested} />
       <div className="grid grid-cols-2 gap-3">
         <Field label="How much (optional)"><input type="number" min="0" step="any" value={form.quantity} onChange={set('quantity')} className={inputClass} /></Field>
@@ -206,6 +238,8 @@ function PantryForm({ item, onDone }) {
         </>
       )}
       {form.split && <Field label="Low at"><input type="number" min="0" step="any" value={form.low_at} onChange={set('low_at')} className={inputClass} /></Field>}
+      {adult && <TagPicker value={tags} onChange={setTags} />}
+      {adult && snapOn && form.id && <SnapChoice name="pantry-snap-fix" value={snapFix} now={item.snap} onChange={setSnapFix} />}
       {error && <p className="text-sm text-red-600" role="alert">{error}</p>}
       <div className="flex items-center justify-between">
         {form.id ? <button type="button" onClick={remove} className="min-h-[44px] px-2 text-sm text-red-700 hover:underline dark:text-red-300">Delete</button> : <span />}
@@ -221,6 +255,7 @@ const smallButton = `${quietButtonClass} min-h-[44px]`;
 function FoodView({ item, fridges, adult, onChanged, onEdit }) {
   const [act, setAct] = useState(null);   // { kind: 'split' | 'move' | 'opened' | 'change', batch }
   const [error, setError] = useState('');
+  const [allergy, loadAllergy] = useAllergyStatus();
   const send = async (path, body) => {
     setError('');
     try { await axios.post(`/api/kitchen/pantry/${item.id}/${path}`, body); setAct(null); onChanged(); } catch (err) { setError(errorMessage(err, "Couldn't save. Try again.")); }
@@ -255,6 +290,7 @@ function FoodView({ item, fridges, adult, onChanged, onEdit }) {
           </li>
         ))}
       </ul>
+      {adult ? <LabelCheck ingredientId={item.ingredient_id} status={allergy} onChecked={loadAllergy} /> : <LastCheck check={allergy.foods.find((f) => f.ingredient_id === item.ingredient_id)} />}
       {error && <p className="text-sm text-red-600" role="alert">{error}</p>}
       {adult && <div className="flex justify-end"><button type="button" onClick={onEdit} className={smallButton}>Edit food</button></div>}
     </div>

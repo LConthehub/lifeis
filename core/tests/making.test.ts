@@ -73,7 +73,7 @@ it('a thing holds a value for each of its kind\'s fields, checked by what the fi
   await expect(things.createItem({ ...base, values: { [f('Minutes')]: 'a while' } })).rejects.toEqual(problem(400));
   await expect(things.createItem({ ...base, values: { [f('Wear')]: 'Ruined' } })).rejects.toEqual(problem(400));
   await expect(things.createItem({ ...base, values: { [f('Complete')]: 'yes' } })).rejects.toEqual(problem(400));
-  await expect(things.createItem({ ...base, values: { [f('Bought on')]: 'Christmas' } })).rejects.toEqual(problem(400));
+  await expect(things.createItem({ ...base, values: { [f('Bought on')]: 'last winter' } })).rejects.toEqual(problem(400));
   await expect(things.createItem({ ...base, values: { 9999: 'x' } })).rejects.toEqual(problem(400));
   await expect(things.createItem({ ...base, quantity: -1 })).rejects.toEqual(problem(400));
   await expect(things.createItem({ kind_id: 9999, name: 'x' })).rejects.toEqual(problem(404));

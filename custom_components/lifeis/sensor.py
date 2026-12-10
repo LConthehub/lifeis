@@ -10,7 +10,7 @@ from homeassistant.components.sensor import SensorEntity, SensorEntityDescriptio
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers.entity_platform import AddConfigEntryEntitiesCallback
 
-from .const import PART_CHORES, PART_GROCERIES, PART_PANTRY
+from .const import PART_CHORES, PART_GROCERIES, PART_MEDIA, PART_PANTRY
 from .coordinator import LifeIsConfigEntry, LifeIsCoordinator, LifeIsData
 from .entity import LifeIsEntity
 
@@ -21,6 +21,8 @@ PARALLEL_UPDATES = 0
 class LifeIsSensorDescription(SensorEntityDescription):
     part: str
     items: Callable[[LifeIsData], list[Any] | None]
+    # How many more there are that are counted but not named (grown-ups-only titles).
+    hidden: Callable[[LifeIsData], int] = lambda d: 0
 
 
 SENSORS = (
@@ -48,6 +50,15 @@ SENSORS = (
         state_class=SensorStateClass.MEASUREMENT,
         items=lambda d: d.pantry_low,
     ),
+    LifeIsSensorDescription(
+        key="movies_out",
+        part=PART_MEDIA,
+        icon="mdi:movie-open",
+        native_unit_of_measurement="movies",
+        state_class=SensorStateClass.MEASUREMENT,
+        items=lambda d: d.movies_out,
+        hidden=lambda d: d.movies_hidden,
+    ),
 )
 
 
@@ -69,9 +80,13 @@ class LifeIsSensor(LifeIsEntity, SensorEntity):
     @property
     def native_value(self) -> int | None:
         items = self.entity_description.items(self.coordinator.data)
-        return None if items is None else len(items)
+        return None if items is None else len(items) + self.entity_description.hidden(self.coordinator.data)
 
     @property
     def extra_state_attributes(self) -> dict[str, Any]:
         items = self.entity_description.items(self.coordinator.data)
-        return {"items": items or []}
+        attributes: dict[str, Any] = {"items": items or []}
+        hidden = self.entity_description.hidden(self.coordinator.data)
+        if hidden:
+            attributes["grown_ups"] = f"{hidden} grown-ups title" + ("" if hidden == 1 else "s")
+        return attributes

@@ -7,6 +7,7 @@
  * somewhere in an answer, in any order ("blue linen" finds "Linen, blue").
  */
 import type { Db, Value } from './db.ts';
+import { featuresOff, type FeatureKey } from './features.ts';
 import { servicesSeenBy } from './homeServices.ts';
 import { reachOf, seenWhere, within } from './household.ts';
 import { placePaths } from './inventory.ts';
@@ -16,7 +17,7 @@ import { idsWithAny, tagsMatching, tagsOnto, type TagKind } from './tags.ts';
 
 export const SEARCH_KINDS = ['tag', 'recipe', 'pantry', 'thing', 'place', 'title', 'list', 'service', 'project', 'job', 'pet', 'license', 'plan', 'event', 'routine'] as const;
 export type SearchKind = (typeof SEARCH_KINDS)[number];
-export type SearchResult = { kind: SearchKind; id: number; icon: string; title: string; detail: string | null; link: string; /** For "microwave safe" and the like: what was answered, with its note, highest temperature and stoves. */ safe_for?: SafeAnswer };
+export type SearchResult = { kind: SearchKind; id: number; icon: string; title: string; detail: string | null; link: string; /** The full place path, "Kitchen › Junk drawer", for something kept in a place. */ place?: string; /** For a thing kept in a spot on a room that has a map: the room and the spot, so the map can light it. */ map?: { room: number; spot: number }; /** For "microwave safe" and the like: what was answered, with its note, highest temperature and stoves. */ safe_for?: SafeAnswer };
 
 const PER_KIND = 8;
 const MEDIA_ICONS: Record<string, string> = { film: '🎬', show: '📺', music: '🎵', book: '📚', game: '🎮', other: '🗃' };
@@ -28,7 +29,10 @@ export async function search(db: Db, owner: number, query: string, only?: Search
   if (!words.length) return [];
   if (query.length > 100) throw new Problem(400, 'Search for something shorter');
   if (only != null && !SEARCH_KINDS.includes(only)) throw new Problem(400, "That isn't something Life Is can search for");
-  const wants = (kind: SearchKind) => !only || only === kind;
+  // A section the household turned off is tucked away: nothing from it is found (features.ts). Its data is untouched.
+  const off = await featuresOff(db);
+  const IN: Partial<Record<SearchKind, FeatureKey>> = { recipe: 'meals', pantry: 'pantry', thing: 'things', place: 'things', service: 'manual', event: 'calendar', license: 'things' };
+  const wants = (kind: SearchKind) => (!only || only === kind) && !off.includes(IN[kind] as FeatureKey);
   // The kitchen and the calendar are the household's: an adult finds what any adult added, except another's just-me events and plans.
   const reach = await reachOf(db, owner);
 
@@ -64,13 +68,23 @@ export async function search(db: Db, owner: number, query: string, only?: Search
     for (const p of await db.all<{ id: number; name: string; location: string | null; place_id: number | null }>(
       `SELECT p.id, i.name, p.location, p.place_id FROM pantry p JOIN ingredients i ON i.id = p.ingredient_id LEFT JOIN places pl ON pl.id = p.place_id WHERE ${within('p.owner_id', reach)} AND ${w.sql} ORDER BY i.name COLLATE NOCASE LIMIT ${PER_KIND}`, w.args)) {
       // The place it is kept in; food with none says the old spot, if it had one.
-      out.push({ kind: 'pantry', id: p.id, icon: '🥫', title: p.name, detail: join('In the pantry', p.place_id !== null ? spots.get(p.place_id) : p.location), link: '/pantry' });
+      out.push({ kind: 'pantry', id: p.id, icon: '🥫', title: p.name, detail: join('In the pantry', p.place_id !== null ? spots.get(p.place_id) : p.location), link: '/pantry',
+        ...(p.place_id !== null && spots.get(p.place_id) ? { place: spots.get(p.place_id)! } : {}) });
     }
   }
 
   const places = await db.all<{ id: number; parent_id: number | null; name: string; note: string | null }>('SELECT id, parent_id, name, note FROM places WHERE owner_id = ?', [owner]);
   const paths = placePaths(places);
   const where = (id: number | null) => (id !== null ? (paths.get(id) ?? null) : null);
+  // The nearest room above a place that has a map, and the spot of that room the place is (or is inside).
+  const mapped = new Set((await db.all<{ id: number }>('SELECT id FROM places WHERE owner_id = ? AND map_cols IS NOT NULL', [owner])).map((r) => r.id));
+  const parentOf = new Map(places.map((p) => [p.id, p.parent_id]));
+  const onMap = (id: number | null): { map: { room: number; spot: number } } | {} => {
+    for (let at = id, below: number | null = null, steps = 0; at !== null && at !== undefined && steps < 20; below = at, at = parentOf.get(at) ?? null, steps += 1) {
+      if (below !== null && mapped.has(at)) return { map: { room: at, spot: below } };
+    }
+    return {};
+  };
 
   // "microwave safe" (or oven, stovetop, dishwasher, freezer, broiler) finds only the things answered yes, "not microwave safe" only those
   // answered no. A thing nobody answered for is in neither. Things that are gone, and private ones, are left out as in any search.
@@ -81,7 +95,7 @@ export async function search(db: Db, owner: number, query: string, only?: Search
        FROM items i JOIN kinds k ON k.id = i.kind_id JOIN item_safe_for s ON s.item_id = i.id
        WHERE i.owner_id = ? AND i.gone_on IS NULL AND k.guard IS NULL AND k.safe_for = 1 AND s.use = ? AND s.answer = ? ORDER BY i.name COLLATE NOCASE LIMIT ${PER_KIND}`, [owner, safeAsked.use, safeAsked.answer])) {
       const said = allSix([{ item_id: t.id, use: t.use, answer: t.answer, max_temp_f: t.max_temp_f, stoves: t.stoves, note: t.note }])[SAFE_USES.indexOf(t.use)]!;
-      out.push({ kind: 'thing', id: t.id, icon: t.icon || '📦', title: t.name, detail: join(t.kind, safeLine(said), where(t.place_id) && `📍 ${where(t.place_id)}`), link: `/things/${t.id}`, safe_for: said });
+      out.push({ kind: 'thing', id: t.id, icon: t.icon || '📦', title: t.name, detail: join(t.kind, safeLine(said), where(t.place_id) && `📍 ${where(t.place_id)}`), link: `/things/${t.id}`, safe_for: said, ...(where(t.place_id) ? { place: where(t.place_id)! } : {}) });
     }
   } else if (wants('thing')) {
     const w = every(['i.name', 'i.note', 'i.barcode', 'i.serial', 'i.model', 'i.bought_at', 'k.name', "printf('%03d-%03d', i.asset_no / 1000, i.asset_no % 1000)",
@@ -94,7 +108,7 @@ export async function search(db: Db, owner: number, query: string, only?: Search
       // A piece that matched is named, so the answer says why the thing was found. The piece itself never gets a line of its own.
       const piece = (await db.all<{ name: string }>('SELECT name FROM item_pieces WHERE item_id = ? ORDER BY sort_order, id', [t.id]))
         .find((p) => words.some((word) => p.name.toLowerCase().includes(word)));
-      out.push({ kind: 'thing', id: t.id, icon: t.icon || '📦', title: t.name, detail: join(t.kind, piece && `piece: ${piece.name}`, where(t.place_id) && `📍 ${where(t.place_id)}`), link: `/things/${t.id}` });
+      out.push({ kind: 'thing', id: t.id, icon: t.icon || '📦', title: t.name, detail: join(t.kind, piece && `piece: ${piece.name}`, where(t.place_id) && `📍 ${where(t.place_id)}`), link: `/things/${t.id}`, ...(where(t.place_id) ? { place: where(t.place_id)! } : {}), ...onMap(t.place_id) });
     }
   }
   if (wants('place')) {
@@ -105,15 +119,16 @@ export async function search(db: Db, owner: number, query: string, only?: Search
   }
   if (wants('title')) {
     const w = every(['m.title', 'm.creator', 'm.genres', 'm.note',
-      "(SELECT GROUP_CONCAT(c.format || ' ' || COALESCE(c.barcode, '') || ' ' || COALESCE(c.lent_to, ''), ' ') FROM media_copies c WHERE c.media_id = m.id)"]);
+      "(SELECT GROUP_CONCAT(c.format || ' ' || COALESCE(c.barcode, '') || ' ' || COALESCE((SELECT hm.name FROM household_members hm WHERE hm.id = c.lent_member), c.lent_to, ''), ' ') FROM media_copies c WHERE c.media_id = m.id)"]);
     for (const m of await db.all<{ id: number; title: string; type: string; creator: string | null; year: number | null; place_id: number | null; lent_to: string | null; unowned: number; wanted: number; lists: string | null }>(
       `SELECT m.id, m.title, m.type, m.creator, m.year, m.listed_only AS unowned, m.wanted,
               (SELECT GROUP_CONCAT(l.name, ', ') FROM media_list_items i JOIN media_lists l ON l.id = i.list_id WHERE i.media_id = m.id AND l.owner_id = m.owner_id) AS lists,
               (SELECT c.place_id FROM media_copies c WHERE c.media_id = m.id AND c.place_id IS NOT NULL ORDER BY c.id LIMIT 1) AS place_id,
-              (SELECT c.lent_to FROM media_copies c WHERE c.media_id = m.id AND c.lent_to IS NOT NULL ORDER BY c.id LIMIT 1) AS lent_to
+              (SELECT COALESCE(hm.name, c.lent_to) FROM media_copies c LEFT JOIN household_members hm ON hm.id = c.lent_member WHERE c.media_id = m.id AND COALESCE(hm.name, c.lent_to) IS NOT NULL ORDER BY c.id LIMIT 1) AS lent_to
        FROM media m WHERE m.owner_id = ? AND (${w.sql}${await tagged('title', 'm.id')}) ORDER BY m.title COLLATE NOCASE LIMIT ${PER_KIND}`, [owner, ...w.args])) {
       out.push({ kind: 'title', id: m.id, icon: MEDIA_ICONS[m.type] ?? '🗃', title: m.title,
-        detail: join(m.creator, m.year, m.unowned ? `On a list: ${[m.wanted ? 'Wanted' : '', m.lists ?? ''].filter(Boolean).join(', ') || 'none'}` : m.lent_to ? `with ${m.lent_to}` : where(m.place_id) && `📍 ${where(m.place_id)}`), link: `/media/${m.id}` });
+        detail: join(m.creator, m.year, m.unowned ? `On a list: ${[m.wanted ? 'Wanted' : '', m.lists ?? ''].filter(Boolean).join(', ') || 'none'}` : m.lent_to ? `with ${m.lent_to}` : where(m.place_id) && `📍 ${where(m.place_id)}`), link: `/media/${m.id}`,
+        ...(!m.unowned && !m.lent_to && where(m.place_id) ? { place: where(m.place_id)! } : {}) });
     }
   }
   if (wants('list')) {

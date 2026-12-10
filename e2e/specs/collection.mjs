@@ -55,7 +55,7 @@ await page.screenshot({ path: shots + '/media-title.png' });
 await page.getByRole('link', { name: '← Collection' }).click(); await wait();
 await page.getByRole('button', { name: '+ Add' }).click();
 await field('What it is').selectOption('music'); await field('Title').fill('Rumours'); await field('Artist').fill('Fleetwood Mac');
-await page.getByPlaceholder('Vinyl, CD, Cassette').fill('Vinyl');
+await page.getByLabel("What it's on").fill('Vinyl');
 await page.getByRole('button', { name: 'Save' }).click(); await wait(900);
 await page.getByRole('link', { name: '← Collection' }).click(); await wait();
 await page.getByRole('button', { name: '+ Add' }).click();
@@ -64,7 +64,7 @@ await page.getByLabel(/I don.t have it yet/).check();
 await page.getByRole('button', { name: 'Save' }).click(); await wait(900);
 await page.getByRole('link', { name: '← Collection' }).click(); await wait();
 t = await text();
-say('films, music and books sit together, with formats, wanted and lent: ' + flat(t).slice(0, 200), /Alien/.test(t) && /Rumours/.test(t) && /Vinyl/.test(t) && !/Dune/.test(t) && /with Sam/.test(t) && /Lent out/.test(t));
+say('films, music and books sit together, with formats, wanted and lent: ' + flat(t).slice(0, 200), /Alien/.test(t) && /Rumours/.test(t) && /Vinyl/.test(t) && !/Dune/.test(t) && /with Sam/.test(t) && /Checked out/.test(t));
 await openMore(); say('a wanted title is not in the collection: it is on the Wanted list, which the collection points to', await page.locator('[data-wanted-list]').isVisible());
 await page.locator('[data-wanted-list]').click(); await wait(700);
 await page.getByRole('link', { name: /^Wanted/ }).click(); await wait(700);
@@ -320,7 +320,7 @@ t = await text();
 say('today shows the dentist, the sewing and what was watched: ' + flat(t).replace(/Nothing planned\./g, '').slice(0, 260),
   /2:30 pm\s*Dentist/.test(flat(t)) && /Shirt dress/.test(t) && /2 h · Cut out/.test(t) && /while working on Shirt dress/.test(t));
 await page.screenshot({ path: shots + '/calendar.png', fullPage: true });
-await page.getByRole('button', { name: /Dentist/ }).click(); await wait(400);
+await page.getByRole('button', { name: /^(?!Move ).*Dentist/ }).click(); await wait(400); // not its Move button
 await field('What').fill('Dentist, moved'); await page.getByRole('button', { name: 'Save' }).click(); await wait(800);
 say('an event is changed by tapping it', /Dentist, moved/.test(await text()));
 await page.getByRole('link', { name: /Shirt dress/ }).first().click(); await wait(800);

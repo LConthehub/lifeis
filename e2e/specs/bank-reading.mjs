@@ -46,7 +46,7 @@ await page.getByRole('button', { name: 'Sign in' }).click(); await wait(1500);
 { const skip = page.getByRole('dialog').getByRole('button', { name: 'Skip, show me everything' }); if (await skip.isVisible().catch(() => false)) { await skip.click(); await wait(900); } }
 
 // ---- off, and what it says it sends
-await page.goto(base + '/settings/connections'); await wait(1200);
+await page.goto(base + '/settings/connections#bank'); await wait(1200);
 await block().scrollIntoViewIfNeeded();
 let t = flat(await block().innerText());
 check('it starts off', /Off/.test(t) && await block().getByLabel('Turn on bank reading').isVisible() && (await block().locator('input[type=password]').count()) === 0, t.slice(0, 200));

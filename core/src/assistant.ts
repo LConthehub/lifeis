@@ -16,8 +16,13 @@
  *
  * The assistant answers; it never changes anything in Life Is by itself. With a Claude model at Claude's own address,
  * it can hold a short chat: it looks up what it needs in the checked parts, one tool for each, and it may suggest
- * two small changes (a grocery item, a planned meal). A suggestion changes nothing: the page shows it with Yes and
- * No, and only Yes makes the change, through Life Is's usual pages. Nothing of the chat is kept on the server.
+ * three small changes (a grocery item, a planned meal, a thing on Wanted). A suggestion changes nothing: the page
+ * shows it with Yes and No, and only Yes makes the change, through Life Is's usual pages. Nothing of the chat is
+ * kept on the server.
+ *
+ * In the chat you can also choose a photo of a price sign or a thing in a store. The photo alone goes to the model,
+ * which reads what it is and its price, and the page offers to put it on your Wanted list. None of your records go
+ * with the photo.
  */
 import type { Db } from './db.ts';
 import type { Fetcher, Sealer } from './connections.ts';
@@ -29,13 +34,17 @@ import { Problem } from './problem.ts';
 import { projects } from './projects.ts';
 import { addDays, clean, dayNumber, todayOf, type Clock } from './small.ts';
 import { MEDIA_TYPES as MEDIA_KINDS } from './media.ts';
+import { MOST_SPINES, spineType } from './spines.ts';
 import { attachTags } from './tags.ts';
+import { notFromBook } from './bookImport.ts';
+import { twoWeeks } from './twoWeeks.ts';
 
 export const ASSISTANT_SERVICE = {
   name: 'An AI assistant',
   sends: 'Only when you ask a question: your question, and what Life Is holds in the parts you check below, go to the model at the address you give. ' +
     'With a Claude model at Claude\'s own address, the last few questions and answers of this visit go too, and Claude is sent only what it looks up in those parts. ' +
-    'Nothing is sent at any other time. The assistant changes nothing by itself: it can suggest a grocery item or a meal, and only your Yes adds it. ' +
+    'When you choose a photo in the chat, such as a price sign, the photo alone goes to that model, and none of your records go with it. ' +
+    'Nothing is sent at any other time. The assistant changes nothing by itself: it can suggest a grocery item, a meal or a thing for your Wanted list, and only your Yes adds it. ' +
     'With a model on your own computer or network, nothing leaves home.',
 };
 /** LM Studio on the computer running Docker. Ollama is the same address with port 11434. */
@@ -111,7 +120,8 @@ export type ChatTurn = { role: 'user' | 'assistant'; text: string };
 /** A change Claude suggests. It is only shown; the page makes it when the person taps Yes. */
 export type Suggestion =
   | { kind: 'grocery'; label: string; text: string }
-  | { kind: 'meal'; day: string; meal: string; recipe_id: number | null; title: string; text: string };
+  | { kind: 'meal'; day: string; meal: string; recipe_id: number | null; title: string; text: string }
+  | { kind: 'wanted'; title: string; note: string | null; text: string };
 /** One look-up Claude made, and exactly what it was handed back. */
 export type LookedUp = { tool: string; asked: Record<string, unknown>; returned: unknown };
 export type Answer = { answer: string; given: Record<string, unknown>; suggestions?: Suggestion[] };
@@ -144,6 +154,39 @@ const COPY_OUT = 'You are shown a photo of a recipe, handwritten or printed. Cop
   'the same amounts and the same order. Do not correct, reword, translate, shorten or add anything, and do not comment. ' +
   'Put the title on the first line. Then the ingredients, one to a line. Then the steps, one to a line. ' +
   'Where a word cannot be read, write [?] in its place. If the photo is not a recipe, or nothing can be read, answer with exactly: NOTHING';
+/** What a model is told when it is handed a photo of a handwritten note: copy the lines out, nothing more. */
+const COPY_NOTE = 'You are shown a photo of a handwritten or printed note, such as a shopping list or a to-do list. Copy out exactly what is written, ' +
+  'one item to a line, in the same words and the same order. Keep amounts such as "2 lb" with their item. Do not correct, reword, translate, shorten ' +
+  'or add anything, and do not comment. Where a word cannot be read, write [?] in its place. If nothing can be read, answer with exactly: NOTHING';
+/**
+ * What a model is told when it is handed a photo from a store: a price sign, a shelf tag, or the thing itself. It
+ * reads; it doesn't guess a price that isn't shown. The answer is a small piece of JSON Life Is checks.
+ */
+const READ_SIGN = 'You are shown a photo taken in a store: a price sign, a shelf tag, a box, or the thing itself. ' +
+  'Say what the thing is and what the photo shows about it. Answer with only one JSON object and nothing else, like ' +
+  '{"name": "Paper towels, 12 rolls", "price": "$21.99", "store": "Costco", "item_number": "1234567", "until": "Dec 24"}. ' +
+  'name: what it is, short, as a shopper would write it, with its size or count if shown. ' +
+  'price: the price as shown, with its sign; if a sale price and a regular price are both shown, give the sale price. ' +
+  'store: the store, only if the photo shows it. item_number: the store\'s item or product number, only if shown. ' +
+  'until: when a sale or rebate ends, only if shown. Leave out anything the photo does not show; never guess. ' +
+  'If the photo shows no thing to buy, answer with exactly: NOTHING';
+/**
+ * What a model is told when it is handed a photo of a shelf. It reads the spines in the order a person reads the shelf
+ * and nothing else. The answer is JSON Life Is checks; matching to the collection happens here, never by sending the
+ * collection to the model.
+ */
+const READ_SPINES = 'You are shown a photo of a shelf, rack or stack of books, discs, tapes or games. ' +
+  'List the spines in the order a person reads them. A row of standing spines goes left to right. When the spines lie flat in stacks, ' +
+  'or the rack has columns, go top to bottom down the leftmost column, then top to bottom down the next column to the right, and so on. ' +
+  'Leaning or tilted spines are read as normal. Anything lying across the top of the row, or flat in front of it, is not part of the row: list those last, after the whole row, each with "lying": true. ' +
+  'Answer with only one JSON array and nothing else, like ' +
+  '[{"title": "Maps of Nowhere", "creator": "A. Writer", "format": "Paperback", "type": "book", "column": 1}, {"title": "Apple Hill", "column": 1}, {"creator": "The Example Band", "format": "Cassette", "type": "music", "column": 2}]. ' +
+  'title: the title as printed on the spine. creator: the author or artist, only if the spine shows it. ' +
+  'If the spine shows only one name and it is clearly the artist or author, put it in creator and leave title out; never move a word from one to the other and never invent one. ' +
+  'format: one word such as Paperback, Hardcover, DVD, Blu-ray, VHS, CD, Vinyl, Cassette, 8-track, MiniDisc or Cartridge, only if you can see it; it may be told from the case itself when that is clear (a Blu-ray case carries the Blu-ray band, a DVD case is a taller black or clear one, a cassette case is a cassette). ' +
+  'type: book, film, show, music or game, only if it is clear from the photo. ' +
+  'column: 1 for the first column or row group, 2 for the next, and so on, only if the shelf has more than one column. ' +
+  'Skip anything you cannot read, and never guess a title or a name. If the photo shows no spines, answer with exactly: NOTHING';
 /** A photo no larger than this is sent as it is; the page shrinks photos well below it. */
 const MAX_PICTURE_BYTES = 4_000_000;
 
@@ -161,8 +204,9 @@ const CHAT_SYSTEM = (today: string) => [
   'Answer only from their records, which you read with the tools. Look up what you need before you answer; do not guess.',
   'If their records do not hold the answer, say so in one short line and stop. Never list unrelated things to fill the answer.',
   'Keep answers short and concrete. Use a short list or **bold** only when it helps.',
-  'You cannot change anything yourself. The only changes you may suggest are adding an item to the grocery list and putting a meal on the meal plan, ' +
-    'with the suggest tools, and only when the person asks for it or clearly wants it. They tap Yes or No on each one. For anything else, say where in Life Is they can do it.',
+  'You cannot change anything yourself. The only changes you may suggest are adding an item to the grocery list, putting a meal on the meal plan, ' +
+    'and putting a thing they want to buy or get on their Wanted list, with the suggest tools, and only when the person asks for it or clearly wants it. ' +
+    'They tap Yes or No on each one. For anything else, say where in Life Is they can do it.',
   'Money in the records is in cents; write it as dollars and cents in the currency the records give.',
 ].join('\n');
 
@@ -201,8 +245,104 @@ function fit(out: Record<string, unknown>, limit: number): Record<string, unknow
   return out;
 }
 
+/** A thing for the Wanted list, as the chat shows it: what it is, and the note that goes with it (its price). */
+const wantedSuggestion = (title: string, note: string | null): Suggestion => ({ kind: 'wanted', title, note, text: `Put "${title}"${note ? ` (${note})` : ''} on your Wanted list` });
+
+/** The model's reading of a store photo, checked: only short plain words, each left out when the model left it out. */
+export function signReading(said: string): { name: string; price: string | null; store: string | null; item_number: string | null; until: string | null } | null {
+  const text = answerOnly(said).replace(/^```[a-z]*\s*|\s*```$/g, '').trim();
+  if (!text || /^NOTHING\.?$/i.test(text)) return null;
+  const json = /\{[\s\S]*\}/.exec(text)?.[0];
+  if (!json) return null;
+  let got: Record<string, unknown>;
+  try { got = JSON.parse(json) as Record<string, unknown>; } catch { return null; }
+  if (!got || typeof got !== 'object' || Array.isArray(got)) return null;
+  const word = (name: string, most: number) => (typeof got[name] === 'string' || typeof got[name] === 'number' ? clean(String(got[name]), most) : null);
+  const name = word('name', 200);
+  if (!name) return null;
+  return { name, price: word('price', 30), store: word('store', 60), item_number: word('item_number', 40), until: word('until', 40) };
+}
+
+/** The model's reading of a shelf photo, checked: plain short words, in the order read, at most 200 spines. A spine may have only a creator. */
+export type Spine = { title: string; creator: string | null; format: string | null; type: string | null; column: number | null; lying: boolean };
+
+/** Every complete `{...}` at the top level of an array that may be cut off, so a cut-off answer still gives what was read. */
+function wholeObjects(text: string): unknown[] {
+  const out: unknown[] = [];
+  let depth = 0; let from = -1; let inString = false; let escaped = false;
+  for (let i = text.indexOf('['); i >= 0 && i < text.length; i += 1) {
+    const ch = text[i]!;
+    if (inString) { if (escaped) escaped = false; else if (ch === '\\') escaped = true; else if (ch === '"') inString = false; continue; }
+    if (ch === '"') inString = true;
+    else if (ch === '{') { if (depth === 0) from = i; depth += 1; }
+    else if (ch === '}' && depth > 0) {
+      depth -= 1;
+      if (depth === 0 && from >= 0) { try { out.push(JSON.parse(text.slice(from, i + 1))); } catch { /* skip one broken item */ } from = -1; }
+    }
+  }
+  return out;
+}
+
+/** The spines in an answer, and whether the answer was cut off or had more than the most that are kept. */
+export function spinesRead(said: string): { spines: Spine[]; cut: boolean } {
+  const text = answerOnly(said).replace(/^```[a-z]*\s*|\s*```$/g, '').trim();
+  if (!text || /^NOTHING\.?$/i.test(text)) return { spines: [], cut: false };
+  let list: unknown[] = [];
+  let cut = false;
+  const whole = /\[[\s\S]*\]/.exec(text)?.[0] ?? /\{[\s\S]*\}/.exec(text)?.[0];
+  let got: unknown;
+  try { got = whole ? JSON.parse(whole) : undefined; } catch { got = undefined; }
+  if (Array.isArray(got)) list = got;
+  else if (got && typeof got === 'object' && Array.isArray((got as { spines?: unknown }).spines)) list = (got as { spines: unknown[] }).spines;
+  else if (text.includes('[')) { list = wholeObjects(text); cut = list.length > 0; }
+  const out: Spine[] = [];
+  for (const one of list) {
+    const row = typeof one === 'string' ? { title: one } : one && typeof one === 'object' ? one as Record<string, unknown> : null;
+    if (!row) continue;
+    const word = (name: string, most: number) => (typeof row[name] === 'string' ? clean(row[name] as string, most) : null);
+    const title = word('title', 200);
+    const creator = word('creator', 120);
+    if (!title && !creator) continue;
+    if (out.length >= MOST_SPINES) { cut = true; break; }
+    const column = typeof row.column === 'number' && Number.isInteger(row.column) && row.column >= 1 && row.column <= 50 ? row.column : null;
+    out.push({ title: title ?? '', creator, format: word('format', 40), type: spineType(word('type', 20)), column, lying: row.lying === true });
+  }
+  return { spines: out, cut };
+}
+export const spinesReading = (said: string): Spine[] => spinesRead(said).spines;
+
 const has = (search: string) => { const word = search.toLowerCase(); return (...texts: (string | null | undefined)[]) => texts.some((t) => (t ?? '').toLowerCase().includes(word)); };
 const dayWords = (day: string) => new Date(`${day}T00:00:00Z`).toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric', timeZone: 'UTC' });
+
+/** What a model is told when it is asked to write 14 dinners. It plans meals; it gives no health or nutrition advice. */
+const PLAN_SYSTEM = 'You plan dinners for one household, one dinner for each day you are given. Prefer their saved recipes, written exactly as named. ' +
+  'Prefer food that needs using soon, and the food they have. Where no saved recipe fits, give a short plain dinner name. Do not repeat the same dinner on back to back days. ' +
+  'Give no health or nutrition advice. Answer with only one JSON object and nothing else, like ' +
+  '{"dinners": [{"day": "2046-03-06", "dinner": "Chicken and rice"}]}, with one entry for each day given, using the days exactly as given.';
+export type DinnerDraft = { day: string; title: string; recipe_id: number | null };
+/** The model's dinners, checked: only the days asked for, once each, in plain short words. A saved recipe is matched by its name. */
+export function dinnerDraft(said: string, days: string[], recipes: { id: number; title: string }[]): DinnerDraft[] {
+  const text = answerOnly(said).replace(/^```[a-z]*\s*|\s*```$/g, '').trim();
+  const json = /[\[{][\s\S]*[\]}]/.exec(text)?.[0];
+  if (!json) return [];
+  let got: unknown;
+  try { got = JSON.parse(json); } catch { return []; }
+  const list = Array.isArray(got) ? got : (got as { dinners?: unknown } | null)?.dinners;
+  if (!Array.isArray(list)) return [];
+  const plain = (t: string) => t.toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim();
+  const byName = new Map(recipes.map((r) => [plain(r.title), r]));
+  const open = new Set(days);
+  const out = new Map<string, DinnerDraft>();
+  for (const one of list) {
+    if (!one || typeof one !== 'object') continue;
+    const { day, dinner } = one as { day?: unknown; dinner?: unknown };
+    const title = typeof dinner === 'string' ? clean(dinner.replace(/[*_`]/g, ''), 100) : null;
+    if (typeof day !== 'string' || !open.has(day) || out.has(day) || !title) continue;
+    const saved = byName.get(plain(title));
+    out.set(day, { day, title: saved ? saved.title : title, recipe_id: saved ? saved.id : null });
+  }
+  return [...out.values()].sort((a, b) => (a.day < b.day ? -1 : 1));
+}
 
 export function assistant(db: Db, owner: number, clock: Clock = () => new Date(), tools?: AssistantTools) {
   async function kept(): Promise<Kept> {
@@ -273,10 +413,10 @@ export function assistant(db: Db, owner: number, clock: Clock = () => new Date()
   // Things, projects, spending and media are the person's own (and spending categories shared with them).
 
   async function recipeList(reach: number[]) {
-    const recipes = (await attachTags(db, owner, 'recipe', await db.all<{ id: number; title: string }>(`SELECT id, title FROM recipes WHERE ${within('owner_id', reach)} ORDER BY title`)))
+    const recipes = (await attachTags(db, owner, 'recipe', await db.all<{ id: number; title: string }>(`SELECT id, title FROM recipes WHERE ${within('owner_id', reach)} AND ${notFromBook()} ORDER BY title`)))
       .map((r) => ({ id: r.id, title: r.title, tags: r.tag_list.map((t) => t.name).join(',') }));
     const lines = await db.all<{ recipe_id: number; text: string }>(
-      `SELECT l.recipe_id, l.text FROM recipe_lines l JOIN recipes r ON r.id = l.recipe_id WHERE ${within('r.owner_id', reach)} AND l.part = 'ingredients' AND l.is_heading = 0 ORDER BY l.recipe_id, l.sort_order`);
+      `SELECT l.recipe_id, l.text FROM recipe_lines l JOIN recipes r ON r.id = l.recipe_id WHERE ${within('r.owner_id', reach)} AND ${notFromBook('r')} AND l.part = 'ingredients' AND l.is_heading = 0 ORDER BY l.recipe_id, l.sort_order`);
     return recipes.map((r) => ({ ...r, ingredients: lines.filter((l) => l.recipe_id === r.id).map((l) => l.text).slice(0, 40) }));
   }
   const pantryList = async (reach: number[]) => (await db.all<{ name: string; quantity: number | null; unit: string | null; expires_on: string | null }>(
@@ -285,7 +425,7 @@ export function assistant(db: Db, owner: number, clock: Clock = () => new Date()
   const groceryList = async (reach: number[]) => (await db.all<{ label: string; quantity: number | null; unit: string | null }>(
     `SELECT label, quantity, unit FROM grocery WHERE ${within('owner_id', reach)} AND done = 0 ORDER BY id`)).map((g) => [g.quantity, g.unit, g.label].filter((x) => x !== null).join(' '));
   const mealList = (reach: number[], from: string, until: string) => db.all<{ day: string; meal: string; what: string }>(
-    `SELECT m.day, m.meal, COALESCE(r.title, m.title) AS what FROM meal_plan m LEFT JOIN recipes r ON r.id = m.recipe_id
+    `SELECT m.day, m.meal, COALESCE(r.title, m.title, 'A meal') AS what FROM meal_plan m LEFT JOIN recipes r ON r.id = m.recipe_id AND ${notFromBook('r')}
      WHERE ${within('m.owner_id', reach)} AND m.day BETWEEN ? AND ? ORDER BY m.day, m.meal`, [from, until]);
   async function thingList() {
     const places = placePaths(await db.all('SELECT id, parent_id, name, note FROM places WHERE owner_id = ?', [owner]));
@@ -374,8 +514,9 @@ export function assistant(db: Db, owner: number, clock: Clock = () => new Date()
 
   // ---------- the chat with Claude: one tool for each checked part, and two that only suggest ----------
 
+  /** `area`: the part that must be checked for the tool to be offered. null: it reads nothing, so it is always offered. */
   type Tool = {
-    name: string; area: Area; description: string; input_schema: Record<string, unknown>;
+    name: string; area: Area | null; description: string; input_schema: Record<string, unknown>;
     run(input: Record<string, unknown>, reach: number[], suggestions: Suggestion[]): Promise<unknown>;
   };
   const text = (input: Record<string, unknown>, name: string, most = 200) => (typeof input[name] === 'string' ? clean(input[name] as string, most) : null) ?? '';
@@ -447,7 +588,7 @@ export function assistant(db: Db, owner: number, clock: Clock = () => new Date()
         const meal = text(input, 'meal', 20);
         if (!['breakfast', 'lunch', 'dinner', 'snack'].includes(meal)) throw new Problem(400, 'Pick one meal: breakfast, lunch, dinner or snack.');
         const asked = text(input, 'recipe', 200);
-        const recipe = asked ? (await db.all<{ id: number; title: string }>(`SELECT id, title FROM recipes WHERE ${within('owner_id', reach)}`)).find((r) => r.title.toLowerCase() === asked.toLowerCase()) : undefined;
+        const recipe = asked ? (await db.all<{ id: number; title: string }>(`SELECT id, title FROM recipes WHERE ${within('owner_id', reach)} AND ${notFromBook()}`)).find((r) => r.title.toLowerCase() === asked.toLowerCase()) : undefined;
         if (asked && !recipe) throw new Problem(400, `There is no recipe called "${asked}". Use a title from get_recipes, or a title for a meal with no recipe.`);
         const title = recipe?.title ?? text(input, 'title', 200);
         if (!title) throw new Problem(400, 'Give a recipe or say what the meal is.');
@@ -455,13 +596,27 @@ export function assistant(db: Db, owner: number, clock: Clock = () => new Date()
         suggestions.push({ kind: 'meal', day, meal, recipe_id: recipe?.id ?? null, title, text: `Plan ${title} for ${meal}, ${dayWords(day)}` });
         return { shown: 'The suggestion is shown with Yes and No. Nothing is planned unless they tap Yes.' };
       } },
+    // Reads nothing of their records, so it is offered whatever parts are checked: a wish while shopping needs no look-up.
+    { name: 'suggest_wanted', area: null,
+      input_schema: { type: 'object', properties: {
+        item: { type: 'string', description: 'What it is, short, as they would write it, such as "Paper towels, 12 rolls".' },
+        note: { type: 'string', description: 'Optional: its price, store, item number or sale end, as they said it, such as "$21.99 at Costco".' },
+      }, required: ['item'] },
+      description: 'Suggest putting one thing they want to buy or get on their Wanted list (their wish list). This changes nothing: they see the suggestion and tap Yes or No.',
+      async run(input, _reach, suggestions) {
+        const title = text(input, 'item', 200);
+        if (!title) throw new Problem(400, 'Say what it is.');
+        if (suggestions.length >= MOST_SUGGESTIONS) throw new Problem(400, 'That is enough suggestions for one answer.');
+        suggestions.push(wantedSuggestion(title, text(input, 'note', 300) || null));
+        return { shown: 'The suggestion is shown with Yes and No. Nothing is added unless they tap Yes.' };
+      } },
   ];
 
   type Block = { type: string; text?: string; id?: string; name?: string; input?: unknown };
   /** A chat turn with Claude: earlier messages of this visit, the new question, and the look-ups it asks for. */
   async function chat(k: Kept, question: string, history: ChatTurn[]): Promise<Answer> {
     const reach = await reachOf(db, owner);
-    const offered = TOOLS.filter((t) => k.areas.includes(t.area));
+    const offered = TOOLS.filter((t) => t.area === null || k.areas.includes(t.area));
     const looked: LookedUp[] = [];
     const suggestions: Suggestion[] = [];
     const messages: { role: 'user' | 'assistant'; content: unknown }[] = [...history.map((h) => ({ role: h.role, content: h.text })), { role: 'user', content: question }];
@@ -590,6 +745,91 @@ export function assistant(db: Db, owner: number, clock: Clock = () => new Date()
     },
 
     /**
+     * The lines of a handwritten note (a shopping list, a to-do list), copied out by the model at the address you gave,
+     * for handwriting the reader built into Life Is can't make out. Only the photo goes, only when asked, and none of
+     * your records go with it. Nothing is added here: the page shows the lines to check first. The photo is not kept.
+     */
+    async readNotePhoto(picture: { type?: string | null; base64?: string | null }): Promise<{ text: string }> {
+      const type = picture.type ?? '';
+      const data = (picture.base64 ?? '').replace(/\s+/g, '');
+      if (!/^image\/(jpeg|png|webp)$/.test(type) || !/^[A-Za-z0-9+/]+=*$/.test(data)) throw new Problem(400, 'Choose a photo saved as JPEG or PNG.');
+      if (data.length * 0.75 > MAX_PICTURE_BYTES) throw new Problem(400, 'That photo is too large to send. Take it again a little further back.');
+      const saved = await kept();
+      const k = saved.photo_model ? { ...saved, model: saved.photo_model } : saved;
+      if (!k.enabled) throw new Problem(409, 'Turn the assistant on in Settings, under "Connections"');
+      if (k.source === 'phone') throw new Problem(409, "The phone's built-in AI can't look at photos. Choose a model at an address in Settings to read handwriting.");
+      if (!isLocal(k.url) && !k.cloud_ok) throw new Problem(409, "The assistant's address isn't on this computer or your network, and a cloud AI hasn't been allowed");
+      const got = await call(k, '/chat/completions', JSON.stringify({
+        ...(k.model ? { model: k.model } : {}), ...tuned(k, 0, 3000),
+        messages: [{ role: 'user', content: [{ type: 'text', text: COPY_NOTE }, { type: 'image_url', image_url: { url: `data:${type};base64,${data}` } }] }],
+      }));
+      const said = (got.choices as { message?: { content?: unknown } }[] | undefined)?.[0]?.message?.content;
+      if (typeof said !== 'string') throw new Problem(400, "The model's server sent something that isn't an answer. Is it a model that can look at pictures?");
+      const text = answerOnly(said).replace(/^```[a-z]*\s*|\s*```$/g, '').trim();
+      if (!text || /^NOTHING\.?$/i.test(text)) throw new Problem(400, "The model couldn't read a note in that photo. A sharper photo, straight on and in good light, reads best.");
+      return { text: text.slice(0, 5_000) };
+    },
+
+    /**
+     * What a store photo shows (a price sign, a shelf tag, the thing itself), read by the model at the address you
+     * gave, and a suggestion to put it on your Wanted list. Only the photo goes; none of your records go with it.
+     * Nothing is added here: the page shows the suggestion with Yes and No.
+     */
+    async readSign(picture: { type?: string | null; base64?: string | null }): Promise<{ answer: string; suggestions: Suggestion[]; given: Record<string, unknown> }> {
+      const type = picture.type ?? '';
+      const data = (picture.base64 ?? '').replace(/\s+/g, '');
+      if (!/^image\/(jpeg|png|webp)$/.test(type) || !/^[A-Za-z0-9+/]+=*$/.test(data)) throw new Problem(400, 'Choose a photo saved as JPEG or PNG.');
+      if (data.length * 0.75 > MAX_PICTURE_BYTES) throw new Problem(400, 'That photo is too large to send. Take it again a little further back.');
+      const saved = await kept();
+      const k = saved.photo_model ? { ...saved, model: saved.photo_model } : saved;
+      if (!k.enabled) throw new Problem(409, 'Turn the assistant on in Settings, under "Connections"');
+      if (k.source === 'phone') throw new Problem(409, "The phone's built-in AI can't look at photos. Choose a model at an address in Settings to read photos.");
+      if (!isLocal(k.url) && !k.cloud_ok) throw new Problem(409, "The assistant's address isn't on this computer or your network, and a cloud AI hasn't been allowed");
+      const got = await call(k, '/chat/completions', JSON.stringify({
+        ...(k.model ? { model: k.model } : {}), ...tuned(k, 0, 1000),
+        messages: [{ role: 'user', content: [{ type: 'text', text: READ_SIGN }, { type: 'image_url', image_url: { url: `data:${type};base64,${data}` } }] }],
+      }));
+      const said = (got.choices as { message?: { content?: unknown } }[] | undefined)?.[0]?.message?.content;
+      if (typeof said !== 'string') throw new Problem(400, "The model's server sent something that isn't an answer. Is it a model that can look at pictures?");
+      const sign = signReading(said);
+      if (!sign) throw new Problem(400, "The model couldn't tell what that is. A sharper photo of the sign, straight on and in good light, reads best.");
+      const note = [sign.price, sign.store && `at ${sign.store}`, sign.item_number && `item ${sign.item_number}`, sign.until && `until ${sign.until}`].filter(Boolean).join(', ') || null;
+      return {
+        answer: `The photo shows **${sign.name}**${note ? `, ${note}` : ''}.`,
+        suggestions: [wantedSuggestion(sign.name, note)],
+        given: { photo: `one photo (${type}), and nothing else`, model: k.model || 'the default model', read: sign },
+      };
+    },
+
+    /**
+     * The spines on a photo of a shelf, read left to right by the model at the address you gave. Only the photo
+     * goes; none of your records go with it, and nothing is saved here. Matching to your Collection happens on this
+     * side, in media.ts.
+     */
+    async readSpines(picture: { type?: string | null; base64?: string | null }): Promise<{ spines: Spine[]; note: string | null; given: Record<string, unknown> }> {
+      const type = picture.type ?? '';
+      const data = (picture.base64 ?? '').replace(/\s+/g, '');
+      if (!/^image\/(jpeg|png|webp)$/.test(type) || !/^[A-Za-z0-9+/]+=*$/.test(data)) throw new Problem(400, 'Choose a photo saved as JPEG or PNG.');
+      if (data.length * 0.75 > MAX_PICTURE_BYTES) throw new Problem(400, 'That photo is too large to send. Take it again a little further back.');
+      const saved = await kept();
+      const k = saved.photo_model ? { ...saved, model: saved.photo_model } : saved;
+      if (!k.enabled) throw new Problem(409, 'Turn the assistant on in Settings, under "Connections"');
+      if (k.source === 'phone') throw new Problem(409, "The phone's built-in AI can't look at photos. Choose a model at an address in Settings to read photos.");
+      if (!isLocal(k.url) && !k.cloud_ok) throw new Problem(409, "The assistant's address isn't on this computer or your network, and a cloud AI hasn't been allowed");
+      const got = await call(k, '/chat/completions', JSON.stringify({
+        ...(k.model ? { model: k.model } : {}), ...tuned(k, 0, 8000),
+        messages: [{ role: 'user', content: [{ type: 'text', text: READ_SPINES }, { type: 'image_url', image_url: { url: `data:${type};base64,${data}` } }] }],
+      }));
+      const first = (got.choices as { message?: { content?: unknown }; finish_reason?: unknown }[] | undefined)?.[0];
+      const said = first?.message?.content;
+      if (typeof said !== 'string') throw new Problem(400, "The model's server sent something that isn't an answer. Is it a model that can look at pictures?");
+      const { spines, cut } = spinesRead(said);
+      if (spines.length === 0) throw new Problem(400, "The model couldn't read any spines in that photo. A sharper photo, straight on and in good light, reads best.");
+      const more = cut || first?.finish_reason === 'length';
+      return { spines, note: more ? 'The photo may have had more spines than could be read. Read the rest in a second photo.' : null, given: { photo: `one photo (${type}), and nothing else`, model: k.model || 'the default model' } };
+    },
+
+    /**
      * Three smaller steps for one step, from the person's assistant. Only the step's words (and the name of the chore,
      * project or routine it is part of) are sent; none of the household's facts. Fewer than three clean steps is an error,
      * and nothing is changed either way.
@@ -623,6 +863,46 @@ export function assistant(db: Db, owner: number, clock: Clock = () => new Date()
         .filter((line) => line.length > 0 && line.length <= 160);
       if (steps.length !== 3) throw new Problem(400, "The assistant didn't give three clear steps this time. Nothing was changed. You can try again.");
       return { steps, sent };
+    },
+
+    /**
+     * A draft of dinners for the open days among 14, from the person's assistant. Sent: the days to fill, the pantry's foods and
+     * amounts, the names of the foods that need using soon, and the names of the saved recipes. Nothing else. The draft is
+     * only shown; nothing lands on the Week until the person puts it there (twoWeeks.ts `put`).
+     */
+    async planTwoWeeks(start?: string | null): Promise<{ start: string; draft: DinnerDraft[]; taken: { day: string; title: string }[]; to: string; given: Record<string, unknown> }> {
+      const k = await kept();
+      if (!k.enabled) throw new Problem(409, 'Turn the assistant on in Settings, under "Connections"');
+      if (k.source === 'address' && !isLocal(k.url) && !k.cloud_ok) throw new Problem(409, "The assistant's address isn't on this computer or your network, and a cloud AI hasn't been allowed");
+      const what = await twoWeeks(db, owner, clock).forAssistant(start);
+      if (what.open_days.length === 0) throw new Problem(400, 'Every dinner in those 14 days is already planned.');
+      const limit = k.source === 'phone' ? 40 : 200;
+      const given = {
+        days_to_fill: what.open_days,
+        pantry: what.pantry.slice(0, limit), use_soon: what.use_soon.slice(0, 30), saved_recipes: what.recipes.map((r) => r.title).slice(0, limit),
+      };
+      const prompt = JSON.stringify(given);
+      let text: string;
+      let to: string;
+      if (k.source === 'phone') {
+        const phone = tools!.phone!;
+        to = `${phone.name} on this device`;
+        const state = await phone.check().catch(() => ({ ready: false, why: undefined }));
+        if (!state.ready) throw new Problem(409, state.why ?? `${phone.name} isn't ready on this device.`);
+        try { text = await phone.answer(PLAN_SYSTEM, prompt); } catch { throw new Problem(400, `${phone.name} couldn't answer that. Nothing was changed.`); }
+      } else {
+        to = `${k.model || 'the default model'} at ${k.url}`;
+        const got = await call(k, '/chat/completions', JSON.stringify({
+          ...(k.model ? { model: k.model } : {}), ...tuned(k, 0.4, 4000),
+          messages: [{ role: 'system', content: PLAN_SYSTEM }, { role: 'user', content: prompt }],
+        }));
+        const said = (got.choices as { message?: { content?: unknown } }[] | undefined)?.[0]?.message?.content;
+        if (typeof said !== 'string') throw new Problem(400, "The model's server sent something that isn't an answer");
+        text = said;
+      }
+      const draft = dinnerDraft(text, what.open_days, what.recipes);
+      if (draft.length === 0) throw new Problem(400, "The assistant didn't give a plan this time. Nothing was changed. You can try again.");
+      return { start: what.start, draft, taken: what.taken, to, given };
     },
 
     /**

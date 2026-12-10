@@ -196,7 +196,11 @@ it('a chore come due and pantry food run low are each told once, and low again o
   await remindHooks(database.db, fetcher, new Date());
   const told = () => sent.map((s) => { const b = JSON.parse(s.body); return [b.event, b.record_id]; });
   expect(told().sort()).toEqual([['chores.due', chore.id], ['pantry.low', milk.id]].sort());
-  expect(sent.every((s) => !/ferns|milk/i.test(s.body))).toBe(true);
+  // A reminder names the thing and says when it is due or how much is left, and never has money.
+  const bodies = sent.map((s) => JSON.parse(s.body));
+  expect(bodies.find((b) => b.event === 'chores.due')).toMatchObject({ area: 'chores', record_id: chore.id, name: 'Water the ferns', due_on: today });
+  expect(bodies.find((b) => b.event === 'pantry.low')).toMatchObject({ area: 'pantry', record_id: milk.id, name: 'milk', amount: 1, unit: 'cup', low_at: 2 });
+  expect(sent.every((s) => !/cents|price|cost|money|amount_cents/i.test(s.body))).toBe(true);
 
   // Looked at again: nothing new.
   sent = [];
@@ -225,6 +229,25 @@ it('a chore come due and pantry food run low are each told once, and low again o
   sent = [];
   await remindHooks(database.db, fetcher, new Date());
   expect(told()).toEqual([['pantry.low', milk.id]]);
+  sent = [];
+  await remindHooks(database.db, fetcher, new Date());
+  expect(sent).toEqual([]);
+});
+
+it('a chore past its day is told once as chores.late and a bill is never told', async () => {
+  const { admin } = await people();
+  await admin.post('/api/webhooks', { url: 'https://hooks.example.com/late', areas: ['chores'] });
+  const day = (back: number) => new Date(Date.now() - back * 86_400_000).toLocaleDateString('en-CA');
+  const old = (await admin.post('/api/things/upkeep', { name: 'Clean the gutters', first_due: day(3), every_n: 1, every_unit: 'year' })).json;
+  await admin.post('/api/things/upkeep', { name: 'Rent', kind: 'bill', amount_cents: 120000, first_due: day(0), every_n: 1, every_unit: 'month' });
+  await settle();
+  sent = [];
+  await remindHooks(database.db, fetcher, new Date());
+  const bodies = () => sent.map((s) => JSON.parse(s.body));
+  expect(bodies().map((b) => [b.event, b.record_id])).toEqual([['chores.late', old.id]]);
+  expect(bodies()[0]).toMatchObject({ name: 'Clean the gutters', due_on: day(3) });
+  expect(sent.every((s) => !/Rent|120000|cents/.test(s.body))).toBe(true);
+  // Looked at again the same day: nothing.
   sent = [];
   await remindHooks(database.db, fetcher, new Date());
   expect(sent).toEqual([]);

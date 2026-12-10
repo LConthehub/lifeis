@@ -62,7 +62,7 @@ check('the adult has a display name', (await api(boss, 'PUT', '/api/account/name
 check('the family calendar gets an event and a just-me one', (await api(boss, 'POST', '/api/calendar/events', { title: 'Soccer practice', day })).status === 201
   && (await api(boss, 'POST', '/api/calendar/events', { title: 'Surprise gift', day, just_me: true })).status === 201);
 check('the family grocery list gets two items', (await api(boss, 'POST', '/api/kitchen/grocery', { label: 'Milk' })).status === 201 && (await api(boss, 'POST', '/api/kitchen/grocery', { label: 'Eggs' })).status === 201);
-await boss.goto(`${base}/settings/account`); await wait(1500);
+await boss.goto(`${base}/settings/people`); await wait(1500);
 const card = boss.locator('[data-household]');
 await card.scrollIntoViewIfNeeded();
 await card.getByLabel("A child's name").fill('Charlie'); await card.getByRole('button', { name: 'Add a child' }).click(); await wait(900);

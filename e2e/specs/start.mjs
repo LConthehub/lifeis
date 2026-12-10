@@ -77,11 +77,11 @@ await dlg.getByLabel('Pet 1 name').fill('Biscuit');
 await fits(page, 'step 1 with a pet');
 await dlg.getByRole('button', { name: 'Next' }).click(); await wait(page, 900);
 
-await dlg.getByText('What would you like help with?').waitFor({ timeout: 15000 }).catch(() => {});
+await dlg.getByText('What do you want help with?').waitFor({ timeout: 15000 }).catch(() => {});
 t = flat(await dlg.innerText());
-check('step 2 asks what they would like help with', /Step 2 of 4/.test(t) && /What would you like help with\?/.test(t), t.slice(0, 100));
+check('step 2 asks what they want help with', /Step 2 of 4/.test(t) && /What do you want help with\?/.test(t), t.slice(0, 100));
 check('the parts come in this order: meals, projects, things, media, house, money, calendar',
-  (await dlg.getByRole('group', { name: 'What you would like help with' }).evaluate((el) => [...el.querySelectorAll(':scope > div > label .font-medium')].map((s) => s.innerText))).join('|')
+  (await dlg.getByRole('group', { name: 'What to set up first' }).evaluate((el) => [...el.querySelectorAll(':scope > div > label .font-medium')].map((s) => s.innerText))).join('|')
   === 'Food|Projects|Our things|Media|House and car|Money|Calendar');
 check('meals, things and house start checked, and the rest are not', await dlg.getByLabel(/^Food/).isChecked() && await dlg.getByLabel(/^Our things/).isChecked()
   && await dlg.getByLabel(/^House and car/).isChecked() && !(await dlg.getByLabel(/^Projects/).isChecked()) && !(await dlg.getByLabel(/^Money/).isChecked()) && !(await dlg.getByLabel(/^Media/).isChecked()));

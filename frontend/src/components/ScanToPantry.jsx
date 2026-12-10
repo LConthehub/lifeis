@@ -2,6 +2,8 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import axios from 'axios';
 import Scanner from './Scanner';
 import { lookUpProduct, sizeParts } from './productLookup';
+import NameNowChoice from './NameNowChoice';
+import { isVagueName } from './vagueName';
 import { Field, inputClass, buttonClass, quietButtonClass, errorMessage } from './ui';
 
 // A scanner can report one can again and again while it is in view: the same number within this long is one can.
@@ -188,6 +190,8 @@ function NameOne({ code, left, onNamed }) {
   const [unit, setUnit] = useState('');
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
+  const [asking, setAsking] = useState(false);     // a vague name: name it now, or save and rename later
+  const nameBox = useRef(null);
 
   useEffect(() => {
     let gone = false;
@@ -200,13 +204,14 @@ function NameOne({ code, left, onNamed }) {
     return () => { gone = true; };
   }, [code]);
 
-  const submit = async (e) => {
+  const submit = async (e, later = false) => {
     e.preventDefault();
-    setError(''); setBusy(true);
+    if (which === '' && !later && isVagueName(name)) { setAsking(true); return; }
+    setError(''); setBusy(true); setAsking(false);
     const label = product ? [product.name, product.brand, product.size].filter(Boolean).join(', ') : null;
     const body = { code, unit: unit.trim() || null, product: label, size: size.trim() || null };
     if (amount !== '') body.quantity = Number(amount);
-    if (which === '') body.name = name; else body.ingredient_id = Number(which);
+    if (which === '') { body.name = name; if (later && isVagueName(name)) body.needs_name = true; } else body.ingredient_id = Number(which);
     try {
       const { data } = await axios.post('/api/kitchen/pantry/scan', body);
       onNamed(code, { name: data.item.name, now: data.item.amount, added: data.added });
@@ -225,7 +230,7 @@ function NameOne({ code, left, onNamed }) {
           {ingredients.map((i) => <option key={i.id} value={i.id}>{i.name}</option>)}
         </select>
       </Field>
-      {which === '' && <Field label="What to call it *"><input required value={name} onChange={(e) => setName(e.target.value)} placeholder="e.g. coffee" className={`${inputClass} min-h-[44px]`} /></Field>}
+      {which === '' && <Field label="What to call it *"><input ref={nameBox} required value={name} onChange={(e) => { setName(e.target.value); setAsking(false); }} placeholder="e.g. coffee" className={`${inputClass} min-h-[44px]`} /></Field>}
       <Field label="The size on the package"><input value={size} onChange={(e) => setSize(e.target.value)} placeholder="30 oz, 400 g, 6" className={`${inputClass} min-h-[44px]`} /></Field>
       <div className="grid grid-cols-2 gap-3">
         <Field label="How much"><input type="number" min="0" step="any" inputMode="decimal" value={amount} onChange={(e) => setAmount(e.target.value)} placeholder="usual size" className={`${inputClass} min-h-[44px]`} /></Field>
@@ -233,6 +238,7 @@ function NameOne({ code, left, onNamed }) {
       </div>
       {which === '' && <p className="text-xs text-gray-500 dark:text-life-300">Use the everyday name, like coffee, so it matches your recipes and grocery list.</p>}
       {error && <p className="text-sm text-red-600" role="alert">{error}</p>}
+      {asking && <NameNowChoice name={name.trim()} busy={busy} onNameNow={() => { setAsking(false); nameBox.current?.focus(); nameBox.current?.select(); }} onLater={(e) => submit(e, true)} />}
       <div className="flex items-center justify-end gap-2">
         <button type="button" onClick={() => onNamed(code, null)} className={`${quietButtonClass} min-h-[44px]`}>Skip</button>
         <button type="submit" disabled={busy} className={`${buttonClass} min-h-[44px]`}>Add to the pantry</button>

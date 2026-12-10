@@ -2827,6 +2827,309 @@ export const MIGRATIONS: Migration[] = [
       `ALTER TABLE ai_connections ADD COLUMN may_trash_pantry INTEGER NOT NULL DEFAULT 1`,
     ],
   },
+  {
+    number: 117,
+    name: 'the card after a shopping trip keeps each thing that went into the pantry, with a use-by day for it',
+    statements: [
+      // One row for each grocery line that went into the pantry on a trip, kept because the trip takes the line off the list.
+      // `use_by` is the day typed on the trip card; it also goes on the pantry (kitchen.ts datePutAway).
+      `CREATE TABLE trip_items (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        trip_id INTEGER NOT NULL REFERENCES shopping_trips(id) ON DELETE CASCADE,
+        owner_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+        ingredient_id INTEGER REFERENCES ingredients(id) ON DELETE SET NULL,
+        label TEXT NOT NULL,
+        use_by TEXT,
+        created_at TEXT NOT NULL
+      )`,
+      `CREATE INDEX idx_trip_items ON trip_items(trip_id)`,
+    ],
+  },
+  {
+    number: 118,
+    name: 'a price can be a price per pound, kept beside the total for the weight typed',
+    statements: [
+      // Sold by the pound: the shelf price per pound, in cents. `cents` is still what this weight came to.
+      `ALTER TABLE prices ADD COLUMN per_lb_cents INTEGER`,
+    ],
+  },
+  {
+    number: 119,
+    name: 'a grocery line can have its "You have this" note dismissed',
+    statements: [
+      // 1 once the person dismissed the note that says the pantry already has this food. The line stays on the list.
+      `ALTER TABLE grocery ADD COLUMN home_ok INTEGER NOT NULL DEFAULT 0`,
+    ],
+  },
+  {
+    number: 120,
+    name: 'a wishlist for each person in the household: gifts spotted in a store, with price, store and the day the sale ends',
+    statements: [
+      // One row for each wish. The person it is for is an adult who signs in (for_user) or a child without a sign-in (for_member), one of the two.
+      // A wish for an adult who signs in is never shown to that adult (wishlist.ts). cents is the price, when known.
+      `CREATE TABLE wishlist_items (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        owner_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+        for_user INTEGER REFERENCES users(id) ON DELETE CASCADE,
+        for_member INTEGER REFERENCES household_members(id) ON DELETE CASCADE,
+        label TEXT NOT NULL,
+        cents INTEGER CHECK(cents IS NULL OR cents >= 0),
+        store TEXT,
+        sale_until TEXT,
+        created_at TEXT NOT NULL
+      )`,
+      `CREATE INDEX idx_wishlist_owner ON wishlist_items(owner_id)`,
+      `CREATE INDEX idx_wishlist_for_user ON wishlist_items(for_user)`,
+      `CREATE INDEX idx_wishlist_for_member ON wishlist_items(for_member)`,
+    ],
+  },
+  {
+    number: 121,
+    name: 'the order things are checked off at a store, so the grocery list can learn the order of its aisles',
+    statements: [
+      // One row each time a grocery line with an aisle is checked off while shopping at a listed store. aisleLearn.ts reads the rows of a store
+      // trip by trip, newest first, to work out the order its aisles run in. grocery_id lets an unchecked line take its row back.
+      `CREATE TABLE aisle_ticks (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        owner_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+        store_id INTEGER NOT NULL REFERENCES stores(id) ON DELETE CASCADE,
+        grocery_id INTEGER NOT NULL,
+        aisle TEXT NOT NULL,
+        checked_at TEXT NOT NULL
+      )`,
+      `CREATE INDEX idx_aisle_ticks_store ON aisle_ticks(owner_id, store_id, checked_at)`,
+      `CREATE INDEX idx_aisle_ticks_grocery ON aisle_ticks(grocery_id)`,
+    ],
+  },
+  {
+    number: 122,
+    name: 'a flag on things and pantry foods saved with a vague scan name, so they can be found and named later',
+    statements: [
+      // 1 when the person chose "Save, rename later" for a name like "Green box". Giving it a real name clears it.
+      `ALTER TABLE items ADD COLUMN needs_name INTEGER NOT NULL DEFAULT 0`,
+      `ALTER TABLE ingredients ADD COLUMN needs_name INTEGER NOT NULL DEFAULT 0`,
+    ],
+  },
+  {
+    number: 123,
+    name: 'go-to stars on recipes: one for the household, one for each person',
+    statements: [
+      // go_to = 1: a household go-to (recipes are the household's, so one flag serves everyone).
+      `ALTER TABLE recipes ADD COLUMN go_to INTEGER NOT NULL DEFAULT 0`,
+      // A person's own star: seen only by them.
+      `CREATE TABLE recipe_stars (
+        recipe_id INTEGER NOT NULL REFERENCES recipes(id) ON DELETE CASCADE,
+        user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+        starred_at TEXT NOT NULL,
+        PRIMARY KEY (recipe_id, user_id)
+      )`,
+    ],
+  },
+  {
+    number: 124,
+    name: 'wish list items get a link, a note and a got day, and a connection can be allowed to change the wish list',
+    statements: [
+      // The page where the gift is sold, a few words about it, and the day it was got (NULL: not got yet).
+      `ALTER TABLE wishlist_items ADD COLUMN link TEXT`,
+      `ALTER TABLE wishlist_items ADD COLUMN note TEXT`,
+      `ALTER TABLE wishlist_items ADD COLUMN got_on TEXT`,
+      // 1 when the person ticked "It may add to and change the wishlist" for an AI app connection. Off to begin with.
+      `ALTER TABLE ai_connections ADD COLUMN may_change_wishlist INTEGER NOT NULL DEFAULT 0`,
+    ],
+  },
+  {
+    number: 125,
+    name: 'a donate pile for things: places to donate to, and the things marked to go there',
+    statements: [
+      // A place a person gives things to ("Classy Seconds", "library book sale"), with a note ("back door, closed Sundays"). Names typed before are offered again.
+      `CREATE TABLE donate_places (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        owner_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+        name TEXT NOT NULL,
+        note TEXT,
+        created_at TEXT NOT NULL,
+        UNIQUE (owner_id, name COLLATE NOCASE)
+      )`,
+      // A thing marked to donate. While dropped_on is empty it stays where it is, in Things and search. "Dropped off" sets dropped_on and
+      // dropped_to (the place's name then, so a later rename does not change a receipt list) and the thing leaves Things the way a given-away one does.
+      `CREATE TABLE item_donations (
+        item_id INTEGER PRIMARY KEY REFERENCES items(id) ON DELETE CASCADE,
+        place_id INTEGER NOT NULL REFERENCES donate_places(id),
+        marked_on TEXT NOT NULL,
+        dropped_on TEXT,
+        dropped_to TEXT
+      )`,
+      `CREATE INDEX idx_item_donations_place ON item_donations(place_id)`,
+    ],
+  },
+  {
+    number: 126,
+    name: 'a copy lent out can be with a person in the household',
+    statements: [
+      // The household member a copy is checked out to (NULL: a name typed for someone outside the house, or not lent).
+      // media_copies.lent_to still holds the name, so a list, a reminder or a search that reads it keeps working.
+      `ALTER TABLE media_copies ADD COLUMN lent_member INTEGER REFERENCES household_members(id) ON DELETE SET NULL`,
+    ],
+  },
+  {
+    number: 127,
+    name: 'a title can be for grown-ups only',
+    statements: [
+      // 1: kid sign-ins never see the title or its copies, and a copy of it is never checked out to a kid.
+      `ALTER TABLE media ADD COLUMN grown_ups INTEGER NOT NULL DEFAULT 0`,
+    ],
+  },
+  {
+    number: 128,
+    name: 'SNAP tags: a food can be fixed by hand to count or not count',
+    statements: [
+      // 'yes' or 'no' when a person fixed the SNAP tag of a food by hand; empty means the usual rule (snap.ts). Nothing else about SNAP is kept per food.
+      `ALTER TABLE ingredients ADD COLUMN snap TEXT`,
+    ],
+  },
+  {
+    number: 129,
+    name: 'kid keys: an API key an adult made to act as a kid records the adult',
+    statements: [
+      // The adult who made a key for a kid (the key's owner is the kid). Empty for every older key, which acts as today.
+      `ALTER TABLE api_keys ADD COLUMN made_by INTEGER REFERENCES users(id) ON DELETE SET NULL`,
+    ],
+  },
+  {
+    number: 130,
+    name: 'canning and preserving: a log of the batches put up, with where the jars went in the pantry',
+    statements: [
+      // One row for each batch put up. The jars themselves are pantry food (pantry_id, and pantry_batch_id while the food is kept in parts);
+      // how many are left is read from the pantry. seal_state is null (not asked), 'pending' (ask the next morning) or 'done'.
+      `CREATE TABLE preserve_batches (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        owner_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+        what TEXT NOT NULL,
+        method TEXT NOT NULL,
+        source TEXT,
+        made_on TEXT NOT NULL,
+        count INTEGER NOT NULL,
+        unit TEXT NOT NULL DEFAULT 'jar',
+        size TEXT,
+        note TEXT,
+        use_by TEXT,
+        place_id INTEGER REFERENCES places(id) ON DELETE SET NULL,
+        pantry_id INTEGER REFERENCES pantry(id) ON DELETE SET NULL,
+        pantry_batch_id INTEGER,
+        seal_state TEXT,
+        unsealed INTEGER NOT NULL DEFAULT 0,
+        ended_on TEXT,
+        next_year TEXT,
+        created_at TEXT NOT NULL
+      )`,
+      `CREATE INDEX idx_preserve_batches_owner ON preserve_batches(owner_id, made_on)`,
+    ],
+  },
+  {
+    number: 131,
+    name: 'canning and preserving, part 2: jars, lids and rings as things, and a canner or dehydrator linked to a batch',
+    statements: [
+      // A jar size and the things that count its empty jars, lids and rings. Each is one of the person's things; if the thing goes, the link goes.
+      `CREATE TABLE preserve_supplies (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        owner_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+        size TEXT NOT NULL,
+        jar_item_id INTEGER REFERENCES items(id) ON DELETE SET NULL,
+        lid_item_id INTEGER REFERENCES items(id) ON DELETE SET NULL,
+        ring_item_id INTEGER REFERENCES items(id) ON DELETE SET NULL,
+        created_at TEXT NOT NULL,
+        UNIQUE (owner_id, size)
+      )`,
+      // What a batch took from those things, and how many jars and rings have come back as the jars were eaten. A lid does not come back.
+      `ALTER TABLE preserve_batches ADD COLUMN supply_size TEXT`,
+      `ALTER TABLE preserve_batches ADD COLUMN jar_item_id INTEGER REFERENCES items(id) ON DELETE SET NULL`,
+      `ALTER TABLE preserve_batches ADD COLUMN ring_item_id INTEGER REFERENCES items(id) ON DELETE SET NULL`,
+      `ALTER TABLE preserve_batches ADD COLUMN jars_taken INTEGER NOT NULL DEFAULT 0`,
+      `ALTER TABLE preserve_batches ADD COLUMN lids_taken INTEGER NOT NULL DEFAULT 0`,
+      `ALTER TABLE preserve_batches ADD COLUMN rings_taken INTEGER NOT NULL DEFAULT 0`,
+      `ALTER TABLE preserve_batches ADD COLUMN jars_back INTEGER NOT NULL DEFAULT 0`,
+      `ALTER TABLE preserve_batches ADD COLUMN rings_back INTEGER NOT NULL DEFAULT 0`,
+      // The canner or dehydrator it was made in: one of the person's things.
+      `ALTER TABLE preserve_batches ADD COLUMN gear_item_id INTEGER REFERENCES items(id) ON DELETE SET NULL`,
+    ],
+  },
+  {
+    number: 132,
+    name: 'room map: a small grid on a room, and the boxes each of its spots takes',
+    statements: [
+      // A room's map is map_cols x map_rows boxes. A spot (a child place) takes map_w x map_h boxes with its top left at map_x, map_y (from 0). Null: no map, or not on it.
+      `ALTER TABLE places ADD COLUMN map_cols INTEGER`,
+      `ALTER TABLE places ADD COLUMN map_rows INTEGER`,
+      `ALTER TABLE places ADD COLUMN map_x INTEGER`,
+      `ALTER TABLE places ADD COLUMN map_y INTEGER`,
+      `ALTER TABLE places ADD COLUMN map_w INTEGER`,
+      `ALTER TABLE places ADD COLUMN map_h INTEGER`,
+    ],
+  },
+  {
+    number: 133,
+    name: 'allergy label check: the allergens a household watches, its own words and swaps, and the last check of each food',
+    statements: [
+      // One row for each allergen the household watches (empty means off). `person` is who it is for, as a name, when one was given.
+      `CREATE TABLE allergen_watch (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        owner_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+        allergen TEXT NOT NULL,
+        person TEXT,
+        created_at TEXT NOT NULL
+      )`,
+      // A word the household added to an allergen's built-in list.
+      `CREATE TABLE allergen_words (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        owner_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+        allergen TEXT NOT NULL,
+        word TEXT NOT NULL,
+        created_at TEXT NOT NULL
+      )`,
+      // A swap the household added or changed for a word. An empty swap means the built-in one was removed.
+      `CREATE TABLE allergen_swaps (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        owner_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+        allergen TEXT NOT NULL,
+        word TEXT NOT NULL,
+        swap TEXT NOT NULL,
+        created_at TEXT NOT NULL
+      )`,
+      // The last label check of a food: the day, the watched words found (JSON list of allergen and word) and the text that was checked.
+      `ALTER TABLE ingredients ADD COLUMN allergen_checked_on TEXT`,
+      `ALTER TABLE ingredients ADD COLUMN allergen_found TEXT`,
+      `ALTER TABLE ingredients ADD COLUMN allergen_text TEXT`,
+    ],
+  },
+  {
+    number: 134,
+    name: 'helpers see only the chores and routines an adult gave them',
+    statements: [
+      // scoped = 1: the helper sees only what is given to them in this part. 0 (every helper that had the part before): sees all of it
+      // until an adult gives them at least one.
+      `ALTER TABLE helper_shares ADD COLUMN scoped INTEGER NOT NULL DEFAULT 0`,
+      // One row for each chore or routine given to a helper. If the chore, routine or helper goes, the row goes.
+      `CREATE TABLE helper_gives (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        helper_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+        chore_id INTEGER REFERENCES upkeep_jobs(id) ON DELETE CASCADE,
+        routine_id INTEGER REFERENCES routines(id) ON DELETE CASCADE,
+        given_by INTEGER,
+        created_at TEXT NOT NULL,
+        CHECK((chore_id IS NULL) != (routine_id IS NULL))
+      )`,
+      `CREATE UNIQUE INDEX idx_helper_gives_chore ON helper_gives(helper_id, chore_id) WHERE chore_id IS NOT NULL`,
+      `CREATE UNIQUE INDEX idx_helper_gives_routine ON helper_gives(helper_id, routine_id) WHERE routine_id IS NOT NULL`,
+    ],
+  },
+  {
+    number: 135,
+    name: 'media shelf: the order of a copy on its shelf',
+    statements: [
+      // The order of a copy among the others in the same place (1, 2, 3 ...). Null: not put in order yet, so it sits after those that are, by title.
+      `ALTER TABLE media_copies ADD COLUMN shelf_order INTEGER`,
+    ],
+  },
 ];
 
 export const LATEST =MIGRATIONS[MIGRATIONS.length - 1]!.number;

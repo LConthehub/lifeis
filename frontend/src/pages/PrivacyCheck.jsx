@@ -121,7 +121,7 @@ export default function PrivacyCheck() {
               <Line title="Trips" to="/plans/trips" change="Change a trip">
                 <p>{people.shared_trips.length ? `Other people see the name and days of: ${people.shared_trips.join(', ')}.` : 'No trip is shared.'}{people.private_trips ? ` ${plural(people.private_trips, 'trip is', 'trips are')} marked private.` : ''}</p>
               </Line>
-              <Line title="Everything else" to="/settings/account#people" change="See who has an account">
+              <Line title="Everything else" to="/settings/people#people" change="See who has an account">
                 <p>{plural(people.others, 'other person signs', 'other people sign')} in here. Things you keep, recipes, the pantry and the calendar are in the same household.</p>
               </Line>
             </>

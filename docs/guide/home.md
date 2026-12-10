@@ -55,6 +55,18 @@ When you sell something, give it away, throw it out, or it is stolen, open it an
 
 Changed your mind, or marked the wrong one? Open it and choose **I have it again**.
 
+### Things to donate
+
+Planning to give something away, but not yet? Open it and choose **Donate**. Pick a place you used before, or choose **A new place** and type a name. A note is optional ("drop-off at the back door, closed Sundays").
+
+The thing stays where it is in Things, and in search, with a small **To donate** tag and the place. Keep it as long as you like. To change the place, open it and choose **Change place**. To cancel, choose **Take the mark off**.
+
+On the Things page, choose **To donate** to see everything marked, grouped by place, with each place's note. Use **Edit place** there to change a name or note, or to take off a place nothing is waiting for.
+
+When you have dropped it off, choose **Dropped off** and pick the day (today is already filled in). The thing leaves Things. **More**, then **Donated**, lists each one with the place and the day, for a tax receipt. **Undo** puts it back in Things, still marked to donate.
+
+Only you see your donate list. Guns and ammunition can't be marked to donate. The connected assistant can read which things are marked, and where, but can't change them. Nothing is looked up or sent anywhere.
+
 ### Your Collection among your things
 
 Your films, records, printed books and cartridges live in your [Collection](collection.html), and each copy is one of your things too. On the Things page, the **Collection** chip lists them as rows, with their format, place and worth, and counts them in the totals ("12 things in all, 4 of them from your Collection"). Open one to change it in the Collection. Copies that are only on a server, and titles that are only wanted, are never counted. The home inventory shows them room by room, with a link to their title.
@@ -84,6 +96,8 @@ Open a place and choose **Fill this place**. Then keep scanning:
 | A barcode nobody knows | It asks what it is, and keeps the barcode for next time |
 
 No barcode? Type the name and press Enter.
+
+**Vague names.** A name like "Green box", "Jar with red lid" or "Unlabeled cans" says what a thing looks like, not what it is. Before it is saved, Life Is asks: **Name it now** takes you back to the name, and **Save, rename later** keeps it. A thing kept for later shows **needs a name**, and a **Needs a name** button on the Things page lists only those. Giving it a real name takes the mark off. A photo you snap is marked the same way until you name it.
 
 Looking a barcode up asks an outside catalog, so it is off until you turn it on. It sends the number under the barcode, and nothing else.
 

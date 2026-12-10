@@ -32,6 +32,20 @@ export function assistantRoutes(db: Db, tools?: AssistantTools): Route[] {
     ['POST', /^\/api\/assistant\/read-recipe$/, async (c) => ({
       json: await helper(c).readRecipePhoto({ type: read.maybeText(c.body, 'type'), base64: read.maybeText(c.body, 'base64') }),
     })],
+    // A photo of a handwritten note (a shopping or to-do list), copied out by the model. The photo goes to the model and is not kept.
+    ['POST', /^\/api\/assistant\/read-note$/, async (c) => ({
+      json: await helper(c).readNotePhoto({ type: read.maybeText(c.body, 'type'), base64: read.maybeText(c.body, 'base64') }),
+    })],
+    // A photo from a store (a price sign), read by the model and offered for the Wanted list. Not kept; nothing is added.
+    ['POST', /^\/api\/assistant\/read-sign$/, async (c) => ({
+      json: await helper(c).readSign({ type: read.maybeText(c.body, 'type'), base64: read.maybeText(c.body, 'base64') }),
+    })],
+    // A photo of a shelf, its spines read left to right by the model. Not kept; the Collection is matched on this side, never sent.
+    ['POST', /^\/api\/assistant\/read-spines$/, async (c) => ({
+      json: await helper(c).readSpines({ type: read.maybeText(c.body, 'type'), base64: read.maybeText(c.body, 'base64') }),
+    })],
+    // A draft of 14 dinners from the person's assistant. Nothing is put on the Week; the page shows the draft first.
+    ['POST', /^\/api\/assistant\/two-weeks$/, async (c) => ({ json: await helper(c).planTwoWeeks(read.maybeText(c.body, 'start')) })],
     ['POST', /^\/api\/assistant\/ask$/, async (c) => ({ json: await helper(c).ask(read.maybeText(c.body, 'question'), c.body.history) })],
   ];
 }

@@ -30,7 +30,7 @@ The access address is kept locked on your own computer. Life Is never shows it a
 
 ## Connect
 
-1. In **Settings**, open **Connections**, then **Bank accounts (SimpleFIN)**.
+1. In **Settings**, open **Connections**, then tap **Bank accounts (SimpleFIN)** to open it.
 2. Read what it sends, then check **Turn on bank reading**.
 3. Paste the setup token and press **Connect**.
 

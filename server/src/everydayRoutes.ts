@@ -13,7 +13,7 @@ import { remembered, search, type SearchKind } from '../../core/src/index.ts';
 import { busyLink, homeServices, householdAdult, manual } from '../../core/src/index.ts';
 import { prep, type PrepStepInput } from '../../core/src/index.ts';
 import { reminders, COVERS, EMAIL_SERVICE, NTFY_SERVICE, PUSH_SERVICE, type PushSender, type ReminderSettings } from '../../core/src/index.ts';
-import { displayName, dontForget, home, life, lookups, MAX_THING_PHOTO, recipeFromWeb, recipeText, weather, BOOK_SERVICE, GROCERY_SERVICE, RECIPE_WEB_SERVICE, TITLE_SERVICES, WEATHER_SERVICE, type Db, type Fetcher } from '../../core/src/index.ts';
+import { displayName, dontForget, features, home, life, mayChangeFeatures, lookups, MAX_THING_PHOTO, recipeFromWeb, recipeText, weather, BOOK_SERVICE, GROCERY_SERVICE, RECIPE_WEB_SERVICE, TITLE_SERVICES, WEATHER_SERVICE, type Db, type Fetcher } from '../../core/src/index.ts';
 import { FILM_SERVICE, fillFrom, TMDB_API, TMDB_IMAGES } from '../../core/src/lookups.ts';
 import { connectionRoutes, type Reach } from './connectionRoutes.ts';
 import type { AssistantTools } from '../../core/src/index.ts';
@@ -25,7 +25,9 @@ import { makingRoutes } from './makingRoutes.ts';
 import { moneyRoutes } from './moneyRoutes.ts';
 import { splitRoutes } from './splitRoutes.ts';
 import { assistantRoutes } from './assistantRoutes.ts';
+import { twoWeekRoutes } from './twoWeekRoutes.ts';
 import { pausedRoutes } from './pausedRoutes.ts';
+import { tickerRoutes } from './tickerRoutes.ts';
 import { privacyRoutes } from './privacyRoutes.ts';
 import { firstStepRoutes } from './firstStepRoutes.ts';
 import { actionRoutes } from './actionRoutes.ts';
@@ -33,6 +35,7 @@ import { holidayRoutes } from './holidayRoutes.ts';
 import { outdoorTripRoutes } from './outdoorTripRoutes.ts';
 import { planRoutes } from './planRoutes.ts';
 import { jottingRoutes } from './jottingRoutes.ts';
+import { noteScanRoutes } from './noteScanRoutes.ts';
 import { measureRoutes } from './measureRoutes.ts';
 import { recordRoutes } from './recordRoutes.ts';
 import { routineRoutes } from './routineRoutes.ts';
@@ -40,7 +43,9 @@ import { careRoutes } from './careRoutes.ts';
 import { householdRoutes } from './householdRoutes.ts';
 import { medicineRoutes } from './medicineRoutes.ts';
 import { shoppingRoutes } from './shoppingRoutes.ts';
+import { allergyRoutes } from './allergyRoutes.ts';
 import { nextTripRoutes } from './nextTripRoutes.ts';
+import { wishlistRoutes } from './wishlistRoutes.ts';
 import { recallRoutes } from './recallRoutes.ts';
 import { startRoutes } from './startRoutes.ts';
 import { licenseRoutes } from './licenseRoutes.ts';
@@ -151,8 +156,36 @@ const cookInput = (body: Body) => ({ meal_id: read.maybeWhole(body, 'meal_id'), 
 
 const maybeCount = (v: unknown): number | null => (v === '' || v == null || !Number.isFinite(Number(v)) ? null : Math.round(Number(v)));
 
+/** Who is asking, for canning and preserving: a kid sees no Things behind a batch, and a key uses only Things already linked there. */
+const reachOf = (c: Context) => ({ things: c.user.kind === 'adult', linked: Boolean(c.viaKey) });
+
+/**
+ * Where a change can use up jars: the pantry and its batches, cooking a meal, and the meal plan. Only these send empty
+ * jars and rings back to Things. Reading routes that happen to be a POST (a recipe from the web, an allergy check,
+ * a note or book read, "cook/look") are not listed.
+ */
+const SETTLING_AFTER = ['^\\/api\\/kitchen\\/pantry', '^\\/api\\/kitchen\\/cook$', '^\\/api\\/kitchen\\/cook\\/undo$', '^\\/api\\/kitchen\\/plan'];
+
+/**
+ * After a signed-in adult changes one of those, empty jars and rings go back to Things for jars eaten. Looking never
+ * moves them, and neither does an API key (a key's writes never change Things).
+ */
+function settling(routes: Route[]): Route[] {
+  return routes.map((route) => {
+    const [method, pattern, handler] = route;
+    if (method === 'GET' || !SETTLING_AFTER.some((start) => pattern.source.startsWith(start))) return route;
+    return [method, pattern, async (c: Context) => {
+      const reply = await handler(c);
+      if (c.user.kind === 'adult' && !c.viaKey) await c.kitchen.returnJars().catch(() => undefined);
+      return reply;
+    }];
+  });
+}
+
 export function everydayRoutes(db: Db, options: Outside = {}): Route[] {
   const outside = options.fetcher;
+  /** A person's profile with whether they may turn parts of Life Is on or off (only a person in charge), for the pages. */
+  const withMay = async <T extends object>(c: Context, profile: T) => ({ ...profile, can_change_features: await mayChangeFeatures(db, c.user.id) });
   const skies = (c: Context) => weather(db, c.user.id, c.clock, outside, options.noWeather);
   // TMDB's key is locked with the same lock as the assistant's (or a media server's), and so is kept only where one of them is.
   const finder = (c: Context) => lookups(db, c.user.id, c.clock, outside, {
@@ -187,7 +220,7 @@ export function everydayRoutes(db: Db, options: Outside = {}): Route[] {
 
   // Every delete of something kept goes through the trash first (trashRoutes.ts), and every change is told to the
   // webhooks that hear it (webhookRoutes.ts).
-  return withHooks(db, outside, withTrash(db, [
+  return withHooks(db, outside, withTrash(db, settling([
     // What Life Is calls the person (their sign-in name stays as it is).
     ['GET', /^\/api\/account\/name$/, async (c) => ({ json: await displayName(db, c.user.id).get() })],
     ['PUT', /^\/api\/account\/name$/, async (c) => ({ json: await displayName(db, c.user.id).set(c.body.display_name) })],
@@ -342,11 +375,19 @@ export function everydayRoutes(db: Db, options: Outside = {}): Route[] {
       return { json: await reminderState(c) };
     }],
 
+    // The sections the household has on or off. Everyone reads them (the menus follow them); only a person in charge changes them.
+    ['GET', /^\/api\/features$/, async (c) => ({ json: await features(db, c.user.id).list() })],
+    ['PUT', /^\/api\/features$/, async (c) => {
+      if (!Array.isArray(c.body.off)) throw notUnderstood('off');
+      await features(db, c.user.id).save(read.texts(c.body, 'off'));
+      return { json: await withMay(c, await life(db, c.user.id, c.clock).getProfile()) };
+    }],
+
     // What the person wants Life Is to look after: asked once, theirs to change.
-    ['GET', /^\/api\/life$/, async (c) => ({ json: await life(db, c.user.id, c.clock).getProfile() })],
+    ['GET', /^\/api\/life$/, async (c) => ({ json: await withMay(c, await life(db, c.user.id, c.clock).getProfile()) })],
     ['PUT', /^\/api\/life$/, async (c) => {
       if (!Array.isArray(c.body.areas)) throw notUnderstood('areas');
-      return { json: await life(db, c.user.id, c.clock).saveProfile(read.texts(c.body, 'areas')) };
+      return { json: await withMay(c, await life(db, c.user.id, c.clock).saveProfile(read.texts(c.body, 'areas'))) };
     }],
 
     // ==================== THE KITCHEN ====================
@@ -384,8 +425,16 @@ export function everydayRoutes(db: Db, options: Outside = {}): Route[] {
       const tag = c.query.get('tag');
       if ((q?.length ?? 0) > 100) throw notUnderstood('q');
       if ((tag?.length ?? 0) > 40) throw notUnderstood('tag');
-      return { json: await c.kitchen.listRecipes({ q, tag }) };
+      return { json: await c.kitchen.listRecipes({ q, tag, starred: c.query.get('starred') === '1' }) };
     }],
+    // A star on a recipe: "household" is the go-to everyone shares, "mine" is the person's own. Changing one follows the recipe rules (kinds.ts).
+    ['PUT', /^\/api\/kitchen\/recipes\/(\d{1,15})\/star$/, async (c) => {
+      const which = read.text(c.body, 'which');
+      if (which !== 'household' && which !== 'mine') throw notUnderstood('which');
+      return { json: await c.kitchen.setStar(c.id, which, read.yesNo(c.body, 'on')) };
+    }],
+    // Meals to suggest, only when asked: the household's go-tos first, then the person's own stars, then the rest.
+    ['GET', /^\/api\/kitchen\/suggest-meals$/, async (c) => ({ json: await c.kitchen.suggestMeals(queryNumber(c.query, 'limit') ?? 8) })],
     ['POST', /^\/api\/kitchen\/recipes$/, async (c) => ({ status: 201, json: await c.kitchen.createRecipe(recipeFrom(c.body)) })],
     // A recipe read from text (typed, pasted, or read off a photo) or from a web page, given back as a draft
     // to look over. Nothing is saved by these two.
@@ -427,6 +476,44 @@ export function everydayRoutes(db: Db, options: Outside = {}): Route[] {
     ['POST', /^\/api\/kitchen\/pantry\/(\d{1,15})\/opened$/, async (c) => ({ json: await c.kitchen.openBatch(c.id, { batch_id: read.maybeNumber(c.body, 'batch_id'), quantity: read.maybeNumber(c.body, 'quantity'), ...(Object.hasOwn(c.body, 'expires_on') ? { expires_on: read.maybeText(c.body, 'expires_on') } : {}) }) })],
     ['POST', /^\/api\/kitchen\/pantry\/(\d{1,15})\/batch$/, async (c) => ({ json: await c.kitchen.changeBatch(c.id, { batch_id: read.maybeNumber(c.body, 'batch_id'), ...(Object.hasOwn(c.body, 'quantity') ? { quantity: read.maybeNumber(c.body, 'quantity') } : {}), ...(Object.hasOwn(c.body, 'expires_on') ? { expires_on: read.maybeText(c.body, 'expires_on') } : {}) }) })],
     ['DELETE', /^\/api\/kitchen\/pantry\/(\d{1,15})$/, async (c) => (await c.kitchen.deletePantry(c.id), { status: 204 })],
+    // Canning and preserving: the log of batches put up, whose jars are pantry food. A kid looks (GET), an adult changes.
+    ['GET', /^\/api\/kitchen\/pantry\/preserving$/, async (c) => ({ json: await c.kitchen.preserving(reachOf(c)) })],
+    ['POST', /^\/api\/kitchen\/pantry\/preserving$/, async (c) => ({
+      status: 201,
+      json: await c.kitchen.putUp({
+        what: read.text(c.body, 'what'), method: read.text(c.body, 'method'), source: read.maybeText(c.body, 'source'), made_on: read.maybeText(c.body, 'made_on'),
+        count: need(read.maybeNumber(c.body, 'count'), 'count'), unit: read.maybeText(c.body, 'unit'), size: read.maybeText(c.body, 'size'), note: read.maybeText(c.body, 'note'),
+        use_by: read.maybeText(c.body, 'use_by'), place_id: read.maybeNumber(c.body, 'place_id'),
+        used: c.body.used && typeof c.body.used === 'object' && !Array.isArray(c.body.used)
+          ? { size: read.text(c.body.used as Body, 'size'), jars: read.maybeWhole(c.body.used as Body, 'jars'), lids: read.maybeWhole(c.body.used as Body, 'lids'), rings: read.maybeWhole(c.body.used as Body, 'rings') } : null,
+        gear_id: read.maybeNumber(c.body, 'gear_id'),
+      }, reachOf(c)),
+    })],
+    // Jars, lids and rings as things: the sizes set up, and "We opened one" on a batch (one jar used from its pantry line).
+    ['POST', /^\/api\/kitchen\/pantry\/preserving\/supplies$/, async (c) => {
+      const pick = (name: string) => {
+        const v = c.body[name];
+        if (!v || typeof v !== 'object' || Array.isArray(v)) return null;
+        const o = v as Body;
+        return { item_id: read.maybeNumber(o, 'item_id'), make: read.maybeWhole(o, 'make'), low_at: read.maybeNumber(o, 'low_at') };
+      };
+      return { status: 201, json: await c.kitchen.addSupply({ size: read.text(c.body, 'size'), jar: pick('jar'), lid: pick('lid'), ring: pick('ring') }, reachOf(c)) };
+    }],
+    ['DELETE', /^\/api\/kitchen\/pantry\/preserving\/supplies\/(\d{1,15})$/, async (c) => ({ json: await c.kitchen.removeSupply(c.id) })],
+    ['GET', /^\/api\/kitchen\/pantry\/preserving\/(\d{1,15})$/, async (c) => ({ json: await c.kitchen.batch(c.id, reachOf(c)) })],
+    ['POST', /^\/api\/kitchen\/pantry\/preserving\/(\d{1,15})\/open-one$/, async (c) => ({ json: await c.kitchen.openOne(c.id) })],
+    ['POST', /^\/api\/kitchen\/pantry\/preserving\/(\d{1,15})\/seal$/, async (c) => ({ json: await c.kitchen.sealCheck(c.id, { unsealed: read.maybeNumber(c.body, 'unsealed') }) })],
+    ['PUT', /^\/api\/kitchen\/pantry\/preserving\/(\d{1,15})$/, async (c) => ({
+      json: await c.kitchen.change(c.id, {
+        ...(Object.hasOwn(c.body, 'what') ? { what: read.text(c.body, 'what') } : {}), ...(Object.hasOwn(c.body, 'method') ? { method: read.text(c.body, 'method') } : {}),
+        ...(Object.hasOwn(c.body, 'source') ? { source: read.maybeText(c.body, 'source') } : {}), ...(Object.hasOwn(c.body, 'made_on') ? { made_on: read.maybeText(c.body, 'made_on') } : {}),
+        ...(Object.hasOwn(c.body, 'size') ? { size: read.maybeText(c.body, 'size') } : {}), ...(Object.hasOwn(c.body, 'note') ? { note: read.maybeText(c.body, 'note') } : {}),
+        ...(Object.hasOwn(c.body, 'gear_id') ? { gear_id: read.maybeNumber(c.body, 'gear_id') } : {}),
+      }, reachOf(c)),
+    })],
+    // Deleting a batch goes to the trash (trashRoutes.ts) and never touches the jars in the pantry.
+    ['DELETE', /^\/api\/kitchen\/pantry\/preserving\/(\d{1,15})$/, async (c) => (await c.kitchen.deleteBatch(c.id), { status: 204 })],
+    ['POST', /^\/api\/kitchen\/pantry\/preserving\/(\d{1,15})\/next-year$/, async (c) => ({ json: await c.kitchen.nextYearNote(c.id, read.maybeText(c.body, 'note')) })],
     // Leftovers: cooked food kept a few days. Saved after cooking or by hand; closed as ate it, used it or tossed it.
     ['GET', /^\/api\/kitchen\/leftovers$/, async (c) => ({ json: await c.kitchen.listLeftovers() })],
     ['POST', /^\/api\/kitchen\/leftovers$/, async (c) => ({
@@ -542,6 +629,7 @@ export function everydayRoutes(db: Db, options: Outside = {}): Route[] {
       json: await c.kitchen.addScanned({
         code: read.text(c.body, 'code'), quantity: Object.hasOwn(c.body, 'quantity') ? read.maybeNumber(c.body, 'quantity') : undefined, unit: read.maybeText(c.body, 'unit'),
         ingredient_id: read.maybeWhole(c.body, 'ingredient_id'), name: read.maybeText(c.body, 'name'), product: read.maybeText(c.body, 'product'), size: read.maybeText(c.body, 'size'),
+        needs_name: Object.hasOwn(c.body, 'needs_name') ? read.yesNo(c.body, 'needs_name') : undefined,
       }),
     })],
 
@@ -555,6 +643,8 @@ export function everydayRoutes(db: Db, options: Outside = {}): Route[] {
 
     // What the pantry already has of what is on the list (in date, not marked low), for the note "You have 2 cups at home".
     ['GET', /^\/api\/kitchen\/grocery\/at-home$/, async (c) => ({ json: await c.kitchen.atHome() })],
+    ['GET', /^\/api\/kitchen\/grocery\/have$/, async (c) => ({ json: await c.kitchen.haveAtHome(c.query.get('name') ?? '') })],
+    ['POST', /^\/api\/kitchen\/grocery\/(\d{1,15})\/have-ok$/, async (c) => (await c.kitchen.dismissAtHome(c.id), { status: 204 })],
     ['GET', /^\/api\/kitchen\/grocery$/, async (c) => ({ json: await c.kitchen.listGrocery() })],
     ['POST', /^\/api\/kitchen\/grocery$/, async (c) => ({
       status: 201,
@@ -586,11 +676,14 @@ export function everydayRoutes(db: Db, options: Outside = {}): Route[] {
     ['DELETE', /^\/api\/kitchen\/grocery\/(\d{1,15})$/, async (c) => (await c.kitchen.deleteGrocery(c.id), { status: 204 })],
 
     ...nextTripRoutes(db),
+    ...wishlistRoutes(db),
     ...makingRoutes(db, options.photos),
     ...moneyRoutes(db, options.bank),
     ...splitRoutes(db),
     ...assistantRoutes(db, options.assistant),
+    ...twoWeekRoutes(db),
     ...pausedRoutes(db),
+    ...tickerRoutes(db),
     ...privacyRoutes(db),
     ...firstStepRoutes(db, options.assistant),
     ...actionRoutes(db),
@@ -602,6 +695,7 @@ export function everydayRoutes(db: Db, options: Outside = {}): Route[] {
     ...planRoutes(db, options.photos),
     ...gardenRoutes(db, { fetcher: outside, photos: options.photos, noWeather: options.noWeather }),
     ...shoppingRoutes(db),
+    ...allergyRoutes(db),
     ...recallRoutes(db, outside),
     ...startRoutes(db),
     ...licenseRoutes(db),
@@ -614,9 +708,10 @@ export function everydayRoutes(db: Db, options: Outside = {}): Route[] {
     ...householdRoutes(db),
     ...measureRoutes(db),
     ...jottingRoutes(db),
+    ...noteScanRoutes(),
     ...renterRoutes(db),
     ...recordRoutes(db),
     ...trashRoutes(db),
     ...webhookRoutes(db, outside),
-  ]));
+  ])));
 }

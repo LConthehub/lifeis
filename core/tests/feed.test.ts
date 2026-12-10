@@ -63,7 +63,7 @@ it('the file carries dates, plans and meals the way a calendar app reads them', 
   await dates.createEvent({ title: 'Long ago', day: '2045-06-01' });
   // Several days, a time after noon: said as "6:30 pm", the way the Calendar page says it.
   await dates.createEvent({ title: 'Long show', day: '2046-03-28', end_day: '2046-03-29', time: '18:30' });
-  const plan = await plans(db, owner, clock).create({ name: 'Easter', start_day: '2046-03-24', end_day: '2046-03-26', note: null, story: null });
+  const plan = await plans(db, owner, clock).create({ name: 'Spring trip', start_day: '2046-03-24', end_day: '2046-03-26', note: null, story: null });
   const k = kitchen(db, owner, clock);
   const soup = await k.createRecipe({ title: 'Leek soup', ingredients_text: '3 leeks' });
   await k.addPlan({ day: '2046-03-06', meal: 'dinner', recipe_id: soup.id });
@@ -83,7 +83,7 @@ it('the file carries dates, plans and meals the way a calendar app reads them', 
   expect(by('Fair')[0]).toMatchObject({ 'DTSTART;VALUE=DATE': '20460320', 'DTEND;VALUE=DATE': '20460323', DESCRIPTION: 'Starts at 9:00 am' });
   expect(by('Long show')[0]).toMatchObject({ DESCRIPTION: 'Starts at 6:30 pm' });
   expect(by('Long ago')).toEqual([]);
-  expect(by('Easter')[0]).toMatchObject({ UID: `plan-${plan.id}@lifeis`, 'DTSTART;VALUE=DATE': '20460324', 'DTEND;VALUE=DATE': '20460327', URL: `https://life.example.org/plans/${plan.id}` });
+  expect(by('Spring trip')[0]).toMatchObject({ UID: `plan-${plan.id}@lifeis`, 'DTSTART;VALUE=DATE': '20460324', 'DTEND;VALUE=DATE': '20460327', URL: `https://life.example.org/plans/${plan.id}` });
   expect(by('Dinner: Leek soup')[0]).toMatchObject({ 'DTSTART;VALUE=DATE': '20460306', URL: `https://life.example.org/recipes/${soup.id}` });
   expect(by('Lunch: Leftovers')).toHaveLength(1);
   expect(new Set(found.map((e) => e.UID)).size).toBe(found.length);

@@ -32,8 +32,10 @@ import { readBook, sameThing, savingsSentence } from './receipt.ts';
 import { addDays, clean, dayNumber, dayOrNull, stamp, todayOf, type Clock } from './small.ts';
 import { likelyNextTrip, saleOf, type NextSale } from './nextTrip.ts';
 import * as units from './units.ts';
+import { learnedAisleOrder, STORE_SETTING } from './aisleLearn.ts';
+import { snapOf, snapOn, setSnapFix, type Snap } from './snap.ts';
 
-export type LastPrice = { /** The full price: what was paid and what was saved on it. */ cents: number; /** What was saved on it, when something was; shown beside the full price. */ saved_cents: number; /** "2 lb", as it was bought. */ amount: string; store: string | null; day: string };
+export type LastPrice = { /** The price per pound, when it was sold by the pound. */ per_lb_cents?: number | null; /** The full price: what was paid and what was saved on it. */ cents: number; /** What was saved on it, when something was; shown beside the full price. */ saved_cents: number; /** "2 lb", as it was bought. */ amount: string; store: string | null; day: string };
 export type ShoppingLine = {
   /** The grocery line's id. */
   id: number;
@@ -47,6 +49,8 @@ export type ShoppingLine = {
   /** True when the price is last time's, standing in until the real one is typed. */
   assumed: boolean;
   last: LastPrice | null;
+  /** Sold by the pound: the shelf price per pound, in cents, kept with this line's price. Null when it was not. */
+  per_lb_cents: number | null;
   /** Coupons that could be used on this line. */
   coupons: number[];
   /** The store this is usually bought at, when one has been said. */
@@ -67,6 +71,12 @@ export type ShoppingLine = {
   taxable: boolean;
   /** Marked as a treat: it counts against the trip's treat money. Kept for the food. */
   treat: boolean;
+  /** Whether the food usually counts for SNAP (a hand fix, else the general rules); null when not sure, and always null while SNAP tags are off. */
+  snap: Snap | null;
+  /** The hand fix on its food, when there is one; null for the usual rule. */
+  snap_fix: Snap | null;
+  /** Whether the line has a food a fix can be kept on. */
+  snap_food: boolean;
 };
 /** This trip's money: the budget, treat money, tax, and what is left, all from what is in the buggy. Money is whole cents. */
 export type TripMoney = {
@@ -91,6 +101,8 @@ export type TripMoney = {
   food_spent_cents: number;
   over_budget: boolean;
   over_treat: boolean;
+  /** With SNAP tags on: what is in the buggy that counts, and the rest (not sure, tax and all). Null while they are off. */
+  snap: { snap_cents: number; other_cents: number } | null;
 };
 /** A line from a store's monthly savings book (a coupon marked as from the book), typed in by the person. */
 export type BookItem = {
@@ -154,6 +166,8 @@ export type Coupon = {
 };
 export type Shopping = {
   currency: string;
+  /** Whether the household turned SNAP tags on (snap.ts). */
+  snap_on: boolean;
   /** Where today's shop is, kept with each price. */
   store: string | null;
   /** Your stores, to choose from, by name. */
@@ -163,7 +177,7 @@ export type Shopping = {
   /** The order the aisles run in at today's shop; null when none has been set, and the list keeps its usual order. */
   aisle_order: string[] | null;
   /** Whose order `aisle_order` is: today's store's, or the one you keep for every store; null when there is none. */
-  aisle_order_from: 'store' | 'yours' | null;
+  aisle_order_from: 'store' | 'yours' | 'learned' | null;
   /** The end day of a savings-book deal that is on now for each item on the next-trip list (nextTrip.ts) that has no sale day typed, by that item's id. */
   next_deals: Record<number, NextSale>;
   lines: ShoppingLine[];
@@ -233,7 +247,7 @@ export type Scanned = {
 };
 
 const CURRENCY = 'shopping_currency';
-const STORE = 'shopping_store';
+const STORE = STORE_SETTING;
 /** This trip's budget and treat money, and the tax rate (in hundredths of a percent), kept in the person's settings. */
 export const TRIP_BUDGET = 'shopping_trip_budget';
 export const TRIP_TREAT = 'shopping_trip_treat';
@@ -265,7 +279,7 @@ export function sizeOf(text: string | null | undefined): { quantity: number; uni
 const family = (unit: string | null) => (unit === null ? 'count' : units.kindOf(unit));
 /** What one "per" is for a unit: a pound, an ounce, each; but 100 g and 100 ml, since one gram costs next to nothing. */
 const perOf = (unit: string | null): { label: string; of: number } => (unit === null ? { label: 'each', of: 1 } : ['g', 'ml'].includes(unit) ? { label: `100 ${unit}`, of: 100 } : { label: unit, of: 1 });
-type PriceRow = { grocery_id: number | null; ingredient_id: number | null; label: string; cents: number; quantity: number | null; unit: string | null; store: string | null; day: string; assumed: number; saved_cents: number };
+type PriceRow = { grocery_id: number | null; ingredient_id: number | null; label: string; cents: number; quantity: number | null; unit: string | null; store: string | null; day: string; assumed: number; saved_cents: number; per_lb_cents: number | null };
 
 const keyOf = (line: { ingredient_id: number | null; label: string }) => (line.ingredient_id !== null ? `#${line.ingredient_id}` : `~${line.label.trim().toLowerCase()}`);
 
@@ -335,12 +349,12 @@ export function shopping(db: Db, owner: number, clock: Clock = () => new Date())
     const day = today();
     const lines = await db.all<Line>(`SELECT id, ingredient_id, label, quantity, unit, done, store FROM grocery WHERE ${mine()} ORDER BY id`);
     const prices = await db.all<PriceRow>(
-      `SELECT grocery_id, ingredient_id, label, cents, quantity, unit, store, day, assumed, saved_cents FROM prices WHERE ${mine()} ORDER BY day DESC, id DESC`);
+      `SELECT grocery_id, ingredient_id, label, cents, quantity, unit, store, day, assumed, saved_cents, per_lb_cents FROM prices WHERE ${mine()} ORDER BY day DESC, id DESC`);
     const onLine = new Map(prices.filter((p) => p.grocery_id !== null).map((p) => [p.grocery_id!, p]));
     // Last time's price: the newest one somebody actually saw, for the same ingredient, on some other line.
     const lastFor = (l: Line): LastPrice | null => {
       const found = prices.find((p) => p.assumed === 0 && p.grocery_id !== l.id && keyOf(p) === keyOf(l));
-      return found ? { cents: found.cents + found.saved_cents, saved_cents: found.saved_cents, amount: units.amount(found.quantity, found.unit), store: found.store, day: found.day } : null;
+      return found ? { cents: found.cents + found.saved_cents, saved_cents: found.saved_cents, amount: units.amount(found.quantity, found.unit), store: found.store, day: found.day, ...(found.per_lb_cents !== null ? { per_lb_cents: found.per_lb_cents } : {}) } : null;
     };
 
     // The newest price somebody saw at each store, for each thing: what the same thing cost in other places.
@@ -370,10 +384,16 @@ export function shopping(db: Db, owner: number, clock: Clock = () => new Date())
     const taxBp = (await wholeSetting(TAX_RATE)) ?? 0;
     const budget = await wholeSetting(TRIP_BUDGET);
     const treatMoney = await wholeSetting(TRIP_TREAT);
-    let taxableCents = 0; let treatCents = 0; let treatTaxable = 0;
+    // SNAP tags, only while the household has them on: the hand fix on the food, else the general rules.
+    const snapIsOn = await snapOn(db);
+    const snapFood = new Map((snapIsOn ? await db.all<{ id: number; fix: string | null; aisle: string | null; ing: number | null }>(
+      `SELECT g.id, i.snap AS fix, i.aisle, g.ingredient_id AS ing FROM grocery g LEFT JOIN ingredients i ON i.id = g.ingredient_id WHERE ${mine('g.owner_id')}`) : []).map((r) => [r.id, r]));
+    const snapLine = (l: Line): Snap | null => { const r = snapFood.get(l.id); return snapIsOn ? snapOf(r?.fix, l.label, r?.aisle) : null; };
+    let taxableCents = 0; let treatCents = 0; let treatTaxable = 0; let snapCents = 0;
     for (const l of done) {
       const c = onLine.get(l.id)?.cents ?? 0;
       const m = marks.get(l.id);
+      if (snapLine(l) === 'yes') snapCents += c;
       if (m?.taxable) taxableCents += c;
       if (m?.treat) { treatCents += c; if (m.taxable) treatTaxable += c; }
     }
@@ -386,6 +406,7 @@ export function shopping(db: Db, owner: number, clock: Clock = () => new Date())
       treat_spent_cents: treatSpent, treat_left_cents: treatMoney === null ? null : treatMoney - treatSpent,
       food_budget_cents: budget === null ? null : budget - (treatMoney ?? 0), food_spent_cents: totalCents - treatSpent,
       over_budget: budget !== null && totalCents > budget, over_treat: treatMoney !== null && treatSpent > treatMoney,
+      snap: snapIsOn ? { snap_cents: snapCents, other_cents: totalCents - snapCents } : null,
     };
     const worth = (c: CouponRow): number => {
       const target = c.ingredient_id !== null ? done.find((l) => l.ingredient_id === c.ingredient_id) : undefined;
@@ -472,22 +493,29 @@ export function shopping(db: Db, owner: number, clock: Clock = () => new Date())
     }
     const here = await setting(STORE);
     const hereRow = here ? await storeNamed(db, here) : undefined;
+    // By hand wins: the store's own order, then yours for every store, then the one learned from trips there.
+    const handOrder = hereRow ? await aisleOrder(hereRow.id) : null;
+    const ownOrder = handOrder ? null : await ownAisleOrder();
+    const learned = handOrder || ownOrder || !hereRow ? null : await learnedAisleOrder(db, owner, hereRow.id);
+    const order: { list: string[] | null; from: Shopping['aisle_order_from'] } = handOrder ? { list: handOrder, from: 'store' } : ownOrder ? { list: ownOrder, from: 'yours' } : learned ? { list: learned, from: 'learned' } : { list: null, from: null };
     return {
       currency: (await setting(CURRENCY)) ?? '$',
+      snap_on: snapIsOn,
       store: here,
       stores: storeNames,
       store_id: hereRow?.id ?? null,
-      aisle_order: (hereRow ? await aisleOrder(hereRow.id) : null) ?? await ownAisleOrder(),
-      aisle_order_from: (hereRow && await aisleOrder(hereRow.id)) ? 'store' : (await ownAisleOrder()) ? 'yours' : null,
+      aisle_order: order.list,
+      aisle_order_from: order.from,
       next_deals: nextDeals,
       lines: lines.map((l) => ({
         id: l.id, price_cents: onLine.get(l.id)?.cents ?? null, saved_cents: onLine.get(l.id)?.saved_cents ?? 0, deal: l.done === 1 ? null : dealFor(l, storeOf(l)), size: onLine.has(l.id) ? units.amount(onLine.get(l.id)!.quantity, onLine.get(l.id)!.unit) : '',
-        assumed: onLine.get(l.id)?.assumed === 1, last: lastFor(l),
+        assumed: onLine.get(l.id)?.assumed === 1, last: lastFor(l), per_lb_cents: onLine.get(l.id)?.per_lb_cents ?? null,
         coupons: coupons.filter((c) => c.used_on === null && (c.days_left === null || c.days_left >= 0) && c.ingredient_id !== null && c.ingredient_id === l.ingredient_id).map((c) => c.id),
         usual_store: habitOf(l)?.usual_store ?? null, usual_size: units.amount(habitOf(l)?.usual_size_quantity, habitOf(l)?.usual_size_unit),
         likely_store: l.store ? proper(l.store) : habitOf(l)?.usual_store ?? lastFor(l)?.store ?? null, moved_to: l.store ? proper(l.store) : null, store: storeOf(l),
         estimate_cents: placed.find((p) => p.l.id === l.id)!.estimate, cheaper: cheaperFor(l, placed.find((p) => p.l.id === l.id)!.store),
         taxable: Boolean(marks.get(l.id)?.taxable), treat: Boolean(marks.get(l.id)?.treat),
+        snap: snapLine(l), snap_fix: snapIsOn && (snapFood.get(l.id)?.fix === 'yes' || snapFood.get(l.id)?.fix === 'no') ? snapFood.get(l.id)!.fix as Snap : null, snap_food: snapIsOn && snapFood.get(l.id)?.ing != null,
       })),
       stops,
       grocery_budget: category ? {
@@ -553,6 +581,19 @@ export function shopping(db: Db, owner: number, clock: Clock = () => new Date())
         else await db.run(`UPDATE grocery SET ${column} = ? WHERE id = ? AND ${mine()}`, [value ? 1 : 0, groceryId]);
       }
       return summary();
+    },
+
+    /** Fix a line's SNAP tag by hand: 'yes' counts, 'no' doesn't, null goes back to the usual rule. Kept on its food. */
+    async setSnap(groceryId: number, fix: Snap | null): Promise<Shopping> {
+      const l = await line(db, groceryId);
+      if (l.ingredient_id === null) throw new Problem(400, "That line isn't a food Life Is knows, so a fix can't be kept for it");
+      await setSnapFix(db, reach, l.ingredient_id, fix);
+      return summary();
+    },
+
+    /** Fix a pantry food's SNAP tag by hand (null goes back to the usual rule). Not a grocery line: the food itself. */
+    async setFoodSnap(ingredientId: number, fix: Snap | null): Promise<void> {
+      await setSnapFix(db, reach, ingredientId, fix);
     },
 
     /** Where today's shop is. Kept with each price from now on. A store not seen before joins your list. */
@@ -631,6 +672,7 @@ export function shopping(db: Db, owner: number, clock: Clock = () => new Date())
     /** Take a store off your list. What you paid there stays in the prices, under its name. */
     async removeStore(id: number): Promise<Store[]> {
       await db.run(`DELETE FROM stores WHERE id = ? AND ${mine()}`, [id]);
+      await db.run('DELETE FROM aisle_ticks WHERE store_id = ? AND owner_id = ?', [id, owner]);
       await keep(AISLES(id), null);
       return this.stores();
     },
@@ -670,7 +712,7 @@ export function shopping(db: Db, owner: number, clock: Clock = () => new Date())
      * What a line on the list cost, in cents; null takes the price away again. `assumed` marks last time's
      * price standing in. The line's price is replaced, never added to.
      */
-    async setPrice(groceryId: number, price: number | null, assumed = false, barcode?: string | null, size?: string | null, saved = 0): Promise<Shopping> {
+    async setPrice(groceryId: number, price: number | null, assumed = false, barcode?: string | null, size?: string | null, saved = 0, perLb: number | null = null): Promise<Shopping> {
       const l = await line(db, groceryId);
       // The size bought: what was typed; else the amount on the list; else the packet's own; else the usual size; else what it was last time.
       const habit = l.ingredient_id !== null ? await db.get<Habit>(`SELECT id, usual_store, usual_size_quantity, usual_size_unit FROM ingredients WHERE id = ? AND ${mine()}`, [l.ingredient_id]) : undefined;
@@ -690,8 +732,8 @@ export function shopping(db: Db, owner: number, clock: Clock = () => new Date())
       await db.run(`DELETE FROM prices WHERE ${mine()} AND grocery_id = ?`, [groceryId]);
       if (price !== null) {
         await db.run(
-          'INSERT INTO prices (owner_id, ingredient_id, grocery_id, label, cents, saved_cents, quantity, unit, store, day, assumed, barcode, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
-          [owner, l.ingredient_id, groceryId, l.label, cents(price, 'A price'), assumed ? 0 : cents(saved, 'A saving'), l.quantity, l.unit, await setting(STORE), today(), assumed ? 1 : 0, barcode ? barcodeKey(barcode) : null, stamp(clock())]);
+          'INSERT INTO prices (owner_id, ingredient_id, grocery_id, label, cents, saved_cents, quantity, unit, store, day, assumed, barcode, per_lb_cents, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
+          [owner, l.ingredient_id, groceryId, l.label, cents(price, 'A price'), assumed ? 0 : cents(saved, 'A saving'), l.quantity, l.unit, await setting(STORE), today(), assumed ? 1 : 0, barcode ? barcodeKey(barcode) : null, perLb === null ? null : cents(perLb, 'A price per pound'), stamp(clock())]);
       }
       return summary();
     },

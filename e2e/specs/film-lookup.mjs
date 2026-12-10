@@ -31,7 +31,7 @@ await wait(1000);
 { const skip = page.getByRole('dialog').getByRole('button', { name: 'Skip, show me everything' }); if (await skip.isVisible().catch(() => false)) { await skip.click(); await wait(900); } }
 
 // ---- Settings: off, then on with a key
-await page.goto(base + '/settings/connections'); await wait(1000);
+await page.goto(base + '/settings/connections#lookups-films'); await wait(1000);
 const block = page.locator('[data-tmdb]');
 await block.scrollIntoViewIfNeeded();
 let t = flat(await block.innerText());

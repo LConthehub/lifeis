@@ -25,7 +25,7 @@ The things that can reach outside:
 | The weather (on a Life Is you run) | The town you type, then the place you pick, rounded to about half a mile |
 | A recipe from a website | A request for that one page |
 | Car recall checks | The make, model and year of each car, to the U.S. traffic safety agency (NHTSA) |
-| An AI assistant | Your question, only when you ask it, to the model at the address you give. You ask in the Ask box on Home or with the chat button at the top of every other page, and Settings can turn the button off |
+| An AI assistant | Your question, only when you ask it, to the model at the address you give. You ask in the Ask box on Home or with the chat button at the top of every other page, and Settings can turn the button off. A photo you choose in the chat, such as a price sign, goes to that model alone, with none of your records, and it offers to put the thing on your Wanted list. Everything that uses the AI carries a small AI mark |
 | Reminders by ntfy, browser push or email (on a Life Is you run) | Each morning's reminder, to the ntfy server you choose, your browser maker's push service, or your own mail account. See [Upkeep](upkeep.html#how-you-are-told) |
 | Your own mail account (on a Life Is you run) | Only between Life Is and your mail provider |
 | Calendar links you follow (on a Life Is you run) | A request for the calendar, about once an hour |
@@ -83,7 +83,7 @@ This lets an AI app you use, such as Claude, read the parts you check and add a 
 
 ## Taking it with you
 
-**Export everything** (Settings › Your data, under Import and export) makes one zip of it all. Recipes export as a zip on their own. The home inventory prints or saves as a PDF. A backup holds everything. Car recall look-ups are not in the download, because they are copied from the safety agency and read again the next time you check (a recall you dismissed will show again).
+**Export everything** (Settings › Your data, under Import and export) makes one zip of it all. Recipes export as a zip on their own. The home inventory prints or saves as a PDF. A backup holds everything. Wishlists are in it as `wishlists.csv`: who each gift is for, the item, the price, the store, the day its sale ends and who added it. A wish for you is never in your own download, so a gift stays a surprise. Wishlists are not brought in again. Car recall look-ups are not in the download, because they are copied from the safety agency and read again the next time you check (a recall you dismissed will show again).
 
 **Letterboxd, in and out.** On the Lists tab, **From Letterboxd** brings in the zip from Letterboxd's Export your data: watched days, watchlist, lists, half-star ratings and reviews. The files are read here, you see the counts first, and nothing is kept until you say so. Reading the same download again adds nothing. Any list can also be saved as a CSV that Letterboxd's importer takes (**Make a Letterboxd file**). Neither way sends anything to Letterboxd: you carry the file yourself. Your ratings are in the download of everything too. [Films, music and books](collection.html#letterboxd) has the details.
 

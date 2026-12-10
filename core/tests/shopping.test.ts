@@ -47,7 +47,7 @@ it('prices add up as things go in the trolley, in whole cents', async () => {
   await k.tickGrocery(bread, { done: true, put_away: false });
   s = await shop.setPrice(bread, 20);
   expect([s.store, s.totals.trolley_cents, s.totals.to_pay_cents, s.totals.left_unknown]).toEqual(['Aldi', 728, 728, 0]);
-  expect(s.lines.find((l) => l.id === chicken)).toEqual({ id: chicken, price_cents: 698, saved_cents: 0, deal: null, size: '2 lb', assumed: false, last: null, coupons: [], usual_store: null, usual_size: '', likely_store: null, moved_to: null, store: 'Aldi', estimate_cents: 698, cheaper: null, taxable: false, treat: false });
+  expect(s.lines.find((l) => l.id === chicken)).toEqual({ id: chicken, price_cents: 698, saved_cents: 0, deal: null, size: '2 lb', assumed: false, last: null, per_lb_cents: null, coupons: [], usual_store: null, usual_size: '', likely_store: null, moved_to: null, store: 'Aldi', estimate_cents: 698, cheaper: null, taxable: false, treat: false, snap: null, snap_fix: null, snap_food: false });
 
   // A price is replaced, not added to; and can be taken away again.
   s = await shop.setPrice(chicken, 649);
@@ -435,4 +435,22 @@ it('a trip budget with tax and treat money: only taxable lines are taxed, treat 
   expect((await shop.summary()).lines.find((l) => l.id === next)).toMatchObject({ taxable: true, treat: true });
   s = await shop.setTripBudget({ budget_cents: null, treat_cents: null });
   expect([s.trip.budget_cents, s.trip.treat_cents]).toEqual([null, null]);
+});
+
+it('sold by the pound: the price per pound is kept with the weight\'s total, and shows as last time\'s on the next line', async () => {
+  await k.addGrocery({ label: 'apples' });
+  const first = await idOf('apples');
+  await k.tickGrocery(first, { done: true, put_away: false });
+  let s = await shop.setPrice(first, 298, false, null, '1.5 lb', 0, 199);
+  expect(s.lines.find((l) => l.id === first)).toMatchObject({ price_cents: 298, size: '1 1/2 lb', per_lb_cents: 199 });
+  expect(s.trip.total_cents).toBe(298);
+  // A price typed the usual way has no price per pound.
+  s = await shop.setPrice(first, 300, false, null, '1.5 lb');
+  expect(s.lines.find((l) => l.id === first)!.per_lb_cents).toBeNull();
+  await shop.setPrice(first, 298, false, null, '1.5 lb', 0, 199);
+  await k.clearDone();
+  await k.addGrocery({ label: 'apples' });
+  const again = await idOf('apples');
+  expect((await shop.summary()).lines.find((l) => l.id === again)!.last).toMatchObject({ cents: 298, per_lb_cents: 199 });
+  await expect(shop.setPrice(again, 100, false, null, null, 0, -5)).rejects.toEqual(problem(400));
 });

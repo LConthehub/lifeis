@@ -33,8 +33,10 @@ function sizeText(amount, unit) {
 }
 
 /**
- * @returns {{ prices: number[], price: number | null, unit: { value: number, per: string } | null, size: string }}
+ * @returns {{ prices: number[], price: number | null, unit: { value: number, per: string } | null, size: string, per_lb_cents: number | null, by_the_pound: boolean }}
  * `prices` are the amounts that could be the shelf price, in cents, in the order they were read; `price` is the best guess.
+ * `per_lb_cents` is a price per pound when the tag has one. `by_the_pound` is true when that is the only price on it (a tag for
+ * loose food, sold by weight): then the total depends on the weight, which the person types.
  */
 export function readPriceTag(text) {
   const words = String(text || '').replace(/[‘’]/g, "'");
@@ -60,5 +62,6 @@ export function readPriceTag(text) {
   for (const m of words.matchAll(MONEY)) if (free(m.index)) found.push([m.index, Number(m[1]) * 100 + Number(m[2])]);
   for (const m of words.matchAll(SPLIT)) if (free(m.index) && !found.some(([i]) => Math.abs(i - m.index) < 3)) found.push([m.index, Number(m[1]) * 100 + Number(m[2])]);
   const prices = [...new Set(found.sort((a, b) => a[0] - b[0]).map(([, cents]) => cents).filter((c) => c > 0))];
-  return { prices, price: prices[0] ?? null, unit, size };
+  const perLb = unit?.per === 'lb' ? Math.round(unit.value * 100) : null;
+  return { prices, price: prices[0] ?? null, unit, size, per_lb_cents: perLb, by_the_pound: perLb !== null && prices.length === 0 };
 }

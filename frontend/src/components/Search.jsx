@@ -1,9 +1,29 @@
 import { useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
-import { useNavigate } from 'react-router-dom';
+import { Link, useNavigate } from 'react-router-dom';
 import axios from 'axios';
 import { useDialogFocus } from './ui';
 import { readSafeQuestion } from './SafeFor';
+
+const Recognition = typeof window !== 'undefined' ? (window.SpeechRecognition || window.webkitSpeechRecognition) : undefined;
+
+/**
+ * Voice search, only where the voice is turned into words on this device. Some browsers send the audio to their maker's
+ * servers (Chrome's usual voice typing sends it to Google), and a page cannot always tell. So the mic shows only when the
+ * browser says it has its voice typing here on the device ("processLocally" and `available` say so). Otherwise it is hidden.
+ * The phone app has no voice plugin, and its web view has no voice typing, so it never shows a mic.
+ */
+function useLocalVoice() {
+  const [ok, setOk] = useState(false);
+  useEffect(() => {
+    let gone = false;
+    if (Recognition && typeof Recognition.available === 'function') {
+      Promise.resolve(Recognition.available({ langs: ['en-US'], processLocally: true })).then((state) => { if (!gone && state === 'available') setOk(true); }).catch(() => {});
+    }
+    return () => { gone = true; };
+  }, []);
+  return ok;
+}
 
 const KINDS = [['', 'Everything'], ['recipe', 'Recipes'], ['thing', 'Things'], ['place', 'Places'], ['title', 'Collection'], ['list', 'Lists'], ['service', 'Home lab'], ['project', 'Projects'], ['job', 'Upkeep'], ['license', 'Licenses'], ['pet', 'Pets'], ['plan', 'Plans'], ['event', 'Calendar'], ['routine', 'Routines'], ['tag', 'Tags']];
 
@@ -26,7 +46,7 @@ export default function Search() {
   return (
     <>
       <button type="button" onClick={() => setOpen(true)} aria-label="Search everything in Life Is"
-        className="flex items-center gap-2 rounded-full bg-white/10 px-3 py-1.5 text-left text-sm text-white/90 hover:bg-white/20">
+        className="flex items-center gap-2 rounded-full bg-white/10 px-2.5 py-1.5 sm:px-3 text-left text-sm text-white/90 hover:bg-white/20">
         <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="2" className="h-4 w-4 shrink-0" aria-hidden="true">
           <circle cx="8.5" cy="8.5" r="5.5" /><path d="M13 13l4 4" strokeLinecap="round" />
         </svg>
@@ -51,6 +71,20 @@ function SearchWindow({ onClose }) {
   const key = `${kind}:${query.trim()}`;
   const searching = found.key !== key;
   const safeAsk = readSafeQuestion(query);
+  const voice = useLocalVoice();
+  const [listening, setListening] = useState(false);
+  const heard = useRef(null);
+  useEffect(() => () => { try { heard.current?.abort(); } catch { /* already stopped */ } }, []);
+  const speak = () => {
+    if (listening) { heard.current?.stop(); return; }
+    const r = new Recognition();
+    r.lang = 'en-US'; r.interimResults = true; r.continuous = false; r.processLocally = true;
+    r.onresult = (e) => setQuery(Array.from(e.results).map((x) => x[0].transcript).join(' ').trim());
+    r.onend = () => setListening(false);
+    r.onerror = () => setListening(false);
+    heard.current = r;
+    try { r.start(); setListening(true); } catch { setListening(false); }
+  };
 
   useEffect(() => {
     const q = query.trim();
@@ -78,8 +112,15 @@ function SearchWindow({ onClose }) {
         <div className="flex items-center gap-3 border-b border-life-100 p-3 dark:border-life-700">
           <input autoFocus type="text" enterKeyHint="search" value={query} onChange={(e) => setQuery(e.target.value)} onKeyDown={keys} aria-label="Search everything"
             placeholder="A recipe, a thing, a place, a book, a job…" className="flex-1 bg-transparent px-2 py-2 text-gray-800 placeholder-gray-400 outline-none dark:text-life-50" />
-          <button type="button" onClick={onClose} aria-label="Close" className="px-2 text-gray-400 hover:text-gray-700">✕</button>
+          {voice && (
+            <button type="button" onClick={speak} aria-pressed={listening} aria-label={listening ? 'Stop listening' : 'Search by voice'}
+              className={`flex min-h-11 min-w-11 items-center justify-center rounded-full ${listening ? 'bg-life-600 text-white' : 'text-life-700 hover:bg-life-50 dark:text-life-100 dark:hover:bg-life-700'}`}>
+              <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="1.8" className="h-5 w-5" aria-hidden="true"><rect x="7" y="2" width="6" height="10" rx="3" /><path d="M4 9.5a6 6 0 0 0 12 0M10 15.5V18" strokeLinecap="round" /></svg>
+            </button>
+          )}
+          <button type="button" onClick={onClose} aria-label="Close" className="flex min-h-11 min-w-11 items-center justify-center text-gray-400 hover:text-gray-700">✕</button>
         </div>
+        {voice && <p data-voice-note className="border-b border-life-100 px-4 py-2 text-xs text-gray-600 dark:border-life-700 dark:text-life-200">The mic uses your device's own voice typing. Your voice stays on this device and is not sent anywhere.</p>}
         <div className="flex gap-1 overflow-x-auto border-b border-life-100 px-3 py-2 dark:border-life-700" role="group" aria-label="What to search">
           {KINDS.map(([id, label]) => (
             <button key={id} type="button" onClick={() => setKind(id)} aria-pressed={kind === id}
@@ -96,6 +137,23 @@ function SearchWindow({ onClose }) {
                 </li>
               )
               : found.results.length === 0 ? <li className="py-6 text-center text-sm text-gray-400">Nothing found</li>
+                : found.results.length === 1 && !searching ? (
+                  <li key={`${found.results[0].kind}-${found.results[0].id}`}>
+                    <button type="button" onClick={() => go(found.results[0])} data-answer-card
+                      className="flex w-full min-h-[44px] items-start gap-3 rounded-2xl bg-life-50 px-4 py-5 text-left dark:bg-life-700">
+                      <span aria-hidden="true" className="text-3xl">{found.results[0].icon}</span>
+                      <span className="min-w-0 flex-1">
+                        <span className="block break-words text-2xl font-semibold text-life-800 dark:text-life-50">{found.results[0].title}</span>
+                        {found.results[0].place
+                          ? <span className="mt-1 block break-words text-base text-gray-700 dark:text-life-100"><span className="text-sm text-gray-500 dark:text-life-300">Lives in</span><br />{found.results[0].place}</span>
+                          : found.results[0].detail && <span className="mt-1 block break-words text-base text-gray-700 dark:text-life-100">{found.results[0].detail}</span>}
+                      </span>
+                    </button>
+                    {found.results[0].map && (
+                      <Link to={`/things/places/${found.results[0].map.room}/map?spot=${found.results[0].map.spot}&find=${encodeURIComponent(found.results[0].title)}`} onClick={onClose} className="mt-1 inline-flex min-h-[44px] items-center px-2 text-sm font-semibold text-life-700 underline dark:text-life-100">Show on the room map</Link>
+                    )}
+                  </li>
+                )
                 : found.results.map((r, i) => (
                   <li key={`${r.kind}-${r.id}`}>
                     <button type="button" onClick={() => go(r)} onMouseEnter={() => setAt(i)}

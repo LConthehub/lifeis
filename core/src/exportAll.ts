@@ -26,6 +26,7 @@ import { reachOf, within } from './household.ts';
 import { guardOfKindName, readyByKey } from './catalog.ts';
 import { MAX_SAFE_NOTE, MAX_TEMP_F, MIN_TEMP_F, SAFE_USES, STOVES } from './safeFor.ts';
 import { assetLabel, assetNumber, GONE_HOW, placePaths } from './inventory.ts';
+import { fits, MAX_ACROSS, MAX_DOWN } from './roomMap.ts';
 import { kitchen } from './kitchen.ts';
 import { stepKey } from './cookingMode.ts';
 import { readChoices } from './foodWords.ts';
@@ -43,6 +44,8 @@ import { ensurePath, exportRows, setByPaths, tagKindOfLabel, tagsOnto, targetsBy
 import * as units from './units.ts';
 import { addInterval, dueOf, type EveryUnit } from './upkeep.ts';
 import { PLAN_PARTS } from './plans.ts';
+import { CANNING, METHODS, SOURCES, UNITS } from './preserving.ts';
+import { ALLERGENS, allergyRows } from './allergens.ts';
 
 // ==================== limits ====================
 
@@ -82,6 +85,9 @@ export const KINDS: KindInfo[] = [
   { key: 'grocery', label: 'Grocery list', file: 'grocery-list.csv', importable: true, matched: 'by what it is' },
   { key: 'pantry', label: 'Pantry', file: 'pantry.csv', importable: true, matched: 'by what it is' },
   { key: 'leftovers', label: 'Leftovers: what was cooked, its last day to eat it, and the meals planned for it', file: 'leftovers.csv', importable: true, matched: 'by name and the day it was made' },
+  { key: 'preserving', label: 'Canning and preserving: the batches you put up, with where the recipe was from, the seal check, and the note for next year', file: 'preserving.csv', importable: true, matched: 'by what it is, the method and the day it was put up' },
+  { key: 'preservingsupplies', label: 'Canning and preserving: the jar sizes you count, with the things that hold your empty jars, lids and rings', file: 'preserving-supplies.csv', importable: true, matched: 'by size' },
+  { key: 'allergies', label: 'Allergy watch: the allergens you watch, your own words and swaps, and the day each food was last checked', file: 'allergies.csv', importable: true, matched: 'by allergen and word; a check by food' },
   { key: 'household', label: 'People in the household (for chores)', file: 'household.csv', importable: true, matched: 'by name' },
   { key: 'pets', label: 'Pets, with their weights and photos', file: 'pets.csv', importable: true, matched: 'by name' },
   { key: 'upkeep', label: 'Upkeep jobs, bills, renewals and chores, with when each was done', file: 'upkeep.csv', importable: true, matched: 'by name (and pet)' },
@@ -113,9 +119,10 @@ export const KINDS: KindInfo[] = [
   { key: 'pots', label: 'Savings pots, with each line put in or taken out', file: 'money-pots.csv', importable: true, matched: 'a pot by name; a line by day, amount and note' },
   { key: 'holidays', label: 'Holidays: how each finds its day, and what each year kept (guests, cards, gifts, decorations, countdown)', file: 'holidays.csv', importable: true, matched: 'by name; a year by its plan' },
   { key: 'trips', label: 'Outdoor trips: the parts each has on, and what each year kept (bring list, seasons, catch and harvest logs, site booking)', file: 'outdoor-trips.csv', importable: true, matched: 'by name; a year by its plan' },
+  { key: 'wishlists', label: 'Wishlists: gifts spotted in a store, with price, store, link, note and the day a sale ends (never a wish for you)', file: 'wishlists.csv', importable: false, matched: '' },
   { key: 'tags', label: 'Tags, and what carries them', file: 'tags.csv', importable: true, matched: 'by path; a tag on something by that thing’s name' },
   { key: 'connections', label: 'Servers and accounts you connected (names and addresses only)', file: 'connections.csv', importable: false, matched: '' },
-  { key: 'signins', label: 'Sign-ins made for kids and helpers: who each is for, when each ends, what a helper was shared, and what outside services a kid may use (never a password)', file: 'sign-ins.csv', importable: false, matched: '' },
+  { key: 'signins', label: 'Sign-ins made for kids and helpers: who each is for, when each ends, what a helper was shared and given, and what outside services a kid may use (never a password)', file: 'sign-ins.csv', importable: false, matched: '' },
   { key: 'settings', label: 'Preferences', file: 'settings.csv', importable: false, matched: '' },
 ];
 
@@ -408,12 +415,13 @@ async function gather(q: Queries, owner: number, today: string, out: Out): Promi
   const missing: string[] = [];
 
   // ---------- places ----------
-  const placeRows = await all('SELECT id, parent_id, name, note, box_state, box_destination FROM places WHERE owner_id = ?');
+  const placeRows = await all('SELECT id, parent_id, name, note, box_state, box_destination, map_cols, map_rows, map_x, map_y, map_w, map_h FROM places WHERE owner_id = ?');
   const paths = placePaths(placeRows.map((p) => ({ id: p.id as number, parent_id: num(p.parent_id), name: str(p.name), note: null })));
   const where = (id: Value | undefined): string => (typeof id === 'number' ? paths.get(id) ?? '' : '');
   const inPlace = new Map((await all('SELECT place_id, COUNT(*) AS n FROM items WHERE owner_id = ? AND place_id IS NOT NULL GROUP BY place_id')).map((r) => [r.place_id as number, r.n as number]));
-  out.csv('places.csv', ['Place', 'Note', 'Box packed', 'Box is going to', 'Things in it'],
-    placeRows.map((p) => [where(p.id), str(p.note), str(p.box_state), str(p.box_destination), inPlace.get(p.id as number) ?? 0])
+  out.csv('places.csv', ['Place', 'Note', 'Box packed', 'Box is going to', 'Things in it', 'Map boxes across', 'Map boxes down', 'Map column', 'Map row', 'Map width', 'Map height'],
+    placeRows.map((p) => [where(p.id), str(p.note), str(p.box_state), str(p.box_destination), inPlace.get(p.id as number) ?? 0,
+      num(p.map_cols) ?? '', num(p.map_rows) ?? '', typeof p.map_x === 'number' ? p.map_x + 1 : '', typeof p.map_y === 'number' ? p.map_y + 1 : '', num(p.map_w) ?? '', num(p.map_h) ?? ''])
       .sort((a, b) => String(a[0]).toLowerCase() < String(b[0]).toLowerCase() ? -1 : 1));
 
   // ---------- recipes, the week's meals, the grocery list, the pantry ----------
@@ -494,6 +502,19 @@ async function gather(q: Queries, owner: number, today: string, out: Out): Promi
       CASE WHEN b.id IS NULL THEN p.thawed_on ELSE b.thawed_on END AS thawed_on
       FROM pantry p JOIN ingredients i ON i.id = p.ingredient_id LEFT JOIN pantry_batches b ON b.pantry_id = p.id WHERE HOUSE(p.owner_id) ORDER BY i.name COLLATE NOCASE, p.id, b.id`))
       .map((p) => [str(p.name), str(p.bid ? p.bq : p.quantity), str(p.unit), where(p.place_id) || str(p.location), str(p.expires_on), str(p.low_at), str(p.location), str(p.frozen_on), str(p.opened_on), str(p.thawed_on)]));
+  // Canning and preserving: the log of batches. The jars themselves are in pantry.csv; "How many" is what was put up, and "Where" is the place as its full path.
+  out.csv('preserving.csv', ['What', 'Method', 'Recipe from', 'Put up on', 'How many', 'Container', 'Size', 'Note', 'Use by', 'Where', 'Seal check', 'Did not seal', 'Ran out on', 'Put up more next year',
+    'Jar size used', 'Jars used', 'Lids used', 'Rings used', 'Jars back', 'Rings back', 'Jar thing', 'Ring thing', 'Made in'],
+    (await all(`SELECT what, method, source, made_on, count, unit, size, note, use_by, place_id, seal_state, unsealed, ended_on, next_year, supply_size, jars_taken, lids_taken, rings_taken, jars_back, rings_back,
+      (SELECT name FROM items WHERE id = jar_item_id) AS jar_thing, (SELECT name FROM items WHERE id = ring_item_id) AS ring_thing, (SELECT name FROM items WHERE id = gear_item_id) AS gear
+      FROM preserve_batches WHERE HOUSE(owner_id) ORDER BY made_on, id`))
+      .map((b) => [str(b.what), str(b.method), str(b.source), str(b.made_on), str(b.count), str(b.unit), str(b.size), str(b.note), str(b.use_by), where(b.place_id), b.seal_state === 'pending' ? 'waiting' : b.seal_state === 'done' ? 'done' : '', str(b.unsealed || ''), str(b.ended_on), str(b.next_year),
+        str(b.supply_size), str(b.jars_taken || ''), str(b.lids_taken || ''), str(b.rings_taken || ''), str(b.jars_back || ''), str(b.rings_back || ''), str(b.jar_thing), str(b.ring_thing), str(b.gear)]));
+  // The jar sizes you count: the things that hold the empty jars, lids and rings, by name.
+  out.csv('preserving-supplies.csv', ['Size', 'Empty jars', 'Lids', 'Rings'],
+    (await all(`SELECT size, (SELECT name FROM items WHERE id = jar_item_id) AS jar, (SELECT name FROM items WHERE id = lid_item_id) AS lid, (SELECT name FROM items WHERE id = ring_item_id) AS ring
+      FROM preserve_supplies WHERE HOUSE(owner_id) ORDER BY size COLLATE NOCASE, id`))
+      .map((s) => [str(s.size), str(s.jar), str(s.lid), str(s.ring)]));
   // Leftovers: "Where" is the place as its full path. "Food" is the pantry food a leftover counts as (by name); the pantry itself is in pantry.csv.
   out.csv('leftovers.csv', ['What', 'Recipe', 'Portions', 'Made on', 'Eat by', 'Where', 'Counts as food', 'Food', 'Food amount', 'Food unit', 'Closed on', 'Outcome'],
     (await all(`SELECT l.label, r.title AS recipe, l.portions, l.made_on, l.eat_by, l.place_id, l.as_food, i.name AS food, l.food_quantity, l.food_unit, l.closed_on, l.outcome
@@ -507,8 +528,24 @@ async function gather(q: Queries, owner: number, today: string, out: Out): Promi
   out.csv('coupons.csv', ['Coupon', 'What it is for', 'Dollars off', 'Percent off', 'Shop', 'Code', 'Runs out on', 'Used on', 'Notes', 'From the shop’s savings book', 'Starts on'],
     (await all('SELECT c.label, i.name AS what, c.cents_off, c.percent_off, c.store, c.code, c.expires_on, c.used_on, c.note, c.book, c.starts_on FROM coupons c LEFT JOIN ingredients i ON i.id = c.ingredient_id WHERE HOUSE(c.owner_id) ORDER BY c.id'))
       .map((c) => [str(c.label), str(c.what), dollars(c.cents_off), str(c.percent_off), str(c.store), str(c.code), str(c.expires_on), str(c.used_on), str(c.note), yes(c.book), str(c.starts_on)]));
+  // A wish for an adult who signs in is a gift idea: it is never in that adult's own download (the same rule as a holiday gift).
+  out.csv('wishlists.csv', ['For', 'Item', 'Price', 'Store', 'Sale ends on', 'Added by', 'Link', 'Note', 'Got on'],
+    (await all(`SELECT u.username AS signin, m.name AS member, w.label, w.cents, w.store, w.sale_until, w.link, w.note, w.got_on, a.username AS added FROM wishlist_items w JOIN users a ON a.id = w.owner_id
+      LEFT JOIN users u ON u.id = w.for_user LEFT JOIN household_members m ON m.id = w.for_member WHERE HOUSE(w.owner_id) AND (w.for_user IS NULL OR w.for_user != ${Math.trunc(owner)}) ORDER BY w.id`))
+      .map((w) => [str(w.signin ?? w.member), str(w.label), dollars(w.cents), str(w.store), str(w.sale_until), str(w.added), str(w.link), str(w.note), str(w.got_on)]));
   out.csv('stores.csv', ['Store', 'Notes', 'Price adjustment days'],
     (await all('SELECT name, note, adjust_days FROM stores WHERE HOUSE(owner_id) ORDER BY name COLLATE NOCASE, id')).map((s) => [str(s.name), str(s.note), str(s.adjust_days)]));
+  // Allergy watch: one row for each allergen watched, word added, swap changed (an empty swap means the built-in one was removed), and food checked.
+  {
+    const watch = await allergyRows(q, reach);
+    const rows: string[][] = [
+      ...watch.watch.map((w) => ['Watching', w.allergen, '', str(w.person), '', '']),
+      ...watch.words.map((w) => ['Word', w.allergen, w.word, '', '', '']),
+      ...watch.swaps.map((w) => ['Swap', w.allergen, w.word, w.swap, '', '']),
+      ...watch.checks.map((k) => ['Checked', '', k.name, str(k.allergen_found), k.allergen_checked_on, str(k.allergen_text)]),
+    ];
+    out.csv('allergies.csv', ['Kind', 'Allergen', 'Word or food', 'Detail', 'Day', 'Text read'], rows);
+  }
   if (await hasTable(q, 'trip_receipts')) {
     for (const p of await all('SELECT t.id, t.store, t.day, r.type, r.bytes FROM trip_receipts r JOIN shopping_trips t ON t.id = r.trip_id WHERE t.owner_id = ? ORDER BY t.day, t.id')) {
       const bytes = bytesOf(p.bytes);
@@ -788,7 +825,7 @@ async function gather(q: Queries, owner: number, today: string, out: Out): Promi
   out.csv('home-services.csv', ['Name', 'Address', 'Address works', 'Second address', 'Second works', 'Icon', 'Color', 'Group', 'Order', 'Notes', 'Who sees it', 'Chosen people', 'Shown to guests', 'On my Home page'], serviceRows);
 
   // ---------- the collection ----------
-  const titles = await all('SELECT id, type, title, creator, year, summary, genres, minutes, wanted, listed_only, stars, ids, note FROM media WHERE owner_id = ? ORDER BY title COLLATE NOCASE, id');
+  const titles = await all('SELECT id, type, title, creator, year, summary, genres, minutes, wanted, listed_only, grown_ups, stars, ids, note FROM media WHERE owner_id = ? ORDER BY title COLLATE NOCASE, id');
   const titleOf = new Map(titles.map((t) => [t.id as number, t]));
   const covers = new Map<number, string>();
   for (const c of await all('SELECT c.media_id, c.type, c.bytes FROM media_covers c JOIN media m ON m.id = c.media_id WHERE m.owner_id = ?')) {
@@ -796,12 +833,12 @@ async function gather(q: Queries, owner: number, today: string, out: Out): Promi
     if (bytes) covers.set(c.media_id as number, out.binary('pictures/covers', slug(str(titleOf.get(c.media_id as number)?.title), c.media_id as number), str(c.type), bytes));
   }
   // A title only on a list, or wanted, with no copy yet is in this file too (Not owned yet: yes), so it comes back; it is not part of what the collection counts.
-  out.csv('collection.csv', ['Title', 'Type', 'By', 'Year', 'About it', 'Genres', 'Minutes', 'On the wish list', 'Notes', 'Cover file', 'Not owned yet', 'Stars', 'Letterboxd link'],
-    titles.map((t) => [str(t.title), str(t.type), str(t.creator), str(t.year), str(t.summary), str(t.genres).split(',').filter(Boolean).join(', '), str(t.minutes), yes(t.wanted), str(t.note), covers.get(t.id as number) ?? '', yes(t.listed_only), t.stars === null || t.stars === undefined ? '' : String(Number(t.stars) / 2), letterboxdLinkOf(t.ids)]));
-  out.csv('copies.csv', ['Title', 'Type', 'Format', 'Place', 'Discs or tapes', 'Barcode', 'Lent to', 'Lent on', 'Link', 'Notes', 'Kept in step with this server'],
-    (await all(`SELECT c.media_id, c.format, c.place_id, c.pieces, c.barcode, c.lent_to, c.lent_on, c.link, c.note, COALESCE(ms.name, ls.name) AS server
-      FROM media_copies c JOIN media m ON m.id = c.media_id LEFT JOIN media_sources ms ON ms.id = c.connection_id LEFT JOIN library_sources ls ON ls.id = c.library_source_id
-      WHERE m.owner_id = ? ORDER BY c.media_id, c.id`)).map((c) => { const t = titleOf.get(c.media_id as number)!; return [str(t.title), str(t.type), str(c.format), where(c.place_id), str(c.pieces), str(c.barcode), str(c.lent_to), str(c.lent_on), str(c.link), str(c.note), str(c.server)]; }));
+  out.csv('collection.csv', ['Title', 'Type', 'By', 'Year', 'About it', 'Genres', 'Minutes', 'On the wish list', 'Notes', 'Cover file', 'Not owned yet', 'Stars', 'Letterboxd link', 'Grown-ups only'],
+    titles.map((t) => [str(t.title), str(t.type), str(t.creator), str(t.year), str(t.summary), str(t.genres).split(',').filter(Boolean).join(', '), str(t.minutes), yes(t.wanted), str(t.note), covers.get(t.id as number) ?? '', yes(t.listed_only), t.stars === null || t.stars === undefined ? '' : String(Number(t.stars) / 2), letterboxdLinkOf(t.ids), yes(t.grown_ups)]));
+  out.csv('copies.csv', ['Title', 'Type', 'Format', 'Place', 'Discs or tapes', 'Barcode', 'Lent to', 'Lent on', 'Link', 'Notes', 'Kept in step with this server', 'Order on the shelf'],
+    (await all(`SELECT c.media_id, c.format, c.place_id, c.shelf_order, c.pieces, c.barcode, COALESCE(hm.name, c.lent_to) AS lent_to, c.lent_on, c.link, c.note, COALESCE(ms.name, ls.name) AS server
+      FROM media_copies c JOIN media m ON m.id = c.media_id LEFT JOIN household_members hm ON hm.id = c.lent_member LEFT JOIN media_sources ms ON ms.id = c.connection_id LEFT JOIN library_sources ls ON ls.id = c.library_source_id
+      WHERE m.owner_id = ? ORDER BY c.media_id, c.id`)).map((c) => { const t = titleOf.get(c.media_id as number)!; return [str(t.title), str(t.type), str(c.format), where(c.place_id), str(c.pieces), str(c.barcode), str(c.lent_to), str(c.lent_on), str(c.link), str(c.note), str(c.server), str(c.shelf_order)]; }));
   out.csv('collection-log.csv', ['Title', 'Type', 'Day', 'Notes'],
     (await all('SELECT l.media_id, l.day, l.note FROM media_log l JOIN media m ON m.id = l.media_id WHERE m.owner_id = ? ORDER BY l.day, l.id'))
       .map((l) => { const t = titleOf.get(l.media_id as number)!; return [str(t.title), str(t.type), str(l.day), str(l.note)]; }));
@@ -1028,9 +1065,12 @@ async function gather(q: Queries, owner: number, today: string, out: Out): Promi
   for (const u of await all(`SELECT u.id, u.username, u.kind, u.ends_on, m.name AS child, b.username AS made_by FROM users u LEFT JOIN household_members m ON m.id = u.member_id LEFT JOIN users b ON b.id = u.made_by WHERE u.kind != 'adult' ORDER BY u.id`, [])) {
     const shared = (await all('SELECT part FROM helper_shares WHERE helper_id = ? ORDER BY part', [u.id as number])).map((r) => str(r.part)).join('; ');
     const outside = (await all('SELECT service FROM kid_services WHERE kid_id = ? ORDER BY service', [u.id as number])).map((r) => str(r.service)).join('; ');
-    signInRows.push([str(u.username), str(u.kind) === 'kid' ? 'Kid' : 'Helper', str(u.child), str(u.ends_on), shared, outside, str(u.made_by)]);
+    const gave = (column: string, table: string) => `SELECT t.name FROM helper_gives g JOIN ${table} t ON t.id = g.${column} WHERE g.helper_id = ? ORDER BY g.id`;
+    const chores = (await all(gave('chore_id', 'upkeep_jobs'), [u.id as number])).map((r) => str(r.name)).join('; ');
+    const lists = (await all(gave('routine_id', 'routines'), [u.id as number])).map((r) => str(r.name)).join('; ');
+    signInRows.push([str(u.username), str(u.kind) === 'kid' ? 'Kid' : 'Helper', str(u.child), str(u.ends_on), shared, outside, str(u.made_by), chores, lists]);
   }
-  out.csv('sign-ins.csv', ['Sign-in name', 'Kind', 'The child it is for', 'Last day it works', 'Shared with a helper', 'Outside services turned on for a kid', 'Made by'], signInRows);
+  out.csv('sign-ins.csv', ['Sign-in name', 'Kind', 'The child it is for', 'Last day it works', 'Shared with a helper', 'Outside services turned on for a kid', 'Made by', 'Chores given to a helper', 'Lists given to a helper'], signInRows);
 
   // ---------- preferences ----------
   const settingRows: Cell[][] = [];
@@ -1116,12 +1156,15 @@ const FILE_ABOUT: [string, string][] = [
   ['grocery-list.csv', 'The grocery list, with what is already checked off.'],
   ['next-trip.csv', 'The things you kept for the next trip, off the grocery list, with the day a sale ends when you typed one.'],
   ['pantry.csv', 'What you have in the pantry, fridge and freezer.'],
+  ['preserving.csv', 'Canning and preserving: each batch you put up, with the method, where the recipe was from, how many jars or containers, the seal check, and your note for next year. The jars are in pantry.csv.'],
+  ['preserving-supplies.csv', 'Canning and preserving: each jar size you count, with the names of the things that hold its empty jars, lids and rings. The things themselves are in your things file.'],
   ['leftovers.csv', 'Leftovers: what was cooked, the day it was made, the last day to eat it, where it is kept, whether it counts as a pantry food, and how it ended. The meal plan says which leftover a night is for.'],
   ['prices.csv', 'Prices you paid.'],
   ['coupons.csv', 'Coupons.'],
   ['stores.csv', 'The stores you use, to choose from.'],
+  ['allergies.csv', 'The allergens you watch and who each is for, the words you added, the swaps you changed, and the day each food was last label-checked with the watched words found.'],
   ['barcodes.csv', 'The barcodes you taught Life Is for groceries: which ingredient each is, its product name and its size.'],
-  ['places.csv', 'Every place (a room, a shelf, a box) as its full path, such as Sewing room › Shelf 2.'],
+  ['places.csv', 'Every place (a room, a shelf, a box) as its full path, such as Sewing room › Shelf 2, with the room map: the grid size of a room, and the boxes a spot takes on it.'],
   ['kinds.csv', 'The kinds of thing you have (Fabric, Seeds) and the fields each has, with which ready-made kind it came from and whether it asks what a thing is safe for.'],
   ['things.csv', 'Everything you keep: where it is, how many, what it cost and is worth, model and serial number, warranty, asset number, whether it is insured, whether it has gone (sold, given away, thrown out or stolen), who a private thing is shared with, and a column for each field of its kind.'],
   ['thing-own-fields.csv', 'The fields you added to one thing yourself: a name and a value for each.'],
@@ -1148,7 +1191,7 @@ const FILE_ABOUT: [string, string][] = [
   ['garden.csv', 'Your plants: where each is, what kind, whether it lives outdoors, when it was planted and how it did. The plant is also a thing in things.csv, and its watering a chore in upkeep.csv. garden-harvests.csv is the harvest log, garden-photos.csv the photos and garden-frost.csv your frost dates.'],
   ['licenses.csv', 'Licenses and permits, with their numbers. The numbers are included because this file is yours alone; keep it as carefully as the license itself.'],
   ['collection.csv', 'The titles in your collection (films, shows, music, books, games).'],
-  ['copies.csv', 'Each copy of a title: format, place, discs, who it is lent to, and its link.'],
+  ['copies.csv', 'Each copy of a title: format, place, discs, who it is lent to, its link, and its order on the shelf.'],
   ['collection-log.csv', 'When you watched, read, listened to or played something.'],
   ['lists.csv', 'Your lists of titles (To watch, read or hear, and the ones you made): each title on each list, in order, and whether the list is shared. Titles you do not own yet are in collection.csv, marked Not owned yet.'],
   ['events.csv', 'Calendar events you wrote, with the minutes it takes to get there when you gave them.'],
@@ -1160,13 +1203,14 @@ const FILE_ABOUT: [string, string][] = [
   ['plans.csv', 'Plans (with when the food is served), and plan-items.csv and plan-photos.csv for what belongs to each. In plan-items.csv, rows of kind food are food that is bought or brought; a frozen weight makes a step to thaw it.'],
   ['holidays.csv', 'Holidays: how each finds its day. holiday-years.csv has each year (its plan, days to put up and take down, notes for next year) and holiday-lists.csv has what each year keeps: guests, cards, gifts, decorations and countdown steps.'],
   ['outdoor-trips.csv', 'Outdoor trips: the parts each has on. outdoor-trip-years.csv has each year (its plan, the water, the site booking, notes for next year) and outdoor-trip-lists.csv has what each year kept: the bring list, seasons, the catch log and the harvest log.'],
+  ['wishlists.csv', 'Wishlists: each gift idea, who it is for, the price, the store, the day its sale ends, who added it, its link and note, and the day it was got. A wish for you is never here, so a gift stays a surprise. It is not brought in again.'],
   ['money-categories.csv', 'Your spending categories and what each is for a month.'],
   ['money-entries.csv', 'What you wrote down as spent.'],
   ['money-income.csv', 'What comes in, and how often; money-goals.csv and money-goal-saved.csv for goals (and the plan or project each is for) and what was put toward each; money-goal-lines.csv for the costs typed on a goal, with who each is hidden from. Bills are in upkeep.csv.'],
   ['splits.csv', 'Bills and purchases split between people: a row for each person in each split, with the share, who paid and what was settled. People who sign in are by sign-in name; typed names are as typed.'],
   ['money-pots.csv', 'Savings pots you made, with each line put in or taken out, who it is shared with, and when it was closed.'],
   ['connections.csv', 'Servers and accounts you connected: names and addresses only, never a key or a password.'],
-  ['sign-ins.csv', 'The kid and helper sign-ins in this household: the name, the kind, the child a kid sign-in is for, the last day it works, what a helper was shared, and what outside services a kid may use. Never a password. They are not brought in again: make them again on the new Life Is.'],
+  ['sign-ins.csv', 'The kid and helper sign-ins in this household: the name, the kind, the child a kid sign-in is for, the last day it works, what a helper was shared and which chores and lists they were given, and what outside services a kid may use. Never a password. They are not brought in again: make them again on the new Life Is.'],
   ['settings.csv', 'Your plain preferences.'],
   ['pictures/ and papers/', 'Every photo, cover and paper, in a folder named for what it belongs to. The spreadsheets say which file is whose.'],
 ];
@@ -1455,6 +1499,16 @@ const importers: Record<string, Importer> = {
       const state = cellOf(row, 'Box packed');
       await c.tx.run('UPDATE places SET note = ?, box_state = ?, box_destination = ? WHERE id = ?',
         [clean(row.note, 500), ['packing', 'packed', 'moved', 'unpacked'].includes(state) ? state : null, clean(cellOf(row, 'Box is going to'), 200), id]);
+      // The room map: a room's grid, and a spot's boxes on its room's grid (counted from 1 in the file). Anything that does not fit is left off.
+      const [cols, rows] = [wholeOf(cellOf(row, 'Map boxes across')), wholeOf(cellOf(row, 'Map boxes down'))];
+      if (cols !== null && rows !== null && cols >= 1 && rows >= 1 && cols <= MAX_ACROSS && rows <= MAX_DOWN) {
+        await c.tx.run('UPDATE places SET map_cols = ?, map_rows = ? WHERE id = ?', [cols, rows, id]);
+      }
+      const [mx, my, mw, mh] = ['Map column', 'Map row', 'Map width', 'Map height'].map((h) => wholeOf(cellOf(row, h)));
+      const room = await c.tx.get<{ map_cols: number | null; map_rows: number | null }>('SELECT r.map_cols, r.map_rows FROM places p JOIN places r ON r.id = p.parent_id WHERE p.id = ?', [id]);
+      if (room?.map_cols && room.map_rows && mx != null && my != null && mw != null && mh != null && fits({ x: mx - 1, y: my - 1, w: mw, h: mh }, room.map_cols, room.map_rows)) {
+        await c.tx.run('UPDATE places SET map_x = ?, map_y = ?, map_w = ?, map_h = ? WHERE id = ?', [mx - 1, my - 1, mw, mh, id]);
+      }
       d.fresh += 1;
     }
     return d;
@@ -2010,6 +2064,82 @@ ${labelKey(book.normal(cellOf(row, 'To place')))}`);
       }
       await c.tx.run('UPDATE pantry SET quantity = ?, place_id = ?, expires_on = ?, frozen_on = ?, opened_on = ?, thawed_on = ? WHERE id = ?',
         [total, one.parts[0]!.place_id, days('expires_on'), days('frozen_on'), one.parts.every((p) => p.opened_on) ? one.parts[0]!.opened_on : null, days('thawed_on'), one.id]);
+    }
+    return d;
+  },
+
+  // The batches put up. Each is linked to the pantry food of that name when there is one (the pantry comes in on its own); no pantry rows are made here.
+  async preserving(c) {
+    const d = blank();
+    const t = tableOf(c.files, 'preserving.csv');
+    if (!t) return d;
+    const foods = new Map<string, number>();
+    for (const p of await seenAll<{ id: number; key: string }>(c, 'SELECT p.id, i.key FROM pantry p JOIN ingredients i ON i.id = p.ingredient_id WHERE HOUSE(p.owner_id) ORDER BY p.id DESC')) foods.set(p.key, p.id);
+    const keyOf = (what: string, method: string, made: string) => `${labelKey(what)}
+${method}
+${made}`;
+    const things = new Map<string, number>();
+    for (const i of await seenAll<{ id: number; name: string }>(c, 'SELECT i.id, i.name FROM items i JOIN kinds k ON k.id = i.kind_id WHERE HOUSE(i.owner_id) AND i.gone_on IS NULL AND k.guard IS NULL ORDER BY i.id DESC')) things.set(labelKey(i.name), i.id);
+    const thing = (name: string) => (name ? things.get(labelKey(name)) ?? null : null);
+    const whole = (cell: string) => Math.min(1000, Math.max(0, Math.floor(numberOf(cell) ?? 0)));
+    const kept = await seenAll<{ what: string; method: string; made_on: string }>(c, 'SELECT what, method, made_on FROM preserve_batches WHERE HOUSE(owner_id)');
+    const seen = new Seen(kept.map((k) => keyOf(k.what, k.method, k.made_on)));
+    const book = await PlaceBook.load(c.tx, c.owner, c.at);
+    for (const [at, row] of t.rows.entries()) {
+      const what = clean(cellOf(row, 'What'), 120);
+      const method = METHODS.find((m) => m.toLowerCase() === cellOf(row, 'Method').toLowerCase());
+      const made = dayOf(cellOf(row, 'Put up on'));
+      const count = numberOf(cellOf(row, 'How many'));
+      if (!what) { skip(d, at, 'it says nothing'); continue; }
+      if (!method || !made || count === null || !Number.isInteger(count) || count < 1 || count > 500) { skip(d, at, 'its method, day or number is not one Life Is knows'); continue; }
+      d.found += 1;
+      if (seen.take(keyOf(what, method, made))) { d.already += 1; continue; }
+      const source = SOURCES.find((s) => s.toLowerCase() === cellOf(row, 'Recipe from').toLowerCase()) ?? null;
+      const unit = UNITS.find((u) => u === cellOf(row, 'Container').toLowerCase()) ?? 'jar';
+      const path = cellOf(row, 'Where');
+      const placeId = path ? await book.ensure(path) : null;
+      const said = cellOf(row, 'Seal check').toLowerCase();
+      const sealed = !CANNING.includes(method) ? null : said === 'waiting' ? 'pending' : 'done';
+      const unsealed = Math.min(count, Math.max(0, Math.floor(numberOf(cellOf(row, 'Did not seal')) ?? 0)));
+      const pantryId = foods.get(units.nameKey(what)) ?? null;
+      if (pantryId === null) d.unlinked += 1;
+      // Jars and rings taken from things (found by name; an older download has none of these columns).
+      const jarThing = thing(cellOf(row, 'Jar thing'));
+      const ringThing = thing(cellOf(row, 'Ring thing'));
+      const jarsTaken = whole(cellOf(row, 'Jars used'));
+      const ringsTaken = whole(cellOf(row, 'Rings used'));
+      await c.tx.run(
+        `INSERT INTO preserve_batches (owner_id, what, method, source, made_on, count, unit, size, note, use_by, place_id, pantry_id, pantry_batch_id, seal_state, unsealed, ended_on, next_year, created_at,
+           supply_size, jar_item_id, ring_item_id, jars_taken, lids_taken, rings_taken, jars_back, rings_back, gear_item_id)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, NULL, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+        [c.owner, what, method, CANNING.includes(method) ? source : null, made, count, unit, clean(cellOf(row, 'Size'), 40), clean(cellOf(row, 'Note'), 500), dayOf(cellOf(row, 'Use by')), placeId, pantryId,
+          sealed, unsealed, dayOf(cellOf(row, 'Ran out on')), clean(cellOf(row, 'Put up more next year'), 500), c.at,
+          clean(cellOf(row, 'Jar size used'), 40), jarThing, ringThing, jarThing === null ? 0 : jarsTaken, whole(cellOf(row, 'Lids used')), ringThing === null ? 0 : ringsTaken,
+          jarThing === null ? 0 : Math.min(jarsTaken, whole(cellOf(row, 'Jars back'))), ringThing === null ? 0 : Math.min(ringsTaken, whole(cellOf(row, 'Rings back'))), thing(cellOf(row, 'Made in'))]);
+      d.fresh += 1;
+    }
+    return d;
+  },
+
+  // The jar sizes you count. Each thing is found by its name among your things (which come in first); a size none of whose things is found is skipped.
+  async preservingsupplies(c) {
+    const d = blank();
+    const t = tableOf(c.files, 'preserving-supplies.csv');
+    if (!t) return d;
+    const things = new Map<string, number>();
+    for (const i of await seenAll<{ id: number; name: string }>(c, 'SELECT i.id, i.name FROM items i JOIN kinds k ON k.id = i.kind_id WHERE HOUSE(i.owner_id) AND i.gone_on IS NULL AND k.guard IS NULL ORDER BY i.id DESC')) things.set(labelKey(i.name), i.id);
+    const thing = (name: string) => (name ? things.get(labelKey(name)) ?? null : null);
+    const kept = new Set((await seenAll<{ size: string }>(c, 'SELECT size FROM preserve_supplies WHERE HOUSE(owner_id)')).map((s) => labelKey(s.size)));
+    for (const [at, row] of t.rows.entries()) {
+      const size = clean(cellOf(row, 'Size'), 40);
+      if (!size) { skip(d, at, 'it says nothing'); continue; }
+      d.found += 1;
+      if (kept.has(labelKey(size))) { d.already += 1; continue; }
+      const [jar, lid, ring] = [thing(cellOf(row, 'Empty jars')), thing(cellOf(row, 'Lids')), thing(cellOf(row, 'Rings'))];
+      if (jar === null && lid === null && ring === null) { skip(d, at, 'none of its things are in your things'); continue; }
+      await c.tx.run('INSERT INTO preserve_supplies (owner_id, size, jar_item_id, lid_item_id, ring_item_id, created_at) VALUES (?, ?, ?, ?, ?, ?)', [c.owner, size, jar, lid, ring, c.at]);
+      kept.add(labelKey(size));
+      d.fresh += 1;
     }
     return d;
   },
@@ -2766,6 +2896,8 @@ ${url.toLowerCase()}`)) { d.already += 1; continue; }
     const copies = tableOf(c.files, 'copies.csv')?.rows ?? [];
     const log = tableOf(c.files, 'collection-log.csv')?.rows ?? [];
     let serverCopies = 0;
+    // A copy lent to a household member's name is linked to that member again (a name two members share is left as typed).
+    const kidsNamed = await c.tx.all<{ id: number; name: string }>('SELECT id, name FROM household_members WHERE (owner_id = ? OR shared = 1) AND id NOT IN (SELECT member_id FROM care_people)', [c.owner]);
     for (const [at, row] of t.rows.entries()) {
       const title = clean(cellOf(row, 'Title'), 300);
       if (!title) { skip(d, at, 'it has no title'); continue; }
@@ -2776,12 +2908,12 @@ ${url.toLowerCase()}`)) { d.already += 1; continue; }
       const minutes = wholeOf(cellOf(row, 'Minutes'));
       const genres = [...new Set(cellOf(row, 'Genres').split(/[,;]/).map((g) => cut(g.trim(), 40)).filter(Boolean))].slice(0, 20);
       const made = await c.tx.run(
-        `INSERT INTO media (owner_id, type, title, creator, year, summary, genres, minutes, cover, wanted, ids, stars, note, created_at, updated_at)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?, NULL, ?, ?, ?, ?, ?, ?)`,
+        `INSERT INTO media (owner_id, type, title, creator, year, summary, genres, minutes, cover, wanted, ids, stars, note, grown_ups, created_at, updated_at)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, NULL, ?, ?, ?, ?, ?, ?, ?)`,
         [c.owner, type, title, clean(cellOf(row, 'By'), 300), year !== null && year >= 0 && year <= 9999 ? year : null, clean(cellOf(row, 'About it'), 5000), genres.join(',') || null,
           minutes !== null && minutes >= 0 && minutes <= 100_000 ? minutes : null, yesOf(cellOf(row, 'On the wish list')) ? 1 : 0,
           /^https?:\/\/\S+$/i.test(cellOf(row, 'Letterboxd link')) ? JSON.stringify({ letterboxd: cut(cellOf(row, 'Letterboxd link'), 300) }) : null,
-          halvesOf(cellOf(row, 'Stars')), clean(row.notes, 5000), c.at, c.at]);
+          halvesOf(cellOf(row, 'Stars')), clean(row.notes, 5000), yesOf(cellOf(row, 'Grown-ups only')) ? 1 : 0, c.at, c.at]);
       const same = (r: Record<string, string>) => labelKey(cellOf(r, 'Title')) === labelKey(title) && (types.includes(cellOf(r, 'Type').toLowerCase()) ? cellOf(r, 'Type').toLowerCase() : 'other') === type;
       let kept = 0;
       for (const copy of copies.filter(same)) {
@@ -2793,9 +2925,12 @@ ${url.toLowerCase()}`)) { d.already += 1; continue; }
         const pieces = wholeOf(cellOf(copy, 'Discs or tapes'));
         const lentTo = clean(cellOf(copy, 'Lent to'), 100);
         const link = cellOf(copy, 'Link');
-        const m = await c.tx.run('INSERT INTO media_copies (media_id, format, place_id, barcode, lent_to, lent_on, note, pieces, link, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
-          [made.lastId, format, placeId, clean(cellOf(copy, 'Barcode'), 40), lentTo, lentTo ? dayOf(cellOf(copy, 'Lent on')) ?? c.today : null, clean(copy.notes, 1000),
-            pieces !== null && pieces >= 1 && pieces <= 999 ? pieces : null, /^https?:\/\//i.test(link) || /^[a-z][a-z0-9+.-]*:\/\//i.test(link) ? cut(link, 1000) : null, c.at]);
+        const onShelf = wholeOf(cellOf(copy, 'Order on the shelf'));
+        const lentMember = lentTo ? kidsNamed.filter((k) => labelKey(k.name) === labelKey(lentTo)) : [];
+        const m = await c.tx.run('INSERT INTO media_copies (media_id, format, place_id, barcode, lent_to, lent_member, lent_on, note, pieces, link, shelf_order, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
+          [made.lastId, format, placeId, clean(cellOf(copy, 'Barcode'), 40), lentTo, lentMember.length === 1 ? lentMember[0]!.id : null, lentTo ? dayOf(cellOf(copy, 'Lent on')) ?? c.today : null, clean(copy.notes, 1000),
+            pieces !== null && pieces >= 1 && pieces <= 999 ? pieces : null, /^https?:\/\//i.test(link) || /^[a-z][a-z0-9+.-]*:\/\//i.test(link) ? cut(link, 1000) : null,
+            placeId && onShelf !== null && onShelf >= 1 && onShelf <= 100_000 ? onShelf : null, c.at]);
         await noteHistory(c.tx, c.owner, { copy_id: m.lastId }, { what: 'added', to_place: placeId ? book.pathOf(placeId) : null, day: c.today, at: c.at });
         kept += 1;
       }
@@ -2936,6 +3071,63 @@ ${mediaId}`);
       d.fresh += 1;
     }
     if (madeCategories) d.note = `${madeCategories} categor${madeCategories === 1 ? 'y' : 'ies'} made`;
+    return d;
+  },
+
+  // The allergens watched, the household's own words and swaps, and the last label check of each food (a food comes in with the pantry and grocery list; no food is made here).
+  async allergies(c) {
+    const d = blank();
+    const t = tableOf(c.files, 'allergies.csv');
+    if (!t) return d;
+    const known = (name: string) => ALLERGENS.find((a) => a.key === name.toLowerCase() || a.label.toLowerCase() === name.toLowerCase())?.key ?? null;
+    const watching = new Set((await seenAll<{ allergen: string }>(c, 'SELECT allergen FROM allergen_watch WHERE HOUSE(owner_id)')).map((r) => r.allergen));
+    const words = new Set((await seenAll<{ allergen: string; word: string }>(c, 'SELECT allergen, word FROM allergen_words WHERE HOUSE(owner_id)')).map((r) => `${r.allergen}|${r.word.toLowerCase()}`));
+    const swaps = new Set((await seenAll<{ allergen: string; word: string }>(c, 'SELECT allergen, word FROM allergen_swaps WHERE HOUSE(owner_id)')).map((r) => `${r.allergen}|${r.word.toLowerCase()}`));
+    let foods: { id: number; key: string; allergen_checked_on: string | null }[] | undefined;
+    for (const [at, row] of t.rows.entries()) {
+      const kind = cellOf(row, 'Kind').toLowerCase();
+      const allergen = known(cellOf(row, 'Allergen'));
+      const word = clean(cellOf(row, 'Word or food'), 120);
+      if (kind === 'checked') {
+        const day = dayOf(cellOf(row, 'Day'));
+        const key = word ? units.nameKey(word) : '';
+        if (!word || !day) { skip(d, at, 'its food or day is missing'); continue; }
+        d.found += 1;
+        const hit = (foods ??= await seenAll<{ id: number; key: string; allergen_checked_on: string | null }>(c, 'SELECT id, key, allergen_checked_on FROM ingredients WHERE HOUSE(owner_id) ORDER BY id')).find((f) => f.key === key);
+        if (!hit) { d.unlinked += 1; continue; }
+        if (hit.allergen_checked_on) { d.already += 1; continue; }
+        const found = cellOf(row, 'Detail');
+        let list = '[]';
+        try { const parsed = JSON.parse(found || '[]'); if (Array.isArray(parsed)) list = JSON.stringify(parsed.filter((h) => h && typeof h.allergen === 'string' && typeof h.word === 'string').map((h) => ({ allergen: h.allergen, word: h.word }))); } catch { list = '[]'; }
+        await c.tx.run('UPDATE ingredients SET allergen_checked_on = ?, allergen_found = ?, allergen_text = ? WHERE id = ?', [day, list, clean(cellOf(row, 'Text read'), 6000), hit.id]);
+        d.fresh += 1;
+        continue;
+      }
+      if (!allergen) { skip(d, at, 'it names an allergen Life Is does not know'); continue; }
+      if (kind === 'watching') {
+        d.found += 1;
+        if (watching.has(allergen)) { d.already += 1; continue; }
+        await c.tx.run('INSERT INTO allergen_watch (owner_id, allergen, person, created_at) VALUES (?, ?, ?, ?)', [c.owner, allergen, clean(cellOf(row, 'Detail'), 60), c.at]);
+        watching.add(allergen);
+        d.fresh += 1;
+      } else if (kind === 'word') {
+        const w = word?.toLowerCase();
+        if (!w) { skip(d, at, 'it has no word'); continue; }
+        d.found += 1;
+        if (words.has(`${allergen}|${w}`)) { d.already += 1; continue; }
+        await c.tx.run('INSERT INTO allergen_words (owner_id, allergen, word, created_at) VALUES (?, ?, ?, ?)', [c.owner, allergen, w, c.at]);
+        words.add(`${allergen}|${w}`);
+        d.fresh += 1;
+      } else if (kind === 'swap') {
+        const w = word?.toLowerCase();
+        if (!w) { skip(d, at, 'it has no word'); continue; }
+        d.found += 1;
+        if (swaps.has(`${allergen}|${w}`)) { d.already += 1; continue; }
+        await c.tx.run('INSERT INTO allergen_swaps (owner_id, allergen, word, swap, created_at) VALUES (?, ?, ?, ?, ?)', [c.owner, allergen, w, clean(cellOf(row, 'Detail'), 300) ?? '', c.at]);
+        swaps.add(`${allergen}|${w}`);
+        d.fresh += 1;
+      } else skip(d, at, 'it is not one Life Is knows');
+    }
     return d;
   },
 
@@ -3635,7 +3827,7 @@ ${mediaId}`);
     return d;
   },
 };
-const ORDER = ['places', 'things', 'recipes', 'meals', 'cooked', 'stepfixes', 'cookingplaces', 'grocery', 'pantry', 'leftovers', 'household', 'care', 'pets', 'upkeep', 'routines', 'medicines', 'measures', 'jottings', 'checkups', 'checkins', 'incidents', 'manual', 'services', 'licenses', 'renting', 'collection', 'lists', 'events', 'money', 'stores', 'barcodes', 'prices', 'coupons', 'projects', 'plans', 'garden', 'holidays', 'trips', 'budget', 'splits', 'pots', 'tags'];
+const ORDER = ['places', 'things', 'recipes', 'meals', 'cooked', 'stepfixes', 'cookingplaces', 'grocery', 'pantry', 'leftovers', 'preserving', 'preservingsupplies', 'allergies', 'household', 'care', 'pets', 'upkeep', 'routines', 'medicines', 'measures', 'jottings', 'checkups', 'checkins', 'incidents', 'manual', 'services', 'licenses', 'renting', 'collection', 'lists', 'events', 'money', 'stores', 'barcodes', 'prices', 'coupons', 'projects', 'plans', 'garden', 'holidays', 'trips', 'budget', 'splits', 'pots', 'tags'];
 
 function rowsIn(files: Files, info: KindInfo): number {
   return tableOf(files, info.file)?.rows.length ?? 0;

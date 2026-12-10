@@ -90,7 +90,7 @@ export function connectionRoutes(db: Db, reach: Reach): Route[] {
     }],
 
     ['GET', at('media/:id/cover'), async (c) => {
-      const cover = await media(db, c.user.id, c.clock).cover(c.id);
+      const cover = await (c.kid ? media(db, c.kid.adult, c.clock, { kid: { member: c.kid.member } }) : media(db, c.user.id, c.clock)).cover(c.id);
       if (!cover) return { status: 404, json: { detail: 'Not found' } };
       // A cover never changes, and is the person's own: their browser may keep it, nothing in between may.
       return { body: cover.bytes, headers: { 'Content-Type': cover.type, 'Cache-Control': 'private, max-age=604800' } };

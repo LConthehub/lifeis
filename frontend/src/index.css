@@ -215,3 +215,19 @@ input:is([type=date], [type=time], [type=datetime-local], [type=month])::-webkit
   /* The sheets are the only thing on paper: the page's own spacing between its parts must not push them down. */
   .manual-print, .recipe-print { margin: 0 !important; }
 }
+
+/* The ticker: the app's stripe with a wide gold band for green words, like the website's. Under the bar, inside the sticky header.
+   Reduced motion shows one still line at a time (Ticker.jsx), so the loop below only runs when scrolling is welcome. */
+.life-ticker { position: relative; background: #f2ce47; color: #3a742f; overflow: hidden; }
+.life-ticker::before { content: ""; display: block; height: 13px; background: linear-gradient(180deg, #5f361b 0 3px, #60304f 3px 10px, #5f361b 10px 13px); }
+.life-ticker::after { content: ""; display: block; height: 10px; background: linear-gradient(180deg, #5f361b 0 3px, #e7602c 3px 10px); }
+.life-ticker-track { display: flex; width: max-content; animation: life-ticker linear infinite; }
+.life-ticker-track.is-paused { animation-play-state: paused; }
+@media (hover: hover) { .life-ticker:hover .life-ticker-track { animation-play-state: paused; } }
+.life-ticker ul { display: flex; margin: 0; padding: 0; list-style: none; }
+.life-ticker li { white-space: nowrap; font-weight: 800; font-size: 1.1rem; line-height: 44px; padding: 0 1.2rem; }
+.life-ticker li::after { content: "\2022"; margin-left: 2.4rem; opacity: .6; }
+.life-ticker-one { margin: 0; line-height: 44px; padding: 0 5.5rem 0 1rem; font-weight: 800; font-size: 1.1rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.life-ticker-stop { position: absolute; right: 0; top: 13px; z-index: 1; min-height: 44px; min-width: 44px; padding: 0 1rem 0 2.2rem; border: 0; font: inherit; font-weight: 800; font-size: .95rem; color: #3a742f; cursor: pointer; text-decoration: underline; background: linear-gradient(90deg, rgba(242, 206, 71, 0), #f2ce47 1.6rem); }
+.life-ticker-stop:focus-visible { outline: 3px solid #3a742f; outline-offset: -3px; }
+@keyframes life-ticker { to { transform: translateX(-50%); } }

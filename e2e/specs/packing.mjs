@@ -44,7 +44,7 @@ check('it can be marked packed', (await kitchen.locator('[data-box-state="packed
 await page.keyboard.press('/'); await page.waitForTimeout(300);
 await page.getByLabel('Search everything', { exact: true }).fill('kettle'); await page.waitForTimeout(1200);
 const found = (await page.getByRole('list', { name: 'What was found' }).innerText()).replace(/\s+/g, ' ');
-check('search says which box the kettle is in', found.includes('Kettle') && found.includes('📍 Box 1'), found);
+check('search says which box the kettle is in', found.includes('Kettle') && found.includes('Lives in Box 1'), found);
 await page.keyboard.press('Escape'); await page.waitForTimeout(300);
 
 await page.goto(`${base}/things/places/stickers?boxes=1`); await page.waitForTimeout(2500);

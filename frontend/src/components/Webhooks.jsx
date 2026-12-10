@@ -3,6 +3,7 @@ import axios from 'axios';
 import { CopyLine } from './Copy';
 import { Field, HowThisWorks, inputClass, buttonClass, quietButtonClass, cardClass, errorMessage } from './ui';
 import { onDevice } from '../where';
+import ServiceRow from './ServiceRow';
 
 // Webhooks, in Settings > Connections: a web address told when something changes (core/src/webhooks.ts says what is sent).
 // Off until one is made. Each adult sees only their own.
@@ -116,15 +117,13 @@ export function WebhooksService() {
   };
 
   return (
-    <div className="space-y-3" data-webhooks>
-      <h3>Webhooks</h3>
-      <p className="text-sm text-gray-600 dark:text-life-100">Tell your own tools, like Home Assistant, when something changes. Off until you make one.</p>
+    <ServiceRow icon="link" title="Webhooks" line="Tell your own tools, like Home Assistant, when something changes. Off until you make one." on={Boolean(state?.hooks?.length)} anchors={['webhooks']} data-webhooks>
       <p className="text-sm text-gray-700 dark:text-life-100" data-webhooks-sends>{state?.sends}</p>
       <HowThisWorks>
-        <p>Each message says which part changed (like "groceries"), whether something was added, changed or deleted, its number, and when. It never has names, notes or amounts. Guns, measures, health records, gift ideas, passwords and keys, money and mail never send anything.</p>
+        <p>Each message says which part changed (like "groceries"), whether something was added, changed or deleted, its number, and when. It never has names, notes or amounts, except the reminders below. Guns, measures, health records, gift ideas, passwords and keys, money and mail never send anything.</p>
         <p>A webhook hears your own changes, and anyone's changes to the shared kitchen: groceries, pantry, meals and recipes. The person in charge can also make one for the whole house, which hears everyone's chores, things, pets, garden, media and projects.</p>
         <p>Each message is signed: the X-LifeIs-Signature header is "sha256=" and the HMAC-SHA256 of the message, made with the webhook's secret. Your tool can check it to know the message came from your Life Is.</p>
-        <p>It can also remind: "chores.due" when a chore comes due, and "pantry.low" when food is at its low mark. Each is sent once, and pantry.low again only after the food was restocked.</p>
+        <p>It can also remind. Pick Chores and upkeep to hear "chores.due" when a chore comes due and "chores.late" when it is past its day. Pick Pantry to hear "pantry.low" when food is at its low mark. These also send the name, and the due day or how much is left. Never money: bills and renewals are left out. Each is sent once for each due day, and pantry.low again only after the food was restocked.</p>
         <p>If one fails 20 times in a row, it turns itself off. Turning it back on starts the count again.</p>
         {onDevice() && <p>In the phone app, messages go out only while Life Is is open.</p>}
       </HowThisWorks>
@@ -150,7 +149,7 @@ export function WebhooksService() {
               For the whole house: also everyone's chores, things, pets, garden, media and projects
             </label>
           )}
-          {url && <p className="text-sm text-gray-700 dark:text-life-100" data-new-hook-sends>Before you make it: it sends to {(() => { try { return new URL(url).host; } catch { return 'that address'; } })()} which part changed, added, changed or deleted, its number, and when. Never names, notes or amounts.</p>}
+          {url && <p className="text-sm text-gray-700 dark:text-life-100" data-new-hook-sends>Before you make it: it sends to {(() => { try { return new URL(url).host; } catch { return 'that address'; } })()} which part changed, added, changed or deleted, its number, and when. Never names, notes or amounts. The one exception is a reminder that a chore is due or food is low: it has the name, and the due day or amount left. Never money.</p>}
           <div className="flex flex-wrap gap-2">
             <button type="submit" disabled={busy || !url || areas.length === 0} className={solid}>Make the webhook</button>
             <button type="button" onClick={() => setMaking(false)} className={quiet}>Cancel</button>
@@ -159,6 +158,6 @@ export function WebhooksService() {
       ) : (
         <button type="button" onClick={() => { setMaking(true); setMessage(null); }} className={quiet}>Make a webhook</button>
       ))}
-    </div>
+    </ServiceRow>
   );
 }

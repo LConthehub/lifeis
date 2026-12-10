@@ -28,6 +28,7 @@ import { medicines } from './medicines.ts';
 import { Problem } from './problem.ts';
 import { renters } from './renters.ts';
 import { start } from './start.ts';
+import { wishlist } from './wishlist.ts';
 import { addDays, clean, dayNumber, todayOf, zoneNow, type Clock } from './small.ts';
 import { lateWords, upkeep } from './upkeep.ts';
 
@@ -105,6 +106,9 @@ const COPY_KEY = 'last_copy_made';
 const KEPT_IN = ['recipes', 'items', 'media', 'events', 'pets', 'upkeep_jobs', 'plans', 'money_entries', 'projects'];
 const pad = (n: number) => String(n).padStart(2, '0');
 const plural = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
+const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+/** 2026-11-03 as "Nov 3". */
+const shortDay = (day: string) => `${MONTHS[Number(day.slice(5, 7)) - 1]} ${Number(day.slice(8, 10))}`;
 
 /**
  * What a reminder says when the person asked to hear only how many: the same words ntfy uses. Names nothing, so a
@@ -274,10 +278,24 @@ export function reminders(db: Db, owner: number, clock: Clock = () => new Date()
         const left = dayNumber(c.expires_on) - dayNumber(day);
         lines.push({ kind: 'coupons', icon: '🏷', title: `Coupon: ${c.label}`, detail: [c.store, left === 0 ? 'last day today' : `${plural(left, 'day')} left`].filter(Boolean).join(' · '), link: '/prices', urgent: left === 0 });
       }
-      for (const m of await db.all<{ id: number; title: string; lent_to: string; lent_on: string }>(
-        `SELECT m.id, m.title, c.lent_to, c.lent_on FROM media_copies c JOIN media m ON m.id = c.media_id
-         WHERE m.owner_id = ? AND c.lent_to IS NOT NULL AND c.lent_on IS NOT NULL AND c.lent_on <= ? ORDER BY c.lent_on`, [owner, addDays(day, -30)])) {
-        lines.push({ kind: 'coupons', icon: '🤝', title: m.title, detail: `with ${m.lent_to} for ${plural(dayNumber(day) - dayNumber(m.lent_on), 'day')}`, link: `/media/${m.id}`, urgent: false });
+      // A sale that ends today or in the next two days: things kept for the next trip, and gifts on a wishlist (never one for the person reading).
+      for (const n of await db.all<{ id: number; label: string; sale_until: string }>(
+        `SELECT id, label, sale_until FROM next_trip_items WHERE ${within('owner_id', await reachOf(db, owner))} AND sale_until IS NOT NULL AND sale_until >= ? AND sale_until <= ? ORDER BY sale_until, id`, [day, addDays(day, 2)])) {
+        const left = dayNumber(n.sale_until) - dayNumber(day);
+        lines.push({ kind: 'coupons', icon: '🛒', title: `Sale ends: ${n.label}`, detail: ['next trip', left === 0 ? 'last day today' : `${plural(left, 'day')} left`].join(' · '), link: '/groceries', urgent: left === 0 });
+      }
+      for (const w of await wishlist(db, owner, clock).saleEnding(day, 2)) {
+        const left = dayNumber(w.until) - dayNumber(day);
+        lines.push({ kind: 'coupons', icon: '🎁', title: `Sale ends: ${w.label}`, detail: [`for ${w.who}`, w.store, left === 0 ? 'last day today' : `${plural(left, 'day')} left`].filter(Boolean).join(' · '), link: '/groceries', urgent: left === 0 });
+      }
+      for (const m of await db.all<{ id: number; title: string; lent_to: string; lent_on: string; member: number | null }>(
+        `SELECT m.id, m.title, COALESCE(hm.name, c.lent_to) AS lent_to, c.lent_on, c.lent_member AS member FROM media_copies c JOIN media m ON m.id = c.media_id
+         LEFT JOIN household_members hm ON hm.id = c.lent_member
+         WHERE m.owner_id = ? AND COALESCE(hm.name, c.lent_to) IS NOT NULL AND c.lent_on IS NOT NULL AND c.lent_on <= ? ORDER BY c.lent_on`, [owner, addDays(day, -30)])) {
+        // With someone in the house it is a calm note of where it is. With someone outside it counts the days.
+        lines.push(m.member !== null
+          ? { kind: 'coupons', icon: '🤝', title: `${m.title} is with ${m.lent_to}`, detail: `since ${shortDay(m.lent_on)}`, link: `/media/${m.id}`, urgent: false }
+          : { kind: 'coupons', icon: '🤝', title: m.title, detail: `with ${m.lent_to} for ${plural(dayNumber(day) - dayNumber(m.lent_on), 'day')}`, link: `/media/${m.id}`, urgent: false });
       }
     }
     if (s.covers.copy) {

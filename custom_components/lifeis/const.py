@@ -15,11 +15,13 @@ SCAN_INTERVAL = timedelta(minutes=5)
 PART_CHORES = "chores"
 PART_GROCERIES = "groceries"
 PART_PANTRY = "pantry"
+PART_MEDIA = "media"
 
 PART_PATHS = {
     PART_CHORES: "/api/things/upkeep",
     PART_GROCERIES: "/api/kitchen/grocery",
     PART_PANTRY: "/api/kitchen/pantry",
+    PART_MEDIA: "/api/media/out",
 }
 
 # Only these kinds of upkeep count as chores. Bills and renewals are money, so they stay out.

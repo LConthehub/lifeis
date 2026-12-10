@@ -8,6 +8,7 @@ import { Field, HowThisWorks, actionClass, inputClass, buttonClass, quietButtonC
 import { hideNowOn, setHideNowOn } from '../screenGuard';
 import { isBrowserDemo } from '../browserDemo.js';
 import { LifeAreasPicker } from '../components/LifeAreas';
+import PartsSwitches from '../components/PartsSwitches';
 import AutoBackup from '../components/AutoBackup';
 import LeaveServer from '../components/LeaveServer';
 import { inApp, linkedServer, onDevice, serverOrigin, unlockTools } from '../where';
@@ -22,12 +23,15 @@ import SingleSignOn from '../components/SingleSignOn';
 import { HouseholdPeople } from '../components/HouseholdPeople';
 import { PersonalKeys } from '../components/Keys';
 import { ApiKeys } from '../components/ApiKeys';
+import { AllergySetup } from '../components/Allergies';
 import Trash from '../components/Trash';
 import { WebhooksService } from '../components/Webhooks';
 import YourFiles, { CopyNotice, noteCopyMade } from '../components/YourFiles';
 import BusyLink from '../components/BusyLink';
 import UnlockButtons, { AddWindows } from '../components/UnlockButtons';
 import SecondCopy from '../components/SecondCopy';
+import ServiceRow from '../components/ServiceRow';
+import { TickerSwitch } from '../components/Ticker';
 
 const IDLE_TEXT = { 5: '5 minutes', 15: '15 minutes', 30: '30 minutes', 60: '1 hour', 120: '2 hours', 480: '8 hours', 0: 'Stay signed in' };
 
@@ -43,9 +47,19 @@ const GROUPS = [
     sections: [
       { id: 'your-name', title: 'Your name', words: 'name call display nickname greeting called', render: () => <YourName /> },
       { id: 'life', title: 'What Life Is looks after', words: 'sections areas sewing garden cookware clothing money spending show hide', render: ({ onLifeChanged }) => <Titled title="What Life Is looks after" hint="Decides which sections and kinds show first. Nothing is removed by unchecking."><LifeAreasPicker onSaved={onLifeChanged} /></Titled> },
+      { id: 'parts', title: 'Parts of Life Is', words: 'parts sections switch turn off on hide show tuck away inventory things places pantry meals calendar house manual household in charge', render: ({ onLifeChanged }) => <Titled title="Parts of Life Is" hint="Turn off what you don’t use. Nothing is deleted, and turning it on brings it all back."><PartsSwitches onSaved={onLifeChanged} /></Titled> },
       { id: 'tags', title: 'Tags', words: 'tags labels organize nest merge rename categories', render: () => <TagsSetting /> },
+      { id: 'snap', title: 'SNAP / EBT', words: 'snap ebt food stamps groceries tag eligible counts benefits shopping', render: () => <SnapSetting /> },
+      { id: 'allergies', title: 'Allergies', words: 'allergy allergies allergen label dairy eggs peanuts nuts wheat soy fish shellfish sesame swap swaps food check', render: () => <section className={cardClass}><AllergySetup /></section> },
       { id: 'mail-page', title: 'Mail', words: 'mail inbox email letters messages read', render: () => <MailSetting /> },
       { id: 'look', title: 'Look', words: 'theme dark mode light night day colour color appearance device system brown cream mushroom', render: () => <Look /> },
+    ],
+  },
+  {
+    id: 'people', label: 'People', icon: 'care',
+    sections: [
+      { id: 'household', title: 'Your household', words: 'children pets kids person in charge step down join same copies add rename remove adults', when: server, render: () => <HouseholdPeople /> },
+      { id: 'people', title: 'People in this Life Is', words: 'user account add family person locked out two-step passkey', when: (user) => server() && user.is_admin, render: () => <div className="space-y-4"><AddPerson /><PeopleSignIn /></div> },
     ],
   },
   {
@@ -68,19 +82,19 @@ const GROUPS = [
     sections: [
       { id: 'what-sends', title: 'What this app sends', words: 'sends privacy outside connections network internet check what leaves list every sentence switch', render: () => <Titled title="What this app sends" hint="Every outside connection, on or off, with its sentence and a link to its switch, and how to check for yourself."><Link to="/what-this-app-sends" className="inline-flex min-h-[44px] items-center text-sm text-life-600 underline dark:text-life-200" data-what-sends-link>Open the list →</Link></Titled> },
       // Open-Meteo's free service is for non-commercial use, so weather is offered only on a Life Is the person hosts (like TMDB below).
-      { id: 'weather', title: 'Weather', words: 'forecast open-meteo town place', when: server, render: () => <Plain><WeatherService /></Plain> },
-      { id: 'mail', title: 'Email', words: 'imap smtp inbox mail gmail icloud', render: () => <Plain><MailService /></Plain> },
-      { id: 'lookups', title: 'Barcode and title lookups', words: 'isbn book grocery film music game album dvd blu-ray vinyl scan open library food facts musicbrainz upcitemdb tmdb movie database show poster director key', render: () => <Plain><BookLookupService /></Plain> },
-      { id: 'photos', title: 'Photos from Immich', words: 'immich pictures plans memories', render: () => <Plain><PhotoLibraryService /></Plain> },
+      { id: 'weather', title: 'Weather', words: 'forecast open-meteo town place', when: server, render: () => <Rowed><WeatherService /></Rowed> },
+      { id: 'mail', title: 'Email', words: 'imap smtp inbox mail gmail icloud', render: () => <Rowed><MailService /></Rowed> },
+      { id: 'lookups', title: 'Barcode and title lookups', words: 'isbn book grocery film music game album dvd blu-ray vinyl scan open library food facts musicbrainz upcitemdb tmdb movie database show poster director key', render: () => <Rowed><BookLookupService /></Rowed> },
+      { id: 'photos', title: 'Photos from Immich', words: 'immich pictures plans memories', render: () => <Rowed><PhotoLibraryService /></Rowed> },
       { id: 'media', title: 'Jellyfin or Emby', words: 'media server films shows music jellyfin emby', render: () => <MediaServers /> },
-      { id: 'bank', title: 'Bank accounts (SimpleFIN)', words: 'bank account simplefin spending transactions read import card checking credit union token bridge', render: () => <Plain><BankReadingService /></Plain> },
-      { id: 'webhooks', title: 'Webhooks', words: 'webhook webhooks home assistant automation script notify when changes hook api signed secret', render: () => <Plain><WebhooksService /></Plain> },
-      { id: 'api-keys', title: 'API keys', words: 'api key keys token bearer script scripts program developer read change automation curl home assistant hacs', when: server, render: () => <Plain><ApiKeys /></Plain> },
-      { id: 'recalls', title: 'Recall alerts', words: 'car vehicle recall nhtsa safety make model year vin', render: () => <Plain><RecallAlertsService /></Plain> },
+      { id: 'bank', title: 'Bank accounts (SimpleFIN)', words: 'bank account simplefin spending transactions read import card checking credit union token bridge', render: () => <Rowed><BankReadingService /></Rowed> },
+      { id: 'webhooks', title: 'Webhooks', words: 'webhook webhooks home assistant automation script notify when changes hook api signed secret', render: () => <Rowed><WebhooksService /></Rowed> },
+      { id: 'api-keys', title: 'API keys', words: 'api key keys token bearer script scripts program developer read change automation curl home assistant hacs', when: server, render: () => <Rowed><ApiKeys /></Rowed> },
+      { id: 'recalls', title: 'Recall alerts', words: 'car vehicle recall nhtsa safety make model year vin', render: () => <Rowed><RecallAlertsService /></Rowed> },
       // Behind "More" on purpose (owner, Nov 25, 2026): many people want a space free of AI. It is there for
       // whoever looks (More, or searching), and opens by itself once it is on.
-      { id: 'assistant', title: 'AI assistant', more: true, words: 'ai llm ollama lm studio chatgpt claude gemini model ask question', render: () => <Plain><AssistantService /></Plain> },
-      { id: 'ai-apps', title: 'Use Life Is from your AI app', more: true, when: server, words: 'ai claude chatgpt connector connect app assistant mcp', render: () => <Plain><ConnectorService /></Plain> },
+      { id: 'assistant', title: 'AI assistant', more: true, words: 'ai llm ollama lm studio chatgpt claude gemini model ask question', render: () => <Rowed><AssistantService /></Rowed> },
+      { id: 'ai-apps', title: 'Use Life Is from your AI app', more: true, when: server, words: 'ai claude chatgpt connector connect app assistant mcp', render: () => <Rowed><ConnectorService /></Rowed> },
     ],
   },
   {
@@ -94,8 +108,6 @@ const GROUPS = [
       { id: 'security', title: 'Sign-in security', words: 'two-step 2fa authenticator totp passkey recovery codes fingerprint face webauthn lock', when: server, render: () => <SignInSecurity /> },
       { id: 'single-sign-on', title: 'Single sign-on', words: 'sso openid connect oidc authentik authelia pocket id keycloak provider link unlink', when: () => server() && !linkedServer(), render: ({ user }) => <SingleSignOn user={user} /> },
       { id: 'keys', title: 'Personal keys', words: 'siri shortcuts voice key keys iphone api token bearer ask speak', render: () => <PersonalKeys /> },
-      { id: 'household', title: 'Your household', words: 'children pets kids person in charge step down join same copies add rename remove adults', when: server, render: () => <HouseholdPeople /> },
-      { id: 'people', title: 'People in this Life Is', words: 'user account add family person locked out two-step passkey', when: (user) => server() && user.is_admin, render: () => <div className="space-y-4"><AddPerson /><PeopleSignIn /></div> },
       { id: 'sign-out', title: 'Sign out', words: 'log out leave', when: server, render: ({ user, onLogout }) => <Titled title="Sign out" hint={`Signed in as ${user.username}.`}><button type="button" onClick={onLogout} className={quietButtonClass}>Sign out</button></Titled> },
     ],
   },
@@ -108,6 +120,8 @@ const GROUPS = [
       { id: 'backup', title: 'Backups', words: 'backup restore export file passphrase drive icloud', when: onDevice, render: () => <DeviceBackup /> },
       { id: 'backup-copy', title: 'A second backup copy', words: 'second copy off the computer webdav nextcloud second drive backup nightly passphrase offsite', when: (user) => server() && user.is_admin, render: () => <Plain><SecondCopy /></Plain> },
       { id: 'your-files', title: 'Import and export', words: 'download everything export import bring in zip csv spreadsheet open files data stays with you portable pictures merge', render: () => <YourFiles hasBackup={onDevice()} /> },
+      // Offered only on a Life Is you host, never in the phone app keeping data on the phone: the server has no such address there.
+      { id: 'recipe-books', title: 'Recipes from your books', words: 'epub book cookbook import ebook drm recipes bring in', when: server, render: () => <RecipeBooksSetting /> },
       { id: 'recipe-web', title: 'Recipes from a website', words: 'import url link page photo ocr', render: () => <RecipesFromWeb /> },
       { id: 'recipes-out', title: 'Download recipes', words: 'export nextcloud cookbook zip', when: () => !inApp(), render: () => <RecipesOut /> },
     ],
@@ -143,7 +157,7 @@ function Look() {
     else document.documentElement.classList.toggle('dark', c === 'dark' || (c === 'system' && window.matchMedia('(prefers-color-scheme: dark)').matches));
   };
   return (
-    <Titled title="Look" hint="Cream paper by day, a deep chocolate night after dark. This is kept on this device only.">
+    <Titled title="Look" hint="Cream paper by day, a deep chocolate night after dark. Light or dark is kept on this device only.">
       <fieldset>
         <legend className="sr-only">Look</legend>
         <div className="grid gap-2 sm:grid-cols-3" data-look-choices>
@@ -161,11 +175,13 @@ function Look() {
           ))}
         </div>
       </fieldset>
+      <TickerSwitch />
     </Titled>
   );
 }
 
 /** A setting that already says what it is (the outside services each carry their own heading). */
+const Rowed = ({ children }) => <div className={`${cardClass} !px-3 !py-0 sm:!px-4`}>{children}</div>;
 const Plain = ({ children }) => <div className={`${cardClass} space-y-6 [&>div]:py-0 [&_h3]:font-semibold [&_h3]:text-life-800 dark:[&_h3]:text-life-50`}>{children}</div>;
 
 // A kid or a helper reaches only their own sign-in and look; the rest is for adults (the server holds the line, see server/src/kinds.ts).
@@ -205,13 +221,15 @@ export default function Settings({ user, onLogout, onLifeChanged }) {
   // menu is always there and /settings shows the first group.
   const shown = group || groups[0];
 
-  const search = <input type="search" value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Find a setting" aria-label="Find a setting" className={inputClass} />;
+  // One search box, at the top of every Settings page. It looks only at the names of the parts and groups listed below
+  // (and the plain words kept beside each part). Nothing is sent anywhere.
+  const search = <input type="search" value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Find a setting, like password or weather" aria-label="Find a setting" className={inputClass} />;
   const results = matches && (
-    <ul className="space-y-1">
+    <ul className="space-y-1" data-settings-results>
       {matches.length === 0 && <li className="px-3 py-2 text-sm text-gray-500 dark:text-life-300">Nothing matches “{query}”.</li>}
       {matches.map(({ group: g, section: s }) => (
         <li key={`${g.id}-${s.id}`}>
-          <button type="button" onClick={() => open(g, s)} className="w-full rounded-lg px-3 py-2 text-left text-sm hover:bg-life-50 dark:hover:bg-life-800">
+          <button type="button" onClick={() => open(g, s)} className="min-h-[44px] w-full rounded-lg px-3 py-2 text-left text-sm hover:bg-life-50 dark:hover:bg-life-800">
             <span className="text-gray-800 dark:text-life-50">{s.title}</span>
             <span className="block text-xs text-gray-500 dark:text-life-300">{g.label}</span>
           </button>
@@ -225,14 +243,18 @@ export default function Settings({ user, onLogout, onLifeChanged }) {
       <div>
         <h1 className="text-xl font-semibold text-life-800 dark:text-life-50">Settings</h1>
         {!onDevice() && <p className="text-sm text-gray-600 dark:text-life-200">Signed in as <span className="font-medium">{user.username}</span>{user.is_admin ? ' (admin)' : ''}</p>}
-        <Link to="/privacy-check" className={`${actionClass} mt-2`} data-privacy-link>Privacy check-up: what could other people see?</Link>
       </div>
 
+      <div className={`max-w-2xl ${group ? 'hidden md:block' : ''}`} data-settings-search>{search}</div>
+
+      {results && <div className={`${cardClass} max-w-2xl`} data-settings-groups>{results}</div>}
+
+      {!matches && <Link to="/privacy-check" className={`${actionClass} ${group ? 'max-md:hidden' : ''}`} data-privacy-link>Privacy check-up: what could other people see?</Link>}
+
       {/* Phone: the list of groups, until one is picked. */}
-      {!group && (
+      {!group && !matches && (
         <div className={`${cardClass} space-y-3 md:hidden`} data-settings-groups>
-          {search}
-          {results || (
+          {(
             <ul className="divide-y divide-life-100 dark:divide-life-700">
               {groups.map((g) => (
                 <li key={g.id}>
@@ -251,11 +273,10 @@ export default function Settings({ user, onLogout, onLifeChanged }) {
         </div>
       )}
 
-      <div className={`${group ? 'grid' : 'hidden md:grid'} items-start gap-4 md:grid-cols-[13rem_1fr]`}>
+      <div className={`${matches ? 'hidden' : group ? 'grid' : 'hidden md:grid'} items-start gap-4 md:grid-cols-[13rem_1fr]`}>
         {/* Wider screens: the menu beside the settings. */}
         <nav aria-label="Settings" className={`${cardClass} sticky top-24 hidden space-y-2 !p-2 md:block`}>
-          {search}
-          {results || (
+          {(
             <ul className="space-y-1">
               {groups.map((g) => (
                 <li key={g.id}>
@@ -343,6 +364,28 @@ function RecipesOut() {
   );
 }
 
+/** SNAP tags on groceries: off until a person in charge turns them on, for the whole household (core/src/snap.ts). */
+function SnapSetting() {
+  const [snap, setSnap] = useState(null);
+  const [error, setError] = useState('');
+  useEffect(() => { axios.get('/api/shopping/snap').then(({ data }) => setSnap(data)).catch(() => setError("Couldn't load this. Try again in a moment.")); }, []);
+  const turn = async (on) => {
+    setError('');
+    try { setSnap((await axios.put('/api/shopping/snap', { on })).data); } catch (err) { setError(errorMessage(err, "Couldn't change this")); }
+  };
+  return (
+    <Titled title="SNAP / EBT" hint="Adds a small SNAP tag to groceries that usually count. Off until you turn it on.">
+      {snap && <OnOffBox name="snap-on" label="Show SNAP tags" checked={snap.on} onChange={turn} disabled={!snap.can_change} why="Only a person in charge can change this." />}
+      <p className="mt-2 text-xs text-gray-500 dark:text-life-300" data-snap-words>It is one setting for the whole household. {snap?.line}</p>
+      <HowThisWorks>
+        <p>Life Is goes by the USDA's general rules on food types. Food you make at home counts. Hot prepared food, alcohol, tobacco, vitamins and supplements, and things that are not food do not. When Life Is can't tell, it shows no tag.</p>
+        <p className="mt-2">Tap a grocery line, or open a pantry food, to say it counts or doesn't. Only that fix is kept.</p>
+      </HowThisWorks>
+      {error && <p className="mt-2 text-sm text-red-600">{error}</p>}
+    </Titled>
+  );
+}
+
 function TagsSetting() {
   return (
     <Titled icon="tag" title="Tags" hint="One list of tags for your household, put on things, recipes, projects, plans, spending, titles, pets, upkeep and dates. Rename them, put one inside another, merge two, or delete one.">
@@ -361,8 +404,41 @@ function MailSetting() {
 
 function MediaServers() {
   return (
-    <Titled icon="show" title="Your Jellyfin or Emby" hint="Brings the films, shows, music and books on a media server you name into your collection. Life Is only reads from that server, using the key you give it, and talks to nowhere else.">
-      <Link to="/media/connections" className="inline-flex min-h-11 items-center text-sm text-life-600 hover:underline dark:text-life-200">Your book and media servers, under Entertaining →</Link>
+    <Rowed>
+      <ServiceRow icon="show" title="Your Jellyfin or Emby" line="Brings in the films, shows, music and books on a media server you name." anchors={['media']}>
+        <p className="text-sm text-gray-600 dark:text-life-100">Life Is only reads from that server, using the key you give it, and talks to nowhere else.</p>
+        <Link to="/media/connections" className="inline-flex min-h-11 items-center text-sm text-life-600 hover:underline dark:text-life-200">Your book and media servers, under Entertaining →</Link>
+      </ServiceRow>
+    </Rowed>
+  );
+}
+
+/** Recipes from an epub book: off until a person in charge turns it on. Not shown at all in the phone app keeping data on the phone, or in the demo. */
+function RecipeBooksSetting() {
+  const [s, setS] = useState(null);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState('');
+  useEffect(() => { axios.get('/api/kitchen/book-import').then(({ data }) => setS(data)).catch(() => {}); }, []);
+  if (!s || !s.available) return null;
+  const turn = async (on) => {
+    setBusy(true); setError('');
+    setS((was) => ({ ...was, on }));
+    try { setS((await axios.put('/api/kitchen/book-import', { on })).data); } catch (err) { setS((was) => ({ ...was, on: !on })); setError(errorMessage(err, "Couldn't change that")); }
+    setBusy(false);
+  };
+  return (
+    <Titled icon="recipe" title="Recipes from your books" hint="Off until you turn it on. Reads an epub book here and saves the recipes you choose.">
+      <div data-book-import>
+        <OnOffBox name="book-import" label="Turn on recipes from your books" checked={s.on} disabled={!s.can_change || busy} why="Only a person in charge can change this." onChange={turn} />
+        {s.on && <p className="text-sm text-gray-600 dark:text-life-100">Find it under Recipes, Import a recipe, From an epub book.</p>}
+        {error && <p className="text-sm text-red-600">{error}</p>}
+        <p className="mt-2 text-xs text-gray-500 dark:text-life-300">Recipes from your books stay private to your household.</p>
+        <HowThisWorks>
+          <p>{s.service.sends} Only books up to {s.most_mb} MB, and only books without DRM.</p>
+          <p>Recipes are found by plain rules, with no AI: a part with ingredients, then steps. Pictures in the book are left out.</p>
+          <p>Adults can bring a book in. A person in charge turns this on or off. Kids and helpers cannot.</p>
+        </HowThisWorks>
+      </div>
     </Titled>
   );
 }
@@ -724,11 +800,7 @@ function WeatherService() {
   const changeUnits = (e) => { setUnits(e.target.value); if (w.place) turnOn(w.place, e.target.value); };
   const on = Boolean(w.place);
   return (
-    <div className="py-3">
-      <div className="flex items-baseline gap-2">
-        <h3 className="flex-1 font-medium text-gray-800 dark:text-life-50"><Icon of="weather" /> Weather on the front page</h3>
-        <span className={`rounded px-1.5 text-[11px] ${on ? 'bg-life-100 text-life-700' : 'bg-gray-100 text-gray-600'}`}>{on ? 'On' : 'Off'}</span>
-      </div>
+    <ServiceRow icon="weather" title="Weather" line="Shows the forecast for your town on the front page." on={on} anchors={['weather']}>
       <p className="mt-1 text-sm text-gray-600 dark:text-life-100">
         From <a href={w.service.site} target="_blank" rel="noreferrer" className="underline">{w.service.name}</a>, a free weather service. <span className="font-medium">What it's sent:</span> {w.service.sends}
       </p>
@@ -763,7 +835,7 @@ function WeatherService() {
           {message && <p className="text-sm text-gray-700 dark:text-life-100">{message}</p>}
         </div>
       )}
-    </div>
+    </ServiceRow>
   );
 }
 
@@ -829,11 +901,7 @@ function MailService() {
     await setPaused(false); load();
   };
   return (
-    <div className="py-3">
-      <div className="flex items-baseline gap-2">
-        <h3 className="flex-1 font-medium text-gray-800 dark:text-life-50"><Icon of="email" /> Email: read and answer your inbox</h3>
-        <span className={`rounded px-1.5 text-[11px] ${on ? 'bg-life-100 text-life-700' : 'bg-gray-100 text-gray-600'}`}>{on ? 'On' : 'Off'}</span>
-      </div>
+    <ServiceRow icon="email" title="Email" line="Reads and answers your inbox, with any provider that lets mail programs in." on={on} anchors={['mail']}>
       <p className="mt-1 text-sm text-gray-600 dark:text-life-100">Works with any provider that lets mail programs in (IMAP and SMTP). <span className="font-medium">What it does:</span> {setup.service.sends}</p>
       {!setup.available ? <p className="mt-2 text-sm text-gray-500 dark:text-life-300">This copy of Life Is isn't set up to reach outside, so email can't be turned on.</p> : (
         <div className="mt-2 space-y-2">
@@ -877,7 +945,7 @@ function MailService() {
           )}
         </div>
       )}
-    </div>
+    </ServiceRow>
   );
 }
 
@@ -979,35 +1047,23 @@ function BookLookupService() {
   const turnTitles = async (titles) => { const { data } = await axios.put('/api/lookups', { titles }); setL(data); };
   return (
     <>
-    <div className="py-3">
-      <div className="flex items-baseline gap-2">
-        <h3 className="flex-1 font-medium text-gray-800 dark:text-life-50"><Icon of="cart" /> Look up groceries when you scan them</h3>
-        <span className={`rounded px-1.5 text-[11px] ${l.groceries ? 'bg-life-100 text-life-700' : 'bg-gray-100 text-gray-600'}`}>{l.groceries ? 'On' : 'Off'}</span>
-      </div>
+    <ServiceRow icon="cart" title="Grocery lookups" line="Fills in a product's name when you scan a package it hasn't seen." on={l.groceries} anchors={['lookups', 'lookups-groceries']}>
       <p className="mt-1 text-sm text-gray-600 dark:text-life-100">
         Scan a package Life Is hasn't seen and its name is filled in for you to check, from <a href={l.grocery_service.site} target="_blank" rel="noreferrer" className="underline">{l.grocery_service.name}</a>.
         {' '}<span className="font-medium">What it's sent:</span> {l.grocery_service.sends} Scanning works without it; you just type the name yourself the first time.
       </p>
       {!l.available ? <p className="mt-2 text-sm text-gray-500 dark:text-life-300">This copy of Life Is isn't set up to reach outside, so this can't be turned on.</p>
         : <OnOffBox name="lookup-groceries" label="Turn on grocery lookups" checked={l.groceries} onChange={turnGroceries} />}
-    </div>
-    <div className="py-3">
-      <div className="flex items-baseline gap-2">
-        <h3 className="flex-1 font-medium text-gray-800 dark:text-life-50"><Icon of="book" /> Look up books when you scan them</h3>
-        <span className={`rounded px-1.5 text-[11px] ${l.books ? 'bg-life-100 text-life-700' : 'bg-gray-100 text-gray-600'}`}>{l.books ? 'On' : 'Off'}</span>
-      </div>
+    </ServiceRow>
+    <ServiceRow icon="book" title="Book lookups" line="Fills in a book's title and author when you scan a new book." on={l.books} anchors={['lookups', 'lookups-books']}>
       <p className="mt-1 text-sm text-gray-600 dark:text-life-100">
         Scan a book you don't have yet and its title and author are filled in for you to check, from <a href={l.service.site} target="_blank" rel="noreferrer" className="underline">{l.service.name}</a>.
         {' '}<span className="font-medium">What it's sent:</span> {l.service.sends}
       </p>
       {!l.available ? <p className="mt-2 text-sm text-gray-500 dark:text-life-300">This copy of Life Is isn't set up to reach outside, so this can't be turned on.</p>
         : <OnOffBox name="lookup-books" label="Turn on book lookups" checked={l.books} onChange={turn} />}
-    </div>
-    <div className="py-3">
-      <div className="flex items-baseline gap-2">
-        <h3 className="flex-1 font-medium text-gray-800 dark:text-life-50"><Icon of="film" /> Look up films, music and games when you scan them</h3>
-        <span className={`rounded px-1.5 text-[11px] ${l.titles ? 'bg-life-100 text-life-700' : 'bg-gray-100 text-gray-600'}`}>{l.titles ? 'On' : 'Off'}</span>
-      </div>
+    </ServiceRow>
+    <ServiceRow icon="film" title="Film, music and game lookups" line="Fills in a title when you scan a DVD, record or game." on={l.titles} anchors={['lookups', 'lookups-titles']}>
       <p className="mt-1 text-sm text-gray-600 dark:text-life-100">
         Scan a DVD, record or game you don't have yet and its title, and what it's on, are filled in for you to check, from{' '}
         {l.title_services.sites.map((s, i) => <span key={s.name}>{i > 0 && ' and '}<a href={s.site} target="_blank" rel="noreferrer" className="underline">{s.name}</a></span>)}.
@@ -1015,7 +1071,7 @@ function BookLookupService() {
       </p>
       {!l.available ? <p className="mt-2 text-sm text-gray-500 dark:text-life-300">This copy of Life Is isn't set up to reach outside, so this can't be turned on.</p>
         : <OnOffBox name="lookup-titles" label="Turn on film, music and game lookups" checked={l.titles} onChange={turnTitles} />}
-    </div>
+    </ServiceRow>
     {!onDevice() && <FilmLookupService l={l} setL={setL} />}
     </>
   );
@@ -1047,11 +1103,7 @@ function FilmLookupService({ l, setL }) {
     setBusy(false);
   };
   return (
-    <div className="py-3" data-tmdb>
-      <div className="flex items-baseline gap-2">
-        <h3 className="flex-1 font-medium text-gray-800 dark:text-life-50"><Icon of="media" /> {s.name}</h3>
-        <span className={`rounded px-1.5 text-[11px] ${l.films ? 'bg-life-100 text-life-700' : 'bg-gray-100 text-gray-600'}`}>{l.films ? 'On' : 'Off'}</span>
-      </div>
+    <ServiceRow icon="media" title={s.name} line="Adds a film or show's details and poster. Needs a key of your own." on={l.films} anchors={['lookups', 'lookups-films']} data-tmdb>
       <p className="mt-1 text-sm text-gray-600 dark:text-life-100">
         In a film or show's form, "Look it up" by title fills in its year, director or creator, length, genres, summary and poster, from <a href={s.site} target="_blank" rel="noreferrer" className="underline">The Movie Database (TMDB)</a>.
         It needs a key of your own, which TMDB gives free to one person for their own use: <a href={s.keys} target="_blank" rel="noreferrer" className="underline">get one under your TMDB account's API settings</a> (the long "API Read Access Token" is the one to paste, though the shorter API key works too).
@@ -1082,7 +1134,7 @@ function FilmLookupService({ l, setL }) {
         </div>
       )}
       <p className="mt-2 text-xs text-gray-500 dark:text-life-300" data-tmdb-notice>{s.notice}</p>
-    </div>
+    </ServiceRow>
   );
 }
 
@@ -1110,11 +1162,7 @@ function PhotoLibraryService() {
     if (l.connected) await setPaused(true);
   };
   return (
-    <div className="py-3">
-      <div className="flex items-baseline gap-2">
-        <h3 className="flex-1 font-medium text-gray-800 dark:text-life-50"><Icon of="photo" /> Photos from your Immich, on plans and memories</h3>
-        <span className={`rounded px-1.5 text-[11px] ${on ? 'bg-life-100 text-life-700' : 'bg-gray-100 text-gray-600'}`}>{on ? 'On' : 'Off'}</span>
-      </div>
+    <ServiceRow icon="photo" title="Photos from Immich" line="Links photos from your own Immich library to a plan, without copying them." on={on} anchors={['photos']}>
       <p className="mt-1 text-sm text-gray-600 dark:text-life-100">
         Link photos from your own <a href={l.service.site} target="_blank" rel="noreferrer" className="underline">{l.service.name}</a> library to a plan, without copying them. <span className="font-medium">What it does:</span> {l.service.sends}
       </p>
@@ -1141,6 +1189,6 @@ function PhotoLibraryService() {
         </form>
       )}
       </>}
-    </div>
+    </ServiceRow>
   );
 }

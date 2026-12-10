@@ -27,6 +27,7 @@ import type { Reach } from './connectionRoutes.ts';
 import { cookTimers, type CookTimers } from './cookTimers.ts';
 import { cookingTimerRoutes, sendFinished } from './cookingTimerRoutes.ts';
 import { everydayRoutes } from './everydayRoutes.ts';
+import { bookImportRoutes, BOOK_PATH, MAX_BOOK_BODY_BYTES } from './bookImportRoutes.ts';
 import { backupCopyRoutes } from './backupCopyRoutes.ts';
 import type { CopyTools } from '../../core/src/index.ts';
 import { pages } from './pages.ts';
@@ -368,6 +369,11 @@ export function createApp(options: Options) {
         if (parts.some((part) => !HELPER_PARTS.includes(part))) throw new Refusal(400, "That can't be shared with a helper");
         await mine.shareParts(c.id, parts);
       }
+      // The chores and lists an adult gives a helper: a helper sees only these (core/'s signins.ts).
+      if (Object.hasOwn(c.body, 'gives')) {
+        const gives = read.record(c.body, 'gives');
+        await mine.giveTo(c.id, { ...(Object.hasOwn(gives, 'chores') ? { chores: read.wholes(gives, 'chores') } : {}), ...(Object.hasOwn(gives, 'lists') ? { lists: read.wholes(gives, 'lists') } : {}) });
+      }
       return { json: { signins: await mine.list() } };
     }],
 
@@ -400,6 +406,8 @@ export function createApp(options: Options) {
 
     ...cookingTimerRoutes(timers),
     ...backupCopyRoutes(db, options.backupCopy),
+    // Recipes from a book: only here, on the server. The phone app that keeps data on the phone never has these (bookImportRoutes.ts).
+    ...bookImportRoutes(db, { demo: Boolean(options.demo) }),
     ...everydayRoutes(db, { fetcher: outside, reach: options.reach, mail: options.mail, photos: options.photos, calendars: options.calendars, bank: options.bank, assistant: options.assistant, push: options.push }),
   ];
 
@@ -474,8 +482,9 @@ export function createApp(options: Options) {
       const used = await useApiKey(db, bearer(req.headers.authorization), method, path, visitorIp(req, proxies), clock);
       const owner = await db.get<{ id: number; username: string; name: string; is_admin: number; kind: auth.User['kind'] }>(
         `SELECT u.id, u.username, ${shownName('u')} AS name, u.is_admin, u.kind FROM users u WHERE u.id = ?`, [used.owner]);
-      // Only adults make keys; a key whose owner is no longer one stops.
-      if (!owner || owner.kind !== 'adult') throw new Refusal(401, API_REFUSED);
+      // Only adults make keys, for themselves or for a kid (a kid key, checked in useApiKey); a key whose owner is no longer one stops.
+      // A kid key then goes through the same kid limits below as the kid's own sign-in.
+      if (!owner || (owner.kind !== 'adult' && !(used.kid && owner.kind === 'kid'))) throw new Refusal(401, API_REFUSED);
       user = { ...owner, is_admin: Boolean(owner.is_admin) };
       byApiKey = true;
     } else if (!PUBLIC_PATHS.has(path)) {
@@ -493,7 +502,7 @@ export function createApp(options: Options) {
     if (!route) throw new Refusal(405, 'Method not allowed');
     const signedIn = user ?? { id: 0, username: '', name: '', is_admin: false, kind: 'adult' as const };
     const theirClock = clockFor(req);
-    const body = SAFE_METHODS.has(method) ? {} : await readBody(req, /^\/api\/things\/items\/\d+\/documents$/.test(path) ? MAX_PAPER_BODY_BYTES : undefined);
+    const body = SAFE_METHODS.has(method) ? {} : await readBody(req, /^\/api\/things\/items\/\d+\/documents$/.test(path) ? MAX_PAPER_BODY_BYTES : BOOK_PATH.test(path) ? MAX_BOOK_BODY_BYTES : undefined);
     if (byApiKey) {
       // An API key only reaches the addresses listed for it, never a gun or ammunition, and never sees an amount or a gift (apiReach.ts).
       if (!keyMayUse(method, route[1], path)) throw new Refusal(403, "API keys can't reach that part of Life Is.");
@@ -502,9 +511,11 @@ export function createApp(options: Options) {
     }
     const reply = await route[2]({
       path, userAgent: String(req.headers['user-agent'] ?? '') || undefined, query: url.searchParams, id: Number(route[1].exec(path)![1] ?? 0), body,
-      user: signedIn, key,
+      user: signedIn, key, viaKey: byApiKey,
       // A kid or a helper reads the household's kitchen as the adult who made their sign-in does, so what a kid adds to the grocery list is every adult's too.
-      kitchen: kitchen(db, user && user.kind !== 'adult' ? await householdAdult(db, user.id) : signedIn.id, theirClock), clock: theirClock, token, ip: visitorIp(req, proxies), https: isHttps(req), local: isLocal(req, proxies),
+      kitchen: kitchen(db, user && user.kind !== 'adult' ? await householdAdult(db, user.id) : signedIn.id, theirClock, signedIn.id),
+      kid: user?.kind === 'kid' ? { adult: await householdAdult(db, user.id), member: (await db.get<{ member_id: number | null }>('SELECT member_id FROM users WHERE id = ?', [user.id]))?.member_id ?? null } : undefined,
+      clock: theirClock, token, ip: visitorIp(req, proxies), https: isHttps(req), local: isLocal(req, proxies),
       origin: req.headers.host ? `${isHttps(req) ? 'https' : 'http'}://${String(req.headers.host).slice(0, 200)}` : undefined,
       cookie: (name: string) => cookie(req, name),
     });

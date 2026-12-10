@@ -6,6 +6,10 @@
  * like: VHS, Betamax, Vinyl, Paperback), a place (the same places your other things use), and who it's lent
  * to. A title with no copies can be marked as wanted.
  *
+ * A copy is checked out to a person in the household (a child with no sign-in, kept in `household_members`) or to a
+ * name typed for someone outside the house. Either way `lent_to` holds the name, so lists, reminders and search read
+ * it as they always did; `lent_member` also names the household member, so a renamed child keeps their movies.
+ *
  * A title can also be only on a list (mediaLists.ts) or wanted: not owned. Those are kept with `listed_only` set, and
  * `list` leaves them out, so nothing that counts what is owned (the Collection, its counts and formats, the printable
  * list, the home page) sees them. Adding a copy takes the mark off.
@@ -16,8 +20,10 @@
  * `media(db, owner)` is one person's collection: everything it reads and writes is theirs.
  */
 import { atomic, type Db, type Queries, type Value } from './db.ts';
+import { shown } from './displayName.ts';
 import { historyOf, noteHistory, noteMove, placePath, type HistoryEntry } from './history.ts';
 import { placePaths } from './inventory.ts';
+import { matchSpines, MOST_SPINES, type SpineIn, type SpineMatch } from './spines.ts';
 import { Problem } from './problem.ts';
 import { attachTags, onlyTagged, unlink, type TagRef } from './tags.ts';
 import { clean, dayNumber, dayOrNull, inOrder, labelKey, stamp, todayOf, type Clock } from './small.ts';
@@ -36,6 +42,8 @@ export const FORMATS: Record<MediaType, string[]> = {
 };
 
 export type MediaInput = {
+  /** For grown-ups only: kid sign-ins never see it, and a copy of it is never checked out to a kid. Left out: unchanged (a new title is for everyone). */
+  grown_ups?: boolean;
   type: string;
   title: string;
   /** The director, the artist, the author. */
@@ -58,6 +66,8 @@ export type CopyInput = {
   place_id?: number | null;
   barcode?: string | null;
   lent_to?: string | null;
+  /** A household member it is lent to (household_members.id). Its name wins over lent_to. Left out: lent_to is matched to a member by name. */
+  lent_member?: number | null;
   /** The day it was lent, as 2046-03-05. Left out with lent_to set: today. */
   lent_on?: string | null;
   note?: string | null;
@@ -194,6 +204,10 @@ export type Copy = {
   place: string | null;
   barcode: string | null;
   lent_to: string | null;
+  /** The household member it is with, when it is with one (lent_to then holds their name). */
+  lent_member: number | null;
+  /** For a kid looking: it is with them. Always false for an adult. */
+  with_you: boolean;
   lent_on: string | null;
   note: string | null;
   /** Where the copy was brought in from ("jellyfin"), or null for one typed in. */
@@ -208,9 +222,22 @@ export type Copy = {
   value_cents: number | null;
   valued_on: string | null;
 };
+/** One copy as it sits on a shelf: where, in what order, and who has it. */
+export type ShelfItem = {
+  copy_id: number; media_id: number; title: string; type: MediaType; creator: string | null; year: number | null; format: string;
+  /** Who has it, when it is lent out. */
+  lent_to: string | null; grown_ups: boolean; shelf_order: number | null;
+  place_id: number | null; place: string | null;
+  /** For a spot on a room that has a map: the room and the spot, so the map can light it. */
+  map: { room: number; spot: number } | null;
+};
+/** Every copy kept somewhere, and the copies with no place. `items` is A to Z; `spots` and `none` give the copy ids of each section, in shelf order. */
+export type Shelves = { items: ShelfItem[]; spots: { place_id: number; path: string; map: { room: number; spot: number } | null; copies: number[] }[]; none: number[] };
 export type LogEntry = { id: number; media_id: number; day: string; note: string | null; session_id: number | null; project_id: number | null; project: string | null };
 export type MediaSummary = {
   id: number;
+  /** For grown-ups only (see MediaInput). A kid never gets a title where this is true. */
+  grown_ups: boolean;
   type: MediaType;
   title: string;
   creator: string | null;
@@ -254,7 +281,7 @@ export type Media = MediaSummary & {
   updated_at: string;
 };
 
-type MediaRow = Omit<Media, 'stars' | 'genres' | 'wanted' | 'unowned' | 'formats' | 'pieces' | 'lent_to' | 'times' | 'last_on' | 'ids' | 'copies' | 'log' | 'added_at' | 'copy_count' | 'cost_cents' | 'worth_cents' | 'unvalued' | 'gain_cents' | 'tag_list'> & { genres: string | null; wanted: number; listed_only: number; stars: number | null; ids: string | null };
+type MediaRow = Omit<Media, 'grown_ups' | 'stars' | 'genres' | 'wanted' | 'unowned' | 'formats' | 'pieces' | 'lent_to' | 'times' | 'last_on' | 'ids' | 'copies' | 'log' | 'added_at' | 'copy_count' | 'cost_cents' | 'worth_cents' | 'unvalued' | 'gain_cents' | 'tag_list'> & { genres: string | null; wanted: number; listed_only: number; grown_ups: number; stars: number | null; ids: string | null };
 
 const list = (text: string | null) => (text ?? '').split(',').filter(Boolean);
 
@@ -267,7 +294,15 @@ function parsedIds(text: string | null): Record<string, string> {
   }
 }
 
-export type BarcodeMatch = { id: number; title: string; type: string; year: number | null; format: string };
+/** A person a copy can be checked out to: a child in the household, an adult who signs in, or (id null) typed. */
+export type Borrower = { id: number | null; name: string; kind: 'member' | 'adult' };
+/** One copy that is out, with who has it and since when. */
+export type CheckedOut = { copy_id: number; media_id: number; title: string; type: string; year: number | null; format: string; since: string | null; grown_ups: boolean };
+/** What one person has checked out. `member_id` is set for someone in the household. */
+export type CheckedOutGroup = { person: string; member_id: number | null; /** For a kid looking: these are theirs. */ yours: boolean; items: CheckedOut[] };
+
+/** `id` is the title, `copy_id` the copy the barcode is on, and `lent_to` who has that copy (null: it is on the shelf). */
+export type BarcodeMatch = { id: number; title: string; type: string; year: number | null; format: string; copy_id: number; lent_to: string | null; /** For a kid looking: it is with them. */ with_you: boolean };
 
 /**
  * A barcode as two are compared: without spaces or dashes, and with the American 12-digit form (UPC) made the
@@ -278,30 +313,62 @@ export function barcodeKey(code: string): string {
   return /^\d{12}$/.test(plain) ? `0${plain}` : plain;
 }
 
-export function media(db: Db, owner: number, clock: Clock = () => new Date()) {
+/** What a kid is told when a title is for grown-ups and they, or someone who would hand it to a kid, ask for a copy. */
+export const GROWN_UPS_ONLY = 'That one is for grown-ups.';
+
+/**
+ * A kid looking at the household's collection (`owner` is then the adult whose collection it is). They see what is not
+ * for grown-ups only, with no prices, purchase days or worth, and can check a copy out to themselves (`member`, the
+ * child their sign-in is for) and back in. Nothing else: every other call is refused.
+ */
+export type KidView = { kid: { member: number | null } };
+
+/** What a kid may call. */
+const KID_MAY = ['list', 'get', 'findBarcode', 'checkedOut', 'checkOut', 'checkIn', 'cover', 'wantedCount'];
+
+export function media(db: Db, owner: number, clock: Clock = () => new Date(), view?: KidView) {
+  const whole = mediaOf(db, owner, clock, view);
+  if (!view?.kid) return whole;
+  // A kid reaches only what is listed in KID_MAY; every other call is refused.
+  const limited = Object.fromEntries(Object.entries(whole).map(([name, call]) => [name, KID_MAY.includes(name) ? call : async () => { throw new Problem(403, 'This part is for adults.'); }]));
+  return limited as typeof whole;
+}
+
+function mediaOf(db: Db, owner: number, clock: Clock, view?: KidView) {
   const now = () => stamp(clock());
+  const kid = view?.kid ?? null;
+  /**
+   * Part of a WHERE clause that leaves out, for a kid, what is for grown-ups and what is only on a list or wanted (the
+   * adult's own Wanted list is not the kid's to read); the column is named with or without its table.
+   */
+  const open = (column = 'grown_ups') => {
+    const t = column.includes('.') ? `${column.split('.')[0]}.` : '';
+    return kid ? ` AND ${column} = 0 AND ${t}listed_only = 0 AND ${t}wanted = 0` : '';
+  };
 
   async function owned(q: Queries, id: number): Promise<MediaRow> {
     const row = await q.get<MediaRow>(
-      'SELECT id, type, title, creator, year, summary, genres, minutes, cover, wanted, listed_only, stars, ids, note, created_at, updated_at FROM media WHERE id = ? AND owner_id = ?', [id, owner]);
+      `SELECT id, type, title, creator, year, summary, genres, minutes, cover, wanted, listed_only, grown_ups, stars, ids, note, created_at, updated_at FROM media WHERE id = ? AND owner_id = ?${open()}`, [id, owner]);
     if (!row) throw new Problem(404, "That title isn't here anymore. It may have been deleted.");
     return row;
   }
 
   async function copiesOf(q: Queries, where: string, args: Value[]): Promise<Copy[]> {
     const paths = placePaths(await q.all('SELECT id, parent_id, name, note FROM places WHERE owner_id = ?', [owner]));
-    const rows = await q.all<Omit<Copy, 'place'>>(
-      `SELECT c.id, c.media_id, c.format, c.place_id, c.barcode, c.lent_to, c.lent_on, c.note, c.source, c.link, c.pieces,
+    const rows = await q.all<Omit<Copy, 'place' | 'with_you'>>(
+      `SELECT c.id, c.media_id, c.format, c.place_id, c.barcode, COALESCE(hm.name, c.lent_to) AS lent_to, c.lent_member, c.lent_on, c.note, c.source, c.link, c.pieces,
          c.cost_cents, c.bought_on, c.value_cents, c.valued_on
-       FROM media_copies c JOIN media m ON m.id = c.media_id WHERE m.owner_id = ? ${where} ORDER BY c.id`, [owner, ...args]);
-    return rows.map((row) => ({ ...row, place: row.place_id !== null ? (paths.get(row.place_id) ?? null) : null }));
+       FROM media_copies c JOIN media m ON m.id = c.media_id LEFT JOIN household_members hm ON hm.id = c.lent_member
+       WHERE m.owner_id = ?${open('m.grown_ups')} ${where} ORDER BY c.id`, [owner, ...args]);
+    // A kid sees no prices, purchase days or worth.
+    return rows.map((row) => ({ ...row, with_you: kid !== null && row.lent_member !== null && row.lent_member === kid.member, ...(kid ? { cost_cents: null, bought_on: null, value_cents: null, valued_on: null } : {}), place: row.place_id !== null ? (paths.get(row.place_id) ?? null) : null }));
   }
 
   const logOf = (q: Queries, where: string, args: Value[]) => q.all<LogEntry>(
     `SELECT l.id, l.media_id, l.day, l.note, l.session_id, p.id AS project_id, p.name AS project
      FROM media_log l JOIN media m ON m.id = l.media_id
      LEFT JOIN project_sessions s ON s.id = l.session_id LEFT JOIN projects p ON p.id = s.project_id
-     WHERE m.owner_id = ? ${where} ORDER BY l.day DESC, l.id DESC`, [owner, ...args]);
+     WHERE m.owner_id = ?${open('m.grown_ups')} ${where} ORDER BY l.day DESC, l.id DESC`, [owner, ...args]);
 
   function summary(row: MediaRow, copies: Copy[], log: LogEntry[]): MediaSummary {
     const formats: string[] = [];
@@ -312,14 +379,14 @@ export function media(db: Db, owner: number, clock: Clock = () => new Date()) {
       if (copy.pieces !== null && copy.pieces > (pieces[shown] ?? 0)) pieces[shown] = copy.pieces;
     }
     return {
-      id: row.id, type: row.type, title: row.title, creator: row.creator, year: row.year, genres: list(row.genres), minutes: row.minutes,
+      id: row.id, grown_ups: row.grown_ups === 1, type: row.type, title: row.title, creator: row.creator, year: row.year, genres: list(row.genres), minutes: row.minutes,
       cover: row.cover, wanted: Boolean(row.wanted), stars: row.stars === null ? null : row.stars / 2, unowned: row.listed_only === 1, formats, pieces,
       lent_to: copies.filter((copy) => copy.lent_to).map((copy) => copy.lent_to!),
       times: log.length, last_on: log[0]?.day ?? null,
       added_at: row.created_at, copy_count: copies.length,
       cost_cents: copies.some((c) => c.cost_cents !== null) ? copies.reduce((sum, c) => sum + (c.cost_cents ?? 0), 0) : null,
       worth_cents: copies.some((c) => (c.value_cents ?? c.cost_cents) !== null) ? copies.reduce((sum, c) => sum + (c.value_cents ?? c.cost_cents ?? 0), 0) : null,
-      unvalued: copies.filter((c) => c.value_cents === null && c.cost_cents === null).length,
+      unvalued: kid ? 0 : copies.filter((c) => c.value_cents === null && c.cost_cents === null).length,
       gain_cents: copies.some((c) => c.cost_cents !== null) ? copies.reduce((sum, c) => sum + (c.cost_cents !== null ? (c.value_cents ?? c.cost_cents) - c.cost_cents : 0), 0) : null,
       tag_list: [],
     };
@@ -356,16 +423,66 @@ export function media(db: Db, owner: number, clock: Clock = () => new Date()) {
     ];
   }
 
-  /** A copy's own columns, checked, in the order the SQL below names them. */
-  async function copyValues(q: Queries, input: CopyInput): Promise<Value[]> {
+  /** The people in the household with no sign-in who can be lent to (children, not people cared for), by name. */
+  const MEMBERS = 'SELECT id, name FROM household_members WHERE (owner_id = ? OR shared = 1) AND id NOT IN (SELECT member_id FROM care_people) ORDER BY name COLLATE NOCASE, id';
+
+  /**
+   * Who a copy goes to: the household member picked (their name is kept), else the typed name, which is matched to a
+   * member of the same name when exactly one has it. Nothing given: nobody (the copy is at home).
+   */
+  async function borrower(q: Queries, input: { lent_to?: string | null; lent_member?: number | null }): Promise<{ name: string; member: number | null } | null> {
+    const members = await q.all<{ id: number; name: string }>(MEMBERS, [owner]);
+    if (input.lent_member != null) {
+      const picked = members.find((m) => m.id === input.lent_member);
+      if (!picked) throw new Problem(404, "That person isn't in your household");
+      return { name: clean(picked.name, 100)!, member: picked.id };
+    }
+    const typed = clean(input.lent_to, 100);
+    if (!typed) return null;
+    const same = members.filter((m) => labelKey(m.name) === labelKey(typed));
+    return same.length === 1 ? { name: clean(same[0]!.name, 100)!, member: same[0]!.id } : { name: typed, member: null };
+  }
+
+  /**
+   * Whether a borrower is a kid: a child in the household (`household_members`, which is who a kid sign-in is for), or a
+   * typed name that is a kid's sign-in. Adults who sign in, and anyone else typed, are not.
+   */
+  async function isKid(q: Queries, who: { name: string; member: number | null }): Promise<boolean> {
+    if (who.member !== null) return true;
+    const kids = await q.all<{ name: string }>(`SELECT ${shown('u')} AS name FROM users u WHERE u.kind = 'kid'`);
+    return kids.some((k) => labelKey(k.name) === labelKey(who.name));
+  }
+
+  /** A title can't be made grown-ups only while a kid has a copy: they could not check it in. */
+  async function refuseWhileKidHas(q: Queries, mediaIds: number[]): Promise<void> {
+    for (const id of mediaIds) {
+      const out = await q.all<{ name: string; member: number | null }>(
+        `SELECT COALESCE(hm.name, c.lent_to) AS name, c.lent_member AS member FROM media_copies c LEFT JOIN household_members hm ON hm.id = c.lent_member
+         WHERE c.media_id = ? AND COALESCE(hm.name, c.lent_to) IS NOT NULL`, [id]);
+      for (const who of out) {
+        if (await isKid(q, who)) throw new Problem(409, `${who.name} has a copy of this. Check it in first, then make it grown-ups only.`);
+      }
+    }
+  }
+
+  /** A copy of a title for grown-ups only is never handed to a kid, by whatever road it comes. */
+  async function refuseKid(q: Queries, mediaId: number, who: { name: string; member: number | null } | null): Promise<void> {
+    if (!who) return;
+    const row = await q.get<{ grown_ups: number }>('SELECT grown_ups FROM media WHERE id = ?', [mediaId]);
+    if (row?.grown_ups === 1 && await isKid(q, who)) throw new Problem(409, GROWN_UPS_ONLY); // 409 so a key's caller (Home Assistant) gets the sentence, not "read only"
+  }
+
+  /** A copy's own columns, checked, in the order the SQL below names them, and the household member it is lent to. */
+  async function copyValues(q: Queries, input: CopyInput, mediaId: number): Promise<{ values: Value[]; member: number | null }> {
     const format = clean(input.format, 40);
     if (!format) throw new Problem(400, 'Say what it is on: VHS, Blu-ray, vinyl, paperback…');
     if (input.place_id != null && !(await q.get('SELECT id FROM places WHERE id = ? AND owner_id = ?', [input.place_id, owner]))) {
       throw new Problem(404, "That place isn't there to put it in");
     }
-    const lentTo = clean(input.lent_to, 100);
-    const lentOn = lentTo ? (dayOrNull(input.lent_on) ?? todayOf(clock)) : null;
-    return [format, input.place_id ?? null, clean(input.barcode, 40), lentTo, lentOn, clean(input.note, 1000)];
+    const who = await borrower(q, input);
+    await refuseKid(q, mediaId, who);
+    const lentOn = who ? (dayOrNull(input.lent_on) ?? todayOf(clock)) : null;
+    return { values: [format, input.place_id ?? null, clean(input.barcode, 40), who?.name ?? null, lentOn, clean(input.note, 1000)], member: who?.member ?? null };
   }
 
   /** How many pieces, checked: a whole number from 1 to 999, or nothing. */
@@ -398,18 +515,84 @@ export function media(db: Db, owner: number, clock: Clock = () => new Date()) {
     if (names.length) await q.run(`UPDATE media_copies SET ${names.map((n) => `${n} = ?`).join(', ')} WHERE id = ?`, [...Object.values(money), copyId]);
   }
 
+  /** The shelves view: see `shelves`. */
+  async function shelvesOf(q: Queries, words: string | null): Promise<Shelves> {
+    const places = await q.all<{ id: number; parent_id: number | null; name: string; note: string | null; mapped: number; on_map: number }>('SELECT id, parent_id, name, note, (map_cols IS NOT NULL) AS mapped, (map_x IS NOT NULL) AS on_map FROM places WHERE owner_id = ?', [owner]);
+    const paths = placePaths(places);
+    const parentOf = new Map(places.map((p) => [p.id, p.parent_id]));
+    const mapped = new Set(places.filter((p) => p.mapped === 1).map((p) => p.id));
+    // Only a spot that sits on its room's map can be shown there.
+    const onIt = new Set(places.filter((p) => p.on_map === 1).map((p) => p.id));
+    const onMap = (id: number): { room: number; spot: number } | null => {
+      for (let at: number | null = id, below: number | null = null, steps = 0; at !== null && at !== undefined && steps < 20; below = at, at = parentOf.get(at) ?? null, steps += 1) {
+        if (below !== null && mapped.has(at) && onIt.has(below)) return { room: at, spot: below };
+      }
+      return null;
+    };
+    const rows = await q.all<{ copy_id: number; media_id: number; format: string; place_id: number | null; shelf_order: number | null; lent_to: string | null; title: string; type: MediaType; creator: string | null; year: number | null; grown_ups: number; source: string | null }>(
+      `SELECT c.id AS copy_id, c.media_id, c.format, c.place_id, c.shelf_order, COALESCE(hm.name, c.lent_to) AS lent_to, c.source, m.title, m.type, m.creator, m.year, m.grown_ups
+       FROM media_copies c JOIN media m ON m.id = c.media_id LEFT JOIN household_members hm ON hm.id = c.lent_member
+       WHERE m.owner_id = ? AND m.listed_only = 0${open('m.grown_ups')}`, [owner]);
+    const asked = words ? labelKey(words) : '';
+    const items: ShelfItem[] = [];
+    for (const r of rows) {
+      const place = r.place_id !== null ? (paths.get(r.place_id) ?? null) : null;
+      // A copy from a server, or a digital one, with no place, is not on any shelf.
+      if (place === null && (r.source !== null || ['digital', 'ebook', 'audiobook'].includes(labelKey(r.format)))) continue;
+      if (asked && ![r.title, r.creator ?? '', r.format, place ?? ''].some((v) => labelKey(v).includes(asked))) continue;
+      items.push({ copy_id: r.copy_id, media_id: r.media_id, title: r.title, type: r.type, creator: r.creator, year: r.year, format: r.format, lent_to: r.lent_to,
+        grown_ups: r.grown_ups === 1, shelf_order: r.shelf_order, place_id: r.place_id, place, map: r.place_id !== null ? onMap(r.place_id) : null });
+    }
+    const byTitle = (a: ShelfItem, b: ShelfItem) => sortWords(a.title).localeCompare(sortWords(b.title)) || (a.year ?? 0) - (b.year ?? 0) || a.copy_id - b.copy_id;
+    const onShelf = (a: ShelfItem, b: ShelfItem) => (a.shelf_order ?? Infinity) - (b.shelf_order ?? Infinity) || byTitle(a, b);
+    items.sort(byTitle);
+    const groups = new Map<number, ShelfItem[]>();
+    for (const item of items) if (item.place_id !== null) groups.set(item.place_id, [...(groups.get(item.place_id) ?? []), item]);
+    const spots = [...groups.entries()].map(([place_id, list]) => ({ place_id, path: paths.get(place_id) ?? '', map: onMap(place_id), copies: list.sort(onShelf).map((i) => i.copy_id) }))
+      .sort((a, b) => a.path.localeCompare(b.path));
+    return { items, spots, none: items.filter((i) => i.place_id === null).map((i) => i.copy_id) };
+  }
+
   async function ownedCopy(q: Queries, id: number): Promise<{ id: number; media_id: number }> {
     const row = await q.get<{ id: number; media_id: number }>(
-      'SELECT c.id, c.media_id FROM media_copies c JOIN media m ON m.id = c.media_id WHERE c.id = ? AND m.owner_id = ?', [id, owner]);
+      `SELECT c.id, c.media_id FROM media_copies c JOIN media m ON m.id = c.media_id WHERE c.id = ? AND m.owner_id = ?${open('m.grown_ups')}`, [id, owner]);
     if (!row) throw new Problem(404, "That copy isn't here anymore. It may have been deleted.");
     return row;
+  }
+
+  /** A new title (and its first copy) written inside a transaction; the id of the title. */
+  async function createIn(tx: Queries, input: MediaInput, copy?: CopyInput | null, merging = false): Promise<number> {
+    const values = titleValues(input);
+    // The same title already kept on a list (not owned) is the one that gets the copy, not a second one.
+    const key = labelKey(values[1] as string);
+    const same = (await tx.all<{ id: number; title: string; wanted: number }>('SELECT id, title, wanted FROM media WHERE owner_id = ? AND type = ? AND listed_only = 1', [owner, input.type])).find((r) => labelKey(r.title) === key);
+    let id: number;
+    if (same) {
+      id = same.id;
+      values[8] = input.wanted ? 1 : same.wanted;
+      // From a shelf photo (only a title, a type and maybe a maker): what the list entry already has stays unless something new was given.
+      const sql = merging
+        ? `UPDATE media SET type = ?, title = ?, creator = COALESCE(?, creator), year = COALESCE(?, year), summary = COALESCE(?, summary), genres = COALESCE(?, genres), minutes = COALESCE(?, minutes), cover = COALESCE(?, cover), wanted = ?, ids = COALESCE(?, ids), note = COALESCE(?, note), updated_at = ? WHERE id = ?`
+        : `UPDATE media SET type = ?, title = ?, creator = ?, year = ?, summary = ?, genres = ?, minutes = ?, cover = ?, wanted = ?, ids = ?, note = ?, updated_at = ? WHERE id = ?`;
+      await tx.run(sql, [...values, now(), id]);
+    } else {
+      id = (await tx.run(
+        `INSERT INTO media (owner_id, type, title, creator, year, summary, genres, minutes, cover, wanted, ids, note, created_at, updated_at)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`, [owner, ...values, now(), now()])).lastId;
+      if (input.wanted && !copy) await tx.run('UPDATE media SET listed_only = 1 WHERE id = ?', [id]);
+    }
+    if (input.grown_ups !== undefined) await tx.run('UPDATE media SET grown_ups = ? WHERE id = ?', [input.grown_ups ? 1 : 0, id]);
+    if (copy) await addCopyIn(tx, id, copy);
+    return id;
   }
 
   async function addCopyIn(q: Queries, mediaId: number, input: CopyInput): Promise<void> {
     const pieces = checkedPieces(input.pieces ?? null);
     checkedMoney(input); // refused before anything is written
+    const own = await copyValues(q, input, mediaId);
     const made = await q.run('INSERT INTO media_copies (media_id, format, place_id, barcode, lent_to, lent_on, note, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)',
-      [mediaId, ...(await copyValues(q, input)), now()]);
+      [mediaId, ...own.values, now()]);
+    if (own.member !== null) await q.run('UPDATE media_copies SET lent_member = ? WHERE id = ?', [own.member, made.lastId]);
     if (pieces !== null) await q.run('UPDATE media_copies SET pieces = ? WHERE id = ?', [pieces, made.lastId]);
     if (input.link !== undefined) await q.run('UPDATE media_copies SET link = ? WHERE id = ?', [openLink(input.link), made.lastId]);
     await saveMoney(q, made.lastId, input);
@@ -423,10 +606,11 @@ export function media(db: Db, owner: number, clock: Clock = () => new Date()) {
     async findBarcode(code: string): Promise<BarcodeMatch[]> {
       const wanted = barcodeKey(code);
       if (!wanted) throw new Problem(400, 'Scan or type a barcode');
-      const rows = await db.all<BarcodeMatch & { barcode: string }>(
-        `SELECT m.id, m.title, m.type, m.year, c.format, c.barcode FROM media_copies c JOIN media m ON m.id = c.media_id
-         WHERE m.owner_id = ? AND c.barcode IS NOT NULL ORDER BY m.title COLLATE NOCASE, c.id`, [owner]);
-      return rows.filter((row) => barcodeKey(row.barcode) === wanted).map(({ id, title, type, year, format }) => ({ id, title, type, year, format }));
+      const rows = await db.all<Omit<BarcodeMatch, 'with_you'> & { barcode: string; member: number | null }>(
+        `SELECT m.id, m.title, m.type, m.year, c.format, c.barcode, c.id AS copy_id, COALESCE(hm.name, c.lent_to) AS lent_to, c.lent_member AS member
+         FROM media_copies c JOIN media m ON m.id = c.media_id LEFT JOIN household_members hm ON hm.id = c.lent_member
+         WHERE m.owner_id = ? AND c.barcode IS NOT NULL${open('m.grown_ups')} ORDER BY m.title COLLATE NOCASE, c.id`, [owner]);
+      return rows.filter((row) => barcodeKey(row.barcode) === wanted).map(({ id, title, type, year, format, copy_id, lent_to, member }) => ({ id, title, type, year, format, copy_id, lent_to, with_you: kid !== null && member !== null && member === kid.member }));
     },
 
     /**
@@ -446,10 +630,11 @@ export function media(db: Db, owner: number, clock: Clock = () => new Date()) {
         args.push(like, like, like);
       }
       // A title that is only on a list, or wanted, is not owned: it stays out unless wanted is what was asked for.
-      if (find.wanted) where += ' AND wanted = 1';
+      if (find.wanted && !kid) where += ' AND wanted = 1';
       else where += ' AND listed_only = 0';
+      where += open();
       const rows = await db.all<MediaRow>(
-        `SELECT id, type, title, creator, year, summary, genres, minutes, cover, wanted, listed_only, stars, ids, note, created_at, updated_at FROM media
+        `SELECT id, type, title, creator, year, summary, genres, minutes, cover, wanted, listed_only, grown_ups, stars, ids, note, created_at, updated_at FROM media
          WHERE owner_id = ? ${where} ORDER BY title COLLATE NOCASE, year, id`, [owner, ...args]);
       const copies = await copiesOf(db, '', []);
       const log = await logOf(db, '', []);
@@ -482,32 +667,13 @@ export function media(db: Db, owner: number, clock: Clock = () => new Date()) {
 
     /** How many titles are marked wanted (the Wanted list). */
     async wantedCount(): Promise<number> {
-      return (await db.get<{ n: number }>('SELECT COUNT(*) AS n FROM media WHERE owner_id = ? AND wanted = 1', [owner]))!.n;
+      return (await db.get<{ n: number }>(`SELECT COUNT(*) AS n FROM media WHERE owner_id = ? AND wanted = 1${open()}`, [owner]))!.n;
     },
 
     /** A new title, with its first copy if one is given. */
     async create(input: MediaInput, copy?: CopyInput | null): Promise<Media> {
-      const values = titleValues(input);
-      return atomic(db, async (tx) => {
-        // The same title already kept on a list (not owned) is the one that gets the copy, not a second one.
-        const key = labelKey(values[1] as string);
-        const same = (await tx.all<{ id: number; title: string; wanted: number }>('SELECT id, title, wanted FROM media WHERE owner_id = ? AND type = ? AND listed_only = 1', [owner, input.type])).find((r) => labelKey(r.title) === key);
-        let id: number;
-        if (same) {
-          id = same.id;
-          values[8] = input.wanted ? 1 : same.wanted;
-          await tx.run(
-            `UPDATE media SET type = ?, title = ?, creator = ?, year = ?, summary = ?, genres = ?, minutes = ?, cover = ?, wanted = ?, ids = ?, note = ?, updated_at = ? WHERE id = ?`,
-            [...values, now(), id]);
-        } else {
-          id = (await tx.run(
-            `INSERT INTO media (owner_id, type, title, creator, year, summary, genres, minutes, cover, wanted, ids, note, created_at, updated_at)
-             VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`, [owner, ...values, now(), now()])).lastId;
-          if (input.wanted && !copy) await tx.run('UPDATE media SET listed_only = 1 WHERE id = ?', [id]);
-        }
-        if (copy) await addCopyIn(tx, id, copy);
-        return one(tx, id);
-      });
+      titleValues(input);
+      return atomic(db, async (tx) => one(tx, await createIn(tx, input, copy)));
     },
 
     async update(id: number, input: MediaInput): Promise<Media> {
@@ -521,7 +687,21 @@ export function media(db: Db, owner: number, clock: Clock = () => new Date()) {
            updated_at = ? WHERE id = ?`, [...values, now(), id]);
         // Wanted with no copy is not owned.
         if (values[8] === 1 && !(await tx.get('SELECT id FROM media_copies WHERE media_id = ?', [id]))) await tx.run('UPDATE media SET listed_only = 1 WHERE id = ?', [id]);
+        if (input.grown_ups) await refuseWhileKidHas(tx, [id]);
+        if (input.grown_ups !== undefined) await tx.run('UPDATE media SET grown_ups = ? WHERE id = ?', [input.grown_ups ? 1 : 0, id]);
         return one(tx, id);
+      });
+    },
+
+    /** Mark several titles for grown-ups only, or take the mark off them. Each has to be the person's own. */
+    async setGrownUps(ids: number[], on: boolean): Promise<{ changed: number }> {
+      const wanted = [...new Set(ids)];
+      if (wanted.length === 0) throw new Problem(400, 'Choose at least one title.');
+      return atomic(db, async (tx) => {
+        for (const id of wanted) await owned(tx, id);
+        if (on) await refuseWhileKidHas(tx, wanted);
+        for (const id of wanted) await tx.run('UPDATE media SET grown_ups = ?, updated_at = ? WHERE id = ?', [on ? 1 : 0, now(), id]);
+        return { changed: wanted.length };
       });
     },
 
@@ -548,12 +728,83 @@ export function media(db: Db, owner: number, clock: Clock = () => new Date()) {
         const pieces = input.pieces === undefined ? undefined : checkedPieces(input.pieces);
         const was = (await tx.get<{ place_id: number | null }>('SELECT place_id FROM media_copies WHERE id = ?', [id]))!.place_id;
         if (pieces !== undefined) await tx.run('UPDATE media_copies SET pieces = ? WHERE id = ?', [pieces, id]);
-        await tx.run('UPDATE media_copies SET format = ?, place_id = ?, barcode = ?, lent_to = ?, lent_on = ?, note = ? WHERE id = ?', [...(await copyValues(tx, input)), id]);
+        const own = await copyValues(tx, input, copy.media_id);
+        await tx.run('UPDATE media_copies SET format = ?, place_id = ?, barcode = ?, lent_to = ?, lent_on = ?, note = ?, lent_member = ? WHERE id = ?', [...own.values, own.member, id]);
+        if (was !== (input.place_id ?? null)) await tx.run('UPDATE media_copies SET shelf_order = NULL WHERE id = ?', [id]);
         if (input.link !== undefined) await tx.run('UPDATE media_copies SET link = ? WHERE id = ?', [openLink(input.link), id]);
         await saveMoney(tx, id, input);
         await noteMove(tx, owner, { copy_id: id }, was, input.place_id ?? null, { day: todayOf(clock), at: now() });
         return one(tx, copy.media_id);
       });
+    },
+
+    /**
+     * Check a copy out: to a household member (`member_id`) or to a name (`to`; a name that is a member's is linked to
+     * them). The day is today unless given. A copy already out to someone else is not taken from them: it is checked in first.
+     */
+    async checkOut(id: number, input: { to?: string | null; member_id?: number | null; on?: string | null }): Promise<Media> {
+      return atomic(db, async (tx) => {
+        const copy = await ownedCopy(tx, id);
+        // A kid checks a copy out to themselves, today, whatever else they send.
+        if (kid && kid.member === null) throw new Problem(403, "This sign-in isn't tied to a child, so it can't check anything out.");
+        const who = kid ? await borrower(tx, { lent_member: kid.member }) : await borrower(tx, { lent_to: input.to, lent_member: input.member_id });
+        if (!who) throw new Problem(400, 'Say who has it.');
+        await refuseKid(tx, copy.media_id, who);
+        const row = (await tx.get<{ lent_to: string | null; lent_on: string | null; title: string }>(
+          `SELECT COALESCE(hm.name, c.lent_to) AS lent_to, c.lent_on, m.title FROM media_copies c JOIN media m ON m.id = c.media_id
+           LEFT JOIN household_members hm ON hm.id = c.lent_member WHERE c.id = ?`, [id]))!;
+        if (row.lent_to && labelKey(row.lent_to) !== labelKey(who.name)) throw new Problem(409, `${row.title} is with ${row.lent_to}. Check it in first.`);
+        // Already with this person: nothing changes, and the day it went stays.
+        if (!row.lent_to) {
+          await tx.run('UPDATE media_copies SET lent_to = ?, lent_on = ?, lent_member = ? WHERE id = ?', [who.name, (kid ? null : dayOrNull(input.on)) ?? todayOf(clock), who.member, id]);
+        }
+        return one(tx, copy.media_id);
+      });
+    },
+
+    /** Check a copy in: it is back on the shelf. A copy that was not out stays as it is. */
+    async checkIn(id: number): Promise<Media> {
+      return atomic(db, async (tx) => {
+        const copy = await ownedCopy(tx, id);
+        // A kid puts back what is with them, and nothing else.
+        if (kid && !(await tx.get('SELECT 1 AS one FROM media_copies WHERE id = ? AND lent_member = ?', [id, kid.member ?? -1]))) throw new Problem(403, "That one isn't with you.");
+        await tx.run('UPDATE media_copies SET lent_to = NULL, lent_on = NULL, lent_member = NULL WHERE id = ?', [id]);
+        return one(tx, copy.media_id);
+      });
+    },
+
+    /** Everything that is checked out, grouped by person (household members and typed names alike), the people in order, each one's oldest first. */
+    async checkedOut(): Promise<CheckedOutGroup[]> {
+      const rows = await db.all<Omit<CheckedOut, 'grown_ups'> & { grown_ups: number; person: string; member_id: number | null }>(
+        `SELECT c.id AS copy_id, m.id AS media_id, m.title, m.type, m.year, m.grown_ups, c.format, c.lent_on AS since, c.lent_member AS member_id, COALESCE(hm.name, c.lent_to) AS person
+         FROM media_copies c JOIN media m ON m.id = c.media_id LEFT JOIN household_members hm ON hm.id = c.lent_member
+         WHERE m.owner_id = ?${open('m.grown_ups')} AND COALESCE(hm.name, c.lent_to) IS NOT NULL`, [owner]);
+      const groups = new Map<string, CheckedOutGroup>();
+      for (const { person, member_id, grown_ups, ...item } of rows) {
+        const key = labelKey(person);
+        const group = groups.get(key) ?? { person, member_id, yours: kid !== null && member_id !== null && member_id === kid.member, items: [] };
+        group.member_id ??= member_id;
+        group.items.push({ ...item, grown_ups: grown_ups === 1 });
+        groups.set(key, group);
+      }
+      for (const group of groups.values()) group.items.sort((a, b) => inOrder(a.since ?? '', b.since ?? '') || inOrder(sortWords(a.title), sortWords(b.title)) || a.copy_id - b.copy_id);
+      return [...groups.values()].sort((a, b) => inOrder(labelKey(a.person), labelKey(b.person)));
+    },
+
+    /**
+     * Who a copy can be checked out to: the children in the household, then the adults who sign in. Anyone else is typed.
+     * A person is listed once: a sign-in tied to a household member (`users.member_id`) is that member, and so is an adult
+     * with the same name as one (the member is the one kept).
+     */
+    async borrowers(): Promise<Borrower[]> {
+      const members = await db.all<{ id: number; name: string }>(MEMBERS, [owner]);
+      const kids = members.map((m): Borrower => ({ id: m.id, name: m.name, kind: 'member' }));
+      const memberIds = new Set(members.map((m) => m.id));
+      const names = new Set(members.map((m) => labelKey(m.name)));
+      const adults = (await db.all<{ name: string; member_id: number | null }>(`SELECT ${shown('u')} AS name, u.member_id FROM users u WHERE u.kind = 'adult' ORDER BY u.id`))
+        .filter((a) => !(a.member_id !== null && memberIds.has(a.member_id)) && !names.has(labelKey(a.name)))
+        .map((a): Borrower => ({ id: null, name: a.name, kind: 'adult' }));
+      return [...kids, ...adults];
     },
 
     /** Put a copy somewhere else, keeping where it was in its history. */
@@ -565,9 +816,109 @@ export function media(db: Db, owner: number, clock: Clock = () => new Date()) {
         }
         const was = (await tx.get<{ place_id: number | null }>('SELECT place_id FROM media_copies WHERE id = ?', [id]))!.place_id;
         if (await noteMove(tx, owner, { copy_id: id }, was, placeId, { day: todayOf(clock), at: now() })) {
-          await tx.run('UPDATE media_copies SET place_id = ? WHERE id = ?', [placeId, id]);
+          await tx.run('UPDATE media_copies SET place_id = ?, shelf_order = NULL WHERE id = ?', [placeId, id]);
         }
         return one(tx, copy.media_id);
+      });
+    },
+
+    /**
+     * Every copy that is kept somewhere, by place, and the copies with no place yet. Copies a media or book server
+     * keeps in step are left out unless they were given a place; digital copies with no place are left out too.
+     * `q` narrows to copies whose title, maker, format or place has the words. Adults only.
+     */
+    async shelves(find: { q?: string | null } = {}): Promise<Shelves> {
+      return shelvesOf(db, find.q ?? null);
+    },
+
+    /** Move a copy up or down among the others in its place ("up" is nearer the start of the shelf). */
+    async shelfMove(id: number, way: string): Promise<Shelves> {
+      if (way !== 'up' && way !== 'down') throw new Problem(400, 'Say up or down.');
+      return atomic(db, async (tx) => {
+        await ownedCopy(tx, id);
+        const at = (await tx.get<{ place_id: number | null }>('SELECT place_id FROM media_copies WHERE id = ?', [id]))!.place_id;
+        if (at === null) throw new Problem(409, 'Put it in a place first, then it can be moved on the shelf.');
+        const order = (await shelvesOf(tx, null)).spots.find((s) => s.place_id === at)?.copies ?? [];
+        const from = order.indexOf(id);
+        const to = way === 'up' ? from - 1 : from + 1;
+        if (from >= 0 && to >= 0 && to < order.length) {
+          [order[from], order[to]] = [order[to]!, order[from]!];
+        }
+        for (const [n, copy] of order.entries()) await tx.run('UPDATE media_copies SET shelf_order = ? WHERE id = ?', [n + 1, copy]);
+        return shelvesOf(tx, null);
+      });
+    },
+
+    /** Put several copies on one shelf (or in one bin or bag), after the ones already there. */
+    async shelfAdd(placeId: number, copyIds: number[]): Promise<Shelves> {
+      if (copyIds.length > MOST_SPINES) throw new Problem(400, `That is more than ${MOST_SPINES} at once. Move them in smaller parts.`);
+      return atomic(db, async (tx) => {
+        if (!(await tx.get('SELECT id FROM places WHERE id = ? AND owner_id = ?', [placeId, owner]))) throw new Problem(404, "That place isn't there to put them in");
+        // The copies already here are put in numbered order first, so the new ones really come after them.
+        const here = (await shelvesOf(tx, null)).spots.find((s) => s.place_id === placeId)?.copies ?? [];
+        for (const [n, copy] of here.entries()) await tx.run('UPDATE media_copies SET shelf_order = ? WHERE id = ?', [n + 1, copy]);
+        let last = here.length;
+        for (const id of [...new Set(copyIds)]) {
+          await ownedCopy(tx, id);
+          const was = (await tx.get<{ place_id: number | null }>('SELECT place_id FROM media_copies WHERE id = ?', [id]))!.place_id;
+          if (was === placeId) continue;
+          await noteMove(tx, owner, { copy_id: id }, was, placeId, { day: todayOf(clock), at: now() });
+          last += 1;
+          await tx.run('UPDATE media_copies SET place_id = ?, shelf_order = ? WHERE id = ?', [placeId, last, id]);
+        }
+        return shelvesOf(tx, null);
+      });
+    },
+
+    /**
+     * Spines read from a photo of the shelf `placeId`, matched to copies already in the Collection (by title, nothing
+     * is sent anywhere). Nothing is saved. Adults only.
+     */
+    async spineMatch(placeId: number, spines: SpineIn[]): Promise<{ spines: SpineMatch[]; copies: { copy_id: number; title: string; format: string; type: string; place: string | null }[] }> {
+      if (!(await db.get('SELECT id FROM places WHERE id = ? AND owner_id = ?', [placeId, owner]))) throw new Problem(404, "That place isn't there");
+      const view = await shelvesOf(db, null);
+      // Copies with no place and none on a shelf (a file on a server) are not on any shelf, so they are not offered.
+      const copies = view.items.map((i) => ({ copy_id: i.copy_id, media_id: i.media_id, title: i.title, creator: i.creator, format: i.format, type: i.type, place_id: i.place_id }));
+      return { spines: matchSpines(spines.slice(0, MOST_SPINES), copies, placeId), copies: view.items.map((i) => ({ copy_id: i.copy_id, title: i.title, format: i.format, type: i.type, place: i.place })) };
+    },
+
+    /**
+     * Put what a shelf photo showed on the shelf, in the order the photo was read (a row left to right; columns top to bottom, then the next column). Each entry is a copy already
+     * kept, or a new title with a type and format. The copies already on the shelf that the photo did not show stay,
+     * after these, in their old order.
+     */
+    async spineSave(placeId: number, entries: ({ copy_id: number } | { add: { title: string; type: string; format: string; creator?: string | null } })[]): Promise<Shelves> {
+      if (entries.length === 0) throw new Problem(400, 'Nothing to put on the shelf.');
+      if (entries.length > MOST_SPINES) throw new Problem(400, `That is more than ${MOST_SPINES} at once. Save them in smaller parts.`);
+      return atomic(db, async (tx) => {
+        if (!(await tx.get('SELECT id FROM places WHERE id = ? AND owner_id = ?', [placeId, owner]))) throw new Problem(404, "That place isn't there to put them in");
+        const before = (await shelvesOf(tx, null)).spots.find((sp) => sp.place_id === placeId)?.copies ?? [];
+        const order: number[] = [];
+        const inOrderSet = new Set<number>();
+        for (const entry of entries) {
+          let id: number;
+          if ('copy_id' in entry) {
+            await ownedCopy(tx, entry.copy_id);
+            id = entry.copy_id;
+          } else {
+            if (!clean(entry.add.title, 200)) throw new Problem(400, 'Add a title to each new one, or leave it out.');
+            const format = clean(entry.add.format, 60);
+            if (!format) throw new Problem(400, 'Say the format of each new title.');
+            const mediaId = await createIn(tx, { type: entry.add.type, title: entry.add.title, creator: entry.add.creator ?? null }, { format, place_id: placeId }, true);
+            id = (await tx.get<{ id: number }>('SELECT MAX(id) AS id FROM media_copies WHERE media_id = ?', [mediaId]))!.id;
+          }
+          if (!inOrderSet.has(id)) {
+            inOrderSet.add(id);
+            order.push(id);
+          }
+        }
+        const rest = before.filter((c) => !inOrderSet.has(c));
+        for (const id of order) {
+          const was = (await tx.get<{ place_id: number | null }>('SELECT place_id FROM media_copies WHERE id = ?', [id]))!.place_id;
+          if (was !== placeId) await noteMove(tx, owner, { copy_id: id }, was, placeId, { day: todayOf(clock), at: now() });
+        }
+        for (const [n, id] of [...order, ...rest].entries()) await tx.run('UPDATE media_copies SET place_id = ?, shelf_order = ? WHERE id = ?', [placeId, n + 1, id]);
+        return shelvesOf(tx, null);
       });
     },
 
@@ -618,7 +969,7 @@ export function media(db: Db, owner: number, clock: Clock = () => new Date()) {
     /** The title's cover, if Life Is keeps one: the picture's bytes and what kind of picture it is. */
     async cover(id: number): Promise<{ type: string; bytes: Uint8Array } | null> {
       const row = await db.get<{ type: string; bytes: Uint8Array }>(
-        'SELECT c.type, c.bytes FROM media_covers c JOIN media m ON m.id = c.media_id WHERE c.media_id = ? AND m.owner_id = ?', [id, owner]);
+        `SELECT c.type, c.bytes FROM media_covers c JOIN media m ON m.id = c.media_id WHERE c.media_id = ? AND m.owner_id = ?${open('m.grown_ups')}`, [id, owner]);
       return row ? { type: row.type, bytes: row.bytes } : null;
     },
 

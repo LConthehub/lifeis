@@ -127,10 +127,10 @@ for (const [label, aisle] of [['milk', 'Dairy'], ['apples', 'Produce'], ['frozen
 // Cold food goes last by default (shopping-lists.mjs walks that); here the aisles alone are checked.
 await send('PUT', '/api/kitchen/cold-last', { on: false });
 await page.goto(base + '/groceries'); await wait(1200);
-await page.getByLabel('Shopping at').fill('Aldi'); await page.getByLabel('Shopping at').blur(); await wait(900);
+await openMore(); await page.getByLabel('Shopping at').fill('Aldi'); await page.getByLabel('Shopping at').blur(); await wait(900);
 const aisleHeads = async () => (await page.locator('main h2').allInnerTexts()).map((h) => h.toLowerCase().replace(/\s+where you are$/, '')).filter((h) => ['baking', 'dairy', 'frozen', 'produce'].includes(h));
 say('with no order set the aisles run in the usual order: ' + (await aisleHeads()).join(', '), (await aisleHeads()).join() === 'baking,dairy,frozen,produce');
-await page.getByRole('button', { name: 'Arrange aisles for Aldi' }).click(); await wait(700);
+await openMore(); await page.getByRole('button', { name: 'Arrange aisles for Aldi' }).click(); await wait(700);
 await dialog.getByRole('button', { name: 'Move Produce up' }).click();
 await dialog.getByRole('button', { name: 'Move Produce up' }).click();
 await dialog.getByRole('button', { name: 'Move Produce up' }).click();
@@ -141,15 +141,15 @@ await dialog.getByRole('button', { name: 'Save the order' }).click(); await wait
 say('the list follows Aldi\'s order: ' + (await aisleHeads()).join(', '), (await aisleHeads()).join() === 'produce,dairy,baking,frozen');
 await page.reload(); await wait(1200);
 say('and keeps it after a reload', (await aisleHeads()).join() === 'produce,dairy,baking,frozen');
-await page.getByLabel('Shopping at').fill('Costco'); await page.getByLabel('Shopping at').blur(); await wait(900);
+await openMore(); await page.getByLabel('Shopping at').fill('Costco'); await page.getByLabel('Shopping at').blur(); await wait(900);
 say('another store keeps the usual order: ' + (await aisleHeads()).join(', '), (await aisleHeads()).join() === 'baking,dairy,frozen,produce');
-await page.getByLabel('Shopping at').fill('Aldi'); await page.getByLabel('Shopping at').blur(); await wait(900);
+await openMore(); await page.getByLabel('Shopping at').fill('Aldi'); await page.getByLabel('Shopping at').blur(); await wait(900);
 say('and back at Aldi it is Aldi\'s again', (await aisleHeads()).join() === 'produce,dairy,baking,frozen');
 
 // ---------- the phone ----------
 await page.setViewportSize({ width: 375, height: 812 });
 await page.goto(base + '/groceries'); await wait(1200);
-await page.getByRole('button', { name: 'Arrange aisles for Aldi' }).click(); await wait(600);
+await openMore(); await page.getByRole('button', { name: 'Arrange aisles for Aldi' }).click(); await wait(600);
 say('at 375px the aisle arranger has 44px buttons and nothing scrolls sideways', (await tooSmall([dialog.getByRole('button')])).length === 0 && await noSideways());
 await page.screenshot({ path: shots + '/arrange-aisles-phone.png' });
 await page.keyboard.press('Escape'); await wait(300);

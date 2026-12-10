@@ -31,8 +31,8 @@ say('before any account, the mail page says email is optional and off, and what 
 await page.goto(base + '/'); await wait(1000);
 say('and the front page has no email card', !(await page.locator('main h2').allInnerTexts()).includes('Email'));
 
-await page.goto(base + '/settings/connections'); await wait(1000);
-say('settings shows email as off', /read and answer your inbox\s*Off/.test(flat(await text())));
+await page.goto(base + '/settings/connections#mail'); await wait(1000);
+say('settings shows email as off', /Email.*?Off/.test(flat(await text())));
 await page.getByLabel('Turn on email').click(); await wait(300);
 await field('Email address').fill('someone@gmail.com'); await wait(200);
 say('a Gmail address explains the app password', /Gmail needs an "app password"/.test(await text()));
@@ -53,7 +53,7 @@ say("a wrong password isn't saved: " + flat(t).match(/didn't accept[^.]*\./)?.[0
 await field('Password, or app password').fill('test-pw-one');
 await page.getByRole('button', { name: 'Sign in and add' }).click(); await wait(5000);
 t = await text();
-say('the right one is, and email shows as on', /read and answer your inbox\s*On/.test(flat(t)) && /me@example\.org/.test(t) && /Remove and forget its password/.test(t));
+say('the right one is, and email shows as on', /Email.*?On/.test(flat(t)) && /me@example\.org/.test(t) && /Remove and forget its password/.test(t));
 await page.screenshot({ path: shots + '/mail-settings.png', fullPage: true });
 
 await page.goto(base + '/'); await wait(3000);
@@ -85,8 +85,8 @@ await box.getByRole('button', { name: 'Mark as read' }).click(); await wait(2500
 say('marking it read is done when asked', await box.getByRole('button', { name: 'Mark as unread' }).isVisible());
 say('the browser itself never talked to anyone but Life Is: ' + ([...outside].join(', ') || 'no one'), outside.size === 0);
 
-await page.goto(base + '/settings/connections'); await wait(1200);
+await page.goto(base + '/settings/connections#mail'); await wait(1200);
 await page.getByRole('button', { name: 'Remove and forget its password' }).click(); await wait(1200);
-say('removing the account turns email off again', /read and answer your inbox\s*Off/.test(flat(await text())));
+say('removing the account turns email off again', /Email.*?Off/.test(flat(await text())));
 console.log(bad.length ? 'REFUSALS SEEN (two are expected: the plain line, the wrong password):\n' + bad.join('\n') : 'no failed requests, no page errors');
 await browser.close();

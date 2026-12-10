@@ -92,6 +92,12 @@ async function household() {
   return { owner, hank: await signedIn('hank'), charlie, kidId: kid.json.id as number, helperId: helper.json.id as number };
 }
 
+/** Gives a helper every chore and list there is (a helper shared these parts sees only what is given). */
+async function giveAll(owner: Visitor, helper: number) {
+  const choices = (await owner.get('/api/household')).json.give_choices as { chores: { id: number }[]; lists: { id: number }[] };
+  expect((await owner.put(`/api/household/signins/${helper}`, { gives: { chores: choices.chores.map((c) => c.id), lists: choices.lists.map((l) => l.id) } })).status).toBe(200);
+}
+
 // ---------- the route table, walked ----------
 
 /** A real address for a route's pattern: each capture is filled with something it accepts. */
@@ -171,7 +177,7 @@ it('a kid is walked through every route: each one is allowed or refused on purpo
     const rule = ruleFor(address)!.rule;
     const reading = method === 'GET';
     const wanted = rule.kid && !KID_NEVER.some((never) => never.test(here)) && !rule.service
-      && (reading || rule.kidOwn === true || CHECKS.some((c) => c.method === method && c.path.test(here)) || KID_ADDS.some((a) => a.method === method && a.path.test(here)));
+      && (rule.kidPaths ? rule.kidPaths.some((k) => k.method === method && k.path.test(here)) : reading || rule.kidOwn === true || CHECKS.some((c) => c.method === method && c.path.test(here)) || KID_ADDS.some((a) => a.method === method && a.path.test(here)));
     // A voice address answers to a personal key only (and a kid can't make one), so a plain refusal there counts.
     const said = (answer.status === 403 && [ADULTS, NOT_ON].includes(answer.json?.detail)) || (address.startsWith('/api/voice/') && answer.status === 401);
     expect(`${method} ${address} ${said ? 'refused' : 'allowed'}`).toBe(`${method} ${address} ${wanted ? 'allowed' : 'refused'}`);
@@ -498,6 +504,7 @@ it('a helper reads only what was shared, from the adults, checks off, and reads 
   expect((await loretta.get('/api/auth/status')).json.user.shares).toEqual([]);
   const shared = await owner.put(`/api/household/signins/${helperId}`, { parts: ['kitchen/grocery', 'things/upkeep', 'routines', 'routine-day', 'manual', 'things/pets'] });
   expect(shared.status).toBe(200);
+  await giveAll(owner, helperId);
   expect((await loretta.get('/api/auth/status')).json.user.shares.map((s: { key: string; by: string }) => [s.key, s.by])).toEqual([['grocery', 'owner'], ['chores', 'owner'], ['routines', 'owner'], ['manual', 'owner'], ['pets', 'owner']]);
   expect((await loretta.get('/api/kitchen/grocery')).json.map((g: { label: string }) => g.label)).toEqual(['Milk']);
   expect((await loretta.get('/api/things/upkeep')).json.map((j: { name: string }) => j.name)).toEqual(['Take out the trash']);
@@ -531,6 +538,7 @@ it('a helper with the routines shared never sees or checks off those of someone 
   const pets = (await owner.get('/api/things/pets')).json as { id: number }[];
   expect((await owner.post('/api/routines', { name: "George's day", for_pet: pets[0]!.id, times: [{ name: 'Morning', steps: [{ words: 'Feed George' }] }] })).status).toBe(201);
   expect((await owner.put(`/api/household/signins/${helperId}`, { parts: ['routines', 'routine-day'] })).status).toBe(200);
+  await giveAll(owner, helperId);
 
   const loretta = await signedIn('loretta');
   // The child's and the pet's are there, as shared. The person cared for is not, anywhere.
@@ -564,4 +572,128 @@ it('someone in Caring for can be shared with adults only, so their visits are ne
   expect((await hank.get(`/api/care/${mom.json.id}`)).json.people).toEqual([]);
   expect((await hank.put(`/api/care/${mom.json.id}/sharing`, { people: [ownerId] })).status).toBe(200);
   expect(JSON.stringify((await owner.get('/api/calendar?start=2046-03-04&days=7')).json)).toMatch(/Heart clinic/);
+});
+
+it('the ticker is off for everyone; each sign-in turns on its own; a helper has none to show', async () => {
+  const { owner, hank } = await household();
+  const kid = await signedIn('charlie');
+  const helper = await signedIn('loretta');
+  await owner.post('/api/kitchen/plan', { day: new Date(Date.now() + 86_400_000).toISOString().slice(0, 10), meal: 'dinner', title: 'Turkey and mash' });
+  await owner.put('/api/kitchen/pantry', { name: 'Eggs', quantity: 1, unit: 'dozen', low_at: 2 });
+  for (const who of [owner, hank, kid]) expect((await who.get('/api/ticker')).json).toEqual({ available: true, on: false, tip_done: false, lines: [] });
+  expect((await helper.get('/api/ticker')).json).toEqual({ available: false, on: false, tip_done: false, lines: [] });
+
+  const turned = (await kid.put('/api/ticker', { on: true })).json;
+  expect(turned.on).toBe(true);
+  expect(turned.tip_done).toBe(true);
+  expect(turned.lines.join(' ')).toMatch(/Turkey and mash/);
+  expect((await owner.get('/api/ticker')).json.on).toBe(false);
+  expect((await hank.get('/api/ticker')).json.tip_done).toBe(false);
+
+  // A helper may flip the switch, but is given nothing to scroll.
+  const flipped = (await helper.put('/api/ticker', { on: true })).json;
+  expect(flipped).toMatchObject({ available: false, on: true, lines: [] });
+
+  const mine = (await owner.put('/api/ticker', { on: true })).json;
+  expect(mine.lines.join(' ')).toMatch(/Turkey and mash/);
+  expect(mine.lines.join(' ')).toMatch(/Running low: Eggs/);
+  expect((await owner.put('/api/ticker', { tip_done: 'yes' })).status).toBe(422);
+});
+
+it('stars and sections: a kid sees stars but cannot change them, and only a person in charge turns a part off', async () => {
+  const { owner, hank, charlie: child } = await household();
+  const kid = await signedIn(child.name.toLowerCase());
+  const made = (await owner.post('/api/kitchen/recipes', { title: 'Lentil soup' })).json as { id: number };
+  expect((await owner.put(`/api/kitchen/recipes/${made.id}/star`, { which: 'household', on: true })).json.go_to).toBe(true);
+  expect((await hank.put(`/api/kitchen/recipes/${made.id}/star`, { which: 'mine', on: true })).json).toMatchObject({ go_to: true, starred: true });
+  expect((await owner.get('/api/kitchen/recipes')).json[0]).toMatchObject({ go_to: true, starred: false });
+  // The kid sees the household's star, and the list can be filtered, but changing anything follows the recipe rules.
+  expect((await kid.get('/api/kitchen/recipes?starred=1')).json.map((r: { title: string }) => r.title)).toEqual(['Lentil soup']);
+  expect((await kid.put(`/api/kitchen/recipes/${made.id}/star`, { which: 'household', on: false })).status).toBe(403);
+  expect((await kid.get('/api/kitchen/suggest-meals')).json[0]).toMatchObject({ title: 'Lentil soup', star: 'household' });
+  expect((await owner.put(`/api/kitchen/recipes/${made.id}/star`, { which: 'nope', on: true })).status).toBe(422);
+
+  // Sections: everyone reads them with their profile; a person in charge changes them; others are refused.
+  expect((await kid.get('/api/life')).json.features.every((f: { on: boolean }) => f.on)).toBe(true);
+  expect((await hank.put('/api/features', { off: ['pantry'] })).status).toBe(403);
+  expect((await kid.put('/api/features', { off: ['pantry'] })).status).toBe(403);
+  const saved = await owner.put('/api/features', { off: ['pantry'] });
+  expect(saved.status).toBe(200);
+  expect(saved.json.features.filter((f: { on: boolean }) => !f.on).map((f: { key: string }) => f.key)).toEqual(['pantry']);
+  expect((await kid.get('/api/life')).json.features.filter((f: { on: boolean }) => !f.on).map((f: { key: string }) => f.key)).toEqual(['pantry']);
+  expect((await owner.put('/api/features', { off: ['nonsense'] })).status).toBe(400);
+});
+
+it('a kid sees the allergy flags and status but not the setup, its words or its swaps; a helper none of it', () => {
+  for (const part of ['kitchen/allergies', 'kitchen/allergies/words/3']) expect(refusal('kid', 'GET', `/api/${part}`, []), part).toBe(ADULTS);
+  for (const part of ['kitchen/allergies/recipes', 'kitchen/allergies/recipes/4', 'kitchen/allergies/status']) {
+    expect(refusal('kid', 'GET', `/api/${part}`, []), part).toBeNull();
+    expect(refusal('helper', 'GET', `/api/${part}`, ['kitchen/grocery']), part).not.toBeNull();
+  }
+  expect(refusal('kid', 'PUT', '/api/kitchen/allergies/watch', [])).toBe(ADULTS);
+  expect(refusal('kid', 'POST', '/api/kitchen/allergies/check', [])).toBe(ADULTS);
+  expect(refusal('helper', 'GET', '/api/kitchen/allergies', ['kitchen/grocery'])).not.toBeNull();
+  expect(refusal('adult', 'GET', '/api/kitchen/allergies', [])).toBeNull();
+});
+
+it('a kid sign-in sees the collection and checks a copy out to themselves, but not the borrower list, and a helper none of it', () => {
+  expect(refusal('kid', 'GET', '/api/media/out', [])).toBeNull();
+  expect(refusal('kid', 'GET', '/api/media/borrowers', [])).toBe(ADULTS);
+  for (const path of ['/api/media/copies/3/check-out', '/api/media/copies/3/check-in']) {
+    expect(refusal('kid', 'POST', path, [])).toBeNull();
+    expect(refusal('helper', 'POST', path, ['kitchen/grocery'])).not.toBeNull();
+    expect(refusal('adult', 'POST', path, [])).toBeNull();
+  }
+});
+
+// ---------- helpers see only what is given to them ----------
+it('a helper sees only the chores and lists an adult gave them, in every address, search and Home included', async () => {
+  const { owner, helperId } = await household();
+  const dishes = (await owner.post('/api/things/upkeep', { name: 'Wash the dishes', kind: 'chore' })).json.id as number;
+  const trash = (await owner.post('/api/things/upkeep', { name: 'Take out the trash', kind: 'chore' })).json.id as number;
+  const rex = (await owner.post('/api/things/pets', { name: 'Rex', species: 'Dog' })).json.id as number;
+  const times = [{ name: 'Morning', steps: [{ words: 'Fill the bowl' }] }];
+  const feed = (await owner.post('/api/routines', { name: 'Feed Rex', for_pet: rex, times })).json;
+  const walk = (await owner.post('/api/routines', { name: 'Walk Rex', for_pet: rex, times })).json;
+  const parts = ['things/upkeep', 'routines', 'routine-day'];
+  expect((await owner.put(`/api/household/signins/${helperId}`, { parts })).status).toBe(200);
+  const loretta = await signedIn('loretta');
+  // Nothing given yet: empty answers, and nothing opens by number.
+  expect((await loretta.get('/api/things/upkeep')).json).toEqual([]);
+  expect((await loretta.get('/api/routines')).json).toEqual([]);
+  expect((await loretta.get('/api/routine-day')).json).toEqual([]);
+  expect((await loretta.get(`/api/things/upkeep/${dishes}`)).status).toBe(404);
+  // An adult gives one chore and one list.
+  const gave = await owner.put(`/api/household/signins/${helperId}`, { gives: { chores: [dishes], lists: [feed.id] } });
+  expect(gave.status).toBe(200);
+  expect(gave.json.signins.find((x: { id: number }) => x.id === helperId).gives).toMatchObject({ chores: [dishes], lists: [feed.id], sees_all_chores: false, sees_all_lists: false });
+  expect((await loretta.get('/api/things/upkeep')).json.map((j: { name: string }) => j.name)).toEqual(['Wash the dishes']);
+  expect((await loretta.get('/api/routines')).json.map((r: { name: string }) => r.name)).toEqual(['Feed Rex']);
+  expect((await loretta.get('/api/routine-day')).json.map((t: { routine: string }) => t.routine)).toEqual(['Feed Rex']);
+  // The rest is not found, to look at or to check off.
+  for (const address of [`/api/things/upkeep/${trash}`, `/api/routines/${walk.id}`, `/api/routines/${walk.id}/history`]) expect([address, (await loretta.get(address)).status]).toEqual([address, 404]);
+  expect((await loretta.post(`/api/things/upkeep/${trash}/done`, {})).status).toBe(404);
+  const walkStep = walk.times[0].steps[0].id as number;
+  const feedStep = feed.times[0].steps[0].id as number;
+  expect((await loretta.put(`/api/routine-day/steps/${walkStep}`, { done: true })).status).toBe(404);
+  expect((await loretta.get(`/api/routine-day/times/${walk.times[0].id}`)).status).toBe(404);
+  // What was given still checks off, and nothing can be added, changed or removed.
+  expect((await loretta.post(`/api/things/upkeep/${dishes}/done`, {})).status).toBe(201);
+  expect((await loretta.put(`/api/routine-day/steps/${feedStep}`, { done: true })).status).toBe(200);
+  expect((await loretta.delete(`/api/things/upkeep/${dishes}`)).status).toBe(403);
+  expect((await loretta.post('/api/things/upkeep', { name: 'Mine', kind: 'chore' })).status).toBe(403);
+  // Search, Home, the start page, the exports and the way to give things are for adults.
+  for (const address of ['/api/search?q=trash', '/api/search?q=Rex', '/api/home', '/api/start', '/api/export', '/api/household', '/api/things/upkeep/chart', '/api/things/upkeep/scores', '/api/trash']) {
+    expect([address, (await loretta.get(address)).status === 200 && address !== '/api/trash']).toEqual([address, false]);
+  }
+  expect((await loretta.put(`/api/household/signins/${helperId}`, { gives: { chores: [trash] } })).status).toBe(403);
+  // Only a chore and a list a helper can have may be given; a chore not given stays untouched.
+  expect((await owner.put(`/api/household/signins/${helperId}`, { gives: { chores: [99999] } })).status).toBe(404);
+  const mine = (await owner.post('/api/routines', { name: 'My own morning', times })).json;
+  expect((await owner.put(`/api/household/signins/${helperId}`, { gives: { lists: [mine.id] } })).status).toBe(404);
+  expect((await owner.get('/api/things/upkeep')).json.length).toBe(2);
+  // Kids are unchanged: Charlie still sees every chore.
+  const charlie = await signedIn('charlie');
+  expect((await charlie.get('/api/things/upkeep')).status).toBe(200);
+  // A new address is listed for keys on purpose: none of this adds one (apiKeys.test.ts walks the table).
 });

@@ -41,7 +41,7 @@ const bossContext = await phone();
 const boss = await bossContext.newPage();
 watch(boss, 'boss');
 await signIn(boss, 'boss', true);
-await boss.goto(`${base}/settings/account`); await wait(1500);
+await boss.goto(`${base}/settings/people`); await wait(1500);
 const card = household(boss);
 await card.scrollIntoViewIfNeeded();
 await card.getByLabel("A child's name").fill('Charlie'); await card.getByRole('button', { name: 'Add a child' }).click(); await wait(900);
