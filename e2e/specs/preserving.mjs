@@ -186,6 +186,42 @@ await page.locator('[data-seal-check]').getByRole('button', { name: 'Yes' }).cli
 say('Yes ends it', (await send('GET', '/api/kitchen/pantry/preserving')).seals.length === 0 && !/Did all 3 seal/.test(await page.locator('main').innerText()));
 say('the front page fits 375px with no sideways scroll', await noSideways());
 
+// ---------- part 2, A: jar labels, the scan code and "We opened one" ----------
+const jam = await send('POST', '/api/kitchen/pantry/preserving', { what: 'Strawberry jam', method: 'Water bath canning', source: 'Ball book', count: 6, size: 'half-pint', made_on: inDays(-2) });
+await page.goto(base + '/pantry'); await wait(1000);
+await page.getByRole('button', { name: 'Batches', exact: true }).click(); await wait(700);
+await page.locator('[data-batch-log]', { hasText: 'Strawberry jam' }).getByRole('link', { name: 'Print labels' }).click(); await wait(1500);
+say('Print labels opens the sticker sheet for that batch: ' + page.url(), page.url().endsWith(`/things/stickers?batch=${jam.id}`));
+say('the sheet says Labels for Strawberry jam, with one label for each of the 6 jars', await page.getByRole('heading', { name: 'Labels for Strawberry jam' }).isVisible() && await page.locator('.sticker-sheet li').count() === 6);
+const label = page.locator('.sticker-sheet li').first();
+say('a label says what it is and the put-up day', (await label.innerText()).includes('Strawberry jam') && /Put up [A-Z][a-z]{2} \d{1,2}, \d{4}/.test(await label.innerText()));
+say('its scan code is a picture drawn on the device and the address is inside Life Is: ' + (await label.getAttribute('data-address')), (await label.locator('img').getAttribute('src')).startsWith('data:') && (await label.getAttribute('data-address')) === `${base}/pantry/batch/${jam.id}`);
+await page.getByLabel('How many labels').fill('4'); await wait(900);
+say('How many changes the number of labels', await page.locator('.sticker-sheet li').count() === 4);
+say('labels page fits 375px with no sideways scroll and its controls are 44px tall: ' + JSON.stringify(await tooSmall([page.locator('main button'), page.locator('main input'), page.locator('main select'), page.locator('main a')])),
+  await noSideways() && (await tooSmall([page.locator('main button'), page.locator('main input'), page.locator('main select')])).length === 0);
+await shot('labels');
+await page.emulateMedia({ media: 'print' });
+await page.locator('.sticker-sheet').screenshot({ path: `${shots}/preserving-labels-print-375.png` });
+say('printing shows only the labels, none of the page controls', !(await page.getByRole('button', { name: /^Print/ }).isVisible()));
+await page.emulateMedia({ media: 'screen' });
+// A visitor who is not signed in sees the sign-in page, not the batch.
+const stranger = await browser.newContext({ viewport: { width: 375, height: 812 } });
+const out = await stranger.newPage();
+await out.goto(`${base}/pantry/batch/${jam.id}`); await out.waitForTimeout(1500);
+const outText = await out.locator('body').innerText();
+say('the scan code means nothing to someone who is not signed in', !/Strawberry jam/.test(outText) && /Sign in/i.test(outText));
+say('and the server answers them 401', (await out.evaluate(async (a) => (await fetch(a)).status, `/api/kitchen/pantry/preserving/${jam.id}`)) === 401);
+await stranger.close();
+// The address a label carries opens the batch, with a button to use one jar.
+await page.goto(`${base}/pantry/batch/${jam.id}`); await wait(1200);
+say('the scan code opens the batch with We opened one', (await page.locator('[data-batch-page]').innerText()).includes('Strawberry jam') && await page.getByRole('button', { name: 'We opened one' }).isVisible());
+say('it says what was made and how many are left', /Made 6 jars, half-pint\. 6 left\./.test(await text()));
+await page.getByRole('button', { name: 'We opened one' }).click(); await wait(900);
+say('We opened one uses one jar from its pantry line: ' + (await found('Strawberry jam'))?.quantity, (await found('Strawberry jam'))?.quantity === 5 && /Opened one\. 5 left\./.test(await text()));
+say('the batch page fits 375px, controls 44px', await noSideways() && (await tooSmall([page.locator('main button'), page.locator('main a')])).length === 0);
+await shot('opened');
+
 say('the browser itself never talked to anyone but Life Is: ' + ([...outside].join(', ') || 'no one'), outside.size === 0);
 console.log(bad.length ? 'PROBLEMS SEEN:\n' + bad.join('\n') : 'no failed requests, no page errors');
 await browser.close();

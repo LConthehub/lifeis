@@ -9,8 +9,10 @@
  * unless the person sets it. The quick buttons for one come only from days this household picked before for the same method.
  * For the two canning methods the form asks where the recipe is from, and the next morning asks if the jars sealed.
  *
- * Left for a later part (not built): jars, lids and rings as linked things, labels and scan codes, the garden's "Put some up",
- * and a canner or dehydrator linked to a batch. The log row has room for them: add columns, nothing here needs to move.
+ * Part 2: a batch can say which jars, lids and rings it used, by size. Those are Things (empty jars, lids, rings), counted
+ * down when the batch is put up. When a jar is eaten (anywhere in the pantry, or "We opened one") one empty jar and its ring go
+ * back to Things; the lid is used up and never comes back. A batch can also be linked to the canner or dehydrator it was made in.
+ * A household with no jar sizes set up sees none of this. Labels with scan codes and the garden's "Put some up" are on the pages.
  */
 import { atomic, type Db, type Queries } from './db.ts';
 import { Problem } from './problem.ts';
@@ -46,7 +48,25 @@ export type PreserveBatch = {
   /** The two canning methods only: 'pending' until the next morning's question is answered. */
   seal_state: 'pending' | 'done' | null;
   unsealed: number;
+  /** The jar size set up under "Jars and lids" that this batch took from, with how many of each. */
+  supply_size: string | null;
+  jars_used: number;
+  lids_used: number;
+  rings_used: number;
+  /** How many of the empty jars (and rings) have gone back to Things as the jars were eaten. */
+  jars_back: number;
+  rings_back: number;
+  /** The canner, dehydrator or other thing it was made in. */
+  gear: { id: number; name: string } | null;
 };
+
+/** A thing that counts jars, lids or rings. */
+export type ThingBit = { id: number; name: string; quantity: number | null; low_at: number | null; low: boolean };
+export type Supply = { id: number; size: string; jar: ThingBit | null; lid: ThingBit | null; ring: ThingBit | null };
+/** One of the person's things, or a new one made with this many. */
+export type ThingChoice = { item_id?: number | null; make?: number | null; low_at?: number | null } | null;
+export type SupplyInput = { size: string; jar?: ThingChoice; lid?: ThingChoice; ring?: ThingChoice };
+export type Used = { size: string; jars?: number | null; lids?: number | null; rings?: number | null };
 
 export type PreserveInput = {
   what: string;
@@ -59,13 +79,20 @@ export type PreserveInput = {
   note?: string | null;
   use_by?: string | null;
   place_id?: number | null;
+  /** Which jars, lids and rings it took, by a size from "Jars and lids". */
+  used?: Used | null;
+  /** The canner or dehydrator (one of the person's things). */
+  gear_id?: number | null;
 };
 
 type Row = {
   id: number; owner_id: number; what: string; method: string; source: string | null; made_on: string; count: number; unit: string; size: string | null; note: string | null;
   use_by: string | null; place_id: number | null; pantry_id: number | null; pantry_batch_id: number | null; seal_state: string | null; unsealed: number;
   ended_on: string | null; next_year: string | null; created_at: string;
+  supply_size: string | null; jar_item_id: number | null; ring_item_id: number | null; jars_taken: number; lids_taken: number; rings_taken: number; jars_back: number; rings_back: number;
+  gear_item_id: number | null;
 };
+type SupplyRow = { id: number; size: string; jar_item_id: number | null; lid_item_id: number | null; ring_item_id: number | null };
 
 /** Where a log row's jars are in the pantry. */
 export type JarRef = { id: number; pantry_id: number; batch_id: number | null; place_id: number | null; use_by: string | null; count: number };
@@ -82,7 +109,9 @@ export type PreserveContext = {
   /** Add jars to the pantry as their own batch. */
   putJars(q: Queries, body: { name: string; count: number; unit: string; place_id: number | null; expires_on: string | null; frozen_on: string | null }): Promise<{ pantry_id: number; batch_id: number | null }>;
   /** How many of this batch are in the pantry, and the day it last changed (for when it ran out). */
-  jarsLeft(q: Queries, ref: JarRef): Promise<{ left: number; changed_on: string | null }>;
+  jarsLeft(q: Queries, ref: JarRef): Promise<{ left: number; changed_on: string | null; found: boolean }>;
+  /** Make a thing (a kitchen tool) that counts jars, lids or rings. Returns its id. */
+  makeThing(name: string, quantity: number, unit: string, lowAt: number | null): Promise<number>;
   /** Take some of this batch out of the pantry. */
   takeJars(q: Queries, ref: JarRef, count: number): Promise<void>;
 };
@@ -92,12 +121,47 @@ const isCanning = (method: string) => CANNING.includes(method);
 export function preservingPart(ctx: PreserveContext) {
   const { db, owner, now, today, mine } = ctx;
 
+  const MAX_USED = 1000;
+  const first = (text: string) => (text ? text[0]!.toUpperCase() + text.slice(1) : text);
+  const bit = (r: { id: number; name: string; quantity: number | null; low_at: number | null }): ThingBit => ({
+    id: r.id, name: r.name, quantity: r.quantity, low_at: r.low_at, low: r.low_at !== null && r.quantity !== null && r.quantity <= r.low_at,
+  });
+  /** One of the person's own things, not a private one and not one already gone. */
+  const thingRow = (q: Queries, id: number | null) => (id === null ? Promise.resolve(undefined)
+    : q.get<{ id: number; name: string; quantity: number | null; low_at: number | null }>(
+      `SELECT i.id, i.name, i.quantity, i.low_at FROM items i JOIN kinds k ON k.id = i.kind_id WHERE i.id = ? AND i.owner_id = ? AND k.guard IS NULL AND i.gone_on IS NULL`, [id, owner]));
+  const thingBit = async (q: Queries, id: number | null): Promise<ThingBit | null> => { const r = await thingRow(q, id); return r ? bit(r) : null; };
+  /** A thing with a number goes down (never below 0) or up. A thing kept as "some" is left alone. */
+  const moveThing = (q: Queries, id: number, by: number) => q.run(
+    'UPDATE items SET quantity = MAX(0, quantity + ?), updated_at = ? WHERE id = ? AND owner_id = ? AND quantity IS NOT NULL', [by, now(), id, owner]);
+
+  async function supplyRows(q: Queries): Promise<Supply[]> {
+    const rows = await q.all<SupplyRow>('SELECT id, size, jar_item_id, lid_item_id, ring_item_id FROM preserve_supplies WHERE owner_id = ? ORDER BY size COLLATE NOCASE, id', [owner]);
+    const out: Supply[] = [];
+    for (const r of rows) out.push({ id: r.id, size: r.size, jar: await thingBit(q, r.jar_item_id), lid: await thingBit(q, r.lid_item_id), ring: await thingBit(q, r.ring_item_id) });
+    return out;
+  }
+
   const refOf = (row: Row): JarRef | null => (row.pantry_id === null ? null : { id: row.id, pantry_id: row.pantry_id, batch_id: row.pantry_batch_id, place_id: row.place_id, use_by: row.use_by, count: row.count });
 
   async function show(q: Queries, row: Row): Promise<PreserveBatch> {
     const ref = refOf(row);
-    const there = ref ? await ctx.jarsLeft(q, ref) : { left: 0, changed_on: null };
+    const there = ref ? await ctx.jarsLeft(q, ref) : { left: 0, changed_on: null, found: false };
     const left = Math.max(0, Math.min(row.count - row.unsealed, there.left));
+    // A jar eaten (used anywhere in the pantry) sends one empty jar and its ring back to Things. Only when the jars are really found in the pantry.
+    if (there.found && (row.jar_item_id !== null || row.ring_item_id !== null)) {
+      const eaten = Math.max(0, row.count - row.unsealed - left);
+      const back = async (item: number | null, taken: number, had: number, column: 'jars_back' | 'rings_back') => {
+        const should = Math.min(eaten, taken);
+        if (item === null || should <= had) return had;
+        if (await thingRow(q, item)) await moveThing(q, item, should - had);
+        else return had;
+        await q.run(`UPDATE preserve_batches SET ${column} = ? WHERE id = ?`, [should, row.id]);
+        return should;
+      };
+      row.jars_back = await back(row.jar_item_id, row.jars_taken, row.jars_back, 'jars_back');
+      row.rings_back = await back(row.ring_item_id, row.rings_taken, row.rings_back, 'rings_back');
+    }
     let ended = row.ended_on;
     if (left === 0 && ended === null) {
       ended = there.changed_on && there.changed_on >= row.made_on && there.changed_on <= today() ? there.changed_on : today();
@@ -110,7 +174,14 @@ export function preservingPart(ctx: PreserveContext) {
       id: row.id, what: row.what, method: row.method, source: row.source, made_on: row.made_on, year: Number(row.made_on.slice(0, 4)), count: row.count, unit: row.unit,
       size: row.size, note: row.note, use_by: row.use_by, place: await ctx.placePath(q, row.place_id).catch(() => null), place_id: row.place_id, left, ended_on: ended, next_year: row.next_year,
       seal_state: row.seal_state === 'pending' || row.seal_state === 'done' ? row.seal_state : null, unsealed: row.unsealed,
+      supply_size: row.supply_size, jars_used: row.jars_taken, lids_used: row.lids_taken, rings_used: row.rings_taken, jars_back: row.jars_back, rings_back: row.rings_back,
+      gear: await gearOf(q, row.gear_item_id),
     };
+  }
+
+  async function gearOf(q: Queries, id: number | null): Promise<{ id: number; name: string } | null> {
+    const r = await thingRow(q, id);
+    return r ? { id: r.id, name: r.name } : null;
   }
 
   async function one(q: Queries, id: number): Promise<Row> {
@@ -137,7 +208,7 @@ export function preservingPart(ctx: PreserveContext) {
 
   const part = {
     /** The batches (newest first), the seal checks that are due, and the use-by quick buttons. */
-    async preserving(): Promise<{ methods: readonly string[]; canning: string[]; sources: readonly string[]; units: readonly string[]; batches: PreserveBatch[]; seals: PreserveBatch[]; quick: Record<string, number[]> }> {
+    async preserving(): Promise<{ methods: readonly string[]; canning: string[]; sources: readonly string[]; units: readonly string[]; batches: PreserveBatch[]; seals: PreserveBatch[]; quick: Record<string, number[]>; supplies: Supply[] }> {
       const rows = await db.all<Row>(`SELECT * FROM preserve_batches WHERE ${mine()} ORDER BY made_on DESC, id DESC`);
       const batches: PreserveBatch[] = [];
       for (const row of rows) batches.push(await show(db, row));
@@ -146,8 +217,64 @@ export function preservingPart(ctx: PreserveContext) {
         // From the morning after it was put up, until it is answered.
         seals: batches.filter((b) => b.seal_state === 'pending' && b.made_on < today()).reverse(),
         quick: quickDays(rows),
+        supplies: await supplyRows(db),
       };
     },
+
+    /** Jars (and rings) that came back to Things as jars were eaten, for every batch that took some. Cheap when none did. */
+    async returnJars(): Promise<void> {
+      const rows = await db.all<Row>(`SELECT * FROM preserve_batches WHERE ${mine()} AND (jar_item_id IS NOT NULL OR ring_item_id IS NOT NULL) AND (jars_back < jars_taken OR rings_back < rings_taken)`);
+      for (const row of rows) await show(db, row);
+    },
+
+    /** The jar sizes set up, each with its things (empty jars, lids, rings) and how many are in each. */
+    supplies(): Promise<Supply[]> { return supplyRows(db); },
+
+    /** Set up a jar size. Each of jars, lids and rings is one of the person's things, a new one made with this many, or not counted. */
+    async addSupply(body: SupplyInput): Promise<Supply[]> {
+      const size = clean(body.size, 40);
+      if (!size) throw new Problem(400, 'Say the size, like pint.');
+      if (await db.get('SELECT 1 AS x FROM preserve_supplies WHERE owner_id = ? AND size = ? COLLATE NOCASE', [owner, size])) throw new Problem(409, `${first(size)} is already set up.`);
+      const roles = [['jar', body.jar, `${first(size)} jars (empty)`], ['lid', body.lid, `${first(size)} lids`], ['ring', body.ring, `${first(size)} rings`]] as const;
+      // Look at every pick before anything is made.
+      for (const [, choice] of roles) {
+        if (!choice) continue;
+        if (choice.item_id != null && !(await thingRow(db, choice.item_id))) throw new Problem(404, "That thing isn't here anymore.");
+        if (choice.item_id == null && choice.make != null && !(Number.isInteger(choice.make) && choice.make >= 0 && choice.make <= 100000)) throw new Problem(400, 'Say how many you have, 0 or more.');
+        if (choice.low_at != null && !(choice.low_at >= 0 && choice.low_at < 1e6)) throw new Problem(400, '"Running low" is an amount, 0 or more.');
+      }
+      const ids: (number | null)[] = [];
+      for (const [role, choice, name] of roles) {
+        if (!choice) ids.push(null);
+        else if (choice.item_id != null) ids.push(choice.item_id);
+        else if (choice.make != null) ids.push(await ctx.makeThing(name, choice.make, role, role === 'lid' ? choice.low_at ?? null : null));
+        else ids.push(null);
+      }
+      if (ids.every((id) => id === null)) throw new Problem(400, 'Pick or make at least one of jars, lids and rings.');
+      await db.run('INSERT INTO preserve_supplies (owner_id, size, jar_item_id, lid_item_id, ring_item_id, created_at) VALUES (?, ?, ?, ?, ?, ?)', [owner, size, ids[0] ?? null, ids[1] ?? null, ids[2] ?? null, now()]);
+      return supplyRows(db);
+    },
+
+    /** Stop counting a jar size. The things stay in Things. */
+    async removeSupply(id: number): Promise<Supply[]> {
+      await db.run('DELETE FROM preserve_supplies WHERE id = ? AND owner_id = ?', [id, owner]);
+      return supplyRows(db);
+    },
+
+    /** "We opened one": one jar is used from the batch's pantry line, the same as using it in the pantry. */
+    async openOne(id: number): Promise<PreserveBatch> {
+      return atomic(db, async (tx) => {
+        const row = await one(tx, id);
+        const ref = refOf(row);
+        const there = ref ? await ctx.jarsLeft(tx, ref) : null;
+        if (!ref || !there?.found || there.left < 1) throw new Problem(400, "There isn't one left in the pantry to open. Change the amount in the pantry if you have more.");
+        await ctx.takeJars(tx, ref, 1);
+        return show(tx, await one(tx, id));
+      });
+    },
+
+    /** One batch, for the page its label opens. */
+    async batch(id: number): Promise<PreserveBatch> { return show(db, await one(db, id)); },
 
     /** Only the seal checks that are due (for the front page). */
     async sealChecks(): Promise<PreserveBatch[]> {
@@ -174,13 +301,30 @@ export function preservingPart(ctx: PreserveContext) {
       const useBy = body.use_by || null;
       if (useBy) dayNumber(useBy);
       return atomic(db, async (tx) => {
+        // Which jars, lids and rings it took, by a size set up under "Jars and lids". Nothing set up, nothing taken.
+        let took: { size: string; jars: number; lids: number; rings: number; row: SupplyRow } | null = null;
+        if (body.used?.size) {
+          const sup = await tx.get<SupplyRow>('SELECT id, size, jar_item_id, lid_item_id, ring_item_id FROM preserve_supplies WHERE owner_id = ? AND size = ? COLLATE NOCASE', [owner, body.used.size]);
+          if (!sup) throw new Problem(404, "That jar size isn't set up.");
+          const n = (v: number | null | undefined) => { const x = v ?? 0; if (!Number.isInteger(x) || x < 0 || x > MAX_USED) throw new Problem(400, `Say how many, from 0 to ${MAX_USED}.`); return x; };
+          took = { size: sup.size, jars: sup.jar_item_id === null ? 0 : n(body.used.jars), lids: sup.lid_item_id === null ? 0 : n(body.used.lids), rings: sup.ring_item_id === null ? 0 : n(body.used.rings), row: sup };
+        }
+        if (body.gear_id != null && !(await thingRow(tx, body.gear_id))) throw new Problem(404, "That thing isn't here anymore.");
         const path = await ctx.placePath(tx, body.place_id ?? null, true);
         const frozen = body.method === 'Freezing' && isFreezerPath(path) ? made : null;
         const put = await ctx.putJars(tx, { name: what, count, unit, place_id: body.place_id ?? null, expires_on: useBy, frozen_on: frozen });
         const added = await tx.run(
-          `INSERT INTO preserve_batches (owner_id, what, method, source, made_on, count, unit, size, note, use_by, place_id, pantry_id, pantry_batch_id, seal_state, created_at)
-           VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-          [owner, what, body.method, source, made, count, unit, clean(body.size, 40), clean(body.note, 500), useBy, body.place_id ?? null, put.pantry_id, put.batch_id, canning ? 'pending' : null, now()]);
+          `INSERT INTO preserve_batches (owner_id, what, method, source, made_on, count, unit, size, note, use_by, place_id, pantry_id, pantry_batch_id, seal_state, created_at,
+             supply_size, jar_item_id, ring_item_id, jars_taken, lids_taken, rings_taken, gear_item_id)
+           VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+          [owner, what, body.method, source, made, count, unit, clean(body.size, 40) ?? (took ? took.size : null), clean(body.note, 500), useBy, body.place_id ?? null, put.pantry_id, put.batch_id, canning ? 'pending' : null, now(),
+            took ? took.size : null, took && took.jars > 0 ? took.row.jar_item_id : null, took && took.rings > 0 ? took.row.ring_item_id : null,
+            took?.jars ?? 0, took?.lids ?? 0, took?.rings ?? 0, body.gear_id ?? null]);
+        if (took) {
+          if (took.jars > 0 && took.row.jar_item_id !== null) await moveThing(tx, took.row.jar_item_id, -took.jars);
+          if (took.lids > 0 && took.row.lid_item_id !== null) await moveThing(tx, took.row.lid_item_id, -took.lids);
+          if (took.rings > 0 && took.row.ring_item_id !== null) await moveThing(tx, took.row.ring_item_id, -took.rings);
+        }
         return show(tx, await one(tx, added.lastId));
       });
     },
@@ -207,7 +351,7 @@ export function preservingPart(ctx: PreserveContext) {
      * Fix a logged batch. The count is not here: the jars are pantry food, and their number is changed in the pantry.
      * The pantry line keeps the name it was given. A method that is not canning clears the source and any pending seal check.
      */
-    async change(id: number, body: { what?: string; method?: string; source?: string | null; made_on?: string | null; size?: string | null; note?: string | null }): Promise<PreserveBatch> {
+    async change(id: number, body: { what?: string; method?: string; source?: string | null; made_on?: string | null; size?: string | null; note?: string | null; gear_id?: number | null }): Promise<PreserveBatch> {
       return atomic(db, async (tx) => {
         const row = await one(tx, id);
         const what = body.what === undefined ? row.what : clean(body.what, 120);
@@ -217,6 +361,8 @@ export function preservingPart(ctx: PreserveContext) {
         const made = body.made_on === undefined ? row.made_on : body.made_on || row.made_on;
         dayNumber(made);
         const canning = isCanning(method);
+        if (body.gear_id != null && !(await thingRow(tx, body.gear_id))) throw new Problem(404, "That thing isn't here anymore.");
+        if (body.gear_id !== undefined) await tx.run('UPDATE preserve_batches SET gear_item_id = ? WHERE id = ?', [body.gear_id, id]);
         const source = !canning ? null : body.source === undefined ? row.source : body.source || null;
         if (source !== null && !(SOURCES as readonly string[]).includes(source)) throw new Problem(400, 'Pick where the recipe is from.');
         // Leaving canning ends a seal check that was waiting. One that was answered stays as the record it is.

@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { Link } from 'react-router-dom';
 import axios from 'axios';
 import Modal, { Field, inputClass, buttonClass, quietButtonClass, cardClass, errorMessage } from './ui';
 import PlacePicker from './PlacePicker';
@@ -231,6 +232,7 @@ function BatchCard({ b, adult, data, onMakeAgain, onChanged }) {
           ) : (
             <div className="flex flex-wrap gap-2">
               <button type="button" onClick={() => onMakeAgain(b)} className={`${quietButtonClass} min-h-[44px]`}>Make again</button>
+              <Link to={`/things/stickers?batch=${b.id}`} className={`${quietButtonClass} inline-flex min-h-[44px] items-center`}>Print labels</Link>
               <button type="button" onClick={() => setEditing(true)} className={`${quietButtonClass} min-h-[44px]`}>Edit</button>
               <button type="button" onClick={() => setSure(true)} className={`${quietButtonClass} min-h-[44px] !text-red-700 dark:!text-red-300`}>Delete</button>
             </div>

@@ -15,6 +15,7 @@ const Groceries = lazyPage(() => import('./pages/Groceries'));
 const SharedGroceries = lazyPage(() => import('./pages/SharedGroceries'));
 const SharedChores = lazyPage(() => import('./pages/SharedChores'));
 const Pantry = lazyPage(() => import('./pages/Pantry'));
+const BatchPage = lazyPage(() => import('./pages/BatchPage'));
 const Settings = lazyPage(() => import('./pages/Settings'));
 const Things = lazyPage(() => import('./pages/Things'));
 const KindsPage = lazyPage(() => import('./pages/Things').then((m) => ({ default: m.KindsPage })));
@@ -496,6 +497,7 @@ function Shell({ user, demo = false, onLogout, onHide = null }) {
           <Route path="/week" element={<Week />} />
           <Route path="/groceries" element={adult ? <Groceries /> : <SharedGroceries user={user} />} />
           <Route path="/pantry" element={<Pantry />} />
+          <Route path="/pantry/batch/:id" element={<BatchPage />} />
           <Route path="/prices" element={<Prices />} />
           <Route path="/things" element={<Things />} />
           <Route path="/things/kinds" element={<KindsPage />} />

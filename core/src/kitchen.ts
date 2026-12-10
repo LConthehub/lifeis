@@ -16,7 +16,7 @@
  * them or none (a transaction).
  */
 import { atomic, type Db, type Queries, type Value } from './db.ts';
-import { MAX_THING_PHOTO, placePaths } from './inventory.ts';
+import { MAX_THING_PHOTO, inventory, placePaths } from './inventory.ts';
 import type {
   EquipmentInput, EquipmentShortage, ExportFile, GroceryItem, Ingredient, Meal, MealName, PantryBatch, PantryInput, PantryItem, Part, PlanInput, PlannedMeal, Recipe,
   RecipeCooked, RecipeEquipment, RecipeInput, RecipeLine, RecipeSummary,
@@ -39,6 +39,8 @@ import { isFreezerPath, isFridgePath, thawUseByDays } from './thaw.ts';
 import { openedUseByDays } from './opened.ts';
 import { leftoversPart } from './leftovers.ts';
 import { preservingPart, type JarRef } from './preserving.ts';
+import { readyByName } from './catalog.ts';
+import { makeReadyKind } from './readyKinds.ts';
 import { coldFoods, coldOfAisle } from './coldLast.ts';
 import { noteCheckOff, takeBackCheckOff } from './aisleLearn.ts';
 import { snapOf, snapOn } from './snap.ts';
@@ -1670,10 +1672,16 @@ export function kitchen(db: Db, owner: number, clock: Clock = () => new Date()) 
     },
     async jarsLeft(q, ref) {
       const row = await q.get<PantryRow & { updated_at: string }>(`SELECT * FROM pantry WHERE id = ? AND ${mine()}`, [ref.pantry_id]);
-      if (!row) return { left: 0, changed_on: null };
-      if (row.quantity === null) return { left: ref.count, changed_on: null };
+      if (!row) return { left: 0, changed_on: null, found: false };
+      if (row.quantity === null) return { left: ref.count, changed_on: null, found: false };
       const { at } = await jarsPart(q, row, ref);
-      return { left: at ? at.quantity : 0, changed_on: row.updated_at ? row.updated_at.slice(0, 10) : null };
+      return { left: at ? at.quantity : 0, changed_on: row.updated_at ? row.updated_at.slice(0, 10) : null, found: Boolean(at) };
+    },
+    async makeThing(name, quantity, unit, lowAt) {
+      const ready = readyByName('Kitchen tools and utensils');
+      if (!ready) throw new Problem(404, "Couldn't make that thing.");
+      const kind = await makeReadyKind(db, owner, ready, now());
+      return (await inventory(db, owner, clock).createItem({ kind_id: kind.id, name, quantity, unit, low_at: lowAt })).id;
     },
     async takeJars(q, ref, count) {
       const row = await q.get<PantryRow>(`SELECT * FROM pantry WHERE id = ? AND ${mine()}`, [ref.pantry_id]);
@@ -2074,6 +2082,7 @@ export function kitchen(db: Db, owner: number, clock: Clock = () => new Date()) 
      */
     async listPantry(opening = false): Promise<{ items: (PantryItem & { tag_list?: TagRef[] })[]; low: string[]; expiring: string[]; fridges: { id: number; path: string }[]; snap_on: boolean }> {
       if (opening || await db.get('SELECT 1 AS x FROM pantry WHERE owner_id = ? LIMIT 1', [owner])) await firstPantryUse(db);
+      await preserving.part.returnJars();
       const rows = await pantryRows(db);
       // Each food's tags, the ones this person can see, on its pantry line.
       const onFood = await tagsOnto(db, owner, 'food', [...new Set(rows.map((row) => row.ingredient_id))]);
