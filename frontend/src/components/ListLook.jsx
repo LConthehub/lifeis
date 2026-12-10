@@ -24,13 +24,13 @@ const GROUPS = [['buy', 'To buy'], ['unsure', 'Not sure'], ['have', 'You have']]
  * the house. A box on each line says whether it goes on the list. Where the pantry has something that may be the
  * same food under another name, the question is asked here, once: "same" joins the two, "keep apart" is remembered.
  */
-export default function ListLook({ start, onDone }) {
+export default function ListLook({ start, onDone, days = 7 }) {
   const [lines, setLines] = useState(null);
   const [on, setOn] = useState({});            // ingredient id: on the list or not, where the person changed it
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
-  const load = useCallback(() => axios.get('/api/kitchen/plan/needs', { params: { start, days: 7 } })
-    .then(({ data }) => setLines(data.lines)).catch((err) => { setLines([]); setError(errorMessage(err, "Couldn't work out the list")); }), [start]);
+  const load = useCallback(() => axios.get('/api/kitchen/plan/needs', { params: { start, days } })
+    .then(({ data }) => setLines(data.lines)).catch((err) => { setLines([]); setError(errorMessage(err, "Couldn't work out the list")); }), [start, days]);
   useEffect(() => { load(); }, [load]);
   if (lines === null) return <p className="text-sm text-gray-500 dark:text-life-300">Working it out…</p>;
 
@@ -50,7 +50,7 @@ export default function ListLook({ start, onDone }) {
     try {
       const leave = [...new Set(lines.filter((line) => goesOn(line) && !picked(line)).map((line) => line.ingredient_id))];
       const add = [...new Set(lines.filter((line) => !goesOn(line) && picked(line)).map((line) => line.ingredient_id))];
-      onDone((await axios.post('/api/kitchen/grocery/from-plan', { start, days: 7, leave, add })).data);
+      onDone((await axios.post('/api/kitchen/grocery/from-plan', { start, days, leave, add })).data);
     } catch (err) { setError(errorMessage(err, "Couldn't make the list")); setBusy(false); }
   };
 

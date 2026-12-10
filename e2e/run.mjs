@@ -129,6 +129,7 @@ const SUITE = [
   { specs: ['webhooks'], account: TRIAL, fixtures: [['hooks', 8105]] },
   { specs: ['apikeys'], account: TRIAL },
   { specs: ['leftovers'], account: TRIAL },
+  { specs: ['two-week-plan'], account: TRIAL },
   { specs: ['shopping-store'], account: TRIAL },
   { specs: ['shopping-tools'], account: TRIAL },
   { specs: ['snap-tags'], account: TRIAL },

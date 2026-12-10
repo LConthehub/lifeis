@@ -35,6 +35,7 @@ import { projects } from './projects.ts';
 import { addDays, clean, dayNumber, todayOf, type Clock } from './small.ts';
 import { MEDIA_TYPES as MEDIA_KINDS } from './media.ts';
 import { attachTags } from './tags.ts';
+import { twoWeeks } from './twoWeeks.ts';
 
 export const ASSISTANT_SERVICE = {
   name: 'An AI assistant',
@@ -241,6 +242,36 @@ export function signReading(said: string): { name: string; price: string | null;
 
 const has = (search: string) => { const word = search.toLowerCase(); return (...texts: (string | null | undefined)[]) => texts.some((t) => (t ?? '').toLowerCase().includes(word)); };
 const dayWords = (day: string) => new Date(`${day}T00:00:00Z`).toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric', timeZone: 'UTC' });
+
+/** What a model is told when it is asked to write 14 dinners. It plans meals; it gives no health or nutrition advice. */
+const PLAN_SYSTEM = 'You plan dinners for one household, one dinner for each day you are given. Prefer their saved recipes, written exactly as named. ' +
+  'Prefer food that needs using soon, and the food they have. Where no saved recipe fits, give a short plain dinner name. Do not repeat the same dinner on back to back days. ' +
+  'Give no health or nutrition advice. Answer with only one JSON object and nothing else, like ' +
+  '{"dinners": [{"day": "2046-03-06", "dinner": "Chicken and rice"}]}, with one entry for each day given, using the days exactly as given.';
+export type DinnerDraft = { day: string; title: string; recipe_id: number | null };
+/** The model's dinners, checked: only the days asked for, once each, in plain short words. A saved recipe is matched by its name. */
+export function dinnerDraft(said: string, days: string[], recipes: { id: number; title: string }[]): DinnerDraft[] {
+  const text = answerOnly(said).replace(/^```[a-z]*\s*|\s*```$/g, '').trim();
+  const json = /[\[{][\s\S]*[\]}]/.exec(text)?.[0];
+  if (!json) return [];
+  let got: unknown;
+  try { got = JSON.parse(json); } catch { return []; }
+  const list = Array.isArray(got) ? got : (got as { dinners?: unknown } | null)?.dinners;
+  if (!Array.isArray(list)) return [];
+  const plain = (t: string) => t.toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim();
+  const byName = new Map(recipes.map((r) => [plain(r.title), r]));
+  const open = new Set(days);
+  const out = new Map<string, DinnerDraft>();
+  for (const one of list) {
+    if (!one || typeof one !== 'object') continue;
+    const { day, dinner } = one as { day?: unknown; dinner?: unknown };
+    const title = typeof dinner === 'string' ? clean(dinner.replace(/[*_`]/g, ''), 100) : null;
+    if (typeof day !== 'string' || !open.has(day) || out.has(day) || !title) continue;
+    const saved = byName.get(plain(title));
+    out.set(day, { day, title: saved ? saved.title : title, recipe_id: saved ? saved.id : null });
+  }
+  return [...out.values()].sort((a, b) => (a.day < b.day ? -1 : 1));
+}
 
 export function assistant(db: Db, owner: number, clock: Clock = () => new Date(), tools?: AssistantTools) {
   async function kept(): Promise<Kept> {
@@ -707,6 +738,46 @@ export function assistant(db: Db, owner: number, clock: Clock = () => new Date()
         .filter((line) => line.length > 0 && line.length <= 160);
       if (steps.length !== 3) throw new Problem(400, "The assistant didn't give three clear steps this time. Nothing was changed. You can try again.");
       return { steps, sent };
+    },
+
+    /**
+     * A draft of dinners for the open days among 14, from the person's assistant. Sent: the days to fill, the pantry's foods and
+     * amounts, the names of the foods that need using soon, and the names of the saved recipes. Nothing else. The draft is
+     * only shown; nothing lands on the Week until the person puts it there (twoWeeks.ts `put`).
+     */
+    async planTwoWeeks(start?: string | null): Promise<{ start: string; draft: DinnerDraft[]; taken: { day: string; title: string }[]; to: string; given: Record<string, unknown> }> {
+      const k = await kept();
+      if (!k.enabled) throw new Problem(409, 'Turn the assistant on in Settings, under "Connections"');
+      if (k.source === 'address' && !isLocal(k.url) && !k.cloud_ok) throw new Problem(409, "The assistant's address isn't on this computer or your network, and a cloud AI hasn't been allowed");
+      const what = await twoWeeks(db, owner, clock).forAssistant(start);
+      if (what.open_days.length === 0) throw new Problem(400, 'Every dinner in those 14 days is already planned.');
+      const limit = k.source === 'phone' ? 40 : 200;
+      const given = {
+        days_to_fill: what.open_days,
+        pantry: what.pantry.slice(0, limit), use_soon: what.use_soon.slice(0, 30), saved_recipes: what.recipes.map((r) => r.title).slice(0, limit),
+      };
+      const prompt = JSON.stringify(given);
+      let text: string;
+      let to: string;
+      if (k.source === 'phone') {
+        const phone = tools!.phone!;
+        to = `${phone.name} on this device`;
+        const state = await phone.check().catch(() => ({ ready: false, why: undefined }));
+        if (!state.ready) throw new Problem(409, state.why ?? `${phone.name} isn't ready on this device.`);
+        try { text = await phone.answer(PLAN_SYSTEM, prompt); } catch { throw new Problem(400, `${phone.name} couldn't answer that. Nothing was changed.`); }
+      } else {
+        to = `${k.model || 'the default model'} at ${k.url}`;
+        const got = await call(k, '/chat/completions', JSON.stringify({
+          ...(k.model ? { model: k.model } : {}), ...tuned(k, 0.4, 4000),
+          messages: [{ role: 'system', content: PLAN_SYSTEM }, { role: 'user', content: prompt }],
+        }));
+        const said = (got.choices as { message?: { content?: unknown } }[] | undefined)?.[0]?.message?.content;
+        if (typeof said !== 'string') throw new Problem(400, "The model's server sent something that isn't an answer");
+        text = said;
+      }
+      const draft = dinnerDraft(text, what.open_days, what.recipes);
+      if (draft.length === 0) throw new Problem(400, "The assistant didn't give a plan this time. Nothing was changed. You can try again.");
+      return { start: what.start, draft, taken: what.taken, to, given };
     },
 
     /**

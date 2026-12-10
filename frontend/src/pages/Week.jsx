@@ -11,6 +11,7 @@ import CookLook from '../components/CookLook';
 import { MealWeekSheet, clockWords } from '../print/FilledSheets';
 import { PrintMenu } from '../print/PrintFrame';
 import CookingView from '../components/CookingView';
+import TwoWeeks from '../components/TwoWeeks';
 import { LeftoverAsk } from '../components/Leftovers';
 import { MoveDayPicker, draggableClass, useDragToDay } from '../components/DragToDay';
 import Modal, { Field, inputClass, buttonClass, quietButtonClass, cardClass, errorMessage, toDateInput, fromDateInput, WeekNav, MoreTools } from '../components/ui';
@@ -31,7 +32,7 @@ export default function Week() {
   const [start, setStart] = useState(() => startOfWeek(new Date()));
   const [meals, setMeals] = useState(null);
   const [adding, setAdding] = useState(null);
-  const [tool, setTool] = useState(null);                  // 'copy', 'templates', 'list' or 'names'
+  const [tool, setTool] = useState(null);                  // 'copy', 'templates', 'list', 'names' or 'plan'
   // A kid looks at the week and does not change it, so the controls that change meal names and meals are not shown to them.
   const adult = useSignInKind() === 'adult';
   const [names, setNames] = useState([]);                  // the four meals and the person's own meal names
@@ -130,6 +131,7 @@ export default function Week() {
     <div className="space-y-4">
       <div className="flex flex-wrap items-center gap-2">
         <h1 className="mr-auto text-xl font-semibold text-life-800 dark:text-life-50">The week</h1>
+        {adult && <button type="button" onClick={() => setTool('plan')} className={quietButtonClass} data-plan-two-weeks>Plan 2 weeks</button>}
         <button type="button" onClick={shop} className={buttonClass}>Make the grocery list</button>
       </div>
       {/* One row of controls, so the meals show sooner: the week, then More for copying, templates, meal names and printing. */}
@@ -228,6 +230,7 @@ export default function Week() {
       {meals && <MealWeekSheet start={start} meals={meals} groceries={groceries} />}
       {tool === 'list' && <Modal title="Before the list" onClose={() => { setTool(null); load(); }}><ListLook start={startText} onDone={listMade} /></Modal>}
       {cooking && <Modal title={`Cooked: ${cooking.recipe_title}`} onClose={() => setCooking(null)}><CookLook target={cookTarget} onDone={cookDone} /></Modal>}
+      {tool === 'plan' && adult && <Modal title="Plan 2 weeks" wide onClose={() => { setTool(null); load(); }}><TwoWeeks onPut={(first) => { setStart(mondayOf(fromDateInput(first))); load(); }} onGroceries={listMade} /></Modal>}
       {tool === 'copy' && <Modal title="Copy this week to…" onClose={() => setTool(null)}><CopyWeek start={start} onDone={copied} /></Modal>}
       {tool === 'names' && <Modal title="Meal names" onClose={() => { setTool(null); load(); }}><MealNames names={names} onChange={(list) => setNames(list)} /></Modal>}
       {tool === 'templates' && <Modal title="Week templates" onClose={() => setTool(null)}><Templates start={start} onDone={copied} /></Modal>}

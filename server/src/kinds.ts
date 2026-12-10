@@ -78,6 +78,8 @@ export const RULES: Record<string, Rule> = {
   'kitchen/pantry': kidOnly,
   'kitchen/recipes/from-web': adults,
   'kitchen/mealboard': adults,
+  // Planning two weeks of dinners is for adults, like the meals themselves.
+  'kitchen/two-weeks': adults,
   // The household's collection: a kid looks at what is not for grown-ups only, and checks a copy out to themselves and back in. Never add, change, rate or delete,
   // and no prices (core/ media.ts KidView decides what they are shown; this decides which addresses they may call).
   'media': {
