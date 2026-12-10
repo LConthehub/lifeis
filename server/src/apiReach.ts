@@ -52,6 +52,7 @@ export const OPEN = new Set<string>([
   // things (guns and ammunition kept out by guardedThing and by what goes back)
   'GET things/kinds',
   'GET things/places', 'POST things/places', 'PUT things/places/:id', 'DELETE things/places/:id',
+  'GET things/places/:id/map', 'PUT things/places/:id/map', 'PUT things/places/:id/map/spot', 'GET things/places/:id/map/find', 'GET things/maps',
   'GET things/items', 'POST things/items', 'GET things/items/:id', 'PUT things/items/:id', 'DELETE things/items/:id',
   'POST things/items/:id/move', 'POST things/items/:id/gone', 'DELETE things/items/:id/gone', 'GET things/items/:id/history',
   'GET things/donate', 'GET things/donated', 'GET things/donate/places', 'PUT things/donate/places/:id', 'DELETE things/donate/places/:id',
@@ -140,6 +141,7 @@ export const SHUT: Record<string, string> = {
   'GET things/catalog': GUNS, 'POST things/catalog/make': GUNS,
   'POST things/homebox/read': IMPORT, 'POST things/homebox': IMPORT,
   'GET things/places/stickers': PAGE, 'GET things/places/sticker': PAGE,
+  'GET things/places/:id/map/spot': 'a spot on the map shows House Manual notes, which a key never reaches',
   'GET things/items/:id/sharing': SHARING, 'PUT things/items/:id/sharing': SHARING,
   'GET things/items/:id/links': 'a link can lead to any part, guns among them', 'POST things/items/:id/links': 'a link can lead to any part, guns among them',
   'DELETE things/items/:id/links/:n': 'a link can lead to any part, guns among them',

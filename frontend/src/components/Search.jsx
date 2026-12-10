@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
-import { useNavigate } from 'react-router-dom';
+import { Link, useNavigate } from 'react-router-dom';
 import axios from 'axios';
 import { useDialogFocus } from './ui';
 import { readSafeQuestion } from './SafeFor';
@@ -149,6 +149,9 @@ function SearchWindow({ onClose }) {
                           : found.results[0].detail && <span className="mt-1 block break-words text-base text-gray-700 dark:text-life-100">{found.results[0].detail}</span>}
                       </span>
                     </button>
+                    {found.results[0].map && (
+                      <Link to={`/things/places/${found.results[0].map.room}/map?spot=${found.results[0].map.spot}&find=${encodeURIComponent(found.results[0].title)}`} onClick={onClose} className="mt-1 inline-flex min-h-[44px] items-center px-2 text-sm font-semibold text-life-700 underline dark:text-life-100">Show on the room map</Link>
+                    )}
                   </li>
                 )
                 : found.results.map((r, i) => (

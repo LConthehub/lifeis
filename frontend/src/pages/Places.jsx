@@ -95,6 +95,7 @@ export function PlacePage() {
             {place.note && <p className="text-sm text-gray-600 dark:text-life-100">{place.note}</p>}
           </div>
           <Link to={`/things/places/${id}/fill`} className={`${buttonClass} min-h-[44px] leading-[28px]`}><Icon of="scan" /> Fill this place</Link>
+          {(place.parent_id === null || inside.length > 0 || things.length > 0) && <Link to={`/things/places/${id}/map`} className={`${quietButtonClass} min-h-[44px] leading-[28px]`}>Map</Link>}
           <Link to={`/things/places/${id}/walk`} className={`${quietButtonClass} min-h-[44px] leading-[28px]`}>Walk through this room</Link>
           <Link to={`/things/places/stickers?only=${id}`} className={`${quietButtonClass} min-h-[44px] leading-[28px]`}>Print its sticker</Link>
           {things.length > 0 && <Link to={`/things/stickers?place=${id}`} className={`${quietButtonClass} min-h-[44px] leading-[28px]`}>Stickers for what's here</Link>}

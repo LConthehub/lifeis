@@ -156,6 +156,8 @@ export type { Adult as HouseholdAdult, Household, JoinOffer, Person as Household
 export { licenses, expiring, defaultLead, renewalName, LICENSE_CATEGORIES, LICENSE_STARTERS, SOON_DAYS } from './licenses.ts';
 export type { License, LicenseFull, LicenseInput, LicenseReminder, LicenseStarter, Licenses, RemindInput, Lead } from './licenses.ts';
 export { manual, manualFor, manualHtml, MANUAL_SECTIONS } from './manual.ts';
+export { roomMap, MAX_GRID } from './roomMap.ts';
+export type { RoomMap, MapSpot, SpotContents } from './roomMap.ts';
 export { backupCopy, copyDue, copyProblem, COPY_SERVICE, KEEP_COPIES } from './backupCopy.ts';
 export type { CopyState, CopyTarget, CopyTools, CopyPlace } from './backupCopy.ts';
 export { busyLink, busyFor, busyHtml, busyBlocks, BUSY_DAYS } from './busy.ts';

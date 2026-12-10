@@ -17,7 +17,7 @@ import { idsWithAny, tagsMatching, tagsOnto, type TagKind } from './tags.ts';
 
 export const SEARCH_KINDS = ['tag', 'recipe', 'pantry', 'thing', 'place', 'title', 'list', 'service', 'project', 'job', 'pet', 'license', 'plan', 'event', 'routine'] as const;
 export type SearchKind = (typeof SEARCH_KINDS)[number];
-export type SearchResult = { kind: SearchKind; id: number; icon: string; title: string; detail: string | null; link: string; /** The full place path, "Kitchen › Junk drawer", for something kept in a place. */ place?: string; /** For "microwave safe" and the like: what was answered, with its note, highest temperature and stoves. */ safe_for?: SafeAnswer };
+export type SearchResult = { kind: SearchKind; id: number; icon: string; title: string; detail: string | null; link: string; /** The full place path, "Kitchen › Junk drawer", for something kept in a place. */ place?: string; /** For a thing kept in a spot on a room that has a map: the room and the spot, so the map can light it. */ map?: { room: number; spot: number }; /** For "microwave safe" and the like: what was answered, with its note, highest temperature and stoves. */ safe_for?: SafeAnswer };
 
 const PER_KIND = 8;
 const MEDIA_ICONS: Record<string, string> = { film: '🎬', show: '📺', music: '🎵', book: '📚', game: '🎮', other: '🗃' };
@@ -76,6 +76,15 @@ export async function search(db: Db, owner: number, query: string, only?: Search
   const places = await db.all<{ id: number; parent_id: number | null; name: string; note: string | null }>('SELECT id, parent_id, name, note FROM places WHERE owner_id = ?', [owner]);
   const paths = placePaths(places);
   const where = (id: number | null) => (id !== null ? (paths.get(id) ?? null) : null);
+  // The nearest room above a place that has a map, and the spot of that room the place is (or is inside).
+  const mapped = new Set((await db.all<{ id: number }>('SELECT id FROM places WHERE owner_id = ? AND map_cols IS NOT NULL', [owner])).map((r) => r.id));
+  const parentOf = new Map(places.map((p) => [p.id, p.parent_id]));
+  const onMap = (id: number | null): { map: { room: number; spot: number } } | {} => {
+    for (let at = id, below: number | null = null, steps = 0; at !== null && at !== undefined && steps < 20; below = at, at = parentOf.get(at) ?? null, steps += 1) {
+      if (below !== null && mapped.has(at)) return { map: { room: at, spot: below } };
+    }
+    return {};
+  };
 
   // "microwave safe" (or oven, stovetop, dishwasher, freezer, broiler) finds only the things answered yes, "not microwave safe" only those
   // answered no. A thing nobody answered for is in neither. Things that are gone, and private ones, are left out as in any search.
@@ -99,7 +108,7 @@ export async function search(db: Db, owner: number, query: string, only?: Search
       // A piece that matched is named, so the answer says why the thing was found. The piece itself never gets a line of its own.
       const piece = (await db.all<{ name: string }>('SELECT name FROM item_pieces WHERE item_id = ? ORDER BY sort_order, id', [t.id]))
         .find((p) => words.some((word) => p.name.toLowerCase().includes(word)));
-      out.push({ kind: 'thing', id: t.id, icon: t.icon || '📦', title: t.name, detail: join(t.kind, piece && `piece: ${piece.name}`, where(t.place_id) && `📍 ${where(t.place_id)}`), link: `/things/${t.id}`, ...(where(t.place_id) ? { place: where(t.place_id)! } : {}) });
+      out.push({ kind: 'thing', id: t.id, icon: t.icon || '📦', title: t.name, detail: join(t.kind, piece && `piece: ${piece.name}`, where(t.place_id) && `📍 ${where(t.place_id)}`), link: `/things/${t.id}`, ...(where(t.place_id) ? { place: where(t.place_id)! } : {}), ...onMap(t.place_id) });
     }
   }
   if (wants('place')) {

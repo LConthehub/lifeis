@@ -3025,6 +3025,19 @@ export const MIGRATIONS: Migration[] = [
       `CREATE INDEX idx_preserve_batches_owner ON preserve_batches(owner_id, made_on)`,
     ],
   },
+  {
+    number: 132,
+    name: 'room map: a small grid on a room, and the boxes each of its spots takes',
+    statements: [
+      // A room's map is map_cols x map_rows boxes. A spot (a child place) takes map_w x map_h boxes with its top left at map_x, map_y (from 0). Null: no map, or not on it.
+      `ALTER TABLE places ADD COLUMN map_cols INTEGER`,
+      `ALTER TABLE places ADD COLUMN map_rows INTEGER`,
+      `ALTER TABLE places ADD COLUMN map_x INTEGER`,
+      `ALTER TABLE places ADD COLUMN map_y INTEGER`,
+      `ALTER TABLE places ADD COLUMN map_w INTEGER`,
+      `ALTER TABLE places ADD COLUMN map_h INTEGER`,
+    ],
+  },
 ];
 
 export const LATEST =MIGRATIONS[MIGRATIONS.length - 1]!.number;
