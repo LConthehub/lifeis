@@ -35,7 +35,7 @@ it('an empty home shows every card, with nothing on them', async () => {
   expect([s.day, s.cards]).toEqual([TODAY, ['jot', 'days', 'coming', 'kitchen', 'pantry', 'projects', 'upkeep', 'things', 'collection', 'week']]);
   expect(s.days.map((d) => [d.day, d.entries])).toEqual([[TODAY, []], ['2046-03-06', []], ['2046-03-07', []]]);
   expect([s.kitchen, s.pantry, s.projects, s.things, s.collection]).toEqual([
-    { meals: [], to_buy: 0, short: [], use_up: null, eat_soon: [] }, { low: [], expiring: [] }, [], { low: [], total: 0 }, { total: 0, wanted: 0, lent: [], lately: [], added: [], added_count: 0 }]);
+    { meals: [], to_buy: 0, short: [], use_up: null, eat_soon: [] }, { low: [], expiring: [], seals: [] }, [], { low: [], total: 0 }, { total: 0, wanted: 0, lent: [], lately: [], added: [], added_count: 0 }]);
 });
 
 it('the kitchen card names what is going off, and the best recipe for it, when something is', async () => {
@@ -88,7 +88,7 @@ it('it gathers today from every section', async () => {
   expect(s.days[2]!.entries.map((e) => `${e.kind}: ${e.title}`)).toEqual(['due: Shirt dress']);
   expect(s.kitchen.meals.map((m) => m.recipe_title)).toEqual(['Brownies']);
   expect([s.kitchen.to_buy, s.kitchen.short.map((x) => [x.label, x.need, x.have])]).toEqual([1, [['8x8 baking dish', 2, 1]]]);
-  expect(s.pantry).toEqual({ low: ['Cream'], expiring: [{ name: 'Cream', days_left: 1 }] });
+  expect(s.pantry).toEqual({ low: ['Cream'], expiring: [{ name: 'Cream', days_left: 1 }], seals: [] });
   expect(s.projects.map((p) => [p.name, p.status, p.short_count])).toEqual([['Shirt dress', 'active', 1]]); // ideas aren't "in hand"
   expect(s.things).toEqual({ total: 1, low: [{ id: dish.id, name: '8x8 baking dish', amount: '1', kind: 'Bakeware' }] });
   expect(s.collection).toEqual({ total: 1, wanted: 1, lent: [{ id: alien.id, title: 'Alien', to: 'Sam' }], lately: [{ id: alien.id, title: 'Alien', type: 'film', day: TODAY }],

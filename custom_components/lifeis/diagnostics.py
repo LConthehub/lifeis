@@ -22,6 +22,7 @@ async def async_get_config_entry_diagnostics(hass: HomeAssistant, entry: LifeIsC
             "chores_due": None if data.chores is None else len(data.chores),
             "grocery_list": None if data.groceries is None else len(data.groceries),
             "pantry_low": None if data.pantry_low is None else len(data.pantry_low),
+            "movies_out": None if data.movies_out is None else len(data.movies_out),
         },
         "reached": sorted(data.reached),
         "last_update_success": entry.runtime_data.last_update_success,

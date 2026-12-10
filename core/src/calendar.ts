@@ -19,6 +19,7 @@ import type { Db, Value } from './db.ts';
 import { attachTags, idsWithTag, tagsOnto, unlink, type TagRef } from './tags.ts';
 import { PAUSED_CALENDARS } from './paused.ts';
 import { Problem } from './problem.ts';
+import { notFromBook } from './bookImport.ts';
 import { addDays, clean, dayNumber, dayOrNull, inOrder, stamp, todayOf, type Clock } from './small.ts';
 
 export type EventInput = {
@@ -57,6 +58,8 @@ export type Entry = {
   id: number | null;
   /** For an event: its tags. */
   tag_list?: TagRef[];
+  /** For an event that comes every year: true. Moving it moves it every year. */
+  yearly?: boolean;
 };
 
 const KIND_ORDER: EntryKind[] = ['plan', 'event', 'care', 'outside', 'due', 'upkeep', 'meal', 'session', 'media', 'use_by'];
@@ -119,7 +122,8 @@ export function calendar(db: Db, owner: number, clock: Clock = () => new Date())
 
   const part = {
     /** Everything on each of `days` days from `start`, in the order the day goes. */
-    async between(start: string, days = 7, tag?: number | null): Promise<Entry[]> {
+    /** `outward`: the list goes outside Life Is (the feed, an AI app, voice), so a recipe from a book is shown as "A meal". */
+    async between(start: string, days = 7, tag?: number | null, outward = false): Promise<Entry[]> {
       if (!(Number.isInteger(days) && days >= 1 && days <= 62)) throw new Problem(400, '1 to 62 days');
       const end = addDays(start, days - 1);
       const entries: Entry[] = [];
@@ -161,12 +165,12 @@ export function calendar(db: Db, owner: number, clock: Clock = () => new Date())
         }
       }
       for (const y of await yearlyIn(start, end)) {
-        entries.push({ kind: 'event', day: y.day, time: y.time, title: y.title, detail: [y.years > 0 ? yearsText(y.years) : null, y.note].filter(Boolean).join(' · ') || null, link: null, id: y.id });
+        entries.push({ kind: 'event', day: y.day, time: y.time, title: y.title, detail: [y.years > 0 ? yearsText(y.years) : null, y.note].filter(Boolean).join(' · ') || null, link: null, id: y.id, yearly: true });
       }
       for (const m of await db.all<{ day: string; meal: string; title: string | null; recipe_id: number | null; recipe: string | null }>(
-        `SELECT m.day, m.meal, m.title, m.recipe_id, r.title AS recipe FROM meal_plan m LEFT JOIN recipes r ON r.id = m.recipe_id
+        `SELECT m.day, m.meal, m.title, m.recipe_id, r.title AS recipe FROM meal_plan m LEFT JOIN recipes r ON r.id = m.recipe_id${outward ? ` AND ${notFromBook('r')}` : ''}
          WHERE ${mine('m.owner_id')} AND m.day >= ? AND m.day <= ? ORDER BY m.id`, [start, end])) {
-        entries.push({ kind: 'meal', day: m.day, time: null, title: m.recipe ?? m.title ?? 'A meal', detail: m.meal, link: m.recipe_id ? `/recipes/${m.recipe_id}` : '/week', id: null });
+        entries.push({ kind: 'meal', day: m.day, time: null, title: m.recipe ?? m.title ?? 'A meal', detail: m.meal, link: m.recipe_id && (m.recipe !== null || !outward) ? `/recipes/${m.recipe_id}` : '/week', id: null });
       }
       for (const s of await db.all<{ day: string; minutes: number | null; note: string | null; project_id: number; project: string }>(
         `SELECT s.day, s.minutes, s.note, s.project_id, p.name AS project FROM project_sessions s JOIN projects p ON p.id = s.project_id
@@ -234,6 +238,28 @@ export function calendar(db: Db, owner: number, clock: Clock = () => new Date())
       // Only the one who made it says whether it is just for them. Left out, it stays as it was.
       const justMe = before.mine && input.just_me !== undefined ? (input.just_me ? 1 : 0) : (before.just_me ? 1 : 0);
       await db.run(`UPDATE events SET title = ?, day = ?, end_day = ?, time = ?, note = ?, yearly = ?, travel_minutes = ?, just_me = ?, updated_at = ? WHERE id = ? AND ${seen()}`, [...values, justMe, now(), id]);
+      return event(id);
+    },
+
+    /**
+     * Move an event to another day and change nothing else, so its time stays. `from` is the day it was shown on, `to` the day it was
+     * dropped on. An event over several days shifts by the same number of days (all of it moves). A yearly date keeps its first year
+     * and takes the new month and day, so it moves every year. Moving it back (from and to swapped) puts it exactly as it was.
+     */
+    async moveEvent(id: number, from: string, to: string): Promise<Event> {
+      const by = dayNumber(to) - dayNumber(from);
+      const before = await event(id);
+      let day = before.day;
+      let end = before.end_day;
+      if (before.yearly) {
+        const year = Number(before.day.slice(0, 4));
+        if (to.slice(5) === '02-29' && !leap(year)) throw new Problem(400, "Something that comes every year can't move to February 29. Pick another day.");
+        day = `${before.day.slice(0, 4)}${to.slice(4)}`;
+      } else {
+        day = addDays(before.day, by);
+        end = end === null ? null : addDays(end, by);
+      }
+      await db.run(`UPDATE events SET day = ?, end_day = ?, updated_at = ? WHERE id = ? AND ${seen()}`, [day, end, now(), id]);
       return event(id);
     },
 

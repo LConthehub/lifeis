@@ -37,6 +37,8 @@ const safe = (text) => text.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace
 // about it, and a picture of the front page. These are words in the page's head. The page itself still loads
 // nothing from anywhere else. The picture is the first one named under "## pictures" in docs/home.md.
 const SITE = 'https://lifeis.living';
+// The Life Is subreddit, for questions, ideas and bug reports (owner, Dec 5, 2026). Linked from every footer.
+const REDDIT = 'https://www.reddit.com/r/lifeisliving/';
 const SHARE_PICTURE = 'img/demo-home.png';
 const quoted = (text) => safe(text).replace(/"/g, '&quot;');
 const share = (title, about, address) => `<meta property="og:type" content="website">
@@ -339,7 +341,7 @@ ${TESTERS_FIRST ? '' : androidSection}
 <p class="lede" style="text-align:center;margin:0 auto">${words(say('closing', 'text'))}</p>
 </div>
 <footer>
-  <a href="docs/">${words(say('footer', 'guides'))}</a> · <a href="compare">Compare</a> · <a href="privacy">${words(say('footer', 'privacy'))}</a> · ${words(say('footer', 'questions'))} <a href="mailto:${safe(say('footer', 'email'))}">${safe(say('footer', 'email'))}</a>
+  <a href="docs/">${words(say('footer', 'guides'))}</a> · <a href="compare">Compare</a> · <a href="privacy">${words(say('footer', 'privacy'))}</a> · <a href="${REDDIT}">${safe(say('footer', 'community'))}</a> · ${words(say('footer', 'questions'))} <a href="mailto:${safe(say('footer', 'email'))}">${safe(say('footer', 'email'))}</a>
 </footer>
 </body>
 </html>
@@ -451,7 +453,7 @@ ${guide.slug === 'getting-started' ? '<script src="setup.js"></script>' : ''}
 <p class="next">${(() => { const next = listed.includes(guide) ? listed[listed.indexOf(guide) + 1] : undefined; return next && guide.slug !== 'index' ? `Next: <a href="${next.slug}.html">${safe(next.title)}</a>` : ''; })()}</p>
 </main>
 </div>
-<footer><a href="../">Life Is</a> · <a href="../compare">Compare</a> · <a href="../privacy">Privacy policy</a> · <a href="mailto:hello@lifeis.living">hello@lifeis.living</a></footer>
+<footer><a href="../">Life Is</a> · <a href="../compare">Compare</a> · <a href="../privacy">Privacy policy</a> · <a href="${REDDIT}">r/lifeisliving on Reddit</a> · <a href="mailto:hello@lifeis.living">hello@lifeis.living</a></footer>
 </body>
 </html>
 `;

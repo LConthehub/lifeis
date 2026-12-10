@@ -44,7 +44,7 @@ Life Is can look for safety recalls on the cars you keep. It is off until you tu
 
 ### Turn it on
 
-1. Open **Settings**, then **Connections**, and find **Recall alerts for your cars**.
+1. Open **Settings**, then **Connections**, and tap **Recall alerts** to open it.
 2. Read what it sends, and press **Turn on**.
 
 A thing counts as a car when its kind has fields named Make, Model and Year, and all three are filled in. The ready-made Vehicles kind has them. The settings page lists the cars it can check, and the ones that still need a make, model or year, with a link to each.

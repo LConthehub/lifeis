@@ -16,6 +16,7 @@ import { mediaLists } from '../src/mediaLists.ts';
 import { money } from '../src/money.ts';
 import { plans } from '../src/plans.ts';
 import { projects } from '../src/projects.ts';
+import { wishlist } from '../src/wishlist.ts';
 import { bringBack, trashOf } from '../src/trash.ts';
 import { memoryDb } from './memoryDb.ts';
 import { SETS, ready } from './ready.ts';
@@ -375,8 +376,8 @@ it('is off for the household until the person in charge turns it on, and turning
 });
 
 it('tidies what the approval page sent', () => {
-  expect(checkConnection({ name: '  Claude   ', sections: ['money', 'kitchen', 'kitchen'], may_add: true })).toEqual({ name: 'Claude', sections: ['kitchen', 'money'], may_add: true, may_change_pantry: false, may_tidy_groceries: false, may_trash_pantry: true });
-  expect(checkConnection({ name: 'x' })).toEqual({ name: 'x', sections: [], may_add: false, may_change_pantry: false, may_tidy_groceries: false, may_trash_pantry: true });
+  expect(checkConnection({ name: '  Claude   ', sections: ['money', 'kitchen', 'kitchen'], may_add: true })).toEqual({ name: 'Claude', sections: ['kitchen', 'money'], may_add: true, may_change_pantry: false, may_tidy_groceries: false, may_trash_pantry: true, may_change_wishlist: false });
+  expect(checkConnection({ name: 'x' })).toEqual({ name: 'x', sections: [], may_add: false, may_change_pantry: false, may_tidy_groceries: false, may_trash_pantry: true, may_change_wishlist: false });
   expect(checkConnection({ name: 'x', may_tidy_groceries: true }).may_tidy_groceries).toBe(true);
   expect(checkConnection({ name: 'x', may_change_pantry: true }).may_change_pantry).toBe(true);
   expect(() => checkConnection({ name: '' })).toThrow(/name/);
@@ -625,6 +626,20 @@ it('remove_from_pantry asks which one when a name fits more than one item, and r
   await expect(call(live, 'remove_from_pantry', { items: [1.5] })).rejects.toEqual(problem(400));
 });
 
+it('remove_from_pantry removes only by exact name or id: "milk" never takes "Milk chocolate"', async () => {
+  const k = kitchen(db, ana, clock);
+  await k.savePantry({ name: 'Milk chocolate' });
+  const live = await connection(ana, ['kitchen'], true);
+  const ids = await pantryIds(ana);
+  const said = await call(live, 'remove_from_pantry', { items: ['milk'] });
+  expect(said).toMatch(/^Which one\? Nothing was removed\. "milk" is not the exact name of any item\./);
+  expect(said).toContain(`${ids['Milk chocolate']} Milk chocolate`);
+  expect(Object.keys(await pantryIds(ana))).toEqual(['Milk chocolate']);
+  expect(await trashOf(db, ana, clock())).toEqual([]);
+  // Its exact name, in any case, or its id, still removes it.
+  expect(await call(live, 'remove_from_pantry', { items: ['milk CHOCOLATE'] })).toMatch(/^Removed from the pantry: Milk chocolate\./);
+});
+
 it('remove_from_pantry needs the kitchen, "may add" and its own tick, and never reaches outside the household', async () => {
   await kitchen(db, ana, clock).savePantry({ name: 'Flour', quantity: 2, unit: 'cup' });
   const outsider = (await db.run("INSERT INTO users (username, password_hash, is_admin, kind, created_at) VALUES ('outsider', 'x', 0, 'helper', 'now')")).lastId;
@@ -792,4 +807,121 @@ it('undoes a recipe it added, unless a meal uses it', async () => {
   await info(ana).undo(recipeLine.id);
   expect(await db.all('SELECT id FROM recipes WHERE owner_id = ?', [ana])).toEqual([]);
   expect(await planRows(ana)).toEqual([]);
+});
+
+// ---------- the wishlist ----------
+
+/** A connection with the Wishlist section, and the wishlist tick as given (off to begin with). */
+async function wisher(owner: number, tick: boolean, mayAdd = false): Promise<Live> {
+  const live = await connection(owner, ['wishlist'], mayAdd);
+  if (tick) await db.run('UPDATE ai_connections SET may_change_wishlist = 1 WHERE id = ?', [live.id]);
+  return { ...live, may_change_wishlist: tick };
+}
+async function household() {
+  const kid = (await db.run("INSERT INTO household_members (owner_id, name, shared, created_at) VALUES (?, 'Hank', 1, 'now')", [ana])).lastId;
+  return { kid };
+}
+
+it('the wishlist tick is off to begin with, and the tools follow it', async () => {
+  const start = await db.run("INSERT INTO ai_connections (owner_id, client_id, app_name, name, sections, may_add, created_at) VALUES (?, 'c1', 'Claude', 'X', 'wishlist', 1, 'now')", [ana]);
+  expect((await db.get<{ may_change_wishlist: number }>('SELECT may_change_wishlist FROM ai_connections WHERE id = ?', [start.lastId]))!.may_change_wishlist).toBe(0);
+  expect(checkConnection({ name: 'X', sections: ['wishlist'] }).may_change_wishlist).toBe(false);
+  expect(connectionTools({ sections: ['wishlist'], may_add: true }).map((t) => t.name)).toEqual(['get_wishlist']);
+  expect(connectionTools({ sections: ['wishlist'], may_add: false, may_change_wishlist: true }).map((t) => t.name)).toEqual(['get_wishlist', 'add_wish', 'change_wish', 'mark_wish_got']);
+  expect(connectionTools({ sections: ['kitchen'], may_add: true, may_change_wishlist: true }).map((t) => t.name)).not.toContain('add_wish');
+  // No tool takes a wish off.
+  expect(connectionTools({ sections: ['wishlist'], may_add: true, may_change_wishlist: true, may_trash_pantry: true }).map((t) => t.name).filter((n) => /remove|delete/.test(n))).toEqual([]);
+  const live = await wisher(ana, false, true);
+  await expect(call(live, 'add_wish', { name: 'Hat', for: 'bob' })).rejects.toEqual(problem(403));
+  await expect(call(live, 'change_wish', { id: 1, name: 'Hat' })).rejects.toEqual(problem(403));
+  await expect(call(live, 'mark_wish_got', { id: 1 })).rejects.toEqual(problem(403));
+  // The wishlist section is needed too.
+  const noSection = { ...(await connection(ana, ['kitchen'], true)), may_change_wishlist: true };
+  await expect(call(noSection, 'add_wish', { name: 'Hat', for: 'bob' })).rejects.toEqual(problem(403));
+});
+
+it('adds a wish, changes it, marks it got and not got, and puts it back without ever removing it', async () => {
+  const { kid } = await household();
+  const live = await wisher(ana, true);
+  expect(await call(live, 'add_wish', { name: 'Chess clock', for: 'hank', price_cents: 2500, link: 'https://shop.example/clock', note: 'The blue one' })).toMatch(/Put on the wishlist for Hank: Chess clock/);
+  const shown = JSON.parse(await call(live, 'get_wishlist'));
+  const clockWish = shown.wishlists.find((p: { for: string }) => p.for === 'Hank').wishes[0];
+  expect(clockWish).toMatchObject({ name: 'Chess clock', price_cents: 2500, link: 'https://shop.example/clock', got: false });
+  expect(clockWish.note).toBe('The blue one. Added by Claude on my iPad');
+  expect(shown.wishlists.map((p: { for: string }) => p.for)).toEqual(['boss', 'bob', 'Hank']);
+  await call(live, 'change_wish', { id: clockWish.id, name: 'Chess clock, wooden', price_cents: 3000, for: 'bob', link: null });
+  let bobs = JSON.parse(await call(live, 'get_wishlist')).wishlists.find((p: { for: string }) => p.for === 'bob').wishes[0];
+  expect(bobs).toMatchObject({ id: clockWish.id, name: 'Chess clock, wooden', price_cents: 3000, got: false });
+  expect(bobs.link).toBeUndefined();
+  expect(await call(live, 'mark_wish_got', { id: clockWish.id })).toBe('Chess clock, wooden is marked got.');
+  expect(JSON.parse(await call(live, 'get_wishlist')).wishlists.flatMap((p: { wishes: unknown[] }) => p.wishes)).toEqual([]); // got ones are left out unless asked
+  bobs = JSON.parse(await call(live, 'get_wishlist', { include_got: true })).wishlists.find((p: { for: string }) => p.for === 'bob').wishes[0];
+  expect(bobs.got).toBe(true);
+  expect((await db.get<{ got_on: string }>('SELECT got_on FROM wishlist_items WHERE id = ?', [clockWish.id]))!.got_on).toBe('2046-03-05');
+  await call(live, 'mark_wish_got', { id: clockWish.id, got: false });
+  expect((await db.get<{ got_on: string | null }>('SELECT got_on FROM wishlist_items WHERE id = ?', [clockWish.id]))!.got_on).toBeNull();
+  // Bad words are refused with nothing changed; the row is still there.
+  await expect(call(live, 'change_wish', { id: clockWish.id, link: 'javascript:alert(1)' })).rejects.toEqual(problem(400));
+  await expect(call(live, 'change_wish', { id: clockWish.id })).rejects.toEqual(problem(400));
+  await expect(call(live, 'add_wish', { name: 'Hat', for: 'nobody' })).rejects.toEqual(problem(400));
+  await expect(call(live, 'add_wish', { name: 'Hat', for: 'bob', price_cents: -1 })).rejects.toEqual(problem(400));
+  expect((await db.get<{ n: number }>('SELECT COUNT(*) AS n FROM wishlist_items'))!.n).toBe(1);
+  expect(kid).toBeGreaterThan(0);
+  // The log: the add can be undone, the changes are changes.
+  const log = (await info(ana).status()).log;
+  expect(log.filter((l) => l.kind === 'add').map((l) => l.can_undo)).toEqual([true]);
+  expect(log.filter((l) => l.kind === 'change').length).toBeGreaterThanOrEqual(3);
+});
+
+it('never reads or changes a wish meant as a gift for the person the connection works for', async () => {
+  const { kid } = await household();
+  // Bob's gift for ana, and a wish for bob and one for Hank put on by ana.
+  const bobAdds = wishlist(db, bob, clock);
+  const secret = (await bobAdds.put({ user_id: ana, label: 'SECRETGIFT', cents: 9900, link: 'https://shop.example/secret', note: 'SECRETNOTE' })).id;
+  const forHank = (await bobAdds.put({ member_id: kid, label: 'Visible toy' })).id;
+  const live = await wisher(ana, true);
+  const out = await call(live, 'get_wishlist', { include_got: true });
+  expect(out).not.toMatch(/SECRETGIFT|SECRETNOTE|secret|9900/);
+  expect(out).toContain('Visible toy');
+  expect(JSON.parse(out).wishlists.map((p: { for: string }) => p.for)).not.toContain('ana');
+  // Not by id, in any tool, and the answer is the same as for an id that never existed.
+  const unknown = await call(live, 'mark_wish_got', { id: 99999 }).catch((e) => e);
+  for (const attempt of [call(live, 'change_wish', { id: secret, name: 'Mine now' }), call(live, 'mark_wish_got', { id: secret }), call(live, 'mark_wish_got', { id: secret, got: false })]) {
+    await expect(attempt).rejects.toEqual(problem(404));
+    await expect(attempt).rejects.toMatchObject({ message: unknown.message });
+  }
+  // Not by moving a wish onto the person's own list, and not by naming them.
+  await expect(call(live, 'change_wish', { id: forHank, for: 'ana' })).rejects.toEqual(problem(400));
+  await expect(call(live, 'add_wish', { name: 'Boots', for: 'ana' })).rejects.toEqual(problem(400));
+  await expect(call(live, 'add_wish', { name: 'Boots', for: 'ANA' })).rejects.toEqual(problem(400));
+  const row = await db.get<{ label: string; got_on: string | null; for_user: number }>('SELECT label, got_on, for_user FROM wishlist_items WHERE id = ?', [secret]);
+  expect(row).toEqual({ label: 'SECRETGIFT', got_on: null, for_user: ana });
+  expect((await db.get<{ for_user: number | null; for_member: number | null }>('SELECT for_user, for_member FROM wishlist_items WHERE id = ?', [forHank]))).toEqual({ for_user: null, for_member: kid });
+  // The person who the wish is for cannot undo it away either: an undo takes back only a wish the connection put on.
+  expect(JSON.stringify((await info(ana).status()).log)).not.toMatch(/SECRETGIFT/);
+  // And with Bob's connection the same wish is his to see (it is for ana, not him).
+  expect(await call(await wisher(bob, true), 'get_wishlist')).toContain('SECRETGIFT');
+});
+
+it('undoes a wish it added, once, and only that wish', async () => {
+  await household();
+  const live = await wisher(ana, true);
+  await call(live, 'add_wish', { name: 'Kettle', for: 'bob' });
+  await call(live, 'add_wish', { name: 'Scarf', for: 'bob' });
+  const log = (await info(ana).status()).log.filter((l) => l.can_undo);
+  expect(log).toHaveLength(2);
+  await info(ana).undo(log.find((l) => l.what.includes('Kettle'))!.id);
+  expect((await db.all<{ label: string }>('SELECT label FROM wishlist_items')).map((w) => w.label)).toEqual(['Scarf']);
+  await expect(info(ana).undo(log.find((l) => l.what.includes('Kettle'))!.id)).rejects.toEqual(problem(409));
+  // Another person's undo of ana's line finds nothing.
+  await expect(info(bob).undo(log[0]!.id)).rejects.toEqual(problem(404));
+});
+
+it('leaves a wish that is got out of the sale reminders', async () => {
+  await household();
+  const mine = wishlist(db, ana, clock);
+  const id = (await mine.put({ user_id: bob, label: 'Wool socks', sale_until: '2046-03-06' })).id;
+  expect(await mine.saleEnding('2046-03-05', 2)).toHaveLength(1);
+  await mine.change(id, { got: true });
+  expect(await mine.saleEnding('2046-03-05', 2)).toHaveLength(0);
 });

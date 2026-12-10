@@ -3,7 +3,8 @@
  * a smart display) can act on it.
  *
  * What is sent is only what changed: which part of Life Is ("groceries"), whether something was added, changed or
- * deleted, its number, and when. Never a name, a note or an amount. A tool that wants more asks the API with its own key.
+ * deleted, its number, and when. Never a name, a note or an amount. A tool that wants more asks the API with its own key. The one exception is a reminder
+ * (chores.due, chores.late, pantry.low): it also names the chore or food, and says when it is due or how much is left.
  * Each message is signed with the webhook's secret (HMAC-SHA256 of the body, in X-LifeIs-Signature), so the tool can tell
  * it came from this Life Is.
  *
@@ -59,7 +60,7 @@ const AREA_PATHS: [string, HookArea | null][] = [
   ['kitchen/recipes', 'recipes'], ['kitchen/cooked', 'recipes'], ['kitchen/foods', 'recipes'], ['kitchen/ingredients', 'recipes'], ['cooking', 'recipes'],
   ['things/upkeep', 'chores'],
   ['things/pets', 'pets'],
-  ['things/items', 'things'], ['things/places', 'things'], ['things/kinds', 'things'], ['things/fields', 'things'], ['things/pieces', 'things'],
+  ['things/items', 'things'], ['things/places', 'things'], ['things/donate', 'things'], ['things/donated', 'things'], ['things/kinds', 'things'], ['things/fields', 'things'], ['things/pieces', 'things'],
   ['things/uses', 'things'], ['things/documents', 'things'], ['things/packing', 'things'], ['things/catalog', 'things'], ['things/homebox', 'things'],
   ['garden', 'garden'],
   ['media', 'media'],
@@ -86,6 +87,8 @@ export function areaOf(path: string): HookArea | null {
   const rest = path.replace(/^\/api\//, '');
   // A gift line on a holiday is a gift idea: in no part, wherever its address sits.
   if (/(^|\/)gifts(\/|$)/.test(rest)) return null;
+  // A wish on someone's wishlist is a gift idea too.
+  if (/(^|\/)wishlist(\/|$)/.test(rest)) return null;
   const found = AREA_PATHS.find(([start]) => rest === start || rest.startsWith(start + '/'));
   return found?.[1] ?? null;
 }
@@ -101,7 +104,7 @@ const KEEP_DELIVERIES = 20;
 export const hookSends = (url?: string) => {
   let host = url ?? 'the web address you give';
   try { if (url) host = new URL(url).host; } catch { /* shown as typed */ }
-  return `Sends to ${host}: which part of Life Is changed, whether something was added, changed or deleted, its number, and when. Never names, notes or amounts.`;
+  return `Sends to ${host}: which part of Life Is changed, whether something was added, changed or deleted, its number, and when. Never names, notes or amounts. The one exception is a reminder that a chore is due or food is low: it has the name, and the due day or amount left. Never money.`;
 };
 
 export type HookInput = { name?: string | null; url?: string; areas?: string[]; whole_house?: boolean; on?: boolean };
@@ -196,9 +199,10 @@ export async function announce(db: Db, fetcher: Fetcher | undefined, change: { b
 }
 
 /**
- * Reminders to webhooks, looked at every few minutes: "chores.due" once when a chore comes due (or is late) on a day,
- * and "pantry.low" once when a food is at or under its low mark (again only after it was back over it). Each is sent
- * as any change is: the part, what happened, its number, and when. Nothing else.
+ * Reminders to webhooks, looked at every few minutes: "chores.due" once when a chore comes due, "chores.late" once when
+ * it is past its day, and "pantry.low" once when a food is at or under its low mark (again only after it was back over
+ * it). Each is sent as any change is, plus the name and when it is due (chores) or how much is left (food). Never money:
+ * bills and renewals are left out.
  */
 export async function remindHooks(db: Db, fetcher: Fetcher | undefined, now: Date): Promise<number> {
   const hooks = (await db.all<HookRow>("SELECT h.* FROM webhooks h JOIN users u ON u.id = h.owner_id WHERE h.is_on = 1 AND u.kind = 'adult'"))
@@ -207,25 +211,32 @@ export async function remindHooks(db: Db, fetcher: Fetcher | undefined, now: Dat
   const clock = () => now;
   const today = todayOf(clock);
   const adults = (await db.all<{ id: number }>("SELECT id FROM users WHERE kind = 'adult'")).map((r) => r.id);
-  const dueOf = new Map<number, { id: number }[]>();
+  type Late = { id: number; name: string; kind: string; due: { state: string; next_day: string | null } };
+  const dueOf = new Map<number, Late[]>();
+  // Bills and renewals are about money, so they are never told: only chores and other upkeep.
   const dueFor = async (person: number) => {
-    if (!dueOf.has(person)) dueOf.set(person, (await upkeep(db, person, clock).list()).filter((j) => j.mine && (j.due.state === 'due' || j.due.state === 'overdue')));
+    if (!dueOf.has(person)) dueOf.set(person, (await upkeep(db, person, clock).list()).filter((j) => j.mine && j.kind !== 'bill' && j.kind !== 'renewal' && (j.due.state === 'due' || j.due.state === 'overdue')));
     return dueOf.get(person)!;
   };
   let sent = 0;
   for (const hook of hooks) {
     const areas = hook.areas.split(',');
-    const wanted: { event: string; area: HookArea; id: number; mark: string }[] = [];
+    const wanted: { event: string; area: HookArea; id: number; mark: string; extra: Record<string, unknown> }[] = [];
     if (areas.includes('chores')) {
       for (const person of hook.whole_house === 1 ? adults : [hook.owner_id]) {
-        for (const job of await dueFor(person)) wanted.push({ event: 'chores.due', area: 'chores', id: job.id, mark: today });
+        for (const job of await dueFor(person)) {
+          // Due today is "chores.due", past its day is "chores.late". Each is sent once for the day it was due.
+          const late = job.due.state === 'overdue';
+          wanted.push({ event: late ? 'chores.late' : 'chores.due', area: 'chores', id: job.id, mark: job.due.next_day ?? today, extra: { name: job.name, due_on: job.due.next_day } });
+        }
       }
     }
     let lowNow: number[] = [];
     if (areas.includes('pantry')) {
       // The kitchen is shared, so the owner's pantry is the household's.
-      lowNow = (await kitchen(db, hook.owner_id, clock).listPantry()).items.filter((p) => p.low).map((p) => p.id);
-      for (const id of lowNow) wanted.push({ event: 'pantry.low', area: 'pantry', id, mark: 'low' });
+      const lowItems = (await kitchen(db, hook.owner_id, clock).listPantry()).items.filter((p) => p.low);
+      lowNow = lowItems.map((p) => p.id);
+      for (const p of lowItems) wanted.push({ event: 'pantry.low', area: 'pantry', id: p.id, mark: 'low', extra: { name: p.name, amount: p.quantity, unit: p.unit, low_at: p.low_at } });
       // Back over its mark: forgotten, so the next time it runs low is told again.
       const told = await db.all<{ record_id: number }>("SELECT record_id FROM webhook_reminders WHERE hook_id = ? AND what = 'pantry.low'", [hook.id]);
       for (const t of told) if (!lowNow.includes(t.record_id)) await db.run("DELETE FROM webhook_reminders WHERE hook_id = ? AND what = 'pantry.low' AND record_id = ?", [hook.id, t.record_id]);
@@ -235,7 +246,7 @@ export async function remindHooks(db: Db, fetcher: Fetcher | undefined, now: Dat
       if (before?.mark === w.mark) continue;
       const action = w.event.split('.')[1]!;
       // Kept as told only once it got there, so one that failed is tried again on the next run.
-      if (!await deliver(db, hook, fetcher, { event: w.event, area: w.area, action, record_id: w.id, at: now.toISOString(), delivery: deliveryId() }, now)) continue;
+      if (!await deliver(db, hook, fetcher, { event: w.event, area: w.area, action, record_id: w.id, ...w.extra, at: now.toISOString(), delivery: deliveryId() }, now)) continue;
       await db.run('INSERT INTO webhook_reminders (hook_id, what, record_id, mark) VALUES (?, ?, ?, ?) ON CONFLICT(hook_id, what, record_id) DO UPDATE SET mark = excluded.mark', [hook.id, w.event, w.id, w.mark]);
       sent += 1;
     }

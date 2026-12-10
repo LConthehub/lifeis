@@ -627,3 +627,54 @@ it('adds a recipe and meals through the connector, which show in the kitchen and
   expect((await admin.get('/api/kitchen/recipes')).json).toEqual([]);
   expect((await admin.get('/api/kitchen/plan?start=2046-03-06&days=2')).json).toEqual([]);
 });
+
+it('lets the person allow wishlist changes per connection, off to begin with, and keeps a gift for them out of reach', async () => {
+  const admin = await owner();
+  const partner = await member(admin, 'partner');
+  await admin.put('/api/connector/household', { on: true });
+  const people = (await admin.get('/api/wishlist')).json.people as { name: string; user_id: number | null }[];
+  const partnerId = people.find((p) => p.name === 'partner')!.user_id!;
+  // The partner puts a gift on the owner's list; the owner may never see it, by any road.
+  const gift = await partner.post('/api/wishlist', { for_user: ((await partner.get('/api/wishlist')).json.people as { name: string; user_id: number }[]).find((p) => /owner/i.test(p.name))!.user_id, label: 'GIFTFOROWNER' });
+  expect(gift.status).toBe(201);
+  const app = visitor();
+  const { access_token: access } = await connect(admin, app, { sections: ['wishlist'], may_add: true });
+  const names = async () => ((await rpc(app, access, { jsonrpc: '2.0', id: 1, method: 'tools/list' })).json.result.tools as { name: string }[]).map((t) => t.name);
+  expect(await names()).toEqual(['get_wishlist']);
+  const connection = (await admin.get('/api/connector')).json.connections[0];
+  expect(connection).toMatchObject({ may_add: true, may_change_wishlist: false });
+  const refused = await call(app, access, 'add_wish', { name: 'Kettle', for: 'partner' });
+  expect(refused.json.result.isError).toBe(true);
+  expect(refused.json.result.content[0].text).toMatch(/may not change the wishlist.*Settings, under Connections/);
+
+  expect((await admin.put(`/api/connector/connections/${connection.id}`, { may_change_wishlist: true })).json.connections[0]).toMatchObject({ may_change_wishlist: true });
+  expect(await names()).toEqual(['get_wishlist', 'add_wish', 'change_wish', 'mark_wish_got']);
+  const added = await call(app, access, 'add_wish', { name: 'Kettle', for: 'partner', price_cents: 4500 });
+  expect(added.json.result.isError).toBeUndefined();
+  const listed = JSON.parse((await call(app, access, 'get_wishlist')).json.result.content[0].text);
+  expect(JSON.stringify(listed)).not.toContain('GIFTFOROWNER');
+  const kettle = listed.wishlists.find((p: { for: string }) => p.for === 'partner').wishes[0];
+  expect(kettle).toMatchObject({ name: 'Kettle', price_cents: 4500, got: false });
+  // The wish shows on the page, with the connection's mark, and the gift for the owner still does not.
+  const page = (await admin.get('/api/wishlist')).json.people.find((p: { name: string }) => p.name === 'partner').items[0];
+  expect(page).toMatchObject({ label: 'Kettle', cents: 4500 });
+  expect(page.note).toMatch(/Added by Claude/);
+  expect((await admin.get('/api/wishlist')).text).not.toContain('GIFTFOROWNER');
+  // Marking the owner's own gift is "not found", exactly like an id that is not there.
+  const ownGift = (await db_wishId(partnerId))!;
+  const hidden = await call(app, access, 'mark_wish_got', { id: ownGift });
+  const nothing = await call(app, access, 'mark_wish_got', { id: 99999 });
+  expect(hidden.json.result.isError).toBe(true);
+  expect(hidden.json.result.content[0].text).toBe(nothing.json.result.content[0].text);
+  expect(await database.db.get('SELECT got_on FROM wishlist_items WHERE id = ?', [ownGift])).toEqual({ got_on: null });
+  expect((await call(app, access, 'mark_wish_got', { id: kettle.id })).json.result.content[0].text).toBe('Kettle is marked got.');
+  // The log says what it did, and the add can be undone from Settings.
+  const log = (await admin.get('/api/connector')).json.log as { id: number; what: string; can_undo: boolean }[];
+  expect(log.map((l) => l.what)).toContain('Added a wish for partner: Kettle');
+  const undoable = log.find((l) => l.can_undo)!;
+  expect((await admin.post(`/api/connector/log/${undoable.id}/undo`)).status).toBe(200);
+  expect(((await admin.get('/api/wishlist')).json.people as { items: unknown[] }[]).flatMap((p) => p.items)).toEqual([]);
+});
+async function db_wishId(partnerId: number): Promise<number | null> {
+  return (await database.db.get<{ id: number }>('SELECT id FROM wishlist_items WHERE owner_id = ? AND label = ?', [partnerId, 'GIFTFOROWNER']))?.id ?? null;
+}

@@ -7,6 +7,8 @@ import { onDevice } from '../where';
 import Picture from '../components/Picture';
 import { shrink } from '../components/shrink';
 import { WaterRow, dayWords, waterWords } from '../components/GardenBits';
+import { PutUpSheet, usePreserving } from '../components/Preserving';
+import { useSignInKind } from '../components/signInKind';
 
 const touch = 'min-h-[44px]';
 const Oops = ({ children }) => (children ? <p role="alert" className="rounded-lg bg-red-50 px-3 py-2 text-sm text-red-700">{children}</p> : null);
@@ -53,6 +55,8 @@ export default function Garden() {
       </div>
 
       <FrostBox garden={garden} onChanged={load} />
+
+      <PutUpMore />
 
       <section className={cardClass} aria-label="Watering">
         <Heading>Watering</Heading>
@@ -146,6 +150,25 @@ function FrostBox({ garden, onChanged }) {
         : <p className="mt-2 text-xs text-gray-500 dark:text-life-300">{onDevice() ? 'Type them in.' : "Turn on the weather in Settings and Life Is can work these out from your town's last ten years. Until then, type them. Nothing is sent anywhere."}</p>}
       {said && <p className="mt-2 text-sm text-life-700 dark:text-life-100" role="status">{said}</p>}
       <div className="mt-2"><Oops>{error}</Oops></div>
+    </section>
+  );
+}
+
+/** The "Put up more next year" notes from the pantry's Batches, kept here so they are in front of you when you plan what to plant. */
+function PutUpMore() {
+  const [log] = usePreserving();
+  if (!log) return null;
+  const seen = new Set();
+  const notes = log.batches.filter((b) => b.next_year && !seen.has(b.what.toLowerCase()) && seen.add(b.what.toLowerCase()));
+  if (notes.length === 0) return null;
+  return (
+    <section className={cardClass} aria-label="Put up more next year" data-put-up-more>
+      <Heading>Put up more next year</Heading>
+      <Quiet>Notes you left on your batches. Check them when you plan the spring planting.</Quiet>
+      <ul className="mt-2 divide-y divide-life-100 text-sm dark:divide-life-700">
+        {notes.map((b) => <li key={b.id} className="py-1.5 text-gray-800 dark:text-life-50"><span className="font-medium">{b.what}:</span> {b.next_year}</li>)}
+      </ul>
+      <Link to="/pantry" className="mt-1 inline-flex min-h-[44px] items-center text-xs text-life-600 underline dark:text-life-200">Open the pantry</Link>
     </section>
   );
 }
@@ -321,6 +344,10 @@ function Harvests({ plant, onChanged }) {
   const [pantry, setPantry] = useState(false);
   const [said, setSaid] = useState('');
   const [error, setError] = useState('');
+  const adult = useSignInKind() === 'adult';
+  const [putUp, loadPutUp] = usePreserving();
+  const [putting, setPutting] = useState(null);   // what the Put up a batch sheet starts with, or null when closed
+  const [putDone, setPutDone] = useState(false);
   const log = async (e) => {
     e.preventDefault();
     setError(''); setSaid('');
@@ -356,11 +383,14 @@ function Harvests({ plant, onChanged }) {
           {plant.harvests.map((h) => (
             <li key={h.id} className="flex min-h-[44px] items-center gap-2">
               <span className="min-w-0 flex-1 text-gray-800 dark:text-life-50">{dayWords(h.day)}: {h.amount ?? 'some'}{h.unit ? ` ${h.unit}` : ''}{h.note ? <span className="block text-xs text-gray-600 dark:text-life-200">{h.note}</span> : null}</span>
+              {adult && putUp && <button type="button" onClick={() => setPutting({ what: plant.name, note: `From the garden${h.amount != null ? `, ${h.amount}${h.unit ? ` ${h.unit}` : ''}` : ''}` })} aria-label={`Put some up from the harvest of ${h.day}`} className="min-h-[44px] px-2 text-xs text-life-700 hover:underline dark:text-life-100">Put some up</button>}
               <button type="button" onClick={() => remove(h)} aria-label={`Remove the harvest of ${h.day}`} className="min-h-[44px] px-2 text-xs text-red-700 hover:underline dark:text-red-300">Remove</button>
             </li>
           ))}
         </ul>
       )}
+      {putDone && <p className="mt-2 text-sm text-life-700 dark:text-life-100" role="status">Put up. See it under Batches in the <Link to="/pantry" className="underline">pantry</Link>.</p>}
+      {putting && <PutUpSheet data={putUp} start={putting} onClose={() => setPutting(null)} onDone={() => { setPutting(null); setPutDone(true); loadPutUp(); }} />}
     </section>
   );
 }

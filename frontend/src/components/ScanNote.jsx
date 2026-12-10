@@ -1,0 +1,199 @@
+import { useEffect, useState } from 'react';
+import { Link } from 'react-router-dom';
+import axios from 'axios';
+import AiBadge from './AiBadge';
+import Icon from './Icon';
+import { Field, inputClass, buttonClass, quietButtonClass, errorMessage } from './ui';
+import { onDevice } from '../where';
+
+/**
+ * "Scan a note": a photo of a handwritten shopping or to-do list, or the words typed in, turned into lines to check
+ * before anything is added.
+ *
+ * Reading, two ways. The reader built into Life Is runs on this device (the same one that reads a receipt), and the photo
+ * goes nowhere. For messy handwriting, the AI model the person chose in Settings can copy the note out, only when
+ * they turned the assistant on, and only the photo is sent. The photo is never kept.
+ *
+ * Nothing is added until the person taps Add. Groceries go through the grocery list's own add (so amounts and "You
+ * have this" work as usual); to-dos go onto Jottings, the person's own private list.
+ */
+
+const LISTS = [['groceries', 'Groceries'], ['todo', 'To-do']];
+const readerHere = () => typeof WebAssembly === 'object' && typeof createImageBitmap === 'function';
+
+export default function ScanNote({ onDone }) {
+  const [helper, setHelper] = useState(null);       // the assistant's status, or false when it can't be asked
+  const [ended, setEnded] = useState(false);        // in the app keeping things on the phone: the free trial is over
+  const [typed, setTyped] = useState('');
+  const [progress, setProgress] = useState(null);
+  const [error, setError] = useState('');
+  const [unlockNote, setUnlockNote] = useState(false);
+  const [review, setReview] = useState(null);       // { kind, lines: [{ id, text, on }] }
+  const [busy, setBusy] = useState(false);
+  useEffect(() => { axios.get('/api/assistant').then(({ data }) => setHelper(data)).catch(() => setHelper(false)); }, []);
+  useEffect(() => {
+    if (!onDevice()) return;
+    axios.get('/api/access').then(({ data }) => setEnded(data.state === 'ended')).catch(() => {});
+  }, []);
+
+  const aiReady = Boolean(helper?.enabled && helper.source === 'address') && !ended;
+  const canRead = readerHere();
+
+  const look = async (words) => {
+    setError('');
+    try {
+      const { data } = await axios.post('/api/kitchen/grocery/note/read', { text: words });
+      if (data.lines.length === 0) throw Object.assign(new Error('empty'), { empty: true });
+      setReview({ kind: data.kind, lines: data.lines.map((text, id) => ({ id, text, on: true })) });
+      setUnlockNote(false);
+      return true;
+    } catch (err) {
+      setError(err?.empty ? "No lines could be found in that. A sharper photo, straight on and in good light, reads best. You can also type the note below." : errorMessage(err, "Couldn't read that note"));
+      return false;
+    }
+  };
+  // After the trial the model is locked: when the free reader can't make out a note, say once what would help.
+  const unreadable = () => { if (ended) setUnlockNote(true); };
+
+  const free = async (e) => {
+    const file = e.target.files?.[0];
+    e.target.value = '';
+    if (!file) return;
+    setError(''); setUnlockNote(false); setProgress('Getting the reader ready…');
+    try {
+      const { readPhotos } = await import('./readPhoto');
+      const words = await readPhotos([file], setProgress);
+      if (!words.trim()) { setError('No words could be read from that. A sharper photo, straight on and in good light, reads best.'); unreadable(); }
+      else if (!(await look(words))) unreadable();
+    } catch (problem) {
+      console.error(problem);
+      setError("The photo couldn't be read on this device. You can type the note below.");
+      unreadable();
+    }
+    setProgress(null);
+  };
+  const withAi = async (e) => {
+    const file = e.target.files?.[0];
+    e.target.value = '';
+    if (!file) return;
+    setError(''); setUnlockNote(false); setProgress('The model is reading the note… this can take a minute.');
+    try {
+      const { photoForModel } = await import('./readPhoto');
+      const { data } = await axios.post('/api/assistant/read-note', await photoForModel(file));
+      await look(data.text);
+    } catch (err) {
+      // No answer from Life Is at all means the photo never left: it couldn't be opened here.
+      setError(err?.response ? errorMessage(err, "The model couldn't read that photo.") : "That file couldn't be opened as a photo. Try a JPEG or PNG.");
+    }
+    setProgress(null);
+  };
+
+  const change = (id, patch) => setReview((r) => ({ ...r, lines: r.lines.map((l) => (l.id === id ? { ...l, ...patch } : l)) }));
+  const chosen = review ? review.lines.filter((l) => l.on && l.text.trim()) : [];
+  const add = async () => {
+    setError(''); setBusy(true);
+    const saved = [];
+    try {
+      const words = chosen.map((l) => l.text.trim());
+      if (review.kind === 'groceries') {
+        const { data } = await axios.post('/api/kitchen/grocery/paste', { lines: words });
+        onDone(`Added ${data.added} to Groceries${data.already ? `, and ${data.already} ${data.already === 1 ? 'was' : 'were'} already on the list` : ''}.`);
+      } else {
+        // There is no way to add several to-dos at once, so they go one at a time. Each one that went in leaves the list below, so a retry cannot add it twice.
+        for (const [at, text] of words.entries()) {
+          await axios.post('/api/jottings', { text: text.slice(0, 500) });
+          saved.push(chosen[at].id);
+        }
+        onDone(`Added ${words.length} to your to-do list.`);
+      }
+    } catch (err) {
+      if (saved.length > 0) {
+        setReview((r) => ({ ...r, lines: r.lines.filter((l) => !saved.includes(l.id)) }));
+        setError(`${errorMessage(err, "Couldn't add the rest.")} ${saved.length} ${saved.length === 1 ? 'was' : 'were'} added and left off this list. Tap Add to try the rest.`);
+      } else setError(errorMessage(err, "Couldn't add them. Nothing was added."));
+      setBusy(false);
+    }
+  };
+
+  if (review) {
+    const shown = review.kind === 'groceries' ? 'Groceries' : 'To-do';
+    return (
+      <div className="space-y-3" data-scan-review={review.kind}>
+        <p className="text-sm text-gray-600 dark:text-life-100">Check what was read. Fix a line, uncheck it or remove it. Nothing is added until you tap Add.</p>
+        <div role="group" aria-label="Which list" className="flex flex-wrap items-center gap-2">
+          <span className="text-xs text-gray-500 dark:text-life-300">Goes to</span>
+          {LISTS.map(([key, label]) => (
+            <button key={key} type="button" onClick={() => setReview({ ...review, kind: key })} aria-pressed={review.kind === key} data-scan-list={key}
+              className={`inline-flex min-h-[44px] items-center rounded-full px-4 py-1 text-sm ${review.kind === key ? 'bg-life-600 text-white' : 'bg-card text-life-700 ring-1 ring-life-100 hover:bg-life-50 dark:bg-life-800 dark:text-life-100 dark:ring-life-700'}`}>{label}</button>
+          ))}
+        </div>
+        {review.kind === 'todo' && <p className="text-xs text-gray-500 dark:text-life-300">To-dos go on Jottings. Only visible to you.</p>}
+        <ul className="divide-y divide-life-50 rounded-lg bg-life-50/60 px-2 dark:divide-life-700 dark:bg-life-800" aria-label="What was read">
+          {review.lines.map((l, i) => (
+            <li key={l.id} className="flex items-center gap-1" data-scan-line>
+              <label className="flex h-11 w-11 shrink-0 cursor-pointer items-center justify-center">
+                <input type="checkbox" checked={l.on} onChange={(e) => change(l.id, { on: e.target.checked })} aria-label={`Add line ${i + 1}`} className="h-5 w-5 accent-life-600" />
+              </label>
+              <input value={l.text} onChange={(e) => change(l.id, { text: e.target.value })} maxLength={200} aria-label={`Line ${i + 1}`} className={`${inputClass} min-w-0 flex-1 ${l.on ? '' : 'opacity-50'}`} />
+              <button type="button" onClick={() => setReview({ ...review, lines: review.lines.filter((x) => x.id !== l.id) })} aria-label={`Remove line ${i + 1}`}
+                className="flex h-11 w-11 shrink-0 items-center justify-center text-gray-500 hover:text-red-600 dark:text-life-300">✕</button>
+            </li>
+          ))}
+        </ul>
+        <button type="button" onClick={() => setReview({ ...review, lines: [...review.lines, { id: Math.max(-1, ...review.lines.map((x) => x.id)) + 1, text: '', on: true }] })} className={quietButtonClass}>Add a line</button>
+        {error && <p className="text-sm text-red-600" role="alert">{error}</p>}
+        <div className="flex items-center justify-between gap-2">
+          <button type="button" onClick={() => { setReview(null); setError(''); }} className="min-h-[44px] px-2 text-sm text-life-700 underline dark:text-life-200">Back</button>
+          <button type="button" onClick={add} disabled={busy || chosen.length === 0} className={buttonClass} data-scan-add>{busy ? 'Adding…' : `Add ${chosen.length} to ${shown}`}</button>
+        </div>
+      </div>
+    );
+  }
+
+  return (
+    <div className="space-y-3">
+      {canRead ? (
+        <p className="text-sm text-gray-600 dark:text-life-100">
+          Take a photo of a handwritten shopping list or to-do list. The words are read <span className="font-medium">here on this device</span>:
+          the photo is not sent anywhere and is not kept.
+        </p>
+      ) : (
+        <p className="text-sm text-gray-600 dark:text-life-100" data-scan-no-reader>
+          This {onDevice() ? 'phone' : 'browser'} can't read words off a photo{aiReady ? ', so use the AI button below' : ''}. {aiReady ? '' : 'Type the note below instead.'}
+        </p>
+      )}
+      {canRead && (
+        <label className={`${quietButtonClass} cursor-pointer`}>
+          <Icon of="scan" /> Choose or take a photo
+          <input type="file" accept="image/*" capture="environment" onChange={free} disabled={progress !== null} className="sr-only" aria-label="Choose or take a photo of a note" />
+        </label>
+      )}
+      {aiReady ? (
+        <div className="space-y-1 rounded-lg bg-life-50 p-3 dark:bg-life-700" data-scan-ai>
+          <label className={`${quietButtonClass} cursor-pointer`}>
+            <Icon of="handwritten" /> Messy handwriting <AiBadge className="ml-1" />
+            <input type="file" accept="image/*" capture="environment" onChange={withAi} disabled={progress !== null} className="sr-only" aria-label="Choose or take a photo of a handwritten note for the AI to read" />
+          </label>
+          <p className="text-xs text-gray-600 dark:text-life-200">
+            Read by the AI model you chose in Settings{helper.photo_model || helper.model ? ` (${helper.photo_model || helper.model})` : ''}.
+            {helper.local ? " It is on your own computer or network, so the photo doesn't leave home." : ' It is a cloud AI: the photo is sent to it, and nothing else is.'}
+            {' '}Check what it copies before you add.
+          </p>
+        </div>
+      ) : !ended && (
+        <p className="text-xs text-gray-500 dark:text-life-300">
+          For messy handwriting, turn on the assistant in <Link to="/settings#assistant" className="underline">Settings</Link> with a model that can look at pictures.
+        </p>
+      )}
+      {progress !== null && <p className="text-sm text-life-700 dark:text-life-200" role="status">{progress}</p>}
+      <form onSubmit={(e) => { e.preventDefault(); if (typed.trim()) look(typed); }} className="space-y-2">
+        <Field label="Or type or paste the note">
+          <textarea rows={5} value={typed} onChange={(e) => setTyped(e.target.value)} placeholder={'milk, 2 lb chicken thighs, eggs\ncall the vet'} className={inputClass} />
+        </Field>
+        <div className="flex justify-end"><button type="submit" disabled={!typed.trim() || progress !== null} className={buttonClass}>Look it over</button></div>
+      </form>
+      {error && <p className="text-sm text-red-600" role="alert">{error}</p>}
+      {unlockNote && <p className="text-sm text-gray-700 dark:text-life-100" data-scan-unlock>Better reading of handwriting comes with the unlock. Typing always works.</p>}
+    </div>
+  );
+}

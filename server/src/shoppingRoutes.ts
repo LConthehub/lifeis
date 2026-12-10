@@ -2,7 +2,7 @@
  * The addresses for prices, the running total and coupons (/api/shopping). What they do is core/'s
  * shopping.ts; this reads what was sent and passes it on. Money is always whole cents.
  */
-import { remembered, shopping, trips, type Db } from '../../core/src/index.ts';
+import { mayChangeSnap, remembered, setSnapOn, shopping, snapOn, SNAP_LINE, trips, type Db } from '../../core/src/index.ts';
 import { notUnderstood, read, Refusal, type Body, type Context, type Route } from './http.ts';
 import { MAX_THING_PHOTO } from '../../core/src/index.ts';
 
@@ -23,6 +23,14 @@ const couponFrom = (body: Body) => ({
   store: read.maybeText(body, 'store'), code: read.maybeText(body, 'code'), expires_on: read.maybeText(body, 'expires_on'), note: read.maybeText(body, 'note'),
 });
 
+/** A hand fix as sent: "yes" (counts), "no" (doesn't), or empty for the usual rule. */
+const fixOf = (body: Body): 'yes' | 'no' | null => {
+  const fix = read.maybeText(body, 'fix');
+  if (fix === null) return null;
+  if (fix !== 'yes' && fix !== 'no') throw notUnderstood('fix');
+  return fix;
+};
+
 export function shoppingRoutes(db: Db): Route[] {
   const mine = (c: Context) => shopping(db, c.user.id, c.clock);
   return [
@@ -37,12 +45,17 @@ export function shoppingRoutes(db: Db): Route[] {
     ['PUT', at('/budget'), async (c) => ({ json: await mine(c).setTripBudget({
       ...(sent(c.body, 'budget_cents') ? { budget_cents: read.maybeWhole(c.body, 'budget_cents') } : {}), ...(sent(c.body, 'treat_cents') ? { treat_cents: read.maybeWhole(c.body, 'treat_cents') } : {}),
     }) })],
+    // SNAP tags: the household's setting (a person in charge changes it), and the hand fix on a line's food or on a food.
+    ['GET', at('/snap'), async (c) => ({ json: { on: await snapOn(db), can_change: await mayChangeSnap(db, c.user.id), line: SNAP_LINE } })],
+    ['PUT', at('/snap'), async (c) => { await setSnapOn(db, c.user.id, read.yesNo(c.body, 'on')); return { json: { on: await snapOn(db), can_change: await mayChangeSnap(db, c.user.id), line: SNAP_LINE } }; }],
+    ['PUT', at('/snap-fix/:id'), async (c) => ({ json: await mine(c).setSnap(c.id, fixOf(c.body)) })],
+    ['PUT', at('/snap-food/:id'), async (c) => { await mine(c).setFoodSnap(c.id, fixOf(c.body)); return { status: 204 }; }],
     ['PUT', at('/marks/:id'), async (c) => ({ json: await mine(c).setMarks(c.id, {
       ...(sent(c.body, 'taxable') ? { taxable: read.yesNo(c.body, 'taxable') } : {}), ...(sent(c.body, 'treat') ? { treat: read.yesNo(c.body, 'treat') } : {}),
     }) })],
     ['PUT', at('/prices/:id'), async (c) => {
       if (!sent(c.body, 'cents')) throw notUnderstood('cents');
-      return { json: await mine(c).setPrice(c.id, read.maybeWhole(c.body, 'cents'), read.yesNo(c.body, 'assumed', false), read.maybeText(c.body, 'barcode'), read.maybeText(c.body, 'size'), read.maybeWhole(c.body, 'saved_cents') ?? 0) };
+      return { json: await mine(c).setPrice(c.id, read.maybeWhole(c.body, 'cents'), read.yesNo(c.body, 'assumed', false), read.maybeText(c.body, 'barcode'), read.maybeText(c.body, 'size'), read.maybeWhole(c.body, 'saved_cents') ?? 0, read.maybeWhole(c.body, 'per_lb_cents')) };
     }],
     // A grocery's barcode: what it is, teaching it, and forgetting it.
     ['GET', at('/scan'), async (c) => ({ json: await mine(c).scan(c.query.get('code') ?? '') })],
@@ -56,7 +69,8 @@ export function shoppingRoutes(db: Db): Route[] {
     ['PUT', at('/move/:id'), async (c) => ({ json: await mine(c).moveLine(c.id, read.maybeText(c.body, 'store')) })],
     ['GET', at('/trip'), async (c) => ({ json: await trips(db, c.user.id, c.clock).plan(c.query.get('store')) })],
     ['POST', at('/trip'), async (c) => ({ status: 201, json: await trips(db, c.user.id, c.clock).finish({
-      store: read.maybeText(c.body, 'store'), ...(sent(c.body, 'from') ? { from: read.maybeText(c.body, 'from') } : {}), total_cents: read.maybeNumber(c.body, 'total_cents'), saved_cents: sent(c.body, 'saved_cents') ? read.maybeNumber(c.body, 'saved_cents') : undefined, photo: receiptPhoto(read.maybeText(c.body, 'photo')), day: read.maybeText(c.body, 'day'),
+      store: read.maybeText(c.body, 'store'), ...(sent(c.body, 'from') ? { from: read.maybeText(c.body, 'from') } : {}), total_cents: read.maybeNumber(c.body, 'total_cents'), saved_cents: sent(c.body, 'saved_cents') ? read.maybeNumber(c.body, 'saved_cents') : undefined, photo: receiptPhoto(read.maybeText(c.body, 'photo')), day: read.maybeText(c.body, 'day'), away: read.yesNo(c.body, 'away', false),
+      amounts: sent(c.body, 'amounts') ? read.records(c.body, 'amounts').map((x) => ({ id: read.maybeWhole(x, 'id') ?? -1, amount: read.maybeText(x, 'amount') })) : undefined,
       parts: sent(c.body, 'parts') ? read.records(c.body, 'parts').map((p) => ({ label: read.maybeText(p, 'label'), cents: read.maybeNumber(p, 'cents'), category_id: read.maybeWhole(p, 'category_id'), project_id: read.maybeWhole(p, 'project_id') })) : undefined,
     }) })],
     // A photo of the receipt, already read into words on the device: its lines, tied to what is in the buggy for the store. Nothing is saved.
@@ -66,6 +80,9 @@ export function shoppingRoutes(db: Db): Route[] {
     ['GET', at('/trips/:id/card'), async (c) => ({ json: { card: await trips(db, c.user.id, c.clock).card(c.id) } })],
     ['POST', at('/trips/:id/dismiss'), async (c) => (await trips(db, c.user.id, c.clock).dismissCard(c.id), { status: 204 })],
     ['POST', at('/trips/:id/keep'), async (c) => ({ json: { card: await trips(db, c.user.id, c.clock).keepNotFound(c.id) } })],
+    // Use-by days for what the trip put in the pantry; each goes on the pantry too.
+    ['PUT', at('/trips/:id/use-by'), async (c) => ({ json: { card: await trips(db, c.user.id, c.clock).saveUseBy(c.id,
+      read.records(c.body, 'items').map((d) => ({ id: read.maybeWhole(d, 'id') ?? -1, use_by: read.maybeText(d, 'use_by') }))) } })],
     ['POST', at('/trips/:id/photo'), async (c) => ({ json: { card: await trips(db, c.user.id, c.clock).addReceipt(c.id, receiptPhoto(read.maybeText(c.body, 'photo'))) } })],
     ['GET', at('/trips/:id/receipt'), async (c) => {
       const photo = await trips(db, c.user.id, c.clock).receipt(c.id);

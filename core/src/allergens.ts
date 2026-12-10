@@ -1,0 +1,466 @@
+/**
+ * Allergy label check and swaps.
+ *
+ * A household picks the food allergens it watches (off until one is picked). Each allergen has a built-in list of
+ * ingredient words, including the hidden names ("whey" for dairy). The household can add its own words. A recipe line
+ * that holds a watched word is flagged, with a swap when there is one. A label (typed, pasted, or read off a photo on
+ * the device by the page) is checked against the same words.
+ *
+ * Life Is looks for the words a household chose. It can miss small print. It never says a food is safe, free of
+ * something, or fine to eat: only which watched words were found, and the day the check was made.
+ *
+ * Nothing here reaches outside the device. The swaps are a starting list: a household changes them, and the change is
+ * kept for the household while the built-in list stays as it was.
+ */
+import { atomic, type Db, type Queries } from './db.ts';
+import { reachOf, within } from './household.ts';
+import { Problem } from './problem.ts';
+import { clean, labelKey, stamp, todayOf, type Clock } from './small.ts';
+
+export const ALLERGY_LINE = 'Life Is looks for the words you choose. It can miss small print. Always read the label.';
+export const CHECK_AGAIN = 'Labels change, so check it each time.';
+
+export type Allergen = {
+  key: string;
+  label: string;
+  /** The words and phrases to look for. */
+  words: string[];
+  /** Phrases that hold a word but are not the allergen ("peanut butter" is not dairy). */
+  except: string[];
+  /** A swap for a word, in plain words. */
+  swaps: Record<string, string>;
+};
+
+export const ALLERGENS: Allergen[] = [
+  {
+    key: 'dairy', label: 'Dairy',
+    words: ['milk', 'butter', 'cream', 'cheese', 'whey', 'casein', 'caseinate', 'lactose', 'ghee', 'curds', 'lactalbumin', 'lactoglobulin', 'buttermilk', 'yogurt', 'yoghurt', 'kefir',
+      'sour cream', 'half and half', 'ice cream', 'gelato', 'custard', 'ricotta', 'mozzarella', 'parmesan', 'cheddar', 'mascarpone', 'paneer', 'creme fraiche', 'milk powder', 'evaporated milk', 'condensed milk',
+      'creamer', 'brie', 'feta', 'gouda', 'provolone', 'romano', 'gruyere', 'camembert', 'halloumi', 'milk solids'],
+    except: ['peanut butter', 'almond butter', 'cashew butter', 'nut butter', 'seed butter', 'sunflower seed butter', 'cocoa butter', 'shea butter', 'apple butter', 'coconut butter', 'butter beans', 'butter bean',
+      'butter lettuce', 'butter bean', 'coconut milk', 'almond milk', 'oat milk', 'soy milk', 'rice milk', 'cashew milk', 'hemp milk', 'pea milk', 'coconut cream', 'cream of coconut', 'cream of tartar',
+      'cream of wheat', 'cream of rice', 'cream soda', 'milk thistle', 'dairy free butter', 'dairy free milk', 'dairy free cheese', 'dairy free cream', 'dairy free yogurt', 'nut milk', 'oat cream'],
+    swaps: {
+      'milk': 'oat milk or soy milk, same amount',
+      'butter': 'olive oil or a dairy-free spread, same amount',
+      'cream': 'coconut cream, same amount',
+      'sour cream': 'a dairy-free sour cream or plain soy yogurt, same amount',
+      'half and half': 'oat cream or coconut cream, same amount',
+      'cheese': 'a dairy-free cheese, same amount, or leave it out',
+      'cheddar': 'a dairy-free cheese, same amount, or leave it out',
+      'mozzarella': 'a dairy-free cheese, same amount, or leave it out',
+      'parmesan': 'nutritional yeast, a little less than the amount',
+      'ricotta': 'mashed firm tofu with a squeeze of lemon, same amount',
+      'yogurt': 'a coconut or soy yogurt, same amount',
+      'yoghurt': 'a coconut or soy yogurt, same amount',
+      'buttermilk': 'oat milk with 1 tbsp lemon juice or vinegar for each cup, left to sit 5 minutes',
+      'ghee': 'olive oil or coconut oil, same amount',
+      'ice cream': 'a dairy-free frozen dessert',
+      'evaporated milk': 'canned coconut milk, same amount',
+      'condensed milk': 'sweetened condensed coconut milk, same amount',
+    },
+  },
+  {
+    key: 'eggs', label: 'Eggs',
+    words: ['egg', 'albumin', 'albumen', 'ovalbumin', 'lysozyme', 'mayonnaise', 'meringue', 'mayo', 'ovomucoid', 'ovomucin', 'ovovitellin', 'eggnog', 'aioli', 'egg white', 'egg yolk', 'yolk', 'custard', 'dried egg', 'egg powder'],
+    except: ['egg free', 'egg replacer', 'egg substitute', 'eggless', 'egg free mayo', 'vegan mayonnaise', 'vegan mayo', 'egg noodle free'],
+    swaps: {
+      'egg': 'for baking, 1 tbsp ground flax stirred into 3 tbsp water for each egg, or 1/4 cup applesauce',
+      'egg white': 'aquafaba (the liquid from a can of chickpeas), 3 tbsp for each white',
+      'egg yolk': 'for sauces, 1 tbsp of oil with a little mustard for each yolk',
+      'mayonnaise': 'an egg-free mayonnaise or mashed avocado, same amount',
+      'mayo': 'an egg-free mayonnaise or mashed avocado, same amount',
+      'meringue': 'whipped aquafaba (the liquid from a can of chickpeas)',
+      'aioli': 'an egg-free mayonnaise with garlic',
+      'eggnog': 'a plant-based nog',
+    },
+  },
+  {
+    key: 'peanuts', label: 'Peanuts',
+    words: ['peanut', 'groundnut', 'arachis', 'goober', 'peanut flour', 'peanut oil', 'peanut butter', 'monkey nut', 'arachis oil'],
+    except: ['peanut free', 'peanut allergy'],
+    swaps: {
+      'peanut': 'sunflower seeds or pumpkin seeds, same amount',
+      'peanut butter': 'sunflower seed butter, same amount',
+      'peanut oil': 'canola oil or sunflower oil, same amount',
+    },
+  },
+  {
+    key: 'tree-nuts', label: 'Tree nuts',
+    words: ['almond', 'cashew', 'walnut', 'pecan', 'pistachio', 'hazelnut', 'macadamia', 'brazil nut', 'pine nut', 'tree nut', 'nut', 'praline', 'marzipan', 'gianduja', 'filbert', 'chestnut', 'nutella', 'nut butter', 'nut flour', 'almond flour', 'almond milk', 'almond extract'],
+    except: ['water chestnut', 'water chestnuts', 'nut free'],
+    swaps: {
+      'almond': 'sunflower seeds, same amount',
+      'walnut': 'sunflower seeds or pumpkin seeds, same amount',
+      'pecan': 'sunflower seeds, same amount',
+      'almond milk': 'oat milk, same amount',
+      'almond flour': 'sunflower seed flour or oat flour, same amount',
+      'nut butter': 'sunflower seed butter, same amount',
+      'pine nut': 'sunflower seeds, same amount',
+    },
+  },
+  {
+    key: 'wheat', label: 'Wheat',
+    words: ['wheat', 'flour', 'semolina', 'spelt', 'farina', 'durum', 'couscous', 'bulgur', 'seitan', 'gluten', 'bread', 'breadcrumbs', 'pasta', 'noodle', 'spaghetti', 'macaroni', 'kamut', 'einkorn', 'farro', 'graham', 'panko', 'cracker', 'tortilla', 'bran', 'wheat germ', 'orzo', 'udon', 'pita', 'bagel', 'naan'],
+    except: ['almond flour', 'coconut flour', 'rice flour', 'corn flour', 'oat flour', 'chickpea flour', 'tapioca flour', 'potato flour', 'cassava flour', 'buckwheat flour', 'sorghum flour', 'gluten free flour',
+      'gluten free bread', 'gluten free pasta', 'gluten free breadcrumbs', 'gluten free', 'rice noodle', 'rice noodles', 'corn tortilla', 'corn tortillas', 'rice pasta', 'corn pasta', 'rice cracker', 'rice crackers', 'oat bran', 'rice bran', 'sweet potato flour', 'nut flour', 'seed flour', 'bean flour'],
+    swaps: {
+      'flour': 'a gluten-free flour blend, same amount',
+      'bread': 'gluten-free bread',
+      'breadcrumbs': 'gluten-free breadcrumbs or crushed rice cereal',
+      'panko': 'crushed rice cereal or gluten-free breadcrumbs',
+      'pasta': 'rice pasta or corn pasta',
+      'spaghetti': 'rice pasta or corn pasta',
+      'macaroni': 'rice pasta or corn pasta',
+      'noodle': 'rice noodles',
+      'couscous': 'rice or quinoa, same amount',
+      'tortilla': 'corn tortillas',
+      'cracker': 'rice crackers',
+    },
+  },
+  {
+    key: 'soy', label: 'Soy',
+    words: ['soy', 'soya', 'soybean', 'edamame', 'tofu', 'tempeh', 'miso', 'tamari', 'shoyu', 'natto', 'textured vegetable protein', 'soy sauce', 'soy lecithin', 'soy milk', 'soy flour'],
+    except: ['soy free'],
+    swaps: {
+      'soy sauce': 'coconut aminos, same amount',
+      'soy': 'coconut aminos, same amount',
+      'tamari': 'coconut aminos, same amount',
+      'soy milk': 'oat milk, same amount',
+      'tofu': 'chickpeas or white beans, same amount',
+      'miso': 'a little salt and a splash of broth',
+    },
+  },
+  {
+    key: 'fish', label: 'Fish',
+    words: ['fish', 'salmon', 'tuna', 'cod', 'tilapia', 'halibut', 'trout', 'anchovy', 'sardine', 'mackerel', 'haddock', 'bass', 'snapper', 'herring', 'pollock', 'catfish', 'fish sauce', 'worcestershire', 'fish oil', 'surimi', 'swordfish', 'mahi', 'flounder', 'perch', 'pike', 'carp', 'eel', 'grouper', 'monkfish', 'bonito'],
+    except: ['fish free'],
+    swaps: {
+      'fish sauce': 'a little soy sauce and lime juice, if soy is fine for you',
+      'worcestershire': 'a little balsamic vinegar with a pinch of salt',
+      'anchovy': 'capers, chopped',
+    },
+  },
+  {
+    key: 'shellfish', label: 'Shellfish',
+    words: ['shellfish', 'shrimp', 'prawn', 'crab', 'lobster', 'crawfish', 'crayfish', 'clam', 'mussel', 'oyster', 'scallop', 'squid', 'calamari', 'abalone', 'krill', 'langoustine', 'oyster sauce', 'cockle', 'whelk', 'octopus', 'cuttlefish'],
+    except: ['crab apple', 'crab apples', 'oyster mushroom', 'oyster mushrooms', 'king oyster mushroom', 'shellfish free', 'oyster cracker', 'oyster crackers'],
+    swaps: {
+      'oyster sauce': 'a little soy sauce with a pinch of sugar, if soy is fine for you',
+    },
+  },
+  {
+    key: 'sesame', label: 'Sesame',
+    words: ['sesame', 'tahini', 'benne', 'gomasio', 'sesame oil', 'sesame seed', 'sesame paste', 'halvah'],
+    except: ['sesame free'],
+    swaps: {
+      'tahini': 'sunflower seed butter, same amount',
+      'sesame oil': 'a little olive oil',
+      'sesame': 'poppy seeds or leave them out',
+    },
+  },
+];
+
+const byKey = new Map(ALLERGENS.map((a) => [a.key, a]));
+export const allergenOf = (key: string): Allergen | undefined => byKey.get(key);
+
+// ---------- matching ----------
+
+/** Lowercase letters and digits only, in words: "Butter-milk (2%)" becomes ["butter", "milk", "2"]. */
+export function tokens(text: string): string[] {
+  return text.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().replace(/['’]/g, '').split(/[^a-z0-9]+/).filter(Boolean);
+}
+
+/** The same word, allowing a plural on the text's side: milk and milks, berry and berries, egg and eggs. */
+function same(seen: string, wanted: string): boolean {
+  if (seen === wanted || seen === `${wanted}s` || seen === `${wanted}es`) return true;
+  return wanted.length > 2 && wanted.endsWith('y') && seen === `${wanted.slice(0, -1)}ies`;
+}
+
+/** Where the phrase sits in the words: the index of the first word, for each place it is found. */
+function places(seen: string[], phrase: string[]): number[] {
+  const at: number[] = [];
+  if (phrase.length === 0) return at;
+  for (let i = 0; i + phrase.length <= seen.length; i += 1) {
+    if (phrase.every((w, j) => same(seen[i + j]!, w))) at.push(i);
+  }
+  return at;
+}
+
+export type Term = { allergen: string; word: string };
+export type Hit = { allergen: string; word: string };
+
+/**
+ * The watched words found in a text. A longer word wins over a shorter one it holds ("sour cream" is found, not also
+ * "cream"), and a phrase that only looks like a word ("peanut butter" for dairy, "cream of tartar") is skipped.
+ * Whole words only: "egg" is not in "eggplant".
+ */
+export function findWords(text: string, terms: Term[]): Hit[] {
+  const seen = tokens(text);
+  if (seen.length === 0) return [];
+  const found: Hit[] = [];
+  const keys = new Set<string>();
+  for (const allergen of new Set(terms.map((t) => t.allergen))) {
+    const known = byKey.get(allergen);
+    const skip = new Set<number>();
+    for (const phrase of known?.except ?? []) {
+      const words = tokens(phrase);
+      for (const at of places(seen, words)) for (let j = 0; j < words.length; j += 1) skip.add(at + j);
+    }
+    const mine = terms.filter((t) => t.allergen === allergen).map((t) => ({ word: t.word, parts: tokens(t.word) })).filter((t) => t.parts.length > 0)
+      .sort((a, b) => b.parts.length - a.parts.length);
+    const used = new Set<number>(skip);
+    for (const t of mine) {
+      for (const at of places(seen, t.parts)) {
+        const span = t.parts.map((_, j) => at + j);
+        if (span.some((i) => used.has(i))) continue;
+        for (const i of span) used.add(i);
+        const key = `${allergen}|${t.word}`;
+        if (!keys.has(key)) { keys.add(key); found.push({ allergen, word: t.word }); }
+      }
+    }
+  }
+  return found;
+}
+
+const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+/** "Dec 9" for 2026-12-09. */
+export function shortDay(day: string): string {
+  const m = /^\d{4}-(\d{2})-(\d{2})$/.exec(day);
+  return m ? `${MONTHS[Number(m[1]) - 1] ?? ''} ${Number(m[2])}` : day;
+}
+
+/** What a check found, in words that never promise anything. */
+export function resultLine(day: string, found: { allergen: string; word: string }[]): string {
+  const when = shortDay(day);
+  if (found.length === 0) return `Checked on ${when}: none of your watched words found. ${CHECK_AGAIN}`;
+  return `Checked on ${when}: found ${found.map((f) => `${f.word} (${(byKey.get(f.allergen)?.label ?? f.allergen).toLowerCase()})`).join(', ')}`;
+}
+
+// ---------- the household's choices ----------
+
+export type SwapRow = { word: string; allergen: string; text: string; changed: boolean; added: boolean; removed: boolean };
+export type AllergenView = {
+  key: string; label: string; watching: boolean; person: string | null;
+  words: { word: string; id: number | null }[];
+  swaps: SwapRow[];
+};
+export type Flag = { allergen: string; label: string; word: string; swap: string | null };
+export type FoodCheck = { ingredient_id: number; name: string; checked_on: string | null; found: Hit[]; text: string | null; line: string | null };
+
+const MAX_WORD = 60;
+const MAX_SWAP = 300;
+const MAX_TEXT = 6000;
+
+export function allergies(db: Db, viewer: number, clock: Clock = () => new Date()) {
+  const reach = (q: Queries) => reachOf(q, viewer);
+
+  async function watched(q: Queries): Promise<{ allergen: string; person: string | null }[]> {
+    const ids = await reach(q);
+    const rows = await q.all<{ allergen: string; person: string | null }>(`SELECT allergen, person FROM allergen_watch WHERE ${within('owner_id', ids)} ORDER BY id`);
+    const done = new Set<string>();
+    return rows.filter((r) => byKey.has(r.allergen) && !done.has(r.allergen) && done.add(r.allergen));
+  }
+
+  async function ownWords(q: Queries): Promise<{ id: number; allergen: string; word: string }[]> {
+    const ids = await reach(q);
+    return q.all(`SELECT id, allergen, word FROM allergen_words WHERE ${within('owner_id', ids)} ORDER BY word COLLATE NOCASE, id`);
+  }
+
+  async function swapRows(q: Queries): Promise<{ id: number; word: string; allergen: string; swap: string }[]> {
+    const ids = await reach(q);
+    return q.all(`SELECT id, word, allergen, swap FROM allergen_swaps WHERE ${within('owner_id', ids)} ORDER BY id`);
+  }
+
+  /** The words to look for: the built-in words and the household's own, for the allergens it watches. */
+  async function termsOf(q: Queries): Promise<{ terms: Term[]; watching: { allergen: string; person: string | null }[] }> {
+    const watching = await watched(q);
+    const on = new Set(watching.map((w) => w.allergen));
+    const terms: Term[] = [];
+    for (const a of ALLERGENS) if (on.has(a.key)) for (const word of a.words) terms.push({ allergen: a.key, word });
+    for (const w of await ownWords(q)) if (on.has(w.allergen)) terms.push({ allergen: w.allergen, word: w.word.toLowerCase() });
+    return { terms, watching };
+  }
+
+  /** The swap for a word: the household's if it made one (empty means it removed the built-in one), else the built-in one. */
+  function swapFor(rows: { word: string; swap: string }[], allergen: string, word: string): string | null {
+    const mine = [...rows].reverse().find((r) => labelKey(r.word) === labelKey(word));
+    if (mine) return mine.swap || null;
+    return byKey.get(allergen)?.swaps[word] ?? null;
+  }
+
+  async function mustBeKnown(allergen: string): Promise<Allergen> {
+    const known = byKey.get(allergen);
+    if (!known) throw new Problem(400, 'That is not one of the allergens in the list.');
+    return known;
+  }
+
+  const api = {
+    /** Everything the setup screen shows. */
+    async setup() {
+      const watching = await watched(db);
+      const own = await ownWords(db);
+      const swaps = await swapRows(db);
+      const list: AllergenView[] = ALLERGENS.map((a) => {
+        const w = watching.find((x) => x.allergen === a.key);
+        const words = [
+          ...a.words.map((word) => ({ word, id: null as number | null })),
+          ...own.filter((o) => o.allergen === a.key).map((o) => ({ word: o.word, id: o.id })),
+        ];
+        const wanted = new Set<string>([...Object.keys(a.swaps), ...swaps.filter((s) => s.allergen === a.key).map((s) => labelKey(s.word))]);
+        const rows: SwapRow[] = [...wanted].sort().map((word) => {
+          const made = [...swaps].reverse().find((s) => labelKey(s.word) === word);
+          const built = a.swaps[word] ?? null;
+          return { word, allergen: a.key, text: made ? made.swap : built ?? '', changed: Boolean(made) && built !== null, added: Boolean(made) && built === null, removed: Boolean(made) && made!.swap === '' };
+        });
+        return { key: a.key, label: a.label, watching: Boolean(w), person: w?.person ?? null, words, swaps: rows };
+      });
+      return { on: watching.length > 0, line: ALLERGY_LINE, allergens: list };
+    },
+
+    /** Starts or stops watching an allergen, for a person if named. */
+    async watch(allergen: string, on: boolean, person?: string | null) {
+      await mustBeKnown(allergen);
+      const ids = await reach(db);
+      const name = clean(person ?? '', 60);
+      await atomic(db, async (tx) => {
+        const there = await tx.get<{ id: number }>(`SELECT id FROM allergen_watch WHERE allergen = ? AND ${within('owner_id', ids)} ORDER BY id LIMIT 1`, [allergen]);
+        if (!on) { await tx.run(`DELETE FROM allergen_watch WHERE allergen = ? AND ${within('owner_id', ids)}`, [allergen]); return; }
+        if (there) await tx.run('UPDATE allergen_watch SET person = ? WHERE id = ?', [name, there.id]);
+        else await tx.run('INSERT INTO allergen_watch (owner_id, allergen, person, created_at) VALUES (?, ?, ?, ?)', [viewer, allergen, name, stamp(clock())]);
+      });
+      return api.setup();
+    },
+
+    async addWord(allergen: string, word: string) {
+      await mustBeKnown(allergen);
+      const text = clean(word, MAX_WORD)?.toLowerCase();
+      if (!text || tokens(text).length === 0) throw new Problem(400, 'Type the word to look for.');
+      const ids = await reach(db);
+      const there = await db.get(`SELECT 1 AS one FROM allergen_words WHERE allergen = ? AND LOWER(word) = ? AND ${within('owner_id', ids)}`, [allergen, text]);
+      const built = byKey.get(allergen)!.words.includes(text);
+      if (!there && !built) await db.run('INSERT INTO allergen_words (owner_id, allergen, word, created_at) VALUES (?, ?, ?, ?)', [viewer, allergen, text, stamp(clock())]);
+      return api.setup();
+    },
+
+    async removeWord(id: number) {
+      const ids = await reach(db);
+      const row = await db.get<{ id: number }>(`SELECT id FROM allergen_words WHERE id = ? AND ${within('owner_id', ids)}`, [id]);
+      if (!row) throw new Problem(404, "That word isn't here anymore.");
+      await db.run('DELETE FROM allergen_words WHERE id = ?', [id]);
+      return api.setup();
+    },
+
+    /** Adds or changes the swap for a word. Empty text removes it (a built-in one stays out of the list until it is put back). */
+    async setSwap(allergen: string, word: string, text: string | null) {
+      await mustBeKnown(allergen);
+      const key = labelKey(word ?? '');
+      if (!key) throw new Problem(400, 'Say which word the swap is for.');
+      const swap = clean(text ?? '', MAX_SWAP) ?? '';
+      const ids = await reach(db);
+      await atomic(db, async (tx) => {
+        const built = byKey.get(allergen)!.swaps[key] ?? null;
+        await tx.run(`DELETE FROM allergen_swaps WHERE LOWER(word) = ? AND allergen = ? AND ${within('owner_id', ids)}`, [key, allergen]);
+        // A swap that is the same as the built-in one, or an empty one for a word with none, needs no row.
+        if (swap === (built ?? '')) return;
+        await tx.run('INSERT INTO allergen_swaps (owner_id, allergen, word, swap, created_at) VALUES (?, ?, ?, ?, ?)', [viewer, allergen, key, swap, stamp(clock())]);
+      });
+      return api.setup();
+    },
+
+    /** Puts a word's swap back to the built-in one. */
+    async resetSwap(allergen: string, word: string) {
+      await mustBeKnown(allergen);
+      const ids = await reach(db);
+      await db.run(`DELETE FROM allergen_swaps WHERE LOWER(word) = ? AND allergen = ? AND ${within('owner_id', ids)}`, [labelKey(word), allergen]);
+      return api.setup();
+    },
+
+    /** The flags on a text: each watched word found, with its swap. */
+    async flagsFor(text: string): Promise<Flag[]> {
+      const { terms } = await termsOf(db);
+      if (terms.length === 0) return [];
+      const swaps = await swapRows(db);
+      return findWords(text, terms).map((h) => ({ allergen: h.allergen, label: byKey.get(h.allergen)!.label, word: h.word, swap: swapFor(swaps, h.allergen, h.word) }));
+    },
+
+    /** The flags on each ingredient line of a recipe, by the line's id. Empty while nothing is watched. */
+    async recipe(recipeId: number) {
+      const ids = await reach(db);
+      const lines = await db.all<{ id: number; text: string }>(
+        `SELECT l.id, l.text FROM recipe_lines l JOIN recipes r ON r.id = l.recipe_id WHERE l.recipe_id = ? AND l.part = 'ingredients' AND l.is_heading = 0 AND ${within('r.owner_id', ids)} ORDER BY l.sort_order`, [recipeId]);
+      const { watching } = await termsOf(db);
+      const flags: Record<string, Flag[]> = {};
+      if (watching.length > 0) for (const l of lines) { const f = await api.flagsFor(l.text); if (f.length) flags[String(l.id)] = f; }
+      return { on: watching.length > 0, flags, people: watching.filter((w) => w.person).map((w) => ({ allergen: w.allergen, person: w.person })) };
+    },
+
+    /** The recipes that hold a watched word in an ingredient line. */
+    async recipeIds(): Promise<{ on: boolean; ids: number[] }> {
+      const { terms, watching } = await termsOf(db);
+      if (terms.length === 0) return { on: false, ids: [] };
+      const ids = await reach(db);
+      const lines = await db.all<{ recipe_id: number; text: string }>(
+        `SELECT l.recipe_id, l.text FROM recipe_lines l JOIN recipes r ON r.id = l.recipe_id WHERE l.part = 'ingredients' AND l.is_heading = 0 AND ${within('r.owner_id', ids)}`);
+      const hit = new Set<number>();
+      for (const l of lines) if (!hit.has(l.recipe_id) && findWords(l.text, terms).length > 0) hit.add(l.recipe_id);
+      return { on: watching.length > 0, ids: [...hit] };
+    },
+
+    /**
+     * Checks a label's words, and keeps the day and what was found on the food when one is named.
+     * `text` is what was typed, pasted or read off a photo on the device.
+     */
+    async check(text: string, ingredientId: number | null) {
+      const { terms } = await termsOf(db);
+      if (terms.length === 0) throw new Problem(409, 'Pick the allergens to watch first, in Settings.');
+      const words = clean(text, MAX_TEXT);
+      if (!words) throw new Problem(400, 'Type or paste the ingredients, or take a photo of them.');
+      const day = todayOf(clock);
+      const swaps = await swapRows(db);
+      const found = findWords(words, terms);
+      if (ingredientId !== null) {
+        const ids = await reach(db);
+        const row = await db.get<{ id: number }>(`SELECT id FROM ingredients WHERE id = ? AND ${within('owner_id', ids)}`, [ingredientId]);
+        if (!row) throw new Problem(404, "That food isn't here anymore. It may have been deleted.");
+        await db.run('UPDATE ingredients SET allergen_checked_on = ?, allergen_found = ?, allergen_text = ? WHERE id = ?', [day, JSON.stringify(found), words, ingredientId]);
+      }
+      return {
+        checked_on: day, line: resultLine(day, found), text: words,
+        found: found.map((h) => ({ ...h, label: byKey.get(h.allergen)!.label, swap: swapFor(swaps, h.allergen, h.word) })),
+      };
+    },
+
+    /** The last check on each food that has one, and the grocery lines that say "Check the label". */
+    async status() {
+      const { terms, watching } = await termsOf(db);
+      const ids = await reach(db);
+      const foods: FoodCheck[] = (await db.all<{ id: number; name: string; allergen_checked_on: string | null; allergen_found: string | null; allergen_text: string | null }>(
+        `SELECT id, name, allergen_checked_on, allergen_found, allergen_text FROM ingredients WHERE ${within('owner_id', ids)} AND allergen_checked_on IS NOT NULL`)).map((r) => {
+        let found: Hit[] = [];
+        try { found = JSON.parse(r.allergen_found ?? '[]') as Hit[]; } catch { found = []; }
+        return { ingredient_id: r.id, name: r.name, checked_on: r.allergen_checked_on, found, text: r.allergen_text, line: r.allergen_checked_on ? resultLine(r.allergen_checked_on, found) : null };
+      });
+      const flaggedBefore = new Set(foods.filter((f) => f.found.length > 0).map((f) => f.ingredient_id));
+      const lines = await db.all<{ id: number; label: string; ingredient_id: number | null; done: number }>(`SELECT id, label, ingredient_id, done FROM grocery WHERE ${within('owner_id', ids)} AND done = 0`);
+      const check: number[] = [];
+      if (watching.length > 0) for (const l of lines) {
+        if ((l.ingredient_id !== null && flaggedBefore.has(l.ingredient_id)) || findWords(l.label, terms).length > 0) check.push(l.id);
+      }
+      return { on: watching.length > 0, foods, grocery_ids: check };
+    },
+  };
+  return api;
+}
+
+export type Allergies = ReturnType<typeof allergies>;
+
+/** The download's rows: what the household watches, its own words, its changed swaps, and the last check of each food. */
+export async function allergyRows(q: Queries, ids: number[]) {
+  const watch = await q.all<{ allergen: string; person: string | null }>(`SELECT allergen, person FROM allergen_watch WHERE ${within('owner_id', ids)} ORDER BY id`);
+  const words = await q.all<{ allergen: string; word: string }>(`SELECT allergen, word FROM allergen_words WHERE ${within('owner_id', ids)} ORDER BY allergen, word`);
+  const swaps = await q.all<{ allergen: string; word: string; swap: string }>(`SELECT allergen, word, swap FROM allergen_swaps WHERE ${within('owner_id', ids)} ORDER BY allergen, word`);
+  const checks = await q.all<{ name: string; allergen_checked_on: string; allergen_found: string | null; allergen_text: string | null }>(
+    `SELECT name, allergen_checked_on, allergen_found, allergen_text FROM ingredients WHERE ${within('owner_id', ids)} AND allergen_checked_on IS NOT NULL ORDER BY name COLLATE NOCASE`);
+  return { watch, words, swaps, checks };
+}

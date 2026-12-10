@@ -15,6 +15,7 @@
  * out of the demo, which is full from the start. Nothing here reaches outside Life Is.
  */
 import { calendar } from './calendar.ts';
+import { FEATURES, features, mayChangeFeatures, type FeatureKey } from './features.ts';
 import type { Db } from './db.ts';
 import { inventory } from './inventory.ts';
 import { kitchen } from './kitchen.ts';
@@ -101,8 +102,8 @@ export type StartState = {
   first_run: 'guide' | 'checklist' | 'quiet';
   status: Status | 'new' | 'none';
   step: number;
-  answers: { adults: string[]; children: string[]; pets: { kind: PetKind; name: string }[]; wants: string[]; hobbies: string[]; has_car: boolean | null; sets: string[]; sample: boolean; problem: string | null };
-  options: { wants: typeof WANTS; hobbies: typeof HOBBIES; hobby_lines: typeof HOBBY_LINES; problems: { key: string; label: string; wants: string[] }[]; sets: { slug: string; name: string; about: string; jobs: number }[] };
+  answers: { adults: string[]; children: string[]; pets: { kind: PetKind; name: string }[]; wants: string[]; hobbies: string[]; has_car: boolean | null; sets: string[]; sample: boolean; problem: string | null; features: string[] };
+  options: { features: typeof FEATURES; wants: typeof WANTS; hobbies: typeof HOBBIES; hobby_lines: typeof HOBBY_LINES; problems: { key: string; label: string; wants: string[] }[]; sets: { slug: string; name: string; about: string; jobs: number }[] };
   /** The small card on the front page, if one is wanted. */
   card: null | { kind: 'finish'; step: number } | { kind: 'started'; steps: Step[]; examples: ExampleCounts | null };
   /** After finishing: what was set up, in a sentence, and where to go first. */
@@ -335,10 +336,12 @@ export function start(db: Db, owner: number, clock: Clock = () => new Date()) {
 
   async function state(): Promise<StartState> {
     const saved = await read();
-    const areas = (await life(db, owner, clock).getProfile()).areas;
-    const options = { wants: WANTS, hobbies: HOBBIES, hobby_lines: HOBBY_LINES, problems: PROBLEMS.map(({ key, label, wants }) => ({ key, label, wants })), sets: readySets(today()).map((s) => ({ slug: s.slug, name: s.name, about: s.about, jobs: s.jobs.length })) };
+    const profile = await life(db, owner, clock).getProfile();
+    const areas = profile.areas;
+    const off = profile.features.filter((f) => !f.on).map((f) => f.key);
+    const options = { features: FEATURES, wants: WANTS, hobbies: HOBBIES, hobby_lines: HOBBY_LINES, problems: PROBLEMS.map(({ key, label, wants }) => ({ key, label, wants })), sets: readySets(today()).map((s) => ({ slug: s.slug, name: s.name, about: s.about, jobs: s.jobs.length })) };
     const shown = saved ?? { ...blank(), began: today() };
-    const answers = { adults: shown.adults, children: shown.children, pets: shown.pets, wants: shown.wants, hobbies: shown.hobbies, has_car: shown.has_car, sets: shown.sets, sample: shown.sample, problem: shown.problem };
+    const answers = { adults: shown.adults, children: shown.children, pets: shown.pets, wants: shown.wants, hobbies: shown.hobbies, has_car: shown.has_car, sets: shown.sets, sample: shown.sample, problem: shown.problem, features: FEATURES.map((f) => f.key).filter((key) => !off.includes(key)) };
     const open = saved ? saved.status === 'open' : areas === null && (await brandNew());
     const firstRun: StartState['first_run'] = areas !== null ? 'quiet' : open ? 'guide' : saved ? 'quiet' : 'checklist';
     let card: StartState['card'] = null;
@@ -522,9 +525,18 @@ export function start(db: Db, owner: number, clock: Clock = () => new Date()) {
     },
 
     /** What they want help with: the profile life.ts keeps, so sections show and hide as they always have. */
-    async interests(input: { wants?: unknown; hobbies?: unknown }): Promise<StartState> {
+    async interests(input: { wants?: unknown; hobbies?: unknown; features?: unknown }): Promise<StartState> {
       const saved = await working();
-      const wants = input.wants === undefined ? [] : input.wants;
+      let wants = input.wants === undefined ? [] : input.wants;
+      // Which sections to keep (one tick each). Whatever is not ticked is turned off for the household; a section turned off
+      // also leaves the examples and first steps. Only a person in charge may do this, so anyone else's answer changes nothing here.
+      if (input.features !== undefined) {
+        if (!Array.isArray(input.features) || input.features.some((key) => !FEATURES.some((f) => f.key === key))) throw new Problem(400, "One of those isn't a part of Life Is");
+        const off = FEATURES.map((f) => f.key).filter((key) => !(input.features as unknown[]).includes(key));
+        if (await mayChangeFeatures(db, owner)) await features(db, owner).save(off);
+        const cut: Partial<Record<FeatureKey, string>> = { meals: 'meals', things: 'things', calendar: 'calendar' };
+        if (Array.isArray(wants)) wants = wants.filter((w) => !off.some((key) => cut[key] === w));
+      }
       const hobbies = input.hobbies === undefined ? [] : input.hobbies;
       if (!Array.isArray(wants) || !Array.isArray(hobbies)) throw new Problem(400, 'Choices are a list');
       if (wants.some((w) => !WANTS.some((o) => o.key === w))) throw new Problem(400, "One of those isn't something to help with");

@@ -8,7 +8,7 @@ import { afterEach, beforeEach, expect, it } from 'vitest';
 import { createApp } from '../src/app.ts';
 import { openDatabase, type OpenDatabase } from '../src/database.ts';
 import { areaOf } from '../../core/src/index.ts';
-import { OPEN, reachKey, scrubbed, SHUT } from '../src/apiReach.ts';
+import { OPEN, keyMayUse, reachKey, scrubbed, SHUT } from '../src/apiReach.ts';
 import { routeKey } from '../src/trashRoutes.ts';
 
 const PASSWORD = 'correct-horse-battery';
@@ -134,12 +134,42 @@ it('a key reads what it may read, changes only what it may change, and reaches n
   expect((await admin.get('/api/trash')).json.map((e: { area: string }) => e.area)).toHaveLength(1);
 });
 
+it('a pantry-only key reaches only the jars, lids and gear the household already linked', async () => {
+  const { admin } = await people();
+  const kind = (await admin.post('/api/things/kinds', { name: 'Kitchen tools' })).json.find((k: { name: string }) => k.name === 'Kitchen tools').id as number;
+  const thing = async (name: string) => (await admin.post('/api/things/items', { kind_id: kind, name, quantity: 5 })).json.id as number;
+  const jars = await thing('Pint jars');
+  const secret = await thing('Spare cash box');
+  expect((await admin.post("/api/kitchen/pantry/preserving/supplies", { size: "pint", jar: { item_id: jars } })).status).toBe(201);
+  const { key } = await makeKey(admin, { pantry: 'change' });
+  const s = script(key);
+  // A key looks at the linked jars, but cannot link any other thing, as a jar size or as the canner.
+  expect((await s.get('/api/kitchen/pantry/preserving')).json.supplies[0].jar.name).toBe('Pint jars');
+  const refused = await s.post('/api/kitchen/pantry/preserving/supplies', { size: 'quart', jar: { item_id: secret } });
+  expect(refused.status).toBe(403);
+  expect(refused.text).not.toContain('Spare cash box');
+  expect((await s.post('/api/kitchen/pantry/preserving', { what: 'Peaches', method: 'Freezing', count: 2, gear_id: secret })).status).toBe(403);
+  // One already linked is fine.
+  expect((await s.post('/api/kitchen/pantry/preserving', { what: 'Peaches', method: 'Freezing', count: 2, gear_id: jars })).status).toBe(201);
+  // An adult still links any of their things on the page.
+  expect((await admin.post('/api/kitchen/pantry/preserving/supplies', { size: 'quart', jar: { item_id: secret } })).status).toBe(201);
+});
+
 it('a gift idea is never reached, even with plans to change', async () => {
   const { admin } = await people();
   const s = script((await makeKey(admin, { plans: 'change' })).key);
   const r = await s.delete('/api/plans/holidays/gifts/1');
   expect(r.status).toBe(403);
   expect(r.json.detail).toBe("API keys can't reach that part of Life Is.");
+});
+
+it('a wishlist is never reached, even with groceries and plans to change', async () => {
+  const { admin } = await people();
+  const s = script((await makeKey(admin, { groceries: 'change', plans: 'change' })).key);
+  for (const r of [await s.get('/api/wishlist'), await s.post('/api/wishlist', { label: 'Hat' }), await s.delete('/api/wishlist/1')]) {
+    expect(r.status).toBe(403);
+    expect(r.json.detail).toBe("API keys can't reach that part of Life Is.");
+  }
 });
 
 it("a key acts as the person who made it: another adult's key does not see their own jottings", async () => {
@@ -184,6 +214,8 @@ it('every address in a part a key can be given is either open to keys or shut wi
   expect([...OPEN].filter((k) => SHUT[k])).toEqual([]);
   // And nothing listed that isn't a real address (a typo would let nothing in, but should not hide).
   expect([...OPEN, ...Object.keys(SHUT)].filter((k) => !keys.includes(k))).toEqual([]);
+  // The book-import addresses are in no part a key can be given (webhooks.ts), so a key never reaches them.
+  for (const [m, p, path] of app.routes.filter(([, pattern]) => /book-import/.test(pattern.source)).map(([m, p]) => [m, p, '/api/kitchen/book-import'] as const)) expect(keyMayUse(m, p, path), `${m} ${p}`).toBe(false);
 });
 
 it('guns and ammunition are never reached by a key, even one that may change things', async () => {
@@ -252,4 +284,197 @@ it('a key never sees an amount or a gift in what comes back', async () => {
     .toEqual({ year: { people: [{ name: 'Sam' }] }, items: [{ name: 'Ladder', guard: null }] });
   // A routine step that is a medicine is health: taken out.
   expect(scrubbed({ steps: [{ words: 'Stretch', medicine_id: null }, { words: 'Pill', medicine_id: 4 }] })).toEqual({ steps: [{ words: 'Stretch', medicine_id: null }] });
+});
+
+it('a key with Change on media checks a movie out to a household member and back in, and a key that only reads cannot', async () => {
+  const { admin } = await people();
+  const kid = await admin.post('/api/things/upkeep/members', { name: 'Sam' });
+  expect(kid.status).toBe(201);
+  const made = await admin.post('/api/media', { type: 'film', title: 'Moana', copy: { format: 'DVD' } });
+  expect(made.status).toBe(201);
+  const copy = made.json.copies[0].id as number;
+  const { key } = await makeKey(admin, { media: 'change' }, 'Movie night');
+  const { key: reader } = await makeKey(admin, { media: 'read' }, 'Just looking');
+
+  const out = await script(key).post(`/api/media/copies/${copy}/check-out`, { to: 'Sam' });
+  expect(out.status).toBe(200);
+  expect(out.json.copies[0]).toMatchObject({ lent_to: 'Sam' });
+  const list = await script(reader).get('/api/media/out');
+  expect(list.status).toBe(200);
+  expect(list.json.map((g: { person: string }) => g.person)).toEqual(['Sam']);
+  expect((await script(reader).post(`/api/media/copies/${copy}/check-in`)).status).toBe(403);
+  expect((await script(key).post(`/api/media/copies/${copy}/check-out`, { to: 'Aunt Joan' })).status).toBe(409);
+  expect((await script(key).post(`/api/media/copies/${copy}/check-in`)).status).toBe(200);
+  expect((await script(key).get('/api/media/out')).json).toEqual([]);
+  // A key without media at all reaches none of it.
+  const { key: groceries } = await makeKey(admin, { groceries: 'change' }, 'Groceries');
+  expect((await script(groceries).get('/api/media/out')).status).toBe(403);
+});
+
+// ---------- kid keys: a key an adult makes to act as a kid ----------
+
+/** Owner and a second adult, the child Charlie with a kid sign-in, and a family film and a grown-ups-only one. */
+async function houseWithKid() {
+  const { admin, second } = await people();
+  const children = (await admin.post('/api/things/upkeep/members', { name: 'Charlie' })).json as { id: number; name: string }[];
+  const child = children.find((c) => c.name === 'Charlie')!;
+  expect((await admin.post('/api/household/signins', { kind: 'kid', username: 'charlie', password: PASSWORD, child: child.id })).status).toBe(201);
+  const kid = visitor();
+  expect((await kid.post('/api/auth/login', { username: 'charlie', password: PASSWORD })).status).toBe(200);
+  const kidId = (await admin.get('/api/api-keys')).json.kids[0].id as number;
+  await admin.post('/api/media', { type: 'film', title: 'Cars', copy: { format: 'DVD', cost_cents: 999 } });
+  await admin.post('/api/media', { type: 'film', title: 'Grim Night', grown_ups: true, copy: { format: 'Blu-ray', cost_cents: 1999 } });
+  return { admin, second, kid, kidId };
+}
+async function makeKidKey(who: Someone, kidId: number, grants: Record<string, string>, name = 'Hall display') {
+  const made = await who.post('/api/api-keys', { name, grants, for_kid: kidId, password: PASSWORD });
+  expect(made.status).toBe(201);
+  return { key: made.json.key as string, id: made.json.made.id as number, made: made.json.made };
+}
+
+it('an adult makes a key for a kid, and it is listed for the adult as "for" the kid', async () => {
+  const { admin, second, kidId } = await houseWithKid();
+  const listed = (await admin.get('/api/api-keys')).json;
+  expect(listed.kids.map((k: { name: string }) => k.name)).toEqual(['Charlie']);
+  expect(listed.kid_areas).toEqual(expect.arrayContaining(['groceries', 'media', 'chores']));
+  for (const area of ['things', 'jottings', 'projects', 'garden']) expect(listed.kid_areas).not.toContain(area);
+  const { made } = await makeKidKey(admin, kidId, { media: 'read', groceries: 'read' });
+  expect(made.for_kid).toEqual({ id: kidId, name: 'Charlie' });
+  const own = await makeKey(admin, { jottings: 'read' }, 'Mine');
+  const after = (await admin.get('/api/api-keys')).json.keys;
+  expect(after.map((k: { for_kid: unknown }) => k.for_kid)).toEqual([{ id: kidId, name: 'Charlie' }, null]);
+  expect(own.id).not.toBe(made.id);
+  // Another adult does not see it, and cannot change or delete it (adults do not manage each other's keys).
+  expect((await second.get('/api/api-keys')).json.keys).toEqual([]);
+  expect((await second.put(`/api/api-keys/${made.id}`, { on: false })).status).toBe(404);
+  expect((await second.delete(`/api/api-keys/${made.id}`)).status).toBe(404);
+  // The row records the adult.
+  expect((await database.db.get<{ owner_id: number; made_by: number }>('SELECT owner_id, made_by FROM api_keys WHERE id = ?', [made.id]))).toMatchObject({ owner_id: kidId });
+  expect((await database.db.get<{ made_by: number | null }>('SELECT made_by FROM api_keys WHERE id = ?', [own.id]))!.made_by).toBeNull();
+});
+
+it('a kid key sees only what the kid sees: no grown-ups titles, no amounts, no money, no gifts, nothing for adults', async () => {
+  const { admin, kidId } = await houseWithKid();
+  const { key } = await makeKidKey(admin, kidId, { media: 'read', groceries: 'read', plans: 'read', chores: 'read' });
+  const s = script(key);
+  const media = await s.get('/api/media');
+  expect(media.status).toBe(200);
+  expect(media.text).toContain('Cars');
+  expect(media.text).not.toContain('Grim Night');
+  expect(media.text).not.toMatch(/999|1999|cents/);
+  const all = (await admin.get('/api/media')).json as { id: number; title: string }[];
+  expect((await s.get(`/api/media/${all.find((m) => m.title === 'Grim Night')!.id}`)).status).toBe(404);
+  // Money, gifts, the family's private parts and keys are refused whatever the key holds.
+  for (const address of ['/api/money/budget', '/api/shopping', '/api/things/upkeep/allowance', '/api/wishlist', '/api/plans/holidays/given-to-me', '/api/medicines', '/api/jottings', '/api/api-keys', '/api/keys', '/api/webhooks', '/api/household', '/api/auth/me']) {
+    expect([403, 404], address).toContain((await s.get(address)).status);
+  }
+  expect((await s.get('/api/things/items')).status).toBe(403);
+  // A kid's key changes no more than the kid does: media is look-only, and a part held to read cannot change.
+  expect((await s.post('/api/media', { type: 'film', title: 'Sneaky', copy: { format: 'DVD' } })).status).toBe(403);
+  expect((await s.post('/api/kitchen/grocery', { label: 'Eggs' })).status).toBe(403);
+});
+
+it('a kid key is limited by the kid rules even with Change, and the same words come back as for the kid\'s sign-in', async () => {
+  const { admin, kid, kidId } = await houseWithKid();
+  const { key } = await makeKidKey(admin, kidId, { groceries: 'change', plans: 'change' });
+  const s = script(key);
+  // A kid may add to the grocery list, so the key may.
+  expect((await s.post('/api/kitchen/grocery', { label: 'Eggs' })).status).toBe(201);
+  // A kid may not change a plan's money or add a plan, so the key may not either.
+  const own = await kid.post('/api/plans', { name: 'Picnic' });
+  const through = await s.post('/api/plans', { name: 'Picnic' });
+  expect(through.status).toBe(own.status);
+  expect(through.status).toBe(403);
+  expect((await s.get('/api/plans/1/cost')).status).toBe(403);
+});
+
+it('a kid key can be given only parts a kid may reach, and the server refuses the rest', async () => {
+  const { admin, kidId } = await houseWithKid();
+  for (const grants of [{ things: 'read' }, { jottings: 'change' }, { projects: 'read' }, { garden: 'read' }, { media: 'read', things: 'read' }, { money: 'read' }]) {
+    const refused = await admin.post('/api/api-keys', { name: 'x', grants, for_kid: kidId, password: PASSWORD });
+    expect(refused.status, JSON.stringify(grants)).toBe(400);
+  }
+  const { id } = await makeKidKey(admin, kidId, { media: 'read' });
+  const narrowed = await admin.put(`/api/api-keys/${id}`, { grants: { things: 'read' } });
+  expect(narrowed.status).toBe(400);
+  expect((await admin.get('/api/api-keys')).json.keys[0].grants).toEqual({ media: 'read' });
+  // The adult may still hold things for themself.
+  await makeKey(admin, { things: 'read' }, 'Mine');
+});
+
+it('only an adult makes a key for a kid, and only for a kid of the household', async () => {
+  const { admin, second, kid, kidId } = await houseWithKid();
+  // A kid sign-in cannot make, list, change or delete keys.
+  const mine = await makeKidKey(admin, kidId, { media: 'read' });
+  expect((await kid.post('/api/api-keys', { name: 'x', grants: { media: 'read' }, password: PASSWORD })).status).toBe(403);
+  expect((await kid.post('/api/api-keys', { name: 'x', grants: { media: 'read' }, for_kid: kidId, password: PASSWORD })).status).toBe(403);
+  expect((await kid.get('/api/api-keys')).status).toBe(403);
+  expect((await kid.put(`/api/api-keys/${mine.id}`, { on: false })).status).toBe(403);
+  expect((await kid.delete(`/api/api-keys/${mine.id}`)).status).toBe(403);
+  expect((await kid.get('/api/keys')).status).toBe(403);
+  // The kid key itself cannot make another key either.
+  expect((await script(mine.key).post('/api/api-keys', { name: 'x', grants: { media: 'read' }, password: PASSWORD })).status).toBe(403);
+  // Not for an adult, not for a number that is nobody, and not for a kid no adult of the household made.
+  const adultId = (await database.db.get<{ id: number }>("SELECT id FROM users WHERE kind = 'adult' ORDER BY id LIMIT 1"))!.id;
+  for (const target of [adultId, 99999]) {
+    expect((await admin.post('/api/api-keys', { name: 'x', grants: { media: 'read' }, for_kid: target, password: PASSWORD })).status, String(target)).toBe(404);
+  }
+  await database.db.run('UPDATE users SET made_by = NULL WHERE id = ?', [kidId]);
+  expect((await admin.get('/api/api-keys')).json.kids).toEqual([]);
+  expect((await admin.post('/api/api-keys', { name: 'x', grants: { media: 'read' }, for_kid: kidId, password: PASSWORD })).status).toBe(404);
+  // And the password is still needed.
+  await database.db.run('UPDATE users SET made_by = ? WHERE id = ?', [adultId, kidId]);
+  expect((await admin.post('/api/api-keys', { name: 'x', grants: { media: 'read' }, for_kid: kidId, password: 'wrong-password-here' })).status).toBe(400);
+  // Any adult of the household may make one for the kid, and then it is theirs to manage.
+  const theirs = await makeKidKey(second, kidId, { media: 'read' }, 'Second adult key');
+  expect((await second.get('/api/api-keys')).json.keys.map((k: { id: number }) => k.id)).toEqual([theirs.id]);
+});
+
+it('a kid key is refused when turned off, and the adult narrows, turns it on again, and deletes it', async () => {
+  const { admin, kidId } = await houseWithKid();
+  const { key, id } = await makeKidKey(admin, kidId, { media: 'read', groceries: 'read' });
+  const s = script(key);
+  expect((await s.get('/api/kitchen/grocery')).status).toBe(200);
+  expect((await admin.put(`/api/api-keys/${id}`, { on: false })).json.keys[0].on).toBe(false);
+  expect((await s.get('/api/kitchen/grocery')).status).toBe(401);
+  expect((await admin.put(`/api/api-keys/${id}`, { on: true })).json.keys[0].on).toBe(true);
+  expect((await s.get('/api/kitchen/grocery')).status).toBe(200);
+  expect((await admin.put(`/api/api-keys/${id}`, { grants: { media: 'read' } })).json.keys[0].grants).toEqual({ media: 'read' });
+  expect((await s.get('/api/kitchen/grocery')).status).toBe(403);
+  expect((await s.get('/api/media')).status).toBe(200);
+  expect((await admin.delete(`/api/api-keys/${id}`)).json.keys).toEqual([]);
+  expect((await s.get('/api/media')).status).toBe(401);
+});
+
+it('a kid key stops when the kid sign-in ends or the adult who made it is no longer an adult, and the limit counts per kid', async () => {
+  const { admin, kidId } = await houseWithKid();
+  const { key } = await makeKidKey(admin, kidId, { media: 'read' });
+  expect((await script(key).get('/api/media')).status).toBe(200);
+  await database.db.run("UPDATE users SET ends_on = '2000-01-01' WHERE id = ?", [kidId]);
+  expect((await script(key).get('/api/media')).status).toBe(401);
+  await database.db.run('UPDATE users SET ends_on = NULL WHERE id = ?', [kidId]);
+  expect((await script(key).get('/api/media')).status).toBe(200);
+  await database.db.run('UPDATE api_keys SET made_by = NULL');
+  expect((await script(key).get('/api/media')).status).toBe(401);
+  await database.db.run('DELETE FROM api_keys');
+  for (let n = 0; n < 10; n += 1) await makeKidKey(admin, kidId, { media: 'read' }, `Key ${n}`);
+  const eleventh = await admin.post('/api/api-keys', { name: 'One more', grants: { media: 'read' }, for_kid: kidId, password: PASSWORD });
+  expect(eleventh.status).toBe(400);
+  expect(eleventh.json.detail).toMatch(/10 keys/);
+  // The adult's own keys are counted apart.
+  await makeKey(admin, { media: 'read' }, 'Mine');
+});
+
+it('a key with only the Things part gets no Collection titles from the room map search', async () => {
+  const { admin } = await people();
+  const room = (await admin.post('/api/things/places', { name: 'Den' })).json.find((p: { name: string }) => p.name === 'Den').id;
+  const shelf = (await admin.post('/api/things/places', { name: 'Tall shelf', parent_id: room })).json.find((p: { name: string }) => p.name === 'Tall shelf').id;
+  expect((await admin.put(`/api/things/places/${room}/map`, { cols: 4, rows: 3 })).status).toBe(200);
+  expect((await admin.put(`/api/things/places/${room}/map/spot`, { spot_id: shelf, x: 0, y: 0, w: 2, h: 1 })).status).toBe(200);
+  expect((await admin.post('/api/media', { type: 'film', title: 'Zebra Night', copy: { format: 'DVD', place_id: shelf } })).status).toBe(201);
+  expect((await admin.get(`/api/things/places/${room}/map/find?q=zebra`)).json.things.map((t: { name: string }) => t.name)).toEqual(['Zebra Night']);
+  const s = script((await makeKey(admin, { things: 'read' })).key);
+  const found = await s.get(`/api/things/places/${room}/map/find?q=zebra`);
+  expect(found.status).toBe(200);
+  expect(found.json).toEqual({ spots: [], things: [] });
 });

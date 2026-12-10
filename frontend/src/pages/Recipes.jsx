@@ -2,10 +2,11 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import Icon from '../components/Icon';
 import axios from 'axios';
-import { inApp } from '../where';
+import { inApp, onDevice } from '../where';
 import CookingView from '../components/CookingView';
 import Picture from '../components/Picture';
 import RecipeFile from '../components/RecipeFile';
+import RecipeBook from '../components/RecipeBook';
 import RecipeCooked from '../components/RecipeCooked';
 import { shrink } from '../components/shrink';
 import { BulkBar, PickBox, SelectButton, TagChips, TagFilter, TagPicker, saveTags, useSelecting } from '../components/tags';
@@ -14,6 +15,10 @@ import { PrintMenu, printSoon } from '../print/PrintFrame';
 import RecipeSheets from '../print/RecipeSheets';
 import Modal, { Field, inputClass, buttonClass, quietButtonClass, cardClass, errorMessage, minutesText, toDateInput, MoreTools } from '../components/ui';
 import { searchNow } from '../browserDemo.js';
+import AiBadge from '../components/AiBadge';
+import { StarBadges, StarButtons, StarMark } from '../components/RecipeStars';
+import { useSignInKind } from '../components/signInKind';
+import { LineFlags, RecipeMark, useFlaggedRecipes, useRecipeFlags } from '../components/Allergies';
 
 /** Where a recipe's picture is asked for; the version makes a changed picture show at once instead of the one remembered. */
 const photoAddress = (r) => `/api/kitchen/recipes/${r.id}/photo?v=${encodeURIComponent(r.photo_added_at || '')}`;
@@ -27,12 +32,17 @@ export default function Recipes() {
   const [rows, setRows] = useState(null);
   const [q, setQ] = useState('');
   const [tag, setTag] = useState('');
+  // Only the recipes with a star on them: the household's go-tos and the person's own.
+  const [starred, setStarred] = useState(false);
+  // With an allergen watched: mark the recipes that hold a watched word, and offer to hide them.
+  const flagged = useFlaggedRecipes();
+  const [hideFlagged, setHideFlagged] = useState(false);
   const sel = useSelecting();
   const [modal, setModal] = useState(null);
   const navigate = useNavigate();
   const load = useCallback(() => {
-    axios.get('/api/kitchen/recipes', { params: { q: q || undefined, tag: tag || undefined } }).then(({ data }) => setRows(data)).catch(() => setRows([]));
-  }, [q, tag]);
+    axios.get('/api/kitchen/recipes', { params: { q: q || undefined, tag: tag || undefined, starred: starred ? 1 : undefined } }).then(({ data }) => setRows(data)).catch(() => setRows([]));
+  }, [q, tag, starred]);
   useEffect(() => { const t = setTimeout(load, 200); return () => clearTimeout(t); }, [load]);
   return (
     <div className="space-y-4">
@@ -42,20 +52,25 @@ export default function Recipes() {
       </div>
       <div className="flex flex-wrap items-center gap-2">
         <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Find a recipe or an ingredient" aria-label="Search recipes" className={`${inputClass} max-w-sm`} />
+        <button type="button" aria-pressed={starred} onClick={() => setStarred((on) => !on)} data-starred-filter
+          className={`inline-flex min-h-[44px] items-center gap-2 rounded-lg border px-3 py-2 text-sm font-medium ${starred ? 'border-life-600 bg-life-100 text-life-800 dark:border-life-300 dark:bg-life-700 dark:text-life-50' : 'border-life-200 text-life-700 hover:bg-life-50 dark:border-life-700 dark:text-life-100 dark:hover:bg-life-800'}`}>
+          <StarMark filled={starred} size={18} /> Starred: {starred ? 'on' : 'off'}
+        </button>
         <MoreTools startOpen={Boolean(tag) || sel.on}>
           <button type="button" onClick={() => setModal('import')} className={`${quietButtonClass} min-h-[44px]`}>Import one</button>
           <TagFilter value={tag} onChange={setTag} />
+          {flagged.on && <button type="button" aria-pressed={hideFlagged} onClick={() => setHideFlagged((on) => !on)} className={`${quietButtonClass} min-h-[44px]`} data-allergy-hide>Hide ones with a watched word found: {hideFlagged ? 'on' : 'off'}</button>}
           {rows && rows.length > 0 && <SelectButton sel={sel} />}
         </MoreTools>
       </div>
       <BulkBar sel={sel} kind="recipe" list={(rows || []).map((r) => r.id)} noun="recipes" onDone={load} />
       {rows && rows.length === 0 ? (
         <div className={`${cardClass} text-center text-sm text-gray-500 dark:text-life-200`}>
-          {q || tag ? 'Nothing matches.' : 'No recipes yet. Add one, or paste one in from anywhere: it’s kept exactly as written.'}
+          {starred && !q && !tag ? 'No starred recipes yet. Open a recipe and use Household or Mine to star it.' : q || tag || starred ? 'Nothing matches.' : 'No recipes yet. Add one, or paste one in from anywhere: it’s kept exactly as written.'}
         </div>
       ) : (
         <ul className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
-          {(rows || []).map((r) => (
+          {(rows || []).filter((r) => !(hideFlagged && flagged.ids.includes(r.id))).map((r) => (
             <li key={r.id}>
               <div className={`${cardClass} flex h-full flex-col gap-2 hover:ring-life-300`}>
               <div className="flex gap-2">
@@ -69,6 +84,8 @@ export default function Recipes() {
                   <span className="block text-xs text-gray-500 dark:text-life-200">
                     {[r.servings && `serves ${r.servings}`, (r.prep_minutes || r.cook_minutes) && minutesText((r.prep_minutes || 0) + (r.cook_minutes || 0))].filter(Boolean).join(' · ')}
                   </span>
+                  <StarBadges recipe={r} className="mt-1" />
+                  {flagged.ids.includes(r.id) && <span className="mt-1 block"><RecipeMark /></span>}
                   {r.description && <span className="mt-1 block line-clamp-2 text-sm text-gray-600 dark:text-life-100">{r.description}</span>}
                 </span>
               </Link>
@@ -105,14 +122,18 @@ export default function Recipes() {
 }
 
 const WAYS = [['web', 'From a website'], ['photo', 'From a photo or a book'], ['text', 'Paste the text'], ['file', 'Many, from another app']];
+// Offered only on a Life Is you host, once a person in charge has turned it on in Settings (the server refuses it otherwise).
+const BOOK_WAY = ['book', 'From an epub book'];
 
 /** A recipe from somewhere else: a web page, a photo of a page or a card, or text pasted in. */
 function BringIn({ onDraft, onDone }) {
   const [way, setWay] = useState('web');
+  const [bookOn, setBookOn] = useState(false);
+  useEffect(() => { if (!onDevice()) axios.get('/api/kitchen/book-import').then(({ data }) => setBookOn(Boolean(data.available && data.on))).catch(() => {}); }, []);
   return (
     <div className="space-y-3">
       <div className="flex flex-wrap gap-1.5" role="group" aria-label="Where the recipe is">
-        {WAYS.map(([key, label]) => (
+        {(bookOn ? [...WAYS, BOOK_WAY] : WAYS).map(([key, label]) => (
           <button key={key} type="button" onClick={() => setWay(key)} aria-pressed={way === key}
             className={`inline-flex min-h-11 items-center gap-1.5 rounded-full px-3 py-1 text-sm ${way === key ? 'bg-life-600 text-white' : 'bg-card text-life-700 ring-1 ring-life-100 hover:bg-life-50 dark:bg-life-800 dark:text-life-100 dark:ring-life-700'}`}>{label}</button>
         ))}
@@ -121,6 +142,7 @@ function BringIn({ onDraft, onDone }) {
       {way === 'photo' && <FromPhoto onDraft={onDraft} />}
       {way === 'text' && <ImportForm onDone={onDone} />}
       {way === 'file' && <RecipeFile onDone={() => onDone([])} />}
+      {way === 'book' && bookOn && <RecipeBook onDone={() => onDone([])} />}
     </div>
   );
 }
@@ -209,7 +231,7 @@ function FromPhoto({ onDraft }) {
       {canWrite ? (
         <div className="space-y-1 rounded-lg bg-life-50 p-3 dark:bg-life-700">
           <label className={`${quietButtonClass} inline-block cursor-pointer`}>
-            <Icon of="handwritten" /> It's handwritten
+            <Icon of="handwritten" /> It's handwritten <AiBadge className="ml-1" />
             <input type="file" accept="image/*" multiple onChange={handwritten} disabled={progress !== null} className="sr-only" aria-label="Choose or take a photo of a handwritten recipe" />
           </label>
           <p className="text-xs text-gray-600 dark:text-life-200">
@@ -356,6 +378,7 @@ export function RecipeForm({ recipe, draft, onSaved }) {
 /** One recipe, exactly as written, with a servings scaler and "add to the week". */
 export function RecipePage() {
   const { id } = useParams();
+  const adult = useSignInKind() === 'adult';
   const navigate = useNavigate();
   const [r, setR] = useState(null);
   const [servings, setServings] = useState('');
@@ -365,6 +388,7 @@ export function RecipePage() {
   const [pictureError, setPictureError] = useState('');
   const [cooking, setCooking] = useState(false);
   const [can, setCan] = useState(null);
+  const allergy = useRecipeFlags(id);
   // On paper: the recipe page unless another way was chosen (?print=card opens the cards).
   const [way, setWay] = useState(() => { const w = new URLSearchParams(searchNow()).get('print'); return w === 'card' || w === 'page' ? w : null; });
   const stopCooking = useCallback(() => setCooking(false), []);
@@ -406,6 +430,7 @@ export function RecipePage() {
             {[r.prep_minutes != null && `prep ${minutesText(r.prep_minutes)}`, r.cook_minutes != null && `cook ${minutesText(r.cook_minutes)}`, r.source_url].filter(Boolean).join(' · ')}
           </p>
           {r.rating != null && <p className="text-sm text-gray-600 dark:text-life-100" data-rating>Rated {ratingWords(r.rating)}</p>}
+          {adult ? <div className="mt-2"><StarButtons recipe={r} onChange={() => load()} /></div> : <StarBadges recipe={r} className="mt-1" />}
         </div>
         <button type="button" onClick={() => setCooking(true)} className={buttonClass}>Start cooking</button>
         <button type="button" onClick={() => setModal('plan')} className={quietButtonClass}>Add to the week</button>
@@ -443,7 +468,7 @@ export function RecipePage() {
           <ul className="space-y-1 text-sm">
             {r.ingredients.map((l) => (l.is_heading
               ? <li key={l.id} className="pt-2 text-xs font-semibold uppercase tracking-wide text-life-600 dark:text-life-300">{l.text}</li>
-              : <li key={l.id} className="text-gray-800 dark:text-life-50">{l.text}{l.scaled && <span className="ml-2 rounded bg-honey-100 px-1.5 text-xs text-honey-700">{l.scaled}</span>}</li>))}
+              : <li key={l.id} className="text-gray-800 dark:text-life-50">{l.text}{l.scaled && <span className="ml-2 rounded bg-honey-100 px-1.5 text-xs text-honey-700">{l.scaled}</span>}<LineFlags flags={allergy.flags[String(l.id)]} /></li>))}
           </ul>
           {!r.ingredients.some((l) => !l.is_heading) && <button type="button" onClick={() => setModal('edit')} data-prompt="ingredients" className="inline-flex min-h-11 items-center text-sm text-life-600 hover:underline dark:text-life-200">+ Add ingredients</button>}
           {can && can.total > 0 && (

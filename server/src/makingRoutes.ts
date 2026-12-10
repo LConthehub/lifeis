@@ -2,7 +2,7 @@
  * The addresses for the things you keep (/api/things) and the projects that use them (/api/projects).
  * What they do is core/'s inventory.ts and projects.ts; this only reads what was sent and passes it on.
  */
-import { importHomebox, inventory, picker, pieces as piecesOf, thingLinks, sharedPhoto, sharedWithMe, lookOverHomebox, readHomebox, packing, pets, projects, upkeep, whatIsThis, MAX_PET_PHOTO, MAX_DOCUMENT, MAX_THING_PHOTO, STARTER_JOBS, type Db, type FieldInput, type FieldType, type JobInput, photoLibrary, MAX_PHOTO_BYTES, type Fetcher, type Sealer } from '../../core/src/index.ts';
+import { importHomebox, inventory, roomMap, picker, pieces as piecesOf, thingLinks, sharedPhoto, sharedWithMe, lookOverHomebox, readHomebox, packing, pets, projects, upkeep, whatIsThis, MAX_PET_PHOTO, MAX_DOCUMENT, MAX_THING_PHOTO, STARTER_JOBS, type Db, type FieldInput, type FieldType, type JobInput, photoLibrary, MAX_PHOTO_BYTES, type Fetcher, type Sealer } from '../../core/src/index.ts';
 import { notUnderstood, queryNumber, read, Refusal, type Body, type Context, type Route } from './http.ts';
 
 const ID = '(\\d{1,15})';
@@ -31,6 +31,7 @@ const itemFrom = (body: Body) => ({
   ...(sent(body, 'activities') ? { activities: read.texts(body, 'activities') } : {}),
   ...(sent(body, 'records') ? { records: recordsFrom(read.record(body, 'records')) } : {}),
   ...(sent(body, 'insured') ? { insured: read.yesNo(body, 'insured') } : {}),
+  ...(sent(body, 'needs_name') ? { needs_name: read.yesNo(body, 'needs_name') } : {}),
   ...(sent(body, 'own_fields') ? { own_fields: read.records(body, 'own_fields').map((f) => ({ name: read.maybeText(f, 'name') ?? '', value: read.maybeText(f, 'value') ?? '' })) } : {}),
   // "Safe for": one entry for each use to say or change; a use left out stays as it is.
   ...(sent(body, 'safe_for') ? { safe_for: read.records(body, 'safe_for').map(safeFrom) } : {}),
@@ -122,6 +123,7 @@ const sent = (body: Body, name: string) => Object.hasOwn(body, name);
 
 export function makingRoutes(db: Db, tools?: { fetcher: Fetcher; sealer: Sealer }): Route[] {
   const things = (c: Context) => inventory(db, c.user.id, c.clock);
+  const maps = (c: Context) => roomMap(db, c.user.id, c.clock);
   const making = (c: Context) => projects(db, c.user.id, c.clock);
   const library = (c: Context) => photoLibrary(db, c.user.id, c.clock, tools);
   const jobs = (c: Context) => upkeep(db, c.user.id, c.clock);
@@ -194,13 +196,31 @@ export function makingRoutes(db: Db, tools?: { fetcher: Fetcher; sealer: Sealer 
     ['PUT', at('things/places/:id'), async (c) => ({ json: await things(c).updatePlace(c.id, placeFrom(c.body)) })],
     ['DELETE', at('things/places/:id'), async (c) => ({ json: await things(c).deletePlace(c.id) })],
 
+    // A room's map: its grid, where each spot sits on it, what is kept in a spot, and which spots hold what was searched for. See core/'s roomMap.ts.
+    ['GET', at('things/places/:id/map'), async (c) => ({ json: await maps(c).get(c.id) })],
+    ['PUT', at('things/places/:id/map'), async (c) => ({ json: sent(c.body, 'cols') && c.body.cols === null ? await maps(c).removeGrid(c.id) : await maps(c).setGrid(c.id, read.maybeWhole(c.body, 'cols') ?? NaN, read.maybeWhole(c.body, 'rows') ?? NaN) })],
+    ['PUT', at('things/places/:id/map/spot'), async (c) => {
+      const spot = read.maybeWhole(c.body, 'spot_id') ?? (() => { throw notUnderstood('spot_id'); })();
+      if (sent(c.body, 'x') && c.body.x === null) return { json: await maps(c).clearSpot(c.id, spot) };
+      const box = { x: read.maybeWhole(c.body, 'x') ?? NaN, y: read.maybeWhole(c.body, 'y') ?? NaN, w: read.maybeWhole(c.body, 'w') ?? NaN, h: read.maybeWhole(c.body, 'h') ?? NaN };
+      return { json: await maps(c).placeSpot(c.id, spot, box) };
+    }],
+    ['GET', at('things/places/:id/map/spot'), async (c) => ({ json: await maps(c).spotContents(c.id, queryNumber(c.query, 'spot') ?? (() => { throw notUnderstood('spot'); })()) })],
+    ['GET', at('things/places/:id/map/find'), async (c) => {
+      const q = c.query.get('q') ?? '';
+      if (q.length > 100) throw notUnderstood('q');
+      // A key with only the Things part never gets Collection titles back.
+      return { json: await maps(c).find(c.id, q, !c.viaKey) };
+    }],
+    ['GET', at('things/maps'), async (c) => ({ json: await maps(c).list() })],
+
     ['GET', at('things/items'), async (c) => {
       const q = c.query.get('q');
       if ((q?.length ?? 0) > 100) throw notUnderstood('q');
       return {
         json: await things(c).listItems({
           kind_id: queryNumber(c.query, 'kind_id'), place_id: queryNumber(c.query, 'place_id'), q, low: c.query.get('low') === '1', tag: queryNumber(c.query, 'tag'),
-          gone: c.query.get('gone') === '1', guarded: c.query.get('guarded') === '1',
+          gone: c.query.get('gone') === '1', guarded: c.query.get('guarded') === '1', needs_name: c.query.get('needs_name') === '1',
         }),
       };
     }],
@@ -249,6 +269,18 @@ export function makingRoutes(db: Db, tools?: { fetcher: Fetcher; sealer: Sealer 
       json: await things(c).letGo(c.id, { how: read.text(c.body, 'how'), day: read.maybeText(c.body, 'day'), to: read.maybeText(c.body, 'to'), price_cents: read.maybeWhole(c.body, 'price_cents') }),
     })],
     ['DELETE', at('things/items/:id/gone'), async (c) => ({ json: await things(c).takeBack(c.id) })],
+    // The donate pile: mark a thing to donate (it stays in Things), change where, take the mark off, drop it off, undo that.
+    ['GET', at('things/donate'), async (c) => ({ json: await things(c).donatePile() })],
+    ['GET', at('things/donated'), async (c) => ({ json: await things(c).donated() })],
+    ['GET', at('things/donate/places'), async (c) => ({ json: await things(c).listDonatePlaces() })],
+    ['PUT', at('things/donate/places/:id'), async (c) => ({ json: await things(c).updateDonatePlace(c.id, { name: read.text(c.body, 'name'), note: read.maybeText(c.body, 'note') }) })],
+    ['DELETE', at('things/donate/places/:id'), async (c) => ({ json: await things(c).deleteDonatePlace(c.id) })],
+    ['PUT', at('things/items/:id/donate'), async (c) => ({
+      json: await things(c).markDonate(c.id, { place_id: read.maybeWhole(c.body, 'place_id'), place: read.maybeText(c.body, 'place'), ...(sent(c.body, 'note') ? { note: read.maybeText(c.body, 'note') } : {}) }),
+    })],
+    ['DELETE', at('things/items/:id/donate'), async (c) => ({ json: await things(c).clearDonate(c.id) })],
+    ['POST', at('things/items/:id/dropped-off'), async (c) => ({ json: await things(c).dropOff(c.id, read.maybeText(c.body, 'day')) })],
+    ['DELETE', at('things/items/:id/dropped-off'), async (c) => ({ json: await things(c).undoDropOff(c.id) })],
     ['GET', at('things/items/:id/history'), async (c) => ({ json: await things(c).itemHistory(c.id) })],
     ['POST', at('things/items/:id/uses'), async (c) => ({
       status: 201,

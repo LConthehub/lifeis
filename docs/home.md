@@ -102,5 +102,6 @@ text: Most people need no server. Start on your phone, and move to a server late
 ## footer
 guides: Guides
 privacy: Privacy policy
+community: r/lifeisliving on Reddit
 questions: Questions:
 email: hello@lifeis.living

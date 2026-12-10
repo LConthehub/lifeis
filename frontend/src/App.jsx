@@ -16,6 +16,7 @@ const Groceries = lazyPage(() => import('./pages/Groceries'));
 const SharedGroceries = lazyPage(() => import('./pages/SharedGroceries'));
 const SharedChores = lazyPage(() => import('./pages/SharedChores'));
 const Pantry = lazyPage(() => import('./pages/Pantry'));
+const BatchPage = lazyPage(() => import('./pages/BatchPage'));
 const Settings = lazyPage(() => import('./pages/Settings'));
 const Things = lazyPage(() => import('./pages/Things'));
 const KindsPage = lazyPage(() => import('./pages/Things').then((m) => ({ default: m.KindsPage })));
@@ -41,6 +42,7 @@ const PlacePage = lazyPage(() => import('./pages/Places').then((m) => ({ default
 const StickerLanding = lazyPage(() => import('./pages/Places').then((m) => ({ default: m.StickerLanding })));
 const StickersPage = lazyPage(() => import('./pages/Places').then((m) => ({ default: m.StickersPage })));
 const FillPlace = lazyPage(() => import('./pages/FillPlace'));
+const RoomMap = lazyPage(() => import('./pages/RoomMap'));
 const Thing = lazyPage(() => import('./pages/Thing'));
 const Activities = lazyPage(() => import('./pages/Activities'));
 const HomeReport = lazyPage(() => import('./pages/HomeReport'));
@@ -90,6 +92,8 @@ import AccessNote from './components/AccessNote';
 import { ChatButton } from './components/Assistant';
 import { clearChat } from './assistantChat';
 import Art, { BarStripe } from './components/Art';
+import { TickerBand, TickerTip } from './components/Ticker';
+import { refreshTicker } from './tickerStore';
 import PageLoading from './components/PageLoading';
 import { cardClass } from './components/ui';
 import lazyPage from './lazyPage';
@@ -137,12 +141,16 @@ const SECTIONS = [
     tabs: [['/media', 'Collection', ['/media/books', '/media/ebooks', '/media/audiobooks']], ['/media/lists', 'Lists'], ['/media/connections', 'Connections', ['/media/servers']]] },
 ];
 
+// The tabs a household can turn off (Settings, "What Life Is shows"). A tab whose section is off is tucked away, never deleted:
+// its page still opens from a saved link, and turning the section back on brings the tab back.
+const TAB_FEATURE = { '/things': 'things', '/things/places': 'things', '/pantry': 'pantry', '/week': 'meals', '/recipes': 'meals', '/calendar': 'calendar', '/manual': 'manual' };
+
 // A kid or a helper sees only some pages (the server holds the line, see server/src/kinds.ts; this only keeps the menu and the
 // address bar honest). Anywhere else shows "This part is for adults" without asking the server for anything.
 // A kid: the family's everyday parts. A helper: only what an adult shared with them (user.shares, each with the page it opens).
-const KID_LINKS = [['/calendar', 'Calendar'], ['/plans', 'Plans'], ['/groceries', 'Groceries'], ['/week', 'Meals'], ['/recipes', 'Recipes'], ['/media/lists', 'Lists'], ['/things/upkeep', 'Chores'], ['/routines', 'Routines'], ['/things/pets', 'Pets'], ['/manual', 'House manual']];
+const KID_LINKS = [['/calendar', 'Calendar'], ['/plans', 'Plans'], ['/groceries', 'Groceries'], ['/week', 'Meals'], ['/recipes', 'Recipes'], ['/media', 'Collection'], ['/media/lists', 'Lists'], ['/things/upkeep', 'Chores'], ['/routines', 'Routines'], ['/things/pets', 'Pets'], ['/manual', 'House manual']];
 const HELPER_PAGES = { grocery: ['/groceries', 'Groceries'], chores: ['/things/upkeep', 'Chores'], routines: ['/routines', 'Routines'], manual: ['/manual', 'House manual'], pets: ['/things/pets', 'Pets'] };
-const KID_NOT = ['/manual/services', '/plans/holidays', '/plans/trips', '/things/upkeep/chart'];
+const KID_NOT = ['/manual/services', '/plans/holidays', '/plans/trips', '/things/upkeep/chart', '/media/print'];
 /** The pages a kid or a helper opens, as [address, name]. */
 const pagesFor = (user) => (user.kind === 'helper'
   ? (user.shares ?? []).map((share) => HELPER_PAGES[share.key]).filter(Boolean)
@@ -405,6 +413,8 @@ function Shell({ user, demo = false, onLogout, onHide = null }) {
   const [life, setLife] = useState(null);
   const loadLife = useCallback(() => { axios.get('/api/life').then(({ data }) => setLife(data)).catch(() => {}); }, []);
   useEffect(() => { loadLife(); }, [loadLife]);
+  // The ticker's lines are read again on each page, so they follow what changed.
+  useEffect(() => { refreshTicker(); }, [pathname]);
   // The tab, and a screen reader, say which page this is: the page's own top heading, then the name.
   useEffect(() => {
     const name = () => {
@@ -425,10 +435,18 @@ function Shell({ user, demo = false, onLogout, onHide = null }) {
   const opens = useCallback((to) => reachableBy(user, to), [user]);
   useHideWhatRefuses(user.kind ?? 'adult', pathname, opens);
   // The calendar ("planning") lives in "on track", so choosing it shows that.
+  const off = new Set((life?.features ?? []).filter((f) => !f.on).map((f) => f.key));
+  // A tab is tucked away while its section is off, unless that page is the one open right now.
+  // (Things also owns /things/upkeep and the rest, so only a thing's own page, /things/12, counts as being on it.)
+  const tabShown = (to) => !off.has(TAB_FEATURE[to]) || pathname === to || (to === '/things' ? /^\/things\/\d+/.test(pathname) : pathname.startsWith(to + '/'));
+  // Where a section opens from the bottom bar and the menu: its first tab that is not tucked away.
+  const homeOf = (s) => s.tabs.find(([to]) => tabShown(to) && reachableBy(user, to))?.[0] ?? s.home;
   const showing = SECTIONS.filter((s) => !life || life.sections.includes(s.word) || (s.word === 'making' && life.sections.includes('planning')) || s === section)
-    .filter((s) => adult || s.tabs.some(([to]) => reachableBy(user, to)));
+    .filter((s) => s === section || s.tabs.some(([to]) => tabShown(to)))
+    .filter((s) => adult || s.tabs.some(([to]) => reachableBy(user, to)))
+    .map((s) => ({ ...s, home: homeOf(s) }));
   // The Garden tab shows once gardening is checked in "What Life Is looks after" (or while a garden page is open).
-  const tabs = section ? section.tabs.filter(([to]) => (to !== '/garden' || pathname.startsWith('/garden') || life?.areas?.includes('gardening')) && reachableBy(user, to)) : [];
+  const tabs = section ? section.tabs.filter(([to]) => tabShown(to)).filter(([to]) => (to !== '/garden' || pathname.startsWith('/garden') || life?.areas?.includes('gardening')) && reachableBy(user, to)) : [];
   const exact = (to) => ['/recipes', '/things', '/projects', '/media', '/calendar', '/money'].includes(to);
   // The page an AI app sends a person to stands alone, without the menu bar.
   if (pathname === '/connect') return <main className="safe-sides mx-auto max-w-5xl px-3 py-4"><Suspense fallback={<PageLoading />}><Connect /></Suspense></main>;
@@ -439,9 +457,9 @@ function Shell({ user, demo = false, onLogout, onHide = null }) {
       <header ref={measureHeader} className="safe-top sticky top-0 z-30 bg-life-bar text-white shadow-sm print:hidden">
         <div className="mx-auto flex max-w-5xl flex-wrap items-center gap-x-1 gap-y-1 px-3 pb-0.5 pt-3 sm:gap-x-3 sm:px-4 xl:max-w-6xl">
           {/* The header reads as a sentence: "Life is busy". The last word is a button that drops the others down. */}
-          <div className="flex items-center gap-x-2" data-life-sentence>
-            <Link to="/" className="flex items-center gap-2 font-semibold text-white">
-              <img src={asset('mark-192.png')} alt="" className="h-9 w-9" /> <span className="font-display text-lg font-bold leading-none">Life is</span> <Art slot="mark" className="-ml-0.5 h-6 w-6" />
+          <div className="flex items-center gap-x-1 sm:gap-x-2" data-life-sentence>
+            <Link to="/" className="flex items-center gap-1.5 font-semibold text-white sm:gap-2">
+              <img src={asset('mark-192.png')} alt="" className={`h-8 w-8 sm:h-9 sm:w-9 ${onHide ? 'max-[399px]:hidden' : ''}`} /> <span className="font-display text-base font-bold leading-none sm:text-lg">Life is</span> <Art slot="mark" className="-ml-0.5 h-6 w-6 max-[399px]:hidden" />
             </Link>
             <SectionMenu showing={showing} section={section} atHome={pathname === '/'} />
           </div>
@@ -449,9 +467,9 @@ function Shell({ user, demo = false, onLogout, onHide = null }) {
           {adult && <ChatButton onHome={pathname === '/'} path={pathname} />}
           {onHide && (
             <button type="button" onClick={onHide} aria-label="Hide now" data-hide-now
-              className="order-2 inline-flex min-h-[44px] min-w-[44px] items-center justify-center rounded-lg px-2 text-sm text-white/90 hover:bg-white/10 hover:text-white">Hide</button>
+              className="order-2 inline-flex min-h-[44px] min-w-[44px] items-center justify-center rounded-lg px-1 text-sm text-white/90 hover:bg-white/10 hover:text-white sm:px-2">Hide</button>
           )}
-          <NavLink to="/settings" aria-label="Settings" className="order-2 text-sm text-white/90 hover:text-white hover:underline"><span className="hidden sm:inline">Settings</span><span aria-hidden="true" className="sm:hidden"><Icon of="settings" size={22} /></span></NavLink>
+          <NavLink to="/settings" aria-label="Settings" className="order-2 inline-flex min-h-[44px] min-w-[32px] items-center justify-center text-sm text-white/90 hover:text-white hover:underline"><span className="hidden sm:inline">Settings</span><span aria-hidden="true" className="sm:hidden"><Icon of="settings" size={22} /></span></NavLink>
           {tabs.length > 1 && (
             <nav className="order-4 flex w-full min-w-0 flex-nowrap justify-between gap-0 overflow-x-auto sm:justify-start sm:gap-1" aria-label={`Life is ${section.shown ?? section.word}`}>
               {/* One row, always (owner, Nov 25, 2026): on a phone the five tabs share the width with less space around each. */}
@@ -462,7 +480,7 @@ function Shell({ user, demo = false, onLogout, onHide = null }) {
           )}
         </div>
         {/* The artwork's bands (plum, green, gold, orange) with the bar's brown between them. */}
-        <BarStripe />
+        <TickerBand plain={<BarStripe />} />
       </header>
       <main className="mx-auto max-w-5xl px-3 min-[360px]:px-4 pb-[calc(5.5rem+env(safe-area-inset-bottom))] pt-4 sm:px-4 sm:pb-4 xl:max-w-6xl print:pb-4">
         {/* The page is a sheet of frosted glass over the cream (or coffee), so everything on it reads clearly. */}
@@ -484,6 +502,7 @@ function Shell({ user, demo = false, onLogout, onHide = null }) {
           <Route path="/week" element={<Week />} />
           <Route path="/groceries" element={adult ? <Groceries /> : <SharedGroceries user={user} />} />
           <Route path="/pantry" element={<Pantry />} />
+          <Route path="/pantry/batch/:id" element={<BatchPage />} />
           <Route path="/prices" element={<Prices />} />
           <Route path="/things" element={<Things />} />
           <Route path="/things/kinds" element={<KindsPage />} />
@@ -491,6 +510,7 @@ function Shell({ user, demo = false, onLogout, onHide = null }) {
           <Route path="/things/places/stickers" element={<StickersPage />} />
           <Route path="/things/places/:id" element={<PlacePage />} />
           <Route path="/things/places/:id/fill" element={<FillPlace />} />
+          <Route path="/things/places/:id/map" element={<RoomMap />} />
           <Route path="/things/places/:id/walk" element={<WalkThrough />} />
           <Route path="/things/activities" element={<Activities />} />
           <Route path="/routines" element={<RoutinesPage />} />
@@ -573,7 +593,7 @@ function Shell({ user, demo = false, onLogout, onHide = null }) {
       <nav aria-label="Home and sections" className="safe-bottom safe-sides fixed inset-x-0 bottom-0 z-30 bg-life-bar text-white shadow-[0_-2px_8px_rgba(0,0,0,0.15)] sm:hidden print:hidden">
         <div className="flex px-2">
           <BarLink to="/" mark word="Life is" current={pathname === '/'} />
-          {showing.map((s) => <BarLink key={s.word} to={s.home} icon={s.icon} word={s.shown ?? s.word} current={s === section} />)}
+          {showing.map((s) => <BarLink key={s.word} to={s.home} icon={s.icon} word={s.shown ?? s.word} current={s.word === section?.word} />)}
         </div>
       </nav>
       <LifeFirstRun open={adult && !!life && life.areas === null} onDone={(data) => (data ? setLife(data) : loadLife())} />
@@ -589,6 +609,7 @@ function OtherKindsHome({ user }) {
   return (
     <section className="space-y-4" data-other-home>
       <h1 className="font-display text-xl font-bold text-life-800 dark:text-life-50">Hi {user.name}</h1>
+      <TickerTip />
       {helper
         ? <p className="text-sm text-gray-700 dark:text-life-100">You can look at what an adult shares with you, and check things off. You can't add, change or remove.</p>
         : <p className="text-sm text-gray-700 dark:text-life-100">Here is what you can open. Money and the things adults keep private are not here.</p>}
@@ -644,7 +665,7 @@ function SectionMenu({ showing, section, atHome }) {
   return (
     <div ref={box} className="relative">
       <button type="button" aria-haspopup="true" aria-expanded={open} aria-label={word ? undefined : 'Choose a section'} onClick={() => setOpen((o) => !o)}
-        className="flex min-h-[44px] items-center gap-1 rounded-lg px-1 font-display text-lg font-bold leading-none text-avocado-100 hover:text-white">
+        className="flex min-h-[44px] items-center gap-1 rounded-lg px-0.5 font-display text-base font-bold leading-none text-avocado-100 hover:text-white sm:text-lg">
         {word && <span className="underline decoration-dotted decoration-2 underline-offset-4">{word}</span>}
         <svg aria-hidden="true" viewBox="0 0 10 6" className={`h-2 w-3 fill-current transition-transform ${open ? 'rotate-180' : ''}`}><path d="M0 0h10L5 6z" /></svg>
       </button>
@@ -653,7 +674,7 @@ function SectionMenu({ showing, section, atHome }) {
           <p className="px-3 pb-1 pt-1 text-sm text-white/70">Life is ...</p>
           <Link to="/" aria-current={atHome ? 'page' : undefined} className={row(atHome)}><Icon of="home" size={22} /><span>home</span></Link>
           {showing.map((s) => (
-            <Link key={s.word} to={s.home} aria-current={s === section ? 'page' : undefined} className={row(s === section)}><Icon of={s.icon} size={22} /><span>{s.shown ?? s.word}</span></Link>
+            <Link key={s.word} to={s.home} aria-current={s.word === section?.word ? 'page' : undefined} className={row(s.word === section?.word)}><Icon of={s.icon} size={22} /><span>{s.shown ?? s.word}</span></Link>
           ))}
         </nav>
       )}

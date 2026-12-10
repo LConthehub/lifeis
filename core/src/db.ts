@@ -93,6 +93,13 @@ export function remembered(db: Db): Db {
     const all = settings.get(user)!;
     return all.has(name) ? { value: all.get(name)! } : undefined;
   };
+  // The household's settings are the same: the first question brings in every one, and the rest are answered from that.
+  const HOUSEHOLD = 'SELECT value FROM settings WHERE key = ?';
+  let household: Map<string, string | null> | null = null;
+  const householdSetting = async (name: string): Promise<{ value: string | null } | undefined> => {
+    household ??= new Map((await db.all<{ key: string; value: string | null }>('SELECT key, value FROM settings')).map((r) => [r.key, r.value]));
+    return household.has(name) ? { value: household.get(name)! } : undefined;
+  };
   const ask = async <T>(kind: 'get' | 'all', sql: string, params: Value[], fetch: () => Promise<T>): Promise<T> => {
     const k = key(kind, sql, params);
     if (kept.has(k)) return copy(kept.get(k) as T);
@@ -103,14 +110,16 @@ export function remembered(db: Db): Db {
   return {
     get: <T extends Row>(sql: string, params: Value[] = []) => (sql === SETTING && typeof params[0] === 'number' && typeof params[1] === 'string'
       ? (setting(params[0], params[1]) as Promise<T | undefined>)
+      : sql === HOUSEHOLD && typeof params[0] === 'string' ? (householdSetting(params[0]) as Promise<T | undefined>)
       : ask('get', sql, params, () => db.get<T>(sql, params))),
     all: <T extends Row>(sql: string, params: Value[] = []) => ask('all', sql, params, () => db.all<T>(sql, params)),
-    run: async (sql: string, params: Value[] = []) => { kept = new Map(); settings.clear(); return db.run(sql, params); },
+    run: async (sql: string, params: Value[] = []) => { kept = new Map(); settings.clear(); household = null; return db.run(sql, params); },
     async begin(): Promise<Tx> {
       kept = new Map();
       settings.clear();
+      household = null;
       const tx = await db.begin();
-      const forget = () => { kept = new Map(); settings.clear(); };
+      const forget = () => { kept = new Map(); settings.clear(); household = null; };
       return {
         get: (sql, params) => tx.get(sql, params), all: (sql, params) => tx.all(sql, params),
         run: async (sql, params) => { forget(); return tx.run(sql, params); },

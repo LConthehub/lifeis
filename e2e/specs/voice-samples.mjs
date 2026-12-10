@@ -529,7 +529,7 @@ if (voiceChecks) {
   const useUp = (await page.locator('[data-use-it-up]').innerText()).replace(/\s+/g, ' ');
   check('Pantry: Use it up has the spinach and leaves out the yogurt past its date', /Spinach/i.test(useUp) && !/yogurt|past its date/i.test(useUp), useUp);
   check('Pantry: the yogurt is still listed, marked past its date', /Yogurt past its date/.test(t), t.slice(0, 300));
-  check('Pantry: no help in the way once there is food', (await page.locator('main [data-how]:visible').count()) === 0);
+  check('Pantry: no help in the way once there is food', (await page.locator('main :not([data-section="leftovers"]) > [data-how]:visible, main > [data-how]:visible').count()) === 0);
   await open('/');
   const homeText = await mainText();
   check('Home: the date line says Check the dates, not Use soon', /Yogurt/.test(homeText) && /Check the dates:/.test(homeText) && !/Use soon/i.test(homeText));

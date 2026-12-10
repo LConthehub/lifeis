@@ -76,7 +76,7 @@ it("passes the visit's messages through, keeps the photo model, and never hands 
   expect(got.json).toMatchObject({ answer: 'You have **Owner Show**.', suggestions: [], given: { earlier_messages_sent: 2 } });
   expect(asked[0]!.url).toBe('https://api.anthropic.com/v1/messages');
   expect(asked[0]!.body.messages.map((m) => m.content)).toEqual(['Hello', 'Hi.', 'What can I watch?']);
-  expect(asked[0]!.body.tools.map((t) => t.name)).toEqual(['get_media']);
+  expect(asked[0]!.body.tools.map((t) => t.name)).toEqual(['get_media', 'suggest_wanted']);
   const everything = JSON.stringify(asked) + got.text;
   expect(everything).toContain('Owner Show');
   expect(everything).not.toContain('Guest Only Film');

@@ -12,7 +12,7 @@ from homeassistant.exceptions import ConfigEntryAuthFailed
 from homeassistant.helpers.update_coordinator import DataUpdateCoordinator, UpdateFailed
 
 from .api import LifeIsBadKey, LifeIsClient, LifeIsError, LifeIsNoReach
-from .const import CHORE_KINDS, CONF_PARTS, DOMAIN, PART_CHORES, PART_GROCERIES, PART_PANTRY, SCAN_INTERVAL
+from .const import CHORE_KINDS, CONF_PARTS, DOMAIN, PART_CHORES, PART_GROCERIES, PART_MEDIA, PART_PANTRY, SCAN_INTERVAL
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -27,7 +27,12 @@ class LifeIsData:
 
     chores: list[dict[str, Any]] | None = None
     groceries: list[str] | None = None
+    grocery_items: list[dict[str, Any]] | None = None
+    can_change_groceries: bool = False
     pantry_low: list[str] | None = None
+    movies_out: list[dict[str, Any]] | None = None
+    # How many copies that are out are of titles marked "grown-ups only". Their names are never kept, because a dashboard may be seen by kids.
+    movies_hidden: int = 0
     reached: set[str] = field(default_factory=set)
 
 
@@ -72,6 +77,38 @@ def groceries_left(items: Any) -> list[str]:
     return [item.get("label", "") for item in items if isinstance(item, dict) and not item.get("done")]
 
 
+def grocery_items(items: Any) -> list[dict[str, Any]]:
+    """Every line on the grocery list, checked or not, with the amount Life Is shows for it."""
+    if not isinstance(items, list):
+        raise UpdateFailed("Life Is sent the grocery list in a shape this integration doesn't know")
+    return [
+        {"id": item["id"], "label": str(item.get("label", "")), "amount": str(item.get("amount") or ""), "done": bool(item.get("done"))}
+        for item in items
+        if isinstance(item, dict) and isinstance(item.get("id"), int)
+    ]
+
+
+def movies_out(groups: Any) -> tuple[list[dict[str, Any]], int]:
+    """Every copy that is checked out, as the title, who has it, and since when, by person.
+
+    A copy of a title marked "grown-ups only" is only counted, never named (and neither is who has it): a dashboard may be seen by kids.
+    """
+    if not isinstance(groups, list):
+        raise UpdateFailed("Life Is sent the checked out list in a shape this integration doesn't know")
+    out = []
+    hidden = 0
+    for group in groups:
+        if not isinstance(group, dict):
+            continue
+        for item in group.get("items") or []:
+            if item.get("grown_ups"):
+                hidden += 1
+                continue
+            out.append({"title": str(item.get("title", "")), "person": str(group.get("person", "")),
+                        "since": item.get("since"), "format": item.get("format")})
+    return out, hidden
+
+
 def pantry_low(pantry: Any) -> list[str]:
     """The foods running low (at or under the low amount set on them in Life Is)."""
     if not isinstance(pantry, dict) or not isinstance(pantry.get("low"), list):
@@ -106,7 +143,16 @@ class LifeIsCoordinator(DataUpdateCoordinator[LifeIsData]):
                 data.chores = chores_due(raw)
             elif part == PART_GROCERIES:
                 data.groceries = groceries_left(raw)
+                data.grocery_items = grocery_items(raw)
+                try:
+                    data.can_change_groceries = await self.client.can_change_groceries()
+                except LifeIsBadKey as err:
+                    raise ConfigEntryAuthFailed("The Life Is key isn't working. It may be off, deleted or unused for a year.") from err
+                except LifeIsError as err:
+                    raise UpdateFailed(f"Couldn't reach Life Is: {err}") from err
             elif part == PART_PANTRY:
                 data.pantry_low = pantry_low(raw)
+            elif part == PART_MEDIA:
+                data.movies_out, data.movies_hidden = movies_out(raw)
             data.reached.add(part)
         return data

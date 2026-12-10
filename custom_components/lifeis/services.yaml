@@ -1,0 +1,19 @@
+check_out:
+  fields:
+    title:
+      required: true
+      example: Moana
+      selector:
+        text:
+    person:
+      required: true
+      example: Sam
+      selector:
+        text:
+check_in:
+  fields:
+    title:
+      required: true
+      example: Moana
+      selector:
+        text:

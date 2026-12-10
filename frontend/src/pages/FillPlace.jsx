@@ -6,6 +6,8 @@ import Scanner from '../components/Scanner';
 import PlacePicker from '../components/PlacePicker';
 import { KindPicker } from '../components/ListPicker';
 import { shrink } from '../components/shrink';
+import NameNowChoice from '../components/NameNowChoice';
+import { isVagueName } from '../components/vagueName';
 import { inputClass, buttonClass, quietButtonClass, cardClass, errorMessage } from '../components/ui';
 
 const iconFor = (type) => (hasIcon(type) ? type : 'other');
@@ -28,6 +30,8 @@ export default function FillPlace() {
   const [can, setCan] = useState(null);
   const [log, setLog] = useState([]);              // newest first: { key, icon, text, note, tone, item_id, media_id, ask }
   const [typed, setTyped] = useState('');
+  const [vagueTyped, setVagueTyped] = useState(false);   // the typed name is vague: ask before it is saved
+  const typedBox = useRef(null);
   const [round, setRound] = useState(0);
   const last = useRef({ code: '', at: 0 });
   const camera = useRef(null);
@@ -113,8 +117,10 @@ export default function FillPlace() {
         return;
       }
       if (found) {
-        const made = await addThing(found.title, { barcode: data.barcode });
-        say({ icon: made.icon || 'thing', text: made.name, note: 'added', tone: 'added', item_id: made.id, photo: true });
+        // A look-up name like "Green box" is kept, flagged, and the line asks for a better one.
+        const vague = isVagueName(found.title);
+        const made = await addThing(found.title, { barcode: data.barcode, ...(vague ? { needs_name: true } : {}) });
+        say({ icon: made.icon || 'thing', text: made.name, note: vague ? 'added, needs a name' : 'added', tone: 'added', item_id: made.id, photo: true, ...(vague ? { thing: made, naming: true } : {}) });
         return;
       }
     } catch (err) {
@@ -135,14 +141,16 @@ export default function FillPlace() {
     busy.current = busy.current.then(() => handle(code)).catch((err) => note({ icon: 'warning', text: code, note: errorMessage(err, "Couldn't put that here"), tone: 'trouble' }));
   }, [placeId, kindId, bookFormat, can]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  const typedIn = (e) => {
+  const typedIn = (e, later = false) => {
     e.preventDefault();
     const name = typed.trim();
     if (!name) return;
+    if (!later && isVagueName(name)) { setVagueTyped(true); return; }
     setTyped('');
+    setVagueTyped(false);
     busy.current = busy.current.then(async () => {
-      const made = await addThing(name);
-      note({ icon: made.icon || 'thing', text: made.name, note: 'added', tone: 'added', item_id: made.id, photo: true });
+      const made = await addThing(name, later ? { needs_name: true } : {});
+      note({ icon: made.icon || 'thing', text: made.name, note: later ? 'added, needs a name' : 'added', tone: 'added', item_id: made.id, photo: true });
     }).catch((err) => note({ icon: 'warning', text: name, note: errorMessage(err, "Couldn't add that"), tone: 'trouble' }));
   };
 
@@ -153,7 +161,7 @@ export default function FillPlace() {
   const snap = (files) => {
     for (const file of Array.from(files ?? [])) {
       busy.current = busy.current.then(async () => {
-        const made = await addThing('New thing');
+        const made = await addThing('New thing', { needs_name: true });
         await axios.put(`/api/things/items/${made.id}/photo`, { data: await shrink(file) });
         note({ icon: made.icon || 'thing', text: made.name, note: 'added with its photo', tone: 'added', item_id: made.id, thing: made, naming: true });
       }).catch((err) => note({ icon: 'warning', text: 'A photo', note: errorMessage(err, "Couldn't put that here"), tone: 'trouble' }));
@@ -220,10 +228,11 @@ export default function FillPlace() {
               </div>
             </div>
             <form onSubmit={typedIn} className="flex gap-2">
-              <input value={typed} onChange={(e) => setTyped(e.target.value)} aria-label="Something with no barcode"
+              <input ref={typedBox} value={typed} onChange={(e) => { setTyped(e.target.value); setVagueTyped(false); }} aria-label="Something with no barcode"
                 placeholder={`No barcode? Type it and press Enter: a new ${kind ? kind.name.toLowerCase() : 'thing'}`} className={inputClass} />
               <button type="submit" disabled={!typed.trim()} className={buttonClass}>Add</button>
             </form>
+            {vagueTyped && <NameNowChoice name={typed.trim()} onNameNow={() => { setVagueTyped(false); typedBox.current?.focus(); typedBox.current?.select(); }} onLater={(e) => typedIn(e, true)} />}
           </div>
           <section className={cardClass} aria-label="What happened">
             <h2 className="mb-2 font-semibold text-life-800 dark:text-life-50">This time <span className="text-sm font-normal text-gray-500 dark:text-life-300">{log.filter((e) => e.tone === 'added' || e.tone === 'moved').length || ''}</span></h2>
@@ -246,16 +255,19 @@ function Row({ entry, onChange, addThing, addTitle, bookFormat }) {
   const [name, setName] = useState('');
   const [as, setAs] = useState(entry.ask?.isbn ? 'book' : 'thing');
   const [error, setError] = useState('');
+  const [asking, setAsking] = useState(false);   // a vague name: name it now, or save and rename later
+  const nameBox = useRef(null);
   const picker = useRef(null);
 
-  const give = async (e) => {
+  const give = async (e, later = false) => {
     e.preventDefault();
     if (!name.trim()) return;
-    setError('');
+    if (as === 'thing' && !later && isVagueName(name)) { setAsking(true); return; }
+    setError(''); setAsking(false);
     try {
       if (as === 'thing') {
-        const made = await addThing(name.trim(), entry.ask.code ? { code: entry.ask.code } : { barcode: entry.ask.barcode });
-        onChange({ icon: made.icon || 'thing', text: made.name, note: 'added', tone: 'added', item_id: made.id, ask: null, photo: true });
+        const made = await addThing(name.trim(), { ...(entry.ask.code ? { code: entry.ask.code } : { barcode: entry.ask.barcode }), ...(later ? { needs_name: true } : {}) });
+        onChange({ icon: made.icon || 'thing', text: made.name, note: later ? 'added, needs a name' : 'added', tone: 'added', item_id: made.id, ask: null, photo: true });
       } else {
         const format = as === 'book' ? bookFormat : USUAL_FORMAT[as];
         const made = await addTitle({ type: as, title: name.trim() }, format, entry.ask.barcode ?? null);
@@ -276,7 +288,7 @@ function Row({ entry, onChange, addThing, addTitle, bookFormat }) {
     try {
       const t = entry.thing;
       await axios.put(`/api/things/items/${entry.item_id}`, { name: text, quantity: t.quantity, unit: t.unit, place_id: t.place_id, low_at: t.low_at, note: t.note, values: t.values });
-      onChange({ text, naming: false, note: 'added with its photo, named' });
+      onChange({ text, naming: false, note: 'added, named' });
     } catch (err) { setError(errorMessage(err, "Couldn't keep the name")); }
   };
 
@@ -302,7 +314,7 @@ function Row({ entry, onChange, addThing, addTitle, bookFormat }) {
               <option value="thing">A thing</option><option value="book">A book</option><option value="film">A film</option><option value="music">Music</option><option value="game">A game</option>
             </select>
           )}
-          <input autoFocus value={name} onChange={(e) => setName(e.target.value)} aria-label="Its name" placeholder="Its name" className={`${inputClass} min-w-0 flex-1`} />
+          <input ref={nameBox} autoFocus value={name} onChange={(e) => { setName(e.target.value); setAsking(false); }} aria-label="Its name" placeholder="Its name" className={`${inputClass} min-w-0 flex-1`} />
           <button type="submit" disabled={!name.trim()} className={quietButtonClass}>Add</button>
         </form>
       )}
@@ -312,6 +324,7 @@ function Row({ entry, onChange, addThing, addTitle, bookFormat }) {
           <button type="submit" className={quietButtonClass}>{name.trim() ? 'Save name' : 'Later'}</button>
         </form>
       )}
+      {asking && <NameNowChoice name={name.trim()} onNameNow={() => { setAsking(false); nameBox.current?.focus(); nameBox.current?.select(); }} onLater={(e) => give(e, true)} />}
       {error && <p className="text-xs text-red-600" role="alert">{error}</p>}
     </li>
   );

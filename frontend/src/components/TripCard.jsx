@@ -1,13 +1,13 @@
 import { useCallback, useEffect, useState } from 'react';
 import axios from 'axios';
 import Icon from './Icon';
-import { cardClass, quietButtonClass, errorMessage } from './ui';
+import { buttonClass, cardClass, errorMessage, HowThisWorks, inputClass, quietButtonClass } from './ui';
 
 const money = (cents, sign) => `${sign}${(cents / 100).toFixed(2)}`;
 
 /**
  * The card after Done at the store: what was spent against the trip budget, what was saved, what went into the pantry,
- * and what was not found (one tap marks those to look for next time). It offers the receipt photo when there is none.
+ * with a use-by day for each, and what was not found (one tap marks those to look for next time). It offers the receipt photo when there is none.
  * It shows on Groceries and on Home until it is dismissed or the day ends. It shows nothing when there is no card.
  * `again` is a number that changes when a trip has just been written down, so the card is fetched again.
  */
@@ -17,7 +17,17 @@ export default function TripCard({ again = 0 }) {
   const [busy, setBusy] = useState(false);
   const load = useCallback(() => { axios.get('/api/shopping/trips/card').then(({ data }) => setCard(data.card)).catch(() => setCard(null)); }, []);
   useEffect(() => { load(); }, [load, again]);
+  // What is in each date box: the saved day, else the suggested one, else empty.
+  const [days, setDays] = useState({});
+  const [said, setSaid] = useState('');
+  useEffect(() => { setDays(Object.fromEntries((card?.items ?? []).map((i) => [i.id, i.use_by ?? i.suggested_on ?? '']))); }, [card]);
   if (!card) return null;
+  const items = card.items ?? [];
+  const changed = items.filter((i) => (days[i.id] || null) !== i.use_by);
+  const saveDays = () => { setSaid(''); say(async () => {
+    setCard((await axios.put(`/api/shopping/trips/${card.id}/use-by`, { items: changed.map((i) => ({ id: i.id, use_by: days[i.id] || null })) })).data.card);
+    setSaid('Saved.');
+  }); };
   const sign = card.currency;
   const say = async (fn) => { setError(''); setBusy(true); try { await fn(); } catch (err) { setError(errorMessage(err, "Couldn't do that")); } finally { setBusy(false); } };
   const dismiss = () => say(async () => { await axios.post(`/api/shopping/trips/${card.id}/dismiss`); setCard(null); });
@@ -45,11 +55,44 @@ export default function TripCard({ again = 0 }) {
         {card.budget_cents !== null && <><dt>Trip budget</dt><dd className="text-right tabular-nums" data-after-budget>{money(card.budget_cents, sign)}</dd></>}
         {card.left_cents !== null && <><dt className="font-medium">{over ? 'Over by' : 'Under by'}</dt><dd className="text-right font-medium tabular-nums" data-after-left>{money(Math.abs(card.left_cents), sign)}</dd></>}
         {card.treat_cents !== null && <><dt>Treat money</dt><dd className="text-right tabular-nums" data-after-treat>{money(card.treat_spent_cents, sign)} of {money(card.treat_cents, sign)}</dd></>}
+        {card.snap && <><dt data-after-snap-line>SNAP</dt><dd className="text-right tabular-nums" data-after-snap>{money(card.snap.snap_cents, sign)}</dd><dt>Other</dt><dd className="text-right tabular-nums" data-after-other>{money(card.snap.other_cents, sign)}</dd></>}
         {card.saved_cents > 0 && <><dt>Saved</dt><dd className="text-right tabular-nums" data-after-saved>{money(card.saved_cents, sign)}</dd></>}
       </dl>
-      <p className="mt-2 text-sm text-gray-700 dark:text-life-100" data-after-pantry>
-        {card.put_away.length > 0 ? <>Went into the pantry: {card.put_away.join(', ')}.</> : 'Nothing went into the pantry.'}
-      </p>
+      {items.length > 0 ? (
+        <div className="mt-2" data-after-pantry>
+          <p className="text-sm text-gray-700 dark:text-life-100">Went into the pantry. Add a use-by day as you put each away.</p>
+          <ul className="mt-1 divide-y divide-life-100 dark:divide-life-700">
+            {items.map((i) => {
+              const suggested = !i.use_by && i.suggested_on && days[i.id] === i.suggested_on;
+              return (
+                <li key={i.id} className="flex flex-wrap items-center gap-x-3 gap-y-1 py-2" data-item={i.label}>
+                  <div className="min-w-0 flex-1 basis-40">
+                    <p className="break-words text-sm text-gray-800 dark:text-life-50">{i.label}</p>
+                    {suggested && <p className="text-xs text-gray-500 dark:text-life-300" data-suggested>Suggested. Change it if the package says.</p>}
+                    {!i.in_pantry && <p className="text-xs text-gray-500 dark:text-life-300">Not in the pantry.</p>}
+                  </div>
+                  <input type="date" value={days[i.id] ?? ''} onChange={(e) => setDays((d) => ({ ...d, [i.id]: e.target.value }))}
+                    aria-label={`Use by, ${i.label}`} className={`${inputClass} min-h-[44px] w-40 shrink-0`} data-use-by />
+                </li>
+              );
+            })}
+          </ul>
+          <div className="mt-1 flex flex-wrap items-center gap-2">
+            <button type="button" disabled={busy || changed.length === 0} onClick={saveDays} className={`${buttonClass} min-h-[44px]`} data-save-dates>Save dates</button>
+            {said && <span className="text-sm text-gray-600 dark:text-life-200" role="status">{said}</span>}
+          </div>
+          <HowThisWorks>
+            <p>A day you save also goes on that food in the pantry. If older stock there has a sooner day, the pantry keeps the sooner one.</p>
+            <p>Suggested days are rough keeping times for food that rarely has a date printed, like bananas and bread.</p>
+          </HowThisWorks>
+        </div>
+      ) : (
+        <p className="mt-2 text-sm text-gray-700 dark:text-life-100" data-after-pantry>
+          {card.put_away.length > 0 ? <>Went into the pantry: {card.put_away.join(', ')}.</> : 'Nothing went into the pantry.'}
+        </p>
+      )}
+      {card.moved > 0 && <p className="mt-2 text-sm text-gray-700 dark:text-life-100" data-after-moved>Moved {card.moved} {card.moved === 1 ? 'food' : 'foods'} to the pantry at checkout.</p>}
+      {card.skipped?.length > 0 && <p className="mt-2 text-sm text-gray-700 dark:text-life-100" data-after-skipped>Not put in the pantry: {card.skipped.map((x) => x.label).join(', ')}.</p>}
       {card.next_trip?.length > 0 && <p className="mt-2 text-sm text-gray-700 dark:text-life-100" data-after-next>Now on the list from your next-trip list: {card.next_trip.join(', ')}.</p>}
       {card.not_found.length > 0 && (
         <div className="mt-2 text-sm text-gray-700 dark:text-life-100" data-after-missing>

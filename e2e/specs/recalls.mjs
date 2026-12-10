@@ -37,7 +37,7 @@ await page.goto(base + '/settings/connections#recalls'); await wait(1500);
 const section = () => page.locator('#recalls');
 let s = flat(await section().innerText());
 say('recall alerts start off, and say exactly what is sent: ' + s.slice(0, 260),
-  /Recall alerts for your cars/.test(s) && /Off/.test(s) && /What it's sent: The make, model and year of each car you have recorded \(for example Subaru, Outback, 2019\), and nothing else\. No VIN, no name, no account, no key\./.test(s));
+  /Recall alerts/.test(s) && /Off/.test(s) && /What it's sent: The make, model and year of each car you have recorded \(for example Subaru, Outback, 2019\), and nothing else\. No VIN, no name, no account, no key\./.test(s));
 const note = section().getByRole('link', { name: "NHTSA's own site" });
 say('the VIN note is there, and its link opens a new tab telling the other site nothing',
   /This checks by make, model and year, so some recalls listed may not apply to your car\. For a certain answer, enter your VIN on NHTSA's own site\. Life Is never sends the VIN\./.test(s)

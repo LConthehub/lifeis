@@ -20,6 +20,7 @@ const IMPORT = 'brings in a file or a whole list, on its page, with a look first
 const GUNS = 'guns and ammunition can be among them';
 const SHARING = 'who can see what is chosen only on the page';
 const HOUSEHOLD = 'who is in the household is changed only in Settings';
+const PHOTO = 'a shelf photo, read on its page with a look before anything is saved';
 const PAGE = 'a step of a page (a camera scan or a cooking screen), not a record';
 
 /** Each address a key may use, as "METHOD path" (routeKey's shape: :id for a number). */
@@ -29,7 +30,7 @@ export const OPEN = new Set<string>([
   'GET kitchen/foods', 'GET kitchen/foods/look-alikes', 'GET kitchen/foods/:id', 'POST kitchen/foods/same', 'POST kitchen/foods/apart',
   'POST kitchen/foods/:id/names', 'DELETE kitchen/foods/names/:id', 'PUT kitchen/foods/:id/buying', 'POST kitchen/foods/:id/measures', 'DELETE kitchen/foods/measures/:id',
   'GET kitchen/recipes', 'POST kitchen/recipes', 'GET kitchen/recipes/:id', 'PUT kitchen/recipes/:id', 'DELETE kitchen/recipes/:id',
-  'GET kitchen/recipes/:id/can-make', 'POST kitchen/recipes/:id/cooked', 'DELETE kitchen/cooked/:id',
+  'GET kitchen/recipes/:id/can-make', 'PUT kitchen/recipes/:id/star', 'POST kitchen/recipes/:id/cooked', 'DELETE kitchen/cooked/:id',
   'GET kitchen/recipes/:id/photo', 'PUT kitchen/recipes/:id/photo', 'DELETE kitchen/recipes/:id/photo',
   'GET cooking/recipes/:id/steps', 'POST cooking/recipes/:id/note',
   // meals
@@ -40,10 +41,12 @@ export const OPEN = new Set<string>([
   // pantry
   'GET kitchen/pantry', 'PUT kitchen/pantry', 'POST kitchen/pantry/:id/split', 'POST kitchen/pantry/:id/move', 'POST kitchen/pantry/:id/opened',
   'POST kitchen/pantry/:id/batch', 'DELETE kitchen/pantry/:id',
+  'GET kitchen/pantry/preserving', 'POST kitchen/pantry/preserving', 'POST kitchen/pantry/preserving/:id/seal', 'POST kitchen/pantry/preserving/:id/next-year',
+  'GET kitchen/pantry/preserving/:id', 'PUT kitchen/pantry/preserving/:id', 'DELETE kitchen/pantry/preserving/:id', 'POST kitchen/pantry/preserving/:id/open-one', 'POST kitchen/pantry/preserving/supplies', 'DELETE kitchen/pantry/preserving/supplies/:id',
   // leftovers
   'GET kitchen/leftovers', 'POST kitchen/leftovers', 'PUT kitchen/leftovers/:id', 'POST kitchen/leftovers/:id/close', 'DELETE kitchen/leftovers/:id',
   // groceries
-  'GET kitchen/grocery', 'GET kitchen/grocery/at-home', 'POST kitchen/grocery', 'POST kitchen/grocery/from-plan', 'POST kitchen/grocery/:id/check-off', 'POST kitchen/grocery/clear-done',
+  'GET kitchen/grocery', 'GET kitchen/grocery/at-home', 'GET kitchen/grocery/have', 'POST kitchen/grocery/:id/have-ok', 'POST kitchen/grocery', 'POST kitchen/grocery/from-plan', 'POST kitchen/grocery/:id/check-off', 'POST kitchen/grocery/clear-done',
   'POST kitchen/grocery/from-pantry-low', 'POST kitchen/grocery/:id/tick', 'DELETE kitchen/grocery/:id', 'POST kitchen/grocery/paste',
   'GET kitchen/next-trip', 'POST kitchen/next-trip', 'PUT kitchen/next-trip/:id', 'POST kitchen/next-trip/:id/now', 'DELETE kitchen/next-trip/:id',
   'GET shopping/stores', 'POST shopping/stores', 'PUT shopping/stores/:id', 'DELETE shopping/stores/:id', 'GET shopping/stores/:id/aisles', 'PUT shopping/stores/:id/aisles',
@@ -51,8 +54,11 @@ export const OPEN = new Set<string>([
   // things (guns and ammunition kept out by guardedThing and by what goes back)
   'GET things/kinds',
   'GET things/places', 'POST things/places', 'PUT things/places/:id', 'DELETE things/places/:id',
+  'GET things/places/:id/map', 'PUT things/places/:id/map', 'PUT things/places/:id/map/spot', 'GET things/places/:id/map/find',
   'GET things/items', 'POST things/items', 'GET things/items/:id', 'PUT things/items/:id', 'DELETE things/items/:id',
   'POST things/items/:id/move', 'POST things/items/:id/gone', 'DELETE things/items/:id/gone', 'GET things/items/:id/history',
+  'GET things/donate', 'GET things/donated', 'GET things/donate/places', 'PUT things/donate/places/:id', 'DELETE things/donate/places/:id',
+  'PUT things/items/:id/donate', 'DELETE things/items/:id/donate', 'POST things/items/:id/dropped-off', 'DELETE things/items/:id/dropped-off',
   'POST things/items/:id/uses', 'DELETE things/uses/:id',
   'GET things/items/:id/documents', 'POST things/items/:id/documents', 'GET things/documents/:id', 'DELETE things/documents/:id',
   'GET things/items/:id/photo', 'PUT things/items/:id/photo', 'DELETE things/items/:id/photo',
@@ -72,12 +78,14 @@ export const OPEN = new Set<string>([
   'POST projects/:id/lines', 'PUT projects/lines/:id', 'DELETE projects/lines/:id', 'POST projects/lines/:id/use',
   'POST projects/:id/sessions', 'DELETE projects/sessions/:id',
   // calendar
-  'POST calendar/events', 'GET calendar/events/:id', 'PUT calendar/events/:id', 'DELETE calendar/events/:id',
+  'POST calendar/events', 'GET calendar/events/:id', 'PUT calendar/events/:id', 'POST calendar/events/:id/move', 'DELETE calendar/events/:id',
   // media
-  'GET media', 'GET media/lists', 'POST media/lists', 'GET media/lists/:id', 'PUT media/lists/:id', 'DELETE media/lists/:id',
+  'GET media', 'GET media/lists', 'POST media/lists', 'POST media/wanted', 'GET media/lists/:id', 'PUT media/lists/:id', 'DELETE media/lists/:id',
   'POST media/lists/:id/titles', 'POST media/lists/:id/take', 'POST media/lists/:id/watched', 'POST media/lists/:id/move',
   'POST media', 'GET media/formats', 'GET media/:id', 'PUT media/:id', 'DELETE media/:id',
+  'GET media/out', 'GET media/borrowers', 'POST media/copies/:id/check-out', 'POST media/copies/:id/check-in',
   'POST media/:id/copies', 'PUT media/copies/:id', 'POST media/copies/:id/move', 'GET media/copies/:id/history', 'DELETE media/copies/:id',
+  'GET media/shelves', 'POST media/shelves/:id/add', 'POST media/copies/:id/shelf-move',
   'PUT media/:id/stars', 'POST media/:id/log', 'DELETE media/log/:id',
   // plans (gifts are taken out of what goes back; addresses for gifts themselves are in no part)
   'GET plans', 'GET plans/all', 'GET plans/starts', 'POST plans', 'GET plans/:id', 'PUT plans/:id', 'DELETE plans/:id', 'PUT plans/:id/parts',
@@ -110,6 +118,7 @@ export const OPEN = new Set<string>([
 
 /** Each address in a part that a key may not use, and why. */
 export const SHUT: Record<string, string> = {
+  // The allergy watch (/api/kitchen/allergies...) is in no part a key can be given, so no key ever reaches it; it is not listed here.
   'GET cooking/timers': PAGE, 'POST cooking/timers': PAGE, 'POST cooking/timers/:id/more': PAGE, 'DELETE cooking/timers/:id': PAGE,
   'PUT cooking/recipes/:id/steps/:id/fix': PAGE, 'DELETE cooking/recipes/:id/steps/:id/fix': PAGE,
   'GET cooking/places': PAGE, 'GET cooking/places/:id': PAGE, 'PUT cooking/places/:id': PAGE, 'DELETE cooking/places/:id': PAGE, 'POST cooking/places/:id/done': PAGE,
@@ -118,7 +127,7 @@ export const SHUT: Record<string, string> = {
   'POST kitchen/cook/look': PAGE, 'POST kitchen/cook': PAGE, 'POST kitchen/cook/undo': PAGE,
   'POST kitchen/mealboard/read': IMPORT, 'POST kitchen/mealboard': IMPORT,
   'GET kitchen/pantry/scan': PAGE, 'POST kitchen/pantry/scan': PAGE, 'POST kitchen/pantry/scan/undo': PAGE,
-  'POST kitchen/grocery/paste/read': PAGE,
+  'POST kitchen/grocery/paste/read': PAGE, 'POST kitchen/grocery/note/read': PAGE,
   'GET shopping': 'the shopping page, with prices and savings',
   'PUT shopping/settings': 'a setting, changed only in Settings',
   'PUT shopping/budget': MONEY, 'PUT shopping/marks/:id': MONEY,
@@ -126,14 +135,17 @@ export const SHUT: Record<string, string> = {
   'GET shopping/trends': MONEY, 'GET shopping/prices/:id/history': MONEY, 'GET shopping/drops': MONEY, 'POST shopping/drops/:id/claim': MONEY,
   'POST shopping/coupons': MONEY, 'PUT shopping/coupons/:id': MONEY, 'DELETE shopping/coupons/:id': MONEY, 'POST shopping/coupons/:id/use': MONEY,
   'POST shopping/book': MONEY, 'PUT shopping/usual/:id': MONEY,
-  'GET shopping/trips/card': MONEY, 'GET shopping/trips/:id/card': MONEY, 'POST shopping/trips/:id/dismiss': MONEY, 'POST shopping/trips/:id/keep': MONEY, 'POST shopping/trips/:id/photo': MONEY,
+  'GET shopping/trips/card': MONEY, 'GET shopping/trips/:id/card': MONEY, 'POST shopping/trips/:id/dismiss': MONEY, 'POST shopping/trips/:id/keep': MONEY, 'PUT shopping/trips/:id/use-by': MONEY, 'POST shopping/trips/:id/photo': MONEY,
   'GET shopping/trip': 'a trip in the store, with its total', 'POST shopping/trip': 'a trip in the store, with its total',
+  'GET shopping/snap': 'a setting, changed only in Settings', 'PUT shopping/snap': 'a setting, changed only in Settings',
+  'PUT shopping/snap-fix/:id': MONEY, 'PUT shopping/snap-food/:id': MONEY,
   'GET shopping/scan': PAGE, 'PUT shopping/scan': PAGE, 'DELETE shopping/scan': PAGE,
   'POST things/kinds': 'a kind named for guns becomes a gun kind', 'PUT things/kinds/:id': GUNS, 'DELETE things/kinds/:id': GUNS,
   'POST things/kinds/:id/activity': GUNS, 'POST things/kinds/:id/fields': GUNS, 'PUT things/fields/:id': GUNS, 'DELETE things/fields/:id': GUNS,
   'GET things/catalog': GUNS, 'POST things/catalog/make': GUNS,
   'POST things/homebox/read': IMPORT, 'POST things/homebox': IMPORT,
   'GET things/places/stickers': PAGE, 'GET things/places/sticker': PAGE,
+  'GET things/places/:id/map/spot': 'a spot on the map shows House Manual notes, which a key never reaches',
   'GET things/items/:id/sharing': SHARING, 'PUT things/items/:id/sharing': SHARING,
   'GET things/items/:id/links': 'a link can lead to any part, guns among them', 'POST things/items/:id/links': 'a link can lead to any part, guns among them',
   'DELETE things/items/:id/links/:n': 'a link can lead to any part, guns among them',
@@ -148,7 +160,9 @@ export const SHUT: Record<string, string> = {
   'GET garden/plants/:id/library': 'picks from the whole photo library', 'POST garden/plants/:id/photos/linked': 'picks from the whole photo library',
   'POST media/letterboxd/read': IMPORT, 'POST media/letterboxd': IMPORT, 'GET media/lists/:id/letterboxd': IMPORT,
   'POST media/list/read': IMPORT, 'POST media/list': IMPORT,
+  'POST media/shelves/:id/spines/match': PHOTO, 'POST media/shelves/:id/spines': PHOTO,
   'GET media/barcode': OUTSIDE,
+  'POST media/grown-ups': SHARING,
   'GET plans/:id/cost': MONEY,
   'GET plans/holidays/given-to-me': 'gifts', 'GET plans/holidays/gathering/:id': 'a gathering lists gifts for others to see',
   'GET plans/holidays/cards': 'addresses for cards', 'GET plans/holidays/calendars': 'reaches calendars outside Life Is',

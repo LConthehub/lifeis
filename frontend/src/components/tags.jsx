@@ -144,7 +144,7 @@ export function SelectButton({ sel }) {
  * Shows while choosing: how many are chosen, and the two things to do with them. `list` is the ids on show
  * (for "Choose all"). `kind` is the kind of thing; `noun` is what to call them.
  */
-export function BulkBar({ sel, kind, list, noun = 'things', onDone }) {
+export function BulkBar({ sel, kind, list, noun = 'things', onDone, extra = null }) {
   const [mode, setMode] = useState(null);
   const [picked, setPicked] = useState([]);
   const [error, setError] = useState('');
@@ -172,6 +172,8 @@ export function BulkBar({ sel, kind, list, noun = 'things', onDone }) {
       <button type="button" onClick={() => sel.all(list)} className={`${quietButtonClass} min-h-[44px]`}>Choose all</button>
       <button type="button" disabled={n === 0} onClick={() => setMode('add')} className={`${buttonClass} min-h-[44px] !px-3`}>Add a tag</button>
       <button type="button" disabled={n === 0} onClick={() => setMode('remove')} className={`${quietButtonClass} min-h-[44px]`}>Take a tag off</button>
+      {/* More things to do with the chosen ones: a function given the chosen ids and a way to finish (stop choosing, and load again). */}
+      {extra && extra({ ids: [...sel.ids], done: () => { sel.stop(); onDone(); } })}
       {mode && (
         <Modal title={mode === 'add' ? `Add tags to ${n} ${n === 1 ? noun.replace(/s$/, '') : noun}` : `Take tags off ${n} ${n === 1 ? noun.replace(/s$/, '') : noun}`} onClose={close}>
           <div className="space-y-3">

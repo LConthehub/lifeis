@@ -23,6 +23,8 @@ Import a recipe four ways:
 
 **Rating and nutrition.** A recipe can have **Your rating**, from 0.5 to 5 in half steps, shown as "Rated 4 of 5". It can also have **Nutrition**, kept as the words you type, such as "Calories 320, protein 12 g".
 
+**Stars: Household and Mine.** A recipe can carry two kinds of star. **Household** (a filled star) is a go-to the whole household shares, such as the meals you make again and again. **Mine** (an outline star) is your own and only visible to you. Each is a switch on the recipe, with the words on the button, so you can tell them apart without the color. On the list, a starred recipe shows its stars, and **Starred** shows only the recipes with a star, yours or the household's. A child's sign-in sees the stars but cannot change them, like the rest of a recipe. Stars are different from **Your rating**.
+
 **Prep reminders.** On a recipe, **Prep reminders** are things to do ahead, like thawing the chicken the night before. Each has **When**: **The night before**, **The morning of** or **Hours before**, counted back from when the meal is eaten. Each time the recipe is on the week, Life Is reminds you. Uncheck **Send a reminder** on a step to keep it as a note only. It stays on the recipe, marked "a note, no reminder", and nothing is sent.
 
 A recipe can say which pans and dishes it needs, from the things you keep. Planning a big meal, Life Is tells you if you are short of an 8x8 dish before the day.
@@ -61,7 +63,11 @@ Choose **More**, **Print**, then **Print meals and groceries**, for one letter p
 
 Put recipes on days and meals. The front page shows today's, and the calendar shows the week.
 
+**Suggest a meal.** When you add a meal, **Suggest a meal** offers a short list: the household's go-to recipes first, then your own stars, then other recipes. Nothing is suggested until you ask. Tap one to use it.
+
 **Meals.** A day has **Breakfast**, **Lunch**, **Dinner** and **Snack**, and **Any time** for a meal with no set time. An adult can choose **More**, then **Meal names**, to add your own, such as "Meal prep", each with the time you usually have it. Deleting a name keeps its meals, under the usual meal nearest its time. When you add a meal, you can check **Leftovers** and add a **Note (optional)**. Both show on the week. An adult can choose **Change** on a meal to move it to another meal, change its servings, leftovers or note, or, for a meal with no recipe, what it is. A kid can look at the week and not change it.
+
+**Moving a meal.** An adult can drag a meal to another day. With a mouse, just drag. On a phone or iPad, press and hold the meal for a moment, then drag. A plain swipe still scrolls. Or choose **Move** on the meal, pick a day (or **Another day**) and it moves. Only the day changes: the meal, servings and note stay. A note appears with **Undo**. A meal already cooked stays where it is.
 
 **Saved weeks.** Under **More**, choose **Templates** to save the week you are looking at under a name (**Save this week as a template**), then **Use it** on any other week. **Rename** and **Delete** are there too. Meals already on that week stay. **Copy last week** and **Copy this week to…** copy meals without saving them.
 
@@ -73,9 +79,13 @@ Put recipes on days and meals. The front page shows today's, and the calendar sh
 
 Fill the list from the week's meals, less what the pantry already has, or add anything by hand. Scan a package to add it. The list can be shown by store, with each thing's usual size.
 
+**You have this.** When a food on the list is already in your pantry, the line says so in one line, such as "You have 2 cups at home". It shows right after you add the line and again in the store. It uses the amount the pantry keeps, such as "2 bags" or "about 4 1/2 lb", and "some" when no amount is kept. Food that is used up, past its day or running low gets no note. It only matches the same food, so "milk" is not "Milk chocolate". Choose **Take off** to remove the line, or **Dismiss** to hide the note for that line and still buy it. In the store, the price tag form gives the same note for something that is not on the list. Nothing is ever blocked.
+
 **Cold food last.** On the list by aisle, fridge foods come after every other aisle, and freezer foods come very last, so they stay cold on the way home. Everything else, and the cold food inside its own group, follows the order you set for the store. A food is cold when the pantry keeps it in a fridge or freezer place, or else when its aisle is Frozen, Dairy, Meat, Seafood or the like. Uncheck **Cold food last** under the list to turn it off.
 
-**Next trip.** Tap **Next trip** on a line to keep it off today's list. It goes to the **Next trip** box under the list, and joins the list once this trip is done (when you finish the last store). You can also type things there, put one on the list right away, or take it off. Add the day a sale ends, or let Life Is use the end day from a savings book you typed in. A sale that ends before your next trip is likely says so. The next trip is counted from how far apart your last few trips were, a week if there are too few to tell.
+**Aisle order.** The list by aisle follows an order for each store. An order you set by hand always wins: **Arrange aisles for** a store, under **More**, or the one order you keep for every store (such as one brought in from MealBoard). With none set, Life Is learns the order from your trips. While you shop at a store on your list, the order you check things off is kept. After a trip that reached at least three aisles, the list follows that order the next time, with a line that says so and **Set it by hand**. Newer trips count more, so if a store moves its aisles, the list catches up within a few trips. Cold food is left out of what is learned, because it goes last anyway. At a store you have not shopped yet, the list is by food type with cold food last. The checks stay on your own Life Is and are sent nowhere. Setting the order by hand turns learning off for that store until you choose **Forget this order**.
+
+**Next trip.** Tap **Next trip** on a line to keep it off today's list. It goes to the **Next trip** box under the list, and joins the list once this trip is done (when you finish the last store). You can also type things there, put one on the list right away, or take it off. Add the day a sale ends, or let Life Is use the end day from a savings book you typed in. A sale that ends before your next trip is likely says so. The next trip is counted from how far apart your last few trips were, a week if there are too few to tell. The morning reminder tells you when a sale ends today or within two days, if you have coupon reminders on in Settings.
 
 Every line also has its own scan button. Tap it on "Milk", scan the package, and that barcode is milk from then on. A grocery can have several barcodes, such as a store brand and an organic one. The line is checked off as soon as the scan matches, and the price box starts with last time's price. Change it, or leave it and that price is used and marked as a guess. If the barcode is already known as something else, such as oat milk, Life Is asks whether to get it in place of milk this time, or whether it is milk from now on.
 
@@ -87,13 +97,17 @@ What you have, how much, and when it should be used by. Give something a "runnin
 
 On the form, **Where** is a box you type in. Type a few letters of a spot or of the room it is in, and pick from the list. With nothing typed, it lists the spots you used lately, or Fridge and Freezer if you have used none. To look through them yourself, choose **look through all** and the number of spots, which goes one room at a time, with **Use this spot** and **Back**. If the spot is not there yet, choose **Add a new spot called** and the name. You can type several levels at once, such as `Bedroom › Bookshelf`. Levels that exist are used, and only the missing ones are made. Once a spot is chosen, **Add a spot inside** makes one in it, at any depth, and **No spot** clears it.
 
-The Pantry is grouped by spot, with the room in small type under the spot's name, and food with no spot last under **No spot yet**. Each group has its count and folds with a tap. A group shows its first five foods, then a **Show 3 more** button, with the real number. Use **Find food** to search by food or spot. Once your food is in two or more rooms, a chip for each room narrows the list. A kid can look at the pantry and not change it.
+The Pantry is grouped by spot, with the room in small type under the spot's name, and food with no spot last under **No spot yet**. Each group has its count and folds with a tap. A group shows its first five foods, then a **Show 3 more** button, with the real number. Use **Find food** to search by food, spot or tag. Once your food is in two or more rooms, a chip for each room narrows the list. A kid can look at the pantry and not change it.
+
+**Tags on food.** Tap a food, choose **Edit food**, and add tags, such as **Food bank** or **Snacks**. The tags go on the food itself, so they show under its name in the pantry and the food is listed on each tag's page. When you say two foods are the same, the joined food keeps the tags of both.
 
 **Batches.** Each food is one line, such as "Mayo, 2 jars". Tap it to see each batch and where it is. A food is split into batches only when you ask. **Split** makes a second batch from some of the first, with the same place and dates. **Move** asks how many, and moves that many to another place as their own batch, such as 1 of 3 bags to the fridge. Moving frozen food into a fridge place starts it thawing, and Life Is sets a use-by day for tofu, ground meat, poultry, roasts and chops, counted from today. For other food it sets none. **Opened** marks a batch opened today. For common foods, such as mayo, milk, salsa, jarred sauce, deli meat and opened cans, it suggests a use-by day from a short list built into Life Is, and the earlier of that and the printed day is suggested. Any other food gets no suggestion. You can always type your own day. **Change** sets one batch's amount and use-by day. Using food up in a recipe or a cooked meal takes from opened batches first, then the soonest use-by day. Thaw reminders on the week look at the frozen batches.
 
 While you type a food's name, in the Pantry or on the grocery list, Life Is offers names: your own foods first, then any brought in from another app (see **A MealBoard export** above). It asks only Life Is itself, after two letters. A line that starts with an amount, such as "2 lb chick", is left alone.
 
 **Scan to add** keeps the camera open for can after can. A barcode Life Is already knows goes in the pantry right away, one of it, and a line under the camera says what it is now, such as "Black beans, now 3". Scan the same can again to add another. A barcode Life Is has not seen is set aside. Tap **Done** to close the camera. You see what went in, each with **Undo**, which takes that one back out and keeps the item. Then you name each new barcode, or skip it. If you turned on grocery look-ups, Life Is asks Open Food Facts about a new barcode only then, and sends only the number.
+
+**Vague names.** If you name a new barcode something like "Green box" or "Unlabeled cans", Life Is asks first: **Name it now** or **Save, rename later**. A food saved for later shows **needs a name**, and a **Needs a name** button above the list shows only those. To name it, tap the food, choose **Edit food** and type the name. That takes the mark off.
 
 ## Prices, coupons and savings
 
@@ -106,10 +120,39 @@ On the grocery list you can add:
 
 Coupons about to run out appear on the front page.
 
+## In the store: price tags, a trip budget and treat money
+
+The grey bar at the top of the list is **In the buggy**. It adds up what you have checked off as you shop.
+
+**Price tag.** Choose **Price tag** at the top of the list, then take a photo of the shelf tag. The words are read on your own device, and nothing is sent to anyone. Life Is shows the price it found, and the other prices on the tag, for you to check. Pick a thing on the list, or type a new one. Choosing **Put it in the buggy** checks it off at that price. A thing that was not on the list is added, then checked off. Above that button, Life Is says how much of the trip budget is left after it. Each line also has its own tag button.
+
+**Next trip or a wishlist.** On the price tag sheet, **Put it** has three choices: **In the buggy** (as before), **On the next trip**, and **On the wishlist for** a person. A thing you skip, or a sale you spot, goes on the next-trip list with the day the sale ends, if you add one. A gift goes on that person's wishlist with its name, the price, the store and the sale end day. There is one wishlist for each adult and each child in your household, and they show under the next-trip box. A wish for someone who signs in is hidden from them. They never see it, and it is never in the morning reminder they get. You cannot put a wish on your own list. Kid and helper sign-ins do not reach wishlists, and neither do API keys. A wish can also have a link and a note, and a box to mark it **Got it**. A got wish stays on the list and drops out of the sale reminder. Your AI app reaches wishlists only if you check **Wishlist** and **It may add to and change the wishlist** for it, and it never sees a wish meant as a gift for you (see the AI app guide). Reading the tag is free, but reading it with AI still needs a license after the trial, as before.
+
+**Sold by the pound.** When a tag gives only a price per pound, Life Is asks for the weight. Type it, and the price is worked out. The price per pound is kept, and shows the next time you buy it.
+
+**A trip budget.** Under **More**, choose **Set a budget**. Type a budget for this trip, and a sales tax rate once. Tax is added only to things you mark **Taxable**, and nothing is taxed until you do. A bar under the total fills as things go in the buggy, tax included. Beside it is what is left of this month's food budget, when you have a budget for groceries. The trip budget is cleared when you choose **Done at** a store; the tax rate stays.
+
+**Treat money.** Type a treat amount with the budget. It is part of the budget, not extra. Once something is in the buggy, mark it **Treat** to count it against treat money. When the treat money is used up and another treat goes in, Life Is says so. The treat still goes in.
+
+The photo reading is free. The budget, tax and treat money are part of the one-time unlock, and after the free trial they can be read but not changed.
+
+## SNAP tags
+
+If your household uses SNAP / EBT, Life Is can put a small **SNAP** tag on the groceries that usually count. It is off until you turn it on: go to **Settings**, then **Your home**, then **SNAP / EBT**, and check **Show SNAP tags**. It is one setting for the whole household, and only a person in charge can change it. While it is off, nothing about SNAP shows anywhere. It is free.
+
+The tag goes by the USDA's general rules on food types. Food you make at home counts. Hot prepared food, alcohol, tobacco, vitamins and supplements, and things that are not food (paper goods, cleaning, pet food, hygiene) do not. When Life Is can't tell, it shows no tag. It never guesses. Nothing is looked up or sent anywhere.
+
+To fix one by hand, tap a grocery line, or open a pantry food and choose **Edit food**. Choose **Counts**, **Doesn't count** or **Use the usual rule**. The fix is kept for that food, so it holds every time. A line that is not a food Life Is knows can't be fixed.
+
+With the tags on, **This trip** splits what is in the buggy into **SNAP** and **Other**. Other is everything not tagged SNAP, with tax. **Done at** a store shows the same split, and so does the card after the trip.
+
+Rules can differ by state and store, so check at the register.
+
 ## When the shopping is done
 
 When you have checked off what you got at a store, choose **Done at** that store. Life Is fills in what the receipt should come to from the prices you paid. Type what the receipt really says, and press **Write it down**. It becomes a spending entry, so the [budget](money.html) counts it. If your bank later brings in the same charge, it is not counted twice.
 
+- **Checkout.** The list at the top shows what is in the buggy. Food you checked off is already in the pantry. Anything else goes in when you press **Put away and write it down**, and nothing goes in twice. Change an amount if it is not what came home, or choose **Take out** for something that did not. It goes back on your list. Things with no pantry food, and foods you never buy, stay out, and the list says so. The card after the trip says how many foods moved. What is in the buggy does not count as spending until you write down the receipt.
 - **Prices.** Change a price on the way, and the estimate follows. Each line can also have what came off it ("saved"), so the price paid and the saving are both kept.
 - **A photo of the receipt.** Choose **Read a receipt photo**. The words are read on your own device, and nothing is sent to anyone. Life Is matches each line to a thing on your list and shows you what it found. Change anything that is wrong, then choose **Use these**. Lines that are not on the list are left out. You can also paste or type the receipt's words. You can keep the photo with the spending.
 - **Split it.** If the receipt covers more than groceries, choose **Split this receipt**. Life Is suggests the parts from what each thing is for (the week's meals, a project's supplies, the household), and you pick a category for each. The parts must add up to the receipt.

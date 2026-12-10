@@ -6,6 +6,7 @@ import { actionClass, cardClass, errorMessage, useDialogFocus } from './ui';
 import { LifeAreasPicker } from './LifeAreas';
 import HobbyLines from './HobbyLines';
 import { onDevice } from '../where';
+import AiBadge from './AiBadge';
 
 // The two-minute start: a few short questions for a household that is just beginning. Every step is saved when
 // Next is pressed (server/src/startRoutes.ts), so closing part way keeps what was done and the front page offers
@@ -56,6 +57,8 @@ export function StartDialog({ onDone, onClose, fresh = false }) {
   const [children, setChildren] = useState('');
   const [pets, setPets] = useState([]);
   const [wants, setWants] = useState(FIRST);
+  // The parts to keep on (one tick each); the rest are turned off for the household. Everything starts ticked.
+  const [parts, setParts] = useState(null);
   const [hobbies, setHobbies] = useState([]);
   const [hasCar, setHasCar] = useState(null);
   const [sets, setSets] = useState(['house']);
@@ -67,6 +70,8 @@ export function StartDialog({ onDone, onClose, fresh = false }) {
   const [error, setError] = useState(null);
   const [finished, setFinished] = useState(null);
   const [everything, setEverything] = useState(false);
+  // The AI question at the end: asked only when this Life Is can use an AI and it isn't on yet. 'no' once declined.
+  const [ai, setAi] = useState(null);
   const touched = useRef(false);
   const heading = useRef(null);
 
@@ -79,6 +84,7 @@ export function StartDialog({ onDone, onClose, fresh = false }) {
       setChildren(a.children.join(', '));
       setPets(a.pets);
       if (a.wants.length > 0 || data.step > 2) { setWants(a.wants); setHobbies(a.hobbies); }
+      setParts(a.features ?? (data.options.features ?? []).map((f) => f.key));
       setHasCar(a.has_car);
       if (a.sets.length > 0) setSets(a.sets);
       setProblem(a.problem && a.problem !== 'none' ? a.problem : null);
@@ -86,6 +92,11 @@ export function StartDialog({ onDone, onClose, fresh = false }) {
     }).catch(() => setError("Couldn't start. Try again in a moment."));
   }, []);
   useEffect(() => { heading.current?.focus(); }, [step, finished, everything, asking, s === null]);
+  // Once finished, ask about AI only when this Life Is can use one and it isn't on yet. Above the early return, as hooks must be.
+  useEffect(() => {
+    if (!finished) return;
+    axios.get('/api/assistant').then(({ data }) => setAi(data?.available && !data.enabled ? 'ask' : null)).catch(() => setAi(null));
+  }, [finished]);
 
   if (!s) return <Shell title="A two-minute start" onClose={onClose}>{error ? <p role="alert" className="text-sm text-red-700">{error}</p> : <p className="text-sm text-gray-500">One moment…</p>}</Shell>;
 
@@ -123,7 +134,7 @@ export function StartDialog({ onDone, onClose, fresh = false }) {
       await axios.put('/api/start/people', { adults: names(adults), children: names(children), pets: pets.filter((p) => p.name.trim()) });
       go(2);
     } else if (step === 2) {
-      const { data } = await axios.put('/api/start/interests', { wants, hobbies });
+      const { data } = await axios.put('/api/start/interests', { wants, hobbies, ...(parts ? { features: parts } : {}) });
       go(data.step);
     } else if (step === 3) {
       await axios.put('/api/start/upkeep', { sets, has_car: hasCar });
@@ -151,6 +162,12 @@ export function StartDialog({ onDone, onClose, fresh = false }) {
   const setCount = (n) => setPets((list) => Array.from({ length: n }, (_, i) => list[i] ?? { kind: 'dog', name: '' }));
   const setPet = (i, patch) => setPets((list) => list.map((p, j) => (j === i ? { ...p, ...patch } : p)));
   const toggle = (list, setList, key) => setList(list.includes(key) ? list.filter((k) => k !== key) : [...list, key]);
+  // Turning a part off also takes its first steps off the list below.
+  const SAME_WANT = { meals: 'meals', things: 'things', calendar: 'calendar' };
+  const togglePart = (key) => {
+    toggle(parts, setParts, key);
+    if (parts.includes(key) && SAME_WANT[key]) setWants((list) => list.filter((k) => k !== SAME_WANT[key]));
+  };
   const chooseCar = (yes) => {
     setHasCar(yes);
     setSets((list) => (yes ? [...new Set([...list, 'car'])] : list.filter((k) => k !== 'car')));
@@ -216,6 +233,17 @@ export function StartDialog({ onDone, onClose, fresh = false }) {
         {head('You’re all set')}
         <p className="mt-2 text-sm text-gray-700 dark:text-life-100">{finished.summary}</p>
         <p className="mt-2 text-xs text-gray-500 dark:text-life-300">{onDevice() ? 'Outside services' : 'Weather and other outside services'} can be turned on in Settings. Nothing reaches outside Life Is until you do.</p>
+        {ai === 'ask' && (
+          <div className="mt-3 rounded-lg border border-life-200 p-3 dark:border-life-700" data-start-ai>
+            <p className="text-sm font-medium text-gray-800 dark:text-life-50">Use AI features? <AiBadge className="ml-1" /></p>
+            <p className="mt-1 text-sm text-gray-600 dark:text-life-100">An AI you pick answers questions about your home and reads store photos into Wanted. They are off until you set them up.</p>
+            <div className="mt-2 flex flex-wrap gap-2">
+              <button type="button" onClick={() => leave('/settings/connections#assistant')} className={quiet} data-start-ai-yes>Set up AI</button>
+              <button type="button" onClick={() => setAi('no')} className={quiet} data-start-ai-no>Leave them off</button>
+            </div>
+          </div>
+        )}
+        {ai === 'no' && <p className="mt-3 text-sm text-gray-600 dark:text-life-100" role="status">AI features stay off. You can turn them on in Settings any time.</p>}
         <div className="mt-4 flex flex-wrap justify-end gap-2">
           <button type="button" onClick={() => leave(null)} className={quiet}>Stay on the front page</button>
           <button type="button" onClick={() => leave(where.to)} className={primary}>{where.label}</button>
@@ -263,9 +291,20 @@ export function StartDialog({ onDone, onClose, fresh = false }) {
 
       {step === 2 && (
         <div className="space-y-3">
-          {head('What would you like help with?')}
-          <p className="text-sm text-gray-600 dark:text-life-100">Pick what you want to see. You can change it in Settings.</p>
-          <div role="group" aria-label="What you would like help with" className="space-y-2">
+          {head('What do you want help with?')}
+          <p className="text-sm text-gray-600 dark:text-life-100">Untick what you don’t need. It is tucked away, not deleted. You can change it in Settings.</p>
+          {s.options.features && parts && (
+            <div role="group" aria-label="Parts to show" className="space-y-2" data-start-parts>
+              {s.options.features.map((f) => (
+                <label key={f.key} className={picked(parts.includes(f.key))}>
+                  <input type="checkbox" checked={parts.includes(f.key)} onChange={() => togglePart(f.key)} className={tick} data-part={f.key} />
+                  <span><span className="block font-medium text-gray-800 dark:text-life-50">{f.label}</span><span className="block text-xs text-gray-500 dark:text-life-300">{f.about}</span></span>
+                </label>
+              ))}
+            </div>
+          )}
+          <p className="pt-1 text-sm font-medium text-gray-700 dark:text-life-100">What to set up first</p>
+          <div role="group" aria-label="What to set up first" className="space-y-2">
             {s.options.wants.map((w) => (
               <div key={w.key} className="space-y-2">
                 <label className={picked(wants.includes(w.key))}>

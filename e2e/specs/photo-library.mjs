@@ -34,8 +34,8 @@ await field('What it is').fill('Saturday sewing'); await field('Day').fill(day(-
 await dialog.getByRole('button', { name: 'Save' }).click(); await wait(1200);
 say('before a library is connected, the plan only offers this device, and says Immich can be connected', !(await page.getByRole('button', { name: '+ From Immich' }).isVisible()) && /connect it in Settings/.test(await text()));
 
-await page.goto(base + '/settings/connections'); await wait(1000);
-const row = page.locator('div.py-3').filter({ hasText: 'Photos from your Immich' });
+await page.goto(base + '/settings/connections#photos'); await wait(1000);
+const row = page.locator('[data-service-row]').filter({ hasText: 'Photos from Immich' });
 say('settings lists Immich, off, with what it does and what the key needs', /Off/.test(await row.innerText()) && /Photos stay in Immich/.test(await row.innerText()));
 await row.getByLabel('Turn on photos from Immich').click();
 say('the form says which two permissions the key needs', /asset\.read and asset\.view/.test(await row.innerText()));

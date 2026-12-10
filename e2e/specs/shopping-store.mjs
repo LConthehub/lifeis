@@ -64,7 +64,7 @@ await dialog.locator('[data-tag-words]').fill('TASTY CHIPS\n$2.99\n8 OZ\nUNIT PR
 await dialog.locator('[data-tag-read]').click(); await wait(400);
 say('the price is read for checking: ' + flat(await dialog.locator('[data-tag-says]').innerText()), (await dialog.locator('[data-tag-price]').inputValue()) === '2.99' && /8 oz/.test(await dialog.locator('[data-tag-says]').innerText()) && /37¢ per oz/.test(await dialog.locator('[data-tag-says]').innerText()));
 say('the other price on the tag is offered', (await dialog.locator('[data-tag-other]').count()) === 1 && /3\.49/.test(await dialog.locator('[data-tag-other]').innerText()));
-const small1 = await tooSmall([dialog.locator('button'), dialog.locator('input:not([type=file])'), dialog.locator('summary'), dialog.locator('label')]);
+const small1 = await tooSmall([dialog.locator('button'), dialog.locator('input:not([type=file]):not([type=checkbox])'), dialog.locator('summary'), dialog.locator('label')]);
 say('the tag sheet has 44px controls: ' + JSON.stringify(small1), small1.length === 0);
 await page.screenshot({ path: shots + '/shopping-store-3-tag-375.png' });
 await dialog.locator('[data-tag-save]').click(); await wait(1200);

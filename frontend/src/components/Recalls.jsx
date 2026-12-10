@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import Icon from './Icon';
+import ServiceRow from './ServiceRow';
 import axios from 'axios';
 import { OnOffBox } from './OnOff';
 import { quietButtonClass, cardClass, errorMessage } from './ui';
@@ -44,11 +45,7 @@ export function RecallAlertsService() {
   };
   const open = s.vehicles.reduce((n, v) => n + v.open, 0);
   return (
-    <div className="py-3">
-      <div className="flex items-baseline gap-2">
-        <h3 className="flex-1 font-medium text-gray-800 dark:text-life-50"><Icon of="car" /> Recall alerts for your cars</h3>
-        <span className={`rounded px-1.5 text-[11px] ${s.on ? 'bg-life-100 text-life-700' : 'bg-gray-100 text-gray-600'}`}>{s.on ? 'On' : 'Off'}</span>
-      </div>
+    <ServiceRow icon="car" title="Recall alerts" line="Checks the cars you keep for safety recalls." on={Boolean(s.on)} anchors={['recalls']}>
       <p className="mt-1 text-sm text-gray-600 dark:text-life-100">
         Looks for safety recalls on the cars you keep, from <a href={s.service.site} target="_blank" rel="noreferrer" className="underline">{s.service.name === 'Recall alerts' ? 'NHTSA' : s.service.name}</a>, the U.S. government's traffic safety agency.
         {' '}<span className="font-medium">What it's sent:</span> {s.service.sends}
@@ -86,7 +83,7 @@ export function RecallAlertsService() {
           {message && <p className="text-sm text-gray-700 dark:text-life-100" role="status">{message}</p>}
         </div>
       )}
-    </div>
+    </ServiceRow>
   );
 }
 

@@ -198,7 +198,7 @@ it('a scanned barcode finds the copy it is on, whichever form the scanner report
   const alien = await shelf.create({ type: 'film', title: 'Alien', year: 1979 }, { format: 'Blu-ray', barcode: '0 24543-21346 5' }); // typed as printed, 12 digits
   await shelf.addCopy(alien.id, { format: 'VHS' }); // no barcode: never matches
   const dune = await shelf.create({ type: 'book', title: 'Dune' }, { format: 'Paperback', barcode: '9780441172719' });
-  const found = { id: alien.id, title: 'Alien', type: 'film', year: 1979, format: 'Blu-ray' };
+  const found = { id: alien.id, title: 'Alien', type: 'film', year: 1979, format: 'Blu-ray', copy_id: alien.copies[0]!.id, lent_to: null, with_you: false };
   expect(await shelf.findBarcode('024543213465')).toEqual([found]);
   expect(await shelf.findBarcode('0024543213465')).toEqual([found]); // the same code as 13 digits
   expect((await shelf.findBarcode(' 978-0441172719 ')).map((m) => m.id)).toEqual([dune.id]);
@@ -379,4 +379,29 @@ it('the page keeps copies of these rules that give the same answers', async () =
   }
   expect(page.collectionTotals!(all)).toEqual(collectionTotals(all));
   expect((page.sameTitles!(all, 'film', ' the thing ') as unknown[]).length).toBe(sameTitles(all, 'film', ' the thing ').length);
+});
+
+// ---------- moving an event to another day ----------
+
+it('moving an event changes the day and nothing else, and moving it back puts it as it was', async () => {
+  const dentist = await dates.createEvent({ title: 'Dentist', day: MONDAY, time: '14:30', note: 'Room 12', travel_minutes: 20 });
+  const moved = await dates.moveEvent(dentist.id, MONDAY, '2046-03-08');
+  expect(moved).toMatchObject({ day: '2046-03-08', end_day: null, time: '14:30', note: 'Room 12', travel_minutes: 20, title: 'Dentist' });
+  expect(await dates.moveEvent(dentist.id, '2046-03-08', MONDAY)).toMatchObject({ day: MONDAY, time: '14:30' });
+  await expect(dates.moveEvent(dentist.id, MONDAY, 'soon')).rejects.toBeTruthy();
+  await expect(dates.moveEvent(99999, MONDAY, '2046-03-08')).rejects.toEqual(problem(404));
+});
+
+it('an event over several days moves as a whole by the days dragged', async () => {
+  const trip = await dates.createEvent({ title: 'Camping', day: MONDAY, end_day: '2046-03-07' });
+  // Dragged by its second day, 03-06, to 03-10: four days later.
+  expect(await dates.moveEvent(trip.id, '2046-03-06', '2046-03-10')).toMatchObject({ day: '2046-03-09', end_day: '2046-03-11' });
+});
+
+it('a yearly date moves to the new month and day every year, and keeps its first year', async () => {
+  const birthday = await dates.createEvent({ title: 'Grandma turns', day: '1950-03-05', yearly: true });
+  expect(await dates.moveEvent(birthday.id, '2046-03-05', '2046-03-07')).toMatchObject({ day: '1950-03-07', yearly: true });
+  const week = await dates.between('2046-03-05', 7);
+  expect(week.filter((e) => e.kind === 'event').map((e) => [e.day, e.detail])).toEqual([['2046-03-07', '96 years']]);
+  await expect(dates.moveEvent(birthday.id, '2046-03-07', '2046-02-29')).rejects.toEqual(problem(400));
 });

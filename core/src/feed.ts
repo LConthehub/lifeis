@@ -221,7 +221,7 @@ export async function feedFor(db: Db, token: string, clock: Clock = () => new Da
     const seen = new Map<string, number>();
     for (let from = start; from <= end; from = addDays(from, 62)) {
       const days = Math.min(62, Math.round((Date.parse(end) - Date.parse(from)) / 86_400_000) + 1);
-      for (const e of await dates.between(from, days)) {
+      for (const e of await dates.between(from, days, null, true)) {
         if (!others.includes(e.kind)) continue;
         const nth = (seen.get(`${e.kind}-${e.day}`) ?? 0) + 1;
         seen.set(`${e.kind}-${e.day}`, nth);

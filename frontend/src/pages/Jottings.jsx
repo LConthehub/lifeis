@@ -1,6 +1,8 @@
 import { useCallback, useEffect, useState } from 'react';
 import axios from 'axios';
-import { buttonClass, cardClass, errorMessage, HowThisWorks, inputClass, quietButtonClass, shortDay } from '../components/ui';
+import Icon from '../components/Icon';
+import Modal, { buttonClass, cardClass, errorMessage, HowThisWorks, inputClass, quietButtonClass, shortDay } from '../components/ui';
+import ScanNote from '../components/ScanNote';
 
 /**
  * Jottings: a person's own scratch list for stray thoughts, newest first, each with the day it was jotted. A jotting
@@ -64,6 +66,8 @@ export default function JottingsPage() {
   const [list, setList] = useState(null);
   const [text, setText] = useState('');
   const [error, setError] = useState('');
+  const [scanning, setScanning] = useState(false);
+  const [said, setSaid] = useState('');
   const load = useCallback(() => { axios.get('/api/jottings').then(({ data }) => setList(data)).catch(() => setList(false)); }, []);
   useEffect(() => { load(); }, [load]);
   if (list === null) return null;
@@ -88,6 +92,13 @@ export default function JottingsPage() {
         <input value={text} onChange={(e) => setText(e.target.value)} maxLength={500} placeholder="A thought, then Enter" aria-label="Jot it down" className={`${control} min-w-0 flex-1`} />
         <button type="submit" className={`${buttonClass} min-h-[44px]`}>Add</button>
       </form>
+      <button type="button" onClick={() => setScanning(true)} className={`${quietButtonClass} min-h-[44px]`} data-scan-note><Icon of="scan" /> Scan a note</button>
+      {said && <p className="text-sm text-life-700 dark:text-life-200" role="status" data-scan-said>{said}</p>}
+      {scanning && (
+        <Modal title="Scan a note" onClose={() => setScanning(false)}>
+          <ScanNote onDone={(words) => { setScanning(false); setSaid(words); load(); }} />
+        </Modal>
+      )}
       {error && <p className="text-sm text-red-600" role="alert">{error}</p>}
       {open.length === 0 && checked.length > 0 && <p className={`${cardClass} text-sm text-gray-600 dark:text-life-100`}>Everything is checked off.</p>}
       {list.length === 0 && (

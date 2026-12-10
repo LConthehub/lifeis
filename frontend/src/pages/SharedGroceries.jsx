@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import axios from 'axios';
 import { buttonClass, cardClass, errorMessage, inputClass } from '../components/ui';
+import { useAllergyStatus } from '../components/Allergies';
 
 /**
  * The family's grocery list as a kid or a helper sees it: plain, with no prices (those are money, and are for adults).
@@ -11,6 +12,7 @@ export default function SharedGroceries({ user }) {
   const [label, setLabel] = useState('');
   const [error, setError] = useState('');
   const kid = user.kind === 'kid';
+  const [allergy] = useAllergyStatus(kid); // a helper has no access to it
   const load = useCallback(() => { axios.get('/api/kitchen/grocery').then(({ data }) => setItems(data)).catch((err) => { setItems([]); setError(errorMessage(err, "Couldn't open the list")); }); }, []);
   useEffect(() => { load(); }, [load]);
   if (!items) return null;
@@ -30,7 +32,7 @@ export default function SharedGroceries({ user }) {
     <li key={item.id}>
       <label className="flex min-h-[44px] cursor-pointer items-center gap-3 rounded-xl px-2 text-sm text-gray-800 dark:text-life-50">
         <input type="checkbox" checked={item.done} onChange={() => tick(item)} className="h-5 w-5 flex-none accent-life-600" />
-        <span className={`min-w-0 break-words ${item.done ? 'text-gray-500 line-through dark:text-life-300' : ''}`}>{[item.quantity, item.unit, item.label].filter((x) => x !== null && x !== '').join(' ')}</span>
+        <span className={`min-w-0 break-words ${item.done ? 'text-gray-500 line-through dark:text-life-300' : ''}`}>{[item.quantity, item.unit, item.label].filter((x) => x !== null && x !== '').join(' ')}{!item.done && allergy.grocery_ids.includes(item.id) && <span className="ml-2 rounded bg-honey-100 px-1.5 text-[11px] font-medium text-honey-700" data-check-label>Check the label</span>}</span>
       </label>
     </li>
   );

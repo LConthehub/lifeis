@@ -257,6 +257,18 @@ it('the kitchen answers the pages as it always has', async () => {
   expect((await admin.post(`/api/kitchen/plan/${meal.id}/cooked`)).status).toBe(409);
   expect((await admin.post('/api/kitchen/grocery/clear-done')).json.map((i: { label: string }) => i.label)).toEqual(['Salt']);
 
+  // "You have this": a food on the list that the pantry already has, the same check for a name off the list, and a dismissal that keeps the line.
+  await admin.put('/api/kitchen/pantry', { name: 'rice', quantity: 2, unit: 'cup' });
+  await admin.put('/api/kitchen/pantry', { name: 'Milk chocolate', quantity: 1, unit: 'bar' });
+  const riceLine = (await admin.post('/api/kitchen/grocery', { label: 'rice' })).json.find((i: { label: string }) => i.label === 'rice');
+  await admin.post('/api/kitchen/grocery', { label: 'milk' });
+  expect((await admin.get('/api/kitchen/grocery/at-home')).json.map((h: { note: string }) => h.note)).toEqual(['You have 2 cups at home']);
+  expect((await admin.get('/api/kitchen/grocery/have?name=milk')).json).toBeNull();
+  expect((await admin.get('/api/kitchen/grocery/have?name=milk%20chocolate')).json).toEqual({ amount: '1 bar', note: 'You have 1 bar at home' });
+  expect((await admin.post(`/api/kitchen/grocery/${riceLine.id}/have-ok`)).status).toBe(204);
+  expect((await admin.get('/api/kitchen/grocery/at-home')).json).toEqual([]);
+  expect((await admin.get('/api/kitchen/grocery')).json.some((i: { label: string }) => i.label === 'rice')).toBe(true);
+
   // A kid reads the family's kitchen and does not change it (kinds.test.ts has the rest).
   const other = await kidMember(admin, 'partner');
   expect((await other.get(`/api/kitchen/recipes/${id}`)).status).toBe(200);
@@ -566,6 +578,49 @@ it('pantry food is kept in a place: the first look makes Fridge and Freezer, any
   expect((await kid.get('/api/kitchen/pantry')).json.items.find((i: { name: string }) => i.name === 'flour').place_id).toBe(deeper.id);
 });
 
+it('canning batches over the web: put up, seal check with one unsealed, a kid can look but not change', async () => {
+  const admin = await owner();
+  const made = await admin.post('/api/kitchen/pantry/preserving', { what: 'Peaches', method: 'Water bath canning', source: 'Ball book', count: 7, made_on: '2000-01-01' });
+  expect([made.status, made.json.count, made.json.seal_state]).toEqual([201, 7, 'pending']);
+  expect((await admin.post('/api/kitchen/pantry/preserving', { what: 'Peaches', method: 'Boiling', count: 1 })).status).toBe(400);
+  const list = (await admin.get('/api/kitchen/pantry/preserving')).json;
+  expect([list.batches.length, list.seals.length, list.canning]).toEqual([1, 1, ['Water bath canning', 'Pressure canning']]);
+  expect((await admin.get('/api/home')).json.pantry.seals).toEqual([{ id: made.json.id, what: 'Peaches', count: 7 }]);
+  const kid = await kidMember(admin, 'junior');
+  expect((await kid.get('/api/kitchen/pantry/preserving')).status).toBe(200);
+  // A kid sees the batches but none of the things behind them (jars, lids, rings, the canner).
+  const kindId = (await admin.post('/api/things/kinds', { name: 'Kitchen tools' })).json.find((k: { name: string }) => k.name === 'Kitchen tools').id;
+  const jarThing = (await admin.post('/api/things/items', { kind_id: kindId, name: 'Pint jars', quantity: 4 })).json.id;
+  expect((await admin.post('/api/kitchen/pantry/preserving/supplies', { size: 'pint', jar: { item_id: jarThing } })).status).toBe(201);
+  expect((await admin.put(`/api/kitchen/pantry/preserving/${made.json.id}`, { gear_id: jarThing })).json.gear.name).toBe('Pint jars');
+  const kidSees = (await kid.get('/api/kitchen/pantry/preserving')).json;
+  expect([kidSees.supplies, kidSees.batches[0].gear, JSON.stringify(kidSees).includes('Pint jars')]).toEqual([[], null, false]);
+  expect((await kid.get(`/api/kitchen/pantry/preserving/${made.json.id}`)).json.gear).toBeNull();
+  expect((await admin.put(`/api/kitchen/pantry/preserving/${made.json.id}`, { gear_id: null })).json.gear).toBeNull();
+  expect((await kid.post(`/api/kitchen/pantry/preserving/${made.json.id}/seal`, {})).status).toBe(403);
+  const sealed = await admin.post(`/api/kitchen/pantry/preserving/${made.json.id}/seal`, { unsealed: 1 });
+  expect([sealed.json.seal_state, sealed.json.unsealed, sealed.json.left]).toEqual(['done', 1, 6]);
+  const pantry = (await admin.get('/api/kitchen/pantry?look=1')).json.items;
+  expect(pantry.map((i: { name: string; quantity: number; place: string }) => [i.name, i.quantity, i.place]).sort()).toEqual([["Peaches (didn't seal)", 1, 'Kitchen › Fridge'], ['Peaches', 6, null]].sort());
+  expect((await admin.post(`/api/kitchen/pantry/preserving/${made.json.id}/next-year`, { note: 'Make more' })).json.next_year).toBe('Make more');
+
+  // Fixing and deleting a batch: adults only, the count is not editable, the jars stay, and the delete goes to the trash and comes back.
+  expect((await kid.put(`/api/kitchen/pantry/preserving/${made.json.id}`, { what: 'Pears' })).status).toBe(403);
+  expect((await kid.delete(`/api/kitchen/pantry/preserving/${made.json.id}`)).status).toBe(403);
+  const fixed = await admin.put(`/api/kitchen/pantry/preserving/${made.json.id}`, { what: 'Pears', method: 'Freezing', count: 99, note: 'Fixed' });
+  expect([fixed.status, fixed.json.what, fixed.json.count, fixed.json.source, fixed.json.seal_state, fixed.json.note]).toEqual([200, 'Pears', 7, null, 'done', 'Fixed']);
+  expect((await admin.get('/api/kitchen/pantry?look=1')).json.items.map((i: { name: string }) => i.name).sort()).toEqual(['Peaches', "Peaches (didn't seal)"]);
+  expect((await admin.put(`/api/kitchen/pantry/preserving/${made.json.id}`, { method: 'Boiling' })).status).toBe(400);
+  expect((await admin.delete(`/api/kitchen/pantry/preserving/${made.json.id}`)).status).toBe(204);
+  expect((await admin.get('/api/kitchen/pantry/preserving')).json.batches).toEqual([]);
+  expect((await admin.get('/api/kitchen/pantry?look=1')).json.items.map((i: { name: string }) => i.name).sort()).toEqual(['Peaches', "Peaches (didn't seal)"]);
+  const trash = (await admin.get('/api/trash')).json;
+  expect(trash.map((t: { area: string; label: string }) => [t.area, t.label])).toEqual([['Pantry', 'Pears']]);
+  expect((await kid.get('/api/trash')).json).toEqual([]);
+  expect((await admin.post(`/api/trash/${trash[0].id}/back`)).status).toBe(200);
+  expect((await admin.get('/api/kitchen/pantry/preserving')).json.batches.map((b: { what: string; count: number }) => [b.what, b.count])).toEqual([['Pears', 7]]);
+});
+
 it('home records over the web: what a thing cost, its papers, and the home inventory', async () => {
   const admin = await owner();
   const kind = (await admin.post('/api/things/kinds', { name: 'Appliances' })).json[0];
@@ -871,7 +926,7 @@ it('the collection and the calendar answer over the web', async () => {
   expect(alien).toMatchObject({ title: 'Alien', formats: ['VHS'], ids: { tmdb: '348' } });
   // A barcode kept on a copy finds its title when scanned.
   expect((await admin.post(`/api/media/${alien.id}/copies`, { format: 'Blu-ray', barcode: '024543213465' })).status).toBeLessThan(300);
-  expect((await admin.get('/api/media/barcode?code=0024543213465')).json).toEqual([{ id: alien.id, title: 'Alien', type: 'film', year: 1979, format: 'Blu-ray' }]);
+  expect((await admin.get('/api/media/barcode?code=0024543213465')).json).toEqual([{ id: alien.id, title: 'Alien', type: 'film', year: 1979, format: 'Blu-ray', copy_id: expect.any(Number), lent_to: null, with_you: false }]);
   expect([(await admin.get('/api/media/barcode?code=1234')).json, (await admin.get('/api/media/barcode')).status]).toEqual([[], 400]);
   expect((await admin.delete(`/api/media/copies/${(await admin.get(`/api/media/${alien.id}`)).json.copies.find((c: { format: string }) => c.format === 'Blu-ray').id}`)).status).toBeLessThan(300);
   expect(alien.copies[0]).toMatchObject({ format: 'VHS', place: 'Living room' });
@@ -906,6 +961,10 @@ it('the collection and the calendar answer over the web', async () => {
     '05 event Dentist', '05 session Shirt dress', '05 media Alien', '06 media Alien']);
   expect((await admin.get('/api/calendar')).status).toBe(422);
   expect((await admin.put(`/api/calendar/events/${dentist.json.id}`, { title: 'Dentist', day: '2046-03-06' })).json).toMatchObject({ day: '2046-03-06', time: null });
+  const shifted = await admin.post(`/api/calendar/events/${dentist.json.id}/move`, { from_day: '2046-03-06', to_day: '2046-03-08' });
+  expect(shifted.json).toMatchObject({ day: '2046-03-08', time: null });
+  expect((await admin.post(`/api/calendar/events/${dentist.json.id}/move`, { from_day: '2046-03-08' })).status).toBe(422);
+  expect((await admin.post(`/api/calendar/events/99999/move`, { from_day: '2046-03-08', to_day: '2046-03-09' })).status).toBe(404);
   expect((await admin.delete(`/api/calendar/events/${dentist.json.id}`)).status).toBe(204);
 
   // Each person has their own.
@@ -1404,6 +1463,12 @@ it('a database from before things and projects is upgraded, with a copy saved fi
   const admin = await owner();
   await admin.post('/api/kitchen/recipes', { title: 'Toast', ingredients_text: '2 slices bread' });
   // Put the database back to how version 2 left it: the kitchen, and none of the newer tables.
+  await database.db.run('DROP TABLE preserve_supplies');
+  await database.db.run('ALTER TABLE media_copies DROP COLUMN shelf_order');
+  await database.db.run('DROP TABLE allergen_swaps');
+  await database.db.run('DROP TABLE allergen_words');
+  await database.db.run('DROP TABLE allergen_watch');
+  await database.db.run('DROP TABLE preserve_batches');
   await database.db.run('DROP TABLE cooking_places');
   await database.db.run('ALTER TABLE pantry DROP COLUMN frozen_on');
   await database.db.run('ALTER TABLE pantry DROP COLUMN opened_on');
@@ -1424,7 +1489,14 @@ it('a database from before things and projects is upgraded, with a copy saved fi
   for (const column of ['every_days', 'every_from']) await database.db.run(`ALTER TABLE routine_steps DROP COLUMN ${column}`);
   for (const column of ['leftover_id', 'meal_name_id', 'any_time', 'leftover', 'note']) await database.db.run(`ALTER TABLE meal_plan DROP COLUMN ${column}`);
   for (const column of ['rating', 'nutrition']) await database.db.run(`ALTER TABLE recipes DROP COLUMN ${column}`);
-  for (const table of ['next_trip_items', 'leftovers', 'webhook_reminders', 'api_keys', 'webhook_deliveries', 'webhooks', 'trash', 'recipe_cooked', 'thing_links', 'food_suggestions', 'meal_names', 'ingredient_measures', 'ingredient_names', 'item_safe_for', 'kid_services', 'helper_shares', 'care_log', 'care_contacts', 'care_papers', 'care_visits', 'care_shares', 'care_people', 'project_pictures', 'split_shares', 'splits', 'money_pot_lines', 'money_pot_shares', 'money_pots', 'medicine_shares', 'medicines', 'jottings', 'rental_photos', 'rental_rooms', 'leases', 'landlord_notes', 'incident_additions', 'incidents', 'checkins', 'checkups', 'plant_photos', 'plant_harvests', 'plants', 'garden_frost', 'busy_shares', 'backup_copy', 'item_pieces', 'routine_closed','dont_forget_hidden', 'ai_log', 'ai_connections', 'ai_clients', 'measure_entries', 'measures', 'home_service_pins', 'home_service_people', 'home_services', 'media_list_items', 'media_lists', 'item_fields', 'outdoor_harvest', 'outdoor_catch', 'outdoor_seasons', 'outdoor_gear', 'outdoor_trip_years', 'outdoor_trips', 'holiday_ticks', 'holiday_steps', 'holiday_decor', 'holiday_gifts', 'holiday_people', 'holiday_years', 'holidays', 'trip_receipts', 'shopping_trips', 'routine_sent', 'routine_finished', 'routine_ticks', 'routine_steps', 'routine_times', 'routines', 'prep_sent', 'prep_steps', 'simplefin_accounts', 'simplefin_connections', 'money_goal_saved', 'money_goals', 'money_income', 'tag_links', 'tags', 'recipe_photos', 'auth_challenges', 'passkeys', 'recovery_codes', 'user_security', 'licenses','recall_checks', 'vehicle_recalls', 'manual_shares','manual_entries', 'pet_weights', 'item_documents', 'push_subscriptions', 'readings', 'upkeep_done', 'upkeep_supplies', 'upkeep_tools', 'upkeep_jobs', 'pets', 'household_members', 'item_history', 'item_activities', 'item_photos', 'money_entries', 'money_shares', 'money_categories', 'project_costs', 'followed_events', 'followed_calendars', 'calendar_feeds', 'stores', 'ingredient_barcodes', 'coupons', 'prices', 'plan_photos', 'plan_items', 'plans', 'mail_accounts', 'recipe_equipment', 'media_covers', 'media_log', 'media_copies', 'library_sources', 'media', 'media_sources', 'events', 'project_sessions', 'project_items', 'projects', 'item_values', 'items', 'places', 'kind_fields', 'kinds']) {
+  await database.db.run('ALTER TABLE ingredients DROP COLUMN allergen_checked_on');
+  await database.db.run('ALTER TABLE ingredients DROP COLUMN allergen_found');
+  await database.db.run('ALTER TABLE ingredients DROP COLUMN allergen_text');
+  await database.db.run('ALTER TABLE ingredients DROP COLUMN snap');
+  await database.db.run('ALTER TABLE media DROP COLUMN grown_ups');
+  await database.db.run('ALTER TABLE media_copies DROP COLUMN lent_member');
+  await database.db.run('ALTER TABLE ai_connections DROP COLUMN may_change_wishlist');
+  for (const table of ['helper_gives', 'item_donations', 'donate_places', 'recipe_stars', 'aisle_ticks', 'wishlist_items', 'trip_items', 'next_trip_items', 'leftovers', 'webhook_reminders', 'api_keys', 'webhook_deliveries', 'webhooks', 'trash', 'recipe_cooked', 'thing_links', 'food_suggestions', 'meal_names', 'ingredient_measures', 'ingredient_names', 'item_safe_for', 'kid_services', 'helper_shares', 'care_log', 'care_contacts', 'care_papers', 'care_visits', 'care_shares', 'care_people', 'project_pictures', 'split_shares', 'splits', 'money_pot_lines', 'money_pot_shares', 'money_pots', 'medicine_shares', 'medicines', 'jottings', 'rental_photos', 'rental_rooms', 'leases', 'landlord_notes', 'incident_additions', 'incidents', 'checkins', 'checkups', 'plant_photos', 'plant_harvests', 'plants', 'garden_frost', 'busy_shares', 'backup_copy', 'item_pieces', 'routine_closed','dont_forget_hidden', 'ai_log', 'ai_connections', 'ai_clients', 'measure_entries', 'measures', 'home_service_pins', 'home_service_people', 'home_services', 'media_list_items', 'media_lists', 'item_fields', 'outdoor_harvest', 'outdoor_catch', 'outdoor_seasons', 'outdoor_gear', 'outdoor_trip_years', 'outdoor_trips', 'holiday_ticks', 'holiday_steps', 'holiday_decor', 'holiday_gifts', 'holiday_people', 'holiday_years', 'holidays', 'trip_receipts', 'shopping_trips', 'routine_sent', 'routine_finished', 'routine_ticks', 'routine_steps', 'routine_times', 'routines', 'prep_sent', 'prep_steps', 'simplefin_accounts', 'simplefin_connections', 'money_goal_saved', 'money_goals', 'money_income', 'tag_links', 'tags', 'recipe_photos', 'auth_challenges', 'passkeys', 'recovery_codes', 'user_security', 'licenses','recall_checks', 'vehicle_recalls', 'manual_shares','manual_entries', 'pet_weights', 'item_documents', 'push_subscriptions', 'readings', 'upkeep_done', 'upkeep_supplies', 'upkeep_tools', 'upkeep_jobs', 'pets', 'household_members', 'item_history', 'item_activities', 'item_photos', 'money_entries', 'money_shares', 'money_categories', 'project_costs', 'followed_events', 'followed_calendars', 'calendar_feeds', 'stores', 'ingredient_barcodes', 'coupons', 'prices', 'plan_photos', 'plan_items', 'plans', 'mail_accounts', 'recipe_equipment', 'media_covers', 'media_log', 'media_copies', 'library_sources', 'media', 'media_sources', 'events', 'project_sessions', 'project_items', 'projects', 'item_values', 'items', 'places', 'kind_fields', 'kinds']) {
     await database.db.run(`DROP TABLE ${table}`);
   }
   // Columns later added to a table that was already there go back too.
@@ -1435,6 +1507,9 @@ it('a database from before things and projects is upgraded, with a copy saved fi
   await database.db.run('ALTER TABLE pantry DROP COLUMN about');
   await database.db.run('ALTER TABLE meal_plan DROP COLUMN eat_time');
   await database.db.run('ALTER TABLE grocery DROP COLUMN store');
+  await database.db.run('ALTER TABLE grocery DROP COLUMN home_ok');
+  await database.db.run('ALTER TABLE recipes DROP COLUMN go_to');
+  await database.db.run('ALTER TABLE ingredients DROP COLUMN needs_name');
   await database.db.run('ALTER TABLE users DROP COLUMN in_charge');
   for (const column of ['kind', 'member_id', 'ends_on', 'made_by']) await database.db.run(`ALTER TABLE users DROP COLUMN ${column}`);
   await database.db.run('PRAGMA user_version = 2');
@@ -1590,10 +1665,15 @@ it('prices, the running total and coupons answer over the web, in whole cents', 
   // Clearing the list keeps what things cost.
   await admin.post('/api/kitchen/grocery/clear-done');
   const again = (await admin.post('/api/kitchen/grocery', { label: 'coffee' })).json[0].id;
-  expect((await admin.put(`/api/shopping/usual/${again}`, { store: 'Costco', size: '3 lb' })).json.lines).toEqual([{ id: again, price_cents: null, saved_cents: 0, deal: null, size: '', assumed: false,
+  expect((await admin.put(`/api/shopping/usual/${again}`, { store: 'Costco', size: '3 lb' })).json.lines).toEqual([{ id: again, price_cents: null, saved_cents: 0, deal: null, size: '', assumed: false, per_lb_cents: null,
     last: expect.objectContaining({ cents: 899, amount: '30 oz', store: 'Aldi on Main St' }), coupons: [], usual_store: 'Costco', usual_size: '3 lb', likely_store: 'Costco',
-    moved_to: null, store: 'Costco', estimate_cents: 899, cheaper: null, taxable: false, treat: false }]);
+    moved_to: null, store: 'Costco', estimate_cents: 899, cheaper: null, taxable: false, treat: false, snap: null, snap_fix: null, snap_food: false }]);
   expect((await admin.put(`/api/shopping/usual/${again}`, { size: 'huge' })).status).toBe(400);
+  // Sold by the pound: the price per pound is kept with the weight's total.
+  await admin.post(`/api/kitchen/grocery/${again}/tick`, { done: true, put_away: false });
+  const byWeight = (await admin.put(`/api/shopping/prices/${again}`, { cents: 298, size: '1.5 lb', per_lb_cents: 199 })).json.lines.find((l: { id: number }) => l.id === again);
+  expect(byWeight).toMatchObject({ price_cents: 298, per_lb_cents: 199 });
+  expect((await admin.put(`/api/shopping/prices/${again}`, { cents: 298, per_lb_cents: -4 })).status).toBe(400);
 });
 
 it('a trip to a store, a moved line and a paid project cost answer over the web, and the bank charge is not counted again', async () => {
@@ -2264,4 +2344,35 @@ it('the shared list of kinds over the web: one answer for the picker, a kind mad
   expect((await partner.get('/api/things/items?q=oven%20safe')).json).toEqual([]);
   expect((await partner.get('/api/things/catalog')).json.mine).toEqual([]);
   expect((await admin.get(`/api/things/items/${pan.json.id}`)).json.safe_for[0].answer).toBe('yes');
+});
+
+it('a room map over the web: a grid, spots on it, what is kept in a spot, a search, and only adults', async () => {
+  const admin = await owner();
+  const room = (await admin.post('/api/things/places', { name: 'Garage' })).json[0].id;
+  const shelf = (await admin.post('/api/things/places', { name: 'Tool shelf', parent_id: room })).json.find((p: { name: string }) => p.name === 'Tool shelf').id;
+  const bin = (await admin.post('/api/things/places', { name: 'Blue bin', parent_id: room })).json.find((p: { name: string }) => p.name === 'Blue bin').id;
+  expect((await admin.get(`/api/things/places/${room}/map`)).json).toMatchObject({ grid: null });
+  expect((await admin.put(`/api/things/places/${room}/map`, { cols: 4, rows: 3 })).json.grid).toEqual({ cols: 4, rows: 3 });
+  expect((await admin.put(`/api/things/places/${room}/map`, { cols: 40, rows: 3 })).status).toBe(400);
+  const placed = await admin.put(`/api/things/places/${room}/map/spot`, { spot_id: shelf, x: 0, y: 0, w: 2, h: 1 });
+  expect(placed.json.spots[0]).toMatchObject({ name: 'Tool shelf', box: { x: 0, y: 0, w: 2, h: 1 } });
+  expect((await admin.put(`/api/things/places/${room}/map/spot`, { spot_id: bin, x: 1, y: 0, w: 1, h: 1 })).status).toBe(409);
+  expect((await admin.put(`/api/things/places/${room}/map/spot`, { spot_id: bin, x: 3, y: 2, w: 2, h: 1 })).status).toBe(400);
+  expect((await admin.put(`/api/things/places/${room}/map/spot`, { x: 0, y: 0, w: 1, h: 1 })).status).toBe(422);
+  expect((await admin.put(`/api/things/places/${room}/map/spot`, { spot_id: bin, x: 3, y: 2, w: 1, h: 1 })).status).toBe(200);
+  const kind = (await admin.post('/api/things/kinds', { name: 'Tools' })).json[0].id;
+  await admin.post('/api/things/items', { kind_id: kind, name: 'Hammer', place_id: shelf });
+  await admin.post('/api/manual/entries', { section: 'house', title: 'Breaker key', body: 'Behind the hammer', place_id: shelf, private: true });
+  const inside = (await admin.get(`/api/things/places/${room}/map/spot?spot=${shelf}`)).json;
+  expect([inside.things.map((x: { name: string }) => x.name), inside.notes.map((n: { title: string; private: boolean }) => [n.title, n.private])]).toEqual([['Hammer'], [['Breaker key', true]]]);
+  expect((await admin.get(`/api/things/places/${room}/map/spot`)).status).toBe(422);
+  expect((await admin.get(`/api/things/places/${room}/map/find?q=hammer`)).json.spots).toEqual([shelf]);
+  expect((await admin.get('/api/things/maps')).json).toEqual([expect.objectContaining({ id: room, cols: 4, rows: 3 })]);
+  expect((await admin.put(`/api/things/places/${room}/map/spot`, { spot_id: bin, x: null })).json.spots.find((s: { id: number }) => s.id === bin).box).toBeNull();
+
+  // Same as Places: adults only.
+  const kid = await kidMember(admin, 'junior');
+  expect((await kid.get(`/api/things/places/${room}/map`)).status).toBe(403);
+  expect((await kid.put(`/api/things/places/${room}/map`, { cols: 2, rows: 2 })).status).toBe(403);
+  expect((await admin.put(`/api/things/places/${room}/map`, { cols: null })).json.grid).toBeNull();
 });
