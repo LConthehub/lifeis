@@ -8,6 +8,7 @@ import Login from './pages/Login';
 import Home from './pages/Home';
 import PrivacyCheck from './pages/PrivacyCheck';
 import WhatSends from './pages/WhatSends';
+const FamilyScreen = lazyPage(() => import('./pages/FamilyScreen'));
 const Recipes = lazyPage(() => import('./pages/Recipes'));
 const RecipePage = lazyPage(() => import('./pages/Recipes').then((m) => ({ default: m.RecipePage })));
 const Week = lazyPage(() => import('./pages/Week'));
@@ -379,6 +380,9 @@ export default function App() {
   if (!auth.user && keptCooking) return <CookingView signedOut onDone={clearKept} />;
   if (auth.user === undefined) return null;
   if (!auth.user) return <Login setupRequired={auth.setupRequired} local={auth.local} offline={auth.offline} demo={auth.demo} sso={auth.sso} signedOutNotice={notice} waiting={out === 'working'} onDone={signedIn} />;
+
+  // A family screen (a shared screen in the house) shows its own page and nothing else (pages/FamilyScreen.jsx).
+  if (auth.user.kind === 'family') return <Suspense fallback={null}><FamilyScreen user={auth.user} onLogout={logout} /></Suspense>;
 
   return (
     <Router>

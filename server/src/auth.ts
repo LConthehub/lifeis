@@ -128,6 +128,11 @@ export async function userForToken(db: Db, token: string | undefined, clock: Clo
   if (touch && (row.last_seen_at === null || now - lastSeen > 30_000)) {
     await db.run('UPDATE sessions SET last_seen_at = ? WHERE token_hash = ?', [stamp(new Date(now)), hash]);
   }
+  // A family screen is a shared screen left on in the house: while it is in use, its 30 days start again (at most once a
+  // day), so it is not signed out every month. It never changes its own idle time, which is "never" (signins.ts).
+  if (row.kind === 'family' && new Date(row.expires_at).getTime() - now < (SESSION_DAYS - 1) * 86_400_000) {
+    await db.run('UPDATE sessions SET expires_at = ? WHERE token_hash = ?', [stamp(new Date(now + SESSION_DAYS * 86_400_000)), hash]);
+  }
   return { id: row.id, username: row.username, name: row.name, is_admin: Boolean(row.is_admin), kind: row.kind };
 }
 
