@@ -1937,6 +1937,25 @@ export function kitchen(db: Db, owner: number, clock: Clock = () => new Date()) 
     },
 
     /**
+     * Every saved recipe's ingredient lines as groups of foods (any one of a group will do), and the foods marked as
+     * staples. Read-only; twoWeeks.ts uses it to rank recipes against the pantry.
+     */
+    async recipeFoods(): Promise<{ recipes: { id: number; title: string; groups: { ids: number[]; names: string[] }[] }[]; staples: number[] }> {
+      const rows = await db.all<{ recipe_id: number; ingredient_id: number; text: string; title: string }>(
+        `SELECT l.recipe_id, l.ingredient_id, l.text, r.title FROM recipe_lines l JOIN recipes r ON r.id = l.recipe_id
+         WHERE ${mine('r.owner_id')} AND l.part = 'ingredients' AND l.is_heading = 0 AND l.ingredient_id IS NOT NULL ORDER BY l.recipe_id, l.sort_order, l.id`);
+      const byRecipe = new Map<number, { id: number; title: string; groups: { ids: number[]; names: string[] }[] }>();
+      for (const line of rows) {
+        const one = byRecipe.get(line.recipe_id) ?? { id: line.recipe_id, title: line.title, groups: [] };
+        const choices = readChoices(line.text) ? await choicesOf(db, line) : [{ id: line.ingredient_id as number | null, said: readIngredient(line.text).food.said }];
+        one.groups.push({ ids: choices.flatMap((c) => (c.id === null ? [] : [c.id])), names: choices.map((c) => c.said) });
+        byRecipe.set(line.recipe_id, one);
+      }
+      const staples = await db.all<{ id: number }>(`SELECT id FROM ingredients WHERE ${mine()} AND staple = 1`);
+      return { recipes: [...byRecipe.values()], staples: staples.map((s) => s.id) };
+    },
+
+    /**
      * "Cooked it": the recipe was cooked today, with a short line if the person adds one. If marking a planned meal as
      * cooked already put today on the recipe, that entry takes the note instead of a second one being made.
      */
