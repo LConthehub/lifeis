@@ -701,6 +701,35 @@ it('canning batches go out and come back: the method, recipe source, place, seal
   for (const kind of old.kinds) expect(kind.ok, `${kind.key}: ${kind.problem}`).toBe(true);
 });
 
+it('jar sizes, the jars and rings a batch took, and the canner it was made in go out and come back by name; an older download still comes in', async () => {
+  const mine = kitchen(db, ana, clock);
+  await mine.addSupply({ size: 'pint', jar: { make: 12 }, lid: { make: 10, low_at: 4 }, ring: { make: 12 } });
+  const canner = (await db.run("INSERT INTO items (owner_id, kind_id, name, quantity, created_at, updated_at) VALUES (?, (SELECT id FROM kinds WHERE name = 'Kitchen tools and utensils'), 'Big canner', 1, 'now', 'now')", [ana])).lastId;
+  await mine.putUp({ what: 'Peaches', method: 'Water bath canning', count: 7, used: { size: 'pint', jars: 7, lids: 7, rings: 7 }, gear_id: canner });
+  await mine.openOne((await mine.preserving()).batches[0]!.id);
+  const split = await splitDownload((await exportEverything(db, ana, clock)).bytes);
+  expect(rowsOf(split, 'preserving-supplies.csv').join('|')).toContain('Pint lids');
+  expect(rowsOf(split, 'preserving.csv').join('|')).toContain('Big canner');
+  const done = await bringIn(bob, (await exportEverything(db, ana, clock)).bytes, ['places', 'things', 'pantry', 'preserving', 'preservingsupplies']);
+  for (const kind of done.kinds) expect(kind.ok, `${kind.key}: ${kind.problem}`).toBe(true);
+  expect(done.kinds.find((k) => k.key === 'preservingsupplies')).toMatchObject({ found: 1, fresh: 1 });
+  const theirs = await kitchen(db, bob, clock).preserving();
+  expect(theirs.supplies).toHaveLength(1);
+  expect(theirs.supplies[0]).toMatchObject({ size: 'pint', jar: { name: 'Pint jars (empty)' }, lid: { name: 'Pint lids', low_at: 4 }, ring: { name: 'Pint rings' } });
+  expect(theirs.batches[0]).toMatchObject({ supply_size: 'pint', jars_used: 7, lids_used: 7, rings_used: 7, jars_back: 1, rings_back: 1, gear: { name: 'Big canner' } });
+  // The things the batch points at are bob's own, not ana's.
+  expect(theirs.supplies[0]!.jar!.id).not.toBe((await mine.supplies())[0]!.jar!.id);
+  const again = await bringIn(bob, (await exportEverything(db, ana, clock)).bytes, ['places', 'things', 'pantry', 'preserving', 'preservingsupplies']);
+  expect(again.kinds.find((k) => k.key === 'preservingsupplies')!.fresh).toBe(0);
+  // A download from before jars and lids: no supplies file and no new columns.
+  const { files } = split;
+  delete files['preserving-supplies.csv'];
+  // The new columns are not in an older file: name them something else, so they are not read.
+  files['preserving.csv'] = files['preserving.csv']!.replace(/Jar size used|Jars used|Lids used|Rings used|Jars back|Rings back|Jar thing|Ring thing|Made in/g, 'Other column');
+  const old = await bringInDownload(db, ana, files, KINDS.filter((k) => k.importable).map((k) => k.key), clock);
+  for (const kind of old.kinds) expect(kind.ok, `${kind.key}: ${kind.problem}`).toBe(true);
+});
+
 it('a download from before the MealBoard parts still comes in, with the new parts simply left out', async () => {
   await fillMealBoard(ana);
   const { files } = await splitDownload((await exportEverything(db, ana, clock)).bytes);

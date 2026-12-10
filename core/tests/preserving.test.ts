@@ -157,3 +157,60 @@ it('deleting a batch sends it to the trash, restore brings it back whole, and th
   expect(await pantry()).toBe(before);
   await expect(k.deleteBatch(99999)).rejects.toEqual(problem(404));
 });
+
+// ---------- part 2: jars, lids and rings as things ----------
+const thingOf = async (name: string) => (await db.get<{ id: number; quantity: number | null; low_at: number | null; kind: string }>(
+  'SELECT i.id, i.quantity, i.low_at, k.name AS kind FROM items i JOIN kinds k ON k.id = i.kind_id WHERE i.name = ?', [name]))!;
+
+it('a jar size is set up from things, a batch takes jars, lids and rings from them, and eating a jar sends an empty jar and its ring back but never the lid', async () => {
+  const before = await k.preserving();
+  expect(before.supplies).toEqual([]);
+  const set = await k.addSupply({ size: 'pint', jar: { make: 12 }, lid: { make: 10, low_at: 4 }, ring: { make: 12 } });
+  expect(set[0]).toMatchObject({ size: 'pint', jar: { name: 'Pint jars (empty)', quantity: 12 }, lid: { name: 'Pint lids', quantity: 10, low: false }, ring: { name: 'Pint rings', quantity: 12 } });
+  expect((await thingOf('Pint lids')).kind).toBe('Kitchen tools and utensils');
+  await expect(k.addSupply({ size: 'Pint', jar: { make: 1 } })).rejects.toEqual(problem(409));
+  const gear = (await db.run("INSERT INTO items (owner_id, kind_id, name, quantity, created_at, updated_at) VALUES (?, (SELECT id FROM kinds WHERE name = 'Kitchen tools and utensils'), 'Big canner', 1, 'now', 'now')", [owner])).lastId;
+  const made = await k.putUp({ what: 'Peaches', method: 'Water bath canning', count: 7, place_id: shelf, used: { size: 'pint', jars: 7, lids: 7, rings: 7 }, gear_id: gear });
+  expect(made).toMatchObject({ size: 'pint', supply_size: 'pint', jars_used: 7, lids_used: 7, rings_used: 7, jars_back: 0, gear: { id: gear, name: 'Big canner' } });
+  expect([(await thingOf('Pint jars (empty)')).quantity, (await thingOf('Pint lids')).quantity, (await thingOf('Pint rings')).quantity]).toEqual([5, 3, 5]);
+  // Lids are now below the thing's own low amount.
+  expect((await k.supplies())[0]!.lid).toMatchObject({ quantity: 3, low_at: 4, low: true });
+  // We opened one: a jar leaves the pantry line and an empty jar and ring come back.
+  const opened = await k.openOne(made.id);
+  expect(opened).toMatchObject({ left: 6, jars_back: 1, rings_back: 1 });
+  expect([(await thingOf('Pint jars (empty)')).quantity, (await thingOf('Pint lids')).quantity, (await thingOf('Pint rings')).quantity]).toEqual([6, 3, 6]);
+  // Using jars on the pantry line counts too, once, and the next look does not return them again.
+  await k.setPantryAmount({ name: 'Peaches', quantity: 3 });
+  expect((await k.preserving()).batches[0]).toMatchObject({ left: 3, jars_back: 4 });
+  await k.listPantry();
+  expect((await thingOf('Pint jars (empty)')).quantity).toBe(9);
+  expect((await thingOf('Pint lids')).quantity).toBe(3);
+  // Never more than were taken.
+  await k.setPantryAmount({ name: 'Peaches', quantity: 0 });
+  await k.preserving();
+  expect([(await thingOf('Pint jars (empty)')).quantity, (await thingOf('Pint rings')).quantity]).toEqual([12, 12]);
+  await expect(k.openOne(made.id)).rejects.toEqual(problem(400));
+});
+
+it('a household with no jar sizes sees no change, and a size or thing that is not theirs is refused', async () => {
+  const made = await k.putUp({ what: 'Salsa', method: 'Water bath canning', count: 3 });
+  expect(made).toMatchObject({ supply_size: null, jars_used: 0, gear: null });
+  expect((await k.preserving()).supplies).toEqual([]);
+  await expect(k.putUp({ what: 'Salsa', method: 'Water bath canning', count: 3, used: { size: 'quart', jars: 3 } })).rejects.toEqual(problem(404));
+  await expect(k.putUp({ what: 'Salsa', method: 'Water bath canning', count: 3, gear_id: 99999 })).rejects.toEqual(problem(404));
+  await expect(k.addSupply({ size: 'quart' })).rejects.toEqual(problem(400));
+  await expect(k.addSupply({ size: 'quart', jar: { item_id: 99999 } })).rejects.toEqual(problem(404));
+  const other = (await db.run("INSERT INTO users (username, password_hash, created_at) VALUES ('hank', 'x', 'now')")).lastId;
+  const theirs = await kitchen(db, other, clock).addSupply({ size: 'pint', jar: { make: 5 } });
+  await expect(k.addSupply({ size: 'quart', jar: { item_id: (await db.get<{ id: number }>('SELECT jar_item_id AS id FROM preserve_supplies WHERE id = ?', [theirs[0]!.id]))!.id } })).rejects.toEqual(problem(404));
+});
+
+it('a jar that is not found in the pantry sends nothing back', async () => {
+  await k.addSupply({ size: 'pint', jar: { make: 6 } });
+  const made = await k.putUp({ what: 'Pickles', method: 'Water bath canning', count: 2, used: { size: 'pint', jars: 2 } });
+  expect((await thingOf('Pint jars (empty)')).quantity).toBe(4);
+  // The pantry food is deleted: the batch no longer finds its jars, so none go back.
+  await db.run('DELETE FROM pantry WHERE id = (SELECT pantry_id FROM preserve_batches WHERE id = ?)', [made.id]);
+  await k.preserving();
+  expect((await thingOf('Pint jars (empty)')).quantity).toBe(4);
+});
