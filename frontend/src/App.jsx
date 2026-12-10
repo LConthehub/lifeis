@@ -94,6 +94,7 @@ import Art, { BarStripe } from './components/Art';
 import { TickerBand, TickerTip } from './components/Ticker';
 import { refreshTicker } from './tickerStore';
 import PageLoading from './components/PageLoading';
+import { useKeyboardOpen } from './keyboard.js';
 import { cardClass } from './components/ui';
 import lazyPage from './lazyPage';
 import { SignInKindContext, useHideWhatRefuses } from './components/signInKind';
@@ -377,7 +378,7 @@ export default function App() {
   if (cover) return <CoverScreen device={deviceOnly()} onOpen={openCover} />;
   if (out === 'failed') return <SignOutPending onTry={finish} />;
   if (!auth.user && keptCooking) return <CookingView signedOut onDone={clearKept} />;
-  if (auth.user === undefined) return null;
+  if (auth.user === undefined) return <p className="opening" role="status">Opening…</p>;
   if (!auth.user) return <Login setupRequired={auth.setupRequired} local={auth.local} offline={auth.offline} demo={auth.demo} sso={auth.sso} signedOutNotice={notice} waiting={out === 'working'} onDone={signedIn} />;
 
   return (
@@ -404,6 +405,7 @@ function measureHeader(header) {
 }
 
 function Shell({ user, demo = false, onLogout, onHide = null }) {
+  const typing = useKeyboardOpen();
   const { pathname } = useLocation();
   // What the person asked Life Is to look after decides which sections show. Until they answer, all do.
   const [life, setLife] = useState(null);
@@ -586,7 +588,7 @@ function Shell({ user, demo = false, onLogout, onHide = null }) {
       <div id="print-root" />
       {/* Phones: the heart and "Life is" (Home) and the sections along the bottom, an icon over each word, always
           on screen and in reach of a thumb. Hidden from the sm breakpoint up, where the drop-down in the header does it. */}
-      <nav aria-label="Home and sections" className="safe-bottom safe-sides fixed inset-x-0 bottom-0 z-30 bg-life-bar text-white shadow-[0_-2px_8px_rgba(0,0,0,0.15)] sm:hidden print:hidden">
+      <nav aria-label="Home and sections" className="safe-bottom safe-sides fixed inset-x-0 bottom-0 z-30 bg-life-bar text-white shadow-[0_-2px_8px_rgba(0,0,0,0.15)] sm:hidden print:hidden" hidden={typing}>
         <div className="flex px-2">
           <BarLink to="/" mark word="Life is" current={pathname === '/'} />
           {showing.map((s) => <BarLink key={s.word} to={s.home} icon={s.icon} word={s.shown ?? s.word} current={s.word === section?.word} />)}

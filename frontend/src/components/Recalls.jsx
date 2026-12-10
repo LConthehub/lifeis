@@ -5,12 +5,13 @@ import ServiceRow from './ServiceRow';
 import axios from 'axios';
 import { OnOffBox } from './OnOff';
 import { quietButtonClass, cardClass, errorMessage } from './ui';
+import { dateLocale } from '../lang.js';
 
 const NHTSA_RECALLS = 'https://www.nhtsa.gov/recalls';
 const tall = 'min-h-[44px]';
 
-const dayText = (day) => (day ? new Date(`${day}T12:00:00`).toLocaleDateString(undefined, { day: 'numeric', month: 'short', year: 'numeric' }) : null);
-const whenText = (stamp) => (stamp ? new Date(stamp).toLocaleString(undefined, { day: 'numeric', month: 'short', year: 'numeric', hour: 'numeric', minute: '2-digit' }) : null);
+const dayText = (day) => (day ? new Date(`${day}T12:00:00`).toLocaleDateString(dateLocale(), { day: 'numeric', month: 'short', year: 'numeric' }) : null);
+const whenText = (stamp) => (stamp ? new Date(stamp).toLocaleString(dateLocale(), { day: 'numeric', month: 'short', year: 'numeric', hour: 'numeric', minute: '2-digit' }) : null);
 
 /** Said wherever recalls are listed: this goes by make, model and year, so it may not be this very car. */
 export function VinNote({ className = '' }) {

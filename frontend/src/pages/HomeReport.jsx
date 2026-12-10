@@ -5,8 +5,9 @@ import Picture from '../components/Picture';
 import { money } from '../components/Records';
 import { buttonClass, cardClass, quietButtonClass, errorMessage } from '../components/ui';
 import PrintFrame, { PrintStyleChoice } from '../print/PrintFrame';
+import { dateLocale } from '../lang.js';
 
-const dayText = (day) => new Date(`${day}T12:00:00`).toLocaleDateString(undefined, { day: 'numeric', month: 'long', year: 'numeric' });
+const dayText = (day) => new Date(`${day}T12:00:00`).toLocaleDateString(dateLocale(), { day: 'numeric', month: 'long', year: 'numeric' });
 const plural = (n, one, many) => `${n} ${n === 1 ? one : many}`;
 /** Dollars as typed ("1,200", "$50.5") to whole cents; null when nothing is typed, NaN when it is not an amount. */
 const centsOf = (text) => {

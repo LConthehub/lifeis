@@ -15,8 +15,9 @@ import { ThingRecalls } from '../components/Recalls';
 import ThingPieces from '../components/ThingPieces';
 import ThingLinks from '../components/ThingLinks';
 import { lastUsedText, todayHere } from '../ago';
+import { dateLocale } from '../lang.js';
 
-const dayText = (day) => new Date(`${day}T12:00:00`).toLocaleDateString(undefined, { day: 'numeric', month: 'short', year: 'numeric' });
+const dayText = (day) => new Date(`${day}T12:00:00`).toLocaleDateString(dateLocale(), { day: 'numeric', month: 'short', year: 'numeric' });
 
 /** Who has a thing that is lent out: the value of a field called "Lent to" on its kind, when it has one filled in. */
 function lentOut(item, kinds) {

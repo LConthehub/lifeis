@@ -20,6 +20,7 @@ import { money as moneyText } from '../components/Budget';
 import { clockWords, timesInWords } from '../clock';
 import Modal, { buttonClass, quietButtonClass, cardClass, HowThisWorks, shortDay, fromDateInput, minutesText, toDateInput, Details, errorDetails, errorMessage } from '../components/ui';
 import { TickerTip } from '../components/Ticker';
+import { dateLocale } from '../lang.js';
 
 /** A weather mark from the server: an icon where there is one, else the mark as sent. */
 const Weather = ({ mark, size }) => (hasIcon(mark) ? <Icon of={mark} size={size} /> : <span aria-hidden="true">{mark}</span>);
@@ -32,7 +33,7 @@ function greeting() {
 
 const dayName = (day, today) => {
   const n = Math.round((fromDateInput(day) - fromDateInput(today)) / 86400000);
-  return n === 0 ? 'Today' : n === 1 ? 'Tomorrow' : fromDateInput(day).toLocaleDateString(undefined, { weekday: 'long' });
+  return n === 0 ? 'Today' : n === 1 ? 'Tomorrow' : fromDateInput(day).toLocaleDateString(dateLocale(), { weekday: 'long' });
 };
 
 /** `lead`: the card the person said matters most to them. It is put first in the page order (see `placed` in Home), not by CSS. */
@@ -57,7 +58,7 @@ const Number = ({ n, label }) => (
 
 const inDays = (day, today) => {
   const n = Math.round((fromDateInput(day) - fromDateInput(today)) / 86400000);
-  const date = fromDateInput(day).toLocaleDateString(undefined, { weekday: 'short', day: 'numeric', month: 'short' });
+  const date = fromDateInput(day).toLocaleDateString(dateLocale(), { weekday: 'short', day: 'numeric', month: 'short' });
   return n === 0 ? 'today' : n === 1 ? 'tomorrow' : `${date} · in ${n} days`;
 };
 
@@ -73,11 +74,11 @@ const upkeepWords = (j) => {
   const unit = j.reading_unit ? ` ${j.reading_unit}` : '';
   if (j.state === 'overdue') {
     if (j.days_left !== null && j.days_left < 0) return j.next_day ? `${hard ? 'Past due since' : 'Was due'} ${shortDay(j.next_day)}` : 'Due now';
-    return j.next_reading != null ? `Past its ${j.next_reading.toLocaleString()}${unit}` : 'Due now';
+    return j.next_reading != null ? `Past its ${j.next_reading.toLocaleString(dateLocale())}${unit}` : 'Due now';
   }
   if (j.state === 'due') return j.days_left === 0 ? 'Due today' : 'Due now';
   if (j.days_left !== null) return j.days_left === 1 ? 'Due tomorrow' : `Due in ${j.days_left} days`;
-  return j.reading_left !== null ? `In ${j.reading_left.toLocaleString()}${unit}` : 'Soon';
+  return j.reading_left !== null ? `In ${j.reading_left.toLocaleString(dateLocale())}${unit}` : 'Soon';
 };
 
 const COMING_ICONS = { trip: 'trip', gathering: 'plan', birthday: 'birthday', renewal: 'renewal', job: 'chore' };
@@ -437,7 +438,7 @@ export default function Home({ user }) {
             {s.week.minutes !== null && <Number n={s.week.minutes === 0 ? '0' : minutesText(s.week.minutes)} label={`on projects, over ${s.week.sessions} ${s.week.sessions === 1 ? 'sitting' : 'sittings'}`} />}
             {s.week.enjoyed !== null && <Number n={s.week.enjoyed} label="watched, read or heard" />}
           </ul>
-          <p className="mt-2 text-[11px] text-gray-400 dark:text-life-400">Monday {fromDateInput(s.week.start).toLocaleDateString(undefined, { day: 'numeric', month: 'short' })} to Sunday {fromDateInput(s.week.end).toLocaleDateString(undefined, { day: 'numeric', month: 'short' })}</p>
+          <p className="mt-2 text-[11px] text-gray-400 dark:text-life-400">Monday {fromDateInput(s.week.start).toLocaleDateString(dateLocale(), { day: 'numeric', month: 'short' })} to Sunday {fromDateInput(s.week.end).toLocaleDateString(dateLocale(), { day: 'numeric', month: 'short' })}</p>
         </Card>
       ),
   };
@@ -451,7 +452,7 @@ export default function Home({ user }) {
       <div className="flex flex-wrap items-end gap-2">
         <div className="mr-auto">
           <h1 className="text-2xl font-semibold text-life-800 dark:text-life-50">{greeting()}{onDevice() && user.name === user.username ? '' : `, ${user.name ?? user.username}`}</h1>
-          <p className="text-sm text-gray-600 dark:text-life-200">{fromDateInput(today).toLocaleDateString(undefined, { weekday: 'long', day: 'numeric', month: 'long' })}</p>
+          <p className="text-sm text-gray-600 dark:text-life-200">{fromDateInput(today).toLocaleDateString(dateLocale(), { weekday: 'long', day: 'numeric', month: 'long' })}</p>
         </div>
         <button type="button" onClick={() => setChoosing(true)} className={quietButtonClass}>Customize</button>
       </div>

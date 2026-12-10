@@ -5,6 +5,7 @@ import { cardClass } from '../components/ui';
 import { inApp, onDevice } from '../where';
 import { hideNowOn } from '../screenGuard';
 import { isBrowserDemo } from '../browserDemo.js';
+import { dateLocale } from '../lang.js';
 
 // The privacy check-up: one short checklist of what other people could see. It only reads what Life Is already
 // knows. Every line has a link to the switch that changes it, and nothing here changes anything by itself.
@@ -14,7 +15,7 @@ const IDLE_WORDS = { 5: '5 minutes', 15: '15 minutes', 30: '30 minutes', 60: '1 
 const dayWords = (value) => {
   if (!value) return '';
   const [y, m, d] = value.slice(0, 10).split('-').map(Number);
-  return new Date(y, m - 1, d).toLocaleDateString(undefined, { month: 'long', day: 'numeric', year: 'numeric' });
+  return new Date(y, m - 1, d).toLocaleDateString(dateLocale(), { month: 'long', day: 'numeric', year: 'numeric' });
 };
 const plural = (n, one, many) => `${n} ${n === 1 ? one : many}`;
 

@@ -3,6 +3,7 @@ import { Link, useNavigate } from 'react-router-dom';
 import axios from 'axios';
 import Icon from './Icon';
 import { buttonClass, quietButtonClass, cardClass, errorMessage, fromDateInput, inputClass, toDateInput } from './ui';
+import { dateLocale } from '../lang.js';
 
 const API = '/api/plans/holidays';
 /** "today", "tomorrow", or "Thu, Nov 26 · in 23 days", like the other lines on Home. */
@@ -10,7 +11,7 @@ const when = (card) => {
   if (card.days_until === null) return '';
   if (card.days_until === 0) return 'today';
   if (card.days_until === 1) return 'tomorrow';
-  const date = card.day ? `${fromDateInput(card.day).toLocaleDateString(undefined, { weekday: 'short', day: 'numeric', month: 'short' })} · ` : '';
+  const date = card.day ? `${fromDateInput(card.day).toLocaleDateString(dateLocale(), { weekday: 'short', day: 'numeric', month: 'short' })} · ` : '';
   return `${date}in ${card.days_until} days`;
 };
 

@@ -3,6 +3,7 @@ import axios from 'axios';
 import { CopyLine } from './Copy';
 import { Field, inputClass, buttonClass, quietButtonClass, cardClass, errorMessage } from './ui';
 import { onDevice, serverOrigin } from '../where';
+import { dateLocale } from '../lang.js';
 
 // Personal keys, in Settings: a named key for a voice shortcut (Siri Shortcuts), good for a short list of things.
 // Off until one is made. The key is shown once, when it is made; Life Is keeps only a scrambled form of it.
@@ -14,7 +15,7 @@ const danger = `${quiet} !border-red-300 !text-red-700 dark:!text-red-300`;
 
 const wordsFor = (day) => {
   const [y, m, d] = day.split('-').map(Number);
-  return new Date(y, m - 1, d).toLocaleDateString(undefined, { month: 'short', day: 'numeric', year: 'numeric' });
+  return new Date(y, m - 1, d).toLocaleDateString(dateLocale(), { month: 'short', day: 'numeric', year: 'numeric' });
 };
 const dayText = (day) => (day ? `Last used ${wordsFor(day)}` : 'Never used');
 const stopText = (day) => (day ? `Stops by itself on ${wordsFor(day)} if it isn't used.` : '');

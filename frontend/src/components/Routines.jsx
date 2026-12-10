@@ -5,6 +5,7 @@ import { Link } from 'react-router-dom';
 import axios from 'axios';
 import { lastDoneText, todayHere } from '../ago';
 import { buttonClass, cardClass, quietButtonClass, errorMessage, useDialogFocus } from './ui';
+import { dateLocale } from '../lang.js';
 
 /**
  * Routines as they are used: a checklist to tick (on the front page and the chore chart), and "Step by step",
@@ -23,7 +24,7 @@ const clock = (s) => `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
 /** "Done at 7:10 AM by Sam" for a ticked step: who and when, so nobody does it twice. Not shown for a person's own routine. */
 export function doneLine(step, time) {
   if (!step.ticked || !step.by || time.who_kind === 'me') return null;
-  const when = step.at ? new Date(step.at).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' }) : null;
+  const when = step.at ? new Date(step.at).toLocaleTimeString(dateLocale(), { hour: 'numeric', minute: '2-digit' }) : null;
   return `Done${when ? ` at ${when}` : ''} by ${step.by}`;
 }
 

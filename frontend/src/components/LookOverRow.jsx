@@ -1,7 +1,8 @@
 import { inputClass } from './ui';
 import { money } from './Budget';
+import { dateLocale } from '../lang.js';
 
-export const dayName = (day) => new Date(`${day}T12:00:00`).toLocaleDateString(undefined, { month: 'short', day: 'numeric' });
+export const dayName = (day) => new Date(`${day}T12:00:00`).toLocaleDateString(dateLocale(), { month: 'short', day: 'numeric' });
 const touch = 'min-h-[44px]';
 
 /**

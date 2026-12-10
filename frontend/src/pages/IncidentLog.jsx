@@ -4,6 +4,7 @@ import axios from 'axios';
 import SubChips, { ROUTINE_CHIPS } from '../components/SubChips';
 import Modal, { Field, inputClass, buttonClass, quietButtonClass, cardClass, errorMessage, HowThisWorks } from '../components/ui';
 import { onDevice } from '../where';
+import { dateLocale } from '../lang.js';
 
 /**
  * The incident log: dated entries only this person can see, for something like a break-in, a dispute or a problem with a
@@ -17,10 +18,10 @@ const control = `${inputClass} min-h-[44px]`;
 const today = () => new Date().toLocaleDateString('en-CA');
 export const dayText = (day) => {
   const [y, m, d] = day.split('-').map(Number);
-  return new Date(y, m - 1, d).toLocaleDateString(undefined, { month: 'short', day: 'numeric', year: 'numeric' });
+  return new Date(y, m - 1, d).toLocaleDateString(dateLocale(), { month: 'short', day: 'numeric', year: 'numeric' });
 };
 /** A moment kept as a UTC stamp, said in the person's own time. */
-export const momentText = (stamp) => new Date(stamp).toLocaleString(undefined, { month: 'short', day: 'numeric', year: 'numeric', hour: 'numeric', minute: '2-digit' });
+export const momentText = (stamp) => new Date(stamp).toLocaleString(dateLocale(), { month: 'short', day: 'numeric', year: 'numeric', hour: 'numeric', minute: '2-digit' });
 
 /** The 24 hour rule (core/src/incidents.ts). Always on the page and in the form, never behind a tap. */
 function LockRule({ className }) {

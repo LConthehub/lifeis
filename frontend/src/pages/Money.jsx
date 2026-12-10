@@ -7,12 +7,13 @@ import Statement from '../components/Statement';
 import { MonthBudget, SavingsCard } from './Budgeting';
 import Icon from '../components/Icon';
 import { BulkBar, PickBox, SelectButton, TagChips, TagFilter, TagPicker, saveTags, useSelecting } from '../components/tags';
+import { dateLocale } from '../lang.js';
 
 const pad = (n) => String(n).padStart(2, '0');
 const thisMonth = () => { const now = new Date(); return `${now.getFullYear()}-${pad(now.getMonth() + 1)}`; };
 const today = () => { const now = new Date(); return `${thisMonth()}-${pad(now.getDate())}`; };
 const step = (month, by) => { const [y, m] = month.split('-').map(Number); const at = new Date(y, m - 1 + by, 1); return `${at.getFullYear()}-${pad(at.getMonth() + 1)}`; };
-const monthName = (month) => new Date(`${month}-01T12:00:00`).toLocaleDateString(undefined, { month: 'long', year: 'numeric' });
+const monthName = (month) => new Date(`${month}-01T12:00:00`).toLocaleDateString(dateLocale(), { month: 'long', year: 'numeric' });
 
 /** How much of a category's month is used: a plain bar, red once it is over. */
 function Used({ spent, planned }) {

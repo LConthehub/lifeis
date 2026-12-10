@@ -8,6 +8,7 @@ import { shrink } from '../components/shrink';
 import { money } from '../components/Budget';
 import Modal, { Field, inputClass, buttonClass, quietButtonClass, cardClass, errorMessage, fromDateInput, toDateInput } from '../components/ui';
 import { photoAddress } from './Plans';
+import { dateLocale } from '../lang.js';
 
 const API = '/api/plans/holidays';
 const field = `${inputClass} min-h-[44px]`;
@@ -17,7 +18,7 @@ const MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 
 const WEEKDAYS = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
 const NTHS = [[1, 'First'], [2, 'Second'], [3, 'Third'], [4, 'Fourth'], [-1, 'Last']];
 const GIFT_STATES = [['idea', 'An idea'], ['bought', 'Bought'], ['wrapped', 'Wrapped'], ['given', 'Given']];
-const dayText = (day, long = false) => fromDateInput(day).toLocaleDateString(undefined, long ? { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' } : { day: 'numeric', month: 'short', year: 'numeric' });
+const dayText = (day, long = false) => fromDateInput(day).toLocaleDateString(dateLocale(), long ? { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' } : { day: 'numeric', month: 'short', year: 'numeric' });
 const timeText = (t) => { const h = Number(t.slice(0, 2)); return `${h % 12 === 0 ? 12 : h % 12}${t.slice(3) === '00' ? '' : `:${t.slice(3)}`} ${h < 12 ? 'am' : 'pm'}`; };
 const dollars = (cents) => (cents === null || cents === undefined ? '' : (cents / 100).toFixed(2));
 const cents = (text) => (String(text).trim() === '' ? null : Math.round(Number(text) * 100));
@@ -115,7 +116,7 @@ export default function HolidaysPage() {
           <ul className="mt-2 divide-y divide-life-100 dark:divide-life-700">
             {options.dates.map((e) => (
               <li key={e.id} className="flex items-center gap-2">
-                <span className="min-w-0 flex-1 py-2 text-sm text-gray-800 dark:text-life-50">{e.title}<span className="block text-xs text-gray-500 dark:text-life-300">{fromDateInput(e.day).toLocaleDateString(undefined, { day: 'numeric', month: 'long' })} each year</span></span>
+                <span className="min-w-0 flex-1 py-2 text-sm text-gray-800 dark:text-life-50">{e.title}<span className="block text-xs text-gray-500 dark:text-life-300">{fromDateInput(e.day).toLocaleDateString(dateLocale(), { day: 'numeric', month: 'long' })} each year</span></span>
                 <button type="button" onClick={() => fromDate(e)} aria-label={`Make ${e.title} a holiday`} className={quiet}>Make a holiday</button>
               </li>
             ))}

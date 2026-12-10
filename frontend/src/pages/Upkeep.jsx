@@ -8,6 +8,7 @@ import { lastDoneText, todayHere } from '../ago';
 import FirstStep from '../components/FirstStep';
 import Modal, { Field, HowThisWorks, inputClass, buttonClass, quietButtonClass, cardClass, errorMessage, toDateInput, minutesText, shortDay, MoreTools } from '../components/ui';
 import { searchNow } from '../browserDemo.js';
+import { dateLocale } from '../lang.js';
 
 const UNITS = [['day', 'days'], ['week', 'weeks'], ['month', 'months'], ['year', 'years']];
 export const KINDS = { job: ['Jobs', 'upkeep', 'Done'], bill: ['Bills', 'bill', 'Paid'], renewal: ['Renewals', 'renewal', 'Renewed'], chore: ['Chores', 'chore', 'Done'] };
@@ -18,9 +19,9 @@ export const askedText = (days) => (days === 0 ? 'Asked today' : `Asked ${days} 
 /** What all the bills and renewals come to in a month, each spread over its own round. */
 const monthly = (jobs) => jobs.filter((j) => (j.kind === 'bill' || j.kind === 'renewal') && j.amount_cents && j.every)
   .reduce((n, j) => n + j.amount_cents / (j.every.n * { day: 1 / 30.44, week: 7 / 30.44, month: 1, year: 12 }[j.every.unit]), 0);
-const number = (n) => Number(n).toLocaleString();
-const dayText = (day) => new Date(`${day}T12:00:00`).toLocaleDateString(undefined, { day: 'numeric', month: 'short', year: 'numeric' });
-const money = (cents) => (cents / 100).toLocaleString(undefined, { style: 'currency', currency: 'USD' });
+const number = (n) => Number(n).toLocaleString(dateLocale());
+const dayText = (day) => new Date(`${day}T12:00:00`).toLocaleDateString(dateLocale(), { day: 'numeric', month: 'short', year: 'numeric' });
+const money = (cents) => (cents / 100).toLocaleString(dateLocale(), { style: 'currency', currency: 'USD' });
 
 /** How often, in words: "every 3 months, or every 5,000 miles". */
 export function scheduleText(job) {
@@ -741,7 +742,7 @@ function Family({ members, setMembers, pointCents, onPoints }) {
 }
 
 /** Dollars and cents from whole cents, with no arithmetic on fractions. */
-const centsText = (cents) => `$${Math.floor(cents / 100).toLocaleString()}.${String(cents % 100).padStart(2, '0')}`;
+const centsText = (cents) => `$${Math.floor(cents / 100).toLocaleString(dateLocale())}.${String(cents % 100).padStart(2, '0')}`;
 const pointsText = (n) => `${n} point${n === 1 ? '' : 's'}`;
 const PERIODS = [['this_week', 'This week'], ['last_week', 'Last week'], ['this_month', 'This month'], ['last_month', 'Last month'], ['custom', 'A range of days']];
 /** The day the week starts on, kept on this device by the chore chart. */

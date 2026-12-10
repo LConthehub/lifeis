@@ -1,9 +1,10 @@
 import { useState } from 'react';
 import axios from 'axios';
 import { fromDateInput, errorMessage } from './ui';
+import { dateLocale } from '../lang.js';
 
 /** "Thu, Mar 7". */
-export const dayWords = (day) => fromDateInput(day).toLocaleDateString(undefined, { weekday: 'short', month: 'short', day: 'numeric' });
+export const dayWords = (day) => fromDateInput(day).toLocaleDateString(dateLocale(), { weekday: 'short', month: 'short', day: 'numeric' });
 
 /** What a plant's watering says in words: when it is next due, or that it is late, or why it isn't needed. */
 export function waterWords(water) {

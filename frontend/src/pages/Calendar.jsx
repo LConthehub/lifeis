@@ -9,6 +9,7 @@ import Modal, { Field, inputClass, buttonClass, quietButtonClass, cardClass, err
 import { searchNow } from '../browserDemo.js';
 import { useSignInKind } from '../components/signInKind';
 import { MoveDayPicker, draggableClass, useDragToDay } from '../components/DragToDay';
+import { dateLocale } from '../lang.js';
 
 
 function startOfWeek(d) {
@@ -48,7 +49,7 @@ export default function Calendar() {
   const adult = useSignInKind() === 'adult';
   const [moving, setMoving] = useState(null);              // the entry whose Move picker is open
   const [said, setSaid] = useState(null);                  // { text, id, from, to } the note after a move, with what Undo needs
-  const dayWords = (key) => new Date(`${key}T12:00:00`).toLocaleDateString(undefined, { weekday: 'long', month: 'short', day: 'numeric' });
+  const dayWords = (key) => new Date(`${key}T12:00:00`).toLocaleDateString(dateLocale(), { weekday: 'long', month: 'short', day: 'numeric' });
   const movable = (e) => adult && e.kind === 'event' && e.id !== null;
   const send = (id, from, to) => axios.post(`/api/calendar/events/${id}/move`, { from_day: from, to_day: to });
   const moveEntry = async (e, to) => {
@@ -73,7 +74,7 @@ export default function Calendar() {
     <div className="space-y-4">
       <div className="flex items-center gap-2">
         <h1 className="mr-auto min-w-0 text-xl font-semibold text-life-800 dark:text-life-50">
-          {start.toLocaleDateString(undefined, { month: 'long', year: 'numeric' })}
+          {start.toLocaleDateString(dateLocale(), { month: 'long', year: 'numeric' })}
         </h1>
         <button type="button" onClick={() => setEditing({ day: today })} className={`${buttonClass} shrink-0`}>+ Add</button>
       </div>
@@ -104,7 +105,7 @@ export default function Calendar() {
           return (
             <section key={key} data-day={key} className={`${cardClass} ${drag.over === key && drag.from !== key ? 'ring-4 ring-life-600 bg-life-50 dark:bg-life-700' : key === today ? 'ring-2 ring-life-400' : ''}`}>
               <div className="mb-1 flex items-center gap-2">
-                <h2 className="flex-1 font-semibold text-life-800 dark:text-life-50">{d.toLocaleDateString(undefined, { weekday: 'long', day: 'numeric', month: 'short' })}</h2>
+                <h2 className="flex-1 font-semibold text-life-800 dark:text-life-50">{d.toLocaleDateString(dateLocale(), { weekday: 'long', day: 'numeric', month: 'short' })}</h2>
                 <button type="button" onClick={() => setEditing({ day: key })} className="text-sm text-life-600 hover:underline dark:text-life-200" aria-label={`Add to ${key}`}>+ Add</button>
               </div>
               {here.length === 0 ? <p className="text-sm text-gray-400 dark:text-life-400">Nothing planned.</p> : (
@@ -152,7 +153,7 @@ export default function Calendar() {
       {moving && (
         <MoveDayPicker title={`Move ${moving.title}`} from={moving.day}
           hint={`Now on ${dayWords(moving.day)}.${moving.time ? ' Its time stays the same.' : ''}${moving.yearly ? ' It comes every year, so this moves it every year.' : ''}`}
-          days={days.map((d) => ({ key: toDateInput(d), text: d.toLocaleDateString(undefined, { weekday: 'long', month: 'short', day: 'numeric' }) }))}
+          days={days.map((d) => ({ key: toDateInput(d), text: d.toLocaleDateString(dateLocale(), { weekday: 'long', month: 'short', day: 'numeric' }) }))}
           onPick={(to) => moveEntry(moving, to)} onClose={() => setMoving(null)} />
       )}
       {entries && <WeekSheet start={start} entries={entries} />}

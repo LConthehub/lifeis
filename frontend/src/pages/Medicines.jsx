@@ -5,6 +5,7 @@ import Picture from '../components/Picture';
 import { shrink } from '../components/shrink';
 import SubChips, { ROUTINE_CHIPS } from '../components/SubChips';
 import Modal, { Field, HowThisWorks, inputClass, buttonClass, quietButtonClass, cardClass, errorMessage } from '../components/ui';
+import { dateLocale } from '../lang.js';
 
 /**
  * Medicines: a private list for a person, a child or a pet. Life Is only keeps what is typed here and reminds. It never gives
@@ -21,9 +22,9 @@ const medicineKey = (m) => (m.for_kind === 'me' ? 'me' : `${m.for_kind}-${m.for_
 /** "Mon, Mar 5 at 8:02 AM": when a dose was taken, from the moment kept with it (or only the day for one brought in without it). */
 function doseWhen(d) {
   const at = d.at ? new Date(d.at) : null;
-  if (at && !Number.isNaN(at.getTime())) return at.toLocaleString([], { weekday: 'short', month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' });
+  if (at && !Number.isNaN(at.getTime())) return at.toLocaleString(dateLocale(), { weekday: 'short', month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' });
   const [y, m, day] = d.day.split('-').map(Number);
-  return new Date(y, m - 1, day).toLocaleDateString([], { weekday: 'short', month: 'short', day: 'numeric' });
+  return new Date(y, m - 1, day).toLocaleDateString(dateLocale(), { weekday: 'short', month: 'short', day: 'numeric' });
 }
 
 /** How many are left, and what that means in days, in the person's own count. */

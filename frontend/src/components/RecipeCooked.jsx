@@ -3,12 +3,13 @@ import axios from 'axios';
 import CookLook from './CookLook';
 import { LeftoverAsk } from './Leftovers';
 import Modal, { buttonClass, cardClass, errorMessage, inputClass, quietButtonClass } from './ui';
+import { dateLocale } from '../lang.js';
 
 /** "2046-03-05" as "Mar 5". A day from another year shows the year too. */
 function dayWords(day) {
   const d = new Date(`${day}T12:00:00`);
   if (Number.isNaN(d.getTime())) return day;
-  return d.toLocaleDateString(undefined, d.getFullYear() === new Date().getFullYear() ? { month: 'short', day: 'numeric' } : { month: 'short', day: 'numeric', year: 'numeric' });
+  return d.toLocaleDateString(dateLocale(), d.getFullYear() === new Date().getFullYear() ? { month: 'short', day: 'numeric' } : { month: 'short', day: 'numeric', year: 'numeric' });
 }
 
 /**

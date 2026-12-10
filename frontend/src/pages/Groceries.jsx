@@ -15,6 +15,7 @@ import { readPriceTag } from '../components/priceTag';
 import { SnapChoice, SnapTag, SNAP_NOTE } from '../components/SnapTag';
 import { CheckLabelNote, LabelCheck, useAllergyStatus } from '../components/Allergies';
 import Modal, { Field, inputClass, buttonClass, quietButtonClass, cardClass, errorMessage, fromDateInput, MoreTools } from '../components/ui';
+import { dateLocale } from '../lang.js';
 
 /** Cents as money: 349 is $3.49. */
 const money = (cents, sign) => `${sign}${(cents / 100).toFixed(2)}`;
@@ -35,7 +36,7 @@ const treatNote = (before, after, label, sign) => {
   const name = label ? label.charAt(0).toUpperCase() + label.slice(1) : label;
   return was.treat_left_cents <= 0 ? `Treat money is used up. ${name} goes in anyway.${over}` : `${name} uses up the treat money. It goes in anyway.${over}`;
 };
-const shortDay = (day) => fromDateInput(day).toLocaleDateString(undefined, { day: 'numeric', month: 'short' });
+const shortDay = (day) => fromDateInput(day).toLocaleDateString(dateLocale(), { day: 'numeric', month: 'short' });
 const couponWorth = (c, sign) => (c.percent_off !== null ? `${c.percent_off}% off` : `${money(c.cents_off, sign)} off`);
 const dealWorth = (d, sign) => (d.percent_off !== null ? `${d.percent_off}% off` : `${money(d.cents_off, sign)} off`);
 const runsOut = (c) => (c.days_left === null ? null : c.days_left < 0 ? 'ran out' : c.days_left === 0 ? 'last day today' : c.days_left === 1 ? 'runs out tomorrow' : `until ${shortDay(c.expires_on)}`);
@@ -931,7 +932,7 @@ function History({ line, sign }) {
           <span className="w-20 font-medium text-gray-800 dark:text-life-50">{money(r.cents, sign)}</span>
           <span className="flex-1 text-gray-600 dark:text-life-200">{[r.saved_cents > 0 && `${money(r.saved_cents, sign)} off, paid ${money(r.cents - r.saved_cents, sign)}`, r.amount && `for ${r.amount}`, r.store].filter(Boolean).join(' · ')}</span>
           {rows.length > 1 && r.cents === lowest && <span className="rounded bg-life-100 px-1.5 text-[11px] text-life-700">lowest</span>}
-          <span className="text-xs text-gray-500 dark:text-life-300">{fromDateInput(r.day).toLocaleDateString(undefined, { day: 'numeric', month: 'short', year: 'numeric' })}</span>
+          <span className="text-xs text-gray-500 dark:text-life-300">{fromDateInput(r.day).toLocaleDateString(dateLocale(), { day: 'numeric', month: 'short', year: 'numeric' })}</span>
         </li>
       ))}
     </ul>

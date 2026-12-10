@@ -1,11 +1,12 @@
 import { useCallback, useEffect, useState } from 'react';
 import axios from 'axios';
 import { Field, inputClass, buttonClass, quietButtonClass, errorMessage, toDateInput, fromDateInput } from './ui';
+import { dateLocale } from '../lang.js';
 
 /** The Monday of the week a day is in. */
 export const mondayOf = (d) => { const day = new Date(d); day.setDate(day.getDate() - ((day.getDay() + 6) % 7)); return day; };
 const plusDays = (d, n) => { const x = new Date(d); x.setDate(x.getDate() + n); return x; };
-const weekName = (d) => `the week of ${d.toLocaleDateString(undefined, { month: 'short', day: 'numeric' })}`;
+const weekName = (d) => `the week of ${d.toLocaleDateString(dateLocale(), { month: 'short', day: 'numeric' })}`;
 const meals = (n) => `${n} meal${n === 1 ? '' : 's'}`;
 
 /** What copying or using a template did, in a sentence or two: how many were added, how many days already had something. */

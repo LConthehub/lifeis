@@ -32,6 +32,7 @@ import UnlockButtons, { AddWindows } from '../components/UnlockButtons';
 import SecondCopy from '../components/SecondCopy';
 import ServiceRow from '../components/ServiceRow';
 import { TickerSwitch } from '../components/Ticker';
+import { dateLocale } from '../lang.js';
 
 const IDLE_TEXT = { 5: '5 minutes', 15: '15 minutes', 30: '30 minutes', 60: '1 hour', 120: '2 hours', 480: '8 hours', 0: 'Stay signed in' };
 
@@ -749,7 +750,7 @@ function CalendarLink() {
             <li>Anyone who has this link can read what's checked above, without a password. Treat it like a key, and don't post it anywhere.</li>
             <li>It reaches from {link.days_back} days back to a year ahead, and a calendar app looks again about once an hour, so a change takes a little while to show.</li>
             <li>A calendar app on your own phone or computer fetches it straight from your Life Is. An online calendar (Google Calendar, Outlook on the web) fetches it from that company's computers, so they would see what's in it.</li>
-            <li>{link.read_at ? `Last fetched ${new Date(link.read_at).toLocaleString()}.` : 'Nothing has fetched it yet.'}</li>
+            <li>{link.read_at ? `Last fetched ${new Date(link.read_at).toLocaleString(dateLocale())}.` : 'Nothing has fetched it yet.'}</li>
           </ul>
           <div className="flex flex-wrap gap-2">
             <button type="button" onClick={() => { if (window.confirm('Make a new link? The old one stops working, and each calendar that follows it has to be given the new one.')) ask(() => axios.post('/api/calendar/link/renew')); }} className={quietButtonClass}>Make a new link</button>
@@ -999,7 +1000,7 @@ function OtherCalendarsService() {
           {(on || form) && o.calendars.map((c) => (
             <div key={c.id} className="flex flex-wrap items-center gap-2 text-sm text-gray-800 dark:text-life-50">
               <span className="mr-auto">
-                <span className="font-medium">{c.name}</span> <span className="text-xs text-gray-500 dark:text-life-300">{SHOW_WORDS[c.show]} · {c.events} in view{c.fetched_at ? ` · read ${new Date(c.fetched_at).toLocaleString()}` : ''}</span>
+                <span className="font-medium">{c.name}</span> <span className="text-xs text-gray-500 dark:text-life-300">{SHOW_WORDS[c.show]} · {c.events} in view{c.fetched_at ? ` · read ${new Date(c.fetched_at).toLocaleString(dateLocale())}` : ''}</span>
                 {c.problem && <span className="block text-xs text-red-600">{c.problem}</span>}
               </span>
               <button type="button" onClick={() => ask(() => axios.put(`/api/calendar/others/${c.id}`, { name: c.name, show: c.show === 'busy' ? 'titles' : 'busy' }))} className={quietButtonClass}>{c.show === 'busy' ? 'Show what things are called' : 'Busy only'}</button>

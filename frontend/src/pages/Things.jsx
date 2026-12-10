@@ -13,6 +13,7 @@ import { money } from '../components/Records';
 import HomeboxIn from '../components/HomeboxIn';
 import { DonateTag, DonatePile, DonatedList, waitingToDonate } from '../components/DonatePile';
 import { BulkBar, PickBox, SelectButton, TagChips, TagFilter, TagPicker, saveTags, useSelecting } from '../components/tags';
+import { dateLocale } from '../lang.js';
 // The headings kinds sit under come with each kind (its `group`), in the order of the shared list (GET /api/things/catalog).
 const OTHER = 'Other';
 
@@ -20,7 +21,7 @@ const TYPES = [['text', 'Text'], ['number', 'A number'], ['choice', 'A choice fr
 const typeName = (type) => (TYPES.find(([id]) => id === type) || ['', type])[1];
 /** How a thing went, in words: "Sold · Mar 1, 2046 · to a neighbor · $50.00". */
 const HOW_GONE = { sold: 'Sold', given: 'Given away', thrown: 'Thrown out', stolen: 'Stolen' };
-export const goneText = (g) => [HOW_GONE[g.how] ?? g.how, new Date(`${g.on}T12:00:00`).toLocaleDateString(undefined, { day: 'numeric', month: 'short', year: 'numeric' }),
+export const goneText = (g) => [HOW_GONE[g.how] ?? g.how, new Date(`${g.on}T12:00:00`).toLocaleDateString(dateLocale(), { day: 'numeric', month: 'short', year: 'numeric' }),
   g.to && `to ${g.to}`, g.cents != null && money(g.cents)].filter(Boolean).join(' · ');
 const commaList = (text) => text.split(',').map((s) => s.trim()).filter(Boolean);
 

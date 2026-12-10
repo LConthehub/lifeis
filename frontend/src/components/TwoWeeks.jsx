@@ -4,9 +4,10 @@ import AiBadge from './AiBadge';
 import ListLook from './ListLook';
 import { StarBadges } from './RecipeStars';
 import { Field, HowThisWorks, buttonClass, errorMessage, fromDateInput, inputClass, quietButtonClass, toDateInput } from './ui';
+import { dateLocale } from '../lang.js';
 
 const SHOWN = 8;
-const dayWords = (day) => fromDateInput(day).toLocaleDateString(undefined, { weekday: 'short', month: 'short', day: 'numeric' });
+const dayWords = (day) => fromDateInput(day).toLocaleDateString(dateLocale(), { weekday: 'short', month: 'short', day: 'numeric' });
 const tomorrow = () => { const d = new Date(); d.setDate(d.getDate() + 1); return toDateInput(d); };
 
 /**

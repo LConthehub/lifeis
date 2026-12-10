@@ -15,6 +15,7 @@ import TwoWeeks from '../components/TwoWeeks';
 import { LeftoverAsk } from '../components/Leftovers';
 import { MoveDayPicker, draggableClass, useDragToDay } from '../components/DragToDay';
 import Modal, { Field, inputClass, buttonClass, quietButtonClass, cardClass, errorMessage, toDateInput, fromDateInput, WeekNav, MoreTools } from '../components/ui';
+import { dateLocale } from '../lang.js';
 
 const MEALS = ['breakfast', 'lunch', 'dinner', 'snack'];
 const cap = (s) => s[0].toUpperCase() + s.slice(1);
@@ -95,7 +96,7 @@ export default function Week() {
   // Moving a meal to another day: by dragging it, or with its Move button. Only the day changes (the meal, servings and note stay).
   const [moving, setMoving] = useState(null);          // the meal whose Move picker is open
   const [movedBack, setMovedBack] = useState(null);    // { id, day, said }: what Undo puts back
-  const dayWords = (key, style = 'long') => fromDateInput(key).toLocaleDateString(undefined, { weekday: style, month: 'short', day: 'numeric' });
+  const dayWords = (key, style = 'long') => fromDateInput(key).toLocaleDateString(dateLocale(), { weekday: style, month: 'short', day: 'numeric' });
   const moveMeal = async (m, to) => {
     setMoving(null);
     try {
@@ -162,7 +163,7 @@ export default function Week() {
           <ul className="mt-1 space-y-0.5">
             {short.map((s) => (
               <li key={`${s.day}-${s.meal}-${s.label}`}>
-                {fromDateInput(s.day).toLocaleDateString(undefined, { weekday: 'long' })} {s.meal}: {s.need} × {s.label}
+                {fromDateInput(s.day).toLocaleDateString(dateLocale(), { weekday: 'long' })} {s.meal}: {s.need} × {s.label}
                 {s.have === null ? ", which isn't in your things" : `, and you have ${s.have}`} ({s.recipes.join(', ')})
               </li>
             ))}
@@ -176,7 +177,7 @@ export default function Week() {
           return (
             <section key={key} data-day={key} className={`${cardClass} ${drag.over === key && drag.from !== key ? 'ring-4 ring-life-600 bg-life-50 dark:bg-life-700' : key === today ? 'ring-2 ring-life-400' : ''}`}>
               <div className="mb-2 flex items-center justify-between">
-                <h2 className="font-semibold text-life-800 dark:text-life-50">{d.toLocaleDateString(undefined, { weekday: 'long', month: 'short', day: 'numeric' })}</h2>
+                <h2 className="font-semibold text-life-800 dark:text-life-50">{d.toLocaleDateString(dateLocale(), { weekday: 'long', month: 'short', day: 'numeric' })}</h2>
                 <button type="button" onClick={() => setAdding(key)} className="inline-flex min-h-11 items-center text-sm text-life-600 hover:underline dark:text-life-200">+ Add</button>
               </div>
               {todays.length === 0 ? <p className="text-xs text-gray-400">Nothing planned.</p> : (
@@ -206,7 +207,7 @@ export default function Week() {
                         {adult && <button type="button" onClick={() => setChanging(m)} className="min-h-[44px] min-w-[44px] rounded-lg px-3 text-sm text-life-600 hover:underline dark:text-life-200" aria-label={`Change ${m.recipe_title || m.title}`}>Change</button>}
                         {!m.cooked_on && <button type="button" onClick={() => setPrepFor(m)} className="min-h-[44px] min-w-[44px] rounded-lg px-3 text-sm text-life-600 hover:underline dark:text-life-200" title="When you eat it, and things to do ahead">Prep</button>}
                         {cookable(todays, m).length > 0 && todays.findIndex((x) => x.meal === m.meal) === todays.indexOf(m) && (
-                          <button type="button" onClick={() => setCookingMeal(cookable(todays, m))} aria-label={`Cook this meal: ${mealLabel(m)} on ${d.toLocaleDateString(undefined, { weekday: 'long' })}`}
+                          <button type="button" onClick={() => setCookingMeal(cookable(todays, m))} aria-label={`Cook this meal: ${mealLabel(m)} on ${d.toLocaleDateString(dateLocale(), { weekday: 'long' })}`}
                             className="min-h-[44px] min-w-[44px] rounded-lg px-3 text-sm font-semibold text-life-700 hover:underline dark:text-life-100">Cook this meal</button>
                         )}
                         {m.leftover_id && !m.cooked_on && <button type="button" onClick={() => ate(m)} className="min-h-[44px] min-w-[44px] rounded-lg px-3 text-sm text-life-600 hover:underline dark:text-life-200" title="Close it as eaten">Ate it</button>}
@@ -224,7 +225,7 @@ export default function Week() {
       {drag.ghost}
       {moving && (
         <MoveDayPicker title={`Move ${moving.recipe_title || moving.title}`} from={moving.day} hint={`Now on ${dayWords(moving.day)}. Pick the day it goes to.`}
-          days={days.map((d) => ({ key: toDateInput(d), text: d.toLocaleDateString(undefined, { weekday: 'long', month: 'short', day: 'numeric' }) }))}
+          days={days.map((d) => ({ key: toDateInput(d), text: d.toLocaleDateString(dateLocale(), { weekday: 'long', month: 'short', day: 'numeric' }) }))}
           onPick={(to) => moveMeal(moving, to)} onClose={() => setMoving(null)} />
       )}
       {meals && <MealWeekSheet start={start} meals={meals} groceries={groceries} />}
@@ -241,7 +242,7 @@ export default function Week() {
         </Modal>
       )}
       {adding && (
-        <Modal title={fromDateInput(adding).toLocaleDateString(undefined, { weekday: 'long', month: 'long', day: 'numeric' })} onClose={() => setAdding(null)}>
+        <Modal title={fromDateInput(adding).toLocaleDateString(dateLocale(), { weekday: 'long', month: 'long', day: 'numeric' })} onClose={() => setAdding(null)}>
           <MealForm day={adding} names={names} onDone={() => { setAdding(null); load(); }} />
         </Modal>
       )}
@@ -326,7 +327,7 @@ function MealForm({ day, meal, names, onDone }) {
         <Field label="Or a leftover">
           <select value={form.leftover_id} onChange={(e) => setForm({ ...form, leftover_id: e.target.value, title: '' })} className={`${inputClass} min-h-[44px]`} data-leftover-pick>
             <option value="">None</option>
-            {leftovers.map((l) => <option key={l.id} value={l.id}>{l.label} (eat by {fromDateInput(l.eat_by).toLocaleDateString(undefined, { month: 'short', day: 'numeric' })})</option>)}
+            {leftovers.map((l) => <option key={l.id} value={l.id}>{l.label} (eat by {fromDateInput(l.eat_by).toLocaleDateString(dateLocale(), { month: 'short', day: 'numeric' })})</option>)}
           </select>
         </Field>
       )}

@@ -4,6 +4,7 @@ import { CopyLine } from './Copy';
 import { OnOffBox } from './OnOff';
 import ServiceRow from './ServiceRow';
 import { Field, inputClass, buttonClass, quietButtonClass, errorMessage, HowThisWorks } from './ui';
+import { dateLocale } from '../lang.js';
 
 // Settings → Connections, behind More: letting an AI app read (and, if allowed, add to) this Life Is.
 // Off for the household until the person in charge turns it on. Nothing here shows anywhere else.
@@ -20,7 +21,7 @@ export const dayWords = (value) => {
   const [y, m, d] = value.slice(0, 10).split('-').map(Number);
   const date = day ? new Date(y, m - 1, d) : new Date(value);
   if (Number.isNaN(date.getTime())) return value;
-  return date.toLocaleDateString(undefined, { month: 'short', day: 'numeric', year: 'numeric' });
+  return date.toLocaleDateString(dateLocale(), { month: 'short', day: 'numeric', year: 'numeric' });
 };
 
 /** The boxes for what a connection may see. All unticked at first; money carries its own warning. */

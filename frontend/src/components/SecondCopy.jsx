@@ -1,9 +1,10 @@
 import { useEffect, useState } from 'react';
 import axios from 'axios';
 import { Field, inputClass, buttonClass, quietButtonClass, errorMessage } from './ui';
+import { dateLocale } from '../lang.js';
 
 const touch = 'min-h-[44px]';
-const stamped = (at) => (at ? new Date(at).toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' }) : '');
+const stamped = (at) => (at ? new Date(at).toLocaleString(dateLocale(), { dateStyle: 'medium', timeStyle: 'short' }) : '');
 
 /**
  * Settings > Your data: a second backup copy, sent off this computer each night. Only the person in charge sees it,

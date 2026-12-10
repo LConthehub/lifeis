@@ -6,14 +6,15 @@ import Picture from '../components/Picture';
 import { shrink } from '../components/shrink';
 import Modal, { Field, inputClass as baseInput, buttonClass as baseButton, quietButtonClass as baseQuiet, cardClass, errorMessage } from '../components/ui';
 import { askedText } from './Upkeep';
+import { dateLocale } from '../lang.js';
 
 // Every control is at least 44px tall, so a thumb finds it.
 const inputClass = `${baseInput} min-h-[44px]`;
 const buttonClass = `${baseButton} min-h-[44px]`;
 const quietButtonClass = `${baseQuiet} min-h-[44px]`;
 
-export const dayText = (day) => new Date(`${day}T12:00:00`).toLocaleDateString(undefined, { day: 'numeric', month: 'short', year: 'numeric' });
-export const dollars = (cents) => (cents / 100).toLocaleString(undefined, { style: 'currency', currency: 'USD' });
+export const dayText = (day) => new Date(`${day}T12:00:00`).toLocaleDateString(dateLocale(), { day: 'numeric', month: 'short', year: 'numeric' });
+export const dollars = (cents) => (cents / 100).toLocaleString(dateLocale(), { style: 'currency', currency: 'USD' });
 const plural = (n, word) => `${n} ${word}${n === 1 ? '' : 's'}`;
 const ordinal = (n) => { const ends = ['th', 'st', 'nd', 'rd']; const v = n % 100; return `${n}${ends[(v - 20) % 10] || ends[v] || ends[0]}`; };
 export const photoAddress = (id) => `/api/things/renting/photos/${id}`;

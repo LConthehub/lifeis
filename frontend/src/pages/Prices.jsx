@@ -4,12 +4,13 @@ import axios from 'axios';
 import AskBack from '../components/AskBack';
 import Icon from '../components/Icon';
 import Modal, { Field, inputClass, buttonClass, quietButtonClass, cardClass, errorMessage, fromDateInput, HowThisWorks } from '../components/ui';
+import { dateLocale } from '../lang.js';
 
 const money = (cents, sign) => `${cents < 0 ? '−' : ''}${sign}${(Math.abs(cents) / 100).toFixed(2)}`;
 const valueOf = (p, t) => (t.basis === 'per' ? p.per_cents : p.cents);
 const priced = (p, t, sign) => `${money(valueOf(p, t), sign)}${t.basis === 'per' ? ` / ${t.per}` : ''}`;
-const dayText = (day, year = true) => fromDateInput(day).toLocaleDateString(undefined, { day: 'numeric', month: 'short', ...(year ? { year: 'numeric' } : {}) });
-const monthText = (month) => fromDateInput(`${month}-01`).toLocaleDateString(undefined, { month: 'long', year: 'numeric' });
+const dayText = (day, year = true) => fromDateInput(day).toLocaleDateString(dateLocale(), { day: 'numeric', month: 'short', ...(year ? { year: 'numeric' } : {}) });
+const monthText = (month) => fromDateInput(`${month}-01`).toLocaleDateString(dateLocale(), { month: 'long', year: 'numeric' });
 
 /** What things have cost, over time: each ingredient's prices compared like for like, and spending by month. */
 export default function Prices() {

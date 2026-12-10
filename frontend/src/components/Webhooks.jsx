@@ -4,6 +4,7 @@ import { CopyLine } from './Copy';
 import { Field, HowThisWorks, inputClass, buttonClass, quietButtonClass, cardClass, errorMessage } from './ui';
 import { onDevice } from '../where';
 import ServiceRow from './ServiceRow';
+import { dateLocale } from '../lang.js';
 
 // Webhooks, in Settings > Connections: a web address told when something changes (core/src/webhooks.ts says what is sent).
 // Off until one is made. Each adult sees only their own.
@@ -12,7 +13,7 @@ const input = `${inputClass} ${tall}`;
 const solid = `${buttonClass} ${tall}`;
 const quiet = `${quietButtonClass} ${tall}`;
 const danger = `${quiet} !border-red-300 !text-red-700 dark:!text-red-300`;
-const when = (iso) => new Date(iso).toLocaleString(undefined, { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' });
+const when = (iso) => new Date(iso).toLocaleString(dateLocale(), { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' });
 
 function Areas({ all, picked, onChange, name }) {
   const flip = (id) => onChange(picked.includes(id) ? picked.filter((a) => a !== id) : [...picked, id]);

@@ -5,8 +5,9 @@ import Picture from '../components/Picture';
 import { Serial, money } from '../components/Records';
 import { cardClass } from '../components/ui';
 import { goneText } from './Things';
+import { dateLocale } from '../lang.js';
 
-const dayText = (day) => new Date(`${day}T12:00:00`).toLocaleDateString(undefined, { day: 'numeric', month: 'short', year: 'numeric' });
+const dayText = (day) => new Date(`${day}T12:00:00`).toLocaleDateString(dateLocale(), { day: 'numeric', month: 'short', year: 'numeric' });
 
 /** A gun or ammunition someone else keeps and chose to share with this person: to look at, never to change. */
 export default function SharedThing() {

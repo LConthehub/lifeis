@@ -2,10 +2,11 @@ import { useCallback, useEffect, useState } from 'react';
 import axios from 'axios';
 import Modal, { Field, inputClass, buttonClass, quietButtonClass, cardClass, errorMessage } from './ui';
 import { money, toCents } from './Budget';
+import { dateLocale } from '../lang.js';
 
 const pad = (n) => String(n).padStart(2, '0');
 const today = () => { const now = new Date(); return `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}`; };
-const dayText = (day) => new Date(`${day}T12:00:00`).toLocaleDateString(undefined, { month: 'short', day: 'numeric', year: 'numeric' });
+const dayText = (day) => new Date(`${day}T12:00:00`).toLocaleDateString(dateLocale(), { month: 'short', day: 'numeric', year: 'numeric' });
 
 /**
  * Savings pots, shown beside the goals: money set aside for something, with no target. A pot takes dated lines in and out.

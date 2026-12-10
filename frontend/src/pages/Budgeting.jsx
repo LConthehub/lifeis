@@ -6,14 +6,15 @@ import Modal, { Field, inputClass, buttonClass, quietButtonClass, cardClass, err
 import { money, toCents } from '../components/Budget';
 import { GoalProgress, GoalQuestion, SafeToSpend } from '../components/Goals';
 import PotsSection from '../components/Pots';
+import { dateLocale } from '../lang.js';
 
 const pad = (n) => String(n).padStart(2, '0');
 const today = () => { const now = new Date(); return `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}`; };
-const dayText = (day) => new Date(`${day}T12:00:00`).toLocaleDateString(undefined, { month: 'short', day: 'numeric', year: 'numeric' });
+const dayText = (day) => new Date(`${day}T12:00:00`).toLocaleDateString(dateLocale(), { month: 'short', day: 'numeric', year: 'numeric' });
 /** Dollars without cents, for the year's table. */
-const whole = (cents, sign = '$') => `${cents < 0 ? '-' : ''}${sign}${Math.round(Math.abs(cents) / 100).toLocaleString()}`;
-const monthShort = (month) => new Date(`${month}-01T12:00:00`).toLocaleDateString(undefined, { month: 'short' });
-const monthLong = (month) => new Date(`${month}-01T12:00:00`).toLocaleDateString(undefined, { month: 'long' });
+const whole = (cents, sign = '$') => `${cents < 0 ? '-' : ''}${sign}${Math.round(Math.abs(cents) / 100).toLocaleString(dateLocale())}`;
+const monthShort = (month) => new Date(`${month}-01T12:00:00`).toLocaleDateString(dateLocale(), { month: 'short' });
+const monthLong = (month) => new Date(`${month}-01T12:00:00`).toLocaleDateString(dateLocale(), { month: 'long' });
 const decimal = (cents) => (Math.abs(cents) / 100).toFixed(2);
 
 export const EVERY = [['weekly', 'Every week'], ['biweekly', 'Every two weeks'], ['twice_monthly', 'Twice a month'], ['monthly', 'Every month'], ['yearly', 'Every year'], ['once', 'One time, on a date']];

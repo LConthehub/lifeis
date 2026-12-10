@@ -2,9 +2,10 @@ import { useCallback, useEffect, useState } from 'react';
 import axios from 'axios';
 import Icon from './Icon';
 import { cardClass, quietButtonClass, fromDateInput } from './ui';
+import { dateLocale } from '../lang.js';
 
 const money = (cents, sign) => `${sign}${(cents / 100).toFixed(2)}`;
-const dayText = (day) => fromDateInput(day).toLocaleDateString(undefined, { day: 'numeric', month: 'short' });
+const dayText = (day) => fromDateInput(day).toLocaleDateString(dateLocale(), { day: 'numeric', month: 'short' });
 
 /**
  * Money to ask a store for: something bought where the store gives a price adjustment, still inside its window, and then seen cheaper

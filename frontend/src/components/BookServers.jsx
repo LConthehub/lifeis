@@ -3,6 +3,7 @@ import axios from 'axios';
 import AddToHomeLab, { useHomeLab } from './AddToHomeLab';
 import { CopyLine } from './Copy';
 import Modal, { Field, inputClass, buttonClass, quietButtonClass, cardClass, errorMessage } from './ui';
+import { dateLocale } from '../lang.js';
 
 // What each book server asks for. The same words are in core/'s libraries.ts.
 export const BOOK_SERVERS = {
@@ -13,7 +14,7 @@ export const BOOK_SERVERS = {
   opds: { name: 'Another catalog (OPDS)', address: 'http://192.168.1.20:8080/opds/books', login: true, optional: true, hint: 'For Calibre, Komga, COPS and others: the address of a list of books, not of a menu. A username and password only if it asks for them.' },
 };
 const EVERY = [[0, 'Only when I ask'], [1, 'Every hour'], [6, 'Every 6 hours'], [24, 'Once a day'], [168, 'Once a week']];
-const when = (stamp) => (stamp ? new Date(stamp).toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' }) : null);
+const when = (stamp) => (stamp ? new Date(stamp).toLocaleString(dateLocale(), { dateStyle: 'medium', timeStyle: 'short' }) : null);
 export const bookServerName = (kind) => BOOK_SERVERS[kind]?.name ?? kind;
 
 /** Book servers of your own, whose libraries are brought into Books, eBooks and Audiobooks and kept in step. */

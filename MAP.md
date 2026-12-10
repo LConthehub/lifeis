@@ -28,6 +28,8 @@ computer (in Docker) or on an Android phone with no server at all, and the recor
 | `frontend/src/components/` | Pieces that several screens share (pickers, the camera scanner, cooking timers). | React (JSX) |
 | `frontend/src/device/` | What lets the phone app work with no server. It answers the pages' requests inside the phone. | JavaScript |
 | `frontend/src/print/` | Printable sheets (recipes, house manual). | React (JSX) |
+| `frontend/src/lang.js` | The language dates and numbers are written in. It follows the app's words, not the phone. | JavaScript |
+| `frontend/src/keyboard.js` | Notices the on-screen keyboard, so the bottom bar gets out of its way. | JavaScript |
 | `frontend/android/` | The Android app shell. Mostly made by Capacitor; three small hand-written files for Google Play billing and printing. | Java, Gradle |
 | `frontend/public/` | Icons, fonts, the owner's art files. | Image and font files |
 | `e2e/` | Walk-throughs: scripts that open a real browser and click through the app like a person. | JavaScript (Playwright) |

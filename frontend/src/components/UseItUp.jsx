@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import axios from 'axios';
 import { Field, inputClass, buttonClass, quietButtonClass, cardClass, errorMessage, toDateInput } from './ui';
+import { dateLocale } from '../lang.js';
 
 const MEALS = [['dinner', 'Dinner'], ['lunch', 'Lunch'], ['breakfast', 'Breakfast'], ['snack', 'Snack']];
 /** "the cream and the spinach" */
@@ -11,7 +12,7 @@ const theList = (names) => {
 };
 const nextDays = () => [...Array(14)].map((_, i) => {
   const d = new Date(); d.setDate(d.getDate() + i);
-  return [toDateInput(d), `${i === 0 ? 'Today' : i === 1 ? 'Tomorrow' : d.toLocaleDateString(undefined, { weekday: 'long' })}, ${d.toLocaleDateString(undefined, { month: 'short', day: 'numeric' })}`];
+  return [toDateInput(d), `${i === 0 ? 'Today' : i === 1 ? 'Tomorrow' : d.toLocaleDateString(dateLocale(), { weekday: 'long' })}, ${d.toLocaleDateString(dateLocale(), { month: 'short', day: 'numeric' })}`];
 });
 
 /** Recipes for what is about to run out (use-by today or within five days, never past), each with a way to put it on the week. */
