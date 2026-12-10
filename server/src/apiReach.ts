@@ -131,6 +131,8 @@ export const SHUT: Record<string, string> = {
   'POST shopping/book': MONEY, 'PUT shopping/usual/:id': MONEY,
   'GET shopping/trips/card': MONEY, 'GET shopping/trips/:id/card': MONEY, 'POST shopping/trips/:id/dismiss': MONEY, 'POST shopping/trips/:id/keep': MONEY, 'PUT shopping/trips/:id/use-by': MONEY, 'POST shopping/trips/:id/photo': MONEY,
   'GET shopping/trip': 'a trip in the store, with its total', 'POST shopping/trip': 'a trip in the store, with its total',
+  'GET shopping/snap': 'a setting, changed only in Settings', 'PUT shopping/snap': 'a setting, changed only in Settings',
+  'PUT shopping/snap-fix/:id': MONEY, 'PUT shopping/snap-food/:id': MONEY,
   'GET shopping/scan': PAGE, 'PUT shopping/scan': PAGE, 'DELETE shopping/scan': PAGE,
   'POST things/kinds': 'a kind named for guns becomes a gun kind', 'PUT things/kinds/:id': GUNS, 'DELETE things/kinds/:id': GUNS,
   'POST things/kinds/:id/activity': GUNS, 'POST things/kinds/:id/fields': GUNS, 'PUT things/fields/:id': GUNS, 'DELETE things/fields/:id': GUNS,

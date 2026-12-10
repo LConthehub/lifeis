@@ -320,7 +320,7 @@ t = await text();
 say('today shows the dentist, the sewing and what was watched: ' + flat(t).replace(/Nothing planned\./g, '').slice(0, 260),
   /2:30 pm\s*Dentist/.test(flat(t)) && /Shirt dress/.test(t) && /2 h · Cut out/.test(t) && /while working on Shirt dress/.test(t));
 await page.screenshot({ path: shots + '/calendar.png', fullPage: true });
-await page.getByRole('button', { name: /Dentist/ }).click(); await wait(400);
+await page.getByRole('button', { name: /^(?!Move ).*Dentist/ }).click(); await wait(400); // not its Move button
 await field('What').fill('Dentist, moved'); await page.getByRole('button', { name: 'Save' }).click(); await wait(800);
 say('an event is changed by tapping it', /Dentist, moved/.test(await text()));
 await page.getByRole('link', { name: /Shirt dress/ }).first().click(); await wait(800);
