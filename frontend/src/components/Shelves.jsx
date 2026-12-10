@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import axios from 'axios';
+import SpineReader from './SpineReader';
 import Modal, { inputClass, quietButtonClass, cardClass, errorMessage } from './ui';
 
 const KIND = { film: 'Film', show: 'Show', music: 'Music', book: 'Book', game: 'Game', other: 'Other' };
@@ -21,6 +22,7 @@ export default function Shelves() {
   const [data, setData] = useState(null);
   const [mode, setMode] = useState('spots');     // 'spots' or 'az'
   const [q, setQ] = useState('');
+  const [reading, setReading] = useState(null);   // the spot whose spines are being read from a photo
   const [adding, setAdding] = useState(null);    // the spot a batch is being put on: { place_id, path }
   const [problem, setProblem] = useState('');
   const [busy, setBusy] = useState(false);
@@ -84,6 +86,7 @@ export default function Shelves() {
           <p className={quiet}>{s.copies.length === 1 ? '1 copy' : `${s.copies.length} copies`}</p>
           <div className="flex flex-wrap items-center gap-2">
             <button type="button" onClick={() => setAdding({ place_id: s.place_id, path: s.path })} className={quietButtonClass} data-add-to-shelf>Add to this shelf</button>
+            <button type="button" onClick={() => setReading({ place_id: s.place_id, path: s.path })} className={quietButtonClass} data-read-spines>Read the spines</button>
             {s.map && <Link to={`/things/places/${s.map.room}/map?spot=${s.map.spot}`} className="inline-flex min-h-[44px] items-center px-2 text-sm font-semibold text-life-700 underline dark:text-life-100">Show on the room map</Link>}
           </div>
           {s.items.length > 0 && <ul className="mt-1">{s.items.map((i, n) => row(i, { first: n === 0, last: n === s.items.length - 1, canMove: !word && s.items.length > 1 }))}</ul>}
@@ -98,6 +101,7 @@ export default function Shelves() {
         </section>
       )}
 
+      {reading && <SpineReader spot={reading} onSaved={setData} onClose={() => setReading(null)} />}
       {adding && <AddToShelf spot={adding} data={data} busy={busy} onAdd={(copy) => send(`/api/media/shelves/${adding.place_id}/add`, { copy_ids: [copy] })} onClose={() => setAdding(null)} />}
     </div>
   );
