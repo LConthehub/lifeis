@@ -19,7 +19,11 @@ export function allergyRoutes(db: Db): Route[] {
     ['POST', at('/swaps/reset'), async (c) => ({ json: await mine(c).resetSwap(read.text(c.body, 'allergen'), read.text(c.body, 'word')) })],
     ['GET', at('/recipes'), async (c) => ({ json: await mine(c).recipeIds() })],
     ['GET', at('/recipes/:id'), async (c) => ({ json: await mine(c).recipe(c.id) })],
-    ['GET', at('/status'), async (c) => ({ json: await mine(c).status() })],
+    ['GET', at('/status'), async (c) => {
+      const status = await mine(c).status();
+      // The text read off a label is kept for adults.
+      return { json: c.user.kind === 'adult' ? status : { ...status, foods: status.foods.map((f) => ({ ...f, text: null })) } };
+    }],
     ['POST', at('/check'), async (c) => ({ json: await mine(c).check(read.text(c.body, 'text'), read.maybeWhole(c.body, 'ingredient_id')) })],
   ];
 }

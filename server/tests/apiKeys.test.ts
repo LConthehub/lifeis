@@ -134,6 +134,27 @@ it('a key reads what it may read, changes only what it may change, and reaches n
   expect((await admin.get('/api/trash')).json.map((e: { area: string }) => e.area)).toHaveLength(1);
 });
 
+it('a pantry-only key reaches only the jars, lids and gear the household already linked', async () => {
+  const { admin } = await people();
+  const kind = (await admin.post('/api/things/kinds', { name: 'Kitchen tools' })).json.find((k: { name: string }) => k.name === 'Kitchen tools').id as number;
+  const thing = async (name: string) => (await admin.post('/api/things/items', { kind_id: kind, name, quantity: 5 })).json.id as number;
+  const jars = await thing('Pint jars');
+  const secret = await thing('Spare cash box');
+  expect((await admin.post("/api/kitchen/pantry/preserving/supplies", { size: "pint", jar: { item_id: jars } })).status).toBe(201);
+  const { key } = await makeKey(admin, { pantry: 'change' });
+  const s = script(key);
+  // A key looks at the linked jars, but cannot link any other thing, as a jar size or as the canner.
+  expect((await s.get('/api/kitchen/pantry/preserving')).json.supplies[0].jar.name).toBe('Pint jars');
+  const refused = await s.post('/api/kitchen/pantry/preserving/supplies', { size: 'quart', jar: { item_id: secret } });
+  expect(refused.status).toBe(403);
+  expect(refused.text).not.toContain('Spare cash box');
+  expect((await s.post('/api/kitchen/pantry/preserving', { what: 'Peaches', method: 'Freezing', count: 2, gear_id: secret })).status).toBe(403);
+  // One already linked is fine.
+  expect((await s.post('/api/kitchen/pantry/preserving', { what: 'Peaches', method: 'Freezing', count: 2, gear_id: jars })).status).toBe(201);
+  // An adult still links any of their things on the page.
+  expect((await admin.post('/api/kitchen/pantry/preserving/supplies', { size: 'quart', jar: { item_id: secret } })).status).toBe(201);
+});
+
 it('a gift idea is never reached, even with plans to change', async () => {
   const { admin } = await people();
   const s = script((await makeKey(admin, { plans: 'change' })).key);

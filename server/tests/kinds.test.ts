@@ -604,6 +604,18 @@ it('stars and sections: a kid sees stars but cannot change them, and only a pers
   expect((await owner.put('/api/features', { off: ['nonsense'] })).status).toBe(400);
 });
 
+it('a kid sees the allergy flags and status but not the setup, its words or its swaps; a helper none of it', () => {
+  for (const part of ['kitchen/allergies', 'kitchen/allergies/words/3']) expect(refusal('kid', 'GET', `/api/${part}`, []), part).toBe(ADULTS);
+  for (const part of ['kitchen/allergies/recipes', 'kitchen/allergies/recipes/4', 'kitchen/allergies/status']) {
+    expect(refusal('kid', 'GET', `/api/${part}`, []), part).toBeNull();
+    expect(refusal('helper', 'GET', `/api/${part}`, ['kitchen/grocery']), part).not.toBeNull();
+  }
+  expect(refusal('kid', 'PUT', '/api/kitchen/allergies/watch', [])).toBe(ADULTS);
+  expect(refusal('kid', 'POST', '/api/kitchen/allergies/check', [])).toBe(ADULTS);
+  expect(refusal('helper', 'GET', '/api/kitchen/allergies', ['kitchen/grocery'])).not.toBeNull();
+  expect(refusal('adult', 'GET', '/api/kitchen/allergies', [])).toBeNull();
+});
+
 it('a kid sign-in sees the collection and checks a copy out to themselves, but not the borrower list, and a helper none of it', () => {
   expect(refusal('kid', 'GET', '/api/media/out', [])).toBeNull();
   expect(refusal('kid', 'GET', '/api/media/borrowers', [])).toBe(ADULTS);

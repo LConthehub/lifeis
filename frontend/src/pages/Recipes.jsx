@@ -58,7 +58,7 @@ export default function Recipes() {
         <MoreTools startOpen={Boolean(tag) || sel.on}>
           <button type="button" onClick={() => setModal('import')} className={`${quietButtonClass} min-h-[44px]`}>Import one</button>
           <TagFilter value={tag} onChange={setTag} />
-          {flagged.on && <button type="button" aria-pressed={hideFlagged} onClick={() => setHideFlagged((on) => !on)} className={`${quietButtonClass} min-h-[44px]`} data-allergy-hide>Hide ones with a watched word: {hideFlagged ? 'on' : 'off'}</button>}
+          {flagged.on && <button type="button" aria-pressed={hideFlagged} onClick={() => setHideFlagged((on) => !on)} className={`${quietButtonClass} min-h-[44px]`} data-allergy-hide>Hide ones with a watched word found: {hideFlagged ? 'on' : 'off'}</button>}
           {rows && rows.length > 0 && <SelectButton sel={sel} />}
         </MoreTools>
       </div>
