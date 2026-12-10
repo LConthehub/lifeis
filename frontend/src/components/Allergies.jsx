@@ -9,6 +9,7 @@ import { useCallback, useEffect, useState } from 'react';
 import axios from 'axios';
 import { HowThisWorks, inputClass, buttonClass, quietButtonClass, errorMessage } from './ui';
 import { OnOffBox } from './OnOff';
+import ServiceRow from './ServiceRow';
 
 const API = '/api/kitchen/allergies';
 const flagClass = 'rounded bg-honey-100 px-1.5 text-[11px] font-medium text-honey-700';
@@ -227,7 +228,11 @@ export function AllergySetup() {
   const [setup, setSetup] = useState(null);
   const [error, setError] = useState('');
   useEffect(() => { axios.get(API).then(({ data }) => setSetup(data)).catch(() => setError("Couldn't load this. Try again in a moment.")); }, []);
+  // Folded into one row like the other Settings rows, so people who don't need it see a single line (owner, Dec 9, 2026).
+  const watched = setup ? setup.allergens.filter((a) => a.watching).map((a) => a.label) : [];
   return (
+    <ServiceRow title="Allergies" line="Flags recipe ingredients and checks labels for the words you choose." on={watched.length > 0}
+      status={watched.length === 0 ? 'Off' : watched.length <= 2 ? watched.join(', ') : `On, ${watched.length}`} anchors={['allergies']}>
     <div data-allergy-setup>
       {setup && <p className="text-sm text-gray-800 dark:text-life-50" data-allergy-line>{setup.line}</p>}
       {setup && setup.allergens.map((a) => <AllergenBox key={a.key} a={a} setError={setError} onChange={setSetup} />)}
@@ -238,5 +243,6 @@ export function AllergySetup() {
       </HowThisWorks>
       {error && <p className="mt-2 text-sm text-red-600" role="alert">{error}</p>}
     </div>
+    </ServiceRow>
   );
 }

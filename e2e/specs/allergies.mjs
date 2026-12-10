@@ -37,6 +37,11 @@ say('with nothing watched, the pantry food shows nothing about allergies', (awai
 await page.keyboard.press('Escape'); await wait(300);
 
 // ---------- Turn on dairy and eggs in Settings ----------
+await page.goto(base + '/settings/home'); await wait(1500);
+const folded = page.locator('[data-service-row]', { hasText: 'Allergies' });
+say('in Settings, Allergies is one folded row that says Off, with no checkboxes showing', (await folded.count()) === 1 && /Off/.test(await folded.innerText()) && (await page.locator('input[name="allergen-dairy"]').count()) === 0);
+await folded.evaluate((el) => el.scrollIntoView({ block: 'center' })); await wait(300);
+await page.screenshot({ path: shots + '/allergy-0-folded-375.png' });
 await page.goto(base + '/settings/home#allergies'); await wait(1500);
 const dairy = page.locator('input[name="allergen-dairy"]');
 say('Settings has the allergens, none checked', (await dairy.count()) === 1 && !(await dairy.isChecked()));
