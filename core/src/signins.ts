@@ -219,10 +219,13 @@ export function signins(db: Db, viewer: number, clock: Clock) {
         const target = await kindOf(tx, helper);
         if (!target || target.kind !== 'helper') throw new Problem(404, "That isn't a helper sign-in.");
         await mustBeAdult(tx);
+        const shared = await parts(helper, tx);
         const kinds: ['chore_id' | 'routine_id', number[] | undefined, string[]][] = [['chore_id', wanted.chores, [CHORES_PART]], ['routine_id', wanted.lists, [LISTS_PART, 'routine-day']]];
         for (const [column, ids, partNames] of kinds) {
           if (ids === undefined) continue;
           const keep = [...new Set(ids)];
+          // Only what is in a part shared with this helper can be given.
+          if (keep.length > 0 && !partNames.some((part) => shared.includes(part))) throw new Problem(400, column === 'chore_id' ? 'Share the chores with them first.' : 'Share the routines with them first.');
           const choices = new Set((await choicesFor(tx))[column === 'chore_id' ? 'chores' : 'lists'].map((c) => c.id));
           if (keep.some((id) => !choices.has(id))) throw new Problem(404, column === 'chore_id' ? "One of those isn't a chore." : "One of those isn't a list a helper can be given.");
           await tx.run(`DELETE FROM helper_gives WHERE helper_id = ? AND ${column} IS NOT NULL`, [helper]);
