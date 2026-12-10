@@ -327,7 +327,12 @@ Three private lists. Each belongs to one person and nobody else reads it.
   model, the on-device reader (`readPhoto.js`) gives lines that become candidate titles. Matching is in `spines.ts`
   (`matchSpines`: article and punctuation ignored, small typos forgiven, one copy per spine, this shelf's copies first) and is
   never sent out: `POST /api/media/shelves/:id/spines/match`. `POST /api/media/shelves/:id/spines` (`spineSave`) puts the
-  approved copies and new titles on the shelf in the photo's order, the rest of the shelf after them. Both shut to API keys.
+  approved copies and new titles on the shelf in the order read, the rest of the shelf after them. Both shut to API keys.
+  The model is asked for the order a person reads a shelf (a row left to right; flat stacks or rack columns top to bottom, then
+  the next column), plus `type`, `format` (Cassette included) and `column`. A spine may show only an artist (title empty).
+  `matchSpines` gives each spine a `status`: match, check (weak match, several copies of an artist, or no title) or new. The
+  review (`SpineReader.jsx`) shows "Check these", a folded "Matched", and "New" with a "New ones are" type and format for all.
+  Things lying across the top or flat in front are marked `lying`, shown under "Lying flat" and saved after the row. An answer cut off at its length keeps the whole items read (`spinesRead`) and says to read the rest in a second photo; most 200.
   Tests: `core/tests/spines.test.ts`, `assistant.test.ts`, `server/tests/spineReading.test.ts`; walk-through `spine-reading`.
 - Walk-throughs: `collection`, `movie-checkout`, `book-servers`, `media-servers`, `letterboxd`, `film-lookup`, `bring-in`, `media-shelf`, `spine-reading`
 

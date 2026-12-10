@@ -23,12 +23,14 @@ export function spineType(word: string | null | undefined): string | null {
   return other[key] ?? null;
 }
 
-export type SpineIn = { title: string; creator?: string | null; format?: string | null; type?: string | null; column?: number | null };
+export type SpineIn = { title: string; creator?: string | null; format?: string | null; type?: string | null; column?: number | null; lying?: boolean };
 export type SpineCopy = { copy_id: number; media_id: number; title: string; creator: string | null; format: string; type: string; place_id: number | null };
 export type SpineMatch = {
   title: string; creator: string | null; format: string | null;
   /** The column of the rack it was read in (1, 2, ...), when the model gave one. */
   column: number | null;
+  /** Lying across the top or flat in front: not part of the row, so it goes after it. */
+  lying: boolean;
   /**
    * Where it goes in the review: "match" (a sure match), "check" (a weak match, several possible copies, or no title),
    * or "new" (a title with nothing like it in the Collection).
@@ -102,7 +104,7 @@ export function matchSpines(spines: SpineIn[], copies: SpineCopy[], shelf: numbe
     const guess = guessKind(s.format, s.type);
     const out = (copy: SpineCopy | null, score: number, status: SpineMatch['status']): SpineMatch => {
       if (copy) used.add(copy.copy_id);
-      return { title: s.title, creator: s.creator ?? null, format: s.format ?? null, column: s.column ?? null, status, copy_id: copy ? copy.copy_id : null, score, type: guess.type, guess_format: guess.format };
+      return { title: s.title, creator: s.creator ?? null, format: s.format ?? null, column: s.column ?? null, lying: s.lying === true, status, copy_id: copy ? copy.copy_id : null, score, type: guess.type, guess_format: guess.format };
     };
     if (!s.title.trim()) {
       // Only a name (an artist on the spine): one copy of that maker not yet used is a match; none or several is for the person to say.

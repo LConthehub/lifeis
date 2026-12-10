@@ -215,15 +215,17 @@ it('reads the spines on a shelf photo: the photo alone goes, in order, and nothi
   reply = { choices: [{ message: { content: '```json\n[{"title": "Maps of Nowhere", "creator": "A. Writer", "format": "Paperback"}, "Apple Hill", {"creator": "no title"}]\n```' } }] };
   const got = await me.readSpines(photo);
   expect(got.spines).toEqual([
-    { title: 'Maps of Nowhere', creator: 'A. Writer', format: 'Paperback', type: null, column: null },
-    { title: 'Apple Hill', creator: null, format: null, type: null, column: null },
-    { title: '', creator: 'no title', format: null, type: null, column: null },
+    { title: 'Maps of Nowhere', creator: 'A. Writer', format: 'Paperback', type: null, column: null, lying: false },
+    { title: 'Apple Hill', creator: null, format: null, type: null, column: null, lying: false },
+    { title: '', creator: 'no title', format: null, type: null, column: null, lying: false },
   ]);
   expect(got.note).toBeNull();
   const sent = asked.at(-1)!;
   const content = (sent.body!.messages as { content: { type: string; text?: string }[] }[])[0]!.content;
   expect(content[0]!.text).toMatch(/top to bottom down the leftmost column/);
   expect(content[0]!.text).toMatch(/Cassette/);
+  expect(content[0]!.text).toMatch(/"lying": true/);
+  expect(content[0]!.text).toMatch(/Blu-ray band/);
   expect(JSON.stringify(sent.body)).not.toContain('Secret family stew');
   reply = { choices: [{ message: { content: 'NOTHING' } }] };
   await expect(me.readSpines(photo)).rejects.toThrow("couldn't read any spines");

@@ -137,6 +137,12 @@ it('a cut-off answer gives every whole item read, and says it was cut', () => {
   expect(spinesRead('[{"titl').spines).toEqual([]);
 });
 
+it('reads what lies across the top or flat in front as lying, and keeps it on the spine', () => {
+  const got = spinesRead('[{"title":"Row One"},{"title":"Flat Case","lying":true},{"title":"Row Two"},{"creator":"Band Name","lying":"yes"}]');
+  expect(got.spines.map((s) => s.lying)).toEqual([false, true, false, false]);
+  expect(matchSpines(got.spines, [], 1).map((x) => x.lying)).toEqual([false, true, false, false]);
+});
+
 it('keeps at most 200 spines', () => {
   const many = JSON.stringify(Array.from({ length: 210 }, (_, n) => ({ title: `Song ${n}` })));
   const got = spinesRead(many);

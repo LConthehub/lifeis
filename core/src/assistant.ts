@@ -178,11 +178,12 @@ const READ_SIGN = 'You are shown a photo taken in a store: a price sign, a shelf
 const READ_SPINES = 'You are shown a photo of a shelf, rack or stack of books, discs, tapes or games. ' +
   'List the spines in the order a person reads them. A row of standing spines goes left to right. When the spines lie flat in stacks, ' +
   'or the rack has columns, go top to bottom down the leftmost column, then top to bottom down the next column to the right, and so on. ' +
+  'Leaning or tilted spines are read as normal. Anything lying across the top of the row, or flat in front of it, is not part of the row: list those last, after the whole row, each with "lying": true. ' +
   'Answer with only one JSON array and nothing else, like ' +
   '[{"title": "Maps of Nowhere", "creator": "A. Writer", "format": "Paperback", "type": "book", "column": 1}, {"title": "Apple Hill", "column": 1}, {"creator": "The Example Band", "format": "Cassette", "type": "music", "column": 2}]. ' +
   'title: the title as printed on the spine. creator: the author or artist, only if the spine shows it. ' +
   'If the spine shows only one name and it is clearly the artist or author, put it in creator and leave title out; never move a word from one to the other and never invent one. ' +
-  'format: one word such as Paperback, Hardcover, DVD, Blu-ray, VHS, CD, Vinyl, Cassette, 8-track, MiniDisc or Cartridge, only if you can see it. ' +
+  'format: one word such as Paperback, Hardcover, DVD, Blu-ray, VHS, CD, Vinyl, Cassette, 8-track, MiniDisc or Cartridge, only if you can see it; it may be told from the case itself when that is clear (a Blu-ray case carries the Blu-ray band, a DVD case is a taller black or clear one, a cassette case is a cassette). ' +
   'type: book, film, show, music or game, only if it is clear from the photo. ' +
   'column: 1 for the first column or row group, 2 for the next, and so on, only if the shelf has more than one column. ' +
   'Skip anything you cannot read, and never guess a title or a name. If the photo shows no spines, answer with exactly: NOTHING';
@@ -263,7 +264,7 @@ export function signReading(said: string): { name: string; price: string | null;
 }
 
 /** The model's reading of a shelf photo, checked: plain short words, in the order read, at most 200 spines. A spine may have only a creator. */
-export type Spine = { title: string; creator: string | null; format: string | null; type: string | null; column: number | null };
+export type Spine = { title: string; creator: string | null; format: string | null; type: string | null; column: number | null; lying: boolean };
 
 /** Every complete `{...}` at the top level of an array that may be cut off, so a cut-off answer still gives what was read. */
 function wholeObjects(text: string): unknown[] {
@@ -304,7 +305,7 @@ export function spinesRead(said: string): { spines: Spine[]; cut: boolean } {
     if (!title && !creator) continue;
     if (out.length >= MOST_SPINES) { cut = true; break; }
     const column = typeof row.column === 'number' && Number.isInteger(row.column) && row.column >= 1 && row.column <= 50 ? row.column : null;
-    out.push({ title: title ?? '', creator, format: word('format', 40), type: spineType(word('type', 20)), column });
+    out.push({ title: title ?? '', creator, format: word('format', 40), type: spineType(word('type', 20)), column, lying: row.lying === true });
   }
   return { spines: out, cut };
 }
