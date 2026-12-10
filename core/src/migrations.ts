@@ -3101,6 +3101,14 @@ export const MIGRATIONS: Migration[] = [
       `ALTER TABLE ingredients ADD COLUMN allergen_text TEXT`,
     ],
   },
+  {
+    number: 135,
+    name: 'media shelf: the order of a copy on its shelf',
+    statements: [
+      // The order of a copy among the others in the same place (1, 2, 3 ...). Null: not put in order yet, so it sits after those that are, by title.
+      `ALTER TABLE media_copies ADD COLUMN shelf_order INTEGER`,
+    ],
+  },
 ];
 
 export const LATEST =MIGRATIONS[MIGRATIONS.length - 1]!.number;

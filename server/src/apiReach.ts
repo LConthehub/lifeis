@@ -84,6 +84,7 @@ export const OPEN = new Set<string>([
   'POST media', 'GET media/formats', 'GET media/:id', 'PUT media/:id', 'DELETE media/:id',
   'GET media/out', 'GET media/borrowers', 'POST media/copies/:id/check-out', 'POST media/copies/:id/check-in',
   'POST media/:id/copies', 'PUT media/copies/:id', 'POST media/copies/:id/move', 'GET media/copies/:id/history', 'DELETE media/copies/:id',
+  'GET media/shelves', 'POST media/shelves/:id/add', 'POST media/copies/:id/shelf-move',
   'PUT media/:id/stars', 'POST media/:id/log', 'DELETE media/log/:id',
   // plans (gifts are taken out of what goes back; addresses for gifts themselves are in no part)
   'GET plans', 'GET plans/all', 'GET plans/starts', 'POST plans', 'GET plans/:id', 'PUT plans/:id', 'DELETE plans/:id', 'PUT plans/:id/parts',

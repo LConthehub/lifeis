@@ -703,6 +703,36 @@ it('canning batches go out and come back: the method, recipe source, place, seal
   for (const kind of old.kinds) expect(kind.ok, `${kind.key}: ${kind.problem}`).toBe(true);
 });
 
+it('a copy keeps its place and its order on the shelf through the download, once, and an older download without the order still comes in', async () => {
+  const mine = media(db, ana, clock);
+  const room = (await db.run('INSERT INTO places (owner_id, parent_id, name, created_at) VALUES (?, NULL, ?, ?)', [ana, 'Den', 'now'])).lastId;
+  const tall = (await db.run('INSERT INTO places (owner_id, parent_id, name, created_at) VALUES (?, ?, ?, ?)', [ana, room, 'Tall shelf', 'now'])).lastId;
+  await mine.create({ type: 'film', title: 'Alpha' }, { format: 'DVD', place_id: tall });
+  const zed = (await mine.create({ type: 'film', title: 'Zulu' }, { format: 'Blu-ray', place_id: tall })).copies[0]!;
+  await mine.create({ type: 'book', title: 'Loose Book' }, { format: 'Paperback' });
+  await mine.shelfMove(zed.id, 'up');
+  const split = await splitDownload((await exportEverything(db, ana, clock)).bytes);
+  const rows = rowsOf(split, 'copies.csv');
+  expect(rows[0]).toContain('Order on the shelf');
+  expect(rows.join('|')).toContain('Den › Tall shelf');
+  const done = await bringIn(bob, (await exportEverything(db, ana, clock)).bytes, ['places', 'collection']);
+  for (const kind of done.kinds) expect(kind.ok, `${kind.key}: ${kind.problem}`).toBe(true);
+  const theirs = await media(db, bob, clock).shelves();
+  expect(theirs.spots.map((s) => [s.path, s.copies.map((c) => theirs.items.find((i) => i.copy_id === c)!.title)])).toEqual([['Den › Tall shelf', ['Zulu', 'Alpha']]]);
+  expect(theirs.none).toHaveLength(1);
+  const again = await bringIn(bob, (await exportEverything(db, ana, clock)).bytes, ['places', 'collection']);
+  for (const kind of again.kinds) expect(kind.fresh, kind.key).toBe(0);
+  // A download from before the order was kept: the same copies come in, in title order.
+  const bare = { ...split.files };
+  bare['copies.csv'] = bare['copies.csv']!.split('\r\n').map((line, n) => (n === 0 ? line.replace(',Order on the shelf', '') : line.replace(/,\d*$/, ''))).join('\r\n');
+  expect(bare['copies.csv']).not.toContain('Order on the shelf');
+  const other = await person('cy');
+  const back = await bringInDownload(db, other, bare, ['places', 'collection'], clock);
+  for (const kind of back.kinds) expect(kind.ok, `${kind.key}: ${kind.problem}`).toBe(true);
+  const cy = await media(db, other, clock).shelves();
+  expect(cy.spots[0]!.copies.map((c) => cy.items.find((i) => i.copy_id === c)!.title)).toEqual(['Alpha', 'Zulu']);
+});
+
 it('jar sizes, the jars and rings a batch took, and the canner it was made in go out and come back by name; an older download still comes in', async () => {
   const mine = kitchen(db, ana, clock);
   await mine.addSupply({ size: 'pint', jar: { make: 12 }, lid: { make: 10, low_at: 4 }, ring: { make: 12 } });

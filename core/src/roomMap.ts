@@ -193,6 +193,14 @@ export function roomMap(db: Db, owner: number, clock: Clock = () => new Date()) 
         const spot = spotOf(rows, id, item.place_id);
         if (spot !== null) found.push({ id: item.id, name: item.name, spot });
       }
+      // Titles in the Collection with a copy kept in a spot of this room light it too (this part is for adults only).
+      for (const copy of await db.all<{ id: number; title: string; place_id: number }>(
+        `SELECT c.id, m.title, c.place_id FROM media_copies c JOIN media m ON m.id = c.media_id
+         WHERE m.owner_id = ? AND m.listed_only = 0 AND c.place_id IS NOT NULL
+           AND instr(lower(m.title || ' ' || COALESCE(m.creator, '') || ' ' || c.format), ?) > 0 ORDER BY m.title COLLATE NOCASE, c.id`, [owner, words.trim().toLowerCase()])) {
+        const spot = spotOf(rows, id, copy.place_id);
+        if (spot !== null) found.push({ id: -copy.id, name: copy.title, spot });
+      }
       return { spots: [...new Set(found.map((f) => f.spot))], things: found };
     },
 

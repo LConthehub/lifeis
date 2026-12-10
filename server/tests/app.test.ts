@@ -1455,6 +1455,7 @@ it('a database from before things and projects is upgraded, with a copy saved fi
   await admin.post('/api/kitchen/recipes', { title: 'Toast', ingredients_text: '2 slices bread' });
   // Put the database back to how version 2 left it: the kitchen, and none of the newer tables.
   await database.db.run('DROP TABLE preserve_supplies');
+  await database.db.run('ALTER TABLE media_copies DROP COLUMN shelf_order');
   await database.db.run('DROP TABLE allergen_swaps');
   await database.db.run('DROP TABLE allergen_words');
   await database.db.run('DROP TABLE allergen_watch');
