@@ -40,6 +40,7 @@ export const OPEN = new Set<string>([
   // pantry
   'GET kitchen/pantry', 'PUT kitchen/pantry', 'POST kitchen/pantry/:id/split', 'POST kitchen/pantry/:id/move', 'POST kitchen/pantry/:id/opened',
   'POST kitchen/pantry/:id/batch', 'DELETE kitchen/pantry/:id',
+  'GET kitchen/pantry/preserving', 'POST kitchen/pantry/preserving', 'POST kitchen/pantry/preserving/:id/seal', 'POST kitchen/pantry/preserving/:id/next-year',
   // leftovers
   'GET kitchen/leftovers', 'POST kitchen/leftovers', 'PUT kitchen/leftovers/:id', 'POST kitchen/leftovers/:id/close', 'DELETE kitchen/leftovers/:id',
   // groceries

@@ -578,6 +578,24 @@ it('pantry food is kept in a place: the first look makes Fridge and Freezer, any
   expect((await kid.get('/api/kitchen/pantry')).json.items.find((i: { name: string }) => i.name === 'flour').place_id).toBe(deeper.id);
 });
 
+it('canning batches over the web: put up, seal check with one unsealed, a kid can look but not change', async () => {
+  const admin = await owner();
+  const made = await admin.post('/api/kitchen/pantry/preserving', { what: 'Peaches', method: 'Water bath canning', source: 'Ball book', count: 7, made_on: '2000-01-01' });
+  expect([made.status, made.json.count, made.json.seal_state]).toEqual([201, 7, 'pending']);
+  expect((await admin.post('/api/kitchen/pantry/preserving', { what: 'Peaches', method: 'Boiling', count: 1 })).status).toBe(400);
+  const list = (await admin.get('/api/kitchen/pantry/preserving')).json;
+  expect([list.batches.length, list.seals.length, list.canning]).toEqual([1, 1, ['Water bath canning', 'Pressure canning']]);
+  expect((await admin.get('/api/home')).json.pantry.seals).toEqual([{ id: made.json.id, what: 'Peaches', count: 7 }]);
+  const kid = await kidMember(admin, 'junior');
+  expect((await kid.get('/api/kitchen/pantry/preserving')).status).toBe(200);
+  expect((await kid.post(`/api/kitchen/pantry/preserving/${made.json.id}/seal`, {})).status).toBe(403);
+  const sealed = await admin.post(`/api/kitchen/pantry/preserving/${made.json.id}/seal`, { unsealed: 1 });
+  expect([sealed.json.seal_state, sealed.json.unsealed, sealed.json.left]).toEqual(['done', 1, 6]);
+  const pantry = (await admin.get('/api/kitchen/pantry?look=1')).json.items;
+  expect(pantry.map((i: { name: string; quantity: number; place: string }) => [i.name, i.quantity, i.place]).sort()).toEqual([["Peaches (didn't seal)", 1, 'Kitchen › Fridge'], ['Peaches', 6, null]].sort());
+  expect((await admin.post(`/api/kitchen/pantry/preserving/${made.json.id}/next-year`, { note: 'Make more' })).json.next_year).toBe('Make more');
+});
+
 it('home records over the web: what a thing cost, its papers, and the home inventory', async () => {
   const admin = await owner();
   const kind = (await admin.post('/api/things/kinds', { name: 'Appliances' })).json[0];
@@ -1420,6 +1438,7 @@ it('a database from before things and projects is upgraded, with a copy saved fi
   const admin = await owner();
   await admin.post('/api/kitchen/recipes', { title: 'Toast', ingredients_text: '2 slices bread' });
   // Put the database back to how version 2 left it: the kitchen, and none of the newer tables.
+  await database.db.run('DROP TABLE preserve_batches');
   await database.db.run('DROP TABLE cooking_places');
   await database.db.run('ALTER TABLE pantry DROP COLUMN frozen_on');
   await database.db.run('ALTER TABLE pantry DROP COLUMN opened_on');

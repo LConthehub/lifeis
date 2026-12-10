@@ -447,6 +447,18 @@ export function everydayRoutes(db: Db, options: Outside = {}): Route[] {
     ['POST', /^\/api\/kitchen\/pantry\/(\d{1,15})\/opened$/, async (c) => ({ json: await c.kitchen.openBatch(c.id, { batch_id: read.maybeNumber(c.body, 'batch_id'), quantity: read.maybeNumber(c.body, 'quantity'), ...(Object.hasOwn(c.body, 'expires_on') ? { expires_on: read.maybeText(c.body, 'expires_on') } : {}) }) })],
     ['POST', /^\/api\/kitchen\/pantry\/(\d{1,15})\/batch$/, async (c) => ({ json: await c.kitchen.changeBatch(c.id, { batch_id: read.maybeNumber(c.body, 'batch_id'), ...(Object.hasOwn(c.body, 'quantity') ? { quantity: read.maybeNumber(c.body, 'quantity') } : {}), ...(Object.hasOwn(c.body, 'expires_on') ? { expires_on: read.maybeText(c.body, 'expires_on') } : {}) }) })],
     ['DELETE', /^\/api\/kitchen\/pantry\/(\d{1,15})$/, async (c) => (await c.kitchen.deletePantry(c.id), { status: 204 })],
+    // Canning and preserving: the log of batches put up, whose jars are pantry food. A kid looks (GET), an adult changes.
+    ['GET', /^\/api\/kitchen\/pantry\/preserving$/, async (c) => ({ json: await c.kitchen.preserving() })],
+    ['POST', /^\/api\/kitchen\/pantry\/preserving$/, async (c) => ({
+      status: 201,
+      json: await c.kitchen.putUp({
+        what: read.text(c.body, 'what'), method: read.text(c.body, 'method'), source: read.maybeText(c.body, 'source'), made_on: read.maybeText(c.body, 'made_on'),
+        count: need(read.maybeNumber(c.body, 'count'), 'count'), unit: read.maybeText(c.body, 'unit'), size: read.maybeText(c.body, 'size'), note: read.maybeText(c.body, 'note'),
+        use_by: read.maybeText(c.body, 'use_by'), place_id: read.maybeNumber(c.body, 'place_id'),
+      }),
+    })],
+    ['POST', /^\/api\/kitchen\/pantry\/preserving\/(\d{1,15})\/seal$/, async (c) => ({ json: await c.kitchen.sealCheck(c.id, { unsealed: read.maybeNumber(c.body, 'unsealed') }) })],
+    ['POST', /^\/api\/kitchen\/pantry\/preserving\/(\d{1,15})\/next-year$/, async (c) => ({ json: await c.kitchen.nextYearNote(c.id, read.maybeText(c.body, 'note')) })],
     // Leftovers: cooked food kept a few days. Saved after cooking or by hand; closed as ate it, used it or tossed it.
     ['GET', /^\/api\/kitchen\/leftovers$/, async (c) => ({ json: await c.kitchen.listLeftovers() })],
     ['POST', /^\/api\/kitchen\/leftovers$/, async (c) => ({

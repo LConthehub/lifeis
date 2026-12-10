@@ -43,6 +43,7 @@ import { ensurePath, exportRows, setByPaths, tagKindOfLabel, tagsOnto, targetsBy
 import * as units from './units.ts';
 import { addInterval, dueOf, type EveryUnit } from './upkeep.ts';
 import { PLAN_PARTS } from './plans.ts';
+import { CANNING, METHODS, SOURCES, UNITS } from './preserving.ts';
 
 // ==================== limits ====================
 
@@ -82,6 +83,7 @@ export const KINDS: KindInfo[] = [
   { key: 'grocery', label: 'Grocery list', file: 'grocery-list.csv', importable: true, matched: 'by what it is' },
   { key: 'pantry', label: 'Pantry', file: 'pantry.csv', importable: true, matched: 'by what it is' },
   { key: 'leftovers', label: 'Leftovers: what was cooked, its last day to eat it, and the meals planned for it', file: 'leftovers.csv', importable: true, matched: 'by name and the day it was made' },
+  { key: 'preserving', label: 'Canning and preserving: the batches you put up, with where the recipe was from, the seal check, and the note for next year', file: 'preserving.csv', importable: true, matched: 'by what it is, the method and the day it was put up' },
   { key: 'household', label: 'People in the household (for chores)', file: 'household.csv', importable: true, matched: 'by name' },
   { key: 'pets', label: 'Pets, with their weights and photos', file: 'pets.csv', importable: true, matched: 'by name' },
   { key: 'upkeep', label: 'Upkeep jobs, bills, renewals and chores, with when each was done', file: 'upkeep.csv', importable: true, matched: 'by name (and pet)' },
@@ -495,6 +497,10 @@ async function gather(q: Queries, owner: number, today: string, out: Out): Promi
       CASE WHEN b.id IS NULL THEN p.thawed_on ELSE b.thawed_on END AS thawed_on
       FROM pantry p JOIN ingredients i ON i.id = p.ingredient_id LEFT JOIN pantry_batches b ON b.pantry_id = p.id WHERE HOUSE(p.owner_id) ORDER BY i.name COLLATE NOCASE, p.id, b.id`))
       .map((p) => [str(p.name), str(p.bid ? p.bq : p.quantity), str(p.unit), where(p.place_id) || str(p.location), str(p.expires_on), str(p.low_at), str(p.location), str(p.frozen_on), str(p.opened_on), str(p.thawed_on)]));
+  // Canning and preserving: the log of batches. The jars themselves are in pantry.csv; "How many" is what was put up, and "Where" is the place as its full path.
+  out.csv('preserving.csv', ['What', 'Method', 'Recipe from', 'Put up on', 'How many', 'Container', 'Size', 'Note', 'Use by', 'Where', 'Seal check', 'Did not seal', 'Ran out on', 'Put up more next year'],
+    (await all('SELECT what, method, source, made_on, count, unit, size, note, use_by, place_id, seal_state, unsealed, ended_on, next_year FROM preserve_batches WHERE HOUSE(owner_id) ORDER BY made_on, id'))
+      .map((b) => [str(b.what), str(b.method), str(b.source), str(b.made_on), str(b.count), str(b.unit), str(b.size), str(b.note), str(b.use_by), where(b.place_id), b.seal_state === 'pending' ? 'waiting' : b.seal_state === 'done' ? 'done' : '', str(b.unsealed || ''), str(b.ended_on), str(b.next_year)]));
   // Leftovers: "Where" is the place as its full path. "Food" is the pantry food a leftover counts as (by name); the pantry itself is in pantry.csv.
   out.csv('leftovers.csv', ['What', 'Recipe', 'Portions', 'Made on', 'Eat by', 'Where', 'Counts as food', 'Food', 'Food amount', 'Food unit', 'Closed on', 'Outcome'],
     (await all(`SELECT l.label, r.title AS recipe, l.portions, l.made_on, l.eat_by, l.place_id, l.as_food, i.name AS food, l.food_quantity, l.food_unit, l.closed_on, l.outcome
@@ -1122,6 +1128,7 @@ const FILE_ABOUT: [string, string][] = [
   ['grocery-list.csv', 'The grocery list, with what is already checked off.'],
   ['next-trip.csv', 'The things you kept for the next trip, off the grocery list, with the day a sale ends when you typed one.'],
   ['pantry.csv', 'What you have in the pantry, fridge and freezer.'],
+  ['preserving.csv', 'Canning and preserving: each batch you put up, with the method, where the recipe was from, how many jars or containers, the seal check, and your note for next year. The jars are in pantry.csv.'],
   ['leftovers.csv', 'Leftovers: what was cooked, the day it was made, the last day to eat it, where it is kept, whether it counts as a pantry food, and how it ended. The meal plan says which leftover a night is for.'],
   ['prices.csv', 'Prices you paid.'],
   ['coupons.csv', 'Coupons.'],
@@ -2017,6 +2024,47 @@ ${labelKey(book.normal(cellOf(row, 'To place')))}`);
       }
       await c.tx.run('UPDATE pantry SET quantity = ?, place_id = ?, expires_on = ?, frozen_on = ?, opened_on = ?, thawed_on = ? WHERE id = ?',
         [total, one.parts[0]!.place_id, days('expires_on'), days('frozen_on'), one.parts.every((p) => p.opened_on) ? one.parts[0]!.opened_on : null, days('thawed_on'), one.id]);
+    }
+    return d;
+  },
+
+  // The batches put up. Each is linked to the pantry food of that name when there is one (the pantry comes in on its own); no pantry rows are made here.
+  async preserving(c) {
+    const d = blank();
+    const t = tableOf(c.files, 'preserving.csv');
+    if (!t) return d;
+    const foods = new Map<string, number>();
+    for (const p of await seenAll<{ id: number; key: string }>(c, 'SELECT p.id, i.key FROM pantry p JOIN ingredients i ON i.id = p.ingredient_id WHERE HOUSE(p.owner_id) ORDER BY p.id DESC')) foods.set(p.key, p.id);
+    const keyOf = (what: string, method: string, made: string) => `${labelKey(what)}
+${method}
+${made}`;
+    const kept = await seenAll<{ what: string; method: string; made_on: string }>(c, 'SELECT what, method, made_on FROM preserve_batches WHERE HOUSE(owner_id)');
+    const seen = new Seen(kept.map((k) => keyOf(k.what, k.method, k.made_on)));
+    const book = await PlaceBook.load(c.tx, c.owner, c.at);
+    for (const [at, row] of t.rows.entries()) {
+      const what = clean(cellOf(row, 'What'), 120);
+      const method = METHODS.find((m) => m.toLowerCase() === cellOf(row, 'Method').toLowerCase());
+      const made = dayOf(cellOf(row, 'Put up on'));
+      const count = numberOf(cellOf(row, 'How many'));
+      if (!what) { skip(d, at, 'it says nothing'); continue; }
+      if (!method || !made || count === null || !Number.isInteger(count) || count < 1 || count > 500) { skip(d, at, 'its method, day or number is not one Life Is knows'); continue; }
+      d.found += 1;
+      if (seen.take(keyOf(what, method, made))) { d.already += 1; continue; }
+      const source = SOURCES.find((s) => s.toLowerCase() === cellOf(row, 'Recipe from').toLowerCase()) ?? null;
+      const unit = UNITS.find((u) => u === cellOf(row, 'Container').toLowerCase()) ?? 'jar';
+      const path = cellOf(row, 'Where');
+      const placeId = path ? await book.ensure(path) : null;
+      const said = cellOf(row, 'Seal check').toLowerCase();
+      const sealed = !CANNING.includes(method) ? null : said === 'waiting' ? 'pending' : 'done';
+      const unsealed = Math.min(count, Math.max(0, Math.floor(numberOf(cellOf(row, 'Did not seal')) ?? 0)));
+      const pantryId = foods.get(units.nameKey(what)) ?? null;
+      if (pantryId === null) d.unlinked += 1;
+      await c.tx.run(
+        `INSERT INTO preserve_batches (owner_id, what, method, source, made_on, count, unit, size, note, use_by, place_id, pantry_id, pantry_batch_id, seal_state, unsealed, ended_on, next_year, created_at)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, NULL, ?, ?, ?, ?, ?)`,
+        [c.owner, what, method, CANNING.includes(method) ? source : null, made, count, unit, clean(cellOf(row, 'Size'), 40), clean(cellOf(row, 'Note'), 500), dayOf(cellOf(row, 'Use by')), placeId, pantryId,
+          sealed, unsealed, dayOf(cellOf(row, 'Ran out on')), clean(cellOf(row, 'Put up more next year'), 500), c.at]);
+      d.fresh += 1;
     }
     return d;
   },
@@ -3642,7 +3690,7 @@ ${mediaId}`);
     return d;
   },
 };
-const ORDER = ['places', 'things', 'recipes', 'meals', 'cooked', 'stepfixes', 'cookingplaces', 'grocery', 'pantry', 'leftovers', 'household', 'care', 'pets', 'upkeep', 'routines', 'medicines', 'measures', 'jottings', 'checkups', 'checkins', 'incidents', 'manual', 'services', 'licenses', 'renting', 'collection', 'lists', 'events', 'money', 'stores', 'barcodes', 'prices', 'coupons', 'projects', 'plans', 'garden', 'holidays', 'trips', 'budget', 'splits', 'pots', 'tags'];
+const ORDER = ['places', 'things', 'recipes', 'meals', 'cooked', 'stepfixes', 'cookingplaces', 'grocery', 'pantry', 'leftovers', 'preserving', 'household', 'care', 'pets', 'upkeep', 'routines', 'medicines', 'measures', 'jottings', 'checkups', 'checkins', 'incidents', 'manual', 'services', 'licenses', 'renting', 'collection', 'lists', 'events', 'money', 'stores', 'barcodes', 'prices', 'coupons', 'projects', 'plans', 'garden', 'holidays', 'trips', 'budget', 'splits', 'pots', 'tags'];
 
 function rowsIn(files: Files, info: KindInfo): number {
   return tableOf(files, info.file)?.rows.length ?? 0;
