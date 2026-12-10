@@ -28,6 +28,8 @@ export type SignIn = {
   ends_on: string | null; ended: boolean;
   /** For a helper: the parts an adult shared with them. */
   parts: string[];
+  /** For a helper: the chores and routines an adult gave them, and whether each part still shows everything (older helpers, until something is given). */
+  gives: { chores: number[]; lists: number[]; sees_all_chores: boolean; sees_all_lists: boolean };
   /** For a kid: the outside services an adult turned on for them (everything else that reaches outside is off). */
   outside: string[];
   made_by: string | null;
@@ -98,6 +100,14 @@ export function signins(db: Db, viewer: number, clock: Clock) {
     return (await q.all<{ part: string }>('SELECT part FROM helper_shares WHERE helper_id = ? ORDER BY part', [helper])).map((r) => r.part);
   }
 
+  async function givesOf(helper: number, q: Queries = db): Promise<SignIn['gives']> {
+    const rows = await q.all<{ chore_id: number | null; routine_id: number | null }>('SELECT chore_id, routine_id FROM helper_gives WHERE helper_id = ? ORDER BY id', [helper]);
+    const all = await q.all<{ part: string; scoped: number }>("SELECT part, scoped FROM helper_shares WHERE helper_id = ? AND part IN (?, ?)", [helper, CHORES_PART, LISTS_PART]);
+    const open = (part: string) => all.some((r) => r.part === part && r.scoped === 0);
+    return { chores: rows.flatMap((r) => (r.chore_id === null ? [] : [r.chore_id])), lists: rows.flatMap((r) => (r.routine_id === null ? [] : [r.routine_id])),
+      sees_all_chores: open(CHORES_PART), sees_all_lists: open(LISTS_PART) };
+  }
+
   return {
     /** The kid and helper sign-ins, with who each is for, when each ends and what a helper was shared. */
     async list(): Promise<SignIn[]> {
@@ -107,7 +117,7 @@ export function signins(db: Db, viewer: number, clock: Clock) {
       const out: SignIn[] = [];
       for (const r of rows) {
         out.push({ id: r.id, username: r.username, name: r.name, kind: r.kind as SignIn['kind'], child_id: r.member_id, child: r.child, ends_on: r.ends_on,
-          ended: hasEnded(r.ends_on, await signInDay(db, r.id, r.ends_on, clock())), parts: r.kind === 'helper' ? await parts(r.id) : [], outside: r.kind === 'kid' ? await servicesFor(db, r.id) : [], made_by: r.made_by });
+          ended: hasEnded(r.ends_on, await signInDay(db, r.id, r.ends_on, clock())), parts: r.kind === 'helper' ? await parts(r.id) : [], gives: r.kind === 'helper' ? await givesOf(r.id) : { chores: [], lists: [], sees_all_chores: false, sees_all_lists: false }, outside: r.kind === 'kid' ? await servicesFor(db, r.id) : [], made_by: r.made_by });
       }
       return out;
     },
@@ -190,11 +200,53 @@ export function signins(db: Db, viewer: number, clock: Clock) {
         await mustBeAdult(tx);
         const keep = [...new Set(wanted)];
         for (const had of await parts(helper, tx)) if (!keep.includes(had)) await tx.run('DELETE FROM helper_shares WHERE helper_id = ? AND part = ?', [helper, had]);
-        for (const part of keep) await tx.run('INSERT OR IGNORE INTO helper_shares (helper_id, part, shared_by, created_at) VALUES (?, ?, ?, ?)', [helper, part, viewer, now()]);
+        // Taking a part away takes what was given in it too, so sharing it again starts empty.
+        if (!keep.includes(CHORES_PART)) await tx.run('DELETE FROM helper_gives WHERE helper_id = ? AND chore_id IS NOT NULL', [helper]);
+        if (!keep.includes(LISTS_PART)) await tx.run('DELETE FROM helper_gives WHERE helper_id = ? AND routine_id IS NOT NULL', [helper]);
+        // A part shared from now on shows only what is given in it (the chores and routines); until something is given it shows nothing.
+        for (const part of keep) await tx.run('INSERT OR IGNORE INTO helper_shares (helper_id, part, shared_by, created_at, scoped) VALUES (?, ?, ?, ?, 1)', [helper, part, viewer, now()]);
       });
       return parts(helper);
     },
+
+    /**
+     * The chores and routines an adult gives this helper: replaces what was given, for each kind that is named. A helper that had
+     * the part before sees all of it until this is first used for that kind; from then on only what is given. Ids that are not a
+     * chore, or not a routine a helper may see (for a child or a pet), are refused.
+     */
+    async giveTo(helper: number, wanted: { chores?: number[]; lists?: number[] }): Promise<SignIn['gives']> {
+      await atomic(db, async (tx) => {
+        const target = await kindOf(tx, helper);
+        if (!target || target.kind !== 'helper') throw new Problem(404, "That isn't a helper sign-in.");
+        await mustBeAdult(tx);
+        const kinds: ['chore_id' | 'routine_id', number[] | undefined, string[]][] = [['chore_id', wanted.chores, [CHORES_PART]], ['routine_id', wanted.lists, [LISTS_PART, 'routine-day']]];
+        for (const [column, ids, partNames] of kinds) {
+          if (ids === undefined) continue;
+          const keep = [...new Set(ids)];
+          const choices = new Set((await choicesFor(tx))[column === 'chore_id' ? 'chores' : 'lists'].map((c) => c.id));
+          if (keep.some((id) => !choices.has(id))) throw new Problem(404, column === 'chore_id' ? "One of those isn't a chore." : "One of those isn't a list a helper can be given.");
+          await tx.run(`DELETE FROM helper_gives WHERE helper_id = ? AND ${column} IS NOT NULL`, [helper]);
+          for (const id of keep) await tx.run(`INSERT INTO helper_gives (helper_id, ${column}, given_by, created_at) VALUES (?, ?, ?, ?)`, [helper, id, viewer, now()]);
+          for (const part of partNames) await tx.run('UPDATE helper_shares SET scoped = 1 WHERE helper_id = ? AND part = ?', [helper, part]);
+        }
+      });
+      return givesOf(helper);
+    },
   };
+}
+
+/** The helper parts whose contents are given one by one: the chore list, and the routines (called lists here). */
+export const CHORES_PART = 'things/upkeep';
+export const LISTS_PART = 'routines';
+
+/** What an adult may give a helper: every chore, and every routine for a child or a pet (the only ones a helper can ever see). */
+export async function choicesFor(db: Queries): Promise<{ chores: { id: number; name: string }[]; lists: { id: number; name: string; who: string }[] }> {
+  const chores = await db.all<{ id: number; name: string }>("SELECT id, name FROM upkeep_jobs WHERE kind = 'chore' ORDER BY name COLLATE NOCASE, id");
+  const lists = await db.all<{ id: number; name: string; who: string }>(
+    `SELECT r.id, r.name, COALESCE(pt.name, hm.name, '') AS who FROM routines r LEFT JOIN pets pt ON pt.id = r.for_pet LEFT JOIN household_members hm ON hm.id = r.for_member
+     WHERE r.for_pet IS NOT NULL OR r.for_member IN (SELECT id FROM household_members WHERE shared = 1 AND id NOT IN (SELECT member_id FROM care_people))
+     ORDER BY r.name COLLATE NOCASE, r.id`);
+  return { chores, lists };
 }
 
 /** The outside services an adult turned on for this kid. */
