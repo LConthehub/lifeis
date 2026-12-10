@@ -1264,3 +1264,30 @@ it('the allergy watch goes out and comes back: allergens and who for, own words,
   const old = await bringInDownload(db, ana, files, KINDS.filter((k) => k.importable).map((k) => k.key), clock);
   for (const kind of old.kinds) expect(kind.ok, `${kind.key}: ${kind.problem}`).toBe(true);
 });
+
+it('a grown-ups-only title stays grown-ups only through the download, and a copy lent to a household member comes back linked to them; an older download without the column comes back as before', async () => {
+  const mine = media(db, ana, clock);
+  const sam = (await upkeep(db, ana, clock).addMember('Sam')).find((m) => m.name === 'Sam')!.id;
+  await mine.create({ type: 'film', title: 'Late Show', grown_ups: true }, { format: 'DVD' });
+  const kind = await mine.create({ type: 'film', title: 'Kitten Day' }, { format: 'DVD' });
+  await mine.checkOut(kind.copies[0]!.id, { member_id: sam });
+  await db.run('UPDATE household_members SET name = ? WHERE id = ?', ['Samuel', sam]);
+  const split = await splitDownload((await exportEverything(db, ana, clock)).bytes);
+  expect(rowsOf(split, 'collection.csv')[0]).toContain('Grown-ups only');
+  expect(rowsOf(split, 'copies.csv').join('|')).toContain('Samuel'); // the renamed child, not the name typed once
+  const done = await bringIn(bob, (await exportEverything(db, ana, clock)).bytes, ['household', 'collection']);
+  for (const k of done.kinds) expect(k.ok, `${k.key}: ${k.problem}`).toBe(true);
+  const theirs = await media(db, bob, clock).list();
+  expect(theirs.map((m) => [m.title, m.grown_ups])).toEqual([['Kitten Day', false], ['Late Show', true]]);
+  const out = await db.get<{ lent_to: string; lent_member: number | null }>('SELECT c.lent_to, c.lent_member FROM media_copies c JOIN media m ON m.id = c.media_id WHERE m.owner_id = ? AND m.title = ?', [bob, 'Kitten Day']);
+  expect(out!.lent_to).toBe('Samuel');
+  expect(out!.lent_member).not.toBeNull();
+  // A download from before the column: nothing is marked.
+  const bare = { ...split.files };
+  bare['collection.csv'] = bare['collection.csv']!.split('\r\n').map((line, n) => (n === 0 ? line.replace(',Grown-ups only', '') : line.replace(/,(yes|no|)$/i, ''))).join('\r\n');
+  expect(bare['collection.csv']).not.toContain('Grown-ups only');
+  const other = await person('cy');
+  const back = await bringInDownload(db, other, bare, ['collection'], clock);
+  for (const k of back.kinds) expect(k.ok, `${k.key}: ${k.problem}`).toBe(true);
+  expect((await media(db, other, clock).list()).map((m) => m.grown_ups)).toEqual([false, false]);
+});

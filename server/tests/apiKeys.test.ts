@@ -462,3 +462,17 @@ it('a kid key stops when the kid sign-in ends or the adult who made it is no lon
   // The adult's own keys are counted apart.
   await makeKey(admin, { media: 'read' }, 'Mine');
 });
+
+it('a key with only the Things part gets no Collection titles from the room map search', async () => {
+  const { admin } = await people();
+  const room = (await admin.post('/api/things/places', { name: 'Den' })).json.find((p: { name: string }) => p.name === 'Den').id;
+  const shelf = (await admin.post('/api/things/places', { name: 'Tall shelf', parent_id: room })).json.find((p: { name: string }) => p.name === 'Tall shelf').id;
+  expect((await admin.put(`/api/things/places/${room}/map`, { cols: 4, rows: 3 })).status).toBe(200);
+  expect((await admin.put(`/api/things/places/${room}/map/spot`, { spot_id: shelf, x: 0, y: 0, w: 2, h: 1 })).status).toBe(200);
+  expect((await admin.post('/api/media', { type: 'film', title: 'Zebra Night', copy: { format: 'DVD', place_id: shelf } })).status).toBe(201);
+  expect((await admin.get(`/api/things/places/${room}/map/find?q=zebra`)).json.things.map((t: { name: string }) => t.name)).toEqual(['Zebra Night']);
+  const s = script((await makeKey(admin, { things: 'read' })).key);
+  const found = await s.get(`/api/things/places/${room}/map/find?q=zebra`);
+  expect(found.status).toBe(200);
+  expect(found.json).toEqual({ spots: [], things: [] });
+});

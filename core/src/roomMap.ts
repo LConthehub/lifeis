@@ -184,7 +184,7 @@ export function roomMap(db: Db, owner: number, clock: Clock = () => new Date()) 
     },
 
     /** The spots of this room that hold something matching these words (by name, note or fields, as the Things search does). */
-    async find(id: number, words: string): Promise<{ spots: number[]; things: { id: number; name: string; spot: number }[] }> {
+    async find(id: number, words: string, withTitles = true): Promise<{ spots: number[]; things: { id: number; name: string; spot: number }[] }> {
       const rows = await rowsOf();
       if (!rows.some((r) => r.id === id)) throw new Problem(404, "That place isn't here anymore. It may have been deleted.");
       if (!words.trim()) return { spots: [], things: [] };
@@ -194,7 +194,7 @@ export function roomMap(db: Db, owner: number, clock: Clock = () => new Date()) 
         if (spot !== null) found.push({ id: item.id, name: item.name, spot });
       }
       // Titles in the Collection with a copy kept in a spot of this room light it too (this part is for adults only).
-      for (const copy of await db.all<{ id: number; title: string; place_id: number }>(
+      if (withTitles) for (const copy of await db.all<{ id: number; title: string; place_id: number }>(
         `SELECT c.id, m.title, c.place_id FROM media_copies c JOIN media m ON m.id = c.media_id
          WHERE m.owner_id = ? AND m.listed_only = 0 AND c.place_id IS NOT NULL
            AND instr(lower(m.title || ' ' || COALESCE(m.creator, '') || ' ' || c.format), ?) > 0 ORDER BY m.title COLLATE NOCASE, c.id`, [owner, words.trim().toLowerCase()])) {

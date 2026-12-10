@@ -209,7 +209,8 @@ export function makingRoutes(db: Db, tools?: { fetcher: Fetcher; sealer: Sealer 
     ['GET', at('things/places/:id/map/find'), async (c) => {
       const q = c.query.get('q') ?? '';
       if (q.length > 100) throw notUnderstood('q');
-      return { json: await maps(c).find(c.id, q) };
+      // A key with only the Things part never gets Collection titles back.
+      return { json: await maps(c).find(c.id, q, !c.viaKey) };
     }],
     ['GET', at('things/maps'), async (c) => ({ json: await maps(c).list() })],
 

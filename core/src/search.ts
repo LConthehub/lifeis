@@ -119,12 +119,12 @@ export async function search(db: Db, owner: number, query: string, only?: Search
   }
   if (wants('title')) {
     const w = every(['m.title', 'm.creator', 'm.genres', 'm.note',
-      "(SELECT GROUP_CONCAT(c.format || ' ' || COALESCE(c.barcode, '') || ' ' || COALESCE(c.lent_to, ''), ' ') FROM media_copies c WHERE c.media_id = m.id)"]);
+      "(SELECT GROUP_CONCAT(c.format || ' ' || COALESCE(c.barcode, '') || ' ' || COALESCE((SELECT hm.name FROM household_members hm WHERE hm.id = c.lent_member), c.lent_to, ''), ' ') FROM media_copies c WHERE c.media_id = m.id)"]);
     for (const m of await db.all<{ id: number; title: string; type: string; creator: string | null; year: number | null; place_id: number | null; lent_to: string | null; unowned: number; wanted: number; lists: string | null }>(
       `SELECT m.id, m.title, m.type, m.creator, m.year, m.listed_only AS unowned, m.wanted,
               (SELECT GROUP_CONCAT(l.name, ', ') FROM media_list_items i JOIN media_lists l ON l.id = i.list_id WHERE i.media_id = m.id AND l.owner_id = m.owner_id) AS lists,
               (SELECT c.place_id FROM media_copies c WHERE c.media_id = m.id AND c.place_id IS NOT NULL ORDER BY c.id LIMIT 1) AS place_id,
-              (SELECT c.lent_to FROM media_copies c WHERE c.media_id = m.id AND c.lent_to IS NOT NULL ORDER BY c.id LIMIT 1) AS lent_to
+              (SELECT COALESCE(hm.name, c.lent_to) FROM media_copies c LEFT JOIN household_members hm ON hm.id = c.lent_member WHERE c.media_id = m.id AND COALESCE(hm.name, c.lent_to) IS NOT NULL ORDER BY c.id LIMIT 1) AS lent_to
        FROM media m WHERE m.owner_id = ? AND (${w.sql}${await tagged('title', 'm.id')}) ORDER BY m.title COLLATE NOCASE LIMIT ${PER_KIND}`, [owner, ...w.args])) {
       out.push({ kind: 'title', id: m.id, icon: MEDIA_ICONS[m.type] ?? '🗃', title: m.title,
         detail: join(m.creator, m.year, m.unowned ? `On a list: ${[m.wanted ? 'Wanted' : '', m.lists ?? ''].filter(Boolean).join(', ') || 'none'}` : m.lent_to ? `with ${m.lent_to}` : where(m.place_id) && `📍 ${where(m.place_id)}`), link: `/media/${m.id}`,

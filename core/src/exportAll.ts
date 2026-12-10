@@ -825,7 +825,7 @@ async function gather(q: Queries, owner: number, today: string, out: Out): Promi
   out.csv('home-services.csv', ['Name', 'Address', 'Address works', 'Second address', 'Second works', 'Icon', 'Color', 'Group', 'Order', 'Notes', 'Who sees it', 'Chosen people', 'Shown to guests', 'On my Home page'], serviceRows);
 
   // ---------- the collection ----------
-  const titles = await all('SELECT id, type, title, creator, year, summary, genres, minutes, wanted, listed_only, stars, ids, note FROM media WHERE owner_id = ? ORDER BY title COLLATE NOCASE, id');
+  const titles = await all('SELECT id, type, title, creator, year, summary, genres, minutes, wanted, listed_only, grown_ups, stars, ids, note FROM media WHERE owner_id = ? ORDER BY title COLLATE NOCASE, id');
   const titleOf = new Map(titles.map((t) => [t.id as number, t]));
   const covers = new Map<number, string>();
   for (const c of await all('SELECT c.media_id, c.type, c.bytes FROM media_covers c JOIN media m ON m.id = c.media_id WHERE m.owner_id = ?')) {
@@ -833,11 +833,11 @@ async function gather(q: Queries, owner: number, today: string, out: Out): Promi
     if (bytes) covers.set(c.media_id as number, out.binary('pictures/covers', slug(str(titleOf.get(c.media_id as number)?.title), c.media_id as number), str(c.type), bytes));
   }
   // A title only on a list, or wanted, with no copy yet is in this file too (Not owned yet: yes), so it comes back; it is not part of what the collection counts.
-  out.csv('collection.csv', ['Title', 'Type', 'By', 'Year', 'About it', 'Genres', 'Minutes', 'On the wish list', 'Notes', 'Cover file', 'Not owned yet', 'Stars', 'Letterboxd link'],
-    titles.map((t) => [str(t.title), str(t.type), str(t.creator), str(t.year), str(t.summary), str(t.genres).split(',').filter(Boolean).join(', '), str(t.minutes), yes(t.wanted), str(t.note), covers.get(t.id as number) ?? '', yes(t.listed_only), t.stars === null || t.stars === undefined ? '' : String(Number(t.stars) / 2), letterboxdLinkOf(t.ids)]));
+  out.csv('collection.csv', ['Title', 'Type', 'By', 'Year', 'About it', 'Genres', 'Minutes', 'On the wish list', 'Notes', 'Cover file', 'Not owned yet', 'Stars', 'Letterboxd link', 'Grown-ups only'],
+    titles.map((t) => [str(t.title), str(t.type), str(t.creator), str(t.year), str(t.summary), str(t.genres).split(',').filter(Boolean).join(', '), str(t.minutes), yes(t.wanted), str(t.note), covers.get(t.id as number) ?? '', yes(t.listed_only), t.stars === null || t.stars === undefined ? '' : String(Number(t.stars) / 2), letterboxdLinkOf(t.ids), yes(t.grown_ups)]));
   out.csv('copies.csv', ['Title', 'Type', 'Format', 'Place', 'Discs or tapes', 'Barcode', 'Lent to', 'Lent on', 'Link', 'Notes', 'Kept in step with this server', 'Order on the shelf'],
-    (await all(`SELECT c.media_id, c.format, c.place_id, c.shelf_order, c.pieces, c.barcode, c.lent_to, c.lent_on, c.link, c.note, COALESCE(ms.name, ls.name) AS server
-      FROM media_copies c JOIN media m ON m.id = c.media_id LEFT JOIN media_sources ms ON ms.id = c.connection_id LEFT JOIN library_sources ls ON ls.id = c.library_source_id
+    (await all(`SELECT c.media_id, c.format, c.place_id, c.shelf_order, c.pieces, c.barcode, COALESCE(hm.name, c.lent_to) AS lent_to, c.lent_on, c.link, c.note, COALESCE(ms.name, ls.name) AS server
+      FROM media_copies c JOIN media m ON m.id = c.media_id LEFT JOIN household_members hm ON hm.id = c.lent_member LEFT JOIN media_sources ms ON ms.id = c.connection_id LEFT JOIN library_sources ls ON ls.id = c.library_source_id
       WHERE m.owner_id = ? ORDER BY c.media_id, c.id`)).map((c) => { const t = titleOf.get(c.media_id as number)!; return [str(t.title), str(t.type), str(c.format), where(c.place_id), str(c.pieces), str(c.barcode), str(c.lent_to), str(c.lent_on), str(c.link), str(c.note), str(c.server), str(c.shelf_order)]; }));
   out.csv('collection-log.csv', ['Title', 'Type', 'Day', 'Notes'],
     (await all('SELECT l.media_id, l.day, l.note FROM media_log l JOIN media m ON m.id = l.media_id WHERE m.owner_id = ? ORDER BY l.day, l.id'))
@@ -2896,6 +2896,8 @@ ${url.toLowerCase()}`)) { d.already += 1; continue; }
     const copies = tableOf(c.files, 'copies.csv')?.rows ?? [];
     const log = tableOf(c.files, 'collection-log.csv')?.rows ?? [];
     let serverCopies = 0;
+    // A copy lent to a household member's name is linked to that member again (a name two members share is left as typed).
+    const kidsNamed = await c.tx.all<{ id: number; name: string }>('SELECT id, name FROM household_members WHERE (owner_id = ? OR shared = 1) AND id NOT IN (SELECT member_id FROM care_people)', [c.owner]);
     for (const [at, row] of t.rows.entries()) {
       const title = clean(cellOf(row, 'Title'), 300);
       if (!title) { skip(d, at, 'it has no title'); continue; }
@@ -2906,12 +2908,12 @@ ${url.toLowerCase()}`)) { d.already += 1; continue; }
       const minutes = wholeOf(cellOf(row, 'Minutes'));
       const genres = [...new Set(cellOf(row, 'Genres').split(/[,;]/).map((g) => cut(g.trim(), 40)).filter(Boolean))].slice(0, 20);
       const made = await c.tx.run(
-        `INSERT INTO media (owner_id, type, title, creator, year, summary, genres, minutes, cover, wanted, ids, stars, note, created_at, updated_at)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?, NULL, ?, ?, ?, ?, ?, ?)`,
+        `INSERT INTO media (owner_id, type, title, creator, year, summary, genres, minutes, cover, wanted, ids, stars, note, grown_ups, created_at, updated_at)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, NULL, ?, ?, ?, ?, ?, ?, ?)`,
         [c.owner, type, title, clean(cellOf(row, 'By'), 300), year !== null && year >= 0 && year <= 9999 ? year : null, clean(cellOf(row, 'About it'), 5000), genres.join(',') || null,
           minutes !== null && minutes >= 0 && minutes <= 100_000 ? minutes : null, yesOf(cellOf(row, 'On the wish list')) ? 1 : 0,
           /^https?:\/\/\S+$/i.test(cellOf(row, 'Letterboxd link')) ? JSON.stringify({ letterboxd: cut(cellOf(row, 'Letterboxd link'), 300) }) : null,
-          halvesOf(cellOf(row, 'Stars')), clean(row.notes, 5000), c.at, c.at]);
+          halvesOf(cellOf(row, 'Stars')), clean(row.notes, 5000), yesOf(cellOf(row, 'Grown-ups only')) ? 1 : 0, c.at, c.at]);
       const same = (r: Record<string, string>) => labelKey(cellOf(r, 'Title')) === labelKey(title) && (types.includes(cellOf(r, 'Type').toLowerCase()) ? cellOf(r, 'Type').toLowerCase() : 'other') === type;
       let kept = 0;
       for (const copy of copies.filter(same)) {
@@ -2924,8 +2926,9 @@ ${url.toLowerCase()}`)) { d.already += 1; continue; }
         const lentTo = clean(cellOf(copy, 'Lent to'), 100);
         const link = cellOf(copy, 'Link');
         const onShelf = wholeOf(cellOf(copy, 'Order on the shelf'));
-        const m = await c.tx.run('INSERT INTO media_copies (media_id, format, place_id, barcode, lent_to, lent_on, note, pieces, link, shelf_order, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
-          [made.lastId, format, placeId, clean(cellOf(copy, 'Barcode'), 40), lentTo, lentTo ? dayOf(cellOf(copy, 'Lent on')) ?? c.today : null, clean(copy.notes, 1000),
+        const lentMember = lentTo ? kidsNamed.filter((k) => labelKey(k.name) === labelKey(lentTo)) : [];
+        const m = await c.tx.run('INSERT INTO media_copies (media_id, format, place_id, barcode, lent_to, lent_member, lent_on, note, pieces, link, shelf_order, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
+          [made.lastId, format, placeId, clean(cellOf(copy, 'Barcode'), 40), lentTo, lentMember.length === 1 ? lentMember[0]!.id : null, lentTo ? dayOf(cellOf(copy, 'Lent on')) ?? c.today : null, clean(copy.notes, 1000),
             pieces !== null && pieces >= 1 && pieces <= 999 ? pieces : null, /^https?:\/\//i.test(link) || /^[a-z][a-z0-9+.-]*:\/\//i.test(link) ? cut(link, 1000) : null,
             placeId && onShelf !== null && onShelf >= 1 && onShelf <= 100_000 ? onShelf : null, c.at]);
         await noteHistory(c.tx, c.owner, { copy_id: m.lastId }, { what: 'added', to_place: placeId ? book.pathOf(placeId) : null, day: c.today, at: c.at });
