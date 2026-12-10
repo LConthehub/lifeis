@@ -37,13 +37,13 @@ export type { GardenCard, Plant, PlantLine, PlantInput, Frost as GardenFrost } f
 export type { Area, Life, LifeProfile, Section } from './life.ts';
 export { calendar } from './calendar.ts';
 export type { Calendar, Entry, EntryKind, Event, EventInput, YearlyDate } from './calendar.ts';
-export { media, barcodeKey, FORMATS, MEDIA_TYPES } from './media.ts';
+export { media, barcodeKey, FORMATS, GROWN_UPS_ONLY, MEDIA_TYPES } from './media.ts';
 export { mediaLists } from './mediaLists.ts';
 export { bringInLetterboxd, letterboxdFile, readLetterboxd, halvesOf } from './letterboxd.ts';
 export type { LetterboxdFile, LetterboxdReport } from './letterboxd.ts';
 export type { ListEntry, ListSummary, ListView, MediaLists } from './mediaLists.ts';
 export type { BarcodeMatch } from './media.ts';
-export type { Borrower, CheckedOut, CheckedOutGroup, Copy, CopyInput, LogEntry, LogInput, Media, MediaCollection, MediaInput, MediaSummary, MediaType } from './media.ts';
+export type { KidView, Borrower, CheckedOut, CheckedOutGroup, Copy, CopyInput, LogEntry, LogInput, Media, MediaCollection, MediaInput, MediaSummary, MediaType } from './media.ts';
 export { connections, connectionsDue, EVERY_CHOICES, SERVER_KINDS } from './connections.ts';
 export type { Answer, Connection as ServerConnection, ConnectionInput, Connections, Fetcher, Sealer, ServerKind, SyncResult } from './connections.ts';
 export { displayName, shown as shownName, MAX_NAME } from './displayName.ts';

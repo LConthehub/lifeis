@@ -80,6 +80,15 @@ Any title can have your own rating, from half a star to five stars, in half step
 
 **Making a file for Letterboxd.** Open any list and choose **Make a Letterboxd file**. Life Is saves a CSV with the title, year, director if known and, on your own lists, your rating, the days you watched it and your reviews. On Letterboxd, use its Import your data page (it has a help page called Importing your data) and choose the file. Only films go in it. If the list also holds shows, music, books or games, they are left out, and Life Is says how many. On a list someone else shared with you, only titles and years go in the file, never their ratings or days.
 
+## Grown-ups only
+
+Some titles are not for kids. On a title, check **Grown-ups only** in its form. Only adults can do this.
+
+- **Several at once.** Tap **More**, then **Choose several**, on the Collection. Check the titles, then tap **Grown-ups only**. **Open to kids** takes the mark off.
+- **What kids see.** A title marked grown-ups only is gone for a kid sign-in. It is not in the collection, search, a barcode scan, the Checked out list, the counts, a list, or a Letterboxd file. It is not named anywhere else a kid can look.
+- **No checking out to a kid.** Life Is will not check a grown-ups only copy out to a child in your household, or to a name typed for a kid sign-in. It says "That one is for grown-ups." This is true in the app, for an API key and by voice.
+- **Copies already out.** Marking a title does not check its copies back in. The adult still sees them, with the mark. A kid can no longer see them.
+
 ## Checking out and the log
 
 A copy can be checked out to someone, with the day. This is for the family's own shelf: a child borrows a movie for the TV in their room.
@@ -89,7 +98,8 @@ A copy can be checked out to someone, with the day. This is for the family's own
 - **By barcode.** In **Scan a barcode**, scanning a copy that has its barcode kept offers **Check out to...**, or **Back on the shelf** if it is out. **Open it** goes to the title.
 - **What is out.** On the Collection, tap **Checked out**. It lists each person with what they have and since when, and each has **Back on the shelf**.
 - **Reminders.** A copy out for over a month shows in your morning list. For someone in your household it reads "Moana is with Sam since Nov 3". For anyone else it says how many days.
-- **Who can do it.** Adults. A kid sign-in cannot see the family's collection, so it cannot check anything out or in.
+- **Who can do it.** Adults can check a copy out to anyone. A kid sign-in sees the collection and can tap **Check out to me** on a copy that is on the shelf, and **Back on the shelf** on a copy that is with them. A kid cannot add, change, rate or remove anything, and never sees prices, purchase details or what a copy is worth.
+- **The person picker.** Each person shows once. A household member who also signs in is one choice, not two. If a sign-in and a household member have the same name, you see the member.
 - **Voice and scripts.** With Home Assistant, say "check out Moana to Sam". See [Home Assistant](home-assistant.html#movies-by-voice). An API key with **Change** on Media can check copies out and in too.
 
 The copy's own form still has **Lent to** and **Lent on**, for a correction or a date in the past.

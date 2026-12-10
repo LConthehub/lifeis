@@ -296,8 +296,12 @@ Three private lists. Each belongs to one person and nobody else reads it.
 - Checking out (a copy lent to a household member or a typed name): `media.ts` `checkOut`, `checkIn`, `checkedOut`,
   `borrowers`; `media_copies.lent_member` (migration 126; `lent_to` keeps the name); addresses `GET /api/media/out`,
   `GET /api/media/borrowers`, `POST /api/media/copies/:id/check-out` and `check-in` (also open to API keys with Media);
-  the picker, the Checked out list and the scan offer in `Media.jsx`; the long-loan reminder in `reminders.ts`. A kid
-  sign-in reaches none of it (`kinds.ts`, `media` is adults only).
+  the picker, the Checked out list and the scan offer in `Media.jsx`; the long-loan reminder in `reminders.ts`.
+- Grown-ups only (migration 127, `media.grown_ups`): `media.ts` `setGrownUps`, `GROWN_UPS_ONLY`, the kid view
+  (`media(db, owner, clock, {kid})` filters every read and refuses every other method); `POST /api/media/grown-ups`
+  (bulk, adults only); `mediaLists.ts` and `letterboxd.ts` take an `asKid` flag. A kid sign-in reaches only the
+  addresses in `kinds.ts` `kidPaths` for `media` (read, cover, barcode, out, check out and in for themselves). Tests:
+  `core/tests/grownUps.test.ts`, `server/tests/grownUps.test.ts`, walk-through `grown-ups`.
 - Walk-throughs: `collection`, `movie-checkout`, `book-servers`, `media-servers`, `letterboxd`, `film-lookup`, `bring-in`
 
 ### Pets
@@ -505,7 +509,7 @@ This part is not inside the app. It runs inside a person's Home Assistant (a sma
 Is with an API key, over the same `/api/...` addresses the pages use. It changes only the grocery list and what is checked out, and only when the key has Change on groceries or Media.
 
 - The integration: `custom_components/lifeis` (Python). `config_flow.py` is the setup screen, `api.py` talks to Life Is (reads, plus the grocery add, tick and delete),
-  `coordinator.py` asks every 5 minutes and counts chores due, groceries left and low pantry foods, `sensor.py` and
+  `coordinator.py` asks every 5 minutes and counts chores due, groceries left and low pantry foods (grown-ups only titles are counted, never named), `sensor.py` and
   `binary_sensor.py` show them, `todo.py` is the grocery to-do list (Change on groceries is found by asking to tick off line 0), `services.py` adds the `lifeis.check_out` and `lifeis.check_in` actions (find a movie by title, say which ones fit when more than one does), `strings.json` holds every word on its screens (copy it to `translations/en.json`).
 - `hacs.json` at the top folder lets HACS (Home Assistant's add-on store) install it from this project.
 - What it reads: `server/src/apiKeys.ts` and `server/src/apiReach.ts` decide what a key may read; the answers come

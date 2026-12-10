@@ -331,8 +331,8 @@ export type LetterboxdFile = { name: string; file_name: string; csv: string; fil
  * A list as a file for Letterboxd's importer: Title, Year, the director when known, and for the person's own list the Letterboxd
  * link, the rating, and each day watched with its review. Only films go in; the count of the others is said.
  */
-export async function letterboxdFile(db: Db, owner: number, listId: number, clock: Clock = () => new Date()): Promise<LetterboxdFile> {
-  const view = await mediaLists(db, owner, clock).get(listId); // 404 for a list the person cannot see
+export async function letterboxdFile(db: Db, owner: number, listId: number, clock: Clock = () => new Date(), asKid = false): Promise<LetterboxdFile> {
+  const view = await mediaLists(db, owner, clock, asKid).get(listId); // 404 for a list the person cannot see
   const films = view.entries.filter((e: ListEntry) => e.type === 'film');
   const header = ['LetterboxdURI', 'Title', 'Year', 'Directors', 'Rating', 'WatchedDate', 'Rewatch', 'Review'];
   const lines: string[][] = [];

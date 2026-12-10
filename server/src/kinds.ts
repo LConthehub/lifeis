@@ -4,7 +4,8 @@
  *
  * Adult: everything. Kid: the parts marked `kid: true` below, to look at. A kid changes only what is marked `kidOwn`
  * (their own things: lists they make, timers, their own password and look) and the few addresses in KID_ADDS and CHECKS
- * (adding to the grocery list, checking off a chore, a routine step or a grocery). Helper: only what an adult shared by
+ * (adding to the grocery list, checking off a chore, a routine step or a grocery). A part with `kidPaths` (the collection)
+ * opens to a kid only at the addresses listed there, whatever the method. Helper: only what an adult shared by
  * name (`helper: 'read'` parts, and only those in helper_shares), read-only, plus the few check-off addresses in CHECKS.
  *
  * A part is the words after /api/: `kitchen`, or deeper (`kitchen/grocery`, `things/upkeep/members`). The longest
@@ -18,6 +19,8 @@ export type Rule = {
   kid: boolean;
   /** May a kid also add and change it? Only for their own things: what they add is private to them, like an adult's. */
   kidOwn?: boolean;
+  /** When set, a kid reaches only these addresses (the words after /api/, with the method) and no others under this part. */
+  kidPaths?: { method: string; path: RegExp }[];
   /** An outside service (see core/src/lookups.ts): a kid reaches it only while an adult has turned this one on for them. */
   service?: string;
   /**
@@ -75,6 +78,16 @@ export const RULES: Record<string, Rule> = {
   'kitchen/pantry': kidOnly,
   'kitchen/recipes/from-web': adults,
   'kitchen/mealboard': adults,
+  // The household's collection: a kid looks at what is not for grown-ups only, and checks a copy out to themselves and back in. Never add, change, rate or delete,
+  // and no prices (core/ media.ts KidView decides what they are shown; this decides which addresses they may call).
+  'media': {
+    kid: true, helper: 'no',
+    kidPaths: [
+      { method: 'GET', path: /^media$/ }, { method: 'GET', path: /^media\/\d+$/ }, { method: 'GET', path: /^media\/\d+\/cover$/ },
+      { method: 'GET', path: /^media\/barcode$/ }, { method: 'GET', path: /^media\/out$/ },
+      { method: 'POST', path: /^media\/copies\/\d+\/check-(out|in)$/ },
+    ],
+  },
   'media/lists': kidOwn,
   'media/list': kidOwn,
   'routines': kidShared,
@@ -123,7 +136,6 @@ export const RULES: Record<string, Rule> = {
   'lookups': adults,
   'mail': adults,
   'measures': adults,
-  'media': adults,
   'medicines': adults,
   'money': adults,
   'paused': adults,
@@ -212,6 +224,7 @@ export function refusal(kind: SignInKind, method: string, path: string, shared: 
     const here = words(path).join('/');
     if (KID_NEVER.some((never) => never.test(here))) return REFUSED_FOR_KID;
     if (found.rule.service && !shared.includes(found.rule.service)) return 'An adult has not turned that on for you.';
+    if (found.rule.kidPaths) return found.rule.kidPaths.some((k) => k.method === method && k.path.test(here)) ? null : REFUSED_FOR_KID;
     if (reading || found.rule.kidOwn) return null;
     return CHECKS.some((c) => c.method === method && c.path.test(here)) || KID_ADDS.some((a) => a.method === method && a.path.test(here)) ? null : REFUSED_FOR_KID;
   }

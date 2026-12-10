@@ -20,6 +20,13 @@ All notable changes to Life Is are listed here. The format follows [Keep a Chang
   Authelia or Pocket ID. Off until the admin turns it on in Settings › Account & sign-in, where they choose who gets in
   the first time: only people they added, or anyone the provider lets in (never as an admin). People link or unlink
   their own account there. Passwords keep working.
+- Grown-ups only titles: an adult can mark a title (or several at once, with Select) as grown-ups only. A kid sign-in
+  never sees it anywhere: not in the collection, search, a barcode scan, Checked out, counts, lists or exports. Kid
+  sign-ins can now open the Collection, see the rest of it, and check copies out to themselves and back in, with no
+  prices and no changes. A grown-ups only copy is never checked out to a kid ("That one is for grown-ups."), in the
+  app, by API key or by voice. Home Assistant version 0.3.1 counts those titles in **Movies checked out** but names
+  none of them ("1 grown-ups title"). The person picker no longer lists a household member who signs in twice.
+  (Migration 127.)
 - Checking out movies: a copy can be checked out to someone in the household (a child or an adult who signs in) or to a
   typed name, in one tap, and put **Back on the shelf** in one tap. Scanning a copy's barcode offers **Check out to...**
   or **Back on the shelf**. **Checked out** on the Collection lists what each person has and since when. A copy out over

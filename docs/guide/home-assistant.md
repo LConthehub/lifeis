@@ -54,7 +54,7 @@ https://github.com/LConthehub/lifeis
 | Pantry running low | How many foods are at or under their low amount | The foods running low |
 | Pantry needs restocking | On when any food is running low | The foods running low |
 | Grocery list (to-do list) | The items on the list, checked ones as done | Add, check off, uncheck and remove, with Change on the key |
-| Movies checked out | How many copies are out | Each title, who has it, and since when (needs Read on Media) |
+| Movies checked out | How many copies are out | Each title, who has it, and since when. Titles marked grown-ups only are counted, not named (needs Read on Media) |
 
 The lists are in each sensor's `items` attribute, for cards and automations. A food counts as low only when it has a low amount set in Life Is (on the food's pantry line).
 
@@ -78,7 +78,7 @@ Items can't be renamed from Home Assistant. Remove the item and add it again.
 
 ## Movies by voice
 
-If your family borrows movies from the shelf, Home Assistant can check them out and in. See [Films, music and books](collection.html#checking-out-and-the-log). Give the key **Change** on **Media**. Add **Read** on Media for the **Movies checked out** sensor, which shows how many copies are out. Its `items` attribute lists each title, who has it, and since when.
+If your family borrows movies from the shelf, Home Assistant can check them out and in. See [Films, music and books](collection.html#checking-out-and-the-log). Give the key **Change** on **Media**. Add **Read** on Media for the **Movies checked out** sensor, which shows how many copies are out. Its `items` attribute lists each title, who has it, and since when. A title marked **Grown-ups only** is counted but never named, because a dashboard may be seen by kids. The sensor shows a `grown_ups` attribute such as "1 grown-ups title" instead. Checking a grown-ups only title out to a child is refused with "That one is for grown-ups."
 
 Two actions are added. Both find the movie by its title, and both work with only **Change** on Media:
 

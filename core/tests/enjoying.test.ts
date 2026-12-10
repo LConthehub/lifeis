@@ -198,7 +198,7 @@ it('a scanned barcode finds the copy it is on, whichever form the scanner report
   const alien = await shelf.create({ type: 'film', title: 'Alien', year: 1979 }, { format: 'Blu-ray', barcode: '0 24543-21346 5' }); // typed as printed, 12 digits
   await shelf.addCopy(alien.id, { format: 'VHS' }); // no barcode: never matches
   const dune = await shelf.create({ type: 'book', title: 'Dune' }, { format: 'Paperback', barcode: '9780441172719' });
-  const found = { id: alien.id, title: 'Alien', type: 'film', year: 1979, format: 'Blu-ray', copy_id: alien.copies[0]!.id, lent_to: null };
+  const found = { id: alien.id, title: 'Alien', type: 'film', year: 1979, format: 'Blu-ray', copy_id: alien.copies[0]!.id, lent_to: null, with_you: false };
   expect(await shelf.findBarcode('024543213465')).toEqual([found]);
   expect(await shelf.findBarcode('0024543213465')).toEqual([found]); // the same code as 13 digits
   expect((await shelf.findBarcode(' 978-0441172719 ')).map((m) => m.id)).toEqual([dune.id]);

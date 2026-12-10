@@ -31,6 +31,8 @@ class LifeIsData:
     can_change_groceries: bool = False
     pantry_low: list[str] | None = None
     movies_out: list[dict[str, Any]] | None = None
+    # How many copies that are out are of titles marked "grown-ups only". Their names are never kept, because a dashboard may be seen by kids.
+    movies_hidden: int = 0
     reached: set[str] = field(default_factory=set)
 
 
@@ -86,18 +88,25 @@ def grocery_items(items: Any) -> list[dict[str, Any]]:
     ]
 
 
-def movies_out(groups: Any) -> list[dict[str, Any]]:
-    """Every copy that is checked out, as the title, who has it, and since when, by person."""
+def movies_out(groups: Any) -> tuple[list[dict[str, Any]], int]:
+    """Every copy that is checked out, as the title, who has it, and since when, by person.
+
+    A copy of a title marked "grown-ups only" is only counted, never named (and neither is who has it): a dashboard may be seen by kids.
+    """
     if not isinstance(groups, list):
         raise UpdateFailed("Life Is sent the checked out list in a shape this integration doesn't know")
     out = []
+    hidden = 0
     for group in groups:
         if not isinstance(group, dict):
             continue
         for item in group.get("items") or []:
+            if item.get("grown_ups"):
+                hidden += 1
+                continue
             out.append({"title": str(item.get("title", "")), "person": str(group.get("person", "")),
                         "since": item.get("since"), "format": item.get("format")})
-    return out
+    return out, hidden
 
 
 def pantry_low(pantry: Any) -> list[str]:
@@ -144,6 +153,6 @@ class LifeIsCoordinator(DataUpdateCoordinator[LifeIsData]):
             elif part == PART_PANTRY:
                 data.pantry_low = pantry_low(raw)
             elif part == PART_MEDIA:
-                data.movies_out = movies_out(raw)
+                data.movies_out, data.movies_hidden = movies_out(raw)
             data.reached.add(part)
         return data

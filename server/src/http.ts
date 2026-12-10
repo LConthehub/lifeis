@@ -35,6 +35,8 @@ export type Context = {
   /** On the voice addresses only: the personal key that was used, and what it may do. */
   key?: KeyUse;
   kitchen: Kitchen;
+  /** For a kid sign-in only: the adult whose collection they read, and the child they are (household_members.id). */
+  kid?: { adult: number; member: number | null };
   /** What the browser or app calls itself, kept with a sign-in so a person can tell their devices apart. */
   userAgent?: string;
   /** The time, and the day where the person is. */

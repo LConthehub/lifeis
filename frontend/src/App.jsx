@@ -145,9 +145,9 @@ const TAB_FEATURE = { '/things': 'things', '/things/places': 'things', '/pantry'
 // A kid or a helper sees only some pages (the server holds the line, see server/src/kinds.ts; this only keeps the menu and the
 // address bar honest). Anywhere else shows "This part is for adults" without asking the server for anything.
 // A kid: the family's everyday parts. A helper: only what an adult shared with them (user.shares, each with the page it opens).
-const KID_LINKS = [['/calendar', 'Calendar'], ['/plans', 'Plans'], ['/groceries', 'Groceries'], ['/week', 'Meals'], ['/recipes', 'Recipes'], ['/media/lists', 'Lists'], ['/things/upkeep', 'Chores'], ['/routines', 'Routines'], ['/things/pets', 'Pets'], ['/manual', 'House manual']];
+const KID_LINKS = [['/calendar', 'Calendar'], ['/plans', 'Plans'], ['/groceries', 'Groceries'], ['/week', 'Meals'], ['/recipes', 'Recipes'], ['/media', 'Collection'], ['/media/lists', 'Lists'], ['/things/upkeep', 'Chores'], ['/routines', 'Routines'], ['/things/pets', 'Pets'], ['/manual', 'House manual']];
 const HELPER_PAGES = { grocery: ['/groceries', 'Groceries'], chores: ['/things/upkeep', 'Chores'], routines: ['/routines', 'Routines'], manual: ['/manual', 'House manual'], pets: ['/things/pets', 'Pets'] };
-const KID_NOT = ['/manual/services', '/plans/holidays', '/plans/trips', '/things/upkeep/chart'];
+const KID_NOT = ['/manual/services', '/plans/holidays', '/plans/trips', '/things/upkeep/chart', '/media/print'];
 /** The pages a kid or a helper opens, as [address, name]. */
 const pagesFor = (user) => (user.kind === 'helper'
   ? (user.shares ?? []).map((share) => HELPER_PAGES[share.key]).filter(Boolean)

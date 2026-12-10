@@ -171,7 +171,7 @@ it('a kid is walked through every route: each one is allowed or refused on purpo
     const rule = ruleFor(address)!.rule;
     const reading = method === 'GET';
     const wanted = rule.kid && !KID_NEVER.some((never) => never.test(here)) && !rule.service
-      && (reading || rule.kidOwn === true || CHECKS.some((c) => c.method === method && c.path.test(here)) || KID_ADDS.some((a) => a.method === method && a.path.test(here)));
+      && (rule.kidPaths ? rule.kidPaths.some((k) => k.method === method && k.path.test(here)) : reading || rule.kidOwn === true || CHECKS.some((c) => c.method === method && c.path.test(here)) || KID_ADDS.some((a) => a.method === method && a.path.test(here)));
     // A voice address answers to a personal key only (and a kid can't make one), so a plain refusal there counts.
     const said = (answer.status === 403 && [ADULTS, NOT_ON].includes(answer.json?.detail)) || (address.startsWith('/api/voice/') && answer.status === 401);
     expect(`${method} ${address} ${said ? 'refused' : 'allowed'}`).toBe(`${method} ${address} ${wanted ? 'allowed' : 'refused'}`);
@@ -596,10 +596,11 @@ it('stars and sections: a kid sees stars but cannot change them, and only a pers
   expect((await owner.put('/api/features', { off: ['nonsense'] })).status).toBe(400);
 });
 
-it('a kid sign-in sees no one\'s collection, so checking a movie out or in is for adults', () => {
-  for (const path of ['/api/media/out', '/api/media/borrowers']) expect(refusal('kid', 'GET', path, [])).toBe(ADULTS);
+it('a kid sign-in sees the collection and checks a copy out to themselves, but not the borrower list, and a helper none of it', () => {
+  expect(refusal('kid', 'GET', '/api/media/out', [])).toBeNull();
+  expect(refusal('kid', 'GET', '/api/media/borrowers', [])).toBe(ADULTS);
   for (const path of ['/api/media/copies/3/check-out', '/api/media/copies/3/check-in']) {
-    expect(refusal('kid', 'POST', path, [])).toBe(ADULTS);
+    expect(refusal('kid', 'POST', path, [])).toBeNull();
     expect(refusal('helper', 'POST', path, ['kitchen/grocery'])).not.toBeNull();
     expect(refusal('adult', 'POST', path, [])).toBeNull();
   }

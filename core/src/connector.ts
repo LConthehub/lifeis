@@ -401,7 +401,9 @@ const TOOLS: ToolDef[] = [
     name: 'get_lists', section: 'lists', add: false, title: 'Read lists', annotations: READ,
     description: 'The lists of titles (films, shows, music, books, games) the person can see, with what is on each.', inputSchema: object({}),
     async run({ db, clock, live, today }) {
-      const lists = mediaLists(db, live.owner, clock);
+      // An app acting for a kid (or a helper) never sees a title that is for grown-ups only.
+      const asKid = Boolean(await db.get("SELECT 1 AS one FROM users WHERE id = ? AND kind != 'adult'", [live.owner]));
+      const lists = mediaLists(db, live.owner, clock, asKid);
       const out = [];
       for (const l of (await lists.all()).slice(0, 40)) {
         const whole = await lists.get(l.id);

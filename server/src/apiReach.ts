@@ -152,6 +152,7 @@ export const SHUT: Record<string, string> = {
   'POST media/letterboxd/read': IMPORT, 'POST media/letterboxd': IMPORT, 'GET media/lists/:id/letterboxd': IMPORT,
   'POST media/list/read': IMPORT, 'POST media/list': IMPORT,
   'GET media/barcode': OUTSIDE,
+  'POST media/grown-ups': SHARING,
   'GET plans/:id/cost': MONEY,
   'GET plans/holidays/given-to-me': 'gifts', 'GET plans/holidays/gathering/:id': 'a gathering lists gifts for others to see',
   'GET plans/holidays/cards': 'addresses for cards', 'GET plans/holidays/calendars': 'reaches calendars outside Life Is',

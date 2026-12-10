@@ -14,6 +14,7 @@ import { SORTS, centsFromDollars, decadeOf, dollarsField, dollarsText, labelKey,
 import { bookServerName } from '../components/BookServers';
 import { formatChips, formatGroupName, inFormatGroup } from '../components/formatGroups';
 import { onDevice } from '../where';
+import { useSignInKind } from '../components/signInKind';
 import { HistoryList } from './Thing';
 import { stickerCode } from './Places';
 import Modal, { Field, inputClass, buttonClass, quietButtonClass, cardClass, errorMessage, toDateInput, minutesText, MoreTools } from '../components/ui';
@@ -94,6 +95,8 @@ const control = 'min-h-[44px]';
  */
 export default function MediaPage({ library = null }) {
   const lib = library ? LIBRARIES[library] : null;
+  // A kid looks at the collection (not what is for grown-ups only) and checks copies out to themselves; they add and change nothing.
+  const kid = useSignInKind() === 'kid';
   const [titles, setTitles] = useState(null);
   const [type, setType] = useState(lib?.type ?? '');
   const [format, setFormat] = useState(lib?.group ?? '');   // a group from formatGroups.js, or '' for all of them
@@ -137,7 +140,7 @@ export default function MediaPage({ library = null }) {
   const chip = (active) => `inline-flex min-h-11 items-center gap-1.5 rounded-full px-3 py-1 text-sm ${active ? 'bg-life-600 text-white' : 'bg-card text-life-700 ring-1 ring-life-100 hover:bg-life-50 dark:bg-life-800 dark:text-life-100 dark:ring-life-700'}`;
   // One row of controls under the chips: find, then More for the now-and-then tools.
   // `narrow` is the sort and the genre and year filters; More opens by itself while one of them narrows the list.
-  const moreTools = (narrow = null) => (
+  const moreTools = (narrow = null) => (kid ? (narrow ? <MoreTools startOpen={Boolean(genre || from !== '' || to !== '')}>{narrow}</MoreTools> : null) : (
     <MoreTools startOpen={Boolean(tag) || sel.on || Boolean(narrow && (genre || from !== '' || to !== ''))}>
       {narrow}
       {mine.length > 0 && <Link to={printAddress} className={`${quietButtonClass} ${control} inline-flex items-center`}>Print or save a list</Link>}
@@ -147,7 +150,7 @@ export default function MediaPage({ library = null }) {
       <TagFilter value={tag} onChange={setTag} />
       {mine.length > 0 && <SelectButton sel={sel} />}
     </MoreTools>
-  );
+  ));
   const scanButton = <button type="button" onClick={() => setScanning(true)} className={`${quietButtonClass} ${control}`}><Icon of="scan" /> Scan a barcode</button>;
   const sortGrid = (
         <div className="basis-full grid grid-cols-[minmax(0,1fr)_minmax(0,1fr)] items-end gap-3 sm:flex sm:flex-wrap" role="group" aria-label="Sort and narrow down">
@@ -155,7 +158,7 @@ export default function MediaPage({ library = null }) {
             <div className="col-span-2 space-y-1 sm:col-span-1">
               <span id="sort-by" className="block text-xs font-medium text-gray-600 dark:text-life-200">Sort by</span>
               <select aria-labelledby="sort-by" value={sort} onChange={(e) => { setSort(e.target.value); saveSort(e.target.value); }} className={`${inputClass} ${control}`}>
-                {SORTS.map(([id, label]) => <option key={id} value={id}>{label}</option>)}
+                {SORTS.filter(([id]) => !kid || id !== 'value').map(([id, label]) => <option key={id} value={id}>{label}</option>)}
               </select>
             </div>
           )}
@@ -194,7 +197,7 @@ export default function MediaPage({ library = null }) {
       <div className="flex flex-wrap items-center gap-2">
         <h1 className="mr-auto text-xl font-semibold text-life-800 dark:text-life-50">Collection</h1>
         {lib && <span hidden data-title-part>{lib.title}</span>}
-        <button type="button" onClick={() => setAdding({ type: type || 'film', format: addFormat })} className={`${buttonClass} ${control}`}>+ Add</button>
+        {!kid && <button type="button" onClick={() => setAdding({ type: type || 'film', format: addFormat })} className={`${buttonClass} ${control}`}>+ Add</button>}
       </div>
       {mine.length === 0 && tag ? (
         <>
@@ -211,8 +214,7 @@ export default function MediaPage({ library = null }) {
           <div className="flex flex-wrap items-center gap-2">{scanButton}{moreTools()}</div>
           <div className={`${cardClass} text-center text-sm text-gray-500 dark:text-life-200`}>
             <Art slot="empty" className="mx-auto mb-2 block h-12 w-12" />
-            Nothing here yet. Add a film, an album or a book, and say what you have it on: VHS, Blu-ray, vinyl, paperback, anything.
-            The same title on two formats is one title with two copies.
+            {kid ? 'Nothing here yet.' : 'Nothing here yet. Add a film, an album or a book, and say what you have it on: VHS, Blu-ray, vinyl, paperback, anything. The same title on two formats is one title with two copies.'}
           </div>
         </>
       ) : (
@@ -242,9 +244,9 @@ export default function MediaPage({ library = null }) {
             <span>Showing {shown.length} of {mine.length}</span>
             {filtering && <button type="button" onClick={clearFilters} className="inline-flex min-h-[44px] items-center text-sm text-life-600 underline dark:text-life-200">Clear filters</button>}
           </p>
-          <BulkBar sel={sel} kind="title" list={shown.map((m) => m.id)} noun="titles" onDone={load} />
-          {show !== 'lent' && <CollectionSummary titles={shown} />}
-          {show === 'lent' ? <CheckedOutList onChanged={load} /> : shown.length === 0 ? <div className={`${cardClass} text-center text-sm text-gray-500 dark:text-life-200`}>Nothing matches.</div> : (
+          {!kid && <BulkBar sel={sel} kind="title" list={shown.map((m) => m.id)} noun="titles" onDone={load} extra={(bar) => <GrownUpsButtons ids={bar.ids} onDone={bar.done} />} />}
+          {show !== 'lent' && !kid && <CollectionSummary titles={shown} />}
+          {show === 'lent' ? <CheckedOutList onChanged={load} kid={kid} /> : shown.length === 0 ? <div className={`${cardClass} text-center text-sm text-gray-500 dark:text-life-200`}>Nothing matches.</div> : (
             <ul className="grid grid-cols-[minmax(0,1fr)] gap-3 sm:grid-cols-2 lg:grid-cols-3">
               {shown.map((m) => (
                 <li key={m.id} className="min-w-0">
@@ -260,6 +262,7 @@ export default function MediaPage({ library = null }) {
                       <span className="mt-1 flex flex-wrap gap-1">
                         {m.formats.map((f) => <span key={f} className="rounded bg-life-50 px-1.5 text-[11px] text-life-700 dark:bg-life-700 dark:text-life-100">{[f.replace(/-/g, '‑'), piecesText(f, m.pieces?.[f])].filter(Boolean).join(' · ')}</span>)}
                         {m.wanted && <span className="rounded bg-honey-100 px-1.5 text-[11px] text-honey-700">wanted</span>}
+                        {m.grown_ups && !kid && <span className="rounded bg-life-100 px-1.5 text-[11px] text-life-800 dark:bg-life-600 dark:text-life-50" data-grown-ups-badge>grown-ups only</span>}
                         {m.lent_to.map((who) => <span key={who} className="rounded bg-honey-100 px-1.5 text-[11px] text-honey-700">with {who}</span>)}
                       </span>
                       {m.times > 0 && <span className="mt-1 block text-xs text-gray-500 dark:text-life-300">{DID[m.type].toLowerCase()} {m.times === 1 ? 'once' : `${m.times} times`}, last on {m.last_on}</span>}
@@ -294,7 +297,7 @@ export default function MediaPage({ library = null }) {
       )}
       {scanning && (
         <Modal title="Scan a barcode" onClose={() => setScanning(false)}>
-          <ScanToFind onAdd={(start) => { setScanning(false); setAdding({ ...start, type: start.type || type || 'film', format: start.format || addFormat }); }} />
+          <ScanToFind kid={kid} onAdd={(start) => { setScanning(false); setAdding({ ...start, type: start.type || type || 'film', format: start.format || addFormat }); }} />
         </Modal>
       )}
     </div>
@@ -339,7 +342,7 @@ async function lookUp(code) {
  * Scan, then: straight to the title if you have it, or the offer to add it with the barcode kept and its
  * details filled in from what was looked up.
  */
-function ScanToFind({ onAdd }) {
+function ScanToFind({ onAdd, kid = false }) {
   const [round, setRound] = useState(0);
   const [found, setFound] = useState(null);         // null while scanning, else what was found, or { code, error }
   const [busy, setBusy] = useState(false);
@@ -385,7 +388,7 @@ function ScanToFind({ onAdd }) {
         {found.hint && <p className="text-xs text-gray-500 dark:text-life-300">{found.hint}</p>}
         <div className="flex flex-wrap items-center justify-end gap-2">{again}
           {found.tmdb && !onDevice() && <button type="button" onClick={() => onAdd({ ...found.start, findOnTmdb: true })} className={quietButtonClass}>Find it on TMDB</button>}
-          <button type="button" onClick={() => onAdd(found.start ?? { barcode: found.code })} className={buttonClass}>{found.start ? 'Add it' : 'Add it, keeping the barcode'}</button>
+          {!kid && <button type="button" onClick={() => onAdd(found.start ?? { barcode: found.code })} className={buttonClass}>{found.start ? 'Add it' : 'Add it, keeping the barcode'}</button>}
         </div>
       </div>
     );
@@ -393,6 +396,13 @@ function ScanToFind({ onAdd }) {
   if (picking) {
     return <CheckOutTo copyId={picking.copy_id} name={picking.title} onDone={(data) => { setPicking(null); setFound({ ...found, matches: found.matches.map((m) => m.copy_id === picking.copy_id ? { ...m, lent_to: data.copies.find((c) => c.id === picking.copy_id)?.lent_to ?? null } : m), said: `${picking.title} is checked out.` }); }} onCancel={() => setPicking(null)} />;
   }
+  // A kid checks a copy out to themselves, in one tap.
+  const checkOutMe = async (m) => {
+    try {
+      const { data } = await axios.post(`/api/media/copies/${m.copy_id}/check-out`, {});
+      setFound({ ...found, matches: found.matches.map((x) => x.copy_id === m.copy_id ? { ...x, lent_to: data.copies.find((c) => c.id === m.copy_id)?.lent_to ?? null, with_you: true } : x), said: `${m.title} is checked out to you.` });
+    } catch (err) { setFound({ ...found, said: errorMessage(err, "Couldn't check it out") }); }
+  };
   const checkIn = async (m) => {
     try {
       const { data } = await axios.post(`/api/media/copies/${m.copy_id}/check-in`);
@@ -409,9 +419,11 @@ function ScanToFind({ onAdd }) {
             <p className="text-sm font-medium text-gray-800 dark:text-life-50"><Icon of={typeOf(m.type)[2]} /> {m.title}{m.year ? ` (${m.year})` : ''} · {m.format}</p>
             <p className="text-xs text-gray-600 dark:text-life-200">{m.lent_to ? `With ${m.lent_to}.` : 'On the shelf.'}</p>
             <div className="flex flex-wrap items-center gap-2">
-              {m.lent_to
-                ? <button type="button" onClick={() => checkIn(m)} className={buttonClass}>Back on the shelf</button>
-                : <button type="button" onClick={() => setPicking(m)} className={buttonClass}>Check out to…</button>}
+              {kid
+                ? (m.lent_to ? (m.with_you && <button type="button" onClick={() => checkIn(m)} className={buttonClass}>Back on the shelf</button>) : <button type="button" onClick={() => checkOutMe(m)} className={buttonClass}>Check out to me</button>)
+                : m.lent_to
+                  ? <button type="button" onClick={() => checkIn(m)} className={buttonClass}>Back on the shelf</button>
+                  : <button type="button" onClick={() => setPicking(m)} className={buttonClass}>Check out to…</button>}
               <Link to={`/media/${m.id}`} className={`${quietButtonClass} inline-flex min-h-11 items-center`}>Open it</Link>
             </div>
           </li>
@@ -455,7 +467,7 @@ function CheckOutTo({ copyId, name, onDone, onCancel }) {
 }
 
 /** What is checked out, by person: who has what, and since when. Each has a one-tap way back on the shelf. */
-function CheckedOutList({ onChanged }) {
+function CheckedOutList({ onChanged, kid = false }) {
   const [groups, setGroups] = useState(null);
   const [error, setError] = useState('');
   const load = useCallback(() => { axios.get('/api/media/out').then(({ data }) => setGroups(data)).catch(() => setGroups([])); }, []);
@@ -478,13 +490,28 @@ function CheckedOutList({ onChanged }) {
                   <span className="break-words text-sm text-life-800 dark:text-life-50">{item.title}{item.year ? ` (${item.year})` : ''}</span>
                   <span className="text-xs text-gray-500 dark:text-life-300">{item.format}{item.format && item.since ? ' · ' : ''}{item.since && <span className="whitespace-nowrap">since {item.since}</span>}</span>
                 </Link>
-                <button type="button" onClick={() => back(item)} className={`${quietButtonClass} min-h-11 whitespace-nowrap`}>Back on the shelf</button>
+                {(!kid || g.yours) && <button type="button" onClick={() => back(item)} className={`${quietButtonClass} min-h-11 whitespace-nowrap`}>Back on the shelf</button>}
               </li>
             ))}
           </ul>
         </section>
       ))}
     </div>
+  );
+}
+
+/** In the bar for several titles: mark the chosen ones for grown-ups only, or take the mark off. */
+function GrownUpsButtons({ ids, onDone }) {
+  const [error, setError] = useState('');
+  const send = async (on) => {
+    try { await axios.post('/api/media/grown-ups', { ids, on }); setError(''); onDone(); } catch (err) { setError(errorMessage(err, "Couldn't change that")); }
+  };
+  return (
+    <>
+      <button type="button" disabled={ids.length === 0} onClick={() => send(true)} className={`${buttonClass} min-h-[44px] !px-3`} data-mark-grown-ups>Grown-ups only</button>
+      <button type="button" disabled={ids.length === 0} onClick={() => send(false)} className={`${quietButtonClass} min-h-[44px]`}>Open to kids</button>
+      {error && <span className="basis-full text-sm text-red-600" role="alert">{error}</span>}
+    </>
   );
 }
 
@@ -573,7 +600,7 @@ function TitleForm({ title, withCopy = false, known = [], onDone }) {
   const [form, setForm] = useState({
     type: title.type || 'film', title: title.title || '', creator: title.creator || '', year: title.year ?? '', genres: (title.genres || []).join(', '),
     minutes: title.minutes ?? '', cover: title.cover || '', summary: title.summary || '', note: title.note || '', wanted: !!title.wanted, format: title.format || '', place_id: '',
-    barcode: title.barcode || '',
+    barcode: title.barcode || '', grown_ups: !!title.grown_ups,
   });
   const [tags, setTags] = useState(title.tag_list || []);
   const [formats, setFormats] = useState([]);
@@ -595,7 +622,7 @@ function TitleForm({ title, withCopy = false, known = [], onDone }) {
   const submit = async (e) => {
     e.preventDefault();
     const body = { type: form.type, title: form.title, creator: form.creator || null, year: form.year === '' ? null : Number(form.year), genres: commaList(form.genres),
-      minutes: form.minutes === '' ? null : Number(form.minutes), cover: form.cover || null, summary: form.summary || null, note: form.note || null, wanted: form.wanted };
+      minutes: form.minutes === '' ? null : Number(form.minutes), cover: form.cover || null, summary: form.summary || null, note: form.note || null, wanted: form.wanted, grown_ups: form.grown_ups };
     if (withCopy && !form.wanted && form.format) body.copy = { format: form.format, place_id: form.place_id === '' ? null : Number(form.place_id), barcode: form.barcode || null };
     // What TMDB calls it is kept with the title, beside any other catalog's number.
     if (tmdb) body.ids = { ...(title.ids || {}), tmdb: tmdb.id, tmdb_kind: tmdb.kind };
@@ -667,6 +694,10 @@ function TitleForm({ title, withCopy = false, known = [], onDone }) {
           </label>
         </>
       )}
+      <label className="min-h-11 flex items-start gap-2 text-sm text-gray-700 dark:text-life-100">
+        <input type="checkbox" checked={form.grown_ups} onChange={(e) => setForm({ ...form, grown_ups: e.target.checked })} className="mt-1 accent-life-600" data-grown-ups-switch />
+        <span>Grown-ups only<span className="block text-xs text-gray-600 dark:text-life-200">Kids who sign in will not see it, and it is never checked out to a kid.</span></span>
+      </label>
       <Field label="Your notes"><textarea rows={2} value={form.note} onChange={set('note')} className={inputClass} /></Field>
       <TagPicker value={tags} onChange={setTags} />
       {error && <p className="text-sm text-red-600">{error}</p>}
@@ -689,6 +720,8 @@ function TmdbNotice({ ids }) {
 
 /** One title: its copies and where they are, and each time it was watched, read, heard or played. */
 export function MediaTitlePage() {
+  const kid = useSignInKind() === 'kid';
+  const [said, setSaid] = useState('');
   const { id } = useParams();
   const navigate = useNavigate();
   const [title, setTitle] = useState(undefined);
@@ -706,6 +739,7 @@ export function MediaTitlePage() {
   const did = DID[title.type];
   const today = async () => { saved((await axios.post(`/api/media/${id}/log`, { day: toDateInput(new Date()) })).data); };
   const checkIn = async (copy) => { try { saved((await axios.post(`/api/media/copies/${copy.id}/check-in`)).data); } catch { load(); } };
+  const checkOutMe = async (copy) => { try { setSaid(''); saved((await axios.post(`/api/media/copies/${copy.id}/check-out`, {})).data); } catch (err) { setSaid(errorMessage(err, "Couldn't check it out")); } };
   const removeLog = async (entry) => { await axios.delete(`/api/media/log/${entry.id}`).catch(() => {}); load(); };
   const remove = async () => {
     if (!window.confirm(`Remove ${title.title} from your collection, with its copies and its log?`)) return;
@@ -723,7 +757,8 @@ export function MediaTitlePage() {
             <p className="text-sm text-gray-500 dark:text-life-300">
               <Dots parts={[<><Icon of={typeOf(title.type)[2]} /> {typeOf(title.type)[3]}</>, title.creator, title.year, title.minutes != null && minutesText(title.minutes), title.genres.join(', ')]} />
             </p>
-            <StarRating id={title.id} stars={title.stars} onSaved={setTitle} />
+            {!kid && <StarRating id={title.id} stars={title.stars} onSaved={setTitle} />}
+            {title.grown_ups && !kid && <p className="mt-1"><span className="rounded bg-life-100 px-1.5 text-xs text-life-800 dark:bg-life-600 dark:text-life-50" data-grown-ups-badge>grown-ups only</span></p>}
             {title.ids?.letterboxd && /^https?:\/\//.test(title.ids.letterboxd) && <p className="mt-1 text-sm"><a href={title.ids.letterboxd} target="_blank" rel="noopener noreferrer" className="inline-flex min-h-[44px] items-center text-life-600 underline dark:text-life-200">On Letterboxd</a></p>}
             {title.wanted && <p className="mt-1"><span className="rounded bg-honey-100 px-1.5 text-xs text-honey-700">wanted</span></p>}
             {title.unowned && (
@@ -735,15 +770,16 @@ export function MediaTitlePage() {
             {title.ids?.tmdb && title.ids?.tmdb_kind && <TmdbNotice ids={title.ids} />}
             {title.note && <p className="mt-2 whitespace-pre-wrap text-sm text-gray-700 dark:text-life-100">{title.note}</p>}
           </div>
-          <button type="button" onClick={() => setModal({ edit: true })} className={quietButtonClass}>Edit</button>
+          {!kid && <button type="button" onClick={() => setModal({ edit: true })} className={quietButtonClass}>Edit</button>}
         </div>
       </div>
       <div className="grid gap-3 md:grid-cols-2">
         <section className={cardClass}>
           <div className="mb-1 flex items-center gap-2">
-            <h2 className="flex-1 font-semibold text-life-800 dark:text-life-50">Your copies</h2>
-            <button type="button" onClick={() => setModal({ copy: {} })} className="inline-flex min-h-11 items-center text-sm text-life-600 hover:underline dark:text-life-200">+ Add</button>
+            <h2 className="flex-1 font-semibold text-life-800 dark:text-life-50">{kid ? 'Copies' : 'Your copies'}</h2>
+            {!kid && <button type="button" onClick={() => setModal({ copy: {} })} className="inline-flex min-h-11 items-center text-sm text-life-600 hover:underline dark:text-life-200">+ Add</button>}
           </div>
+          {said && <p className="mb-1 text-sm text-red-600" role="alert">{said}</p>}
           {title.cost_cents != null || title.worth_cents != null ? (
             <p className="mb-1 text-xs text-gray-600 dark:text-life-200" data-money>
               Together: {[title.cost_cents != null && `cost ${dollarsText(title.cost_cents)}`, title.worth_cents != null && `worth ${dollarsText(title.worth_cents)}`].filter(Boolean).join(', ')}
@@ -753,7 +789,7 @@ export function MediaTitlePage() {
             <ul className="divide-y divide-life-50 dark:divide-life-700">
               {title.copies.map((copy) => (
                 <li key={copy.id} className="flex items-start gap-2">
-                  <button type="button" onClick={() => setModal({ copy })} className="flex min-w-0 flex-1 items-start gap-2 py-2 text-left">
+                  <button type="button" onClick={() => !kid && setModal({ copy })} disabled={kid} className="flex min-w-0 flex-1 items-start gap-2 py-2 text-left disabled:cursor-default">
                     <span className="flex-1">
                       <span className="block text-sm text-gray-800 dark:text-life-50">{[copy.format, piecesText(copy.format, copy.pieces)].filter(Boolean).join(' · ')}</span>
                       <span className="block text-xs text-gray-500 dark:text-life-300">
@@ -766,16 +802,18 @@ export function MediaTitlePage() {
                     {copy.lent_to && <span className="rounded bg-honey-100 px-1.5 text-[11px] text-honey-700">with {copy.lent_to} since {copy.lent_on}</span>}
                   </button>
                   {copy.lent_to
-                    ? <button type="button" onClick={() => checkIn(copy)} className="inline-flex min-h-11 items-center py-2 text-xs font-medium text-life-600 hover:underline dark:text-life-200">Back on the shelf</button>
-                    : <button type="button" onClick={() => setModal({ checkOut: copy })} className="inline-flex min-h-11 items-center py-2 text-xs font-medium text-life-600 hover:underline dark:text-life-200">Check out</button>}
+                    ? (!kid || copy.with_you) && <button type="button" onClick={() => checkIn(copy)} className="inline-flex min-h-11 items-center py-2 text-xs font-medium text-life-600 hover:underline dark:text-life-200">Back on the shelf</button>
+                    : kid
+                      ? <button type="button" onClick={() => checkOutMe(copy)} className="inline-flex min-h-11 items-center py-2 text-xs font-medium text-life-600 hover:underline dark:text-life-200">Check out to me</button>
+                      : <button type="button" onClick={() => setModal({ checkOut: copy })} className="inline-flex min-h-11 items-center py-2 text-xs font-medium text-life-600 hover:underline dark:text-life-200">Check out</button>}
                   {copy.link && <a href={copy.link} target="_blank" rel="noopener noreferrer" className="py-2 text-xs font-medium text-life-600 hover:underline dark:text-life-200">Open in {opensIn(copy.link, copy.source)}</a>}
-                  <button type="button" onClick={() => setModal({ history: copy })} className="inline-flex min-h-11 items-center py-2 text-xs text-life-600 hover:underline dark:text-life-200">History</button>
+                  {!kid && <button type="button" onClick={() => setModal({ history: copy })} className="inline-flex min-h-11 items-center py-2 text-xs text-life-600 hover:underline dark:text-life-200">History</button>}
                 </li>
               ))}
             </ul>
           )}
         </section>
-        <section className={cardClass}>
+        {!kid && <section className={cardClass}>
           <div className="mb-1 flex items-center gap-2">
             <h2 className="flex-1 font-semibold text-life-800 dark:text-life-50">{did}</h2>
             <button type="button" onClick={today} className="inline-flex min-h-11 items-center text-sm text-life-600 hover:underline dark:text-life-200">{did} today</button>
@@ -797,9 +835,9 @@ export function MediaTitlePage() {
               ))}
             </ul>
           )}
-        </section>
+        </section>}
       </div>
-      <p className="text-right"><button type="button" onClick={remove} className="text-xs text-red-600 hover:underline">Remove from the collection</button></p>
+      {!kid && <p className="text-right"><button type="button" onClick={remove} className="text-xs text-red-600 hover:underline">Remove from the collection</button></p>}
       {modal?.edit && <Modal title={title.title} onClose={() => setModal(null)}><TitleForm title={title} onDone={saved} /></Modal>}
       {modal?.history && <Modal title={`Where the ${modal.history.format.toLowerCase()} has been`} onClose={() => setModal(null)}><CopyHistory copy={modal.history} /></Modal>}
       {modal?.copy && <Modal title={modal.copy.id ? modal.copy.format : 'A copy'} onClose={() => setModal(null)}><CopyForm title={title} copy={modal.copy} onDone={saved} /></Modal>}

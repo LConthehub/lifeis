@@ -2971,6 +2971,14 @@ export const MIGRATIONS: Migration[] = [
       `ALTER TABLE media_copies ADD COLUMN lent_member INTEGER REFERENCES household_members(id) ON DELETE SET NULL`,
     ],
   },
+  {
+    number: 127,
+    name: 'a title can be for grown-ups only',
+    statements: [
+      // 1: kid sign-ins never see the title or its copies, and a copy of it is never checked out to a kid.
+      `ALTER TABLE media ADD COLUMN grown_ups INTEGER NOT NULL DEFAULT 0`,
+    ],
+  },
 ];
 
 export const LATEST =MIGRATIONS[MIGRATIONS.length - 1]!.number;

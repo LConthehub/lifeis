@@ -32,6 +32,7 @@ function titleFrom(body: Body) {
     cover: read.maybeText(body, 'cover'), note: read.maybeText(body, 'note'),
     // Left out: wanted stays as the Wanted list has it (and a new title is not wanted).
     ...(sent(body, 'wanted') ? { wanted: read.yesNo(body, 'wanted', false) } : {}),
+    ...(sent(body, 'grown_ups') ? { grown_ups: read.yesNo(body, 'grown_ups', false) } : {}),
     ...(sent(body, 'ids') ? { ids } : {}),
   };
 }
@@ -70,8 +71,9 @@ export function enjoyingRoutes(db: Db, follow?: FollowTools): Route[] {
   const others = (c: Context) => followedCalendars(db, c.user.id, c.clock, follow);
   const followed = async (c: Context, calendars: Awaited<ReturnType<ReturnType<typeof followedCalendars>['list']>>) =>
     ({ available: others(c).available(), service: FOLLOW_SERVICE, calendars });
-  const shelf = (c: Context) => media(db, c.user.id, c.clock);
-  const lists = (c: Context) => mediaLists(db, c.user.id, c.clock);
+  // A kid reads the collection of the adult who made their sign-in, without what is for grown-ups only (core/ media.ts).
+  const shelf = (c: Context) => (c.kid ? media(db, c.kid.adult, c.clock, { kid: { member: c.kid.member } }) : media(db, c.user.id, c.clock));
+  const lists = (c: Context) => mediaLists(db, c.user.id, c.clock, c.user.kind === 'kid');
 
   return [
     // ==================== THE CALENDAR ====================
@@ -120,7 +122,7 @@ export function enjoyingRoutes(db: Db, follow?: FollowTools): Route[] {
     // Letterboxd files: the download in (read: counts and nothing saved; then saved), and a list out as a file Letterboxd's importer takes.
     ['POST', at('media/letterboxd/read'), async (c) => ({ json: await bringInLetterboxd(db, c.user.id, letterboxdFiles(c.body), false, c.clock) })],
     ['POST', at('media/letterboxd'), async (c) => ({ status: 201, json: await bringInLetterboxd(db, c.user.id, letterboxdFiles(c.body), true, c.clock) })],
-    ['GET', at('media/lists/:id/letterboxd'), async (c) => ({ json: await letterboxdFile(db, c.user.id, c.id, c.clock) })],
+    ['GET', at('media/lists/:id/letterboxd'), async (c) => ({ json: await letterboxdFile(db, c.user.id, c.id, c.clock, c.user.kind === 'kid') })],
     ['GET', at('media/lists/:id'), async (c) => ({ json: await lists(c).get(c.id) })],
     ['PUT', at('media/lists/:id'), async (c) => ({
       json: await lists(c).update(c.id, { ...(sent(c.body, 'name') ? { name: read.maybeText(c.body, 'name') } : {}), ...(sent(c.body, 'shared') ? { shared: read.yesNo(c.body, 'shared', false) } : {}) }),
@@ -142,6 +144,8 @@ export function enjoyingRoutes(db: Db, follow?: FollowTools): Route[] {
     ['GET', at('media/out'), async (c) => ({ json: await shelf(c).checkedOut() })],
     ['GET', at('media/borrowers'), async (c) => ({ json: await shelf(c).borrowers() })],
     ['GET', at('media/barcode'), async (c) => ({ json: await shelf(c).findBarcode(c.query.get('code') ?? '') })],
+    // Mark several titles for grown-ups only, or take the mark off: { ids, on }. Adults only (kinds.ts keeps a kid out of this part).
+    ['POST', at('media/grown-ups'), async (c) => ({ json: await shelf(c).setGrownUps(read.wholes(c.body, 'ids'), read.yesNo(c.body, 'on', true)) })],
     ['POST', at('media'), async (c) => {
       const copy = read.record(c.body, 'copy');
       return { status: 201, json: await shelf(c).create(titleFrom(c.body), Object.keys(copy).length ? copyFrom(copy) : null) };

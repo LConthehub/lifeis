@@ -150,7 +150,8 @@ class FakeLifeIs:
         for t in self.titles:
             for c in t["copies"]:
                 if c["lent_to"]:
-                    groups.setdefault(c["lent_to"], []).append({"copy_id": c["id"], "media_id": t["id"], "title": t["title"], "format": c["format"], "since": c.get("lent_on")})
+                    groups.setdefault(c["lent_to"], []).append({"copy_id": c["id"], "media_id": t["id"], "title": t["title"], "format": c["format"], "since": c.get("lent_on"),
+                                                                "grown_ups": bool(t.get("grown_ups"))})
         return web.json_response([{"person": p, "member_id": None, "items": items} for p, items in sorted(groups.items())])
 
     async def media_write(self, request: web.Request) -> web.Response:
@@ -167,6 +168,8 @@ class FakeLifeIs:
         if request.path.endswith("check-out"):
             if copy["lent_to"] and copy["lent_to"] != body["to"]:
                 return web.json_response({"detail": f"{title['title']} is with {copy['lent_to']}. Check it in first."}, status=409)
+            if title.get("grown_ups") and body["to"] == "Sam":  # Sam is a kid in this house
+                return web.json_response({"detail": "That one is for grown-ups."}, status=409)
             copy["lent_to"], copy["lent_on"] = body["to"], "2026-12-08"
         else:
             copy["lent_to"] = None
@@ -439,6 +442,43 @@ class WithHomeAssistant(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(out.state, "1")
         self.assertEqual(out.attributes["items"], [{"title": "Up", "person": "Sam", "since": "2026-11-03", "format": "Blu-ray"}])
         self.assertEqual(out.attributes["unit_of_measurement"], "movies")
+
+    async def refresh(self) -> None:
+        await self.hass.config_entries.async_entries("lifeis")[0].runtime_data.async_refresh()
+        await self.hass.async_block_till_done()
+
+    async def test_movie_sensor_leaves_out_the_names_of_grown_ups_titles(self) -> None:
+        self.life.titles.append({"id": 8, "title": "Grim Night", "year": 2020, "grown_ups": True,
+                                 "copies": [{"id": 81, "format": "Blu-ray", "lent_to": "Hank", "lent_on": "2026-12-01"}]})
+        await self.add(MOVIES)
+        out = self.state("movies_out")
+        self.assertEqual(out.state, "2")  # still counted
+        self.assertEqual(out.attributes["items"], [{"title": "Up", "person": "Sam", "since": "2026-11-03", "format": "Blu-ray"}])
+        self.assertEqual(out.attributes["grown_ups"], "1 grown-ups title")
+        self.assertNotIn("Grim", str(out.attributes))
+        self.assertNotIn("Hank", str(out.attributes))
+        # Two of them say so in the plural.
+        self.life.titles.append({"id": 9, "title": "Late Show", "year": 2021, "grown_ups": True,
+                                 "copies": [{"id": 91, "format": "DVD", "lent_to": "Hank", "lent_on": "2026-12-02"}]})
+        await self.refresh()
+        self.assertEqual(self.state("movies_out").attributes["grown_ups"], "2 grown-ups titles")
+        self.assertNotIn("Late", str(self.state("movies_out").attributes))
+        # With none out, nothing is said about them.
+        self.life.titles[-2]["copies"][0]["lent_to"] = None
+        self.life.titles[-1]["copies"][0]["lent_to"] = None
+        await self.refresh()
+        self.assertNotIn("grown_ups", self.state("movies_out").attributes)
+
+    async def test_checking_a_grown_ups_title_out_to_a_kid_says_why(self) -> None:
+        self.life.titles.append({"id": 8, "title": "Grim Night", "year": 2020, "grown_ups": True,
+                                 "copies": [{"id": 81, "format": "Blu-ray", "lent_to": None}]})
+        await self.add(MOVIES)
+        with self.assertRaises(HomeAssistantError) as raised:
+            await self.movie("check_out", title="Grim Night", person="Sam")
+        self.assertEqual(str(raised.exception).rstrip("."), "That one is for grown-ups")  # Home Assistant may leave off the last full stop
+        self.assertIsNone(self.copy(81)["lent_to"])
+        got = await self.movie("check_out", title="Grim Night", person="Hank")
+        self.assertEqual(got, {"message": "Grim Night is checked out to Hank."})
 
     async def test_check_out_and_check_in_by_title(self) -> None:
         await self.add(MOVIES)
