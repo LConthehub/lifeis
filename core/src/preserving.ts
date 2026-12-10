@@ -154,9 +154,11 @@ export function preservingPart(ctx: PreserveContext) {
       const back = async (item: number | null, taken: number, had: number, column: 'jars_back' | 'rings_back') => {
         const should = Math.min(eaten, taken);
         if (item === null || should <= had) return had;
-        if (await thingRow(q, item)) await moveThing(q, item, should - had);
-        else return had;
-        await q.run(`UPDATE preserve_batches SET ${column} = ? WHERE id = ?`, [should, row.id]);
+        if (!(await thingRow(q, item))) return had;
+        // Claim the jars first, and only if no other load already did: two loads at once must not send them back twice.
+        const claimed = await q.run(`UPDATE preserve_batches SET ${column} = ? WHERE id = ? AND ${column} = ?`, [should, row.id, had]);
+        if (!claimed.changes) return had;
+        await moveThing(q, item, should - had);
         return should;
       };
       row.jars_back = await back(row.jar_item_id, row.jars_taken, row.jars_back, 'jars_back');

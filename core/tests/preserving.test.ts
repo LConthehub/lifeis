@@ -192,6 +192,15 @@ it('a jar size is set up from things, a batch takes jars, lids and rings from th
   await expect(k.openOne(made.id)).rejects.toEqual(problem(400));
 });
 
+it('two looks at once send eaten jars back only once', async () => {
+  await k.addSupply({ size: 'quart', jar: { make: 10 }, ring: { make: 10 } });
+  await k.putUp({ what: 'Dill pickles', method: 'Water bath canning', count: 6, place_id: shelf, used: { size: 'quart', jars: 6, rings: 6 } });
+  expect((await thingOf('Quart jars (empty)')).quantity).toBe(4);
+  await k.setPantryAmount({ name: 'Dill pickles', quantity: 2 });
+  await Promise.all([k.preserving(), k.listPantry(), k.preserving(), k.listPantry()]);
+  expect([(await thingOf('Quart jars (empty)')).quantity, (await thingOf('Quart rings')).quantity]).toEqual([8, 8]);
+});
+
 it('a household with no jar sizes sees no change, and a size or thing that is not theirs is refused', async () => {
   const made = await k.putUp({ what: 'Salsa', method: 'Water bath canning', count: 3 });
   expect(made).toMatchObject({ supply_size: null, jars_used: 0, gear: null });
