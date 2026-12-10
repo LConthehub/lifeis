@@ -321,7 +321,15 @@ Three private lists. Each belongs to one person and nobody else reads it.
   `frontend/src/components/Shelves.jsx`, opened by the Titles / Shelves buttons in `Media.jsx`. `roomMap.ts` `find` also
   lights the spot a title is kept in. The download keeps it in `copies.csv` ("Order on the shelf"). Tests:
   `core/tests/mediaShelves.test.ts`, `exportAll.test.ts`, `server/tests/grownUps.test.ts`; walk-through `media-shelf`.
-- Walk-throughs: `collection`, `movie-checkout`, `book-servers`, `media-servers`, `letterboxd`, `film-lookup`, `bring-in`, `media-shelf`
+- Reading the spines (no migration): "Read the spines" on a shelf's section in `Shelves.jsx` opens `SpineReader.jsx`. A photo goes
+  to the model the person chose in Settings (`POST /api/assistant/read-spines`, `assistant.ts` `readSpines`, same rules as the
+  recipe and store-sign photos: assistant on, an address model, a cloud model only when allowed; the photo alone goes). With no
+  model, the on-device reader (`readPhoto.js`) gives lines that become candidate titles. Matching is in `spines.ts`
+  (`matchSpines`: article and punctuation ignored, small typos forgiven, one copy per spine, this shelf's copies first) and is
+  never sent out: `POST /api/media/shelves/:id/spines/match`. `POST /api/media/shelves/:id/spines` (`spineSave`) puts the
+  approved copies and new titles on the shelf in the photo's order, the rest of the shelf after them. Both shut to API keys.
+  Tests: `core/tests/spines.test.ts`, `assistant.test.ts`, `server/tests/spineReading.test.ts`; walk-through `spine-reading`.
+- Walk-throughs: `collection`, `movie-checkout`, `book-servers`, `media-servers`, `letterboxd`, `film-lookup`, `bring-in`, `media-shelf`, `spine-reading`
 
 ### Pets
 

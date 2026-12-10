@@ -206,6 +206,26 @@ it('copies a handwritten recipe out of a photo: the photo alone goes to the mode
   await expect(me.readRecipePhoto(photo)).rejects.toThrow("a cloud AI hasn't been allowed");
 });
 
+it('reads the spines on a shelf photo: the photo alone goes, in order, and nothing is saved', async () => {
+  const me = helper(ana);
+  const photo = { type: 'image/jpeg', base64: '/9j/4AAQSkZJRg==' };
+  await expect(me.readSpines(photo)).rejects.toThrow('Turn the assistant on');
+  await me.save({ enabled: true, url: 'http://host.docker.internal:1234/v1', model: 'a-model-that-sees' });
+  await media(db, ana, clock).create({ type: 'book', title: 'Secret family stew' }, { format: 'Paperback' });
+  reply = { choices: [{ message: { content: '```json\n[{"title": "Maps of Nowhere", "creator": "A. Writer", "format": "Paperback"}, "Apple Hill", {"creator": "no title"}]\n```' } }] };
+  const got = await me.readSpines(photo);
+  expect(got.spines).toEqual([{ title: 'Maps of Nowhere', creator: 'A. Writer', format: 'Paperback' }, { title: 'Apple Hill', creator: null, format: null }]);
+  const sent = asked.at(-1)!;
+  const content = (sent.body!.messages as { content: { type: string; text?: string }[] }[])[0]!.content;
+  expect(content[0]!.text).toMatch(/spines from left to right/);
+  expect(JSON.stringify(sent.body)).not.toContain('Secret family stew');
+  reply = { choices: [{ message: { content: 'NOTHING' } }] };
+  await expect(me.readSpines(photo)).rejects.toThrow("couldn't read any spines");
+  await expect(me.readSpines({ type: 'application/pdf', base64: 'AAAA' })).rejects.toThrow('Choose a photo');
+  await db.run("UPDATE user_settings SET value = json_set(value, '$.url', 'https://api.example.com/v1') WHERE user_id = ? AND key = 'assistant'", [ana]);
+  await expect(me.readSpines(photo)).rejects.toThrow("a cloud AI hasn't been allowed");
+});
+
 it('reads a store photo for Wanted: the photo alone goes, and it comes back as a suggestion only', async () => {
   const me = helper(ana);
   const photo = { type: 'image/jpeg', base64: '/9j/4AAQSkZJRg==' };

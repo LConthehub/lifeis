@@ -23,6 +23,7 @@ import { atomic, type Db, type Queries, type Value } from './db.ts';
 import { shown } from './displayName.ts';
 import { historyOf, noteHistory, noteMove, placePath, type HistoryEntry } from './history.ts';
 import { placePaths } from './inventory.ts';
+import { matchSpines, type SpineIn, type SpineMatch } from './spines.ts';
 import { Problem } from './problem.ts';
 import { attachTags, onlyTagged, unlink, type TagRef } from './tags.ts';
 import { clean, dayNumber, dayOrNull, inOrder, labelKey, stamp, todayOf, type Clock } from './small.ts';
@@ -541,6 +542,30 @@ function mediaOf(db: Db, owner: number, clock: Clock, view?: KidView) {
     return row;
   }
 
+  /** A new title (and its first copy) written inside a transaction; the id of the title. */
+  async function createIn(tx: Queries, input: MediaInput, copy?: CopyInput | null): Promise<number> {
+    const values = titleValues(input);
+    // The same title already kept on a list (not owned) is the one that gets the copy, not a second one.
+    const key = labelKey(values[1] as string);
+    const same = (await tx.all<{ id: number; title: string; wanted: number }>('SELECT id, title, wanted FROM media WHERE owner_id = ? AND type = ? AND listed_only = 1', [owner, input.type])).find((r) => labelKey(r.title) === key);
+    let id: number;
+    if (same) {
+      id = same.id;
+      values[8] = input.wanted ? 1 : same.wanted;
+      await tx.run(
+        `UPDATE media SET type = ?, title = ?, creator = ?, year = ?, summary = ?, genres = ?, minutes = ?, cover = ?, wanted = ?, ids = ?, note = ?, updated_at = ? WHERE id = ?`,
+        [...values, now(), id]);
+    } else {
+      id = (await tx.run(
+        `INSERT INTO media (owner_id, type, title, creator, year, summary, genres, minutes, cover, wanted, ids, note, created_at, updated_at)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`, [owner, ...values, now(), now()])).lastId;
+      if (input.wanted && !copy) await tx.run('UPDATE media SET listed_only = 1 WHERE id = ?', [id]);
+    }
+    if (input.grown_ups !== undefined) await tx.run('UPDATE media SET grown_ups = ? WHERE id = ?', [input.grown_ups ? 1 : 0, id]);
+    if (copy) await addCopyIn(tx, id, copy);
+    return id;
+  }
+
   async function addCopyIn(q: Queries, mediaId: number, input: CopyInput): Promise<void> {
     const pieces = checkedPieces(input.pieces ?? null);
     checkedMoney(input); // refused before anything is written
@@ -627,28 +652,8 @@ function mediaOf(db: Db, owner: number, clock: Clock, view?: KidView) {
 
     /** A new title, with its first copy if one is given. */
     async create(input: MediaInput, copy?: CopyInput | null): Promise<Media> {
-      const values = titleValues(input);
-      return atomic(db, async (tx) => {
-        // The same title already kept on a list (not owned) is the one that gets the copy, not a second one.
-        const key = labelKey(values[1] as string);
-        const same = (await tx.all<{ id: number; title: string; wanted: number }>('SELECT id, title, wanted FROM media WHERE owner_id = ? AND type = ? AND listed_only = 1', [owner, input.type])).find((r) => labelKey(r.title) === key);
-        let id: number;
-        if (same) {
-          id = same.id;
-          values[8] = input.wanted ? 1 : same.wanted;
-          await tx.run(
-            `UPDATE media SET type = ?, title = ?, creator = ?, year = ?, summary = ?, genres = ?, minutes = ?, cover = ?, wanted = ?, ids = ?, note = ?, updated_at = ? WHERE id = ?`,
-            [...values, now(), id]);
-        } else {
-          id = (await tx.run(
-            `INSERT INTO media (owner_id, type, title, creator, year, summary, genres, minutes, cover, wanted, ids, note, created_at, updated_at)
-             VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`, [owner, ...values, now(), now()])).lastId;
-          if (input.wanted && !copy) await tx.run('UPDATE media SET listed_only = 1 WHERE id = ?', [id]);
-        }
-        if (input.grown_ups !== undefined) await tx.run('UPDATE media SET grown_ups = ? WHERE id = ?', [input.grown_ups ? 1 : 0, id]);
-        if (copy) await addCopyIn(tx, id, copy);
-        return one(tx, id);
-      });
+      titleValues(input);
+      return atomic(db, async (tx) => one(tx, await createIn(tx, input, copy)));
     },
 
     async update(id: number, input: MediaInput): Promise<Media> {
@@ -838,6 +843,52 @@ function mediaOf(db: Db, owner: number, clock: Clock, view?: KidView) {
           last += 1;
           await tx.run('UPDATE media_copies SET place_id = ?, shelf_order = ? WHERE id = ?', [placeId, last, id]);
         }
+        return shelvesOf(tx, null);
+      });
+    },
+
+    /**
+     * Spines read from a photo of the shelf `placeId`, matched to copies already in the Collection (by title, nothing
+     * is sent anywhere). Nothing is saved. Adults only.
+     */
+    async spineMatch(placeId: number, spines: SpineIn[]): Promise<{ spines: SpineMatch[]; copies: { copy_id: number; title: string; format: string; type: string; place: string | null }[] }> {
+      if (!(await db.get('SELECT id FROM places WHERE id = ? AND owner_id = ?', [placeId, owner]))) throw new Problem(404, "That place isn't there");
+      const view = await shelvesOf(db, null);
+      // Copies with no place and none on a shelf (a file on a server) are not on any shelf, so they are not offered.
+      const copies = view.items.map((i) => ({ copy_id: i.copy_id, media_id: i.media_id, title: i.title, creator: i.creator, format: i.format, type: i.type, place_id: i.place_id }));
+      return { spines: matchSpines(spines.slice(0, 200), copies, placeId), copies: view.items.map((i) => ({ copy_id: i.copy_id, title: i.title, format: i.format, type: i.type, place: i.place })) };
+    },
+
+    /**
+     * Put what a shelf photo showed on the shelf, in the photo's order (left to right). Each entry is a copy already
+     * kept, or a new title with a type and format. The copies already on the shelf that the photo did not show stay,
+     * after these, in their old order.
+     */
+    async spineSave(placeId: number, entries: ({ copy_id: number } | { add: { title: string; type: string; format: string; creator?: string | null } })[]): Promise<Shelves> {
+      if (entries.length === 0) throw new Problem(400, 'Nothing to put on the shelf.');
+      return atomic(db, async (tx) => {
+        if (!(await tx.get('SELECT id FROM places WHERE id = ? AND owner_id = ?', [placeId, owner]))) throw new Problem(404, "That place isn't there to put them in");
+        const before = (await shelvesOf(tx, null)).spots.find((sp) => sp.place_id === placeId)?.copies ?? [];
+        const order: number[] = [];
+        for (const entry of entries) {
+          let id: number;
+          if ('copy_id' in entry) {
+            await ownedCopy(tx, entry.copy_id);
+            id = entry.copy_id;
+          } else {
+            const format = clean(entry.add.format, 60);
+            if (!format) throw new Problem(400, 'Say the format of each new title.');
+            const mediaId = await createIn(tx, { type: entry.add.type, title: entry.add.title, creator: entry.add.creator ?? null }, { format, place_id: placeId });
+            id = (await tx.get<{ id: number }>('SELECT MAX(id) AS id FROM media_copies WHERE media_id = ?', [mediaId]))!.id;
+          }
+          if (!order.includes(id)) order.push(id);
+        }
+        const rest = before.filter((c) => !order.includes(c));
+        for (const id of order) {
+          const was = (await tx.get<{ place_id: number | null }>('SELECT place_id FROM media_copies WHERE id = ?', [id]))!.place_id;
+          if (was !== placeId) await noteMove(tx, owner, { copy_id: id }, was, placeId, { day: todayOf(clock), at: now() });
+        }
+        for (const [n, id] of [...order, ...rest].entries()) await tx.run('UPDATE media_copies SET place_id = ?, shelf_order = ? WHERE id = ?', [placeId, n + 1, id]);
         return shelvesOf(tx, null);
       });
     },

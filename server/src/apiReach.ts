@@ -20,6 +20,7 @@ const IMPORT = 'brings in a file or a whole list, on its page, with a look first
 const GUNS = 'guns and ammunition can be among them';
 const SHARING = 'who can see what is chosen only on the page';
 const HOUSEHOLD = 'who is in the household is changed only in Settings';
+const PHOTO = 'a shelf photo, read on its page with a look before anything is saved';
 const PAGE = 'a step of a page (a camera scan or a cooking screen), not a record';
 
 /** Each address a key may use, as "METHOD path" (routeKey's shape: :id for a number). */
@@ -159,6 +160,7 @@ export const SHUT: Record<string, string> = {
   'GET garden/plants/:id/library': 'picks from the whole photo library', 'POST garden/plants/:id/photos/linked': 'picks from the whole photo library',
   'POST media/letterboxd/read': IMPORT, 'POST media/letterboxd': IMPORT, 'GET media/lists/:id/letterboxd': IMPORT,
   'POST media/list/read': IMPORT, 'POST media/list': IMPORT,
+  'POST media/shelves/:id/spines/match': PHOTO, 'POST media/shelves/:id/spines': PHOTO,
   'GET media/barcode': OUTSIDE,
   'POST media/grown-ups': SHARING,
   'GET plans/:id/cost': MONEY,
