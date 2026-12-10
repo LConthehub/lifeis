@@ -69,10 +69,10 @@ export default function Groceries() {
   const loadHome = useCallback(() => axios.get('/api/kitchen/grocery/at-home').then(({ data }) => { setHome(data); return data; }).catch(() => []), []);
   const load = useCallback(() => { axios.get('/api/kitchen/grocery').then(({ data }) => setItems(data)).catch(() => setItems([])); loadShop(); loadHome(); loadNext(); loadWish(); }, [loadShop, loadHome, loadNext, loadWish]);
   useEffect(() => { load(); }, [load]);
+  const [allergy, loadAllergy] = useAllergyStatus();
   if (!items || !shop) return null;
 
   const sign = shop.currency;
-  const [allergy, loadAllergy] = useAllergyStatus();
   const lineOf = (g) => shop.lines.find((l) => l.id === g.id) || { price_cents: null, saved_cents: 0, deal: null, size: '', assumed: false, last: null, coupons: [], usual_store: null, usual_size: '', likely_store: null, moved_to: null, store: null, estimate_cents: null, cheaper: null, taxable: false, treat: false, snap: null, snap_fix: null, snap_food: false };
   const add = async (e) => {
     e.preventDefault();

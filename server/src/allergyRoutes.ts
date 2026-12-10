@@ -5,7 +5,7 @@
 import { allergies, type Db } from '../../core/src/index.ts';
 import { read, type Context, type Route } from './http.ts';
 
-const ID = '(\d{1,15})';
+const ID = '([0-9]{1,15})';
 const at = (path: string) => new RegExp(`^/api/kitchen/allergies${path.replaceAll(':id', ID)}$`);
 
 export function allergyRoutes(db: Db): Route[] {
