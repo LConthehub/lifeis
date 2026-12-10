@@ -55,7 +55,7 @@ await page.screenshot({ path: shots + '/media-title.png' });
 await page.getByRole('link', { name: '← Collection' }).click(); await wait();
 await page.getByRole('button', { name: '+ Add' }).click();
 await field('What it is').selectOption('music'); await field('Title').fill('Rumours'); await field('Artist').fill('Fleetwood Mac');
-await page.getByPlaceholder('Vinyl, CD, Cassette').fill('Vinyl');
+await page.getByLabel("What it's on").fill('Vinyl');
 await page.getByRole('button', { name: 'Save' }).click(); await wait(900);
 await page.getByRole('link', { name: '← Collection' }).click(); await wait();
 await page.getByRole('button', { name: '+ Add' }).click();
