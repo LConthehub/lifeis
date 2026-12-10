@@ -246,6 +246,14 @@ it('the listing of what is owned leaves a not-owned title out, and Wanted only s
 it('upgrading from before lists: what was marked wanted is on its owner’s Wanted list, and nothing is deleted or rebuilt', async () => {
   // Put the database back to how version 49 left it (version 51's tables go first).
   await db.run('ALTER TABLE meal_plan DROP COLUMN leftover_id');
+  await db.run('ALTER TABLE places DROP COLUMN map_cols');
+  await db.run('ALTER TABLE places DROP COLUMN map_rows');
+  await db.run('ALTER TABLE places DROP COLUMN map_x');
+  await db.run('ALTER TABLE places DROP COLUMN map_y');
+  await db.run('ALTER TABLE places DROP COLUMN map_w');
+  await db.run('ALTER TABLE places DROP COLUMN map_h');
+  await db.run('DROP TABLE preserve_supplies');
+  await db.run('DROP TABLE preserve_batches');
   await db.run('DROP TABLE item_donations');
   await db.run('DROP TABLE donate_places');
   await db.run('DROP TABLE recipe_stars');

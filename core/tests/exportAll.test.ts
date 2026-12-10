@@ -4,6 +4,7 @@ import type { Db } from '../src/db.ts';
 import { bringInDownload, bringInPictures, csvField, csvText, exportEverything, KINDS, lookAtDownload, makeZip, readZip, splitDownload, type PictureIn } from '../src/exportAll.ts';
 import { cookingMode } from '../src/cookingMode.ts';
 import { inventory } from '../src/inventory.ts';
+import { roomMap } from '../src/roomMap.ts';
 import { kitchen } from '../src/kitchen.ts';
 import { calendar } from '../src/calendar.ts';
 import { licenses } from '../src/licenses.ts';
@@ -1161,4 +1162,39 @@ it('the tax rate, trip budget, and foods marked taxable or a treat go out, and t
   await kitchen(db, bob, clock).addGrocery({ label: 'Cookies' });
   const line = (await kitchen(db, bob, clock).listGrocery()).find((g) => g.label === 'Cookies')!;
   expect((await shopping(db, bob, clock).summary()).lines.find((l) => l.id === line.id)).toMatchObject({ taxable: true, treat: true });
+});
+
+it('a room map goes out and comes back: the grid, and the boxes each spot takes; a second time adds nothing; an older download still comes in', async () => {
+  const mine = inventory(db, ana, clock);
+  const room = (await db.run('INSERT INTO places (owner_id, parent_id, name, created_at) VALUES (?, NULL, ?, ?)', [ana, 'Garage', 'now'])).lastId;
+  const shelf = (await db.run('INSERT INTO places (owner_id, parent_id, name, created_at) VALUES (?, ?, ?, ?)', [ana, room, 'Tool shelf', 'now'])).lastId;
+  const loose = (await db.run('INSERT INTO places (owner_id, parent_id, name, created_at) VALUES (?, ?, ?, ?)', [ana, room, 'Loose bin', 'now'])).lastId;
+  expect((await mine.listPlaces()).length).toBe(3);
+  const map = roomMap(db, ana, clock);
+  await map.setGrid(room, 4, 3);
+  await map.placeSpot(room, shelf, { x: 1, y: 0, w: 2, h: 2 });
+  const split = await splitDownload((await exportEverything(db, ana, clock)).bytes);
+  const rows = rowsOf(split, 'places.csv');
+  expect(rows[0]).toContain('Map boxes across');
+  expect(rows.join('|')).toContain('Garage,');
+  const done = await bringIn(bob, (await exportEverything(db, ana, clock)).bytes, ['places']);
+  for (const kind of done.kinds) expect(kind.ok, `${kind.key}: ${kind.problem}`).toBe(true);
+  const theirRoom = (await inventory(db, bob, clock).listPlaces()).find((p) => p.name === 'Garage')!;
+  const theirs = await roomMap(db, bob, clock).get(theirRoom.id);
+  expect(theirs.grid).toEqual({ cols: 4, rows: 3 });
+  expect(theirs.spots.map((s) => [s.name, s.box])).toEqual([['Tool shelf', { x: 1, y: 0, w: 2, h: 2 }], ['Loose bin', null]]);
+  expect(loose).toBeGreaterThan(0);
+  const again = await bringIn(bob, (await exportEverything(db, ana, clock)).bytes, ['places']);
+  for (const kind of again.kinds) expect(kind.fresh, kind.key).toBe(0);
+  // A download from before room maps has no map columns: the places still come in, with no map.
+  const old = await splitDownload((await exportEverything(db, ana, clock)).bytes);
+  const lines = old.files['places.csv']!.split(/\r?\n/);
+  const keep = lines[0]!.split(',').indexOf('Things in it') + 1;
+  old.files['places.csv'] = lines.map((l) => l.split(',').slice(0, keep).join(',')).join('\r\n');
+  const carl = (await db.run("INSERT INTO users (username, password_hash, created_at) VALUES ('carl', 'x', 'now')")).lastId;
+  const older = await bringInDownload(db, carl, old.files, ['places'], clock);
+  for (const kind of older.kinds) expect(kind.ok, `${kind.key}: ${kind.problem}`).toBe(true);
+  const carlRoom = (await inventory(db, carl, clock).listPlaces()).find((p) => p.name === 'Garage')!;
+  expect((await roomMap(db, carl, clock).get(carlRoom.id)).grid).toBeNull();
+  expect((await inventory(db, carl, clock).listPlaces()).map((p) => p.name).sort()).toEqual(['Garage', 'Loose bin', 'Tool shelf']);
 });

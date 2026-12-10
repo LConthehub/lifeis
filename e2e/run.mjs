@@ -32,6 +32,7 @@ const root = path.resolve(here, '..');
 const TRIAL = ['trial', 'trial-only-password-8021'];
 const SUITE = [
   { specs: ['books-and-places'] },
+  { specs: ['room-map'] },
   { specs: ['friendly-search'] },
   { specs: ['name-it-now'] },
   { specs: ['fill-a-place', 'gear-and-copy-history'], online: true },

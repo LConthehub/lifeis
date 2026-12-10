@@ -23,6 +23,7 @@ const telHref = (phone) => `tel:${phone.replace(/[^0-9+]/g, '')}`;
 export default function ManualPage() {
   const [manual, setManual] = useState(null);
   const [places, setPlaces] = useState([]);
+  const [maps, setMaps] = useState([]);              // rooms that have a map (only an adult can look)
   const [editing, setEditing] = useState(null);       // an entry, or { section, title } for a new one
   // The sheets for paper: which way to print (the full manual unless another was chosen; ?sheet=zine opens it that way), the
   // links this person can see, the pets' routines, and the Wi-Fi code, drawn here in the browser.
@@ -34,6 +35,7 @@ export default function ManualPage() {
   useEffect(() => {
     axios.get('/api/manual').then(({ data }) => setManual(data)).catch(() => setManual(false));
     axios.get('/api/things/places').then(({ data }) => setPlaces(data)).catch(() => {});
+    axios.get('/api/things/maps').then(({ data }) => setMaps(data)).catch(() => {});
     axios.get('/api/home-services').then(({ data }) => setServices(data.services ?? [])).catch(() => {});
     axios.get('/api/routines').then(({ data }) => setRoutines(data)).catch(() => {});
   }, []);
@@ -126,6 +128,10 @@ export default function ManualPage() {
           )}
         </section>
       </div>
+
+      {maps.length > 0 && (
+        <p className="text-sm text-gray-600 dark:text-life-200 print:hidden">Room maps: {maps.map((m, n) => <span key={m.id}>{n > 0 && ', '}<Link to={`/things/places/${m.id}/map`} className="inline-flex min-h-[44px] items-center underline">{m.name}</Link></span>)}</p>
+      )}
 
       {editing && (
         <Modal title={editing.id ? editing.title : 'For the manual'} onClose={() => setEditing(null)}>

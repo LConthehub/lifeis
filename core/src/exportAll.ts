@@ -26,6 +26,7 @@ import { reachOf, within } from './household.ts';
 import { guardOfKindName, readyByKey } from './catalog.ts';
 import { MAX_SAFE_NOTE, MAX_TEMP_F, MIN_TEMP_F, SAFE_USES, STOVES } from './safeFor.ts';
 import { assetLabel, assetNumber, GONE_HOW, placePaths } from './inventory.ts';
+import { fits, MAX_ACROSS, MAX_DOWN } from './roomMap.ts';
 import { kitchen } from './kitchen.ts';
 import { stepKey } from './cookingMode.ts';
 import { readChoices } from './foodWords.ts';
@@ -412,12 +413,13 @@ async function gather(q: Queries, owner: number, today: string, out: Out): Promi
   const missing: string[] = [];
 
   // ---------- places ----------
-  const placeRows = await all('SELECT id, parent_id, name, note, box_state, box_destination FROM places WHERE owner_id = ?');
+  const placeRows = await all('SELECT id, parent_id, name, note, box_state, box_destination, map_cols, map_rows, map_x, map_y, map_w, map_h FROM places WHERE owner_id = ?');
   const paths = placePaths(placeRows.map((p) => ({ id: p.id as number, parent_id: num(p.parent_id), name: str(p.name), note: null })));
   const where = (id: Value | undefined): string => (typeof id === 'number' ? paths.get(id) ?? '' : '');
   const inPlace = new Map((await all('SELECT place_id, COUNT(*) AS n FROM items WHERE owner_id = ? AND place_id IS NOT NULL GROUP BY place_id')).map((r) => [r.place_id as number, r.n as number]));
-  out.csv('places.csv', ['Place', 'Note', 'Box packed', 'Box is going to', 'Things in it'],
-    placeRows.map((p) => [where(p.id), str(p.note), str(p.box_state), str(p.box_destination), inPlace.get(p.id as number) ?? 0])
+  out.csv('places.csv', ['Place', 'Note', 'Box packed', 'Box is going to', 'Things in it', 'Map boxes across', 'Map boxes down', 'Map column', 'Map row', 'Map width', 'Map height'],
+    placeRows.map((p) => [where(p.id), str(p.note), str(p.box_state), str(p.box_destination), inPlace.get(p.id as number) ?? 0,
+      num(p.map_cols) ?? '', num(p.map_rows) ?? '', typeof p.map_x === 'number' ? p.map_x + 1 : '', typeof p.map_y === 'number' ? p.map_y + 1 : '', num(p.map_w) ?? '', num(p.map_h) ?? ''])
       .sort((a, b) => String(a[0]).toLowerCase() < String(b[0]).toLowerCase() ? -1 : 1));
 
   // ---------- recipes, the week's meals, the grocery list, the pantry ----------
@@ -1145,7 +1147,7 @@ const FILE_ABOUT: [string, string][] = [
   ['coupons.csv', 'Coupons.'],
   ['stores.csv', 'The stores you use, to choose from.'],
   ['barcodes.csv', 'The barcodes you taught Life Is for groceries: which ingredient each is, its product name and its size.'],
-  ['places.csv', 'Every place (a room, a shelf, a box) as its full path, such as Sewing room › Shelf 2.'],
+  ['places.csv', 'Every place (a room, a shelf, a box) as its full path, such as Sewing room › Shelf 2, with the room map: the grid size of a room, and the boxes a spot takes on it.'],
   ['kinds.csv', 'The kinds of thing you have (Fabric, Seeds) and the fields each has, with which ready-made kind it came from and whether it asks what a thing is safe for.'],
   ['things.csv', 'Everything you keep: where it is, how many, what it cost and is worth, model and serial number, warranty, asset number, whether it is insured, whether it has gone (sold, given away, thrown out or stolen), who a private thing is shared with, and a column for each field of its kind.'],
   ['thing-own-fields.csv', 'The fields you added to one thing yourself: a name and a value for each.'],
@@ -1480,6 +1482,16 @@ const importers: Record<string, Importer> = {
       const state = cellOf(row, 'Box packed');
       await c.tx.run('UPDATE places SET note = ?, box_state = ?, box_destination = ? WHERE id = ?',
         [clean(row.note, 500), ['packing', 'packed', 'moved', 'unpacked'].includes(state) ? state : null, clean(cellOf(row, 'Box is going to'), 200), id]);
+      // The room map: a room's grid, and a spot's boxes on its room's grid (counted from 1 in the file). Anything that does not fit is left off.
+      const [cols, rows] = [wholeOf(cellOf(row, 'Map boxes across')), wholeOf(cellOf(row, 'Map boxes down'))];
+      if (cols !== null && rows !== null && cols >= 1 && rows >= 1 && cols <= MAX_ACROSS && rows <= MAX_DOWN) {
+        await c.tx.run('UPDATE places SET map_cols = ?, map_rows = ? WHERE id = ?', [cols, rows, id]);
+      }
+      const [mx, my, mw, mh] = ['Map column', 'Map row', 'Map width', 'Map height'].map((h) => wholeOf(cellOf(row, h)));
+      const room = await c.tx.get<{ map_cols: number | null; map_rows: number | null }>('SELECT r.map_cols, r.map_rows FROM places p JOIN places r ON r.id = p.parent_id WHERE p.id = ?', [id]);
+      if (room?.map_cols && room.map_rows && mx != null && my != null && mw != null && mh != null && fits({ x: mx - 1, y: my - 1, w: mw, h: mh }, room.map_cols, room.map_rows)) {
+        await c.tx.run('UPDATE places SET map_x = ?, map_y = ?, map_w = ?, map_h = ? WHERE id = ?', [mx - 1, my - 1, mw, mh, id]);
+      }
       d.fresh += 1;
     }
     return d;
