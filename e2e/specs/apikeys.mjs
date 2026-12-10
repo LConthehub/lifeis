@@ -81,6 +81,43 @@ say('deleting asks first', /Delete "Kitchen script"\? It stops working at once\.
 await card.getByRole('button', { name: 'Yes, delete it' }).click(); await wait(1000);
 say('then it is gone', /You have no API keys\./.test(await card.innerText()));
 
+// ---------- A key that acts as a kid ----------
+const asAdult = async (method, address, body) => { const r = await page.request.fetch(base + address, { method, data: body }); return { status: r.status(), json: await r.json().catch(() => null) }; };
+const kids = (await asAdult('POST', '/api/things/upkeep/members', { name: 'Charlie' })).json;
+const charlie = kids.find((m) => m.name === 'Charlie');
+say('a child is in the household', Boolean(charlie));
+say('Charlie gets a kid sign-in', (await asAdult('POST', '/api/household/signins', { kind: 'kid', username: 'charlie-keys', password: 'kid-only-password-4417', child: charlie.id })).status === 201);
+await asAdult('POST', '/api/media', { type: 'film', title: 'Family Picnic Film', copy: { format: 'DVD' } });
+await asAdult('POST', '/api/media', { type: 'film', title: 'Late Night Grown-ups Film', grown_ups: true, copy: { format: 'DVD' } });
+await page.goto(base + '/'); await wait(400);
+await page.goto(base + '/settings/connections#api-keys'); await wait(1500);
+const kidShot = async (name) => { await card.scrollIntoViewIfNeeded(); await card.screenshot({ path: `${shots}/kidkeys-${name}-375.png` }); };
+await card.getByRole('button', { name: 'Make an API key' }).click(); await wait(300);
+await card.getByLabel('For', { exact: true }).selectOption({ label: 'Charlie' }); await wait(200);
+t = await card.innerText();
+say('it says the key acts as Charlie and sees only what he can see', /This key acts as Charlie. It sees only what Charlie can see./.test(t));
+say('only parts a kid may reach are offered', (await card.getByLabel('Media').count()) > 0 && (await card.getByLabel('Things and places').count()) === 0 && (await card.getByLabel('Jottings').count()) === 0 && (await card.getByLabel('Projects').count()) === 0);
+await card.getByLabel('What is it for? (a name)').fill('Hall display');
+await card.getByLabel('Media').selectOption('read');
+await card.getByLabel('Your password, to make it').fill('trial-only-password-8021');
+await kidShot('making');
+await card.getByRole('button', { name: 'Make the key' }).click(); await wait(1000);
+const kidKey = (await card.locator('[data-new-api-key]').innerText()).match(/lip_[A-Za-z0-9_-]{43}/)?.[0];
+say('the kid key is shown once', Boolean(kidKey));
+await card.getByRole('button', { name: "I've copied it" }).click(); await wait(300);
+t = await card.locator('[data-api-key]').first().innerText();
+say('the list marks it "For Charlie"', /For Charlie/.test(t) && /acts as Charlie/.test(t));
+await kidShot('listed');
+r = await script(kidKey, 'GET', '/api/media');
+say('the kid key sees the family title and not the grown-ups one', r.status === 200 && r.text.includes('Family Picnic Film') && !r.text.includes('Grown-ups Film'));
+r = await script(kidKey, 'GET', '/api/money/budget');
+say('and no money', r.status === 403);
+await card.getByRole('button', { name: 'Turn off Hall display' }).click(); await wait(800);
+r = await script(kidKey, 'GET', '/api/media');
+say('turned off, the kid key stops at once: ' + r.status, r.status === 401);
+await card.getByRole('button', { name: 'Delete Hall display' }).click(); await wait(300);
+await card.getByRole('button', { name: 'Yes, delete it' }).click(); await wait(1000);
+
 say('Settings fits 375px with no sideways scroll', await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth));
 const small = await tooSmall([card.locator('button'), card.locator('input'), card.locator('select')]);
 say('controls are at least 44px tall: ' + JSON.stringify(small), small.length === 0);
