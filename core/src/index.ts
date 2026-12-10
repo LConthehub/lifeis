@@ -199,3 +199,6 @@ export { KEY_ACTIONS, isKeyAction, voice, splitGroceries, spokenList, spokenTime
 export type { KeyAction } from './voice.ts';
 export { PAUSABLE, isPaused, pausedKinds, setPaused, unlessPaused, unlessPausedAll, type Pausable, type PausedKinds } from './paused.ts';
 export { seenByOthers, type SeenByOthers } from './privacyCheck.ts';
+export { findBookRecipes, refuseLocked, DRM_MESSAGE, BOOK_MARK, MAX_BOOK_RECIPES, pageBlocks, decodeText } from './bookRecipes.ts';
+export type { Book, BookChapter, BookFiles, BookRecipe } from './bookRecipes.ts';
+export { bookImportOn, setBookImport, notFromBook, fromBook, BOOK_SERVICE as BOOK_IMPORT_SERVICE } from './bookImport.ts';

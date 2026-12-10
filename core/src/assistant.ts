@@ -35,6 +35,7 @@ import { projects } from './projects.ts';
 import { addDays, clean, dayNumber, todayOf, type Clock } from './small.ts';
 import { MEDIA_TYPES as MEDIA_KINDS } from './media.ts';
 import { attachTags } from './tags.ts';
+import { notFromBook } from './bookImport.ts';
 import { twoWeeks } from './twoWeeks.ts';
 
 export const ASSISTANT_SERVICE = {
@@ -346,10 +347,10 @@ export function assistant(db: Db, owner: number, clock: Clock = () => new Date()
   // Things, projects, spending and media are the person's own (and spending categories shared with them).
 
   async function recipeList(reach: number[]) {
-    const recipes = (await attachTags(db, owner, 'recipe', await db.all<{ id: number; title: string }>(`SELECT id, title FROM recipes WHERE ${within('owner_id', reach)} ORDER BY title`)))
+    const recipes = (await attachTags(db, owner, 'recipe', await db.all<{ id: number; title: string }>(`SELECT id, title FROM recipes WHERE ${within('owner_id', reach)} AND ${notFromBook()} ORDER BY title`)))
       .map((r) => ({ id: r.id, title: r.title, tags: r.tag_list.map((t) => t.name).join(',') }));
     const lines = await db.all<{ recipe_id: number; text: string }>(
-      `SELECT l.recipe_id, l.text FROM recipe_lines l JOIN recipes r ON r.id = l.recipe_id WHERE ${within('r.owner_id', reach)} AND l.part = 'ingredients' AND l.is_heading = 0 ORDER BY l.recipe_id, l.sort_order`);
+      `SELECT l.recipe_id, l.text FROM recipe_lines l JOIN recipes r ON r.id = l.recipe_id WHERE ${within('r.owner_id', reach)} AND ${notFromBook('r')} AND l.part = 'ingredients' AND l.is_heading = 0 ORDER BY l.recipe_id, l.sort_order`);
     return recipes.map((r) => ({ ...r, ingredients: lines.filter((l) => l.recipe_id === r.id).map((l) => l.text).slice(0, 40) }));
   }
   const pantryList = async (reach: number[]) => (await db.all<{ name: string; quantity: number | null; unit: string | null; expires_on: string | null }>(
@@ -521,7 +522,7 @@ export function assistant(db: Db, owner: number, clock: Clock = () => new Date()
         const meal = text(input, 'meal', 20);
         if (!['breakfast', 'lunch', 'dinner', 'snack'].includes(meal)) throw new Problem(400, 'Pick one meal: breakfast, lunch, dinner or snack.');
         const asked = text(input, 'recipe', 200);
-        const recipe = asked ? (await db.all<{ id: number; title: string }>(`SELECT id, title FROM recipes WHERE ${within('owner_id', reach)}`)).find((r) => r.title.toLowerCase() === asked.toLowerCase()) : undefined;
+        const recipe = asked ? (await db.all<{ id: number; title: string }>(`SELECT id, title FROM recipes WHERE ${within('owner_id', reach)} AND ${notFromBook()}`)).find((r) => r.title.toLowerCase() === asked.toLowerCase()) : undefined;
         if (asked && !recipe) throw new Problem(400, `There is no recipe called "${asked}". Use a title from get_recipes, or a title for a meal with no recipe.`);
         const title = recipe?.title ?? text(input, 'title', 200);
         if (!title) throw new Problem(400, 'Give a recipe or say what the meal is.');

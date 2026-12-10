@@ -27,6 +27,7 @@ import type { Reach } from './connectionRoutes.ts';
 import { cookTimers, type CookTimers } from './cookTimers.ts';
 import { cookingTimerRoutes, sendFinished } from './cookingTimerRoutes.ts';
 import { everydayRoutes } from './everydayRoutes.ts';
+import { bookImportRoutes, BOOK_PATH, MAX_BOOK_BODY_BYTES } from './bookImportRoutes.ts';
 import { backupCopyRoutes } from './backupCopyRoutes.ts';
 import type { CopyTools } from '../../core/src/index.ts';
 import { pages } from './pages.ts';
@@ -405,6 +406,8 @@ export function createApp(options: Options) {
 
     ...cookingTimerRoutes(timers),
     ...backupCopyRoutes(db, options.backupCopy),
+    // Recipes from a book: only here, on the server. The phone app that keeps data on the phone never has these (bookImportRoutes.ts).
+    ...bookImportRoutes(db, { demo: Boolean(options.demo) }),
     ...everydayRoutes(db, { fetcher: outside, reach: options.reach, mail: options.mail, photos: options.photos, calendars: options.calendars, bank: options.bank, assistant: options.assistant, push: options.push }),
   ];
 
@@ -499,7 +502,7 @@ export function createApp(options: Options) {
     if (!route) throw new Refusal(405, 'Method not allowed');
     const signedIn = user ?? { id: 0, username: '', name: '', is_admin: false, kind: 'adult' as const };
     const theirClock = clockFor(req);
-    const body = SAFE_METHODS.has(method) ? {} : await readBody(req, /^\/api\/things\/items\/\d+\/documents$/.test(path) ? MAX_PAPER_BODY_BYTES : undefined);
+    const body = SAFE_METHODS.has(method) ? {} : await readBody(req, /^\/api\/things\/items\/\d+\/documents$/.test(path) ? MAX_PAPER_BODY_BYTES : BOOK_PATH.test(path) ? MAX_BOOK_BODY_BYTES : undefined);
     if (byApiKey) {
       // An API key only reaches the addresses listed for it, never a gun or ammunition, and never sees an amount or a gift (apiReach.ts).
       if (!keyMayUse(method, route[1], path)) throw new Refusal(403, "API keys can't reach that part of Life Is.");

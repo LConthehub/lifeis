@@ -30,6 +30,8 @@ import { attachTags, onlyTagged, setByNames, tagsOnto, unlink, type TagRef } fro
 import { addDays, clean, dayNumber, inOrder, labelKey, pictureType, rounded, stamp, todayOf, type Clock } from './small.ts';
 import { cut, folderName, linesAsText, readImport, splitLines, TEXT_LIMIT, toSchemaOrg, type TextLine } from './recipeText.ts';
 import { MAX_PASTED_GROCERIES, readGroceryList, readRecipeFile, recipeKey, type RecipeFile, type Unread } from './recipeFiles.ts';
+import { BOOK_MARK, MAX_BOOK_RECIPES } from './bookRecipes.ts';
+import { notFromBook } from './bookImport.ts';
 import { barcodeKey } from './media.ts';
 import { OWN_AISLE_ORDER, sizeOf } from './shopping.ts';
 import { alike, foodKey, forShopper, neverBought, plainName, readChoices, readLine, sameFoodKeys } from './foodWords.ts';
@@ -1860,10 +1862,12 @@ export function kitchen(db: Db, owner: number, clock: Clock = () => new Date()) 
      * The recipes. `starred` keeps the ones with a star: the household's go-to or the person's own. `goTo` keeps
      * only the household's go-tos (what the connector reads).
      */
-    async listRecipes(find: { q?: string | null; tag?: number | string | null; starred?: boolean; goTo?: boolean } = {}): Promise<RecipeSummary[]> {
+    /** `outward`: the list is going to somewhere outside Life Is (an AI app, the assistant), so recipes from a book are left out. */
+    async listRecipes(find: { q?: string | null; tag?: number | string | null; starred?: boolean; goTo?: boolean; outward?: boolean } = {}): Promise<RecipeSummary[]> {
       let sql = `SELECT id, title, description, servings, prep_minutes, cook_minutes, updated_at, rating, nutrition, go_to, EXISTS(SELECT 1 FROM recipe_stars s WHERE s.recipe_id = recipes.id AND s.user_id = ?) AS starred, (SELECT p.added_at FROM recipe_photos p WHERE p.recipe_id = recipes.id) AS photo_added_at FROM recipes WHERE ${mine()}`;
       const args: Value[] = [owner];
       if (find.goTo) sql += ' AND go_to = 1';
+      if (find.outward) sql += ` AND ${notFromBook()}`;
       if (find.starred) {
         sql += ' AND (go_to = 1 OR EXISTS(SELECT 1 FROM recipe_stars s WHERE s.recipe_id = recipes.id AND s.user_id = ?))';
         args.push(owner);
@@ -2077,6 +2081,31 @@ export function kitchen(db: Db, owner: number, clock: Clock = () => new Date()) 
     },
 
     /**
+     * Recipes found in a book, kept all in one change. Each is marked as from the book ("Book: <title>"), which keeps
+     * it private to the household (bookImport.ts). A recipe already here (same name and first ingredient) is left alone.
+     */
+    async bringInBookRecipes(bookTitle: string, found: RecipeInput[]): Promise<{ added: number; already: number; ids: number[]; failed: Unread[] }> {
+      if (found.length > MAX_BOOK_RECIPES) throw new Problem(400, `Keep it to ${MAX_BOOK_RECIPES} recipes at a time`);
+      const source = cut(`${BOOK_MARK}${bookTitle.trim() || 'a book'}`, 1000);
+      return atomic(db, async (tx) => {
+        const kept = await keptRecipeKeys(tx);
+        const ids: number[] = [];
+        const failed: Unread[] = [];
+        let already = 0;
+        for (const one of found) {
+          const input: RecipeInput = { title: one.title, description: one.description ?? null, servings: one.servings ?? null, prep_minutes: one.prep_minutes ?? null,
+            cook_minutes: one.cook_minutes ?? null, ingredients_text: one.ingredients_text ?? null, steps_text: one.steps_text ?? null, notes: one.notes ?? null, source_url: source };
+          try { recipeValues(input); } catch (problem) { failed.push({ name: String(one.title ?? '').slice(0, 100), why: problem instanceof Problem ? problem.message : "It couldn't be read" }); continue; }
+          const key = recipeKey(input.title, input.ingredients_text);
+          if (kept.has(key)) { already += 1; continue; }
+          ids.push(await createIn(tx, input));
+          kept.add(key);
+        }
+        return { added: ids.length, already, ids, failed };
+      });
+    },
+
+    /**
      * Every recipe as a Nextcloud Cookbook folder (recipe.json in a folder named after it). Put them in the
      * Recipes folder in your Nextcloud and the Cookbook app shows them. The place Life Is runs turns these
      * into a zip or writes them to a folder.
@@ -2084,7 +2113,8 @@ export function kitchen(db: Db, owner: number, clock: Clock = () => new Date()) 
     async exportRecipes(): Promise<ExportFile[]> {
       const files: ExportFile[] = [];
       const used = new Set<string>();
-      for (const { id } of await db.all<{ id: number }>(`SELECT id FROM recipes WHERE ${mine()} ORDER BY id`)) {
+      // Recipes from a book stay private to the household, so they are never put in a download made to share.
+      for (const { id } of await db.all<{ id: number }>(`SELECT id FROM recipes WHERE ${mine()} AND ${notFromBook()} ORDER BY id`)) {
         const recipe = await readRecipe(db, id);
         const name = folderName(recipe.title, used);
         files.push({ path: `Recipes/${name}/recipe.json`, text: JSON.stringify(toSchemaOrg(recipe), null, 2) });
