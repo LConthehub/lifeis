@@ -34,7 +34,7 @@ export default function SpineReader({ spot, onSaved, onClose }) {
     setShowMatched(false);
     setReview({
       copies: data.copies, note,
-      rows: data.spines.map((s, n) => ({ n: n + 1, title: s.title, creator: s.creator, format: s.format, column: s.column, status: s.status, blank: !s.title, lying: s.lying, pick: s.copy_id ? `copy:${s.copy_id}` : 'new', type: s.type, newFormat: s.guess_format })),
+      rows: data.spines.map((s, n) => ({ n: n + 1, title: s.title, creator: s.creator, format: s.format, column: s.column, status: s.status, blank: !s.title, lying: s.lying, pick: s.status === 'check' ? '' : s.copy_id ? `copy:${s.copy_id}` : 'new', type: s.type, newFormat: s.guess_format })),
     });
   };
   const readWithModel = async (e) => {
@@ -76,6 +76,12 @@ export default function SpineReader({ spot, onSaved, onClose }) {
   const setAllNew = (change) => setReview((r) => ({ ...r, rows: r.rows.map((x) => (x.pick === 'new' ? { ...x, ...change } : x)) }));
   const save = async () => {
     setError('');
+    const needChoice = kept.filter((r) => r.pick === '').map((r) => r.n);
+    if (needChoice.length) {
+      setShowMatched(false);
+      setError(`Choose what spine ${needChoice.join(', ')} is, or choose Leave out.`);
+      return;
+    }
     const needTitle = kept.filter((r) => r.pick === 'new' && !r.title.trim()).map((r) => r.n);
     const needFormat = kept.filter((r) => r.pick === 'new' && r.title.trim() && !r.newFormat.trim()).map((r) => r.n);
     if (needTitle.length || needFormat.length) {
@@ -118,6 +124,7 @@ export default function SpineReader({ spot, onSaved, onClose }) {
         </div>
       )}
       {open && <select value={r.pick} onChange={(e) => setRow(r.n, { pick: e.target.value })} aria-label={`What spine ${r.n}, ${r.title || r.creator}, is`} className={`${inputClass} min-h-[44px]`}>
+        {r.pick === '' && <option value="" disabled>Choose one</option>}
         <option value="new">Add as new</option>
         <option value="skip">Leave out</option>
         {review.copies.map((c) => <option key={c.copy_id} value={`copy:${c.copy_id}`}>{c.title} ({c.format}){c.place ? ` · ${c.place}` : ' · no spot'}</option>)}
@@ -147,7 +154,7 @@ export default function SpineReader({ spot, onSaved, onClose }) {
             {withModel ? (
               <div className="space-y-2 rounded-lg bg-life-50 p-3 dark:bg-life-700">
                 <p className="text-sm text-gray-700 dark:text-life-100" data-spine-sends>
-                  The photo alone goes to {helper.model || 'your model'} at {host}{helper.local ? ', on your own computer or network' : ', a cloud AI'}. None of your records go with it, and it is not kept. Nothing is saved until you tap Save.
+                  The photo alone goes to {helper.photo_model || helper.model || 'your model'} at {host}{helper.local ? ', on your own computer or network' : ', a cloud AI'}. None of your records go with it, and it is not kept. Nothing is saved until you tap Save.
                 </p>
                 <label className={`${quietButtonClass} cursor-pointer ${busy ? 'pointer-events-none opacity-50' : ''}`}>
                   Choose or take a photo <AiBadge className="ml-1" />
