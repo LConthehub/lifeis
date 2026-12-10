@@ -1,6 +1,49 @@
-// The language dates and numbers are written in. It follows the app's words, not the phone: the words are
-// English, so a phone set to Spanish still gets English weekdays. An English phone keeps its own habits (a
-// British phone writes the day before the month).
+// The language the app's words are in, and with it how dates and numbers are written.
+//
+// The English words are the keys: t('Add') looks "Add" up in the chosen language and shows the English when
+// there is nothing there, so a screen that is only partly translated still reads.
+//   t('Add {name}', { name })            words with something dropped in
+//   plural(n, '{n} item', '{n} items')   words that change with a number (a language may need more than two forms)
+// The words for each language are in lang/<code>.js. Choosing a language reloads the page.
+import es from './lang/es.js';
+import ru from './lang/ru.js';
+import tr from './lang/tr.js';
+
+const WORDS = { es, ru, tr };
+/** Each language by its own name, which is how a person looking for theirs will spot it. */
+export const LANGUAGES = [['en', 'English'], ['es', 'Español'], ['ru', 'Русский'], ['tr', 'Türkçe']];
+const KEY = 'lifeis.language';
+
+// Only what the person picked: the phone's language is not followed until every screen is translated.
+function chosen() {
+  try { const code = window.localStorage.getItem(KEY); return WORDS[code] ? code : 'en'; } catch { return 'en'; }
+}
+export const language = chosen();
+if (typeof document !== 'undefined') document.documentElement.lang = language;
+
+export function setLanguage(code) {
+  try { window.localStorage.setItem(KEY, code); } catch { return; /* storage is blocked: the words stay as they are */ }
+  window.location.reload();
+}
+
+const fill = (words, values) => (values ? words.replace(/\{(\w+)\}/g, (whole, name) => (name in values ? String(values[name]) : whole)) : words);
+
+export function t(english, values) {
+  const found = WORDS[language]?.[english];
+  return fill(typeof found === 'string' ? found : english, values);
+}
+
+const forms = new Intl.PluralRules(language);
+export function plural(n, one, other, values) {
+  const found = WORDS[language]?.[other];
+  // A language's entry is { one, few, many, other }, under the English plural.
+  const words = found ? found[forms.select(n)] ?? found.other : (n === 1 ? one : other);
+  return fill(words, { n, ...values });
+}
+
+// An English phone keeps its own habits (a British phone writes the day before the month). A phone set to
+// Spanish, with the app in English, still gets English weekdays.
 export function dateLocale(wanted = typeof navigator === 'undefined' ? [] : navigator.languages ?? [navigator.language]) {
-  return [...wanted].find((tag) => /^en(-|$)/i.test(tag ?? '')) ?? 'en-US';
+  const mine = [...wanted].find((tag) => (tag ?? '').toLowerCase().split('-')[0] === language);
+  return mine ?? (language === 'en' ? 'en-US' : language);
 }

@@ -4,6 +4,7 @@ import { Link, useNavigate } from 'react-router-dom';
 import axios from 'axios';
 import { useDialogFocus } from './ui';
 import { readSafeQuestion } from './SafeFor';
+import { t } from '../lang.js';
 
 const Recognition = typeof window !== 'undefined' ? (window.SpeechRecognition || window.webkitSpeechRecognition) : undefined;
 
@@ -45,12 +46,12 @@ export default function Search() {
   }, [open]);
   return (
     <>
-      <button type="button" onClick={() => setOpen(true)} aria-label="Search everything in Life Is"
+      <button type="button" onClick={() => setOpen(true)} aria-label={t('Search everything in Life Is')}
         className="flex items-center gap-2 rounded-full bg-white/10 px-2.5 py-1.5 sm:px-3 text-left text-sm text-white/90 hover:bg-white/20">
         <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="2" className="h-4 w-4 shrink-0" aria-hidden="true">
           <circle cx="8.5" cy="8.5" r="5.5" /><path d="M13 13l4 4" strokeLinecap="round" />
         </svg>
-        <span className="hidden lg:inline">Search…</span>
+        <span className="hidden lg:inline">{t('Search…')}</span>
         <kbd className="hidden rounded bg-white/10 px-1.5 font-sans text-[11px] text-white lg:inline">/</kbd>
       </button>
       {open && <SearchWindow onClose={() => setOpen(false)} />}

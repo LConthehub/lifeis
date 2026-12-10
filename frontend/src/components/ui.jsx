@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
-import { dateLocale } from '../lang.js';
+import { dateLocale, t } from '../lang.js';
 
 export const inputClass = 'min-h-11 w-full rounded-xl border border-life-200 bg-card px-3 py-2 text-sm text-gray-800 focus:border-life-500 focus:outline-none focus:ring-2 focus:ring-life-200 dark:border-life-700 dark:bg-life-800 dark:text-life-50';
 export const buttonClass = 'inline-flex min-h-11 items-center justify-center rounded-full bg-gradient-to-br from-life-500 to-life-700 px-4 py-2 text-sm font-semibold text-white shadow-md shadow-life-800/25 hover:from-life-600 hover:to-life-800 disabled:opacity-50';
@@ -14,7 +14,7 @@ export const actionClass = 'inline-flex min-h-11 items-center justify-center rou
  * row of buttons (a flex-wrap row); the tools open on a line of their own under that row. `startOpen` opens it
  * when one of its tools is in use (a tag picked, say), so nothing in use is ever hidden.
  */
-export function MoreTools({ children, startOpen = false, label = 'More' }) {
+export function MoreTools({ children, startOpen = false, label = t('More') }) {
   const [open, setOpen] = useState(startOpen);
   useEffect(() => { if (startOpen) setOpen(true); }, [startOpen]);
   return (

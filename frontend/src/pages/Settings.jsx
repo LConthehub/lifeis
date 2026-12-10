@@ -32,7 +32,7 @@ import UnlockButtons, { AddWindows } from '../components/UnlockButtons';
 import SecondCopy from '../components/SecondCopy';
 import ServiceRow from '../components/ServiceRow';
 import { TickerSwitch } from '../components/Ticker';
-import { dateLocale } from '../lang.js';
+import { LANGUAGES, dateLocale, language, setLanguage, t } from '../lang.js';
 
 const IDLE_TEXT = { 5: '5 minutes', 15: '15 minutes', 30: '30 minutes', 60: '1 hour', 120: '2 hours', 480: '8 hours', 0: 'Stay signed in' };
 
@@ -53,7 +53,7 @@ const GROUPS = [
       { id: 'snap', title: 'SNAP / EBT', words: 'snap ebt food stamps groceries tag eligible counts benefits shopping', render: () => <SnapSetting /> },
       { id: 'allergies', title: 'Allergies', words: 'allergy allergies allergen label dairy eggs peanuts nuts wheat soy fish shellfish sesame swap swaps food check', render: () => <section className={cardClass}><AllergySetup /></section> },
       { id: 'mail-page', title: 'Mail', words: 'mail inbox email letters messages read', render: () => <MailSetting /> },
-      { id: 'look', title: 'Look', words: 'theme dark mode light night day colour color appearance device system brown cream mushroom', render: () => <Look /> },
+      { id: 'look', title: 'Look', words: 'theme dark mode light night day colour color appearance device system brown cream mushroom language', render: () => <Look /> },
     ],
   },
   {
@@ -176,6 +176,14 @@ function Look() {
           ))}
         </div>
       </fieldset>
+      <div className="mt-3" data-language>
+        <label className="flex flex-wrap items-center gap-2 text-sm font-semibold text-life-800 dark:text-life-50">{t('Language')}
+          <select value={language} onChange={(e) => setLanguage(e.target.value)} className={`${inputClass} min-h-[44px] !w-48 font-normal`}>
+            {LANGUAGES.map(([code, name]) => <option key={code} value={code} lang={code}>{name}</option>)}
+          </select>
+        </label>
+        <p className="mt-1 text-xs text-gray-600 dark:text-life-200">{t('So far the menus and Groceries are translated. The rest stays in English.')}</p>
+      </div>
       <TickerSwitch />
     </Titled>
   );

@@ -6,6 +6,7 @@ import ServiceRow from './ServiceRow';
 import AiBadge from './AiBadge';
 import { OnOffBox, ForgetIt } from './OnOff';
 import { chat, clearChat, useChat } from '../assistantChat';
+import { t } from '../lang.js';
 import { Field, inputClass, buttonClass, quietButtonClass, errorMessage } from './ui';
 
 const AREAS = [
@@ -443,9 +444,9 @@ export function ChatButton({ onHome = false, path = '' }) {
   if (!on) return null;
   return (
     <>
-      <button ref={button} type="button" onClick={() => setOpen(true)} aria-label="Ask Life Is" aria-haspopup="dialog" aria-expanded={open} data-chat-button
+      <button ref={button} type="button" onClick={() => setOpen(true)} aria-label={t('Ask Life Is')} aria-haspopup="dialog" aria-expanded={open} data-chat-button
         className="order-2 inline-flex min-h-[44px] min-w-[44px] items-center justify-center gap-1.5 rounded-lg px-1 text-sm text-white/90 hover:bg-white/10 hover:text-white sm:px-2 print:hidden">
-        <Icon of="assistant" size={22} /><span className="hidden sm:inline">Ask</span>
+        <Icon of="assistant" size={22} /><span className="hidden sm:inline">{t('Ask')}</span>
       </button>
       {open && createPortal(
         <div className="fixed inset-0 z-50 print:hidden" data-chat-panel-wrap>

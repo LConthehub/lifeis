@@ -95,6 +95,7 @@ import { TickerBand, TickerTip } from './components/Ticker';
 import { refreshTicker } from './tickerStore';
 import PageLoading from './components/PageLoading';
 import { useKeyboardOpen } from './keyboard.js';
+import { t } from './lang.js';
 import { cardClass } from './components/ui';
 import lazyPage from './lazyPage';
 import { SignInKindContext, useHideWhatRefuses } from './components/signInKind';
@@ -457,22 +458,22 @@ function Shell({ user, demo = false, onLogout, onHide = null }) {
           {/* The header reads as a sentence: "Life is busy". The last word is a button that drops the others down. */}
           <div className="flex items-center gap-x-1 sm:gap-x-2" data-life-sentence>
             <Link to="/" className="flex items-center gap-1.5 font-semibold text-white sm:gap-2">
-              <img src={asset('mark-192.png')} alt="" className={`h-8 w-8 sm:h-9 sm:w-9 ${onHide ? 'max-[399px]:hidden' : ''}`} /> <span className="font-display text-base font-bold leading-none sm:text-lg">Life is</span> <Art slot="mark" className="-ml-0.5 h-6 w-6 max-[399px]:hidden" />
+              <img src={asset('mark-192.png')} alt="" className={`h-8 w-8 sm:h-9 sm:w-9 ${onHide ? 'max-[399px]:hidden' : ''}`} /> <span className="font-display text-base font-bold leading-none sm:text-lg">{t('Life is')}</span> <Art slot="mark" className="-ml-0.5 h-6 w-6 max-[399px]:hidden" />
             </Link>
             <SectionMenu showing={showing} section={section} atHome={pathname === '/'} />
           </div>
           <div className="order-2 ml-auto">{adult && <Search />}</div>
           {adult && <ChatButton onHome={pathname === '/'} path={pathname} />}
           {onHide && (
-            <button type="button" onClick={onHide} aria-label="Hide now" data-hide-now
-              className="order-2 inline-flex min-h-[44px] min-w-[44px] items-center justify-center rounded-lg px-1 text-sm text-white/90 hover:bg-white/10 hover:text-white sm:px-2">Hide</button>
+            <button type="button" onClick={onHide} aria-label={t('Hide now')} data-hide-now
+              className="order-2 inline-flex min-h-[44px] min-w-[44px] items-center justify-center rounded-lg px-1 text-sm text-white/90 hover:bg-white/10 hover:text-white sm:px-2">{t('Hide')}</button>
           )}
-          <NavLink to="/settings" aria-label="Settings" className="order-2 inline-flex min-h-[44px] min-w-[32px] items-center justify-center text-sm text-white/90 hover:text-white hover:underline"><span className="hidden sm:inline">Settings</span><span aria-hidden="true" className="sm:hidden"><Icon of="settings" size={22} /></span></NavLink>
+          <NavLink to="/settings" aria-label={t('Settings')} className="order-2 inline-flex min-h-[44px] min-w-[32px] items-center justify-center text-sm text-white/90 hover:text-white hover:underline"><span className="hidden sm:inline">{t('Settings')}</span><span aria-hidden="true" className="sm:hidden"><Icon of="settings" size={22} /></span></NavLink>
           {tabs.length > 1 && (
-            <nav className="order-4 flex w-full min-w-0 flex-nowrap justify-between gap-0 overflow-x-auto sm:justify-start sm:gap-1" aria-label={`Life is ${section.shown ?? section.word}`}>
+            <nav className="order-4 flex w-full min-w-0 flex-nowrap justify-between gap-0 overflow-x-auto sm:justify-start sm:gap-1" aria-label={t('Life is {word}', { word: t(section.shown ?? section.word) })}>
               {/* One row, always (owner, Nov 25, 2026): on a phone the five tabs share the width with less space around each. */}
               {tabs.map(([to, label, also = []]) => (
-                <NavLink key={to} to={to} end={exact(to)} className={({ isActive }) => `flex min-h-[44px] shrink-0 items-center whitespace-nowrap rounded-full px-2 py-1 text-[13px] font-medium sm:min-h-0 sm:px-3 sm:text-sm ${isActive || also.some((p) => pathname === p || pathname.startsWith(`${p}/`)) ? 'bg-white/15 text-white' : 'text-white/80 hover:bg-white/10 hover:text-white'}`}>{!adult && to === '/things/upkeep' ? 'Chores' : label}</NavLink>
+                <NavLink key={to} to={to} end={exact(to)} className={({ isActive }) => `flex min-h-[44px] shrink-0 items-center whitespace-nowrap rounded-full px-2 py-1 text-[13px] font-medium sm:min-h-0 sm:px-3 sm:text-sm ${isActive || also.some((p) => pathname === p || pathname.startsWith(`${p}/`)) ? 'bg-white/15 text-white' : 'text-white/80 hover:bg-white/10 hover:text-white'}`}>{!adult && to === '/things/upkeep' ? t('Chores') : t(label)}</NavLink>
               ))}
             </nav>
           )}
@@ -588,10 +589,10 @@ function Shell({ user, demo = false, onLogout, onHide = null }) {
       <div id="print-root" />
       {/* Phones: the heart and "Life is" (Home) and the sections along the bottom, an icon over each word, always
           on screen and in reach of a thumb. Hidden from the sm breakpoint up, where the drop-down in the header does it. */}
-      <nav aria-label="Home and sections" className="safe-bottom safe-sides fixed inset-x-0 bottom-0 z-30 bg-life-bar text-white shadow-[0_-2px_8px_rgba(0,0,0,0.15)] sm:hidden print:hidden" hidden={typing}>
+      <nav aria-label={t('Home and sections')} className="safe-bottom safe-sides fixed inset-x-0 bottom-0 z-30 bg-life-bar text-white shadow-[0_-2px_8px_rgba(0,0,0,0.15)] sm:hidden print:hidden" hidden={typing}>
         <div className="flex px-2">
-          <BarLink to="/" mark word="Life is" current={pathname === '/'} />
-          {showing.map((s) => <BarLink key={s.word} to={s.home} icon={s.icon} word={s.shown ?? s.word} current={s.word === section?.word} />)}
+          <BarLink to="/" mark word={t('Life is')} current={pathname === '/'} />
+          {showing.map((s) => <BarLink key={s.word} to={s.home} icon={s.icon} word={t(s.shown ?? s.word)} current={s.word === section?.word} />)}
         </div>
       </nav>
       <LifeFirstRun open={adult && !!life && life.areas === null} onDone={(data) => (data ? setLife(data) : loadLife())} />
@@ -662,17 +663,17 @@ function SectionMenu({ showing, section, atHome }) {
   const row = (current) => `flex min-h-[44px] items-center gap-3 rounded-xl px-3 py-1 font-display text-lg font-bold ${current ? 'bg-avocado-100 text-avocado-800' : 'text-white hover:bg-white/15'}`;
   return (
     <div ref={box} className="relative">
-      <button type="button" aria-haspopup="true" aria-expanded={open} aria-label={word ? undefined : 'Choose a section'} onClick={() => setOpen((o) => !o)}
+      <button type="button" aria-haspopup="true" aria-expanded={open} aria-label={word ? undefined : t('Choose a section')} onClick={() => setOpen((o) => !o)}
         className="flex min-h-[44px] items-center gap-1 rounded-lg px-0.5 font-display text-base font-bold leading-none text-avocado-100 hover:text-white sm:text-lg">
-        {word && <span className="underline decoration-dotted decoration-2 underline-offset-4">{word}</span>}
+        {word && <span className="underline decoration-dotted decoration-2 underline-offset-4">{t(word)}</span>}
         <svg aria-hidden="true" viewBox="0 0 10 6" className={`h-2 w-3 fill-current transition-transform ${open ? 'rotate-180' : ''}`}><path d="M0 0h10L5 6z" /></svg>
       </button>
       {open && (
-        <nav aria-label="Sections" className="absolute left-0 top-full z-40 mt-1 w-56 max-w-[calc(100vw-2rem)] rounded-2xl bg-life-bar p-2 text-white shadow-xl ring-1 ring-white/20">
-          <p className="px-3 pb-1 pt-1 text-sm text-white/70">Life is ...</p>
-          <Link to="/" aria-current={atHome ? 'page' : undefined} className={row(atHome)}><Icon of="home" size={22} /><span>home</span></Link>
+        <nav aria-label={t('Sections')} className="absolute left-0 top-full z-40 mt-1 w-56 max-w-[calc(100vw-2rem)] rounded-2xl bg-life-bar p-2 text-white shadow-xl ring-1 ring-white/20">
+          <p className="px-3 pb-1 pt-1 text-sm text-white/70">{t('Life is ...')}</p>
+          <Link to="/" aria-current={atHome ? 'page' : undefined} className={row(atHome)}><Icon of="home" size={22} /><span>{t('home')}</span></Link>
           {showing.map((s) => (
-            <Link key={s.word} to={s.home} aria-current={s.word === section?.word ? 'page' : undefined} className={row(s.word === section?.word)}><Icon of={s.icon} size={22} /><span>{s.shown ?? s.word}</span></Link>
+            <Link key={s.word} to={s.home} aria-current={s.word === section?.word ? 'page' : undefined} className={row(s.word === section?.word)}><Icon of={s.icon} size={22} /><span>{t(s.shown ?? s.word)}</span></Link>
           ))}
         </nav>
       )}
