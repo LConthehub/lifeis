@@ -474,8 +474,9 @@ export function createApp(options: Options) {
       const used = await useApiKey(db, bearer(req.headers.authorization), method, path, visitorIp(req, proxies), clock);
       const owner = await db.get<{ id: number; username: string; name: string; is_admin: number; kind: auth.User['kind'] }>(
         `SELECT u.id, u.username, ${shownName('u')} AS name, u.is_admin, u.kind FROM users u WHERE u.id = ?`, [used.owner]);
-      // Only adults make keys; a key whose owner is no longer one stops.
-      if (!owner || owner.kind !== 'adult') throw new Refusal(401, API_REFUSED);
+      // Only adults make keys, for themselves or for a kid (a kid key, checked in useApiKey); a key whose owner is no longer one stops.
+      // A kid key then goes through the same kid limits below as the kid's own sign-in.
+      if (!owner || (owner.kind !== 'adult' && !(used.kid && owner.kind === 'kid'))) throw new Refusal(401, API_REFUSED);
       user = { ...owner, is_admin: Boolean(owner.is_admin) };
       byApiKey = true;
     } else if (!PUBLIC_PATHS.has(path)) {

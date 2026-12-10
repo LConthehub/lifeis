@@ -287,3 +287,157 @@ it('a key with Change on media checks a movie out to a household member and back
   const { key: groceries } = await makeKey(admin, { groceries: 'change' }, 'Groceries');
   expect((await script(groceries).get('/api/media/out')).status).toBe(403);
 });
+
+// ---------- kid keys: a key an adult makes to act as a kid ----------
+
+/** Owner and a second adult, the child Charlie with a kid sign-in, and a family film and a grown-ups-only one. */
+async function houseWithKid() {
+  const { admin, second } = await people();
+  const children = (await admin.post('/api/things/upkeep/members', { name: 'Charlie' })).json as { id: number; name: string }[];
+  const child = children.find((c) => c.name === 'Charlie')!;
+  expect((await admin.post('/api/household/signins', { kind: 'kid', username: 'charlie', password: PASSWORD, child: child.id })).status).toBe(201);
+  const kid = visitor();
+  expect((await kid.post('/api/auth/login', { username: 'charlie', password: PASSWORD })).status).toBe(200);
+  const kidId = (await admin.get('/api/api-keys')).json.kids[0].id as number;
+  await admin.post('/api/media', { type: 'film', title: 'Cars', copy: { format: 'DVD', cost_cents: 999 } });
+  await admin.post('/api/media', { type: 'film', title: 'Grim Night', grown_ups: true, copy: { format: 'Blu-ray', cost_cents: 1999 } });
+  return { admin, second, kid, kidId };
+}
+async function makeKidKey(who: Someone, kidId: number, grants: Record<string, string>, name = 'Hall display') {
+  const made = await who.post('/api/api-keys', { name, grants, for_kid: kidId, password: PASSWORD });
+  expect(made.status).toBe(201);
+  return { key: made.json.key as string, id: made.json.made.id as number, made: made.json.made };
+}
+
+it('an adult makes a key for a kid, and it is listed for the adult as "for" the kid', async () => {
+  const { admin, second, kidId } = await houseWithKid();
+  const listed = (await admin.get('/api/api-keys')).json;
+  expect(listed.kids.map((k: { name: string }) => k.name)).toEqual(['Charlie']);
+  expect(listed.kid_areas).toEqual(expect.arrayContaining(['groceries', 'media', 'chores']));
+  for (const area of ['things', 'jottings', 'projects', 'garden']) expect(listed.kid_areas).not.toContain(area);
+  const { made } = await makeKidKey(admin, kidId, { media: 'read', groceries: 'read' });
+  expect(made.for_kid).toEqual({ id: kidId, name: 'Charlie' });
+  const own = await makeKey(admin, { jottings: 'read' }, 'Mine');
+  const after = (await admin.get('/api/api-keys')).json.keys;
+  expect(after.map((k: { for_kid: unknown }) => k.for_kid)).toEqual([{ id: kidId, name: 'Charlie' }, null]);
+  expect(own.id).not.toBe(made.id);
+  // Another adult does not see it, and cannot change or delete it (adults do not manage each other's keys).
+  expect((await second.get('/api/api-keys')).json.keys).toEqual([]);
+  expect((await second.put(`/api/api-keys/${made.id}`, { on: false })).status).toBe(404);
+  expect((await second.delete(`/api/api-keys/${made.id}`)).status).toBe(404);
+  // The row records the adult.
+  expect((await database.db.get<{ owner_id: number; made_by: number }>('SELECT owner_id, made_by FROM api_keys WHERE id = ?', [made.id]))).toMatchObject({ owner_id: kidId });
+  expect((await database.db.get<{ made_by: number | null }>('SELECT made_by FROM api_keys WHERE id = ?', [own.id]))!.made_by).toBeNull();
+});
+
+it('a kid key sees only what the kid sees: no grown-ups titles, no amounts, no money, no gifts, nothing for adults', async () => {
+  const { admin, kidId } = await houseWithKid();
+  const { key } = await makeKidKey(admin, kidId, { media: 'read', groceries: 'read', plans: 'read', chores: 'read' });
+  const s = script(key);
+  const media = await s.get('/api/media');
+  expect(media.status).toBe(200);
+  expect(media.text).toContain('Cars');
+  expect(media.text).not.toContain('Grim Night');
+  expect(media.text).not.toMatch(/999|1999|cents/);
+  const all = (await admin.get('/api/media')).json as { id: number; title: string }[];
+  expect((await s.get(`/api/media/${all.find((m) => m.title === 'Grim Night')!.id}`)).status).toBe(404);
+  // Money, gifts, the family's private parts and keys are refused whatever the key holds.
+  for (const address of ['/api/money/budget', '/api/shopping', '/api/things/upkeep/allowance', '/api/wishlist', '/api/plans/holidays/given-to-me', '/api/medicines', '/api/jottings', '/api/api-keys', '/api/keys', '/api/webhooks', '/api/household', '/api/auth/me']) {
+    expect([403, 404], address).toContain((await s.get(address)).status);
+  }
+  expect((await s.get('/api/things/items')).status).toBe(403);
+  // A kid's key changes no more than the kid does: media is look-only, and a part held to read cannot change.
+  expect((await s.post('/api/media', { type: 'film', title: 'Sneaky', copy: { format: 'DVD' } })).status).toBe(403);
+  expect((await s.post('/api/kitchen/grocery', { label: 'Eggs' })).status).toBe(403);
+});
+
+it('a kid key is limited by the kid rules even with Change, and the same words come back as for the kid\'s sign-in', async () => {
+  const { admin, kid, kidId } = await houseWithKid();
+  const { key } = await makeKidKey(admin, kidId, { groceries: 'change', plans: 'change' });
+  const s = script(key);
+  // A kid may add to the grocery list, so the key may.
+  expect((await s.post('/api/kitchen/grocery', { label: 'Eggs' })).status).toBe(201);
+  // A kid may not change a plan's money or add a plan, so the key may not either.
+  const own = await kid.post('/api/plans', { name: 'Picnic' });
+  const through = await s.post('/api/plans', { name: 'Picnic' });
+  expect(through.status).toBe(own.status);
+  expect(through.status).toBe(403);
+  expect((await s.get('/api/plans/1/cost')).status).toBe(403);
+});
+
+it('a kid key can be given only parts a kid may reach, and the server refuses the rest', async () => {
+  const { admin, kidId } = await houseWithKid();
+  for (const grants of [{ things: 'read' }, { jottings: 'change' }, { projects: 'read' }, { garden: 'read' }, { media: 'read', things: 'read' }, { money: 'read' }]) {
+    const refused = await admin.post('/api/api-keys', { name: 'x', grants, for_kid: kidId, password: PASSWORD });
+    expect(refused.status, JSON.stringify(grants)).toBe(400);
+  }
+  const { id } = await makeKidKey(admin, kidId, { media: 'read' });
+  const narrowed = await admin.put(`/api/api-keys/${id}`, { grants: { things: 'read' } });
+  expect(narrowed.status).toBe(400);
+  expect((await admin.get('/api/api-keys')).json.keys[0].grants).toEqual({ media: 'read' });
+  // The adult may still hold things for themself.
+  await makeKey(admin, { things: 'read' }, 'Mine');
+});
+
+it('only an adult makes a key for a kid, and only for a kid of the household', async () => {
+  const { admin, second, kid, kidId } = await houseWithKid();
+  // A kid sign-in cannot make, list, change or delete keys.
+  const mine = await makeKidKey(admin, kidId, { media: 'read' });
+  expect((await kid.post('/api/api-keys', { name: 'x', grants: { media: 'read' }, password: PASSWORD })).status).toBe(403);
+  expect((await kid.post('/api/api-keys', { name: 'x', grants: { media: 'read' }, for_kid: kidId, password: PASSWORD })).status).toBe(403);
+  expect((await kid.get('/api/api-keys')).status).toBe(403);
+  expect((await kid.put(`/api/api-keys/${mine.id}`, { on: false })).status).toBe(403);
+  expect((await kid.delete(`/api/api-keys/${mine.id}`)).status).toBe(403);
+  expect((await kid.get('/api/keys')).status).toBe(403);
+  // The kid key itself cannot make another key either.
+  expect((await script(mine.key).post('/api/api-keys', { name: 'x', grants: { media: 'read' }, password: PASSWORD })).status).toBe(403);
+  // Not for an adult, not for a number that is nobody, and not for a kid no adult of the household made.
+  const adultId = (await database.db.get<{ id: number }>("SELECT id FROM users WHERE kind = 'adult' ORDER BY id LIMIT 1"))!.id;
+  for (const target of [adultId, 99999]) {
+    expect((await admin.post('/api/api-keys', { name: 'x', grants: { media: 'read' }, for_kid: target, password: PASSWORD })).status, String(target)).toBe(404);
+  }
+  await database.db.run('UPDATE users SET made_by = NULL WHERE id = ?', [kidId]);
+  expect((await admin.get('/api/api-keys')).json.kids).toEqual([]);
+  expect((await admin.post('/api/api-keys', { name: 'x', grants: { media: 'read' }, for_kid: kidId, password: PASSWORD })).status).toBe(404);
+  // And the password is still needed.
+  await database.db.run('UPDATE users SET made_by = ? WHERE id = ?', [adultId, kidId]);
+  expect((await admin.post('/api/api-keys', { name: 'x', grants: { media: 'read' }, for_kid: kidId, password: 'wrong-password-here' })).status).toBe(400);
+  // Any adult of the household may make one for the kid, and then it is theirs to manage.
+  const theirs = await makeKidKey(second, kidId, { media: 'read' }, 'Second adult key');
+  expect((await second.get('/api/api-keys')).json.keys.map((k: { id: number }) => k.id)).toEqual([theirs.id]);
+});
+
+it('a kid key is refused when turned off, and the adult narrows, turns it on again, and deletes it', async () => {
+  const { admin, kidId } = await houseWithKid();
+  const { key, id } = await makeKidKey(admin, kidId, { media: 'read', groceries: 'read' });
+  const s = script(key);
+  expect((await s.get('/api/kitchen/grocery')).status).toBe(200);
+  expect((await admin.put(`/api/api-keys/${id}`, { on: false })).json.keys[0].on).toBe(false);
+  expect((await s.get('/api/kitchen/grocery')).status).toBe(401);
+  expect((await admin.put(`/api/api-keys/${id}`, { on: true })).json.keys[0].on).toBe(true);
+  expect((await s.get('/api/kitchen/grocery')).status).toBe(200);
+  expect((await admin.put(`/api/api-keys/${id}`, { grants: { media: 'read' } })).json.keys[0].grants).toEqual({ media: 'read' });
+  expect((await s.get('/api/kitchen/grocery')).status).toBe(403);
+  expect((await s.get('/api/media')).status).toBe(200);
+  expect((await admin.delete(`/api/api-keys/${id}`)).json.keys).toEqual([]);
+  expect((await s.get('/api/media')).status).toBe(401);
+});
+
+it('a kid key stops when the kid sign-in ends or the adult who made it is no longer an adult, and the limit counts per kid', async () => {
+  const { admin, kidId } = await houseWithKid();
+  const { key } = await makeKidKey(admin, kidId, { media: 'read' });
+  expect((await script(key).get('/api/media')).status).toBe(200);
+  await database.db.run("UPDATE users SET ends_on = '2000-01-01' WHERE id = ?", [kidId]);
+  expect((await script(key).get('/api/media')).status).toBe(401);
+  await database.db.run('UPDATE users SET ends_on = NULL WHERE id = ?', [kidId]);
+  expect((await script(key).get('/api/media')).status).toBe(200);
+  await database.db.run('UPDATE api_keys SET made_by = NULL');
+  expect((await script(key).get('/api/media')).status).toBe(401);
+  await database.db.run('DELETE FROM api_keys');
+  for (let n = 0; n < 10; n += 1) await makeKidKey(admin, kidId, { media: 'read' }, `Key ${n}`);
+  const eleventh = await admin.post('/api/api-keys', { name: 'One more', grants: { media: 'read' }, for_kid: kidId, password: PASSWORD });
+  expect(eleventh.status).toBe(400);
+  expect(eleventh.json.detail).toMatch(/10 keys/);
+  // The adult's own keys are counted apart.
+  await makeKey(admin, { media: 'read' }, 'Mine');
+});
