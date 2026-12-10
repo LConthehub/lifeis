@@ -102,6 +102,7 @@ const SUITE = [
   { specs: ['movie-checkout'], account: TRIAL },
   { specs: ['grown-ups'] },
   { specs: ['bring-in'], account: TRIAL },
+  { specs: ['epub-import'], account: TRIAL },
   { specs: ['mealboard'], account: TRIAL },
   { specs: ['pantry-places'], account: TRIAL },
   { specs: ['homebox-in'], account: TRIAL },
