@@ -38,7 +38,7 @@ beforeEach(async () => {
   // A stand-in AI: it keeps what it is sent and answers with two spines. No real service is called.
   const fetcher = async (url: string, _headers: Record<string, string>, send?: { body: string }) => {
     asked.push({ url, body: send?.body ?? '' });
-    const body = { choices: [{ message: { content: '[{"title":"Maps of Nowhere","format":"Paperback"},{"title":"Quiet Harbor Songs","format":"CD"}]' } }] };
+    const body = { choices: [{ message: { content: '[{"title":"Maps of Nowhere","format":"Paperback","column":1},{"title":"Quiet Harbor Songs","format":"CD","type":"music","column":1},{"creator":"The Example Band","format":"Cassette","type":"music","column":2}]' } }] };
     return { status: 200, type: 'application/json', json: async () => body, bytes: async () => new Uint8Array() };
   };
   database = await openDatabase(path.join(folder, 'data'), path.join(folder, 'keys'));
@@ -69,19 +69,29 @@ it('reads spines from a photo, matches them, saves in order, and refuses a kid',
   expect((await owner.put('/api/assistant', { enabled: true, url: 'http://localhost:1234/v1', model: 'stand-in' })).status).toBe(200);
   const read = await owner.post('/api/assistant/read-spines', photo);
   expect(read.status).toBe(200);
-  expect(read.json.spines.map((s: { title: string }) => s.title)).toEqual(['Maps of Nowhere', 'Quiet Harbor Songs']);
+  expect(read.json.spines.map((s: { title: string }) => s.title)).toEqual(['Maps of Nowhere', 'Quiet Harbor Songs', '']);
+  expect(read.json.spines[2]).toMatchObject({ creator: 'The Example Band', type: 'music', column: 2 });
+  expect(read.json.note).toBeNull();
   expect(asked.at(-1)!.body).not.toContain('Secret family stew');
 
   const matched = await owner.post(`/api/media/shelves/${tall}/spines/match`, { spines: read.json.spines });
   expect(matched.status).toBe(200);
   expect(matched.json.spines[0].copy_id).not.toBeNull();
-  expect(matched.json.spines[1]).toMatchObject({ copy_id: null, type: 'music', guess_format: 'CD' });
+  expect(matched.json.spines[0]).toMatchObject({ status: 'match', column: 1 });
+  expect(matched.json.spines[1]).toMatchObject({ copy_id: null, type: 'music', guess_format: 'CD', status: 'new' });
+  expect(matched.json.spines[2]).toMatchObject({ copy_id: null, title: '', type: 'music', guess_format: 'Cassette', status: 'check', column: 2 });
   expect((await owner.get('/api/media/shelves')).json.items).toHaveLength(2);
 
   const saved = await owner.post(`/api/media/shelves/${tall}/spines`, { entries: [{ title: 'Quiet Harbor Songs', type: 'music', format: 'CD' }, { copy_id: matched.json.spines[0].copy_id }] });
   expect(saved.status).toBe(200);
   const titles = new Map<number, string>(saved.json.items.map((i: { copy_id: number; title: string }) => [i.copy_id, i.title]));
   expect(saved.json.spots.find((s: { place_id: number }) => s.place_id === tall).copies.map((c: number) => titles.get(c))).toEqual(['Quiet Harbor Songs', 'Maps of Nowhere']);
+
+  // A new one with no title is refused until it has one.
+  expect((await owner.post(`/api/media/shelves/${tall}/spines`, { entries: [{ title: '', creator: 'The Example Band', type: 'music', format: 'Cassette' }] })).status).toBe(400);
+  const typed = await owner.post(`/api/media/shelves/${tall}/spines`, { entries: [{ title: 'Typed Title', creator: 'The Example Band', type: 'music', format: 'Cassette' }] });
+  expect(typed.status).toBe(200);
+  expect(typed.json.items.find((i: { title: string }) => i.title === 'Typed Title')).toMatchObject({ type: 'music', format: 'Cassette' });
 
   const kid = visitor();
   expect((await kid.post('/api/auth/login', { username: 'charlie', password: PASSWORD })).status).toBe(200);

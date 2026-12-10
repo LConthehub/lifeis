@@ -34,6 +34,7 @@ import { Problem } from './problem.ts';
 import { projects } from './projects.ts';
 import { addDays, clean, dayNumber, todayOf, type Clock } from './small.ts';
 import { MEDIA_TYPES as MEDIA_KINDS } from './media.ts';
+import { MOST_SPINES, spineType } from './spines.ts';
 import { attachTags } from './tags.ts';
 import { notFromBook } from './bookImport.ts';
 import { twoWeeks } from './twoWeeks.ts';
@@ -170,14 +171,20 @@ const READ_SIGN = 'You are shown a photo taken in a store: a price sign, a shelf
   'until: when a sale or rebate ends, only if shown. Leave out anything the photo does not show; never guess. ' +
   'If the photo shows no thing to buy, answer with exactly: NOTHING';
 /**
- * What a model is told when it is handed a photo of a shelf. It reads the spines left to right and nothing else. The
- * answer is JSON Life Is checks; matching to the collection happens here, never by sending the collection to the model.
+ * What a model is told when it is handed a photo of a shelf. It reads the spines in the order a person reads the shelf
+ * and nothing else. The answer is JSON Life Is checks; matching to the collection happens here, never by sending the
+ * collection to the model.
  */
-const READ_SPINES = 'You are shown a photo of a shelf of books, discs, tapes or games, seen from the front. ' +
-  'List the spines from left to right. Answer with only one JSON array and nothing else, like ' +
-  '[{"title": "Maps of Nowhere", "creator": "A. Writer", "format": "Paperback"}, {"title": "Apple Hill"}]. ' +
+const READ_SPINES = 'You are shown a photo of a shelf, rack or stack of books, discs, tapes or games. ' +
+  'List the spines in the order a person reads them. A row of standing spines goes left to right. When the spines lie flat in stacks, ' +
+  'or the rack has columns, go top to bottom down the leftmost column, then top to bottom down the next column to the right, and so on. ' +
+  'Answer with only one JSON array and nothing else, like ' +
+  '[{"title": "Maps of Nowhere", "creator": "A. Writer", "format": "Paperback", "type": "book", "column": 1}, {"title": "Apple Hill", "column": 1}, {"creator": "The Example Band", "format": "Cassette", "type": "music", "column": 2}]. ' +
   'title: the title as printed on the spine. creator: the author or artist, only if the spine shows it. ' +
-  'format: one word such as Paperback, Hardcover, DVD, Blu-ray, VHS, CD or Vinyl, only if you can see it. ' +
+  'If the spine shows only one name and it is clearly the artist or author, put it in creator and leave title out; never move a word from one to the other and never invent one. ' +
+  'format: one word such as Paperback, Hardcover, DVD, Blu-ray, VHS, CD, Vinyl, Cassette, 8-track, MiniDisc or Cartridge, only if you can see it. ' +
+  'type: book, film, show, music or game, only if it is clear from the photo. ' +
+  'column: 1 for the first column or row group, 2 for the next, and so on, only if the shelf has more than one column. ' +
   'Skip anything you cannot read, and never guess a title or a name. If the photo shows no spines, answer with exactly: NOTHING';
 /** A photo no larger than this is sent as it is; the page shrinks photos well below it. */
 const MAX_PICTURE_BYTES = 4_000_000;
@@ -255,27 +262,53 @@ export function signReading(said: string): { name: string; price: string | null;
   return { name, price: word('price', 30), store: word('store', 60), item_number: word('item_number', 40), until: word('until', 40) };
 }
 
-/** The model's reading of a shelf photo, checked: plain short words, left to right, at most 200 spines. */
-export type Spine = { title: string; creator: string | null; format: string | null };
-export function spinesReading(said: string): Spine[] {
+/** The model's reading of a shelf photo, checked: plain short words, in the order read, at most 200 spines. A spine may have only a creator. */
+export type Spine = { title: string; creator: string | null; format: string | null; type: string | null; column: number | null };
+
+/** Every complete `{...}` at the top level of an array that may be cut off, so a cut-off answer still gives what was read. */
+function wholeObjects(text: string): unknown[] {
+  const out: unknown[] = [];
+  let depth = 0; let from = -1; let inString = false; let escaped = false;
+  for (let i = text.indexOf('['); i >= 0 && i < text.length; i += 1) {
+    const ch = text[i]!;
+    if (inString) { if (escaped) escaped = false; else if (ch === '\\') escaped = true; else if (ch === '"') inString = false; continue; }
+    if (ch === '"') inString = true;
+    else if (ch === '{') { if (depth === 0) from = i; depth += 1; }
+    else if (ch === '}' && depth > 0) {
+      depth -= 1;
+      if (depth === 0 && from >= 0) { try { out.push(JSON.parse(text.slice(from, i + 1))); } catch { /* skip one broken item */ } from = -1; }
+    }
+  }
+  return out;
+}
+
+/** The spines in an answer, and whether the answer was cut off or had more than the most that are kept. */
+export function spinesRead(said: string): { spines: Spine[]; cut: boolean } {
   const text = answerOnly(said).replace(/^```[a-z]*\s*|\s*```$/g, '').trim();
-  if (!text || /^NOTHING\.?$/i.test(text)) return [];
-  const json = /\[[\s\S]*\]/.exec(text)?.[0] ?? /\{[\s\S]*\}/.exec(text)?.[0];
-  if (!json) return [];
+  if (!text || /^NOTHING\.?$/i.test(text)) return { spines: [], cut: false };
+  let list: unknown[] = [];
+  let cut = false;
+  const whole = /\[[\s\S]*\]/.exec(text)?.[0] ?? /\{[\s\S]*\}/.exec(text)?.[0];
   let got: unknown;
-  try { got = JSON.parse(json); } catch { return []; }
-  const list = Array.isArray(got) ? got : got && typeof got === 'object' && Array.isArray((got as { spines?: unknown }).spines) ? (got as { spines: unknown[] }).spines : [];
+  try { got = whole ? JSON.parse(whole) : undefined; } catch { got = undefined; }
+  if (Array.isArray(got)) list = got;
+  else if (got && typeof got === 'object' && Array.isArray((got as { spines?: unknown }).spines)) list = (got as { spines: unknown[] }).spines;
+  else if (text.includes('[')) { list = wholeObjects(text); cut = list.length > 0; }
   const out: Spine[] = [];
   for (const one of list) {
     const row = typeof one === 'string' ? { title: one } : one && typeof one === 'object' ? one as Record<string, unknown> : null;
     if (!row) continue;
     const word = (name: string, most: number) => (typeof row[name] === 'string' ? clean(row[name] as string, most) : null);
     const title = word('title', 200);
-    if (title) out.push({ title, creator: word('creator', 120), format: word('format', 40) });
-    if (out.length >= 200) break;
+    const creator = word('creator', 120);
+    if (!title && !creator) continue;
+    if (out.length >= MOST_SPINES) { cut = true; break; }
+    const column = typeof row.column === 'number' && Number.isInteger(row.column) && row.column >= 1 && row.column <= 50 ? row.column : null;
+    out.push({ title: title ?? '', creator, format: word('format', 40), type: spineType(word('type', 20)), column });
   }
-  return out;
+  return { spines: out, cut };
 }
+export const spinesReading = (said: string): Spine[] => spinesRead(said).spines;
 
 const has = (search: string) => { const word = search.toLowerCase(); return (...texts: (string | null | undefined)[]) => texts.some((t) => (t ?? '').toLowerCase().includes(word)); };
 const dayWords = (day: string) => new Date(`${day}T00:00:00Z`).toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric', timeZone: 'UTC' });
@@ -772,7 +805,7 @@ export function assistant(db: Db, owner: number, clock: Clock = () => new Date()
      * goes; none of your records go with it, and nothing is saved here. Matching to your Collection happens on this
      * side, in media.ts.
      */
-    async readSpines(picture: { type?: string | null; base64?: string | null }): Promise<{ spines: Spine[]; given: Record<string, unknown> }> {
+    async readSpines(picture: { type?: string | null; base64?: string | null }): Promise<{ spines: Spine[]; note: string | null; given: Record<string, unknown> }> {
       const type = picture.type ?? '';
       const data = (picture.base64 ?? '').replace(/\s+/g, '');
       if (!/^image\/(jpeg|png|webp)$/.test(type) || !/^[A-Za-z0-9+/]+=*$/.test(data)) throw new Problem(400, 'Choose a photo saved as JPEG or PNG.');
@@ -783,14 +816,16 @@ export function assistant(db: Db, owner: number, clock: Clock = () => new Date()
       if (k.source === 'phone') throw new Problem(409, "The phone's built-in AI can't look at photos. Choose a model at an address in Settings to read photos.");
       if (!isLocal(k.url) && !k.cloud_ok) throw new Problem(409, "The assistant's address isn't on this computer or your network, and a cloud AI hasn't been allowed");
       const got = await call(k, '/chat/completions', JSON.stringify({
-        ...(k.model ? { model: k.model } : {}), ...tuned(k, 0, 4000),
+        ...(k.model ? { model: k.model } : {}), ...tuned(k, 0, 8000),
         messages: [{ role: 'user', content: [{ type: 'text', text: READ_SPINES }, { type: 'image_url', image_url: { url: `data:${type};base64,${data}` } }] }],
       }));
-      const said = (got.choices as { message?: { content?: unknown } }[] | undefined)?.[0]?.message?.content;
+      const first = (got.choices as { message?: { content?: unknown }; finish_reason?: unknown }[] | undefined)?.[0];
+      const said = first?.message?.content;
       if (typeof said !== 'string') throw new Problem(400, "The model's server sent something that isn't an answer. Is it a model that can look at pictures?");
-      const spines = spinesReading(said);
+      const { spines, cut } = spinesRead(said);
       if (spines.length === 0) throw new Problem(400, "The model couldn't read any spines in that photo. A sharper photo, straight on and in good light, reads best.");
-      return { spines, given: { photo: `one photo (${type}), and nothing else`, model: k.model || 'the default model' } };
+      const more = cut || first?.finish_reason === 'length';
+      return { spines, note: more ? 'The photo may have had more spines than could be read. Read the rest in a second photo.' : null, given: { photo: `one photo (${type}), and nothing else`, model: k.model || 'the default model' } };
     },
 
     /**
