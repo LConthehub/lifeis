@@ -44,10 +44,13 @@ export function looksLikeAChore(line: string): boolean {
   return first !== undefined && words(line).length > 1 && DOING.has(first);
 }
 
+/** A text reader often takes a handwritten "lb" after a number for "1b" or "Ib": put it back. Only right after a number, so other words are left alone. */
+const fixPounds = (line: string) => line.replace(/(\d)\s*(?:1b|Ib|lB)s?\b/g, '$1 lb');
+
 /** The lines of a note: list marks, numbers and check boxes dropped, blank lines left out, "milk, eggs" split. */
 export function noteLines(text: string): string[] {
   if (typeof text !== 'string') return [];
-  return listPieces(text.slice(0, 20_000)).map((line) => line.replace(/\s+/g, ' ').trim()).filter(Boolean).slice(0, MAX_NOTE_LINES);
+  return listPieces(text.slice(0, 20_000)).map((line) => fixPounds(line.replace(/\s+/g, ' ').trim())).filter(Boolean).slice(0, MAX_NOTE_LINES);
 }
 
 /** Which list a note belongs on: groceries when more lines are food than chores, otherwise to-do. */

@@ -8,6 +8,10 @@ describe('lines from a read note', () => {
     expect(noteLines('milk, 2 lb chicken thighs, eggs, black beans')).toEqual(['milk', '2 lb chicken thighs', 'eggs', 'black beans']);
     expect(noteLines('call the vet, fix the porch light, return library books')).toEqual(['call the vet', 'fix the porch light', 'return library books']);
   });
+  it('puts back "lb" when the reader took it for "1b" or "Ib" after a number, and leaves other words alone', () => {
+    expect(noteLines('2 1b chicken thighs\n3Ib ground turkey\n1.5 1bs rice')).toEqual(['2 lb chicken thighs', '3 lb ground turkey', '1.5 lb rice']);
+    expect(noteLines('Ibuprofen\nroom 1b')).toEqual(['Ibuprofen', 'room 1b']);
+  });
   it('drops bullets, dashes, numbers, check boxes, blank lines and headings', () => {
     const note = ['Shopping:', '- milk', '  * 2 lb chicken thighs', '', '1. eggs', '2) black beans', '[ ] bread', '☐ butter', '# Later', '   '].join('\n');
     expect(noteLines(note)).toEqual(['milk', '2 lb chicken thighs', 'eggs', 'black beans', 'bread', 'butter']);
