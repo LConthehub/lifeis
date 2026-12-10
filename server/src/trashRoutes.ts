@@ -33,6 +33,7 @@ const named = (sql: string) => async (db: Db, id: number) => String((await db.ge
 export const TRASHED: Record<string, Trashed> = {
   'kitchen/recipes/:id': { area: 'Recipes', table: 'recipes', label: 'title' },
   'kitchen/pantry/:id': { area: 'Pantry', table: 'pantry', label: async (db, id) => (await db.get<{ name: string }>('SELECT i.name FROM pantry p JOIN ingredients i ON i.id = p.ingredient_id WHERE p.id = ?', [id]))?.name ?? '' },
+  'kitchen/pantry/preserving/:id': { area: 'Pantry', table: 'preserve_batches', label: 'what' },
   'kitchen/leftovers/:id': { area: 'Pantry', table: 'leftovers', label: 'label' },
   'things/places/:id': { area: 'Places', table: 'places', label: 'name' },
   'things/items/:id': { area: 'Things', table: 'items', label: 'name' },

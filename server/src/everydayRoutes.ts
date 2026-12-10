@@ -458,6 +458,15 @@ export function everydayRoutes(db: Db, options: Outside = {}): Route[] {
       }),
     })],
     ['POST', /^\/api\/kitchen\/pantry\/preserving\/(\d{1,15})\/seal$/, async (c) => ({ json: await c.kitchen.sealCheck(c.id, { unsealed: read.maybeNumber(c.body, 'unsealed') }) })],
+    ['PUT', /^\/api\/kitchen\/pantry\/preserving\/(\d{1,15})$/, async (c) => ({
+      json: await c.kitchen.change(c.id, {
+        ...(Object.hasOwn(c.body, 'what') ? { what: read.text(c.body, 'what') } : {}), ...(Object.hasOwn(c.body, 'method') ? { method: read.text(c.body, 'method') } : {}),
+        ...(Object.hasOwn(c.body, 'source') ? { source: read.maybeText(c.body, 'source') } : {}), ...(Object.hasOwn(c.body, 'made_on') ? { made_on: read.maybeText(c.body, 'made_on') } : {}),
+        ...(Object.hasOwn(c.body, 'size') ? { size: read.maybeText(c.body, 'size') } : {}), ...(Object.hasOwn(c.body, 'note') ? { note: read.maybeText(c.body, 'note') } : {}),
+      }),
+    })],
+    // Deleting a batch goes to the trash (trashRoutes.ts) and never touches the jars in the pantry.
+    ['DELETE', /^\/api\/kitchen\/pantry\/preserving\/(\d{1,15})$/, async (c) => (await c.kitchen.deleteBatch(c.id), { status: 204 })],
     ['POST', /^\/api\/kitchen\/pantry\/preserving\/(\d{1,15})\/next-year$/, async (c) => ({ json: await c.kitchen.nextYearNote(c.id, read.maybeText(c.body, 'note')) })],
     // Leftovers: cooked food kept a few days. Saved after cooking or by hand; closed as ate it, used it or tossed it.
     ['GET', /^\/api\/kitchen\/leftovers$/, async (c) => ({ json: await c.kitchen.listLeftovers() })],

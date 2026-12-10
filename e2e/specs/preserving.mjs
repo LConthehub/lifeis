@@ -134,6 +134,49 @@ say('Make again opens the form filled in, for today, with no use-by', await dial
 say('and its own-recipe line shows again', await dialog.locator('[data-own-recipe]').isVisible());
 await page.keyboard.press('Escape'); await wait(300);
 
+// ---------- Edit a batch ----------
+const peachCard = () => page.locator('[data-batch-log]', { hasText: 'Peaches' });
+say('Edit and Delete are 44px tall on each batch', (await tooSmall([page.locator('[data-batch-log] button')])).length === 0);
+await peachCard().getByRole('button', { name: 'Edit', exact: true }).click(); await wait(600);
+say('Edit opens the batch filled in, with no How many box', await dialog.getByLabel('What *').inputValue() === 'Peaches' && await dialog.getByLabel('Method *').inputValue() === 'Water bath canning'
+  && await dialog.getByLabel("Where's the recipe from?").inputValue() === 'My own or family recipe' && await dialog.getByLabel('How many *').count() === 0);
+say('and says how to change how many are left', await dialog.getByText('To change how many are left, change it in the pantry.').isVisible());
+say('Edit form fits: ' + JSON.stringify(await fits()), (await fits()).length === 0 && await noSideways());
+say('Edit form controls are 44px tall', (await tooSmall([dialog.locator('button'), dialog.locator('select'), dialog.locator('input')])).length === 0);
+await dialog.getByLabel('What *').fill('Peaches and plums');
+await dialog.getByLabel("Where's the recipe from?").selectOption('Ball book');
+await dialog.getByLabel('Size (optional)').fill('quart');
+await shot('edit');
+await dialog.getByRole('button', { name: 'Save' }).click(); await wait(1000);
+const edited = (await send('GET', '/api/kitchen/pantry/preserving')).batches.find((b) => b.what === 'Peaches and plums');
+say('the edit is saved and the count stays: ' + JSON.stringify([edited?.count, edited?.source, edited?.size, edited?.left]), edited?.count === 7 && edited.source === 'Ball book' && edited.size === 'quart' && edited.left === 5);
+say('the pantry line keeps its own name and count', (await found('Peaches'))?.quantity === 5 && !(await found('Peaches and plums')));
+await page.locator('[data-batch-log]', { hasText: 'Peaches and plums' }).getByRole('button', { name: 'Edit', exact: true }).click(); await wait(600);
+await dialog.getByLabel('Method *').selectOption('Freezing'); await wait(200);
+say('a method that is not canning hides the recipe question', await dialog.getByText("Where's the recipe from?").count() === 0);
+await dialog.getByRole('button', { name: 'Save' }).click(); await wait(1000);
+const moved = (await send('GET', '/api/kitchen/pantry/preserving')).batches.find((b) => b.what === 'Peaches and plums');
+say('and the source is cleared: ' + JSON.stringify([moved?.method, moved?.source, moved?.seal_state]), moved?.method === 'Freezing' && moved.source === null);
+
+// ---------- Delete a batch, then Restore ----------
+await page.locator('[data-batch-log]', { hasText: 'Green beans' }).getByRole('button', { name: 'Delete', exact: true }).click(); await wait(400);
+const ask = page.locator('[data-delete-batch]');
+say('Delete asks first, in plain words', (await ask.innerText()).startsWith('Delete this batch? The jars stay in your pantry. It goes to the trash for 30 days.'));
+say('the question fits and its buttons are 44px tall', await noSideways() && (await tooSmall([ask.locator('button')])).length === 0);
+await shot('delete');
+await ask.getByRole('button', { name: 'Keep it' }).click(); await wait(300);
+say('Keep it changes nothing', (await send('GET', '/api/kitchen/pantry/preserving')).batches.some((b) => b.what === 'Green beans'));
+await page.locator('[data-batch-log]', { hasText: 'Green beans' }).getByRole('button', { name: 'Delete', exact: true }).click(); await wait(300);
+await page.locator('[data-delete-batch]').getByRole('button', { name: 'Yes, delete it' }).click(); await wait(1000);
+say('deleting takes it off the log but the beans stay in the pantry', !(await send('GET', '/api/kitchen/pantry/preserving')).batches.some((b) => b.what === 'Green beans') && (await found('Green beans'))?.quantity === 4);
+const trash = await send('GET', '/api/trash');
+const entry = trash.find((t) => t.label === 'Green beans');
+say('it is in the trash', Boolean(entry));
+await page.goto(base + '/settings#trash'); await wait(1800);
+await page.getByRole('button', { name: 'Bring back Green beans' }).click(); await wait(1200);
+say('Restore brings the batch back', (await send('GET', '/api/kitchen/pantry/preserving')).batches.some((b) => b.what === 'Green beans' && b.count === 4) && (await send('GET', '/api/trash')).length === 0);
+await page.goto(base + '/pantry'); await wait(1000);
+
 // ---------- the front page ----------
 await send('POST', '/api/kitchen/pantry/preserving', { what: 'Salsa', method: 'Pressure canning', source: 'Ball book', count: 3, made_on: inDays(-1) });
 await page.goto(base + '/'); await wait(1800);

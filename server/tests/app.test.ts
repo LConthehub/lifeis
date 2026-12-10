@@ -594,6 +594,22 @@ it('canning batches over the web: put up, seal check with one unsealed, a kid ca
   const pantry = (await admin.get('/api/kitchen/pantry?look=1')).json.items;
   expect(pantry.map((i: { name: string; quantity: number; place: string }) => [i.name, i.quantity, i.place]).sort()).toEqual([["Peaches (didn't seal)", 1, 'Kitchen › Fridge'], ['Peaches', 6, null]].sort());
   expect((await admin.post(`/api/kitchen/pantry/preserving/${made.json.id}/next-year`, { note: 'Make more' })).json.next_year).toBe('Make more');
+
+  // Fixing and deleting a batch: adults only, the count is not editable, the jars stay, and the delete goes to the trash and comes back.
+  expect((await kid.put(`/api/kitchen/pantry/preserving/${made.json.id}`, { what: 'Pears' })).status).toBe(403);
+  expect((await kid.delete(`/api/kitchen/pantry/preserving/${made.json.id}`)).status).toBe(403);
+  const fixed = await admin.put(`/api/kitchen/pantry/preserving/${made.json.id}`, { what: 'Pears', method: 'Freezing', count: 99, note: 'Fixed' });
+  expect([fixed.status, fixed.json.what, fixed.json.count, fixed.json.source, fixed.json.seal_state, fixed.json.note]).toEqual([200, 'Pears', 7, null, 'done', 'Fixed']);
+  expect((await admin.get('/api/kitchen/pantry?look=1')).json.items.map((i: { name: string }) => i.name).sort()).toEqual(['Peaches', "Peaches (didn't seal)"]);
+  expect((await admin.put(`/api/kitchen/pantry/preserving/${made.json.id}`, { method: 'Boiling' })).status).toBe(400);
+  expect((await admin.delete(`/api/kitchen/pantry/preserving/${made.json.id}`)).status).toBe(204);
+  expect((await admin.get('/api/kitchen/pantry/preserving')).json.batches).toEqual([]);
+  expect((await admin.get('/api/kitchen/pantry?look=1')).json.items.map((i: { name: string }) => i.name).sort()).toEqual(['Peaches', "Peaches (didn't seal)"]);
+  const trash = (await admin.get('/api/trash')).json;
+  expect(trash.map((t: { area: string; label: string }) => [t.area, t.label])).toEqual([['Pantry', 'Pears']]);
+  expect((await kid.get('/api/trash')).json).toEqual([]);
+  expect((await admin.post(`/api/trash/${trash[0].id}/back`)).status).toBe(200);
+  expect((await admin.get('/api/kitchen/pantry/preserving')).json.batches.map((b: { what: string; count: number }) => [b.what, b.count])).toEqual([['Pears', 7]]);
 });
 
 it('home records over the web: what a thing cost, its papers, and the home inventory', async () => {

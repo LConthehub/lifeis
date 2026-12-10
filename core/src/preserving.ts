@@ -203,6 +203,36 @@ export function preservingPart(ctx: PreserveContext) {
       });
     },
 
+    /**
+     * Fix a logged batch. The count is not here: the jars are pantry food, and their number is changed in the pantry.
+     * The pantry line keeps the name it was given. A method that is not canning clears the source and any pending seal check.
+     */
+    async change(id: number, body: { what?: string; method?: string; source?: string | null; made_on?: string | null; size?: string | null; note?: string | null }): Promise<PreserveBatch> {
+      return atomic(db, async (tx) => {
+        const row = await one(tx, id);
+        const what = body.what === undefined ? row.what : clean(body.what, 120);
+        if (!what) throw new Problem(400, 'Say what you put up.');
+        const method = body.method === undefined ? row.method : body.method;
+        if (!(METHODS as readonly string[]).includes(method)) throw new Problem(400, 'Pick a method.');
+        const made = body.made_on === undefined ? row.made_on : body.made_on || row.made_on;
+        dayNumber(made);
+        const canning = isCanning(method);
+        const source = !canning ? null : body.source === undefined ? row.source : body.source || null;
+        if (source !== null && !(SOURCES as readonly string[]).includes(source)) throw new Problem(400, 'Pick where the recipe is from.');
+        // Leaving canning ends a seal check that was waiting. One that was answered stays as the record it is.
+        const seal = canning ? row.seal_state : row.seal_state === 'pending' ? null : row.seal_state;
+        await tx.run('UPDATE preserve_batches SET what = ?, method = ?, source = ?, made_on = ?, size = ?, note = ?, seal_state = ? WHERE id = ?', [
+          what, method, source, made, body.size === undefined ? row.size : clean(body.size, 40), body.note === undefined ? row.note : clean(body.note, 500), seal, id]);
+        return show(tx, await one(tx, id));
+      });
+    },
+
+    /** Take a batch out of the log. The jars are pantry food and stay in the pantry. (The trash copy is made by the server before this runs.) */
+    async deleteBatch(id: number): Promise<void> {
+      await one(db, id);
+      await db.run('DELETE FROM preserve_batches WHERE id = ?', [id]);
+    },
+
     /** The "Put up more next year" note on a batch. Empty clears it. */
     async nextYearNote(id: number, text: string | null): Promise<PreserveBatch> {
       await one(db, id);

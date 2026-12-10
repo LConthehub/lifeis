@@ -3,6 +3,7 @@ import { beforeEach, expect, it } from 'vitest';
 import type { Db } from '../src/db.ts';
 import { kitchen, type Kitchen } from '../src/kitchen.ts';
 import { migrate } from '../src/migrations.ts';
+import { bringBack, deleting, trashOf } from '../src/trash.ts';
 import { memoryDb } from './memoryDb.ts';
 
 let db: Db;
@@ -111,4 +112,48 @@ it('the next-year note is kept and cleared', async () => {
   const made = await k.putUp({ what: 'Salsa', method: 'Other', count: 2 });
   expect((await k.nextYearNote(made.id, 'Double the peppers')).next_year).toBe('Double the peppers');
   expect((await k.nextYearNote(made.id, '')).next_year).toBeNull();
+});
+
+it('fixing a batch keeps the count and the pantry line name, and the pantry line is untouched', async () => {
+  const made = await k.putUp({ what: 'Peaches', method: 'Water bath canning', source: 'Ball book', count: 7, size: 'pint', place_id: shelf });
+  const before = (await food('Peaches'))!;
+  const fixed = await k.change(made.id, { what: 'Peaches and plums', source: 'My own or family recipe', made_on: '2046-03-01', size: 'quart', note: 'Less sugar' });
+  expect(fixed).toMatchObject({ what: 'Peaches and plums', method: 'Water bath canning', source: 'My own or family recipe', made_on: '2046-03-01', size: 'quart', note: 'Less sugar', count: 7, left: 7, seal_state: 'pending' });
+  expect(await food('Peaches and plums')).toBeUndefined();
+  expect(await food('Peaches')).toEqual(before);
+  await expect(k.change(made.id, { what: '  ' })).rejects.toEqual(problem(400));
+  await expect(k.change(made.id, { method: 'Baking' })).rejects.toEqual(problem(400));
+  await expect(k.change(made.id, { source: 'A friend' })).rejects.toEqual(problem(400));
+  await expect(k.change(99999, { what: 'x' })).rejects.toEqual(problem(404));
+});
+
+it('changing the method away from canning clears the source and a seal check still waiting, but not one already answered', async () => {
+  const waiting = await k.putUp({ what: 'Salsa', method: 'Pressure canning', source: 'Ball book', count: 3 });
+  const moved = await k.change(waiting.id, { method: 'Freezing' });
+  expect(moved).toMatchObject({ method: 'Freezing', source: null, seal_state: null });
+  day = '2046-03-09';
+  expect(await k.sealChecks()).toEqual([]);
+  const answered = await k.putUp({ what: 'Jam', method: 'Water bath canning', source: 'USDA guide', count: 4, made_on: '2046-03-01' });
+  await k.sealCheck(answered.id, { unsealed: 1 });
+  expect(await k.change(answered.id, { method: 'Other' })).toMatchObject({ source: null, seal_state: 'done', unsealed: 1 });
+});
+
+it('deleting a batch sends it to the trash, restore brings it back whole, and the pantry food is never touched', async () => {
+  const made = await k.putUp({ what: 'Peaches', method: 'Water bath canning', source: 'Ball book', count: 7, place_id: shelf, note: 'Good year' });
+  day = '2046-03-06';
+  await k.sealCheck(made.id, { unsealed: 1 });
+  const pantry = async () => JSON.stringify((await k.listPantry()).items);
+  const before = await pantry();
+  const now = new Date(2046, 2, 6, 10, 0, 0);
+  await deleting(db, { person: owner, area: 'Pantry', table: 'preserve_batches', ids: [made.id], label: 'Peaches', now }, () => k.deleteBatch(made.id));
+  expect((await k.preserving()).batches).toEqual([]);
+  expect(await pantry()).toBe(before);
+  const listed = await trashOf(db, owner, now);
+  expect(listed.map((t) => [t.area, t.label])).toEqual([['Pantry', 'Peaches']]);
+  await bringBack(db, owner, listed[0]!.id);
+  const back = (await k.preserving()).batches;
+  expect(back).toHaveLength(1);
+  expect(back[0]).toMatchObject({ id: made.id, what: 'Peaches', source: 'Ball book', note: 'Good year', count: 7, unsealed: 1, seal_state: 'done', left: 6 });
+  expect(await pantry()).toBe(before);
+  await expect(k.deleteBatch(99999)).rejects.toEqual(problem(404));
 });

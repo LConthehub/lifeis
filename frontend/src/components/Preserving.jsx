@@ -137,13 +137,66 @@ export function PutUpForm({ data, start, onDone }) {
   );
 }
 
-function BatchCard({ b, adult, onMakeAgain, onChanged }) {
+/** Fix a logged batch. How many is not here: the jars are pantry food, so that is changed on the pantry line. */
+function EditForm({ data, batch, onDone }) {
+  const [form, setForm] = useState({ what: batch.what, method: batch.method, source: batch.source || '', made_on: batch.made_on, size: batch.size || '', note: batch.note || '' });
+  const [error, setError] = useState('');
+  const set = (k) => (e) => setForm({ ...form, [k]: e.target.value });
+  const canning = data.canning.includes(form.method);
+  const submit = async (e) => {
+    e.preventDefault();
+    setError('');
+    try {
+      await axios.put(`/api/kitchen/pantry/preserving/${batch.id}`, {
+        what: form.what, method: form.method, source: canning && form.source ? form.source : null, made_on: form.made_on || null, size: form.size || null, note: form.note || null,
+      });
+      onDone();
+    } catch (err) {
+      setError(errorMessage(err, "Couldn't save. Try again."));
+    }
+  };
+  return (
+    <form onSubmit={submit} className="space-y-3" data-edit-batch-form>
+      <Field label="What *"><input required autoFocus value={form.what} onChange={set('what')} className={inputClass} /></Field>
+      <Field label="Method *">
+        <select required value={form.method} onChange={set('method')} className={`${inputClass} min-w-0`}>
+          {data.methods.map((m) => <option key={m} value={m}>{m}</option>)}
+        </select>
+      </Field>
+      {canning && (
+        <>
+          <Field label="Where's the recipe from?">
+            <select value={form.source} onChange={set('source')} className={`${inputClass} min-w-0`}>
+              <option value="">Pick one</option>
+              {data.sources.map((s) => <option key={s} value={s}>{s}</option>)}
+            </select>
+          </Field>
+          {form.source === 'My own or family recipe' && <p data-own-recipe className="text-sm text-gray-800 dark:text-life-50">For canning, a tested recipe is what keeps jars safe.</p>}
+        </>
+      )}
+      <Field label="Put up on"><input type="date" value={form.made_on} onChange={set('made_on')} className={inputClass} /></Field>
+      <Field label="Size (optional)"><input value={form.size} onChange={set('size')} placeholder="e.g. pint" className={inputClass} /></Field>
+      <Field label="Note (optional)"><input value={form.note} onChange={set('note')} className={inputClass} /></Field>
+      <p className="text-xs text-gray-600 dark:text-life-200">To change how many are left, change it in the pantry.</p>
+      {error && <p className="text-sm text-red-600" role="alert">{error}</p>}
+      <div className="flex justify-end"><button type="submit" className={buttonClass}>Save</button></div>
+    </form>
+  );
+}
+
+function BatchCard({ b, adult, data, onMakeAgain, onChanged }) {
+  const [editing, setEditing] = useState(false);
+  const [sure, setSure] = useState(false);
   const [note, setNote] = useState(b.next_year || '');
   const [error, setError] = useState('');
   const [saved, setSaved] = useState(false);
   const save = async () => {
     setError('');
     try { await axios.post(`/api/kitchen/pantry/preserving/${b.id}/next-year`, { note }); setSaved(true); onChanged(); } catch (err) { setError(errorMessage(err, "Couldn't save. Try again.")); }
+  };
+  const remove = async () => {
+    setError('');
+    try { await axios.delete(`/api/kitchen/pantry/preserving/${b.id}`); onChanged(); } catch (err) { setSure(false); setError(errorMessage(err, "Couldn't delete it. Try again.")); }
   };
   return (
     <li data-batch-log className="space-y-2 rounded-lg bg-life-50 p-3 dark:bg-life-700">
@@ -167,9 +220,28 @@ function BatchCard({ b, adult, onMakeAgain, onChanged }) {
           </Field>
           {saved && <p className="text-xs text-gray-600 dark:text-life-200">Saved.</p>}
           {error && <p className="text-sm text-red-600" role="alert">{error}</p>}
-          <button type="button" onClick={() => onMakeAgain(b)} className={`${quietButtonClass} min-h-[44px]`}>Make again</button>
+          {sure ? (
+            <div className="space-y-2" data-delete-batch>
+              <p className="text-sm text-gray-800 dark:text-life-50">Delete this batch? The jars stay in your pantry. It goes to the trash for 30 days.</p>
+              <div className="flex flex-wrap gap-2">
+                <button type="button" onClick={remove} className="min-h-[44px] rounded-xl bg-red-600 px-4 text-sm font-semibold text-white">Yes, delete it</button>
+                <button type="button" onClick={() => setSure(false)} className={`${quietButtonClass} min-h-[44px]`}>Keep it</button>
+              </div>
+            </div>
+          ) : (
+            <div className="flex flex-wrap gap-2">
+              <button type="button" onClick={() => onMakeAgain(b)} className={`${quietButtonClass} min-h-[44px]`}>Make again</button>
+              <button type="button" onClick={() => setEditing(true)} className={`${quietButtonClass} min-h-[44px]`}>Edit</button>
+              <button type="button" onClick={() => setSure(true)} className={`${quietButtonClass} min-h-[44px] !text-red-700 dark:!text-red-300`}>Delete</button>
+            </div>
+          )}
         </div>
       ) : b.next_year && <p className="text-sm text-gray-800 dark:text-life-50">Next year: {b.next_year}</p>}
+      {editing && (
+        <Modal title="Edit batch" onClose={() => setEditing(false)}>
+          <EditForm data={data} batch={b} onDone={() => { setEditing(false); onChanged(); }} />
+        </Modal>
+      )}
     </li>
   );
 }
@@ -190,7 +262,7 @@ export function BatchesView({ data, adult, onMakeAgain, onChanged }) {
         <section key={y} className={`${cardClass} space-y-2`} aria-label={String(y)}>
           <h2 className="font-semibold text-life-800 dark:text-life-50">{y}</h2>
           <ul className="space-y-2">
-            {data.batches.filter((b) => b.year === y).map((b) => <BatchCard key={b.id} b={b} adult={adult} onMakeAgain={onMakeAgain} onChanged={onChanged} />)}
+            {data.batches.filter((b) => b.year === y).map((b) => <BatchCard key={b.id} b={b} data={data} adult={adult} onMakeAgain={onMakeAgain} onChanged={onChanged} />)}
           </ul>
         </section>
       ))}
