@@ -179,6 +179,10 @@ export type PantryBatch = {
 
 export type PantryItem = {
   id: number;
+  /** The SNAP tag, when the household has SNAP tags on (snap.ts): a hand fix, else the general rules; null when not sure or off. */
+  snap: 'yes' | 'no' | null;
+  /** The hand fix on this food, when there is one. */
+  snap_fix: 'yes' | 'no' | null;
   /** Saved with a vague scan name, to be named later. */
   needs_name: boolean;
   owner_id: number;

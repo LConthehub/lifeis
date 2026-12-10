@@ -55,6 +55,7 @@ export default function TripCard({ again = 0 }) {
         {card.budget_cents !== null && <><dt>Trip budget</dt><dd className="text-right tabular-nums" data-after-budget>{money(card.budget_cents, sign)}</dd></>}
         {card.left_cents !== null && <><dt className="font-medium">{over ? 'Over by' : 'Under by'}</dt><dd className="text-right font-medium tabular-nums" data-after-left>{money(Math.abs(card.left_cents), sign)}</dd></>}
         {card.treat_cents !== null && <><dt>Treat money</dt><dd className="text-right tabular-nums" data-after-treat>{money(card.treat_spent_cents, sign)} of {money(card.treat_cents, sign)}</dd></>}
+        {card.snap && <><dt data-after-snap-line>SNAP</dt><dd className="text-right tabular-nums" data-after-snap>{money(card.snap.snap_cents, sign)}</dd><dt>Other</dt><dd className="text-right tabular-nums" data-after-other>{money(card.snap.other_cents, sign)}</dd></>}
         {card.saved_cents > 0 && <><dt>Saved</dt><dd className="text-right tabular-nums" data-after-saved>{money(card.saved_cents, sign)}</dd></>}
       </dl>
       {items.length > 0 ? (

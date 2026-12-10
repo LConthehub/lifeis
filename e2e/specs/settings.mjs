@@ -5,7 +5,7 @@ const PASS = 'trial-only-password-8031';
 const browser = await chromium.launch({ ...browserChoice, headless: true });
 const bad = [];
 const say = (what, ok) => console.log((ok ? 'ok   ' : 'FAIL ') + what);
-const EXPECTED = ['your-name', 'life', 'parts', 'tags', 'mail-page', 'look', 'reminders', 'calendar-link', 'busy-link', 'other-calendars', 'assistant', 'ai-apps', 'weather', 'mail', 'bank', 'lookups', 'recalls', 'photos', 'media', 'recipe-web', 'idle', 'hide-now', 'password', 'security', 'single-sign-on', 'keys', 'household', 'people', 'sign-out', 'last-copy', 'your-files', 'recipes-out', 'what-sends', 'backup-copy', 'trash', 'webhooks', 'api-keys'];
+const EXPECTED = ['your-name', 'life', 'parts', 'tags', 'snap', 'mail-page', 'look', 'reminders', 'calendar-link', 'busy-link', 'other-calendars', 'assistant', 'ai-apps', 'weather', 'mail', 'bank', 'lookups', 'recalls', 'photos', 'media', 'recipe-web', 'idle', 'hide-now', 'password', 'security', 'single-sign-on', 'keys', 'household', 'people', 'sign-out', 'last-copy', 'your-files', 'recipes-out', 'what-sends', 'backup-copy', 'trash', 'webhooks', 'api-keys'];
 
 async function signedIn(width, height) {
   const context = await browser.newContext({ viewport: { width, height } });
@@ -28,7 +28,7 @@ const menu = wide.getByRole('navigation', { name: 'Settings' });
 const groups = await menu.getByRole('link').allInnerTexts();
 say('a menu of groups beside the settings: ' + groups.map((g) => g.trim()).join(' | '), groups.length === 7);
 say('the menu never says AI', !/\bAI\b/.test(await menu.innerText()));
-say('the first group shows by itself, not the whole long page', (await wide.locator('[data-settings-group] > div[id]').count()) === 6);
+say('the first group shows by itself, not the whole long page', (await wide.locator('[data-settings-group] > div[id]').count()) === 7);
 const found = [];
 for (let i = 0; i < groups.length; i += 1) {
   await menu.getByRole('link').nth(i).click(); await wide.waitForTimeout(1200);

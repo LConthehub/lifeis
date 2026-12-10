@@ -101,6 +101,12 @@ Many routes live in one big file, `server/src/everydayRoutes.ts`. It also hands 
 - In the store (price tag button, price per pound, the trip budget bar, treat money): `frontend/src/pages/Groceries.jsx`
   (`PriceTag`, `TripMoneyForm`, the buggy bar), `frontend/src/components/priceTag.js` (reads a tag's words),
   `core/src/shopping.ts` (`trip`, `setTripBudget`, `setMarks`, `setPrice` with `per_lb_cents`, migration 118)
+- SNAP tags (off by default, free): `core/src/snap.ts` holds the general rules (`snapRule`: home food counts; hot food, alcohol, tobacco, vitamins and
+  non-food do not; unknown is null), the household setting (`settings` key `snap_on`, only a person in charge changes it) and the hand fix
+  (`ingredients.snap` 'yes' or 'no', migration 128). `shopping.ts` puts `snap`, `snap_fix` and `snap_food` on each line and `trip.snap` (the SNAP / Other split) on
+  the summary; `trips.ts` puts the split on the checkout plan and the after-trip card; `kitchen.ts` puts `snap` on pantry rows. Addresses
+  `/api/shopping/snap`, `snap-fix/:id`, `snap-food/:id` in `server/src/shoppingRoutes.ts`. Pages: `frontend/src/components/SnapTag.jsx`, `SnapSetting` in
+  `Settings.jsx`, `Groceries.jsx`, `Pantry.jsx`, `TripCard.jsx`. Tests: `core/tests/snap.test.ts`, `server/tests/snap.test.ts`, walk-through `snap-tags`
 - Next trip and wishlists from the price tag: the sheet's "Put it" choice is in `PriceTag` in `Groceries.jsx`. The next-trip list is
   `core/src/nextTrip.ts` (`/api/kitchen/next-trip`, `server/src/nextTripRoutes.ts`). A wishlist for each person (a gift with price, store and
   sale day) is `core/src/wishlist.ts` (`wishlist_items`, migration 120) over `/api/wishlist` in `server/src/wishlistRoutes.ts`: a wish for an adult who

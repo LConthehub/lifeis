@@ -10,6 +10,7 @@ import TripCard from '../components/TripCard';
 import { FoodDatalist, useFoodSuggestions } from '../components/FoodSuggestions';
 import { lookUpProduct } from '../components/productLookup';
 import { readPriceTag } from '../components/priceTag';
+import { SnapChoice, SnapTag, SNAP_NOTE } from '../components/SnapTag';
 import Modal, { Field, inputClass, buttonClass, quietButtonClass, cardClass, errorMessage, fromDateInput, MoreTools } from '../components/ui';
 
 /** Cents as money: 349 is $3.49. */
@@ -70,7 +71,7 @@ export default function Groceries() {
   if (!items || !shop) return null;
 
   const sign = shop.currency;
-  const lineOf = (g) => shop.lines.find((l) => l.id === g.id) || { price_cents: null, saved_cents: 0, deal: null, size: '', assumed: false, last: null, coupons: [], usual_store: null, usual_size: '', likely_store: null, moved_to: null, store: null, estimate_cents: null, cheaper: null, taxable: false, treat: false };
+  const lineOf = (g) => shop.lines.find((l) => l.id === g.id) || { price_cents: null, saved_cents: 0, deal: null, size: '', assumed: false, last: null, coupons: [], usual_store: null, usual_size: '', likely_store: null, moved_to: null, store: null, estimate_cents: null, cheaper: null, taxable: false, treat: false, snap: null, snap_fix: null, snap_food: false };
   const add = async (e) => {
     e.preventDefault();
     try {
@@ -165,6 +166,8 @@ export default function Groceries() {
   const stopFor = (group) => stops.find((s) => (s.store || 'Any store').toLowerCase() === group.toLowerCase());
   const trip = shop.trip;
   const tripSet = trip.budget_cents !== null || trip.treat_cents !== null;
+  // With SNAP tags on, the buggy's total splits into SNAP and Other once something with a price is in it.
+  const snapSplit = Boolean(shop.snap_on && trip.snap && t.trolley_cents > 0);
   const anyMoney = t.trolley_cents > 0 || t.left_cents > 0 || shop.coupons.length > 0;
   return (
     <div className="space-y-4">
@@ -205,16 +208,17 @@ export default function Groceries() {
         </div>
       )}
 
-      {items.length > 0 && (tripSet || (trip.tax_bp > 0 && !items.some((g) => lineOf(g).taxable))) && (
+      {items.length > 0 && (tripSet || snapSplit || (trip.tax_bp > 0 && !items.some((g) => lineOf(g).taxable))) && (
         <section className={cardClass} data-trip-money aria-label="This trip's budget">
           <div className="flex items-center gap-2">
             <h2 className="mr-auto font-semibold text-life-800 dark:text-life-50">This trip</h2>
             {tripSet && <button type="button" onClick={() => setModal({ money: true })} className={`${quietButtonClass} min-h-[44px]`} data-trip-money-set>Change</button>}
           </div>
-          {!tripSet ? null : (
+          {!tripSet && !snapSplit ? null : (
             <dl className="mt-1 grid grid-cols-2 gap-x-3 gap-y-1 text-sm text-gray-700 dark:text-life-100" data-trip-figures>
               {trip.budget_cents !== null && <><dt>Budget</dt><dd className="text-right tabular-nums" data-budget>{money(trip.budget_cents, sign)}</dd></>}
               <dt>In the buggy{trip.tax_cents > 0 ? ' with tax' : ''}</dt><dd className="text-right tabular-nums" data-spent>{money(trip.total_cents, sign)}</dd>
+              {snapSplit && <><dt data-snap-line>SNAP</dt><dd className="text-right tabular-nums" data-snap-total>{money(trip.snap.snap_cents, sign)}</dd><dt>Other</dt><dd className="text-right tabular-nums" data-other-total>{money(trip.snap.other_cents, sign)}</dd></>}
               {trip.tax_cents > 0 && <><dt className="text-gray-500 dark:text-life-300">Tax in that</dt><dd className="text-right tabular-nums text-gray-500 dark:text-life-300" data-tax>{money(trip.tax_cents, sign)}</dd></>}
               {trip.left_cents !== null && <><dt className="font-medium">{trip.left_cents >= 0 ? 'Left' : 'Over by'}</dt><dd className="text-right font-medium tabular-nums" data-left>{money(Math.abs(trip.left_cents), sign)}</dd></>}
               {trip.treat_cents !== null && <><dt>Treat money</dt><dd className="text-right tabular-nums" data-treat>{money(trip.treat_spent_cents, sign)} of {money(trip.treat_cents, sign)}</dd></>}
@@ -222,6 +226,7 @@ export default function Groceries() {
               {trip.food_budget_cents !== null && trip.treat_cents !== null && <><dt className="text-gray-500 dark:text-life-300">Food budget</dt><dd className="text-right tabular-nums text-gray-500 dark:text-life-300" data-food>{money(trip.food_spent_cents, sign)} of {money(trip.food_budget_cents, sign)}</dd></>}
             </dl>
           )}
+          {snapSplit && <p className="mt-1 text-xs text-gray-500 dark:text-life-300" data-snap-note>{SNAP_NOTE} Other is everything not tagged SNAP, with tax.</p>}
           {trip.over_budget && <p className="mt-2 rounded-lg bg-honey-100 px-3 py-2 text-sm text-honey-700" role="status" data-warning="budget">The buggy is {money(-trip.left_cents, sign)} over the trip budget.</p>}
           {trip.over_treat && <p className="mt-2 rounded-lg bg-honey-100 px-3 py-2 text-sm text-honey-700" role="status" data-warning="treat">Treats are {money(-trip.treat_left_cents, sign)} over the treat money.</p>}
           {trip.tax_bp > 0 && !items.some((g) => lineOf(g).taxable) && <p className="mt-1 text-xs text-gray-500 dark:text-life-300">Tax is added only to items you mark taxable.</p>}
@@ -321,6 +326,7 @@ export default function Groceries() {
                       {l.coupons.length > 0 && <span className="ml-2 rounded bg-honey-100 px-1.5 text-[11px] text-honey-700"><Icon of="coupon" size={14} /> coupon</span>}
                       {l.taxable && <span className="ml-2 rounded bg-life-50 px-1.5 text-[11px] text-life-700 dark:bg-life-700 dark:text-life-100">taxable</span>}
                       {l.treat && <span className="ml-2 rounded bg-life-50 px-1.5 text-[11px] text-life-700 dark:bg-life-700 dark:text-life-100">treat</span>}
+                      {shop.snap_on && <SnapTag snap={l.snap} />}
                       {g.note && <span className="block text-xs text-gray-400">{g.note}</span>}
                       {!next.unavailable && <button type="button" onClick={() => later(g)} data-next-trip-add={g.label} className="ml-2 inline-flex min-h-[44px] items-center text-xs text-life-700 underline dark:text-life-200">Next trip</button>}
                       {atHome(g) && (
@@ -470,7 +476,7 @@ export default function Groceries() {
               return (
                 <li key={g.id} className="flex flex-wrap items-center gap-x-3 gap-y-0 py-1" data-got={g.label}>
                   <label className="min-h-11 -mx-3 flex h-11 w-11 shrink-0 cursor-pointer items-center justify-center"><input type="checkbox" checked onChange={() => tick(g)} aria-label={`Not got ${g.label}`} className="h-5 w-5 accent-life-600" /></label>
-                  <span className="min-w-0 flex-1 text-sm text-gray-400"><span className="line-through">{g.label} {g.amount}</span>{!g.amount && l.size && <span className="ml-1 text-xs">{l.size}</span>}</span>
+                  <span className="min-w-0 flex-1 text-sm text-gray-400"><span className="line-through">{g.label} {g.amount}</span>{!g.amount && l.size && <span className="ml-1 text-xs">{l.size}</span>}{shop.snap_on && <SnapTag snap={l.snap} />}</span>
                   <button type="button" onClick={() => setModal({ price: g })} aria-label={`Price of ${g.label}`}
                     className={`min-h-[44px] rounded px-1.5 text-sm ${l.price_cents === null ? 'text-life-600 underline dark:text-life-200' : l.assumed ? 'bg-honey-100 text-honey-700' : 'text-gray-700 dark:text-life-100'}`}>
                     {l.price_cents === null ? 'add price' : `${l.assumed ? '≈ ' : ''}${money(l.price_cents, sign)}`}
@@ -601,10 +607,11 @@ export default function Groceries() {
       )}
       {modal?.usual && (
         <Modal title={modal.usual.label} onClose={() => setModal(null)}>
-          <UsualForm line={lineOf(modal.usual)} hasAmount={Boolean(modal.usual.amount)} onSave={async (body, marks) => {
+          <UsualForm line={lineOf(modal.usual)} snapOn={shop.snap_on} hasAmount={Boolean(modal.usual.amount)} onSave={async (body, marks) => {
             let data = (await axios.put(`/api/shopping/usual/${modal.usual.id}`, body)).data;
             const was = lineOf(modal.usual);
             if (marks.taxable !== was.taxable || marks.treat !== was.treat) data = (await axios.put(`/api/shopping/marks/${modal.usual.id}`, marks)).data;
+            if (shop.snap_on && was.snap_food && (marks.snap ?? '') !== (was.snap_fix ?? '')) data = (await axios.put(`/api/shopping/snap-fix/${modal.usual.id}`, { fix: marks.snap || null })).data;
             setShop(data); setModal(null);
           }} />
         </Modal>
@@ -832,7 +839,7 @@ function TripDone({ store, sign, onDone }) {
         {plan.lines.length === 0 && <li className="py-2 text-sm text-gray-500 dark:text-life-300">Nothing from the list is in the buggy for this store. You can still write down what the receipt came to.</li>}
         {plan.lines.map((l) => (
           <li key={l.id} className="flex items-center gap-2 py-1 text-sm">
-            <span className="min-w-0 flex-1 text-gray-800 dark:text-life-50">{l.label}{l.assumed && <span className="ml-1 text-xs text-gray-500 dark:text-life-300">(last time's price)</span>}
+            <span className="min-w-0 flex-1 text-gray-800 dark:text-life-50">{l.label}{plan.snap && <SnapTag snap={l.snap} />}{l.assumed && <span className="ml-1 text-xs text-gray-500 dark:text-life-300">(last time's price)</span>}
               {l.saved_cents > 0 && <span className="block text-xs text-life-700 dark:text-life-200" data-saved-note>{money(l.cents + l.saved_cents, sign)}, {money(l.saved_cents, sign)} off, paid {money(l.cents, sign)}</span>}</span>
             <input inputMode="decimal" aria-label={`Price of ${l.label}`} value={prices[l.id] ?? (l.cents === null ? '' : (l.cents / 100).toFixed(2))} placeholder="paid"
               onChange={(e) => setPrices({ ...prices, [l.id]: e.target.value })} onBlur={(e) => { if (prices[l.id] !== undefined) setPrice(l, e.target.value); }} className={`${inputClass} min-h-[44px] !w-20 text-right`} />
@@ -847,6 +854,7 @@ function TripDone({ store, sign, onDone }) {
       <p className="text-xs text-gray-500 dark:text-life-300" data-trip-estimate>
         The prices paid come to {money(plan.estimate_cents, sign)}{plan.saved_cents > 0 ? ` (${money(plan.saved_cents, sign)} saved)` : ''}{plan.unpriced > 0 ? `, and ${plan.unpriced} ${plan.unpriced === 1 ? 'item has' : 'items have'} no price` : ''}. Tax and anything not on the list are in the receipt, not here.
       </p>
+      {plan.snap && <p className="text-xs text-gray-500 dark:text-life-300" data-trip-snap>SNAP {money(plan.snap.snap_cents, sign)}, other {money(plan.snap.other_cents, sign)}. {SNAP_NOTE}</p>}
       {plan.parts.length > 0 && (
         <label className="flex min-h-[44px] items-center gap-2 text-sm text-gray-700 dark:text-life-100">
           <input type="checkbox" checked={split} onChange={(e) => setSplit(e.target.checked)} data-split-toggle className="h-5 w-5 accent-life-600" /> Split this receipt{plan.parts.length > 1 ? ` (${plan.parts.map((p) => p.label.toLowerCase()).join(', ')})` : ''}
@@ -1418,9 +1426,9 @@ function TripMoneyForm({ trip, food, sign, onSaved }) {
 }
 
 /** Where a thing is usually bought, and in what size. Kept for the thing, so it holds every time it's on the list. */
-function UsualForm({ line, hasAmount, onSave, onMarks }) {
+function UsualForm({ line, hasAmount, snapOn, onSave, onMarks }) {
   const [form, setForm] = useState({ store: line.usual_store || '', size: line.usual_size || '' });
-  const [marks, setMarks] = useState({ taxable: line.taxable, treat: line.treat });
+  const [marks, setMarks] = useState({ taxable: line.taxable, treat: line.treat, snap: line.snap_fix || '' });
   const [error, setError] = useState('');
   const submit = async (e) => {
     e.preventDefault();
@@ -1434,6 +1442,7 @@ function UsualForm({ line, hasAmount, onSave, onMarks }) {
         <label className="flex min-h-[44px] items-center gap-2 text-sm text-gray-800 dark:text-life-50"><input type="checkbox" checked={marks.taxable} onChange={(e) => setMarks({ ...marks, taxable: e.target.checked })} className="h-5 w-5 accent-life-600" data-mark-taxable /> Taxable</label>
         <label className="flex min-h-[44px] items-center gap-2 text-sm text-gray-800 dark:text-life-50"><input type="checkbox" checked={marks.treat} onChange={(e) => setMarks({ ...marks, treat: e.target.checked })} className="h-5 w-5 accent-life-600" data-mark-treat /> A treat (counts against treat money)</label>
       </div>
+      {snapOn && line.snap_food && <SnapChoice value={marks.snap} now={line.snap} onChange={(v) => setMarks({ ...marks, snap: v })} />}
       <p className="text-xs text-gray-500 dark:text-life-300">
         This is remembered for the item itself, so it's here every time it's on the list. The store lets the list be laid out by store.
         The size shows on the list when a line gives no amount{hasAmount ? ' (this one does, so its own amount is used)' : ''}, and is the size a price is taken to be for unless you type another.

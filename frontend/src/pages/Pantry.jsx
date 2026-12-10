@@ -9,6 +9,7 @@ import { useSignInKind } from '../components/signInKind';
 import PlacePicker from '../components/PlacePicker';
 import { FoodDatalist, useFoodSuggestions } from '../components/FoodSuggestions';
 import { TagPicker, TagWords, saveTags } from '../components/tags';
+import { SnapChoice, SnapTag } from '../components/SnapTag';
 import Modal, { Field, inputClass, buttonClass, quietButtonClass, cardClass, errorMessage, HowThisWorks } from '../components/ui';
 
 const BLANK = { name: '', quantity: '', unit: '', place_id: '', expires_on: '', low_at: '', frozen_on: '' };
@@ -124,6 +125,7 @@ export default function Pantry() {
                         <li key={p.id}>
                           <button type="button" onClick={() => setViewing(p.id)} className="flex min-h-[44px] w-full flex-wrap items-center gap-x-2 py-2 pl-6 text-left">
                             <span className="flex min-w-0 flex-1 flex-col gap-1"><span className="text-sm text-gray-800 dark:text-life-50">{p.name}</span><TagWords tags={p.tag_list} /></span>
+                            {data.snap_on && <SnapTag snap={p.snap} />}
                             {p.needs_name && <span data-needs-name className="rounded bg-honey-100 px-1.5 text-[11px] text-honey-700">needs a name</span>}
                             {p.low && <span className="rounded bg-honey-100 px-1.5 text-[11px] text-honey-700">low</span>}
                             {p.days_left != null && p.days_left <= 3 && <span className="rounded bg-red-100 px-1.5 text-[11px] text-red-700">{dateChip(p.days_left)}</span>}
@@ -158,7 +160,7 @@ export default function Pantry() {
       )}
       {editing && (
         <Modal title={editing.id ? editing.name : 'Add to the pantry'} onClose={() => setEditing(null)}>
-          <PantryForm item={editing} adult={adult} onDone={() => { setEditing(null); load(); }} />
+          <PantryForm item={editing} adult={adult} snapOn={Boolean(data.snap_on)} onDone={() => { setEditing(null); load(); }} />
         </Modal>
       )}
     </div>
@@ -171,8 +173,9 @@ function spotsWords(p) {
   return spots.size > 1 ? `In ${spots.size} places` : `${p.batches.length} batches`;
 }
 
-function PantryForm({ item, adult, onDone }) {
+function PantryForm({ item, adult, snapOn, onDone }) {
   const [form, setForm] = useState(item);
+  const [snapFix, setSnapFix] = useState(item.snap_fix || '');
   const [tags, setTags] = useState(item.tag_list || []);
   const [error, setError] = useState('');
   const [places, setPlaces] = useState([]);
@@ -191,6 +194,7 @@ function PantryForm({ item, adult, onDone }) {
         low_at: form.low_at === '' ? null : Number(form.low_at) });
       // Tags go on the food itself, so the same food on the grocery list and in recipes carries them too.
       if (adult && (tags.length > 0 || (item.tag_list || []).length > 0)) await saveTags('food', data.ingredient_id, tags);
+      if (adult && snapOn && snapFix !== (item.snap_fix || '')) await axios.put(`/api/shopping/snap-food/${data.ingredient_id}`, { fix: snapFix || null });
       onDone();
     } catch (err) {
       setError(errorMessage(err, "Couldn't save. Try again."));
@@ -225,6 +229,7 @@ function PantryForm({ item, adult, onDone }) {
       )}
       {form.split && <Field label="Low at"><input type="number" min="0" step="any" value={form.low_at} onChange={set('low_at')} className={inputClass} /></Field>}
       {adult && <TagPicker value={tags} onChange={setTags} />}
+      {adult && snapOn && form.id && <SnapChoice name="pantry-snap-fix" value={snapFix} now={item.snap} onChange={setSnapFix} />}
       {error && <p className="text-sm text-red-600" role="alert">{error}</p>}
       <div className="flex items-center justify-between">
         {form.id ? <button type="button" onClick={remove} className="min-h-[44px] px-2 text-sm text-red-700 hover:underline dark:text-red-300">Delete</button> : <span />}

@@ -136,6 +136,18 @@ The grey bar at the top of the list is **In the buggy**. It adds up what you hav
 
 The photo reading is free. The budget, tax and treat money are part of the one-time unlock, and after the free trial they can be read but not changed.
 
+## SNAP tags
+
+If your household uses SNAP / EBT, Life Is can put a small **SNAP** tag on the groceries that usually count. It is off until you turn it on: go to **Settings**, then **Your home**, then **SNAP / EBT**, and check **Show SNAP tags**. It is one setting for the whole household, and only a person in charge can change it. While it is off, nothing about SNAP shows anywhere. It is free.
+
+The tag goes by the USDA's general rules on food types. Food you make at home counts. Hot prepared food, alcohol, tobacco, vitamins and supplements, and things that are not food (paper goods, cleaning, pet food, hygiene) do not. When Life Is can't tell, it shows no tag. It never guesses. Nothing is looked up or sent anywhere.
+
+To fix one by hand, tap a grocery line, or open a pantry food and choose **Edit food**. Choose **Counts**, **Doesn't count** or **Use the usual rule**. The fix is kept for that food, so it holds every time. A line that is not a food Life Is knows can't be fixed.
+
+With the tags on, **This trip** splits what is in the buggy into **SNAP** and **Other**. Other is everything not tagged SNAP, with tax. **Done at** a store shows the same split, and so does the card after the trip.
+
+Rules can differ by state and store, so check at the register.
+
 ## When the shopping is done
 
 When you have checked off what you got at a store, choose **Done at** that store. Life Is fills in what the receipt should come to from the prices you paid. Type what the receipt really says, and press **Write it down**. It becomes a spending entry, so the [budget](money.html) counts it. If your bank later brings in the same charge, it is not counted twice.
