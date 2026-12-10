@@ -19,6 +19,8 @@ Import a recipe four ways:
 
 **A MealBoard export** brings in more than recipes. The look-over says, in plain lines, what will be added: your recipes with their ratings and nutrition, days of meals, your own meal names, saved weeks (they go to **Templates**), your aisles as the order of your grocery list, and names to offer while you type. Choosing the same file again adds nothing: the lines say how many were already there. An aisle order you already keep is not changed.
 
+**No MealBoard export file?** Choose **More**, then **Import one**, then **From MealBoard**. In MealBoard, share a recipe or your shopping list to yourself by email or message, copy the whole thing and paste it in. You can paste several at once. The mail around it is left out, a "Category:" line becomes the recipe's tags, and you check what was found before anything is kept. A recipe you already have, or a thing already on the list, is not added twice.
+
 **Life Is keeps what you wrote.** It does not shorten, reword or summarize a recipe. The original text is always there.
 
 **Rating and nutrition.** A recipe can have **Your rating**, from 0.5 to 5 in half steps, shown as "Rated 4 of 5". It can also have **Nutrition**, kept as the words you type, such as "Calories 320, protein 12 g".

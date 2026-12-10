@@ -613,6 +613,9 @@ export function everydayRoutes(db: Db, options: Outside = {}): Route[] {
     // What else a MealBoard export holds (its recipes come in through the recipe file addresses): looked over first (nothing kept), then brought in as one change.
     ['POST', /^\/api\/kitchen\/mealboard\/read$/, async (c) => ({ json: await c.kitchen.lookOverMealBoard(c.body) })],
     ['POST', /^\/api\/kitchen\/mealboard$/, async (c) => ({ status: 201, json: await c.kitchen.bringInMealBoard(c.body) })],
+    // Text pasted out of MealBoard's emails or messages, for anyone without its export file: looked over first (nothing kept), then its recipes kept as one change. Its grocery list goes through the pasted-list address.
+    ['POST', /^\/api\/kitchen\/mealboard\/paste\/read$/, async (c) => ({ json: await c.kitchen.lookOverMealBoardPaste(read.text(c.body, 'text')) })],
+    ['POST', /^\/api\/kitchen\/mealboard\/paste$/, async (c) => ({ status: 201, json: await c.kitchen.bringInMealBoardPaste(read.text(c.body, 'text'), read.wholes(c.body, 'leave')) })],
     // Names to offer while a food is typed: ?q=
     ['GET', /^\/api\/kitchen\/suggestions$/, async (c) => {
       const q = c.query.get('q') ?? '';

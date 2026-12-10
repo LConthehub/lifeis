@@ -6,6 +6,7 @@ import { inApp, onDevice } from '../where';
 import CookingView from '../components/CookingView';
 import Picture from '../components/Picture';
 import RecipeFile from '../components/RecipeFile';
+import MealBoardPaste from '../components/MealBoardPaste';
 import RecipeBook from '../components/RecipeBook';
 import RecipeCooked from '../components/RecipeCooked';
 import { shrink } from '../components/shrink';
@@ -121,7 +122,7 @@ export default function Recipes() {
   );
 }
 
-const WAYS = [['web', 'From a website'], ['photo', 'From a photo or a book'], ['text', 'Paste the text'], ['file', 'Many, from another app']];
+const WAYS = [['web', 'From a website'], ['photo', 'From a photo or a book'], ['text', 'Paste the text'], ['file', 'Many, from another app'], ['mealboard', 'From MealBoard']];
 // Offered only on a Life Is you host, once a person in charge has turned it on in Settings (the server refuses it otherwise).
 const BOOK_WAY = ['book', 'From an epub book'];
 
@@ -142,6 +143,7 @@ function BringIn({ onDraft, onDone }) {
       {way === 'photo' && <FromPhoto onDraft={onDraft} />}
       {way === 'text' && <ImportForm onDone={onDone} />}
       {way === 'file' && <RecipeFile onDone={() => onDone([])} />}
+      {way === 'mealboard' && <MealBoardPaste onDone={() => onDone([])} />}
       {way === 'book' && bookOn && <RecipeBook onDone={() => onDone([])} />}
     </div>
   );

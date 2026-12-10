@@ -63,13 +63,14 @@ Many routes live in one big file, `server/src/everydayRoutes.ts`. It also hands 
   filter of `listRecipes`), table `recipe_stars` and column `recipes.go_to` (migration 123), `components/RecipeStars.jsx`,
   the "Suggest a meal" button in `pages/Week.jsx`, the connector's `find_recipes` (`household_go_to`). Test `core/tests/staples.test.ts`.
 - Pages: `frontend/src/pages/Recipes.jsx`. Pieces: `frontend/src/components/CookingView.jsx`, `CookTimers.jsx`,
-  `RecipeFile.jsx`, `unpackRecipes.js`
+  `RecipeFile.jsx`, `unpackRecipes.js`, `MealBoardPaste.jsx` (recipes and lists pasted from MealBoard's emails)
 - Routes: `server/src/everydayRoutes.ts` (`/api/kitchen/recipes`), `server/src/cookingTimerRoutes.ts` and
   `server/src/cookTimers.ts` (cooking timers; they live in the server's memory, so a restart loses running ones)
 - Core: `core/src/kitchen.ts` (recipes, week, pantry and groceries are all linked here), `recipeText.ts` (splitting
-  typed recipes into lines and steps), `recipeFiles.ts` (recipes from other apps' files), `recipeWeb.ts` (a recipe
+  typed recipes into lines and steps), `recipeFiles.ts` (recipes from other apps' files), `mealBoardPaste.ts`
+  (reading text pasted from MealBoard's emails or messages), `recipeWeb.ts` (a recipe
   from a web page), `units.ts` (reading "1 1/2 cups"), `cookTimer.ts` (reading "simmer 12 minutes")
-- Tests: `core/tests/kitchen.test.ts`, `recipeText.test.ts`, `recipeFiles.test.ts`, `recipeWeb.test.ts`,
+- Tests: `core/tests/kitchen.test.ts`, `recipeText.test.ts`, `recipeFiles.test.ts`, `mealBoardPaste.test.ts`, `recipeWeb.test.ts`,
   `units.test.ts`, `cookTimer.test.ts`, `recipePhotos.test.ts`; `server/tests/cookingTimers.test.ts`
 - Walk-throughs: `cooking`, `recipe-photos`, `bring-in`
 - Cooking mode (Start cooking: one big step, your place kept, a tab for each dish): pieces
@@ -726,7 +727,7 @@ network (`isLocal` in `server/src/app.ts`); behind a proxy, `TRUSTED_PROXY` name
 | What you see | Point a helper at |
 |---|---|
 | Groceries wrong, missing, or will not add | `frontend/src/pages/Groceries.jsx`, `core/src/kitchen.ts`, `core/src/shopping.ts` |
-| A recipe will not save or import | `core/src/recipeText.ts`, `core/src/recipeFiles.ts`, `core/src/recipeWeb.ts`, `frontend/src/pages/Recipes.jsx` |
+| A recipe will not save or import | `core/src/recipeText.ts`, `core/src/recipeFiles.ts`, `core/src/mealBoardPaste.ts` (pasted MealBoard text), `core/src/recipeWeb.ts`, `frontend/src/pages/Recipes.jsx` |
 | Quantities or units read wrong ("1 1/2 cups") | `core/src/units.ts` and `core/tests/units.golden.json` |
 | The week's meals or the week's grocery list is off | `frontend/src/pages/Week.jsx`, `core/src/kitchen.ts`, `core/src/prep.ts` |
 | Morning reminders stopped | `core/src/reminders.ts`, `server/src/push.ts`; on the phone, `frontend/src/device/phoneReminders.js` |
