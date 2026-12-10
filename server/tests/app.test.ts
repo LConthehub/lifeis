@@ -1454,6 +1454,9 @@ it('a database from before things and projects is upgraded, with a copy saved fi
   const admin = await owner();
   await admin.post('/api/kitchen/recipes', { title: 'Toast', ingredients_text: '2 slices bread' });
   // Put the database back to how version 2 left it: the kitchen, and none of the newer tables.
+  await database.db.run('DROP TABLE allergen_swaps');
+  await database.db.run('DROP TABLE allergen_words');
+  await database.db.run('DROP TABLE allergen_watch');
   await database.db.run('DROP TABLE preserve_batches');
   await database.db.run('DROP TABLE cooking_places');
   await database.db.run('ALTER TABLE pantry DROP COLUMN frozen_on');
@@ -1475,6 +1478,9 @@ it('a database from before things and projects is upgraded, with a copy saved fi
   for (const column of ['every_days', 'every_from']) await database.db.run(`ALTER TABLE routine_steps DROP COLUMN ${column}`);
   for (const column of ['leftover_id', 'meal_name_id', 'any_time', 'leftover', 'note']) await database.db.run(`ALTER TABLE meal_plan DROP COLUMN ${column}`);
   for (const column of ['rating', 'nutrition']) await database.db.run(`ALTER TABLE recipes DROP COLUMN ${column}`);
+  await database.db.run('ALTER TABLE ingredients DROP COLUMN allergen_checked_on');
+  await database.db.run('ALTER TABLE ingredients DROP COLUMN allergen_found');
+  await database.db.run('ALTER TABLE ingredients DROP COLUMN allergen_text');
   await database.db.run('ALTER TABLE ingredients DROP COLUMN snap');
   await database.db.run('ALTER TABLE media DROP COLUMN grown_ups');
   await database.db.run('ALTER TABLE media_copies DROP COLUMN lent_member');

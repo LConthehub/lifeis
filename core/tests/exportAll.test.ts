@@ -2,6 +2,7 @@
 import { beforeEach, expect, it } from 'vitest';
 import type { Db } from '../src/db.ts';
 import { bringInDownload, bringInPictures, csvField, csvText, exportEverything, KINDS, lookAtDownload, makeZip, readZip, splitDownload, type PictureIn } from '../src/exportAll.ts';
+import { allergies } from '../src/allergens.ts';
 import { cookingMode } from '../src/cookingMode.ts';
 import { inventory } from '../src/inventory.ts';
 import { kitchen } from '../src/kitchen.ts';
@@ -1132,4 +1133,39 @@ it('the tax rate, trip budget, and foods marked taxable or a treat go out, and t
   await kitchen(db, bob, clock).addGrocery({ label: 'Cookies' });
   const line = (await kitchen(db, bob, clock).listGrocery()).find((g) => g.label === 'Cookies')!;
   expect((await shopping(db, bob, clock).summary()).lines.find((l) => l.id === line.id)).toMatchObject({ taxable: true, treat: true });
+});
+
+it('the allergy watch goes out and comes back: allergens and who for, own words, changed swaps, and the last label check of a food; a second time adds nothing; an older download still comes in', async () => {
+  const a = allergies(db, ana, clock);
+  await kitchen(db, ana, clock).savePantry({ name: 'Crackers', quantity: 1, unit: 'box' });
+  const food = (await db.get<{ id: number }>("SELECT id FROM ingredients WHERE name = 'Crackers'"))!.id;
+  await a.watch('dairy', true, 'Hank');
+  await a.watch('eggs', true);
+  await a.addWord('dairy', 'skyr');
+  await a.setSwap('dairy', 'milk', 'rice milk, same amount');
+  await a.setSwap('eggs', 'egg', '');
+  await a.check('Flour, whey powder', food);
+  const split = await splitDownload((await exportEverything(db, ana, clock)).bytes);
+  const text = rowsOf(split, 'allergies.csv').join('|');
+  expect(text).toContain('Watching,dairy,,Hank');
+  expect(text).toContain('Word,dairy,skyr');
+  expect(text).toContain('Swap,dairy,milk,"rice milk');
+  expect(text).toContain('Checked,,Crackers');
+  const done = await bringIn(bob, (await exportEverything(db, ana, clock)).bytes, ['pantry', 'allergies']);
+  for (const kind of done.kinds) expect(kind.ok, `${kind.key}: ${kind.problem}`).toBe(true);
+  expect(done.kinds.find((k) => k.key === 'allergies')).toMatchObject({ found: 6, fresh: 6 });
+  const theirs = (await allergies(db, bob, clock).setup()).allergens;
+  expect(theirs.filter((x) => x.watching).map((x) => [x.key, x.person])).toEqual([['dairy', 'Hank'], ['eggs', null]]);
+  expect(theirs.find((x) => x.key === 'dairy')!.words.some((w) => w.word === 'skyr')).toBe(true);
+  expect(theirs.find((x) => x.key === 'dairy')!.swaps.find((x) => x.word === 'milk')!.text).toBe('rice milk, same amount');
+  expect(theirs.find((x) => x.key === 'eggs')!.swaps.find((x) => x.word === 'egg')).toMatchObject({ text: '', removed: true });
+  const checked = (await allergies(db, bob, clock).status()).foods;
+  expect(checked.map((f) => [f.name, f.checked_on, f.found.map((h) => h.word)])).toEqual([['Crackers', '2046-03-05', ['whey']]]);
+  const again = await bringIn(bob, (await exportEverything(db, ana, clock)).bytes, ['pantry', 'allergies']);
+  for (const kind of again.kinds) expect(kind.fresh, kind.key).toBe(0);
+  // A download from before the allergy watch.
+  const { files } = split;
+  delete files['allergies.csv'];
+  const old = await bringInDownload(db, ana, files, KINDS.filter((k) => k.importable).map((k) => k.key), clock);
+  for (const kind of old.kinds) expect(kind.ok, `${kind.key}: ${kind.problem}`).toBe(true);
 });

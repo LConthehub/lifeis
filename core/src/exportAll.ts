@@ -44,6 +44,7 @@ import * as units from './units.ts';
 import { addInterval, dueOf, type EveryUnit } from './upkeep.ts';
 import { PLAN_PARTS } from './plans.ts';
 import { CANNING, METHODS, SOURCES, UNITS } from './preserving.ts';
+import { ALLERGENS, allergyRows } from './allergens.ts';
 
 // ==================== limits ====================
 
@@ -84,6 +85,7 @@ export const KINDS: KindInfo[] = [
   { key: 'pantry', label: 'Pantry', file: 'pantry.csv', importable: true, matched: 'by what it is' },
   { key: 'leftovers', label: 'Leftovers: what was cooked, its last day to eat it, and the meals planned for it', file: 'leftovers.csv', importable: true, matched: 'by name and the day it was made' },
   { key: 'preserving', label: 'Canning and preserving: the batches you put up, with where the recipe was from, the seal check, and the note for next year', file: 'preserving.csv', importable: true, matched: 'by what it is, the method and the day it was put up' },
+  { key: 'allergies', label: 'Allergy watch: the allergens you watch, your own words and swaps, and the day each food was last checked', file: 'allergies.csv', importable: true, matched: 'by allergen and word; a check by food' },
   { key: 'household', label: 'People in the household (for chores)', file: 'household.csv', importable: true, matched: 'by name' },
   { key: 'pets', label: 'Pets, with their weights and photos', file: 'pets.csv', importable: true, matched: 'by name' },
   { key: 'upkeep', label: 'Upkeep jobs, bills, renewals and chores, with when each was done', file: 'upkeep.csv', importable: true, matched: 'by name (and pet)' },
@@ -521,6 +523,17 @@ async function gather(q: Queries, owner: number, today: string, out: Out): Promi
       .map((w) => [str(w.signin ?? w.member), str(w.label), dollars(w.cents), str(w.store), str(w.sale_until), str(w.added), str(w.link), str(w.note), str(w.got_on)]));
   out.csv('stores.csv', ['Store', 'Notes', 'Price adjustment days'],
     (await all('SELECT name, note, adjust_days FROM stores WHERE HOUSE(owner_id) ORDER BY name COLLATE NOCASE, id')).map((s) => [str(s.name), str(s.note), str(s.adjust_days)]));
+  // Allergy watch: one row for each allergen watched, word added, swap changed (an empty swap means the built-in one was removed), and food checked.
+  {
+    const watch = await allergyRows(q, reach);
+    const rows: string[][] = [
+      ...watch.watch.map((w) => ['Watching', w.allergen, '', str(w.person), '', '']),
+      ...watch.words.map((w) => ['Word', w.allergen, w.word, '', '', '']),
+      ...watch.swaps.map((w) => ['Swap', w.allergen, w.word, w.swap, '', '']),
+      ...watch.checks.map((k) => ['Checked', '', k.name, str(k.allergen_found), k.allergen_checked_on, str(k.allergen_text)]),
+    ];
+    out.csv('allergies.csv', ['Kind', 'Allergen', 'Word or food', 'Detail', 'Day', 'Text read'], rows);
+  }
   if (await hasTable(q, 'trip_receipts')) {
     for (const p of await all('SELECT t.id, t.store, t.day, r.type, r.bytes FROM trip_receipts r JOIN shopping_trips t ON t.id = r.trip_id WHERE t.owner_id = ? ORDER BY t.day, t.id')) {
       const bytes = bytesOf(p.bytes);
@@ -1133,6 +1146,7 @@ const FILE_ABOUT: [string, string][] = [
   ['prices.csv', 'Prices you paid.'],
   ['coupons.csv', 'Coupons.'],
   ['stores.csv', 'The stores you use, to choose from.'],
+  ['allergies.csv', 'The allergens you watch and who each is for, the words you added, the swaps you changed, and the day each food was last label-checked with the watched words found.'],
   ['barcodes.csv', 'The barcodes you taught Life Is for groceries: which ingredient each is, its product name and its size.'],
   ['places.csv', 'Every place (a room, a shelf, a box) as its full path, such as Sewing room › Shelf 2.'],
   ['kinds.csv', 'The kinds of thing you have (Fabric, Seeds) and the fields each has, with which ready-made kind it came from and whether it asks what a thing is safe for.'],
@@ -2994,6 +3008,63 @@ ${mediaId}`);
     return d;
   },
 
+  // The allergens watched, the household's own words and swaps, and the last label check of each food (a food comes in with the pantry and grocery list; no food is made here).
+  async allergies(c) {
+    const d = blank();
+    const t = tableOf(c.files, 'allergies.csv');
+    if (!t) return d;
+    const known = (name: string) => ALLERGENS.find((a) => a.key === name.toLowerCase() || a.label.toLowerCase() === name.toLowerCase())?.key ?? null;
+    const watching = new Set((await seenAll<{ allergen: string }>(c, 'SELECT allergen FROM allergen_watch WHERE HOUSE(owner_id)')).map((r) => r.allergen));
+    const words = new Set((await seenAll<{ allergen: string; word: string }>(c, 'SELECT allergen, word FROM allergen_words WHERE HOUSE(owner_id)')).map((r) => `${r.allergen}|${r.word.toLowerCase()}`));
+    const swaps = new Set((await seenAll<{ allergen: string; word: string }>(c, 'SELECT allergen, word FROM allergen_swaps WHERE HOUSE(owner_id)')).map((r) => `${r.allergen}|${r.word.toLowerCase()}`));
+    let foods: { id: number; key: string; allergen_checked_on: string | null }[] | undefined;
+    for (const [at, row] of t.rows.entries()) {
+      const kind = cellOf(row, 'Kind').toLowerCase();
+      const allergen = known(cellOf(row, 'Allergen'));
+      const word = clean(cellOf(row, 'Word or food'), 120);
+      if (kind === 'checked') {
+        const day = dayOf(cellOf(row, 'Day'));
+        const key = word ? units.nameKey(word) : '';
+        if (!word || !day) { skip(d, at, 'its food or day is missing'); continue; }
+        d.found += 1;
+        const hit = (foods ??= await seenAll<{ id: number; key: string; allergen_checked_on: string | null }>(c, 'SELECT id, key, allergen_checked_on FROM ingredients WHERE HOUSE(owner_id) ORDER BY id')).find((f) => f.key === key);
+        if (!hit) { d.unlinked += 1; continue; }
+        if (hit.allergen_checked_on) { d.already += 1; continue; }
+        const found = cellOf(row, 'Detail');
+        let list = '[]';
+        try { const parsed = JSON.parse(found || '[]'); if (Array.isArray(parsed)) list = JSON.stringify(parsed.filter((h) => h && typeof h.allergen === 'string' && typeof h.word === 'string').map((h) => ({ allergen: h.allergen, word: h.word }))); } catch { list = '[]'; }
+        await c.tx.run('UPDATE ingredients SET allergen_checked_on = ?, allergen_found = ?, allergen_text = ? WHERE id = ?', [day, list, clean(cellOf(row, 'Text read'), 6000), hit.id]);
+        d.fresh += 1;
+        continue;
+      }
+      if (!allergen) { skip(d, at, 'it names an allergen Life Is does not know'); continue; }
+      if (kind === 'watching') {
+        d.found += 1;
+        if (watching.has(allergen)) { d.already += 1; continue; }
+        await c.tx.run('INSERT INTO allergen_watch (owner_id, allergen, person, created_at) VALUES (?, ?, ?, ?)', [c.owner, allergen, clean(cellOf(row, 'Detail'), 60), c.at]);
+        watching.add(allergen);
+        d.fresh += 1;
+      } else if (kind === 'word') {
+        const w = word?.toLowerCase();
+        if (!w) { skip(d, at, 'it has no word'); continue; }
+        d.found += 1;
+        if (words.has(`${allergen}|${w}`)) { d.already += 1; continue; }
+        await c.tx.run('INSERT INTO allergen_words (owner_id, allergen, word, created_at) VALUES (?, ?, ?, ?)', [c.owner, allergen, w, c.at]);
+        words.add(`${allergen}|${w}`);
+        d.fresh += 1;
+      } else if (kind === 'swap') {
+        const w = word?.toLowerCase();
+        if (!w) { skip(d, at, 'it has no word'); continue; }
+        d.found += 1;
+        if (swaps.has(`${allergen}|${w}`)) { d.already += 1; continue; }
+        await c.tx.run('INSERT INTO allergen_swaps (owner_id, allergen, word, swap, created_at) VALUES (?, ?, ?, ?, ?)', [c.owner, allergen, w, clean(cellOf(row, 'Detail'), 300) ?? '', c.at]);
+        swaps.add(`${allergen}|${w}`);
+        d.fresh += 1;
+      } else skip(d, at, 'it is not one Life Is knows');
+    }
+    return d;
+  },
+
   async stores(c) {
     const d = blank();
     const t = tableOf(c.files, 'stores.csv');
@@ -3690,7 +3761,7 @@ ${mediaId}`);
     return d;
   },
 };
-const ORDER = ['places', 'things', 'recipes', 'meals', 'cooked', 'stepfixes', 'cookingplaces', 'grocery', 'pantry', 'leftovers', 'preserving', 'household', 'care', 'pets', 'upkeep', 'routines', 'medicines', 'measures', 'jottings', 'checkups', 'checkins', 'incidents', 'manual', 'services', 'licenses', 'renting', 'collection', 'lists', 'events', 'money', 'stores', 'barcodes', 'prices', 'coupons', 'projects', 'plans', 'garden', 'holidays', 'trips', 'budget', 'splits', 'pots', 'tags'];
+const ORDER = ['places', 'things', 'recipes', 'meals', 'cooked', 'stepfixes', 'cookingplaces', 'grocery', 'pantry', 'leftovers', 'preserving', 'allergies', 'household', 'care', 'pets', 'upkeep', 'routines', 'medicines', 'measures', 'jottings', 'checkups', 'checkins', 'incidents', 'manual', 'services', 'licenses', 'renting', 'collection', 'lists', 'events', 'money', 'stores', 'barcodes', 'prices', 'coupons', 'projects', 'plans', 'garden', 'holidays', 'trips', 'budget', 'splits', 'pots', 'tags'];
 
 function rowsIn(files: Files, info: KindInfo): number {
   return tableOf(files, info.file)?.rows.length ?? 0;

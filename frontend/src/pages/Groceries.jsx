@@ -11,6 +11,7 @@ import { FoodDatalist, useFoodSuggestions } from '../components/FoodSuggestions'
 import { lookUpProduct } from '../components/productLookup';
 import { readPriceTag } from '../components/priceTag';
 import { SnapChoice, SnapTag, SNAP_NOTE } from '../components/SnapTag';
+import { CheckLabelNote, LabelCheck, useAllergyStatus } from '../components/Allergies';
 import Modal, { Field, inputClass, buttonClass, quietButtonClass, cardClass, errorMessage, fromDateInput, MoreTools } from '../components/ui';
 
 /** Cents as money: 349 is $3.49. */
@@ -71,6 +72,7 @@ export default function Groceries() {
   if (!items || !shop) return null;
 
   const sign = shop.currency;
+  const [allergy, loadAllergy] = useAllergyStatus();
   const lineOf = (g) => shop.lines.find((l) => l.id === g.id) || { price_cents: null, saved_cents: 0, deal: null, size: '', assumed: false, last: null, coupons: [], usual_store: null, usual_size: '', likely_store: null, moved_to: null, store: null, estimate_cents: null, cheaper: null, taxable: false, treat: false, snap: null, snap_fix: null, snap_food: false };
   const add = async (e) => {
     e.preventDefault();
@@ -327,6 +329,7 @@ export default function Groceries() {
                       {l.taxable && <span className="ml-2 rounded bg-life-50 px-1.5 text-[11px] text-life-700 dark:bg-life-700 dark:text-life-100">taxable</span>}
                       {l.treat && <span className="ml-2 rounded bg-life-50 px-1.5 text-[11px] text-life-700 dark:bg-life-700 dark:text-life-100">treat</span>}
                       {shop.snap_on && <SnapTag snap={l.snap} />}
+                      {allergy.grocery_ids.includes(g.id) && <CheckLabelNote onOpen={() => setModal({ usual: g })} />}
                       {g.note && <span className="block text-xs text-gray-400">{g.note}</span>}
                       {!next.unavailable && <button type="button" onClick={() => later(g)} data-next-trip-add={g.label} className="ml-2 inline-flex min-h-[44px] items-center text-xs text-life-700 underline dark:text-life-200">Next trip</button>}
                       {atHome(g) && (
@@ -607,7 +610,7 @@ export default function Groceries() {
       )}
       {modal?.usual && (
         <Modal title={modal.usual.label} onClose={() => setModal(null)}>
-          <UsualForm line={lineOf(modal.usual)} snapOn={shop.snap_on} hasAmount={Boolean(modal.usual.amount)} onSave={async (body, marks) => {
+          <UsualForm line={lineOf(modal.usual)} snapOn={shop.snap_on} hasAmount={Boolean(modal.usual.amount)} extra={modal.usual.ingredient_id ? <LabelCheck ingredientId={modal.usual.ingredient_id} status={allergy} onChecked={loadAllergy} /> : null} onSave={async (body, marks) => {
             let data = (await axios.put(`/api/shopping/usual/${modal.usual.id}`, body)).data;
             const was = lineOf(modal.usual);
             if (marks.taxable !== was.taxable || marks.treat !== was.treat) data = (await axios.put(`/api/shopping/marks/${modal.usual.id}`, marks)).data;
@@ -1426,7 +1429,7 @@ function TripMoneyForm({ trip, food, sign, onSaved }) {
 }
 
 /** Where a thing is usually bought, and in what size. Kept for the thing, so it holds every time it's on the list. */
-function UsualForm({ line, hasAmount, snapOn, onSave, onMarks }) {
+function UsualForm({ line, hasAmount, snapOn, extra, onSave, onMarks }) {
   const [form, setForm] = useState({ store: line.usual_store || '', size: line.usual_size || '' });
   const [marks, setMarks] = useState({ taxable: line.taxable, treat: line.treat, snap: line.snap_fix || '' });
   const [error, setError] = useState('');
@@ -1435,6 +1438,7 @@ function UsualForm({ line, hasAmount, snapOn, onSave, onMarks }) {
     try { await onSave({ store: form.store.trim() || null, size: form.size.trim() || null }, marks); } catch (err) { setError(errorMessage(err, "Couldn't save")); }
   };
   return (
+    <div className="space-y-4">
     <form onSubmit={submit} className="space-y-3">
       <Field label="Usually bought at"><input list="my-shops" value={form.store} onChange={(e) => setForm({ ...form, store: e.target.value })} placeholder={line.likely_store ? `last time: ${line.likely_store}` : 'any store'} className={inputClass} /></Field>
       <Field label="Usual size"><input value={form.size} onChange={(e) => setForm({ ...form, size: e.target.value })} placeholder="30 oz, 3 lb, 6" className={inputClass} /></Field>
@@ -1450,5 +1454,7 @@ function UsualForm({ line, hasAmount, snapOn, onSave, onMarks }) {
       {error && <p className="text-sm text-red-600">{error}</p>}
       <div className="text-right"><button type="submit" className={buttonClass}>Save</button></div>
     </form>
+    {extra}
+    </div>
   );
 }

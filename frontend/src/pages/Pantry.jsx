@@ -10,6 +10,7 @@ import PlacePicker from '../components/PlacePicker';
 import { FoodDatalist, useFoodSuggestions } from '../components/FoodSuggestions';
 import { TagPicker, TagWords, saveTags } from '../components/tags';
 import { SnapChoice, SnapTag } from '../components/SnapTag';
+import { LabelCheck, LastCheck, useAllergyStatus } from '../components/Allergies';
 import { BatchesView, PutUpSheet, SealCheck, again, usePreserving } from '../components/Preserving';
 import Modal, { Field, inputClass, buttonClass, quietButtonClass, cardClass, errorMessage, HowThisWorks } from '../components/ui';
 
@@ -254,6 +255,7 @@ const smallButton = `${quietButtonClass} min-h-[44px]`;
 function FoodView({ item, fridges, adult, onChanged, onEdit }) {
   const [act, setAct] = useState(null);   // { kind: 'split' | 'move' | 'opened' | 'change', batch }
   const [error, setError] = useState('');
+  const [allergy, loadAllergy] = useAllergyStatus();
   const send = async (path, body) => {
     setError('');
     try { await axios.post(`/api/kitchen/pantry/${item.id}/${path}`, body); setAct(null); onChanged(); } catch (err) { setError(errorMessage(err, "Couldn't save. Try again.")); }
@@ -288,6 +290,7 @@ function FoodView({ item, fridges, adult, onChanged, onEdit }) {
           </li>
         ))}
       </ul>
+      {adult ? <LabelCheck ingredientId={item.ingredient_id} status={allergy} onChecked={loadAllergy} /> : <LastCheck check={allergy.foods.find((f) => f.ingredient_id === item.ingredient_id)} />}
       {error && <p className="text-sm text-red-600" role="alert">{error}</p>}
       {adult && <div className="flex justify-end"><button type="button" onClick={onEdit} className={smallButton}>Edit food</button></div>}
     </div>

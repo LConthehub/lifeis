@@ -17,6 +17,7 @@ import { searchNow } from '../browserDemo.js';
 import AiBadge from '../components/AiBadge';
 import { StarBadges, StarButtons, StarMark } from '../components/RecipeStars';
 import { useSignInKind } from '../components/signInKind';
+import { LineFlags, RecipeMark, useFlaggedRecipes, useRecipeFlags } from '../components/Allergies';
 
 /** Where a recipe's picture is asked for; the version makes a changed picture show at once instead of the one remembered. */
 const photoAddress = (r) => `/api/kitchen/recipes/${r.id}/photo?v=${encodeURIComponent(r.photo_added_at || '')}`;
@@ -32,6 +33,9 @@ export default function Recipes() {
   const [tag, setTag] = useState('');
   // Only the recipes with a star on them: the household's go-tos and the person's own.
   const [starred, setStarred] = useState(false);
+  // With an allergen watched: mark the recipes that hold a watched word, and offer to hide them.
+  const flagged = useFlaggedRecipes();
+  const [hideFlagged, setHideFlagged] = useState(false);
   const sel = useSelecting();
   const [modal, setModal] = useState(null);
   const navigate = useNavigate();
@@ -54,6 +58,7 @@ export default function Recipes() {
         <MoreTools startOpen={Boolean(tag) || sel.on}>
           <button type="button" onClick={() => setModal('import')} className={`${quietButtonClass} min-h-[44px]`}>Import one</button>
           <TagFilter value={tag} onChange={setTag} />
+          {flagged.on && <button type="button" aria-pressed={hideFlagged} onClick={() => setHideFlagged((on) => !on)} className={`${quietButtonClass} min-h-[44px]`} data-allergy-hide>Hide ones with a watched word: {hideFlagged ? 'on' : 'off'}</button>}
           {rows && rows.length > 0 && <SelectButton sel={sel} />}
         </MoreTools>
       </div>
@@ -64,7 +69,7 @@ export default function Recipes() {
         </div>
       ) : (
         <ul className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
-          {(rows || []).map((r) => (
+          {(rows || []).filter((r) => !(hideFlagged && flagged.ids.includes(r.id))).map((r) => (
             <li key={r.id}>
               <div className={`${cardClass} flex h-full flex-col gap-2 hover:ring-life-300`}>
               <div className="flex gap-2">
@@ -79,6 +84,7 @@ export default function Recipes() {
                     {[r.servings && `serves ${r.servings}`, (r.prep_minutes || r.cook_minutes) && minutesText((r.prep_minutes || 0) + (r.cook_minutes || 0))].filter(Boolean).join(' · ')}
                   </span>
                   <StarBadges recipe={r} className="mt-1" />
+                  {flagged.ids.includes(r.id) && <span className="mt-1 block"><RecipeMark /></span>}
                   {r.description && <span className="mt-1 block line-clamp-2 text-sm text-gray-600 dark:text-life-100">{r.description}</span>}
                 </span>
               </Link>
@@ -376,6 +382,7 @@ export function RecipePage() {
   const [pictureError, setPictureError] = useState('');
   const [cooking, setCooking] = useState(false);
   const [can, setCan] = useState(null);
+  const allergy = useRecipeFlags(id);
   // On paper: the recipe page unless another way was chosen (?print=card opens the cards).
   const [way, setWay] = useState(() => { const w = new URLSearchParams(searchNow()).get('print'); return w === 'card' || w === 'page' ? w : null; });
   const stopCooking = useCallback(() => setCooking(false), []);
@@ -455,7 +462,7 @@ export function RecipePage() {
           <ul className="space-y-1 text-sm">
             {r.ingredients.map((l) => (l.is_heading
               ? <li key={l.id} className="pt-2 text-xs font-semibold uppercase tracking-wide text-life-600 dark:text-life-300">{l.text}</li>
-              : <li key={l.id} className="text-gray-800 dark:text-life-50">{l.text}{l.scaled && <span className="ml-2 rounded bg-honey-100 px-1.5 text-xs text-honey-700">{l.scaled}</span>}</li>))}
+              : <li key={l.id} className="text-gray-800 dark:text-life-50">{l.text}{l.scaled && <span className="ml-2 rounded bg-honey-100 px-1.5 text-xs text-honey-700">{l.scaled}</span>}<LineFlags flags={allergy.flags[String(l.id)]} /></li>))}
           </ul>
           {!r.ingredients.some((l) => !l.is_heading) && <button type="button" onClick={() => setModal('edit')} data-prompt="ingredients" className="inline-flex min-h-11 items-center text-sm text-life-600 hover:underline dark:text-life-200">+ Add ingredients</button>}
           {can && can.total > 0 && (

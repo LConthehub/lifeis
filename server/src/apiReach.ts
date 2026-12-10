@@ -114,6 +114,12 @@ export const OPEN = new Set<string>([
 
 /** Each address in a part that a key may not use, and why. */
 export const SHUT: Record<string, string> = {
+  // allergy watch: health choices, made only on the page (the household's allergens, words, swaps and label checks)
+  'GET kitchen/allergies': 'allergy choices are made only on the page', 'PUT kitchen/allergies/watch': 'allergy choices are made only on the page',
+  'POST kitchen/allergies/words': 'allergy choices are made only on the page', 'DELETE kitchen/allergies/words/:id': 'allergy choices are made only on the page',
+  'PUT kitchen/allergies/swaps': 'allergy choices are made only on the page', 'POST kitchen/allergies/swaps/reset': 'allergy choices are made only on the page',
+  'GET kitchen/allergies/recipes': 'allergy choices are made only on the page', 'GET kitchen/allergies/recipes/:id': 'allergy choices are made only on the page',
+  'GET kitchen/allergies/status': 'allergy choices are made only on the page', 'POST kitchen/allergies/check': 'allergy choices are made only on the page',
   'GET cooking/timers': PAGE, 'POST cooking/timers': PAGE, 'POST cooking/timers/:id/more': PAGE, 'DELETE cooking/timers/:id': PAGE,
   'PUT cooking/recipes/:id/steps/:id/fix': PAGE, 'DELETE cooking/recipes/:id/steps/:id/fix': PAGE,
   'GET cooking/places': PAGE, 'GET cooking/places/:id': PAGE, 'PUT cooking/places/:id': PAGE, 'DELETE cooking/places/:id': PAGE, 'POST cooking/places/:id/done': PAGE,

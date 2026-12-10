@@ -23,6 +23,7 @@ import SingleSignOn from '../components/SingleSignOn';
 import { HouseholdPeople } from '../components/HouseholdPeople';
 import { PersonalKeys } from '../components/Keys';
 import { ApiKeys } from '../components/ApiKeys';
+import { AllergySetup } from '../components/Allergies';
 import Trash from '../components/Trash';
 import { WebhooksService } from '../components/Webhooks';
 import YourFiles, { CopyNotice, noteCopyMade } from '../components/YourFiles';
@@ -49,6 +50,7 @@ const GROUPS = [
       { id: 'parts', title: 'Parts of Life Is', words: 'parts sections switch turn off on hide show tuck away inventory things places pantry meals calendar house manual household in charge', render: ({ onLifeChanged }) => <Titled title="Parts of Life Is" hint="Turn off what you don’t use. Nothing is deleted, and turning it on brings it all back."><PartsSwitches onSaved={onLifeChanged} /></Titled> },
       { id: 'tags', title: 'Tags', words: 'tags labels organize nest merge rename categories', render: () => <TagsSetting /> },
       { id: 'snap', title: 'SNAP / EBT', words: 'snap ebt food stamps groceries tag eligible counts benefits shopping', render: () => <SnapSetting /> },
+      { id: 'allergies', title: 'Allergies', words: 'allergy allergies allergen label dairy eggs peanuts nuts wheat soy fish shellfish sesame swap swaps food check', render: () => <Titled title="Allergies" hint="Flags recipe ingredients and checks labels for the words you choose. Off until you pick one."><AllergySetup /></Titled> },
       { id: 'mail-page', title: 'Mail', words: 'mail inbox email letters messages read', render: () => <MailSetting /> },
       { id: 'look', title: 'Look', words: 'theme dark mode light night day colour color appearance device system brown cream mushroom', render: () => <Look /> },
     ],
