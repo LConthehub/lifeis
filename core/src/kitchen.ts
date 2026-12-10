@@ -1992,6 +1992,11 @@ export function kitchen(db: Db, owner: number, clock: Clock = () => new Date()) 
         const values = recipeValues(body);
         const extra = starsAndNutrition(body);
         if (values[6] === null) values[6] = before.original_text; // editing never throws away the original
+        // A recipe from a book stays marked as one: editing "Where it's from" must not make it shareable.
+        if (before.source_url?.startsWith(BOOK_MARK) && !(typeof values[5] === 'string' && values[5].startsWith(BOOK_MARK))) {
+          const rest = typeof values[5] === 'string' && values[5].trim() ? values[5].trim() : before.source_url.slice(BOOK_MARK.length);
+          values[5] = BOOK_MARK + rest;
+        }
         await tx.run(
           `UPDATE recipes SET title = ?, description = ?, servings = ?, prep_minutes = ?, cook_minutes = ?, source_url = ?,
            original_text = ?, notes = ?, tags = ?, updated_at = ?, rating = ?, nutrition = ? WHERE id = ?`,
