@@ -74,6 +74,8 @@ export type { LibraryPhoto, PhotoLibrary, Photos } from './photos.ts';
 export { shopping, sizeOf } from './shopping.ts';
 export { snapOn, setSnapOn, mayChangeSnap, snapRule, SNAP_LINE } from './snap.ts';
 export type { Snap } from './snap.ts';
+export { allergies, allergyRows, ALLERGENS, ALLERGY_LINE, findWords, resultLine } from './allergens.ts';
+export type { Allergies, Flag } from './allergens.ts';
 export { trips } from './trips.ts';
 export { nextTrip, saleOf, likelyNextTrip } from './nextTrip.ts';
 export type { NextTripView, NextTripItem, NextSale } from './nextTrip.ts';

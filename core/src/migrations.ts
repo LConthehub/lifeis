@@ -3066,6 +3066,41 @@ export const MIGRATIONS: Migration[] = [
       `ALTER TABLE places ADD COLUMN map_h INTEGER`,
     ],
   },
+  {
+    number: 133,
+    name: 'allergy label check: the allergens a household watches, its own words and swaps, and the last check of each food',
+    statements: [
+      // One row for each allergen the household watches (empty means off). `person` is who it is for, as a name, when one was given.
+      `CREATE TABLE allergen_watch (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        owner_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+        allergen TEXT NOT NULL,
+        person TEXT,
+        created_at TEXT NOT NULL
+      )`,
+      // A word the household added to an allergen's built-in list.
+      `CREATE TABLE allergen_words (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        owner_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+        allergen TEXT NOT NULL,
+        word TEXT NOT NULL,
+        created_at TEXT NOT NULL
+      )`,
+      // A swap the household added or changed for a word. An empty swap means the built-in one was removed.
+      `CREATE TABLE allergen_swaps (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        owner_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+        allergen TEXT NOT NULL,
+        word TEXT NOT NULL,
+        swap TEXT NOT NULL,
+        created_at TEXT NOT NULL
+      )`,
+      // The last label check of a food: the day, the watched words found (JSON list of allergen and word) and the text that was checked.
+      `ALTER TABLE ingredients ADD COLUMN allergen_checked_on TEXT`,
+      `ALTER TABLE ingredients ADD COLUMN allergen_found TEXT`,
+      `ALTER TABLE ingredients ADD COLUMN allergen_text TEXT`,
+    ],
+  },
 ];
 
 export const LATEST =MIGRATIONS[MIGRATIONS.length - 1]!.number;

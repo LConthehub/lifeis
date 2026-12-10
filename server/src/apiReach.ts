@@ -116,6 +116,7 @@ export const OPEN = new Set<string>([
 
 /** Each address in a part that a key may not use, and why. */
 export const SHUT: Record<string, string> = {
+  // The allergy watch (/api/kitchen/allergies...) is in no part a key can be given, so no key ever reaches it; it is not listed here.
   'GET cooking/timers': PAGE, 'POST cooking/timers': PAGE, 'POST cooking/timers/:id/more': PAGE, 'DELETE cooking/timers/:id': PAGE,
   'PUT cooking/recipes/:id/steps/:id/fix': PAGE, 'DELETE cooking/recipes/:id/steps/:id/fix': PAGE,
   'GET cooking/places': PAGE, 'GET cooking/places/:id': PAGE, 'PUT cooking/places/:id': PAGE, 'DELETE cooking/places/:id': PAGE, 'POST cooking/places/:id/done': PAGE,
