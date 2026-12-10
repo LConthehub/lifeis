@@ -26,9 +26,9 @@ export default function SharedChores({ user }) {
   return (
     <section className="space-y-4" data-shared-chores data-keep-controls>
       <h1 className="font-display text-xl font-bold text-life-800 dark:text-life-50">Chores</h1>
-      <p className="text-sm text-gray-700 dark:text-life-100">{user.kind === 'kid' ? 'Your chores. Check one off when it is done.' : 'The chores an adult shared with you. Check one off when it is done.'}</p>
+      <p className="text-sm text-gray-700 dark:text-life-100">{user.kind === 'kid' ? 'Your chores. Check one off when it is done.' : 'The chores an adult gave you. Check one off when it is done.'}</p>
       {error && <p className="text-sm text-red-600" role="alert">{error}</p>}
-      {jobs.length === 0 && <p className={`${cardClass} text-sm text-gray-600 dark:text-life-200`}>No chores right now.</p>}
+      {jobs.length === 0 && <p className={`${cardClass} text-sm text-gray-600 dark:text-life-200`} data-empty-given>{user.kind === 'helper' ? 'No chores given to you yet.' : 'No chores right now.'}</p>}
       <ul className="space-y-2" aria-label="Chores">
         {jobs.map((job) => (
           <li key={job.id} className={`${cardClass} flex items-center gap-3`}>

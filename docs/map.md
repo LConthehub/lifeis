@@ -423,6 +423,10 @@ Three private lists. Each belongs to one person and nobody else reads it.
   `server/src/pages.ts` is the same for pages. Pieces: `components/KindsOfSignIn.jsx`, `HouseholdPeople.jsx`
   (the adults, children and pets of a household). Core: `core/src/signins.ts`, `household.ts`. Routes:
   `server/src/householdRoutes.ts` (`/api/household`). Tables: `household_members`, `helper_shares`, `kid_services`.
+  A helper sees only the chores and routines an adult gave them: table `helper_gives` (migration 134) and the `scoped`
+  column on `helper_shares` (an older helper sees all until one is given). The rule is in `core/src/upkeep.ts` (`others`)
+  and `core/src/routines.ts` (`visibleTo`); the choices are `choicesFor` in `core/src/signins.ts`; the boxes are in
+  `KindsOfSignIn.jsx`; test `core/tests/helperScope.test.ts`; walk-through `helper-scope`.
 - Single sign-on (OpenID Connect): `server/src/singleSignOn.ts` (`/api/auth/sso`, `/begin`, `/callback`, `/link`: PKCE,
   state, nonce and a browser-binding cookie; checks the ID token's signature against the provider's keys with
   node:crypto). Its settings are the `single_sign_on` row in `settings` (client secret sealed by `vault.ts`); each
@@ -433,7 +437,7 @@ Three private lists. Each belongs to one person and nobody else reads it.
 - Tests: `server/tests/security.test.ts`, `server/tests/app.test.ts`, `server/tests/kinds.test.ts` (fails when an
   address has no row in `kinds.ts`), `server/tests/proxy.test.ts`; `core/tests/household.test.ts`,
   `householdWide.test.ts`
-- Walk-throughs: `security`, `single-sign-on`, `household-people`, `household-wide`, `kinds-of-signin`, `kid-helper`
+- Walk-throughs: `security`, `single-sign-on`, `household-people`, `household-wide`, `kinds-of-signin`, `kid-helper`, `helper-scope`
 
 ### Clearing the screen
 

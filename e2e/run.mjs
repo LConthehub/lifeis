@@ -41,6 +41,7 @@ const SUITE = [
   { specs: ['household-people'], env: { DATA_DIR: path.join(tmpdir(), 'lifeis-e2e-household-people') } },
   { specs: ['kinds-of-signin'] },
   { specs: ['kid-helper'] },
+  { specs: ['helper-scope'] },
   { specs: ['household-wide'] },
   { specs: ['family'] },
   { specs: ['start'] },
