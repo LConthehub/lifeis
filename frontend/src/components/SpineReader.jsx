@@ -175,7 +175,7 @@ export default function SpineReader({ spot, onSaved, onClose }) {
         )}
 
         {progress && <p className="text-sm text-life-700 dark:text-life-200" role="status">{progress}</p>}
-        {error && <p role="alert" className="text-sm text-red-700 dark:text-red-300">{error}</p>}
+        {error && !review && <p role="alert" className="text-sm text-red-700 dark:text-red-300">{error}</p>}
 
         {review && (
           <>
@@ -224,6 +224,7 @@ export default function SpineReader({ spot, onSaved, onClose }) {
                 {group(lying)}
               </section>
             )}
+            {error && <p role="alert" className="text-sm text-red-700 dark:text-red-300">{error}</p>}
             <div className="flex flex-wrap gap-2">
               <button type="button" onClick={save} disabled={busy || kept.length === 0} className={buttonClass} data-spine-save>Save on this shelf</button>
               <button type="button" onClick={onClose} className={quietButtonClass}>Cancel</button>

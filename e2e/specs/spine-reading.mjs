@@ -122,13 +122,20 @@ await bulk.locator('input').fill('Cassette');
 check('"New ones are: Music, Cassette" fills every new row', /New: Music, Cassette/.test(await row(10).innerText()) && /New: Music, Cassette/.test(await row(58).innerText()));
 await page.screenshot({ path: `${shots}/spine-reading-review-375.png`, fullPage: false });
 
-// Save with the artist-only rows still untitled: it says which rows need a title.
+// Rows to check start with nothing chosen: Save says which ones still need a choice.
+check('rows to check start with nothing chosen', (await pick(2)) === '' && (await pick(29)) === '' && (await pick(34)) === '');
 await dialog.locator('[data-spine-save]').click(); await page.waitForTimeout(400);
 const warn = await dialog.getByRole('alert').innerText();
-check('Save says which rows need a title', /Add a title to spine 30, 35/.test(warn), warn);
+check('Save says which rows still need a choice', /Choose what spine 3, 30, 35 is, or choose Leave out/.test(warn), warn);
 check('nothing was saved', (await titlesIn('Study › Spine shelf')).join(',') === 'Garden Atlas,Maps of Nowhere,Not In Photo,Quiet Harbor');
 await page.screenshot({ path: `${shots}/spine-reading-needs-title-375.png`, fullPage: false });
+// The weak match is right after all; one artist-only spine is left out, the other is added with a typed title.
+const atlas = await row(2).locator('select').first().evaluate((s) => [...s.options].find((o) => /^Garden Atlas.*Study › Spine shelf/.test(o.textContent))?.value);
+await row(2).locator('select').first().selectOption(atlas);
 await row(29).locator('select').first().selectOption('skip');
+await row(34).locator('select').first().selectOption('new');
+await dialog.locator('[data-spine-save]').click(); await page.waitForTimeout(400);
+check('an artist-only row added as new still asks for a title', /Add a title to spine 35/.test(await dialog.getByRole('alert').innerText()));
 await row(34).locator('[data-spine-title]').fill('Typed Title');
 await dialog.locator('[data-spine-save]').click(); await page.waitForTimeout(2000);
 check('the dialog closes after Save', await dialog.count() === 0);
@@ -139,7 +146,7 @@ for (let n = 1; n <= 60; n += 1) {
 }
 expected.push('Lying Case A', 'Lying Case B', 'Not In Photo');
 const got = await titlesIn('Study › Spine shelf');
-check('the shelf is in the order read (columns top to bottom), the one not in the photo after', got.join('|') === expected.join('|'), `${got.length} on the shelf; first ${got.slice(0, 4).join(',')}`);
+check('the shelf is in the order read (columns top to bottom), the one not in the photo after', got.join('|') === expected.join('|'), `${got.length} on the shelf; extra ${got.filter((g) => !expected.includes(g)).join(',')}; missing ${expected.filter((e) => !got.includes(e)).join(',')}; first diff at ${got.findIndex((g, i) => g !== expected[i])}: ${got[got.findIndex((g, i) => g !== expected[i])]}`);
 const items = (await api('GET', '/api/media/shelves')).items;
 check('the new ones are Music, Cassette; the typed one has its artist', items.find((i) => i.title === 'Tape Title 11')?.format === 'Cassette' && items.find((i) => i.title === 'Tape Title 11')?.type === 'music' && items.find((i) => i.title === 'Typed Title')?.creator === 'Solo Nobody');
 check('the left-out one was not added', !items.some((i) => i.creator === 'Pair Duo' && i.place_id === tall));
