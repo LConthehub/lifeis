@@ -835,10 +835,10 @@ async function gather(q: Queries, owner: number, today: string, out: Out): Promi
   // A title only on a list, or wanted, with no copy yet is in this file too (Not owned yet: yes), so it comes back; it is not part of what the collection counts.
   out.csv('collection.csv', ['Title', 'Type', 'By', 'Year', 'About it', 'Genres', 'Minutes', 'On the wish list', 'Notes', 'Cover file', 'Not owned yet', 'Stars', 'Letterboxd link'],
     titles.map((t) => [str(t.title), str(t.type), str(t.creator), str(t.year), str(t.summary), str(t.genres).split(',').filter(Boolean).join(', '), str(t.minutes), yes(t.wanted), str(t.note), covers.get(t.id as number) ?? '', yes(t.listed_only), t.stars === null || t.stars === undefined ? '' : String(Number(t.stars) / 2), letterboxdLinkOf(t.ids)]));
-  out.csv('copies.csv', ['Title', 'Type', 'Format', 'Place', 'Discs or tapes', 'Barcode', 'Lent to', 'Lent on', 'Link', 'Notes', 'Kept in step with this server'],
-    (await all(`SELECT c.media_id, c.format, c.place_id, c.pieces, c.barcode, c.lent_to, c.lent_on, c.link, c.note, COALESCE(ms.name, ls.name) AS server
+  out.csv('copies.csv', ['Title', 'Type', 'Format', 'Place', 'Discs or tapes', 'Barcode', 'Lent to', 'Lent on', 'Link', 'Notes', 'Kept in step with this server', 'Order on the shelf'],
+    (await all(`SELECT c.media_id, c.format, c.place_id, c.shelf_order, c.pieces, c.barcode, c.lent_to, c.lent_on, c.link, c.note, COALESCE(ms.name, ls.name) AS server
       FROM media_copies c JOIN media m ON m.id = c.media_id LEFT JOIN media_sources ms ON ms.id = c.connection_id LEFT JOIN library_sources ls ON ls.id = c.library_source_id
-      WHERE m.owner_id = ? ORDER BY c.media_id, c.id`)).map((c) => { const t = titleOf.get(c.media_id as number)!; return [str(t.title), str(t.type), str(c.format), where(c.place_id), str(c.pieces), str(c.barcode), str(c.lent_to), str(c.lent_on), str(c.link), str(c.note), str(c.server)]; }));
+      WHERE m.owner_id = ? ORDER BY c.media_id, c.id`)).map((c) => { const t = titleOf.get(c.media_id as number)!; return [str(t.title), str(t.type), str(c.format), where(c.place_id), str(c.pieces), str(c.barcode), str(c.lent_to), str(c.lent_on), str(c.link), str(c.note), str(c.server), str(c.shelf_order)]; }));
   out.csv('collection-log.csv', ['Title', 'Type', 'Day', 'Notes'],
     (await all('SELECT l.media_id, l.day, l.note FROM media_log l JOIN media m ON m.id = l.media_id WHERE m.owner_id = ? ORDER BY l.day, l.id'))
       .map((l) => { const t = titleOf.get(l.media_id as number)!; return [str(t.title), str(t.type), str(l.day), str(l.note)]; }));
@@ -1191,7 +1191,7 @@ const FILE_ABOUT: [string, string][] = [
   ['garden.csv', 'Your plants: where each is, what kind, whether it lives outdoors, when it was planted and how it did. The plant is also a thing in things.csv, and its watering a chore in upkeep.csv. garden-harvests.csv is the harvest log, garden-photos.csv the photos and garden-frost.csv your frost dates.'],
   ['licenses.csv', 'Licenses and permits, with their numbers. The numbers are included because this file is yours alone; keep it as carefully as the license itself.'],
   ['collection.csv', 'The titles in your collection (films, shows, music, books, games).'],
-  ['copies.csv', 'Each copy of a title: format, place, discs, who it is lent to, and its link.'],
+  ['copies.csv', 'Each copy of a title: format, place, discs, who it is lent to, its link, and its order on the shelf.'],
   ['collection-log.csv', 'When you watched, read, listened to or played something.'],
   ['lists.csv', 'Your lists of titles (To watch, read or hear, and the ones you made): each title on each list, in order, and whether the list is shared. Titles you do not own yet are in collection.csv, marked Not owned yet.'],
   ['events.csv', 'Calendar events you wrote, with the minutes it takes to get there when you gave them.'],
@@ -2923,9 +2923,11 @@ ${url.toLowerCase()}`)) { d.already += 1; continue; }
         const pieces = wholeOf(cellOf(copy, 'Discs or tapes'));
         const lentTo = clean(cellOf(copy, 'Lent to'), 100);
         const link = cellOf(copy, 'Link');
-        const m = await c.tx.run('INSERT INTO media_copies (media_id, format, place_id, barcode, lent_to, lent_on, note, pieces, link, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
+        const onShelf = wholeOf(cellOf(copy, 'Order on the shelf'));
+        const m = await c.tx.run('INSERT INTO media_copies (media_id, format, place_id, barcode, lent_to, lent_on, note, pieces, link, shelf_order, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
           [made.lastId, format, placeId, clean(cellOf(copy, 'Barcode'), 40), lentTo, lentTo ? dayOf(cellOf(copy, 'Lent on')) ?? c.today : null, clean(copy.notes, 1000),
-            pieces !== null && pieces >= 1 && pieces <= 999 ? pieces : null, /^https?:\/\//i.test(link) || /^[a-z][a-z0-9+.-]*:\/\//i.test(link) ? cut(link, 1000) : null, c.at]);
+            pieces !== null && pieces >= 1 && pieces <= 999 ? pieces : null, /^https?:\/\//i.test(link) || /^[a-z][a-z0-9+.-]*:\/\//i.test(link) ? cut(link, 1000) : null,
+            placeId && onShelf !== null && onShelf >= 1 && onShelf <= 100_000 ? onShelf : null, c.at]);
         await noteHistory(c.tx, c.owner, { copy_id: m.lastId }, { what: 'added', to_place: placeId ? book.pathOf(placeId) : null, day: c.today, at: c.at });
         kept += 1;
       }

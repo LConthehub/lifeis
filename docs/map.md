@@ -315,7 +315,13 @@ Three private lists. Each belongs to one person and nobody else reads it.
   (bulk, adults only); `mediaLists.ts` and `letterboxd.ts` take an `asKid` flag. A kid sign-in reaches only the
   addresses in `kinds.ts` `kidPaths` for `media` (read, cover, barcode, out, check out and in for themselves). Tests:
   `core/tests/grownUps.test.ts`, `server/tests/grownUps.test.ts`, walk-through `grown-ups`.
-- Walk-throughs: `collection`, `movie-checkout`, `book-servers`, `media-servers`, `letterboxd`, `film-lookup`, `bring-in`
+- Shelves view (migration 135, `media_copies.shelf_order`; a copy's place is the existing `media_copies.place_id`): `media.ts`
+  `shelves`, `shelfMove`, `shelfAdd`; addresses `GET /api/media/shelves`, `POST /api/media/shelves/:id/add`,
+  `POST /api/media/copies/:id/shelf-move` (adults only; open to API keys with Media). The page is
+  `frontend/src/components/Shelves.jsx`, opened by the Titles / Shelves buttons in `Media.jsx`. `roomMap.ts` `find` also
+  lights the spot a title is kept in. The download keeps it in `copies.csv` ("Order on the shelf"). Tests:
+  `core/tests/mediaShelves.test.ts`, `exportAll.test.ts`, `server/tests/grownUps.test.ts`; walk-through `media-shelf`.
+- Walk-throughs: `collection`, `movie-checkout`, `book-servers`, `media-servers`, `letterboxd`, `film-lookup`, `bring-in`, `media-shelf`
 
 ### Pets
 

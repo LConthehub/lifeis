@@ -210,3 +210,23 @@ it('the kid rule lists exactly the collection addresses a kid may call', () => {
   for (const [method, address] of may_not) expect(refusal('kid', method, address, []), `${method} ${address}`).toBe(ADULTS);
   for (const [method, address] of [...may, ...may_not]) expect(refusal('helper', method, address, ['kitchen/grocery']), `${method} ${address}`).not.toBeNull();
 });
+
+it('the shelves view and its calls are for adults: a kid is refused, an adult sees every copy by place and can move one up and put others on a shelf', async () => {
+  const { owner, kid, cars, grim } = await house();
+  const den = (await owner.post('/api/things/places', { name: 'Den' })).json as { id: number; name: string }[];
+  const denId = den.find((p) => p.name === 'Den')!.id;
+  const tall = ((await owner.post('/api/things/places', { name: 'Tall shelf', parent_id: denId })).json as { id: number; name: string }[]).find((p) => p.name === 'Tall shelf')!.id;
+  const carsCopy = cars.copies[0].id as number;
+  const grimCopy = grim.copies[0].id as number;
+  const added = await owner.post(`/api/media/shelves/${tall}/add`, { copy_ids: [carsCopy, grimCopy] });
+  expect(added.status).toBe(200);
+  expect(added.json.spots).toMatchObject([{ path: 'Den › Tall shelf', copies: [carsCopy, grimCopy] }]);
+  const moved = await owner.post(`/api/media/copies/${grimCopy}/shelf-move`, { way: 'up' });
+  expect(moved.json.spots[0].copies).toEqual([grimCopy, carsCopy]);
+  const seen = await owner.get('/api/media/shelves?q=blu-ray');
+  expect(seen.json.items.map((i: { title: string }) => i.title)).toEqual(['Grim Night']);
+  for (const [method, address, body] of [['get', '/api/media/shelves'], ['post', `/api/media/shelves/${tall}/add`, { copy_ids: [carsCopy] }], ['post', `/api/media/copies/${carsCopy}/shelf-move`, { way: 'up' }]] as const) {
+    const refused = await (kid as Record<string, (a: string, b?: unknown) => Promise<{ status: number }>>)[method]!(address, body);
+    expect(refused.status, address).toBe(403);
+  }
+});

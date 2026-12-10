@@ -221,6 +221,17 @@ export type Copy = {
   value_cents: number | null;
   valued_on: string | null;
 };
+/** One copy as it sits on a shelf: where, in what order, and who has it. */
+export type ShelfItem = {
+  copy_id: number; media_id: number; title: string; type: MediaType; creator: string | null; year: number | null; format: string;
+  /** Who has it, when it is lent out. */
+  lent_to: string | null; grown_ups: boolean; shelf_order: number | null;
+  place_id: number | null; place: string | null;
+  /** For a spot on a room that has a map: the room and the spot, so the map can light it. */
+  map: { room: number; spot: number } | null;
+};
+/** Every copy kept somewhere, and the copies with no place. `items` is A to Z; `spots` and `none` give the copy ids of each section, in shelf order. */
+export type Shelves = { items: ShelfItem[]; spots: { place_id: number; path: string; map: { room: number; spot: number } | null; copies: number[] }[]; none: number[] };
 export type LogEntry = { id: number; media_id: number; day: string; note: string | null; session_id: number | null; project_id: number | null; project: string | null };
 export type MediaSummary = {
   id: number;
@@ -485,6 +496,44 @@ function mediaOf(db: Db, owner: number, clock: Clock, view?: KidView) {
     if (names.length) await q.run(`UPDATE media_copies SET ${names.map((n) => `${n} = ?`).join(', ')} WHERE id = ?`, [...Object.values(money), copyId]);
   }
 
+  /** The shelves view: see `shelves`. */
+  async function shelvesOf(q: Queries, words: string | null): Promise<Shelves> {
+    const places = await q.all<{ id: number; parent_id: number | null; name: string; note: string | null; mapped: number; on_map: number }>('SELECT id, parent_id, name, note, (map_cols IS NOT NULL) AS mapped, (map_x IS NOT NULL) AS on_map FROM places WHERE owner_id = ?', [owner]);
+    const paths = placePaths(places);
+    const parentOf = new Map(places.map((p) => [p.id, p.parent_id]));
+    const mapped = new Set(places.filter((p) => p.mapped === 1).map((p) => p.id));
+    // Only a spot that sits on its room's map can be shown there.
+    const onIt = new Set(places.filter((p) => p.on_map === 1).map((p) => p.id));
+    const onMap = (id: number): { room: number; spot: number } | null => {
+      for (let at: number | null = id, below: number | null = null, steps = 0; at !== null && at !== undefined && steps < 20; below = at, at = parentOf.get(at) ?? null, steps += 1) {
+        if (below !== null && mapped.has(at) && onIt.has(below)) return { room: at, spot: below };
+      }
+      return null;
+    };
+    const rows = await q.all<{ copy_id: number; media_id: number; format: string; place_id: number | null; shelf_order: number | null; lent_to: string | null; title: string; type: MediaType; creator: string | null; year: number | null; grown_ups: number; source: string | null }>(
+      `SELECT c.id AS copy_id, c.media_id, c.format, c.place_id, c.shelf_order, COALESCE(hm.name, c.lent_to) AS lent_to, c.source, m.title, m.type, m.creator, m.year, m.grown_ups
+       FROM media_copies c JOIN media m ON m.id = c.media_id LEFT JOIN household_members hm ON hm.id = c.lent_member
+       WHERE m.owner_id = ? AND m.listed_only = 0${open('m.grown_ups')}`, [owner]);
+    const asked = words ? labelKey(words) : '';
+    const items: ShelfItem[] = [];
+    for (const r of rows) {
+      const place = r.place_id !== null ? (paths.get(r.place_id) ?? null) : null;
+      // A copy from a server, or a digital one, with no place, is not on any shelf.
+      if (place === null && (r.source !== null || ['digital', 'ebook', 'audiobook'].includes(labelKey(r.format)))) continue;
+      if (asked && ![r.title, r.creator ?? '', r.format, place ?? ''].some((v) => labelKey(v).includes(asked))) continue;
+      items.push({ copy_id: r.copy_id, media_id: r.media_id, title: r.title, type: r.type, creator: r.creator, year: r.year, format: r.format, lent_to: r.lent_to,
+        grown_ups: r.grown_ups === 1, shelf_order: r.shelf_order, place_id: r.place_id, place, map: r.place_id !== null ? onMap(r.place_id) : null });
+    }
+    const byTitle = (a: ShelfItem, b: ShelfItem) => sortWords(a.title).localeCompare(sortWords(b.title)) || (a.year ?? 0) - (b.year ?? 0) || a.copy_id - b.copy_id;
+    const onShelf = (a: ShelfItem, b: ShelfItem) => (a.shelf_order ?? Infinity) - (b.shelf_order ?? Infinity) || byTitle(a, b);
+    items.sort(byTitle);
+    const groups = new Map<number, ShelfItem[]>();
+    for (const item of items) if (item.place_id !== null) groups.set(item.place_id, [...(groups.get(item.place_id) ?? []), item]);
+    const spots = [...groups.entries()].map(([place_id, list]) => ({ place_id, path: paths.get(place_id) ?? '', map: onMap(place_id), copies: list.sort(onShelf).map((i) => i.copy_id) }))
+      .sort((a, b) => a.path.localeCompare(b.path));
+    return { items, spots, none: items.filter((i) => i.place_id === null).map((i) => i.copy_id) };
+  }
+
   async function ownedCopy(q: Queries, id: number): Promise<{ id: number; media_id: number }> {
     const row = await q.get<{ id: number; media_id: number }>(
       `SELECT c.id, c.media_id FROM media_copies c JOIN media m ON m.id = c.media_id WHERE c.id = ? AND m.owner_id = ?${open('m.grown_ups')}`, [id, owner]);
@@ -654,6 +703,7 @@ function mediaOf(db: Db, owner: number, clock: Clock, view?: KidView) {
         if (pieces !== undefined) await tx.run('UPDATE media_copies SET pieces = ? WHERE id = ?', [pieces, id]);
         const own = await copyValues(tx, input, copy.media_id);
         await tx.run('UPDATE media_copies SET format = ?, place_id = ?, barcode = ?, lent_to = ?, lent_on = ?, note = ?, lent_member = ? WHERE id = ?', [...own.values, own.member, id]);
+        if (was !== (input.place_id ?? null)) await tx.run('UPDATE media_copies SET shelf_order = NULL WHERE id = ?', [id]);
         if (input.link !== undefined) await tx.run('UPDATE media_copies SET link = ? WHERE id = ?', [openLink(input.link), id]);
         await saveMoney(tx, id, input);
         await noteMove(tx, owner, { copy_id: id }, was, input.place_id ?? null, { day: todayOf(clock), at: now() });
@@ -739,9 +789,56 @@ function mediaOf(db: Db, owner: number, clock: Clock, view?: KidView) {
         }
         const was = (await tx.get<{ place_id: number | null }>('SELECT place_id FROM media_copies WHERE id = ?', [id]))!.place_id;
         if (await noteMove(tx, owner, { copy_id: id }, was, placeId, { day: todayOf(clock), at: now() })) {
-          await tx.run('UPDATE media_copies SET place_id = ? WHERE id = ?', [placeId, id]);
+          await tx.run('UPDATE media_copies SET place_id = ?, shelf_order = NULL WHERE id = ?', [placeId, id]);
         }
         return one(tx, copy.media_id);
+      });
+    },
+
+    /**
+     * Every copy that is kept somewhere, by place, and the copies with no place yet. Copies a media or book server
+     * keeps in step are left out unless they were given a place; digital copies with no place are left out too.
+     * `q` narrows to copies whose title, maker, format or place has the words. Adults only.
+     */
+    async shelves(find: { q?: string | null } = {}): Promise<Shelves> {
+      return shelvesOf(db, find.q ?? null);
+    },
+
+    /** Move a copy up or down among the others in its place ("up" is nearer the start of the shelf). */
+    async shelfMove(id: number, way: string): Promise<Shelves> {
+      if (way !== 'up' && way !== 'down') throw new Problem(400, 'Say up or down.');
+      return atomic(db, async (tx) => {
+        await ownedCopy(tx, id);
+        const at = (await tx.get<{ place_id: number | null }>('SELECT place_id FROM media_copies WHERE id = ?', [id]))!.place_id;
+        if (at === null) throw new Problem(409, 'Put it in a place first, then it can be moved on the shelf.');
+        const order = (await shelvesOf(tx, null)).spots.find((s) => s.place_id === at)?.copies ?? [];
+        const from = order.indexOf(id);
+        const to = way === 'up' ? from - 1 : from + 1;
+        if (from >= 0 && to >= 0 && to < order.length) {
+          [order[from], order[to]] = [order[to]!, order[from]!];
+        }
+        for (const [n, copy] of order.entries()) await tx.run('UPDATE media_copies SET shelf_order = ? WHERE id = ?', [n + 1, copy]);
+        return shelvesOf(tx, null);
+      });
+    },
+
+    /** Put several copies on one shelf (or in one bin or bag), after the ones already there. */
+    async shelfAdd(placeId: number, copyIds: number[]): Promise<Shelves> {
+      return atomic(db, async (tx) => {
+        if (!(await tx.get('SELECT id FROM places WHERE id = ? AND owner_id = ?', [placeId, owner]))) throw new Problem(404, "That place isn't there to put them in");
+        // The copies already here are put in numbered order first, so the new ones really come after them.
+        const here = (await shelvesOf(tx, null)).spots.find((s) => s.place_id === placeId)?.copies ?? [];
+        for (const [n, copy] of here.entries()) await tx.run('UPDATE media_copies SET shelf_order = ? WHERE id = ?', [n + 1, copy]);
+        let last = here.length;
+        for (const id of [...new Set(copyIds)]) {
+          await ownedCopy(tx, id);
+          const was = (await tx.get<{ place_id: number | null }>('SELECT place_id FROM media_copies WHERE id = ?', [id]))!.place_id;
+          if (was === placeId) continue;
+          await noteMove(tx, owner, { copy_id: id }, was, placeId, { day: todayOf(clock), at: now() });
+          last += 1;
+          await tx.run('UPDATE media_copies SET place_id = ?, shelf_order = ? WHERE id = ?', [placeId, last, id]);
+        }
+        return shelvesOf(tx, null);
       });
     },
 

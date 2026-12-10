@@ -150,6 +150,14 @@ export function enjoyingRoutes(db: Db, follow?: FollowTools): Route[] {
       const copy = read.record(c.body, 'copy');
       return { status: 201, json: await shelf(c).create(titleFrom(c.body), Object.keys(copy).length ? copyFrom(copy) : null) };
     }],
+    // The shelves view (core/ media.ts): every copy by place, in shelf order, and the ones with no place; move one up or down; put several on a shelf. Adults only (kinds.ts).
+    ['GET', at('media/shelves'), async (c) => {
+      const q = c.query.get('q');
+      if ((q?.length ?? 0) > 100) throw notUnderstood('q');
+      return { json: await shelf(c).shelves({ q }) };
+    }],
+    ['POST', at('media/shelves/:id/add'), async (c) => ({ json: await shelf(c).shelfAdd(c.id, read.wholes(c.body, 'copy_ids')) })],
+    ['POST', at('media/copies/:id/shelf-move'), async (c) => ({ json: await shelf(c).shelfMove(c.id, read.text(c.body, 'way')) })],
     ['GET', at('media/formats'), async (c) => ({ json: await shelf(c).formats(c.query.get('type') ?? 'other') })],
     ['GET', at('media/:id'), async (c) => ({ json: await shelf(c).get(c.id) })],
     ['PUT', at('media/:id'), async (c) => ({ json: await shelf(c).update(c.id, titleFrom(c.body)) })],

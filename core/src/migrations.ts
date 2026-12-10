@@ -3122,6 +3122,14 @@ export const MIGRATIONS: Migration[] = [
       `CREATE UNIQUE INDEX idx_helper_gives_routine ON helper_gives(helper_id, routine_id) WHERE routine_id IS NOT NULL`,
     ],
   },
+  {
+    number: 135,
+    name: 'media shelf: the order of a copy on its shelf',
+    statements: [
+      // The order of a copy among the others in the same place (1, 2, 3 ...). Null: not put in order yet, so it sits after those that are, by title.
+      `ALTER TABLE media_copies ADD COLUMN shelf_order INTEGER`,
+    ],
+  },
 ];
 
 export const LATEST =MIGRATIONS[MIGRATIONS.length - 1]!.number;

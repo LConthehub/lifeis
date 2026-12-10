@@ -7,6 +7,7 @@ import PlacePicker from '../components/PlacePicker';
 import BookList from '../components/BookList';
 import StarRating from '../components/StarRating';
 import BulkScan from '../components/BulkScan';
+import Shelves from '../components/Shelves';
 import CollectionSummary from '../components/CollectionSummary';
 import Art from '../components/Art';
 import { BulkBar, PickBox, SelectButton, TagChips, TagFilter, TagPicker, saveTags, useSelecting } from '../components/tags';
@@ -107,6 +108,18 @@ export default function MediaPage({ library = null }) {
   const [to, setTo] = useState('');
   const [sort, setSort] = useState(savedSort);
   const [tag, setTag] = useState('');
+  // Titles (the list below) or Shelves (by where each copy is kept). Adults only.
+  const [view, setView] = useState(() => (new URLSearchParams(searchNow()).get('view') === 'shelves' ? 'shelves' : 'titles'));
+  // Where each title's copies are kept, for the line on a card and for finding by shelf: title id -> [{ place, map }]
+  const [spots, setSpots] = useState({});
+  useEffect(() => {
+    if (kid) return;
+    axios.get('/api/media/shelves').then(({ data }) => {
+      const by = {};
+      for (const i of data.items) if (i.place) (by[i.media_id] ||= []).push({ place: i.place, item: i });
+      setSpots(by);
+    }).catch(() => setSpots({}));
+  }, [kid, view]);
   const sel = useSelecting();
   const [adding, setAdding] = useState(null);       // null, or what the new title starts with
   const [scanning, setScanning] = useState(false);
@@ -123,7 +136,7 @@ export default function MediaPage({ library = null }) {
   const matching = mine.filter((m) => (!type || m.type === type) && (!type || inFormatGroup(m, format)) && (show !== 'lent' || m.lent_to.length > 0)
     && (!genre || m.genres.some((g) => labelKey(g) === labelKey(genre)))
     && (lo === null || (m.year != null && m.year >= lo)) && (hi === null || (m.year != null && m.year <= hi))
-    && (!word || [m.title, m.creator, ...m.genres, ...m.formats].some((v) => String(v ?? '').toLowerCase().includes(word))));
+    && (!word || [m.title, m.creator, ...m.genres, ...m.formats, ...(spots[m.id] || []).map((s) => s.place)].some((v) => String(v ?? '').toLowerCase().includes(word))));
   const shown = sortTitles(matching, sort);
   const genres = [...new Map(mine.flatMap((m) => m.genres).map((g) => [labelKey(g), g])).values()].sort((a, b) => labelKey(a).localeCompare(labelKey(b)));
   const decades = [...new Set(mine.filter((m) => m.year != null).map((m) => decadeOf(m.year)))].sort((a, b) => b - a);
@@ -199,7 +212,15 @@ export default function MediaPage({ library = null }) {
         {lib && <span hidden data-title-part>{lib.title}</span>}
         {!kid && <button type="button" onClick={() => setAdding({ type: type || 'film', format: addFormat })} className={`${buttonClass} ${control}`}>+ Add</button>}
       </div>
-      {mine.length === 0 && tag ? (
+      {!kid && (
+        <div className="flex gap-2" role="group" aria-label="View">
+          {[['titles', 'Titles'], ['shelves', 'Shelves']].map(([id, label]) => (
+            <button key={id} type="button" onClick={() => setView(id)} aria-pressed={view === id} data-view={id}
+              className={`inline-flex min-h-[44px] flex-1 items-center justify-center rounded-full px-3 text-sm ${view === id ? 'bg-life-600 text-white' : 'bg-card text-life-700 ring-1 ring-life-100 dark:bg-life-800 dark:text-life-100 dark:ring-life-700'}`}>{label}</button>
+          ))}
+        </div>
+      )}
+      {view === 'shelves' && !kid ? <Shelves /> : mine.length === 0 && tag ? (
         <>
           <div className="flex flex-wrap items-center gap-2">{scanButton}{moreTools()}</div>
           <div className={`${cardClass} text-center text-sm text-gray-500 dark:text-life-200`}>Nothing with that tag.</div>
@@ -265,6 +286,11 @@ export default function MediaPage({ library = null }) {
                         {m.grown_ups && !kid && <span className="rounded bg-life-100 px-1.5 text-[11px] text-life-800 dark:bg-life-600 dark:text-life-50" data-grown-ups-badge>grown-ups only</span>}
                         {m.lent_to.map((who) => <span key={who} className="rounded bg-honey-100 px-1.5 text-[11px] text-honey-700">with {who}</span>)}
                       </span>
+                      {(spots[m.id] || []).length > 0 && (
+                        <span className="mt-1 block break-words text-xs text-gray-600 dark:text-life-200" data-where>
+                          {[...new Set(spots[m.id].map((s) => s.place))].join(' · ')}
+                        </span>
+                      )}
                       {m.times > 0 && <span className="mt-1 block text-xs text-gray-500 dark:text-life-300">{DID[m.type].toLowerCase()} {m.times === 1 ? 'once' : `${m.times} times`}, last on {m.last_on}</span>}
                       {m.cost_cents != null || m.worth_cents != null ? (
                         <span className="mt-1 block text-xs text-gray-500 dark:text-life-300">{[m.cost_cents != null && `cost ${dollarsText(m.cost_cents)}`, m.worth_cents != null && `worth ${dollarsText(m.worth_cents)}`].filter(Boolean).join(' · ')}</span>
