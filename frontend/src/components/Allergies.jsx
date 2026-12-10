@@ -7,7 +7,6 @@
  */
 import { useCallback, useEffect, useState } from 'react';
 import axios from 'axios';
-import { Link } from 'react-router-dom';
 import { HowThisWorks, inputClass, buttonClass, quietButtonClass, errorMessage } from './ui';
 import { OnOffBox } from './OnOff';
 
@@ -88,9 +87,8 @@ export function LabelCheck({ ingredientId, status, onChecked }) {
   const [error, setError] = useState('');
   const [progress, setProgress] = useState(null);
   const last = ingredientId ? (status?.foods || []).find((f) => f.ingredient_id === ingredientId) : null;
-  if (status && !status.on) {
-    return <p className="text-sm text-gray-600 dark:text-life-200" data-allergy-off>To check a label, pick the allergens to watch in <Link to="/settings#allergies" className="underline">Settings</Link>.</p>;
-  }
+  // Nothing at all until someone picks an allergen in Settings: people who don't need it never see it (owner, Dec 9, 2026).
+  if (!status || !status.on) return null;
   const run = async (words) => {
     setError('');
     try {

@@ -33,7 +33,7 @@ await page.goto(base + '/groceries'); await wait(1500);
 say('with nothing watched, no line says to check the label', (await page.locator('[data-check-label]').count()) === 0);
 await page.goto(base + '/pantry'); await wait(1200);
 await page.locator('li', { hasText: 'Crackers' }).getByRole('button').first().click(); await wait(500);
-say('with nothing watched, the pantry food points to Settings to pick allergens', (await dialog.locator('[data-allergy-off]').count()) === 1);
+say('with nothing watched, the pantry food shows nothing about allergies', (await dialog.locator('[data-label-check]').count()) === 0 && (await dialog.getByText(/allergen/i).count()) === 0);
 await page.keyboard.press('Escape'); await wait(300);
 
 // ---------- Turn on dairy and eggs in Settings ----------
