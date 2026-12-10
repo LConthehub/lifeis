@@ -425,7 +425,7 @@ export function assistant(db: Db, owner: number, clock: Clock = () => new Date()
   const groceryList = async (reach: number[]) => (await db.all<{ label: string; quantity: number | null; unit: string | null }>(
     `SELECT label, quantity, unit FROM grocery WHERE ${within('owner_id', reach)} AND done = 0 ORDER BY id`)).map((g) => [g.quantity, g.unit, g.label].filter((x) => x !== null).join(' '));
   const mealList = (reach: number[], from: string, until: string) => db.all<{ day: string; meal: string; what: string }>(
-    `SELECT m.day, m.meal, COALESCE(r.title, m.title) AS what FROM meal_plan m LEFT JOIN recipes r ON r.id = m.recipe_id
+    `SELECT m.day, m.meal, COALESCE(r.title, m.title, 'A meal') AS what FROM meal_plan m LEFT JOIN recipes r ON r.id = m.recipe_id AND ${notFromBook('r')}
      WHERE ${within('m.owner_id', reach)} AND m.day BETWEEN ? AND ? ORDER BY m.day, m.meal`, [from, until]);
   async function thingList() {
     const places = placePaths(await db.all('SELECT id, parent_id, name, note FROM places WHERE owner_id = ?', [owner]));

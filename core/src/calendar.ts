@@ -19,6 +19,7 @@ import type { Db, Value } from './db.ts';
 import { attachTags, idsWithTag, tagsOnto, unlink, type TagRef } from './tags.ts';
 import { PAUSED_CALENDARS } from './paused.ts';
 import { Problem } from './problem.ts';
+import { notFromBook } from './bookImport.ts';
 import { addDays, clean, dayNumber, dayOrNull, inOrder, stamp, todayOf, type Clock } from './small.ts';
 
 export type EventInput = {
@@ -121,7 +122,8 @@ export function calendar(db: Db, owner: number, clock: Clock = () => new Date())
 
   const part = {
     /** Everything on each of `days` days from `start`, in the order the day goes. */
-    async between(start: string, days = 7, tag?: number | null): Promise<Entry[]> {
+    /** `outward`: the list goes outside Life Is (the feed, an AI app, voice), so a recipe from a book is shown as "A meal". */
+    async between(start: string, days = 7, tag?: number | null, outward = false): Promise<Entry[]> {
       if (!(Number.isInteger(days) && days >= 1 && days <= 62)) throw new Problem(400, '1 to 62 days');
       const end = addDays(start, days - 1);
       const entries: Entry[] = [];
@@ -166,9 +168,9 @@ export function calendar(db: Db, owner: number, clock: Clock = () => new Date())
         entries.push({ kind: 'event', day: y.day, time: y.time, title: y.title, detail: [y.years > 0 ? yearsText(y.years) : null, y.note].filter(Boolean).join(' · ') || null, link: null, id: y.id, yearly: true });
       }
       for (const m of await db.all<{ day: string; meal: string; title: string | null; recipe_id: number | null; recipe: string | null }>(
-        `SELECT m.day, m.meal, m.title, m.recipe_id, r.title AS recipe FROM meal_plan m LEFT JOIN recipes r ON r.id = m.recipe_id
+        `SELECT m.day, m.meal, m.title, m.recipe_id, r.title AS recipe FROM meal_plan m LEFT JOIN recipes r ON r.id = m.recipe_id${outward ? ` AND ${notFromBook('r')}` : ''}
          WHERE ${mine('m.owner_id')} AND m.day >= ? AND m.day <= ? ORDER BY m.id`, [start, end])) {
-        entries.push({ kind: 'meal', day: m.day, time: null, title: m.recipe ?? m.title ?? 'A meal', detail: m.meal, link: m.recipe_id ? `/recipes/${m.recipe_id}` : '/week', id: null });
+        entries.push({ kind: 'meal', day: m.day, time: null, title: m.recipe ?? m.title ?? 'A meal', detail: m.meal, link: m.recipe_id && (m.recipe !== null || !outward) ? `/recipes/${m.recipe_id}` : '/week', id: null });
       }
       for (const s of await db.all<{ day: string; minutes: number | null; note: string | null; project_id: number; project: string }>(
         `SELECT s.day, s.minutes, s.note, s.project_id, p.name AS project FROM project_sessions s JOIN projects p ON p.id = s.project_id

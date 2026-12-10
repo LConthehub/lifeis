@@ -25,10 +25,15 @@ describe('the zip reader', () => {
     expect(() => openZip(make(Object.fromEntries([...Array(5)].map((_, i) => [`f${i}.txt`, 'x']))), small)).not.toThrow();
   });
 
-  it('refuses names that lead outside a folder', () => {
+  it('skips names that lead outside a folder, or repeat, and still reads the rest of the book', () => {
     for (const name of ['../evil.txt', 'a/../../evil.txt', '/etc/passwd', 'C:/evil.txt', 'a\\b.txt', './a.txt', 'a/./b.txt']) {
-      expect(() => openZip(make({ [name]: 'x' })), name).toThrow(/can't be read as a book/);
+      const opened = openZip(make({ [name]: 'x', 'good.txt': 'fine' }));
+      expect(opened.names, name).toEqual(['good.txt']);
+      expect(opened.read('good.txt')!.toString()).toBe('fine');
     }
+    const twice = openZip(zip([{ path: 'a.txt', text: 'first' }, { path: 'a.txt', text: 'second' }, { path: 'b.txt', text: 'other' }]));
+    expect(twice.names).toEqual(['a.txt', 'b.txt']);
+    expect(twice.read('a.txt')!.toString()).toBe('first');
     expect(trickyPath('OEBPS/text/ch1.xhtml')).toBe(false);
     expect(trickyPath('a/..b/c')).toBe(false);
   });

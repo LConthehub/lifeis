@@ -246,6 +246,7 @@ it('a household with no jar sizes sees no change, and a size or thing that is no
   await expect(k.putUp({ what: 'Salsa', method: 'Water bath canning', count: 3, used: { size: 'quart', jars: 3 } })).rejects.toEqual(problem(404));
   await expect(k.putUp({ what: 'Salsa', method: 'Water bath canning', count: 3, gear_id: 99999 })).rejects.toEqual(problem(404));
   await expect(k.addSupply({ size: 'quart' })).rejects.toEqual(problem(400));
+  await expect(k.addSupply({ size: 'quart', jar: { make: 3 } }, { linked: true })).rejects.toEqual(problem(403)); // a key never makes a new thing
   await expect(k.addSupply({ size: 'quart', jar: { item_id: 99999 } })).rejects.toEqual(problem(404));
   const other = (await db.run("INSERT INTO users (username, password_hash, created_at) VALUES ('hank', 'x', 'now')")).lastId;
   const theirs = await kitchen(db, other, clock).addSupply({ size: 'pint', jar: { make: 5 } });

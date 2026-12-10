@@ -5,6 +5,7 @@ import axios from 'axios';
 import ArrangeAisles from '../components/ArrangeAisles';
 import PasteList from '../components/PasteList';
 import ScanNote from '../components/ScanNote';
+import { useSignInKind } from '../components/signInKind';
 import Scanner from '../components/Scanner';
 import ShareList from '../components/ShareList';
 import TripCard from '../components/TripCard';
@@ -42,6 +43,7 @@ const runsOut = (c) => (c.days_left === null ? null : c.days_left < 0 ? 'ran out
 /** The grocery list, by aisle, with what things cost as you shop. Ticking something off puts it in the pantry. */
 export default function Groceries() {
   const { state } = useLocation();
+  const adult = useSignInKind() === 'adult'; // scanning a note adds to-dos and groceries, which only an adult may
   const [items, setItems] = useState(null);
   const [home, setHome] = useState([]);              // what the pantry already has of what is on the list: [{ id, note }]
   const [again, setAgain] = useState(0);             // changes when a trip was just written down, so its card is fetched
@@ -259,7 +261,7 @@ export default function Groceries() {
             Just {shop.store}
           </label>
         )}
-        <button type="button" onClick={() => setModal({ scanNote: true })} className={`${quietButtonClass} min-h-[44px]`} data-scan-note><Icon of="scan" /> Scan a note</button>
+        {adult && <button type="button" onClick={() => setModal({ scanNote: true })} className={`${quietButtonClass} min-h-[44px]`} data-scan-note><Icon of="scan" /> Scan a note</button>}
         <MoreTools>
           <button type="button" onClick={low} className={`${quietButtonClass} min-h-[44px]`}>Add what's running low</button>
           {items.length > 0 && <button type="button" onClick={() => setModal({ share: true })} className={`${quietButtonClass} min-h-[44px]`}>Share the list</button>}

@@ -8,7 +8,7 @@ import { afterEach, beforeEach, expect, it } from 'vitest';
 import { createApp } from '../src/app.ts';
 import { openDatabase, type OpenDatabase } from '../src/database.ts';
 import { areaOf } from '../../core/src/index.ts';
-import { OPEN, reachKey, scrubbed, SHUT } from '../src/apiReach.ts';
+import { OPEN, keyMayUse, reachKey, scrubbed, SHUT } from '../src/apiReach.ts';
 import { routeKey } from '../src/trashRoutes.ts';
 
 const PASSWORD = 'correct-horse-battery';
@@ -214,6 +214,8 @@ it('every address in a part a key can be given is either open to keys or shut wi
   expect([...OPEN].filter((k) => SHUT[k])).toEqual([]);
   // And nothing listed that isn't a real address (a typo would let nothing in, but should not hide).
   expect([...OPEN, ...Object.keys(SHUT)].filter((k) => !keys.includes(k))).toEqual([]);
+  // The book-import addresses are in no part a key can be given (webhooks.ts), so a key never reaches them.
+  for (const [m, p, path] of app.routes.filter(([, pattern]) => /book-import/.test(pattern.source)).map(([m, p]) => [m, p, '/api/kitchen/book-import'] as const)) expect(keyMayUse(m, p, path), `${m} ${p}`).toBe(false);
 });
 
 it('guns and ammunition are never reached by a key, even one that may change things', async () => {

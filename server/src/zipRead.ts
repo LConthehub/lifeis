@@ -4,7 +4,8 @@
  * It reads the file's list of entries and inflates only the ones asked for, with Node's own zlib. It never writes
  * anything to disk, so there is nothing to escape from, but it still refuses what a careful reader refuses:
  *   - a file over `maxBytes`, or with more than `maxEntries` entries;
- *   - an entry name that is absolute, has a drive letter, a backslash, a NUL or a ".." step, or appears twice;
+ *   - an entry name that is absolute, has a drive letter, a backslash, a NUL, a "." or ".." step, or appears twice is
+ *     skipped (the rest of the book still reads; the first of two entries with one name is the one kept);
  *   - a zip bomb: each entry is inflated with a hard ceiling (`maxEntryBytes`), and everything asked for together
  *     is held to `maxTotalBytes`, whatever the file says its sizes are;
  *   - zip64 and split files (they are far past the size limit anyway).
@@ -72,7 +73,8 @@ export function openZip(file: Uint8Array, limits: ZipLimits = BOOK_LIMITS): Zip 
     at += 46 + nameLength + extraLength + commentLength;
     if (entry.size === 0xffffffff || entry.packed === 0xffffffff || entry.offset === 0xffffffff) throw bad();
     const folder = name.endsWith('/');
-    if (trickyPath(folder ? name.slice(0, -1) : name) || entries.has(name)) throw bad();
+    // An entry with a path that could lead out of the book, or a name already used, is left out. Nothing is ever written to disk, and the rest of the book still reads.
+    if (trickyPath(folder ? name.slice(0, -1) : name) || entries.has(name)) continue;
     if (folder) continue;
     declared += entry.size;
     if (declared > limits.maxTotalBytes * 4) throw new Problem(400, 'That book is too big once opened. Life Is reads books up to 50 MB.');

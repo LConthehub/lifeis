@@ -92,16 +92,27 @@ export default function ScanNote({ onDone }) {
   const chosen = review ? review.lines.filter((l) => l.on && l.text.trim()) : [];
   const add = async () => {
     setError(''); setBusy(true);
+    const saved = [];
     try {
       const words = chosen.map((l) => l.text.trim());
       if (review.kind === 'groceries') {
         const { data } = await axios.post('/api/kitchen/grocery/paste', { lines: words });
         onDone(`Added ${data.added} to Groceries${data.already ? `, and ${data.already} ${data.already === 1 ? 'was' : 'were'} already on the list` : ''}.`);
       } else {
-        for (const text of words) await axios.post('/api/jottings', { text: text.slice(0, 500) });
+        // There is no way to add several to-dos at once, so they go one at a time. Each one that went in leaves the list below, so a retry cannot add it twice.
+        for (const [at, text] of words.entries()) {
+          await axios.post('/api/jottings', { text: text.slice(0, 500) });
+          saved.push(chosen[at].id);
+        }
         onDone(`Added ${words.length} to your to-do list.`);
       }
-    } catch (err) { setError(errorMessage(err, "Couldn't add them. Nothing more was added.")); setBusy(false); }
+    } catch (err) {
+      if (saved.length > 0) {
+        setReview((r) => ({ ...r, lines: r.lines.filter((l) => !saved.includes(l.id)) }));
+        setError(`${errorMessage(err, "Couldn't add the rest.")} ${saved.length} ${saved.length === 1 ? 'was' : 'were'} added and left off this list. Tap Add to try the rest.`);
+      } else setError(errorMessage(err, "Couldn't add them. Nothing was added."));
+      setBusy(false);
+    }
   };
 
   if (review) {
