@@ -3,14 +3,16 @@ import { Link, useParams, useSearchParams } from 'react-router-dom';
 import axios from 'axios';
 import { HowThisWorks, buttonClass, quietButtonClass, cardClass, inputClass, errorMessage } from '../components/ui';
 
-const MAX = 12;
+// At most 7 across, so every box stays big enough to tap on a phone; up to 12 down.
+const MAX_ACROSS = 7;
+const MAX_DOWN = 12;
 const quiet = 'text-sm text-gray-600 dark:text-life-200';
 
-/** The most boxes there are across or down, as a whole number from 1 up. */
-const sized = (text) => Math.min(MAX, Math.max(1, Math.round(Number(text) || 1)));
+/** A count of boxes as a whole number from 1 up to max. */
+const sized = (text, max) => Math.min(max, Math.max(1, Math.round(Number(text) || 1)));
 
 /** One number box with its label, at least 44px tall. */
-function Number_({ label, value, onChange, min = 1, max = MAX }) {
+function Number_({ label, value, onChange, min = 1, max = MAX_DOWN }) {
   return (
     <label className="block min-w-0 flex-1 space-y-1">
       <span className="block text-xs font-medium text-gray-600 dark:text-life-200">{label}</span>
@@ -24,11 +26,11 @@ function SizeForm({ grid, onSave, onCancel }) {
   const [cols, setCols] = useState(String(grid?.cols ?? 4));
   const [rows, setRows] = useState(String(grid?.rows ?? 3));
   return (
-    <form onSubmit={(e) => { e.preventDefault(); onSave(sized(cols), sized(rows)); }} className={`${cardClass} space-y-3`}>
-      <p className={quiet}>{grid ? 'How many boxes across and down.' : `Pick how many boxes across and down, up to ${MAX} each. You can change it later.`}</p>
+    <form onSubmit={(e) => { e.preventDefault(); onSave(sized(cols, MAX_ACROSS), sized(rows, MAX_DOWN)); }} className={`${cardClass} space-y-3`}>
+      <p className={quiet}>{grid ? 'How many boxes across and down.' : `Pick how many boxes across (up to ${MAX_ACROSS}) and down (up to ${MAX_DOWN}). You can change it later.`}</p>
       <div className="flex gap-3">
-        <Number_ label="Across" value={cols} onChange={setCols} />
-        <Number_ label="Down" value={rows} onChange={setRows} />
+        <Number_ label="Across" value={cols} max={MAX_ACROSS} onChange={setCols} />
+        <Number_ label="Down" value={rows} max={MAX_DOWN} onChange={setRows} />
       </div>
       <div className="flex flex-wrap gap-2">
         <button type="submit" className={buttonClass}>{grid ? 'Save size' : 'Make the map'}</button>

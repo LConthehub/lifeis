@@ -157,7 +157,7 @@ Many routes live in one big file, `server/src/everydayRoutes.ts`. It also hands 
   clears it. Core: `markDonate`, `clearDonate`, `dropOff`, `undoDropOff`, `donatePile`, `donated` in `inventory.ts`. Routes:
   `/api/things/donate`, `/donated`, `/donate/places`, and `/items/:id/donate` and `/dropped-off`. The connector's `find_things`
   adds `to_donate`. Test: `core/tests/donatePile.test.ts`, walk-through `e2e/specs/donate-pile.mjs`. Not in the all-data download yet.
-- Room map (migration 132): a room keeps `map_cols` and `map_rows` (up to 12 x 12); each spot (a child place) keeps
+- Room map (migration 132): a room keeps `map_cols` and `map_rows` (up to 7 across so boxes stay tappable on a phone, 12 down); each spot (a child place) keeps
   `map_x`, `map_y`, `map_w`, `map_h` in boxes from the top left. Null means no map, or not on it. Moving a spot to another
   place, or removing its room, takes it off the map (`updatePlace`, `deletePlace` in `inventory.ts`). Core:
   `core/src/roomMap.ts`. Routes: `/api/things/places/:id/map` (read, lay out), `/map/spot` (place a spot), `/map/find`

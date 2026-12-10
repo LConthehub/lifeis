@@ -12,7 +12,9 @@ import { inventory, placePaths, type Item } from './inventory.ts';
 import { Problem } from './problem.ts';
 import { type Clock } from './small.ts';
 
-export const MAX_GRID = 12;
+/** At most 7 boxes across, so each box stays big enough to tap on a phone (owner, Dec 9, 2026); up to 12 down. */
+export const MAX_ACROSS = 7;
+export const MAX_DOWN = 12;
 
 export type Box = { x: number; y: number; w: number; h: number };
 export type MapSpot = { id: number; name: string; path: string; box: Box | null; things: number; notes: number };
@@ -120,8 +122,8 @@ export function roomMap(db: Db, owner: number, clock: Clock = () => new Date()) 
 
     /** Make the map, or change its size. A smaller grid is refused while a spot would fall off it. */
     async setGrid(id: number, cols: number, rows: number): Promise<RoomMap> {
-      if (!(whole(cols) && whole(rows) && cols >= 1 && rows >= 1 && cols <= MAX_GRID && rows <= MAX_GRID)) {
-        throw new Problem(400, `A map is 1 to ${MAX_GRID} boxes across and 1 to ${MAX_GRID} down`);
+      if (!(whole(cols) && whole(rows) && cols >= 1 && rows >= 1 && cols <= MAX_ACROSS && rows <= MAX_DOWN)) {
+        throw new Problem(400, `A map is 1 to ${MAX_ACROSS} boxes across and 1 to ${MAX_DOWN} down`);
       }
       const all = await rowsOf();
       const room = all.find((r) => r.id === id);

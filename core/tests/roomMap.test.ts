@@ -57,8 +57,8 @@ it('a room starts with no map; a grid is made, resized and taken away', async ()
   const map = roomMap(db, owner, clock);
   expect((await map.get(room)).grid).toBeNull();
   expect((await map.setGrid(room, 4, 3)).grid).toEqual({ cols: 4, rows: 3 });
-  expect((await map.setGrid(room, 12, 12)).grid).toEqual({ cols: 12, rows: 12 });
-  for (const [c, r] of [[0, 3], [13, 3], [3, 13], [2.5, 2]]) await expect(map.setGrid(room, c!, r!)).rejects.toEqual(problem(400));
+  expect((await map.setGrid(room, 7, 12)).grid).toEqual({ cols: 7, rows: 12 });
+  for (const [c, r] of [[0, 3], [8, 3], [12, 3], [3, 13], [2.5, 2]]) await expect(map.setGrid(room, c!, r!)).rejects.toEqual(problem(400));
   await expect(map.setGrid(9999, 4, 3)).rejects.toEqual(problem(404));
   expect((await map.removeGrid(room)).grid).toBeNull();
 });

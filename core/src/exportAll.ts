@@ -26,7 +26,7 @@ import { reachOf, within } from './household.ts';
 import { guardOfKindName, readyByKey } from './catalog.ts';
 import { MAX_SAFE_NOTE, MAX_TEMP_F, MIN_TEMP_F, SAFE_USES, STOVES } from './safeFor.ts';
 import { assetLabel, assetNumber, GONE_HOW, placePaths } from './inventory.ts';
-import { fits, MAX_GRID } from './roomMap.ts';
+import { fits, MAX_ACROSS, MAX_DOWN } from './roomMap.ts';
 import { kitchen } from './kitchen.ts';
 import { stepKey } from './cookingMode.ts';
 import { readChoices } from './foodWords.ts';
@@ -1473,7 +1473,7 @@ const importers: Record<string, Importer> = {
         [clean(row.note, 500), ['packing', 'packed', 'moved', 'unpacked'].includes(state) ? state : null, clean(cellOf(row, 'Box is going to'), 200), id]);
       // The room map: a room's grid, and a spot's boxes on its room's grid (counted from 1 in the file). Anything that does not fit is left off.
       const [cols, rows] = [wholeOf(cellOf(row, 'Map boxes across')), wholeOf(cellOf(row, 'Map boxes down'))];
-      if (cols !== null && rows !== null && cols >= 1 && rows >= 1 && cols <= MAX_GRID && rows <= MAX_GRID) {
+      if (cols !== null && rows !== null && cols >= 1 && rows >= 1 && cols <= MAX_ACROSS && rows <= MAX_DOWN) {
         await c.tx.run('UPDATE places SET map_cols = ?, map_rows = ? WHERE id = ?', [cols, rows, id]);
       }
       const [mx, my, mw, mh] = ['Map column', 'Map row', 'Map width', 'Map height'].map((h) => wholeOf(cellOf(row, h)));
