@@ -3025,6 +3025,34 @@ export const MIGRATIONS: Migration[] = [
       `CREATE INDEX idx_preserve_batches_owner ON preserve_batches(owner_id, made_on)`,
     ],
   },
+  {
+    number: 131,
+    name: 'canning and preserving, part 2: jars, lids and rings as things, and a canner or dehydrator linked to a batch',
+    statements: [
+      // A jar size and the things that count its empty jars, lids and rings. Each is one of the person's things; if the thing goes, the link goes.
+      `CREATE TABLE preserve_supplies (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        owner_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+        size TEXT NOT NULL,
+        jar_item_id INTEGER REFERENCES items(id) ON DELETE SET NULL,
+        lid_item_id INTEGER REFERENCES items(id) ON DELETE SET NULL,
+        ring_item_id INTEGER REFERENCES items(id) ON DELETE SET NULL,
+        created_at TEXT NOT NULL,
+        UNIQUE (owner_id, size)
+      )`,
+      // What a batch took from those things, and how many jars and rings have come back as the jars were eaten. A lid does not come back.
+      `ALTER TABLE preserve_batches ADD COLUMN supply_size TEXT`,
+      `ALTER TABLE preserve_batches ADD COLUMN jar_item_id INTEGER REFERENCES items(id) ON DELETE SET NULL`,
+      `ALTER TABLE preserve_batches ADD COLUMN ring_item_id INTEGER REFERENCES items(id) ON DELETE SET NULL`,
+      `ALTER TABLE preserve_batches ADD COLUMN jars_taken INTEGER NOT NULL DEFAULT 0`,
+      `ALTER TABLE preserve_batches ADD COLUMN lids_taken INTEGER NOT NULL DEFAULT 0`,
+      `ALTER TABLE preserve_batches ADD COLUMN rings_taken INTEGER NOT NULL DEFAULT 0`,
+      `ALTER TABLE preserve_batches ADD COLUMN jars_back INTEGER NOT NULL DEFAULT 0`,
+      `ALTER TABLE preserve_batches ADD COLUMN rings_back INTEGER NOT NULL DEFAULT 0`,
+      // The canner or dehydrator it was made in: one of the person's things.
+      `ALTER TABLE preserve_batches ADD COLUMN gear_item_id INTEGER REFERENCES items(id) ON DELETE SET NULL`,
+    ],
+  },
 ];
 
 export const LATEST =MIGRATIONS[MIGRATIONS.length - 1]!.number;

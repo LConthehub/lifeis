@@ -84,6 +84,7 @@ export const KINDS: KindInfo[] = [
   { key: 'pantry', label: 'Pantry', file: 'pantry.csv', importable: true, matched: 'by what it is' },
   { key: 'leftovers', label: 'Leftovers: what was cooked, its last day to eat it, and the meals planned for it', file: 'leftovers.csv', importable: true, matched: 'by name and the day it was made' },
   { key: 'preserving', label: 'Canning and preserving: the batches you put up, with where the recipe was from, the seal check, and the note for next year', file: 'preserving.csv', importable: true, matched: 'by what it is, the method and the day it was put up' },
+  { key: 'preservingsupplies', label: 'Canning and preserving: the jar sizes you count, with the things that hold your empty jars, lids and rings', file: 'preserving-supplies.csv', importable: true, matched: 'by size' },
   { key: 'household', label: 'People in the household (for chores)', file: 'household.csv', importable: true, matched: 'by name' },
   { key: 'pets', label: 'Pets, with their weights and photos', file: 'pets.csv', importable: true, matched: 'by name' },
   { key: 'upkeep', label: 'Upkeep jobs, bills, renewals and chores, with when each was done', file: 'upkeep.csv', importable: true, matched: 'by name (and pet)' },
@@ -498,9 +499,18 @@ async function gather(q: Queries, owner: number, today: string, out: Out): Promi
       FROM pantry p JOIN ingredients i ON i.id = p.ingredient_id LEFT JOIN pantry_batches b ON b.pantry_id = p.id WHERE HOUSE(p.owner_id) ORDER BY i.name COLLATE NOCASE, p.id, b.id`))
       .map((p) => [str(p.name), str(p.bid ? p.bq : p.quantity), str(p.unit), where(p.place_id) || str(p.location), str(p.expires_on), str(p.low_at), str(p.location), str(p.frozen_on), str(p.opened_on), str(p.thawed_on)]));
   // Canning and preserving: the log of batches. The jars themselves are in pantry.csv; "How many" is what was put up, and "Where" is the place as its full path.
-  out.csv('preserving.csv', ['What', 'Method', 'Recipe from', 'Put up on', 'How many', 'Container', 'Size', 'Note', 'Use by', 'Where', 'Seal check', 'Did not seal', 'Ran out on', 'Put up more next year'],
-    (await all('SELECT what, method, source, made_on, count, unit, size, note, use_by, place_id, seal_state, unsealed, ended_on, next_year FROM preserve_batches WHERE HOUSE(owner_id) ORDER BY made_on, id'))
-      .map((b) => [str(b.what), str(b.method), str(b.source), str(b.made_on), str(b.count), str(b.unit), str(b.size), str(b.note), str(b.use_by), where(b.place_id), b.seal_state === 'pending' ? 'waiting' : b.seal_state === 'done' ? 'done' : '', str(b.unsealed || ''), str(b.ended_on), str(b.next_year)]));
+  out.csv('preserving.csv', ['What', 'Method', 'Recipe from', 'Put up on', 'How many', 'Container', 'Size', 'Note', 'Use by', 'Where', 'Seal check', 'Did not seal', 'Ran out on', 'Put up more next year',
+    'Jar size used', 'Jars used', 'Lids used', 'Rings used', 'Jars back', 'Rings back', 'Jar thing', 'Ring thing', 'Made in'],
+    (await all(`SELECT what, method, source, made_on, count, unit, size, note, use_by, place_id, seal_state, unsealed, ended_on, next_year, supply_size, jars_taken, lids_taken, rings_taken, jars_back, rings_back,
+      (SELECT name FROM items WHERE id = jar_item_id) AS jar_thing, (SELECT name FROM items WHERE id = ring_item_id) AS ring_thing, (SELECT name FROM items WHERE id = gear_item_id) AS gear
+      FROM preserve_batches WHERE HOUSE(owner_id) ORDER BY made_on, id`))
+      .map((b) => [str(b.what), str(b.method), str(b.source), str(b.made_on), str(b.count), str(b.unit), str(b.size), str(b.note), str(b.use_by), where(b.place_id), b.seal_state === 'pending' ? 'waiting' : b.seal_state === 'done' ? 'done' : '', str(b.unsealed || ''), str(b.ended_on), str(b.next_year),
+        str(b.supply_size), str(b.jars_taken || ''), str(b.lids_taken || ''), str(b.rings_taken || ''), str(b.jars_back || ''), str(b.rings_back || ''), str(b.jar_thing), str(b.ring_thing), str(b.gear)]));
+  // The jar sizes you count: the things that hold the empty jars, lids and rings, by name.
+  out.csv('preserving-supplies.csv', ['Size', 'Empty jars', 'Lids', 'Rings'],
+    (await all(`SELECT size, (SELECT name FROM items WHERE id = jar_item_id) AS jar, (SELECT name FROM items WHERE id = lid_item_id) AS lid, (SELECT name FROM items WHERE id = ring_item_id) AS ring
+      FROM preserve_supplies WHERE HOUSE(owner_id) ORDER BY size COLLATE NOCASE, id`))
+      .map((s) => [str(s.size), str(s.jar), str(s.lid), str(s.ring)]));
   // Leftovers: "Where" is the place as its full path. "Food" is the pantry food a leftover counts as (by name); the pantry itself is in pantry.csv.
   out.csv('leftovers.csv', ['What', 'Recipe', 'Portions', 'Made on', 'Eat by', 'Where', 'Counts as food', 'Food', 'Food amount', 'Food unit', 'Closed on', 'Outcome'],
     (await all(`SELECT l.label, r.title AS recipe, l.portions, l.made_on, l.eat_by, l.place_id, l.as_food, i.name AS food, l.food_quantity, l.food_unit, l.closed_on, l.outcome
@@ -1129,6 +1139,7 @@ const FILE_ABOUT: [string, string][] = [
   ['next-trip.csv', 'The things you kept for the next trip, off the grocery list, with the day a sale ends when you typed one.'],
   ['pantry.csv', 'What you have in the pantry, fridge and freezer.'],
   ['preserving.csv', 'Canning and preserving: each batch you put up, with the method, where the recipe was from, how many jars or containers, the seal check, and your note for next year. The jars are in pantry.csv.'],
+  ['preserving-supplies.csv', 'Canning and preserving: each jar size you count, with the names of the things that hold its empty jars, lids and rings. The things themselves are in your things file.'],
   ['leftovers.csv', 'Leftovers: what was cooked, the day it was made, the last day to eat it, where it is kept, whether it counts as a pantry food, and how it ended. The meal plan says which leftover a night is for.'],
   ['prices.csv', 'Prices you paid.'],
   ['coupons.csv', 'Coupons.'],
@@ -2038,6 +2049,10 @@ ${labelKey(book.normal(cellOf(row, 'To place')))}`);
     const keyOf = (what: string, method: string, made: string) => `${labelKey(what)}
 ${method}
 ${made}`;
+    const things = new Map<string, number>();
+    for (const i of await seenAll<{ id: number; name: string }>(c, 'SELECT id, name FROM items WHERE HOUSE(owner_id) AND gone_on IS NULL ORDER BY id DESC')) things.set(labelKey(i.name), i.id);
+    const thing = (name: string) => (name ? things.get(labelKey(name)) ?? null : null);
+    const whole = (cell: string) => Math.min(1000, Math.max(0, Math.floor(numberOf(cell) ?? 0)));
     const kept = await seenAll<{ what: string; method: string; made_on: string }>(c, 'SELECT what, method, made_on FROM preserve_batches WHERE HOUSE(owner_id)');
     const seen = new Seen(kept.map((k) => keyOf(k.what, k.method, k.made_on)));
     const book = await PlaceBook.load(c.tx, c.owner, c.at);
@@ -2059,11 +2074,42 @@ ${made}`;
       const unsealed = Math.min(count, Math.max(0, Math.floor(numberOf(cellOf(row, 'Did not seal')) ?? 0)));
       const pantryId = foods.get(units.nameKey(what)) ?? null;
       if (pantryId === null) d.unlinked += 1;
+      // Jars and rings taken from things (found by name; an older download has none of these columns).
+      const jarThing = thing(cellOf(row, 'Jar thing'));
+      const ringThing = thing(cellOf(row, 'Ring thing'));
+      const jarsTaken = whole(cellOf(row, 'Jars used'));
+      const ringsTaken = whole(cellOf(row, 'Rings used'));
       await c.tx.run(
-        `INSERT INTO preserve_batches (owner_id, what, method, source, made_on, count, unit, size, note, use_by, place_id, pantry_id, pantry_batch_id, seal_state, unsealed, ended_on, next_year, created_at)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, NULL, ?, ?, ?, ?, ?)`,
+        `INSERT INTO preserve_batches (owner_id, what, method, source, made_on, count, unit, size, note, use_by, place_id, pantry_id, pantry_batch_id, seal_state, unsealed, ended_on, next_year, created_at,
+           supply_size, jar_item_id, ring_item_id, jars_taken, lids_taken, rings_taken, jars_back, rings_back, gear_item_id)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, NULL, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
         [c.owner, what, method, CANNING.includes(method) ? source : null, made, count, unit, clean(cellOf(row, 'Size'), 40), clean(cellOf(row, 'Note'), 500), dayOf(cellOf(row, 'Use by')), placeId, pantryId,
-          sealed, unsealed, dayOf(cellOf(row, 'Ran out on')), clean(cellOf(row, 'Put up more next year'), 500), c.at]);
+          sealed, unsealed, dayOf(cellOf(row, 'Ran out on')), clean(cellOf(row, 'Put up more next year'), 500), c.at,
+          clean(cellOf(row, 'Jar size used'), 40), jarThing, ringThing, jarThing === null ? 0 : jarsTaken, whole(cellOf(row, 'Lids used')), ringThing === null ? 0 : ringsTaken,
+          jarThing === null ? 0 : Math.min(jarsTaken, whole(cellOf(row, 'Jars back'))), ringThing === null ? 0 : Math.min(ringsTaken, whole(cellOf(row, 'Rings back'))), thing(cellOf(row, 'Made in'))]);
+      d.fresh += 1;
+    }
+    return d;
+  },
+
+  // The jar sizes you count. Each thing is found by its name among your things (which come in first); a size none of whose things is found is skipped.
+  async preservingsupplies(c) {
+    const d = blank();
+    const t = tableOf(c.files, 'preserving-supplies.csv');
+    if (!t) return d;
+    const things = new Map<string, number>();
+    for (const i of await seenAll<{ id: number; name: string }>(c, 'SELECT id, name FROM items WHERE HOUSE(owner_id) AND gone_on IS NULL ORDER BY id DESC')) things.set(labelKey(i.name), i.id);
+    const thing = (name: string) => (name ? things.get(labelKey(name)) ?? null : null);
+    const kept = new Set((await seenAll<{ size: string }>(c, 'SELECT size FROM preserve_supplies WHERE HOUSE(owner_id)')).map((s) => labelKey(s.size)));
+    for (const [at, row] of t.rows.entries()) {
+      const size = clean(cellOf(row, 'Size'), 40);
+      if (!size) { skip(d, at, 'it says nothing'); continue; }
+      d.found += 1;
+      if (kept.has(labelKey(size))) { d.already += 1; continue; }
+      const [jar, lid, ring] = [thing(cellOf(row, 'Empty jars')), thing(cellOf(row, 'Lids')), thing(cellOf(row, 'Rings'))];
+      if (jar === null && lid === null && ring === null) { skip(d, at, 'none of its things are in your things'); continue; }
+      await c.tx.run('INSERT INTO preserve_supplies (owner_id, size, jar_item_id, lid_item_id, ring_item_id, created_at) VALUES (?, ?, ?, ?, ?, ?)', [c.owner, size, jar, lid, ring, c.at]);
+      kept.add(labelKey(size));
       d.fresh += 1;
     }
     return d;
@@ -3690,7 +3736,7 @@ ${mediaId}`);
     return d;
   },
 };
-const ORDER = ['places', 'things', 'recipes', 'meals', 'cooked', 'stepfixes', 'cookingplaces', 'grocery', 'pantry', 'leftovers', 'preserving', 'household', 'care', 'pets', 'upkeep', 'routines', 'medicines', 'measures', 'jottings', 'checkups', 'checkins', 'incidents', 'manual', 'services', 'licenses', 'renting', 'collection', 'lists', 'events', 'money', 'stores', 'barcodes', 'prices', 'coupons', 'projects', 'plans', 'garden', 'holidays', 'trips', 'budget', 'splits', 'pots', 'tags'];
+const ORDER = ['places', 'things', 'recipes', 'meals', 'cooked', 'stepfixes', 'cookingplaces', 'grocery', 'pantry', 'leftovers', 'preserving', 'preservingsupplies', 'household', 'care', 'pets', 'upkeep', 'routines', 'medicines', 'measures', 'jottings', 'checkups', 'checkins', 'incidents', 'manual', 'services', 'licenses', 'renting', 'collection', 'lists', 'events', 'money', 'stores', 'barcodes', 'prices', 'coupons', 'projects', 'plans', 'garden', 'holidays', 'trips', 'budget', 'splits', 'pots', 'tags'];
 
 function rowsIn(files: Files, info: KindInfo): number {
   return tableOf(files, info.file)?.rows.length ?? 0;

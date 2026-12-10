@@ -186,6 +186,111 @@ await page.locator('[data-seal-check]').getByRole('button', { name: 'Yes' }).cli
 say('Yes ends it', (await send('GET', '/api/kitchen/pantry/preserving')).seals.length === 0 && !/Did all 3 seal/.test(await page.locator('main').innerText()));
 say('the front page fits 375px with no sideways scroll', await noSideways());
 
+// ---------- part 2, A: jar labels, the scan code and "We opened one" ----------
+const jam = await send('POST', '/api/kitchen/pantry/preserving', { what: 'Strawberry jam', method: 'Water bath canning', source: 'Ball book', count: 6, size: 'half-pint', made_on: inDays(-2) });
+await page.goto(base + '/pantry'); await wait(1000);
+await page.getByRole('button', { name: 'Batches', exact: true }).click(); await wait(700);
+await page.locator('[data-batch-log]', { hasText: 'Strawberry jam' }).getByRole('link', { name: 'Print labels' }).click(); await wait(1500);
+say('Print labels opens the sticker sheet for that batch: ' + page.url(), page.url().endsWith(`/things/stickers?batch=${jam.id}`));
+say('the sheet says Labels for Strawberry jam, with one label for each of the 6 jars', await page.getByRole('heading', { name: 'Labels for Strawberry jam' }).isVisible() && await page.locator('.sticker-sheet li').count() === 6);
+const label = page.locator('.sticker-sheet li').first();
+say('a label says what it is and the put-up day', (await label.innerText()).includes('Strawberry jam') && /Put up [A-Z][a-z]{2} \d{1,2}, \d{4}/.test(await label.innerText()));
+say('its scan code is a picture drawn on the device and the address is inside Life Is: ' + (await label.getAttribute('data-address')), (await label.locator('img').getAttribute('src')).startsWith('data:') && (await label.getAttribute('data-address')) === `${base}/pantry/batch/${jam.id}`);
+await page.getByLabel('How many labels').fill('4'); await wait(900);
+say('How many changes the number of labels', await page.locator('.sticker-sheet li').count() === 4);
+say('labels page fits 375px with no sideways scroll and its controls are 44px tall: ' + JSON.stringify(await tooSmall([page.locator('main button'), page.locator('main input'), page.locator('main select'), page.locator('main a')])),
+  await noSideways() && (await tooSmall([page.locator('main button'), page.locator('main input'), page.locator('main select')])).length === 0);
+await shot('labels');
+await page.emulateMedia({ media: 'print' });
+await page.locator('.sticker-sheet').screenshot({ path: `${shots}/preserving-labels-print-375.png` });
+say('printing shows only the labels, none of the page controls', !(await page.getByRole('button', { name: /^Print/ }).isVisible()));
+await page.emulateMedia({ media: 'screen' });
+// A visitor who is not signed in sees the sign-in page, not the batch.
+const stranger = await browser.newContext({ viewport: { width: 375, height: 812 } });
+const out = await stranger.newPage();
+await out.goto(`${base}/pantry/batch/${jam.id}`); await out.waitForTimeout(1500);
+const outText = await out.locator('body').innerText();
+say('the scan code means nothing to someone who is not signed in', !/Strawberry jam/.test(outText) && /Sign in/i.test(outText));
+say('and the server answers them 401', (await out.evaluate(async (a) => (await fetch(a)).status, `/api/kitchen/pantry/preserving/${jam.id}`)) === 401);
+await stranger.close();
+// The address a label carries opens the batch, with a button to use one jar.
+await page.goto(`${base}/pantry/batch/${jam.id}`); await wait(1200);
+say('the scan code opens the batch with We opened one', (await page.locator('[data-batch-page]').innerText()).includes('Strawberry jam') && await page.getByRole('button', { name: 'We opened one' }).isVisible());
+say('it says what was made and how many are left', /Made 6 jars, half-pint\. 6 left\./.test(await text()));
+await page.getByRole('button', { name: 'We opened one' }).click(); await wait(900);
+say('We opened one uses one jar from its pantry line: ' + (await found('Strawberry jam'))?.quantity, (await found('Strawberry jam'))?.quantity === 5 && /Opened one\. 5 left\./.test(await text()));
+say('the batch page fits 375px, controls 44px', await noSideways() && (await tooSmall([page.locator('main button'), page.locator('main a')])).length === 0);
+await shot('opened');
+
+// ---------- part 2, B: the garden ----------
+const plant = await send('POST', '/api/garden/plants', { name: 'Cucumbers', kind: 'veg', crop: 'cucumber' });
+await send('POST', `/api/garden/plants/${plant.id}/harvests`, { amount: 12, unit: 'lb', note: null, pantry: false });
+await page.goto(`${base}/garden/${plant.id}`); await wait(1500);
+await page.getByRole('button', { name: /^Put some up/ }).first().click(); await wait(700);
+say('a garden harvest offers Put some up, which opens the sheet filled with what was harvested', await dialog.getByLabel('What *').inputValue() === 'Cucumbers' && (await dialog.getByLabel('Note (optional)').inputValue()) === 'From the garden, 12 lb');
+say('the garden sheet fits and its controls are 44px tall', (await fits()).length === 0 && (await tooSmall([dialog.locator('button'), dialog.locator('select'), dialog.locator('input')])).length === 0 && await noSideways());
+await dialog.getByLabel('Method *').selectOption('Fridge pickles');
+await dialog.getByLabel('How many *').fill('3');
+await dialog.getByRole('button', { name: 'Save' }).click(); await wait(1200);
+say('saving puts the batch in the log and says where to find it', (await send('GET', '/api/kitchen/pantry/preserving')).batches.some((b) => b.what === 'Cucumbers' && b.note === 'From the garden, 12 lb') && /Put up\. See it under Batches/.test(await text()));
+await page.locator('main').getByText('Put up. See it under Batches').scrollIntoViewIfNeeded();
+await shot('garden-harvest');
+await page.goto(`${base}/garden`); await wait(1500);
+const notesBox = page.locator('[data-put-up-more]');
+say('the garden page shows the Put up more next year notes: ' + (await notesBox.innerText().catch(() => 'none')).replace(/ /g, ' '), /Double the batch/.test(await notesBox.innerText()));
+say('the garden page fits 375px with no sideways scroll, buttons 44px: ' + JSON.stringify(await tooSmall([page.locator('main button'), page.locator('[data-put-up-more] a')])), await noSideways() && (await tooSmall([page.locator('main button'), page.locator('[data-put-up-more] a')])).length === 0);
+await shot('garden');
+
+// ---------- part 2, C: jars, lids and rings as things ----------
+const things = async () => send('GET', '/api/things/items');
+const thing = async (name) => (await things()).find((t) => t.name === name);
+await page.goto(base + '/pantry'); await wait(1000);
+await page.getByRole('button', { name: 'Batches', exact: true }).click(); await wait(700);
+say('with no jar sizes set up, the only sign is one quiet button', await page.locator('[data-jar-supplies]').count() === 0 && await page.getByRole('button', { name: 'Count jars and lids' }).isVisible());
+await page.getByRole('button', { name: 'Count jars and lids' }).click(); await wait(400);
+const form = page.locator('[data-size-form]');
+await form.getByLabel('Jar size').fill('quart');
+await form.getByLabel('How many empty jars you have').fill('12');
+await form.getByLabel('How many lids you have').fill('6');
+await form.getByLabel('Lids running low at').fill('4');
+say('the size form fits 375px and its controls are 44px tall', await noSideways() && (await tooSmall([form.locator('button'), form.locator('select'), form.locator('input')])).length === 0
+  && await page.evaluate(() => { const f = document.querySelector('[data-size-form]').getBoundingClientRect(); return [...document.querySelectorAll('[data-size-form] select, [data-size-form] input')].every((el) => { const r = el.getBoundingClientRect(); return r.right <= f.right + 0.5 && r.left >= f.left - 0.5; }); }));
+await form.getByRole('button', { name: 'Save' }).click(); await wait(1000);
+say('the size is listed with its counts: ' + (await page.locator('[data-supply-size=quart]').innerText()), /quart: 12 empty jars, 6 lids/.test(await page.locator('[data-supply-size=quart]').innerText()));
+const jarsThing = await thing('Quart jars (empty)');
+say('they are Things in Kitchen tools and utensils: ' + JSON.stringify([jarsThing?.quantity, jarsThing?.kind]), jarsThing?.quantity === 12 && /Kitchen tools/.test(jarsThing.kind) && (await thing('Quart lids'))?.low_at === 4);
+await send('POST', '/api/things/items', { kind_id: jarsThing.kind_id, name: 'Water bath canner', quantity: 1 });
+await page.getByRole('button', { name: 'Put up a batch' }).click(); await wait(800);
+await dialog.getByLabel('What *').fill('Dill pickles');
+await dialog.getByLabel('Method *').selectOption('Water bath canning');
+await dialog.getByLabel("Where's the recipe from?").selectOption('Ball book');
+await dialog.getByLabel('How many *').fill('5');
+await dialog.getByLabel('Jar size used').selectOption('quart'); await wait(300);
+say('the sheet asks how many jars, lids and rings, filled with how many were made', await dialog.getByLabel('Empty jars used').getAttribute('placeholder') === '5' && await dialog.getByLabel('Lids used').getAttribute('placeholder') === '5' && await dialog.getByLabel('Rings used').count() === 0);
+await dialog.getByLabel('Made in').selectOption({ label: 'Water bath canner' });
+say('the sheet words say nothing about times or how long food lasts', !/minutes|hours|lasts|safe to eat/i.test(await dialog.innerText()));
+say('the sheet fits: ' + JSON.stringify(await fits()), (await fits()).length === 0 && await noSideways() && (await tooSmall([dialog.locator('button'), dialog.locator('select'), dialog.locator('input')])).length === 0);
+await dialog.locator('[data-jars-used]').scrollIntoViewIfNeeded();
+await dialog.screenshot({ path: `${shots}/preserving-jars-sheet-375.png` });
+await dialog.getByRole('button', { name: 'Save' }).click(); await wait(1200);
+say('putting up takes 5 jars and 5 lids from Things: ' + JSON.stringify([(await thing('Quart jars (empty)'))?.quantity, (await thing('Quart lids'))?.quantity]), (await thing('Quart jars (empty)'))?.quantity === 7 && (await thing('Quart lids'))?.quantity === 1);
+const dill = page.locator('[data-batch-log]', { hasText: 'Dill pickles' });
+say('the batch says what it used and what it was made in', /5 jars, 5 lids used \(quart\)\./.test(await dill.innerText()) && /Made in: Water bath canner/.test(await dill.innerText()));
+const low = page.locator('[data-lids-low]');
+say('lids are below the thing\'s own low amount, so it offers the grocery list: ' + (await low.innerText()), /quart lids are low: 1 left/.test(await low.innerText()));
+say('and nothing was added on its own', !(await send('GET', '/api/kitchen/grocery')).some((g) => /lids/i.test(g.label)));
+say('the Batches view fits and its controls are 44px tall: ' + JSON.stringify(await tooSmall([page.locator('main button'), page.locator('[data-jar-supplies] input'), page.locator('[data-jar-supplies] select')])), await noSideways() && (await tooSmall([page.locator('main button'), page.locator('[data-jar-supplies] input'), page.locator('[data-jar-supplies] select')])).length === 0);
+await shot('jars');
+await low.getByRole('button', { name: 'Add lids to the grocery list' }).click(); await wait(900);
+say('Add lids to the grocery list adds one line, only when asked', (await send('GET', '/api/kitchen/grocery')).filter((g) => /quart lids/i.test(g.label)).length === 1 && /is on the grocery list/.test(await text()));
+// Eating a jar returns an empty jar, not the lid.
+await page.goto(`${base}/pantry/batch/${(await send('GET', '/api/kitchen/pantry/preserving')).batches.find((b) => b.what === 'Dill pickles').id}`); await wait(1200);
+await page.getByRole('button', { name: 'We opened one' }).click(); await wait(900);
+say('We opened one on a canned batch returns an empty jar to Things and the lid is not returned: ' + JSON.stringify([(await thing('Quart jars (empty)'))?.quantity, (await thing('Quart lids'))?.quantity]), (await thing('Quart jars (empty)'))?.quantity === 8 && (await thing('Quart lids'))?.quantity === 1);
+await page.goto(base + '/pantry'); await wait(1000);
+await page.getByRole('button', { name: 'Batches', exact: true }).click(); await wait(700);
+say('the batch says one jar is back in Things', /1 empty jar back in Things/.test(await text()));
+
 say('the browser itself never talked to anyone but Life Is: ' + ([...outside].join(', ') || 'no one'), outside.size === 0);
 console.log(bad.length ? 'PROBLEMS SEEN:\n' + bad.join('\n') : 'no failed requests, no page errors');
 await browser.close();

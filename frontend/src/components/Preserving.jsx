@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { Link } from 'react-router-dom';
 import axios from 'axios';
 import Modal, { Field, inputClass, buttonClass, quietButtonClass, cardClass, errorMessage } from './ui';
 import PlacePicker from './PlacePicker';
@@ -65,7 +66,29 @@ export function SealCheck({ seals, onChanged }) {
   );
 }
 
-const BLANK = { what: '', method: '', source: '', made_on: '', count: '', unit: 'jar', size: '', note: '', use_by: '', place_id: '' };
+/** The person's things, for the pickers (a canner, jars and lids). Empty until they load. */
+function useThings() {
+  const [things, setThings] = useState([]);
+  useEffect(() => { axios.get('/api/things/items').then(({ data }) => setThings(data)).catch(() => {}); }, []);
+  return things;
+}
+
+/** The canner, dehydrator or other thing a batch was made in. Shown only when the person keeps kitchen things. */
+function GearPick({ value, onChange }) {
+  const things = useThings();
+  const kitchen = things.filter((t) => /^(cookware|small appliances|kitchen tools)/i.test(t.kind));
+  if (kitchen.length === 0 && !value) return null;
+  return (
+    <Field label="Made in (optional)">
+      <select aria-label="Made in" value={value} onChange={(e) => onChange(e.target.value)} className={`${inputClass} min-w-0`}>
+        <option value="">Not said</option>
+        {kitchen.map((t) => <option key={t.id} value={t.id}>{t.name}</option>)}
+      </select>
+    </Field>
+  );
+}
+
+const BLANK = { what: '', method: '', source: '', made_on: '', count: '', unit: 'jar', size: '', note: '', use_by: '', place_id: '', gear_id: '', used_size: '', jars: '', lids: '', rings: '' };
 
 /** Put up a batch. `start` fills the form (Make again). */
 export function PutUpForm({ data, start, onDone }) {
@@ -75,6 +98,8 @@ export function PutUpForm({ data, start, onDone }) {
   useEffect(() => { axios.get('/api/things/places').then(({ data: d }) => setPlaces(d)).catch(() => {}); }, []);
   const set = (k) => (e) => setForm({ ...form, [k]: e.target.value });
   const canning = data.canning.includes(form.method);
+  const supply = (data.supplies || []).find((s) => s.size === form.used_size);
+  const same = (v) => (v === '' ? form.count : v);
   const quick = (data.quick[form.method] || []).map((days) => ({ days, day: plusDays(form.made_on || toDay(new Date()), days) }));
   const submit = async (e) => {
     e.preventDefault();
@@ -83,6 +108,8 @@ export function PutUpForm({ data, start, onDone }) {
       await axios.post('/api/kitchen/pantry/preserving', {
         what: form.what, method: form.method, source: canning && form.source ? form.source : null, made_on: form.made_on || null, count: Number(form.count), unit: form.unit,
         size: form.size || null, note: form.note || null, use_by: form.use_by || null, place_id: form.place_id === '' ? null : form.place_id,
+        gear_id: form.gear_id === '' ? null : Number(form.gear_id),
+        used: supply ? { size: supply.size, jars: supply.jar ? Number(same(form.jars)) : 0, lids: supply.lid ? Number(same(form.lids)) : 0, rings: supply.ring ? Number(same(form.rings)) : 0 } : null,
       });
       onDone();
     } catch (err) {
@@ -121,6 +148,27 @@ export function PutUpForm({ data, start, onDone }) {
         </Field>
       </div>
       <Field label="Size (optional)"><input value={form.size} onChange={set('size')} placeholder="e.g. pint" className={inputClass} /></Field>
+      {(data.supplies || []).length > 0 && form.unit === 'jar' && (
+        <div className="space-y-3 rounded-lg bg-life-50 p-3 dark:bg-life-700" data-jars-used>
+          <Field label="Jars and lids used (optional)">
+            <select aria-label="Jar size used" value={form.used_size} onChange={set('used_size')} className={`${inputClass} min-w-0`}>
+              <option value="">None</option>
+              {data.supplies.map((s) => <option key={s.id} value={s.size}>{s.size}</option>)}
+            </select>
+          </Field>
+          {supply && (
+            <>
+              <div className="grid grid-cols-3 gap-2">
+                {supply.jar && <Field label="Jars"><input type="number" inputMode="numeric" min="0" step="1" aria-label="Empty jars used" value={form.jars} placeholder={form.count} onChange={set('jars')} className={inputClass} /></Field>}
+                {supply.lid && <Field label="Lids"><input type="number" inputMode="numeric" min="0" step="1" aria-label="Lids used" value={form.lids} placeholder={form.count} onChange={set('lids')} className={inputClass} /></Field>}
+                {supply.ring && <Field label="Rings"><input type="number" inputMode="numeric" min="0" step="1" aria-label="Rings used" value={form.rings} placeholder={form.count} onChange={set('rings')} className={inputClass} /></Field>}
+              </div>
+              <p className="text-xs text-gray-600 dark:text-life-200">These come out of Things. When a jar is eaten, an empty jar and its ring go back. A lid is used up.</p>
+            </>
+          )}
+        </div>
+      )}
+      <GearPick value={form.gear_id} onChange={(v) => setForm((f) => ({ ...f, gear_id: v }))} />
       <Field label="Where">
         <PlacePicker value={form.place_id} places={places} onPlaces={setPlaces} onChange={(id) => setForm((f) => ({ ...f, place_id: id }))} />
       </Field>
@@ -139,7 +187,7 @@ export function PutUpForm({ data, start, onDone }) {
 
 /** Fix a logged batch. How many is not here: the jars are pantry food, so that is changed on the pantry line. */
 function EditForm({ data, batch, onDone }) {
-  const [form, setForm] = useState({ what: batch.what, method: batch.method, source: batch.source || '', made_on: batch.made_on, size: batch.size || '', note: batch.note || '' });
+  const [form, setForm] = useState({ what: batch.what, method: batch.method, source: batch.source || '', made_on: batch.made_on, size: batch.size || '', note: batch.note || '', gear_id: batch.gear ? String(batch.gear.id) : '' });
   const [error, setError] = useState('');
   const set = (k) => (e) => setForm({ ...form, [k]: e.target.value });
   const canning = data.canning.includes(form.method);
@@ -149,6 +197,7 @@ function EditForm({ data, batch, onDone }) {
     try {
       await axios.put(`/api/kitchen/pantry/preserving/${batch.id}`, {
         what: form.what, method: form.method, source: canning && form.source ? form.source : null, made_on: form.made_on || null, size: form.size || null, note: form.note || null,
+        gear_id: form.gear_id === '' ? null : Number(form.gear_id),
       });
       onDone();
     } catch (err) {
@@ -177,6 +226,7 @@ function EditForm({ data, batch, onDone }) {
       <Field label="Put up on"><input type="date" value={form.made_on} onChange={set('made_on')} className={inputClass} /></Field>
       <Field label="Size (optional)"><input value={form.size} onChange={set('size')} placeholder="e.g. pint" className={inputClass} /></Field>
       <Field label="Note (optional)"><input value={form.note} onChange={set('note')} className={inputClass} /></Field>
+      <GearPick value={form.gear_id} onChange={(v) => setForm((f) => ({ ...f, gear_id: v }))} />
       <p className="text-xs text-gray-600 dark:text-life-200">To change how many are left, change it in the pantry.</p>
       {error && <p className="text-sm text-red-600" role="alert">{error}</p>}
       <div className="flex justify-end"><button type="submit" className={buttonClass}>Save</button></div>
@@ -208,9 +258,15 @@ function BatchCard({ b, adult, data, onMakeAgain, onChanged }) {
         Made {plural(b.count, b.unit)}{b.size ? `, ${b.size}` : ''}. {b.left > 0 ? `${b.left} left.` : b.ended_on ? `None left. Ran out ${shortDate(b.ended_on)}.` : 'None left.'}
         {b.unsealed > 0 ? ` ${b.unsealed} didn't seal.` : ''}
       </p>
-      {(b.source || b.use_by || b.note) && (
+      {(b.jars_used > 0 || b.lids_used > 0 || b.rings_used > 0) && (
+        <p className="text-xs text-gray-600 dark:text-life-200" data-supplies-used>
+          {[b.jars_used > 0 && `${plural(b.jars_used, 'jar')}`, b.lids_used > 0 && `${plural(b.lids_used, 'lid')}`, b.rings_used > 0 && `${plural(b.rings_used, 'ring')}`].filter(Boolean).join(', ')} used{b.supply_size ? ` (${b.supply_size})` : ''}.
+          {b.jars_back > 0 ? ` ${plural(b.jars_back, 'empty jar')} back in Things.` : ''}
+        </p>
+      )}
+      {(b.source || b.gear || b.use_by || b.note) && (
         <p className="text-xs text-gray-600 dark:text-life-200">
-          {[b.source && `Recipe: ${b.source}`, b.use_by && `Use by ${longDate(b.use_by)}`, b.note].filter(Boolean).join('. ')}
+          {[b.source && `Recipe: ${b.source}`, b.gear && `Made in: ${b.gear.name}`, b.use_by && `Use by ${longDate(b.use_by)}`, b.note].filter(Boolean).join('. ')}
         </p>
       )}
       {adult ? (
@@ -231,6 +287,7 @@ function BatchCard({ b, adult, data, onMakeAgain, onChanged }) {
           ) : (
             <div className="flex flex-wrap gap-2">
               <button type="button" onClick={() => onMakeAgain(b)} className={`${quietButtonClass} min-h-[44px]`}>Make again</button>
+              <Link to={`/things/stickers?batch=${b.id}`} className={`${quietButtonClass} inline-flex min-h-[44px] items-center`}>Print labels</Link>
               <button type="button" onClick={() => setEditing(true)} className={`${quietButtonClass} min-h-[44px]`}>Edit</button>
               <button type="button" onClick={() => setSure(true)} className={`${quietButtonClass} min-h-[44px] !text-red-700 dark:!text-red-300`}>Delete</button>
             </div>
@@ -246,18 +303,109 @@ function BatchCard({ b, adult, data, onMakeAgain, onChanged }) {
   );
 }
 
+const ROLES = [['jar', 'Empty jars'], ['lid', 'Lids'], ['ring', 'Rings']];
+
+/** Set up a jar size: for empty jars, lids and rings, pick a thing you keep, make a new one with a count, or leave it out. */
+function SizeForm({ onDone, onCancel }) {
+  const things = useThings();
+  const [size, setSize] = useState('');
+  const [pick, setPick] = useState({ jar: 'new', lid: 'new', ring: '' });
+  const [count, setCount] = useState({ jar: '', lid: '', ring: '' });
+  const [low, setLow] = useState('');
+  const [error, setError] = useState('');
+  const choice = (role) => {
+    if (pick[role] === '') return null;
+    if (pick[role] === 'new') return { make: Number(count[role] || 0), low_at: role === 'lid' && low !== '' ? Number(low) : null };
+    return { item_id: Number(pick[role]) };
+  };
+  const submit = async (e) => {
+    e.preventDefault();
+    setError('');
+    try { await axios.post('/api/kitchen/pantry/preserving/supplies', { size, jar: choice('jar'), lid: choice('lid'), ring: choice('ring') }); onDone(); } catch (err) { setError(errorMessage(err, "Couldn't save. Try again.")); }
+  };
+  return (
+    <form onSubmit={submit} className="space-y-3" data-size-form>
+      <Field label="Size *"><input required value={size} onChange={(e) => setSize(e.target.value)} placeholder="e.g. pint" aria-label="Jar size" className={inputClass} /></Field>
+      {ROLES.map(([role, label]) => (
+        <div key={role} className="space-y-2">
+          <Field label={label}>
+            <select aria-label={`${label}: which thing`} value={pick[role]} onChange={(e) => setPick({ ...pick, [role]: e.target.value })} className={`${inputClass} min-w-0`}>
+              <option value="">Don't count</option>
+              <option value="new">Make a new thing</option>
+              {things.map((t) => <option key={t.id} value={t.id}>{t.name}</option>)}
+            </select>
+          </Field>
+          {pick[role] === 'new' && <Field label={`How many ${label.toLowerCase()} do you have?`}><input type="number" inputMode="numeric" min="0" step="1" aria-label={`How many ${label.toLowerCase()} you have`} value={count[role]} onChange={(e) => setCount({ ...count, [role]: e.target.value })} className={inputClass} /></Field>}
+          {role === 'lid' && pick.lid === 'new' && <Field label="Running low at (optional)"><input type="number" inputMode="numeric" min="0" step="1" aria-label="Lids running low at" value={low} onChange={(e) => setLow(e.target.value)} className={inputClass} /></Field>}
+        </div>
+      ))}
+      <p className="text-xs text-gray-600 dark:text-life-200">These are things in Things. A new one goes under Kitchen tools and utensils.</p>
+      {error && <p className="text-sm text-red-600" role="alert">{error}</p>}
+      <div className="flex flex-wrap justify-end gap-2">
+        <button type="button" onClick={onCancel} className={`${quietButtonClass} min-h-[44px]`}>Cancel</button>
+        <button type="submit" className={buttonClass}>Save</button>
+      </div>
+    </form>
+  );
+}
+
+/** The jar sizes you count, how many of each are left, and the offer to buy lids when they run low. Nothing shows until you set one up. */
+function JarSupplies({ data, adult, onChanged }) {
+  const [adding, setAdding] = useState(false);
+  const [said, setSaid] = useState('');
+  const [error, setError] = useState('');
+  const supplies = data.supplies || [];
+  const lowLids = supplies.filter((s) => s.lid?.low);
+  const addLids = async (s) => {
+    setError(''); setSaid('');
+    try { await axios.post('/api/kitchen/grocery', { label: s.lid.name }); setSaid(`${s.lid.name} is on the grocery list.`); } catch (err) { setError(errorMessage(err, "Couldn't add it. Try again.")); }
+  };
+  const remove = async (s) => { try { await axios.delete(`/api/kitchen/pantry/preserving/supplies/${s.id}`); onChanged(); } catch (err) { setError(errorMessage(err, "Couldn't save. Try again.")); } };
+  if (supplies.length === 0 && !adding) return adult ? <div><button type="button" onClick={() => setAdding(true)} className={`${quietButtonClass} min-h-[44px]`}>Count jars and lids</button></div> : null;
+  const left = (t) => (t.quantity === null ? 'some' : t.quantity);
+  return (
+    <section className={`${cardClass} space-y-2`} aria-label="Jars and lids" data-jar-supplies>
+      <h2 className="font-semibold text-life-800 dark:text-life-50">Jars and lids</h2>
+      {supplies.length > 0 && (
+        <ul className="space-y-1 text-sm text-gray-800 dark:text-life-50">
+          {supplies.map((s) => (
+            <li key={s.id} className="flex flex-wrap items-center gap-x-2" data-supply-size={s.size}>
+              <span className="min-w-0 flex-1"><span className="font-medium">{s.size}:</span> {[s.jar && `${left(s.jar)} empty jars`, s.lid && `${left(s.lid)} lids`, s.ring && `${left(s.ring)} rings`].filter(Boolean).join(', ')}</span>
+              {adult && <button type="button" onClick={() => remove(s)} aria-label={`Stop counting ${s.size}`} className="min-h-[44px] px-2 text-xs text-red-700 hover:underline dark:text-red-300">Stop counting</button>}
+            </li>
+          ))}
+        </ul>
+      )}
+      {lowLids.map((s) => (
+        <div key={s.id} className="space-y-2 rounded-lg bg-honey-100 p-3 text-sm text-honey-700" data-lids-low>
+          <p>{s.size} lids are low: {left(s.lid)} left.</p>
+          {adult && <button type="button" onClick={() => addLids(s)} className={`${quietButtonClass} min-h-[44px] bg-card`}>Add lids to the grocery list</button>}
+        </div>
+      ))}
+      {said && <p className="text-sm text-life-700 dark:text-life-100" role="status">{said}</p>}
+      {error && <p className="text-sm text-red-600" role="alert">{error}</p>}
+      {adult && !adding && <button type="button" onClick={() => setAdding(true)} className={`${quietButtonClass} min-h-[44px]`}>Add a size</button>}
+      {adult && adding && <SizeForm onCancel={() => setAdding(false)} onDone={() => { setAdding(false); onChanged(); }} />}
+    </section>
+  );
+}
+
 /** Every batch, grouped by year (newest first). */
 export function BatchesView({ data, adult, onMakeAgain, onChanged }) {
   if (!data.batches.length) {
     return (
-      <div className={`${cardClass} space-y-2 text-center text-sm text-gray-600 dark:text-life-100`}>
-        <p>{adult ? 'Put up a batch to start the log. You will see what you made, how many are left and when they ran out.' : 'Nothing here yet. An adult can put up a batch.'}</p>
+      <div className="space-y-4">
+        <div className={`${cardClass} space-y-2 text-center text-sm text-gray-600 dark:text-life-100`}>
+          <p>{adult ? 'Put up a batch to start the log. You will see what you made, how many are left and when they ran out.' : 'Nothing here yet. An adult can put up a batch.'}</p>
+        </div>
+        <JarSupplies data={data} adult={adult} onChanged={onChanged} />
       </div>
     );
   }
   const years = [...new Set(data.batches.map((b) => b.year))].sort((a, b) => b - a);
   return (
     <div className="space-y-4" data-batches-view>
+      <JarSupplies data={data} adult={adult} onChanged={onChanged} />
       {years.map((y) => (
         <section key={y} className={`${cardClass} space-y-2`} aria-label={String(y)}>
           <h2 className="font-semibold text-life-800 dark:text-life-50">{y}</h2>

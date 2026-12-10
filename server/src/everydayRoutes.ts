@@ -455,14 +455,31 @@ export function everydayRoutes(db: Db, options: Outside = {}): Route[] {
         what: read.text(c.body, 'what'), method: read.text(c.body, 'method'), source: read.maybeText(c.body, 'source'), made_on: read.maybeText(c.body, 'made_on'),
         count: need(read.maybeNumber(c.body, 'count'), 'count'), unit: read.maybeText(c.body, 'unit'), size: read.maybeText(c.body, 'size'), note: read.maybeText(c.body, 'note'),
         use_by: read.maybeText(c.body, 'use_by'), place_id: read.maybeNumber(c.body, 'place_id'),
+        used: c.body.used && typeof c.body.used === 'object' && !Array.isArray(c.body.used)
+          ? { size: read.text(c.body.used as Body, 'size'), jars: read.maybeWhole(c.body.used as Body, 'jars'), lids: read.maybeWhole(c.body.used as Body, 'lids'), rings: read.maybeWhole(c.body.used as Body, 'rings') } : null,
+        gear_id: read.maybeNumber(c.body, 'gear_id'),
       }),
     })],
+    // Jars, lids and rings as things: the sizes set up, and "We opened one" on a batch (one jar used from its pantry line).
+    ['POST', /^\/api\/kitchen\/pantry\/preserving\/supplies$/, async (c) => {
+      const pick = (name: string) => {
+        const v = c.body[name];
+        if (!v || typeof v !== 'object' || Array.isArray(v)) return null;
+        const o = v as Body;
+        return { item_id: read.maybeNumber(o, 'item_id'), make: read.maybeWhole(o, 'make'), low_at: read.maybeNumber(o, 'low_at') };
+      };
+      return { status: 201, json: await c.kitchen.addSupply({ size: read.text(c.body, 'size'), jar: pick('jar'), lid: pick('lid'), ring: pick('ring') }) };
+    }],
+    ['DELETE', /^\/api\/kitchen\/pantry\/preserving\/supplies\/(\d{1,15})$/, async (c) => ({ json: await c.kitchen.removeSupply(c.id) })],
+    ['GET', /^\/api\/kitchen\/pantry\/preserving\/(\d{1,15})$/, async (c) => ({ json: await c.kitchen.batch(c.id) })],
+    ['POST', /^\/api\/kitchen\/pantry\/preserving\/(\d{1,15})\/open-one$/, async (c) => ({ json: await c.kitchen.openOne(c.id) })],
     ['POST', /^\/api\/kitchen\/pantry\/preserving\/(\d{1,15})\/seal$/, async (c) => ({ json: await c.kitchen.sealCheck(c.id, { unsealed: read.maybeNumber(c.body, 'unsealed') }) })],
     ['PUT', /^\/api\/kitchen\/pantry\/preserving\/(\d{1,15})$/, async (c) => ({
       json: await c.kitchen.change(c.id, {
         ...(Object.hasOwn(c.body, 'what') ? { what: read.text(c.body, 'what') } : {}), ...(Object.hasOwn(c.body, 'method') ? { method: read.text(c.body, 'method') } : {}),
         ...(Object.hasOwn(c.body, 'source') ? { source: read.maybeText(c.body, 'source') } : {}), ...(Object.hasOwn(c.body, 'made_on') ? { made_on: read.maybeText(c.body, 'made_on') } : {}),
         ...(Object.hasOwn(c.body, 'size') ? { size: read.maybeText(c.body, 'size') } : {}), ...(Object.hasOwn(c.body, 'note') ? { note: read.maybeText(c.body, 'note') } : {}),
+        ...(Object.hasOwn(c.body, 'gear_id') ? { gear_id: read.maybeNumber(c.body, 'gear_id') } : {}),
       }),
     })],
     // Deleting a batch goes to the trash (trashRoutes.ts) and never touches the jars in the pantry.
