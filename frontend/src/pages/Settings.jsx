@@ -249,7 +249,11 @@ export default function Settings({ user, onLogout, onLifeChanged }) {
 
       {results && <div className={`${cardClass} max-w-2xl`} data-settings-groups>{results}</div>}
 
-      {!matches && <Link to="/privacy-check" className={`${actionClass} ${group ? 'max-md:hidden' : ''}`} data-privacy-link>Privacy check-up: what could other people see?</Link>}
+      {!matches && <div className={`flex flex-wrap items-center gap-2 ${group ? 'max-md:hidden' : ''}`}>
+        {/* One plain way to the AI settings (owner, Dec 10, 2026: they were too hidden). Not for kids or helpers. */}
+        {groups.some((g) => g.sections.some((s) => s.id === 'assistant')) && <Link to="/settings/connections#assistant" className={`${actionClass} gap-1.5`} data-ai-link><Icon of="assistant" /> AI settings</Link>}
+        <Link to="/privacy-check" className={actionClass} data-privacy-link>Privacy check-up: what could other people see?</Link>
+      </div>}
 
       {/* Phone: the list of groups, until one is picked. */}
       {!group && !matches && (

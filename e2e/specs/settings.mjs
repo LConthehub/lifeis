@@ -37,7 +37,7 @@ for (let i = 0; i < groups.length; i += 1) {
 }
 say('every setting from the old page is still there: ' + found.length, EXPECTED.every((id) => found.includes(id)) && found.length === EXPECTED.length);
 await wide.goto(base + '/settings/connections'); await wide.waitForTimeout(1500);
-say('Connections ends with a More button, and says nothing of AI until it is pressed', await wide.locator('[data-settings-more]').isVisible() && !/\bAI\b/.test(await wide.locator('main').innerText()));
+say('Connections ends with a More button, and the one word of AI before it is pressed is the AI settings button', await wide.locator('[data-settings-more]').isVisible() && !/\bAI\b/.test((await wide.locator('main').innerText()).replace('AI settings', '')));
 const jump = wide.locator('[data-settings-jump]');
 say('a long group has links to its parts at the top', (await jump.getByRole('link').count()) === 10 && !/AI assistant/.test(await jump.innerText()));
 await jump.getByRole('link', { name: 'Recall alerts' }).click(); await wide.waitForTimeout(1200);
@@ -70,7 +70,7 @@ say('empty goes back to the sign-in name', /uses your sign-in name/.test(await w
 const phone = await signedIn(390, 844);
 await phone.goto(base + '/settings'); await phone.waitForTimeout(1500);
 const list = phone.locator('[data-settings-groups]');
-say('on a phone, a list of groups to tap into', (await list.getByRole('link').count()) === 7 && !/\bAI\b/.test(await phone.locator('main').innerText()) && (await phone.locator('[data-settings-group] > div[id]').isVisible().catch(() => false)) === false);
+say('on a phone, a list of groups to tap into', (await list.getByRole('link').count()) === 7 && !/\bAI\b/.test((await phone.locator('main').innerText()).replace('AI settings', '')) && (await phone.locator('[data-settings-group] > div[id]').isVisible().catch(() => false)) === false);
 await phone.screenshot({ path: shots + '/settings-phone-list.png' });
 await list.getByRole('link', { name: /Account/ }).click(); await phone.waitForTimeout(1500);
 say('tapping one opens it, with a way back', /Password/.test(await phone.locator('main').innerText()) && await phone.getByRole('link', { name: '‹ All settings' }).isVisible());

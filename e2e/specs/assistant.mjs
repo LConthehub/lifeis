@@ -56,18 +56,23 @@ await page.evaluate(async () => {
 await page.goto(base + '/'); await wait(1500);
 say('nothing to ask on the front page while the assistant is off', (await page.locator('[data-ask]').count()) === 0);
 await page.goto(base + '/settings/connections'); await wait(1500);
-say('Connections keeps the assistant out of sight behind More', (await page.locator('[data-assistant-settings]').count()) === 0 && !/\bAI\b/.test(await page.locator('main').innerText()));
-await page.locator('[data-settings-more]').click(); await wait(800);
+say('Connections keeps the assistant behind More, with one AI settings button at the top', (await page.locator('[data-assistant-settings]').count()) === 0 && (await page.locator('[data-ai-link]').count()) === 1);
+await page.goto(base + '/settings'); await wait(900);
+say('the list of settings has the AI settings button, at least 44px', (await page.locator('[data-ai-link]').boundingBox()).height >= 44);
+await page.screenshot({ path: shots + '/ai-button.png' });
+await page.locator('[data-ai-link]').click(); await wait(1500);
+say('the button opens the assistant without pressing More', await page.locator('[data-assistant-settings]').isVisible());
 await openRow(page, '[data-assistant-settings]');
 const card = page.locator('[data-assistant-settings]');
 say('Settings lists the assistant as off, and says what it sends', /Off/.test(await card.innerText()) && /Only when you ask a question/.test(await card.innerText()));
+await page.screenshot({ path: shots + '/ai-settings-off.png', fullPage: true });
 await card.getByLabel('Turn on the AI assistant').click(); await wait(400);
 say('unchecked, the card shows what it sends and no setup, then checked it opens the setup', /Only when you ask a question/.test(await card.innerText()) && await card.getByLabel("The model's address *").isVisible());
 
 // A cloud address is refused without the tick.
 await card.getByLabel("The model's address *").fill('https://api.example-ai.com/v1');
 await wait(300);
-say('a cloud address is refused until allowed', /isn't on this computer or your own network/.test(await card.innerText()) && await card.getByRole('button', { name: 'Save and turn on' }).isDisabled());
+say('a cloud address is refused until allowed', /A cloud AI:/.test(await card.innerText()) && await card.getByRole('button', { name: 'Save and turn on' }).isDisabled());
 say('and the warning says plainly what leaves', /would leave this computer/.test(await card.innerText()));
 await page.screenshot({ path: shots + '/assistant-cloud-warning.png', fullPage: true });
 

@@ -37,6 +37,7 @@ const answers = [
     parts: [{ from: 'records', text: "You could make the **Omelette** tonight. You have most of it:\n- 6 eggs\n- butter\n\nYou're out of **milk**." }, { from: 'general', text: 'No milk? A splash of water works in an omelette.' }],
     given: { question: '', earlier_messages_sent: 0, looked_up: [{ tool: 'get_recipes', asked: { search: 'dinner' }, returned: { recipes: [{ title: 'Omelette' }] } }, { tool: 'get_pantry', asked: {}, returned: { pantry: [{ name: 'eggs', amount: '6' }, { name: 'butter' }] } }] }, suggestions: [] },
   { answer: 'Here are both. Tap Yes on each one you want.',
+    parts: [{ from: 'general', text: 'Here are both. Tap Yes on each one you want.' }],
     given: { question: '', earlier_messages_sent: 2, looked_up: [{ tool: 'suggest_meal', asked: { day: today, meal: 'dinner', recipe: 'Omelette' }, returned: { shown: 'The suggestion is shown with Yes and No.' } }, { tool: 'suggest_grocery_item', asked: { item: 'milk' }, returned: { shown: 'The suggestion is shown with Yes and No.' } }] },
     suggestions: [
       { kind: 'meal', day: today, meal: 'dinner', recipe_id: omelette, title: 'Omelette', text: 'Plan Omelette for dinner, today' },
@@ -66,7 +67,9 @@ await ask('What can I make for dinner tonight?');
 const first = page.locator('[data-answer]').first();
 say('the answer shows bold and a list, with no stars left', (await first.locator('strong').count()) === 2 && (await first.locator('li').count()) === 2 && !/\*/.test(await first.innerText()));
 say('each part is labeled: From your records, then General idea', /From your records/.test(await chat.locator('[data-from="records"]').first().innerText()) && /General idea/.test(await chat.locator('[data-from="general"]').first().innerText()));
-await page.screenshot({ path: shots + '/claude-chat-labels-375.png', fullPage: true });
+const bars = await page.addStyleTag({ content: 'header, nav { visibility: hidden !important }' });
+await chat.screenshot({ path: shots + '/claude-chat-labels-375.png' });
+await bars.evaluate((el) => el.remove());
 await chat.getByText('What was sent to the model').first().click(); await wait(300);
 say('what was sent lists each look-up and what it returned', /get_pantry/.test(await chat.innerText()) && /"eggs"/.test(await chat.innerText()));
 await chat.getByText('What was sent to the model').first().click(); await wait(200);
@@ -172,8 +175,13 @@ await page.screenshot({ path: shots + '/chat-button-settings-375.png' });
 say('Settings says which model reads photos', /photos read by claude-sonnet-5-5/.test(await card.innerText()));
 await card.getByRole('button', { name: 'Change' }).click(); await wait(400);
 say('the setup has a model for photos and a Media part', await card.locator('[data-photo-model]').isVisible() && (await card.locator('[data-photo-model]').inputValue()) === 'claude-sonnet-5-5' && /Media/.test(await card.innerText()));
+await card.getByText('How this works').click(); await wait(200);
 say('what it sends mentions the chat and the Yes', /last few questions and answers/.test(await card.innerText()) && /only your Yes adds it/.test(await card.innerText()));
-await card.locator('[data-photo-model]').scrollIntoViewIfNeeded();
-await page.screenshot({ path: shots + '/claude-chat-settings-375.png' });
+await card.getByText('How this works').click(); await wait(200);
+await card.getByText('What photos can do').click(); await wait(200);
+say('the setup says what a photo can do', /Price sign/.test(await card.innerText()) && /spines/.test(await card.innerText()));
+const hide = await page.addStyleTag({ content: 'header, nav, .safe-bottom { visibility: hidden !important }' });
+await card.screenshot({ path: shots + '/claude-chat-settings-375.png' });
+await hide.evaluate((el) => el.remove());
 console.log(bad.length ? 'PROBLEMS SEEN:\n' + [...new Set(bad)].join('\n') : 'no page errors');
 await browser.close();

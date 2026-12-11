@@ -27,6 +27,16 @@ const PLACES = [
 // Tells any Ask box on screen that the assistant's settings changed, so it shows or hides at once.
 const changed = (data) => { window.dispatchEvent(new CustomEvent('lifeis:assistant', { detail: data })); return data; };
 
+/** Text kept behind a tap, so the card stays short. */
+function More({ summary, open, children }) {
+  return (
+    <details open={open} className="text-xs text-gray-500 dark:text-life-300">
+      <summary className="inline-flex min-h-11 cursor-pointer items-center text-life-600 dark:text-life-200">{summary}</summary>
+      <div className="pb-1">{children}</div>
+    </details>
+  );
+}
+
 /** Settings → Connections, behind More: the assistant, off until turned on, with what it sends said plainly. */
 export function AssistantService() {
   const [a, setA] = useState(null);
@@ -42,6 +52,8 @@ export function AssistantService() {
   const tick = (area) => setForm({ ...form, areas: form.areas.includes(area) ? form.areas.filter((x) => x !== area) : [...form.areas, area] });
   const onPhone = form?.source === 'phone';
   const checkPhone = async () => { setMessage(''); try { setPhoneState((await axios.post('/api/assistant/phone')).data); } catch (err) { setMessage(errorMessage(err, "Couldn't check")); } };
+  // Where a question goes, for the one line that always shows: the address being typed, or the one saved.
+  const goesTo = () => { if (a.source === 'phone' && !form) return null; try { return (form ? form.source === 'address' && !local : !a.local) ? new URL(form ? form.url : a.url).hostname : null; } catch { return null; } };
   let local = true;
   if (form && !onPhone) { try { const host = new URL(form.url).hostname; local = /^(localhost|host\.docker\.internal|127\.|10\.|192\.168\.|172\.(1[6-9]|2\d|3[01])\.|100\.(6[4-9]|[7-9]\d|1[01]\d|12[0-7])\.)|\.(local|lan|home\.arpa|ts\.net|internal)$/.test(host); } catch { /* not yet an address */ } }
   const save = async (e) => {
@@ -71,11 +83,15 @@ export function AssistantService() {
     try { setA(changed((await axios.put('/api/assistant', { show })).data)); } catch (err) { setMessage(errorMessage(err, "Couldn't save that")); }
   };
 
+  const keyField = form && <Field label={a.key_saved ? 'Its key (one is saved; leave blank to keep it)' : 'Its key, if it needs one'}><input type="password" autoComplete="off" value={form.key} onChange={set('key')} className={inputClass} /></Field>;
+
   return (
     <ServiceRow icon="assistant" title={<>An AI assistant <AiBadge /></>} line="Ask questions about your household in your own words." on={Boolean(a.enabled)} status={a.enabled ? (a.source === 'phone' ? 'On, this device' : a.local ? 'On, at home' : 'On, cloud') : 'Off'} anchors={['assistant']} data-assistant-settings>
       <p className="mt-1 text-sm text-gray-600 dark:text-life-100">
-        Ask questions about your household in your own words. {a.phone ? `It can use this device's own ${a.phone.name}, or a model you run yourself.` : 'It uses a model you run yourself, such as Ollama or LM Studio.'} <span className="font-medium">What it does:</span> {a.service.sends}
+        {goesTo() ? <>Only when you ask a question: it, and records from the parts you check, go to <span className="font-medium break-all">{goesTo()}</span>. A photo you pick goes alone.</>
+          : 'Only when you ask a question. With a model of your own, nothing leaves home.'}
       </p>
+      <More summary="How this works"><p>{a.service.sends}</p></More>
       {!a.available ? <p className="mt-2 text-sm text-gray-500 dark:text-life-300">This copy of Life Is isn't set up to reach outside, so this can't be turned on.</p> : <>
       <OnOffBox name="assistant-on" label="Turn on the AI assistant" checked={a.enabled || Boolean(form)} onChange={check} />
       {!a.enabled && !form && a.saved && <p className="text-sm text-gray-700 dark:text-life-100">Its setup is kept for later. <ForgetIt ask="Forget the assistant's saved setup (address, model, key and what it may look at)?" onForget={forget} /></p>}
@@ -129,39 +145,51 @@ export function AssistantService() {
               ) : <input value={form.model} onChange={set('model')} placeholder="The server's default" className={inputClass} />}
             </Field>
           </div>
-          <Field label="Model for photos">
-            <input value={form.photo_model} onChange={set('photo_model')} placeholder="The same model" className={inputClass} data-photo-model />
-          </Field>
-          <p className="text-xs text-gray-500 dark:text-life-300">Optional. Reads photos of handwritten recipes, for a model better at handwriting, such as claude-sonnet-5-5.</p>
-          <p className="text-xs text-gray-500 dark:text-life-300">Ollama: http://host.docker.internal:11434/v1. LM Studio: http://host.docker.internal:1234/v1. If Life Is isn't in Docker, use localhost instead of host.docker.internal.</p>
+          {!local && <div className="space-y-2">
+            <p className="text-sm text-honey-700 dark:text-honey-100">A cloud AI: your question and what you check would leave this computer. That company may keep it, and it can't be undone.</p>
+            <label className="flex min-h-11 items-center gap-2 text-sm text-gray-800 dark:text-life-50">
+              <input type="checkbox" checked={form.cloud_ok} onChange={set('cloud_ok')} />
+              <span>I understand, and allow it</span>
+            </label>
+            {keyField}
+          </div>}
           <button type="button" onClick={look} className="inline-flex min-h-11 items-center text-sm text-life-600 hover:underline dark:text-life-200">Check it answers, and list its models</button>
           {models && models.length === 0 && <p className="text-sm text-gray-600 dark:text-life-100">It answered, but listed no models.</p>}
+          <More summary="What photos can do">
+            <ul className="space-y-1" data-photo-hints>
+              <li><span className="font-medium">Price sign or item:</span> offers it for your Wanted list.</li>
+              <li><span className="font-medium">Handwritten recipe or note:</span> copies it out for you to check.</li>
+              <li><span className="font-medium">Shelf:</span> reads the titles on the spines.</li>
+            </ul>
+            <p className="mt-1">Only the photo goes to the model, with none of your records.</p>
+          </More>
+          <More summary="More settings" open={Boolean(a.photo_model)}>
+            <div className="space-y-2">
+              <Field label="Model for photos">
+                <input value={form.photo_model} onChange={set('photo_model')} placeholder="The same model" className={inputClass} data-photo-model />
+              </Field>
+              <p>Optional. A model that is better at reading photos.</p>
+              <p>Ollama: http://host.docker.internal:11434/v1. LM Studio: http://host.docker.internal:1234/v1. Without Docker, use localhost.</p>
+              {local && keyField}
+            </div>
+          </More>
           </>}
 
           <fieldset>
             <legend className="text-sm font-medium text-gray-700 dark:text-life-100">What it may look at</legend>
-            <p className="mb-1 text-xs text-gray-500 dark:text-life-300">Only what's checked is sent, and only when you ask. Each answer shows exactly what was sent. Mail, passwords and calendar notes are never sent.</p>
-            {AREAS.map(([key, label, what]) => (
-              <label key={key} className="min-h-11 flex items-start gap-2 py-1 text-sm text-gray-800 dark:text-life-50">
-                <input type="checkbox" checked={form.areas.includes(key)} onChange={() => tick(key)} className="mt-1" />
-                <span>{label} <span className="text-xs text-gray-500 dark:text-life-300">- {what}</span></span>
-              </label>
-            ))}
+            <div className="grid grid-cols-2 gap-x-3">
+              {AREAS.map(([key, label]) => (
+                <label key={key} className="flex min-h-11 items-center gap-2 text-sm text-gray-800 dark:text-life-50">
+                  <input type="checkbox" checked={form.areas.includes(key)} onChange={() => tick(key)} />
+                  <span>{label}</span>
+                </label>
+              ))}
+            </div>
+            <More summary="What's in each">
+              <ul className="space-y-1">{AREAS.map(([key, label, what]) => <li key={key}><span className="font-medium">{label}:</span> {what}.</li>)}</ul>
+              <p className="mt-1">Mail, passwords and calendar notes are never sent. Each answer shows what was sent.</p>
+            </More>
           </fieldset>
-
-          {!onPhone && <details open={!local || form.cloud_ok} className="rounded-lg border border-honey-200 bg-honey-50 p-3 dark:border-honey-700 dark:bg-transparent">
-            <summary className="cursor-pointer text-sm font-medium text-honey-700">A cloud AI instead (off unless you allow it)</summary>
-            <p className="mt-2 text-sm text-honey-700">
-              A cloud AI (ChatGPT, Claude, Gemini and others) runs on someone else's computers. Whatever you check above, and your question, would leave this computer and be handled under that company's terms,
-              which may include keeping it. Life Is can't undo it once sent.
-            </p>
-            <label className="min-h-11 mt-2 flex items-start gap-2 text-sm text-honey-700">
-              <input type="checkbox" checked={form.cloud_ok} onChange={set('cloud_ok')} className="mt-1" />
-              <span>Yes, I understand that what I ask about leaves this computer when I use a cloud AI.</span>
-            </label>
-            <div className="mt-2"><Field label={a.key_saved ? 'Its key (one is saved; leave blank to keep it)' : 'Its key, if it needs one'}><input type="password" autoComplete="off" value={form.key} onChange={set('key')} className={inputClass} /></Field></div>
-          </details>}
-          {!local && !form.cloud_ok && <p className="text-sm text-red-600">That address isn't on this computer or your own network. Allow a cloud AI above, or use a model at home.</p>}
 
           {message && <p className="text-sm text-red-600" role="alert">{message}</p>}
           <div className="flex items-center justify-end gap-2">
@@ -357,7 +385,7 @@ export function AskCard({ place = 'home', className = '', bare = false }) {
   const photos = a.source === 'address';
   const photo = photos && <PhotoButton busy={busy || reading} onBusy={setReading} onError={setError} />;
   const readingNote = reading && <p className="mt-2 text-sm text-life-700 dark:text-life-200" role="status">The model is reading the photo… this can take a minute.</p>;
-  const photoNote = photos && <span> A photo you choose goes to the model alone, with none of your records.</span>;
+  const photoNote = photos && <span> Photo reads a price sign or item for your Wanted list. Only the photo goes.</span>;
   if (a.chat) {
     // A chat with Claude: kept in memory for this visit. Signing out, hiding Life Is, or Start over clears it.
     const talk = async (e) => {
