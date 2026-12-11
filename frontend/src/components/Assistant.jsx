@@ -215,6 +215,25 @@ export function Said({ text }) {
   );
 }
 
+const FROM = {
+  records: ['From your records', 'bg-life-100 text-life-800 dark:bg-life-700 dark:text-life-50'],
+  general: ['General idea', 'border border-honey-200 bg-honey-50 text-honey-700 dark:border-honey-400 dark:bg-transparent dark:text-honey-100'],
+};
+
+/** An answer with each part labeled by where it came from. A photo reading has no parts, so no label. */
+function Answered({ text, parts }) {
+  if (!parts?.length) return <Said text={text} />;
+  return parts.map((p, n) => (
+    <div key={n} className="space-y-1" data-from={p.from}>
+      <p><span className={`inline-block rounded-full px-2 py-0.5 text-xs font-semibold ${FROM[p.from][1]}`}>{FROM[p.from][0]}</span></p>
+      <Said text={p.text} />
+    </div>
+  ));
+}
+
+/** An earlier answer as it goes back with a follow-up: with its marks, so the model keeps marking. */
+const marked = (t) => (t.parts?.length ? t.parts.map((p) => `[${p.from}]\n${p.text}`).join('\n') : t.text);
+
 /** What was sent to the model for one answer, behind a tap. */
 function Sent({ given }) {
   return (
@@ -279,7 +298,7 @@ function Turns({ turns }) {
         ? <p key={n} className="ml-auto w-fit max-w-[85%] rounded-2xl bg-life-100 px-3 py-2 text-sm text-gray-800 dark:bg-life-700 dark:text-life-50" data-question>{t.text}</p>
         : (
           <div key={n} className="space-y-2">
-            <Said text={t.text} />
+            <Answered text={t.text} parts={t.parts} />
             {(t.suggestions || []).map((x, i) => <Suggested key={i} suggestion={x} onChange={(next) => chat.changeSuggestion(n, i, next)} />)}
             <Sent given={t.given} />
           </div>
@@ -347,10 +366,10 @@ export function AskCard({ place = 'home', className = '', bare = false }) {
       const was = chat.epoch();
       setBusy(true); setError('');
       try {
-        const history = chat.get().turns.map((t) => ({ role: t.role, text: t.text })).slice(-HISTORY);
+        const history = chat.get().turns.map((t) => ({ role: t.role, text: marked(t) })).slice(-HISTORY);
         const { data } = await axios.post('/api/assistant/ask', { question: words, history });
         if (chat.epoch() === was) {
-          chat.addTurns([{ role: 'user', text: words }, { role: 'assistant', text: data.answer, given: data.given, suggestions: data.suggestions || [] }]);
+          chat.addTurns([{ role: 'user', text: words }, { role: 'assistant', text: data.answer, parts: data.parts, given: data.given, suggestions: data.suggestions || [] }]);
           setQuestion('');
         }
       } catch (err) { if (chat.epoch() === was) setError(errorMessage(err, "Couldn't get an answer")); }
@@ -399,7 +418,7 @@ export function AskCard({ place = 'home', className = '', bare = false }) {
       {error && <p className="mt-2 text-sm text-red-600" role="alert">{error}</p>}
       {answer && (
         <div className="mt-3 space-y-2">
-          <Said text={answer.answer} />
+          <Answered text={answer.answer} parts={answer.parts} />
           <Sent given={answer.given} />
         </div>
       )}

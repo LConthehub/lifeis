@@ -1,6 +1,6 @@
 /** The assistant: a model you choose, given only the parts of Life Is you tick, and never another person's. */
 import { beforeEach, expect, it } from 'vitest';
-import { assistant, isLocal, signReading, tidyHistory, FACTS_LIMIT, HISTORY_LIMIT, TOOL_ROUNDS } from '../src/assistant.ts';
+import { assistant, isLocal, labelAnswer, signReading, tidyHistory, FACTS_LIMIT, HISTORY_LIMIT, TOOL_ROUNDS } from '../src/assistant.ts';
 import type { Fetcher, Sealer } from '../src/connections.ts';
 import type { Db } from '../src/db.ts';
 import { inventory } from '../src/inventory.ts';
@@ -476,6 +476,37 @@ it("never shows Claude another person's things, films or private spending", asyn
   // No write tools without the kitchen, and the calendar is held to 60 days.
   expect((asked[0]!.body as unknown as Sent).tools.map((t) => t.name)).toEqual(['get_things', 'get_spending', 'get_calendar', 'get_media', 'suggest_wanted']);
   expect((got.given.looked_up as { returned: { until?: string } }[])[3]!.returned.until).toBe('2046-05-03');
+});
+
+it('labels each part of an answer, and never as records when nothing of theirs was read', async () => {
+  await kitchen(db, ana, clock).addPantryAmount({ name: 'eggs', quantity: 6 });
+  const me = await toClaude();
+  const both = '[records]\nYou have **6 eggs**.\n\n[general]\nA little water makes an omelette softer.';
+  replies = [lookUp('get_pantry'), says(both)];
+  const got = await me.ask('Eggs?');
+  expect(got.parts).toEqual([{ from: 'records', text: 'You have **6 eggs**.' }, { from: 'general', text: 'A little water makes an omelette softer.' }]);
+  expect(got.answer).toBe('You have **6 eggs**.\n\nA little water makes an omelette softer.');
+  // The same words with no look-up for this question, or only a suggestion, are never labeled as records.
+  replies = [says(both)];
+  expect((await me.ask('Eggs?')).parts).toEqual([{ from: 'general', text: 'You have **6 eggs**.\n\nA little water makes an omelette softer.' }]);
+  replies = [lookUp('suggest_grocery_item', { item: 'milk' }), says('[records] It is on your list.')];
+  expect((await me.ask('Milk?')).parts).toEqual([{ from: 'general', text: 'It is on your list.' }]);
+  // A look-up that failed read nothing.
+  replies = [lookUp('get_spending'), says('[records] You spent $4.')];
+  expect((await me.ask('Spent?')).parts![0]!.from).toBe('general');
+  const system = (asked.at(-1)!.body as unknown as { system: string }).system;
+  expect(system).toContain('[records]');
+  expect(system).toContain('[general]');
+  // A notice about length is added to the words, with the label kept.
+  replies = [lookUp('get_pantry'), says('[records]\nEggs', 'max_tokens')];
+  expect((await me.ask('All?')).parts).toEqual([{ from: 'records', text: 'Eggs\n\n(The answer stopped at its length limit.)' }]);
+});
+
+it('reads marks written in the usual ways, and treats unmarked words as a general idea', () => {
+  expect(labelAnswer('**[Records]**: Two jars.\n[general] Try basil.', true)).toEqual([{ from: 'records', text: 'Two jars.' }, { from: 'general', text: 'Try basil.' }]);
+  expect(labelAnswer('Try basil.\n[records]\nTwo jars.', true)).toEqual([{ from: 'general', text: 'Try basil.' }, { from: 'records', text: 'Two jars.' }]);
+  expect(labelAnswer('[records]\nOne.\n[records]\nTwo.', true)).toEqual([{ from: 'records', text: 'One.\n\nTwo.' }]);
+  expect(labelAnswer('[general]\n', true)).toEqual([]);
 });
 
 it('stops looking things up after a few rounds, and says plainly when Claude turns a question away or runs long', async () => {

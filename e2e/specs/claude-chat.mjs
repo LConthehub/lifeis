@@ -33,7 +33,8 @@ await page.route('**/api/assistant', async (route) => {
 });
 const asked = [];
 const answers = [
-  { answer: "You could make the **Omelette** tonight. You have most of it:\n- 6 eggs\n- butter\n\nYou're out of **milk**.",
+  { answer: "You could make the **Omelette** tonight. You have most of it:\n- 6 eggs\n- butter\n\nYou're out of **milk**.\n\nNo milk? A splash of water works in an omelette.",
+    parts: [{ from: 'records', text: "You could make the **Omelette** tonight. You have most of it:\n- 6 eggs\n- butter\n\nYou're out of **milk**." }, { from: 'general', text: 'No milk? A splash of water works in an omelette.' }],
     given: { question: '', earlier_messages_sent: 0, looked_up: [{ tool: 'get_recipes', asked: { search: 'dinner' }, returned: { recipes: [{ title: 'Omelette' }] } }, { tool: 'get_pantry', asked: {}, returned: { pantry: [{ name: 'eggs', amount: '6' }, { name: 'butter' }] } }] }, suggestions: [] },
   { answer: 'Here are both. Tap Yes on each one you want.',
     given: { question: '', earlier_messages_sent: 2, looked_up: [{ tool: 'suggest_meal', asked: { day: today, meal: 'dinner', recipe: 'Omelette' }, returned: { shown: 'The suggestion is shown with Yes and No.' } }, { tool: 'suggest_grocery_item', asked: { item: 'milk' }, returned: { shown: 'The suggestion is shown with Yes and No.' } }] },
@@ -41,7 +42,7 @@ const answers = [
       { kind: 'meal', day: today, meal: 'dinner', recipe_id: omelette, title: 'Omelette', text: 'Plan Omelette for dinner, today' },
       { kind: 'grocery', label: 'milk', text: 'Add "milk" to the grocery list' },
     ] },
-  { answer: "Your records don't hold anything to watch yet.",
+  { answer: "Your records don't hold anything to watch yet.", parts: [{ from: 'records', text: "Your records don't hold anything to watch yet." }],
     given: { question: '', earlier_messages_sent: 4, looked_up: [{ tool: 'get_media', asked: { type: 'film' }, returned: { media: [] } }] }, suggestions: [] },
 ];
 await page.route('**/api/assistant/ask', async (route) => {
@@ -64,12 +65,14 @@ const ask = async (words) => {
 await ask('What can I make for dinner tonight?');
 const first = page.locator('[data-answer]').first();
 say('the answer shows bold and a list, with no stars left', (await first.locator('strong').count()) === 2 && (await first.locator('li').count()) === 2 && !/\*/.test(await first.innerText()));
+say('each part is labeled: From your records, then General idea', /From your records/.test(await chat.locator('[data-from="records"]').first().innerText()) && /General idea/.test(await chat.locator('[data-from="general"]').first().innerText()));
+await page.screenshot({ path: shots + '/claude-chat-labels-375.png', fullPage: true });
 await chat.getByText('What was sent to the model').first().click(); await wait(300);
 say('what was sent lists each look-up and what it returned', /get_pantry/.test(await chat.innerText()) && /"eggs"/.test(await chat.innerText()));
 await chat.getByText('What was sent to the model').first().click(); await wait(200);
 
 await ask("Put it on tonight's dinner, and add milk to the list");
-say('a follow-up sends the earlier question and answer with it', asked[1]?.history?.length === 2 && asked[1].history[0].text === 'What can I make for dinner tonight?' && asked[1].history[1].role === 'assistant');
+say('a follow-up sends the earlier question and answer with it', asked[1]?.history?.length === 2 && asked[1].history[0].text === 'What can I make for dinner tonight?' && asked[1].history[1].role === 'assistant' && /^\[records\]/.test(asked[1].history[1].text) && /\[general\]/.test(asked[1].history[1].text));
 const cards = page.locator('[data-suggestion]');
 say('two suggested changes, each with Yes and No', (await cards.count()) === 2 && (await cards.nth(0).getByRole('button', { name: 'Yes' }).count()) === 1);
 const groceryBefore = await page.evaluate(async () => (await (await fetch('/api/kitchen/grocery')).json()).length);

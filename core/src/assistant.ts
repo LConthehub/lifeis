@@ -14,6 +14,9 @@
  * calendar, or anything someone else hasn't shared with you. Times from a calendar you follow go as "busy" and
  * nothing more, whatever that calendar shows elsewhere.
  *
+ * Every answer is labeled, part by part: "From your records" or "General idea" (a cooking tip, an ingredient swap).
+ * The model marks its parts; a part is only ever labeled as records when records were really read for that question.
+ *
  * The assistant answers; it never changes anything in Life Is by itself. With a Claude model at Claude's own address,
  * it can hold a short chat: it looks up what it needs in the checked parts, one tool for each, and it may suggest
  * three small changes (a grocery item, a planned meal, a thing on Wanted). A suggestion changes nothing: the page
@@ -85,10 +88,21 @@ export type Source = 'address' | 'phone';
 const BREAK_SYSTEM = 'Give exactly three smaller steps that make the one step you are given easy to start, in the order to do them. ' +
   'Each takes about five minutes or less and starts with a plain action word. One step on each line. No numbers, no bullets, no extra words.';
 const SETTING = 'assistant';
-const SYSTEM = 'You help someone with their own household. Answer ONLY from the JSON facts you are given about their home: ' +
-  'recipes, pantry, groceries, the things they own and where they are, projects, spending and calendar. If the facts don\'t hold the answer, ' +
-  'say so plainly instead of guessing. Be brief and concrete. You can\'t change anything in their records; if they ask you to, ' +
-  'say what they could do in Life Is instead. Money is in the currency the facts give.';
+/** What every model is told about the two kinds of answer, so each part can be labeled. */
+const TWO_KINDS = [
+  'Every answer is one of two kinds, or both. Start each part with a line holding only its mark:',
+  '[records] for what their records say.',
+  '[general] for your own knowledge, such as a cooking tip, an ingredient swap or what goes with a film.',
+  'When an answer has both, keep them in separate parts.',
+  'Strict rule: never say or suggest that something is in their records, or that they have, own, planned or spent anything, unless their records show it. In a [general] part, never speak of anything as theirs.',
+  'If a swap brings in a common allergen, such as nuts, dairy, eggs, soy or wheat, say so. Give no health or medical advice.',
+];
+const SYSTEM = ['You help someone with their own household. The JSON facts you are given are their records: ' +
+  'recipes, pantry, groceries, the things they own and where they are, projects, spending and calendar.',
+  ...TWO_KINDS,
+  'If a question is about their things and the facts don\'t hold the answer, say so plainly instead of guessing. Be brief and concrete. ' +
+  'You can\'t change anything in their records; if they ask you to, say what they could do in Life Is instead. Money is in the currency the facts give.',
+].join('\n');
 
 export type AssistantStatus = {
   available: boolean;
@@ -124,7 +138,9 @@ export type Suggestion =
   | { kind: 'wanted'; title: string; note: string | null; text: string };
 /** One look-up Claude made, and exactly what it was handed back. */
 export type LookedUp = { tool: string; asked: Record<string, unknown>; returned: unknown };
-export type Answer = { answer: string; given: Record<string, unknown>; suggestions?: Suggestion[] };
+/** One part of an answer and where it came from: their records, or the model's general knowledge. */
+export type AnswerPart = { from: 'records' | 'general'; text: string };
+export type Answer = { answer: string; parts?: AnswerPart[]; given: Record<string, unknown>; suggestions?: Suggestion[] };
 export const SHOW_PLACES = ['home', 'everywhere', 'nowhere'] as const;
 export type Show = typeof SHOW_PLACES[number];
 const isShow = (v: unknown): v is Show => (SHOW_PLACES as readonly unknown[]).includes(v);
@@ -201,8 +217,10 @@ const takesEffort = (model: string) => /^claude-(opus|sonnet|haiku|fable|mythos)
 
 const CHAT_SYSTEM = (today: string) => [
   `You help one person with their own household, using Life Is, their home organizer. Today is ${today}.`,
-  'Answer only from their records, which you read with the tools. Look up what you need before you answer; do not guess.',
-  'If their records do not hold the answer, say so in one short line and stop. Never list unrelated things to fill the answer.',
+  'You can answer from their records, which you read with the tools, and you can give general help, such as cooking tips, ingredient swaps or what goes with a film.',
+  ...TWO_KINDS,
+  'For anything about their own things, look it up before you answer; do not guess. A [records] part may only say what a tool returned for this question. Earlier answers in this chat are not records: look it up again.',
+  'If their records do not hold the answer, say so in one short [records] line. Never list unrelated things to fill the answer.',
   'Keep answers short and concrete. Use a short list or **bold** only when it helps.',
   'You cannot change anything yourself. The only changes you may suggest are adding an item to the grocery list, putting a meal on the meal plan, ' +
     'and putting a thing they want to buy or get on their Wanted list, with the suggest tools, and only when the person asks for it or clearly wants it. ' +
@@ -228,6 +246,46 @@ export function tidyHistory(given: unknown): ChatTurn[] {
   while (turns[0]?.role === 'assistant') turns.shift();
   return turns;
 }
+
+const MARK = /^\s*(?:\*\*)?\[(records|general)\](?:\*\*)?\s*:?\s*(.*)$/i;
+
+/**
+ * The model's answer split at its marks. Anything it didn't mark is a general idea, and so is a "records" part when
+ * nothing of theirs was read for the question: the records label is only ever shown when records were really read.
+ */
+export function labelAnswer(said: string, read: boolean): AnswerPart[] {
+  const parts: AnswerPart[] = [];
+  let from: AnswerPart['from'] = 'general';
+  let lines: string[] = [];
+  const close = () => {
+    const text = lines.join('\n').trim();
+    lines = [];
+    if (!text) return;
+    const last = parts.at(-1);
+    if (last?.from === from) last.text += `\n\n${text}`; else parts.push({ from, text });
+  };
+  for (const line of said.split('\n')) {
+    const mark = MARK.exec(line);
+    if (!mark) { lines.push(line); continue; }
+    close();
+    from = mark[1]!.toLowerCase() === 'records' && read ? 'records' : 'general';
+    if (mark[2]) lines.push(mark[2]);
+  }
+  close();
+  return parts;
+}
+
+/** The answer as the page gets it: labeled parts, and the same words without marks. */
+function labeled(said: string, read: boolean, notice = ''): { answer: string; parts: AnswerPart[] } {
+  const parts = labelAnswer(said, read);
+  const words = parts.map((p) => p.text).join('\n\n');
+  if (!words) return { answer: notice || '(The model gave no answer.)', parts };
+  if (notice) parts.at(-1)!.text += `\n\n${notice}`;
+  return { answer: notice ? `${words}\n\n${notice}` : words, parts };
+}
+
+/** Whether the facts handed to a model hold any of their records, not only the date and a note. */
+const hasRecords = (data: Record<string, unknown>) => Object.keys(data).some((k) => k !== 'today' && k !== 'note');
 
 /** Shortens the longest lists (also one level down) until it fits, and says so. */
 function fit(out: Record<string, unknown>, limit: number): Record<string, unknown> {
@@ -619,6 +677,8 @@ export function assistant(db: Db, owner: number, clock: Clock = () => new Date()
     const offered = TOOLS.filter((t) => t.area === null || k.areas.includes(t.area));
     const looked: LookedUp[] = [];
     const suggestions: Suggestion[] = [];
+    // Set once a look-up of their records works. A suggestion reads nothing, so it doesn't count.
+    let read = false;
     const messages: { role: 'user' | 'assistant'; content: unknown }[] = [...history.map((h) => ({ role: h.role, content: h.text })), { role: 'user', content: question }];
     const ask = {
       model: k.model, max_tokens: ASK_LENGTH, system: CHAT_SYSTEM(todayOf(clock)),
@@ -635,9 +695,9 @@ export function assistant(db: Db, owner: number, clock: Clock = () => new Date()
       if (got.stop_reason === 'refusal') throw new Problem(400, 'Claude turned that question away. Nothing was changed. You can ask it another way.');
       const uses = content.filter((b) => b.type === 'tool_use');
       if (got.stop_reason !== 'tool_use' || uses.length === 0 || last) {
-        let said = content.filter((b) => b.type === 'text' && typeof b.text === 'string').map((b) => b.text).join('\n').trim();
-        if (got.stop_reason === 'max_tokens') said = said ? `${said}\n\n(The answer stopped at its length limit.)` : 'The answer was too long for its length limit. Try asking about less at once.';
-        return { answer: said || '(The model gave no answer.)', given: { question, earlier_messages_sent: history.length, looked_up: looked }, suggestions };
+        const said = content.filter((b) => b.type === 'text' && typeof b.text === 'string').map((b) => b.text).join('\n').trim();
+        const long = got.stop_reason !== 'max_tokens' ? '' : said ? '(The answer stopped at its length limit.)' : 'The answer was too long for its length limit. Try asking about less at once.';
+        return { ...labeled(said, read, long), given: { question, earlier_messages_sent: history.length, looked_up: looked }, suggestions };
       }
       // Claude's own turn goes back exactly as it came, then one result for each look-up, all in one message.
       messages.push({ role: 'assistant', content });
@@ -651,6 +711,7 @@ export function assistant(db: Db, owner: number, clock: Clock = () => new Date()
           if (!tool) throw new Problem(400, 'That tool is not offered.');
           const out = await tool.run(input, reach, suggestions);
           returned = out && typeof out === 'object' ? fit(out as Record<string, unknown>, TOOL_LIMIT) : out;
+          if (tool.name.startsWith('get_')) read = true;
         } catch (err) {
           failed = true;
           returned = { error: err instanceof Problem ? err.message : "That look-up didn't work." };
@@ -926,7 +987,7 @@ export function assistant(db: Db, owner: number, clock: Clock = () => new Date()
         const data = await facts(k.areas, PHONE_FACTS_LIMIT);
         let text: string;
         try { text = await phone.answer(SYSTEM, prompt(data)); } catch { throw new Problem(400, `${phone.name} couldn't answer that. Try a shorter question, or check fewer things for it to look at.`); }
-        return { answer: answerOnly(text) || '(The model gave no answer.)', given: data };
+        return { ...labeled(answerOnly(text), hasRecords(data)), given: data };
       }
       const data = await facts(k.areas);
       const got = await call(k, '/chat/completions', JSON.stringify({
@@ -936,7 +997,7 @@ export function assistant(db: Db, owner: number, clock: Clock = () => new Date()
       }));
       const text = (got.choices as { message?: { content?: unknown } }[] | undefined)?.[0]?.message?.content;
       if (typeof text !== 'string') throw new Problem(400, "The model's server sent something that isn't an answer");
-      return { answer: answerOnly(text) || '(The model gave no answer.)', given: data };
+      return { ...labeled(answerOnly(text), hasRecords(data)), given: data };
     },
   };
 }
