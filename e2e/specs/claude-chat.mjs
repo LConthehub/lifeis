@@ -188,6 +188,16 @@ await page.getByRole('button', { name: 'Ask', exact: true }).first().click(); aw
 say('a cut-short list says how much was looked at', /Cut short: Media, 60 of 75 looked at\./.test(await page.locator('[data-cut]').last().innerText()));
 await page.locator('[data-checked]').last().screenshot({ path: shots + '/claude-chat-cut-375.png' });
 
+// An answer that follows from one part to the next: it says everywhere it looked, and a meal still waits for a tap.
+await page.unroute('**/api/assistant/ask');
+await page.route('**/api/assistant/ask', async (route) => route.fulfill({ json: { answer: '', parts: [{ from: 'records', text: 'Your **spinach** goes first, in 2 days.\n**Omelette** uses it, and Tuesday dinner is open.' }], sources: [{ where: 'Pantry', names: ['spinach'] }, { where: 'Recipes', names: ['Omelette'] }, { where: 'Meal plan', names: [] }], given: {}, suggestions: [{ kind: 'meal', day: '2046-03-06', meal: 'dinner', recipe_id: null, title: 'Omelette', text: 'Plan Omelette for dinner, Tue, Mar 6' }] } }));
+await inApp('/'); await wait(500);
+await page.getByRole('textbox', { name: /Ask/ }).first().fill("Use up what's about to go bad");
+await page.getByRole('button', { name: 'Ask', exact: true }).first().click(); await wait(800);
+say('an answer across areas says each place it looked', /Looked at: Pantry \(spinach\) \u00b7 Recipes \(Omelette\) \u00b7 Meal plan/.test(await page.locator('[data-checked]').last().innerText()));
+await page.locator('[data-checked]').last().evaluate((e) => e.scrollIntoView({ block: 'center' })); await wait(400);
+await page.screenshot({ path: shots + '/claude-chat-linked-375.png' });
+
 // Settings: the model for photos and the Media part.
 await page.goto(base + '/settings/connections'); await wait(1500);
 await openRow(page, '[data-assistant-settings]');

@@ -370,7 +370,7 @@ it("chats with Claude: it looks up only what it needs, in the checked parts, and
   expect(first.messages).toEqual([{ role: 'user', content: 'Do I have eggs?' }]);
   // Only the kitchen is checked: only kitchen tools are offered, and no facts go up front.
   // Wanted is offered whatever is checked: it reads nothing of their records.
-  expect(first.tools.map((t) => t.name)).toEqual(['get_recipes', 'get_pantry', 'get_grocery_list', 'get_meal_plan', 'get_everywhere', 'suggest_grocery_item', 'suggest_meal', 'suggest_wanted']);
+  expect(first.tools.map((t) => t.name)).toEqual(['get_recipes', 'get_pantry', 'get_grocery_list', 'get_meal_plan', 'get_everywhere', 'get_use_soon', 'get_day_plan', 'suggest_grocery_item', 'suggest_meal', 'suggest_wanted']);
   expect(JSON.stringify(first)).not.toContain('eggs"');
   // Claude's turn goes back as it came (its thinking too), and the look-up's result follows.
   const second = asked[1]!.body as unknown as Sent;
@@ -475,7 +475,7 @@ it("never shows Claude another person's things, films or private spending", asyn
   expect(all).toContain('Garden Hour');
   expect(all).not.toMatch(/Hidden skillet|Secret Film|Present for Ana|Necklace/);
   // No write tools without the kitchen, and the calendar is held to 60 days.
-  expect((asked[0]!.body as unknown as Sent).tools.map((t) => t.name)).toEqual(['get_things', 'get_spending', 'get_calendar', 'get_media', 'get_everywhere', 'suggest_wanted']);
+  expect((asked[0]!.body as unknown as Sent).tools.map((t) => t.name)).toEqual(['get_things', 'get_spending', 'get_calendar', 'get_media', 'get_everywhere', 'get_afford', 'get_day_plan', 'suggest_wanted']);
   expect((got.given.looked_up as { returned: { until?: string } }[])[3]!.returned.until).toBe('2046-05-03');
 });
 
@@ -583,4 +583,46 @@ it('searches every checked part at once, and nothing in a part left unchecked', 
   expect(JSON.stringify(found)).not.toContain('Balloon');
   expect(got.doubts).toBeUndefined();
   expect(got.sources!.map((s) => s.where).sort()).toEqual(['Calendar', 'Recipes']);
+});
+
+// ---------- look-ups that follow from one part to the next ----------
+
+it('uses food up in one look-up: what is going bad, the recipes that use it, and the open dinners', async () => {
+  const cook = kitchen(db, ana, clock);
+  await cook.addPantryAmount({ name: 'spinach', quantity: 1, expires_on: '2046-03-07' });
+  await cook.createRecipe({ title: 'Green soup', ingredients_text: '1 bag spinach\n1 onion', steps_text: 'Simmer.', tags: [] });
+  const me = await toClaude(['kitchen']);
+  replies = [lookUp('get_use_soon'), says('[records]\nThe **spinach** goes first. Make **Green soup**.')];
+  const got = await me.ask("Use up what's about to go bad");
+  const [found] = resultsOf(asked.length - 1);
+  expect(found.pantry).toEqual([{ name: 'spinach', days_left: 2 }]);
+  expect(found.recipes).toMatchObject([{ title: 'Green soup', uses: ['spinach'] }]);
+  expect(found.open_dinners).toHaveLength(7);
+  expect(got.doubts).toBeUndefined();
+  expect(got.sources!.map((s) => s.where).sort()).toEqual(['Pantry', 'Recipes']);
+});
+
+it('puts projects beside spending, and reads only the part that is checked', async () => {
+  await money(db, ana, clock).addCategory({ name: 'Garden', monthly_cents: 20000 });
+  const me = await toClaude(['spending']);
+  replies = [lookUp('get_afford'), says('[records]\nNothing spent from Garden yet.')];
+  await me.ask('Can I afford this?');
+  const [found] = resultsOf(asked.length - 1);
+  expect(found.spending_this_month.categories).toMatchObject([{ name: 'Garden', planned: 20000, spent: 0 }]);
+  expect(found.projects).toBeUndefined();
+  expect(found.projects_not_shared).toBeTruthy();
+});
+
+it('plans one day: a yearly date, the meals still open, and films not seen yet', async () => {
+  await calendar(db, ana, clock).createEvent({ title: 'Sam birthday', day: '2040-03-10', yearly: true });
+  await media(db, ana, clock).create({ type: 'film', title: 'Harbor Kite' }, { format: 'DVD' });
+  const me = await toClaude(['calendar', 'media']);
+  replies = [lookUp('get_day_plan', { day: '2046-03-10' }), says('[records]\nIt is **Sam birthday**. **Harbor Kite** is unseen.')];
+  const got = await me.ask('Plan Saturday');
+  const [found] = resultsOf(asked.length - 1);
+  expect(found.events).toMatchObject([{ title: 'Sam birthday', day: '2046-03-10', every_year: true }]);
+  expect(found.films_not_seen).toMatchObject({ items: [{ title: 'Harbor Kite' }], total: 1 });
+  expect(found.meals).toBeUndefined();
+  expect(found.not_shared).toContain('meal plan');
+  expect(got.doubts).toBeUndefined();
 });

@@ -30,6 +30,8 @@
  * with the photo.
  */
 import { hasAll, pageOf, readSearch, type Search } from './findRecords.ts';
+import { kitchen } from './kitchen.ts';
+import { calendar } from './calendar.ts';
 import { checkAnswer, doubted, type Doubts, type Looked, type Source as AnswerSource } from './answerCheck.ts';
 import type { Db } from './db.ts';
 import type { Fetcher, Sealer } from './connections.ts';
@@ -235,6 +237,7 @@ const CHAT_SYSTEM = (today: string) => [
   'You cannot change anything yourself. The only changes you may suggest are adding an item to the grocery list, putting a meal on the meal plan, ' +
     'and putting a thing they want to buy or get on their Wanted list, with the suggest tools, and only when the person asks for it or clearly wants it. ' +
     'They tap Yes or No on each one. For anything else, say where in Life Is they can do it.',
+  'To use food up, call get_use_soon. To say whether they can afford something, call get_afford: give the numbers and what is not known, not advice. To plan a day, call get_day_plan. Offer a meal for an open day with suggest_meal.',
   'A search may be several words, and every word has to be found. For films not seen yet use watched "no"; for a time limit use max_minutes.',
   'A look-up gives the total, and says "more" when its list is cut short. Never present part of a list as all of it: give the total, then ask for the next page or say how many more there are.',
   'Money in the records is in cents; write it as dollars and cents in the currency the records give.',
@@ -299,12 +302,16 @@ function labeled(said: string, read: boolean, notice = ''): { answer: string; pa
 /** Whether the facts handed to a model hold any of their records, not only the date and a note. */
 const hasRecords = (data: Record<string, unknown>) => Object.keys(data).some((k) => k !== 'today' && k !== 'note');
 
+/** Look-ups that read more than one part at once. */
+const ACROSS = new Set(['get_everywhere', 'get_use_soon', 'get_afford', 'get_day_plan']);
+
 /** What each look-up, and each part of the facts, is called under an answer. */
 const WHERE: Record<string, string> = {
   get_recipes: 'Recipes', get_pantry: 'Pantry', get_grocery_list: 'Grocery list', get_meal_plan: 'Meal plan', get_things: 'Things',
   get_projects: 'Projects', get_spending: 'Spending', get_calendar: 'Calendar', get_media: 'Media',
   recipes: 'Recipes', pantry: 'Pantry', grocery_list: 'Grocery list', meals_this_week: 'Meal plan', things: 'Things', projects: 'Projects',
   spending_this_month: 'Spending', calendar_next_30_days: 'Calendar', busy_times: 'Calendar', media: 'Media',
+  pantry_past_date: 'Pantry', meals: 'Meal plan', events: 'Calendar', films_not_seen: 'Media',
 };
 const fromFacts = (data: Record<string, unknown>): Looked[] => Object.entries(data).filter(([k]) => WHERE[k]).map(([k, returned]) => ({ where: WHERE[k]!, returned }));
 
@@ -553,8 +560,14 @@ export function assistant(db: Db, owner: number, clock: Clock = () => new Date()
       spent_on: month.entries.map((e) => ({ day: e.day, what: e.label, cents: e.cents, ...(e.category ? { category: e.category } : {}) })),
     };
   }
-  const eventList = (reach: number[], from: string, until: string) =>
-    db.all<{ day: string; end_day: string | null; time: string | null; title: string }>(`SELECT day, end_day, time, title FROM events WHERE ${seenWhere('owner_id', 'just_me', owner, reach)} AND day BETWEEN ? AND ? ORDER BY day, time`, [from, until]);
+  /** Events from `from` to `until`: those still going on then, and each time a yearly date comes round. */
+  async function eventList(reach: number[], from: string, until: string): Promise<{ day: string; end_day: string | null; time: string | null; title: string; every_year?: boolean }[]> {
+    const once = await db.all<{ day: string; end_day: string | null; time: string | null; title: string }>(
+      `SELECT day, end_day, time, title FROM events WHERE ${seenWhere('owner_id', 'just_me', owner, reach)} AND yearly = 0 AND day <= ? AND COALESCE(end_day, day) >= ?`, [until, from]);
+    const yearly = (await calendar(db, owner, clock).yearly(from, dayNumber(until) - dayNumber(from) + 1))
+      .map((y) => ({ day: y.day, end_day: null, time: y.time, title: y.title, every_year: true }));
+    return [...once, ...yearly].sort((a, b) => a.day.localeCompare(b.day) || (a.time ?? '').localeCompare(b.time ?? ''));
+  }
   // Other calendars: when, and nothing about what.
   const busyList = async (from: string, until: string) => (await db.all<{ day: string; time: string | null; end_time: string | null }>(
     `SELECT e.day, e.time, e.end_time FROM followed_events e JOIN followed_calendars f ON f.id = e.calendar_id
@@ -622,7 +635,7 @@ export function assistant(db: Db, owner: number, clock: Clock = () => new Date()
 
   /** `area`: the part that must be checked for the tool to be offered. null: it reads nothing, so it is always offered. */
   type Tool = {
-    name: string; area: Area | null; description: string; input_schema: Record<string, unknown>;
+    name: string; area: Area | Area[] | null; description: string; input_schema: Record<string, unknown>;
     run(input: Record<string, unknown>, reach: number[], suggestions: Suggestion[]): Promise<unknown>;
   };
   const text = (input: Record<string, unknown>, name: string, most = 200) => (typeof input[name] === 'string' ? clean(input[name] as string, most) : null) ?? '';
@@ -740,6 +753,72 @@ export function assistant(db: Db, owner: number, clock: Clock = () => new Date()
         if (!asked.words.length) throw new Problem(400, 'Say what to look for.');
         return everywhere(asked, reach, (await kept()).areas);
       } },
+    // ---------- one look-up that follows from one part of Life Is to the next ----------
+    { name: 'get_use_soon', area: 'kitchen', description: 'For using food up: what is about to go bad, which of their recipes use it, and which dinners in the next week are still open. One call; no need to read the pantry, recipes and meal plan apart.',
+      input_schema: { type: 'object', properties: { days: { type: 'integer', description: 'How soon counts, 0 to 30 days. Usually 5.' } } },
+      async run(input, reach) {
+        const days = typeof input.days === 'number' && Number.isFinite(input.days) ? Math.max(0, Math.min(30, Math.round(input.days))) : 5;
+        const today = todayOf(clock);
+        const found = await kitchen(db, owner, clock).useItUp(days, 12);
+        // Only recipes the assistant may name: not those copied from a book.
+        const mine = new Set((await recipeList(reach)).map((r) => r.id));
+        const meals = await mealList(reach, today, addDays(today, 6));
+        const taken = new Set(meals.filter((m) => m.meal === 'dinner').map((m) => m.day));
+        const past = (await pantryList(reach)).filter((p) => p.use_by && p.use_by < today);
+        return {
+          pantry: found.soon, ...(past.length ? { pantry_past_date: past.slice(0, 20) } : {}),
+          recipes: found.suggestions.filter((s) => mine.has(s.recipe_id)).slice(0, 8).map((s) => ({ title: s.title, uses: s.uses, other_ingredients_in_pantry: `${s.have_others} of ${s.other_total}` })),
+          meals, open_dinners: Array.from({ length: 7 }, (_, n) => addDays(today, n)).filter((d) => !taken.has(d)),
+          ...(found.soon.length ? {} : { found: `Nothing with a use-by date in the next ${days} days.` }),
+        };
+      } },
+    { name: 'get_afford', area: ['projects', 'spending'], description: "For whether they can afford something: what their open projects are short of and their budgets, beside this month's planned, spent and left. Amounts are in cents.",
+      input_schema: { type: 'object', properties: { search: { type: 'string', description: 'A project, or what it is about. Leave out for every open project.' } } },
+      async run(input) {
+        const areas = (await kept()).areas;
+        const out: Record<string, unknown> = {};
+        if (areas.includes('projects')) {
+          const { items, total, more } = pageOf(only(await projectList(), asking(input), projectWords).map((p) => ({
+            name: p.name, status: p.status, ...(p.wanted_by ? { wanted_by: p.wanted_by } : {}), still_short: p.uses.filter((u) => u.short_by && !u.used).map((u) => ({ what: u.what, short_by: u.short_by })), ...(p.budget ? { budget: p.budget } : {}),
+          })), 0, ROOM - 3_000, 20);
+          out.projects = { items, total, ...(more ? { more } : {}) };
+        } else out.projects_not_shared = 'They have not let you read their projects.';
+        if (areas.includes('spending')) {
+          const { spent_on: _each, ...month } = await spendingNow();
+          out.spending_this_month = month;
+        } else out.spending_not_shared = 'They have not let you read their spending.';
+        out.about_prices = 'What something short costs is known only where a budget says so. Do not guess a price.';
+        return out;
+      } },
+    { name: 'get_day_plan', area: ['calendar', 'kitchen', 'media'], description: 'For planning one day: what is on their calendar (yearly dates too) and when they are busy, the meals planned, and films they own and have not seen yet.',
+      input_schema: { type: 'object', properties: {
+        day: { type: 'string', description: 'The day, written like 2046-03-05. Leave out for today.' },
+        search: { type: 'string', description: 'Words the films have to have, such as "family".' },
+        max_minutes: { type: 'integer', description: 'Only films this long or shorter.' },
+      } },
+      async run(input, reach) {
+        const areas = (await kept()).areas;
+        const [day] = dayRange({ from: input.day }, 1, 1);
+        const out: Record<string, unknown> = { day };
+        const closed: string[] = [];
+        if (areas.includes('calendar')) {
+          out.events = await eventList(reach, day, day);
+          out.busy_times = await busyList(day, day);
+        } else closed.push('calendar');
+        if (areas.includes('kitchen')) {
+          const meals = await mealList(reach, day, day);
+          out.meals = meals;
+          out.no_meal_yet_for = ['breakfast', 'lunch', 'dinner'].filter((m) => !meals.some((x) => x.meal === m));
+        } else closed.push('meal plan');
+        if (areas.includes('media')) {
+          const films = mediaMatches((await mediaList()).filter((m) => m.type === 'film' && m.own && !m.enjoyed_times), asking(input));
+          const { items, total, more } = pageOf(films.items, 0, 4_000, 15);
+          out.films_not_seen = { items, total, ...(more ? { more: `${total - items.length} more: use get_media with watched "no".` } : {}) };
+          if (films.untimed) out.films_with_no_time_set = films.untimed;
+        } else closed.push('films');
+        if (closed.length) out.not_shared = `They have not let you read their ${closed.join(' or ')}.`;
+        return out;
+      } },
     { name: 'suggest_grocery_item', area: 'kitchen', input_schema: { type: 'object', properties: { item: { type: 'string', description: 'What to buy, as they would write it, such as "2 lb chicken thighs".' } }, required: ['item'] },
       description: 'Suggest adding one item to their grocery list. This changes nothing: they see the suggestion and tap Yes or No.',
       async run(input, _reach, suggestions) {
@@ -794,7 +873,8 @@ export function assistant(db: Db, owner: number, clock: Clock = () => new Date()
   /** A chat turn with Claude: earlier messages of this visit, the new question, and the look-ups it asks for. */
   async function chat(k: Kept, question: string, history: ChatTurn[]): Promise<Answer> {
     const reach = await reachOf(db, owner);
-    const offered = TOOLS.filter((t) => (t.area === null ? k.areas.length > 0 || t.name !== 'get_everywhere' : k.areas.includes(t.area)));
+    // A look-up across several parts is offered when any one of them is checked; it reads only the checked ones.
+    const offered = TOOLS.filter((t) => (t.area === null ? k.areas.length > 0 || t.name !== 'get_everywhere' : [t.area].flat().some((a) => k.areas.includes(a))));
     const looked: LookedUp[] = [];
     const suggestions: Suggestion[] = [];
     // Set once a look-up of their records works. A suggestion reads nothing, so it doesn't count.
@@ -864,13 +944,13 @@ export function assistant(db: Db, owner: number, clock: Clock = () => new Date()
           if (!tool) throw new Problem(400, 'That tool is not offered.');
           const out = await tool.run(input, reach, suggestions);
           returned = out && typeof out === 'object' ? fit(out as Record<string, unknown>, TOOL_LIMIT) : out;
-          if (tool.name === 'get_everywhere') {
+          if (ACROSS.has(tool.name)) {
             // Each part is its own source, under its own name.
             read = true;
             for (const [part, held] of Object.entries(returned as Record<string, { items?: unknown[]; total?: number }>)) {
               if (!WHERE[part]) continue;
-              found.push({ where: WHERE[part]!, returned: held.items });
-              count(`everywhere ${JSON.stringify(input)} ${part}`, WHERE[part]!, held.items?.length, held.total);
+              found.push({ where: WHERE[part]!, returned: held?.items ?? held });
+              count(`${tool.name} ${JSON.stringify(input)} ${part}`, WHERE[part]!, held?.items?.length, held?.total);
             }
           } else if (tool.name.startsWith('get_')) {
             read = true;
