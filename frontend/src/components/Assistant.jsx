@@ -261,7 +261,7 @@ function Answered({ text, parts }) {
 
 /** Under an answer: what it came from, anything that wasn't found, and one tap to say it's wrong. */
 function Checked({ answer, onWrong }) {
-  const { sources, doubts, wrong, parts } = answer;
+  const { sources, doubts, cut, wrong, parts } = answer;
   if (!parts?.length) return null;
   return (
     <div className="space-y-1 text-xs" data-checked>
@@ -272,6 +272,7 @@ function Checked({ answer, onWrong }) {
         </div>
       )}
       {sources?.length > 0 && <p className="text-gray-500 dark:text-life-300" data-sources>Looked at: {sources.map((s) => (s.names.length ? `${s.where} (${s.names.join(', ')})` : s.where)).join(' \u00b7 ')}</p>}
+      {cut?.length > 0 && <p className="text-gray-600 dark:text-life-200" data-cut>Cut short: {cut.map((c) => `${c.where}, ${c.shown} of ${c.total} looked at`).join(' \u00b7 ')}.</p>}
       {wrong ? <p className="text-gray-600 dark:text-life-200" role="status">Marked wrong. It won't be used for your next question.</p>
         : <button type="button" onClick={onWrong} className="inline-flex min-h-11 items-center text-life-600 underline dark:text-life-200">That's wrong</button>}
     </div>
@@ -420,7 +421,7 @@ export function AskCard({ place = 'home', className = '', bare = false }) {
         const history = chat.get().turns.map((t) => ({ role: t.role, text: marked(t) })).slice(-HISTORY);
         const { data } = await axios.post('/api/assistant/ask', { question: words, history });
         if (chat.epoch() === was) {
-          chat.addTurns([{ role: 'user', text: words }, { role: 'assistant', text: data.answer, parts: data.parts, sources: data.sources, doubts: data.doubts, given: data.given, suggestions: data.suggestions || [] }]);
+          chat.addTurns([{ role: 'user', text: words }, { role: 'assistant', text: data.answer, parts: data.parts, sources: data.sources, doubts: data.doubts, cut: data.cut, given: data.given, suggestions: data.suggestions || [] }]);
           setQuestion('');
         }
       } catch (err) { if (chat.epoch() === was) setError(errorMessage(err, "Couldn't get an answer")); }

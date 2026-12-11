@@ -7,6 +7,7 @@
  * in the middle of a sentence. A made-up name written none of those ways, and a wrong number, can still get past it.
  */
 import type { AnswerPart } from './assistant.ts';
+import { words } from './findRecords.ts';
 
 /** What was looked up for a question: where it came from, and exactly what came back. */
 export type Looked = { where: string; returned: unknown };
@@ -24,8 +25,6 @@ const PLAIN = new Set(('a an the and or of to for with some any all your you my 
   'pantry fridge freezer grocery shopping list wanted media recipe film movie show book music game thing project calendar event spending budget category ' +
   'total planned spent left busy free note tip idea option ready use soon first second third last next tv dvd cd vhs blu ray dollar cent').split(' '));
 
-const singular = (w: string) => (w.length > 3 && w.endsWith('ies') ? `${w.slice(0, -3)}y` : w.length > 3 && /(ches|shes|oes|xes)$/.test(w) ? w.slice(0, -2) : w.length > 2 && w.endsWith('s') && !w.endsWith('ss') ? w.slice(0, -1) : w);
-const words = (text: string) => text.normalize('NFKD').replace(/[̀-ͯ]/g, '').toLowerCase().replace(/['’]/g, '').replace(/[^a-z0-9À-￿]+/g, ' ').trim().split(' ').filter(Boolean).map(singular);
 const plain = (w: string) => /^\d+(st|nd|rd|th)?$/.test(w) || PLAIN.has(w);
 /** A name without the amounts and filler around it: "6 eggs" is "egg". Empty when nothing is left to check. */
 function core(name: string): string[] {

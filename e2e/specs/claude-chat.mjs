@@ -179,6 +179,15 @@ say('the answer is marked wrong', /Marked wrong/.test(tapSize));
 await ask('Try again?');
 say('the wrong answer is not sent back', /said this answer was wrong/.test(asked.at(-1).history.at(-1).text) && !/Omelette/.test(asked.at(-1).history.at(-1).text));
 
+// A long list that was only partly looked at says so under the answer.
+await page.unroute('**/api/assistant/ask');
+await page.route('**/api/assistant/ask', async (route) => route.fulfill({ json: { answer: 'You have 75 films.', parts: [{ from: 'records', text: 'You have 75 films. Here are some: **Paddington**.' }], sources: [{ where: 'Media', names: ['Paddington'] }], cut: [{ where: 'Media', shown: 60, total: 75 }], given: {}, suggestions: [] } }));
+await inApp('/'); await wait(500);
+await page.getByRole('textbox', { name: /Ask/ }).first().fill('What films do I have?');
+await page.getByRole('button', { name: 'Ask', exact: true }).first().click(); await wait(800);
+say('a cut-short list says how much was looked at', /Cut short: Media, 60 of 75 looked at\./.test(await page.locator('[data-cut]').last().innerText()));
+await page.locator('[data-checked]').last().screenshot({ path: shots + '/claude-chat-cut-375.png' });
+
 // Settings: the model for photos and the Media part.
 await page.goto(base + '/settings/connections'); await wait(1500);
 await openRow(page, '[data-assistant-settings]');

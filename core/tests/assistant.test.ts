@@ -6,6 +6,7 @@ import type { Db } from '../src/db.ts';
 import { inventory } from '../src/inventory.ts';
 import { kitchen } from '../src/kitchen.ts';
 import { media } from '../src/media.ts';
+import { calendar } from '../src/calendar.ts';
 import { migrate } from '../src/migrations.ts';
 import { money } from '../src/money.ts';
 import { memoryDb } from './memoryDb.ts';
@@ -369,15 +370,15 @@ it("chats with Claude: it looks up only what it needs, in the checked parts, and
   expect(first.messages).toEqual([{ role: 'user', content: 'Do I have eggs?' }]);
   // Only the kitchen is checked: only kitchen tools are offered, and no facts go up front.
   // Wanted is offered whatever is checked: it reads nothing of their records.
-  expect(first.tools.map((t) => t.name)).toEqual(['get_recipes', 'get_pantry', 'get_grocery_list', 'get_meal_plan', 'suggest_grocery_item', 'suggest_meal', 'suggest_wanted']);
+  expect(first.tools.map((t) => t.name)).toEqual(['get_recipes', 'get_pantry', 'get_grocery_list', 'get_meal_plan', 'get_everywhere', 'suggest_grocery_item', 'suggest_meal', 'suggest_wanted']);
   expect(JSON.stringify(first)).not.toContain('eggs"');
   // Claude's turn goes back as it came (its thinking too), and the look-up's result follows.
   const second = asked[1]!.body as unknown as Sent;
   expect(second.messages[1]).toEqual({ role: 'assistant', content: (lookUp('get_pantry') as { content: unknown }).content });
   const result = (second.messages[2]!.content as { type: string; tool_use_id: string; content: string }[])[0]!;
   expect([result.type, result.tool_use_id]).toEqual(['tool_result', 'use-get_pantry']);
-  expect(JSON.parse(result.content)).toEqual({ pantry: [{ name: 'eggs', amount: '6' }] });
-  expect(got.given).toEqual({ question: 'Do I have eggs?', earlier_messages_sent: 0, looked_up: [{ tool: 'get_pantry', asked: {}, returned: { pantry: [{ name: 'eggs', amount: '6' }] } }] });
+  expect(JSON.parse(result.content)).toEqual({ pantry: [{ name: 'eggs', amount: '6' }], total: 1, first: 1, last: 1 });
+  expect(got.given).toEqual({ question: 'Do I have eggs?', earlier_messages_sent: 0, looked_up: [{ tool: 'get_pantry', asked: {}, returned: { pantry: [{ name: 'eggs', amount: '6' }], total: 1, first: 1, last: 1 } }] });
 
   // A tool for a part that isn't checked is refused, and nothing of it is read.
   await money(db, ana, clock).addCategory({ name: 'Groceries', monthly_cents: 40000 });
@@ -474,7 +475,7 @@ it("never shows Claude another person's things, films or private spending", asyn
   expect(all).toContain('Garden Hour');
   expect(all).not.toMatch(/Hidden skillet|Secret Film|Present for Ana|Necklace/);
   // No write tools without the kitchen, and the calendar is held to 60 days.
-  expect((asked[0]!.body as unknown as Sent).tools.map((t) => t.name)).toEqual(['get_things', 'get_spending', 'get_calendar', 'get_media', 'suggest_wanted']);
+  expect((asked[0]!.body as unknown as Sent).tools.map((t) => t.name)).toEqual(['get_things', 'get_spending', 'get_calendar', 'get_media', 'get_everywhere', 'suggest_wanted']);
   expect((got.given.looked_up as { returned: { until?: string } }[])[3]!.returned.until).toBe('2046-05-03');
 });
 
@@ -527,4 +528,59 @@ it('stops looking things up after a few rounds, and says plainly when Claude tur
   reply = { choices: [{ message: { content: 'One answer.' } }] };
   expect((await me.ask('Hello')).answer).toBe('One answer.');
   expect(asked.at(-1)!.url).toBe('http://localhost:11434/v1/chat/completions');
+});
+
+// ---------- finding everything: filters of several words, pages with totals, one search across the checked parts ----------
+
+const resultsOf = (n: number) => ((asked[n]!.body as unknown as Sent).messages.at(-1)!.content as { content: string }[]).map((r) => JSON.parse(r.content));
+
+it('filters by several words: films not seen yet in a genre, and dishes under a time limit', async () => {
+  const mine = media(db, ana, clock);
+  await mine.create({ type: 'film', title: 'Harbor Kite', genres: ['Family'] }, { format: 'DVD' });
+  await mine.create({ type: 'film', title: 'Night Ledger', genres: ['Crime'] }, { format: 'DVD' });
+  const cook = kitchen(db, ana, clock);
+  await cook.createRecipe({ title: 'Quick cake', prep_minutes: 10, cook_minutes: 15, ingredients_text: '1 egg', steps_text: 'Bake.', tags: ['dessert'] });
+  await cook.createRecipe({ title: 'Slow pudding', prep_minutes: 20, cook_minutes: 60, ingredients_text: '1 egg', steps_text: 'Bake.', tags: ['dessert'] });
+  await cook.createRecipe({ title: 'Mystery tart', ingredients_text: '1 egg', steps_text: 'Bake.', tags: ['dessert'] });
+  const me = await toClaude(['kitchen', 'media']);
+  replies = [
+    { stop_reason: 'tool_use', content: [
+      { type: 'tool_use', id: '1', name: 'get_media', input: { search: 'unwatched family films' } },
+      { type: 'tool_use', id: '2', name: 'get_recipes', input: { search: 'desserts under 30 min' } },
+    ] },
+    says('[records]\n**Harbor Kite** and **Quick cake**.'),
+  ];
+  const got = await me.ask('What is there for a quiet night?');
+  const [films, dishes] = resultsOf(asked.length - 1);
+  expect(films.media.map((m: { title: string }) => m.title)).toEqual(['Harbor Kite']);
+  expect(dishes.recipes.map((r: { title: string }) => r.title)).toEqual(['Quick cake']);
+  expect(dishes.with_no_time_set).toBe(1);
+  expect(got.cut).toBeUndefined();
+});
+
+it('says when only part of a long list was looked at, and not when the rest was asked for too', async () => {
+  const mine = media(db, ana, clock);
+  for (let n = 0; n < 75; n += 1) await mine.create({ type: 'film', title: `Reel ${String(n).padStart(2, '0')}` }, { format: 'DVD' });
+  const me = await toClaude(['media']);
+  replies = [lookUp('get_media'), says('[records]\nYou have 75 films.')];
+  const part = await me.ask('What films do I have?');
+  expect(resultsOf(asked.length - 1)[0]).toMatchObject({ total: 75, first: 1, last: 60, more: 'Cut short: 15 more. Ask again with start 60 to see them.' });
+  expect(part.cut).toEqual([{ where: 'Media', shown: 60, total: 75 }]);
+  replies = [lookUp('get_media', {}, 'a'), lookUp('get_media', { start: 60 }, 'b'), says('[records]\nAll 75 films.')];
+  expect((await me.ask('All of them?')).cut).toBeUndefined();
+});
+
+it('searches every checked part at once, and nothing in a part left unchecked', async () => {
+  await kitchen(db, ana, clock).createRecipe({ title: 'Birthday cake', ingredients_text: '2 eggs', steps_text: 'Bake.', tags: [] });
+  await media(db, ana, clock).create({ type: 'film', title: 'The Birthday Balloon' }, { format: 'DVD' });
+  await calendar(db, ana, clock).createEvent({ title: 'Sam birthday', day: '2040-06-01', yearly: true });
+  const me = await toClaude(['kitchen', 'calendar']);
+  replies = [lookUp('get_everywhere', { search: 'birthday' }), says('[records]\nThere is **Birthday cake** and **Sam birthday**.')];
+  const got = await me.ask('What do I have for a birthday?');
+  const [found] = resultsOf(asked.length - 1);
+  expect(found.recipes).toMatchObject({ items: [{ title: 'Birthday cake' }], total: 1 });
+  expect(found.calendar_next_30_days.items[0]).toMatchObject({ title: 'Sam birthday', every_year: true });
+  expect(JSON.stringify(found)).not.toContain('Balloon');
+  expect(got.doubts).toBeUndefined();
+  expect(got.sources!.map((s) => s.where).sort()).toEqual(['Calendar', 'Recipes']);
 });

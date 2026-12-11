@@ -25,7 +25,7 @@ The things that can reach outside:
 | The weather (on a Life Is you run) | The town you type, then the place you pick, rounded to about half a mile |
 | A recipe from a website | A request for that one page |
 | Car recall checks | The make, model and year of each car, to the U.S. traffic safety agency (NHTSA) |
-| An AI assistant | Your question, only when you ask it, to the model at the address you give. You ask in the Ask box on Home or with the chat button at the top of every other page, and Settings can turn the button off. A photo you choose in the chat, such as a price sign, goes to that model alone, with none of your records, and it offers to put the thing on your Wanted list. Each answer says From your records or General idea. Everything that uses the AI carries a small AI mark |
+| An AI assistant | Your question, only when you ask it, to the model at the address you give. You ask in the Ask box on Home or with the chat button at the top of every other page, and Settings can turn the button off. A photo you choose in the chat, such as a price sign, goes to that model alone, with none of your records, and it offers to put the thing on your Wanted list. Each answer says From your records or General idea, and says when only part of a long list was looked at. Everything that uses the AI carries a small AI mark |
 | Reminders by ntfy, browser push or email (on a Life Is you run) | Each morning's reminder, to the ntfy server you choose, your browser maker's push service, or your own mail account. See [Upkeep](upkeep.html#how-you-are-told) |
 | Your own mail account (on a Life Is you run) | Only between Life Is and your mail provider |
 | Calendar links you follow (on a Life Is you run) | A request for the calendar, about once an hour |
