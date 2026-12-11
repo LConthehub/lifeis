@@ -949,9 +949,9 @@ export function assistant(db: Db, owner: number, clock: Clock = () => new Date()
       const said = first?.message?.content;
       if (typeof said !== 'string') throw new Problem(400, "The model's server sent something that isn't an answer. Is it a model that can look at pictures?");
       const { spines, cut } = spinesRead(said);
-      if (spines.length === 0) throw new Problem(400, "The model couldn't read any spines in that photo. A sharper photo, straight on and in good light, reads best.");
+      if (spines.length === 0) throw new Problem(400, "The model couldn't read any titles in that photo. A sharper photo, straight on and in good light, reads best.");
       const more = cut || first?.finish_reason === 'length';
-      return { spines, note: more ? 'The photo may have had more spines than could be read. Read the rest in a second photo.' : null, given: { photo: `one photo (${type}), and nothing else`, model: k.model || 'the default model' } };
+      return { spines, note: more ? 'The photo may have more on it than could be read. Take a second photo for the rest.' : null, given: { photo: `one photo (${type}), and nothing else`, model: k.model || 'the default model' } };
     },
 
     /**

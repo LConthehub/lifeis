@@ -59,7 +59,7 @@ export default function SpineReader({ spot, onSaved, onClose }) {
     try {
       const { readPhotos } = await import('./readPhoto');
       const found = candidates(await readPhotos([file], setProgress));
-      if (found.length === 0) setError('No titles could be read on this device. Spines are hard to read this way: try a model in Settings, or add titles by hand.');
+      if (found.length === 0) setError('This photo is hard to read without AI. Turn on AI in Settings, or add titles by hand.');
       else await match(found);
     } catch (err) {
       setError(err?.response ? errorMessage(err, "Couldn't match those titles. Try again.") : "The photo couldn't be read on this device.");
@@ -79,13 +79,13 @@ export default function SpineReader({ spot, onSaved, onClose }) {
     const needChoice = kept.filter((r) => r.pick === '').map((r) => r.n);
     if (needChoice.length) {
       setShowMatched(false);
-      setError(`Choose what spine ${needChoice.join(', ')} is, or choose Leave out.`);
+      setError(`Choose what number ${needChoice.join(', ')} is, or choose Leave out.`);
       return;
     }
     const needTitle = kept.filter((r) => r.pick === 'new' && !r.title.trim()).map((r) => r.n);
     const needFormat = kept.filter((r) => r.pick === 'new' && r.title.trim() && !r.newFormat.trim()).map((r) => r.n);
     if (needTitle.length || needFormat.length) {
-      setError([needTitle.length ? `Add a title to spine ${needTitle.join(', ')}, or choose Leave out.` : '', needFormat.length ? `Add a format to spine ${needFormat.join(', ')}.` : ''].filter(Boolean).join(' '));
+      setError([needTitle.length ? `Add a title to number ${needTitle.join(', ')}, or choose Leave out.` : '', needFormat.length ? `Add a format to number ${needFormat.join(', ')}.` : ''].filter(Boolean).join(' '));
       if (needTitle.length || needFormat.length) setShowMatched(false);
       return;
     }
@@ -114,16 +114,16 @@ export default function SpineReader({ spot, onSaved, onClose }) {
         {r.n}. {r.title
           ? <>{r.title}{r.creator ? <span className="font-normal text-gray-500 dark:text-life-300"> by {r.creator}</span> : null}</>
           : r.creator
-            ? <>{r.creator} <span className="font-normal text-gray-500 dark:text-life-300">(no title on the spine)</span></>
+            ? <>{r.creator} <span className="font-normal text-gray-500 dark:text-life-300">(no title showing)</span></>
             : <span className="font-normal text-gray-500 dark:text-life-300">No title read</span>}
       </p>
       {!open && (
         <div className="flex items-center gap-2">
           <p className={`${quiet} min-w-0 flex-1 break-words`}>{r.pick === 'skip' ? 'Left out' : r.pick === 'new' ? `New: ${TYPES.find(([k]) => k === r.type)?.[1] || r.type}${r.newFormat ? `, ${r.newFormat}` : ''}` : `Matches ${review.copies.find((c) => `copy:${c.copy_id}` === r.pick)?.title || 'a copy'}`}</p>
-          <button type="button" onClick={() => setRow(r.n, { edit: true })} className={quietButtonClass} aria-label={`Change spine ${r.n}`}>Change</button>
+          <button type="button" onClick={() => setRow(r.n, { edit: true })} className={quietButtonClass} aria-label={`Change number ${r.n}`}>Change</button>
         </div>
       )}
-      {open && <select value={r.pick} onChange={(e) => setRow(r.n, { pick: e.target.value })} aria-label={`What spine ${r.n}, ${r.title || r.creator}, is`} className={`${inputClass} min-h-[44px]`}>
+      {open && <select value={r.pick} onChange={(e) => setRow(r.n, { pick: e.target.value })} aria-label={`What number ${r.n}, ${r.title || r.creator}, is`} className={`${inputClass} min-h-[44px]`}>
         {r.pick === '' && <option value="" disabled>Choose one</option>}
         <option value="new">Add as new</option>
         <option value="skip">Leave out</option>
@@ -131,12 +131,12 @@ export default function SpineReader({ spot, onSaved, onClose }) {
       </select>}
       {(open || r.blank) && r.pick === 'new' && (
         <div className="space-y-2">
-          {r.blank && <input value={r.title} onChange={(e) => setRow(r.n, { title: e.target.value })} placeholder="Add a title" aria-label={`Title for spine ${r.n}, ${r.creator || ''}`} className={`${inputClass} min-h-[44px]`} data-spine-title />}
+          {r.blank && <input value={r.title} onChange={(e) => setRow(r.n, { title: e.target.value })} placeholder="Add a title" aria-label={`Title for number ${r.n}, ${r.creator || ''}`} className={`${inputClass} min-h-[44px]`} data-spine-title />}
           <div className="flex flex-wrap gap-2">
-            <select value={r.type} onChange={(e) => setRow(r.n, { type: e.target.value })} aria-label={`Type of spine ${r.n}`} className={`${inputClass} min-h-[44px] w-auto flex-1`}>
+            <select value={r.type} onChange={(e) => setRow(r.n, { type: e.target.value })} aria-label={`Type of number ${r.n}`} className={`${inputClass} min-h-[44px] w-auto flex-1`}>
               {TYPES.map(([k, label]) => <option key={k} value={k}>{label}</option>)}
             </select>
-            <input value={r.newFormat} onChange={(e) => setRow(r.n, { newFormat: e.target.value })} placeholder="Format" aria-label={`Format of spine ${r.n}`} list={`spine-formats-${r.type}`} className={`${inputClass} min-h-[44px] w-auto min-w-0 flex-1`} />
+            <input value={r.newFormat} onChange={(e) => setRow(r.n, { newFormat: e.target.value })} placeholder="Format" aria-label={`Format of number ${r.n}`} list={`spine-formats-${r.type}`} className={`${inputClass} min-h-[44px] w-auto min-w-0 flex-1`} />
           </div>
         </div>
       )}
@@ -145,7 +145,7 @@ export default function SpineReader({ spot, onSaved, onClose }) {
   const group = (rows) => <ol className="space-y-3" data-spine-rows>{rows.map((r, i) => rowView(r, rows[i - 1]))}</ol>;
 
   return (
-    <Modal title={`Read the spines on ${spot.path}`} onClose={onClose}>
+    <Modal title={`Add from a photo: ${spot.path}`} onClose={onClose}>
       <div className="space-y-3" data-spine-reader>
         {!helper && <p className={quiet}>One moment…</p>}
 
@@ -162,14 +162,14 @@ export default function SpineReader({ spot, onSaved, onClose }) {
                 </label>
               </div>
             ) : (
-              <p className="text-sm text-gray-700 dark:text-life-100" data-spine-setup>To read spines with a model, turn on the assistant in <Link to="/settings#assistant" className="underline">Settings</Link> with a model that can look at pictures.</p>
+              <p className="text-sm text-gray-700 dark:text-life-100" data-spine-setup>For a better read, turn on AI in <Link to="/settings#assistant" className="underline">Settings</Link> and pick a model that can see pictures.</p>
             )}
             <div className="space-y-1">
               <label className={`${quietButtonClass} cursor-pointer ${busy ? 'pointer-events-none opacity-50' : ''}`}>
-                Read on this device
+                Read without AI
                 <input type="file" accept="image/*" onChange={readHere} disabled={busy} className="sr-only" aria-label="Choose a photo of the shelf to read on this device" data-spine-device />
               </label>
-              <p className={quiet}>The photo stays on this device. It works best on spines that face front and are easy to read.</p>
+              <p className={quiet}>The photo stays on this device. It works best on titles that face you and are easy to read.</p>
             </div>
           </>
         )}
@@ -179,7 +179,7 @@ export default function SpineReader({ spot, onSaved, onClose }) {
 
         {review && (
           <>
-            <p className="text-sm text-gray-700 dark:text-life-100">{review.rows.length === 1 ? '1 spine' : `${review.rows.length} spines`}, in the order read{columns > 1 ? `, in ${columns} columns` : ''}. Nothing is saved yet.</p>
+            <p className="text-sm text-gray-700 dark:text-life-100">Found {review.rows.length}, in shelf order{columns > 1 ? `, in ${columns} columns` : ''}. Nothing is saved yet.</p>
             {review.note && <p className="text-sm text-gray-700 dark:text-life-100" role="status" data-spine-note>{review.note}</p>}
             {Object.entries(FORMATS).map(([k, list]) => <datalist key={k} id={`spine-formats-${k}`}>{list.map((f) => <option key={f} value={f} />)}</datalist>)}
 

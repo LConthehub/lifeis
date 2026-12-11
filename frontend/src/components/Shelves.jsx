@@ -86,7 +86,7 @@ export default function Shelves() {
           <p className={quiet}>{s.copies.length === 1 ? '1 copy' : `${s.copies.length} copies`}</p>
           <div className="flex flex-wrap items-center gap-2">
             <button type="button" onClick={() => setAdding({ place_id: s.place_id, path: s.path })} className={quietButtonClass} data-add-to-shelf>Add to this shelf</button>
-            <button type="button" onClick={() => setReading({ place_id: s.place_id, path: s.path })} className={quietButtonClass} data-read-spines>Read the spines</button>
+            <button type="button" onClick={() => setReading({ place_id: s.place_id, path: s.path })} className={quietButtonClass} data-read-spines>Add from a photo</button>
             {s.map && <Link to={`/things/places/${s.map.room}/map?spot=${s.map.spot}`} className="inline-flex min-h-[44px] items-center px-2 text-sm font-semibold text-life-700 underline dark:text-life-100">Show on the room map</Link>}
           </div>
           {s.items.length > 0 && <ul className="mt-1">{s.items.map((i, n) => row(i, { first: n === 0, last: n === s.items.length - 1, canMove: !word && s.items.length > 1 }))}</ul>}

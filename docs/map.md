@@ -321,7 +321,7 @@ Three private lists. Each belongs to one person and nobody else reads it.
   `frontend/src/components/Shelves.jsx`, opened by the Titles / Shelves buttons in `Media.jsx`. `roomMap.ts` `find` also
   lights the spot a title is kept in. The download keeps it in `copies.csv` ("Order on the shelf"). Tests:
   `core/tests/mediaShelves.test.ts`, `exportAll.test.ts`, `server/tests/grownUps.test.ts`; walk-through `media-shelf`.
-- Reading the spines (no migration): "Read the spines" on a shelf's section in `Shelves.jsx` opens `SpineReader.jsx`. A photo goes
+- Reading the spines (no migration): "Add from a photo" on a shelf's section in `Shelves.jsx` opens `SpineReader.jsx`. A photo goes
   to the model the person chose in Settings (`POST /api/assistant/read-spines`, `assistant.ts` `readSpines`, same rules as the
   recipe and store-sign photos: assistant on, an address model, a cloud model only when allowed; the photo alone goes). With no
   model, the on-device reader (`readPhoto.js`) gives lines that become candidate titles. Matching is in `spines.ts`

@@ -14,7 +14,7 @@ The **entertaining** section is what you own and what you have watched, read or 
 
 ## A whole shelf at once
 
-Tap **Add a whole shelf** at the top of Collection. Say where the shelf is, or name a new spot, then take a photo of the spines. You check the list before anything is saved. Reading with the AI assistant needs a model that can look at pictures. **Read on this device** works without one, on spines that are easy to read.
+Tap **Add a whole shelf** at the top of Collection. Say where the shelf is, or name a new spot, then take a photo of the shelf. You check the list before anything is saved. Reading with the AI assistant needs a model that can look at pictures. **Read without AI** works without one, on titles that are easy to read. A shelf that already has things on it also has **Add from a photo**, on the Shelves view.
 
 ## Finding things by format
 

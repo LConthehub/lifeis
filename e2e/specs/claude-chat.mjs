@@ -193,7 +193,7 @@ await card.getByText('How this works').click(); await wait(200);
 say('what it sends mentions the chat and the Yes', /last few questions and answers/.test(await card.innerText()) && /only your Yes adds it/.test(await card.innerText()));
 await card.getByText('How this works').click(); await wait(200);
 await card.getByText('What photos can do').click(); await wait(200);
-say('the setup says what a photo can do', /Price sign/.test(await card.innerText()) && /spines/.test(await card.innerText()));
+say('the setup says what a photo can do', /Price sign/.test(await card.innerText()) && /shelf photo/.test(await card.innerText()));
 const hide = await page.addStyleTag({ content: 'header, nav, .safe-bottom { visibility: hidden !important }' });
 await card.screenshot({ path: shots + '/claude-chat-settings-375.png' });
 await hide.evaluate((el) => el.remove());

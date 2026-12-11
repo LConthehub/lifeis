@@ -24,7 +24,7 @@ export default function AddShelf({ onSaved, onClose }) {
         <PlacePicker value={place} places={places} onPlaces={setPlaces} onChange={setPlace} />
         {error && <p className="text-sm text-red-600" role="alert">{error}</p>}
         <div className="flex flex-wrap gap-2">
-          <button type="button" onClick={() => setReading(true)} disabled={!chosen} className={buttonClass}>Next: the photo</button>
+          <button type="button" onClick={() => setReading(true)} disabled={!chosen} className={buttonClass}>Next: take a photo</button>
           <button type="button" onClick={onClose} className={quietButtonClass}>Cancel</button>
         </div>
       </div>

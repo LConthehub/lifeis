@@ -159,7 +159,7 @@ export function AssistantService() {
             <ul className="space-y-1" data-photo-hints>
               <li><span className="font-medium">Price sign or item:</span> offers it for your Wanted list.</li>
               <li><span className="font-medium">Handwritten recipe or note:</span> copies it out for you to check.</li>
-              <li><span className="font-medium">Shelf:</span> reads the titles on the spines.</li>
+              <li><span className="font-medium">Shelf:</span> reads the titles in a shelf photo.</li>
             </ul>
             <p className="mt-1">Only the photo goes to the model, with none of your records.</p>
           </More>

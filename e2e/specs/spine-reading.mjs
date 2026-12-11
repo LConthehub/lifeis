@@ -72,13 +72,13 @@ await api('POST', '/api/media', { type: 'music', title: 'Duo Two', creator: 'Pai
 const openReader = async () => {
   await page.goto(`${base}/media`); await page.waitForTimeout(1200);
   await page.getByRole('button', { name: 'Shelves', exact: true }).click(); await page.waitForTimeout(800);
-  await page.locator('[data-spot="Study › Spine shelf"]').getByRole('button', { name: 'Read the spines' }).click(); await page.waitForTimeout(600);
+  await page.locator('[data-spot="Study › Spine shelf"]').getByRole('button', { name: 'Add from a photo' }).click(); await page.waitForTimeout(600);
 };
 
 // No model yet: one short line says how to set one up.
 await openReader();
 const dialog = page.getByRole('dialog');
-check('with no model, the dialog says how to set one up in Settings', /turn on the assistant in Settings/.test(await dialog.innerText()) && await dialog.locator('[data-spine-photo]').count() === 0);
+check('with no model, the dialog says how to set one up in Settings', /turn on AI in Settings/.test(await dialog.innerText()) && await dialog.locator('[data-spine-photo]').count() === 0);
 check('the on-device reader is offered, and says the photo stays', /The photo stays on this device/.test(await dialog.innerText()));
 await page.screenshot({ path: `${shots}/spine-reading-nomodel-375.png`, fullPage: true });
 await page.keyboard.press('Escape'); await page.waitForTimeout(300);
@@ -100,7 +100,7 @@ const group = (name) => dialog.locator(`[data-spine-group="${name}"]`);
 check('only the photo went to the model, none of the records', received.length === 1 && /image_url/.test(received[0]) && !/Quiet Harbor|Moon Salt|Duo One|Not In Photo|Garden Atlas/.test(received[0]));
 check('the prompt asks for columns top to bottom, and Cassette', /top to bottom down the leftmost column/.test(received[0]) && /Cassette/.test(received[0]));
 const intro = (await dialog.innerText()).replace(/\s+/g, ' ');
-check('says 61 spines in 3 columns, in the order read', /61 spines, in the order read, in 3 columns/.test(intro), intro.slice(0, 160));
+check('says 61 spines in 3 columns, in the order read', /Found 61, in shelf order, in 3 columns/.test(intro), intro.slice(0, 160));
 check('Check these has the weak match, the two-copies artist and the artist with no copy', /Check these \(3\)/.test(await group('check').innerText()) && await group('check').locator('[data-spine]').count() === 3);
 check('Matched is folded, with the typo match and the lone artist match', /Matched \(3\)/.test(await group('matched').innerText()) && await group('matched').locator('[data-spine]').count() === 0);
 check('New has the other 53', /New \(53\)/.test(await group('new').innerText()) && await group('new').locator('[data-spine]').count() === 53);
@@ -126,7 +126,7 @@ await page.screenshot({ path: `${shots}/spine-reading-review-375.png`, fullPage:
 check('rows to check start with nothing chosen', (await pick(2)) === '' && (await pick(29)) === '' && (await pick(34)) === '');
 await dialog.locator('[data-spine-save]').click(); await page.waitForTimeout(400);
 const warn = await dialog.getByRole('alert').innerText();
-check('Save says which rows still need a choice', /Choose what spine 3, 30, 35 is, or choose Leave out/.test(warn), warn);
+check('Save says which rows still need a choice', /Choose what number 3, 30, 35 is, or choose Leave out/.test(warn), warn);
 check('nothing was saved', (await titlesIn('Study › Spine shelf')).join(',') === 'Garden Atlas,Maps of Nowhere,Not In Photo,Quiet Harbor');
 await page.screenshot({ path: `${shots}/spine-reading-needs-title-375.png`, fullPage: false });
 // The weak match is right after all; one artist-only spine is left out, the other is added with a typed title.
@@ -135,7 +135,7 @@ await row(2).locator('select').first().selectOption(atlas);
 await row(29).locator('select').first().selectOption('skip');
 await row(34).locator('select').first().selectOption('new');
 await dialog.locator('[data-spine-save]').click(); await page.waitForTimeout(400);
-check('an artist-only row added as new still asks for a title', /Add a title to spine 35/.test(await dialog.getByRole('alert').innerText()));
+check('an artist-only row added as new still asks for a title', /Add a title to number 35/.test(await dialog.getByRole('alert').innerText()));
 await row(34).locator('[data-spine-title]').fill('Typed Title');
 await dialog.locator('[data-spine-save]').click(); await page.waitForTimeout(2000);
 check('the dialog closes after Save', await dialog.count() === 0);
@@ -163,8 +163,8 @@ await whole.click(); await page.waitForTimeout(600);
 await page.getByRole('combobox', { name: 'Where' }).fill('Den'); await page.waitForTimeout(300);
 await page.getByRole('option', { name: /Add a new spot called/ }).click(); await page.waitForTimeout(800);
 await page.screenshot({ path: `${shots}/whole-shelf-where-375.png` });
-await page.getByRole('button', { name: 'Next: the photo' }).click(); await page.waitForTimeout(800);
-check('it goes on to the photo for that shelf', await page.getByRole('dialog', { name: 'Read the spines on Den' }).isVisible());
+await page.getByRole('button', { name: 'Next: take a photo' }).click(); await page.waitForTimeout(800);
+check('it goes on to the photo for that shelf', await page.getByRole('dialog', { name: 'Add from a photo: Den' }).isVisible());
 await page.screenshot({ path: `${shots}/whole-shelf-photo-375.png` });
 await browser.close();
 model.close();
