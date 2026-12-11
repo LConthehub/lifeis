@@ -14,6 +14,8 @@ export const chat = {
   epoch: () => epoch,
   addTurns: (more) => set({ turns: [...state.turns, ...more] }),
   setAnswer: (answer) => set({ answer }),
+  /** "That's wrong": the answer stays on screen, marked, and its words are not sent with later questions. */
+  markWrong: (turn) => set({ turns: state.turns.map((t, n) => (n === turn ? { ...t, wrong: true } : t)) }),
   changeSuggestion: (turn, index, next) => set({
     turns: state.turns.map((t, n) => (n !== turn ? t : { ...t, suggestions: t.suggestions.map((x, i) => (i === index ? { ...x, ...next } : x)) })),
   }),

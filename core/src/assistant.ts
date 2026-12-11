@@ -16,6 +16,8 @@
  *
  * Every answer is labeled, part by part: "From your records" or "General idea" (a cooking tip, an ingredient swap).
  * The model marks its parts; a part is only ever labeled as records when records were really read for that question.
+ * Then plain code (answerCheck.ts) looks for every name in what was really looked up. In the Claude chat an answer with
+ * a name that isn't there is sent back once to be put right; whatever is still unfound is shown with the answer.
  *
  * The assistant answers; it never changes anything in Life Is by itself. With a Claude model at Claude's own address,
  * it can hold a short chat: it looks up what it needs in the checked parts, one tool for each, and it may suggest
@@ -27,6 +29,7 @@
  * which reads what it is and its price, and the page offers to put it on your Wanted list. None of your records go
  * with the photo.
  */
+import { checkAnswer, doubted, type Doubts, type Looked, type Source as AnswerSource } from './answerCheck.ts';
 import type { Db } from './db.ts';
 import type { Fetcher, Sealer } from './connections.ts';
 import { reachOf, seenWhere, within } from './household.ts';
@@ -140,7 +143,7 @@ export type Suggestion =
 export type LookedUp = { tool: string; asked: Record<string, unknown>; returned: unknown };
 /** One part of an answer and where it came from: their records, or the model's general knowledge. */
 export type AnswerPart = { from: 'records' | 'general'; text: string };
-export type Answer = { answer: string; parts?: AnswerPart[]; given: Record<string, unknown>; suggestions?: Suggestion[] };
+export type Answer = { answer: string; parts?: AnswerPart[]; sources?: AnswerSource[]; doubts?: Doubts; given: Record<string, unknown>; suggestions?: Suggestion[] };
 export const SHOW_PLACES = ['home', 'everywhere', 'nowhere'] as const;
 export type Show = typeof SHOW_PLACES[number];
 const isShow = (v: unknown): v is Show => (SHOW_PLACES as readonly unknown[]).includes(v);
@@ -221,7 +224,9 @@ const CHAT_SYSTEM = (today: string) => [
   ...TWO_KINDS,
   'For anything about their own things, look it up before you answer; do not guess. A [records] part may only say what a tool returned for this question. Earlier answers in this chat are not records: look it up again.',
   'If their records do not hold the answer, say so in one short [records] line. Never list unrelated things to fill the answer.',
+  'In a [records] part, put the name of every recipe, film, food, thing, project and event in **bold**, written exactly as the tool returned it. Bold nothing else there.',
   'Keep answers short and concrete. Use a short list or **bold** only when it helps.',
+  'Life Is can add a whole shelf from one photo, in order: open Collection and tap Add a whole shelf. Send them there for that. This chat cannot do it yet, and its Photo button only reads one price sign or item.',
   'You cannot change anything yourself. The only changes you may suggest are adding an item to the grocery list, putting a meal on the meal plan, ' +
     'and putting a thing they want to buy or get on their Wanted list, with the suggest tools, and only when the person asks for it or clearly wants it. ' +
     'They tap Yes or No on each one. For anything else, say where in Life Is they can do it.',
@@ -253,9 +258,9 @@ const MARK = /^\s*(?:\*\*)?\[(records|general)\](?:\*\*)?\s*:?\s*(.*)$/i;
  * The model's answer split at its marks. Anything it didn't mark is a general idea, and so is a "records" part when
  * nothing of theirs was read for the question: the records label is only ever shown when records were really read.
  */
-export function labelAnswer(said: string, read: boolean): AnswerPart[] {
+export function labelAnswer(said: string, read: boolean, unmarked: AnswerPart['from'] = 'general'): AnswerPart[] {
   const parts: AnswerPart[] = [];
-  let from: AnswerPart['from'] = 'general';
+  let from = unmarked;
   let lines: string[] = [];
   const close = () => {
     const text = lines.join('\n').trim();
@@ -286,6 +291,34 @@ function labeled(said: string, read: boolean, notice = ''): { answer: string; pa
 
 /** Whether the facts handed to a model hold any of their records, not only the date and a note. */
 const hasRecords = (data: Record<string, unknown>) => Object.keys(data).some((k) => k !== 'today' && k !== 'note');
+
+/** What each look-up, and each part of the facts, is called under an answer. */
+const WHERE: Record<string, string> = {
+  get_recipes: 'Recipes', get_pantry: 'Pantry', get_grocery_list: 'Grocery list', get_meal_plan: 'Meal plan', get_things: 'Things',
+  get_projects: 'Projects', get_spending: 'Spending', get_calendar: 'Calendar', get_media: 'Media',
+  recipes: 'Recipes', pantry: 'Pantry', grocery_list: 'Grocery list', meals_this_week: 'Meal plan', things: 'Things', projects: 'Projects',
+  spending_this_month: 'Spending', calendar_next_30_days: 'Calendar', busy_times: 'Calendar', media: 'Media',
+};
+const fromFacts = (data: Record<string, unknown>): Looked[] => Object.entries(data).filter(([k]) => WHERE[k]).map(([k, returned]) => ({ where: WHERE[k]!, returned }));
+
+/**
+ * A labeled answer with its sources, and anything in it that wasn't found. What is checked is the answer as the model
+ * marked it, so a "records" part with nothing looked up behind it has its names checked too, not only its label changed.
+ * Words with no mark are labeled a general idea, but where something was looked up their names are checked as records:
+ * a model that forgets its marks is not accused of inventing what it was given.
+ */
+function checked(said: string, answer: { answer: string; parts: AnswerPart[] }, looked: Looked[], question: string, extra: string[] = []) {
+  const { doubts, sources } = checkAnswer(labelAnswer(said, true, looked.length ? 'records' : 'general'), looked, question, extra);
+  return { ...answer, ...(sources.length ? { sources } : {}), ...(doubted(doubts) ? { doubts } : {}) };
+}
+
+/** Sent back to Claude, once, when its answer names something that wasn't looked up. */
+const putRight = (d: Doubts) => [
+  'Life Is checked that answer before showing it.',
+  ...(d.names.length ? [`These are not in anything you looked up for this question: ${d.names.join('; ')}.`] : []),
+  ...(d.claim ? ['A [general] part speaks about their things, or a [records] part had nothing looked up behind it.'] : []),
+  'Look them up with the tools, or leave them out. Then give your whole answer again, with the marks. Do not mention this check.',
+].join(' ');
 
 /** Shortens the longest lists (also one level down) until it fits, and says so. */
 function fit(out: Record<string, unknown>, limit: number): Record<string, unknown> {
@@ -628,6 +661,7 @@ export function assistant(db: Db, owner: number, clock: Clock = () => new Date()
       async run(input, _reach, suggestions) {
         const label = text(input, 'item', 200);
         if (!label) throw new Problem(400, 'Say what to buy.');
+        if (suggestions.some((s) => s.kind === 'grocery' && s.label === label)) return { shown: 'Already shown.' };
         if (suggestions.length >= MOST_SUGGESTIONS) throw new Problem(400, 'That is enough suggestions for one answer.');
         suggestions.push({ kind: 'grocery', label, text: `Add "${label}" to the grocery list` });
         return { shown: 'The suggestion is shown with Yes and No. Nothing is added unless they tap Yes.' };
@@ -650,6 +684,7 @@ export function assistant(db: Db, owner: number, clock: Clock = () => new Date()
         if (asked && !recipe) throw new Problem(400, `There is no recipe called "${asked}". Use a title from get_recipes, or a title for a meal with no recipe.`);
         const title = recipe?.title ?? text(input, 'title', 200);
         if (!title) throw new Problem(400, 'Give a recipe or say what the meal is.');
+        if (suggestions.some((s) => s.kind === 'meal' && s.day === day && s.meal === meal && s.title === title)) return { shown: 'Already shown.' };
         if (suggestions.length >= MOST_SUGGESTIONS) throw new Problem(400, 'That is enough suggestions for one answer.');
         suggestions.push({ kind: 'meal', day, meal, recipe_id: recipe?.id ?? null, title, text: `Plan ${title} for ${meal}, ${dayWords(day)}` });
         return { shown: 'The suggestion is shown with Yes and No. Nothing is planned unless they tap Yes.' };
@@ -664,6 +699,7 @@ export function assistant(db: Db, owner: number, clock: Clock = () => new Date()
       async run(input, _reach, suggestions) {
         const title = text(input, 'item', 200);
         if (!title) throw new Problem(400, 'Say what it is.');
+        if (suggestions.some((s) => s.kind === 'wanted' && s.title === title)) return { shown: 'Already shown.' };
         if (suggestions.length >= MOST_SUGGESTIONS) throw new Problem(400, 'That is enough suggestions for one answer.');
         suggestions.push(wantedSuggestion(title, text(input, 'note', 300) || null));
         return { shown: 'The suggestion is shown with Yes and No. Nothing is added unless they tap Yes.' };
@@ -679,6 +715,10 @@ export function assistant(db: Db, owner: number, clock: Clock = () => new Date()
     const suggestions: Suggestion[] = [];
     // Set once a look-up of their records works. A suggestion reads nothing, so it doesn't count.
     let read = false;
+    const found: Looked[] = [];
+    // The first answer, when it was sent back to be put right: shown with its warning if the second try fails.
+    let first: Answer | null = null;
+    let sentBack: Doubts | null = null;
     const messages: { role: 'user' | 'assistant'; content: unknown }[] = [...history.map((h) => ({ role: h.role, content: h.text })), { role: 'user', content: question }];
     const ask = {
       model: k.model, max_tokens: ASK_LENGTH, system: CHAT_SYSTEM(todayOf(clock)),
@@ -689,15 +729,36 @@ export function assistant(db: Db, owner: number, clock: Clock = () => new Date()
     for (let round = 0; ; round += 1) {
       // After the last round of look-ups, Claude must answer with what it has.
       const last = round >= TOOL_ROUNDS;
-      const got = await call(k, '/messages', JSON.stringify({ ...ask, messages, ...(last ? { tool_choice: { type: 'none' } } : {}) }), true);
-      if (!Array.isArray(got.content)) throw new Problem(400, "The model's server sent something that isn't an answer");
+      let got: Record<string, unknown>;
+      try {
+        got = await call(k, '/messages', JSON.stringify({ ...ask, messages, ...(last ? { tool_choice: { type: 'none' } } : {}) }), true);
+      } catch (err) {
+        if (first) return first;
+        throw err;
+      }
+      if (!Array.isArray(got.content)) {
+        if (first) return first;
+        throw new Problem(400, "The model's server sent something that isn't an answer");
+      }
       const content = got.content as Block[];
+      if (got.stop_reason === 'refusal' && first) return first;
       if (got.stop_reason === 'refusal') throw new Problem(400, 'Claude turned that question away. Nothing was changed. You can ask it another way.');
       const uses = content.filter((b) => b.type === 'tool_use');
       if (got.stop_reason !== 'tool_use' || uses.length === 0 || last) {
         const said = content.filter((b) => b.type === 'text' && typeof b.text === 'string').map((b) => b.text).join('\n').trim();
         const long = got.stop_reason !== 'max_tokens' ? '' : said ? '(The answer stopped at its length limit.)' : 'The answer was too long for its length limit. Try asking about less at once.';
-        return { ...labeled(said, read, long), given: { question, earlier_messages_sent: history.length, looked_up: looked }, suggestions };
+        if (first && !said) return first;
+        const result: Answer = {
+          ...checked(said, labeled(said, read, long), found, question, suggestions.map((s) => s.text)),
+          given: { question, earlier_messages_sent: history.length, looked_up: looked, ...(sentBack ? { sent_back_to_fix: sentBack } : {}) }, suggestions,
+        };
+        if (!result.doubts || first || long) return result;
+        first = result;
+        sentBack = result.doubts;
+        messages.push({ role: 'assistant', content }, { role: 'user', content: putRight(result.doubts) });
+        // The second try gets its own look-ups, however many the first one used.
+        round = Math.min(round, TOOL_ROUNDS - 3);
+        continue;
       }
       // Claude's own turn goes back exactly as it came, then one result for each look-up, all in one message.
       messages.push({ role: 'assistant', content });
@@ -711,7 +772,10 @@ export function assistant(db: Db, owner: number, clock: Clock = () => new Date()
           if (!tool) throw new Problem(400, 'That tool is not offered.');
           const out = await tool.run(input, reach, suggestions);
           returned = out && typeof out === 'object' ? fit(out as Record<string, unknown>, TOOL_LIMIT) : out;
-          if (tool.name.startsWith('get_')) read = true;
+          if (tool.name.startsWith('get_')) {
+            read = true;
+            found.push({ where: WHERE[tool.name]!, returned });
+          }
         } catch (err) {
           failed = true;
           returned = { error: err instanceof Problem ? err.message : "That look-up didn't work." };
@@ -987,7 +1051,7 @@ export function assistant(db: Db, owner: number, clock: Clock = () => new Date()
         const data = await facts(k.areas, PHONE_FACTS_LIMIT);
         let text: string;
         try { text = await phone.answer(SYSTEM, prompt(data)); } catch { throw new Problem(400, `${phone.name} couldn't answer that. Try a shorter question, or check fewer things for it to look at.`); }
-        return { ...labeled(answerOnly(text), hasRecords(data)), given: data };
+        return { ...checked(answerOnly(text), labeled(answerOnly(text), hasRecords(data)), fromFacts(data), question), given: data };
       }
       const data = await facts(k.areas);
       const got = await call(k, '/chat/completions', JSON.stringify({
@@ -997,7 +1061,7 @@ export function assistant(db: Db, owner: number, clock: Clock = () => new Date()
       }));
       const text = (got.choices as { message?: { content?: unknown } }[] | undefined)?.[0]?.message?.content;
       if (typeof text !== 'string') throw new Problem(400, "The model's server sent something that isn't an answer");
-      return { ...labeled(answerOnly(text), hasRecords(data)), given: data };
+      return { ...checked(answerOnly(text), labeled(answerOnly(text), hasRecords(data)), fromFacts(data), question), given: data };
     },
   };
 }

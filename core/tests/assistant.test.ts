@@ -356,7 +356,7 @@ it("chats with Claude: it looks up only what it needs, in the checked parts, and
   await kitchen(db, ana, clock).addPantryAmount({ name: 'eggs', quantity: 6 });
   const me = await toClaude(['kitchen']);
   expect((await me.status()).chat).toBe(true);
-  replies = [lookUp('get_pantry'), says('You have **6 eggs**.')];
+  replies = [lookUp('get_pantry'), says('[records]\nYou have **6 eggs**.')];
   const got = await me.ask('Do I have eggs?');
   expect(got.answer).toBe('You have **6 eggs**.');
   expect(got.suggestions).toEqual([]);

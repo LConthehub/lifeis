@@ -34,6 +34,7 @@ await page.route('**/api/assistant', async (route) => {
 const asked = [];
 const answers = [
   { answer: "You could make the **Omelette** tonight. You have most of it:\n- 6 eggs\n- butter\n\nYou're out of **milk**.\n\nNo milk? A splash of water works in an omelette.",
+    sources: [{ where: 'Recipes', names: ['Omelette'] }, { where: 'Pantry', names: ['eggs', 'butter'] }],
     parts: [{ from: 'records', text: "You could make the **Omelette** tonight. You have most of it:\n- 6 eggs\n- butter\n\nYou're out of **milk**." }, { from: 'general', text: 'No milk? A splash of water works in an omelette.' }],
     given: { question: '', earlier_messages_sent: 0, looked_up: [{ tool: 'get_recipes', asked: { search: 'dinner' }, returned: { recipes: [{ title: 'Omelette' }] } }, { tool: 'get_pantry', asked: {}, returned: { pantry: [{ name: 'eggs', amount: '6' }, { name: 'butter' }] } }] }, suggestions: [] },
   { answer: 'Here are both. Tap Yes on each one you want.',
@@ -164,6 +165,19 @@ await page.getByRole('button', { name: 'Ask Life Is' }).click(); await wait(800)
 say('opening puts focus in the question box', await page.evaluate(() => document.activeElement?.getAttribute('aria-label') === 'Ask about your household'));
 await inApp('/money');
 say('going to another page (the back button, say) closes the panel', (await page.getByRole('dialog', { name: 'Ask Life Is' }).count()) === 0);
+
+// "That's wrong": one tap, and that answer's words are not sent with the next question.
+await page.unroute('**/api/assistant/ask');
+await page.route('**/api/assistant/ask', async (route) => { asked.push(route.request().postDataJSON()); await route.fulfill({ json: answers[0] }); });
+await inApp('/'); await wait(500);
+await ask('What can I make for dinner tonight?');
+const checkedBox = page.locator('[data-chat] [data-checked]').last();
+say('a records answer says where it looked', /Looked at: Recipes \(Omelette\)/.test(await checkedBox.innerText()));
+await checkedBox.getByRole('button', { name: "That's wrong" }).click(); await wait(300);
+const tapSize = (await page.locator('[data-chat] [data-checked]').last().innerText());
+say('the answer is marked wrong', /Marked wrong/.test(tapSize));
+await ask('Try again?');
+say('the wrong answer is not sent back', /said this answer was wrong/.test(asked.at(-1).history.at(-1).text) && !/Omelette/.test(asked.at(-1).history.at(-1).text));
 
 // Settings: the model for photos and the Media part.
 await page.goto(base + '/settings/connections'); await wait(1500);

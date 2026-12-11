@@ -12,6 +12,10 @@ The **entertaining** section is what you own and what you have watched, read or 
 - **Type it.** A title is enough. What it is on can be any word: VHS, Vinyl, Kindle.
 - **Say where it is kept.** In **Where it is**, type a few letters of a spot, or pick one used lately. You can add a spot while you add the book. See [Your home](home.html#places).
 
+## A whole shelf at once
+
+Tap **Add a whole shelf** at the top of Collection. Say where the shelf is, or name a new spot, then take a photo of the spines. You check the list before anything is saved. Reading with the AI assistant needs a model that can look at pictures. **Read on this device** works without one, on spines that are easy to read.
+
 ## Finding things by format
 
 The entertaining section has two tabs: **Collection** and **Connections**. In the Collection, pick Books, Films, Shows or Music from **Show**, and a row of chips shows what you own it on, each with a count:

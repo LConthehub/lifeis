@@ -259,8 +259,30 @@ function Answered({ text, parts }) {
   ));
 }
 
+/** Under an answer: what it came from, anything that wasn't found, and one tap to say it's wrong. */
+function Checked({ answer, onWrong }) {
+  const { sources, doubts, wrong, parts } = answer;
+  if (!parts?.length) return null;
+  return (
+    <div className="space-y-1 text-xs" data-checked>
+      {doubts && (
+        <div className="rounded-lg border border-honey-400 px-2 py-1.5 text-honey-700 dark:text-honey-100" role="alert" data-doubts>
+          {doubts.names.length > 0 && <p>Not found in your records: <span className="font-semibold">{doubts.names.join(', ')}</span>. Check before you rely on it.</p>}
+          {doubts.claim && <p>Part of this talks about your things, but nothing was looked up for it.</p>}
+        </div>
+      )}
+      {sources?.length > 0 && <p className="text-gray-500 dark:text-life-300" data-sources>Looked at: {sources.map((s) => (s.names.length ? `${s.where} (${s.names.join(', ')})` : s.where)).join(' \u00b7 ')}</p>}
+      {wrong ? <p className="text-gray-600 dark:text-life-200" role="status">Marked wrong. It won't be used for your next question.</p>
+        : <button type="button" onClick={onWrong} className="inline-flex min-h-11 items-center text-life-600 underline dark:text-life-200">That's wrong</button>}
+    </div>
+  );
+}
+
 /** An earlier answer as it goes back with a follow-up: with its marks, so the model keeps marking. */
-const marked = (t) => (t.parts?.length ? t.parts.map((p) => `[${p.from}]\n${p.text}`).join('\n') : t.text);
+const marked = (t) => {
+  if (t.wrong) return 'The person said this answer was wrong. Do not rely on it; look things up again.';
+  return t.parts?.length ? t.parts.map((p) => `[${p.from}]\n${p.text}`).join('\n') : t.text;
+};
 
 /** What was sent to the model for one answer, behind a tap. */
 function Sent({ given }) {
@@ -327,6 +349,7 @@ function Turns({ turns }) {
         : (
           <div key={n} className="space-y-2">
             <Answered text={t.text} parts={t.parts} />
+            <Checked answer={t} onWrong={() => chat.markWrong(n)} />
             {(t.suggestions || []).map((x, i) => <Suggested key={i} suggestion={x} onChange={(next) => chat.changeSuggestion(n, i, next)} />)}
             <Sent given={t.given} />
           </div>
@@ -397,7 +420,7 @@ export function AskCard({ place = 'home', className = '', bare = false }) {
         const history = chat.get().turns.map((t) => ({ role: t.role, text: marked(t) })).slice(-HISTORY);
         const { data } = await axios.post('/api/assistant/ask', { question: words, history });
         if (chat.epoch() === was) {
-          chat.addTurns([{ role: 'user', text: words }, { role: 'assistant', text: data.answer, parts: data.parts, given: data.given, suggestions: data.suggestions || [] }]);
+          chat.addTurns([{ role: 'user', text: words }, { role: 'assistant', text: data.answer, parts: data.parts, sources: data.sources, doubts: data.doubts, given: data.given, suggestions: data.suggestions || [] }]);
           setQuestion('');
         }
       } catch (err) { if (chat.epoch() === was) setError(errorMessage(err, "Couldn't get an answer")); }
@@ -447,6 +470,7 @@ export function AskCard({ place = 'home', className = '', bare = false }) {
       {answer && (
         <div className="mt-3 space-y-2">
           <Answered text={answer.answer} parts={answer.parts} />
+          <Checked answer={answer} onWrong={() => chat.setAnswer({ ...answer, wrong: true })} />
           <Sent given={answer.given} />
         </div>
       )}

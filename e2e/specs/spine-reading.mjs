@@ -154,5 +154,17 @@ await page.reload(); await page.waitForTimeout(1000);
 if (!(await page.getByLabel('Find on the shelves').isVisible().catch(() => false))) { await page.getByRole('button', { name: 'Shelves', exact: true }).click(); await page.waitForTimeout(800); }
 check('the order is kept', (await titlesIn('Study › Spine shelf')).join('|') === expected.join('|'));
 await page.screenshot({ path: `${shots}/spine-reading-saved-375.png`, fullPage: false });
+// Add a whole shelf: always on the Collection page, with a new spot named on the way, before anything is on it.
+await page.goto(`${base}/media`); await page.waitForTimeout(1200);
+const whole = page.getByRole('button', { name: 'Add a whole shelf' });
+check('Collection has Add a whole shelf, at least 44px', await whole.isVisible() && (await whole.boundingBox()).height >= 43.5);
+await page.screenshot({ path: `${shots}/whole-shelf-button-375.png` });
+await whole.click(); await page.waitForTimeout(600);
+await page.getByRole('combobox', { name: 'Where' }).fill('Den'); await page.waitForTimeout(300);
+await page.getByRole('option', { name: /Add a new spot called/ }).click(); await page.waitForTimeout(800);
+await page.screenshot({ path: `${shots}/whole-shelf-where-375.png` });
+await page.getByRole('button', { name: 'Next: the photo' }).click(); await page.waitForTimeout(800);
+check('it goes on to the photo for that shelf', await page.getByRole('dialog', { name: 'Read the spines on Den' }).isVisible());
+await page.screenshot({ path: `${shots}/whole-shelf-photo-375.png` });
 await browser.close();
 model.close();

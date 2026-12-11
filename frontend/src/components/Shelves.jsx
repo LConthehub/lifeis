@@ -71,7 +71,7 @@ export default function Shelves() {
       <div className="flex gap-2" role="group" aria-label="How to list the shelves">{toggle('spots', 'By shelf')}{toggle('az', 'A to Z')}</div>
       {data.items.length > 0 && <input type="search" value={q} onChange={(e) => setQ(e.target.value)} placeholder="Find a title, a shelf or a format" aria-label="Find on the shelves" className={`${inputClass} min-h-[44px]`} />}
       {problem && <p role="alert" className="text-sm text-red-700 dark:text-red-300">{problem}</p>}
-      {data.items.length === 0 && <div className={`${cardClass} text-center text-sm text-gray-500 dark:text-life-200`}>Nothing is on a shelf yet. Open a title, add a copy, and say where it is kept: a room, then a shelf or a bag in it.</div>}
+      {data.items.length === 0 && <div className={`${cardClass} text-center text-sm text-gray-500 dark:text-life-200`}>Nothing is on a shelf yet. Tap Add a whole shelf above, or open a title and say where its copy is kept.</div>}
       {data.items.length > 0 && word && (mode === 'spots' ? sections.length + (loose.length ? 1 : 0) : flat.length) === 0 && <div className={`${cardClass} text-center text-sm text-gray-500 dark:text-life-200`}>Nothing matches.</div>}
 
       {mode === 'az' && flat.length > 0 && (
