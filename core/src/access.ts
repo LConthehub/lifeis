@@ -18,7 +18,7 @@ import { ACTION_LIST } from './actions.ts';
 export const TRIAL_DAYS = 14;
 export const PRICE = '$14.99';
 /** The first part of an address (/api/<this>/…) for each part the unlock covers. */
-export const PAID_PARTS = ['things', 'garden', 'projects', 'plans', 'calendar', 'media', 'mail', 'money', 'assistant', 'routines', 'measures', 'manual', 'home-services', 'shopping', 'cooking', 'keys', 'recalls', 'medicines', 'care', 'splits', 'pots'] as const;
+export const PAID_PARTS = ['things', 'garden', 'projects', 'plans', 'calendar', 'media', 'mail', 'money', 'assistant', 'routines', 'measures', 'manual', 'home-services', 'cooking', 'keys', 'recalls', 'medicines', 'care', 'splits', 'pots'] as const;
 
 export type Held = { trial_started: string | null; unlocked: boolean };
 export type Access = {
@@ -57,8 +57,8 @@ export function isPaidPath(path: string): boolean {
   const part = /^\/api\/([a-z-]+)/.exec(path)?.[1];
   // Working out what a split would come to writes nothing, so it stays free like reading.
   if (path === '/api/splits/preview') return false;
-  // Closing the after-trip card changes no money, so it can always be put away.
-  if (/^\/api\/shopping\/trips\/[0-9]+\/dismiss$/.test(path)) return false;
+  // Prices, stores, coupons and trips (/api/shopping) are not in the list: they belong to the kitchen, which is
+  // free for good (owner, Dec 12, 2026).
   // A short request from Siri, Google or a link belongs to the part of Life Is it touches.
   const action = /^\/api\/actions\/([a-z-]+)/.exec(path)?.[1];
   if (action) return ACTION_LIST.find((a) => a.id === action)?.part !== 'kitchen';

@@ -124,10 +124,10 @@ it('step 3: adds the upkeep sets chosen, once, and a car only makes the Car grou
 
 const titles = async (who = owner) => (await kitchen(db, who, clock).listRecipes()).map((r) => r.title);
 
-it('step 4: three real recipes, three dinners and six grocery lines, made once', async () => {
+it('step 4: three real recipes, three dinners and no grocery lines, made once', async () => {
   const state = await mine().examples(true);
   const k = kitchen(db, owner, clock);
-  expect(await titles()).toEqual(['Baked macaroni and cheese', 'Sheet-pan sausage and vegetables', 'Slow-cooker beef chili']);
+  expect(await titles()).toEqual(['Example: Baked macaroni and cheese', 'Example: Sheet-pan sausage and vegetables', 'Example: Slow-cooker beef chili']);
   for (const r of await k.listRecipes()) {
     const whole = await k.getRecipe(r.id);
     expect(whole.ingredients.length).toBeGreaterThanOrEqual(8);
@@ -136,21 +136,21 @@ it('step 4: three real recipes, three dinners and six grocery lines, made once',
   }
   const week = await k.listPlan('2026-11-22', 3);
   expect(week.map((m) => [m.day, m.meal, m.recipe_title])).toEqual([
-    ['2026-11-22', 'dinner', 'Sheet-pan sausage and vegetables'], ['2026-11-23', 'dinner', 'Slow-cooker beef chili'], ['2026-11-24', 'dinner', 'Baked macaroni and cheese']]);
-  expect((await k.listGrocery()).length).toBe(6);
+    ['2026-11-22', 'dinner', 'Example: Sheet-pan sausage and vegetables'], ['2026-11-23', 'dinner', 'Example: Slow-cooker beef chili'], ['2026-11-24', 'dinner', 'Example: Baked macaroni and cheese']]);
+  expect((await k.listGrocery()).length).toBe(0);
   expect(state.card).toEqual({ kind: 'finish', step: 4 }); // not finished yet
   expect(state.answers.sample).toBe(true);
 
   await mine().examples(true);
   expect(await titles()).toHaveLength(3);
-  expect((await k.listGrocery()).length).toBe(6);
+  expect((await k.listGrocery()).length).toBe(0);
   expect((await k.listPlan('2026-11-22', 3)).length).toBe(3);
 });
 
 it('clearing removes exactly what was made, and never the person\'s own recipe of the same name', async () => {
   const k = kitchen(db, owner, clock);
   await mine().people({}); // begun: from here the start is theirs to finish
-  const own = await k.createRecipe({ title: 'Baked macaroni and cheese', ingredients_text: '1 box macaroni', steps_text: 'Boil it.' });
+  const own = await k.createRecipe({ title: 'Example: Baked macaroni and cheese', ingredients_text: '1 box macaroni', steps_text: 'Boil it.' });
   await k.addGrocery({ label: '1 gallon whole milk' }); // already on their list: the example line joins it, so it is not an example
   const mineBefore = (await k.listGrocery()).map((g) => [g.id, g.label, g.quantity]);
   await mine().examples(true);
@@ -160,10 +160,10 @@ it('clearing removes exactly what was made, and never the person\'s own recipe o
 
   const cleared = (await mine().clearExamples());
   expect(cleared.removed).toEqual({ recipes: 3, meals: 3, groceries: made, things: 3, jobs: 2, events: 2 });
-  expect(made).toBeGreaterThanOrEqual(5);
+  expect(made).toBe(0);
   expect(cleared.kept).toEqual([]);
-  expect(cleared.message).toContain(`Cleared the examples: 3 recipes, 3 dinners, ${made} grocery lines, 3 things, 2 upkeep jobs and 2 calendar dates.`);
-  expect(await titles()).toEqual(['Baked macaroni and cheese']);
+  expect(cleared.message).toContain(`Cleared the examples: 3 recipes, 3 dinners, 3 things, 2 upkeep jobs and 2 calendar dates.`);
+  expect(await titles()).toEqual(['Example: Baked macaroni and cheese']);
   expect((await k.getRecipe(own.id)).ingredients_text).toBe('1 box macaroni');
   expect((await k.listGrocery()).map((g) => [g.id, g.label, g.quantity])).toEqual(mineBefore);
   expect((await k.listPlan('2026-11-22', 7)).length).toBe(0);
@@ -176,25 +176,22 @@ it('an example changed since is kept, and the person is told', async () => {
   await mine().examples(true);
   await mine().finish();
   const k = kitchen(db, owner, clock);
-  const mac = (async () => (await k.listRecipes()).find((r) => r.title === "Baked macaroni and cheese")!.id)();
+  const mac = (async () => (await k.listRecipes()).find((r) => r.title === "Example: Baked macaroni and cheese")!.id)();
   const edited = await k.getRecipe(await mac);
   await k.updateRecipe(edited.id, { title: edited.title, servings: 8, ingredients_text: edited.ingredients_text, steps_text: edited.steps_text, tags: edited.tags });
-  // A grocery line the person changed stays too.
-  const line = (await k.listGrocery()).find((g) => g.label.includes('milk'))!;
-  await db.run('UPDATE grocery SET quantity = 2 WHERE id = ?', [line.id]);
   // And one example meal the person already cooked.
   const meal = (await k.listPlan('2026-11-22', 1))[0]!;
   await k.cooked(meal.id);
-  expect((await mine().state()).card).toMatchObject({ kind: 'started', examples: { recipes: 3, meals: 3, groceries: 6 } });
+  expect((await mine().state()).card).toMatchObject({ kind: 'started', examples: { recipes: 3, meals: 3, groceries: 0 } });
 
   const cleared = await mine().clearExamples();
-  expect(cleared.removed).toEqual({ recipes: 1, meals: 2, groceries: 5, things: 3, jobs: 2, events: 2 });
+  expect(cleared.removed).toEqual({ recipes: 1, meals: 2, groceries: 0, things: 3, jobs: 2, events: 2 });
   // Changed: kept. Cooked, so its dinner stays: the recipe it is for stays too.
-  expect(cleared.kept).toEqual([{ title: 'Sheet-pan sausage and vegetables', why: 'it is in one of your plans' }, { title: 'Baked macaroni and cheese', why: 'you have changed it' }]);
-  expect(cleared.message).toContain('Kept “Baked macaroni and cheese” because you have changed it.');
-  expect(await titles()).toEqual(['Baked macaroni and cheese', 'Sheet-pan sausage and vegetables']);
+  expect(cleared.kept).toEqual([{ title: 'Example: Sheet-pan sausage and vegetables', why: 'it is in one of your plans' }, { title: 'Example: Baked macaroni and cheese', why: 'you have changed it' }]);
+  expect(cleared.message).toContain('Kept “Example: Baked macaroni and cheese” because you have changed it.');
+  expect(await titles()).toEqual(['Example: Baked macaroni and cheese', 'Example: Sheet-pan sausage and vegetables']);
   expect((await k.getRecipe(await mac)).servings).toBe(8);
-  expect((await k.listGrocery()).map((g) => g.id)).toEqual([line.id]);
+  expect(await k.listGrocery()).toEqual([]);
   expect((await k.listPlan('2026-11-22', 1)).map((m) => m.id)).toEqual([meal.id]); // cooked: theirs now
 
   // The kept ones are theirs from now on: nothing remains on offer to clear.
@@ -205,11 +202,11 @@ it('an example recipe the person has put in their own week is kept', async () =>
   await mine().examples(true);
   await mine().finish();
   const k = kitchen(db, owner, clock);
-  const chili = (await k.listRecipes()).find((r) => r.title === 'Slow-cooker beef chili')!;
+  const chili = (await k.listRecipes()).find((r) => r.title === 'Example: Slow-cooker beef chili')!;
   await k.addPlan({ day: '2026-11-30', meal: 'dinner', recipe_id: chili.id });
   const cleared = await mine().clearExamples();
-  expect(cleared.kept).toEqual([{ title: 'Slow-cooker beef chili', why: 'it is in one of your plans' }]);
-  expect((await k.listPlan('2026-11-30', 1)).map((m) => m.recipe_title)).toEqual(['Slow-cooker beef chili']);
+  expect(cleared.kept).toEqual([{ title: 'Example: Slow-cooker beef chili', why: 'it is in one of your plans' }]);
+  expect((await k.listPlan('2026-11-30', 1)).map((m) => m.recipe_title)).toEqual(['Example: Slow-cooker beef chili']);
 });
 
 it('turning the examples off on the step takes back those still untouched', async () => {
@@ -222,11 +219,11 @@ it('turning the examples off on the step takes back those still untouched', asyn
 it('another person is untouched', async () => {
   const other = await user('other');
   const theirs = kitchen(db, other, clock);
-  await theirs.createRecipe({ title: 'Slow-cooker beef chili', ingredients_text: '1 can beans', steps_text: 'Heat.' });
+  await theirs.createRecipe({ title: 'Example: Slow-cooker beef chili', ingredients_text: '1 can beans', steps_text: 'Heat.' });
   await mine().examples(true);
   await mine().finish();
   await mine().clearExamples();
-  expect(await titles(other)).toEqual(['Slow-cooker beef chili']);
+  expect(await titles(other)).toEqual(['Example: Slow-cooker beef chili']);
   expect((await start(db, other, clock).state()).first_run).toBe('checklist'); // they have a recipe: not new
   const fresh = await user('fresh');
   expect((await start(db, fresh, clock).state()).status).toBe('new');

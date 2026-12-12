@@ -19,7 +19,7 @@ A Life Is you run yourself is free, with every part included. The phone app has 
 3. **Say what you want help with.** Tick the parts you want: Things and Places, Pantry, Meals, Calendar and House Manual. Untick what you don't need. It is tucked away, not deleted. Below that, check what to set up first: cooking, the things you keep, projects, films and books, money, the garden. The rest stays out of your way. You can change both later in Settings.
 4. **Look at the front page.** It shows the next three days, starting today, and what needs you. A **Start here** card lists three to five small steps, about two minutes each. Each one checks itself off when you do it. Hide the card with **Hide this**.
 
-The pages start with a few made-up examples in the parts you picked. Each says **Example**. Tap **Clear the examples** to take them all away. Anything you added yourself stays.
+If you tick **Put a few examples in**, the pages start with a few made-up examples in the parts you picked. Each says **Example**. Tap **Clear the examples** to take them all away. Anything you added yourself stays.
 
 If you set up reminders, a short question comes each Monday: what do you want to get done this week? After two weeks it asks once whether to keep it.
 

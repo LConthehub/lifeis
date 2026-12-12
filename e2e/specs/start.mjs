@@ -133,7 +133,8 @@ await dlg.getByRole('button', { name: 'Next' }).click(); await wait(page, 1200);
 
 await dlg.getByText('A sample to look at?').waitFor({ timeout: 15000 }).catch(() => {});
 t = flat(await dlg.innerText());
-check('step 4 offers examples, on by default, marked Example, and says they clear with one tap', /Step 4 of 4/.test(t) && await dlg.getByLabel('Put a few examples in').isChecked() && /each says Example/.test(t) && /clear them all with one tap/.test(t), t.slice(0, 160));
+check('step 4 offers examples, off until ticked, marked Example, and says they clear with one tap', /Step 4 of 4/.test(t) && !(await dlg.getByLabel('Put a few examples in').isChecked()) && /each says Example/.test(t) && /clear them all with one tap/.test(t), t.slice(0, 160));
+await dlg.getByLabel('Put a few examples in').check(); await wait(page, 1000);
 await fits(page, 'step 4');
 await dlg.getByRole('button', { name: 'Finish' }).click(); await wait(page, 1800);
 
@@ -146,7 +147,7 @@ check('and a button goes to the page they will use first', await go.isVisible())
 await go.click(); await wait(page, 1500);
 check('the dialog is gone and the recipes page is open', !(await dlg.isVisible().catch(() => false)) && new URL(page.url()).pathname === '/recipes', page.url());
 const recipes = flat(await page.locator('main').innerText());
-check('three recipes are there', ['Sheet-pan sausage and vegetables', 'Slow-cooker beef chili', 'Baked macaroni and cheese'].every((r) => recipes.includes(r)));
+check('three recipes are there', ['Example: Sheet-pan sausage and vegetables', 'Example: Slow-cooker beef chili', 'Example: Baked macaroni and cheese'].every((r) => recipes.includes(r)));
 
 // What was made, as the rest of Life Is sees it.
 const members = (await api(page, 'GET', '/api/things/upkeep/members')).json.map((m) => m.name).sort();
@@ -160,9 +161,9 @@ check('the children are household members, with no sign-ins for anyone', members
 check('the dog is a pet', dogs.length === 1 && dogs[0].name === 'Biscuit' && dogs[0].species === 'dog');
 check('the upkeep jobs of the two sets are there', jobs.length === wanted + 2 && jobs.some((j) => j.name === 'Change the furnace filter') && jobs.some((j) => j.name === 'Change the oil'), `${jobs.length} of ${wanted} and 2 examples`);
 check('three dinners are planned, from the recipes', dinners.length === 3 && dinners.every((m) => m.meal === 'dinner' && m.recipe_id), dinners.map((m) => `${m.day} ${m.recipe_title}`).join('; '));
-check('six lines are on the grocery list', list.length === 6, String(list.length));
+check('no lines are put on the grocery list', list.length === 0, String(list.length));
 await page.goto(base + '/week'); await wait(page, 1200);
-check('the week page shows tonight\'s dinner', /Sheet-pan sausage and vegetables/.test(await page.locator('main').innerText()));
+check('the week page shows tonight\'s dinner', /Example: Sheet-pan sausage and vegetables/.test(await page.locator('main').innerText()));
 await page.goto(base + '/things/pets'); await wait(page, 1000);
 check('the pets page has the dog', /Biscuit/.test(await page.locator('main').innerText()));
 await page.goto(base + '/things/upkeep/chart'); await wait(page, 1200);
@@ -184,14 +185,14 @@ t = flat(await card.innerText());
 check('"Add a recipe you cook" ticks itself once they have one of their own', (await card.locator('li[data-step=recipe]').getAttribute('data-done')) === 'true' && (await card.locator('li[data-done=true]').count()) === 1, t.slice(0, 160));
 
 // Edit one example, then clear: that one stays, and is said to.
-const chili = (await api(page, 'GET', '/api/kitchen/recipes')).json.find((r) => r.title === 'Slow-cooker beef chili');
+const chili = (await api(page, 'GET', '/api/kitchen/recipes')).json.find((r) => r.title === 'Example: Slow-cooker beef chili');
 const whole = (await api(page, 'GET', `/api/kitchen/recipes/${chili.id}`)).json;
 await api(page, 'PUT', `/api/kitchen/recipes/${chili.id}`, { title: whole.title, servings: 8, ingredients_text: `${whole.ingredients_text}\n1 tsp oregano`, steps_text: whole.steps_text, tags: whole.tags });
 await card.getByRole('button', { name: 'Clear the examples' }).click(); await wait(page, 3000);
 t = flat(await card.innerText());
-check('clearing says what went and what was kept', /Cleared the examples: 2 recipes, 3 dinners, 6 grocery lines, 3 things and 2 upkeep jobs/.test(t) && /Kept “Slow-cooker beef chili” because you have changed it/.test(t), t.slice(0, 260));
+check('clearing says what went and what was kept', /Cleared the examples: 2 recipes, 3 dinners, 3 things and 2 upkeep jobs/.test(t) && /Kept “Example: Slow-cooker beef chili” because you have changed it/.test(t), t.slice(0, 260));
 const left = (await api(page, 'GET', '/api/kitchen/recipes')).json.map((r) => r.title).sort();
-check('the edited example and their own recipe stay, nothing else', left.join('|') === 'Our pancakes|Slow-cooker beef chili', left.join('|'));
+check('the edited example and their own recipe stay, nothing else', left.join('|') === 'Example: Slow-cooker beef chili|Our pancakes', left.join('|'));
 check('no examples are on offer any more', (await card.getByRole('button', { name: 'Clear the examples' }).count()) === 0);
 await page.reload(); await wait(page, 1500);
 check('after a reload, the start does not come back', (await dlg.count()) === 0 && (await page.getByRole('region', { name: 'Finish setting up' }).count()) === 0);

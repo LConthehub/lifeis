@@ -51,7 +51,8 @@ t = flat(await dlg.innerText());
 check('step 2 has "Our things" checked for the clutter answer', /Step 2 of 4/.test(t) && await dlg.getByLabel(/^Our things/).isChecked());
 await dlg.getByRole('button', { name: 'Next' }).click(); await wait(page, 900);
 await dlg.getByRole('button', { name: 'Next' }).click(); await wait(page, 1200); // upkeep sets
-check('step 4 has the examples on already', await dlg.getByLabel('Put a few examples in').isChecked());
+check('step 4 starts with the examples box unticked', !(await dlg.getByLabel('Put a few examples in').isChecked()));
+await dlg.getByLabel('Put a few examples in').check(); await wait(page, 1000);
 await dlg.getByRole('button', { name: 'Finish' }).click(); await wait(page, 1800);
 await dlg.getByRole('button', { name: 'Stay on the front page' }).click(); await wait(page, 1800);
 
