@@ -29,10 +29,10 @@ export function MoreTools({ children, startOpen = false, label = t('More') }) {
 export function WeekNav({ onBefore, onNow, onAfter }) {
   const part = 'inline-flex min-h-11 min-w-11 items-center justify-center px-3 text-sm text-life-700 hover:bg-life-50 dark:text-life-100 dark:hover:bg-life-800';
   return (
-    <div role="group" aria-label="Choose a week" className="inline-flex shrink-0 divide-x divide-life-200 overflow-hidden rounded-xl border border-life-200 dark:divide-life-700 dark:border-life-700">
-      <button type="button" onClick={onBefore} className={part} aria-label="Week before">←</button>
-      <button type="button" onClick={onNow} className={part}>This week</button>
-      <button type="button" onClick={onAfter} className={part} aria-label="Week after">→</button>
+    <div role="group" aria-label={t('Choose a week')} className="inline-flex shrink-0 divide-x divide-life-200 overflow-hidden rounded-xl border border-life-200 dark:divide-life-700 dark:border-life-700">
+      <button type="button" onClick={onBefore} className={part} aria-label={t('Week before')}>←</button>
+      <button type="button" onClick={onNow} className={part}>{t('This week')}</button>
+      <button type="button" onClick={onAfter} className={part} aria-label={t('Week after')}>→</button>
     </div>
   );
 }
@@ -48,7 +48,7 @@ export function errorMessage(err, fallback) {
 export function errorDetails(err) {
   const r = err?.response;
   const bits = [];
-  if (r?.status) bits.push(`Status ${r.status}`);
+  if (r?.status) bits.push(t('Status {n}', { n: r.status }));
   if (err?.config?.url) bits.push(`${String(err.config.method || 'get').toUpperCase()} ${err.config.url}`);
   const d = r?.data?.detail;
   if (typeof d === 'string') bits.push(d);
@@ -70,12 +70,12 @@ function Disclosure({ summary, children, ...rest }) {
 export function Details({ error }) {
   const text = typeof error === 'string' ? error : errorDetails(error);
   if (!text) return null;
-  return <Disclosure summary="Details" data-details><p className="break-words">{text}</p></Disclosure>;
+  return <Disclosure summary={t('Details')} data-details><p className="break-words">{text}</p></Disclosure>;
 }
 
 /** The longer explanation of a page, closed until tapped. Facts that must stay in view (what is sent, who sees it, cost, deleting) stay outside it. */
 export function HowThisWorks({ children }) {
-  return <Disclosure summary="How this works" data-how><div className="space-y-1 break-words">{children}</div></Disclosure>;
+  return <Disclosure summary={t('How this works')} data-how><div className="space-y-1 break-words">{children}</div></Disclosure>;
 }
 
 export function Field({ label, children }) {
@@ -132,7 +132,7 @@ export default function Modal({ title, onClose, children, wide = false }) {
         className={`max-h-[92vh] w-full overflow-y-auto focus:outline-none rounded-t-2xl bg-card p-4 shadow-xl dark:bg-life-800 sm:rounded-2xl sm:p-6 ${wide ? 'sm:max-w-3xl' : 'sm:max-w-lg'}`}>
         <div className="mb-3 flex items-center justify-between gap-3">
           <h2 className="text-lg font-semibold text-life-800 dark:text-life-50">{title}</h2>
-          <button type="button" onClick={onClose} aria-label="Close" className="-mr-2 flex h-11 w-11 flex-none items-center justify-center rounded-full text-xl leading-none text-gray-400 hover:bg-life-50 hover:text-gray-600 dark:hover:bg-life-700">×</button>
+          <button type="button" onClick={onClose} aria-label={t('Close')} className="-mr-2 flex h-11 w-11 flex-none items-center justify-center rounded-full text-xl leading-none text-gray-400 hover:bg-life-50 hover:text-gray-600 dark:hover:bg-life-700">×</button>
         </div>
         {children}
       </div>
@@ -154,4 +154,4 @@ export const shortDay = (day) => {
 
 export const fromDateInput = (s) => { const [y, m, d] = s.split('-').map(Number); return new Date(y, m - 1, d); };
 
-export const minutesText = (m) => (m == null ? '' : m < 60 ? `${m} min` : `${Math.floor(m / 60)} h${m % 60 ? ` ${m % 60} min` : ''}`);
+export const minutesText = (m) => (m == null ? '' : m < 60 ? t('{n} min', { n: m }) : m % 60 ? t('{h} h {m} min', { h: Math.floor(m / 60), m: m % 60 }) : t('{n} h', { n: Math.floor(m / 60) }));

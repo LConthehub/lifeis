@@ -1,4 +1,4 @@
-import { Fragment, useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { useLocation } from 'react-router-dom';
 import Icon from '../components/Icon';
 import axios from 'axios';
@@ -17,12 +17,8 @@ import { CheckLabelNote, LabelCheck, useAllergyStatus } from '../components/Alle
 import { mealNames, typedMeals } from '../components/TypedMeals';
 import Modal, { Field, inputClass, buttonClass, quietButtonClass, cardClass, errorMessage, fromDateInput, toDateInput, MoreTools } from '../components/ui';
 import { dateLocale, plural, t } from '../lang.js';
+import { rich } from '../components/Rich';
 
-/** A translated sentence with parts of the page dropped into its {names}. */
-const rich = (words, parts) => words.split(/(\{\w+\})/).map((piece, i) => {
-  const name = piece.slice(1, -1);
-  return /^\{\w+\}$/.test(piece) && name in parts ? <Fragment key={i}>{parts[name]}</Fragment> : piece;
-});
 /** The pantry's note about a line comes from Life Is in English; it is only shown, so it is put into words here. */
 const homeNote = (note) => {
   const amount = /^You have (.+) at home$/.exec(note ?? '');

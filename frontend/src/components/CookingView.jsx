@@ -5,8 +5,8 @@ import { onDevice } from '../where';
 import { useDialogFocus, errorMessage } from './ui';
 import { TimerStrip, shortName, useCookTimers } from './CookTimers';
 import { AllSteps, FixAmounts, OneStep, stepsOf } from './CookingDish';
-import { IDLE_NOTICE } from '../screenGuard';
 import UnlockButtons from './UnlockButtons';
+import { t } from '../lang.js';
 import { forgetPlace, getLayout, heldDishes, keepNow, leaveCooking, readPlace, readPlaces, rememberPlace, setLayout, touchHeld } from '../cookingKeep';
 
 /** Keeps the screen on while this is open (Screen Wake Lock). Returns false where the browser has no such thing. */
@@ -37,7 +37,7 @@ function useScreenOn() {
 }
 
 const nowIso = () => new Date().toISOString();
-const when = (iso) => { const t = Date.parse(iso); return Number.isFinite(t) ? t : 0; };
+const when = (iso) => { const ms = Date.parse(iso); return Number.isFinite(ms) ? ms : 0; };
 const toggled = (list, n) => (list.includes(n) ? list.filter((x) => x !== n) : [...list, n].sort((a, b) => a - b));
 const added = (list, n) => (list.includes(n) ? list : [...list, n].sort((a, b) => a - b));
 const without = (list, n) => list.filter((x) => x !== n);
@@ -229,7 +229,7 @@ export default function CookingView({ starts = [], onDone, signedOut = false }) 
           if (!listed) { try { onServer = (await axios.get(`/api/cooking/places/${id}`)).data.place; reachable = true; } catch { /* no connection: the place kept here is used */ } }
           list.push(await openOne(id, asked.find((s) => s.recipeId === id), onServer, me, reachable));
         } catch (err) {
-          if (asked.some((s) => s.recipeId === id)) setProblem(errorMessage(err, "That recipe couldn't be opened."));
+          if (asked.some((s) => s.recipeId === id)) setProblem(errorMessage(err, t("That recipe couldn't be opened.")));
         }
       }
       if (!live) return;
@@ -343,14 +343,14 @@ export default function CookingView({ starts = [], onDone, signedOut = false }) 
     try {
       const { data } = await axios.put(`/api/cooking/recipes/${active.id}/steps/${cur.position}/fix`, { uses });
       putStep(active.id, data); setFixing(false); return null;
-    } catch (err) { return errorMessage(err, "The fix couldn't be saved."); }
+    } catch (err) { return errorMessage(err, t("The fix couldn't be saved.")); }
   };
   const clearFix = async () => {
     const { cur } = stepsOf(active);
     try {
       const { data } = await axios.delete(`/api/cooking/recipes/${active.id}/steps/${cur.position}/fix`);
       putStep(active.id, data); setFixing(false); return null;
-    } catch (err) { return errorMessage(err, "The fix couldn't be cleared."); }
+    } catch (err) { return errorMessage(err, t("The fix couldn't be cleared.")); }
   };
 
   // ---------- timers lead back to their dish ----------
@@ -377,7 +377,7 @@ export default function CookingView({ starts = [], onDone, signedOut = false }) 
       setList([...dishesRef.current, dish]);
       if (me && !readPlace(me.user, dish.id)) change(dish.id, () => ({}));
       switchTo(dish.id);
-    } catch (err) { setProblem(errorMessage(err, "That recipe couldn't be opened.")); }
+    } catch (err) { setProblem(errorMessage(err, t("That recipe couldn't be opened."))); }
   };
 
   const title = active?.title ?? '';
@@ -385,47 +385,47 @@ export default function CookingView({ starts = [], onDone, signedOut = false }) 
   const small = 'min-h-[44px] rounded-full border-2 border-life-500 px-4 text-base font-semibold text-life-700 dark:border-life-300 dark:text-life-100';
   // Drawn on the page itself, not inside the app, so the sticky header cannot cover it.
   return createPortal(
-    <div ref={box} tabIndex={-1} role="dialog" aria-modal="true" aria-label={`Cooking ${title}`} {...(signedOut ? { 'data-cooking-kept': '' } : { 'data-cooking': '' })}
+    <div ref={box} tabIndex={-1} role="dialog" aria-modal="true" aria-label={t('Cooking {title}', { title })} {...(signedOut ? { 'data-cooking-kept': '' } : { 'data-cooking': '' })}
       className="fixed inset-0 z-50 flex flex-col overflow-hidden bg-card text-gray-900 focus:outline-none dark:bg-life-800 dark:text-life-50">
       <header className="shrink-0 space-y-2 border-b border-life-200 px-3 pb-2 pt-3 dark:border-life-600">
-        <div role="tablist" aria-label="Dishes" className="flex flex-wrap gap-2">
+        <div role="tablist" aria-label={t('Dishes')} className="flex flex-wrap gap-2">
           {dishes.map((d) => {
             const { real, at } = stepsOf(d);
             return (
               <button key={d.id} type="button" role="tab" aria-selected={d.id === activeId} onClick={() => switchTo(d.id)} data-dish={d.id}
                 className={`min-h-[48px] min-w-0 max-w-full rounded-2xl border-2 px-3 py-1 text-left leading-tight ${d.id === activeId ? 'border-life-600 bg-life-700 text-white' : 'border-life-300 text-life-800 dark:border-life-500 dark:text-life-50'}`}>
                 <span className="block max-w-[15rem] truncate text-base font-semibold">{d.title}</span>
-                <span className="block text-sm">{real.length ? `${at + 1} of ${real.length}` : 'No steps'}</span>
+                <span className="block text-sm">{real.length ? t('{n} of {total}', { n: at + 1, total: real.length }) : t('No steps')}</span>
               </button>
             );
           })}
         </div>
         <div className="flex flex-wrap items-center gap-2">
-          {!signedOut && <button type="button" onClick={() => setAdding(true)} className={small}>Add a dish</button>}
-          <button type="button" onClick={flip} className={small}>{layout === 'one' ? 'All steps' : 'One big step'}</button>
-          {signedOut && <button type="button" onClick={onDone} className={`${small} bg-life-700 !text-white`}>Sign in</button>}
-          <button type="button" onClick={onDone} className={`${small} ml-auto`}>{signedOut ? 'Close' : 'Leave'}</button>
+          {!signedOut && <button type="button" onClick={() => setAdding(true)} className={small}>{t('Add a dish')}</button>}
+          <button type="button" onClick={flip} className={small}>{layout === 'one' ? t('All steps') : t('One big step')}</button>
+          {signedOut && <button type="button" onClick={onDone} className={`${small} bg-life-700 !text-white`}>{t('Sign in')}</button>}
+          <button type="button" onClick={onDone} className={`${small} ml-auto`}>{signedOut ? t('Close') : t('Leave')}</button>
         </div>
-        {signedOut && <p role="note" className="text-sm text-gray-700 dark:text-life-100" data-signed-out-note>{IDLE_NOTICE} Your open dishes stay here. Private notes are hidden, and nothing is saved until you sign in.</p>}
+        {signedOut && <p role="note" className="text-sm text-gray-700 dark:text-life-100" data-signed-out-note>{t('You were signed out because nobody was using Life Is.')} {t('Your open dishes stay here. Private notes are hidden, and nothing is saved until you sign in.')}</p>}
         {ended && !noteSeen && !signedOut && (
           <p role="note" data-kept-here className="flex flex-wrap items-center gap-2 text-sm text-gray-700 dark:text-life-100">
-            <span>The free trial has ended, so your place is kept on this device only.</span>
-            <button type="button" onClick={seeNote} className="min-h-[44px] rounded-full px-3 font-semibold text-life-700 underline dark:text-life-100">Got it</button>
+            <span>{t('The free trial has ended, so your place is kept on this device only.')}</span>
+            <button type="button" onClick={seeNote} className="min-h-[44px] rounded-full px-3 font-semibold text-life-700 underline dark:text-life-100">{t('Got it')}</button>
           </p>
         )}
-        {!able && <p className="text-sm text-gray-600 dark:text-life-200" role="note">This screen may dim on its own; tap now and then to keep it on.</p>}
+        {!able && <p className="text-sm text-gray-600 dark:text-life-200" role="note">{t('This screen may dim on its own; tap now and then to keep it on.')}</p>}
       </header>
       <TimerStrip cook={cook} titleOf={titleOf} onGo={goTo} />
       <div className="flex min-h-0 flex-1 flex-col">
-        {loading && <p className="p-4 text-lg text-gray-700 dark:text-life-100">Getting your dishes ready.</p>}
+        {loading && <p className="p-4 text-lg text-gray-700 dark:text-life-100">{t('Getting your dishes ready.')}</p>}
         {!loading && problem && <p role="alert" className="p-4 text-lg text-red-700 dark:text-red-300">{problem}</p>}
-        {!loading && !active && !problem && <p className="p-4 text-lg text-gray-700 dark:text-life-100">No dish is open. Choose Add a dish.</p>}
+        {!loading && !active && !problem && <p className="p-4 text-lg text-gray-700 dark:text-life-100">{t('No dish is open. Choose Add a dish.')}</p>}
         {active && layout === 'one' && <OneStep dish={active} adult={who?.adult && !signedOut} cook={cook} act={act} showIng={showIng} undoReady={undoReady} />}
         {active && layout === 'all' && (
           <>
             <AllSteps dish={active} adult={who?.adult && !signedOut} cook={cook} act={act} />
             <div className="shrink-0 border-t border-life-200 px-4 py-2 dark:border-life-600">
-              <button type="button" onClick={act.finish} className="min-h-[56px] w-full rounded-full border-2 border-life-500 px-8 text-lg font-semibold text-life-700 dark:text-life-100">Done cooking</button>
+              <button type="button" onClick={act.finish} className="min-h-[56px] w-full rounded-full border-2 border-life-500 px-8 text-lg font-semibold text-life-700 dark:text-life-100">{t('Done cooking')}</button>
             </div>
           </>
         )}
@@ -445,22 +445,22 @@ function DishPicker({ open, onPick, onClose }) {
   const shown = (recipes ?? []).filter((r) => r.title.toLowerCase().includes(query.trim().toLowerCase()));
   return (
     <div className="fixed inset-0 z-[55] flex items-end justify-center bg-black/40 sm:items-center sm:p-4" data-picker>
-      <div role="group" aria-label="Add a dish" className="flex max-h-[92vh] w-full flex-col rounded-t-2xl bg-card p-4 text-gray-900 shadow-xl dark:bg-life-800 dark:text-life-50 sm:max-w-lg sm:rounded-2xl">
-        <h2 className="mb-2 text-lg font-semibold text-life-800 dark:text-life-50">Add a dish</h2>
-        <input type="search" value={query} onChange={(e) => setQuery(e.target.value)} aria-label="Find a recipe" placeholder="Find a recipe" autoFocus
+      <div role="group" aria-label={t('Add a dish')} className="flex max-h-[92vh] w-full flex-col rounded-t-2xl bg-card p-4 text-gray-900 shadow-xl dark:bg-life-800 dark:text-life-50 sm:max-w-lg sm:rounded-2xl">
+        <h2 className="mb-2 text-lg font-semibold text-life-800 dark:text-life-50">{t('Add a dish')}</h2>
+        <input type="search" value={query} onChange={(e) => setQuery(e.target.value)} aria-label={t('Find a recipe')} placeholder={t('Find a recipe')} autoFocus
           className="mb-2 min-h-[48px] w-full rounded-xl border-2 border-life-300 bg-card px-3 text-base text-gray-900 dark:border-life-500 dark:bg-life-900 dark:text-life-50" />
         <ul className="min-h-0 flex-1 space-y-1 overflow-y-auto">
-          {recipes === null && <li className="py-2 text-base text-gray-700 dark:text-life-100">Looking.</li>}
-          {recipes !== null && shown.length === 0 && <li className="py-2 text-base text-gray-700 dark:text-life-100">{recipes.length ? 'No recipe has those words.' : 'No recipes yet. Add one on the Recipes page first.'}</li>}
+          {recipes === null && <li className="py-2 text-base text-gray-700 dark:text-life-100">{t('Looking.')}</li>}
+          {recipes !== null && shown.length === 0 && <li className="py-2 text-base text-gray-700 dark:text-life-100">{recipes.length ? t('No recipe has those words.') : t('No recipes yet. Add one on the Recipes page first.')}</li>}
           {shown.map((r) => (
             <li key={r.id}>
               <button type="button" onClick={() => onPick(r)} className="min-h-[48px] w-full rounded-xl px-3 text-left text-lg hover:bg-life-50 dark:hover:bg-life-700">
-                {r.title}{open.includes(r.id) && <span className="ml-2 text-sm text-gray-600 dark:text-life-200">open</span>}
+                {r.title}{open.includes(r.id) && <span className="ml-2 text-sm text-gray-600 dark:text-life-200">{t('open')}</span>}
               </button>
             </li>
           ))}
         </ul>
-        <button type="button" onClick={onClose} className="mt-3 min-h-[48px] self-start rounded-full px-5 text-base font-semibold text-life-700 underline dark:text-life-100">Not now</button>
+        <button type="button" onClick={onClose} className="mt-3 min-h-[48px] self-start rounded-full px-5 text-base font-semibold text-life-700 underline dark:text-life-100">{t('Not now')}</button>
       </div>
     </div>
   );
@@ -476,7 +476,7 @@ function DoneScreen({ finished, onClose }) {
   const [noted, setNoted] = useState(false);
   const saveNote = async () => {
     setBusy(true); setProblem('');
-    try { await axios.post(`/api/cooking/recipes/${finished.id}/note`, { note: note.trim() }); setNoted(true); setSaid('Saved to the recipe’s notes.'); setNote(''); } catch (err) { setProblem(errorMessage(err, "The note couldn't be saved.")); }
+    try { await axios.post(`/api/cooking/recipes/${finished.id}/note`, { note: note.trim() }); setNoted(true); setSaid(t('Saved to the recipe’s notes.')); setNote(''); } catch (err) { setProblem(errorMessage(err, t("The note couldn't be saved."))); }
     setBusy(false);
   };
   const markCooked = async () => {
@@ -484,31 +484,31 @@ function DoneScreen({ finished, onClose }) {
     try {
       const { data } = await axios.post(`/api/kitchen/plan/${finished.mealPlanId}/cooked`);
       setCooked(true);
-      setSaid(data.check_by_hand?.length ? `Taken out of the pantry. Check these by hand: ${data.check_by_hand.join(', ')}.` : 'Taken out of the pantry.');
-    } catch (err) { setProblem(errorMessage(err, "Couldn't save")); }
+      setSaid(data.check_by_hand?.length ? `${t('Taken out of the pantry.')} ${t('Check these by hand: {foods}.', { foods: data.check_by_hand.join(', ') })}` : t('Taken out of the pantry.'));
+    } catch (err) { setProblem(errorMessage(err, t("Couldn't save"))); }
     setBusy(false);
   };
   const started = noted || cooked;
   return (
     <div className="fixed inset-0 z-[56] overflow-y-auto bg-card dark:bg-life-800" data-done-screen>
-      <div role="group" aria-label="Done cooking" className="mx-auto max-w-lg space-y-4 px-4 pb-10 pt-8">
-        <h2 className="break-words text-2xl font-semibold text-life-800 dark:text-life-50">{finished.title} is done</h2>
-        <p className="text-base text-gray-700 dark:text-life-100">Its place is cleared. You can skip the rest.</p>
+      <div role="group" aria-label={t('Done cooking')} className="mx-auto max-w-lg space-y-4 px-4 pb-10 pt-8">
+        <h2 className="break-words text-2xl font-semibold text-life-800 dark:text-life-50">{t('{title} is done', { title: finished.title })}</h2>
+        <p className="text-base text-gray-700 dark:text-life-100">{t('Its place is cleared. You can skip the rest.')}</p>
         <section className="space-y-2">
-          <label htmlFor="cook-note" className="block text-lg font-semibold text-life-700 dark:text-life-200">A note for next time</label>
+          <label htmlFor="cook-note" className="block text-lg font-semibold text-life-700 dark:text-life-200">{t('A note for next time')}</label>
           <textarea id="cook-note" value={note} onChange={(e) => setNote(e.target.value)} rows={4} maxLength={1000}
             className="w-full rounded-xl border-2 border-life-300 bg-card px-3 py-2 text-base text-gray-900 dark:border-life-500 dark:bg-life-900 dark:text-life-50" />
-          <button type="button" disabled={busy || !note.trim()} onClick={saveNote} className="min-h-[48px] rounded-full bg-life-700 px-6 text-base font-semibold text-white disabled:opacity-50">Save note</button>
+          <button type="button" disabled={busy || !note.trim()} onClick={saveNote} className="min-h-[48px] rounded-full bg-life-700 px-6 text-base font-semibold text-white disabled:opacity-50">{t('Save note')}</button>
         </section>
         {finished.mealPlanId && !cooked && (
           <section className="space-y-2">
-            <p className="text-base text-gray-700 dark:text-life-100">This dish is from The week. Marking it cooked takes what it used out of the pantry.</p>
-            <button type="button" disabled={busy} onClick={markCooked} className="min-h-[48px] rounded-full border-2 border-life-500 px-6 text-base font-semibold text-life-700 disabled:opacity-50 dark:border-life-300 dark:text-life-100">Mark meal cooked</button>
+            <p className="text-base text-gray-700 dark:text-life-100">{t('This dish is from The week. Marking it cooked takes what it used out of the pantry.')}</p>
+            <button type="button" disabled={busy} onClick={markCooked} className="min-h-[48px] rounded-full border-2 border-life-500 px-6 text-base font-semibold text-life-700 disabled:opacity-50 dark:border-life-300 dark:text-life-100">{t('Mark meal cooked')}</button>
           </section>
         )}
         {said && <p role="status" className="rounded-lg bg-life-50 px-3 py-2 text-base text-life-800 dark:bg-life-700 dark:text-life-100">{said}</p>}
         {problem && <p role="alert" className="text-base text-red-700 dark:text-red-300">{problem}</p>}
-        <button type="button" onClick={onClose} className="min-h-[56px] w-full rounded-full bg-gradient-to-br from-life-500 to-life-700 px-8 text-lg font-semibold text-white shadow-md">{started ? 'Close' : 'Skip'}</button>
+        <button type="button" onClick={onClose} className="min-h-[56px] w-full rounded-full bg-gradient-to-br from-life-500 to-life-700 px-8 text-lg font-semibold text-white shadow-md">{started ? t('Close') : t('Skip')}</button>
       </div>
     </div>
   );

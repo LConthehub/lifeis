@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import Modal, { Field, inputClass, buttonClass, quietButtonClass } from './ui';
 import { scrollStep } from './dragOrder';
+import { t } from '../lang.js';
 
 /**
  * Drag something to another day (the week menu and the calendar). Pointer Events only, no library, as in Customize Home.
@@ -130,22 +131,22 @@ export function MoveDayPicker({ title, days, from, hint, onPick, onClose }) {
     <Modal title={title} onClose={onClose}>
       <div className="space-y-3" data-move-picker>
         {hint && <p className="text-sm text-gray-700 dark:text-life-100">{hint}</p>}
-        <ul className="space-y-1" aria-label="Pick a day">
+        <ul className="space-y-1" aria-label={t('Pick a day')}>
           {days.map((d) => (
             <li key={d.key}>
               <button type="button" disabled={d.key === from} onClick={() => onPick(d.key)} data-move-to={d.key}
                 className={`${quietButtonClass} min-h-[44px] w-full justify-between text-left`}>
                 <span>{d.text}</span>
-                {d.key === from && <span className="text-xs text-gray-500 dark:text-life-300">Now here</span>}
+                {d.key === from && <span className="text-xs text-gray-500 dark:text-life-300">{t('Now here')}</span>}
               </button>
             </li>
           ))}
         </ul>
         <form className="space-y-2 border-t border-life-100 pt-3 dark:border-life-700" onSubmit={(e) => { e.preventDefault(); if (other && other !== from) onPick(other); }}>
-          <Field label="Another day">
+          <Field label={t('Another day')}>
             <input type="date" value={other} onChange={(e) => setOther(e.target.value)} className={`${inputClass} min-h-[44px]`} />
           </Field>
-          <button type="submit" disabled={!other || other === from} className={`${buttonClass} min-h-[44px]`}>Move it</button>
+          <button type="submit" disabled={!other || other === from} className={`${buttonClass} min-h-[44px]`}>{t('Move it')}</button>
         </form>
       </div>
     </Modal>

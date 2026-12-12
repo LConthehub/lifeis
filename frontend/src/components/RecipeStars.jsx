@@ -1,6 +1,7 @@
 import axios from 'axios';
 import { useState } from 'react';
 import { errorMessage } from './ui';
+import { t } from '../lang.js';
 
 // Two kinds of star on a recipe, told apart by shape and by words, never by color alone:
 // a filled star with "Household" is the go-to the whole household shares,
@@ -23,8 +24,8 @@ export function StarBadges({ recipe, className = '' }) {
   if (!recipe.go_to && !recipe.starred) return null;
   return (
     <span className={`flex flex-wrap gap-1 ${className}`} data-stars>
-      {recipe.go_to && <span className={`${chip} bg-life-100 text-life-800 dark:bg-life-700 dark:text-life-50`} data-star="household"><StarMark filled /> Household</span>}
-      {recipe.starred && <span className={`${chip} border border-life-400 text-life-700 dark:border-life-300 dark:text-life-100`} data-star="mine"><StarMark filled={false} /> Mine</span>}
+      {recipe.go_to && <span className={`${chip} bg-life-100 text-life-800 dark:bg-life-700 dark:text-life-50`} data-star="household"><StarMark filled /> {t('Household')}</span>}
+      {recipe.starred && <span className={`${chip} border border-life-400 text-life-700 dark:border-life-300 dark:text-life-100`} data-star="mine"><StarMark filled={false} /> {t('Mine')}</span>}
     </span>
   );
 }
@@ -36,19 +37,19 @@ export function StarButtons({ recipe, onChange }) {
   const [error, setError] = useState('');
   const flip = async (which, on) => {
     setError('');
-    try { onChange((await axios.put(`/api/kitchen/recipes/${recipe.id}/star`, { which, on })).data); } catch (err) { setError(errorMessage(err, "Couldn't change the star")); }
+    try { onChange((await axios.put(`/api/kitchen/recipes/${recipe.id}/star`, { which, on })).data); } catch (err) { setError(errorMessage(err, t("Couldn't change the star"))); }
   };
   return (
     <div className="space-y-1" data-star-buttons>
       <div className="flex flex-wrap gap-2">
         <button type="button" aria-pressed={recipe.go_to} onClick={() => flip('household', !recipe.go_to)} className={button(recipe.go_to)} data-star-button="household">
-          <StarMark filled size={18} /> Household: {recipe.go_to ? 'on' : 'off'}
+          <StarMark filled size={18} /> {recipe.go_to ? t('Household: on') : t('Household: off')}
         </button>
         <button type="button" aria-pressed={recipe.starred} onClick={() => flip('mine', !recipe.starred)} className={button(recipe.starred)} data-star-button="mine">
-          <StarMark filled={false} size={18} /> Mine: {recipe.starred ? 'on' : 'off'}
+          <StarMark filled={false} size={18} /> {recipe.starred ? t('Mine: on') : t('Mine: off')}
         </button>
       </div>
-      <p className="text-xs text-gray-600 dark:text-life-200">Household is a go-to everyone here sees. Mine is only visible to you.</p>
+      <p className="text-xs text-gray-600 dark:text-life-200">{t('Household is a go-to everyone here sees. Mine is only visible to you.')}</p>
       {error && <p role="alert" className="text-sm text-red-600">{error}</p>}
     </div>
   );

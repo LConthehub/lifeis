@@ -379,7 +379,7 @@ export default function App() {
   if (cover) return <CoverScreen device={deviceOnly()} onOpen={openCover} />;
   if (out === 'failed') return <SignOutPending onTry={finish} />;
   if (!auth.user && keptCooking) return <CookingView signedOut onDone={clearKept} />;
-  if (auth.user === undefined) return <p className="opening" role="status">Opening…</p>;
+  if (auth.user === undefined) return <p className="opening" role="status">{t('Opening…')}</p>;
   if (!auth.user) return <Login setupRequired={auth.setupRequired} local={auth.local} offline={auth.offline} demo={auth.demo} sso={auth.sso} signedOutNotice={notice} waiting={out === 'working'} onDone={signedIn} />;
 
   return (
@@ -487,8 +487,8 @@ function Shell({ user, demo = false, onLogout, onHide = null }) {
         {demo && isBrowserDemo && <BrowserDemoNote />}
         {demo && !isBrowserDemo && (
           <p className="mb-4 rounded-xl bg-card/90 px-4 py-2.5 text-sm text-gray-700 shadow print:hidden dark:bg-life-800 dark:text-life-100" role="note" data-demo-banner>
-            <strong className="text-life-700 dark:text-life-100">Demo.</strong> This household is made up, and everything is reset to the sample data each night. Try anything.
-            Things that reach outside (email, look-ups, sharing links) are turned off here. <a href="https://lifeis.living" className="underline">About Life Is</a>
+            <strong className="text-life-700 dark:text-life-100">{t('Demo.')}</strong> {t('This household is made up, and everything is reset to the sample data each night. Try anything.')}
+            {' '}{t('Things that reach outside (email, look-ups, sharing links) are turned off here.')} <a href="https://lifeis.living" className="underline">{t('About Life Is')}</a>
           </p>
         )}
         <AccessNote show={adult && Boolean(section) && section.word !== 'eating' && pathname !== '/' && !pathname.startsWith('/settings')} pathname={pathname} />
@@ -607,28 +607,28 @@ function OtherKindsHome({ user }) {
   const link = 'flex min-h-[44px] items-center rounded-xl bg-life-50 px-4 py-2 text-sm font-medium text-life-800 hover:bg-life-100 dark:bg-life-700 dark:text-life-50';
   return (
     <section className="space-y-4" data-other-home>
-      <h1 className="font-display text-xl font-bold text-life-800 dark:text-life-50">Hi {user.name}</h1>
+      <h1 className="font-display text-xl font-bold text-life-800 dark:text-life-50">{t('Hi {name}', { name: user.name })}</h1>
       <TickerTip />
       {helper
-        ? <p className="text-sm text-gray-700 dark:text-life-100">You can look at what an adult shares with you, and check things off. You can't add, change or remove.</p>
-        : <p className="text-sm text-gray-700 dark:text-life-100">Here is what you can open. Money and the things adults keep private are not here.</p>}
-      {helper && (user.shares ?? []).length === 0 && <p className="text-sm text-gray-700 dark:text-life-100" role="note">Nothing has been shared with you yet. Ask an adult in the household.</p>}
+        ? <p className="text-sm text-gray-700 dark:text-life-100">{t("You can look at what an adult shares with you, and check things off. You can't add, change or remove.")}</p>
+        : <p className="text-sm text-gray-700 dark:text-life-100">{t('Here is what you can open. Money and the things adults keep private are not here.')}</p>}
+      {helper && (user.shares ?? []).length === 0 && <p className="text-sm text-gray-700 dark:text-life-100" role="note">{t('Nothing has been shared with you yet. Ask an adult in the household.')}</p>}
       {helper ? (
-        <ul className="space-y-2" aria-label="Shared with you">
+        <ul className="space-y-2" aria-label={t('Shared with you')}>
           {(user.shares ?? []).map((share) => {
             const page = HELPER_PAGES[share.key];
             if (!page) return null;
             return (
               <li key={share.key} data-shared={share.key}>
-                <Link to={page[0]} className={link}>{page[1]}</Link>
-                <p className="px-1 pt-1 text-xs text-gray-600 dark:text-life-200">{share.by ? share.by + ' shared this with you.' : 'An adult shared this with you.'}</p>
+                <Link to={page[0]} className={link}>{t(page[1])}</Link>
+                <p className="px-1 pt-1 text-xs text-gray-600 dark:text-life-200">{share.by ? t('{name} shared this with you.', { name: share.by }) : t('An adult shared this with you.')}</p>
               </li>
             );
           })}
         </ul>
       ) : (
-        <ul className="grid gap-2 sm:grid-cols-2" aria-label="Where to go">
-          {KID_LINKS.map(([to, label]) => <li key={to}><Link to={to} className={link}>{label}</Link></li>)}
+        <ul className="grid gap-2 sm:grid-cols-2" aria-label={t('Where to go')}>
+          {KID_LINKS.map(([to, label]) => <li key={to}><Link to={to} className={link}>{t(label)}</Link></li>)}
         </ul>
       )}
     </section>
@@ -639,9 +639,9 @@ function OtherKindsHome({ user }) {
 function ForAdults() {
   return (
     <section className={`${cardClass} space-y-3`} role="note" data-for-adults>
-      <h1 className="font-display text-xl font-bold text-life-800 dark:text-life-50">This part is for adults</h1>
-      <p className="text-sm text-gray-700 dark:text-life-100">Ask an adult in your household if you need something from here.</p>
-      <Link to="/" className="flex min-h-[44px] w-fit items-center rounded-xl border border-life-200 px-4 py-2 text-sm text-life-700 hover:bg-life-50 dark:border-life-700 dark:text-life-100">Back to the start</Link>
+      <h1 className="font-display text-xl font-bold text-life-800 dark:text-life-50">{t('This part is for adults')}</h1>
+      <p className="text-sm text-gray-700 dark:text-life-100">{t('Ask an adult in your household if you need something from here.')}</p>
+      <Link to="/" className="flex min-h-[44px] w-fit items-center rounded-xl border border-life-200 px-4 py-2 text-sm text-life-700 hover:bg-life-50 dark:border-life-700 dark:text-life-100">{t('Back to the start')}</Link>
     </section>
   );
 }

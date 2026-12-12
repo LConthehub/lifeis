@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import axios from 'axios';
+import { t } from '../lang.js';
 
 /**
  * The check box that starts every on/off card in Settings: "Turn on weather". Checked means the thing is on
@@ -18,7 +19,7 @@ export function OnOffBox({ label, checked, onChange, disabled = false, why = '',
 }
 
 /** The small link under an unchecked card that wipes what was kept. It asks first (`ask` left out: the action asks itself). */
-export function ForgetIt({ onForget, ask, children = 'Forget it' }) {
+export function ForgetIt({ onForget, ask, children = t('Forget it') }) {
   return (
     <button type="button" data-forget onClick={() => { if (!ask || window.confirm(ask)) onForget(); }} className="inline-flex min-h-[44px] items-center text-sm text-life-600 underline dark:text-life-200">{children}</button>
   );

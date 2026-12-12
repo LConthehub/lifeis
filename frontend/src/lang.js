@@ -4,11 +4,14 @@
 // there is nothing there, so a screen that is only partly translated still reads.
 //   t('Add {name}', { name })            words with something dropped in
 //   plural(n, '{n} item', '{n} items')   words that change with a number (a language may need more than two forms)
-// The words for each language are in lang/<code>.js. Choosing a language reloads the page.
-import es from './lang/es.js';
+// The words for each language are in lang/<code>.js, and Spanish also in lang/es/. Choosing a language reloads the page.
+import esFirst from './lang/es.js';
 import ru from './lang/ru.js';
 import tr from './lang/tr.js';
 
+// Spanish is one list for each part of the app (lang/es/*.js), all joined here with the first sample. A sentence
+// that is in two lists must read the same in both: scripts/lang-check.mjs checks that, and what is missing.
+const es = Object.assign({}, esFirst, ...Object.values(import.meta.glob('./lang/es/*.js', { eager: true })).map((list) => list.default));
 const WORDS = { es, ru, tr };
 /** Each language by its own name, which is how a person looking for theirs will spot it. */
 export const LANGUAGES = [['en', 'English'], ['es', 'Español'], ['ru', 'Русский'], ['tr', 'Türkçe']];

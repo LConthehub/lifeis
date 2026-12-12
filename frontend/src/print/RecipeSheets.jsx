@@ -6,13 +6,14 @@ import { minutesText } from '../components/ui';
 import PrintFrame from './PrintFrame';
 import { usePrintStyle } from './printStyle';
 import { asset } from '../browserDemo.js';
+import { t } from '../lang.js';
 
-const PHRASE = 'Life is cooking';
+const PHRASE = t('Life is cooking');
 const ingredientText = (l) => `${l.text}${l.scaled ? ` (${l.scaled})` : ''}`;
 const metaOf = (r, servings) => [
-  (servings ?? r.servings) && `Serves ${servings ?? r.servings}`,
-  r.prep_minutes != null && `prep ${minutesText(r.prep_minutes)}`,
-  r.cook_minutes != null && `cook ${minutesText(r.cook_minutes)}`,
+  (servings ?? r.servings) && t('Serves {n}', { n: servings ?? r.servings }),
+  r.prep_minutes != null && t('prep {time}', { time: minutesText(r.prep_minutes) }),
+  r.cook_minutes != null && t('cook {time}', { time: minutesText(r.cook_minutes) }),
 ].filter(Boolean).join(' · ');
 
 /** What a recipe says, as plain blocks of words: used for the card, which has to be cut into cards that fit. */
@@ -20,12 +21,12 @@ export function recipeBlocks(r) {
   const out = [];
   if (r.description) out.push({ kind: 'desc', text: r.description.trim() });
   const lines = r.ingredients ?? [];
-  if (lines.length) out.push({ kind: 'h', text: 'Ingredients' });
+  if (lines.length) out.push({ kind: 'h', text: t('Ingredients') });
   for (const l of lines) out.push(l.is_heading ? { kind: 'sub', text: l.text } : { kind: 'ing', text: ingredientText(l) });
-  if ((r.steps ?? []).length) out.push({ kind: 'h', text: 'Method' });
+  if ((r.steps ?? []).length) out.push({ kind: 'h', text: t('Method') });
   let n = 0;
   for (const s of r.steps ?? []) out.push(s.is_heading ? { kind: 'sub', text: s.text } : { kind: 'step', text: `${++n}. ${s.text}` });
-  if (r.notes) { out.push({ kind: 'h', text: 'Notes' }); out.push({ kind: 'note', text: r.notes.trim() }); }
+  if (r.notes) { out.push({ kind: 'h', text: t('Notes') }); out.push({ kind: 'note', text: r.notes.trim() }); }
   return out;
 }
 
@@ -61,7 +62,7 @@ export function packCards(r, servings, host) {
     head.className = first ? 'rc-head' : 'rc-head rc-head-more';
     const title = document.createElement('p');
     title.className = first ? 'rc-title font-display' : 'rc-title-more';
-    title.textContent = first ? r.title : `${r.title} (continued)`;
+    title.textContent = first ? r.title : t('{title} (continued)', { title: r.title });
     head.append(title);
     if (first) { const meta = document.createElement('p'); meta.className = 'rc-meta'; meta.textContent = metaOf(r, servings) || ' '; head.append(meta); }
     const body = document.createElement('div');
@@ -106,7 +107,7 @@ function Card({ card, r, servings }) {
     <div className="rc-card" data-card>
       <div className="pf-card-frame" aria-hidden="true">{ART.cardFrame && <img src={asset(`art/${ART.cardFrame}`)} alt="" draggable="false" />}</div>
       <div className={card.first ? 'rc-head' : 'rc-head rc-head-more'}>
-        {card.first ? <p className="rc-title font-display">{r.title}</p> : <p className="rc-title-more">{r.title} (continued)</p>}
+        {card.first ? <p className="rc-title font-display">{r.title}</p> : <p className="rc-title-more">{t('{title} (continued)', { title: r.title })}</p>}
         {card.first && <p className="rc-meta">{metaOf(r, servings) || ' '}</p>}
       </div>
       <div className="rc-body">
@@ -122,7 +123,7 @@ function RecipeCards({ r, servings, cards }) {
   const sheets = [];
   (cards ?? []).forEach((c, i) => { if (i % 2 === 0) sheets.push([]); sheets[sheets.length - 1].push(c); });
   return (
-    <section className="pf rc" data-print-style={style} data-sheet="card" aria-label="Recipe cards">
+    <section className="pf rc" data-print-style={style} data-sheet="card" aria-label={t('Recipe cards')}>
       <style>{'@page { size: letter; margin: 0.5in; }'}</style>
       {sheets.map((pair, i) => (
         <div key={i} className="rc-page" data-card-page>
@@ -137,32 +138,32 @@ function RecipeCards({ r, servings, cards }) {
 function RecipePageSheet({ r, servings, photo }) {
   let n = 0;
   return (
-    <PrintFrame phrase={PHRASE} title={r.title} sub={metaOf(r, servings)} framed className="pr" data-sheet="page" aria-label="The recipe page">
+    <PrintFrame phrase={PHRASE} title={r.title} sub={metaOf(r, servings)} framed className="pr" data-sheet="page" aria-label={t('The recipe page')}>
       <style>{'@page { size: letter; margin: 0.6in; }'}</style>
       {r.description && <p className="pr-desc">{r.description}</p>}
       {photo && <Picture src={photo} alt={r.title} className="pr-photo" />}
       <div className="pr-cols">
         <div className="pr-ing">
-          <h3 className="font-display">Ingredients</h3>
+          <h3 className="font-display">{t('Ingredients')}</h3>
           <ul>
             {r.ingredients.map((l) => (l.is_heading ? <li key={l.id} className="pr-sub">{l.text}</li> : <li key={l.id}>{ingredientText(l)}</li>))}
           </ul>
           {r.equipment?.length > 0 && (
             <>
-              <h3 className="font-display">Cooked in</h3>
+              <h3 className="font-display">{t('Cooked in')}</h3>
               <ul>{r.equipment.map((e) => <li key={e.id}>{e.quantity !== 1 ? `${e.quantity} × ` : ''}{e.label}</li>)}</ul>
             </>
           )}
         </div>
         <div className="pr-steps">
-          <h3 className="font-display">Method</h3>
+          <h3 className="font-display">{t('Method')}</h3>
           <ol>
             {r.steps.map((s) => (s.is_heading ? <li key={s.id} className="pr-sub">{s.text}</li> : <li key={s.id}><span className="pr-n">{++n}</span><span>{s.text}</span></li>))}
           </ol>
         </div>
       </div>
-      {r.notes && <div className="pr-notes"><h3 className="font-display">Notes</h3><p>{r.notes}</p></div>}
-      {r.source_url && <p className="pr-source">From {String(r.source_url).replace(/^https?:\/\//, '').replace(/\/.*$/, '')}</p>}
+      {r.notes && <div className="pr-notes"><h3 className="font-display">{t('Notes')}</h3><p>{r.notes}</p></div>}
+      {r.source_url && <p className="pr-source">{t('From {source}', { source: String(r.source_url).replace(/^https?:\/\//, '').replace(/\/.*$/, '') })}</p>}
     </PrintFrame>
   );
 }

@@ -29,7 +29,8 @@ computer (in Docker) or on an Android phone with no server at all, and the recor
 | `frontend/src/device/` | What lets the phone app work with no server. It answers the pages' requests inside the phone. | JavaScript |
 | `frontend/src/print/` | Printable sheets (recipes, house manual). | React (JSX) |
 | `frontend/src/lang.js` | The language the app's words are in (chosen in Settings, Look), and with it how dates are written. It follows the app, not the phone. | JavaScript |
-| `frontend/src/lang/` | The translated words, one file for each language (Spanish, Russian, Turkish). The English words are the keys; anything missing shows in English. | JavaScript |
+| `frontend/src/lang/` | The translated words, one file for each language (Spanish, Russian, Turkish). The English words are the keys; anything missing shows in English. Spanish is also split by part of the app in `lang/es/`, with the word list every Spanish file keeps to at the top of `lang/es/shared.js`. `lang/README.md` says how to put a page into another language. | JavaScript |
+| `scripts/lang-check.mjs` | Checks the Spanish against the pages: sentences with no Spanish, one sentence said two ways, and dropped {holes}. Reads files only. | JavaScript |
 | `frontend/src/keyboard.js` | Notices the on-screen keyboard, so the bottom bar gets out of its way. | JavaScript |
 | `frontend/android/` | The Android app shell. Mostly made by Capacitor; three small hand-written files for Google Play billing and printing. | Java, Gradle |
 | `frontend/public/` | Icons, fonts, the owner's art files. | Image and font files |

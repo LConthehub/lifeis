@@ -27,7 +27,7 @@ const sideways = () => page.evaluate(() => {
 });
 
 const SAMPLES = {
-  es: { heading: 'Compras', add: 'Añadir a la lista', button: 'Añadir', more: 'Más', items: ['leche', '2 lb muslos de pollo'] },
+  es: { heading: 'Compras', add: 'Agregar a la lista', button: 'Agregar', more: 'Más', items: ['leche', '2 lb muslos de pollo'] },
   ru: { heading: 'Покупки', add: 'Добавить в список', button: 'Добавить', more: 'Ещё', items: ['молоко', '2 lb куриных бёдер'] },
   tr: { heading: 'Alışveriş', add: 'Listeye ekle', button: 'Ekle', more: 'Diğer', items: ['süt', '2 lb tavuk but'] },
 };

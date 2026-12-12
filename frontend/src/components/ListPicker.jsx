@@ -2,13 +2,14 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import axios from 'axios';
 import { inputClass, errorMessage } from './ui';
+import { plural, t } from '../lang.js';
 
 // One picker for a long list, in place of a <select>. Closed, it is a button that looks like the app's inputs. Open, it is a
 // sheet over the page (and over a form that is itself in a dialog). A choice closes only the sheet, never the form under it,
 // and focus goes back to the button. KindPicker reads the shared list of kinds (GET /api/things/catalog); RecipePicker is the
 // same look as a flat list.
 
-const PRIVATE_WORDS = 'Private to you. Only people you pick can see these.';
+const PRIVATE_WORDS = t('Private to you. Only people you pick can see these.');
 
 const rowBase = 'flex min-h-[44px] w-full items-center justify-between gap-3 rounded-xl px-3 py-2 text-left text-sm focus:outline-none focus-visible:ring-2 focus-visible:ring-life-500 dark:focus-visible:ring-life-300';
 const rowIdle = 'text-gray-800 hover:bg-life-50 dark:text-life-50 dark:hover:bg-life-700';
@@ -91,7 +92,7 @@ function Sheet({ title, onClose, search, children, busy }) {
         style={{ height: 'min(100%, 44rem)' }}>
         <div className="flex flex-none items-center justify-between gap-3">
           <h2 className="text-lg font-semibold text-life-800 dark:text-life-50">{title}</h2>
-          <button type="button" onClick={onClose} aria-label="Close" className="-mr-2 flex h-11 w-11 flex-none items-center justify-center rounded-full text-xl leading-none text-gray-400 hover:bg-life-50 hover:text-gray-600 dark:hover:bg-life-700">×</button>
+          <button type="button" onClick={onClose} aria-label={t('Close')} className="-mr-2 flex h-11 w-11 flex-none items-center justify-center rounded-full text-xl leading-none text-gray-400 hover:bg-life-50 hover:text-gray-600 dark:hover:bg-life-700">×</button>
         </div>
         <div className="flex-none pb-2 pt-1">{search}</div>
         <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain" data-picker-list>{children}</div>
@@ -115,7 +116,7 @@ function Opener({ label, value, empty, onOpen, hint, id }) {
     <button type="button" id={id} onClick={onOpen} aria-haspopup="dialog" data-picker-button
       className={`${inputClass} flex min-h-[44px] items-center justify-between gap-2 text-left`}>
       <span className={`min-w-0 flex-1 truncate ${value ? '' : 'text-gray-600 dark:text-life-200'}`}>{value || empty}</span>
-      <span className="flex-none text-xs text-life-700 dark:text-life-200">{hint}<span className="sr-only">, opens a list to pick from: {label}</span></span>
+      <span className="flex-none text-xs text-life-700 dark:text-life-200">{hint}<span className="sr-only">{t(', opens a list to pick from: {label}', { label })}</span></span>
     </button>
   );
 }
@@ -148,7 +149,7 @@ function arrange(catalog) {
     kinds: g.kinds.map((k) => shape(k, g, null)),
   }));
   const yours = catalog.mine.filter((k) => !onList.has(k.id)).map((k) => ({ key: `own.${k.id}`, shownName: k.name, name: k.name, label: k.name, own: k, renamed: null, kind_id: k.id,
-    path: 'Your own', private: Boolean(k.guard), hay: k.name }));
+    path: t('Your own'), private: Boolean(k.guard), hay: k.name }));
   return { groups, yours };
 }
 
@@ -161,12 +162,12 @@ const everyKind = (arranged) => [
  * The kind of thing, picked from the shared list. `value` is a kind id (or '' for none). `kinds` are the kinds the form already
  * knows. `onChange(kind)` gets the whole kind, which has just been made when it was a ready-made one the person did not have yet.
  */
-export function KindPicker({ value, kinds, onChange, label = 'Kind of thing', id }) {
+export function KindPicker({ value, kinds, onChange, label = t('Kind of thing'), id }) {
   const [open, setOpen] = useState(false);
   const current = kinds.find((k) => k.id === Number(value));
   return (
     <>
-      <Opener id={id} label={label} value={current ? current.name : ''} empty="Choose a kind of thing" hint={current ? 'Change' : 'Choose'} onOpen={() => setOpen(true)} />
+      <Opener id={id} label={label} value={current ? current.name : ''} empty={t('Choose a kind of thing')} hint={current ? t('Change') : t('Choose')} onOpen={() => setOpen(true)} />
       {open && <KindSheet currentId={current?.id ?? null} onClose={() => setOpen(false)} onPick={(kind) => { setOpen(false); onChange(kind); }} />}
     </>
   );
@@ -223,7 +224,7 @@ function KindSheet({ currentId, onClose, onPick }) {
       const { data } = await axios.post('/api/things/catalog/make', { key: k.key });
       onPick(data.kind);
     } catch (err) {
-      setProblem(errorMessage(err, "Couldn't make that kind. Check your connection and tap it again."));
+      setProblem(errorMessage(err, t("Couldn't make that kind. Check your connection and tap it again.")));
       busy.current = false;
       setWorking(null);
     }
@@ -239,7 +240,7 @@ function KindSheet({ currentId, onClose, onPick }) {
       if (!found) throw new Error('missing');
       onPick(found);
     } catch (err) {
-      setProblem(errorMessage(err, "Couldn't make that kind. Try again."));
+      setProblem(errorMessage(err, t("Couldn't make that kind. Try again.")));
       busy.current = false;
       setWorking(null);
     }
@@ -253,10 +254,10 @@ function KindSheet({ currentId, onClose, onPick }) {
         <button type="button" ref={picked ? currentRow : null} onClick={() => choose(k)} disabled={working !== null} data-kind-key={k.key} data-current={picked || undefined}
           className={`${rowBase} ${picked ? rowPicked : rowIdle} ${working !== null && !making ? 'opacity-60' : ''}`}>
           <span className="min-w-0 flex-1">
-            <span className="block">{k.treeName ?? k.shownName}{picked && <span className="sr-only">, current choice</span>}</span>
+            <span className="block">{k.treeName ?? k.shownName}{picked && <span className="sr-only">{t(', current choice')}</span>}</span>
             {k.private && <span className={picked ? smallPicked : small} data-private>{PRIVATE_WORDS}</span>}
           </span>
-          {making ? <span className="text-xs" role="status">Making…</span> : picked ? <span aria-hidden="true" className="text-lg">✓</span> : null}
+          {making ? <span className="text-xs" role="status">{t('Making…')}</span> : picked ? <span aria-hidden="true" className="text-lg">✓</span> : null}
         </button>
       </li>
     );
@@ -269,7 +270,7 @@ function KindSheet({ currentId, onClose, onPick }) {
         className={`${rowBase} ${on ? rowOpen : rowIdle} ${depth === 0 ? 'font-bold' : 'font-semibold'}`}>
         <span>{name}</span>
         <span className="flex-none text-sm font-normal text-life-700 dark:text-life-200" aria-hidden="true">{on ? '⌄' : `${count} ›`}</span>
-        <span className="sr-only">{count} {count === 1 ? 'choice' : 'choices'}</span>
+        <span className="sr-only">{plural(count, '{n} choice', '{n} choices', { n: count })}</span>
       </button>
     );
   };
@@ -278,22 +279,22 @@ function KindSheet({ currentId, onClose, onPick }) {
   if (failed) {
     body = (
       <div className="space-y-2 px-1 py-2 text-sm text-gray-800 dark:text-life-50" role="alert">
-        <p>Couldn't load the list. Check your connection and try again.</p>
-        <button type="button" onClick={load} className="min-h-[44px] text-life-700 underline dark:text-life-200">Try again</button>
+        <p>{t("Couldn't load the list. Check your connection and try again.")}</p>
+        <button type="button" onClick={load} className="min-h-[44px] text-life-700 underline dark:text-life-200">{t('Try again')}</button>
       </div>
     );
   } else if (!arranged || open === null) {
-    body = <p className="px-1 py-2 text-sm text-gray-600 dark:text-life-200" role="status">One moment…</p>;
+    body = <p className="px-1 py-2 text-sm text-gray-600 dark:text-life-200" role="status">{t('One moment…')}</p>;
   } else if (naming !== null) {
     body = (
       <form className="space-y-2 px-1 py-2" onSubmit={(e) => { e.preventDefault(); if (naming.trim()) makeOwn(naming.trim()); }}>
         <label className="block space-y-1">
-          <span className="block text-xs font-medium text-gray-600 dark:text-life-200">What is it called?</span>
-          <input autoFocus value={naming} onChange={(e) => setNaming(e.target.value)} placeholder="e.g. Board games" autoComplete="off" className={`${inputClass} min-h-[46px] text-base`} />
+          <span className="block text-xs font-medium text-gray-600 dark:text-life-200">{t('What is it called?')}</span>
+          <input autoFocus value={naming} onChange={(e) => setNaming(e.target.value)} placeholder={t('e.g. Board games')} autoComplete="off" className={`${inputClass} min-h-[46px] text-base`} />
         </label>
         <div className="flex flex-wrap items-center gap-3">
-          <button type="submit" disabled={working !== null || !naming.trim()} className="min-h-[44px] rounded-full bg-gradient-to-br from-life-500 to-life-700 px-4 py-2 text-sm font-semibold text-white disabled:opacity-50">{working === 'own-new' ? 'Making…' : 'Make this kind'}</button>
-          <button type="button" onClick={() => { setNaming(null); setProblem(''); }} className="min-h-[44px] text-sm text-life-700 underline dark:text-life-200">Back to the list</button>
+          <button type="submit" disabled={working !== null || !naming.trim()} className="min-h-[44px] rounded-full bg-gradient-to-br from-life-500 to-life-700 px-4 py-2 text-sm font-semibold text-white disabled:opacity-50">{working === 'own-new' ? t('Making…') : t('Make this kind')}</button>
+          <button type="button" onClick={() => { setNaming(null); setProblem(''); }} className="min-h-[44px] text-sm text-life-700 underline dark:text-life-200">{t('Back to the list')}</button>
         </div>
       </form>
     );
@@ -302,8 +303,8 @@ function KindSheet({ currentId, onClose, onPick }) {
     const exact = everyKind(arranged).some((k) => same(k.name, typed) || same(k.shownName, typed) || same(k.label, typed));
     body = (
       <div>
-        {matches.length === 0 && <p className="px-3 py-2 text-sm text-gray-700 dark:text-life-100" role="status">Nothing on the list is called that.</p>}
-        {matches.length > 0 && <p className="sr-only" role="status">{matches.length} {matches.length === 1 ? 'match' : 'matches'}</p>}
+        {matches.length === 0 && <p className="px-3 py-2 text-sm text-gray-700 dark:text-life-100" role="status">{t('Nothing on the list is called that.')}</p>}
+        {matches.length > 0 && <p className="sr-only" role="status">{plural(matches.length, '{n} match', '{n} matches')}</p>}
         <ul>
           {matches.map((k) => {
             const picked = k.kind_id !== null && k.kind_id === currentId;
@@ -313,11 +314,11 @@ function KindSheet({ currentId, onClose, onPick }) {
                 <button type="button" ref={picked ? currentRow : null} onClick={() => choose(k)} disabled={working !== null} data-kind-key={k.key}
                   className={`${rowBase} ${picked ? rowPicked : rowIdle} ${working !== null && !making ? 'opacity-60' : ''}`}>
                   <span className="min-w-0 flex-1">
-                    <span className="block"><Marked text={k.renamed ?? (k.shownName)} words={words} />{picked && <span className="sr-only">, current choice</span>}</span>
+                    <span className="block"><Marked text={k.renamed ?? (k.shownName)} words={words} />{picked && <span className="sr-only">{t(', current choice')}</span>}</span>
                     <span className={picked ? smallPicked : small}><Marked text={k.path} words={words} /></span>
                     {k.private && <span className={picked ? smallPicked : small} data-private>{PRIVATE_WORDS}</span>}
                   </span>
-                  {making ? <span className="text-xs" role="status">Making…</span> : picked ? <span aria-hidden="true" className="text-lg">✓</span> : null}
+                  {making ? <span className="text-xs" role="status">{t('Making…')}</span> : picked ? <span aria-hidden="true" className="text-lg">✓</span> : null}
                 </button>
               </li>
             );
@@ -326,7 +327,7 @@ function KindSheet({ currentId, onClose, onPick }) {
         {!exact && (
           <button type="button" onClick={() => makeOwn(typed)} disabled={working !== null} data-make-own
             className="mt-1 flex min-h-[44px] w-full items-center rounded-xl px-3 py-2 text-left text-sm text-life-800 underline hover:bg-life-50 dark:text-life-100 dark:hover:bg-life-700">
-            {working === 'own-new' ? 'Making…' : `Make a kind called "${typed}"`}
+            {working === 'own-new' ? t('Making…') : t('Make a kind called "{name}"', { name: typed })}
           </button>
         )}
       </div>
@@ -364,24 +365,24 @@ function KindSheet({ currentId, onClose, onPick }) {
           })}
           {arranged.yours.length > 0 && (
             <li className={open.has('own') ? '' : divider}>
-              {toggleRow('own', 'Your own', arranged.yours.length, 0)}
+              {toggleRow('own', t('Your own'), arranged.yours.length, 0)}
               {open.has('own') && <div className={nest}><ul>{arranged.yours.map((k) => kindRow(k))}</ul></div>}
             </li>
           )}
         </ul>
         {hiddenGroups && !everything && (
-          <button type="button" onClick={() => setEverything(true)} className="flex min-h-[44px] w-full items-center rounded-xl px-3 py-2 text-left text-sm text-life-800 underline hover:bg-life-50 dark:text-life-100 dark:hover:bg-life-700">Show everything on the list</button>
+          <button type="button" onClick={() => setEverything(true)} className="flex min-h-[44px] w-full items-center rounded-xl px-3 py-2 text-left text-sm text-life-800 underline hover:bg-life-50 dark:text-life-100 dark:hover:bg-life-700">{t('Show everything on the list')}</button>
         )}
         <button type="button" onClick={() => setNaming('')} data-make-your-own
-          className="flex min-h-[44px] w-full items-center rounded-xl px-3 py-2 text-left text-sm text-life-800 underline hover:bg-life-50 dark:text-life-100 dark:hover:bg-life-700">Make your own kind</button>
+          className="flex min-h-[44px] w-full items-center rounded-xl px-3 py-2 text-left text-sm text-life-800 underline hover:bg-life-50 dark:text-life-100 dark:hover:bg-life-700">{t('Make your own kind')}</button>
       </div>
     );
   }
 
   return (
-    <Sheet title="What kind of thing?" onClose={onClose} busy={working !== null}
+    <Sheet title={t('What kind of thing?')} onClose={onClose} busy={working !== null}
       search={<>
-        {naming === null && <SearchBox value={query} onChange={(v) => { setQuery(v); setProblem(''); }} hint="Search, like thread or tent" label="Search the kinds of things"
+        {naming === null && <SearchBox value={query} onChange={(v) => { setQuery(v); setProblem(''); }} hint={t('Search, like thread or tent')} label={t('Search the kinds of things')}
           onEnter={() => { if (matches.length === 1) choose(matches[0]); }} />}
         {problem && <p className="mt-2 text-sm text-red-600" role="alert">{problem}</p>}
       </>}>
@@ -393,12 +394,12 @@ function KindSheet({ currentId, onClose, onPick }) {
 // ==================== recipes ====================
 
 /** A recipe, picked from a flat list with search. "No recipe" comes first. `value` is a recipe id, or '' for none. */
-export function RecipePicker({ value, recipes, onChange, label = 'A recipe', id }) {
+export function RecipePicker({ value, recipes, onChange, label = t('A recipe'), id }) {
   const [open, setOpen] = useState(false);
   const current = recipes.find((r) => r.id === Number(value));
   return (
     <>
-      <Opener id={id} label={label} value={current ? current.title : 'No recipe'} empty="No recipe" hint="Change" onOpen={() => setOpen(true)} />
+      <Opener id={id} label={label} value={current ? current.title : t('No recipe')} empty={t('No recipe')} hint={t('Change')} onOpen={() => setOpen(true)} />
       {open && <RecipeSheet recipes={recipes} currentId={current?.id ?? null} onClose={() => setOpen(false)} onPick={(r) => { setOpen(false); onChange(r ? r.id : ''); }} />}
     </>
   );
@@ -414,19 +415,19 @@ function RecipeSheet({ recipes, currentId, onClose, onPick }) {
     <li key={key} className={divider}>
       <button type="button" ref={picked ? currentRow : null} onClick={onTap} data-recipe={key}
         className={`${rowBase} ${picked ? rowPicked : rowIdle}`}>
-        <span className="min-w-0 flex-1">{text}{picked && <span className="sr-only">, current choice</span>}</span>
+        <span className="min-w-0 flex-1">{text}{picked && <span className="sr-only">{t(', current choice')}</span>}</span>
         {picked && <span aria-hidden="true" className="text-lg">✓</span>}
       </button>
     </li>
   );
   return (
-    <Sheet title="Pick a recipe" onClose={onClose}
-      search={<SearchBox value={query} onChange={setQuery} hint="Search your recipes" label="Search your recipes" onEnter={() => { if (shown.length === 1) onPick(shown[0]); }} />}>
+    <Sheet title={t('Pick a recipe')} onClose={onClose}
+      search={<SearchBox value={query} onChange={setQuery} hint={t('Search your recipes')} label={t('Search your recipes')} onEnter={() => { if (shown.length === 1) onPick(shown[0]); }} />}>
       <ul>
-        {row('none', 'No recipe', currentId === null, () => onPick(null))}
+        {row('none', t('No recipe'), currentId === null, () => onPick(null))}
         {shown.map((r) => row(r.id, <Marked text={r.title} words={words} />, r.id === currentId, () => onPick(r)))}
       </ul>
-      {words.length > 0 && shown.length === 0 && <p className="px-3 py-2 text-sm text-gray-700 dark:text-life-100" role="status">No recipe has those words.</p>}
+      {words.length > 0 && shown.length === 0 && <p className="px-3 py-2 text-sm text-gray-700 dark:text-life-100" role="status">{t('No recipe has those words.')}</p>}
     </Sheet>
   );
 }

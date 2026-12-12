@@ -20,7 +20,7 @@ import { money as moneyText } from '../components/Budget';
 import { clockWords, timesInWords } from '../clock';
 import Modal, { buttonClass, quietButtonClass, cardClass, HowThisWorks, shortDay, fromDateInput, minutesText, toDateInput, Details, errorDetails, errorMessage } from '../components/ui';
 import { TickerTip } from '../components/Ticker';
-import { dateLocale } from '../lang.js';
+import { dateLocale, plural, t } from '../lang.js';
 
 /** A weather mark from the server: an icon where there is one, else the mark as sent. */
 const Weather = ({ mark, size }) => (hasIcon(mark) ? <Icon of={mark} size={size} /> : <span aria-hidden="true">{mark}</span>);
@@ -28,21 +28,21 @@ const STATUS = { active: 'working on it', paused: 'paused', planned: 'planned' }
 
 function greeting() {
   const hour = new Date().getHours();
-  return hour < 5 ? 'Up late' : hour < 12 ? 'Good morning' : hour < 18 ? 'Good afternoon' : 'Good evening';
+  return hour < 5 ? t('Up late') : hour < 12 ? t('Good morning') : hour < 18 ? t('Good afternoon') : t('Good evening');
 }
 
 const dayName = (day, today) => {
   const n = Math.round((fromDateInput(day) - fromDateInput(today)) / 86400000);
-  return n === 0 ? 'Today' : n === 1 ? 'Tomorrow' : fromDateInput(day).toLocaleDateString(dateLocale(), { weekday: 'long' });
+  return n === 0 ? t('Today') : n === 1 ? t('Tomorrow') : fromDateInput(day).toLocaleDateString(dateLocale(), { weekday: 'long' });
 };
 
 /** `lead`: the card the person said matters most to them. It is put first in the page order (see `placed` in Home), not by CSS. */
-function Card({ title, to, link = 'Open', lead = false, children }) {
+function Card({ title, to, link = null, lead = false, children }) {
   return (
     <section className={cardClass} aria-label={title} data-lead={lead ? 'true' : undefined}>
       <div className="mb-2 flex items-baseline gap-2">
         <h2 className="flex-1 font-semibold text-life-800 dark:text-life-50">{title}</h2>
-        {to && <Link to={to} className="inline-flex min-h-11 items-center text-xs text-life-600 hover:underline dark:text-life-200">{link} →</Link>}
+        {to && <Link to={to} className="inline-flex min-h-11 items-center text-xs text-life-600 hover:underline dark:text-life-200">{link ? `${link} →` : t('Open →')}</Link>}
       </div>
       {children}
     </section>
@@ -59,7 +59,7 @@ const Number = ({ n, label }) => (
 const inDays = (day, today) => {
   const n = Math.round((fromDateInput(day) - fromDateInput(today)) / 86400000);
   const date = fromDateInput(day).toLocaleDateString(dateLocale(), { weekday: 'short', day: 'numeric', month: 'short' });
-  return n === 0 ? 'today' : n === 1 ? 'tomorrow' : `${date} · in ${n} days`;
+  return n === 0 ? t('today') : n === 1 ? t('tomorrow') : t('{date} · in {n} days', { date, n });
 };
 
 const Quiet = ({ children }) => <p className="text-sm text-gray-500 dark:text-life-300">{children}</p>;
@@ -73,15 +73,18 @@ const upkeepWords = (j) => {
   const hard = j.kind === 'bill' || j.kind === 'renewal';
   const unit = j.reading_unit ? ` ${j.reading_unit}` : '';
   if (j.state === 'overdue') {
-    if (j.days_left !== null && j.days_left < 0) return j.next_day ? `${hard ? 'Past due since' : 'Was due'} ${shortDay(j.next_day)}` : 'Due now';
-    return j.next_reading != null ? `Past its ${j.next_reading.toLocaleString(dateLocale())}${unit}` : 'Due now';
+    if (j.days_left !== null && j.days_left < 0) return j.next_day ? (hard ? t('Past due since {day}', { day: shortDay(j.next_day) }) : t('Was due {day}', { day: shortDay(j.next_day) })) : t('Due now');
+    return j.next_reading != null ? t('Past its {amount}', { amount: `${j.next_reading.toLocaleString(dateLocale())}${unit}` }) : t('Due now');
   }
-  if (j.state === 'due') return j.days_left === 0 ? 'Due today' : 'Due now';
-  if (j.days_left !== null) return j.days_left === 1 ? 'Due tomorrow' : `Due in ${j.days_left} days`;
-  return j.reading_left !== null ? `In ${j.reading_left.toLocaleString(dateLocale())}${unit}` : 'Soon';
+  if (j.state === 'due') return j.days_left === 0 ? t('Due today') : t('Due now');
+  if (j.days_left !== null) return j.days_left === 1 ? t('Due tomorrow') : t('Due in {n} days', { n: j.days_left });
+  return j.reading_left !== null ? t('In {amount}', { amount: `${j.reading_left.toLocaleString(dateLocale())}${unit}` }) : t('Soon');
 };
 
 const COMING_ICONS = { trip: 'trip', gathering: 'plan', birthday: 'birthday', renewal: 'renewal', job: 'chore' };
+
+/** The small line under a Coming up name: how long it runs (or what is next), and the time. `l.next` comes from the server as written. */
+const subline = (l) => [l.years ? plural(l.years, '{n} year', '{n} years') : l.not_started ? t('Not started yet') : l.next, l.time && t('at {time}', { time: clockWords(l.time) || l.time })].filter(Boolean);
 
 /**
  * Coming up: plans, holidays, trips and birthdays under way or in the next two months, each once, with its next
@@ -94,10 +97,10 @@ function ComingUp({ coming, today, onChange }) {
   const loose = coming.holidays.filter((h) => !onList.has(`holiday-${h.holiday_id}`));
   // Plans and upkeep together by date; upkeep becomes a line like the rest.
   const upkeepLines = coming.upkeep.map((j) => ({ key: `upkeep-${j.id}`, name: j.name, kind: j.kind, start_day: j.day, end_day: j.day, days_until: j.days_until,
-    link: `/things/upkeep/${j.id}`, next: j.kind === 'renewal' ? 'Renewal' : 'Yearly upkeep', late: j.days_until < 0 }));
+    link: `/things/upkeep/${j.id}`, next: j.kind === 'renewal' ? t('Renewal') : t('Yearly upkeep'), late: j.days_until < 0 }));
   const all = [...coming.lines, ...upkeepLines].sort((a, b) => (a.late === b.late ? a.start_day.localeCompare(b.start_day) : a.late ? -1 : 1));
   return (
-    <Card title="Coming up" to="/plans" link="All plans">
+    <Card title={t('Coming up')} to="/plans" link={t('All plans')}>
       <ul className="space-y-3 text-sm">
         {loose.map((h) => <HolidayRow key={`h-${h.holiday_id}`} card={h} onChange={onChange} />)}
         {all.map((l) => actions.has(l.key) ? <HolidayRow key={l.key} card={actions.get(l.key)} onChange={onChange} /> : (
@@ -106,9 +109,9 @@ function ComingUp({ coming, today, onChange }) {
               <span className="self-start"><Icon of={COMING_ICONS[l.kind]} /></span>
               <span className="min-w-0 flex-1">
                 <span className="block text-gray-800 dark:text-life-50">{l.name}</span>
-                {[l.years ? `${l.years} ${l.years === 1 ? 'year' : 'years'}` : l.not_started ? 'Not started yet' : l.next, l.time && `at ${clockWords(l.time) || l.time}`].filter(Boolean).length > 0 && <span className="block text-xs text-gray-600 dark:text-life-200">{[l.years ? `${l.years} ${l.years === 1 ? 'year' : 'years'}` : l.not_started ? 'Not started yet' : l.next, l.time && `at ${clockWords(l.time) || l.time}`].filter(Boolean).join(' · ')}</span>}
+                {subline(l).length > 0 && <span className="block text-xs text-gray-600 dark:text-life-200">{subline(l).join(' · ')}</span>}
               </span>
-              {l.late ? <Flag>{l.kind === 'renewal' ? 'Past due since' : 'Was due'} {shortDay(l.start_day)}</Flag> : <span className="text-xs text-gray-500 dark:text-life-300">{l.days_until === 0 ? (l.end_day === today ? 'today' : 'now') : inDays(l.start_day, today)}</span>}
+              {l.late ? <Flag>{l.kind === 'renewal' ? t('Past due since {day}', { day: shortDay(l.start_day) }) : t('Was due {day}', { day: shortDay(l.start_day) })}</Flag> : <span className="text-xs text-gray-500 dark:text-life-300">{l.days_until === 0 ? (l.end_day === today ? t('today') : t('now')) : inDays(l.start_day, today)}</span>}
             </Link>
           </li>
         ))}
@@ -144,7 +147,7 @@ export default function Home({ user }) {
   const wantsMail = Boolean(s && s.cards.includes('mail'));
   useEffect(() => { if (wantsMail) axios.get('/api/mail/glance').then(({ data }) => setPost(data)).catch(() => setPost(false)); }, [wantsMail]);
   if (s === null) return null;
-  if (s === false) return <div className="text-sm text-gray-500 dark:text-life-300"><p>The front page didn't load. Try again in a moment.</p><Details error={loadWhy} /></div>;
+  if (s === false) return <div className="text-sm text-gray-500 dark:text-life-300"><p>{t("The front page didn't load. Try again in a moment.")}</p><Details error={loadWhy} /></div>;
   const shows = (key) => s.cards.includes(key);
   const today = s.day;
 
@@ -154,14 +157,14 @@ export default function Home({ user }) {
     jot: shows('jot') && <div className="col-span-full"><JotLine /></div>,
     ask: <div data-home-ask className="col-span-full space-y-3 empty:hidden"><AskCard /><TripCard /><AskBack /></div>,
     days: shows('days') && (
-        <Card title="The next three days" to="/calendar" link="Calendar" lead={s.first === 'days'}>
+        <Card title={t('The next three days')} to="/calendar" link={t('Calendar')} lead={s.first === 'days'}>
           <div className="space-y-3">
             {prepSoon.length > 0 && (
               <div data-section="prep-soon">
-                <h3 className="text-xs font-semibold uppercase tracking-wide text-life-600 dark:text-life-300">Prep</h3>
+                <h3 className="text-xs font-semibold uppercase tracking-wide text-life-600 dark:text-life-300">{t('Prep')}</h3>
                 <ul className="mt-1 space-y-1">
                   {prepSoon.map((p) => (
-                    <li key={p.key}><Link to="/week" className="flex items-start gap-2 text-sm text-gray-800 hover:underline dark:text-life-50">{p.thaw ? `${p.words}.${p.thaw.cold_water ? ` ${p.thaw.cold_water}` : ''}` : `${p.words}: ${p.label}`}<span className="text-xs text-gray-500 dark:text-life-300">for {p.what}</span></Link></li>
+                    <li key={p.key}><Link to="/week" className="flex items-start gap-2 text-sm text-gray-800 hover:underline dark:text-life-50">{p.thaw ? `${p.words}.${p.thaw.cold_water ? ` ${p.thaw.cold_water}` : ''}` : `${p.words}: ${p.label}`}<span className="text-xs text-gray-500 dark:text-life-300">{t('for {what}', { what: p.what })}</span></Link></li>
                   ))}
                 </ul>
               </div>
@@ -169,7 +172,7 @@ export default function Home({ user }) {
             {s.days.map((d) => (
               <div key={d.day}>
                 <h3 className="text-xs font-semibold uppercase tracking-wide text-life-600 dark:text-life-300">{dayName(d.day, today)}</h3>
-                {d.entries.length === 0 ? <Quiet>Nothing planned.</Quiet> : (
+                {d.entries.length === 0 ? <Quiet>{t('Nothing planned.')}</Quiet> : (
                   <ul className="mt-1 space-y-1">
                     {d.entries.map((e, i) => {
                       const body = (
@@ -191,8 +194,8 @@ export default function Home({ user }) {
     routines: shows('routines') && <RoutinesCard />,
     garden: shows('garden') && <GardenCard />,
     weather: shows('weather') && s.weather && (
-        <Card title={s.weather.place.name} to="/settings" link="Weather settings">
-          {!s.weather.forecast ? <Quiet>The forecast didn't load. Try again in a moment.</Quiet> : (
+        <Card title={s.weather.place.name} to="/settings" link={t('Weather settings')}>
+          {!s.weather.forecast ? <Quiet>{t("The forecast didn't load. Try again in a moment.")}</Quiet> : (
             <div className="space-y-3">
               <p className="flex items-center gap-3 text-gray-800 dark:text-life-50">
                 <span className="text-4xl"><Weather mark={s.weather.forecast.now.icon} size={36} /></span>
@@ -208,18 +211,18 @@ export default function Home({ user }) {
                   </li>
                 ))}
               </ul>
-              <p className="text-[11px] text-gray-400 dark:text-life-400">From Open-Meteo, in °{s.weather.place.units.toUpperCase()}</p>
+              <p className="text-[11px] text-gray-400 dark:text-life-400">{t('From Open-Meteo, in °{units}', { units: s.weather.place.units.toUpperCase() })}</p>
             </div>
           )}
         </Card>
       ),
     mail: shows('mail') && (
-        <Card title="Email" to="/mail" link="Inbox">
-          {post === null ? <Quiet>Reading your inbox…</Quiet> : post === false ? <Quiet>Your inbox didn't load. Try again in a moment.</Quiet> : (
+        <Card title={t('Email')} to="/mail" link={t('Inbox')}>
+          {post === null ? <Quiet>{t('Reading your inbox…')}</Quiet> : post === false ? <Quiet>{t("Your inbox didn't load. Try again in a moment.")}</Quiet> : (
             <div className="space-y-3">
               {post.map((a) => (
                 <div key={a.id}>
-                  <p className="text-xs text-gray-500 dark:text-life-300">{a.address} · {a.problem ? 'couldn’t be read' : a.unread === 0 ? 'nothing unread' : `${a.unread} unread`}</p>
+                  <p className="text-xs text-gray-500 dark:text-life-300">{a.address} · {a.problem ? t('couldn’t be read') : a.unread === 0 ? t('nothing unread') : t('{n} unread', { n: a.unread })}</p>
                   {a.problem && <p className="mt-1 rounded-lg bg-honey-100 px-3 py-1.5 text-sm text-honey-700">{a.problem}</p>}
                   {a.newest.length > 0 && (
                     <ul className="mt-1 space-y-1">
@@ -242,15 +245,15 @@ export default function Home({ user }) {
       ),
     coming: shows('coming') && (s.coming.lines.length > 0 || s.coming.holidays.length > 0 || s.coming.upkeep.length > 0) && <ComingUp coming={s.coming} today={today} onChange={load} />,
     kitchen: shows('kitchen') && (
-        <Card title="Cooking" to="/week" link="The week" lead={s.first === 'kitchen'}>
-          {s.kitchen.meals.length === 0 ? <Quiet>No meals planned for today.</Quiet> : (
+        <Card title={t('Cooking')} to="/week" link={t('The week')} lead={s.first === 'kitchen'}>
+          {s.kitchen.meals.length === 0 ? <Quiet>{t('No meals planned for today.')}</Quiet> : (
             <ul className="space-y-1">
               {s.kitchen.meals.map((m) => (
                 <li key={m.id} className="flex items-baseline gap-2 text-sm">
-                  <span className="w-20 text-xs capitalize text-gray-500 dark:text-life-300">{m.meal}</span>
+                  <span className="w-20 text-xs capitalize text-gray-500 dark:text-life-300">{t(m.meal)}</span>
                   {m.recipe_id ? <Link to={`/recipes/${m.recipe_id}`} className="flex min-h-11 flex-1 items-center text-gray-800 hover:underline dark:text-life-50">{m.recipe_title}</Link>
                     : <span className="flex-1 text-gray-800 dark:text-life-50">{m.title}</span>}
-                  {m.cooked_on && <span className="text-xs text-gray-400">cooked</span>}
+                  {m.cooked_on && <span className="text-xs text-gray-400">{t('cooked')}</span>}
                 </li>
               ))}
             </ul>
@@ -258,39 +261,41 @@ export default function Home({ user }) {
           {s.kitchen.short.length > 0 && (
             <ul className="mt-3 space-y-1 rounded-lg bg-honey-100 px-3 py-2 text-sm text-honey-700">
               {s.kitchen.short.map((x) => (
-                <li key={`${x.day}-${x.meal}-${x.label}`}>{dayName(x.day, today)} {x.meal} needs {x.need} × {x.label}{x.have === null ? ', not in your things' : `; you have ${x.have}`}</li>
+                <li key={`${x.day}-${x.meal}-${x.label}`}>{x.have === null
+                  ? t('{day} {meal} needs {need} × {label}, not in your things', { day: dayName(x.day, today), meal: t(x.meal), need: x.need, label: x.label })
+                  : t('{day} {meal} needs {need} × {label}; you have {have}', { day: dayName(x.day, today), meal: t(x.meal), need: x.need, label: x.label, have: x.have })}</li>
               ))}
             </ul>
           )}
           {s.kitchen.use_up && (
             <p className="mt-3 text-sm">
               <Link to="/pantry" className="text-gray-800 hover:underline dark:text-life-50">
-                Use up soon: {s.kitchen.use_up.soon.join(', ')}.{s.kitchen.use_up.suggestion && ` ${s.kitchen.use_up.suggestion.title} uses ${s.kitchen.use_up.suggestion.uses.join(' and ')}.`}
+                {t('Use up soon: {foods}.', { foods: s.kitchen.use_up.soon.join(', ') })}{s.kitchen.use_up.suggestion && ` ${t('{title} uses {foods}.', { title: s.kitchen.use_up.suggestion.title, foods: s.kitchen.use_up.suggestion.uses.join(` ${t('and')} `) })}`}
               </Link>
             </p>
           )}
           {s.kitchen.eat_soon.length > 0 && (
             <p className="mt-3 text-sm" data-eat-soon>
               <Link to="/pantry" className="text-gray-800 hover:underline dark:text-life-50">
-                <span className="font-medium">Eat soon:</span> {s.kitchen.eat_soon.map((l) => `${l.label} (${l.days_left < 0 ? 'past its last day' : l.days_left === 0 ? 'today' : 'tomorrow'})`).join(', ')}
+                <span className="font-medium">{t('Eat soon:')}</span> {s.kitchen.eat_soon.map((l) => (l.days_left < 0 ? t('{label} (past its last day)', { label: l.label }) : l.days_left === 0 ? t('{label} (today)', { label: l.label }) : t('{label} (tomorrow)', { label: l.label }))).join(', ')}
               </Link>
             </p>
           )}
           <p className="mt-3 text-sm">
-            <Link to="/groceries" className="text-life-700 hover:underline dark:text-life-100">{s.kitchen.to_buy === 0 ? 'Nothing on the grocery list' : `${s.kitchen.to_buy} to buy on the grocery list`} →</Link>
+            <Link to="/groceries" className="text-life-700 hover:underline dark:text-life-100">{s.kitchen.to_buy === 0 ? t('Nothing on the grocery list') : t('{n} to buy on the grocery list', { n: s.kitchen.to_buy })} →</Link>
           </p>
         </Card>
       ),
     coupons: shows('coupons') && (
-        <Card title="Coupons about to run out" to="/groceries" link="Groceries">
-          {s.coupons.soon.length === 0 ? <Quiet>None run out this week.</Quiet> : (
+        <Card title={t('Coupons about to run out')} to="/groceries" link={t('Groceries')}>
+          {s.coupons.soon.length === 0 ? <Quiet>{t('None run out this week.')}</Quiet> : (
             <ul className="space-y-1 text-sm">
               {s.coupons.soon.map((c) => (
                 <li key={c.id} className="flex items-baseline gap-2">
                   <span className="self-start"><Icon of="coupon" /></span>
                   <span className="flex-1 text-gray-800 dark:text-life-50">{c.label}
-                    <span className="ml-2 text-xs text-gray-500 dark:text-life-300">{c.percent_off !== null ? `${c.percent_off}% off` : `${s.coupons.currency}${(c.cents_off / 100).toFixed(2)} off`}{c.store ? ` · ${c.store}` : ''}</span></span>
-                  {c.days_left <= 1 ? <Flag>{c.days_left === 0 ? 'last day' : 'tomorrow'}</Flag> : <span className="text-xs text-gray-500 dark:text-life-300">{c.days_left} days left</span>}
+                    <span className="ml-2 text-xs text-gray-500 dark:text-life-300">{c.percent_off !== null ? t('{n}% off', { n: c.percent_off }) : t('{amount} off', { amount: `${s.coupons.currency}${(c.cents_off / 100).toFixed(2)}` })}{c.store ? ` · ${c.store}` : ''}</span></span>
+                  {c.days_left <= 1 ? <Flag>{c.days_left === 0 ? t('last day') : t('tomorrow')}</Flag> : <span className="text-xs text-gray-500 dark:text-life-300">{t('{n} days left', { n: c.days_left })}</span>}
                 </li>
               ))}
             </ul>
@@ -298,31 +303,31 @@ export default function Home({ user }) {
         </Card>
       ),
     pantry: shows('pantry') && (
-        <Card title="Pantry" to="/pantry">
-          {s.pantry.low.length === 0 && s.pantry.expiring.length === 0 && !(s.pantry.seals || []).length ? <Quiet>Nothing running low, nothing to use up.</Quiet> : (
+        <Card title={t('Pantry')} to="/pantry">
+          {s.pantry.low.length === 0 && s.pantry.expiring.length === 0 && !(s.pantry.seals || []).length ? <Quiet>{t('Nothing running low, nothing to use up.')}</Quiet> : (
             <div className="space-y-2 text-sm text-gray-800 dark:text-life-50">
               <SealCheck seals={s.pantry.seals} onChanged={load} />
               {s.pantry.expiring.length > 0 && (
-                <p><span className="font-medium">Check the dates:</span> {s.pantry.expiring.map((p) => `${p.name} (${p.days_left < 0 ? 'past its date' : p.days_left === 0 ? 'today' : `${p.days_left} days`})`).join(', ')}</p>
+                <p><span className="font-medium">{t('Check the dates:')}</span> {s.pantry.expiring.map((p) => (p.days_left < 0 ? t('{name} (past its date)', { name: p.name }) : p.days_left === 0 ? t('{name} (today)', { name: p.name }) : t('{name} ({n} days)', { name: p.name, n: p.days_left }))).join(', ')}</p>
               )}
-              {s.pantry.low.length > 0 && <p><span className="font-medium">Running low:</span> {s.pantry.low.join(', ')}</p>}
+              {s.pantry.low.length > 0 && <p><span className="font-medium">{t('Running low:')}</span> {s.pantry.low.join(', ')}</p>}
             </div>
           )}
         </Card>
       ),
     projects: shows('projects') && (
-        <Card title="Projects" to="/projects" link="All projects">
-          {s.projects.length === 0 ? <Quiet>Nothing underway.</Quiet> : (
+        <Card title={t('Projects')} to="/projects" link={t('All projects')}>
+          {s.projects.length === 0 ? <Quiet>{t('Nothing underway.')}</Quiet> : (
             <ul className="divide-y divide-life-50 dark:divide-life-700">
               {s.projects.map((p) => (
                 <li key={p.id}>
                   <Link to={`/projects/${p.id}`} className="flex items-start gap-2 py-1.5 hover:underline">
                     <span className="flex-1">
                       <span className="block text-sm text-gray-800 dark:text-life-50">{p.name}</span>
-                      <span className="block text-xs text-gray-500 dark:text-life-300">{[STATUS[p.status], p.due_on && `wanted by ${shortDay(p.due_on)}`, p.minutes > 0 && minutesText(p.minutes)].filter(Boolean).join(' · ')}</span>
+                      <span className="block text-xs text-gray-500 dark:text-life-300">{[STATUS[p.status] && t(STATUS[p.status]), p.due_on && t('wanted by {day}', { day: shortDay(p.due_on) }), p.minutes > 0 && minutesText(p.minutes)].filter(Boolean).join(' · ')}</span>
                     </span>
-                    {p.short_count > 0 && <Flag>short of {p.short_count}</Flag>}
-                    {p.budget?.over > 0 && <Flag>over by {moneyText(p.budget.over, p.budget.currency)}</Flag>}
+                    {p.short_count > 0 && <Flag>{t('short of {n}', { n: p.short_count })}</Flag>}
+                    {p.budget?.over > 0 && <Flag>{t('over by {amount}', { amount: moneyText(p.budget.over, p.budget.currency) })}</Flag>}
                   </Link>
                 </li>
               ))}
@@ -331,8 +336,8 @@ export default function Home({ user }) {
         </Card>
       ),
     upkeep: shows('upkeep') && (
-        <Card title="Upkeep" to="/things/upkeep" lead={s.first === 'upkeep'}>
-          {s.upkeep.length === 0 ? <Quiet>Nothing due around the home.</Quiet> : (
+        <Card title={t('Upkeep')} to="/things/upkeep" lead={s.first === 'upkeep'}>
+          {s.upkeep.length === 0 ? <Quiet>{t('Nothing due around the home.')}</Quiet> : (
             <ul className="space-y-1 text-sm">
               {s.upkeep.map((j) => (
                 <li key={j.id} className="flex flex-wrap items-baseline gap-x-2">
@@ -345,8 +350,8 @@ export default function Home({ user }) {
         </Card>
       ),
     services: shows('services') && (
-        <Card title="Home lab" to="/manual/services" link="All links">
-          {s.services.length === 0 ? <Quiet>Pin a link in Home lab to open it from here.</Quiet> : (
+        <Card title={t('Home lab')} to="/manual/services" link={t('All links')}>
+          {s.services.length === 0 ? <Quiet>{t('Pin a link in Home lab to open it from here.')}</Quiet> : (
             <ul className="divide-y divide-life-50 dark:divide-life-700">
               {s.services.map((v) => (
                 <li key={v.id} className="flex flex-wrap items-center gap-3 py-2">
@@ -361,13 +366,13 @@ export default function Home({ user }) {
       ),
     things: <>
         {shows('things') && (
-        <Card title="Things" to="/things" lead={s.first === 'things'}>
-          {s.things.low.length === 0 ? <Quiet>{s.things.total === 0 ? 'Nothing cataloged yet.' : `${s.things.total} ${s.things.total === 1 ? 'thing' : 'things'}, none running low.`}</Quiet> : (
+        <Card title={t('Things')} to="/things" lead={s.first === 'things'}>
+          {s.things.low.length === 0 ? <Quiet>{s.things.total === 0 ? t('Nothing cataloged yet.') : plural(s.things.total, '{n} thing, none running low.', '{n} things, none running low.')}</Quiet> : (
             <ul className="space-y-1 text-sm">
-              {s.things.low.map((t) => (
-                <li key={t.id} className="flex items-baseline gap-2">
-                  <span className="flex-1 text-gray-800 dark:text-life-50"><Link to={`/things/${t.id}`} className="hover:underline">{t.name}</Link> <span className="text-xs text-gray-500 dark:text-life-300">{t.kind}</span></span>
-                  <Flag>low: {t.amount}</Flag>
+              {s.things.low.map((thing) => (
+                <li key={thing.id} className="flex items-baseline gap-2">
+                  <span className="flex-1 text-gray-800 dark:text-life-50"><Link to={`/things/${thing.id}`} className="hover:underline">{thing.name}</Link> <span className="text-xs text-gray-500 dark:text-life-300">{thing.kind}</span></span>
+                  <Flag>{t('low: {amount}', { amount: thing.amount })}</Flag>
                 </li>
               ))}
             </ul>
@@ -375,53 +380,53 @@ export default function Home({ user }) {
         </Card>
       )}
         {shows('things') && s.ammo?.length > 0 && (
-        <Card title="Ammunition running low" to="/things">
+        <Card title={t('Ammunition running low')} to="/things">
           <ul className="space-y-1 text-sm">
-            {s.ammo.map((t) => (
-              <li key={t.id} className="flex items-baseline gap-2">
-                <span className="flex-1 text-gray-800 dark:text-life-50"><Link to={`/things/${t.id}`} className="hover:underline">{t.name}</Link>{t.caliber && <span className="text-xs text-gray-500 dark:text-life-300"> {t.caliber}</span>}</span>
-                <Flag>low: {t.amount}</Flag>
+            {s.ammo.map((thing) => (
+              <li key={thing.id} className="flex items-baseline gap-2">
+                <span className="flex-1 text-gray-800 dark:text-life-50"><Link to={`/things/${thing.id}`} className="hover:underline">{thing.name}</Link>{thing.caliber && <span className="text-xs text-gray-500 dark:text-life-300"> {thing.caliber}</span>}</span>
+                <Flag>{t('low: {amount}', { amount: thing.amount })}</Flag>
               </li>
             ))}
           </ul>
-          <p className="mt-1 text-xs text-gray-500 dark:text-life-300">Only visible to you.</p>
+          <p className="mt-1 text-xs text-gray-500 dark:text-life-300">{t('Only visible to you.')}</p>
         </Card>
       )}
       </>,
     collection: shows('collection') && (
-        <Card title="Collection" to="/media">
-          {s.collection.total === 0 ? <Quiet>Nothing in the collection yet.</Quiet> : (
+        <Card title={t('Collection')} to="/media">
+          {s.collection.total === 0 ? <Quiet>{t('Nothing in the collection yet.')}</Quiet> : (
             <div className="space-y-2 text-sm text-gray-800 dark:text-life-50">
-              <p className="text-xs text-gray-500 dark:text-life-300">{s.collection.total} titles{s.collection.wanted ? ` · ${s.collection.wanted} wanted` : ''}</p>
+              <p className="text-xs text-gray-500 dark:text-life-300">{s.collection.wanted ? t('{n} titles · {wanted} wanted', { n: s.collection.total, wanted: s.collection.wanted }) : t('{n} titles', { n: s.collection.total })}</p>
               {s.collection.added?.length > 0 && (
                 <div data-new-titles>
-                  <p className="font-medium">New</p>
-                  <ul className="mt-1 flex w-0 min-w-full gap-2 overflow-x-auto pb-1" aria-label="New in the collection">
-                    {s.collection.added.map((t) => (
-                      <li key={t.id} className="w-16 flex-none">
-                        <Link to={`/media/${t.id}`} className="block" aria-label={t.title}>
-                          {typeof t.cover === 'string' && t.cover.startsWith('/api/')
-                            ? <img src={t.cover} alt="" loading="lazy" className="h-24 w-16 rounded object-cover" />
-                            : <span aria-hidden="true" className="flex h-24 w-16 items-center justify-center rounded bg-life-50 dark:bg-life-700"><Icon of={t.type} size={24} /></span>}
-                          <span className="mt-1 block break-words text-[11px] leading-tight text-gray-700 dark:text-life-100">{t.title}</span>
+                  <p className="font-medium">{t('New')}</p>
+                  <ul className="mt-1 flex w-0 min-w-full gap-2 overflow-x-auto pb-1" aria-label={t('New in the collection')}>
+                    {s.collection.added.map((title) => (
+                      <li key={title.id} className="w-16 flex-none">
+                        <Link to={`/media/${title.id}`} className="block" aria-label={title.title}>
+                          {typeof title.cover === 'string' && title.cover.startsWith('/api/')
+                            ? <img src={title.cover} alt="" loading="lazy" className="h-24 w-16 rounded object-cover" />
+                            : <span aria-hidden="true" className="flex h-24 w-16 items-center justify-center rounded bg-life-50 dark:bg-life-700"><Icon of={title.type} size={24} /></span>}
+                          <span className="mt-1 block break-words text-[11px] leading-tight text-gray-700 dark:text-life-100">{title.title}</span>
                         </Link>
                       </li>
                     ))}
                   </ul>
                   {s.collection.added_count > s.collection.added.length && (
-                    <Link to="/media?sort=added" className="inline-flex min-h-[44px] items-center text-sm text-life-600 underline dark:text-life-200">and {s.collection.added_count - s.collection.added.length} more</Link>
+                    <Link to="/media?sort=added" className="inline-flex min-h-[44px] items-center text-sm text-life-600 underline dark:text-life-200">{t('and {n} more', { n: s.collection.added_count - s.collection.added.length })}</Link>
                   )}
                 </div>
               )}
               {s.collection.lent.length > 0 && (
-                <p><span className="font-medium">Lent out:</span> {s.collection.lent.map((l, i) => (
-                  <span key={`${l.id}-${l.to}`}>{i > 0 && ', '}<Link to={`/media/${l.id}`} className="hover:underline">{l.title}</Link> (with {l.to})</span>
+                <p><span className="font-medium">{t('Lent out:')}</span> {s.collection.lent.map((l, i) => (
+                  <span key={`${l.id}-${l.to}`}>{i > 0 && ', '}<Link to={`/media/${l.id}`} className="hover:underline">{l.title}</Link> {t('(with {name})', { name: l.to })}</span>
                 ))}</p>
               )}
               {s.collection.lately.length > 0 && (
                 <ul className="space-y-1">
-                  {s.collection.lately.map((t) => (
-                    <li key={t.id}><Link to={`/media/${t.id}`} className="hover:underline"><Icon of={t.type} /> {t.title}</Link> <span className="text-xs text-gray-500 dark:text-life-300">{t.day}</span></li>
+                  {s.collection.lately.map((title) => (
+                    <li key={title.id}><Link to={`/media/${title.id}`} className="hover:underline"><Icon of={title.type} /> {title.title}</Link> <span className="text-xs text-gray-500 dark:text-life-300">{title.day}</span></li>
                   ))}
                 </ul>
               )}
@@ -430,15 +435,15 @@ export default function Home({ user }) {
         </Card>
       ),
     week: shows('week') && (
-        <Card title="This week in numbers">
+        <Card title={t('This week in numbers')}>
           <ul className="grid grid-cols-2 gap-2 sm:grid-cols-3">
-            {s.week.events !== null && <Number n={s.week.events} label={s.week.events === 1 ? 'thing on the calendar' : 'things on the calendar'} />}
-            {s.week.meals_planned !== null && <Number n={s.week.meals_planned} label={s.week.meals_planned === 1 ? 'meal planned' : 'meals planned'} />}
-            {s.week.meals_cooked !== null && <Number n={s.week.meals_cooked} label="cooked so far" />}
-            {s.week.minutes !== null && <Number n={s.week.minutes === 0 ? '0' : minutesText(s.week.minutes)} label={`on projects, over ${s.week.sessions} ${s.week.sessions === 1 ? 'sitting' : 'sittings'}`} />}
-            {s.week.enjoyed !== null && <Number n={s.week.enjoyed} label="watched, read or heard" />}
+            {s.week.events !== null && <Number n={s.week.events} label={plural(s.week.events, 'thing on the calendar', 'things on the calendar')} />}
+            {s.week.meals_planned !== null && <Number n={s.week.meals_planned} label={plural(s.week.meals_planned, 'meal planned', 'meals planned')} />}
+            {s.week.meals_cooked !== null && <Number n={s.week.meals_cooked} label={t('cooked so far')} />}
+            {s.week.minutes !== null && <Number n={s.week.minutes === 0 ? '0' : minutesText(s.week.minutes)} label={plural(s.week.sessions, 'on projects, over {n} sitting', 'on projects, over {n} sittings')} />}
+            {s.week.enjoyed !== null && <Number n={s.week.enjoyed} label={t('watched, read or heard')} />}
           </ul>
-          <p className="mt-2 text-[11px] text-gray-400 dark:text-life-400">Monday {fromDateInput(s.week.start).toLocaleDateString(dateLocale(), { day: 'numeric', month: 'short' })} to Sunday {fromDateInput(s.week.end).toLocaleDateString(dateLocale(), { day: 'numeric', month: 'short' })}</p>
+          <p className="mt-2 text-[11px] text-gray-400 dark:text-life-400">{t('Monday {start} to Sunday {end}', { start: fromDateInput(s.week.start).toLocaleDateString(dateLocale(), { day: 'numeric', month: 'short' }), end: fromDateInput(s.week.end).toLocaleDateString(dateLocale(), { day: 'numeric', month: 'short' }) })}</p>
         </Card>
       ),
   };
@@ -454,7 +459,7 @@ export default function Home({ user }) {
           <h1 className="text-2xl font-semibold text-life-800 dark:text-life-50">{greeting()}{onDevice() && user.name === user.username ? '' : `, ${user.name ?? user.username}`}</h1>
           <p className="text-sm text-gray-600 dark:text-life-200">{fromDateInput(today).toLocaleDateString(dateLocale(), { weekday: 'long', day: 'numeric', month: 'long' })}</p>
         </div>
-        <button type="button" onClick={() => setChoosing(true)} className={quietButtonClass}>Customize</button>
+        <button type="button" onClick={() => setChoosing(true)} className={quietButtonClass}>{t('Customize')}</button>
       </div>
 
       <TickerTip />
@@ -463,14 +468,14 @@ export default function Home({ user }) {
 
       <DontForget cards={s.cards} />
 
-      {s.cards.length === 0 && <div className={`${cardClass} text-center text-sm text-gray-500 dark:text-life-200`}>Every card is hidden. Tap Customize to bring some back.</div>}
+      {s.cards.length === 0 && <div className={`${cardClass} text-center text-sm text-gray-500 dark:text-life-200`}>{t('Every card is hidden. Tap Customize to bring some back.')}</div>}
 
       <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-3">
         {rows.map((key) => <Fragment key={key}>{parts[key]}</Fragment>)}
       </div>
 
       {choosing && (
-        <Modal title="Customize Home" onClose={() => setChoosing(false)}>
+        <Modal title={t('Customize Home')}onClose={() => setChoosing(false)}>
           <CardChooser summary={s} onDone={(data) => { setS(data); setChoosing(false); }} />
         </Modal>
       )}
@@ -525,7 +530,7 @@ function CardChooser({ summary, onDone }) {
       const n = orderRef.current.length;
       setOrder((now) => placeAt(now, d.key, d.to));
       setHow('custom');
-      setSaid(`${by[d.key].label} is now ${d.to + 1} of ${n}.`);
+      setSaid(t('{label} is now {place} of {total}.', { label: by[d.key].label, place: d.to + 1, total: n }));
       moved.current = { key: d.key, step: d.to < d.from ? -1 : 1, to: d.to, last: n - 1 };
     }
   };
@@ -601,7 +606,7 @@ function CardChooser({ summary, onDone }) {
     [next[from], next[to]] = [next[to], next[from]];
     setOrder(next);
     setHow('custom');
-    setSaid(`${by[key].label} is now ${to + 1} of ${next.length}.`);
+    setSaid(t('{label} is now {place} of {total}.', { label: by[key].label, place: to + 1, total: next.length }));
     moved.current = { key, step, to, last: next.length - 1 };
   };
   // After a move the focus stays on the same button of the card that moved; when that button is now off, it goes to the other one.
@@ -624,7 +629,7 @@ function CardChooser({ summary, onDone }) {
     setShown([...usual]);
     setHow('usual');
     setProblem('');
-    setSaid('Back to the usual order, with every card shown. Nothing changes until you save.');
+    setSaid(t('Back to the usual order, with every card shown. Nothing changes until you save.'));
   };
   const save = async () => {
     if (saving) return;
@@ -638,7 +643,7 @@ function CardChooser({ summary, onDone }) {
       const { data } = await axios.put('/api/home/cards', body);
       onDone(data);
     } catch (err) {
-      setProblem(errorMessage(err, "That didn't save. Try again."));
+      setProblem(errorMessage(err, t("That didn't save. Try again.")));
       setSaving(false);
     }
   };
@@ -646,8 +651,8 @@ function CardChooser({ summary, onDone }) {
   return (
     <div className="space-y-3">
       <div className="text-sm text-gray-600 dark:text-life-100">
-        <p>{canMove ? 'Check the cards you want. Drag them, or use the arrows, to put them in order.' : 'Check the cards you want.'}</p>
-        <p>Hiding a card deletes nothing.</p>
+        <p>{canMove ? t('Check the cards you want. Drag them, or use the arrows, to put them in order.') : t('Check the cards you want.')}</p>
+        <p>{t('Hiding a card deletes nothing.')}</p>
       </div>
       <ul ref={list} className={`relative divide-y divide-life-100 dark:divide-life-700 ${view ? 'select-none' : ''}`}>
         {order.map((key, i) => {
@@ -673,8 +678,8 @@ function CardChooser({ summary, onDone }) {
                 </span>
               </label>
               {canMove && <span className="ml-auto flex gap-2">
-              <button type="button" data-move="up" onClick={() => move(key, -1)} disabled={i === 0} aria-label={`Move ${c.label} up`} className={arrow}><span aria-hidden="true">↑</span></button>
-              <button type="button" data-move="down" onClick={() => move(key, 1)} disabled={i === order.length - 1} aria-label={`Move ${c.label} down`} className={arrow}><span aria-hidden="true">↓</span></button>
+              <button type="button" data-move="up" onClick={() => move(key, -1)} disabled={i === 0} aria-label={t('Move {label} up', { label: c.label })} className={arrow}><span aria-hidden="true">↑</span></button>
+              <button type="button" data-move="down" onClick={() => move(key, 1)} disabled={i === order.length - 1} aria-label={t('Move {label} down', { label: c.label })} className={arrow}><span aria-hidden="true">↓</span></button>
               </span>}
             </li>
           );
@@ -682,14 +687,14 @@ function CardChooser({ summary, onDone }) {
       </ul>
       <p role="status" aria-live="polite" className="sr-only">{said}</p>
       <HowThisWorks>
-        <p>You only get cards for the sections you use. Change those in Settings, under "What Life Is looks after".</p>
-        {onDevice() ? <p>Email is an outside service. Turn it on in Settings, under "Connections".</p> : <p>The weather and email are outside services. Turn them on in Settings, under "Connections".</p>}
-        <p>A card that is not in this list keeps its place, and stays hidden if you hid it, for when it comes back.</p>
+        <p>{t('You only get cards for the sections you use. Change those in Settings, under "What Life Is looks after".')}</p>
+        {onDevice() ? <p>{t('Email is an outside service. Turn it on in Settings, under "Connections".')}</p> : <p>{t('The weather and email are outside services. Turn them on in Settings, under "Connections".')}</p>}
+        <p>{t('A card that is not in this list keeps its place, and stays hidden if you hid it, for when it comes back.')}</p>
       </HowThisWorks>
       {problem && <p role="alert" className="text-sm text-red-600 dark:text-red-300">{problem}</p>}
       <div className="flex flex-wrap items-center justify-between gap-2">
-        {canMove ? <button type="button" onClick={usualAgain} disabled={saving} className={`${quietButtonClass} min-h-11`}>Back to the usual</button> : <span />}
-        <button type="button" onClick={save} disabled={saving} className={`${buttonClass} min-h-11`}>{saving ? 'Saving…' : 'Save'}</button>
+        {canMove ? <button type="button" onClick={usualAgain} disabled={saving} className={`${quietButtonClass} min-h-11`}>{t('Back to the usual')}</button> : <span />}
+        <button type="button" onClick={save} disabled={saving} className={`${buttonClass} min-h-11`}>{saving ? t('Saving…') : t('Save')}</button>
       </div>
     </div>
   );
