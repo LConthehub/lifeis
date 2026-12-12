@@ -19,7 +19,6 @@ import { whoText, whenText } from './Mail';
 import { money as moneyText } from '../components/Budget';
 import { clockWords, timesInWords } from '../clock';
 import Modal, { buttonClass, quietButtonClass, cardClass, HowThisWorks, shortDay, fromDateInput, minutesText, toDateInput, Details, errorDetails, errorMessage } from '../components/ui';
-import { TickerTip } from '../components/Ticker';
 
 /** A weather mark from the server: an icon where there is one, else the mark as sent. */
 const Weather = ({ mark, size }) => (hasIcon(mark) ? <Icon of={mark} size={size} /> : <span aria-hidden="true">{mark}</span>);
@@ -35,12 +34,17 @@ const dayName = (day, today) => {
   return n === 0 ? 'Today' : n === 1 ? 'Tomorrow' : fromDateInput(day).toLocaleDateString(undefined, { weekday: 'long' });
 };
 
+/** A box takes a whole row on a wide screen when it is Wide, and half a row when it is Normal. A phone has one column. */
+const WIDE = 'md:col-span-2';
+/** What is wide when the server doesn't say (an older Life Is). core/src/home.ts has the same two. */
+const USUAL_WIDE = ['forget', 'days'];
+
 /** `lead`: the card the person said matters most to them. It is put first in the page order (see `placed` in Home), not by CSS. */
-function Card({ title, to, link = 'Open', lead = false, children }) {
+function Card({ title, to, link = 'Open', lead = false, className = '', children }) {
   return (
-    <section className={cardClass} aria-label={title} data-lead={lead ? 'true' : undefined}>
-      <div className="mb-2 flex items-baseline gap-2">
-        <h2 className="flex-1 font-semibold text-life-800 dark:text-life-50">{title}</h2>
+    <section className={`${cardClass} ${className}`} aria-label={title} data-lead={lead ? 'true' : undefined}>
+      <div className="mb-2 flex flex-wrap items-center gap-x-2">
+        <h2 className="mr-auto font-semibold text-life-800 dark:text-life-50">{title}</h2>
         {to && <Link to={to} className="inline-flex min-h-11 items-center text-xs text-life-600 hover:underline dark:text-life-200">{link} →</Link>}
       </div>
       {children}
@@ -87,7 +91,7 @@ const COMING_ICONS = { trip: 'trip', gathering: 'plan', birthday: 'birthday', re
  * step. A holiday with something to do now (start planning, take down, notes for next year) shows its own line
  * with that step. A renewal or a once-a-year job coming due sits among them by date. Not shown at all when there is nothing.
  */
-function ComingUp({ coming, today, onChange }) {
+function ComingUp({ coming, today, onChange, className }) {
   const actions = new Map(coming.holidays.map((h) => [`holiday-${h.holiday_id}`, h]));
   const onList = new Set(coming.lines.map((l) => l.key));
   const loose = coming.holidays.filter((h) => !onList.has(`holiday-${h.holiday_id}`));
@@ -96,7 +100,7 @@ function ComingUp({ coming, today, onChange }) {
     link: `/things/upkeep/${j.id}`, next: j.kind === 'renewal' ? 'Renewal' : 'Yearly upkeep', late: j.days_until < 0 }));
   const all = [...coming.lines, ...upkeepLines].sort((a, b) => (a.late === b.late ? a.start_day.localeCompare(b.start_day) : a.late ? -1 : 1));
   return (
-    <Card title="Coming up" to="/plans" link="All plans">
+    <Card title="Coming up" to="/plans" link="All plans" className={className}>
       <ul className="space-y-3 text-sm">
         {loose.map((h) => <HolidayRow key={`h-${h.holiday_id}`} card={h} onChange={onChange} />)}
         {all.map((l) => actions.has(l.key) ? <HolidayRow key={l.key} card={actions.get(l.key)} onChange={onChange} /> : (
@@ -146,18 +150,20 @@ export default function Home({ user }) {
   if (s === false) return <div className="text-sm text-gray-500 dark:text-life-300"><p>The front page didn't load. Try again in a moment.</p><Details error={loadWhy} /></div>;
   const shows = (key) => s.cards.includes(key);
   const today = s.day;
+  const wide = s.wide ?? USUAL_WIDE;
+  const size = (key) => (wide.includes(key) ? WIDE : '');
 
   // Every card, by its key. They are shown in the order of `s.cards`, in the real page order (not by CSS), so a keyboard and a screen reader get the order the eyes do.
   // A card with nothing to show is `false` and leaves no box. Keys stay put, so a move never mounts a card again or fetches its data again.
   const parts = {
-    jot: shows('jot') && <div className="col-span-full"><JotLine /></div>,
-    ask: <div data-home-ask className="col-span-full space-y-3 empty:hidden"><AskCard /><TripCard /><AskBack /></div>,
+    jot: shows('jot') && <JotLine className={size('jot')} />,
+    ask: <div data-home-ask className="col-span-full space-y-3.5 empty:hidden"><AskCard /><TripCard /><AskBack /></div>,
     days: shows('days') && (
-        <Card title="The next three days" to="/calendar" link="Calendar" lead={s.first === 'days'}>
-          <div className="space-y-3">
+        <Card title="The next three days" to="/calendar" link="Calendar" lead={s.first === 'days'} className={size('days')}>
+          <div className={`grid gap-3 ${wide.includes('days') ? 'md:grid-cols-3' : ''}`} data-days>
             {prepSoon.length > 0 && (
-              <div data-section="prep-soon">
-                <h3 className="text-xs font-semibold uppercase tracking-wide text-life-600 dark:text-life-300">Prep</h3>
+              <div data-section="prep-soon" className="col-span-full">
+                <h3 className="text-sm font-bold text-life-800 dark:text-life-300">Prep</h3>
                 <ul className="mt-1 space-y-1">
                   {prepSoon.map((p) => (
                     <li key={p.key}><Link to="/week" className="flex items-start gap-2 text-sm text-gray-800 hover:underline dark:text-life-50">{p.thaw ? `${p.words}.${p.thaw.cold_water ? ` ${p.thaw.cold_water}` : ''}` : `${p.words}: ${p.label}`}<span className="text-xs text-gray-500 dark:text-life-300">for {p.what}</span></Link></li>
@@ -166,19 +172,19 @@ export default function Home({ user }) {
               </div>
             )}
             {s.days.map((d) => (
-              <div key={d.day}>
-                <h3 className="text-xs font-semibold uppercase tracking-wide text-life-600 dark:text-life-300">{dayName(d.day, today)}</h3>
+              <div key={d.day} className="min-w-0">
+                <h3 className="text-sm font-bold text-life-800 dark:text-life-300">{dayName(d.day, today)}</h3>
                 {d.entries.length === 0 ? <Quiet>Nothing planned.</Quiet> : (
-                  <ul className="mt-1 space-y-1">
+                  <ul>
                     {d.entries.map((e, i) => {
                       const body = (
                         <>
                           <span className="mt-0.5"><Icon of={e.kind} /></span>
-                          <span className="flex-1 text-sm text-gray-800 dark:text-life-50">{e.time && <span className="mr-1 font-medium">{clockWords(e.time) || e.time}</span>}{e.title}
+                          <span className="min-w-0 flex-1 break-words text-sm text-gray-800 dark:text-life-50">{e.time && <span className="mr-1 font-medium">{clockWords(e.time) || e.time}</span>}{e.title}
                             {e.detail && <span className="ml-2 text-xs text-gray-500 dark:text-life-300">{timesInWords(e.detail)}</span>}</span>
                         </>
                       );
-                      return <li key={`${e.kind}-${i}`}>{e.link ? <Link to={e.link} className="flex min-h-11 items-start gap-2 hover:underline">{body}</Link> : <span className="flex items-start gap-2">{body}</span>}</li>;
+                      return <li key={`${e.kind}-${i}`}>{e.link ? <Link to={e.link} className="flex min-h-11 items-center gap-2 hover:underline">{body}</Link> : <span className="flex items-start gap-2 py-1">{body}</span>}</li>;
                     })}
                   </ul>
                 )}
@@ -187,10 +193,10 @@ export default function Home({ user }) {
           </div>
         </Card>
       ),
-    routines: shows('routines') && <RoutinesCard />,
-    garden: shows('garden') && <GardenCard />,
+    routines: shows('routines') && <RoutinesCard className={size('routines')} />,
+    garden: shows('garden') && <GardenCard className={size('garden')} />,
     weather: shows('weather') && s.weather && (
-        <Card title={s.weather.place.name} to="/settings" link="Weather settings">
+        <Card title={s.weather.place.name} to="/settings" link="Weather settings" className={size('weather')}>
           {!s.weather.forecast ? <Quiet>The forecast didn't load. Try again in a moment.</Quiet> : (
             <div className="space-y-3">
               <p className="flex items-center gap-3 text-gray-800 dark:text-life-50">
@@ -213,7 +219,7 @@ export default function Home({ user }) {
         </Card>
       ),
     mail: shows('mail') && (
-        <Card title="Email" to="/mail" link="Inbox">
+        <Card title="Email" to="/mail" link="Inbox" className={size('mail')}>
           {post === null ? <Quiet>Reading your inbox…</Quiet> : post === false ? <Quiet>Your inbox didn't load. Try again in a moment.</Quiet> : (
             <div className="space-y-3">
               {post.map((a) => (
@@ -239,9 +245,9 @@ export default function Home({ user }) {
           )}
         </Card>
       ),
-    coming: shows('coming') && (s.coming.lines.length > 0 || s.coming.holidays.length > 0 || s.coming.upkeep.length > 0) && <ComingUp coming={s.coming} today={today} onChange={load} />,
+    coming: shows('coming') && (s.coming.lines.length > 0 || s.coming.holidays.length > 0 || s.coming.upkeep.length > 0) && <ComingUp coming={s.coming} today={today} onChange={load} className={size('coming')} />,
     kitchen: shows('kitchen') && (
-        <Card title="Cooking" to="/week" link="The week" lead={s.first === 'kitchen'}>
+        <Card title="Cooking" to="/week" link="The week" lead={s.first === 'kitchen'} className={size('kitchen')}>
           {s.kitchen.meals.length === 0 ? <Quiet>No meals planned for today.</Quiet> : (
             <ul className="space-y-1">
               {s.kitchen.meals.map((m) => (
@@ -281,7 +287,7 @@ export default function Home({ user }) {
         </Card>
       ),
     coupons: shows('coupons') && (
-        <Card title="Coupons about to run out" to="/groceries" link="Groceries">
+        <Card title="Coupons about to run out" to="/groceries" link="Groceries" className={size('coupons')}>
           {s.coupons.soon.length === 0 ? <Quiet>None run out this week.</Quiet> : (
             <ul className="space-y-1 text-sm">
               {s.coupons.soon.map((c) => (
@@ -297,7 +303,7 @@ export default function Home({ user }) {
         </Card>
       ),
     pantry: shows('pantry') && (
-        <Card title="Pantry" to="/pantry">
+        <Card title="Pantry" to="/pantry" className={size('pantry')}>
           {s.pantry.low.length === 0 && s.pantry.expiring.length === 0 && !(s.pantry.seals || []).length ? <Quiet>Nothing running low, nothing to use up.</Quiet> : (
             <div className="space-y-2 text-sm text-gray-800 dark:text-life-50">
               <SealCheck seals={s.pantry.seals} onChanged={load} />
@@ -310,7 +316,7 @@ export default function Home({ user }) {
         </Card>
       ),
     projects: shows('projects') && (
-        <Card title="Projects" to="/projects" link="All projects">
+        <Card title="Projects" to="/projects" link="All projects" className={size('projects')}>
           {s.projects.length === 0 ? <Quiet>Nothing underway.</Quiet> : (
             <ul className="divide-y divide-life-50 dark:divide-life-700">
               {s.projects.map((p) => (
@@ -330,7 +336,7 @@ export default function Home({ user }) {
         </Card>
       ),
     upkeep: shows('upkeep') && (
-        <Card title="Upkeep" to="/things/upkeep" lead={s.first === 'upkeep'}>
+        <Card title="Upkeep" to="/things/upkeep" lead={s.first === 'upkeep'} className={size('upkeep')}>
           {s.upkeep.length === 0 ? <Quiet>Nothing due around the home.</Quiet> : (
             <ul className="space-y-1 text-sm">
               {s.upkeep.map((j) => (
@@ -344,7 +350,7 @@ export default function Home({ user }) {
         </Card>
       ),
     services: shows('services') && (
-        <Card title="Home lab" to="/manual/services" link="All links">
+        <Card title="Home lab" to="/manual/services" link="All links" className={size('services')}>
           {s.services.length === 0 ? <Quiet>Pin a link in Home lab to open it from here.</Quiet> : (
             <ul className="divide-y divide-life-50 dark:divide-life-700">
               {s.services.map((v) => (
@@ -360,7 +366,7 @@ export default function Home({ user }) {
       ),
     things: <>
         {shows('things') && (
-        <Card title="Things" to="/things" lead={s.first === 'things'}>
+        <Card title="Things" to="/things" lead={s.first === 'things'} className={size('things')}>
           {s.things.low.length === 0 ? <Quiet>{s.things.total === 0 ? 'Nothing cataloged yet.' : `${s.things.total} ${s.things.total === 1 ? 'thing' : 'things'}, none running low.`}</Quiet> : (
             <ul className="space-y-1 text-sm">
               {s.things.low.map((t) => (
@@ -374,7 +380,7 @@ export default function Home({ user }) {
         </Card>
       )}
         {shows('things') && s.ammo?.length > 0 && (
-        <Card title="Ammunition running low" to="/things">
+        <Card title="Ammunition running low" to="/things" className={size('things')}>
           <ul className="space-y-1 text-sm">
             {s.ammo.map((t) => (
               <li key={t.id} className="flex items-baseline gap-2">
@@ -388,7 +394,7 @@ export default function Home({ user }) {
       )}
       </>,
     collection: shows('collection') && (
-        <Card title="Collection" to="/media">
+        <Card title="Collection" to="/media" className={size('collection')}>
           {s.collection.total === 0 ? <Quiet>Nothing in the collection yet.</Quiet> : (
             <div className="space-y-2 text-sm text-gray-800 dark:text-life-50">
               <p className="text-xs text-gray-500 dark:text-life-300">{s.collection.total} titles{s.collection.wanted ? ` · ${s.collection.wanted} wanted` : ''}</p>
@@ -429,7 +435,7 @@ export default function Home({ user }) {
         </Card>
       ),
     week: shows('week') && (
-        <Card title="This week in numbers">
+        <Card title="This week in numbers" className={size('week')}>
           <ul className="grid grid-cols-2 gap-2 sm:grid-cols-3">
             {s.week.events !== null && <Number n={s.week.events} label={s.week.events === 1 ? 'thing on the calendar' : 'things on the calendar'} />}
             {s.week.meals_planned !== null && <Number n={s.week.meals_planned} label={s.week.meals_planned === 1 ? 'meal planned' : 'meals planned'} />}
@@ -443,28 +449,28 @@ export default function Home({ user }) {
   };
   // The server already puts the card for what bugs them most first (after the jot line). This does the same for an older server.
   const placed = s.custom_order || !s.first ? s.cards : [...s.cards.filter((key) => key === 'jot'), ...s.cards.filter((key) => key === s.first && key !== 'jot'), ...s.cards.filter((key) => key !== 'jot' && key !== s.first)];
-  // The Ask box isn't one of the cards. It goes right under the jot line while that leads, as it always has, and otherwise above the cards.
-  const rows = placed[0] === 'jot' ? ['jot', 'ask', ...placed.slice(1)] : ['ask', ...placed];
+  // The Ask box isn't one of the cards. It goes right under the jot line while that leads with a row to itself, and otherwise
+  // above the cards, so it never leaves half a row empty.
+  const rows = placed[0] === 'jot' && wide.includes('jot') ? ['jot', 'ask', ...placed.slice(1)] : ['ask', ...placed];
 
   return (
-    <div className="space-y-4">
-      <div className="flex flex-wrap items-end gap-2">
-        <div className="mr-auto">
-          <h1 className="text-2xl font-semibold text-life-800 dark:text-life-50">{greeting()}{onDevice() && user.name === user.username ? '' : `, ${user.name ?? user.username}`}</h1>
-          <p className="text-sm text-gray-600 dark:text-life-200">{fromDateInput(today).toLocaleDateString(undefined, { weekday: 'long', day: 'numeric', month: 'long' })}</p>
+    <div className="space-y-3.5" data-home>
+      <div>
+        <h1 className="text-2xl font-semibold text-life-800 dark:text-life-50">{greeting()}{onDevice() && user.name === user.username ? '' : `, ${user.name ?? user.username}`}</h1>
+        {/* The row is 44px for the link, so it is drawn up to sit close under the greeting. */}
+        <div className="-mb-2 -mt-2 flex flex-wrap items-center gap-x-3">
+          <p className="mr-auto text-sm text-gray-600 dark:text-life-200">{fromDateInput(today).toLocaleDateString(undefined, { weekday: 'long', day: 'numeric', month: 'long' })}</p>
+          <button type="button" onClick={() => setChoosing(true)} className="inline-flex min-h-11 min-w-11 items-center justify-end text-sm text-life-800 underline dark:text-life-100">Customize</button>
         </div>
-        <button type="button" onClick={() => setChoosing(true)} className={quietButtonClass}>Customize</button>
       </div>
 
-      <TickerTip />
       <StartCard onChanged={load} />
       <WeeklyCard />
 
-      <DontForget cards={s.cards} />
-
       {s.cards.length === 0 && <div className={`${cardClass} text-center text-sm text-gray-500 dark:text-life-200`}>Every card is hidden. Tap Customize to bring some back.</div>}
 
-      <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-3">
+      <div className="grid gap-2.5 sm:gap-3.5 md:grid-cols-2" data-home-grid>
+        <DontForget cards={s.cards} className={size('forget')} />
         {rows.map((key) => <Fragment key={key}>{parts[key]}</Fragment>)}
       </div>
 
@@ -487,6 +493,10 @@ function CardChooser({ summary, onDone }) {
   const { choices, usual } = summary;
   // An older Life Is (the phone app can connect to one) can't save an order, so no arrows are offered there: a move would be lost.
   const canMove = Array.isArray(usual);
+  // Nor can an older one save sizes, so no size choice is offered there.
+  const canSize = Array.isArray(summary.wide);
+  const [wide, setWide] = useState(() => summary.wide ?? USUAL_WIDE);
+  const [sized, setSized] = useState('none');
   const [order, setOrder] = useState(() => choices.map((c) => c.key));
   const [shown, setShown] = useState(() => choices.filter((c) => c.shown).map((c) => c.key));
   const [how, setHow] = useState('none');
@@ -496,6 +506,14 @@ function CardChooser({ summary, onDone }) {
   const list = useRef(null);
   const moved = useRef(null);
   const by = Object.fromEntries(choices.map((c) => [c.key, c]));
+  const sizeBox = (key, name) => (
+    <select value={wide.includes(key) ? 'wide' : 'normal'} aria-label={`Size of ${name}`} data-size={key} disabled={saving}
+      onChange={(e) => { setWide((now) => (e.target.value === 'wide' ? [...now.filter((k) => k !== key), key] : now.filter((k) => k !== key))); setSized('custom'); }}
+      className="min-h-11 flex-none rounded-xl border border-life-200 bg-card px-2 text-sm text-gray-800 dark:border-life-700 dark:bg-life-800 dark:text-life-50">
+      <option value="wide">Wide</option>
+      <option value="normal">Normal</option>
+    </select>
+  );
   const toggle = (key) => setShown((now) => (now.includes(key) ? now.filter((k) => k !== key) : [...now, key]));
 
   /*
@@ -622,6 +640,8 @@ function CardChooser({ summary, onDone }) {
     setOrder([...usual]);
     setShown([...usual]);
     setHow('usual');
+    setWide(USUAL_WIDE);
+    setSized('usual');
     setProblem('');
     setSaid('Back to the usual order, with every card shown. Nothing changes until you save.');
   };
@@ -634,6 +654,8 @@ function CardChooser({ summary, onDone }) {
       const body = { hidden: order.filter((key) => !shown.includes(key)) };
       if (how === 'custom') body.order = order;
       else if (how === 'usual') body.order = [];
+      if (sized === 'custom') body.wide = wide;
+      else if (sized === 'usual') body.wide = null;
       const { data } = await axios.put('/api/home/cards', body);
       onDone(data);
     } catch (err) {
@@ -647,7 +669,14 @@ function CardChooser({ summary, onDone }) {
       <div className="text-sm text-gray-600 dark:text-life-100">
         <p>{canMove ? 'Check the cards you want. Drag them, or use the arrows, to put them in order.' : 'Check the cards you want.'}</p>
         <p>Hiding a card deletes nothing.</p>
+        {canSize && <p>On wider screens, Wide takes a whole row and Normal takes half.</p>}
       </div>
+      {canSize && (
+        <div className="flex flex-wrap items-center gap-x-2">
+          <p className="mr-auto min-w-0 text-sm font-medium text-gray-800 dark:text-life-50">Don't forget <span className="block text-xs font-normal text-gray-600 dark:text-life-200">Always at the top.</span></p>
+          {sizeBox('forget', "Don't forget")}
+        </div>
+      )}
       <ul ref={list} className={`relative divide-y divide-life-100 dark:divide-life-700 ${view ? 'select-none' : ''}`}>
         {order.map((key, i) => {
           const c = by[key];
@@ -671,6 +700,7 @@ function CardChooser({ summary, onDone }) {
                   <span id={`card-about-${key}`} className="block text-xs text-gray-600 dark:text-life-200">{c.about}</span>
                 </span>
               </label>
+              {canSize && <span className={canMove ? 'ml-[3.25rem]' : 'ml-auto'}>{sizeBox(key, c.label)}</span>}
               {canMove && <span className="ml-auto flex gap-2">
               <button type="button" data-move="up" onClick={() => move(key, -1)} disabled={i === 0} aria-label={`Move ${c.label} up`} className={arrow}><span aria-hidden="true">↑</span></button>
               <button type="button" data-move="down" onClick={() => move(key, 1)} disabled={i === order.length - 1} aria-label={`Move ${c.label} down`} className={arrow}><span aria-hidden="true">↓</span></button>

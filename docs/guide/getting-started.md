@@ -37,7 +37,9 @@ The switches are for the whole household, so everyone sees the same parts. Only 
 
 ## Customize the front page
 
-Choose **Customize** on the front page to pick which cards show and in what order. Drag a card by its handle (the **≡** at its left), or use the up and down arrows beside it. If you press Escape while dragging, the card goes back where it was and the box stays open. Nothing changes until you choose **Save**, and **Back to the usual** puts the cards back to the usual order. Hiding a card deletes nothing.
+Choose **Customize** on the front page to pick which cards show, in what order and how big. Drag a card by its handle (the **≡** at its left), or use the up and down arrows beside it. If you press Escape while dragging, the card goes back where it was and the box stays open. Nothing changes until you choose **Save**, and **Back to the usual** puts back the usual order and sizes, with every card shown. Hiding a card deletes nothing.
+
+On a tablet or computer, each box is **Wide** (a whole row) or **Normal** (half). **Don't forget** and **The next three days** start out Wide. A phone shows one box per row either way.
 
 ## Jot it down
 
@@ -67,7 +69,7 @@ Under the top bar, each part has its own tabs, such as Week, Groceries and Recip
 
 Only the parts you chose in step 3 above show up. You can change that in Settings.
 
-**The ticker.** The stripe under the top bar can scroll a few short lines: your next planned meal, your next reminder and what is running low. It is off until you turn it on. Open **Settings › Look** and check **Show a ticker under the top bar**. The front page tells you about it once, with a **Not now** button, and then does not bring it up again. **Pause** stops the scrolling, and **Play** starts it. If your device asks for less motion, nothing scrolls: the lines show one at a time. With nothing to say there is no band, only the usual stripe. The ticker reads your own things on your own Life Is and sends nothing anywhere. A kid sees only what they can already open. A helper sees no lines, because the plan and the pantry are not shared with helpers.
+**The ticker.** The stripe under the top bar can scroll a few short lines: your next planned meal, your next reminder and what is running low. It is off until you turn it on. Open **Settings › Look** and check **Show a ticker under the top bar**. **Pause** stops the scrolling, and **Play** starts it. If your device asks for less motion, nothing scrolls: the lines show one at a time. With nothing to say there is no band, only the usual stripe. The ticker reads your own things on your own Life Is and sends nothing anywhere. A kid sees only what they can already open. A helper sees no lines, because the plan and the pantry are not shared with helpers.
 
 ## Finding things
 

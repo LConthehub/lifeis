@@ -91,7 +91,8 @@ import AccessNote from './components/AccessNote';
 import { ChatButton } from './components/Assistant';
 import { clearChat } from './assistantChat';
 import Art, { BarStripe } from './components/Art';
-import { TickerBand, TickerTip } from './components/Ticker';
+import { useHeadingTones } from './components/look';
+import { TickerBand } from './components/Ticker';
 import { refreshTicker } from './tickerStore';
 import PageLoading from './components/PageLoading';
 import { cardClass } from './components/ui';
@@ -427,6 +428,10 @@ function Shell({ user, demo = false, onLogout, onHide = null }) {
     return () => watch.disconnect();
   }, [pathname]);
   const section = reachableBy(user, pathname) ? SECTIONS.find((s) => s.owns(pathname)) : undefined;
+  // The new look (look.css) is on Home so far: its boxes lie on the page itself, with no sheet behind them.
+  const page = useRef(null);
+  const newLook = pathname === '/';
+  useHeadingTones(page, pathname === '/connect');
   const adult = !user.kind || user.kind === 'adult';
   const opens = useCallback((to) => reachableBy(user, to), [user]);
   useHideWhatRefuses(user.kind ?? 'adult', pathname, opens);
@@ -478,9 +483,9 @@ function Shell({ user, demo = false, onLogout, onHide = null }) {
         {/* The artwork's bands (plum, green, gold, orange) with the bar's brown between them. */}
         <TickerBand plain={<BarStripe />} />
       </header>
-      <main className="mx-auto max-w-5xl px-3 min-[360px]:px-4 pb-[calc(5.5rem+env(safe-area-inset-bottom))] pt-4 sm:px-4 sm:pb-4 xl:max-w-6xl print:pb-4">
-        {/* The page is a sheet of frosted glass over the cream (or coffee), so everything on it reads clearly. */}
-        <div className="rounded-3xl bg-card/70 p-4 min-[360px]:p-5 shadow-xl shadow-life-800/10 ring-1 ring-life-200/70 backdrop-blur-md dark:bg-life-900/75 dark:shadow-black/30 dark:ring-life-700 sm:p-6">
+      <main className={`mx-auto max-w-5xl px-3 min-[360px]:px-4 pb-[calc(5.5rem+env(safe-area-inset-bottom))] ${newLook ? 'pt-2.5' : 'pt-4'} sm:px-4 sm:pb-4 xl:max-w-6xl print:pb-4`}>
+        {/* The page is a sheet of frosted glass over the cream (or coffee), so everything on it reads clearly. Home has none. */}
+        <div ref={page} data-look={newLook ? 'true' : undefined} className={newLook ? '' : 'rounded-3xl bg-card/70 p-4 min-[360px]:p-5 shadow-xl shadow-life-800/10 ring-1 ring-life-200/70 backdrop-blur-md dark:bg-life-900/75 dark:shadow-black/30 dark:ring-life-700 sm:p-6'}>
         {demo && isBrowserDemo && <BrowserDemoNote />}
         {demo && !isBrowserDemo && (
           <p className="mb-4 rounded-xl bg-card/90 px-4 py-2.5 text-sm text-gray-700 shadow print:hidden dark:bg-life-800 dark:text-life-100" role="note" data-demo-banner>
@@ -605,7 +610,6 @@ function OtherKindsHome({ user }) {
   return (
     <section className="space-y-4" data-other-home>
       <h1 className="font-display text-xl font-bold text-life-800 dark:text-life-50">Hi {user.name}</h1>
-      <TickerTip />
       {helper
         ? <p className="text-sm text-gray-700 dark:text-life-100">You can look at what an adult shares with you, and check things off. You can't add, change or remove.</p>
         : <p className="text-sm text-gray-700 dark:text-life-100">Here is what you can open. Money and the things adults keep private are not here.</p>}

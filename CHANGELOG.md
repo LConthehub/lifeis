@@ -4,8 +4,17 @@ All notable changes to Life Is are listed here. The format follows [Keep a Chang
 
 ## [Unreleased]
 
+### Changed
+
+- A new look, starting with Home: a rust, orange and gold stripe under the top bar, big headings with a soft gold
+  shadow, and soft rounded boxes with no borders. **Don't forget** is one row for each item, routine steps keep their
+  low-stock note on the same row, the next three days sit side by side on a wide screen, and the ticker tip card is
+  gone (the switch is still in Settings, Look).
+- The usual order on Home now puts **Routines** before **The next three days**. An order you saved is kept.
+
 ### Added
 
+- **Wide** or **Normal** for each box in Customize Home.
 - Staple meals: a recipe can have a Household star (a filled star, a go-to the whole household shares) and your own Mine
   star (an outline, only visible to you), each with its words. The recipe list can show only starred recipes. **Suggest a
   meal**, when you add a meal to the week, offers the household's go-tos first, only when you ask. Your AI app can read

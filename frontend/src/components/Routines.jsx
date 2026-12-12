@@ -102,7 +102,7 @@ export function StepNumbers({ step, value, onChange, big }) {
 }
 
 /** One time of a routine, with the steps that fall today as boxes to tick. */
-export function TimeChecklist({ time, onChange, onGo, onClose }) {
+export function TimeChecklist({ time, onChange, onGo, onClose, className = '' }) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const [nums, setNums] = useState({});
@@ -112,7 +112,7 @@ export function TimeChecklist({ time, onChange, onGo, onClose }) {
   };
   const valueOf = (s) => nums[s.id] ?? typed(s.prefill);
   return (
-    <section className={cardClass} data-routine-time={time.title} aria-label={time.title}>
+    <section className={`${cardClass} ${className}`} data-routine-time={time.title} aria-label={time.title}>
       <div className="flex flex-wrap items-baseline gap-x-2">
         <h2 className="mr-auto min-w-0 break-words font-semibold text-life-800 dark:text-life-50">{time.title}</h2>
         {time.at_words && <span className="text-xs text-gray-500 dark:text-life-300">{time.at_words}</span>}
@@ -124,9 +124,9 @@ export function TimeChecklist({ time, onChange, onGo, onClose }) {
       <p className="text-xs text-gray-500 dark:text-life-300" data-last-done>{lastDoneText(time.last_done, todayHere())}</p>
       <ul className="mt-1">
         {time.steps.map((s) => (
-          <li key={s.id}>
+          <li key={s.id} className="flex flex-wrap items-center gap-x-2">
             <button type="button" role="checkbox" aria-checked={s.ticked} disabled={busy} onClick={() => run(() => tickStep(s, !s.ticked, !s.ticked && s.tracks ? valueOf(s) : null))}
-              className="flex min-h-[44px] w-full items-center gap-3 rounded-xl py-1 text-left hover:bg-life-50 dark:hover:bg-life-700">
+              className="flex min-h-[44px] min-w-0 flex-1 basis-40 items-center gap-3 rounded-xl py-1 text-left hover:bg-life-50 dark:hover:bg-life-700">
               <span aria-hidden="true" className={`flex h-7 w-7 shrink-0 items-center justify-center rounded-lg border-2 text-sm font-bold ${s.ticked ? 'border-life-600 bg-life-600 text-white' : 'border-life-400 text-transparent dark:border-life-300'}`}><Icon of="done" size={16} /></span>
               <span className="min-w-0 flex-1">
                 <span className={`block break-words text-sm text-gray-800 dark:text-life-50 ${s.ticked ? 'text-gray-500 line-through dark:text-life-300' : ''}`}>{s.words}</span>
@@ -137,7 +137,7 @@ export function TimeChecklist({ time, onChange, onGo, onClose }) {
               {s.wait_seconds && <span className="shrink-0 text-xs text-gray-500 dark:text-life-300">wait {waitText(s.wait_seconds)}</span>}
               {s.medicine_id && <span data-taken className={`shrink-0 text-sm ${s.ticked ? 'font-semibold text-life-700 dark:text-life-100' : 'text-life-600 dark:text-life-200'}`}>{s.ticked ? 'Taken' : 'Taken?'}</span>}
             </button>
-            {s.tracks && !s.ticked && <div className="pb-2 pl-10"><StepNumbers step={s} value={valueOf(s)} onChange={(v) => setNums((n) => ({ ...n, [s.id]: v }))} /></div>}
+            {s.tracks && !s.ticked && <div className="order-last basis-full pb-2 pl-10"><StepNumbers step={s} value={valueOf(s)} onChange={(v) => setNums((n) => ({ ...n, [s.id]: v }))} /></div>}
             <RunningLow step={s} />
           </li>
         ))}
@@ -270,13 +270,13 @@ export function GoThrough({ time: start, onChange, onClose }) {
 }
 
 /** A list of times to tick, with "Step by step" for each. `times` is what /api/routine-day (or a chart's) gave. */
-export function Checklists({ times, setTimes, onClose, hidden }) {
+export function Checklists({ times, setTimes, onClose, hidden, className }) {
   const [going, setGoing] = useState(null);
   const change = (next) => setTimes((before) => before.map((t) => (t.id === next.id ? next : t)));
   const open = times.find((t) => t.id === going);
   return (
     <>
-      {times.filter((t) => !hidden?.has(t.id)).map((t) => <TimeChecklist key={t.id} time={t} onChange={change} onGo={() => setGoing(t.id)} onClose={onClose && (() => onClose(t))} />)}
+      {times.filter((t) => !hidden?.has(t.id)).map((t) => <TimeChecklist key={t.id} time={t} className={className} onChange={change} onGo={() => setGoing(t.id)} onClose={onClose && (() => onClose(t))} />)}
       {open && <GoThrough key={open.id} time={open} onChange={change} onClose={(last) => { change(last); setGoing(null); }} />}
     </>
   );
@@ -286,7 +286,7 @@ export function Checklists({ times, setTimes, onClose, hidden }) {
  * The front page's card: today's routines for this person and for everyone. A time that is all done, or closed for
  * today, is not shown. One finished on this visit folds to a single line, with Show it, until the page is left.
  */
-export function RoutinesCard() {
+export function RoutinesCard({ className = '' }) {
   const [times, setTimes] = useState(null);
   const [gone, setGone] = useState(() => new Set());
   const [finishedHere, setFinishedHere] = useState(() => new Set());
@@ -310,7 +310,7 @@ export function RoutinesCard() {
   if (allDone || (times.length > 0 && open.length === 0 && folded.length === 0)) return null;
   if (times.length === 0) {
     return (
-      <section className={cardClass} data-section="routines">
+      <section className={`${cardClass} ${className}`} data-section="routines">
         <div className="flex items-baseline gap-2"><h2 className="flex-1 font-semibold text-life-800 dark:text-life-50">Routines</h2><Link to="/routines" className="inline-flex min-h-11 items-center text-xs text-life-600 hover:underline dark:text-life-200">Routines →</Link></div>
         <p className="text-sm text-gray-500 dark:text-life-300">Nothing to check off today.</p>
       </section>
@@ -319,12 +319,12 @@ export function RoutinesCard() {
   return (
     <div className="contents" data-section="routines">
       {folded.map((t) => (
-        <section key={t.id} className={`${cardClass} flex flex-wrap items-center gap-x-4`} data-routine-done={t.title}>
+        <section key={t.id} className={`${cardClass} ${className} flex flex-wrap items-center gap-x-4`} data-routine-done={t.title}>
           <p role="status" className="mr-auto text-sm text-gray-700 dark:text-life-100">{t.title}: all done</p>
           <button type="button" onClick={() => setFinishedHere((s) => { const n = new Set(s); n.delete(t.id); return n; })} aria-label={`Show ${t.title} again`} className="inline-flex min-h-[44px] items-center text-sm text-life-600 underline dark:text-life-200">Show it</button>
         </section>
       ))}
-      <Checklists times={times.filter((t) => !gone.has(t.id))} hidden={finishedHere} setTimes={track} onClose={close} />
+      <Checklists className={className} times={times.filter((t) => !gone.has(t.id))} hidden={finishedHere} setTimes={track} onClose={close} />
     </div>
   );
 }

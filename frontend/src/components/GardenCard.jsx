@@ -11,14 +11,14 @@ const DOING = { sow: 'Sow', plant: 'Plant', prune: 'Prune', feed: 'Feed' };
  * line saying so when rain already did it), and frost or heat coming. Shown only when gardening is checked in
  * "What Life Is looks after".
  */
-export default function GardenCard() {
+export default function GardenCard({ className = '' }) {
   const [card, setCard] = useState(null);
   const load = useCallback(() => { axios.get('/api/garden/card').then(({ data }) => setCard(data)).catch(() => setCard(false)); }, []);
   useEffect(() => { load(); }, [load]);
   if (!card) return null;
   const nothing = card.week.length === 0 && card.water.due.length === 0 && card.water.skipped.length === 0 && card.warnings.length === 0;
   return (
-    <section className={cardClass} aria-label="Garden" data-card="garden">
+    <section className={`${cardClass} ${className}`} aria-label="Garden" data-card="garden">
       <div className="mb-2 flex items-baseline gap-2">
         <h2 className="flex-1 font-semibold text-life-800 dark:text-life-50">Garden</h2>
         <Link to="/garden" className="inline-flex min-h-11 items-center text-xs text-life-600 hover:underline dark:text-life-200">Open →</Link>
@@ -31,7 +31,7 @@ export default function GardenCard() {
         )}
         {card.water.due.length > 0 && (
           <div>
-            <h3 className="text-xs font-semibold uppercase tracking-wide text-life-600 dark:text-life-300">Needs water</h3>
+            <h3 className="text-sm font-bold text-life-800 dark:text-life-300">Needs water</h3>
             <ul className="mt-1 space-y-2">
               {card.water.due.map((p) => (
                 <WaterRow key={p.id} plant={p} onWatered={load}><Link to={`/garden/${p.id}`} className="font-medium text-gray-800 hover:underline dark:text-life-50">{p.name}</Link></WaterRow>
@@ -41,7 +41,7 @@ export default function GardenCard() {
         )}
         {card.water.skipped.length > 0 && (
           <div data-section="rain">
-            <h3 className="text-xs font-semibold uppercase tracking-wide text-life-600 dark:text-life-300">Rain did it</h3>
+            <h3 className="text-sm font-bold text-life-800 dark:text-life-300">Rain did it</h3>
             <ul className="mt-1 space-y-1">
               {card.water.skipped.map((p) => (
                 <li key={p.id} className="text-gray-800 dark:text-life-50">{p.name}<span className="block text-xs text-gray-600 dark:text-life-200">{p.water.rain.says}. Next watering {dayWords(p.water.due_on)}.</span></li>
@@ -51,7 +51,7 @@ export default function GardenCard() {
         )}
         {card.week.length > 0 && (
           <div>
-            <h3 className="text-xs font-semibold uppercase tracking-wide text-life-600 dark:text-life-300">This week</h3>
+            <h3 className="text-sm font-bold text-life-800 dark:text-life-300">This week</h3>
             <ul className="mt-1 space-y-1">
               {card.week.map((t) => (
                 <li key={`${t.do}-${t.what}-${t.plant_id ?? 'seed'}`}>

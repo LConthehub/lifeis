@@ -44,7 +44,7 @@ const KNOWN = Object.values(TITLE);
 
 /** The cards of the grid, as they are in the page and as they sit on the screen. */
 const grid = (page) => page.evaluate(() => {
-  const box = document.querySelector('main div.grid.xl\\:grid-cols-3');
+  const box = document.querySelector('[data-home-grid]');
   if (!box) return null;
   // The Ask box isn't a card. Its place is hidden while there is nothing in it, and only then is it left out. Any other empty box still counts.
   return [...box.children].filter((el) => !(el.hasAttribute('data-home-ask') && el.childElementCount === 0 && getComputedStyle(el).display === 'none')).map((el) => {
@@ -129,7 +129,7 @@ const usual = await home(page);
 check('before anything is saved there is no order of their own, and Home shows the usual cards', usual.custom_order === false && usual.cards.length >= 5, JSON.stringify(usual.cards));
 check('Home has a Customize button and the choices come with a short name and a line about each card', usual.choices.every((c) => c.label && c.about && c.label.length < 30 && !c.label.includes(':')), JSON.stringify(usual.choices.map((c) => c.label)));
 await homeOrderIs(page, 'usual order, 375 wide', usual);
-check('the jot line is in the grid, the full width of it', await page.evaluate(() => { const g = document.querySelector('main div.grid.xl\\:grid-cols-3'); const j = g.querySelector('[data-card="jot"]'); return Boolean(j) && j.parentElement.classList.contains('col-span-full'); }));
+check('the jot line is in the grid, the full width of it on a phone', await page.evaluate(() => { const g = document.querySelector('[data-home-grid]').getBoundingClientRect(); const j = document.querySelector('[data-card="jot"]').getBoundingClientRect(); return Math.abs(j.width - g.width) <= 2; }));
 
 // ---------- the box ----------
 await openBox(page);
@@ -201,7 +201,7 @@ await page.screenshot({ path: `${shots}/home-order-box-end-375.png` });
 check('Back to the usual and Save are both there at the end of the box, and both are at least 44px tall', await Promise.all(['Back to the usual', 'Save'].map(async (n) => { const b = dialog.getByRole('button', { name: n, exact: true }); return await b.isVisible() && (await b.boundingBox()).height >= 43.5; })).then((x) => x.every(Boolean)));
 
 // Mark the cards in the page, to see afterwards that a move never made a card again, and count what the cards ask for.
-await page.evaluate(() => { document.querySelectorAll('main div.grid.xl\\:grid-cols-3 > *').forEach((el, i) => { el.__mark = `card-${i}`; }); window.__gridBefore = [...document.querySelectorAll('main div.grid.xl\\:grid-cols-3 > *')].map((el) => el.__mark); });
+await page.evaluate(() => { document.querySelectorAll('[data-home-grid] > *').forEach((el, i) => { el.__mark = `card-${i}`; }); window.__gridBefore = [...document.querySelectorAll('[data-home-grid] > *')].map((el) => el.__mark); });
 const asked = [];
 page.on('request', (r) => { if (/\/api\/(routine-day|garden\/card|jottings)/.test(r.url())) asked.push(new URL(r.url()).pathname); });
 const saved = page.waitForResponse((r) => r.url().endsWith('/api/home/cards') && r.request().method() === 'PUT');
@@ -216,7 +216,7 @@ check('Home now has an order of their own, with the card for what bugs them most
 check('the cards come in their order, less the hidden one', JSON.stringify(now.cards) === JSON.stringify(order.filter((k) => k !== hideKey)), JSON.stringify(now.cards));
 check('the choices keep the hidden card in its place', JSON.stringify(now.choices.map((c) => c.key)) === JSON.stringify(order) && now.choices.find((c) => c.key === hideKey).shown === false);
 const cards = await homeOrderIs(page, 'their order, 375 wide', now);
-check('no card was made again, and none asked for its data again, because of the new order', await page.evaluate(() => [...document.querySelectorAll('main div.grid.xl\\:grid-cols-3 > *')].every((el) => el.__mark !== undefined)) && asked.length === 0, `${asked.join(',')}`);
+check('no card was made again, and none asked for its data again, because of the new order', await page.evaluate(() => [...document.querySelectorAll('[data-home-grid] > *')].every((el) => el.__mark !== undefined)) && asked.length === 0, `${asked.join(',')}`);
 await page.screenshot({ path: `${shots}/home-order-page-375.png`, fullPage: true });
 check('the page does not scroll sideways at 375', (await sideways(page)) <= 0);
 
@@ -225,7 +225,7 @@ check('the jot line is no longer first', cards[0].title !== 'Jot it down' && car
 await page.locator('#jot-line').fill('a stray thought for the order test');
 await page.locator('#jot-line').press('Enter'); await wait(900);
 check('a thought typed into the moved jot line is kept and shown', (await page.locator('[data-card="jot"]').innerText()).includes('a stray thought for the order test') && (await page.locator('#jot-line').inputValue()) === '');
-check('the jot line still fills the width of the grid', await page.evaluate(() => { const g = document.querySelector('main div.grid.xl\\:grid-cols-3').getBoundingClientRect(); const j = document.querySelector('[data-card="jot"]').getBoundingClientRect(); return Math.abs(j.width - g.width) <= 2; }));
+check('the jot line still fills the width of the grid', await page.evaluate(() => { const g = document.querySelector('[data-home-grid]').getBoundingClientRect(); const j = document.querySelector('[data-card="jot"]').getBoundingClientRect(); return Math.abs(j.width - g.width) <= 2; }));
 
 // ---------- other screen sizes: the order in the page and on the screen ----------
 for (const [w, h] of [[820, 375], [768, 1024], [1280, 900], [375, 812]]) {
@@ -714,4 +714,21 @@ const padWeak = await weak(ipad, 'Customize Home');
 check('iPad, dark: the words in the box are readable', padWeak.length === 0, padWeak.join('; '));
 check('iPad: the arrows are at least 44px square', await box(ipad).locator('[data-move]').evaluateAll((bs) => bs.every((b) => b.getBoundingClientRect().width >= 43.5 && b.getBoundingClientRect().height >= 43.5)));
 await ipad.screenshot({ path: `${shots}/home-order-ipad-1194.png` });
+
+// ---------- Wide or Normal, on the iPad ----------
+/** A box's width as a share of the grid's: 1 is a whole row, about a half is half. */
+const share = (card) => ipad.evaluate((sel) => document.querySelector(sel).getBoundingClientRect().width / document.querySelector('[data-home-grid]').getBoundingClientRect().width, card);
+const sizeOf = (key) => box(ipad).locator(`select[data-size="${key}"]`);
+check('iPad: every card and Don\'t forget have a size choice, at least 44px tall', await box(ipad).locator('select[data-size]').count() === (await box(ipad).locator('[data-card-row]').count()) + 1
+  && await box(ipad).locator('select[data-size]').evaluateAll((all) => all.every((x) => x.getBoundingClientRect().height >= 43.5)));
+check('iPad: The next three days starts Wide, the jot line Normal', await sizeOf('days').inputValue() === 'wide' && await sizeOf('jot').inputValue() === 'normal' && await sizeOf('forget').inputValue() === 'wide');
+await sizeOf('jot').selectOption('wide');
+await sizeOf('days').selectOption('normal');
+await box(ipad).getByRole('button', { name: 'Save' }).click(); await wait(1200);
+await ipad.reload(); await wait(1500);
+check('iPad: the sizes are saved and the boxes take them', await share('[data-card="jot"]') > 0.98 && await share('[aria-label="The next three days"]') < 0.52, `${await share('[data-card="jot"]')} ${await share('[aria-label="The next three days"]')}`);
+await openBox(ipad);
+await box(ipad).getByRole('button', { name: 'Back to the usual' }).click();
+await box(ipad).getByRole('button', { name: 'Save' }).click(); await wait(1200);
+check('iPad: Back to the usual brings back the usual sizes', await share('[data-card="jot"]') < 0.52 && await share('[aria-label="The next three days"]') > 0.98);
 await browser.close();

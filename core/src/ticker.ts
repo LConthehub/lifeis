@@ -3,8 +3,8 @@
  * turns it on in their own Settings (Look). The lines come from the person's own data on this device (the next planned
  * meal, the next reminder, what the pantry is low on) and nothing is sent anywhere.
  *
- * The switch, and whether the one-time tip on the front page was dealt with, are kept with the person's other
- * settings (user_settings), so there is nothing to migrate. What a kid or a helper may be shown is decided by the
+ * The switch is kept with the person's other settings (user_settings), so there is nothing to migrate. `tip_done`
+ * is kept too: older apps still show a one-time tip on the front page and mark it dealt with. What a kid or a helper may be shown is decided by the
  * server (kinds.ts): it hands this file only what that sign-in already reaches.
  */
 import type { Db } from './db.ts';

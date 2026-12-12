@@ -199,7 +199,7 @@ it('a saved order shows the cards in that order, hidden ones keep their place, a
 it('an order of [] or null goes back to the usual order, and a repeated key counts once', async () => {
   await front.saveCards([], ['week', 'week', 'jot', 'week']);
   expect((await front.summary()).cards.slice(0, 3)).toEqual(['week', 'jot', 'days']);
-  expect(JSON.parse((await stored(owner, 'home_card_order'))!)).toEqual(['week', 'jot', 'days', 'routines', 'garden', 'weather', 'mail', 'coming', 'kitchen', 'pantry', 'coupons', 'projects', 'upkeep', 'things', 'services', 'collection']);
+  expect(JSON.parse((await stored(owner, 'home_card_order'))!)).toEqual(['week', 'jot', 'routines', 'days', 'garden', 'weather', 'mail', 'coming', 'kitchen', 'pantry', 'coupons', 'projects', 'upkeep', 'things', 'services', 'collection']);
   let s = await front.saveCards([], []);
   expect([s.cards, s.custom_order, await stored(owner, 'home_card_order')]).toEqual([USUAL_TEN, false, null]);
   await front.saveCards([], ['week']);
@@ -270,7 +270,7 @@ it('a card they cannot use right now keeps its place and stays hidden when they 
   expect(s.choices.map((c) => c.key)).not.toContain('weather');
   // They save Customize with a card moved: the page sends only the cards it listed. Weather follows Coming up, wherever that goes.
   s = await front.saveCards(['pantry'], ['week', 'coming', 'jot', 'days', 'kitchen', 'pantry', 'projects', 'upkeep', 'things', 'collection']);
-  expect(JSON.parse((await stored(owner, 'home_card_order'))!)).toEqual(['week', 'coming', 'weather', 'mail', 'jot', 'days', 'routines', 'garden', 'kitchen', 'pantry', 'coupons', 'projects', 'upkeep', 'things', 'services', 'collection']);
+  expect(JSON.parse((await stored(owner, 'home_card_order'))!)).toEqual(['week', 'coming', 'weather', 'mail', 'jot', 'routines', 'days', 'garden', 'kitchen', 'pantry', 'coupons', 'projects', 'upkeep', 'things', 'services', 'collection']);
   // (Mail, Routines, Garden, Coupons and Home lab are not offered either: each stays behind the card it followed.)
   expect(JSON.parse((await stored(owner, 'home_hidden_cards'))!)).toEqual(['weather', 'pantry']);
   // Turn weather back on: still hidden, and in its place. Showing it puts it right behind Coming up.
@@ -334,3 +334,25 @@ it('both settings are written together: when the second write fails, the first i
   (db as { begin: Db['begin'] }).begin = real;
   expect([await stored(owner, 'home_hidden_cards'), await stored(owner, 'home_card_order')]).toEqual(was);
 });
+
+it('Don\'t forget and The next three days are wide unless the person says otherwise, and an older app leaves sizes alone', async () => {
+  expect((await front.summary()).wide).toEqual(['forget', 'days']);
+  let s = await front.saveCards([], undefined, ['jot']);
+  expect(s.wide).toEqual(['jot']);
+  expect(JSON.parse((await stored(owner, 'home_card_wide'))!)).toEqual({ forget: false, days: false, jot: true });
+  expect((await front.saveCards(['things'])).wide).toEqual(['jot']); // not sent: kept
+  s = await front.saveCards([], [], ['forget', 'days']);
+  expect(s.wide).toEqual(['forget', 'days']);
+  expect(JSON.parse((await stored(owner, 'home_card_wide'))!)).toEqual({});
+  await front.saveCards([], undefined, ['jot']);
+  expect((await front.saveCards([], [], null)).wide).toEqual(['forget', 'days']);
+  expect(await stored(owner, 'home_card_wide')).toBeNull();
+  await expect(front.saveCards([], undefined, ['horoscope'])).rejects.toMatchObject({ name: 'Problem', status: 400 });
+});
+
+it('a card they cannot see keeps its size', async () => {
+  await db.run('INSERT INTO user_settings (user_id, key, value) VALUES (?, ?, ?)', [owner, 'home_card_wide', JSON.stringify({ weather: true, mail: 'yes', horoscope: true })]);
+  expect((await front.summary()).wide).toEqual(['forget', 'days', 'weather']); // a broken value is skipped
+  expect((await front.saveCards([], undefined, ['forget', 'days'])).wide).toEqual(['forget', 'days', 'weather']);
+});
+
