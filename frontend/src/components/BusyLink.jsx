@@ -3,13 +3,14 @@ import axios from 'axios';
 import CopyButton from './Copy';
 import { Field, inputClass, buttonClass, quietButtonClass, cardClass, errorMessage } from './ui';
 import { serverOrigin } from '../where';
+import { dateLocale } from '../lang.js';
 
 const touch = 'min-h-[44px]';
 
 /** Words for a day like 2046-03-12: "Mar 12, 2046". */
 function dayWords(day) {
   const [y, m, d] = day.split('-').map(Number);
-  return new Date(y, m - 1, d).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' });
+  return new Date(y, m - 1, d).toLocaleDateString(dateLocale(), { month: 'short', day: 'numeric', year: 'numeric' });
 }
 
 /**

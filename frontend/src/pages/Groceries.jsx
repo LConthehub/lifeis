@@ -14,7 +14,8 @@ import { lookUpProduct } from '../components/productLookup';
 import { readPriceTag } from '../components/priceTag';
 import { SnapChoice, SnapTag, SNAP_NOTE } from '../components/SnapTag';
 import { CheckLabelNote, LabelCheck, useAllergyStatus } from '../components/Allergies';
-import Modal, { Field, inputClass, buttonClass, quietButtonClass, cardClass, errorMessage, fromDateInput, MoreTools } from '../components/ui';
+import { mealNames, typedMeals } from '../components/TypedMeals';
+import Modal, { Field, inputClass, buttonClass, quietButtonClass, cardClass, errorMessage, fromDateInput, toDateInput, MoreTools } from '../components/ui';
 import { dateLocale, plural, t } from '../lang.js';
 
 /** A translated sentence with parts of the page dropped into its {names}. */
@@ -86,6 +87,12 @@ export default function Groceries() {
   const loadHome = useCallback(() => axios.get('/api/kitchen/grocery/at-home').then(({ data }) => { setHome(data); return data; }).catch(() => []), []);
   const load = useCallback(() => { axios.get('/api/kitchen/grocery').then(({ data }) => setItems(data)).catch(() => setItems([])); loadShop(); loadHome(); loadNext(); loadWish(); }, [loadShop, loadHome, loadNext, loadWish]);
   useEffect(() => { load(); }, [load]);
+  // Meals from today on that were typed in by name. They put nothing on the list, and an empty list says so.
+  const [noRecipe, setNoRecipe] = useState([]);
+  useEffect(() => {
+    const today = toDateInput(new Date());
+    axios.get('/api/kitchen/plan', { params: { start: today, days: 14 } }).then(({ data }) => setNoRecipe(typedMeals(data))).catch(() => setNoRecipe([]));
+  }, []);
   const [allergy, loadAllergy] = useAllergyStatus();
   if (!items || !shop) return null;
 
@@ -328,7 +335,9 @@ export default function Groceries() {
         </p>
       )}
       <div className={cardClass}>
-        {open.length === 0 ? <p className="py-4 text-center text-sm text-gray-500 dark:text-life-200">{t('Nothing to buy. Plan the week and press "Make the grocery list", or add items here.')}</p> : shownGroups.map((aisle) => (
+        {open.length === 0 ? <p className="py-4 text-center text-sm text-gray-500 dark:text-life-200" data-empty-list>{noRecipe.length > 0
+          ? plural(noRecipe.length,'{names} has no recipe, so nothing was added for it. Add what it needs in the box above.', '{names} have no recipe, so nothing was added for them. Add what they need in the box above.', { names: mealNames(noRecipe) })
+          : t('Nothing to buy yet. Add items in the box above, or plan meals from recipes and press "Make the grocery list" on the week.')}</p> : shownGroups.map((aisle) => (
           <div key={aisle} className="mb-3 last:mb-0">
             {(aisles.length > 1 || by === 'shop') && <h2 className="mb-1 text-xs font-semibold uppercase tracking-wide text-life-600 dark:text-life-300">{by === 'shop' && aisle !== 'Any store' ? aisle : t(aisle)}{by === 'shop' && aisle.toLowerCase() === here && <span className="ml-2 normal-case text-gray-500 dark:text-life-300">{t('where you are')}</span>}{by === 'shop' && stopFor(aisle)?.estimate_cents > 0 && <span className="ml-2 normal-case text-gray-500 dark:text-life-300">{t('about {amount}', { amount: money(stopFor(aisle).estimate_cents, sign) })}</span>}</h2>}
             <ul className="divide-y divide-life-50 dark:divide-life-700">

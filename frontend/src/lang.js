@@ -42,8 +42,10 @@ export function plural(n, one, other, values) {
 }
 
 // An English phone keeps its own habits (a British phone writes the day before the month). A phone set to
-// Spanish, with the app in English, still gets English weekdays.
+// Spanish, with the app in English, still gets English weekdays. The same the other way round: the app in
+// Spanish on an English phone gets Spanish as it is written in the United States, which is where it is released.
+const HOME_LOCALE = { en: 'en-US', es: 'es-US' };
 export function dateLocale(wanted = typeof navigator === 'undefined' ? [] : navigator.languages ?? [navigator.language]) {
   const mine = [...wanted].find((tag) => (tag ?? '').toLowerCase().split('-')[0] === language);
-  return mine ?? (language === 'en' ? 'en-US' : language);
+  return mine ?? HOME_LOCALE[language] ?? language;
 }

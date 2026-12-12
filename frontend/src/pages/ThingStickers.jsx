@@ -5,12 +5,13 @@ import { buttonClass, cardClass } from '../components/ui';
 import { serverOrigin } from '../where';
 import { PrintInk, PrintStyleChoice } from '../print/PrintFrame';
 import { searchNow } from '../browserDemo.js';
+import { dateLocale } from '../lang.js';
 
 /** What a thing's sticker carries: an address ending in /t/ and its code, so a phone's camera opens it. */
 export const thingStickerAddress = (code) => `${serverOrigin()}/t/${code}`;
 /** What a jar label's scan code carries: an address inside Life Is that opens the batch. Only someone signed in sees anything. */
 export const batchAddress = (id) => `${serverOrigin()}/pantry/batch/${id}`;
-const longDate = (day) => new Date(`${day}T00:00:00`).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' });
+const longDate = (day) => new Date(`${day}T00:00:00`).toLocaleDateString(dateLocale(), { month: 'short', day: 'numeric', year: 'numeric' });
 const SIZES = { small: ['Small, 5 across', 'grid-cols-5', 'text-[8px]'], medium: ['Medium, 4 across', 'grid-cols-4', 'text-[10px]'], large: ['Large, 3 across', 'grid-cols-3', 'text-xs'] };
 
 /**

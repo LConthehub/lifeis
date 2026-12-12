@@ -6,6 +6,7 @@ import { formatGroupName, inFormatGroup } from '../components/formatGroups';
 import { SORTS, collectionTotals, dollarsField, dollarsText, labelKey, sortTitles } from '../components/collectionTools';
 import { buttonClass, cardClass, quietButtonClass, errorMessage } from '../components/ui';
 import PrintFrame, { PrintStyleChoice } from '../print/PrintFrame';
+import { dateLocale } from '../lang.js';
 
 const control = 'min-h-[44px]';
 const plural = (n, one, many) => `${n} ${n === 1 ? one : many}`;
@@ -50,7 +51,7 @@ const formatsText = (m) => m.formats.map((f) => {
 }).join('; ');
 const pad = (n) => String(n).padStart(2, '0');
 const today = () => { const d = new Date(); return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`; };
-const dayText = () => new Date().toLocaleDateString('en-US', { day: 'numeric', month: 'long', year: 'numeric' });
+const dayText = () => new Date().toLocaleDateString(dateLocale(), { day: 'numeric', month: 'long', year: 'numeric' });
 
 /**
  * The collection as a plain list, to print or keep as a spreadsheet: for insurance, for a move, or to take to a store.

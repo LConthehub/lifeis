@@ -3,8 +3,9 @@ import { Link, useParams } from 'react-router-dom';
 import axios from 'axios';
 import { buttonClass, cardClass, errorMessage } from '../components/ui';
 import { useSignInKind } from '../components/signInKind';
+import { dateLocale } from '../lang.js';
 
-const longDate = (day) => new Date(`${day}T00:00:00`).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' });
+const longDate = (day) => new Date(`${day}T00:00:00`).toLocaleDateString(dateLocale(), { month: 'short', day: 'numeric', year: 'numeric' });
 const plural = (n, unit) => `${n} ${unit}${n === 1 ? '' : 's'}`;
 
 /**

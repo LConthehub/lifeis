@@ -3,9 +3,10 @@ import axios from 'axios';
 import PlacePicker from './PlacePicker';
 import { FoodDatalist, useFoodSuggestions } from './FoodSuggestions';
 import Modal, { Field, inputClass, buttonClass, quietButtonClass, cardClass, errorMessage, HowThisWorks } from './ui';
+import { dateLocale } from '../lang.js';
 
 const KEEP_DAYS = 3;
-const dayWords = (day) => new Date(`${day}T00:00:00`).toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric' });
+const dayWords = (day) => new Date(`${day}T00:00:00`).toLocaleDateString(dateLocale(), { weekday: 'short', month: 'short', day: 'numeric' });
 
 /** When the last safe day is, in words: the day and how long that is. */
 export const eatByWords = (l) => (l.days_left < 0 ? `Past its last day (${dayWords(l.eat_by)})`

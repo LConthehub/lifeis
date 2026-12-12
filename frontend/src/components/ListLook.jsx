@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import axios from 'axios';
 import { buttonClass, quietButtonClass, errorMessage } from './ui';
+import TypedMealsAdd, { typedMeals } from './TypedMeals';
 
 /** Whether a line goes on the list when nothing is changed: what is missing, and what Life Is can't be sure of. */
 const goesOn = (line) => line.group === 'buy' || (line.group === 'unsure' && line.why !== 'some');
@@ -32,6 +33,9 @@ export default function ListLook({ start, onDone, days = 7 }) {
   const load = useCallback(() => axios.get('/api/kitchen/plan/needs', { params: { start, days } })
     .then(({ data }) => setLines(data.lines)).catch((err) => { setLines([]); setError(errorMessage(err, "Couldn't work out the list")); }), [start, days]);
   useEffect(() => { load(); }, [load]);
+  // Meals typed in by name have no ingredient list. They are named here, with a box to add what they need.
+  const [typed, setTyped] = useState([]);
+  useEffect(() => { axios.get('/api/kitchen/plan', { params: { start, days } }).then(({ data }) => setTyped(typedMeals(data))).catch(() => setTyped([])); }, [start, days]);
   if (lines === null) return <p className="text-sm text-gray-500 dark:text-life-300">Working it out…</p>;
 
   const picked = (line) => on[line.ingredient_id] ?? goesOn(line);
@@ -54,7 +58,17 @@ export default function ListLook({ start, onDone, days = 7 }) {
     } catch (err) { setError(errorMessage(err, "Couldn't make the list")); setBusy(false); }
   };
 
-  if (lines.length === 0 && !error) return <p className="text-sm text-gray-600 dark:text-life-100">No recipes are planned this week, so there is nothing to buy for them.</p>;
+  if (lines.length === 0 && !error && typed.length > 0) {
+    return (
+      <div className="space-y-4" data-list-look>
+        <TypedMealsAdd titles={typed} />
+        <div className="flex justify-end">
+          <button type="button" onClick={() => onDone({ check: [], added: null })} className={`${buttonClass} min-h-[44px]`}>Go to the grocery list</button>
+        </div>
+      </div>
+    );
+  }
+  if (lines.length === 0 && !error) return <p className="text-sm text-gray-600 dark:text-life-100">Nothing is planned for these days yet, so there is nothing to buy. Add a meal first.</p>;
   return (
     <div className="space-y-4" data-list-look>
       <p className="text-sm text-gray-600 dark:text-life-100">What this week's meals need, set against your pantry. Check what goes on the list.</p>
@@ -96,6 +110,7 @@ export default function ListLook({ start, onDone, days = 7 }) {
         );
       })}
       {lines.some((line) => `${line.amount} ${line.need} ${line.have}`.includes('about')) &&<p className="text-xs text-gray-500 dark:text-life-300">"About" means a kitchen estimate was used, like a cup of flour being about 120 g.</p>}
+      <TypedMealsAdd titles={typed} />
       {error && <p className="text-sm text-red-600">{error}</p>}
       <div className="flex justify-end">
         <button type="button" onClick={make} disabled={busy} className={`${buttonClass} min-h-[44px]`}>{busy ? 'Working…' : `Make the list (${count})`}</button>
