@@ -262,4 +262,8 @@ export default {
   'The weather and email are outside services. Turn them on in Settings, under "Connections".': 'El clima y el correo son servicios externos. Actívalos en Ajustes, en "Conexiones".',
   'A card that is not in this list keeps its place, and stays hidden if you hid it, for when it comes back.': 'Una tarjeta que no está en esta lista conserva su lugar, y sigue oculta si la ocultaste, para cuando vuelva.',
   'Back to the usual': 'Volver al orden de siempre',
+  'Wide': 'Ancha',
+  'Normal': 'Normal',
+  'Always at the top.': 'Siempre arriba.',
+  'On wider screens, Wide takes a whole row and Normal takes half.': 'En pantallas más anchas, Ancha ocupa una fila entera y Normal ocupa la mitad.',
 };

@@ -1,5 +1,4 @@
 import { useEffect, useState } from 'react';
-import { Link } from 'react-router-dom';
 import { saveTicker, useTicker } from '../tickerStore';
 import { t } from '../lang.js';
 
@@ -57,23 +56,6 @@ export function TickerBand({ plain }) {
         <button type="button" className="life-ticker-stop" data-ticker-pause aria-pressed={paused} onClick={() => setPaused((p) => !p)}>{paused ? t('Play') : t('Pause')}</button>
       )}
     </div>
-  );
-}
-
-/** Said once on the front page: the ticker exists, and where its switch is. Gone for good once dealt with. */
-export function TickerTip() {
-  const ticker = useTicker();
-  if (!ticker.ready || !ticker.available || ticker.on || ticker.tip_done) return null;
-  const done = () => saveTicker({ tip_done: true }).catch(() => {});
-  return (
-    <section className="rounded-2xl border border-life-200 bg-life-50 p-3 text-sm text-life-800 dark:border-life-700 dark:bg-life-800 dark:text-life-50" data-ticker-tip aria-label={t('A new option')}>
-      <p className="font-semibold">{t('A ticker is ready for you')}</p>
-      <p className="mt-1">{t('It can scroll your next meal, your next reminder and what is running low, right under the top bar. It is off.')}</p>
-      <div className="mt-2 flex flex-wrap gap-2">
-        <Link to="/settings#look" onClick={done} className="inline-flex min-h-[44px] items-center rounded-xl bg-life-600 px-4 text-sm font-medium text-white hover:bg-life-700" data-ticker-tip-link>{t('Turn it on in Settings')}</Link>
-        <button type="button" onClick={done} className="inline-flex min-h-[44px] items-center rounded-xl border border-life-300 px-4 text-sm text-life-700 hover:bg-life-100 dark:border-life-600 dark:text-life-100 dark:hover:bg-life-700" data-ticker-tip-dismiss>{t('Not now')}</button>
-      </div>
-    </section>
   );
 }
 

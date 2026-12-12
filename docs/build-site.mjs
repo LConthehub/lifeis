@@ -20,7 +20,7 @@ const fontFace = (url) => `@font-face { font-family: "Fraunces Variable"; font-s
 b, strong { font-weight: 850; }`;
 const DISPLAY = 'font-family: "Fraunces Variable", Georgia, Cambria, serif; font-variation-settings: "SOFT" 100;';
 // The stripe under the header, the same as the app's (owner, Dec 3, 2026): wide straight bands of plum, green, gold and
-// orange, with thin lines of the header's brown between them. Kept in step with 'life-stripe' in frontend/tailwind.config.js.
+// orange, with thin lines of the header's brown between them. The app's own stripe is in frontend/src/look.css.
 const STRIPE = 'linear-gradient(180deg, #5f361b 0 3px, #60304f 3px 10px, #5f361b 10px 13px, #3a742f 13px 20px, #5f361b 20px 23px, #f2ce47 23px 30px, #5f361b 30px 33px, #e7602c 33px 40px)';
 const bands = (up) => (ART.wave ? `.bands { height: 1rem; background: url(${up}art/${ART.wave}) repeat-x; background-size: auto 100%; }` : `.bands { height: 40px; background: ${STRIPE}; }`);
 if (ART.wave) { mkdirSync(path.join(out, 'art'), { recursive: true }); copyFileSync(path.join(here, '..', 'frontend', 'public', 'art', ART.wave), path.join(out, 'art', ART.wave)); }

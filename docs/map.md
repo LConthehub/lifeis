@@ -48,8 +48,8 @@ Many routes live in one big file, `server/src/everydayRoutes.ts`. It also hands 
 
 - Page: `frontend/src/pages/Home.jsx`. Pieces: `frontend/src/components/DontForget.jsx`, `JotLine.jsx` ("Jot it down"),
   `GardenCard.jsx`, `FirstStep.jsx`
-- Routes: `server/src/everydayRoutes.ts` (`/api/home`, `/api/home/cards` for the order each person saves in
-  Customize Home)
+- Routes: `server/src/everydayRoutes.ts` (`/api/home`, `/api/home/cards` for what each person saves in
+  Customize Home: hidden cards, order, and Wide or Normal in the `home_card_wide` setting)
 - Core: `core/src/home.ts` (gathers cards from every section, in the order the person chose),
   `core/src/dontForget.ts` (the three quiet "don't forget" lines), `core/src/weather.ts` (off until the person
   turns it on)
@@ -589,14 +589,16 @@ Is with an API key, over the same `/api/...` addresses the pages use. It changes
 ### The look
 
 - The ticker (off by default, a switch in Settings, Look): lines are made in `core/src/ticker.ts`, answered at `/api/ticker`
-  by `server/src/tickerRoutes.ts` (kinds.ts row `ticker`), and the switch and the "tip done" flag live in `user_settings`
-  (`ticker_on`, `ticker_tip_done`), so there is no table. The band is `TickerBand` in `frontend/src/components/Ticker.jsx`
-  (styles `.life-ticker` in `frontend/src/index.css`, shared state in `frontend/src/tickerStore.js`), the one-time tip is
-  `TickerTip` on Home, and the switch is `TickerSwitch` in Settings. Tests: `core/tests/ticker.test.ts`, the ticker test
+  by `server/src/tickerRoutes.ts` (kinds.ts row `ticker`), and the switch lives in `user_settings` (`ticker_on`; older
+  apps also keep `ticker_tip_done` for a tip they showed on Home), so there is no table. The band is `TickerBand` in `frontend/src/components/Ticker.jsx`
+  (styles `.life-ticker` in `frontend/src/index.css`, shared state in `frontend/src/tickerStore.js`), and the switch is
+  `TickerSwitch` in Settings. Tests: `core/tests/ticker.test.ts`, the ticker test
   at the end of `server/tests/kinds.test.ts`. Walk-through: `ticker`.
-- The top bar and the wide flat stripe under it: `frontend/src/App.jsx` and `BarStripe` in
-  `frontend/src/components/Art.jsx` (the colors are `life-stripe` in `frontend/tailwind.config.js`). The sign-in
-  card has its own stripe in the same file.
+- The top bar and the flat stripe under it: `frontend/src/App.jsx` and `BarStripe` in
+  `frontend/src/components/Art.jsx`. The sign-in card has its own stripe in the same file.
+- The look's stripe, headings and soft boxes are in `frontend/src/look.css`: headings and boxes change under any element
+  with `data-look`, the box itself is `cardClass` in `frontend/src/components/ui.jsx` (marked `app-box`), and
+  `frontend/src/components/look.js` makes section headings take turns, green then plum.
 - Pictures are only the owner's own files, listed in `frontend/src/art.js`. A slot with no file shows nothing.
 - Printing: `frontend/src/print` (`PrintFrame.jsx`, `printStyle.js`, the sheets). The trial line stays off paper.
 - Tests: `core/tests/zine.test.ts`, `printParts.test.ts`. Walk-throughs: `printouts`, `filled-prints`,

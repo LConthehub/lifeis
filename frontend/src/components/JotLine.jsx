@@ -8,7 +8,7 @@ import { t } from '../lang.js';
  * "Jot it down": one line on Home for a stray thought. Type it and press Enter. It is added to the signed-in person's
  * own jottings, which nobody else can see. Shows the last few they have not checked off, and a way to all of them.
  */
-export default function JotLine() {
+export default function JotLine({ className = '' }) {
   const [list, setList] = useState(null);
   const [text, setText] = useState('');
   const [error, setError] = useState('');
@@ -30,9 +30,9 @@ export default function JotLine() {
 
   const open = (list ?? []).filter((j) => !j.done);
   return (
-    <section className={cardClass} aria-label={t('Jot it down')} data-card="jot">
+    <section className={`${cardClass} ${className}`} aria-label={t('Jot it down')} data-card="jot">
       <form onSubmit={add} className="space-y-2">
-        <label htmlFor="jot-line" className="block font-semibold text-life-800 dark:text-life-50">{t('Jot it down')}</label>
+        <h2 className="font-semibold text-life-800 dark:text-life-50"><label htmlFor="jot-line">{t('Jot it down')}</label></h2>
         <input id="jot-line" value={text} onChange={(e) => setText(e.target.value)} maxLength={500} enterKeyHint="done" autoComplete="off"
           placeholder={t('A thought, then Enter')} className={`${inputClass} min-h-[44px]`} />
       </form>

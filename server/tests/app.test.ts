@@ -1290,6 +1290,12 @@ it('the front page gathers today, and each person chooses what it shows', async 
   await admin.put('/api/home/cards', { hidden: [], order: ['week'] });
   const usual = (await admin.put('/api/home/cards', { hidden: [], order: null })).json;
   expect([usual.cards[0], usual.custom_order]).toEqual(['jot', false]);
+  // Wide or Normal: saved when sent, kept when an older app leaves it out, back to the usual with null.
+  expect(usual.wide).toEqual(['forget', 'days']);
+  expect((await admin.put('/api/home/cards', { hidden: [], wide: ['jot'] })).json.wide).toEqual(['jot']);
+  expect((await admin.put('/api/home/cards', { hidden: [] })).json.wide).toEqual(['jot']);
+  expect((await admin.put('/api/home/cards', { hidden: [], wide: null })).json.wide).toEqual(['forget', 'days']);
+  expect((await admin.put('/api/home/cards', { hidden: [], wide: 'jot' })).status).toBe(422);
   expect((await visitor().put('/api/home/cards', { hidden: [] })).status).toBe(401);
 
   const other = partner;

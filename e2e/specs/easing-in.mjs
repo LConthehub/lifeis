@@ -83,7 +83,8 @@ const grid = await page.evaluate(() => {
   const tops = cards.map((c) => [c.querySelector('h2').innerText, Math.round(c.getBoundingClientRect().top + scrollY), c.dataset.lead === 'true']);
   return tops;
 });
-check('the lead card sits above the others on the phone', grid.length > 1 && grid[0] !== undefined && grid.filter((g) => g[2]).every((g) => g[1] <= Math.min(...grid.map((o) => o[1]))), JSON.stringify(grid));
+// The jot line (its own box with an h2) always comes first, then the lead card: the lead card is above every card except the jot line.
+check('the lead card sits above the others on the phone', grid.length > 2 && grid.some((g) => g[0] === 'Jot it down') && grid.filter((g) => g[2]).length === 1 && grid.filter((g) => g[2]).every((g) => g[1] <= Math.min(...grid.filter((o) => o[0] !== 'Jot it down').map((o) => o[1]))), JSON.stringify(grid));
 const body = flat(await page.locator('main').innerText());
 check('the examples show on Home, each marked Example', /Example: Box of light bulbs/.test(body) && /Example: Water the porch plants/.test(body));
 check('and the card says some pages hold examples, with one button to clear them', /each marked Example/.test(t) && await card.getByRole('button', { name: 'Clear the examples' }).isVisible());
