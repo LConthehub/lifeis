@@ -10,6 +10,10 @@
  * name typed for someone outside the house. Either way `lent_to` holds the name, so lists, reminders and search read
  * it as they always did; `lent_member` also names the household member, so a renamed child keeps their movies.
  *
+ * A copy that is checked out has a due day (`due_on`; none for one that was out before there were due days), and
+ * each time with someone is a turn (`media_turns`): who, from when, to when. Every way a copy goes out or comes back
+ * writes it: the buttons, scanning a stack, and the copy's own form.
+ *
  * A title can also be only on a list (mediaLists.ts) or wanted: not owned. Those are kept with `listed_only` set, and
  * `list` leaves them out, so nothing that counts what is owned (the Collection, its counts and formats, the printable
  * list, the home page) sees them. Adding a copy takes the mark off.
@@ -26,7 +30,7 @@ import { placePaths } from './inventory.ts';
 import { matchSpines, MOST_SPINES, type SpineIn, type SpineMatch } from './spines.ts';
 import { Problem } from './problem.ts';
 import { attachTags, onlyTagged, unlink, type TagRef } from './tags.ts';
-import { clean, dayNumber, dayOrNull, inOrder, labelKey, stamp, todayOf, type Clock } from './small.ts';
+import { addDays, clean, dayNumber, dayOrNull, inOrder, labelKey, stamp, todayOf, type Clock } from './small.ts';
 
 export const MEDIA_TYPES = ['film', 'show', 'music', 'book', 'game', 'other'] as const;
 export type MediaType = (typeof MEDIA_TYPES)[number];
@@ -209,6 +213,8 @@ export type Copy = {
   /** For a kid looking: it is with them. Always false for an adult. */
   with_you: boolean;
   lent_on: string | null;
+  /** The day it is due back, when it is out and has one. */
+  due_on: string | null;
   note: string | null;
   /** Where the copy was brought in from ("jellyfin"), or null for one typed in. */
   source: string | null;
@@ -297,12 +303,28 @@ function parsedIds(text: string | null): Record<string, string> {
 /** A person a copy can be checked out to: a child in the household, an adult who signs in, or (id null) typed. */
 export type Borrower = { id: number | null; name: string; kind: 'member' | 'adult' };
 /** One copy that is out, with who has it and since when. */
-export type CheckedOut = { copy_id: number; media_id: number; title: string; type: string; year: number | null; format: string; since: string | null; grown_ups: boolean };
+export type CheckedOut = { copy_id: number; media_id: number; title: string; type: string; year: number | null; format: string; since: string | null; due_on: string | null; grown_ups: boolean };
 /** What one person has checked out. `member_id` is set for someone in the household. */
 export type CheckedOutGroup = { person: string; member_id: number | null; /** For a kid looking: these are theirs. */ yours: boolean; items: CheckedOut[] };
 
 /** `id` is the title, `copy_id` the copy the barcode is on, and `lent_to` who has that copy (null: it is on the shelf). */
 export type BarcodeMatch = { id: number; title: string; type: string; year: number | null; format: string; copy_id: number; lent_to: string | null; /** For a kid looking: it is with them. */ with_you: boolean };
+
+/** One finished time with someone. `from_day` is null when the day it went out was never kept. */
+export type Turn = { id: number; media_id: number; copy_id: number | null; title: string; type: string; format: string; person: string; member_id: number | null; from_day: string | null; to_day: string | null };
+
+/**
+ * What one scan did: checked out ('out'), put back ('back'), nothing here has that barcode ('unknown'), or several
+ * copies have it and they are not alike, so the person picks one ('choose').
+ */
+export type Scanned =
+  | { result: 'out' | 'back'; turn_id: number; copy_id: number; media_id: number; title: string; type: string; format: string; person: string; due_on: string | null }
+  | { result: 'unknown'; code: string }
+  | { result: 'choose'; code: string; matches: BarcodeMatch[] };
+
+/** How many days a checked out copy is due in, until someone changes it. */
+export const LOAN_DAYS = 14;
+const LOAN_KEY = 'media_loan_days';
 
 /**
  * A barcode as two are compared: without spaces or dashes, and with the American 12-digit form (UPC) made the
@@ -324,7 +346,7 @@ export const GROWN_UPS_ONLY = 'That one is for grown-ups.';
 export type KidView = { kid: { member: number | null } };
 
 /** What a kid may call. */
-const KID_MAY = ['list', 'get', 'findBarcode', 'checkedOut', 'checkOut', 'checkIn', 'cover', 'wantedCount'];
+const KID_MAY = ['list', 'get', 'findBarcode', 'checkedOut', 'checkOut', 'checkIn', 'scan', 'undoTurn', 'history', 'cover', 'wantedCount'];
 
 export function media(db: Db, owner: number, clock: Clock = () => new Date(), view?: KidView) {
   const whole = mediaOf(db, owner, clock, view);
@@ -356,7 +378,7 @@ function mediaOf(db: Db, owner: number, clock: Clock, view?: KidView) {
   async function copiesOf(q: Queries, where: string, args: Value[]): Promise<Copy[]> {
     const paths = placePaths(await q.all('SELECT id, parent_id, name, note FROM places WHERE owner_id = ?', [owner]));
     const rows = await q.all<Omit<Copy, 'place' | 'with_you'>>(
-      `SELECT c.id, c.media_id, c.format, c.place_id, c.barcode, COALESCE(hm.name, c.lent_to) AS lent_to, c.lent_member, c.lent_on, c.note, c.source, c.link, c.pieces,
+      `SELECT c.id, c.media_id, c.format, c.place_id, c.barcode, COALESCE(hm.name, c.lent_to) AS lent_to, c.lent_member, c.lent_on, c.due_on, c.note, c.source, c.link, c.pieces,
          c.cost_cents, c.bought_on, c.value_cents, c.valued_on
        FROM media_copies c JOIN media m ON m.id = c.media_id LEFT JOIN household_members hm ON hm.id = c.lent_member
        WHERE m.owner_id = ?${open('m.grown_ups')} ${where} ORDER BY c.id`, [owner, ...args]);
@@ -485,6 +507,83 @@ function mediaOf(db: Db, owner: number, clock: Clock, view?: KidView) {
     return { values: [format, input.place_id ?? null, clean(input.barcode, 40), who?.name ?? null, lentOn, clean(input.note, 1000)], member: who?.member ?? null };
   }
 
+  // ---------- going out and coming back ----------
+
+  /** The household's number of days until a checked out copy is due. */
+  async function loanDaysOf(q: Queries): Promise<number> {
+    const n = Number((await q.get<{ value: string | null }>('SELECT value FROM settings WHERE key = ?', [LOAN_KEY]))?.value);
+    return Number.isInteger(n) && n >= 1 && n <= 365 ? n : LOAN_DAYS;
+  }
+
+  type Out = { copy_id: number; media_id: number; format: string; person: string | null; member: number | null; lent_on: string | null; due_on: string | null };
+
+  /** A copy as it stands: who has it (nobody: `person` is null), since when and until when. */
+  async function standing(q: Queries, copyId: number): Promise<Out> {
+    return (await q.get<Out>(
+      `SELECT c.id AS copy_id, c.media_id, c.format, COALESCE(hm.name, c.lent_to) AS person, c.lent_member AS member, c.lent_on, c.due_on
+       FROM media_copies c LEFT JOIN household_members hm ON hm.id = c.lent_member WHERE c.id = ?`, [copyId]))!;
+  }
+
+  /** Start a turn for a copy that has just gone out, with its due day; the turn's id. */
+  async function startTurn(q: Queries, copyId: number): Promise<number> {
+    const copy = await standing(q, copyId);
+    const due = addDays(copy.lent_on ?? todayOf(clock), await loanDaysOf(q));
+    await q.run('UPDATE media_copies SET due_on = ? WHERE id = ?', [due, copyId]);
+    return (await q.run('INSERT INTO media_turns (media_id, copy_id, format, person, member_id, from_day, due_on, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)',
+      [copy.media_id, copyId, copy.format, copy.person, copy.member, copy.lent_on, due, now()])).lastId;
+  }
+
+  /**
+   * Close the turn of a copy that is coming back (`was`: how it stood while out). A copy that went out before turns
+   * were kept has none open, so its row is written now.
+   */
+  async function endTurn(q: Queries, was: Out): Promise<number> {
+    const open = await q.get<{ id: number }>('SELECT id FROM media_turns WHERE copy_id = ? AND to_day IS NULL ORDER BY id DESC LIMIT 1', [was.copy_id]);
+    if (open) {
+      await q.run('UPDATE media_turns SET to_day = ?, person = ?, member_id = ?, from_day = ?, due_on = ? WHERE id = ?', [todayOf(clock), was.person, was.member, was.lent_on, was.due_on, open.id]);
+      return open.id;
+    }
+    return (await q.run('INSERT INTO media_turns (media_id, copy_id, format, person, member_id, from_day, to_day, due_on, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)',
+      [was.media_id, was.copy_id, was.format, was.person, was.member, was.lent_on, todayOf(clock), was.due_on, now()])).lastId;
+  }
+
+  /** Hand a copy that is on the shelf to someone; the new turn's id. */
+  async function handOver(q: Queries, copyId: number, who: { name: string; member: number | null }, day: string): Promise<number> {
+    await q.run('UPDATE media_copies SET lent_to = ?, lent_on = ?, lent_member = ? WHERE id = ?', [who.name, day, who.member, copyId]);
+    return startTurn(q, copyId);
+  }
+
+  /** Put a copy back on the shelf; the id of the turn that closed. */
+  async function putBack(q: Queries, was: Out): Promise<number> {
+    const turn = await endTurn(q, was);
+    await q.run('UPDATE media_copies SET lent_to = NULL, lent_on = NULL, lent_member = NULL, due_on = NULL WHERE id = ?', [was.copy_id]);
+    return turn;
+  }
+
+  const samePerson = (a: Out, b: Out) => (a.member !== null && a.member === b.member) || labelKey(a.person ?? '') === labelKey(b.person ?? '');
+
+  /** The copy's own form changed it: `was` is how it stood before. Turns and the due day follow who has it now. */
+  async function followForm(q: Queries, was: Out): Promise<void> {
+    const is = await standing(q, was.copy_id);
+    if (was.person && is.person && samePerson(was, is)) {
+      // The same turn goes on, with the day, the name and the format as they are now.
+      await q.run('UPDATE media_turns SET person = ?, member_id = ?, from_day = ?, format = ? WHERE copy_id = ? AND to_day IS NULL', [is.person, is.member, is.lent_on, is.format, is.copy_id]);
+      return;
+    }
+    if (was.person) await endTurn(q, was);
+    if (is.person) await startTurn(q, is.copy_id);
+    else await q.run('UPDATE media_copies SET due_on = NULL WHERE id = ?', [is.copy_id]);
+  }
+
+  /** Who a copy goes to now, checked: a kid takes it for themselves; an adult says who. */
+  async function taker(q: Queries, mediaId: number, input: { to?: string | null; member_id?: number | null }): Promise<{ name: string; member: number | null }> {
+    if (kid && kid.member === null) throw new Problem(403, "This sign-in isn't tied to a child, so it can't check anything out.");
+    const who = kid ? await borrower(q, { lent_member: kid.member }) : await borrower(q, { lent_to: input.to, lent_member: input.member_id });
+    if (!who) throw new Problem(400, 'Say who has it.');
+    await refuseKid(q, mediaId, who);
+    return who;
+  }
+
   /** How many pieces, checked: a whole number from 1 to 999, or nothing. */
   function checkedPieces(pieces: number | null): number | null {
     if (pieces == null) return null;
@@ -560,6 +659,17 @@ function mediaOf(db: Db, owner: number, clock: Clock, view?: KidView) {
     return row;
   }
 
+  /** The copies with this barcode, and who has each. */
+  async function matching(q: Queries, code: string): Promise<(BarcodeMatch & { member: number | null })[]> {
+    const wanted = barcodeKey(code);
+    if (!wanted) throw new Problem(400, 'Scan or type a barcode');
+    const rows = await q.all<Omit<BarcodeMatch, 'with_you'> & { barcode: string; member: number | null }>(
+      `SELECT m.id, m.title, m.type, m.year, c.format, c.barcode, c.id AS copy_id, COALESCE(hm.name, c.lent_to) AS lent_to, c.lent_member AS member
+       FROM media_copies c JOIN media m ON m.id = c.media_id LEFT JOIN household_members hm ON hm.id = c.lent_member
+       WHERE m.owner_id = ? AND c.barcode IS NOT NULL${open('m.grown_ups')} ORDER BY m.title COLLATE NOCASE, c.id`, [owner]);
+    return rows.filter((row) => barcodeKey(row.barcode) === wanted).map(({ id, title, type, year, format, copy_id, lent_to, member }) => ({ id, title, type, year, format, copy_id, lent_to, member, with_you: kid !== null && member !== null && member === kid.member }));
+  }
+
   /** A new title (and its first copy) written inside a transaction; the id of the title. */
   async function createIn(tx: Queries, input: MediaInput, copy?: CopyInput | null, merging = false): Promise<number> {
     const values = titleValues(input);
@@ -596,6 +706,8 @@ function mediaOf(db: Db, owner: number, clock: Clock, view?: KidView) {
     if (pieces !== null) await q.run('UPDATE media_copies SET pieces = ? WHERE id = ?', [pieces, made.lastId]);
     if (input.link !== undefined) await q.run('UPDATE media_copies SET link = ? WHERE id = ?', [openLink(input.link), made.lastId]);
     await saveMoney(q, made.lastId, input);
+    // Added already lent out: that starts a turn, as checking it out does.
+    if ((await standing(q, made.lastId)).person) await startTurn(q, made.lastId);
     await noteHistory(q, owner, { copy_id: made.lastId }, { what: 'added', to_place: await placePath(q, owner, input.place_id), day: todayOf(clock), at: now() });
     // Having a copy answers the wanting.
     await q.run('UPDATE media SET wanted = 0, listed_only = 0, updated_at = ? WHERE id = ?', [now(), mediaId]);
@@ -604,13 +716,7 @@ function mediaOf(db: Db, owner: number, clock: Clock, view?: KidView) {
   return {
     /** The titles you have a copy of with this barcode, and which copy it is. */
     async findBarcode(code: string): Promise<BarcodeMatch[]> {
-      const wanted = barcodeKey(code);
-      if (!wanted) throw new Problem(400, 'Scan or type a barcode');
-      const rows = await db.all<Omit<BarcodeMatch, 'with_you'> & { barcode: string; member: number | null }>(
-        `SELECT m.id, m.title, m.type, m.year, c.format, c.barcode, c.id AS copy_id, COALESCE(hm.name, c.lent_to) AS lent_to, c.lent_member AS member
-         FROM media_copies c JOIN media m ON m.id = c.media_id LEFT JOIN household_members hm ON hm.id = c.lent_member
-         WHERE m.owner_id = ? AND c.barcode IS NOT NULL${open('m.grown_ups')} ORDER BY m.title COLLATE NOCASE, c.id`, [owner]);
-      return rows.filter((row) => barcodeKey(row.barcode) === wanted).map(({ id, title, type, year, format, copy_id, lent_to, member }) => ({ id, title, type, year, format, copy_id, lent_to, with_you: kid !== null && member !== null && member === kid.member }));
+      return (await matching(db, code)).map(({ member: _member, ...match }) => match);
     },
 
     /**
@@ -729,10 +835,12 @@ function mediaOf(db: Db, owner: number, clock: Clock, view?: KidView) {
         const was = (await tx.get<{ place_id: number | null }>('SELECT place_id FROM media_copies WHERE id = ?', [id]))!.place_id;
         if (pieces !== undefined) await tx.run('UPDATE media_copies SET pieces = ? WHERE id = ?', [pieces, id]);
         const own = await copyValues(tx, input, copy.media_id);
+        const before = await standing(tx, id);
         await tx.run('UPDATE media_copies SET format = ?, place_id = ?, barcode = ?, lent_to = ?, lent_on = ?, note = ?, lent_member = ? WHERE id = ?', [...own.values, own.member, id]);
         if (was !== (input.place_id ?? null)) await tx.run('UPDATE media_copies SET shelf_order = NULL WHERE id = ?', [id]);
         if (input.link !== undefined) await tx.run('UPDATE media_copies SET link = ? WHERE id = ?', [openLink(input.link), id]);
         await saveMoney(tx, id, input);
+        await followForm(tx, before);
         await noteMove(tx, owner, { copy_id: id }, was, input.place_id ?? null, { day: todayOf(clock), at: now() });
         return one(tx, copy.media_id);
       });
@@ -740,24 +848,21 @@ function mediaOf(db: Db, owner: number, clock: Clock, view?: KidView) {
 
     /**
      * Check a copy out: to a household member (`member_id`) or to a name (`to`; a name that is a member's is linked to
-     * them). The day is today unless given. A copy already out to someone else is not taken from them: it is checked in first.
+     * them). The day is today unless given, and it is due the household's number of days later. A copy already out to
+     * someone else is not taken from them: it is checked in first.
      */
     async checkOut(id: number, input: { to?: string | null; member_id?: number | null; on?: string | null }): Promise<Media> {
       return atomic(db, async (tx) => {
         const copy = await ownedCopy(tx, id);
         // A kid checks a copy out to themselves, today, whatever else they send.
-        if (kid && kid.member === null) throw new Problem(403, "This sign-in isn't tied to a child, so it can't check anything out.");
-        const who = kid ? await borrower(tx, { lent_member: kid.member }) : await borrower(tx, { lent_to: input.to, lent_member: input.member_id });
-        if (!who) throw new Problem(400, 'Say who has it.');
-        await refuseKid(tx, copy.media_id, who);
-        const row = (await tx.get<{ lent_to: string | null; lent_on: string | null; title: string }>(
-          `SELECT COALESCE(hm.name, c.lent_to) AS lent_to, c.lent_on, m.title FROM media_copies c JOIN media m ON m.id = c.media_id
-           LEFT JOIN household_members hm ON hm.id = c.lent_member WHERE c.id = ?`, [id]))!;
-        if (row.lent_to && labelKey(row.lent_to) !== labelKey(who.name)) throw new Problem(409, `${row.title} is with ${row.lent_to}. Check it in first.`);
-        // Already with this person: nothing changes, and the day it went stays.
-        if (!row.lent_to) {
-          await tx.run('UPDATE media_copies SET lent_to = ?, lent_on = ?, lent_member = ? WHERE id = ?', [who.name, (kid ? null : dayOrNull(input.on)) ?? todayOf(clock), who.member, id]);
+        const who = await taker(tx, copy.media_id, input);
+        const row = await standing(tx, id);
+        if (row.person && labelKey(row.person) !== labelKey(who.name)) {
+          const title = (await tx.get<{ title: string }>('SELECT title FROM media WHERE id = ?', [copy.media_id]))!.title;
+          throw new Problem(409, `${title} is with ${row.person}. Check it in first.`);
         }
+        // Already with this person: nothing changes, and the day it went stays.
+        if (!row.person) await handOver(tx, id, who, (kid ? null : dayOrNull(input.on)) ?? todayOf(clock));
         return one(tx, copy.media_id);
       });
     },
@@ -766,17 +871,126 @@ function mediaOf(db: Db, owner: number, clock: Clock, view?: KidView) {
     async checkIn(id: number): Promise<Media> {
       return atomic(db, async (tx) => {
         const copy = await ownedCopy(tx, id);
+        const row = await standing(tx, id);
         // A kid puts back what is with them, and nothing else.
-        if (kid && !(await tx.get('SELECT 1 AS one FROM media_copies WHERE id = ? AND lent_member = ?', [id, kid.member ?? -1]))) throw new Problem(403, "That one isn't with you.");
-        await tx.run('UPDATE media_copies SET lent_to = NULL, lent_on = NULL, lent_member = NULL WHERE id = ?', [id]);
+        if (kid && (row.member === null || row.member !== kid.member)) throw new Problem(403, "That one isn't with you.");
+        if (row.person) await putBack(tx, row);
         return one(tx, copy.media_id);
       });
+    },
+
+    /**
+     * One barcode while checking out a stack. A copy on the shelf is checked out to the person picked; a copy that is
+     * out, to anyone, comes back. A kid only takes for themselves and only brings back what is with them. When several
+     * copies share the barcode and they are not alike, `copy_id` says which one.
+     */
+    async scan(code: string, input: { to?: string | null; member_id?: number | null; copy_id?: number | null } = {}): Promise<Scanned> {
+      return atomic(db, async (tx): Promise<Scanned> => {
+        const found = await matching(tx, code);
+        if (found.length === 0) return { result: 'unknown', code };
+        let match = found[0]!;
+        if (input.copy_id != null) {
+          const picked = found.find((m) => m.copy_id === input.copy_id);
+          if (!picked) throw new Problem(404, "That copy isn't here anymore. It may have been deleted.");
+          match = picked;
+        } else if (found.some((m) => m.id !== match.id || (m.lent_to ?? '') !== (match.lent_to ?? ''))) {
+          return { result: 'choose', code, matches: found.map(({ member: _member, ...m }) => m) };
+        }
+        const row = await standing(tx, match.copy_id);
+        const about = { copy_id: match.copy_id, media_id: match.id, title: match.title, type: match.type, format: match.format };
+        if (row.person) {
+          if (kid && (row.member === null || row.member !== kid.member)) throw new Problem(409, `${match.title} is with ${row.person}.`);
+          return { result: 'back', ...about, turn_id: await putBack(tx, row), person: row.person, due_on: null };
+        }
+        const who = await taker(tx, match.id, input);
+        const turn = await handOver(tx, match.copy_id, who, todayOf(clock));
+        return { result: 'out', ...about, turn_id: turn, person: who.name, due_on: (await standing(tx, match.copy_id)).due_on };
+      });
+    },
+
+    /**
+     * Take back the last thing done to a copy: `was` 'out' takes the check out away (no turn is kept), 'back' hands it
+     * to the same person again, with the same days. Refused once something else has happened to that copy.
+     */
+    async undoTurn(id: number, was: string): Promise<{ copy_id: number }> {
+      if (was !== 'out' && was !== 'back') throw new Problem(400, 'Say what to undo.');
+      return atomic(db, async (tx) => {
+        const turn = await tx.get<{ id: number; media_id: number; copy_id: number | null; person: string; member_id: number | null; from_day: string | null; to_day: string | null; due_on: string | null }>(
+          `SELECT t.id, t.media_id, t.copy_id, COALESCE(hm.name, t.person) AS person, t.member_id, t.from_day, t.to_day, t.due_on
+           FROM media_turns t JOIN media m ON m.id = t.media_id LEFT JOIN household_members hm ON hm.id = t.member_id
+           WHERE t.id = ? AND m.owner_id = ?${open('m.grown_ups')}`, [id, owner]);
+        const changed = new Problem(409, 'That one has changed since. Look in Checked out.');
+        if (!turn) throw changed;
+        if (kid && (turn.member_id === null || turn.member_id !== kid.member)) throw new Problem(403, "That one isn't with you.");
+        const latest = await tx.get<{ id: number }>('SELECT MAX(id) AS id FROM media_turns WHERE copy_id = ?', [turn.copy_id]);
+        if (turn.copy_id === null || latest?.id !== turn.id || (turn.to_day === null) !== (was === 'out')) throw changed;
+        const copy = await standing(tx, turn.copy_id);
+        if (was === 'out') {
+          if (!copy.person || labelKey(copy.person) !== labelKey(turn.person)) throw changed;
+          await tx.run('UPDATE media_copies SET lent_to = NULL, lent_on = NULL, lent_member = NULL, due_on = NULL WHERE id = ?', [turn.copy_id]);
+          await tx.run('DELETE FROM media_turns WHERE id = ?', [turn.id]);
+        } else {
+          if (copy.person) throw changed;
+          await refuseKid(tx, turn.media_id, { name: turn.person, member: turn.member_id });
+          await tx.run('UPDATE media_copies SET lent_to = ?, lent_on = ?, lent_member = ?, due_on = ? WHERE id = ?', [turn.person, turn.from_day, turn.member_id, turn.due_on, turn.copy_id]);
+          await tx.run('UPDATE media_turns SET to_day = NULL WHERE id = ?', [turn.id]);
+        }
+        return { copy_id: turn.copy_id };
+      });
+    },
+
+    /** Change the day a checked out copy is due back (null: no date). Adults only. */
+    async setDue(id: number, day: string | null): Promise<Media> {
+      const due = dayOrNull(day);
+      return atomic(db, async (tx) => {
+        const copy = await ownedCopy(tx, id);
+        if (!(await standing(tx, id)).person) throw new Problem(409, "It's on the shelf, so there is no due date to change.");
+        await tx.run('UPDATE media_copies SET due_on = ? WHERE id = ?', [due, id]);
+        await tx.run('UPDATE media_turns SET due_on = ? WHERE copy_id = ? AND to_day IS NULL', [due, id]);
+        return one(tx, copy.media_id);
+      });
+    },
+
+    /** How many days until a checked out copy is due, for the whole household. */
+    async loanDays(): Promise<{ days: number }> {
+      return { days: await loanDaysOf(db) };
+    },
+
+    /** Change it. It counts for what is checked out from now on; dates already given stay. Adults only. */
+    async setLoanDays(days: number): Promise<{ days: number }> {
+      if (!Number.isInteger(days) || days < 1 || days > 365) throw new Problem(400, 'Pick a number of days from 1 to 365.');
+      await db.run('INSERT INTO settings (key, value) VALUES (?, ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value', [LOAN_KEY, String(days)]);
+      return { days };
+    },
+
+    /**
+     * Who had what, before now: the finished turns, newest first, for one title or all of them. A kid gets only their
+     * own turns. (A turn whose copy was removed while it was out has no last day, and is listed too.)
+     */
+    async history(mediaId: number | null = null): Promise<{ turns: Turn[]; only_yours: boolean }> {
+      if (mediaId !== null) await owned(db, mediaId);
+      const args: Value[] = [owner];
+      let where = '';
+      if (mediaId !== null) {
+        where += ' AND t.media_id = ?';
+        args.push(mediaId);
+      }
+      if (kid) {
+        where += ' AND t.member_id = ?';
+        args.push(kid.member ?? -1);
+      }
+      const turns = await db.all<Turn>(
+        `SELECT t.id, t.media_id, t.copy_id, m.title, m.type, t.format, COALESCE(hm.name, t.person) AS person, t.member_id, t.from_day, t.to_day
+         FROM media_turns t JOIN media m ON m.id = t.media_id LEFT JOIN household_members hm ON hm.id = t.member_id
+         WHERE m.owner_id = ?${open('m.grown_ups')} AND (t.to_day IS NOT NULL OR t.copy_id IS NULL)${where}
+         ORDER BY COALESCE(t.to_day, t.from_day) DESC, t.id DESC LIMIT 1000`, args);
+      return { turns, only_yours: kid !== null };
     },
 
     /** Everything that is checked out, grouped by person (household members and typed names alike), the people in order, each one's oldest first. */
     async checkedOut(): Promise<CheckedOutGroup[]> {
       const rows = await db.all<Omit<CheckedOut, 'grown_ups'> & { grown_ups: number; person: string; member_id: number | null }>(
-        `SELECT c.id AS copy_id, m.id AS media_id, m.title, m.type, m.year, m.grown_ups, c.format, c.lent_on AS since, c.lent_member AS member_id, COALESCE(hm.name, c.lent_to) AS person
+        `SELECT c.id AS copy_id, m.id AS media_id, m.title, m.type, m.year, m.grown_ups, c.format, c.lent_on AS since, c.due_on, c.lent_member AS member_id, COALESCE(hm.name, c.lent_to) AS person
          FROM media_copies c JOIN media m ON m.id = c.media_id LEFT JOIN household_members hm ON hm.id = c.lent_member
          WHERE m.owner_id = ?${open('m.grown_ups')} AND COALESCE(hm.name, c.lent_to) IS NOT NULL`, [owner]);
       const groups = new Map<string, CheckedOutGroup>();

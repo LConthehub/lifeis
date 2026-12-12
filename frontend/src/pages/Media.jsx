@@ -101,7 +101,6 @@ export default function MediaPage({ library = null }) {
   const [titles, setTitles] = useState(null);
   const [type, setType] = useState(lib?.type ?? '');
   const [format, setFormat] = useState(lib?.group ?? '');   // a group from formatGroups.js, or '' for all of them
-  const [show, setShow] = useState('');     // '' or 'lent' (what is wanted is on the Wanted list)
   const [q, setQ] = useState('');
   const [genre, setGenre] = useState('');
   const [from, setFrom] = useState('');     // the years asked for: from, and to
@@ -133,7 +132,7 @@ export default function MediaPage({ library = null }) {
   const word = q.trim().toLowerCase();
   const lo = from === '' ? null : Number(from);
   const hi = to === '' ? null : Number(to);
-  const matching = mine.filter((m) => (!type || m.type === type) && (!type || inFormatGroup(m, format)) && (show !== 'lent' || m.lent_to.length > 0)
+  const matching = mine.filter((m) => (!type || m.type === type) && (!type || inFormatGroup(m, format))
     && (!genre || m.genres.some((g) => labelKey(g) === labelKey(genre)))
     && (lo === null || (m.year != null && m.year >= lo)) && (hi === null || (m.year != null && m.year <= hi))
     && (!word || [m.title, m.creator, ...m.genres, ...m.formats, ...(spots[m.id] || []).map((s) => s.place)].some((v) => String(v ?? '').toLowerCase().includes(word))));
@@ -141,12 +140,12 @@ export default function MediaPage({ library = null }) {
   const genres = [...new Map(mine.flatMap((m) => m.genres).map((g) => [labelKey(g), g])).values()].sort((a, b) => labelKey(a).localeCompare(labelKey(b)));
   const decades = [...new Set(mine.filter((m) => m.year != null).map((m) => decadeOf(m.year)))].sort((a, b) => b - a);
   const decade = from !== '' && to !== '' && Number(from) % 10 === 0 && Number(to) === Number(from) + 9 ? String(from) : '';
-  const filtering = Boolean(type || show || word || genre || from !== '' || to !== '' || tag);
-  const clearFilters = () => { setType(''); setFormat(''); setShow(''); setQ(''); setGenre(''); setFrom(''); setTo(''); setTag(''); };
+  const filtering = Boolean(type || word || genre || from !== '' || to !== '' || tag);
+  const clearFilters = () => { setType(''); setFormat(''); setQ(''); setGenre(''); setFrom(''); setTo(''); setTag(''); };
   // The print page reads the tab, the filters and the sort back from the address.
   // A new title starts on the format the chosen chip names, when it names one (eBook, Audiobook).
   const addFormat = type === 'book' ? ({ ebook: 'eBook', audio: 'Audiobook' }[format] ?? '') : '';
-  const printAddress = `/media/print?${new URLSearchParams(Object.entries({ type, format: type ? format : '', show, q: q.trim(), genre, from, to, sort }).filter(([, v]) => v !== '' && v != null))}`;
+  const printAddress = `/media/print?${new URLSearchParams(Object.entries({ type, format: type ? format : '', q: q.trim(), genre, from, to, sort }).filter(([, v]) => v !== '' && v != null))}`;
   const count = (id) => titles.filter((m) => m.type === id).length;
   const pickType = (id) => { setType(id); setFormat(''); };
   const chips = type ? formatChips(titles, type, format) : [];
@@ -246,7 +245,7 @@ export default function MediaPage({ library = null }) {
               <option value="">Everything ({titles.length})</option>
               {TYPES.filter(([id]) => count(id) > 0 || id === type).map(([id, label]) => <option key={id} value={id}>{label} ({count(id)})</option>)}
             </select>
-            {mine.some((m) => m.lent_to.length) && <button type="button" onClick={() => setShow(show === 'lent' ? '' : 'lent')} aria-pressed={show === 'lent'} className={chip(show === 'lent')} data-checked-out>Checked out</button>}
+            <Link to="/media/out" className={chip(false)} data-checked-out>Checked out</Link>
           </div>
           {chips.length > 0 && (
             <div className="flex flex-wrap gap-1.5" role="group" aria-label={`${typeOf(type)[1]}, by format`} data-formats>
@@ -266,8 +265,8 @@ export default function MediaPage({ library = null }) {
             {filtering && <button type="button" onClick={clearFilters} className="inline-flex min-h-[44px] items-center text-sm text-life-600 underline dark:text-life-200">Clear filters</button>}
           </p>
           {!kid && <BulkBar sel={sel} kind="title" list={shown.map((m) => m.id)} noun="titles" onDone={load} extra={(bar) => <GrownUpsButtons ids={bar.ids} onDone={bar.done} />} />}
-          {show !== 'lent' && !kid && <CollectionSummary titles={shown} />}
-          {show === 'lent' ? <CheckedOutList onChanged={load} kid={kid} /> : shown.length === 0 ? <div className={`${cardClass} text-center text-sm text-gray-500 dark:text-life-200`}>Nothing matches.</div> : (
+          {!kid && <CollectionSummary titles={shown} />}
+          {shown.length === 0 ? <div className={`${cardClass} text-center text-sm text-gray-500 dark:text-life-200`}>Nothing matches.</div> : (
             <ul className="grid grid-cols-[minmax(0,1fr)] gap-3 sm:grid-cols-2 lg:grid-cols-3">
               {shown.map((m) => (
                 <li key={m.id} className="min-w-0">
@@ -464,7 +463,7 @@ function ScanToFind({ onAdd, kid = false }) {
  * Who a copy goes to: one tap on a person in the household, or a name typed for someone outside the house.
  * Checking out is the one tap; the day it went is today.
  */
-function CheckOutTo({ copyId, name, onDone, onCancel }) {
+export function CheckOutTo({ copyId, name, onDone, onCancel }) {
   const [people, setPeople] = useState(null);
   const [typed, setTyped] = useState('');
   const [error, setError] = useState('');
@@ -488,40 +487,6 @@ function CheckOutTo({ copyId, name, onDone, onCancel }) {
       </form>
       {error && <p className="text-sm text-red-600">{error}</p>}
       <div className="text-right"><button type="button" onClick={onCancel} className={`${quietButtonClass} min-h-11`}>Cancel</button></div>
-    </div>
-  );
-}
-
-/** What is checked out, by person: who has what, and since when. Each has a one-tap way back on the shelf. */
-function CheckedOutList({ onChanged, kid = false }) {
-  const [groups, setGroups] = useState(null);
-  const [error, setError] = useState('');
-  const load = useCallback(() => { axios.get('/api/media/out').then(({ data }) => setGroups(data)).catch(() => setGroups([])); }, []);
-  useEffect(() => { load(); }, [load]);
-  if (!groups) return null;
-  if (groups.length === 0) return <div className={`${cardClass} text-center text-sm text-gray-500 dark:text-life-200`}>Nothing is checked out. Everything is on the shelf.</div>;
-  const back = async (item) => {
-    try { await axios.post(`/api/media/copies/${item.copy_id}/check-in`); setError(''); load(); onChanged(); } catch (err) { setError(errorMessage(err, "Couldn't check it in")); }
-  };
-  return (
-    <div className="space-y-3" data-checked-out-list>
-      {error && <p className="text-sm text-red-600">{error}</p>}
-      {groups.map((g) => (
-        <section key={g.person} className={cardClass} aria-label={g.person}>
-          <h2 className="mb-1 font-semibold text-life-800 dark:text-life-50">{g.person} <span className="text-sm font-normal text-gray-500 dark:text-life-300">({g.items.length})</span></h2>
-          <ul className="divide-y divide-life-50 dark:divide-life-700">
-            {g.items.map((item) => (
-              <li key={item.copy_id} className="flex items-center gap-2">
-                <Link to={`/media/${item.media_id}`} className="flex min-h-11 min-w-0 flex-1 flex-col justify-center py-1">
-                  <span className="break-words text-sm text-life-800 dark:text-life-50">{item.title}{item.year ? ` (${item.year})` : ''}</span>
-                  <span className="text-xs text-gray-500 dark:text-life-300">{item.format}{item.format && item.since ? ' · ' : ''}{item.since && <span className="whitespace-nowrap">since {item.since}</span>}</span>
-                </Link>
-                {(!kid || g.yours) && <button type="button" onClick={() => back(item)} className={`${quietButtonClass} min-h-11 whitespace-nowrap`}>Back on the shelf</button>}
-              </li>
-            ))}
-          </ul>
-        </section>
-      ))}
     </div>
   );
 }
@@ -803,6 +768,7 @@ export function MediaTitlePage() {
         <section className={cardClass}>
           <div className="mb-1 flex items-center gap-2">
             <h2 className="flex-1 font-semibold text-life-800 dark:text-life-50">{kid ? 'Copies' : 'Your copies'}</h2>
+            <Link to={`/media/${title.id}/history`} className="inline-flex min-h-11 items-center text-sm text-life-600 hover:underline dark:text-life-200">Who had it</Link>
             {!kid && <button type="button" onClick={() => setModal({ copy: {} })} className="inline-flex min-h-11 items-center text-sm text-life-600 hover:underline dark:text-life-200">+ Add</button>}
           </div>
           {said && <p className="mb-1 text-sm text-red-600" role="alert">{said}</p>}

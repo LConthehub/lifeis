@@ -25,6 +25,10 @@ const ProjectPage = lazyPage(() => import('./pages/Projects').then((m) => ({ def
 const Calendar = lazyPage(() => import('./pages/Calendar'));
 const MediaPage = lazyPage(() => import('./pages/Media'));
 const MediaTitlePage = lazyPage(() => import('./pages/Media').then((m) => ({ default: m.MediaTitlePage })));
+const CheckedOutPage = lazyPage(() => import('./pages/Checkout'));
+const StackPage = lazyPage(() => import('./pages/Checkout').then((m) => ({ default: m.StackPage })));
+const HadItPage = lazyPage(() => import('./pages/Checkout').then((m) => ({ default: m.HadItPage })));
+const BeforePage = lazyPage(() => import('./pages/Checkout').then((m) => ({ default: m.BeforePage })));
 const Servers = lazyPage(() => import('./pages/Servers'));
 const ListsPage = lazyPage(() => import('./pages/Lists'));
 const ListPage = lazyPage(() => import('./pages/Lists').then((m) => ({ default: m.ListPage })));
@@ -137,7 +141,7 @@ const SECTIONS = [
   { word: 'spending', shown: 'budgeted', icon: 'bill', home: '/money', owns: (path) => path.startsWith('/money'), tabs: [['/money', 'This month'], ['/money/income', 'Income and bills'], ['/money/goals', 'Goals'], ['/money/splits', 'Splits'], ['/money/year', 'Year']] },
   { word: 'enjoying', shown: 'entertaining', icon: 'media', home: '/media', owns: (path) => path.startsWith('/media'),
     // The third place in a tab is the older addresses that still open it (the book shelves are now chips in the Collection).
-    tabs: [['/media', 'Collection', ['/media/books', '/media/ebooks', '/media/audiobooks']], ['/media/lists', 'Lists'], ['/media/connections', 'Connections', ['/media/servers']]] },
+    tabs: [['/media', 'Collection', ['/media/books', '/media/ebooks', '/media/audiobooks', '/media/out']], ['/media/lists', 'Lists'], ['/media/connections', 'Connections', ['/media/servers']]] },
 ];
 
 // The tabs a household can turn off (Settings, "What Life Is shows"). A tab whose section is off is tucked away, never deleted:
@@ -564,6 +568,10 @@ function Shell({ user, demo = false, onLogout, onHide = null }) {
           <Route path="/media/lists/:id" element={<ListPage />} />
           <Route path="/media/connections" element={<Servers />} />
           <Route path="/media/servers" element={<Servers />} />
+          <Route path="/media/out" element={<CheckedOutPage />} />
+          <Route path="/media/out/stack" element={<StackPage />} />
+          <Route path="/media/out/before" element={<BeforePage />} />
+          <Route path="/media/:id/history" element={<HadItPage />} />
           <Route path="/media/:id" element={<MediaTitlePage />} />
           <Route path="/tags" element={<TagsPage />} />
           <Route path="/tags/:id" element={<TagPage />} />

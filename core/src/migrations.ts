@@ -3130,6 +3130,31 @@ export const MIGRATIONS: Migration[] = [
       `ALTER TABLE media_copies ADD COLUMN shelf_order INTEGER`,
     ],
   },
+  {
+    number: 136,
+    name: 'checking out: due days, and who had each copy',
+    statements: [
+      // The day a checked out copy is due back. Null: no date, as for what was already out before there were dates.
+      `ALTER TABLE media_copies ADD COLUMN due_on TEXT`,
+      // One turn with a copy: who had it, from when, to when (null while it is still out). `person` is the name as it
+      // was; `member_id` names a household member, so a renamed child keeps their turns. The title keeps its turns
+      // when a copy is removed.
+      `CREATE TABLE media_turns (
+        id INTEGER PRIMARY KEY,
+        media_id INTEGER NOT NULL REFERENCES media(id) ON DELETE CASCADE,
+        copy_id INTEGER REFERENCES media_copies(id) ON DELETE SET NULL,
+        format TEXT NOT NULL,
+        person TEXT NOT NULL,
+        member_id INTEGER REFERENCES household_members(id) ON DELETE SET NULL,
+        from_day TEXT,
+        to_day TEXT,
+        due_on TEXT,
+        created_at TEXT NOT NULL
+      )`,
+      `CREATE INDEX idx_media_turns_media ON media_turns(media_id)`,
+      `CREATE INDEX idx_media_turns_copy ON media_turns(copy_id)`,
+    ],
+  },
 ];
 
 export const LATEST =MIGRATIONS[MIGRATIONS.length - 1]!.number;

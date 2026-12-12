@@ -94,6 +94,9 @@ export const RULES: Record<string, Rule> = {
       { method: 'GET', path: /^media$/ }, { method: 'GET', path: /^media\/\d+$/ }, { method: 'GET', path: /^media\/\d+\/cover$/ },
       { method: 'GET', path: /^media\/barcode$/ }, { method: 'GET', path: /^media\/out$/ },
       { method: 'POST', path: /^media\/copies\/\d+\/check-(out|in)$/ },
+      // Checking out a stack (themself only), taking back their own scan, and their own turns (core/ media.ts).
+      { method: 'POST', path: /^media\/scan$/ }, { method: 'POST', path: /^media\/turns\/\d+\/undo$/ },
+      { method: 'GET', path: /^media\/history$/ }, { method: 'GET', path: /^media\/\d+\/history$/ },
     ],
   },
   'media/lists': kidOwn,

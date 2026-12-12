@@ -71,6 +71,8 @@ it('carries the old recipe tags over: one top-level tag for each word, each owne
   await db.run('DROP TABLE item_donations');
   await db.run('DROP TABLE donate_places');
   await db.run('DROP TABLE recipe_stars');
+  await db.run('DROP TABLE media_turns');
+  await db.run('ALTER TABLE media_copies DROP COLUMN due_on');
   await db.run('ALTER TABLE media_copies DROP COLUMN shelf_order');
   await db.run('DROP TABLE allergen_swaps');
   await db.run('DROP TABLE allergen_words');

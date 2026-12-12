@@ -85,7 +85,7 @@ Any title can have your own rating, from half a star to five stars, in half step
 Some titles are not for kids. On a title, check **Grown-ups only** in its form. Only adults can do this.
 
 - **Several at once.** Tap **More**, then **Choose several**, on the Collection. Check the titles, then tap **Grown-ups only**. **Open to kids** takes the mark off.
-- **What kids see.** A title marked grown-ups only is gone for a kid sign-in. It is not in the collection, search, a barcode scan, the Checked out list, the counts, a list, or a Letterboxd file. It is not named anywhere else a kid can look.
+- **What kids see.** A title marked grown-ups only is gone for a kid sign-in. It is not in the collection, search, a barcode scan, the Checked out list, who had what before, the counts, a list, or a Letterboxd file. It is not named anywhere else a kid can look.
 - **No checking out to a kid.** Life Is will not check a grown-ups only copy out to a child in your household, or to a name typed for a kid sign-in. It says "That one is for grown-ups." This is true in the app, for an API key and by voice.
 - **Copies already out.** Marking a title does not check its copies back in. The adult still sees them, with the mark. A kid can no longer see them.
 
@@ -93,14 +93,20 @@ Some titles are not for kids. On a title, check **Grown-ups only** in its form. 
 
 A copy can be checked out to someone, with the day. This is for the family's own shelf: a child borrows a movie for the TV in their room.
 
-- **Check out.** On a title's page, tap **Check out** by a copy, then tap a person. The people are the children in your household and the adults who sign in. For anyone else, type a name under **Someone else**. The day it went is today.
-- **Back on the shelf.** Tap **Back on the shelf** by the copy. That clears who has it and the day.
-- **By barcode.** In **Scan a barcode**, scanning a copy that has its barcode kept offers **Check out to...**, or **Back on the shelf** if it is out. **Open it** goes to the title.
-- **What is out.** On the Collection, tap **Checked out**. It lists each person with what they have and since when, and each has **Back on the shelf**.
-- **Reminders.** A copy out for over a month shows in your morning list. For someone in your household it reads "Moana is with Sam since Nov 3". For anyone else it says how many days.
-- **Who can do it.** Adults can check a copy out to anyone. A kid sign-in sees the collection and can tap **Check out to me** on a copy that is on the shelf, and **Back on the shelf** on a copy that is with them. A kid cannot add, change, rate or remove anything, and never sees prices, purchase details or what a copy is worth.
+- **Checked out.** On the Collection, tap **Checked out**. It has a box for each person, with what they have, its format and when it is due. Each has **Back on the shelf**.
+- **Check out a stack.** On that page, tap **Check out a stack**. Tap who is taking them (or **Someone else** and type a name), then scan one thing after another. Tap another name to change who is taking them.
+  - A copy on the shelf is checked out to that person. A copy that is out, to anyone, comes back.
+  - **Just scanned** lists each one, with **Undo** and **Change date**. Tap **Done** when you finish.
+  - The camera acts once on each barcode, however long you hold it there. If you scanned one by mistake, tap **Undo**.
+  - No camera? Type the number under the bars. A copy needs its barcode saved first (scan it, or type it in the copy's form).
+  - If several copies share a barcode and are not alike, Life Is asks which one.
+- **Check out one.** On a title's page, tap **Check out** by a copy, then tap a person.
+- **Due dates.** A check out is due in 14 days. To change that number, tap **Change** under the list on the Checked out page. It counts from then on. To change one item's date, tap the item on the Checked out page, or **Change date** while scanning.
+- **Who had it.** On a title's page, tap **Who had it** to see where each copy is now and who had it before, from which day to which. On the Checked out page, **Who had what before** shows all of it, by person. This list starts with what comes back or goes out from now on.
+- **Reminders.** Something past its due date shows in your morning list: "Moana is with Sam, was due Dec 4". Something already out from before there were due dates still shows after a month.
+- **Who can do it.** Adults can check a copy out to anyone. A kid sign-in can check out only to themself (**Check out to me**, or **Check out a stack**) and put back only what is with them. In the lists of who had what, a kid sees only their own turns. A kid cannot change dates, add, rate or remove anything, and never sees prices, purchase details or what a copy is worth.
 - **The person picker.** Each person shows once. A household member who also signs in is one choice, not two. If a sign-in and a household member have the same name, you see the member.
-- **Voice and scripts.** With Home Assistant, say "check out Moana to Sam". See [Home Assistant](home-assistant.html#movies-by-voice). An API key with **Change** on Media can check copies out and in too.
+- **Voice and scripts.** With Home Assistant, say "check out Moana to Sam". See [Home Assistant](home-assistant.html#movies-by-voice). An API key with **Change** on Media can check copies out and in and change a due date. A key cannot read who had what before.
 
 The copy's own form still has **Lent to** and **Lent on**, for a correction or a date in the past.
 
