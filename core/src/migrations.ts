@@ -3131,7 +3131,7 @@ export const MIGRATIONS: Migration[] = [
     ],
   },
   {
-    number: 138,
+    number: 139,
     name: 'turning an adult off',
     statements: [
       // When an admin turned this adult off (turnOff.ts). The records stay; every way in is ended, and none is checked as good while this is set.
