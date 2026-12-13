@@ -199,6 +199,26 @@ export function isLocal(req: IncomingMessage, proxies: Proxies): boolean {
   return nearby(clientIp(req));
 }
 
+/**
+ * True when every visitor looks like the same address: the request carries X-Forwarded-For or Forwarded, but not from a
+ * proxy named in TRUSTED_PROXY, so the header is (rightly) not believed. The first time that is seen each day, it is kept
+ * (settings: forwarded_without_proxy) so the admin is warned in Settings.
+ */
+export async function sharedAddress(req: IncomingMessage, proxies: Proxies, db?: Db, clock?: () => Date): Promise<boolean> {
+  if (!(req.headers['x-forwarded-for'] || req.headers.forwarded || req.headers['x-real-ip'])) return false;
+  if (forwardedVisitor(req, proxies) !== undefined) return false;
+  if (db && clock) {
+    const day = clock().toISOString().slice(0, 10);
+    if (noted.get(db) !== day) {
+      noted.set(db, day);
+      await db.run('INSERT INTO settings (key, value) VALUES (?, ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value', [FORWARDED_SETTING, day]).catch(() => {});
+    }
+  }
+  return true;
+}
+export const FORWARDED_SETTING = 'forwarded_without_proxy';
+const noted = new WeakMap<Db, string>();
+
 const isHttps = (req: IncomingMessage) => String(req.headers['x-forwarded-proto'] ?? '').split(',')[0]!.trim().toLowerCase() === 'https';
 
 function cookie(req: IncomingMessage, name: string): string | undefined {
@@ -283,8 +303,7 @@ export function createApp(options: Options) {
     ['POST', /^\/api\/auth\/login$/, async (c) => {
       const username = read.text(c.body, 'username').trim().toLowerCase();
       const password = read.text(c.body, 'password');
-      const pair = `${username}|${c.ip}`;
-      const counted: [auth.LoginThrottle, string][] = [[auth.pairThrottle, pair], [auth.ipThrottle, c.ip], [auth.userThrottle, username]];
+      const counted = auth.countedFor(username, c.ip, c.shared);
       let wait = 0;
       for (const [throttle, key] of counted) wait = Math.max(wait, await throttle.secondsLocked(db, key, clock));
       if (wait) throw new Refusal(429, `Too many failed attempts. Try again in ${wait} seconds.`);
@@ -515,7 +534,7 @@ export function createApp(options: Options) {
       // A kid or a helper reads the household's kitchen as the adult who made their sign-in does, so what a kid adds to the grocery list is every adult's too.
       kitchen: kitchen(db, user && user.kind !== 'adult' ? await householdAdult(db, user.id) : signedIn.id, theirClock, signedIn.id),
       kid: user?.kind === 'kid' ? { adult: await householdAdult(db, user.id), member: (await db.get<{ member_id: number | null }>('SELECT member_id FROM users WHERE id = ?', [user.id]))?.member_id ?? null } : undefined,
-      clock: theirClock, token, ip: visitorIp(req, proxies), https: isHttps(req), local: isLocal(req, proxies),
+      clock: theirClock, token, ip: visitorIp(req, proxies), shared: await sharedAddress(req, proxies, db, clock), https: isHttps(req), local: isLocal(req, proxies),
       origin: req.headers.host ? `${isHttps(req) ? 'https' : 'http'}://${String(req.headers.host).slice(0, 200)}` : undefined,
       cookie: (name: string) => cookie(req, name),
     });

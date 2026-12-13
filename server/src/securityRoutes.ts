@@ -59,7 +59,7 @@ export function securityRoutes(db: Db, tools: SecurityTools) {
 
   /** The password again, for the changes that matter. A wrong one is counted like a wrong password at sign-in. */
   async function confirmPassword(c: Context, password: string): Promise<void> {
-    const counted = auth.countedFor(c.user.username, c.ip);
+    const counted = auth.countedFor(c.user.username, c.ip, c.shared);
     refuseWait(await auth.secondsToWait(db, counted, clock));
     const found = await auth.checkLogin(db, c.user.username, password);
     if (!found || found.id !== c.user.id) {
@@ -70,7 +70,7 @@ export function securityRoutes(db: Db, tools: SecurityTools) {
 
   /** A code (from the app, or a recovery code) for a change. A wrong one is counted the same way. */
   async function confirmCode(c: Context, code: string): Promise<void> {
-    const counted = auth.countedFor(c.user.username, c.ip);
+    const counted = auth.countedFor(c.user.username, c.ip, c.shared);
     refuseWait(await auth.secondsToWait(db, counted, clock));
     if (!(await checkCode(db, lock(), c.user.id, code, clock))) {
       await auth.countFailure(db, counted, clock);
@@ -84,14 +84,14 @@ export function securityRoutes(db: Db, tools: SecurityTools) {
   /** The person whose sign-in is waiting for its second step, or the refusal to give. */
   async function pendingFor(c: Context) {
     const pending = read.text(c.body, 'pending');
-    refuseWait(await auth.secondsToWait(db, [[auth.ipThrottle, c.ip]], clock));
+    refuseWait(await auth.secondsToWait(db, auth.ipCounted(c.ip, c.shared), clock));
     const found = await peekChallenge(db, pending, 'second_step', clock);
     const who = found?.user_id ? await db.get<UserLine>(`SELECT u.id, u.username, ${shownName('u')} AS name, u.is_admin FROM users u WHERE u.id = ?`, [found.user_id]) : undefined;
     if (!found || !who) {
-      await auth.ipThrottle.failure(db, c.ip, clock);
+      await auth.countFailure(db, auth.ipCounted(c.ip, c.shared), clock);
       throw new Refusal(400, STALE);
     }
-    return { pending, who, counted: auth.countedFor(who.username, c.ip) };
+    return { pending, who, counted: auth.countedFor(who.username, c.ip, c.shared) };
   }
 
   /** A wrong answer at the second step: counted, and the sign-in ends after five. */
@@ -138,15 +138,15 @@ export function securityRoutes(db: Db, tools: SecurityTools) {
     ['POST', /^\/api\/auth\/passkey\/begin$/, async (c) => ({ json: { options: await signInOptions(db, whereFrom(c.origin), clock) } })],
 
     ['POST', /^\/api\/auth\/passkey\/finish$/, async (c) => {
-      refuseWait(await auth.secondsToWait(db, [[auth.ipThrottle, c.ip]], clock));
+      refuseWait(await auth.secondsToWait(db, auth.ipCounted(c.ip, c.shared), clock));
       const result = await checkSignIn(db, whereFrom(c.origin), c.body.credential, clock);
       if (!result.ok) {
         const who = result.user_id ? await db.get<{ username: string }>('SELECT username FROM users WHERE id = ?', [result.user_id]) : undefined;
-        await auth.countFailure(db, who ? auth.countedFor(who.username, c.ip) : [[auth.ipThrottle, c.ip]], clock);
+        await auth.countFailure(db, who ? auth.countedFor(who.username, c.ip, c.shared) : auth.ipCounted(c.ip, c.shared), clock);
         throw new Refusal(401, "That passkey didn't work. Sign in with your password, or try again.");
       }
       const who = (await db.get<{ username: string }>('SELECT username FROM users WHERE id = ?', [result.user_id]))!;
-      await auth.forgetFailures(db, auth.countedFor(who.username, c.ip));
+      await auth.forgetFailures(db, auth.countedFor(who.username, c.ip, c.shared));
       return signedIn(c, result.user_id, 'passkey');
     }],
 
@@ -180,7 +180,7 @@ export function securityRoutes(db: Db, tools: SecurityTools) {
       notDemo();
       const setup = read.text(c.body, 'setup');
       const code = read.text(c.body, 'code').replace(/\s/g, '');
-      const counted = auth.countedFor(c.user.username, c.ip);
+      const counted = auth.countedFor(c.user.username, c.ip, c.shared);
       refuseWait(await auth.secondsToWait(db, counted, clock));
       const waiting = await peekChallenge(db, setup, 'totp_setup', clock);
       if (!waiting || waiting.user_id !== c.user.id) throw new Refusal(400, 'That took too long. Start setting up again.');

@@ -63,6 +63,10 @@ export function HouseholdPeople() {
         </div>
       ))}
 
+      {home.proxy_warning && (
+        <p className="rounded-lg bg-honey-100 px-3 py-2 text-sm text-honey-700" role="status" data-proxy-warning>{t('Visitors are reaching Life Is through a web server it was not told to trust, so they all look like one address. Guessing is slowed for each username, not for the whole home. To count visitors one by one, set TRUSTED_PROXY to that server\'s address (see Troubleshooting in the guide).')}</p>
+      )}
+
       <div className="space-y-2">
         <h3 className="text-xs font-medium text-gray-600 dark:text-life-200">Adults who sign in</h3>
         <ul className="space-y-2" aria-label="Adults">

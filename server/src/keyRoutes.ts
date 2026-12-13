@@ -15,7 +15,7 @@ export function keyRoutes(db: Db, tools: { clock: auth.Clock; demo: boolean }): 
   const refuseWait = (wait: number) => { if (wait) throw new Refusal(429, `Too many failed attempts. Try again in ${wait} seconds.`); };
   /** Making a key needs the password again: a key outlives the session that made it. A wrong one is counted like one at sign-in. */
   async function confirmPassword(c: Context, password: string): Promise<void> {
-    const counted = auth.countedFor(c.user.username, c.ip);
+    const counted = auth.countedFor(c.user.username, c.ip, c.shared);
     refuseWait(await auth.secondsToWait(db, counted, tools.clock));
     const found = await auth.checkLogin(db, c.user.username, password);
     if (!found || found.id !== c.user.id) {

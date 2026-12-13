@@ -229,8 +229,16 @@ export const userThrottle = new LoginThrottle('user', 30);
 
 /** The three counts one try is held against. A wrong password, a wrong code and a refused passkey all use them. */
 export type Counted = [LoginThrottle, string][];
-export const countedFor = (username: string, ip: string): Counted =>
-  [[pairThrottle, `${username}|${ip}`], [ipThrottle, ip], [userThrottle, username]];
+export const countedFor = (username: string, ip: string, shared = false): Counted =>
+  [[pairThrottle, `${username}|${ip}`], ...ipCounted(ip, shared), [userThrottle, username]];
+
+/**
+ * The count for "everyone at this address". Left out when the address is shared (every visitor looks the same, as behind a
+ * proxy Life Is was not told to trust): there it would let one visitor lock out the whole household. Guessing is then
+ * slowed per username only (the pair and user counts), which means someone who knows a username can slow that one
+ * person's sign-in, up to 15 minutes at a time, but nobody else's.
+ */
+export const ipCounted = (ip: string, shared: boolean): Counted => (shared ? [] : [[ipThrottle, ip]]);
 
 /** How many seconds the person must still wait (0 if not locked). */
 export async function secondsToWait(db: Db, counted: Counted, clock: Clock): Promise<number> {
