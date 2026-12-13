@@ -37,12 +37,12 @@ say('nothing was added while it could not be reached', !/Pears/.test(await page.
 await page.route('**/api/kitchen/grocery', async (route) => { if (route.request().method() === 'POST') { await new Promise((done) => setTimeout(done, 2500)); } await route.continue(); });
 await box.fill('Plums');
 await box.press('Enter'); await wait(500);
-say('while it is on its way the page is marked as sending', (await page.evaluate(() => document.documentElement.dataset.sending)) === '1');
+say('while it is on its way the form being sent waits, and the rest of the page is not held', (await page.evaluate(() => document.querySelector('form[data-sending]') !== null && document.documentElement.dataset.sending === undefined)));
 await box.press('Enter'); await wait(200);
 await wait(3500);
 const plums = (await page.locator('main').innerText()).match(/Plums/g) ?? [];
 say('Plums went on the list once', plums.length === 1);
-say('and the lock is gone after', (await page.evaluate(() => document.documentElement.dataset.sending)) === undefined);
+say('and the wait is gone after', (await page.evaluate(() => document.querySelector('[data-sending]') === null)));
 
 console.log(bad.length ? 'PROBLEMS SEEN:\n' + [...new Set(bad)].join('\n') : 'no page errors');
 await browser.close();
