@@ -63,7 +63,7 @@ export const ALLERGENS: Allergen[] = [
   {
     key: 'eggs', label: 'Eggs',
     words: ['egg', 'albumin', 'albumen', 'ovalbumin', 'lysozyme', 'mayonnaise', 'meringue', 'mayo', 'ovomucoid', 'ovomucin', 'ovovitellin', 'eggnog', 'aioli', 'egg white', 'egg yolk', 'yolk', 'custard', 'dried egg', 'egg powder'],
-    except: ['egg free', 'egg replacer', 'egg substitute', 'eggless', 'egg free mayo', 'vegan mayonnaise', 'vegan mayo', 'egg noodle free'],
+    except: ['egg free', 'egg replacer', 'eggless', 'egg free mayo', 'vegan mayonnaise', 'vegan mayo', 'egg noodle free'],
     swaps: {
       'egg': 'for baking, 1 tbsp ground flax stirred into 3 tbsp water for each egg, or 1/4 cup applesauce',
       'egg white': 'aquafaba (the liquid from a can of chickpeas), 3 tbsp for each white',
@@ -77,7 +77,7 @@ export const ALLERGENS: Allergen[] = [
   },
   {
     key: 'peanuts', label: 'Peanuts',
-    words: ['peanut', 'groundnut', 'arachis', 'goober', 'peanut flour', 'peanut oil', 'peanut butter', 'monkey nut', 'arachis oil'],
+    words: ['peanut', 'groundnut', 'arachis', 'goober', 'peanut flour', 'peanut oil', 'peanut butter', 'monkey nut', 'arachis oil', 'peanutbutter'],
     except: ['peanut free', 'peanut allergy'],
     swaps: {
       'peanut': 'sunflower seeds or pumpkin seeds, same amount',
@@ -87,7 +87,7 @@ export const ALLERGENS: Allergen[] = [
   },
   {
     key: 'tree-nuts', label: 'Tree nuts',
-    words: ['almond', 'cashew', 'walnut', 'pecan', 'pistachio', 'hazelnut', 'macadamia', 'brazil nut', 'pine nut', 'tree nut', 'nut', 'praline', 'marzipan', 'gianduja', 'filbert', 'chestnut', 'nutella', 'nut butter', 'nut flour', 'almond flour', 'almond milk', 'almond extract'],
+    words: ['almond', 'cashew', 'walnut', 'pecan', 'pistachio', 'hazelnut', 'macadamia', 'brazil nut', 'pine nut', 'tree nut', 'nut', 'praline', 'marzipan', 'gianduja', 'filbert', 'chestnut', 'nutella', 'nut butter', 'nut flour', 'almond flour', 'almond milk', 'almond extract', 'almondmilk'],
     except: ['water chestnut', 'water chestnuts', 'nut free'],
     swaps: {
       'almond': 'sunflower seeds, same amount',
@@ -133,7 +133,7 @@ export const ALLERGENS: Allergen[] = [
   },
   {
     key: 'fish', label: 'Fish',
-    words: ['fish', 'salmon', 'tuna', 'cod', 'tilapia', 'halibut', 'trout', 'anchovy', 'sardine', 'mackerel', 'haddock', 'bass', 'snapper', 'herring', 'pollock', 'catfish', 'fish sauce', 'worcestershire', 'fish oil', 'surimi', 'swordfish', 'mahi', 'flounder', 'perch', 'pike', 'carp', 'eel', 'grouper', 'monkfish', 'bonito'],
+    words: ['fish', 'salmon', 'tuna', 'cod', 'tilapia', 'halibut', 'trout', 'anchovy', 'sardine', 'mackerel', 'haddock', 'bass', 'snapper', 'herring', 'pollock', 'catfish', 'fish sauce', 'worcestershire', 'fish oil', 'surimi', 'swordfish', 'mahi', 'flounder', 'perch', 'pike', 'carp', 'eel', 'grouper', 'monkfish', 'bonito', 'codfish', 'whitefish', 'roe', 'caviar', 'dashi'],
     except: ['fish free'],
     swaps: {
       'fish sauce': 'a little soy sauce and lime juice, if soy is fine for you',
@@ -196,7 +196,21 @@ export type Hit = { allergen: string; word: string };
  * Whole words only: "egg" is not in "eggplant".
  */
 export function findWords(text: string, terms: Term[]): Hit[] {
-  const seen = tokens(text);
+  const out = findIn(tokens(text), terms);
+  // A word split by a hyphen at a line break ("pea-nuts") is also looked for joined.
+  // Only the joined word on its own is looked up, so "gluten-free bread" is not read as "glutenfree bread".
+  for (const m of text.matchAll(/(\p{L}+)[-‐‑­]+\s*(\p{L}+)/gu)) {
+    const word = tokens(`${m[1]}${m[2]}`)[0];
+    if (!word) continue;
+    for (const t of terms) {
+      const parts = tokens(t.word);
+      if (parts.length === 1 && same(word, parts[0]!) && !out.some((o) => o.allergen === t.allergen && o.word === t.word)) out.push({ allergen: t.allergen, word: t.word });
+    }
+  }
+  return out;
+}
+
+function findIn(seen: string[], terms: Term[]): Hit[] {
   if (seen.length === 0) return [];
   const found: Hit[] = [];
   const keys = new Set<string>();
@@ -231,10 +245,29 @@ export function shortDay(day: string): string {
 }
 
 /** What a check found, in words that never promise anything. */
-export function resultLine(day: string, found: { allergen: string; word: string }[]): string {
+export function resultLine(day: string, found: { allergen: string; word: string }[], readable: Readable = 'ok'): string {
   const when = shortDay(day);
+  const words = found.map((f) => `${f.word} (${(byKey.get(f.allergen)?.label ?? f.allergen).toLowerCase()})`).join(', ');
+  if (readable === 'none') return `Checked on ${when}: could not read this label, so nothing was checked. Read it yourself.`;
+  if (readable === 'partly') {
+    return found.length === 0
+      ? `Checked on ${when}: could not read all of this label. No watched words were found in the part that could be read. Read the rest yourself.`
+      : `Checked on ${when}: found ${words}. Life Is could not read part of this label, so read the rest yourself.`;
+  }
   if (found.length === 0) return `Checked on ${when}: none of your watched words found. ${CHECK_AGAIN}`;
-  return `Checked on ${when}: found ${found.map((f) => `${f.word} (${(byKey.get(f.allergen)?.label ?? f.allergen).toLowerCase()})`).join(', ')}`;
+  return `Checked on ${when}: found ${words}`;
+}
+
+/** How much of a label the check could read: all of it, part of it (some letters it has no words for), or none. */
+export type Readable = 'ok' | 'partly' | 'none';
+export function readableOf(text: string): Readable {
+  const letters = [...text.normalize('NFD').replace(/[̀-ͯ]/g, '')].filter((ch) => /\p{L}/u.test(ch));
+  if (letters.length === 0) return 'none';
+  const odd = letters.filter((ch) => !/[a-zA-Z]/.test(ch));
+  if (odd.length === letters.length) return 'none';
+  if (odd.length === 0) return 'ok';
+  const longRun = /(?:[^\P{L}a-zA-Z]){2,}/u.test(text.normalize('NFD').replace(/[̀-ͯ]/g, ''));
+  return longRun || odd.length / letters.length >= 0.2 ? 'partly' : 'ok';
 }
 
 // ---------- the household's choices ----------
@@ -246,7 +279,7 @@ export type AllergenView = {
   swaps: SwapRow[];
 };
 export type Flag = { allergen: string; label: string; word: string; swap: string | null };
-export type FoodCheck = { ingredient_id: number; name: string; checked_on: string | null; found: Hit[]; text: string | null; line: string | null };
+export type FoodCheck = { ingredient_id: number; name: string; checked_on: string | null; found: Hit[]; readable: Readable; text: string | null; line: string | null };
 
 const MAX_WORD = 60;
 const MAX_SWAP = 300;
@@ -419,6 +452,7 @@ export function allergies(db: Db, viewer: number, clock: Clock = () => new Date(
       const day = todayOf(clock);
       const swaps = await swapRows(db);
       const found = findWords(words, terms);
+      const readable = readableOf(words);
       if (ingredientId !== null) {
         const ids = await reach(db);
         const row = await db.get<{ id: number }>(`SELECT id FROM ingredients WHERE id = ? AND ${within('owner_id', ids)}`, [ingredientId]);
@@ -426,7 +460,7 @@ export function allergies(db: Db, viewer: number, clock: Clock = () => new Date(
         await db.run('UPDATE ingredients SET allergen_checked_on = ?, allergen_found = ?, allergen_text = ? WHERE id = ?', [day, JSON.stringify(found), words, ingredientId]);
       }
       return {
-        checked_on: day, line: resultLine(day, found), text: words,
+        checked_on: day, line: resultLine(day, found, readable), readable, text: words,
         found: found.map((h) => ({ ...h, label: byKey.get(h.allergen)!.label, swap: swapFor(swaps, h.allergen, h.word) })),
       };
     },
@@ -439,9 +473,11 @@ export function allergies(db: Db, viewer: number, clock: Clock = () => new Date(
         `SELECT id, name, allergen_checked_on, allergen_found, allergen_text FROM ingredients WHERE ${within('owner_id', ids)} AND allergen_checked_on IS NOT NULL`)).map((r) => {
         let found: Hit[] = [];
         try { found = JSON.parse(r.allergen_found ?? '[]') as Hit[]; } catch { found = []; }
-        return { ingredient_id: r.id, name: r.name, checked_on: r.allergen_checked_on, found, text: r.allergen_text, line: r.allergen_checked_on ? resultLine(r.allergen_checked_on, found) : null };
+        // The kept text says how much could be read, so no stored result needs to change.
+        const readable = r.allergen_text ? readableOf(r.allergen_text) : 'ok';
+        return { ingredient_id: r.id, name: r.name, checked_on: r.allergen_checked_on, found, readable, text: r.allergen_text, line: r.allergen_checked_on ? resultLine(r.allergen_checked_on, found, readable) : null };
       });
-      const flaggedBefore = new Set(foods.filter((f) => f.found.length > 0).map((f) => f.ingredient_id));
+      const flaggedBefore = new Set(foods.filter((f) => f.found.length > 0 || f.readable !== 'ok').map((f) => f.ingredient_id));
       const lines = await db.all<{ id: number; label: string; ingredient_id: number | null; done: number }>(`SELECT id, label, ingredient_id, done FROM grocery WHERE ${within('owner_id', ids)} AND done = 0`);
       const check: number[] = [];
       if (watching.length > 0) for (const l of lines) {

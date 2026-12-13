@@ -64,6 +64,52 @@ it('a longer word wins over the shorter one it holds, and a word is listed once'
   expect(found('milk chocolate, milk', 'dairy')).toEqual(['milk']);
 });
 
+it('finds egg substitute, joined and hyphen-split words, and the extra fish words', () => {
+  expect(found('1 cup egg substitute', 'eggs')).toEqual(['egg']);
+  expect(found('egg free mayo', 'eggs')).toEqual([]);
+  expect(found('pea-nuts, salt', 'peanuts')).toEqual(['peanut']);
+  expect(found('almondmilk and peanutbutter', 'tree-nuts')).toEqual(['almondmilk']);
+  expect(found('peanutbutter', 'peanuts')).toEqual(['peanutbutter']);
+  expect(found('codfish, whitefish', 'fish')).toEqual(['codfish', 'whitefish']);
+  expect(found('tobiko roe, caviar, dashi', 'fish')).toEqual(['roe', 'caviar', 'dashi']);
+});
+
+it('does not flag plain foods because a short word sits inside them', () => {
+  expect(found('Monroe, heroes, a stroller, brown rice', 'fish')).toEqual([]);
+  expect(found('shaved ice and a sandwich', 'fish')).toEqual([]);
+  expect(found('an egg-free cake, gluten-free bread', 'eggs')).toEqual([]);
+});
+
+it('says it could not read a label in letters it cannot read, never none found', async () => {
+  const a = allergies(db, ana, clock);
+  const cook = kitchen(db, ana, clock);
+  await cook.savePantry({ name: 'Noodles', quantity: 1, unit: 'box' });
+  const food = (await db.get<{ id: number }>("SELECT id FROM ingredients WHERE name = 'Noodles'"))!.id;
+  await a.watch('dairy', true);
+  const none = await a.check('牛奶, 小麦粉, 食塩', food);
+  expect(none.readable).toBe('none');
+  expect(none.line).toMatch(/could not read/i);
+  expect(none.line).not.toMatch(/none of your watched words/);
+  // The kept result says the same later, and the grocery line says to check the label.
+  expect((await a.status()).foods[0]!.line).toMatch(/could not read/i);
+  await cook.addGrocery({ label: 'Noodles' });
+  const gid = (await db.get<{ id: number }>("SELECT id FROM grocery WHERE label = 'Noodles'"))!.id;
+  expect((await a.status()).grocery_ids).toContain(gid);
+  const only = await a.check('12, 3%', null);
+  expect(only.readable).toBe('none');
+  const part = await a.check('sugar, 牛奶, 小麦粉, salt', null);
+  expect(part.readable).toBe('partly');
+  expect(part.line).toMatch(/could not read/i);
+  expect(part.line).not.toMatch(/none of your watched words/);
+  const mixed = await a.check('sugar, whey, 牛奶', null);
+  expect(mixed.line).toMatch(/found whey/);
+  expect(mixed.line).toMatch(/could not read/i);
+  const fine = await a.check('Jalapeño, crème, Nestlé, rice', null);
+  expect(fine.readable).toBe('ok');
+  expect(fine.line).toMatch(/none of your watched words/);
+  for (const l of [none.line, part.line, mixed.line]) expect(l).not.toMatch(/safe|free of|-free|free from/i);
+});
+
 it('says nothing is watched until an allergen is picked, and the check refuses', async () => {
   const a = allergies(db, ana, clock);
   expect((await a.setup()).on).toBe(false);
