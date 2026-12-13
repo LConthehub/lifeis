@@ -21,4 +21,11 @@ export default {
   'Turn back on': 'Volver a activar',
   'Turn {name} back on': 'Volver a activar a {name}',
   'Turn off {name}? They are signed out everywhere, and their keys, connections, webhooks, links, passkeys and single sign-on stop for good. What they added stays. You can turn them back on, but they will need to sign in and make new keys.': '¿Desactivar a {name}? Se cierra su sesión en todas partes, y sus llaves, conexiones, webhooks, enlaces, llaves de acceso e inicio de sesión único se detienen para siempre. Lo que agregó se queda. Puedes volver a activarlo, pero tendrá que iniciar sesión y hacer llaves nuevas.',
+  'Older data on this phone': 'Datos anteriores en este teléfono',
+  'When you started fresh, the older data stayed on this phone. You can switch back to it.': 'Cuando empezaste de cero, los datos anteriores se quedaron en este teléfono. Puedes volver a ellos.',
+  'Use my old data again': 'Usar mis datos anteriores otra vez',
+  'This switches to the older data. What you added since starting fresh stays on this phone, and you can switch back to it the same way. The two are not combined.': 'Esto cambia a los datos anteriores. Lo que agregaste desde que empezaste de cero se queda en este teléfono, y puedes volver a ello de la misma manera. Los dos no se combinan.',
+  'Switching…': 'Cambiando…',
+  'Switch to the older data': 'Cambiar a los datos anteriores',
+  "Couldn't switch. Nothing was changed.": 'No se pudo cambiar. No se modificó nada.',
 };

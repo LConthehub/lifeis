@@ -19,6 +19,7 @@ import CouldNotOpen from './CouldNotOpen.jsx';
 import { makeUnlock } from './unlock.js';
 import { printOnPhone } from './phonePrint.js';
 import { clearSignOutState } from '../screenGuard.js';
+import { leaveForFresh, olderOnes, switchToOld } from './oldData.js';
 
 const root = ReactDOM.createRoot(document.getElementById('root'));
 const onPhone = Capacitor.isNativePlatform();
@@ -34,10 +35,7 @@ function tagged(problem, stage) {
   return error;
 }
 
-/** The names of databases left behind by "Start fresh". Each is still on the phone and can be taken back. */
-async function leftBehind() {
-  try { const list = JSON.parse((await kept.get('old_databases')) || '[]'); return Array.isArray(list) ? list : []; } catch { return []; }
-}
+const leftBehind = () => olderOnes(kept);
 
 /** Everything kept on this phone: the handlers and the database are inside the app. */
 async function onThisPhone() {
@@ -124,6 +122,8 @@ async function start() {
     place,
     /** The one-time unlock: { available, unlocked, buy, restore, check }. Only when Life Is is kept on this device. */
     unlock: place.kind === 'device' ? unlock : null,
+    /** Older databases that "Start fresh" left on this phone, and how to switch to the newest one. Only when kept on this device. */
+    oldData: place.kind === 'device' ? { count: (await leftBehind()).length, use: useOldData } : null,
     /**
      * Back to the first question. Nothing held in either place is touched; only the pass to a server is dropped. The old Life Is
      * is asked to end the session for at most 8 seconds, and whatever it says the pass is then forgotten. Only after that has
@@ -154,7 +154,7 @@ async function start() {
 /**
  * A way out when the phone's database won't open. The old file is never deleted or written over, and the phone's key is
  * never replaced: a new database is opened under a new name and remembered, and the old name is put on a list
- * ("old_databases") so "Use my old data again" on the first screen can take it back, now or after a fixed update. If a
+ * ("old_databases") so "Use my old data again" (on the first screen, and in Settings) can take it back, now or after a fixed update. If a
  * new database won't open either, nothing is changed and it throws, so the person can try again.
  */
 async function startFresh() {
@@ -162,23 +162,18 @@ async function startFresh() {
   if (onPhone) await (await import('./nativeDatabase.js')).openNativeDatabase(name);
   else await (await import('./database.js')).openDeviceDatabase(name);
   const current = (await kept.get('database_name')) || (await import(onPhone ? './nativeDatabase.js' : './database.js')).FIRST_NAME;
-  const list = await leftBehind();
-  if (!list.includes(current)) list.push(current);
-  await kept.set('old_databases', JSON.stringify(list));
-  await kept.set('database_name', name);
-  await kept.remove('place');
+  await leaveForFresh(kept, name, current);
   window.location.replace('/');
 }
 
-/** Takes back the newest database that "Start fresh" left behind. It opens as before, or the could-not-open screen comes back. */
+/**
+ * Switches to the newest database that "Start fresh" left behind. It opens as before, or the could-not-open screen comes
+ * back. The two are swapped, never combined: the one being left goes onto the same list, so what was added since starting
+ * fresh stays on the phone and can be switched back to the same way.
+ */
 async function useOldData() {
-  const list = await leftBehind();
-  const name = list.pop();
-  if (!name) return;
-  await kept.set('database_name', name);
-  await kept.set('old_databases', JSON.stringify(list));
-  await kept.set('place', { kind: 'device' });
-  window.location.replace('/');
+  const first = (await import(onPhone ? './nativeDatabase.js' : './database.js')).FIRST_NAME;
+  if (await switchToOld(kept, first)) window.location.replace('/');
 }
 
 /** The morning reminders made on the phone: scheduled now, again whenever the app comes back, and when changed. */

@@ -11,7 +11,7 @@ import { LifeAreasPicker } from '../components/LifeAreas';
 import PartsSwitches from '../components/PartsSwitches';
 import AutoBackup from '../components/AutoBackup';
 import LeaveServer from '../components/LeaveServer';
-import { inApp, linkedServer, onDevice, serverOrigin, unlockTools } from '../where';
+import { inApp, linkedServer, oldData, onDevice, serverOrigin, unlockTools } from '../where';
 import Art from '../components/Art';
 import { ConnectorService } from '../components/Connector';
 import { AssistantService } from '../components/Assistant';
@@ -571,7 +571,39 @@ function DeviceBackup() {
         </form>
       )}
       <AutoBackup />
+      <OlderData />
     </section>
+  );
+}
+
+/** On the device, only when "Start fresh" left an older copy on this phone: switching to it, and why nothing is lost. */
+function OlderData() {
+  const old = oldData();
+  const [asking, setAsking] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState('');
+  if (!old || old.count < 1) return null;
+  const go = async () => {
+    setBusy(true); setError('');
+    try { await old.use(); } catch (err) { setError(errorMessage(err, t("Couldn't switch. Nothing was changed."))); setBusy(false); }
+  };
+  return (
+    <div className="mt-4 border-t border-life-100 pt-3 dark:border-life-800" data-older-data>
+      <h3 className="text-sm font-semibold text-life-800 dark:text-life-50">{t('Older data on this phone')}</h3>
+      <p className="mt-1 text-sm text-gray-600 dark:text-life-100">{t('When you started fresh, the older data stayed on this phone. You can switch back to it.')}</p>
+      {!asking ? (
+        <button type="button" onClick={() => setAsking(true)} className={`${quietButtonClass} mt-2`} data-use-old-data>{t('Use my old data again')}</button>
+      ) : (
+        <div className="mt-2 space-y-2">
+          <p className="rounded-lg bg-honey-100 px-3 py-2 text-sm text-honey-700">{t('This switches to the older data. What you added since starting fresh stays on this phone, and you can switch back to it the same way. The two are not combined.')}</p>
+          {error && <p className="text-sm text-red-600" role="alert">{error}</p>}
+          <div className="flex gap-2">
+            <button type="button" disabled={busy} onClick={go} className={buttonClass}>{busy ? t('Switching…') : t('Switch to the older data')}</button>
+            <button type="button" disabled={busy} onClick={() => setAsking(false)} className={quietButtonClass}>{t('Cancel')}</button>
+          </div>
+        </div>
+      )}
+    </div>
   );
 }
 

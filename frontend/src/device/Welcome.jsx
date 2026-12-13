@@ -78,6 +78,7 @@ export default function Welcome({ onChosen, onBringBack, findCarried, hasOldData
             <button type="button" onClick={() => onChosen({ kind: 'device' })} className={`${carried ? quietButtonClass : `${buttonClass} text-base`} min-h-[48px] w-full justify-center`}><Icon of="phone" /> {carried ? 'Start fresh on this phone' : 'Start on this phone'}</button>
             {!carried && <button type="button" onClick={() => show('backup')} className={`${quietButtonClass} min-h-[48px] w-full justify-center`}>I have a backup</button>}
             {hasOldData && <button type="button" onClick={() => onUseOldData?.().catch((problem) => setError(problem.message))} className={`${quietButtonClass} min-h-[48px] w-full justify-center`} data-use-old-data>Use my old data again</button>}
+            {hasOldData && <p className="text-center text-xs text-gray-600 dark:text-life-100">What you add before switching stays on this phone, and you can switch back to it. The two are not combined.</p>}
             {error && <p className="text-sm text-red-600" role="alert">{error}</p>}
             <div className="text-center"><button type="button" onClick={() => show('server')} className={quietLink}>I host my own Life Is</button></div>
           </div>
