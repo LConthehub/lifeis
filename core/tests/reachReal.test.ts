@@ -1,6 +1,6 @@
 /** The double tap, tried with the same axios the pages use, so a body is the object a page really hands over (frontend/src/reach.js). */
 import { expect, it } from 'vitest';
-// @ts-expect-error the pages' own axios, which core has no types for
+// The pages' own axios, so it is the same version.
 import axios from '../../frontend/node_modules/axios/index.js';
 // @ts-expect-error a page-side file, plain JavaScript with no types
 import { installReach } from '../../frontend/src/reach.js';

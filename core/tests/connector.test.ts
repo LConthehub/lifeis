@@ -522,7 +522,7 @@ it('asks which one when a name fits more than one line, and changes nothing', as
 });
 
 it('a partial name never checks a line off: it names the lines that fit and asks which one, like the pantry', async () => {
-  const [choc, plant, steak, tea] = await groceryIds(ana, 'Milk chocolate', 'Eggplant', 'Steak', 'Green tea');
+  const [choc, plant, steak, tea] = (await groceryIds(ana, 'Milk chocolate', 'Eggplant', 'Steak', 'Green tea')) as number[];
   const live = await connection(ana, ['kitchen'], false, 'Tidier', { tidy: true });
   for (const name of ['milk', 'egg', 'tea']) {
     const said = await call(live, 'check_off_groceries', { items: [name] });
