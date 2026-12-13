@@ -488,7 +488,7 @@ function Shell({ user, demo = false, onLogout, onHide = null }) {
       </header>
       <main className={`mx-auto max-w-5xl px-3 min-[360px]:px-4 pb-[calc(5.5rem+env(safe-area-inset-bottom))] ${newLook ? 'pt-2.5' : 'pt-4'} sm:px-4 sm:pb-4 xl:max-w-6xl print:pb-4`}>
         {/* The page is a sheet of frosted glass over the cream (or coffee), so everything on it reads clearly. Home has none. */}
-        <div ref={page} data-look={newLook ? 'true' : undefined} className={newLook ? '' : 'rounded-3xl bg-card/70 p-4 min-[360px]:p-5 shadow-xl shadow-life-800/10 ring-1 ring-life-200/70 backdrop-blur-md dark:bg-life-900/75 dark:shadow-black/30 dark:ring-life-700 sm:p-6'}>
+        <div ref={page} data-look={newLook ? 'true' : undefined} data-flat={newLook ? '' : undefined} className={newLook ? '' : 'rounded-3xl bg-card/70 p-4 min-[360px]:p-5 shadow-xl shadow-life-800/10 ring-1 ring-life-200/70 backdrop-blur-md dark:bg-life-900/75 dark:shadow-black/30 dark:ring-life-700 sm:p-6'}>
         {demo && isBrowserDemo && <BrowserDemoNote />}
         {demo && !isBrowserDemo && (
           <p className="mb-4 rounded-xl bg-card/90 px-4 py-2.5 text-sm text-gray-700 shadow print:hidden dark:bg-life-800 dark:text-life-100" role="note" data-demo-banner>
