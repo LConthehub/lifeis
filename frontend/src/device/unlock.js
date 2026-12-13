@@ -91,6 +91,9 @@ export function makeUnlock({ kept, refresh }) {
     } catch (problem) { return failed(problem); }
   };
 
+  // A purchase that was pending and clears later (cash at a store) is acknowledged by the plugin, which then tells the page.
+  if (real()) Billing.addListener('purchaseCompleted', () => { sync().then(() => window.dispatchEvent(new Event('lifeis-access'))).catch((problem) => console.error(problem)); }).catch(() => {});
+
   return {
     mode,
     /** Whether the phone's buttons can do anything here. */
