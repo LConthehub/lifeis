@@ -119,6 +119,13 @@ earlier one.
 If it does not come up healthy, read the logs (section 3). The database you set aside is still in the data volume,
 in the folder `set-aside-now`.
 
+**Putting back a `.lifeis` file (the second copy, or a backup from the phone).** In Life Is, as the admin: Settings,
+Your data, "Put a backup file back". Choose the file, type its passphrase and your own password, check the box that says
+it replaces everything, and press the button. It checks the file first. Then it saves a copy of what is here now in the
+data folder, in `before-restore`, locked with the same passphrase (Life Is never deletes it). Then it replaces everything
+here with the file, all of it or none of it. The people in the file replace the people here, so you may need to sign in
+again as someone who was in it. If Life Is will not start at all, use the `.tgz` steps above instead.
+
 ## 6. Update Life Is (deploy)
 
 When a change is ready on a branch, from that branch:

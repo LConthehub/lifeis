@@ -29,6 +29,7 @@ import { cookingTimerRoutes, sendFinished } from './cookingTimerRoutes.ts';
 import { everydayRoutes } from './everydayRoutes.ts';
 import { bookImportRoutes, BOOK_PATH, MAX_BOOK_BODY_BYTES } from './bookImportRoutes.ts';
 import { backupCopyRoutes } from './backupCopyRoutes.ts';
+import { MAX_RESTORE_BODY_BYTES, RESTORE_PATH, restoreRoutes, type RestoreTools } from './restoreRoutes.ts';
 import type { CopyTools } from '../../core/src/index.ts';
 import { pages } from './pages.ts';
 import { zip } from './zip.ts';
@@ -60,6 +61,8 @@ export type Options = {
   mail?: MailTools;
   /** How the second backup copy is carried and its secrets locked. Left out (and in the demo): it isn't offered. */
   backupCopy?: CopyTools;
+  /** Where a safety copy goes before a backup file is put back, and that putting one back is offered. Left out (and in the demo): it isn't. */
+  restore?: RestoreTools;
   /** How Life Is reaches a photo library and locks its key. Left out: none can be connected. */
   photos?: Reach;
   /** How Life Is reads another calendar's link and locks it. Left out: none can be followed. */
@@ -425,6 +428,7 @@ export function createApp(options: Options) {
 
     ...cookingTimerRoutes(timers),
     ...backupCopyRoutes(db, options.backupCopy),
+    ...restoreRoutes(db, options.demo ? undefined : options.restore),
     // Recipes from a book: only here, on the server. The phone app that keeps data on the phone never has these (bookImportRoutes.ts).
     ...bookImportRoutes(db, { demo: Boolean(options.demo) }),
     ...everydayRoutes(db, { fetcher: outside, reach: options.reach, mail: options.mail, photos: options.photos, calendars: options.calendars, bank: options.bank, assistant: options.assistant, push: options.push }),
@@ -526,7 +530,7 @@ export function createApp(options: Options) {
       const saved = await savedZone(db, user.id);
       if (saved) theirClock = clockInZone(clock, saved);
     }
-    const body = SAFE_METHODS.has(method) ? {} : await readBody(req, /^\/api\/things\/items\/\d+\/documents$/.test(path) ? MAX_PAPER_BODY_BYTES : BOOK_PATH.test(path) ? MAX_BOOK_BODY_BYTES : undefined);
+    const body = SAFE_METHODS.has(method) ? {} : await readBody(req, /^\/api\/things\/items\/\d+\/documents$/.test(path) ? MAX_PAPER_BODY_BYTES : BOOK_PATH.test(path) ? MAX_BOOK_BODY_BYTES : RESTORE_PATH.test(path) ? MAX_RESTORE_BODY_BYTES : undefined);
     if (byApiKey) {
       // An API key only reaches the addresses listed for it, never a gun or ammunition, and never sees an amount or a gift (apiReach.ts).
       if (!keyMayUse(method, route[1], path)) throw new Refusal(403, "API keys can't reach that part of Life Is.");

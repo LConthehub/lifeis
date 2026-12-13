@@ -95,6 +95,16 @@ async function open(file: Uint8Array, passphrase: unknown): Promise<Held> {
 }
 
 /**
+ * Opens a backup only to check it: the passphrase is right, the file is whole, and this Life Is is new enough to take it.
+ * Changes nothing. Used before anything is set aside or replaced.
+ */
+export async function checkBackup(file: Uint8Array, passphrase: unknown): Promise<{ made_at: string; version: number }> {
+  const held = await open(file, passphrase);
+  if (held.version > LATEST) throw new Problem(400, 'That backup was made by a newer Life Is than this one. Update Life Is, then bring it back.');
+  return { made_at: held.made_at, version: held.version };
+}
+
+/**
  * Replaces everything held with what a backup holds. All of it or none of it: if anything goes wrong, what
  * was there before is still there.
  */

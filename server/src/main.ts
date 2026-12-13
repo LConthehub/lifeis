@@ -58,6 +58,8 @@ const server = createServer(createApp({
     mail,
     push,
     backupCopy: backups,
+    // Putting a .lifeis backup file back (restoreRoutes.ts): a safety copy of what is here goes in this folder first.
+    restore: { safetyDir: path.join(dataDir, 'before-restore') },
     // Single sign-on through the household's own provider: off until the admin turns it on. Its client secret is sealed.
     sso: { fetcher: webFetcher, sealer: vault(keyDir, 'single_sign_on') },
   }),
