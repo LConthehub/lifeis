@@ -210,25 +210,6 @@ const shots = SHOTS.filter(([file]) => {
 const YOURS = cardsOf('yours', 2).map((c) => c.cells);
 const PRICES = cardsOf('price', 2);
 
-// The Android testers part. A link that is still a placeholder (not an https address) is never published:
-// the first button points to this part of the page and says the link is coming, the second shows its "soon" words.
-const PLACEHOLDER = (url) => !/^https:\/\/\S+$/.test(url);
-const STEP1 = say('android', 'step 1 link');
-const STEP2 = say('android', 'step 2 link');
-if (PLACEHOLDER(STEP1) && STEP1 !== 'TESTER_GROUP_URL') console.warn(`docs/home.md: "step 1 link" is not an https address, so the page shows "link coming" instead: ${STEP1}`);
-if (PLACEHOLDER(STEP2) && STEP2 !== 'PLAY_OPTIN_URL') console.warn(`docs/home.md: "step 2 link" is not an https address, so the page shows "link coming" instead: ${STEP2}`);
-const androidSection = `<h2 id="android-testers">${words(say('android', 'heading'))}</h2>
-<p class="lede">${words(say('android', 'intro'))}</p>
-<div class="grid">
-  <div class="card"><h3>${words(say('android', 'step 1 title'))}</h3><p>${words(say('android', 'step 1 text'))}</p>
-    <p class="act"><a class="button" href="${PLACEHOLDER(STEP1) ? '#android-testers' : safe(STEP1).replace(/"/g, '&quot;')}">${words(say('android', 'step 1 button'))}</a></p>${PLACEHOLDER(STEP1) ? `\n    <p class="soon">${words(say('android', 'step 1 soon'))}</p>` : ''}</div>
-  <div class="card"><h3>${words(say('android', 'step 2 title'))}</h3><p>${words(say('android', 'step 2 text'))}</p>
-    ${PLACEHOLDER(STEP2) ? `<p class="soon">${words(say('android', 'step 2 soon'))}</p>` : `<p class="act"><a class="button" href="${safe(STEP2).replace(/"/g, '&quot;')}">${words(say('android', 'step 2 button'))}</a></p>`}</div>
-</div>`;
-// While the testers button is at the top of the page (docs/home.md, "tester button:"), the testers part comes first,
-// right under the big picture. Without the button it goes back to its place near the end.
-const TESTERS_FIRST = Boolean(homePart('hero').keys['tester button']);
-
 writeFileSync(path.join(out, 'index.html'), `<!doctype html>
 <html lang="en">
 <head>
@@ -304,15 +285,13 @@ ${share(say('page', 'title'), say('page', 'description'), '')}
   <div class="wrap" style="padding:0">
     <h1>${words(say('hero', 'heading'))}</h1>
     <p>${words(say('hero', 'text'))}</p>
-${homePart('hero').keys['tester button']
-    ? `    <a class="button" href="#android-testers">${words(homePart('hero').keys['tester button'])}</a>\n    <a class="button quiet" href="${DEMO}">${words(say('hero', 'button'))}</a>`
-    : `    <a class="button" href="${DEMO}">${words(say('hero', 'button'))}</a>\n    <a class="button quiet" href="#what">${words(say('hero', 'quiet button'))}</a>`}
+    <a class="button" href="${DEMO}">${words(say('hero', 'button'))}</a>
+    <a class="button quiet" href="#what">${words(say('hero', 'quiet button'))}</a>
   </div>
   <div class="bands" aria-hidden="true"></div>
 </header>
 <div class="wrap">
 ${shots[0] ? `<img class="shot" src="img/${shots[0][0]}" alt="${safe(shots[0][1])}" width="1280" height="900">` : ''}
-${TESTERS_FIRST ? `\n${androidSection}\n` : ''}
 <h2 id="what">${words(say('what', 'heading'))}</h2>
 <p class="lede">${words(say('what', 'intro'))}</p>
 <div class="card list">
@@ -334,8 +313,6 @@ ${YOURS.map(([title, text]) => `  <p><b>${words(title)}.</b> ${words(text)}</p>`
 <div class="price">
 ${PRICES.map((c) => `  <div class="card"><h3>${words(c.cells[0])}</h3><b>${words(c.cells[1])}</b>\n    <ul class="plain">${c.lines.map((l) => `<li>${words(l)}</li>`).join('')}</ul></div>`).join('\n')}
 </div>
-
-${TESTERS_FIRST ? '' : androidSection}
 
 <p class="center"><a class="button" href="${DEMO}">${words(say('demo', 'button'))}</a><br><span style="color:var(--soft);font-size:.95rem">${words(say('demo', 'note'))}</span></p>
 <p class="lede" style="text-align:center;margin:0 auto">${words(say('closing', 'text'))}</p>
