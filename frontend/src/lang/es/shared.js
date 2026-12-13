@@ -7,7 +7,7 @@
 //   grocery list = lista de compras · Groceries (the page) = Compras · a shopping trip = compra · buggy = carrito
 //   pantry = despensa · fridge = refrigerador · freezer = congelador · recipe = receta · the week = la semana
 //   meal = comida · dinner = cena · lunch = almuerzo · breakfast = desayuno · snack = merienda · leftovers = sobras
-//   store = tienda · price = precio · coupon = cupón · thing = cosa · item (on a list) = artículo · place = lugar
+//   store = tienda · price = precio · coupon = cupón · thing = cosa · item (on a list) = cosa · jottings = anotaciones · take a photo = tomar una foto · tap or press a button = tocar (a key: presionar) · fridge = refrigerador · place = lugar
 //   upkeep = mantenimiento · chore = tarea · routine = rutina · reminder = recordatorio · household = hogar
 //   sign in = iniciar sesión · settings = ajustes · backup = copia de seguridad · download = descarga
 //   kid = niño · adult = adulto · helper = ayudante · share = compartir · "Only visible to you." = "Solo tú lo ves."

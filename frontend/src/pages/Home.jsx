@@ -30,9 +30,12 @@ function greeting() {
   return hour < 5 ? t('Up late') : hour < 12 ? t('Good morning') : hour < 18 ? t('Good afternoon') : t('Good evening');
 }
 
+/** A date said by itself starts with a capital in every language (Spanish writes weekdays small inside a sentence). */
+const capital = (words) => words.charAt(0).toLocaleUpperCase(dateLocale()) + words.slice(1);
+
 const dayName = (day, today) => {
   const n = Math.round((fromDateInput(day) - fromDateInput(today)) / 86400000);
-  return n === 0 ? t('Today') : n === 1 ? t('Tomorrow') : fromDateInput(day).toLocaleDateString(dateLocale(), { weekday: 'long' });
+  return n === 0 ? t('Today') : n === 1 ? t('Tomorrow') : capital(fromDateInput(day).toLocaleDateString(dateLocale(), { weekday: 'long' }));
 };
 
 /** A box takes a whole row on a wide screen when it is Wide, and half a row when it is Normal. A phone has one column. */
@@ -465,7 +468,7 @@ export default function Home({ user }) {
         <h1 className="text-2xl font-semibold text-life-800 dark:text-life-50">{greeting()}{onDevice() && user.name === user.username ? '' : `, ${user.name ?? user.username}`}</h1>
         {/* The row is 44px for the link, so it is drawn up to sit close under the greeting. */}
         <div className="-mb-2 -mt-2 flex flex-wrap items-center gap-x-3">
-          <p className="mr-auto text-sm text-gray-600 dark:text-life-200">{fromDateInput(today).toLocaleDateString(dateLocale(), { weekday: 'long', day: 'numeric', month: 'long' })}</p>
+          <p className="mr-auto text-sm text-gray-600 dark:text-life-200">{capital(fromDateInput(today).toLocaleDateString(dateLocale(), { weekday: 'long', day: 'numeric', month: 'long' }))}</p>
           <button type="button" onClick={() => setChoosing(true)} className="inline-flex min-h-11 min-w-11 items-center justify-end text-sm text-life-800 underline dark:text-life-100">{t('Customize')}</button>
         </div>
       </div>

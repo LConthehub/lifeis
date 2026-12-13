@@ -18,7 +18,7 @@ export default {
   'Ask an adult in your household if you need something from here.': 'Pídele a un adulto de tu hogar lo que necesites de aquí.',
   'Back to the start': 'Volver al inicio',
   'Meals': 'Comidas',
-  'House manual': 'Manual de la casa',
+  'House manual': 'Manual de casa',
 
   // Free trial and unlocking (AccessNote, UnlockButtons).
   'The free trial of this part has ended. Everything you entered is still here to read and back up; it can be changed again once Life Is is unlocked.': 'La prueba gratis de esta parte terminó. Todo lo que agregaste sigue aquí para leerlo y guardarlo en una copia de seguridad; se podrá cambiar de nuevo cuando Life Is esté desbloqueado.',
@@ -65,9 +65,9 @@ export default {
   // Jot line and Don't forget.
   "Couldn't add it. Try again.": 'No se pudo agregar. Inténtalo de nuevo.',
   'Jot it down': 'Anótalo',
-  'A thought, then Enter': 'Una idea, luego Enter',
-  'All your jottings ({n} open)': 'Todas tus notas rápidas ({n} abiertas)',
-  'Your jottings': 'Tus notas rápidas',
+  'A thought, then Enter': 'Escribe una idea y presiona Enter',
+  'All your jottings ({n} open)': 'Todas tus anotaciones ({n} abiertas)',
+  'Your jottings': 'Tus anotaciones',
   "Don't forget": 'No olvides',
   'Later': 'Más tarde',
   "Print today's Don't forget": 'Imprimir los "No olvides" de hoy',

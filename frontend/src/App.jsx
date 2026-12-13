@@ -433,7 +433,7 @@ function Shell({ user, demo = false, onLogout, onHide = null }) {
   const section = reachableBy(user, pathname) ? SECTIONS.find((s) => s.owns(pathname)) : undefined;
   // The new look (look.css) is on Home so far: its boxes lie on the page itself, with no sheet behind them.
   const page = useRef(null);
-  const newLook = pathname === '/';
+  const newLook = true;
   useHeadingTones(page, pathname === '/connect');
   const adult = !user.kind || user.kind === 'adult';
   const opens = useCallback((to) => reachableBy(user, to), [user]);

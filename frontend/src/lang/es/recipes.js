@@ -21,7 +21,7 @@ export default {
   'Download all recipes': 'Descargar todas las recetas',
   'Import a recipe': 'Importar una receta',
   'Look it over, then save': 'Revísala y luego guarda',
-  'This is what was read. Nothing is saved until you press Save, so fix anything that came out wrong.': 'Esto es lo que se leyó. No se guarda nada hasta que presiones Guardar, así que corrige lo que haya salido mal.',
+  'This is what was read. Nothing is saved until you press Save, so fix anything that came out wrong.': 'Esto es lo que se leyó. No se guarda nada hasta que toques Guardar, así que corrige lo que haya salido mal.',
 
   // Ways to bring a recipe in.
   'From a website': 'De un sitio web',
@@ -193,8 +193,8 @@ export default {
   '{names} added to offer while you type': 'Agregado para sugerir mientras escribes: {names}',
   '{names} will be added to offer while you type': 'Se agregará para sugerir mientras escribes: {names}',
   '{n} already known': 'ya conocidos: {n}',
-  "{n} items couldn't be read and were left out.": { one: 'No se pudo leer {n} artículo y se omitió.', other: 'No se pudieron leer {n} artículos y se omitieron.' },
-  "{n} items couldn't be read and will be left out.": { one: 'No se pudo leer {n} artículo y se omitirá.', other: 'No se pudieron leer {n} artículos y se omitirán.' },
+  "{n} items couldn't be read and were left out.": { one: 'No se pudo leer {n} cosa y se omitió.', other: 'No se pudieron leer {n} cosas y se omitieron.' },
+  "{n} items couldn't be read and will be left out.": { one: 'No se pudo leer {n} cosa y se omitirá.', other: 'No se pudieron leer {n} cosas y se omitirán.' },
   '{n} of {total} sent…': 'Enviando: {n} de {total}…',
   "The meals and the rest couldn't be brought in.": 'No se pudieron traer las comidas y el resto.',
   'The recipes are in. Choose the file again to bring in the rest: nothing is added twice.': 'Las recetas ya están. Elige el archivo otra vez para traer el resto: nada se agrega dos veces.',

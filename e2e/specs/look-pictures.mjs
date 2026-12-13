@@ -19,7 +19,7 @@ for (const scheme of ['light', 'dark']) {
   await page.getByRole('button', { name: /Make my account|Sign in/ }).click(); await page.waitForTimeout(2000);
   for (const code of ['en', 'es']) {
     await page.evaluate((c) => window.localStorage.setItem('lifeis.language', c), code);
-    for (const [name, address] of [['home', '/'], ['week', '/week'], ['pantry', '/pantry']]) {
+    for (const [name, address] of [['home', '/'], ['week', '/week'], ['pantry', '/pantry'], ['groceries', '/groceries'], ['recipes', '/recipes'], ['calendar', '/calendar'], ['things', '/things'], ['money', '/money'], ['settings', '/settings']]) {
       await page.goto(base + address); await page.waitForTimeout(1800);
       check(`${scheme} ${code} ${name}: nothing scrolls sideways`, await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 1));
       await page.screenshot({ path: `${shots}/look-${name}-${code}-${scheme}.png` });

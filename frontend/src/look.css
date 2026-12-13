@@ -11,18 +11,22 @@
 
 @media screen {
   /* Type and spacing, light and dark alike. */
-  [data-look] h1:not(.text-sm) {
-    font-size: clamp(1.75rem, 7.6vw, 1.875rem);
+  /* Printouts (`.pf`, print/PrintFrame.jsx) keep their own headings: their paper is light even when the app is dark. */
+  [data-look] h1:not(.text-sm):not(.pf *) {
+    font-size: 1.5rem; /* 24px and 16px: the owner's sizes, Dec 12, 2026 */
     font-weight: 900;
     line-height: 1.15;
-    overflow-wrap: anywhere;
+    overflow-wrap: break-word; /* not `anywhere`: beside buttons that would split a short title mid-word */
   }
-  [data-look] h2:not(.text-xs):not(.text-sm) {
-    font-size: 1.25rem;
+  [data-look] h2:not(.text-xs):not(.text-sm):not(.pf *) {
+    font-size: 1rem;
+    letter-spacing: 0.01em;
     font-weight: 900;
     line-height: 1.2;
     overflow-wrap: break-word;
   }
+  /* A heading that is a date starts with a capital in Spanish too ("Lunes, 7 de dic"). */
+  [data-look] h2:not(.pf *)::first-letter { text-transform: uppercase; }
   [data-home] .app-box { padding: 12px 14px; }
   @media (min-width: 640px) {
     [data-home] .app-box { padding: 14px 18px; }
@@ -35,20 +39,22 @@
     --look-title: #c2470f; --look-title-shade: #f9d27a;
     --look-first: #2f6b2a; --look-first-shade: #f9d27a;
     --look-second: #2f6b2a; --look-second-shade: #f9d27a;
-    --look-shadow-size: 2px 3px 0;
+    --look-shadow-size: 2px 3px 0; --look-box-shadow-size: 1px 2px 0;
   }
   .dark {
     --look-title: #f9d27a; --look-title-shade: #c2470f;
     --look-first: #f9d27a; --look-first-shade: #2f6b2a;
     --look-second: #f9d27a; --look-second-shade: #2f6b2a;
-    --look-shadow-size: 1px 2px 0;
+    --look-shadow-size: 1px 2px 0; --look-box-shadow-size: 1px 2px 0;
   }
-  [data-look] h1:not(.text-sm) { color: var(--look-title); text-shadow: var(--look-shadow-size) var(--look-title-shade); }
-  [data-look] h2:not(.text-xs):not(.text-sm) { color: var(--look-first); text-shadow: var(--look-shadow-size) var(--look-first-shade); }
-  [data-look] h2[data-tone='plum']:not(.text-xs):not(.text-sm) { color: var(--look-second); text-shadow: var(--look-shadow-size) var(--look-second-shade); }
+  [data-look] h1:not(.text-sm):not(.pf *) { color: var(--look-title); text-shadow: var(--look-shadow-size) var(--look-title-shade); }
+  [data-look] h2:not(.text-xs):not(.text-sm):not(.pf *) { color: var(--look-first); text-shadow: var(--look-box-shadow-size) var(--look-first-shade); }
+  [data-look] h2[data-tone='plum']:not(.text-xs):not(.text-sm):not(.pf *) { color: var(--look-second); text-shadow: var(--look-box-shadow-size) var(--look-second-shade); }
 
   /* Boxes are for light only: soft, rounded, a little lighter than the page, no border, no shadow and no divider
      lines on Home. Dark keeps its own boxes, lines and background. */
   :root:not(.dark) [data-look] .app-box { border-radius: 20px; box-shadow: none; }
   :root:not(.dark) [data-home] .app-box [class*='divide-'] > * { border-width: 0; }
+  /* Dark boxes are a little lighter than the app's usual dark box, so they stand off the page (owner, Dec 12, 2026). */
+  .dark [data-look] .app-box { background-color: #4a301b; } /* no lighter: the app's faintest text (#c29a68) must stay 4.5 to 1 on it */
 }
