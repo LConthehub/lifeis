@@ -25,19 +25,14 @@ const fromPhone = (row) => {
   return row;
 };
 
-/**
- * Throws the phone's stored key away and makes a new one. Only for starting fresh when even a new database will not
- * open with the old key. A database made with the old key cannot be read again after this.
- */
-export async function replaceEncryptionSecret() {
-  const sqlite = new SQLiteConnection(CapacitorSQLite);
-  await sqlite.clearEncryptionSecret();
-  await sqlite.setEncryptionSecret(newKey());
-}
-
 export async function openNativeDatabase(NAME = FIRST_NAME) {
   const sqlite = new SQLiteConnection(CapacitorSQLite);
-  if (!(await sqlite.isSecretStored()).result) await sqlite.setEncryptionSecret(newKey());
+  if (!(await sqlite.isSecretStored()).result) {
+    // A key is made only for a database that does not exist yet. If the file is there and the key is not, a new key
+    // would not open it and the old one could never be put back, so nothing is made and the person is told.
+    if ((await sqlite.isDatabase(NAME)).result) throw new Error("This phone's key for Life Is can't be found.");
+    await sqlite.setEncryptionSecret(newKey());
+  }
   // The page can be reloaded while the app stays open; then the phone still holds the connection.
   await sqlite.checkConnectionsConsistency().catch(() => {});
   const held = (await sqlite.isConnection(NAME, false)).result;

@@ -11,10 +11,12 @@ import { buttonClass, quietButtonClass } from '../components/ui';
  * `onStartFresh()` makes the new database, then the first screen comes back (the person can bring a backup back,
  * start new, or use a Life Is they host). It throws if it cannot.
  */
-export default function CouldNotOpen({ problem, onStartFresh }) {
+export default function CouldNotOpen({ problem, stage, onStartFresh }) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const detail = String(problem?.message ?? problem ?? '');
+  // An update that failed part way leaves the data whole and the key fine: a fixed update reads it. Anything else may be the key.
+  const upgrade = stage === 'upgrade';
 
   const fresh = async () => {
     setBusy(true); setError('');
@@ -31,11 +33,12 @@ export default function CouldNotOpen({ problem, onStartFresh }) {
         <h1 className="text-xl font-semibold text-life-800 dark:text-life-50">Life Is</h1>
         <div className="space-y-1">
           <p className="text-sm text-gray-800 dark:text-life-50">Life Is couldn't open what's kept on this phone.</p>
+          {upgrade && <p className="text-sm text-gray-600 dark:text-life-100" data-could-not-upgrade>An update to what is kept here didn't finish. Nothing was lost and the key is fine. Try again, or update Life Is when a fix is out.</p>}
           {detail && <p className="break-words text-xs text-gray-500 dark:text-life-300" data-could-not-open-detail>{detail}</p>}
         </div>
         <button type="button" onClick={() => window.location.reload()} disabled={busy} className={`${buttonClass} min-h-[48px] w-full justify-center text-base`}>Try again</button>
         <div className="space-y-2 border-t border-life-100 pt-4 dark:border-life-700">
-          <p className="text-sm text-gray-600 dark:text-life-100">Starting fresh opens a new, empty Life Is on this phone. What is kept now stays on the phone, but this app may not be able to read it again. A backup brings it back.</p>
+          <p className="text-sm text-gray-600 dark:text-life-100">Starting fresh opens a new, empty Life Is on this phone. What is kept now stays on the phone and is never deleted. {upgrade ? 'Choose "Use my old data again" on the first screen to open it again, now or after an update.' : 'Choose "Use my old data again" on the first screen to try it again. If the phone has lost its key, this app may not be able to read it. A backup brings it back.'}</p>
           {error && <p className="text-sm text-red-600" role="alert">{error}</p>}
           <button type="button" onClick={fresh} disabled={busy} className={`${quietButtonClass} min-h-[48px] w-full justify-center`}>{busy ? 'Starting fresh…' : 'Start fresh on this phone'}</button>
         </div>

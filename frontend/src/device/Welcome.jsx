@@ -14,12 +14,14 @@ const quietLink = 'min-h-[44px] text-sm text-life-700 underline dark:text-life-2
  * `onBringBack(file, passphrase, sure)` puts a backup on this phone. It answers `{ holds: true }`, changing
  * nothing, when the phone already holds a Life Is and `sure` was not given.
  *
+ * `hasOldData` is true when "Start fresh" left a database on the phone; `onUseOldData()` takes it back.
+ *
  * `findCarried()` answers the backup this phone's own backup brought across from an old phone, if there is one
  * (`{ file, made }`). Then the first thing offered is to bring that one back: only its passphrase is asked.
  */
 const madeOn = (iso) => (iso ? new Date(iso).toLocaleDateString(dateLocale(), { month: 'long', day: 'numeric' }) : null);
 
-export default function Welcome({ onChosen, onBringBack, findCarried }) {
+export default function Welcome({ onChosen, onBringBack, findCarried, hasOldData = false, onUseOldData }) {
   const [view, setView] = useState('start'); // 'start' | 'backup' | 'server'
   const [address, setAddress] = useState('');
   const [file, setFile] = useState(null);
@@ -75,6 +77,8 @@ export default function Welcome({ onChosen, onBringBack, findCarried }) {
             )}
             <button type="button" onClick={() => onChosen({ kind: 'device' })} className={`${carried ? quietButtonClass : `${buttonClass} text-base`} min-h-[48px] w-full justify-center`}><Icon of="phone" /> {carried ? 'Start fresh on this phone' : 'Start on this phone'}</button>
             {!carried && <button type="button" onClick={() => show('backup')} className={`${quietButtonClass} min-h-[48px] w-full justify-center`}>I have a backup</button>}
+            {hasOldData && <button type="button" onClick={() => onUseOldData?.().catch((problem) => setError(problem.message))} className={`${quietButtonClass} min-h-[48px] w-full justify-center`} data-use-old-data>Use my old data again</button>}
+            {error && <p className="text-sm text-red-600" role="alert">{error}</p>}
             <div className="text-center"><button type="button" onClick={() => show('server')} className={quietLink}>I host my own Life Is</button></div>
           </div>
         )}
