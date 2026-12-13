@@ -380,7 +380,7 @@ export default function Home({ user }) {
             <ul className="space-y-1 text-sm">
               {s.things.low.map((thing) => (
                 <li key={thing.id} className="flex items-baseline gap-2">
-                  <span className="flex-1 text-gray-800 dark:text-life-50"><Link to={`/things/${thing.id}`} className="hover:underline">{thing.name}</Link> <span className="text-xs text-gray-500 dark:text-life-300">{thing.kind}</span></span>
+                  <span className="flex-1 text-gray-800 dark:text-life-50"><Link to={`/things/${thing.id}`} className="hover:underline">{thing.name}</Link>{thing.kind && thing.kind.toLowerCase() !== thing.name.toLowerCase() && <> <span className="text-xs text-gray-500 dark:text-life-300">{thing.kind}</span></>}</span>
                   <Flag>{t('low: {amount}', { amount: thing.amount })}</Flag>
                 </li>
               ))}

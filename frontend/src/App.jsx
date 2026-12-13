@@ -663,7 +663,8 @@ function SectionMenu({ showing, section, atHome }) {
     document.addEventListener('pointerdown', away); document.addEventListener('keydown', esc);
     return () => { document.removeEventListener('pointerdown', away); document.removeEventListener('keydown', esc); };
   }, [open]);
-  const word = section ? (section.shown ?? section.word) : atHome ? 'home' : '';
+  // Settings belongs to no section: its own name stands in, so the header never ends in a bare arrow.
+  const word = section ? (section.shown ?? section.word) : atHome ? 'home' : pathname.startsWith('/settings') ? 'Settings' : '';
   const row = (current) => `flex min-h-[44px] items-center gap-3 rounded-xl px-3 py-1 font-display text-lg font-bold ${current ? 'bg-avocado-100 text-avocado-800' : 'text-white hover:bg-white/15'}`;
   return (
     <div ref={box} className="relative">
