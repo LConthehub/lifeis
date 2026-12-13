@@ -198,7 +198,7 @@ export default {
   'Photo of the price tag for {name}': 'Foto de la etiqueta de {name}',
   'Scan {name}': 'Escanear {name}',
   'Remove {name}': 'Quitar {name}',
-  '{n} more for other stores. Uncheck "Just {store}" to see them.': { one: '{n} más para otras tiendas. Desmarca "Solo {store}" para verlo.', other: '{n} más para otras tiendas. Desmarca "Solo {store}" para verlos.' },
+  '{n} more for other stores. Uncheck "Just {store}" to see them.': { one: '{n} más para otras tiendas. Desmarca "Solo {store}" para verla.', other: '{n} más para otras tiendas. Desmarca "Solo {store}" para verlas.' },
   'Checking something off adds it to the pantry': 'Al marcar algo, pasa a la despensa',
   'Cold food last': 'Lo frío al final',
   'Fridge and freezer foods go at the end, so they stay cold on the way home.': 'Lo de refrigerador y congelador va al final, para que llegue frío a casa.',
