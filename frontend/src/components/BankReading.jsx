@@ -7,7 +7,7 @@ import { Field, inputClass, buttonClass, quietButtonClass, errorMessage } from '
 import { onDevice } from '../where';
 import { money } from './Budget';
 import LookOverRow, { dayName } from './LookOverRow';
-import { dateLocale } from '../lang.js';
+import { dateLocale, t } from '../lang.js';
 
 // Reading bank accounts through SimpleFIN is offered only on a Life Is the person hosts themselves: in a browser,
 // or in the phone app signed in to it. Never in the phone app keeping everything on the phone. The private
@@ -214,7 +214,7 @@ function ReviewReading({ review, picks, set, categories, currency, count, busy, 
         <ul className="max-h-[40vh] divide-y divide-life-100 overflow-y-auto overscroll-contain dark:divide-life-700" data-bank-spent>
           {fresh.map((r) => {
             const p = picks[`${r.account}|${r.txn}`] ?? {};
-            return <LookOverRow key={`${r.account}|${r.txn}`} marker="data-bank-row" label={r.label} cents={r.cents} day={r.day} hint={r.moves ? `${r.account_name} · Moves money between your accounts` : r.account_name} currency={currency} categories={categories}
+            return <LookOverRow key={`${r.account}|${r.txn}`} marker="data-bank-row" label={r.label} cents={r.cents} day={r.day} hint={r.moves ? `${r.account_name} · ${t('Moves money between your accounts')}` : r.account_name} currency={currency} categories={categories}
               checked={Boolean(p.keep)} onCheck={(keep) => set(r, { keep })} category={p.category ?? ''} onCategory={(category) => set(r, { category })} />;
           })}
         </ul>

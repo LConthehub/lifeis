@@ -7,7 +7,7 @@ import Statement from '../components/Statement';
 import { MonthBudget, SavingsCard } from './Budgeting';
 import Icon from '../components/Icon';
 import { BulkBar, PickBox, SelectButton, TagChips, TagFilter, TagPicker, saveTags, useSelecting } from '../components/tags';
-import { dateLocale } from '../lang.js';
+import { dateLocale, t } from '../lang.js';
 
 const pad = (n) => String(n).padStart(2, '0');
 const thisMonth = () => { const now = new Date(); return `${now.getFullYear()}-${pad(now.getMonth() + 1)}`; };
@@ -180,7 +180,7 @@ function EntryForm({ entry = {}, categories, onDone }) {
         <Field label="How much *"><input required inputMode="decimal" value={form.amount} onChange={set('amount')} className={inputClass} /></Field>
         <Field label="When"><input type="date" value={form.day} onChange={set('day')} className={inputClass} /></Field>
       </div>
-      <label className="flex min-h-[44px] items-center gap-2 text-sm text-gray-800 dark:text-life-50"><input type="checkbox" checked={form.refund} onChange={(e) => setForm({ ...form, refund: e.target.checked })} data-entry-refund />Money back (a refund or return)</label>
+      <label className="flex min-h-[44px] items-center gap-2 text-sm text-gray-800 dark:text-life-50"><input type="checkbox" checked={form.refund} onChange={(e) => setForm({ ...form, refund: e.target.checked })} data-entry-refund />{t('Money back (a refund or return)')}</label>
       <Field label="Category">
         <select value={form.category_id} onChange={set('category_id')} className={inputClass}>
           <option value="">None (only you see it)</option>

@@ -3,7 +3,7 @@ import axios from 'axios';
 import { Field, inputClass, buttonClass, quietButtonClass, errorMessage } from './ui';
 import { money } from './Budget';
 import LookOverRow, { dayName } from './LookOverRow';
-import { dateLocale } from '../lang.js';
+import { dateLocale, t } from '../lang.js';
 
 const monthName = (month) => new Date(`${month}-01T12:00:00`).toLocaleDateString(dateLocale(), { month: 'long', year: 'numeric' });
 const touch = 'min-h-[44px]';
@@ -72,7 +72,7 @@ export default function Statement({ categories, currency, onDone }) {
   const received = seen ? seen.rows.map((r, i) => [r, i]).filter(([r]) => r.kind === 'received' && !r.already) : [];
   const already = seen ? seen.rows.filter((r) => r.already) : [];
   const row = ([r, i]) => (
-    <LookOverRow key={i} marker="data-statement-row" label={r.label} cents={r.cents} day={r.day} hint={r.moves ? 'Moves money between your accounts' : r.refund ? 'Money back' : r.hint} currency={currency} categories={categories}
+    <LookOverRow key={i} marker="data-statement-row" label={r.label} cents={r.cents} day={r.day} hint={r.moves ? t('Moves money between your accounts') : r.refund ? t('Money back') : r.hint} currency={currency} categories={categories}
       checked={Boolean(picks[i]?.keep)} onCheck={(keep) => set(i, { keep })} category={picks[i]?.category ?? ''} onCategory={(category) => set(i, { category })} />
   );
 
@@ -115,7 +115,7 @@ export default function Statement({ categories, currency, onDone }) {
           {received.length > 0 && (
             <section>
               <h3 className="text-sm font-semibold text-life-800 dark:text-life-50">Money that came in ({received.length})</h3>
-              <p className="text-xs text-gray-500 dark:text-life-300">Refunds are checked, and they lower what you spent. Deposits and card payments are left out. Check one only if it really was.</p>
+              <p className="text-xs text-gray-500 dark:text-life-300">{t('Refunds are checked, and they lower what you spent. Deposits and card payments are left out. Check one only if it really was.')}</p>
               <ul className="max-h-[30vh] divide-y divide-life-100 overflow-y-auto overscroll-contain dark:divide-life-700" data-statement-received>{received.map(row)}</ul>
             </section>
           )}
