@@ -2,13 +2,27 @@ import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import axios from 'axios';
 import { inputClass, buttonClass, cardClass, errorMessage } from './ui';
-import { dateLocale } from '../lang.js';
+import { dateLocale, t } from '../lang.js';
+import { readMoney as readTyped } from './moneyText';
 
-/** Money as people write it ("45", "45.5", "1,200.00") to whole cents, or null when nothing was typed. */
-export function toCents(typed) {
-  const plain = String(typed ?? '').replace(/[^\d.]/g, '');
-  if (!plain || Number.isNaN(Number(plain))) return null;
-  return Math.round(Number(plain) * 100);
+/**
+ * Money as people write it ("45", "45.5", "1,200.00") to whole cents, or null when nothing was typed or the amount
+ * can't be read for certain. A box that saves it shows `readMoney(typed).message` for the second case (moneyText.js).
+ */
+export function toCents(typed, options) {
+  return readMoney(typed, options).cents;
+}
+/** moneyText.js's reader, with its refusals said through t() (the same words as MESSAGES there). */
+export function readMoney(typed, options) {
+  const read = readTyped(typed, options);
+  const words = {
+    minus: () => t('Type the amount without a minus sign.'),
+    comma: () => t('Use a period for the cents, like 3.49.'),
+    unreadable: () => t("That doesn't look like an amount. Type it like 12.50."),
+    decimals: () => t('Use at most two digits after the period, like 12.50.'),
+    large: () => t('That amount is too large.'),
+  };
+  return read.code ? { ...read, message: words[read.code]() } : read;
 }
 export const money = (cents, sign = '$') => `${cents < 0 ? '-' : ''}${sign}${(Math.abs(cents) / 100).toLocaleString(dateLocale(), { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
 
@@ -65,11 +79,15 @@ export default function Budget({ project, onChange }) {
   };
   const add = async (e) => {
     e.preventDefault();
-    if (await act(axios.post(`/api/projects/${project.id}/costs`, { label, planned_cents: toCents(planned) }))) { setLabel(''); setPlanned(''); }
+    const typed = readMoney(planned);
+    if (typed.message) { setError(typed.message); return; }
+    if (await act(axios.post(`/api/projects/${project.id}/costs`, { label, planned_cents: typed.cents }))) { setLabel(''); setPlanned(''); }
   };
   const pay = async (e) => {
     e.preventDefault();
-    if (await act(axios.post(`/api/projects/costs/${paying.id}/pay`, { actual_cents: toCents(paying.amount), from_savings: Boolean(paying.fromSavings) }))) setPaying(null);
+    const typed = readMoney(paying.amount);
+    if (typed.message) { setError(typed.message); return; }
+    if (await act(axios.post(`/api/projects/costs/${paying.id}/pay`, { actual_cents: typed.cents, from_savings: Boolean(paying.fromSavings) }))) setPaying(null);
   };
 
   return (

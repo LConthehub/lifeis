@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import axios from 'axios';
 import Modal, { Field, inputClass, buttonClass, quietButtonClass, cardClass, errorMessage } from './ui';
-import { money, toCents } from './Budget';
+import { money, readMoney } from './Budget';
 import { dateLocale, t } from '../lang.js';
 
 const pad = (n) => String(n).padStart(2, '0');
@@ -113,7 +113,9 @@ function LineForm({ pot, out, onDone }) {
   const submit = async (e) => {
     e.preventDefault();
     setError('');
-    const cents = toCents(amount);
+    const typed = readMoney(amount);
+    if (typed.message) { setError(typed.message); return; }
+    const cents = typed.cents;
     try { await axios.post(`/api/pots/${pot.id}/lines`, { day, note: note || null, cents: cents === null ? null : (out ? -cents : cents) }); onDone(); } catch (err) { setError(errorMessage(err, t("Couldn't save that"))); }
   };
   return (

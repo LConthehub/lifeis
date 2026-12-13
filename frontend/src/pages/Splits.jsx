@@ -2,7 +2,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import axios from 'axios';
 import Modal, { Field, inputClass, buttonClass, quietButtonClass, cardClass, errorMessage } from '../components/ui';
-import { money, toCents } from '../components/Budget';
+import { money, readMoney } from '../components/Budget';
 import { dateLocale } from '../lang.js';
 
 const pad = (n) => String(n).padStart(2, '0');
@@ -151,17 +151,21 @@ function SplitForm({ start = null, split = null, data, onDone }) {
   const change = (key, patch) => setRows((list) => list.map((r) => (r.key === key ? { ...r, ...patch } : r)));
   const paidBy = (key) => setRows((list) => list.map((r) => ({ ...r, paid: r.key === key })));
   const here = rows.filter((r) => r.in);
+  // The first money box that can't be read, as its message; empty when all can be read.
+  const moneyProblem = () => [form.total, ...here.filter((r) => r.mode === 'amount').map((r) => r.value)].map((v) => readMoney(v).message).find(Boolean) || '';
   const body = () => ({
-    what: form.what, total_cents: toCents(form.total), day: form.day, note: form.note || null, entry_id: first.entry_id ?? null, job_id: first.job_id ?? null,
+    what: form.what, total_cents: readMoney(form.total).cents, day: form.day, note: form.note || null, entry_id: first.entry_id ?? null, job_id: first.job_id ?? null,
     people: here.map((r) => ({
       ...(r.typed ? { name: r.name } : { user_id: r.user_id }), mode: r.mode, paid: r.paid,
-      ...(r.mode === 'amount' ? { cents: toCents(r.value) } : {}), ...(r.mode === 'percent' ? { percent: r.value === '' ? null : Number(r.value) } : {}),
+      ...(r.mode === 'amount' ? { cents: readMoney(r.value).cents } : {}), ...(r.mode === 'percent' ? { percent: r.value === '' ? null : Number(r.value) } : {}),
     })),
   });
   // What each person would get, worked out by Life Is as the form is filled in.
   const shape = JSON.stringify([form.total, here.map((r) => [r.key, r.mode, r.value, r.paid])]);
   useEffect(() => {
-    const ok = here.length >= 2 && here.some((r) => r.paid) && toCents(form.total) > 0;
+    const unreadable = moneyProblem();
+    if (unreadable) { setPreview(null); setHint(unreadable); return undefined; }
+    const ok = here.length >= 2 && here.some((r) => r.paid) && readMoney(form.total).cents > 0;
     if (!ok) { setPreview(null); setHint(here.length < 2 ? 'Check at least two people.' : !here.some((r) => r.paid) ? 'Say who paid.' : ''); return undefined; }
     let current = true;
     const timer = setTimeout(() => {
@@ -179,6 +183,8 @@ function SplitForm({ start = null, split = null, data, onDone }) {
   const submit = async (e) => {
     e.preventDefault();
     setError('');
+    const unreadable = moneyProblem();
+    if (unreadable) { setError(unreadable); return; }
     try {
       if (split) await axios.put(`/api/splits/${split.id}`, body()); else await axios.post('/api/splits', body());
       onDone();

@@ -2,7 +2,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import axios from 'axios';
 import Modal, { Field, inputClass, buttonClass, quietButtonClass, cardClass, errorMessage } from '../components/ui';
-import { money, toCents } from '../components/Budget';
+import { money, readMoney } from '../components/Budget';
 import Statement from '../components/Statement';
 import { MonthBudget, SavingsCard } from './Budgeting';
 import Icon from '../components/Icon';
@@ -161,8 +161,10 @@ function EntryForm({ entry = {}, categories, onDone }) {
   const submit = async (e) => {
     e.preventDefault();
     setError('');
+    const typed = readMoney(form.amount);
+    if (typed.message) { setError(typed.message); return; }
     try {
-      const body = { label: form.label, cents: toCents(form.amount), category_id: form.category_id ? Number(form.category_id) : null, day: form.day, note: form.note };
+      const body = { label: form.label, cents: typed.cents, category_id: form.category_id ? Number(form.category_id) : null, day: form.day, note: form.note };
       if (entry.id) await axios.put(`/api/money/entries/${entry.id}`, body);
       const id = entry.id ?? (await axios.post('/api/money/entries', body)).data.id;
       await saveTags('spending', id, tags);
@@ -199,7 +201,9 @@ function CategoryForm({ category, people, onDone }) {
   const send = async (request) => { setError(''); try { await request(); onDone(); } catch (err) { setError(errorMessage(err, "Couldn't save that")); } };
   const submit = (e) => {
     e.preventDefault();
-    const body = { name, monthly_cents: toCents(amount) ?? 0, shared_with: shared };
+    const typed = readMoney(amount);
+    if (typed.message) { setError(typed.message); return; }
+    const body = { name, monthly_cents: typed.cents ?? 0, shared_with: shared };
     send(() => (category.id ? axios.put(`/api/money/categories/${category.id}`, body) : axios.post('/api/money/categories', body)));
   };
   return (

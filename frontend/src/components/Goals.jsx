@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import axios from 'axios';
-import { money, toCents } from './Budget';
+import { money, readMoney } from './Budget';
 import { inputClass, buttonClass, quietButtonClass, cardClass, errorMessage } from './ui';
 
 /*
@@ -129,11 +129,17 @@ export function PlanGoal({ kind, id, onlyWithGoal = false, onChange }) {
     setError('');
     try { await request; await load(); if (onChange) onChange(); } catch (err) { setError(errorMessage(err, "Couldn't do that")); }
   };
-  const start = () => act(axios.post('/api/money/goals/start', { [`${kind}_id`]: id, ...(toCents(target) ? { target_cents: toCents(target) } : {}) }));
+  const start = () => {
+    const typed = readMoney(target);
+    if (typed.message) { setError(typed.message); return undefined; }
+    return act(axios.post('/api/money/goals/start', { [`${kind}_id`]: id, ...(typed.cents ? { target_cents: typed.cents } : {}) }));
+  };
   const addLine = (e) => {
     e.preventDefault();
     if (!line.label.trim()) return;
-    act(axios.post(`/api/money/goals/${goal.id}/lines`, { label: line.label, cents: toCents(line.price), hidden_from: line.hidden ? Number(line.hidden) : null })).then(() => setLine({ label: '', price: '', hidden: '' }));
+    const typed = readMoney(line.price);
+    if (typed.message) { setError(typed.message); return; }
+    act(axios.post(`/api/money/goals/${goal.id}/lines`, { label: line.label, cents: typed.cents, hidden_from: line.hidden ? Number(line.hidden) : null })).then(() => setLine({ label: '', price: '', hidden: '' }));
   };
   return (
     <section className={`${cardClass} space-y-3`} aria-label="Goal and cost" data-plan-goal>

@@ -3,7 +3,7 @@ import { Link } from 'react-router-dom';
 import axios from 'axios';
 import Icon from '../components/Icon';
 import Modal, { Field, inputClass, buttonClass, quietButtonClass, cardClass, errorMessage } from '../components/ui';
-import { money, toCents } from '../components/Budget';
+import { money, readMoney } from '../components/Budget';
 import { GoalProgress, GoalQuestion, SafeToSpend } from '../components/Goals';
 import PotsSection from '../components/Pots';
 import { dateLocale } from '../lang.js';
@@ -301,7 +301,9 @@ function GoalForm({ goal, onDone }) {
   const send = async (request) => { setError(''); try { await request(); onDone(); } catch (err) { setError(errorMessage(err, "Couldn't save that")); } };
   const submit = (e) => {
     e.preventDefault();
-    const body = { name: form.name, target_cents: toCents(form.target), by_day: form.by_day || null };
+    const typed = readMoney(form.target);
+    if (typed.message) { setError(typed.message); return; }
+    const body = { name: form.name, target_cents: typed.cents, by_day: form.by_day || null };
     send(() => (goal.id ? axios.put(`/api/money/goals/${goal.id}`, body) : axios.post('/api/money/goals', body)));
   };
   return (
@@ -325,7 +327,9 @@ function PutForm({ goal, out, onDone }) {
   const submit = async (e) => {
     e.preventDefault();
     setError('');
-    const cents = toCents(amount);
+    const typed = readMoney(amount);
+    if (typed.message) { setError(typed.message); return; }
+    const cents = typed.cents;
     try { await axios.post(`/api/money/goals/${goal.id}/saved`, { day, cents: cents === null ? null : (out ? -cents : cents) }); onDone(); } catch (err) { setError(errorMessage(err, "Couldn't save that")); }
   };
   return (
@@ -413,7 +417,9 @@ function IncomeForm({ income, onDone }) {
   const send = async (request) => { setError(''); try { await request(); onDone(); } catch (err) { setError(errorMessage(err, "Couldn't save that")); } };
   const submit = (e) => {
     e.preventDefault();
-    const body = { name: form.name, cents: toCents(form.amount), every: form.every, start_day: form.start_day || null, end_day: form.every === 'once' ? null : (form.end_day || null) };
+    const typed = readMoney(form.amount);
+    if (typed.message) { setError(typed.message); return; }
+    const body = { name: form.name, cents: typed.cents, every: form.every, start_day: form.start_day || null, end_day: form.every === 'once' ? null : (form.end_day || null) };
     send(() => (income.id ? axios.put(`/api/money/income/${income.id}`, body) : axios.post('/api/money/income', body)));
   };
   const once = form.every === 'once';
@@ -445,8 +451,10 @@ function BillForm({ onDone }) {
   const submit = async (e) => {
     e.preventDefault();
     setError('');
+    const typed = readMoney(form.amount);
+    if (typed.message) { setError(typed.message); return; }
     try {
-      await axios.post('/api/money/bills', { name: form.name, cents: toCents(form.amount), every_n: Number(form.n) || 1, every_unit: form.unit, first_due: form.first_due || null, autopay: form.autopay });
+      await axios.post('/api/money/bills', { name: form.name, cents: typed.cents, every_n: Number(form.n) || 1, every_unit: form.unit, first_due: form.first_due || null, autopay: form.autopay });
       onDone();
     } catch (err) { setError(errorMessage(err, "Couldn't save that")); }
   };
