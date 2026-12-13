@@ -46,7 +46,7 @@ const KINDS: Record<TagKind, { label: string; icon: string; rows: string; args: 
   plan: { label: 'Plans', icon: '✨', args: (o) => [o], rows: 'SELECT id, name AS title, start_day AS detail, NULL AS extra FROM plans WHERE owner_id = ?', link: (r) => `/plans/${r.id}` },
   spending: {
     label: 'Spending', icon: '💵', args: (o) => [o],
-    rows: "SELECT id, label AS title, printf('%.2f', cents / 100.0) || ' on ' || day AS detail, day AS extra FROM money_entries WHERE owner_id = ?",
+    rows: "SELECT id, label AS title, printf('%.2f', (CASE WHEN refund = 1 THEN -cents ELSE cents END) / 100.0) || ' on ' || day AS detail, day AS extra FROM money_entries WHERE owner_id = ?",
     link: (r) => `/money?month=${String(r.extra).slice(0, 7)}`,
   },
   title: { label: 'Collection', icon: '🎬', args: (o) => [o], rows: 'SELECT id, title, creator AS detail, type AS extra FROM media WHERE owner_id = ?', link: (r) => `/media/${r.id}` },
@@ -152,7 +152,7 @@ export type TagSpend = TagRef & { parent_id: number | null; depth: number; cents
 export async function spendingByTag(q: Queries, owner: number, from: string, to: string): Promise<TagSpend[]> {
   const all = await allTags(q, owner);
   const links = await q.all<{ tag_id: number; id: number; cents: number }>(
-    `SELECT l.tag_id, e.id, e.cents FROM tag_links l JOIN money_entries e ON e.id = l.target_id
+    `SELECT l.tag_id, e.id, CASE WHEN e.refund = 1 THEN -e.cents ELSE e.cents END AS cents FROM tag_links l JOIN money_entries e ON e.id = l.target_id
      WHERE l.kind = 'spending' AND e.owner_id = ? AND e.day BETWEEN ? AND ?`, [owner, from, to]);
   const entries = new Map<number, Map<number, number>>();
   for (const l of links) {

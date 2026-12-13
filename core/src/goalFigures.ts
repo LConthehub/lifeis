@@ -90,7 +90,7 @@ export async function planSpending(q: Queries, owner: number): Promise<Map<numbe
     for (const r of roots) for (const id of inside(r)) tags.add(id);
     if (tags.size === 0) { out.set(g.id, []); continue; }
     out.set(g.id, await q.all<GoalSpend>(
-      `SELECT DISTINCT e.id, e.cents, e.day FROM tag_links l JOIN money_entries e ON e.id = l.target_id
+      `SELECT DISTINCT e.id, CASE WHEN e.refund = 1 THEN -e.cents ELSE e.cents END AS cents, e.day FROM tag_links l JOIN money_entries e ON e.id = l.target_id
        WHERE l.kind = 'spending' AND e.owner_id = ? AND l.tag_id IN (${[...tags].map(() => '?').join(',')}) AND e.day BETWEEN ? AND ? ORDER BY e.day, e.id`,
       [owner, ...tags, addDays(g.start_day, -SPEND_BEFORE), addDays(g.end_day, SPEND_AFTER)]));
   }

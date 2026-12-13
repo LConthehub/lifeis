@@ -36,7 +36,9 @@ it('a month says what was planned, what was spent, and what is left in each cate
   expect((await of(ana).month('nonsense')).month).toBe('2046-03');
 
   await expect(of(ana).addEntry({ label: '', cents: 100 })).rejects.toMatchObject({ status: 400 });
-  await expect(of(ana).addEntry({ label: 'x', cents: -5 })).rejects.toMatchObject({ status: 422 });
+  // Below zero is a refund now (it lowers what was spent); an amount that is not a number, or is absurd, is still refused.
+  await expect(of(ana).addEntry({ label: 'x', cents: Number.NaN })).rejects.toMatchObject({ status: 422 });
+  await expect(of(ana).addEntry({ label: 'x', cents: -1e15 })).rejects.toMatchObject({ status: 422 });
   await expect(of(ana).addCategory({ name: ' ' })).rejects.toMatchObject({ status: 400 });
 });
 

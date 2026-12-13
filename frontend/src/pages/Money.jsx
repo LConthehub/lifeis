@@ -154,17 +154,19 @@ export default function Money() {
 }
 
 function EntryForm({ entry = {}, categories, onDone }) {
-  const [form, setForm] = useState({ label: entry.label || '', amount: entry.id ? (entry.cents / 100).toFixed(2) : '', category_id: entry.category_id ?? '', day: entry.day || today(), note: entry.note || '' });
+  const [form, setForm] = useState({ label: entry.label || '', amount: entry.id ? (Math.abs(entry.cents) / 100).toFixed(2) : '', refund: Boolean(entry.id && entry.cents < 0), category_id: entry.category_id ?? '', day: entry.day || today(), note: entry.note || '' });
   const [tags, setTags] = useState(entry.tag_list || []);
   const [error, setError] = useState('');
   const set = (name) => (e) => setForm({ ...form, [name]: e.target.value });
   const submit = async (e) => {
     e.preventDefault();
     setError('');
-    const typed = readMoney(form.amount);
+    const typed = readMoney(form.amount, { allowNegative: true });
     if (typed.message) { setError(typed.message); return; }
+    // A refund is money given back: it lowers what was spent. The box says so; a minus sign in the amount does the same.
+    const cents = typed.cents !== null && form.refund ? -Math.abs(typed.cents) : typed.cents;
     try {
-      const body = { label: form.label, cents: typed.cents, category_id: form.category_id ? Number(form.category_id) : null, day: form.day, note: form.note };
+      const body = { label: form.label, cents, category_id: form.category_id ? Number(form.category_id) : null, day: form.day, note: form.note };
       if (entry.id) await axios.put(`/api/money/entries/${entry.id}`, body);
       const id = entry.id ?? (await axios.post('/api/money/entries', body)).data.id;
       await saveTags('spending', id, tags);
@@ -178,6 +180,7 @@ function EntryForm({ entry = {}, categories, onDone }) {
         <Field label="How much *"><input required inputMode="decimal" value={form.amount} onChange={set('amount')} className={inputClass} /></Field>
         <Field label="When"><input type="date" value={form.day} onChange={set('day')} className={inputClass} /></Field>
       </div>
+      <label className="flex min-h-[44px] items-center gap-2 text-sm text-gray-800 dark:text-life-50"><input type="checkbox" checked={form.refund} onChange={(e) => setForm({ ...form, refund: e.target.checked })} data-entry-refund />Money back (a refund or return)</label>
       <Field label="Category">
         <select value={form.category_id} onChange={set('category_id')} className={inputClass}>
           <option value="">None (only you see it)</option>

@@ -258,6 +258,7 @@ it('upgrading from before lists: what was marked wanted is on its owner’s Want
   await db.run('DROP TABLE donate_places');
   await db.run('DROP TABLE recipe_stars');
   await db.run('ALTER TABLE media_copies DROP COLUMN shelf_order');
+  await db.run('ALTER TABLE money_entries DROP COLUMN refund');
   await db.run('DROP TABLE allergen_swaps');
   await db.run('DROP TABLE allergen_words');
   await db.run('DROP TABLE allergen_watch');

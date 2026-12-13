@@ -35,7 +35,7 @@ export default function Statement({ categories, currency, onDone }) {
     try {
       const { data } = await axios.post('/api/money/statement/read', { text, spending_is: spendingIs ?? null });
       const start = {};
-      data.rows.forEach((r, i) => { start[i] = { keep: r.kind === 'spent' && !r.already, category: r.suggested_category_id ? String(r.suggested_category_id) : '' }; });
+      data.rows.forEach((r, i) => { start[i] = { keep: r.keep_by_default && !r.already, category: r.suggested_category_id ? String(r.suggested_category_id) : '' }; });
       setPicks(start);
       setSeen(data);
     } catch (err) { setError(errorMessage(err, "Couldn't read that")); } finally { setBusy(false); }
@@ -72,7 +72,7 @@ export default function Statement({ categories, currency, onDone }) {
   const received = seen ? seen.rows.map((r, i) => [r, i]).filter(([r]) => r.kind === 'received' && !r.already) : [];
   const already = seen ? seen.rows.filter((r) => r.already) : [];
   const row = ([r, i]) => (
-    <LookOverRow key={i} marker="data-statement-row" label={r.label} cents={r.cents} day={r.day} hint={r.hint} currency={currency} categories={categories}
+    <LookOverRow key={i} marker="data-statement-row" label={r.label} cents={r.cents} day={r.day} hint={r.moves ? 'Moves money between your accounts' : r.refund ? 'Money back' : r.hint} currency={currency} categories={categories}
       checked={Boolean(picks[i]?.keep)} onCheck={(keep) => set(i, { keep })} category={picks[i]?.category ?? ''} onCategory={(category) => set(i, { category })} />
   );
 
@@ -115,7 +115,7 @@ export default function Statement({ categories, currency, onDone }) {
           {received.length > 0 && (
             <section>
               <h3 className="text-sm font-semibold text-life-800 dark:text-life-50">Money that came in ({received.length})</h3>
-              <p className="text-xs text-gray-500 dark:text-life-300">Deposits, refunds and card payments aren't spending, so they are left out. Check one only if it really was.</p>
+              <p className="text-xs text-gray-500 dark:text-life-300">Refunds are checked, and they lower what you spent. Deposits and card payments are left out. Check one only if it really was.</p>
               <ul className="max-h-[30vh] divide-y divide-life-100 overflow-y-auto overscroll-contain dark:divide-life-700" data-statement-received>{received.map(row)}</ul>
             </section>
           )}

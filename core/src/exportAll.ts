@@ -1010,9 +1010,9 @@ async function gather(q: Queries, owner: number, today: string, out: Out): Promi
     categories.map((c) => [str(c.name), dollars(c.monthly_cents), sharedWith.filter((s) => s.category_id === c.id).map((s) => str(s.username)).join('; ')]));
   // What was paid on a project is an entry too, but it is in project-costs.csv (with the project), so it is not listed twice.
   out.csv('money-entries.csv', ['What', 'Amount', 'Day', 'Category', 'Category shared with you by', 'Notes'],
-    (await all(`SELECT e.label, e.cents, e.day, e.note, c.name AS category, c.owner_id AS category_owner, cu.username AS category_by
+    (await all(`SELECT e.label, CASE WHEN e.refund = 1 THEN -e.cents ELSE e.cents END AS cents, e.day, e.note, c.name AS category, c.owner_id AS category_owner, cu.username AS category_by
       FROM money_entries e LEFT JOIN money_categories c ON c.id = e.category_id LEFT JOIN users cu ON cu.id = c.owner_id WHERE e.owner_id = ? AND e.project_id IS NULL ORDER BY e.day, e.id`))
-      .map((e) => [str(e.label), dollars(e.cents), str(e.day), str(e.category), e.category !== null && e.category_owner !== owner ? str(e.category_by) : '', str(e.note)]));
+      .map((e) => [str(e.label), signedDollars(e.cents), str(e.day), str(e.category), e.category !== null && e.category_owner !== owner ? str(e.category_by) : '', str(e.note)]));
 
   // Income and goals (bills are upkeep jobs, in upkeep.csv).
   if (await hasTable(q, 'money_income')) {
@@ -3055,11 +3055,11 @@ ${mediaId}`);
       mine.set(labelKey(name), id);
     }
     const kept = await c.tx.all<{ label: string; cents: number; day: string; category: string | null }>(
-      'SELECT e.label, e.cents, e.day, k.name AS category FROM money_entries e LEFT JOIN money_categories k ON k.id = e.category_id WHERE e.owner_id = ?', [c.owner]);
+      'SELECT e.label, CASE WHEN e.refund = 1 THEN -e.cents ELSE e.cents END AS cents, e.day, k.name AS category FROM money_entries e LEFT JOIN money_categories k ON k.id = e.category_id WHERE e.owner_id = ?', [c.owner]);
     const seen = new Seen(kept.map((e) => `${e.day}\n${e.cents}\n${labelKey(e.label)}\n${labelKey(e.category ?? '')}`));
     for (const [at, row] of (entries?.rows ?? []).entries()) {
       const label = clean(cellOf(row, 'What'), 200);
-      const cents = centsOf(cellOf(row, 'Amount'));
+      const cents = signedCentsOf(cellOf(row, 'Amount'));
       const day = dayOf(cellOf(row, 'Day'));
       if (!label || cents === null || !day) { skip(d, at, !label ? 'it says nothing' : cents === null ? 'its amount is not an amount of money' : 'its day is not a day'); continue; }
       d.found += 1;
@@ -3068,7 +3068,7 @@ ${mediaId}`);
       // Only a category of your own is linked; one that was shared with the person who made the download is not yours.
       const id = category && !cellOf(row, 'Category shared with you by') ? mine.get(labelKey(category)) ?? null : null;
       if (category && id === null) d.unlinked += 1;
-      await c.tx.run('INSERT INTO money_entries (owner_id, category_id, label, cents, day, note, created_at) VALUES (?, ?, ?, ?, ?, ?, ?)', [c.owner, id, label, cents, day, clean(row.notes, 1000), c.at]);
+      await c.tx.run('INSERT INTO money_entries (owner_id, category_id, label, cents, refund, day, note, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)', [c.owner, id, label, Math.abs(cents), cents < 0 ? 1 : 0, day, clean(row.notes, 1000), c.at]);
       d.fresh += 1;
     }
     if (madeCategories) d.note = `${madeCategories} categor${madeCategories === 1 ? 'y' : 'ies'} made`;

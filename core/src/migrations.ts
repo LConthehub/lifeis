@@ -3130,6 +3130,14 @@ export const MIGRATIONS: Migration[] = [
       `ALTER TABLE media_copies ADD COLUMN shelf_order INTEGER`,
     ],
   },
+  {
+    number: 138,
+    name: 'spending: an entry can be a refund',
+    statements: [
+      // 1 = money given back (a return or refund): the amount stays above zero, and it counts as spending below zero. 0 (every entry made before): spending, as it was.
+      `ALTER TABLE money_entries ADD COLUMN refund INTEGER NOT NULL DEFAULT 0`,
+    ],
+  },
 ];
 
 export const LATEST =MIGRATIONS[MIGRATIONS.length - 1]!.number;

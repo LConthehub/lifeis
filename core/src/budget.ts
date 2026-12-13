@@ -309,7 +309,7 @@ export function budget(db: Db, owner: number, clock: Clock = () => new Date()) {
     const goalIds = await goalEntryIds(db, owner);
     const add = (rows: { m: string; n: number }[]) => { for (const r of rows) out.set(r.m, (out.get(r.m) ?? 0) + r.n); };
     add(await db.all<{ m: string; n: number }>(
-      `SELECT SUBSTR(e.day, 1, 7) AS m, SUM(e.cents) AS n FROM money_entries e
+      `SELECT SUBSTR(e.day, 1, 7) AS m, SUM(CASE WHEN e.refund = 1 THEN -e.cents ELSE e.cents END) AS n FROM money_entries e
        WHERE e.day BETWEEN ? AND ? AND ((e.category_id IS NULL AND e.owner_id = ?) OR e.category_id IN (${SEEN})) AND e.id NOT IN (${BILL_PAID})${notIn(goalIds, 'e.id')} GROUP BY m`, [from, to, owner, owner, owner, ...goalIds]));
     return out;
   }
@@ -482,7 +482,7 @@ export function budget(db: Db, owner: number, clock: Clock = () => new Date()) {
       const goalIds = await goalEntryIds(db, owner);
       const goalsSpent = [...(await planSpending(db, owner)).values()].flat().filter((e) => e.day >= from && e.day <= to).reduce((n, e) => n + e.cents, 0);
       const inCategory = await db.all<{ category_id: number; n: number }>(
-        `SELECT category_id, SUM(cents) AS n FROM money_entries WHERE category_id IN (${SEEN}) AND day BETWEEN ? AND ? AND id NOT IN (${BILL_PAID})${notIn(goalIds, 'id')} GROUP BY category_id`, [owner, owner, from, to, ...goalIds]);
+        `SELECT category_id, SUM(CASE WHEN refund = 1 THEN -cents ELSE cents END) AS n FROM money_entries WHERE category_id IN (${SEEN}) AND day BETWEEN ? AND ? AND id NOT IN (${BILL_PAID})${notIn(goalIds, 'id')} GROUP BY category_id`, [owner, owner, from, to, ...goalIds]);
       const planned = cats.reduce((n, c) => n + c.monthly_cents, 0);
       const puts = (await savedByGoal(from, to)).filter((g) => g.cents !== 0);
       const total = (xs: { cents: number }[]) => xs.reduce((n, x) => n + x.cents, 0);

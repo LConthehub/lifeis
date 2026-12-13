@@ -80,7 +80,7 @@ export function BankReadingService() {
     const { data } = await axios.post('/api/money/simplefin/read', { from_day: from, minutes_behind_utc: new Date().getTimezoneOffset() });
     setS(data.state);
     const start = {};
-    data.rows.forEach((r) => { start[`${r.account}|${r.txn}`] = { keep: !r.already, category: r.category_id ? String(r.category_id) : '' }; });
+    data.rows.forEach((r) => { start[`${r.account}|${r.txn}`] = { keep: !r.already && !r.moves, category: r.category_id ? String(r.category_id) : '' }; });
     setPicks(start); setReview(data); setResult(null);
   }, { keepResult: true });
   const set = (r, change) => setPicks({ ...picks, [`${r.account}|${r.txn}`]: { ...picks[`${r.account}|${r.txn}`], ...change } });
@@ -214,7 +214,7 @@ function ReviewReading({ review, picks, set, categories, currency, count, busy, 
         <ul className="max-h-[40vh] divide-y divide-life-100 overflow-y-auto overscroll-contain dark:divide-life-700" data-bank-spent>
           {fresh.map((r) => {
             const p = picks[`${r.account}|${r.txn}`] ?? {};
-            return <LookOverRow key={`${r.account}|${r.txn}`} marker="data-bank-row" label={r.label} cents={r.cents} day={r.day} hint={r.account_name} currency={currency} categories={categories}
+            return <LookOverRow key={`${r.account}|${r.txn}`} marker="data-bank-row" label={r.label} cents={r.cents} day={r.day} hint={r.moves ? `${r.account_name} · Moves money between your accounts` : r.account_name} currency={currency} categories={categories}
               checked={Boolean(p.keep)} onCheck={(keep) => set(r, { keep })} category={p.category ?? ''} onCategory={(category) => set(r, { category })} />;
           })}
         </ul>

@@ -20,6 +20,7 @@
  */
 import type { Fetcher, Sealer } from './connections.ts';
 import { atomic, type Db } from './db.ts';
+import { movesMoney } from './bankStatement.ts';
 import { money, type StatementItem } from './money.ts';
 import { Problem } from './problem.ts';
 import { clean, localDay, stamp, todayOf, type Clock } from './small.ts';
@@ -55,6 +56,8 @@ export type SimplefinRow = {
   account: string; account_name: string; txn: string; day: string; label: string; cents: number;
   /** Already in Life Is: brought in before, or it looks like an entry already there. Such a line cannot be brought in again. */
   already: boolean;
+  /** A payment to a card or a transfer between your own accounts, by its words: not ticked unless the person ticks it. */
+  moves?: boolean;
   /** The category it would get (the account's own, else the one an earlier entry with the same words was in), or none. */
   category_id: number | null;
 };
@@ -383,7 +386,7 @@ export function simplefin(db: Db, owner: number, clock: Clock = () => new Date()
           if (t.cents > 0) { result.money_in += 1; continue; }
           if (await db.get('SELECT 1 AS x FROM money_entries WHERE owner_id = ? AND bank_account = ? AND bank_txn = ?', [owner, account.account_id, t.id])) {
             result.already += 1;
-            result.rows.push({ account: account.account_id, account_name: account.name, txn: t.id, day: t.day!, label: t.label, cents: -t.cents, already: true, category_id: null });
+            result.rows.push({ account: account.account_id, account_name: account.name, txn: t.id, day: t.day!, label: t.label, cents: -t.cents, already: true, category_id: null, ...(movesMoney(t.label, null, null, 'spent') ? { moves: true } : {}) });
             continue;
           }
           fresh.push({ account, want, t });
@@ -396,7 +399,7 @@ export function simplefin(db: Db, owner: number, clock: Clock = () => new Date()
         const already = marks[i]!.already;
         if (already) result.already += 1; else result.found += 1;
         const category = f.want.category_id !== null && usable.has(f.want.category_id) ? f.want.category_id : marks[i]!.suggested;
-        result.rows.push({ account: f.account.account_id, account_name: f.account.name, txn: f.t.id, day: f.t.day!, label: f.t.label, cents: -f.t.cents!, already, category_id: already ? null : category });
+        result.rows.push({ account: f.account.account_id, account_name: f.account.name, txn: f.t.id, day: f.t.day!, label: f.t.label, cents: -f.t.cents!, already, category_id: already ? null : category, ...(movesMoney(f.t.label, null, null, 'spent') ? { moves: true } : {}) });
       });
       result.rows.sort((a, b) => (a.day < b.day ? 1 : a.day > b.day ? -1 : 0));
       result.spent_cents = result.rows.filter((r) => !r.already).reduce((sum, r) => sum + r.cents, 0);
