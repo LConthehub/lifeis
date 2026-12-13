@@ -45,6 +45,12 @@ export type Context = {
   clock: auth.Clock;
   token: string | undefined;
   ip: string;
+  /**
+   * Everyone who reaches Life Is this way looks like one address (a reverse proxy that is not named in TRUSTED_PROXY, or
+   * named but not sending X-Forwarded-For). Then `ip` says nothing about the visitor, so wrong guesses are not counted
+   * against it (see auth.countedFor): one visitor can't lock the whole household out.
+   */
+  shared: boolean;
   https: boolean;
   local: boolean;
   /** Where the person reached Life Is (https://life.example), for links back to it. */

@@ -103,8 +103,12 @@ it('two visitors behind one proxy are counted apart', async () => {
 
 it('without a setting, a visitor cannot dodge the count by sending an address of their own', async () => {
   const guess = await start(undefined);
-  for (let i = 0; i < 20; i += 1) expect(await guess(`203.0.113.${i + 1}`, `nobody${i}`)).toBe(401);
-  expect(await guess('198.51.100.4', 'nobody-new')).toBe(429);
+  // Sending a different address each time does not reset the count for one username: it is counted per username here.
+  for (let i = 0; i < 5; i += 1) expect(await guess(`203.0.113.${i + 1}`, 'owner')).toBe(401);
+  expect(await guess('198.51.100.4', 'owner')).toBe(429);
+  // Every visitor looks like one address without the setting, so guesses at other usernames never lock the household out.
+  for (let i = 0; i < 25; i += 1) expect(await guess(`203.0.113.${i + 1}`, `nobody${i}`)).toBe(401);
+  expect(await guess('198.51.100.4', 'nobody-new')).toBe(401);
 });
 
 it('behind a trusted proxy, the first account can be made from the home network and not from outside it', async () => {

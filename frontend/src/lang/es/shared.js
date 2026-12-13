@@ -14,6 +14,7 @@
 // Voice: "tú", plain and short, the way it is said in the United States and Latin America. Never "yo" or
 // "nosotros". No ¡exclamations!. Straight "quotes". "Life Is" is never translated.
 export default {
+  "Life Is can't be reached right now. Check your connection. What you just did may not have been saved, so look before you do it again.": 'No se puede llegar a Life Is en este momento. Revisa tu conexión. Lo que acabas de hacer quizás no se guardó, así que revisa antes de volver a hacerlo.',
   'Save': 'Guardar',
   'Saving…': 'Guardando…',
   'Cancel': 'Cancelar',

@@ -20,7 +20,7 @@ import type { Db, Queries } from './db.ts';
 import type { Fetcher } from './connections.ts';
 import { Problem } from './problem.ts';
 import { kitchen } from './kitchen.ts';
-import { todayOf } from './small.ts';
+import { clockInZone, todayOf, zoneKnown } from './small.ts';
 import { upkeep } from './upkeep.ts';
 
 export type HookArea = 'groceries' | 'pantry' | 'meals' | 'recipes' | 'chores' | 'things' | 'pets' | 'garden' | 'media' | 'projects' | 'calendar' | 'plans' | 'routines' | 'jottings';
@@ -199,6 +199,18 @@ export async function announce(db: Db, fetcher: Fetcher | undefined, change: { b
 }
 
 /**
+ * The time zone a person saved with their morning reminders (reminders.ts), if they set one. It is what a request with no
+ * browser behind it (a voice key, an API key, a webhook reminder) uses to know what "today" is for them.
+ */
+export async function savedZone(db: Queries, person: number): Promise<string | null> {
+  const row = await db.get<{ value: string | null }>("SELECT value FROM user_settings WHERE user_id = ? AND key = 'reminders'", [person]);
+  try {
+    const zone = (JSON.parse(row?.value ?? '{}') as { zone?: unknown }).zone;
+    return zoneKnown(zone) ? zone : null;
+  } catch { return null; }
+}
+
+/**
  * Reminders to webhooks, looked at every few minutes: "chores.due" once when a chore comes due, "chores.late" once when
  * it is past its day, and "pantry.low" once when a food is at or under its low mark (again only after it was back over
  * it). Each is sent as any change is, plus the name and when it is due (chores) or how much is left (food). Never money:
@@ -208,19 +220,29 @@ export async function remindHooks(db: Db, fetcher: Fetcher | undefined, now: Dat
   const hooks = (await db.all<HookRow>("SELECT h.* FROM webhooks h JOIN users u ON u.id = h.owner_id WHERE h.is_on = 1 AND u.kind = 'adult'"))
     .filter((h) => h.areas.split(',').some((a) => a === 'chores' || a === 'pantry'));
   if (hooks.length === 0) return 0;
-  const clock = () => now;
-  const today = todayOf(clock);
+  const here = () => now;
+  // "Today" is the day where the person is. Their own time zone is the one saved with their morning reminders (reminders.ts),
+  // when they have set one; otherwise it is the day on this computer, which a Docker install sets with TZ (docker-compose.yml).
+  const clocks = new Map<number, () => Date>();
+  const clockOf = async (person: number): Promise<() => Date> => {
+    if (!clocks.has(person)) {
+      const zone = await savedZone(db, person);
+      clocks.set(person, zone ? clockInZone(here, zone) : here);
+    }
+    return clocks.get(person)!;
+  };
   const adults = (await db.all<{ id: number }>("SELECT id FROM users WHERE kind = 'adult'")).map((r) => r.id);
   type Late = { id: number; name: string; kind: string; due: { state: string; next_day: string | null } };
   const dueOf = new Map<number, Late[]>();
   // Bills and renewals are about money, so they are never told: only chores and other upkeep.
   const dueFor = async (person: number) => {
-    if (!dueOf.has(person)) dueOf.set(person, (await upkeep(db, person, clock).list()).filter((j) => j.mine && j.kind !== 'bill' && j.kind !== 'renewal' && (j.due.state === 'due' || j.due.state === 'overdue')));
+    if (!dueOf.has(person)) dueOf.set(person, (await upkeep(db, person, await clockOf(person)).list()).filter((j) => j.mine && j.kind !== 'bill' && j.kind !== 'renewal' && (j.due.state === 'due' || j.due.state === 'overdue')));
     return dueOf.get(person)!;
   };
   let sent = 0;
   for (const hook of hooks) {
     const areas = hook.areas.split(',');
+    const today = todayOf(await clockOf(hook.owner_id));
     const wanted: { event: string; area: HookArea; id: number; mark: string; extra: Record<string, unknown> }[] = [];
     if (areas.includes('chores')) {
       for (const person of hook.whole_house === 1 ? adults : [hook.owner_id]) {
@@ -234,7 +256,7 @@ export async function remindHooks(db: Db, fetcher: Fetcher | undefined, now: Dat
     let lowNow: number[] = [];
     if (areas.includes('pantry')) {
       // The kitchen is shared, so the owner's pantry is the household's.
-      const lowItems = (await kitchen(db, hook.owner_id, clock).listPantry()).items.filter((p) => p.low);
+      const lowItems = (await kitchen(db, hook.owner_id, await clockOf(hook.owner_id)).listPantry()).items.filter((p) => p.low);
       lowNow = lowItems.map((p) => p.id);
       for (const p of lowItems) wanted.push({ event: 'pantry.low', area: 'pantry', id: p.id, mark: 'low', extra: { name: p.name, amount: p.quantity, unit: p.unit, low_at: p.low_at } });
       // Back over its mark: forgotten, so the next time it runs low is told again.

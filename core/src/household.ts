@@ -64,7 +64,7 @@ export function sharing<T extends object>(q: Queries, user: number, reach: (ids:
   return out as T;
 }
 
-export type Adult = { id: number; name: string; in_charge: boolean; you: boolean };
+export type Adult = { id: number; name: string; in_charge: boolean; you: boolean; is_admin: boolean; turned_off: boolean };
 export type Kind = 'person' | 'pet';
 export type Person = { id: number; name: string; kind: Kind; species: string | null; added_by: string; can_remove: boolean };
 export type JoinOffer = {
@@ -88,9 +88,9 @@ export async function mustBeInCharge(q: Queries, user: number): Promise<void> {
 
 export function household(db: Db, viewer: number) {
   async function adults(q: Queries = db): Promise<Adult[]> {
-    const rows = await q.all<{ id: number; name: string; in_charge: number }>(
-      `SELECT u.id, ${shown('u')} AS name, u.in_charge FROM users u WHERE u.kind = 'adult' ORDER BY u.id`);
-    return rows.map((r) => ({ id: r.id, name: r.name, in_charge: r.in_charge === 1, you: r.id === viewer }));
+    const rows = await q.all<{ id: number; name: string; in_charge: number; is_admin: number; turned_off_at: string | null }>(
+      `SELECT u.id, ${shown('u')} AS name, u.in_charge, u.is_admin, u.turned_off_at FROM users u WHERE u.kind = 'adult' ORDER BY u.id`);
+    return rows.map((r) => ({ id: r.id, name: r.name, in_charge: r.in_charge === 1, you: r.id === viewer, is_admin: r.is_admin === 1, turned_off: Boolean(r.turned_off_at) }));
   }
 
   async function apart(): Promise<Set<string>> {

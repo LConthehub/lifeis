@@ -26,6 +26,9 @@ services:
       # Proxies in front of Life Is (Caddy, Nginx Proxy Manager), by address or range, comma separated, such as
       # 172.17.0.1 or 10.21.0.0/16. Only from these is the visitor's own address read. Empty: none is trusted.
       - TRUSTED_PROXY=
+      # your time zone, such as America/Chicago or Europe/London. Without it, Life Is counts the day in UTC, so evening chores read as tomorrow's.
+      # Put yours after the = sign. Left empty, UTC.
+      - TZ=
       # Where the second backup copy can be sent. Needs the folder above. Empty: only a WebDAV folder is offered.
       # - BACKUP_COPY_DIR=/copies
     extra_hosts:

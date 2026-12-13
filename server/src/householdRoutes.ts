@@ -3,7 +3,7 @@
  * share, and the offer to join two copies of the same child or pet. What they do is core/'s household.ts; this only reads
  * what was sent and passes it on. Adding and removing a child is /api/things/upkeep/members, and a pet /api/things/pets.
  */
-import { choicesFor, household, pets, signins, upkeep, type Db } from '../../core/src/index.ts';
+import { choicesFor, household, pets, signins, turnOffAdult, turnOnAdult, upkeep, type Db } from '../../core/src/index.ts';
 import { Refusal, read, type Context, type Route } from './http.ts';
 import { HELPER_PARTS, HELPER_SHARES, KID_SERVICES } from './kinds.ts';
 
@@ -22,6 +22,13 @@ function kindOf(c: Context): 'person' | 'pet' {
   return kind;
 }
 
+/** True when, in the last week, requests arrived with forwarding headers from a sender Life Is was not told to trust (app.ts: sharedAddress). */
+async function forwardedWithoutProxy(db: Db, clock: Context['clock']): Promise<boolean> {
+  const row = await db.get<{ value: string | null }>('SELECT value FROM settings WHERE key = ?', ['forwarded_without_proxy']);
+  if (!row?.value || !/^\d{4}-\d{2}-\d{2}$/.test(row.value)) return false;
+  return (clock().getTime() - new Date(row.value + 'T00:00:00Z').getTime()) / 86_400_000 <= 7;
+}
+
 export function householdRoutes(db: Db): Route[] {
   const mine = (c: Context) => household(db, c.user.id);
   return [
@@ -32,7 +39,13 @@ export function householdRoutes(db: Db): Route[] {
       const made = await signins(db, c.user.id, c.clock).list();
       // The children a kid sign-in can be made for: in the household, and without one yet.
       const free = people.filter((p) => p.kind === 'person' && !made.some((s) => s.child_id === p.id)).map((p) => ({ id: p.id, name: p.name }));
-      return { json: { adults, you_in_charge: adults.some((a) => a.you && a.in_charge), people, offers: await h.joinOffers(), signins: made, children_free: free, helper_parts: HELPER_PARTS, helper_shares: HELPER_SHARES, give_choices: await choicesFor(db), kid_services: KID_SERVICES } };
+      return { json: { adults, you_in_charge: adults.some((a) => a.you && a.in_charge), you_admin: Boolean(c.user.is_admin), proxy_warning: c.user.is_admin ? await forwardedWithoutProxy(db, c.clock) : false, people, offers: await h.joinOffers(), signins: made, children_free: free, helper_parts: HELPER_PARTS, helper_shares: HELPER_SHARES, give_choices: await choicesFor(db), kid_services: KID_SERVICES } };
+    }],
+    // The admin turns an adult off (every way in ends, their records stay) or back on (core/'s turnOff.ts).
+    ['PUT', at('household/turned-off/:id'), async (c) => {
+      if (read.yesNo(c.body, 'off')) await turnOffAdult(db, c.user.id, c.id, c.clock);
+      else await turnOnAdult(db, c.user.id, c.id);
+      return { json: { adults: await mine(c).adults() } };
     }],
     ['PUT', at('household/in-charge/:id'), async (c) => ({ json: await mine(c).setInCharge(c.id, read.yesNo(c.body, 'in_charge')) })],
     // A child or pet is renamed by any adult.

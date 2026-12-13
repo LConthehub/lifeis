@@ -604,7 +604,7 @@ it('upgrades from the version before pet routines: routines and ticks kept, tick
   for (const table of ['upkeep_jobs', 'money_goals']) await db.run(`ALTER TABLE ${table} DROP COLUMN made_on`);
   await db.run('DROP TABLE helper_gives');
   await db.run('DROP TABLE helper_shares');
-  for (const column of ['kind', 'member_id', 'ends_on', 'made_by']) await db.run(`ALTER TABLE users DROP COLUMN ${column}`);
+  for (const column of ['kind', 'member_id', 'ends_on', 'made_by', 'turned_off_at']) await db.run(`ALTER TABLE users DROP COLUMN ${column}`);
   await db.run('PRAGMA user_version = 55');
   expect(await migrate(db)).toBe(LATEST);
   const before = (await mine(partner).today())[0]!;
@@ -834,7 +834,7 @@ it('upgrades from the version before workouts: routines and ticks stay, as plain
   for (const table of ['upkeep_jobs', 'money_goals']) await db.run(`ALTER TABLE ${table} DROP COLUMN made_on`);
   await db.run('DROP TABLE helper_gives');
   await db.run('DROP TABLE helper_shares');
-  for (const column of ['kind', 'member_id', 'ends_on', 'made_by']) await db.run(`ALTER TABLE users DROP COLUMN ${column}`);
+  for (const column of ['kind', 'member_id', 'ends_on', 'made_by', 'turned_off_at']) await db.run(`ALTER TABLE users DROP COLUMN ${column}`);
   await db.run('PRAGMA user_version = 56');
   expect(await migrate(db)).toBe(LATEST);
   const back = (await mine().list())[0]!;

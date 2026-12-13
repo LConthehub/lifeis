@@ -4,5 +4,6 @@ import App from './App';
 import './index.css';
 import './look.css';
 import './timeZone.js';
+import './reachSetup.js';
 
 ReactDOM.createRoot(document.getElementById('root')).render(<React.StrictMode><App /></React.StrictMode>);

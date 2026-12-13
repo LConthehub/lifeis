@@ -3146,6 +3146,14 @@ export const MIGRATIONS: Migration[] = [
       `ALTER TABLE money_entries ADD COLUMN refund INTEGER NOT NULL DEFAULT 0`,
     ],
   },
+  {
+    number: 139,
+    name: 'turning an adult off',
+    statements: [
+      // When an admin turned this adult off (turnOff.ts). The records stay; every way in is ended, and none is checked as good while this is set.
+      `ALTER TABLE users ADD COLUMN turned_off_at TEXT`,
+    ],
+  },
 ];
 
 export const LATEST =MIGRATIONS[MIGRATIONS.length - 1]!.number;

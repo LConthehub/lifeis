@@ -11,7 +11,7 @@ import { LifeAreasPicker } from '../components/LifeAreas';
 import PartsSwitches from '../components/PartsSwitches';
 import AutoBackup from '../components/AutoBackup';
 import LeaveServer from '../components/LeaveServer';
-import { inApp, linkedServer, onDevice, serverOrigin, unlockTools } from '../where';
+import { inApp, linkedServer, oldData, onDevice, serverOrigin, unlockTools } from '../where';
 import Art from '../components/Art';
 import { ConnectorService } from '../components/Connector';
 import { AssistantService } from '../components/Assistant';
@@ -30,6 +30,7 @@ import YourFiles, { CopyNotice, noteCopyMade } from '../components/YourFiles';
 import BusyLink from '../components/BusyLink';
 import UnlockButtons, { AddWindows } from '../components/UnlockButtons';
 import SecondCopy from '../components/SecondCopy';
+import RestoreBackup from '../components/RestoreBackup';
 import HomeboxIn from '../components/HomeboxIn';
 import ServiceRow from '../components/ServiceRow';
 import { TickerSwitch } from '../components/Ticker';
@@ -134,6 +135,7 @@ const GROUPS = [
       { id: 'last-copy', title: 'Your copy', words: 'last copy made backup download how long ago lost phone remind digest', render: () => <CopyNotice hasBackup={onDevice()} /> },
       { id: 'backup', title: 'Backups', words: 'backup restore export file passphrase drive icloud', when: onDevice, render: () => <DeviceBackup /> },
       { id: 'backup-copy', title: 'A second backup copy', words: 'second copy off the computer webdav nextcloud second drive backup nightly passphrase offsite', when: (user) => server() && user.is_admin, render: () => <Plain><SecondCopy /></Plain> },
+      { id: 'restore-backup', title: 'Put a backup file back', words: 'restore backup file lifeis replace nextcloud second copy lost computer died recover passphrase', when: (user) => server() && user.is_admin, render: () => <Plain><RestoreBackup /></Plain> },
       { id: 'your-files', title: 'Import and export', words: 'download everything export import bring in zip csv spreadsheet open files data stays with you portable pictures merge', render: () => <YourFiles hasBackup={onDevice()} /> },
       // Offered only on a Life Is you host, never in the phone app keeping data on the phone: the server has no such address there.
       { id: 'recipe-books', title: 'Recipes from your books', words: 'epub book cookbook import ebook drm recipes bring in', when: server, render: () => <RecipeBooksSetting /> },
@@ -569,7 +571,39 @@ function DeviceBackup() {
         </form>
       )}
       <AutoBackup />
+      <OlderData />
     </section>
+  );
+}
+
+/** On the device, only when "Start fresh" left an older copy on this phone: switching to it, and why nothing is lost. */
+function OlderData() {
+  const old = oldData();
+  const [asking, setAsking] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState('');
+  if (!old || old.count < 1) return null;
+  const go = async () => {
+    setBusy(true); setError('');
+    try { await old.use(); } catch (err) { setError(errorMessage(err, t("Couldn't switch. Nothing was changed."))); setBusy(false); }
+  };
+  return (
+    <div className="mt-4 border-t border-life-100 pt-3 dark:border-life-800" data-older-data>
+      <h3 className="text-sm font-semibold text-life-800 dark:text-life-50">{t('Older data on this phone')}</h3>
+      <p className="mt-1 text-sm text-gray-600 dark:text-life-100">{t('When you started fresh, the older data stayed on this phone. You can switch back to it.')}</p>
+      {!asking ? (
+        <button type="button" onClick={() => setAsking(true)} className={`${quietButtonClass} mt-2`} data-use-old-data>{t('Use my old data again')}</button>
+      ) : (
+        <div className="mt-2 space-y-2">
+          <p className="rounded-lg bg-honey-100 px-3 py-2 text-sm text-honey-700">{t('This switches to the older data. What you added since starting fresh stays on this phone, and you can switch back to it the same way. The two are not combined.')}</p>
+          {error && <p className="text-sm text-red-600" role="alert">{error}</p>}
+          <div className="flex gap-2">
+            <button type="button" disabled={busy} onClick={go} className={buttonClass}>{busy ? t('Switching…') : t('Switch to the older data')}</button>
+            <button type="button" disabled={busy} onClick={() => setAsking(false)} className={quietButtonClass}>{t('Cancel')}</button>
+          </div>
+        </div>
+      )}
+    </div>
   );
 }
 

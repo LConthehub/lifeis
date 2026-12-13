@@ -57,8 +57,9 @@ await broken.addInitScript(() => { window.lifeisTryOpenFails = true; });
 await broken.goto(base + '/'); await broken.waitForTimeout(2000);
 let t = await text(broken);
 say('the screen says what happened, with the detail small underneath', /Life Is couldn't open what's kept on this phone\./.test(t) && /Try-out: this database could not be opened\./.test(t));
-say('it says plainly, before the button, that the old data stays but may not be readable again, and a backup brings it back',
-  /What is kept now stays on the phone, but this app may not be able to read it again\. A backup brings it back\./.test(t));
+say('it says plainly, before the button, that the old data stays, is never deleted, and can be taken back from the first screen',
+  /What is kept now stays on the phone and is never deleted\./.test(t) && /Use my old data again/.test(t));
+say('an open that fails is not called an update that failed', !/update to what is kept here didn't finish/.test(t));
 say('it offers Try again and Start fresh on this phone', await broken.getByRole('button', { name: 'Try again', exact: true }).isVisible() && await broken.getByRole('button', { name: 'Start fresh on this phone', exact: true }).isVisible());
 say('it fits 375px with every button at least 44px tall', await broken.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth && [...document.querySelectorAll('button')].every((b) => b.getBoundingClientRect().height >= 44)));
 await broken.screenshot({ path: shots + '/app-could-not-open-375.png', fullPage: true });
@@ -78,10 +79,13 @@ say('a new, empty Life Is starts: the old recipe is not in it', !/Old kept soup/
 await broken.close();
 
 // ---------- the old file is really still readable ----------
-const key = await nameKey(page);
-await page.evaluate((k) => localStorage.removeItem(k), key);
+// The person is back at the first screen (as after a fresh start), and takes the old data again from there.
+await page.evaluate(() => { for (const k of Object.keys(localStorage)) if (k.includes('place')) localStorage.removeItem(k); });
+await page.goto(base + '/'); await wait(2000);
+say('the first screen offers "Use my old data again"', await page.getByRole('button', { name: 'Use my old data again', exact: true }).isVisible());
+await page.getByRole('button', { name: 'Use my old data again', exact: true }).click(); await wait(2500);
 await page.goto(base + '/recipes'); await wait(2000);
-say('with the old name taken back, the old recipe is still there', /Old kept soup/.test(await text()));
+say('with the old data taken again, the old recipe is still there', /Old kept soup/.test(await text()));
 
 // ---------- a new database that won't open either ----------
 const worse = await context.newPage();

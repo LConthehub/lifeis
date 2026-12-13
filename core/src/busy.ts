@@ -125,7 +125,7 @@ export function busyLink(db: Db, owner: number, clock: Clock = () => new Date())
 /** What a shared link shows, or null when there is no such link or its day has passed. */
 export async function busyFor(db: Db, token: string, clock: Clock = () => new Date()): Promise<SharedBusy | null> {
   if (!/^[0-9a-f]{64}$/.test(token)) return null;
-  const row = await db.get<{ owner_id: number; expires_on: string | null }>('SELECT owner_id, expires_on FROM busy_shares WHERE token = ?', [token]);
+  const row = await db.get<{ owner_id: number; expires_on: string | null }>('SELECT s.owner_id, s.expires_on FROM busy_shares s JOIN users u ON u.id = s.owner_id WHERE s.token = ? AND u.turned_off_at IS NULL', [token]);
   if (!row || (row.expires_on !== null && row.expires_on < todayOf(clock))) return null;
   return { days: await busyBlocks(db, row.owner_id, todayOf(clock)), expires_on: row.expires_on, credit: await creditOf(db, row.owner_id) };
 }
