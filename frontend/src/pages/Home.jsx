@@ -484,7 +484,9 @@ export default function Home({ user }) {
   // Quiet boxes are one line until tapped. The box the person said matters most stays open, and so does a pantry with a seal to check.
   const fold = (key, title, line) => { if (parts[key] && shows(key) && s.first !== key) parts[key] = <Fold title={title} line={line} className={size(key)}>{parts[key]}</Fold>; };
   if (!(s.pantry.seals || []).length) fold('pantry', t('Pantry'), [s.pantry.expiring.length > 0 && plural(s.pantry.expiring.length, '{n} date to check', '{n} dates to check'), s.pantry.low.length > 0 && plural(s.pantry.low.length, '{n} running low', '{n} running low')].filter(Boolean).join(' · ') || t('Nothing to do'));
-  fold('projects', t('Projects'), s.projects.length ? t('{n} underway', { n: s.projects.length }) : t('Nothing underway.'));
+  // A project over its plan still says so while the box is one line.
+  const overPlan = s.projects.filter((p) => p.budget?.over > 0);
+  fold('projects', t('Projects'), s.projects.length ? [t('{n} underway', { n: s.projects.length }), overPlan.length === 1 ? t('over by {amount}', { amount: moneyText(overPlan[0].budget.over, overPlan[0].budget.currency) }) : overPlan.length > 1 && plural(overPlan.length, '{n} over plan', '{n} over plan')].filter(Boolean).join(' · ') : t('Nothing underway.'));
   fold('upkeep', t('Upkeep'), s.upkeep.length ? plural(s.upkeep.length, '{n} job', '{n} jobs') : t('Nothing due'));
   if (!s.ammo?.length) fold('things', t('Things'), s.things.low.length ? plural(s.things.low.length, '{n} running low', '{n} running low') : t('None running low'));
   fold('services', t('Home lab'), plural(s.services.length, '{n} link', '{n} links'));

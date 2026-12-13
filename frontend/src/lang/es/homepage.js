@@ -273,6 +273,7 @@ export default {
   '{n} running low': { one: '{n} se está acabando', other: '{n} se están acabando' },
   'Nothing to do': 'Nada que hacer',
   '{n} underway': '{n} en marcha',
+  '{n} over plan': { one: '{n} se pasa del plan', other: '{n} se pasan del plan' },
   '{n} jobs': { one: '{n} tarea', other: '{n} tareas' },
   'Nothing due': 'Nada pendiente',
   'None running low': 'Nada se está acabando',
