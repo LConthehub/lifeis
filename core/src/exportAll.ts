@@ -2450,6 +2450,8 @@ ${made}`;
           // created_at above is the moment of this restore, so a download without a day, or with a broken one, gets the day of the restore.
           dayOf(cellOf(row, 'Made on')) ?? c.today]);
       const id = made.lastId;
+      // A bill due on the 29th to 31st remembers that day, so a short month does not move it for good.
+      await c.tx.run('UPDATE upkeep_jobs SET due_day = CAST(SUBSTR(first_due, 9, 2) AS INTEGER) WHERE id = ? AND CAST(SUBSTR(first_due, 9, 2) AS INTEGER) BETWEEN 29 AND 31', [id]);
       if (yesOf(cellOf(row, 'The landlord’s job'))) {
         await c.tx.run('UPDATE upkeep_jobs SET landlord = 1, asked_on = ?, fixed_on = ? WHERE id = ?', [dayOf(cellOf(row, 'Asked the landlord on')), dayOf(cellOf(row, 'Fixed on')), id]);
       }

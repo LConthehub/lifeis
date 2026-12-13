@@ -3131,6 +3131,14 @@ export const MIGRATIONS: Migration[] = [
     ],
   },
   {
+    number: 137,
+    name: 'bills and renewals remember the 29th to 31st',
+    statements: [
+      // The day of the month a bill really falls on when it is the 29th to the 31st, so a short month does not move it to the 28th for good. Null: no day to remember (every job made before).
+      `ALTER TABLE upkeep_jobs ADD COLUMN due_day INTEGER CHECK(due_day IS NULL OR (due_day >= 29 AND due_day <= 31))`,
+    ],
+  },
+  {
     number: 138,
     name: 'spending: an entry can be a refund',
     statements: [

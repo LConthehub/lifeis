@@ -132,7 +132,7 @@ export type DoneResult = { job: Job; done: DoneRecord[]; to_buy: string[]; check
 type JobRow = {
   id: number; owner_id: number; owner: string; name: string; activity: string | null; item_id: number | null;
   every_n: number | null; every_unit: EveryUnit | null; every_reading: number | null; reading_unit: string | null;
-  first_due: string | null; assigned_to: number | null; assigned_name: string | null; steps: string | null; note: string | null;
+  first_due: string | null; due_day: number | null; assigned_to: number | null; assigned_name: string | null; steps: string | null; note: string | null;
   kind: JobKind; amount_cents: number | null; points: number | null; autopay: number; pet_id: number | null; pet_name: string | null;
   landlord: number; asked_on: string | null; fixed_on: string | null;
   assigned_member: number | null; member_name: string | null;
@@ -162,8 +162,12 @@ export function lateWords(job: { kind: string; reading_unit: string | null; due:
 const ORDER: DueState[] = ['overdue', 'due', 'soon', 'later', 'unscheduled'];
 const pad = (n: number) => String(n).padStart(2, '0');
 
-/** A day a number of days, weeks, months or years on. The 31st a month on is the month's last day. */
-export function addInterval(day: string, n: number, unit: EveryUnit): string {
+/**
+ * A day a number of days, weeks, months or years on. The 31st a month on is the month's last day.
+ * `anchor` is the day of the month a bill really falls on (29 to 31), kept when it has been moved to a short month's last day:
+ * Jan 31 goes to Feb 28 and then to Mar 31, not Mar 28.
+ */
+export function addInterval(day: string, n: number, unit: EveryUnit, anchor?: number | null): string {
   if (unit === 'day') return addDays(day, n);
   if (unit === 'week') return addDays(day, n * 7);
   const [y, m, d] = day.split('-').map(Number) as [number, number, number];
@@ -171,8 +175,11 @@ export function addInterval(day: string, n: number, unit: EveryUnit): string {
   const year = y + Math.floor(total / 12);
   const month = ((total % 12) + 12) % 12;
   const last = new Date(Date.UTC(year, month + 1, 0)).getUTCDate();
-  return `${year}-${pad(month + 1)}-${pad(Math.min(d, last))}`;
+  return `${year}-${pad(month + 1)}-${pad(Math.min(Math.max(d, anchor ?? 0), last))}`;
 }
+
+/** The day of the month to remember for a due day: only the 29th to the 31st can be pushed back by a short month. */
+const anchorOf = (day: string | null | undefined): number | null => { const d = Number(day?.slice(8, 10)); return d >= 29 && d <= 31 ? d : null; };
 
 /** How many days ahead "soon" is: two weeks, or a quarter of the time between, whichever is shorter. */
 function soonWindow(n: number, unit: EveryUnit): number {
@@ -428,7 +435,7 @@ export function upkeep(db: Db, viewer: number, clock: Clock = () => new Date()) 
   async function rows(q: Queries, where = '', args: Value[] = []): Promise<JobRow[]> {
     return q.all<JobRow>(
       `SELECT j.id, j.owner_id, ${shown('o')} AS owner, j.name, j.activity, j.item_id, j.every_n, j.every_unit, j.every_reading, j.reading_unit,
-              j.first_due, j.assigned_to, ${shown('a')} AS assigned_name, j.steps, j.note, j.kind, j.amount_cents, j.points, j.autopay, j.landlord, j.asked_on, j.fixed_on, j.pet_id, p.name AS pet_name, j.assigned_member, hm.name AS member_name
+              j.first_due, j.due_day, j.assigned_to, ${shown('a')} AS assigned_name, j.steps, j.note, j.kind, j.amount_cents, j.points, j.autopay, j.landlord, j.asked_on, j.fixed_on, j.pet_id, p.name AS pet_name, j.assigned_member, hm.name AS member_name
        FROM upkeep_jobs j JOIN users o ON o.id = j.owner_id LEFT JOIN users a ON a.id = j.assigned_to LEFT JOIN pets p ON p.id = j.pet_id
        LEFT JOIN household_members hm ON hm.id = j.assigned_member
        WHERE (j.owner_id = ? OR j.assigned_to = ? OR ${others}) ${where} ORDER BY j.name COLLATE NOCASE, j.id`, [viewer, viewer, ...args]);
@@ -696,6 +703,7 @@ export function upkeep(db: Db, viewer: number, clock: Clock = () => new Date()) 
         const made = await tx.run(
           `INSERT INTO upkeep_jobs (owner_id, name, activity, item_id, every_n, every_unit, every_reading, reading_unit, first_due, assigned_to, steps, note, created_at, updated_at, made_on)
            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`, [viewer, ...(await checked(tx, input)), now(), now(), today()]);
+        await tx.run('UPDATE upkeep_jobs SET due_day = ? WHERE id = ?', [anchorOf(dayOrNull(input.first_due)), made.lastId]);
         await saveParts(tx, made.lastId, input);
         await saveKind(tx, made.lastId, input, true);
         if (input.last_done) {
@@ -713,9 +721,12 @@ export function upkeep(db: Db, viewer: number, clock: Clock = () => new Date()) 
     update(id: number, input: JobInput): Promise<Job> {
       return atomic(db, async (tx) => {
         await mine(tx, id);
+        const was = await tx.get<{ first_due: string | null; due_day: number | null }>('SELECT first_due, due_day FROM upkeep_jobs WHERE id = ?', [id]);
         await tx.run(
           `UPDATE upkeep_jobs SET name = ?, activity = ?, item_id = ?, every_n = ?, every_unit = ?, every_reading = ?, reading_unit = ?, first_due = ?,
              assigned_to = ?, steps = ?, note = ?, updated_at = ? WHERE id = ?`, [...(await checked(tx, input)), now(), id]);
+        // A day left as it was keeps the day it falls on; a new day starts over from itself.
+        if (dayOrNull(input.first_due) !== (was?.first_due ?? null)) await tx.run('UPDATE upkeep_jobs SET due_day = ? WHERE id = ?', [anchorOf(dayOrNull(input.first_due)), id]);
         await saveParts(tx, id, input);
         await saveKind(tx, id, input, false);
       }).then(async () => whole(db, await seen(db, id)));
@@ -769,7 +780,7 @@ export function upkeep(db: Db, viewer: number, clock: Clock = () => new Date()) 
         doneId = made.lastId;
         // Paid or renewed: its date moves on by one round (or, with no round, it's finished with).
         if (anchored(row.kind) && row.first_due) {
-          await tx.run('UPDATE upkeep_jobs SET first_due = ? WHERE id = ?', [row.every_n && row.every_unit ? addInterval(row.first_due, row.every_n, row.every_unit) : null, id]);
+          await tx.run('UPDATE upkeep_jobs SET first_due = ? WHERE id = ?', [row.every_n && row.every_unit ? addInterval(row.first_due, row.every_n, row.every_unit, row.due_day) : null, id]);
         }
         if (input.reading != null) await noteReading(tx, row, input.reading, day);
         const when = { day, at: now() };
@@ -815,7 +826,7 @@ export function upkeep(db: Db, viewer: number, clock: Clock = () => new Date()) 
       await db.run('DELETE FROM upkeep_done WHERE id = ?', [doneId]);
       // A bill or renewal goes back to the date it was on.
       if (anchored(row.kind) && row.first_due && row.every_n && row.every_unit) {
-        await db.run('UPDATE upkeep_jobs SET first_due = ? WHERE id = ?', [addInterval(row.first_due, -row.every_n, row.every_unit), row.id]);
+        await db.run('UPDATE upkeep_jobs SET first_due = ? WHERE id = ?', [addInterval(row.first_due, -row.every_n, row.every_unit, row.due_day), row.id]);
       }
       return getJob(found.job_id);
     },
