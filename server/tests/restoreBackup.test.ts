@@ -9,6 +9,8 @@ import { createApp } from '../src/app.ts';
 import { openDatabase, type OpenDatabase } from '../src/database.ts';
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { makeBackup, restoreBackup } from '../../core/src/index.ts';
+import { checkCode } from '../src/secondStep.ts';
+import { vault } from '../src/vault.ts';
 
 const PASSWORD = 'correct-horse-battery';
 const PASS = 'a backup passphrase';
@@ -59,6 +61,11 @@ function script(key: string) {
     put: (address: string, body?: unknown) => ask('PUT', address, body),
     delete: (address: string) => ask('DELETE', address),
   };
+}
+
+async function cookieOf(who: Someone): Promise<string> {
+  const login = await fetch(base + '/api/auth/login', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ username: 'Second', password: PASSWORD }) });
+  return (login.headers.get('set-cookie') ?? '').split(';')[0]!;
 }
 
 async function people() {
@@ -116,4 +123,63 @@ it('puts a backup file back for the admin only, with their password, a safety co
   const kept = new Uint8Array(readFileSync(path.join(folder, 'before-restore', safety[0]!)));
   await restoreBackup(database.db, kept, PASS, () => time);
   expect((await database.db.all<{ label: string }>('SELECT label FROM grocery')).map((r) => r.label)).toContain('Added after the backup');
+});
+
+const fileOf = (file: Uint8Array, extra: Record<string, unknown> = {}) => ({ file: Buffer.from(file).toString('base64'), passphrase: PASS, password: PASSWORD, ...extra });
+
+it('someone turned off here stays turned off after an older backup comes back, with every way in ended, and everyone signs in again', async () => {
+  const { admin, second } = await people();
+  const secondId = (await database.db.get<{ id: number }>("SELECT id FROM users WHERE username = 'second'"))!.id;
+  const apiKey = (await second.post('/api/api-keys', { name: 'Script', grants: { groceries: 'change' }, password: PASSWORD })).json.key as string;
+  await database.db.run("INSERT INTO ai_connections (owner_id, client_id, app_name, name, sections, access_hash, access_expires_at, created_at) VALUES (?, 'c', 'App', 'App', '[]', 'h', '2099-01-01T00:00:00+00:00', '2046-03-01T00:00:00+00:00')", [secondId]);
+  const old = await makeBackup(database.db, PASS, () => time); // made while Second was on, with a key, a connection and a password
+  expect((await admin.put(`/api/household/turned-off/${secondId}`, { off: true })).status).toBe(200);
+  expect((await script(apiKey).get('/api/kitchen/grocery')).status).toBe(401);
+
+  expect((await admin.post('/api/backup/restore', fileOf(old))).status).toBe(200);
+
+  // Second is still off, and what the old file held for them is ended too.
+  expect((await database.db.get<{ turned_off_at: string | null }>('SELECT turned_off_at FROM users WHERE id = ?', [secondId]))!.turned_off_at).toBeTruthy();
+  expect((await script(apiKey).get('/api/kitchen/grocery')).status).toBe(401);
+  expect(await database.db.get('SELECT 1 AS x FROM ai_connections WHERE owner_id = ? AND ended_at IS NULL', [secondId])).toBeUndefined();
+  expect((await visitor().post('/api/auth/login', { username: 'Second', password: PASSWORD })).status).toBe(401);
+  // Everyone who was signed in is signed out, the admin who did it included, and signing in again works.
+  expect((await admin.get('/api/account')).status).toBe(401);
+  expect(await database.db.get('SELECT 1 AS x FROM sessions')).toBeUndefined();
+  expect((await visitor().post('/api/auth/login', { username: 'Owner', password: PASSWORD })).status).toBe(200);
+});
+
+it('a backup that would leave nobody on as admin is refused, and nothing is changed', async () => {
+  const { admin } = await people();
+  const secondId = (await database.db.get<{ id: number }>("SELECT id FROM users WHERE username = 'second'"))!.id;
+  await database.db.run('UPDATE users SET is_admin = 1 WHERE id = ?', [secondId]);
+  await database.db.run("UPDATE users SET is_admin = 0 WHERE username = 'owner'");
+  const odd = await makeBackup(database.db, PASS, () => time); // only Second is an admin
+  await database.db.run("UPDATE users SET is_admin = 1 WHERE username = 'owner'");
+  expect((await admin.put(`/api/household/turned-off/${secondId}`, { off: true })).status).toBe(200);
+  const refused = await admin.post('/api/backup/restore', fileOf(odd));
+  expect(refused.status).toBe(400);
+  expect((await database.db.get<{ is_admin: number }>("SELECT is_admin FROM users WHERE username = 'owner'"))!.is_admin).toBe(1);
+  expect((await admin.get('/api/account')).status).toBe(200); // not signed out: nothing happened
+});
+
+it('someone who is not an admin is turned away before the file is read', async () => {
+  const { second } = await people();
+  // A body that could not be read gives 422 if it is read first; the answer must be the refusal.
+  const response = await fetch(base + '/api/backup/restore', { method: 'POST', headers: { 'Content-Type': 'application/json', Cookie: await cookieOf(second) }, body: '{this is not json' });
+  expect(response.status).toBe(403);
+});
+
+it('values locked with another computer\'s key file do not crash anything: they count as not saved', async () => {
+  const { admin } = await people();
+  const elsewhere = vault(path.join(folder, 'other-keys'), 'second_step');
+  const ownerId = (await database.db.get<{ id: number }>("SELECT id FROM users WHERE username = 'owner'"))!.id;
+  await database.db.run('INSERT INTO user_security (user_id, totp_secret, totp_last_step, updated_at) VALUES (?, ?, 0, ?) ON CONFLICT(user_id) DO UPDATE SET totp_secret = excluded.totp_secret', [ownerId, elsewhere.seal('JBSWY3DPEHPK3PXP'), '2046-03-05T10:00:00+00:00']);
+  await database.db.run("INSERT INTO settings (key, value) VALUES ('single_sign_on', ?)", [JSON.stringify({ on: true, issuer: 'https://id.example.org', client_id: 'x', secret: vault(path.join(folder, 'other-keys'), 'single_sign_on').seal('s'), address: '', newcomers: false, label: 'Id' })]);
+  const file = await makeBackup(database.db, PASS, () => time);
+  expect((await admin.post('/api/backup/restore', fileOf(file))).status).toBe(200);
+  // The app code from the old computer's lock can't be checked here (null, not a crash); the settings page still opens.
+  expect(await checkCode(database.db, vault(path.join(folder, 'keys'), 'second_step'), ownerId, '123456', () => time)).toBeNull();
+  const again = visitor();
+  expect((await again.post('/api/auth/login', { username: 'Owner', password: PASSWORD })).status).toBeLessThan(500);
 });

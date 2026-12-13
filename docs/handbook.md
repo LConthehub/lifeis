@@ -123,8 +123,12 @@ in the folder `set-aside-now`.
 Your data, "Put a backup file back". Choose the file, type its passphrase and your own password, check the box that says
 it replaces everything, and press the button. It checks the file first. Then it saves a copy of what is here now in the
 data folder, in `before-restore`, locked with the same passphrase (Life Is never deletes it). Then it replaces everything
-here with the file, all of it or none of it. The people in the file replace the people here, so you may need to sign in
-again as someone who was in it. If Life Is will not start at all, use the `.tgz` steps above instead.
+here with the file, all of it or none of it. The people in the file replace the people here. Anyone who is turned off
+here stays turned off, with their keys and links ended, and every sign-in is ended, so everyone, you included, signs in
+again with a name that is in the file. A backup does not hold this computer's key file (`keys/settings.key`), which locks
+saved keys and passwords for mail, single sign-on, media servers and similar services. On the same computer they open as
+before. On a different one they show as not saved and each is entered again (copy the `keys` folder across first to keep
+them), and a two-step code from an app can't be checked there, so use a recovery code. Nothing crashes. If Life Is will not start at all, use the `.tgz` steps above instead.
 
 ## 6. Update Life Is (deploy)
 

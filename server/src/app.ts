@@ -533,6 +533,8 @@ export function createApp(options: Options) {
       const saved = await savedZone(db, user.id);
       if (saved) theirClock = clockInZone(clock, saved);
     }
+    // A restore upload can be hundreds of megabytes: only an admin is let to send it, so everyone else is turned away before it is read.
+    if (method === 'POST' && RESTORE_PATH.test(path) && !signedIn.is_admin) throw new Refusal(403, 'Only the admin can put a backup back.');
     const body = SAFE_METHODS.has(method) ? {} : await readBody(req, /^\/api\/things\/items\/\d+\/documents$/.test(path) ? MAX_PAPER_BODY_BYTES : BOOK_PATH.test(path) ? MAX_BOOK_BODY_BYTES : RESTORE_PATH.test(path) ? MAX_RESTORE_BODY_BYTES : undefined);
     if (byApiKey) {
       // An API key only reaches the addresses listed for it, never a gun or ammunition, and never sees an amount or a gift (apiReach.ts).

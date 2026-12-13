@@ -14,7 +14,7 @@
  *
  * Nobody turns off themselves, a person who is not an admin does nothing, and the last admin who is on cannot be turned off.
  */
-import { atomic, type Db } from './db.ts';
+import { atomic, type Db, type Queries } from './db.ts';
 import { Problem } from './problem.ts';
 
 type Clock = () => Date;
@@ -41,20 +41,25 @@ export async function turnOffAdult(db: Db, by: number, who: number, clock: Clock
       const others = await tx.get<{ n: number }>('SELECT COUNT(*) AS n FROM users WHERE is_admin = 1 AND turned_off_at IS NULL AND id != ?', [who]);
       if (!others || others.n < 1) throw new Problem(400, "That is the last admin. Make someone else an admin first, or leave things as they are.");
     }
-    await tx.run('UPDATE users SET turned_off_at = ? WHERE id = ?', [stamp(clock()), who]);
-    await tx.run('DELETE FROM sessions WHERE user_id = ?', [who]);
-    await tx.run('UPDATE api_keys SET is_on = 0 WHERE owner_id = ?', [who]);
-    await tx.run('UPDATE personal_keys SET is_on = 0 WHERE owner_id = ?', [who]);
-    await tx.run(
-      `UPDATE ai_connections SET ended_at = COALESCE(ended_at, ?), code_hash = NULL, code_challenge = NULL, code_redirect = NULL, code_expires_at = NULL,
-         access_hash = NULL, access_expires_at = NULL, refresh_hash = NULL, old_refresh_hash = NULL, old_refresh_until = NULL WHERE owner_id = ?`, [stamp(clock()), who]);
-    await tx.run('UPDATE webhooks SET is_on = 0 WHERE owner_id = ?', [who]);
-    await tx.run('DELETE FROM passkeys WHERE user_id = ?', [who]);
-    await tx.run("DELETE FROM user_settings WHERE user_id = ? AND key = 'sso_link'", [who]);
-    await tx.run('DELETE FROM calendar_feeds WHERE owner_id = ?', [who]);
-    await tx.run('DELETE FROM manual_shares WHERE owner_id = ?', [who]);
-    await tx.run('DELETE FROM busy_shares WHERE owner_id = ?', [who]);
+    await endWaysIn(tx, who, stamp(clock()));
   });
+}
+
+/** Marks someone turned off (keeping `at` as when) and ends every way in they had. Their records are not touched. */
+export async function endWaysIn(tx: Queries, who: number, at: string): Promise<void> {
+  await tx.run('UPDATE users SET turned_off_at = ? WHERE id = ?', [at, who]);
+  await tx.run('DELETE FROM sessions WHERE user_id = ?', [who]);
+  await tx.run('UPDATE api_keys SET is_on = 0 WHERE owner_id = ?', [who]);
+  await tx.run('UPDATE personal_keys SET is_on = 0 WHERE owner_id = ?', [who]);
+  await tx.run(
+    `UPDATE ai_connections SET ended_at = COALESCE(ended_at, ?), code_hash = NULL, code_challenge = NULL, code_redirect = NULL, code_expires_at = NULL,
+       access_hash = NULL, access_expires_at = NULL, refresh_hash = NULL, old_refresh_hash = NULL, old_refresh_until = NULL WHERE owner_id = ?`, [at, who]);
+  await tx.run('UPDATE webhooks SET is_on = 0 WHERE owner_id = ?', [who]);
+  await tx.run('DELETE FROM passkeys WHERE user_id = ?', [who]);
+  await tx.run("DELETE FROM user_settings WHERE user_id = ? AND key = 'sso_link'", [who]);
+  await tx.run('DELETE FROM calendar_feeds WHERE owner_id = ?', [who]);
+  await tx.run('DELETE FROM manual_shares WHERE owner_id = ?', [who]);
+  await tx.run('DELETE FROM busy_shares WHERE owner_id = ?', [who]);
 }
 
 /** Lets them sign in again with their password. Old sign-ins, keys, connections, webhooks and links stay ended. */

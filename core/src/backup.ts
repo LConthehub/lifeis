@@ -13,6 +13,7 @@
 import { atomic, type Db, type Queries, type Value } from './db.ts';
 import { LATEST, MIGRATIONS, currentVersion } from './migrations.ts';
 import { Problem } from './problem.ts';
+import { endWaysIn } from './turnOff.ts';
 
 export const PASSPHRASE_MIN = 8;
 const MAGIC = new TextEncoder().encode('LIFEIS-BACKUP-1\n');
@@ -108,11 +109,13 @@ export async function checkBackup(file: Uint8Array, passphrase: unknown): Promis
  * Replaces everything held with what a backup holds. All of it or none of it: if anything goes wrong, what
  * was there before is still there.
  */
-export async function restoreBackup(db: Db, file: Uint8Array, passphrase: unknown, clock: () => Date = () => new Date()): Promise<{ made_at: string; rows: number; trial_started: string | null }> {
+export async function restoreBackup(db: Db, file: Uint8Array, passphrase: unknown, clock: () => Date = () => new Date(), options: { hosted?: boolean } = {}): Promise<{ made_at: string; rows: number; trial_started: string | null }> {
   const held = await open(file, passphrase);
   if (held.version > LATEST) throw new Problem(400, 'That backup was made by a newer Life Is than this one. Update Life Is, then bring it back.');
   let count = 0;
   const whole = atomic(db, async (tx) => {
+    // On a Life Is the person hosts: whoever is turned off here is still turned off afterward, whatever the file says (matched by username).
+    const turnedOff = options.hosted ? await tx.all<{ username: string; turned_off_at: string }>('SELECT username, turned_off_at FROM users WHERE turned_off_at IS NOT NULL') : [];
     // Rows point at each other; the pointing is checked once everything is back, not row by row.
     try { await tx.run('PRAGMA defer_foreign_keys = ON'); } catch { /* the order below is then what keeps it right */ }
     // A backup from an older Life Is goes back into the shape it was made in, and then every upgrade since runs
@@ -153,6 +156,17 @@ export async function restoreBackup(db: Db, file: Uint8Array, passphrase: unknow
     if (older) {
       for (const migration of MIGRATIONS) if (migration.number > held.version) for (const statement of migration.statements) await tx.run(statement);
       await tx.run(`PRAGMA user_version = ${LATEST}`);
+    }
+    if (options.hosted) {
+      for (const was of turnedOff) {
+        const them = await tx.get<{ id: number }>('SELECT id FROM users WHERE lower(username) = lower(?)', [was.username]);
+        if (them) await endWaysIn(tx, them.id, was.turned_off_at);
+      }
+      if (turnedOff.length > 0 && !(await tx.get('SELECT 1 AS x FROM users WHERE is_admin = 1 AND turned_off_at IS NULL'))) {
+        throw new Problem(400, 'That backup would leave nobody able to sign in as the admin, because the only admin in it is turned off here. Nothing was changed. Turn them back on first, or make someone else an admin.');
+      }
+      // What was signed in here, or in the file, is not trusted: everyone signs in again.
+      await tx.run('DELETE FROM sessions');
     }
   });
   // Whatever went wrong, all of it was undone. The person is told so, in place of a bare error.
