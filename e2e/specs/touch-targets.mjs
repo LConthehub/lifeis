@@ -58,7 +58,11 @@ await page.locator('[data-plan-cost]').screenshot({ path: shots + '/plan-cost.pn
 await page.goto(base + '/'); await wait(1500);
 t = await text();
 say('the front page shows the plan coming up: ' + flat(t).match(/Sunday lunch.{0,40}/)?.[0], /Coming up[\s\S]*Sunday lunch[\s\S]*in 9 days/.test(t));
-say('and the coupon about to run out: ' + flat(t).match(/Coffee.{0,40}/)?.[0], /Coupons about to run out[\s\S]*Coffee[\s\S]*\$1\.50 off · Costco[\s\S]*tomorrow/.test(t));
+const couponFold = page.locator('section[data-fold="Coupons about to run out"]');
+say('the coupons box is one line with how many run out this week, until tapped: ' + flat(await couponFold.innerText().catch(() => 'no fold')), /1 run/.test(await couponFold.innerText().catch(() => '')) && !/Coffee/.test(await couponFold.innerText().catch(() => '')));
+await page.getByRole('button', { name: 'Open Coupons about to run out' }).click(); await wait(500);
+t = await text();
+say('and the coupon about to run out: ' + flat(t).match(/Coffee.{0,40}/)?.[0],/Coupons about to run out[\s\S]*Coffee[\s\S]*\$1\.50 off · Costco[\s\S]*tomorrow/.test(t));
 await page.screenshot({ path: shots + '/front-cards.png', fullPage: true });
 await page.getByRole('button', { name: 'Customize' }).click(); await wait(400);
 say('both can be put out of sight like any card', /Coming up\s+Plans, holidays/.test(await dialog.innerText()) && /Coupons\s+The ones about to run out/.test(await dialog.innerText()));

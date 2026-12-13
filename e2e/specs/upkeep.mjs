@@ -96,6 +96,10 @@ const coming = await page.getByRole('region', { name: 'Coming up' }).innerText()
 check('the list puts it under coming up', coming.includes('Change the oil'), coming.replace(/\s+/g, ' '));
 
 await page.goto(`${base}/`); await page.waitForTimeout(1500);
+// The Upkeep box on Home is one line until tapped.
+const folded = page.locator('section[data-fold="Upkeep"]');
+check('the home page has an upkeep box, one line until tapped, with the number of jobs', await folded.isVisible() && /\d+ jobs?/.test(await folded.innerText()) && !(await page.getByRole('link', { name: 'Change the oil' }).count()), (await folded.innerText().catch(() => '')).replace(/\s+/g, ' '));
+await page.getByRole('button', { name: 'Open Upkeep' }).click(); await page.waitForTimeout(500);
 check('the home page has an upkeep card with it', await page.getByRole('link', { name: 'Change the oil' }).first().isVisible().catch(() => false));
 await page.goto(`${base}/things/${ids.ladder}`); await page.waitForTimeout(1000);
 const hist = await page.getByRole('list', { name: 'History' }).innerText();

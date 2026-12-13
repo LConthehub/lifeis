@@ -91,6 +91,9 @@ await ana.screenshot({ path: `${shots}/medicines-list-375.png`, fullPage: true }
 // ---- the routine: one tap for Taken counts the number left down ----
 await ana.goto(base + '/'); await wait(1800);
 const card = ana.locator('[data-routine-time="Medicines: Morning"]');
+const row = ana.locator('[data-routine-row="Medicines: Morning"]');
+check('the Medicines routine is one line on the front page, with how far along it is', (await row.count()) === 1 && /0 of 1 done/.test(await row.innerText()) && (await card.count()) === 0, await row.innerText().catch(() => 'no row'));
+await row.locator('button[aria-expanded]').click(); await wait(600);
 check('the Medicines routine shows on the front page with the medicine as a step', (await card.count()) === 1 && /Zorbex, 5 mg/.test(await card.innerText()) && (await card.locator('[data-taken]').count()) === 1, await ana.locator('main').innerText());
 await ana.screenshot({ path: `${shots}/medicines-routine-375.png`, fullPage: true });
 await card.getByRole('checkbox', { name: /Zorbex/ }).click(); await wait(1000);
