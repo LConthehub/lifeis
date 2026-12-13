@@ -5,10 +5,11 @@
  *      is told once, in a bar at the top, with what to do. A page that already shows its own message for that failure
  *      does not get a second one: errorMessage() in components/ui.jsx tells this file it spoke (`markTold`), and the bar
  *      appears only for a failure nobody told the person about (a handler with no catch, or one that swallows it).
- *   2. While a change is on its way to Life Is (a request that is not a plain read), buttons are dimmed and cannot be
- *      pressed, and a form cannot be sent a second time (Enter included), so a slow connection does not make the same
- *      thing twice. The lock starts after a moment, so quick changes never flicker, and lets go after 12 seconds
- *      whatever happens, so a stuck request can't freeze the page.
+ *   2. A change is never sent twice by a double tap: while an identical change (same method, address and body) is on
+ *      its way, a second caller is given the first one's answer and nothing more is sent. The same change made again
+ *      after the first one has finished goes out as usual. On top of that, the one button or form that was pressed
+ *      is dimmed and held after a moment (not the rest of the page), so a slow connection does not invite more taps.
+ *      It lets go after 12 seconds whatever happens, so a stuck request can't freeze it.
  *
  * Plain functions, no React: it is given axios, the document and the window, which lets a test hand in stand-ins.
  */
@@ -31,21 +32,57 @@ const reads = new Set(['get', 'head', 'options']);
 const quiet = (config) => !config || config.quiet === true || config.headers?.['X-Background'] === '1' || /^\/api\/(auth\/active|auth\/logout)/.test(String(config.url ?? ''));
 const ours = (config) => typeof config?.url === 'string' && config.url.startsWith('/api/') && !config.baseURL;
 
+const controls = 'button,[role="button"],input,select,summary,a';
+const copyError = (err, config) => {
+  try { return Object.assign(Object.create(Object.getPrototypeOf(err)), err, { config }); } catch { return err; }
+};
+
 export function installReach({ axios, document, window, t = (x) => x, lockAfterMs = 150, lockMostMs = 12_000, barMs = 10_000, waitMs = 400 }) {
-  const root = document.documentElement;
   let sending = 0;
-  let locked = false;
-  const settle = () => { sending = Math.max(0, sending - 1); if (sending === 0 && locked) { locked = false; delete root.dataset.sending; } };
+  let pressed = null; // the button or form the person just used, until the change it starts is sent
+  const holds = new Map(); // element -> how many changes it is waiting for
+  const inflight = new Map(); // "method address body" -> the answer on its way
+  const hold = (el) => { holds.set(el, (holds.get(el) ?? 0) + 1); el.dataset.sending = '1'; };
+  const release = (el) => {
+    const n = (holds.get(el) ?? 1) - 1;
+    if (n <= 0) { holds.delete(el); delete el.dataset.sending; } else holds.set(el, n);
+  };
 
   axios.interceptors.request.use((config) => {
     if (ours(config) && !reads.has(String(config.method ?? 'get').toLowerCase()) && !quiet(config)) {
       sending += 1;
       const mine = { done: false };
       config.lifeisSend = mine;
-      const end = () => { if (!mine.done) { mine.done = true; clearTimeout(on); clearTimeout(off); settle(); } };
-      const on = setTimeout(() => { if (!mine.done) { locked = true; root.dataset.sending = '1'; } }, lockAfterMs);
+      const el = pressed && Date.now() - pressed.at < 400 ? pressed.el : null;
+      let held = false;
+      const end = () => {
+        if (mine.done) return;
+        mine.done = true; clearTimeout(on); clearTimeout(off); sending = Math.max(0, sending - 1);
+        if (held && el) release(el);
+      };
+      const on = setTimeout(() => { if (!mine.done && el && el.dataset) { held = true; hold(el); } }, lockAfterMs);
       const off = setTimeout(end, lockMostMs);
       mine.end = end;
+      // An identical change already on its way: give the second caller that answer instead of sending it again.
+      const data = config.data;
+      if (data === undefined || data === null || typeof data === 'string') {
+        const key = [String(config.method).toLowerCase(), config.url, JSON.stringify(config.params ?? null), data ?? ''].join(' ');
+        const inner = config.adapter;
+        config.adapter = (cfg) => {
+          const running = inflight.get(key);
+          if (running) {
+            return running.then(
+              (response) => ({ ...response, config: cfg }),
+              (err) => { throw copyError(err, cfg); },
+            );
+          }
+          const run = Promise.resolve(typeof inner === 'function' ? inner(cfg) : axios.getAdapter(inner ?? axios.defaults?.adapter)(cfg));
+          inflight.set(key, run);
+          const clear = () => { if (inflight.get(key) === run) inflight.delete(key); };
+          run.then(clear, clear);
+          return run;
+        };
+      }
     }
     return config;
   });
@@ -88,9 +125,17 @@ export function installReach({ axios, document, window, t = (x) => x, lockAfterM
     return Promise.reject(err);
   });
 
-  // A form can't be sent again while a change is on its way, Enter included.
+  // What the person just pressed, so only that button or form waits. A held one can't be used again.
+  document.addEventListener('click', (event) => {
+    const el = event.target?.closest?.(controls);
+    if (!el) return;
+    if (el.dataset?.sending) { event.preventDefault(); event.stopImmediatePropagation(); return; }
+    pressed = { el, at: Date.now() };
+  }, true);
   document.addEventListener('submit', (event) => {
-    if (sending > 0 && locked) { event.preventDefault(); event.stopImmediatePropagation(); }
+    const form = event.target;
+    if (form?.dataset?.sending) { event.preventDefault(); event.stopImmediatePropagation(); return; }
+    if (form?.dataset) pressed = { el: form, at: Date.now() };
   }, true);
 
   return { sending: () => sending, say };

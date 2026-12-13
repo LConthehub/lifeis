@@ -235,6 +235,7 @@ input:is([type=date], [type=time], [type=datetime-local], [type=month])::-webkit
 .life-ticker-stop:focus-visible { outline: 3px solid #3a742f; outline-offset: -3px; }
 @keyframes life-ticker { to { transform: translateX(-50%); } }
 
-/* While a change is on its way to Life Is (reach.js sets data-sending), buttons wait: no second tap makes a second copy. */
-html[data-sending] button:not([data-allow-while-sending]),
-html[data-sending] [role="button"] { pointer-events: none; opacity: 0.6; }
+/* While a change is on its way to Life Is (reach.js sets data-sending on the button or form that was pressed), only that one waits. */
+button[data-sending],
+[role="button"][data-sending],
+form[data-sending] button:not([data-allow-while-sending]) { pointer-events: none; opacity: 0.6; }
