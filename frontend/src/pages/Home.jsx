@@ -431,7 +431,7 @@ export default function Home({ user }) {
         <Card title={t('Collection')} to="/media" className={size('collection')}>
           {s.collection.total === 0 ? <Quiet>{t('Nothing in the collection yet.')}</Quiet> : (
             <div className="space-y-2 text-sm text-gray-800 dark:text-life-50">
-              <p className="text-xs text-gray-500 dark:text-life-300">{s.collection.wanted ? t('{n} titles · {wanted} wanted', { n: s.collection.total, wanted: s.collection.wanted }) : t('{n} titles', { n: s.collection.total })}</p>
+              <p className="text-xs text-gray-500 dark:text-life-300">{s.collection.wanted ? plural(s.collection.total, '{n} title · {wanted} wanted', '{n} titles · {wanted} wanted', { wanted: s.collection.wanted }) : plural(s.collection.total, '{n} title', '{n} titles')}</p>
               {s.collection.added?.length > 0 && (
                 <div data-new-titles>
                   <p className="font-medium">{t('New')}</p>
@@ -488,7 +488,7 @@ export default function Home({ user }) {
   fold('upkeep', t('Upkeep'), s.upkeep.length ? plural(s.upkeep.length, '{n} job', '{n} jobs') : t('Nothing due'));
   if (!s.ammo?.length) fold('things', t('Things'), s.things.low.length ? plural(s.things.low.length, '{n} running low', '{n} running low') : t('None running low'));
   fold('services', t('Home lab'), plural(s.services.length, '{n} link', '{n} links'));
-  fold('collection', t('Collection'), [t('{n} titles', { n: s.collection.total }), s.collection.lent.length > 0 && plural(s.collection.lent.length, '{n} lent out', '{n} lent out')].filter(Boolean).join(' · '));
+  fold('collection', t('Collection'), [plural(s.collection.total, '{n} title', '{n} titles'), s.collection.lent.length > 0 && plural(s.collection.lent.length, '{n} lent out', '{n} lent out')].filter(Boolean).join(' · '));
   fold('coupons', t('Coupons about to run out'), s.coupons.soon.length ? plural(s.coupons.soon.length, '{n} runs out this week', '{n} run out this week') : t('None run out this week.'));
   fold('week', t('This week in numbers'), s.week?.meals_planned != null ? `${s.week.meals_planned} ${plural(s.week.meals_planned, 'meal planned', 'meals planned')}` : '');
   // The server already puts the card for what bugs them most first (after the jot line). This does the same for an older server.

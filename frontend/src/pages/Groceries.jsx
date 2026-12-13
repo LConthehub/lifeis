@@ -338,7 +338,7 @@ export default function Groceries() {
                     {/* The list gives no amount, so the size is whatever was picked up: a 30 oz tin, a dozen. */}
                     {!g.amount && (
                       <input value={sizes[g.id] ?? ''} onChange={(e) => setSizes({ ...sizes, [g.id]: e.target.value })} placeholder={l.usual_size || l.last?.amount || t('size')}
-                        aria-label={t('Size of {name}', { name: g.label })} className={`${inputClass} min-h-[44px] !w-14 !px-1 text-center`} />
+                        aria-label={t('Size of {name}', { name: g.label })} className={`${inputClass} min-h-[44px] !w-16 !px-1 text-center`} />
                     )}
                     <input inputMode="decimal" value={typed[g.id] ?? ''} onChange={(e) => setTyped({ ...typed, [g.id]: e.target.value })} placeholder={l.last ? (l.last.cents / 100).toFixed(2) : t('price')}
                       aria-label={t('Price of {name}', { name: g.label })} className={`${inputClass} min-h-[44px] !w-16 !px-2 text-right`} />

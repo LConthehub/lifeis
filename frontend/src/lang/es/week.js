@@ -262,7 +262,7 @@ export default {
   'Short on: {list}.': 'Falta: {list}.',
   'Uses food to use soon: {list}.': 'Usa comida que conviene usar pronto: {list}.',
   'Put {title} on a day': 'Poner {title} en un día',
-  'Show all {n}': 'Mostrar las {n}',
+  'Show all {n}': 'Ver todo ({n})',
   'Write a plan with AI': 'Escribir un plan con IA',
   'Write a plan': 'Escribir un plan',
   'Tapping Write a plan sends this to {to}: the days to fill, your {pantry} with amounts, the names of food to use soon, and the names of your {recipes}. Nothing else.': 'Al tocar Escribir un plan se envía esto a {to}: los días por llenar, tus {pantry} con cantidades, los nombres de la comida que conviene usar pronto y los nombres de tus {recipes}. Nada más.',

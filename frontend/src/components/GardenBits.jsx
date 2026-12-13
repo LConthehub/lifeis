@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import axios from 'axios';
 import { fromDateInput, errorMessage } from './ui';
-import { dateLocale } from '../lang.js';
+import { dateLocale, plural, t } from '../lang.js';
 
 /** "Thu, Mar 7". */
 export const dayWords = (day) => fromDateInput(day).toLocaleDateString(dateLocale(), { weekday: 'short', month: 'short', day: 'numeric' });
@@ -11,9 +11,9 @@ export const dayWords = (day) => fromDateInput(day).toLocaleDateString(dateLocal
  * says the day it was due, never a count of days, like every other everyday late thing.
  */
 export function waterWords(water) {
-  if (!water) return 'Not watered by hand';
-  if (water.due) return water.days_late > 0 ? `Water now. Was due ${dayWords(water.due_on)}` : 'Water today';
-  return `Next watering ${dayWords(water.due_on)}`;
+  if (!water) return t('Not watered by hand');
+  if (water.due) return water.days_late > 0 ? t('Water now. Was due {day}', { day: dayWords(water.due_on) }) : t('Water today');
+  return t('Next watering {day}', { day: dayWords(water.due_on) });
 }
 
 /**
@@ -30,7 +30,7 @@ export function WaterRow({ plant, onWatered, children }) {
     try {
       const { data } = await axios.post(`/api/garden/plants/${plant.id}/water`, by ? { by_member: Number(by) } : {});
       onWatered?.(data);
-    } catch (err) { setError(errorMessage(err, "Couldn't mark that as done")); }
+    } catch (err) { setError(errorMessage(err, t("Couldn't mark that as done"))); }
     setBusy(false);
   };
   return (
@@ -38,16 +38,16 @@ export function WaterRow({ plant, onWatered, children }) {
       <div className="min-w-0 flex-1">
         {children}
         <span className="block text-xs text-gray-600 dark:text-life-200">{plant.place ? `${plant.place} · ` : ''}{waterWords(water)}</span>
-        {water?.rain && <span className="block text-xs text-life-700 dark:text-life-200" data-rain>{water.skipped_for_rain ? `Not needed yet. ${water.rain.says}` : water.rain.says}</span>}
+        {water?.rain && <span className="block text-xs text-life-700 dark:text-life-200" data-rain>{water.skipped_for_rain ? t('Not needed yet. {says}', { says: water.rain.says }) : water.rain.says}</span>}
         {error && <span className="block text-xs text-red-600">{error}</span>}
       </div>
       {plant.member && (
-        <select value={by} onChange={(e) => setBy(e.target.value)} aria-label={`Who watered ${plant.name}`} className="min-h-[44px] rounded-xl border border-life-200 bg-card px-2 text-sm dark:border-life-700 dark:bg-life-800">
-          <option value={plant.member.id}>{plant.member.name}{plant.points ? ` (${plant.points} points)` : ''}</option>
-          <option value="">Someone else</option>
+        <select value={by} onChange={(e) => setBy(e.target.value)} aria-label={t('Who watered {name}', { name: plant.name })} className="min-h-[44px] rounded-xl border border-life-200 bg-card px-2 text-sm dark:border-life-700 dark:bg-life-800">
+          <option value={plant.member.id}>{plant.member.name}{plant.points ? ` ${plural(plant.points, '({n} points)', '({n} points)')}` : ''}</option>
+          <option value="">{t('Someone else')}</option>
         </select>
       )}
-      {water && <button type="button" disabled={busy} onClick={done} aria-label={`Done: water ${plant.name}`} className="min-h-[44px] min-w-[64px] rounded-full bg-gradient-to-br from-life-500 to-life-700 px-4 text-sm font-semibold text-white shadow-md hover:from-life-600 hover:to-life-800 disabled:opacity-50">Done</button>}
+      {water && <button type="button" disabled={busy} onClick={done} aria-label={t('Done: water {name}', { name: plant.name })} className="min-h-[44px] min-w-[64px] rounded-full bg-gradient-to-br from-life-500 to-life-700 px-4 text-sm font-semibold text-white shadow-md hover:from-life-600 hover:to-life-800 disabled:opacity-50">{t('Done')}</button>}
     </li>
   );
 }

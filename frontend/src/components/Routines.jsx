@@ -5,7 +5,7 @@ import { Link } from 'react-router-dom';
 import axios from 'axios';
 import { lastDoneText, todayHere } from '../ago';
 import { buttonClass, cardClass, quietButtonClass, errorMessage, useDialogFocus } from './ui';
-import { dateLocale } from '../lang.js';
+import { dateLocale, t } from '../lang.js';
 
 /**
  * Routines as they are used: a checklist to tick (on the front page and the chore chart), and "Step by step",
@@ -14,18 +14,18 @@ import { dateLocale } from '../lang.js';
  */
 
 /** "2 of 5 done". */
-export const doneText = (t) => `${t.done} of ${t.total} done`;
+export const doneText = (time) => t('{done} of {total} done', { done: time.done, total: time.total });
 /** "5 of the last 7 days". */
-export const lastText = (t) => `${t.last7} of the last 7 days`;
+export const lastText = (time) => t('{n} of the last 7 days', { n: time.last7 });
 /** A wait in words: "1 min", "30 sec". */
-export const waitText = (s) => (s % 60 === 0 ? `${s / 60} min` : s < 60 ? `${s} sec` : `${Math.floor(s / 60)} min ${s % 60} sec`);
+export const waitText = (s) => (s % 60 === 0 ? t('{n} min', { n: s / 60 }) : s < 60 ? t('{n} sec', { n: s }) : t('{m} min {s} sec', { m: Math.floor(s / 60), s: s % 60 }));
 const clock = (s) => `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
 
 /** "Done at 7:10 AM by Sam" for a ticked step: who and when, so nobody does it twice. Not shown for a person's own routine. */
 export function doneLine(step, time) {
   if (!step.ticked || !step.by || time.who_kind === 'me') return null;
   const when = step.at ? new Date(step.at).toLocaleTimeString(dateLocale(), { hour: 'numeric', minute: '2-digit' }) : null;
-  return `Done${when ? ` at ${when}` : ''} by ${step.by}`;
+  return when ? t('Done at {when} by {who}', { when, who: step.by }) : t('Done by {who}', { who: step.by });
 }
 
 // Not the full-width input of other forms: these sit side by side.
@@ -54,12 +54,12 @@ function RunningLow({ step }) {
   const mark = async () => {
     try {
       const { data } = await axios.post(`/api/routine-day/steps/${step.id}/low`);
-      setSaid(data.added ? `${data.name} is on the grocery list` : `${data.name} is already on the list`);
-    } catch (err) { setSaid(errorMessage(err, "Couldn't do that")); }
+      setSaid(data.added ? t('{name} is on the grocery list', { name: data.name }) : t('{name} is already on the list', { name: data.name }));
+    } catch (err) { setSaid(errorMessage(err, t("Couldn't do that"))); }
   };
   return (
     <span className="flex flex-wrap items-center gap-2">
-      <button type="button" onClick={mark} className="min-h-[44px] rounded-lg px-2 text-sm text-life-700 underline dark:text-life-100" data-low={step.item}>{step.item} running low</button>
+      <button type="button" onClick={mark} className="min-h-[44px] rounded-lg px-2 text-sm text-life-700 underline dark:text-life-100" data-low={step.item}>{t('{item} running low', { item: step.item })}</button>
       {said && <span role="status" className="text-xs text-gray-600 dark:text-life-200">{said}</span>}
     </span>
   );
@@ -68,7 +68,7 @@ function RunningLow({ step }) {
 /** "Last time: 3 x 10 at 25 lb, Mon", for a workout step that was done before. */
 export function LastTime({ step, big }) {
   if (!step.last) return null;
-  return <span data-last-time className={`block ${big ? 'text-base text-gray-700 dark:text-life-100' : 'text-xs text-gray-600 dark:text-life-200'}`}>Last time: {step.last.text}</span>;
+  return <span data-last-time className={`block ${big ? 'text-base text-gray-700 dark:text-life-100' : 'text-xs text-gray-600 dark:text-life-200'}`}>{t('Last time: {text}', { text: step.last.text })}</span>;
 }
 
 /**
@@ -82,22 +82,22 @@ export function StepNumbers({ step, value, onChange, big }) {
   const label = 'block text-xs text-gray-600 dark:text-life-200';
   const field = (key, name, stepBy = 'any') => has(key) && (
     <label className={label} key={key}>{name}
-      <input type="number" inputMode="decimal" min="0" step={stepBy} value={value[key]} onChange={(e) => set({ [key]: e.target.value })} aria-label={`${name} for ${step.words}`} className={`${box} w-20 max-w-full`} />
+      <input type="number" inputMode="decimal" min="0" step={stepBy} value={value[key]} onChange={(e) => set({ [key]: e.target.value })} aria-label={t('{name} for {words}', { name, words: step.words })} className={`${box} w-20 max-w-full`} />
     </label>
   );
   const unit = (key, choices, name) => (
-    <label className={label}>Unit
-      <select value={value[key]} onChange={(e) => set({ [key]: e.target.value })} aria-label={`${name} unit for ${step.words}`} className={box}>
+    <label className={label}>{t('Unit')}
+      <select value={value[key]} onChange={(e) => set({ [key]: e.target.value })} aria-label={t('{name} unit for {words}', { name, words: step.words })} className={box}>
         {choices.map((c) => <option key={c} value={c}>{c}</option>)}
       </select>
     </label>
   );
   return (
     <div className="flex flex-wrap items-end gap-2" data-numbers>
-      {field('sets', 'Sets', '1')}{field('reps', 'Reps', '1')}
-      {field('weight', 'Weight')}{has('weight') && unit('weight_unit', ['lb', 'kg'], 'Weight')}
-      {field('minutes', 'Minutes')}
-      {field('distance', 'Distance')}{has('distance') && unit('distance_unit', ['mi', 'km'], 'Distance')}
+      {field('sets', t('Sets'), '1')}{field('reps', t('Reps'), '1')}
+      {field('weight', t('Weight'))}{has('weight') && unit('weight_unit', ['lb', 'kg'], t('Weight'))}
+      {field('minutes', t('Minutes'))}
+      {field('distance', t('Distance'))}{has('distance') && unit('distance_unit', ['mi', 'km'], t('Distance'))}
     </div>
   );
 }
@@ -109,7 +109,7 @@ export function TimeChecklist({ time, onChange, onGo, onClose, className = '' })
   const [nums, setNums] = useState({});
   const run = async (work) => {
     setBusy(true); setError('');
-    try { onChange(await work()); } catch (err) { setError(errorMessage(err, "Couldn't save that")); } finally { setBusy(false); }
+    try { onChange(await work()); } catch (err) { setError(errorMessage(err, t("Couldn't save that"))); } finally { setBusy(false); }
   };
   const valueOf = (s) => nums[s.id] ?? typed(s.prefill);
   return (
@@ -120,7 +120,7 @@ export function TimeChecklist({ time, onChange, onGo, onClose, className = '' })
       </div>
       <p className="text-sm text-gray-700 dark:text-life-100">
         <span data-done>{doneText(time)}</span>
-        <span className="text-xs text-gray-500 dark:text-life-300"> · {lastText(time)}{time.night ? ` · night ${time.night} of ${time.cycle_length}` : ''}{time.who_kind === 'member' || time.who_kind === 'person' ? ` · for ${time.who}` : ''}</span>
+        <span className="text-xs text-gray-500 dark:text-life-300"> · {lastText(time)}{time.night ? ` · ${t('night {n} of {total}', { n: time.night, total: time.cycle_length })}` : ''}{time.who_kind === 'member' || time.who_kind === 'person' ? ` · ${t('for {what}', { what: time.who })}` : ''}</span>
       </p>
       <p className="text-xs text-gray-500 dark:text-life-300" data-last-done>{lastDoneText(time.last_done, todayHere())}</p>
       <ul className="mt-1">
@@ -132,11 +132,11 @@ export function TimeChecklist({ time, onChange, onGo, onClose, className = '' })
               <span className="min-w-0 flex-1">
                 <span className={`block break-words text-sm text-gray-800 dark:text-life-50 ${s.ticked ? 'text-gray-500 line-through dark:text-life-300' : ''}`}>{s.words}</span>
                 {doneLine(s, time) && <span data-done-by className="block text-xs text-gray-600 dark:text-life-200">{doneLine(s, time)}</span>}
-                {s.tracks && s.ticked && s.kept_words && <span data-kept className="block text-xs text-gray-600 dark:text-life-200">Done: {s.kept_words}</span>}
+                {s.tracks && s.ticked && s.kept_words && <span data-kept className="block text-xs text-gray-600 dark:text-life-200">{t('Done: {words}', { words: s.kept_words })}</span>}
                 {s.tracks && !s.ticked && <LastTime step={s} />}
               </span>
-              {s.wait_seconds && <span className="shrink-0 text-xs text-gray-500 dark:text-life-300">wait {waitText(s.wait_seconds)}</span>}
-              {s.medicine_id && <span data-taken className={`shrink-0 text-sm ${s.ticked ? 'font-semibold text-life-700 dark:text-life-100' : 'text-life-600 dark:text-life-200'}`}>{s.ticked ? 'Taken' : 'Taken?'}</span>}
+              {s.wait_seconds && <span className="shrink-0 text-xs text-gray-500 dark:text-life-300">{t('wait {time}', { time: waitText(s.wait_seconds) })}</span>}
+              {s.medicine_id && <span data-taken className={`shrink-0 text-sm ${s.ticked ? 'font-semibold text-life-700 dark:text-life-100' : 'text-life-600 dark:text-life-200'}`}>{s.ticked ? t('Taken') : t('Taken?')}</span>}
             </button>
             {s.tracks && !s.ticked && <div className="order-last basis-full pb-2 pl-10"><StepNumbers step={s} value={valueOf(s)} onChange={(v) => setNums((n) => ({ ...n, [s.id]: v }))} /></div>}
             <RunningLow step={s} />
@@ -145,11 +145,11 @@ export function TimeChecklist({ time, onChange, onGo, onClose, className = '' })
       </ul>
       {error && <p className="text-sm text-red-600">{error}</p>}
       <div className="mt-2 flex flex-wrap gap-2">
-        <button type="button" onClick={onGo} className={`${buttonClass} min-h-[44px]`}>Step by step</button>
+        <button type="button" onClick={onGo} className={`${buttonClass} min-h-[44px]`}>{t('Step by step')}</button>
         {time.finished
-          ? <button type="button" disabled={busy} onClick={() => run(() => finishTime(time, false))} className={`${quietButtonClass} min-h-[44px]`}>Start over</button>
-          : <button type="button" disabled={busy} onClick={() => run(() => finishTime(time, true))} className={`${quietButtonClass} min-h-[44px]`}>All done</button>}
-        {onClose && <button type="button" onClick={onClose} aria-label={`Close ${time.title} for today`} className="ml-auto inline-flex min-h-[44px] items-center text-sm text-life-600 underline dark:text-life-200">Close for today</button>}
+          ? <button type="button" disabled={busy} onClick={() => run(() => finishTime(time, false))} className={`${quietButtonClass} min-h-[44px]`}>{t('Start over')}</button>
+          : <button type="button" disabled={busy} onClick={() => run(() => finishTime(time, true))} className={`${quietButtonClass} min-h-[44px]`}>{t('All done')}</button>}
+        {onClose && <button type="button" onClick={onClose} aria-label={t('Close {title} for today', { title: time.title })} className="ml-auto inline-flex min-h-[44px] items-center text-sm text-life-600 underline dark:text-life-200">{t('Close for today')}</button>}
       </div>
     </section>
   );
@@ -197,33 +197,33 @@ export function GoThrough({ time: start, onChange, onClose }) {
       if (tick && step && !step.ticked) now = await tickStep(step, true, step.tracks ? valueOf(step) : null);
       setTime(now); onChange(now);
       setAt((n) => n + 1);
-    } catch (err) { setError(errorMessage(err, "Couldn't save that")); } finally { setBusy(false); }
+    } catch (err) { setError(errorMessage(err, t("Couldn't save that"))); } finally { setBusy(false); }
   };
   const untick = async () => {
     setBusy(true); setError('');
-    try { const now = await tickStep(step, false); setTime(now); onChange(now); } catch (err) { setError(errorMessage(err, "Couldn't save that")); } finally { setBusy(false); }
+    try { const now = await tickStep(step, false); setTime(now); onChange(now); } catch (err) { setError(errorMessage(err, t("Couldn't save that"))); } finally { setBusy(false); }
   };
   const big = 'min-h-[56px] rounded-full px-6 text-lg font-semibold';
 
   // Drawn on the page itself (like Modal), so the frosted panel the page sits in does not hold it under the header.
   return createPortal(
-    <div ref={box} tabIndex={-1} role="dialog" aria-modal="true" aria-label={`Going through ${time.title}`} data-go-through
+    <div ref={box} tabIndex={-1} role="dialog" aria-modal="true" aria-label={t('Going through {title}', { title: time.title })} data-go-through
       className="fixed inset-0 z-50 focus:outline-none overflow-y-auto overflow-x-hidden bg-card text-gray-900 dark:bg-life-800 dark:text-life-50">
       <div className="mx-auto flex min-h-full max-w-xl flex-col gap-5 px-4 pb-8 pt-4">
         <div className="flex items-start gap-3">
           <h1 className="mr-auto min-w-0 break-words text-xl font-semibold text-life-800 dark:text-life-50">{time.title}</h1>
-          <button type="button" onClick={() => onClose(time)} className="min-h-[48px] shrink-0 rounded-full border-2 border-life-500 px-5 text-base font-semibold text-life-700 dark:text-life-100">Close</button>
+          <button type="button" onClick={() => onClose(time)} className="min-h-[48px] shrink-0 rounded-full border-2 border-life-500 px-5 text-base font-semibold text-life-700 dark:text-life-100">{t('Close')}</button>
         </div>
         <div className="h-2 overflow-hidden rounded-full bg-life-100 dark:bg-life-700" aria-hidden="true">
           <div className="h-full bg-life-600" style={{ width: `${Math.round((Math.min(at, time.steps.length) / Math.max(1, time.steps.length)) * 100)}%` }} />
         </div>
         {!over && step && (
           <>
-            <p className="text-sm text-gray-600 dark:text-life-200" data-step-count>Step {at + 1} of {time.steps.length}{time.night ? ` · night ${time.night} of ${time.cycle_length}` : ''}</p>
+            <p className="text-sm text-gray-600 dark:text-life-200" data-step-count>{t('Step {n} of {total}', { n: at + 1, total: time.steps.length })}{time.night ? ` · ${t('night {n} of {total}', { n: time.night, total: time.cycle_length })}` : ''}</p>
             <div className="flex flex-1 flex-col justify-center gap-4" data-step>
               <p className={`break-words text-3xl font-semibold leading-snug ${step.ticked ? 'text-gray-500 line-through dark:text-life-300' : 'text-gray-900 dark:text-life-50'}`}>{step.words}</p>
               {doneLine(step, time) && <p className="text-base text-gray-700 dark:text-life-100" data-done-by>{doneLine(step, time)}</p>}
-              {step.tracks && step.ticked && step.kept_words && <p className="text-base text-gray-700 dark:text-life-100" data-kept>Done: {step.kept_words}</p>}
+              {step.tracks && step.ticked && step.kept_words && <p className="text-base text-gray-700 dark:text-life-100" data-kept>{t('Done: {words}', { words: step.kept_words })}</p>}
               {step.tracks && !step.ticked && (
                 <div className="space-y-2">
                   <LastTime step={step} big />
@@ -232,12 +232,12 @@ export function GoThrough({ time: start, onChange, onClose }) {
               )}
               {step.wait_seconds && (
                 <div className="space-y-2 rounded-2xl bg-life-50/70 p-3 dark:bg-life-700/60" data-wait>
-                  <p className="text-base text-gray-800 dark:text-life-50">Wait {waitText(step.wait_seconds)} after this step.</p>
+                  <p className="text-base text-gray-800 dark:text-life-50">{t('Wait {time} after this step.', { time: waitText(step.wait_seconds) })}</p>
                   {left === null
-                    ? <button type="button" onClick={() => setLeft(step.wait_seconds)} className="min-h-[56px] rounded-full border-2 border-life-500 px-6 text-lg font-semibold text-life-700 dark:text-life-100">Start the timer</button>
+                    ? <button type="button" onClick={() => setLeft(step.wait_seconds)} className="min-h-[56px] rounded-full border-2 border-life-500 px-6 text-lg font-semibold text-life-700 dark:text-life-100">{t('Start the timer')}</button>
                     : <p className="flex flex-wrap items-center gap-3 text-2xl font-semibold text-life-800 dark:text-life-50" role="timer" aria-live="off" data-timer>
-                      {left > 0 ? clock(left) : <span>Time is up</span>}
-                      <button type="button" onClick={() => setLeft(null)} className="min-h-[44px] rounded-lg px-3 text-base font-normal text-life-700 underline dark:text-life-100">{left > 0 ? 'Skip the wait' : 'Clear'}</button>
+                      {left > 0 ? clock(left) : <span>{t('Time is up')}</span>}
+                      <button type="button" onClick={() => setLeft(null)} className="min-h-[44px] rounded-lg px-3 text-base font-normal text-life-700 underline dark:text-life-100">{left > 0 ? t('Skip the wait') : t('Clear')}</button>
                     </p>}
                 </div>
               )}
@@ -245,22 +245,22 @@ export function GoThrough({ time: start, onChange, onClose }) {
             </div>
             {error && <p className="text-sm text-red-600">{error}</p>}
             <div className="flex flex-wrap gap-3">
-              <button type="button" disabled={at === 0 || busy} onClick={() => setAt((n) => Math.max(0, n - 1))} className={`${big} border-2 border-life-300 text-life-700 disabled:opacity-40 dark:text-life-100`}>Back</button>
+              <button type="button" disabled={at === 0 || busy} onClick={() => setAt((n) => Math.max(0, n - 1))} className={`${big} border-2 border-life-300 text-life-700 disabled:opacity-40 dark:text-life-100`}>{t('Back')}</button>
               {step.ticked
-                ? <button type="button" disabled={busy} onClick={untick} className={`${big} border-2 border-life-300 text-life-700 dark:text-life-100`}>Not done</button>
-                : <button type="button" disabled={busy} onClick={() => done(false)} className={`${big} border-2 border-life-300 text-life-700 dark:text-life-100`}>Skip</button>}
-              <button type="button" disabled={busy} onClick={() => done(true)} className={`${big} flex-1 bg-gradient-to-br from-life-500 to-life-700 text-white shadow-md`}>{step.ticked ? 'Next' : step.medicine_id ? 'Taken' : 'Done'}</button>
+                ? <button type="button" disabled={busy} onClick={untick} className={`${big} border-2 border-life-300 text-life-700 dark:text-life-100`}>{t('Not done')}</button>
+                : <button type="button" disabled={busy} onClick={() => done(false)} className={`${big} border-2 border-life-300 text-life-700 dark:text-life-100`}>{t('Skip')}</button>}
+              <button type="button" disabled={busy} onClick={() => done(true)} className={`${big} flex-1 bg-gradient-to-br from-life-500 to-life-700 text-white shadow-md`}>{step.ticked ? t('Next') : step.medicine_id ? t('Taken') : t('Done')}</button>
             </div>
           </>
         )}
         {over && (
           <div className="flex flex-1 flex-col justify-center gap-4" data-finished-screen>
-            <p className="text-3xl font-semibold text-life-800 dark:text-life-50">{time.finished ? 'All done' : `${doneText(time)}`}</p>
+            <p className="text-3xl font-semibold text-life-800 dark:text-life-50">{time.finished ? t('All done') : doneText(time)}</p>
             <p className="text-base text-gray-700 dark:text-life-100">{lastText(time)}</p>
-            {!time.finished && <p className="text-sm text-gray-600 dark:text-life-200">Some steps were skipped. You can go back to them, or close and check them off later.</p>}
+            {!time.finished && <p className="text-sm text-gray-600 dark:text-life-200">{t('Some steps were skipped. You can go back to them, or close and check them off later.')}</p>}
             <div className="flex flex-wrap gap-3">
-              <button type="button" onClick={() => setAt(Math.max(0, time.steps.findIndex((s) => !s.ticked)))} disabled={time.finished} className={`${big} border-2 border-life-300 text-life-700 disabled:opacity-40 dark:text-life-100`}>Go back to the skipped</button>
-              <button type="button" onClick={() => onClose(time)} className={`${big} flex-1 bg-gradient-to-br from-life-500 to-life-700 text-white shadow-md`}>Close</button>
+              <button type="button" onClick={() => setAt(Math.max(0, time.steps.findIndex((s) => !s.ticked)))} disabled={time.finished} className={`${big} border-2 border-life-300 text-life-700 disabled:opacity-40 dark:text-life-100`}>{t('Go back to the skipped')}</button>
+              <button type="button" onClick={() => onClose(time)} className={`${big} flex-1 bg-gradient-to-br from-life-500 to-life-700 text-white shadow-md`}>{t('Close')}</button>
             </div>
           </div>
         )}
@@ -280,7 +280,7 @@ function TimeRow({ time, onOpen, onGo, onChange, className = '' }) {
   const [error, setError] = useState('');
   const allDone = async () => {
     setBusy(true); setError('');
-    try { onChange(await finishTime(time, true)); } catch (err) { setError(errorMessage(err, "Couldn't save that")); } finally { setBusy(false); }
+    try { onChange(await finishTime(time, true)); } catch (err) { setError(errorMessage(err, t("Couldn't save that"))); } finally { setBusy(false); }
   };
   return (
     <section className={`${cardClass} ${className} flex flex-wrap items-center gap-x-2`} data-routine-row={time.title} aria-label={time.title}>
@@ -288,8 +288,8 @@ function TimeRow({ time, onOpen, onGo, onChange, className = '' }) {
         <h2 className="min-w-0 break-words font-semibold text-life-800 dark:text-life-50">{time.title}</h2>
         <span className="text-sm text-gray-600 dark:text-life-200">{doneText(time)} <span aria-hidden="true">▾</span></span>
       </button>
-      <button type="button" onClick={onGo} className={`${quietButtonClass} min-h-[44px] flex-none`}>Step by step</button>
-      <button type="button" disabled={busy} onClick={allDone} aria-label={`All done: ${time.title}`} className={`${quietButtonClass} min-h-[44px] flex-none`}>All done</button>
+      <button type="button" onClick={onGo} className={`${quietButtonClass} min-h-[44px] flex-none`}>{t('Step by step')}</button>
+      <button type="button" disabled={busy} onClick={allDone} aria-label={t('All done: {title}', { title: time.title })} className={`${quietButtonClass} min-h-[44px] flex-none`}>{t('All done')}</button>
       {error && <p role="alert" className="basis-full text-sm text-red-700 dark:text-red-300">{error}</p>}
     </section>
   );
@@ -339,17 +339,17 @@ export function RoutinesCard({ className = '' }) {
   if (times.length === 0) {
     return (
       <section className={`${cardClass} ${className}`} data-section="routines">
-        <div className="flex items-baseline gap-2"><h2 className="flex-1 font-semibold text-life-800 dark:text-life-50">Routines</h2><Link to="/routines" className="inline-flex min-h-11 items-center text-xs text-life-600 hover:underline dark:text-life-200">Routines →</Link></div>
-        <p className="text-sm text-gray-500 dark:text-life-300">Nothing to check off today.</p>
+        <div className="flex items-baseline gap-2"><h2 className="flex-1 font-semibold text-life-800 dark:text-life-50">{t('Routines')}</h2><Link to="/routines" className="inline-flex min-h-11 items-center text-xs text-life-600 hover:underline dark:text-life-200">{t('Routines')} →</Link></div>
+        <p className="text-sm text-gray-500 dark:text-life-300">{t('Nothing to check off today.')}</p>
       </section>
     );
   }
   return (
     <div className="contents" data-section="routines">
-      {folded.map((t) => (
-        <section key={t.id} className={`${cardClass} ${className} flex flex-wrap items-center gap-x-4`} data-routine-done={t.title}>
-          <p role="status" className="mr-auto text-sm text-gray-700 dark:text-life-100">{t.title}: all done</p>
-          <button type="button" onClick={() => setFinishedHere((s) => { const n = new Set(s); n.delete(t.id); return n; })} aria-label={`Show ${t.title} again`} className="inline-flex min-h-[44px] items-center text-sm text-life-600 underline dark:text-life-200">Show it</button>
+      {folded.map((tm) => (
+        <section key={tm.id} className={`${cardClass} ${className} flex flex-wrap items-center gap-x-4`} data-routine-done={tm.title}>
+          <p role="status" className="mr-auto text-sm text-gray-700 dark:text-life-100">{t('{title}: all done', { title: tm.title })}</p>
+          <button type="button" onClick={() => setFinishedHere((s) => { const n = new Set(s); n.delete(tm.id); return n; })} aria-label={t('Show {title} again', { title: tm.title })} className="inline-flex min-h-[44px] items-center text-sm text-life-600 underline dark:text-life-200">{t('Show it')}</button>
         </section>
       ))}
       <Checklists rows className={className} times={times.filter((t) => !gone.has(t.id))} hidden={finishedHere} setTimes={track} onClose={close} />

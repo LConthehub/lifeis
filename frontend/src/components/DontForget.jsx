@@ -46,7 +46,7 @@ export default function DontForget({ cards = [], className = '' }) {
     <section className={`${cardClass} ${className}`} data-card="dont-forget">
       <div className="flex flex-wrap items-center gap-x-3">
         <h2 className="mr-auto font-semibold text-life-800 dark:text-life-50">{t("Don't forget")}</h2>
-        <PrintMenu inline link ways={[['forget', t("Print today's Don't forget")]]} onPrint={() => setTimeout(() => window.print(), 60)}>
+        <PrintMenu inline link label={t('Print')} ways={[['forget', t("Print today's Don't forget")]]} onPrint={() => setTimeout(() => window.print(), 60)}>
           <p className="text-sm text-gray-600 dark:text-life-100">{t('One letter page with these lines, a box beside each, and blank lines to write more.')}</p>
         </PrintMenu>
       </div>

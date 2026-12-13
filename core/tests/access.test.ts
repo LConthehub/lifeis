@@ -61,8 +61,8 @@ it('covers making and changing routines, and keeps ticking them free after the t
   expect([decide(fresh, 'PUT', '/api/routine-day/steps/7'), decide(fresh, 'POST', '/api/routines')]).toEqual(['go', 'start']);
 });
 
-it('covers changing the house manual, home lab, cooking mode, keys and recalls once the trial has ended, and keeps reading and the download free', () => {
-  const six = ['/api/manual/entries', '/api/manual/entries/4', '/api/manual/share', '/api/home-services', '/api/home-services/2/pin',
+it('covers changing the house manual, home lab, shopping, cooking, keys and recalls once the trial has ended, and keeps reading and the download free', () => {
+  const six = ['/api/manual/entries', '/api/manual/entries/4', '/api/manual/share', '/api/home-services', '/api/home-services/2/pin', '/api/shopping/prices', '/api/shopping/trips/3',
     '/api/cooking/timers', '/api/keys', '/api/keys/5', '/api/recalls/check', '/api/recalls/vehicles/2'];
   for (const path of six) expect(isPaidPath(path)).toBe(true);
   const ended = accessNow({ trial_started: BEGAN, unlocked: false }, at('2046-06-01T00:00:00Z'));
@@ -102,13 +102,8 @@ it('covers shared costs and savings pots, and keeps reading and working out a sp
   // Working out what a split would come to writes nothing.
   expect(isPaidPath('/api/splits/preview')).toBe(false);
   expect(decide(ended, 'POST', '/api/splits/preview')).toBe('go');
-  // Prices, stores, coupons and trips are part of the kitchen: free for good, and they never start the trial.
-  const fresh = accessNow({ trial_started: null, unlocked: false }, at(BEGAN));
-  for (const path of ['/api/shopping/prices/3', '/api/shopping/settings', '/api/shopping/coupons', '/api/shopping/trips/4/keep', '/api/shopping/trips/4/dismiss']) {
-    expect(isPaidPath(path)).toBe(false);
-    expect(decide(ended, 'POST', path)).toBe('go');
-    expect(decide(fresh, 'PUT', path)).toBe('go');
-  }
+  expect(decide(ended, 'POST', '/api/shopping/trips/4/dismiss')).toBe('go');
+  expect(decide(ended, 'POST', '/api/shopping/trips/4/keep')).toBe('read_only');
   expect(decide(accessNow({ trial_started: null, unlocked: false }, at(BEGAN)), 'POST', '/api/pots')).toBe('start');
 });
 
