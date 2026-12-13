@@ -32,6 +32,8 @@ import UnlockButtons, { AddWindows } from '../components/UnlockButtons';
 import SecondCopy from '../components/SecondCopy';
 import ServiceRow from '../components/ServiceRow';
 import { TickerSwitch } from '../components/Ticker';
+import { PhoneVoiceService } from '../components/PhoneVoice';
+import { phoneVoiceOffered } from '../device/phoneVoice';
 
 const IDLE_TEXT = { 5: '5 minutes', 15: '15 minutes', 30: '30 minutes', 60: '1 hour', 120: '2 hours', 480: '8 hours', 0: 'Stay signed in' };
 
@@ -90,6 +92,8 @@ const GROUPS = [
       { id: 'bank', title: 'Bank accounts (SimpleFIN)', words: 'bank account simplefin spending transactions read import card checking credit union token bridge', render: () => <Rowed><BankReadingService /></Rowed> },
       { id: 'webhooks', title: 'Webhooks', words: 'webhook webhooks home assistant automation script notify when changes hook api signed secret', render: () => <Rowed><WebhooksService /></Rowed> },
       { id: 'api-keys', title: 'API keys', words: 'api key keys token bearer script scripts program developer read change automation curl home assistant hacs', when: server, render: () => <Rowed><ApiKeys /></Rowed> },
+      // The Android app only: the phone's own voice typing for the mic in search, which may send the sound to Google.
+      { id: 'voice-search', title: 'Voice search', words: 'voice mic microphone speak speech talk search google', when: phoneVoiceOffered, render: () => <Rowed><PhoneVoiceService /></Rowed> },
       { id: 'recalls', title: 'Recall alerts', words: 'car vehicle recall nhtsa safety make model year vin', render: () => <Rowed><RecallAlertsService /></Rowed> },
       // Behind "More" on purpose (owner, Nov 25, 2026): many people want a space free of AI. It is there for
       // whoever looks (More, or searching), and opens by itself once it is on.

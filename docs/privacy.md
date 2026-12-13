@@ -4,7 +4,7 @@ title: Life Is privacy policy
 
 # Life Is privacy policy
 
-Last updated: 1 December 2026
+Last updated: 13 December 2026
 
 **The short version: Life Is does not collect anything about you. What you put into it stays on your own device, or on a computer you run yourself. We never see it.**
 
@@ -46,9 +46,10 @@ These work in the phone app, and on a Life Is you host too.
 | Scan the barcode of a film, album or game | MusicBrainz, then UPCitemdb if it is not music | The number under the barcode, and nothing else |
 | Import a recipe from a website | The website whose address you paste | A request for that one page, as a browser would make |
 | Turn on car recall checks | The U.S. National Highway Traffic Safety Administration (NHTSA) | The make, model and year of each car you recorded, and nothing else. No VIN and no name. Once a week, and when you press "Check now" |
+| Turn on voice search and tap the mic in search (Android app only) | Your phone's own voice typing, which on most phones is Google's speech service | What you say after tapping the mic. Google's service may send the sound to Google to turn it into words; some phones do it on the phone. Life Is gets back only the words. Google's own privacy policy covers what it does with the sound |
 | Ask the assistant a question | The model at the address you give | Your question, and what Life Is holds in the parts you check, only when you ask. With a model on your own network, nothing leaves home. A model built into the phone keeps everything on the phone |
 
-The assistant, the weather, barcode look-ups and car recall checks are off until you turn them on. Importing a recipe from a website has no switch: it does something only when you paste an address.
+The assistant, the weather, barcode look-ups, car recall checks and voice search are off until you turn them on. Importing a recipe from a website has no switch: it does something only when you paste an address.
 
 ### Connections offered only on a Life Is you host
 

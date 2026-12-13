@@ -1,4 +1,4 @@
-// Search: one answer is a big card with the full place path; the mic shows only where the voice stays on the device.
+// Search: one answer is a big card with the full place path; the mic shows only where the voice stays on the device, and in the Android app only once voice search is turned on.
 import { browserChoice } from '../browser.mjs';
 import { chromium } from 'playwright-core';
 const [base] = process.argv.slice(2);
@@ -74,6 +74,75 @@ const withVoice = async (state) => {
 for (const state of ['downloadable', 'unavailable']) {
   const { p, ctx } = await withVoice(state);
   check(`the mic is hidden when voice typing is "${state}"`, await p.getByRole('button', { name: 'Search by voice' }).count() === 0);
+  await ctx.close();
+}
+
+// The Android app: the phone's own voice typing (a stand-in here for the plugin). It may send the sound to Google, so
+// the mic asks first, says what is sent, and listens only once turned on. The switch is kept on this phone.
+{
+  const ctx = await browser.newContext({ viewport: { width: 375, height: 812 } });
+  await ctx.addInitScript(() => {
+    const v = { asked: 0, started: 0, refuse: false };
+    v.available = async () => ({ available: true });
+    v.checkPermissions = async () => ({ speechRecognition: v.asked > 0 && !v.refuse ? 'granted' : 'prompt' });
+    v.requestPermissions = async () => { v.asked += 1; return { speechRecognition: v.refuse ? 'denied' : 'granted' }; };
+    v.start = async () => { v.started += 1; return { matches: ['duct tape'] }; };
+    v.stop = async () => {};
+    window.lifeisTryPhoneVoice = v;
+  });
+  const p = await ctx.newPage();
+  p.on('pageerror', (e) => check('no page errors in the phone app', false, e.message));
+  await p.goto(base + '/'); await p.waitForTimeout(800);
+  await p.getByRole('textbox').first().fill('ana');
+  await p.locator('input[type=password]').fill(PASS);
+  await p.getByRole('button', { name: /Sign in/ }).click(); await p.waitForTimeout(2000);
+  // Signed in as in a browser, then the pages are told they are inside the app, as the other phone walk-throughs do.
+  await ctx.addInitScript(() => { window.lifeisApp = { place: { kind: 'device' }, chooseAgain() {} }; });
+  await p.goto(base + '/'); await p.waitForTimeout(1500);
+  const tried = () => p.evaluate(() => ({ asked: window.lifeisTryPhoneVoice.asked, started: window.lifeisTryPhoneVoice.started }));
+  const openSearch = async () => { await p.getByRole('button', { name: 'Search everything in Life Is' }).click(); await p.waitForTimeout(500); };
+  await openSearch();
+  const mic = p.getByRole('button', { name: 'Search by voice' });
+  check('phone app: the mic shows where the phone has voice typing', await mic.count() === 1);
+  check('phone app: no note before it is turned on', await p.locator('[data-voice-note]').count() === 0);
+  await mic.click(); await p.waitForTimeout(400);
+  const ask = p.locator('[data-phone-voice-ask]');
+  const askText = (await ask.innerText().catch(() => '')).replace(/\s+/g, ' ');
+  check('phone app: the first tap asks first and says what is sent and to whom', /What it sends:/.test(askText) && /Google/.test(askText) && /gets back only the words/.test(askText), askText);
+  check('phone app: nothing listens and the mic is not asked for before it is turned on', JSON.stringify(await tried()) === '{"asked":0,"started":0}');
+  check('phone app: the ask fits the phone', await p.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth));
+  await ask.getByRole('button', { name: 'Not now' }).click(); await p.waitForTimeout(300);
+  check('phone app: Not now closes the ask and turns nothing on', await ask.count() === 0 && (await tried()).started === 0);
+  await mic.click(); await p.waitForTimeout(300);
+  await p.getByRole('button', { name: 'Turn on voice search' }).click(); await p.waitForTimeout(1500);
+  check('phone app: turning it on asks for the mic and listens', JSON.stringify(await tried()) === '{"asked":1,"started":1}');
+  check('phone app: what is heard fills the search box', (await p.getByLabel('Search everything', { exact: true }).inputValue()) === 'duct tape');
+  check('phone app: what is heard finds the answer', await p.locator('[data-answer-card]').count() === 1);
+  const onNote = (await p.locator('[data-phone-voice]').innerText().catch(() => '')).replace(/\s+/g, ' ');
+  check('phone app: while on, a short line says the voice may go to Google, with Turn off', /may send what you say to Google/.test(onNote) && /Turn off/.test(onNote), onNote);
+  await p.keyboard.press('Escape'); await p.waitForTimeout(300);
+  await openSearch();
+  await mic.click(); await p.waitForTimeout(800);
+  check('phone app: once on, a tap listens with no ask', (await tried()).started === 2 && await p.locator('[data-phone-voice-ask]').count() === 0);
+  await p.keyboard.press('Escape'); await p.waitForTimeout(300);
+
+  await p.goto(base + '/what-this-app-sends'); await p.waitForTimeout(1500);
+  const row = p.locator('[data-connection="voice-search"]');
+  check('phone app: What this app sends lists voice search as on, with its sentence', await row.getAttribute('data-state') === 'on' && /Google/.test(await row.innerText()));
+
+  await p.goto(base + '/settings/connections#voice-search'); await p.waitForTimeout(1500);
+  const box = p.locator('[data-phone-voice-setting]').getByRole('checkbox', { name: 'Turn on voice search' });
+  check('phone app: Settings has the same switch, on', await box.count() === 1 && await box.isChecked());
+  await box.uncheck(); await p.waitForTimeout(300);
+  await p.goto(base + '/what-this-app-sends'); await p.waitForTimeout(1500);
+  check('phone app: turned off in Settings, it reads Off', await p.locator('[data-connection="voice-search"]').getAttribute('data-state') === 'off');
+
+  await p.evaluate(() => { window.lifeisTryPhoneVoice.refuse = true; });
+  await openSearch();
+  await mic.click(); await p.waitForTimeout(300);
+  await p.getByRole('button', { name: 'Turn on voice search' }).click(); await p.waitForTimeout(800);
+  const problem = await p.locator('[data-voice-problem]').innerText().catch(() => '');
+  check('phone app: a refused mic says what to do next', /allow it for Life Is in your phone's settings/.test(problem), problem);
   await ctx.close();
 }
 await browser.close();
