@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
-import Icon, { Dots } from '../components/Icon';
+import Icon, { Dots, Mark } from '../components/Icon';
 import axios from 'axios';
 import { hintsFor, kindChoices, useProjectKinds } from '../projectKinds';
 import Budget from '../components/Budget';
@@ -249,7 +249,7 @@ export function ProjectPage() {
             {gear.map((t) => (
               <li key={t.id} className="py-1.5 text-sm">
                 <Link to={`/things/${t.id}`} className="flex min-h-11 items-baseline gap-2 hover:underline">
-                  <span aria-hidden="true">{t.icon}</span>
+                  <Mark of={t.icon} />
                   <span className="flex-1 text-gray-800 dark:text-life-50">{t.name}</span>
                   <span className="text-xs text-gray-500 dark:text-life-300">{t.place ? <><Icon of="place" /> {t.place}</> : 'no place'}</span>
                 </Link>

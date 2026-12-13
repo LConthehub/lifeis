@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
-import Icon, { Dots } from '../components/Icon';
+import Icon, { Dots, Mark } from '../components/Icon';
 import axios from 'axios';
 import Modal, { Field, HowThisWorks, inputClass, buttonClass, quietButtonClass, cardClass, errorMessage, MoreTools } from '../components/ui';
 import { Long, ScanSticker } from './Places';
@@ -142,7 +142,7 @@ export default function Things() {
         if (here.length === 0) return null;
         return (
           <section key={k.id} className={cardClass}>
-            <Heading className="mb-1 font-semibold text-life-800 dark:text-life-50">{k.icon ? `${k.icon} ` : ''}{k.name}</Heading>
+            <Heading className="mb-1 font-semibold text-life-800 dark:text-life-50">{k.icon && <><Mark of={k.icon} />{' '}</>}{k.name}</Heading>
             {k.guard && <p className="mb-1 text-xs text-gray-500 dark:text-life-300" data-private>Private to you. Only people you pick can see these.</p>}
             <ul className="divide-y divide-life-50 dark:divide-life-700">
               {here.map((item) => {
@@ -511,7 +511,7 @@ export function KindsPage() {
         {kinds.map((k) => (
           <section key={k.id} className={cardClass}>
             <div className="flex items-center gap-2">
-              <h2 className="flex-1 font-semibold text-life-800 dark:text-life-50">{k.icon ? `${k.icon} ` : ''}{k.name}
+              <h2 className="flex-1 font-semibold text-life-800 dark:text-life-50">{k.icon && <><Mark of={k.icon} />{' '}</>}{k.name}
                 <span className="ml-2 text-xs font-normal text-gray-500 dark:text-life-300">{k.items} {k.items === 1 ? 'thing' : 'things'}{k.unit ? ` · counted in ${k.unit}` : ''}{k.activity ? ` · for ${k.activity}` : ''}{k.safe_for ? ' · says what it is safe for' : ''}</span></h2>
               <button type="button" onClick={() => setModal({ kind: k })} className="inline-flex min-h-11 items-center text-xs text-life-600 hover:underline dark:text-life-200">Edit</button>
               {k.items === 0 && <button type="button" onClick={() => removeKind(k)} className="inline-flex min-h-11 min-w-11 items-center justify-center text-xs text-gray-400 hover:text-red-600">Remove</button>}

@@ -5,6 +5,7 @@ import axios from 'axios';
 import Modal, { Field, inputClass, buttonClass, quietButtonClass, cardClass, errorMessage } from '../components/ui';
 import { useTags } from '../components/tags';
 import { money } from '../components/Budget';
+import { Mark } from '../components/Icon';
 
 const insideOf = (tags, tag) => tags.filter((t) => t.path.startsWith(`${tag.path} > `));
 
@@ -171,7 +172,7 @@ export function TagPage() {
               {g.items.map((it) => (
                 <li key={`${it.kind}-${it.id}`}>
                   <Link to={it.link} className="flex min-h-[44px] items-center gap-2 py-2 text-sm text-gray-800 hover:underline dark:text-life-50">
-                    <span aria-hidden="true">{it.icon}</span>
+                    <Mark of={it.icon} />
                     <span className="flex-1">{it.title}</span>
                     {it.detail && <span className="text-xs text-gray-500 dark:text-life-300">{it.detail}</span>}
                   </Link>

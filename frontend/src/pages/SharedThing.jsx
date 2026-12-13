@@ -4,6 +4,7 @@ import axios from 'axios';
 import Picture from '../components/Picture';
 import { Serial, money } from '../components/Records';
 import { cardClass } from '../components/ui';
+import { Dots, Mark } from '../components/Icon';
 import { goneText } from './Things';
 import { dateLocale } from '../lang.js';
 
@@ -29,7 +30,7 @@ export default function SharedThing() {
         {t.photo && <Picture src={`/api/things/shared/${t.id}/photo`} alt={t.name} className="max-h-80 w-full rounded-xl object-contain" />}
         <div>
           <h1 className="text-xl font-semibold text-life-800 dark:text-life-50">{t.name}</h1>
-          <p className="text-xs text-gray-500 dark:text-life-300">{[t.icon && `${t.icon} ${t.kind}`, t.amount !== 'some' && t.amount].filter(Boolean).join(' · ') || t.kind}</p>
+          <p className="text-xs text-gray-500 dark:text-life-300"><Dots parts={[<span key="kind">{t.icon && <><Mark of={t.icon} />{' '}</>}{t.kind}</span>, t.amount !== 'some' && t.amount]} /></p>
         </div>
         <p className="rounded-lg bg-life-50 px-3 py-2 text-sm text-life-700 dark:bg-life-700 dark:text-life-50" data-shared-note>{t.owner} shared this with you. You can look at it, but not change it.</p>
         {t.gone && <p className="rounded-lg bg-honey-100 px-3 py-2 text-sm text-honey-700" data-gone>No longer have it: {goneText(t.gone)}</p>}

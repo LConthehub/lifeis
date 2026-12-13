@@ -5,6 +5,7 @@ import axios from 'axios';
 import { useDialogFocus } from './ui';
 import { readSafeQuestion } from './SafeFor';
 import { t } from '../lang.js';
+import { Mark } from './Icon';
 
 const Recognition = typeof window !== 'undefined' ? (window.SpeechRecognition || window.webkitSpeechRecognition) : undefined;
 
@@ -142,7 +143,7 @@ function SearchWindow({ onClose }) {
                   <li key={`${found.results[0].kind}-${found.results[0].id}`}>
                     <button type="button" onClick={() => go(found.results[0])} data-answer-card
                       className="flex w-full min-h-[44px] items-start gap-3 rounded-2xl bg-life-50 px-4 py-5 text-left dark:bg-life-700">
-                      <span aria-hidden="true" className="text-3xl">{found.results[0].icon}</span>
+                      <span className="text-3xl"><Mark of={found.results[0].icon} size={30} /></span>
                       <span className="min-w-0 flex-1">
                         <span className="block break-words text-2xl font-semibold text-life-800 dark:text-life-50">{found.results[0].title}</span>
                         {found.results[0].place
@@ -159,7 +160,7 @@ function SearchWindow({ onClose }) {
                   <li key={`${r.kind}-${r.id}`}>
                     <button type="button" onClick={() => go(r)} onMouseEnter={() => setAt(i)}
                       className={`flex w-full items-baseline gap-2 rounded-xl px-3 py-2 text-left ${i === at ? 'bg-life-50 dark:bg-life-700' : ''}`}>
-                      <span aria-hidden="true">{r.icon}</span>
+                      <Mark of={r.icon} />
                       <span className="min-w-0 flex-1">
                         <span className="block truncate text-sm font-medium text-gray-800 dark:text-life-50">{r.title}</span>
                         {r.detail && <span className={`block text-xs text-gray-500 dark:text-life-300 ${r.safe_for ? 'break-words' : 'truncate'}`}>{r.detail}</span>}

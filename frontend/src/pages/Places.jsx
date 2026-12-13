@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from 'react';
 import { Link, Navigate, useNavigate, useParams } from 'react-router-dom';
-import Icon from '../components/Icon';
+import Icon, { Mark } from '../components/Icon';
 import axios from 'axios';
 import Scanner from '../components/Scanner';
 import { HowThisWorks, MoreTools, buttonClass, quietButtonClass, cardClass, inputClass, errorMessage } from '../components/ui';
@@ -122,7 +122,7 @@ export function PlacePage() {
             <ul className="divide-y divide-life-50 dark:divide-life-700">
               <Long items={things2}>{(t) => (
                 <li key={t.id} className="flex min-h-[44px] items-baseline gap-2 py-2 text-sm">
-                  <span aria-hidden="true">{t.icon}</span>
+                  <Mark of={t.icon} />
                   <span className="flex-1 text-gray-800 dark:text-life-50"><Link to={`/things/${t.id}`} className="hover:underline">{t.name}</Link> <span className="text-xs text-gray-500 dark:text-life-300">{[t.kind, deeper(t.place)].filter(Boolean).join(' · ')}</span></span>
                   <span className="text-gray-500 dark:text-life-300">{t.amount}</span>
                 </li>
