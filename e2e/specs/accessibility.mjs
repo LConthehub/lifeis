@@ -320,7 +320,7 @@ const STATIC = ['/', '/recipes', '/week', '/groceries', '/pantry', '/prices', '/
   '/things/stickers', '/things/report', '/things/guns/print', '/things/packing', '/manual', '/privacy-check', '/what-this-app-sends', '/manual/services', '/things/licenses',
   '/things/renting', '/things/renting/print', '/things/pets', '/projects', '/calendar', '/mail', '/plans', '/plans/holidays', '/plans/trips', '/media', '/media/books', '/media/ebooks',
   '/media/audiobooks', '/media/print', '/media/lists', '/media/connections', '/tags', '/money', '/money/year', '/money/goals', '/money/income', '/money/splits', '/connect',
-  '/do/add-to-groceries?item=eggs', '/settings', '/settings/home', '/settings/reminders', '/settings/calendars', '/settings/connections', '/settings/account', '/settings/data'];
+  '/do/add-to-groceries?item=eggs', '/settings', '/settings/home', '/settings/reminders', '/settings/calendars', '/settings/connections', '/settings/ai', '/settings/tools', '/settings/account', '/settings/data'];
 // A page with a number in its address: [the list page to find one on, the pattern of the link, what is added after it].
 const FOUND = [
   ['/recipes', /^\/recipes\/\d+$/], ['/things/places', /^\/things\/places\/\d+$/], ['/things/places', /^\/things\/places\/\d+$/, '/fill'], ['/things/places', /^\/things\/places\/\d+$/, '/walk'],

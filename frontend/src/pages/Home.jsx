@@ -58,7 +58,7 @@ function Fold({ title, line, className = '', children }) {
   return (
     <section className={`${cardClass} ${className} relative flex min-h-11 min-w-0 items-center gap-3`} aria-label={title} data-fold={title}>
       <h2 className="font-semibold text-life-800 dark:text-life-50">{title}</h2>
-      <span className="min-w-0 flex-1 truncate text-right text-sm text-gray-600 dark:text-life-200">{line}</span>
+      <span className="min-w-0 flex-1 text-right text-sm text-gray-600 [overflow-wrap:anywhere] dark:text-life-200">{line}</span>
       <span aria-hidden="true" className="text-gray-500 dark:text-life-300">▾</span>
       <button type="button" aria-expanded="false" aria-label={t('Open {name}', { name: title })} onClick={() => setOpen(true)} className="absolute inset-0 rounded-2xl" />
     </section>

@@ -128,7 +128,7 @@ export default function WhatSends() {
   if (!data) return <p className="text-sm text-gray-600 dark:text-life-200" role="status">Checking…</p>;
   const all = connectionsFrom(data);
   const on = all.filter((c) => c.state === 'on');
-  // The AI parts stay out of sight until they are on, as they do in Settings. They are still here, behind "More".
+  // The AI parts stay out of sight here until they are on. They are still here, behind "More". (Settings has an AI group of its own.)
   const quietAi = all.filter((c) => c.ai && c.state !== 'on');
   const rest = all.filter((c) => c.state !== 'on' && !(c.ai && c.state !== 'on'));
   return (

@@ -42,7 +42,7 @@ const hookFrom = (body: Body) => ({
   ...(Object.hasOwn(body, 'on') ? { on: read.yesNo(body, 'on') } : {}),
 });
 
-/** Settings > Connections > Webhooks: each adult's own. */
+/** Settings > Your own tools > Webhooks: each adult's own. */
 export function webhookRoutes(db: Db, fetcher: Fetcher | undefined): Route[] {
   const mine = (c: Context) => webhooks(db, c.user.id, () => c.clock(), fetcher);
   return [

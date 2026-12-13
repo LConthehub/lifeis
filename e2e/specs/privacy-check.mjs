@@ -130,7 +130,7 @@ await page.getByLabel('Find a setting').first().fill('what this app sends'); awa
 const hit = page.locator('[data-settings-groups]').getByRole('button', { name: /What this app sends/ });
 check('Settings search finds "What this app sends"', await hit.isVisible());
 await hit.click(); await wait(1500);
-const open = page.locator('[data-what-sends-link]').last();
+const open = page.locator('#what-sends a[data-what-sends]');
 check('it opens the Connections group with a link to the page', /\/settings\/connections#what-sends$/.test(page.url()) && await open.isVisible());
 await open.click(); await wait(1800);
 check('and the link opens the page', /\/what-this-app-sends$/.test(page.url()));

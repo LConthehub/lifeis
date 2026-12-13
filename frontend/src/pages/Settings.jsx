@@ -291,7 +291,7 @@ export default function Settings({ user, onLogout, onLifeChanged }) {
                     <Icon of={g.icon} size={22} />
                     <span className="min-w-0 flex-1">
                       <span className="block font-medium">{g.label}</span>
-                      <span className="block min-w-0 text-xs text-gray-500 [overflow-wrap:anywhere] dark:text-life-300">{g.sections.filter((s) => !s.more).map((s) => s.title).join(', ')}</span>
+                      <span className="block min-w-0 text-xs text-gray-500 [overflow-wrap:anywhere] dark:text-life-300">{g.sections.map((s) => s.title).join(', ')}</span>
                     </span>
                     <span className="text-gray-400" aria-hidden="true">›</span>
                   </Link>
@@ -324,9 +324,9 @@ export default function Settings({ user, onLogout, onLifeChanged }) {
           <h2 className="flex items-center gap-2 text-lg font-semibold text-life-800 dark:text-life-50"><Icon of={shown.icon} size={20} /><span data-title-part>{shown.label}</span></h2>
           {shown.hint && <p className="text-sm text-gray-600 dark:text-life-100">{shown.hint}</p>}
           {shown.how && <HowThisWorks>{shown.how.map((words) => <p key={words}>{words}</p>)}</HowThisWorks>}
-          {shown.jump !== false && shown.sections.filter((s) => !s.more).length >= JUMP_AT && (
+          {shown.jump !== false && shown.sections.length >= JUMP_AT && (
             <nav aria-label="On this page" data-settings-jump className="flex flex-wrap gap-2">
-              {shown.sections.filter((s) => !s.more).map((s) => (
+              {shown.sections.map((s) => (
                 <Link key={s.id} to={`/settings/${shown.id}#${s.id}`}
                   onClick={() => document.getElementById(s.id)?.scrollIntoView({ behavior: 'smooth' })}
                   className="inline-flex min-h-[44px] items-center rounded-full border border-life-200 px-3 text-sm text-life-700 hover:bg-life-50 dark:border-life-700 dark:text-life-100 dark:hover:bg-life-800">
@@ -335,39 +335,16 @@ export default function Settings({ user, onLogout, onLifeChanged }) {
               ))}
             </nav>
           )}
-          {shown.sections.filter((s) => !s.more).map((s) => (
+          {shown.sections.map((s) => (
             <Fragment key={s.id}>
               {s.under && <h3 className="!mt-5 text-sm font-bold text-life-800 dark:text-life-300" data-settings-under>{s.under}</h3>}
               <div id={s.id} className="scroll-mt-24">{s.render({ user, onLogout, onLifeChanged })}</div>
             </Fragment>
           ))}
-          <More key={shown.id} sections={shown.sections.filter((s) => s.more)} wanted={hash} render={(s) => s.render({ user, onLogout, onLifeChanged })} />
         </div>
       </div>
     </div>
   );
-}
-
-/** What a group keeps out of sight: one plain "More" button. Opens by itself when a link or search asks for one of
- *  them, or when the assistant is already on (someone who uses it shouldn't have to dig). */
-function More({ sections, wanted, render }) {
-  const [open, setOpen] = useState(false);
-  const asked = sections.some((s) => s.id === wanted);
-  const holdsAssistant = sections.some((s) => s.id === 'assistant');
-  const holdsApps = sections.some((s) => s.id === 'ai-apps');
-  useEffect(() => {
-    if (!holdsAssistant) return;
-    axios.get('/api/assistant').then(({ data }) => { if (data?.enabled) setOpen(true); }).catch(() => {});
-  }, [holdsAssistant]);
-  useEffect(() => {
-    if (!holdsApps || onDevice()) return;
-    axios.get('/api/connector').then(({ data }) => { if (data?.connections?.length) setOpen(true); }).catch(() => {});
-  }, [holdsApps]);
-  if (!sections.length) return null;
-  if (!open && !asked) {
-    return <button type="button" onClick={() => setOpen(true)} className={`${quietButtonClass} min-h-[44px]`} data-settings-more>More</button>;
-  }
-  return sections.map((s) => <div key={s.id} id={s.id} className="scroll-mt-24">{render(s)}</div>);
 }
 
 function KeptHere() {

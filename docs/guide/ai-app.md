@@ -15,7 +15,7 @@ This is not the built-in assistant in Settings. That one sits inside Life Is. Th
 
 ## Turn it on
 
-1. The person in charge opens **Settings**, then **Connections**, then **More**, and taps **Use Life Is from your AI app** to open it.
+1. The person in charge opens **Settings**, then **AI**, and taps **Use Life Is from your AI app** to open it.
 2. They turn it on for the household. Nothing is shared yet. It only lets each person make their own connection.
 
 Settings shows a reason if your address cannot work, such as an address that is not https.
@@ -24,7 +24,7 @@ Settings shows a reason if your address cannot work, such as an address that is 
 
 Each person connects their own.
 
-1. In **Settings**, then **Connections**, then **More**, copy the address shown under **Use Life Is from your AI app**. It ends in `/mcp`.
+1. In **Settings**, then **AI**, copy the address shown under **Use Life Is from your AI app**. It ends in `/mcp`.
 2. In Claude, add a custom connector and paste that address.
 3. Claude sends you to Life Is. Sign in to Life Is if it asks.
 4. Give the connection a name, like `Claude on my iPad`.

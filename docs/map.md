@@ -537,7 +537,7 @@ Three private lists. Each belongs to one person and nobody else reads it.
 timer. It sends `chores.due` (due on its day), `chores.late` (past its day) and `pantry.low`, each once per hook per due day or low crossing
 (the mark in `webhook_reminders`; a failed send is tried again). The body adds the name, `due_on` (chores) or `amount`, `unit` and `low_at`
 (food). Bills and renewals are left out and no money is ever sent. A person picks them with the Chores and upkeep and Pantry parts in
-Settings, Connections, Webhooks (`frontend/src/components/Webhooks.jsx`). Tests: `server/tests/webhooks.test.ts`, walk-through `webhooks`.
+Settings, Your own tools, Webhooks (`frontend/src/components/Webhooks.jsx`). Tests: `server/tests/webhooks.test.ts`, walk-through `webhooks`.
 
 ### Home Assistant (a separate piece, in Python)
 
@@ -752,7 +752,7 @@ network (`isLocal` in `server/src/app.ts`); behind a proxy, `TRUSTED_PROXY` name
 | A film, show or book lookup finds nothing | `core/src/lookups.ts`, `frontend/src/pages/Media.jsx` (lookups are off until turned on in Settings) |
 | The assistant or the AI-app connector will not answer | `core/src/assistant.ts`, `server/src/assistantRoutes.ts`, `core/src/connector.ts`, `server/src/connectorRoutes.ts` |
 | A page looks broken on a phone-sized screen | The page file in `frontend/src/pages`, then `node e2e/run.mjs screen-sizes --slow` and `touch-targets` |
-| Home Assistant shows no Life Is sensors, or wrong counts | `custom_components/lifeis/coordinator.py`, `custom_components/lifeis/api.py`; in Life Is, Settings, Connections, API keys (is the key on, and set to Read?) |
+| Home Assistant shows no Life Is sensors, or wrong counts | `custom_components/lifeis/coordinator.py`, `custom_components/lifeis/api.py`; in Life Is, Settings, Your own tools, API keys (is the key on, and set to Read?) |
 | An update did not start and the old one came back | `scripts/deploy.sh` output and the log in `private/logs` |
 
 A good first message to a helper: name the part of the app and the symptom, then give the files from this map. For

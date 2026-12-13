@@ -6,7 +6,7 @@ import { serverOrigin } from '../where';
 import ServiceRow from './ServiceRow';
 import { dateLocale } from '../lang.js';
 
-// API keys, in Settings > Connections: a key for your own scripts and tools, reaching only the parts you pick, to read
+// API keys, in Settings > Your own tools: a key for your own scripts and tools, reaching only the parts you pick, to read
 // or to change (server/src/apiKeys.ts). A hosted Life Is only; Settings leaves this out of the phone app.
 const tall = 'min-h-[44px]';
 const input = `${inputClass} ${tall}`;

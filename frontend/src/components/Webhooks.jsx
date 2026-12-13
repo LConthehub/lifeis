@@ -6,7 +6,7 @@ import { onDevice } from '../where';
 import ServiceRow from './ServiceRow';
 import { dateLocale } from '../lang.js';
 
-// Webhooks, in Settings > Connections: a web address told when something changes (core/src/webhooks.ts says what is sent).
+// Webhooks, in Settings > Your own tools: a web address told when something changes (core/src/webhooks.ts says what is sent).
 // Off until one is made. Each adult sees only their own.
 const tall = 'min-h-[44px]';
 const input = `${inputClass} ${tall}`;

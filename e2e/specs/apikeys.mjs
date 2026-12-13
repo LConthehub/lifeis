@@ -1,4 +1,4 @@
-// API keys in Settings > Connections: one is made for groceries (read) and jottings (read and change), shown once, used
+// API keys in Settings > Your own tools: one is made for groceries (read) and jottings (read and change), shown once, used
 // by a script with no cookie, refused where it may not go, turned off, and deleted. At phone width (375px), with pictures.
 import { browserChoice } from '../browser.mjs';
 import { chromium } from 'playwright-core';
@@ -30,7 +30,7 @@ await page.getByRole('textbox').first().fill('trial');
 await page.locator('input[type=password]').fill('trial-only-password-8021');
 await page.getByRole('button', { name: 'Sign in' }).click(); await wait(1500);
 
-await page.goto(base + '/settings/connections#api-keys'); await wait(1500);
+await page.goto(base + '/settings/tools#api-keys'); await wait(1500);
 let t = await card.innerText();
 say('it starts with none, off until one is made', /You have no API keys\./.test(t) && /Off until you make a key\./.test(t));
 say('it says who can use a key, on the screen', /Anyone with a key can do what it allows, as you\./.test(t));
@@ -70,7 +70,7 @@ say('money is never reached: ' + r.text, r.status === 403);
 
 // ---------- Change, off, delete ----------
 await page.goto(base + '/'); await wait(400);
-await page.goto(base + '/settings/connections#api-keys'); await wait(1500);
+await page.goto(base + '/settings/tools#api-keys'); await wait(1500);
 say('it shows when it was last used', /Last used/.test(await card.locator('[data-api-key]').first().innerText()));
 await card.getByRole('button', { name: 'Turn off Kitchen script' }).click(); await wait(800);
 r = await script(key, 'GET', '/api/kitchen/grocery');
@@ -94,7 +94,7 @@ say('Charlie gets a kid sign-in', (await asAdult('POST', '/api/household/signins
 await asAdult('POST', '/api/media', { type: 'film', title: 'Family Picnic Film', copy: { format: 'DVD' } });
 await asAdult('POST', '/api/media', { type: 'film', title: 'Late Night Grown-ups Film', grown_ups: true, copy: { format: 'DVD' } });
 await page.goto(base + '/'); await wait(400);
-await page.goto(base + '/settings/connections#api-keys'); await wait(1500);
+await page.goto(base + '/settings/tools#api-keys'); await wait(1500);
 const kidShot = async (name) => { await card.scrollIntoViewIfNeeded(); await card.screenshot({ path: `${shots}/kidkeys-${name}-375.png` }); };
 await card.getByRole('button', { name: 'Make an API key' }).click(); await wait(300);
 await card.getByLabel('For', { exact: true }).selectOption({ label: 'Charlie' }); await wait(200);

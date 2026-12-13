@@ -38,7 +38,7 @@ function More({ summary, open, children }) {
   );
 }
 
-/** Settings → Connections, behind More: the assistant, off until turned on, with what it sends said plainly. */
+/** Settings → AI: the assistant, off until turned on, with what it sends said plainly. */
 export function AssistantService() {
   const [a, setA] = useState(null);
   const [form, setForm] = useState(null);

@@ -6,7 +6,7 @@ import ServiceRow from './ServiceRow';
 import { Field, inputClass, buttonClass, quietButtonClass, errorMessage, HowThisWorks } from './ui';
 import { dateLocale } from '../lang.js';
 
-// Settings → Connections, behind More: letting an AI app read (and, if allowed, add to) this Life Is.
+// Settings → AI: letting an AI app read (and, if allowed, add to) this Life Is.
 // Off for the household until the person in charge turns it on. Nothing here shows anywhere else.
 const tall = 'min-h-[44px]';
 const input = `${inputClass} ${tall}`;
