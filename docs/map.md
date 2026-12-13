@@ -471,12 +471,15 @@ Three private lists. Each belongs to one person and nobody else reads it.
   and helpers). It is never an adult, never in charge and never an admin. It reaches one page and nothing else:
   `FAMILY_REACHES` in `server/src/kinds.ts` is the whole list, so a new address is refused to it by default.
 - It shows the week (household events, meals, food to use up, the maker's chores and home jobs; never just-me events,
-  notes, bills, renewals or amounts), the shared grocery list (add and check off), "Where is it?" (the maker's things
-  and media, never guns or ammo, gone things, or places the maker leaves out), and the weather when both the maker's
+  notes, bills, renewals or amounts), the shared grocery list (add and check off), "Where is it?" (only what the maker
+  shares with the screen: their own things and media, never other adults' own things, guns or ammo, gone things,
+  or places the maker leaves out; owner, Dec 13, 2026), and the weather when both the maker's
   weather and the screen's own switch are on. It rests after 3 minutes without a touch: a big clock over flat arcs,
   or the owner's picture in the `familyScreen` slot of `frontend/src/art.js`.
 - It never signs out by itself (`idle_minutes` 0), and its session slides forward while the screen is in use
   (`userForToken` in `server/src/auth.ts`). A person in charge ends it with "Sign the screen out".
+- Part of the one-time unlock (`family-screen` in `PAID_PARTS`, `core/src/access.ts`; owner, Dec 13, 2026). Today it
+  runs only on a Life Is someone hosts, where nothing is locked, so this takes effect once it reaches the app.
 - Self-hosted only: the routes are in `server/src/familyScreenRoutes.ts` (`/api/family-screen`, `/find`, `/grocery`,
   `/grocery/<id>/tick`), which the phone app does not load.
 - Core: `core/src/familyScreen.ts` (what the screen shows), `core/src/familySettings.ts` (its places left out and

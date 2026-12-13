@@ -159,8 +159,8 @@ it('the grocery list is the household\'s: the screen adds and checks off, and th
   expect((await screen.post('/api/family-screen/grocery', { label: '   ' })).status).toBe(400);
 });
 
-it('"Where is it?" finds things and titles with their place, never a gun, a thing that is gone or a place the adult hid', async () => {
-  const { owner, screenId, screen } = await household();
+it('"Where is it?" finds things and titles with their place, never a gun, a thing that is gone, a place the adult hid or another adult\'s own things', async () => {
+  const { owner, hank, screenId, screen } = await household();
   const kind = (await owner.post('/api/things/kinds', { name: 'Household' })).json[0];
   const guns = (await owner.post('/api/things/kinds', { name: 'Firearms' })).json.find((k: { name: string }) => k.name === 'Firearms');
   const hall = (await owner.post('/api/things/places', { name: 'Hall closet' })).json[0];
@@ -172,6 +172,10 @@ it('"Where is it?" finds things and titles with their place, never a gun, a thin
   expect((await owner.post('/api/media', { type: 'film', title: 'The Cord Movie' })).status).toBe(201);
   const gone = (await owner.post('/api/things/items', { kind_id: kind.id, name: 'Old cord', place_id: hall.id })).json;
   await database.db.run('UPDATE items SET gone_on = ? WHERE id = ?', [DAY, gone.id]);
+  // Another adult's own things and titles are theirs, not shared with the screen.
+  const hankKind = (await hank.post('/api/things/kinds', { name: 'Tools' })).json.find((k: { name: string }) => k.name === 'Tools');
+  expect((await hank.post('/api/things/items', { kind_id: hankKind.id, name: 'Hank cord reel' })).status).toBe(201);
+  expect((await hank.post('/api/media', { type: 'film', title: 'Cord Cutters' })).status).toBe(201);
 
   const before = (await screen.get('/api/family-screen/find?q=cord')).json as { title: string; where: string | null }[];
   expect(before.map((f) => f.title).sort()).toEqual(['Extension cord', 'Spare cord', 'The Cord Movie']);
