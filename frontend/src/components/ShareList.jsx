@@ -52,13 +52,13 @@ export default function ShareList({ items, lines, store, startGrouping }) {
       <pre aria-label={t('The list as it will be sent')} data-share-preview className="max-h-56 overflow-y-auto whitespace-pre-wrap break-words rounded-lg bg-life-50 p-3 font-sans text-sm text-gray-800 dark:bg-life-900 dark:text-life-50">{text}</pre>
 
       <fieldset className="space-y-0.5">
-        <legend className="text-xs font-semibold uppercase tracking-wide text-life-600 dark:text-life-300">{t('What to send')}</legend>
+        <legend className="text-xs font-semibold text-life-600 dark:text-life-300">{t('What to send')}</legend>
         {choice('share-what', 'all', canNarrow && justHere ? 'here' : 'all', () => setJustHere(false), t('Everything still to get'))}
         {canNarrow && choice('share-what', 'here', justHere ? 'here' : 'all', () => setJustHere(true), t('Just {store}', { store }))}
       </fieldset>
 
       <fieldset className="space-y-0.5">
-        <legend className="text-xs font-semibold uppercase tracking-wide text-life-600 dark:text-life-300">{t('How to group it')}</legend>
+        <legend className="text-xs font-semibold text-life-600 dark:text-life-300">{t('How to group it')}</legend>
         {[['aisle', t('Grouped by aisle')], ['store', t('Grouped by store')], ['none', t('One plain list')]].map(([value, label]) => choice('share-group', value, group, setGroup, label))}
       </fieldset>
 

@@ -27,12 +27,38 @@ export function GoalProgress({ progress, name }) {
 }
 
 /** The month's safe-to-spend number. Tap it for the four lines it comes from. */
-export function SafeToSpend({ safe }) {
+export function SafeToSpend({ safe, extra }) {
   const [open, setOpen] = useState(false);
   const sign = safe.currency;
   const line = (label, cents, mark) => (
     <div className="flex items-baseline justify-between gap-2 py-1"><dt className="text-sm text-gray-600 dark:text-life-100">{label}</dt><dd className="tabular-nums text-sm text-gray-800 dark:text-life-50">{mark}{money(cents, sign)}</dd></div>
   );
+  const goalsLine = safe.goals.lines.length > 0 && <div className="pt-1 text-xs text-gray-500 dark:text-life-300">Goals: {safe.goals.lines.map((g) => `${g.name} ${money(g.cents, sign)}`).join(', ')}. Spending counted against a plan's own goal is not counted again here.</div>;
+  // With `extra` (the month page) the number is the one headline and one "How it adds up" button opens all the math, extra last.
+  if (extra) {
+    return (
+      <div className="rounded-xl bg-life-50 px-3 py-1 dark:bg-life-900" data-safe>
+        <div className="flex min-h-[44px] w-full items-center justify-between gap-2">
+          <span className="text-sm font-medium text-life-800 dark:text-life-50">{safe.safe < 0 ? 'Over what is safe by' : 'Safe to spend'}</span>
+          <span className={`text-xl font-semibold tabular-nums ${safe.safe < 0 ? 'text-red-600' : 'text-life-800 dark:text-life-50'}`} data-safe-number>{money(Math.abs(safe.safe), sign)}</span>
+        </div>
+        <button type="button" onClick={() => setOpen(!open)} aria-expanded={open} data-how-adds className="flex min-h-[44px] w-full items-center text-left text-sm text-life-600 hover:underline dark:text-life-200">How it adds up</button>
+        {open && (
+          <div className="pb-2" data-safe-lines>
+            <dl className="divide-y divide-life-100 dark:divide-life-800">
+              {line('Income this month', safe.income, '+ ')}
+              {line('Bills', safe.bills, '− ')}
+              {line('Goals ask this month', safe.goals.total, '− ')}
+              {line('Spent so far', safe.spent, '− ')}
+              <div className="flex items-baseline justify-between gap-2 py-1"><dt className="text-sm font-semibold text-life-800 dark:text-life-50">{safe.safe < 0 ? 'Over by' : 'Safe to spend'}</dt><dd className="tabular-nums text-sm font-semibold text-life-800 dark:text-life-50">{money(Math.abs(safe.safe), sign)}</dd></div>
+            </dl>
+            {goalsLine}
+            <div className="mt-2 border-t border-life-100 pt-2 dark:border-life-800" data-how-more>{extra}</div>
+          </div>
+        )}
+      </div>
+    );
+  }
   return (
     <div className="rounded-xl bg-life-50 px-3 py-1 dark:bg-life-900" data-safe>
       <button type="button" onClick={() => setOpen(!open)} aria-expanded={open} className="flex min-h-[44px] w-full items-center justify-between gap-2 text-left">
@@ -47,7 +73,7 @@ export function SafeToSpend({ safe }) {
           {line('Goals ask this month', safe.goals.total, '− ')}
           {line('Spent so far', safe.spent, '− ')}
           <div className="flex items-baseline justify-between gap-2 py-1"><dt className="text-sm font-semibold text-life-800 dark:text-life-50">{safe.safe < 0 ? 'Over by' : 'Safe to spend'}</dt><dd className="tabular-nums text-sm font-semibold text-life-800 dark:text-life-50">{money(Math.abs(safe.safe), sign)}</dd></div>
-          {safe.goals.lines.length > 0 && <div className="pt-1 text-xs text-gray-500 dark:text-life-300">Goals: {safe.goals.lines.map((g) => `${g.name} ${money(g.cents, sign)}`).join(', ')}. Spending counted against a plan's own goal is not counted again here.</div>}
+          {goalsLine}
         </dl>
       )}
     </div>

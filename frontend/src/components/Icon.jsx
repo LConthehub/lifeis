@@ -1,6 +1,6 @@
 import { Fragment } from 'react';
 import {
-  Archive, Bell, ChefHat, Bird, BookOpen, Cake, CalendarDays, Camera, Car, Cat, Check, CircleHelp, Clapperboard, Cloud, CloudDrizzle, CloudFog, CloudHail, CloudLightning, CloudRain,
+  Archive, Bell, ChefHat, Bird, BookOpen, Cake, CalendarDays, Camera, Car, Cat, Check, CircleHelp, Clapperboard, ClipboardCheck, Cloud, CloudDrizzle, CloudFog, CloudHail, CloudLightning, CloudRain,
   CloudSnow, CloudSun, CloudSunRain, CornerUpRight, Dog, FileText, Film, Fish, Flag, Gamepad2, Hammer, House, Hourglass, Image, Landmark, Link2, ListChecks,
   Lock, Mail, MapPin, Megaphone, MessageCircle, Music, Package, PackageCheck, Paperclip, PawPrint, PenLine, Phone, Pin, Plus, Rabbit, Receipt,
   Refrigerator, Repeat, Search, Settings, ShieldCheck, ShoppingCart, Siren, Smartphone, Sparkles, Sun, Tag, Thermometer, Ticket, Trophy, Truck, Tv,
@@ -18,7 +18,7 @@ const MEANINGS = {
   event: Pin, outside: CalendarDays, date: CalendarDays, meal: Utensils, session: Hammer, due: Hourglass, upkeep: Wrench,
   use_by: Refrigerator, media: Clapperboard, plan: Sparkles, care: Users,
   // Other meanings the pages share
-  birthday: Cake, bill: Receipt, renewal: Repeat, chore: Wrench, project: Hammer, thing: Package, pet: PawPrint,
+  birthday: Cake, bill: Receipt, renewal: Repeat, chore: ClipboardCheck, project: Hammer, thing: Package, pet: PawPrint,
   title: Clapperboard, routine: ListChecks, coupon: Ticket, done: Check,
   // Where, what is in the photo, and the tools
   place: MapPin, scan: Camera, photo: Image, assistant: MessageCircle, bank: Landmark, car: Car, phone: Smartphone, home: House,

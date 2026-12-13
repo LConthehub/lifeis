@@ -97,7 +97,25 @@ export function MonthBudget({ month }) {
         <h2 className="mr-auto font-semibold text-life-800 dark:text-life-50">The month's budget</h2>
         <Link to="/money/income" className="inline-flex min-h-[44px] items-center text-sm text-life-600 hover:underline dark:text-life-200">Income and bills</Link>
       </div>
-      <SafeToSpend safe={b.safe} />
+      <SafeToSpend safe={b.safe} extra={(
+        <>
+          <dl className="divide-y divide-life-100 dark:divide-life-800" data-budget-math>
+            {row('Income', b.income.total, '+ ')}
+            {row('Bills due', b.bills.total, '− ')}
+            {row(b.past ? 'Spent' : 'Planned spending', b.spending, '− ')}
+            {(b.projects.spent > 0 || b.projects.coming > 0) && (
+              <div className="flex items-baseline justify-between gap-2 py-1.5 pl-4" data-projects-line>
+                <dt className="text-sm text-gray-600 dark:text-life-100">Projects <span className="text-xs text-gray-500 dark:text-life-300">paid, already in the spending{b.projects.coming > 0 ? `; ${money(b.projects.coming, sign)} coming` : ''}</span></dt>
+                <dd className="tabular-nums text-sm text-gray-800 dark:text-life-50">{money(b.projects.spent, sign)}</dd>
+              </div>
+            )}
+            {row('Put into goals', b.saved.total, '− ')}
+            {b.goals_spent > 0 && <div className="flex items-baseline justify-between gap-2 py-1.5 pl-4" data-goals-spent><dt className="text-sm text-gray-600 dark:text-life-100">Spent from plans' goals <span className="text-xs text-gray-500 dark:text-life-300">not counted above</span></dt><dd className="tabular-nums text-sm text-gray-800 dark:text-life-50">{money(b.goals_spent, sign)}</dd></div>}
+            <div className="flex items-baseline justify-between gap-2 py-2"><dt className="text-sm font-semibold text-life-800 dark:text-life-50">{b.left_over < 0 ? 'Short by' : 'Left over'}</dt><dd className="tabular-nums" data-left-over><Left cents={b.left_over} sign={sign} /></dd></div>
+          </dl>
+          <p className="text-xs text-gray-500 dark:text-life-100">{b.past ? `This month is over, so spending is what was spent (${money(b.spent, sign)}).` : `Spending counts the larger of what is planned in the categories (${money(b.planned.total, sign)}) and what was spent (${money(b.spent, sign)}).`} It leaves out a bill you paid through spending, since the bill is counted already.</p>
+        </>
+      )} />
       {asked.map((g) => <div key={g.id} className="mt-2"><GoalQuestion goal={g} sign={sign} onDone={load} /></div>)}
       {asking.length > 0 && (
         <div className="mt-3" data-goal-asks>
@@ -116,21 +134,6 @@ export function MonthBudget({ month }) {
         </div>
       )}
       {error && <p className="text-sm text-red-600" role="alert">{error}</p>}
-      <dl className="mt-2 divide-y divide-life-100 dark:divide-life-800">
-        {row('Income', b.income.total, '+ ')}
-        {row('Bills due', b.bills.total, '− ')}
-        {row(b.past ? 'Spent' : 'Planned spending', b.spending, '− ')}
-        {(b.projects.spent > 0 || b.projects.coming > 0) && (
-          <div className="flex items-baseline justify-between gap-2 py-1.5 pl-4" data-projects-line>
-            <dt className="text-sm text-gray-600 dark:text-life-100">Projects <span className="text-xs text-gray-500 dark:text-life-300">paid, already in the spending{b.projects.coming > 0 ? `; ${money(b.projects.coming, sign)} coming` : ''}</span></dt>
-            <dd className="tabular-nums text-sm text-gray-800 dark:text-life-50">{money(b.projects.spent, sign)}</dd>
-          </div>
-        )}
-        {row('Put into goals', b.saved.total, '− ')}
-        {b.goals_spent > 0 && <div className="flex items-baseline justify-between gap-2 py-1.5 pl-4" data-goals-spent><dt className="text-sm text-gray-600 dark:text-life-100">Spent from plans' goals <span className="text-xs text-gray-500 dark:text-life-300">not counted above</span></dt><dd className="tabular-nums text-sm text-gray-800 dark:text-life-50">{money(b.goals_spent, sign)}</dd></div>}
-        <div className="flex items-baseline justify-between gap-2 py-2"><dt className="text-sm font-semibold text-life-800 dark:text-life-50">{b.left_over < 0 ? 'Short by' : 'Left over'}</dt><dd className="tabular-nums" data-left-over><Left cents={b.left_over} sign={sign} /></dd></div>
-      </dl>
-      <p className="text-xs text-gray-500 dark:text-life-100">{b.past ? `This month is over, so spending is what was spent (${money(b.spent, sign)}).` : `Spending counts the larger of what is planned in the categories (${money(b.planned.total, sign)}) and what was spent (${money(b.spent, sign)}).`} It leaves out a bill you paid through spending, since the bill is counted already.</p>
 
       <h3 className="mt-3 text-sm font-semibold text-life-800 dark:text-life-50">Coming in</h3>
       {b.income.lines.length === 0 ? <p className="text-sm text-gray-500 dark:text-life-300">Nothing comes in this month. <Link to="/money/income" className="underline">Add income</Link></p> : (

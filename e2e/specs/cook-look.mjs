@@ -29,6 +29,7 @@ const cake = await send('POST', '/api/kitchen/recipes', { title: 'Pound cake', s
 await send('POST', '/api/kitchen/plan', { day: today, meal: 'dinner', recipe_id: cake.id });
 
 await page.goto(base + '/week'); await wait(1200);
+await page.getByRole('button', { name: 'More for Pound cake' }).first().click(); await wait(200); // "Cook this meal" is the main button; Cooked is under More
 await page.getByRole('button', { name: 'Cooked', exact: true }).click(); await wait(1200);
 const look = flat(await dialog.innerText());
 say('eggs on two lines are taken as one: 4, leaving 8', /eggs 4 You have 12\. That leaves 8\./.test(look));

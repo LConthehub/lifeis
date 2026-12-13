@@ -28,7 +28,7 @@ For plants outdoors, half an inch of rain or more counts as watering. Those plan
 
 Under the plants, give your **Last spring frost** and **First fall frost**. Type them, or, if you have turned on the weather (on a Life Is you host), choose **Work them out from the weather**. In the phone app, you type them. That asks the weather service for the lowest temperature of each day of the last ten years in your town, and the page says exactly what it sends before you do. Planting times are weeks before or after those dates.
 
-With frost dates set, the **This week** part of the Garden card tells you what to sow, plant, prune or feed this week, and when frost or heat is coming.
+With frost dates set, the **This week** part of the Garden card tells you what to sow, plant, prune or feed this week, and when frost or heat is coming. When there is nothing to do, the card is not shown.
 
 ## Each plant's page
 

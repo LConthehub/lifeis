@@ -3,7 +3,7 @@ import { Link, Navigate, useNavigate, useParams } from 'react-router-dom';
 import Icon from '../components/Icon';
 import axios from 'axios';
 import Scanner from '../components/Scanner';
-import { HowThisWorks, buttonClass, quietButtonClass, cardClass, inputClass, errorMessage } from '../components/ui';
+import { HowThisWorks, MoreTools, buttonClass, quietButtonClass, cardClass, inputClass, errorMessage } from '../components/ui';
 import { countWords, placeCounts, withInside } from '../placeCounts';
 import { serverOrigin } from '../where';
 import { PrintInk, PrintStyleChoice } from '../print/PrintFrame';
@@ -97,8 +97,10 @@ export function PlacePage() {
           <Link to={`/things/places/${id}/fill`} className={`${buttonClass} min-h-[44px] leading-[28px]`}><Icon of="scan" /> Fill this place</Link>
           {(place.parent_id === null || inside.length > 0 || things.length > 0) && <Link to={`/things/places/${id}/map`} className={`${quietButtonClass} min-h-[44px] leading-[28px]`}>Map</Link>}
           <Link to={`/things/places/${id}/walk`} className={`${quietButtonClass} min-h-[44px] leading-[28px]`}>Walk through this room</Link>
-          <Link to={`/things/places/stickers?only=${id}`} className={`${quietButtonClass} min-h-[44px] leading-[28px]`}>Print its sticker</Link>
-          {things.length > 0 && <Link to={`/things/stickers?place=${id}`} className={`${quietButtonClass} min-h-[44px] leading-[28px]`}>Stickers for what's here</Link>}
+          <MoreTools>
+            <Link to={`/things/places/stickers?only=${id}`} className={`${quietButtonClass} min-h-[44px] leading-[28px]`}>Print its sticker</Link>
+            {things.length > 0 && <Link to={`/things/stickers?place=${id}`} className={`${quietButtonClass} min-h-[44px] leading-[28px]`}>Stickers for what's here</Link>}
+          </MoreTools>
         </div>
         <input value={find} onChange={(e) => setFind(e.target.value)} aria-label={`Find in the ${place.name.toLowerCase()}`} placeholder={`Find in the ${place.name.toLowerCase()}`} className={`${inputClass} min-h-[44px]`} />
         {tabs.length > 0 ? <Chips tabs={tabs} tab={here} onTab={setTab} /> : <p className={quiet}>{word ? 'Nothing here matches that.' : 'Nothing is kept here yet.'}</p>}

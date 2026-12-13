@@ -119,6 +119,7 @@ await shoot('project-over');
 spending = await send('GET', `/api/money?month=${month}`);
 check('the paid cost is one spending entry, in no plain list', spending.projects.lines.filter((l) => l.label === 'Wood').length === 1 && spending.entries.filter((e) => e.label === 'Wood').length === 0 && spending.total.spent === 583 + 1200 + 15000, JSON.stringify(spending.projects));
 await page.goto(base + '/money'); await wait(1500);
+await page.locator('[data-how-adds]').first().click(); await wait(300); // the math sits behind "How it adds up"
 const budgetText = await text('[data-budget-month]');
 check('the budget month has a Projects line for it, and the stain is coming', /Projects paid, already in the spending; \$20\.00 coming \$150\.00/.test(budgetText), budgetText);
 await page.locator('[data-budget-month]').scrollIntoViewIfNeeded();

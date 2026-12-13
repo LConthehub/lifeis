@@ -270,7 +270,7 @@ export default function PlansPage() {
   };
   const group = (title, list) => list.length > 0 && (
     <section className="space-y-2" aria-label={title}>
-      <h2 className="text-xs font-semibold uppercase tracking-wide text-life-700 dark:text-life-200">{title}</h2>
+      <h2 className="text-xs font-semibold text-life-700 first-letter:uppercase dark:text-life-200">{title}</h2>
       <ul className="space-y-2">{list.map(row)}</ul>
     </section>
   );
@@ -287,7 +287,7 @@ export default function PlansPage() {
         </select>
       </div>
         <MoreTools startOpen={Boolean(tag) || sel.on}>
-          <TagFilter value={tag} onChange={setTag} />
+          <TagFilter kind="plan" value={tag} onChange={setTag} />
           {plainIds.length > 0 && <SelectButton sel={sel} />}
           <Link to="/plans/holidays" className="inline-flex min-h-[44px] items-center text-sm text-life-700 hover:underline dark:text-life-100">Holidays</Link>
           <Link to="/plans/trips" className="inline-flex min-h-[44px] items-center text-sm text-life-700 hover:underline dark:text-life-100">Trips</Link>

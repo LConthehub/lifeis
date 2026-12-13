@@ -159,7 +159,7 @@ function Sharing({ manual, onChanged }) {
     <section className={`${cardClass} space-y-2 print:hidden`} aria-label="Sharing">
       <div className="flex items-baseline gap-2">
         <h2 className="flex-1 font-semibold text-life-800 dark:text-life-50">Share it by a link</h2>
-        <span className={`rounded px-1.5 text-[11px] ${share.on ? 'bg-life-100 text-life-700' : 'bg-gray-100 text-gray-600'}`}>{share.on ? 'On' : 'Off'}</span>
+        {share.on && <span className="rounded bg-life-100 px-1.5 text-[11px] text-life-700">On</span>}
       </div>
       {share.on ? (
         <>

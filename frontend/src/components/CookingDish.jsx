@@ -37,7 +37,7 @@ function IngredientsOne({ dish, used, act }) {
   return (
     <ul className="space-y-1">
       {dish.recipe.ingredients.map((l, i) => (l.is_heading
-        ? <li key={`h${l.id}`} className="px-1 pt-3 text-sm font-semibold uppercase tracking-wide text-life-600 dark:text-life-300">{l.text}</li>
+        ? <li key={`h${l.id}`} className="px-1 pt-3 text-sm font-semibold text-life-600 first-letter:uppercase dark:text-life-300">{l.text}</li>
         : (
           <li key={`i${l.id}`} data-used={used.has(i) ? '1' : undefined}
             className={`flex items-start gap-2 rounded-xl px-1 ${used.has(i) ? 'bg-honey-100 dark:bg-honey-700' : ''}`}>
@@ -76,7 +76,7 @@ export function OneStep({ dish, adult, cook, act, showIng, undoReady }) {
           {cur ? (
             <>
               <p className="text-sm text-gray-600 dark:text-life-200" data-step-count>{t('Step {n} of {total}', { n: at + 1, total: real.length })}</p>
-              {headingBefore(dish.data.steps, cur.position) && <p className="mt-2 text-sm font-semibold uppercase tracking-wide text-life-600 dark:text-life-300">{headingBefore(dish.data.steps, cur.position)}</p>}
+              {headingBefore(dish.data.steps, cur.position) && <p className="mt-2 text-sm font-semibold text-life-600 first-letter:uppercase dark:text-life-300">{headingBefore(dish.data.steps, cur.position)}</p>}
               <p className="mt-2 whitespace-pre-wrap break-words text-3xl leading-snug text-gray-900 dark:text-life-50 md:text-4xl" data-step-text>{cur.text}</p>
               {cur.uses.length > 0 && (
                 <div className="mt-4 rounded-2xl bg-honey-100 px-4 py-3 text-gray-900 dark:bg-honey-700 dark:text-white" data-uses>
@@ -153,7 +153,7 @@ export function AllSteps({ dish, adult, cook, act }) {
             </h2>
             <ul className="space-y-1">
               {dish.recipe.ingredients.map((l, i) => (l.is_heading
-                ? <li key={`h${l.id}`} className="px-3 pt-3 text-sm font-semibold uppercase tracking-wide text-life-600 dark:text-life-300">{l.text}</li>
+                ? <li key={`h${l.id}`} className="px-3 pt-3 text-sm font-semibold text-life-600 first-letter:uppercase dark:text-life-300">{l.text}</li>
                 : row(`i${i}`, ticked.has(i), () => act.toggleIngredient(i), <>{l.text}{l.scaled && <span className="ml-2 whitespace-nowrap rounded bg-honey-100 px-1.5 text-base text-honey-700">{l.scaled}</span>}</>)))}
             </ul>
           </section>
@@ -164,7 +164,7 @@ export function AllSteps({ dish, adult, cook, act }) {
           {differs && <p className="mb-1 px-3 text-sm text-gray-600 dark:text-life-200" data-servings-line>{t('Numbers written inside a step’s words are not changed.')}</p>}
           <ol className="space-y-1">
             {steps.map((s) => (s.is_heading
-              ? <li key={`h${s.position}`} className="px-3 pt-3 text-sm font-semibold uppercase tracking-wide text-life-600 dark:text-life-300">{s.text}</li>
+              ? <li key={`h${s.position}`} className="px-3 pt-3 text-sm font-semibold text-life-600 first-letter:uppercase dark:text-life-300">{s.text}</li>
               : row(`s${s.position}`, doneSteps.has(s.position), () => tick(s.position),
                 <><span className="mr-2 font-semibold text-life-600 dark:text-life-300">{++n}.</span>{s.text}</>,
                 <>

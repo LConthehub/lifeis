@@ -52,7 +52,7 @@ export default {
   'What was read (fix anything obvious: the name first, then the ingredients, then the method)': 'Lo que se leyó (corrige lo que se vea mal: primero el nombre, luego los ingredientes, luego el procedimiento)',
   'Make it a recipe': 'Convertir en receta',
   "Couldn't read that": 'No se pudo leer eso',
-  'Paste a recipe from anywhere: the name on the first line, then the ingredients and the method. Headings like "Ingredients" and "Method" help. Or paste recipe JSON from the Nextcloud Cookbook app or a recipe website. Nothing is shortened or rewritten, and what you paste is kept alongside.': 'Pega una receta de donde sea: el nombre en la primera línea, luego los ingredientes y el procedimiento. Ayudan los títulos como "Ingredientes" y "Procedimiento". O pega JSON de receta de la app Nextcloud Cookbook o de un sitio de recetas. Nada se acorta ni se reescribe, y lo que pegas se guarda aparte.',
+  'Paste a recipe from anywhere: the name on the first line, then the ingredients and the method. Headings like "Ingredients" and "Method" help. Or paste the text of a recipe file from another app or a recipe website. Nothing is shortened or rewritten, and what you paste is kept alongside.': 'Pega una receta de donde sea: el nombre en la primera línea, luego los ingredientes y el procedimiento. Ayudan los títulos como "Ingredientes" y "Procedimiento". O pega el texto de un archivo de receta de otra app o de un sitio de recetas. Nada se acorta ni se reescribe, y lo que pegas se guarda aparte.',
   'Recipe text': 'Texto de la receta',
   'Import it': 'Importar',
 

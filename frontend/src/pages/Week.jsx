@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import axios from 'axios';
 import { CopyWeek, Templates, copiedMessage, mondayOf } from '../components/WeekTools';
@@ -204,18 +204,21 @@ export default function Week() {
                           <p key={p.key} data-prep-line className="pl-[5.5rem] text-xs text-gray-600 dark:text-life-200">{p.words}: {p.label}</p>
                         )
                       ))}
-                      <div className="flex flex-wrap items-center gap-1 pl-[5.5rem]">
-                        {canMove(m) && <button type="button" onClick={() => setMoving(m)} data-move-meal aria-label={t('Move {title} to another day', { title: m.recipe_title || m.title })} className="min-h-[44px] min-w-[44px] rounded-lg px-3 text-sm text-life-600 hover:underline dark:text-life-200">{t('Move')}</button>}
-                        {adult && <button type="button" onClick={() => setChanging(m)} className="min-h-[44px] min-w-[44px] rounded-lg px-3 text-sm text-life-600 hover:underline dark:text-life-200" aria-label={t('Change {title}', { title: m.recipe_title || m.title })}>{t('Change')}</button>}
-                        {!m.cooked_on && <button type="button" onClick={() => setPrepFor(m)} className="min-h-[44px] min-w-[44px] rounded-lg px-3 text-sm text-life-600 hover:underline dark:text-life-200" title={t('When you eat it, and things to do ahead')}>{t('Prep')}</button>}
-                        {cookable(todays, m).length > 0 && todays.findIndex((x) => x.meal === m.meal) === todays.indexOf(m) && (
-                          <button type="button" onClick={() => setCookingMeal(cookable(todays, m))} aria-label={t('Cook this meal: {meal} on {day}', { meal: mealLabel(m), day: d.toLocaleDateString(dateLocale(), { weekday: 'long' }) })}
-                            className="min-h-[44px] min-w-[44px] rounded-lg px-3 text-sm font-semibold text-life-700 hover:underline dark:text-life-100">{t('Cook this meal')}</button>
-                        )}
-                        {m.leftover_id && !m.cooked_on && <button type="button" onClick={() => ate(m)} className="min-h-[44px] min-w-[44px] rounded-lg px-3 text-sm text-life-600 hover:underline dark:text-life-200" title={t('Close it as eaten')}>{t('Ate it')}</button>}
-                        {m.recipe_id && !m.cooked_on && <button type="button" onClick={() => cooked(m)} className="min-h-[44px] min-w-[44px] rounded-lg px-3 text-sm text-life-600 hover:underline dark:text-life-200" title={t('Take what it used out of the pantry')}>{t('Cooked')}</button>}
-                        <button type="button" onClick={() => remove(m)} className="min-h-[44px] min-w-[44px] rounded-lg px-3 text-sm text-gray-500 hover:text-red-600 dark:text-life-300" aria-label={t('Remove')}>{t('Remove')}</button>
-                      </div>
+                      {(() => {
+                        const small = 'min-h-[44px] min-w-[44px] rounded-lg px-3 text-sm text-life-600 hover:underline dark:text-life-200';
+                        const move = canMove(m) && <button key="move" type="button" onClick={() => setMoving(m)} data-move-meal aria-label={t('Move {title} to another day', { title: m.recipe_title || m.title })} className={small}>{t('Move')}</button>;
+                        const change = adult && <button key="change" type="button" onClick={() => setChanging(m)} className={small} aria-label={t('Change {title}', { title: m.recipe_title || m.title })}>{t('Change')}</button>;
+                        const prep = !m.cooked_on && <button key="prep" type="button" onClick={() => setPrepFor(m)} className={small} title={t('When you eat it, and things to do ahead')}>{t('Prep')}</button>;
+                        const cookMeal = cookable(todays, m).length > 0 && todays.findIndex((x) => x.meal === m.meal) === todays.indexOf(m)
+                          && <button key="cook" type="button" onClick={() => setCookingMeal(cookable(todays, m))} aria-label={t('Cook this meal: {meal} on {day}', { meal: mealLabel(m), day: d.toLocaleDateString(dateLocale(), { weekday: 'long' }) })}
+                            className="min-h-[44px] min-w-[44px] rounded-lg px-3 text-sm font-semibold text-life-700 hover:underline dark:text-life-100">{t('Cook this meal')}</button>;
+                        const ateIt = m.leftover_id && !m.cooked_on && <button key="ate" type="button" onClick={() => ate(m)} className={small} title={t('Close it as eaten')}>{t('Ate it')}</button>;
+                        const cookedIt = m.recipe_id && !m.cooked_on && <button key="cooked" type="button" onClick={() => cooked(m)} className={small} title={t('Take what it used out of the pantry')}>{t('Cooked')}</button>;
+                        const removeIt = <button key="remove" type="button" onClick={() => remove(m)} className="min-h-[44px] min-w-[44px] rounded-lg px-3 text-sm text-gray-500 hover:text-red-600 dark:text-life-300" aria-label={t('Remove')}>{t('Remove')}</button>;
+                        // One main action for the meal's state; everything else is under More.
+                        const first = ateIt || cookMeal || cookedIt || null;
+                        return <MealActions title={m.recipe_title || m.title} main={first} more={[move, change, prep, cookMeal, ateIt, cookedIt, removeIt].filter((b) => b && b !== first)} />;
+                      })()}
                     </li>
                   ))}
                 </ul>
@@ -253,6 +256,27 @@ export default function Week() {
           <MealForm day={changing.day} meal={changing} names={names} onDone={() => { setChanging(null); load(); }} />
         </Modal>
       )}
+    </div>
+  );
+}
+
+/** A meal row's actions: the one main button for the meal's state, and a More button that holds the rest. It closes on a tap outside and on Escape. */
+function MealActions({ main, more, title }) {
+  const [open, setOpen] = useState(false);
+  const box = useRef(null);
+  useEffect(() => {
+    if (!open) return undefined;
+    const outside = (e) => { if (box.current && !box.current.contains(e.target)) setOpen(false); };
+    const escape = (e) => { if (e.key === 'Escape') setOpen(false); };
+    document.addEventListener('pointerdown', outside);
+    document.addEventListener('keydown', escape);
+    return () => { document.removeEventListener('pointerdown', outside); document.removeEventListener('keydown', escape); };
+  }, [open]);
+  return (
+    <div ref={box} className="flex flex-wrap items-center gap-1 pl-[5.5rem]" data-meal-actions>
+      {main}
+      {more.length > 0 && <button type="button" aria-expanded={open} aria-label={t('More for {title}', { title })} onClick={() => setOpen(!open)} className="min-h-[44px] min-w-[44px] rounded-lg px-3 text-sm text-life-600 hover:underline dark:text-life-200" data-meal-more>{t('More')} <span aria-hidden="true">{open ? '▴' : '▾'}</span></button>}
+      {open && <div role="group" aria-label={t('More')} className="flex basis-full flex-wrap items-center gap-1" onClick={() => setOpen(false)}>{more}</div>}
     </div>
   );
 }

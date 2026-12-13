@@ -64,14 +64,14 @@ const pdf = async (name) => {
   return (bytes.toString('latin1').match(/\/Type\s*\/Page[^s]/g) ?? []).length;
 };
 const picture = (name) => page.screenshot({ path: `${out}/${name}.png`, fullPage: true });
-const setStyle = async (label) => { if (!(await page.getByLabel('Print style').count())) { await page.getByRole('button', { name: 'Print', exact: true }).click(); await wait(200); } await page.getByLabel('Print style').selectOption({ label }); await wait(150); };
+const setStyle = async (label) => { if (!(await page.getByLabel('Print style').count())) { await openMore(); await page.getByRole('button', { name: 'Print', exact: true }).click(); await wait(200); } await page.getByLabel('Print style').selectOption({ label }); await wait(150); };
 const open = async (url) => { await asScreen(); await page.goto(base + url); await wait(1800); };
 
 // ---- the shared frame and the three styles, on the recipe page ----
 await open(`/recipes/${lemon.id}?print=page`);
 await page.evaluate(() => localStorage.removeItem('lifeis.printStyle'));
 await page.reload(); await wait(1500);
-await page.getByRole('button', { name: 'Print', exact: true }).click(); await wait(300);
+await openMore(); await page.getByRole('button', { name: 'Print', exact: true }).click(); await wait(300);
 check('Print style says "Life Is look" first, with plain chocolate and plain black after it',
   (await page.getByLabel('Print style').locator('option').allInnerTexts()).join('|') === 'Life Is look|Plain chocolate|Plain black' && (await page.getByLabel('Print style').inputValue()) === 'life');
 await page.getByRole('button', { name: 'Recipe page (letter)' }).click(); await wait(500);
@@ -115,7 +115,7 @@ for (const [label, ink, file] of [['Plain chocolate', 'rgb(66, 42, 23)', 'chocol
 await asScreen();
 check('the choice is remembered on this device', (await page.evaluate(() => localStorage.getItem('lifeis.printStyle'))) === 'black');
 await page.reload(); await wait(1500);
-await page.getByRole('button', { name: 'Print', exact: true }).click();
+await openMore(); await page.getByRole('button', { name: 'Print', exact: true }).click();
 check('and is still there after the page is opened again', (await page.getByLabel('Print style').inputValue()) === 'black');
 await setStyle('Life Is look');
 

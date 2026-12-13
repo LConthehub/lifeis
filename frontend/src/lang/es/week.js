@@ -31,6 +31,7 @@ export default {
   'Cooked': 'Cocinado',
   'Move': 'Mover',
   'Move {title} to another day': 'Mover {title} a otro día',
+  'More for {title}': 'Más para {title}',
   'Move {title}': 'Mover {title}',
   'Now on {day}. Pick the day it goes to.': 'Ahora está el {day}. Elige el día al que pasa.',
   'Change {title}': 'Cambiar {title}',

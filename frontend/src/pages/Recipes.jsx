@@ -2,7 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import Icon from '../components/Icon';
 import axios from 'axios';
-import { inApp, onDevice } from '../where';
+import { onDevice } from '../where';
 import CookingView from '../components/CookingView';
 import Picture from '../components/Picture';
 import RecipeFile from '../components/RecipeFile';
@@ -36,6 +36,8 @@ export default function Recipes() {
   const [tag, setTag] = useState('');
   // Only the recipes with a star on them: the household's go-tos and the person's own.
   const [starred, setStarred] = useState(false);
+  // The Starred toggle shows only once a recipe has a star (or while it is on).
+  const [anyStar, setAnyStar] = useState(false);
   // With an allergen watched: mark the recipes that hold a watched word, and offer to hide them.
   const flagged = useFlaggedRecipes();
   const [hideFlagged, setHideFlagged] = useState(false);
@@ -43,7 +45,11 @@ export default function Recipes() {
   const [modal, setModal] = useState(null);
   const navigate = useNavigate();
   const load = useCallback(() => {
-    axios.get('/api/kitchen/recipes', { params: { q: q || undefined, tag: tag || undefined, starred: starred ? 1 : undefined } }).then(({ data }) => setRows(data)).catch(() => setRows([]));
+    axios.get('/api/kitchen/recipes', { params: { q: q || undefined, tag: tag || undefined, starred: starred ? 1 : undefined } }).then(({ data }) => {
+      setRows(data);
+      const some = data.some((r) => r.go_to || r.starred);
+      if (some) setAnyStar(true); else if (!q && !tag && !starred) setAnyStar(false);
+    }).catch(() => setRows([]));
   }, [q, tag, starred]);
   useEffect(() => { const wait = setTimeout(load, 200); return () => clearTimeout(wait); }, [load]);
   return (
@@ -54,13 +60,13 @@ export default function Recipes() {
       </div>
       <div className="flex flex-wrap items-center gap-2">
         <input value={q} onChange={(e) => setQ(e.target.value)} placeholder={t('Find a recipe or an ingredient')} aria-label={t('Search recipes')} className={`${inputClass} max-w-sm`} />
-        <button type="button" aria-pressed={starred} onClick={() => setStarred((on) => !on)} data-starred-filter
+        {(anyStar || starred) && <button type="button" aria-pressed={starred} onClick={() => setStarred((on) => !on)} data-starred-filter
           className={`inline-flex min-h-[44px] items-center gap-2 rounded-lg border px-3 py-2 text-sm font-medium ${starred ? 'border-life-600 bg-life-100 text-life-800 dark:border-life-300 dark:bg-life-700 dark:text-life-50' : 'border-life-200 text-life-700 hover:bg-life-50 dark:border-life-700 dark:text-life-100 dark:hover:bg-life-800'}`}>
           <StarMark filled={starred} size={18} /> {starred ? t('Starred: on') : t('Starred: off')}
-        </button>
+        </button>}
         <MoreTools startOpen={Boolean(tag) || sel.on}>
           <button type="button" onClick={() => setModal('import')} className={`${quietButtonClass} min-h-[44px]`}>{t('Import one')}</button>
-          <TagFilter value={tag} onChange={setTag} />
+          <TagFilter kind="recipe" value={tag} onChange={setTag} />
           {flagged.on && <button type="button" aria-pressed={hideFlagged} onClick={() => setHideFlagged((on) => !on)} className={`${quietButtonClass} min-h-[44px]`} data-allergy-hide>{hideFlagged ? t('Hide ones with a watched word found: on') : t('Hide ones with a watched word found: off')}</button>}
           {rows && rows.length > 0 && <SelectButton sel={sel} />}
         </MoreTools>
@@ -97,11 +103,6 @@ export default function Recipes() {
             </li>
           ))}
         </ul>
-      )}
-      {!inApp() && (
-        <p className="text-xs text-gray-500 dark:text-life-300">
-          {rich(t('{link} as Nextcloud Cookbook folders. Unzip into the Recipes folder in your Nextcloud.'), { link: <a href="/api/kitchen/recipes-export.zip" className="underline">{t('Download all recipes')}</a> })}
-        </p>
       )}
       {modal === 'new' && (
         <Modal title={t('New recipe')} onClose={() => setModal(null)} wide>
@@ -275,7 +276,7 @@ function ImportForm({ onDone }) {
   return (
     <form onSubmit={submit} className="space-y-3">
       <p className="text-sm text-gray-600 dark:text-life-100">
-        {t('Paste a recipe from anywhere: the name on the first line, then the ingredients and the method. Headings like "Ingredients" and "Method" help. Or paste recipe JSON from the Nextcloud Cookbook app or a recipe website. Nothing is shortened or rewritten, and what you paste is kept alongside.')}
+        {t('Paste a recipe from anywhere: the name on the first line, then the ingredients and the method. Headings like "Ingredients" and "Method" help. Or paste the text of a recipe file from another app or a recipe website. Nothing is shortened or rewritten, and what you paste is kept alongside.')}
       </p>
       <textarea required rows={14} value={text} onChange={(e) => setText(e.target.value)} className={`${inputClass} font-mono text-xs`} aria-label={t('Recipe text')} />
       {error && <p className="text-sm text-red-600">{error}</p>}
@@ -434,12 +435,14 @@ export function RecipePage() {
         <button type="button" onClick={() => setCooking(true)} className={buttonClass}>{t('Start cooking')}</button>
         <button type="button" onClick={() => setModal('plan')} className={quietButtonClass}>{t('Add to the week')}</button>
         <button type="button" onClick={() => setModal('edit')} className={quietButtonClass}>{t('Edit')}</button>
+        <MoreTools startOpen={way !== null}>
+          <PrintMenu inline ways={[['page', t('Recipe page (letter)')], ['card', t('Recipe card (4 x 6 inch)')]]} onPrint={(id) => printSoon(setWay, id)}>
+            <p className="text-sm text-gray-600 dark:text-life-100">
+              {rich(t('{page}: the title, the picture, the ingredients beside the steps, and the notes. {card}: 4 x 6 inch cards, two to a letter sheet with cut lines, and a second card when it runs long. They are made here and go nowhere.'), { page: <b>{t('Recipe page')}</b>, card: <b>{t('Recipe card')}</b> })}
+            </p>
+          </PrintMenu>
+        </MoreTools>
       </div>
-      <PrintMenu ways={[['page', t('Recipe page (letter)')], ['card', t('Recipe card (4 x 6 inch)')]]} onPrint={(id) => printSoon(setWay, id)}>
-        <p className="text-sm text-gray-600 dark:text-life-100">
-          {rich(t('{page}: the title, the picture, the ingredients beside the steps, and the notes. {card}: 4 x 6 inch cards, two to a letter sheet with cut lines, and a second card when it runs long. They are made here and go nowhere.'), { page: <b>{t('Recipe page')}</b>, card: <b>{t('Recipe card')}</b> })}
-        </p>
-      </PrintMenu>
       {r.description && <p className="whitespace-pre-wrap text-gray-700 dark:text-life-100">{r.description}</p>}
       <div className="space-y-2" data-section="picture">
         {r.has_photo && <Picture src={photoAddress(r)} alt={r.title} loading="lazy" decoding="async" className="max-h-72 w-full rounded-xl bg-life-50 object-contain dark:bg-life-700 sm:max-w-md" />}
@@ -465,7 +468,7 @@ export function RecipePage() {
           </div>
           <ul className="space-y-1 text-sm">
             {r.ingredients.map((l) => (l.is_heading
-              ? <li key={l.id} className="pt-2 text-xs font-semibold uppercase tracking-wide text-life-600 dark:text-life-300">{l.text}</li>
+              ? <li key={l.id} className="pt-2 text-xs font-semibold text-life-600 first-letter:uppercase dark:text-life-300">{l.text}</li>
               : <li key={l.id} className="text-gray-800 dark:text-life-50">{l.text}{l.scaled && <span className="ml-2 rounded bg-honey-100 px-1.5 text-xs text-honey-700">{l.scaled}</span>}<LineFlags flags={allergy.flags[String(l.id)]} /></li>))}
           </ul>
           {!r.ingredients.some((l) => !l.is_heading) && <button type="button" onClick={() => setModal('edit')} data-prompt="ingredients" className="inline-flex min-h-11 items-center text-sm text-life-600 hover:underline dark:text-life-200">{t('+ Add ingredients')}</button>}
@@ -497,7 +500,7 @@ export function RecipePage() {
           {!r.steps.some((l) => !l.is_heading) && <button type="button" onClick={() => setModal('edit')} data-prompt="steps" className="inline-flex min-h-11 items-center text-sm text-life-600 hover:underline dark:text-life-200">{t('+ Add steps')}</button>}
           <ol className="space-y-3">
             {r.steps.map((s) => (s.is_heading
-              ? <li key={s.id} className="pt-1 text-xs font-semibold uppercase tracking-wide text-life-600 dark:text-life-300">{s.text}</li>
+              ? <li key={s.id} className="pt-1 text-xs font-semibold text-life-600 first-letter:uppercase dark:text-life-300">{s.text}</li>
               : (
                 <li key={s.id} className="flex gap-3">
                   <span className="mt-0.5 flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-life-100 text-xs font-semibold text-life-700 dark:bg-life-700 dark:text-life-100">{++stepNumber}</span>

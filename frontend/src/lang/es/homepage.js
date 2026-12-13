@@ -107,7 +107,6 @@ export default {
   '(seed packet)': '(sobre de semillas)',
   'Add your frost dates to see what to sow and plant each week.': 'Agrega tus fechas de helada para ver qué sembrar y plantar cada semana.',
   'Set them': 'Ponerlas',
-  'Nothing to do in the garden this week.': 'Nada que hacer en el jardín esta semana.',
 
   // Holidays.
   'in {n} days': 'en {n} días',
@@ -181,6 +180,7 @@ export default {
   'All plans': 'Todos los planes',
   "The front page didn't load. Try again in a moment.": 'No se pudo cargar el inicio. Inténtalo de nuevo en un momento.',
   'The next three days': 'Los próximos tres días',
+  'Nothing planned for the next three days.': 'Nada planeado para los próximos tres días.',
   'for {what}': 'para {what}',
   'Weather settings': 'Ajustes del clima',
   "The forecast didn't load. Try again in a moment.": 'No se pudo cargar el pronóstico. Inténtalo de nuevo en un momento.',

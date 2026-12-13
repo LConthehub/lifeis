@@ -233,6 +233,7 @@ const added = (await send('GET', `/api/kitchen/plan?start=${plus(0)}&days=1`)).f
 check('the meal is kept under the new name, as leftovers, with its note', added?.meal_name === 'Second Breakfast' && added.leftover === true && added.note === 'Before the bus', JSON.stringify(added));
 check('and The week shows it that way', /Second Breakfast/.test(await page.locator('main').innerText()));
 
+await page.getByRole('button', { name: 'More for Yogurt and berries' }).click(); await wait(200);
 await page.getByRole('button', { name: 'Change Yogurt and berries' }).click(); await wait(600);
 check('Change opens the same form, filled in', (await dialog.getByLabel('Note (optional)').inputValue()) === 'Before the bus' && (await dialog.getByLabel('Leftovers').isChecked()));
 await dialog.locator('select').first().selectOption({ label: 'Any time' });

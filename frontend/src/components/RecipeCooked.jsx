@@ -54,7 +54,7 @@ export default function RecipeCooked({ recipe, servings, onChanged }) {
     <section className={cardClass} data-section="cooked">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <h2 className="font-semibold text-life-800 dark:text-life-50">{t('Cooked')}</h2>
-        {!adding && <button type="button" onClick={() => setAdding(true)} className={buttonClass}>{t('Cooked it')}</button>}
+        {!adding && <button type="button" onClick={() => setAdding(true)} className={quietButtonClass}>{t('Cooked it')}</button>}
       </div>
       {adding && (
         <form onSubmit={save} className="mt-2 space-y-2" data-cooked-form>

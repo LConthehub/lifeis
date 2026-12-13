@@ -33,7 +33,7 @@ export default function BusyLink() {
     <section className={`${cardClass} space-y-3`} aria-label="Busy times sharing">
       <div className="flex items-baseline gap-2">
         <h2 className="flex-1 font-semibold text-life-800 dark:text-life-50">A link to your busy times</h2>
-        <span className={`rounded px-1.5 text-[11px] ${link.on ? 'bg-life-100 text-life-700' : 'bg-gray-100 text-gray-600'}`}>{link.on ? 'On' : 'Off'}</span>
+        {link.on && <span className="rounded bg-life-100 px-1.5 text-[11px] text-life-700">On</span>}
       </div>
       <p className="text-sm text-gray-600 dark:text-life-100">
         For someone planning around you. The page shows blocks of busy and free time for the next four weeks, taken from your calendar. It never shows titles, names, places, notes or what kind of thing it is, and it does not say one busy block from another. They need no sign-in and can't change anything.

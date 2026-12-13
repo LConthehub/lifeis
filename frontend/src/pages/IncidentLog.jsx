@@ -120,7 +120,7 @@ export default function IncidentLogPage() {
         <p>Life Is doesn't give advice.</p>
       </div>
       <LockRule className={`${cardClass} text-sm text-gray-800 dark:text-life-50`} />
-      {list.length > 0 && <Link to="/incident-log/print" className={`${quietButtonClass} inline-flex min-h-[44px] items-center`}>Print the whole log</Link>}
+      {list.length > 0 && <Link to="/incident-log/print" className="inline-flex min-h-[44px] items-center text-sm text-life-700 underline dark:text-life-100">Print the whole log</Link>}
       {list.length === 0 && (
         <div className={`${cardClass} space-y-2 text-sm text-gray-600 dark:text-life-100`}>
           <p>Add an entry when something happens, so you have a record of it.</p>

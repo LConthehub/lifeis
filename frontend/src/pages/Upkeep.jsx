@@ -212,7 +212,7 @@ export default function UpkeepPage() {
         </select>
       </div>
         <MoreTools startOpen={Boolean(tag) || sel.on}>
-          <TagFilter value={tag} onChange={setTag} />
+          <TagFilter kind="job" value={tag} onChange={setTag} />
           {(jobs.length > 0 || tag) && <SelectButton sel={sel} />}
         </MoreTools>
       </div>
@@ -735,7 +735,7 @@ function Family({ members, setMembers, pointCents, onPoints }) {
         </label>
         <span className="text-xs text-gray-500 dark:text-life-300">Left empty: points only.</span>
       </div>
-      <Link to="/things/upkeep/chart" className={`${quietButtonClass} inline-flex min-h-[44px] items-center`}>Print a chore chart</Link>
+      <Link to="/things/upkeep/chart" className="inline-flex min-h-[44px] items-center text-sm text-life-700 underline dark:text-life-100">Print a chore chart</Link>
       {error && <p className="text-sm text-red-600" role="alert">{error}</p>}
     </div>
   );

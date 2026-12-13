@@ -66,6 +66,7 @@ export default function Groceries() {
   const [putAway, setPutAway] = useState(true);
   const [treatSay, setTreatSay] = useState('');      // said when a treat goes in and the treat money is used up
   const [laterText, setLaterText] = useState('');
+  const [nextOpen, setNextOpen] = useState(false);     // the empty next-trip list stays a single row until someone asks for it
   // How the list is laid out: by aisle, or by the store each thing is got at. Remembered on this device.
   const [by, setBy] = useState(() => { try { return window.localStorage.getItem('grocery-by') === 'shop' ? 'shop' : 'aisle'; } catch { return 'aisle'; } });
   // By store: whether to show only where you are (with what can be got anywhere). Remembered on this device.
@@ -206,7 +207,7 @@ export default function Groceries() {
       {items.length > 0 && (
         <div data-buggy-bar className="sticky top-[calc(var(--header-height,6rem)+0.5rem)] z-20 rounded-2xl bg-life-700 px-4 py-3 text-white shadow-lg" aria-live="polite">
           <div className="flex flex-wrap items-baseline gap-x-4 gap-y-1">
-            <p className="mr-auto"><span className="text-xs uppercase tracking-wide text-white/70">{t('In the buggy')}</span> <span className="text-2xl font-semibold" data-total="trolley">{money(sums.trolley_cents, sign)}</span></p>
+            <p className="mr-auto"><span className="text-xs font-medium text-white/70">{t('In the buggy')}</span> <span className="text-2xl font-semibold" data-total="trolley">{money(sums.trolley_cents, sign)}</span></p>
             {sums.coupons_cents > 0 && <p className="text-sm">{t('coupons −{amount}', { amount: money(sums.coupons_cents, sign) })} · <span className="font-semibold" data-total="to-pay">{t('to pay {amount}', { amount: money(sums.to_pay_cents, sign) })}</span></p>}
           </div>
           <p className="text-xs text-white/80">
@@ -229,31 +230,6 @@ export default function Groceries() {
           )}
           {treatSay && <p className="mt-2 rounded-lg bg-honey-100 px-3 py-2 text-sm text-honey-700" role="status" data-treat-say>{treatSay}</p>}
         </div>
-      )}
-
-      {items.length > 0 && (tripSet || snapSplit || (trip.tax_bp > 0 && !items.some((g) => lineOf(g).taxable))) && (
-        <section className={cardClass} data-trip-money aria-label={t("This trip's budget")}>
-          <div className="flex items-center gap-2">
-            <h2 className="mr-auto font-semibold text-life-800 dark:text-life-50">{t('This trip')}</h2>
-            {tripSet && <button type="button" onClick={() => setModal({ money: true })} className={`${quietButtonClass} min-h-[44px]`} data-trip-money-set>{t('Change')}</button>}
-          </div>
-          {!tripSet && !snapSplit ? null : (
-            <dl className="mt-1 grid grid-cols-2 gap-x-3 gap-y-1 text-sm text-gray-700 dark:text-life-100" data-trip-figures>
-              {trip.budget_cents !== null && <><dt>{t('Budget')}</dt><dd className="text-right tabular-nums" data-budget>{money(trip.budget_cents, sign)}</dd></>}
-              <dt>{trip.tax_cents > 0 ? t('In the buggy with tax') : t('In the buggy')}</dt><dd className="text-right tabular-nums" data-spent>{money(trip.total_cents, sign)}</dd>
-              {snapSplit && <><dt data-snap-line>SNAP</dt><dd className="text-right tabular-nums" data-snap-total>{money(trip.snap.snap_cents, sign)}</dd><dt>{t('Other')}</dt><dd className="text-right tabular-nums" data-other-total>{money(trip.snap.other_cents, sign)}</dd></>}
-              {trip.tax_cents > 0 && <><dt className="text-gray-500 dark:text-life-300">{t('Tax in that')}</dt><dd className="text-right tabular-nums text-gray-500 dark:text-life-300" data-tax>{money(trip.tax_cents, sign)}</dd></>}
-              {trip.left_cents !== null && <><dt className="font-medium">{trip.left_cents >= 0 ? t('Left') : t('Over by')}</dt><dd className="text-right font-medium tabular-nums" data-left>{money(Math.abs(trip.left_cents), sign)}</dd></>}
-              {trip.treat_cents !== null && <><dt>{t('Treat money')}</dt><dd className="text-right tabular-nums" data-treat>{t('{amount} of {total}', { amount: money(trip.treat_spent_cents, sign), total: money(trip.treat_cents, sign) })}</dd></>}
-              {shop.grocery_budget && <><dt className="text-gray-500 dark:text-life-300">{t('Food this month')}</dt><dd className="text-right tabular-nums text-gray-500 dark:text-life-300" data-month-food>{shop.grocery_budget.left_cents >= 0 ? t('{amount} left of {total}', { amount: money(shop.grocery_budget.left_cents, sign), total: money(shop.grocery_budget.planned_cents, sign) }) : t('{amount} over {total}', { amount: money(-shop.grocery_budget.left_cents, sign), total: money(shop.grocery_budget.planned_cents, sign) })}</dd></>}
-              {trip.food_budget_cents !== null && trip.treat_cents !== null && <><dt className="text-gray-500 dark:text-life-300">{t('Food budget')}</dt><dd className="text-right tabular-nums text-gray-500 dark:text-life-300" data-food>{t('{amount} of {total}', { amount: money(trip.food_spent_cents, sign), total: money(trip.food_budget_cents, sign) })}</dd></>}
-            </dl>
-          )}
-          {snapSplit && <p className="mt-1 text-xs text-gray-500 dark:text-life-300" data-snap-note>{t(SNAP_NOTE)} {t('Other is everything not tagged SNAP, with tax.')}</p>}
-          {trip.over_budget && <p className="mt-2 rounded-lg bg-honey-100 px-3 py-2 text-sm text-honey-700" role="status" data-warning="budget">{t('The buggy is {amount} over the trip budget.', { amount: money(-trip.left_cents, sign) })}</p>}
-          {trip.over_treat && <p className="mt-2 rounded-lg bg-honey-100 px-3 py-2 text-sm text-honey-700" role="status" data-warning="treat">{t('Treats are {amount} over the treat money.', { amount: money(-trip.treat_left_cents, sign) })}</p>}
-          {trip.tax_bp > 0 && !items.some((g) => lineOf(g).taxable) && <p className="mt-1 text-xs text-gray-500 dark:text-life-300">{t('Tax is added only to items you mark taxable.')}</p>}
-        </section>
       )}
 
       <form onSubmit={add} className="flex w-full min-w-0 gap-2">
@@ -297,33 +273,6 @@ export default function Groceries() {
           )}
         </MoreTools>
       </div>
-      {items.length > 0 && stops.some((s) => s.store) && (
-        <section className={cardClass} data-trip-card aria-label={t('The list by store')}>
-          <h2 className="mb-1 font-semibold text-life-800 dark:text-life-50">{t('The list by store')}</h2>
-          <ul className="divide-y divide-life-50 dark:divide-life-700">
-            {stops.map((s) => (
-              <li key={s.store || 'none'} className="flex flex-wrap items-center gap-x-3 gap-y-1 py-2 text-sm" data-stop={s.store || 'Any store'}>
-                <span className="min-w-0 flex-1">
-                  <span className="block text-gray-800 dark:text-life-50">{s.store || t('Any store')}</span>
-                  <span className="block text-xs text-gray-500 dark:text-life-300" data-stop-estimate>
-                    {s.open > 0 ? t('{n} to get', { n: s.open }) : t('all in the buggy')}{s.done > 0 && s.open > 0 ? `, ${t('{n} in the buggy', { n: s.done })}` : ''}
-                    {` · ${s.estimate_cents > 0 ? t('about {amount}', { amount: money(s.estimate_cents, sign) }) : t('no prices yet')}`}
-                    {s.unknown > 0 && s.estimate_cents > 0 ? `, ${t('{n} with no price', { n: s.unknown })}` : ''}
-                  </span>
-                </span>
-                {s.done > 0 && <button type="button" onClick={() => setModal({ trip: s.store || '' })} className={`${quietButtonClass} min-h-[44px]`} data-done-at={s.store || ''}>{s.store ? t('Done at {store}', { store: s.store }) : t('Done at this store')}</button>}
-              </li>
-            ))}
-          </ul>
-          <p className="mt-2 text-sm text-gray-700 dark:text-life-100" data-list-total>
-            {rich(t('The whole list comes to about {amount}.'), { amount: <span className="font-semibold tabular-nums">{money(stops.reduce((n, s) => n + s.estimate_cents, 0), sign)}</span> })}
-            {shop.grocery_budget && (
-              <> {rich(t('{name} has {amount} left this month'), { name: shop.grocery_budget.name, amount: <span className="tabular-nums">{money(Math.max(0, shop.grocery_budget.left_cents), sign)}</span> })}
-              {shop.grocery_budget.after_cents >= 0 ? rich(t(', and {amount} after this list.'), { amount: <span className="tabular-nums">{money(shop.grocery_budget.after_cents, sign)}</span> }) : rich(t(', so this list goes over by {amount}.'), { amount: <span className="font-semibold tabular-nums text-red-600" data-over>{money(-shop.grocery_budget.after_cents, sign)}</span> })}</>
-            )}
-          </p>
-        </section>
-      )}
       {by === 'aisle' && shop.aisle_order_from === 'learned' && shop.store_id !== null && open.length > 0 && (
         <p className="flex flex-wrap items-center gap-x-2 text-xs text-gray-500 dark:text-life-300" data-learned-note>
           {t('Order learned from your past trips to {store}.', { store: shop.store })}
@@ -335,7 +284,7 @@ export default function Groceries() {
           ? plural(noRecipe.length,'{names} has no recipe, so nothing was added for it. Add what it needs in the box above.', '{names} have no recipe, so nothing was added for them. Add what they need in the box above.', { names: mealNames(noRecipe) })
           : t('Nothing to buy yet. Add items in the box above, or plan meals from recipes and press "Make the grocery list" on the week.')}</p> : shownGroups.map((aisle) => (
           <div key={aisle} className="mb-3 last:mb-0">
-            {(aisles.length > 1 || by === 'shop') && <h2 className="mb-1 text-xs font-semibold uppercase tracking-wide text-life-600 dark:text-life-300">{by === 'shop' && aisle !== 'Any store' ? aisle : t(aisle)}{by === 'shop' && aisle.toLowerCase() === here && <span className="ml-2 normal-case text-gray-500 dark:text-life-300">{t('where you are')}</span>}{by === 'shop' && stopFor(aisle)?.estimate_cents > 0 && <span className="ml-2 normal-case text-gray-500 dark:text-life-300">{t('about {amount}', { amount: money(stopFor(aisle).estimate_cents, sign) })}</span>}</h2>}
+            {(aisles.length > 1 || by === 'shop') && <h2 className="mb-1 text-xs font-semibold text-life-600 first-letter:uppercase dark:text-life-300">{by === 'shop' && aisle !== 'Any store' ? aisle : t(aisle)}{by === 'shop' && aisle.toLowerCase() === here && <span className="ml-2 text-gray-500 dark:text-life-300">{t('where you are')}</span>}{by === 'shop' && stopFor(aisle)?.estimate_cents > 0 && <span className="ml-2 text-gray-500 dark:text-life-300">{t('about {amount}', { amount: money(stopFor(aisle).estimate_cents, sign) })}</span>}</h2>}
             <ul className="divide-y divide-life-50 dark:divide-life-700">
               {inGroup(aisle).map((g) => {
                 const l = lineOf(g);
@@ -406,6 +355,60 @@ export default function Groceries() {
         ))}
         {elsewhere > 0 && <p className="mt-2 text-xs text-gray-500 dark:text-life-300">{plural(elsewhere, '{n} more for other stores. Uncheck "Just {store}" to see it.', '{n} more for other stores. Uncheck "Just {store}" to see them.', { store: shop.store })}</p>}
       </div>
+
+      {items.length > 0 && (tripSet || snapSplit) && (
+        <section className={cardClass} data-trip-money aria-label={t("This trip's budget")}>
+          <div className="flex items-center gap-2">
+            <h2 className="mr-auto font-semibold text-life-800 dark:text-life-50">{t('This trip')}</h2>
+            {tripSet && <button type="button" onClick={() => setModal({ money: true })} className={`${quietButtonClass} min-h-[44px]`} data-trip-money-set>{t('Change')}</button>}
+          </div>
+          {!tripSet && !snapSplit ? null : (
+            <dl className="mt-1 grid grid-cols-2 gap-x-3 gap-y-1 text-sm text-gray-700 dark:text-life-100" data-trip-figures>
+              {trip.budget_cents !== null && <><dt>{t('Budget')}</dt><dd className="text-right tabular-nums" data-budget>{money(trip.budget_cents, sign)}</dd></>}
+              <dt>{trip.tax_cents > 0 ? t('In the buggy with tax') : t('In the buggy')}</dt><dd className="text-right tabular-nums" data-spent>{money(trip.total_cents, sign)}</dd>
+              {snapSplit && <><dt data-snap-line>SNAP</dt><dd className="text-right tabular-nums" data-snap-total>{money(trip.snap.snap_cents, sign)}</dd><dt>{t('Other')}</dt><dd className="text-right tabular-nums" data-other-total>{money(trip.snap.other_cents, sign)}</dd></>}
+              {trip.tax_cents > 0 && <><dt className="text-gray-500 dark:text-life-300">{t('Tax in that')}</dt><dd className="text-right tabular-nums text-gray-500 dark:text-life-300" data-tax>{money(trip.tax_cents, sign)}</dd></>}
+              {trip.left_cents !== null && <><dt className="font-medium">{trip.left_cents >= 0 ? t('Left') : t('Over by')}</dt><dd className="text-right font-medium tabular-nums" data-left>{money(Math.abs(trip.left_cents), sign)}</dd></>}
+              {trip.treat_cents !== null && <><dt>{t('Treat money')}</dt><dd className="text-right tabular-nums" data-treat>{t('{amount} of {total}', { amount: money(trip.treat_spent_cents, sign), total: money(trip.treat_cents, sign) })}</dd></>}
+              {shop.grocery_budget && <><dt className="text-gray-500 dark:text-life-300">{t('Food this month')}</dt><dd className="text-right tabular-nums text-gray-500 dark:text-life-300" data-month-food>{shop.grocery_budget.left_cents >= 0 ? t('{amount} left of {total}', { amount: money(shop.grocery_budget.left_cents, sign), total: money(shop.grocery_budget.planned_cents, sign) }) : t('{amount} over {total}', { amount: money(-shop.grocery_budget.left_cents, sign), total: money(shop.grocery_budget.planned_cents, sign) })}</dd></>}
+              {trip.food_budget_cents !== null && trip.treat_cents !== null && <><dt className="text-gray-500 dark:text-life-300">{t('Food budget')}</dt><dd className="text-right tabular-nums text-gray-500 dark:text-life-300" data-food>{t('{amount} of {total}', { amount: money(trip.food_spent_cents, sign), total: money(trip.food_budget_cents, sign) })}</dd></>}
+            </dl>
+          )}
+          {snapSplit && <p className="mt-1 text-xs text-gray-500 dark:text-life-300" data-snap-note>{t(SNAP_NOTE)} {t('Other is everything not tagged SNAP, with tax.')}</p>}
+          {trip.over_budget && <p className="mt-2 rounded-lg bg-honey-100 px-3 py-2 text-sm text-honey-700" role="status" data-warning="budget">{t('The buggy is {amount} over the trip budget.', { amount: money(-trip.left_cents, sign) })}</p>}
+          {trip.over_treat && <p className="mt-2 rounded-lg bg-honey-100 px-3 py-2 text-sm text-honey-700" role="status" data-warning="treat">{t('Treats are {amount} over the treat money.', { amount: money(-trip.treat_left_cents, sign) })}</p>}
+          {trip.tax_bp > 0 && !items.some((g) => lineOf(g).taxable) && <p className="mt-1 text-xs text-gray-500 dark:text-life-300">{t('Tax is added only to items you mark taxable.')}</p>}
+        </section>
+      )}
+
+      {items.length > 0 && stops.some((s) => s.store) && (
+        <section className={cardClass} data-trip-card aria-label={t('The list by store')}>
+          <h2 className="mb-1 font-semibold text-life-800 dark:text-life-50">{t('The list by store')}</h2>
+          <ul className="divide-y divide-life-50 dark:divide-life-700">
+            {stops.map((s) => (
+              <li key={s.store || 'none'} className="flex flex-wrap items-center gap-x-3 gap-y-1 py-2 text-sm" data-stop={s.store || 'Any store'}>
+                <span className="min-w-0 flex-1">
+                  <span className="block text-gray-800 dark:text-life-50">{s.store || t('Any store')}</span>
+                  <span className="block text-xs text-gray-500 dark:text-life-300" data-stop-estimate>
+                    {s.open > 0 ? t('{n} to get', { n: s.open }) : t('all in the buggy')}{s.done > 0 && s.open > 0 ? `, ${t('{n} in the buggy', { n: s.done })}` : ''}
+                    {` · ${s.estimate_cents > 0 ? t('about {amount}', { amount: money(s.estimate_cents, sign) }) : t('no prices yet')}`}
+                    {s.unknown > 0 && s.estimate_cents > 0 ? `, ${t('{n} with no price', { n: s.unknown })}` : ''}
+                  </span>
+                </span>
+                {s.done > 0 && <button type="button" onClick={() => setModal({ trip: s.store || '' })} className={`${quietButtonClass} min-h-[44px]`} data-done-at={s.store || ''}>{s.store ? t('Done at {store}', { store: s.store }) : t('Done at this store')}</button>}
+              </li>
+            ))}
+          </ul>
+          <p className="mt-2 text-sm text-gray-700 dark:text-life-100" data-list-total>
+            {rich(t('The whole list comes to about {amount}.'), { amount: <span className="font-semibold tabular-nums">{money(stops.reduce((n, s) => n + s.estimate_cents, 0), sign)}</span> })}
+            {shop.grocery_budget && (
+              <> {rich(t('{name} has {amount} left this month'), { name: shop.grocery_budget.name, amount: <span className="tabular-nums">{money(Math.max(0, shop.grocery_budget.left_cents), sign)}</span> })}
+              {shop.grocery_budget.after_cents >= 0 ? rich(t(', and {amount} after this list.'), { amount: <span className="tabular-nums">{money(shop.grocery_budget.after_cents, sign)}</span> }) : rich(t(', so this list goes over by {amount}.'), { amount: <span className="font-semibold tabular-nums text-red-600" data-over>{money(-shop.grocery_budget.after_cents, sign)}</span> })}</>
+            )}
+          </p>
+        </section>
+      )}
+
       <label className="flex min-h-[44px] items-center gap-2 text-sm text-gray-600 dark:text-life-200">
         <input type="checkbox" checked={putAway} onChange={(e) => setPutAway(e.target.checked)} className="accent-life-600" /> {t('Checking something off adds it to the pantry')}
       </label>
@@ -418,7 +421,10 @@ export default function Groceries() {
         </div>
       )}
 
-      {!next.unavailable && (
+      {!next.unavailable && next.items.length === 0 && !nextOpen && (
+        <button type="button" onClick={() => setNextOpen(true)} className={`${quietButtonClass} min-h-[44px] w-full justify-start`} data-next-trip-open>{t('Add for next trip')}</button>
+      )}
+      {!next.unavailable && (next.items.length > 0 || nextOpen) && (
         <section className={cardClass} data-next-trip aria-label={t('The next-trip list')}>
           <h2 className="font-semibold text-life-800 dark:text-life-50">{t('Next trip')}{next.items.length > 0 ? ` (${next.items.length})` : ''}</h2>
           <p className="text-xs text-gray-500 dark:text-life-300">{t("Kept off today's list. They join the list once this trip is done.")}</p>
@@ -522,12 +528,15 @@ export default function Groceries() {
         </div>
       )}
 
-      <div className={cardClass}>
+      {shop.coupons.length === 0 && (
+        <button type="button" onClick={() => setModal({ coupon: {} })} className={`${quietButtonClass} min-h-[44px] w-full justify-start`} data-coupon-add>{t('+ Add a coupon')}</button>
+      )}
+      {shop.coupons.length > 0 && <div className={cardClass}>
         <div className="mb-2 flex items-baseline gap-2">
           <h2 className="flex-1 font-semibold text-life-800 dark:text-life-50">{t('Coupons')}</h2>
           <button type="button" onClick={() => setModal({ coupon: {} })} className="min-h-[44px] text-sm text-life-600 hover:underline dark:text-life-200">{t('+ Add a coupon')}</button>
         </div>
-        {shop.coupons.length === 0 ? <p className="text-sm text-gray-400 dark:text-life-400">{t("None. Add one and the list shows which item it's for; using it takes it off the total.")}</p> : (
+        {(
           <ul className="divide-y divide-life-50 dark:divide-life-700">
             {shop.coupons.map((c) => (
               <li key={c.id} className="flex items-start gap-3 py-2">
@@ -545,15 +554,18 @@ export default function Groceries() {
             ))}
           </ul>
         )}
-        {shop.coupons.length > 0 && <p className="mt-1 text-xs text-gray-500 dark:text-life-300">{t("Check one to use it on today's trip.")}</p>}
-      </div>
+        <p className="mt-1 text-xs text-gray-500 dark:text-life-300">{t("Check one to use it on today's trip.")}</p>
+      </div>}
 
-      <div className={cardClass} data-book>
+      {shop.book.length === 0 && (
+        <button type="button" onClick={() => setModal({ book: true })} className={`${quietButtonClass} min-h-[44px] w-full justify-start`} data-book-add>{t('+ Type in a book')}</button>
+      )}
+      {shop.book.length > 0 && <div className={cardClass} data-book>
         <div className="mb-2 flex items-baseline gap-2">
           <h2 className="flex-1 font-semibold text-life-800 dark:text-life-50">{t('Savings book')}</h2>
           <button type="button" onClick={() => setModal({ book: true })} className="min-h-[44px] text-sm text-life-600 hover:underline dark:text-life-200" data-book-add>{t('+ Type in a book')}</button>
         </div>
-        {shop.book.length === 0 ? <p className="text-sm text-gray-400 dark:text-life-400">{t("None. Type in a store's monthly savings book and the list says which items on it have a saving now.")}</p> : (
+        {(
           <ul className="divide-y divide-life-50 dark:divide-life-700">
             {shop.book.map((b) => (
               <li key={b.id} className="flex items-center gap-2 py-1" data-book-item={b.item}>
@@ -569,7 +581,7 @@ export default function Groceries() {
             ))}
           </ul>
         )}
-      </div>
+      </div>}
 
       {anyMoney && (
         <label className="flex items-center gap-2 text-xs text-gray-500 dark:text-life-300">{t('Prices are shown in')}

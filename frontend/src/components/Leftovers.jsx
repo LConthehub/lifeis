@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import axios from 'axios';
 import PlacePicker from './PlacePicker';
 import { FoodDatalist, useFoodSuggestions } from './FoodSuggestions';
-import Modal, { Field, inputClass, buttonClass, quietButtonClass, cardClass, errorMessage, HowThisWorks } from './ui';
+import Modal, { Field, inputClass, buttonClass, quietButtonClass, cardClass, errorMessage } from './ui';
 import { dateLocale, plural, t } from '../lang.js';
 
 const KEEP_DAYS = 3;
@@ -132,21 +132,27 @@ export function LeftoversSection({ adult, onChanged }) {
     setAsking(null);
   };
   if (list === null) return null;
+  // Nothing saved: no card. An adult keeps one quiet row, because this is the only place on the Pantry page to add a leftover by hand.
+  if (list.length === 0) {
+    if (!adult && !form) return null;
+    return (
+      <div data-section="leftovers">
+        {adult && <button type="button" onClick={() => setForm('new')} className={`${small} w-full justify-start`}>{t('+ Add a leftover')}</button>}
+        {form && (
+          <Modal title={t('Add a leftover')} onClose={() => setForm(null)}>
+            <LeftoverForm leftover={null} onDone={() => { setForm(null); load(); if (onChanged) onChanged(); }} />
+          </Modal>
+        )}
+      </div>
+    );
+  }
   return (
     <section className={`${cardClass} space-y-2`} data-section="leftovers">
       <div className="flex flex-wrap items-center gap-2">
         <h2 className="mr-auto font-semibold text-life-800 dark:text-life-50">{t('Leftovers')}</h2>
         {adult && <button type="button" onClick={() => setForm('new')} className={small}>{t('+ Add a leftover')}</button>}
       </div>
-      {list.length === 0 ? (
-        <>
-          <p className="text-sm text-gray-600 dark:text-life-100">{t('Nothing saved. After you cook, tap Save leftovers, so you know what to eat first.')}</p>
-          <HowThisWorks>
-            <p>{t('A leftover keeps 3 days unless you say otherwise. You can change that for each one.')}</p>
-            <p>{t('Put one on a night of the week, or have it count as a food that other recipes use.')}</p>
-          </HowThisWorks>
-        </>
-      ) : (
+      {(
         <ul className="divide-y divide-life-100 dark:divide-life-700">
           {list.map((l) => (
             <li key={l.id} data-leftover={l.label} className="space-y-1 py-2">

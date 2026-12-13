@@ -32,7 +32,7 @@ if (await dialog.isVisible().catch(() => false)) {
 await page.goto(base + '/'); await wait(1200);
 let t = await text();
 console.log('cards: ' + await heads());
-say('the front page has the week in numbers, no Coming up card while nothing is coming, and no weather yet', !/Coming up/.test(t) && /This week in numbers/.test(t) && !/Open-Meteo/.test(t));
+say('the front page has no week-in-numbers card while every number is 0, no Coming up card while nothing is coming, and no weather yet', !/Coming up/.test(t) && !/This week in numbers/.test(t) && !/Open-Meteo/.test(t));
 
 // A birthday, every year.
 await page.goto(base + '/calendar'); await wait(900);

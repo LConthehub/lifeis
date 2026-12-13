@@ -339,7 +339,7 @@ export default function RoutinesPage() {
           <PrintMenu inline ways={[['routines', 'Print morning and evening']]} onPrint={() => setTimeout(() => window.print(), 60)}>
             <p className="text-sm text-gray-600 dark:text-life-100">One letter page of today's morning and evening steps, with boxes to check. Empty parts have lines to write on.</p>
           </PrintMenu>
-          <TagFilter value={tag} onChange={setTag} />
+          <TagFilter kind="routine" value={tag} onChange={setTag} />
           {(list.length > 0 || tag) && <SelectButton sel={sel} />}
         </MoreTools>
       </div>

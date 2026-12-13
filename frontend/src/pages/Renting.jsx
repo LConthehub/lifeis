@@ -171,7 +171,7 @@ function Record({ rooms, onChange }) {
     <section className="space-y-3" aria-label="Move-in and move-out record">
       <div className="flex flex-wrap items-center gap-2">
         <h2 className="mr-auto font-semibold text-life-800 dark:text-life-50">Move-in and move-out record</h2>
-        {rooms.length > 0 && <Link to="/things/renting/print" className={`${quietButtonClass} inline-flex items-center`}>Print the record</Link>}
+        {rooms.length > 0 && <Link to="/things/renting/print" className="inline-flex min-h-[44px] items-center text-sm text-life-700 underline dark:text-life-100">Print the record</Link>}
       </div>
       {rooms.length === 0 && <p className="text-sm text-gray-600 dark:text-life-100">Go room by room. Write what it looks like and add your own photos when you move in. Do the same when you move out, and the two sit side by side.</p>}
       {rooms.map((room) => <RoomCard key={room.id} room={room} onChange={onChange} />)}

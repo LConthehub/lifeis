@@ -69,13 +69,14 @@ await page.goto(base + '/'); await wait(1500);
 const card = page.locator('[data-card=garden]');
 t = (await card.innerText()).replace(/\s+/g, ' ');
 check('the Garden card lists Tomatoes under Needs water', /needs water/i.test(t) && /Tomatoes/.test(t), t);
-check('the card has a tip for the week from the typed frost dates, or says nothing is due', /this week|nothing to do in the garden this week|needs water/i.test(t));
+check('the card has a tip for the week from the typed frost dates, or what needs water', /this week|needs water/i.test(t));
 await noSideways('the front page with the Garden card');
 const tall = await card.getByRole('button', { name: /Done: water/ }).evaluateAll((els) => els.map((e) => e.getBoundingClientRect().height));
 check('the Done button is at least 44px tall', tall.length === 1 && tall[0] >= 44, tall.join(','));
 await page.screenshot({ path: `${shots}/garden-card.png`, fullPage: true });
 await card.getByRole('button', { name: 'Done: water Tomatoes' }).click(); await wait(1200);
-t = (await page.locator('[data-card=garden]').innerText()).replace(/\s+/g, ' ');
+// With nothing left to do, the card itself goes away.
+t = (await page.locator('[data-card=garden]').count()) ? (await page.locator('[data-card=garden]').innerText()).replace(/\s+/g, ' ') : '';
 check('one tap waters it: it leaves the list', !/needs water/i.test(t) && !/Tomatoes/.test(t), t);
 const tomato = (await send('GET', '/api/garden')).plants.find((p) => p.name === 'Tomatoes');
 check('it is watered today and next due in three days', tomato.water.last_done === ago(0) && tomato.water.due === false, JSON.stringify(tomato.water));
@@ -128,6 +129,7 @@ t = await main();
 check('the worked-out dates replace the typed ones (about April 12 and October 28)', /Last spring frost \(April 1[0-4]\)/.test(t) && /First fall frost \(October (2[6-9]|30)\)/.test(t) && /last ten years/.test(t), t.slice(0, 400));
 await send('PUT', '/api/garden/frost', { last_spring: '04-20', first_fall: '10-15' });
 await page.goto(base + '/'); await wait(1500);
-check('frost dates keep the card from asking for them', !/Add your frost dates/.test(await page.locator('[data-card=garden]').innerText()));
+// With the dates set and nothing to do, the card is gone; if it is still there (something is due), it no longer asks for them.
+check('frost dates keep the card from asking for them', (await page.locator('[data-card=garden]').count()) === 0 || !/Add your frost dates/.test(await page.locator('[data-card=garden]').innerText()));
 await noSideways('the front page');
 await browser.close();

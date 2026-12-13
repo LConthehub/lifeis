@@ -10,7 +10,6 @@ import { kindChoices, useProjectKinds } from '../projectKinds';
 import { KindPicker } from '../components/ListPicker';
 import { AnswerText, SafeForFields, readSafeQuestion, safeToSend, startSafe, unreadableTemp, useInMessage } from '../components/SafeFor';
 import { money } from '../components/Records';
-import HomeboxIn from '../components/HomeboxIn';
 import { DonateTag, DonatePile, DonatedList, waitingToDonate } from '../components/DonatePile';
 import { BulkBar, PickBox, SelectButton, TagChips, TagFilter, TagPicker, saveTags, useSelecting } from '../components/tags';
 import { dateLocale } from '../lang.js';
@@ -93,7 +92,7 @@ export default function Things() {
         <div className={cardClass}>
           <p className="text-sm text-gray-700 dark:text-life-100">Add the first thing you keep. Then you can find it, and say where it is.</p>
         </div>
-        <div><HomeboxIn onDone={load} /></div>
+        <p className="text-sm text-gray-600 dark:text-life-100">Have a list somewhere else? Bring it in under <Link to="/settings/data#homebox-in" className="inline-flex min-h-11 items-center underline">Settings, Your data</Link>.</p>
         {editing && (
           <Modal title="Add a thing" onClose={() => setEditing(null)}>
             <ItemForm item={editing} kinds={kinds} places={places} onPlaces={setPlaces} onDone={(saved) => { setEditing(null); load(); if (saved?.guard === 'firearm') navigate(`/things/${saved.id}`); }} />
@@ -220,9 +219,8 @@ export default function Things() {
           <Link to="/things/licenses" className={`${chip(false)} flex items-center`}>Licenses</Link>
           {items.length > 0 && <Link to="/things/report" className={quietButtonClass}><Icon of="home" /> Home inventory</Link>}
           {kinds.some((k) => k.guard === 'firearm') && <Link to="/things/guns/print" className={quietButtonClass}><Icon of="paper" /> List of guns</Link>}
-          <HomeboxIn onDone={load} />
           <Link to="/things/kinds" className="inline-flex min-h-11 items-center px-1 text-sm text-life-600 underline dark:text-life-200">Manage kinds</Link>
-          <TagFilter value={tag} onChange={setTag} />
+          <TagFilter kind="thing" value={tag} onChange={setTag} />
           {items.length > 0 && <SelectButton sel={sel} />}
         </MoreTools>
       </div>
@@ -643,9 +641,11 @@ export function PlacesPage() {
       <div className="flex flex-wrap items-center gap-2">
         <h1 className="mr-auto text-xl font-semibold text-life-800 dark:text-life-50">Places</h1>
         {places.length > 0 && <button type="button" onClick={() => setScanning(true)} className={quietButtonClass}><Icon of="scan" /> Scan a sticker</button>}
-        {places.length > 0 && <Link to="/things/places/stickers" className={quietButtonClass}>Print stickers</Link>}
-        <Link to="/things/stickers?blank=40" className={quietButtonClass}>Blank stickers for things</Link>
         <Link to="/things/packing" className={quietButtonClass}><Icon of="thing" /> Packing</Link>
+        <MoreTools>
+          {places.length > 0 && <Link to="/things/places/stickers" className={quietButtonClass}>Print stickers</Link>}
+          <Link to="/things/stickers?blank=40" className={quietButtonClass}>Blank stickers for things</Link>
+        </MoreTools>
         <button type="button" onClick={() => setEditing({})} className={buttonClass}>+ New place</button>
       </div>
       {places.length === 0 ? (

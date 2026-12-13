@@ -80,6 +80,7 @@ check('plan spending is in the goal and not counted twice in the month', month.s
 
 // ---- the budget page ----
 await page.goto(base + '/money'); await wait(1200);
+await page.locator('[data-how-adds]').click(); await wait(300);
 const budgetText = await text('[data-budget-month]');
 check('the budget page has the safe number and the goal asking this month', /Safe to spend \$2,600\.00/.test(budgetText) && /Goals ask this month/.test(budgetText) && /Beach week/.test(budgetText), budgetText);
 check('the plan spending shows as spent from the goal', /Spent from plans' goals/.test(await text('[data-goals-spent]')) && /\$80\.00/.test(await text('[data-goals-spent]')), await text('[data-budget-month]'));

@@ -130,7 +130,7 @@ function TrendView({ trend: tr, sign }) {
       {tr.points.length > 1 && <PriceChart trend={tr} sign={sign} />}
       {tr.shops.length > 1 && (
         <div>
-          <h3 className="mb-1 text-xs font-semibold uppercase tracking-wide text-life-700 dark:text-life-200">{t('By store, latest price at each')}</h3>
+          <h3 className="mb-1 text-xs font-semibold text-life-700 dark:text-life-200">{t('By store, latest price at each')}</h3>
           <ul className="flex flex-wrap gap-2">
             {tr.shops.map((p, i) => (
               <li key={p.store} className="rounded-lg bg-life-50/70 px-3 py-1.5 text-sm dark:bg-life-700/60">

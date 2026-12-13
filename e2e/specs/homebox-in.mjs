@@ -1,4 +1,4 @@
-// Bringing in a HomeBox export: the CSV is chosen on the Things page, looked over (nothing is kept yet), brought in,
+// Bringing in a HomeBox export: the CSV is chosen under Settings, Your data, looked over (nothing is kept yet), brought in,
 // and chosen again (nothing is added). Looked at on a phone too.
 import { readFileSync } from 'node:fs';
 import { browserChoice } from '../browser.mjs';
@@ -26,8 +26,8 @@ await page.getByRole('button', { name: 'Sign in' }).click(); await wait(1500);
 
 say('the account starts with no things', (await send('GET', '/api/things/items')).length === 0);
 const open = async () => {
-  await page.goto(base + '/things'); await wait(900);
-  await openMore(); await page.getByRole('button', { name: 'Bring in from HomeBox' }).click(); await wait(400);
+  await page.goto(base + '/settings/data'); await wait(900);
+  await page.getByRole('button', { name: 'Bring in from HomeBox' }).click(); await wait(400);
 };
 await open();
 await dialog.getByLabel('A file (.csv)').setInputFiles(file);
@@ -49,6 +49,8 @@ const done = await dialog.innerText();
 say('it says what came in', /Brought in 6 things/.test(done), done);
 await dialog.getByRole('button', { name: 'Done' }).click(); await wait(900);
 
+await page.goto(base + '/things'); await wait(900);
+say('Things has no HomeBox button on its main screen or in More', (await page.getByRole('button', { name: 'Bring in from HomeBox' }).count()) === 0);
 const here = await send('GET', '/api/things/items');
 say('the five that are still here are on the page: ' + here.map((i) => i.name).join(', '), here.length === 5 && /Cordless drill/.test(await page.locator('main').innerText()));
 const drill = here.find((i) => i.name === 'Cordless drill');

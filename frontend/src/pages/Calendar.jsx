@@ -85,7 +85,7 @@ export default function Calendar() {
           <PrintMenu inline ways={[['week', 'Print the week']]} onPrint={() => setTimeout(() => window.print(), 60)}>
             <p className="text-sm text-gray-600 dark:text-life-100">One letter page, Monday to Sunday: each day's calendar, dinner and what is due. A day with too much shows "and 3 more". Empty parts are blank lines to write on.</p>
           </PrintMenu>
-          <TagFilter value={tag} onChange={setTag} />
+          <TagFilter kind="event" value={tag} onChange={setTag} />
           <SelectButton sel={sel} />
         </MoreTools>
       </div>

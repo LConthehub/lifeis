@@ -18,6 +18,8 @@ export default function GardenCard({ className = '' }) {
   useEffect(() => { load(); }, [load]);
   if (!card) return null;
   const nothing = card.week.length === 0 && card.water.due.length === 0 && card.water.skipped.length === 0 && card.warnings.length === 0;
+  // Frost dates set and nothing to do: no card. Without the dates it stays, with its one first step.
+  if (nothing && (card.frost.last_spring || card.frost.first_fall)) return null;
   return (
     <section className={`${cardClass} ${className}`} aria-label={t('Garden')} data-card="garden">
       <div className="mb-2 flex items-baseline gap-2">
@@ -57,7 +59,7 @@ export default function GardenCard({ className = '' }) {
               {card.week.map((task) => (
                 <li key={`${task.do}-${task.what}-${task.plant_id ?? 'seed'}`}>
                   <Link to={task.link ?? '/garden'} className="flex min-h-[44px] items-center gap-2 hover:underline sm:min-h-0">
-                    <span className="w-14 flex-none text-xs font-medium uppercase text-life-600 dark:text-life-300">{DOING[task.do] && t(DOING[task.do])}</span>
+                    <span className="w-14 flex-none text-xs font-medium text-life-600 dark:text-life-300">{DOING[task.do] && t(DOING[task.do])}</span>
                     <span className="min-w-0 flex-1 text-gray-800 dark:text-life-50">{task.what}{task.seed ? ` ${t('(seed packet)')}` : ''}</span>
                   </Link>
                 </li>
@@ -68,7 +70,6 @@ export default function GardenCard({ className = '' }) {
         {!card.frost.last_spring && !card.frost.first_fall && (
           <p className="text-gray-600 dark:text-life-200">{t('Add your frost dates to see what to sow and plant each week.')} <Link to="/garden" className="underline">{t('Set them')}</Link></p>
         )}
-        {nothing && (card.frost.last_spring || card.frost.first_fall) && <p className="text-gray-500 dark:text-life-300">{t('Nothing to do in the garden this week.')}</p>}
       </div>
     </section>
   );

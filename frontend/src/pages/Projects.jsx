@@ -33,7 +33,7 @@ export default function Projects() {
         <h1 className="mr-auto text-xl font-semibold text-life-800 dark:text-life-50">Projects</h1>
         <button type="button" onClick={() => setAdding(true)} className={buttonClass}>+ New project</button>
         <MoreTools startOpen={Boolean(tag) || sel.on}>
-          <TagFilter value={tag} onChange={setTag} />
+          <TagFilter kind="project" value={tag} onChange={setTag} />
           {(projects.length > 0 || tag) && <SelectButton sel={sel} />}
         </MoreTools>
       </div>
@@ -50,7 +50,7 @@ export default function Projects() {
         if (here.length === 0) return null;
         return (
           <section key={title} className="space-y-2">
-            <h2 className="text-xs font-semibold uppercase tracking-wide text-life-600 dark:text-life-300">{title}</h2>
+            <h2 className="text-xs font-semibold text-life-600 first-letter:uppercase dark:text-life-300">{title}</h2>
             <div className="grid gap-3 md:grid-cols-2">
               {here.map((p) => (
                 <div key={p.id} className={`${cardClass} hover:ring-life-300`}>

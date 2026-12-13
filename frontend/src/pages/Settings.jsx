@@ -30,6 +30,7 @@ import YourFiles, { CopyNotice, noteCopyMade } from '../components/YourFiles';
 import BusyLink from '../components/BusyLink';
 import UnlockButtons, { AddWindows } from '../components/UnlockButtons';
 import SecondCopy from '../components/SecondCopy';
+import HomeboxIn from '../components/HomeboxIn';
 import ServiceRow from '../components/ServiceRow';
 import { TickerSwitch } from '../components/Ticker';
 import { LANGUAGES, dateLocale, language, setLanguage, t } from '../lang.js';
@@ -124,6 +125,7 @@ const GROUPS = [
       // Offered only on a Life Is you host, never in the phone app keeping data on the phone: the server has no such address there.
       { id: 'recipe-books', title: 'Recipes from your books', words: 'epub book cookbook import ebook drm recipes bring in', when: server, render: () => <RecipeBooksSetting /> },
       { id: 'recipe-web', title: 'Recipes from a website', words: 'import url link page photo ocr', render: () => <RecipesFromWeb /> },
+      { id: 'homebox-in', title: 'Things from HomeBox', words: 'homebox inventory csv import bring in things list other app', render: () => <Titled title="Things from HomeBox" hint="Bring in a HomeBox export (a CSV file). You look it over first, and nothing is kept until you say so."><HomeboxIn onDone={() => {}} /></Titled> },
       { id: 'recipes-out', title: 'Download recipes', words: 'export nextcloud cookbook zip', when: () => !inApp(), render: () => <RecipesOut /> },
     ],
   },
@@ -251,7 +253,7 @@ export default function Settings({ user, onLogout, onLifeChanged }) {
     <div className="space-y-4">
       <div>
         <h1 className="text-xl font-semibold text-life-800 dark:text-life-50">Settings</h1>
-        {!onDevice() && <p className="text-sm text-gray-600 dark:text-life-200">Signed in as <span className="font-medium">{user.username}</span>{user.is_admin ? ' (admin)' : ''}</p>}
+        {!onDevice() && <p className="text-sm text-gray-600 dark:text-life-200">Signed in as <span className="font-medium">{user.username}</span></p>}
       </div>
 
       <div className={`max-w-2xl ${group ? 'hidden md:block' : ''}`} data-settings-search>{search}</div>

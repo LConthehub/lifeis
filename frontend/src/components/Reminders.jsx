@@ -149,7 +149,7 @@ function Way({ icon, title, on, sends, actions, said, extra, children }) {
     <section className="space-y-1.5 py-3" aria-label={title}>
       <div className="flex items-baseline gap-2">
         <h3 className="flex-1 font-medium text-gray-800 dark:text-life-50"><Icon of={icon} /> {title}</h3>
-        <span className={`rounded px-1.5 text-[11px] ${on ? 'bg-life-100 text-life-700' : 'bg-gray-100 text-gray-600'}`}>{on ? 'On' : 'Off'}</span>
+        {on && <span className="rounded bg-life-100 px-1.5 text-[11px] text-life-700">On</span>}
       </div>
       <p className="text-sm text-gray-600 dark:text-life-100"><span className="font-medium">What it sends:</span> {sends}</p>
       {extra}

@@ -18,7 +18,9 @@ export type TagKind = (typeof TAG_KINDS)[number];
 /** A tag as shown on a row: its name, and where it sits ("Kitchen > Appliances"). */
 export type TagRef = { id: number; name: string; path: string };
 /** A tag in the tree. `own` counts what carries it; `total` counts what carries it or a tag inside it. */
-export type TagNode = TagRef & { parent_id: number | null; depth: number; own: number; total: number };
+export type TagNode = TagRef & { parent_id: number | null; depth: number; own: number; total: number;
+  /** How many live things of each kind carry this tag or one inside it (only kinds with at least one). */
+  by_kind: Partial<Record<TagKind, number>> };
 export type Tagged = { kind: TagKind; id: number; icon: string; title: string; detail: string | null; link: string };
 export type TagPage = { tag: TagRef & { parent_id: number | null }; trail: TagRef[]; inside: TagNode[]; groups: { kind: TagKind; label: string; items: Tagged[] }[]; total: number;
   /** What the spending with this tag (or one inside it) came to: this month, this year, and all of it. */
@@ -366,7 +368,9 @@ export function tags(db: Db, owner: number, clock: Clock = () => new Date()) {
           const inside = withinOf(all, t.id);
           const own = new Set(links.filter((l) => l.tag_id === t.id).map((l) => `${l.kind}:${l.base.id}`));
           const total = new Set(links.filter((l) => inside.has(l.tag_id)).map((l) => `${l.kind}:${l.base.id}`));
-          out.push({ id: t.id, name: t.name, path: pathOf(all, t.id), parent_id: t.parent_id, depth, own: own.size, total: total.size });
+          const by_kind: Partial<Record<TagKind, number>> = {};
+          for (const key of total) { const kind = key.slice(0, key.indexOf(':')) as TagKind; by_kind[kind] = (by_kind[kind] ?? 0) + 1; }
+          out.push({ id: t.id, name: t.name, path: pathOf(all, t.id), parent_id: t.parent_id, depth, own: own.size, total: total.size, by_kind });
           walk(t.id, depth + 1);
         }
       };

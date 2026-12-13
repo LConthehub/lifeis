@@ -88,7 +88,10 @@ const upkeepWords = (j) => {
   return j.reading_left !== null ? t('In {amount}', { amount: `${j.reading_left.toLocaleString(dateLocale())}${unit}` }) : t('Soon');
 };
 
-const COMING_ICONS = { trip: 'trip', gathering: 'plan', birthday: 'birthday', renewal: 'renewal', job: 'chore' };
+/** A badge only for a job that is late, due, or due within a week. Anything calmer is plain gray words (the Upkeep page's idea of quiet). */
+const upkeepLoud = (j) => j.state === 'overdue' || j.state === 'due' || (j.days_left !== null ? j.days_left <= 7 : j.state === 'soon');
+
+const COMING_ICONS ={ trip: 'trip', gathering: 'plan', birthday: 'birthday', renewal: 'renewal', job: 'chore' };
 
 /** The small line under a Coming up name: how long it runs (or what is next), and the time. `l.next` comes from the server as written. */
 const subline = (l) => [l.years ? plural(l.years, '{n} year', '{n} years') : l.not_started ? t('Not started yet') : l.next, l.time && t('at {time}', { time: clockWords(l.time) || l.time })].filter(Boolean);
@@ -178,10 +181,10 @@ export default function Home({ user }) {
                 </ul>
               </div>
             )}
-            {s.days.map((d) => (
+            {s.days.every((d) => d.entries.length === 0) ? <div className="col-span-full"><Quiet>{t('Nothing planned for the next three days.')}</Quiet></div> : s.days.map((d) => (
               <div key={d.day} className="min-w-0">
                 <h3 className="text-sm font-bold text-life-800 dark:text-life-300">{dayName(d.day, today)}</h3>
-                {d.entries.length === 0 ? <Quiet>{t('Nothing planned.')}</Quiet> : (
+                {d.entries.length === 0 ? <p className="text-xs text-gray-500 dark:text-life-300">{t('Nothing planned.')}</p> : (
                   <ul>
                     {d.entries.map((e, i) => {
                       const body = (
@@ -214,7 +217,7 @@ export default function Home({ user }) {
               <ul className="grid grid-cols-3 gap-2 text-center text-sm">
                 {s.weather.forecast.days.map((d) => (
                   <li key={d.day} className="rounded-lg bg-life-50/70 px-2 py-1.5 dark:bg-life-700/60">
-                    <span className="block text-xs font-semibold uppercase tracking-wide text-life-600 dark:text-life-300">{dayName(d.day, today)}</span>
+                    <span className="block text-xs font-semibold text-life-600 dark:text-life-300">{dayName(d.day, today)}</span>
                     <span className="block text-gray-800 dark:text-life-50"><Weather mark={d.icon} /> {d.high}° <span className="text-gray-500 dark:text-life-300">{d.low}°</span></span>
                     <span className="block text-xs text-gray-500 dark:text-life-300">{d.words}{d.wet !== null && d.wet >= 20 ? ` · ${d.wet}%` : ''}</span>
                   </li>
@@ -351,7 +354,7 @@ export default function Home({ user }) {
               {s.upkeep.map((j) => (
                 <li key={j.id} className="flex flex-wrap items-baseline gap-x-2">
                   <Link to={`/things/upkeep/${j.id}`} className="flex min-h-11 min-w-0 flex-1 basis-32 items-center text-gray-800 hover:underline dark:text-life-50"><span>{j.name}{j.who && <span className="text-xs text-gray-500 dark:text-life-300"> · {j.who}</span>}</span></Link>
-                  <Flag>{upkeepWords(j)}</Flag>
+                  {upkeepLoud(j) ? <Flag>{upkeepWords(j)}</Flag> : <span className="text-xs text-gray-500 dark:text-life-300" data-upkeep-quiet>{upkeepWords(j)}</span>}
                 </li>
               ))}
             </ul>
@@ -443,7 +446,7 @@ export default function Home({ user }) {
           )}
         </Card>
       ),
-    week: shows('week') && (
+    week: shows('week') && [s.week.events, s.week.meals_planned, s.week.meals_cooked, s.week.minutes, s.week.enjoyed].some((n) => n) && (
         <Card title={t('This week in numbers')} className={size('week')}>
           <ul className="grid grid-cols-2 gap-2 sm:grid-cols-3">
             {s.week.events !== null && <Number n={s.week.events} label={plural(s.week.events, 'thing on the calendar', 'things on the calendar')} />}

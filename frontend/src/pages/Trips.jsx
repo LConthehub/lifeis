@@ -306,7 +306,7 @@ export function BringList({ year, options, post, put, del }) {
         const rows = year.gear.filter((g) => g.part === p);
         return (
           <div key={p} className="space-y-1">
-            {parts.length > 1 && <h3 className="text-xs font-semibold uppercase tracking-wide text-life-700 dark:text-life-200">{PARTS.find(([k]) => k === p)[1]}</h3>}
+            {parts.length > 1 && <h3 className="text-xs font-semibold text-life-700 first-letter:uppercase dark:text-life-200">{PARTS.find(([k]) => k === p)[1]}</h3>}
             <ul className="divide-y divide-life-100 dark:divide-life-700">
               {rows.map((g) => (
                 <li key={g.id} className="flex items-center gap-1">

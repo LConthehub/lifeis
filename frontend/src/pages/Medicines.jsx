@@ -191,7 +191,7 @@ function MedicineCard({ m, people, onEdit, onChanged }) {
             </button>
           )}
           <div>
-            <h3 className="text-xs font-semibold uppercase tracking-wide text-life-600 dark:text-life-300">Doses taken</h3>
+            <h3 className="text-xs font-semibold text-life-600 dark:text-life-300">Doses taken</h3>
             {m.doses.length === 0 ? <p className="text-sm text-gray-500 dark:text-life-300">None yet. Check it in its routine once it's taken.</p> : (
               <ul className="text-sm text-gray-800 dark:text-life-50" data-doses>
                 {m.doses.map((d, i) => <li key={`${d.day}-${i}`} className="py-0.5">{doseWhen(d)}{d.by && d.by !== 'you' ? ` · ${d.by}` : ''}</li>)}
@@ -200,7 +200,7 @@ function MedicineCard({ m, people, onEdit, onChanged }) {
           </div>
           {m.mine && (
             <fieldset className="space-y-0.5" data-sharing>
-              <legend className="text-xs font-semibold uppercase tracking-wide text-life-600 dark:text-life-300">Who can see this</legend>
+              <legend className="text-xs font-semibold text-life-600 dark:text-life-300">Who can see this</legend>
               <p className="text-sm text-gray-600 dark:text-life-100">{sharedWith.length === 0 ? 'Only visible to you.' : 'You and the people checked below. They can look at it, with its photo, but not change it.'}</p>
               {offered.length === 0 ? <p className="text-sm text-gray-500 dark:text-life-300">No other adult has signed in here.</p> : offered.map((p) => (
                 <label key={p.id} className={pickClass}>
@@ -284,7 +284,7 @@ function MedicineForm({ medicine, subject, subjects, onDone }) {
       </div>
 
       <fieldset className="space-y-2 rounded-xl bg-life-50/70 p-3 dark:bg-life-700/60">
-        <legend className="px-1 text-xs font-semibold uppercase tracking-wide text-life-600 dark:text-life-300">Refills</legend>
+        <legend className="px-1 text-xs font-semibold text-life-600 dark:text-life-300">Refills</legend>
         <div className="grid grid-cols-3 gap-3">
           <Field label="How many are left"><input type="number" inputMode="numeric" min="0" step="1" value={form.left} onChange={set('left')} className={box} /></Field>
           <Field label="Used each dose"><input type="number" inputMode="numeric" min="1" max="99" step="1" value={form.per_dose} onChange={set('per_dose')} className={box} /></Field>

@@ -89,7 +89,7 @@ This lets an AI app you use, such as Claude, read the parts you check and add a 
 
 **Bring in from MealBoard.** On the recipes page, choose **More**, then **Import one**, then **Many, from another app** and pick the MealBoard export zip. The file is read on your own device, and you see what it holds first: recipes, days of meals, your own meal names, saved weeks, aisles and names offered while you type. Nothing is kept until you choose **Import**. Bringing the same file in again adds nothing. [The kitchen](kitchen.html#recipes) says what is brought across.
 
-**Bring in from HomeBox.** On Things, choose **More**, then **Bring in from HomeBox**, and pick the CSV that HomeBox exports. You see the kinds, places and tags first, and nothing is kept until you say so. Bringing in the same file again adds nothing. [Your home](home.html#bringing-in-from-homebox) says what is brought across.
+**Bring in from HomeBox.** Under **Things from HomeBox**, choose **Bring in from HomeBox**, and pick the CSV that HomeBox exports. You see the kinds, places and tags first, and nothing is kept until you say so. Bringing in the same file again adds nothing. [Your home](home.html#bringing-in-from-homebox) says what is brought across.
 
 ## Sharing inside a household
 
