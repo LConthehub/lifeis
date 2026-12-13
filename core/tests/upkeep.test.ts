@@ -259,3 +259,18 @@ it('a bill that was already moved to the 28th before this fix stays where it is'
 it('addInterval takes the day it should fall on, and never goes past the end of the month', () => {
   expect([addInterval('2046-02-28', 1, 'month', 31), addInterval('2046-02-28', -1, 'month', 31), addInterval('2046-03-31', 1, 'month', 31), addInterval('2046-01-31', 1, 'month')]).toEqual(['2046-03-31', '2046-01-31', '2046-04-30', '2046-02-28']);
 });
+
+it('a bill made before due_day existed, sitting on the 31st, keeps its day when it is next paid, and Undo is right', async () => {
+  const rent = await jobs.create({ name: 'Old rent', kind: 'bill', every_n: 1, every_unit: 'month', first_due: '2046-01-31' });
+  await db.run('UPDATE upkeep_jobs SET due_day = NULL WHERE id = ?', [rent.id]);
+  expect((await jobs.done(rent.id, {})).job.due.next_day).toBe('2046-02-28');
+  expect((await jobs.done(rent.id, {})).job.due.next_day).toBe('2046-03-31');
+  expect((await db.get<{ due_day: number }>('SELECT due_day FROM upkeep_jobs WHERE id = ?', [rent.id]))!.due_day).toBe(31);
+  expect((await jobs.undo((await jobs.get(rent.id)).done[0]!.id)).due.next_day).toBe('2046-02-28');
+  expect((await jobs.undo((await jobs.get(rent.id)).done[0]!.id)).due.next_day).toBe('2046-01-31');
+  // One already on the 28th is not moved.
+  const water = await jobs.create({ name: 'Old water', kind: 'bill', every_n: 1, every_unit: 'month', first_due: '2046-02-28' });
+  await db.run('UPDATE upkeep_jobs SET due_day = NULL WHERE id = ?', [water.id]);
+  expect((await jobs.done(water.id, {})).job.due.next_day).toBe('2046-03-28');
+  expect((await db.get<{ due_day: number | null }>('SELECT due_day FROM upkeep_jobs WHERE id = ?', [water.id]))!.due_day).toBeNull();
+});

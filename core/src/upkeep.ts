@@ -780,7 +780,10 @@ export function upkeep(db: Db, viewer: number, clock: Clock = () => new Date()) 
         doneId = made.lastId;
         // Paid or renewed: its date moves on by one round (or, with no round, it's finished with).
         if (anchored(row.kind) && row.first_due) {
-          await tx.run('UPDATE upkeep_jobs SET first_due = ? WHERE id = ?', [row.every_n && row.every_unit ? addInterval(row.first_due, row.every_n, row.every_unit, row.due_day) : null, id]);
+          // A bill made before the day was kept: the day it sits on now is its day when that is the 29th to the 31st.
+          const anchor = row.due_day ?? anchorOf(row.first_due);
+          if (row.due_day === null && anchor !== null) await tx.run('UPDATE upkeep_jobs SET due_day = ? WHERE id = ?', [anchor, id]);
+          await tx.run('UPDATE upkeep_jobs SET first_due = ? WHERE id = ?', [row.every_n && row.every_unit ? addInterval(row.first_due, row.every_n, row.every_unit, anchor) : null, id]);
         }
         if (input.reading != null) await noteReading(tx, row, input.reading, day);
         const when = { day, at: now() };
@@ -826,7 +829,9 @@ export function upkeep(db: Db, viewer: number, clock: Clock = () => new Date()) 
       await db.run('DELETE FROM upkeep_done WHERE id = ?', [doneId]);
       // A bill or renewal goes back to the date it was on.
       if (anchored(row.kind) && row.first_due && row.every_n && row.every_unit) {
-        await db.run('UPDATE upkeep_jobs SET first_due = ? WHERE id = ?', [addInterval(row.first_due, -row.every_n, row.every_unit, row.due_day), row.id]);
+        const anchor = row.due_day ?? anchorOf(row.first_due);
+        if (row.due_day === null && anchor !== null) await db.run('UPDATE upkeep_jobs SET due_day = ? WHERE id = ?', [anchor, row.id]);
+        await db.run('UPDATE upkeep_jobs SET first_due = ? WHERE id = ?', [addInterval(row.first_due, -row.every_n, row.every_unit, anchor), row.id]);
       }
       return getJob(found.job_id);
     },
