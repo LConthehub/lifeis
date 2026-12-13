@@ -203,13 +203,16 @@ export function isLocal(req: IncomingMessage, proxies: Proxies): boolean {
 }
 
 /**
- * True when every visitor looks like the same address: the request carries X-Forwarded-For or Forwarded, but not from a
+ * True when every visitor looks like the same address: the request comes from a nearby sender (a proxy on this computer or the home network) and carries X-Forwarded-For or Forwarded, but not from a
  * proxy named in TRUSTED_PROXY, so the header is (rightly) not believed. The first time that is seen each day, it is kept
  * (settings: forwarded_without_proxy) so the admin is warned in Settings.
  */
 export async function sharedAddress(req: IncomingMessage, proxies: Proxies, db?: Db, clock?: () => Date): Promise<boolean> {
   if (!(req.headers['x-forwarded-for'] || req.headers.forwarded || req.headers['x-real-ip'])) return false;
   if (forwardedVisitor(req, proxies) !== undefined) return false;
+  // Only a sender on this computer or the home network can be a proxy in front of Life Is. A visitor on the public
+  // internet who sends the header themselves is just counted by their own address.
+  if (!nearby(clientIp(req))) return false;
   if (db && clock) {
     const day = clock().toISOString().slice(0, 10);
     if (noted.get(db) !== day) {

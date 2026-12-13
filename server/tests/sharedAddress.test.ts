@@ -5,7 +5,7 @@ import type { AddressInfo } from 'node:net';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { afterEach, beforeEach, expect, it } from 'vitest';
-import { createApp } from '../src/app.ts';
+import { createApp, parseProxies, sharedAddress, FORWARDED_SETTING } from '../src/app.ts';
 import { openDatabase, type OpenDatabase } from '../src/database.ts';
 
 const PASSWORD = 'correct-horse-battery';
@@ -89,4 +89,21 @@ it('a named proxy gets each visitor counted on their own', async () => {
   // That visitor is slowed, another one is not.
   expect((await login('Owner', PASSWORD, behind('203.0.113.9'))).status).toBe(429);
   expect((await login('Owner', PASSWORD, behind('198.51.100.5'))).status).toBe(200);
+});
+
+const fake = (from: string, headers: Record<string, string>) => ({ socket: { remoteAddress: from }, headers }) as never;
+
+it('a sender on the public internet with a made-up forwarding header is still counted by its own address and raises no warning', async () => {
+  const none = parseProxies('');
+  expect(await sharedAddress(fake('203.0.113.7', { 'x-forwarded-for': '10.1.1.1' }), none, database.db, () => time)).toBe(false);
+  expect(await sharedAddress(fake('203.0.113.7', { 'x-real-ip': '10.1.1.1' }), none, database.db, () => time)).toBe(false);
+  expect((await database.db.get('SELECT value FROM settings WHERE key = ?', [FORWARDED_SETTING])) ?? null).toBe(null);
+});
+
+it('a nearby sender that carries a forwarding header, and is not a named proxy, is a shared address and is noted', async () => {
+  const none = parseProxies('');
+  expect(await sharedAddress(fake('172.18.0.2', { 'x-forwarded-for': '203.0.113.7' }), none, database.db, () => time)).toBe(true);
+  expect(await sharedAddress(fake('::ffff:192.168.1.5', { 'x-forwarded-for': '203.0.113.7' }), none, database.db, () => time)).toBe(true);
+  expect(await sharedAddress(fake('172.18.0.2', {}), none, database.db, () => time)).toBe(false);
+  expect(await database.db.get('SELECT value FROM settings WHERE key = ?', [FORWARDED_SETTING])).toBeTruthy();
 });
