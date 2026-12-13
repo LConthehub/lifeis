@@ -61,7 +61,7 @@ Life Is reads as a sentence: "Life is" and then a word. There are five words, an
 | **budgeted** | Money: this month, income and bills, goals and savings pots, splits, and the year. See [Money and budget](money.html). |
 | **entertaining** | Your collection of books, films, shows, music and games, your lists, and your connections to servers. See [Films, music and books](collection.html). |
 
-On a computer or a tablet, the word at the top of the page is a drop-down. Tap it to see "Life is ..." with **home** and the five words. Tap the heart and "Life is" to go home.
+On a computer or a tablet, the word at the top of the page is a drop-down. Tap it to see "Life is …" with **home** and the five words. Tap the heart and "Life is" to go home.
 
 On a phone, the same words are in a bar along the bottom of the screen, each with a small picture over it. It stays on screen so a thumb can reach it.
 

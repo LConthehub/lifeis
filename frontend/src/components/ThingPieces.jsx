@@ -50,7 +50,7 @@ export default function ThingPieces({ item, lent = null, onBack, offer = 0, onCh
     try {
       const { data } = await axios.post(`/api/things/pieces/${piece.id}/shop`);
       setView(data.pieces);
-      setNote(data.added ? `${piece.name} is on your shopping list.` : `${piece.name} is already on your shopping list.`);
+      setNote(data.added ? `${piece.name} is on your grocery list.` : `${piece.name} is already on your grocery list.`);
     } catch (err) { setError(errorMessage(err, "Couldn't put that on the list")); }
   };
 

@@ -2,7 +2,7 @@
 export default {
   // The header and the bar along the bottom. "Life is" and the word after it read as one phrase.
   'Life is': 'La vida',
-  'Life is ...': 'La vida ...',
+  'Life is …': 'La vida …',
   'Life is {word}': 'La vida {word}',
   'on track': 'al día',
   'cooking': 'con sabor',

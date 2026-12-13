@@ -3,7 +3,7 @@
 export default {
   // The header and the bar along the bottom. "Life is" and the word after it read as one phrase.
   'Life is': 'Hayat',
-  'Life is ...': 'Hayat ...',
+  'Life is …': 'Hayat …',
   'Life is {word}': 'Hayat {word}',
   'on track': 'yolunda',
   'cooking': 'mutfakta',

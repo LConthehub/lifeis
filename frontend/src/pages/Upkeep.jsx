@@ -435,7 +435,7 @@ export function JobPage() {
           <DoneForm job={job} onDone={(r) => {
             setModal(null);
             setJob({ ...r.job, done: r.done });
-            setSaid([r.to_buy.length && `Added to the shopping list: ${r.to_buy.join(', ')}.`, r.check_by_hand.length && `Change how much is left of ${r.check_by_hand.join(', ')} by hand: it's kept in another measure.`].filter(Boolean).join(' '));
+            setSaid([r.to_buy.length && `Added to the grocery list: ${r.to_buy.join(', ')}.`, r.check_by_hand.length && `Change how much is left of ${r.check_by_hand.join(', ')} by hand: it's kept in another measure.`].filter(Boolean).join(' '));
           }} />
         </Modal>
       )}

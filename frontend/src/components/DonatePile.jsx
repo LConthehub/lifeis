@@ -48,7 +48,7 @@ export function DonateForm({ item, onDone }) {
         <Field label="Where it is going">
           <select value={pick} onChange={(e) => setPick(e.target.value)} className={`${inputClass} min-h-[44px]`} aria-label="Where it is going">
             {places.map((p) => <option key={p.id} value={String(p.id)}>{p.name}</option>)}
-            <option value={NEW}>A new place...</option>
+            <option value={NEW}>A new place…</option>
           </select>
         </Field>
       )}

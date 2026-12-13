@@ -130,7 +130,7 @@ await after.getByLabel('What Family tent needs after the trip').selectOption({ l
 say('the tent is marked to repair, and links to Upkeep', /In Upkeep/.test(await after.innerText()));
 const jobs = await send('GET', '/api/things/upkeep');
 say('a repair job for the tent is in Upkeep', jobs.some((j) => j.name === 'Repair: Family tent'));
-await after.getByLabel('What Bug spray needs after the trip').selectOption({ label: 'Replace it (to the shopping list)' }); await wait(1000);
+await after.getByLabel('What Bug spray needs after the trip').selectOption({ label: 'Replace it (to the grocery list)' }); await wait(1000);
 say('a piece to replace goes on the shopping list', (await send('GET', '/api/kitchen/grocery')).some((g) => /bug spray/i.test(g.label)));
 
 // ---------- how it looks on a phone ----------

@@ -40,7 +40,7 @@ export default function SharedGroceries({ user }) {
   return (
     <section className="space-y-4" data-shared-groceries data-keep-controls>
       <h1 className="font-display text-xl font-bold text-life-800 dark:text-life-50">{t('Groceries')}</h1>
-      <p className="text-sm text-gray-700 dark:text-life-100">{t("The family's list.")} {kid ? t('Add what is needed, and check things off as they go in the cart.') : t('Check things off as they go in the cart.')}</p>
+      <p className="text-sm text-gray-700 dark:text-life-100">{t("The family's list.")} {kid ? t('Add what is needed, and check things off as they go in the buggy.') : t('Check things off as they go in the buggy.')}</p>
       {kid && (
         <form onSubmit={add} className="flex gap-2" aria-label={t('Add to the list')}>
           <input value={label} onChange={(e) => setLabel(e.target.value)} aria-label={t('What to add')} placeholder={t('What is needed')} className={`${inputClass} min-h-[44px]`} />

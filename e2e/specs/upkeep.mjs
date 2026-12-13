@@ -55,7 +55,7 @@ await done.getByLabel("Put it in this month's spending").check();
 await done.getByLabel('Spending category').selectOption({ label: 'House' });
 await done.getByRole('button', { name: 'Done' }).click(); await page.waitForTimeout(1500);
 const said = await page.getByRole('status').innerText().catch(() => '');
-check('a supply running low goes on the shopping list', said.includes('Added to the shopping list: Furnace filter 16x25'), said);
+check('a supply running low goes on the shopping list', said.includes('Added to the grocery list: Furnace filter 16x25'), said);
 const times = await page.getByRole('region', { name: 'Each time it was done' }).innerText();
 check('the time it was done is kept, with its cost', times.includes('ana') && times.includes('$18.99'), times.replace(/\s+/g, ' '));
 check('the next one is months off', (await page.locator('[data-state]').first().getAttribute('data-state')) === 'later');

@@ -674,7 +674,7 @@ function SectionMenu({ showing, section, atHome }) {
       </button>
       {open && (
         <nav aria-label={t('Sections')} className="absolute left-0 top-full z-40 mt-1 w-56 max-w-[calc(100vw-2rem)] rounded-2xl bg-life-bar p-2 text-white shadow-xl ring-1 ring-white/20">
-          <p className="px-3 pb-1 pt-1 text-sm text-white/70">{t('Life is ...')}</p>
+          <p className="px-3 pb-1 pt-1 text-sm text-white/70">{t('Life is …')}</p>
           <Link to="/" aria-current={atHome ? 'page' : undefined} className={row(atHome)}><Icon of="home" size={22} /><span>{t('home')}</span></Link>
           {showing.map((s) => (
             <Link key={s.word} to={s.home} aria-current={s.word === section?.word ? 'page' : undefined} className={row(s.word === section?.word)}><Icon of={s.icon} size={22} /><span>{t(s.shown ?? s.word)}</span></Link>

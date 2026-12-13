@@ -32,7 +32,7 @@ export const shortName = (words) => {
   if (!one) return 'Timer';
   if (one.length <= 40) return one;
   const cut = one.slice(0, 40);
-  return `${cut.slice(0, Math.max(cut.lastIndexOf(' '), 20))}...`;
+  return `${cut.slice(0, Math.max(cut.lastIndexOf(' '), 20))}…`;
 };
 
 /** A short beep, three times, made with Web Audio (no sound files). Quiet where the browser will not allow it. */

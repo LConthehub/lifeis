@@ -44,7 +44,7 @@ function boardLines(a, after) {
   if (a.skipped > 0) {
     const n = count(a.skipped);
     lines.push(after
-      ? plural(a.skipped, "{n} item couldn't be read and were left out.", "{n} items couldn't be read and were left out.", { n })
+      ? plural(a.skipped, "{n} item couldn't be read and was left out.", "{n} items couldn't be read and were left out.", { n })
       : plural(a.skipped, "{n} item couldn't be read and will be left out.", "{n} items couldn't be read and will be left out.", { n }));
   }
   return lines;

@@ -14,7 +14,7 @@ const button = `${buttonClass} min-h-[44px]`;
 const quiet = `${quietButtonClass} min-h-[44px]`;
 const PARTS = [['camping', 'Camping'], ['fishing', 'Fishing'], ['hunting', 'Hunting']];
 const FISHING_KINDS = ['Rods and reels', 'Lures and hooks', 'Fishing line', 'Other fishing gear'];
-const AFTER = [['', 'Nothing'], ['dry', 'Dry it'], ['clean', 'Clean it'], ['repair', 'Repair it (to Upkeep)'], ['replace', 'Replace it (to the shopping list)']];
+const AFTER = [['', 'Nothing'], ['dry', 'Dry it'], ['clean', 'Clean it'], ['repair', 'Repair it (to Upkeep)'], ['replace', 'Replace it (to the grocery list)']];
 const dayText = (day, long = false) => fromDateInput(day).toLocaleDateString(dateLocale(), long ? { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' } : { day: 'numeric', month: 'short', year: 'numeric' });
 const dollars = (cents) => (cents === null || cents === undefined ? '' : (cents / 100).toFixed(2));
 const cents = (text) => (String(text).trim() === '' ? null : Math.round(Number(text) * 100));
