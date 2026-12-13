@@ -29,18 +29,18 @@
   }
 
   /* Every heading color, shadow color and shadow size is here, to change in one place. The page heading, then the
-     section headings in turn (first, then second). Light has green and plum words with a gold shadow; dark flips them:
-     gold words with a green or plum shadow. */
+     section headings in turn (first, then second). The owner's picks (Dec 12, 2026): light has green words with a gold shadow for
+     both turns (no plum); dark flips them: gold words with a green shadow. */
   :root {
     --look-title: #c2470f; --look-title-shade: #f9d27a;
     --look-first: #2f6b2a; --look-first-shade: #f9d27a;
-    --look-second: #74425c; --look-second-shade: #f9d27a;
+    --look-second: #2f6b2a; --look-second-shade: #f9d27a;
     --look-shadow-size: 2px 3px 0;
   }
   .dark {
     --look-title: #f9d27a; --look-title-shade: #c2470f;
-    --look-first: #f9d27a; --look-first-shade: #3a742f;
-    --look-second: #f9d27a; --look-second-shade: #60304f;
+    --look-first: #f9d27a; --look-first-shade: #2f6b2a;
+    --look-second: #f9d27a; --look-second-shade: #2f6b2a;
     --look-shadow-size: 1px 2px 0;
   }
   [data-look] h1:not(.text-sm) { color: var(--look-title); text-shadow: var(--look-shadow-size) var(--look-title-shade); }

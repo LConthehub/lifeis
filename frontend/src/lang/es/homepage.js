@@ -265,5 +265,5 @@ export default {
   'Wide': 'Ancha',
   'Normal': 'Normal',
   'Always at the top.': 'Siempre arriba.',
-  'On wider screens, Wide takes a whole row and Normal takes half.': 'En pantallas más anchas, Ancha ocupa una fila entera y Normal ocupa la mitad.',
+  'Wide takes a whole row and Normal takes half.': 'Ancha ocupa una fila entera y Normal ocupa la mitad.',
 };

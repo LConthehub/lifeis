@@ -645,6 +645,8 @@ for (const size of [{ width: 375, height: 812 }, { width: 820, height: 375 }]) {
     await page.screenshot({ path: `${shots}/home-customize-375.png` });
     const small = await dlg.evaluate((el) => [...el.querySelectorAll('button, select, input[type=checkbox], [data-handle]')].filter((c) => { const r = c.getBoundingClientRect(); const label = c.closest('label'); const h = label ? Math.max(r.height, label.getBoundingClientRect().height) : r.height; return r.width > 0 && h < 43.5; }).map((c) => (c.getAttribute('aria-label') || c.textContent || c.tagName).slice(0, 30)));
     check('375: every button, select and handle in Customize is at least 44px tall', small.length === 0, small.join('; '));
+    // Sizes do nothing on a phone (one column), so the choice is not offered there.
+    check('375: no size choice is shown on a phone', await dlg.evaluate((el) => [...el.querySelectorAll('select[data-size]')].every((x) => x.getClientRects().length === 0)) && await dlg.locator('select[data-size]').count() > 0);
   }
   await closeBox();
 }

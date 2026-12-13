@@ -675,10 +675,10 @@ function CardChooser({ summary, onDone }) {
       <div className="text-sm text-gray-600 dark:text-life-100">
         <p>{canMove ? t('Check the cards you want. Drag them, or use the arrows, to put them in order.') : t('Check the cards you want.')}</p>
         <p>{t('Hiding a card deletes nothing.')}</p>
-        {canSize && <p>{t('On wider screens, Wide takes a whole row and Normal takes half.')}</p>}
+        {canSize && <p className="hidden md:block">{t('Wide takes a whole row and Normal takes half.')}</p>}
       </div>
       {canSize && (
-        <div className="flex flex-wrap items-center gap-x-2">
+        <div className="hidden flex-wrap items-center gap-x-2 md:flex" data-size-row>
           <p className="mr-auto min-w-0 text-sm font-medium text-gray-800 dark:text-life-50">{t("Don't forget")} <span className="block text-xs font-normal text-gray-600 dark:text-life-200">{t('Always at the top.')}</span></p>
           {sizeBox('forget', t("Don't forget"))}
         </div>
@@ -706,7 +706,7 @@ function CardChooser({ summary, onDone }) {
                   <span id={`card-about-${key}`} className="block text-xs text-gray-600 dark:text-life-200">{c.about}</span>
                 </span>
               </label>
-              {canSize && <span className={canMove ? 'ml-[3.25rem]' : 'ml-auto'}>{sizeBox(key, c.label)}</span>}
+              {canSize && <span className={`hidden md:block ${canMove ? 'ml-[3.25rem]' : 'ml-auto'}`}>{sizeBox(key, c.label)}</span>}
               {canMove && <span className="ml-auto flex gap-2">
               <button type="button" data-move="up" onClick={() => move(key, -1)} disabled={i === 0} aria-label={t('Move {label} up', { label: c.label })} className={arrow}><span aria-hidden="true">↑</span></button>
               <button type="button" data-move="down" onClick={() => move(key, 1)} disabled={i === order.length - 1} aria-label={t('Move {label} down', { label: c.label })} className={arrow}><span aria-hidden="true">↓</span></button>
