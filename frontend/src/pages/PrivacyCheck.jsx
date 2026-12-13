@@ -58,8 +58,8 @@ function connectionsFrom({ weather, mail, lookups, photos, bank, recalls, assist
   if (recalls) add('recalls', 'Recall alerts', Boolean(recalls.on), recalls.service?.sends, '/settings/connections#recalls');
   if (calendars) add('other-calendars', 'Other calendars', calendars.calendars.length > 0 && !paused?.calendars, calendars.service?.sends, '/settings/calendars#other-calendars');
   if (backupCopy?.available && backupCopy.admin) add('backup-copy', 'A second backup copy', Boolean(backupCopy.on), backupCopy.sends, '/settings/data#backup-copy');
-  if (assistant) add('assistant', 'AI assistant', Boolean(assistant.enabled), assistant.service?.sends, '/settings/connections#assistant');
-  if (connector && connector.available !== false) add('ai-apps', 'Use Life Is from your AI app', Boolean(connector.household_on), connector.service?.sends, '/settings/connections#ai-apps');
+  if (assistant) add('assistant', 'AI assistant', Boolean(assistant.enabled), assistant.service?.sends, '/settings/ai#assistant');
+  if (connector && connector.available !== false) add('ai-apps', 'Use Life Is from your AI app', Boolean(connector.household_on), connector.service?.sends, '/settings/ai#ai-apps');
   return rows;
 }
 

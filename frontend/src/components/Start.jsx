@@ -238,7 +238,7 @@ export function StartDialog({ onDone, onClose, fresh = false }) {
             <p className="text-sm font-medium text-gray-800 dark:text-life-50">Use AI features? <AiBadge className="ml-1" /></p>
             <p className="mt-1 text-sm text-gray-600 dark:text-life-100">An AI you pick answers questions about your home and reads store photos into Wanted. They are off until you set them up.</p>
             <div className="mt-2 flex flex-wrap gap-2">
-              <button type="button" onClick={() => leave('/settings/connections#assistant')} className={quiet} data-start-ai-yes>Set up AI</button>
+              <button type="button" onClick={() => leave('/settings/ai#assistant')} className={quiet} data-start-ai-yes>Set up AI</button>
               <button type="button" onClick={() => setAi('no')} className={quiet} data-start-ai-no>Leave them off</button>
             </div>
           </div>

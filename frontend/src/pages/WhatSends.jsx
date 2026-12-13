@@ -48,11 +48,11 @@ function connectionsFrom(d) {
   }
   add('recipe-web', 'Recipes from a website', !d.recipeWeb ? 'missing' : d.recipeWeb.available ? 'ask' : 'missing', d.recipeWeb?.service?.sends, '/settings/data#recipe-web');
   const a = d.assistant;
-  add('assistant', 'AI assistant', !a ? 'missing' : a.enabled ? 'on' : 'off', a?.service?.sends, '/settings/connections#assistant', { ai: true });
+  add('assistant', 'AI assistant', !a ? 'missing' : a.enabled ? 'on' : 'off', a?.service?.sends, '/settings/ai#assistant', { ai: true });
   const k = d.connector;
-  if (!k || k.available !== false) add('ai-apps', 'Use Life Is from your AI app', !k ? 'missing' : k.household_on ? 'on' : 'off', k?.service?.sends, '/settings/connections#ai-apps', { ai: true });
+  if (!k || k.available !== false) add('ai-apps', 'Use Life Is from your AI app', !k ? 'missing' : k.household_on ? 'on' : 'off', k?.service?.sends, '/settings/ai#ai-apps', { ai: true });
   const h = d.webhooks;
-  add('webhooks', 'Webhooks', !h || !h.can_send ? 'missing' : h.hooks.some((x) => x.on) ? 'on' : 'off', h?.sends, '/settings/connections#webhooks');
+  add('webhooks', 'Webhooks', !h || !h.can_send ? 'missing' : h.hooks.some((x) => x.on) ? 'on' : 'off', h?.sends, '/settings/tools#webhooks');
   // Single sign-on lives on a Life Is the person hosts. Its sentence says what is sent while someone signs in that way.
   const sso = d.sso;
   if (!onDevice() && !linkedServer() && (!sso || sso.available)) {

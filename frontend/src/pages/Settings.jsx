@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { Fragment, useEffect, useRef, useState } from 'react';
 import CopyButton from '../components/Copy';
 import Icon from '../components/Icon';
 import { Link, Navigate, useLocation, useNavigate, useParams } from 'react-router-dom';
@@ -79,24 +79,37 @@ const GROUPS = [
     ],
   },
   {
-    id: 'connections', label: 'Connections', icon: 'link',
-    hint: 'Life Is keeps what you write on this computer and works without any of these. Each one is off until you turn it on, says exactly what it sends, and can be turned off again. This list, with More at the bottom, is all of them. The one other time Life Is reaches out is when you paste a recipe\'s web address: it fetches that one page.',
+    id: 'connections', label: 'Connections', icon: 'link', jump: false,
+    hint: 'Each one is off until you turn it on, and says what it sends.',
+    how: ['Life Is keeps what you write on this computer and works without any of these. Any of them can be turned off again.', "The one other time Life Is reaches out is when you paste a recipe's web address: it fetches that one page."],
     sections: [
-      { id: 'what-sends', title: 'What this app sends', words: 'sends privacy outside connections network internet check what leaves list every sentence switch', render: () => <Titled title="What this app sends" hint="Every outside connection, on or off, with its sentence and a link to its switch, and how to check for yourself."><Link to="/what-this-app-sends" className="inline-flex min-h-[44px] items-center text-sm text-life-600 underline dark:text-life-200" data-what-sends-link>Open the list →</Link></Titled> },
+      { id: 'what-sends', title: 'What this app sends', words: 'sends privacy outside connections network internet check what leaves list every sentence switch', render: () => <Link to="/what-this-app-sends" className="inline-flex min-h-[44px] items-center text-sm text-life-600 underline dark:text-life-200" data-what-sends>See everything this app sends →</Link> },
       // Open-Meteo's free service is for non-commercial use, so weather is offered only on a Life Is the person hosts (like TMDB below).
-      { id: 'weather', title: 'Weather', words: 'forecast open-meteo town place', when: server, render: () => <Rowed><WeatherService /></Rowed> },
+      { id: 'weather', under: 'Everyday', title: 'Weather', words: 'forecast open-meteo town place', when: server, render: () => <Rowed><WeatherService /></Rowed> },
       { id: 'mail', title: 'Email', words: 'imap smtp inbox mail gmail icloud', render: () => <Rowed><MailService /></Rowed> },
-      { id: 'lookups', title: 'Barcode and title lookups', words: 'isbn book grocery film music game album dvd blu-ray vinyl scan open library food facts musicbrainz upcitemdb tmdb movie database show poster director key', render: () => <Rowed><BookLookupService /></Rowed> },
-      { id: 'photos', title: 'Photos from Immich', words: 'immich pictures plans memories', render: () => <Rowed><PhotoLibraryService /></Rowed> },
+      { id: 'recalls', title: 'Recall alerts', words: 'car vehicle recall nhtsa safety make model year vin', render: () => <Rowed><RecallAlertsService /></Rowed> },
+      { id: 'lookups', under: 'Scanning', title: 'Barcode and title lookups', words: 'isbn book grocery film music game album dvd blu-ray vinyl scan open library food facts musicbrainz upcitemdb tmdb movie database show poster director key', render: () => <Rowed><BookLookupService /></Rowed> },
+      { id: 'photos', under: 'Your own servers', title: 'Photos from Immich', words: 'immich pictures plans memories', render: () => <Rowed><PhotoLibraryService /></Rowed> },
       { id: 'media', title: 'Jellyfin or Emby', words: 'media server films shows music jellyfin emby', render: () => <MediaServers /> },
-      { id: 'bank', title: 'Bank accounts (SimpleFIN)', words: 'bank account simplefin spending transactions read import card checking credit union token bridge', render: () => <Rowed><BankReadingService /></Rowed> },
+      { id: 'bank', under: 'Money', title: 'Bank accounts (SimpleFIN)', words: 'bank account simplefin spending transactions read import card checking credit union token bridge', render: () => <Rowed><BankReadingService /></Rowed> },
+    ],
+  },
+  // AI has a group of its own (owner, Dec 13, 2026), so it is easy to find and stays out of everything else. It was behind
+  // "More" in Connections (Nov 25): many people want a space free of AI, so every part here is still off until turned on.
+  {
+    id: 'ai', label: 'AI', icon: 'assistant', jump: false,
+    hint: 'Life Is works without AI. Each part is off until you turn it on, and says what it sends.',
+    sections: [
+      { id: 'assistant', title: 'AI assistant', words: 'ai llm ollama lm studio chatgpt claude gemini model ask question', render: () => <Rowed><AssistantService /></Rowed> },
+      { id: 'ai-apps', title: 'Use Life Is from your AI app', when: server, words: 'ai claude chatgpt connector connect app assistant mcp', render: () => <Rowed><ConnectorService /></Rowed> },
+    ],
+  },
+  {
+    id: 'tools', label: 'Your own tools', icon: 'chore', jump: false,
+    hint: 'For your own scripts and tools, like Home Assistant. Most homes never need these.',
+    sections: [
       { id: 'webhooks', title: 'Webhooks', words: 'webhook webhooks home assistant automation script notify when changes hook api signed secret', render: () => <Rowed><WebhooksService /></Rowed> },
       { id: 'api-keys', title: 'API keys', words: 'api key keys token bearer script scripts program developer read change automation curl home assistant hacs', when: server, render: () => <Rowed><ApiKeys /></Rowed> },
-      { id: 'recalls', title: 'Recall alerts', words: 'car vehicle recall nhtsa safety make model year vin', render: () => <Rowed><RecallAlertsService /></Rowed> },
-      // Behind "More" on purpose (owner, Nov 25, 2026): many people want a space free of AI. It is there for
-      // whoever looks (More, or searching), and opens by itself once it is on.
-      { id: 'assistant', title: 'AI assistant', more: true, words: 'ai llm ollama lm studio chatgpt claude gemini model ask question', render: () => <Rowed><AssistantService /></Rowed> },
-      { id: 'ai-apps', title: 'Use Life Is from your AI app', more: true, when: server, words: 'ai claude chatgpt connector connect app assistant mcp', render: () => <Rowed><ConnectorService /></Rowed> },
     ],
   },
   {
@@ -130,6 +143,9 @@ const GROUPS = [
     ],
   },
 ];
+
+/** Parts that used to be in Connections, and the group each is in now, so an old link still lands on it. */
+const MOVED = { assistant: 'ai', 'ai-apps': 'ai', webhooks: 'tools', 'api-keys': 'tools' };
 
 // A group with this many sections or more gets a row of links to them at the top.
 const JUMP_AT = 4;
@@ -207,6 +223,8 @@ export default function Settings({ user, onLogout, onLifeChanged }) {
   const location = useLocation();
   const groups = visibleGroups(user);
   const group = groups.find((g) => g.id === groupId);
+  const movedTo = groupId === 'connections' ? MOVED[location.hash.slice(1)] : undefined;
+  useEffect(() => { if (movedTo) navigate(`/settings/${movedTo}${location.hash}`, { replace: true }); }, [movedTo, navigate, location.hash]);
   const [query, setQuery] = useState('');
 
   // A link straight to a section (/settings#unlock) finds the group it is in.
@@ -305,7 +323,8 @@ export default function Settings({ user, onLogout, onLifeChanged }) {
           <Link to="/settings" className="inline-flex min-h-11 items-center gap-1 text-sm text-life-600 hover:underline dark:text-life-200 md:hidden">‹ All settings</Link>
           <h2 className="flex items-center gap-2 text-lg font-semibold text-life-800 dark:text-life-50"><Icon of={shown.icon} size={20} /><span data-title-part>{shown.label}</span></h2>
           {shown.hint && <p className="text-sm text-gray-600 dark:text-life-100">{shown.hint}</p>}
-          {shown.sections.filter((s) => !s.more).length >= JUMP_AT && (
+          {shown.how && <HowThisWorks>{shown.how.map((words) => <p key={words}>{words}</p>)}</HowThisWorks>}
+          {shown.jump !== false && shown.sections.filter((s) => !s.more).length >= JUMP_AT && (
             <nav aria-label="On this page" data-settings-jump className="flex flex-wrap gap-2">
               {shown.sections.filter((s) => !s.more).map((s) => (
                 <Link key={s.id} to={`/settings/${shown.id}#${s.id}`}
@@ -317,7 +336,10 @@ export default function Settings({ user, onLogout, onLifeChanged }) {
             </nav>
           )}
           {shown.sections.filter((s) => !s.more).map((s) => (
-            <div key={s.id} id={s.id} className="scroll-mt-24">{s.render({ user, onLogout, onLifeChanged })}</div>
+            <Fragment key={s.id}>
+              {s.under && <h3 className="!mt-5 text-sm font-bold text-life-800 dark:text-life-300" data-settings-under>{s.under}</h3>}
+              <div id={s.id} className="scroll-mt-24">{s.render({ user, onLogout, onLifeChanged })}</div>
+            </Fragment>
           ))}
           <More key={shown.id} sections={shown.sections.filter((s) => s.more)} wanted={hash} render={(s) => s.render({ user, onLogout, onLifeChanged })} />
         </div>
