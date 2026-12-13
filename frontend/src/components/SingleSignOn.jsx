@@ -3,6 +3,7 @@ import axios from 'axios';
 import { CopyLine } from './Copy';
 import { Field, inputClass, buttonClass, quietButtonClass, cardClass, errorMessage, HowThisWorks } from './ui';
 import { takeSsoWord } from '../ssoWords';
+import { t } from '../lang.js';
 
 // Single sign-on, in Settings > Account & sign-in. Everyone sees whether their account is linked to the household's
 // sign-in provider (Authentik, Authelia, Pocket ID and the like), and can link or unlink it. The admin also sets it up
@@ -73,7 +74,7 @@ export default function SingleSignOn({ user }) {
 /** The admin's part: where the provider is, this Life Is's client there, and who gets in the first time. */
 function ProviderSettings({ info, reload }) {
   const s = info.settings;
-  const [form, setForm] = useState({ issuer: s.issuer, client_id: s.client_id, client_secret: '', address: s.address, newcomers: s.newcomers, label: s.label === 'your sign-in provider' ? '' : s.label });
+  const [form, setForm] = useState({ issuer: s.issuer, client_id: s.client_id, client_secret: '', address: s.address, newcomers: s.newcomers, label: s.label === 'your sign-in provider' ? '' : s.label, trust_usernames: s.trust_usernames === true });
   const [message, setMessage] = useState(null);
   const [busy, setBusy] = useState(false);
   const set = (key) => (e) => setForm({ ...form, [key]: e.target.value });
@@ -119,12 +120,16 @@ function ProviderSettings({ info, reload }) {
           <span>Anyone your provider lets in <span className="block text-xs text-gray-500 dark:text-life-300">Life Is makes them an account. They are never an admin.</span></span>
         </label>
       </fieldset>
+      <label className={`flex cursor-pointer items-start gap-2 text-sm text-gray-800 dark:text-life-50 ${tall}`}>
+        <input type="checkbox" checked={form.trust_usernames} onChange={(e) => setForm({ ...form, trust_usernames: e.target.checked })} className="mt-1 h-5 w-5 accent-life-600" data-sso-trust-usernames />
+        <span>{t('My provider controls usernames')} <span className="block text-xs text-gray-500 dark:text-life-300">{t('Check this only if nobody can pick or change the username they sign in with there. Then someone you added is matched by that username the first time. Left unchecked, each person links their account from Settings.')}</span></span>
+      </label>
       <Field label="Button words (optional)"><input maxLength={30} value={form.label} onChange={set('label')} placeholder="Pocket ID" className={input} /></Field>
       <p className="text-xs text-gray-500 dark:text-life-300">The sign-in page shows "Sign in with {form.label.trim() || 'your sign-in provider'}".</p>
       <p className="rounded-lg bg-life-50 p-3 text-sm text-gray-800 dark:bg-life-900 dark:text-life-50" data-sso-sends>{info.sends}</p>
       <HowThisWorks>
         <p>In your provider, make an OpenID Connect client (some call it an application) for Life Is. Give it the redirect address above, then copy its client ID and secret here.</p>
-        <p>Someone you added is matched the first time by their username there. After that, their provider account opens their Life Is account, even if the username changes.</p>
+        <p>Each person links their account from this page while signed in. If you check "My provider controls usernames", someone you added is also matched the first time by their username there. After that, their provider account opens their Life Is account, even if the username changes.</p>
         <p>An admin, or an account with two-step sign-in or a passkey, is never matched by username. Link it from this page instead, while signed in.</p>
         <p>Passwords keep working. People who were turned away can be added under People in this Life Is.</p>
       </HowThisWorks>
