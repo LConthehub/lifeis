@@ -321,7 +321,6 @@ export function plans(db: Db, owner: number, clock: Clock = () => new Date()) {
       `SELECT m.id, m.title, (SELECT GROUP_CONCAT(DISTINCT c.format) FROM media_copies c WHERE c.media_id = m.id) AS formats FROM media m WHERE m.owner_id = ?`, [owner])).map((r) => [r.id, r])) : new Map();
 
     // Guns and ammunition keep their names to their owner: another adult who sees the plan sees only that something private is on it.
-    const planOwner = (await q.get<{ owner_id: number }>('SELECT owner_id FROM plans WHERE id = ?', [planId]))?.owner_id ?? owner;
     const thingRefs = [...new Set(rows.filter((r) => r.kind === 'thing' && r.ref_id !== null).map((r) => r.ref_id!))];
     const privateThings = new Map<number, string>();
     if (thingRefs.length > 0) {

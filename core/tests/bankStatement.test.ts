@@ -249,3 +249,20 @@ it('an entry made before refunds existed is still spending, and a refund goes in
   const march = await money(db, ana, clock).month('2046-03');
   expect([march.total.spent, march.entries.map((e) => e.cents).sort((a, b) => a - b)]).toEqual([3800, [-1200, 5000]]);
 });
+
+const TAX = `Date,Description,Amount,Balance
+03/02/2046,Shoe Store,-40.00,960.00
+03/03/2046,TAX REFUND,1200.00,2160.00
+03/04/2046,IRS TREAS 310 TAX REF,850.00,3010.00
+03/05/2046,STATE TAX RETURN,300.00,3310.00
+03/06/2046,Shoe Store RETURN,40.00,3350.00
+`;
+
+it('a tax refund is money in, not money back on a purchase: not checked by default, but it can be checked', async () => {
+  const s = readStatement(TAX, { spending_is: 'negative' });
+  expect(s.rows.map((r) => [r.label, Boolean(r.refund)])).toEqual([['Shoe Store', false], ['TAX REFUND', false], ['IRS TREAS 310 TAX REF', false], ['STATE TAX RETURN', false], ['Shoe Store RETURN', true]]);
+  const looked = await lookOverStatement(db, ana, clock, s);
+  expect(looked.rows.map((r) => r.keep_by_default)).toEqual([true, false, false, false, true]);
+  const picked = await importStatement(db, ana, clock, s.rows, { keep: [1] });
+  expect(picked.added).toBe(1);
+});

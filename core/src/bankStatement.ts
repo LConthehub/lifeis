@@ -118,8 +118,12 @@ export function movesMoney(label: string, type: string | null, hint: string | nu
   // A card's "Payment" type is money paid onto the card, which came in.
   return kind === 'received' && (typed.includes(' payment ') || category.includes(' payment '));
 }
+/** Tax money coming in (a refund from the IRS or a state) is income, not money given back for something bought. */
+const TAX_WORDS = [' irs ', ' treas ', ' tax refund ', ' tax ref ', ' tax rfd ', ' tax return ', ' tax returns ', ' state tax ', ' fed tax ', ' federal tax ', ' tax '];
 /** Whether a line that came in is money given back for something bought. */
 function givenBack(label: string, type: string | null, hint: string | null): boolean {
+  const said = wordsOf(label);
+  if (TAX_WORDS.some((t) => said.includes(t))) return false;
   return [wordsOf(label), wordsOf(type), wordsOf(hint)].some((w) => GIVEN_BACK.some((g) => w.includes(g)));
 }
 
