@@ -79,6 +79,12 @@ cd lifeis
 docker compose up -d --build
 ```
 
+### Home Assistant
+
+Show chores due, the grocery list and low pantry foods in Home Assistant. Add this repository to HACS as an
+integration, then add **Life Is** under Settings, Devices and services, with an API key you make in Life Is. The
+[Home Assistant guide](docs/guide/home-assistant.md) has every step.
+
 ## Every part, in detail
 
 ### The kitchen
