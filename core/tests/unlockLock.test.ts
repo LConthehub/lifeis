@@ -1,5 +1,6 @@
 /** A paid phone is not locked by one empty answer from Google Play (frontend/src/device/unlock.js), but a real refund still locks it in the end. */
 import { beforeEach, describe, expect, it } from 'vitest';
+// @ts-expect-error a page-side file, plain JavaScript with no types
 import { makeUnlock } from '../../frontend/src/device/unlock.js';
 
 const store = new Map<string, unknown>();

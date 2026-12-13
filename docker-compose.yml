@@ -15,6 +15,7 @@ services:
     environment:
       - SESSION_IDLE_MINUTES=15
       - TRUSTED_PROXY=${TRUSTED_PROXY:-}     # the address of a proxy in front of Life Is (see Troubleshooting); left empty, none is trusted
+      - TZ=${TZ:-}     # your time zone, such as America/Chicago or Europe/London. Without it, Life Is counts the day in UTC, so evening chores read as tomorrow's; left empty, UTC
     extra_hosts:
       - "host.docker.internal:host-gateway"     # so a Jellyfin on this same computer can be reached
     restart: unless-stopped

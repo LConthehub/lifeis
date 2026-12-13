@@ -10,7 +10,7 @@ import { BlockList, isIP } from 'node:net';
 import { busyFor, busyHtml, manualFor, manualHtml } from '../../core/src/index.ts';
 import { clockInZone, zoneKnown, zoneNow } from '../../core/src/small.ts';
 import type { PushSender } from '../../core/src/index.ts';
-import { atomic, feedFor, kitchen, Problem, sharedBy, sharedWith, servicesFor, householdAdult, shownName, signins, type Db, type Sealer } from '../../core/src/index.ts';
+import { atomic, feedFor, kitchen, Problem, savedZone, sharedBy, sharedWith, servicesFor, householdAdult, shownName, signins, type Db, type Sealer } from '../../core/src/index.ts';
 import * as auth from './auth.ts';
 import { HELPER_PARTS, HELPER_SHARES, KID_SERVICES, refusal } from './kinds.ts';
 import { sealerFromEnvironment, secondStepOn } from './secondStep.ts';
@@ -520,7 +520,12 @@ export function createApp(options: Options) {
     const route = here.find(([m]) => m === method);
     if (!route) throw new Refusal(405, 'Method not allowed');
     const signedIn = user ?? { id: 0, username: '', name: '', is_admin: false, kind: 'adult' as const };
-    const theirClock = clockFor(req);
+    let theirClock = clockFor(req);
+    // A voice key or an API key has no browser to say where the person is: their saved reminder time zone is used, so "today" is theirs.
+    if ((key || byApiKey) && user && !req.headers['x-time-zone'] && !req.headers['x-local-day']) {
+      const saved = await savedZone(db, user.id);
+      if (saved) theirClock = clockInZone(clock, saved);
+    }
     const body = SAFE_METHODS.has(method) ? {} : await readBody(req, /^\/api\/things\/items\/\d+\/documents$/.test(path) ? MAX_PAPER_BODY_BYTES : BOOK_PATH.test(path) ? MAX_BOOK_BODY_BYTES : undefined);
     if (byApiKey) {
       // An API key only reaches the addresses listed for it, never a gun or ammunition, and never sees an amount or a gift (apiReach.ts).
