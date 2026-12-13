@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import axios from 'axios';
 import { Link } from 'react-router-dom';
 import Modal, { Field, inputClass, buttonClass, quietButtonClass, cardClass, errorMessage } from './ui';
+import { dateLocale } from '../lang.js';
 
 const STATE_WORDS = { here: 'Here', missing: 'Missing', broken: 'Broken' };
 const UNITS = ['day', 'week', 'month', 'year'];
@@ -10,7 +11,7 @@ const UNITS = ['day', 'week', 'month', 'year'];
 function shortDay(day) {
   const date = new Date(`${day}T12:00:00`);
   const sameYear = date.getFullYear() === new Date().getFullYear();
-  return date.toLocaleDateString(undefined, sameYear ? { month: 'short', day: 'numeric' } : { month: 'short', day: 'numeric', year: 'numeric' });
+  return date.toLocaleDateString(dateLocale(), sameYear ? { month: 'short', day: 'numeric' } : { month: 'short', day: 'numeric', year: 'numeric' });
 }
 const pieceWord = (n) => `${n} piece${n === 1 ? '' : 's'}`;
 
@@ -49,7 +50,7 @@ export default function ThingPieces({ item, lent = null, onBack, offer = 0, onCh
     try {
       const { data } = await axios.post(`/api/things/pieces/${piece.id}/shop`);
       setView(data.pieces);
-      setNote(data.added ? `${piece.name} is on your shopping list.` : `${piece.name} is already on your shopping list.`);
+      setNote(data.added ? `${piece.name} is on your grocery list.` : `${piece.name} is already on your grocery list.`);
     } catch (err) { setError(errorMessage(err, "Couldn't put that on the list")); }
   };
 

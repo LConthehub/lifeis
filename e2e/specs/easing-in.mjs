@@ -51,7 +51,8 @@ t = flat(await dlg.innerText());
 check('step 2 has "Our things" checked for the clutter answer', /Step 2 of 4/.test(t) && await dlg.getByLabel(/^Our things/).isChecked());
 await dlg.getByRole('button', { name: 'Next' }).click(); await wait(page, 900);
 await dlg.getByRole('button', { name: 'Next' }).click(); await wait(page, 1200); // upkeep sets
-check('step 4 has the examples on already', await dlg.getByLabel('Put a few examples in').isChecked());
+check('step 4 starts with the examples box unticked', !(await dlg.getByLabel('Put a few examples in').isChecked()));
+await dlg.getByLabel('Put a few examples in').check(); await wait(page, 1000);
 await dlg.getByRole('button', { name: 'Finish' }).click(); await wait(page, 1800);
 await dlg.getByRole('button', { name: 'Stay on the front page' }).click(); await wait(page, 1800);
 
@@ -82,9 +83,15 @@ const grid = await page.evaluate(() => {
   const tops = cards.map((c) => [c.querySelector('h2').innerText, Math.round(c.getBoundingClientRect().top + scrollY), c.dataset.lead === 'true']);
   return tops;
 });
-check('the lead card sits above the others on the phone', grid.length > 1 && grid[0] !== undefined && grid.filter((g) => g[2]).every((g) => g[1] <= Math.min(...grid.map((o) => o[1]))), JSON.stringify(grid));
+// The jot line (its own box with an h2) always comes first, then the lead card: the lead card is above every card except the jot line.
+check('the lead card sits above the others on the phone', grid.length > 2 && grid.some((g) => g[0] === 'Jot it down') && grid.filter((g) => g[2]).length === 1 && grid.filter((g) => g[2]).every((g) => g[1] <= Math.min(...grid.filter((o) => o[0] !== 'Jot it down').map((o) => o[1]))), JSON.stringify(grid));
+// Quiet boxes are one line until tapped: Upkeep starts folded with its count, and the example job is inside it.
+const upkeepFold = page.locator('section[data-fold="Upkeep"]');
+const startedFolded = await upkeepFold.count() === 1 && /\d+ jobs?/.test(await upkeepFold.innerText());
+await page.getByRole('button', { name: 'Open Upkeep' }).click().catch(() => {}); await wait(page, 500);
 const body = flat(await page.locator('main').innerText());
-check('the examples show on Home, each marked Example', /Example: Box of light bulbs/.test(body) && /Example: Water the porch plants/.test(body));
+check('a quiet box starts as one line with what it holds, until tapped', startedFolded, await upkeepFold.innerText().catch(() => 'no fold'));
+check('the examples show on Home, each marked Example',/Example: Box of light bulbs/.test(body) && /Example: Water the porch plants/.test(body));
 check('and the card says some pages hold examples, with one button to clear them', /each marked Example/.test(t) && await card.getByRole('button', { name: 'Clear the examples' }).isVisible());
 await home('Home');
 await page.screenshot({ path: shots + '/easing-in-home-light.png', fullPage: true });

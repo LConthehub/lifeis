@@ -1,8 +1,8 @@
 import { useState } from 'react';
 import axios from 'axios';
 import { Field, inputClass, buttonClass, errorMessage } from './ui';
+import { plural, t } from '../lang.js';
 
-const plural = (n, one, many) => `${n.toLocaleString('en-US')} ${n === 1 ? one : many}`;
 const boxClass = 'h-5 w-5 shrink-0 rounded border-life-300 text-life-600';
 
 /**
@@ -25,7 +25,7 @@ export default function MealBoardPaste({ onDone }) {
     try {
       setLook((await axios.post('/api/kitchen/mealboard/paste/read', { text })).data);
       setLeftRecipes(new Set()); setLeftThings(new Set());
-    } catch (err) { setError(errorMessage(err, "Couldn't read that")); }
+    } catch (err) { setError(errorMessage(err, t("Couldn't read that"))); }
     setBusy(false);
   };
   const flip = (set, setter, i) => { const next = new Set(set); if (next.has(i)) next.delete(i); else next.add(i); setter(next); };
@@ -52,26 +52,27 @@ export default function MealBoardPaste({ onDone }) {
           const { data } = await axios.post('/api/kitchen/grocery/paste', { lines: chosenThings.map((g) => g.text) });
           answer.things = data.added;
         } catch (err) {
-          throw new Error(`${errorMessage(err, "The grocery list couldn't be added.")}${answer.added > 0 ? ' The recipes are in. Paste it again to add the list: nothing is added twice.' : ''}`);
+          throw new Error(answer.added > 0
+            ? t("{why} The recipes are in. Paste it again to add the list: nothing is added twice.", { why: errorMessage(err, t("The grocery list couldn't be added.")) })
+            : errorMessage(err, t("The grocery list couldn't be added.")));
         }
       }
       setDone(answer); setLook(null);
-    } catch (err) { setError(err?.response ? errorMessage(err, "Couldn't bring them in") : err?.message || "Couldn't bring them in"); }
+    } catch (err) { setError(err?.response ? errorMessage(err, t("Couldn't bring them in")) : err?.message || t("Couldn't bring them in")); }
     setBusy(false);
   };
 
   if (done) {
     return (
       <div className="space-y-3" data-done="mealboard-paste">
-        <p className="text-sm text-life-800 dark:text-life-50">
-          {done.added + done.things === 0 ? 'Nothing new was added.' : [
-            done.added > 0 && `${plural(done.added, 'recipe', 'recipes')} added`,
-            done.things > 0 && `${plural(done.things, 'thing', 'things')} added to the grocery list`,
-          ].filter(Boolean).join(', ') + '.'}
-          {done.already > 0 && ` ${plural(done.already, 'recipe was', 'recipes were')} already in Life Is.`}
-        </p>
-        {done.failed.length > 0 && <p className="text-xs text-red-700 dark:text-red-300">Not kept: {done.failed.map((f) => `${f.name} (${f.why})`).join('; ')}</p>}
-        <div className="text-right"><button type="button" onClick={() => onDone(done)} className={`${buttonClass} min-h-[44px]`}>Done</button></div>
+        <div className="space-y-1 text-sm text-life-800 dark:text-life-50">
+          {done.added + done.things === 0 && <p>{t('Nothing new was added.')}</p>}
+          {done.added > 0 && <p>{plural(done.added, '{n} recipe added.', '{n} recipes added.')}</p>}
+          {done.things > 0 && <p>{plural(done.things, '{n} thing added to the grocery list.', '{n} things added to the grocery list.')}</p>}
+          {done.already > 0 && <p>{plural(done.already, '{n} recipe was already in Life Is.', '{n} recipes were already in Life Is.')}</p>}
+        </div>
+        {done.failed.length > 0 && <p className="text-xs text-red-700 dark:text-red-300">{t('Not kept: {list}', { list: done.failed.map((f) => `${f.name} (${f.why})`).join('; ') })}</p>}
+        <div className="text-right"><button type="button" onClick={() => onDone(done)} className={`${buttonClass} min-h-[44px]`}>{t('Done')}</button></div>
       </div>
     );
   }
@@ -84,16 +85,18 @@ export default function MealBoardPaste({ onDone }) {
     return (
       <div className="space-y-3" data-look="mealboard-paste">
         <p className="text-sm font-medium text-life-800 dark:text-life-50">
-          {newRecipes.length + newThings.length === 0 ? 'Nothing new to bring in.' : 'Uncheck anything you want to leave out.'}
+          {newRecipes.length + newThings.length === 0 ? t('Nothing new to bring in.') : t('Uncheck anything you want to leave out.')}
         </p>
         {newRecipes.length > 0 && (
           <fieldset className="space-y-1">
-            <legend className="text-xs font-semibold uppercase tracking-wide text-gray-500 dark:text-life-300">Recipes</legend>
+            <legend className="text-xs font-semibold uppercase tracking-wide text-gray-500 dark:text-life-300">{t('Recipes')}</legend>
             {newRecipes.map((r) => (
               <label key={r.i} className="flex min-h-[44px] items-center gap-3 text-sm text-gray-800 dark:text-life-50">
                 <input type="checkbox" className={boxClass} checked={!leftRecipes.has(r.i)} onChange={() => flip(leftRecipes, setLeftRecipes, r.i)} />
                 <span className="min-w-0 flex-1 break-words">{r.title}
-                  <span className="block text-xs text-gray-500 dark:text-life-300">{plural(r.ingredients, 'ingredient', 'ingredients')}{r.tags.length > 0 && `, tags: ${r.tags.join(', ')}`}</span>
+                  <span className="block text-xs text-gray-500 dark:text-life-300">{r.tags.length > 0
+                    ? plural(r.ingredients, '{n} ingredient, tags: {tags}', '{n} ingredients, tags: {tags}', { tags: r.tags.join(', ') })
+                    : plural(r.ingredients, '{n} ingredient', '{n} ingredients')}</span>
                 </span>
               </label>
             ))}
@@ -101,7 +104,7 @@ export default function MealBoardPaste({ onDone }) {
         )}
         {newThings.length > 0 && (
           <fieldset className="space-y-1">
-            <legend className="text-xs font-semibold uppercase tracking-wide text-gray-500 dark:text-life-300">Grocery list</legend>
+            <legend className="text-xs font-semibold uppercase tracking-wide text-gray-500 dark:text-life-300">{t('Grocery list')}</legend>
             {newThings.map((g) => (
               <label key={g.i} className="flex min-h-[44px] items-center gap-3 text-sm text-gray-800 dark:text-life-50">
                 <input type="checkbox" className={boxClass} checked={!leftThings.has(g.i)} onChange={() => flip(leftThings, setLeftThings, g.i)} />
@@ -110,14 +113,14 @@ export default function MealBoardPaste({ onDone }) {
             ))}
           </fieldset>
         )}
-        {already.length > 0 && <p className="break-words text-xs text-gray-500 dark:text-life-300">Already in Life Is, so left out: {already.map((r) => r.title).join(', ')}.</p>}
-        {thereThings.length > 0 && <p className="break-words text-xs text-gray-500 dark:text-life-300">Already on the list, so left out: {thereThings.map((g) => g.label).join(', ')}.</p>}
-        {refused.length > 0 && <p className="break-words text-xs text-red-700 dark:text-red-300">Can't be kept: {refused.map((r) => `${r.title} (${r.why})`).join('; ')}</p>}
-        {look.skipped > 0 && <p className="text-xs text-gray-500 dark:text-life-300">{plural(look.skipped, 'part', 'parts')} of the paste couldn't be read and will be left out.</p>}
+        {already.length > 0 && <p className="break-words text-xs text-gray-500 dark:text-life-300">{t('Already in Life Is, so left out: {list}.', { list: already.map((r) => r.title).join(', ') })}</p>}
+        {thereThings.length > 0 && <p className="break-words text-xs text-gray-500 dark:text-life-300">{t('Already on the list, so left out: {list}.', { list: thereThings.map((g) => g.label).join(', ') })}</p>}
+        {refused.length > 0 && <p className="break-words text-xs text-red-700 dark:text-red-300">{t("Can't be kept: {list}", { list: refused.map((r) => `${r.title} (${r.why})`).join('; ') })}</p>}
+        {look.skipped > 0 && <p className="text-xs text-gray-500 dark:text-life-300">{plural(look.skipped, "{n} part of the paste couldn't be read and will be left out.", "{n} parts of the paste couldn't be read and will be left out.")}</p>}
         {error && <p className="text-sm text-red-600">{error}</p>}
         <div className="flex items-center justify-between gap-2">
-          <button type="button" onClick={() => setLook(null)} className="min-h-[44px] px-2 text-sm text-life-700 underline dark:text-life-200">Back</button>
-          <button type="button" onClick={bringIn} disabled={busy || count === 0} className={`${buttonClass} min-h-[44px]`}>{busy ? 'Bringing in…' : `Bring in ${count}`}</button>
+          <button type="button" onClick={() => setLook(null)} className="min-h-[44px] px-2 text-sm text-life-700 underline dark:text-life-200">{t('Back')}</button>
+          <button type="button" onClick={bringIn} disabled={busy || count === 0} className={`${buttonClass} min-h-[44px]`}>{busy ? t('Bringing in…') : t('Bring in {n}', { n: count })}</button>
         </div>
       </div>
     );
@@ -126,15 +129,15 @@ export default function MealBoardPaste({ onDone }) {
   return (
     <form onSubmit={read} className="space-y-3">
       <ol className="list-decimal space-y-1 pl-5 text-sm text-gray-600 dark:text-life-100">
-        <li>In MealBoard, open a recipe or your shopping list and share it to yourself by email or message.</li>
-        <li>Copy the whole email or message and paste it here. You can paste several at once.</li>
+        <li>{t('In MealBoard, open a recipe or your shopping list and share it to yourself by email or message.')}</li>
+        <li>{t('Copy the whole email or message and paste it here. You can paste several at once.')}</li>
       </ol>
-      <p className="text-xs text-gray-500 dark:text-life-300">Have MealBoard's export zip? Use "Many, from another app" instead: it brings in more. What you paste is read by Life Is and sent nowhere else.</p>
-      <Field label="What MealBoard sent">
+      <p className="text-xs text-gray-500 dark:text-life-300">{t('Have MealBoard\'s export zip? Use "Many, from another app" instead: it brings in more. What you paste is read by Life Is and sent nowhere else.')}</p>
+      <Field label={t('What MealBoard sent')}>
         <textarea rows={9} autoFocus value={text} onChange={(e) => setText(e.target.value)} className={inputClass} />
       </Field>
       {error && <p className="text-sm text-red-600">{error}</p>}
-      <div className="flex justify-end"><button type="submit" disabled={busy || !text.trim()} className={`${buttonClass} min-h-[44px]`}>{busy ? 'Reading…' : 'Look it over'}</button></div>
+      <div className="flex justify-end"><button type="submit" disabled={busy || !text.trim()} className={`${buttonClass} min-h-[44px]`}>{busy ? t('Reading…') : t('Look it over')}</button></div>
     </form>
   );
 }

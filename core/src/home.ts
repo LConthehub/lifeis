@@ -34,8 +34,8 @@ import { weather, type Forecast, type WeatherPlace } from './weather.ts';
  */
 export const CARDS = [
   { key: 'jot', label: 'Jot it down', about: 'One line for a stray thought.', section: null },
-  { key: 'days', label: 'The next three days', about: 'Today and the two days after.', section: 'planning' },
   { key: 'routines', label: 'Routines', about: 'Today’s checklists to check off.', section: null },
+  { key: 'days', label: 'The next three days', about: 'Today and the two days after.', section: 'planning' },
   { key: 'garden', label: 'Garden', about: 'What to do this week, and watering due.', section: null },
   { key: 'weather', label: 'Weather', about: 'Now and the days ahead.', section: null },
   { key: 'mail', label: 'Email', about: 'What’s unread.', section: null },
@@ -68,6 +68,8 @@ export type HomeSummary = {
   choices: { key: CardKey; label: string; about: string; shown: boolean }[];
   /** True once they have saved an order of their own. */
   custom_order: boolean;
+  /** The boxes that take a whole row on a wide screen; the rest take half. `forget` is "Don't forget", which isn't one of the cards. */
+  wide: SizeKey[];
   /** The cards they could show, in the usual order (for "Back to the usual"). */
   usual: CardKey[];
   days: { day: string; entries: Entry[] }[];
@@ -119,9 +121,19 @@ export type ComingUpkeep = { id: number; name: string; kind: 'renewal' | 'job'; 
 const bigUpkeep = (j: { kind: string; every: { n: number; unit: string } | null }) =>
   j.kind === 'renewal' || (j.kind === 'job' && j.every !== null && (j.every.unit === 'year' || (j.every.unit === 'month' && j.every.n >= 12)));
 
+/** What can be Wide or Normal: every card, and "Don't forget". */
+export type SizeKey = CardKey | 'forget';
+const WIDE_BY_DEFAULT: SizeKey[] = ['forget', 'days'];
+
 const SETTING = 'home_hidden_cards';
 const ORDER = 'home_card_order';
+/** Only the sizes the person chose, as {"jot": true}: true is Wide. The rest keep their usual size. */
+const SIZES = 'home_card_wide';
 const USUAL: CardKey[] = CARDS.map((card) => card.key);
+const SIZED: SizeKey[] = ['forget', ...USUAL];
+
+/** The boxes that are wide, from the sizes the person chose. */
+const wideBoxes = (chosen: Partial<Record<SizeKey, boolean>>): SizeKey[] => SIZED.filter((key) => chosen[key] ?? WIDE_BY_DEFAULT.includes(key));
 
 /** Which of these keys are cards, each once, in the order given. Anything else (a broken setting, a card that no longer exists) is skipped. */
 const known = (list: unknown): CardKey[] => (Array.isArray(list) ? [...new Set(list)].filter((key): key is CardKey => USUAL.includes(key as CardKey)) : []);
@@ -160,7 +172,7 @@ export function home(db: Db, owner: number, clock: Clock = () => new Date(), fet
    * The hidden cards, and the saved order (null when they have none of their own). Each is asked for in these exact words:
    * `remembered` (db.ts) knows them, and answers from the settings it already has.
    */
-  async function settings(q: Queries): Promise<{ hidden: CardKey[]; order: CardKey[] | null }> {
+  async function settings(q: Queries): Promise<{ hidden: CardKey[]; order: CardKey[] | null; sizes: Partial<Record<SizeKey, boolean>> }> {
     const raw = async (key: string): Promise<unknown> => {
       const text = (await q.get<{ value: string | null }>('SELECT value FROM user_settings WHERE user_id = ? AND key = ?', [owner, key]))?.value;
       try { return text ? JSON.parse(text) : null; } catch { return null; } // a broken setting is no setting
@@ -173,7 +185,10 @@ export function home(db: Db, owner: number, clock: Clock = () => new Date(), fet
       hidden = USUAL.filter((key) => list.includes(key));
     }
     const saved = known(await raw(ORDER));
-    return { hidden, order: saved.length > 0 ? saved : null };
+    const kept = await raw(SIZES);
+    const sizes: Partial<Record<SizeKey, boolean>> = {};
+    if (kept && typeof kept === 'object') for (const key of SIZED) { const wide = (kept as Record<string, unknown>)[key]; if (typeof wide === 'boolean') sizes[key] = wide; }
+    return { hidden, order: saved.length > 0 ? saved : null, sizes };
   }
 
   /** Every card this person could show right now (before the hidden ones are taken out), in the usual order. */
@@ -204,7 +219,7 @@ export function home(db: Db, owner: number, clock: Clock = () => new Date(), fet
       const profile = await life(q, owner, clock).getProfile();
       const sections = profile.sections;
       const off = profile.features.filter((f) => !f.on).map((f) => f.key);
-      const { hidden: out, order: saved } = await settings(q);
+      const { hidden: out, order: saved, sizes } = await settings(q);
       const { offered, place, skies } = await available(q, profile);
       // Their order when they have one (cards they cannot see are not in it), else the usual.
       // The usual has their first card in front here too, so Customize starts from what Home shows and moving one card moves no other.
@@ -220,7 +235,7 @@ export function home(db: Db, owner: number, clock: Clock = () => new Date(), fet
         // Their own order wins over "what bugs them most", which only picks the first card while they have none.
         day, cards, first: saved ? null : cards.find((key) => key === asked) ?? null,
         choices: inOrder.map((card) => ({ key: card.key, label: card.label, about: card.about, shown: !out.includes(card.key) })),
-        custom_order: saved !== null, usual: leading(offeredKeys, lead),
+        custom_order: saved !== null, usual: leading(offeredKeys, lead), wide: wideBoxes(sizes),
         days: [], kitchen: { meals: [], to_buy: 0, short: [], use_up: null, eat_soon: [] }, pantry: { low: [], expiring: [], seals: [] }, projects: [],
         services: [], things: { low: [], total: 0 }, ammo: [], upkeep: [], collection: { total: 0, wanted: 0, lent: [], lately: [], added: [], added_count: 0 },
         coming: { lines: [], holidays: [], upkeep: [] }, coupons: { currency: '$', soon: [] }, weather: null,
@@ -230,6 +245,17 @@ export function home(db: Db, owner: number, clock: Clock = () => new Date(), fet
       if (shows('days')) {
         const entries = await calendar(q, owner, clock).between(day, 3);
         summary.days = [0, 1, 2].map((n) => addDays(day, n)).map((d) => ({ day: d, entries: entries.filter((e) => e.day === d) }));
+      }
+      // Each job shows once on the front page (owner, Dec 13, 2026). A job in the three days is left out of the Upkeep card below,
+      // and watering due today is left to the Garden card, which has the Done buttons.
+      const jobOf = (e: Entry): number | null => (e.kind === 'upkeep' && e.link ? Number(/\/things\/upkeep\/(\d+)$/.exec(e.link)?.[1] ?? 0) || null : null);
+      const inDays = new Set(summary.days.flatMap((d) => d.entries.map(jobOf)).filter((id): id is number => id !== null));
+      if (shows('garden') && summary.days[0]) {
+        const todays = summary.days[0].entries.map(jobOf).filter((id): id is number => id !== null);
+        if (todays.length > 0) {
+          const watering = new Set((await q.all<{ id: number }>(`SELECT water_job_id AS id FROM plants WHERE water_job_id IN (${todays.map(() => '?').join(', ')})`, todays)).map((r) => r.id));
+          summary.days[0].entries = summary.days[0].entries.filter((e) => { const id = jobOf(e); return id === null || !watering.has(id); });
+        }
       }
       if (shows('kitchen') || shows('pantry')) {
         const k = kitchen(q, owner, clock);
@@ -267,7 +293,7 @@ export function home(db: Db, owner: number, clock: Clock = () => new Date(), fet
       if (shows('things')) summary.ammo = await inventory(q, owner, clock).ammoLow();
       if (shows('services')) summary.services = await homeServices(q, owner, clock).pinned();
       if (shows('upkeep')) {
-        summary.upkeep = (await upkeep(q, owner, clock).list()).filter((j) => ['overdue', 'due', 'soon'].includes(j.due.state)).slice(0, 8)
+        summary.upkeep = (await upkeep(q, owner, clock).list()).filter((j) => ['overdue', 'due', 'soon'].includes(j.due.state) && !inDays.has(j.id)).slice(0, 8)
           .map((j) => ({ id: j.id, name: j.name, kind: j.kind, state: j.due.state, days_left: j.due.days_left, next_day: j.due.next_day,
             reading_left: j.due.reading_left, next_reading: j.due.next_reading, reading_unit: j.reading_unit,
             who: j.assigned_to && j.assigned_to.id !== owner ? j.assigned_to.name : null }));
@@ -342,15 +368,17 @@ export function home(db: Db, owner: number, clock: Clock = () => new Date(), fet
     },
 
     /**
-     * Save what the person chose in Customize Home: the cards out of sight, and (when sent) the order.
+     * Save what the person chose in Customize Home: the cards out of sight, and (when sent) the order and the sizes.
      * `order` left out keeps the saved order as it is; `null` or an empty list goes back to the usual order.
+     * `wide` names the boxes to be wide among those they can see (and "Don't forget"); left out keeps the saved sizes,
+     * `null` goes back to the usual sizes.
      * A card the person cannot see right now (weather turned off, a section off) keeps its hidden state and its
      * place when it is not named: only the cards they can see are theirs to change here.
-     * Both settings are written together, or neither.
+     * The settings are written together, or not at all.
      */
-    async saveCards(keys: string[], order?: string[] | null): Promise<HomeSummary> {
+    async saveCards(keys: string[], order?: string[] | null, wide?: string[] | null): Promise<HomeSummary> {
       const bad = (key: string) => !CARDS.some((card) => card.key === key);
-      if (keys.some(bad) || (order ?? []).some(bad)) throw new Problem(400, "One of those isn't a card on the front page");
+      if (keys.some(bad) || (order ?? []).some(bad) || (wide ?? []).some((key) => key !== 'forget' && bad(key))) throw new Problem(400, "One of those isn't a card on the front page");
       const q = remembered(db);
       const { offered } = await available(q, await life(q, owner, clock).getProfile());
       const now = await settings(q);
@@ -364,6 +392,16 @@ export function home(db: Db, owner: number, clock: Clock = () => new Date(), fet
         await put(SETTING, JSON.stringify(hide));
         if (order === null || (order !== undefined && order.length === 0)) await tx.run('DELETE FROM user_settings WHERE user_id = ? AND key = ?', [owner, ORDER]);
         else if (order !== undefined) await put(ORDER, JSON.stringify(arranged(fullOrder(now.order ?? []), movable, known(order))));
+        if (wide === null) await tx.run('DELETE FROM user_settings WHERE user_id = ? AND key = ?', [owner, SIZES]);
+        else if (wide !== undefined) {
+          const chosen = { ...now.sizes };
+          // Only a size that differs from the usual one is kept, so a later change to the usual sizes still reaches the rest.
+          for (const key of ['forget', ...movable] as SizeKey[]) {
+            const is = wide.includes(key);
+            if (is === WIDE_BY_DEFAULT.includes(key)) delete chosen[key]; else chosen[key] = is;
+          }
+          await put(SIZES, JSON.stringify(chosen));
+        }
       });
       return this.summary();
     },

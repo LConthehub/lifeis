@@ -5,12 +5,13 @@ import ServiceRow from './ServiceRow';
 import axios from 'axios';
 import { OnOffBox } from './OnOff';
 import { quietButtonClass, cardClass, errorMessage } from './ui';
+import { dateLocale } from '../lang.js';
 
 const NHTSA_RECALLS = 'https://www.nhtsa.gov/recalls';
 const tall = 'min-h-[44px]';
 
-const dayText = (day) => (day ? new Date(`${day}T12:00:00`).toLocaleDateString(undefined, { day: 'numeric', month: 'short', year: 'numeric' }) : null);
-const whenText = (stamp) => (stamp ? new Date(stamp).toLocaleString(undefined, { day: 'numeric', month: 'short', year: 'numeric', hour: 'numeric', minute: '2-digit' }) : null);
+const dayText = (day) => (day ? new Date(`${day}T12:00:00`).toLocaleDateString(dateLocale(), { day: 'numeric', month: 'short', year: 'numeric' }) : null);
+const whenText = (stamp) => (stamp ? new Date(stamp).toLocaleString(dateLocale(), { day: 'numeric', month: 'short', year: 'numeric', hour: 'numeric', minute: '2-digit' }) : null);
 
 /** Said wherever recalls are listed: this goes by make, model and year, so it may not be this very car. */
 export function VinNote({ className = '' }) {
@@ -95,7 +96,7 @@ function RecallEntry({ r, onChange, dismissed }) {
     try { await axios.post(`/api/recalls/${r.id}/${dismissed ? 'restore' : 'dismiss'}`); await onChange(); } finally { setBusy(false); }
   };
   return (
-    <li className={`rounded-xl p-3 ring-1 ${r.park_it ? 'bg-red-50 ring-red-300 dark:bg-red-950/40 dark:ring-red-800' : r.park_outside ? 'bg-amber-50 ring-amber-300 dark:bg-amber-950/30 dark:ring-amber-800' : 'bg-life-50/60 ring-life-100 dark:bg-life-900/30 dark:ring-life-700'}`}>
+    <li data-calm={r.park_it || r.park_outside ? undefined : ''} className={`rounded-xl p-3 ring-1 ${r.park_it ? 'bg-red-50 ring-red-300 dark:bg-red-950/40 dark:ring-red-800' : r.park_outside ? 'bg-amber-50 ring-amber-300 dark:bg-amber-950/30 dark:ring-amber-800' : 'bg-life-50/60 ring-life-100 dark:bg-life-900/30 dark:ring-life-700'}`}>
       <div className="flex flex-wrap items-center gap-2">
         {r.park_it && <span className="rounded-full bg-red-700 px-2.5 py-0.5 text-xs font-semibold text-white">Do not drive</span>}
         {r.park_outside && <span className="rounded-full bg-amber-600 px-2.5 py-0.5 text-xs font-semibold text-white">Park outside</span>}

@@ -12,7 +12,8 @@ const page = await (await browser.newContext({ viewport: { width: 393, height: 9
 page.on('pageerror', (e) => check('no page errors', false, e.message));
 const wait = (ms = 900) => page.waitForTimeout(ms);
 const card = page.locator('[data-card="dont-forget"]');
-const lines = async () => (await card.locator('li').allInnerTexts()).map((t) => t.replace(/\s+/g, ' '));
+// Each line as its name and what there is to say about it: "Garage shelves: untouched for 3 weeks".
+const lines = async () => (await card.locator('li a').allInnerTexts()).map((t) => t.trim().replace(/\s*\n+\s*/, ': '));
 
 await page.goto(base + '/'); await wait(1200);
 await page.getByRole('button', { name: 'Try the demo' }).click(); await wait(2500);

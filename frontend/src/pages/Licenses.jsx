@@ -4,6 +4,7 @@ import axios from 'axios';
 import SubChips, { THING_CHIPS } from '../components/SubChips';
 import CopyButton from '../components/Copy';
 import Modal, { Field, inputClass as baseInput, buttonClass as baseButton, quietButtonClass as baseQuiet, cardClass, errorMessage } from '../components/ui';
+import { dateLocale } from '../lang.js';
 
 // Every control is at least 44px tall, so a thumb finds it.
 const inputClass = `${baseInput} min-h-[44px]`;
@@ -11,7 +12,7 @@ const buttonClass = `${baseButton} min-h-[44px]`;
 const quietButtonClass = `${baseQuiet} min-h-[44px]`;
 
 const LEAD_UNITS = [['day', 'days'], ['week', 'weeks'], ['month', 'months']];
-const dayText = (day) => new Date(`${day}T12:00:00`).toLocaleDateString(undefined, { day: 'numeric', month: 'short', year: 'numeric' });
+const dayText = (day) => new Date(`${day}T12:00:00`).toLocaleDateString(dateLocale(), { day: 'numeric', month: 'short', year: 'numeric' });
 const plural = (n, word) => `${n} ${word}${n === 1 ? '' : 's'}`;
 
 /** How far off, in plain words: "3 months", "12 days", "2 years". */

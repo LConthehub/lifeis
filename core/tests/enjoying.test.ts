@@ -149,10 +149,10 @@ it('the calendar gathers each section\'s days, and links back to where they live
     '05 --:-- meal: Soup (dinner)',
     '06 --:-- session: Shirt dress (1 h 30 min · Cut out)',
     '06 --:-- media: Alien (while working on Shirt dress)',
-    '07 --:-- use_by: Cream (use by today)',
+    '07 --:-- use_by: Cream (use by this day)',
     '08 --:-- event: At the coast',
     '09 --:-- event: At the coast',
-    '09 --:-- due: Shirt dress (wanted by today)',
+    '09 --:-- due: Shirt dress (wanted by this day)',
     '10 --:-- event: At the coast',
   ]);
   expect(week.filter((e) => e.kind !== 'event').map((e) => e.link)).toEqual([

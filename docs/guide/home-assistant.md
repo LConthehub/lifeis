@@ -20,7 +20,7 @@ Bills and renewals are never counted, and no amounts are shown. Life Is takes ev
 
 ## Make a key
 
-1. In Life Is, open **Settings**, then **Connections**, then tap **API keys** to open it.
+1. In Life Is, open **Settings**, then **Your own tools**, then tap **API keys** to open it.
 2. Choose **Make an API key**.
 3. Name it for where it lives, like `Home Assistant`.
 4. Under what it may reach, set **Chores and upkeep**, **Grocery list and shopping** and **Pantry** to **Read**. Leave everything else at **No**. You can leave out any of the three; its sensor is then left out too.
@@ -74,7 +74,7 @@ Items can't be renamed from Home Assistant. Remove the item and add it again.
 
 **With Assist** you can say, "Add milk to the grocery list". Assist needs the list to be exposed to it: in Home Assistant, open **Settings**, then **Voice assistants**, then **Expose**, and turn on **Grocery list**.
 
-**Changes need Change on the key.** With only Read, the list shows and the add, check and remove controls are left out. If a change is refused anyway, for example after you took Change off the key, Home Assistant says the key can only read the grocery list, and nothing changes. In Life Is, open **Settings**, **Connections**, **API keys**, and set **Grocery list and shopping** to **Change**. Home Assistant notices within 5 minutes. To check, it asks Life Is to check off a grocery line that never exists. Nothing is changed by that.
+**Changes need Change on the key.** With only Read, the list shows and the add, check and remove controls are left out. If a change is refused anyway, for example after you took Change off the key, Home Assistant says the key can only read the grocery list, and nothing changes. In Life Is, open **Settings**, **Your own tools**, **API keys**, and set **Grocery list and shopping** to **Change**. Home Assistant notices within 5 minutes. To check, it asks Life Is to check off a grocery line that never exists. Nothing is changed by that.
 
 ## Movies by voice
 
@@ -116,7 +116,7 @@ Home Assistant sends the title and the name to your own Life Is, and nowhere els
 The sensors above are checked every 5 minutes. For an alert the moment something comes due, use a Life Is **webhook**. Life Is sends a short message to your Home Assistant, and an automation reacts. Webhooks work only on a Life Is you run.
 
 1. In Home Assistant, make an automation with the trigger **Webhook**. Copy its address (it ends in `/api/webhook/` and a name you pick). Leave **Allow external** off if your Life Is is on the same network.
-2. In Life Is, open **Settings**, then **Connections**, then **Webhooks**, and choose **Make a webhook**. Paste the address. Pick **Chores and upkeep** for chores, **Pantry** for low foods, or both.
+2. In Life Is, open **Settings**, then **Your own tools**, then **Webhooks**, and choose **Make a webhook**. Paste the address. Pick **Chores and upkeep** for chores, **Pantry** for low foods, or both.
 3. Choose **Send a test** to check it arrives.
 
 Three alerts come from this, each sent once:

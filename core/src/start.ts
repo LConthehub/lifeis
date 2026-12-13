@@ -145,21 +145,21 @@ export async function hasCarSaid(db: Db, owner: number): Promise<boolean | null>
 
 const SAMPLE_RECIPES = [
   {
-    title: 'Sheet-pan sausage and vegetables', servings: 4, prep_minutes: 15, cook_minutes: 40, tags: ['example', 'weeknight'],
+    title: 'Example: Sheet-pan sausage and vegetables', servings: 4, prep_minutes: 15, cook_minutes: 40, tags: ['example', 'weeknight'],
     description: 'One pan, few dishes to wash, and it works with whatever vegetables are in the drawer.',
     ingredients_text: '1 lb smoked sausage, sliced into coins\n1 lb baby potatoes, halved\n2 bell peppers, cut in chunks\n1 red onion, cut in wedges\n2 tbsp olive oil\n1 tsp garlic powder\n1 tsp paprika\n1/2 tsp salt\n1/4 tsp black pepper',
     steps_text: 'Heat the oven to 425°F with a rack in the middle.\nToss the potatoes with half the oil, the salt and the pepper on a large sheet pan. Roast for 15 minutes.\nAdd the sausage, peppers and onion with the rest of the oil, the garlic powder and the paprika. Stir it all together.\nRoast 20 to 25 minutes more, stirring once, until the potatoes are tender and the edges are browned.',
     notes: 'Serve as it is, or over rice.',
   },
   {
-    title: 'Slow-cooker beef chili', servings: 6, prep_minutes: 20, cook_minutes: 360, tags: ['example', 'slow cooker'],
+    title: 'Example: Slow-cooker beef chili', servings: 6, prep_minutes: 20, cook_minutes: 360, tags: ['example', 'slow cooker'],
     description: 'Put it on in the morning and dinner is ready when you are.',
     ingredients_text: '1 1/2 lb ground beef\n1 onion, diced\n3 cloves garlic, minced\n1 can (15 oz) kidney beans, drained\n1 can (15 oz) black beans, drained\n1 can (28 oz) crushed tomatoes\n1 cup beef broth\n2 tbsp chili powder\n1 tbsp ground cumin\n1 tsp salt\nShredded cheddar, to serve\nSour cream, to serve',
     steps_text: 'Brown the beef with the onion in a skillet over medium-high heat, about 8 minutes. Drain off the fat.\nStir in the garlic, chili powder and cumin and cook for 1 minute.\nPut the beef mixture, beans, tomatoes, broth and salt in the slow cooker and stir.\nCook on low for 6 to 8 hours, or on high for 3 to 4.\nTaste, add salt if it needs it, and serve with cheddar and sour cream.',
     notes: 'It is better the next day. It freezes well.',
   },
   {
-    title: 'Baked macaroni and cheese', servings: 6, prep_minutes: 15, cook_minutes: 35, tags: ['example', 'comfort'],
+    title: 'Example: Baked macaroni and cheese', servings: 6, prep_minutes: 15, cook_minutes: 35, tags: ['example', 'comfort'],
     description: 'Creamy inside, golden on top.',
     ingredients_text: '1 lb elbow macaroni\n4 tbsp butter\n1/4 cup flour\n3 cups whole milk\n3 cups shredded sharp cheddar\n1 tsp salt\n1/2 tsp mustard powder\n1/2 cup breadcrumbs',
     steps_text: 'Heat the oven to 350°F and butter a 9 by 13 inch baking dish.\nBoil the macaroni 2 minutes less than the package says, then drain.\nMelt 3 tablespoons of the butter in a large pot over medium heat. Whisk in the flour and cook for 1 minute.\nWhisk in the milk a little at a time. Stir until it thickens, about 5 minutes.\nTake it off the heat and stir in 2 1/2 cups of the cheese, the salt and the mustard powder.\nFold in the macaroni and pour it into the dish.\nMelt the last tablespoon of butter, mix it with the breadcrumbs, and scatter it over the top with the rest of the cheese.\nBake for 25 minutes, until bubbling and golden.',
@@ -167,7 +167,8 @@ const SAMPLE_RECIPES = [
   },
 ];
 const SAMPLE_DINNERS = [0, 1, 2];
-const SAMPLE_GROCERIES = ['1 lb smoked sausage', '2 bell peppers', '1 lb baby potatoes', '1 lb elbow macaroni', '1 gallon whole milk', '2 cups shredded cheddar'];
+// None are made now: a grocery label is read for its amount, so it cannot carry the word Example. Kept so older examples still clear.
+const SAMPLE_GROCERIES: string[] = [];
 
 const SAMPLE_THINGS = [{ name: 'Example: Step stool', quantity: 1 }, { name: 'Example: Cordless drill', quantity: 1 }, { name: 'Example: Box of light bulbs', quantity: 1, low_at: 2 }];
 const SAMPLE_JOBS = [{ name: 'Example: Water the porch plants', every_n: 1, every_unit: 'week', after: 2 }, { name: 'Example: Take out the trash cans', every_n: 1, every_unit: 'week', after: 3 }];

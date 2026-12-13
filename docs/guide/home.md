@@ -73,7 +73,7 @@ Your films, records, printed books and cartridges live in your [Collection](coll
 
 ### Bringing in from HomeBox
 
-If you keep your things in HomeBox, export its inventory as a CSV file. On Things, choose **More**, then **Bring in from HomeBox**, and pick the file. The file is read on your own Life Is and sent nowhere. You see what is in it first: how many things, which kinds, places and tags are new, which things will go under "No longer have", and any asset numbers that were already taken and will get the next free number. Nothing is kept until you say so. Bringing in the same file again adds nothing.
+If you keep your things in HomeBox, export its inventory as a CSV file. Go to **Settings**, then **Your data**, choose **Bring in from HomeBox**, and pick the file. The file is read on your own Life Is and sent nowhere. You see what is in it first: how many things, which kinds, places and tags are new, which things will go under "No longer have", and any asset numbers that were already taken and will get the next free number. Nothing is kept until you say so. Bringing in the same file again adds nothing.
 
 ## Renting
 

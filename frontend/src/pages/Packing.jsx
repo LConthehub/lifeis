@@ -43,7 +43,7 @@ export default function PackingPage() {
       <Link to="/things/places" className="inline-flex min-h-11 items-center text-sm text-life-600 hover:underline dark:text-life-200">← Places</Link>
       <div className="flex flex-wrap items-center gap-2">
         <h1 className="mr-auto text-xl font-semibold text-life-800 dark:text-life-50">Packing</h1>
-        {total > 0 && <Link to={`/things/places/stickers?boxes=1`} className={quietButtonClass}>Print the boxes' stickers</Link>}
+        {total > 0 && <Link to={`/things/places/stickers?boxes=1`} className="inline-flex min-h-[44px] items-center text-sm text-life-700 underline dark:text-life-100">Print the boxes' stickers</Link>}
       </div>
       <p className="text-sm text-gray-600 dark:text-life-100">
         For moving house or packing things away. Make numbered boxes, stick each one's sticker on it, and scan things in as you pack.

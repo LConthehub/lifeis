@@ -7,14 +7,15 @@ import { Field, inputClass, buttonClass, quietButtonClass, errorMessage } from '
 import { onDevice } from '../where';
 import { money } from './Budget';
 import LookOverRow, { dayName } from './LookOverRow';
+import { dateLocale } from '../lang.js';
 
 // Reading bank accounts through SimpleFIN is offered only on a Life Is the person hosts themselves: in a browser,
 // or in the phone app signed in to it. Never in the phone app keeping everything on the phone. The private
 // address SimpleFIN gives is kept locked on the computer that runs Life Is, and a phone keeping its own data has
 // no such place; the CSV statement import (under Spending) works there instead.
 const touch = 'min-h-[44px]';
-const dollars = (cents, currency) => (cents == null ? '' : `${(cents / 100).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}${currency ? ` ${currency}` : ''}`);
-const stamped = (at) => (at ? new Date(at).toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' }) : '');
+const dollars = (cents, currency) => (cents == null ? '' : `${(cents / 100).toLocaleString(dateLocale(), { minimumFractionDigits: 2, maximumFractionDigits: 2 })}${currency ? ` ${currency}` : ''}`);
+const stamped = (at) => (at ? new Date(at).toLocaleString(dateLocale(), { dateStyle: 'medium', timeStyle: 'short' }) : '');
 const ago = (days) => { const d = new Date(); d.setDate(d.getDate() - days); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; };
 
 /** Settings > Connections: bring spending in from bank accounts, read only. What is sent is said before it is turned on. */

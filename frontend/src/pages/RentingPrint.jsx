@@ -5,6 +5,7 @@ import Picture from '../components/Picture';
 import { buttonClass, cardClass } from '../components/ui';
 import PrintFrame, { PrintStyleChoice } from '../print/PrintFrame';
 import { dayText, dollars, photoAddress } from './Renting';
+import { dateLocale } from '../lang.js';
 
 // Letter paper. A room is never cut in two, and the two visits sit side by side.
 const PRINT_RULES = `
@@ -24,7 +25,7 @@ export default function RentingPrint() {
   useEffect(() => { axios.get('/api/things/renting').then((r) => setData(r.data)).catch(() => setData({ lease: {}, rooms: [] })); }, []);
   if (!data) return null;
   const { lease, rooms } = data;
-  const made = new Date().toLocaleDateString('en-US', { day: 'numeric', month: 'long', year: 'numeric' });
+  const made = new Date().toLocaleDateString(dateLocale(), { day: 'numeric', month: 'long', year: 'numeric' });
   const facts = [lease.landlord_name && `Landlord: ${lease.landlord_name}`, lease.start_day && `Lease starts ${dayText(lease.start_day)}`, lease.end_day && `Lease ends ${dayText(lease.end_day)}`, lease.deposit_cents != null && `Deposit ${dollars(lease.deposit_cents)}`].filter(Boolean);
 
   return (

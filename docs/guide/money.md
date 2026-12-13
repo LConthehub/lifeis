@@ -43,7 +43,7 @@ Open **Income and bills**.
 
 ## The month at a glance
 
-Under the categories, **The month's budget** adds it up:
+Under the categories, **The month's budget** shows one main number, **Safe to spend**. Tap **How it adds up** to see the math:
 
 - **Income** coming in that month.
 - **Bills due** that month.
@@ -94,7 +94,7 @@ A goal can belong to a plan, a holiday, a trip or a project, or to nothing. Spen
 
 When a plan is over, Life Is asks once where the leftover goes, or what covers a shortfall. Nothing moves until you answer.
 
-**Safe to spend** is on the month's budget and on each plan. It is the month's income, less bills, less what goals ask this month, less what you have spent so far. Tap it to see the four lines.
+**Safe to spend** is on the month's budget and on each plan. It is the month's income, less bills, less what goals ask this month, less what you have spent so far. On a plan, tap it to see the four lines. On the month's budget, tap **How it adds up**.
 
 This only changes what Life Is says is saved. It does not move any money at your bank.
 

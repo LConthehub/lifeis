@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import axios from 'axios';
 import { quietButtonClass, cardClass, errorMessage } from './ui';
+import { dateLocale } from '../lang.js';
 
 // The trash, in Settings: what you deleted in the last 30 days. Bring something back, or delete it for good.
 // Each person sees only what they deleted themselves (server/src/trashRoutes.ts).
@@ -9,9 +10,9 @@ const danger = `${quiet} !border-red-300 !text-red-700 dark:!text-red-300`;
 
 const dayWords = (iso) => {
   const [y, m, d] = iso.slice(0, 10).split('-').map(Number);
-  return new Date(y, m - 1, d).toLocaleDateString(undefined, { month: 'short', day: 'numeric' });
+  return new Date(y, m - 1, d).toLocaleDateString(dateLocale(), { month: 'short', day: 'numeric' });
 };
-const deletedWords = (iso) => new Date(iso).toLocaleDateString(undefined, { month: 'short', day: 'numeric' });
+const deletedWords = (iso) => new Date(iso).toLocaleDateString(dateLocale(), { month: 'short', day: 'numeric' });
 // A name made from a day ("Walk on 2026-12-05") reads "Walk on Dec 5".
 const named = (label) => label.replace(/\d{4}-\d{2}-\d{2}/g, dayWords);
 

@@ -9,11 +9,10 @@ export default function Art({ slot, className = '' }) {
   return <img src={asset(`art/${file}`)} alt="" aria-hidden="true" draggable="false" className={className} />;
 }
 
-/** The stripe under the top bar: wide straight bands of plum, green, gold and orange with thin lines of the bar's brown
- *  between them (owner, Dec 3, 2026, chosen from phone samples over a wavy version). Flat color, 'life-stripe' in
- *  tailwind.config.js. */
+/** The stripe under the top bar: straight bands of rust, orange and gold with thin lines of the bar's brown between them
+ *  (owner, Dec 11, 2026). Flat color, 'look-stripe' in look.css. */
 export function BarStripe() {
-  return <div aria-hidden="true" className="h-10 bg-life-stripe" />;
+  return <div aria-hidden="true" className="look-stripe" data-stripe />;
 }
 
 /** The colored stripe at the top of the sign-in card. Until the owner's wave is added it is plain

@@ -19,7 +19,7 @@ A Life Is you run yourself is free, with every part included. The phone app has 
 3. **Say what you want help with.** Tick the parts you want: Things and Places, Pantry, Meals, Calendar and House Manual. Untick what you don't need. It is tucked away, not deleted. Below that, check what to set up first: cooking, the things you keep, projects, films and books, money, the garden. The rest stays out of your way. You can change both later in Settings.
 4. **Look at the front page.** It shows the next three days, starting today, and what needs you. A **Start here** card lists three to five small steps, about two minutes each. Each one checks itself off when you do it. Hide the card with **Hide this**.
 
-The pages start with a few made-up examples in the parts you picked. Each says **Example**. Tap **Clear the examples** to take them all away. Anything you added yourself stays.
+If you tick **Put a few examples in**, the pages start with a few made-up examples in the parts you picked. Each says **Example**. Tap **Clear the examples** to take them all away. Anything you added yourself stays.
 
 If you set up reminders, a short question comes each Monday: what do you want to get done this week? After two weeks it asks once whether to keep it.
 
@@ -37,7 +37,9 @@ The switches are for the whole household, so everyone sees the same parts. Only 
 
 ## Customize the front page
 
-Choose **Customize** on the front page to pick which cards show and in what order. Drag a card by its handle (the **≡** at its left), or use the up and down arrows beside it. If you press Escape while dragging, the card goes back where it was and the box stays open. Nothing changes until you choose **Save**, and **Back to the usual** puts the cards back to the usual order. Hiding a card deletes nothing.
+Choose **Customize** on the front page to pick which cards show, in what order and how big. Drag a card by its handle (the **≡** at its left), or use the up and down arrows beside it. If you press Escape while dragging, the card goes back where it was and the box stays open. Nothing changes until you choose **Save**, and **Back to the usual** puts back the usual order and sizes, with every card shown. Hiding a card deletes nothing.
+
+On a tablet or computer, each box is **Wide** (a whole row) or **Normal** (half). **Don't forget** and **The next three days** start out Wide. A phone shows one box per row either way.
 
 ## Jot it down
 
@@ -59,7 +61,7 @@ Life Is reads as a sentence: "Life is" and then a word. There are five words, an
 | **budgeted** | Money: this month, income and bills, goals and savings pots, splits, and the year. See [Money and budget](money.html). |
 | **entertaining** | Your collection of books, films, shows, music and games, your lists, and your connections to servers. See [Films, music and books](collection.html). |
 
-On a computer or a tablet, the word at the top of the page is a drop-down. Tap it to see "Life is ..." with **home** and the five words. Tap the heart and "Life is" to go home.
+On a computer or a tablet, the word at the top of the page is a drop-down. Tap it to see "Life is …" with **home** and the five words. Tap the heart and "Life is" to go home.
 
 On a phone, the same words are in a bar along the bottom of the screen, each with a small picture over it. It stays on screen so a thumb can reach it.
 
@@ -67,7 +69,7 @@ Under the top bar, each part has its own tabs, such as Week, Groceries and Recip
 
 Only the parts you chose in step 3 above show up. You can change that in Settings.
 
-**The ticker.** The stripe under the top bar can scroll a few short lines: your next planned meal, your next reminder and what is running low. It is off until you turn it on. Open **Settings › Look** and check **Show a ticker under the top bar**. The front page tells you about it once, with a **Not now** button, and then does not bring it up again. **Pause** stops the scrolling, and **Play** starts it. If your device asks for less motion, nothing scrolls: the lines show one at a time. With nothing to say there is no band, only the usual stripe. The ticker reads your own things on your own Life Is and sends nothing anywhere. A kid sees only what they can already open. A helper sees no lines, because the plan and the pantry are not shared with helpers.
+**The ticker.** The stripe under the top bar can scroll a few short lines: your next planned meal, your next reminder and what is running low. It is off until you turn it on. Open **Settings › Look** and check **Show a ticker under the top bar**. **Pause** stops the scrolling, and **Play** starts it. If your device asks for less motion, nothing scrolls: the lines show one at a time. With nothing to say there is no band, only the usual stripe. The ticker reads your own things on your own Life Is and sends nothing anywhere. A kid sees only what they can already open. A helper sees no lines, because the plan and the pantry are not shared with helpers.
 
 ## Finding things
 

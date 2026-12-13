@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import axios from 'axios';
+import { Mark } from './Icon';
 import Modal, { Field, inputClass, buttonClass, quietButtonClass, errorMessage } from './ui';
 
 const touch = 'min-h-[44px]';
@@ -74,7 +75,7 @@ function HomeboxForm({ onDone }) {
                 <ul className="divide-y divide-life-100 text-sm text-gray-800 dark:divide-life-700 dark:text-life-50" data-homebox-kinds>
                   {seen.kinds.map((k) => (
                     <li key={k.name} className="flex justify-between gap-2 py-1.5">
-                      <span className="min-w-0 break-words">{k.icon ? `${k.icon} ` : ''}{k.name}{k.is_new && <span className="text-xs text-gray-500 dark:text-life-300"> (new kind)</span>}</span>
+                      <span className="min-w-0 break-words">{k.icon && <><Mark of={k.icon} />{' '}</>}{k.name}{k.is_new && <span className="text-xs text-gray-500 dark:text-life-300"> (new kind)</span>}</span>
                       <span className="shrink-0 tabular-nums">{k.things}</span>
                     </li>
                   ))}

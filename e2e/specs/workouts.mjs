@@ -68,6 +68,10 @@ await send('PUT', `/api/routine-day/steps/${steps[0].id}`, { done: true, day: in
 await send('PUT', `/api/routine-day/steps/${steps[1].id}`, { done: true, day: inDays(-2), nums: { minutes: 25, distance: 1.2, distance_unit: 'km' } });
 await page.goto(base + '/'); await wait(1500);
 const card = page.locator('[data-routine-time="Leg day: Workout"]');
+// On Home the workout is one line first; a tap on its name opens the steps with their number boxes.
+const workoutRow = page.locator('[data-routine-row="Leg day: Workout"]');
+say('Home shows the workout as one line, 0 of 3 done, with the number boxes not shown yet', (await workoutRow.innerText()).includes('0 of 3 done') && (await card.count()) === 0 && (await page.locator('[data-numbers]').count()) === 0);
+await workoutRow.locator('button[aria-expanded]').click(); await wait(500);
 let c = await card.innerText();
 say('Home shows each step\'s last time', /Last time: 3 x 10 at 25 lb, \w{3}/.test(c) && /Last time: 25 min, 1\.2 km, \w{3}/.test(c));
 say('the plain step shows no numbers and no last time', (await card.locator('[data-numbers]').count()) === 2 && (c.match(/Last time/g) ?? []).length === 2);
@@ -85,7 +89,8 @@ await card.getByRole('checkbox').first().click(); await wait(800);
 c = await card.innerText();
 say('checking it off keeps the changed numbers', c.includes('Done: 3 x 10 at 30 lb') && c.includes('1 of 3 done'));
 await page.reload(); await wait(1500);
-say('they are still there after reloading', (await card.innerText()).includes('Done: 3 x 10 at 30 lb'));
+await workoutRow.locator('button[aria-expanded]').click(); await wait(500);
+say('they are still there after reloading',(await card.innerText()).includes('Done: 3 x 10 at 30 lb'));
 await card.getByRole('checkbox').nth(1).click(); await wait(800);
 say('the other numbered step keeps what it started as', (await card.innerText()).includes('Done: 25 min, 1.2 km'));
 await card.getByRole('checkbox').nth(2).click(); await wait(800);

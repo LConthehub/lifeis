@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import axios from 'axios';
 import PlacePicker from './PlacePicker';
 import { Field, inputClass, buttonClass, quietButtonClass, errorMessage } from './ui';
+import { plural, t } from '../lang.js';
 
 const TYPE_CHOICES = [['film', 'Film'], ['show', 'Show'], ['music', 'Music'], ['book', 'Book'], ['game', 'Game'], ['other', 'Something else']];
 const SLOW_AFTER_MS = 4000;     // after this long a lookup is called slow
@@ -12,10 +13,10 @@ const codeKey = (code) => { const p = code.replace(/[\s-]/g, '').toUpperCase(); 
 
 const cameraTrouble = (problem) => {
   const name = problem?.name || '';
-  if (name === 'NotAllowedError' || name === 'SecurityError') return "The camera wasn't allowed. Allow it for this site in your browser's settings, or type each number below.";
-  if (name === 'NotFoundError' || name === 'OverconstrainedError') return 'No camera was found on this device. Type each number below.';
-  if (name === 'NotReadableError') return 'The camera is in use by something else. Close that, or type each number below.';
-  return "The camera couldn't be started. Type each number below.";
+  if (name === 'NotAllowedError' || name === 'SecurityError') return t("The camera wasn't allowed. Allow it for this site in your browser's settings, or type each number below.");
+  if (name === 'NotFoundError' || name === 'OverconstrainedError') return t('No camera was found on this device. Type each number below.');
+  if (name === 'NotReadableError') return t('The camera is in use by something else. Close that, or type each number below.');
+  return t("The camera couldn't be started. Type each number below.");
 };
 
 /**
@@ -36,7 +37,7 @@ function KeepScanning({ onCode }) {
     let gone = false;
     (async () => {
       if (!navigator.mediaDevices?.getUserMedia) {
-        setState(window.isSecureContext ? 'This browser has no camera to offer. Type each number below.' : 'The camera only works when Life Is is opened over https (or on this computer itself). Type each number below.');
+        setState(window.isSecureContext ? t('This browser has no camera to offer. Type each number below.') : t('The camera only works when Life Is is opened over https (or on this computer itself). Type each number below.'));
         return;
       }
       try {
@@ -72,18 +73,18 @@ function KeepScanning({ onCode }) {
     <div className="space-y-3">
       {working ? (
         <div className="relative overflow-hidden rounded-xl bg-black">
-          <video ref={video} muted playsInline className="aspect-video w-full object-cover" aria-label="What the camera sees" />
+          <video ref={video} muted playsInline className="aspect-video w-full object-cover" aria-label={t('What the camera sees')} />
           <div aria-hidden="true" className="pointer-events-none absolute inset-x-8 top-1/2 h-0.5 -translate-y-1/2 bg-coral/80" />
-          <p className="absolute inset-x-0 bottom-0 bg-black/50 px-3 py-1.5 text-center text-xs text-white">{state === 'starting' ? 'Starting the camera…' : 'Point the camera at one barcode after another'}</p>
+          <p className="absolute inset-x-0 bottom-0 bg-black/50 px-3 py-1.5 text-center text-xs text-white">{state === 'starting' ? t('Starting the camera…') : t('Point the camera at one barcode after another')}</p>
         </div>
       ) : <p role="alert" className="rounded-lg bg-honey-100 px-3 py-2 text-sm text-honey-700">{state}</p>}
       <form onSubmit={submit} className="flex items-end gap-2">
-        <label className="flex-1 text-xs text-gray-600 dark:text-life-200">Or type a barcode
+        <label className="flex-1 text-xs text-gray-600 dark:text-life-200">{t('Or type a barcode')}
           <input ref={field} inputMode="numeric" autoComplete="off" value={typed} onChange={(e) => setTyped(e.target.value)} className={`${inputClass} mt-1 min-h-[44px]`} />
         </label>
-        <button type="submit" className={`${quietButtonClass} min-h-[44px]`}>Add to the list</button>
+        <button type="submit" className={`${quietButtonClass} min-h-[44px]`}>{t('Add to the list')}</button>
       </form>
-      <p className="text-[11px] text-gray-400 dark:text-life-400">The picture is read on this device and never sent anywhere.</p>
+      <p className="text-[11px] text-gray-400 dark:text-life-400">{t('The picture is read on this device and never sent anywhere.')}</p>
     </div>
   );
 }
@@ -135,7 +136,7 @@ export default function BulkScan({ lookUp, ignoreCode, defaultType = 'film', onD
       if (gone.current.has(key)) continue;
       patch(key, { state: 'looking' });
       const timer = setTimeout(() => { if (alive.current) setSlow(key); }, SLOW_AFTER_MS);
-      try { patch(key, await examine(code)); } catch (err) { patch(key, { state: 'blank', hint: errorMessage(err, "It couldn't be looked up just now.") }); }
+      try { patch(key, await examine(code)); } catch (err) { patch(key, { state: 'blank', hint: errorMessage(err, t("It couldn't be looked up just now.")) }); }
       clearTimeout(timer);
       if (alive.current) setSlow(null);
       await new Promise((done) => { setTimeout(done, PAUSE_MS); });
@@ -146,9 +147,9 @@ export default function BulkScan({ lookUp, ignoreCode, defaultType = 'film', onD
   const onCode = useCallback((raw) => {
     const code = raw.trim();
     if (!code) return;
-    if (ignoreCode?.(code)) { setNote("That's a sticker for a place, not for a title. Nothing was added for it."); return; }
+    if (ignoreCode?.(code)) { setNote(t("That's a sticker for a place, not for a title. Nothing was added for it.")); return; }
     const key = codeKey(code);
-    if (seen.current.has(key)) { setNote(`You already scanned ${code} in this list, so it's there once.`); return; }
+    if (seen.current.has(key)) { setNote(t("You already scanned {code} in this list, so it's there once.", { code })); return; }
     seen.current.add(key);
     gone.current.delete(key);
     setNote('');
@@ -173,7 +174,7 @@ export default function BulkScan({ lookUp, ignoreCode, defaultType = 'film', onD
       const again = linesRef.current.filter((l) => l.offer?.which === offer.which);
       for (const l of again) { patch(l.key, { state: 'queued', offer: null, hint: '' }); queue.current.push({ key: l.key, code: l.code }); }
       pump();
-    } catch (err) { setError(errorMessage(err, "Couldn't turn that on")); }
+    } catch (err) { setError(errorMessage(err, t("Couldn't turn that on"))); }
     setTurning(false);
   };
 
@@ -189,7 +190,7 @@ export default function BulkScan({ lookUp, ignoreCode, defaultType = 'film', onD
         else await axios.post('/api/media', { type: l.type, title: l.title.trim(), creator: l.creator || null, year: l.year === '' ? null : Number(l.year), copy: { format, place_id: at, barcode: l.code } });
         count += 1;
         setLines((all) => all.filter((x) => x.key !== l.key));
-      } catch (err) { patch(l.key, { error: errorMessage(err, "Couldn't add this one") }); }
+      } catch (err) { patch(l.key, { error: errorMessage(err, t("Couldn't add this one")) }); }
     }
     setAdded((n) => n + count);
     setAdding(false);
@@ -201,49 +202,49 @@ export default function BulkScan({ lookUp, ignoreCode, defaultType = 'film', onD
       {note && <p role="status" className="rounded-lg bg-life-50 px-3 py-2 text-sm text-life-800 dark:bg-life-700 dark:text-life-50">{note}</p>}
       {offers.map((offer) => (
         <div key={offer.which} className="space-y-2 rounded-lg border border-life-200 p-3 text-sm text-gray-700 dark:border-life-700 dark:text-life-100">
-          <p>Life Is can fill in what these are, by asking {offer.name}, one barcode at a time. <span className="font-medium">What it's sent:</span> {offer.sends}</p>
-          <button type="button" onClick={() => turnOn(offer)} disabled={turning} className={`${quietButtonClass} min-h-[44px]`}>{turning ? 'Turning it on…' : 'Turn that on and look them up'}</button>
-          <p className="text-xs text-gray-500 dark:text-life-300">It stays on for next time. Turn it off in Settings, under Connections.</p>
+          <p>{t('Life Is can fill in what these are, by asking {name}, one barcode at a time.', { name: offer.name })} <span className="font-medium">{t("What it's sent:")}</span> {offer.sends}</p>
+          <button type="button" onClick={() => turnOn(offer)} disabled={turning} className={`${quietButtonClass} min-h-[44px]`}>{turning ? t('Turning it on…') : t('Turn that on and look them up')}</button>
+          <p className="text-xs text-gray-500 dark:text-life-300">{t('It stays on for next time. Turn it off in Settings, under Connections.')}</p>
         </div>
       ))}
-      {added > 0 && <p role="status" className="rounded-lg bg-life-50 px-3 py-2 text-sm text-life-800 dark:bg-life-700 dark:text-life-50">Added {added} to the collection.</p>}
+      {added > 0 && <p role="status" className="rounded-lg bg-life-50 px-3 py-2 text-sm text-life-800 dark:bg-life-700 dark:text-life-50">{t('Added {n} to the collection.', { n: added })}</p>}
       {lines.length > 0 && (
         <>
           <div className="grid grid-cols-2 gap-3">
-            <Field label="Where they all go"><div className="[&_button]:min-h-[44px] [&_input]:min-h-[44px] [&_select]:min-h-[44px]"><PlacePicker value={place} places={places} onPlaces={setPlaces} onChange={setPlace} /></div></Field>
-            <Field label="They are all on (for any line that doesn't say)"><input value={batchFormat} onChange={(e) => setBatchFormat(e.target.value)} placeholder="DVD, CD, Paperback…" className={`${inputClass} min-h-[44px]`} /></Field>
+            <Field label={t('Where they all go')}><div className="[&_button]:min-h-[44px] [&_input]:min-h-[44px] [&_select]:min-h-[44px]"><PlacePicker value={place} places={places} onPlaces={setPlaces} onChange={setPlace} /></div></Field>
+            <Field label={t("They are all on (for any line that doesn't say)")}><input value={batchFormat} onChange={(e) => setBatchFormat(e.target.value)} placeholder={t('DVD, CD, Paperback…')} className={`${inputClass} min-h-[44px]`} /></Field>
           </div>
-          <ul className="space-y-2" aria-label="Scanned so far">
+          <ul className="space-y-2" aria-label={t('Scanned so far')}>
             {lines.map((l) => (
               <li key={l.key} data-line className="space-y-2 rounded-lg border border-life-100 p-3 text-sm dark:border-life-700">
                 <div className="flex items-start gap-2">
                   <p className="min-w-0 flex-1 text-xs text-gray-500 dark:text-life-300">
                     <span className="font-mono">{l.code}</span>
-                    {l.state === 'queued' && ' · waiting its turn'}
-                    {l.state === 'looking' && ' · looking it up…'}
-                    {l.state === 'found' && ` · ${l.from} says it's:`}
+                    {l.state === 'queued' && ` · ${t('waiting its turn')}`}
+                    {l.state === 'looking' && ` · ${t('looking it up…')}`}
+                    {l.state === 'found' && ` · ${t("{name} says it's:", { name: l.from })}`}
                   </p>
-                  <button type="button" onClick={() => remove(l)} aria-label={`Remove barcode ${l.code} from the list`} className="-mr-2 -mt-2 flex h-11 w-11 flex-none items-center justify-center rounded-full text-gray-400 hover:bg-life-50 hover:text-red-600 dark:hover:bg-life-700">✕</button>
+                  <button type="button" onClick={() => remove(l)} aria-label={t('Remove barcode {code} from the list', { code: l.code })} className="-mr-2 -mt-2 flex h-11 w-11 flex-none items-center justify-center rounded-full text-gray-400 hover:bg-life-50 hover:text-red-600 dark:hover:bg-life-700">✕</button>
                 </div>
-                {slow === l.key && <p className="text-xs text-honey-700">This one is slow. The free lookup services can be, and they're asked one at a time. Still waiting…</p>}
+                {slow === l.key && <p className="text-xs text-honey-700">{t("This one is slow. The free lookup services can be, and they're asked one at a time. Still waiting…")}</p>}
                 {l.state === 'have' && (
                   <>
-                    <p className="font-medium text-life-800 dark:text-life-50">You have this: {l.have.map((m) => `${m.title}${m.year ? ` (${m.year})` : ''}, ${m.format}`).join('; ')}</p>
+                    <p className="font-medium text-life-800 dark:text-life-50">{t('You have this: {list}', { list: l.have.map((m) => `${m.title}${m.year ? ` (${m.year})` : ''}, ${m.format}`).join('; ') })}</p>
                     <label className="flex min-h-[44px] items-center gap-2 text-gray-700 dark:text-life-100">
-                      <input type="checkbox" checked={l.another} onChange={(e) => patch(l.key, { another: e.target.checked })} className="h-5 w-5 accent-life-600" /> Add another copy of it
+                      <input type="checkbox" checked={l.another} onChange={(e) => patch(l.key, { another: e.target.checked })} className="h-5 w-5 accent-life-600" /> {t('Add another copy of it')}
                     </label>
-                    {l.another && <Field label="What the new copy is on"><input value={l.format} onChange={(e) => patch(l.key, { format: e.target.value })} className={`${inputClass} min-h-[44px]`} /></Field>}
+                    {l.another && <Field label={t('What the new copy is on')}><input value={l.format} onChange={(e) => patch(l.key, { format: e.target.value })} className={`${inputClass} min-h-[44px]`} /></Field>}
                   </>
                 )}
-                {l.state === 'blank' && <p className="text-gray-700 dark:text-life-100">Nothing found for barcode {l.code}.{l.hint ? ` ${l.hint}` : ' Type a title for it.'}</p>}
+                {l.state === 'blank' && <p className="text-gray-700 dark:text-life-100">{t('Nothing found for barcode {code}.', { code: l.code })}{l.hint ? ` ${l.hint}` : ` ${t('Type a title for it.')}`}</p>}
                 {(l.state === 'found' || l.state === 'blank') && (
                   <div className="space-y-2">
-                    <Field label={`Title for barcode ${l.code}`}><input value={l.title} onChange={(e) => patch(l.key, { title: e.target.value })} className={`${inputClass} min-h-[44px]`} /></Field>
+                    <Field label={t('Title for barcode {code}', { code: l.code })}><input value={l.title} onChange={(e) => patch(l.key, { title: e.target.value })} className={`${inputClass} min-h-[44px]`} /></Field>
                     <div className="grid grid-cols-2 gap-2">
-                      <Field label="What it is">
-                        <select value={l.type} onChange={(e) => patch(l.key, { type: e.target.value })} className={`${inputClass} min-h-[44px]`}>{TYPE_CHOICES.map(([id, label]) => <option key={id} value={id}>{label}</option>)}</select>
+                      <Field label={t('What it is')}>
+                        <select value={l.type} onChange={(e) => patch(l.key, { type: e.target.value })} className={`${inputClass} min-h-[44px]`}>{TYPE_CHOICES.map(([id, label]) => <option key={id} value={id}>{t(label)}</option>)}</select>
                       </Field>
-                      <Field label="What it's on"><input value={l.format} onChange={(e) => patch(l.key, { format: e.target.value })} placeholder={batchFormat || 'Blu-ray, CD…'} className={`${inputClass} min-h-[44px]`} /></Field>
+                      <Field label={t("What it's on")}><input value={l.format} onChange={(e) => patch(l.key, { format: e.target.value })} placeholder={batchFormat || t('Blu-ray, CD…')} className={`${inputClass} min-h-[44px]`} /></Field>
                     </div>
                     {l.creator && <p className="text-xs text-gray-500 dark:text-life-300">{[l.creator, l.year].filter(Boolean).join(' · ')}</p>}
                   </div>
@@ -254,12 +255,12 @@ export default function BulkScan({ lookUp, ignoreCode, defaultType = 'film', onD
           </ul>
         </>
       )}
-      {lines.length === 0 && added === 0 && <p className="text-sm text-gray-500 dark:text-life-300">Scan one barcode after another. Each shows up here, and nothing is added until you say so.</p>}
-      {notReady.length > 0 && !waiting && <p className="text-xs text-gray-500 dark:text-life-300">{notReady.length === 1 ? '1 line needs a title and what it\'s on' : `${notReady.length} lines need a title and what they're on`} before it can be added; until then it is left out.</p>}
+      {lines.length === 0 && added === 0 && <p className="text-sm text-gray-500 dark:text-life-300">{t('Scan one barcode after another. Each shows up here, and nothing is added until you say so.')}</p>}
+      {notReady.length > 0 && !waiting && <p className="text-xs text-gray-500 dark:text-life-300">{plural(notReady.length, "{n} line needs a title and what it's on before it can be added; until then it is left out.", "{n} lines need a title and what they're on before it can be added; until then it is left out.")}</p>}
       {error && <p className="text-sm text-red-600">{error}</p>}
       <div className="flex items-center justify-end gap-2">
-        <button type="button" onClick={() => onDone(added)} className={`${quietButtonClass} min-h-[44px]`}>{added > 0 && lines.length === 0 ? 'Done' : 'Close'}</button>
-        <button type="button" onClick={addAll} disabled={adding || waiting || readyLines.length === 0} className={`${buttonClass} min-h-[44px]`}>{adding ? 'Adding…' : `Add these ${readyLines.length}`}</button>
+        <button type="button" onClick={() => onDone(added)} className={`${quietButtonClass} min-h-[44px]`}>{added > 0 && lines.length === 0 ? t('Done') : t('Close')}</button>
+        <button type="button" onClick={addAll} disabled={adding || waiting || readyLines.length === 0} className={`${buttonClass} min-h-[44px]`}>{adding ? t('Adding…') : t('Add these {n}', { n: readyLines.length })}</button>
       </div>
     </div>
   );

@@ -62,7 +62,11 @@ check('on the pet page the controls are 44px tall and nothing scrolls sideways' 
 
 // ---------- the first person ticks Feed ----------
 await ana.goto(base + '/'); await wait(1500);
+// On Home a routine is one line (its name and how far along) until its name is tapped.
+const openRow = async (p, title) => { const r = p.locator(`[data-routine-row${title.endsWith('*') ? '^' : ''}="${title.replace(/\*$/, '')}"]`); await r.locator('button[aria-expanded]').click(); await wait(500); };
 const home = ana.locator('[data-routine-time="Biscuit: Morning"]');
+check('Home shows Biscuit: Morning as one line, 0 of 3 done, with no steps yet', /0 of 3 done/.test(await ana.locator('[data-routine-row="Biscuit: Morning"]').innerText()) && (await home.count()) === 0);
+await openRow(ana, 'Biscuit: Morning');
 check('Home shows Biscuit: Morning', await home.isVisible());
 await home.getByRole('checkbox').first().click(); await wait(800);
 let line = await home.locator('[data-done-by]').first().innerText();
@@ -73,6 +77,7 @@ const sam = await open('sam');
 await signIn(sam, 'sam', PASS);
 await sam.goto(base + '/'); await wait(1500);
 const samHome = sam.locator('[data-routine-time="Biscuit: Morning"]');
+await openRow(sam, 'Biscuit: Morning');
 check('the second person sees Biscuit: Morning on their own Home', await samHome.isVisible());
 line = await samHome.locator('[data-done-by]').first().innerText().catch(() => '');
 check('and reads who fed Biscuit, and when ("Done at 7:10 AM by trial")', /^Done at \d{1,2}:\d{2}\s?(AM|PM)? by trial$/i.test(line.trim()), line);
@@ -86,7 +91,9 @@ check('the second person\'s Home fits 375px with 44px buttons' + (samSmall.lengt
 
 // ---------- the first person reads what the second did ----------
 await ana.reload(); await wait(1500);
-const second = await ana.locator('[data-routine-time="Biscuit: Morning"] [data-done-by]').nth(1).innerText();
+check('the first person\'s line says how far along it is: 2 of 3 done', /2 of 3 done/.test(await ana.locator('[data-routine-row="Biscuit: Morning"]').innerText()));
+await openRow(ana, 'Biscuit: Morning');
+const second =await ana.locator('[data-routine-time="Biscuit: Morning"] [data-done-by]').nth(1).innerText();
 check('the first person reads "by sam" on the step the second person ticked', /by sam$/.test(second.trim()), second);
 check('the gentle history is there, with no streak', /of the last 7 days/.test(await ana.locator('[data-routine-time="Biscuit: Morning"]').innerText()) && !/streak/i.test(await ana.locator('main').innerText()));
 
@@ -94,6 +101,7 @@ check('the gentle history is there, with no streak', /of the last 7 days/.test(a
 for (const look of ['light', 'dark']) {
   await ana.emulateMedia({ colorScheme: look });
   await ana.goto(base + '/'); await wait(1500);
+  await openRow(ana, 'Biscuit: Morning');
   await ana.locator('[data-routine-time="Biscuit: Morning"]').scrollIntoViewIfNeeded();
   await ana.screenshot({ path: `${shots}/pet-routines-home-375-${look}.png`, fullPage: true });
   await ana.goto(`${base}/things/pets/${biscuit.id}`); await wait(1500);
@@ -117,6 +125,7 @@ await catForm.getByRole('button', { name: 'Save' }).click(); await wait(1200);
 check('the cat page lists it with "every other day"', /Wet food every other day/.test(await ana.locator('[data-routine="Cat extras"]').innerText()));
 await ana.goto(base + '/'); await wait(1500);
 const catHome = ana.locator('[data-routine-time^="Miso"]');
+await openRow(ana, 'Miso*');
 check('Home shows wet food for Miso today, under the cat name', await catHome.count() === 1 && (await catHome.innerText()).includes('Wet food') && (await catHome.innerText()).includes('Miso'));
 const tomorrow = new Date(); tomorrow.setDate(tomorrow.getDate() + 1);
 const tomorrowDay = tomorrow.toLocaleDateString('en-CA');

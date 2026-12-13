@@ -160,7 +160,7 @@ export default function MediaPage({ library = null }) {
       <button type="button" onClick={() => setListing(true)} className={`${quietButtonClass} ${control}`}>Import a list</button>
       <button type="button" onClick={() => setScanMany(true)} className={`${quietButtonClass} ${control}`}><Icon of="scan" /> Scan many</button>
       <Link to="/media/lists" className={`${chip(false)} inline-flex min-h-[44px] items-center`} data-wanted-list>Wanted list</Link>
-      <TagFilter value={tag} onChange={setTag} />
+      <TagFilter kind="title" value={tag} onChange={setTag} />
       {mine.length > 0 && <SelectButton sel={sel} />}
     </MoreTools>
   ));

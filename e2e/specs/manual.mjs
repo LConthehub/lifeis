@@ -100,7 +100,7 @@ check('without a contact picker, no button and no promise about contacts', (awai
 await plain.close();
 
 await openMore(); const sharing = page.getByRole('region', { name: 'Sharing' });
-check('sharing is off until asked for', (await sharing.innerText()).includes('Off'));
+check('sharing is off until asked for, with no Off badge', !(await sharing.innerText()).includes('Off') && !/\bOn\b/.test(await sharing.innerText()) && await sharing.getByRole('button', { name: 'Make the link' }).isVisible());
 await sharing.getByLabel('How long the link works').selectOption('3');
 await sharing.getByRole('button', { name: 'Make the link' }).click(); await page.waitForTimeout(1200);
 const link = await sharing.getByLabel('The link').inputValue();

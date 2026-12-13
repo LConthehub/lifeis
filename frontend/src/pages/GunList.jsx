@@ -7,10 +7,11 @@ import { goneText } from './Things';
 import { csvText } from './CollectionPrint';
 import { buttonClass, cardClass, quietButtonClass, errorMessage } from '../components/ui';
 import PrintFrame, { PrintStyleChoice } from '../print/PrintFrame';
+import { dateLocale } from '../lang.js';
 
 const control = 'min-h-[44px]';
 const plural = (n, one, many) => `${n} ${n === 1 ? one : many}`;
-const dayText = (day) => new Date(`${day}T12:00:00`).toLocaleDateString('en-US', { day: 'numeric', month: 'long', year: 'numeric' });
+const dayText = (day) => new Date(`${day}T12:00:00`).toLocaleDateString(dateLocale(), { day: 'numeric', month: 'long', year: 'numeric' });
 const pad = (n) => String(n).padStart(2, '0');
 const today = () => { const d = new Date(); return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`; };
 

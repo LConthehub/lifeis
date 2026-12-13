@@ -2,12 +2,13 @@ import { useCallback, useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import axios from 'axios';
 import { cardClass, errorMessage, inputClass } from './ui';
+import { t } from '../lang.js';
 
 /**
  * "Jot it down": one line on Home for a stray thought. Type it and press Enter. It is added to the signed-in person's
  * own jottings, which nobody else can see. Shows the last few they have not checked off, and a way to all of them.
  */
-export default function JotLine() {
+export default function JotLine({ className = '' }) {
   const [list, setList] = useState(null);
   const [text, setText] = useState('');
   const [error, setError] = useState('');
@@ -24,16 +25,16 @@ export default function JotLine() {
       await axios.post('/api/jottings', { text });
       setText('');
       load();
-    } catch (err) { setError(errorMessage(err, "Couldn't add it. Try again.")); } finally { setBusy(false); }
+    } catch (err) { setError(errorMessage(err, t("Couldn't add it. Try again."))); } finally { setBusy(false); }
   };
 
   const open = (list ?? []).filter((j) => !j.done);
   return (
-    <section className={cardClass} aria-label="Jot it down" data-card="jot">
+    <section className={`${cardClass} ${className}`} aria-label={t('Jot it down')} data-card="jot">
       <form onSubmit={add} className="space-y-2">
-        <label htmlFor="jot-line" className="block font-semibold text-life-800 dark:text-life-50">Jot it down</label>
+        <h2 className="font-semibold text-life-800 dark:text-life-50"><label htmlFor="jot-line">{t('Jot it down')}</label></h2>
         <input id="jot-line" value={text} onChange={(e) => setText(e.target.value)} maxLength={500} enterKeyHint="done" autoComplete="off"
-          placeholder="A thought, then Enter" className={`${inputClass} min-h-[44px]`} />
+          placeholder={t('A thought, then Enter')} className={`${inputClass} min-h-[44px]`} />
       </form>
       {error && <p className="mt-2 text-sm text-red-600" role="alert">{error}</p>}
       {open.length > 0 && (
@@ -42,7 +43,7 @@ export default function JotLine() {
         </ul>
       )}
       <Link to="/jottings" className="mt-1 inline-flex min-h-[44px] items-center text-sm text-life-600 underline dark:text-life-200">
-        {open.length > 0 ? `All your jottings (${open.length} open)` : 'Your jottings'}
+        {open.length > 0 ? t('All your jottings ({n} open)', { n: open.length }) : t('Your jottings')}
       </Link>
     </section>
   );

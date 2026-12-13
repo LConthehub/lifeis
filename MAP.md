@@ -28,6 +28,11 @@ computer (in Docker) or on an Android phone with no server at all, and the recor
 | `frontend/src/components/` | Pieces that several screens share (pickers, the camera scanner, cooking timers). | React (JSX) |
 | `frontend/src/device/` | What lets the phone app work with no server. It answers the pages' requests inside the phone. | JavaScript |
 | `frontend/src/print/` | Printable sheets (recipes, house manual). | React (JSX) |
+| `frontend/src/lang.js` | The language the app's words are in (chosen in Settings, Look), and with it how dates are written. It follows the app, not the phone. | JavaScript |
+| `frontend/src/lang/` | The translated words, one file for each language (Spanish, Russian, Turkish). The English words are the keys; anything missing shows in English. Spanish is also split by part of the app in `lang/es/`, with the word list every Spanish file keeps to at the top of `lang/es/shared.js`. `lang/README.md` says how to put a page into another language. | JavaScript |
+| `scripts/lang-check.mjs` | Checks the Spanish against the pages: sentences with no Spanish, one sentence said two ways, and dropped {holes}. Reads files only. | JavaScript |
+| `scripts/lang-export.mjs`, `scripts/lang-english.mjs` | Write the Spanish beside its English, or the pages' English alone, as one text file for a person or another translator to check. They read files only. | JavaScript |
+| `frontend/src/keyboard.js` | Notices the on-screen keyboard, so the bottom bar gets out of its way. | JavaScript |
 | `frontend/android/` | The Android app shell. Mostly made by Capacitor; three small hand-written files for Google Play billing and printing. | Java, Gradle |
 | `frontend/public/` | Icons, fonts, the owner's art files. | Image and font files |
 | `e2e/` | Walk-throughs: scripts that open a real browser and click through the app like a person. | JavaScript (Playwright) |
@@ -184,6 +189,7 @@ An Android build is heavy on the owner's PC. Run it on its own.
 | Can't sign in | `server/src/auth.ts`, `secondStep.ts`, `passkeys.ts`, `frontend/src/pages/Login.jsx` |
 | A helper sees too many or too few chores or routines | `core/src/signins.ts` (what is given), `core/src/upkeep.ts` and `core/src/routines.ts` (what is shown). Given in Settings > People, under the helper. |
 | "Sign in with" (single sign-on) fails, or the provider says the redirect address is wrong | `server/src/singleSignOn.ts` (TypeScript). Settings › Account & sign-in › Single sign-on shows the redirect address to give the provider. The words for each `?sso=` code are in `frontend/src/ssoWords.js`. |
+| The stripe under the top bar, the big headings or the soft boxes look wrong | `frontend/src/look.css` (the look in one place), `frontend/src/components/look.js` (green and plum headings take turns), `cardClass` in `frontend/src/components/ui.jsx` (the box) |
 | Home Assistant shows nothing, or "can't reach Life Is" | `custom_components/lifeis/` (Python) and the guide `docs/guide/home-assistant.md`. Run `python -m unittest discover -s home-assistant-tests -v` (needs Python 3.13 and `pip install homeassistant`). |
 | The first account can't be made on Unraid, CasaOS or Umbrel | `isLocal` and `parseProxies` in `server/src/app.ts`; the `TRUSTED_PROXY` line in the listing in `listings/`. `server/tests/proxy.test.ts` |
 | An AI app (Claude) can't plan meals, save a recipe or move a pantry item to the trash | `core/src/connector.ts` (the `TOOLS` list: `add_meals`, `add_recipe`, `remove_from_pantry`); the wishlist tools (`get_wishlist`, `add_wish`, `change_wish`, `mark_wish_got`) have their own tick, `ai_connections.may_change_wishlist` (migration 124); the trash tick is `ai_connections.may_trash_pantry` (migration 116). Walk-throughs `connector` and `trash`. |

@@ -13,14 +13,15 @@ import { SnapChoice, SnapTag } from '../components/SnapTag';
 import { LabelCheck, LastCheck, useAllergyStatus } from '../components/Allergies';
 import { BatchesView, PutUpSheet, SealCheck, again, usePreserving } from '../components/Preserving';
 import Modal, { Field, inputClass, buttonClass, quietButtonClass, cardClass, errorMessage, HowThisWorks } from '../components/ui';
+import { dateLocale, plural, t } from '../lang.js';
 
 const BLANK = { name: '', quantity: '', unit: '', place_id: '', expires_on: '', low_at: '', frozen_on: '' };
-const dayWords = (day) => new Date(`${day}T00:00:00`).toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
+const dayWords = (day) => new Date(`${day}T00:00:00`).toLocaleDateString(dateLocale(), { month: 'short', day: 'numeric' });
 const NO_SPOT = 'No spot yet';
 const toDay = (d) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
 const inDays = (n) => { const d = new Date(); d.setDate(d.getDate() + n); return toDay(d); };
-const lastPart = (path) => (path ? path.split(' › ').pop() : 'No spot yet');
-const dateChip = (left) => (left < 0 ? 'past its date' : left === 0 ? 'today' : left === 1 ? '1 day' : `${left} days`);
+const lastPart = (path) => (path ? path.split(' › ').pop() : t('No spot yet'));
+const dateChip = (left) => (left < 0 ? t('past its date') : left === 0 ? t('today') : left === 1 ? t('1 day') : t('{n} days', { n: left }));
 const SHOW = 5;
 const chip = (on) => `min-h-[44px] shrink-0 whitespace-nowrap rounded-full px-4 text-sm ${on ? 'bg-life-700 text-white dark:bg-life-500' : 'bg-life-50 text-life-800 dark:bg-life-700 dark:text-life-50'}`;
 
@@ -43,7 +44,7 @@ export default function Pantry() {
   const adult = useSignInKind() === 'adult';
   const load = useCallback(() => { axios.get('/api/kitchen/pantry').then(({ data: d }) => setData(d)).catch(() => setData(false)); }, []);
   useEffect(() => { load(); }, [load]);
-  if (data === false) return <p className="text-sm text-gray-600 dark:text-life-200">Your pantry couldn't be loaded. Try again in a moment.</p>;
+  if (data === false) return <p className="text-sm text-gray-600 dark:text-life-200">{t("Your pantry couldn't be loaded. Try again in a moment.")}</p>;
   if (!data) return null;
   const word = q.trim().toLowerCase();
   const found = data.items.filter((p) => !word || p.name.toLowerCase().includes(word) || (p.place || '').toLowerCase().includes(word) || p.batches.some((b) => (b.place || '').toLowerCase().includes(word))
@@ -65,16 +66,16 @@ export default function Pantry() {
   return (
     <div className="space-y-4">
       <div className="flex flex-wrap items-center gap-2">
-        <h1 className="mr-auto text-xl font-semibold text-life-800 dark:text-life-50">Pantry</h1>
-        <button type="button" onClick={() => { loadLog(); setView(view === 'batches' ? 'food' : 'batches'); }} aria-pressed={view === 'batches'} className={`${quietButtonClass} min-h-[44px]`}>{view === 'batches' ? 'Food' : 'Batches'}</button>
-        {adult && log && <button type="button" onClick={() => setPutting({})} className={`${quietButtonClass} min-h-[44px]`}>Put up a batch</button>}
-        {adult && <button type="button" onClick={() => setScanning(true)} className={`${quietButtonClass} min-h-[44px]`}><Icon of="scan" /> Scan to add</button>}
-        {adult && <button type="button" onClick={() => setEditing({ ...BLANK })} className={`${buttonClass} min-h-[44px]`}>+ Add</button>}
+        <h1 className="mr-auto text-xl font-semibold text-life-800 dark:text-life-50">{t('Pantry')}</h1>
+        <button type="button" onClick={() => { loadLog(); setView(view === 'batches' ? 'food' : 'batches'); }} aria-pressed={view === 'batches'} className={`${quietButtonClass} min-h-[44px]`}>{view === 'batches' ? t('Food') : t('Batches')}</button>
+        {adult && log && <button type="button" onClick={() => setPutting({})} className={`${quietButtonClass} min-h-[44px]`}>{t('Put up a batch')}</button>}
+        {adult && <button type="button" onClick={() => setScanning(true)} className={`${quietButtonClass} min-h-[44px]`}><Icon of="scan" /> {t('Scan to add')}</button>}
+        {adult && <button type="button" onClick={() => setEditing({ ...BLANK })} className={`${buttonClass} min-h-[44px]`}>{t('+ Add')}</button>}
       </div>
       {(data.low.length > 0 || data.expiring.length > 0) && (
         <p className="rounded-lg bg-honey-100 px-3 py-2 text-sm text-honey-700">
-          {data.low.length > 0 && <>Running low: {data.low.join(', ')}. </>}
-          {data.expiring.length > 0 && <>Check the dates: {data.expiring.join(', ')}.</>}
+          {data.low.length > 0 && <>{t('Running low: {foods}.', { foods: data.low.join(', ') })} </>}
+          {data.expiring.length > 0 && <>{t('Check the dates: {foods}.', { foods: data.expiring.join(', ') })}</>}
         </p>
       )}
       {log && <SealCheck seals={log.seals} onChanged={() => { loadLog(); load(); }} />}
@@ -86,34 +87,35 @@ export default function Pantry() {
           <Art slot="empty" className="mx-auto block h-12 w-12" />
           {adult ? (
             <>
-              <p className="text-center">Add what you have, so you can see what's running low.</p>
+              <p className="text-center">{t("Add what you have, so you can see what's running low.")}</p>
               <HowThisWorks>
-                <p>You can also add food when you check it off your grocery list.</p>
-                <p>Set a low amount to see when you're running out. Add a use-by date to see it when it's close.</p>
-                <p>If you have some but don't know how much, leave the amount empty.</p>
+                <p>{t('You can also add food when you check it off your grocery list.')}</p>
+                <p>{t("Set a low amount to see when you're running out. Add a use-by date to see it when it's close.")}</p>
+                <p>{t("If you have some but don't know how much, leave the amount empty.")}</p>
               </HowThisWorks>
             </>
-          ) : <p className="text-center">Nothing here yet. An adult can add food.</p>}
+          ) : <p className="text-center">{t('Nothing here yet. An adult can add food.')}</p>}
         </div>
       ) : (
         <section className={`${cardClass} space-y-2`}>
-          <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Find food" aria-label="Find in the pantry" className={`${inputClass} min-h-[44px]`} />
+          <input value={q} onChange={(e) => setQ(e.target.value)} placeholder={t('Find food')} aria-label={t('Find in the pantry')} className={`${inputClass} min-h-[44px]`} />
           {unnamedCount > 0 && (
-            <div className="flex gap-2 overflow-x-auto pb-1" role="group" aria-label="Names">
-              <button type="button" onClick={() => setUnnamed(!unnamed)} aria-pressed={unnamed} className={chip(unnamed)}>Needs a name {unnamedCount}</button>
+            <div className="flex gap-2 overflow-x-auto pb-1" role="group" aria-label={t('Names')}>
+              <button type="button" onClick={() => setUnnamed(!unnamed)} aria-pressed={unnamed} className={chip(unnamed)}>{t('Needs a name')} {unnamedCount}</button>
             </div>
           )}
           {allRooms.size >= 2 && (
-            <div className="flex gap-2 overflow-x-auto pb-1" role="group" aria-label="Rooms">
-              <button type="button" onClick={() => setRoom(null)} aria-pressed={!room} className={chip(!room)}>All {found.length}</button>
+            <div className="flex gap-2 overflow-x-auto pb-1" role="group" aria-label={t('Rooms')}>
+              <button type="button" onClick={() => setRoom(null)} aria-pressed={!room} className={chip(!room)}>{t('All')} {found.length}</button>
               {rooms.map((r) => <button key={r} type="button" onClick={() => setRoom(r)} aria-pressed={room === r} className={chip(room === r)}>{r} {found.filter((p) => roomOf(p) === r).length}</button>)}
             </div>
           )}
-          {groups.length === 0 && <p className="py-2 text-sm text-gray-500 dark:text-life-300">Nothing matches that.</p>}
+          {groups.length === 0 && <p className="py-2 text-sm text-gray-500 dark:text-life-300">{t('Nothing matches that.')}</p>}
           <div className="divide-y divide-life-100 dark:divide-life-700">
             {groups.map((g) => {
               const open = isOpen(g);
               const name = g.path ? g.path.split(' › ').pop() : NO_SPOT;
+              const shownName = g.path ? name : t('No spot yet');
               const up = g.path.includes(' › ') ? g.path.split(' › ').slice(0, -1).join(' › ') : '';
               const list = open ? (more.has(g.path) ? g.items : g.items.slice(0, SHOW)) : [];
               return (
@@ -122,7 +124,7 @@ export default function Pantry() {
                     <button type="button" aria-expanded={open} onClick={() => setToggled({ ...toggled, [g.path]: !open })} className="flex min-h-[52px] w-full items-center gap-2 py-1.5 text-left">
                       <span aria-hidden="true" className="w-4 text-center text-xs text-gray-500 dark:text-life-300">{open ? '▾' : '▸'}</span>
                       <span className="flex-1">
-                        <span className="block font-semibold text-life-800 dark:text-life-50">{name}</span>
+                        <span className="block font-semibold text-life-800 dark:text-life-50">{shownName}</span>
                         {up && <span className="block text-xs font-normal text-gray-500 dark:text-life-300">{up}</span>}
                       </span>
                       <span className="text-sm font-normal text-gray-500 dark:text-life-300">{g.items.length}</span>
@@ -135,18 +137,18 @@ export default function Pantry() {
                           <button type="button" onClick={() => setViewing(p.id)} className="flex min-h-[44px] w-full flex-wrap items-center gap-x-2 py-2 pl-6 text-left">
                             <span className="flex min-w-0 flex-1 flex-col gap-1"><span className="text-sm text-gray-800 dark:text-life-50">{p.name}</span><TagWords tags={p.tag_list} /></span>
                             {data.snap_on && <SnapTag snap={p.snap} />}
-                            {p.needs_name && <span data-needs-name className="rounded bg-honey-100 px-1.5 text-[11px] text-honey-700">needs a name</span>}
-                            {p.low && <span className="rounded bg-honey-100 px-1.5 text-[11px] text-honey-700">low</span>}
+                            {p.needs_name && <span data-needs-name className="rounded bg-honey-100 px-1.5 text-[11px] text-honey-700">{t('needs a name')}</span>}
+                            {p.low && <span className="rounded bg-honey-100 px-1.5 text-[11px] text-honey-700">{t('low')}</span>}
                             {p.days_left != null && p.days_left <= 3 && <span className="rounded bg-red-100 px-1.5 text-[11px] text-red-700">{dateChip(p.days_left)}</span>}
                             <span className="text-sm text-gray-500 dark:text-life-300">{p.amount}</span>
                             {p.split && <span data-batches className="basis-full text-xs text-gray-600 dark:text-life-200">{spotsWords(p)}</span>}
-                            {p.expires_on && p.days_left > 3 && <span data-use-by className="basis-full text-xs text-gray-500 dark:text-life-300">Use by {dayWords(p.expires_on)}</span>}
-                            {p.in_freezer && p.frozen_on && !p.split && <span className="basis-full text-xs text-gray-500 dark:text-life-300">Frozen {dayWords(p.frozen_on)}</span>}
+                            {p.expires_on && p.days_left > 3 && <span data-use-by className="basis-full text-xs text-gray-500 dark:text-life-300">{t('Use by {day}', { day: dayWords(p.expires_on) })}</span>}
+                            {p.in_freezer && p.frozen_on && !p.split && <span className="basis-full text-xs text-gray-500 dark:text-life-300">{t('Frozen {day}', { day: dayWords(p.frozen_on) })}</span>}
                           </button>
                         </li>
                       ))}
                       {g.items.length > SHOW && !more.has(g.path) && (
-                        <li><button type="button" onClick={() => setMore(new Set([...more, g.path]))} className="min-h-[44px] pl-6 text-sm font-semibold text-life-700 dark:text-life-100">Show {g.items.length - SHOW} more</button></li>
+                        <li><button type="button" onClick={() => setMore(new Set([...more, g.path]))} className="min-h-[44px] pl-6 text-sm font-semibold text-life-700 dark:text-life-100">{t('Show {n} more', { n: g.items.length - SHOW })}</button></li>
                       )}
                     </ul>
                   )}
@@ -158,7 +160,7 @@ export default function Pantry() {
       )}
       {putting && log && <PutUpSheet data={log} start={putting} onClose={() => setPutting(null)} onDone={() => { setPutting(null); setView('batches'); loadLog(); load(); }} />}
       {scanning && (
-        <Modal title="Scan to add to the pantry" onClose={() => setCloseAsks((n) => n + 1)}>
+        <Modal title={t('Scan to add to the pantry')} onClose={() => setCloseAsks((n) => n + 1)}>
           <ScanToPantry onChanged={load} closeAsks={closeAsks} onClose={() => { setScanning(false); setCloseAsks(0); load(); }} />
         </Modal>
       )}
@@ -169,7 +171,7 @@ export default function Pantry() {
         </Modal>
       )}
       {editing && (
-        <Modal title={editing.id ? editing.name : 'Add to the pantry'} onClose={() => setEditing(null)}>
+        <Modal title={editing.id ? editing.name : t('Add to the pantry')} onClose={() => setEditing(null)}>
           <PantryForm item={editing} adult={adult} snapOn={Boolean(data.snap_on)} onDone={() => { setEditing(null); load(); }} />
         </Modal>
       )}
@@ -180,7 +182,7 @@ export default function Pantry() {
 /** "In 2 places", or "2 batches" when they are all in one place. */
 function spotsWords(p) {
   const spots = new Set(p.batches.map((b) => b.place || ''));
-  return spots.size > 1 ? `In ${spots.size} places` : `${p.batches.length} batches`;
+  return spots.size > 1 ? t('In {n} places', { n: spots.size }) : plural(p.batches.length, '{n} batch', '{n} batches');
 }
 
 function PantryForm({ item, adult, snapOn, onDone }) {
@@ -207,43 +209,43 @@ function PantryForm({ item, adult, snapOn, onDone }) {
       if (adult && snapOn && snapFix !== (item.snap_fix || '')) await axios.put(`/api/shopping/snap-food/${data.ingredient_id}`, { fix: snapFix || null });
       onDone();
     } catch (err) {
-      setError(errorMessage(err, "Couldn't save. Try again."));
+      setError(errorMessage(err, t("Couldn't save. Try again.")));
     }
   };
   const remove = async () => {
     setError('');
-    try { await axios.delete(`/api/kitchen/pantry/${form.id}`); onDone(); } catch (err) { setError(errorMessage(err, "Couldn't delete it. Try again.")); }
+    try { await axios.delete(`/api/kitchen/pantry/${form.id}`); onDone(); } catch (err) { setError(errorMessage(err, t("Couldn't delete it. Try again."))); }
   };
   return (
     <form onSubmit={submit} className="space-y-3">
-      <Field label="Name *"><input required autoFocus={!form.id} readOnly={!!form.id && !item.needs_name} value={form.name} onChange={set('name')} list="food-names" placeholder="e.g. Flour" className={inputClass} /></Field>
+      <Field label={t('Name *')}><input required autoFocus={!form.id} readOnly={!!form.id && !item.needs_name} value={form.name} onChange={set('name')} list="food-names" placeholder={t('e.g. Flour')} className={inputClass} /></Field>
       <FoodDatalist id="food-names" names={suggested} />
       <div className="grid grid-cols-2 gap-3">
-        <Field label="How much (optional)"><input type="number" min="0" step="any" value={form.quantity} onChange={set('quantity')} className={inputClass} /></Field>
-        <Field label="Unit"><input list="pantry-units" value={form.unit} onChange={set('unit')} placeholder="g, lb, cup, can…" className={inputClass} /></Field>
+        <Field label={t('How much (optional)')}><input type="number" min="0" step="any" value={form.quantity} onChange={set('quantity')} className={inputClass} /></Field>
+        <Field label={t('Unit')}><input list="pantry-units" value={form.unit} onChange={set('unit')} placeholder={t('g, lb, cup, can…')} className={inputClass} /></Field>
       </div>
       <datalist id="pantry-units">{['g', 'kg', 'oz', 'lb', 'ml', 'l', 'cup', 'tbsp', 'tsp', 'can', 'jar', 'bag', 'box', 'package'].map((u) => <option key={u} value={u} />)}</datalist>
       {form.split ? (
-        <p className="rounded-lg bg-life-50 p-3 text-sm text-gray-800 dark:bg-life-700 dark:text-life-50">This food is in {form.batches.length} batches. Place and dates are set on each batch.</p>
+        <p className="rounded-lg bg-life-50 p-3 text-sm text-gray-800 dark:bg-life-700 dark:text-life-50">{t('This food is in {n} batches. Place and dates are set on each batch.', { n: form.batches.length })}</p>
       ) : (
         <>
-          <Field label="Where">
+          <Field label={t('Where')}>
             <PlacePicker value={form.place_id} places={places} onPlaces={setPlaces} onChange={(id) => setForm((f) => ({ ...f, place_id: id }))} />
           </Field>
           <div className="grid grid-cols-2 gap-3">
-            <Field label="Use by"><input type="date" value={form.expires_on} onChange={set('expires_on')} className={inputClass} /></Field>
-            <Field label="Low at"><input type="number" min="0" step="any" value={form.low_at} onChange={set('low_at')} className={inputClass} /></Field>
+            <Field label={t('Use by')}><input type="date" value={form.expires_on} onChange={set('expires_on')} className={inputClass} /></Field>
+            <Field label={t('Low at')}><input type="number" min="0" step="any" value={form.low_at} onChange={set('low_at')} className={inputClass} /></Field>
           </div>
-          <Field label="Frozen on"><input type="date" value={form.frozen_on} onChange={set('frozen_on')} className={inputClass} /></Field>
+          <Field label={t('Frozen on')}><input type="date" value={form.frozen_on} onChange={set('frozen_on')} className={inputClass} /></Field>
         </>
       )}
-      {form.split && <Field label="Low at"><input type="number" min="0" step="any" value={form.low_at} onChange={set('low_at')} className={inputClass} /></Field>}
+      {form.split && <Field label={t('Low at')}><input type="number" min="0" step="any" value={form.low_at} onChange={set('low_at')} className={inputClass} /></Field>}
       {adult && <TagPicker value={tags} onChange={setTags} />}
       {adult && snapOn && form.id && <SnapChoice name="pantry-snap-fix" value={snapFix} now={item.snap} onChange={setSnapFix} />}
       {error && <p className="text-sm text-red-600" role="alert">{error}</p>}
       <div className="flex items-center justify-between">
-        {form.id ? <button type="button" onClick={remove} className="min-h-[44px] px-2 text-sm text-red-700 hover:underline dark:text-red-300">Delete</button> : <span />}
-        <button type="submit" className={buttonClass}>Save</button>
+        {form.id ? <button type="button" onClick={remove} className="min-h-[44px] px-2 text-sm text-red-700 hover:underline dark:text-red-300">{t('Delete')}</button> : <span />}
+        <button type="submit" className={buttonClass}>{t('Save')}</button>
       </div>
     </form>
   );
@@ -258,7 +260,7 @@ function FoodView({ item, fridges, adult, onChanged, onEdit }) {
   const [allergy, loadAllergy] = useAllergyStatus();
   const send = async (path, body) => {
     setError('');
-    try { await axios.post(`/api/kitchen/pantry/${item.id}/${path}`, body); setAct(null); onChanged(); } catch (err) { setError(errorMessage(err, "Couldn't save. Try again.")); }
+    try { await axios.post(`/api/kitchen/pantry/${item.id}/${path}`, body); setAct(null); onChanged(); } catch (err) { setError(errorMessage(err, t("Couldn't save. Try again."))); }
   };
   if (act) {
     const props = { item, batch: act.batch, fridges, send, error, back: () => { setAct(null); setError(''); } };
@@ -266,25 +268,25 @@ function FoodView({ item, fridges, adult, onChanged, onEdit }) {
   }
   return (
     <div className="space-y-3">
-      <p className="text-sm text-gray-600 dark:text-life-200">{item.split ? `${item.amount} in ${item.batches.length} batches.` : item.amount === 'some' ? 'You have some.' : `${item.amount}.`}</p>
+      <p className="text-sm text-gray-600 dark:text-life-200">{item.split ? t('{amount} in {n} batches.', { amount: item.amount, n: item.batches.length }) : item.amount === 'some' ? t('You have some.') : `${item.amount}.`}</p>
       <ul className="space-y-2">
         {item.batches.map((b) => (
           <li key={b.id} data-batch className="space-y-1 rounded-lg bg-life-50 p-3 dark:bg-life-700">
             <p className="flex flex-wrap items-baseline gap-x-2">
               <span className="font-semibold text-life-800 dark:text-life-50">{b.amount}</span>
-              <span className="text-sm text-gray-700 dark:text-life-100">{b.place ? `in ${b.place}` : 'No spot yet'}</span>
+              <span className="text-sm text-gray-700 dark:text-life-100">{b.place ? t('in {place}', { place: b.place }) : t('No spot yet')}</span>
             </p>
             <p className="text-xs text-gray-600 dark:text-life-200">
-              {b.thawed_on ? `Thawing since ${dayWords(b.thawed_on)}. ` : b.in_freezer && b.frozen_on ? `Frozen ${dayWords(b.frozen_on)}. ` : ''}
-              {b.opened_on ? `Opened ${dayWords(b.opened_on)}. ` : ''}
-              {b.expires_on ? `Use by ${dayWords(b.expires_on)}${b.days_left != null && b.days_left <= 3 ? ` (${dateChip(b.days_left)})` : ''}.` : ''}
+              {b.thawed_on ? `${t('Thawing since {day}.', { day: dayWords(b.thawed_on) })} ` : b.in_freezer && b.frozen_on ? `${t('Frozen {day}.', { day: dayWords(b.frozen_on) })} ` : ''}
+              {b.opened_on ? `${t('Opened {day}.', { day: dayWords(b.opened_on) })} ` : ''}
+              {b.expires_on ? (b.days_left != null && b.days_left <= 3 ? t('Use by {day} ({when}).', { day: dayWords(b.expires_on), when: dateChip(b.days_left) }) : t('Use by {day}.', { day: dayWords(b.expires_on) })) : ''}
             </p>
             {adult && (
               <div className="flex flex-wrap gap-2 pt-1">
-                {b.quantity !== null && b.quantity > 1 && <button type="button" onClick={() => setAct({ kind: 'split', batch: b })} className={smallButton}>Split</button>}
-                <button type="button" onClick={() => setAct({ kind: 'move', batch: b })} className={smallButton}>Move</button>
-                {!b.opened_on && <button type="button" onClick={() => setAct({ kind: 'opened', batch: b })} className={smallButton}>Opened</button>}
-                <button type="button" onClick={() => setAct({ kind: 'change', batch: b })} className={smallButton}>Change</button>
+                {b.quantity !== null && b.quantity > 1 && <button type="button" onClick={() => setAct({ kind: 'split', batch: b })} className={smallButton}>{t('Split')}</button>}
+                <button type="button" onClick={() => setAct({ kind: 'move', batch: b })} className={smallButton}>{t('Move')}</button>
+                {!b.opened_on && <button type="button" onClick={() => setAct({ kind: 'opened', batch: b })} className={smallButton}>{t('Opened')}</button>}
+                <button type="button" onClick={() => setAct({ kind: 'change', batch: b })} className={smallButton}>{t('Change')}</button>
               </div>
             )}
           </li>
@@ -292,17 +294,17 @@ function FoodView({ item, fridges, adult, onChanged, onEdit }) {
       </ul>
       {adult ? <LabelCheck ingredientId={item.ingredient_id} status={allergy} onChecked={loadAllergy} /> : <LastCheck check={allergy.foods.find((f) => f.ingredient_id === item.ingredient_id)} />}
       {error && <p className="text-sm text-red-600" role="alert">{error}</p>}
-      {adult && <div className="flex justify-end"><button type="button" onClick={onEdit} className={smallButton}>Edit food</button></div>}
+      {adult && <div className="flex justify-end"><button type="button" onClick={onEdit} className={smallButton}>{t('Edit food')}</button></div>}
     </div>
   );
 }
 
-const batchName = (item, batch) => `${batch.amount}${batch.place ? ` in ${lastPart(batch.place)}` : ''}`;
+const batchName = (item, batch) => (batch.place ? t('{amount} in {place}', { amount: batch.amount, place: lastPart(batch.place) }) : batch.amount);
 
 function Sheet({ title, sub, back, error, children }) {
   return (
     <div className="space-y-3">
-      <button type="button" onClick={back} className="min-h-[44px] text-sm font-semibold text-life-700 dark:text-life-100">‹ Back</button>
+      <button type="button" onClick={back} className="min-h-[44px] text-sm font-semibold text-life-700 dark:text-life-100">‹ {t('Back')}</button>
       <div>
         <h3 className="font-semibold text-life-800 dark:text-life-50">{title}</h3>
         {sub && <p className="text-sm text-gray-600 dark:text-life-200">{sub}</p>}
@@ -325,9 +327,9 @@ function HowMany({ batch, value, onChange, label }) {
 function SplitForm({ item, batch, send, error, back }) {
   const [many, setMany] = useState('1');
   return (
-    <Sheet title="Split" sub={`Make a new batch from ${batchName(item, batch)}. It starts with the same place and dates.`} back={back} error={error}>
-      <HowMany batch={batch} value={many} onChange={setMany} label="How many in the new batch" />
-      <button type="button" disabled={!(Number(many) > 0 && Number(many) < batch.quantity)} onClick={() => send('split', { batch_id: batch.id, quantity: Number(many) })} className={`${buttonClass} min-h-[44px] disabled:opacity-50`}>Split</button>
+    <Sheet title={t('Split')} sub={t('Make a new batch from {what}. It starts with the same place and dates.', { what: batchName(item, batch) })} back={back} error={error}>
+      <HowMany batch={batch} value={many} onChange={setMany} label={t('How many in the new batch')} />
+      <button type="button" disabled={!(Number(many) > 0 && Number(many) < batch.quantity)} onClick={() => send('split', { batch_id: batch.id, quantity: Number(many) })} className={`${buttonClass} min-h-[44px] disabled:opacity-50`}>{t('Split')}</button>
     </Sheet>
   );
 }
@@ -341,9 +343,9 @@ function MoveForm({ item, batch, fridges, send, error, back }) {
   const toFridge = batch.in_freezer && target && /fridge|refrigerator/i.test(target.path || target.name);
   const useBy = toFridge && item.thaw_days ? dayWords(inDays(item.thaw_days)) : '';
   return (
-    <Sheet title="Move" sub={`From ${batchName(item, batch)}. The part you move becomes its own batch.`} back={back} error={error}>
-      <HowMany batch={batch} value={many} onChange={setMany} label="How many to move" />
-      <Field label="To">
+    <Sheet title={t('Move')} sub={t('From {what}. The part you move becomes its own batch.', { what: batchName(item, batch) })} back={back} error={error}>
+      <HowMany batch={batch} value={many} onChange={setMany} label={t('How many to move')} />
+      <Field label={t('To')}>
         <PlacePicker value={place} places={places} onPlaces={setPlaces} onChange={(id) => setPlace(id)} />
       </Field>
       {batch.in_freezer && fridges.length > 0 && (
@@ -351,10 +353,10 @@ function MoveForm({ item, batch, fridges, send, error, back }) {
           {fridges.map((f) => <button key={f.id} type="button" onClick={() => setPlace(f.id)} aria-pressed={place === f.id} className={chip(place === f.id)}>{f.path.split(' › ').pop()}</button>)}
         </div>
       )}
-      {toFridge && <p data-thaw-says className="text-sm text-gray-800 dark:text-life-50">It starts to thaw. {useBy ? `Use by ${useBy}.` : 'No use-by is set. You can type one after.'}</p>}
+      {toFridge && <p data-thaw-says className="text-sm text-gray-800 dark:text-life-50">{t('It starts to thaw.')} {useBy ? t('Use by {day}.', { day: useBy }) : t('No use-by is set. You can type one after.')}</p>}
       <button type="button" disabled={typeof place !== 'number' || (batch.quantity !== null && !(Number(many) > 0))}
         onClick={() => send('move', { batch_id: batch.id, place_id: place, ...(batch.quantity !== null && Number(many) < batch.quantity ? { quantity: Number(many) } : {}) })}
-        className={`${buttonClass} min-h-[44px] disabled:opacity-50`}>Move</button>
+        className={`${buttonClass} min-h-[44px] disabled:opacity-50`}>{t('Move')}</button>
     </Sheet>
   );
 }
@@ -367,15 +369,15 @@ function OpenedForm({ item, batch, send, error, back }) {
   const [many, setMany] = useState(batch.quantity !== null && batch.quantity > 1 ? '1' : batch.quantity !== null ? String(batch.quantity) : '');
   const [day, setDay] = useState(suggestion || printed || '');
   return (
-    <Sheet title="Opened" sub={`${batchName(item, batch)}.`} back={back} error={error}>
-      {batch.quantity !== null && batch.quantity > 1 && <HowMany batch={batch} value={many} onChange={setMany} label="How many you opened" />}
-      <Field label="Use by"><input type="date" value={day} onChange={(e) => setDay(e.target.value)} className={`${inputClass} min-h-[44px]`} /></Field>
+    <Sheet title={t('Opened')} sub={`${batchName(item, batch)}.`} back={back} error={error}>
+      {batch.quantity !== null && batch.quantity > 1 && <HowMany batch={batch} value={many} onChange={setMany} label={t('How many you opened')} />}
+      <Field label={t('Use by')}><input type="date" value={day} onChange={(e) => setDay(e.target.value)} className={`${inputClass} min-h-[44px]`} /></Field>
       <p data-suggestion className="text-sm text-gray-600 dark:text-life-200">
-        {days ? `Suggested: ${days} days after opening. You can change it.` : 'No suggestion for this food. Type a date if you want one.'}
+        {days ? plural(days, 'Suggested: {n} day after opening. You can change it.', 'Suggested: {n} days after opening. You can change it.', { n: days }) : t('No suggestion for this food. Type a date if you want one.')}
       </p>
       <button type="button" disabled={batch.quantity !== null && batch.quantity > 1 && !(Number(many) > 0 && Number(many) <= batch.quantity)}
         onClick={() => send('opened', { batch_id: batch.id, expires_on: day || null, ...(batch.quantity !== null && Number(many) < batch.quantity ? { quantity: Number(many) } : {}) })}
-        className={`${buttonClass} min-h-[44px] disabled:opacity-50`}>Mark opened</button>
+        className={`${buttonClass} min-h-[44px] disabled:opacity-50`}>{t('Mark opened')}</button>
     </Sheet>
   );
 }
@@ -384,15 +386,15 @@ function ChangeForm({ item, batch, send, error, back }) {
   const [many, setMany] = useState(batch.quantity !== null ? String(batch.quantity) : '');
   const [day, setDay] = useState(batch.expires_on || '');
   return (
-    <Sheet title="Change" sub={`This batch only: ${batchName(item, batch)}.`} back={back} error={error}>
+    <Sheet title={t('Change')} sub={t('This batch only: {what}.', { what: batchName(item, batch) })} back={back} error={error}>
       {batch.quantity !== null && (
-        <Field label="How much">
+        <Field label={t('How much')}>
           <input type="number" inputMode="decimal" min="0" step="any" value={many} onChange={(e) => setMany(e.target.value)} className={`${inputClass} min-h-[44px]`} />
         </Field>
       )}
-      <Field label="Use by"><input type="date" value={day} onChange={(e) => setDay(e.target.value)} className={`${inputClass} min-h-[44px]`} /></Field>
-      {batch.quantity !== null && <p className="text-sm text-gray-600 dark:text-life-200">Set the amount to 0 to take this batch off.</p>}
-      <button type="button" onClick={() => send('batch', { batch_id: batch.id, ...(batch.quantity !== null && many !== '' ? { quantity: Number(many) } : {}), expires_on: day || null })} className={`${buttonClass} min-h-[44px]`}>Save</button>
+      <Field label={t('Use by')}><input type="date" value={day} onChange={(e) => setDay(e.target.value)} className={`${inputClass} min-h-[44px]`} /></Field>
+      {batch.quantity !== null && <p className="text-sm text-gray-600 dark:text-life-200">{t('Set the amount to 0 to take this batch off.')}</p>}
+      <button type="button" onClick={() => send('batch', { batch_id: batch.id, ...(batch.quantity !== null && many !== '' ? { quantity: Number(many) } : {}), expires_on: day || null })} className={`${buttonClass} min-h-[44px]`}>{t('Save')}</button>
     </Sheet>
   );
 }

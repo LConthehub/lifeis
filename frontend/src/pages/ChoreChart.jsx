@@ -4,6 +4,7 @@ import axios from 'axios';
 import { Checklists } from '../components/Routines';
 import { buttonClass, cardClass } from '../components/ui';
 import PrintFrame, { PrintStyleChoice } from '../print/PrintFrame';
+import { dateLocale } from '../lang.js';
 
 const START_KEY = 'lifeis.weekStartsOn';
 /** Which day the week starts on, kept on this device: Sunday, as American calendars have it, unless it was changed. */
@@ -11,7 +12,7 @@ const savedStart = () => { try { return localStorage.getItem(START_KEY) === 'mon
 const saveStart = (value) => { try { localStorage.setItem(START_KEY, value); } catch { /* the page works without it */ } };
 
 const at = (day) => new Date(`${day}T12:00:00`);
-const longDay = (day) => at(day).toLocaleDateString(undefined, { month: 'short', day: 'numeric' });
+const longDay = (day) => at(day).toLocaleDateString(dateLocale(), { month: 'short', day: 'numeric' });
 const dollars = (cents) => `$${Math.floor(cents / 100)}.${String(cents % 100).padStart(2, '0')}`;
 const keyOf = (g) => (g.member_id !== null ? `m${g.member_id}` : g.who ?? 'anyone');
 const nameOf = (g) => g.who ?? 'Anyone';
@@ -35,7 +36,7 @@ function Part({ group, days, pointCents }) {
             <th scope="col" className="border-b border-black py-1 text-center font-semibold">Points</th>
             {days.map((d) => (
               <th key={d} scope="col" className="border-b border-black py-1 text-center font-semibold">
-                {at(d).toLocaleDateString(undefined, { weekday: 'short' })}<br /><span className="font-normal">{at(d).getMonth() + 1}/{at(d).getDate()}</span>
+                {at(d).toLocaleDateString(dateLocale(), { weekday: 'short' })}<br /><span className="font-normal">{at(d).getMonth() + 1}/{at(d).getDate()}</span>
               </th>
             ))}
           </tr>
@@ -50,7 +51,7 @@ function Part({ group, days, pointCents }) {
                 ? <td colSpan={7} className="text-center align-middle"><Box day="week" /> <span className="ml-1">any day this week</span></td>
                 : days.map((d) => (
                   <td key={d} className="border-l border-gray-300 py-1.5 text-center align-middle">
-                    {c.days.includes(d) && <><Box day={d} /><span className="sr-only">due {at(d).toLocaleDateString(undefined, { weekday: 'long' })}</span></>}
+                    {c.days.includes(d) && <><Box day={d} /><span className="sr-only">due {at(d).toLocaleDateString(dateLocale(), { weekday: 'long' })}</span></>}
                   </td>
                 ))}
             </tr>
@@ -92,7 +93,7 @@ export default function ChoreChart() {
   const chosen = chart.groups.filter((g) => !off.includes(keyOf(g)));
   const sheets = layout === 'each' ? chosen.map((g) => [g]) : (chosen.length ? [chosen] : []);
   const title = (groups) => (groups.length === 1 ? `${nameOf(groups[0])}'s chore chart` : 'Chore chart');
-  const range = `${at(chart.days[0]).toLocaleDateString(undefined, { weekday: 'long', month: 'long', day: 'numeric' })} to ${at(chart.days[6]).toLocaleDateString(undefined, { weekday: 'long', month: 'long', day: 'numeric', year: 'numeric' })}`;
+  const range = `${at(chart.days[0]).toLocaleDateString(dateLocale(), { weekday: 'long', month: 'long', day: 'numeric' })} to ${at(chart.days[6]).toLocaleDateString(dateLocale(), { weekday: 'long', month: 'long', day: 'numeric', year: 'numeric' })}`;
   const choose = (value) => { setStartOn(value); saveStart(value); };
   const toggle = (g) => setOff(off.includes(keyOf(g)) ? off.filter((k) => k !== keyOf(g)) : [...off, keyOf(g)]);
   const nothing = chart.groups.every((g) => g.chores.length === 0);

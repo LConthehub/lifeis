@@ -101,13 +101,16 @@ export async function saveTags(kind, id, tags) {
 }
 
 /** A list's tag filter. Nothing shows until the household has some tags. `value` is a tag's id, or '' for all. */
-export function TagFilter({ value, onChange, className = '' }) {
-  const [tags] = useTags();
+export function TagFilter({ value, onChange, kind, className = '' }) {
+  const [all] = useTags();
+  // Only tags that are on something of this page's kind, with that kind's count. The chosen tag always stays.
+  const count = (t) => (kind ? (t.by_kind?.[kind] ?? 0) : t.total);
+  const tags = all && all.filter((t) => count(t) > 0 || String(t.id) === String(value));
   if (!tags || (tags.length === 0 && !value)) return null;
   return (
     <select value={value} onChange={(e) => onChange(e.target.value)} aria-label="Tag" className={`${inputClass} !w-auto min-h-[44px] max-w-full ${className}`}>
       <option value="">All tags</option>
-      {tags.map((t) => <option key={t.id} value={t.id}>{t.path} ({t.total})</option>)}
+      {tags.map((t) => <option key={t.id} value={t.id}>{t.path} ({count(t)})</option>)}
     </select>
   );
 }

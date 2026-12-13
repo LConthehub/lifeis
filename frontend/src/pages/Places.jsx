@@ -1,9 +1,9 @@
 import { useCallback, useEffect, useState } from 'react';
 import { Link, Navigate, useNavigate, useParams } from 'react-router-dom';
-import Icon from '../components/Icon';
+import Icon, { Mark } from '../components/Icon';
 import axios from 'axios';
 import Scanner from '../components/Scanner';
-import { HowThisWorks, buttonClass, quietButtonClass, cardClass, inputClass, errorMessage } from '../components/ui';
+import { HowThisWorks, MoreTools, buttonClass, quietButtonClass, cardClass, inputClass, errorMessage } from '../components/ui';
 import { countWords, placeCounts, withInside } from '../placeCounts';
 import { serverOrigin } from '../where';
 import { PrintInk, PrintStyleChoice } from '../print/PrintFrame';
@@ -97,8 +97,10 @@ export function PlacePage() {
           <Link to={`/things/places/${id}/fill`} className={`${buttonClass} min-h-[44px] leading-[28px]`}><Icon of="scan" /> Fill this place</Link>
           {(place.parent_id === null || inside.length > 0 || things.length > 0) && <Link to={`/things/places/${id}/map`} className={`${quietButtonClass} min-h-[44px] leading-[28px]`}>Map</Link>}
           <Link to={`/things/places/${id}/walk`} className={`${quietButtonClass} min-h-[44px] leading-[28px]`}>Walk through this room</Link>
-          <Link to={`/things/places/stickers?only=${id}`} className={`${quietButtonClass} min-h-[44px] leading-[28px]`}>Print its sticker</Link>
-          {things.length > 0 && <Link to={`/things/stickers?place=${id}`} className={`${quietButtonClass} min-h-[44px] leading-[28px]`}>Stickers for what's here</Link>}
+          <MoreTools>
+            <Link to={`/things/places/stickers?only=${id}`} className={`${quietButtonClass} min-h-[44px] leading-[28px]`}>Print its sticker</Link>
+            {things.length > 0 && <Link to={`/things/stickers?place=${id}`} className={`${quietButtonClass} min-h-[44px] leading-[28px]`}>Stickers for what's here</Link>}
+          </MoreTools>
         </div>
         <input value={find} onChange={(e) => setFind(e.target.value)} aria-label={`Find in the ${place.name.toLowerCase()}`} placeholder={`Find in the ${place.name.toLowerCase()}`} className={`${inputClass} min-h-[44px]`} />
         {tabs.length > 0 ? <Chips tabs={tabs} tab={here} onTab={setTab} /> : <p className={quiet}>{word ? 'Nothing here matches that.' : 'Nothing is kept here yet.'}</p>}
@@ -120,7 +122,7 @@ export function PlacePage() {
             <ul className="divide-y divide-life-50 dark:divide-life-700">
               <Long items={things2}>{(t) => (
                 <li key={t.id} className="flex min-h-[44px] items-baseline gap-2 py-2 text-sm">
-                  <span aria-hidden="true">{t.icon}</span>
+                  <Mark of={t.icon} />
                   <span className="flex-1 text-gray-800 dark:text-life-50"><Link to={`/things/${t.id}`} className="hover:underline">{t.name}</Link> <span className="text-xs text-gray-500 dark:text-life-300">{[t.kind, deeper(t.place)].filter(Boolean).join(' · ')}</span></span>
                   <span className="text-gray-500 dark:text-life-300">{t.amount}</span>
                 </li>

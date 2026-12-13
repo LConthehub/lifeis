@@ -151,7 +151,7 @@ each off until you turn it on, each saying exactly what it sends:
   key needs two permissions, `asset.read` and `asset.view`, and nothing in Immich is changed.
 - **Your Jellyfin or Emby**, read-only, at the address you give.
 - **More**: music and game barcodes, car recall checks, films from TMDB, morning reminders by ntfy, browser push or
-  email, an AI assistant, and bank reading. Settings → Connections lists every one, and `docs/privacy.md` has the
+  email, an AI assistant, and bank reading. Settings lists every one, under Connections and AI, and `docs/privacy.md` has the
   full table.
 
 ### It asks what you need

@@ -1,4 +1,4 @@
-// Use Life Is from your AI app, on a 375px phone: the person in charge turns it on behind More, an AI app (played here by
+// Use Life Is from your AI app, on a 375px phone: the person in charge turns it on in Settings, AI, an AI app (played here by
 // this script) registers, sends the person to the approval page, gets a code, swaps it for a token, and reads and adds
 // groceries through /mcp. Then the Settings card shows the connection and the log, the add is undone, the connection is
 // cut off and the next call is refused. Pictures at 375px: the approval page, and the Settings card with a connection and the log.
@@ -34,13 +34,15 @@ await page.getByRole('button', { name: /Make my account|Sign in/ }).click(); awa
 const first = page.getByRole('dialog');
 if (await first.isVisible().catch(() => false)) { await first.getByRole('button', { name: 'Set up Life Is' }).click(); await wait(1500); }
 
-// ---- Settings: behind More, off ----
+// ---- Settings: in the AI group, off ----
 await page.goto(base + '/settings/connections'); await wait(1500);
-check('nothing about AI apps shows before More is pressed', (await page.locator('[data-connector]').count()) === 0 && !/AI app/.test(await page.locator('main').innerText()));
-await page.locator('[data-settings-more]').click(); await wait(800);
+check('Connections itself has nothing about AI apps and no More button', (await page.locator('[data-connector]').count()) === 0 && !/AI app/.test(await page.locator('main').innerText()) && (await page.locator('[data-settings-more]').count()) === 0);
+await page.goto(base + '/settings/connections#ai-apps'); await wait(1800);
+check('an old link to the AI apps part lands in the AI group', page.url().endsWith('/settings/ai#ai-apps'));
+await page.goto(base + '/settings/ai'); await wait(1500);
 await openRow(page, '[data-connector]');
 const card = page.locator('[data-connector]');
-check('behind More there is a card, off, that says what it sends and what is never included', await card.isVisible() && /What it does:/.test(await card.innerText()) && /Never included/.test(await card.innerText()) && /90 days/.test(await card.innerText()));
+check('in the AI group there is a card, off, that says what it sends and what is never included', await card.isVisible() && /What it does:/.test(await card.innerText()) && /Never included/.test(await card.innerText()) && /90 days/.test(await card.innerText()));
 check('it says nothing is connected only once it is on', !/No AI app is connected/.test(await card.innerText()));
 const words = flat(await card.innerText());
 check('it never says OAuth, MCP, token or client', !/\b(OAuth|MCP|token|client)\b/i.test(words), words.slice(0, 80));
@@ -114,10 +116,10 @@ const denied = await mcp('tools/call', { name: 'get_spending', arguments: {} });
 check('a section that was not ticked is refused', denied.json?.result?.isError === true || Boolean(denied.json?.error), denied.text.slice(0, 120));
 
 // ---- Settings shows the connection and the log ----
-await page.goto(base + '/settings/connections'); await wait(1800);
+await page.goto(base + '/settings/ai'); await wait(1800);
 await openRow(page, '[data-connector]');
 const opened = page.locator('[data-connector]');
-check('More opens by itself now there is a connection', (await page.locator('[data-settings-more]').count()) === 0 && await opened.isVisible());
+check('the card shows by itself in the AI group now there is a connection', await opened.isVisible());
 const shown = flat(await opened.innerText());
 check('the card shows the connection: name, app, what it may see, adds, last used, when it ends',
   /Claude on my phone/.test(shown) && /Walk-through app/.test(shown) && /May see: Kitchen|May see: .*Kitchen/.test(shown) && /It may add things( and move pantry items to the trash)?\./.test(shown) && /Last used/.test(shown) && /Ends by itself on .* if it isn't used/.test(shown), shown.slice(0, 300));
@@ -198,8 +200,7 @@ await trashCard.getByRole('button', { name: /^Bring back walk-through flour/i })
 check('bring back says so, and the trash is empty again', /Nothing in the trash\./.test(await trashCard.innerText()), flat(await trashCard.innerText()).slice(0, 200));
 await trashCard.screenshot({ path: `${shots}/connector-trash-back-375.png` });
 check('the pantry has it again', /walk-through flour/i.test((await mcp('tools/call', { name: 'get_pantry', arguments: {} })).text));
-await page.goto(base + '/settings/connections'); await wait(1500);
-if (await page.locator('[data-settings-more]').count()) { await page.locator('[data-settings-more]').click(); await wait(800); }
+await page.goto(base + '/settings/ai'); await wait(1500);
 await openRow(page, '[data-connector]');
 
 // ---- grocery lines: check off and remove need their own box ----
@@ -241,14 +242,14 @@ check('the log shows the check off and the removal', /Checked off on the grocery
 const dayIs = (n) => { const d = new Date(); d.setDate(d.getDate() + n); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; };
 const saved = await mcp('tools/call', { name: 'add_recipe', arguments: { title: 'Walk-through chili', servings: 4, ingredients: ['1 lb ground beef', '2 cans beans'], steps: ['Brown the beef.', 'Add the beans and simmer 30 minutes.'] } });
 check('it saves a recipe', !saved.json?.result?.isError && /Walk-through chili/.test(saved.text), saved.text.slice(0, 160));
-const planned = await mcp('tools/call', { name: 'add_meals', arguments: { meals: [{ day: dayIs(0), meal: 'dinner', recipe: 'Walk-through chili' }, { day: dayIs(1), meal: 'lunch', title: 'Walk-through sandwiches' }] } });
+const planned = await mcp('tools/call', { name: 'add_meals', arguments: { meals: [{ day: dayIs(0), meal: 'dinner', recipe: 'Walk-through chili' }, { day: dayIs(0), meal: 'lunch', title: 'Walk-through sandwiches' }] } });
 check('it plans a recipe and a plain meal', !planned.json?.result?.isError && /Walk-through chili/.test(planned.text) && /Walk-through sandwiches/.test(planned.text), planned.text.slice(0, 200));
 await page.goto(base + '/week'); await wait(1800);
 const weekText = flat(await page.locator('main').innerText());
 check('the Week page shows both meals', /Walk-through chili/.test(weekText) && /Walk-through sandwiches/.test(weekText), weekText.slice(0, 200));
 check('no sideways scroll on the Week page', (await sideways()) <= 0, String(await sideways()));
 await page.screenshot({ path: `${shots}/connector-week-meals-375.png`, fullPage: true });
-await page.goto(base + '/settings/connections'); await wait(1800);
+await page.goto(base + '/settings/ai'); await wait(1800);
 await openRow(page, '[data-connector]');
 const logText = flat(await page.locator("[data-connector] [data-log]").allInnerTexts().then((a) => a.join(" | ")));
 check('the log shows the recipe and the meals, each with Undo', /Added a recipe: Walk-through chili/.test(logText) && /Added to the meal plan: .*Walk-through sandwiches/.test(logText), logText.slice(0, 500));

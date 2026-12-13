@@ -340,6 +340,10 @@ await page.screenshot({ path: shots + '/collection-long-375.png' });
 
 // Home's Collection card shows what is new: everything here was added today.
 await page.goto(base + '/'); await wait(1500);
+// The Collection box is one line (the number of titles) until tapped.
+const foldedBox = page.locator('section[data-fold="Collection"]');
+say('Home\'s Collection box is one line with the number of titles, and the New row is not shown yet', /\d+ titles/.test(await foldedBox.innerText()) && (await page.locator('[data-new-titles]').count()) === 0);
+await page.getByRole('button', { name: 'Open Collection' }).click(); await wait(500);
 const fresh = page.locator('[data-new-titles]');
 await fresh.scrollIntoViewIfNeeded();
 const freshLinks = await fresh.getByRole('list', { name: 'New in the collection' }).getByRole('link').count();

@@ -53,7 +53,7 @@ await page.getByRole('button', { name: 'Mark to donate' }).click(); await page.w
 // A second place for the third thing.
 await page.goto(`${base}/things/${ids.toaster}`); await page.waitForTimeout(1200);
 await page.getByRole('button', { name: 'Donate', exact: true }).click(); await page.waitForTimeout(500);
-await page.getByLabel('Where it is going').selectOption({ label: 'A new place...' });
+await page.getByLabel('Where it is going').selectOption({ label: 'A new place…' });
 await page.getByLabel('Name of the place').fill('Library sale');
 await page.getByRole('button', { name: 'Mark to donate' }).click(); await page.waitForTimeout(1200);
 

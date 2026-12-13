@@ -108,6 +108,8 @@ await bob.keyboard.press('Escape'); await wait(300);
 // The Home card.
 await bob.goto(base + '/'); await wait(1500);
 const card = bob.getByRole('region', { name: 'Home lab' }).or(bob.locator('section').filter({ has: bob.getByRole('heading', { name: 'Home lab' }) }));
+check('their Home lab box is one line with the number of links, until tapped', /1 link\b/.test(await bob.locator('section[data-fold="Home lab"]').innerText().catch(() => '')) && !/Jellyfin/.test(await bob.locator('section[data-fold="Home lab"]').innerText().catch(() => '')));
+await bob.getByRole('button', { name: 'Open Home lab' }).click(); await wait(500);
 check('their Home page has a Home lab card with Jellyfin', (await card.count()) > 0 && /Jellyfin/.test(await card.first().innerText()) && !/Router/.test(await card.first().innerText()));
 check('no horizontal scroll on Home at 375px', (await sideways(bob)) <= 0);
 await bob.screenshot({ path: `${shots}/home-card-375-light.png`, fullPage: true });

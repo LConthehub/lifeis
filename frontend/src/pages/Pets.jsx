@@ -57,7 +57,7 @@ export default function PetsPage() {
         <h1 className="mr-auto text-xl font-semibold text-life-800 dark:text-life-50">Pets</h1>
         <button type="button" onClick={() => setAdding(true)} className={buttonClass}>+ Add a pet</button>
         <MoreTools startOpen={Boolean(tag) || sel.on}>
-          <TagFilter value={tag} onChange={setTag} />
+          <TagFilter kind="pet" value={tag} onChange={setTag} />
           {(pets.length > 0 || tag) && <SelectButton sel={sel} />}
         </MoreTools>
       </div>

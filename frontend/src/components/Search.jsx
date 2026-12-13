@@ -4,6 +4,8 @@ import { Link, useNavigate } from 'react-router-dom';
 import axios from 'axios';
 import { useDialogFocus } from './ui';
 import { readSafeQuestion } from './SafeFor';
+import { t } from '../lang.js';
+import { Mark } from './Icon';
 
 const Recognition = typeof window !== 'undefined' ? (window.SpeechRecognition || window.webkitSpeechRecognition) : undefined;
 
@@ -45,12 +47,12 @@ export default function Search() {
   }, [open]);
   return (
     <>
-      <button type="button" onClick={() => setOpen(true)} aria-label="Search everything in Life Is"
+      <button type="button" onClick={() => setOpen(true)} aria-label={t('Search everything in Life Is')}
         className="flex items-center gap-2 rounded-full bg-white/10 px-2.5 py-1.5 sm:px-3 text-left text-sm text-white/90 hover:bg-white/20">
         <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="2" className="h-4 w-4 shrink-0" aria-hidden="true">
           <circle cx="8.5" cy="8.5" r="5.5" /><path d="M13 13l4 4" strokeLinecap="round" />
         </svg>
-        <span className="hidden lg:inline">Search…</span>
+        <span className="hidden lg:inline">{t('Search…')}</span>
         <kbd className="hidden rounded bg-white/10 px-1.5 font-sans text-[11px] text-white lg:inline">/</kbd>
       </button>
       {open && <SearchWindow onClose={() => setOpen(false)} />}
@@ -141,7 +143,7 @@ function SearchWindow({ onClose }) {
                   <li key={`${found.results[0].kind}-${found.results[0].id}`}>
                     <button type="button" onClick={() => go(found.results[0])} data-answer-card
                       className="flex w-full min-h-[44px] items-start gap-3 rounded-2xl bg-life-50 px-4 py-5 text-left dark:bg-life-700">
-                      <span aria-hidden="true" className="text-3xl">{found.results[0].icon}</span>
+                      <span className="text-3xl"><Mark of={found.results[0].icon} size={30} /></span>
                       <span className="min-w-0 flex-1">
                         <span className="block break-words text-2xl font-semibold text-life-800 dark:text-life-50">{found.results[0].title}</span>
                         {found.results[0].place
@@ -158,7 +160,7 @@ function SearchWindow({ onClose }) {
                   <li key={`${r.kind}-${r.id}`}>
                     <button type="button" onClick={() => go(r)} onMouseEnter={() => setAt(i)}
                       className={`flex w-full items-baseline gap-2 rounded-xl px-3 py-2 text-left ${i === at ? 'bg-life-50 dark:bg-life-700' : ''}`}>
-                      <span aria-hidden="true">{r.icon}</span>
+                      <Mark of={r.icon} />
                       <span className="min-w-0 flex-1">
                         <span className="block truncate text-sm font-medium text-gray-800 dark:text-life-50">{r.title}</span>
                         {r.detail && <span className={`block text-xs text-gray-500 dark:text-life-300 ${r.safe_for ? 'break-words' : 'truncate'}`}>{r.detail}</span>}

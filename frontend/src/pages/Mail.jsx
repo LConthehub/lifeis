@@ -3,13 +3,14 @@ import { Link } from 'react-router-dom';
 import Icon from '../components/Icon';
 import axios from 'axios';
 import Modal, { Field, inputClass, buttonClass, quietButtonClass, cardClass, errorMessage, Details, errorDetails } from '../components/ui';
+import { dateLocale } from '../lang.js';
 
 export const whoText = (who) => (who ? who.name || who.address : 'Unknown sender');
 export const whenText = (iso) => {
   if (!iso) return '';
   const at = new Date(iso);
   const sameDay = at.toDateString() === new Date().toDateString();
-  return sameDay ? at.toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' }) : at.toLocaleDateString(undefined, { day: 'numeric', month: 'short' });
+  return sameDay ? at.toLocaleTimeString(dateLocale(), { hour: 'numeric', minute: '2-digit' }) : at.toLocaleDateString(dateLocale(), { day: 'numeric', month: 'short' });
 };
 
 /** Your inbox, read from your mail provider as you look. Nothing here is kept by Life Is. */
@@ -115,7 +116,7 @@ function Message({ accountId, uid, onChanged }) {
       <div>
         <h3 className="text-lg font-semibold text-life-800 dark:text-life-50">{m.subject}</h3>
         <p className="text-sm text-gray-700 dark:text-life-100">From {m.from ? list([m.from]) : 'an unknown sender'}</p>
-        <p className="text-xs text-gray-500 dark:text-life-300">To {list(m.to) || 'nobody named'}{m.cc.length > 0 && ` · Cc ${list(m.cc)}`}{m.date && ` · ${new Date(m.date).toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' })}`}</p>
+        <p className="text-xs text-gray-500 dark:text-life-300">To {list(m.to) || 'nobody named'}{m.cc.length > 0 && ` · Cc ${list(m.cc)}`}{m.date && ` · ${new Date(m.date).toLocaleString(dateLocale(), { dateStyle: 'medium', timeStyle: 'short' })}`}</p>
       </div>
       <div className="max-h-[45vh] overflow-y-auto whitespace-pre-wrap break-words rounded-lg bg-life-50/60 p-3 text-sm text-gray-800 dark:bg-life-800 dark:text-life-50">{m.text || 'This message has no words in it.'}</div>
       {m.attachments.length > 0 && <p className="text-xs text-gray-500 dark:text-life-300"><Icon of="attachment" size={14} /> {m.attachments.join(', ')}. Attachments stay with your mail provider; open them in your mail program.</p>}

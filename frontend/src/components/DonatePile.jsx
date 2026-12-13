@@ -3,9 +3,10 @@ import { Link } from 'react-router-dom';
 import axios from 'axios';
 import Modal, { Field, HowThisWorks, inputClass, buttonClass, quietButtonClass, cardClass, errorMessage, toDateInput } from './ui';
 import Icon, { Dots } from './Icon';
+import { dateLocale } from '../lang.js';
 
 const NEW = 'new';
-const dayText = (day) => new Date(`${day}T12:00:00`).toLocaleDateString(undefined, { day: 'numeric', month: 'short', year: 'numeric' });
+const dayText = (day) => new Date(`${day}T12:00:00`).toLocaleDateString(dateLocale(), { day: 'numeric', month: 'short', year: 'numeric' });
 
 /** True for a thing marked to donate that has not been dropped off. */
 export const waitingToDonate = (item) => Boolean(item.donate && !item.donate.dropped_on && !item.gone);
@@ -47,7 +48,7 @@ export function DonateForm({ item, onDone }) {
         <Field label="Where it is going">
           <select value={pick} onChange={(e) => setPick(e.target.value)} className={`${inputClass} min-h-[44px]`} aria-label="Where it is going">
             {places.map((p) => <option key={p.id} value={String(p.id)}>{p.name}</option>)}
-            <option value={NEW}>A new place...</option>
+            <option value={NEW}>A new place…</option>
           </select>
         </Field>
       )}

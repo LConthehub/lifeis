@@ -4,6 +4,8 @@ import axios from 'axios';
 import { onDevice } from '../where';
 import { errorMessage } from './ui';
 import { heldUntil, holdUseUntil } from '../screenGuard';
+import { t } from '../lang.js';
+import { rich } from './Rich';
 
 /**
  * Timers in the cooking view. They run on the server (so one still goes off, and reaches the phone and the Watch,
@@ -24,13 +26,13 @@ export const clockOf = (seconds) => {
   return h ? `${h}:${pad(m)}:${pad(s % 60)}` : `${m}:${pad(s % 60)}`;
 };
 /** 12 -> "12 min", 90 -> "1 hr 30 min". */
-export const minutesWords = (m) => (m < 60 ? `${m} min` : `${Math.floor(m / 60)} hr${m % 60 ? ` ${m % 60} min` : ''}`);
+export const minutesWords = (m) => (m < 60 ? t('{n} min', { n: m }) : m % 60 ? t('{h} hr {n} min', { h: Math.floor(m / 60), n: m % 60 }) : t('{h} hr', { h: Math.floor(m / 60) }));
 export const shortName = (words) => {
   const one = String(words || '').replace(/\s+/g, ' ').trim().replace(/[.!:;,\s]+$/, '');
   if (!one) return 'Timer';
   if (one.length <= 40) return one;
   const cut = one.slice(0, 40);
-  return `${cut.slice(0, Math.max(cut.lastIndexOf(' '), 20))}...`;
+  return `${cut.slice(0, Math.max(cut.lastIndexOf(' '), 20))}…`;
 };
 
 /** A short beep, three times, made with Web Audio (no sound files). Quiet where the browser will not allow it. */
@@ -138,7 +140,7 @@ export function useCookTimers({ signedOut = false, initial = null } = {}) {
 
   const start = async (label, minutes, recipeId = null) => {
     unlock();
-    if (signedOut) return 'Sign in to start a timer.';
+    if (signedOut) return t('Sign in to start a timer.');
     const name = shortName(label);
     if (local) {
       localCount += 1;
@@ -151,7 +153,7 @@ export function useCookTimers({ signedOut = false, initial = null } = {}) {
       const { data } = await axios.post('/api/cooking/timers', { label: name, minutes, recipe_id: recipeId ?? null });
       setTimers((before) => [...before, fromServer(data)]);
       return null;
-    } catch (err) { return errorMessage(err, "That timer couldn't be started."); }
+    } catch (err) { return errorMessage(err, t("That timer couldn't be started.")); }
   };
 
   const stop = async (id) => {
@@ -202,43 +204,43 @@ export function TimerStrip({ cook, titleOf = () => '', onGo = null }) {
               <div key={d.id} className="mx-auto flex max-w-2xl items-center gap-3">
                 {onGo && d.recipeId && dish
                   ? (
-                    <button type="button" onClick={() => { onGo(d); cook.dismiss(d.id); }} aria-label={`Go to ${dish}`}
+                    <button type="button" onClick={() => { onGo(d); cook.dismiss(d.id); }} aria-label={t('Go to {dish}', { dish })}
                       className="mr-auto min-h-[44px] min-w-0 break-words text-left text-xl font-semibold text-gray-900 underline dark:text-white">
-                      Timer done: {dish ? `${dish}: ` : ''}{d.label}
+                      {t('Timer done: {dish}: {label}', { dish, label: d.label })}
                     </button>
                   )
-                  : <p className="mr-auto min-w-0 break-words text-xl font-semibold text-gray-900 dark:text-white">Timer done: {dish ? `${dish}: ` : ''}{d.label}</p>}
-                <button type="button" onClick={() => cook.dismiss(d.id)} className="min-h-[44px] shrink-0 rounded-full bg-life-700 px-5 text-base font-semibold text-white">OK</button>
+                  : <p className="mr-auto min-w-0 break-words text-xl font-semibold text-gray-900 dark:text-white">{dish ? t('Timer done: {dish}: {label}', { dish, label: d.label }) : t('Timer done: {label}', { label: d.label })}</p>}
+                <button type="button" onClick={() => cook.dismiss(d.id)} className="min-h-[44px] shrink-0 rounded-full bg-life-700 px-5 text-base font-semibold text-white">{t('OK')}</button>
               </div>
             );
           })}
         </div>
       )}
       {timers.length > 0 && (
-        <section aria-label="Timers" data-timers className="max-h-[34vh] shrink-0 space-y-2 overflow-y-auto border-b border-life-200 bg-card px-4 py-2 shadow-sm dark:border-life-600 dark:bg-life-800">
+        <section aria-label={t('Timers')} data-timers className="max-h-[34vh] shrink-0 space-y-2 overflow-y-auto border-b border-life-200 bg-card px-4 py-2 shadow-sm dark:border-life-600 dark:bg-life-800">
           <ul className="space-y-2">
-            {sorted.map((t, i) => {
-              const dish = titleOf(t.recipeId);
+            {sorted.map((tm, i) => {
+              const dish = titleOf(tm.recipeId);
               return (
-                <li key={t.id} data-timer className="flex flex-wrap items-center gap-2">
+                <li key={tm.id} data-timer className="flex flex-wrap items-center gap-2">
                   <span className="w-full min-w-0 break-words text-base text-gray-900 dark:text-life-50">
                     {dish && <span className="mr-2 text-sm font-semibold text-life-700 dark:text-life-200" data-timer-dish>{dish}</span>}
-                    {t.label}
+                    {tm.label}
                   </span>
-                  <span className="mr-auto font-mono text-2xl font-semibold tabular-nums text-life-700 dark:text-life-100" aria-label={`${clockOf(Math.ceil((t.endsAt - now) / 1000))} left`}>{clockOf(Math.ceil((t.endsAt - now) / 1000))}</span>
-                  <button type="button" onClick={() => cook.more(t.id)} className={buttonClass} aria-label={`Add 1 minute to ${t.label}${many ? ` (+1 min ${i + 1})` : ''}`}>{many ? `+1 min ${i + 1}` : '+1 min'}</button>
-                  <button type="button" onClick={() => cook.stop(t.id)} className={buttonClass} aria-label={`Stop the timer for ${t.label}${many ? ` (Stop ${i + 1})` : ''}`}>{many ? `Stop ${i + 1}` : 'Stop'}</button>
+                  <span className="mr-auto font-mono text-2xl font-semibold tabular-nums text-life-700 dark:text-life-100" aria-label={t('{time} left', { time: clockOf(Math.ceil((tm.endsAt - now) / 1000)) })}>{clockOf(Math.ceil((tm.endsAt - now) / 1000))}</span>
+                  <button type="button" onClick={() => cook.more(tm.id)} className={buttonClass} aria-label={many ? t('Add 1 minute to {label} (+1 min {n})', { label: tm.label, n: i + 1 }) : t('Add 1 minute to {label}', { label: tm.label })}>{many ? t('+1 min {n}', { n: i + 1 }) : t('+1 min')}</button>
+                  <button type="button" onClick={() => cook.stop(tm.id)} className={buttonClass} aria-label={many ? t('Stop the timer for {label} (Stop {n})', { label: tm.label, n: i + 1 }) : t('Stop the timer for {label}', { label: tm.label })}>{many ? t('Stop {n}', { n: i + 1 }) : t('Stop')}</button>
                 </li>
               );
             })}
           </ul>
           <p className="text-xs text-gray-600 dark:text-life-200">
             {signedOut
-              ? 'These timers are counted on this page only.'
+              ? t('These timers are counted on this page only.')
               : local
-                ? 'The phone shows a notice when a timer ends, even if the app is closed.'
-                : 'Timers are kept in memory. If Life Is restarts, running timers are lost.'}
-            {noWay && <> To get a notice on your phone and Watch, turn on browser notifications or ntfy in <Link to="/settings/reminders#reminders" className="underline">Settings</Link>.</>}
+                ? t('The phone shows a notice when a timer ends, even if the app is closed.')
+                : t('Timers are kept in memory. If Life Is restarts, running timers are lost.')}
+            {noWay && <> {rich(t('To get a notice on your phone and Watch, turn on browser notifications or ntfy in {settings}.'), { settings: <Link to="/settings/reminders#reminders" className="underline">{t('Settings')}</Link> })}</>}
           </p>
         </section>
       )}
@@ -264,14 +266,14 @@ export function StepTimer({ step, name, cook, recipeId = null, bare = false }) {
   if (cook.signedOut) return null;
   return (
     <div className={`flex flex-wrap items-center gap-2 ${bare ? '' : 'pb-2 pl-16 pr-3'}`}>
-      {!typing && <button type="button" onClick={() => setTyping(true)} className={`${buttonClass} ${bare ? 'min-h-[48px] flex-1' : ''}`} aria-label={`Set a timer for step: ${name}`}>Timer</button>}
-      {step.timer_minutes ? <button type="button" onClick={() => go(step.timer_minutes)} className={`${buttonClass} bg-life-50 dark:bg-life-700 ${bare ? 'min-h-[48px] flex-[2]' : ''}`}>Start {minutesWords(step.timer_minutes)} timer</button> : null}
+      {!typing && <button type="button" onClick={() => setTyping(true)} className={`${buttonClass} ${bare ? 'min-h-[48px] flex-1' : ''}`} aria-label={t('Set a timer for step: {name}', { name })}>{t('Timer')}</button>}
+      {step.timer_minutes ? <button type="button" onClick={() => go(step.timer_minutes)} className={`${buttonClass} bg-life-50 dark:bg-life-700 ${bare ? 'min-h-[48px] flex-[2]' : ''}`}>{t('Start {time} timer', { time: minutesWords(step.timer_minutes) })}</button> : null}
       {typing && (
         <form className="flex items-center gap-2" onSubmit={(e) => { e.preventDefault(); if (ok) go(Math.round(typed)); }}>
           <input type="number" inputMode="numeric" min="1" max="1440" value={minutes} onChange={(e) => setMinutes(e.target.value)} autoFocus
-            aria-label="Minutes" placeholder="Minutes" className="min-h-[44px] w-28 rounded-xl border-2 border-life-300 bg-card px-3 text-base text-gray-900 dark:border-life-500 dark:bg-life-900 dark:text-life-50" />
-          <button type="submit" disabled={!ok} className="min-h-[44px] rounded-full bg-life-700 px-5 text-base font-semibold text-white disabled:opacity-50">Start</button>
-          <button type="button" onClick={() => setTyping(false)} className={buttonClass}>Cancel</button>
+            aria-label={t('Minutes')} placeholder={t('Minutes')} className="min-h-[44px] w-28 rounded-xl border-2 border-life-300 bg-card px-3 text-base text-gray-900 dark:border-life-500 dark:bg-life-900 dark:text-life-50" />
+          <button type="submit" disabled={!ok} className="min-h-[44px] rounded-full bg-life-700 px-5 text-base font-semibold text-white disabled:opacity-50">{t('Start')}</button>
+          <button type="button" onClick={() => setTyping(false)} className={buttonClass}>{t('Cancel')}</button>
         </form>
       )}
       {problem && <span role="alert" className="text-sm text-red-700 dark:text-red-300">{problem}</span>}

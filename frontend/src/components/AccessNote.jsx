@@ -3,6 +3,7 @@ import { Link } from 'react-router-dom';
 import axios from 'axios';
 import { onDevice, unlockTools } from '../where';
 import UnlockButtons from './UnlockButtons';
+import { plural, t } from '../lang.js';
 
 /**
  * On the device, in the parts the one-time unlock covers: says where the free trial stands. Nothing shows in
@@ -21,14 +22,14 @@ export default function AccessNote({ show, pathname }) {
   if (!onDevice() || !show || !access || access.state === 'unlocked') return null;
   const days = access.days_left;
   const text = access.state === 'ended'
-    ? 'The free trial of this part has ended. Everything you entered is still here to read and back up; it can be changed again once Life Is is unlocked.'
+    ? t('The free trial of this part has ended. Everything you entered is still here to read and back up; it can be changed again once Life Is is unlocked.')
     : access.state === 'trial'
-      ? `Free to try: ${days} ${days === 1 ? 'day' : 'days'} left for this part of Life Is.`
-      : `This part of Life Is is free to try for ${access.trial_days} days, starting when you first add something.`;
+      ? plural(days, 'Free to try: {n} day left for this part of Life Is.', 'Free to try: {n} days left for this part of Life Is.')
+      : t('This part of Life Is is free to try for {n} days, starting when you first add something.', { n: access.trial_days });
   // Only on the screen: on paper it sat on top of every sheet, and pushed a whole-page sheet onto a second page.
   return (
     <div data-access={access.state} className={`mb-3 rounded-lg px-3 py-2 text-sm print:hidden ${access.state === 'ended' ? 'bg-honey-100 text-honey-700' : 'bg-life-50 text-life-800 dark:bg-life-800 dark:text-life-50'}`}>
-      {text} <Link to="/settings#unlock" className="inline-flex min-h-11 items-center whitespace-nowrap font-semibold underline decoration-life-300 decoration-2 underline-offset-4 hover:decoration-life-600 dark:decoration-life-500">{unlockTools()?.mode() === 'windows' ? 'How to unlock' : `Unlock for ${access.price}, once`}</Link>
+      {text} <Link to="/settings#unlock" className="inline-flex min-h-11 items-center whitespace-nowrap font-semibold underline decoration-life-300 decoration-2 underline-offset-4 hover:decoration-life-600 dark:decoration-life-500">{unlockTools()?.mode() === 'windows' ? t('How to unlock') : t('Unlock for {price}, once', { price: access.price })}</Link>
       {access.state === 'ended' && <UnlockButtons price={access.price} />}
     </div>
   );

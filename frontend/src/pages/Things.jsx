@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
-import Icon, { Dots } from '../components/Icon';
+import Icon, { Dots, Mark } from '../components/Icon';
 import axios from 'axios';
 import Modal, { Field, HowThisWorks, inputClass, buttonClass, quietButtonClass, cardClass, errorMessage, MoreTools } from '../components/ui';
 import { Long, ScanSticker } from './Places';
@@ -10,9 +10,9 @@ import { kindChoices, useProjectKinds } from '../projectKinds';
 import { KindPicker } from '../components/ListPicker';
 import { AnswerText, SafeForFields, readSafeQuestion, safeToSend, startSafe, unreadableTemp, useInMessage } from '../components/SafeFor';
 import { money } from '../components/Records';
-import HomeboxIn from '../components/HomeboxIn';
 import { DonateTag, DonatePile, DonatedList, waitingToDonate } from '../components/DonatePile';
 import { BulkBar, PickBox, SelectButton, TagChips, TagFilter, TagPicker, saveTags, useSelecting } from '../components/tags';
+import { dateLocale } from '../lang.js';
 // The headings kinds sit under come with each kind (its `group`), in the order of the shared list (GET /api/things/catalog).
 const OTHER = 'Other';
 
@@ -20,7 +20,7 @@ const TYPES = [['text', 'Text'], ['number', 'A number'], ['choice', 'A choice fr
 const typeName = (type) => (TYPES.find(([id]) => id === type) || ['', type])[1];
 /** How a thing went, in words: "Sold · Mar 1, 2046 · to a neighbor · $50.00". */
 const HOW_GONE = { sold: 'Sold', given: 'Given away', thrown: 'Thrown out', stolen: 'Stolen' };
-export const goneText = (g) => [HOW_GONE[g.how] ?? g.how, new Date(`${g.on}T12:00:00`).toLocaleDateString(undefined, { day: 'numeric', month: 'short', year: 'numeric' }),
+export const goneText = (g) => [HOW_GONE[g.how] ?? g.how, new Date(`${g.on}T12:00:00`).toLocaleDateString(dateLocale(), { day: 'numeric', month: 'short', year: 'numeric' }),
   g.to && `to ${g.to}`, g.cents != null && money(g.cents)].filter(Boolean).join(' · ');
 const commaList = (text) => text.split(',').map((s) => s.trim()).filter(Boolean);
 
@@ -92,7 +92,7 @@ export default function Things() {
         <div className={cardClass}>
           <p className="text-sm text-gray-700 dark:text-life-100">Add the first thing you keep. Then you can find it, and say where it is.</p>
         </div>
-        <div><HomeboxIn onDone={load} /></div>
+        <p className="text-sm text-gray-600 dark:text-life-100">Have a list somewhere else? Bring it in under <Link to="/settings/data#homebox-in" className="inline-flex min-h-11 items-center underline">Settings, Your data</Link>.</p>
         {editing && (
           <Modal title="Add a thing" onClose={() => setEditing(null)}>
             <ItemForm item={editing} kinds={kinds} places={places} onPlaces={setPlaces} onDone={(saved) => { setEditing(null); load(); if (saved?.guard === 'firearm') navigate(`/things/${saved.id}`); }} />
@@ -142,7 +142,7 @@ export default function Things() {
         if (here.length === 0) return null;
         return (
           <section key={k.id} className={cardClass}>
-            <Heading className="mb-1 font-semibold text-life-800 dark:text-life-50">{k.icon ? `${k.icon} ` : ''}{k.name}</Heading>
+            <Heading className="mb-1 font-semibold text-life-800 dark:text-life-50">{k.icon && <><Mark of={k.icon} />{' '}</>}{k.name}</Heading>
             {k.guard && <p className="mb-1 text-xs text-gray-500 dark:text-life-300" data-private>Private to you. Only people you pick can see these.</p>}
             <ul className="divide-y divide-life-50 dark:divide-life-700">
               {here.map((item) => {
@@ -219,9 +219,8 @@ export default function Things() {
           <Link to="/things/licenses" className={`${chip(false)} flex items-center`}>Licenses</Link>
           {items.length > 0 && <Link to="/things/report" className={quietButtonClass}><Icon of="home" /> Home inventory</Link>}
           {kinds.some((k) => k.guard === 'firearm') && <Link to="/things/guns/print" className={quietButtonClass}><Icon of="paper" /> List of guns</Link>}
-          <HomeboxIn onDone={load} />
           <Link to="/things/kinds" className="inline-flex min-h-11 items-center px-1 text-sm text-life-600 underline dark:text-life-200">Manage kinds</Link>
-          <TagFilter value={tag} onChange={setTag} />
+          <TagFilter kind="thing" value={tag} onChange={setTag} />
           {items.length > 0 && <SelectButton sel={sel} />}
         </MoreTools>
       </div>
@@ -512,7 +511,7 @@ export function KindsPage() {
         {kinds.map((k) => (
           <section key={k.id} className={cardClass}>
             <div className="flex items-center gap-2">
-              <h2 className="flex-1 font-semibold text-life-800 dark:text-life-50">{k.icon ? `${k.icon} ` : ''}{k.name}
+              <h2 className="flex-1 font-semibold text-life-800 dark:text-life-50">{k.icon && <><Mark of={k.icon} />{' '}</>}{k.name}
                 <span className="ml-2 text-xs font-normal text-gray-500 dark:text-life-300">{k.items} {k.items === 1 ? 'thing' : 'things'}{k.unit ? ` · counted in ${k.unit}` : ''}{k.activity ? ` · for ${k.activity}` : ''}{k.safe_for ? ' · says what it is safe for' : ''}</span></h2>
               <button type="button" onClick={() => setModal({ kind: k })} className="inline-flex min-h-11 items-center text-xs text-life-600 hover:underline dark:text-life-200">Edit</button>
               {k.items === 0 && <button type="button" onClick={() => removeKind(k)} className="inline-flex min-h-11 min-w-11 items-center justify-center text-xs text-gray-400 hover:text-red-600">Remove</button>}
@@ -642,9 +641,11 @@ export function PlacesPage() {
       <div className="flex flex-wrap items-center gap-2">
         <h1 className="mr-auto text-xl font-semibold text-life-800 dark:text-life-50">Places</h1>
         {places.length > 0 && <button type="button" onClick={() => setScanning(true)} className={quietButtonClass}><Icon of="scan" /> Scan a sticker</button>}
-        {places.length > 0 && <Link to="/things/places/stickers" className={quietButtonClass}>Print stickers</Link>}
-        <Link to="/things/stickers?blank=40" className={quietButtonClass}>Blank stickers for things</Link>
         <Link to="/things/packing" className={quietButtonClass}><Icon of="thing" /> Packing</Link>
+        <MoreTools>
+          {places.length > 0 && <Link to="/things/places/stickers" className={quietButtonClass}>Print stickers</Link>}
+          <Link to="/things/stickers?blank=40" className={quietButtonClass}>Blank stickers for things</Link>
+        </MoreTools>
         <button type="button" onClick={() => setEditing({})} className={buttonClass}>+ New place</button>
       </div>
       {places.length === 0 ? (

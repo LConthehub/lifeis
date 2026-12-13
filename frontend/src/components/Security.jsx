@@ -3,6 +3,7 @@ import axios from 'axios';
 import CopyButton, { CopyLine } from './Copy';
 import { Field, inputClass, buttonClass, quietButtonClass, cardClass, errorMessage } from './ui';
 import { addPasskey, guessDevice, passkeyCancelled, passkeyProblem } from './passkeys';
+import { dateLocale } from '../lang.js';
 
 // Sign-in security, in Settings: a code from an authenticator app as a second step, recovery codes for the day
 // the phone is gone, and passkeys. Every control is at least 44px tall, so a thumb can find it.
@@ -15,7 +16,7 @@ const danger = `${quiet} !border-red-300 !text-red-700 dark:!text-red-300`;
 const days = (day) => {
   if (!day) return null;
   const [y, m, d] = day.split('-').map(Number);
-  return new Date(y, m - 1, d).toLocaleDateString(undefined, { month: 'short', day: 'numeric', year: 'numeric' });
+  return new Date(y, m - 1, d).toLocaleDateString(dateLocale(), { month: 'short', day: 'numeric', year: 'numeric' });
 };
 
 const Message = ({ message }) => message

@@ -233,7 +233,9 @@ export function everydayRoutes(db: Db, options: Outside = {}): Route[] {
       if (!Array.isArray(c.body.hidden)) throw notUnderstood('hidden');
       // `order` left out keeps the saved order; `null` or [] goes back to the usual order.
       const order = Object.hasOwn(c.body, 'order') ? read.texts(c.body, 'order') : undefined;
-      return { json: await home(db, c.user.id, c.clock, outside, options.noWeather).saveCards(read.texts(c.body, 'hidden'), order) };
+      // `wide` left out (an older app) keeps the saved sizes; `null` goes back to the usual sizes.
+      const wide = Object.hasOwn(c.body, 'wide') ? (c.body.wide === null ? null : read.texts(c.body, 'wide')) : undefined;
+      return { json: await home(db, c.user.id, c.clock, outside, options.noWeather).saveCards(read.texts(c.body, 'hidden'), order, wide) };
     }],
 
     // The weather: an outside service, off until the person turns it on. See core/'s weather.ts for what it sends.

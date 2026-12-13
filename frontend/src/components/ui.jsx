@@ -1,10 +1,12 @@
 import { useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
+import { dateLocale, t } from '../lang.js';
 
 export const inputClass = 'min-h-11 w-full rounded-xl border border-life-200 bg-card px-3 py-2 text-sm text-gray-800 focus:border-life-500 focus:outline-none focus:ring-2 focus:ring-life-200 dark:border-life-700 dark:bg-life-800 dark:text-life-50';
 export const buttonClass = 'inline-flex min-h-11 items-center justify-center rounded-full bg-gradient-to-br from-life-500 to-life-700 px-4 py-2 text-sm font-semibold text-white shadow-md shadow-life-800/25 hover:from-life-600 hover:to-life-800 disabled:opacity-50';
 export const quietButtonClass = 'inline-flex min-h-11 items-center justify-center gap-1.5 rounded-xl border border-life-200 px-3 py-1.5 text-sm text-life-700 hover:bg-life-50 disabled:opacity-50 dark:border-life-700 dark:text-life-100 dark:hover:bg-life-800';
-export const cardClass = 'rounded-2xl bg-card p-4 shadow-sm ring-1 ring-life-100 dark:bg-life-800 dark:ring-life-700 sm:p-5';
+// `app-box` is the soft, borderless box of the new look (look.css), wherever the page carries `data-look`.
+export const cardClass = 'app-box rounded-2xl bg-card p-4 shadow-sm ring-1 ring-life-100 dark:bg-life-800 dark:ring-life-700 sm:p-5';
 /** A small action that reads as a button, not a web link: "Hide this", "Unlock", a link to another page. */
 export const actionClass = 'inline-flex min-h-11 items-center justify-center rounded-full border border-life-300 bg-card/60 px-3 py-1.5 text-sm font-medium text-life-700 hover:bg-life-50 disabled:opacity-50 dark:border-life-600 dark:bg-transparent dark:text-life-100 dark:hover:bg-life-700';
 
@@ -13,7 +15,7 @@ export const actionClass = 'inline-flex min-h-11 items-center justify-center rou
  * row of buttons (a flex-wrap row); the tools open on a line of their own under that row. `startOpen` opens it
  * when one of its tools is in use (a tag picked, say), so nothing in use is ever hidden.
  */
-export function MoreTools({ children, startOpen = false, label = 'More' }) {
+export function MoreTools({ children, startOpen = false, label = t('More') }) {
   const [open, setOpen] = useState(startOpen);
   useEffect(() => { if (startOpen) setOpen(true); }, [startOpen]);
   return (
@@ -28,10 +30,10 @@ export function MoreTools({ children, startOpen = false, label = 'More' }) {
 export function WeekNav({ onBefore, onNow, onAfter }) {
   const part = 'inline-flex min-h-11 min-w-11 items-center justify-center px-3 text-sm text-life-700 hover:bg-life-50 dark:text-life-100 dark:hover:bg-life-800';
   return (
-    <div role="group" aria-label="Choose a week" className="inline-flex shrink-0 divide-x divide-life-200 overflow-hidden rounded-xl border border-life-200 dark:divide-life-700 dark:border-life-700">
-      <button type="button" onClick={onBefore} className={part} aria-label="Week before">←</button>
-      <button type="button" onClick={onNow} className={part}>This week</button>
-      <button type="button" onClick={onAfter} className={part} aria-label="Week after">→</button>
+    <div role="group" aria-label={t('Choose a week')} className="inline-flex shrink-0 divide-x divide-life-200 overflow-hidden rounded-xl border border-life-200 dark:divide-life-700 dark:border-life-700">
+      <button type="button" onClick={onBefore} className={part} aria-label={t('Week before')}>←</button>
+      <button type="button" onClick={onNow} className={part}>{t('This week')}</button>
+      <button type="button" onClick={onAfter} className={part} aria-label={t('Week after')}>→</button>
     </div>
   );
 }
@@ -47,7 +49,7 @@ export function errorMessage(err, fallback) {
 export function errorDetails(err) {
   const r = err?.response;
   const bits = [];
-  if (r?.status) bits.push(`Status ${r.status}`);
+  if (r?.status) bits.push(t('Status {n}', { n: r.status }));
   if (err?.config?.url) bits.push(`${String(err.config.method || 'get').toUpperCase()} ${err.config.url}`);
   const d = r?.data?.detail;
   if (typeof d === 'string') bits.push(d);
@@ -69,12 +71,12 @@ function Disclosure({ summary, children, ...rest }) {
 export function Details({ error }) {
   const text = typeof error === 'string' ? error : errorDetails(error);
   if (!text) return null;
-  return <Disclosure summary="Details" data-details><p className="break-words">{text}</p></Disclosure>;
+  return <Disclosure summary={t('Details')} data-details><p className="break-words">{text}</p></Disclosure>;
 }
 
 /** The longer explanation of a page, closed until tapped. Facts that must stay in view (what is sent, who sees it, cost, deleting) stay outside it. */
 export function HowThisWorks({ children }) {
-  return <Disclosure summary="How this works" data-how><div className="space-y-1 break-words">{children}</div></Disclosure>;
+  return <Disclosure summary={t('How this works')} data-how><div className="space-y-1 break-words">{children}</div></Disclosure>;
 }
 
 export function Field({ label, children }) {
@@ -131,7 +133,7 @@ export default function Modal({ title, onClose, children, wide = false }) {
         className={`max-h-[92vh] w-full overflow-y-auto focus:outline-none rounded-t-2xl bg-card p-4 shadow-xl dark:bg-life-800 sm:rounded-2xl sm:p-6 ${wide ? 'sm:max-w-3xl' : 'sm:max-w-lg'}`}>
         <div className="mb-3 flex items-center justify-between gap-3">
           <h2 className="text-lg font-semibold text-life-800 dark:text-life-50">{title}</h2>
-          <button type="button" onClick={onClose} aria-label="Close" className="-mr-2 flex h-11 w-11 flex-none items-center justify-center rounded-full text-xl leading-none text-gray-400 hover:bg-life-50 hover:text-gray-600 dark:hover:bg-life-700">×</button>
+          <button type="button" onClick={onClose} aria-label={t('Close')} className="-mr-2 flex h-11 w-11 flex-none items-center justify-center rounded-full text-xl leading-none text-gray-400 hover:bg-life-50 hover:text-gray-600 dark:hover:bg-life-700">×</button>
         </div>
         {children}
       </div>
@@ -148,9 +150,9 @@ export const toDateInput = (d) => {
 /** "Nov 17", with the year only when it is not this one. */
 export const shortDay = (day) => {
   const when = new Date(`${day}T12:00:00`);
-  return when.toLocaleDateString(undefined, when.getFullYear() === new Date().getFullYear() ? { month: 'short', day: 'numeric' } : { month: 'short', day: 'numeric', year: 'numeric' });
+  return when.toLocaleDateString(dateLocale(), when.getFullYear() === new Date().getFullYear() ? { month: 'short', day: 'numeric' } : { month: 'short', day: 'numeric', year: 'numeric' });
 };
 
 export const fromDateInput = (s) => { const [y, m, d] = s.split('-').map(Number); return new Date(y, m - 1, d); };
 
-export const minutesText = (m) => (m == null ? '' : m < 60 ? `${m} min` : `${Math.floor(m / 60)} h${m % 60 ? ` ${m % 60} min` : ''}`);
+export const minutesText = (m) => (m == null ? '' : m < 60 ? t('{n} min', { n: m }) : m % 60 ? t('{h} h {m} min', { h: Math.floor(m / 60), m: m % 60 }) : t('{n} h', { n: Math.floor(m / 60) }));

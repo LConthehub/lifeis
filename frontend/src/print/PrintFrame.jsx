@@ -77,13 +77,14 @@ export function PrintStyleChoice({ className = '' }) {
  * A Print button that opens the ways to print: the print style, then one button for each way. `ways` is a list of
  * [id, label]; `onPrint(id)` makes that sheet and prints it. Only on screen.
  */
-export function PrintMenu({ ways, onPrint, disabled = false, label = 'Print', inline = false, children }) {
+export function PrintMenu({ ways, onPrint, disabled = false, label = 'Print', inline = false, link = false, children }) {
   const [open, setOpen] = useState(false);
   // `inline`: the button sits in its parent's row of buttons (a flex-wrap row), and the opened choices take a line
   // of their own under that row, so Print does not need a row to itself.
   return (
     <div className={inline ? 'contents print:hidden' : 'print:hidden'}>
-      <button type="button" disabled={disabled} aria-expanded={open} onClick={() => setOpen(!open)} className={`${quietButtonClass} min-h-[44px]`}>{label}</button>
+      <button type="button" disabled={disabled} aria-expanded={open} onClick={() => setOpen(!open)}
+        className={link ? 'inline-flex min-h-[44px] min-w-[44px] items-center justify-end text-sm text-life-700 underline disabled:opacity-50 dark:text-life-100' : `${quietButtonClass} min-h-[44px]`}>{label}</button>
       {open && (
         <div className={`${inline ? 'order-last basis-full' : 'mt-2'} space-y-3 rounded-xl border border-life-200 p-3 dark:border-life-700`} role="group" aria-label="How to print">
           <PrintStyleChoice />

@@ -9,6 +9,7 @@ import { shrink } from '../components/shrink';
 import { WaterRow, dayWords, waterWords } from '../components/GardenBits';
 import { PutUpSheet, usePreserving } from '../components/Preserving';
 import { useSignInKind } from '../components/signInKind';
+import { dateLocale } from '../lang.js';
 
 const touch = 'min-h-[44px]';
 const Oops = ({ children }) => (children ? <p role="alert" className="rounded-lg bg-red-50 px-3 py-2 text-sm text-red-700">{children}</p> : null);
@@ -22,7 +23,7 @@ const Heading = ({ children, aside }) => (
 const totalsText = (totals) => (totals.length === 0 ? 'nothing yet' : totals.map((t) => `${t.amount}${t.unit ? ` ${t.unit}` : ''}`).join(', '));
 /** A frost date kept as month and day, as a day this year for a date box, and back. */
 const asDate = (md, year) => (md ? `${year}-${md}` : '');
-const monthDay = (md) => (md ? fromDateInput(`2024-${md}`).toLocaleDateString(undefined, { month: 'long', day: 'numeric' }) : 'not set');
+const monthDay = (md) => (md ? fromDateInput(`2024-${md}`).toLocaleDateString(dateLocale(), { month: 'long', day: 'numeric' }) : 'not set');
 const photoAddress = (photo) => `/api/garden/photos/${photo.id ?? photo}`;
 
 /** Load what the garden page needs, and the places and people a plant can be given to. */
@@ -83,7 +84,7 @@ export default function Garden() {
                     <Link to={`/garden/${p.id}`} className="flex min-h-[44px] items-center gap-2 py-1.5 hover:underline">
                       <span className="min-w-0 flex-1">
                         <span className="block text-gray-800 dark:text-life-50">{p.name}</span>
-                        <span className="block text-xs text-gray-600 dark:text-life-200">{p.place ?? 'No place yet'} · {waterWords(p.water)}</span>
+                        <span className="block text-xs text-gray-600 dark:text-life-200">{p.place ?? 'No place yet'}{p.water?.due ? '' : ` · ${waterWords(p.water)}`}</span>
                       </span>
                       {p.cover_photo && <Picture src={photoAddress(p.cover_photo)} alt="" loading="lazy" className="h-10 w-10 flex-none rounded-lg object-cover" />}
                     </Link>

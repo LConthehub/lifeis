@@ -1,4 +1,4 @@
-// Webhooks in Settings > Connections: one is made to a stand-in receiver (e2e/fixtures/hooks.mjs), says what it sends before
+// Webhooks in Settings > Your own tools: one is made to a stand-in receiver (e2e/fixtures/hooks.mjs), says what it sends before
 // it is made, sends a test, hears a grocery line added (signed, with no name in it), shows what was sent, and is deleted.
 // At phone width (375px), with pictures.
 import { createHmac } from 'node:crypto';
@@ -31,7 +31,7 @@ await page.getByRole('textbox').first().fill('trial');
 await page.locator('input[type=password]').fill('trial-only-password-8021');
 await page.getByRole('button', { name: 'Sign in' }).click(); await wait(1500);
 
-await page.goto(base + '/settings/connections#webhooks'); await wait(1500);
+await page.goto(base + '/settings/tools#webhooks'); await wait(1500);
 let t = await card.innerText();
 say('it starts with none, off until one is made', /You have no webhooks\./.test(t) && /Off until you make one\./.test(t));
 say('it says what is sent before anything is made: ' + JSON.stringify(t.match(/Sends to[^\n]*/)?.[0]), /Sends to the web address you give: which part of Life Is changed, whether something was added, changed or deleted, its number, and when\. Never names, notes or amounts\./.test(t));
@@ -70,7 +70,7 @@ await wait(800);
 say('money sends nothing', (await seen()).length === got.length);
 
 await page.goto(base + '/'); await wait(400);
-await page.goto(base + '/settings/connections#webhooks'); await wait(1500);
+await page.goto(base + '/settings/tools#webhooks'); await wait(1500);
 await card.getByRole('button', { name: 'What was sent' }).click(); await wait(300);
 t = await hook.innerText();
 say('what was sent is listed, newest first', /groceries\.added · Delivered[\s\S]*test · Delivered/.test(t));
@@ -82,7 +82,7 @@ t = await page.locator('main').innerText();
 say('What this app sends lists Webhooks as on, with its sentence', /Webhooks[\s\S]{0,80}On/.test(t) && /Sends to the web address you give/.test(t));
 
 // ---------- Delete ----------
-await page.goto(base + '/settings/connections#webhooks'); await wait(1500);
+await page.goto(base + '/settings/tools#webhooks'); await wait(1500);
 await card.getByRole('button', { name: 'Delete Kitchen display' }).click(); await wait(300);
 say('deleting asks first', /Delete "Kitchen display"\? Nothing more is sent to it\./.test(await card.innerText()));
 await card.getByRole('button', { name: 'Yes, delete it' }).click(); await wait(1000);
