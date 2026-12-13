@@ -86,5 +86,34 @@ say('and nothing runs off the side: ' + await phone.evaluate(() => document.docu
 await phone.screenshot({ path: shots + '/settings-phone-connections.png' });
 await phone.locator('[data-settings-more]').scrollIntoViewIfNeeded(); await phone.waitForTimeout(400);
 await phone.screenshot({ path: shots + '/settings-phone-more.png' });
+
+// ---------- one opened service row, light and dark: one box (the group card), no boxes inside it ----------
+for (const scheme of ['light', 'dark']) {
+  const context = await browser.newContext({ viewport: { width: 393, height: 852 }, deviceScaleFactor: 2, colorScheme: scheme });
+  const flat = await context.newPage();
+  flat.on('pageerror', (e) => bad.push(e.message));
+  await flat.goto(base + '/'); await flat.waitForTimeout(1000);
+  await flat.getByRole('textbox').first().fill('ana');
+  await flat.locator('input[type=password]').fill(PASS);
+  await flat.getByRole('button', { name: /Make my account|Sign in/ }).click(); await flat.waitForTimeout(2000);
+  const setup = flat.getByRole('dialog');
+  if (await setup.isVisible().catch(() => false)) { await setup.getByRole('button', { name: 'Set up Life Is' }).click(); await flat.waitForTimeout(1500); }
+  await flat.goto(base + '/settings/connections#api-keys'); await flat.waitForTimeout(2000);
+  const row = flat.locator('#api-keys [data-service-row]');
+  await row.getByRole('button', { name: 'Make an API key' }).click(); await flat.waitForTimeout(600);
+  say(`${scheme}: the API keys row opens by its link and shows the make-a-key form`, await row.locator('form').first().isVisible().catch(() => false));
+  // Inside the one group card, nothing wears a border all round, a ring or rounded corners as a box of its own (controls and warnings excepted).
+  const boxes = await row.evaluate((el) => [...el.querySelectorAll('li, form, section, div')].filter((n) => {
+    if (n.querySelector('input, select, textarea') === null && n.tagName !== 'FORM' && n.tagName !== 'LI') return false;
+    const s = getComputedStyle(n);
+    const all = ['Top', 'Right', 'Bottom', 'Left'].every((d) => parseFloat(s['border' + d + 'Width']) > 0);
+    return all && n.dataset.newApiKey === undefined;
+  }).length);
+  say(`${scheme}: no bordered box inside the API keys row: ${boxes}`, boxes === 0);
+  say(`${scheme}: nothing runs off the side: ${await flat.evaluate(() => document.documentElement.scrollWidth)}`, (await flat.evaluate(() => document.documentElement.scrollWidth)) <= 393);
+  await flat.locator('#api-keys').scrollIntoViewIfNeeded();
+  await flat.screenshot({ path: `${shots}/settings-flat-open-${scheme}.png` });
+  await context.close();
+}
 console.log(bad.length ? 'PROBLEMS SEEN:\n' + [...new Set(bad)].join('\n') : 'no page errors');
 await browser.close();

@@ -57,4 +57,19 @@
   :root:not(.dark) [data-home] .app-box [class*='divide-'] > * { border-width: 0; }
   /* Dark boxes are a little lighter than the app's usual dark box, so they stand off the page (owner, Dec 12, 2026). */
   .dark [data-look] .app-box { background-color: #4a301b; } /* no lighter: the app's faintest text (#c29a68) must stay 4.5 to 1 on it */
+
+  /* No boxes inside boxes (Settings only, `data-flat` on its page root): the group card is the one box. Inside it, an
+     inner card or bordered panel becomes a plain section: no border, ring, fill or rounded corners, just space and a
+     thin line on top where it needs separating. Inputs and choice tiles keep their borders (they are controls).
+     Warnings and danger notes (honey, red and amber fills) keep their boxes: they match none of these rules. */
+  [data-flat] .app-box .app-box.app-box {
+    background: none; box-shadow: none; border-radius: 0; padding-left: 0; padding-right: 0;
+  }
+  [data-flat] .app-box :is(li, form, div, section)[class*='rounded-xl'][class*='border-life-'],
+  [data-flat] .app-box [data-calm] {
+    background: none; box-shadow: none; border-radius: 0; border-width: 1px 0 0 0;
+    padding: 12px 0 0 0;
+  }
+  [data-flat] .app-box [data-calm] { border-style: solid; border-color: #e8dcc4; }
+  .dark [data-flat] .app-box [data-calm] { border-color: #6b4a2b; }
 }

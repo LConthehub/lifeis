@@ -250,7 +250,7 @@ export default function Settings({ user, onLogout, onLifeChanged }) {
   );
 
   return (
-    <div className="space-y-4">
+    <div className="space-y-4" data-flat>
       <div>
         <h1 className="text-xl font-semibold text-life-800 dark:text-life-50">Settings</h1>
         {!onDevice() && <p className="text-sm text-gray-600 dark:text-life-200">Signed in as <span className="font-medium">{user.username}</span></p>}

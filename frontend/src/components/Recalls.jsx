@@ -96,7 +96,7 @@ function RecallEntry({ r, onChange, dismissed }) {
     try { await axios.post(`/api/recalls/${r.id}/${dismissed ? 'restore' : 'dismiss'}`); await onChange(); } finally { setBusy(false); }
   };
   return (
-    <li className={`rounded-xl p-3 ring-1 ${r.park_it ? 'bg-red-50 ring-red-300 dark:bg-red-950/40 dark:ring-red-800' : r.park_outside ? 'bg-amber-50 ring-amber-300 dark:bg-amber-950/30 dark:ring-amber-800' : 'bg-life-50/60 ring-life-100 dark:bg-life-900/30 dark:ring-life-700'}`}>
+    <li data-calm={r.park_it || r.park_outside ? undefined : ''} className={`rounded-xl p-3 ring-1 ${r.park_it ? 'bg-red-50 ring-red-300 dark:bg-red-950/40 dark:ring-red-800' : r.park_outside ? 'bg-amber-50 ring-amber-300 dark:bg-amber-950/30 dark:ring-amber-800' : 'bg-life-50/60 ring-life-100 dark:bg-life-900/30 dark:ring-life-700'}`}>
       <div className="flex flex-wrap items-center gap-2">
         {r.park_it && <span className="rounded-full bg-red-700 px-2.5 py-0.5 text-xs font-semibold text-white">Do not drive</span>}
         {r.park_outside && <span className="rounded-full bg-amber-600 px-2.5 py-0.5 text-xs font-semibold text-white">Park outside</span>}
