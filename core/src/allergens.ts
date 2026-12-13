@@ -34,7 +34,7 @@ export type Allergen = {
 export const ALLERGENS: Allergen[] = [
   {
     key: 'dairy', label: 'Dairy',
-    words: ['milk', 'butter', 'cream', 'cheese', 'whey', 'casein', 'caseinate', 'lactose', 'ghee', 'curds', 'lactalbumin', 'lactoglobulin', 'buttermilk', 'yogurt', 'yoghurt', 'kefir',
+    words: ['milk', 'butter', 'cream', 'cheese', 'whey', 'casein', 'caseinate', 'lactose', 'ghee', 'curds', 'lactalbumin', 'lactoglobulin', 'buttermilk', 'milkfat', 'butterfat', 'butteroil', 'milkpowder', 'creamer', 'yogurt', 'yoghurt', 'kefir',
       'sour cream', 'half and half', 'ice cream', 'gelato', 'custard', 'ricotta', 'mozzarella', 'parmesan', 'cheddar', 'mascarpone', 'paneer', 'creme fraiche', 'milk powder', 'evaporated milk', 'condensed milk',
       'creamer', 'brie', 'feta', 'gouda', 'provolone', 'romano', 'gruyere', 'camembert', 'halloumi', 'milk solids'],
     except: ['peanut butter', 'almond butter', 'cashew butter', 'nut butter', 'seed butter', 'sunflower seed butter', 'cocoa butter', 'shea butter', 'apple butter', 'coconut butter', 'butter beans', 'butter bean',
@@ -62,7 +62,7 @@ export const ALLERGENS: Allergen[] = [
   },
   {
     key: 'eggs', label: 'Eggs',
-    words: ['egg', 'albumin', 'albumen', 'ovalbumin', 'lysozyme', 'mayonnaise', 'meringue', 'mayo', 'ovomucoid', 'ovomucin', 'ovovitellin', 'eggnog', 'aioli', 'egg white', 'egg yolk', 'yolk', 'custard', 'dried egg', 'egg powder'],
+    words: ['egg', 'albumin', 'albumen', 'ovalbumin', 'lysozyme', 'mayonnaise', 'meringue', 'mayo', 'ovomucoid', 'ovomucin', 'ovovitellin', 'eggnog', 'aioli', 'egg white', 'egg yolk', 'yolk', 'custard', 'dried egg', 'egg powder', 'eggwhite', 'eggyolk'],
     except: ['egg free', 'egg replacer', 'eggless', 'egg free mayo', 'vegan mayonnaise', 'vegan mayo', 'egg noodle free'],
     swaps: {
       'egg': 'for baking, 1 tbsp ground flax stirred into 3 tbsp water for each egg, or 1/4 cup applesauce',
@@ -101,7 +101,7 @@ export const ALLERGENS: Allergen[] = [
   },
   {
     key: 'wheat', label: 'Wheat',
-    words: ['wheat', 'flour', 'semolina', 'spelt', 'farina', 'durum', 'couscous', 'bulgur', 'seitan', 'gluten', 'bread', 'breadcrumbs', 'pasta', 'noodle', 'spaghetti', 'macaroni', 'kamut', 'einkorn', 'farro', 'graham', 'panko', 'cracker', 'tortilla', 'bran', 'wheat germ', 'orzo', 'udon', 'pita', 'bagel', 'naan'],
+    words: ['wheat', 'wheatflour', 'wheatgerm', 'flour', 'semolina', 'spelt', 'farina', 'durum', 'couscous', 'bulgur', 'seitan', 'gluten', 'bread', 'breadcrumbs', 'pasta', 'noodle', 'spaghetti', 'macaroni', 'kamut', 'einkorn', 'farro', 'graham', 'panko', 'cracker', 'tortilla', 'bran', 'wheat germ', 'orzo', 'udon', 'pita', 'bagel', 'naan'],
     except: ['almond flour', 'coconut flour', 'rice flour', 'corn flour', 'oat flour', 'chickpea flour', 'tapioca flour', 'potato flour', 'cassava flour', 'buckwheat flour', 'sorghum flour', 'gluten free flour',
       'gluten free bread', 'gluten free pasta', 'gluten free breadcrumbs', 'gluten free', 'rice noodle', 'rice noodles', 'corn tortilla', 'corn tortillas', 'rice pasta', 'corn pasta', 'rice cracker', 'rice crackers', 'oat bran', 'rice bran', 'sweet potato flour', 'nut flour', 'seed flour', 'bean flour'],
     swaps: {
@@ -263,7 +263,15 @@ export type Hit = { allergen: string; word: string };
  * Whole words only: "egg" is not in "eggplant".
  */
 export function findWords(text: string, terms: Term[]): Hit[] {
-  const out = findIn(tokens(text), terms);
+  const out: Hit[] = [];
+  const add = (hits: Hit[]) => { for (const h of hits) if (!out.some((o) => o.allergen === h.allergen && o.word === h.word)) out.push(h); };
+  add(findIn(tokens(text), terms));
+  // "Soy, milk" is two foods, not soy milk, so a phrase that only looks like a word never reaches across a comma or the
+  // like. Each piece is read by itself, then each line by itself ("Soy" above "Milk"). This only ever adds to what the
+  // whole text showed: a food wrongly named is safer than one missed.
+  for (const cut of [/[,;:.()[\]{}/|&+*•·!?،、]+|\s[-‐‑‒–—]+\s|[–—]/u, /[,;:.()[\]{}/|&+*•·!?،、\r\n]+|\s[-‐‑‒–—]+\s|[–—]/u]) {
+    for (const piece of text.split(cut)) add(findIn(tokens(piece), terms));
+  }
   // A word split by a hyphen at a line break ("pea-nuts") is also looked for joined.
   // Only the joined word on its own is looked up, so "gluten-free bread" is not read as "glutenfree bread".
   for (const m of text.matchAll(/(\p{L}+)[-‐‑­]+\s*(\p{L}+)/gu)) {
