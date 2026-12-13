@@ -84,7 +84,7 @@ export default function Garden() {
                     <Link to={`/garden/${p.id}`} className="flex min-h-[44px] items-center gap-2 py-1.5 hover:underline">
                       <span className="min-w-0 flex-1">
                         <span className="block text-gray-800 dark:text-life-50">{p.name}</span>
-                        <span className="block text-xs text-gray-600 dark:text-life-200">{p.place ?? 'No place yet'} · {waterWords(p.water)}</span>
+                        <span className="block text-xs text-gray-600 dark:text-life-200">{p.place ?? 'No place yet'}{p.water?.due ? '' : ` · ${waterWords(p.water)}`}</span>
                       </span>
                       {p.cover_photo && <Picture src={photoAddress(p.cover_photo)} alt="" loading="lazy" className="h-10 w-10 flex-none rounded-lg object-cover" />}
                     </Link>

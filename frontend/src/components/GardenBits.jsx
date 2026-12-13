@@ -6,10 +6,13 @@ import { dateLocale } from '../lang.js';
 /** "Thu, Mar 7". */
 export const dayWords = (day) => fromDateInput(day).toLocaleDateString(dateLocale(), { weekday: 'short', month: 'short', day: 'numeric' });
 
-/** What a plant's watering says in words: when it is next due, or that it is late, or why it isn't needed. */
+/**
+ * What a plant's watering says in words: when it is next due, or that it is late, or why it isn't needed. A late one
+ * says the day it was due, never a count of days, like every other everyday late thing.
+ */
 export function waterWords(water) {
   if (!water) return 'Not watered by hand';
-  if (water.due) return water.days_late > 0 ? `Water now: ${water.days_late} ${water.days_late === 1 ? 'day' : 'days'} late` : 'Water today';
+  if (water.due) return water.days_late > 0 ? `Water now. Was due ${dayWords(water.due_on)}` : 'Water today';
   return `Next watering ${dayWords(water.due_on)}`;
 }
 

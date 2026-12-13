@@ -154,6 +154,9 @@ export default function PrivacyCheck() {
       <Part id="reminders" title="What reminders show on a locked phone">
         {!ways ? <Line title="Reminders"><p>Couldn't read this just now.</p></Line> : (
           <>
+            {!inApp() && !reminders.can?.push && !reminders.can?.ntfy && !reminders.can?.mail_available && (
+              <Line title="None"><p>This Life Is can't send reminders to a phone, so nothing shows on a lock screen.</p></Line>
+            )}
             {inApp() && (
               <Line on={ways.phone} title="On this phone" to="/settings/reminders" change="Change it in Reminders">
                 <p>{!ways.phone ? 'Off. Nothing is shown.' : ways.say?.phone === true
