@@ -46,6 +46,7 @@ const USUAL_WIDE = ['forget', 'days'];
 /**
  * SAMPLE ONLY (Dec 13, less busy Home): three tries, on only when the address says so, as in /?sample=once,short,fold.
  * once: a job shows in one box. short: a long list shows three lines, then Show all. fold: quiet boxes are one line until tapped.
+ * routines: each routine is one line until tapped (components/Routines.jsx reads the same setting).
  */
 const SAMPLE = (() => {
   try {
@@ -68,7 +69,7 @@ function SampleBar() {
   return (
     <fieldset className="rounded-2xl border-2 border-dashed border-life-300 px-3 py-1 text-sm text-gray-800 dark:border-life-500 dark:text-life-50" data-sample-bar>
       <legend className="px-1 text-xs font-semibold">Sample: less busy Home</legend>
-      {[['once', 'Each job once'], ['short', 'Short lists'], ['fold', 'Quiet boxes fold']].map(([name, words]) => (
+      {[['once', 'Each job once'], ['short', 'Short lists'], ['fold', 'Quiet boxes fold'], ['routines', 'Routines as one line']].map(([name, words]) => (
         <label key={name} className="flex min-h-11 items-center gap-3">
           <input type="checkbox" checked={sample(name)} onChange={() => flip(name)} className="h-5 w-5" />{words}
         </label>
