@@ -252,3 +252,19 @@ it('spending by tag, children included, for a month, a year and all time', async
   expect((await of(ana).month()).by_tag.length).toBe(3);
   expect((await of(ana).year()).by_tag.find((t) => t.path === 'Trips')!.cents).toBe(2000);
 });
+
+it('a bill due on the 31st that sits on Feb 28 is forecast on the 31st, not the 28th', async () => {
+  const jobs = upkeep(db, ana, clock);
+  const rent = await jobs.create({ name: 'Rent', kind: 'bill', amount_cents: 120000, every_n: 1, every_unit: 'month', first_due: '2046-01-31' });
+  await jobs.done(rent.id, {});
+  expect((await jobs.get(rent.id)).due.next_day).toBe('2046-02-28');
+  const days = async (month: string) => (await of(ana).month(month)).bills.lines.map((l) => l.day);
+  expect(await days('2046-03')).toEqual(['2046-03-31']);
+  expect(await days('2046-04')).toEqual(['2046-04-30']);
+  expect(await days('2046-05')).toEqual(['2046-05-31']);
+  // A bill made before the day was kept, already on the 28th, stays on the 28th.
+  const water = await jobs.create({ name: 'Water', kind: 'bill', amount_cents: 3000, every_n: 1, every_unit: 'month', first_due: '2046-02-28' });
+  expect(billDates({ n: 1, unit: 'month' }, '2046-02-28', '2046-03-01', '2046-05-31', '2046-03-01', null)).toEqual(['2046-03-28', '2046-04-28', '2046-05-28']);
+  expect(billDates({ n: 1, unit: 'month' }, '2046-02-28', '2046-03-01', '2046-05-31', '2046-03-01', 31)).toEqual(['2046-03-31', '2046-04-30', '2046-05-31']);
+  expect(water.id).toBeGreaterThan(0);
+});

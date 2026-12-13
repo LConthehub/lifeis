@@ -118,6 +118,8 @@ export type Job = {
   every_reading: number | null;
   reading_unit: string | null;
   first_due: string | null;
+  /** The day of the month (29 to 31) a bill or renewal really falls on, kept when a short month moved its date back; null when there is none. */
+  due_day: number | null;
   assigned_to: { id: number; name: string } | null;
   steps: string | null;
   note: string | null;
@@ -523,6 +525,7 @@ export function upkeep(db: Db, viewer: number, clock: Clock = () => new Date()) 
         item: item ? { id: item.id, name: item.name, place: item.place } : null,
         every: row.every_n && row.every_unit ? { n: row.every_n, unit: row.every_unit } : null,
         every_reading: row.every_reading, reading_unit: row.reading_unit, first_due: row.first_due,
+        due_day: anchored(row.kind) ? row.due_day ?? anchorOf(row.first_due) : null,
         assigned_to: row.assigned_to !== null ? { id: row.assigned_to, name: row.assigned_name ?? '' } : null,
         steps: row.steps, note: row.note, tools, supplies,
         due: dueOf(row, last ? { day: last.day, reading: lastReading } : null, latest, today()),
