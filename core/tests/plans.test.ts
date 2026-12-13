@@ -412,3 +412,21 @@ it('a plan from before parts with nothing in it shows the parts a new plan start
   await db.run('UPDATE plans SET parts = NULL WHERE id = ?', [empty.id]);
   expect((await mine.get(empty.id)).parts).toEqual(['budget', 'tasks']);
 });
+
+it('a gun or ammunition on a plan shows its name only to the person who owns it, not to another adult who sees the plan', async () => {
+  const things = inventory(db, owner, clock);
+  const gun = (await things.makeReady('hunting.firearms')).kind;
+  const rifle = await things.createItem({ kind_id: gun.id, name: 'Grandpa 30-06', quantity: 1 });
+  const p = await mine.create({ name: 'Deer camp', start_day: '2046-11-05', end_day: '2046-11-08' });
+  await mine.addItem(p.id, { kind: 'thing', ref_id: rifle.id });
+  const spouse = plans(db, await person('spouse'), clock);
+  // The plan itself is shared with the other adult, but the gun is not.
+  const seenBy = await spouse.get(p.id);
+  expect(JSON.stringify(seenBy)).not.toContain('30-06');
+  expect(JSON.stringify(await spouse.list())).not.toContain('30-06');
+  expect(seenBy.items_list[0]).toMatchObject({ link: null });
+  // The owner still sees what they packed.
+  expect((await mine.get(p.id)).items_list[0]!.label).toBe('Grandpa 30-06');
+  // Another adult cannot add it either, and a name never comes back in the answer.
+  await expect(spouse.addItem(p.id, { kind: 'thing', ref_id: rifle.id })).rejects.toEqual(problem(404));
+});

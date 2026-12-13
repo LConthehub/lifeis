@@ -320,6 +320,17 @@ export function plans(db: Db, owner: number, clock: Clock = () => new Date()) {
     const titles = has('media') ? new Map((await q.all<{ id: number; title: string; formats: string | null }>(
       `SELECT m.id, m.title, (SELECT GROUP_CONCAT(DISTINCT c.format) FROM media_copies c WHERE c.media_id = m.id) AS formats FROM media m WHERE m.owner_id = ?`, [owner])).map((r) => [r.id, r])) : new Map();
 
+    // Guns and ammunition keep their names to their owner: another adult who sees the plan sees only that something private is on it.
+    const planOwner = (await q.get<{ owner_id: number }>('SELECT owner_id FROM plans WHERE id = ?', [planId]))?.owner_id ?? owner;
+    const thingRefs = [...new Set(rows.filter((r) => r.kind === 'thing' && r.ref_id !== null).map((r) => r.ref_id!))];
+    const privateThings = new Map<number, string>();
+    if (thingRefs.length > 0) {
+      for (const g of await q.all<{ id: number; name: string; owner_id: number }>(
+        `SELECT i.id, i.name, i.owner_id FROM items i JOIN kinds k ON k.id = i.kind_id WHERE k.guard IS NOT NULL AND i.id IN (${thingRefs.map(() => '?').join(', ')})`, thingRefs)) {
+        privateThings.set(g.id, g.owner_id === owner ? g.name : '');
+      }
+    }
+
     return rows.map((r): PlanItem => {
       const meal = r.meal_plan_id !== null ? meals.get(r.meal_plan_id) : undefined;
       if (r.kind === 'task' && r.job_id !== null && jobNames.has(r.job_id)) {
@@ -334,6 +345,10 @@ export function plans(db: Db, owner: number, clock: Clock = () => new Date()) {
       if (r.kind === 'media') {
         const title = titles.get(r.ref_id);
         return { ...base, label: title?.title ?? r.label, link: title ? `/media/${r.ref_id}` : null, detail: title?.formats?.split(',').join(', ') ?? null };
+      }
+      if (privateThings.has(r.ref_id)) {
+        // The owner's own gun keeps its name; for anyone else the stored name is not shown either.
+        return { ...base, label: privateThings.get(r.ref_id) || 'A private thing', link: null, short: null, detail: null };
       }
       const thing = things.get(r.ref_id);
       if (!thing) return { ...base, label: r.label, link: null, short: "it's no longer among your things" };
