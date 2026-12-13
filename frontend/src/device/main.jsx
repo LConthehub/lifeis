@@ -11,6 +11,7 @@ import { makeBackup, migrate, remindHooks, tidyTrash } from '../../../core/src/i
 import App from '../App';
 import '../index.css';
 import '../timeZone.js';
+import '../reachSetup.js';
 import { answerInside } from './adapter.js';
 import { kept } from './kept.js';
 import Welcome from './Welcome.jsx';

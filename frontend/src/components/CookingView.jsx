@@ -137,7 +137,7 @@ export default function CookingView({ starts = [], onDone, signedOut = false }) 
         try {
           answer = (await axios.put(`/api/cooking/places/${id}`, {
             step: p.step, servings: p.servings, checked_ingredients: p.checked_ingredients, checked_steps: p.checked_steps, meal_plan_id: p.meal_plan_id, updated_at: p.updated_at,
-          })).data;
+          }, { quiet: true })).data; // quiet: kept on the device and sent later, so the shared "can't be reached" bar stays out of it (reach.js)
         } catch (err) {
           const status = err?.response?.status;
           if (status === 402) { blocked.current = true; setEnded(true); }   // the free trial is over: keep cooking; one small note says the place stays here
@@ -319,7 +319,7 @@ export default function CookingView({ starts = [], onDone, signedOut = false }) 
     drop();
     if (!signedOut && whoRef.current) {
       forgetPlace(whoRef.current.user, dish.id);
-      axios.post(`/api/cooking/places/${dish.id}/done`, {}).catch(() => {}); // offline or refused: the dish just stays kept
+      axios.post(`/api/cooking/places/${dish.id}/done`, {}, { quiet: true }).catch(() => {}); // offline or refused: the dish just stays kept
     }
     const rest = dishesRef.current.filter((d) => d.id !== dish.id);
     setList(rest);

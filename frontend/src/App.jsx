@@ -185,7 +185,7 @@ export default function App() {
   const check = useCallback(async () => {
     const mine = generation.current;
     try {
-      const { data } = await axios.get('/api/auth/status');
+      const { data } = await axios.get('/api/auth/status', { quiet: true }) /* the sign-in page says it itself (offline) */;
       if (mine !== generation.current) return;
       // Life Is has just said this person is still signed in, and they weren't on this page before: their time starts now.
       // Without this, a missing time (a first visit, blocked storage) or an old one would sign them out at once. Opening or
