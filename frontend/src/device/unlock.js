@@ -68,7 +68,10 @@ export function makeUnlock({ kept, refresh }) {
     if (!lost) {
       await kept.remove('empty_answers'); await kept.remove('empty_since');
     } else if (!explicit) {
-      const since = String((await kept.get('empty_since')) || '') || new Date().toISOString();
+      // A start day in the future (the phone's clock was wrong, or the value is damaged) would count as days that never passed: it starts again from now.
+      const heldSince = String((await kept.get('empty_since')) || '');
+      const heldAt = new Date(heldSince).getTime();
+      const since = heldSince && Number.isFinite(heldAt) && heldAt <= Date.now() ? heldSince : new Date().toISOString();
       const count = (Number(await kept.get('empty_answers')) || 0) + 1;
       await kept.set('empty_since', since);
       await kept.set('empty_answers', count);

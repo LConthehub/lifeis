@@ -52,6 +52,19 @@ describe('locking a paid phone', () => {
     expect(refreshed).toBeGreaterThan(1);
   });
 
+  it('a start day in the future (a wrong clock, or a damaged value) starts again from now instead of counting days that never passed', async () => {
+    local.delete('lifeis.stand-in-google-purchase');
+    store.set('empty_since', new Date(Date.now() + 10 * DAY).toISOString());
+    store.set('empty_answers', 5);
+    await unlock.check();
+    expect(await unlock.unlocked()).toBe(true);
+    expect(new Date(String(store.get('empty_since'))).getTime()).toBeLessThanOrEqual(Date.now());
+    store.set('empty_since', 'not a day');
+    await unlock.check();
+    expect(await unlock.unlocked()).toBe(true);
+    expect(Number.isFinite(new Date(String(store.get('empty_since'))).getTime())).toBe(true);
+  });
+
   it('"Restore my purchase" with nothing found never locks, and says nothing was found', async () => {
     local.delete('lifeis.stand-in-google-purchase');
     const got = await unlock.restore();
