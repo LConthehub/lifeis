@@ -246,6 +246,17 @@ export function home(db: Db, owner: number, clock: Clock = () => new Date(), fet
         const entries = await calendar(q, owner, clock).between(day, 3);
         summary.days = [0, 1, 2].map((n) => addDays(day, n)).map((d) => ({ day: d, entries: entries.filter((e) => e.day === d) }));
       }
+      // Each job shows once on the front page (owner, Dec 13, 2026). A job in the three days is left out of the Upkeep card below,
+      // and watering due today is left to the Garden card, which has the Done buttons.
+      const jobOf = (e: Entry): number | null => (e.kind === 'upkeep' && e.link ? Number(/\/things\/upkeep\/(\d+)$/.exec(e.link)?.[1] ?? 0) || null : null);
+      const inDays = new Set(summary.days.flatMap((d) => d.entries.map(jobOf)).filter((id): id is number => id !== null));
+      if (shows('garden') && summary.days[0]) {
+        const todays = summary.days[0].entries.map(jobOf).filter((id): id is number => id !== null);
+        if (todays.length > 0) {
+          const watering = new Set((await q.all<{ id: number }>(`SELECT water_job_id AS id FROM plants WHERE water_job_id IN (${todays.map(() => '?').join(', ')})`, todays)).map((r) => r.id));
+          summary.days[0].entries = summary.days[0].entries.filter((e) => { const id = jobOf(e); return id === null || !watering.has(id); });
+        }
+      }
       if (shows('kitchen') || shows('pantry')) {
         const k = kitchen(q, owner, clock);
         if (shows('kitchen')) {
@@ -282,7 +293,7 @@ export function home(db: Db, owner: number, clock: Clock = () => new Date(), fet
       if (shows('things')) summary.ammo = await inventory(q, owner, clock).ammoLow();
       if (shows('services')) summary.services = await homeServices(q, owner, clock).pinned();
       if (shows('upkeep')) {
-        summary.upkeep = (await upkeep(q, owner, clock).list()).filter((j) => ['overdue', 'due', 'soon'].includes(j.due.state)).slice(0, 8)
+        summary.upkeep = (await upkeep(q, owner, clock).list()).filter((j) => ['overdue', 'due', 'soon'].includes(j.due.state) && !inDays.has(j.id)).slice(0, 8)
           .map((j) => ({ id: j.id, name: j.name, kind: j.kind, state: j.due.state, days_left: j.due.days_left, next_day: j.due.next_day,
             reading_left: j.due.reading_left, next_reading: j.due.next_reading, reading_unit: j.reading_unit,
             who: j.assigned_to && j.assigned_to.id !== owner ? j.assigned_to.name : null }));

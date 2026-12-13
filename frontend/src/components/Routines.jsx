@@ -270,13 +270,10 @@ export function GoThrough({ time: start, onChange, onClose }) {
   );
 }
 
-/** A list of times to tick, with "Step by step" for each. `times` is what /api/routine-day (or a chart's) gave. */
-/** SAMPLE ONLY (Dec 13, less busy Home): a routine as one line until it is tapped. On only where the Home sample asks for it. */
-const SAMPLE_ROWS = (() => {
-  // This file loads before Home.jsx saves what the address asked for, so the address is read here too.
-  try { return (new URLSearchParams(window.location.search).get('sample') ?? localStorage.getItem('home-sample') ?? '').split(',').includes('routines'); } catch { return false; }
-})();
-
+/**
+ * A list of times to tick, with "Step by step" for each. `times` is what /api/routine-day (or a chart's) gave.
+ * `rows`: each time is one line until it is tapped (the front page, where four full checklists filled two screens).
+ */
 /** One routine as a line: its name and how far along it is. A tap opens the steps; Step by step starts it; All done ticks every step. */
 function TimeRow({ time, onOpen, onGo, onChange, className = '' }) {
   const [busy, setBusy] = useState(false);
@@ -298,14 +295,14 @@ function TimeRow({ time, onOpen, onGo, onChange, className = '' }) {
   );
 }
 
-export function Checklists({ times, setTimes, onClose, hidden, className }) {
+export function Checklists({ times, setTimes, onClose, hidden, className, rows = false }) {
   const [going, setGoing] = useState(null);
   const [opened, setOpened] = useState(() => new Set());
   const change = (next) => setTimes((before) => before.map((t) => (t.id === next.id ? next : t)));
   const open = times.find((t) => t.id === going);
   return (
     <>
-      {times.filter((t) => !hidden?.has(t.id)).map((t) => SAMPLE_ROWS && !opened.has(t.id)
+      {times.filter((t) => !hidden?.has(t.id)).map((t) => rows && !opened.has(t.id)
         ? <TimeRow key={t.id} time={t} className={className} onOpen={() => setOpened((s) => new Set([...s, t.id]))} onGo={() => setGoing(t.id)} onChange={change} />
         : <TimeChecklist key={t.id} time={t} className={className} onChange={change} onGo={() => setGoing(t.id)} onClose={onClose && (() => onClose(t))} />)}
       {open && <GoThrough key={open.id} time={open} onChange={change} onClose={(last) => { change(last); setGoing(null); }} />}
@@ -355,7 +352,7 @@ export function RoutinesCard({ className = '' }) {
           <button type="button" onClick={() => setFinishedHere((s) => { const n = new Set(s); n.delete(t.id); return n; })} aria-label={`Show ${t.title} again`} className="inline-flex min-h-[44px] items-center text-sm text-life-600 underline dark:text-life-200">Show it</button>
         </section>
       ))}
-      <Checklists className={className} times={times.filter((t) => !gone.has(t.id))} hidden={finishedHere} setTimes={track} onClose={close} />
+      <Checklists rows className={className} times={times.filter((t) => !gone.has(t.id))} hidden={finishedHere} setTimes={track} onClose={close} />
     </div>
   );
 }

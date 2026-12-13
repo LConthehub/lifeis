@@ -43,59 +43,24 @@ const WIDE = 'md:col-span-2';
 /** What is wide when the server doesn't say (an older Life Is). core/src/home.ts has the same two. */
 const USUAL_WIDE = ['forget', 'days'];
 
-/**
- * SAMPLE ONLY (Dec 13, less busy Home): three tries, on only when the address says so, as in /?sample=once,short,fold.
- * once: a job shows in one box. short: a long list shows three lines, then Show all. fold: quiet boxes are one line until tapped.
- * routines: each routine is one line until tapped (components/Routines.jsx reads the same setting).
- */
-const SAMPLE = (() => {
-  try {
-    const asked = new URLSearchParams(window.location.search).get('sample');
-    if (asked !== null) localStorage.setItem('home-sample', asked);
-    return (localStorage.getItem('home-sample') || '').split(',').filter(Boolean);
-  } catch { return []; }
-})();
-const SAMPLE_ON = (() => { try { return localStorage.getItem('home-sample') !== null; } catch { return false; } })();
-const sample = (name) => SAMPLE.includes(name);
-
-/** The three switches, shown only on a copy where the sample was asked for. A tap saves the choice and loads Home again. */
-function SampleBar() {
-  if (!SAMPLE_ON) return null;
-  const flip = (name) => {
-    const next = sample(name) ? SAMPLE.filter((x) => x !== name) : [...SAMPLE, name];
-    localStorage.setItem('home-sample', next.join(','));
-    window.location.assign('/');
-  };
-  return (
-    <fieldset className="rounded-2xl border-2 border-dashed border-life-300 px-3 py-1 text-sm text-gray-800 dark:border-life-500 dark:text-life-50" data-sample-bar>
-      <legend className="px-1 text-xs font-semibold">Sample: less busy Home</legend>
-      {[['once', 'Each job once'], ['short', 'Short lists'], ['fold', 'Quiet boxes fold'], ['routines', 'Routines as one line']].map(([name, words]) => (
-        <label key={name} className="flex min-h-11 items-center gap-3">
-          <input type="checkbox" checked={sample(name)} onChange={() => flip(name)} className="h-5 w-5" />{words}
-        </label>
-      ))}
-    </fieldset>
-  );
-}
-
-/** The first few lines of a list, then one Show all line. */
+/** A long list shows its first lines, then one Show all line (owner, Dec 13, 2026: Home was too busy). */
 function Few({ max = 3, children }) {
   const [all, setAll] = useState(false);
   const items = Children.toArray(children);
-  if (!sample('short') || all || items.length <= max + 1) return items;
-  return <>{items.slice(0, max)}<li><button type="button" onClick={() => setAll(true)} className="inline-flex min-h-11 items-center text-sm text-life-600 underline dark:text-life-200">Show all {items.length}</button></li></>;
+  if (all || items.length <= max + 1) return items;
+  return <>{items.slice(0, max)}<li><button type="button" onClick={() => setAll(true)} className="inline-flex min-h-11 items-center text-sm text-life-600 underline dark:text-life-200">{t('Show all {n}', { n: items.length })}</button></li></>;
 }
 
-/** A quiet box as one line: its name and what it holds. A tap opens it. */
-function Fold({ title, line, children }) {
+/** A quiet box as one line: its name and what it holds. A tap opens it, and it stays open until the page is left. */
+function Fold({ title, line, className = '', children }) {
   const [open, setOpen] = useState(false);
   if (open) return children;
   return (
-    <section className={`${cardClass} relative flex min-h-11 items-center gap-3`} aria-label={title} data-fold>
+    <section className={`${cardClass} ${className} relative flex min-h-11 items-center gap-3`} aria-label={title} data-fold={title}>
       <h2 className="font-semibold text-life-800 dark:text-life-50">{title}</h2>
       <span className="min-w-0 flex-1 truncate text-right text-sm text-gray-600 dark:text-life-200">{line}</span>
       <span aria-hidden="true" className="text-gray-500 dark:text-life-300">▾</span>
-      <button type="button" aria-expanded="false" aria-label={`Open ${title}`} onClick={() => setOpen(true)} className="absolute inset-0 rounded-2xl" />
+      <button type="button" aria-expanded="false" aria-label={t('Open {name}', { name: title })} onClick={() => setOpen(true)} className="absolute inset-0 rounded-2xl" />
     </section>
   );
 }
@@ -219,11 +184,6 @@ export default function Home({ user }) {
   const today = s.day;
   const wide = s.wide ?? USUAL_WIDE;
   const size = (key) => (wide.includes(key) ? WIDE : '');
-  // SAMPLE once: watering due today stays in the Garden box (it has the Done buttons), and a job in the three-day list is left out of Upkeep.
-  const dayLines = (d) => (sample('once') && shows('garden') && d.day === today ? d.entries.filter((e) => !(e.detail && /^Water /.test(e.title))) : d.entries);
-  const inDays3 = new Set(s.days.flatMap((d) => d.entries.map((e) => e.title)));
-  const upkeepLeft = sample('once') && shows('days') ? s.upkeep.filter((j) => !inDays3.has(j.name)) : s.upkeep;
-
   // Every card, by its key. They are shown in the order of `s.cards`, in the real page order (not by CSS), so a keyboard and a screen reader get the order the eyes do.
   // A card with nothing to show is `false` and leaves no box. Keys stay put, so a move never mounts a card again or fetches its data again.
   const parts = {
@@ -245,9 +205,9 @@ export default function Home({ user }) {
             {s.days.every((d) => d.entries.length === 0) ? <div className="col-span-full"><Quiet>{t('Nothing planned for the next three days.')}</Quiet></div> : s.days.map((d) => (
               <div key={d.day} className="min-w-0">
                 <h3 className="text-sm font-bold text-life-800 dark:text-life-300">{dayName(d.day, today)}</h3>
-                {dayLines(d).length === 0 ? <p className="text-xs text-gray-500 dark:text-life-300">{t('Nothing planned.')}</p> : (
+                {d.entries.length === 0 ? <p className="text-xs text-gray-500 dark:text-life-300">{t('Nothing planned.')}</p> : (
                   <ul>
-                    <Few max={5}>{dayLines(d).map((e, i) => {
+                    <Few max={5}>{d.entries.map((e, i) => {
                       const body = (
                         <>
                           <span className="mt-0.5"><Icon of={e.kind} /></span>
@@ -408,11 +368,12 @@ export default function Home({ user }) {
           )}
         </Card>
       ),
-    upkeep: shows('upkeep') && !(sample('once') && s.upkeep.length > 0 && upkeepLeft.length === 0) && (
+    // A job in The next three days is left out of this list by the server. With nothing else due, the box goes away.
+    upkeep: shows('upkeep') && !(s.upkeep.length === 0 && s.days.some((d) => d.entries.some((e) => e.kind === 'upkeep'))) && (
         <Card title={t('Upkeep')} to="/things/upkeep" lead={s.first === 'upkeep'} className={size('upkeep')}>
           {s.upkeep.length === 0 ? <Quiet>{t('Nothing due around the home.')}</Quiet> : (
             <ul className="space-y-1 text-sm">
-              <Few>{upkeepLeft.map((j) => (
+              <Few>{s.upkeep.map((j) => (
                 <li key={j.id} className="flex flex-wrap items-baseline gap-x-2">
                   <Link to={`/things/upkeep/${j.id}`} className="flex min-h-11 min-w-0 flex-1 basis-32 items-center text-gray-800 hover:underline dark:text-life-50"><span>{j.name}{j.who && <span className="text-xs text-gray-500 dark:text-life-300"> · {j.who}</span>}</span></Link>
                   {upkeepLoud(j) ? <Flag>{upkeepWords(j)}</Flag> : <span className="text-xs text-gray-500 dark:text-life-300" data-upkeep-quiet>{upkeepWords(j)}</span>}
@@ -520,18 +481,16 @@ export default function Home({ user }) {
         </Card>
       ),
   };
-  if (sample('fold')) {
-    const n = (count, one, many) => `${count} ${count === 1 ? one : many}`;
-    const fold = (key, title, line) => { if (parts[key] && s.first !== key && shows(key)) parts[key] = <Fold title={title} line={line}>{parts[key]}</Fold>; };
-    fold('pantry', t('Pantry'), [s.pantry?.expiring.length > 0 && n(s.pantry.expiring.length, 'date to check', 'dates to check'), s.pantry?.low.length > 0 && `${s.pantry.low.length} running low`].filter(Boolean).join(' · ') || 'Nothing to do');
-    fold('projects', t('Projects'), s.projects?.length ? `${s.projects.length} underway` : 'Nothing underway');
-    fold('upkeep', t('Upkeep'), n(upkeepLeft.length, 'more job', 'more jobs'));
-    fold('things', t('Things'), s.things?.low.length ? `${s.things.low.length} running low` : 'None running low');
-    fold('services', t('Home lab'), n(s.services?.length ?? 0, 'link', 'links'));
-    fold('collection', t('Collection'), [`${s.collection?.total ?? 0} titles`, s.collection?.lent.length > 0 && `${s.collection.lent.length} lent out`].filter(Boolean).join(' · '));
-    fold('coupons', t('Coupons about to run out'), n(s.coupons?.soon.length ?? 0, 'this week', 'this week'));
-    fold('week', t('This week in numbers'), s.week?.meals_planned != null ? n(s.week.meals_planned, 'meal planned', 'meals planned') : '');
-  }
+  // Quiet boxes are one line until tapped. The box the person said matters most stays open, and so does a pantry with a seal to check.
+  const fold = (key, title, line) => { if (parts[key] && shows(key) && s.first !== key) parts[key] = <Fold title={title} line={line} className={size(key)}>{parts[key]}</Fold>; };
+  if (!(s.pantry.seals || []).length) fold('pantry', t('Pantry'), [s.pantry.expiring.length > 0 && plural(s.pantry.expiring.length, '{n} date to check', '{n} dates to check'), s.pantry.low.length > 0 && plural(s.pantry.low.length, '{n} running low', '{n} running low')].filter(Boolean).join(' · ') || t('Nothing to do'));
+  fold('projects', t('Projects'), s.projects.length ? t('{n} underway', { n: s.projects.length }) : t('Nothing underway.'));
+  fold('upkeep', t('Upkeep'), s.upkeep.length ? plural(s.upkeep.length, '{n} job', '{n} jobs') : t('Nothing due'));
+  if (!s.ammo?.length) fold('things', t('Things'), s.things.low.length ? plural(s.things.low.length, '{n} running low', '{n} running low') : t('None running low'));
+  fold('services', t('Home lab'), plural(s.services.length, '{n} link', '{n} links'));
+  fold('collection', t('Collection'), [t('{n} titles', { n: s.collection.total }), s.collection.lent.length > 0 && plural(s.collection.lent.length, '{n} lent out', '{n} lent out')].filter(Boolean).join(' · '));
+  fold('coupons', t('Coupons about to run out'), s.coupons.soon.length ? plural(s.coupons.soon.length, '{n} runs out this week', '{n} run out this week') : t('None run out this week.'));
+  fold('week', t('This week in numbers'), s.week?.meals_planned != null ? `${s.week.meals_planned} ${plural(s.week.meals_planned, 'meal planned', 'meals planned')}` : '');
   // The server already puts the card for what bugs them most first (after the jot line). This does the same for an older server.
   const placed = s.custom_order || !s.first ? s.cards : [...s.cards.filter((key) => key === 'jot'), ...s.cards.filter((key) => key === s.first && key !== 'jot'), ...s.cards.filter((key) => key !== 'jot' && key !== s.first)];
   // The Ask box isn't one of the cards. It goes right under the jot line while that leads with a row to itself, and otherwise
@@ -549,7 +508,6 @@ export default function Home({ user }) {
         </div>
       </div>
 
-      <SampleBar />
       <StartCard onChanged={load} />
       <WeeklyCard />
 

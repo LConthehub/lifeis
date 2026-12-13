@@ -266,4 +266,17 @@ export default {
   'Normal': 'Normal',
   'Always at the top.': 'Siempre arriba.',
   'Wide takes a whole row and Normal takes half.': 'Ancha ocupa una fila entera y Normal ocupa la mitad.',
+  // A less busy front page (Dec 13): short lists and boxes that are one line until tapped.
+  'Show all {n}': 'Ver todo ({n})',
+  'Open {name}': 'Abrir {name}',
+  '{n} dates to check': { one: '{n} fecha por revisar', other: '{n} fechas por revisar' },
+  '{n} running low': { one: '{n} se está acabando', other: '{n} se están acabando' },
+  'Nothing to do': 'Nada que hacer',
+  '{n} underway': '{n} en marcha',
+  '{n} jobs': { one: '{n} tarea', other: '{n} tareas' },
+  'Nothing due': 'Nada pendiente',
+  'None running low': 'Nada se está acabando',
+  '{n} links': { one: '{n} enlace', other: '{n} enlaces' },
+  '{n} lent out': { one: '{n} prestado', other: '{n} prestados' },
+  '{n} run out this week': { one: '{n} vence esta semana', other: '{n} vencen esta semana' },
 };

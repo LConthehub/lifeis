@@ -152,6 +152,29 @@ it('Coming up stays hidden for someone who had hidden all three cards it replace
   expect((await front.summary()).cards).toContain('coming');
 });
 
+it('a job shows once: one in the three days is left out of Upkeep, and watering due today is left to the Garden card', async () => {
+  const { upkeep } = await import('../src/upkeep.ts');
+  const { garden } = await import('../src/garden.ts');
+  const jobs = upkeep(db, owner, clock);
+  await jobs.create({ name: 'Wipe the counters', kind: 'chore', every_n: 1, every_unit: 'week', first_due: TODAY });
+  await jobs.create({ name: 'Furnace filter', every_n: 3, every_unit: 'month', first_due: '2046-03-10' }); // five days off: not in the three days
+  await garden(db, owner, clock).addPlant({ name: 'Tomatoes', planted_on: '2046-02-20', water_every: 3 });   // late, so due today
+  // No Garden card yet: the watering is a line of today, and Upkeep holds only what the three days don't.
+  let s = await front.summary();
+  expect(s.cards).not.toContain('garden');
+  expect(s.days[0]!.entries.filter((e) => e.kind === 'upkeep').map((e) => e.title)).toEqual(['Water Tomatoes', 'Wipe the counters']);
+  expect(s.upkeep.map((j) => j.name)).toEqual(['Furnace filter']);
+  // With the Garden card, the watering is its to show. It still stays out of Upkeep.
+  await life(db, owner, clock).saveProfile(['planning', 'keeping', 'gardening']);
+  s = await front.summary();
+  expect(s.cards).toContain('garden');
+  expect(s.days[0]!.entries.filter((e) => e.kind === 'upkeep').map((e) => e.title)).toEqual(['Wipe the counters']);
+  expect(s.upkeep.map((j) => j.name)).toEqual(['Furnace filter']);
+  // With the three days hidden, Upkeep holds them all again.
+  s = await front.saveCards(['days']);
+  expect(s.upkeep.map((j) => j.name).sort()).toEqual(['Furnace filter', 'Water Tomatoes', 'Wipe the counters']);
+});
+
 it('Coming up holds a renewal or a yearly job coming due in two months, not chores, bills or jobs far off', async () => {
   const { upkeep } = await import('../src/upkeep.ts');
   const jobs = upkeep(db, owner, clock);
