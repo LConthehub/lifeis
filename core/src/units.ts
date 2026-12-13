@@ -72,7 +72,7 @@ const FRACTIONS = new Map<string, number>([
 ]);
 
 const F = '½⅓⅔¼¾⅕⅖⅗⅘⅙⅚⅛⅜⅝⅞';
-const NUMBER = `(?:\\d+\\s+\\d+/\\d+|\\d+/\\d+|\\d+(?:[.,]\\d+)?\\s*[${F}]|\\d+(?:[.,]\\d+)?|[${F}])`;
+const NUMBER = `(?:[1-9]\\d{0,2}(?:,\\d{3})+(?:\\.\\d+)?|\\d+-\\d+/\\d+|\\d+\\s+\\d+/\\d+|\\d+/\\d+|\\d+(?:[.,]\\d+)?\\s*[${F}]|\\d+(?:[.,]\\d+)?|[${F}])`;
 const AMOUNT = new RegExp(`^\\s*(?<a>${NUMBER})(?:\\s*(?:-|–|to)\\s*(?<b>${NUMBER}))?\\s*`);
 
 // The unit words a line is tried against, longest first, so "fl oz" is found before "oz" and "cups" before "c".
@@ -83,7 +83,10 @@ const CANDIDATES = [...TABLE.keys(), ...OWN.keys()]
 /** The number in "1 1/2", "½", "1½", "2,5". Throws on a fraction over zero. */
 function number(text: string): number {
   let total = 0;
-  for (const part of text.trim().replace(',', '.').split(/\s+/).filter(Boolean)) {
+  // "1-1/2" is one and a half, and "1,000" is a thousand; "2,5" is still two and a half.
+  const plain = text.trim().replace(/^(\d+)-(\d+\/\d+)$/, '$1 $2');
+  const thousands = /^[1-9]\d{0,2}(?:,\d{3})+(?:\.\d+)?$/.test(plain);
+  for (const part of (thousands ? plain.replace(/,/g, '') : plain.replace(',', '.')).split(/\s+/).filter(Boolean)) {
     if (part.includes('/')) {
       const [top, bottom] = part.split('/');
       if (Number(bottom) === 0) throw new RangeError('a fraction over zero');
@@ -105,7 +108,8 @@ function number(text: string): number {
 /** What a unit is, or null for no unit. A unit of its own is its own kind. */
 export function unitInfo(unitName: string | null | undefined): UnitInfo | null {
   if (!unitName) return null;
-  const u = unitName.trim().toLowerCase().replace(/\.+$/, '');
+  // A capital T is a tablespoon and a small t is a teaspoon.
+  const u = /^T\.*$/.test(unitName.trim()) ? 'tbsp' : unitName.trim().toLowerCase().replace(/\.+$/, '');
   const known = TABLE.get(u) ?? LENGTHS.get(u);
   if (known) return known;
   const own = OWN.get(u) ?? u;
@@ -175,7 +179,13 @@ export function parseLine(line: string): ParsedLine {
     const bracket = size ? size[1]! : null;
     if (size) rest = rest.slice(size[0].length);
     const lowered = rest.toLowerCase();
-    for (const { word, starts } of CANDIDATES) {
+    // A capital T on its own ("1 T butter") is a tablespoon; "T-bone" and "Tomato" are not units.
+    const capital = /^T(?:\.(?=\s|$|,)|(?=\s|$|,))/.exec(rest);
+    if (capital) {
+      unitName = 'tbsp';
+      rest = rest.slice(capital[0].length).replace(/^[. ]+/, '');
+    }
+    for (const { word, starts } of unitName ? [] : CANDIDATES) {
       if (starts.test(lowered)) {
         unitName = canonical(word);
         rest = rest.slice(word.length).replace(/^[. ]+/, '');
