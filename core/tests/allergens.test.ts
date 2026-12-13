@@ -269,3 +269,33 @@ it('a food checked before the words grew gets the new words worked out again fro
   // Text is the only thing the stored result is joined with: nothing in the database changed.
   expect(JSON.parse((await db.get<{ allergen_found: string }>('SELECT allergen_found FROM ingredients WHERE id = ?', [food]))!.allergen_found)).toEqual([{ allergen: 'dairy', word: 'milk' }]);
 });
+
+it('a comma, a bullet or a new line keeps two foods apart: "soy, milk" is soy and milk, not soy milk', () => {
+  for (const label of ['CONTAINS: SOY, MILK.', 'Wheat, Tree Nuts, Milk', 'Rice, milk, sugar', 'Soy/milk', 'Soy & milk', 'Soy • Milk', 'Soy; milk', 'Soy - milk', 'Soy (milk)', 'Soy\nMilk\nSugar', 'Coconut\r\nMilk', 'Almond, milk', 'Oat,milk']) {
+    expect(found(label, 'dairy'), label).toContain('milk');
+  }
+  expect(found('Sugar, cocoa, butter, salt', 'dairy')).toContain('butter');
+  expect(found('Coconut, flour, sugar', 'wheat')).toContain('flour');
+  // The real ones are still skipped, with or without a comma after them.
+  for (const label of ['soy milk', 'Coconut milk, sugar', 'cocoa butter, sugar', 'peanut butter', 'cream of tartar']) expect(found(label, 'dairy'), label).toEqual([]);
+  // A phrase broken over two lines of a label is still found.
+  expect(found('may contain tree\nnuts', 'tree-nuts')).toContain('tree nut');
+});
+
+it('every phrase that is skipped for an allergen is not skipped when a comma splits it before a watched word', () => {
+  for (const a of ALLERGENS) for (const phrase of a.except ?? []) {
+    const words = phrase.split(/\s+/);
+    for (let cut = 1; cut < words.length; cut += 1) {
+      const rest = words.slice(cut).join(' ');
+      const alone = findWords(rest, terms(a.key)).map((h) => h.word);
+      const split = findWords(`${words.slice(0, cut).join(' ')}, ${rest}`, terms(a.key)).map((h) => h.word);
+      for (const w of alone) expect(split, `${phrase} split at ${cut}`).toContain(w);
+    }
+  }
+});
+
+it('words run together are found', () => {
+  expect(found('milkfat, sugar', 'dairy')).toEqual(['milkfat']);
+  expect(found('eggwhite powder', 'eggs')).toEqual(['eggwhite']);
+  expect(found('wheatflour', 'wheat')).toEqual(['wheatflour']);
+});
