@@ -80,7 +80,9 @@ export function installReach({ axios, document, window, t = (x) => x, lockAfterM
         }
         const run = go();
         inflight.set(key, run);
-        const clear = () => { if (inflight.get(key) === run) inflight.delete(key); };
+        // Forgotten when it ends, or when the wait is over (a save that never answers must not swallow every retry after it).
+        const forget = setTimeout(() => { if (inflight.get(key) === run) inflight.delete(key); }, lockMostMs);
+        const clear = () => { clearTimeout(forget); if (inflight.get(key) === run) inflight.delete(key); };
         run.then(clear, clear);
         return run;
       };

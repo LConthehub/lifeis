@@ -5,7 +5,7 @@ import axios from '../../frontend/node_modules/axios/index.js';
 // @ts-expect-error a page-side file, plain JavaScript with no types
 import { installReach } from '../../frontend/src/reach.js';
 
-function page() {
+function page(options: Record<string, unknown> = {}) {
   const sent: { url: string; body: string; answer: () => void; fail: () => void }[] = [];
   const http: any = axios.create({
     adapter: (cfg: any) => new Promise((ok, bad) => {
@@ -13,7 +13,7 @@ function page() {
     }),
   });
   const document: any = { body: { appendChild() {} }, addEventListener() {}, createElement: () => ({ setAttribute() {}, addEventListener() {}, append() {}, remove() {} }) };
-  installReach({ axios: Object.assign(http, { getAdapter: axios.getAdapter }), document, window: {} });
+  installReach({ axios: Object.assign(http, { getAdapter: axios.getAdapter }), document, window: {}, ...options });
   return { http, sent };
 }
 const moment = () => new Promise((r) => setTimeout(r, 5));
@@ -43,4 +43,21 @@ it('two different lines both go at once, and a failure reaches both taps', async
   await one;
   await expect(two).rejects.toThrow('Network Error');
   await expect(twoAgain).rejects.toThrow('Network Error');
+});
+
+it('a save that never answers stops absorbing retries once the wait is over, so the person can try again', async () => {
+  const { http, sent } = page({ lockMostMs: 40 });
+  http.post('/api/kitchen/grocery', { label: 'milk' }).catch(() => {});
+  await moment();
+  const quick = http.post('/api/kitchen/grocery', { label: 'milk' }); // still within the wait: joins the first
+  await moment();
+  expect(sent).toHaveLength(1);
+  await new Promise((r) => setTimeout(r, 60));
+  const retry = http.post('/api/kitchen/grocery', { label: 'milk' }); // the first is stuck for good: this one is really sent
+  await moment();
+  expect(sent).toHaveLength(2);
+  sent[1]!.answer();
+  await retry;
+  sent[0]!.answer();
+  await quick;
 });
