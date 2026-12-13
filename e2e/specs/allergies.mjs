@@ -101,7 +101,7 @@ await page.screenshot({ path: shots + '/allergy-5-label-375.png' });
 await dialog.locator('[data-label-text]').fill('Rice, salt');
 await dialog.locator('[data-label-run]').click(); await wait(1000);
 const clear = await dialog.locator('[data-label-result]').innerText();
-say('a check with nothing found says so and says labels change', /none of your watched words found\. Labels change, so check it each time\./.test(clear));
+say('a check with nothing found says so and says labels change', /none of your watched words found\. It knows English and Spanish words only\. Labels change, so check it each time\./.test(clear));
 await dialog.locator('[data-label-text]').fill('Wheat flour, whey powder');
 await dialog.locator('[data-label-run]').click(); await wait(1000);
 await page.keyboard.press('Escape'); await wait(300);

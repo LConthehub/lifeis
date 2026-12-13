@@ -161,6 +161,71 @@ export const ALLERGENS: Allergen[] = [
   },
 ];
 
+// ---------- Spanish label words (US and Mexican labels) ----------
+// Accents do not matter: matching strips them, so "maní" and "mani" are the same word. A plural is found from the singular.
+const NO = (...what: string[]) => what.flatMap((w) => [`sin ${w}`, `libre de ${w}`]);
+const SPANISH: Record<string, { words: string[]; except: string[] }> = {
+  dairy: {
+    words: ['leche', 'mantequilla', 'crema', 'queso', 'suero', 'suero de leche', 'caseina', 'caseinato', 'lactosa', 'lactosuero', 'lacteo', 'yogur', 'nata', 'requeson', 'helado', 'leche en polvo', 'crema agria',
+      'media crema', 'queso crema', 'crema de leche', 'natilla', 'cuajada', 'leche condensada', 'leche evaporada'],
+    except: ['leche de coco', 'leche de almendra', 'leche de avena', 'leche de soya', 'leche de soja', 'leche de arroz', 'leche de anacardo', 'leche de nuez', 'crema de coco', 'crema de tartaro', 'crema de trigo',
+      'crema de arroz', 'crema de cacahuate', 'crema de almendra', 'crema de avellana', 'nata de coco', 'mantequilla de cacahuate', 'mantequilla de mani', 'mantequilla de almendra', 'mantequilla de nuez',
+      'mantequilla de cacao', 'mantequilla de karite', 'mantequilla de anacardo', ...NO('leche', 'lactosa', 'lacteos')],
+  },
+  eggs: {
+    words: ['huevo', 'yema', 'clara de huevo', 'mayonesa', 'merengue', 'albumina', 'ovoalbumina', 'lisozima', 'ovomucoide', 'ponche de huevo', 'huevo en polvo'],
+    except: ['mayonesa vegana', ...NO('huevo')],
+  },
+  peanuts: {
+    words: ['cacahuate', 'cacahuete', 'mani', 'aceite de cacahuate'],
+    except: NO('cacahuate', 'cacahuete', 'mani'),
+  },
+  'tree-nuts': {
+    words: ['nuez', 'almendra', 'anacardo', 'pistache', 'pistacho', 'avellana', 'pacana', 'pecana', 'pinon', 'castana', 'marzapan', 'mazapan', 'frutos secos', 'fruto seco', 'nuez de la india', 'nuez de brasil', 'nuez de castilla'],
+    except: ['nuez moscada', 'castana de agua', ...NO('nueces', 'nuez', 'frutos secos')],
+  },
+  wheat: {
+    words: ['trigo', 'harina', 'cebada', 'centeno', 'semola', 'cuscus', 'espelta', 'salvado', 'fideo', 'espagueti', 'macarron', 'pan blanco', 'pan integral', 'pan molido', 'pan rallado', 'pan de caja', 'pan tostado',
+      'pan dulce', 'pan de trigo', 'empanizador', 'galleta'],
+    except: ['trigo sarraceno', 'harina de trigo sarraceno', 'harina de maiz', 'harina de arroz', 'harina de almendra', 'harina de coco', 'harina de avena', 'harina de garbanzo', 'harina de tapioca', 'harina de papa',
+      'harina de yuca', 'harina de nixtamal', 'tortilla de maiz', 'pasta de arroz', 'fideos de arroz', 'galleta de arroz', 'pan sin gluten', 'pasta sin gluten', 'galleta sin gluten', 'harina sin gluten',
+      'tortilla sin gluten', 'fideo sin gluten', ...NO('gluten', 'trigo')],
+  },
+  soy: {
+    words: ['soja'],
+    except: NO('soya', 'soja'),
+  },
+  fish: {
+    words: ['pescado', 'atun', 'bacalao', 'sardina', 'anchoa', 'caballa', 'trucha', 'merluza', 'huachinango', 'mojarra', 'robalo', 'lubina', 'arenque', 'abadejo', 'pez espada', 'bagre', 'salsa inglesa', 'salsa de pescado',
+      'aceite de pescado', 'pez'],
+    except: NO('pescado'),
+  },
+  shellfish: {
+    words: ['mariscos', 'marisco', 'camaron', 'gamba', 'langostino', 'cangrejo', 'jaiba', 'langosta', 'almeja', 'mejillon', 'ostion', 'ostra', 'vieira', 'calamar', 'pulpo', 'sepia', 'abulon', 'crustaceo', 'molusco',
+      'salsa de ostion', 'salsa de ostra'],
+    except: ['hongo ostra', 'hongos ostra', 'seta ostra', 'setas ostra', ...NO('mariscos', 'marisco')],
+  },
+  sesame: {
+    words: ['ajonjoli', 'sesamo', 'tahina', 'semilla de ajonjoli', 'aceite de ajonjoli'],
+    except: NO('ajonjoli', 'sesamo'),
+  },
+};
+for (const a of ALLERGENS) {
+  const more = SPANISH[a.key];
+  if (!more) continue;
+  a.words.push(...more.words);
+  a.except.push(...more.except);
+}
+// A Spanish word gets the swap of its English twin.
+const TWINS: Record<string, [string, string][]> = {
+  dairy: [['leche', 'milk'], ['mantequilla', 'butter'], ['crema', 'cream'], ['queso', 'cheese'], ['yogur', 'yogurt'], ['helado', 'ice cream']],
+  eggs: [['huevo', 'egg'], ['mayonesa', 'mayonnaise'], ['merengue', 'meringue']],
+  wheat: [['harina', 'flour'], ['galleta', 'cracker']],
+  soy: [['soja', 'soy']],
+  sesame: [['tahina', 'tahini']],
+};
+for (const a of ALLERGENS) for (const [spanish, english] of TWINS[a.key] ?? []) if (a.swaps[english]) a.swaps[spanish] = a.swaps[english]!;
+
 const byKey = new Map(ALLERGENS.map((a) => [a.key, a]));
 export const allergenOf = (key: string): Allergen | undefined => byKey.get(key);
 
@@ -168,12 +233,14 @@ export const allergenOf = (key: string): Allergen | undefined => byKey.get(key);
 
 /** Lowercase letters and digits only, in words: "Butter-milk (2%)" becomes ["butter", "milk", "2"]. */
 export function tokens(text: string): string[] {
-  return text.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().replace(/['’]/g, '').split(/[^a-z0-9]+/).filter(Boolean);
+  return text.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().replace(/œ/g, 'oe').replace(/æ/g, 'ae').replace(/ß/g, 'ss').replace(/['’]/g, '').split(/[^a-z0-9]+/).filter(Boolean);
 }
 
 /** The same word, allowing a plural on the text's side: milk and milks, berry and berries, egg and eggs. */
 function same(seen: string, wanted: string): boolean {
   if (seen === wanted || seen === `${wanted}s` || seen === `${wanted}es`) return true;
+  // Spanish: nuez, nueces.
+  if (wanted.endsWith('z') && seen === `${wanted.slice(0, -1)}ces`) return true;
   return wanted.length > 2 && wanted.endsWith('y') && seen === `${wanted.slice(0, -1)}ies`;
 }
 
@@ -254,20 +321,46 @@ export function resultLine(day: string, found: { allergen: string; word: string 
       ? `Checked on ${when}: could not read all of this label. No watched words were found in the part that could be read. Read the rest yourself.`
       : `Checked on ${when}: found ${words}. Life Is could not read part of this label, so read the rest yourself.`;
   }
-  if (found.length === 0) return `Checked on ${when}: none of your watched words found. ${CHECK_AGAIN}`;
+  if (found.length === 0) return `Checked on ${when}: none of your watched words found. It knows English and Spanish words only. ${CHECK_AGAIN}`;
   return `Checked on ${when}: found ${words}`;
 }
 
-/** How much of a label the check could read: all of it, part of it (some letters it has no words for), or none. */
+/** How much of a label the check could read: all of it, part of it (letters or words it has no list for), or none. */
 export type Readable = 'ok' | 'partly' | 'none';
+
+/**
+ * Common label words of other languages that use the same letters (French, German, Italian, Portuguese, Dutch). Words that
+ * are also English or Spanish are left out ("farina", "sale", "latte"). One of them means the label is not in a language
+ * the word lists know.
+ */
+const OTHER_LANGUAGE = new Set([
+  'lait', 'oeufs', 'oeuf', 'farine', 'ble', 'sucre', 'beurre', 'arachides', 'noix', 'poisson', 'crevettes', 'avoine', 'huile', 'fromage', 'contient', 'peut',
+  'zutaten', 'milch', 'eier', 'weizenmehl', 'weizen', 'zucker', 'salz', 'enthalt', 'spuren', 'nusse', 'erdnusse', 'haselnusse', 'sojabohnen', 'mehl', 'kase', 'fisch', 'krebstiere',
+  'ingredienti', 'uova', 'zucchero', 'frumento', 'noci', 'arachidi', 'pesce', 'formaggio', 'burro',
+  'leite', 'ovos', 'farinha', 'acucar', 'amendoim', 'amendoins', 'castanhas', 'peixe', 'manteiga', 'contem', 'conter',
+  'melk', 'eieren', 'tarwe', 'suiker', 'zout', 'pindas', 'noten', 'ingredienten', 'bevat',
+]);
+
+/** A Greek letter standing alone against Latin letters or digits, as in "β-carotene", "α-tocopherol" or "30 μg". */
+function lonelyGreek(chars: string[], at: number): boolean {
+  if (!/\p{Script=Greek}/u.test(chars[at]!)) return false;
+  const isLatin = (ch: string | undefined) => ch !== undefined && /[\p{Script=Latin}\d]/u.test(ch);
+  const isOtherLetter = (ch: string | undefined) => ch !== undefined && /\p{L}/u.test(ch) && !/\p{Script=Latin}/u.test(ch);
+  if (isOtherLetter(chars[at - 1]) || isOtherLetter(chars[at + 1])) return false;
+  const after = /[-‐‑]/.test(chars[at + 1] ?? '') ? chars[at + 2] : chars[at + 1];
+  const before = /[-‐‑]/.test(chars[at - 1] ?? '') ? chars[at - 2] : chars[at - 1];
+  return isLatin(after) || isLatin(before);
+}
+
 export function readableOf(text: string): Readable {
-  const letters = [...text.normalize('NFD').replace(/[̀-ͯ]/g, '')].filter((ch) => /\p{L}/u.test(ch));
+  const chars = [...text.normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/ø/gi, 'o')];
+  const letters = chars.map((ch, i) => ({ ch, i })).filter((l) => /\p{L}/u.test(l.ch));
   if (letters.length === 0) return 'none';
-  const odd = letters.filter((ch) => !/[a-zA-Z]/.test(ch));
-  if (odd.length === letters.length) return 'none';
-  if (odd.length === 0) return 'ok';
-  const longRun = /(?:[^\P{L}a-zA-Z]){2,}/u.test(text.normalize('NFD').replace(/[̀-ͯ]/g, ''));
-  return longRun || odd.length / letters.length >= 0.2 ? 'partly' : 'ok';
+  const latin = letters.filter((l) => /\p{Script=Latin}/u.test(l.ch));
+  if (latin.length === 0) return 'none';
+  // Any letter from another writing system (not a lone Greek letter) means part of the label is in words the lists do not have.
+  if (letters.some((l) => !/\p{Script=Latin}/u.test(l.ch) && !lonelyGreek(chars, l.i))) return 'partly';
+  return tokens(text).some((w) => OTHER_LANGUAGE.has(w)) ? 'partly' : 'ok';
 }
 
 // ---------- the household's choices ----------
@@ -473,6 +566,10 @@ export function allergies(db: Db, viewer: number, clock: Clock = () => new Date(
         `SELECT id, name, allergen_checked_on, allergen_found, allergen_text FROM ingredients WHERE ${within('owner_id', ids)} AND allergen_checked_on IS NOT NULL`)).map((r) => {
         let found: Hit[] = [];
         try { found = JSON.parse(r.allergen_found ?? '[]') as Hit[]; } catch { found = []; }
+        // A label checked before the lists grew is worked out again from its kept text with the words watched now, joined with what was stored.
+        if (r.allergen_text) {
+          for (const h of findWords(r.allergen_text, terms)) if (!found.some((f) => f.allergen === h.allergen && f.word === h.word)) found = [...found, h];
+        }
         // The kept text says how much could be read, so no stored result needs to change.
         const readable = r.allergen_text ? readableOf(r.allergen_text) : 'ok';
         return { ingredient_id: r.id, name: r.name, checked_on: r.allergen_checked_on, found, readable, text: r.allergen_text, line: r.allergen_checked_on ? resultLine(r.allergen_checked_on, found, readable) : null };
