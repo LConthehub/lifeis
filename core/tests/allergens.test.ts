@@ -162,7 +162,7 @@ it('a label check keeps the day and what was found on the food, and never promis
   expect((await a.status()).foods[0]).toMatchObject({ name: 'Crackers', checked_on: '2046-12-09', text: 'Flour, salt, WHEY powder, palm oil' });
   day = '2046-12-10';
   const clear = await a.check('Rice, salt', food);
-  expect(clear.line).toBe('Checked on Dec 10: none of your watched words found. Labels change, so check it each time.');
+  expect(clear.line).toBe('Checked on Dec 10: none of your watched words found. It knows English and Spanish words only. Labels change, so check it each time.');
   for (const line of [hit.line, clear.line, resultLine('2046-12-09', [])]) expect(line).not.toMatch(/safe|free of|-free|free from|allergen-free|dairy free/i);
   await expect(a.check('', food)).rejects.toEqual(problem(400));
   await expect(a.check('milk', 999)).rejects.toEqual(problem(404));
@@ -183,4 +183,89 @@ it('a grocery line says to check the label when its name is a watched word or it
   // Checked and nothing found: not flagged by that check alone.
   await a.check('wheat', crackers);
   expect(await label((await a.status()).grocery_ids)).toEqual(['Milk']);
+});
+
+async function watchAll(a: ReturnType<typeof allergies>) {
+  for (const x of ALLERGENS) await a.watch(x.key, true);
+}
+
+it('reads Spanish labels: milk, eggs, nuts, wheat, soy, with and without accents', async () => {
+  const a = allergies(db, ana, clock);
+  await watchAll(a);
+  const words = async (t: string) => (await a.check(t, null)).found.map((f) => f.word).sort();
+  expect(await words('CONTIENE LECHE Y NUECES')).toEqual(['leche', 'nuez']);
+  expect(await words('Ingredientes: harina de trigo, leche, huevo, cacahuate, soya')).toEqual(['cacahuate', 'harina', 'huevo', 'leche', 'soya', 'trigo']);
+  expect(await words('Contiene: cacahuete, mani, soja, ajonjolí, sésamo, camarón, mariscos')).toEqual(['ajonjoli', 'cacahuete', 'camaron', 'mani', 'mariscos', 'sesamo', 'soja']);
+  expect(await words('crema, suero de leche, caseína, mantequilla, queso')).toEqual(['caseina', 'crema', 'mantequilla', 'queso', 'suero de leche']);
+  expect(await words('cebada, centeno, gluten, nueces, almendras')).toEqual(['almendra', 'cebada', 'centeno', 'gluten', 'nuez']);
+  expect(await words('Atún y bacalao con gambas')).toEqual(['atun', 'bacalao', 'gamba']);
+});
+
+it('Spanish exceptions skip only their own words', async () => {
+  const a = allergies(db, ana, clock);
+  await watchAll(a);
+  const words = async (t: string) => (await a.check(t, null)).found.map((f) => f.word).sort();
+  expect(await words('nuez moscada, sal')).toEqual([]);
+  expect(await words('leche de coco, sal')).toEqual([]);
+  expect(await words('leche de almendra')).toEqual(['almendra']);
+  expect(await words('galletas sin gluten, sal')).toEqual([]);
+  expect(await words('sin gluten, libre de lactosa, nuez moscada, leche, huevo')).toEqual(['huevo', 'leche']);
+  expect(await words('nuez moscada y nueces')).toEqual(['nuez']);
+  expect(await words('mantequilla de cacahuate')).toEqual(['cacahuate']);
+});
+
+it('the new Spanish words do not flag ordinary English labels or recipe lines', () => {
+  const all = ALLERGENS.map((x) => x.key);
+  for (const line of ['1 tbsp oil for the pan', 'Heat a pan over medium heat', 'salt, sugar, vinegar, cocoa, rice, corn, water', '1 sal', 'Clara added vanilla', 'a nata de coco-free', 'pasta water, natural flavor', 'monkey bread']) {
+    const hits = found(line, ...all).filter((w) => !['pasta', 'bread', 'nut'].includes(w));
+    expect(hits, line).toEqual([]);
+  }
+});
+
+it('a label in another language is at best partly read, never a plain none found', async () => {
+  const a = allergies(db, ana, clock);
+  await watchAll(a);
+  for (const label of ['Ingrédients: lait, œufs, arachides', 'Zutaten: Weizenmehl, Milch, Eier', 'Ingredienti: farina, uova, zucchero', 'Ingredientes: leite, ovos, amendoim', 'Ingrediënten: melk, eieren, suiker']) {
+    const r = await a.check(label, null);
+    expect(r.readable, label).not.toBe('ok');
+    expect(r.line, label).not.toMatch(/none of your watched words/);
+  }
+  // English and Spanish labels are still fully read.
+  expect((await a.check('Sugar, salt, water', null)).readable).toBe('ok');
+  expect((await a.check('Ingredientes: azúcar, sal, agua', null)).readable).toBe('ok');
+});
+
+it('a letter from another script makes it partly read, but a lone Greek letter on an English label does not', async () => {
+  const a = allergies(db, ana, clock);
+  await watchAll(a);
+  const sugar = await a.check('Sugar, salt. Contains 卵', null);
+  expect(sugar.readable).toBe('partly');
+  expect(sugar.line).not.toMatch(/none of your watched words/);
+  expect((await a.check('Sugar, Кефир, salt', null)).readable).toBe('partly');
+  expect((await a.check('Water, β-carotene, α-tocopherol, vitamin B12 (30 μg)', null)).readable).toBe('ok');
+  expect((await a.check('Jalapeño, crème, Nestlé, rice', null)).readable).toBe('ok');
+});
+
+it('the plain none found line says the check knows English and Spanish words only', async () => {
+  const a = allergies(db, ana, clock);
+  await a.watch('dairy', true);
+  const clear = await a.check('Rice, salt', null);
+  expect(clear.line).toBe('Checked on Dec 9: none of your watched words found. It knows English and Spanish words only. Labels change, so check it each time.');
+});
+
+it('a food checked before the words grew gets the new words worked out again from its kept text, joined with what was stored', async () => {
+  const a = allergies(db, ana, clock);
+  const cook = kitchen(db, ana, clock);
+  await cook.savePantry({ name: 'Cake mix', quantity: 1, unit: 'box' });
+  const food = (await db.get<{ id: number }>("SELECT id FROM ingredients WHERE name = 'Cake mix'"))!.id;
+  await a.watch('eggs', true);
+  await a.watch('dairy', true);
+  await db.run('UPDATE ingredients SET allergen_checked_on = ?, allergen_found = ?, allergen_text = ? WHERE id = ?',
+    ['2046-12-01', JSON.stringify([{ allergen: 'dairy', word: 'milk' }]), 'milk powder, egg substitute, sugar', food]);
+  const row = (await a.status()).foods[0]!;
+  expect(row.found.map((f) => f.word).sort()).toEqual(['egg', 'milk', 'milk powder']);
+  expect(row.line).toMatch(/found/);
+  expect(row.line).not.toMatch(/none of your watched words/);
+  // Text is the only thing the stored result is joined with: nothing in the database changed.
+  expect(JSON.parse((await db.get<{ allergen_found: string }>('SELECT allergen_found FROM ingredients WHERE id = ?', [food]))!.allergen_found)).toEqual([{ allergen: 'dairy', word: 'milk' }]);
 });
