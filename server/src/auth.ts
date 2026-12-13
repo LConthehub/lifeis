@@ -170,6 +170,13 @@ export async function deleteUserSessions(db: Db, userId: number, keepToken?: str
  * database (table login_throttle), so restarting Life Is doesn't give a guesser a fresh start. A key that
  * has had no failure for a day is forgotten.
  */
+/**
+ * Stands in for the address when every visitor looks like the same one (behind a proxy Life Is was not told to trust).
+ * One count for them all, with ten times the free tries, so one visitor's wrong keys can't lock every key and connection
+ * at once, yet a great many wrong ones still slow guessing down.
+ */
+export const SHARED_ASKER = '*shared*';
+
 export class LoginThrottle {
   static readonly MAX_LOCK_SECONDS = 15 * 60;
   static readonly MAX_TRACKED = 10_000; // so a flood of made-up usernames can't fill the database
@@ -204,8 +211,9 @@ export class LoginThrottle {
       }
       const row = await tx.get<{ failures: number }>('SELECT failures FROM login_throttle WHERE key = ?', [this.key(key)]);
       const failures = (row?.failures ?? 0) + 1;
-      const until = failures >= this.freeAttempts
-        ? now + Math.min(2 ** Math.min(failures - this.freeAttempts + 1, 20), LoginThrottle.MAX_LOCK_SECONDS)
+      const free = key === SHARED_ASKER ? this.freeAttempts * 10 : this.freeAttempts;
+      const until = failures >= free
+        ? now + Math.min(2 ** Math.min(failures - free + 1, 20), LoginThrottle.MAX_LOCK_SECONDS)
         : 0;
       await tx.run(
         `INSERT INTO login_throttle (key, failures, locked_until, updated_at) VALUES (?, ?, ?, ?)

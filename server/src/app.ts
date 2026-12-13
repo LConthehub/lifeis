@@ -496,7 +496,7 @@ export function createApp(options: Options) {
       if (options.demo) throw new Refusal(403, "Voice keys don't work in the demo");
       // Only for an address that is real, so a typo is not counted as a wrong key.
       if (!routes.some(([m, pattern]) => m === method && pattern.test(path))) throw new Refusal(404, 'Not found');
-      key = await useKey(db, bearer(req.headers.authorization), visitorIp(req, proxies), clock);
+      key = await useKey(db, bearer(req.headers.authorization), await asker(req), clock);
       const owner = await db.get<{ id: number; username: string; name: string; is_admin: number; kind: auth.User['kind'] }>(
         `SELECT u.id, u.username, ${shownName('u')} AS name, u.is_admin, u.kind FROM users u WHERE u.id = ?`, [key.owner]);
       if (!owner) throw new Refusal(401, REFUSED);
@@ -505,7 +505,7 @@ export function createApp(options: Options) {
       // An API key (apiKeys.ts): only the parts its owner checked, as that person, and never with a cookie.
       if (options.demo) throw new Refusal(403, "API keys don't work in the demo");
       if (!routes.some(([m, pattern]) => m === method && pattern.test(path))) throw new Refusal(404, 'Not found');
-      const used = await useApiKey(db, bearer(req.headers.authorization), method, path, visitorIp(req, proxies), clock);
+      const used = await useApiKey(db, bearer(req.headers.authorization), method, path, await asker(req), clock);
       const owner = await db.get<{ id: number; username: string; name: string; is_admin: number; kind: auth.User['kind'] }>(
         `SELECT u.id, u.username, ${shownName('u')} AS name, u.is_admin, u.kind FROM users u WHERE u.id = ?`, [used.owner]);
       // Only adults make keys, for themselves or for a kid (a kid key, checked in useApiKey); a key whose owner is no longer one stops.
@@ -565,6 +565,8 @@ export function createApp(options: Options) {
       .map((h) => ({ key: h.key, label: h.label, by: given.find((g) => g.part === h.parts[0])?.by ?? null }));
   }
 
+  /** Who a wrong key is counted against: the visitor's address, or one shared count when every visitor looks alike (see sharedAddress). */
+  const asker = async (req: IncomingMessage) => (await sharedAddress(req, proxies, db, clock)) ? auth.SHARED_ASKER : visitorIp(req, proxies);
   const connectorAddresses = connectorPublic(db, { clock, demo: Boolean(options.demo) });
 
   async function handle(req: IncomingMessage, res: ServerResponse): Promise<void> {
@@ -591,7 +593,7 @@ export function createApp(options: Options) {
       } else if (connectorAddresses.owns(path)) {
         // An AI app's own addresses: no cookie is read, and the cross-site check of /api doesn't apply (a token is the only key).
         const host = req.headers.host ? String(req.headers.host).slice(0, 200) : undefined;
-        reply = await connectorAddresses.answer(req, path, { ip: visitorIp(req, proxies), origin: host && /^[\w.\-:[\]]+$/.test(host) ? `${isHttps(req) ? 'https' : 'http'}://${host}` : undefined });
+        reply = await connectorAddresses.answer(req, path, { ip: await asker(req), origin: host && /^[\w.\-:[\]]+$/.test(host) ? `${isHttps(req) ? 'https' : 'http'}://${host}` : undefined });
       } else if (feed && (req.method === 'GET' || req.method === 'HEAD')) {
         const host = String(req.headers.host ?? '');
         const text = await feedFor(db, feed[1]!, clock, /^[\w.\-:[\]]+$/.test(host) ? `${isHttps(req) ? 'https' : 'http'}://${host}` : '');

@@ -107,3 +107,30 @@ it('a nearby sender that carries a forwarding header, and is not a named proxy, 
   expect(await sharedAddress(fake('172.18.0.2', {}), none, database.db, () => time)).toBe(false);
   expect(await database.db.get('SELECT value FROM settings WHERE key = ?', [FORWARDED_SETTING])).toBeTruthy();
 });
+
+it('wrong keys from one visitor behind a proxy Life Is was not told to trust do not lock every key and connection, but guessing is still limited', async () => {
+  const setup = await ask('POST', '/api/auth/setup', { username: 'Owner', password: PASSWORD });
+  const admin = setup.cookie;
+  const personal = (await ask('POST', '/api/keys', { name: 'Siri', can: ['groceries_read'], password: PASSWORD }, {}, admin)).json.key as string;
+  const api = (await ask('POST', '/api/api-keys', { name: 'Script', grants: { groceries: 'change' }, password: PASSWORD }, {}, admin)).json.key as string;
+  await database.db.run("INSERT INTO settings (key, value) VALUES ('ai_connector', '1')");
+  const guess = (n: number) => 'lik_' + String(n).padStart(43, 'x');
+  expect([(await fetch(base + '/api/voice/groceries', { headers: { Authorization: `Bearer ${guess(0)}` } })).status, (await fetch(base + '/api/kitchen/grocery', { headers: { Authorization: `Bearer lip_${'y'.repeat(43)}` } })).status, (await fetch(base + '/mcp', { method: 'POST', headers: { Authorization: `Bearer lia_${'z'.repeat(43)}`, 'Content-Type': 'application/json' }, body: '{}' })).status]).toEqual([401, 401, 401]);
+  for (let i = 0; i < 30; i += 1) {
+    expect((await fetch(base + '/api/voice/groceries', { headers: { Authorization: `Bearer ${guess(i)}`, 'X-Forwarded-For': '203.0.113.9' } })).status).toBe(401);
+    expect((await fetch(base + '/api/kitchen/grocery', { headers: { Authorization: `Bearer lip_${'y'.repeat(43)}`, 'X-Forwarded-For': '203.0.113.9' } })).status).toBe(401);
+    expect((await fetch(base + '/mcp', { method: 'POST', headers: { Authorization: `Bearer lia_${String(i).padStart(43, 'z')}`, 'X-Forwarded-For': '203.0.113.9', 'Content-Type': 'application/json' }, body: '{}' })).status).toBe(401);
+  }
+  // The real ones still work for the household, from the same (proxy) address.
+  expect((await fetch(base + '/api/voice/groceries', { headers: { Authorization: `Bearer ${personal}`, 'X-Forwarded-For': '198.51.100.4' } })).status).toBe(200);
+  expect((await fetch(base + '/api/kitchen/grocery', { headers: { Authorization: `Bearer ${api}`, 'X-Forwarded-For': '198.51.100.4' } })).status).toBe(200);
+  // But guessing is not free: a great many wrong ones do slow things down.
+  let slowed = false;
+  for (let i = 0; i < 400 && !slowed; i += 1) slowed = (await fetch(base + '/api/voice/groceries', { headers: { Authorization: `Bearer ${guess(1000 + i)}`, 'X-Forwarded-For': '203.0.113.9' } })).status === 429;
+  expect(slowed).toBe(true);
+});
+
+it('straight to Life Is, with no proxy, wrong keys from one address are still limited as a whole', async () => {
+  for (let i = 0; i < 20; i += 1) expect((await fetch(base + '/api/voice/groceries', { headers: { Authorization: `Bearer lik_${String(i).padStart(43, 'x')}` } })).status).toBe(401);
+  expect((await fetch(base + '/api/voice/groceries', { headers: { Authorization: `Bearer lik_${'q'.repeat(43)}` } })).status).toBe(429);
+});
