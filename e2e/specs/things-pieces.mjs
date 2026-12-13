@@ -81,7 +81,7 @@ check('only the missing piece offers Add to shopping', (await section().getByRol
 
 // Add to shopping.
 await section().getByRole('button', { name: 'Add to shopping' }).click(); await page.waitForTimeout(900);
-check('Add to shopping says it is on the shopping list', (await text(section())).includes('Piercing pin is on your shopping list'));
+check('Add to shopping says it is on the shopping list', (await text(section())).includes('Piercing pin is on your grocery list'));
 const grocery = await page.evaluate(async () => (await fetch('/api/kitchen/grocery').then((r) => r.json())).map((g) => g.label));
 check('the shopping list has the piece', grocery.includes('Piercing pin'), JSON.stringify(grocery));
 await section().getByRole('button', { name: 'Add to shopping' }).click(); await page.waitForTimeout(900);

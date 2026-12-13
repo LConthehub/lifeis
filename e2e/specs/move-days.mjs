@@ -72,6 +72,17 @@ await note.getByRole('button', { name: 'Undo' }).click(); await wait(800);
 check('Undo puts the meal back', (await mealDay(soup.id)) === dayOf(0));
 
 // ---- the week menu: Move button, by keyboard ----
+// A meal row keeps one main button and a More button; Move is under More.
+const stewMore = page.getByRole('button', { name: 'More for Sample stew' });
+check('a meal row shows at most two buttons: its main one and More', (await page.locator('li', { hasText: 'Sample stew' }).first().locator('[data-meal-actions] > button').count()) <= 2 && (await stewMore.getAttribute('aria-expanded')) === 'false');
+await stewMore.click(); await wait(200);
+check('More says it is open', (await stewMore.getAttribute('aria-expanded')) === 'true');
+await page.keyboard.press('Escape'); await wait(200);
+check('Escape closes More', (await stewMore.getAttribute('aria-expanded')) === 'false');
+await stewMore.click(); await wait(200);
+await page.locator('h1').first().click(); await wait(200);
+check('a tap outside closes More', (await stewMore.getAttribute('aria-expanded')) === 'false');
+await stewMore.click(); await wait(200);
 const moveBtn = page.getByRole('button', { name: 'Move Sample stew to another day' });
 check('Move is at least 44px tall', (await moveBtn.boundingBox()).height >= 43.5);
 await moveBtn.focus(); await page.keyboard.press('Enter'); await wait(500);

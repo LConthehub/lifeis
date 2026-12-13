@@ -4,6 +4,7 @@ import axios from 'axios';
 import { buttonClass, cardClass } from '../components/ui';
 import PrintFrame, { PrintStyleChoice } from '../print/PrintFrame';
 import { dayText, momentText } from './IncidentLog';
+import { dateLocale } from '../lang.js';
 
 /**
  * The whole incident log as one record on letter paper, oldest first, each entry with when it was written and each thing
@@ -37,7 +38,7 @@ export default function IncidentPrintPage() {
       </div>
       <PrintFrame phrase="Life is in order" title="Incident log" className="log-sheet space-y-4 rounded-xl bg-card p-4 text-black print:bg-white sm:p-6" aria-label="The incident log">
         <header className="space-y-1">
-          <p className="text-sm text-gray-700">Kept privately in Life Is. {list.length === 1 ? '1 entry' : `${list.length} entries`}. Made on {new Date().toLocaleDateString(undefined, { month: 'long', day: 'numeric', year: 'numeric' })}.</p>
+          <p className="text-sm text-gray-700">Kept privately in Life Is. {list.length === 1 ? '1 entry' : `${list.length} entries`}. Made on {new Date().toLocaleDateString(dateLocale(), { month: 'long', day: 'numeric', year: 'numeric' })}.</p>
           <p className="text-xs text-gray-700">{LOCK_RULE}</p>
         </header>
         {none && <p className="text-sm text-gray-600">No entries yet.</p>}

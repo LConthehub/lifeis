@@ -23,13 +23,13 @@ Import a recipe four ways:
 
 **Rating and nutrition.** A recipe can have **Your rating**, from 0.5 to 5 in half steps, shown as "Rated 4 of 5". It can also have **Nutrition**, kept as the words you type, such as "Calories 320, protein 12 g".
 
-**Stars: Household and Mine.** A recipe can carry two kinds of star. **Household** (a filled star) is a go-to the whole household shares, such as the meals you make again and again. **Mine** (an outline star) is your own and only visible to you. Each is a switch on the recipe, with the words on the button, so you can tell them apart without the color. On the list, a starred recipe shows its stars, and **Starred** shows only the recipes with a star, yours or the household's. A child's sign-in sees the stars but cannot change them, like the rest of a recipe. Stars are different from **Your rating**.
+**Stars: Household and Mine.** A recipe can carry two kinds of star. **Household** (a filled star) is a go-to the whole household shares, such as the meals you make again and again. **Mine** (an outline star) is your own and only visible to you. Each is a switch on the recipe, with the words on the button, so you can tell them apart without the color. On the list, a starred recipe shows its stars, and **Starred** shows only the recipes with a star, yours or the household's. **Starred** appears once a recipe has a star. A child's sign-in sees the stars but cannot change them, like the rest of a recipe. Stars are different from **Your rating**.
 
 **Prep reminders.** On a recipe, **Prep reminders** are things to do ahead, like thawing the chicken the night before. Each has **When**: **The night before**, **The morning of** or **Hours before**, counted back from when the meal is eaten. Each time the recipe is on the week, Life Is reminds you. Uncheck **Send a reminder** on a step to keep it as a note only. It stays on the recipe, marked "a note, no reminder", and nothing is sent.
 
 A recipe can say which pans and dishes it needs, from the things you keep. Planning a big meal, Life Is tells you if you are short of an 8x8 dish before the day.
 
-**Printing a recipe.** Press **Print** on a recipe. **Recipe page** is a letter page with the title, the picture, the ingredients in a column beside the steps, and the notes. **Recipe card** makes 4 x 6 inch cards, two to a letter sheet with cut lines, and a second card when the recipe runs long. **Print style** is Life Is look (the stripe, the mushroom, chocolate and gold), Plain chocolate or Plain black. The plain styles have no art, no stripe and no card frame, and the page is laid out the same. Your pick is kept on this device. Nothing leaves it.
+**Printing a recipe.** On a recipe, choose **More**, then **Print**. **Recipe page** is a letter page with the title, the picture, the ingredients in a column beside the steps, and the notes. **Recipe card** makes 4 x 6 inch cards, two to a letter sheet with cut lines, and a second card when the recipe runs long. **Print style** is Life Is look (the stripe, the mushroom, chocolate and gold), Plain chocolate or Plain black. The plain styles have no art, no stripe and no card frame, and the page is laid out the same. Your pick is kept on this device. Nothing leaves it.
 
 ## The cooking view
 
@@ -67,13 +67,15 @@ Put recipes on days and meals. The front page shows today's, and the calendar sh
 
 **Meals.** A day has **Breakfast**, **Lunch**, **Dinner** and **Snack**, and **Any time** for a meal with no set time. An adult can choose **More**, then **Meal names**, to add your own, such as "Meal prep", each with the time you usually have it. Deleting a name keeps its meals, under the usual meal nearest its time. When you add a meal, you can check **Leftovers** and add a **Note (optional)**. Both show on the week. An adult can choose **Change** on a meal to move it to another meal, change its servings, leftovers or note, or, for a meal with no recipe, what it is. A kid can look at the week and not change it.
 
-**Moving a meal.** An adult can drag a meal to another day. With a mouse, just drag. On a phone or iPad, press and hold the meal for a moment, then drag. A plain swipe still scrolls. Or choose **Move** on the meal, pick a day (or **Another day**) and it moves. Only the day changes: the meal, servings and note stay. A note appears with **Undo**. A meal already cooked stays where it is.
+**Moving a meal.** An adult can drag a meal to another day. With a mouse, just drag. On a phone or iPad, press and hold the meal for a moment, then drag. A plain swipe still scrolls. Or choose **More** on the meal, then **Move**, pick a day (or **Another day**) and it moves. Only the day changes: the meal, servings and note stay. A note appears with **Undo**. A meal already cooked stays where it is.
 
 **Saved weeks.** Under **More**, choose **Templates** to save the week you are looking at under a name (**Save this week as a template**), then **Use it** on any other week. **Rename** and **Delete** are there too. Meals already on that week stay. **Copy last week** and **Copy this week to…** copy meals without saving them.
 
 **Before the grocery list.** **Make the grocery list** first shows what the week's meals need, set against your pantry, in three groups: **To buy**, **Not sure** and **You have**. Each line has a box for whether it goes on the list, and says why, such as how much you have. Where the pantry holds something that may be the same food under another name, Life Is asks once: **Same** joins the two, **Keep apart** is remembered. Choose **Make the list** when it looks right.
 
-**Before a meal is marked cooked.** **Cooked** on a meal shows what would come out of the pantry and what that leaves, under **Comes out of the pantry**, and what stays as it is, under **Left as it is**. Uncheck a food to leave it alone, then choose **Cooked**. The message afterward has **Undo**, which puts back what came out and does not mark the meal cooked.
+**What a meal row shows.** Each meal has one main button for where it is: **Cook this meal** for a planned recipe, **Ate it** for a leftover, or **Cooked**. **More** holds the rest: **Move**, **Change**, **Prep**, **Cooked** and **Remove**.
+
+**Before a meal is marked cooked.** **Cooked** on a meal (under **More** when **Cook this meal** is the main button) shows what would come out of the pantry and what that leaves, under **Comes out of the pantry**, and what stays as it is, under **Left as it is**. Uncheck a food to leave it alone, then choose **Cooked**. The message afterward has **Undo**, which puts back what came out and does not mark the meal cooked.
 
 ## Groceries
 
@@ -85,7 +87,7 @@ Fill the list from the week's meals, less what the pantry already has, or add an
 
 **Aisle order.** The list by aisle follows an order for each store. An order you set by hand always wins: **Arrange aisles for** a store, under **More**, or the one order you keep for every store (such as one brought in from MealBoard). With none set, Life Is learns the order from your trips. While you shop at a store on your list, the order you check things off is kept. After a trip that reached at least three aisles, the list follows that order the next time, with a line that says so and **Set it by hand**. Newer trips count more, so if a store moves its aisles, the list catches up within a few trips. Cold food is left out of what is learned, because it goes last anyway. At a store you have not shopped yet, the list is by food type with cold food last. The checks stay on your own Life Is and are sent nowhere. Setting the order by hand turns learning off for that store until you choose **Forget this order**.
 
-**Next trip.** Tap **Next trip** on a line to keep it off today's list. It goes to the **Next trip** box under the list, and joins the list once this trip is done (when you finish the last store). You can also type things there, put one on the list right away, or take it off. Add the day a sale ends, or let Life Is use the end day from a savings book you typed in. A sale that ends before your next trip is likely says so. The next trip is counted from how far apart your last few trips were, a week if there are too few to tell. The morning reminder tells you when a sale ends today or within two days, if you have coupon reminders on in Settings.
+**Next trip.** Tap **Next trip** on a line to keep it off today's list. It goes to the **Next trip** box under the list (until something is in it, there is just an **Add for next trip** row), and joins the list once this trip is done (when you finish the last store). You can also type things there, put one on the list right away, or take it off. Add the day a sale ends, or let Life Is use the end day from a savings book you typed in. A sale that ends before your next trip is likely says so. The next trip is counted from how far apart your last few trips were, a week if there are too few to tell. The morning reminder tells you when a sale ends today or within two days, if you have coupon reminders on in Settings.
 
 Every line also has its own scan button. Tap it on "Milk", scan the package, and that barcode is milk from then on. A grocery can have several barcodes, such as a store brand and an organic one. The line is checked off as soon as the scan matches, and the price box starts with last time's price. Change it, or leave it and that price is used and marked as a guess. If the barcode is already known as something else, such as oat milk, Life Is asks whether to get it in place of milk this time, or whether it is milk from now on.
 
@@ -115,8 +117,8 @@ Note what something cost and where. Life Is shows how the price has moved and ro
 
 On the grocery list you can add:
 
-- **Coupons.** Give a coupon a dollar or percent amount. The list shows which thing it is for, and checking one to use on today's trip takes it off the total.
-- **A store's savings book.** Type in a store's monthly savings, a line to a thing: `Coffee 4.00` or `Cereal 20%`. The list then says which things on it have a saving now. Nothing is used by itself.
+- **Coupons.** Give a coupon a dollar or percent amount. The list shows which thing it is for, and checking one to use on today's trip takes it off the total. Until you have one, there is just a **+ Add a coupon** row.
+- **A store's savings book.** Type in a store's monthly savings, a line to a thing: `Coffee 4.00` or `Cereal 20%`. The list then says which things on it have a saving now. Nothing is used by itself. Until you have typed one in, there is just a **+ Type in a book** row.
 
 Coupons about to run out appear on the front page.
 
@@ -130,7 +132,7 @@ The grey bar at the top of the list is **In the buggy**. It adds up what you hav
 
 **Sold by the pound.** When a tag gives only a price per pound, Life Is asks for the weight. Type it, and the price is worked out. The price per pound is kept, and shows the next time you buy it.
 
-**A trip budget.** Under **More**, choose **Set a budget**. Type a budget for this trip, and a sales tax rate once. Tax is added only to things you mark **Taxable**, and nothing is taxed until you do. A bar under the total fills as things go in the buggy, tax included. Beside it is what is left of this month's food budget, when you have a budget for groceries. The trip budget is cleared when you choose **Done at** a store; the tax rate stays.
+**A trip budget.** Under **More**, choose **Set a budget**. Type a budget for this trip, and a sales tax rate once. Tax is added only to things you mark **Taxable**, and nothing is taxed until you do. A bar under the total fills as things go in the buggy, tax included. Beside it is what is left of this month's food budget, when you have a budget for groceries. The trip budget is cleared when you choose **Done at** a store; the tax rate stays. Once a budget is set, the **This trip** card and **The list by store** sit under the list, so the list comes first.
 
 **Treat money.** Type a treat amount with the budget. It is part of the budget, not extra. Once something is in the buggy, mark it **Treat** to count it against treat money. When the treat money is used up and another treat goes in, Life Is says so. The treat still goes in.
 

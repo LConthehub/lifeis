@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from 'react';
 import axios from 'axios';
 import SubChips, { ROUTINE_CHIPS } from '../components/SubChips';
 import { Field, inputClass, buttonClass, quietButtonClass, cardClass, errorMessage, HowThisWorks } from '../components/ui';
+import { dateLocale } from '../lang.js';
 
 /**
  * The daily check-in: ten seconds a day. Sleep (hours), water (glasses), energy (1 to 5) and one optional line, each of
@@ -13,7 +14,7 @@ const control = `${inputClass} min-h-[44px]`;
 const today = () => new Date().toLocaleDateString('en-CA');
 const dayText = (day) => {
   const [y, m, d] = day.split('-').map(Number);
-  return new Date(y, m - 1, d).toLocaleDateString(undefined, { weekday: 'short', month: 'short', day: 'numeric' });
+  return new Date(y, m - 1, d).toLocaleDateString(dateLocale(), { weekday: 'short', month: 'short', day: 'numeric' });
 };
 
 /** A flat bar: `value` out of `most`, one color, with the number beside it. */

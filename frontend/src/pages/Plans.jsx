@@ -12,6 +12,7 @@ import { Basics, Budget, Countdown, Decor, Ending, Gifts, GivenToYou, Heading, H
 import { After, Ammo, Booking, BringList, CampChecks, Cost, Harvest, Licenses, Seasons, Tackle, TripBasics, TripEnding, TripNextYear } from './Trips';
 import { BulkBar, PickBox, SelectButton, TagFilter, TagPicker, saveTags, useSelecting } from '../components/tags';
 import Modal, { Field, inputClass, buttonClass, quietButtonClass, cardClass, errorMessage, toDateInput, fromDateInput, MoreTools } from '../components/ui';
+import { dateLocale } from '../lang.js';
 
 const ENTRY_ICONS = { meal: 'meal', session: 'session', media: 'media' };
 // What a plan can hold besides its checklist, where each is listed, and how one of them is named.
@@ -155,7 +156,7 @@ function Outdoor({ plan }) {
 }
 const ITEM_PART = { task: 'tasks', recipe: 'food', thing: 'bring', media: 'media', project: 'projects' };
 
-const dayText = (day, long = false) => fromDateInput(day).toLocaleDateString(undefined, long ? { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' } : { day: 'numeric', month: 'short', year: 'numeric' });
+const dayText = (day, long = false) => fromDateInput(day).toLocaleDateString(dateLocale(), long ? { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' } : { day: 'numeric', month: 'short', year: 'numeric' });
 const daysText = (p, long = false) => (p.end_day === p.start_day ? dayText(p.start_day, long) : `${dayText(p.start_day)} to ${dayText(p.end_day)}`);
 const MEALS = [['breakfast', 'Breakfast'], ['lunch', 'Lunch'], ['dinner', 'Dinner'], ['snack', 'A snack']];
 const EARLY_DAYS = 7;
@@ -167,12 +168,12 @@ function mealDays(plan) {
   for (let n = -EARLY_DAYS; ; n += 1) {
     const d = new Date(first); d.setDate(d.getDate() + n);
     if (d > last) break;
-    const label = d.toLocaleDateString(undefined, { weekday: 'long', day: 'numeric', month: 'short' });
+    const label = d.toLocaleDateString(dateLocale(), { weekday: 'long', day: 'numeric', month: 'short' });
     days.push([toDateInput(d), n < 0 ? `${label} (${-n} ${n === -1 ? 'day' : 'days'} before)` : label]);
   }
   return days.sort((a, b) => (a[0] >= plan.start_day) - (b[0] >= plan.start_day) || (a[0] < plan.start_day ? (a[0] < b[0] ? 1 : -1) : (a[0] < b[0] ? -1 : 1)));
 }
-const onWeekText = (w) => `${fromDateInput(w.day).toLocaleDateString(undefined, { weekday: 'short', day: 'numeric', month: 'short' })} ${w.meal}${w.servings ? ` · for ${w.servings}` : ''}${w.cooked ? ' · cooked' : ''}`;
+const onWeekText = (w) => `${fromDateInput(w.day).toLocaleDateString(dateLocale(), { weekday: 'short', day: 'numeric', month: 'short' })} ${w.meal}${w.servings ? ` · for ${w.servings}` : ''}${w.cooked ? ' · cooked' : ''}`;
 
 /** When a plan's recipe is eaten: a day and a meal puts it on the week's meals; "not on the week" only notes it. */
 function WhenEaten({ plan, day, meal, servings, onChange }) {
@@ -205,13 +206,13 @@ const awayText = (line) => (line.band === 'past' ? null : line.days_until === 0 
 /** "Dec 15", or "Dec 15, 2027" outside this year; a span says "Dec 15 to 17" or "Dec 30 to Jan 2". */
 const spanText = (l) => {
   const thisYear = String(new Date().getFullYear());
-  const one = (day, withYear) => fromDateInput(day).toLocaleDateString(undefined, { month: 'short', day: 'numeric', ...(withYear ? { year: 'numeric' } : {}) });
+  const one = (day, withYear) => fromDateInput(day).toLocaleDateString(dateLocale(), { month: 'short', day: 'numeric', ...(withYear ? { year: 'numeric' } : {}) });
   const yearShown = l.start_day.slice(0, 4) !== thisYear || l.end_day.slice(0, 4) !== thisYear;
   if (l.end_day === l.start_day) return one(l.start_day, yearShown);
   const end = l.end_day.slice(0, 7) === l.start_day.slice(0, 7) ? String(Number(l.end_day.slice(8))) : one(l.end_day, false);
   return `${one(l.start_day, false)} to ${end}${yearShown ? `, ${l.end_day.slice(0, 4)}` : ''}`;
 };
-const shortDay = (day) => fromDateInput(day).toLocaleDateString(undefined, { weekday: 'short', day: 'numeric', month: 'short' });
+const shortDay = (day) => fromDateInput(day).toLocaleDateString(dateLocale(), { weekday: 'short', day: 'numeric', month: 'short' });
 
 /**
  * Every plan in one list by date: one-time plans, each year of a holiday or trip, and birthdays with no plan
@@ -269,7 +270,7 @@ export default function PlansPage() {
   };
   const group = (title, list) => list.length > 0 && (
     <section className="space-y-2" aria-label={title}>
-      <h2 className="text-xs font-semibold uppercase tracking-wide text-life-700 dark:text-life-200">{title}</h2>
+      <h2 className="text-xs font-semibold text-life-700 first-letter:uppercase dark:text-life-200">{title}</h2>
       <ul className="space-y-2">{list.map(row)}</ul>
     </section>
   );
@@ -286,7 +287,7 @@ export default function PlansPage() {
         </select>
       </div>
         <MoreTools startOpen={Boolean(tag) || sel.on}>
-          <TagFilter value={tag} onChange={setTag} />
+          <TagFilter kind="plan" value={tag} onChange={setTag} />
           {plainIds.length > 0 && <SelectButton sel={sel} />}
           <Link to="/plans/holidays" className="inline-flex min-h-[44px] items-center text-sm text-life-700 hover:underline dark:text-life-100">Holidays</Link>
           <Link to="/plans/trips" className="inline-flex min-h-[44px] items-center text-sm text-life-700 hover:underline dark:text-life-100">Trips</Link>
@@ -538,7 +539,7 @@ function SavedPlanPage() {
                   <Link to={e.link || '/calendar'} className="flex items-baseline gap-2 text-sm hover:underline">
                     <Icon of={ENTRY_ICONS[e.kind]} />
                     <span className="flex-1 text-gray-800 dark:text-life-50">{e.title}{e.detail && <span className="ml-2 text-xs text-gray-500 dark:text-life-300">{timesInWords(e.detail)}</span>}</span>
-                    {plan.end_day !== plan.start_day && <span className="text-xs text-gray-500 dark:text-life-300">{fromDateInput(e.day).toLocaleDateString(undefined, { weekday: 'short', day: 'numeric' })}</span>}
+                    {plan.end_day !== plan.start_day && <span className="text-xs text-gray-500 dark:text-life-300">{fromDateInput(e.day).toLocaleDateString(dateLocale(), { weekday: 'short', day: 'numeric' })}</span>}
                   </Link>
                 </li>
               ))}

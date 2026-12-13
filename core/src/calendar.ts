@@ -50,7 +50,7 @@ export type Entry = {
   /** 18:30, or null for something that has no time. */
   time: string | null;
   title: string;
-  /** A few more words: "dinner", "1 h 30 min", "wanted by today". */
+  /** A few more words: "dinner", "1 h 30 min", "wanted by this day" ("by today" only on today itself). */
   detail: string | null;
   /** The page it lives on, where it's changed. Null for an event, which is changed here. */
   link: string | null;
@@ -180,12 +180,12 @@ export function calendar(db: Db, owner: number, clock: Clock = () => new Date())
       }
       for (const p of await db.all<{ id: number; name: string; due_on: string }>(
         `SELECT id, name, due_on FROM projects WHERE owner_id = ? AND due_on >= ? AND due_on <= ? AND status NOT IN ('done', 'dropped') ORDER BY id`, [owner, start, end])) {
-        entries.push({ kind: 'due', day: p.due_on, time: null, title: p.name, detail: 'wanted by today', link: `/projects/${p.id}`, id: null });
+        entries.push({ kind: 'due', day: p.due_on, time: null, title: p.name, detail: p.due_on === todayOf(clock) ? 'wanted by today' : 'wanted by this day', link: `/projects/${p.id}`, id: null });
       }
       for (const p of await db.all<{ name: string; expires_on: string }>(
         `SELECT i.name, p.expires_on FROM pantry p JOIN ingredients i ON i.id = p.ingredient_id
          WHERE ${mine('p.owner_id')} AND p.expires_on >= ? AND p.expires_on <= ? ORDER BY i.name COLLATE NOCASE`, [start, end])) {
-        entries.push({ kind: 'use_by', day: p.expires_on, time: null, title: p.name, detail: 'use by today', link: '/pantry', id: null });
+        entries.push({ kind: 'use_by', day: p.expires_on, time: null, title: p.name, detail: p.expires_on === todayOf(clock) ? 'use by today' : 'use by this day', link: '/pantry', id: null });
       }
       for (const l of await db.all<{ day: string; note: string | null; media_id: number; title: string; type: string; project: string | null }>(
         `SELECT l.day, l.note, l.media_id, m.title, m.type, p.name AS project FROM media_log l JOIN media m ON m.id = l.media_id

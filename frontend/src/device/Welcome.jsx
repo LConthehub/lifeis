@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { Field, inputClass, buttonClass, quietButtonClass } from '../components/ui';
 import Icon from '../components/Icon';
 import { findLifeIs, tidyAddress, unlocked } from './remote.js';
+import { dateLocale } from '../lang.js';
 
 const quietLink = 'min-h-[44px] text-sm text-life-700 underline dark:text-life-200';
 
@@ -16,7 +17,7 @@ const quietLink = 'min-h-[44px] text-sm text-life-700 underline dark:text-life-2
  * `findCarried()` answers the backup this phone's own backup brought across from an old phone, if there is one
  * (`{ file, made }`). Then the first thing offered is to bring that one back: only its passphrase is asked.
  */
-const madeOn = (iso) => (iso ? new Date(iso).toLocaleDateString('en-US', { month: 'long', day: 'numeric' }) : null);
+const madeOn = (iso) => (iso ? new Date(iso).toLocaleDateString(dateLocale(), { month: 'long', day: 'numeric' }) : null);
 
 export default function Welcome({ onChosen, onBringBack, findCarried }) {
   const [view, setView] = useState('start'); // 'start' | 'backup' | 'server'

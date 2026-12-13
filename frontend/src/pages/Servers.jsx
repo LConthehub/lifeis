@@ -5,11 +5,12 @@ import AddToHomeLab, { useHomeLab } from '../components/AddToHomeLab';
 import BookServers from '../components/BookServers';
 import { CopyLine } from '../components/Copy';
 import Modal, { Field, inputClass, buttonClass, quietButtonClass, cardClass, errorMessage } from '../components/ui';
+import { dateLocale } from '../lang.js';
 
 const KINDS = [['jellyfin', 'Jellyfin'], ['emby', 'Emby']];
 const EVERY = [[0, 'Only when I ask'], [1, 'Every hour'], [6, 'Every 6 hours'], [24, 'Once a day'], [168, 'Once a week']];
 const kindName = (kind) => (KINDS.find(([id]) => id === kind) || ['', kind])[1];
-const when = (stamp) => (stamp ? new Date(stamp).toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' }) : null);
+const when = (stamp) => (stamp ? new Date(stamp).toLocaleString(dateLocale(), { dateStyle: 'medium', timeStyle: 'short' }) : null);
 
 /** The media servers whose libraries are brought into the collection, and kept in step. */
 export default function Servers() {

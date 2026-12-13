@@ -2,7 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import Icon from '../components/Icon';
 import axios from 'axios';
-import { inApp, onDevice } from '../where';
+import { onDevice } from '../where';
 import CookingView from '../components/CookingView';
 import Picture from '../components/Picture';
 import RecipeFile from '../components/RecipeFile';
@@ -19,13 +19,15 @@ import AiBadge from '../components/AiBadge';
 import { StarBadges, StarButtons, StarMark } from '../components/RecipeStars';
 import { useSignInKind } from '../components/signInKind';
 import { LineFlags, RecipeMark, useFlaggedRecipes, useRecipeFlags } from '../components/Allergies';
+import { t } from '../lang.js';
+import { rich } from '../components/Rich';
 
 /** Where a recipe's picture is asked for; the version makes a changed picture show at once instead of the one remembered. */
 const photoAddress = (r) => `/api/kitchen/recipes/${r.id}/photo?v=${encodeURIComponent(r.photo_added_at || '')}`;
 
 /** Stars as words: 4.5 is "4.5 of 5". No pictures of stars. */
 const STAR_CHOICES = [...Array(10)].map((_, i) => (i + 1) / 2);
-const ratingWords = (n) => `${n} of 5`;
+const ratingWords = (n) => t('{n} of 5', { n });
 
 /** The recipe box: search, tags, add, paste in, export. */
 export default function Recipes() {
@@ -34,6 +36,8 @@ export default function Recipes() {
   const [tag, setTag] = useState('');
   // Only the recipes with a star on them: the household's go-tos and the person's own.
   const [starred, setStarred] = useState(false);
+  // The Starred toggle shows only once a recipe has a star (or while it is on).
+  const [anyStar, setAnyStar] = useState(false);
   // With an allergen watched: mark the recipes that hold a watched word, and offer to hide them.
   const flagged = useFlaggedRecipes();
   const [hideFlagged, setHideFlagged] = useState(false);
@@ -41,32 +45,36 @@ export default function Recipes() {
   const [modal, setModal] = useState(null);
   const navigate = useNavigate();
   const load = useCallback(() => {
-    axios.get('/api/kitchen/recipes', { params: { q: q || undefined, tag: tag || undefined, starred: starred ? 1 : undefined } }).then(({ data }) => setRows(data)).catch(() => setRows([]));
+    axios.get('/api/kitchen/recipes', { params: { q: q || undefined, tag: tag || undefined, starred: starred ? 1 : undefined } }).then(({ data }) => {
+      setRows(data);
+      const some = data.some((r) => r.go_to || r.starred);
+      if (some) setAnyStar(true); else if (!q && !tag && !starred) setAnyStar(false);
+    }).catch(() => setRows([]));
   }, [q, tag, starred]);
-  useEffect(() => { const t = setTimeout(load, 200); return () => clearTimeout(t); }, [load]);
+  useEffect(() => { const wait = setTimeout(load, 200); return () => clearTimeout(wait); }, [load]);
   return (
     <div className="space-y-4">
       <div className="flex flex-wrap items-center gap-2">
-        <h1 className="mr-auto text-xl font-semibold text-life-800 dark:text-life-50">Recipes</h1>
-        <button type="button" onClick={() => setModal('new')} className={buttonClass}>+ New recipe</button>
+        <h1 className="mr-auto text-xl font-semibold text-life-800 dark:text-life-50">{t('Recipes')}</h1>
+        <button type="button" onClick={() => setModal('new')} className={buttonClass}>{t('+ New recipe')}</button>
       </div>
       <div className="flex flex-wrap items-center gap-2">
-        <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Find a recipe or an ingredient" aria-label="Search recipes" className={`${inputClass} max-w-sm`} />
-        <button type="button" aria-pressed={starred} onClick={() => setStarred((on) => !on)} data-starred-filter
+        <input value={q} onChange={(e) => setQ(e.target.value)} placeholder={t('Find a recipe or an ingredient')} aria-label={t('Search recipes')} className={`${inputClass} max-w-sm`} />
+        {(anyStar || starred) && <button type="button" aria-pressed={starred} onClick={() => setStarred((on) => !on)} data-starred-filter
           className={`inline-flex min-h-[44px] items-center gap-2 rounded-lg border px-3 py-2 text-sm font-medium ${starred ? 'border-life-600 bg-life-100 text-life-800 dark:border-life-300 dark:bg-life-700 dark:text-life-50' : 'border-life-200 text-life-700 hover:bg-life-50 dark:border-life-700 dark:text-life-100 dark:hover:bg-life-800'}`}>
-          <StarMark filled={starred} size={18} /> Starred: {starred ? 'on' : 'off'}
-        </button>
+          <StarMark filled={starred} size={18} /> {starred ? t('Starred: on') : t('Starred: off')}
+        </button>}
         <MoreTools startOpen={Boolean(tag) || sel.on}>
-          <button type="button" onClick={() => setModal('import')} className={`${quietButtonClass} min-h-[44px]`}>Import one</button>
-          <TagFilter value={tag} onChange={setTag} />
-          {flagged.on && <button type="button" aria-pressed={hideFlagged} onClick={() => setHideFlagged((on) => !on)} className={`${quietButtonClass} min-h-[44px]`} data-allergy-hide>Hide ones with a watched word found: {hideFlagged ? 'on' : 'off'}</button>}
+          <button type="button" onClick={() => setModal('import')} className={`${quietButtonClass} min-h-[44px]`}>{t('Import one')}</button>
+          <TagFilter kind="recipe" value={tag} onChange={setTag} />
+          {flagged.on && <button type="button" aria-pressed={hideFlagged} onClick={() => setHideFlagged((on) => !on)} className={`${quietButtonClass} min-h-[44px]`} data-allergy-hide>{hideFlagged ? t('Hide ones with a watched word found: on') : t('Hide ones with a watched word found: off')}</button>}
           {rows && rows.length > 0 && <SelectButton sel={sel} />}
         </MoreTools>
       </div>
       <BulkBar sel={sel} kind="recipe" list={(rows || []).map((r) => r.id)} noun="recipes" onDone={load} />
       {rows && rows.length === 0 ? (
         <div className={`${cardClass} text-center text-sm text-gray-500 dark:text-life-200`}>
-          {starred && !q && !tag ? 'No starred recipes yet. Open a recipe and use Household or Mine to star it.' : q || tag || starred ? 'Nothing matches.' : 'No recipes yet. Add one, or paste one in from anywhere: it’s kept exactly as written.'}
+          {starred && !q && !tag ? t('No starred recipes yet. Open a recipe and use Household or Mine to star it.') : q || tag || starred ? t('Nothing matches.') : t('No recipes yet. Add one, or paste one in from anywhere: it’s kept exactly as written.')}
         </div>
       ) : (
         <ul className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
@@ -82,7 +90,7 @@ export default function Recipes() {
                 <span className="block min-w-0 flex-1">
                   <span className="block font-medium text-life-800 dark:text-life-50">{r.title}</span>
                   <span className="block text-xs text-gray-500 dark:text-life-200">
-                    {[r.servings && `serves ${r.servings}`, (r.prep_minutes || r.cook_minutes) && minutesText((r.prep_minutes || 0) + (r.cook_minutes || 0))].filter(Boolean).join(' · ')}
+                    {[r.servings && t('serves {n}', { n: r.servings }),(r.prep_minutes || r.cook_minutes) && minutesText((r.prep_minutes || 0) + (r.cook_minutes || 0))].filter(Boolean).join(' · ')}
                   </span>
                   <StarBadges recipe={r} className="mt-1" />
                   {flagged.ids.includes(r.id) && <span className="mt-1 block"><RecipeMark /></span>}
@@ -96,24 +104,19 @@ export default function Recipes() {
           ))}
         </ul>
       )}
-      {!inApp() && (
-        <p className="text-xs text-gray-500 dark:text-life-300">
-          <a href="/api/kitchen/recipes-export.zip" className="underline">Download all recipes</a> as Nextcloud Cookbook folders. Unzip into the Recipes folder in your Nextcloud.
-        </p>
-      )}
       {modal === 'new' && (
-        <Modal title="New recipe" onClose={() => setModal(null)} wide>
+        <Modal title={t('New recipe')} onClose={() => setModal(null)} wide>
           <RecipeForm onSaved={(r) => navigate(`/recipes/${r.id}`)} />
         </Modal>
       )}
       {modal === 'import' && (
-        <Modal title="Import a recipe" onClose={() => setModal(null)} wide>
+        <Modal title={t('Import a recipe')} onClose={() => setModal(null)} wide>
           <BringIn onDraft={(draft) => setModal({ draft })} onDone={(made) => (made.length === 1 ? navigate(`/recipes/${made[0].id}`) : (setModal(null), load()))} />
         </Modal>
       )}
       {modal?.draft && (
-        <Modal title="Look it over, then save" onClose={() => setModal(null)} wide>
-          <p className="mb-3 rounded-lg bg-honey-100 px-3 py-2 text-sm text-honey-700">This is what was read. Nothing is saved until you press Save, so fix anything that came out wrong.</p>
+        <Modal title={t('Look it over, then save')} onClose={() => setModal(null)} wide>
+          <p className="mb-3 rounded-lg bg-honey-100 px-3 py-2 text-sm text-honey-700">{t('This is what was read. Nothing is saved until you press Save, so fix anything that came out wrong.')}</p>
           <RecipeForm draft={modal.draft} onSaved={(r) => navigate(`/recipes/${r.id}`)} />
         </Modal>
       )}
@@ -121,9 +124,9 @@ export default function Recipes() {
   );
 }
 
-const WAYS = [['web', 'From a website'], ['photo', 'From a photo or a book'], ['text', 'Paste the text'], ['file', 'Many, from another app']];
+const WAYS = [['web', t('From a website')], ['photo', t('From a photo or a book')], ['text', t('Paste the text')], ['file', t('Many, from another app')]];
 // Offered only on a Life Is you host, once a person in charge has turned it on in Settings (the server refuses it otherwise).
-const BOOK_WAY = ['book', 'From an epub book'];
+const BOOK_WAY = ['book', t('From an epub book')];
 
 /** A recipe from somewhere else: a web page, a photo of a page or a card, or text pasted in. */
 function BringIn({ onDraft, onDone }) {
@@ -132,7 +135,7 @@ function BringIn({ onDraft, onDone }) {
   useEffect(() => { if (!onDevice()) axios.get('/api/kitchen/book-import').then(({ data }) => setBookOn(Boolean(data.available && data.on))).catch(() => {}); }, []);
   return (
     <div className="space-y-3">
-      <div className="flex flex-wrap gap-1.5" role="group" aria-label="Where the recipe is">
+      <div className="flex flex-wrap gap-1.5" role="group" aria-label={t('Where the recipe is')}>
         {(bookOn ? [...WAYS, BOOK_WAY] : WAYS).map(([key, label]) => (
           <button key={key} type="button" onClick={() => setWay(key)} aria-pressed={way === key}
             className={`inline-flex min-h-11 items-center gap-1.5 rounded-full px-3 py-1 text-sm ${way === key ? 'bg-life-600 text-white' : 'bg-card text-life-700 ring-1 ring-life-100 hover:bg-life-50 dark:bg-life-800 dark:text-life-100 dark:ring-life-700'}`}>{label}</button>
@@ -156,16 +159,16 @@ function FromWeb({ onDraft }) {
   const submit = async (e) => {
     e.preventDefault();
     setBusy(true); setError('');
-    try { onDraft((await axios.post('/api/kitchen/recipes/from-web', { url })).data); } catch (err) { setError(errorMessage(err, "Couldn't read that page")); }
+    try { onDraft((await axios.post('/api/kitchen/recipes/from-web', { url })).data); } catch (err) { setError(errorMessage(err, t("Couldn't read that page"))); }
     setBusy(false);
   };
-  if (about && !about.available) return <p className="text-sm text-gray-600 dark:text-life-100">This copy of Life Is isn't set up to reach outside, so it can't fetch a page. Copy the recipe's text from the page and use "Paste the text".</p>;
+  if (about && !about.available) return <p className="text-sm text-gray-600 dark:text-life-100">{t('This copy of Life Is isn\'t set up to reach outside, so it can\'t fetch a page. Copy the recipe\'s text from the page and use "Paste the text".')}</p>;
   return (
     <form onSubmit={submit} className="space-y-3">
-      <Field label="The recipe's web address"><input required type="url" inputMode="url" autoFocus value={url} onChange={(e) => setUrl(e.target.value)} placeholder="https://…" className={inputClass} /></Field>
-      {about && <p className="text-xs text-gray-500 dark:text-life-300"><span className="font-medium">What this does:</span> {about.service.sends}</p>}
+      <Field label={t("The recipe's web address")}><input required type="url" inputMode="url" autoFocus value={url} onChange={(e) => setUrl(e.target.value)} placeholder="https://…" className={inputClass} /></Field>
+      {about && <p className="text-xs text-gray-500 dark:text-life-300"><span className="font-medium">{t('What this does:')}</span> {about.service.sends}</p>}
       {error && <p className="text-sm text-red-600">{error}</p>}
-      <div className="flex justify-end"><button type="submit" disabled={busy} className={buttonClass}>{busy ? 'Reading the page…' : 'Read it'}</button></div>
+      <div className="flex justify-end"><button type="submit" disabled={busy} className={buttonClass}>{busy ? t('Reading the page…') : t('Read it')}</button></div>
     </form>
   );
 }
@@ -188,13 +191,13 @@ function FromPhoto({ onDraft }) {
       let page = 0;
       for (const file of files) {
         page += 1;
-        setProgress(`The model is reading${files.length > 1 ? ` page ${page} of ${files.length}` : ''}… this can take a minute.`);
+        setProgress(files.length > 1 ? t('The model is reading page {page} of {total}… this can take a minute.', { page, total: files.length }) : t('The model is reading… this can take a minute.'));
         const { data } = await axios.post('/api/assistant/read-recipe', await photoForModel(file));
         setText((before) => [before, data.text].filter((part) => part && part.trim()).join('\n\n'));
       }
     } catch (err) {
       // No answer from Life Is at all means the photo never left: it couldn't be opened here.
-      setError(err?.response ? errorMessage(err, "The model couldn't read that photo.") : "That file couldn't be opened as a photo. Try a JPEG or PNG.");
+      setError(err?.response ? errorMessage(err, t("The model couldn't read that photo.")) : t("That file couldn't be opened as a photo. Try a JPEG or PNG."));
     }
     setProgress(null);
   };
@@ -202,56 +205,55 @@ function FromPhoto({ onDraft }) {
     const files = [...e.target.files];
     e.target.value = '';
     if (files.length === 0) return;
-    setError(''); setProgress('Getting ready…');
+    setError(''); setProgress(t('Getting ready…'));
     try {
       const { readPhotos } = await import('../components/readPhoto');
       const read = await readPhotos(files, setProgress);
-      if (!read.trim()) setError("No words could be read from that. A sharper photo, straight on and in good light, reads best.");
+      if (!read.trim()) setError(t("No words could be read from that. A sharper photo, straight on and in good light, reads best."));
       setText((before) => [before, read].filter((part) => part && part.trim()).join('\n\n'));
     } catch (problem) {
       console.error(problem);
-      setError("The photo couldn't be read on this device.");
+      setError(t("The photo couldn't be read on this device."));
     }
     setProgress(null);
   };
   const next = async () => {
     setError('');
-    try { onDraft((await axios.post('/api/kitchen/recipes/read', { text })).data); } catch (err) { setError(errorMessage(err, "Couldn't make a recipe of that")); }
+    try { onDraft((await axios.post('/api/kitchen/recipes/read', { text })).data); } catch (err) { setError(errorMessage(err, t("Couldn't make a recipe of that"))); }
   };
   return (
     <div className="space-y-3">
       <p className="text-sm text-gray-600 dark:text-life-100">
-        Take a photo of a recipe card or a page in a book, or choose one you have. The words are read off it <span className="font-medium">here on this device</span>:
-        the photo is not sent anywhere and is not kept. Printed pages read well this way; handwriting needs the button below.
+        {rich(t('Take a photo of a recipe card or a page in a book, or choose one you have. The words are read off it {here}: the photo is not sent anywhere and is not kept. Printed pages read well this way; handwriting needs the button below.'), { here: <span className="font-medium">{t('here on this device')}</span> })}
       </p>
       <label className={`${quietButtonClass} inline-block cursor-pointer`}>
-        {text ? 'Add another page' : 'Choose or take a photo'}
-        <input type="file" accept="image/*" multiple onChange={picked} disabled={progress !== null} className="sr-only" aria-label="Choose or take a photo of a recipe" />
+        {text ? t('Add another page') : t('Choose or take a photo')}
+        <input type="file" accept="image/*" multiple onChange={picked} disabled={progress !== null} className="sr-only" aria-label={t('Choose or take a photo of a recipe')} />
       </label>
       {canWrite ? (
         <div className="space-y-1 rounded-lg bg-life-50 p-3 dark:bg-life-700">
           <label className={`${quietButtonClass} inline-block cursor-pointer`}>
-            <Icon of="handwritten" /> It's handwritten <AiBadge className="ml-1" />
-            <input type="file" accept="image/*" multiple onChange={handwritten} disabled={progress !== null} className="sr-only" aria-label="Choose or take a photo of a handwritten recipe" />
+            <Icon of="handwritten" /> {t("It's handwritten")} <AiBadge className="ml-1" />
+            <input type="file" accept="image/*" multiple onChange={handwritten} disabled={progress !== null} className="sr-only" aria-label={t('Choose or take a photo of a handwritten recipe')} />
           </label>
           <p className="text-xs text-gray-600 dark:text-life-200">
-            Handwriting is read by the AI model you chose in Settings{helper.model ? ` (${helper.model})` : ''}.
-            {helper.local ? ' It is on your own computer or network, so the photo doesn\'t leave home.' : ' It is a cloud AI: the photo is sent to it, and nothing else is.'}
-            {' '}It copies out what is written; check it against the card before saving.
+            {helper.model ? t('Handwriting is read by the AI model you chose in Settings ({model}).', { model: helper.model }) : t('Handwriting is read by the AI model you chose in Settings.')}
+            {' '}{helper.local ? t("It is on your own computer or network, so the photo doesn't leave home.") : t('It is a cloud AI: the photo is sent to it, and nothing else is.')}
+            {' '}{t('It copies out what is written; check it against the card before saving.')}
           </p>
         </div>
       ) : (
         <p className="text-xs text-gray-500 dark:text-life-300">
-          For handwriting, turn on the assistant in <Link to="/settings#assistant" className="underline">Settings</Link> with a model that can look at pictures. Then a handwritten card can be read too.
+          {rich(t('For handwriting, turn on the assistant in {settings} with a model that can look at pictures. Then a handwritten card can be read too.'), { settings: <Link to="/settings#assistant" className="underline">{t('Settings')}</Link> })}
         </p>
       )}
       {progress !== null && <p className="text-sm text-life-700 dark:text-life-200" role="status">{progress}</p>}
       {text !== null && (
         <>
-          <Field label="What was read (fix anything obvious: the name first, then the ingredients, then the method)">
+          <Field label={t('What was read (fix anything obvious: the name first, then the ingredients, then the method)')}>
             <textarea rows={14} value={text} onChange={(e) => setText(e.target.value)} className={`${inputClass} font-mono text-xs`} />
           </Field>
-          <div className="flex justify-end"><button type="button" onClick={next} disabled={!text.trim()} className={buttonClass}>Make it a recipe</button></div>
+          <div className="flex justify-end"><button type="button" onClick={next} disabled={!text.trim()} className={buttonClass}>{t('Make it a recipe')}</button></div>
         </>
       )}
       {error && <p className="text-sm text-red-600">{error}</p>}
@@ -268,19 +270,17 @@ function ImportForm({ onDone }) {
       const { data } = await axios.post('/api/kitchen/recipes/import', { text });
       onDone(data.recipes);
     } catch (err) {
-      setError(errorMessage(err, "Couldn't read that"));
+      setError(errorMessage(err, t("Couldn't read that")));
     }
   };
   return (
     <form onSubmit={submit} className="space-y-3">
       <p className="text-sm text-gray-600 dark:text-life-100">
-        Paste a recipe from anywhere: the name on the first line, then the ingredients and the method. Headings like "Ingredients"
-        and "Method" help. Or paste recipe JSON from the Nextcloud Cookbook app or a recipe website. Nothing is shortened or rewritten,
-        and what you paste is kept alongside.
+        {t('Paste a recipe from anywhere: the name on the first line, then the ingredients and the method. Headings like "Ingredients" and "Method" help. Or paste the text of a recipe file from another app or a recipe website. Nothing is shortened or rewritten, and what you paste is kept alongside.')}
       </p>
-      <textarea required rows={14} value={text} onChange={(e) => setText(e.target.value)} className={`${inputClass} font-mono text-xs`} aria-label="Recipe text" />
+      <textarea required rows={14} value={text} onChange={(e) => setText(e.target.value)} className={`${inputClass} font-mono text-xs`} aria-label={t('Recipe text')} />
       {error && <p className="text-sm text-red-600">{error}</p>}
-      <div className="flex justify-end"><button type="submit" className={buttonClass}>Import it</button></div>
+      <div className="flex justify-end"><button type="submit" className={buttonClass}>{t('Import it')}</button></div>
     </form>
   );
 }
@@ -317,60 +317,60 @@ export function RecipeForm({ recipe, draft, onSaved }) {
       await saveTags('recipe', data.id, tags);
       onSaved(data);
     } catch (err) {
-      setError(errorMessage(err, "Couldn't save"));
+      setError(errorMessage(err, t("Couldn't save")));
     }
   };
   return (
     <form onSubmit={submit} className="space-y-3">
-      <Field label="Name *"><input required autoFocus={!recipe} value={form.title} onChange={set('title')} className={inputClass} /></Field>
-      {!recipe && <p className="-mt-1 text-xs text-gray-500 dark:text-life-300">Only the name is needed. Add details later.</p>}
+      <Field label={t('Name *')}><input required autoFocus={!recipe} value={form.title} onChange={set('title')} className={inputClass} /></Field>
+      {!recipe && <p className="-mt-1 text-xs text-gray-500 dark:text-life-300">{t('Only the name is needed. Add details later.')}</p>}
       <div className="grid grid-cols-3 gap-3">
-        <Field label="Serves"><input type="number" min="0.5" step="0.5" value={form.servings} onChange={set('servings')} className={inputClass} /></Field>
-        <Field label="Prep (min)"><input type="number" min="0" value={form.prep_minutes} onChange={set('prep_minutes')} className={inputClass} /></Field>
-        <Field label="Cook (min)"><input type="number" min="0" value={form.cook_minutes} onChange={set('cook_minutes')} className={inputClass} /></Field>
+        <Field label={t('Serves')}><input type="number" min="0.5" step="0.5" value={form.servings} onChange={set('servings')} className={inputClass} /></Field>
+        <Field label={t('Prep (min)')}><input type="number" min="0" value={form.prep_minutes} onChange={set('prep_minutes')} className={inputClass} /></Field>
+        <Field label={t('Cook (min)')}><input type="number" min="0" value={form.cook_minutes} onChange={set('cook_minutes')} className={inputClass} /></Field>
       </div>
-      <Field label="About it"><textarea rows={2} value={form.description} onChange={set('description')} className={inputClass} /></Field>
-      <Field label="Ingredients: one a line. A line starting with # is a section, like # For the sauce">
-        <textarea rows={10} value={form.ingredients_text} onChange={set('ingredients_text')} placeholder={'# For the sauce\n2 tbsp olive oil\n1 onion, finely chopped'} className={`${inputClass} font-mono text-xs`} />
+      <Field label={t('About it')}><textarea rows={2} value={form.description} onChange={set('description')} className={inputClass} /></Field>
+      <Field label={t('Ingredients: one a line. A line starting with # is a section, like # For the sauce')}>
+        <textarea rows={10} value={form.ingredients_text} onChange={set('ingredients_text')} placeholder={t('# For the sauce\n2 tbsp olive oil\n1 onion, finely chopped')} className={`${inputClass} font-mono text-xs`} />
       </Field>
-      <p className="-mt-1 text-xs text-gray-500 dark:text-life-300">Any one of a few will do? Write the choices after a colon: 1 lb ground meat: ground turkey or ground beef</p>
-      <Field label="Method: one step a paragraph (a blank line between steps). # starts a section">
+      <p className="-mt-1 text-xs text-gray-500 dark:text-life-300">{t('Any one of a few will do? Write the choices after a colon: 1 lb ground meat: ground turkey or ground beef')}</p>
+      <Field label={t('Method: one step a paragraph (a blank line between steps). # starts a section')}>
         <textarea rows={12} value={form.steps_text} onChange={set('steps_text')} className={`${inputClass} text-sm`} />
       </Field>
       <div className="space-y-2">
-        <span className="block text-xs font-medium text-gray-600 dark:text-life-200">What it's cooked in: pans, dishes and tools, from your things or just by name</span>
+        <span className="block text-xs font-medium text-gray-600 dark:text-life-200">{t("What it's cooked in: pans, dishes and tools, from your things or just by name")}</span>
         {equipment.map((row, i) => (
           <div key={i} className="flex flex-wrap items-center gap-2">
-            <input type="number" min="1" step="1" value={row.quantity} onChange={(e) => setRow(i, { quantity: e.target.value })} aria-label="How many" className={`${inputClass} !w-16`} />
-            <select value={row.item_id} onChange={(e) => setRow(i, { item_id: e.target.value })} aria-label="Which of your things" className={`${inputClass} !w-auto flex-1`}>
-              <option value="">Something not in my things…</option>
+            <input type="number" min="1" step="1" value={row.quantity} onChange={(e) => setRow(i, { quantity: e.target.value })} aria-label={t('How many')} className={`${inputClass} !w-16`} />
+            <select value={row.item_id} onChange={(e) => setRow(i, { item_id: e.target.value })} aria-label={t('Which of your things')} className={`${inputClass} !w-auto flex-1`}>
+              <option value="">{t('Something not in my things…')}</option>
               {[...new Set(things.map((t) => t.kind))].map((kind) => (
                 <optgroup key={kind} label={kind}>{things.filter((t) => t.kind === kind).map((t) => <option key={t.id} value={t.id}>{t.name}</option>)}</optgroup>
               ))}
             </select>
-            {row.item_id === '' && <input value={row.label} onChange={(e) => setRow(i, { label: e.target.value })} placeholder="e.g. 8x8 baking dish" aria-label="What it is" className={`${inputClass} !w-auto flex-1`} />}
-            <input value={row.note} onChange={(e) => setRow(i, { note: e.target.value })} placeholder="note" aria-label="A note" className={`${inputClass} !w-28`} />
-            <button type="button" onClick={() => setEquipment(equipment.filter((_, n) => n !== i))} className="inline-flex min-h-11 min-w-11 items-center justify-center text-xs text-gray-400 hover:text-red-600" aria-label="Take this off">✕</button>
+            {row.item_id === '' && <input value={row.label} onChange={(e) => setRow(i, { label: e.target.value })} placeholder={t('e.g. 8x8 baking dish')} aria-label={t('What it is')} className={`${inputClass} !w-auto flex-1`} />}
+            <input value={row.note} onChange={(e) => setRow(i, { note: e.target.value })} placeholder={t('note')} aria-label={t('A note')} className={`${inputClass} !w-28`} />
+            <button type="button" onClick={() => setEquipment(equipment.filter((_, n) => n !== i))} className="inline-flex min-h-11 min-w-11 items-center justify-center text-xs text-gray-400 hover:text-red-600" aria-label={t('Take this off')}>✕</button>
           </div>
         ))}
-        <button type="button" onClick={() => setEquipment([...equipment, { item_id: things[0] ? String(things[0].id) : '', label: '', quantity: 1, note: '' }])} className="inline-flex min-h-11 items-center text-sm text-life-600 hover:underline dark:text-life-200">+ Add a pan, dish or tool</button>
+        <button type="button" onClick={() => setEquipment([...equipment, { item_id: things[0] ? String(things[0].id) : '', label: '', quantity: 1, note: '' }])} className="inline-flex min-h-11 items-center text-sm text-life-600 hover:underline dark:text-life-200">{t('+ Add a pan, dish or tool')}</button>
       </div>
-      <Field label="Notes"><textarea rows={3} value={form.notes} onChange={set('notes')} className={inputClass} /></Field>
+      <Field label={t('Notes')}><textarea rows={3} value={form.notes} onChange={set('notes')} className={inputClass} /></Field>
       <div className="grid gap-3 sm:grid-cols-2">
-        <Field label="Your rating">
+        <Field label={t('Your rating')}>
           <select value={form.rating} onChange={set('rating')} className={`${inputClass} min-h-[44px]`}>
-            <option value="">None</option>
+            <option value="">{t('None')}</option>
             {STAR_CHOICES.map((n) => <option key={n} value={n}>{ratingWords(n)}</option>)}
           </select>
         </Field>
       </div>
-      <Field label="Nutrition"><textarea rows={3} value={form.nutrition} onChange={set('nutrition')} placeholder="Calories 320, protein 12 g" className={inputClass} /></Field>
+      <Field label={t('Nutrition')}><textarea rows={3} value={form.nutrition} onChange={set('nutrition')} placeholder={t('Calories 320, protein 12 g')} className={inputClass} /></Field>
       <div className="grid gap-3 sm:grid-cols-2">
         <TagPicker value={tags} onChange={setTags} />
-        <Field label="Where it's from"><input value={form.source_url} onChange={set('source_url')} placeholder="A link, a book, Grandma" className={inputClass} /></Field>
+        <Field label={t("Where it's from")}><input value={form.source_url} onChange={set('source_url')} placeholder={t('A link, a book, Grandma')} className={inputClass} /></Field>
       </div>
       {error && <p className="text-sm text-red-600">{error}</p>}
-      <div className="flex justify-end"><button type="submit" className={buttonClass}>Save</button></div>
+      <div className="flex justify-end"><button type="submit" className={buttonClass}>{t('Save')}</button></div>
     </form>
   );
 }
@@ -399,10 +399,10 @@ export function RecipePage() {
     axios.get(`/api/kitchen/recipes/${id}/can-make`).then(({ data }) => setCan(data)).catch(() => setCan(null));
   }, [id, servings]);
   useEffect(() => { load(); }, [load]);
-  if (missing) return <p className="text-sm text-gray-500">That recipe isn't here anymore. It may have been deleted. <Link to="/recipes" className="underline">All recipes</Link></p>;
+  if (missing) return <p className="text-sm text-gray-500">{t("That recipe isn't here anymore. It may have been deleted.")} <Link to="/recipes" className="underline">{t('All recipes')}</Link></p>;
   if (!r) return null;
   const remove = async () => {
-    if (!window.confirm(`Delete "${r.title}"? It can't be brought back.`)) return;
+    if (!window.confirm(t('Delete "{title}"? It can\'t be brought back.', { title: r.title }))) return;
     await axios.delete(`/api/kitchen/recipes/${r.id}`).catch(() => {});
     navigate('/recipes');
   };
@@ -410,12 +410,12 @@ export function RecipePage() {
     if (!file) return;
     setPictureError('');
     try { await axios.put(`/api/kitchen/recipes/${r.id}/photo`, { data: await shrink(file) }); load(); } catch (err) {
-      setPictureError(err?.response ? errorMessage(err, "The picture couldn't be kept") : "That file couldn't be opened as a picture. Try a JPEG or PNG.");
+      setPictureError(err?.response ? errorMessage(err, t("The picture couldn't be kept")) : t("That file couldn't be opened as a picture. Try a JPEG or PNG."));
     }
   };
   const removePicture = async () => {
     setPictureError('');
-    try { await axios.delete(`/api/kitchen/recipes/${r.id}/photo`); load(); } catch (err) { setPictureError(errorMessage(err, "The picture couldn't be removed")); }
+    try { await axios.delete(`/api/kitchen/recipes/${r.id}/photo`); load(); } catch (err) { setPictureError(errorMessage(err, t("The picture couldn't be removed"))); }
   };
   let stepNumber = 0;
   return (
@@ -424,82 +424,83 @@ export function RecipePage() {
     <article className="space-y-4 print:hidden">
       <div className="flex flex-wrap items-start gap-2">
         <div className="mr-auto">
-          <Link to="/recipes" className="inline-flex min-h-11 items-center text-xs text-life-600 hover:underline dark:text-life-200">← Recipes</Link>
+          <Link to="/recipes" className="inline-flex min-h-11 items-center text-xs text-life-600 hover:underline dark:text-life-200">{t('← Recipes')}</Link>
           <h1 className="text-2xl font-semibold text-life-800 dark:text-life-50">{r.title}</h1>
           <p className="text-sm text-gray-500 dark:text-life-200">
-            {[r.prep_minutes != null && `prep ${minutesText(r.prep_minutes)}`, r.cook_minutes != null && `cook ${minutesText(r.cook_minutes)}`, r.source_url].filter(Boolean).join(' · ')}
+            {[r.prep_minutes != null && t('prep {time}', { time: minutesText(r.prep_minutes) }), r.cook_minutes != null && t('cook {time}', { time: minutesText(r.cook_minutes) }), r.source_url].filter(Boolean).join(' · ')}
           </p>
-          {r.rating != null && <p className="text-sm text-gray-600 dark:text-life-100" data-rating>Rated {ratingWords(r.rating)}</p>}
+          {r.rating != null && <p className="text-sm text-gray-600 dark:text-life-100" data-rating>{t('Rated {rating}', { rating: ratingWords(r.rating) })}</p>}
           {adult ? <div className="mt-2"><StarButtons recipe={r} onChange={() => load()} /></div> : <StarBadges recipe={r} className="mt-1" />}
         </div>
-        <button type="button" onClick={() => setCooking(true)} className={buttonClass}>Start cooking</button>
-        <button type="button" onClick={() => setModal('plan')} className={quietButtonClass}>Add to the week</button>
-        <button type="button" onClick={() => setModal('edit')} className={quietButtonClass}>Edit</button>
+        <button type="button" onClick={() => setCooking(true)} className={buttonClass}>{t('Start cooking')}</button>
+        <button type="button" onClick={() => setModal('plan')} className={quietButtonClass}>{t('Add to the week')}</button>
+        <button type="button" onClick={() => setModal('edit')} className={quietButtonClass}>{t('Edit')}</button>
+        <MoreTools startOpen={way !== null}>
+          <PrintMenu inline ways={[['page', t('Recipe page (letter)')], ['card', t('Recipe card (4 x 6 inch)')]]} onPrint={(id) => printSoon(setWay, id)}>
+            <p className="text-sm text-gray-600 dark:text-life-100">
+              {rich(t('{page}: the title, the picture, the ingredients beside the steps, and the notes. {card}: 4 x 6 inch cards, two to a letter sheet with cut lines, and a second card when it runs long. They are made here and go nowhere.'), { page: <b>{t('Recipe page')}</b>, card: <b>{t('Recipe card')}</b> })}
+            </p>
+          </PrintMenu>
+        </MoreTools>
       </div>
-      <PrintMenu ways={[['page', 'Recipe page (letter)'], ['card', 'Recipe card (4 x 6 inch)']]} onPrint={(id) => printSoon(setWay, id)}>
-        <p className="text-sm text-gray-600 dark:text-life-100">
-          <b>Recipe page</b>: the title, the picture, the ingredients beside the steps, and the notes. <b>Recipe card</b>: 4 x 6 inch cards, two to a letter sheet with cut lines, and a second card when it runs long.
-          They are made here and go nowhere.
-        </p>
-      </PrintMenu>
       {r.description && <p className="whitespace-pre-wrap text-gray-700 dark:text-life-100">{r.description}</p>}
       <div className="space-y-2" data-section="picture">
         {r.has_photo && <Picture src={photoAddress(r)} alt={r.title} loading="lazy" decoding="async" className="max-h-72 w-full rounded-xl bg-life-50 object-contain dark:bg-life-700 sm:max-w-md" />}
-        <input ref={picker} type="file" accept="image/*" className="hidden" aria-label="Choose or take a picture of the recipe" onChange={(e) => { const file = e.target.files?.[0]; e.target.value = ''; picture(file); }} />
+        <input ref={picker} type="file" accept="image/*" className="hidden" aria-label={t('Choose or take a picture of the recipe')} onChange={(e) => { const file = e.target.files?.[0]; e.target.value = ''; picture(file); }} />
         <div className="flex flex-wrap gap-2 text-sm">
           <button type="button" onClick={() => picker.current?.click()} className={r.has_photo ? `${quietButtonClass} min-h-[44px]` : 'min-h-[44px] rounded-lg px-1 text-life-600 hover:underline dark:text-life-200'}>
-            {r.has_photo ? 'Change the picture' : 'Add a picture'}
+            {r.has_photo ? t('Change the picture') : t('Add a picture')}
           </button>
-          {r.has_photo && <button type="button" onClick={removePicture} className="min-h-[44px] rounded-lg px-3 text-gray-600 hover:underline dark:text-life-200">Remove</button>}
+          {r.has_photo && <button type="button" onClick={removePicture} className="min-h-[44px] rounded-lg px-3 text-gray-600 hover:underline dark:text-life-200">{t('Remove')}</button>}
         </div>
         {pictureError && <p className="text-sm text-red-600">{pictureError}</p>}
       </div>
       <div className="grid gap-4 sm:grid-cols-[2fr_3fr]">
         <section className={cardClass}>
           <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
-            <h2 className="font-semibold text-life-800 dark:text-life-50">Ingredients</h2>
+            <h2 className="font-semibold text-life-800 dark:text-life-50">{t('Ingredients')}</h2>
             {r.servings && (
-              <label className="flex items-center gap-1 text-xs text-gray-500 dark:text-life-200">Serves
+              <label className="flex items-center gap-1 text-xs text-gray-500 dark:text-life-200">{t('Serves')}
                 <input type="number" min="0.5" step="0.5" value={servings === '' ? r.servings : servings} onChange={(e) => setServings(e.target.value)} className={`${inputClass} !w-16 !py-1`} />
-                {servings !== '' && Number(servings) !== r.servings && <button type="button" onClick={() => setServings('')} className="underline">reset</button>}
+                {servings !== '' && Number(servings) !== r.servings && <button type="button" onClick={() => setServings('')} className="underline">{t('reset')}</button>}
               </label>
             )}
           </div>
           <ul className="space-y-1 text-sm">
             {r.ingredients.map((l) => (l.is_heading
-              ? <li key={l.id} className="pt-2 text-xs font-semibold uppercase tracking-wide text-life-600 dark:text-life-300">{l.text}</li>
+              ? <li key={l.id} className="pt-2 text-xs font-semibold text-life-600 first-letter:uppercase dark:text-life-300">{l.text}</li>
               : <li key={l.id} className="text-gray-800 dark:text-life-50">{l.text}{l.scaled && <span className="ml-2 rounded bg-honey-100 px-1.5 text-xs text-honey-700">{l.scaled}</span>}<LineFlags flags={allergy.flags[String(l.id)]} /></li>))}
           </ul>
-          {!r.ingredients.some((l) => !l.is_heading) && <button type="button" onClick={() => setModal('edit')} data-prompt="ingredients" className="inline-flex min-h-11 items-center text-sm text-life-600 hover:underline dark:text-life-200">+ Add ingredients</button>}
+          {!r.ingredients.some((l) => !l.is_heading) && <button type="button" onClick={() => setModal('edit')} data-prompt="ingredients" className="inline-flex min-h-11 items-center text-sm text-life-600 hover:underline dark:text-life-200">{t('+ Add ingredients')}</button>}
           {can && can.total > 0 && (
             <p className="mt-2 text-xs text-gray-600 dark:text-life-200" data-can-make>
-              {can.missing.length === 0 ? 'Your pantry has everything on this list.' : `Your pantry has ${can.have} of ${can.total}. Missing: ${can.missing.join('; ')}.`}
+              {can.missing.length === 0 ? t('Your pantry has everything on this list.') : t('Your pantry has {have} of {total}. Missing: {missing}.', { have: can.have, total: can.total, missing: can.missing.join('; ') })}
             </p>
           )}
-          {servings !== '' && Number(servings) !== r.servings && <p className="mt-2 text-xs text-gray-500 dark:text-life-300">The highlighted amounts are for {servings}. The lines stay as written.</p>}
+          {servings !== '' && Number(servings) !== r.servings && <p className="mt-2 text-xs text-gray-500 dark:text-life-300">{t('The highlighted amounts are for {servings}. The lines stay as written.', { servings })}</p>}
         </section>
         <section className={cardClass}>
           {r.equipment?.length > 0 && (
             <div className="mb-4">
-              <h2 className="mb-1 font-semibold text-life-800 dark:text-life-50">Cooked in</h2>
+              <h2 className="mb-1 font-semibold text-life-800 dark:text-life-50">{t('Cooked in')}</h2>
               <ul className="space-y-1 text-sm">
                 {r.equipment.map((e) => (
                   <li key={e.id} className="flex flex-wrap items-baseline gap-x-2">
                     <span className="text-gray-800 dark:text-life-50">{e.quantity !== 1 ? `${e.quantity} × ` : ''}{e.label}</span>
                     {e.note && <span className="text-xs text-gray-500 dark:text-life-300">{e.note}</span>}
                     {e.place && <span className="text-xs text-gray-500 dark:text-life-300"><Icon of="place" /> {e.place}</span>}
-                    {e.have === null ? <span className="rounded bg-gray-100 px-1.5 text-[11px] text-gray-600">not in your things</span>
-                      : e.have < e.quantity && <span className="rounded bg-honey-100 px-1.5 text-[11px] text-honey-700">you have {e.have}</span>}
+                    {e.have === null ? <span className="rounded bg-gray-100 px-1.5 text-[11px] text-gray-600">{t('not in your things')}</span>
+                      : e.have < e.quantity && <span className="rounded bg-honey-100 px-1.5 text-[11px] text-honey-700">{t('you have {n}', { n: e.have })}</span>}
                   </li>
                 ))}
               </ul>
             </div>
           )}
-          <h2 className="mb-2 font-semibold text-life-800 dark:text-life-50">Method</h2>
-          {!r.steps.some((l) => !l.is_heading) && <button type="button" onClick={() => setModal('edit')} data-prompt="steps" className="inline-flex min-h-11 items-center text-sm text-life-600 hover:underline dark:text-life-200">+ Add steps</button>}
+          <h2 className="mb-2 font-semibold text-life-800 dark:text-life-50">{t('Method')}</h2>
+          {!r.steps.some((l) => !l.is_heading) && <button type="button" onClick={() => setModal('edit')} data-prompt="steps" className="inline-flex min-h-11 items-center text-sm text-life-600 hover:underline dark:text-life-200">{t('+ Add steps')}</button>}
           <ol className="space-y-3">
             {r.steps.map((s) => (s.is_heading
-              ? <li key={s.id} className="pt-1 text-xs font-semibold uppercase tracking-wide text-life-600 dark:text-life-300">{s.text}</li>
+              ? <li key={s.id} className="pt-1 text-xs font-semibold text-life-600 first-letter:uppercase dark:text-life-300">{s.text}</li>
               : (
                 <li key={s.id} className="flex gap-3">
                   <span className="mt-0.5 flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-life-100 text-xs font-semibold text-life-700 dark:bg-life-700 dark:text-life-100">{++stepNumber}</span>
@@ -511,21 +512,21 @@ export function RecipePage() {
       </div>
       <RecipeCooked recipe={r} servings={servings === '' ? r.servings : Number(servings)} onChanged={load} />
       <RecipePrep recipeId={r.id} />
-      {r.nutrition && <section className={cardClass} data-section="nutrition"><h2 className="mb-1 font-semibold text-life-800 dark:text-life-50">Nutrition</h2><p className="whitespace-pre-wrap text-sm text-gray-700 dark:text-life-100">{r.nutrition}</p></section>}
-      {r.notes && <section className={cardClass}><h2 className="mb-1 font-semibold text-life-800 dark:text-life-50">Notes</h2><p className="whitespace-pre-wrap text-sm text-gray-700 dark:text-life-100">{r.notes}</p></section>}
+      {r.nutrition && <section className={cardClass} data-section="nutrition"><h2 className="mb-1 font-semibold text-life-800 dark:text-life-50">{t('Nutrition')}</h2><p className="whitespace-pre-wrap text-sm text-gray-700 dark:text-life-100">{r.nutrition}</p></section>}
+      {r.notes && <section className={cardClass}><h2 className="mb-1 font-semibold text-life-800 dark:text-life-50">{t('Notes')}</h2><p className="whitespace-pre-wrap text-sm text-gray-700 dark:text-life-100">{r.notes}</p></section>}
       <div className="flex flex-wrap items-center gap-3 text-xs text-gray-500 dark:text-life-300">
-        {r.original_text && <button type="button" onClick={() => setShowOriginal(!showOriginal)} className="underline">{showOriginal ? 'Hide' : 'Show'} the original as it came in</button>}
-        <button type="button" onClick={remove} className="ml-auto text-red-700 hover:underline dark:text-red-300">Delete recipe</button>
+        {r.original_text && <button type="button" onClick={() => setShowOriginal(!showOriginal)} className="underline">{showOriginal ? t('Hide the original as it came in') : t('Show the original as it came in')}</button>}
+        <button type="button" onClick={remove} className="ml-auto text-red-700 hover:underline dark:text-red-300">{t('Delete recipe')}</button>
       </div>
       {showOriginal && <pre className="max-h-96 overflow-auto whitespace-pre-wrap rounded-xl bg-life-50 p-3 text-xs text-gray-700 dark:bg-life-800 dark:text-life-100">{r.original_text}</pre>}
       {cooking && <CookingView starts={[{ recipeId: r.id, servings: servings === '' ? r.servings : Number(servings) }]} onDone={() => { stopCooking(); load(); }} />}
       {modal === 'edit' && (
-        <Modal title={`Edit ${r.title}`} onClose={() => setModal(null)} wide>
+        <Modal title={t('Edit {title}', { title: r.title })} onClose={() => setModal(null)} wide>
           <RecipeForm recipe={r} onSaved={() => { setModal(null); load(); }} />
         </Modal>
       )}
       {modal === 'plan' && (
-        <Modal title={`Add ${r.title} to the week`} onClose={() => setModal(null)}>
+        <Modal title={t('Add {title} to the week', { title: r.title })} onClose={() => setModal(null)}>
           <AddToWeek recipe={r} servings={servings === '' ? r.servings : Number(servings)} onDone={() => navigate('/week')} />
         </Modal>
       )}
@@ -543,22 +544,22 @@ function AddToWeek({ recipe, servings, onDone }) {
       await axios.post('/api/kitchen/plan', { ...form, recipe_id: recipe.id, servings: form.servings === '' ? null : Number(form.servings) });
       onDone();
     } catch (err) {
-      setError(errorMessage(err, "Couldn't add it"));
+      setError(errorMessage(err, t("Couldn't add it")));
     }
   };
   return (
     <form onSubmit={submit} className="space-y-3">
       <div className="grid grid-cols-3 gap-3">
-        <Field label="Day"><input type="date" required value={form.day} onChange={(e) => setForm({ ...form, day: e.target.value })} className={inputClass} /></Field>
-        <Field label="Meal">
+        <Field label={t('Day')}><input type="date" required value={form.day} onChange={(e) => setForm({ ...form, day: e.target.value })} className={inputClass} /></Field>
+        <Field label={t('Meal')}>
           <select value={form.meal} onChange={(e) => setForm({ ...form, meal: e.target.value })} className={inputClass}>
-            {['breakfast', 'lunch', 'dinner', 'snack'].map((m) => <option key={m} value={m}>{m[0].toUpperCase() + m.slice(1)}</option>)}
+            {['breakfast', 'lunch', 'dinner', 'snack'].map((m) => <option key={m} value={m}>{t(m[0].toUpperCase() + m.slice(1))}</option>)}
           </select>
         </Field>
-        <Field label="Servings"><input type="number" min="0.5" step="0.5" value={form.servings} onChange={(e) => setForm({ ...form, servings: e.target.value })} className={inputClass} /></Field>
+        <Field label={t('Servings')}><input type="number" min="0.5" step="0.5" value={form.servings} onChange={(e) => setForm({ ...form, servings: e.target.value })} className={inputClass} /></Field>
       </div>
       {error && <p className="text-sm text-red-600">{error}</p>}
-      <div className="flex justify-end"><button type="submit" className={buttonClass}>Add</button></div>
+      <div className="flex justify-end"><button type="submit" className={buttonClass}>{t('Add')}</button></div>
     </form>
   );
 }

@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Link, useParams, useSearchParams } from 'react-router-dom';
 import axios from 'axios';
+import { Mark } from '../components/Icon';
 import { HowThisWorks, buttonClass, quietButtonClass, cardClass, inputClass, errorMessage } from '../components/ui';
 
 // At most 7 across, so every box stays big enough to tap on a phone; up to 12 down.
@@ -273,7 +274,7 @@ function SpotPanel({ contents, onClose }) {
           <ul className="divide-y divide-life-50 dark:divide-life-700">
             {things.map((t) => (
               <li key={t.id} className="flex min-h-[44px] items-baseline gap-2 py-2 text-sm">
-                <span aria-hidden="true">{t.icon}</span>
+                <Mark of={t.icon} />
                 <span className="flex-1 text-gray-800 dark:text-life-50"><Link to={`/things/${t.id}`} className="hover:underline">{t.name}</Link>
                   {t.place && t.place !== spot.path && <span className="block text-xs text-gray-500 dark:text-life-300">{t.place.slice(spot.path.length + 3)}</span>}</span>
                 <span className="text-gray-500 dark:text-life-300">{t.amount}</span>

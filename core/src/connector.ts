@@ -931,12 +931,12 @@ async function writeLog(db: Db, clock: Clock, live: Live, kind: 'read' | 'add' |
 export async function callTool(db: Db, clock: Clock, live: Live, tool: string, args: Record<string, unknown>): Promise<string> {
   const def = TOOLS.find((t) => t.name === tool);
   if (!def) throw new Problem(404, `There is no tool called ${tool}`);
-  if (!live.sections.includes(def.section)) throw new Problem(403, `This connection was not allowed to use ${titleOf(def.section)}. Change what it may use in Settings, under Connections.`);
-  if (def.add && !live.may_add) throw new Problem(403, 'This connection may not add things. Check "It may add things" for it in Settings, under Connections.');
-  if (def.change && live.may_change_pantry !== true) throw new Problem(403, 'This connection may not change pantry amounts. Check "It may change pantry amounts" for it in Settings, under Connections.');
-  if (def.tidy && live.may_tidy_groceries !== true) throw new Problem(403, 'This connection may not check off or remove grocery lines. Check "It may check off and remove grocery lines" for it in Settings, under Connections.');
-  if (def.trash && live.may_trash_pantry !== true) throw new Problem(403, 'This connection may not remove pantry items. Check "It may move pantry items to the trash" for it in Settings, under Connections.');
-  if (def.wish && live.may_change_wishlist !== true) throw new Problem(403, 'This connection may not change the wishlist. Check "It may add to and change the wishlist" for it in Settings, under Connections.');
+  if (!live.sections.includes(def.section)) throw new Problem(403, `This connection was not allowed to use ${titleOf(def.section)}. Change what it may use in Settings, under AI.`);
+  if (def.add && !live.may_add) throw new Problem(403, 'This connection may not add things. Check "It may add things" for it in Settings, under AI.');
+  if (def.change && live.may_change_pantry !== true) throw new Problem(403, 'This connection may not change pantry amounts. Check "It may change pantry amounts" for it in Settings, under AI.');
+  if (def.tidy && live.may_tidy_groceries !== true) throw new Problem(403, 'This connection may not check off or remove grocery lines. Check "It may check off and remove grocery lines" for it in Settings, under AI.');
+  if (def.trash && live.may_trash_pantry !== true) throw new Problem(403, 'This connection may not remove pantry items. Check "It may move pantry items to the trash" for it in Settings, under AI.');
+  if (def.wish && live.may_change_wishlist !== true) throw new Problem(403, 'This connection may not change the wishlist. Check "It may add to and change the wishlist" for it in Settings, under AI.');
   if (args === null || typeof args !== 'object' || Array.isArray(args)) throw new Problem(400, 'The arguments must be an object');
   const today = todayOf(clock);
   const done = await def.run({ db, clock, live, today }, args);

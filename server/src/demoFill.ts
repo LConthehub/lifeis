@@ -302,12 +302,16 @@ export async function fillHousehold(db: Db, me: number, todayIs: string, lockedH
   const basil = await yard.addPlant({ name: 'Basil', place_id: backBed, planted_on: day(-24), water_every: 2 });
   const collards = await yard.addPlant({ name: 'Collards', place_id: backBed, planted_on: day(-60), water_every: 4 });
   await yard.addPlant({ name: 'Okra', place_id: backBed, planted_on: day(-10), water_every: 3 });
-  await yard.addPlant({ name: 'Fig tree', place_id: sideYard, planted_on: day(-700), water_every: 7, note: 'Wrap it in burlap for hard freezes.' });
-  await yard.addPlant({ name: 'Blueberries', place_id: sideYard, planted_on: day(-500), water_every: 4 });
-  await yard.addPlant({ name: 'Hydrangeas', place_id: porch, planted_on: day(-900), water_every: 4 });
+  const fig = await yard.addPlant({ name: 'Fig tree', place_id: sideYard, planted_on: day(-700), water_every: 7, note: 'Wrap it in burlap for hard freezes.' });
+  const blueberries = await yard.addPlant({ name: 'Blueberries', place_id: sideYard, planted_on: day(-500), water_every: 4 });
+  const hydrangeas = await yard.addPlant({ name: 'Hydrangeas', place_id: porch, planted_on: day(-900), water_every: 4 });
   const pothos = await yard.addPlant({ name: 'Pothos', place_id: living, kind: 'house', water_every: 7 });
-  // Everything has been watered lately except the tomatoes, which are due today.
+  // Everything has been watered lately. The tomatoes are due today and the blueberries were due yesterday.
   for (const plant of [basil, collards, pothos]) await yard.water(plant.id, { day: day(-1) });
+  await yard.water(fig.id, { day: day(-3) });
+  await yard.water(hydrangeas.id, { day: day(-2) });
+  await yard.water(blueberries.id, { day: day(-5) });
+  await yard.water(tomatoes.id, { day: day(-3) });
   await yard.howItDid(tomatoes.id, 'Too crowded last year. Give each plant more room.');
   await yard.harvest(collards.id, { day: day(-2), amount: 1.5, unit: 'lb', note: 'First big pick', pantry: true });
   await yard.addSeeds({ name: 'Okra seeds', place_id: garage, quantity: 1 });

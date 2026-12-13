@@ -54,7 +54,7 @@ await spent(ana, 'Paint', '40', 'House (shared)');
 await spent(ana, 'Watch', '150', "Ben's birthday");
 await spent(ana, 'Coffee', '4');
 let t = (await ana.locator('main').innerText()).replace(/\s+/g, ' ');
-say('Ana sees both categories, what is left in each, and who sees them', /House \$40\.00 of \$500\.00 \$460\.00 left/.test(t) && /Shared with ben/.test(t) && /Ben's birthday \$150\.00 of \$200\.00 \$50\.00 left/.test(t) && /Only you see this/.test(t));
+say('Ana sees both categories, what is left in each, and who sees them', /House \$40\.00 of \$500\.00 \$460\.00 left/.test(t) && /Shared with ben/.test(t) && /Ben's birthday \$150\.00 of \$200\.00 \$50\.00 left/.test(t) && /Only you see a category unless it says shared\./.test(t) && (t.match(/Only you see a category/g) || []).length === 1);
 const totals = (await ana.locator('[data-month-totals]').innerText()).replace(/\s+/g, ' ');
 say('and the month as a whole: ' + totals, /Planned \$700\.00/.test(totals) && /Spent \$194\.00/.test(totals) && /Left \$506\.00/.test(totals));
 await ana.screenshot({ path: shots + '/money-ana.png', fullPage: true });

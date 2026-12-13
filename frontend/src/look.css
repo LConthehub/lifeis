@@ -1,0 +1,86 @@
+/* The look (owner, Dec 11, 2026), in one place: the stripe under the top bar, the headings and the soft boxes.
+   Headings and boxes change wherever an element above them carries `data-look` (see App.jsx and pages/Home.jsx); the
+   stripe is the app's own (components/Art.jsx). Which section heading takes the first color and which the second is set
+   by components/look.js. All of it is for the screen only: printouts keep their own styles (index.css). */
+
+/* Rust, orange and gold, 7px each, with 2px of the bar's brown between them. */
+.look-stripe {
+  height: 25px;
+  background: linear-gradient(180deg, #9c4a1c 0 7px, #5f361b 7px 9px, #ee6a2c 9px 16px, #5f361b 16px 18px, #f2c534 18px 25px);
+}
+
+@media screen {
+  /* Type and spacing, light and dark alike. */
+  /* Printouts (`.pf`, print/PrintFrame.jsx) keep their own headings: their paper is light even when the app is dark. */
+  [data-look] h1:not(.text-sm):not(.pf *) {
+    font-size: 1.5rem; /* 24px and 16px: the owner's sizes, Dec 12, 2026 */
+    font-weight: 900;
+    line-height: 1.15;
+    overflow-wrap: break-word; /* not `anywhere`: beside buttons that would split a short title mid-word */
+  }
+  [data-look] h2:not(.text-xs):not(.text-sm):not(.pf *) {
+    font-size: 1rem;
+    letter-spacing: 0.01em;
+    font-weight: 900;
+    line-height: 1.2;
+    overflow-wrap: break-word;
+  }
+  /* A heading that is a date starts with a capital in Spanish too ("Lunes, 7 de dic"). */
+  [data-look] h2:not(.pf *)::first-letter { text-transform: uppercase; }
+  [data-home] .app-box { padding: 12px 14px; }
+  @media (min-width: 640px) {
+    [data-home] .app-box { padding: 14px 18px; }
+  }
+
+  /* Every heading color, shadow color and shadow size is here, to change in one place. The page heading, then the
+     section headings in turn (first, then second). The owner's picks (Dec 12, 2026): light has green words with a gold shadow for
+     both turns (no plum); dark flips them: gold words with a green shadow. */
+  :root {
+    --look-title: #c2470f; --look-title-shade: #f9d27a;
+    --look-first: #2f6b2a; --look-first-shade: #f9d27a;
+    --look-second: #2f6b2a; --look-second-shade: #f9d27a;
+    --look-shadow-size: 2px 3px 0; --look-box-shadow-size: 1px 2px 0;
+  }
+  .dark {
+    --look-title: #f9d27a; --look-title-shade: #c2470f;
+    --look-first: #f9d27a; --look-first-shade: #2f6b2a;
+    --look-second: #f9d27a; --look-second-shade: #2f6b2a;
+    --look-shadow-size: 1px 2px 0; --look-box-shadow-size: 1px 2px 0;
+  }
+  [data-look] h1:not(.text-sm):not(.pf *) { color: var(--look-title); text-shadow: var(--look-shadow-size) var(--look-title-shade); }
+  [data-look] h2:not(.text-xs):not(.text-sm):not(.pf *) { color: var(--look-first); text-shadow: var(--look-box-shadow-size) var(--look-first-shade); }
+  [data-look] h2[data-tone='plum']:not(.text-xs):not(.text-sm):not(.pf *) { color: var(--look-second); text-shadow: var(--look-box-shadow-size) var(--look-second-shade); }
+
+  /* Boxes are for light only: soft, rounded, a little lighter than the page, no border, no shadow and no divider
+     lines on Home. Dark keeps its own boxes, lines and background. */
+  :root:not(.dark) [data-look] .app-box { border-radius: 20px; box-shadow: none; }
+  :root:not(.dark) [data-home] .app-box [class*='divide-'] > * { border-width: 0; }
+  /* Dark boxes are a little lighter than the app's usual dark box, so they stand off the page (owner, Dec 12, 2026). */
+  .dark [data-look] .app-box { background-color: #4a301b; } /* no lighter: the app's faintest text (#c29a68) must stay 4.5 to 1 on it */
+
+  /* No boxes inside boxes (every page, `data-flat` on the app page root in App.jsx; a spot that must keep its box takes `data-keep-box`): the group card is the one box. Inside it, an
+     inner card or bordered panel becomes a plain section: no border, ring, fill or rounded corners, just space and a
+     thin line on top where it needs separating. Inputs and choice tiles keep their borders (they are controls).
+     Warnings and danger notes (honey, red and amber fills) keep their boxes: they match none of these rules. */
+  [data-flat] .app-box .app-box.app-box {
+    background: none; box-shadow: none; border-radius: 0; padding-left: 0; padding-right: 0;
+  }
+  [data-flat] .app-box :is(li, form, div, section)[class*='rounded-xl'][class*='border-life-'],
+  [data-flat] .app-box [data-calm] {
+    background: none; box-shadow: none; border-radius: 0; border-width: 1px 0 0 0;
+    padding: 12px 0 0 0;
+  }
+  /* The same for a quiet filled panel or a bordered list row that only groups things (not links, buttons or fields).
+     A spot that must keep its box takes `data-keep-box`. */
+  [data-flat] .app-box :is(li, div, p, section)[class*='rounded-lg'][class*='bg-life-50']:not([data-keep-box]),
+  [data-flat] .app-box :is(li, div, p, section)[class*='rounded-xl'][class*='bg-life-50']:not([data-keep-box]),
+  [data-flat] .app-box li[class*='rounded-lg'][class*='border-life-100']:not([data-keep-box]) {
+    background: none; box-shadow: none; border-radius: 0; border-width: 1px 0 0 0;
+    border-style: solid; border-color: #e8dcc4; padding: 12px 0 0 0;
+  }
+  .dark [data-flat] .app-box :is(li, div, p, section)[class*='rounded-lg'][class*='bg-life-50']:not([data-keep-box]),
+  .dark [data-flat] .app-box :is(li, div, p, section)[class*='rounded-xl'][class*='bg-life-50']:not([data-keep-box]),
+  .dark [data-flat] .app-box li[class*='rounded-lg'][class*='border-life-100']:not([data-keep-box]) { border-color: #6b4a2b; }
+  [data-flat] .app-box [data-calm] { border-style: solid; border-color: #e8dcc4; }
+  .dark [data-flat] .app-box [data-calm] { border-color: #6b4a2b; }
+}

@@ -39,7 +39,7 @@ export function LifeAreasPicker({ onSaved, onSkip, saveLabel = 'Save' }) {
     <div className="space-y-3">
       {GROUPS.filter((group) => group === 'home' || lines.some((l) => l.group === group)).map((group) => [group, profile.group_titles?.[group] ?? TITLES[group]]).map(([group, title]) => (
         <fieldset key={group} className="space-y-2">
-          <legend className="text-xs font-semibold uppercase tracking-wide text-life-600 dark:text-life-300">{title}</legend>
+          <legend className="text-xs font-semibold text-life-600 first-letter:uppercase dark:text-life-300">{title}</legend>
           {group === 'home' ? (
             <div className="grid gap-2 sm:grid-cols-2">
               {profile.options.filter((o) => o.group === group || o.group === 'car').sort((a, b) => (a.group === 'car') - (b.group === 'car')).map((o) => (

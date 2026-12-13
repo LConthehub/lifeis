@@ -152,7 +152,7 @@ export default function PlacePicker({ value, places, onChange, onPlaces }) {
         {open && (
           // Pressing the list keeps the box focused, so choosing a row is not lost to the box closing first. A click inside a form's label would otherwise be passed on to the box and open the list again.
           <div onMouseDown={(e) => e.preventDefault()} onClick={(e) => e.preventDefault()} className="mt-1 overflow-hidden rounded-xl border border-life-200 bg-card shadow-lg dark:border-life-700 dark:bg-life-800">
-            {!q && rows.length > 0 && <p className="px-3 pb-0.5 pt-2 text-[11px] uppercase tracking-wide text-gray-500 dark:text-life-300">Used lately</p>}
+            {!q && rows.length > 0 && <p className="px-3 pb-0.5 pt-2 text-xs font-medium text-gray-500 dark:text-life-300">Used lately</p>}
             <ul role="listbox" id={`${id}-list`} aria-label="Spots">
               {rows.map((row, n) => (
                 <li key={row.add !== undefined ? 'add' : row.spot.id} id={`${id}-${n}`} role="option" aria-selected={n === active}

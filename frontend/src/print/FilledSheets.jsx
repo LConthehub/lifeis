@@ -11,6 +11,7 @@ import { createPortal } from 'react-dom';
 import PrintFrame from './PrintFrame';
 import { toDateInput } from '../components/ui';
 import { clockWords } from '../clock';
+import { dateLocale } from '../lang.js';
 
 export { clockWords };
 
@@ -87,7 +88,7 @@ const entryWords = (e) => [clockWords(e.time), e.title].filter(Boolean).join(' '
 export function WeekSheet({ start, entries }) {
   const days = [...Array(7)].map((_, i) => { const d = new Date(start); d.setDate(d.getDate() + i); return d; });
   const last = days[6];
-  const sub = `${days[0].toLocaleDateString('en-US', { month: 'long', day: 'numeric' })} to ${last.toLocaleDateString('en-US', { month: 'long', day: 'numeric', year: 'numeric' })}`;
+  const sub = `${days[0].toLocaleDateString(dateLocale(), { month: 'long', day: 'numeric' })} to ${last.toLocaleDateString(dateLocale(), { month: 'long', day: 'numeric', year: 'numeric' })}`;
   return (
     <Sheet way="week" phrase="Life is on track" title="The week" sub={sub}>
       <table className="w-full table-fixed border-collapse" style={{ fontSize: '9.5pt' }}>
@@ -105,7 +106,7 @@ export function WeekSheet({ start, entries }) {
             return (
               <tr key={key} data-day={key} style={{ height: '1.05in' }} className="align-top">
                 <th scope="row" className="border-b border-gray-500 text-left align-top" style={{ padding: '0.04in 0.06in', fontSize: '10.5pt' }}>
-                  {d.toLocaleDateString('en-US', { weekday: 'short' })}<br /><span className="font-normal">{d.getMonth() + 1}/{d.getDate()}</span>
+                  {d.toLocaleDateString(dateLocale(), { weekday: 'short' })}<br /><span className="font-normal">{d.getMonth() + 1}/{d.getDate()}</span>
                 </th>
                 <td className="fp-cell border-b border-l border-gray-500" data-cell="calendar"><Lines items={of(CALENDAR_KINDS).map(entryWords)} max={4} min={2} /></td>
                 <td className="fp-cell border-b border-l border-gray-500" data-cell="dinner"><Lines items={dinner} max={2} min={1} /></td>
@@ -122,7 +123,7 @@ export function WeekSheet({ start, entries }) {
 /** The meal week, with the grocery list beside it. `meals` are the plan's for the week, `groceries` the list's lines not yet checked. */
 export function MealWeekSheet({ start, meals, groceries }) {
   const days = [...Array(7)].map((_, i) => { const d = new Date(start); d.setDate(d.getDate() + i); return d; });
-  const sub = `${days[0].toLocaleDateString('en-US', { month: 'long', day: 'numeric' })} to ${days[6].toLocaleDateString('en-US', { month: 'long', day: 'numeric', year: 'numeric' })}`;
+  const sub = `${days[0].toLocaleDateString(dateLocale(), { month: 'long', day: 'numeric' })} to ${days[6].toLocaleDateString(dateLocale(), { month: 'long', day: 'numeric', year: 'numeric' })}`;
   const wanted = groceries.map((g) => [g.label, g.amount].filter(Boolean).join(', '));
   const { shown, more } = trimTo(wanted, 22);
   const blanks = Math.max(0, 12 - shown.length - (more ? 1 : 0));
@@ -138,7 +139,7 @@ export function MealWeekSheet({ start, meals, groceries }) {
               .map((m) => `${m.any_time ? 'Any time' : m.meal_name || cap(m.meal)}: ${m.recipe_title || m.title || 'A meal'}${m.leftover ? ' (leftovers)' : ''}${m.note ? ` - ${m.note}` : ''}`);
             return (
               <div key={key} data-day={key} className="fp-cell border-b border-gray-500" style={{ height: '0.98in', display: 'flex', gap: '0.08in' }}>
-                <b style={{ width: '0.55in', flex: 'none', fontSize: '10.5pt' }}>{d.toLocaleDateString('en-US', { weekday: 'short' })}<br /><span className="font-normal">{d.getMonth() + 1}/{d.getDate()}</span></b>
+                <b style={{ width: '0.55in', flex: 'none', fontSize: '10.5pt' }}>{d.toLocaleDateString(dateLocale(), { weekday: 'short' })}<br /><span className="font-normal">{d.getMonth() + 1}/{d.getDate()}</span></b>
                 <div style={{ flex: 1, minWidth: 0 }}><Lines items={lines} max={4} min={2} /></div>
               </div>
             );
@@ -175,7 +176,7 @@ export function morningAndEvening(times) {
 /** The morning and evening routine as lines with a box to check by hand. `times` are today's routine times. */
 export function RoutineSheet({ times }) {
   const parts = morningAndEvening(times);
-  const sub = new Date().toLocaleDateString('en-US', { weekday: 'long', month: 'long', day: 'numeric', year: 'numeric' });
+  const sub = new Date().toLocaleDateString(dateLocale(), { weekday: 'long', month: 'long', day: 'numeric', year: 'numeric' });
   return (
     <Sheet way="routines" phrase="Life is in order" title="Morning and evening" sub={sub}>
       <div style={{ display: 'flex', gap: '0.3in' }}>
@@ -198,7 +199,7 @@ export function RoutineSheet({ times }) {
 
 /** Today's "Don't forget": its lines with a box each, then blank lines to write more. */
 export function ForgetSheet({ lines }) {
-  const sub = new Date().toLocaleDateString('en-US', { weekday: 'long', month: 'long', day: 'numeric', year: 'numeric' });
+  const sub = new Date().toLocaleDateString(dateLocale(), { weekday: 'long', month: 'long', day: 'numeric', year: 'numeric' });
   const { shown, more } = trimTo(lines.map((l) => l.text), 8);
   const blanks = Math.max(0, 10 - shown.length - (more ? 1 : 0));
   return (

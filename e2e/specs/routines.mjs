@@ -76,7 +76,14 @@ const retinoidToday = day === 1 || day === 4;
 const morning = page.locator('[data-routine-time="Skincare: Morning"]');
 const eve = page.locator('[data-routine-time="Skincare: Evening"]');
 const cycle = page.locator('[data-routine-time="4-night skin cycle: Evening"]');
-say('Home shows each time as a checklist, 0 of 3 for the morning', (await morning.innerText()).includes('0 of 3 done'));
+// On Home each time is one line (its name and how far along it is) until tapped.
+const rowOf = (name) => page.locator(`[data-routine-row="${name}"]`);
+const openRow = async (name) => { if (await rowOf(name).count()) { await rowOf(name).locator('button[aria-expanded]').click(); await wait(400); } };
+say('Home shows each time as one line first, 0 of 3 for the morning, with its steps not shown yet', (await rowOf('Skincare: Morning').innerText()).includes('0 of 3 done') && (await morning.count()) === 0);
+say('each line has Step by step and All done, and the page fits 375px', await rowOf('Skincare: Morning').getByRole('button', { name: 'Step by step' }).isVisible() && await rowOf('Skincare: Morning').getByRole('button', { name: 'All done: Skincare: Morning' }).isVisible() && await noSideways());
+await openRow('Skincare: Morning'); await openRow('Skincare: Evening'); await openRow('4-night skin cycle: Evening');
+say('tapping the name opens the checklist, with Close for today', await morning.isVisible() && (await rowOf('Skincare: Morning').count()) === 0 && await morning.getByRole('button', { name: 'Close Skincare: Morning for today' }).isVisible());
+say('the morning checklist is 0 of 3', (await morning.innerText()).includes('0 of 3 done'));
 say(`the evening has ${retinoidToday ? 'the retinoid step today (Monday or Thursday)' : 'no retinoid step today (not Monday or Thursday)'}`, retinoidToday
   ? (await eve.innerText()).includes('0 of 3 done') && (await eve.innerText()).includes('Retinoid')
   : (await eve.innerText()).includes('0 of 2 done') && !(await eve.innerText()).includes('Retinoid'));
@@ -91,6 +98,8 @@ say('Show it brings it back, counted: 3 of 3, 1 of the last 7 days', (await morn
 await page.reload(); await wait(1500);
 say('after reloading, a time that is all done is not on Home', !(await morning.isVisible()) && !(await folded.isVisible()));
 say('its checks are still kept', (await send('GET', '/api/routine-day')).find((x) => x.title === 'Skincare: Morning')?.finished === true);
+// After a reload the lines are folded again; open the ones used below.
+await openRow('Skincare: Evening'); await openRow('4-night skin cycle: Evening');
 say('the cycle starts on night 1: exfoliate, not the retinoid', (await cycle.innerText()).includes('night 1 of 4') && (await cycle.innerText()).includes('Exfoliate') && !(await cycle.innerText()).includes('Retinoid'));
 const homeSmall = await tooSmall([page.locator('[data-section="routines"], [data-routine-time]').locator('button')]);
 say('Home\'s routines have 44px buttons and fit 375px' + (homeSmall.length ? ` (too small: ${homeSmall})` : ''), homeSmall.length === 0 && await noSideways());
@@ -133,7 +142,9 @@ await page.screenshot({ path: shots + '/every-other-day.png' });
 await dialog.getByRole('button', { name: 'Save' }).click(); await wait(1000);
 say('the Routines page says the step is every other day', /Water the fern every other day/.test(await text()));
 await page.goto(base + '/'); await wait(1500);
-say('Home shows it today, because it started today', await page.locator('[data-routine-time="Plants: Morning"]').isVisible());
+say('Home shows it today, because it started today', await rowOf('Plants: Morning').isVisible());
+await rowOf('Plants: Morning').getByRole('button', { name: 'All done: Plants: Morning' }).click(); await wait(800);
+say('All done on its line checks the step and folds it to one line: all done', (await page.locator('[data-routine-done="Plants: Morning"]').innerText()).includes('all done') && (await send('GET', '/api/routine-day')).find((x) => x.title === 'Plants: Morning')?.finished === true);
 say('tomorrow it is left out', !(await send('GET', `/api/routine-day?day=${inDays(1)}`)).some((x) => x.routine === 'Plants'));
 say('and the day after it is back', (await send('GET', `/api/routine-day?day=${inDays(2)}`)).some((x) => x.routine === 'Plants'));
 

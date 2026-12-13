@@ -59,7 +59,8 @@ async function start() {
   root.render(<React.StrictMode><App /></React.StrictMode>);
 }
 
-start().catch((problem) => {
+// A first visit can trip once (the database part is still arriving); a second try nearly always opens.
+start().catch((first) => { console.error(first); return start(); }).catch((problem) => {
   console.error(problem);
   root.render(<p style={{ padding: 24, fontFamily: 'sans-serif' }}>Life Is couldn't open the demo in this browser. {String(problem?.message ?? problem)}</p>);
 });

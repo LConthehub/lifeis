@@ -33,6 +33,9 @@ body {
 :root { color-scheme: light; }
 .dark { color-scheme: dark; }
 .dark body { background: theme('colors.night'); }
+/* Shown while Life Is opens, before there is anything to draw. Plain words, no picture, and no name: Hide now may be on. */
+.opening { padding: calc(40vh + env(safe-area-inset-top)) 1rem 0; text-align: center; color: theme('colors.life.800'); }
+.dark .opening { color: theme('colors.life.100'); }
 
 /* Headings and the name wear the display face; the words under them are Nunito. The Soft axis rounds the letters off,
    which is where the warm 1970s feel comes from. */

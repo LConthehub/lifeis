@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import axios from 'axios';
 import { inputClass, buttonClass, cardClass, errorMessage } from './ui';
+import { dateLocale } from '../lang.js';
 
 /** Money as people write it ("45", "45.5", "1,200.00") to whole cents, or null when nothing was typed. */
 export function toCents(typed) {
@@ -9,7 +10,7 @@ export function toCents(typed) {
   if (!plain || Number.isNaN(Number(plain))) return null;
   return Math.round(Number(plain) * 100);
 }
-export const money = (cents, sign = '$') => `${cents < 0 ? '-' : ''}${sign}${(Math.abs(cents) / 100).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+export const money = (cents, sign = '$') => `${cents < 0 ? '-' : ''}${sign}${(Math.abs(cents) / 100).toLocaleString(dateLocale(), { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
 
 /**
  * Saving up for a project: what has been put by in the goal made for it, a way to start one, or to use one already made.

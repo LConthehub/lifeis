@@ -882,7 +882,7 @@ it('the two-minute start is for a new household, saves each step, and clears onl
   const closed = (await admin.post('/api/start/close', { step: 4 })).json;
   expect([closed.first_run, closed.card]).toEqual(['quiet', { kind: 'finish', step: 4 }]);
   const done = (await admin.post('/api/start/finish', {})).json;
-  expect(done.card).toMatchObject({ kind: 'started', examples: { recipes: 3, meals: 3, groceries: 6 } });
+  expect(done.card).toMatchObject({ kind: 'started', examples: { recipes: 3, meals: 3, groceries: 0 } });
   expect(done.landing).toEqual({ to: '/recipes', label: 'Open your recipes' });
   expect((await admin.put('/api/start/people', { children: ['Zed'] })).status).toBe(409); // finished
   expect((await admin.get('/api/home')).json.first).toBe('kitchen');
@@ -892,13 +892,13 @@ it('the two-minute start is for a new household, saves each step, and clears onl
 
   // One example the person changes is kept.
   const recipes = (await admin.get('/api/kitchen/recipes')).json as { id: number; title: string }[];
-  const chili = recipes.find((r) => r.title === 'Slow-cooker beef chili')!;
+  const chili = recipes.find((r) => r.title === 'Example: Slow-cooker beef chili')!;
   const whole = (await admin.get(`/api/kitchen/recipes/${chili.id}`)).json;
   await admin.put(`/api/kitchen/recipes/${chili.id}`, { title: whole.title, ingredients_text: `${whole.ingredients_text}\n1 tsp oregano`, steps_text: whole.steps_text });
   const cleared = (await admin.post('/api/start/examples/clear', {})).json;
-  expect(cleared.removed).toEqual({ recipes: 2, meals: 3, groceries: 6, things: 0, jobs: 2, events: 0 }); // only the parts they picked had examples
-  expect(cleared.kept).toEqual([{ title: 'Slow-cooker beef chili', why: 'you have changed it' }]);
-  expect((await admin.get('/api/kitchen/recipes')).json.map((r: { title: string }) => r.title)).toEqual(['Slow-cooker beef chili']);
+  expect(cleared.removed).toEqual({ recipes: 2, meals: 3, groceries: 0, things: 0, jobs: 2, events: 0 }); // only the parts they picked had examples
+  expect(cleared.kept).toEqual([{ title: 'Example: Slow-cooker beef chili', why: 'you have changed it' }]);
+  expect((await admin.get('/api/kitchen/recipes')).json.map((r: { title: string }) => r.title)).toEqual(['Example: Slow-cooker beef chili']);
   expect(cleared.state.card).toMatchObject({ kind: 'started', examples: null }); // the examples are gone; the tips stay
 
   // Another person is asked on their own, and a household that has begun gets the long checklist instead.
@@ -1290,6 +1290,12 @@ it('the front page gathers today, and each person chooses what it shows', async 
   await admin.put('/api/home/cards', { hidden: [], order: ['week'] });
   const usual = (await admin.put('/api/home/cards', { hidden: [], order: null })).json;
   expect([usual.cards[0], usual.custom_order]).toEqual(['jot', false]);
+  // Wide or Normal: saved when sent, kept when an older app leaves it out, back to the usual with null.
+  expect(usual.wide).toEqual(['forget', 'days']);
+  expect((await admin.put('/api/home/cards', { hidden: [], wide: ['jot'] })).json.wide).toEqual(['jot']);
+  expect((await admin.put('/api/home/cards', { hidden: [] })).json.wide).toEqual(['jot']);
+  expect((await admin.put('/api/home/cards', { hidden: [], wide: null })).json.wide).toEqual(['forget', 'days']);
+  expect((await admin.put('/api/home/cards', { hidden: [], wide: 'jot' })).status).toBe(422);
   expect((await visitor().put('/api/home/cards', { hidden: [] })).status).toBe(401);
 
   const other = partner;

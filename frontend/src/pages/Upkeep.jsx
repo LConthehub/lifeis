@@ -8,6 +8,7 @@ import { lastDoneText, todayHere } from '../ago';
 import FirstStep from '../components/FirstStep';
 import Modal, { Field, HowThisWorks, inputClass, buttonClass, quietButtonClass, cardClass, errorMessage, toDateInput, minutesText, shortDay, MoreTools } from '../components/ui';
 import { searchNow } from '../browserDemo.js';
+import { dateLocale } from '../lang.js';
 
 const UNITS = [['day', 'days'], ['week', 'weeks'], ['month', 'months'], ['year', 'years']];
 export const KINDS = { job: ['Jobs', 'upkeep', 'Done'], bill: ['Bills', 'bill', 'Paid'], renewal: ['Renewals', 'renewal', 'Renewed'], chore: ['Chores', 'chore', 'Done'] };
@@ -18,9 +19,9 @@ export const askedText = (days) => (days === 0 ? 'Asked today' : `Asked ${days} 
 /** What all the bills and renewals come to in a month, each spread over its own round. */
 const monthly = (jobs) => jobs.filter((j) => (j.kind === 'bill' || j.kind === 'renewal') && j.amount_cents && j.every)
   .reduce((n, j) => n + j.amount_cents / (j.every.n * { day: 1 / 30.44, week: 7 / 30.44, month: 1, year: 12 }[j.every.unit]), 0);
-const number = (n) => Number(n).toLocaleString();
-const dayText = (day) => new Date(`${day}T12:00:00`).toLocaleDateString(undefined, { day: 'numeric', month: 'short', year: 'numeric' });
-const money = (cents) => (cents / 100).toLocaleString(undefined, { style: 'currency', currency: 'USD' });
+const number = (n) => Number(n).toLocaleString(dateLocale());
+const dayText = (day) => new Date(`${day}T12:00:00`).toLocaleDateString(dateLocale(), { day: 'numeric', month: 'short', year: 'numeric' });
+const money = (cents) => (cents / 100).toLocaleString(dateLocale(), { style: 'currency', currency: 'USD' });
 
 /** How often, in words: "every 3 months, or every 5,000 miles". */
 export function scheduleText(job) {
@@ -211,7 +212,7 @@ export default function UpkeepPage() {
         </select>
       </div>
         <MoreTools startOpen={Boolean(tag) || sel.on}>
-          <TagFilter value={tag} onChange={setTag} />
+          <TagFilter kind="job" value={tag} onChange={setTag} />
           {(jobs.length > 0 || tag) && <SelectButton sel={sel} />}
         </MoreTools>
       </div>
@@ -434,7 +435,7 @@ export function JobPage() {
           <DoneForm job={job} onDone={(r) => {
             setModal(null);
             setJob({ ...r.job, done: r.done });
-            setSaid([r.to_buy.length && `Added to the shopping list: ${r.to_buy.join(', ')}.`, r.check_by_hand.length && `Change how much is left of ${r.check_by_hand.join(', ')} by hand: it's kept in another measure.`].filter(Boolean).join(' '));
+            setSaid([r.to_buy.length && `Added to the grocery list: ${r.to_buy.join(', ')}.`, r.check_by_hand.length && `Change how much is left of ${r.check_by_hand.join(', ')} by hand: it's kept in another measure.`].filter(Boolean).join(' '));
           }} />
         </Modal>
       )}
@@ -734,14 +735,14 @@ function Family({ members, setMembers, pointCents, onPoints }) {
         </label>
         <span className="text-xs text-gray-500 dark:text-life-300">Left empty: points only.</span>
       </div>
-      <Link to="/things/upkeep/chart" className={`${quietButtonClass} inline-flex min-h-[44px] items-center`}>Print a chore chart</Link>
+      <Link to="/things/upkeep/chart" className="inline-flex min-h-[44px] items-center text-sm text-life-700 underline dark:text-life-100">Print a chore chart</Link>
       {error && <p className="text-sm text-red-600" role="alert">{error}</p>}
     </div>
   );
 }
 
 /** Dollars and cents from whole cents, with no arithmetic on fractions. */
-const centsText = (cents) => `$${Math.floor(cents / 100).toLocaleString()}.${String(cents % 100).padStart(2, '0')}`;
+const centsText = (cents) => `$${Math.floor(cents / 100).toLocaleString(dateLocale())}.${String(cents % 100).padStart(2, '0')}`;
 const pointsText = (n) => `${n} point${n === 1 ? '' : 's'}`;
 const PERIODS = [['this_week', 'This week'], ['last_week', 'Last week'], ['this_month', 'This month'], ['last_month', 'Last month'], ['custom', 'A range of days']];
 /** The day the week starts on, kept on this device by the chore chart. */

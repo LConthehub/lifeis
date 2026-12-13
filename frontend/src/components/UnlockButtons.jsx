@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { unlockTools } from '../where';
 import { buttonClass, quietButtonClass, inputClass } from './ui';
+import { t } from '../lang.js';
 
 const WINDOWS_PRICE = '$5';
 const tell = () => window.dispatchEvent(new Event('lifeis-access'));
@@ -28,18 +29,20 @@ function PhoneButtons({ tools, price }) {
     const got = await tools[what]();
     setBusy(false);
     tell();
-    if (got.problem) setNote(`${got.problem} Nothing was changed.`);
-    else if (what === 'buy') setNote(got.bought ? 'Life Is is unlocked on this phone. Thank you.' : 'The purchase was not finished. Nothing was charged.');
-    else setNote(got.unlocked ? 'Your purchase is back. Life Is is unlocked on this phone.' : 'Google Play has no purchase of Life Is for this account.');
+    if (got.problem) setNote(`${got.problem} ${t('Nothing was changed.')}`);
+    else if (what === 'buy') setNote(got.bought ? t('Life Is is unlocked on this phone. Thank you.') : t('The purchase was not finished. Nothing was charged.'));
+    else setNote(got.unlocked ? t('Your purchase is back. Life Is is unlocked on this phone.') : t('Google Play has no purchase of Life Is for this account.'));
   };
   return (
     <div data-unlock-buttons className="mt-3">
       <div className="flex flex-wrap gap-2">
-        <button type="button" disabled={busy} onClick={run('buy')} className={`${buttonClass} min-h-[44px]`}>Unlock Life Is</button>
-        <button type="button" disabled={busy} onClick={run('restore')} className={`${quietButtonClass} min-h-[44px]`}>Restore my purchase</button>
+        <button type="button" disabled={busy} onClick={run('buy')} className={`${buttonClass} min-h-[44px]`}>{t('Unlock Life Is')}</button>
+        <button type="button" disabled={busy} onClick={run('restore')} className={`${quietButtonClass} min-h-[44px]`}>{t('Restore my purchase')}</button>
       </div>
       <p className={small}>
-        {price ? `${price}, once` : 'One purchase'}, through Google Play. It unlocks Life Is on this phone. No account with us, and nothing about you is sent by Life Is. Bought it before, on this phone or another? Restore it.
+        {price
+          ? t('{price}, once, through Google Play. It unlocks Life Is on this phone. No account with us, and nothing about you is sent by Life Is. Bought it before, on this phone or another? Restore it.', { price })
+          : t('One purchase, through Google Play. It unlocks Life Is on this phone. No account with us, and nothing about you is sent by Life Is. Bought it before, on this phone or another? Restore it.')}
       </p>
       {note && <p role="status" data-unlock-said className={said}>{note}</p>}
     </div>
@@ -56,25 +59,25 @@ function WindowsCode({ tools }) {
     event.preventDefault();
     const got = await tools.enterCode(typed);
     tell();
-    setNote(got.unlocked ? 'Life Is is unlocked on this PC. Thank you.' : got.problem);
+    setNote(got.unlocked ? t('Life Is is unlocked on this PC. Thank you.') : got.problem);
   };
   return (
     <div data-unlock-windows className="mt-3">
-      <p className="text-sm">Your PC number</p>
+      <p className="text-sm">{t('Your PC number')}</p>
       <p data-pc-number className="my-1 select-all font-mono text-xl font-semibold tracking-widest">{number}</p>
       <ol className="mt-2 list-decimal space-y-1 pl-5 text-sm">
-        <li>On your phone, unlock Life Is, then add the Windows version ({WINDOWS_PRICE}, once) in Settings, under Unlocking Life Is.</li>
-        <li>On your phone, type the PC number above. The phone shows a code.</li>
-        <li>Type that code here.</li>
+        <li>{t('On your phone, unlock Life Is, then add the Windows version ({price}, once) in Settings, under Unlocking Life Is.', { price: WINDOWS_PRICE })}</li>
+        <li>{t('On your phone, type the PC number above. The phone shows a code.')}</li>
+        <li>{t('Type that code here.')}</li>
       </ol>
       <form onSubmit={go} className="mt-3 flex flex-wrap items-end gap-2">
         <label className="block text-sm">
-          Code from your phone
+          {t('Code from your phone')}
           <input value={typed} onChange={(e) => setTyped(e.target.value)} autoCapitalize="characters" autoComplete="off" spellCheck={false} placeholder="XXXX-XXXX-XXXX" className={`${inputClass} mt-1 block min-h-[44px] font-mono`} />
         </label>
-        <button type="submit" disabled={!typed.trim()} className={`${buttonClass} min-h-[44px]`}>Unlock with this code</button>
+        <button type="submit" disabled={!typed.trim()} className={`${buttonClass} min-h-[44px]`}>{t('Unlock with this code')}</button>
       </form>
-      <p className={small}>The code only works for this PC number. Nothing about you is sent anywhere by Life Is.</p>
+      <p className={small}>{t('The code only works for this PC number. Nothing about you is sent anywhere by Life Is.')}</p>
       {note && <p role="status" data-unlock-said className={said}>{note}</p>}
     </div>
   );
@@ -96,9 +99,9 @@ export function AddWindows() {
     const got = await tools[what]();
     setBusy(false);
     setOwned(got.windows === true);
-    if (got.problem) setNote(`${got.problem} Nothing was changed.`);
-    else if (what === 'buyWindows') setNote(got.bought ? 'The Windows version is added. Make its code below.' : 'The purchase was not finished. Nothing was charged.');
-    else setNote(got.windows ? 'Your purchase is back.' : 'Google Play has no Windows purchase for this account.');
+    if (got.problem) setNote(`${got.problem} ${t('Nothing was changed.')}`);
+    else if (what === 'buyWindows') setNote(got.bought ? t('The Windows version is added. Make its code below.') : t('The purchase was not finished. Nothing was charged.'));
+    else setNote(got.windows ? t('Your purchase is back.') : t('Google Play has no Windows purchase for this account.'));
   };
   const make = async (event) => {
     event.preventDefault();
@@ -108,25 +111,25 @@ export function AddWindows() {
   };
   return (
     <div data-add-windows className="mt-4 border-t border-life-100 pt-3 dark:border-life-700">
-      <h3 className="font-semibold text-life-800 dark:text-life-50">The Windows version</h3>
+      <h3 className="font-semibold text-life-800 dark:text-life-50">{t('The Windows version')}</h3>
       {!owned ? (
         <>
-          <p className={small}>{WINDOWS_PRICE} more, once, through Google Play, adds Life Is on one Windows PC. You get a code to type there. Nothing about you is sent by Life Is.</p>
+          <p className={small}>{t('{price} more, once, through Google Play, adds Life Is on one Windows PC. You get a code to type there. Nothing about you is sent by Life Is.', { price: WINDOWS_PRICE })}</p>
           <div className="mt-2 flex flex-wrap gap-2">
-            <button type="button" disabled={busy} onClick={run('buyWindows')} className={`${buttonClass} min-h-[44px]`}>Add the Windows version</button>
-            <button type="button" disabled={busy} onClick={run('restore')} className={`${quietButtonClass} min-h-[44px]`}>Restore my purchase</button>
+            <button type="button" disabled={busy} onClick={run('buyWindows')} className={`${buttonClass} min-h-[44px]`}>{t('Add the Windows version')}</button>
+            <button type="button" disabled={busy} onClick={run('restore')} className={`${quietButtonClass} min-h-[44px]`}>{t('Restore my purchase')}</button>
           </div>
         </>
       ) : (
         <form onSubmit={make} className="mt-1">
-          <p className="text-sm text-gray-600 dark:text-life-100">The Windows version is added. Open Life Is on your PC, find its PC number, and type it here to get the code for it.</p>
+          <p className="text-sm text-gray-600 dark:text-life-100">{t('The Windows version is added. Open Life Is on your PC, find its PC number, and type it here to get the code for it.')}</p>
           <label className="mt-2 block text-sm">
-            PC number from your Windows version
+            {t('PC number from your Windows version')}
             <input value={pc} onChange={(e) => { setPc(e.target.value); setCode(''); }} autoCapitalize="characters" autoComplete="off" spellCheck={false} placeholder="XXXX-XXXX" className={`${inputClass} mt-1 block min-h-[44px] font-mono`} />
           </label>
-          <button type="submit" disabled={!pc.trim()} className={`${buttonClass} mt-2 min-h-[44px]`}>Show the code</button>
+          <button type="submit" disabled={!pc.trim()} className={`${buttonClass} mt-2 min-h-[44px]`}>{t('Show the code')}</button>
           {code && <p data-pc-code className="mt-2 select-all font-mono text-xl font-semibold tracking-widest">{code}</p>}
-          {code && <p className={small}>Type this code on the PC. It works only for that PC number.</p>}
+          {code && <p className={small}>{t('Type this code on the PC. It works only for that PC number.')}</p>}
         </form>
       )}
       {note && <p role="status" data-unlock-said className={said}>{note}</p>}

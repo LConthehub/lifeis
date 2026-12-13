@@ -6,6 +6,7 @@ import { inApp, onDevice } from '../where';
 import { PHONE_VOICE, phoneVoiceOffered, phoneVoiceOn } from '../device/phoneVoice';
 import { hideNowOn } from '../screenGuard';
 import { isBrowserDemo } from '../browserDemo.js';
+import { dateLocale } from '../lang.js';
 
 // The privacy check-up: one short checklist of what other people could see. It only reads what Life Is already
 // knows. Every line has a link to the switch that changes it, and nothing here changes anything by itself.
@@ -15,7 +16,7 @@ const IDLE_WORDS = { 5: '5 minutes', 15: '15 minutes', 30: '30 minutes', 60: '1 
 const dayWords = (value) => {
   if (!value) return '';
   const [y, m, d] = value.slice(0, 10).split('-').map(Number);
-  return new Date(y, m - 1, d).toLocaleDateString(undefined, { month: 'long', day: 'numeric', year: 'numeric' });
+  return new Date(y, m - 1, d).toLocaleDateString(dateLocale(), { month: 'long', day: 'numeric', year: 'numeric' });
 };
 const plural = (n, one, many) => `${n} ${n === 1 ? one : many}`;
 
@@ -58,10 +59,10 @@ function connectionsFrom({ weather, mail, lookups, photos, bank, recalls, assist
   if (recalls) add('recalls', 'Recall alerts', Boolean(recalls.on), recalls.service?.sends, '/settings/connections#recalls');
   if (calendars) add('other-calendars', 'Other calendars', calendars.calendars.length > 0 && !paused?.calendars, calendars.service?.sends, '/settings/calendars#other-calendars');
   if (backupCopy?.available && backupCopy.admin) add('backup-copy', 'A second backup copy', Boolean(backupCopy.on), backupCopy.sends, '/settings/data#backup-copy');
-  if (assistant) add('assistant', 'AI assistant', Boolean(assistant.enabled), assistant.service?.sends, '/settings/connections#assistant');
+  if (assistant) add('assistant', 'AI assistant', Boolean(assistant.enabled), assistant.service?.sends, '/settings/ai#assistant');
   // The Android app only, kept on the phone: the phone's own voice typing for the mic in search.
   if (phoneVoiceOffered()) add('voice-search', PHONE_VOICE.name, phoneVoiceOn(), PHONE_VOICE.sends, '/settings/connections#voice-search');
-  if (connector && connector.available !== false) add('ai-apps', 'Use Life Is from your AI app', Boolean(connector.household_on), connector.service?.sends, '/settings/connections#ai-apps');
+  if (connector && connector.available !== false) add('ai-apps', 'Use Life Is from your AI app', Boolean(connector.household_on), connector.service?.sends, '/settings/ai#ai-apps');
   return rows;
 }
 
@@ -156,6 +157,9 @@ export default function PrivacyCheck() {
       <Part id="reminders" title="What reminders show on a locked phone">
         {!ways ? <Line title="Reminders"><p>Couldn't read this just now.</p></Line> : (
           <>
+            {!inApp() && !reminders.can?.push && !reminders.can?.ntfy && !reminders.can?.mail_available && (
+              <Line title="None"><p>This Life Is can't send reminders to a phone, so nothing shows on a lock screen.</p></Line>
+            )}
             {inApp() && (
               <Line on={ways.phone} title="On this phone" to="/settings/reminders" change="Change it in Reminders">
                 <p>{!ways.phone ? 'Off. Nothing is shown.' : ways.say?.phone === true

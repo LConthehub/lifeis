@@ -4,9 +4,10 @@ import Icon from './Icon';
 import { shrink } from './shrink';
 import { Field, inputClass, buttonClass, quietButtonClass, cardClass, errorMessage } from './ui';
 import { inApp } from '../where';
+import { dateLocale } from '../lang.js';
 
-export const money = (cents) => (cents == null ? '' : (cents / 100).toLocaleString(undefined, { style: 'currency', currency: 'USD' }));
-const dayText = (day) => new Date(`${day}T12:00:00`).toLocaleDateString(undefined, { day: 'numeric', month: 'short', year: 'numeric' });
+export const money = (cents) => (cents == null ? '' : (cents / 100).toLocaleString(dateLocale(), { style: 'currency', currency: 'USD' }));
+const dayText = (day) => new Date(`${day}T12:00:00`).toLocaleDateString(dateLocale(), { day: 'numeric', month: 'short', year: 'numeric' });
 const centsOf = (text) => (String(text).trim() === '' ? null : Math.round(Number(String(text).replace(/[^0-9.]/g, '')) * 100));
 const KINDS = [['receipt', 'Receipt', 'receipt'], ['manual', 'Manual', 'book'], ['warranty', 'Warranty', 'warranty'], ['other', 'Something else', 'paper']];
 const base64 = (buffer) => { let s = ''; const b = new Uint8Array(buffer); for (let i = 0; i < b.length; i += 0x8000) s += String.fromCharCode(...b.subarray(i, i + 0x8000)); return btoa(s); };

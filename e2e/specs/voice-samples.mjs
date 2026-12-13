@@ -122,7 +122,19 @@ if (voiceChecks) {
 }
 await page.keyboard.press('Escape'); await wait(400);
 if (voiceChecks) {
-  const card = (await page.locator('main section[aria-label="Upkeep"]').filter({ hasText: 'Electricity' }).innerText()).replace(/\s+/g, ' ');
+  // The Upkeep box on Home is one line until tapped, and a long list shows a few lines, then Show all.
+  const fold = page.locator('section[data-fold="Upkeep"]');
+  check('Home: the Upkeep box is one line with the number of jobs until tapped', await fold.count() === 1 && /\d+ jobs?/.test(await fold.innerText()), await fold.innerText().catch(() => 'no fold'));
+  await page.getByRole('button', { name: 'Open Upkeep' }).click(); await wait(500);
+  const showAll = page.locator('main section[aria-label="Upkeep"]').getByRole('button', { name: /^Show all \d+/ });
+  if (await showAll.count()) { await showAll.click(); await wait(400); }
+  check('Home: after Show all, no Show all line is left in Upkeep', (await page.locator('main section[aria-label="Upkeep"]').getByRole('button', { name: /^Show all/ }).count()) === 0);
+  // Each job is shown once: the late chore, bill and renewal are in The next three days (under Today), so only the job by miles is left in Upkeep.
+  const flatText = (s) => s.replace(/\s+/g, ' ');
+  const upkeepBox = flatText(await page.locator('main section[aria-label="Upkeep"]').innerText());
+  const daysBox = flatText(await page.locator('main section[aria-label="The next three days"]').innerText());
+  check('Home: each job is shown once, the late ones under The next three days and the job by miles in Upkeep', /Electricity/.test(daysBox) && /Walk George/.test(daysBox) && !/Electricity|Walk George/.test(upkeepBox) && /Change the oil/.test(upkeepBox) && !/Change the oil/.test(daysBox), `${daysBox} | ${upkeepBox}`);
+  const card = `${daysBox} ${upkeepBox}`;
   // The greeting says "Up late" between midnight and 5 am; that is not a count of days.
   const t = (await mainText()).replace(/\bUp late\b/, '');
   check('Home: no sideways scroll', (await sideways()) <= 0);
@@ -531,6 +543,8 @@ if (voiceChecks) {
   check('Pantry: the yogurt is still listed, marked past its date', /Yogurt past its date/.test(t), t.slice(0, 300));
   check('Pantry: no help in the way once there is food', (await page.locator('main :not([data-section="leftovers"]) > [data-how]:visible, main > [data-how]:visible').count()) === 0);
   await open('/');
+  // The Pantry box is one line until tapped (unless a seal is waiting).
+  await page.getByRole('button', { name: 'Open Pantry' }).click().catch(() => {}); await wait(500);
   const homeText = await mainText();
   check('Home: the date line says Check the dates, not Use soon', /Yogurt/.test(homeText) && /Check the dates:/.test(homeText) && !/Use soon/i.test(homeText));
   const homeUse = (homeText.match(/Use up soon:.*/) || [''])[0];

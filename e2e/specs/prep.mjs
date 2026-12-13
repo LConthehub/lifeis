@@ -57,6 +57,7 @@ t = await text();
 say('the week shows the recipe\'s prep under the meal, worked out from a 6 pm dinner', /Thaw the chicken: /.test(t) && /Take it out of the fridge: .*4 pm/.test(t));
 
 // One-off prep and a time to eat on the planned meal.
+await page.locator('[data-meal-more]').last().click(); await wait(200); // Prep is under More
 await page.getByRole('button', { name: 'Prep' }).last().click(); await wait(500);
 await dialog.getByLabel('Time to eat').fill('19:00');
 await dialog.getByRole('button', { name: '+ Add a prep step' }).click();
@@ -67,7 +68,8 @@ await dialog.getByRole('button', { name: 'Save' }).click(); await wait(1000);
 t = await text();
 say('a time to eat of 7 pm moves the hours-before step to 5 pm', /Take it out of the fridge: .*5 pm/.test(t));
 say('and the meal\'s own prep shows too', /Start the stock: .*9 am/.test(t));
-const weekSmall = await tooSmall([page.getByRole('button', { name: /^(Prep|Cooked|Remove)$/ })]);
+await page.locator('[data-meal-more]').last().click(); await wait(200);
+const weekSmall = await tooSmall([page.getByRole('button', { name: /^(Prep|Cooked|Remove|More for .*)$/ })]);
 say('the Prep buttons are 44px tall and the week fits 375px' + (weekSmall.length ? ` (too small: ${weekSmall})` : ''), weekSmall.length === 0 && await noSideways());
 await page.screenshot({ path: shots + '/prep-week-375.png', fullPage: true });
 await page.emulateMedia({ colorScheme: 'dark' }); await wait(300);

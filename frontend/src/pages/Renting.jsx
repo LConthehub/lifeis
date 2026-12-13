@@ -6,14 +6,15 @@ import Picture from '../components/Picture';
 import { shrink } from '../components/shrink';
 import Modal, { Field, inputClass as baseInput, buttonClass as baseButton, quietButtonClass as baseQuiet, cardClass, errorMessage } from '../components/ui';
 import { askedText } from './Upkeep';
+import { dateLocale } from '../lang.js';
 
 // Every control is at least 44px tall, so a thumb finds it.
 const inputClass = `${baseInput} min-h-[44px]`;
 const buttonClass = `${baseButton} min-h-[44px]`;
 const quietButtonClass = `${baseQuiet} min-h-[44px]`;
 
-export const dayText = (day) => new Date(`${day}T12:00:00`).toLocaleDateString(undefined, { day: 'numeric', month: 'short', year: 'numeric' });
-export const dollars = (cents) => (cents / 100).toLocaleString(undefined, { style: 'currency', currency: 'USD' });
+export const dayText = (day) => new Date(`${day}T12:00:00`).toLocaleDateString(dateLocale(), { day: 'numeric', month: 'short', year: 'numeric' });
+export const dollars = (cents) => (cents / 100).toLocaleString(dateLocale(), { style: 'currency', currency: 'USD' });
 const plural = (n, word) => `${n} ${word}${n === 1 ? '' : 's'}`;
 const ordinal = (n) => { const ends = ['th', 'st', 'nd', 'rd']; const v = n % 100; return `${n}${ends[(v - 20) % 10] || ends[v] || ends[0]}`; };
 export const photoAddress = (id) => `/api/things/renting/photos/${id}`;
@@ -170,7 +171,7 @@ function Record({ rooms, onChange }) {
     <section className="space-y-3" aria-label="Move-in and move-out record">
       <div className="flex flex-wrap items-center gap-2">
         <h2 className="mr-auto font-semibold text-life-800 dark:text-life-50">Move-in and move-out record</h2>
-        {rooms.length > 0 && <Link to="/things/renting/print" className={`${quietButtonClass} inline-flex items-center`}>Print the record</Link>}
+        {rooms.length > 0 && <Link to="/things/renting/print" className="inline-flex min-h-[44px] items-center text-sm text-life-700 underline dark:text-life-100">Print the record</Link>}
       </div>
       {rooms.length === 0 && <p className="text-sm text-gray-600 dark:text-life-100">Go room by room. Write what it looks like and add your own photos when you move in. Do the same when you move out, and the two sit side by side.</p>}
       {rooms.map((room) => <RoomCard key={room.id} room={room} onChange={onChange} />)}

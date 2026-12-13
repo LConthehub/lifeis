@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
-import Icon from '../components/Icon';
+import Icon, { Dots, Mark } from '../components/Icon';
 import axios from 'axios';
 import Picture from '../components/Picture';
 import PlacePicker from '../components/PlacePicker';
@@ -15,8 +15,9 @@ import { ThingRecalls } from '../components/Recalls';
 import ThingPieces from '../components/ThingPieces';
 import ThingLinks from '../components/ThingLinks';
 import { lastUsedText, todayHere } from '../ago';
+import { dateLocale } from '../lang.js';
 
-const dayText = (day) => new Date(`${day}T12:00:00`).toLocaleDateString(undefined, { day: 'numeric', month: 'short', year: 'numeric' });
+const dayText = (day) => new Date(`${day}T12:00:00`).toLocaleDateString(dateLocale(), { day: 'numeric', month: 'short', year: 'numeric' });
 
 /** Who has a thing that is lent out: the value of a field called "Lent to" on its kind, when it has one filled in. */
 function lentOut(item, kinds) {
@@ -145,7 +146,7 @@ export default function Thing() {
             <Picture src={`/api/things/items/${id}/photo?v=${encodeURIComponent(item.updated_at)}${history.length}`} alt={item.name} className="max-h-80 w-full rounded-xl object-contain" />
           ) : (
             <button type="button" onClick={() => picker.current?.click()} className="flex h-36 w-full flex-col items-center justify-center gap-1 rounded-xl border-2 border-dashed md:aspect-[4/3] md:h-auto border-life-200 text-sm text-life-600 dark:border-life-700 dark:text-life-200">
-              {item.icon ? <span className="text-3xl" aria-hidden="true">{item.icon}</span> : <Icon of="scan" size={32} />}Add a photo
+              {item.icon ? <span className="text-3xl"><Mark of={item.icon} size={32} /></span> : <Icon of="scan" size={32} />}Add a photo
             </button>
           )}
           <input ref={picker} type="file" accept="image/*" capture="environment" className="hidden" onChange={(e) => photo(e.target.files?.[0])} />
@@ -161,7 +162,7 @@ export default function Thing() {
           <div className="flex flex-wrap items-start gap-2">
             <div className="mr-auto">
               <h1 className="text-xl font-semibold text-life-800 dark:text-life-50">{item.name}</h1>
-              <p className="text-xs text-gray-500 dark:text-life-300">{[item.icon && `${item.icon} ${item.kind}`, item.amount !== 'some' && item.amount].filter(Boolean).join(' · ') || item.kind}</p>
+              <p className="text-xs text-gray-500 dark:text-life-300"><Dots parts={[<span key="kind">{item.icon && <><Mark of={item.icon} />{' '}</>}{item.kind}</span>, item.amount !== 'some' && item.amount]} /></p>
             </div>
             {!item.gone && <button type="button" onClick={usedIt} className={buttonClass}><Icon of="session" /> I used it</button>}
             <button type="button" onClick={() => setModal('edit')} className={quietButtonClass}>Change</button>

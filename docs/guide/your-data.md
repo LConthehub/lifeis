@@ -37,7 +37,7 @@ The things that can reach outside:
 | Single sign-on (on a Life Is you run) | Only while someone signs in with it: the one-time code from that sign-in, Life Is's client ID and secret, and its web address, to the sign-in provider the admin chose. See [Get started](getting-started.html#single-sign-on) |
 | Reading your bank | Only on a Life Is you run, and only when you press Read now. Your setup token once, then a read-only request for the accounts you chose. Nothing of yours is sent. See [Reading your bank](bank-reading.html) |
 
-All of them are listed in one place: **Settings › Connections**, and on one page of their own, below. The phone app can also show its own morning reminders, made on the phone, with nothing sent. The [privacy policy](../privacy) has the full list.
+All of them are in **Settings**, under **Connections**, **AI** and **Your own tools**, and on one page of their own, below. The phone app can also show its own morning reminders, made on the phone, with nothing sent. The [privacy policy](../privacy) has the full list.
 
 ## What this app sends
 
@@ -67,7 +67,7 @@ A personal key lets one shortcut on your phone, like Siri, read or add a few thi
 
 ## Use Life Is from your AI app
 
-This lets an AI app you use, such as Claude, read the parts you check and add a few safe things. It is **off until the person in charge turns it on** (Settings, Connections, More), and works only on a Life Is someone hosts. It sends something only when the AI app asks: what is in the checked sections goes to the company that makes the app, through its servers, and that company's privacy policy covers the rest. It never reaches guns or ammunition, measures, gifts, passwords and keys, the house manual or mail. To stop it, cut off a connection, or have the person in charge turn it off, and it stops at once. The connections and the log are kept in Life Is, with the rest of your data. They are not in the download of everything. See [Use Life Is from your AI app](ai-app.html).
+This lets an AI app you use, such as Claude, read the parts you check and add a few safe things. It is **off until the person in charge turns it on** (Settings, AI), and works only on a Life Is someone hosts. It sends something only when the AI app asks: what is in the checked sections goes to the company that makes the app, through its servers, and that company's privacy policy covers the rest. It never reaches guns or ammunition, measures, gifts, passwords and keys, the house manual or mail. To stop it, cut off a connection, or have the person in charge turn it off, and it stops at once. The connections and the log are kept in Life Is, with the rest of your data. They are not in the download of everything. See [Use Life Is from your AI app](ai-app.html).
 
 ## Keeping a copy
 
@@ -89,7 +89,7 @@ This lets an AI app you use, such as Claude, read the parts you check and add a 
 
 **Bring in from MealBoard.** On the recipes page, choose **More**, then **Import one**, then **Many, from another app** and pick the MealBoard export zip. The file is read on your own device, and you see what it holds first: recipes, days of meals, your own meal names, saved weeks, aisles and names offered while you type. Nothing is kept until you choose **Import**. Bringing the same file in again adds nothing. [The kitchen](kitchen.html#recipes) says what is brought across.
 
-**Bring in from HomeBox.** On Things, choose **More**, then **Bring in from HomeBox**, and pick the CSV that HomeBox exports. You see the kinds, places and tags first, and nothing is kept until you say so. Bringing in the same file again adds nothing. [Your home](home.html#bringing-in-from-homebox) says what is brought across.
+**Bring in from HomeBox.** Under **Things from HomeBox**, choose **Bring in from HomeBox**, and pick the CSV that HomeBox exports. You see the kinds, places and tags first, and nothing is kept until you say so. Bringing in the same file again adds nothing. [Your home](home.html#bringing-in-from-homebox) says what is brought across.
 
 ## Sharing inside a household
 

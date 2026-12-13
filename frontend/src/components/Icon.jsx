@@ -1,10 +1,14 @@
 import { Fragment } from 'react';
 import {
-  Archive, Bell, ChefHat, Bird, BookOpen, Cake, CalendarDays, Camera, Car, Cat, Check, CircleHelp, Clapperboard, Cloud, CloudDrizzle, CloudFog, CloudHail, CloudLightning, CloudRain,
+  Archive, Bell, ChefHat, Bird, BookOpen, Cake, CalendarDays, Camera, Car, Cat, Check, CircleHelp, Clapperboard, ClipboardCheck, Cloud, CloudDrizzle, CloudFog, CloudHail, CloudLightning, CloudRain,
   CloudSnow, CloudSun, CloudSunRain, CornerUpRight, Dog, FileText, Film, Fish, Flag, Gamepad2, Hammer, House, Hourglass, Image, Landmark, Link2, ListChecks,
   Lock, Mail, MapPin, Megaphone, MessageCircle, Music, Package, PackageCheck, Paperclip, PawPrint, PenLine, Phone, Pin, Plus, Rabbit, Receipt,
   Refrigerator, Repeat, Search, Settings, ShieldCheck, ShoppingCart, Siren, Smartphone, Sparkles, Sun, Tag, Thermometer, Ticket, Trophy, Truck, Tv,
   TriangleAlert, Utensils, Wrench, Gift, PartyPopper, Users, Timer, Box, Tent, Backpack,
+  Cog, Volleyball, Scissors, Pencil, PenTool, Sprout, CookingPot, GraduationCap, SlidersHorizontal, Headphones, Palette, Crosshair, Guitar, Music2, Shirt,
+  Footprints, Lightbulb, Laptop, Ruler, Library, Cable, Nut, UtensilsCrossed, Brush, Frame, Bike, Bed, Fuel, TreePine, Shovel, Toolbox,
+  Spool, Flower2, TreeDeciduous, PaintBucket,
+  Soup, ClipboardList, IdCard, Banknote,
 } from 'lucide-react';
 
 /**
@@ -18,7 +22,7 @@ const MEANINGS = {
   event: Pin, outside: CalendarDays, date: CalendarDays, meal: Utensils, session: Hammer, due: Hourglass, upkeep: Wrench,
   use_by: Refrigerator, media: Clapperboard, plan: Sparkles, care: Users,
   // Other meanings the pages share
-  birthday: Cake, bill: Receipt, renewal: Repeat, chore: Wrench, project: Hammer, thing: Package, pet: PawPrint,
+  birthday: Cake, bill: Receipt, renewal: Repeat, chore: ClipboardCheck, project: Hammer, thing: Package, pet: PawPrint,
   title: Clapperboard, routine: ListChecks, coupon: Ticket, done: Check,
   // Where, what is in the photo, and the tools
   place: MapPin, scan: Camera, photo: Image, assistant: MessageCircle, bank: Landmark, car: Car, phone: Smartphone, home: House,
@@ -33,9 +37,13 @@ const MEANINGS = {
   trip: Tent, bring: Backpack,
   // Kinds of titles in the collection
   film: Film, show: Tv, music: Music, book: BookOpen, game: Gamepad2, other: Archive,
+  // Kinds of things (emoji from core/src/catalog.ts), with and without the variation selector
+  '⚙': Cog, '⚙️': Cog, '⚽': Volleyball, '⚽️': Volleyball, '✂': Scissors, '✂️': Scissors, '✏': Pencil, '✏️': Pencil, '✒': PenTool, '✒️': PenTool, '🌱': Sprout, '🌱️': Sprout, '🍳': CookingPot, '🍳️': CookingPot, '🎓': GraduationCap, '🎓️': GraduationCap, '🎛': SlidersHorizontal, '🎛️': SlidersHorizontal, '🎧': Headphones, '🎧️': Headphones, '🎨': Palette, '🎨️': Palette, '🎯': Crosshair, '🎯️': Crosshair, '🎵': Music, '🎵️': Music, '🎸': Guitar, '🎸️': Guitar, '🎼': Music2, '🎼️': Music2, '👕': Shirt, '👕️': Shirt, '👟': Footprints, '👟️': Footprints, '💡': Lightbulb, '💡️': Lightbulb, '💻': Laptop, '💻️': Laptop, '📄': FileText, '📄️': FileText, '📐': Ruler, '📐️': Ruler, '📚': Library, '📚️': Library, '📦': Package, '📦️': Package, '🔌': Cable, '🔌️': Cable, '🔧': Wrench, '🔧️': Wrench, '🔩': Nut, '🔩️': Nut, '🔪': UtensilsCrossed, '🔪️': UtensilsCrossed, '🖌': Brush, '🖌️': Brush, '🖼': Frame, '🖼️': Frame, '🚗': Car, '🚗️': Car, '🚲': Bike, '🚲️': Bike, '🛏': Bed, '🛏️': Bed, '🛢': Fuel, '🛢️': Fuel, '🥢': Spool, '🥢️': Spool, '🥧': Cake, '🥧️': Cake, '🦌': TreePine, '🦌️': TreePine, '🧑‍🌾': Shovel, '🧑‍🌾️': Shovel, '🧰': Toolbox, '🧰️': Toolbox, '🧴': PaintBucket, '🧴️': PaintBucket, '🧵': Spool, '🧵️': Spool, '🧶': Spool, '🧶️': Spool, '🪴': Flower2, '🪴️': Flower2, '🪵': TreeDeciduous, '🪵️': TreeDeciduous,
   // Weather, by what the server sends now (emoji from core/src/weather.ts)
   '☀️': Sun, '🌤': CloudSun, '⛅': CloudSun, '☁️': Cloud, '🌫': CloudFog, '🌦': CloudSunRain, '🌧': CloudRain, '🌨': CloudSnow, '⛈': CloudLightning,
   '🌡': Thermometer, drizzle: CloudDrizzle, hail: CloudHail,
+  // What search and the tags page send for each kind of result (emoji from core)
+  '🏷': Tag, '🏷️': Tag, '🥫': Soup, '🥫️': Soup, '📍': MapPin, '📍️': MapPin, '📋': ClipboardList, '📋️': ClipboardList, '🔗': Link2, '🔗️': Link2, '✅': ListChecks, '✅️': ListChecks, '🐾': PawPrint, '🐾️': PawPrint, '🪪': IdCard, '🪪️': IdCard, '✨': Sparkles, '✨️': Sparkles, '💵': Banknote, '💵️': Banknote, '🎬': Clapperboard, '🎬️': Clapperboard, '📌': Pin, '📌️': Pin, '🏠': House, '🏠️': House,
 };
 
 /** True when there is an icon for this meaning. */

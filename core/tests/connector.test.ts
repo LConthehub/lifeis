@@ -426,7 +426,7 @@ it('change_pantry sets an amount, and "used up" keeps the row at 0; it needs its
 it('refuses a pantry change without its own tick, even with "may add" and the kitchen; and an add without "may add"', async () => {
   await kitchen(db, ana, clock).savePantry({ name: 'Flour', quantity: 2, unit: 'cup' });
   const adder = await connection(ana, ['kitchen'], true);
-  await expect(call(adder, 'change_pantry', { name: 'Flour', amount: 9 })).rejects.toMatchObject({ status: 403, message: expect.stringMatching(/may change pantry amounts.*Settings, under Connections/) });
+  await expect(call(adder, 'change_pantry', { name: 'Flour', amount: 9 })).rejects.toMatchObject({ status: 403, message: expect.stringMatching(/may change pantry amounts.*Settings, under AI/) });
   expect((await pantryRow('Flour'))!.quantity).toBe(2);
   const reader = await connection(ana, ['kitchen'], false);
   await expect(call(reader, 'add_to_pantry', { items: [{ name: 'Oats' }] })).rejects.toEqual(problem(403));
@@ -647,7 +647,7 @@ it('remove_from_pantry needs the kitchen, "may add" and its own tick, and never 
   const reader = await connection(ana, ['kitchen'], false);
   await expect(call(reader, 'remove_from_pantry', { items: ['Flour'] })).rejects.toEqual(problem(403));
   const unticked = await connection(ana, ['kitchen'], true, 'No trash', { trash: false });
-  await expect(call(unticked, 'remove_from_pantry', { items: ['Flour'] })).rejects.toMatchObject({ status: 403, message: expect.stringMatching(/may move pantry items to the trash.*Settings, under Connections/) });
+  await expect(call(unticked, 'remove_from_pantry', { items: ['Flour'] })).rejects.toMatchObject({ status: 403, message: expect.stringMatching(/may move pantry items to the trash.*Settings, under AI/) });
   const noKitchen = await connection(ana, ['calendar'], true);
   await expect(call(noKitchen, 'remove_from_pantry', { items: ['Flour'] })).rejects.toEqual(problem(403));
   const live = await connection(ana, ['kitchen'], true);

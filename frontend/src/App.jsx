@@ -91,9 +91,12 @@ import AccessNote from './components/AccessNote';
 import { ChatButton } from './components/Assistant';
 import { clearChat } from './assistantChat';
 import Art, { BarStripe } from './components/Art';
-import { TickerBand, TickerTip } from './components/Ticker';
+import { useHeadingTones } from './components/look';
+import { TickerBand } from './components/Ticker';
 import { refreshTicker } from './tickerStore';
 import PageLoading from './components/PageLoading';
+import { useKeyboardOpen } from './keyboard.js';
+import { t } from './lang.js';
 import { cardClass } from './components/ui';
 import lazyPage from './lazyPage';
 import { SignInKindContext, useHideWhatRefuses } from './components/signInKind';
@@ -377,7 +380,7 @@ export default function App() {
   if (cover) return <CoverScreen device={deviceOnly()} onOpen={openCover} />;
   if (out === 'failed') return <SignOutPending onTry={finish} />;
   if (!auth.user && keptCooking) return <CookingView signedOut onDone={clearKept} />;
-  if (auth.user === undefined) return null;
+  if (auth.user === undefined) return <p className="opening" role="status">{t('Opening…')}</p>;
   if (!auth.user) return <Login setupRequired={auth.setupRequired} local={auth.local} offline={auth.offline} demo={auth.demo} sso={auth.sso} signedOutNotice={notice} waiting={out === 'working'} onDone={signedIn} />;
 
   return (
@@ -404,6 +407,7 @@ function measureHeader(header) {
 }
 
 function Shell({ user, demo = false, onLogout, onHide = null }) {
+  const typing = useKeyboardOpen();
   const { pathname } = useLocation();
   // What the person asked Life Is to look after decides which sections show. Until they answer, all do.
   const [life, setLife] = useState(null);
@@ -427,6 +431,10 @@ function Shell({ user, demo = false, onLogout, onHide = null }) {
     return () => watch.disconnect();
   }, [pathname]);
   const section = reachableBy(user, pathname) ? SECTIONS.find((s) => s.owns(pathname)) : undefined;
+  // The new look (look.css) is on Home so far: its boxes lie on the page itself, with no sheet behind them.
+  const page = useRef(null);
+  const newLook = true;
+  useHeadingTones(page, pathname === '/connect');
   const adult = !user.kind || user.kind === 'adult';
   const opens = useCallback((to) => reachableBy(user, to), [user]);
   useHideWhatRefuses(user.kind ?? 'adult', pathname, opens);
@@ -455,22 +463,22 @@ function Shell({ user, demo = false, onLogout, onHide = null }) {
           {/* The header reads as a sentence: "Life is busy". The last word is a button that drops the others down. */}
           <div className="flex items-center gap-x-1 sm:gap-x-2" data-life-sentence>
             <Link to="/" className="flex items-center gap-1.5 font-semibold text-white sm:gap-2">
-              <img src={asset('mark-192.png')} alt="" className={`h-8 w-8 sm:h-9 sm:w-9 ${onHide ? 'max-[399px]:hidden' : ''}`} /> <span className="font-display text-base font-bold leading-none sm:text-lg">Life is</span> <Art slot="mark" className="-ml-0.5 h-6 w-6 max-[399px]:hidden" />
+              <img src={asset('mark-192.png')} alt="" className={`h-8 w-8 sm:h-9 sm:w-9 ${onHide ? 'max-[399px]:hidden' : ''}`} /> <span className="font-display text-base font-bold leading-none sm:text-lg">{t('Life is')}</span> <Art slot="mark" className="-ml-0.5 h-6 w-6 max-[399px]:hidden" />
             </Link>
             <SectionMenu showing={showing} section={section} atHome={pathname === '/'} />
           </div>
           <div className="order-2 ml-auto">{adult && <Search />}</div>
           {adult && <ChatButton onHome={pathname === '/'} path={pathname} />}
           {onHide && (
-            <button type="button" onClick={onHide} aria-label="Hide now" data-hide-now
-              className="order-2 inline-flex min-h-[44px] min-w-[44px] items-center justify-center rounded-lg px-1 text-sm text-white/90 hover:bg-white/10 hover:text-white sm:px-2">Hide</button>
+            <button type="button" onClick={onHide} aria-label={t('Hide now')} data-hide-now
+              className="order-2 inline-flex min-h-[44px] min-w-[44px] items-center justify-center rounded-lg px-1 text-sm text-white/90 hover:bg-white/10 hover:text-white sm:px-2">{t('Hide')}</button>
           )}
-          <NavLink to="/settings" aria-label="Settings" className="order-2 inline-flex min-h-[44px] min-w-[32px] items-center justify-center text-sm text-white/90 hover:text-white hover:underline"><span className="hidden sm:inline">Settings</span><span aria-hidden="true" className="sm:hidden"><Icon of="settings" size={22} /></span></NavLink>
+          <NavLink to="/settings" aria-label={t('Settings')} className="order-2 inline-flex min-h-[44px] min-w-[32px] items-center justify-center text-sm text-white/90 hover:text-white hover:underline"><span className="hidden sm:inline">{t('Settings')}</span><span aria-hidden="true" className="sm:hidden"><Icon of="settings" size={22} /></span></NavLink>
           {tabs.length > 1 && (
-            <nav className="order-4 flex w-full min-w-0 flex-nowrap justify-between gap-0 overflow-x-auto sm:justify-start sm:gap-1" aria-label={`Life is ${section.shown ?? section.word}`}>
+            <nav className="order-4 flex w-full min-w-0 flex-nowrap justify-between gap-0 overflow-x-auto sm:justify-start sm:gap-1" aria-label={t('Life is {word}', { word: t(section.shown ?? section.word) })}>
               {/* One row, always (owner, Nov 25, 2026): on a phone the five tabs share the width with less space around each. */}
               {tabs.map(([to, label, also = []]) => (
-                <NavLink key={to} to={to} end={exact(to)} className={({ isActive }) => `flex min-h-[44px] shrink-0 items-center whitespace-nowrap rounded-full px-2 py-1 text-[13px] font-medium sm:min-h-0 sm:px-3 sm:text-sm ${isActive || also.some((p) => pathname === p || pathname.startsWith(`${p}/`)) ? 'bg-white/15 text-white' : 'text-white/80 hover:bg-white/10 hover:text-white'}`}>{!adult && to === '/things/upkeep' ? 'Chores' : label}</NavLink>
+                <NavLink key={to} to={to} end={exact(to)} className={({ isActive }) => `flex min-h-[44px] shrink-0 items-center whitespace-nowrap rounded-full px-2 py-1 text-[13px] font-medium sm:min-h-0 sm:px-3 sm:text-sm ${isActive || also.some((p) => pathname === p || pathname.startsWith(`${p}/`)) ? 'bg-white/15 text-white' : 'text-white/80 hover:bg-white/10 hover:text-white'}`}>{!adult && to === '/things/upkeep' ? t('Chores') : t(label)}</NavLink>
               ))}
             </nav>
           )}
@@ -478,14 +486,14 @@ function Shell({ user, demo = false, onLogout, onHide = null }) {
         {/* The artwork's bands (plum, green, gold, orange) with the bar's brown between them. */}
         <TickerBand plain={<BarStripe />} />
       </header>
-      <main className="mx-auto max-w-5xl px-3 min-[360px]:px-4 pb-[calc(5.5rem+env(safe-area-inset-bottom))] pt-4 sm:px-4 sm:pb-4 xl:max-w-6xl print:pb-4">
-        {/* The page is a sheet of frosted glass over the cream (or coffee), so everything on it reads clearly. */}
-        <div className="rounded-3xl bg-card/70 p-4 min-[360px]:p-5 shadow-xl shadow-life-800/10 ring-1 ring-life-200/70 backdrop-blur-md dark:bg-life-900/75 dark:shadow-black/30 dark:ring-life-700 sm:p-6">
+      <main className={`mx-auto max-w-5xl px-3 min-[360px]:px-4 pb-[calc(5.5rem+env(safe-area-inset-bottom))] ${newLook ? 'pt-2.5' : 'pt-4'} sm:px-4 sm:pb-4 xl:max-w-6xl print:pb-4`}>
+        {/* The page is a sheet of frosted glass over the cream (or coffee), so everything on it reads clearly. Home has none. */}
+        <div ref={page} data-look={newLook ? 'true' : undefined} data-flat={newLook ? '' : undefined} className={newLook ? '' : 'rounded-3xl bg-card/70 p-4 min-[360px]:p-5 shadow-xl shadow-life-800/10 ring-1 ring-life-200/70 backdrop-blur-md dark:bg-life-900/75 dark:shadow-black/30 dark:ring-life-700 sm:p-6'}>
         {demo && isBrowserDemo && <BrowserDemoNote />}
         {demo && !isBrowserDemo && (
           <p className="mb-4 rounded-xl bg-card/90 px-4 py-2.5 text-sm text-gray-700 shadow print:hidden dark:bg-life-800 dark:text-life-100" role="note" data-demo-banner>
-            <strong className="text-life-700 dark:text-life-100">Demo.</strong> This household is made up, and everything is reset to the sample data each night. Try anything.
-            Things that reach outside (email, look-ups, sharing links) are turned off here. <a href="https://lifeis.living" className="underline">About Life Is</a>
+            <strong className="text-life-700 dark:text-life-100">{t('Demo.')}</strong> {t('This household is made up, and everything is reset to the sample data each night. Try anything.')}
+            {' '}{t('Things that reach outside (email, look-ups, sharing links) are turned off here.')} <a href="https://lifeis.living" className="underline">{t('About Life Is')}</a>
           </p>
         )}
         <AccessNote show={adult && Boolean(section) && section.word !== 'eating' && pathname !== '/' && !pathname.startsWith('/settings')} pathname={pathname} />
@@ -586,10 +594,10 @@ function Shell({ user, demo = false, onLogout, onHide = null }) {
       <div id="print-root" />
       {/* Phones: the heart and "Life is" (Home) and the sections along the bottom, an icon over each word, always
           on screen and in reach of a thumb. Hidden from the sm breakpoint up, where the drop-down in the header does it. */}
-      <nav aria-label="Home and sections" className="safe-bottom safe-sides fixed inset-x-0 bottom-0 z-30 bg-life-bar text-white shadow-[0_-2px_8px_rgba(0,0,0,0.15)] sm:hidden print:hidden">
+      <nav aria-label={t('Home and sections')} className="safe-bottom safe-sides fixed inset-x-0 bottom-0 z-30 bg-life-bar text-white shadow-[0_-2px_8px_rgba(0,0,0,0.15)] sm:hidden print:hidden" hidden={typing}>
         <div className="flex px-2">
-          <BarLink to="/" mark word="Life is" current={pathname === '/'} />
-          {showing.map((s) => <BarLink key={s.word} to={s.home} icon={s.icon} word={s.shown ?? s.word} current={s.word === section?.word} />)}
+          <BarLink to="/" mark word={t('Life is')} current={pathname === '/'} />
+          {showing.map((s) => <BarLink key={s.word} to={s.home} icon={s.icon} word={t(s.shown ?? s.word)} current={s.word === section?.word} />)}
         </div>
       </nav>
       <LifeFirstRun open={adult && !!life && life.areas === null} onDone={(data) => (data ? setLife(data) : loadLife())} />
@@ -604,28 +612,27 @@ function OtherKindsHome({ user }) {
   const link = 'flex min-h-[44px] items-center rounded-xl bg-life-50 px-4 py-2 text-sm font-medium text-life-800 hover:bg-life-100 dark:bg-life-700 dark:text-life-50';
   return (
     <section className="space-y-4" data-other-home>
-      <h1 className="font-display text-xl font-bold text-life-800 dark:text-life-50">Hi {user.name}</h1>
-      <TickerTip />
+      <h1 className="font-display text-xl font-bold text-life-800 dark:text-life-50">{t('Hi {name}', { name: user.name })}</h1>
       {helper
-        ? <p className="text-sm text-gray-700 dark:text-life-100">You can look at what an adult shares with you, and check things off. You can't add, change or remove.</p>
-        : <p className="text-sm text-gray-700 dark:text-life-100">Here is what you can open. Money and the things adults keep private are not here.</p>}
-      {helper && (user.shares ?? []).length === 0 && <p className="text-sm text-gray-700 dark:text-life-100" role="note">Nothing has been shared with you yet. Ask an adult in the household.</p>}
+        ? <p className="text-sm text-gray-700 dark:text-life-100">{t("You can look at what an adult shares with you, and check things off. You can't add, change or remove.")}</p>
+        : <p className="text-sm text-gray-700 dark:text-life-100">{t('Here is what you can open. Money and the things adults keep private are not here.')}</p>}
+      {helper && (user.shares ?? []).length === 0 && <p className="text-sm text-gray-700 dark:text-life-100" role="note">{t('Nothing has been shared with you yet. Ask an adult in the household.')}</p>}
       {helper ? (
-        <ul className="space-y-2" aria-label="Shared with you">
+        <ul className="space-y-2" aria-label={t('Shared with you')}>
           {(user.shares ?? []).map((share) => {
             const page = HELPER_PAGES[share.key];
             if (!page) return null;
             return (
               <li key={share.key} data-shared={share.key}>
-                <Link to={page[0]} className={link}>{page[1]}</Link>
-                <p className="px-1 pt-1 text-xs text-gray-600 dark:text-life-200">{share.by ? share.by + ' shared this with you.' : 'An adult shared this with you.'}</p>
+                <Link to={page[0]} className={link}>{t(page[1])}</Link>
+                <p className="px-1 pt-1 text-xs text-gray-600 dark:text-life-200">{share.by ? t('{name} shared this with you.', { name: share.by }) : t('An adult shared this with you.')}</p>
               </li>
             );
           })}
         </ul>
       ) : (
-        <ul className="grid gap-2 sm:grid-cols-2" aria-label="Where to go">
-          {KID_LINKS.map(([to, label]) => <li key={to}><Link to={to} className={link}>{label}</Link></li>)}
+        <ul className="grid gap-2 sm:grid-cols-2" aria-label={t('Where to go')}>
+          {KID_LINKS.map(([to, label]) => <li key={to}><Link to={to} className={link}>{t(label)}</Link></li>)}
         </ul>
       )}
     </section>
@@ -636,9 +643,9 @@ function OtherKindsHome({ user }) {
 function ForAdults() {
   return (
     <section className={`${cardClass} space-y-3`} role="note" data-for-adults>
-      <h1 className="font-display text-xl font-bold text-life-800 dark:text-life-50">This part is for adults</h1>
-      <p className="text-sm text-gray-700 dark:text-life-100">Ask an adult in your household if you need something from here.</p>
-      <Link to="/" className="flex min-h-[44px] w-fit items-center rounded-xl border border-life-200 px-4 py-2 text-sm text-life-700 hover:bg-life-50 dark:border-life-700 dark:text-life-100">Back to the start</Link>
+      <h1 className="font-display text-xl font-bold text-life-800 dark:text-life-50">{t('This part is for adults')}</h1>
+      <p className="text-sm text-gray-700 dark:text-life-100">{t('Ask an adult in your household if you need something from here.')}</p>
+      <Link to="/" className="flex min-h-[44px] w-fit items-center rounded-xl border border-life-200 px-4 py-2 text-sm text-life-700 hover:bg-life-50 dark:border-life-700 dark:text-life-100">{t('Back to the start')}</Link>
     </section>
   );
 }
@@ -656,21 +663,22 @@ function SectionMenu({ showing, section, atHome }) {
     document.addEventListener('pointerdown', away); document.addEventListener('keydown', esc);
     return () => { document.removeEventListener('pointerdown', away); document.removeEventListener('keydown', esc); };
   }, [open]);
-  const word = section ? (section.shown ?? section.word) : atHome ? 'home' : '';
+  // Settings belongs to no section: its own name stands in, so the header never ends in a bare arrow.
+  const word = section ? (section.shown ?? section.word) : atHome ? 'home' : pathname.startsWith('/settings') ? 'Settings' : '';
   const row = (current) => `flex min-h-[44px] items-center gap-3 rounded-xl px-3 py-1 font-display text-lg font-bold ${current ? 'bg-avocado-100 text-avocado-800' : 'text-white hover:bg-white/15'}`;
   return (
     <div ref={box} className="relative">
-      <button type="button" aria-haspopup="true" aria-expanded={open} aria-label={word ? undefined : 'Choose a section'} onClick={() => setOpen((o) => !o)}
+      <button type="button" aria-haspopup="true" aria-expanded={open} aria-label={word ? undefined : t('Choose a section')} onClick={() => setOpen((o) => !o)}
         className="flex min-h-[44px] items-center gap-1 rounded-lg px-0.5 font-display text-base font-bold leading-none text-avocado-100 hover:text-white sm:text-lg">
-        {word && <span className="underline decoration-dotted decoration-2 underline-offset-4">{word}</span>}
+        {word && <span className="underline decoration-dotted decoration-2 underline-offset-4">{t(word)}</span>}
         <svg aria-hidden="true" viewBox="0 0 10 6" className={`h-2 w-3 fill-current transition-transform ${open ? 'rotate-180' : ''}`}><path d="M0 0h10L5 6z" /></svg>
       </button>
       {open && (
-        <nav aria-label="Sections" className="absolute left-0 top-full z-40 mt-1 w-56 max-w-[calc(100vw-2rem)] rounded-2xl bg-life-bar p-2 text-white shadow-xl ring-1 ring-white/20">
-          <p className="px-3 pb-1 pt-1 text-sm text-white/70">Life is ...</p>
-          <Link to="/" aria-current={atHome ? 'page' : undefined} className={row(atHome)}><Icon of="home" size={22} /><span>home</span></Link>
+        <nav aria-label={t('Sections')} className="absolute left-0 top-full z-40 mt-1 w-56 max-w-[calc(100vw-2rem)] rounded-2xl bg-life-bar p-2 text-white shadow-xl ring-1 ring-white/20">
+          <p className="px-3 pb-1 pt-1 text-sm text-white/70">{t('Life is …')}</p>
+          <Link to="/" aria-current={atHome ? 'page' : undefined} className={row(atHome)}><Icon of="home" size={22} /><span>{t('home')}</span></Link>
           {showing.map((s) => (
-            <Link key={s.word} to={s.home} aria-current={s.word === section?.word ? 'page' : undefined} className={row(s.word === section?.word)}><Icon of={s.icon} size={22} /><span>{s.shown ?? s.word}</span></Link>
+            <Link key={s.word} to={s.home} aria-current={s.word === section?.word ? 'page' : undefined} className={row(s.word === section?.word)}><Icon of={s.icon} size={22} /><span>{t(s.shown ?? s.word)}</span></Link>
           ))}
         </nav>
       )}

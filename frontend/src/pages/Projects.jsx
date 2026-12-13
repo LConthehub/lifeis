@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
-import Icon, { Dots } from '../components/Icon';
+import Icon, { Dots, Mark } from '../components/Icon';
 import axios from 'axios';
 import { hintsFor, kindChoices, useProjectKinds } from '../projectKinds';
 import Budget from '../components/Budget';
@@ -33,7 +33,7 @@ export default function Projects() {
         <h1 className="mr-auto text-xl font-semibold text-life-800 dark:text-life-50">Projects</h1>
         <button type="button" onClick={() => setAdding(true)} className={buttonClass}>+ New project</button>
         <MoreTools startOpen={Boolean(tag) || sel.on}>
-          <TagFilter value={tag} onChange={setTag} />
+          <TagFilter kind="project" value={tag} onChange={setTag} />
           {(projects.length > 0 || tag) && <SelectButton sel={sel} />}
         </MoreTools>
       </div>
@@ -50,7 +50,7 @@ export default function Projects() {
         if (here.length === 0) return null;
         return (
           <section key={title} className="space-y-2">
-            <h2 className="text-xs font-semibold uppercase tracking-wide text-life-600 dark:text-life-300">{title}</h2>
+            <h2 className="text-xs font-semibold text-life-600 first-letter:uppercase dark:text-life-300">{title}</h2>
             <div className="grid gap-3 md:grid-cols-2">
               {here.map((p) => (
                 <div key={p.id} className={`${cardClass} hover:ring-life-300`}>
@@ -249,7 +249,7 @@ export function ProjectPage() {
             {gear.map((t) => (
               <li key={t.id} className="py-1.5 text-sm">
                 <Link to={`/things/${t.id}`} className="flex min-h-11 items-baseline gap-2 hover:underline">
-                  <span aria-hidden="true">{t.icon}</span>
+                  <Mark of={t.icon} />
                   <span className="flex-1 text-gray-800 dark:text-life-50">{t.name}</span>
                   <span className="text-xs text-gray-500 dark:text-life-300">{t.place ? <><Icon of="place" /> {t.place}</> : 'no place'}</span>
                 </Link>

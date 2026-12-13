@@ -282,6 +282,10 @@ it('every kind can carry tags, a parent includes its children, and each list can
   const counted = await mine.list();
   expect(counted.find((n) => n.path === 'Kitchen')).toMatchObject({ own: 0, total: 9 });
   expect(counted.find((n) => n.path === 'Kitchen > Small')).toMatchObject({ own: 9, total: 9, depth: 1 });
+  // Counts per kind: a tag only on a thing is not counted for recipes, and a parent counts what is inside it.
+  expect(counted.find((n) => n.path === 'Garden')!.by_kind).toEqual({ thing: 1 });
+  expect(counted.find((n) => n.path === 'Kitchen')!.by_kind).toEqual(Object.fromEntries(KINDS.map((k) => [k, 1])));
+  expect(counted.find((n) => n.path === 'Garden')!.by_kind.recipe).toBeUndefined();
 
   // The filter takes the parent (and so the child) and every list shows the tags.
   const stuff = inventory(db, owner, clock);

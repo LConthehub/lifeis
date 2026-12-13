@@ -127,6 +127,9 @@ await send('PUT', `/api/tags/on/spending/${dinner.id}`, { tag_ids: [food.id] });
 
 // ---- the month ----
 await page.goto(base + '/money'); await wait(1200);
+check('the month has one main number and the math is closed', /Safe to spend/.test(await text('[data-safe]')) && (await page.locator('[data-how-adds]').getAttribute('aria-expanded')) === 'false' && (await page.locator('[data-budget-math]').count()) === 0, await text('[data-safe]'));
+await page.locator('[data-how-adds]').click(); await wait(300);
+check('How it adds up opens the math', (await page.locator('[data-how-adds]').getAttribute('aria-expanded')) === 'true' && (await page.locator('[data-budget-math]').count()) === 1);
 const card = await text('[data-budget-month]');
 check('the month shows income, bills due, planned spending and what went into goals', /Income \+ \$2,000\.00/.test(card) && /Bills due − \$900\.00/.test(card) && /Planned spending − \$300\.00/.test(card) && /Put into goals − \$200\.00/.test(card), card);
 check('and what is left over', /Left over \$600\.00/.test(card), card);

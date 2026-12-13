@@ -5,6 +5,7 @@ import SubChips, { ROUTINE_CHIPS } from '../components/SubChips';
 import Modal, { Field, inputClass, buttonClass, quietButtonClass, cardClass, errorMessage, HowThisWorks } from '../components/ui';
 import PrintFrame, { PrintStyleChoice } from '../print/PrintFrame';
 import { clockWords } from '../print/FilledSheets';
+import { dateLocale } from '../lang.js';
 
 /**
  * Caring for a parent: a person you look after, with everything filed under their name (core/src/care.ts). It is private to
@@ -19,11 +20,11 @@ const today = () => new Date().toLocaleDateString('en-CA');
 const tel = (phone) => `tel:${phone.replace(/[^0-9+]/g, '')}`;
 export const dayText = (day) => {
   const [y, m, d] = day.split('-').map(Number);
-  return new Date(y, m - 1, d).toLocaleDateString(undefined, { weekday: 'short', month: 'short', day: 'numeric', year: 'numeric' });
+  return new Date(y, m - 1, d).toLocaleDateString(dateLocale(), { weekday: 'short', month: 'short', day: 'numeric', year: 'numeric' });
 };
 const shortDay = (day) => {
   const [y, m, d] = day.split('-').map(Number);
-  return new Date(y, m - 1, d).toLocaleDateString(undefined, { weekday: 'short', month: 'short', day: 'numeric' });
+  return new Date(y, m - 1, d).toLocaleDateString(dateLocale(), { weekday: 'short', month: 'short', day: 'numeric' });
 };
 const kindWord = (k) => (k === 'ride' ? 'Ride' : 'Appointment');
 
@@ -448,7 +449,7 @@ export function CareSheetPage() {
   if (c === false) return <p className="text-sm text-gray-600 dark:text-life-200">That person isn't here. <Link to="/care" className="underline">Back to Caring for</Link></p>;
   const parts = [['emergency', 'What to do in an emergency'], ['medicines', 'Medicines'], ['contacts', 'Contacts'], ['routines', 'Routines']];
   const nothing = !Object.values(on).some(Boolean);
-  const made = new Date().toLocaleDateString(undefined, { month: 'long', day: 'numeric', year: 'numeric' });
+  const made = new Date().toLocaleDateString(dateLocale(), { month: 'long', day: 'numeric', year: 'numeric' });
   return (
     <div className="space-y-4">
       <style>{SHEET_RULES}</style>

@@ -3,8 +3,9 @@ import axios from 'axios';
 import { Field, inputClass, buttonClass, quietButtonClass, errorMessage } from './ui';
 import { money } from './Budget';
 import LookOverRow, { dayName } from './LookOverRow';
+import { dateLocale } from '../lang.js';
 
-const monthName = (month) => new Date(`${month}-01T12:00:00`).toLocaleDateString(undefined, { month: 'long', year: 'numeric' });
+const monthName = (month) => new Date(`${month}-01T12:00:00`).toLocaleDateString(dateLocale(), { month: 'long', year: 'numeric' });
 const touch = 'min-h-[44px]';
 
 /**

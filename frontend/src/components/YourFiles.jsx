@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import axios from 'axios';
 import { Field, buttonClass, quietButtonClass, cardClass, errorMessage } from './ui';
 import { zipEntries } from './unpackRecipes';
+import { dateLocale } from '../lang.js';
 
 // What the server (and the phone's own routes) are sent at once, with room to spare: a few pictures at a time.
 const SENT_AT_ONCE = 4 * 1024 * 1024;
@@ -68,7 +69,7 @@ const DAY_WORDS = (days) => (days === 0 ? 'today' : days === 1 ? 'yesterday' : `
 const dayText = (day) => {
   const [y, m, d] = day.split('-').map(Number);
   const when = new Date(y, m - 1, d);
-  return when.toLocaleDateString('en-US', { month: 'long', day: 'numeric', ...(y !== new Date().getFullYear() ? { year: 'numeric' } : {}) });
+  return when.toLocaleDateString(dateLocale(), { month: 'long', day: 'numeric', ...(y !== new Date().getFullYear() ? { year: 'numeric' } : {}) });
 };
 
 /**

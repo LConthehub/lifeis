@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { quietButtonClass } from './ui';
+import { t } from '../lang.js';
 
 /**
  * A button that copies `text` exactly as given. It says "Copied" for two seconds. Where the browser refuses
@@ -7,7 +8,7 @@ import { quietButtonClass } from './ui';
  * field) and says "Press Ctrl+C to copy" instead, so the person can finish by hand.
  * `what` completes the accessible name: "Copy the calendar link".
  */
-export default function CopyButton({ text, what = 'this', label = 'Copy', selectRef = null, className = quietButtonClass }) {
+export default function CopyButton({ text, what = t('this'), label = t('Copy'), selectRef = null, className = quietButtonClass }) {
   const [state, setState] = useState('idle'); // idle | copied | manual
   const timer = useRef(null);
   useEffect(() => () => clearTimeout(timer.current), []);
@@ -25,16 +26,16 @@ export default function CopyButton({ text, what = 'this', label = 'Copy', select
   };
   return (
     <>
-      <button type="button" onClick={copy} aria-label={`Copy ${what}`} className={`${className} min-h-[44px] shrink-0`}>{state === 'copied' ? 'Copied' : label}</button>
+      <button type="button" onClick={copy} aria-label={t('Copy {what}', { what })} className={`${className} min-h-[44px] shrink-0`}>{state === 'copied' ? t('Copied') : label}</button>
       <span role="status" aria-live="polite" className={state === 'manual' ? 'text-xs text-gray-600 dark:text-life-200' : 'sr-only'}>
-        {state === 'copied' ? 'Copied' : state === 'manual' ? 'Press Ctrl+C to copy' : ''}
+        {state === 'copied' ? t('Copied') : state === 'manual' ? t('Press Ctrl+C to copy') : ''}
       </span>
     </>
   );
 }
 
 /** Something to copy, shown in monospace beside its button: an address, a command, a code. Wraps on a narrow phone. */
-export function CopyLine({ text, what = 'this' }) {
+export function CopyLine({ text, what = t('this') }) {
   const ref = useRef(null);
   return (
     <div className="flex flex-wrap items-center gap-2">

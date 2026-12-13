@@ -90,7 +90,7 @@ check('a recipe keeps tags found and made in its form', soup.tags.slice().sort()
 // ---- filter a list: a parent includes what is inside it ----
 await page.goto(base + '/things'); await wait(1000);
 check('before filtering, all four things show', /Blender/.test(await text()) && /Toaster/.test(await text()) && /Drill/.test(await text()));
-await openMore(); await page.getByLabel('Tag', { exact: true }).selectOption({ label: 'Kitchen (2)' }); await wait(1000);
+await openMore(); await page.getByLabel('Tag', { exact: true }).selectOption({ label: 'Kitchen (1)' }); await wait(1000);
 let t = await text();
 check('filtering by Kitchen shows the thing tagged Kitchen > Appliances and nothing else', /Toaster/.test(t) && !/Blender|Kettle|Drill/.test(t), flat(t).slice(0, 200));
 await page.goto(base + '/recipes'); await wait(1000);

@@ -105,6 +105,7 @@ await page.screenshot({ path: shots + '/leftovers-6-eaten-375.png' });
 await send('POST', '/api/kitchen/plan', { day: dayOf(0), meal: 'dinner', recipe_id: rice.id });
 await send('PUT', '/api/kitchen/pantry', { name: 'rice', quantity: 2, unit: 'cup' });
 await page.goto(base + '/week'); await wait(1500);
+await page.getByRole('button', { name: 'More for Fried rice' }).first().click(); await wait(200); // "Cook this meal" is the main button; Cooked is under More
 await page.getByRole('button', { name: 'Cooked', exact: true }).click(); await wait(1200);
 await dialog.getByRole('button', { name: 'Cooked', exact: true }).click(); await wait(1500);
 main = flat(await page.locator('main').innerText());

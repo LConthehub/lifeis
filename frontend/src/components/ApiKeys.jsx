@@ -4,8 +4,9 @@ import { CopyLine } from './Copy';
 import { Field, HowThisWorks, inputClass, buttonClass, quietButtonClass, errorMessage } from './ui';
 import { serverOrigin } from '../where';
 import ServiceRow from './ServiceRow';
+import { dateLocale } from '../lang.js';
 
-// API keys, in Settings > Connections: a key for your own scripts and tools, reaching only the parts you pick, to read
+// API keys, in Settings > Your own tools: a key for your own scripts and tools, reaching only the parts you pick, to read
 // or to change (server/src/apiKeys.ts). A hosted Life Is only; Settings leaves this out of the phone app.
 const tall = 'min-h-[44px]';
 const input = `${inputClass} ${tall}`;
@@ -16,7 +17,7 @@ const CHOICES = [['', 'No'], ['read', 'Read'], ['change', 'Read and change']];
 
 const wordsFor = (day) => {
   const [y, m, d] = day.split('-').map(Number);
-  return new Date(y, m - 1, d).toLocaleDateString(undefined, { month: 'short', day: 'numeric', year: 'numeric' });
+  return new Date(y, m - 1, d).toLocaleDateString(dateLocale(), { month: 'short', day: 'numeric', year: 'numeric' });
 };
 
 /** One line per part, each with No, Read, or Read and change. */

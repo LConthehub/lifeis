@@ -160,7 +160,7 @@ await inApp('/money');
 say('going to another page (the back button, say) closes the panel', (await page.getByRole('dialog', { name: 'Ask Life Is' }).count()) === 0);
 
 // Settings: the model for photos and the Media part.
-await page.goto(base + '/settings/connections'); await wait(1500);
+await page.goto(base + '/settings/ai'); await wait(1500);
 await openRow(page, '[data-assistant-settings]');
 const card = page.locator('[data-assistant-settings]');
 say('Settings words the place as a chat button on every page, and Nowhere', /On Home, plus a chat button on every page/.test(await card.locator('[data-ask-place]').innerText()) && /Nowhere/.test(await card.locator('[data-ask-place]').innerText()) && (await card.locator('[data-ask-place] input[type=radio]:checked').count()) === 1);
@@ -169,7 +169,8 @@ await page.screenshot({ path: shots + '/chat-button-settings-375.png' });
 say('Settings says which model reads photos', /photos read by claude-sonnet-5-5/.test(await card.innerText()));
 await card.getByRole('button', { name: 'Change' }).click(); await wait(400);
 say('the setup has a model for photos and a Media part', await card.locator('[data-photo-model]').isVisible() && (await card.locator('[data-photo-model]').inputValue()) === 'claude-sonnet-5-5' && /Media/.test(await card.innerText()));
-say('what it sends mentions the chat and the Yes', /last few questions and answers/.test(await card.innerText()) && /only your Yes adds it/.test(await card.innerText()));
+await card.getByText('How this works', { exact: true }).first().click(); await wait(300);
+say('what it sends (behind How this works) mentions the chat and the Yes', /last few questions and answers/.test(await card.innerText()) && /only your Yes adds it/.test(await card.innerText()));
 await card.locator('[data-photo-model]').scrollIntoViewIfNeeded();
 await page.screenshot({ path: shots + '/claude-chat-settings-375.png' });
 console.log(bad.length ? 'PROBLEMS SEEN:\n' + [...new Set(bad)].join('\n') : 'no page errors');

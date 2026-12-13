@@ -7,12 +7,13 @@ import Statement from '../components/Statement';
 import { MonthBudget, SavingsCard } from './Budgeting';
 import Icon from '../components/Icon';
 import { BulkBar, PickBox, SelectButton, TagChips, TagFilter, TagPicker, saveTags, useSelecting } from '../components/tags';
+import { dateLocale } from '../lang.js';
 
 const pad = (n) => String(n).padStart(2, '0');
 const thisMonth = () => { const now = new Date(); return `${now.getFullYear()}-${pad(now.getMonth() + 1)}`; };
 const today = () => { const now = new Date(); return `${thisMonth()}-${pad(now.getDate())}`; };
 const step = (month, by) => { const [y, m] = month.split('-').map(Number); const at = new Date(y, m - 1 + by, 1); return `${at.getFullYear()}-${pad(at.getMonth() + 1)}`; };
-const monthName = (month) => new Date(`${month}-01T12:00:00`).toLocaleDateString(undefined, { month: 'long', year: 'numeric' });
+const monthName = (month) => new Date(`${month}-01T12:00:00`).toLocaleDateString(dateLocale(), { month: 'long', year: 'numeric' });
 
 /** How much of a category's month is used: a plain bar, red once it is over. */
 function Used({ spent, planned }) {
@@ -77,6 +78,7 @@ export default function Money() {
           <button type="button" onClick={() => setModal({ category: {} })} className="inline-flex min-h-11 items-center text-sm text-life-600 hover:underline dark:text-life-200">+ Add</button>
         </div>
         {data.categories.length === 0 && <p className="text-sm text-gray-500 dark:text-life-300">None yet. Add one for each kind of spending you want to keep an eye on (groceries, the house, fun) and give it an amount for the month.</p>}
+        {data.categories.some((c) => c.mine && c.shared_with.length === 0) && <p className="text-xs text-gray-500 dark:text-life-300" data-categories-private>Only you see a category unless it says shared.</p>}
         <ul className="divide-y divide-life-100 dark:divide-life-800">
           {data.categories.map((c) => (
             <li key={c.id} className="py-2.5" data-category={c.name}>
@@ -88,9 +90,11 @@ export default function Money() {
                 <span className={`tabular-nums ${c.left < 0 ? 'font-medium text-red-600' : 'text-gray-500 dark:text-life-300'}`}>{c.left < 0 ? `over by ${money(-c.left, sign)}` : `${money(c.left, sign)} left`}</span>
               </div>
               <Used spent={c.spent} planned={c.monthly_cents} />
-              <p className="mt-1 text-xs text-gray-500 dark:text-life-300">
-                {!c.mine ? `Shared with you by ${c.owner}` : c.shared_with.length ? `Shared with ${c.shared_with.map((p) => p.name).join(', ')}` : 'Only you see this'}
-              </p>
+              {(!c.mine || c.shared_with.length > 0) && (
+                <p className="mt-1 text-xs text-gray-500 dark:text-life-300">
+                  {!c.mine ? `Shared with you by ${c.owner}` : `Shared with ${c.shared_with.map((p) => p.name).join(', ')}`}
+                </p>
+              )}
             </li>
           ))}
         </ul>
@@ -110,7 +114,7 @@ export default function Money() {
       <section className={cardClass}>
         <div className="mb-1 flex flex-wrap items-center gap-2">
           <h2 className="mr-auto font-semibold text-life-800 dark:text-life-50">What was spent</h2>
-          <TagFilter value={tag} onChange={setTag} />
+          <TagFilter kind="spending" value={tag} onChange={setTag} />
           {data.entries.some((e) => e.mine) && <SelectButton sel={sel} />}
         </div>
         <BulkBar sel={sel} kind="spending" list={data.entries.filter((e) => e.mine).map((e) => e.id)} noun="entries" onDone={load} />

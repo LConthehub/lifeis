@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import axios from 'axios';
 import { cardClass, errorMessage, fromDateInput, inputClass, quietButtonClass } from './ui';
+import { dateLocale } from '../lang.js';
 
 const DRAFT_API = '/api/plans/holidays/from-date';
 
@@ -35,7 +36,7 @@ export default function DatePlan({ eventId, parts }) {
       navigate(`/plans/${data.id}`, { replace: true });
     } catch (err) { setError(errorMessage(err, "Couldn't start the plan")); setBusy(false); }
   };
-  const when = fromDateInput(draft.day).toLocaleDateString(undefined, { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' });
+  const when = fromDateInput(draft.day).toLocaleDateString(dateLocale(), { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' });
   const addTask = (e) => { e.preventDefault(); if (task.trim()) begin({ parts: [], task }); };
   return (
     <div className="space-y-4">

@@ -3,7 +3,7 @@
     "step": {
       "user": {
         "title": "Connect your Life Is",
-        "description": "Home Assistant reads your chores, grocery list, pantry and movies checked out from your Life Is with this key. It changes nothing unless the key has Change on Grocery list or on Media, and then only that. Make the key in Life Is: Settings, Connections, API keys.",
+        "description": "Home Assistant reads your chores, grocery list, pantry and movies checked out from your Life Is with this key. It changes nothing unless the key has Change on Grocery list or on Media, and then only that. Make the key in Life Is: Settings, Your own tools, API keys.",
         "data": {
           "url": "Life Is address",
           "api_key": "API key",
@@ -17,7 +17,7 @@
       },
       "reauth_confirm": {
         "title": "Your Life Is key stopped working",
-        "description": "The key for {url} is off, deleted or unused for a year. Make a new one in Life Is (Settings, Connections, API keys) and paste it here.",
+        "description": "The key for {url} is off, deleted or unused for a year. Make a new one in Life Is (Settings, Your own tools, API keys) and paste it here.",
         "data": {
           "api_key": "API key"
         }
@@ -63,7 +63,7 @@
   },
   "exceptions": {
     "needs_change": {
-      "message": "Life Is didn't make that change. The key can only read the grocery list. In Life Is, Settings, Connections, API keys, set Grocery list to Change on this key."
+      "message": "Life Is didn't make that change. The key can only read the grocery list. In Life Is, Settings, Your own tools, API keys, set Grocery list to Change on this key."
     },
     "item_gone": {
       "message": "That item isn't on the grocery list anymore. The list has been refreshed."
@@ -105,10 +105,10 @@
       "message": "That copy isn't in Life Is anymore."
     },
     "media_needs_change": {
-      "message": "Life Is didn't make that change. The key can only read Media. In Life Is, Settings, Connections, API keys, set Media to Change on this key."
+      "message": "Life Is didn't make that change. The key can only read Media. In Life Is, Settings, Your own tools, API keys, set Media to Change on this key."
     },
     "media_no_reach": {
-      "message": "This key can't reach Media. In Life Is, Settings, Connections, API keys, set Media to Change on this key."
+      "message": "This key can't reach Media. In Life Is, Settings, Your own tools, API keys, set Media to Change on this key."
     }
   },
   "services": {

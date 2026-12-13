@@ -495,7 +495,7 @@ it('changes pantry amounts only with their own tick, which is set in Settings an
   // Refused: "may add" is on, the kitchen is on, the pantry tick is not.
   const refused = await call(app, access, 'change_pantry', { name: 'Flour', amount: 9 });
   expect(refused.json.result.isError).toBe(true);
-  expect(refused.json.result.content[0].text).toMatch(/may not change pantry amounts.*Settings, under Connections/);
+  expect(refused.json.result.content[0].text).toMatch(/may not change pantry amounts.*Settings, under AI/);
 
   // An add works and tops it up.
   const added = await call(app, access, 'add_to_pantry', { items: [{ name: 'Flour', amount: 1, unit: 'cup' }, { name: 'Rice' }] });
@@ -534,7 +534,7 @@ it('checks off and removes grocery lines only with their own tick, set in Settin
   const pears = (await lines()).find((l) => l.item === 'pears')!;
   const refused = await call(app, access, 'remove_groceries', { ids: [pears.id] });
   expect(refused.json.result.isError).toBe(true);
-  expect(refused.json.result.content[0].text).toMatch(/may not check off or remove grocery lines.*Settings, under Connections/);
+  expect(refused.json.result.content[0].text).toMatch(/may not check off or remove grocery lines.*Settings, under AI/);
   expect((await lines()).length).toBe(2);
 
   const id = (await admin.get('/api/connector')).json.connections[0].id as number;
@@ -578,7 +578,7 @@ it('moves pantry items to the trash through the connector, on by default, and th
   expect((await listed()).map((t) => t.name)).not.toContain('remove_from_pantry');
   const refused = await call(app, access, 'remove_from_pantry', { items: ['Rice'] });
   expect(refused.json.result.isError).toBe(true);
-  expect(refused.json.result.content[0].text).toMatch(/may not remove pantry items.*Settings, under Connections/);
+  expect(refused.json.result.content[0].text).toMatch(/may not remove pantry items.*Settings, under AI/);
   expect(((await admin.get('/api/kitchen/pantry')).json.items as unknown[])).toHaveLength(2);
 });
 
@@ -645,7 +645,7 @@ it('lets the person allow wishlist changes per connection, off to begin with, an
   expect(connection).toMatchObject({ may_add: true, may_change_wishlist: false });
   const refused = await call(app, access, 'add_wish', { name: 'Kettle', for: 'partner' });
   expect(refused.json.result.isError).toBe(true);
-  expect(refused.json.result.content[0].text).toMatch(/may not change the wishlist.*Settings, under Connections/);
+  expect(refused.json.result.content[0].text).toMatch(/may not change the wishlist.*Settings, under AI/);
 
   expect((await admin.put(`/api/connector/connections/${connection.id}`, { may_change_wishlist: true })).json.connections[0]).toMatchObject({ may_change_wishlist: true });
   expect(await names()).toEqual(['get_wishlist', 'add_wish', 'change_wish', 'mark_wish_got']);

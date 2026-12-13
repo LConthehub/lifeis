@@ -21,13 +21,16 @@ export type Line = {
   /** pantry-12, project-3, job-5, bill-8: what the person's Later and Not now are kept against. */
   key: string;
   text: string;
+  /** The same words in two parts, for showing the name over what there is to say about it. */
+  name: string;
+  note: string;
   /** The page the line opens. */
   to: string;
   /** A chore or job can be done right from the line; its id, else null. */
   job_id: number | null;
 };
 
-type Candidate = Line & { score: number; sig: string; on: string[] };
+type Candidate = Omit<Line, 'text'> & { score: number; sig: string; on: string[] };
 
 /** The Home cards that already say a line, so the card does not say it twice. */
 const pantryCards = ['pantry'];
@@ -53,7 +56,7 @@ export function dontForget(db: Db, owner: number, clock: Clock = () => new Date(
       if (item.days_left === null || item.days_left > 2) continue;
       const left = item.days_left;
       const when = left < 0 ? 'past its use-by date' : left === 0 ? 'use by today' : left === 1 ? 'use by tomorrow' : `use within ${left} days`;
-      found.push({ key: `pantry-${item.id}`, text: `${item.name}: ${when}`, to: '/pantry', job_id: null, score: left, sig: item.expires_on ?? '', on: pantryCards });
+      found.push({ key: `pantry-${item.id}`, name: item.name, note: when, to: '/pantry', job_id: null, score: left, sig: item.expires_on ?? '', on: pantryCards });
     }
 
     // A project of theirs left alone for two weeks or more.
@@ -64,7 +67,7 @@ export function dontForget(db: Db, owner: number, clock: Clock = () => new Date(
       const touched = [project.updated_at.slice(0, 10), project.last_session ?? ''].sort().pop()!;
       const idle = now - dayNumber(touched);
       if (idle < 14) continue;
-      found.push({ key: `project-${project.id}`, text: `${project.name}: untouched for ${span(idle)}`, to: `/projects/${project.id}`, job_id: null, score: 6, sig: touched, on: [] });
+      found.push({ key: `project-${project.id}`, name: project.name, note: `untouched for ${span(idle)}`, to: `/projects/${project.id}`, job_id: null, score: 6, sig: touched, on: [] });
     }
 
     for (const job of await upkeep(db, owner, clock).list()) {
@@ -72,7 +75,7 @@ export function dontForget(db: Db, owner: number, clock: Clock = () => new Date(
       if ((job.kind === 'bill' || job.kind === 'renewal') && !job.autopay && job.due.days_left !== null && job.due.days_left <= 7 && !job.due.needs_date) {
         const left = job.due.days_left;
         const when = left < 0 ? `due ${span(-left)} ago` : left === 0 ? 'due today' : left === 1 ? 'due tomorrow' : `due in ${left} days`;
-        found.push({ key: `bill-${job.id}`, text: `${job.name}: ${when}`, to: `/things/upkeep/${job.id}`, job_id: null, score: left + 0.5, sig: `${job.last_done?.day ?? ''}|${job.due.next_day ?? ''}`, on: left <= 2 ? dueCards : ['upkeep'] });
+        found.push({ key: `bill-${job.id}`, name: job.name, note: when, to: `/things/upkeep/${job.id}`, job_id: null, score: left + 0.5, sig: `${job.last_done?.day ?? ''}|${job.due.next_day ?? ''}`, on: left <= 2 ? dueCards : ['upkeep'] });
         continue;
       }
       // It's been a while: a chore or job of theirs, long past how often it is usually done.
@@ -80,10 +83,10 @@ export function dontForget(db: Db, owner: number, clock: Clock = () => new Date(
         const gap = job.every.n * GAP_DAYS[job.every.unit];
         const since = now - dayNumber(job.last_done.day);
         if (since < Math.max(gap * 2, gap + 5)) continue;
-        found.push({ key: `job-${job.id}`, text: `${job.name}: it's been a while (${span(since)})`, to: `/things/upkeep/${job.id}`, job_id: job.id, score: 4, sig: job.last_done.day, on: dueCards });
+        found.push({ key: `job-${job.id}`, name: job.name, note: `it's been a while (${span(since)})`, to: `/things/upkeep/${job.id}`, job_id: job.id, score: 4, sig: job.last_done.day, on: dueCards });
       }
     }
-    return found.sort((a, b) => a.score - b.score || (a.text < b.text ? -1 : 1));
+    return found.sort((a, b) => a.score - b.score || (`${a.name}: ${a.note}` < `${b.name}: ${b.note}` ? -1 : 1));
   }
 
   async function pushedAway(): Promise<Map<string, { until: string; sig: string | null }>> {
@@ -105,7 +108,7 @@ export function dontForget(db: Db, owner: number, clock: Clock = () => new Date(
           return !(hidden && hidden.until > day && (hidden.sig === null || hidden.sig === c.sig)) && !c.on.some((card) => shown.includes(card));
         })
         .slice(0, MOST_LINES)
-        .map(({ score: _score, sig: _sig, on: _on, ...line }) => line);
+        .map(({ score: _score, sig: _sig, on: _on, ...line }) => ({ ...line, text: `${line.name}: ${line.note}` }));
     },
 
     /** Later: out of sight for a week. Not now: out of sight until the thing changes, or 30 days. */

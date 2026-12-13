@@ -3,13 +3,14 @@ import axios from 'axios';
 import CopyButton from './Copy';
 import { Field, inputClass, buttonClass, quietButtonClass, cardClass, errorMessage } from './ui';
 import { serverOrigin } from '../where';
+import { dateLocale } from '../lang.js';
 
 const touch = 'min-h-[44px]';
 
 /** Words for a day like 2046-03-12: "Mar 12, 2046". */
 function dayWords(day) {
   const [y, m, d] = day.split('-').map(Number);
-  return new Date(y, m - 1, d).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' });
+  return new Date(y, m - 1, d).toLocaleDateString(dateLocale(), { month: 'short', day: 'numeric', year: 'numeric' });
 }
 
 /**
@@ -32,7 +33,7 @@ export default function BusyLink() {
     <section className={`${cardClass} space-y-3`} aria-label="Busy times sharing">
       <div className="flex items-baseline gap-2">
         <h2 className="flex-1 font-semibold text-life-800 dark:text-life-50">A link to your busy times</h2>
-        <span className={`rounded px-1.5 text-[11px] ${link.on ? 'bg-life-100 text-life-700' : 'bg-gray-100 text-gray-600'}`}>{link.on ? 'On' : 'Off'}</span>
+        {link.on && <span className="rounded bg-life-100 px-1.5 text-[11px] text-life-700">On</span>}
       </div>
       <p className="text-sm text-gray-600 dark:text-life-100">
         For someone planning around you. The page shows blocks of busy and free time for the next four weeks, taken from your calendar. It never shows titles, names, places, notes or what kind of thing it is, and it does not say one busy block from another. They need no sign-in and can't change anything.

@@ -2,10 +2,11 @@ import PrintFrame, { PrintMushroom, PrintStripe } from './PrintFrame';
 import { usePrintStyle } from './printStyle';
 import { feedingFrom, fitList, linesOf, manualParts, shorten } from './manualParts';
 import { ZINE_SHEET, zinePanels } from './zineLayout';
+import { dateLocale } from '../lang.js';
 
 const PHRASE = 'Life is in order';
 const tel = (phone) => phone.replace(/[^0-9+]/g, '');
-const dayText = () => new Date().toLocaleDateString('en-US', { day: 'numeric', month: 'long', year: 'numeric' });
+const dayText = () => new Date().toLocaleDateString(dateLocale(), { day: 'numeric', month: 'long', year: 'numeric' });
 const hostOf = (address) => String(address ?? '').replace(/^https?:\/\//, '').replace(/\/$/, '');
 
 /** One entry of the manual on paper: what it is, where, the number, and what to know. */

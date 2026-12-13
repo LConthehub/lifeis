@@ -30,7 +30,7 @@ await post('/api/kitchen/plan', { day: day(1), meal: 'dinner', title: 'George th
 
 await page.goto(base + '/settings/calendars'); await wait(1200);
 const part = page.locator('#busy-link');
-say('Settings has the busy times card, off to begin with', await part.isVisible() && /Off/.test(await part.innerText()) && await part.getByRole('button', { name: 'Make the link' }).isVisible());
+say('Settings has the busy times card, off to begin with (no Off badge, just the button to make the link)', await part.isVisible() && !/\bOff\b/.test(await part.innerText()) && (await part.getByLabel('The busy times link').count()) === 0 && await part.getByRole('button', { name: 'Make the link' }).isVisible());
 say('the card says what the page shows and what it never shows', /never shows titles, names, places, notes/.test((await part.innerText()).replace(/\s+/g, ' ')));
 const tooWide = async (p) => p.evaluate(() => document.documentElement.scrollWidth > document.documentElement.clientWidth + 1);
 say('the card fits 375px wide with no sideways scroll', !(await tooWide(page)));
@@ -65,7 +65,7 @@ await reader.reload(); await reader.waitForTimeout(500);
 say('with the check box off, the line is gone', !/Made with Life Is/.test(await reader.locator('main').innerText()));
 
 await part.getByRole('button', { name: 'Turn it off' }).click(); await wait(900);
-say('turning it off puts the card back to Off', /Off/.test(await part.innerText()) && await part.getByRole('button', { name: 'Make the link' }).isVisible());
+say('turning it off puts the card back to how it started, with no On badge', !/\bOn\b/.test(await part.innerText()) && (await part.getByLabel('The busy times link').count()) === 0 && await part.getByRole('button', { name: 'Make the link' }).isVisible());
 say('and the old address no longer works', (await stranger.request.get(address)).status() === 404);
 say('no failed requests', bad.length === 0, bad.join('; '));
 await browser.close();
