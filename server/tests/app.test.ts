@@ -1517,7 +1517,7 @@ it('a database from before things and projects is upgraded, with a copy saved fi
   await database.db.run('ALTER TABLE recipes DROP COLUMN go_to');
   await database.db.run('ALTER TABLE ingredients DROP COLUMN needs_name');
   await database.db.run('ALTER TABLE users DROP COLUMN in_charge');
-  for (const column of ['kind', 'member_id', 'ends_on', 'made_by']) await database.db.run(`ALTER TABLE users DROP COLUMN ${column}`);
+  for (const column of ['kind', 'member_id', 'ends_on', 'made_by', 'turned_off_at']) await database.db.run(`ALTER TABLE users DROP COLUMN ${column}`);
   await database.db.run('PRAGMA user_version = 2');
   await stop();
 

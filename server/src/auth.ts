@@ -62,7 +62,7 @@ export async function verifyPassword(password: string, stored: string): Promise<
 // whether a username is real.
 const dummyHash = hashPassword(randomBytes(8).toString('hex'));
 
-type UserRow = { id: number; username: string; name: string; password_hash: string; is_admin: number; kind: SignInKind };
+type UserRow = { id: number; username: string; name: string; password_hash: string; is_admin: number; kind: SignInKind; turned_off_at: string | null };
 
 export async function checkLogin(db: Db, username: string, password: string): Promise<User | null> {
   const row = await db.get<UserRow>(`SELECT u.*, ${shownName('u')} AS name FROM users u WHERE u.username = ?`, [username.trim().toLowerCase()]);
@@ -71,6 +71,8 @@ export async function checkLogin(db: Db, username: string, password: string): Pr
     return null;
   }
   if (!(await verifyPassword(password, row.password_hash))) return null;
+  // An adult an admin turned off cannot sign in, and is told no more than a wrong password is (core/'s turnOff.ts).
+  if (row.turned_off_at) return null;
   return { id: row.id, username: row.username, name: row.name, is_admin: Boolean(row.is_admin), kind: row.kind };
 }
 
@@ -83,7 +85,8 @@ export async function createSession(db: Db, userId: number, from: { method?: str
   const token = randomBytes(32).toString('base64url');
   const now = clock();
   // A kid or helper sign-in with an end date stops working the day after it.
-  const ends = await db.get<{ ends_on: string | null }>('SELECT ends_on FROM users WHERE id = ?', [userId]);
+  const ends = await db.get<{ ends_on: string | null; turned_off_at: string | null }>('SELECT ends_on, turned_off_at FROM users WHERE id = ?', [userId]);
+  if (ends?.turned_off_at) throw new Problem(403, 'This sign-in is turned off. Ask the admin of your household to turn it back on.');
   if (hasEnded(ends?.ends_on, await signInDay(db, userId, ends?.ends_on, now))) throw new Problem(403, 'This sign-in has ended. Ask an adult in your household to turn it back on.');
   await db.run(
     'INSERT INTO sessions (token_hash, user_id, created_at, expires_at, last_seen_at, method, ip, user_agent) VALUES (?, ?, ?, ?, ?, ?, ?, ?)',
@@ -108,12 +111,16 @@ export async function idleMinutesFor(db: Db, userId: number, fallback: number): 
 export async function userForToken(db: Db, token: string | undefined, clock: Clock, idleFallback: number, touch = true): Promise<User | null> {
   if (!token) return null;
   const hash = tokenHash(token);
-  const row = await db.get<{ id: number; username: string; name: string; is_admin: number; kind: SignInKind; ends_on: string | null; expires_at: string; created_at: string; last_seen_at: string | null }>(
-    `SELECT u.id, u.username, ${shownName('u')} AS name, u.is_admin, u.kind, u.ends_on, s.expires_at, s.created_at, s.last_seen_at
+  const row = await db.get<{ id: number; username: string; name: string; is_admin: number; kind: SignInKind; ends_on: string | null; turned_off_at: string | null; expires_at: string; created_at: string; last_seen_at: string | null }>(
+    `SELECT u.id, u.username, ${shownName('u')} AS name, u.is_admin, u.kind, u.ends_on, u.turned_off_at, s.expires_at, s.created_at, s.last_seen_at
      FROM sessions s JOIN users u ON u.id = s.user_id WHERE s.token_hash = ?`, [hash]);
   if (!row) return null;
   const now = clock().getTime();
   const lastSeen = new Date(row.last_seen_at ?? row.created_at).getTime();
+  if (row.turned_off_at) {
+    await db.run('DELETE FROM sessions WHERE token_hash = ?', [hash]);
+    return null;
+  }
   const idle = await idleMinutesFor(db, row.id, idleFallback);
   const expired = !(new Date(row.expires_at).getTime() >= now); // a date that can't be read counts as expired
   // An end date that has passed signs a kid or helper out for good (until an adult moves the date).

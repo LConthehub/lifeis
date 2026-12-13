@@ -132,6 +132,7 @@ export const LEFT_OUT: { what: string; why: string }[] = [
   { what: 'Two-step sign-in, passkeys and recovery codes', why: 'They are the keys to your account, so they stay where they were made. Set them up again on the new Life Is.' },
   { what: 'Personal keys (for Siri Shortcuts)', why: 'A key is shown once and only a scrambled form is kept, so there is nothing to write down. Make new keys on the new Life Is.' },
   { what: 'Who is signed in where', why: 'Sign-ins belong to the place they were made.' },
+  { what: 'Whether an adult was turned off', why: 'It is about who may sign in to the Life Is it was set on. Turn them off again on the new one if you want to.' },
   { what: 'The key of a media server, a book server or the photo library, an email password, and the assistant’s key', why: 'They are kept locked with a key that stays on this Life Is, so they could not be read anywhere else, and they should not travel in a file. Only the name and address of each is listed.' },
   { what: 'The access address of a bank connection (SimpleFIN)', why: 'It is a key to read your bank accounts, kept locked on this Life Is. Spending entries you brought in from the bank are in money-entries.csv like any other.' },
   { what: 'The link of a calendar you follow, your phone-calendar link, and the link of the shared house manual', why: 'Each link is a key: anyone holding it can use it.' },

@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from 'react';
 import axios from 'axios';
 import { buttonClass, cardClass, errorMessage, inputClass, quietButtonClass } from './ui';
 import { KindsOfSignIn } from './KindsOfSignIn';
+import { t } from '../lang.js';
 
 const touch = 'min-h-[44px]';
 
@@ -35,6 +36,10 @@ export function HouseholdPeople() {
     attempt(() => axios.delete(p.kind === 'pet' ? `/api/things/pets/${p.id}` : `/api/things/upkeep/members/${p.id}`));
   };
   const charge = (a, inCharge) => attempt(() => axios.put(`/api/household/in-charge/${a.id}`, { in_charge: inCharge }), '', setChargeError);
+  const turnOff = (a, off) => {
+    if (off && !window.confirm(t('Turn off {name}? They are signed out everywhere, and their keys, connections, webhooks, links, passkeys and single sign-on stop for good. What they added stays. You can turn them back on, but they will need to sign in and make new keys.', { name: a.name }))) return;
+    attempt(() => axios.put(`/api/household/turned-off/${a.id}`, { off }), '', setChargeError);
+  };
   const join = (o) => attempt(() => axios.post('/api/household/join', { kind: o.kind, keep: o.keep, drop: o.drop }), `${o.name} is one now.`);
   const apart = (o) => attempt(() => axios.post('/api/household/apart', { kind: o.kind, keep: o.keep, drop: o.drop }));
 
@@ -64,8 +69,11 @@ export function HouseholdPeople() {
           {home.adults.map((a) => (
             <li key={a.id} className="flex flex-wrap items-center gap-2 text-sm text-gray-800 dark:text-life-50">
               <span className="min-w-0 break-words font-medium">{a.name}{a.you ? ' (you)' : ''}</span>
+              {a.turned_off && <span className="rounded-full bg-honey-100 px-2 py-0.5 text-xs text-honey-700" data-turned-off>{t('Turned off')}</span>}
               {a.in_charge && <span className="rounded-full bg-life-50 px-2 py-0.5 text-xs text-life-700 dark:bg-life-700 dark:text-life-100">Person in charge</span>}
               {a.in_charge && a.you && <button type="button" onClick={() => charge(a, false)} className={`${quietButtonClass} ${touch}`}>Step down</button>}
+              {home.you_admin && !a.you && !a.turned_off && <button type="button" onClick={() => turnOff(a, true)} className={`${quietButtonClass} ${touch}`} aria-label={t('Turn off {name}', { name: a.name })}>{t('Turn off this adult')}</button>}
+              {home.you_admin && !a.you && a.turned_off && <button type="button" onClick={() => turnOff(a, false)} className={`${quietButtonClass} ${touch}`} aria-label={t('Turn {name} back on', { name: a.name })}>{t('Turn back on')}</button>}
               {!a.in_charge && mayRemove && <button type="button" onClick={() => charge(a, true)} className={`${quietButtonClass} ${touch}`} aria-label={`Make ${a.name} a person in charge`}>Make a person in charge</button>}
             </li>
           ))}
