@@ -2,13 +2,14 @@ import { useEffect, useState } from 'react';
 import axios from 'axios';
 import { buttonClass, errorMessage } from './ui';
 import { t } from '../lang.js';
+import { saidAmount } from '../saidThings.js';
 
 /** Why nothing, or not all, comes out of the pantry for a food. */
 function reason(line) {
   if (line.why === 'not_kept') return t('Not in your pantry.');
   if (line.why === 'no_amount') return t('The recipe gives no amount.');
   if (line.why === 'some') return t('You have some, with no amount. Nothing is taken.');
-  if (line.why === 'units') return t("You have {have}. That can't be compared with {uses}.", { have: line.have, uses: line.uses });
+  if (line.why === 'units') return t("You have {have}. That can't be compared with {uses}.", { have: saidAmount(line.have), uses: saidAmount(line.uses) });
   return '';
 }
 
@@ -54,7 +55,7 @@ export default function CookLook({ target, onDone }) {
                       <span className="shrink-0 text-gray-600 dark:text-life-200">{line.takes}</span>
                     </span>
                     <span className="block break-words text-xs text-gray-500 dark:text-life-300">
-                      {line.short ? t('The recipe uses {uses}. You have {have}, so all of it is taken.', { uses: line.uses, have: line.have }) : t('You have {have}. That leaves {left}.', { have: line.have, left: line.left })}
+                      {line.short ? t('The recipe uses {uses}. You have {have}, so all of it is taken.', { uses: saidAmount(line.uses), have: saidAmount(line.have) }) : t('You have {have}. That leaves {left}.', { have: saidAmount(line.have), left: saidAmount(line.left) })}
                       {line.why === 'units' ? ` ${t('Part of it could not be compared.')}` : ''}
                     </span>
                   </span>
@@ -72,7 +73,7 @@ export default function CookLook({ target, onDone }) {
               <li key={line.ingredient_id} className="py-2 text-sm">
                 <span className="flex items-baseline justify-between gap-2 text-gray-800 dark:text-life-50">
                   <span className="min-w-0 break-words">{line.name}</span>
-                  <span className="shrink-0 text-gray-600 dark:text-life-200">{line.uses}</span>
+                  <span className="shrink-0 text-gray-600 dark:text-life-200">{saidAmount(line.uses)}</span>
                 </span>
                 <span className="block break-words text-xs text-gray-500 dark:text-life-300">{reason(line)}</span>
               </li>

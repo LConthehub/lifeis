@@ -17,6 +17,7 @@ import ThingLinks from '../components/ThingLinks';
 import { lastUsedText, todayHere } from '../ago';
 import { rich } from '../components/Rich';
 import { dateLocale, t } from '../lang.js';
+import { saidAmount, saidChoice, saidStarter } from '../saidThings.js';
 
 const dayText = (day) => new Date(`${day}T12:00:00`).toLocaleDateString(dateLocale(), { day: 'numeric', month: 'short', year: 'numeric' });
 
@@ -34,7 +35,7 @@ export function historyLine(h) {
     if (!h.to_place) return t('Taken out of {place}', { place: h.from_place });
     return h.from_place ? t('Moved from {from} to {to}', { from: h.from_place, to: h.to_place }) : t('Put in {place}', { place: h.to_place });
   }
-  const what = [h.project && t('for {project}', { project: h.project }), h.activity && !h.project?.includes(h.activity) && `(${h.activity})`].filter(Boolean).join(' ');
+  const what = [h.project && t('for {project}', { project: h.project }), h.activity && !h.project?.includes(h.activity) && `(${saidStarter(h.activity)})`].filter(Boolean).join(' ');
   return what ? t('Used {what}', { what }) : t('Used');
 }
 const HISTORY_ICONS = { added: 'plan', moved: 'moved', used: 'session' };
@@ -126,7 +127,7 @@ export default function Thing() {
   const lent = lentOut(item, kinds);
   // The details of its kind that have something in them and apply to it (the ones that do not apply come in `hidden_fields`).
   const details = (kinds.find((k) => k.id === item.kind_id)?.fields ?? []).filter((f) => !item.hidden_fields?.includes(f.id) && item.values?.[f.id] !== undefined && item.values[f.id] !== null && item.values[f.id] !== '');
-  const detailText = (f) => { const v = item.values[f.id]; return f.type === 'yesno' ? (v ? t('Yes') : t('No')) : `${v}${f.type === 'number' && f.unit ? ` ${f.unit}` : ''}`; };
+  const detailText = (f) => { const v = item.values[f.id]; return f.type === 'yesno' ? (v ? t('Yes') : t('No')) : `${f.type === 'choice' ? saidChoice(v) : v}${f.type === 'number' && f.unit ? ` ${f.unit}` : ''}`; };
   // It came back: the "Lent to" field is emptied, and the check of its pieces is offered.
   const cameBack = async () => {
     setError('');
@@ -163,7 +164,7 @@ export default function Thing() {
           <div className="flex flex-wrap items-start gap-2">
             <div className="mr-auto">
               <h1 className="text-xl font-semibold text-life-800 dark:text-life-50">{item.name}</h1>
-              <p className="text-xs text-gray-500 dark:text-life-300"><Dots parts={[<span key="kind">{item.icon && <><Mark of={item.icon} />{' '}</>}{item.kind}</span>, item.amount !== 'some' && item.amount]} /></p>
+              <p className="text-xs text-gray-500 dark:text-life-300"><Dots parts={[<span key="kind">{item.icon && <><Mark of={item.icon} />{' '}</>}{saidStarter(item.kind)}</span>, item.amount !== 'some' && saidAmount(item.amount)]} /></p>
             </div>
             {!item.gone && <button type="button" onClick={usedIt} className={buttonClass}><Icon of="session" /> {t('I used it')}</button>}
             <button type="button" onClick={() => setModal('edit')} className={quietButtonClass}>{t('Change')}</button>
@@ -204,7 +205,7 @@ export default function Thing() {
           <div className="text-sm">
             <span className="text-xs font-medium text-gray-600 dark:text-life-200">{t("What it's for")}</span>
             <div className="mt-1 flex flex-wrap gap-1.5">
-              {item.activities.length ? item.activities.map((a) => <Link key={a} to={`/things/activities?name=${encodeURIComponent(a)}`} className="rounded-full bg-life-50 px-2.5 py-0.5 text-life-700 hover:bg-life-100 dark:bg-life-700 dark:text-life-100">{a}</Link>)
+              {item.activities.length ? item.activities.map((a) => <Link key={a} to={`/things/activities?name=${encodeURIComponent(a)}`} className="rounded-full bg-life-50 px-2.5 py-0.5 text-life-700 hover:bg-life-100 dark:bg-life-700 dark:text-life-100">{saidStarter(a)}</Link>)
                 : <button type="button" onClick={() => setModal('edit')} className="inline-flex min-h-11 items-center text-xs text-life-600 underline dark:text-life-200">{t("Say what it's for")}</button>}
             </div>
           </div>
@@ -215,7 +216,7 @@ export default function Thing() {
           {details.length > 0 && (
             <dl className="grid grid-cols-[auto_minmax(0,1fr)] gap-x-3 gap-y-1 text-sm" aria-label={t('Details')} data-details-list>
               {details.map((f) => (
-                <div key={f.id} className="contents"><dt className="text-xs font-medium text-gray-600 dark:text-life-200">{f.name}</dt><dd className="break-words text-gray-800 dark:text-life-50">{detailText(f)}</dd></div>
+                <div key={f.id} className="contents"><dt className="text-xs font-medium text-gray-600 dark:text-life-200">{saidStarter(f.name)}</dt><dd className="break-words text-gray-800 dark:text-life-50">{detailText(f)}</dd></div>
               ))}
             </dl>
           )}
@@ -394,7 +395,7 @@ function UseForm({ item, onDone, replace = null }) {
         <Field label={t('For a project')}>
           <select value={form.project_id} onChange={set('project_id')} className={inputClass}>
             <option value="">{t('No project')}</option>
-            {projects.map((p) => <option key={p.id} value={p.id}>{p.name}{p.activity ? ` (${p.activity})` : ''}</option>)}
+            {projects.map((p) => <option key={p.id} value={p.id}>{p.name}{p.activity ? ` (${saidStarter(p.activity)})` : ''}</option>)}
           </select>
         </Field>
       </div>

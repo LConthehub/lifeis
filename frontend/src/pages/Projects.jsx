@@ -11,6 +11,7 @@ import { BulkBar, PickBox, SelectButton, TagChips, TagFilter, TagPicker, saveTag
 import FirstStep from '../components/FirstStep';
 import Modal, { Field, inputClass, buttonClass, quietButtonClass, cardClass, errorMessage, toDateInput, minutesText, MoreTools } from '../components/ui';
 import { t } from '../lang.js';
+import { saidAmount, saidStarter } from '../saidThings.js';
 import { rich } from '../components/Rich';
 
 const STATUSES = [['idea', t('An idea')], ['planned', t('Planned')], ['active', t('Working on it')], ['paused', t('Paused')], ['done', t('Finished')], ['dropped', t('Dropped')]];
@@ -65,7 +66,7 @@ export default function Projects() {
                     {p.short_count > 0 && <span className="rounded bg-honey-100 px-1.5 text-[11px] text-honey-700">{t('short of {n}', { n: p.short_count })}</span>}
                   </div>
                   <p className="text-xs text-gray-500 dark:text-life-300">
-                    {[p.activity, p.due_on && !['done', 'dropped'].includes(p.status) && t('for {day}', { day: p.due_on }), p.minutes > 0 && minutesText(p.minutes), p.finished_on && t('finished {day}', { day: p.finished_on })].filter(Boolean).join(' · ')}
+                    {[saidStarter(p.activity), p.due_on && !['done', 'dropped'].includes(p.status) && t('for {day}', { day: p.due_on }), p.minutes > 0 && minutesText(p.minutes), p.finished_on && t('finished {day}', { day: p.finished_on })].filter(Boolean).join(' · ')}
                   </p>
                 </Link>
                 </div>
@@ -174,7 +175,7 @@ export function ProjectPage() {
           <button type="button" onClick={() => setModal('edit')} className={quietButtonClass}>{t('Edit')}</button>
         </div>
         <p className="text-sm text-gray-500 dark:text-life-300">
-          {[project.activity, project.due_on && t('wanted by {day}', { day: project.due_on }), project.started_on && t('started {day}', { day: project.started_on }), project.finished_on && t('finished {day}', { day: project.finished_on }),
+          {[saidStarter(project.activity), project.due_on && t('wanted by {day}', { day: project.due_on }), project.started_on && t('started {day}', { day: project.started_on }), project.finished_on && t('finished {day}', { day: project.finished_on }),
             project.minutes > 0 && t('{time} so far', { time: minutesText(project.minutes) })].filter(Boolean).join(' · ') || statusName(project.status)}
         </p>
       </div>
@@ -195,9 +196,9 @@ export function ProjectPage() {
               {project.lines.map((line) => (
                 <li key={line.id} className="flex items-start gap-2 py-2">
                   <span className="flex-1">
-                    <span className={`block text-sm ${line.used_on ? 'text-gray-400 line-through' : 'text-gray-800 dark:text-life-50'}`}>{line.amount ? `${line.amount} · ` : ''}{line.item_id ? <Link to={`/things/${line.item_id}`} className="hover:underline">{line.label}</Link> : line.label}</span>
+                    <span className={`block text-sm ${line.used_on ? 'text-gray-400 line-through' : 'text-gray-800 dark:text-life-50'}`}>{line.amount ? `${saidAmount(line.amount)} · ` : ''}{line.item_id ? <Link to={`/things/${line.item_id}`} className="hover:underline">{line.label}</Link> : line.label}</span>
                     <span className="block text-xs text-gray-500 dark:text-life-300">
-                      <Dots parts={[line.used_on ? t('used {day}', { day: line.used_on }) : line.have === null ? (line.item_id === null && line.quantity === null ? null : t('not one of your things yet')) : t('you have {n}', { n: line.have }),
+                      <Dots parts={[line.used_on ? t('used {day}', { day: line.used_on }) : line.have === null ? (line.item_id === null && line.quantity === null ? null : t('not one of your things yet')) : t('you have {n}', { n: saidAmount(line.have) }),
                         line.place && <><Icon of="place" /> {line.place}</>, line.note]} />
                     </span>
                   </span>
@@ -244,8 +245,8 @@ export function ProjectPage() {
       </div>
 
       {gear.length > 0 && (
-        <section className={cardClass} aria-label={t('Gear for {activity}', { activity: project.activity })}>
-          <h2 className="mb-1 font-semibold text-life-800 dark:text-life-50">{t('Your gear for {activity}', { activity: project.activity })}</h2>
+        <section className={cardClass} aria-label={t('Gear for {activity}', { activity: saidStarter(project.activity) })}>
+          <h2 className="mb-1 font-semibold text-life-800 dark:text-life-50">{t('Your gear for {activity}', { activity: saidStarter(project.activity) })}</h2>
           <ul className="divide-y divide-life-50 dark:divide-life-700">
             {gear.map((thing) => (
               <li key={thing.id} className="py-1.5 text-sm">
@@ -291,7 +292,7 @@ function LineForm({ projectId, kind, items, onDone }) {
       <Field label={t('Which of your things')}>
         <select value={form.item_id} onChange={set('item_id')} className={inputClass}>
           {kinds.map((kind) => (
-            <optgroup key={kind} label={kind}>
+            <optgroup key={kind} label={saidStarter(kind)}>
               {items.filter((i) => i.kind === kind).map((i) => <option key={i.id} value={i.id}>{i.free != null ? t('{name} ({amount} free)', { name: i.name, amount: `${i.free}${i.unit ? ` ${i.unit}` : ''}` }) : t('{name} (some)', { name: i.name })}</option>)}
             </optgroup>
           ))}

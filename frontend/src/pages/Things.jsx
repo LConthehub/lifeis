@@ -14,6 +14,7 @@ import { DonateTag, DonatePile, DonatedList, waitingToDonate } from '../componen
 import { BulkBar, PickBox, SelectButton, TagChips, TagFilter, TagPicker, saveTags, useSelecting } from '../components/tags';
 import { rich } from '../components/Rich';
 import { dateLocale, plural, t } from '../lang.js';
+import { saidAmount, saidChoice, saidChoices, saidFormat, saidGroup, saidStarter } from '../saidThings.js';
 // The headings kinds sit under come with each kind (its `group`), in the order of the shared list (GET /api/things/catalog).
 const OTHER = 'Other';
 
@@ -28,9 +29,9 @@ const commaList = (text) => text.split(',').map((s) => s.trim()).filter(Boolean)
 /** How a field's value reads in a list: "Yes", "45 min", "Flax". */
 function shown(field, value) {
   if (value === undefined || value === null || value === '') return '';
-  if (field.type === 'yesno') return value ? field.name : t('not {name}', { name: field.name.toLowerCase() });
+  if (field.type === 'yesno') return value ? saidStarter(field.name) : t('not {name}', { name: saidStarter(field.name).toLowerCase() });
   if (field.type === 'number') return `${value}${field.unit ? ` ${field.unit}` : ''}`;
-  return String(value);
+  return field.type === 'choice' ? saidChoice(String(value)) : String(value);
 }
 
 /** Guns and ammunition other people chose to share with this person: to look at, never to change. */
@@ -42,7 +43,7 @@ function SharedWithYou({ shared }) {
       <ul className="divide-y divide-life-50 dark:divide-life-700">
         {shared.map((s) => (
           <li key={s.id}><Link to={`/things/shared/${s.id}`} className="flex min-h-[44px] items-center gap-2 py-2 text-sm text-gray-800 hover:underline dark:text-life-50">
-            <span className="flex-1">{s.name}<span className="block text-xs text-gray-500 dark:text-life-300">{s.kind} · {t('from {owner}', { owner: s.owner })}</span></span><span className="text-sm text-gray-500 dark:text-life-300">{s.amount}</span>
+            <span className="flex-1">{s.name}<span className="block text-xs text-gray-500 dark:text-life-300">{saidStarter(s.kind)} · {t('from {owner}', { owner: s.owner })}</span></span><span className="text-sm text-gray-500 dark:text-life-300">{saidAmount(s.amount)}</span>
           </Link></li>
         ))}
       </ul>
@@ -132,7 +133,7 @@ export default function Things() {
       onChange={(e) => { const k = list.find((x) => String(x.id) === e.target.value); setKind(k ? k.id : null); }}
       className={`${inputClass} min-h-11 !w-auto max-w-full`}>
       <option value="">{all} ({list.reduce((n, k) => n + k.items, 0) + (list === kinds ? copiesOn : 0)})</option>
-      {list.filter((k) => k.items > 0 || !k.ready || k.id === chosenKind).map((k) => <option key={k.id} value={String(k.id)}>{k.name} ({k.items})</option>)}
+      {list.filter((k) => k.items > 0 || !k.ready || k.id === chosenKind).map((k) => <option key={k.id} value={String(k.id)}>{saidStarter(k.name)} ({k.items})</option>)}
     </select>
   );
   // The cards for the kinds in one list, each under its own heading (one level below the group's, when there is one).
@@ -143,7 +144,7 @@ export default function Things() {
         if (here.length === 0) return null;
         return (
           <section key={k.id} className={cardClass}>
-            <Heading className="mb-1 font-semibold text-life-800 dark:text-life-50">{k.icon && <><Mark of={k.icon} />{' '}</>}{k.name}</Heading>
+            <Heading className="mb-1 font-semibold text-life-800 dark:text-life-50">{k.icon && <><Mark of={k.icon} />{' '}</>}{saidStarter(k.name)}</Heading>
             {k.guard && <p className="mb-1 text-xs text-gray-500 dark:text-life-300" data-private>{t('Private to you. Only people you pick can see these.')}</p>}
             <ul className="divide-y divide-life-50 dark:divide-life-700">
               {here.map((item) => {
@@ -164,7 +165,7 @@ export default function Things() {
                       </span>
                       {item.needs_name && <span data-needs-name className="rounded bg-honey-100 px-1.5 text-[11px] text-honey-700">{t('needs a name')}</span>}
                       {item.low && <span className="rounded bg-honey-100 px-1.5 text-[11px] text-honey-700">{t('low')}</span>}
-                      <span className="text-sm text-gray-500 dark:text-life-300">{item.amount}</span>
+                      <span className="text-sm text-gray-500 dark:text-life-300">{saidAmount(item.amount)}</span>
                     </Link>
                     <TagChips tags={item.tag_list} className="pb-2" />
                     </div>
@@ -197,9 +198,9 @@ export default function Things() {
               interests does not fill it with zeros. Its kinds are still in the Add form. */}
           <select value={chosenGroup ?? ''} onChange={(e) => pickGroup(e.target.value || null)} aria-label={t('Show')} className={`${inputClass} min-h-11 !w-auto max-w-full`}>
             <option value="">{t('Everything ({n})', { n: items.length + copiesOn })}</option>
-            {groupNames.map((g) => ({ name: g, count: groupItems(g) })).filter((g) => g.count > 0 || g.name === chosenGroup).map((g) => <option key={g.name} value={g.name}>{t(g.name)} ({g.count})</option>)}
+            {groupNames.map((g) => ({ name: g, count: groupItems(g) })).filter((g) => g.count > 0 || g.name === chosenGroup).map((g) => <option key={g.name} value={g.name}>{saidGroup(g.name)} ({g.count})</option>)}
           </select>
-          {kindsOfChosen.length > 1 && <span role="group" aria-label={t('Kind of thing in {group}', { group: t(chosenGroup) })}>{kindSelect(kindsOfChosen, t('Kind of thing in {group}', { group: t(chosenGroup) }), t('All {group}', { group: t(chosenGroup) }), t('Kind'))}</span>}
+          {kindsOfChosen.length > 1 && <span role="group" aria-label={t('Kind of thing in {group}', { group: saidGroup(chosenGroup) })}>{kindSelect(kindsOfChosen, t('Kind of thing in {group}', { group: saidGroup(chosenGroup) }), t('All {group}', { group: saidGroup(chosenGroup) }), t('Kind'))}</span>}
         </div>
       ) : <div className="flex flex-wrap items-center gap-2" role="group" aria-label={t('Kind of thing')}>{kindSelect(kinds, t('Kind of thing'), t('Everything'))}</div>}
       {/* One row of controls: find, the Collection chip, then More for the now-and-then tools. */}
@@ -261,7 +262,7 @@ export default function Things() {
           {groupsShown.map((g) => (
             <section key={g.name} aria-labelledby={`group-${g.name.replace(/\W+/g, '-')}`} className="space-y-2">
               <h2 id={`group-${g.name.replace(/\W+/g, '-')}`} className="text-lg font-semibold text-life-800 dark:text-life-50">
-                {t(g.name)} <span className="text-sm font-normal text-gray-500 dark:text-life-300">{plural(g.count, '{n} thing', '{n} things')}</span>
+                {saidGroup(g.name)} <span className="text-sm font-normal text-gray-500 dark:text-life-300">{plural(g.count, '{n} thing', '{n} things')}</span>
               </h2>
               {cards(g.kinds, 'h3')}
             </section>
@@ -278,7 +279,7 @@ export default function Things() {
                 <Link to={`/media/${c.media_id}`} className="flex min-h-[44px] w-full items-start gap-2 py-2 text-left">
                   <span className="flex-1">
                     <span className="block text-sm text-gray-800 dark:text-life-50">{c.title}{c.year ? ` (${c.year})` : ''}</span>
-                    <span className="block text-xs text-gray-500 dark:text-life-300"><Dots parts={[c.format, c.place && <><Icon of="place" /> {c.place}</>]} /></span>
+                    <span className="block text-xs text-gray-500 dark:text-life-300"><Dots parts={[saidFormat(c.format), c.place && <><Icon of="place" /> {c.place}</>]} /></span>
                   </span>
                   {c.worth_cents > 0 && <span className="text-sm text-gray-500 dark:text-life-300">{money(c.worth_cents)}</span>}
                 </Link>
@@ -302,7 +303,7 @@ function ValueInput({ field, value, onChange }) {
     return (
       <select value={value ?? ''} onChange={(e) => onChange(e.target.value)} className={inputClass}>
         <option value="">-</option>
-        {field.choices.map((c) => <option key={c} value={c}>{c}</option>)}
+        {field.choices.map((c) => <option key={c} value={c}>{saidChoice(c)}</option>)}
         {value && !field.choices.includes(value) && <option value={value}>{value}</option>}
       </select>
     );
@@ -432,7 +433,7 @@ export function ItemForm({ item, kinds, places, onPlaces, onDone }) {
       {kind && kind.fields.some((f) => !hidden.has(f.id)) && (
         <div className="grid grid-cols-2 gap-3 border-t border-life-100 pt-3 dark:border-life-700" data-kind-fields>
           {kind.fields.filter((f) => !hidden.has(f.id)).map((f) => (
-            <Field key={f.id} label={`${f.name}${f.unit ? ` (${f.unit})` : ''}`}>
+            <Field key={f.id} label={`${saidStarter(f.name)}${f.unit ? ` (${f.unit})` : ''}`}>
               <ValueInput field={f} value={form.values[f.id]} onChange={(v) => setForm({ ...form, values: { ...form.values, [f.id]: v } })} />
             </Field>
           ))}
@@ -512,17 +513,17 @@ export function KindsPage() {
         {kinds.map((k) => (
           <section key={k.id} className={cardClass}>
             <div className="flex items-center gap-2">
-              <h2 className="flex-1 font-semibold text-life-800 dark:text-life-50">{k.icon && <><Mark of={k.icon} />{' '}</>}{k.name}
-                <span className="ml-2 text-xs font-normal text-gray-500 dark:text-life-300">{[plural(k.items, '{n} thing', '{n} things'), k.unit && t('counted in {unit}', { unit: k.unit }), k.activity && t('for {activity}', { activity: k.activity }), k.safe_for && t('says what it is safe for')].filter(Boolean).join(' · ')}</span></h2>
+              <h2 className="flex-1 font-semibold text-life-800 dark:text-life-50">{k.icon && <><Mark of={k.icon} />{' '}</>}{saidStarter(k.name)}
+                <span className="ml-2 text-xs font-normal text-gray-500 dark:text-life-300">{[plural(k.items, '{n} thing', '{n} things'), k.unit && t('counted in {unit}', { unit: k.unit }), k.activity && t('for {activity}', { activity: saidStarter(k.activity) }), k.safe_for && t('says what it is safe for')].filter(Boolean).join(' · ')}</span></h2>
               <button type="button" onClick={() => setModal({ kind: k })} className="inline-flex min-h-11 items-center text-xs text-life-600 hover:underline dark:text-life-200">{t('Edit')}</button>
               {k.items === 0 && <button type="button" onClick={() => removeKind(k)} className="inline-flex min-h-11 min-w-11 items-center justify-center text-xs text-gray-400 hover:text-red-600">{t('Remove')}</button>}
             </div>
             <ul className="mt-2 divide-y divide-life-50 dark:divide-life-700">
               {k.fields.map((f) => (
                 <li key={f.id} className="flex items-center gap-2 py-1.5 text-sm">
-                  <button type="button" onClick={() => setModal({ field: f })} className="min-h-11 flex-1 text-left text-gray-800 hover:underline dark:text-life-50">{f.name}{f.shown_for && <span className="block text-xs text-gray-600 dark:text-life-200">{t('Shows only when {field} is {values}', { field: f.shown_for.field, values: f.shown_for.is.join(` ${t('or')} `) })}</span>}</button>
-                  <span className="text-xs text-gray-500 dark:text-life-300">{f.type === 'choice' ? f.choices.join(', ') : typeName(f.type)}{f.unit ? ` (${f.unit})` : ''}</span>
-                  <button type="button" onClick={() => removeField(f)} className="inline-flex min-h-11 min-w-11 items-center justify-center text-xs text-gray-400 hover:text-red-600" aria-label={t('Remove the field {name}', { name: f.name })}>✕</button>
+                  <button type="button" onClick={() => setModal({ field: f })} className="min-h-11 flex-1 text-left text-gray-800 hover:underline dark:text-life-50">{saidStarter(f.name)}{f.shown_for && <span className="block text-xs text-gray-600 dark:text-life-200">{t('Shows only when {field} is {values}', { field: saidStarter(f.shown_for.field), values: f.shown_for.is.map(saidChoice).join(` ${t('or')} `) })}</span>}</button>
+                  <span className="text-xs text-gray-500 dark:text-life-300">{f.type === 'choice' ? saidChoices(f.choices) : typeName(f.type)}{f.unit ? ` (${f.unit})` : ''}</span>
+                  <button type="button" onClick={() => removeField(f)} className="inline-flex min-h-11 min-w-11 items-center justify-center text-xs text-gray-400 hover:text-red-600" aria-label={t('Remove the field {name}', { name: saidStarter(f.name) })}>✕</button>
                 </li>
               ))}
             </ul>

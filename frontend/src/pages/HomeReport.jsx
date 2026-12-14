@@ -6,6 +6,7 @@ import { money } from '../components/Records';
 import { buttonClass, cardClass, quietButtonClass, errorMessage } from '../components/ui';
 import PrintFrame, { PrintStyleChoice } from '../print/PrintFrame';
 import { dateLocale, plural, t } from '../lang.js';
+import { saidAmount, saidFormat, saidStarter } from '../saidThings.js';
 
 const dayText = (day) => new Date(`${day}T12:00:00`).toLocaleDateString(dateLocale(), { day: 'numeric', month: 'long', year: 'numeric' });
 /** Dollars as typed ("1,200", "$50.5") to whole cents; null when nothing is typed, NaN when it is not an amount. */
@@ -206,8 +207,8 @@ export default function HomeReport() {
                       <div className="flex gap-2">
                         {photos && l.photo && <Picture src={`/api/things/items/${l.id}/photo`} alt={t('Photo of {name}', { name: l.name })} className="h-16 w-16 shrink-0 rounded object-cover" />}
                         <div className="min-w-0">
-                          <Link to={l.collection ? `/media/${l.collection.media_id}` : `/things/${l.id}`} className="font-medium">{l.name}</Link>{l.amount !== 'some' && l.amount !== '1' && <span className="text-gray-700"> × {l.amount}</span>}
-                          <div className="text-[11px] text-gray-700">{[l.asset_no, l.kind, l.where, l.insured && t('insured'), l.photo && t('photo'), l.receipt && t('receipt')].filter(Boolean).join(' · ')}</div>
+                          <Link to={l.collection ? `/media/${l.collection.media_id}` : `/things/${l.id}`} className="font-medium">{l.name}</Link>{l.amount !== 'some' && l.amount !== '1' && <span className="text-gray-700"> × {saidAmount(l.amount)}</span>}
+                          <div className="text-[11px] text-gray-700">{[l.asset_no, saidFormat(saidStarter(l.kind)), l.where, l.insured && t('insured'), l.photo && t('photo'), l.receipt && t('receipt')].filter(Boolean).join(' · ')}</div>
                           <div className="text-[11px] text-gray-700 sm:hidden print:hidden">{[l.model, l.serial && <span key="s" className="serial">{t('S/N {serial}', { serial: l.serial })}</span>, l.bought_on, l.bought_at].filter(Boolean).reduce((out, part, i) => (i ? [...out, ' · ', part] : [part]), [])}</div>
                         </div>
                       </div>

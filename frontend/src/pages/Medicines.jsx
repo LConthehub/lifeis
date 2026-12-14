@@ -6,6 +6,7 @@ import { shrink } from '../components/shrink';
 import SubChips, { ROUTINE_CHIPS } from '../components/SubChips';
 import Modal, { Field, HowThisWorks, inputClass, buttonClass, quietButtonClass, cardClass, errorMessage } from '../components/ui';
 import { dateLocale, plural, t } from '../lang.js';
+import { saidWho } from '../saidThings.js';
 
 /**
  * Medicines: a private list for a person, a child or a pet. Life Is only keeps what is typed here and reminds. It never gives
@@ -93,7 +94,7 @@ export default function MedicinesPage() {
             const on = subjectKey(s) === subjectKey(subject);
             return (
               <button key={subjectKey(s)} type="button" aria-pressed={on} onClick={() => choose(s)}
-                className={`min-h-[44px] rounded-full px-4 text-sm ${on ? 'bg-life-600 text-white' : 'bg-card text-life-700 ring-1 ring-life-100 dark:bg-life-800 dark:text-life-100 dark:ring-life-700'}`}>{s.name}</button>
+                className={`min-h-[44px] rounded-full px-4 text-sm ${on ? 'bg-life-600 text-white' : 'bg-card text-life-700 ring-1 ring-life-100 dark:bg-life-800 dark:text-life-100 dark:ring-life-700'}`}>{saidWho(s.name)}</button>
             );
           })}
         </div>
@@ -101,7 +102,7 @@ export default function MedicinesPage() {
 
       {shown.length === 0 ? (
         <p className={`${cardClass} text-sm text-gray-600 dark:text-life-100`}>
-          {subject.kind === 'me' ? t("No medicines yet. Add one to track its dose, when it's taken, and how many are left.") : t("No medicines yet for {name}. Add one to track its dose, when it's taken, and how many are left.", { name: subject.name })}
+          {subject.kind === 'me' ? t("No medicines yet. Add one to track its dose, when it's taken, and how many are left.") : t("No medicines yet for {name}. Add one to track its dose, when it's taken, and how many are left.", { name: saidWho(subject.name) })}
         </p>
       ) : (
         <ul className="space-y-3">
@@ -119,7 +120,7 @@ export default function MedicinesPage() {
       )}
 
       {modal && (
-        <Modal title={modal.medicine ? modal.medicine.name : subject.name === 'You' ? t('A medicine for you') : t('A medicine for {name}', { name: subject.name })} onClose={() => setModal(null)}>
+        <Modal title={modal.medicine ? modal.medicine.name : subject.name === 'You' ? t('A medicine for you') : t('A medicine for {name}', { name: saidWho(subject.name) })} onClose={() => setModal(null)}>
           <MedicineForm medicine={modal.medicine} subject={subject} subjects={data.subjects} onDone={() => { setModal(null); load(); }} />
         </Modal>
       )}
@@ -163,7 +164,7 @@ function MedicineCard({ m, people, onEdit, onChanged }) {
     <section className={`${cardClass} space-y-2`} data-medicine={m.name} aria-label={m.name}>
       <div className="flex flex-wrap items-baseline gap-x-2">
         <h2 className="mr-auto min-w-0 break-words font-semibold text-life-800 dark:text-life-50">{m.name}</h2>
-        {!m.mine && <span className="text-xs text-gray-500 dark:text-life-300">{m.for_kind !== 'me' ? t('Kept by {keeper}, for {name}', { keeper: m.keeper, name: m.for_name }) : t('Kept by {keeper}', { keeper: m.keeper })}</span>}
+        {!m.mine && <span className="text-xs text-gray-500 dark:text-life-300">{m.for_kind !== 'me' ? t('Kept by {keeper}, for {name}', { keeper: saidWho(m.keeper), name: saidWho(m.for_name) }) : t('Kept by {keeper}', { keeper: saidWho(m.keeper) })}</span>}
       </div>
       {m.dose && <p className="break-words text-sm text-gray-800 dark:text-life-50">{m.dose}</p>}
       {m.when_taken && <p className="break-words text-sm text-gray-600 dark:text-life-100">{m.when_taken}</p>}
@@ -274,7 +275,7 @@ function MedicineForm({ medicine, subject, subjects, onDone }) {
       {!editing && subjects.length > 1 && (
         <Field label={t('For')}>
           <select value={who} onChange={(e) => { setWho(e.target.value); setTimes([]); setMake([]); }} className={box}>
-            {subjects.map((s) => <option key={subjectKey(s)} value={subjectKey(s)}>{s.name}</option>)}
+            {subjects.map((s) => <option key={subjectKey(s)} value={subjectKey(s)}>{saidWho(s.name)}</option>)}
           </select>
         </Field>
       )}

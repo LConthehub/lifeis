@@ -73,6 +73,16 @@ export function saidDate(english) {
   return `${named}, ${words}`;
 }
 
+// A reading with its unit in a sentence the core wrote ("300 miles", "5,000 miles", "12 hours"), the unit said in the chosen language.
+const READING = /^(-?[\d,.]+) (miles?|hours?|cycles?)$/i;
+function saidReading(text) {
+  const m = typeof text === 'string' ? READING.exec(text) : null;
+  if (!m) return text;
+  const low = m[2].toLowerCase();
+  const found = tIn('unit', low);
+  return found === low ? text : `${m[1]} ${found}`;
+}
+
 /** A sentence from Life Is itself, in the chosen language. Never for what a person wrote: give it only the app's own words. */
 export function said(english) {
   if (typeof english !== 'string' || !WORDS[language]) return english;
@@ -80,7 +90,7 @@ export function said(english) {
   if (typeof whole === 'string') return whole;
   for (const { value, names, find } of saidPatterns()) {
     const m = find.exec(english);
-    if (m) return value.replace(/\{(\d+)\}/g, (hole, name) => saidDate(m[names.indexOf(name) + 1]) ?? hole);
+    if (m) return value.replace(/\{(\d+)\}/g, (hole, name) => saidReading(saidDate(m[names.indexOf(name) + 1])) ?? hole);
   }
   return english;
 }

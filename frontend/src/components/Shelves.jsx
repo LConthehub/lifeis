@@ -4,6 +4,7 @@ import axios from 'axios';
 import SpineReader from './SpineReader';
 import Modal, { inputClass, quietButtonClass, cardClass, errorMessage } from './ui';
 import { plural, t } from '../lang.js';
+import { saidFormat } from '../saidThings.js';
 
 const KIND = { film: 'Film', show: 'Show', music: 'Music', book: 'Book', game: 'Game', other: 'Other' };
 const quiet = 'text-xs text-gray-500 dark:text-life-300';
@@ -49,7 +50,7 @@ export default function Shelves() {
     <li key={item.copy_id} data-copy={item.copy_id} className="flex min-w-0 items-center gap-2 border-t border-life-100 py-1 first:border-t-0 dark:border-life-700">
       <Link to={`/media/${item.media_id}`} className="flex min-h-11 min-w-0 flex-1 flex-col justify-center">
         <span className="break-words text-sm font-medium text-life-800 dark:text-life-50">{item.title}{item.year ? <span className="font-normal text-gray-500 dark:text-life-300"> ({item.year})</span> : null}</span>
-        <span className={`${quiet} break-words`}>{[t(KIND[item.type] ?? 'Other'), item.format, item.lent_to && t('with {name}', { name: item.lent_to })].filter(Boolean).join(' · ')}</span>
+        <span className={`${quiet} break-words`}>{[t(KIND[item.type] ?? 'Other'), saidFormat(item.format), item.lent_to && t('with {name}', { name: item.lent_to })].filter(Boolean).join(' · ')}</span>
         {showPlace && <span className={`${quiet} break-words`} data-where>{item.place ? t('On {place}', { place: item.place }) : t(NONE)}</span>}
       </Link>
       {showPlace && mapLink(item) && <Link to={mapLink(item)} className="inline-flex min-h-11 items-center px-1 text-xs font-semibold text-life-700 underline dark:text-life-100">{t('Show on the room map')}</Link>}
@@ -126,7 +127,7 @@ function AddToShelf({ spot, data, busy, onAdd, onClose }) {
             <li key={i.copy_id} className="flex min-w-0 items-center gap-2 border-t border-life-100 py-1 first:border-t-0 dark:border-life-700">
               <span className="min-w-0 flex-1">
                 <span className="block break-words text-sm font-medium text-life-800 dark:text-life-50">{i.title}</span>
-                <span className={`${quiet} block`}>{[t(KIND[i.type] ?? 'Other'), i.format].join(' · ')}</span>
+                <span className={`${quiet} block`}>{[t(KIND[i.type] ?? 'Other'), saidFormat(i.format)].join(' · ')}</span>
               </span>
               <button type="button" disabled={busy} onClick={() => onAdd(i.copy_id)} aria-label={t('Put {title} on this shelf', { title: i.title })} className={`${quietButtonClass} flex-none`}>{t('Put here')}</button>
             </li>

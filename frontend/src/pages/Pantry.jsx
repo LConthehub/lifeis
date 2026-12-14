@@ -14,6 +14,7 @@ import { LabelCheck, LastCheck, useAllergyStatus } from '../components/Allergies
 import { BatchesView, PutUpSheet, SealCheck, again, usePreserving } from '../components/Preserving';
 import Modal, { Field, inputClass, buttonClass, quietButtonClass, cardClass, errorMessage, HowThisWorks } from '../components/ui';
 import { dateLocale, plural, t } from '../lang.js';
+import { saidAmount } from '../saidThings.js';
 
 const BLANK = { name: '', quantity: '', unit: '', place_id: '', expires_on: '', low_at: '', frozen_on: '' };
 const dayWords = (day) => new Date(`${day}T00:00:00`).toLocaleDateString(dateLocale(), { month: 'short', day: 'numeric' });
@@ -140,7 +141,7 @@ export default function Pantry() {
                             {p.needs_name && <span data-needs-name className="rounded bg-honey-100 px-1.5 text-[11px] text-honey-700">{t('needs a name')}</span>}
                             {p.low && <span className="rounded bg-honey-100 px-1.5 text-[11px] text-honey-700">{t('low')}</span>}
                             {p.days_left != null && p.days_left <= 3 && <span className="rounded bg-red-100 px-1.5 text-[11px] text-red-700">{dateChip(p.days_left)}</span>}
-                            <span className="text-sm text-gray-500 dark:text-life-300">{p.amount}</span>
+                            <span className="text-sm text-gray-500 dark:text-life-300">{saidAmount(p.amount)}</span>
                             {p.split && <span data-batches className="basis-full text-xs text-gray-600 dark:text-life-200">{spotsWords(p)}</span>}
                             {p.expires_on && p.days_left > 3 && <span data-use-by className="basis-full text-xs text-gray-500 dark:text-life-300">{t('Use by {day}', { day: dayWords(p.expires_on) })}</span>}
                             {p.in_freezer && p.frozen_on && !p.split && <span className="basis-full text-xs text-gray-500 dark:text-life-300">{t('Frozen {day}', { day: dayWords(p.frozen_on) })}</span>}
@@ -268,12 +269,12 @@ function FoodView({ item, fridges, adult, onChanged, onEdit }) {
   }
   return (
     <div className="space-y-3">
-      <p className="text-sm text-gray-600 dark:text-life-200">{item.split ? t('{amount} in {n} batches.', { amount: item.amount, n: item.batches.length }) : item.amount === 'some' ? t('You have some.') : `${item.amount}.`}</p>
+      <p className="text-sm text-gray-600 dark:text-life-200">{item.split ? t('{amount} in {n} batches.', { amount: saidAmount(item.amount), n: item.batches.length }) : item.amount === 'some' ? t('You have some.') : `${saidAmount(item.amount)}.`}</p>
       <ul className="space-y-2">
         {item.batches.map((b) => (
           <li key={b.id} data-batch className="space-y-1 rounded-lg bg-life-50 p-3 dark:bg-life-700">
             <p className="flex flex-wrap items-baseline gap-x-2">
-              <span className="font-semibold text-life-800 dark:text-life-50">{b.amount}</span>
+              <span className="font-semibold text-life-800 dark:text-life-50">{saidAmount(b.amount)}</span>
               <span className="text-sm text-gray-700 dark:text-life-100">{b.place ? t('in {place}', { place: b.place }) : t('No spot yet')}</span>
             </p>
             <p className="text-xs text-gray-600 dark:text-life-200">
@@ -299,7 +300,7 @@ function FoodView({ item, fridges, adult, onChanged, onEdit }) {
   );
 }
 
-const batchName = (item, batch) => (batch.place ? t('{amount} in {place}', { amount: batch.amount, place: lastPart(batch.place) }) : batch.amount);
+const batchName = (item, batch) => (batch.place ? t('{amount} in {place}', { amount: saidAmount(batch.amount), place: lastPart(batch.place) }) : saidAmount(batch.amount));
 
 function Sheet({ title, sub, back, error, children }) {
   return (

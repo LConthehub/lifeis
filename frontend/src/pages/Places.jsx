@@ -9,6 +9,7 @@ import { serverOrigin } from '../where';
 import { PrintInk, PrintStyleChoice } from '../print/PrintFrame';
 import { searchNow } from '../browserDemo.js';
 import { t } from '../lang.js';
+import { saidAmount, saidStarter } from '../saidThings.js';
 
 /** The code out of a scanned sticker: the code itself, or an address ending in /p/ and the code. */
 export const stickerCode = (read) => (/(?:^|\/p\/)([2-9A-HJ-NP-Za-hj-np-z]{10})\/?$/.exec(String(read).trim()) || [])[1]?.toUpperCase() || null;
@@ -124,8 +125,8 @@ export function PlacePage() {
               <Long items={things2}>{(t) => (
                 <li key={t.id} className="flex min-h-[44px] items-baseline gap-2 py-2 text-sm">
                   <Mark of={t.icon} />
-                  <span className="flex-1 text-gray-800 dark:text-life-50"><Link to={`/things/${t.id}`} className="hover:underline">{t.name}</Link> <span className="text-xs text-gray-500 dark:text-life-300">{[t.kind, deeper(t.place)].filter(Boolean).join(' · ')}</span></span>
-                  <span className="text-gray-500 dark:text-life-300">{t.amount}</span>
+                  <span className="flex-1 text-gray-800 dark:text-life-50"><Link to={`/things/${t.id}`} className="hover:underline">{t.name}</Link> <span className="text-xs text-gray-500 dark:text-life-300">{[saidStarter(t.kind), deeper(t.place)].filter(Boolean).join(' · ')}</span></span>
+                  <span className="text-gray-500 dark:text-life-300">{saidAmount(t.amount)}</span>
                 </li>
               )}</Long>
             </ul>
@@ -135,7 +136,7 @@ export function PlacePage() {
               <Long items={kept}>{(f) => (
                 <li key={f.id} className="flex min-h-[44px] items-baseline gap-2 py-2 text-sm">
                   <span className="flex-1 text-gray-800 dark:text-life-50"><Link to="/pantry" className="hover:underline">{f.name}</Link> <span className="text-xs text-gray-500 dark:text-life-300">{deeper(f.place)}</span></span>
-                  <span className="text-gray-500 dark:text-life-300">{f.amount}</span>
+                  <span className="text-gray-500 dark:text-life-300">{saidAmount(f.amount)}</span>
                 </li>
               )}</Long>
             </ul>

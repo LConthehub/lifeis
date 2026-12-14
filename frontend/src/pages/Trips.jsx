@@ -7,6 +7,7 @@ import { money } from '../components/Budget';
 import Modal, { Field, inputClass, buttonClass, quietButtonClass, cardClass, errorMessage, fromDateInput, toDateInput } from '../components/ui';
 import { Heading, Hint, Remove, Tick } from './Holidays';
 import { dateLocale, plural, t, tIn, said as sayIt } from '../lang.js';
+import { saidAmount } from '../saidThings.js';
 import { rich } from '../components/Rich';
 
 const API = '/api/plans/trips';
@@ -314,7 +315,7 @@ export function BringList({ year, options, post, put, del }) {
                     <span className={g.packed ? 'text-gray-400 line-through' : ''}>
                       {g.label}{g.quantity ? ` × ${g.quantity}` : ''}{g.caliber ? ` (${g.caliber})` : ''}
                       {g.low && <span className="ml-2 rounded bg-honey-100 px-1.5 text-[11px] text-honey-700">{t('running low')}</span>}
-                      {(g.have || g.place) && <span className="block text-xs text-gray-500 dark:text-life-300">{[g.have ? t('You have {have}', { have: g.have }) : null, g.place ? t('kept in {place}', { place: g.place }) : null].filter(Boolean).join(' · ')}</span>}
+                      {(g.have || g.place) && <span className="block text-xs text-gray-500 dark:text-life-300">{[g.have ? t('You have {have}', { have: saidAmount(g.have) }) : null, g.place ? t('kept in {place}', { place: g.place }) : null].filter(Boolean).join(' · ')}</span>}
                     </span>
                   </Tick>
                   <Remove label={t('Take {label} off the list', { label: g.label })} onClick={() => del(`gear/${g.id}`)} />
@@ -365,7 +366,7 @@ export function CampChecks({ year, act }) {
         <ul className="space-y-1 text-sm" aria-label={t('Cooler and stove')}>
           <li className={check.cooler ? 'text-gray-800 dark:text-life-50' : 'text-red-700 dark:text-red-300'}>{check.cooler ? t('Cooler: you have {have}.', { have: check.cooler }) : t('Cooler: none among your things. Add one under Things.')}</li>
           <li className={check.stove ? 'text-gray-800 dark:text-life-50' : 'text-red-700 dark:text-red-300'}>{check.stove ? t('Stove: you have {have}.', { have: check.stove }) : t('Stove: none among your things. Add one under Things.')}</li>
-          {check.equipment.map((e) => <li key={`${e.day}${e.meal}${e.label}`} className="text-red-700 dark:text-red-300">{t('{label}: {recipes} needs {need} and you have {have} ({day}, {meal}).', { label: e.label, recipes: e.recipes.join(', '), need: e.need, have: e.have ?? 0, day: dayText(e.day), meal: t(e.meal) })}</li>)}
+          {check.equipment.map((e) => <li key={`${e.day}${e.meal}${e.label}`} className="text-red-700 dark:text-red-300">{t('{label}: {recipes} needs {need} and you have {have} ({day}, {meal}).', { label: e.label, recipes: e.recipes.join(', '), need: saidAmount(e.need), have: saidAmount(e.have) ?? 0, day: dayText(e.day), meal: t(e.meal) })}</li>)}
         </ul>
       )}
     </section>
@@ -419,7 +420,7 @@ export function Tackle({ year, post }) {
   return (
     <section className={`${cardClass} space-y-1`} aria-label={t('Tackle running low')}>
       <Heading icon="warning">{t('Tackle running low')}</Heading>
-      <ul className="text-sm text-gray-800 dark:text-life-50">{low.map((item) => <li key={item.id} className="py-1">{item.name} <span className="text-xs text-gray-500 dark:text-life-300">· {t('you have {n}', { n: item.amount })}</span></li>)}</ul>
+      <ul className="text-sm text-gray-800 dark:text-life-50">{low.map((item) => <li key={item.id} className="py-1">{item.name} <span className="text-xs text-gray-500 dark:text-life-300">· {t('you have {n}', { n: saidAmount(item.amount) })}</span></li>)}</ul>
       <button type="button" onClick={send} className={quiet}>{t('Put it on the grocery list')}</button>
       {said && <p className="text-xs text-gray-600 dark:text-life-200" role="status">{said}</p>}
     </section>

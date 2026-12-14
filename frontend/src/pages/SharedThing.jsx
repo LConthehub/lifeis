@@ -7,6 +7,7 @@ import { cardClass } from '../components/ui';
 import { Dots, Mark } from '../components/Icon';
 import { goneText } from './Things';
 import { dateLocale, t } from '../lang.js';
+import { saidAmount, saidStarter } from '../saidThings.js';
 
 const dayText = (day) => new Date(`${day}T12:00:00`).toLocaleDateString(dateLocale(), { day: 'numeric', month: 'short', year: 'numeric' });
 
@@ -30,7 +31,7 @@ export default function SharedThing() {
         {thing.photo && <Picture src={`/api/things/shared/${thing.id}/photo`} alt={thing.name} className="max-h-80 w-full rounded-xl object-contain" />}
         <div>
           <h1 className="text-xl font-semibold text-life-800 dark:text-life-50">{thing.name}</h1>
-          <p className="text-xs text-gray-500 dark:text-life-300"><Dots parts={[<span key="kind">{thing.icon && <><Mark of={thing.icon} />{' '}</>}{thing.kind}</span>, thing.amount !== 'some' && thing.amount]} /></p>
+          <p className="text-xs text-gray-500 dark:text-life-300"><Dots parts={[<span key="kind">{thing.icon && <><Mark of={thing.icon} />{' '}</>}{saidStarter(thing.kind)}</span>, thing.amount !== 'some' && saidAmount(thing.amount)]} /></p>
         </div>
         <p className="rounded-lg bg-life-50 px-3 py-2 text-sm text-life-700 dark:bg-life-700 dark:text-life-50" data-shared-note>{t('{owner} shared this with you. You can look at it, but not change it.', { owner: thing.owner })}</p>
         {thing.gone && <p className="rounded-lg bg-honey-100 px-3 py-2 text-sm text-honey-700" data-gone>{t('No longer have it: {how}', { how: goneText(thing.gone) })}</p>}

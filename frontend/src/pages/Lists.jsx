@@ -7,6 +7,7 @@ import { starsText } from '../components/collectionTools';
 import { Field, inputClass, buttonClass, quietButtonClass, cardClass, errorMessage, toDateInput } from '../components/ui';
 import { rich } from '../components/Rich';
 import { plural, t } from '../lang.js';
+import { saidList } from '../saidThings.js';
 
 const KINDS = [['film', 'Film'], ['show', 'Show'], ['music', 'Music'], ['book', 'Book'], ['game', 'Game'], ['other', 'Other']];
 // "watched 3 times", by kind.
@@ -47,7 +48,7 @@ export default function ListsPage() {
     <li key={l.id}>
       <Link to={`/media/lists/${l.id}`} className={`flex ${control} items-center gap-3 rounded-xl px-3 py-2 hover:bg-life-50 dark:hover:bg-life-700`}>
         <span className="min-w-0 flex-1">
-          <span className="block truncate text-sm font-medium text-gray-800 dark:text-life-50">{l.name}</span>
+          <span className="block truncate text-sm font-medium text-gray-800 dark:text-life-50">{saidList(l)}</span>
           <span className="block text-xs text-gray-500 dark:text-life-300">
             {l.count === 0 ? t('Nothing on it yet') : plural(l.count, '{n} title', '{n} titles')}
             {l.owner_name ? ` · ${t('shared by {name}', { name: l.owner_name })}` : l.shared ? ` · ${t('shared with the household')}` : ''}
@@ -120,7 +121,7 @@ export function ListPage() {
     try { await axios.post(`/api/media/${e.media_id}/log`, { day }); load(); } catch (err) { setError(errorMessage(err, t("That didn't work. Try again in a moment."))); }
   };
   const remove = async () => {
-    if (!window.confirm(t('Delete the list {name}? No title is removed: the ones you do not own stay in search and can go on another list.', { name: list.name }))) return;
+    if (!window.confirm(t('Delete the list {name}? No title is removed: the ones you do not own stay in search and can go on another list.', { name: saidList(list) }))) return;
     try { await axios.delete(`/api/media/lists/${id}`); navigate('/media/lists'); } catch (err) { setError(errorMessage(err, t("That didn't work. Try again in a moment."))); }
   };
   const makeFile = async () => {
@@ -143,7 +144,7 @@ export function ListPage() {
     <div className="space-y-4">
       <div>
         <Link to="/media/lists" className={`inline-flex ${control} items-center text-sm text-life-600 hover:underline dark:text-life-200`}>{t('← Lists')}</Link>
-        <h1 className="text-2xl font-semibold text-life-800 dark:text-life-50">{list.name}</h1>
+        <h1 className="text-2xl font-semibold text-life-800 dark:text-life-50">{saidList(list)}</h1>
         <p className="text-sm text-gray-500 dark:text-life-300">
           {list.count === 0 ? t('Nothing on it yet') : plural(list.count, '{n} title', '{n} titles')}
           {list.owner_name ? ` · ${t('shared by {name}', { name: list.owner_name })}` : list.shared ? ` · ${t('shared with the household')}` : list.builtin ? '' : ` · ${t('only you see it')}`}

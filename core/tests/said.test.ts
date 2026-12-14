@@ -44,12 +44,12 @@ it('says a few sentences with the right words for one and for many', () => {
   expect(lang.said('untouched for 2 months')).toBe('sin tocar hace 2 meses');
   expect(lang.said('due in 1 day')).toBe('vence en 1 día');
   expect(lang.said('due in 3 days')).toBe('vence en 3 días');
-  expect(lang.said('due in 300 miles')).toBe('vence en 300 miles');
+  expect(lang.said('due in 300 miles')).toBe('vence en 300 millas');
   expect(lang.said('1 day left')).toBe('queda 1 día');
   expect(lang.said('4 days left')).toBe('quedan 4 días');
   expect(lang.said('use by this day')).toBe('usar este día');
   expect(lang.said('day 1 of 12')).toBe('día 1 de 12');
-  expect(lang.said('Past its 5,000 miles')).toBe('Pasó 5,000 miles');
+  expect(lang.said('Past its 5,000 miles')).toBe('Pasó 5,000 millas');
 });
 
 it('keeps a name that was typed as it was typed, inside a sentence', () => {

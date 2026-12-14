@@ -22,6 +22,7 @@ import Modal, { Field, inputClass, buttonClass, quietButtonClass, cardClass, err
 import { searchNow } from '../browserDemo.js';
 import { rich } from '../components/Rich';
 import { plural, t, said as sayIt } from '../lang.js';
+import { saidFormat, saidFormatGroup } from '../saidThings.js';
 
 export const TYPES = [['film', 'Films', 'film', 'Film'], ['show', 'Shows', 'show', 'Show'], ['music', 'Music', 'music', 'Music'], ['book', 'Books', 'book', 'Book'], ['game', 'Games', 'game', 'Game'], ['other', 'Other', 'other', 'Something else']];
 const typeOf = (type) => TYPES.find(([id]) => id === type) || TYPES[5];
@@ -118,7 +119,7 @@ export const LIBRARIES = {
 };
 /** The hint for a chosen format chip with nothing in it yet. */
 const emptyHint = (type, group) => Object.values(LIBRARIES).find((l) => l.type === type && l.group === group)?.empty
-  ?? t("Nothing on {format} yet. Add a copy and say what it's on.", { format: formatGroupName(type, group) || t('that format') });
+  ?? t("Nothing on {format} yet. Add a copy and say what it's on.", { format: saidFormatGroup(formatGroupName(type, group)) || t('that format') });
 
 const SORT_KEY = 'lifeis.mediaSort';
 // ?sort=added (from Home's New line) wins for this visit; otherwise the person's last choice.
@@ -250,7 +251,7 @@ export default function MediaPage({ library = null }) {
     <div className="space-y-4">
       <div className="flex flex-wrap items-center gap-2">
         <h1 className="mr-auto text-xl font-semibold text-life-800 dark:text-life-50">{t('Collection')}</h1>
-        {lib && <span hidden data-title-part>{lib.title}</span>}
+        {lib && <span hidden data-title-part>{t(lib.title)}</span>}
         {!kid && <button type="button" onClick={() => setAdding({ type: type || 'film', format: addFormat })} className={`${buttonClass} ${control}`}>{t('+ Add')}</button>}
       </div>
       {!kid && (
@@ -291,7 +292,7 @@ export default function MediaPage({ library = null }) {
           </div>
           {chips.length > 0 && (
             <div className="flex flex-wrap gap-1.5" role="group" aria-label={t('{type}, by format', { type: t(typeOf(type)[1]) })} data-formats>
-              {chips.map((c) => <button key={c.id} type="button" onClick={() => setFormat(c.id)} aria-pressed={format === c.id} className={`${chip(format === c.id)} inline-flex min-h-[44px] items-center gap-1 whitespace-nowrap`}>{c.label} <span className="opacity-80">{c.count}</span></button>)}
+              {chips.map((c) => <button key={c.id} type="button" onClick={() => setFormat(c.id)} aria-pressed={format === c.id} className={`${chip(format === c.id)} inline-flex min-h-[44px] items-center gap-1 whitespace-nowrap`}>{saidFormatGroup(c.label)} <span className="opacity-80">{c.count}</span></button>)}
             </div>
           )}
           {type && format && !chips.some((c) => c.id === format && c.count > 0) && (
@@ -322,7 +323,7 @@ export default function MediaPage({ library = null }) {
                       <span className="block break-words font-medium text-life-800 dark:text-life-50">{m.title}{m.year && m.year <= new Date().getFullYear() + 5 ? <span className="font-normal text-gray-500 dark:text-life-300"> ({m.year})</span> : null}</span>
                       {m.creator && <span className="block min-w-0 text-xs text-gray-500 [overflow-wrap:anywhere] dark:text-life-300">{m.creator}</span>}
                       <span className="mt-1 flex flex-wrap gap-1">
-                        {m.formats.map((f) => <span key={f} className="rounded bg-life-50 px-1.5 text-[11px] text-life-700 dark:bg-life-700 dark:text-life-100">{[f.replace(/-/g, '‑'), piecesText(f, m.pieces?.[f])].filter(Boolean).join(' · ')}</span>)}
+                        {m.formats.map((f) => <span key={f} className="rounded bg-life-50 px-1.5 text-[11px] text-life-700 dark:bg-life-700 dark:text-life-100">{[saidFormat(f).replace(/-/g, '‑'), piecesText(f, m.pieces?.[f])].filter(Boolean).join(' · ')}</span>)}
                         {m.wanted && <span className="rounded bg-honey-100 px-1.5 text-[11px] text-honey-700">{t('wanted')}</span>}
                         {m.grown_ups && !kid && <span className="rounded bg-life-100 px-1.5 text-[11px] text-life-800 dark:bg-life-600 dark:text-life-50" data-grown-ups-badge>{t('grown-ups only')}</span>}
                         {m.lent_to.map((who) => <span key={who} className="rounded bg-honey-100 px-1.5 text-[11px] text-honey-700">{t('with {name}', { name: who })}</span>)}
@@ -483,7 +484,7 @@ function ScanToFind({ onAdd, kid = false }) {
       <ul className="space-y-2">
         {found.matches.map((m, i) => (
           <li key={`${m.copy_id}-${i}`} className="space-y-2 rounded-lg bg-life-50 p-3 dark:bg-life-700">
-            <p className="text-sm font-medium text-gray-800 dark:text-life-50"><Icon of={typeOf(m.type)[2]} /> {m.title}{m.year ? ` (${m.year})` : ''} · {m.format}</p>
+            <p className="text-sm font-medium text-gray-800 dark:text-life-50"><Icon of={typeOf(m.type)[2]} /> {m.title}{m.year ? ` (${m.year})` : ''} · {saidFormat(m.format)}</p>
             <p className="text-xs text-gray-600 dark:text-life-200">{m.lent_to ? t('With {name}.', { name: m.lent_to }) : t('On the shelf.')}</p>
             <div className="flex flex-wrap items-center gap-2">
               {kid
@@ -555,7 +556,7 @@ function CheckedOutList({ onChanged, kid = false }) {
               <li key={item.copy_id} className="flex items-center gap-2">
                 <Link to={`/media/${item.media_id}`} className="flex min-h-11 min-w-0 flex-1 flex-col justify-center py-1">
                   <span className="break-words text-sm text-life-800 dark:text-life-50">{item.title}{item.year ? ` (${item.year})` : ''}</span>
-                  <span className="text-xs text-gray-500 dark:text-life-300">{item.format}{item.format && item.since ? ' · ' : ''}{item.since && <span className="whitespace-nowrap">{t('since {day}', { day: item.since })}</span>}</span>
+                  <span className="text-xs text-gray-500 dark:text-life-300">{saidFormat(item.format)}{item.format && item.since ? ' · ' : ''}{item.since && <span className="whitespace-nowrap">{t('since {day}', { day: item.since })}</span>}</span>
                 </Link>
                 {(!kid || g.yours) && <button type="button" onClick={() => back(item)} className={`${quietButtonClass} min-h-11 whitespace-nowrap`}>{t('Back on the shelf')}</button>}
               </li>
@@ -858,7 +859,7 @@ export function MediaTitlePage() {
                 <li key={copy.id} className="flex items-start gap-2">
                   <button type="button" onClick={() => !kid && setModal({ copy })} disabled={kid} className="flex min-w-0 flex-1 items-start gap-2 py-2 text-left disabled:cursor-default">
                     <span className="flex-1">
-                      <span className="block text-sm text-gray-800 dark:text-life-50">{[copy.format, piecesText(copy.format, copy.pieces)].filter(Boolean).join(' · ')}</span>
+                      <span className="block text-sm text-gray-800 dark:text-life-50">{[saidFormat(copy.format), piecesText(copy.format, copy.pieces)].filter(Boolean).join(' · ')}</span>
                       <span className="block text-xs text-gray-500 dark:text-life-300">
                         {(copy.place || copy.source || copy.barcode || copy.note) ? <Dots parts={[copy.place && <><Icon of="place" /> {copy.place}</>, copy.source && t('from {source}', { source: sourceName(copy.source) }), copy.barcode && t('barcode {code}', { code: copy.barcode }), copy.note]} /> : t('no place')}
                       </span>

@@ -4,6 +4,7 @@ import axios from 'axios';
 import { Mark } from '../components/Icon';
 import { HowThisWorks, buttonClass, quietButtonClass, cardClass, inputClass, errorMessage } from '../components/ui';
 import { t } from '../lang.js';
+import { saidAmount } from '../saidThings.js';
 
 // At most 7 across, so every box stays big enough to tap on a phone; up to 12 down.
 const MAX_ACROSS = 7;
@@ -280,7 +281,7 @@ function SpotPanel({ contents, onClose }) {
                 <Mark of={t.icon} />
                 <span className="flex-1 text-gray-800 dark:text-life-50"><Link to={`/things/${t.id}`} className="hover:underline">{t.name}</Link>
                   {t.place && t.place !== spot.path && <span className="block text-xs text-gray-500 dark:text-life-300">{t.place.slice(spot.path.length + 3)}</span>}</span>
-                <span className="text-gray-500 dark:text-life-300">{t.amount}</span>
+                <span className="text-gray-500 dark:text-life-300">{saidAmount(t.amount)}</span>
               </li>
             ))}
           </ul>

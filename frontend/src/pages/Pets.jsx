@@ -11,6 +11,7 @@ import { DueBadge, scheduleText } from './Upkeep';
 import { PetRoutines } from './Routines';
 import { BulkBar, PickBox, SelectButton, TagChips, TagFilter, TagPicker, saveTags, useSelecting } from '../components/tags';
 import { plural, t, said } from '../lang.js';
+import { saidSpecies } from '../saidThings.js';
 
 const ICONS = { dog: 'dog', cat: 'cat', rabbit: 'rabbit', bird: 'bird', fish: 'fish' };
 const iconOf = (pet) => ICONS[pet.species] ?? 'pet';
@@ -89,7 +90,7 @@ export default function PetsPage() {
                   : <span className="flex h-16 w-16 shrink-0 items-center justify-center rounded-full bg-life-50 text-3xl dark:bg-life-700" aria-hidden="true"><Icon of={iconOf(p)} size={32} /></span>}
                 <span className="min-w-0 flex-1">
                   <span className="block font-semibold text-life-800 dark:text-life-50">{p.name}</span>
-                  <span className="block text-xs text-gray-500 dark:text-life-300">{[p.breed ?? (p.species && p.species[0].toUpperCase() + p.species.slice(1)), ageText(p.born_on)].filter(Boolean).join(' · ')}</span>
+                  <span className="block text-xs text-gray-500 dark:text-life-300">{[p.breed ?? saidSpecies(p.species, true), ageText(p.born_on)].filter(Boolean).join(' · ')}</span>
                   {p.next && <span className={`mt-0.5 block text-xs ${p.care_due ? 'text-honey-700' : 'text-gray-500 dark:text-life-300'}`}>
                     {p.next.name}: {nextWords(p.next)}
                   </span>}
@@ -149,7 +150,7 @@ export function PetPage() {
             <h1 className="mr-auto text-xl font-semibold text-life-800 dark:text-life-50">{pet.name}</h1>
             <button type="button" onClick={() => setModal('edit')} className={quietButtonClass}>{t('Change')}</button>
           </div>
-          <p className="text-sm text-gray-600 dark:text-life-100">{[pet.breed, pet.species && pet.species[0].toUpperCase() + pet.species.slice(1), ageText(pet.born_on)].filter(Boolean).join(' · ') || t('Choose Change to add what they are and when they were born.')}</p>
+          <p className="text-sm text-gray-600 dark:text-life-100">{[pet.breed, saidSpecies(pet.species, true), ageText(pet.born_on)].filter(Boolean).join(' · ') || t('Choose Change to add what they are and when they were born.')}</p>
           <dl className="grid gap-x-4 gap-y-1 text-sm sm:grid-cols-2">
             {[['Vet', [pet.vet_name, pet.vet_phone].filter(Boolean).join(' · '), pet.vet_phone], ['Microchip', pet.microchip], ['Food', pet.food]].filter(([, v]) => v).map(([label, value, phone]) => (
               <div key={label}><dt className="text-xs text-gray-500 dark:text-life-300">{t(label)}</dt>

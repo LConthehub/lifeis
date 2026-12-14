@@ -11,6 +11,7 @@ import { isVagueName } from '../components/vagueName';
 import { inputClass, buttonClass, quietButtonClass, cardClass, errorMessage } from '../components/ui';
 import { rich } from '../components/Rich';
 import { t } from '../lang.js';
+import { saidStarter } from '../saidThings.js';
 
 const iconFor = (type) => (hasIcon(type) ? type : 'other');
 // What a copy is on when the look-up didn't say.
@@ -231,7 +232,7 @@ export default function FillPlace() {
             </div>
             <form onSubmit={typedIn} className="flex gap-2">
               <input ref={typedBox} value={typed} onChange={(e) => { setTyped(e.target.value); setVagueTyped(false); }} aria-label={t('Something with no barcode')}
-                placeholder={t('No barcode? Type it and press Enter: a new {kind}', { kind: kind ? kind.name.toLowerCase() : t('thing') })} className={inputClass} />
+                placeholder={t('No barcode? Type it and press Enter: a new {kind}', { kind: kind ? saidStarter(kind.name).toLowerCase() : t('thing') })} className={inputClass} />
               <button type="submit" disabled={!typed.trim()} className={buttonClass}>{t('Add')}</button>
             </form>
             {vagueTyped && <NameNowChoice name={typed.trim()} onNameNow={() => { setVagueTyped(false); typedBox.current?.focus(); typedBox.current?.select(); }} onLater={(e) => typedIn(e, true)} />}

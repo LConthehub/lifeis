@@ -3,6 +3,7 @@ import axios from 'axios';
 import { buttonClass, cardClass, errorMessage, inputClass, quietButtonClass } from './ui';
 import { KindsOfSignIn } from './KindsOfSignIn';
 import { t } from '../lang.js';
+import { saidSpecies } from '../saidThings.js';
 
 const touch = 'min-h-[44px]';
 
@@ -110,7 +111,7 @@ export function HouseholdPeople() {
               ) : (
                 <div className="flex flex-wrap items-center gap-2 text-sm text-gray-800 dark:text-life-50">
                   <span className="min-w-0 break-words font-medium">{p.name}</span>
-                  <span className="text-xs text-gray-500 dark:text-life-300">{p.kind === 'pet' ? (p.species ? t('Pet, {species}', { species: p.species }) : t('Pet')) : t('Child')} · {t('added by {name}', { name: p.added_by })}</span>
+                  <span className="text-xs text-gray-500 dark:text-life-300">{p.kind === 'pet' ? (p.species ? t('Pet, {species}', { species: saidSpecies(p.species) }) : t('Pet')) : t('Child')} · {t('added by {name}', { name: p.added_by })}</span>
                   {/* The buttons sit together on their own line, so a long name never leaves one hanging. */}
                   <div className="flex w-full gap-2">
                     <button type="button" onClick={() => { setRenaming(`${p.kind}-${p.id}`); setName(p.name); }} className={`${quietButtonClass} ${touch}`} aria-label={t('Rename {name}', { name: p.name })}>{t('Rename')}</button>

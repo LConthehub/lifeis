@@ -21,6 +21,7 @@ import { clockWords, timesInWords } from '../clock';
 import { entryDetail, entryTitle } from '../saidLines.js';
 import Modal, { buttonClass, quietButtonClass, cardClass, HowThisWorks, shortDay, fromDateInput, minutesText, toDateInput, Details, errorDetails, errorMessage } from '../components/ui';
 import { dateLocale, plural, t, tIn, said as sayIt } from '../lang.js';
+import { saidAmount, saidUnit } from '../saidThings.js';
 
 /** A weather mark from the server: an icon where there is one, else the mark as sent. */
 const Weather = ({ mark, size }) => (hasIcon(mark) ? <Icon of={mark} size={size} /> : <span aria-hidden="true">{mark}</span>);
@@ -101,7 +102,7 @@ const Flag = ({ children }) => <span className="rounded bg-honey-100 px-1.5 text
  */
 const upkeepWords = (j) => {
   const hard = j.kind === 'bill' || j.kind === 'renewal';
-  const unit = j.reading_unit ? ` ${j.reading_unit}` : '';
+  const unit = j.reading_unit ? ` ${saidUnit(j.reading_unit)}` : '';
   if (j.state === 'overdue') {
     if (j.days_left !== null && j.days_left < 0) return j.next_day ? (hard ? t('Past due since {day}', { day: shortDay(j.next_day) }) : t('Was due {day}', { day: shortDay(j.next_day) })) : t('Due now');
     return j.next_reading != null ? t('Past its {amount}', { amount: `${j.next_reading.toLocaleString(dateLocale())}${unit}` }) : t('Due now');
@@ -296,8 +297,8 @@ export default function Home({ user }) {
             <ul className="mt-3 space-y-1 rounded-lg bg-honey-100 px-3 py-2 text-sm text-honey-700">
               {s.kitchen.short.map((x) => (
                 <li key={`${x.day}-${x.meal}-${x.label}`}>{x.have === null
-                  ? t('{day} {meal} needs {need} × {label}, not in your things', { day: dayName(x.day, today), meal: t(x.meal), need: x.need, label: x.label })
-                  : t('{day} {meal} needs {need} × {label}; you have {have}', { day: dayName(x.day, today), meal: t(x.meal), need: x.need, label: x.label, have: x.have })}</li>
+                  ? t('{day} {meal} needs {need} × {label}, not in your things', { day: dayName(x.day, today), meal: t(x.meal), need: saidAmount(x.need), label: x.label })
+                  : t('{day} {meal} needs {need} × {label}; you have {have}', { day: dayName(x.day, today), meal: t(x.meal), need: saidAmount(x.need), label: x.label, have: saidAmount(x.have) })}</li>
               ))}
             </ul>
           )}
@@ -407,7 +408,7 @@ export default function Home({ user }) {
               {s.things.low.map((thing) => (
                 <li key={thing.id} className="flex items-baseline gap-2">
                   <span className="flex-1 text-gray-800 dark:text-life-50"><Link to={`/things/${thing.id}`} className="hover:underline">{thing.name}</Link>{thing.kind && thing.kind.toLowerCase() !== thing.name.toLowerCase() && <> <span className="text-xs text-gray-500 dark:text-life-300">{thing.kind}</span></>}</span>
-                  <Flag>{t('low: {amount}', { amount: thing.amount })}</Flag>
+                  <Flag>{t('low: {amount}', { amount: saidAmount(thing.amount) })}</Flag>
                 </li>
               ))}
             </ul>
@@ -420,7 +421,7 @@ export default function Home({ user }) {
             {s.ammo.map((thing) => (
               <li key={thing.id} className="flex items-baseline gap-2">
                 <span className="flex-1 text-gray-800 dark:text-life-50"><Link to={`/things/${thing.id}`} className="hover:underline">{thing.name}</Link>{thing.caliber && <span className="text-xs text-gray-500 dark:text-life-300"> {thing.caliber}</span>}</span>
-                <Flag>{t('low: {amount}', { amount: thing.amount })}</Flag>
+                <Flag>{t('low: {amount}', { amount: saidAmount(thing.amount) })}</Flag>
               </li>
             ))}
           </ul>

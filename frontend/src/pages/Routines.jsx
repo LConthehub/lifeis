@@ -10,6 +10,7 @@ import { PrintMenu } from '../print/PrintFrame';
 import { useSignInKind } from '../components/signInKind';
 import Modal, { Field, inputClass, buttonClass, quietButtonClass, cardClass, errorMessage, HowThisWorks, MoreTools } from '../components/ui';
 import { plural, t, said } from '../lang.js';
+import { saidWho } from '../saidThings.js';
 
 /**
  * Routines: the page where they are made and changed. Using them (ticking, going through one) is on the front
@@ -370,7 +371,7 @@ export default function RoutinesPage() {
                 <PickBox sel={sel} id={r.id} name={r.name} />
                 <div className="min-w-0 flex-1">
                   <h2 className="break-words font-semibold text-life-800 dark:text-life-50">{r.name}</h2>
-                  <p className="text-xs text-gray-500 dark:text-life-300">{[r.kind === 'workout' ? t('Workout') : null, r.who_kind === 'me' ? t('For you') : r.who_kind === 'everyone' ? t('For every adult') : r.who_kind === 'member' ? t('For {name}, on the chore chart', { name: r.who }) : t('For {name}', { name: r.who }), r.cycle_length ? t('{n}-night cycle', { n: r.cycle_length }) : null, r.points ? plural(r.points, '{n} point each time', '{n} points each time') : null].filter(Boolean).join(' · ')}</p>
+                  <p className="text-xs text-gray-500 dark:text-life-300">{[r.kind === 'workout' ? t('Workout') : null, r.who_kind === 'me' ? t('For you') : r.who_kind === 'everyone' ? t('For every adult') : r.who_kind === 'member' ? t('For {name}, on the chore chart', { name: saidWho(r.who) }) : t('For {name}', { name: saidWho(r.who) }), r.cycle_length ? t('{n}-night cycle', { n: r.cycle_length }) : null, r.points ? plural(r.points, '{n} point each time', '{n} points each time') : null].filter(Boolean).join(' · ')}</p>
                 </div>
               </div>
               {r.kind === 'workout' && <button type="button" onClick={() => setLooking(r)} className={`${quietButtonClass} min-h-[44px]`} aria-label={t('Look back at {name}', { name: r.name })}>{t('Look back')}</button>}

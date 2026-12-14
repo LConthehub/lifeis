@@ -17,6 +17,7 @@ import { CheckLabelNote, LabelCheck, useAllergyStatus } from '../components/Alle
 import { mealNames, typedMeals } from '../components/TypedMeals';
 import Modal, { Field, inputClass, buttonClass, quietButtonClass, cardClass, errorMessage, fromDateInput, toDateInput, MoreTools } from '../components/ui';
 import { dateLocale, plural, t } from '../lang.js';
+import { saidAmount } from '../saidThings.js';
 import { rich } from '../components/Rich';
 import { photoHandoff } from '../photoHandoff';
 import { PhotoKindLine } from '../components/PhotoChoice';
@@ -24,7 +25,7 @@ import { PhotoKindLine } from '../components/PhotoChoice';
 /** The pantry's note about a line comes from Life Is in English; it is only shown, so it is put into words here. */
 const homeNote = (note) => {
   const amount = /^You have (.+) at home$/.exec(note ?? '');
-  return amount && amount[1] !== 'some' ? t('You have {amount} at home', { amount: amount[1] }) : t(note);
+  return amount && amount[1] !== 'some' ? t('You have {amount} at home', { amount: saidAmount(amount[1]) }) : t(note);
 };
 /** The parts of a split receipt are named by Life Is in English. Shown translated; saved as they came. */
 const partName = (p) => (p.key.startsWith('project:') ? t('{name} supplies', { name: p.label.replace(/ supplies$/, '') }) : t(p.label));

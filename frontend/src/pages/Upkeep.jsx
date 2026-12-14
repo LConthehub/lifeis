@@ -9,6 +9,7 @@ import FirstStep from '../components/FirstStep';
 import Modal, { Field, HowThisWorks, inputClass, buttonClass, quietButtonClass, cardClass, errorMessage, toDateInput, minutesText, shortDay, MoreTools } from '../components/ui';
 import { searchNow } from '../browserDemo.js';
 import { dateLocale, plural, t, said as sayIt } from '../lang.js';
+import { saidAmount, saidStarter, saidUnit } from '../saidThings.js';
 import { rich } from '../components/Rich';
 
 const UNITS = [['day', 'days'], ['week', 'weeks'], ['month', 'months'], ['year', 'years']];
@@ -36,7 +37,7 @@ const everyWords = (n, unit) => {
 export function scheduleText(job) {
   const parts = [];
   if (job.every) parts.push(everyWords(job.every.n, job.every.unit));
-  if (job.every_reading) parts.push(job.reading_unit ? t('every {n} {unit}', { n: number(job.every_reading), unit: job.reading_unit }) : t('every {n}', { n: number(job.every_reading) }));
+  if (job.every_reading) parts.push(job.reading_unit ? t('every {n} {unit}', { n: number(job.every_reading), unit: saidUnit(job.reading_unit) }) : t('every {n}', { n: number(job.every_reading) }));
   if (parts.length > 1) return t('{first}, or {second}, whichever comes first', { first: parts[0], second: parts[1] });
   return parts.length ? parts[0] : t('when it needs it');
 }
@@ -50,7 +51,7 @@ export function dueText(job, voice = false) {
   const d = job.due;
   const cap = (s) => (voice ? s.charAt(0).toUpperCase() + s.slice(1) : s);
   if (d.needs_date) return { text: cap(t('set the date')), tone: 'bg-honey-100 text-honey-700' };
-  const unit = job.reading_unit ? ` ${job.reading_unit}` : '';
+  const unit = job.reading_unit ? ` ${saidUnit(job.reading_unit)}` : '';
   const hard = job.kind === 'bill' || job.kind === 'renewal';
   const lateDays = voice && d.next_day ? (hard ? t('Past due since {day}', { day: shortDay(d.next_day) }) : t('Was due {day}', { day: shortDay(d.next_day) })) : plural(-d.days_left, 'late by {n} day', 'late by {n} days');
   const byDays = d.days_left === null ? null
@@ -277,7 +278,7 @@ export default function UpkeepPage() {
                   <Link to={`/things/upkeep/${j.id}`} className="block min-h-11 min-w-0 sm:flex-1">
                     <span className="block text-sm text-gray-800 hover:underline dark:text-life-50">{j.kind !== 'job' && <><Icon of={KINDS[j.kind][1]} /> </>}{j.name}</span>
                     <span className="block text-xs text-gray-500 dark:text-life-300">
-                      {[j.asked_days != null && askedText(j.asked_days), j.amount_cents != null && money(j.amount_cents), j.autopay && t('pays itself'), j.points != null && plural(j.points, '{n} point', '{n} points'), j.item?.name, j.activity, (j.member ?? j.assigned_to) && t('{name} does it', { name: (j.member ?? j.assigned_to).name }), !j.mine && t("{owner}'s", { owner: j.owner })].filter(Boolean).join(' · ') || scheduleText(j)}
+                      {[j.asked_days != null && askedText(j.asked_days), j.amount_cents != null && money(j.amount_cents), j.autopay && t('pays itself'), j.points != null && plural(j.points, '{n} point', '{n} points'), j.item?.name, saidStarter(j.activity), (j.member ?? j.assigned_to) && t('{name} does it', { name: (j.member ?? j.assigned_to).name }), !j.mine && t("{owner}'s", { owner: j.owner })].filter(Boolean).join(' · ') || scheduleText(j)}
                     </span>
                     {quick(j) && !didToday[j.id]?.rec && <span className="block text-xs text-gray-500 dark:text-life-300" data-last-done>{lastDoneText(j.last_done?.day, todayHere())}</span>}
                   </Link>
@@ -364,9 +365,9 @@ export function JobPage() {
               {scheduleText(job)}{job.amount_cents != null && <> · {t('{amount} each time', { amount: money(job.amount_cents) })}</>}{job.autopay && ` · ${t('pays itself')}`}{job.points != null && <> · {plural(job.points, '{n} point', '{n} points')}</>}
             </p>
             <p className="text-xs text-gray-500 dark:text-life-300">
-              {[job.activity, job.assigned_to ? t('{name} usually does it', { name: job.assigned_to.name }) : null, !job.mine && t("{owner}'s job", { owner: job.owner }),
-                job.last_done && (job.last_done.reading !== null ? t('last done {day} at {reading}', { day: dayText(job.last_done.day), reading: `${number(job.last_done.reading)}${job.reading_unit ? ` ${job.reading_unit}` : ''}` }) : t('last done {day}', { day: dayText(job.last_done.day) })),
-                job.due.latest_reading !== null && t('now {reading}', { reading: `${number(job.due.latest_reading)}${job.reading_unit ? ` ${job.reading_unit}` : ''}` })].filter(Boolean).join(' · ')}
+              {[saidStarter(job.activity), job.assigned_to ? t('{name} usually does it', { name: job.assigned_to.name }) : null, !job.mine && t("{owner}'s job", { owner: job.owner }),
+                job.last_done && (job.last_done.reading !== null ? t('last done {day} at {reading}', { day: dayText(job.last_done.day), reading: `${number(job.last_done.reading)}${job.reading_unit ? ` ${saidUnit(job.reading_unit)}` : ''}` }) : t('last done {day}', { day: dayText(job.last_done.day) })),
+                job.due.latest_reading !== null && t('now {reading}', { reading: `${number(job.due.latest_reading)}${job.reading_unit ? ` ${saidUnit(job.reading_unit)}` : ''}` })].filter(Boolean).join(' · ')}
             </p>
           </div>
           <DueBadge job={job} voice />
@@ -378,7 +379,7 @@ export function JobPage() {
               {job.asked_on && !job.fixed_on && <button type="button" onClick={fixed} className={`${quietButtonClass} min-h-[44px]`}>{t('It was fixed')}</button>}
             </>
           ) : <button type="button" onClick={() => setModal('done')} className={buttonClass}><Icon of="done" /> {doneWord(job)}</button>}
-          {job.every_reading && <button type="button" onClick={() => setModal('reading')} className={quietButtonClass}>{t('Note the {what}', { what: job.reading_unit || t('reading') })}</button>}
+          {job.every_reading && <button type="button" onClick={() => setModal('reading')} className={quietButtonClass}>{t('Note the {what}', { what: saidUnit(job.reading_unit) || t('reading') })}</button>}
           <FirstStep kind="chore" id={id} onChanged={load} />
           {job.mine && <button type="button" onClick={() => setModal('edit')} className={quietButtonClass}>{t('Change')}</button>}
           {job.kind === 'bill' && <Link to={`/money/splits?bill=${job.id}`} className={`${quietButtonClass} inline-flex min-h-[44px] items-center`}>{t('Split')}</Link>}
@@ -406,8 +407,8 @@ export function JobPage() {
                 <li key={`s${s.id}`} className="py-1.5 text-sm">
                   <Link to={`/things/${s.item_id}`} className="flex min-h-11 items-baseline gap-2 hover:underline">
                     <Icon of="thing" />
-                    <span className="flex-1 text-gray-800 dark:text-life-50">{s.name} <span className="text-xs text-gray-500 dark:text-life-300">{t('uses {amount}', { amount: s.amount })}</span></span>
-                    <span className={`text-xs ${s.low ? 'text-honey-700' : 'text-gray-500 dark:text-life-300'}`}>{s.low ? t('have {n}, low', { n: s.have }) : t('have {n}', { n: s.have })}</span>
+                    <span className="flex-1 text-gray-800 dark:text-life-50">{s.name} <span className="text-xs text-gray-500 dark:text-life-300">{t('uses {amount}', { amount: saidAmount(s.amount) })}</span></span>
+                    <span className={`text-xs ${s.low ? 'text-honey-700' : 'text-gray-500 dark:text-life-300'}`}>{s.low ? t('have {n}, low', { n: saidAmount(s.have) }) : t('have {n}', { n: saidAmount(s.have) })}</span>
                   </Link>
                 </li>
               ))}
@@ -431,7 +432,7 @@ export function JobPage() {
               <li key={d.id} className="flex items-baseline gap-2 py-1.5 text-sm">
                 <span className="w-28 shrink-0 text-gray-800 dark:text-life-50">{dayText(d.day)}</span>
                 <span className="min-w-0 flex-1 text-xs text-gray-600 dark:text-life-200">
-                  {[d.by, d.points != null && plural(d.points, '{n} point', '{n} points'), d.reading !== null && `${number(d.reading)}${job.reading_unit ? ` ${job.reading_unit}` : ''}`, d.minutes !== null && minutesText(d.minutes), d.cost_cents !== null && money(d.cost_cents), d.note === 'before it was kept here' ? sayIt(d.note) : d.note].filter(Boolean).join(' · ')}
+                  {[d.by, d.points != null && plural(d.points, '{n} point', '{n} points'), d.reading !== null && `${number(d.reading)}${job.reading_unit ? ` ${saidUnit(job.reading_unit)}` : ''}`, d.minutes !== null && minutesText(d.minutes), d.cost_cents !== null && money(d.cost_cents), d.note === 'before it was kept here' ? sayIt(d.note) : d.note].filter(Boolean).join(' · ')}
                 </span>
                 <button type="button" onClick={() => undo(d)} aria-label={t('Undo {day}', { day: d.day })} className="inline-flex min-h-11 min-w-11 items-center justify-center text-xs text-gray-400 hover:text-red-600">✕</button>
               </li>
@@ -456,7 +457,7 @@ export function JobPage() {
           <AskForm job={job} onDone={(r) => { setJob({ ...job, ...r.job }); load(); }} onClose={() => setModal(null)} />
         </Modal>
       )}
-      {modal === 'reading' && <Modal title={t('The {what} now', { what: job.reading_unit || t('reading') })} onClose={() => setModal(null)}><ReadingForm job={job} onDone={(j) => { setModal(null); setJob({ ...job, ...j }); }} /></Modal>}
+      {modal === 'reading' && <Modal title={t('The {what} now', { what: saidUnit(job.reading_unit) || t('reading') })} onClose={() => setModal(null)}><ReadingForm job={job} onDone={(j) => { setModal(null); setJob({ ...job, ...j }); }} /></Modal>}
     </div>
   );
 }
@@ -602,7 +603,7 @@ function JobForm({ job, onDone }) {
           ))}
           <select value="" onChange={(e) => e.target.value && setForm({ ...form, supplies: [...form.supplies, { item_id: Number(e.target.value), quantity: 1, unit: '' }] })} aria-label={t('Add a supply')} className={inputClass}>
             <option value="">{t('+ Add a supply')}</option>
-            {things.filter((t) => !form.supplies.some((s) => s.item_id === t.id)).map((t) => <option key={t.id} value={t.id}>{t.name} ({t.amount})</option>)}
+            {things.filter((t) => !form.supplies.some((s) => s.item_id === t.id)).map((t) => <option key={t.id} value={t.id}>{t.name} ({saidAmount(t.amount)})</option>)}
           </select>
         </div>
       </div>
@@ -644,7 +645,7 @@ function DoneForm({ job, onDone, replace = null }) {
       })).data);
     } catch (err) { setError(errorMessage(err, t("That didn't save. Try again."))); setBusy(false); }
   };
-  const gather = [...job.tools.map((t) => `${t.name}${t.place ? ` (${t.place})` : ''}`), ...job.supplies.map((s) => `${s.amount} ${s.name}`)];
+  const gather = [...job.tools.map((t) => `${t.name}${t.place ? ` (${t.place})` : ''}`), ...job.supplies.map((s) => `${saidAmount(s.amount)} ${s.name}`)];
   return (
     <form onSubmit={submit} className="space-y-3">
       {members.length > 0 && (
@@ -659,7 +660,7 @@ function DoneForm({ job, onDone, replace = null }) {
       <div className="grid grid-cols-2 gap-3">
         <Field label={t('When')}><input type="date" required value={form.day} onChange={set('day')} className={inputClass} /></Field>
         {dated ? null : job.every_reading
-          ? <Field label={t('{what} then', { what: job.reading_unit ? job.reading_unit[0].toUpperCase() + job.reading_unit.slice(1) : t('Reading') })}><input type="number" min="0" step="any" value={form.reading} onChange={set('reading')} placeholder={job.due.latest_reading !== null ? t('last {n}', { n: number(job.due.latest_reading) }) : ''} className={inputClass} /></Field>
+          ? <Field label={t('{what} then', { what: job.reading_unit ? saidUnit(job.reading_unit)[0].toUpperCase() + saidUnit(job.reading_unit).slice(1) : t('Reading') })}><input type="number" min="0" step="any" value={form.reading} onChange={set('reading')} placeholder={job.due.latest_reading !== null ? t('last {n}', { n: number(job.due.latest_reading) }) : ''} className={inputClass} /></Field>
           : <Field label={t('Minutes it took')}><input type="number" min="0" step="1" value={form.minutes} onChange={set('minutes')} className={inputClass} /></Field>}
       </div>
       <div className="grid grid-cols-2 gap-3">
@@ -694,7 +695,7 @@ function ReadingForm({ job, onDone }) {
   };
   return (
     <form onSubmit={submit} className="space-y-3">
-      <Field label={job.item ? t('{what} today, on {name}', { what: job.reading_unit || t('Reading'), name: job.item.name }) : t('{what} today', { what: job.reading_unit || t('Reading') })}>
+      <Field label={job.item ? t('{what} today, on {name}', { what: saidUnit(job.reading_unit) || t('Reading'), name: job.item.name }) : t('{what} today', { what: saidUnit(job.reading_unit) || t('Reading') })}>
         <input type="number" required min="0" step="any" autoFocus value={value} onChange={(e) => setValue(e.target.value)} placeholder={job.due.latest_reading !== null ? t('last {n}', { n: number(job.due.latest_reading) }) : ''} className={inputClass} />
       </Field>
       {job.item && <p className="text-xs text-gray-500 dark:text-life-300">{t('Every job for {name} goes by this reading.', { name: job.item.name })}</p>}

@@ -176,7 +176,7 @@ export default {
   'Not settled after all: {name}, {what}': 'No está saldado, después de todo: {name}, {what}',
   'Remove the split {what}? Nothing is paid or refunded; the record is just taken off.': '¿Quitar el reparto {what}? No se paga ni se reembolsa nada; solo se quita el registro.',
   '+ A split': '+ Un reparto',
-  'Life Is only keeps score. It never moves money. Pay each other outside Life Is, then tap Settled on what you paid or were paid.': 'Life Is solo lleva la cuenta. Nunca mueve dinero. Páguense fuera de Life Is y luego toca Saldado en lo que pagaste o te pagaron.',
+  'Life Is only keeps score. It never moves money. Pay each other outside Life Is, then tap Settled on what you paid or were paid.': 'Life Is solo lleva la cuenta. Nunca mueve dinero. El pago se hace fuera de Life Is; luego toca Saldado en lo que pagaste o te pagaron.',
   'Who owes whom': 'Quién le debe a quién',
   'You owe {amount} in all.': 'Debes {amount} en total.',
   'You are owed {amount} in all.': 'Te deben {amount} en total.',

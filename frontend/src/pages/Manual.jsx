@@ -14,6 +14,7 @@ import { contactPicker } from '../device/phoneContacts';
 import { searchNow } from '../browserDemo.js';
 import { rich } from '../components/Rich';
 import { plural, t } from '../lang.js';
+import { saidSpecies } from '../saidThings.js';
 
 const ICONS = { emergency: 'emergency', contacts: 'contacts', house: 'home', routines: 'date' };
 const telHref = (phone) => `tel:${phone.replace(/[^0-9+]/g, '')}`;
@@ -117,7 +118,7 @@ export default function ManualPage() {
             <ul className="divide-y divide-life-50 dark:divide-life-700">
               {manual.pets.map((p) => (
                 <li key={p.id} className="break-inside-avoid py-2 text-sm text-gray-700 dark:text-life-100 print:text-black">
-                  <h3 className="font-medium text-gray-800 dark:text-life-50 print:text-black"><Link to={`/things/pets/${p.id}`} className="hover:underline print:no-underline">{p.name}</Link>{p.species && <span className="font-normal text-gray-500 dark:text-life-300"> · {p.species}</span>}</h3>
+                  <h3 className="font-medium text-gray-800 dark:text-life-50 print:text-black"><Link to={`/things/pets/${p.id}`} className="hover:underline print:no-underline">{p.name}</Link>{p.species && <span className="font-normal text-gray-500 dark:text-life-300"> · {saidSpecies(p.species)}</span>}</h3>
                   {p.food && <p><span className="font-medium">{t('Food:')}</span> {p.food}</p>}
                   {(p.vet_name || p.vet_phone) && <p><span className="font-medium">{t('Vet:')}</span> {p.vet_name}{p.vet_name && p.vet_phone && ' · '}{p.vet_phone && <a href={telHref(p.vet_phone)} className="underline print:no-underline">{p.vet_phone}</a>}</p>}
                   {p.note && <p className="whitespace-pre-line">{p.note}</p>}

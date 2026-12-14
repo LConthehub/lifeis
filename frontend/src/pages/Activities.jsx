@@ -5,6 +5,7 @@ import axios from 'axios';
 import { cardClass } from '../components/ui';
 import { DueBadge } from './Upkeep';
 import { t } from '../lang.js';
+import { saidStarter } from '../saidThings.js';
 
 /**
  * What you do, and what you do it with: each activity your things are for, or your projects are, with the
@@ -38,14 +39,14 @@ export default function Activities() {
         <div className="flex flex-wrap gap-1.5" role="group" aria-label={t('Activities')}>
           {all.map((a) => (
             <button key={a.name} type="button" aria-pressed={chosen?.toLowerCase() === a.name.toLowerCase()} onClick={() => setParams({ name: a.name })} className={chip(chosen?.toLowerCase() === a.name.toLowerCase())}>
-              {a.name} <span className="opacity-80">{a.things + a.projects + a.jobs}</span>
+              {saidStarter(a.name)} <span className="opacity-80">{a.things + a.projects + a.jobs}</span>
             </button>
           ))}
         </div>
       )}
       {one && jobs.some((j) => j.activity?.toLowerCase() === one.name.toLowerCase()) && (
         <section className={cardClass} aria-label={t('Its upkeep')}>
-          <h2 className="mb-1 font-semibold text-life-800 dark:text-life-50">{t('Upkeep for {name}', { name: one.name })}</h2>
+          <h2 className="mb-1 font-semibold text-life-800 dark:text-life-50">{t('Upkeep for {name}', { name: saidStarter(one.name) })}</h2>
           <ul className="divide-y divide-life-50 dark:divide-life-700">
             {jobs.filter((j) => j.activity?.toLowerCase() === one.name.toLowerCase()).map((j) => (
               <li key={j.id} className="flex items-center gap-2 py-1.5 text-sm">
@@ -59,7 +60,7 @@ export default function Activities() {
       {one && (
         <div className="grid gap-3 md:grid-cols-2">
           <section className={cardClass}>
-            <h2 className="mb-2 font-semibold text-life-800 dark:text-life-50">{t('{name}: what it takes', { name: one.name })} <span className="text-sm font-normal text-gray-500 dark:text-life-300">{one.things.length || ''}</span></h2>
+            <h2 className="mb-2 font-semibold text-life-800 dark:text-life-50">{t('{name}: what it takes', { name: saidStarter(one.name) })} <span className="text-sm font-normal text-gray-500 dark:text-life-300">{one.things.length || ''}</span></h2>
             {one.things.length === 0 ? <p className="text-sm text-gray-500 dark:text-life-300">{t('No things are for this yet.')}</p> : (
               <ul className="divide-y divide-life-50 dark:divide-life-700">
                 {one.things.map((thing) => (

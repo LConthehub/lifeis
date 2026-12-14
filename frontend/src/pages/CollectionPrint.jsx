@@ -7,6 +7,7 @@ import { SORTS, collectionTotals, dollarsField, dollarsText, labelKey, sortTitle
 import { buttonClass, cardClass, quietButtonClass, errorMessage } from '../components/ui';
 import PrintFrame, { PrintStyleChoice } from '../print/PrintFrame';
 import { dateLocale, plural, t } from '../lang.js';
+import { saidFormat, saidFormatGroup } from '../saidThings.js';
 
 const control = 'min-h-[44px]';
 const COLUMNS = [['creator', 'Creator'], ['year', 'Year'], ['formats', 'Formats'], ['where', 'Where it is'], ['lent', 'Lent to'], ['cost', 'Cost'], ['worth', 'Worth']];
@@ -46,7 +47,7 @@ export const csvText = (rows) => `﻿${rows.map((r) => r.map(csvCell).join(','))
 
 const formatsText = (m) => m.formats.map((f) => {
   const n = m.pieces?.[f];
-  return n >= 2 ? `${f} (${piecesCount(f, n)})` : f;
+  return n >= 2 ? `${saidFormat(f)} (${piecesCount(f, n)})` : saidFormat(f);
 }).join('; ');
 const pad = (n) => String(n).padStart(2, '0');
 const today = () => { const d = new Date(); return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`; };
@@ -135,7 +136,7 @@ export default function CollectionPrint() {
   const shownName = (name) => (group === 'type' || name === NO_PLACE ? t(name) : name);
 
   const describe = [
-    type ? t(TYPES.find(([id]) => id === type)?.[1]) : t('Everything'), format && t(formatGroupName(type, format)), show === 'wanted' && t('Wanted'), show === 'lent' && t('Checked out'),
+    type ? t(TYPES.find(([id]) => id === type)?.[1]) : t('Everything'), format && saidFormatGroup(formatGroupName(type, format)), show === 'wanted' && t('Wanted'), show === 'lent' && t('Checked out'),
     q && t('matching “{q}”', { q }), genre && t('genre {genre}', { genre }), (lo !== null || hi !== null) && t('years {from} to {to}', { from: lo ?? t('any'), to: hi ?? t('any') }),
   ].filter(Boolean).join(' · ');
 
