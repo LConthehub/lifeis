@@ -5,11 +5,11 @@
 //
 // Pictures and words.txt go to e2e/shots/<language>. It starts its own Life Is, with its data in a folder thrown away afterwards.
 import { spawn } from 'node:child_process';
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
 import { createServer } from 'node:net';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
-import { fileURLToPath } from 'node:url';
+import { fileURLToPath, pathToFileURL } from 'node:url';
 import { chromium } from 'playwright-core';
 import { browserChoice } from './browser.mjs';
 
@@ -38,6 +38,11 @@ const PAGES = ['/', '/calendar', '/routines', '/plans', '/plans/holidays', '/pla
 const SETTINGS = ['home', 'people', 'account', 'ai', 'tools', 'connections', 'data', 'reminders'];
 // Common English words that are not also Spanish ones. A line with two of them is worth a look; what the demo's people wrote is in there too.
 const ENGLISH = /\b(the|and|you|your|with|for|from|this|that|is|are|was|not|yet|when|what|to|of|it|on|in|by|due|last|next|ago|days?|weeks?|left|add|nothing)\b/gi;
+// A whole piece of text that is the English of a sentence we have words for was never translated ("You", "some"). What the demo's people typed can match too.
+const list = {};
+const langs = path.join(root, 'frontend', 'src', 'lang');
+for (const file of [path.join(langs, `${code}.js`), ...(existsSync(path.join(langs, code)) ? readdirSync(path.join(langs, code)).map((f) => path.join(langs, code, f)) : [])]) Object.assign(list, (await import(pathToFileURL(file).href)).default);
+const left = (text) => Object.hasOwn(list, text) && typeof list[text] === 'string' && list[text] !== text;
 const browser = await chromium.launch(browserChoice);
 const words = [];
 try {
@@ -57,6 +62,9 @@ try {
     check(`${to}: nothing scrolls sideways`, wide <= 0, `${wide}px over`);
     const lines = (await page.evaluate(() => { const m = document.querySelector('main'); if (!m) return ''; const aria = [...m.querySelectorAll('[aria-label],[placeholder],[title]')].flatMap((e) => ['aria-label', 'placeholder', 'title'].map((a) => e.getAttribute(a)).filter(Boolean)); return `${m.innerText}\n${aria.join('\n')}`; })).split('\n').map((l) => l.trim());
     for (const line of new Set(lines)) if ((line.match(ENGLISH) ?? []).length >= 2) words.push(`   ${line.slice(0, 220)}`);
+    const bits = await page.evaluate(() => { const out = []; const walk = document.createTreeWalker(document.querySelector('main') ?? document.body, NodeFilter.SHOW_TEXT); while (walk.nextNode()) { const own = walk.currentNode.data.trim(); if (own) out.push([own, (walk.currentNode.parentElement?.closest('li,section,p,div')?.innerText ?? '').replace(/\s+/g, ' ').slice(0, 90)]); } return out; });
+    const told = new Set();
+    for (const [own, around] of bits) for (const bit of own.split(' · ').map((b) => b.trim())) if (left(bit) && !told.has(bit)) { told.add(bit); words.push(`   ENGLISH "${bit}" in: ${around}`); }
     await page.screenshot({ path: path.join(shots, `${to.replace(/\W+/g, '-').replace(/^-/, '') || 'home'}.png`), fullPage: true });
   }
 } finally {

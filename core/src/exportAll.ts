@@ -3455,15 +3455,17 @@ ${mediaId}`);
       const nth = wholeOf(cellOf(row, 'Which one (1 to 4, or -1 for the last)'));
       const lead = wholeOf(cellOf(row, 'Start planning (weeks ahead)'));
       // A download made before these columns has none of them: the rule is one of the first three, every year.
-      const other = cellOf(row, 'Other way it finds its day (after or calendar)').toLowerCase();
       const calendar = cellOf(row, 'Calendar').toLowerCase();
+      const otherWay = cellOf(row, 'Other way it finds its day (after or calendar)').toLowerCase();
+      // On a calendar Life Is no longer offers, the date still comes in, as one the person sets each year.
+      const other = otherWay === 'calendar' && !(CALENDARS as readonly string[]).includes(calendar) ? '' : otherWay;
       const calMonth = cellOf(row, 'Month on that calendar');
       const calDay = wholeOf(cellOf(row, 'Day on that calendar'));
       const everyRaw = wholeOf(cellOf(row, 'Comes back every (years)'));
       const every = everyRaw !== null && everyRaw >= 2 && everyRaw <= 10 ? everyRaw : null;
       const from = wholeOf(cellOf(row, 'Counted from year'));
       const monthOk = month !== null && month >= 1 && month <= 12;
-      const fine = other === 'calendar' ? rule === 'manual' && (CALENDARS as readonly string[]).includes(calendar) && calendarMonths(calendar as CalendarName).some((m) => m.key === calMonth) && calDay !== null && calDay >= 1 && calDay <= 30
+      const fine = other === 'calendar' ? rule === 'manual' && calendarMonths(calendar as CalendarName).some((m) => m.key === calMonth) && calDay !== null && calDay >= 1 && calDay <= 30
         : other === 'after' ? rule === 'manual' && monthOk && dayOfMonth !== null && dayOfMonth >= 1 && dayOfMonth <= 31 && weekday !== null && weekday >= 0 && weekday <= 6
         : other === '' && (rule === 'manual' || (monthOk && (rule === 'fixed' ? dayOfMonth !== null && dayOfMonth >= 1 && dayOfMonth <= 31 : weekday !== null && weekday >= 0 && weekday <= 6 && nth !== null && [1, 2, 3, 4, -1].includes(nth))));
       if (!fine) { skip(d, at, 'its date rule is not complete'); continue; }

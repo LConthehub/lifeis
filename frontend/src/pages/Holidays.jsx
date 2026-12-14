@@ -8,7 +8,8 @@ import { shrink } from '../components/shrink';
 import { money } from '../components/Budget';
 import Modal, { Field, inputClass, buttonClass, quietButtonClass, cardClass, errorMessage, fromDateInput, toDateInput } from '../components/ui';
 import { photoAddress } from './Plans';
-import { dateLocale, plural, t, tIn } from '../lang.js';
+import { dateLocale, plural, said, t, tIn } from '../lang.js';
+import { saidRule } from '../saidLines.js';
 import { rich } from '../components/Rich';
 
 const API = '/api/plans/holidays';
@@ -103,8 +104,8 @@ export default function HolidaysPage() {
           <li key={h.id}>
             <button type="button" onClick={() => open(h)} className={`${cardClass} flex h-full w-full min-h-[44px] flex-col gap-1 text-left hover:ring-life-300`}>
               <span className="flex items-center gap-2 font-medium text-life-800 dark:text-life-50"><Icon of="holiday" /> {h.name}</span>
-              <span className="text-xs text-gray-500 dark:text-life-300">{h.rule_words}{h.latest ? ` · ${dayText(h.latest.day)}` : ''}{h.years.length > 1 ? ` · ${t('{n} years kept', { n: h.years.length })}` : ''}</span>
-              {h.next && <span className="text-sm text-gray-700 dark:text-life-100">{h.next}</span>}
+              <span className="text-xs text-gray-500 dark:text-life-300">{saidRule(h.rule_words)}{h.latest ? ` · ${dayText(h.latest.day)}` : ''}{h.years.length > 1 ? ` · ${t('{n} years kept', { n: h.years.length })}` : ''}</span>
+              {h.next && <span className="text-sm text-gray-700 dark:text-life-100">{said(h.next)}</span>}
             </button>
           </li>
         ))}
@@ -182,9 +183,9 @@ export function RuleFields({ form, set, askDay = false }) {
       <Field label={t('Its day')}>
         <select value={form.kind} onChange={set('kind')} className={field}>
           <option value="weekday">{t('A weekday of a month (the fourth Thursday of November)')}</option>
-          <option value="fixed">{t('The same date every year (December 25)')}</option>
+          <option value="fixed">{t('The same date every year (July 4)')}</option>
           <option value="after">{t('A weekday on or after a date (the first Tuesday on or after November 2)')}</option>
-          <option value="calendar">{t('A date on another calendar (Chinese, Hebrew or Islamic)')}</option>
+          <option value="calendar">{t('A date on the Chinese calendar')}</option>
           <option value="manual">{t("I'll set it each year")}</option>
         </select>
       </Field>
@@ -210,11 +211,8 @@ export function RuleFields({ form, set, askDay = false }) {
       )}
       {form.kind === 'calendar' && (
         <>
-          <Field label={t('Calendar')}><select value={form.calendar} onChange={set('calendar')} className={field}>
-            {(calendars.length ? calendars : [{ calendar: 'chinese', name: t('Chinese') }, { calendar: 'hebrew', name: t('Hebrew') }, { calendar: 'islamic', name: t('Islamic') }]).map((c) => <option key={c.calendar} value={c.calendar}>{c.name}</option>)}
-          </select></Field>
           <div className="grid grid-cols-2 gap-3">
-            <Field label={t('Month')}><select value={String(form.cal_month)} onChange={set('cal_month')} className={field}>{months.map((m) => <option key={m.key} value={m.key}>{m.label}</option>)}</select></Field>
+            <Field label={t('Month')}><select value={String(form.cal_month)} onChange={set('cal_month')} className={field}>{months.map((m) => <option key={m.key} value={m.key}>{said(m.label)}</option>)}</select></Field>
             <Field label={t('Day')}><input type="number" min="1" max="30" value={form.cal_day} onChange={set('cal_day')} className={field} /></Field>
           </div>
           <Hint>{t("The day is worked out from the calendar. If it falls on a different day where you live, move it on that year's plan.")}</Hint>
@@ -295,7 +293,7 @@ function HolidayStart({ id }) {
       <div className="flex flex-wrap items-start gap-2">
         <div className="mr-auto">
           <h1 className="text-2xl font-semibold text-life-800 dark:text-life-50">{holiday.name}</h1>
-          <p className="text-sm text-gray-600 dark:text-life-200">{holiday.rule_words}</p>
+          <p className="text-sm text-gray-600 dark:text-life-200">{saidRule(holiday.rule_words)}</p>
         </div>
         <button type="button" onClick={() => setEditing(true)} className={quiet}>{t('Change')}</button>
       </div>

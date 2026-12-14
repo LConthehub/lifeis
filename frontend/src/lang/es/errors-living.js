@@ -80,7 +80,6 @@ export default {
   "That day's check-in isn't here anymore.": 'El registro de ese día ya no está aquí.',
   // holidayDates
   "Come back every year, or every 2 to 10 years": 'Que vuelva cada año, o cada 2 a 10 años',
-  "Pick the Chinese, Hebrew or Islamic calendar": 'Elige el calendario chino, hebreo o islámico',
   "The {1} calendar has no month like that": 'En ese calendario ({1}) no hay un mes así',
   "Pick a day from 1 to 30": 'Elige un día de 1 a 30',
   "Pick a month": 'Elige un mes',
@@ -399,8 +398,6 @@ export default {
   "Turn on hunting for this trip first": 'Primero activa Caza para este viaje',
   "Pick one of: Driving, Travel, Work, Outdoors, Pets, Vehicle, Other": 'Elige una de estas opciones: Conducción, Viajes, Trabajo, Aire libre, Mascotas, Vehículo, Otro',
   "The Chinese calendar has no month like that": 'En el calendario chino no hay un mes así',
-  "The Hebrew calendar has no month like that": 'En el calendario hebreo no hay un mes así',
-  "The Islamic calendar has no month like that": 'En el calendario islámico no hay un mes así',
   "January has no day {1}": 'No existe el día {1} en enero',
   "February has no day {1}": 'No existe el día {1} en febrero',
   "March has no day {1}": 'No existe el día {1} en marzo',
@@ -415,4 +412,5 @@ export default {
   "December has no day {1}": 'No existe el día {1} en diciembre',
   "Paste the API token from Audiobookshelf": 'Pega el token API de Audiobookshelf',
   "Paste the API key from Kavita": 'Pega la clave API de Kavita',
+  "Pick a calendar from the list": 'Elige un calendario de la lista',
 };

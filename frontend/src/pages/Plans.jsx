@@ -8,7 +8,7 @@ import { PlanGoal } from '../components/Goals';
 import DatePlan from '../components/DatePlan';
 import { JobPicker, Traditions, WhenWhere, timesText } from '../components/PlanCards';
 import { timesInWords } from '../clock';
-import { entryDetail, entryTitle } from '../saidLines.js';
+import { entryDetail, entryTitle, saidRule } from '../saidLines.js';
 import { Basics, Budget, Countdown, Decor, Ending, Gifts, GivenToYou, Heading, Hint, LastNote, NextYear, People, Remove, RuleFields, Shopping, ruleBody, ruleStart } from './Holidays';
 import { After, Ammo, Booking, BringList, CampChecks, Cost, Harvest, Licenses, Seasons, Tackle, TripBasics, TripEnding, TripNextYear } from './Trips';
 import { BulkBar, PickBox, SelectButton, TagFilter, TagPicker, saveTags, useSelecting } from '../components/tags';
@@ -428,7 +428,7 @@ function SavedPlanPage() {
           <h1 className="text-2xl font-semibold text-life-800 dark:text-life-50">{plan.name} <span className="ml-1 rounded bg-life-100 px-1.5 align-middle text-[11px] font-normal text-life-700">{BADGE[plan.when]}</span></h1>
           <p className="text-sm text-gray-600 dark:text-life-200">{daysText(plan, true)}</p>
           {(plan.start_time || plan.place) && <p className="text-sm text-gray-600 dark:text-life-200" data-when-where>{[timesText(plan), plan.place].filter(Boolean).join(' · ')}</p>}
-          {yearly && <p className="text-sm text-gray-600 dark:text-life-200">{yearly.rule.every > 1 ? '' : `${t('Yearly')} · `}{yearly.rule_words}{g.view?.turns ? ` · ${plural(g.view.turns, '{n} year', '{n} years')}` : ''}</p>}
+          {yearly && <p className="text-sm text-gray-600 dark:text-life-200">{yearly.rule.every > 1 ? '' : `${t('Yearly')} · `}{saidRule(yearly.rule_words)}{g.view?.turns ? ` · ${plural(g.view.turns, '{n} year', '{n} years')}` : ''}</p>}
           {trip && <p className="text-sm text-gray-600 dark:text-life-200" data-trip-line>{[t('Outdoor trip'), trip.parts.length > 0 ? trip.parts.map((p) => t(p[0].toUpperCase() + p.slice(1))).join(', ') : null, trip.private ? t('private') : null].filter(Boolean).join(' · ')}</p>}
           {plan.note && <p className="mt-1 whitespace-pre-wrap text-sm text-gray-700 dark:text-life-100">{plan.note}</p>}
         </div>

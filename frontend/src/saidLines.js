@@ -1,6 +1,6 @@
 // Lines Life Is words itself (a calendar entry's extra words, a morning reminder line), said in the chosen language.
 // Each line mixes what the person typed (a name, a note) with the app's own words, so only the app's own words go through said().
-import { said, language } from './lang.js';
+import { said, language, t } from './lang.js';
 
 /** A line of parts joined by " · ", each part said. Only for a field the app itself writes; never one a person can type into. */
 export const saidParts = (text) => (typeof text === 'string' ? text.split(' · ').map(said).join(' · ') : text);
@@ -91,4 +91,22 @@ export function saidCleared(text) {
     rest = rest.slice(k[0].length).trim();
   }
   return rest ? text : out.join(' ');
+}
+
+/**
+ * How a holiday finds its day, as the core says it: "Fourth Thursday of November", "July 4", "The first Tuesday on or after November 2",
+ * "Day 15 of Second Month on the Chinese calendar", "Set each year", each with ", every 5 years" after it when it skips years.
+ */
+export function saidRule(words) {
+  if (language === 'en' || typeof words !== 'string') return words;
+  const [, rule, years] = /^(.*?)(?:, every (\d+) years)?$/.exec(words);
+  const day = (month, n) => t('{month} {n}', { month: t(month), n });
+  let m;
+  let line;
+  if ((m = /^The first (\w+) on or after (\w+) (\d+)$/.exec(rule))) line = t('The first {weekday} on or after {day}', { weekday: t(m[1]), day: day(m[2], m[3]) });
+  else if ((m = /^Day (\d+) of (.+) on the Chinese calendar$/.exec(rule))) line = t('Day {n} of {month} on the Chinese calendar', { n: m[1], month: said(m[2]) });
+  else if ((m = /^(First|Second|Third|Fourth|Last) (\w+) of (\w+)$/.exec(rule))) line = t('{which} {weekday} of {month}', { which: t(m[1]), weekday: t(m[2]), month: t(m[3]) });
+  else if ((m = /^([A-Z][a-z]+) (\d{1,2})$/.exec(rule))) line = day(m[1], m[2]);
+  else line = said(rule);
+  return years ? `${line}, ${t('every {n} years', { n: years })}` : line;
 }

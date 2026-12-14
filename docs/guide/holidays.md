@@ -15,7 +15,7 @@ Holidays are in the **on track** section, on the **Plans** tab. Choose **More**,
    - **A weekday of a month**, such as the fourth Thursday of November. Choose which (first to fourth, or last), the weekday and the month.
    - **The same date every year**, such as July 4. Choose the month and the day.
    - **A weekday on or after a date**, such as the first Tuesday on or after November 2. Choose the weekday, the month and the day.
-   - **A date on another calendar** (Chinese, Hebrew or Islamic). Choose the calendar, then a month and day by that calendar's own month names. Life Is works out the day with no lookup. If it falls on a different day where you live, move it on that year's plan.
+   - **A date on the Chinese calendar.** Choose a month and day by that calendar's own month names. Life Is works out the day with no lookup. If it falls on a different day where you live, move it on that year's plan.
    - **I'll set it each year.** For a day that moves with no rule, such as a family reunion whose day the family picks each year. You type this year's day now, and Life Is asks for next year's day when this year is finished.
 3. For every rule except the last, **Comes back** says how often: every year, or every 2 to 10 years, counted from the first year. Then say **Start planning this many weeks ahead**. It starts at 6. During those weeks the holiday shows on your front page, with what to do next.
 4. Press **Add it**.

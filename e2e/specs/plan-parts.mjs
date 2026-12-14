@@ -147,12 +147,9 @@ say('A weekday on or after a date shows the weekday, month and day, at 44px, wit
   await pick('The first').isVisible() && await pick('on or after').isVisible() && smallAfter.length === 0 && await noSideways());
 await dialog.getByLabel('Its day').selectOption('calendar'); await wait(900);
 const smallCal = await smallNow();
-say('A date on another calendar lists the calendars and the months the platform names, with the plain line about moving the day',
-  (await pick('Calendar').locator('option').allInnerTexts()).join() === 'Chinese,Hebrew,Islamic' && (await pick('Month').locator('option').count()) === 12
+say('A date on the Chinese calendar lists the months the platform names, with the plain line about moving the day',
+  (await pick('Month').locator('option').count()) === 12
   && /worked out from the calendar/.test(await dialog.innerText()) && smallCal.length === 0 && await noSideways());
-await pick('Calendar').selectOption('hebrew'); await wait(600);
-say('picking the Hebrew calendar swaps in its months, with its leap Adar', (await pick('Month').locator('option').count()) === 13 && (await pick('Month').locator('option').allInnerTexts()).includes('Adar I (leap years)') && await noSideways());
-say('there is no Hindu calendar', !/Hindu/.test(await dialog.innerText()));
 const everyBox = pick('Comes back');
 say('Comes back offers every year and every 2 to 10 years', (await everyBox.locator('option').count()) === 10 && (await smallNow()).length === 0);
 await dialog.getByLabel('Its day').selectOption('fixed'); await wait(300);
