@@ -303,7 +303,8 @@ it('words run together are found', () => {
 it('names the food on labels that were once missed', () => {
   const must: Record<string, string[]> = {
     dairy: ['SOY \u25cf MILK', 'Soy \u25a0 Milk', 'SOY > MILK', 'SOY\u00ae MILK', 'Coconut -Milk', 'Soy\tMilk', 'Contains: Dairy', 'grasa láctea', 'proteínas lácteas', 'grasa butírica', 'half & half', 'curd',
-      'CONTAINS WHEAT SOY MILK', 'Contains Cashew Milk Wheat', 'CONTAINSMILK', 'Almond milk chocolate', 'M1LK', 'MlLK', 'rnilk', 'non-dairy creamer'],
+      'CONTAINS WHEAT SOY MILK', 'Contains Cashew Milk Wheat', 'CONTAINSMILK', 'Almond milk chocolate', 'M1LK', 'MlLK', 'rnilk', 'non-dairy creamer',
+      'CONTAINS: WHEAT SOY MILK', 'Contains: Wheat Soy Milk Egg', 'MAY CONTAIN: TREE NUTS ALMOND MILK', 'Contains: wheat, soy milk', 'MILK\u200bEGG', 'MI\u200bLK', 'SOY \u2019 MILK', "SOY' MILK"],
     eggs: ['claras', '6 large eggs free-range', '1 egg free range'],
     fish: ['hake', 'sole', 'swai', 'whiting', '\ufb01sh'],
     shellfish: ['Contains crustaceans', 'mollusks', 'molluscs', 'crabmeat', 'shell fish', 'shell\ufb01sh'],
@@ -318,8 +319,8 @@ it('names the food on labels that were once missed', () => {
 
 it('still skips the phrases that are not the food', () => {
   const none: Record<string, string[]> = {
-    dairy: ['soy milk', 'soy-milk', 'coconut\u00a0milk', '1 cup oat milk, warm', 'dairy-free', 'non-dairy', 'bean curd', 'leche de coco', 'butternut squash'],
-    eggs: ['egg-free', 'eggplant'], wheat: ['gluten-free flour', 'buckwheat'], 'tree-nuts': ['nut free', 'nutmeg'], peanuts: ['peanut-free'],
+    dairy: ['soy milk', 'soy-milk', 'coconut\u00a0milk', '1 cup oat milk, warm', 'dairy-free', 'non-dairy', 'bean curd', 'leche de coco', 'butternut squash', 'Contains 2% or less of coconut milk', 'Contains: soy. Made with oat milk', 'Distributed by Sunny Dairy Farms'],
+    eggs: ['egg-free', 'eggplant'], wheat: ['gluten-free flour', 'buckwheat'], 'tree-nuts': ['nut free', 'nutmeg'], peanuts: ['peanut-free'], fish: ['se basa en maíz', 'sole distributor'],
   };
   for (const [key, labels] of Object.entries(none)) for (const label of labels) expect(found(label, key), label).toEqual([]);
 });

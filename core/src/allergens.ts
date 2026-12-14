@@ -39,7 +39,7 @@ export const ALLERGENS: Allergen[] = [
       'creamer', 'brie', 'feta', 'gouda', 'provolone', 'romano', 'gruyere', 'camembert', 'halloumi', 'milk solids', 'quark', 'skyr', 'asiago'],
     except: ['peanut butter', 'almond butter', 'cashew butter', 'nut butter', 'seed butter', 'sunflower seed butter', 'cocoa butter', 'shea butter', 'apple butter', 'coconut butter', 'butter beans', 'butter bean',
       'butter lettuce', 'butter bean', 'coconut milk', 'almond milk', 'oat milk', 'soy milk', 'rice milk', 'cashew milk', 'hemp milk', 'pea milk', 'coconut cream', 'cream of coconut', 'cream of tartar',
-      'cream of wheat', 'cream of rice', 'cream soda', 'milk thistle', 'dairy free butter', 'dairy free milk', 'dairy free cheese', 'dairy free cream', 'dairy free yogurt', 'dairy free', 'non dairy', 'bean curd', 'nut milk', 'oat cream'],
+      'cream of wheat', 'cream of rice', 'cream soda', 'milk thistle', 'dairy free butter', 'dairy free milk', 'dairy free cheese', 'dairy free cream', 'dairy free yogurt', 'dairy free', 'non dairy', 'dairy farm', 'dairy farmer', 'bean curd', 'nut milk', 'oat cream'],
     swaps: {
       'milk': 'oat milk or soy milk, same amount',
       'butter': 'olive oil or a dairy-free spread, same amount',
@@ -134,7 +134,7 @@ export const ALLERGENS: Allergen[] = [
   {
     key: 'fish', label: 'Fish',
     words: ['fish', 'salmon', 'tuna', 'cod', 'tilapia', 'halibut', 'trout', 'anchovy', 'sardine', 'mackerel', 'haddock', 'bass', 'snapper', 'herring', 'pollock', 'catfish', 'fish sauce', 'worcestershire', 'fish oil', 'surimi', 'swordfish', 'mahi', 'flounder', 'perch', 'pike', 'carp', 'eel', 'grouper', 'monkfish', 'bonito', 'codfish', 'whitefish', 'roe', 'caviar', 'dashi', 'hake', 'sole', 'swai', 'whiting', 'basa', 'turbot'],
-    except: ['fish free'],
+    except: ['fish free', 'sole distributor', 'sole source', 'sole importer', 'sole manufacturer'],
     swaps: {
       'fish sauce': 'a little soy sauce and lime juice, if soy is fine for you',
       'worcestershire': 'a little balsamic vinegar with a pinch of salt',
@@ -198,7 +198,7 @@ const SPANISH: Record<string, { words: string[]; except: string[] }> = {
   fish: {
     words: ['pescado', 'atun', 'bacalao', 'sardina', 'anchoa', 'caballa', 'trucha', 'merluza', 'huachinango', 'mojarra', 'robalo', 'lubina', 'arenque', 'abadejo', 'pez espada', 'bagre', 'salsa inglesa', 'salsa de pescado',
       'aceite de pescado', 'pez'],
-    except: NO('pescado'),
+    except: ['se basa', 'basa en', ...NO('pescado')],
   },
   shellfish: {
     words: ['mariscos', 'marisco', 'camaron', 'gamba', 'langostino', 'cangrejo', 'jaiba', 'langosta', 'almeja', 'mejillon', 'ostion', 'ostra', 'vieira', 'calamar', 'pulpo', 'sepia', 'abulon', 'crustaceo', 'molusco',
@@ -233,8 +233,8 @@ export const allergenOf = (key: string): Allergen | undefined => byKey.get(key);
 
 /** The text with joined and wide letters written plainly ("ﬁsh" is "fish"), marks and invisible characters taken out, in lowercase. */
 function plain(text: string): string {
-  return text.replace(/\u00a0/g, ' ').replace(/[\ufb00-\ufb06\uff01-\uff5e]/g, (c) => c.normalize('NFKC')).normalize('NFD').replace(/[\u0300-\u036f\u200b-\u200d\u2060\ufeff]/g, '').toLowerCase()
-    .replace(/œ/g, 'oe').replace(/æ/g, 'ae').replace(/ß/g, 'ss').replace(/ı/g, 'i').replace(/['’‘]/g, '').replace(/half\s*&\s*half/g, 'half and half');
+  return text.replace(/\u00a0/g, ' ').replace(/[\ufb00-\ufb06\uff01-\uff5e]/g, (c) => c.normalize('NFKC')).normalize('NFD').replace(/[\u0300-\u036f\u200c\u200d\u2060]/g, '').toLowerCase()
+    .replace(/œ/g, 'oe').replace(/æ/g, 'ae').replace(/ß/g, 'ss').replace(/ı/g, 'i').replace(/(?<=[a-z])['’‘](?=[a-z])/g, '').replace(/half\s*&\s*half/g, 'half and half');
 }
 
 /** Lowercase letters and digits only, in words: "Butter-milk (2%)" becomes ["butter", "milk", "2"]. */
@@ -263,8 +263,8 @@ function wordsOf(seen: string): string[] {
 /** A word as a photo reader can mistake it: 0 for o, 1 or l for i, rn for m ("M1LK", "rnilk"). Two that come out alike are taken as the same. */
 const blurred = (word: string): string => word.replace(/0/g, 'o').replace(/[1l]/g, 'i').replace(/rn/g, 'm');
 
-/** What stands between two words: nothing but a space or a hyphen, a new line, or anything else (a comma, a bullet, a slash, a tab). */
-type Gap = 'joined' | 'line' | 'apart';
+/** What stands between two words: nothing but a space or a hyphen, a new line, the end of a sentence, or anything else (a comma, a bullet, a slash, a tab). */
+type Gap = 'joined' | 'line' | 'apart' | 'end';
 type Seen = { words: string[]; gaps: Gap[]; at: Map<string, number[]> };
 
 function read(text: string): Seen {
@@ -279,41 +279,45 @@ function read(text: string): Seen {
     end = m.index + m[0].length;
     const i = words.length;
     words.push(m[0]);
-    gaps.push(/^(?: *|%? +|[-‐‑\u00ad])$/.test(between) ? 'joined' : /^\s+$/.test(between) && !between.includes('\t') ? 'line' : 'apart');
+    gaps.push(/^(?: *|%? +|[-‐‑\u00ad])$/.test(between) ? 'joined' : /^\s+$/.test(between) && !between.includes('\t') ? 'line' : /[.!?](?:\s|$)/.test(between) ? 'end' : 'apart');
     for (const w of wordsOf(m[0])) { put(w, i); put(`~${blurred(w)}`, i); }
   }
   return { words, gaps, at };
 }
 
 /** Where the phrase sits in the words: the index of the first word, for each place it is found. */
-function places(seen: Seen, phrase: string[]): number[] {
+function places(seen: Seen, phrase: string[], slips: boolean): number[] {
   const first = phrase[0];
   if (first === undefined) return [];
-  // A slip of the photo reader is only looked for in a word by itself of three letters or more.
-  if (phrase.length === 1) return seen.at.get(first.length > 2 ? `~${blurred(first)}` : first) ?? [];
+  // A slip of the photo reader is only looked for in a word by itself of three letters or more, and not for a household's own words.
+  if (phrase.length === 1) return seen.at.get(slips && first.length > 2 ? `~${blurred(first)}` : first) ?? [];
   return (seen.at.get(first) ?? []).filter((i) => i + phrase.length <= seen.words.length && phrase.every((w, j) => same(seen.words[i + j]!, w)));
+}
+
+/** In a "contains" sentence ("CONTAINS: WHEAT SOY MILK"), not in "contains 2% or less of". Looks back 20 words at most. */
+function afterContains(seen: Seen, at: number): boolean {
+  for (let j = at; j > 0 && j > at - 20; j -= 1) {
+    if (seen.gaps[j] === 'end') return false;
+    const before = seen.words[j - 1]!;
+    if (before === 'less') return false;
+    if (/^(contains?|contiene)$/.test(before)) return true;
+  }
+  return false;
 }
 
 /**
  * Where a phrase that only looks like a word may be skipped. "Soy, milk" is two foods, not soy milk, so it never reaches
  * across a comma, a bullet, a new line or the like. "6 eggs free-range" is not egg free. And where the label says what it
- * contains without commas ("CONTAINS WHEAT SOY MILK"), or names milk chocolate, the milk is real. When it can't be told,
- * the food is named: one wrongly named is safer than one missed.
+ * contains ("CONTAINS: WHEAT SOY MILK"), or names milk chocolate, the milk is taken as real. When it can't be told, the
+ * food is named: one wrongly named is safer than one missed.
  */
 function skipped(seen: Seen, phrase: string[]): number[] {
   const last = phrase[phrase.length - 1];
-  return places(seen, phrase).filter((i) => {
+  return places(seen, phrase, false).filter((i) => {
     const to = i + phrase.length;
     for (let j = i + 1; j < to; j += 1) if (seen.gaps[j] !== 'joined') return false;
     if (last === 'free' && (phrase.some((w, j) => seen.words[i + j] !== w) || seen.words[to] === 'range')) return false;
-    if (last === 'milk') {
-      if (seen.words[to] === 'chocolate') return false;
-      for (let j = i - 1; j >= 0; j -= 1) {
-        if (/^(contains?|contiene)$/.test(seen.words[j]!)) return false;
-        if (seen.gaps[j] === 'apart') break;
-      }
-    }
-    return true;
+    return last !== 'milk' || (seen.words[to] !== 'chocolate' && !afterContains(seen, i));
   });
 }
 
@@ -321,14 +325,14 @@ export type Term = { allergen: string; word: string };
 export type Hit = { allergen: string; word: string };
 
 /** The words to look for, made ready once for a whole list of labels or recipe lines. */
-type Ready = { allergen: string; terms: { word: string; parts: string[] }[]; except: string[][] }[];
+type Ready = { allergen: string; terms: { word: string; parts: string[]; slips: boolean }[]; except: string[][] }[];
 const readied = new WeakMap<Term[], Ready>();
 function ready(terms: Term[]): Ready {
   const before = readied.get(terms);
   if (before) return before;
   const made: Ready = [...new Set(terms.map((t) => t.allergen))].map((allergen) => ({
     allergen,
-    terms: terms.filter((t) => t.allergen === allergen).map((t) => ({ word: t.word, parts: tokens(t.word) })).filter((t) => t.parts.length > 0).sort((a, b) => b.parts.length - a.parts.length),
+    terms: terms.filter((t) => t.allergen === allergen).map((t) => ({ word: t.word, parts: tokens(t.word), slips: byKey.get(allergen)?.words.includes(t.word) ?? false })).filter((t) => t.parts.length > 0).sort((a, b) => b.parts.length - a.parts.length),
     except: (byKey.get(allergen)?.except ?? []).map(tokens),
   }));
   readied.set(terms, made);
@@ -347,7 +351,7 @@ export function findWords(text: string, terms: Term[]): Hit[] {
   // A word split by a hyphen at a line break ("pea-nuts") is also looked for joined, and one a photo ran onto "contains" apart.
   // Only the joined word on its own is looked up, so "gluten-free bread" is not read as "glutenfree bread".
   const source = plain(text);
-  const extra = [...source.matchAll(/([a-z]+)[-‐‑\u00ad]+\s*(?=([a-z]+))/g)].map((m) => `${m[1]}${m[2]}`);
+  const extra = [...source.matchAll(/([a-z]+)(?:[-‐‑\u00ad]+\s*|[\u200b\ufeff]+)(?=([a-z]+))/g)].map((m) => `${m[1]}${m[2]}`);
   for (const m of source.matchAll(/\b(?:contains|contiene)([a-z]{3,})/g)) extra.push(m[1]!);
   if (extra.length > 0) add(findIn(read(extra.join(', ')), lists.map((l) => ({ ...l, terms: l.terms.filter((t) => t.parts.length === 1) }))));
   return out;
@@ -361,7 +365,7 @@ function findIn(seen: Seen, lists: Ready): Hit[] {
     const used = new Set<number>();
     for (const phrase of except) for (const at of skipped(seen, phrase)) for (let j = 0; j < phrase.length; j += 1) used.add(at + j);
     for (const t of terms) {
-      for (const at of places(seen, t.parts)) {
+      for (const at of places(seen, t.parts, t.slips)) {
         const span = t.parts.map((_, j) => at + j);
         if (span.some((i) => used.has(i))) continue;
         for (const i of span) used.add(i);
