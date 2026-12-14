@@ -34,6 +34,8 @@ import HomeboxIn from '../components/HomeboxIn';
 import ServiceRow from '../components/ServiceRow';
 import { TickerSwitch } from '../components/Ticker';
 import { LANGUAGES, dateLocale, language, setLanguage, t } from '../lang.js';
+import { PhoneVoiceService } from '../components/PhoneVoice';
+import { phoneVoiceOffered } from '../device/phoneVoice';
 
 const IDLE_TEXT = { 5: '5 minutes', 15: '15 minutes', 30: '30 minutes', 60: '1 hour', 120: '2 hours', 480: '8 hours', 0: 'Stay signed in' };
 
@@ -87,6 +89,8 @@ const GROUPS = [
       // Open-Meteo's free service is for non-commercial use, so weather is offered only on a Life Is the person hosts (like TMDB below).
       { id: 'weather', under: 'Everyday', title: 'Weather', words: 'forecast open-meteo town place', when: server, render: () => <Rowed><WeatherService /></Rowed> },
       { id: 'mail', title: 'Email', words: 'imap smtp inbox mail gmail icloud', render: () => <Rowed><MailService /></Rowed> },
+      // The Android app only: the phone's own voice typing for the mic in search, which may send the sound to Google.
+      { id: 'voice-search', title: 'Voice search', words: 'voice mic microphone speak speech talk search google', when: phoneVoiceOffered, render: () => <Rowed><PhoneVoiceService /></Rowed> },
       { id: 'recalls', title: 'Recall alerts', words: 'car vehicle recall nhtsa safety make model year vin', render: () => <Rowed><RecallAlertsService /></Rowed> },
       { id: 'lookups', under: 'Scanning', title: 'Barcode and title lookups', words: 'isbn book grocery film music game album dvd blu-ray vinyl scan open library food facts musicbrainz upcitemdb tmdb movie database show poster director key', render: () => <Rowed><BookLookupService /></Rowed> },
       { id: 'photos', under: 'Your own servers', title: 'Photos from Immich', words: 'immich pictures plans memories', render: () => <Rowed><PhotoLibraryService /></Rowed> },

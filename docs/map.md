@@ -558,11 +558,14 @@ Is with an API key, over the same `/api/...` addresses the pages use. It changes
 
 - Piece: `frontend/src/components/Search.jsx` (one answer shows as a big card with the full place path from `place` in
   the result; the mic shows only when the browser says its voice typing runs on the device, `SpeechRecognition.available`
-  with `processLocally`. No cloud service and no phone plugin)
+  with `processLocally`. No cloud service there. In the Android app the mic uses the phone's own voice typing through
+  `frontend/src/device/phoneVoice.js` and the plugin `@capacitor-community/speech-recognition`; that may send the sound
+  to Google, so it is off until turned on from the mic or in Settings (`frontend/src/components/PhoneVoice.jsx`,
+  section `voice-search`), kept per phone in this app's storage, and listed on What this app sends and the privacy check-up)
 - Routes: `server/src/everydayRoutes.ts` (`/api/search`)
 - Core: `core/src/search.ts`
 - Tests: `core/tests/search.test.ts`
-- Walk-throughs: `search`, `friendly-search`
+- Walk-throughs: `search`, `friendly-search` (the phone part uses a stand-in for the plugin, `window.lifeisTryPhoneVoice`)
 
 ### Tags
 

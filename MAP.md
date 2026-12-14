@@ -207,6 +207,7 @@ An Android build is heavy on the owner's PC. Run it on its own.
 | Groceries, pantry or recipes wrong | `core/src/kitchen.ts` (the big one), `shopping.ts`, `units.ts`, and the page in `frontend/src/pages/` |
 | The card after a shopping trip, or its use-by days, wrong | `core/src/trips.ts` (the card), `keepTimes.ts` (suggested days), `frontend/src/components/TripCard.jsx` |
 | The phone app won't open, or lost its data | `frontend/src/device/main.jsx`, `nativeDatabase.js`, `core/src/migrations.ts` |
+| The mic in search is missing, asks every time, or hears nothing in the Android app | `frontend/src/device/phoneVoice.js` (the switch, kept on the phone, and the plugin `@capacitor-community/speech-recognition`), the mic in `frontend/src/components/Search.jsx`, the Settings row in `frontend/src/components/PhoneVoice.jsx`. Walk-through `friendly-search` |
 | A part is missing on Android | `frontend/src/storeHold.js` (hidden on purpose) |
 | Play refuses the bundle | Is it signed (`keystore.properties` found)? Is the `versionCode` higher than Play's last one? See "The Android app" above. |
 | Morning reminders stopped | `core/src/reminders.ts`, `server/src/push.ts`; on the phone, `frontend/src/device/phoneReminders.js` |

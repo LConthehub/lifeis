@@ -2,10 +2,11 @@ import { useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { Link, useNavigate } from 'react-router-dom';
 import axios from 'axios';
-import { useDialogFocus } from './ui';
+import { buttonClass, quietButtonClass, useDialogFocus } from './ui';
 import { readSafeQuestion } from './SafeFor';
 import { t } from '../lang.js';
 import { Mark } from './Icon';
+import { PHONE_VOICE, phoneListen, phoneStopListening, phoneVoiceCan, phoneVoiceOn, setPhoneVoiceOn } from '../device/phoneVoice';
 
 const Recognition = typeof window !== 'undefined' ? (window.SpeechRecognition || window.webkitSpeechRecognition) : undefined;
 
@@ -13,7 +14,9 @@ const Recognition = typeof window !== 'undefined' ? (window.SpeechRecognition ||
  * Voice search, only where the voice is turned into words on this device. Some browsers send the audio to their maker's
  * servers (Chrome's usual voice typing sends it to Google), and a page cannot always tell. So the mic shows only when the
  * browser says it has its voice typing here on the device ("processLocally" and `available` say so). Otherwise it is hidden.
- * The phone app has no voice plugin, and its web view has no voice typing, so it never shows a mic.
+ * The Android app's web view has no voice typing, so there the mic uses the phone's own (device/phoneVoice.js). That may
+ * send the sound to Google, so it is off until the person turns it on, from the mic itself or in Settings, with the
+ * sentence on screen first.
  */
 function useLocalVoice() {
   const [ok, setOk] = useState(false);
@@ -22,6 +25,17 @@ function useLocalVoice() {
     if (Recognition && typeof Recognition.available === 'function') {
       Promise.resolve(Recognition.available({ langs: ['en-US'], processLocally: true })).then((state) => { if (!gone && state === 'available') setOk(true); }).catch(() => {});
     }
+    return () => { gone = true; };
+  }, []);
+  return ok;
+}
+
+/** In the Android app: whether the phone has voice typing to offer (on or off). */
+function usePhoneVoice() {
+  const [ok, setOk] = useState(false);
+  useEffect(() => {
+    let gone = false;
+    phoneVoiceCan().then((can) => { if (!gone) setOk(can); });
     return () => { gone = true; };
   }, []);
   return ok;
@@ -87,6 +101,28 @@ function SearchWindow({ onClose }) {
     heard.current = r;
     try { r.start(); setListening(true); } catch { setListening(false); }
   };
+  // The phone app's mic: asks first while voice search is off, then listens once per tap.
+  const phone = usePhoneVoice() && !voice;
+  const [phoneOn, setPhoneOn] = useState(phoneVoiceOn);
+  const [asking, setAsking] = useState(false);
+  const [voiceProblem, setVoiceProblem] = useState('');
+  const phoneBusy = useRef(false);
+  useEffect(() => () => { if (phoneBusy.current) phoneStopListening(); }, []);
+  const hearOnPhone = async () => {
+    if (phoneBusy.current) { phoneStopListening(); return; }
+    phoneBusy.current = true; setVoiceProblem(''); setListening(true);
+    try { const words = await phoneListen(); if (words) setQuery(words); } catch (e) { setVoiceProblem(e.message); }
+    phoneBusy.current = false; setListening(false);
+  };
+  const micTap = () => {
+    if (!phone) { speak(); return; }
+    if (!phoneOn) { setAsking(true); return; }
+    hearOnPhone();
+  };
+  const turnPhoneVoice = (on) => {
+    setPhoneVoiceOn(on); setPhoneOn(on); setAsking(false); setVoiceProblem('');
+    if (on) hearOnPhone(); else if (phoneBusy.current) phoneStopListening();
+  };
 
   useEffect(() => {
     const q = query.trim();
@@ -114,8 +150,8 @@ function SearchWindow({ onClose }) {
         <div className="flex items-center gap-3 border-b border-life-100 p-3 dark:border-life-700">
           <input autoFocus type="text" enterKeyHint="search" value={query} onChange={(e) => setQuery(e.target.value)} onKeyDown={keys} aria-label="Search everything"
             placeholder="A recipe, a thing, a place, a book, a job…" className="flex-1 bg-transparent px-2 py-2 text-gray-800 placeholder-gray-400 outline-none dark:text-life-50" />
-          {voice && (
-            <button type="button" onClick={speak} aria-pressed={listening} aria-label={listening ? 'Stop listening' : 'Search by voice'}
+          {(voice || phone) && (
+            <button type="button" onClick={micTap} aria-pressed={listening} aria-label={listening ? 'Stop listening' : 'Search by voice'}
               className={`flex min-h-11 min-w-11 items-center justify-center rounded-full ${listening ? 'bg-life-600 text-white' : 'text-life-700 hover:bg-life-50 dark:text-life-100 dark:hover:bg-life-700'}`}>
               <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="1.8" className="h-5 w-5" aria-hidden="true"><rect x="7" y="2" width="6" height="10" rx="3" /><path d="M4 9.5a6 6 0 0 0 12 0M10 15.5V18" strokeLinecap="round" /></svg>
             </button>
@@ -123,6 +159,22 @@ function SearchWindow({ onClose }) {
           <button type="button" onClick={onClose} aria-label="Close" className="flex min-h-11 min-w-11 items-center justify-center text-gray-400 hover:text-gray-700">✕</button>
         </div>
         {voice && <p data-voice-note className="border-b border-life-100 px-4 py-2 text-xs text-gray-600 dark:border-life-700 dark:text-life-200">The mic uses your device's own voice typing. Your voice stays on this device and is not sent anywhere.</p>}
+        {phone && phoneOn && (
+          <p data-voice-note data-phone-voice className="border-b border-life-100 px-4 py-2 text-xs text-gray-600 dark:border-life-700 dark:text-life-200">
+            The mic uses your phone's voice typing, which may send what you say to Google.{' '}
+            <button type="button" onClick={() => turnPhoneVoice(false)} className="inline-flex min-h-11 items-center text-life-600 underline dark:text-life-200">Turn off</button>
+          </p>
+        )}
+        {phone && !phoneOn && asking && (
+          <div data-phone-voice-ask role="group" aria-label="Turn on voice search" className="space-y-2 border-b border-life-100 px-4 py-3 text-sm text-gray-700 dark:border-life-700 dark:text-life-100">
+            <p><span className="font-medium">What it sends:</span> {PHONE_VOICE.sends}</p>
+            <div className="flex flex-wrap gap-2">
+              <button type="button" onClick={() => turnPhoneVoice(true)} className={buttonClass}>Turn on voice search</button>
+              <button type="button" onClick={() => setAsking(false)} className={quietButtonClass}>Not now</button>
+            </div>
+          </div>
+        )}
+        {voiceProblem && <p role="status" data-voice-problem className="border-b border-life-100 px-4 py-2 text-sm text-gray-700 dark:border-life-700 dark:text-life-100">{voiceProblem}</p>}
         <div className="flex gap-1 overflow-x-auto border-b border-life-100 px-3 py-2 dark:border-life-700" role="group" aria-label="What to search">
           {KINDS.map(([id, label]) => (
             <button key={id} type="button" onClick={() => setKind(id)} aria-pressed={kind === id}
