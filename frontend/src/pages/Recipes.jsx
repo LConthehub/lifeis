@@ -260,12 +260,15 @@ function FromPhoto({ onDraft }) {
       </label>
       {canWrite ? (
         <div className="space-y-1 rounded-lg bg-life-50 p-3 dark:bg-life-700">
-          <label className={`${quietButtonClass} inline-block cursor-pointer`}>
-            <Icon of="handwritten" /> {t("It's handwritten")} <AiBadge className="ml-1" />
+          <div className="flex flex-wrap gap-2">
+          <label className={`${quietButtonClass} flex-auto cursor-pointer sm:flex-none`}>
+            <Icon of="handwritten" /> {t("It's handwritten")}
             <input type="file" accept="image/*" multiple onChange={handwritten} disabled={progress !== null} className="sr-only" aria-label={t('Choose or take a photo of a handwritten recipe')} />
           </label>
-          {last.length > 0 && <button type="button" onClick={() => { setText(null); readHandwritten(last); }} disabled={progress !== null} className={`${quietButtonClass} ml-2 min-h-[44px]`} data-handwritten-same>{t('Use the same photo')} <AiBadge className="ml-1" /></button>}
+          {last.length > 0 && <button type="button" onClick={() => { setText(null); readHandwritten(last); }} disabled={progress !== null} className={`${quietButtonClass} flex-auto sm:flex-none`} data-handwritten-same>{t('Use the same photo')}</button>}
+          </div>
           <p className="text-xs text-gray-600 dark:text-life-200">
+            <AiBadge className="mr-1" />{' '}
             {helper.model ? t('Handwriting is read by the AI model you chose in Settings ({model}).', { model: helper.model }) : t('Handwriting is read by the AI model you chose in Settings.')}
             {' '}{helper.local ? t("It is on your own computer or network, so the photo doesn't leave home.") : t('It is a cloud AI: the photo is sent to it, and nothing else is.')}
             {' '}{t('It copies out what is written; check it against the card before saving.')}
