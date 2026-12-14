@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
-import { dateLocale, t } from '../lang.js';
+import { dateLocale, said, t } from '../lang.js';
 import { isUnreached, markTold, UNREACHED } from '../reach.js';
 
 export const inputClass = 'min-h-11 w-full rounded-xl border border-life-200 bg-card px-3 py-2 text-sm text-gray-800 focus:border-life-500 focus:outline-none focus:ring-2 focus:ring-life-200 dark:border-life-700 dark:bg-life-800 dark:text-life-50';
@@ -44,8 +44,8 @@ export function errorMessage(err, fallback) {
   markTold(err);
   if (isUnreached(err)) return t(UNREACHED);
   const d = err?.response?.data?.detail;
-  if (typeof d === 'string') return d;
-  if (Array.isArray(d) && d[0]?.msg) return d[0].msg;
+  if (typeof d === 'string') return said(d);
+  if (Array.isArray(d) && d[0]?.msg) return said(d[0].msg);
   return fallback;
 }
 

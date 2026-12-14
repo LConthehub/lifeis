@@ -31,10 +31,11 @@ const server = spawn(process.execPath, ['server/src/main.ts'], { cwd: root, stdi
   env: { ...process.env, DATA_DIR: data, PORT: String(port), HOST: '127.0.0.1', STATIC_DIR: 'frontend/dist', DEMO_MODE: '1', DEMO_PASSWORD: 'a-demo-password-for-walk-throughs' } });
 for (let i = 0; i < 100; i += 1) { try { if ((await fetch(`${base}/api/health`)).ok) break; } catch { /* not up yet */ } await new Promise((r) => setTimeout(r, 200)); }
 
-const PAGES = ['/', '/calendar', '/routines', '/plans', '/plans/holidays', '/plans/trips', '/projects', '/activities', '/medicines', '/care', '/checkups', '/measures', '/incidents',
-  '/week', '/groceries', '/recipes', '/pantry', '/prices', '/manual', '/things', '/things/1', '/things/upkeep', '/things/places', '/things/map', '/things/tags', '/things/report', '/things/fill', '/things/stickers', '/things/guns', '/pets', '/garden', '/renting', '/licenses', '/services', '/walk-through',
-  '/money', '/budgeting', '/splits', '/media', '/media/lists', '/media/print', '/media/servers', '/jottings', '/check-in', '/mail', '/privacy', '/trash', ...(process.env.PAGES ?? '').split(',').filter(Boolean)];
-const SETTINGS = ['home', 'look', 'people', 'account', 'ai', 'tools', 'connections', 'data', 'reminders', 'kitchen', 'about'];
+const PAGES = ['/', '/calendar', '/routines', '/plans', '/plans/holidays', '/plans/trips', '/projects', '/projects/1', '/medicines', '/care', '/checkups', '/measures', '/incident-log', '/check-in',
+  '/week', '/groceries', '/recipes', '/recipes/1', '/pantry', '/prices', '/manual', '/manual/services', '/things', '/things/1', '/things/kinds', '/things/upkeep', '/things/upkeep/1', '/things/upkeep/chart', '/things/places', '/things/places/1', '/things/places/1/map', '/things/places/1/fill', '/things/places/1/walk',
+  '/things/activities', '/things/packing', '/things/pets', '/things/pets/1', '/things/licenses', '/things/renting', '/things/renting/print', '/things/report', '/things/stickers', '/things/guns/print', '/garden', '/tags',
+  '/money', '/money/income', '/money/goals', '/money/splits', '/money/year', '/media', '/media/1', '/media/books', '/media/ebooks', '/media/audiobooks', '/media/lists', '/media/print', '/media/connections', '/media/servers', '/jottings', '/mail', '/privacy-check', '/what-this-app-sends', ...(process.env.PAGES ?? '').split(',').filter(Boolean)];
+const SETTINGS = ['home', 'people', 'account', 'ai', 'tools', 'connections', 'data', 'reminders'];
 // Common English words that are not also Spanish ones. A line with two of them is worth a look; what the demo's people wrote is in there too.
 const ENGLISH = /\b(the|and|you|your|with|for|from|this|that|is|are|was|not|yet|when|what|to|of|it|on|in|by|due|last|next|ago|days?|weeks?|left|add|nothing)\b/gi;
 const browser = await chromium.launch(browserChoice);

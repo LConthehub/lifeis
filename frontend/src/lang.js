@@ -41,6 +41,50 @@ export function t(english, values) {
 /** One English word with two meanings ("On" a date, "On" for a switch): the list has it under 'On|date', and English shows "On". */
 export const tIn = (meaning, english) => { const found = WORDS[language]?.[`${english}|${meaning}`]; return typeof found === 'string' ? found : english; };
 
+// Sentences Life Is itself writes (errors, "Was due Nov 17", what a service is sent) arrive in English, already filled in.
+// The list has them under the English with numbered holes: 'Was due {1}': 'Era para el {1}'. The longest fixed words win.
+let patterns = null;
+function saidPatterns() {
+  if (patterns) return patterns;
+  patterns = Object.entries(WORDS[language] ?? {}).filter(([key, value]) => typeof value === 'string' && /\{\d+\}/.test(key)).map(([key, value]) => {
+    const names = [...key.matchAll(/\{(\d+)\}/g)].map((m) => m[1]);
+    const fixed = key.split(/\{\d+\}/);
+    return { value, names, size: fixed.join('').length, find: new RegExp(`^${fixed.map((part) => part.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).join('([\\s\\S]+?)')}$`) };
+  }).sort((a, b) => b.size - a.size);
+  return patterns;
+}
+// A short date the core wrote in English ("Dec 3", "Dec 3, 2026", "Mon, March 4"), written the way the chosen language writes it.
+const MONTH_WORDS = ['jan', 'feb', 'mar', 'apr', 'may', 'jun', 'jul', 'aug', 'sep', 'oct', 'nov', 'dec'];
+const DAY_WORDS = ['mon', 'tue', 'wed', 'thu', 'fri', 'sat', 'sun'];
+const SHORT_DATE = /^(?:(Mon|Tue|Wed|Thu|Fri|Sat|Sun)[a-z]*, )?(Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)([a-z]*) (\d{1,2})(?:, (\d{4}))?$/;
+export function saidDate(english) {
+  if (typeof english !== 'string') return english;
+  const m = SHORT_DATE.exec(english);
+  if (!m) return english;
+  const [, weekday, month, rest, day, year] = m;
+  const monthNumber = MONTH_WORDS.indexOf(month.toLowerCase());
+  // A real day of the month only (2024 is a leap year, so Feb 29 is one); anything else is left as it was written.
+  const at = new Date(Date.UTC(year ? Number(year) : 2024, monthNumber, Number(day)));
+  if (at.getUTCMonth() !== monthNumber || at.getUTCDate() !== Number(day)) return english;
+  const locale = dateLocale();
+  const words = at.toLocaleDateString(locale, { day: 'numeric', month: rest ? 'long' : 'short', ...(year ? { year: 'numeric' } : {}), timeZone: 'UTC' });
+  if (!weekday) return words;
+  const named = new Date(Date.UTC(2024, 0, 1 + DAY_WORDS.indexOf(weekday.toLowerCase()))).toLocaleDateString(locale, { weekday: english.split(',')[0].length > 3 ? 'long' : 'short', timeZone: 'UTC' });
+  return `${named}, ${words}`;
+}
+
+/** A sentence from Life Is itself, in the chosen language. Never for what a person wrote: give it only the app's own words. */
+export function said(english) {
+  if (typeof english !== 'string' || !WORDS[language]) return english;
+  const whole = WORDS[language][english];
+  if (typeof whole === 'string') return whole;
+  for (const { value, names, find } of saidPatterns()) {
+    const m = find.exec(english);
+    if (m) return value.replace(/\{(\d+)\}/g, (hole, name) => saidDate(m[names.indexOf(name) + 1]) ?? hole);
+  }
+  return english;
+}
+
 const forms = new Intl.PluralRules(language);
 export function plural(n, one, other, values) {
   const found = WORDS[language]?.[other];
