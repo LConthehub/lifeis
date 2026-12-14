@@ -71,7 +71,7 @@ Only the parts you chose in step 3 above show up. You can change that in Setting
 
 **The ticker.** The stripe under the top bar can scroll a few short lines: your next planned meal, your next reminder and what is running low. It is off until you turn it on. Open **Settings › Look** and check **Show a ticker under the top bar**. **Pause** stops the scrolling, and **Play** starts it. If your device asks for less motion, nothing scrolls: the lines show one at a time. With nothing to say there is no band, only the usual stripe. The ticker reads your own things on your own Life Is and sends nothing anywhere. A kid sees only what they can already open. A helper sees no lines, because the plan and the pantry are not shared with helpers.
 
-**Language.** Open **Settings › Look** and pick a **Language**. Spanish covers the kitchen and Home so far, and Russian and Turkish cover the menus and Groceries. Anything not translated yet shows in English. Dates follow the language you pick, not the phone's.
+**Language.** Open **Settings › Look** and pick a **Language**. Spanish covers the whole app, and Russian and Turkish cover the menus and Groceries. Anything not translated yet shows in English. Dates follow the language you pick, not the phone's.
 
 ## Finding things
 

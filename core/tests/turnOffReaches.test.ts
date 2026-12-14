@@ -78,13 +78,14 @@ it('recall checks skip a turned-off adult', async () => {
 it('keys made for a kid by a turned-off adult end, and the kid sign-ins they made are named so the admin can change those passwords', async () => {
   const kid = await person('kiddo', `kid,${jo}`);
   const helper = await person('sitter', `helper,${jo}`);
+  await person('hallway', `family,${jo}`);
   await db.run("INSERT INTO api_keys (owner_id, made_by, name, key_hash, hint, grants, created_at) VALUES (?, ?, 'Kid key', 'h1', 'abcd', '{}', 'now')", [kid, jo]);
   await db.run("INSERT INTO api_keys (owner_id, name, key_hash, hint, grants, created_at) VALUES (?, 'Mine', 'h2', 'abcd', '{}', 'now')", [jo]);
   await db.run("INSERT INTO api_keys (owner_id, name, key_hash, hint, grants, created_at) VALUES (?, 'Not theirs', 'h3', 'abcd', '{}', 'now')", [admin]);
   const done = await turnOffAdult(db, admin, jo, clock);
   expect((await db.all<{ name: string; is_on: number }>('SELECT name, is_on FROM api_keys ORDER BY id')).map((k) => [k.name, k.is_on])).toEqual([['Kid key', 0], ['Mine', 0], ['Not theirs', 1]]);
   // Their kid and helper sign-ins keep working (they are not ended), and the admin is told whose passwords to change.
-  expect(done.change_passwords.sort()).toEqual(['kiddo', 'sitter']);
+  expect(done.change_passwords.sort()).toEqual(['hallway', 'kiddo', 'sitter']);
   expect(await db.get('SELECT 1 AS x FROM users WHERE id IN (?, ?) AND turned_off_at IS NOT NULL', [kid, helper])).toBeUndefined();
 });
 
