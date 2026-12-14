@@ -15,7 +15,7 @@ const touch = 'min-h-[44px]';
 export function HouseholdPeople() {
   const [home, setHome] = useState(null);
   const [error, setError] = useState('');
-  const [said, setSaid] = useState('');
+  const [note, setNote] = useState('');
   const [chargeError, setChargeError] = useState('');
   const [child, setChild] = useState('');
   const [pet, setPet] = useState('');
@@ -27,8 +27,8 @@ export function HouseholdPeople() {
   useEffect(() => { load(); }, [load]);
 
   const attempt = async (work, ok = '', fail = setError) => {
-    setError(''); setChargeError(''); setSaid('');
-    try { await work(); if (ok) setSaid(ok); await load(); } catch (err) { fail(errorMessage(err, t("That didn't work"))); }
+    setError(''); setChargeError(''); setNote('');
+    try { await work(); if (ok) setNote(ok); await load(); } catch (err) { fail(errorMessage(err, t("That didn't work"))); }
   };
   const addChild = (e) => { e.preventDefault(); attempt(async () => { await axios.post('/api/things/upkeep/members', { name: child }); setChild(''); }, t('Added.')); };
   const addPet = (e) => { e.preventDefault(); attempt(async () => { await axios.post('/api/things/pets', { name: pet }); setPet(''); }, t('Added.')); };
@@ -135,7 +135,7 @@ export function HouseholdPeople() {
 
       <KindsOfSignIn home={home} reload={load} />
 
-      {said && <p className="text-sm text-gray-700 dark:text-life-100" role="status">{said}</p>}
+      {note && <p className="text-sm text-gray-700 dark:text-life-100" role="status">{note}</p>}
       {error && <p className="text-sm text-red-600" role="alert">{error}</p>}
     </section>
   );
