@@ -87,7 +87,7 @@ for (const width of [375, 1180]) {
   check(`${width}: the camera button takes keyboard focus and shows it`, await camera.locator('input').evaluate((el) => document.activeElement === el) && await camera.evaluate((el) => getComputedStyle(el).boxShadow !== 'none'));
   check(`${width}: it fits with no sideways scroll`, !(await sideways()));
   await shoot('home-field');
-  check(`${width}: the privacy note says a receipt, recipe or note is read on this device and only a sign or item goes to the AI`, /A photo of a receipt, recipe or note is read on this device\./.test(await home.innerText()) && /Only a price sign or item photo goes to the AI\./.test(await home.innerText()), await home.innerText());
+  check(`${width}: the privacy note says a receipt, recipe or note is read on this device and only a sign or item goes to the AI`, /A photo of a receipt, recipe or note is read on this device\./.test(await home.innerText()) && /A price sign or item goes to the AI, and so does handwriting if you ask for that\./.test(await home.innerText()), await home.innerText());
 
   // ---- the choice, and Cancel ----
   await give(null, RECEIPT);
