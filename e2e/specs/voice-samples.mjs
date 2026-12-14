@@ -557,9 +557,9 @@ await page.getByRole('button', { name: 'Edit food' }).click(); await wait(500);
 await page.getByRole('dialog').locator('form').screenshot({ path: shots + '/voice-' + prefix + '-pantry-form-375.png' });
 if (voiceChecks) {
   // Deleting that fails says so, and the food is still there.
-  await page.route('**/api/kitchen/pantry/*', (route) => (route.request().method() === 'DELETE' ? route.abort() : route.continue()));
+  await page.route('**/api/kitchen/pantry/*', (route) => (route.request().method() === 'DELETE' ? route.fulfill({ status: 500 }) : route.continue()));
   await page.getByRole('dialog').getByRole('button', { name: 'Delete' }).click(); await wait(600);
-  check('Pantry: a delete that cannot reach Life Is says so, and keeps the form open', /Life Is can't be reached right now\./.test(await page.getByRole('dialog').innerText()));
+  check('Pantry: a delete that fails says so, and keeps the form open', /Couldn't delete it\. Try again\./.test(await page.getByRole('dialog').innerText()));
   await page.unroute('**/api/kitchen/pantry/*');
 }
 await page.keyboard.press('Escape'); await wait(300);

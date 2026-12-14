@@ -131,11 +131,12 @@ export function installReach({ axios, document, window, t = (x) => x, lockAfterM
     if (!unreached && !(change && typeof detail === 'string')) return Promise.reject(err);
     // After a moment, so a page that shows its own message (and says so) is the only one that speaks.
     // The same lost connection can fail two requests at once (an add, and the suggestions under the box): one message is enough.
+    // Only a read is left unsaid. A change that was not saved is always said, whatever else was told a moment ago.
     const failedAt = Date.now();
     setTimeout(() => {
       if (err.toldAlready) return;
       err.toldAlready = true;
-      if (unreached && toldUnreachedAt >= failedAt - SAME_MOMENT) return;
+      if (unreached && !change && toldUnreachedAt >= failedAt - SAME_MOMENT) return;
       say(unreached ? t(UNREACHED) : detail);
     }, waitMs);
     return Promise.reject(err);

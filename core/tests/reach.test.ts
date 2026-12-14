@@ -57,8 +57,7 @@ describe('when Life Is cannot be reached', () => {
     markTold(err);
     vi.advanceTimersByTime(500);
     expect(s.added).toHaveLength(0);
-    // Later, a new failure nobody told of is said as usual.
-    vi.advanceTimersByTime(5000);
+    // Another change that was not saved is still said, even in the same moment.
     await s.fail(down(s.start({ url: '/api/kitchen/grocery/3', method: 'delete' })));
     vi.advanceTimersByTime(500);
     expect(s.added).toHaveLength(1);
