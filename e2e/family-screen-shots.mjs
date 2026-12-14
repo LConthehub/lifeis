@@ -116,6 +116,8 @@ try {
   await signIn(page, 'owner');
   await page.getByLabel('Password').waitFor({ state: 'detached' }); // signed in, before moving on
   await page.waitForSelector('main');
+  await page.getByRole('dialog').getByRole('button', { name: 'Set up Life Is' }).click(); // the first-time window
+  await page.waitForTimeout(1500);
   await page.goto(base + '/settings/people');
   const block = page.locator('[data-family-screen-settings]');
   await block.scrollIntoViewIfNeeded({ timeout: 15000 }).catch(async (e) => { await page.screenshot({ path: path.join(out, 'family-settings-missing.png') }); throw e; });
