@@ -125,7 +125,7 @@ export async function recallsDue(db: Db, clock: Clock): Promise<number[]> {
   const now = clock().getTime();
   const rows = await db.all<{ user_id: number; checked: string | null }>(
     `SELECT s.user_id, (SELECT c.value FROM user_settings c WHERE c.user_id = s.user_id AND c.key = ?) AS checked
-     FROM user_settings s WHERE s.key = ? AND s.value = '1' ORDER BY s.user_id`, [CHECKED, ON]);
+     FROM user_settings s JOIN users u ON u.id = s.user_id AND u.turned_off_at IS NULL WHERE s.key = ? AND s.value = '1' ORDER BY s.user_id`, [CHECKED, ON]);
   return rows.filter((r) => { const at = r.checked ? Date.parse(r.checked) : NaN; return !(now - at <= WEEK); }).map((r) => r.user_id);
 }
 

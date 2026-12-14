@@ -35,6 +35,7 @@ import { kitchen } from './kitchen.ts';
 import { countDose, showsNames } from './medicines.ts';
 import { clockWords, GRACE_MINUTES } from './prep.ts';
 import { Problem } from './problem.ts';
+import { isTurnedOff } from './turnOff.ts';
 import { reminders, zoneNow, type Channel, type Digest, type ReminderTools } from './reminders.ts';
 import { addDays, clean, dayNumber, labelKey, stamp, todayOf, type Clock } from './small.ts';
 import { attachTags, onlyTagged, unlink, type TagRef } from './tags.ts';
@@ -912,6 +913,7 @@ export async function routinesDue(db: Db, now: Date, tools: ReminderTools): Prom
     const theirs = reminders(db, row.user_id, clock, tools);
     const s = await theirs.settings();
     if (!s.email && !s.ntfy && !s.push) continue;
+    if (await isTurnedOff(db, row.user_id)) continue;
     let here: { day: string; time: string };
     try { here = zoneNow(now, s.zone); } catch { continue; }
     const mine = routines(db, row.user_id, Object.assign(() => now, { today: () => here.day }));

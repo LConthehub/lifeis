@@ -31,4 +31,5 @@ export default {
   'Switching…': 'Cambiando…',
   'Switch to the older data': 'Cambiar a los datos anteriores',
   "Couldn't switch. Nothing was changed.": 'No se pudo cambiar. No se modificó nada.',
+  'The sign-ins {by} made for {names} still work. Change those passwords, or remove those sign-ins.': 'Los inicios de sesión que {by} hizo para {names} siguen funcionando. Cambia esas contraseñas o quita esos inicios de sesión.',
 };

@@ -20,6 +20,7 @@ export function HouseholdPeople() {
   const [pet, setPet] = useState('');
   const [renaming, setRenaming] = useState(null);
   const [name, setName] = useState('');
+  const [leftOn, setLeftOn] = useState(null); // the kid and helper sign-ins a turned-off adult made, which still work
 
   const load = useCallback(() => axios.get('/api/household').then(({ data }) => setHome(data)).catch((err) => setError(errorMessage(err, "Couldn't load the household"))), []);
   useEffect(() => { load(); }, [load]);
@@ -38,7 +39,11 @@ export function HouseholdPeople() {
   const charge = (a, inCharge) => attempt(() => axios.put(`/api/household/in-charge/${a.id}`, { in_charge: inCharge }), '', setChargeError);
   const turnOff = (a, off) => {
     if (off && !window.confirm(t('Turn off {name}? They are signed out everywhere, and their keys, connections, webhooks, links, passkeys and single sign-on stop for good. What they added stays. You can turn them back on, but they will need to sign in and make new keys.', { name: a.name }))) return;
-    attempt(() => axios.put(`/api/household/turned-off/${a.id}`, { off }), '', setChargeError);
+    setLeftOn(null);
+    attempt(async () => {
+      const { data } = await axios.put(`/api/household/turned-off/${a.id}`, { off });
+      if (off && data.change_passwords?.length) setLeftOn({ by: a.name, names: data.change_passwords });
+    }, '', setChargeError);
   };
   const join = (o) => attempt(() => axios.post('/api/household/join', { kind: o.kind, keep: o.keep, drop: o.drop }), `${o.name} is one now.`);
   const apart = (o) => attempt(() => axios.post('/api/household/apart', { kind: o.kind, keep: o.keep, drop: o.drop }));
@@ -65,6 +70,10 @@ export function HouseholdPeople() {
 
       {home.proxy_warning && (
         <p className="rounded-lg bg-honey-100 px-3 py-2 text-sm text-honey-700" role="status" data-proxy-warning>{t('Visitors are reaching Life Is through a web server it was not told to trust, so they all look like one address. Guessing is slowed for each username, not for the whole home. To count visitors one by one, set TRUSTED_PROXY to that server\'s address (see Troubleshooting in the guide).')}</p>
+      )}
+
+      {leftOn && (
+        <p className="rounded-lg bg-honey-100 px-3 py-2 text-sm text-honey-700" role="status" data-change-passwords>{t('The sign-ins {by} made for {names} still work. Change those passwords, or remove those sign-ins.', { by: leftOn.by, names: leftOn.names.join(', ') })}</p>
       )}
 
       <div className="space-y-2">

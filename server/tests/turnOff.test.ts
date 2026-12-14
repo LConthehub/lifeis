@@ -146,3 +146,24 @@ it('the last admin cannot be turned off, and a second admin makes it possible', 
   // Turning the other admin off, then the asker is the last admin standing: still refused to turn themselves off.
   expect((await admin.put(`/api/household/turned-off/${adminId}`, { off: true })).status).toBe(400);
 });
+
+it('a key a turned-off adult made for a kid stops, the kid sign-in is left but the admin is told to change its password', async () => {
+  const { admin, second, secondId } = await people();
+  const children = (await second.post('/api/things/upkeep/members', { name: 'Charlie' })).json as { id: number; name: string }[];
+  const child = children.find((c) => c.name === 'Charlie')!;
+  expect((await second.post('/api/household/signins', { kind: 'kid', username: 'charlie', password: PASSWORD, child: child.id })).status).toBe(201);
+  const kidId = (await second.get('/api/api-keys')).json.kids[0].id as number;
+  const made = await second.post('/api/api-keys', { name: 'Hall display', grants: { groceries: 'change' }, for_kid: kidId, password: PASSWORD });
+  expect(made.status).toBe(201);
+  const key = made.json.key as string;
+  expect((await script(key).get('/api/kitchen/grocery')).status).toBe(200);
+  const done = await admin.put(`/api/household/turned-off/${secondId}`, { off: true });
+  expect(done.status).toBe(200);
+  expect(done.json.change_passwords).toEqual(['Charlie']);
+  expect((await script(key).get('/api/kitchen/grocery')).status).toBe(401);
+  // Even if the key were somehow switched back on, a maker who is off keeps it refused.
+  await database.db.run('UPDATE api_keys SET is_on = 1');
+  expect((await script(key).get('/api/kitchen/grocery')).status).toBe(401);
+  // The kid's own sign-in was not ended.
+  expect((await visitor().post('/api/auth/login', { username: 'charlie', password: PASSWORD })).status).toBe(200);
+});

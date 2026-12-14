@@ -43,9 +43,10 @@ export function householdRoutes(db: Db): Route[] {
     }],
     // The admin turns an adult off (every way in ends, their records stay) or back on (core/'s turnOff.ts).
     ['PUT', at('household/turned-off/:id'), async (c) => {
-      if (read.yesNo(c.body, 'off')) await turnOffAdult(db, c.user.id, c.id, c.clock);
+      let change_passwords: string[] = [];
+      if (read.yesNo(c.body, 'off')) change_passwords = (await turnOffAdult(db, c.user.id, c.id, c.clock)).change_passwords;
       else await turnOnAdult(db, c.user.id, c.id);
-      return { json: { adults: await mine(c).adults() } };
+      return { json: { adults: await mine(c).adults(), change_passwords } };
     }],
     ['PUT', at('household/in-charge/:id'), async (c) => ({ json: await mine(c).setInCharge(c.id, read.yesNo(c.body, 'in_charge')) })],
     // A child or pet is renamed by any adult.

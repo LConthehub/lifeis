@@ -26,6 +26,7 @@ import { kitchen } from './kitchen.ts';
 import { mail, type Postbox } from './mail.ts';
 import { medicines } from './medicines.ts';
 import { Problem } from './problem.ts';
+import { isTurnedOff } from './turnOff.ts';
 import { renters } from './renters.ts';
 import { start } from './start.ts';
 import { wishlist } from './wishlist.ts';
@@ -326,6 +327,8 @@ export function reminders(db: Db, owner: number, clock: Clock = () => new Date()
 
   /** Send a digest the ways asked for (or one way). Says which went, and what went wrong with any that didn't. */
   async function send(d: Digest, only?: Channel): Promise<{ sent: Channel[]; problems: string[] }> {
+    // Someone an admin turned off is reached no way at all: not email, not ntfy, not their phone.
+    if (await isTurnedOff(db, owner)) return { sent: [], problems: [] };
     const s = await settings();
     const sent: Channel[] = [];
     const problems: string[] = [];
@@ -468,6 +471,7 @@ export async function remindersDue(db: Db, now: Date, tools: ReminderTools): Pro
     let s: ReminderSettings;
     try { s = { ...DEFAULTS, ...(JSON.parse(row.value) as Partial<ReminderSettings>) }; } catch { continue; }
     if (!s.email && !s.ntfy && !s.push) continue;
+    if (await isTurnedOff(db, row.user_id)) continue;
     let here: { day: string; time: string };
     try { here = zoneNow(now, s.zone); } catch { continue; }
     if (here.time < s.time || s.last_sent === here.day) continue;
