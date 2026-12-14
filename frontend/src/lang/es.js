@@ -349,7 +349,7 @@ export default {
 
   // Prices.
   'What it cost ({sign})': 'Cuánto costó ({sign})',
-  'For': 'Por',
+  'For': 'Para',
   'The size you bought': 'El tamaño que compraste',
   'With a size, stores and package sizes can be compared for one ounce, pound or each.': 'Con el tamaño se pueden comparar tiendas y envases por onza, libra o unidad.',
   "This is last time's price, standing in. Saving it here records it as what you paid today.": 'Es el precio de la última vez. Si lo guardas, queda como lo pagado hoy.',

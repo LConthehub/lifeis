@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import axios from 'axios';
 import { Link } from 'react-router-dom';
 import Modal, { inputClass, quietButtonClass, cardClass, errorMessage } from './ui';
+import { t } from '../lang.js';
 
 const SHOWN = 30;
 
@@ -21,7 +22,7 @@ export default function ThingLinks({ item }) {
 
   const remove = async (link) => {
     setError('');
-    try { setView((await axios.delete(`/api/things/items/${id}/links/${link.link_id}`)).data); } catch (err) { setError(errorMessage(err, "Couldn't take that link away")); }
+    try { setView((await axios.delete(`/api/things/items/${id}/links/${link.link_id}`)).data); } catch (err) { setError(errorMessage(err, t("Couldn't take that link away"))); }
   };
 
   const part = (role, title, list, add) => (
@@ -32,12 +33,12 @@ export default function ThingLinks({ item }) {
       </div>
       {list.length > 0 && (
         <ul className="divide-y divide-life-50 dark:divide-life-700">
-          {list.map((t) => (
-            <li key={t.link_id} className="flex flex-wrap items-center gap-x-3 py-1 text-sm" data-linked={t.id}>
-              <Link to={`/things/${t.id}`} className="flex min-h-[44px] min-w-0 flex-1 items-center break-words text-life-700 underline dark:text-life-100">
-                {t.name}{t.gone ? ' (gone)' : ''}<span className="ml-2 text-xs text-gray-500 dark:text-life-300">{t.kind}</span>
+          {list.map((linked) => (
+            <li key={linked.link_id} className="flex flex-wrap items-center gap-x-3 py-1 text-sm" data-linked={linked.id}>
+              <Link to={`/things/${linked.id}`} className="flex min-h-[44px] min-w-0 flex-1 items-center break-words text-life-700 underline dark:text-life-100">
+                {linked.name}{linked.gone ? ` ${t('(gone)')}` : ''}<span className="ml-2 text-xs text-gray-500 dark:text-life-300">{linked.kind}</span>
               </Link>
-              <button type="button" onClick={() => remove(t)} className="inline-flex min-h-[44px] items-center px-2 text-life-600 underline dark:text-life-200" aria-label={`Remove the link to ${t.name}`}>Remove</button>
+              <button type="button" onClick={() => remove(linked)} className="inline-flex min-h-[44px] items-center px-2 text-life-600 underline dark:text-life-200" aria-label={t('Remove the link to {name}', { name: linked.name })}>{t('Remove')}</button>
             </li>
           ))}
         </ul>
@@ -46,12 +47,12 @@ export default function ThingLinks({ item }) {
   );
 
   return (
-    <section className={`${cardClass} space-y-3`} aria-label="Power links" data-links>
-      {part('powers', 'Powers', view.powers, 'Link a thing')}
-      {part('charged_by', 'Charged by', view.charged_by, 'Link a charger')}
+    <section className={`${cardClass} space-y-3`} aria-label={t('Power links')} data-links>
+      {part('powers', t('Powers'), view.powers, t('Link a thing'))}
+      {part('charged_by', t('Charged by'), view.charged_by, t('Link a charger'))}
       {error && <p className="text-sm text-red-600" role="alert">{error}</p>}
       {picking && (
-        <Modal title={picking === 'powers' ? `What does ${item.name} power?` : `What charges ${item.name}?`} onClose={() => setPicking(null)}>
+        <Modal title={picking === 'powers' ? t('What does {name} power?', { name: item.name }) : t('What charges {name}?', { name: item.name })} onClose={() => setPicking(null)}>
           <Picker item={item} taken={new Set([...view.powers, ...view.charged_by].map((t) => t.id))} role={picking} onDone={(v) => { setView(v); setPicking(null); }} />
         </Modal>
       )}
@@ -76,13 +77,13 @@ function Picker({ item, taken, role, onDone }) {
   const list = (found ?? []).filter((t) => t.id !== item.id && !taken.has(t.id));
   const pick = async (other) => {
     setError('');
-    try { onDone((await axios.post(`/api/things/items/${item.id}/links`, { other: other.id, role })).data); } catch (err) { setError(errorMessage(err, "Couldn't link that")); }
+    try { onDone((await axios.post(`/api/things/items/${item.id}/links`, { other: other.id, role })).data); } catch (err) { setError(errorMessage(err, t("Couldn't link that"))); }
   };
   return (
     <div className="space-y-3">
-      <input autoFocus type="search" value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search your things" aria-label="Search your things" className={`${inputClass} min-h-[44px]`} data-link-search />
-      {found === null ? <p className="text-sm text-gray-600 dark:text-life-200">Looking…</p>
-        : list.length === 0 ? <p className="text-sm text-gray-600 dark:text-life-200">{q.trim() ? 'No other thing matches.' : 'No other things yet.'}</p>
+      <input autoFocus type="search" value={q} onChange={(e) => setQ(e.target.value)} placeholder={t('Search your things')} aria-label={t('Search your things')} className={`${inputClass} min-h-[44px]`} data-link-search />
+      {found === null ? <p className="text-sm text-gray-600 dark:text-life-200">{t('Looking…')}</p>
+        : list.length === 0 ? <p className="text-sm text-gray-600 dark:text-life-200">{q.trim() ? t('No other thing matches.') : t('No other things yet.')}</p>
         : (
           <ul className="divide-y divide-life-50 dark:divide-life-700" data-link-results>
             {list.slice(0, SHOWN).map((t) => (
@@ -94,7 +95,7 @@ function Picker({ item, taken, role, onDone }) {
             ))}
           </ul>
         )}
-      {list.length > SHOWN && <p className="text-xs text-gray-500 dark:text-life-300">Showing the first {SHOWN}. Search to narrow it down.</p>}
+      {list.length > SHOWN && <p className="text-xs text-gray-500 dark:text-life-300">{t('Showing the first {n}. Search to narrow it down.', { n: SHOWN })}</p>}
       {error && <p className="text-sm text-red-600" role="alert">{error}</p>}
     </div>
   );

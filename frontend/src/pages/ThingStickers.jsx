@@ -5,7 +5,8 @@ import { buttonClass, cardClass } from '../components/ui';
 import { serverOrigin } from '../where';
 import { PrintInk, PrintStyleChoice } from '../print/PrintFrame';
 import { searchNow } from '../browserDemo.js';
-import { dateLocale } from '../lang.js';
+import { rich } from '../components/Rich';
+import { dateLocale, t } from '../lang.js';
 
 /** What a thing's sticker carries: an address ending in /t/ and its code, so a phone's camera opens it. */
 export const thingStickerAddress = (code) => `${serverOrigin()}/t/${code}`;
@@ -40,7 +41,7 @@ export function ThingStickersPage() {
     if (batchId) {
       if (!batch) return;
       const n = Math.max(1, Math.min(120, Math.floor(Number(copies)) || 1));
-      const made = Array.from({ length: n }, (_, i) => ({ code: `b${batch.id}-${i + 1}`, name: batch.what, line: `Put up ${longDate(batch.made_on)}`, address: batchAddress(batch.id), place: null }));
+      const made = Array.from({ length: n }, (_, i) => ({ code: `b${batch.id}-${i + 1}`, name: batch.what, line: t('Put up {day}', { day: longDate(batch.made_on) }), address: batchAddress(batch.id), place: null }));
       setStickers(made);
       (async () => {
         const { qrPicture } = await import('../qr.js');
@@ -57,7 +58,7 @@ export function ThingStickersPage() {
         made = (await axios.get('/api/things/stickers/blank', { params: { count: blank } })).data.map((code) => ({ code, name: '', place: null }));
       } else {
         const wanted = ids ? ids.split(',').map(Number).filter(Boolean)
-          : (await axios.get('/api/things/items', { params: { place_id: place } })).data.map((t) => t.id);
+          : (await axios.get('/api/things/items', { params: { place_id: place } })).data.map((thing) => thing.id);
         made = wanted.length ? (await axios.post('/api/things/stickers', { ids: wanted })).data : [];
       }
       setStickers(made);
@@ -73,34 +74,34 @@ export function ThingStickersPage() {
   return (
     <div className="space-y-4">
       <div className="space-y-3 print:hidden">
-        <Link to={batchId ? '/pantry' : '/things'} className="inline-flex min-h-11 items-center text-sm text-life-600 hover:underline dark:text-life-200">{batchId ? '← Pantry' : '← Things'}</Link>
+        <Link to={batchId ? '/pantry' : '/things'} className="inline-flex min-h-11 items-center text-sm text-life-600 hover:underline dark:text-life-200">{batchId ? `← ${t('Pantry')}` : `← ${t('Things')}`}</Link>
         <div className="flex flex-wrap items-center gap-2">
-          <h1 className="mr-auto text-xl font-semibold text-life-800 dark:text-life-50">{batchId ? (batch ? `Labels for ${batch.what}` : 'Jar labels') : blank ? 'Blank stickers for things' : 'Stickers for your things'}</h1>
+          <h1 className="mr-auto text-xl font-semibold text-life-800 dark:text-life-50">{batchId ? (batch ? t('Labels for {what}', { what: batch.what }) : t('Jar labels')) : blank ? t('Blank stickers for things') : t('Stickers for your things')}</h1>
           {batchId > 0 && batch && (
             <label className="flex items-center gap-2 text-sm text-gray-800 dark:text-life-50">
-              How many
-              <input type="number" inputMode="numeric" min="1" max="120" step="1" value={copies} onChange={(e) => setCopies(e.target.value)} aria-label="How many labels"
+              {t('How many')}
+              <input type="number" inputMode="numeric" min="1" max="120" step="1" value={copies} onChange={(e) => setCopies(e.target.value)} aria-label={t('How many labels')}
                 className="min-h-11 w-20 rounded-lg border border-life-200 bg-card px-3 py-1.5 text-sm text-gray-800 dark:border-life-700 dark:bg-life-800 dark:text-life-50" />
             </label>
           )}
-          <select aria-label="Sticker size" value={size} onChange={(e) => setSize(e.target.value)} className="min-h-11 rounded-lg border border-life-200 bg-card px-3 py-1.5 text-sm text-gray-800 dark:border-life-700 dark:bg-life-800 dark:text-life-50">
-            {Object.entries(SIZES).map(([key, [label]]) => <option key={key} value={key}>{label}</option>)}
+          <select aria-label={t('Sticker size')} value={size} onChange={(e) => setSize(e.target.value)} className="min-h-11 rounded-lg border border-life-200 bg-card px-3 py-1.5 text-sm text-gray-800 dark:border-life-700 dark:bg-life-800 dark:text-life-50">
+            {Object.entries(SIZES).map(([key, [label]]) => <option key={key} value={key}>{t(label)}</option>)}
           </select>
-          <button type="button" disabled={!stickers.length} onClick={() => window.print()} className={buttonClass}>Print {stickers.length || ''}</button>
+          <button type="button" disabled={!stickers.length} onClick={() => window.print()} className={buttonClass}>{t('Print')} {stickers.length || ''}</button>
         </div>
         <PrintStyleChoice />
         <p className="text-sm text-gray-600 dark:text-life-100">
-          {batchId ? "Stick one on each jar. A phone's camera then opens the batch in Life Is, where you can say you opened one."
-            : blank ? 'Stick these on things first. Then fill a place and scan each one: Life Is asks what it is on, once, and after that the sticker finds it.'
-            : "Stick each on its thing. A phone's camera then opens it in Life Is, and scanning it while filling a place moves it there."}
-          {' '}Only someone signed in to your Life Is can see anything.
+          {batchId ? t("Stick one on each jar. A phone's camera then opens the batch in Life Is, where you can say you opened one.")
+            : blank ? t('Stick these on things first. Then fill a place and scan each one: Life Is asks what it is on, once, and after that the sticker finds it.')
+            : t("Stick each on its thing. A phone's camera then opens it in Life Is, and scanning it while filling a place moves it there.")}
+          {' '}{t('Only someone signed in to your Life Is can see anything.')}
         </p>
-        {!stickers.length && <div className={`${cardClass} text-center text-sm text-gray-500 dark:text-life-200`}>{batchId ? "That batch isn't here." : 'No things to make stickers for.'}</div>}
+        {!stickers.length && <div className={`${cardClass} text-center text-sm text-gray-500 dark:text-life-200`}>{batchId ? t("That batch isn't here.") : t('No things to make stickers for.')}</div>}
       </div>
-      <PrintInk as="ul" className={`sticker-sheet grid gap-2 rounded-xl bg-card print:bg-white p-3 text-black ${SIZES[size][1]}`} aria-label="The stickers that will print">
+      <PrintInk as="ul" className={`sticker-sheet grid gap-2 rounded-xl bg-card print:bg-white p-3 text-black ${SIZES[size][1]}`} aria-label={t('The stickers that will print')}>
         {stickers.map((s) => (
           <li key={s.code} data-address={s.address} className="flex break-inside-avoid flex-col items-center rounded-lg border border-dashed border-gray-400 p-1.5 text-center">
-            {pictures[s.code] ? <img src={pictures[s.code]} alt={s.line ? `Label for ${s.name}` : s.name ? `Sticker for ${s.name}` : 'A blank sticker'} data-code={s.code} className="w-full" /> : <span className="aspect-square w-full" />}
+            {pictures[s.code] ? <img src={pictures[s.code]} alt={s.line ? t('Label for {name}', { name: s.name }) : s.name ? t('Sticker for {name}', { name: s.name }) : t('A blank sticker')} data-code={s.code} className="w-full" /> : <span className="aspect-square w-full" />}
             <span className={`mt-0.5 font-semibold leading-tight ${SIZES[size][2]}`}>{s.name || s.code}</span>
             {s.line && <span className={`leading-tight ${SIZES[size][2]}`} data-label-date>{s.line}</span>}
             {s.asset_no && <span className={`font-mono leading-tight ${SIZES[size][2]}`} data-asset>{s.asset_no}</span>}
@@ -121,10 +122,10 @@ export function ThingStickerLanding() {
   if (found.kind === 'new-sticker') {
     return (
       <div className={`${cardClass} space-y-2 text-sm text-gray-700 dark:text-life-100`}>
-        <p>This sticker isn't on anything yet.</p>
-        <p>To say what it's on, open the place the thing is kept and choose <span className="font-medium">Fill this place</span>, then scan the sticker. <Link to="/things/places" className="underline">Your places</Link></p>
+        <p>{t("This sticker isn't on anything yet.")}</p>
+        <p>{rich(t("To say what it's on, open the place the thing is kept and choose {button}, then scan the sticker."), { button: <span className="font-medium">{t('Fill this place')}</span> })} <Link to="/things/places" className="underline">{t('Your places')}</Link></p>
       </div>
     );
   }
-  return <p className="text-sm text-gray-700 dark:text-life-100">That sticker isn't for one of your things. <Link to="/things" className="underline">Your things</Link></p>;
+  return <p className="text-sm text-gray-700 dark:text-life-100">{t("That sticker isn't for one of your things.")} <Link to="/things" className="underline">{t('Your things')}</Link></p>;
 }

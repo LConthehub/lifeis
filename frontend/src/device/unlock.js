@@ -18,6 +18,7 @@
  */
 import { Capacitor, registerPlugin } from '@capacitor/core';
 import { codeFor, codeMatches, isPcNumber, newPcNumber } from './pcCode.js';
+import { t } from '../lang.js';
 
 export const SWITCH = 'lifeis.try-google-stand-in';
 const STAND_IN = { unlock: 'lifeis.stand-in-google-purchase', windows: 'lifeis.stand-in-google-add-windows' };
@@ -85,9 +86,9 @@ export function makeUnlock({ kept, refresh }) {
     // A restore reports what Google Play holds, so "no purchase" is never shown beside a phone it did not unlock.
     return explicit ? now : final;
   };
-  const failed = async (problem) => ({ ...(await state()), problem: problem?.message ? String(problem.message) : 'Google Play could not be reached just now.' });
+  const failed = async (problem) => ({ ...(await state()), problem: problem?.message ? String(problem.message) : t('Google Play could not be reached just now.') });
   const purchase = (product) => async () => {
-    if (!canBuy()) return failed(new Error('Buying is not available here.'));
+    if (!canBuy()) return failed(new Error(t('Buying is not available here.')));
     try {
       const bought = (await source().buy({ product })).purchased === true;
       return { ...(bought ? await sync() : await state()), bought };
@@ -109,7 +110,7 @@ export function makeUnlock({ kept, refresh }) {
     buyWindows: purchase('windows'),
     /** "Restore my purchase": ask Google Play what this account holds (a new phone, or after a reinstall). */
     async restore() {
-      if (!canBuy()) return failed(new Error('Restoring is not available here.'));
+      if (!canBuy()) return failed(new Error(t('Restoring is not available here.')));
       try { return await sync({ explicit: true }); } catch (problem) { return failed(problem); }
     },
     /** The quiet check, on opening and when the app comes back. If Google Play cannot be reached, what was kept stands. */
@@ -119,8 +120,8 @@ export function makeUnlock({ kept, refresh }) {
     },
     /** The phone's side: the code for a PC number. Only once the Windows version has been added. */
     async codeFor(pcNumber) {
-      if (!(await on('unlocked')) || !(await on('windows_added'))) return { problem: 'Add the Windows version first.' };
-      if (!isPcNumber(pcNumber)) return { problem: 'That is not a PC number. It has 8 letters and numbers, like K7QM-2XW9.' };
+      if (!(await on('unlocked')) || !(await on('windows_added'))) return { problem: t('Add the Windows version first.') };
+      if (!isPcNumber(pcNumber)) return { problem: t('That is not a PC number. It has 8 letters and numbers, like K7QM-2XW9.') };
       return { code: await codeFor(pcNumber) };
     },
     /** The PC's side: this PC's number, made at random the first time and kept. */
@@ -131,8 +132,8 @@ export function makeUnlock({ kept, refresh }) {
     },
     /** The PC's side: unlock if the typed code is the right one for this PC's number. */
     async enterCode(typed) {
-      if (mode() !== 'windows') return { unlocked: await on('unlocked'), problem: 'Codes are typed on the Windows version.' };
-      if (!(await codeMatches(await this.pcNumber(), typed))) return { unlocked: false, problem: 'That code does not match this PC. Check it and try again.' };
+      if (mode() !== 'windows') return { unlocked: await on('unlocked'), problem: t('Codes are typed on the Windows version.') };
+      if (!(await codeMatches(await this.pcNumber(), typed))) return { unlocked: false, problem: t('That code does not match this PC. Check it and try again.') };
       await kept.set('unlocked', true);
       await refresh();
       return { unlocked: true };

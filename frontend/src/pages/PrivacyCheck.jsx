@@ -5,26 +5,26 @@ import { cardClass } from '../components/ui';
 import { inApp, onDevice } from '../where';
 import { hideNowOn } from '../screenGuard';
 import { isBrowserDemo } from '../browserDemo.js';
-import { dateLocale } from '../lang.js';
+import { dateLocale, plural, t } from '../lang.js';
 
 // The privacy check-up: one short checklist of what other people could see. It only reads what Life Is already
 // knows. Every line has a link to the switch that changes it, and nothing here changes anything by itself.
 
 const get = (address) => axios.get(address).then(({ data }) => data).catch(() => null);
-const IDLE_WORDS = { 5: '5 minutes', 15: '15 minutes', 30: '30 minutes', 60: '1 hour', 120: '2 hours', 480: '8 hours' };
+const IDLE_WORDS = { 5: t('5 minutes'), 15: t('15 minutes'), 30: t('30 minutes'), 60: t('1 hour'), 120: t('2 hours'), 480: t('8 hours') };
 const dayWords = (value) => {
   if (!value) return '';
   const [y, m, d] = value.slice(0, 10).split('-').map(Number);
   return new Date(y, m - 1, d).toLocaleDateString(dateLocale(), { month: 'long', day: 'numeric', year: 'numeric' });
 };
-const plural = (n, one, many) => `${n} ${n === 1 ? one : many}`;
+
 
 function Line({ on, title, children, to, change }) {
   return (
     <li className="space-y-1 py-3" data-line>
       <div className="flex items-baseline gap-2">
         <h3 className="flex-1 font-medium text-gray-800 dark:text-life-50">{title}</h3>
-        {on !== undefined && <span className={`rounded px-1.5 text-[11px] ${on ? 'bg-life-100 text-life-700' : 'bg-gray-100 text-gray-600'}`}>{on ? 'On' : 'Off'}</span>}
+        {on !== undefined && <span className={`rounded px-1.5 text-[11px] ${on ? 'bg-life-100 text-life-700' : 'bg-gray-100 text-gray-600'}`}>{on ? t('On') : t('Off')}</span>}
       </div>
       <div className="space-y-1 text-sm text-gray-700 dark:text-life-100">{children}</div>
       {to && <Link to={to} className="inline-flex min-h-[44px] items-center text-sm text-life-600 underline dark:text-life-200">{change}</Link>}
@@ -45,21 +45,21 @@ function Part({ id, title, children }) {
 function connectionsFrom({ weather, mail, lookups, photos, bank, recalls, assistant, calendars, connector, backupCopy, paused }) {
   const rows = [];
   const add = (id, name, on, sends, to) => rows.push({ id, name, on, sends, to });
-  if (weather && !onDevice()) add('weather', 'Weather', Boolean(weather.place), weather.service?.sends, '/settings/connections#weather');
-  if (mail) add('mail', 'Email', mail.accounts.length > 0 && !paused?.mail, mail.service?.sends, '/settings/connections#mail');
+  if (weather && !onDevice()) add('weather', t('Weather'), Boolean(weather.place), weather.service?.sends, '/settings/connections#weather');
+  if (mail) add('mail', t('Email'), mail.accounts.length > 0 && !paused?.mail, mail.service?.sends, '/settings/connections#mail');
   if (lookups) {
-    add('lookups', 'Grocery lookups', Boolean(lookups.groceries), lookups.grocery_service?.sends, '/settings/connections#lookups');
-    add('lookups', 'Book lookups', Boolean(lookups.books), lookups.service?.sends, '/settings/connections#lookups');
-    add('lookups', 'Film, music and game lookups', Boolean(lookups.titles), lookups.title_services?.sends, '/settings/connections#lookups');
-    if (lookups.film_service) add('lookups', 'TMDB film lookups', Boolean(lookups.films), lookups.film_service.sends, '/settings/connections#lookups');
+    add('lookups', t('Grocery lookups'), Boolean(lookups.groceries), lookups.grocery_service?.sends, '/settings/connections#lookups');
+    add('lookups', t('Book lookups'), Boolean(lookups.books), lookups.service?.sends, '/settings/connections#lookups');
+    add('lookups', t('Film, music and game lookups'), Boolean(lookups.titles), lookups.title_services?.sends, '/settings/connections#lookups');
+    if (lookups.film_service) add('lookups', t('TMDB film lookups'), Boolean(lookups.films), lookups.film_service.sends, '/settings/connections#lookups');
   }
-  if (photos) add('photos', 'Photos from Immich', photos.connected && !paused?.photos, photos.service?.sends, '/settings/connections#photos');
-  if (bank) add('bank', 'Bank accounts (SimpleFIN)', Boolean(bank.on && bank.connection), bank.service?.sends, '/settings/connections#bank');
-  if (recalls) add('recalls', 'Recall alerts', Boolean(recalls.on), recalls.service?.sends, '/settings/connections#recalls');
-  if (calendars) add('other-calendars', 'Other calendars', calendars.calendars.length > 0 && !paused?.calendars, calendars.service?.sends, '/settings/calendars#other-calendars');
-  if (backupCopy?.available && backupCopy.admin) add('backup-copy', 'A second backup copy', Boolean(backupCopy.on), backupCopy.sends, '/settings/data#backup-copy');
-  if (assistant) add('assistant', 'AI assistant', Boolean(assistant.enabled), assistant.service?.sends, '/settings/ai#assistant');
-  if (connector && connector.available !== false) add('ai-apps', 'Use Life Is from your AI app', Boolean(connector.household_on), connector.service?.sends, '/settings/ai#ai-apps');
+  if (photos) add('photos', t('Photos from Immich'), photos.connected && !paused?.photos, photos.service?.sends, '/settings/connections#photos');
+  if (bank) add('bank', t('Bank accounts (SimpleFIN)'), Boolean(bank.on && bank.connection), bank.service?.sends, '/settings/connections#bank');
+  if (recalls) add('recalls', t('Recall alerts'), Boolean(recalls.on), recalls.service?.sends, '/settings/connections#recalls');
+  if (calendars) add('other-calendars', t('Other calendars'), calendars.calendars.length > 0 && !paused?.calendars, calendars.service?.sends, '/settings/calendars#other-calendars');
+  if (backupCopy?.available && backupCopy.admin) add('backup-copy', t('A second backup copy'), Boolean(backupCopy.on), backupCopy.sends, '/settings/data#backup-copy');
+  if (assistant) add('assistant', t('AI assistant'), Boolean(assistant.enabled), assistant.service?.sends, '/settings/ai#assistant');
+  if (connector && connector.available !== false) add('ai-apps', t('Use Life Is from your AI app'), Boolean(connector.household_on), connector.service?.sends, '/settings/ai#ai-apps');
   return rows;
 }
 
@@ -77,7 +77,7 @@ export default function PrivacyCheck() {
     return () => { live = false; };
   }, []);
 
-  if (!data) return <p className="text-sm text-gray-600 dark:text-life-200" role="status">Checking…</p>;
+  if (!data) return <p className="text-sm text-gray-600 dark:text-life-200" role="status">{t('Checking…')}</p>;
   const { manual, people, account, reminders, paused } = data;
   const share = manual?.share;
   const connections = connectionsFrom({ ...data, paused });
@@ -89,116 +89,116 @@ export default function PrivacyCheck() {
   return (
     <div className="space-y-4" data-privacy-check>
       <div>
-        <Link to="/settings" className="inline-flex min-h-[44px] items-center text-sm text-life-600 hover:underline dark:text-life-200">‹ Settings</Link>
-        <h1 className="text-xl font-semibold text-life-800 dark:text-life-50">Privacy check-up</h1>
-        <p className="text-sm text-gray-600 dark:text-life-200">What other people could see. This page only reads. Each line has a link to the switch that changes it.</p>
+        <Link to="/settings" className="inline-flex min-h-[44px] items-center text-sm text-life-600 hover:underline dark:text-life-200">{t('‹ Settings')}</Link>
+        <h1 className="text-xl font-semibold text-life-800 dark:text-life-50">{t('Privacy check-up')}</h1>
+        <p className="text-sm text-gray-600 dark:text-life-200">{t('What other people could see. This page only reads. Each line has a link to the switch that changes it.')}</p>
       </div>
 
-      <Part id="guest" title="What a guest sees">
-        <Line on={Boolean(share?.on)} title="The house manual link" to="/manual" change="Change it in the house manual">
+      <Part id="guest" title={t('What a guest sees')}>
+        <Line on={Boolean(share?.on)} title={t('The house manual link')} to="/manual" change={t('Change it in the house manual')}>
           {share?.on
-            ? <p>Anyone who has the link can read the manual without signing in{share.expires_on ? `, until ${dayWords(share.expires_on)}` : ', with no end day'}. {share.pets ? 'It includes your pets.' : 'It leaves your pets out.'} Entries marked private are never shown.</p>
-            : <p>No link is on, so a guest sees nothing of your Life Is.</p>}
+            ? <p>{share.expires_on ? t('Anyone who has the link can read the manual without signing in, until {date}.', { date: dayWords(share.expires_on) }) : t('Anyone who has the link can read the manual without signing in, with no end day.')} {share.pets ? t('It includes your pets.') : t('It leaves your pets out.')} {t('Entries marked private are never shown.')}</p>
+            : <p>{t('No link is on, so a guest sees nothing of your Life Is.')}</p>}
         </Line>
       </Part>
 
       {people && (
-        <Part id="people" title="What the other people who sign in see">
+        <Part id="people" title={t('What the other people who sign in see')}>
           {people.others === 0 ? (
-            <Line title="Nobody else signs in here">
-              <p>Only you have an account, so nothing here is seen by anyone else.</p>
+            <Line title={t('Nobody else signs in here')}>
+              <p>{t('Only you have an account, so nothing here is seen by anyone else.')}</p>
             </Line>
           ) : (
             <>
-              <Line title="Your lists" to="/media/lists" change="Change who sees a list">
-                <p>{people.shared_lists.length ? `Shared with everyone who signs in: ${people.shared_lists.join(', ')}.` : 'None of your lists is shared.'}</p>
+              <Line title={t('Your lists')} to="/media/lists" change={t('Change who sees a list')}>
+                <p>{people.shared_lists.length ? t('Shared with everyone who signs in: {list}.', { list: people.shared_lists.join(', ') }) : t('None of your lists is shared.')}</p>
               </Line>
-              <Line title="Your spending categories" to="/money" change="Change who sees a category">
-                <p>{people.shared_categories.length ? `Shared by name: ${people.shared_categories.map((c) => `${c.name} (${plural(c.people, 'person', 'people')})`).join(', ')}.` : 'None of your categories is shared.'}</p>
+              <Line title={t('Your spending categories')} to="/money" change={t('Change who sees a category')}>
+                <p>{people.shared_categories.length ? t('Shared by name: {list}.', { list: people.shared_categories.map((c) => t('{name} ({people})', { name: c.name, people: plural(c.people, '{n} person', '{n} people') })).join(', ') }) : t('None of your categories is shared.')}</p>
               </Line>
-              <Line title="Things kept private" to="/things" change="Change who sees a thing">
-                <p>{people.shared_private_things ? `${plural(people.shared_private_things, 'private thing is', 'private things are')} shared with people you chose.` : 'No private thing is shared.'}</p>
+              <Line title={t('Things kept private')} to="/things" change={t('Change who sees a thing')}>
+                <p>{people.shared_private_things ? plural(people.shared_private_things, '{n} private thing is shared with people you chose.', '{n} private things are shared with people you chose.') : t('No private thing is shared.')}</p>
               </Line>
-              <Line title="Trips" to="/plans/trips" change="Change a trip">
-                <p>{people.shared_trips.length ? `Other people see the name and days of: ${people.shared_trips.join(', ')}.` : 'No trip is shared.'}{people.private_trips ? ` ${plural(people.private_trips, 'trip is', 'trips are')} marked private.` : ''}</p>
+              <Line title={t('Trips')} to="/plans/trips" change={t('Change a trip')}>
+                <p>{people.shared_trips.length ? t('Other people see the name and days of: {list}.', { list: people.shared_trips.join(', ') }) : t('No trip is shared.')}{people.private_trips ? ` ${plural(people.private_trips, '{n} trip is marked private.', '{n} trips are marked private.')}` : ''}</p>
               </Line>
-              <Line title="Everything else" to="/settings/people#people" change="See who has an account">
-                <p>{plural(people.others, 'other person signs', 'other people sign')} in here. Things you keep, recipes, the pantry and the calendar are in the same household.</p>
+              <Line title={t('Everything else')} to="/settings/people#people" change={t('See who has an account')}>
+                <p>{plural(people.others, '{n} other person signs in here. Things you keep, recipes, the pantry and the calendar are in the same household.', '{n} other people sign in here. Things you keep, recipes, the pantry and the calendar are in the same household.')}</p>
               </Line>
             </>
           )}
         </Part>
       )}
 
-      <Part id="screen" title="What shows when the app is left open">
+      <Part id="screen" title={t('What shows when the app is left open')}>
         {onDevice() ? (
-          <Line title="This device">
-            <p>Life Is on this device has no sign-in of its own. The phone's own screen lock is what keeps others out.</p>
+          <Line title={t('This device')}>
+            <p>{t("Life Is on this device has no sign-in of its own. The phone's own screen lock is what keeps others out.")}</p>
           </Line>
         ) : (
-          <Line title="Signing out by itself" to="/settings/account#idle" change="Change the sign-out time">
-            {!account ? <p>Couldn't read this just now.</p>
-              : account.idle_minutes === 0 ? <p>Never. Whatever page is on the screen stays there until someone closes it.</p>
-                : <p>After {IDLE_WORDS[account.idle_minutes] ?? `${account.idle_minutes} minutes`} without use. A notice comes a minute before, then the screen clears and you are signed out. Until then, the page on the screen stays readable.</p>}
+          <Line title={t('Signing out by itself')} to="/settings/account#idle" change={t('Change the sign-out time')}>
+            {!account ? <p>{t("Couldn't read this just now.")}</p>
+              : account.idle_minutes === 0 ? <p>{t('Never. Whatever page is on the screen stays there until someone closes it.')}</p>
+                : <p>{t('After {time} without use. A notice comes a minute before, then the screen clears and you are signed out. Until then, the page on the screen stays readable.', { time: IDLE_WORDS[account.idle_minutes] ?? t('{n} minutes', { n: account.idle_minutes }) })}</p>}
           </Line>
         )}
         {!isBrowserDemo && (
-          <Line on={hideNowOn()} title="Hide now" to="/settings/account#hide-now" change="Change it">
+          <Line on={hideNowOn()} title={t('Hide now')} to="/settings/account#hide-now" change={t('Change it')}>
             {onDevice()
-              ? <p>A Hide button in the top bar covers the screen. It only covers: anyone with this phone can uncover it.</p>
-              : <p>A Hide button in the top bar covers the screen and signs you out, here and in every other tab of this browser.</p>}
+              ? <p>{t('A Hide button in the top bar covers the screen. It only covers: anyone with this phone can uncover it.')}</p>
+              : <p>{t('A Hide button in the top bar covers the screen and signs you out, here and in every other tab of this browser.')}</p>}
           </Line>
         )}
       </Part>
 
-      <Part id="reminders" title="What reminders show on a locked phone">
-        {!ways ? <Line title="Reminders"><p>Couldn't read this just now.</p></Line> : (
+      <Part id="reminders" title={t('What reminders show on a locked phone')}>
+        {!ways ? <Line title={t('Reminders')}><p>{t("Couldn't read this just now.")}</p></Line> : (
           <>
             {!inApp() && !reminders.can?.push && !reminders.can?.ntfy && !reminders.can?.mail_available && (
-              <Line title="None"><p>This Life Is can't send reminders to a phone, so nothing shows on a lock screen.</p></Line>
+              <Line title={t('None')}><p>{t("This Life Is can't send reminders to a phone, so nothing shows on a lock screen.")}</p></Line>
             )}
             {inApp() && (
-              <Line on={ways.phone} title="On this phone" to="/settings/reminders" change="Change it in Reminders">
-                <p>{!ways.phone ? 'Off. Nothing is shown.' : ways.say?.phone === true
-                  ? "Says what each thing is, such as the name of a thing, a checkup or a step. Anyone who sees the lock screen can read it."
-                  : 'Says only how many things are due. A cooking timer says only that a timer is done.'}</p>
+              <Line on={ways.phone} title={t('On this phone')} to="/settings/reminders" change={t('Change it in Reminders')}>
+                <p>{!ways.phone ? t('Off. Nothing is shown.') : ways.say?.phone === true
+                  ? t('Says what each thing is, such as the name of a thing, a checkup or a step. Anyone who sees the lock screen can read it.')
+                  : t('Says only how many things are due. A cooking timer says only that a timer is done.')}</p>
               </Line>
             )}
             {reminders.can?.push && (
-              <Line on={ways.push} title="This browser, and others you allow" to="/settings/reminders" change="Change it in Reminders">
-                <p>{!ways.push ? 'Off. Nothing is shown.' : !ways.say ? reminders.services?.push?.sends : ways.say.push === true
-                  ? 'Says what each thing is, so anyone who sees a locked screen can read it. Your browser maker sees that a message went, not what it says.'
-                  : 'Says only how many things are due. A cooking timer says only that a timer is done. Your browser maker sees that a message went, not what it says.'}</p>
+              <Line on={ways.push} title={t('This browser, and others you allow')} to="/settings/reminders" change={t('Change it in Reminders')}>
+                <p>{!ways.push ? t('Off. Nothing is shown.') : !ways.say ? reminders.services?.push?.sends : ways.say.push === true
+                  ? t('Says what each thing is, so anyone who sees a locked screen can read it. Your browser maker sees that a message went, not what it says.')
+                  : t('Says only how many things are due. A cooking timer says only that a timer is done. Your browser maker sees that a message went, not what it says.')}</p>
               </Line>
             )}
             {reminders.can?.ntfy && (
-              <Line on={Boolean(ways.ntfy)} title="ntfy" to="/settings/reminders" change="Change it in Reminders">
-                <p>{ways.ntfy ? (ways.ntfy.detail === 'full' ? 'Says what each thing is, so it can be read on a locked phone.' : 'Says only how many things are due. A cooking timer says only that a timer is done.') : 'Off. Nothing is shown.'}</p>
+              <Line on={Boolean(ways.ntfy)} title="ntfy" to="/settings/reminders" change={t('Change it in Reminders')}>
+                <p>{ways.ntfy ? (ways.ntfy.detail === 'full' ? t('Says what each thing is, so it can be read on a locked phone.') : t('Says only how many things are due. A cooking timer says only that a timer is done.')) : t('Off. Nothing is shown.')}</p>
               </Line>
             )}
             {reminders.can?.mail_available && (
-              <Line on={ways.email} title="Email" to="/settings/reminders" change="Change it in Reminders">
-                <p>{ways.email ? 'Sent to your own address. A locked phone shows whatever its mail app shows for a new message.' : 'Off. Nothing is sent.'}</p>
+              <Line on={ways.email} title={t('Email')} to="/settings/reminders" change={t('Change it in Reminders')}>
+                <p>{ways.email ? t('Sent to your own address. A locked phone shows whatever its mail app shows for a new message.') : t('Off. Nothing is sent.')}</p>
               </Line>
             )}
           </>
         )}
       </Part>
 
-      <Part id="connections" title="Which outside connections are on">
-        {open.length === 0 && <Line title="None"><p>Nothing is on, so Life Is sends nothing outside.</p></Line>}
+      <Part id="connections" title={t('Which outside connections are on')}>
+        {open.length === 0 && <Line title={t('None')}><p>{t('Nothing is on, so Life Is sends nothing outside.')}</p></Line>}
         {open.map((c) => (
-          <Line key={c.name} on title={c.name} to={c.to} change={`Change ${c.name.toLowerCase()}`}>
-            <p><span className="font-medium">What it sends:</span> {c.sends}</p>
+          <Line key={c.name} on title={c.name} to={c.to} change={t('Change {name}', { name: c.name.toLowerCase() })}>
+            <p><span className="font-medium">{t('What it sends:')}</span> {c.sends}</p>
           </Line>
         ))}
         {closed.length > 0 && (
-          <Line title={`Off: ${closed.length}`} to="/settings/connections" change="See them in Connections">
-            <p>{closed.map((c) => c.name).join(', ')}. Nothing is sent for these.</p>
+          <Line title={t('Off: {n}', { n: closed.length })} to="/settings/connections" change={t('See them in Connections')}>
+            <p>{t('{list}. Nothing is sent for these.', { list: closed.map((c) => c.name).join(', ') })}</p>
           </Line>
         )}
         <li className="py-2">
-          <Link to="/what-this-app-sends" className="inline-flex min-h-[44px] items-center text-sm text-life-600 underline dark:text-life-200" data-what-sends-link>See every connection, with its sentence and how to check for yourself</Link>
+          <Link to="/what-this-app-sends" className="inline-flex min-h-[44px] items-center text-sm text-life-600 underline dark:text-life-200" data-what-sends-link>{t('See every connection, with its sentence and how to check for yourself')}</Link>
         </li>
       </Part>
     </div>

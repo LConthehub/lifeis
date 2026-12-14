@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import axios from 'axios';
 import { quietButtonClass } from './ui';
+import { t } from '../lang.js';
 
 /**
  * A connected server can be added to Home lab as a link. Only the person in charge adds links, so for anyone else this
@@ -22,11 +23,11 @@ export default function AddToHomeLab({ lab, name, url, icon }) {
   if (!lab || !lab.can_change) return null;
   const there = lab.services.find((s) => sameAddress(s.address, url) || sameAddress(s.address2, url));
   if (there) {
-    return <Link to="/manual/services" className={`${quietButtonClass} inline-flex min-h-[44px] items-center`}>In Home lab</Link>;
+    return <Link to="/manual/services" className={`${quietButtonClass} inline-flex min-h-[44px] items-center`}>{t('In Home lab')}</Link>;
   }
   return (
     <button type="button" onClick={() => navigate('/manual/services', { state: { add: { name, address: url, icon } } })} className={`${quietButtonClass} min-h-[44px]`}>
-      Add it to Home lab
+      {t('Add it to Home lab')}
     </button>
   );
 }

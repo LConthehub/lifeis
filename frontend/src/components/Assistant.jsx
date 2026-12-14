@@ -12,6 +12,7 @@ import { PhotoChoice, READERS, canReadHere, useTrialEnded } from './PhotoChoice'
 import { guessPhotoKind } from './photoKind';
 import { t } from '../lang.js';
 import { Field, inputClass, buttonClass, quietButtonClass, errorMessage } from './ui';
+import { rich } from './Rich';
 
 const AREAS = [
   ['kitchen', 'The kitchen', 'recipes and their ingredients, the pantry, the grocery list, this week’s meals'],
@@ -36,7 +37,7 @@ const changed = (data) => { window.dispatchEvent(new CustomEvent('lifeis:assista
 function More({ summary, open, children }) {
   return (
     <details open={open} className="text-xs text-gray-500 dark:text-life-300">
-      <summary className="inline-flex min-h-11 cursor-pointer items-center text-life-600 dark:text-life-200">{summary}</summary>
+      <summary className="inline-flex min-h-11 cursor-pointer items-center text-life-600 dark:text-life-200">{t(summary)}</summary>
       <div className="pb-1">{children}</div>
     </details>
   );
@@ -56,7 +57,7 @@ export function AssistantService() {
   const set = (name) => (e) => setForm({ ...form, [name]: e.target.type === 'checkbox' ? e.target.checked : e.target.value });
   const tick = (area) => setForm({ ...form, areas: form.areas.includes(area) ? form.areas.filter((x) => x !== area) : [...form.areas, area] });
   const onPhone = form?.source === 'phone';
-  const checkPhone = async () => { setMessage(''); try { setPhoneState((await axios.post('/api/assistant/phone')).data); } catch (err) { setMessage(errorMessage(err, "Couldn't check")); } };
+  const checkPhone = async () => { setMessage(''); try { setPhoneState((await axios.post('/api/assistant/phone')).data); } catch (err) { setMessage(errorMessage(err, t("Couldn't check"))); } };
   // Where a question goes, for the one line that always shows: the address being typed, or the one saved.
   const goesTo = () => { if (a.source === 'phone' && !form) return null; try { return (form ? form.source === 'address' && !local : !a.local) ? new URL(form ? form.url : a.url).hostname : null; } catch { return null; } };
   let local = true;
@@ -64,7 +65,7 @@ export function AssistantService() {
   const save = async (e) => {
     e.preventDefault();
     setBusy(true); setMessage('');
-    try { const { data } = await axios.put('/api/assistant', { ...form, key: form.key || undefined }); setA(changed(data)); setForm(null); } catch (err) { setMessage(errorMessage(err, "Couldn't save that")); }
+    try { const { data } = await axios.put('/api/assistant', { ...form, key: form.key || undefined }); setA(changed(data)); setForm(null); } catch (err) { setMessage(errorMessage(err, t("Couldn't save that"))); }
     setBusy(false);
   };
   const look = async () => {
@@ -72,7 +73,7 @@ export function AssistantService() {
     try {
       await axios.put('/api/assistant', { url: form.url, cloud_ok: form.cloud_ok, key: form.key || undefined });
       setModels((await axios.post('/api/assistant/models')).data.models);
-    } catch (err) { setMessage(errorMessage(err, "Couldn't reach it")); }
+    } catch (err) { setMessage(errorMessage(err, t("Couldn't reach it"))); }
   };
   const off = async () => setA(changed((await axios.put('/api/assistant', { enabled: false })).data));
   const forget = async () => setA(changed((await axios.delete('/api/assistant')).data));
@@ -80,40 +81,42 @@ export function AssistantService() {
   const check = async (on) => {
     setMessage('');
     if (!on) { if (form) setForm(null); else await off(); return; }
-    if (a.saved) { try { setA(changed((await axios.put('/api/assistant', { enabled: true })).data)); } catch (err) { setMessage(errorMessage(err, "Couldn't turn it on")); } return; }
+    if (a.saved) { try { setA(changed((await axios.put('/api/assistant', { enabled: true })).data)); } catch (err) { setMessage(errorMessage(err, t("Couldn't turn it on"))); } return; }
     start();
   };
   const place = async (show) => {
     setMessage('');
-    try { setA(changed((await axios.put('/api/assistant', { show })).data)); } catch (err) { setMessage(errorMessage(err, "Couldn't save that")); }
+    try { setA(changed((await axios.put('/api/assistant', { show })).data)); } catch (err) { setMessage(errorMessage(err, t("Couldn't save that"))); }
   };
 
-  const keyField = form && <Field label={a.key_saved ? 'Its key (one is saved; leave blank to keep it)' : 'Its key, if it needs one'}><input type="password" autoComplete="off" value={form.key} onChange={set('key')} className={inputClass} /></Field>;
+  const keyField = form && <Field label={a.key_saved ? t('Its key (one is saved; leave blank to keep it)') : t('Its key, if it needs one')}><input type="password" autoComplete="off" value={form.key} onChange={set('key')} className={inputClass} /></Field>;
 
   return (
-    <ServiceRow icon="assistant" title={<>An AI assistant <AiBadge /></>} line="Ask questions about your household in your own words." on={Boolean(a.enabled)} status={a.enabled ? (a.source === 'phone' ? 'On, this device' : a.local ? 'On, at home' : 'On, cloud') : 'Off'} anchors={['assistant']} data-assistant-settings>
+    <ServiceRow icon="assistant" title={<>{t('An AI assistant')} <AiBadge /></>} line={t('Ask questions about your household in your own words.')} on={Boolean(a.enabled)} status={a.enabled ? (a.source === 'phone' ? t('On, this device') : a.local ? t('On, at home') : t('On, cloud')) : t('Off')} anchors={['assistant']} data-assistant-settings>
       <p className="mt-1 text-sm text-gray-600 dark:text-life-100">
-        {goesTo() ? <>Only when you ask a question: it, and records from the parts you check, go to <span className="font-medium break-all">{goesTo()}</span>. A photo you pick goes alone.</>
-          : 'Only when you ask a question. With a model of your own, nothing leaves home.'}
+        {goesTo() ? rich(t('Only when you ask a question: it, and records from the parts you check, go to {host}. A photo you pick goes alone.'), { host: <span className="font-medium break-all">{goesTo()}</span> })
+          : t('Only when you ask a question. With a model of your own, nothing leaves home.')}
       </p>
       <More summary="How this works"><p>{a.service.sends}</p></More>
-      {!a.available ? <p className="mt-2 text-sm text-gray-500 dark:text-life-300">This copy of Life Is isn't set up to reach outside, so this can't be turned on.</p> : <>
-      <OnOffBox name="assistant-on" label="Turn on the AI assistant" checked={a.enabled || Boolean(form)} onChange={check} />
-      {!a.enabled && !form && a.saved && <p className="text-sm text-gray-700 dark:text-life-100">Its setup is kept for later. <ForgetIt ask="Forget the assistant's saved setup (address, model, key and what it may look at)?" onForget={forget} /></p>}
+      {!a.available ? <p className="mt-2 text-sm text-gray-500 dark:text-life-300">{t("This copy of Life Is isn't set up to reach outside, so this can't be turned on.")}</p> : <>
+      <OnOffBox name="assistant-on" label={t('Turn on the AI assistant')} checked={a.enabled || Boolean(form)} onChange={check} />
+      {!a.enabled && !form && a.saved && <p className="text-sm text-gray-700 dark:text-life-100">{t('Its setup is kept for later.')} <ForgetIt ask={t("Forget the assistant's saved setup (address, model, key and what it may look at)?")} onForget={forget} /></p>}
       {message && !form && !a.enabled && <p className="text-sm text-red-600" role="alert">{message}</p>}
       {!a.enabled && !form ? null : !form ? (
         <div className="mt-2 flex flex-wrap items-center gap-2 text-sm text-gray-800 dark:text-life-50">
           {a.enabled && (a.source === 'phone'
-            ? <span className="mr-auto">Using this device's own <span className="font-medium">{a.phone?.name}</span>. Nothing leaves the device.</span>
-            : <span className="mr-auto break-all">Using <span className="font-medium">{a.model || 'the default model'}</span> at {a.url}{a.photo_model ? <>; photos read by <span className="font-medium">{a.photo_model}</span></> : null}</span>)}
-          <button type="button" onClick={start} className={quietButtonClass}>Change</button>
+            ? <span className="mr-auto">{rich(t("Using this device's own {name}. Nothing leaves the device."), { name: <span className="font-medium">{a.phone?.name}</span> })}</span>
+            : <span className="mr-auto break-all">{a.photo_model
+              ? rich(t('Using {model} at {url}; photos read by {photo}'), { model: <span className="font-medium">{a.model || t('the default model')}</span>, url: a.url, photo: <span className="font-medium">{a.photo_model}</span> })
+              : rich(t('Using {model} at {url}'), { model: <span className="font-medium">{a.model || t('the default model')}</span>, url: a.url })}</span>)}
+          <button type="button" onClick={start} className={quietButtonClass}>{t('Change')}</button>
           {a.enabled && (
             <fieldset className="w-full pt-2" data-ask-place>
-              <legend className="text-sm font-medium text-gray-700 dark:text-life-100">Where the chat shows</legend>
+              <legend className="text-sm font-medium text-gray-700 dark:text-life-100">{t('Where the chat shows')}</legend>
               {PLACES.map(([key, label]) => (
                 <label key={key} className="flex min-h-[44px] items-center gap-2 text-sm text-gray-800 dark:text-life-50">
                   <input type="radio" name="ask-place" checked={(a.show === 'nowhere' ? 'nowhere' : 'home') === key} onChange={() => place(key)} className="accent-life-600" />
-                  {label}
+                  {t(label)}
                 </label>
               ))}
               {message && <p className="text-sm text-red-600" role="alert">{message}</p>}
@@ -124,82 +127,82 @@ export function AssistantService() {
         <form onSubmit={save} className="mt-2 space-y-3 rounded-lg bg-life-50/60 p-3 dark:bg-life-800">
           {a.phone && (
             <fieldset className="space-y-1">
-              <legend className="text-sm font-medium text-gray-700 dark:text-life-100">Where answers come from</legend>
+              <legend className="text-sm font-medium text-gray-700 dark:text-life-100">{t('Where answers come from')}</legend>
               <label className="flex items-start gap-2 text-sm text-gray-800 dark:text-life-50">
                 <input type="radio" name="source" checked={onPhone} onChange={() => setForm({ ...form, source: 'phone' })} className="mt-1" />
-                <span>This device's own {a.phone.name} <span className="text-xs text-gray-500 dark:text-life-300">- built in, and nothing leaves the device. It is small, so it is given less to look at and keeps its answers simple.</span></span>
+                <span>{t("This device's own {name}", { name: a.phone.name })} <span className="text-xs text-gray-500 dark:text-life-300">{t('- built in, and nothing leaves the device. It is small, so it is given less to look at and keeps its answers simple.')}</span></span>
               </label>
               <label className="flex items-start gap-2 text-sm text-gray-800 dark:text-life-50">
                 <input type="radio" name="source" checked={!onPhone} onChange={() => setForm({ ...form, source: 'address' })} className="mt-1" />
-                <span>A model at an address <span className="text-xs text-gray-500 dark:text-life-300">- one you run yourself at home, or a cloud AI with the warning below.</span></span>
+                <span>{t('A model at an address')} <span className="text-xs text-gray-500 dark:text-life-300">{t('- one you run yourself at home, or a cloud AI with the warning below.')}</span></span>
               </label>
             </fieldset>
           )}
           {onPhone && (
             <div className="space-y-1 text-sm">
-              <button type="button" onClick={checkPhone} className="inline-flex min-h-11 items-center text-life-600 hover:underline dark:text-life-200">Check {a.phone.name} is ready</button>
-              {phoneState && <p className={phoneState.ready ? 'text-life-700 dark:text-life-200' : 'text-honey-700'} data-phone-state>{phoneState.ready ? `${phoneState.name} is ready.` : phoneState.why}</p>}
+              <button type="button" onClick={checkPhone} className="inline-flex min-h-11 items-center text-life-600 hover:underline dark:text-life-200">{t('Check {name} is ready', { name: a.phone.name })}</button>
+              {phoneState && <p className={phoneState.ready ? 'text-life-700 dark:text-life-200' : 'text-honey-700'} data-phone-state>{phoneState.ready ? t('{name} is ready.', { name: phoneState.name }) : phoneState.why}</p>}
             </div>
           )}
           {!onPhone && <>
           <div className="grid gap-3 sm:grid-cols-2">
-            <Field label="The model's address *"><input required value={form.url} onChange={set('url')} className={inputClass} /></Field>
-            <Field label="Model">
+            <Field label={t("The model's address *")}><input required value={form.url} onChange={set('url')} className={inputClass} /></Field>
+            <Field label={t('Model')}>
               {models?.length ? (
-                <select value={form.model} onChange={set('model')} className={inputClass}><option value="">The server's default</option>{models.map((m) => <option key={m}>{m}</option>)}</select>
-              ) : <input value={form.model} onChange={set('model')} placeholder="The server's default" className={inputClass} />}
+                <select value={form.model} onChange={set('model')} className={inputClass}><option value="">{t("The server's default")}</option>{models.map((m) => <option key={m}>{m}</option>)}</select>
+              ) : <input value={form.model} onChange={set('model')} placeholder={t("The server's default")} className={inputClass} />}
             </Field>
           </div>
           {!local && <div className="space-y-2">
-            <p className="text-sm text-honey-700 dark:text-honey-100">A cloud AI: your question and what you check would leave this computer. That company may keep it, and it can't be undone.</p>
+            <p className="text-sm text-honey-700 dark:text-honey-100">{t("A cloud AI: your question and what you check would leave this computer. That company may keep it, and it can't be undone.")}</p>
             <label className="flex min-h-11 items-center gap-2 text-sm text-gray-800 dark:text-life-50">
               <input type="checkbox" checked={form.cloud_ok} onChange={set('cloud_ok')} />
-              <span>I understand, and allow it</span>
+              <span>{t('I understand, and allow it')}</span>
             </label>
             {keyField}
           </div>}
-          <button type="button" onClick={look} className="inline-flex min-h-11 items-center text-sm text-life-600 hover:underline dark:text-life-200">Check it answers, and list its models</button>
-          {models && models.length === 0 && <p className="text-sm text-gray-600 dark:text-life-100">It answered, but listed no models.</p>}
+          <button type="button" onClick={look} className="inline-flex min-h-11 items-center text-sm text-life-600 hover:underline dark:text-life-200">{t('Check it answers, and list its models')}</button>
+          {models && models.length === 0 && <p className="text-sm text-gray-600 dark:text-life-100">{t('It answered, but listed no models.')}</p>}
           <More summary="What photos can do">
             <ul className="space-y-1" data-photo-hints>
-              <li><span className="font-medium">Price sign or item:</span> offers it for your Wanted list.</li>
-              <li><span className="font-medium">Handwritten recipe or note:</span> copies it out for you to check.</li>
-              <li><span className="font-medium">Shelf:</span> reads the titles on the spines.</li>
+              <li><span className="font-medium">{t('Price sign or item:')}</span> {t('offers it for your Wanted list.')}</li>
+              <li><span className="font-medium">{t('Handwritten recipe or note:')}</span> {t('copies it out for you to check.')}</li>
+              <li><span className="font-medium">{t('Shelf:')}</span> {t('reads the titles on the spines.')}</li>
             </ul>
-            <p className="mt-1">Only the photo goes to the model, with none of your records.</p>
+            <p className="mt-1">{t('Only the photo goes to the model, with none of your records.')}</p>
           </More>
           <More summary="More settings" open={Boolean(a.photo_model)}>
             <div className="space-y-2">
-              <Field label="Model for photos">
-                <input value={form.photo_model} onChange={set('photo_model')} placeholder="The same model" className={inputClass} data-photo-model />
+              <Field label={t('Model for photos')}>
+                <input value={form.photo_model} onChange={set('photo_model')} placeholder={t('The same model')} className={inputClass} data-photo-model />
               </Field>
-              <p>Optional. A model that is better at reading photos.</p>
-              <p>Ollama: http://host.docker.internal:11434/v1. LM Studio: http://host.docker.internal:1234/v1. Without Docker, use localhost.</p>
+              <p>{t('Optional. A model that is better at reading photos.')}</p>
+              <p>{t('Ollama: http://host.docker.internal:11434/v1. LM Studio: http://host.docker.internal:1234/v1. Without Docker, use localhost.')}</p>
               {local && keyField}
             </div>
           </More>
           </>}
 
           <fieldset>
-            <legend className="text-sm font-medium text-gray-700 dark:text-life-100">What it may look at</legend>
+            <legend className="text-sm font-medium text-gray-700 dark:text-life-100">{t('What it may look at')}</legend>
             <div className="grid grid-cols-2 gap-x-3">
               {AREAS.map(([key, label]) => (
                 <label key={key} className="flex min-h-11 items-center gap-2 text-sm text-gray-800 dark:text-life-50">
                   <input type="checkbox" checked={form.areas.includes(key)} onChange={() => tick(key)} />
-                  <span>{label}</span>
+                  <span>{t(label)}</span>
                 </label>
               ))}
             </div>
             <More summary="What's in each">
-              <ul className="space-y-1">{AREAS.map(([key, label, what]) => <li key={key}><span className="font-medium">{label}:</span> {what}.</li>)}</ul>
-              <p className="mt-1">Mail, passwords and calendar notes are never sent. Each answer shows what was sent.</p>
+              <ul className="space-y-1">{AREAS.map(([key, label, what]) => <li key={key}><span className="font-medium">{t(label)}:</span> {t(what)}.</li>)}</ul>
+              <p className="mt-1">{t('Mail, passwords and calendar notes are never sent. Each answer shows what was sent.')}</p>
             </More>
           </fieldset>
 
           {message && <p className="text-sm text-red-600" role="alert">{message}</p>}
           <div className="flex items-center justify-end gap-2">
-            <button type="button" onClick={() => setForm(null)} className={quietButtonClass}>Not now</button>
-            <button type="submit" disabled={busy || (!local && !form.cloud_ok)} className={buttonClass}>{busy ? 'Saving…' : 'Save and turn on'}</button>
+            <button type="button" onClick={() => setForm(null)} className={quietButtonClass}>{t('Not now')}</button>
+            <button type="submit" disabled={busy || (!local && !form.cloud_ok)} className={buttonClass}>{busy ? t('Saving…') : t('Save and turn on')}</button>
           </div>
         </form>
       )}
@@ -252,13 +255,13 @@ export function Said({ text }) {
 function Sent({ given }) {
   return (
     <details className="text-xs text-gray-500 dark:text-life-300">
-      <summary className="inline-flex min-h-11 cursor-pointer items-center">What was sent to the model</summary>
+      <summary className="inline-flex min-h-11 cursor-pointer items-center">{t('What was sent to the model')}</summary>
       <pre className="mt-1 max-h-64 overflow-auto whitespace-pre-wrap rounded bg-life-50 p-2 dark:bg-life-800">{JSON.stringify(given, null, 2)}</pre>
     </details>
   );
 }
 
-const DONE = { grocery: 'Added to the grocery list.', meal: 'Put on the meal plan.', wanted: 'Put on your Wanted list.' };
+const DONE = { grocery: t('Added to the grocery list.'), meal: t('Put on the meal plan.'), wanted: t('Put on your Wanted list.') };
 
 /** A change the assistant suggests: nothing happens until Yes, which uses Life Is's usual pages. */
 function Suggested({ suggestion, onChange }) {
@@ -270,17 +273,17 @@ function Suggested({ suggestion, onChange }) {
       else if (suggestion.kind === 'wanted') await axios.post('/api/media/wanted', { title: suggestion.title, note: suggestion.note });
       else await axios.post('/api/kitchen/plan', { day: suggestion.day, meal: suggestion.meal, ...(suggestion.recipe_id ? { recipe_id: suggestion.recipe_id } : { title: suggestion.title }) });
       onChange({ state: 'done' });
-    } catch (err) { onChange({ state: null, error: errorMessage(err, "Couldn't make that change") }); }
+    } catch (err) { onChange({ state: null, error: errorMessage(err, t("Couldn't make that change")) }); }
   };
   return (
     <div className="rounded-xl border border-life-200 bg-life-50/60 p-3 dark:border-life-700 dark:bg-life-800" data-suggestion={suggestion.kind}>
       <p className="text-sm text-gray-800 dark:text-life-50">{suggestion.text}?</p>
-      {state === 'done' ? <p className="mt-1 text-sm text-life-700 dark:text-life-200" role="status">{DONE[suggestion.kind] ?? 'Done.'}</p>
-        : state === 'no' ? <p className="mt-1 text-sm text-gray-500 dark:text-life-300" role="status">Left as it is.</p>
+      {state === 'done' ? <p className="mt-1 text-sm text-life-700 dark:text-life-200" role="status">{DONE[suggestion.kind] ?? t('Done.')}</p>
+        : state === 'no' ? <p className="mt-1 text-sm text-gray-500 dark:text-life-300" role="status">{t('Left as it is.')}</p>
         : (
           <div className="mt-2 flex gap-2">
-            <button type="button" onClick={yes} disabled={state === 'busy'} className={buttonClass}>{state === 'busy' ? 'Adding…' : 'Yes'}</button>
-            <button type="button" onClick={() => onChange({ state: 'no' })} disabled={state === 'busy'} className={quietButtonClass}>No</button>
+            <button type="button" onClick={yes} disabled={state === 'busy'} className={buttonClass}>{state === 'busy' ? t('Adding…') : t('Yes')}</button>
+            <button type="button" onClick={() => onChange({ state: 'no' })} disabled={state === 'busy'} className={quietButtonClass}>{t('No')}</button>
           </div>
         )}
       {suggestion.error && <p className="mt-1 text-sm text-red-600" role="alert">{suggestion.error}</p>}
@@ -382,7 +385,7 @@ export function AskCard({ place = 'home', className = '', bare = false, onLeave 
   const show = a?.show || 'home';
   if (!a?.enabled || show === 'nowhere') return null;
   const frame = bare ? className : `${className} rounded-2xl bg-card/90 p-4 shadow-sm ring-1 ring-life-100 dark:bg-life-900/70 dark:ring-life-700`;
-  const sentNote = a.source === 'phone' ? `Answered by this device's own ${a.phone?.name}; nothing leaves the device.` : a.local ? 'Answered by your own model; nothing leaves home.' : `Answered by a cloud AI at ${new URL(a.url).hostname}: what it looks at leaves this computer.`;
+  const sentNote = a.source === 'phone' ? t("Answered by this device's own {name}; nothing leaves the device.", { name: a.phone?.name }) : a.local ? t('Answered by your own model; nothing leaves home.') : t('Answered by a cloud AI at {host}: what it looks at leaves this computer.', { host: new URL(a.url).hostname });
   // What a photo can be of. A receipt writes prices and a price sign uses the model, and an ended trial can change neither.
   // A receipt, recipe or note is read on this device, so those need a browser or phone that can do that.
   const here = canReadHere();
@@ -426,7 +429,7 @@ export function AskCard({ place = 'home', className = '', bare = false, onLeave 
         const { data } = await axios.post('/api/assistant/read-photo', ready);
         if (!live()) return;
         if (data.kind === 'sign') {
-          chat.addTurns([{ role: 'user', text: 'A photo from the store' }, { role: 'assistant', text: data.answer, given: data.given, suggestions: data.suggestions || [] }]);
+          chat.addTurns([{ role: 'user', text: t('A photo from the store') }, { role: 'assistant', text: data.answer, given: data.given, suggestions: data.suggestions || [] }]);
           setLooking(null);
           return;
         }
@@ -435,7 +438,7 @@ export function AskCard({ place = 'home', className = '', bare = false, onLeave 
       } catch (err) {
         if (!live()) return;
         // No answer from Life Is at all means the photo never left: it couldn't be opened here.
-        setError(err?.response ? errorMessage(err, "The model couldn't read that photo.") : "That file couldn't be opened as a photo. Try a JPEG or PNG.");
+        setError(err?.response ? errorMessage(err, t("The model couldn't read that photo.")) : t("That file couldn't be opened as a photo. Try a JPEG or PNG."));
       }
     }
     // Step 4: ask the person.
@@ -449,10 +452,10 @@ export function AskCard({ place = 'home', className = '', bare = false, onLeave 
     try {
       const { photoForModel } = await import('./readPhoto');
       const { data } = await axios.post('/api/assistant/read-sign', await photoForModel(file));
-      if (chat.epoch() === was) chat.addTurns([{ role: 'user', text: 'A photo from the store' }, { role: 'assistant', text: data.answer, given: data.given, suggestions: data.suggestions || [] }]);
+      if (chat.epoch() === was) chat.addTurns([{ role: 'user', text: t('A photo from the store') }, { role: 'assistant', text: data.answer, given: data.given, suggestions: data.suggestions || [] }]);
     } catch (err) {
       // No answer from Life Is at all means the photo never left: it couldn't be opened here.
-      if (chat.epoch() === was) setError(err?.response ? errorMessage(err, "The model couldn't read that photo.") : "That file couldn't be opened as a photo. Try a JPEG or PNG.");
+      if (chat.epoch() === was) setError(err?.response ? errorMessage(err, t("The model couldn't read that photo.")) : t("That file couldn't be opened as a photo. Try a JPEG or PNG."));
     }
     setReading(false);
   };
@@ -469,7 +472,7 @@ export function AskCard({ place = 'home', className = '', bare = false, onLeave 
       <button type="button" onClick={stop} className={`${quietButtonClass} min-h-[44px]`} data-photo-cancel>{t('Cancel')}</button>
     </div>
   );
-  const readingNote = reading && <p className="mt-2 text-sm text-life-700 dark:text-life-200" role="status">The model is reading the photo… this can take a minute.</p>;
+  const readingNote = reading && <p className="mt-2 text-sm text-life-700 dark:text-life-200" role="status">{t('The model is reading the photo… this can take a minute.')}</p>;
   // The note under the box, before any photo: where a photo is read, and when it goes to the AI. A model at home does not leave home.
   const photoNote = choices.length > 0 && <span> {[
     here && t('Photos are read on this device first.'),
@@ -491,21 +494,21 @@ export function AskCard({ place = 'home', className = '', bare = false, onLeave 
           chat.addTurns([{ role: 'user', text: words }, { role: 'assistant', text: data.answer, given: data.given, suggestions: data.suggestions || [] }]);
           setQuestion('');
         }
-      } catch (err) { if (chat.epoch() === was) setError(errorMessage(err, "Couldn't get an answer")); }
+      } catch (err) { if (chat.epoch() === was) setError(errorMessage(err, t("Couldn't get an answer"))); }
       setBusy(false);
     };
     return (
       <section className={frame} data-ask={place} data-chat>
         <Turns turns={turns} />
-        <AskField onSubmit={talk} disabled={busy || reading || Boolean(looking) || !question.trim()} label={busy ? 'Thinking…' : 'Ask'} camera={camera}
-          field={<input value={question} onChange={(e) => setQuestion(e.target.value)} aria-label="Ask about your household" placeholder={turns.length ? 'Ask a follow-up…' : 'Ask about your household…'} className={`${inputClass} ${camera ? 'pr-12' : ''}`} autoFocus={bare} />} />
+        <AskField onSubmit={talk} disabled={busy || reading || Boolean(looking) || !question.trim()} label={busy ? t('Thinking…') : t('Ask')} camera={camera}
+          field={<input value={question} onChange={(e) => setQuestion(e.target.value)} aria-label={t('Ask about your household')} placeholder={turns.length ? t('Ask a follow-up…') : t('Ask about your household…')} className={`${inputClass} ${camera ? 'pr-12' : ''}`} autoFocus={bare} />} />
         {chooser}
         {lookingNote}
         {readingNote}
         {error && <p className="mt-2 text-sm text-red-600" role="alert">{error}</p>}
         <div className="mt-1 flex flex-wrap items-center gap-2">
-          <p className="basis-full text-xs text-gray-500 dark:text-life-300"><AiBadge className="mr-1" />{sentNote}{photoNote} This chat is not saved. It clears when you sign out.</p>
-          {turns.length > 0 && <button type="button" onClick={() => { stop(); clearChat(); setError(''); }} className={quietButtonClass}>Start over</button>}
+          <p className="basis-full text-xs text-gray-500 dark:text-life-300"><AiBadge className="mr-1" />{sentNote}{photoNote} {t('This chat is not saved. It clears when you sign out.')}</p>
+          {turns.length > 0 && <button type="button" onClick={() => { stop(); clearChat(); setError(''); }} className={quietButtonClass}>{t('Start over')}</button>}
         </div>
       </section>
     );
@@ -517,15 +520,15 @@ export function AskCard({ place = 'home', className = '', bare = false, onLeave 
     try {
       const { data } = await axios.post('/api/assistant/ask', { question });
       if (chat.epoch() === was) chat.setAnswer(data);
-    } catch (err) { if (chat.epoch() === was) setError(errorMessage(err, "Couldn't get an answer")); }
+    } catch (err) { if (chat.epoch() === was) setError(errorMessage(err, t("Couldn't get an answer"))); }
     setBusy(false);
   };
   return (
     <section className={frame} data-ask={place}>
       {/* With a model that answers one question at a time, only photos are kept as turns. */}
       <Turns turns={turns} />
-      <AskField onSubmit={ask} disabled={busy || reading || Boolean(looking) || !question.trim()} label={busy ? 'Thinking…' : 'Ask'} camera={camera}
-        field={<input value={question} onChange={(e) => setQuestion(e.target.value)} aria-label="Ask about your household" placeholder="Ask about your household…" className={`${inputClass} ${camera ? 'pr-12' : ''}`} autoFocus={bare} />} />
+      <AskField onSubmit={ask} disabled={busy || reading || Boolean(looking) || !question.trim()} label={busy ? t('Thinking…') : t('Ask')} camera={camera}
+        field={<input value={question} onChange={(e) => setQuestion(e.target.value)} aria-label={t('Ask about your household')} placeholder={t('Ask about your household…')} className={`${inputClass} ${camera ? 'pr-12' : ''}`} autoFocus={bare} />} />
       {chooser}
       {lookingNote}
       <p className="mt-1 text-xs text-gray-500 dark:text-life-300"><AiBadge className="mr-1" />{sentNote}{photoNote}</p>
@@ -584,11 +587,11 @@ export function ChatButton({ onHome = false, path = '' }) {
       {open && createPortal(
         <div className="fixed inset-0 z-50 print:hidden" data-chat-panel-wrap>
           <div className="absolute inset-0 bg-black/40" onClick={close} />
-          <div ref={panel} role="dialog" aria-modal="true" aria-label="Ask Life Is" tabIndex={-1} data-chat-panel
+          <div ref={panel} role="dialog" aria-modal="true" aria-label={t('Ask Life Is')} tabIndex={-1} data-chat-panel
             className="safe-bottom absolute inset-x-0 bottom-0 flex max-h-[85dvh] flex-col rounded-t-2xl bg-card shadow-xl focus:outline-none dark:bg-life-800 sm:inset-x-auto sm:inset-y-0 sm:right-0 sm:max-h-none sm:w-[26rem] sm:rounded-none">
             <div className="flex items-center justify-between gap-2 border-b border-life-100 px-4 py-2 dark:border-life-700">
-              <h2 className="font-display text-base font-bold text-life-800 dark:text-life-50">Ask Life Is <AiBadge className="ml-1 align-middle" /></h2>
-              <button type="button" onClick={close} className={quietButtonClass}>Close</button>
+              <h2 className="font-display text-base font-bold text-life-800 dark:text-life-50">{t('Ask Life Is')} <AiBadge className="ml-1 align-middle" /></h2>
+              <button type="button" onClick={close} className={quietButtonClass}>{t('Close')}</button>
             </div>
             <div className="min-h-0 flex-1 overflow-y-auto p-4">
               <AskCard place="panel" bare onLeave={() => setOpen(false)} />

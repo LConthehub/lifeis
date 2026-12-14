@@ -1,4 +1,5 @@
 import { inputClass } from './ui';
+import { t } from '../lang.js';
 
 // "Safe for": whether a thing can go in the oven, the microwave and so on. Three answers only: Yes, No or Not sure. An answer is
 // always said in words, and a Yes always comes with its limits and note, so it can't be read without them. Life Is keeps what
@@ -6,8 +7,13 @@ import { inputClass } from './ui';
 
 export const USES = ['oven', 'microwave', 'stovetop', 'dishwasher', 'freezer', 'broiler'];
 export const STOVES = ['gas', 'electric', 'induction'];
-const WORD = { yes: 'Yes', no: 'No', unsure: 'Not sure' };
-const cap = (text) => `${text[0].toUpperCase()}${text.slice(1)}`;
+const WORD = { yes: t('Yes'), no: t('No'), unsure: t('Not sure') };
+// The words for each use and stove, shown as they are saved in English.
+const USE_WORD = { oven: t('Oven'), microwave: t('Microwave'), stovetop: t('Stovetop'), dishwasher: t('Dishwasher'), freezer: t('Freezer'), broiler: t('Broiler') };
+const USE_THE = { oven: t('the oven'), microwave: t('the microwave'), stovetop: t('the stovetop'), dishwasher: t('the dishwasher'), freezer: t('the freezer'), broiler: t('the broiler') };
+const STOVE_WORD = { gas: t('gas'), electric: t('electric'), induction: t('induction') };
+const STOVE_CAP = { gas: t('Gas'), electric: t('Electric'), induction: t('Induction') };
+const cap = (text) => USE_WORD[text] ?? text;
 
 /** "Safe for" as asked in a search: "microwave safe", "Oven-safe", "not dishwasher safe" (the same reading core has). */
 export function readSafeQuestion(text) {
@@ -17,7 +23,7 @@ export function readSafeQuestion(text) {
 
 /** What goes with an answer, as short pieces: "Up to 450°F", "On gas, induction", and the note. */
 export function limitsOf(a) {
-  return [a.max_temp_f != null && `Up to ${a.max_temp_f}°F`, a.stoves?.length > 0 && `On ${a.stoves.join(', ')}`, a.note].filter(Boolean);
+  return [a.max_temp_f != null && t('Up to {n}°F', { n: a.max_temp_f }), a.stoves?.length > 0 && t('On {stoves}', { stoves: a.stoves.map((s) => STOVE_WORD[s] ?? s).join(', ') }), a.note].filter(Boolean);
 }
 
 /** One answer in words, with its limits right beside it. */
@@ -35,8 +41,8 @@ export function AnswerText({ a }) {
 /** The "Safe for" section of a thing's page: all six uses, each answered. Near the top, above the other details. */
 export function SafeForSection({ answers }) {
   return (
-    <section aria-label="Safe for" data-safe-for className="space-y-1">
-      <h2 className="text-base font-semibold text-life-800 dark:text-life-50">Safe for</h2>
+    <section aria-label={t('Safe for')} data-safe-for className="space-y-1">
+      <h2 className="text-base font-semibold text-life-800 dark:text-life-50">{t('Safe for')}</h2>
       <dl className="divide-y divide-life-100 dark:divide-life-700">
         {answers.map((a) => (
           <div key={a.use} className="flex min-h-[44px] items-start gap-3 py-2" data-use={a.use} data-answer={a.answer}>
@@ -45,7 +51,7 @@ export function SafeForSection({ answers }) {
           </div>
         ))}
       </dl>
-      <p className="text-xs text-gray-600 dark:text-life-200">Not sure? Check the label or manual.</p>
+      <p className="text-xs text-gray-600 dark:text-life-200">{t('Not sure? Check the label or manual.')}</p>
     </section>
   );
 }
@@ -106,8 +112,8 @@ export function SafeForFields({ safe, setUse, errorFor, generalError }) {
   );
   return (
     <fieldset className="space-y-3 border-t border-life-100 pt-3 dark:border-life-700" data-safe-form>
-      <legend className="text-xs font-medium text-gray-600 dark:text-life-200">Safe for</legend>
-      <p className="text-xs text-gray-600 dark:text-life-200">Not sure? Leave it at Not sure. Check the label or manual.</p>
+      <legend className="text-xs font-medium text-gray-600 dark:text-life-200">{t('Safe for')}</legend>
+      <p className="text-xs text-gray-600 dark:text-life-200">{t('Not sure? Leave it at Not sure. Check the label or manual.')}</p>
       {generalError && <p className="text-sm text-red-600" role="alert">{generalError}</p>}
       {USES.map((use) => {
         const s = safe[use];
@@ -116,28 +122,28 @@ export function SafeForFields({ safe, setUse, errorFor, generalError }) {
         return (
           <fieldset key={use} className="space-y-2" data-use={use}>
             <legend className="mb-1 text-sm font-medium text-gray-800 dark:text-life-50">{cap(use)}</legend>
-            <div className="flex flex-wrap gap-2" role="radiogroup" aria-label={`${cap(use)}: safe for it?`}>
-              {radio(use, 'unsure', 'Not sure')}{radio(use, 'yes', 'Yes')}{radio(use, 'no', 'No')}
+            <div className="flex flex-wrap gap-2" role="radiogroup" aria-label={t('{use}: safe for it?', { use: cap(use) })}>
+              {radio(use, 'unsure', t('Not sure'))}{radio(use, 'yes', t('Yes'))}{radio(use, 'no', t('No'))}
             </div>
             {s.answer === 'yes' && heat && (
               <label className="block space-y-1">
-                <span className="block text-xs font-medium text-gray-600 dark:text-life-200">{`Highest temperature for the ${use} (°F)`}</span>
+                <span className="block text-xs font-medium text-gray-600 dark:text-life-200">{t('Highest temperature for {use} (°F)', { use: USE_THE[use] })}</span>
                 <input type="text" inputMode="numeric" autoComplete="off" value={s.temp} onChange={(e) => setUse(use, { temp: e.target.value })} className={`${inputClass} min-h-[44px]`} />
               </label>
             )}
             {s.answer === 'yes' && use === 'stovetop' && (
-              <div role="group" aria-label="Which stoves" className="flex flex-wrap gap-2">
+              <div role="group" aria-label={t('Which stoves')} className="flex flex-wrap gap-2">
                 {STOVES.map((st) => (
                   <label key={st} className="flex min-h-[44px] cursor-pointer items-center gap-2 rounded-lg border border-gray-200 px-3 text-sm dark:border-life-700">
-                    <input type="checkbox" checked={s.stoves.includes(st)} onChange={() => setUse(use, { stoves: s.stoves.includes(st) ? s.stoves.filter((x) => x !== st) : [...s.stoves, st] })} className="h-5 w-5 accent-life-600" /> {cap(st)}
+                    <input type="checkbox" checked={s.stoves.includes(st)} onChange={() => setUse(use, { stoves: s.stoves.includes(st) ? s.stoves.filter((x) => x !== st) : [...s.stoves, st] })} className="h-5 w-5 accent-life-600" /> {STOVE_CAP[st]}
                   </label>
                 ))}
               </div>
             )}
             {s.answer !== 'unsure' && (
               <label className="block space-y-1">
-                <span className="block text-xs font-medium text-gray-600 dark:text-life-200">{`Note about the ${use} (optional)`}</span>
-                <input value={s.note} maxLength={200} onChange={(e) => setUse(use, { note: e.target.value })} placeholder="For example, not with the lid" className={`${inputClass} min-h-[44px]`} />
+                <span className="block text-xs font-medium text-gray-600 dark:text-life-200">{t('Note about {use} (optional)', { use: USE_THE[use] })}</span>
+                <input value={s.note} maxLength={200} onChange={(e) => setUse(use, { note: e.target.value })} placeholder={t('For example, not with the lid')} className={`${inputClass} min-h-[44px]`} />
               </label>
             )}
             {err && <p className="text-sm text-red-600" role="alert">{err}</p>}

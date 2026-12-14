@@ -1,4 +1,5 @@
 import { useSyncExternalStore } from 'react';
+import { t } from '../lang.js';
 
 /**
  * The print style a person picked, kept on this device (the page's other small choices, like the theme, are kept this
@@ -8,7 +9,7 @@ import { useSyncExternalStore } from 'react';
  *   black      the same, in black
  * The layout is the same in all three.
  */
-export const PRINT_STYLES = [['life', 'Life Is look'], ['chocolate', 'Plain chocolate'], ['black', 'Plain black']];
+export const PRINT_STYLES = [['life', t('Life Is look')], ['chocolate', t('Plain chocolate')], ['black', t('Plain black')]];
 export const PRINT_STYLE_KEY = 'lifeis.printStyle';
 
 const valid = (value) => PRINT_STYLES.some(([id]) => id === value);

@@ -9,13 +9,13 @@
  * Only the address a tap opens is kept in both cases. An address names nothing.
  */
 
-const plural = (n, one, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
+import { plural, t } from '../lang.js';
 
 /** What is said when the person wants only how many: the same sentence core/src/reminders.ts `countWords` makes (a test checks they match). */
 export function countWords(n) {
   return {
-    title: `Life Is: ${n ? plural(n, 'thing') : 'nothing'} today`,
-    body: n ? `${plural(n, 'thing needs', 'things need')} you today. Open Life Is to see what.` : 'Nothing needs you today.',
+    title: n ? plural(n, 'Life Is: {n} thing today', 'Life Is: {n} things today') : t('Life Is: nothing today'),
+    body: n ? plural(n, '{n} thing needs you today. Open Life Is to see what.', '{n} things need you today. Open Life Is to see what.') : t('Nothing needs you today.'),
   };
 }
 
@@ -24,8 +24,9 @@ export function clockWords(time) {
   const found = /^([01]\d|2[0-3]):([0-5]\d)$/.exec(String(time));
   if (!found) return time;
   const h = Number(found[1]);
-  if (h === 12 && found[2] === '00') return 'noon';
-  return `${h % 12 === 0 ? 12 : h % 12}${found[2] === '00' ? '' : `:${found[2]}`} ${h < 12 ? 'am' : 'pm'}`;
+  if (h === 12 && found[2] === '00') return t('noon');
+  const clock = `${h % 12 === 0 ? 12 : h % 12}${found[2] === '00' ? '' : `:${found[2]}`}`;
+  return h < 12 ? t('{time} am', { time: clock }) : t('{time} pm', { time: clock });
 }
 
 const lineText = (l) => `${l.title}${l.detail ? `: ${l.detail}` : ''}`;
@@ -35,25 +36,25 @@ export function morningNote(digest, say) {
   const url = digest.lines.length === 1 ? digest.lines[0].link : '/';
   if (!say) return { ...countWords(digest.lines.length), url };
   const shown = digest.lines.slice(0, 5).map(lineText);
-  if (digest.lines.length > 5) shown.push(`…and ${digest.lines.length - 5} more`);
+  if (digest.lines.length > 5) shown.push(t('…and {n} more', { n: digest.lines.length - 5 }));
   return { title: `Life Is: ${digest.title}`, body: shown.join('\n'), largeBody: shown.join('\n'), url };
 }
 
 /** A prep step ("Thaw the chicken"), as /api/prep/coming gives it. */
 export function prepNote(step, say) {
   if (!say) return { ...countWords(1), url: '/week' };
-  return { title: `Life Is: ${step.words}`, body: `For ${step.what} at ${clockWords(step.eat_time)}`, url: '/week' };
+  return { title: `Life Is: ${step.words}`, body: t('For {what} at {time}', { what: step.what, time: clockWords(step.eat_time) }), url: '/week' };
 }
 
 /** A time of a routine, as /api/routines/coming gives it. */
 export function routineNote(one, say) {
   if (!say) return { ...countWords(1), url: '/' };
-  return { title: `Life Is: ${one.title}`, body: `${one.steps} ${one.steps === 1 ? 'step' : 'steps'} to do`, url: '/' };
+  return { title: `Life Is: ${one.title}`, body: plural(one.steps, '{n} step to do', '{n} steps to do'), url: '/' };
 }
 
 /** A cooking timer that has ended. Not saying: only that a timer is done, with no step or recipe name. */
 export function timerNote(label, recipeId, say) {
   const url = recipeId ? `/recipes/${recipeId}` : '/recipes';
-  if (!say) return { title: 'Timer done', body: 'A timer is done.', url };
-  return { title: `Timer done: ${label}`, body: 'Your cooking timer has ended.', url };
+  if (!say) return { title: t('Timer done'), body: t('A timer is done.'), url };
+  return { title: t('Timer done: {label}', { label }), body: t('Your cooking timer has ended.'), url };
 }

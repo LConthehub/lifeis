@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import axios from 'axios';
 import { buttonClass, errorMessage } from './ui';
+import { t } from '../lang.js';
 
 const row = (on) => `flex min-h-[44px] cursor-pointer items-start gap-3 rounded-lg border px-3 py-2 text-sm ${on ? 'border-life-300 bg-life-50 dark:border-life-500 dark:bg-life-700' : 'border-gray-200 dark:border-life-700'}`;
 
@@ -26,17 +27,17 @@ export default function PartsSwitches({ onSaved }) {
     try {
       const { data } = await axios.put('/api/features', { off: profile.features.map((f) => f.key).filter((key) => !on.includes(key)) });
       setProfile(data);
-      setMessage({ ok: 'Saved.' });
+      setMessage({ ok: t('Saved.') });
       onSaved?.(data);
     } catch (err) {
-      setMessage({ error: errorMessage(err, "Couldn't save. Try again.") });
+      setMessage({ error: errorMessage(err, t("Couldn't save. Try again.")) });
     } finally {
       setSaving(false);
     }
   };
   return (
     <div className="space-y-3" data-parts>
-      <div role="group" aria-label="Parts of Life Is" className="grid gap-2">
+      <div role="group" aria-label={t('Parts of Life Is')} className="grid gap-2">
         {profile.features.map((f) => (
           <label key={f.key} className={row(on.includes(f.key))}>
             <input type="checkbox" checked={on.includes(f.key)} disabled={!may} onChange={() => toggle(f.key)} className="mt-0.5 h-5 w-5 shrink-0 accent-life-600" data-part={f.key} />
@@ -44,9 +45,9 @@ export default function PartsSwitches({ onSaved }) {
           </label>
         ))}
       </div>
-      <p className="text-xs text-gray-600 dark:text-life-200">{may ? 'Everyone in the household sees the same parts.' : 'Only a person in charge can change these.'}</p>
+      <p className="text-xs text-gray-600 dark:text-life-200">{may ? t('Everyone in the household sees the same parts.') : t('Only a person in charge can change these.')}</p>
       {message && <p role="status" className={`rounded-lg px-3 py-2 text-sm ${message.ok ? 'bg-life-50 text-life-800 dark:bg-life-700 dark:text-life-50' : 'bg-red-50 text-red-700'}`}>{message.ok || message.error}</p>}
-      {may && <div className="flex justify-end"><button type="button" disabled={saving} onClick={save} className={`${buttonClass} min-h-[44px]`}>{saving ? 'Saving…' : 'Save'}</button></div>}
+      {may && <div className="flex justify-end"><button type="button" disabled={saving} onClick={save} className={`${buttonClass} min-h-[44px]`}>{saving ? t('Saving…') : t('Save')}</button></div>}
     </div>
   );
 }

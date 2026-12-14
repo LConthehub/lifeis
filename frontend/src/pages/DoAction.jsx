@@ -2,6 +2,8 @@ import { useEffect, useState } from 'react';
 import { Link, useLocation, useParams } from 'react-router-dom';
 import axios from 'axios';
 import { Field, inputClass, buttonClass, cardClass, errorMessage } from '../components/ui';
+import { rich } from '../components/Rich';
+import { t } from '../lang.js';
 
 /**
  * One short request, opened from outside Life Is: a link (/do/add-to-groceries?item=eggs), a shortcut on the
@@ -24,7 +26,7 @@ export default function DoAction() {
         ? await axios.get(`/api/actions/${found.id}`, { params: values })
         : await axios.post(`/api/actions/${found.id}`, values);
       setResult(data);
-    } catch (err) { setError(errorMessage(err, "Couldn't do that")); }
+    } catch (err) { setError(errorMessage(err, t("Couldn't do that"))); }
     setBusy(false);
   };
 
@@ -40,7 +42,7 @@ export default function DoAction() {
   }, [id, search]); // eslint-disable-line react-hooks/exhaustive-deps
 
   if (action === undefined) return null;
-  if (action === null) return <p className="text-sm text-gray-600 dark:text-life-200">Life Is doesn't know how to do that. <Link to="/" className="underline">Home</Link></p>;
+  if (action === null) return <p className="text-sm text-gray-600 dark:text-life-200">{rich(t("Life Is doesn't know how to do that. {home}"), { home: <Link to="/" className="underline">{t('Home')}</Link> })}</p>;
   const submit = (e) => { e.preventDefault(); run(action, given); };
 
   return (
@@ -54,7 +56,7 @@ export default function DoAction() {
                 value={given[p.name] ?? ''} onChange={(e) => setGiven({ ...given, [p.name]: e.target.value })} className={inputClass} />
             </Field>
           ))}
-          <div className="flex justify-end"><button type="submit" disabled={busy} className={buttonClass}>{busy ? 'Just a moment…' : action.does === 'writes' ? 'Do it' : 'Ask'}</button></div>
+          <div className="flex justify-end"><button type="submit" disabled={busy} className={buttonClass}>{busy ? t('Just a moment…') : action.does === 'writes' ? t('Do it') : t('Ask')}</button></div>
         </form>
       )}
       {error && <p className="text-sm text-red-600" role="alert">{error}</p>}
@@ -62,8 +64,8 @@ export default function DoAction() {
         <>
           <p className="text-gray-800 dark:text-life-50" data-said>{result.say}</p>
           <div className="flex gap-3 text-sm">
-            {result.open && <Link to={result.open} className="text-life-600 hover:underline dark:text-life-200">Open it in Life Is →</Link>}
-            <Link to="/" className="text-gray-500 hover:underline dark:text-life-300">Home</Link>
+            {result.open && <Link to={result.open} className="text-life-600 hover:underline dark:text-life-200">{t('Open it in Life Is →')}</Link>}
+            <Link to="/" className="text-gray-500 hover:underline dark:text-life-300">{t('Home')}</Link>
           </div>
         </>
       )}

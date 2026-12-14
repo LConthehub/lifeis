@@ -11,7 +11,7 @@ import { createPortal } from 'react-dom';
 import PrintFrame from './PrintFrame';
 import { toDateInput } from '../components/ui';
 import { clockWords } from '../clock';
-import { dateLocale } from '../lang.js';
+import { dateLocale, t } from '../lang.js';
 
 export { clockWords };
 
@@ -26,7 +26,7 @@ export function trimTo(list, max) {
   if (list.length <= max) return { shown: list, more: 0 };
   return { shown: list.slice(0, Math.max(0, max - 1)), more: list.length - Math.max(0, max - 1) };
 }
-export const moreWords = (n) => `and ${n} more`;
+export const moreWords = (n) => t('and {n} more', { n });
 
 /** The sheet's own page rules, and the screen's page gone from paper so the sheet alone is printed. */
 function PageRules() {
@@ -88,14 +88,14 @@ const entryWords = (e) => [clockWords(e.time), e.title].filter(Boolean).join(' '
 export function WeekSheet({ start, entries }) {
   const days = [...Array(7)].map((_, i) => { const d = new Date(start); d.setDate(d.getDate() + i); return d; });
   const last = days[6];
-  const sub = `${days[0].toLocaleDateString(dateLocale(), { month: 'long', day: 'numeric' })} to ${last.toLocaleDateString(dateLocale(), { month: 'long', day: 'numeric', year: 'numeric' })}`;
+  const sub = t('{from} to {to}', { from: days[0].toLocaleDateString(dateLocale(), { month: 'long', day: 'numeric' }), to: last.toLocaleDateString(dateLocale(), { month: 'long', day: 'numeric', year: 'numeric' }) });
   return (
-    <Sheet way="week" phrase="Life is on track" title="The week" sub={sub}>
+    <Sheet way="week" phrase={t('Life is on track')} title={t('The week')} sub={sub}>
       <table className="w-full table-fixed border-collapse" style={{ fontSize: '9.5pt' }}>
         <colgroup><col style={{ width: '0.9in' }} /><col style={{ width: '3.1in' }} /><col style={{ width: '1.5in' }} /><col style={{ width: '2in' }} /></colgroup>
         <thead>
           <tr className="text-left" style={{ height: '0.25in' }}>
-            {['Day', 'On the calendar', 'Dinner', 'Due'].map((h) => <th key={h} scope="col" className="border-b-2 border-black font-semibold" style={{ padding: '0 0.06in' }}>{h}</th>)}
+            {[['Day', t('Day')], ['On the calendar', t('On the calendar')], ['Dinner', t('Dinner')], ['Due', t('Due')]].map(([id, h]) => <th key={id} scope="col" className="border-b-2 border-black font-semibold" style={{ padding: '0 0.06in' }}>{h}</th>)}
           </tr>
         </thead>
         <tbody>
@@ -123,20 +123,25 @@ export function WeekSheet({ start, entries }) {
 /** The meal week, with the grocery list beside it. `meals` are the plan's for the week, `groceries` the list's lines not yet checked. */
 export function MealWeekSheet({ start, meals, groceries }) {
   const days = [...Array(7)].map((_, i) => { const d = new Date(start); d.setDate(d.getDate() + i); return d; });
-  const sub = `${days[0].toLocaleDateString(dateLocale(), { month: 'long', day: 'numeric' })} to ${days[6].toLocaleDateString(dateLocale(), { month: 'long', day: 'numeric', year: 'numeric' })}`;
+  const sub = t('{from} to {to}', { from: days[0].toLocaleDateString(dateLocale(), { month: 'long', day: 'numeric' }), to: days[6].toLocaleDateString(dateLocale(), { month: 'long', day: 'numeric', year: 'numeric' }) });
   const wanted = groceries.map((g) => [g.label, g.amount].filter(Boolean).join(', '));
   const { shown, more } = trimTo(wanted, 22);
   const blanks = Math.max(0, 12 - shown.length - (more ? 1 : 0));
   return (
-    <Sheet way="meals" phrase="Life is cooking" title="Meals and groceries" sub={sub}>
+    <Sheet way="meals" phrase={t('Life is cooking')} title={t('Meals and groceries')} sub={sub}>
       <div style={{ display: 'flex', gap: '0.25in', height: '100%' }}>
         <div style={{ width: '4.4in', flex: 'none' }}>
-          <h3 className="fp-h font-display">Meals</h3>
+          <h3 className="fp-h font-display">{t('Meals')}</h3>
           {days.map((d) => {
             const key = toDateInput(d);
             // Already in order of the day (the server sorts them by time, "Any time" last); a meal's own name stands for it.
             const lines = meals.filter((m) => m.day === key)
-              .map((m) => `${m.any_time ? 'Any time' : m.meal_name || cap(m.meal)}: ${m.recipe_title || m.title || 'A meal'}${m.leftover ? ' (leftovers)' : ''}${m.note ? ` - ${m.note}` : ''}`);
+              .map((m) => {
+                let line = t('{meal}: {what}', { meal: m.any_time ? t('Any time') : m.meal_name || t(cap(m.meal)), what: m.recipe_title || m.title || t('A meal') });
+                if (m.leftover) line = t('{line} (leftovers)', { line });
+                if (m.note) line = `${line} - ${m.note}`;
+                return line;
+              });
             return (
               <div key={key} data-day={key} className="fp-cell border-b border-gray-500" style={{ height: '0.98in', display: 'flex', gap: '0.08in' }}>
                 <b style={{ width: '0.55in', flex: 'none', fontSize: '10.5pt' }}>{d.toLocaleDateString(dateLocale(), { weekday: 'short' })}<br /><span className="font-normal">{d.getMonth() + 1}/{d.getDate()}</span></b>
@@ -146,7 +151,7 @@ export function MealWeekSheet({ start, meals, groceries }) {
           })}
         </div>
         <div style={{ flex: 1, minWidth: 0 }} data-part="groceries">
-          <h3 className="fp-h font-display">Groceries</h3>
+          <h3 className="fp-h font-display">{t('Groceries')}</h3>
           {shown.map((t, i) => <div key={i} className="fp-row" data-grocery><span className="fp-box" /><span className="fp-write">{t}</span></div>)}
           {more > 0 && <p className="fp-more" data-more style={{ fontSize: '10.5pt', margin: '0.04in 0' }}>{moreWords(more)}</p>}
           {[...Array(blanks)].map((_, i) => <div key={`b${i}`} className="fp-row" data-blank><span className="fp-box" /><span className="fp-write" /></div>)}
@@ -178,14 +183,14 @@ export function RoutineSheet({ times }) {
   const parts = morningAndEvening(times);
   const sub = new Date().toLocaleDateString(dateLocale(), { weekday: 'long', month: 'long', day: 'numeric', year: 'numeric' });
   return (
-    <Sheet way="routines" phrase="Life is in order" title="Morning and evening" sub={sub}>
+    <Sheet way="routines" phrase={t('Life is in order')} title={t('Morning and evening')} sub={sub}>
       <div style={{ display: 'flex', gap: '0.3in' }}>
         {parts.map((p) => {
           const { shown, more } = trimTo(p.steps, 19);
           const blanks = Math.max(0, 8 - shown.length - (more ? 1 : 0));
           return (
             <div key={p.name} style={{ flex: 1, minWidth: 0 }} data-part={p.name.toLowerCase()}>
-              <h3 className="fp-h font-display">{p.name}</h3>
+              <h3 className="fp-h font-display">{p.name === 'Morning' ? t('Morning') : t('Evening')}</h3>
               {shown.map((w, i) => <div key={i} className="fp-row" data-step><span className="fp-box" /><span className="fp-write">{w}</span></div>)}
               {more > 0 && <p className="fp-more" data-more style={{ fontSize: '10.5pt', margin: '0.04in 0' }}>{moreWords(more)}</p>}
               {[...Array(blanks)].map((_, i) => <div key={`b${i}`} className="fp-row" data-blank><span className="fp-box" /><span className="fp-write" /></div>)}
@@ -203,7 +208,7 @@ export function ForgetSheet({ lines }) {
   const { shown, more } = trimTo(lines.map((l) => l.text), 8);
   const blanks = Math.max(0, 10 - shown.length - (more ? 1 : 0));
   return (
-    <Sheet way="forget" phrase="Life is in order" title="Don't forget" sub={sub}>
+    <Sheet way="forget" phrase={t('Life is in order')} title={t("Don't forget")} sub={sub}>
       {shown.map((t, i) => <div key={i} className="fp-row" data-line style={{ height: '0.55in' }}><span className="fp-box" style={{ width: '0.3in', height: '0.3in' }} /><span className="fp-write" style={{ fontSize: '15pt', height: '0.48in', lineHeight: '0.46in' }}>{t}</span></div>)}
       {more > 0 && <p className="fp-more" data-more style={{ fontSize: '12pt', margin: '0.06in 0' }}>{moreWords(more)}</p>}
       {[...Array(blanks)].map((_, i) => <div key={`b${i}`} className="fp-row" data-blank style={{ height: '0.55in' }}><span className="fp-box" style={{ width: '0.3in', height: '0.3in' }} /><span className="fp-write" style={{ height: '0.48in' }} /></div>)}

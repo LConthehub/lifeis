@@ -1,6 +1,8 @@
 // Why a sign-in through the sign-in provider didn't finish, by the short code Life Is puts in the address (?sso=...).
 // The same words as PROBLEMS in server/src/singleSignOn.ts: pages can't import from the server, so a server test
 // checks the two lists match.
+import { t } from './lang.js';
+
 export const SSO_WORDS = {
   off: 'Single sign-on is off. Sign in with your password.',
   stale: 'That sign-in took too long or was started in another browser. Try again.',
@@ -24,6 +26,7 @@ export function takeSsoWord() {
   params.delete('sso');
   const rest = params.toString();
   window.history.replaceState(window.history.state, '', `${window.location.pathname}${rest ? `?${rest}` : ''}${window.location.hash}`);
-  kept = { code, words: SSO_WORDS[code] ?? SSO_WORDS.provider, ok: code === 'linked' };
+  // SSO_WORDS stays English (a server test compares it to the server's list); it is translated here, where it is shown.
+  kept = { code, words: t(SSO_WORDS[code] ?? SSO_WORDS.provider), ok: code === 'linked' };
   return kept;
 }

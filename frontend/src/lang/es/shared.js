@@ -54,4 +54,9 @@ export default {
   '{n} min': '{n} min',
   '{n} h': '{n} h',
   '{h} h {m} min': '{h} h {m} min',
+  // One English word, two meanings: tIn() in lang.js.
+  'On|date': 'Fecha',
+  'Saved|kept': 'Guardado',
+  'fishing|season': 'pesca',
+  'hunting|season': 'caza',
 };

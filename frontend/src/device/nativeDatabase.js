@@ -9,6 +9,7 @@
  */
 import { CapacitorSQLite, SQLiteConnection } from '@capacitor-community/sqlite';
 import { serialDb } from '../../../core/src/index.ts';
+import { t } from '../lang.js';
 
 /** The name the database has always had. A phone that has had to start fresh holds another (kept.js: database_name), and the old file stays where it is. */
 export const FIRST_NAME = 'lifeis';
@@ -30,7 +31,7 @@ export async function openNativeDatabase(NAME = FIRST_NAME) {
   if (!(await sqlite.isSecretStored()).result) {
     // A key is made only for a database that does not exist yet. If the file is there and the key is not, a new key
     // would not open it and the old one could never be put back, so nothing is made and the person is told.
-    if ((await sqlite.isDatabase(NAME)).result) throw new Error("This phone's key for Life Is can't be found.");
+    if ((await sqlite.isDatabase(NAME)).result) throw new Error(t("This phone's key for Life Is can't be found."));
     await sqlite.setEncryptionSecret(newKey());
   }
   // The page can be reloaded while the app stays open; then the phone still holds the connection.

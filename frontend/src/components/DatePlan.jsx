@@ -2,7 +2,8 @@ import { useEffect, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import axios from 'axios';
 import { cardClass, errorMessage, fromDateInput, inputClass, quietButtonClass } from './ui';
-import { dateLocale } from '../lang.js';
+import { dateLocale, t } from '../lang.js';
+import { rich } from './Rich';
 
 const DRAFT_API = '/api/plans/holidays/from-date';
 
@@ -26,7 +27,7 @@ export default function DatePlan({ eventId, parts }) {
     axios.get('/api/plans/starts').then(({ data }) => setStarts(data)).catch(() => setStarts([]));
   }, [eventId, navigate]);
   if (draft === undefined) return null;
-  if (draft === null) return <p className="text-sm text-gray-500 dark:text-life-300">That date isn't here anymore. It may have been deleted. <Link to="/plans" className="underline">All plans</Link></p>;
+  if (draft === null) return <p className="text-sm text-gray-500 dark:text-life-300">{t("That date isn't here anymore. It may have been deleted.")} <Link to="/plans" className="underline">{t('All plans')}</Link></p>;
 
   const begin = async (body) => {
     if (busy) return;
@@ -34,26 +35,26 @@ export default function DatePlan({ eventId, parts }) {
     try {
       const { data } = await axios.post(`${DRAFT_API}/${eventId}`, body);
       navigate(`/plans/${data.id}`, { replace: true });
-    } catch (err) { setError(errorMessage(err, "Couldn't start the plan")); setBusy(false); }
+    } catch (err) { setError(errorMessage(err, t("Couldn't start the plan"))); setBusy(false); }
   };
   const when = fromDateInput(draft.day).toLocaleDateString(dateLocale(), { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' });
   const addTask = (e) => { e.preventDefault(); if (task.trim()) begin({ parts: [], task }); };
   return (
     <div className="space-y-4">
-      <Link to="/plans" className="inline-flex min-h-11 items-center text-sm text-life-600 hover:underline dark:text-life-200">← Plans</Link>
+      <Link to="/plans" className="inline-flex min-h-11 items-center text-sm text-life-600 hover:underline dark:text-life-200">← {t('Plans')}</Link>
       <div>
         <h1 className="text-2xl font-semibold text-life-800 dark:text-life-50">{draft.name}</h1>
         <p className="text-sm text-gray-600 dark:text-life-200">{when}</p>
-        <p className="text-sm text-gray-600 dark:text-life-200">Yearly{draft.years ? ` · turning ${draft.years}` : ''}</p>
+        <p className="text-sm text-gray-600 dark:text-life-200">{draft.years ? t('Yearly · turning {n}', { n: draft.years }) : t('Yearly')}</p>
         {draft.note && <p className="mt-1 whitespace-pre-wrap text-sm text-gray-700 dark:text-life-100">{draft.note}</p>}
       </div>
       <p className="rounded-lg bg-life-50 px-3 py-2 text-sm text-gray-700 dark:bg-life-800 dark:text-life-100">
-        Nothing is saved yet. Pick a starting point, check a part or add something to do, and this date becomes a yearly plan.
+        {t('Nothing is saved yet. Pick a starting point, check a part or add something to do, and this date becomes a yearly plan.')}
       </p>
       {error && <p className="text-sm text-red-600">{error}</p>}
       {starts.length > 0 && (
-        <section className={cardClass} aria-label="Starting points">
-          <h2 className="mb-2 font-semibold text-life-800 dark:text-life-50">Start from</h2>
+        <section className={cardClass} aria-label={t('Starting points')}>
+          <h2 className="mb-2 font-semibold text-life-800 dark:text-life-50">{t('Start from')}</h2>
           <div className="grid grid-cols-2 gap-2">
             {starts.filter((s) => !s.longer).map((s) => (
               <button key={s.key} type="button" disabled={busy} onClick={() => begin({ start: s.key })}
@@ -65,9 +66,9 @@ export default function DatePlan({ eventId, parts }) {
           </div>
         </section>
       )}
-      <section className={cardClass} aria-label="Parts of this plan">
-        <h2 className="mb-1 font-semibold text-life-800 dark:text-life-50">Parts of this plan</h2>
-        <p className="text-sm text-gray-600 dark:text-life-200">Check what this plan needs.</p>
+      <section className={cardClass} aria-label={t('Parts of this plan')}>
+        <h2 className="mb-1 font-semibold text-life-800 dark:text-life-50">{t('Parts of this plan')}</h2>
+        <p className="text-sm text-gray-600 dark:text-life-200">{t('Check what this plan needs.')}</p>
         <ul>
           {parts.map(([key, label]) => (
             <li key={key}>
@@ -79,14 +80,14 @@ export default function DatePlan({ eventId, parts }) {
           ))}
         </ul>
       </section>
-      <section className={cardClass} aria-label="Something to do">
-        <h2 className="mb-2 font-semibold text-life-800 dark:text-life-50">Helpers and tasks</h2>
+      <section className={cardClass} aria-label={t('Something to do')}>
+        <h2 className="mb-2 font-semibold text-life-800 dark:text-life-50">{t('Helpers and tasks')}</h2>
         <form onSubmit={addTask} className="flex gap-2">
-          <input value={task} onChange={(e) => setTask(e.target.value)} placeholder="Something to do" aria-label="Something to do" className={inputClass} />
-          <button type="submit" disabled={busy} className={`${quietButtonClass} min-h-[44px]`}>Add</button>
+          <input value={task} onChange={(e) => setTask(e.target.value)} placeholder={t('Something to do')} aria-label={t('Something to do')} className={inputClass} />
+          <button type="submit" disabled={busy} className={`${quietButtonClass} min-h-[44px]`}>{t('Add')}</button>
         </form>
       </section>
-      <p className="text-xs text-gray-500 dark:text-life-300">The date stays on <Link to="/calendar" className="underline">the calendar</Link> as it is.</p>
+      <p className="text-xs text-gray-500 dark:text-life-300">{rich(t('The date stays on {calendar} as it is.'), { calendar: <Link to="/calendar" className="underline">{t('the calendar')}</Link> })}</p>
     </div>
   );
 }

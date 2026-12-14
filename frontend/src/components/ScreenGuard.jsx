@@ -5,6 +5,7 @@ import { linkedServer } from '../where';
 import LeaveServer from './LeaveServer';
 import { heldUntil, lastUse, markUse } from '../screenGuard';
 import { cookingOpen } from '../cookingKeep';
+import { plural, t } from '../lang.js';
 
 /**
  * Clearing the screen when nobody is using Life Is.
@@ -189,20 +190,21 @@ export function IdleNotice({ lead, onStay }) {
     })();
     return () => { live = false; };
   }, []);
-  const when = lead >= 60_000 ? '1 minute' : `${Math.max(1, Math.round(lead / 1000))} seconds`;
+  const seconds = Math.max(1, Math.round(lead / 1000));
+  const title = lead >= 60_000 ? t('Still there? Life Is signs out in 1 minute.') : plural(seconds, 'Still there? Life Is signs out in {n} second.', 'Still there? Life Is signs out in {n} seconds.');
   return (
     <div className="fixed inset-0 z-[90] flex items-center justify-center bg-black/50 p-4" data-idle-notice>
       <div ref={box} role="alertdialog" aria-modal="true" aria-labelledby="idle-title" aria-describedby="idle-more"
         className="w-full max-w-sm space-y-3 rounded-2xl bg-card p-5 text-gray-900 shadow-xl ring-1 ring-life-200 dark:bg-life-900 dark:text-life-50 dark:ring-life-600">
-        <h2 id="idle-title" className="text-lg font-semibold text-life-800 dark:text-life-50">Still there? Life Is signs out in {when}.</h2>
-        <p id="idle-more" className="text-sm text-gray-700 dark:text-life-100">Anything you haven’t saved will be lost.</p>
-        {cookingOpen() && <p className="text-sm text-gray-700 dark:text-life-100" data-idle-cooking>Your open dishes stay on the screen. Private notes are hidden.</p>}
+        <h2 id="idle-title" className="text-lg font-semibold text-life-800 dark:text-life-50">{title}</h2>
+        <p id="idle-more" className="text-sm text-gray-700 dark:text-life-100">{t('Anything you haven’t saved will be lost.')}</p>
+        {cookingOpen() && <p className="text-sm text-gray-700 dark:text-life-100" data-idle-cooking>{t('Your open dishes stay on the screen. Private notes are hidden.')}</p>}
         {timer && (
           <p className="text-sm text-gray-700 dark:text-life-100" data-idle-timer>
-            A cooking timer is running. It keeps counting while you are signed out.{timer.told ? ' You will still get its notice.' : ''}
+            {timer.told ? t('A cooking timer is running. It keeps counting while you are signed out. You will still get its notice.') : t('A cooking timer is running. It keeps counting while you are signed out.')}
           </p>
         )}
-        <button ref={button} type="button" onClick={onStay} className={`${buttonClass} min-h-[44px] w-full`}>Stay signed in</button>
+        <button ref={button} type="button" onClick={onStay} className={`${buttonClass} min-h-[44px] w-full`}>{t('Stay signed in')}</button>
       </div>
     </div>
   );
@@ -213,7 +215,7 @@ export function IdleNotice({ lead, onStay }) {
  * before it asks where to go, so nobody gets back in with it.
  */
 const UseAnother = () => (linkedServer()
-  ? <LeaveServer className="min-h-[44px] px-2 text-sm text-life-700 underline dark:text-life-100" data-use-another>Use a different one</LeaveServer>
+  ? <LeaveServer className="min-h-[44px] px-2 text-sm text-life-700 underline dark:text-life-100" data-use-another>{t('Use a different one')}</LeaveServer>
   : null);
 
 /**
@@ -226,8 +228,8 @@ export function SignOutPending({ onTry }) {
   return (
     <main className="flex min-h-screen items-center justify-center bg-paper px-4 dark:bg-night" data-signout-pending>
       <div className="max-w-sm space-y-3 text-center">
-        <p role="alert" className="text-sm text-gray-800 dark:text-life-50">Life Is couldn’t be reached, so you may still be signed in here. Keep this page closed to others and try again.</p>
-        <button type="button" disabled={busy} onClick={go} className={`${buttonClass} min-h-[44px] min-w-[44px]`} autoFocus>Try again</button>
+        <p role="alert" className="text-sm text-gray-800 dark:text-life-50">{t('Life Is couldn’t be reached, so you may still be signed in here. Keep this page closed to others and try again.')}</p>
+        <button type="button" disabled={busy} onClick={go} className={`${buttonClass} min-h-[44px] min-w-[44px]`} autoFocus>{t('Try again')}</button>
         <div><UseAnother /></div>
       </div>
     </main>
@@ -245,13 +247,13 @@ export function CoverScreen({ device, onOpen }) {
   const open = async () => {
     setBusy(true); setSaid('');
     const ok = await onOpen();
-    if (!ok) setSaid('Couldn’t reach Life Is. Try again.');
+    if (!ok) setSaid(t('Couldn’t reach Life Is. Try again.'));
     setBusy(false);
   };
   return (
     <main className="flex min-h-screen items-center justify-center bg-paper px-4 dark:bg-night" data-cover>
       <div className="text-center">
-        <button type="button" disabled={busy} onClick={open} className={`${buttonClass} min-h-[44px] min-w-[44px]`} autoFocus>{device ? 'Show Life Is' : 'Sign in'}</button>
+        <button type="button" disabled={busy} onClick={open} className={`${buttonClass} min-h-[44px] min-w-[44px]`} autoFocus>{device ? t('Show Life Is') : t('Sign in')}</button>
         {said && <p role="alert" className="mt-3 text-sm text-gray-700 dark:text-life-100">{said}</p>}
         {said && !device && <UseAnother />}
       </div>
@@ -271,7 +273,7 @@ export function usePanicKey(enabled, onHide) {
     const onKey = (event) => {
       if (event.key !== 'Escape' || event.repeat || event.isComposing) return;
       const now = Date.now();
-      presses.current = [...presses.current.filter((t) => now - t < 1500), now];
+      presses.current = [...presses.current.filter((stamp) => now - stamp < 1500), now];
       if (presses.current.length >= 3) { presses.current = []; onHide(); }
     };
     window.addEventListener('keydown', onKey, true);

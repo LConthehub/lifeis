@@ -15,6 +15,7 @@ import '../index.css';
 import { answerInside } from './adapter.js';
 import { deviceAnswers } from './answer.js';
 import { openDeviceDatabase } from './database.js';
+import { t } from '../lang.js';
 
 const root = ReactDOM.createRoot(document.getElementById('root'));
 const pad = (n) => String(n).padStart(2, '0');
@@ -22,7 +23,7 @@ const todayHere = () => { const d = new Date(); return `${d.getFullYear()}-${pad
 
 /** Empty every table, then fill the sample household for today. */
 async function fill(db) {
-  const tables = (await db.all("SELECT name FROM sqlite_master WHERE type = 'table' AND name NOT LIKE 'sqlite_%'")).map((t) => t.name);
+  const tables = (await db.all("SELECT name FROM sqlite_master WHERE type = 'table' AND name NOT LIKE 'sqlite_%'")).map((row) => row.name);
   await db.run('PRAGMA foreign_keys = OFF');
   try {
     for (const table of tables) await db.run(`DELETE FROM "${table}"`);
@@ -35,7 +36,7 @@ async function fill(db) {
 }
 
 async function start() {
-  root.render(<p style={{ padding: 24, fontFamily: 'sans-serif' }}>Setting up a made-up household. The first time takes a few seconds.</p>);
+  root.render(<p style={{ padding: 24, fontFamily: 'sans-serif' }}>{t('Setting up a made-up household. The first time takes a few seconds.')}</p>);
   const times = { page: Math.round(performance.now()) };
   const { db, saved } = await openDeviceDatabase();
   times.opened = Math.round(performance.now());
@@ -62,5 +63,5 @@ async function start() {
 // A first visit can trip once (the database part is still arriving); a second try nearly always opens.
 start().catch((first) => { console.error(first); return start(); }).catch((problem) => {
   console.error(problem);
-  root.render(<p style={{ padding: 24, fontFamily: 'sans-serif' }}>Life Is couldn't open the demo in this browser. {String(problem?.message ?? problem)}</p>);
+  root.render(<p style={{ padding: 24, fontFamily: 'sans-serif' }}>{t("Life Is couldn't open the demo in this browser.")} {String(problem?.message ?? problem)}</p>);
 });

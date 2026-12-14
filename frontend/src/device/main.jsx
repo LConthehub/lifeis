@@ -20,6 +20,7 @@ import { makeUnlock } from './unlock.js';
 import { printOnPhone } from './phonePrint.js';
 import { clearSignOutState } from '../screenGuard.js';
 import { leaveForFresh, olderOnes, switchToOld } from './oldData.js';
+import { t } from '../lang.js';
 
 const root = ReactDOM.createRoot(document.getElementById('root'));
 const onPhone = Capacitor.isNativePlatform();
@@ -229,5 +230,5 @@ async function followLinks() {
 
 start().catch((problem) => {
   console.error(problem);
-  root.render(<p style={{ padding: 24, fontFamily: 'sans-serif' }}>Life Is couldn't open on this device. {String(problem?.message ?? problem)}</p>);
+  root.render(<p style={{ padding: 24, fontFamily: 'sans-serif' }}>{t("Life Is couldn't open on this device.")} {String(problem?.message ?? problem)}</p>);
 });

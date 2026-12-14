@@ -3,6 +3,7 @@
 // anywhere else: this is the whole of it.
 import axios from 'axios';
 import { inApp } from '../where';
+import { t } from '../lang.js';
 
 const toBuffer = (text) => {
   const b64 = text.replace(/-/g, '+').replace(/_/g, '/');
@@ -20,11 +21,11 @@ const toText = (buffer) => {
  * such as 192.168.1.5 won't do). They are not offered inside the phone app, whose pages aren't at the server's address.
  */
 export function passkeyProblem() {
-  if (typeof window === 'undefined' || inApp()) return 'Passkeys work in a browser, at your Life Is address. Two-step sign-in with an authenticator app works here.';
-  if (!window.isSecureContext) return 'Passkeys need https, or http on localhost. Open Life Is at one of those to use them. Two-step sign-in with an authenticator app works at any address.';
-  if (!window.PublicKeyCredential) return "This browser can't make passkeys. Two-step sign-in with an authenticator app still works.";
+  if (typeof window === 'undefined' || inApp()) return t('Passkeys work in a browser, at your Life Is address. Two-step sign-in with an authenticator app works here.');
+  if (!window.isSecureContext) return t('Passkeys need https, or http on localhost. Open Life Is at one of those to use them. Two-step sign-in with an authenticator app works at any address.');
+  if (!window.PublicKeyCredential) return t("This browser can't make passkeys. Two-step sign-in with an authenticator app still works.");
   if (/^\d{1,3}(\.\d{1,3}){3}$/.test(window.location.hostname) || window.location.hostname.includes(':')) {
-    return 'Passkeys need an address with a name (https://home.example, or http://localhost), not a number such as 192.168.1.5. Two-step sign-in with an authenticator app still works.';
+    return t('Passkeys need an address with a name (https://home.example, or http://localhost), not a number such as 192.168.1.5. Two-step sign-in with an authenticator app still works.');
   }
   return null;
 }
@@ -95,8 +96,8 @@ export function guessDevice() {
   const ua = navigator.userAgent;
   if (/iPhone/.test(ua)) return 'iPhone';
   if (/iPad/.test(ua)) return 'iPad';
-  if (/Android/.test(ua)) return 'Android phone';
+  if (/Android/.test(ua)) return t('Android phone');
   if (/Mac/.test(ua)) return 'Mac';
-  if (/Windows/.test(ua)) return 'Windows computer';
-  return 'This device';
+  if (/Windows/.test(ua)) return t('Windows computer');
+  return t('This device');
 }

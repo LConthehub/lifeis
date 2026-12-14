@@ -108,37 +108,37 @@ function SearchWindow({ onClose }) {
   };
 
   return createPortal(
-    <div ref={box} tabIndex={-1} className="safe-sides fixed inset-0 z-50 flex items-start justify-center px-3 pt-16 focus:outline-none sm:px-4 sm:pt-24" role="dialog" aria-modal="true" aria-label="Search">
+    <div ref={box} tabIndex={-1} className="safe-sides fixed inset-0 z-50 flex items-start justify-center px-3 pt-16 focus:outline-none sm:px-4 sm:pt-24" role="dialog" aria-modal="true" aria-label={t('Search')}>
       <div className="fixed inset-0 bg-black/40 backdrop-blur-sm" onClick={onClose} />
       <div className="relative w-full max-w-2xl overflow-hidden rounded-2xl bg-card shadow-xl dark:bg-life-800">
         <div className="flex items-center gap-3 border-b border-life-100 p-3 dark:border-life-700">
-          <input autoFocus type="text" enterKeyHint="search" value={query} onChange={(e) => setQuery(e.target.value)} onKeyDown={keys} aria-label="Search everything"
-            placeholder="A recipe, a thing, a place, a book, a job…" className="flex-1 bg-transparent px-2 py-2 text-gray-800 placeholder-gray-400 outline-none dark:text-life-50" />
+          <input autoFocus type="text" enterKeyHint="search" value={query} onChange={(e) => setQuery(e.target.value)} onKeyDown={keys} aria-label={t('Search everything')}
+            placeholder={t('A recipe, a thing, a place, a book, a job…')} className="flex-1 bg-transparent px-2 py-2 text-gray-800 placeholder-gray-400 outline-none dark:text-life-50" />
           {voice && (
-            <button type="button" onClick={speak} aria-pressed={listening} aria-label={listening ? 'Stop listening' : 'Search by voice'}
+            <button type="button" onClick={speak} aria-pressed={listening} aria-label={listening ? t('Stop listening') : t('Search by voice')}
               className={`flex min-h-11 min-w-11 items-center justify-center rounded-full ${listening ? 'bg-life-600 text-white' : 'text-life-700 hover:bg-life-50 dark:text-life-100 dark:hover:bg-life-700'}`}>
               <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="1.8" className="h-5 w-5" aria-hidden="true"><rect x="7" y="2" width="6" height="10" rx="3" /><path d="M4 9.5a6 6 0 0 0 12 0M10 15.5V18" strokeLinecap="round" /></svg>
             </button>
           )}
-          <button type="button" onClick={onClose} aria-label="Close" className="flex min-h-11 min-w-11 items-center justify-center text-gray-400 hover:text-gray-700">✕</button>
+          <button type="button" onClick={onClose} aria-label={t('Close')} className="flex min-h-11 min-w-11 items-center justify-center text-gray-400 hover:text-gray-700">✕</button>
         </div>
-        {voice && <p data-voice-note className="border-b border-life-100 px-4 py-2 text-xs text-gray-600 dark:border-life-700 dark:text-life-200">The mic uses your device's own voice typing. Your voice stays on this device and is not sent anywhere.</p>}
-        <div className="flex gap-1 overflow-x-auto border-b border-life-100 px-3 py-2 dark:border-life-700" role="group" aria-label="What to search">
+        {voice && <p data-voice-note className="border-b border-life-100 px-4 py-2 text-xs text-gray-600 dark:border-life-700 dark:text-life-200">{t("The mic uses your device's own voice typing. Your voice stays on this device and is not sent anywhere.")}</p>}
+        <div className="flex gap-1 overflow-x-auto border-b border-life-100 px-3 py-2 dark:border-life-700" role="group" aria-label={t('What to search')}>
           {KINDS.map(([id, label]) => (
             <button key={id} type="button" onClick={() => setKind(id)} aria-pressed={kind === id}
-              className={`whitespace-nowrap rounded-md px-2.5 py-1 text-sm ${kind === id ? 'bg-life-600 text-white' : 'text-gray-500 hover:text-gray-800 dark:text-life-200'}`}>{label}</button>
+              className={`whitespace-nowrap rounded-md px-2.5 py-1 text-sm ${kind === id ? 'bg-life-600 text-white' : 'text-gray-500 hover:text-gray-800 dark:text-life-200'}`}>{t(label)}</button>
           ))}
         </div>
-        <ul className="max-h-[60vh] overflow-y-auto p-2" aria-label="What was found">
-          {!query.trim() ? <li className="py-6 text-center text-sm text-gray-400">Type to search everything you keep here</li>
-            : searching && found.results.length === 0 ? <li className="py-6 text-center text-sm text-gray-400">Searching…</li>
+        <ul className="max-h-[60vh] overflow-y-auto p-2" aria-label={t('What was found')}>
+          {!query.trim() ? <li className="py-6 text-center text-sm text-gray-400">{t('Type to search everything you keep here')}</li>
+            : searching && found.results.length === 0 ? <li className="py-6 text-center text-sm text-gray-400">{t('Searching…')}</li>
               : found.results.length === 0 && safeAsk ? (
                 <li className="space-y-1 px-3 py-6 text-center text-sm text-gray-700 dark:text-life-100" data-safe-none>
-                  <p>Nothing is marked {safeAsk.answer === 'no' ? 'not ' : ''}{safeAsk.use} safe.</p>
-                  <p className="text-xs text-gray-600 dark:text-life-200">Things marked Not sure aren't shown.</p>
+                  <p>{safeAsk.answer === 'no' ? t('Nothing is marked not {use} safe.', { use: t(safeAsk.use) }) : t('Nothing is marked {use} safe.', { use: t(safeAsk.use) })}</p>
+                  <p className="text-xs text-gray-600 dark:text-life-200">{t("Things marked Not sure aren't shown.")}</p>
                 </li>
               )
-              : found.results.length === 0 ? <li className="py-6 text-center text-sm text-gray-400">Nothing found</li>
+              : found.results.length === 0 ? <li className="py-6 text-center text-sm text-gray-400">{t('Nothing found')}</li>
                 : found.results.length === 1 && !searching ? (
                   <li key={`${found.results[0].kind}-${found.results[0].id}`}>
                     <button type="button" onClick={() => go(found.results[0])} data-answer-card
@@ -147,12 +147,12 @@ function SearchWindow({ onClose }) {
                       <span className="min-w-0 flex-1">
                         <span className="block break-words text-2xl font-semibold text-life-800 dark:text-life-50">{found.results[0].title}</span>
                         {found.results[0].place
-                          ? <span className="mt-1 block break-words text-base text-gray-700 dark:text-life-100"><span className="text-sm text-gray-500 dark:text-life-300">Lives in</span><br />{found.results[0].place}</span>
+                          ? <span className="mt-1 block break-words text-base text-gray-700 dark:text-life-100"><span className="text-sm text-gray-500 dark:text-life-300">{t('Lives in')}</span><br />{found.results[0].place}</span>
                           : found.results[0].detail && <span className="mt-1 block break-words text-base text-gray-700 dark:text-life-100">{found.results[0].detail}</span>}
                       </span>
                     </button>
                     {found.results[0].map && (
-                      <Link to={`/things/places/${found.results[0].map.room}/map?spot=${found.results[0].map.spot}&find=${encodeURIComponent(found.results[0].title)}`} onClick={onClose} className="mt-1 inline-flex min-h-[44px] items-center px-2 text-sm font-semibold text-life-700 underline dark:text-life-100">Show on the room map</Link>
+                      <Link to={`/things/places/${found.results[0].map.room}/map?spot=${found.results[0].map.spot}&find=${encodeURIComponent(found.results[0].title)}`} onClick={onClose} className="mt-1 inline-flex min-h-[44px] items-center px-2 text-sm font-semibold text-life-700 underline dark:text-life-100">{t('Show on the room map')}</Link>
                     )}
                   </li>
                 )

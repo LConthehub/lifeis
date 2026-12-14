@@ -3,6 +3,7 @@ import { Link } from 'react-router-dom';
 import axios from 'axios';
 import { cardClass } from '../components/ui';
 import { linkedServer, onDevice, unlockTools } from '../where';
+import { t } from '../lang.js';
 
 // "What this app sends": every outside connection, on or off, with its switch, its sentence, and a way to check for
 // yourself. It only reads what Life Is already knows (the same answers Settings and the privacy check-up use).
@@ -10,8 +11,8 @@ import { linkedServer, onDevice, unlockTools } from '../where';
 // have none are shown with the words their own screen uses, and are marked as such.
 
 const get = (address) => axios.get(address).then(({ data }) => data).catch(() => null);
-const SERVER_WORDS = 'Life Is only reads from the server: nothing on it is ever changed.';
-const PLAY_WORDS = 'One purchase, through Google Play. No account with us, and nothing about you is sent by Life Is.';
+const SERVER_WORDS = t('Life Is only reads from the server: nothing on it is ever changed.');
+const PLAY_WORDS = t('One purchase, through Google Play. No account with us, and nothing about you is sent by Life Is.');
 
 /** Every connection Life Is can make. `state`: on, off, or ask (nothing to turn on: it happens only when you ask). `missing`: this copy of Life Is does not offer it. */
 function connectionsFrom(d) {
@@ -20,49 +21,49 @@ function connectionsFrom(d) {
   const paused = d.paused ?? {};
   const w = d.weather;
   // Weather is not in the phone app keeping things on the phone, so it is not listed there (as with TMDB).
-  if (!onDevice()) add('weather', 'Weather', !w ? 'missing' : w.place ? 'on' : 'off', w?.service?.sends, '/settings/connections#weather');
+  if (!onDevice()) add('weather', t('Weather'), !w ? 'missing' : w.place ? 'on' : 'off', w?.service?.sends, '/settings/connections#weather');
   const m = d.mail;
-  add('mail', 'Email', !m ? 'missing' : m.accounts.length > 0 && !paused.mail ? 'on' : 'off', m?.service?.sends, '/settings/connections#mail');
+  add('mail', t('Email'), !m ? 'missing' : m.accounts.length > 0 && !paused.mail ? 'on' : 'off', m?.service?.sends, '/settings/connections#mail');
   const l = d.lookups;
-  add('lookups', 'Grocery lookups', !l ? 'missing' : l.groceries ? 'on' : 'off', l?.grocery_service?.sends, '/settings/connections#lookups');
-  add('lookups', 'Book lookups', !l ? 'missing' : l.books ? 'on' : 'off', l?.service?.sends, '/settings/connections#lookups');
-  add('lookups', 'Film, music and game lookups', !l ? 'missing' : l.titles ? 'on' : 'off', l?.title_services?.sends, '/settings/connections#lookups');
-  if (!l || l.film_service) add('lookups', 'TMDB film lookups', !l ? 'missing' : l.films ? 'on' : 'off', l?.film_service?.sends, '/settings/connections#lookups');
+  add('lookups', t('Grocery lookups'), !l ? 'missing' : l.groceries ? 'on' : 'off', l?.grocery_service?.sends, '/settings/connections#lookups');
+  add('lookups', t('Book lookups'), !l ? 'missing' : l.books ? 'on' : 'off', l?.service?.sends, '/settings/connections#lookups');
+  add('lookups', t('Film, music and game lookups'), !l ? 'missing' : l.titles ? 'on' : 'off', l?.title_services?.sends, '/settings/connections#lookups');
+  if (!l || l.film_service) add('lookups', t('TMDB film lookups'), !l ? 'missing' : l.films ? 'on' : 'off', l?.film_service?.sends, '/settings/connections#lookups');
   const p = d.photos;
-  add('photos', 'Photos from Immich', !p ? 'missing' : p.connected && !paused.photos ? 'on' : 'off', p?.service?.sends, '/settings/connections#photos');
-  add('media', 'Jellyfin or Emby', !Array.isArray(d.servers) ? 'missing' : d.servers.length > 0 ? 'on' : 'off', null, '/media/connections', { says: SERVER_WORDS });
-  add('books', 'Book servers', !Array.isArray(d.libraries) ? 'missing' : d.libraries.length > 0 ? 'on' : 'off', null, '/media/connections', { says: SERVER_WORDS });
+  add('photos', t('Photos from Immich'), !p ? 'missing' : p.connected && !paused.photos ? 'on' : 'off', p?.service?.sends, '/settings/connections#photos');
+  add('media', t('Jellyfin or Emby'), !Array.isArray(d.servers) ? 'missing' : d.servers.length > 0 ? 'on' : 'off', null, '/media/connections', { says: SERVER_WORDS });
+  add('books', t('Book servers'), !Array.isArray(d.libraries) ? 'missing' : d.libraries.length > 0 ? 'on' : 'off', null, '/media/connections', { says: SERVER_WORDS });
   const b = d.bank;
-  add('bank', 'Bank accounts (SimpleFIN)', !b || !b.available ? 'missing' : b.on && b.connection ? 'on' : 'off', b?.service?.sends, '/settings/connections#bank');
+  add('bank', t('Bank accounts (SimpleFIN)'), !b || !b.available ? 'missing' : b.on && b.connection ? 'on' : 'off', b?.service?.sends, '/settings/connections#bank');
   const r = d.recalls;
-  add('recalls', 'Recall alerts', !r ? 'missing' : r.on ? 'on' : 'off', r?.service?.sends, '/settings/connections#recalls');
+  add('recalls', t('Recall alerts'), !r ? 'missing' : r.on ? 'on' : 'off', r?.service?.sends, '/settings/connections#recalls');
   const c = d.calendars;
-  add('other-calendars', 'Other calendars', !c ? 'missing' : c.calendars.length > 0 && !paused.calendars ? 'on' : 'off', c?.service?.sends, '/settings/calendars#other-calendars');
+  add('other-calendars', t('Other calendars'), !c ? 'missing' : c.calendars.length > 0 && !paused.calendars ? 'on' : 'off', c?.service?.sends, '/settings/calendars#other-calendars');
   const rem = d.reminders;
-  if (rem?.can?.push) add('reminders', 'Reminders by browser notification', rem.settings?.push ? 'on' : 'off', rem.services?.push?.sends, '/settings/reminders');
-  if (rem?.can?.ntfy) add('reminders', 'Reminders by ntfy', rem.settings?.ntfy ? 'on' : 'off', rem.services?.ntfy?.sends, '/settings/reminders');
-  if (rem?.can?.mail_available) add('reminders', 'Reminders by email to yourself', rem.settings?.email ? 'on' : 'off', rem.services?.email?.sends, '/settings/reminders');
+  if (rem?.can?.push) add('reminders', t('Reminders by browser notification'), rem.settings?.push ? 'on' : 'off', rem.services?.push?.sends, '/settings/reminders');
+  if (rem?.can?.ntfy) add('reminders', t('Reminders by ntfy'), rem.settings?.ntfy ? 'on' : 'off', rem.services?.ntfy?.sends, '/settings/reminders');
+  if (rem?.can?.mail_available) add('reminders', t('Reminders by email to yourself'), rem.settings?.email ? 'on' : 'off', rem.services?.email?.sends, '/settings/reminders');
   const bc = d.backupCopy;
   if (bc?.available) {
-    add('backup-copy', 'A second backup copy', bc.admin ? (bc.on ? 'on' : 'off') : 'admin', bc.sends, '/settings/data#backup-copy');
+    add('backup-copy', t('A second backup copy'), bc.admin ? (bc.on ? 'on' : 'off') : 'admin', bc.sends, '/settings/data#backup-copy');
   }
-  add('recipe-web', 'Recipes from a website', !d.recipeWeb ? 'missing' : d.recipeWeb.available ? 'ask' : 'missing', d.recipeWeb?.service?.sends, '/settings/data#recipe-web');
+  add('recipe-web', t('Recipes from a website'), !d.recipeWeb ? 'missing' : d.recipeWeb.available ? 'ask' : 'missing', d.recipeWeb?.service?.sends, '/settings/data#recipe-web');
   const a = d.assistant;
-  add('assistant', 'AI assistant', !a ? 'missing' : a.enabled ? 'on' : 'off', a?.service?.sends, '/settings/ai#assistant', { ai: true });
+  add('assistant', t('AI assistant'), !a ? 'missing' : a.enabled ? 'on' : 'off', a?.service?.sends, '/settings/ai#assistant', { ai: true });
   const k = d.connector;
-  if (!k || k.available !== false) add('ai-apps', 'Use Life Is from your AI app', !k ? 'missing' : k.household_on ? 'on' : 'off', k?.service?.sends, '/settings/ai#ai-apps', { ai: true });
+  if (!k || k.available !== false) add('ai-apps', t('Use Life Is from your AI app'), !k ? 'missing' : k.household_on ? 'on' : 'off', k?.service?.sends, '/settings/ai#ai-apps', { ai: true });
   const h = d.webhooks;
-  add('webhooks', 'Webhooks', !h || !h.can_send ? 'missing' : h.hooks.some((x) => x.on) ? 'on' : 'off', h?.sends, '/settings/tools#webhooks');
+  add('webhooks', t('Webhooks'), !h || !h.can_send ? 'missing' : h.hooks.some((x) => x.on) ? 'on' : 'off', h?.sends, '/settings/tools#webhooks');
   // Single sign-on lives on a Life Is the person hosts. Its sentence says what is sent while someone signs in that way.
   const sso = d.sso;
   if (!onDevice() && !linkedServer() && (!sso || sso.available)) {
-    add('single-sign-on', 'Single sign-on', !sso ? 'missing' : sso.on ? 'on' : sso.settings ? 'off' : 'admin', sso?.sends, '/settings/account#single-sign-on');
+    add('single-sign-on', t('Single sign-on'), !sso ? 'missing' : sso.on ? 'on' : sso.settings ? 'off' : 'admin', sso?.sends, '/settings/account#single-sign-on');
   }
-  if (onDevice() && unlockTools()) add('unlock', 'Unlock Life Is, through Google Play', 'ask', null, '/settings/data#unlock', { says: PLAY_WORDS });
+  if (onDevice() && unlockTools()) add('unlock', t('Unlock Life Is, through Google Play'), 'ask', null, '/settings/data#unlock', { says: PLAY_WORDS });
   return rows;
 }
 
-const BADGE = { on: 'On', off: 'Off', ask: 'Only when you ask', admin: 'Set by the person in charge', missing: 'Not offered here' };
+const BADGE = { on: t('On'), off: t('Off'), ask: t('Only when you ask'), admin: t('Set by the person in charge'), missing: t('Not offered here') };
 
 function Row({ c }) {
   const lit = c.state === 'on';
@@ -73,14 +74,14 @@ function Row({ c }) {
         <span className={`rounded px-1.5 text-[11px] ${lit ? 'bg-life-100 text-life-700' : 'bg-gray-100 text-gray-600'}`}>{BADGE[c.state]}</span>
       </div>
       <div className="space-y-1 text-sm text-gray-700 dark:text-life-100">
-        {c.state === 'missing' && <p>This copy of Life Is does not offer it, so nothing is sent.</p>}
-        {c.state === 'admin' && <p>Only the person in charge of this Life Is can see or change it.</p>}
-        {c.sends && c.state !== 'missing' && c.state !== 'admin' && <p data-sends><span className="font-medium">What it sends:</span> {c.sends}</p>}
-        {c.sends && c.state === 'admin' && <p data-sends><span className="font-medium">What it would send:</span> {c.sends}</p>}
-        {!c.sends && c.says && c.state !== 'missing' && <p data-says><span className="font-medium">What its own screen says:</span> {c.says} It has no sentence of its own yet.</p>}
-        {c.state === 'ask' && c.sends && <p>There is nothing to turn on. It happens only when you ask.</p>}
+        {c.state === 'missing' && <p>{t('This copy of Life Is does not offer it, so nothing is sent.')}</p>}
+        {c.state === 'admin' && <p>{t('Only the person in charge of this Life Is can see or change it.')}</p>}
+        {c.sends && c.state !== 'missing' && c.state !== 'admin' && <p data-sends><span className="font-medium">{t('What it sends:')}</span> {c.sends}</p>}
+        {c.sends && c.state === 'admin' && <p data-sends><span className="font-medium">{t('What it would send:')}</span> {c.sends}</p>}
+        {!c.sends && c.says && c.state !== 'missing' && <p data-says><span className="font-medium">{t('What its own screen says:')}</span> {c.says} {t('It has no sentence of its own yet.')}</p>}
+        {c.state === 'ask' && c.sends && <p>{t('There is nothing to turn on. It happens only when you ask.')}</p>}
       </div>
-      {c.to && c.state !== 'missing' && c.state !== 'admin' ? <Link to={c.to} className="inline-flex min-h-[44px] items-center text-sm text-life-600 underline dark:text-life-200">{c.state === 'ask' ? 'See where it is used' : `Change ${c.name.toLowerCase()}`}</Link> : null}
+      {c.to && c.state !== 'missing' && c.state !== 'admin' ? <Link to={c.to} className="inline-flex min-h-[44px] items-center text-sm text-life-600 underline dark:text-life-200">{c.state === 'ask' ? t('See where it is used') : t('Change {name}', { name: c.name.toLowerCase() })}</Link> : null}
     </li>
   );
 }
@@ -90,21 +91,21 @@ function CheckForYourself() {
   const linked = linkedServer();
   return (
     <section className={cardClass} data-part="check" aria-labelledby="part-check">
-      <h2 id="part-check" className="font-semibold text-life-800 dark:text-life-50">Check for yourself</h2>
-      <p className="mt-1 text-sm text-gray-600 dark:text-life-100">You do not have to take this page's word for it.</p>
+      <h2 id="part-check" className="font-semibold text-life-800 dark:text-life-50">{t('Check for yourself')}</h2>
+      <p className="mt-1 text-sm text-gray-600 dark:text-life-100">{t("You do not have to take this page's word for it.")}</p>
       {device ? (
         <ol className="mt-2 list-decimal space-y-2 pl-5 text-sm text-gray-700 dark:text-life-100" data-check="device">
-          <li>This phone keeps what you write on the phone. Nothing is sent unless a connection above says On.</li>
-          <li>Your phone's own settings show what an app uses the network for. On Android, open Settings, then Apps, then Life Is, and look at its mobile and Wi-Fi data. The exact words differ by phone maker. Use Life Is for a while with every connection off, then look again.</li>
-          <li>Turn on airplane mode and open Life Is. What you wrote on this phone is still there. Only a connection that is on needs the internet.</li>
+          <li>{t('This phone keeps what you write on the phone. Nothing is sent unless a connection above says On.')}</li>
+          <li>{t("Your phone's own settings show what an app uses the network for. On Android, open Settings, then Apps, then Life Is, and look at its mobile and Wi-Fi data. The exact words differ by phone maker. Use Life Is for a while with every connection off, then look again.")}</li>
+          <li>{t('Turn on airplane mode and open Life Is. What you wrote on this phone is still there. Only a connection that is on needs the internet.')}</li>
         </ol>
       ) : (
         <ol className="mt-2 list-decimal space-y-2 pl-5 text-sm text-gray-700 dark:text-life-100" data-check="server">
-          {linked && <li>This app is signed in to a Life Is on another computer. The outside connections are made by that computer, not by this phone.</li>}
-          <li>Start with the switches above. A connection that is off asks nothing. One that is on sends what its sentence says.</li>
-          <li>The pages of Life Is load from your own Life Is address and have no outside addresses in them. To see it, open your browser's developer tools (often the F12 key), choose Network, and use Life Is: the requests go to your Life Is only.</li>
-          <li>The outside requests are made by the computer that runs Life Is, not by your browser. Life Is does not keep a list of them. To see them, use a tool of your own on your network: your router's or firewall's list of connections or name lookups for that computer, or a filter such as Pi-hole. With every connection above off, Life Is itself should ask for nothing.</li>
-          <li>To be sure, block that computer's outside access at your firewall. What you wrote stays on your computer and keeps working. A connection that is on will say it cannot reach its service.</li>
+          {linked && <li>{t('This app is signed in to a Life Is on another computer. The outside connections are made by that computer, not by this phone.')}</li>}
+          <li>{t('Start with the switches above. A connection that is off asks nothing. One that is on sends what its sentence says.')}</li>
+          <li>{t("The pages of Life Is load from your own Life Is address and have no outside addresses in them. To see it, open your browser's developer tools (often the F12 key), choose Network, and use Life Is: the requests go to your Life Is only.")}</li>
+          <li>{t("The outside requests are made by the computer that runs Life Is, not by your browser. Life Is does not keep a list of them. To see them, use a tool of your own on your network: your router's or firewall's list of connections or name lookups for that computer, or a filter such as Pi-hole. With every connection above off, Life Is itself should ask for nothing.")}</li>
+          <li>{t("To be sure, block that computer's outside access at your firewall. What you wrote stays on your computer and keeps working. A connection that is on will say it cannot reach its service.")}</li>
         </ol>
       )}
     </section>
@@ -125,7 +126,7 @@ export default function WhatSends() {
     return () => { live = false; };
   }, []);
 
-  if (!data) return <p className="text-sm text-gray-600 dark:text-life-200" role="status">Checking…</p>;
+  if (!data) return <p className="text-sm text-gray-600 dark:text-life-200" role="status">{t('Checking…')}</p>;
   const all = connectionsFrom(data);
   const on = all.filter((c) => c.state === 'on');
   // The AI parts stay out of sight here until they are on. They are still here, behind "More". (Settings has an AI group of its own.)
@@ -134,26 +135,26 @@ export default function WhatSends() {
   return (
     <div className="space-y-4" data-what-sends>
       <div>
-        <Link to="/privacy-check" className="inline-flex min-h-[44px] items-center text-sm text-life-600 hover:underline dark:text-life-200">‹ Privacy check-up</Link>
-        <h1 className="text-xl font-semibold text-life-800 dark:text-life-50">What this app sends</h1>
-        <p className="text-sm text-gray-600 dark:text-life-200">Every outside connection Life Is can make, on or off. Each has its own sentence about what it sends, and a link to its switch. This page only reads.</p>
+        <Link to="/privacy-check" className="inline-flex min-h-[44px] items-center text-sm text-life-600 hover:underline dark:text-life-200">{t('‹ Privacy check-up')}</Link>
+        <h1 className="text-xl font-semibold text-life-800 dark:text-life-50">{t('What this app sends')}</h1>
+        <p className="text-sm text-gray-600 dark:text-life-200">{t('Every outside connection Life Is can make, on or off. Each has its own sentence about what it sends, and a link to its switch. This page only reads.')}</p>
       </div>
 
       <section className={cardClass} data-part="on" aria-labelledby="part-on">
-        <h2 id="part-on" className="font-semibold text-life-800 dark:text-life-50">On ({on.length})</h2>
+        <h2 id="part-on" className="font-semibold text-life-800 dark:text-life-50">{t('On ({n})', { n: on.length })}</h2>
         <ul className="mt-1 divide-y divide-life-100 dark:divide-life-700">
-          {on.length === 0 && <li className="py-3 text-sm text-gray-700 dark:text-life-100">Nothing is on, so Life Is sends nothing outside.</li>}
+          {on.length === 0 && <li className="py-3 text-sm text-gray-700 dark:text-life-100">{t('Nothing is on, so Life Is sends nothing outside.')}</li>}
           {on.map((c) => <Row key={c.name} c={c} />)}
         </ul>
       </section>
 
       <section className={cardClass} data-part="off" aria-labelledby="part-off">
-        <h2 id="part-off" className="font-semibold text-life-800 dark:text-life-50">Off, or only when you ask ({rest.length})</h2>
-        <p className="mt-1 text-sm text-gray-600 dark:text-life-100">Nothing is sent for the ones marked Off.</p>
+        <h2 id="part-off" className="font-semibold text-life-800 dark:text-life-50">{t('Off, or only when you ask ({n})', { n: rest.length })}</h2>
+        <p className="mt-1 text-sm text-gray-600 dark:text-life-100">{t('Nothing is sent for the ones marked Off.')}</p>
         <ul className="mt-1 divide-y divide-life-100 dark:divide-life-700">{rest.map((c) => <Row key={c.name} c={c} />)}</ul>
         {quietAi.length > 0 && (
           <details className="mt-2" data-more>
-            <summary className="flex min-h-[44px] cursor-pointer items-center text-sm text-life-600 underline dark:text-life-200">More</summary>
+            <summary className="flex min-h-[44px] cursor-pointer items-center text-sm text-life-600 underline dark:text-life-200">{t('More')}</summary>
             <ul className="divide-y divide-life-100 dark:divide-life-700">{quietAi.map((c) => <Row key={c.name} c={c} />)}</ul>
           </details>
         )}

@@ -22,6 +22,8 @@ function chosen() {
   try { const code = window.localStorage.getItem(KEY); return WORDS[code] ? code : 'en'; } catch { return 'en'; }
 }
 export const language = chosen();
+/** The list in use, English to it, or nothing when the app is in English. For finding a control by what it says. */
+export const wordsOnScreen = WORDS[language];
 if (typeof document !== 'undefined') document.documentElement.lang = language;
 
 export function setLanguage(code) {
@@ -35,6 +37,9 @@ export function t(english, values) {
   const found = WORDS[language]?.[english];
   return fill(typeof found === 'string' ? found : english, values);
 }
+
+/** One English word with two meanings ("On" a date, "On" for a switch): the list has it under 'On|date', and English shows "On". */
+export const tIn = (meaning, english) => { const found = WORDS[language]?.[`${english}|${meaning}`]; return typeof found === 'string' ? found : english; };
 
 const forms = new Intl.PluralRules(language);
 export function plural(n, one, other, values) {

@@ -7,7 +7,8 @@ import { Field, inputClass, buttonClass, quietButtonClass, errorMessage } from '
 import { onDevice } from '../where';
 import { money } from './Budget';
 import LookOverRow, { dayName } from './LookOverRow';
-import { dateLocale, t } from '../lang.js';
+import { dateLocale, plural, t } from '../lang.js';
+import { rich } from './Rich';
 
 // Reading bank accounts through SimpleFIN is offered only on a Life Is the person hosts themselves: in a browser,
 // or in the phone app signed in to it. Never in the phone app keeping everything on the phone. The private
@@ -41,10 +42,10 @@ export function BankReadingService() {
   if (away) {
     return (
       <div className="py-3" data-bank>
-        <h3 className="font-medium text-gray-800 dark:text-life-50"><Icon of="bank" /> Read your bank accounts (SimpleFIN)</h3>
+        <h3 className="font-medium text-gray-800 dark:text-life-50"><Icon of="bank" /> {t('Read your bank accounts (SimpleFIN)')}</h3>
         <p className="mt-1 text-sm text-gray-600 dark:text-life-100" data-bank-why>
-          This is not offered in the app while it keeps everything on this phone. The private address that SimpleFIN gives you is kept locked on the computer that runs Life Is, and a phone keeping its own data has no such place to hold it.
-          To use it, run Life Is on a computer of your own and sign in to it from this app. Meanwhile, you can still bring in the statement file your bank offers, under Spending.
+          {t('This is not offered in the app while it keeps everything on this phone. The private address that SimpleFIN gives you is kept locked on the computer that runs Life Is, and a phone keeping its own data has no such place to hold it.')}
+          {' '}{t('To use it, run Life Is on a computer of your own and sign in to it from this app. Meanwhile, you can still bring in the statement file your bank offers, under Spending.')}
         </p>
       </div>
     );
@@ -54,7 +55,7 @@ export function BankReadingService() {
   const run = async (work, { done, keepResult = false } = {}) => {
     setBusy(true); setMessage({ text: '', bad: false });
     if (!keepResult) { setResult(null); setReview(null); }
-    try { const out = await work(); if (done) setMessage({ text: done, bad: false }); return out; } catch (err) { setMessage({ text: errorMessage(err, "Couldn't do that"), bad: true }); return null; } finally { setBusy(false); }
+    try { const out = await work(); if (done) setMessage({ text: done, bad: false }); return out; } catch (err) { setMessage({ text: errorMessage(err, t("Couldn't do that")), bad: true }); return null; } finally { setBusy(false); }
   };
   const turn = (on) => run(async () => { const { data } = await axios.put('/api/money/simplefin', { on }); setS(data); });
   const connect = (e) => {
@@ -62,18 +63,18 @@ export function BankReadingService() {
     return run(async () => {
       const { data } = await axios.post('/api/money/simplefin/connect', { token });
       setToken(''); setS(data);
-      setMessage({ text: data.problem ? `Connected. The list of accounts couldn't be read just now: ${data.problem}` : 'Connected. Choose the accounts to bring in.', bad: Boolean(data.problem) });
+      setMessage({ text: data.problem ? t("Connected. The list of accounts couldn't be read just now: {problem}", { problem: data.problem }) : t('Connected. Choose the accounts to bring in.'), bad: Boolean(data.problem) });
     });
   };
   const change = (id, patch) => setS({ ...s, accounts: s.accounts.map((a) => (a.id === id ? { ...a, ...patch } : a)) });
   const save = () => run(async () => {
     const { data } = await axios.put('/api/money/simplefin/accounts', { accounts: s.accounts.map((a) => ({ id: a.id, chosen: a.chosen, category_id: a.category_id })) });
     setS(data);
-  }, { done: 'Saved.' });
+  }, { done: t('Saved.') });
   const refresh = () => run(async () => {
     const { data } = await axios.post('/api/money/simplefin/refresh');
     setS(data);
-    setMessage({ text: data.errors?.length ? data.errors.join(' ') : 'The list of accounts is up to date.', bad: Boolean(data.errors?.length) });
+    setMessage({ text: data.errors?.length ? data.errors.join(' ') : t('The list of accounts is up to date.'), bad: Boolean(data.errors?.length) });
   });
   const readNow = () => run(async () => {
     await axios.put('/api/money/simplefin/accounts', { accounts: s.accounts.map((a) => ({ id: a.id, chosen: a.chosen, category_id: a.category_id })) });
@@ -95,42 +96,42 @@ export function BankReadingService() {
     setResult({ ...data, from_day: review.from_day, left_out_here: review.left_out, money_in: review.money_in, pending: review.pending, other: review.other, errors: review.errors });
     setReview(null);
   }, { keepResult: true });
-  const leaveThemOut = () => { setReview(null); setMessage({ text: 'Nothing was added. The lines were left out.', bad: false }); };
+  const leaveThemOut = () => { setReview(null); setMessage({ text: t('Nothing was added. The lines were left out.'), bad: false }); };
   const disconnect = () => {
-    if (!window.confirm('Disconnect SimpleFIN? The locked access address and your choice of accounts are forgotten. Spending already brought in stays.')) return;
-    run(async () => { const { data } = await axios.delete('/api/money/simplefin'); setS(data); }, { done: 'Disconnected.' });
+    if (!window.confirm(t('Disconnect SimpleFIN? The locked access address and your choice of accounts are forgotten. Spending already brought in stays.'))) return;
+    run(async () => { const { data } = await axios.delete('/api/money/simplefin'); setS(data); }, { done: t('Disconnected.') });
   };
 
   const c = s.connection;
   const chosen = s.accounts.filter((a) => a.chosen).length;
   return (
-    <ServiceRow icon="bank" title="Bank accounts (SimpleFIN)" line="Brings in what you spent from your bank, read only, so you don't type it." on={Boolean(s.on && c)} anchors={['bank']} data-bank>
+    <ServiceRow icon="bank" title={t('Bank accounts (SimpleFIN)')} line={t("Brings in what you spent from your bank, read only, so you don't type it.")} on={Boolean(s.on && c)} anchors={['bank']} data-bank>
       <p className="mt-1 text-sm text-gray-600 dark:text-life-100">
-        Bring what you spent into Life Is straight from your bank accounts, so you don't type it or download a file. It is read only. It goes through <a href={s.service.site} target="_blank" rel="noreferrer" className="underline">SimpleFIN</a>, a service you sign up for yourself at <a href={s.service.bridge} target="_blank" rel="noreferrer" className="underline">the SimpleFIN Bridge</a>; see those pages for what it costs and which banks it reaches.
-        {' '}<span className="font-medium">What it's sent:</span> <span data-bank-sends>{s.service.sends}</span>
+        {rich(t("Bring what you spent into Life Is straight from your bank accounts, so you don't type it or download a file. It is read only. It goes through {site}, a service you sign up for yourself at {bridge}; see those pages for what it costs and which banks it reaches."), { site: <a href={s.service.site} target="_blank" rel="noreferrer" className="underline">SimpleFIN</a>, bridge: <a href={s.service.bridge} target="_blank" rel="noreferrer" className="underline">{t('the SimpleFIN Bridge')}</a> })}
+        {' '}<span className="font-medium">{t("What it's sent:")}</span> <span data-bank-sends>{s.service.sends}</span>
       </p>
-      <p className="mt-1 text-sm text-gray-600 dark:text-life-100">The private access address SimpleFIN gives is kept locked on this computer. It is never shown again, to you or to this page, and it is not in your downloads.</p>
-      {!s.available ? <p className="mt-2 text-sm text-gray-500 dark:text-life-300">This copy of Life Is isn't set up to reach outside, so this can't be turned on.</p> : <>
-      <OnOffBox name="bank-on" label="Turn on bank reading" checked={s.on} disabled={busy} onChange={turn} />
-      {!s.on && c && <p className="text-sm text-gray-700 dark:text-life-100" data-bank-kept>Your connection to {c.host} is kept for later, and nothing is read. <ForgetIt onForget={disconnect} /></p>}
+      <p className="mt-1 text-sm text-gray-600 dark:text-life-100">{t('The private access address SimpleFIN gives is kept locked on this computer. It is never shown again, to you or to this page, and it is not in your downloads.')}</p>
+      {!s.available ? <p className="mt-2 text-sm text-gray-500 dark:text-life-300">{t("This copy of Life Is isn't set up to reach outside, so this can't be turned on.")}</p> : <>
+      <OnOffBox name="bank-on" label={t('Turn on bank reading')} checked={s.on} disabled={busy} onChange={turn} />
+      {!s.on && c && <p className="text-sm text-gray-700 dark:text-life-100" data-bank-kept>{t('Your connection to {host} is kept for later, and nothing is read.', { host: c.host })} <ForgetIt onForget={disconnect} /></p>}
       {!s.on ? null : (
         <div className="mt-3 space-y-3">
           {!c ? (
             <form onSubmit={connect} className="space-y-2" data-bank-connect>
-              <Field label="SimpleFIN setup token">
+              <Field label={t('SimpleFIN setup token')}>
                 <input type="password" autoComplete="off" value={token} onChange={(e) => setToken(e.target.value)} className={`${inputClass} ${touch}`} />
               </Field>
-              <p className="text-xs text-gray-500 dark:text-life-300">Make a setup token in your SimpleFIN Bridge account and paste it here. A token works once: Life Is uses it to claim the access address, and then forgets it.</p>
+              <p className="text-xs text-gray-500 dark:text-life-300">{t('Make a setup token in your SimpleFIN Bridge account and paste it here. A token works once: Life Is uses it to claim the access address, and then forgets it.')}</p>
               <div className="flex flex-wrap gap-2">
-                <button type="submit" disabled={busy || !token.trim()} className={`${buttonClass} ${touch}`}>Connect</button>
+                <button type="submit" disabled={busy || !token.trim()} className={`${buttonClass} ${touch}`}>{t('Connect')}</button>
               </div>
             </form>
           ) : (
             <>
               <p className="text-sm text-gray-700 dark:text-life-100" data-bank-connected>
-                Connected to <span className="font-medium">{c.host}</span> on {stamped(c.connected_at)}.{c.last_read_at ? ` Last read ${stamped(c.last_read_at)}.` : ' Not read yet.'}
+                {rich(t('Connected to {host} on {when}.', { when: stamped(c.connected_at) }), { host: <span className="font-medium">{c.host}</span> })}{c.last_read_at ? ` ${t('Last read {when}.', { when: stamped(c.last_read_at) })}` : ` ${t('Not read yet.')}`}
               </p>
-              {s.accounts.length === 0 ? <p className="text-sm text-gray-600 dark:text-life-100">No accounts are listed yet. Look for them below.</p> : (
+              {s.accounts.length === 0 ? <p className="text-sm text-gray-600 dark:text-life-100">{t('No accounts are listed yet. Look for them below.')}</p> : (
                 <ul className="divide-y divide-life-100 dark:divide-life-700" data-bank-accounts>
                   {s.accounts.map((a) => (
                     <li key={a.id} className="space-y-2 py-2">
@@ -138,13 +139,13 @@ export function BankReadingService() {
                         <input type="checkbox" checked={a.chosen} onChange={(e) => change(a.id, { chosen: e.target.checked })} className="mt-1 h-5 w-5 accent-life-600" />
                         <span className="text-sm">
                           <span className="font-medium text-gray-800 dark:text-life-50">{a.name}</span>
-                          <span className="block text-xs text-gray-500 dark:text-life-300">{[a.org, dollars(a.balance_cents, a.currency) && `balance ${dollars(a.balance_cents, a.currency)}`].filter(Boolean).join(' · ')}</span>
+                          <span className="block text-xs text-gray-500 dark:text-life-300">{[a.org, dollars(a.balance_cents, a.currency) && t('balance {amount}', { amount: dollars(a.balance_cents, a.currency) })].filter(Boolean).join(' · ')}</span>
                         </span>
                       </label>
                       {a.chosen && (
-                        <Field label="Put its spending in the category">
+                        <Field label={t('Put its spending in the category')}>
                           <select value={a.category_id ?? ''} onChange={(e) => change(a.id, { category_id: e.target.value ? Number(e.target.value) : null })} className={`${inputClass} ${touch}`}>
-                            <option value="">None. I will sort it later.</option>
+                            <option value="">{t('None. I will sort it later.')}</option>
                             {categories.map((k) => <option key={k.id} value={k.id}>{k.name}</option>)}
                           </select>
                         </Field>
@@ -154,17 +155,17 @@ export function BankReadingService() {
                 </ul>
               )}
               <div className="flex flex-wrap gap-2">
-                <button type="button" disabled={busy || s.accounts.length === 0} onClick={save} className={`${quietButtonClass} ${touch}`}>Save my choices</button>
-                <button type="button" disabled={busy} onClick={refresh} className={`${quietButtonClass} ${touch}`}>Look for accounts again</button>
+                <button type="button" disabled={busy || s.accounts.length === 0} onClick={save} className={`${quietButtonClass} ${touch}`}>{t('Save my choices')}</button>
+                <button type="button" disabled={busy} onClick={refresh} className={`${quietButtonClass} ${touch}`}>{t('Look for accounts again')}</button>
               </div>
               <div className="space-y-2 rounded-xl bg-life-50 p-3 dark:bg-life-700/40" data-bank-read>
-                <Field label={`Read from this day (up to ${s.max_days} days back)`}>
+                <Field label={t('Read from this day (up to {days} days back)', { days: s.max_days })}>
                   <input type="date" value={from} min={ago(s.max_days)} max={ago(0)} onChange={(e) => setFrom(e.target.value)} className={`${inputClass} ${touch}`} />
                 </Field>
-                <button type="button" disabled={busy || chosen === 0 || !from} onClick={readNow} className={`${buttonClass} ${touch}`}>Read now</button>
-                <p className="text-xs text-gray-500 dark:text-life-300">{chosen === 0 ? 'Check at least one account first. ' : ''}Nothing is read by itself: SimpleFIN limits how often an account may be read, so Life Is reads only when you press this. You look over what it found before anything is added. Money in, and what is still pending, is left out.</p>
+                <button type="button" disabled={busy || chosen === 0 || !from} onClick={readNow} className={`${buttonClass} ${touch}`}>{t('Read now')}</button>
+                <p className="text-xs text-gray-500 dark:text-life-300">{chosen === 0 ? `${t('Check at least one account first.')} ` : ''}{t('Nothing is read by itself: SimpleFIN limits how often an account may be read, so Life Is reads only when you press this. You look over what it found before anything is added. Money in, and what is still pending, is left out.')}</p>
               </div>
-              <button type="button" disabled={busy} onClick={disconnect} className={`${quietButtonClass} ${touch}`}>Disconnect</button>
+              <button type="button" disabled={busy} onClick={disconnect} className={`${quietButtonClass} ${touch}`}>{t('Disconnect')}</button>
             </>
           )}
         </div>
@@ -175,10 +176,10 @@ export function BankReadingService() {
       {result && (
         <div className="mt-3 space-y-2 rounded-xl bg-life-50 p-3 text-sm text-life-800 dark:bg-life-700 dark:text-life-50" data-bank-result>
           <p>
-            Read from {result.from_day}: <span className="font-medium">{result.added} added</span>, {result.already} already there, {result.left_out + result.left_out_here} left out.
-            {result.left_out_here > 0 && ` (${[result.money_in && `${result.money_in} money in`, result.pending && `${result.pending} still pending`, result.other && `${result.other} with no amount`].filter(Boolean).join(', ')}.)`}
+            {rich(t('Read from {day}: {added}, {already} already there, {left} left out.', { day: result.from_day, already: result.already, left: result.left_out + result.left_out_here }), { added: <span className="font-medium">{t('{n} added', { n: result.added })}</span> })}
+            {result.left_out_here > 0 && ` (${[result.money_in && t('{n} money in', { n: result.money_in }), result.pending && t('{n} still pending', { n: result.pending }), result.other && t('{n} with no amount', { n: result.other })].filter(Boolean).join(', ')}.)`}
           </p>
-          {result.months.length > 0 && <p>Added to {result.months.map((m) => `${m.month} (${m.added})`).join(', ')}. Find them under Spending.</p>}
+          {result.months.length > 0 && <p>{t('Added to {months}. Find them under Spending.', { months: result.months.map((m) => `${m.month} (${m.added})`).join(', ') })}</p>}
           {result.errors.length > 0 && <SaysErrors errors={result.errors} />}
         </div>
       )}
@@ -189,7 +190,7 @@ export function BankReadingService() {
 function SaysErrors({ errors }) {
   return (
     <div data-bank-errors>
-      <p className="font-medium">SimpleFIN says:</p>
+      <p className="font-medium">{t('SimpleFIN says:')}</p>
       <ul className="list-disc pl-5">{errors.map((e) => <li key={e}>{e}</li>)}</ul>
     </div>
   );
@@ -202,15 +203,15 @@ function ReviewReading({ review, picks, set, categories, currency, count, busy, 
   return (
     <div className="mt-3 space-y-3 rounded-xl border border-life-200 p-3 dark:border-life-700" data-bank-review>
       <div className="rounded-lg bg-life-50 p-3 text-sm text-life-800 dark:bg-life-700 dark:text-life-50" data-bank-summary>
-        <p className="font-medium">Read from {dayName(review.from_day)}: {fresh.length} new {fresh.length === 1 ? 'line' : 'lines'} of money out. Spent: {money(review.spent_cents, currency)}.</p>
-        <p className="text-xs text-gray-600 dark:text-life-200">Nothing has been added yet. Check the ones to bring in, change a category if you like, then add them.</p>
-        {already.length > 0 && <p className="text-xs text-gray-600 dark:text-life-200">{already.length} already in Life Is.</p>}
-        {review.left_out > 0 && <p className="text-xs text-gray-600 dark:text-life-200">{review.left_out} left out: {[review.money_in && `${review.money_in} money in`, review.pending && `${review.pending} still pending`, review.other && `${review.other} with no amount`].filter(Boolean).join(', ')}.</p>}
+        <p className="font-medium">{plural(fresh.length, 'Read from {day}: {n} new line of money out. Spent: {amount}.', 'Read from {day}: {n} new lines of money out. Spent: {amount}.', { day: dayName(review.from_day), amount: money(review.spent_cents, currency) })}</p>
+        <p className="text-xs text-gray-600 dark:text-life-200">{t('Nothing has been added yet. Check the ones to bring in, change a category if you like, then add them.')}</p>
+        {already.length > 0 && <p className="text-xs text-gray-600 dark:text-life-200">{t('{n} already in Life Is.', { n: already.length })}</p>}
+        {review.left_out > 0 && <p className="text-xs text-gray-600 dark:text-life-200">{t('{n} left out: {list}.', { n: review.left_out, list: [review.money_in && t('{n} money in', { n: review.money_in }), review.pending && t('{n} still pending', { n: review.pending }), review.other && t('{n} with no amount', { n: review.other })].filter(Boolean).join(', ') })}</p>}
       </div>
       {review.errors.length > 0 && <SaysErrors errors={review.errors} />}
       <section>
-        <h4 className="text-sm font-semibold text-life-800 dark:text-life-50">Spent ({fresh.length})</h4>
-        {fresh.length === 0 && <p className="text-sm text-gray-500 dark:text-life-300">No new spending was found.</p>}
+        <h4 className="text-sm font-semibold text-life-800 dark:text-life-50">{t('Spent ({n})', { n: fresh.length })}</h4>
+        {fresh.length === 0 && <p className="text-sm text-gray-500 dark:text-life-300">{t('No new spending was found.')}</p>}
         <ul className="max-h-[40vh] divide-y divide-life-100 overflow-y-auto overscroll-contain dark:divide-life-700" data-bank-spent>
           {fresh.map((r) => {
             const p = picks[`${r.account}|${r.txn}`] ?? {};
@@ -221,15 +222,15 @@ function ReviewReading({ review, picks, set, categories, currency, count, busy, 
       </section>
       {already.length > 0 && (
         <section>
-          <h4 className="text-sm font-semibold text-life-800 dark:text-life-50">Already in Life Is ({already.length})</h4>
+          <h4 className="text-sm font-semibold text-life-800 dark:text-life-50">{t('Already in Life Is ({n})', { n: already.length })}</h4>
           <ul className="max-h-[20vh] divide-y divide-life-100 overflow-y-auto text-sm text-gray-500 dark:divide-life-700 dark:text-life-300" data-bank-already>
             {already.map((r) => <li key={`${r.account}|${r.txn}`} className="flex justify-between gap-2 py-1.5"><span className="min-w-0 break-words">{dayName(r.day)} · {r.label}</span><span className="shrink-0 tabular-nums">{money(r.cents, currency)}</span></li>)}
           </ul>
         </section>
       )}
       <div className="flex justify-end gap-2">
-        <button type="button" disabled={busy} onClick={onLeave} className={`${quietButtonClass} ${touch}`}>Leave them all out</button>
-        <button type="button" disabled={busy || count === 0} onClick={onBring} className={`${buttonClass} ${touch}`}>{busy ? 'Adding…' : `Add ${count}`}</button>
+        <button type="button" disabled={busy} onClick={onLeave} className={`${quietButtonClass} ${touch}`}>{t('Leave them all out')}</button>
+        <button type="button" disabled={busy || count === 0} onClick={onBring} className={`${buttonClass} ${touch}`}>{busy ? t('Adding…') : t('Add {n}', { n: count })}</button>
       </div>
     </div>
   );

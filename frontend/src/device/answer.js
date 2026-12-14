@@ -11,6 +11,7 @@
 import { accessNow, decide, earlierTrial, displayName, kitchen, makeBackup, restoreBackup, ENDED_MESSAGE, Problem } from '../../../core/src/index.ts';
 import { everydayRoutes } from '../../../server/src/everydayRoutes.ts';
 import { Refusal } from '../../../server/src/http.ts';
+import { t } from '../lang.js';
 
 const pad = (n) => String(n).padStart(2, '0');
 const today = () => { const now = new Date(); return `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}`; };
@@ -21,10 +22,10 @@ const clock = Object.assign(() => new Date(), { today });
  * used and nothing can turn it on), and as a second lock the phone's way out refuses any open-meteo.com address.
  */
 export const withoutOpenMeteo = (fetcher) => fetcher && (async (url, ...rest) => {
-  if (/(^|\.)open-meteo\.com$/i.test(new URL(url).hostname)) throw new Error('Weather is not in the phone app');
+  if (/(^|\.)open-meteo\.com$/i.test(new URL(url).hostname)) throw new Error(t('Weather is not in the phone app'));
   return fetcher(url, ...rest);
 });
-const notHere = async () => { throw new Refusal(400, "There are no accounts or passwords when Life Is keeps everything on this device. Its lock is the device's own."); };
+const notHere = async () => { throw new Refusal(400, t("There are no accounts or passwords when Life Is keeps everything on this device. Its lock is the device's own.")); };
 
 /** The one person this device belongs to. Made the first time the app opens. */
 async function owner(db) {
@@ -63,9 +64,9 @@ export async function deviceAnswers(db, outside = {}, held = null, extras = {}) 
     // Everything on this device as one file only a passphrase opens, and bringing such a file back.
     ['POST', /^\/api\/device\/backup$/, async (c) => ({ body: await makeBackup(db, c.body.passphrase, clock, standing.trial_started), headers: { 'Content-Type': 'application/octet-stream' } })],
     ['POST', /^\/api\/device\/restore$/, async (c) => {
-      if (typeof c.body.file !== 'string') throw new Refusal(422, 'Choose the backup file');
+      if (typeof c.body.file !== 'string') throw new Refusal(422, t('Choose the backup file'));
       let bytes;
-      try { bytes = Uint8Array.from(atob(c.body.file), (ch) => ch.charCodeAt(0)); } catch { throw new Refusal(400, "That file isn't a Life Is backup"); }
+      try { bytes = Uint8Array.from(atob(c.body.file), (ch) => ch.charCodeAt(0)); } catch { throw new Refusal(400, t("That file isn't a Life Is backup")); }
       const done = await restoreBackup(db, bytes, c.body.passphrase);
       // The trial day travels in the backup. Keep the earlier of it and this phone's own, so bringing a backup
       // back never lengthens the trial. A backup with no day (made before this) changes nothing. The unlock is not touched.
@@ -105,7 +106,7 @@ export async function deviceAnswers(db, outside = {}, held = null, extras = {}) 
       }
     } catch (problem) {
       if (problem instanceof Problem || problem instanceof Refusal) reply = { status: problem.status, json: { detail: problem.message } };
-      else { console.error(problem); reply = { status: 500, json: { detail: "That didn't work. Try again in a moment." } }; }
+      else { console.error(problem); reply = { status: 500, json: { detail: t("That didn't work. Try again in a moment.") } }; }
     }
     return { status: reply.status ?? 200, data: reply.json !== undefined ? reply.json : reply.body ?? '', headers: reply.headers ?? {} };
   };

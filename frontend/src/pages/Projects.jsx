@@ -10,10 +10,12 @@ import { PlanGoal } from '../components/Goals';
 import { BulkBar, PickBox, SelectButton, TagChips, TagFilter, TagPicker, saveTags, useSelecting } from '../components/tags';
 import FirstStep from '../components/FirstStep';
 import Modal, { Field, inputClass, buttonClass, quietButtonClass, cardClass, errorMessage, toDateInput, minutesText, MoreTools } from '../components/ui';
+import { t } from '../lang.js';
+import { rich } from '../components/Rich';
 
-const STATUSES = [['idea', 'An idea'], ['planned', 'Planned'], ['active', 'Working on it'], ['paused', 'Paused'], ['done', 'Finished'], ['dropped', 'Dropped']];
+const STATUSES = [['idea', t('An idea')], ['planned', t('Planned')], ['active', t('Working on it')], ['paused', t('Paused')], ['done', t('Finished')], ['dropped', t('Dropped')]];
 const statusName = (status) => (STATUSES.find(([id]) => id === status) || ['', status])[1];
-const GROUPS = [['Working on it', ['active', 'paused']], ['Planned', ['planned']], ['Ideas', ['idea']], ['Finished', ['done']], ['Dropped', ['dropped']]];
+const GROUPS = [[t('Working on it'), ['active', 'paused']], [t('Planned'), ['planned']], [t('Ideas'), ['idea']], [t('Finished'), ['done']], [t('Dropped'), ['dropped']]];
 
 /** Everything being made or done: what's in hand first, then what's planned, then ideas. */
 export default function Projects() {
@@ -30,19 +32,18 @@ export default function Projects() {
   return (
     <div className="space-y-4">
       <div className="flex flex-wrap items-center gap-2">
-        <h1 className="mr-auto text-xl font-semibold text-life-800 dark:text-life-50">Projects</h1>
-        <button type="button" onClick={() => setAdding(true)} className={buttonClass}>+ New project</button>
+        <h1 className="mr-auto text-xl font-semibold text-life-800 dark:text-life-50">{t('Projects')}</h1>
+        <button type="button" onClick={() => setAdding(true)} className={buttonClass}>{t('+ New project')}</button>
         <MoreTools startOpen={Boolean(tag) || sel.on}>
           <TagFilter kind="project" value={tag} onChange={setTag} />
           {(projects.length > 0 || tag) && <SelectButton sel={sel} />}
         </MoreTools>
       </div>
       <BulkBar sel={sel} kind="project" list={projects.map((p) => p.id)} noun="projects" onDone={load} />
-      {projects.length === 0 && tag && <div className={`${cardClass} text-center text-sm text-gray-500 dark:text-life-200`}>Nothing matches.</div>}
+      {projects.length === 0 && tag && <div className={`${cardClass} text-center text-sm text-gray-500 dark:text-life-200`}>{t('Nothing matches.')}</div>}
       {projects.length === 0 && !tag && (
         <div className={`${cardClass} text-center text-sm text-gray-500 dark:text-life-200`}>
-          No projects yet. A project is anything you make or do over more than a day: a dress, a sweater, a bookshelf, the spring planting.
-          It lists what it uses from <Link to="/things" className="underline">your things</Link>, tells you what you're short of, and keeps the days you worked on it.
+          {rich(t("No projects yet. A project is anything you make or do over more than a day: a dress, a sweater, a bookshelf, the spring planting. It lists what it uses from {things}, tells you what you're short of, and keeps the days you worked on it."), { things: <Link to="/things" className="underline">{t('your things')}</Link> })}
         </div>
       )}
       {GROUPS.map(([title, statuses]) => {
@@ -60,11 +61,11 @@ export default function Projects() {
                   <div className="flex items-start gap-2">
                     {p.cover_picture && <Picture src={pictureAddress(p.cover_picture)} alt="" loading="lazy" data-testid="project-cover" className="h-12 w-12 flex-none rounded-lg object-cover" />}
                     <span className="flex-1 font-medium text-life-800 dark:text-life-50">{p.name}</span>
-                    {p.status === 'paused' && <span className="rounded bg-gray-100 px-1.5 text-[11px] text-gray-600">paused</span>}
-                    {p.short_count > 0 && <span className="rounded bg-honey-100 px-1.5 text-[11px] text-honey-700">short of {p.short_count}</span>}
+                    {p.status === 'paused' && <span className="rounded bg-gray-100 px-1.5 text-[11px] text-gray-600">{t('paused')}</span>}
+                    {p.short_count > 0 && <span className="rounded bg-honey-100 px-1.5 text-[11px] text-honey-700">{t('short of {n}', { n: p.short_count })}</span>}
                   </div>
                   <p className="text-xs text-gray-500 dark:text-life-300">
-                    {[p.activity, p.due_on && !['done', 'dropped'].includes(p.status) && `for ${p.due_on}`, p.minutes > 0 && minutesText(p.minutes), p.finished_on && `finished ${p.finished_on}`].filter(Boolean).join(' · ')}
+                    {[p.activity, p.due_on && !['done', 'dropped'].includes(p.status) && t('for {day}', { day: p.due_on }), p.minutes > 0 && minutesText(p.minutes), p.finished_on && t('finished {day}', { day: p.finished_on })].filter(Boolean).join(' · ')}
                   </p>
                 </Link>
                 </div>
@@ -76,7 +77,7 @@ export default function Projects() {
         );
       })}
       {adding && (
-        <Modal title="A new project" onClose={() => setAdding(false)}>
+        <Modal title={t('A new project')} onClose={() => setAdding(false)}>
           <ProjectForm project={{}} activities={activities} onDone={(p) => navigate(`/projects/${p.id}`)} />
         </Modal>
       )}
@@ -93,25 +94,25 @@ function ProjectForm({ project, activities, onDone }) {
   const submit = async (e) => {
     e.preventDefault();
     const body = { name: form.name, activity: form.activity || null, status: form.status, due_on: form.due_on || null, notes: form.notes || null };
-    try { const { data } = project.id ? await axios.put(`/api/projects/${project.id}`, body) : await axios.post('/api/projects', body); data.tag_list = await saveTags('project', data.id, tags); onDone(data); } catch (err) { setError(errorMessage(err, "Couldn't save")); }
+    try { const { data } = project.id ? await axios.put(`/api/projects/${project.id}`, body) : await axios.post('/api/projects', body); data.tag_list = await saveTags('project', data.id, tags); onDone(data); } catch (err) { setError(errorMessage(err, t("Couldn't save"))); }
   };
   return (
     <form onSubmit={submit} className="space-y-3">
-      <Field label="What it is *"><input required autoFocus={!project.id} value={form.name} onChange={set('name')} placeholder={`e.g. ${hintsFor(form.activity).project}`} className={inputClass} /></Field>
-      {!project.id && <p className="-mt-1 text-xs text-gray-500 dark:text-life-300">Only the name is needed. Add details later.</p>}
+      <Field label={t('What it is *')}><input required autoFocus={!project.id} value={form.name} onChange={set('name')} placeholder={t('e.g. {example}', { example: hintsFor(form.activity).project })} className={inputClass} /></Field>
+      {!project.id && <p className="-mt-1 text-xs text-gray-500 dark:text-life-300">{t('Only the name is needed. Add details later.')}</p>}
       <div className="grid grid-cols-2 gap-3">
-        <Field label="What kind of project"><input list="project-activities" value={form.activity} onChange={set('activity')} placeholder="Sewing, Woodworking, Home repair…" className={inputClass} /></Field>
-        <Field label="Where it's at">
+        <Field label={t('What kind of project')}><input list="project-activities" value={form.activity} onChange={set('activity')} placeholder={t('Sewing, Woodworking, Home repair…')} className={inputClass} /></Field>
+        <Field label={t("Where it's at")}>
           <select value={form.status} onChange={set('status')} className={inputClass}>{STATUSES.map(([id, label]) => <option key={id} value={id}>{label}</option>)}</select>
         </Field>
       </div>
       <datalist id="project-activities">{kindChoices(activities, offered).map((a) => <option key={a} value={a} />)}</datalist>
-      <Field label="Wanted by"><input type="date" value={form.due_on} onChange={set('due_on')} className={inputClass} /></Field>
-      <Field label="Notes"><textarea rows={4} value={form.notes} onChange={set('notes')} placeholder={hintsFor(form.activity).notes} className={inputClass} /></Field>
+      <Field label={t('Wanted by')}><input type="date" value={form.due_on} onChange={set('due_on')} className={inputClass} /></Field>
+      <Field label={t('Notes')}><textarea rows={4} value={form.notes} onChange={set('notes')} placeholder={hintsFor(form.activity).notes} className={inputClass} /></Field>
       <TagPicker value={tags} onChange={setTags} />
-      {form.status === 'done' && project.status !== 'done' && <p className="text-xs text-gray-500 dark:text-life-300">Finishing takes what it hadn't used yet out of your things.</p>}
+      {form.status === 'done' && project.status !== 'done' && <p className="text-xs text-gray-500 dark:text-life-300">{t("Finishing takes what it hadn't used yet out of your things.")}</p>}
       {error && <p className="text-sm text-red-600">{error}</p>}
-      <div className="text-right"><button type="submit" className={buttonClass}>Save</button></div>
+      <div className="text-right"><button type="submit" className={buttonClass}>{t('Save')}</button></div>
     </form>
   );
 }
@@ -132,30 +133,30 @@ export function ProjectPage() {
   }, [id]);
   useEffect(() => { load(); }, [load]);
   if (project === undefined) return null;
-  if (project === null) return <p className="text-sm text-gray-600 dark:text-life-200">That project isn't here anymore. It may have been deleted. <Link to="/projects" className="underline">All projects</Link></p>;
+  if (project === null) return <p className="text-sm text-gray-600 dark:text-life-200">{t("That project isn't here anymore. It may have been deleted.")} <Link to="/projects" className="underline">{t('All projects')}</Link></p>;
 
   const open = !['done', 'dropped'].includes(project.status);
   // The things that are for this project's activity, and where each is.
   const doing = project.activity?.trim().toLowerCase();
-  const gear = doing ? items.filter((t) => (t.activities || []).some((a) => a.toLowerCase() === doing)) : [];
-  const byHand = (names) => (names?.length ? `Finished. Check these by hand, they couldn't be taken out of your things: ${names.join(', ')}.` : '');
+  const gear = doing ? items.filter((thing) => (thing.activities || []).some((a) => a.toLowerCase() === doing)) : [];
+  const byHand = (names) => (names?.length ? t("Finished. Check these by hand, they couldn't be taken out of your things: {names}.", { names: names.join(', ') }) : '');
   const saved = (data) => { setProject(data); setModal(null); setMessage(byHand(data.check_by_hand)); axios.get('/api/things/items').then(({ data: d }) => setItems(d)).catch(() => {}); };
   const setStatus = async (status) => {
     try {
       saved((await axios.put(`/api/projects/${id}`, { name: project.name, activity: project.activity, status, due_on: project.due_on, notes: project.notes })).data);
-    } catch (err) { setMessage(errorMessage(err, "Couldn't save")); }
+    } catch (err) { setMessage(errorMessage(err, t("Couldn't save"))); }
   };
   const use = async (line) => {
     try {
       const { data } = await axios.post(`/api/projects/lines/${line.id}/use`);
       saved(data);
-      if (!data.taken) setMessage(`${line.label} is marked as used, but couldn't be taken out of your things. Change its amount there by hand.`);
-    } catch (err) { setMessage(errorMessage(err, "Couldn't save")); }
+      if (!data.taken) setMessage(t("{label} is marked as used, but couldn't be taken out of your things. Change its amount there by hand.", { label: line.label }));
+    } catch (err) { setMessage(errorMessage(err, t("Couldn't save"))); }
   };
   const removeLine = async (line) => { saved((await axios.delete(`/api/projects/lines/${line.id}`)).data); };
   const removeSession = async (s) => { await axios.delete(`/api/projects/sessions/${s.id}`).catch(() => {}); load(); };
   const remove = async () => {
-    if (!window.confirm(`Remove ${project.name}? What it had set aside is free again.`)) return;
+    if (!window.confirm(t('Remove {name}? What it had set aside is free again.', { name: project.name }))) return;
     await axios.delete(`/api/projects/${id}`).catch(() => {});
     navigate('/projects');
   };
@@ -163,32 +164,32 @@ export function ProjectPage() {
   return (
     <div className="space-y-4">
       <div>
-        <Link to="/projects" className="inline-flex min-h-11 items-center text-xs text-life-600 hover:underline dark:text-life-200">← Projects</Link>
+        <Link to="/projects" className="inline-flex min-h-11 items-center text-xs text-life-600 hover:underline dark:text-life-200">← {t('Projects')}</Link>
         <div className="flex flex-wrap items-center gap-2">
           <h1 className="mr-auto text-2xl font-semibold text-life-800 dark:text-life-50">{project.name}</h1>
-          <select value={project.status} onChange={(e) => setStatus(e.target.value)} aria-label="Where it's at" className={inputClass.replace('w-full', 'w-auto')}>
+          <select value={project.status} onChange={(e) => setStatus(e.target.value)} aria-label={t("Where it's at")} className={inputClass.replace('w-full', 'w-auto')}>
             {STATUSES.map(([sid, label]) => <option key={sid} value={sid}>{label}</option>)}
           </select>
           {open && <FirstStep kind="project" id={project.id} onChanged={load} />}
-          <button type="button" onClick={() => setModal('edit')} className={quietButtonClass}>Edit</button>
+          <button type="button" onClick={() => setModal('edit')} className={quietButtonClass}>{t('Edit')}</button>
         </div>
         <p className="text-sm text-gray-500 dark:text-life-300">
-          {[project.activity, project.due_on && `wanted by ${project.due_on}`, project.started_on && `started ${project.started_on}`, project.finished_on && `finished ${project.finished_on}`,
-            project.minutes > 0 && `${minutesText(project.minutes)} so far`].filter(Boolean).join(' · ') || statusName(project.status)}
+          {[project.activity, project.due_on && t('wanted by {day}', { day: project.due_on }), project.started_on && t('started {day}', { day: project.started_on }), project.finished_on && t('finished {day}', { day: project.finished_on }),
+            project.minutes > 0 && t('{time} so far', { time: minutesText(project.minutes) })].filter(Boolean).join(' · ') || statusName(project.status)}
         </p>
       </div>
-      {project.cover_picture && <Picture src={pictureAddress(project.cover_picture)} alt={`The finished ${project.name}`} data-testid="project-cover" className="max-h-64 w-full rounded-2xl object-cover" />}
+      {project.cover_picture && <Picture src={pictureAddress(project.cover_picture)} alt={t('The finished {name}', { name: project.name })} data-testid="project-cover" className="max-h-64 w-full rounded-2xl object-cover" />}
       <ProjectPictures project={project} onChanged={setProject} />
       {message && <p className="rounded-lg bg-honey-100 px-3 py-2 text-sm text-honey-700">{message}</p>}
 
       <div className="grid gap-3 md:grid-cols-2">
         <section className={cardClass}>
           <div className="mb-1 flex items-center gap-2">
-            <h2 className="flex-1 font-semibold text-life-800 dark:text-life-50">What it uses</h2>
-            <button type="button" onClick={() => setModal('line')} className="inline-flex min-h-11 items-center text-sm text-life-600 hover:underline dark:text-life-200">+ Add</button>
+            <h2 className="flex-1 font-semibold text-life-800 dark:text-life-50">{t('What it uses')}</h2>
+            <button type="button" onClick={() => setModal('line')} className="inline-flex min-h-11 items-center text-sm text-life-600 hover:underline dark:text-life-200">{t('+ Add')}</button>
           </div>
           {project.lines.length === 0 ? (
-            <p className="text-sm text-gray-500 dark:text-life-200">Nothing yet. Add fabric with an amount to set it aside, or a pattern with no amount just to keep it with the project.</p>
+            <p className="text-sm text-gray-500 dark:text-life-200">{t('Nothing yet. Add fabric with an amount to set it aside, or a pattern with no amount just to keep it with the project.')}</p>
           ) : (
             <ul className="divide-y divide-life-50 dark:divide-life-700">
               {project.lines.map((line) => (
@@ -196,15 +197,15 @@ export function ProjectPage() {
                   <span className="flex-1">
                     <span className={`block text-sm ${line.used_on ? 'text-gray-400 line-through' : 'text-gray-800 dark:text-life-50'}`}>{line.amount ? `${line.amount} · ` : ''}{line.item_id ? <Link to={`/things/${line.item_id}`} className="hover:underline">{line.label}</Link> : line.label}</span>
                     <span className="block text-xs text-gray-500 dark:text-life-300">
-                      <Dots parts={[line.used_on ? `used ${line.used_on}` : line.have === null ? (line.item_id === null && line.quantity === null ? null : "not one of your things yet") : `you have ${line.have}`,
+                      <Dots parts={[line.used_on ? t('used {day}', { day: line.used_on }) : line.have === null ? (line.item_id === null && line.quantity === null ? null : t('not one of your things yet')) : t('you have {n}', { n: line.have }),
                         line.place && <><Icon of="place" /> {line.place}</>, line.note]} />
                     </span>
                   </span>
-                  {line.short > 0 && <span className="rounded bg-honey-100 px-1.5 text-[11px] text-honey-700">short {line.short_text}</span>}
+                  {line.short > 0 && <span className="rounded bg-honey-100 px-1.5 text-[11px] text-honey-700">{t('short {amount}', { amount: line.short_text })}</span>}
                   {open && !line.used_on && line.quantity !== null && line.item_id !== null && (
-                    <button type="button" onClick={() => use(line)} className="inline-flex min-h-11 items-center text-xs text-life-600 hover:underline dark:text-life-200" title="Take this amount out of your things">Used it</button>
+                    <button type="button" onClick={() => use(line)} className="inline-flex min-h-11 items-center text-xs text-life-600 hover:underline dark:text-life-200" title={t('Take this amount out of your things')}>{t('Used it')}</button>
                   )}
-                  <button type="button" onClick={() => removeLine(line)} className="inline-flex min-h-11 min-w-11 items-center justify-center text-xs text-gray-400 hover:text-red-600" aria-label={`Take ${line.label} off the project`}>✕</button>
+                  <button type="button" onClick={() => removeLine(line)} className="inline-flex min-h-11 min-w-11 items-center justify-center text-xs text-gray-400 hover:text-red-600" aria-label={t('Take {label} off the project', { label: line.label })}>✕</button>
                 </li>
               ))}
             </ul>
@@ -216,11 +217,11 @@ export function ProjectPage() {
 
         <section className={cardClass}>
           <div className="mb-1 flex items-center gap-2">
-            <h2 className="flex-1 font-semibold text-life-800 dark:text-life-50">Time on it</h2>
-            <button type="button" onClick={() => setModal('session')} className="inline-flex min-h-11 items-center text-sm text-life-600 hover:underline dark:text-life-200">+ Add</button>
+            <h2 className="flex-1 font-semibold text-life-800 dark:text-life-50">{t('Time on it')}</h2>
+            <button type="button" onClick={() => setModal('session')} className="inline-flex min-h-11 items-center text-sm text-life-600 hover:underline dark:text-life-200">{t('+ Add')}</button>
           </div>
           {project.sessions.length === 0 ? (
-            <p className="text-sm text-gray-500 dark:text-life-200">No time logged. Add a day you worked on it, and what you watched or listened to while you did.</p>
+            <p className="text-sm text-gray-500 dark:text-life-200">{t('No time logged. Add a day you worked on it, and what you watched or listened to while you did.')}</p>
           ) : (
             <ul className="divide-y divide-life-50 dark:divide-life-700">
               {project.sessions.map((s) => (
@@ -229,12 +230,12 @@ export function ProjectPage() {
                     <span className="block text-sm text-gray-800 dark:text-life-50">{s.day}{s.minutes != null ? ` · ${minutesText(s.minutes)}` : ''}</span>
                     {s.note && <span className="block text-xs text-gray-500 dark:text-life-300">{s.note}</span>}
                     {s.media.length > 0 && (
-                      <span className="block text-xs text-gray-500 dark:text-life-300">with {s.media.map((m, i) => (
+                      <span className="block text-xs text-gray-500 dark:text-life-300">{rich(t('with {titles}'), { titles: s.media.map((m, i) => (
                         <span key={m.id}>{i > 0 && ', '}<Link to={`/media/${m.id}`} className="underline">{m.title}</Link></span>
-                      ))}</span>
+                      )) })}</span>
                     )}
                   </span>
-                  <button type="button" onClick={() => removeSession(s)} className="inline-flex min-h-11 min-w-11 items-center justify-center text-xs text-gray-400 hover:text-red-600" aria-label={`Remove the time on ${s.day}`}>✕</button>
+                  <button type="button" onClick={() => removeSession(s)} className="inline-flex min-h-11 min-w-11 items-center justify-center text-xs text-gray-400 hover:text-red-600" aria-label={t('Remove the time on {day}', { day: s.day })}>✕</button>
                 </li>
               ))}
             </ul>
@@ -243,15 +244,15 @@ export function ProjectPage() {
       </div>
 
       {gear.length > 0 && (
-        <section className={cardClass} aria-label={`Gear for ${project.activity}`}>
-          <h2 className="mb-1 font-semibold text-life-800 dark:text-life-50">Your gear for {project.activity}</h2>
+        <section className={cardClass} aria-label={t('Gear for {activity}', { activity: project.activity })}>
+          <h2 className="mb-1 font-semibold text-life-800 dark:text-life-50">{t('Your gear for {activity}', { activity: project.activity })}</h2>
           <ul className="divide-y divide-life-50 dark:divide-life-700">
-            {gear.map((t) => (
-              <li key={t.id} className="py-1.5 text-sm">
-                <Link to={`/things/${t.id}`} className="flex min-h-11 items-baseline gap-2 hover:underline">
-                  <Mark of={t.icon} />
-                  <span className="flex-1 text-gray-800 dark:text-life-50">{t.name}</span>
-                  <span className="text-xs text-gray-500 dark:text-life-300">{t.place ? <><Icon of="place" /> {t.place}</> : 'no place'}</span>
+            {gear.map((thing) => (
+              <li key={thing.id} className="py-1.5 text-sm">
+                <Link to={`/things/${thing.id}`} className="flex min-h-11 items-baseline gap-2 hover:underline">
+                  <Mark of={thing.icon} />
+                  <span className="flex-1 text-gray-800 dark:text-life-50">{thing.name}</span>
+                  <span className="text-xs text-gray-500 dark:text-life-300">{thing.place ? <><Icon of="place" /> {thing.place}</> : t('no place')}</span>
                 </Link>
               </li>
             ))}
@@ -260,15 +261,15 @@ export function ProjectPage() {
       )}
       {project.notes && (
         <section className={cardClass}>
-          <h2 className="mb-1 font-semibold text-life-800 dark:text-life-50">Notes</h2>
+          <h2 className="mb-1 font-semibold text-life-800 dark:text-life-50">{t('Notes')}</h2>
           <p className="whitespace-pre-wrap text-sm text-gray-700 dark:text-life-100">{project.notes}</p>
         </section>
       )}
-      <p className="text-right"><button type="button" onClick={remove} className="text-xs text-red-600 hover:underline">Remove this project</button></p>
+      <p className="text-right"><button type="button" onClick={remove} className="text-xs text-red-600 hover:underline">{t('Remove this project')}</button></p>
 
       {modal === 'edit' && <Modal title={project.name} onClose={() => setModal(null)}><ProjectForm project={project} activities={activities} onDone={saved} /></Modal>}
-      {modal === 'line' && <Modal title="What it uses" onClose={() => setModal(null)}><LineForm projectId={project.id} kind={project.activity} items={items} onDone={saved} /></Modal>}
-      {modal === 'session' && <Modal title="Time on it" onClose={() => setModal(null)}><SessionForm projectId={project.id} kind={project.activity} onDone={saved} /></Modal>}
+      {modal === 'line' && <Modal title={t('What it uses')} onClose={() => setModal(null)}><LineForm projectId={project.id} kind={project.activity} items={items} onDone={saved} /></Modal>}
+      {modal === 'session' && <Modal title={t('Time on it')} onClose={() => setModal(null)}><SessionForm projectId={project.id} kind={project.activity} onDone={saved} /></Modal>}
     </div>
   );
 }
@@ -283,29 +284,29 @@ function LineForm({ projectId, kind, items, onDone }) {
   const submit = async (e) => {
     e.preventDefault();
     const body = { item_id: item ? item.id : null, label: item ? null : form.label, quantity: form.quantity === '' ? null : Number(form.quantity), unit: form.unit || null, note: form.note || null };
-    try { onDone((await axios.post(`/api/projects/${projectId}/lines`, body)).data); } catch (err) { setError(errorMessage(err, "Couldn't save")); }
+    try { onDone((await axios.post(`/api/projects/${projectId}/lines`, body)).data); } catch (err) { setError(errorMessage(err, t("Couldn't save"))); }
   };
   return (
     <form onSubmit={submit} className="space-y-3">
-      <Field label="Which of your things">
+      <Field label={t('Which of your things')}>
         <select value={form.item_id} onChange={set('item_id')} className={inputClass}>
           {kinds.map((kind) => (
             <optgroup key={kind} label={kind}>
-              {items.filter((i) => i.kind === kind).map((i) => <option key={i.id} value={i.id}>{i.name} ({i.free != null ? `${i.free}${i.unit ? ` ${i.unit}` : ''} free` : 'some'})</option>)}
+              {items.filter((i) => i.kind === kind).map((i) => <option key={i.id} value={i.id}>{i.free != null ? t('{name} ({amount} free)', { name: i.name, amount: `${i.free}${i.unit ? ` ${i.unit}` : ''}` }) : t('{name} (some)', { name: i.name })}</option>)}
             </optgroup>
           ))}
-          <option value="">Something I don't have yet</option>
+          <option value="">{t("Something I don't have yet")}</option>
         </select>
       </Field>
-      {!item && <Field label="What it is *"><input required value={form.label} onChange={set('label')} placeholder={`e.g. ${hints.uses}`} className={inputClass} /></Field>}
+      {!item && <Field label={t('What it is *')}><input required value={form.label} onChange={set('label')} placeholder={t('e.g. {example}', { example: hints.uses })} className={inputClass} /></Field>}
       <div className="grid grid-cols-2 gap-3">
-        <Field label="How much it needs"><input type="number" min="0" step="any" value={form.quantity} onChange={set('quantity')} className={inputClass} /></Field>
-        <Field label="Unit"><input value={form.unit} onChange={set('unit')} placeholder={item?.unit || ''} className={inputClass} /></Field>
+        <Field label={t('How much it needs')}><input type="number" min="0" step="any" value={form.quantity} onChange={set('quantity')} className={inputClass} /></Field>
+        <Field label={t('Unit')}><input value={form.unit} onChange={set('unit')} placeholder={item?.unit || ''} className={inputClass} /></Field>
       </div>
-      <p className="text-xs text-gray-500 dark:text-life-300">With an amount, that much is set aside for this project once it's planned. Leave it empty for something only used, not used up: a pattern, a tool.</p>
-      <Field label="A note"><input value={form.note} onChange={set('note')} placeholder={hints.usesNote} className={inputClass} /></Field>
+      <p className="text-xs text-gray-500 dark:text-life-300">{t("With an amount, that much is set aside for this project once it's planned. Leave it empty for something only used, not used up: a pattern, a tool.")}</p>
+      <Field label={t('A note')}><input value={form.note} onChange={set('note')} placeholder={hints.usesNote} className={inputClass} /></Field>
       {error && <p className="text-sm text-red-600">{error}</p>}
-      <div className="text-right"><button type="submit" className={buttonClass}>Add</button></div>
+      <div className="text-right"><button type="submit" className={buttonClass}>{t('Add')}</button></div>
     </form>
   );
 }
@@ -324,30 +325,30 @@ function SessionForm({ projectId, kind, onDone }) {
   const submit = async (e) => {
     e.preventDefault();
     const total = form.hours === '' && form.minutes === '' ? null : Math.round(Number(form.hours || 0) * 60 + Number(form.minutes || 0));
-    try { onDone((await axios.post(`/api/projects/${projectId}/sessions`, { day: form.day, minutes: total, note: form.note || null, media_ids: chosen })).data); } catch (err) { setError(errorMessage(err, "Couldn't save")); }
+    try { onDone((await axios.post(`/api/projects/${projectId}/sessions`, { day: form.day, minutes: total, note: form.note || null, media_ids: chosen })).data); } catch (err) { setError(errorMessage(err, t("Couldn't save"))); }
   };
   return (
     <form onSubmit={submit} className="space-y-3">
       <div className="grid grid-cols-3 gap-3">
-        <Field label="Day *"><input required type="date" value={form.day} onChange={set('day')} className={inputClass} /></Field>
-        <Field label="Hours"><input type="number" min="0" step="any" value={form.hours} onChange={set('hours')} className={inputClass} /></Field>
-        <Field label="Minutes"><input type="number" min="0" step="1" value={form.minutes} onChange={set('minutes')} className={inputClass} /></Field>
+        <Field label={t('Day *')}><input required type="date" value={form.day} onChange={set('day')} className={inputClass} /></Field>
+        <Field label={t('Hours')}><input type="number" min="0" step="any" value={form.hours} onChange={set('hours')} className={inputClass} /></Field>
+        <Field label={t('Minutes')}><input type="number" min="0" step="1" value={form.minutes} onChange={set('minutes')} className={inputClass} /></Field>
       </div>
-      <Field label="What you did"><input value={form.note} onChange={set('note')} placeholder={hintsFor(kind).did} className={inputClass} /></Field>
+      <Field label={t('What you did')}><input value={form.note} onChange={set('note')} placeholder={hintsFor(kind).did} className={inputClass} /></Field>
       {titles.length > 0 && (
         <div className="space-y-1">
-          <Field label="Watched or listened to meanwhile, from your collection"><input value={find} onChange={(e) => setFind(e.target.value)} placeholder="Type a title" className={inputClass} /></Field>
+          <Field label={t('Watched or listened to meanwhile, from your collection')}><input value={find} onChange={(e) => setFind(e.target.value)} placeholder={t('Type a title')} className={inputClass} /></Field>
           {offered.map((m) => (
             <button key={m.id} type="button" onClick={() => { setChosen([...chosen, m.id]); setFind(''); }} className="mr-1 rounded-full bg-card px-3 py-1 text-sm text-life-700 ring-1 ring-life-100 hover:bg-life-50 dark:bg-life-800 dark:text-life-100 dark:ring-life-700">+ {m.title}{m.year ? ` (${m.year})` : ''}</button>
           ))}
           {chosen.map((id) => {
-            const m = titles.find((t) => t.id === id);
-            return <button key={id} type="button" onClick={() => setChosen(chosen.filter((c) => c !== id))} className="mr-1 rounded-full bg-life-600 px-3 py-1 text-sm text-white" aria-label={`Take off ${m?.title}`}>{m?.title} ✕</button>;
+            const m = titles.find((title) => title.id === id);
+            return <button key={id} type="button" onClick={() => setChosen(chosen.filter((c) => c !== id))} className="mr-1 rounded-full bg-life-600 px-3 py-1 text-sm text-white" aria-label={t('Take off {title}', { title: m?.title })}>{m?.title} ✕</button>;
           })}
         </div>
       )}
       {error && <p className="text-sm text-red-600">{error}</p>}
-      <div className="text-right"><button type="submit" className={buttonClass}>Add</button></div>
+      <div className="text-right"><button type="submit" className={buttonClass}>{t('Add')}</button></div>
     </form>
   );
 }

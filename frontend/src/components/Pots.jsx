@@ -2,7 +2,7 @@ import { useCallback, useEffect, useState } from 'react';
 import axios from 'axios';
 import Modal, { Field, inputClass, buttonClass, quietButtonClass, cardClass, errorMessage } from './ui';
 import { money, readMoney } from './Budget';
-import { dateLocale, t } from '../lang.js';
+import { dateLocale, t, tIn } from '../lang.js';
 
 const pad = (n) => String(n).padStart(2, '0');
 const today = () => { const now = new Date(); return `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}`; };
@@ -122,7 +122,7 @@ function LineForm({ pot, out, onDone }) {
     <form onSubmit={submit} className="space-y-3">
       <div className="grid grid-cols-2 gap-3">
         <Field label={t('How much *')}><input required autoFocus inputMode="decimal" value={amount} onChange={(e) => setAmount(e.target.value)} className={inputClass} /></Field>
-        <Field label={t('On')}><input type="date" value={day} onChange={(e) => setDay(e.target.value)} className={inputClass} /></Field>
+        <Field label={tIn('date', 'On')}><input type="date" value={day} onChange={(e) => setDay(e.target.value)} className={inputClass} /></Field>
       </div>
       <Field label={t('A note')}><input value={note} onChange={(e) => setNote(e.target.value)} placeholder={t('tax refund, new tires')} className={inputClass} /></Field>
       <p className="text-xs text-gray-500 dark:text-life-300">{t('This only changes what Life Is says is in the pot. It does not move any money.')}</p>

@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import axios from 'axios';
 import { Field, buttonClass, quietButtonClass, cardClass, errorMessage } from './ui';
 import { zipEntries } from './unpackRecipes';
-import { dateLocale } from '../lang.js';
+import { dateLocale, plural, t } from '../lang.js';
 
 // What the server (and the phone's own routes) are sent at once, with room to spare: a few pictures at a time.
 const SENT_AT_ONCE = 4 * 1024 * 1024;
@@ -14,7 +14,7 @@ const touch = 'min-h-[44px]';
 const pad = (n) => String(n).padStart(2, '0');
 const today = () => { const now = new Date(); return `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}`; };
 const megabytes = (bytes) => (bytes < 1024 * 1024 ? `${Math.max(1, Math.round(bytes / 1024))} KB` : `${(bytes / (1024 * 1024)).toFixed(1)} MB`);
-const plural = (n, one, many) => `${n} ${n === 1 ? one : many ?? one + 's'}`;
+
 
 function base64(bytes) {
   let text = '';
@@ -57,15 +57,15 @@ function useDownloadEverything() {
       const name = nameFromHeader(headers) ?? `lifeis-everything-${today()}.zip`;
       const { handOver } = await import('../device/handOver.js');
       await handOver(bytes, name);
-      setSaid(`Made ${name} (${megabytes(bytes.length)}). It was made here and sent nowhere. Open README.txt inside it first.`);
+      setSaid(t('Made {name} ({size}). It was made here and sent nowhere. Open README.txt inside it first.', { name, size: megabytes(bytes.length) }));
       await noteCopyMade();
-    } catch (err) { setError(whyNot(err, "Couldn't make the download")); }
+    } catch (err) { setError(whyNot(err, t("Couldn't make the download"))); }
     setBusy(false);
   };
   return { busy, said, error, download };
 }
 
-const DAY_WORDS = (days) => (days === 0 ? 'today' : days === 1 ? 'yesterday' : `${days} days ago`);
+const DAY_WORDS = (days) => (days === 0 ? t('today') : days === 1 ? t('yesterday') : plural(days, '{n} day ago', '{n} days ago'));
 const dayText = (day) => {
   const [y, m, d] = day.split('-').map(Number);
   const when = new Date(y, m - 1, d);
@@ -96,16 +96,16 @@ export function CopyNotice({ hasBackup }) {
 
   return (
     <section className={cardClass} data-copy-notice>
-      <h2 className="mb-1 font-semibold text-life-800 dark:text-life-50">Your copy</h2>
+      <h2 className="mb-1 font-semibold text-life-800 dark:text-life-50">{t('Your copy')}</h2>
       <p className="text-sm text-gray-800 dark:text-life-50" data-last-copy>
-        {state.last ? `Last copy made: ${state.days === 0 ? 'today' : `${dayText(state.last)} (${DAY_WORDS(state.days)})`}` : 'No copy made yet'}
+        {state.last ? (state.days === 0 ? t('Last copy made: today') : t('Last copy made: {day} ({ago})', { day: dayText(state.last), ago: DAY_WORDS(state.days) })) : t('No copy made yet')}
       </p>
       {state.stale && (
         <div className="mt-2 rounded-lg bg-honey-100 px-3 py-2 text-sm text-honey-700" data-copy-stale>
-          <p>It's been a while. A copy kept somewhere else is the only way back if this phone is lost.</p>
+          <p>{t("It's been a while. A copy kept somewhere else is the only way back if this phone is lost.")}</p>
           <div className="mt-2 flex flex-wrap gap-2">
-            <button type="button" onClick={download} disabled={busy} className={`${buttonClass} ${touch}`}>{busy ? 'Making the zip…' : 'Export everything'}</button>
-            {hasBackup && <button type="button" onClick={backup} className={`${quietButtonClass} ${touch}`}>Make a backup</button>}
+            <button type="button" onClick={download} disabled={busy} className={`${buttonClass} ${touch}`}>{busy ? t('Making the zip…') : t('Export everything')}</button>
+            {hasBackup && <button type="button" onClick={backup} className={`${quietButtonClass} ${touch}`}>{t('Make a backup')}</button>}
           </div>
         </div>
       )}
@@ -113,7 +113,7 @@ export function CopyNotice({ hasBackup }) {
       {error && <p className="mt-2 text-sm text-red-600" role="alert">{error}</p>}
       <label className={`mt-2 flex ${touch} items-center gap-3 text-sm text-gray-700 dark:text-life-100`}>
         <input type="checkbox" checked={state.remind} disabled={turning} onChange={(e) => turn(e.target.checked)} className="h-5 w-5 flex-none accent-life-600" />
-        <span>Say so in the morning digest when it has been over a month (at most once a week)</span>
+        <span>{t('Say so in the morning digest when it has been over a month (at most once a week)')}</span>
       </label>
     </section>
   );
@@ -125,11 +125,11 @@ export function DownloadEverything() {
 
   return (
     <section className={cardClass}>
-      <h2 className="mb-1 font-semibold text-life-800 dark:text-life-50">Export everything</h2>
-      <p className="text-sm text-gray-600 dark:text-life-100">One zip of open files you can read anywhere: a spreadsheet for each kind of record (recipes, things, upkeep, pets, spending and the rest), your pictures and papers in folders, and your recipes in the format other recipe apps read. It holds only your own, never a password or a key, and goes nowhere but to your own device.</p>
+      <h2 className="mb-1 font-semibold text-life-800 dark:text-life-50">{t('Export everything')}</h2>
+      <p className="text-sm text-gray-600 dark:text-life-100">{t('One zip of open files you can read anywhere: a spreadsheet for each kind of record (recipes, things, upkeep, pets, spending and the rest), your pictures and papers in folders, and your recipes in the format other recipe apps read. It holds only your own, never a password or a key, and goes nowhere but to your own device.')}</p>
       {said && <p className="mt-2 break-words rounded-lg bg-life-50 px-3 py-2 text-sm text-life-800 dark:bg-life-800 dark:text-life-50" role="status">{said}</p>}
       {error && <p className="mt-2 text-sm text-red-600" role="alert">{error}</p>}
-      <div className="mt-3"><button type="button" onClick={download} disabled={busy} className={`${buttonClass} ${touch}`}>{busy ? 'Making the zip…' : 'Export'}</button></div>
+      <div className="mt-3"><button type="button" onClick={download} disabled={busy} className={`${buttonClass} ${touch}`}>{busy ? t('Making the zip…') : t('Export')}</button></div>
     </section>
   );
 }
@@ -138,7 +138,7 @@ export function DownloadEverything() {
 async function openDownload(file) {
   const bytes = new Uint8Array(await file.arrayBuffer());
   let entries;
-  try { entries = zipEntries(bytes).filter((e) => !e.name.endsWith('/') && !e.name.startsWith('__MACOSX/')); } catch { throw new Error("That isn't a zip file. Choose the zip you got from “Export everything”."); }
+  try { entries = zipEntries(bytes).filter((e) => !e.name.endsWith('/') && !e.name.startsWith('__MACOSX/')); } catch { throw new Error(t("That isn't a zip file. Choose the zip you got from “Export everything”.")); }
   const files = {};
   let size = 0;
   const found = new Map();
@@ -153,8 +153,8 @@ async function openDownload(file) {
       files[entry.name] = text;
     }
   }
-  if (Object.keys(files).length === 0) throw new Error("That zip doesn't hold a download from Life Is. Choose the zip you got from “Export everything”.");
-  if (size > MOST_TEXT) throw new Error("That download's spreadsheets are too large to import at once. Import a smaller one.");
+  if (Object.keys(files).length === 0) throw new Error(t("That zip doesn't hold a download from Life Is. Choose the zip you got from “Export everything”."));
+  if (size > MOST_TEXT) throw new Error(t("That download's spreadsheets are too large to import at once. Import a smaller one."));
   return { files, find: (name) => found.get(name) ?? found.get(name.replace(/^[^/]*\//, '')) };
 }
 
@@ -187,9 +187,9 @@ async function sendPictures(pending, find, onProgress) {
 }
 
 const counts = (k) => [
-  k.fresh > 0 && `${k.fresh} new`,
-  k.already > 0 && `${k.already} already here`,
-].filter(Boolean).join(', ') || 'nothing new';
+  k.fresh > 0 && t('{n} new', { n: k.fresh }),
+  k.already > 0 && t('{n} already here', { n: k.already }),
+].filter(Boolean).join(', ') || t('nothing new');
 
 /** Brings the records in a download into this Life Is, kind by kind. Never overwrites, never deletes. */
 export function BringInFromDownload() {
@@ -213,7 +213,7 @@ export function BringInFromDownload() {
       setLooked(data);
       // What would add something is ticked to begin with.
       setPicked(Object.fromEntries(data.kinds.filter((k) => k.importable && k.fresh > 0).map((k) => [k.key, true])));
-    } catch (err) { setError(err?.response ? whyNot(err, "Couldn't read that file") : err.message || "Couldn't read that file"); }
+    } catch (err) { setError(err?.response ? whyNot(err, t("Couldn't read that file")) : err.message || t("Couldn't read that file")); }
     setBusy(false);
   };
 
@@ -224,12 +224,12 @@ export function BringInFromDownload() {
       const { data } = await axios.post('/api/export/bring-in', { files: opened.files, kinds: chosen });
       let pictures = null;
       if (data.pending.length) {
-        setProgress(`Importing ${plural(data.pending.length, 'picture or paper')}…`);
-        pictures = await sendPictures(data.pending, opened.find, (n) => setProgress(`Importing pictures and papers: ${n} of ${data.pending.length}…`));
+        setProgress(plural(data.pending.length, 'Importing {n} picture or paper…', 'Importing {n} picture or papers…'));
+        pictures = await sendPictures(data.pending, opened.find, (n) => setProgress(t('Importing pictures and papers: {n} of {total}…', { n, total: data.pending.length })));
       }
       setReport({ kinds: data.kinds, pictures, wanted: data.pending.length });
       setLooked(null); setOpened(null);
-    } catch (err) { setError(err?.response ? whyNot(err, "Couldn't import that") : err.message || "Couldn't import that"); }
+    } catch (err) { setError(err?.response ? whyNot(err, t("Couldn't import that")) : err.message || t("Couldn't import that")); }
     setProgress('');
     setBusy(false);
   };
@@ -237,65 +237,65 @@ export function BringInFromDownload() {
 
   return (
     <section className={cardClass}>
-      <h2 className="mb-1 font-semibold text-life-800 dark:text-life-50">Import from a download</h2>
-      <p className="text-sm text-gray-600 dark:text-life-100">Choose a zip made by “Export everything” (from this Life Is or another) and pick which kinds to import. Nothing you have is ever overwritten or deleted: a record that matches one you already have is left as it is, and only what is new is added. Importing the same file twice adds nothing the second time.</p>
+      <h2 className="mb-1 font-semibold text-life-800 dark:text-life-50">{t('Import from a download')}</h2>
+      <p className="text-sm text-gray-600 dark:text-life-100">{t('Choose a zip made by “Export everything” (from this Life Is or another) and pick which kinds to import. Nothing you have is ever overwritten or deleted: a record that matches one you already have is left as it is, and only what is new is added. Importing the same file twice adds nothing the second time.')}</p>
       {error && <p className="mt-2 break-words text-sm text-red-600" role="alert">{error}</p>}
 
       {!looked && !report && (
         <div className="mt-3">
-          <Field label="A download from Life Is (a .zip file)">
+          <Field label={t('A download from Life Is (a .zip file)')}>
             <input type="file" accept=".zip,application/zip" onChange={choose} disabled={busy} className={`block w-full ${touch} text-sm file:mr-3 file:min-h-[44px] file:rounded-lg file:border file:border-life-200 file:bg-card file:px-3 file:text-sm file:text-life-700`} />
           </Field>
-          {busy && <p className="mt-2 text-sm text-gray-600 dark:text-life-100" role="status">Reading it…</p>}
+          {busy && <p className="mt-2 text-sm text-gray-600 dark:text-life-100" role="status">{t('Reading it…')}</p>}
         </div>
       )}
 
       {looked && (
         <div className="mt-3 space-y-3">
-          <p className="break-words text-sm text-gray-700 dark:text-life-100">{opened.name}{looked.made_on ? `, made on ${looked.made_on}` : ''}. It holds:</p>
-          <ul className="space-y-1" aria-label="What the download holds">
+          <p className="break-words text-sm text-gray-700 dark:text-life-100">{looked.made_on ? t('{name}, made on {date}. It holds:', { name: opened.name, date: looked.made_on }) : t('{name}. It holds:', { name: opened.name })}</p>
+          <ul className="space-y-1" aria-label={t('What the download holds')}>
             {looked.kinds.filter((k) => k.importable && k.found > 0).map((k) => (
               <li key={k.key}>
                 <label className={`flex ${touch} items-start gap-3 rounded-lg px-1 py-2 hover:bg-life-50 dark:hover:bg-life-700`}>
                   <input type="checkbox" checked={Boolean(picked[k.key])} onChange={(e) => setPicked({ ...picked, [k.key]: e.target.checked })} className="mt-0.5 h-5 w-5 flex-none" />
                   <span className="min-w-0 text-sm">
                     <span className="block break-words font-medium text-gray-800 dark:text-life-50">{k.label}</span>
-                    <span className="block break-words text-gray-600 dark:text-life-100">{plural(k.found, 'record')}: {counts(k)}{k.unlinked > 0 ? `; ${plural(k.unlinked, 'comes', 'come')} without a link that can't be rebuilt` : ''}{k.pictures > 0 ? `; ${plural(k.pictures, 'picture or paper')}` : ''}</span>
+                    <span className="block break-words text-gray-600 dark:text-life-100">{[t('{records}: {counts}', { records: plural(k.found, '{n} record', '{n} records'), counts: counts(k) }), k.unlinked > 0 && plural(k.unlinked, "{n} comes without a link that can't be rebuilt", "{n} come without a link that can't be rebuilt"), k.pictures > 0 && plural(k.pictures, '{n} picture or paper', '{n} picture or papers')].filter(Boolean).join('; ')}</span>
                     {k.note && <span className="block break-words text-gray-500 dark:text-life-200">{k.note}</span>}
-                    {k.skipped.length > 0 && <span className="block break-words text-honey-700">Can't be read: {k.skipped.join(' ')}</span>}
+                    {k.skipped.length > 0 && <span className="block break-words text-honey-700">{t("Can't be read: {list}", { list: k.skipped.join(' ') })}</span>}
                   </span>
                 </label>
               </li>
             ))}
           </ul>
-          {looked.kinds.every((k) => !k.importable || k.found === 0) && <p className="text-sm text-gray-600 dark:text-life-100">There is nothing in this download that can be imported.</p>}
+          {looked.kinds.every((k) => !k.importable || k.found === 0) && <p className="text-sm text-gray-600 dark:text-life-100">{t('There is nothing in this download that can be imported.')}</p>}
           {looked.kinds.some((k) => !k.importable && k.found > 0) && (
-            <p className="break-words text-sm text-gray-500 dark:text-life-200">Also in the download, for you to read and keep, but not yet able to be imported: {looked.kinds.filter((k) => !k.importable && k.found > 0).map((k) => `${k.label} (${k.found})`).join('; ')}.</p>
+            <p className="break-words text-sm text-gray-500 dark:text-life-200">{t('Also in the download, for you to read and keep, but not yet able to be imported: {list}.', { list: looked.kinds.filter((k) => !k.importable && k.found > 0).map((k) => `${k.label} (${k.found})`).join('; ') })}</p>
           )}
-          <p className="rounded-lg bg-life-50 px-3 py-2 text-sm text-life-800 dark:bg-life-800 dark:text-life-50">The counts are what choosing everything would do. Anything already here is left exactly as it is.</p>
+          <p className="rounded-lg bg-life-50 px-3 py-2 text-sm text-life-800 dark:bg-life-800 dark:text-life-50">{t('The counts are what choosing everything would do. Anything already here is left exactly as it is.')}</p>
           {progress && <p className="text-sm text-gray-600 dark:text-life-100" role="status">{progress}</p>}
           <div className="flex flex-wrap justify-end gap-2">
-            <button type="button" onClick={again} disabled={busy} className={`${quietButtonClass} ${touch}`}>Cancel</button>
-            <button type="button" onClick={bring} disabled={busy || chosen.length === 0} className={`${buttonClass} ${touch}`}>{busy ? 'Importing…' : chosen.length ? `Import ${plural(chosen.length, 'kind')}` : 'Choose what to import'}</button>
+            <button type="button" onClick={again} disabled={busy} className={`${quietButtonClass} ${touch}`}>{t('Cancel')}</button>
+            <button type="button" onClick={bring} disabled={busy || chosen.length === 0} className={`${buttonClass} ${touch}`}>{busy ? t('Importing…') : chosen.length ? plural(chosen.length, 'Import {n} kind', 'Import {n} kinds') : t('Choose what to import')}</button>
           </div>
         </div>
       )}
 
       {report && (
-        <div className="mt-3 space-y-2" role="status" aria-label="What was imported">
+        <div className="mt-3 space-y-2" role="status" aria-label={t('What was imported')}>
           <ul className="space-y-2">
             {report.kinds.map((k) => (
               <li key={k.key} className="break-words text-sm" data-kind={k.key}>
                 <span className="font-medium text-gray-800 dark:text-life-50">{k.label}: </span>
                 {k.ok
-                  ? <span className="text-gray-700 dark:text-life-100">{k.fresh} added, {k.already} already here{k.unlinked > 0 ? `, ${plural(k.unlinked, 'came', 'came')} without a link that could not be rebuilt` : ''}{k.skipped.length ? `. Not read: ${k.skipped.join(' ')}` : ''}{k.note ? `. ${k.note}` : ''}</span>
-                  : <span className="text-red-600">was not imported. {k.problem}</span>}
+                  ? <span className="text-gray-700 dark:text-life-100">{t('{fresh} added, {already} already here', { fresh: k.fresh, already: k.already })}{k.unlinked > 0 ? `, ${plural(k.unlinked, '{n} came without a link that could not be rebuilt', '{n} came without a link that could not be rebuilt')}` : ''}{k.skipped.length ? `. ${t('Not read: {list}', { list: k.skipped.join(' ') })}` : ''}{k.note ? `. ${k.note}` : ''}</span>
+                  : <span className="text-red-600">{t('was not imported.')} {k.problem}</span>}
               </li>
             ))}
           </ul>
-          {report.pictures && <p className="text-sm text-gray-700 dark:text-life-100">Pictures and papers: {report.pictures.kept} kept{report.pictures.left ? `, ${report.pictures.left} not kept (too large, not a picture, or the record already had one)` : ''}.</p>}
-          {report.kinds.every((k) => k.ok && k.fresh === 0) && <p className="text-sm text-gray-700 dark:text-life-100">Nothing new: everything in it was already here.</p>}
-          <button type="button" onClick={again} className={`${quietButtonClass} ${touch}`}>Import another file</button>
+          {report.pictures && <p className="text-sm text-gray-700 dark:text-life-100">{report.pictures.left ? t('Pictures and papers: {kept} kept, {left} not kept (too large, not a picture, or the record already had one).', { kept: report.pictures.kept, left: report.pictures.left }) : t('Pictures and papers: {kept} kept.', { kept: report.pictures.kept })}</p>}
+          {report.kinds.every((k) => k.ok && k.fresh === 0) && <p className="text-sm text-gray-700 dark:text-life-100">{t('Nothing new: everything in it was already here.')}</p>}
+          <button type="button" onClick={again} className={`${quietButtonClass} ${touch}`}>{t('Import another file')}</button>
         </div>
       )}
     </section>
@@ -306,7 +306,7 @@ export function BringInFromDownload() {
 export default function YourFiles({ hasBackup }) {
   return (
     <div className="space-y-4">
-      <p className="text-sm text-gray-600 dark:text-life-100">{hasBackup ? 'A backup restores a whole Life Is exactly as it was, and only Life Is can read it. ' : ''}A download is open files you can read anywhere, with every picture and paper, and you import it back part by part.</p>
+      <p className="text-sm text-gray-600 dark:text-life-100">{hasBackup ? `${t('A backup restores a whole Life Is exactly as it was, and only Life Is can read it.')} ` : ''}{t('A download is open files you can read anywhere, with every picture and paper, and you import it back part by part.')}</p>
       <DownloadEverything />
       <BringInFromDownload />
     </div>
