@@ -46,6 +46,9 @@ const kidOwn: Rule = { kid: true, kidOwn: true, helper: 'no' };
  * adult has turned that service on for that kid (`service`).
  */
 export const RULES: Record<string, Rule> = {
+  // ----- a family screen's own addresses (familyScreenRoutes.ts). Only a family screen reaches them. -----
+  'family-screen': no,
+
   // ----- the person's own sign-in -----
   'auth': { kid: true, kidOwn: true, helper: 'any' },
   'account': { kid: true, kidOwn: true, helper: 'open' },
@@ -215,6 +218,21 @@ export function ruleFor(path: string): { part: string; rule: Rule } | null {
   return null;
 }
 
+/**
+ * A family screen reaches its own page and nothing else: not Settings (not even its own password or idle time), not
+ * money, health, the household or anything private. It is an allowlist, so a new address is refused to it by default.
+ */
+export const FAMILY_REACHES: { method: string; path: RegExp }[] = [
+  { method: 'GET', path: /^family-screen$/ },
+  { method: 'GET', path: /^family-screen\/find$/ },
+  { method: 'POST', path: /^family-screen\/grocery$/ },
+  { method: 'POST', path: /^family-screen\/grocery\/\d{1,15}\/tick$/ },
+  { method: 'GET', path: /^auth\/status$/ },
+  { method: 'POST', path: /^auth\/logout$/ },
+  { method: 'POST', path: /^auth\/active$/ },
+  { method: 'GET', path: /^account$/ },
+];
+const REFUSED_FOR_FAMILY = 'A family screen shows only its own page.';
 const REFUSED_FOR_KID = 'This part is for adults.';
 const REFUSED_FOR_HELPER = 'This part is for adults.';
 
@@ -225,6 +243,7 @@ const REFUSED_FOR_HELPER = 'This part is for adults.';
  */
 export function refusal(kind: SignInKind, method: string, path: string, shared: string[]): string | null {
   if (kind === 'adult') return null;
+  if (kind === 'family') return FAMILY_REACHES.some((r) => r.method === method && r.path.test(words(path).join('/'))) ? null : REFUSED_FOR_FAMILY;
   const found = ruleFor(path);
   const reading = method === 'GET' || method === 'HEAD';
   if (kind === 'kid') {

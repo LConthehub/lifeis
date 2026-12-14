@@ -2,6 +2,7 @@ import { useRef, useState } from 'react';
 import axios from 'axios';
 import { OnOffBox } from './OnOff';
 import { buttonClass, errorMessage, Field, inputClass, quietButtonClass } from './ui';
+import { FamilyScreenSettings } from './FamilyScreenSettings';
 
 const touch = 'min-h-[44px]';
 
@@ -58,6 +59,9 @@ export function KindsOfSignIn({ home, reload }) {
   const setEnd = (s, day) => attempt(async () => { await axios.put(`/api/household/signins/${s.id}`, { ends_on: day || null }); setEnds((all) => ({ ...all, [s.id]: undefined })); },
     day ? 'Saved.' : 'Saved. This sign-in has no end date.');
 
+  // A family screen has its own block at the end (FamilyScreenSettings.jsx).
+  const people = home.signins.filter((s) => s.kind !== 'family');
+
   return (
     <div className="space-y-3" data-sign-ins>
       <h3 className="text-xs font-medium text-gray-600 dark:text-life-200">Sign-ins for kids and helpers</h3>
@@ -76,9 +80,9 @@ export function KindsOfSignIn({ home, reload }) {
         They can look and check things off. They cannot add, change or remove. Choose what each helper sees under their name below.
       </p>
 
-      {home.signins.length > 0 && (
+      {people.length > 0 && (
         <ul className="space-y-2" aria-label="Kid and helper sign-ins">
-          {home.signins.map((s) => (
+          {people.map((s) => (
             <li key={s.id} className="space-y-1 rounded-xl bg-life-50 p-3 dark:bg-life-700" data-sign-in>
               <div className="flex flex-wrap items-center gap-2 text-sm text-gray-800 dark:text-life-50">
                 <span className="min-w-0 break-words font-medium">{s.name}</span>
@@ -178,6 +182,7 @@ export function KindsOfSignIn({ home, reload }) {
       <p className="text-xs text-gray-500 dark:text-life-300">A sign-in stays the kind it was made as. To change it, make a new one.</p>
       {said && <p className="text-sm text-gray-700 dark:text-life-100" role="status">{said}</p>}
       {error && <p className="text-sm text-red-600" role="alert">{error}</p>}
+      <FamilyScreenSettings home={home} reload={reload} />
     </div>
   );
 }
