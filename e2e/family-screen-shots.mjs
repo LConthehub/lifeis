@@ -6,7 +6,7 @@
 //   node e2e/family-screen-shots.mjs --fill-only  start it, fill it, print the address and the sign-ins, and wait (Ctrl+C ends it)
 //
 // Pictures taken: a landscape photo frame (1280 x 800), a portrait one (800 x 1280), a phone (375 x 812), the screen
-// resting, and the Family screen block in Settings on a phone. It also says whether any page scrolls sideways.
+// resting, its menu and the phone one in Spanish, and the Family screen block in Settings on a phone. It also says whether any page scrolls sideways.
 import { spawn } from 'node:child_process';
 import { mkdirSync, mkdtempSync, rmSync } from 'node:fs';
 import { createServer } from 'node:net';
@@ -98,16 +98,27 @@ try {
       await page.waitForTimeout(500);
       await page.screenshot({ path: path.join(out, 'family-resting.png') });
     }
+    if (name === 'phone') {
+      // The same screen in Spanish, chosen from its own menu (a family screen can't open Settings).
+      await page.getByRole('button', { name: 'Family room' }).click();
+      await page.screenshot({ path: path.join(out, 'family-menu.png') });
+      await page.locator('[data-family-language] [lang=es]').click();
+      await page.waitForTimeout(2500);
+      console.log(`phone in Spanish: sideways scroll ${await sideways(page)}`);
+      await page.screenshot({ path: path.join(out, 'family-phone-es.png'), fullPage: true });
+    }
     await ctx.close();
   }
 
   const ctx = await browser.newContext({ viewport: { width: 375, height: 812 }, colorScheme: 'light' });
   const page = await ctx.newPage();
+  page.on('pageerror', (e) => console.log('settings: page error', e.message));
   await signIn(page, 'owner');
+  await page.getByLabel('Password').waitFor({ state: 'detached' }); // signed in, before moving on
   await page.waitForSelector('main');
-  await page.goto(base + '/settings');
+  await page.goto(base + '/settings/people');
   const block = page.locator('[data-family-screen-settings]');
-  await block.scrollIntoViewIfNeeded();
+  await block.scrollIntoViewIfNeeded({ timeout: 15000 }).catch(async (e) => { await page.screenshot({ path: path.join(out, 'family-settings-missing.png') }); throw e; });
   await page.waitForTimeout(800);
   console.log(`settings: sideways scroll ${await sideways(page)}`);
   await block.screenshot({ path: path.join(out, 'family-settings.png') });
