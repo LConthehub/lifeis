@@ -1,0 +1,28 @@
+name: Home Assistant checks
+
+# Checks the Home Assistant integration in custom_components/lifeis the way HACS and Home Assistant do before it can be
+# listed in HACS: the HACS action (repository, hacs.json, brand icon, license) and hassfest (the integration's
+# manifest and files). Runs daily too, because HACS asks that these keep passing.
+
+on:
+  push:
+  pull_request:
+  schedule:
+    - cron: "0 0 * * *"
+  workflow_dispatch:
+
+permissions: {}
+
+jobs:
+  hacs:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: hacs/action@main
+        with:
+          category: integration
+
+  hassfest:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: home-assistant/actions/hassfest@master
