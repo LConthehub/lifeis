@@ -237,7 +237,8 @@ export type LookedOver = Omit<Statement, 'rows'> & {
 
 /** A read statement set beside what is already written down: which lines are already there, and what category each might go in. */
 export async function lookOverStatement(db: Db, owner: number, clock: Clock, statement: Statement): Promise<LookedOver> {
-  const marks = await money(db, owner, clock).lookOver(statement.rows);
+  // Money that came in is kept as a negative amount (a refund), so it is looked for the way it would be stored.
+  const marks = await money(db, owner, clock).lookOver(statement.rows.map((r) => ({ label: r.label, cents: r.kind === 'received' ? -r.cents : r.cents, day: r.day })));
   const rows = statement.rows.map((r, i) => ({ ...r, already: marks[i]!.already, suggested_category_id: marks[i]!.suggested, keep_by_default: keepByDefault(r) }));
   return {
     ...statement, rows,

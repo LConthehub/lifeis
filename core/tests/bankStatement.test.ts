@@ -266,3 +266,14 @@ it('a tax refund is money in, not money back on a purchase: not checked by defau
   const picked = await importStatement(db, ana, clock, s.rows, { keep: [1] });
   expect(picked.added).toBe(1);
 });
+
+it('the preview of a statement brought in a second time says its refunds are already there, like the import does', async () => {
+  const s = readStatement(REFUNDS);
+  const first = await importStatement(db, ana, clock, s.rows);
+  expect(first.added).toBe(3);
+  const looked = await lookOverStatement(db, ana, clock, s);
+  expect(looked.rows.filter((r) => r.keep_by_default).map((r) => [r.label, r.already])).toEqual([['Shoe Store', true], ['Shoe Store RETURN', true], ['Market', true]]);
+  const again = await importStatement(db, ana, clock, s.rows);
+  expect(again.added).toBe(0);
+  expect(again.already).toBe(3);
+});

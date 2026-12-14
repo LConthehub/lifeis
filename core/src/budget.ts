@@ -152,19 +152,19 @@ export function incomeIn(i: Pick<IncomeLine, 'cents' | 'every' | 'start_day' | '
 }
 
 /** The days a bill is due between two days (included): its date, and every round of it before and after. */
-export function billDates(every: { n: number; unit: string } | null, anchor: string | null, from: string, to: string, floor: string): string[] {
+export function billDates(every: { n: number; unit: string } | null, anchor: string | null, from: string, to: string, floor: string, dueDay: number | null = null): string[] {
   if (!anchor) return [];
   const lowest = from > floor ? from : floor;
   if (!every) return anchor >= lowest && anchor <= to ? [anchor] : [];
   const unit = every.unit as 'day' | 'week' | 'month' | 'year';
   const out: string[] = [];
   for (let k = 0, guard = 0; guard < 5000; k += 1, guard += 1) {
-    const day = addInterval(anchor, k * every.n, unit);
+    const day = addInterval(anchor, k * every.n, unit, dueDay);
     if (day > to) break;
     if (day >= lowest) out.push(day);
   }
   for (let k = -1, guard = 0; guard < 5000; k -= 1, guard += 1) {
-    const day = addInterval(anchor, k * every.n, unit);
+    const day = addInterval(anchor, k * every.n, unit, dueDay);
     if (day < lowest) break;
     if (day <= to) out.unshift(day);
   }
@@ -296,7 +296,7 @@ export function budget(db: Db, owner: number, clock: Clock = () => new Date()) {
     // A bill is counted from the month it was written down: Life Is does not guess what came before.
     return jobs.map((job) => ({ job, floor: `${made.get(job.id) ?? today().slice(0, 7)}-01` }));
   }
-  const dueOf = (b: BillJob, from: string, to: string) => billDates(b.job.every, b.job.due.next_day, from, to, b.floor);
+  const dueOf = (b: BillJob, from: string, to: string) => billDates(b.job.every, b.job.due.next_day, from, to, b.floor, b.job.due_day);
 
   // ---------- one period's figures ----------
   async function categories(): Promise<{ id: number; name: string; monthly_cents: number }[]> {
