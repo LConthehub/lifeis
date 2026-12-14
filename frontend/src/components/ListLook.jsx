@@ -26,12 +26,12 @@ const GROUPS = [['buy', t('To buy')], ['unsure', t('Not sure')], ['have', t('You
  * the house. A box on each line says whether it goes on the list. Where the pantry has something that may be the
  * same food under another name, the question is asked here, once: "same" joins the two, "keep apart" is remembered.
  */
-export default function ListLook({ start, onDone, days = 7 }) {
+export default function ListLook({ start, onDone, days = 7, trip = 'all' }) {
   const [lines, setLines] = useState(null);
   const [on, setOn] = useState({});            // ingredient id: on the list or not, where the person changed it
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
-  const load = useCallback(() => axios.get('/api/kitchen/plan/needs', { params: { start, days } })
+  const load = useCallback(() => axios.get('/api/kitchen/plan/needs', { params: { start, days, trip } })
     .then(({ data }) => setLines(data.lines)).catch((err) => { setLines([]); setError(errorMessage(err, t("Couldn't work out the list"))); }), [start, days]);
   useEffect(() => { load(); }, [load]);
   // Meals typed in by name have no ingredient list. They are named here, with a box to add what they need.
@@ -55,7 +55,7 @@ export default function ListLook({ start, onDone, days = 7 }) {
     try {
       const leave = [...new Set(lines.filter((line) => goesOn(line) && !picked(line)).map((line) => line.ingredient_id))];
       const add = [...new Set(lines.filter((line) => !goesOn(line) && picked(line)).map((line) => line.ingredient_id))];
-      onDone((await axios.post('/api/kitchen/grocery/from-plan', { start, days, leave, add })).data);
+      onDone((await axios.post('/api/kitchen/grocery/from-plan', { start, days, leave, add, trip })).data);
     } catch (err) { setError(errorMessage(err, t("Couldn't make the list"))); setBusy(false); }
   };
 
@@ -72,7 +72,7 @@ export default function ListLook({ start, onDone, days = 7 }) {
   if (lines.length === 0 && !error) return <p className="text-sm text-gray-600 dark:text-life-100">{t('Nothing is planned for these days yet, so there is nothing to buy. Add a meal first.')}</p>;
   return (
     <div className="space-y-4" data-list-look>
-      <p className="text-sm text-gray-600 dark:text-life-100">{t("What this week's meals need, set against your pantry. Check what goes on the list.")}</p>
+      <p className="text-sm text-gray-600 dark:text-life-100">{trip === 'first' ? t('The first trip: everything for 2 weeks, but fresh food only for the first week. Check what goes on the list.') : t("What this week's meals need, set against your pantry. Check what goes on the list.")}</p>
       {GROUPS.map(([group, heading]) => {
         const rows = lines.filter((line) => line.group === group);
         if (rows.length === 0) return null;

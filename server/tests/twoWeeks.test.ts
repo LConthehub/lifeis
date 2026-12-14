@@ -115,3 +115,15 @@ it('after the trial ends, the AI draft is locked like other AI features, and the
     expect(decide(ended, 'POST', free)).toBe('go');
   }
 });
+
+it('plans 1 week or 2, and the first trip list of a 2 week plan is offered', async () => {
+  const owner = visitor();
+  await owner.post('/api/auth/setup', { username: 'Owner', password: PASSWORD });
+  expect((await owner.get('/api/kitchen/two-weeks?days=7')).json.days).toHaveLength(7);
+  expect((await owner.get('/api/kitchen/two-weeks')).json.days).toHaveLength(14);
+  expect((await owner.get('/api/kitchen/two-weeks?days=10')).status).toBe(400);
+  expect((await owner.get('/api/kitchen/plan/needs?start=2046-03-06&days=14&trip=first')).status).toBe(200);
+  expect((await owner.get('/api/kitchen/plan/needs?start=2046-03-06&days=14&trip=later')).status).toBe(400);
+  expect((await owner.post('/api/kitchen/grocery/from-plan', { start: '2046-03-06', days: 14, trip: 'first' })).status).toBe(200);
+  expect(errors).toEqual([]);
+});
