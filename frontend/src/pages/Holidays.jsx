@@ -9,7 +9,7 @@ import { money } from '../components/Budget';
 import Modal, { Field, inputClass, buttonClass, quietButtonClass, cardClass, errorMessage, fromDateInput, toDateInput } from '../components/ui';
 import { photoAddress } from './Plans';
 import { dateLocale, plural, said, t, tIn } from '../lang.js';
-import { saidRule } from '../saidLines.js';
+import { saidNext, saidRule, saidStepWords, saidWhen } from '../saidLines.js';
 import { rich } from '../components/Rich';
 
 const API = '/api/plans/holidays';
@@ -105,7 +105,7 @@ export default function HolidaysPage() {
             <button type="button" onClick={() => open(h)} className={`${cardClass} flex h-full w-full min-h-[44px] flex-col gap-1 text-left hover:ring-life-300`}>
               <span className="flex items-center gap-2 font-medium text-life-800 dark:text-life-50"><Icon of="holiday" /> {h.name}</span>
               <span className="text-xs text-gray-500 dark:text-life-300">{saidRule(h.rule_words)}{h.latest ? ` · ${dayText(h.latest.day)}` : ''}{h.years.length > 1 ? ` · ${t('{n} years kept', { n: h.years.length })}` : ''}</span>
-              {h.next && <span className="text-sm text-gray-700 dark:text-life-100">{said(h.next)}</span>}
+              {h.next && <span className="text-sm text-gray-700 dark:text-life-100">{saidNext(h.next)}</span>}
             </button>
           </li>
         ))}
@@ -371,7 +371,7 @@ export function Countdown({ year, put, post, del }) {
       {!countdown.served_at && <p className="text-sm text-gray-600 dark:text-life-100">{t("Set when it is served, above, and Life Is works back from it: each recipe's prep reminders, its cooking time, what thaws, and steps of your own.")}</p>}
       {countdown.thaw.map((x) => (
         <p key={x.label} className="rounded-lg bg-life-50/70 p-2 text-sm text-gray-800 dark:bg-life-700/60 dark:text-life-50">
-          {plural(x.days, 'A frozen {pounds} lb {label} needs {n} day in the refrigerator: 24 hours for each 4 pounds, rounded up to be safe.', 'A frozen {pounds} lb {label} needs {n} days in the refrigerator: 24 hours for each 4 pounds, rounded up to be safe.', { pounds: x.pounds, label: x.label })} <span className="text-xs text-gray-500 dark:text-life-300">{x.source}</span>
+          {plural(x.days, 'A frozen {pounds} lb {label} needs {n} day in the refrigerator: 24 hours for each 4 pounds, rounded up to be safe.', 'A frozen {pounds} lb {label} needs {n} days in the refrigerator: 24 hours for each 4 pounds, rounded up to be safe.', { pounds: x.pounds, label: x.label })} <span className="text-xs text-gray-500 dark:text-life-300">{said(x.source)}</span>
         </p>
       ))}
       <ul className="divide-y divide-life-100 dark:divide-life-700">
@@ -379,9 +379,9 @@ export function Countdown({ year, put, post, del }) {
           <li key={s.key} className="flex items-center gap-1" data-countdown-step>
             <Tick checked={s.done} label={t('{words} is done', { words: s.words })} onChange={(done) => put(`years/${year.plan_id}/ticks`, { key: s.key, done })}>
               <span className={s.done ? 'text-gray-400 line-through' : ''}>
-                <span className="block text-xs font-medium text-life-700 dark:text-life-200">{s.label}{s.late && <span className="ml-2 rounded bg-honey-100 px-1.5 text-[11px] text-honey-700">{t('late')}</span>}</span>
-                {s.words}{s.what && <span className="text-gray-500 dark:text-life-300"> · {s.what}</span>}
-                {s.detail && <span className="block text-xs text-gray-500 dark:text-life-300">{s.detail}</span>}
+                <span className="block text-xs font-medium text-life-700 dark:text-life-200">{saidWhen(s.label)}{s.late && <span className="ml-2 rounded bg-honey-100 px-1.5 text-[11px] text-honey-700">{t('late')}</span>}</span>
+                {saidStepWords(s.words)}{s.what && <span className="text-gray-500 dark:text-life-300"> · {s.what}</span>}
+                {s.detail && <span className="block text-xs text-gray-500 dark:text-life-300">{said(s.detail)}</span>}
               </span>
             </Tick>
             {s.step_id && <Remove label={t('Remove the step {words}', { words: s.words })} onClick={() => del(`steps/${s.step_id}`)} />}

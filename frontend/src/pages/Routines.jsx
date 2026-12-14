@@ -265,7 +265,7 @@ function History({ routine }) {
   if (h === false) return <p className="text-sm text-red-600">{t("This didn't load. Close it and try again.")}</p>;
   return (
     <div className="space-y-4" data-history>
-      <p className="text-lg font-semibold text-life-800 dark:text-life-50" data-last7>{h.last7_text}</p>
+      <p className="text-lg font-semibold text-life-800 dark:text-life-50" data-last7>{said(h.last7_text)}</p>
       <div>
         <p className="mb-1 text-xs text-gray-500 dark:text-life-300">{t('The last 30 days, oldest first. A filled dot is a day something was done.')}</p>
         <ul className="flex flex-wrap gap-1.5" aria-label={t('The last 30 days')} data-dots>

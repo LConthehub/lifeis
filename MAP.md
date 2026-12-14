@@ -30,6 +30,9 @@ computer (in Docker) or on an Android phone with no server at all, and the recor
 | `frontend/src/print/` | Printable sheets (recipes, house manual). | React (JSX) |
 | `frontend/src/lang.js` | The language the app's words are in (chosen in Settings, Look), and with it how dates are written. It follows the app, not the phone. | JavaScript |
 | `frontend/src/lang/` | The translated words, one file for each language (Spanish, Russian, Turkish). The English words are the keys; anything missing shows in English. Spanish is also split by part of the app in `lang/es/`, with the word list every Spanish file keeps to at the top of `lang/es/shared.js`. `lang/README.md` says how to put a page into another language. | JavaScript |
+| `frontend/src/saidLines.js`, `frontend/src/saidThings.js` | Say the sentences and short words the core writes (dates due, holiday steps, label checks, kinds of things) in the chosen language where a page shows them. What a person typed is never changed. | JavaScript |
+| `scripts/said-check.mjs` | Checks that the errors and other sentences the core and server write have Spanish. Reads files only. | JavaScript |
+| `e2e/spanish-shots.mjs` | Opens 71 pages in Spanish at phone size on a throwaway demo, takes pictures, and lists words that still look English. | JavaScript (Playwright) |
 | `scripts/lang-check.mjs` | Checks the Spanish against the pages: sentences with no Spanish, one sentence said two ways, and dropped {holes}. Reads files only. | JavaScript |
 | `scripts/lang-export.mjs`, `scripts/lang-english.mjs` | Write the Spanish beside its English, or the pages' English alone, as one text file for a person or another translator to check. They read files only. | JavaScript |
 | `frontend/src/keyboard.js` | Notices the on-screen keyboard, so the bottom bar gets out of its way. | JavaScript |

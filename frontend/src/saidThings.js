@@ -56,3 +56,6 @@ export function saidSpecies(raw, capital = false) {
   if (found === cap) return capital ? cap : raw;
   return capital ? found : found[0].toLowerCase() + found.slice(1);
 }
+
+/** An allergen's name ("Dairy", "Tree nuts") as the core writes it. */
+export const saidAllergen = (label) => (typeof label === 'string' ? tIn('allergen', label) : label);

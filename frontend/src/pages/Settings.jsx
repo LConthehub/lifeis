@@ -1047,7 +1047,7 @@ function OtherCalendarsService() {
             <div key={c.id} className="flex flex-wrap items-center gap-2 text-sm text-gray-800 dark:text-life-50">
               <span className="mr-auto">
                 <span className="font-medium">{c.name}</span> <span className="text-xs text-gray-500 dark:text-life-300">{SHOW_WORDS[c.show]} · {t('{n} in view', { n: c.events })}{c.fetched_at ? ` · ${t('read {when}', { when: new Date(c.fetched_at).toLocaleString(dateLocale()) })}` : ''}</span>
-                {c.problem && <span className="block text-xs text-red-600">{c.problem}</span>}
+                {c.problem && <span className="block text-xs text-red-600">{sayIt(c.problem)}</span>}
               </span>
               <button type="button" onClick={() => ask(() => axios.put(`/api/calendar/others/${c.id}`, { name: c.name, show: c.show === 'busy' ? 'titles' : 'busy' }))} className={quietButtonClass}>{c.show === 'busy' ? t('Show what things are called') : t('Busy only')}</button>
               <button type="button" onClick={() => ask(() => axios.post(`/api/calendar/others/${c.id}/refresh`))} className={quietButtonClass}>{t('Read again')}</button>

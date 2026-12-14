@@ -18,7 +18,7 @@ import { landingIndex, placeAt, scrollStep } from '../components/dragOrder';
 import { whoText, whenText } from './Mail';
 import { money as moneyText } from '../components/Budget';
 import { clockWords, timesInWords } from '../clock';
-import { entryDetail, entryTitle } from '../saidLines.js';
+import { entryDetail, entryTitle, saidColdWater, saidNext, saidStepWords, saidWhen } from '../saidLines.js';
 import Modal, { buttonClass, quietButtonClass, cardClass, HowThisWorks, shortDay, fromDateInput, minutesText, toDateInput, Details, errorDetails, errorMessage } from '../components/ui';
 import { dateLocale, plural, t, tIn, said as sayIt } from '../lang.js';
 import { saidAmount, saidUnit } from '../saidThings.js';
@@ -118,7 +118,7 @@ const upkeepLoud = (j) => j.state === 'overdue' || j.state === 'due' || (j.days_
 const COMING_ICONS ={ trip: 'trip', gathering: 'plan', birthday: 'birthday', renewal: 'renewal', job: 'chore' };
 
 /** The small line under a Coming up name: how long it runs (or what is next), and the time. `l.next` comes from the server as written. */
-const subline = (l) => [l.years ? plural(l.years, '{n} year', '{n} years') : l.not_started ? t('Not started yet') : sayIt(l.next), l.time && t('at {time}', { time: clockWords(l.time) || l.time })].filter(Boolean);
+const subline = (l) => [l.years ? plural(l.years, '{n} year', '{n} years') : l.not_started ? t('Not started yet') : saidNext(l.next), l.time && t('at {time}', { time: clockWords(l.time) || l.time })].filter(Boolean);
 
 /**
  * Coming up: plans, holidays, trips and birthdays under way or in the next two months, each once, with its next
@@ -199,7 +199,7 @@ export default function Home({ user }) {
                 <h3 className="text-sm font-bold text-life-800 dark:text-life-300">{t('Prep')}</h3>
                 <ul className="mt-1 space-y-1">
                   {prepSoon.map((p) => (
-                    <li key={p.key}><Link to="/week" className="flex items-start gap-2 text-sm text-gray-800 hover:underline dark:text-life-50">{p.thaw ? `${p.words}.${p.thaw.cold_water ? ` ${p.thaw.cold_water}` : ''}` : `${p.words}: ${p.label}`}<span className="text-xs text-gray-500 dark:text-life-300">{t('for {what}', { what: p.what })}</span></Link></li>
+                    <li key={p.key}><Link to="/week" className="flex items-start gap-2 text-sm text-gray-800 hover:underline dark:text-life-50">{p.thaw ? `${saidStepWords(p.words)}.${p.thaw.cold_water ? ` ${saidColdWater(p.thaw.cold_water)}` : ''}` : `${p.words}: ${saidWhen(p.label)}`}<span className="text-xs text-gray-500 dark:text-life-300">{t('for {what}', { what: p.what })}</span></Link></li>
                   ))}
                 </ul>
               </div>
@@ -258,7 +258,7 @@ export default function Home({ user }) {
               {post.map((a) => (
                 <div key={a.id}>
                   <p className="text-xs text-gray-500 dark:text-life-300">{a.address} · {a.problem ? t('couldn’t be read') : a.unread === 0 ? t('nothing unread') : t('{n} unread', { n: a.unread })}</p>
-                  {a.problem && <p className="mt-1 rounded-lg bg-honey-100 px-3 py-1.5 text-sm text-honey-700">{a.problem}</p>}
+                  {a.problem && <p className="mt-1 rounded-lg bg-honey-100 px-3 py-1.5 text-sm text-honey-700">{sayIt(a.problem)}</p>}
                   {a.newest.length > 0 && (
                     <ul className="mt-1 space-y-1">
                       {a.newest.map((m) => (

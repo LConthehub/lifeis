@@ -3,7 +3,7 @@ import { useSearchParams } from 'react-router-dom';
 import axios from 'axios';
 import Modal, { Field, inputClass, buttonClass, quietButtonClass, cardClass, errorMessage } from '../components/ui';
 import { money, readMoney } from '../components/Budget';
-import { dateLocale, t, tIn } from '../lang.js';
+import { dateLocale, said, t, tIn } from '../lang.js';
 import { rich } from '../components/Rich';
 
 const pad = (n) => String(n).padStart(2, '0');
@@ -230,7 +230,7 @@ function SplitForm({ start = null, split = null, data, onDone }) {
         </div>
         {here.some((r) => r.mode !== 'equal') && <button type="button" onClick={() => setRows(rows.map((r) => ({ ...r, mode: 'equal', value: '' })))} className="mt-1 min-h-[44px] text-sm text-life-600 underline dark:text-life-200">{t('Share equally again')}</button>}
       </fieldset>
-      <p className={`text-xs ${hint ? 'text-amber-700 dark:text-amber-300' : 'text-gray-500 dark:text-life-300'}`} data-split-words>{hint || preview?.words || ''}</p>
+      <p className={`text-xs ${hint ? 'text-amber-700 dark:text-amber-300' : 'text-gray-500 dark:text-life-300'}`} data-split-words>{hint || said(preview?.words) || ''}</p>
       <Field label={t('A note')}><input value={form.note} onChange={set('note')} className={`${inputClass} min-h-[44px]`} /></Field>
       {error && <p className="text-sm text-red-600" role="alert">{error}</p>}
       <div className="flex justify-end"><button type="submit" className={`${buttonClass} min-h-[44px]`}>{t('Save')}</button></div>

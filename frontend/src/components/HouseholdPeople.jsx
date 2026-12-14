@@ -2,7 +2,7 @@ import { useCallback, useEffect, useState } from 'react';
 import axios from 'axios';
 import { buttonClass, cardClass, errorMessage, inputClass, quietButtonClass } from './ui';
 import { KindsOfSignIn } from './KindsOfSignIn';
-import { t } from '../lang.js';
+import { said, t } from '../lang.js';
 import { saidSpecies } from '../saidThings.js';
 
 const touch = 'min-h-[44px]';
@@ -61,7 +61,7 @@ export function HouseholdPeople() {
 
       {home.offers.map((o) => (
         <div key={`${o.kind}-${o.keep}-${o.drop}`} className="space-y-2 rounded-xl bg-life-50 p-3 dark:bg-life-700" role="group" aria-label={t('Join {name}', { name: o.name })} data-join-offer>
-          <p className="text-sm text-gray-800 dark:text-life-50">{o.sentence}</p>
+          <p className="text-sm text-gray-800 dark:text-life-50">{said(o.sentence)}</p>
           <div className="flex flex-wrap gap-2">
             <button type="button" onClick={() => join(o)} className={`${buttonClass} ${touch}`}>{t('Join')}</button>
             <button type="button" onClick={() => apart(o)} className={`${quietButtonClass} ${touch}`}>{t('Keep apart')}</button>

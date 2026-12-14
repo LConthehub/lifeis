@@ -8,7 +8,7 @@ import { PlanGoal } from '../components/Goals';
 import DatePlan from '../components/DatePlan';
 import { JobPicker, Traditions, WhenWhere, timesText } from '../components/PlanCards';
 import { timesInWords } from '../clock';
-import { entryDetail, entryTitle, saidRule } from '../saidLines.js';
+import { entryDetail, entryTitle, saidNext, saidRule } from '../saidLines.js';
 import { Basics, Budget, Countdown, Decor, Ending, Gifts, GivenToYou, Heading, Hint, LastNote, NextYear, People, Remove, RuleFields, Shopping, ruleBody, ruleStart } from './Holidays';
 import { After, Ammo, Booking, BringList, CampChecks, Cost, Harvest, Licenses, Seasons, Tackle, TripBasics, TripEnding, TripNextYear } from './Trips';
 import { BulkBar, PickBox, SelectButton, TagFilter, TagPicker, saveTags, useSelecting } from '../components/tags';
@@ -262,7 +262,7 @@ export default function PlansPage() {
               <span className="block text-xs text-gray-500 dark:text-life-300">
                 {[spanText(l), l.yearly && t('Yearly')].filter(Boolean).join(' · ')}
               </span>
-              {(l.next || l.not_started) && <span className="mt-0.5 block text-xs text-gray-700 dark:text-life-100">{l.not_started ? t('Not started yet: start from last year') : said(l.next)}</span>}
+              {(l.next || l.not_started) && <span className="mt-0.5 block text-xs text-gray-700 dark:text-life-100">{l.not_started ? t('Not started yet: start from last year') : saidNext(l.next)}</span>}
             </span>
             {awayText(l) && <span className="flex-none text-xs text-gray-500 dark:text-life-300">{awayText(l)}</span>}
           </Link>
@@ -509,7 +509,7 @@ function SavedPlanPage() {
                     <li key={i.id} className="flex items-start gap-2 text-sm">
                       <Icon of={hold.icon} />
                       <span className="flex-1">
-                        {i.link ? <Link to={i.link} className="text-gray-800 hover:underline dark:text-life-50">{i.label}</Link> : <span className="text-gray-500 dark:text-life-300">{i.label}</span>}
+                        {i.link ? <Link to={i.link} className="text-gray-800 hover:underline dark:text-life-50">{i.label}</Link> : <span className="text-gray-500 dark:text-life-300">{i.link === null && i.label === 'A private thing' ? said(i.label) : i.label}</span>}
                         {i.quantity !== null && <span className="ml-1 text-gray-500 dark:text-life-300">× {i.quantity}</span>}
                         {[i.detail, i.note].filter(Boolean).length > 0 && <span className="block text-xs text-gray-500 dark:text-life-300">{[i.detail, i.note].filter(Boolean).join(' · ')}</span>}
                         {kind === 'recipe' && i.link && (
@@ -635,7 +635,7 @@ function FoodCard({ plan, act, onAdd, onWhen }) {
                   <span className="flex min-h-[44px] flex-1 items-center gap-2">
                     <Icon of="meal" />
                     <span className="min-w-0 flex-1">
-                      {i.link ? <Link to={i.link} className="text-gray-800 hover:underline dark:text-life-50">{i.label}</Link> : <span className="text-gray-500 dark:text-life-300">{i.label}</span>}
+                      {i.link ? <Link to={i.link} className="text-gray-800 hover:underline dark:text-life-50">{i.label}</Link> : <span className="text-gray-500 dark:text-life-300">{i.link === null && i.label === 'A private thing' ? said(i.label) : i.label}</span>}
                       {[i.detail, i.note].filter(Boolean).length > 0 && <span className="block text-xs text-gray-500 dark:text-life-300">{[i.detail, i.note].filter(Boolean).join(' · ')}</span>}
                     </span>
                   </span>

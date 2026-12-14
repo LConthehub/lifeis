@@ -7,6 +7,7 @@ import { money } from '../components/Budget';
 import Modal, { Field, inputClass, buttonClass, quietButtonClass, cardClass, errorMessage, fromDateInput, toDateInput } from '../components/ui';
 import { Heading, Hint, Remove, Tick } from './Holidays';
 import { dateLocale, plural, t, tIn, said as sayIt } from '../lang.js';
+import { saidTripWords } from '../saidLines.js';
 import { saidAmount } from '../saidThings.js';
 import { rich } from '../components/Rich';
 
@@ -243,7 +244,7 @@ export function Licenses({ year }) {
       <Heading icon="warranty">{t('License check')}</Heading>
       <ul className="space-y-1">
         {year.checks.licenses.map((l) => (
-          <li key={l.part} className={`text-sm ${l.ok ? 'text-gray-800 dark:text-life-50' : 'text-red-700 dark:text-red-300'}`}>{l.ok ? '✓ ' : '! '}{l.words}</li>
+          <li key={l.part} className={`text-sm ${l.ok ? 'text-gray-800 dark:text-life-50' : 'text-red-700 dark:text-red-300'}`}>{l.ok ? '✓ ' : '! '}{saidTripWords(l.words)}</li>
         ))}
       </ul>
       <Link to="/things/licenses" className="inline-flex min-h-[44px] items-center text-xs text-life-600 hover:underline dark:text-life-200">{t('Licenses →')}</Link>
@@ -509,7 +510,7 @@ export function Ammo({ year }) {
   return (
     <section className={`${cardClass} space-y-1`} aria-label={t('Ammunition check')}>
       <Heading icon="warning">{t('Ammunition check')}</Heading>
-      <ul className="space-y-1 text-sm">{year.checks.ammo.map((a) => <li key={a.caliber} className={a.short ? 'text-red-700 dark:text-red-300' : 'text-gray-800 dark:text-life-50'}><strong>{a.caliber}</strong>: {a.words}</li>)}</ul>
+      <ul className="space-y-1 text-sm">{year.checks.ammo.map((a) => <li key={a.caliber} className={a.short ? 'text-red-700 dark:text-red-300' : 'text-gray-800 dark:text-life-50'}><strong>{a.caliber}</strong>: {saidTripWords(a.words)}</li>)}</ul>
     </section>
   );
 }

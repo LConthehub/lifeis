@@ -5,6 +5,7 @@ import axios from 'axios';
 import { useDialogFocus } from './ui';
 import { readSafeQuestion } from './SafeFor';
 import { t } from '../lang.js';
+import { saidResultDetail } from '../saidLines.js';
 import { Mark } from './Icon';
 
 const Recognition = typeof window !== 'undefined' ? (window.SpeechRecognition || window.webkitSpeechRecognition) : undefined;
@@ -148,7 +149,7 @@ function SearchWindow({ onClose }) {
                         <span className="block break-words text-2xl font-semibold text-life-800 dark:text-life-50">{found.results[0].title}</span>
                         {found.results[0].place
                           ? <span className="mt-1 block break-words text-base text-gray-700 dark:text-life-100"><span className="text-sm text-gray-500 dark:text-life-300">{t('Lives in')}</span><br />{found.results[0].place}</span>
-                          : found.results[0].detail && <span className="mt-1 block break-words text-base text-gray-700 dark:text-life-100">{found.results[0].detail}</span>}
+                          : found.results[0].detail && <span className="mt-1 block break-words text-base text-gray-700 dark:text-life-100">{saidResultDetail(found.results[0])}</span>}
                       </span>
                     </button>
                     {found.results[0].map && (
@@ -163,7 +164,7 @@ function SearchWindow({ onClose }) {
                       <Mark of={r.icon} />
                       <span className="min-w-0 flex-1">
                         <span className="block truncate text-sm font-medium text-gray-800 dark:text-life-50">{r.title}</span>
-                        {r.detail && <span className={`block text-xs text-gray-500 dark:text-life-300 ${r.safe_for ? 'break-words' : 'truncate'}`}>{r.detail}</span>}
+                        {r.detail && <span className={`block text-xs text-gray-500 dark:text-life-300 ${r.safe_for ? 'break-words' : 'truncate'}`}>{saidResultDetail(r)}</span>}
                       </span>
                     </button>
                   </li>

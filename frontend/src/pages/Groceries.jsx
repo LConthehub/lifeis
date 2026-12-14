@@ -16,7 +16,7 @@ import { SnapChoice, SnapTag, SNAP_NOTE } from '../components/SnapTag';
 import { CheckLabelNote, LabelCheck, useAllergyStatus } from '../components/Allergies';
 import { mealNames, typedMeals } from '../components/TypedMeals';
 import Modal, { Field, inputClass, buttonClass, quietButtonClass, cardClass, errorMessage, fromDateInput, toDateInput, MoreTools } from '../components/ui';
-import { dateLocale, plural, t } from '../lang.js';
+import { dateLocale, plural, t, said as sayIt } from '../lang.js';
 import { saidAmount } from '../saidThings.js';
 import { rich } from '../components/Rich';
 import { photoHandoff } from '../photoHandoff';
@@ -323,7 +323,7 @@ export default function Groceries() {
                       {l.treat && <span className="ml-2 rounded bg-life-50 px-1.5 text-[11px] text-life-700 dark:bg-life-700 dark:text-life-100">{t('treat')}</span>}
                       {shop.snap_on && <SnapTag snap={l.snap} />}
                       {allergy.grocery_ids.includes(g.id) && <CheckLabelNote onOpen={() => setModal({ usual: g })} />}
-                      {g.note && <span className="block text-xs text-gray-400">{g.note}</span>}
+                      {g.note && <span className="block text-xs text-gray-400">{sayIt(g.note)}</span>}
                       {!next.unavailable && <button type="button" onClick={() => later(g)} data-next-trip-add={g.label} className="ml-2 inline-flex min-h-[44px] items-center text-xs text-life-700 underline dark:text-life-200">{t('Next trip')}</button>}
                       {atHome(g) && (
                         <span className="flex flex-wrap items-center gap-x-2 text-xs text-life-700 dark:text-life-200" data-at-home>

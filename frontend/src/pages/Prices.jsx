@@ -5,6 +5,7 @@ import AskBack from '../components/AskBack';
 import Icon from '../components/Icon';
 import Modal, { Field, inputClass, buttonClass, quietButtonClass, cardClass, errorMessage, fromDateInput, HowThisWorks } from '../components/ui';
 import { dateLocale, plural, t } from '../lang.js';
+import { saidSavings } from '../saidLines.js';
 import { rich } from '../components/Rich';
 
 const money = (cents, sign) => `${cents < 0 ? '−' : ''}${sign}${(Math.abs(cents) / 100).toFixed(2)}`;
@@ -71,7 +72,7 @@ export default function Prices() {
                     <th scope="row" className="px-4 py-2 text-left font-normal">
                       <button type="button" onClick={() => setOpen(tr)} className="text-left text-gray-800 hover:underline dark:text-life-50">
                         {tr.name} <span className="text-xs text-gray-500 dark:text-life-300">{plural(tr.times, '{n} price', '{n} prices')}</span>
-                        {tr.savings.times > 0 && <span className="block text-xs text-life-700 dark:text-life-200" data-item-savings={tr.name}><Icon of="coupon" size={14} /> {tr.savings.text}</span>}
+                        {tr.savings.times > 0 && <span className="block text-xs text-life-700 dark:text-life-200" data-item-savings={tr.name}><Icon of="coupon" size={14} /> {saidSavings(tr.savings.text)}</span>}
                       </button>
                     </th>
                     <td className="px-2 py-2 text-right tabular-nums text-gray-800 dark:text-life-50">{priced(tr.latest, tr, sign)}{tr.latest.saved_cents > 0 && <span className="block text-xs text-life-700 dark:text-life-200" data-latest-saving>{t('{amount} off', { amount: money(tr.latest.saved_cents, sign) })}</span>}</td>
@@ -124,7 +125,7 @@ function TrendView({ trend: tr, sign }) {
       </p>
       {tr.savings.times > 0 && (
         <p className="rounded-lg bg-life-50/70 px-3 py-2 text-sm text-gray-800 dark:bg-life-700/60 dark:text-life-50" data-savings-says>
-          <Icon of="coupon" size={16} /> {t('{name}: {text}. You last saved on it {day}. Full prices are below, with what you saved beside them.', { name: tr.name, text: tr.savings.text, day: dayText(tr.savings.last_on) })}
+          <Icon of="coupon" size={16} /> {t('{name}: {text}. You last saved on it {day}. Full prices are below, with what you saved beside them.', { name: tr.name, text: saidSavings(tr.savings.text), day: dayText(tr.savings.last_on) })}
         </p>
       )}
       {tr.points.length > 1 && <PriceChart trend={tr} sign={sign} />}

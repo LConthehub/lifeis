@@ -151,14 +151,14 @@ export function PlanGoal({ kind, id, onlyWithGoal = false, onChange }) {
         <ul className="divide-y divide-life-100 text-sm dark:divide-life-800" data-cost-lines>
           {cost.lines.map((l) => (
             <li key={l.key} className="flex items-center gap-2" data-cost-line={l.source}>
-              <span className="min-w-0 flex-1 py-2 text-gray-800 dark:text-life-50">{l.label}{l.hidden && <span className="ml-1 text-xs text-gray-500 dark:text-life-300" data-hidden-from>{t('(hidden from {name})', { name: l.hidden })}</span>}</span>
+              <span className="min-w-0 flex-1 py-2 text-gray-800 dark:text-life-50">{l.source === 'food' || l.source === 'gifts' ? said(l.label) : l.label}{l.hidden && <span className="ml-1 text-xs text-gray-500 dark:text-life-300" data-hidden-from>{t('(hidden from {name})', { name: l.hidden })}</span>}</span>
               <span className="tabular-nums text-gray-700 dark:text-life-100">{l.unknown > 0 && l.cents === 0 ? t('no price yet') : money(l.cents, sign)}</span>
               {l.line_id !== null && kind === 'plan' && <button type="button" aria-label={t('Remove {label}', { label: l.label })} onClick={() => act(axios.delete(`/api/money/goals/lines/${l.line_id}`))} className="flex h-11 w-11 items-center justify-center text-gray-400 hover:text-red-600">✕</button>}
             </li>
           ))}
         </ul>
       ) : <p className="text-sm text-gray-500 dark:text-life-300">{kind === 'plan' ? t('Nothing priced yet. Food from its recipes, gifts with prices and project costs are added up here, and you can type lines of your own once it has a goal.') : t('Nothing priced yet. Food from its recipes, gifts with prices and project costs are added up here.')}</p>}
-      <p className="text-sm text-gray-800 dark:text-life-50" data-cost-total>{rich(t('It adds up to {amount}.'), { amount: <span className="font-semibold">{money(cost.total, sign)}</span> })}{cost.unknown_words && <> <span data-cost-unknown>{cost.unknown_words}.</span></>}</p>
+      <p className="text-sm text-gray-800 dark:text-life-50" data-cost-total>{rich(t('It adds up to {amount}.'), { amount: <span className="font-semibold">{money(cost.total, sign)}</span> })}{cost.unknown_words && <> <span data-cost-unknown>{said(cost.unknown_words)}.</span></>}</p>
 
       {goal && kind === 'plan' && (
         <form onSubmit={addLine} className="flex flex-wrap items-end gap-2" aria-label={t('Add a line of your own')}>
@@ -192,7 +192,7 @@ export function PlanGoal({ kind, id, onlyWithGoal = false, onChange }) {
         </div>
       ) : !panel.subject.over && (
         <div className="space-y-2" data-plan-goal-none>
-          {panel.if_set && <p className="text-sm text-gray-700 dark:text-life-100" data-if-set>{panel.if_set.words}</p>}
+          {panel.if_set && <p className="text-sm text-gray-700 dark:text-life-100" data-if-set>{said(panel.if_set.words)}</p>}
           <div className="flex flex-wrap items-end gap-2">
             <label className="w-36 text-xs text-gray-600 dark:text-life-200">{t('Goal amount')}<input inputMode="decimal" value={target} onChange={(e) => setTarget(e.target.value)} placeholder={cost.total > 0 ? (cost.total / 100).toFixed(2) : t('amount')} className={`${inputClass} mt-1 min-h-[44px]`} /></label>
             <button type="button" onClick={start} className={`${buttonClass} min-h-[44px]`} data-start-goal>{t('Start a goal')}</button>

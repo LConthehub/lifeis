@@ -103,6 +103,8 @@ export default {
   'First': 'Primero',
   'Second': 'Segundo',
   'Third': 'Tercero',
+  'First|rule': 'Primer',
+  'Third|rule': 'Tercer',
   'Fourth': 'Cuarto',
   'Last': 'Último',
   'Wrapped': 'Envuelto',

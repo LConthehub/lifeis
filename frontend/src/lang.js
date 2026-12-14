@@ -83,6 +83,14 @@ function saidReading(text) {
   return found === low ? text : `${m[1]} ${found}`;
 }
 
+// The name of a field the core puts into a refusal ("The amount should be an amount of money"): the list has it under 'The amount|field'.
+// Only a hole that is exactly such a name is changed; inside a sentence its first letter is a small one.
+function saidField(text, inside) {
+  const found = typeof text === 'string' ? WORDS[language]?.[`${text}|field`] : undefined;
+  if (typeof found !== 'string') return text;
+  return inside ? found.charAt(0).toLowerCase() + found.slice(1) : found;
+}
+
 /** A sentence from Life Is itself, in the chosen language. Never for what a person wrote: give it only the app's own words. */
 export function said(english) {
   if (typeof english !== 'string' || !WORDS[language]) return english;
@@ -90,7 +98,7 @@ export function said(english) {
   if (typeof whole === 'string') return whole;
   for (const { value, names, find } of saidPatterns()) {
     const m = find.exec(english);
-    if (m) return value.replace(/\{(\d+)\}/g, (hole, name) => saidReading(saidDate(m[names.indexOf(name) + 1])) ?? hole);
+    if (m) return value.replace(/\{(\d+)\}/g, (hole, name, at) => saidReading(saidDate(saidField(m[names.indexOf(name) + 1], at > 0))) ?? hole);
   }
   return english;
 }

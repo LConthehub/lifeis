@@ -5,7 +5,7 @@ import AddToHomeLab, { useHomeLab } from '../components/AddToHomeLab';
 import BookServers from '../components/BookServers';
 import { CopyLine } from '../components/Copy';
 import Modal, { Field, inputClass, buttonClass, quietButtonClass, cardClass, errorMessage } from '../components/ui';
-import { dateLocale, plural, t } from '../lang.js';
+import { dateLocale, plural, said, t } from '../lang.js';
 import { rich } from '../components/Rich';
 
 const KINDS = [['jellyfin', 'Jellyfin'], ['emby', 'Emby']];
@@ -70,7 +70,7 @@ export default function Servers() {
               </div>
               <p className="mt-2 text-sm text-gray-700 dark:text-life-100">{t('{n} in the collection · {every}', { n: s.copies, every: t((EVERY.find(([h]) => h === s.every_hours) || EVERY[0])[1]).toLowerCase() })}</p>
               <p className={`text-xs ${s.last_ok === false ? 'text-red-600' : 'text-gray-500 dark:text-life-300'}`}>
-                {s.last_sync_at ? (s.last_ok ? t('Synced {when}: {message}', { when: when(s.last_sync_at), message: s.last_message }) : t('Tried {when}: {message}', { when: when(s.last_sync_at), message: s.last_message })) : t('Not synced yet.')}
+                {s.last_sync_at ? (s.last_ok ? t('Synced {when}: {message}', { when: when(s.last_sync_at), message: said(s.last_message) }) : t('Tried {when}: {message}', { when: when(s.last_sync_at), message: said(s.last_message) })) : t('Not synced yet.')}
               </p>
               <div className="mt-3 flex flex-wrap gap-2">
                 <button type="button" disabled={busy === s.id} onClick={() => sync(s)} className={`${quietButtonClass} min-h-[44px]`}>{busy === s.id ? t('Syncing…') : t('Sync now')}</button>
