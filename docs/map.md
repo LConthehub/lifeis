@@ -513,8 +513,10 @@ Three private lists. Each belongs to one person and nobody else reads it.
 
 - Assistant: `frontend/src/components/Assistant.jsx`, `server/src/assistantRoutes.ts`, `core/src/assistant.ts`,
   `frontend/src/device/phoneModel.js` (the phone's own AI); test `core/tests/assistant.test.ts`; walk-through
-  `assistant`. The chat's Photo button reads a store photo (`/api/assistant/read-sign`) and offers it for Wanted
-  (`/api/media/wanted`, `core/src/mediaLists.ts` `wish`). `components/AiBadge.jsx` is the one AI mark on every AI action.
+  `assistant`, `ask-photo`. The camera button in the Ask box asks what a photo is of. A price sign or item goes to
+  `/api/assistant/read-sign` and is offered for Wanted (`/api/media/wanted`, `core/src/mediaLists.ts` `wish`). A receipt,
+  recipe or note is handed in memory only (`frontend/src/photoHandoff.js`, cleared by `clearChat`) to the reader that
+  already exists: `TripDone` in `pages/Groceries.jsx`, `FromPhoto` in `pages/Recipes.jsx`, `components/ScanNote.jsx`. `components/AiBadge.jsx` is the one AI mark on every AI action.
 - Use Life Is from your AI app: `frontend/src/pages/Connect.jsx`, `components/Connector.jsx`,
   `server/src/connectorRoutes.ts`, `connectorAuth.ts` (the sign-in an AI app does), `core/src/connector.ts`; tests
   `core/tests/connector.test.ts`, `server/tests/connector.test.ts`; walk-through `connector`. Every tool is in the
