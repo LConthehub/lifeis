@@ -16,8 +16,6 @@ Pick the line that fits you.
 
 - **Just looking?** [Try the demo](https://lifeis.living/demo/). It runs in your own browser with a made-up
   household. Nothing to install.
-- **Have an Android phone?** [Help test the app](https://lifeis.living/#android-testers). Testing is open, and two
-  steps get you in.
 - **Want it on your own computer?** [Run it yourself](#run-it-yourself), in three steps.
 - **Want to see how a part works?** [Read the guides](https://lifeis.living/docs/).
 - **Stuck, or have an idea?** Ask on [r/lifeisliving](https://www.reddit.com/r/lifeisliving/).
@@ -78,6 +76,12 @@ git clone https://github.com/LConthehub/lifeis.git
 cd lifeis
 docker compose up -d --build
 ```
+
+### Home Assistant
+
+Show chores due, the grocery list and low pantry foods in Home Assistant. Add this repository to HACS as an
+integration, then add **Life Is** under Settings, Devices and services, with an API key you make in Life Is. The
+[Home Assistant guide](docs/guide/home-assistant.md) has every step.
 
 ## Every part, in detail
 

@@ -5,15 +5,10 @@ You can change any words below. The page's look and layout are not in this file.
 
 What you may change: the text after each "name:", and the text of each "- " card line.
 What must stay:
-  - Each "## name" heading (hero, menu, what, search, pictures, yours, price, android, demo, closing, footer).
+  - Each "## name" heading (hero, menu, what, search, pictures, yours, price, demo, closing, footer).
   - Each "name:" at the start of a line (the part before the colon).
   - On a card line, the " | " between the parts (a space, a bar, a space), and the order of the parts.
   - Lines that start with two spaces and "- " belong to the card above them.
-  - "tester button:" under "## hero" is the one line you may take out. With it, the testers button is the main one at the top,
-    the demo button sits beside it, and the testers part comes first on the page. Without it, the top goes back to
-    "Try the demo" and "See what it does", and the testers part moves back near the end.
-  - TESTER_GROUP_URL and PLAY_OPTIN_URL stay as they are until you have the real links. Then replace each with the
-    full address (it must start with https://). Until then the page shows "link coming" words and no broken link.
 A long line can be split onto the next line. Links: [words](address). Bold: **words**.
 If a part is missing, the build stops and says which one.
 -->
@@ -33,7 +28,6 @@ demo: Try the demo
 heading: Your whole home, in one place that is yours.
 text: Meals, things, upkeep, pets, records and plans, kept together on your own device. No ads, no subscription. Try it in your browser, with nothing to install.
 button: Try the demo
-tester button: Become an Android tester
 quiet button: See what it does
 
 ## what
@@ -77,20 +71,6 @@ intro: The kitchen is free for good. Everything else is free for 14 days, then $
 - A Life Is you host | Free
   - Run it at home and open it from any browser, with every part included
   - Share it with the people you live with, each with their own sign-in
-
-## android
-heading: Become an Android tester
-intro: The Android app is being tested before it goes on Google Play. Testing is open. Two steps get you in.
-step 1 title: Step 1. Join the testers' group
-step 1 text: Join the testers' Google Group. It takes about a minute, and being in the group is what lets you in.
-step 1 button: Join the testers' group
-step 1 link: https://groups.google.com/g/life-is-testing
-step 1 soon: The group link is coming. Check back here soon.
-step 2 title: Step 2. Opt in on Google Play
-step 2 text: Then tap the Google Play link, opt in, and install the app like any other. Do step 1 first: the link only works for people in the group.
-step 2 button: Opt in on Google Play
-step 2 link: https://play.google.com/apps/testing/living.lifeis.app
-step 2 soon: The Google Play link will be here when testing opens.
 
 ## demo
 button: Try the demo

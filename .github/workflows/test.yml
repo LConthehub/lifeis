@@ -26,6 +26,11 @@ jobs:
         working-directory: core
         run: npm ci
 
+      # Some core tests load the phone app's code in frontend/src/device, which needs the frontend's packages.
+      - name: Frontend - install packages
+        working-directory: frontend
+        run: npm ci
+
       - name: Core - type check
         working-directory: core
         run: npx tsc --noEmit -p .
@@ -45,10 +50,6 @@ jobs:
       - name: Server - tests
         working-directory: server
         run: npx vitest run
-
-      - name: Frontend - install packages
-        working-directory: frontend
-        run: npm ci
 
       - name: Frontend - build
         working-directory: frontend

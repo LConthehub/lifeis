@@ -29,6 +29,7 @@ import { cookingTimerRoutes, sendFinished } from './cookingTimerRoutes.ts';
 import { everydayRoutes } from './everydayRoutes.ts';
 import { bookImportRoutes, BOOK_PATH, MAX_BOOK_BODY_BYTES } from './bookImportRoutes.ts';
 import { backupCopyRoutes } from './backupCopyRoutes.ts';
+import { familyScreenRoutes } from './familyScreenRoutes.ts';
 import type { CopyTools } from '../../core/src/index.ts';
 import { pages } from './pages.ts';
 import { zip } from './zip.ts';
@@ -345,7 +346,7 @@ export function createApp(options: Options) {
     // Made here, not with the household's other addresses, because the password is scrambled with Node's own tools.
     ['POST', /^\/api\/household\/signins$/, async (c) => {
       const kind = read.text(c.body, 'kind');
-      if (kind !== 'kid' && kind !== 'helper') throw new Refusal(400, 'Say whether this sign-in is for a kid or a helper');
+      if (kind !== 'kid' && kind !== 'helper' && kind !== 'family') throw new Refusal(400, 'Say whether this sign-in is for a kid, a helper or a family screen');
       const username = read.text(c.body, 'username').trim().toLowerCase();
       const password = read.text(c.body, 'password');
       checkNew(username, password);
@@ -368,6 +369,14 @@ export function createApp(options: Options) {
         const parts = read.texts(c.body, 'parts');
         if (parts.some((part) => !HELPER_PARTS.includes(part))) throw new Refusal(400, "That can't be shared with a helper");
         await mine.shareParts(c.id, parts);
+      }
+      // A family screen: the places it never names, and whether it shows the weather (familyScreen.ts).
+      if (Object.hasOwn(c.body, 'screen')) {
+        const screen = read.record(c.body, 'screen');
+        await mine.setScreen(c.id, {
+          ...(Object.hasOwn(screen, 'hidden_places') ? { hidden_places: read.wholes(screen, 'hidden_places') } : {}),
+          ...(Object.hasOwn(screen, 'weather') ? { weather: read.yesNo(screen, 'weather') } : {}),
+        });
       }
       // The chores and lists an adult gives a helper: a helper sees only these (core/'s signins.ts).
       if (Object.hasOwn(c.body, 'gives')) {
@@ -406,6 +415,8 @@ export function createApp(options: Options) {
 
     ...cookingTimerRoutes(timers),
     ...backupCopyRoutes(db, options.backupCopy),
+    // The family screen: a shared screen in the house (only in a Life Is someone hosts).
+    ...familyScreenRoutes(db, { fetcher: outside }),
     // Recipes from a book: only here, on the server. The phone app that keeps data on the phone never has these (bookImportRoutes.ts).
     ...bookImportRoutes(db, { demo: Boolean(options.demo) }),
     ...everydayRoutes(db, { fetcher: outside, reach: options.reach, mail: options.mail, photos: options.photos, calendars: options.calendars, bank: options.bank, assistant: options.assistant, push: options.push }),

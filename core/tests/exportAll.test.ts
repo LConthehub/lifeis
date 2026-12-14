@@ -1236,14 +1236,14 @@ it('the allergy watch goes out and comes back: allergens and who for, own words,
   const food = (await db.get<{ id: number }>("SELECT id FROM ingredients WHERE name = 'Crackers'"))!.id;
   await a.watch('dairy', true, 'Hank');
   await a.watch('eggs', true);
-  await a.addWord('dairy', 'skyr');
+  await a.addWord('dairy', 'labneh');
   await a.setSwap('dairy', 'milk', 'rice milk, same amount');
   await a.setSwap('eggs', 'egg', '');
   await a.check('Flour, whey powder', food);
   const split = await splitDownload((await exportEverything(db, ana, clock)).bytes);
   const text = rowsOf(split, 'allergies.csv').join('|');
   expect(text).toContain('Watching,dairy,,Hank');
-  expect(text).toContain('Word,dairy,skyr');
+  expect(text).toContain('Word,dairy,labneh');
   expect(text).toContain('Swap,dairy,milk,"rice milk');
   expect(text).toContain('Checked,,Crackers');
   const done = await bringIn(bob, (await exportEverything(db, ana, clock)).bytes, ['pantry', 'allergies']);
@@ -1251,7 +1251,7 @@ it('the allergy watch goes out and comes back: allergens and who for, own words,
   expect(done.kinds.find((k) => k.key === 'allergies')).toMatchObject({ found: 6, fresh: 6 });
   const theirs = (await allergies(db, bob, clock).setup()).allergens;
   expect(theirs.filter((x) => x.watching).map((x) => [x.key, x.person])).toEqual([['dairy', 'Hank'], ['eggs', null]]);
-  expect(theirs.find((x) => x.key === 'dairy')!.words.some((w) => w.word === 'skyr')).toBe(true);
+  expect(theirs.find((x) => x.key === 'dairy')!.words.some((w) => w.word === 'labneh')).toBe(true);
   expect(theirs.find((x) => x.key === 'dairy')!.swaps.find((x) => x.word === 'milk')!.text).toBe('rice milk, same amount');
   expect(theirs.find((x) => x.key === 'eggs')!.swaps.find((x) => x.word === 'egg')).toMatchObject({ text: '', removed: true });
   const checked = (await allergies(db, bob, clock).status()).foods;

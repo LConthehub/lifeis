@@ -466,6 +466,31 @@ Three private lists. Each belongs to one person and nobody else reads it.
   `householdWide.test.ts`
 - Walk-throughs: `security`, `single-sign-on`, `household-people`, `household-wide`, `kinds-of-signin`, `kid-helper`, `helper-scope`
 
+### The family screen (a photo frame or a spare computer in a shared room)
+
+- A fourth kind of sign-in, `family`, made only by a person in charge (Settings > Account & sign-in, under the kids
+  and helpers). It is never an adult, never in charge and never an admin. It reaches one page and nothing else:
+  `FAMILY_REACHES` in `server/src/kinds.ts` is the whole list, so a new address is refused to it by default.
+- It shows the week (household events, meals, food to use up, the maker's chores and home jobs; never just-me events,
+  notes, bills, renewals or amounts), the shared grocery list (add and check off), "Where is it?" (only what the maker
+  shares with the screen: their own things and media, never other adults' own things, guns or ammo, gone things,
+  or places the maker leaves out; owner, Dec 13, 2026), and the weather when both the maker's
+  weather and the screen's own switch are on. It rests after 3 minutes without a touch: a big clock over flat arcs,
+  or the owner's picture in the `familyScreen` slot of `frontend/src/art.js`.
+- It never signs out by itself (`idle_minutes` 0), and its session slides forward while the screen is in use
+  (`userForToken` in `server/src/auth.ts`). A person in charge ends it with "Sign the screen out".
+- Part of the one-time unlock (`family-screen` in `PAID_PARTS`, `core/src/access.ts`; owner, Dec 13, 2026). Today it
+  runs only on a Life Is someone hosts, where nothing is locked, so this takes effect once it reaches the app.
+- Self-hosted only: the routes are in `server/src/familyScreenRoutes.ts` (`/api/family-screen`, `/find`, `/grocery`,
+  `/grocery/<id>/tick`), which the phone app does not load.
+- Core: `core/src/familyScreen.ts` (what the screen shows), `core/src/familySettings.ts` (its places left out and
+  weather switch, kept as the `family_screen` row in `user_settings`; no table of its own); `core/src/signins.ts`
+  makes and changes the sign-in.
+- Pages: `frontend/src/pages/FamilyScreen.jsx` (the whole screen; `App.jsx` shows only this page to a family sign-in);
+  piece `frontend/src/components/FamilyScreenSettings.jsx`.
+- Tests: `server/tests/familyScreen.test.ts`. Pictures: `node e2e/family-screen-shots.mjs` (needs Chrome or Chromium;
+  `--fill-only` starts a filled copy to look at by hand).
+
 ### Clearing the screen
 
 - Pieces: `frontend/src/components/ScreenGuard.jsx`, `LeaveServer.jsx`; `frontend/src/screenGuard.js` (what a tab keeps
@@ -559,11 +584,14 @@ Is with an API key, over the same `/api/...` addresses the pages use. It changes
 
 - Piece: `frontend/src/components/Search.jsx` (one answer shows as a big card with the full place path from `place` in
   the result; the mic shows only when the browser says its voice typing runs on the device, `SpeechRecognition.available`
-  with `processLocally`. No cloud service and no phone plugin)
+  with `processLocally`. No cloud service there. In the Android app the mic uses the phone's own voice typing through
+  `frontend/src/device/phoneVoice.js` and the plugin `@capacitor-community/speech-recognition`; that may send the sound
+  to Google, so it is off until turned on from the mic or in Settings (`frontend/src/components/PhoneVoice.jsx`,
+  section `voice-search`), kept per phone in this app's storage, and listed on What this app sends and the privacy check-up)
 - Routes: `server/src/everydayRoutes.ts` (`/api/search`)
 - Core: `core/src/search.ts`
 - Tests: `core/tests/search.test.ts`
-- Walk-throughs: `search`, `friendly-search`
+- Walk-throughs: `search`, `friendly-search` (the phone part uses a stand-in for the plugin, `window.lifeisTryPhoneVoice`)
 
 ### Tags
 
