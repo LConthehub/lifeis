@@ -101,7 +101,7 @@ export default function MedicinesPage() {
 
       {shown.length === 0 ? (
         <p className={`${cardClass} text-sm text-gray-600 dark:text-life-100`}>
-          {subject.kind === 'me' ? t("No medicines yet. Add one to keep track of its dose, when it's taken, and how many are left.") : t("No medicines yet for {name}. Add one to keep track of its dose, when it's taken, and how many are left.", { name: subject.name })}
+          {subject.kind === 'me' ? t("No medicines yet. Add one to track its dose, when it's taken, and how many are left.") : t("No medicines yet for {name}. Add one to track its dose, when it's taken, and how many are left.", { name: subject.name })}
         </p>
       ) : (
         <ul className="space-y-3">

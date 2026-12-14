@@ -94,7 +94,7 @@ export default {
   'What it does:': 'Qué hace:',
   'Name this connection *': 'Ponle un nombre a esta conexión *',
   'It may add things': 'Puede agregar cosas',
-  "A connection ends by itself if you don't use it for {days} days. You can change or cut it off in Settings at any time.": 'Una conexión termina sola si no la usas durante {days} días. Puedes cambiarla o cortarla en Ajustes cuando quieras.',
+  "A connection ends if you don't use it for {days} days. Change or cut it off anytime in Settings.": 'Una conexión termina sola si no la usas durante {days} días. Puedes cambiarla o cortarla en Ajustes cuando quieras.',
   'Allow': 'Permitir',
   "Don't allow": 'No permitir',
   // Use Life Is from your AI app (Settings)
@@ -855,7 +855,7 @@ export default {
   "TMDB accepted the key.": "TMDB aceptó la llave.",
   "Couldn't test it": "No se pudo probar",
   "Adds a film or show's details and poster. Needs a key of your own.": "Agrega los detalles y el póster de una película o serie. Necesita una llave propia.",
-  "In a film or show's form, \"Look it up\" by title fills in its year, director or creator, length, genres, summary and poster, from {movies}.": "En el formulario de una película o serie, \"Buscar\" por título completa su año, director o creador, duración, géneros, resumen y póster, desde {movies}.",
+  "In a film or show's form, \"Look it up\" by title fills in its year, director or creator, length, genres, summary and poster, from {movies}.": "En el formulario de una película o serie, \"Buscarlo\" por título completa su año, director o creador, duración, géneros, resumen y póster, desde {movies}.",
   "The Movie Database (TMDB)": "The Movie Database (TMDB)",
   "It needs a key of your own, which TMDB gives free to one person for their own use: {get} (the long \"API Read Access Token\" is the one to paste, though the shorter API key works too).": "Necesita una llave propia, que TMDB da gratis a una persona para su propio uso: {get} (el \"API Read Access Token\" largo es el que hay que pegar, aunque la API key más corta también sirve).",
   "get one under your TMDB account's API settings": "consigue una en los ajustes de API de tu cuenta de TMDB",

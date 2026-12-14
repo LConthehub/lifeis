@@ -278,7 +278,7 @@ const COLUMNS = 'id, owner_id, name, url, show, zone, fetched_at, problem';
 /** Reads again every followed calendar, anyone's, that hasn't been read for an hour. Called on a timer. */
 export async function followedDue(db: Db, clock: Clock, tools: Tools): Promise<number> {
   const before = stamp(new Date(clock().getTime() - STALE_MINUTES * 60_000));
-  const due = await db.all<Row>(`SELECT ${COLUMNS} FROM followed_calendars WHERE fetched_at IS NULL OR fetched_at < ? ORDER BY id`, [before]);
+  const due = await db.all<Row>(`SELECT ${COLUMNS} FROM followed_calendars WHERE (fetched_at IS NULL OR fetched_at < ?) AND owner_id IN (SELECT id FROM users WHERE turned_off_at IS NULL) ORDER BY id`, [before]);
   for (const row of due) if (!await isPaused(db, row.owner_id, 'calendars')) await refreshRow(db, row, clock, tools);
   return due.length;
 }

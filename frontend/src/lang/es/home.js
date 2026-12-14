@@ -73,7 +73,7 @@ export default {
   'Nothing found': 'No se encontró nada',
   'Lives in': 'Está en',
   'Show on the room map': 'Mostrar en el mapa del cuarto',
-  "Things marked Not sure aren't shown.": 'Las cosas marcadas como No estoy seguro no se muestran.',
+  "Things marked Not sure aren't shown.": 'Las cosas marcadas como No sé no se muestran.',
 
   // The two-minute start.
   "Couldn't start. Try again in a moment.": 'No se pudo empezar. Inténtalo en un momento.',

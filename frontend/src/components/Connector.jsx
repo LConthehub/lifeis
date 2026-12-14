@@ -186,7 +186,7 @@ export function ConnectorService() {
                       <li key={line.id} className="flex flex-wrap items-center gap-x-3 gap-y-1 py-2" data-log={line.id}>
                         <span className="min-w-0 flex-1 text-gray-800 dark:text-life-50">
                           <span className="block text-xs text-gray-500 dark:text-life-300">{dayWords(line.at)} · {line.connection}</span>
-                          {line.what}
+                          {said(line.what)}
                         </span>
                         {line.undone ? <span className="text-xs font-medium text-gray-600 dark:text-life-200">{t('Undone')}</span>
                           : line.can_undo && <button type="button" disabled={busy} onClick={() => run(() => axios.post(`/api/connector/log/${line.id}/undo`), t('Undone.'))} className={quiet}>{t('Undo')}</button>}

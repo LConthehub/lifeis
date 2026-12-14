@@ -61,7 +61,7 @@ export default function Connect() {
             {mayAdd && <TrashTick checked={mayTrash} onChange={setMayTrash} />}
             <HowThisWorks>{(ask.adds_more ?? []).map((line) => <p key={line}>{line}</p>)}</HowThisWorks>
             <p className="text-sm text-gray-600 dark:text-life-100">{said(ask.never)}</p>
-            <p className="text-sm text-gray-600 dark:text-life-100">{t("A connection ends by itself if you don't use it for {days} days. You can change or cut it off in Settings at any time.", { days: ask.unused_days })}</p>
+            <p className="text-sm text-gray-600 dark:text-life-100">{t("A connection ends if you don't use it for {days} days. Change or cut it off anytime in Settings.", { days: ask.unused_days })}</p>
             {error && <div className="text-sm text-red-600" role="alert"><p>{error}</p><Details error={why} /></div>}
             <div className="flex flex-wrap gap-2">
               <button type="submit" disabled={busy || !name.trim()} className={`${buttonClass} ${tall}`}>{t('Allow')}</button>

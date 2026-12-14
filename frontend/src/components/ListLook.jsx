@@ -2,7 +2,7 @@ import { useCallback, useEffect, useState } from 'react';
 import axios from 'axios';
 import { buttonClass, quietButtonClass, errorMessage } from './ui';
 import TypedMealsAdd, { typedMeals } from './TypedMeals';
-import { plural, t } from '../lang.js';
+import { plural, t, tIn } from '../lang.js';
 
 /** Whether a line goes on the list when nothing is changed: what is missing, and what Life Is can't be sure of. */
 const goesOn = (line) => line.group === 'buy' || (line.group === 'unsure' && line.why !== 'some');
@@ -19,7 +19,7 @@ function reason(line) {
   return '';
 }
 
-const GROUPS = [['buy', t('To buy')], ['unsure', t('Not sure')], ['have', t('You have')]];
+const GROUPS = [['buy', t('To buy')], ['unsure', tIn('list', 'Not sure')], ['have', t('You have')]];
 
 /**
  * The look before the grocery list is made: every food the week's meals need, as to buy, not sure, or already in

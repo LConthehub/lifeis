@@ -47,7 +47,7 @@ export default {
   '{n} marked {use} safe': '{n} marcadas como seguras para {use}',
   'Nothing is marked not {use} safe.': 'Nada está marcado como no seguro para {use}.',
   'Nothing is marked {use} safe.': 'Nada está marcado como seguro para {use}.',
-  "Things marked Not sure aren't shown.": 'Las cosas marcadas como No estoy seguro no se muestran.',
+  "Things marked Not sure aren't shown.": 'Las cosas marcadas como No sé no se muestran.',
   'Nothing is marked as gone. Open a thing and choose "No longer have it" when you sell it, give it away, throw it out, or it is stolen.': 'Nada está marcado como ya no tenido. Abre una cosa y elige "Ya no la tengo" cuando la vendas, la regales, la tires o te la roben.',
   'Nothing here yet. Add the first thing you keep.': 'Aún no hay nada aquí. Agrega la primera cosa que guardas.',
   'Discs, records, printed books and cartridges. They stay in your Collection: open one to change it there.': 'Discos, vinilos, libros impresos y cartuchos. Se quedan en tu Colección: abre uno para cambiarlo allá.',

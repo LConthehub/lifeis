@@ -13,7 +13,7 @@ import { Basics, Budget, Countdown, Decor, Ending, Gifts, GivenToYou, Heading, H
 import { After, Ammo, Booking, BringList, CampChecks, Cost, Harvest, Licenses, Seasons, Tackle, TripBasics, TripEnding, TripNextYear } from './Trips';
 import { BulkBar, PickBox, SelectButton, TagFilter, TagPicker, saveTags, useSelecting } from '../components/tags';
 import Modal, { Field, inputClass, buttonClass, quietButtonClass, cardClass, errorMessage, toDateInput, fromDateInput, MoreTools } from '../components/ui';
-import { dateLocale, plural, t, said } from '../lang.js';
+import { dateLocale, plural, t, tIn, said } from '../lang.js';
 import { rich } from '../components/Rich';
 
 const ENTRY_ICONS = { meal: 'meal', session: 'session', media: 'media' };
@@ -859,7 +859,7 @@ function Story({ plan, onSaved }) {
       <h2 className="mb-2 font-semibold text-life-800 dark:text-life-50">{t('How it went')}</h2>
       <textarea rows={4} value={story} onChange={(e) => { setStory(e.target.value); setSaved(false); }} placeholder={t('In your own words, for when you look back.')} aria-label={t('How it went')} className={inputClass} />
       <div className="mt-2 flex items-center justify-end gap-2">
-        {saved && <span className="text-xs text-gray-500 dark:text-life-300">{t('Saved')}</span>}
+        {saved && <span className="text-xs text-gray-500 dark:text-life-300">{tIn('kept', 'Saved')}</span>}
         <button type="button" onClick={save} disabled={story === (plan.story || '')} className={buttonClass}>{t('Save')}</button>
       </div>
     </section>
