@@ -22,6 +22,7 @@ import { LineFlags, RecipeMark, useFlaggedRecipes, useRecipeFlags } from '../com
 import { t } from '../lang.js';
 import { rich } from '../components/Rich';
 import { photoHandoff } from '../photoHandoff';
+import { PhotoKindLine } from '../components/PhotoChoice';
 
 /** Where a recipe's picture is asked for; the version makes a changed picture show at once instead of the one remembered. */
 const photoAddress = (r) => `/api/kitchen/recipes/${r.id}/photo?v=${encodeURIComponent(r.photo_added_at || '')}`;
@@ -188,6 +189,7 @@ function FromPhoto({ onDraft }) {
   const [helper, setHelper] = useState(null);
   useEffect(() => { axios.get('/api/assistant').then(({ data }) => setHelper(data)).catch(() => {}); }, []);
   const canWrite = helper?.enabled && helper.source === 'address';
+  const [source, setSource] = useState(null);         // how a photo from the Ask box was read: { file, words, by, chosen }
   const [last, setLast] = useState([]);               // the photo or photos just given, so "It's handwritten" can use them again (memory only)
   const readHandwritten = async (files) => {
     setError('');
@@ -209,7 +211,7 @@ function FromPhoto({ onDraft }) {
   const handwritten = (e) => {
     const files = [...e.target.files];
     e.target.value = '';
-    if (files.length > 0) { setLast(files); readHandwritten(files); }
+    if (files.length > 0) { setSource(null); setLast(files); readHandwritten(files); }
   };
   const readLocal = async (files) => {
     setLast(files);
@@ -228,11 +230,17 @@ function FromPhoto({ onDraft }) {
   const picked = (e) => {
     const files = [...e.target.files];
     e.target.value = '';
-    if (files.length > 0) readLocal(files);
+    if (files.length > 0) { setSource(null); readLocal(files); }
   };
   // A recipe photo handed over from the Ask box is read here, on this device, as soon as this opens (or at once if it is already open).
   useEffect(() => {
-    const receive = () => { const file = photoHandoff.take('recipe'); if (file) readLocal([file]); };
+    const receive = () => {
+      const got = photoHandoff.take('recipe');
+      if (!got) return;
+      setSource(got);
+      // With the words already read (on this device, or by the person's AI), nothing is read twice: they go straight into the box to check.
+      if (got.words && got.words.trim()) { setLast([got.file]); setError(''); setText((before) => [before, got.words].filter((part) => part && part.trim()).join('\n\n')); } else readLocal([got.file]);
+    };
     receive();
     return photoHandoff.listen((kind) => { if (kind === 'recipe') receive(); });
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
@@ -242,6 +250,7 @@ function FromPhoto({ onDraft }) {
   };
   return (
     <div className="space-y-3">
+      <PhotoKindLine kind="recipe" source={source} />
       <p className="text-sm text-gray-600 dark:text-life-100">
         {rich(t('Take a photo of a recipe card or a page in a book, or choose one you have. The words are read off it {here}: the photo is not sent anywhere and is not kept. Printed pages read well this way; handwriting needs the button below.'), { here: <span className="font-medium">{t('here on this device')}</span> })}
       </p>

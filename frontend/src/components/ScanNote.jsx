@@ -8,6 +8,7 @@ import { onDevice } from '../where';
 import { plural, t } from '../lang.js';
 import { rich } from './Rich';
 import { photoHandoff } from '../photoHandoff';
+import { PhotoKindLine } from './PhotoChoice';
 
 /**
  * "Scan a note": a photo of a handwritten shopping or to-do list, or the words typed in, turned into lines to check
@@ -33,6 +34,7 @@ export default function ScanNote({ onDone }) {
   const [unlockNote, setUnlockNote] = useState(false);
   const [review, setReview] = useState(null);       // { kind, lines: [{ id, text, on }] }
   const [busy, setBusy] = useState(false);
+  const [source, setSource] = useState(null);      // how a photo from the Ask box was read: { file, words, by, chosen }
   useEffect(() => { axios.get('/api/assistant').then(({ data }) => setHelper(data)).catch(() => setHelper(false)); }, []);
   useEffect(() => {
     if (!onDevice()) return;
@@ -58,11 +60,11 @@ export default function ScanNote({ onDone }) {
   // After the trial the model is locked: when the free reader can't make out a note, say once what would help.
   const unreadable = () => { if (ended) setUnlockNote(true); };
 
-  const readFree = async (file) => {
+  const readFree = async (file, already) => {
     setError(''); setUnlockNote(false); setProgress(t('Getting the reader ready…'));
     try {
-      const { readPhotos } = await import('./readPhoto');
-      const words = await readPhotos([file], setProgress);
+      // `already` is the words read off this photo by the Ask box (on this device or by the person's AI): nothing is read twice.
+      const words = already && already.trim() ? already : await (await import('./readPhoto')).readPhotos([file], setProgress);
       if (!words.trim()) { setError(t('No words could be read from that. A sharper photo, straight on and in good light, reads best.')); unreadable(); }
       else if (!(await look(words))) unreadable();
     } catch (problem) {
@@ -75,21 +77,21 @@ export default function ScanNote({ onDone }) {
   const free = (e) => {
     const file = e.target.files?.[0];
     e.target.value = '';
-    if (file) readFree(file);
+    if (file) { setSource(null); readFree(file); }
   };
   // A note photo handed over from the Ask box (in memory only) is read on this device as soon as this opens.
   const handed = useRef(false);
   useEffect(() => {
     if (handed.current) return;
     handed.current = true;
-    const file = photoHandoff.take('note');
-    if (file && canRead) readFree(file);
+    const got = photoHandoff.take('note');
+    if (got && (got.words || canRead)) { setSource(got); readFree(got.file, got.words); }
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
   const withAi = async (e) => {
     const file = e.target.files?.[0];
     e.target.value = '';
     if (!file) return;
-    setError(''); setUnlockNote(false); setProgress(t('The model is reading the note… this can take a minute.'));
+    setSource(null); setError(''); setUnlockNote(false); setProgress(t('The model is reading the note… this can take a minute.'));
     try {
       const { photoForModel } = await import('./readPhoto');
       const { data } = await axios.post('/api/assistant/read-note', await photoForModel(file));
@@ -131,6 +133,7 @@ export default function ScanNote({ onDone }) {
   if (review) {
     return (
       <div className="space-y-3" data-scan-review={review.kind}>
+        <PhotoKindLine kind="note" source={source} />
         <p className="text-sm text-gray-600 dark:text-life-100">{t('Check what was read. Fix a line, uncheck it or remove it. Nothing is added until you tap Add.')}</p>
         <div role="group" aria-label={t('Which list')} className="flex flex-wrap items-center gap-2">
           <span className="text-xs text-gray-500 dark:text-life-300">{t('Goes to')}</span>
@@ -164,6 +167,7 @@ export default function ScanNote({ onDone }) {
 
   return (
     <div className="space-y-3">
+      <PhotoKindLine kind="note" source={source} />
       {canRead ? (
         <p className="text-sm text-gray-600 dark:text-life-100">
           {rich(t('Take a photo of a handwritten shopping list or to-do list. The words are read {here}: the photo is not sent anywhere and is not kept.'), { here: <span className="font-medium">{t('here on this device')}</span> })}

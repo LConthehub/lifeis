@@ -8,7 +8,8 @@ import AiBadge from './AiBadge';
 import { OnOffBox, ForgetIt } from './OnOff';
 import { chat, clearChat, useChat } from '../assistantChat';
 import { photoHandoff } from '../photoHandoff';
-import { onDevice } from '../where';
+import { PhotoChoice, READERS, canReadHere, useTrialEnded } from './PhotoChoice';
+import { guessPhotoKind } from './photoKind';
 import { t } from '../lang.js';
 import { Field, inputClass, buttonClass, quietButtonClass, errorMessage } from './ui';
 
@@ -320,14 +321,10 @@ function Turns({ turns }) {
   );
 }
 
-/** Where each reader lives. The photo is handed over in memory (photoHandoff.js) and read on this device. */
-const READERS = { receipt: '/groceries', recipe: '/recipes', note: '/groceries' };
-const canReadHere = () => typeof WebAssembly === 'object' && typeof createImageBitmap === 'function';
-
 /**
  * The camera button inside the question field, at its right end. It picks a photo (from the camera or from the
- * pictures on the device) and does nothing else: what the photo is of is asked next, and nothing is read or sent
- * before that. The field has room on the right for it, so typed words never run under it.
+ * pictures on the device); the Ask box then works out what it is of. The field has room on the right for it, so typed
+ * words never run under it.
  */
 function PhotoPick({ busy, onPick }) {
   const picked = (e) => {
@@ -343,25 +340,11 @@ function PhotoPick({ busy, onPick }) {
   );
 }
 
-/** After a photo is picked: what is it of? Nothing is read or sent until one of these is chosen. */
-function PhotoChoice({ choices, onChoose, onCancel }) {
-  return (
-    <div role="group" aria-label={t('What is this a photo of?')} className="mt-2 rounded-xl bg-life-50 p-3 dark:bg-life-800" data-photo-choice>
-      <p className="text-sm font-medium text-gray-800 dark:text-life-50">{t('What is this a photo of?')}</p>
-      <div className="mt-2 flex flex-wrap gap-2">
-        {choices.map(([kind, label], n) => (
-          <button key={kind} type="button" onClick={() => onChoose(kind)} autoFocus={n === 0} className={`${quietButtonClass} min-h-[44px]`} data-photo-is={kind}>{label}</button>
-        ))}
-        <button type="button" onClick={onCancel} className={`${quietButtonClass} min-h-[44px]`} data-photo-cancel>{t('Cancel')}</button>
-      </div>
-    </div>
-  );
-}
-
 /**
- * The question field with the camera button inside its right end, then the Ask button. A price sign or item photo goes
- * to the model at the address (the existing read-sign); a receipt, recipe or note is handed to the page that already
- * reads those, on this device.
+ * The question field with the camera button inside its right end, then the Ask button. A photo is read on this device
+ * first and, when that makes it clear, handed to the page that reads a receipt, recipe or note. When it does not,
+ * and only then, the photo goes to the person's AI at the address they chose (read-photo), which says what it is. With no
+ * such AI, or when still unsure, the person is asked.
  */
 function AskField({ field, camera, disabled, label, onSubmit }) {
   return (
@@ -388,13 +371,13 @@ export function AskCard({ place = 'home', className = '', bare = false, onLeave 
   const [busy, setBusy] = useState(false);
   const [reading, setReading] = useState(false);
   const [error, setError] = useState('');
-  const [pending, setPending] = useState(null);       // a photo just picked, until it is said what it is of (kept in memory only)
-  const [ended, setEnded] = useState(false);          // in the app keeping things on the phone: the free trial is over
+  const [pending, setPending] = useState(null);       // a photo that could not be told apart, until the person says what it is of (kept in memory only)
+  const [looking, setLooking] = useState(null);       // while a photo is being looked at: { step: 'device' | 'ai', say }
+  const [hint, setHint] = useState('');
+  const ended = useTrialEnded();                      // in the app keeping things on the phone: the free trial is over
   const navigate = useNavigate();
-  useEffect(() => {
-    if (!onDevice()) return;
-    axios.get('/api/access').then(({ data }) => setEnded(data.state === 'ended')).catch(() => {});
-  }, []);
+  const runId = useRef(0);                            // each look at a photo has its own number; an answer from an older one is ignored
+  useEffect(() => () => { runId.current += 1; }, []);
   const show = a?.show || 'home';
   if (!a?.enabled || show === 'nowhere') return null;
   const frame = bare ? className : `${className} rounded-2xl bg-card/90 p-4 shadow-sm ring-1 ring-life-100 dark:bg-life-900/70 dark:ring-life-700`;
@@ -409,7 +392,52 @@ export function AskCard({ place = 'home', className = '', bare = false, onLeave 
     here && ['note', t('Note or list')],
     signs && ['sign', t('Price sign or item')],
   ].filter(Boolean);
-  const camera = choices.length > 0 && <PhotoPick busy={busy || reading} onPick={(file) => { setError(''); setPending(file); }} />;
+  const camera = choices.length > 0 && <PhotoPick busy={busy || reading || Boolean(looking)} onPick={(file) => look(file)} />;
+  // Cancel, Start over and leaving all end the look: an answer that comes after is ignored, and the photo is forgotten.
+  const stop = () => { runId.current += 1; setLooking(null); setPending(null); setHint(''); photoHandoff.clear(); };
+  const handOver = (kind, file, how) => { photoHandoff.give(kind, file, how); onLeave?.(); navigate(READERS[kind]); };
+  const look = async (file) => {
+    const was = chat.epoch();
+    const run = runId.current + 1;
+    runId.current = run;
+    const live = () => runId.current === run && chat.epoch() === was;
+    const usable = (kind) => choices.some(([k]) => k === kind);
+    setError(''); setHint(''); setPending(null); photoHandoff.clear();
+    // Step 1: the words on the photo, read on this device. Nothing leaves it.
+    let words = '';
+    if (here) {
+      setLooking({ step: 'device', say: t('Looking at your photo on this device…') });
+      try { const { readPhotos } = await import('./readPhoto'); words = await readPhotos([file]); } catch { words = ''; }
+      if (!live()) return;
+    }
+    // Step 2: clear from the words: straight to that reader, which is given the words and the photo.
+    const guess = words.trim() ? guessPhotoKind(words).kind : 'unsure';
+    if (guess !== 'unsure' && usable(guess)) { setLooking(null); handOver(guess, file, { words, by: 'device' }); return; }
+    // Step 3: not clear, and an AI at an address is on: the photo goes there once, and it says what it is.
+    if (signs) {
+      setLooking({ step: 'ai', say: t('Asking your AI what this is… this can take a minute.') });
+      try {
+        const { photoForModel } = await import('./readPhoto');
+        const { data } = await axios.post('/api/assistant/read-photo', await photoForModel(file));
+        if (!live()) return;
+        if (data.kind === 'sign') {
+          chat.addTurns([{ role: 'user', text: 'A photo from the store' }, { role: 'assistant', text: data.answer, given: data.given, suggestions: data.suggestions || [] }]);
+          setLooking(null);
+          return;
+        }
+        if (['receipt', 'recipe', 'note'].includes(data.kind) && usable(data.kind) && typeof data.text === 'string' && data.text.trim()) { setLooking(null); handOver(data.kind, file, { words: data.text, by: 'ai' }); return; }
+        setHint(t("Your AI couldn't tell what this is."));
+      } catch (err) {
+        if (!live()) return;
+        // No answer from Life Is at all means the photo never left: it couldn't be opened here.
+        setError(err?.response ? errorMessage(err, "The model couldn't read that photo.") : "That file couldn't be opened as a photo. Try a JPEG or PNG.");
+      }
+    }
+    // Step 4: ask the person.
+    if (!live()) return;
+    setLooking(null);
+    setPending(file);
+  };
   const readSign = async (file) => {
     const was = chat.epoch();
     setReading(true); setError('');
@@ -425,15 +453,25 @@ export function AskCard({ place = 'home', className = '', bare = false, onLeave 
   };
   const choose = (kind) => {
     const file = pending;
-    setPending(null);
+    setPending(null); setHint('');
     if (kind === 'sign') { readSign(file); return; }
-    photoHandoff.give(kind, file);
-    onLeave?.();
-    navigate(READERS[kind]);
+    handOver(kind, file, { chosen: true });
   };
-  const chooser = pending && <PhotoChoice choices={choices} onChoose={choose} onCancel={() => { photoHandoff.clear(); setPending(null); }} />;
+  const chooser = pending && <PhotoChoice choices={choices} onChoose={choose} onCancel={stop} hint={hint} />;
+  const lookingNote = looking && (
+    <div className="mt-2 flex flex-wrap items-center gap-2" data-photo-looking={looking.step}>
+      <p className="text-sm text-life-700 dark:text-life-200" role="status">{looking.say}</p>
+      <button type="button" onClick={stop} className={`${quietButtonClass} min-h-[44px]`} data-photo-cancel>{t('Cancel')}</button>
+    </div>
+  );
   const readingNote = reading && <p className="mt-2 text-sm text-life-700 dark:text-life-200" role="status">The model is reading the photo… this can take a minute.</p>;
-  const photoNote = choices.length > 0 && <span> {[here && t('A photo of a receipt, recipe or note is read on this device.'), signs && t('A price sign or item goes to the AI, and so does handwriting if you ask for that.')].filter(Boolean).join(' ')}</span>;
+  // The note under the box, before any photo: where a photo is read, and when it goes to the AI. A model at home does not leave home.
+  const photoNote = choices.length > 0 && <span> {[
+    here && t('Photos are read on this device first.'),
+    signs && (here
+      ? (a.local ? t("If it can't tell what one is, your AI at home looks at it.") : t("If it can't tell what one is, the photo goes to your AI."))
+      : (a.local ? t('Photos are read by your AI at home.') : t('Photos go to your AI to be read.'))),
+  ].filter(Boolean).join(' ')}</span>;
   if (a.chat) {
     // A chat with Claude: kept in memory for this visit. Signing out, hiding Life Is, or Start over clears it.
     const talk = async (e) => {
@@ -454,14 +492,15 @@ export function AskCard({ place = 'home', className = '', bare = false, onLeave 
     return (
       <section className={frame} data-ask={place} data-chat>
         <Turns turns={turns} />
-        <AskField onSubmit={talk} disabled={busy || reading || !question.trim()} label={busy ? 'Thinking…' : 'Ask'} camera={camera}
+        <AskField onSubmit={talk} disabled={busy || reading || Boolean(looking) || !question.trim()} label={busy ? 'Thinking…' : 'Ask'} camera={camera}
           field={<input value={question} onChange={(e) => setQuestion(e.target.value)} aria-label="Ask about your household" placeholder={turns.length ? 'Ask a follow-up…' : 'Ask about your household…'} className={`${inputClass} ${camera ? 'pr-12' : ''}`} autoFocus={bare} />} />
         {chooser}
+        {lookingNote}
         {readingNote}
         {error && <p className="mt-2 text-sm text-red-600" role="alert">{error}</p>}
         <div className="mt-1 flex flex-wrap items-center gap-2">
           <p className="basis-full text-xs text-gray-500 dark:text-life-300"><AiBadge className="mr-1" />{sentNote}{photoNote} This chat is not saved. It clears when you sign out.</p>
-          {turns.length > 0 && <button type="button" onClick={() => { clearChat(); setError(''); }} className={quietButtonClass}>Start over</button>}
+          {turns.length > 0 && <button type="button" onClick={() => { stop(); clearChat(); setError(''); }} className={quietButtonClass}>Start over</button>}
         </div>
       </section>
     );
@@ -480,9 +519,10 @@ export function AskCard({ place = 'home', className = '', bare = false, onLeave 
     <section className={frame} data-ask={place}>
       {/* With a model that answers one question at a time, only photos are kept as turns. */}
       <Turns turns={turns} />
-      <AskField onSubmit={ask} disabled={busy || reading || !question.trim()} label={busy ? 'Thinking…' : 'Ask'} camera={camera}
+      <AskField onSubmit={ask} disabled={busy || reading || Boolean(looking) || !question.trim()} label={busy ? 'Thinking…' : 'Ask'} camera={camera}
         field={<input value={question} onChange={(e) => setQuestion(e.target.value)} aria-label="Ask about your household" placeholder="Ask about your household…" className={`${inputClass} ${camera ? 'pr-12' : ''}`} autoFocus={bare} />} />
       {chooser}
+      {lookingNote}
       <p className="mt-1 text-xs text-gray-500 dark:text-life-300"><AiBadge className="mr-1" />{sentNote}{photoNote}</p>
       {readingNote}
       {error && <p className="mt-2 text-sm text-red-600" role="alert">{error}</p>}

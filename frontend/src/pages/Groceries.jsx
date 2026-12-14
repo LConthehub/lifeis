@@ -19,6 +19,7 @@ import Modal, { Field, inputClass, buttonClass, quietButtonClass, cardClass, err
 import { dateLocale, plural, t } from '../lang.js';
 import { rich } from '../components/Rich';
 import { photoHandoff } from '../photoHandoff';
+import { PhotoKindLine } from '../components/PhotoChoice';
 
 /** The pantry's note about a line comes from Life Is in English; it is only shown, so it is put into words here. */
 const homeNote = (note) => {
@@ -730,6 +731,7 @@ function TripDone({ store, sign, onDone }) {
   const handed = useRef(null);
   const handedTaken = useRef(false);
   const readHanded = useRef(null);
+  const [source, setSource] = useState(null);           // how the handed photo was read, for the line at the top: { file, words, by, chosen }
   useEffect(() => { if (!handedTaken.current) { handedTaken.current = true; handed.current = photoHandoff.take('receipt'); } }, []);
   const load = useCallback(async () => {
     const { data } = await axios.get('/api/shopping/trip', { params: { store } });   // the lines are listed under the store they came with
@@ -738,7 +740,7 @@ function TripDone({ store, sign, onDone }) {
   }, [store]);
   useEffect(() => { load().then((data) => { setTotal((data.estimate_cents / 100).toFixed(2)); setAmounts({}); }).catch(() => setPlan({ lines: [], parts: [], categories: [], projects: [], estimate_cents: 0, unpriced: 0 })); }, [load]);
   useEffect(() => {
-    if (plan && handed.current && readHanded.current) { const file = handed.current; handed.current = null; readHanded.current(file); }
+    if (plan && handed.current && readHanded.current) { const got = handed.current; handed.current = null; setSource(got); readHanded.current(got.file, got.words); }
   }, [plan]);
   if (!plan) return null;
   const totalCents = centsOf(total);
@@ -776,12 +778,13 @@ function TripDone({ store, sign, onDone }) {
       fix: data.receipt.items.map((it, i) => ({ id: data.ties[i].id === null ? '' : String(data.ties[i].id), full: (it.cents / 100).toFixed(2), saved: it.saved_cents ? (it.saved_cents / 100).toFixed(2) : '' })),
     });
   };
-  const readReceiptFile = async (file) => {
+  // `already` is the words read off this photo already (by the Ask box, on this device or by the person's AI): nothing is read twice.
+  const readReceiptFile = async (file, already) => {
     setError('');
     setProgress(t('Getting the reader ready…'));
     try {
       const { readPhotos, receiptPicture } = await import('../components/readPhoto');
-      const words = await readPhotos([file], setProgress);
+      const words = already && already.trim() ? already : await readPhotos([file], setProgress);
       if (!words.trim()) { setError(t('No words could be read from that. A sharper photo, straight on and in good light, reads best.')); return; }
       setPhoto(await receiptPicture(file).catch(() => null));
       await useWords(words);
@@ -791,7 +794,7 @@ function TripDone({ store, sign, onDone }) {
   const chooseReceipt = async (e) => {
     const file = e.target.files?.[0];
     e.target.value = '';
-    if (file) await readReceiptFile(file);
+    if (file) { setSource(null); await readReceiptFile(file); }
   };
   const mend = (i, change) => setRead((r) => ({ ...r, fix: r.fix.map((f, j) => (j === i ? { ...f, ...change } : f)) }));
   const useRead = async () => {
@@ -838,6 +841,7 @@ function TripDone({ store, sign, onDone }) {
     <form onSubmit={save} className="space-y-3" data-trip-modal>
       {!store && <Field label={t('Which store *')}><input required list="my-shops" value={name} onChange={(e) => setName(e.target.value)} className={inputClass} /></Field>}
       <div className="space-y-1" data-receipt-reader>
+        <PhotoKindLine kind="receipt" source={source} />
         <label className={`${quietButtonClass} inline-flex min-h-[44px] cursor-pointer items-center gap-2`}>
           <Icon of="receipt" size={18} /> {progress ? progress : photo ? t('Read another photo') : t('Read a receipt photo')}
           <input type="file" accept="image/*" onChange={chooseReceipt} disabled={progress !== null} className="sr-only" aria-label={t('Choose or take a photo of the receipt')} data-receipt-file />
