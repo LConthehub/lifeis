@@ -280,7 +280,7 @@ export default function PlansPage() {
     <div className="space-y-5">
       <div className="flex flex-wrap items-center gap-2">
         <h1 className="mr-auto text-xl font-semibold text-life-800 dark:text-life-50">{t('Plans')}</h1>
-        <button type="button" onClick={() => setAdding(true)} className={buttonClass}>{t('+ New')}</button>
+        <button type="button" onClick={() => setAdding(true)} className={buttonClass}>{tIn('plan', '+ New')}</button>
       </div>
       <div className="flex flex-wrap items-center gap-2">
       <div className="contents" role="group" aria-label={t('What to show')}>

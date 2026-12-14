@@ -429,6 +429,7 @@ export default {
   '{n} step': { one: '{n} paso', other: '{n} pasos' },
   '{n} steps': { one: '{n} paso', other: '{n} pasos' },
   '+ New': '+ Nueva',
+  '+ New|plan': '+ Nuevo',
   '+ New workout': '+ Nuevo ejercicio',
   'Print morning and evening': 'Imprimir mañana y noche',
   "One letter page of today's morning and evening steps, with boxes to check. Empty parts have lines to write on.": 'Una página tamaño carta con los pasos de hoy por la mañana y por la noche, con casillas para marcar. Las partes vacías tienen renglones para escribir.',
