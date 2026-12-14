@@ -3,20 +3,24 @@
 // It is held in memory only: never in the address, in storage or on the server. It is given out once, to the first
 // page that asks for it, and then forgotten. It is also forgotten on Cancel, on sign-out and when the chat is cleared
 // (assistantChat.js calls clear()), so a photo never waits around for the next person.
-let held = null;                       // { kind: 'receipt' | 'recipe' | 'note', file }
+let held = null;                       // { kind: 'receipt' | 'recipe' | 'note', file, words, by }
 const listeners = new Set();
 
 export const photoHandoff = {
-  /** Holds one photo for a reader, and tells a page that is already open. A second photo replaces the first. */
-  give(kind, file) { held = { kind, file }; for (const fn of [...listeners]) fn(kind); },
+  /**
+   * Holds one photo for a reader, and tells a page that is already open. A second photo replaces the first.
+   * `words` are the words already read off it, so nothing is read twice; `by` says who read them: 'device' or 'ai'.
+   * With no words the reader reads the photo itself.
+   */
+  give(kind, file, { words = '', by = null } = {}) { held = { kind, file, words, by }; for (const fn of [...listeners]) fn(kind); },
   /** Whether a photo for this reader is waiting. Does not give it out. */
   has(kind) { return held?.kind === kind; },
-  /** The photo for this reader, once. Null when there is none (a page opened as usual). */
+  /** { file, words, by } for this reader, once. Null when there is none (a page opened as usual). */
   take(kind) {
     if (held?.kind !== kind) return null;
-    const { file } = held;
+    const got = held;
     held = null;
-    return file;
+    return { file: got.file, words: got.words, by: got.by };
   },
   /** Forgets any photo waiting. */
   clear() { held = null; },
