@@ -433,7 +433,7 @@ export function AskCard({ place = 'home', className = '', bare = false, onLeave 
   };
   const chooser = pending && <PhotoChoice choices={choices} onChoose={choose} onCancel={() => { photoHandoff.clear(); setPending(null); }} />;
   const readingNote = reading && <p className="mt-2 text-sm text-life-700 dark:text-life-200" role="status">The model is reading the photo… this can take a minute.</p>;
-  const photoNote = choices.length > 0 && <span> {[here && t('A photo of a receipt, recipe or note is read on this device.'), signs && t('Only a price sign or item photo goes to the AI.')].filter(Boolean).join(' ')}</span>;
+  const photoNote = choices.length > 0 && <span> {[here && t('A photo of a receipt, recipe or note is read on this device.'), signs && t('A price sign or item goes to the AI, and so does handwriting if you ask for that.')].filter(Boolean).join(' ')}</span>;
   if (a.chat) {
     // A chat with Claude: kept in memory for this visit. Signing out, hiding Life Is, or Start over clears it.
     const talk = async (e) => {

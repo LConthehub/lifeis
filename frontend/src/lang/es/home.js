@@ -8,6 +8,6 @@ export default {
   'Note or list': 'Nota o lista',
   'Price sign or item': 'Letrero de precio o artículo',
   'A photo of a receipt, recipe or note is read on this device.': 'La foto de un recibo, una receta o una nota se lee en este dispositivo.',
-  'Only a price sign or item photo goes to the AI.': 'Solo la foto de un letrero de precio o de un artículo va a la IA.',
+  'A price sign or item goes to the AI, and so does handwriting if you ask for that.': 'Un letrero de precio o un artículo va a la IA, y también la letra a mano si lo pides.',
   'Use the same photo': 'Usar la misma foto',
 };
