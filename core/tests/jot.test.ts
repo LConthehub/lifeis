@@ -100,19 +100,20 @@ async function connection(owner: number, sections: string[]): Promise<Live> {
   return { id: made.lastId, owner, name: 'Claude on my iPad', sections: sections as Live['sections'], may_add: true };
 }
 
-it('an AI app reads jottings only when allowed, and only the connection owner\'s, and cannot add or change one', async () => {
+it('an AI app reads jottings only when allowed, and only the connection owner\'s, and changes one only with its ticks', async () => {
   await jottings(db, ana, clock).add('ZEBRAJOT for ana');
   await jottings(db, bob, clock).add('KIWIJOT for bob');
   const off = await connection(ana, ['kitchen', 'calendar', 'things', 'projects', 'lists', 'money']);
   expect(connectionTools(off).map((t) => t.name)).not.toContain('get_jottings');
   await expect(callTool(db, clock, off, 'get_jottings', {})).rejects.toEqual(problem(403));
   const on = await connection(ana, ['jottings']);
-  expect(connectionTools(on).map((t) => t.name)).toEqual(['get_jottings']);
+  expect(connectionTools({ ...on, may_add: false }).map((t) => t.name)).toEqual(['get_jottings']);
   const said = await callTool(db, clock, on, 'get_jottings', {});
   expect(said).toContain('ZEBRAJOT for ana');
   expect(said).not.toContain('KIWIJOT');
-  // Even with "may add" and every section, nothing writes a jotting.
+  // Adding needs "may add"; changing and removing need their own ticks, never implied by it.
   const all = await connection(ana, ['kitchen', 'calendar', 'things', 'projects', 'lists', 'money', 'jottings']);
-  expect(connectionTools(all).filter((t) => /jotting/i.test(t.name))).toHaveLength(1);
+  expect(connectionTools({ ...all, may_add: true }).filter((t) => /jotting/i.test(t.name)).map((t) => t.name)).toEqual(['get_jottings', 'add_jotting']);
+  expect(connectionTools({ ...all, may_add: false, may_edit: true, may_remove: true }).filter((t) => /jotting/i.test(t.name)).map((t) => t.name)).toEqual(['get_jottings', 'change_jotting', 'remove_jottings']);
   expect((await jottings(db, ana, clock).list())).toHaveLength(1);
 });

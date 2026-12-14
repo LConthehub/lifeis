@@ -14,11 +14,16 @@
  * calendar, or anything someone else hasn't shared with you. Times from a calendar you follow go as "busy" and
  * nothing more, whatever that calendar shows elsewhere.
  *
- * The assistant answers; it never changes anything in Life Is by itself. With a Claude model at Claude's own address,
- * it can hold a short chat: it looks up what it needs in the checked parts, one tool for each, and it may suggest
- * three small changes (a grocery item, a planned meal, a thing on Wanted). A suggestion changes nothing: the page
- * shows it with Yes and No, and only Yes makes the change, through Life Is's usual pages. Nothing of the chat is
- * kept on the server.
+ * Bring your own AI: the assistant is optional, and works with a local AI or a cloud model of the person's choice, with
+ * their own key. Buying Life Is does not include an AI.
+ *
+ * The assistant answers; it never changes anything in Life Is by itself. With a model at an address it holds a short
+ * chat: Claude's own address in Claude's language, any other in the common /chat/completions language with tools (a
+ * server that turns tools away gets the question the old way, with the facts in one message). It uses the connector's
+ * own tools (connector.ts, assistantTools) for the checked parts: a look-up runs at once, and a tool that adds,
+ * changes, checks off or removes only becomes a suggestion. The page shows it with Yes and No, and only Yes runs it
+ * (doTool), with the same rules as an AI app: a removal goes to the trash for 30 days, and the person in charge sees a
+ * line on Home. Nothing of the chat is kept on the server.
  *
  * In the chat you can also choose a photo of a price sign or a thing in a store. The photo alone goes to the model,
  * which reads what it is and its price, and the page offers to put it on your Wanted list. None of your records go
@@ -26,8 +31,10 @@
  */
 import type { Db } from './db.ts';
 import type { Fetcher, Sealer } from './connections.ts';
+import { assistantTools, callTool, toolKind, toolTitle, type Live, type SectionId } from './connector.ts';
 import { reachOf, seenWhere, within } from './household.ts';
 import { placePaths } from './inventory.ts';
+import { jottings } from './jottings.ts';
 import { money } from './money.ts';
 import { PAUSED_CALENDARS } from './paused.ts';
 import { Problem } from './problem.ts';
@@ -44,13 +51,18 @@ export const ASSISTANT_SERVICE = {
   sends: 'Only when you ask a question: your question, and what Life Is holds in the parts you check below, go to the model at the address you give. ' +
     'With a Claude model at Claude\'s own address, the last few questions and answers of this visit go too, and Claude is sent only what it looks up in those parts. ' +
     'When you choose a photo in the chat, such as a price sign, the photo alone goes to that model, and none of your records go with it. ' +
-    'Nothing is sent at any other time. The assistant changes nothing by itself: it can suggest a grocery item, a meal or a thing for your Wanted list, and only your Yes adds it. ' +
+    'Nothing is sent at any other time. The assistant changes nothing by itself: it can suggest adding, changing, checking off or removing something in the parts you check, and only your Yes does it. ' +
+    'Anything removed waits in your trash for 30 days, and the person in charge sees a line on Home. ' +
     'With a model on your own computer or network, nothing leaves home.',
 };
 /** LM Studio on the computer running Docker. Ollama is the same address with port 11434. */
 export const DEFAULT_URL = 'http://host.docker.internal:1234/v1';
-export const AREAS = ['kitchen', 'things', 'projects', 'spending', 'calendar', 'media'] as const;
+export const AREAS = ['kitchen', 'things', 'projects', 'spending', 'calendar', 'media', 'jottings'] as const;
 export type Area = (typeof AREAS)[number];
+/** Each part the assistant may look at, as the connector names it: the chat uses the connector's own tools. */
+const AREA_SECTION: Record<Area, SectionId> = { kitchen: 'kitchen', things: 'things', projects: 'projects', spending: 'money', calendar: 'calendar', media: 'lists', jottings: 'jottings' };
+/** The name an AI removal is noted under for the person in charge, and the in-app assistant's name in the connector's tools. */
+export const ASSISTANT_NAME = 'Life Is assistant';
 /** Small models take in only so much. Past this, the longest lists are shortened, and the model is told. */
 export const FACTS_LIMIT = 24_000;
 /** A phone's built-in model takes in far less (Apple's on-device model reads about 4,000 tokens in all). */
@@ -121,7 +133,9 @@ export type ChatTurn = { role: 'user' | 'assistant'; text: string };
 export type Suggestion =
   | { kind: 'grocery'; label: string; text: string }
   | { kind: 'meal'; day: string; meal: string; recipe_id: number | null; title: string; text: string }
-  | { kind: 'wanted'; title: string; note: string | null; text: string };
+  | { kind: 'wanted'; title: string; note: string | null; text: string }
+  /** One of the connector's tools that adds, changes or removes; the page sends it back to be run when the person taps Yes. */
+  | { kind: 'tool'; tool: string; args: Record<string, unknown>; text: string; removes: boolean };
 /** One look-up Claude made, and exactly what it was handed back. */
 export type LookedUp = { tool: string; asked: Record<string, unknown>; returned: unknown };
 export type Answer = { answer: string; given: Record<string, unknown>; suggestions?: Suggestion[] };
@@ -204,9 +218,9 @@ const CHAT_SYSTEM = (today: string) => [
   'Answer only from their records, which you read with the tools. Look up what you need before you answer; do not guess.',
   'If their records do not hold the answer, say so in one short line and stop. Never list unrelated things to fill the answer.',
   'Keep answers short and concrete. Use a short list or **bold** only when it helps.',
-  'You cannot change anything yourself. The only changes you may suggest are adding an item to the grocery list, putting a meal on the meal plan, ' +
-    'and putting a thing they want to buy or get on their Wanted list, with the suggest tools, and only when the person asks for it or clearly wants it. ' +
-    'They tap Yes or No on each one. For anything else, say where in Life Is they can do it.',
+  'You cannot change anything yourself. The tools that add, change, check off or remove only suggest: the person sees each one and taps Yes or No. ' +
+    'Suggest a change only when the person asks for it or clearly wants it, and suggest a removal only when they asked for that thing to be removed. ' +
+    'Look things up first to get their ids. Say in "say" exactly what the change does, in a short plain line. For anything you have no tool for, say where in Life Is they can do it.',
   'Money in the records is in cents; write it as dollars and cents in the currency the records give.',
 ].join('\n');
 
@@ -363,7 +377,7 @@ export function assistant(db: Db, owner: number, clock: Clock = () => new Date()
     'INSERT INTO user_settings (user_id, key, value) VALUES (?, ?, ?) ON CONFLICT(user_id, key) DO UPDATE SET value = excluded.value', [owner, SETTING, JSON.stringify(k)]);
   const shown = (k: Kept): AssistantStatus => ({
     available: Boolean(tools?.fetcher || tools?.phone), enabled: k.enabled, source: k.source, phone: tools?.phone ? { name: tools.phone.name } : null,
-    url: k.url, model: k.model, photo_model: k.photo_model, cloud_ok: k.cloud_ok, key_saved: k.key !== null, saved: true, local: k.source === 'phone' || isLocal(k.url), areas: k.areas, show: k.show, chat: claudeChat(k), service: ASSISTANT_SERVICE,
+    url: k.url, model: k.model, photo_model: k.photo_model, cloud_ok: k.cloud_ok, key_saved: k.key !== null, saved: true, local: k.source === 'phone' || isLocal(k.url), areas: k.areas, show: k.show, chat: k.source === 'address', service: ASSISTANT_SERVICE,
   });
   const need = () => {
     if (!tools?.fetcher) throw new Problem(400, "This copy of Life Is isn't set up to reach outside services");
@@ -498,8 +512,9 @@ export function assistant(db: Db, owner: number, clock: Clock = () => new Date()
       out.busy_times = await busyList(today, until);
     }
     if (areas.includes('media')) out.media = await mediaList();
+    if (areas.includes('jottings')) out.jottings = (await jottings(db, owner, clock).list()).filter((j) => !j.done).map((j) => ({ day: j.day, jotting: j.text }));
     // Small models take in only so much: the longest lists are shortened until it fits, and the model is told.
-    const lists = ['recipes', 'things', 'spent_on', 'calendar_next_30_days', 'pantry', 'media'];
+    const lists = ['recipes', 'things', 'spent_on', 'calendar_next_30_days', 'pantry', 'media', 'jottings'];
     for (let size = JSON.stringify(out).length, rounds = 0; size > limit && rounds < 60; size = JSON.stringify(out).length, rounds += 1) {
       const holders = lists.map((name) => [name, name === 'spent_on' ? (out.spending_this_month as { spent_on?: unknown[] } | undefined)?.spent_on : out[name]] as const)
         .filter((h): h is readonly [string, unknown[]] => Array.isArray(h[1]) && h[1].length > 1)
@@ -534,29 +549,6 @@ export function assistant(db: Db, owner: number, clock: Clock = () => new Date()
   } });
 
   const TOOLS: Tool[] = [
-    { name: 'get_recipes', area: 'kitchen', input_schema: searchable,
-      description: 'Their recipes: titles and tags. With a search word, only the recipes whose title, tag or ingredients match, with their ingredients.',
-      async run(input, reach) {
-        const search = text(input, 'search', 100);
-        const all = await recipeList(reach);
-        if (!search) return { recipes: all.map((r) => ({ title: r.title, ...(r.tags ? { tags: r.tags } : {}) })) };
-        const match = has(search);
-        return { recipes: all.filter((r) => match(r.title, r.tags, ...r.ingredients)).slice(0, 20).map((r) => ({ title: r.title, ...(r.tags ? { tags: r.tags } : {}), ingredients: r.ingredients })) };
-      } },
-    { name: 'get_pantry', area: 'kitchen', input_schema: searchable, description: 'What is in their pantry, fridge and freezer, with amounts and use-by dates.',
-      async run(input, reach) { const search = text(input, 'search', 100); const all = await pantryList(reach); return { pantry: search ? all.filter((p) => has(search)(p.name)) : all }; } },
-    { name: 'get_grocery_list', area: 'kitchen', input_schema: { type: 'object', properties: {} }, description: 'What is on their grocery list now, not yet bought.',
-      async run(_input, reach) { return { grocery_list: await groceryList(reach) }; } },
-    { name: 'get_meal_plan', area: 'kitchen', input_schema: span(31), description: 'The meals planned, by day. Usually the next 7 days.',
-      async run(input, reach) { const [from, until] = dayRange(input, 31, 7); return { from, until, meals: await mealList(reach, from, until) }; } },
-    { name: 'get_things', area: 'things', input_schema: searchable, description: 'The things they keep: what, of what kind, how much, and where it is.',
-      async run(input) { const search = text(input, 'search', 100); const all = await thingList(); return { things: search ? all.filter((t) => has(search)(t.name, t.kind, t.where)) : all }; } },
-    { name: 'get_projects', area: 'projects', input_schema: { type: 'object', properties: {} }, description: 'Their open projects: what each uses and is short of, and its budget in cents.',
-      async run() { return { projects: await projectList() }; } },
-    { name: 'get_spending', area: 'spending', input_schema: { type: 'object', properties: {} }, description: "This month's spending: categories with planned, spent and left, and each thing spent on. Amounts are in cents.",
-      async run() { return { spending_this_month: await spendingNow() }; } },
-    { name: 'get_calendar', area: 'calendar', input_schema: span(60), description: 'Their calendar events, and times that are busy on other calendars they follow (only "busy"). Usually the next 30 days.',
-      async run(input, reach) { const [from, until] = dayRange(input, 60, 30); return { from, until, events: await eventList(reach, from, until), busy_times: await busyList(from, until) }; } },
     { name: 'get_media', area: 'media', description: 'Their films, shows, music, books and games: what they own, want or keep on a list (such as To watch), with stars and when last enjoyed.',
       input_schema: { type: 'object', properties: { type: { type: 'string', enum: [...MEDIA_KINDS] }, search: searchable.properties.search } },
       async run(input) {
@@ -564,37 +556,6 @@ export function assistant(db: Db, owner: number, clock: Clock = () => new Date()
         const search = text(input, 'search', 100);
         const all = (await mediaList()).filter((m) => !kind || m.type === kind);
         return { media: search ? all.filter((m) => has(search)(m.title, m.by, m.genres, ...(m.lists ?? []))) : all };
-      } },
-    { name: 'suggest_grocery_item', area: 'kitchen', input_schema: { type: 'object', properties: { item: { type: 'string', description: 'What to buy, as they would write it, such as "2 lb chicken thighs".' } }, required: ['item'] },
-      description: 'Suggest adding one item to their grocery list. This changes nothing: they see the suggestion and tap Yes or No.',
-      async run(input, _reach, suggestions) {
-        const label = text(input, 'item', 200);
-        if (!label) throw new Problem(400, 'Say what to buy.');
-        if (suggestions.length >= MOST_SUGGESTIONS) throw new Problem(400, 'That is enough suggestions for one answer.');
-        suggestions.push({ kind: 'grocery', label, text: `Add "${label}" to the grocery list` });
-        return { shown: 'The suggestion is shown with Yes and No. Nothing is added unless they tap Yes.' };
-      } },
-    { name: 'suggest_meal', area: 'kitchen',
-      input_schema: { type: 'object', properties: {
-        day: { type: 'string', description: 'The day, written like 2046-03-05.' },
-        meal: { type: 'string', enum: ['breakfast', 'lunch', 'dinner', 'snack'] },
-        recipe: { type: 'string', description: 'The title of one of their recipes, exactly as get_recipes gives it. Leave out for a meal with no recipe.' },
-        title: { type: 'string', description: 'What the meal is, when it has no recipe, such as "Pizza out".' },
-      }, required: ['day', 'meal'] },
-      description: 'Suggest putting one meal on their meal plan. This changes nothing: they see the suggestion and tap Yes or No.',
-      async run(input, reach, suggestions) {
-        const day = text(input, 'day', 10);
-        dayNumber(day);
-        const meal = text(input, 'meal', 20);
-        if (!['breakfast', 'lunch', 'dinner', 'snack'].includes(meal)) throw new Problem(400, 'Pick one meal: breakfast, lunch, dinner or snack.');
-        const asked = text(input, 'recipe', 200);
-        const recipe = asked ? (await db.all<{ id: number; title: string }>(`SELECT id, title FROM recipes WHERE ${within('owner_id', reach)} AND ${notFromBook()}`)).find((r) => r.title.toLowerCase() === asked.toLowerCase()) : undefined;
-        if (asked && !recipe) throw new Problem(400, `There is no recipe called "${asked}". Use a title from get_recipes, or a title for a meal with no recipe.`);
-        const title = recipe?.title ?? text(input, 'title', 200);
-        if (!title) throw new Problem(400, 'Give a recipe or say what the meal is.');
-        if (suggestions.length >= MOST_SUGGESTIONS) throw new Problem(400, 'That is enough suggestions for one answer.');
-        suggestions.push({ kind: 'meal', day, meal, recipe_id: recipe?.id ?? null, title, text: `Plan ${title} for ${meal}, ${dayWords(day)}` });
-        return { shown: 'The suggestion is shown with Yes and No. Nothing is planned unless they tap Yes.' };
       } },
     // Reads nothing of their records, so it is offered whatever parts are checked: a wish while shopping needs no look-up.
     { name: 'suggest_wanted', area: null,
@@ -612,11 +573,61 @@ export function assistant(db: Db, owner: number, clock: Clock = () => new Date()
       } },
   ];
 
+  /** The in-app assistant as the connector sees it: the person's own parts, and every tick on, since each change waits for their Yes. */
+  const inApp = (k: Kept): Live => ({ id: 0, owner, name: ASSISTANT_NAME, sections: k.areas.map((a) => AREA_SECTION[a]), may_add: true, may_edit: true, may_remove: true });
+  const SAY = { type: 'string', description: 'One short plain line the person sees with Yes and No, saying exactly what this does, such as "Move the dentist to Tuesday at 3 PM".' };
+
+  /** Every tool the chat may use: the connector's own for the checked parts, then the two of its own. */
+  function chatTools(k: Kept): Tool[] {
+    const live = inApp(k);
+    const shared: Tool[] = assistantTools(live.sections).map((info) => {
+      const kind = toolKind(info.name);
+      if (kind === 'read') {
+        return { name: info.name, area: null, description: info.description, input_schema: info.inputSchema as Record<string, unknown>,
+          async run(input) { const said = await callTool(db, clock, live, info.name, input); try { return JSON.parse(said) as unknown; } catch { return said; } } };
+      }
+      // A tool that adds, changes or removes only becomes a suggestion; the person's Yes runs it (doTool).
+      const schema = info.inputSchema as { properties?: Record<string, unknown>; required?: string[] };
+      return {
+        name: info.name, area: null,
+        description: `${info.description} In Life Is this only suggests: the person sees it and taps Yes or No.`,
+        input_schema: { ...schema, properties: { ...(schema.properties ?? {}), say: SAY }, required: [...(schema.required ?? []), 'say'] },
+        async run(input, _reach, suggestions) {
+          if (suggestions.length >= MOST_SUGGESTIONS) throw new Problem(400, 'That is enough suggestions for one answer.');
+          const { say, ...args } = input;
+          const title = toolTitle(info.name) ?? info.name;
+          const line = typeof say === 'string' ? clean(say, 200) : null;
+          suggestions.push({ kind: 'tool', tool: info.name, args, text: line ? `${title}: ${line}` : title, removes: kind === 'remove' });
+          return { shown: 'The suggestion is shown with Yes and No. Nothing changes unless they tap Yes.' };
+        },
+      };
+    });
+    return [...shared, ...TOOLS.filter((t) => t.area === null || k.areas.includes(t.area))];
+  }
+
+  /** Runs one look-up the model asked for, and keeps what it was handed back. */
+  async function runOne(offered: Tool[], name: unknown, input: Record<string, unknown>, reach: number[], suggestions: Suggestion[], looked: LookedUp[]): Promise<{ returned: unknown; failed: boolean }> {
+    const tool = offered.find((t) => t.name === name);
+    let returned: unknown;
+    let failed = false;
+    try {
+      if (!tool) throw new Problem(400, 'That tool is not offered.');
+      const out = await tool.run(input, reach, suggestions);
+      returned = out && typeof out === 'object' ? fit(out as Record<string, unknown>, TOOL_LIMIT) : out;
+    } catch (err) {
+      failed = true;
+      returned = { error: err instanceof Problem ? err.message : "That look-up didn't work." };
+    }
+    looked.push({ tool: String(name), asked: input, returned });
+    return { returned, failed };
+  }
+  const asText = (returned: unknown) => (typeof returned === 'string' ? returned : JSON.stringify(returned));
+
   type Block = { type: string; text?: string; id?: string; name?: string; input?: unknown };
   /** A chat turn with Claude: earlier messages of this visit, the new question, and the look-ups it asks for. */
   async function chat(k: Kept, question: string, history: ChatTurn[]): Promise<Answer> {
     const reach = await reachOf(db, owner);
-    const offered = TOOLS.filter((t) => t.area === null || k.areas.includes(t.area));
+    const offered = chatTools(k);
     const looked: LookedUp[] = [];
     const suggestions: Suggestion[] = [];
     const messages: { role: 'user' | 'assistant'; content: unknown }[] = [...history.map((h) => ({ role: h.role, content: h.text })), { role: 'user', content: question }];
@@ -643,22 +654,55 @@ export function assistant(db: Db, owner: number, clock: Clock = () => new Date()
       messages.push({ role: 'assistant', content });
       const results = [];
       for (const use of uses) {
-        const tool = offered.find((t) => t.name === use.name);
         const input = use.input && typeof use.input === 'object' ? use.input as Record<string, unknown> : {};
-        let returned: unknown;
-        let failed = false;
-        try {
-          if (!tool) throw new Problem(400, 'That tool is not offered.');
-          const out = await tool.run(input, reach, suggestions);
-          returned = out && typeof out === 'object' ? fit(out as Record<string, unknown>, TOOL_LIMIT) : out;
-        } catch (err) {
-          failed = true;
-          returned = { error: err instanceof Problem ? err.message : "That look-up didn't work." };
-        }
-        looked.push({ tool: String(use.name), asked: input, returned });
-        results.push({ type: 'tool_result', tool_use_id: use.id, content: JSON.stringify(returned), ...(failed ? { is_error: true } : {}) });
+        const { returned, failed } = await runOne(offered, use.name, input, reach, suggestions, looked);
+        results.push({ type: 'tool_result', tool_use_id: use.id, content: asText(returned), ...(failed ? { is_error: true } : {}) });
       }
       messages.push({ role: 'user', content: results });
+    }
+  }
+
+  type Call = { id?: unknown; type?: unknown; function?: { name?: unknown; arguments?: unknown } };
+  /**
+   * The same chat with any other model at an address that speaks the common /chat/completions language with tools
+   * (LM Studio, Ollama, OpenAI-style services): a local AI or a cloud model of the person's choice, with their own key.
+   * Null when its server turns tools away, so the question goes the old way, with the facts in one message.
+   */
+  async function toolChat(k: Kept, question: string, history: ChatTurn[]): Promise<Answer | null> {
+    const reach = await reachOf(db, owner);
+    const offered = chatTools(k);
+    const looked: LookedUp[] = [];
+    const suggestions: Suggestion[] = [];
+    const messages: Record<string, unknown>[] = [{ role: 'system', content: CHAT_SYSTEM(todayOf(clock)) }, ...history.map((h) => ({ role: h.role, content: h.text })), { role: 'user', content: question }];
+    const tools = offered.map(({ name, description, input_schema }) => ({ type: 'function', function: { name, description, parameters: input_schema } }));
+    for (let round = 0; ; round += 1) {
+      const last = round >= TOOL_ROUNDS;
+      let got: Record<string, unknown>;
+      try {
+        got = await call(k, '/chat/completions', JSON.stringify({ ...(k.model ? { model: k.model } : {}), ...tuned(k, 0.2, ASK_LENGTH), messages, tools, ...(last ? { tool_choice: 'none' } : {}) }));
+      } catch (err) {
+        // Its server may not know tools at all: the first round falls back; a later failure is the answer.
+        if (round === 0 && err instanceof Problem && /tool|function/i.test(err.message)) return null;
+        throw err;
+      }
+      const message = (got.choices as { message?: { content?: unknown; tool_calls?: Call[] } }[] | undefined)?.[0]?.message;
+      if (!message) throw new Problem(400, "The model's server sent something that isn't an answer");
+      const calls = Array.isArray(message.tool_calls) ? message.tool_calls.filter((c) => c && c.function) : [];
+      if (calls.length === 0 || last) {
+        const said = typeof message.content === 'string' ? answerOnly(message.content) : '';
+        return { answer: said || '(The model gave no answer.)', given: { question, earlier_messages_sent: history.length, looked_up: looked }, suggestions };
+      }
+      messages.push({ role: 'assistant', content: typeof message.content === 'string' ? message.content : null, tool_calls: calls });
+      for (const one of calls) {
+        let input: Record<string, unknown> = {};
+        const raw = one.function?.arguments;
+        try {
+          const parsed: unknown = typeof raw === 'string' ? (raw.trim() ? JSON.parse(raw) : {}) : raw;
+          if (parsed && typeof parsed === 'object' && !Array.isArray(parsed)) input = parsed as Record<string, unknown>;
+        } catch { /* not JSON: the tool is asked with nothing */ }
+        const { returned } = await runOne(offered, one.function?.name, input, reach, suggestions, looked);
+        messages.push({ role: 'tool', tool_call_id: typeof one.id === 'string' ? one.id : '', content: asText(returned) });
+      }
     }
   }
 
@@ -910,6 +954,20 @@ export function assistant(db: Db, owner: number, clock: Clock = () => new Date()
      * model at Claude's own address, it is a chat turn: `history` is the visit's earlier messages (the last few are
      * sent), and the answer may carry suggested changes for the page to show. Other models get one question, as before.
      */
+    /**
+     * The person tapped Yes on a change the chat suggested: runs that one tool of the connector's, in the parts they
+     * checked, as they asked it. What it removes goes to their trash, and the person in charge sees a line on Home.
+     */
+    async doTool(tool: unknown, args: unknown): Promise<{ done: string }> {
+      const k = await kept();
+      if (!k.enabled) throw new Problem(409, 'Turn the assistant on in Settings, under "Connections"');
+      const name = typeof tool === 'string' ? tool : '';
+      const kind = toolKind(name);
+      if (kind === null || kind === 'read') throw new Problem(400, 'That is not a change the assistant can make.');
+      const input = args && typeof args === 'object' && !Array.isArray(args) ? args as Record<string, unknown> : {};
+      return { done: await callTool(db, clock, inApp(k), name, input) };
+    },
+
     async ask(given: string | null | undefined, history?: unknown): Promise<Answer> {
       const question = clean(given, 1000);
       if (!question) throw new Problem(400, 'Ask a question');
@@ -918,6 +976,10 @@ export function assistant(db: Db, owner: number, clock: Clock = () => new Date()
       if (k.source === 'address' && !isLocal(k.url) && !k.cloud_ok) throw new Problem(409, "The assistant's address isn't on this computer or your network, and a cloud AI hasn't been allowed");
       if (k.areas.length === 0) throw new Problem(409, 'The assistant has been given nothing to look at. Check what it may see in Settings.');
       if (claudeChat(k)) return chat(k, question, tidyHistory(history));
+      if (k.source === 'address') {
+        const talked = await toolChat(k, question, tidyHistory(history));
+        if (talked) return talked;
+      }
       const prompt = (data: Record<string, unknown>) => `Facts:\n${JSON.stringify(data)}\n\nQuestion: ${question}`;
       if (k.source === 'phone') {
         const phone = tools!.phone!;

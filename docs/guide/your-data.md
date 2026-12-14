@@ -25,7 +25,7 @@ The things that can reach outside:
 | The weather (on a Life Is you run) | The town you type, then the place you pick, rounded to about half a mile |
 | A recipe from a website | A request for that one page |
 | Car recall checks | The make, model and year of each car, to the U.S. traffic safety agency (NHTSA) |
-| An AI assistant | Your question, only when you ask it, to the model at the address you give. You ask in the Ask box on Home or with the chat button at the top of every other page, and Settings can turn the button off. A photo you choose in the chat, such as a price sign, goes to that model alone, with none of your records, and it offers to put the thing on your Wanted list. Everything that uses the AI carries a small AI mark |
+| An AI assistant | Your question, only when you ask it, to the model at the address you give. You ask in the Ask box on Home or with the chat button at the top of every other page, and Settings can turn the button off. A photo you choose in the chat, such as a price sign, goes to that model alone, with none of your records, and it offers to put the thing on your Wanted list. It can look things up in the parts you allow, and it adds, changes or removes something only when you tap **Yes**. Everything that uses the AI carries a small AI mark |
 | Reminders by ntfy, browser push or email (on a Life Is you run) | Each morning's reminder, to the ntfy server you choose, your browser maker's push service, or your own mail account. See [Upkeep](upkeep.html#how-you-are-told) |
 | Your own mail account (on a Life Is you run) | Only between Life Is and your mail provider |
 | Calendar links you follow (on a Life Is you run) | A request for the calendar, about once an hour |
@@ -67,7 +67,7 @@ A personal key lets one shortcut on your phone, like Siri, read or add a few thi
 
 ## Use Life Is from your AI app
 
-This lets an AI app you use, such as Claude, read the parts you check and add a few safe things. It is **off until the person in charge turns it on** (Settings, AI), and works only on a Life Is someone hosts. It sends something only when the AI app asks: what is in the checked sections goes to the company that makes the app, through its servers, and that company's privacy policy covers the rest. It never reaches guns or ammunition, measures, gifts, passwords and keys, the house manual or mail. To stop it, cut off a connection, or have the person in charge turn it off, and it stops at once. The connections and the log are kept in Life Is, with the rest of your data. They are not in the download of everything. See [Use Life Is from your AI app](ai-app.html).
+This lets an AI app you use, such as Claude, read the parts you check, and add, change or remove things only with the boxes for those checked. What it removes goes to your trash for 30 days, and the person in charge sees it on Home. It is **off until the person in charge turns it on** (Settings, AI), and works only on a Life Is someone hosts. It sends something only when the AI app asks: what is in the checked sections goes to the company that makes the app, through its servers, and that company's privacy policy covers the rest. It never reaches guns or ammunition, measures, gifts, passwords and keys, the house manual or mail. To stop it, cut off a connection, or have the person in charge turn it off, and it stops at once. The connections and the log are kept in Life Is, with the rest of your data. They are not in the download of everything. See [Use Life Is from your AI app](ai-app.html).
 
 ## Keeping a copy
 

@@ -76,7 +76,14 @@ it("passes the visit's messages through, keeps the photo model, and never hands 
   expect(got.json).toMatchObject({ answer: 'You have **Owner Show**.', suggestions: [], given: { earlier_messages_sent: 2 } });
   expect(asked[0]!.url).toBe('https://api.anthropic.com/v1/messages');
   expect(asked[0]!.body.messages.map((m) => m.content)).toEqual(['Hello', 'Hi.', 'What can I watch?']);
-  expect(asked[0]!.body.tools.map((t) => t.name)).toEqual(['get_media', 'suggest_wanted']);
+  // The connector's own tools for the checked part (media is the connector's lists), then the assistant's two.
+  const offered = asked[0]!.body.tools.map((t) => t.name);
+  expect(offered).toEqual(expect.arrayContaining(['get_lists', 'add_to_list', 'mark_list_title_done', 'remove_from_list', 'get_media', 'suggest_wanted']));
+  expect(offered.filter((n) => /grocer|pantry|meal|recipe|event|spending/.test(n))).toEqual([]);
+  // Yes runs a suggested change through /api/assistant/do; a look-up or an unchecked part is refused.
+  expect((await admin.post('/api/assistant/do', { tool: 'get_lists', args: {} })).status).toBe(400);
+  expect((await admin.post('/api/assistant/do', { tool: 'add_groceries', args: { items: ['milk'] } })).status).toBe(403);
+  expect((await admin.post('/api/assistant/do', { tool: 'no_such_tool', args: {} })).status).toBe(400);
   const everything = JSON.stringify(asked) + got.text;
   expect(everything).toContain('Owner Show');
   expect(everything).not.toContain('Guest Only Film');

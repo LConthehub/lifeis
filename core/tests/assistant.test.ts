@@ -22,8 +22,15 @@ let reply: unknown;
 /** Replies given in turn before `reply`: one for each request, as Claude would answer a chat. */
 let replies: unknown[];
 let replyStatus = 200;
+/** Whether the fake /chat/completions server takes tools; when it doesn't, the question goes the old way, in one message. */
+let toolsOk = false;
 const fetcher: Fetcher = async (url, headers, send) => {
-  asked.push({ url, headers, body: send ? JSON.parse(send.body) as Record<string, unknown> : null });
+  const body = send ? JSON.parse(send.body) as Record<string, unknown> : null;
+  asked.push({ url, headers, body });
+  if (body?.tools && url.endsWith('/chat/completions') && !toolsOk) {
+    const no = JSON.stringify({ error: { message: 'This model does not support tools' } });
+    return { status: 400, type: 'application/json', json: async () => JSON.parse(no), bytes: async () => new TextEncoder().encode(no) };
+  }
   const text = JSON.stringify(url.endsWith('/models') ? { data: [{ id: 'llama3.2' }, { id: 'qwen3' }] } : replies.length ? replies.shift() : reply);
   return { status: replyStatus, type: 'application/json', json: async () => JSON.parse(text), bytes: async () => new TextEncoder().encode(text) };
 };
@@ -37,6 +44,7 @@ beforeEach(async () => {
   asked = [];
   replies = [];
   replyStatus = 200;
+  toolsOk = false;
   reply = { choices: [{ message: { content: '<think>pantry has eggs</think>You could make an omelette.' } }] };
 });
 
@@ -369,15 +377,22 @@ it("chats with Claude: it looks up only what it needs, in the checked parts, and
   expect(first.messages).toEqual([{ role: 'user', content: 'Do I have eggs?' }]);
   // Only the kitchen is checked: only kitchen tools are offered, and no facts go up front.
   // Wanted is offered whatever is checked: it reads nothing of their records.
-  expect(first.tools.map((t) => t.name)).toEqual(['get_recipes', 'get_pantry', 'get_grocery_list', 'get_meal_plan', 'suggest_grocery_item', 'suggest_meal', 'suggest_wanted']);
+  // These are the connector's own kitchen tools: the chat and an AI app use one set.
+  const names = first.tools.map((t) => t.name);
+  expect(names).toEqual(expect.arrayContaining(['get_pantry', 'get_grocery_list', 'get_meals', 'find_recipes', 'add_groceries', 'add_meals', 'change_meal', 'remove_meals', 'remove_from_pantry', 'suggest_wanted']));
+  expect(names.filter((n) => /event|thing|project|spending|jotting|calendar|media/.test(n))).toEqual([]);
+  // Each tool that changes something asks for the line the person sees with Yes and No.
+  expect((first.tools as unknown as { name: string; input_schema: { required: string[] } }[]).find((t) => t.name === 'remove_meals')!.input_schema.required).toContain('say');
   expect(JSON.stringify(first)).not.toContain('eggs"');
   // Claude's turn goes back as it came (its thinking too), and the look-up's result follows.
   const second = asked[1]!.body as unknown as Sent;
   expect(second.messages[1]).toEqual({ role: 'assistant', content: (lookUp('get_pantry') as { content: unknown }).content });
   const result = (second.messages[2]!.content as { type: string; tool_use_id: string; content: string }[])[0]!;
   expect([result.type, result.tool_use_id]).toEqual(['tool_result', 'use-get_pantry']);
-  expect(JSON.parse(result.content)).toEqual({ pantry: [{ name: 'eggs', amount: '6' }] });
-  expect(got.given).toEqual({ question: 'Do I have eggs?', earlier_messages_sent: 0, looked_up: [{ tool: 'get_pantry', asked: {}, returned: { pantry: [{ name: 'eggs', amount: '6' }] } }] });
+  expect(JSON.parse(result.content)).toMatchObject({ today: '2046-03-05', pantry: [{ name: 'eggs', amount: '6' }] });
+  expect(got.given).toMatchObject({ question: 'Do I have eggs?', earlier_messages_sent: 0, looked_up: [{ tool: 'get_pantry', asked: {}, returned: { pantry: [{ name: 'eggs' }] } }] });
+  // The in-app assistant writes nothing to the AI apps' log.
+  expect(await db.all('SELECT id FROM ai_log')).toEqual([]);
 
   // A tool for a part that isn't checked is refused, and nothing of it is read.
   await money(db, ana, clock).addCategory({ name: 'Groceries', monthly_cents: 40000 });
@@ -406,31 +421,46 @@ it('sends at most the last few messages of the visit, tidied, and nothing is kep
   expect((await db.all("SELECT key FROM user_settings")).map((r) => (r as { key: string }).key)).toEqual(['assistant']);
 });
 
-it('a suggested change changes nothing: the grocery item and the meal come back as suggestions only', async () => {
+it('a suggested change changes nothing until Yes, then runs as the connector tool, and a removal goes to the trash with a line for the person in charge', async () => {
   const cook = kitchen(db, ana, clock);
-  const omelette = await cook.createRecipe({ title: 'Omelette', ingredients_text: '3 eggs', steps_text: 'Fry.', tags: [] });
+  await cook.createRecipe({ title: 'Omelette', ingredients_text: '3 eggs', steps_text: 'Fry.', tags: [] });
+  await db.run('UPDATE users SET in_charge = 1 WHERE id = ?', [ana]);
   const me = await toClaude();
   replies = [
     { stop_reason: 'tool_use', content: [
-      { type: 'tool_use', id: 'a', name: 'suggest_grocery_item', input: { item: '2 lb chicken thighs' } },
-      { type: 'tool_use', id: 'b', name: 'suggest_meal', input: { day: '2046-03-07', meal: 'dinner', recipe: 'omelette' } },
-      { type: 'tool_use', id: 'c', name: 'suggest_meal', input: { day: '2046-03-08', meal: 'dinner', recipe: 'Lasagne' } },
-      { type: 'tool_use', id: 'd', name: 'suggest_meal', input: { day: 'Friday', meal: 'dinner', title: 'Pizza' } },
+      { type: 'tool_use', id: 'a', name: 'add_groceries', input: { items: ['2 lb chicken thighs'], say: 'Add chicken thighs' } },
+      { type: 'tool_use', id: 'b', name: 'add_meals', input: { meals: [{ day: '2046-03-07', meal: 'dinner', recipe: 'Omelette' }], say: 'Plan the omelette for Wednesday dinner' } },
+      { type: 'tool_use', id: 'c', name: 'add_event', input: { title: 'Not offered' } },
     ] },
     says('Tap Yes to add them.'),
   ];
-  const got = await me.ask('Add chicken and plan the omelette for Saturday');
+  const got = await me.ask('Add chicken and plan the omelette for Wednesday');
   expect(got.suggestions).toEqual([
-    { kind: 'grocery', label: '2 lb chicken thighs', text: 'Add "2 lb chicken thighs" to the grocery list' },
-    { kind: 'meal', day: '2046-03-07', meal: 'dinner', recipe_id: omelette.id, title: 'Omelette', text: 'Plan Omelette for dinner, Wed, Mar 7' },
+    { kind: 'tool', tool: 'add_groceries', args: { items: ['2 lb chicken thighs'] }, text: 'Add to the grocery list: Add chicken thighs', removes: false },
+    { kind: 'tool', tool: 'add_meals', args: { meals: [{ day: '2046-03-07', meal: 'dinner', recipe: 'Omelette' }] }, text: expect.stringContaining('Plan the omelette'), removes: false },
   ]);
-  // A recipe that isn't there, or a day that isn't a day, goes back to Claude as an error.
-  const results = (asked.at(-1)!.body as unknown as Sent).messages.at(-1)!.content as { tool_use_id: string; is_error?: boolean; content: string }[];
-  expect(results.map((r) => [r.tool_use_id, r.is_error ?? false])).toEqual([['a', false], ['b', false], ['c', true], ['d', true]]);
-  expect(results[2]!.content).toContain('no recipe called');
-  // Nothing was changed.
+  const results = (asked.at(-1)!.body as unknown as Sent).messages.at(-1)!.content as { tool_use_id: string; is_error?: boolean }[];
+  expect(results.map((r) => [r.tool_use_id, r.is_error ?? false])).toEqual([['a', false], ['b', false], ['c', true]]);
+  // Nothing was changed yet.
   expect(await cook.listGrocery()).toEqual([]);
   expect(await cook.listPlan('2046-03-01', 14)).toEqual([]);
+
+  // Yes runs exactly that tool.
+  await me.doTool('add_groceries', got.suggestions![0]!.kind === 'tool' ? got.suggestions![0]!.args : {});
+  await me.doTool('add_meals', got.suggestions![1]!.kind === 'tool' ? got.suggestions![1]!.args : {});
+  expect((await cook.listGrocery()).map((g) => g.label)).toEqual(['chicken thighs']);
+  const planned = await cook.listPlan('2046-03-01', 14);
+  expect(planned.map((m) => m.recipe_title ?? m.title)).toEqual(['Omelette']);
+  // A look-up is never run as a Yes, and a part that isn't checked is refused.
+  await expect(me.doTool('get_pantry', {})).rejects.toMatchObject({ status: 400 });
+  await expect(me.doTool('add_event', { title: 'Dentist', day: '2046-03-09' })).rejects.toMatchObject({ status: 403 });
+
+  // A removal: to the trash, and a line for the person in charge, naming the assistant, never the meal.
+  await me.doTool('remove_meals', { ids: [planned[0]!.id] });
+  expect(await cook.listPlan('2046-03-01', 14)).toEqual([]);
+  expect((await db.all<{ area: string }>('SELECT area FROM trash')).map((t) => t.area)).toEqual(['Meal plan']);
+  expect(await db.all('SELECT by_name, area, count FROM ai_removals')).toEqual([{ by_name: 'Life Is assistant', area: 'Meal plan', count: 1 }]);
+  expect(await db.all('SELECT id FROM ai_log')).toEqual([]);
 });
 
 it('suggests a thing for Wanted while shopping, with its price, and adds nothing', async () => {
@@ -463,7 +493,7 @@ it("never shows Claude another person's things, films or private spending", asyn
   const me = await toClaude(['things', 'media', 'spending', 'calendar']);
   replies = [
     { stop_reason: 'tool_use', content: [
-      { type: 'tool_use', id: '1', name: 'get_things', input: {} }, { type: 'tool_use', id: '2', name: 'get_media', input: {} },
+      { type: 'tool_use', id: '1', name: 'find_things', input: {} }, { type: 'tool_use', id: '2', name: 'get_media', input: {} },
       { type: 'tool_use', id: '3', name: 'get_spending', input: {} }, { type: 'tool_use', id: '4', name: 'get_calendar', input: { days: 400 } },
     ] },
     says('Here you go.'),
@@ -473,9 +503,8 @@ it("never shows Claude another person's things, films or private spending", asyn
   expect(all).toContain('Cast iron pan');
   expect(all).toContain('Garden Hour');
   expect(all).not.toMatch(/Hidden skillet|Secret Film|Present for Ana|Necklace/);
-  // No write tools without the kitchen, and the calendar is held to 60 days.
-  expect((asked[0]!.body as unknown as Sent).tools.map((t) => t.name)).toEqual(['get_things', 'get_spending', 'get_calendar', 'get_media', 'suggest_wanted']);
-  expect((got.given.looked_up as { returned: { until?: string } }[])[3]!.returned.until).toBe('2046-05-03');
+  // No kitchen tools without the kitchen.
+  expect((asked[0]!.body as unknown as Sent).tools.map((t) => t.name).filter((n) => /grocer|pantry|meal|recipe/.test(n))).toEqual([]);
 });
 
 it('stops looking things up after a few rounds, and says plainly when Claude turns a question away or runs long', async () => {
@@ -490,10 +519,37 @@ it('stops looking things up after a few rounds, and says plainly when Claude tur
   await expect(me.ask('Something')).rejects.toThrow('Claude turned that question away');
   reply = says('A long list', 'max_tokens');
   expect((await me.ask('Everything')).answer).toBe('A long list\n\n(The answer stopped at its length limit.)');
-  // A model that isn't Claude's, at Claude's address or anywhere else, keeps one question at a time.
+  // A model that isn't Claude's chats in the common language; one whose server turns tools away gets one question at a time.
   await me.save({ url: 'http://localhost:11434/v1', model: 'claude-local-copy' });
-  expect((await me.status()).chat).toBe(false);
+  expect((await me.status()).chat).toBe(true);
   reply = { choices: [{ message: { content: 'One answer.' } }] };
   expect((await me.ask('Hello')).answer).toBe('One answer.');
   expect(asked.at(-1)!.url).toBe('http://localhost:11434/v1/chat/completions');
+  expect(asked.at(-1)!.body!.tools).toBeUndefined();
+  expect(asked.at(-2)!.body!.tools).toBeDefined();
+});
+
+it('chats with a local AI or a cloud model of their choice in the common language: look-ups run, changes come back as suggestions', async () => {
+  toolsOk = true;
+  await kitchen(db, ana, clock).addPantryAmount({ name: 'eggs', quantity: 6 });
+  const me = helper(ana);
+  await me.save({ enabled: true, url: 'http://127.0.0.1:1234/v1', model: 'qwen3', areas: ['kitchen', 'jottings'] });
+  expect((await me.status()).chat).toBe(true);
+  replies = [
+    { choices: [{ message: { content: null, tool_calls: [{ id: 'x1', type: 'function', function: { name: 'get_pantry', arguments: '{}' } }] } }] },
+    { choices: [{ message: { content: '', tool_calls: [{ id: 'x2', type: 'function', function: { name: 'add_jotting', arguments: JSON.stringify({ text: 'Buy more eggs', say: 'Jot down: buy more eggs' }) } }] } }] },
+    { choices: [{ message: { content: '<think>ok</think>You have 6 eggs. Tap Yes to jot it down.' } }] },
+  ];
+  const got = await me.ask('Do I have eggs? Jot down to buy more');
+  expect(got.answer).toBe('You have 6 eggs. Tap Yes to jot it down.');
+  expect(got.suggestions).toEqual([{ kind: 'tool', tool: 'add_jotting', args: { text: 'Buy more eggs' }, text: expect.stringContaining('buy more eggs'), removes: false }]);
+  const first = asked[0]!.body as { messages: { role: string }[]; tools: { type: string; function: { name: string } }[] };
+  expect(first.messages[0]!.role).toBe('system');
+  expect(first.tools.map((t) => t.function.name)).toEqual(expect.arrayContaining(['get_pantry', 'get_jottings', 'add_jotting', 'remove_jottings']));
+  const second = asked[1]!.body as { messages: { role: string; tool_call_id?: string; content: string }[] };
+  expect(second.messages.at(-1)).toMatchObject({ role: 'tool', tool_call_id: 'x1' });
+  expect(second.messages.at(-1)!.content).toContain('eggs');
+  expect(await db.all('SELECT id FROM jottings')).toEqual([]);
+  await me.doTool('add_jotting', { text: 'Buy more eggs' });
+  expect((await db.all<{ text: string }>('SELECT text FROM jottings')).map((j) => j.text)).toEqual(['Buy more eggs']);
 });

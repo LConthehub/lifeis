@@ -361,6 +361,8 @@ it('the upgrade on an existing database keeps its kinds, fields and things, and 
   await db.run('DROP TABLE item_donations');
   await db.run('DROP TABLE donate_places');
   await db.run('DROP TABLE recipe_stars');
+  await db.run('DROP TABLE ai_removals');
+  for (const column of ['may_remove', 'may_edit']) await db.run(`ALTER TABLE ai_connections DROP COLUMN ${column}`);
   await db.run('ALTER TABLE media_copies DROP COLUMN shelf_order');
   await db.run('DROP TABLE helper_gives');
   await db.run('ALTER TABLE helper_shares DROP COLUMN scoped');

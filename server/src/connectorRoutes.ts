@@ -22,7 +22,7 @@ const VERSION = '0.2.0';
 const MAX_OAUTH_BODY = 64 * 1024;
 const MAX_MCP_BODY = 1024 * 1024;
 const PROTOCOLS = ['2025-11-25', '2025-06-18', '2025-03-26', '2024-11-05'];
-const INSTRUCTIONS = 'Life Is is a private home organizer. These tools read what the person allowed and, if they allowed it, add a few simple things, change pantry amounts, and check off or remove grocery lines. Nothing else is changed or deleted.';
+const INSTRUCTIONS = 'Life Is is a private home organizer. These tools read what the person allowed and, if they allowed it, add things, change things, and move things to the trash, each only with its own box checked. Removing is only on request, always goes to the trash for 30 days, and the person in charge sees it on Home. Nothing is deleted for good.';
 const sent = (body: Body, name: string) => Object.hasOwn(body, name);
 
 /** Whether an AI app out on the internet could reach this address. Looks at the address only; never contacts anything. */
@@ -82,6 +82,8 @@ export function connectorRoutes(db: Db, tools: { clock: Clock; demo: boolean }):
         ...(sent(c.body, 'may_tidy_groceries') ? { may_tidy_groceries: read.yesNo(c.body, 'may_tidy_groceries') } : {}),
         ...(sent(c.body, 'may_trash_pantry') ? { may_trash_pantry: read.yesNo(c.body, 'may_trash_pantry') } : {}),
         ...(sent(c.body, 'may_change_wishlist') ? { may_change_wishlist: read.yesNo(c.body, 'may_change_wishlist') } : {}),
+        ...(sent(c.body, 'may_edit') ? { may_edit: read.yesNo(c.body, 'may_edit') } : {}),
+        ...(sent(c.body, 'may_remove') ? { may_remove: read.yesNo(c.body, 'may_remove') } : {}),
       });
       return { json: await state(c) };
     }],

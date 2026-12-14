@@ -105,9 +105,9 @@ it('lists tools by the sections ticked, and adds only with the tick too', () => 
   expect(names(['kitchen'], false)).toEqual(['get_grocery_list', 'get_meals', 'get_pantry', 'find_recipes']);
   expect(names(['kitchen'], true)).toEqual(['get_grocery_list', 'get_meals', 'get_pantry', 'find_recipes', 'add_groceries', 'add_to_pantry', 'add_meals', 'add_recipe']);
   expect(names(['calendar', 'lists'], true)).toEqual(['get_calendar', 'get_lists', 'add_event', 'add_reminder', 'add_to_list']);
-  expect(names(['money'], true)).toEqual(['get_spending']);
-  expect(names(['things', 'projects'], true)).toEqual(['find_things', 'get_projects']);
-  expect(names(ALL, true)).toHaveLength(16);
+  expect(names(['money'], true)).toEqual(['get_spending', 'add_spending']);
+  expect(names(['things', 'projects'], true)).toEqual(['find_things', 'get_projects', 'add_thing', 'add_project']);
+  expect(names(ALL, true)).toHaveLength(19);
   expect(connectionTools({ sections: ['kitchen'], may_add: true, may_trash_pantry: true }).map((t) => t.name)).toEqual(['get_grocery_list', 'get_meals', 'get_pantry', 'find_recipes', 'add_groceries', 'add_to_pantry', 'add_meals', 'add_recipe', 'remove_from_pantry']);
   for (const t of connectionTools({ sections: ALL, may_add: true, may_change_pantry: true })) {
     expect(t.annotations).toMatchObject({ destructiveHint: false, openWorldHint: false, readOnlyHint: t.name.startsWith('add_') || t.name.startsWith('change_') ? false : true });
@@ -158,7 +158,7 @@ it('shows other calendars as busy and nothing more, and no note on an event', as
   await fill();
   const out = JSON.parse(await call(await connection(ana, ['calendar']), 'get_calendar', { days: 14 }));
   expect(out.calendar).toContainEqual({ day: '2046-03-08', time: '09:00', what: 'busy' });
-  expect(out.calendar).toContainEqual({ day: '2046-03-07', time: '16:00', kind: 'event', title: 'Piano lesson' });
+  expect(out.calendar).toContainEqual({ id: expect.any(Number), day: '2046-03-07', time: '16:00', kind: 'event', title: 'Piano lesson' });
 });
 
 it('keeps meals off the calendar unless the kitchen is ticked too', async () => {
@@ -376,8 +376,9 @@ it('is off for the household until the person in charge turns it on, and turning
 });
 
 it('tidies what the approval page sent', () => {
-  expect(checkConnection({ name: '  Claude   ', sections: ['money', 'kitchen', 'kitchen'], may_add: true })).toEqual({ name: 'Claude', sections: ['kitchen', 'money'], may_add: true, may_change_pantry: false, may_tidy_groceries: false, may_trash_pantry: true, may_change_wishlist: false });
-  expect(checkConnection({ name: 'x' })).toEqual({ name: 'x', sections: [], may_add: false, may_change_pantry: false, may_tidy_groceries: false, may_trash_pantry: true, may_change_wishlist: false });
+  expect(checkConnection({ name: '  Claude   ', sections: ['money', 'kitchen', 'kitchen'], may_add: true })).toEqual({ name: 'Claude', sections: ['kitchen', 'money'], may_add: true, may_change_pantry: false, may_tidy_groceries: false, may_trash_pantry: true, may_change_wishlist: false, may_edit: false, may_remove: false });
+  expect(checkConnection({ name: 'x' })).toEqual({ name: 'x', sections: [], may_add: false, may_change_pantry: false, may_tidy_groceries: false, may_trash_pantry: true, may_change_wishlist: false, may_edit: false, may_remove: false });
+  expect(checkConnection({ name: 'x', may_edit: true, may_remove: 'yes' as never })).toMatchObject({ may_edit: true, may_remove: false });
   expect(checkConnection({ name: 'x', may_tidy_groceries: true }).may_tidy_groceries).toBe(true);
   expect(checkConnection({ name: 'x', may_change_pantry: true }).may_change_pantry).toBe(true);
   expect(() => checkConnection({ name: '' })).toThrow(/name/);
@@ -698,10 +699,10 @@ it('adds meals by a saved recipe or plain words, on any meal, marked with the co
   const read = JSON.parse(await call(live, 'get_meals', { days: 3, from: '2046-03-06' }));
   expect(read.from).toBe('2046-03-06');
   expect(read.meals).toEqual([
-    { day: '2046-03-06', meal: 'dinner', what: 'Lentil soup', recipe: true, servings: 2 },
-    { day: '2046-03-07', meal: 'snack', meal_name: 'Meal prep', what: 'Rice for the week' },
-    { day: '2046-03-07', meal: 'dinner', what: 'Tacos' },
-    { day: '2046-03-08', meal: 'any time', what: 'Fruit' },
+    { id: expect.any(Number), day: '2046-03-06', meal: 'dinner', what: 'Lentil soup', recipe: true, servings: 2 },
+    { id: expect.any(Number), day: '2046-03-07', meal: 'snack', meal_name: 'Meal prep', what: 'Rice for the week' },
+    { id: expect.any(Number), day: '2046-03-07', meal: 'dinner', what: 'Tacos' },
+    { id: expect.any(Number), day: '2046-03-08', meal: 'any time', what: 'Fruit' },
   ]);
   // Today's plan is still the default, with no "from".
   expect(JSON.parse(await call(live, 'get_meals')).from).toBeUndefined();
