@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import axios from 'axios';
 import AiBadge from './AiBadge';
@@ -7,6 +7,7 @@ import { Field, inputClass, buttonClass, quietButtonClass, errorMessage } from '
 import { onDevice } from '../where';
 import { plural, t } from '../lang.js';
 import { rich } from './Rich';
+import { photoHandoff } from '../photoHandoff';
 
 /**
  * "Scan a note": a photo of a handwritten shopping or to-do list, or the words typed in, turned into lines to check
@@ -57,10 +58,7 @@ export default function ScanNote({ onDone }) {
   // After the trial the model is locked: when the free reader can't make out a note, say once what would help.
   const unreadable = () => { if (ended) setUnlockNote(true); };
 
-  const free = async (e) => {
-    const file = e.target.files?.[0];
-    e.target.value = '';
-    if (!file) return;
+  const readFree = async (file) => {
     setError(''); setUnlockNote(false); setProgress(t('Getting the reader ready…'));
     try {
       const { readPhotos } = await import('./readPhoto');
@@ -74,6 +72,19 @@ export default function ScanNote({ onDone }) {
     }
     setProgress(null);
   };
+  const free = (e) => {
+    const file = e.target.files?.[0];
+    e.target.value = '';
+    if (file) readFree(file);
+  };
+  // A note photo handed over from the Ask box (in memory only) is read on this device as soon as this opens.
+  const handed = useRef(false);
+  useEffect(() => {
+    if (handed.current) return;
+    handed.current = true;
+    const file = photoHandoff.take('note');
+    if (file && canRead) readFree(file);
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps
   const withAi = async (e) => {
     const file = e.target.files?.[0];
     e.target.value = '';

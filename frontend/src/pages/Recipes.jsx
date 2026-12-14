@@ -21,6 +21,7 @@ import { useSignInKind } from '../components/signInKind';
 import { LineFlags, RecipeMark, useFlaggedRecipes, useRecipeFlags } from '../components/Allergies';
 import { t } from '../lang.js';
 import { rich } from '../components/Rich';
+import { photoHandoff } from '../photoHandoff';
 
 /** Where a recipe's picture is asked for; the version makes a changed picture show at once instead of the one remembered. */
 const photoAddress = (r) => `/api/kitchen/recipes/${r.id}/photo?v=${encodeURIComponent(r.photo_added_at || '')}`;
@@ -44,6 +45,11 @@ export default function Recipes() {
   const sel = useSelecting();
   const [modal, setModal] = useState(null);
   const navigate = useNavigate();
+  // A recipe photo picked in the Ask box opens "Import a recipe" on its photo reader (held in memory only, see photoHandoff.js).
+  useEffect(() => {
+    if (photoHandoff.has('recipe')) setModal('import');
+    return photoHandoff.listen((kind) => { if (kind === 'recipe') setModal('import'); });
+  }, []);
   const load = useCallback(() => {
     axios.get('/api/kitchen/recipes', { params: { q: q || undefined, tag: tag || undefined, starred: starred ? 1 : undefined } }).then(({ data }) => {
       setRows(data);
@@ -130,8 +136,9 @@ const BOOK_WAY = ['book', t('From an epub book')];
 
 /** A recipe from somewhere else: a web page, a photo of a page or a card, or text pasted in. */
 function BringIn({ onDraft, onDone }) {
-  const [way, setWay] = useState('web');
+  const [way, setWay] = useState(() => (photoHandoff.has('recipe') ? 'photo' : 'web'));
   const [bookOn, setBookOn] = useState(false);
+  useEffect(() => photoHandoff.listen((kind) => { if (kind === 'recipe') setWay('photo'); }), []);
   useEffect(() => { if (!onDevice()) axios.get('/api/kitchen/book-import').then(({ data }) => setBookOn(Boolean(data.available && data.on))).catch(() => {}); }, []);
   return (
     <div className="space-y-3">
@@ -181,10 +188,8 @@ function FromPhoto({ onDraft }) {
   const [helper, setHelper] = useState(null);
   useEffect(() => { axios.get('/api/assistant').then(({ data }) => setHelper(data)).catch(() => {}); }, []);
   const canWrite = helper?.enabled && helper.source === 'address';
-  const handwritten = async (e) => {
-    const files = [...e.target.files];
-    e.target.value = '';
-    if (files.length === 0) return;
+  const [last, setLast] = useState([]);               // the photo or photos just given, so "It's handwritten" can use them again (memory only)
+  const readHandwritten = async (files) => {
     setError('');
     try {
       const { photoForModel } = await import('../components/readPhoto');
@@ -201,10 +206,13 @@ function FromPhoto({ onDraft }) {
     }
     setProgress(null);
   };
-  const picked = async (e) => {
+  const handwritten = (e) => {
     const files = [...e.target.files];
     e.target.value = '';
-    if (files.length === 0) return;
+    if (files.length > 0) { setLast(files); readHandwritten(files); }
+  };
+  const readLocal = async (files) => {
+    setLast(files);
     setError(''); setProgress(t('Getting ready…'));
     try {
       const { readPhotos } = await import('../components/readPhoto');
@@ -217,6 +225,17 @@ function FromPhoto({ onDraft }) {
     }
     setProgress(null);
   };
+  const picked = (e) => {
+    const files = [...e.target.files];
+    e.target.value = '';
+    if (files.length > 0) readLocal(files);
+  };
+  // A recipe photo handed over from the Ask box is read here, on this device, as soon as this opens (or at once if it is already open).
+  useEffect(() => {
+    const receive = () => { const file = photoHandoff.take('recipe'); if (file) readLocal([file]); };
+    receive();
+    return photoHandoff.listen((kind) => { if (kind === 'recipe') receive(); });
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps
   const next = async () => {
     setError('');
     try { onDraft((await axios.post('/api/kitchen/recipes/read', { text })).data); } catch (err) { setError(errorMessage(err, t("Couldn't make a recipe of that"))); }
@@ -236,6 +255,7 @@ function FromPhoto({ onDraft }) {
             <Icon of="handwritten" /> {t("It's handwritten")} <AiBadge className="ml-1" />
             <input type="file" accept="image/*" multiple onChange={handwritten} disabled={progress !== null} className="sr-only" aria-label={t('Choose or take a photo of a handwritten recipe')} />
           </label>
+          {last.length > 0 && <button type="button" onClick={() => { setText(null); readHandwritten(last); }} disabled={progress !== null} className={`${quietButtonClass} ml-2 min-h-[44px]`} data-handwritten-same>{t('Use the same photo')} <AiBadge className="ml-1" /></button>}
           <p className="text-xs text-gray-600 dark:text-life-200">
             {helper.model ? t('Handwriting is read by the AI model you chose in Settings ({model}).', { model: helper.model }) : t('Handwriting is read by the AI model you chose in Settings.')}
             {' '}{helper.local ? t("It is on your own computer or network, so the photo doesn't leave home.") : t('It is a cloud AI: the photo is sent to it, and nothing else is.')}
