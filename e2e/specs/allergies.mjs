@@ -98,6 +98,19 @@ say('the result says what was found and the day: ' + result.split('\n')[0], /Che
 say('the words never promise anything', !/safe|free of|allergen-free|dairy.free|free from/i.test(result));
 await dialog.locator('[data-label-result]').evaluate((el) => el.scrollIntoView({ block: 'center' })); await wait(300);
 await page.screenshot({ path: shots + '/allergy-5-label-375.png' });
+// Labels that were once missed: a comma between two foods, a Spanish label, and one in a language it can't read.
+for (const [label, want, shot] of [
+  ['CONTAINS: SOY, MILK.', /found milk \(dairy\)/, 'comma'],
+  ['Contiene leche y nueces', /found leche \(dairy\)/, 'spanish'],
+  ['Ingrédients: sucre, lait, sel', /could not read all of this label.*Read the rest yourself/s, 'partly'],
+]) {
+  await dialog.locator('[data-label-text]').fill(label);
+  await dialog.locator('[data-label-run]').click(); await wait(1000);
+  const said = await dialog.locator('[data-label-result]').innerText();
+  say(`"${label}" says: ${said.split('\n')[0]}`, want.test(said));
+  await dialog.locator('[data-label-result]').evaluate((el) => el.scrollIntoView({ block: 'center' })); await wait(300);
+  await page.screenshot({ path: shots + `/allergy-7-${shot}-375.png` });
+}
 await dialog.locator('[data-label-text]').fill('Rice, salt');
 await dialog.locator('[data-label-run]').click(); await wait(1000);
 const clear = await dialog.locator('[data-label-result]').innerText();

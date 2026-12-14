@@ -34,12 +34,12 @@ export type Allergen = {
 export const ALLERGENS: Allergen[] = [
   {
     key: 'dairy', label: 'Dairy',
-    words: ['milk', 'butter', 'cream', 'cheese', 'whey', 'casein', 'caseinate', 'lactose', 'ghee', 'curds', 'lactalbumin', 'lactoglobulin', 'buttermilk', 'milkfat', 'butterfat', 'butteroil', 'milkpowder', 'creamer', 'yogurt', 'yoghurt', 'kefir',
+    words: ['milk', 'dairy', 'butter', 'cream', 'cheese', 'whey', 'casein', 'caseinate', 'lactose', 'ghee', 'curd', 'curds', 'lactalbumin', 'lactoglobulin', 'buttermilk', 'milkfat', 'butterfat', 'butteroil', 'milkpowder', 'yogurt', 'yoghurt', 'kefir',
       'sour cream', 'half and half', 'ice cream', 'gelato', 'custard', 'ricotta', 'mozzarella', 'parmesan', 'cheddar', 'mascarpone', 'paneer', 'creme fraiche', 'milk powder', 'evaporated milk', 'condensed milk',
-      'creamer', 'brie', 'feta', 'gouda', 'provolone', 'romano', 'gruyere', 'camembert', 'halloumi', 'milk solids'],
+      'creamer', 'brie', 'feta', 'gouda', 'provolone', 'romano', 'gruyere', 'camembert', 'halloumi', 'milk solids', 'quark', 'skyr', 'asiago'],
     except: ['peanut butter', 'almond butter', 'cashew butter', 'nut butter', 'seed butter', 'sunflower seed butter', 'cocoa butter', 'shea butter', 'apple butter', 'coconut butter', 'butter beans', 'butter bean',
       'butter lettuce', 'butter bean', 'coconut milk', 'almond milk', 'oat milk', 'soy milk', 'rice milk', 'cashew milk', 'hemp milk', 'pea milk', 'coconut cream', 'cream of coconut', 'cream of tartar',
-      'cream of wheat', 'cream of rice', 'cream soda', 'milk thistle', 'dairy free butter', 'dairy free milk', 'dairy free cheese', 'dairy free cream', 'dairy free yogurt', 'nut milk', 'oat cream'],
+      'cream of wheat', 'cream of rice', 'cream soda', 'milk thistle', 'dairy free butter', 'dairy free milk', 'dairy free cheese', 'dairy free cream', 'dairy free yogurt', 'dairy free', 'non dairy', 'dairy farm', 'dairy farmer', 'bean curd', 'nut milk', 'oat cream'],
     swaps: {
       'milk': 'oat milk or soy milk, same amount',
       'butter': 'olive oil or a dairy-free spread, same amount',
@@ -62,7 +62,7 @@ export const ALLERGENS: Allergen[] = [
   },
   {
     key: 'eggs', label: 'Eggs',
-    words: ['egg', 'albumin', 'albumen', 'ovalbumin', 'lysozyme', 'mayonnaise', 'meringue', 'mayo', 'ovomucoid', 'ovomucin', 'ovovitellin', 'eggnog', 'aioli', 'egg white', 'egg yolk', 'yolk', 'custard', 'dried egg', 'egg powder', 'eggwhite', 'eggyolk'],
+    words: ['egg', 'albumin', 'albumen', 'ovalbumin', 'lysozyme', 'mayonnaise', 'meringue', 'mayo', 'ovomucoid', 'ovomucin', 'ovovitellin', 'eggnog', 'aioli', 'egg white', 'egg yolk', 'yolk', 'custard', 'dried egg', 'egg powder', 'eggwhite', 'eggyolk', 'livetin', 'vitellin'],
     except: ['egg free', 'egg replacer', 'eggless', 'egg free mayo', 'vegan mayonnaise', 'vegan mayo', 'egg noodle free'],
     swaps: {
       'egg': 'for baking, 1 tbsp ground flax stirred into 3 tbsp water for each egg, or 1/4 cup applesauce',
@@ -77,8 +77,8 @@ export const ALLERGENS: Allergen[] = [
   },
   {
     key: 'peanuts', label: 'Peanuts',
-    words: ['peanut', 'groundnut', 'arachis', 'goober', 'peanut flour', 'peanut oil', 'peanut butter', 'monkey nut', 'arachis oil', 'peanutbutter'],
-    except: ['peanut free', 'peanut allergy'],
+    words: ['peanut', 'groundnut', 'arachis', 'goober', 'peanut flour', 'peanut oil', 'peanut butter', 'monkey nut', 'arachis oil', 'peanutbutter', 'ground nut', 'peanutoil', 'peanutflour'],
+    except: ['peanut free'],
     swaps: {
       'peanut': 'sunflower seeds or pumpkin seeds, same amount',
       'peanut butter': 'sunflower seed butter, same amount',
@@ -87,7 +87,7 @@ export const ALLERGENS: Allergen[] = [
   },
   {
     key: 'tree-nuts', label: 'Tree nuts',
-    words: ['almond', 'cashew', 'walnut', 'pecan', 'pistachio', 'hazelnut', 'macadamia', 'brazil nut', 'pine nut', 'tree nut', 'nut', 'praline', 'marzipan', 'gianduja', 'filbert', 'chestnut', 'nutella', 'nut butter', 'nut flour', 'almond flour', 'almond milk', 'almond extract', 'almondmilk'],
+    words: ['almond', 'cashew', 'walnut', 'pecan', 'pistachio', 'hazelnut', 'macadamia', 'brazil nut', 'pine nut', 'tree nut', 'nut', 'praline', 'marzipan', 'gianduja', 'filbert', 'chestnut', 'nutella', 'nut butter', 'nut flour', 'almond flour', 'almond milk', 'almond extract', 'almondmilk', 'treenut', 'pignoli'],
     except: ['water chestnut', 'water chestnuts', 'nut free'],
     swaps: {
       'almond': 'sunflower seeds, same amount',
@@ -101,7 +101,7 @@ export const ALLERGENS: Allergen[] = [
   },
   {
     key: 'wheat', label: 'Wheat',
-    words: ['wheat', 'wheatflour', 'wheatgerm', 'flour', 'semolina', 'spelt', 'farina', 'durum', 'couscous', 'bulgur', 'seitan', 'gluten', 'bread', 'breadcrumbs', 'pasta', 'noodle', 'spaghetti', 'macaroni', 'kamut', 'einkorn', 'farro', 'graham', 'panko', 'cracker', 'tortilla', 'bran', 'wheat germ', 'orzo', 'udon', 'pita', 'bagel', 'naan'],
+    words: ['wheat', 'wheatflour', 'wheatgerm', 'flour', 'semolina', 'spelt', 'farina', 'durum', 'couscous', 'bulgur', 'seitan', 'gluten', 'bread', 'breadcrumbs', 'pasta', 'noodle', 'spaghetti', 'macaroni', 'kamut', 'einkorn', 'farro', 'graham', 'panko', 'cracker', 'tortilla', 'bran', 'wheat germ', 'orzo', 'udon', 'pita', 'bagel', 'naan', 'wheatstarch', 'triticale', 'emmer', 'barley', 'rye'],
     except: ['almond flour', 'coconut flour', 'rice flour', 'corn flour', 'oat flour', 'chickpea flour', 'tapioca flour', 'potato flour', 'cassava flour', 'buckwheat flour', 'sorghum flour', 'gluten free flour',
       'gluten free bread', 'gluten free pasta', 'gluten free breadcrumbs', 'gluten free', 'rice noodle', 'rice noodles', 'corn tortilla', 'corn tortillas', 'rice pasta', 'corn pasta', 'rice cracker', 'rice crackers', 'oat bran', 'rice bran', 'sweet potato flour', 'nut flour', 'seed flour', 'bean flour'],
     swaps: {
@@ -120,7 +120,7 @@ export const ALLERGENS: Allergen[] = [
   },
   {
     key: 'soy', label: 'Soy',
-    words: ['soy', 'soya', 'soybean', 'edamame', 'tofu', 'tempeh', 'miso', 'tamari', 'shoyu', 'natto', 'textured vegetable protein', 'soy sauce', 'soy lecithin', 'soy milk', 'soy flour'],
+    words: ['soy', 'soya', 'soybean', 'edamame', 'tofu', 'tempeh', 'miso', 'tamari', 'shoyu', 'natto', 'textured vegetable protein', 'soy sauce', 'soy lecithin', 'soy milk', 'soy flour', 'bean curd', 'tvp', 'soyabean', 'soybeanoil', 'soylecithin', 'soyflour', 'soysauce'],
     except: ['soy free'],
     swaps: {
       'soy sauce': 'coconut aminos, same amount',
@@ -133,8 +133,8 @@ export const ALLERGENS: Allergen[] = [
   },
   {
     key: 'fish', label: 'Fish',
-    words: ['fish', 'salmon', 'tuna', 'cod', 'tilapia', 'halibut', 'trout', 'anchovy', 'sardine', 'mackerel', 'haddock', 'bass', 'snapper', 'herring', 'pollock', 'catfish', 'fish sauce', 'worcestershire', 'fish oil', 'surimi', 'swordfish', 'mahi', 'flounder', 'perch', 'pike', 'carp', 'eel', 'grouper', 'monkfish', 'bonito', 'codfish', 'whitefish', 'roe', 'caviar', 'dashi'],
-    except: ['fish free'],
+    words: ['fish', 'salmon', 'tuna', 'cod', 'tilapia', 'halibut', 'trout', 'anchovy', 'sardine', 'mackerel', 'haddock', 'bass', 'snapper', 'herring', 'pollock', 'catfish', 'fish sauce', 'worcestershire', 'fish oil', 'surimi', 'swordfish', 'mahi', 'flounder', 'perch', 'pike', 'carp', 'eel', 'grouper', 'monkfish', 'bonito', 'codfish', 'whitefish', 'roe', 'caviar', 'dashi', 'hake', 'sole', 'swai', 'whiting', 'basa', 'turbot'],
+    except: ['fish free', 'sole distributor', 'sole source', 'sole importer', 'sole manufacturer'],
     swaps: {
       'fish sauce': 'a little soy sauce and lime juice, if soy is fine for you',
       'worcestershire': 'a little balsamic vinegar with a pinch of salt',
@@ -143,7 +143,7 @@ export const ALLERGENS: Allergen[] = [
   },
   {
     key: 'shellfish', label: 'Shellfish',
-    words: ['shellfish', 'shrimp', 'prawn', 'crab', 'lobster', 'crawfish', 'crayfish', 'clam', 'mussel', 'oyster', 'scallop', 'squid', 'calamari', 'abalone', 'krill', 'langoustine', 'oyster sauce', 'cockle', 'whelk', 'octopus', 'cuttlefish'],
+    words: ['shellfish', 'shrimp', 'prawn', 'crab', 'lobster', 'crawfish', 'crayfish', 'clam', 'mussel', 'oyster', 'scallop', 'squid', 'calamari', 'abalone', 'krill', 'langoustine', 'oyster sauce', 'cockle', 'whelk', 'octopus', 'cuttlefish', 'crustacean', 'mollusk', 'mollusc', 'crabmeat', 'lobstermeat', 'shell fish'],
     except: ['crab apple', 'crab apples', 'oyster mushroom', 'oyster mushrooms', 'king oyster mushroom', 'shellfish free', 'oyster cracker', 'oyster crackers'],
     swaps: {
       'oyster sauce': 'a little soy sauce with a pinch of sugar, if soy is fine for you',
@@ -151,7 +151,7 @@ export const ALLERGENS: Allergen[] = [
   },
   {
     key: 'sesame', label: 'Sesame',
-    words: ['sesame', 'tahini', 'benne', 'gomasio', 'sesame oil', 'sesame seed', 'sesame paste', 'halvah'],
+    words: ['sesame', 'tahini', 'benne', 'gomasio', 'sesame oil', 'sesame seed', 'sesame paste', 'halvah', 'halva'],
     except: ['sesame free'],
     swaps: {
       'tahini': 'sunflower seed butter, same amount',
@@ -166,14 +166,14 @@ export const ALLERGENS: Allergen[] = [
 const NO = (...what: string[]) => what.flatMap((w) => [`sin ${w}`, `libre de ${w}`]);
 const SPANISH: Record<string, { words: string[]; except: string[] }> = {
   dairy: {
-    words: ['leche', 'mantequilla', 'crema', 'queso', 'suero', 'suero de leche', 'caseina', 'caseinato', 'lactosa', 'lactosuero', 'lacteo', 'yogur', 'nata', 'requeson', 'helado', 'leche en polvo', 'crema agria',
+    words: ['leche', 'lactea', 'grasa butirica', 'mantequilla', 'crema', 'queso', 'suero', 'suero de leche', 'caseina', 'caseinato', 'lactosa', 'lactosuero', 'lacteo', 'yogur', 'nata', 'requeson', 'helado', 'leche en polvo', 'crema agria',
       'media crema', 'queso crema', 'crema de leche', 'natilla', 'cuajada', 'leche condensada', 'leche evaporada'],
     except: ['leche de coco', 'leche de almendra', 'leche de avena', 'leche de soya', 'leche de soja', 'leche de arroz', 'leche de anacardo', 'leche de nuez', 'crema de coco', 'crema de tartaro', 'crema de trigo',
       'crema de arroz', 'crema de cacahuate', 'crema de almendra', 'crema de avellana', 'nata de coco', 'mantequilla de cacahuate', 'mantequilla de mani', 'mantequilla de almendra', 'mantequilla de nuez',
       'mantequilla de cacao', 'mantequilla de karite', 'mantequilla de anacardo', ...NO('leche', 'lactosa', 'lacteos')],
   },
   eggs: {
-    words: ['huevo', 'yema', 'clara de huevo', 'mayonesa', 'merengue', 'albumina', 'ovoalbumina', 'lisozima', 'ovomucoide', 'ponche de huevo', 'huevo en polvo'],
+    words: ['huevo', 'yema', 'claras', 'clara de huevo', 'mayonesa', 'merengue', 'albumina', 'ovoalbumina', 'lisozima', 'ovomucoide', 'ponche de huevo', 'huevo en polvo'],
     except: ['mayonesa vegana', ...NO('huevo')],
   },
   peanuts: {
@@ -181,7 +181,7 @@ const SPANISH: Record<string, { words: string[]; except: string[] }> = {
     except: NO('cacahuate', 'cacahuete', 'mani'),
   },
   'tree-nuts': {
-    words: ['nuez', 'almendra', 'anacardo', 'pistache', 'pistacho', 'avellana', 'pacana', 'pecana', 'pinon', 'castana', 'marzapan', 'mazapan', 'frutos secos', 'fruto seco', 'nuez de la india', 'nuez de brasil', 'nuez de castilla'],
+    words: ['nuez', 'almendra', 'maranon', 'anacardo', 'pistache', 'pistacho', 'avellana', 'pacana', 'pecana', 'pinon', 'castana', 'marzapan', 'mazapan', 'frutos secos', 'fruto seco', 'nuez de la india', 'nuez de brasil', 'nuez de castilla'],
     except: ['nuez moscada', 'castana de agua', ...NO('nueces', 'nuez', 'frutos secos')],
   },
   wheat: {
@@ -198,7 +198,7 @@ const SPANISH: Record<string, { words: string[]; except: string[] }> = {
   fish: {
     words: ['pescado', 'atun', 'bacalao', 'sardina', 'anchoa', 'caballa', 'trucha', 'merluza', 'huachinango', 'mojarra', 'robalo', 'lubina', 'arenque', 'abadejo', 'pez espada', 'bagre', 'salsa inglesa', 'salsa de pescado',
       'aceite de pescado', 'pez'],
-    except: NO('pescado'),
+    except: ['se basa', 'basa en', ...NO('pescado')],
   },
   shellfish: {
     words: ['mariscos', 'marisco', 'camaron', 'gamba', 'langostino', 'cangrejo', 'jaiba', 'langosta', 'almeja', 'mejillon', 'ostion', 'ostra', 'vieira', 'calamar', 'pulpo', 'sepia', 'abulon', 'crustaceo', 'molusco',
@@ -206,7 +206,7 @@ const SPANISH: Record<string, { words: string[]; except: string[] }> = {
     except: ['hongo ostra', 'hongos ostra', 'seta ostra', 'setas ostra', ...NO('mariscos', 'marisco')],
   },
   sesame: {
-    words: ['ajonjoli', 'sesamo', 'tahina', 'semilla de ajonjoli', 'aceite de ajonjoli'],
+    words: ['ajonjoli', 'sesamo', 'tahina', 'tahin', 'semilla de ajonjoli', 'aceite de ajonjoli'],
     except: NO('ajonjoli', 'sesamo'),
   },
 };
@@ -231,9 +231,15 @@ export const allergenOf = (key: string): Allergen | undefined => byKey.get(key);
 
 // ---------- matching ----------
 
+/** The text with joined and wide letters written plainly ("ﬁsh" is "fish"), marks and invisible characters taken out, in lowercase. */
+function plain(text: string): string {
+  return text.replace(/\u00a0/g, ' ').replace(/[\ufb00-\ufb06\uff01-\uff5e]/g, (c) => c.normalize('NFKC')).normalize('NFD').replace(/[\u0300-\u036f\u200c\u200d\u2060]/g, '').toLowerCase()
+    .replace(/œ/g, 'oe').replace(/æ/g, 'ae').replace(/ß/g, 'ss').replace(/ı/g, 'i').replace(/(?<=[a-z])['’‘](?=[a-z])/g, '').replace(/half\s*&\s*half/g, 'half and half');
+}
+
 /** Lowercase letters and digits only, in words: "Butter-milk (2%)" becomes ["butter", "milk", "2"]. */
 export function tokens(text: string): string[] {
-  return text.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().replace(/œ/g, 'oe').replace(/æ/g, 'ae').replace(/ß/g, 'ss').replace(/['’]/g, '').split(/[^a-z0-9]+/).filter(Boolean);
+  return plain(text).split(/[^a-z0-9]+/).filter(Boolean);
 }
 
 /** The same word, allowing a plural on the text's side: milk and milks, berry and berries, egg and eggs. */
@@ -244,18 +250,94 @@ function same(seen: string, wanted: string): boolean {
   return wanted.length > 2 && wanted.endsWith('y') && seen === `${wanted.slice(0, -1)}ies`;
 }
 
-/** Where the phrase sits in the words: the index of the first word, for each place it is found. */
-function places(seen: string[], phrase: string[]): number[] {
-  const at: number[] = [];
-  if (phrase.length === 0) return at;
-  for (let i = 0; i + phrase.length <= seen.length; i += 1) {
-    if (phrase.every((w, j) => same(seen[i + j]!, w))) at.push(i);
+/** Every word that `same` would call the same as this one, so a word is looked up instead of compared with each in the list. */
+function wordsOf(seen: string): string[] {
+  const out = [seen];
+  if (seen.endsWith('s')) out.push(seen.slice(0, -1));
+  if (seen.endsWith('es')) out.push(seen.slice(0, -2));
+  if (seen.endsWith('ces')) out.push(`${seen.slice(0, -3)}z`);
+  if (seen.endsWith('ies')) out.push(`${seen.slice(0, -3)}y`);
+  return out;
+}
+
+/** A word as a photo reader can mistake it: 0 for o, 1 or l for i, rn for m ("M1LK", "rnilk"). Two that come out alike are taken as the same. */
+const blurred = (word: string): string => word.replace(/0/g, 'o').replace(/[1l]/g, 'i').replace(/rn/g, 'm');
+
+/** What stands between two words: nothing but a space or a hyphen, a new line, the end of a sentence, or anything else (a comma, a bullet, a slash, a tab). */
+type Gap = 'joined' | 'line' | 'apart' | 'end';
+type Seen = { words: string[]; gaps: Gap[]; at: Map<string, number[]> };
+
+function read(text: string): Seen {
+  const words: string[] = [];
+  const gaps: Gap[] = []; // gaps[i] is what stands before words[i]
+  const at = new Map<string, number[]>();
+  const put = (key: string, i: number) => { const list = at.get(key); if (!list) at.set(key, [i]); else if (list[list.length - 1] !== i) list.push(i); };
+  const source = plain(text);
+  let end = 0;
+  for (const m of source.matchAll(/[a-z0-9]+/g)) {
+    const between = source.slice(end, m.index);
+    end = m.index + m[0].length;
+    const i = words.length;
+    words.push(m[0]);
+    gaps.push(/^(?: *|%? +|[-‐‑\u00ad])$/.test(between) ? 'joined' : /^\s+$/.test(between) && !between.includes('\t') ? 'line' : /[.!?](?:\s|$)/.test(between) ? 'end' : 'apart');
+    for (const w of wordsOf(m[0])) { put(w, i); put(`~${blurred(w)}`, i); }
   }
-  return at;
+  return { words, gaps, at };
+}
+
+/** Where the phrase sits in the words: the index of the first word, for each place it is found. */
+function places(seen: Seen, phrase: string[], slips: boolean): number[] {
+  const first = phrase[0];
+  if (first === undefined) return [];
+  // A slip of the photo reader is only looked for in a word by itself of three letters or more, and not for a household's own words.
+  if (phrase.length === 1) return seen.at.get(slips && first.length > 2 ? `~${blurred(first)}` : first) ?? [];
+  return (seen.at.get(first) ?? []).filter((i) => i + phrase.length <= seen.words.length && phrase.every((w, j) => same(seen.words[i + j]!, w)));
+}
+
+/** In a "contains" sentence ("CONTAINS: WHEAT SOY MILK"), not in "contains 2% or less of". Looks back 20 words at most. */
+function afterContains(seen: Seen, at: number): boolean {
+  for (let j = at; j > 0 && j > at - 20; j -= 1) {
+    if (seen.gaps[j] === 'end') return false;
+    const before = seen.words[j - 1]!;
+    if (before === 'less') return false;
+    if (/^(contains?|contiene)$/.test(before)) return true;
+  }
+  return false;
+}
+
+/**
+ * Where a phrase that only looks like a word may be skipped. "Soy, milk" is two foods, not soy milk, so it never reaches
+ * across a comma, a bullet, a new line or the like. "6 eggs free-range" is not egg free. And where the label says what it
+ * contains ("CONTAINS: WHEAT SOY MILK"), or names milk chocolate, the milk is taken as real. When it can't be told, the
+ * food is named: one wrongly named is safer than one missed.
+ */
+function skipped(seen: Seen, phrase: string[]): number[] {
+  const last = phrase[phrase.length - 1];
+  return places(seen, phrase, false).filter((i) => {
+    const to = i + phrase.length;
+    for (let j = i + 1; j < to; j += 1) if (seen.gaps[j] !== 'joined') return false;
+    if (last === 'free' && (phrase.some((w, j) => seen.words[i + j] !== w) || seen.words[to] === 'range')) return false;
+    return last !== 'milk' || (seen.words[to] !== 'chocolate' && !afterContains(seen, i));
+  });
 }
 
 export type Term = { allergen: string; word: string };
 export type Hit = { allergen: string; word: string };
+
+/** The words to look for, made ready once for a whole list of labels or recipe lines. */
+type Ready = { allergen: string; terms: { word: string; parts: string[]; slips: boolean }[]; except: string[][] }[];
+const readied = new WeakMap<Term[], Ready>();
+function ready(terms: Term[]): Ready {
+  const before = readied.get(terms);
+  if (before) return before;
+  const made: Ready = [...new Set(terms.map((t) => t.allergen))].map((allergen) => ({
+    allergen,
+    terms: terms.filter((t) => t.allergen === allergen).map((t) => ({ word: t.word, parts: tokens(t.word), slips: byKey.get(allergen)?.words.includes(t.word) ?? false })).filter((t) => t.parts.length > 0).sort((a, b) => b.parts.length - a.parts.length),
+    except: (byKey.get(allergen)?.except ?? []).map(tokens),
+  }));
+  readied.set(terms, made);
+  return made;
+}
 
 /**
  * The watched words found in a text. A longer word wins over a shorter one it holds ("sour cream" is found, not also
@@ -263,44 +345,27 @@ export type Hit = { allergen: string; word: string };
  * Whole words only: "egg" is not in "eggplant".
  */
 export function findWords(text: string, terms: Term[]): Hit[] {
-  const out: Hit[] = [];
+  const lists = ready(terms);
+  const out = findIn(read(text), lists);
   const add = (hits: Hit[]) => { for (const h of hits) if (!out.some((o) => o.allergen === h.allergen && o.word === h.word)) out.push(h); };
-  add(findIn(tokens(text), terms));
-  // "Soy, milk" is two foods, not soy milk, so a phrase that only looks like a word never reaches across a comma or the
-  // like. Each piece is read by itself, then each line by itself ("Soy" above "Milk"). This only ever adds to what the
-  // whole text showed: a food wrongly named is safer than one missed.
-  for (const cut of [/[,;:.()[\]{}/|&+*•·!?،、]+|\s[-‐‑‒–—]+\s|[–—]/u, /[,;:.()[\]{}/|&+*•·!?،、\r\n]+|\s[-‐‑‒–—]+\s|[–—]/u]) {
-    for (const piece of text.split(cut)) add(findIn(tokens(piece), terms));
-  }
-  // A word split by a hyphen at a line break ("pea-nuts") is also looked for joined.
+  // A word split by a hyphen at a line break ("pea-nuts") is also looked for joined, and one a photo ran onto "contains" apart.
   // Only the joined word on its own is looked up, so "gluten-free bread" is not read as "glutenfree bread".
-  for (const m of text.matchAll(/(\p{L}+)[-‐‑­]+\s*(\p{L}+)/gu)) {
-    const word = tokens(`${m[1]}${m[2]}`)[0];
-    if (!word) continue;
-    for (const t of terms) {
-      const parts = tokens(t.word);
-      if (parts.length === 1 && same(word, parts[0]!) && !out.some((o) => o.allergen === t.allergen && o.word === t.word)) out.push({ allergen: t.allergen, word: t.word });
-    }
-  }
+  const source = plain(text);
+  const extra = [...source.matchAll(/([a-z]+)(?:[-‐‑\u00ad]+\s*|[\u200b\ufeff]+)(?=([a-z]+))/g)].map((m) => `${m[1]}${m[2]}`);
+  for (const m of source.matchAll(/\b(?:contains|contiene)([a-z]{3,})/g)) extra.push(m[1]!);
+  if (extra.length > 0) add(findIn(read(extra.join(', ')), lists.map((l) => ({ ...l, terms: l.terms.filter((t) => t.parts.length === 1) }))));
   return out;
 }
 
-function findIn(seen: string[], terms: Term[]): Hit[] {
-  if (seen.length === 0) return [];
+function findIn(seen: Seen, lists: Ready): Hit[] {
+  if (seen.words.length === 0) return [];
   const found: Hit[] = [];
   const keys = new Set<string>();
-  for (const allergen of new Set(terms.map((t) => t.allergen))) {
-    const known = byKey.get(allergen);
-    const skip = new Set<number>();
-    for (const phrase of known?.except ?? []) {
-      const words = tokens(phrase);
-      for (const at of places(seen, words)) for (let j = 0; j < words.length; j += 1) skip.add(at + j);
-    }
-    const mine = terms.filter((t) => t.allergen === allergen).map((t) => ({ word: t.word, parts: tokens(t.word) })).filter((t) => t.parts.length > 0)
-      .sort((a, b) => b.parts.length - a.parts.length);
-    const used = new Set<number>(skip);
-    for (const t of mine) {
-      for (const at of places(seen, t.parts)) {
+  for (const { allergen, terms, except } of lists) {
+    const used = new Set<number>();
+    for (const phrase of except) for (const at of skipped(seen, phrase)) for (let j = 0; j < phrase.length; j += 1) used.add(at + j);
+    for (const t of terms) {
+      for (const at of places(seen, t.parts, t.slips)) {
         const span = t.parts.map((_, j) => at + j);
         if (span.some((i) => used.has(i))) continue;
         for (const i of span) used.add(i);
@@ -368,6 +433,8 @@ export function readableOf(text: string): Readable {
   if (latin.length === 0) return 'none';
   // Any letter from another writing system (not a lone Greek letter) means part of the label is in words the lists do not have.
   if (letters.some((l) => !/\p{Script=Latin}/u.test(l.ch) && !lonelyGreek(chars, l.i))) return 'partly';
+  // A label as long as the most that is kept was cut there, so its end was never looked at.
+  if (text.length >= MAX_TEXT) return 'partly';
   return tokens(text).some((w) => OTHER_LANGUAGE.has(w)) ? 'partly' : 'ok';
 }
 
