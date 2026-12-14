@@ -42,10 +42,12 @@ export default function RestoreBackup() {
       <p className="text-sm text-gray-700 dark:text-life-100">{t('Put back a backup file (it ends in .lifeis), such as a copy from your nightly second copy. This replaces everything in this Life Is with what the file holds: people, sign-ins and everything added since the file was made.')}</p>
       <p className="text-sm text-gray-700 dark:text-life-100">{t('First, Life Is saves a copy of what is here now in the data folder, under before-restore, locked with the same passphrase. It is all or nothing: if anything goes wrong, nothing is changed.')}</p>
       <p className="text-sm text-gray-700 dark:text-life-100" data-restore-signout>{t('Everyone is signed out afterward, you too. Sign in again with a name that is in the file. Anyone turned off here stays turned off.')}</p>
+      <p className="text-sm text-gray-700 dark:text-life-100" data-restore-access>{t('Keys, AI connections, webhooks, shared links and passkeys in the file work only if they were working here just before. The rest are switched off and have to be made again. On a new Life Is, that is all of them.')}</p>
       <p className="text-sm text-gray-700 dark:text-life-100" data-restore-secrets>{t("Saved keys and passwords for mail, single sign-on and other services open only with this computer's key file, which a backup doesn't hold.")} {t("On a different computer, enter them again. Two-step codes from an app won't work there: use a recovery code.")}</p>
       {done ? (
         <p role="status" data-restore-done className="rounded-lg bg-life-50 px-3 py-2 text-sm text-life-800 dark:bg-life-800 dark:text-life-50">
           {t('Put back the backup made {when}. A copy of what was here is saved as {name}. Everyone is signed out: sign in again.', { when: when(done.made_at), name: done.safety_copy })}
+          {done.signin_as && <> {t('Sign in as {name} with the password you just typed.', { name: done.signin_as })}</>}
         </p>
       ) : (
         <form onSubmit={send} className="space-y-3">

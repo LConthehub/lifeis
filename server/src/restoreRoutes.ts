@@ -56,8 +56,8 @@ export function restoreRoutes(db: Db, tools: RestoreTools | undefined): Route[] 
         console.error(problem);
         throw new Refusal(500, "Life Is couldn't save a copy of what is here first, so nothing was changed.");
       }
-      const done = await restoreBackup(db, file, passphrase, c.clock, { hosted: true });
-      return { json: { made_at: done.made_at, rows: done.rows, safety_copy: name, backup_made_at: found.made_at } };
+      const done = await restoreBackup(db, file, passphrase, c.clock, { hosted: true, adminPasswordHash: await auth.hashPassword(password) });
+      return { json: { made_at: done.made_at, rows: done.rows, safety_copy: name, backup_made_at: found.made_at, signin_as: done.signin_as, ended_access: done.ended_access } };
     }],
   ];
 }

@@ -32,4 +32,6 @@ export default {
   'Switch to the older data': 'Cambiar a los datos anteriores',
   "Couldn't switch. Nothing was changed.": 'No se pudo cambiar. No se modificó nada.',
   'The sign-ins {by} made for {names} still work. Change those passwords, or remove those sign-ins.': 'Los inicios de sesión que {by} hizo para {names} siguen funcionando. Cambia esas contraseñas o quita esos inicios de sesión.',
+  'Keys, AI connections, webhooks, shared links and passkeys in the file work only if they were working here just before. The rest are switched off and have to be made again. On a new Life Is, that is all of them.': 'Las llaves, conexiones de IA, webhooks, enlaces compartidos y llaves de acceso del archivo solo funcionan si ya funcionaban aquí justo antes. Las demás se apagan y hay que hacerlas de nuevo. En un Life Is nuevo, son todas.',
+  'Sign in as {name} with the password you just typed.': 'Inicia sesión como {name} con la contraseña que acabas de escribir.',
 };

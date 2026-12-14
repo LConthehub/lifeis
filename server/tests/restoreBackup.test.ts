@@ -183,3 +183,96 @@ it('values locked with another computer\'s key file do not crash anything: they 
   const again = visitor();
   expect((await again.post('/api/auth/login', { username: 'Owner', password: PASSWORD })).status).toBeLessThan(500);
 });
+
+it('a backup from the phone app (one person, "me", no real password) does not lock everyone out: the first admin gets the password just typed', async () => {
+  const { admin } = await people();
+  const phone = await openDatabase(path.join(folder, 'phone-data'), path.join(folder, 'phone-keys'));
+  await phone.db.run("INSERT INTO users (username, password_hash, is_admin, in_charge, created_at) VALUES ('me', 'none', 1, 1, '2046-01-01T00:00:00+00:00')");
+  await phone.db.run("INSERT INTO grocery (label, created_at) VALUES ('Phone eggs', '2046-01-01T00:00:00+00:00')").catch(() => {});
+  const file = await makeBackup(phone.db, PASS, () => time);
+  phone.close();
+  const done = await admin.post('/api/backup/restore', fileOf(file));
+  expect(done.status).toBe(200);
+  expect(done.json.signin_as).toBe('me');
+  // The owner is gone (the phone file had only "me"), and "me" really signs in with the password the admin just typed.
+  expect((await visitor().post('/api/auth/login', { username: 'Owner', password: PASSWORD })).status).toBe(401);
+  const me = visitor();
+  expect((await me.post('/api/auth/login', { username: 'me', password: PASSWORD })).status).toBe(200);
+  expect((await me.get('/api/account')).status).toBe(200);
+});
+
+it('an admin who already has a usable password keeps it, and nothing is said about a new one', async () => {
+  const { admin } = await people();
+  const file = await makeBackup(database.db, PASS, () => time);
+  const done = await admin.post('/api/backup/restore', fileOf(file));
+  expect(done.status).toBe(200);
+  expect(done.json.signin_as).toBeNull();
+  expect((await visitor().post('/api/auth/login', { username: 'Owner', password: PASSWORD })).status).toBe(200);
+});
+
+it('a backup with no admin at all is refused and nothing is changed', async () => {
+  const { admin } = await people();
+  await database.db.run('UPDATE users SET is_admin = 0');
+  const file = await makeBackup(database.db, PASS, () => time);
+  await database.db.run("UPDATE users SET is_admin = 1 WHERE username = 'owner'");
+  const refused = await admin.post('/api/backup/restore', fileOf(file));
+  expect(refused.status).toBe(400);
+  expect(refused.json.detail).toMatch(/admin/);
+  expect((await admin.get('/api/account')).status).toBe(200);
+});
+
+it('keys, connections, webhooks, links and passkeys ended since the backup stay ended; what was live here just before keeps working; the rest is off', async () => {
+  const { admin, second } = await people();
+  const secondId = (await database.db.get<{ id: number }>("SELECT id FROM users WHERE username = 'second'"))!.id;
+  const kept = (await second.post('/api/api-keys', { name: 'Kept', grants: { groceries: 'change' }, password: PASSWORD })).json.key as string;
+  const ended = (await second.post('/api/api-keys', { name: 'Ended', grants: { groceries: 'change' }, password: PASSWORD })).json;
+  const voice = (await second.post('/api/keys', { name: 'Siri', can: ['groceries_read'], password: PASSWORD })).json;
+  await database.db.run("INSERT INTO passkeys (user_id, credential_id, public_key, rp_id, name, created_at) VALUES (?, 'cred-gone', 'k', 'x', 'Old', 'now')", [secondId]);
+  await database.db.run("INSERT INTO webhooks (owner_id, name, url, secret, areas, created_at) VALUES (?, 'Hook', 'https://h.example/x', 'whsec-old', 'groceries', 'now')", [secondId]);
+  await database.db.run("INSERT INTO calendar_feeds (owner_id, token, kinds, created_at) VALUES (?, 'feed-old-token', '[]', 'now')", [secondId]);
+  await database.db.run("INSERT INTO ai_connections (owner_id, client_id, app_name, name, sections, refresh_hash, access_hash, access_expires_at, created_at) VALUES (?, 'c', 'App', 'App', '[]', 'r-old', 'a-old', '2099-01-01T00:00:00+00:00', 'now')", [secondId]);
+  const file = await makeBackup(database.db, PASS, () => time);
+  // Afterward, here: one key and everything else ended, and a key made new.
+  await database.db.run("UPDATE api_keys SET is_on = 0 WHERE name = 'Ended'");
+  await database.db.run("UPDATE personal_keys SET is_on = 0");
+  await database.db.run("UPDATE webhooks SET is_on = 0");
+  await database.db.run("UPDATE ai_connections SET ended_at = '2046-03-01T00:00:00+00:00'");
+  await database.db.run("DELETE FROM passkeys");
+  await database.db.run("DELETE FROM calendar_feeds");
+  void ended; void voice;
+
+  const done = await admin.post('/api/backup/restore', fileOf(file));
+  expect(done.status).toBe(200);
+  expect(done.json.ended_access).toBeGreaterThan(0);
+  // The one that was on before and is in the file is on; what had been ended here stays ended.
+  expect((await script(kept).get('/api/kitchen/grocery')).status).toBe(200);
+  expect((await database.db.get<{ is_on: number }>("SELECT is_on FROM api_keys WHERE name = 'Ended'"))!.is_on).toBe(0);
+  expect((await database.db.get<{ is_on: number }>("SELECT is_on FROM personal_keys WHERE name = 'Siri'"))!.is_on).toBe(0);
+  expect((await database.db.get<{ is_on: number }>("SELECT is_on FROM webhooks WHERE name = 'Hook'"))!.is_on).toBe(0);
+  expect(await database.db.get('SELECT 1 AS x FROM ai_connections WHERE ended_at IS NULL')).toBeUndefined();
+  expect(await database.db.get('SELECT 1 AS x FROM passkeys')).toBeUndefined();
+  expect(await database.db.get('SELECT 1 AS x FROM calendar_feeds')).toBeUndefined();
+});
+
+it('on a brand-new Life Is, every key, connection, webhook, link and passkey from the file is off', async () => {
+  const { admin } = await people();
+  const donor = await openDatabase(path.join(folder, 'donor-data'), path.join(folder, 'donor-keys'));
+  await donor.db.run("INSERT INTO users (username, password_hash, is_admin, created_at) VALUES ('boss', 'scrypt$1$1$1$00$00', 1, 'now')");
+  await donor.db.run("INSERT INTO api_keys (owner_id, name, key_hash, hint, grants, created_at) VALUES (1, 'K', 'fresh-hash', 'abcd', '{}', 'now')");
+  await donor.db.run("INSERT INTO manual_shares (owner_id, token, created_at) VALUES (1, 'manual-token', 'now')");
+  const file = await makeBackup(donor.db, PASS, () => time);
+  donor.close();
+  expect((await admin.post('/api/backup/restore', fileOf(file))).status).toBe(200);
+  expect((await database.db.get<{ is_on: number }>("SELECT is_on FROM api_keys WHERE name = 'K'"))!.is_on).toBe(0);
+  expect(await database.db.get('SELECT 1 AS x FROM manual_shares')).toBeUndefined();
+});
+
+it('a provider link kept for someone turned off here survives a restore, even when the file has none for them', async () => {
+  const { admin } = await people();
+  const secondId = (await database.db.get<{ id: number }>("SELECT id FROM users WHERE username = 'second'"))!.id;
+  const file = await makeBackup(database.db, PASS, () => time); // no link in the file
+  expect((await admin.put(`/api/household/turned-off/${secondId}`, { off: true })).status).toBe(200);
+  await database.db.run("INSERT INTO user_settings (user_id, key, value) VALUES (?, 'sso_link', 'https://id.example.org|u-second')", [secondId]);
+  expect((await admin.post('/api/backup/restore', fileOf(file))).status).toBe(200);
+  expect((await database.db.get<{ value: string }>("SELECT s.value FROM user_settings s JOIN users u ON u.id = s.user_id WHERE u.username = 'second' AND s.key = 'sso_link'"))!.value).toBe('https://id.example.org|u-second');
+});
