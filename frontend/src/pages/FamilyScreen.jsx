@@ -234,7 +234,10 @@ export default function FamilyScreen({ user, onLogout }) {
 
   const load = useCallback(async () => {
     try { setShown((await axios.get('/api/family-screen', background)).data); setProblem(''); }
-    catch (err) { if (err?.response?.status !== 401) setProblem(t("Life Is can't be reached right now. The screen will try again in a minute.")); }
+    catch (err) {
+      if (err?.response?.status === 403) { setShown(null); setProblem(errorMessage(err, t('Family screen'))); } // turned off: what it showed goes too
+      else if (err?.response?.status !== 401) setProblem(t("Life Is can't be reached right now. The screen will try again in a minute."));
+    }
   }, []);
 
   useEffect(() => {

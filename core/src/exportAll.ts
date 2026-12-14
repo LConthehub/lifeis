@@ -1072,7 +1072,7 @@ async function gather(q: Queries, owner: number, today: string, out: Out): Promi
     const gave = (column: string, table: string) => `SELECT t.name FROM helper_gives g JOIN ${table} t ON t.id = g.${column} WHERE g.helper_id = ? ORDER BY g.id`;
     const chores = (await all(gave('chore_id', 'upkeep_jobs'), [u.id as number])).map((r) => str(r.name)).join('; ');
     const lists = (await all(gave('routine_id', 'routines'), [u.id as number])).map((r) => str(r.name)).join('; ');
-    signInRows.push([str(u.username), str(u.kind) === 'kid' ? 'Kid' : 'Helper', str(u.child), str(u.ends_on), shared, outside, str(u.made_by), chores, lists]);
+    signInRows.push([str(u.username), str(u.kind) === 'kid' ? 'Kid' : str(u.kind) === 'family' ? 'Family screen' : 'Helper', str(u.child), str(u.ends_on), shared, outside, str(u.made_by), chores, lists]);
   }
   out.csv('sign-ins.csv', ['Sign-in name', 'Kind', 'The child it is for', 'Last day it works', 'Shared with a helper', 'Outside services turned on for a kid', 'Made by', 'Chores given to a helper', 'Lists given to a helper'], signInRows);
 

@@ -53,6 +53,8 @@ export async function turnOffAdult(db: Db, by: number, who: number, clock: Clock
 export async function endWaysIn(tx: Queries, who: number, at: string): Promise<void> {
   await tx.run('UPDATE users SET turned_off_at = ? WHERE id = ?', [at, who]);
   await tx.run('DELETE FROM sessions WHERE user_id = ?', [who]);
+  // A family screen shows its maker's things, so it goes dark with them (familyScreen.ts refuses it until they are back on).
+  await tx.run("DELETE FROM sessions WHERE user_id IN (SELECT id FROM users WHERE made_by = ? AND kind = 'family')", [who]);
   // Their own keys, and the keys they made for a kid (the kid's sign-in is not ended, but nothing they made keeps a way in).
   await tx.run('UPDATE api_keys SET is_on = 0 WHERE owner_id = ? OR made_by = ?', [who, who]);
   await tx.run('DELETE FROM push_subscriptions WHERE user_id = ?', [who]);

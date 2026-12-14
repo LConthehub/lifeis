@@ -9,6 +9,7 @@ import { prepDue } from '../src/prep.ts';
 import { routinesDue } from '../src/routines.ts';
 import { recallsDue } from '../src/recalls.ts';
 import { turnOffAdult, turnOnAdult } from '../src/turnOff.ts';
+import { familyScreen } from '../src/familyScreen.ts';
 import { upkeep } from '../src/upkeep.ts';
 import { memoryDb } from './memoryDb.ts';
 
@@ -78,7 +79,9 @@ it('recall checks skip a turned-off adult', async () => {
 it('keys made for a kid by a turned-off adult end, and the kid sign-ins they made are named so the admin can change those passwords', async () => {
   const kid = await person('kiddo', `kid,${jo}`);
   const helper = await person('sitter', `helper,${jo}`);
-  await person('hallway', `family,${jo}`);
+  const hallway = await person('hallway', `family,${jo}`);
+  expect((await familyScreen(db, hallway, clock).week()).lines).toEqual([]);
+  await db.run("INSERT INTO sessions (user_id, token_hash, expires_at, created_at) VALUES (?, 'screen', '2099-01-01', 'now')", [hallway]);
   await db.run("INSERT INTO api_keys (owner_id, made_by, name, key_hash, hint, grants, created_at) VALUES (?, ?, 'Kid key', 'h1', 'abcd', '{}', 'now')", [kid, jo]);
   await db.run("INSERT INTO api_keys (owner_id, name, key_hash, hint, grants, created_at) VALUES (?, 'Mine', 'h2', 'abcd', '{}', 'now')", [jo]);
   await db.run("INSERT INTO api_keys (owner_id, name, key_hash, hint, grants, created_at) VALUES (?, 'Not theirs', 'h3', 'abcd', '{}', 'now')", [admin]);
@@ -86,6 +89,9 @@ it('keys made for a kid by a turned-off adult end, and the kid sign-ins they mad
   expect((await db.all<{ name: string; is_on: number }>('SELECT name, is_on FROM api_keys ORDER BY id')).map((k) => [k.name, k.is_on])).toEqual([['Kid key', 0], ['Mine', 0], ['Not theirs', 1]]);
   // Their kid and helper sign-ins keep working (they are not ended), and the admin is told whose passwords to change.
   expect(done.change_passwords.sort()).toEqual(['hallway', 'kiddo', 'sitter']);
+  // A family screen shows its maker's things: it is signed out and shows nothing until they are back on.
+  expect(await db.get('SELECT 1 AS x FROM sessions WHERE user_id = ?', [hallway])).toBeUndefined();
+  await expect(familyScreen(db, hallway, clock).week()).rejects.toThrow('turned off');
   expect(await db.get('SELECT 1 AS x FROM users WHERE id IN (?, ?) AND turned_off_at IS NOT NULL', [kid, helper])).toBeUndefined();
 });
 

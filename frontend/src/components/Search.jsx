@@ -4,7 +4,7 @@ import { Link, useNavigate } from 'react-router-dom';
 import axios from 'axios';
 import { buttonClass, quietButtonClass, useDialogFocus } from './ui';
 import { readSafeQuestion } from './SafeFor';
-import { t } from '../lang.js';
+import { t, said as sayIt } from '../lang.js';
 import { saidResultDetail } from '../saidLines.js';
 import { Mark } from './Icon';
 import { PHONE_VOICE, phoneListen, phoneStopListening, phoneVoiceCan, phoneVoiceOn, setPhoneVoiceOn } from '../device/phoneVoice';

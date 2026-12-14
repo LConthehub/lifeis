@@ -51,6 +51,7 @@ export default {
   "Life Is needs the microphone for voice search. You can allow it for Life Is in your phone's settings.": 'Life Is necesita el micrófono para la búsqueda por voz. Puedes permitirlo para Life Is en los ajustes de tu teléfono.',
   "Didn't catch that. Tap the mic to try again, or type instead.": 'No se entendió. Toca el micrófono para intentarlo de nuevo, o escribe.',
   'Voice search is off. You can turn it on from the mic in search.': 'La búsqueda por voz está desactivada. Puedes activarla con el micrófono de la búsqueda.',
+  'The person who made this family screen is turned off. Someone in charge can make a new one.': 'Quien creó esta pantalla familiar está desactivado. Alguien a cargo puede crear una nueva.',
   'This is only for a family screen.': 'Esto es solo para una pantalla familiar.',
   'Paste what MealBoard sent first': 'Primero pega lo que envió MealBoard',
   "That's too much to paste at once. Paste it in parts.": 'Es demasiado para pegar de una vez. Pégalo por partes.',
