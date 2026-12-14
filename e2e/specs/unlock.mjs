@@ -182,6 +182,9 @@ say('made PC numbers are valid and not all the same', isPcNumber(newPcNumber()) 
 page = phonePage;
 await page.evaluate(() => localStorage.removeItem('lifeis.stand-in-google-add-windows'));
 await page.evaluate(() => window.lifeisApp.unlock.check()); await wait(800);
+// Like the unlock itself, it ends only after three empty answers over at least 3 days.
+await page.evaluate(() => { for (const k of Object.keys(localStorage)) if (k.includes('empty_since')) localStorage.setItem(k, JSON.stringify(new Date(Date.now() - 4 * 86400000).toISOString())); });
+await page.evaluate(async () => { await window.lifeisApp.unlock.check(); await window.lifeisApp.unlock.check(); }); await wait(800);
 await page.goto(base + '/settings/data'); await wait(1500);
 say('a refunded add-on is offered again, and the phone stays unlocked', await page.getByRole('button', { name: 'Add the Windows version' }).isVisible() && (await page.locator('[data-access="unlocked"]').count()) > 0);
 console.log(bad.length ? 'PROBLEMS SEEN:\n' + [...new Set(bad)].join('\n') : 'no page errors');

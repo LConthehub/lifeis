@@ -69,7 +69,7 @@ check('Keep it closes the question and keeps the box and the date', !(await ask.
 await page.route(/\/api\/calendar\/events\/\d+$/, (route) => (route.request().method() === 'DELETE' ? route.abort() : route.continue()));
 await dialog.getByRole('button', { name: 'Remove', exact: true }).click(); await wait(300);
 await dialog.getByRole('button', { name: 'Yes, remove it' }).click(); await wait(900);
-check('a remove that fails keeps the box open and says "That wasn\'t removed. Try again."', await dialog.isVisible() && /That wasn.t removed\. Try again\./.test(flat(await dialog.innerText())) && await dialog.getByRole('alert').isVisible());
+check('a remove that cannot reach Life Is keeps the box open and says so', await dialog.isVisible() && /Life Is can.t be reached right now\./.test(flat(await dialog.innerText())) && await dialog.getByRole('alert').isVisible());
 check('and the date is still there', await there(made.json.id));
 await page.unroute(/\/api\/calendar\/events\/\d+$/);
 // The server's own reason, when it gives one.

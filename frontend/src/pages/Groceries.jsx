@@ -85,7 +85,7 @@ export default function Groceries() {
   const loadWish = useCallback(() => axios.get('/api/wishlist').then(({ data }) => setWish(data)).catch(() => setWish({ people: [], unavailable: true })), []);
   const loadShop = useCallback(() => axios.get('/api/shopping').then(({ data }) => setShop(data)).catch(() => {}), []);
   const loadHome = useCallback(() => axios.get('/api/kitchen/grocery/at-home').then(({ data }) => { setHome(data); return data; }).catch(() => []), []);
-  const load = useCallback(() => { axios.get('/api/kitchen/grocery').then(({ data }) => setItems(data)).catch(() => setItems([])); loadShop(); loadHome(); loadNext(); loadWish(); }, [loadShop, loadHome, loadNext, loadWish]);
+  const load = useCallback(() => { axios.get('/api/kitchen/grocery').then(({ data }) => setItems(data)).catch(() => setItems((shown) => shown ?? [])) /* a lost connection leaves the list as it was */; loadShop(); loadHome(); loadNext(); loadWish(); }, [loadShop, loadHome, loadNext, loadWish]);
   useEffect(() => { load(); }, [load]);
   // Meals from today on that were typed in by name. They put nothing on the list, and an empty list says so.
   const [noRecipe, setNoRecipe] = useState([]);

@@ -21,13 +21,18 @@ await page.getByRole('button', { name: 'Sign in' }).click(); await wait(1500);
 // ---------- Groceries, with no connection ----------
 await page.goto(base + '/groceries'); await wait(1500);
 const box = page.getByLabel('Add to the list');
+await box.fill('Apples'); await box.press('Enter'); await wait(1200);
 await box.fill('Pears');
 await context.setOffline(true);
 await box.press('Enter'); await wait(900);
-say('Groceries: one bar says Life Is cannot be reached, and what to do', (await bars()) === 1 && /can't be reached right now/.test(await page.locator('[data-unreached]').innerText()));
 await page.screenshot({ path: shots + '/unreached-groceries-375.png' });
 const seen = (await page.locator('body').innerText()).match(/can't be reached right now/g) ?? [];
-say('the same words are not shown a second time by the page', seen.length === 1);
+say('Groceries: an add that cannot reach Life Is says so once, on the page, with no bar as well', seen.length === 1 && (await bars()) === 0);
+// Taking a line off has no message of its own, so the shared bar speaks.
+await page.getByRole('button', { name: 'Remove Apples' }).click(); await wait(900);
+say('a remove that cannot reach Life Is brings one bar that says so, and what to do', (await bars()) === 1 && /can't be reached right now/.test(await page.locator('[data-unreached]').innerText()));
+say('and the list stays on the screen', /Apples/.test(await page.locator('main').innerText()));
+await page.screenshot({ path: shots + '/unreached-remove-375.png' });
 await page.locator('[data-unreached]').getByRole('button', { name: 'Close' }).click(); await wait(300);
 say('Close takes the bar away', (await bars()) === 0);
 await context.setOffline(false);

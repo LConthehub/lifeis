@@ -48,6 +48,22 @@ describe('when Life Is cannot be reached', () => {
     expect(s.added).toHaveLength(0);
   });
 
+  it('says nothing more when the page told of one failure and a second request failed in the same moment', async () => {
+    const s = stand();
+    installReach({ axios: s.axios, document: s.document, window: {} });
+    const err = down(s.start({ url: '/api/kitchen/grocery', method: 'post' }));
+    await s.fail(down(s.start({ url: '/api/kitchen/grocery', method: 'get' })));
+    await s.fail(err);
+    markTold(err);
+    vi.advanceTimersByTime(500);
+    expect(s.added).toHaveLength(0);
+    // Later, a new failure nobody told of is said as usual.
+    vi.advanceTimersByTime(5000);
+    await s.fail(down(s.start({ url: '/api/kitchen/grocery/3', method: 'delete' })));
+    vi.advanceTimersByTime(500);
+    expect(s.added).toHaveLength(1);
+  });
+
   it('treats a proxy that answers 502, 503 or 504 as not reached, and an ordinary refusal as not', async () => {
     const s = stand();
     installReach({ axios: s.axios, document: s.document, window: {} });

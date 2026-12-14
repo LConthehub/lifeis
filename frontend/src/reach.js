@@ -23,11 +23,16 @@ const isUnreached = (err) => {
 };
 export { isUnreached };
 
+/** When a page last said itself that Life Is can't be reached. */
+let toldUnreachedAt = -Infinity;
 /** A page showed this failure itself, so the shared bar stays quiet for it. */
 export function markTold(err) {
+  if (isUnreached(err)) toldUnreachedAt = Date.now();
   if (err && typeof err === 'object') { try { err.toldAlready = true; } catch { /* a frozen error: the bar may repeat it */ } }
 }
 
+/** Failures this close together (ms) are one lost connection. */
+const SAME_MOMENT = 1000;
 const reads = new Set(['get', 'head', 'options']);
 const quiet = (config) => !config || config.quiet === true || config.headers?.['X-Background'] === '1' || /^\/api\/(auth\/active|auth\/logout)/.test(String(config.url ?? ''));
 const ours = (config) => typeof config?.url === 'string' && config.url.startsWith('/api/') && !config.baseURL;
@@ -38,6 +43,7 @@ const copyError = (err, config) => {
 };
 
 export function installReach({ axios, document, window, t = (x) => x, lockAfterMs = 150, lockMostMs = 12_000, barMs = 10_000, waitMs = 400 }) {
+  toldUnreachedAt = -Infinity;
   let sending = 0;
   let pressed = null; // the button or form the person just used, until the change it starts is sent
   const holds = new Map(); // element -> how many changes it is waiting for
@@ -124,7 +130,14 @@ export function installReach({ axios, document, window, t = (x) => x, lockAfterM
     const change = !reads.has(String(config.method ?? 'get').toLowerCase());
     if (!unreached && !(change && typeof detail === 'string')) return Promise.reject(err);
     // After a moment, so a page that shows its own message (and says so) is the only one that speaks.
-    setTimeout(() => { if (!err.toldAlready) { err.toldAlready = true; say(unreached ? t(UNREACHED) : detail); } }, waitMs);
+    // The same lost connection can fail two requests at once (an add, and the suggestions under the box): one message is enough.
+    const failedAt = Date.now();
+    setTimeout(() => {
+      if (err.toldAlready) return;
+      err.toldAlready = true;
+      if (unreached && toldUnreachedAt >= failedAt - SAME_MOMENT) return;
+      say(unreached ? t(UNREACHED) : detail);
+    }, waitMs);
     return Promise.reject(err);
   });
 
