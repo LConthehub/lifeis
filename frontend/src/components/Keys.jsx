@@ -3,7 +3,7 @@ import axios from 'axios';
 import { CopyLine } from './Copy';
 import { Field, inputClass, buttonClass, quietButtonClass, cardClass, errorMessage } from './ui';
 import { onDevice, serverOrigin } from '../where';
-import { dateLocale, t } from '../lang.js';
+import { dateLocale, t, said } from '../lang.js';
 import { rich } from './Rich';
 
 // Personal keys, in Settings: a named key for a voice shortcut (Siri Shortcuts), good for a short list of things.
@@ -106,7 +106,7 @@ export function PersonalKeys() {
               </div>
               <p className="text-xs text-gray-600 dark:text-life-200">{rich(t('Ends in {hint}'), { hint: <span className="font-mono">{key.hint}</span> })} · {dayText(key.last_used_on)}. {stopText(key.stops_on)}</p>
               <ul className="list-disc space-y-0.5 pl-5 text-sm text-gray-700 dark:text-life-100" aria-label={t('What {name} can do', { name: key.name })}>
-                {key.says.map((says) => <li key={says}>{says}</li>)}
+                {key.says.map((says) => <li key={says}>{said(says)}</li>)}
               </ul>
               {removing === key.id ? (
                 <div className="flex flex-wrap items-center gap-2">
@@ -141,7 +141,7 @@ export function PersonalKeys() {
             {state.actions.map((a) => (
               <label key={a.id} className="flex min-h-[44px] items-center gap-3 text-sm text-gray-800 dark:text-life-50">
                 <input type="checkbox" checked={can.includes(a.id)} onChange={() => toggle(a.id)} className="h-5 w-5" />
-                {a.says}
+                {said(a.says)}
               </label>
             ))}
           </fieldset>

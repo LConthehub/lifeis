@@ -9,7 +9,7 @@ import { RoutineSheet } from '../print/FilledSheets';
 import { PrintMenu } from '../print/PrintFrame';
 import { useSignInKind } from '../components/signInKind';
 import Modal, { Field, inputClass, buttonClass, quietButtonClass, cardClass, errorMessage, HowThisWorks, MoreTools } from '../components/ui';
-import { plural, t } from '../lang.js';
+import { plural, t, said } from '../lang.js';
 
 /**
  * Routines: the page where they are made and changed. Using them (ticking, going through one) is on the front
@@ -392,10 +392,10 @@ export default function RoutinesPage() {
             {offered.map((s) => (
               <li key={s.slug} className="flex flex-wrap items-center gap-2 py-2" data-starter={s.slug}>
                 <div className="min-w-0 flex-1">
-                  <span className="block break-words text-sm font-medium text-gray-800 dark:text-life-50">{s.name}</span>
-                  <span className="block text-xs text-gray-500 dark:text-life-300">{s.about} {s.times.map((t) => `${t.name} (${t.steps.length})`).join(', ')}</span>
+                  <span className="block break-words text-sm font-medium text-gray-800 dark:text-life-50">{said(s.name)}</span>
+                  <span className="block text-xs text-gray-500 dark:text-life-300">{said(s.about)} {s.times.map((t) => `${said(t.name)} (${t.steps.length})`).join(', ')}</span>
                 </div>
-                <button type="button" onClick={() => addStarter(s.slug)} className={`${quietButtonClass} min-h-[44px]`} aria-label={t('Add {name}', { name: s.name })}>{t('Add')}</button>
+                <button type="button" onClick={() => addStarter(s.slug)} className={`${quietButtonClass} min-h-[44px]`} aria-label={t('Add {name}', { name: said(s.name) })}>{t('Add')}</button>
               </li>
             ))}
           </ul>
@@ -492,10 +492,10 @@ export function PetRoutines({ pet }) {
               {offered.map((s) => (
                 <li key={s.slug} className="flex flex-wrap items-center gap-2 py-2" data-starter={s.slug}>
                   <div className="min-w-0 flex-1">
-                    <span className="block break-words text-sm text-gray-800 dark:text-life-50">{s.name}</span>
-                    <span className="block text-xs text-gray-500 dark:text-life-300">{s.times.map((t) => `${t.name}: ${t.steps.map((x) => x.words.toLowerCase()).join(', ')}`).join(' · ')}</span>
+                    <span className="block break-words text-sm text-gray-800 dark:text-life-50">{said(s.name)}</span>
+                    <span className="block text-xs text-gray-500 dark:text-life-300">{s.times.map((t) => `${said(t.name)}: ${t.steps.map((x) => said(x.words).toLowerCase()).join(', ')}`).join(' · ')}</span>
                   </div>
-                  <button type="button" onClick={() => add(s.slug)} className={`${quietButtonClass} min-h-[44px]`} aria-label={t('Add {name} for {pet}', { name: s.name, pet: pet.name })}>{t('Add')}</button>
+                  <button type="button" onClick={() => add(s.slug)} className={`${quietButtonClass} min-h-[44px]`} aria-label={t('Add {name} for {pet}', { name: said(s.name), pet: pet.name })}>{t('Add')}</button>
                 </li>
               ))}
             </ul>

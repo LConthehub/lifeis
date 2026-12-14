@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import axios from 'axios';
 import { buttonClass, errorMessage } from './ui';
-import { t } from '../lang.js';
+import { t, said } from '../lang.js';
 
 const row = (on) => `flex min-h-[44px] cursor-pointer items-start gap-3 rounded-lg border px-3 py-2 text-sm ${on ? 'border-life-300 bg-life-50 dark:border-life-500 dark:bg-life-700' : 'border-gray-200 dark:border-life-700'}`;
 
@@ -41,7 +41,7 @@ export default function PartsSwitches({ onSaved }) {
         {profile.features.map((f) => (
           <label key={f.key} className={row(on.includes(f.key))}>
             <input type="checkbox" checked={on.includes(f.key)} disabled={!may} onChange={() => toggle(f.key)} className="mt-0.5 h-5 w-5 shrink-0 accent-life-600" data-part={f.key} />
-            <span><span className="block font-medium text-gray-800 dark:text-life-50">{f.label}</span><span className="block text-xs text-gray-600 dark:text-life-200">{f.about}</span></span>
+            <span><span className="block font-medium text-gray-800 dark:text-life-50">{said(f.label)}</span><span className="block text-xs text-gray-600 dark:text-life-200">{said(f.about)}</span></span>
           </label>
         ))}
       </div>

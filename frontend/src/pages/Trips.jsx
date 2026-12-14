@@ -6,7 +6,7 @@ import Icon from '../components/Icon';
 import { money } from '../components/Budget';
 import Modal, { Field, inputClass, buttonClass, quietButtonClass, cardClass, errorMessage, fromDateInput, toDateInput } from '../components/ui';
 import { Heading, Hint, Remove, Tick } from './Holidays';
-import { dateLocale, plural, t, tIn } from '../lang.js';
+import { dateLocale, plural, t, tIn, said as sayIt } from '../lang.js';
 import { rich } from '../components/Rich';
 
 const API = '/api/plans/trips';
@@ -64,7 +64,7 @@ export default function TripsPage() {
               <span className="text-xs text-gray-500 dark:text-life-300">
                 {[trip.parts.length ? partWord(trip.parts) : t('A plain trip'), trip.latest ? dayText(trip.latest.day) : null, trip.years.length > 1 ? t('{n} years kept', { n: trip.years.length }) : null, trip.private ? t('private') : null].filter(Boolean).join(' · ')}
               </span>
-              {trip.next && <span className="text-sm text-gray-700 dark:text-life-100">{trip.next}</span>}
+              {trip.next && <span className="text-sm text-gray-700 dark:text-life-100">{sayIt(trip.next)}</span>}
             </button>
             <div className="flex flex-wrap gap-2">
               <button type="button" onClick={() => setEditing(trip)} className={quiet} aria-label={t('Change {name}', { name: trip.name })}>{t('Change')}</button>

@@ -59,4 +59,5 @@ export default {
   'Saved|kept': 'Guardado',
   'fishing|season': 'pesca',
   'hunting|season': 'caza',
+  'opens its choices': 'abre sus opciones',
 };

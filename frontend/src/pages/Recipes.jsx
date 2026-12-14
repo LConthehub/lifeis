@@ -19,7 +19,7 @@ import AiBadge from '../components/AiBadge';
 import { StarBadges, StarButtons, StarMark } from '../components/RecipeStars';
 import { useSignInKind } from '../components/signInKind';
 import { LineFlags, RecipeMark, useFlaggedRecipes, useRecipeFlags } from '../components/Allergies';
-import { t } from '../lang.js';
+import { t, said } from '../lang.js';
 import { rich } from '../components/Rich';
 import { photoHandoff } from '../photoHandoff';
 import { PhotoKindLine } from '../components/PhotoChoice';
@@ -174,7 +174,7 @@ function FromWeb({ onDraft }) {
   return (
     <form onSubmit={submit} className="space-y-3">
       <Field label={t("The recipe's web address")}><input required type="url" inputMode="url" autoFocus value={url} onChange={(e) => setUrl(e.target.value)} placeholder="https://…" className={inputClass} /></Field>
-      {about && <p className="text-xs text-gray-500 dark:text-life-300"><span className="font-medium">{t('What this does:')}</span> {about.service.sends}</p>}
+      {about && <p className="text-xs text-gray-500 dark:text-life-300"><span className="font-medium">{t('What this does:')}</span> {said(about.service.sends)}</p>}
       {error && <p className="text-sm text-red-600">{error}</p>}
       <div className="flex justify-end"><button type="submit" disabled={busy} className={buttonClass}>{busy ? t('Reading the page…') : t('Read it')}</button></div>
     </form>

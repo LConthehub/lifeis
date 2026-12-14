@@ -8,11 +8,12 @@ import { PlanGoal } from '../components/Goals';
 import DatePlan from '../components/DatePlan';
 import { JobPicker, Traditions, WhenWhere, timesText } from '../components/PlanCards';
 import { timesInWords } from '../clock';
+import { entryDetail, entryTitle } from '../saidLines.js';
 import { Basics, Budget, Countdown, Decor, Ending, Gifts, GivenToYou, Heading, Hint, LastNote, NextYear, People, Remove, RuleFields, Shopping, ruleBody, ruleStart } from './Holidays';
 import { After, Ammo, Booking, BringList, CampChecks, Cost, Harvest, Licenses, Seasons, Tackle, TripBasics, TripEnding, TripNextYear } from './Trips';
 import { BulkBar, PickBox, SelectButton, TagFilter, TagPicker, saveTags, useSelecting } from '../components/tags';
 import Modal, { Field, inputClass, buttonClass, quietButtonClass, cardClass, errorMessage, toDateInput, fromDateInput, MoreTools } from '../components/ui';
-import { dateLocale, plural, t } from '../lang.js';
+import { dateLocale, plural, t, said } from '../lang.js';
 import { rich } from '../components/Rich';
 
 const ENTRY_ICONS = { meal: 'meal', session: 'session', media: 'media' };
@@ -261,7 +262,7 @@ export default function PlansPage() {
               <span className="block text-xs text-gray-500 dark:text-life-300">
                 {[spanText(l), l.yearly && t('Yearly')].filter(Boolean).join(' · ')}
               </span>
-              {(l.next || l.not_started) && <span className="mt-0.5 block text-xs text-gray-700 dark:text-life-100">{l.not_started ? t('Not started yet: start from last year') : l.next}</span>}
+              {(l.next || l.not_started) && <span className="mt-0.5 block text-xs text-gray-700 dark:text-life-100">{l.not_started ? t('Not started yet: start from last year') : said(l.next)}</span>}
             </span>
             {awayText(l) && <span className="flex-none text-xs text-gray-500 dark:text-life-300">{awayText(l)}</span>}
           </Link>
@@ -339,11 +340,11 @@ function PlanForm({ plan, onDone }) {
           <div className="grid grid-cols-2 gap-2">
             {starts.map((s) => (
               <label key={s.key} className={`flex min-h-[44px] cursor-pointer items-center gap-2 rounded-lg border px-3 text-sm ${start === s.key ? 'border-life-600 bg-life-50 font-semibold text-life-800 dark:bg-life-700 dark:text-life-50' : 'border-life-200 text-gray-700 dark:border-life-600 dark:text-life-100'}`}>
-                <input type="radio" name="plan-start" checked={start === s.key} onChange={() => pick(s)} className="h-5 w-5 accent-life-600" /> {s.label}
+                <input type="radio" name="plan-start" checked={start === s.key} onChange={() => pick(s)} className="h-5 w-5 accent-life-600" /> {said(s.label)}
               </label>
             ))}
           </div>
-          {picked && <p className="text-xs text-gray-500 dark:text-life-300">{t('Starts with: {parts}. You can change the parts later.', { parts: picked.parts.join(', ') })}</p>}
+          {picked && <p className="text-xs text-gray-500 dark:text-life-300">{t('Starts with: {parts}. You can change the parts later.', { parts: picked.parts.map((part) => said(part)).join(', ') })}</p>}
         </fieldset>
       )}
       <Field label={t('What it is *')}><input required autoFocus={!plan.id} value={form.name} onChange={set('name')} placeholder={t('e.g. Thanksgiving, Saturday sewing')} className={inputClass} /></Field>
@@ -462,7 +463,7 @@ function SavedPlanPage() {
       {uses('budget') && <PlanGoal kind="plan" id={plan.id} />}
       {short.length > 0 && plan.when !== 'past' && uses('bring') && (
         <ul className="space-y-1 rounded-lg bg-honey-100 px-3 py-2 text-sm text-honey-700">
-          {short.map((i) => <li key={i.id}>{i.label}: {i.short}</li>)}
+          {short.map((i) => <li key={i.id}>{i.label}: {said(i.short)}</li>)}
         </ul>
       )}
 
@@ -516,7 +517,7 @@ function SavedPlanPage() {
                             {i.on_week ? <><Icon of="date" /> {onWeekText(i.on_week)}</> : t('Not on the week yet: put it on')}
                           </button>
                         )}
-                        {i.short && <span className="block text-xs text-honey-700">{i.short}</span>}
+                        {i.short && <span className="block text-xs text-honey-700">{said(i.short)}</span>}
                       </span>
                       <button type="button" onClick={() => act(() => axios.delete(`/api/plans/items/${i.id}`))} aria-label={t('Take {label} off the plan', { label: i.label })} className="min-h-[44px] min-w-[44px] text-gray-400 hover:text-red-600">×</button>
                     </li>
@@ -538,7 +539,7 @@ function SavedPlanPage() {
                 <li key={`${e.kind}-${i}`}>
                   <Link to={e.link || '/calendar'} className="flex items-baseline gap-2 text-sm hover:underline">
                     <Icon of={ENTRY_ICONS[e.kind]} />
-                    <span className="flex-1 text-gray-800 dark:text-life-50">{e.title}{e.detail && <span className="ml-2 text-xs text-gray-500 dark:text-life-300">{timesInWords(e.detail)}</span>}</span>
+                    <span className="flex-1 text-gray-800 dark:text-life-50">{entryTitle(e)}{e.detail && <span className="ml-2 text-xs text-gray-500 dark:text-life-300">{timesInWords(entryDetail(e))}</span>}</span>
                     {plan.end_day !== plan.start_day && <span className="text-xs text-gray-500 dark:text-life-300">{fromDateInput(e.day).toLocaleDateString(dateLocale(), { weekday: 'short', day: 'numeric' })}</span>}
                   </Link>
                 </li>

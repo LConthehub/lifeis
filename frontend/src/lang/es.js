@@ -51,7 +51,7 @@ export default {
 
   // Settings.
   'Language': 'Idioma',
-  'Spanish covers the menus, Home and the kitchen. Russian and Turkish cover the menus and Groceries. The rest stays in English.': 'El español cubre los menús, Inicio y la cocina. El ruso y el turco cubren los menús y Compras. Lo demás sigue en inglés.',
+  'Spanish covers every screen. Russian and Turkish cover the menus and Groceries, and the rest stays in English.': 'El español cubre todas las pantallas. El ruso y el turco cubren los menús y Compras, y lo demás sigue en inglés.',
 
   // Groceries: the top of the page.
   'Price tag': 'Etiqueta',

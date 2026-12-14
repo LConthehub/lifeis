@@ -21,7 +21,7 @@ import { stickerCode } from './Places';
 import Modal, { Field, inputClass, buttonClass, quietButtonClass, cardClass, errorMessage, toDateInput, minutesText, MoreTools } from '../components/ui';
 import { searchNow } from '../browserDemo.js';
 import { rich } from '../components/Rich';
-import { plural, t } from '../lang.js';
+import { plural, t, said as sayIt } from '../lang.js';
 
 export const TYPES = [['film', 'Films', 'film', 'Film'], ['show', 'Shows', 'show', 'Show'], ['music', 'Music', 'music', 'Music'], ['book', 'Books', 'book', 'Book'], ['game', 'Games', 'game', 'Game'], ['other', 'Other', 'other', 'Something else']];
 const typeOf = (type) => TYPES.find(([id]) => id === type) || TYPES[5];
@@ -382,7 +382,7 @@ async function lookUp(code) {
   if (!can[which]) {
     if (!can.available) return {};
     const service = isbn ? can.service : can.title_services;
-    return { offer: { which, name: service.name, sends: service.sends } };
+    return { offer: { which, name: sayIt(service.name), sends: sayIt(service.sends) } };
   }
   try {
     if (isbn) {

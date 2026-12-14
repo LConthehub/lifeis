@@ -35,7 +35,7 @@ import HomeboxIn from '../components/HomeboxIn';
 import ServiceRow from '../components/ServiceRow';
 import { rich } from '../components/Rich';
 import { TickerSwitch } from '../components/Ticker';
-import { LANGUAGES, dateLocale, language, plural, setLanguage, t } from '../lang.js';
+import { LANGUAGES, dateLocale, language, plural, setLanguage, t, said as sayIt } from '../lang.js';
 
 const IDLE_TEXT = { 5: t('5 minutes'), 15: t('15 minutes'), 30: t('30 minutes'), 60: t('1 hour'), 120: t('2 hours'), 480: t('8 hours'), 0: t('Stay signed in') };
 
@@ -203,7 +203,7 @@ function Look() {
             {LANGUAGES.map(([code, name]) => <option key={code} value={code} lang={code}>{name}</option>)}
           </select>
         </label>
-        <p className="mt-1 text-xs text-gray-600 dark:text-life-200">{t('Spanish covers the menus, Home and the kitchen. Russian and Turkish cover the menus and Groceries. The rest stays in English.')}</p>
+        <p className="mt-1 text-xs text-gray-600 dark:text-life-200">{t('Spanish covers every screen. Russian and Turkish cover the menus and Groceries, and the rest stays in English.')}</p>
       </div>
       <TickerSwitch />
     </Titled>
@@ -389,7 +389,7 @@ function SnapSetting() {
   return (
     <Titled title={t('SNAP / EBT')} hint={t('Adds a small SNAP tag to groceries that usually count. Off until you turn it on.')}>
       {snap && <OnOffBox name="snap-on" label={t('Show SNAP tags')} checked={snap.on} onChange={turn} disabled={!snap.can_change} why={t('Only a person in charge can change this.')} />}
-      <p className="mt-2 text-xs text-gray-500 dark:text-life-300" data-snap-words>{t('It is one setting for the whole household.')} {snap?.line}</p>
+      <p className="mt-2 text-xs text-gray-500 dark:text-life-300" data-snap-words>{t('It is one setting for the whole household.')} {sayIt(snap?.line)}</p>
       <HowThisWorks>
         <p>{t("Life Is goes by the USDA's general rules on food types. Food you make at home counts. Hot prepared food, alcohol, tobacco, vitamins and supplements, and things that are not food do not. When Life Is can't tell, it shows no tag.")}</p>
         <p className="mt-2">{t("Tap a grocery line, or open a pantry food, to say it counts or doesn't. Only that fix is kept.")}</p>
@@ -447,7 +447,7 @@ function RecipeBooksSetting() {
         {error && <p className="text-sm text-red-600">{error}</p>}
         <p className="mt-2 text-xs text-gray-500 dark:text-life-300">{t('Recipes from your books stay private to your household.')}</p>
         <HowThisWorks>
-          <p>{s.service.sends} {t('Only books up to {mb} MB, and only books without DRM.', { mb: s.most_mb })}</p>
+          <p>{sayIt(s.service.sends)} {t('Only books up to {mb} MB, and only books without DRM.', { mb: s.most_mb })}</p>
           <p>{t('Recipes are found by plain rules, with no AI: a part with ingredients, then steps. Pictures in the book are left out.')}</p>
           <p>{t('Adults can bring a book in. A person in charge turns this on or off. Kids and helpers cannot.')}</p>
         </HowThisWorks>
@@ -849,7 +849,7 @@ function WeatherService() {
   return (
     <ServiceRow icon="weather" title={t('Weather')} line={t('Shows the forecast for your town on the front page.')} on={on} anchors={['weather']}>
       <p className="mt-1 text-sm text-gray-600 dark:text-life-100">
-        {rich(t('From {service}, a free weather service.'), { service: <a href={w.service.site} target="_blank" rel="noreferrer" className="underline">{w.service.name}</a> })} <span className="font-medium">{t("What it's sent:")}</span> {w.service.sends}
+        {rich(t('From {service}, a free weather service.'), { service: <a href={w.service.site} target="_blank" rel="noreferrer" className="underline">{w.service.name}</a> })} <span className="font-medium">{t("What it's sent:")}</span> {sayIt(w.service.sends)}
       </p>
       {!w.available ? <p className="mt-2 text-sm text-gray-500 dark:text-life-300">{t("This copy of Life Is isn't set up to reach outside, so the weather can't be turned on.")}</p> : (
         <div className="mt-2 space-y-2">
@@ -949,7 +949,7 @@ function MailService() {
   };
   return (
     <ServiceRow icon="email" title={t('Email')} line={t('Reads and answers your inbox, with any provider that lets mail programs in.')} on={on} anchors={['mail']}>
-      <p className="mt-1 text-sm text-gray-600 dark:text-life-100">{t('Works with any provider that lets mail programs in (IMAP and SMTP).')} <span className="font-medium">{t('What it does:')}</span> {setup.service.sends}</p>
+      <p className="mt-1 text-sm text-gray-600 dark:text-life-100">{t('Works with any provider that lets mail programs in (IMAP and SMTP).')} <span className="font-medium">{t('What it does:')}</span> {sayIt(setup.service.sends)}</p>
       {!setup.available ? <p className="mt-2 text-sm text-gray-500 dark:text-life-300">{t("This copy of Life Is isn't set up to reach outside, so email can't be turned on.")}</p> : (
         <div className="mt-2 space-y-2">
           <OnOffBox name="mail-on" label={t('Turn on email')} checked={on || opening} onChange={check} />
@@ -1037,7 +1037,7 @@ function OtherCalendarsService() {
         <span className={`rounded px-1.5 text-[11px] ${on ? 'bg-life-100 text-life-700' : 'bg-gray-100 text-gray-600'}`}>{on ? t('On') : t('Off')}</span>
       </div>
       <p className="mt-1 text-sm text-gray-600 dark:text-life-100">
-        {t('Shows a work calendar, or any calendar that has a link, beside your own.')} <span className="font-medium">{t('What it does:')}</span> {o.service.sends}
+        {t('Shows a work calendar, or any calendar that has a link, beside your own.')} <span className="font-medium">{t('What it does:')}</span> {sayIt(o.service.sends)}
       </p>
       {!o.available ? <p className="mt-2 text-sm text-gray-500 dark:text-life-300">{t("This copy of Life Is isn't set up to reach outside, so this can't be turned on.")}</p> : (
         <div className="mt-2 space-y-2">
@@ -1097,7 +1097,7 @@ function BookLookupService() {
     <ServiceRow icon="cart" title={t('Grocery lookups')} line={t("Fills in a product's name when you scan a package it hasn't seen.")} on={l.groceries} anchors={['lookups', 'lookups-groceries']}>
       <p className="mt-1 text-sm text-gray-600 dark:text-life-100">
         {rich(t("Scan a package Life Is hasn't seen and its name is filled in for you to check, from {service}."), { service: <a href={l.grocery_service.site} target="_blank" rel="noreferrer" className="underline">{l.grocery_service.name}</a> })}
-        {' '}<span className="font-medium">{t("What it's sent:")}</span> {l.grocery_service.sends} {t('Scanning works without it; you just type the name yourself the first time.')}
+        {' '}<span className="font-medium">{t("What it's sent:")}</span> {sayIt(l.grocery_service.sends)} {t('Scanning works without it; you just type the name yourself the first time.')}
       </p>
       {!l.available ? <p className="mt-2 text-sm text-gray-500 dark:text-life-300">{t("This copy of Life Is isn't set up to reach outside, so this can't be turned on.")}</p>
         : <OnOffBox name="lookup-groceries" label={t('Turn on grocery lookups')} checked={l.groceries} onChange={turnGroceries} />}
@@ -1105,7 +1105,7 @@ function BookLookupService() {
     <ServiceRow icon="book" title={t('Book lookups')} line={t("Fills in a book's title and author when you scan a new book.")} on={l.books} anchors={['lookups', 'lookups-books']}>
       <p className="mt-1 text-sm text-gray-600 dark:text-life-100">
         {rich(t("Scan a book you don't have yet and its title and author are filled in for you to check, from {service}."), { service: <a href={l.service.site} target="_blank" rel="noreferrer" className="underline">{l.service.name}</a> })}
-        {' '}<span className="font-medium">{t("What it's sent:")}</span> {l.service.sends}
+        {' '}<span className="font-medium">{t("What it's sent:")}</span> {sayIt(l.service.sends)}
       </p>
       {!l.available ? <p className="mt-2 text-sm text-gray-500 dark:text-life-300">{t("This copy of Life Is isn't set up to reach outside, so this can't be turned on.")}</p>
         : <OnOffBox name="lookup-books" label={t('Turn on book lookups')} checked={l.books} onChange={turn} />}
@@ -1113,7 +1113,7 @@ function BookLookupService() {
     <ServiceRow icon="film" title={t('Film, music and game lookups')} line={t('Fills in a title when you scan a DVD, record or game.')} on={l.titles} anchors={['lookups', 'lookups-titles']}>
       <p className="mt-1 text-sm text-gray-600 dark:text-life-100">
         {rich(t("Scan a DVD, record or game you don't have yet and its title, and what it's on, are filled in for you to check, from {services}."), { services: <>{l.title_services.sites.map((s, i) => <span key={s.name}>{i > 0 && ` ${t('and')} `}<a href={s.site} target="_blank" rel="noreferrer" className="underline">{s.name}</a></span>)}</> })}
-        {' '}<span className="font-medium">{t("What it's sent:")}</span> {l.title_services.sends}
+        {' '}<span className="font-medium">{t("What it's sent:")}</span> {sayIt(l.title_services.sends)}
       </p>
       {!l.available ? <p className="mt-2 text-sm text-gray-500 dark:text-life-300">{t("This copy of Life Is isn't set up to reach outside, so this can't be turned on.")}</p>
         : <OnOffBox name="lookup-titles" label={t('Turn on film, music and game lookups')} checked={l.titles} onChange={turnTitles} />}
@@ -1149,11 +1149,11 @@ function FilmLookupService({ l, setL }) {
     setBusy(false);
   };
   return (
-    <ServiceRow icon="media" title={s.name} line={t("Adds a film or show's details and poster. Needs a key of your own.")} on={l.films} anchors={['lookups', 'lookups-films']} data-tmdb>
+    <ServiceRow icon="media" title={sayIt(s.name)} line={t("Adds a film or show's details and poster. Needs a key of your own.")} on={l.films} anchors={['lookups', 'lookups-films']} data-tmdb>
       <p className="mt-1 text-sm text-gray-600 dark:text-life-100">
         {rich(t('In a film or show\'s form, "Look it up" by title fills in its year, director or creator, length, genres, summary and poster, from {movies}.'), { movies: <a href={s.site} target="_blank" rel="noreferrer" className="underline">{t('The Movie Database (TMDB)')}</a> })}{' '}
         {rich(t('It needs a key of your own, which TMDB gives free to one person for their own use: {get} (the long "API Read Access Token" is the one to paste, though the shorter API key works too).'), { get: <a href={s.keys} target="_blank" rel="noreferrer" className="underline">{t("get one under your TMDB account's API settings")}</a> })}
-        {' '}<span className="font-medium">{t("What it's sent:")}</span> {s.sends}
+        {' '}<span className="font-medium">{t("What it's sent:")}</span> {sayIt(s.sends)}
       </p>
       <p className="mt-1 text-sm text-gray-600 dark:text-life-100">{t('Your key is kept locked on this computer and is never shown again, to you or to the page.')}</p>
       {!l.available ? <p className="mt-2 text-sm text-gray-500 dark:text-life-300">{t("This copy of Life Is isn't set up to reach outside, so this can't be turned on.")}</p> : (
@@ -1210,7 +1210,7 @@ function PhotoLibraryService() {
   return (
     <ServiceRow icon="photo" title={t('Photos from Immich')} line={t('Links photos from your own Immich library to a plan, without copying them.')} on={on} anchors={['photos']}>
       <p className="mt-1 text-sm text-gray-600 dark:text-life-100">
-        {rich(t('Link photos from your own {service} library to a plan, without copying them.'), { service: <a href={l.service.site} target="_blank" rel="noreferrer" className="underline">{l.service.name}</a> })} <span className="font-medium">{t('What it does:')}</span> {l.service.sends}
+        {rich(t('Link photos from your own {service} library to a plan, without copying them.'), { service: <a href={l.service.site} target="_blank" rel="noreferrer" className="underline">{l.service.name}</a> })} <span className="font-medium">{t('What it does:')}</span> {sayIt(l.service.sends)}
       </p>
       {!l.available ? <p className="mt-2 text-sm text-gray-500 dark:text-life-300">{t("This copy of Life Is isn't set up to reach outside, so this can't be turned on.")}</p> : <>
       <OnOffBox name="photos-on" label={t('Turn on photos from Immich')} checked={on || Boolean(form)} onChange={check} />
@@ -1222,7 +1222,7 @@ function PhotoLibraryService() {
         </div>
       ) : !form ? null : (
         <form onSubmit={connect} className="mt-2 space-y-3 rounded-lg bg-life-50/60 p-3 dark:bg-life-800">
-          <p className="text-sm text-gray-600 dark:text-life-100">{l.service.needs}</p>
+          <p className="text-sm text-gray-600 dark:text-life-100">{sayIt(l.service.needs)}</p>
           <div className="grid gap-3 sm:grid-cols-2">
             <Field label={t("Immich's address *")}><input required value={form.url} onChange={(e) => setForm({ ...form, url: e.target.value })} placeholder="http://192.168.1.20:2283" className={inputClass} /></Field>
             <Field label={t('API key *')}><input required type="password" autoComplete="off" value={form.key} onChange={(e) => setForm({ ...form, key: e.target.value })} className={inputClass} /></Field>

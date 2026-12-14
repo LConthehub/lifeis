@@ -2,7 +2,6 @@
 // The English is the key; a value dropped in is a numbered hole, {1}. See said() in ../../lang.js and scripts/said-check.mjs.
 export default {
   // core/src/actions.ts
-  "Say {1}": 'Indica {1}',
   "Say how much, as an amount of money": 'Indica cuánto, como una cantidad de dinero',
   "There's no category called {1}": 'No hay ninguna categoría llamada {1}',
   "Life Is doesn't know how to do that": 'Life Is no sabe hacer eso',

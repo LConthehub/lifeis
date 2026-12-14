@@ -10,7 +10,7 @@ import { chat, clearChat, useChat } from '../assistantChat';
 import { photoHandoff } from '../photoHandoff';
 import { PhotoChoice, READERS, canReadHere, useTrialEnded } from './PhotoChoice';
 import { guessPhotoKind } from './photoKind';
-import { t } from '../lang.js';
+import { t, said as sayIt } from '../lang.js';
 import { Field, inputClass, buttonClass, quietButtonClass, errorMessage } from './ui';
 import { rich } from './Rich';
 
@@ -97,7 +97,7 @@ export function AssistantService() {
         {goesTo() ? rich(t('Only when you ask a question: it, and records from the parts you check, go to {host}. A photo you pick goes alone.'), { host: <span className="font-medium break-all">{goesTo()}</span> })
           : t('Only when you ask a question. With a model of your own, nothing leaves home.')}
       </p>
-      <More summary="How this works"><p>{a.service.sends}</p></More>
+      <More summary="How this works"><p>{sayIt(a.service.sends)}</p></More>
       {!a.available ? <p className="mt-2 text-sm text-gray-500 dark:text-life-300">{t("This copy of Life Is isn't set up to reach outside, so this can't be turned on.")}</p> : <>
       <OnOffBox name="assistant-on" label={t('Turn on the AI assistant')} checked={a.enabled || Boolean(form)} onChange={check} />
       {!a.enabled && !form && a.saved && <p className="text-sm text-gray-700 dark:text-life-100">{t('Its setup is kept for later.')} <ForgetIt ask={t("Forget the assistant's saved setup (address, model, key and what it may look at)?")} onForget={forget} /></p>}

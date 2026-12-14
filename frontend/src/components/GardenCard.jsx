@@ -3,7 +3,7 @@ import { Link } from 'react-router-dom';
 import axios from 'axios';
 import { cardClass } from './ui';
 import { WaterRow, dayWords } from './GardenBits';
-import { t } from '../lang.js';
+import { t, said } from '../lang.js';
 
 const DOING = { sow: 'Sow', plant: 'Plant', prune: 'Prune', feed: 'Feed' };
 
@@ -29,7 +29,7 @@ export default function GardenCard({ className = '' }) {
       <div className="space-y-3 text-sm">
         {card.warnings.length > 0 && (
           <ul className="space-y-1" aria-label={t('Weather warnings')}>
-            {card.warnings.map((w) => <li key={`${w.kind}-${w.day}`} className="rounded-lg bg-honey-100 px-3 py-1.5 text-honey-700">{w.says}</li>)}
+            {card.warnings.map((w) => <li key={`${w.kind}-${w.day}`} className="rounded-lg bg-honey-100 px-3 py-1.5 text-honey-700">{said(w.says)}</li>)}
           </ul>
         )}
         {card.water.due.length > 0 && (
@@ -47,7 +47,7 @@ export default function GardenCard({ className = '' }) {
             <h3 className="text-sm font-bold text-life-800 dark:text-life-300">{t('Rain did it')}</h3>
             <ul className="mt-1 space-y-1">
               {card.water.skipped.map((p) => (
-                <li key={p.id} className="text-gray-800 dark:text-life-50">{p.name}<span className="block text-xs text-gray-600 dark:text-life-200">{p.water.rain.says}. {t('Next watering {day}.', { day: dayWords(p.water.due_on) })}</span></li>
+                <li key={p.id} className="text-gray-800 dark:text-life-50">{p.name}<span className="block text-xs text-gray-600 dark:text-life-200">{said(p.water.rain.says)}. {t('Next watering {day}.', { day: dayWords(p.water.due_on) })}</span></li>
               ))}
             </ul>
           </div>

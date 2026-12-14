@@ -3,7 +3,7 @@ import { Link } from 'react-router-dom';
 import axios from 'axios';
 import { cardClass } from '../components/ui';
 import { linkedServer, onDevice, unlockTools } from '../where';
-import { t } from '../lang.js';
+import { t, said } from '../lang.js';
 
 // "What this app sends": every outside connection, on or off, with its switch, its sentence, and a way to check for
 // yourself. It only reads what Life Is already knows (the same answers Settings and the privacy check-up use).
@@ -17,7 +17,7 @@ const PLAY_WORDS = t('One purchase, through Google Play. No account with us, and
 /** Every connection Life Is can make. `state`: on, off, or ask (nothing to turn on: it happens only when you ask). `missing`: this copy of Life Is does not offer it. */
 function connectionsFrom(d) {
   const rows = [];
-  const add = (id, name, state, sends, to, extra = {}) => rows.push({ id, name, state, sends, to, ...extra });
+  const add = (id, name, state, sends, to, extra = {}) => rows.push({ id, name, state, sends: said(sends), to, ...extra });
   const paused = d.paused ?? {};
   const w = d.weather;
   // Weather is not in the phone app keeping things on the phone, so it is not listed there (as with TMDB).

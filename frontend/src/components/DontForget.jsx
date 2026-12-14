@@ -4,13 +4,13 @@ import axios from 'axios';
 import { cardClass } from './ui';
 import { ForgetSheet } from '../print/FilledSheets';
 import { PrintMenu } from '../print/PrintFrame';
-import { t } from '../lang.js';
+import { said, t } from '../lang.js';
 
 const small = 'inline-flex min-h-[44px] min-w-[44px] items-center justify-center px-0.5 text-sm text-life-600 underline disabled:opacity-50 dark:text-life-200';
 
 /** A line's name and what there is to say about it. An older Life Is (the phone app can talk to one) sends only the whole line. */
 const parts = (line) => {
-  if (line.name) return [line.name, line.note];
+  if (line.name) return [line.name, said(line.note)];
   const at = line.text.lastIndexOf(': ');
   return at < 0 ? [line.text, ''] : [line.text.slice(0, at), line.text.slice(at + 2)];
 };

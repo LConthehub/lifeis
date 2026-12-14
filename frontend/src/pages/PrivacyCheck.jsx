@@ -5,7 +5,7 @@ import { cardClass } from '../components/ui';
 import { inApp, onDevice } from '../where';
 import { hideNowOn } from '../screenGuard';
 import { isBrowserDemo } from '../browserDemo.js';
-import { dateLocale, plural, t } from '../lang.js';
+import { dateLocale, plural, t, said } from '../lang.js';
 
 // The privacy check-up: one short checklist of what other people could see. It only reads what Life Is already
 // knows. Every line has a link to the switch that changes it, and nothing here changes anything by itself.
@@ -44,7 +44,7 @@ function Part({ id, title, children }) {
 /** Every outside connection that is on, with what it sends, and a count of the ones that are off. */
 function connectionsFrom({ weather, mail, lookups, photos, bank, recalls, assistant, calendars, connector, backupCopy, paused }) {
   const rows = [];
-  const add = (id, name, on, sends, to) => rows.push({ id, name, on, sends, to });
+  const add = (id, name, on, sends, to) => rows.push({ id, name, on, sends: said(sends), to });
   if (weather && !onDevice()) add('weather', t('Weather'), Boolean(weather.place), weather.service?.sends, '/settings/connections#weather');
   if (mail) add('mail', t('Email'), mail.accounts.length > 0 && !paused?.mail, mail.service?.sends, '/settings/connections#mail');
   if (lookups) {
@@ -166,7 +166,7 @@ export default function PrivacyCheck() {
             )}
             {reminders.can?.push && (
               <Line on={ways.push} title={t('This browser, and others you allow')} to="/settings/reminders" change={t('Change it in Reminders')}>
-                <p>{!ways.push ? t('Off. Nothing is shown.') : !ways.say ? reminders.services?.push?.sends : ways.say.push === true
+                <p>{!ways.push ? t('Off. Nothing is shown.') : !ways.say ? said(reminders.services?.push?.sends) : ways.say.push === true
                   ? t('Says what each thing is, so anyone who sees a locked screen can read it. Your browser maker sees that a message went, not what it says.')
                   : t('Says only how many things are due. A cooking timer says only that a timer is done. Your browser maker sees that a message went, not what it says.')}</p>
               </Line>

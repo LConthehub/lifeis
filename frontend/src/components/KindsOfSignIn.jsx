@@ -2,7 +2,7 @@ import { useRef, useState } from 'react';
 import axios from 'axios';
 import { OnOffBox } from './OnOff';
 import { buttonClass, errorMessage, Field, inputClass, quietButtonClass } from './ui';
-import { t } from '../lang.js';
+import { t, said as sayIt } from '../lang.js';
 
 const touch = 'min-h-[44px]';
 
@@ -90,8 +90,8 @@ export function KindsOfSignIn({ home, reload }) {
                   <p className="text-xs text-gray-600 dark:text-life-200" data-outside-sentence>{s.outside.length === 0 ? t('All off. Anything that sends something outside this device stays off for a kid unless you turn that one on here.') : t('On for {names}. Everything else that sends something outside this device stays off.', { names: (home.kid_services ?? []).filter((v) => s.outside.includes(v.key)).map((v) => v.name).join(` ${t('and')} `) })}</p>
                   {(home.kid_services ?? []).map((service) => (
                     <div key={service.key}>
-                      <OnOffBox label={t('{name}: look up by barcode', { name: service.name })} checked={s.outside.includes(service.key)} onChange={(on) => toggleOutside(s, service.key, on)} />
-                      <p className="ml-8 text-xs text-gray-600 dark:text-life-200">{t('What is sent: {sends}', { sends: service.sends })}</p>
+                      <OnOffBox label={t('{name}: look up by barcode', { name: sayIt(service.name) })} checked={s.outside.includes(service.key)} onChange={(on) => toggleOutside(s, service.key, on)} />
+                      <p className="ml-8 text-xs text-gray-600 dark:text-life-200">{t('What is sent: {sends}', { sends: sayIt(service.sends) })}</p>
                     </div>
                   ))}
                 </fieldset>

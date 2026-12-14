@@ -55,6 +55,8 @@ const keyOf = (parts) => { let n = 0; return parts.map((p) => (p === null ? `{${
 
 // What only another program reads, never a person: the answers given to AI apps.
 const SKIP = new Set(['connector.ts']);
+// Too loose to list as they are (they would catch other sentences too): the lists hold them filled in, one by one.
+const OPEN = new Set(['{1} is {2}', '"{1}" {2}', 'Say {1}']);
 const only = process.argv.slice(2);
 const seen = new Set(); let missing = 0; let total = 0;
 /** The part of this piece of code that is a sentence for a person, if it has one. */
@@ -75,7 +77,7 @@ function spoken(node, name) {
       const sentence = spoken(node, name);
       if (sentence) {
         for (const key of sentences(sentence).map(keyOf)) {
-          if (seen.has(key) || /^[{}\d\s.,·]*$/.test(key)) continue;
+          if (seen.has(key) || OPEN.has(key) || /^[{}\d\s.,·]*$/.test(key)) continue;
           seen.add(key); total += 1;
           const found = words[key];
           const holes = (s) => [...s.matchAll(/\{\d+\}/g)].map((m) => m[0]).sort().join();

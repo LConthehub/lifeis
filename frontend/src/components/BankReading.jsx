@@ -7,7 +7,7 @@ import { Field, inputClass, buttonClass, quietButtonClass, errorMessage } from '
 import { onDevice } from '../where';
 import { money } from './Budget';
 import LookOverRow, { dayName } from './LookOverRow';
-import { dateLocale, plural, t } from '../lang.js';
+import { dateLocale, plural, t, said as sayIt } from '../lang.js';
 import { rich } from './Rich';
 
 // Reading bank accounts through SimpleFIN is offered only on a Life Is the person hosts themselves: in a browser,
@@ -108,7 +108,7 @@ export function BankReadingService() {
     <ServiceRow icon="bank" title={t('Bank accounts (SimpleFIN)')} line={t("Brings in what you spent from your bank, read only, so you don't type it.")} on={Boolean(s.on && c)} anchors={['bank']} data-bank>
       <p className="mt-1 text-sm text-gray-600 dark:text-life-100">
         {rich(t("Bring what you spent into Life Is straight from your bank accounts, so you don't type it or download a file. It is read only. It goes through {site}, a service you sign up for yourself at {bridge}; see those pages for what it costs and which banks it reaches."), { site: <a href={s.service.site} target="_blank" rel="noreferrer" className="underline">SimpleFIN</a>, bridge: <a href={s.service.bridge} target="_blank" rel="noreferrer" className="underline">{t('the SimpleFIN Bridge')}</a> })}
-        {' '}<span className="font-medium">{t("What it's sent:")}</span> <span data-bank-sends>{s.service.sends}</span>
+        {' '}<span className="font-medium">{t("What it's sent:")}</span> <span data-bank-sends>{sayIt(s.service.sends)}</span>
       </p>
       <p className="mt-1 text-sm text-gray-600 dark:text-life-100">{t('The private access address SimpleFIN gives is kept locked on this computer. It is never shown again, to you or to this page, and it is not in your downloads.')}</p>
       {!s.available ? <p className="mt-2 text-sm text-gray-500 dark:text-life-300">{t("This copy of Life Is isn't set up to reach outside, so this can't be turned on.")}</p> : <>

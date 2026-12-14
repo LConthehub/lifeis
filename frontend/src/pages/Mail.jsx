@@ -3,7 +3,7 @@ import { Link } from 'react-router-dom';
 import Icon from '../components/Icon';
 import axios from 'axios';
 import Modal, { Field, inputClass, buttonClass, quietButtonClass, cardClass, errorMessage, Details, errorDetails } from '../components/ui';
-import { dateLocale, t } from '../lang.js';
+import { dateLocale, t, said } from '../lang.js';
 
 export const whoText = (who) => (who ? who.name || who.address : t('Unknown sender'));
 export const whenText = (iso) => {
@@ -40,7 +40,7 @@ export default function Mail() {
         <h1 className="text-xl font-semibold text-life-800 dark:text-life-50">{t('Mail')}</h1>
         <div className={`${cardClass} space-y-2 text-sm text-gray-700 dark:text-life-100`}>
           <p>{t("Email is optional and off. If you'd like your inbox here, to read and answer, add an account in Settings.")}</p>
-          <p className="text-gray-500 dark:text-life-300">{setup.service.sends}</p>
+          <p className="text-gray-500 dark:text-life-300">{said(setup.service.sends)}</p>
           <Link to="/settings" className={`${buttonClass} inline-block`}>{t('Set up email in Settings')}</Link>
         </div>
       </div>

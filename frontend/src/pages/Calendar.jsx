@@ -10,6 +10,7 @@ import { searchNow } from '../browserDemo.js';
 import { useSignInKind } from '../components/signInKind';
 import { MoveDayPicker, draggableClass, useDragToDay } from '../components/DragToDay';
 import { dateLocale, t } from '../lang.js';
+import { entryDetail, entryTitle } from '../saidLines.js';
 import { rich } from '../components/Rich';
 
 
@@ -116,8 +117,8 @@ export default function Calendar() {
                       <>
                         <Icon of={e.kind} />
                         <span className="flex-1">
-                          <span className="block text-sm text-gray-800 dark:text-life-50">{e.time && <span className="mr-1 font-medium">{clockWords(e.time) || e.time}</span>}{e.title}</span>
-                          {e.detail && <span className="block text-xs text-gray-500 dark:text-life-300">{e.detail.replace(/\b(\d{1,2}:\d{2})\b/g, (clock) => clockWords(clock) || clock)}</span>}
+                          <span className="block text-sm text-gray-800 dark:text-life-50">{e.time && <span className="mr-1 font-medium">{clockWords(e.time) || e.time}</span>}{entryTitle(e)}</span>
+                          {e.detail && <span className="block text-xs text-gray-500 dark:text-life-300">{entryDetail(e).replace(/\b(\d{1,2}:\d{2})\b/g, (clock) => clockWords(clock) || clock)}</span>}
                         </span>
                       </>
                     );

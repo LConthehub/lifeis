@@ -3,7 +3,7 @@ import axios from 'axios';
 import Modal, { buttonClass, quietButtonClass, errorMessage } from './ui';
 import { StartDialog } from './Start';
 import HobbyLines from './HobbyLines';
-import { t } from '../lang.js';
+import { t, said } from '../lang.js';
 
 // The first group is plain check boxes, with Car after them. The others come from core as lines (HobbyLines), some of which open. Their headings come from core too (`group_titles`).
 const GROUPS = ['home', 'doing', 'tech'];
@@ -38,7 +38,7 @@ export function LifeAreasPicker({ onSaved, onSkip, saveLabel }) {
   const lines = profile.lines ?? profile.options.map((o) => ({ ...o, area: o.key }));
   return (
     <div className="space-y-3">
-      {GROUPS.filter((group) => group === 'home' || lines.some((l) => l.group === group)).map((group) => [group, profile.group_titles?.[group] ?? t(TITLES[group])]).map(([group, title]) => (
+      {GROUPS.filter((group) => group === 'home' || lines.some((l) => l.group === group)).map((group) => [group, said(profile.group_titles?.[group]) ?? t(TITLES[group])]).map(([group, title]) => (
         <fieldset key={group} className="space-y-2">
           <legend className="text-xs font-semibold text-life-600 first-letter:uppercase dark:text-life-300">{title}</legend>
           {group === 'home' ? (
@@ -47,8 +47,8 @@ export function LifeAreasPicker({ onSaved, onSkip, saveLabel }) {
                 <label key={o.key} className={row(chosen.includes(o.key))}>
                   <input type="checkbox" checked={chosen.includes(o.key)} onChange={() => toggle(o.key)} className="mt-0.5 accent-life-600" />
                   <span>
-                    <span className="block font-medium text-gray-800 dark:text-life-50">{o.label}</span>
-                    <span className="block text-xs text-gray-500 dark:text-life-300">{o.about}</span>
+                    <span className="block font-medium text-gray-800 dark:text-life-50">{said(o.label)}</span>
+                    <span className="block text-xs text-gray-500 dark:text-life-300">{said(o.about)}</span>
                   </span>
                 </label>
               ))}

@@ -8,7 +8,7 @@ import { lastDoneText, todayHere } from '../ago';
 import FirstStep from '../components/FirstStep';
 import Modal, { Field, HowThisWorks, inputClass, buttonClass, quietButtonClass, cardClass, errorMessage, toDateInput, minutesText, shortDay, MoreTools } from '../components/ui';
 import { searchNow } from '../browserDemo.js';
-import { dateLocale, plural, t } from '../lang.js';
+import { dateLocale, plural, t, said as sayIt } from '../lang.js';
 import { rich } from '../components/Rich';
 
 const UNITS = [['day', 'days'], ['week', 'weeks'], ['month', 'months'], ['year', 'years']];
@@ -119,23 +119,23 @@ function ReadySets({ sets, jobs, onAdded }) {
           <li key={set.slug} className="rounded-lg border border-life-100 dark:border-life-700" data-set={set.slug}>
             <button type="button" onClick={() => setOpen(here ? '' : set.slug)} aria-expanded={here} className="flex min-h-[44px] w-full items-center gap-2 px-3 py-2 text-left">
               <span className="min-w-0 flex-1">
-                <span className="block font-medium text-life-800 dark:text-life-50">{set.name}</span>
-                <span className="block text-xs text-gray-500 dark:text-life-300">{set.about}</span>
+                <span className="block font-medium text-life-800 dark:text-life-50">{sayIt(set.name)}</span>
+                <span className="block text-xs text-gray-500 dark:text-life-300">{sayIt(set.about)}</span>
               </span>
               <span className="shrink-0 text-xs text-gray-500 dark:text-life-300">{plural(set.jobs.length, '{n} jobs', '{n} jobs')}{kept > 0 ? ` · ${t('{n} yours', { n: kept })}` : ''}</span>
               <span aria-hidden="true" className="shrink-0 text-life-600">{here ? '▾' : '▸'}</span>
             </button>
             {here && (
               <div className="space-y-2 border-t border-life-50 px-3 py-2 dark:border-life-700">
-                <ul className="divide-y divide-life-50 dark:divide-life-700" aria-label={t('Jobs in {name}', { name: set.name })}>
+                <ul className="divide-y divide-life-50 dark:divide-life-700" aria-label={t('Jobs in {name}', { name: sayIt(set.name) })}>
                   {set.jobs.map((j) => (
                     <li key={j.name}>
                       <label className="flex min-h-[44px] cursor-pointer items-start gap-3 py-2">
                         <input type="checkbox" checked={mine.includes(j.name)} onChange={() => toggle(set, j.name)} className="mt-0.5 h-5 w-5 shrink-0 accent-life-600" />
                         <span className="min-w-0 flex-1 break-words">
-                          <span className="block text-sm text-gray-800 dark:text-life-50">{j.kind !== 'job' && <><Icon of={KINDS[j.kind][1]} /> </>}{j.name}{have.has(nameKey(j.name)) && <span className="ml-1 text-xs text-life-600 dark:text-life-200">{t('(you have this)')}</span>}</span>
+                          <span className="block text-sm text-gray-800 dark:text-life-50">{j.kind !== 'job' && <><Icon of={KINDS[j.kind][1]} /> </>}{sayIt(j.name)}{have.has(nameKey(j.name)) && <span className="ml-1 text-xs text-life-600 dark:text-life-200">{t('(you have this)')}</span>}</span>
                           <span className="block text-xs text-gray-500 dark:text-life-300">{scheduleText({ every: j.every_n ? { n: j.every_n, unit: j.every_unit } : null, every_reading: j.every_reading, reading_unit: j.reading_unit })} · {firstText(j)}</span>
-                          {j.note && <span className="block text-xs text-gray-500 dark:text-life-300">{j.note}</span>}
+                          {j.note && <span className="block text-xs text-gray-500 dark:text-life-300">{sayIt(j.note)}</span>}
                         </span>
                       </label>
                     </li>
@@ -319,7 +319,7 @@ export default function UpkeepPage() {
           <ul className="grid gap-1.5 sm:grid-cols-2">
             {offered.map((s) => (
               <li key={s.name} className="flex items-center gap-2 text-sm">
-                <span className="min-w-0 flex-1 text-gray-800 dark:text-life-50"><Icon of={KINDS[s.kind ?? 'job'][1]} /> {s.name} <span className="text-xs text-gray-500 dark:text-life-300">{scheduleText({ every: s.every_n ? { n: s.every_n, unit: s.every_unit } : null, every_reading: s.every_reading, reading_unit: s.reading_unit })}</span></span>
+                <span className="min-w-0 flex-1 text-gray-800 dark:text-life-50"><Icon of={KINDS[s.kind ?? 'job'][1]} /> {sayIt(s.name)} <span className="text-xs text-gray-500 dark:text-life-300">{scheduleText({ every: s.every_n ? { n: s.every_n, unit: s.every_unit } : null, every_reading: s.every_reading, reading_unit: s.reading_unit })}</span></span>
                 <button type="button" onClick={() => addStarter(s)} className="inline-flex min-h-11 items-center text-xs text-life-600 hover:underline dark:text-life-200">{t('Add')}</button>
               </li>
             ))}
@@ -431,7 +431,7 @@ export function JobPage() {
               <li key={d.id} className="flex items-baseline gap-2 py-1.5 text-sm">
                 <span className="w-28 shrink-0 text-gray-800 dark:text-life-50">{dayText(d.day)}</span>
                 <span className="min-w-0 flex-1 text-xs text-gray-600 dark:text-life-200">
-                  {[d.by, d.points != null && plural(d.points, '{n} point', '{n} points'), d.reading !== null && `${number(d.reading)}${job.reading_unit ? ` ${job.reading_unit}` : ''}`, d.minutes !== null && minutesText(d.minutes), d.cost_cents !== null && money(d.cost_cents), d.note].filter(Boolean).join(' · ')}
+                  {[d.by, d.points != null && plural(d.points, '{n} point', '{n} points'), d.reading !== null && `${number(d.reading)}${job.reading_unit ? ` ${job.reading_unit}` : ''}`, d.minutes !== null && minutesText(d.minutes), d.cost_cents !== null && money(d.cost_cents), d.note === 'before it was kept here' ? sayIt(d.note) : d.note].filter(Boolean).join(' · ')}
                 </span>
                 <button type="button" onClick={() => undo(d)} aria-label={t('Undo {day}', { day: d.day })} className="inline-flex min-h-11 min-w-11 items-center justify-center text-xs text-gray-400 hover:text-red-600">✕</button>
               </li>

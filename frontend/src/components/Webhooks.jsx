@@ -4,7 +4,7 @@ import { CopyLine } from './Copy';
 import { Field, HowThisWorks, inputClass, buttonClass, quietButtonClass, cardClass, errorMessage } from './ui';
 import { onDevice } from '../where';
 import ServiceRow from './ServiceRow';
-import { dateLocale, t } from '../lang.js';
+import { dateLocale, t, said } from '../lang.js';
 
 // Webhooks, in Settings > Your own tools: a web address told when something changes (core/src/webhooks.ts says what is sent).
 // Off until one is made. Each adult sees only their own.
@@ -24,7 +24,7 @@ function Areas({ all, picked, onChange, name }) {
         {all.map((a) => (
           <label key={a.id} className="flex min-h-[44px] cursor-pointer items-center gap-3 text-sm text-gray-800 dark:text-life-50">
             <input type="checkbox" name={`${name}-${a.id}`} checked={picked.includes(a.id)} onChange={() => flip(a.id)} className="h-5 w-5 flex-none accent-life-600" />
-            {a.label}
+            {said(a.label)}
           </label>
         ))}
       </div>
@@ -45,11 +45,11 @@ function Hook({ hook, all, run, busy, reload }) {
         <span className={`text-xs font-semibold ${hook.on ? 'text-green-700 dark:text-green-300' : 'text-gray-600 dark:text-life-200'}`}>{hook.on ? t('On') : t('Off')}</span>
       </div>
       <p className="text-xs text-gray-600 [overflow-wrap:anywhere] dark:text-life-200">{hook.url}</p>
-      <p className="text-sm text-gray-700 dark:text-life-100" data-hook-sends>{hook.sends}</p>
+      <p className="text-sm text-gray-700 dark:text-life-100" data-hook-sends>{said(hook.sends)}</p>
       <p className="text-sm text-gray-700 dark:text-life-100">
-        {hook.whole_house ? t('Hears about: {list}. For the whole house.', { list: all.filter((a) => hook.areas.includes(a.id)).map((a) => a.label).join(', ') }) : t('Hears about: {list}.', { list: all.filter((a) => hook.areas.includes(a.id)).map((a) => a.label).join(', ') })}
+        {hook.whole_house ? t('Hears about: {list}. For the whole house.', { list: all.filter((a) => hook.areas.includes(a.id)).map((a) => said(a.label)).join(', ') }) : t('Hears about: {list}.', { list: all.filter((a) => hook.areas.includes(a.id)).map((a) => said(a.label)).join(', ') })}
       </p>
-      {hook.last_at && <p className="text-xs text-gray-600 dark:text-life-200" data-hook-last>{t('Last sent {when}: {status}', { when: when(hook.last_at), status: hook.last_status })}</p>}
+      {hook.last_at && <p className="text-xs text-gray-600 dark:text-life-200" data-hook-last>{t('Last sent {when}: {status}', { when: when(hook.last_at), status: said(hook.last_status) })}</p>}
       <div className="space-y-1 text-sm">
         <span className="block text-xs font-medium text-gray-600 dark:text-life-200">{t('Secret, to check a message is from your Life Is')}</span>
         <CopyLine text={hook.secret} what={t('the secret')} />
@@ -119,7 +119,7 @@ export function WebhooksService() {
 
   return (
     <ServiceRow icon="link" title={t('Webhooks')} line={t('Tell your own tools, like Home Assistant, when something changes. Off until you make one.')} on={Boolean(state?.hooks?.length)} anchors={['webhooks']} data-webhooks>
-      <p className="text-sm text-gray-700 dark:text-life-100" data-webhooks-sends>{state?.sends}</p>
+      <p className="text-sm text-gray-700 dark:text-life-100" data-webhooks-sends>{said(state?.sends)}</p>
       <HowThisWorks>
         <p>{t('Each message says which part changed (like "groceries"), whether something was added, changed or deleted, its number, and when. It never has names, notes or amounts, except the reminders below. Guns, measures, health records, gift ideas, passwords and keys, money and mail never send anything.')}</p>
         <p>{t("A webhook hears your own changes, and anyone's changes to the shared kitchen: groceries, pantry, meals and recipes. The person in charge can also make one for the whole house, which hears everyone's chores, things, pets, garden, media and projects.")}</p>

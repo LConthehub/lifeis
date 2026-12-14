@@ -10,7 +10,7 @@ import { useSignInKind } from '../components/signInKind';
 import { DueBadge, scheduleText } from './Upkeep';
 import { PetRoutines } from './Routines';
 import { BulkBar, PickBox, SelectButton, TagChips, TagFilter, TagPicker, saveTags, useSelecting } from '../components/tags';
-import { plural, t } from '../lang.js';
+import { plural, t, said } from '../lang.js';
 
 const ICONS = { dog: 'dog', cat: 'cat', rabbit: 'rabbit', bird: 'bird', fish: 'fish' };
 const iconOf = (pet) => ICONS[pet.species] ?? 'pet';
@@ -186,7 +186,7 @@ export function PetPage() {
         {offered.length > 0 && (
           <div className="mt-3 flex flex-wrap gap-1.5 border-t border-life-50 pt-3 dark:border-life-700" role="group" aria-label={t('Care to add')}>
             {offered.map((c) => (
-              <button key={c.name} type="button" onClick={() => setModal({ care: c })} className="inline-flex min-h-11 items-center rounded-full bg-life-50 px-2.5 py-1 text-xs text-life-700 hover:bg-life-100 dark:bg-life-700 dark:text-life-100">+ {c.name}</button>
+              <button key={c.name} type="button" onClick={() => setModal({ care: c })} className="inline-flex min-h-11 items-center rounded-full bg-life-50 px-2.5 py-1 text-xs text-life-700 hover:bg-life-100 dark:bg-life-700 dark:text-life-100">+ {said(c.name)}</button>
             ))}
           </div>
         )}

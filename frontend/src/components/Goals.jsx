@@ -4,7 +4,7 @@ import axios from 'axios';
 import { money, readMoney } from './Budget';
 import { inputClass, buttonClass, quietButtonClass, cardClass, errorMessage } from './ui';
 import { rich } from './Rich';
-import { t } from '../lang.js';
+import { t, said } from '../lang.js';
 
 /*
  * Goals on plans, holidays, trips and projects, and the safe-to-spend number.
@@ -23,7 +23,7 @@ export function GoalProgress({ progress, name }) {
       <div className="h-2 w-full bg-life-100 dark:bg-life-700" role="progressbar" aria-valuemin={0} aria-valuemax={100} aria-valuenow={pct} aria-label={t('{name}, {pct} percent', { name: name || t('Goal'), pct })}>
         <div className={`h-full ${BAR[progress.state] || BAR.on_track}`} style={{ width: `${pct}%` }} />
       </div>
-      <p className="mt-1 text-sm text-gray-700 dark:text-life-100" data-progress-words>{progress.words}</p>
+      <p className="mt-1 text-sm text-gray-700 dark:text-life-100" data-progress-words>{said(progress.words)}</p>
     </div>
   );
 }
@@ -96,7 +96,7 @@ export function GoalQuestion({ goal, sign = '$', onDone }) {
   const leftover = q.kind === 'leftover';
   return (
     <div className="rounded-xl bg-honey-100 px-3 py-2 text-sm text-honey-700" data-goal-question={q.kind}>
-      <p className="font-medium">{q.words}</p>
+      <p className="font-medium">{said(q.words)}</p>
       <p className="text-xs">{t('Nothing moves until you choose. It is only asked this once.')}</p>
       <div className="mt-1 flex flex-wrap items-center gap-2">
         {leftover && <button type="button" onClick={() => answer({ action: 'return' })} className={`${quietButtonClass} min-h-[44px]`}>{t('Give {amount} back to the month', { amount: money(q.cents, sign) })}</button>}

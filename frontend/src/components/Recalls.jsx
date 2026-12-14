@@ -5,7 +5,7 @@ import ServiceRow from './ServiceRow';
 import axios from 'axios';
 import { OnOffBox } from './OnOff';
 import { quietButtonClass, cardClass, errorMessage } from './ui';
-import { dateLocale, plural, t } from '../lang.js';
+import { dateLocale, plural, t, said } from '../lang.js';
 import { rich } from './Rich';
 
 const NHTSA_RECALLS = 'https://www.nhtsa.gov/recalls';
@@ -49,7 +49,7 @@ export function RecallAlertsService() {
     <ServiceRow icon="car" title={t('Recall alerts')} line={t('Checks the cars you keep for safety recalls.')} on={Boolean(s.on)} anchors={['recalls']}>
       <p className="mt-1 text-sm text-gray-600 dark:text-life-100">
         {rich(t("Looks for safety recalls on the cars you keep, from {site}, the U.S. government's traffic safety agency."), { site: <a href={s.service.site} target="_blank" rel="noreferrer" className="underline">{s.service.name === 'Recall alerts' ? 'NHTSA' : s.service.name}</a> })}
-        {' '}<span className="font-medium">{t("What it's sent:")}</span> {s.service.sends}
+        {' '}<span className="font-medium">{t("What it's sent:")}</span> {said(s.service.sends)}
       </p>
       {!s.available ? <p className="mt-2 text-sm text-gray-500 dark:text-life-300">{t("This copy of Life Is isn't set up to reach outside, so this can't be turned on.")}</p> : (
         <div className="mt-2 space-y-2">

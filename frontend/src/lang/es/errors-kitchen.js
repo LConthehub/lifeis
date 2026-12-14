@@ -87,7 +87,6 @@ export default {
   "That place isn't there to put it in": 'Ese lugar no existe para ponerlo ahí.',
   "A place can't be inside itself": 'Un lugar no puede estar dentro de sí mismo.',
   "Places can be {1} deep at most": 'Los lugares pueden tener {1} niveles de profundidad como máximo.',
-  "\"{1}\" {2}": '"{1}" {2}',
   "One of those fields isn't part of this kind of thing": 'Uno de esos campos no es parte de este tipo de cosa.',
   "That place isn't there anymore": 'Ese lugar ya no existe.',
   "Pick the day it was bought": 'Elige el día en que se compró.',
@@ -310,7 +309,6 @@ export default {
   // core/src/routines.ts
   "{1} for \"{2}\" is a whole number from 1 to 999": '{1} de "{2}" es un número entero de 1 a 999.',
   "{1} for \"{2}\" is a number more than 0": '{1} de "{2}" es un número mayor que 0.',
-  "{1} is {2}": '{1} es {2}',
   "That routine isn't here anymore. It may have been deleted.": 'Esa rutina ya no está aquí. Puede que se haya borrado.',
   "A day that hasn't come yet can't be checked off": 'Un día que todavía no llega no se puede marcar.',
   "Only the last {1} days can be changed": 'Solo se pueden cambiar los últimos {1} días.',

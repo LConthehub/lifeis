@@ -18,8 +18,9 @@ import { landingIndex, placeAt, scrollStep } from '../components/dragOrder';
 import { whoText, whenText } from './Mail';
 import { money as moneyText } from '../components/Budget';
 import { clockWords, timesInWords } from '../clock';
+import { entryDetail, entryTitle } from '../saidLines.js';
 import Modal, { buttonClass, quietButtonClass, cardClass, HowThisWorks, shortDay, fromDateInput, minutesText, toDateInput, Details, errorDetails, errorMessage } from '../components/ui';
-import { dateLocale, plural, t } from '../lang.js';
+import { dateLocale, plural, t, tIn, said as sayIt } from '../lang.js';
 
 /** A weather mark from the server: an icon where there is one, else the mark as sent. */
 const Weather = ({ mark, size }) => (hasIcon(mark) ? <Icon of={mark} size={size} /> : <span aria-hidden="true">{mark}</span>);
@@ -116,7 +117,7 @@ const upkeepLoud = (j) => j.state === 'overdue' || j.state === 'due' || (j.days_
 const COMING_ICONS ={ trip: 'trip', gathering: 'plan', birthday: 'birthday', renewal: 'renewal', job: 'chore' };
 
 /** The small line under a Coming up name: how long it runs (or what is next), and the time. `l.next` comes from the server as written. */
-const subline = (l) => [l.years ? plural(l.years, '{n} year', '{n} years') : l.not_started ? t('Not started yet') : l.next, l.time && t('at {time}', { time: clockWords(l.time) || l.time })].filter(Boolean);
+const subline = (l) => [l.years ? plural(l.years, '{n} year', '{n} years') : l.not_started ? t('Not started yet') : sayIt(l.next), l.time && t('at {time}', { time: clockWords(l.time) || l.time })].filter(Boolean);
 
 /**
  * Coming up: plans, holidays, trips and birthdays under way or in the next two months, each once, with its next
@@ -211,8 +212,8 @@ export default function Home({ user }) {
                       const body = (
                         <>
                           <span className="mt-0.5"><Icon of={e.kind} /></span>
-                          <span className="min-w-0 flex-1 break-words text-sm text-gray-800 dark:text-life-50">{e.time && <span className="mr-1 font-medium">{clockWords(e.time) || e.time}</span>}{e.title}
-                            {e.detail && <span className="ml-2 text-xs text-gray-500 dark:text-life-300">{timesInWords(e.detail)}</span>}</span>
+                          <span className="min-w-0 flex-1 break-words text-sm text-gray-800 dark:text-life-50">{e.time && <span className="mr-1 font-medium">{clockWords(e.time) || e.time}</span>}{entryTitle(e)}
+                            {e.detail && <span className="ml-2 text-xs text-gray-500 dark:text-life-300">{timesInWords(entryDetail(e))}</span>}</span>
                         </>
                       );
                       return <li key={`${e.kind}-${i}`}>{e.link ? <Link to={e.link} className="flex min-h-11 items-center gap-2 hover:underline">{body}</Link> : <span className="flex items-start gap-2 py-1">{body}</span>}</li>;
@@ -233,14 +234,14 @@ export default function Home({ user }) {
               <p className="flex items-center gap-3 text-gray-800 dark:text-life-50">
                 <span className="text-4xl"><Weather mark={s.weather.forecast.now.icon} size={36} /></span>
                 <span className="text-3xl font-semibold">{s.weather.forecast.now.temperature}°</span>
-                <span className="text-sm">{s.weather.forecast.now.words}</span>
+                <span className="text-sm">{tIn('weather', s.weather.forecast.now.words)}</span>
               </p>
               <ul className="grid grid-cols-3 gap-2 text-center text-sm">
                 {s.weather.forecast.days.map((d) => (
                   <li key={d.day} className="rounded-lg bg-life-50/70 px-2 py-1.5 dark:bg-life-700/60">
                     <span className="block text-xs font-semibold text-life-600 dark:text-life-300">{dayName(d.day, today)}</span>
                     <span className="block text-gray-800 dark:text-life-50"><Weather mark={d.icon} /> {d.high}° <span className="text-gray-500 dark:text-life-300">{d.low}°</span></span>
-                    <span className="block text-xs text-gray-500 dark:text-life-300">{d.words}{d.wet !== null && d.wet >= 20 ? ` · ${d.wet}%` : ''}</span>
+                    <span className="block text-xs text-gray-500 dark:text-life-300">{tIn('weather', d.words)}{d.wet !== null && d.wet >= 20 ? ` · ${d.wet}%` : ''}</span>
                   </li>
                 ))}
               </ul>
@@ -326,7 +327,7 @@ export default function Home({ user }) {
               {s.coupons.soon.map((c) => (
                 <li key={c.id} className="flex items-baseline gap-2">
                   <span className="self-start"><Icon of="coupon" /></span>
-                  <span className="flex-1 text-gray-800 dark:text-life-50">{c.label}
+                  <span className="flex-1 text-gray-800 dark:text-life-50">{sayIt(c.label)}
                     <span className="ml-2 text-xs text-gray-500 dark:text-life-300">{c.percent_off !== null ? t('{n}% off', { n: c.percent_off }) : t('{amount} off', { amount: `${s.coupons.currency}${(c.cents_off / 100).toFixed(2)}` })}{c.store ? ` · ${c.store}` : ''}</span></span>
                   {c.days_left <= 1 ? <Flag>{c.days_left === 0 ? t('last day') : t('tomorrow')}</Flag> : <span className="text-xs text-gray-500 dark:text-life-300">{t('{n} days left', { n: c.days_left })}</span>}
                 </li>
@@ -742,14 +743,14 @@ function CardChooser({ summary, onDone }) {
               <label className="flex min-h-11 min-w-[11rem] flex-1 cursor-pointer items-start gap-3 py-1.5">
                 <input type="checkbox" checked={shown.includes(key)} onChange={() => toggle(key)} aria-labelledby={`card-name-${key}`} aria-describedby={`card-about-${key}`} className="mt-0.5 h-5 w-5 flex-none accent-life-600" />
                 <span className="min-w-0 break-words">
-                  <span id={`card-name-${key}`} className="block text-sm font-medium text-gray-800 dark:text-life-50">{c.label}</span>
-                  <span id={`card-about-${key}`} className="block text-xs text-gray-600 dark:text-life-200">{c.about}</span>
+                  <span id={`card-name-${key}`} className="block text-sm font-medium text-gray-800 dark:text-life-50">{sayIt(c.label)}</span>
+                  <span id={`card-about-${key}`} className="block text-xs text-gray-600 dark:text-life-200">{sayIt(c.about)}</span>
                 </span>
               </label>
-              {canSize && <span className={`hidden md:block ${canMove ? 'ml-[3.25rem]' : 'ml-auto'}`}>{sizeBox(key, c.label)}</span>}
+              {canSize && <span className={`hidden md:block ${canMove ? 'ml-[3.25rem]' : 'ml-auto'}`}>{sizeBox(key, sayIt(c.label))}</span>}
               {canMove && <span className="ml-auto flex gap-2">
-              <button type="button" data-move="up" onClick={() => move(key, -1)} disabled={i === 0} aria-label={t('Move {label} up', { label: c.label })} className={arrow}><span aria-hidden="true">↑</span></button>
-              <button type="button" data-move="down" onClick={() => move(key, 1)} disabled={i === order.length - 1} aria-label={t('Move {label} down', { label: c.label })} className={arrow}><span aria-hidden="true">↓</span></button>
+              <button type="button" data-move="up" onClick={() => move(key, -1)} disabled={i === 0} aria-label={t('Move {label} up', { label: sayIt(c.label) })} className={arrow}><span aria-hidden="true">↑</span></button>
+              <button type="button" data-move="down" onClick={() => move(key, 1)} disabled={i === order.length - 1} aria-label={t('Move {label} down', { label: sayIt(c.label) })} className={arrow}><span aria-hidden="true">↓</span></button>
               </span>}
             </li>
           );

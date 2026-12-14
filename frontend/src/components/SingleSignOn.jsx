@@ -3,7 +3,7 @@ import axios from 'axios';
 import { CopyLine } from './Copy';
 import { Field, inputClass, buttonClass, quietButtonClass, cardClass, errorMessage, HowThisWorks } from './ui';
 import { takeSsoWord } from '../ssoWords';
-import { t } from '../lang.js';
+import { t, said as sayIt } from '../lang.js';
 
 // Single sign-on, in Settings > Account & sign-in. Everyone sees whether their account is linked to the household's
 // sign-in provider (Authentik, Authelia, Pocket ID and the like), and can link or unlink it. The admin also sets it up
@@ -126,7 +126,7 @@ function ProviderSettings({ info, reload }) {
       </label>
       <Field label={t('Button words (optional)')}><input maxLength={30} value={form.label} onChange={set('label')} placeholder="Pocket ID" className={input} /></Field>
       <p className="text-xs text-gray-500 dark:text-life-300">{t('The sign-in page shows "Sign in with {name}".', { name: form.label.trim() || t('your sign-in provider') })}</p>
-      <p className="rounded-lg bg-life-50 p-3 text-sm text-gray-800 dark:bg-life-900 dark:text-life-50" data-sso-sends>{info.sends}</p>
+      <p className="rounded-lg bg-life-50 p-3 text-sm text-gray-800 dark:bg-life-900 dark:text-life-50" data-sso-sends>{sayIt(info.sends)}</p>
       <HowThisWorks>
         <p>{t('In your provider, make an OpenID Connect client (some call it an application) for Life Is. Give it the redirect address above, then copy its client ID and secret here.')}</p>
         <p>{t('Each person links their account from this page while signed in. If you check "My provider controls usernames", someone you added is also matched the first time by their username there. After that, their provider account opens their Life Is account, even if the username changes.')}</p>

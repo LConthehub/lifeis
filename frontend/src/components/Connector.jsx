@@ -4,7 +4,7 @@ import { CopyLine } from './Copy';
 import { OnOffBox } from './OnOff';
 import ServiceRow from './ServiceRow';
 import { Field, inputClass, buttonClass, quietButtonClass, errorMessage, HowThisWorks } from './ui';
-import { dateLocale, t } from '../lang.js';
+import { dateLocale, t, said } from '../lang.js';
 
 // Settings → AI: letting an AI app read (and, if allowed, add to) this Life Is.
 // Off for the household until the person in charge turns it on. Nothing here shows anywhere else.
@@ -34,9 +34,9 @@ export function SectionTicks({ sections, value, onChange, name = 'sections' }) {
         <div key={s.id}>
           <label className="flex min-h-[44px] items-start gap-3 py-1.5 text-sm text-gray-800 dark:text-life-50">
             <input type="checkbox" name={name} value={s.id} checked={value.includes(s.id)} onChange={() => toggle(s.id)} className="mt-0.5 h-5 w-5 flex-none" />
-            <span>{s.title} <span className="block text-xs text-gray-500 dark:text-life-300">{s.says}</span></span>
+            <span>{said(s.title)} <span className="block text-xs text-gray-500 dark:text-life-300">{said(s.says)}</span></span>
           </label>
-          {s.warning && <p className="ml-8 text-xs text-honey-700" data-warning={s.id}>{s.warning}</p>}
+          {s.warning && <p className="ml-8 text-xs text-honey-700" data-warning={s.id}>{said(s.warning)}</p>}
         </div>
       ))}
     </fieldset>
@@ -80,9 +80,9 @@ export function ConnectorService() {
   return (
     <ServiceRow icon="assistant" title={t('Use Life Is from your AI app')} line={t('Lets an AI app, such as Claude, look at the parts you pick.')} on={Boolean(c.household_on)} anchors={['ai-apps']} data-connector>
       <p className="mt-1 text-sm text-gray-600 dark:text-life-100">
-        {t('An AI app, such as Claude, can look at parts of your Life Is that you pick, and add a few things if you let it.')} <span className="font-medium">{t('What it does:')}</span> {c.service.sends}
+        {t('An AI app, such as Claude, can look at parts of your Life Is that you pick, and add a few things if you let it.')} <span className="font-medium">{t('What it does:')}</span> {said(c.service.sends)}
       </p>
-      <p className="mt-1 text-sm text-gray-600 dark:text-life-100">{c.never}</p>
+      <p className="mt-1 text-sm text-gray-600 dark:text-life-100">{said(c.never)}</p>
       <p className="mt-1 text-sm text-gray-600 dark:text-life-100">{t("A connection ends by itself if you don't use it for {days} days.", { days: c.unused_days })}</p>
 
       {!c.available ? <p className="mt-2 text-sm text-gray-500 dark:text-life-300">{t("This can't be tried in the demo.")}</p> : (
@@ -104,7 +104,7 @@ export function ConnectorService() {
                 </div>
               ) : (
                 <div className="space-y-1 text-sm text-honey-700" data-reach="no">
-                  <p>{c.reach.why} {t('The install guide says how to reach your Life Is from outside your home.')}</p>
+                  <p>{said(c.reach.why)} {t('The install guide says how to reach your Life Is from outside your home.')}</p>
                   <p><a href="https://lifeis.living/docs/install.html" target="_blank" rel="noreferrer" className="inline-flex min-h-[44px] items-center underline">{t('Read the install guide')}</a></p>
                 </div>
               )}
@@ -128,10 +128,10 @@ export function ConnectorService() {
                             <SectionTicks sections={c.sections} value={editing.sections} onChange={(sections) => setEditing({ ...editing, sections })} name="edit-sections" />
                             <label className="flex min-h-[44px] items-start gap-3 text-sm text-gray-800 dark:text-life-50">
                               <input type="checkbox" checked={editing.may_add} onChange={(e) => setEditing({ ...editing, may_add: e.target.checked })} className="mt-0.5 h-5 w-5 flex-none" />
-                              <span>{t('It may add things')} <span className="block text-xs text-gray-500 dark:text-life-300">{c.adds}</span></span>
+                              <span>{t('It may add things')} <span className="block text-xs text-gray-500 dark:text-life-300">{said(c.adds)}</span></span>
                             </label>
                             {editing.may_add && <TrashTick checked={editing.may_trash_pantry} onChange={(on) => setEditing({ ...editing, may_trash_pantry: on })} />}
-                            <HowThisWorks>{(c.adds_more ?? []).map((line) => <p key={line}>{line}</p>)}</HowThisWorks>
+                            <HowThisWorks>{(c.adds_more ?? []).map((line) => <p key={line}>{said(line)}</p>)}</HowThisWorks>
                             <label className="flex min-h-[44px] items-start gap-3 text-sm text-gray-800 dark:text-life-50">
                               <input type="checkbox" checked={editing.may_change_pantry} onChange={(e) => setEditing({ ...editing, may_change_pantry: e.target.checked })} className="mt-0.5 h-5 w-5 flex-none" />
                               <span>{t('It may change pantry amounts')} <span className="block text-xs text-gray-500 dark:text-life-300">{t('It can set how much of something is in your pantry, or mark it used up. It never removes an item.')}</span></span>

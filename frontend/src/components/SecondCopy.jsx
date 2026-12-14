@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import axios from 'axios';
 import { Field, inputClass, buttonClass, quietButtonClass, errorMessage } from './ui';
-import { dateLocale, t } from '../lang.js';
+import { dateLocale, t, said as sayIt } from '../lang.js';
 
 const touch = 'min-h-[44px]';
 const stamped = (at) => (at ? new Date(at).toLocaleString(dateLocale(), { dateStyle: 'medium', timeStyle: 'short' }) : '');
@@ -89,14 +89,14 @@ export default function SecondCopy() {
         <span className={`rounded px-1.5 text-[11px] ${s.on ? 'bg-life-100 text-life-700' : 'bg-gray-100 text-gray-600'}`} data-copy-state>{s.on ? t('On') : t('Off')}</span>
       </div>
       <p className="text-sm text-gray-600 dark:text-life-100">{t('A copy of everything, kept somewhere other than this computer, so a broken drive does not take it all. Off until you turn it on. Only the person in charge can change it.')}</p>
-      <p className="text-sm text-gray-600 dark:text-life-100"><span className="font-medium">{t('What it sends:')}</span> <span data-copy-sends>{s.sends}</span></p>
+      <p className="text-sm text-gray-600 dark:text-life-100"><span className="font-medium">{t('What it sends:')}</span> <span data-copy-sends>{sayIt(s.sends)}</span></p>
 
       {!s.on && form_}
       {s.on && !editing && (
         <div className="space-y-2" data-copy-on>
           <p className="text-sm text-gray-700 dark:text-life-100" data-copy-where>{s.place === 'webdav' ? t('Goes to {where}. User name: {username}. The app password and the passphrase are saved, locked, and are not shown again.', { where: s.address, username: s.username }) : s.place === 'folder' ? t('Goes to a folder on a second drive of this computer. The passphrase is saved, locked, and is not shown again.') : t('Goes to {where}. The passphrase is saved, locked, and is not shown again.', { where: s.address })}</p>
           <p className="text-sm text-gray-700 dark:text-life-100" data-copy-last>
-            {!s.last_at ? t('No copy has been sent yet.') : s.last_ok ? t('The last copy went {when}. {note}', { when: stamped(s.last_at), note: s.last_note ?? '' }) : t('The last try, {when}, did not work: {note}', { when: stamped(s.last_at), note: s.last_note ?? t('It did not work.') })}
+            {!s.last_at ? t('No copy has been sent yet.') : s.last_ok ? t('The last copy went {when}. {note}', { when: stamped(s.last_at), note: sayIt(s.last_note ?? '') }) : t('The last try, {when}, did not work: {note}', { when: stamped(s.last_at), note: sayIt(s.last_note) ?? t('It did not work.') })}
           </p>
           <div className="flex flex-wrap gap-2">
             <button type="button" disabled={busy !== ''} onClick={sendNow} className={`${buttonClass} ${touch}`}>{busy === 'send' ? t('Sending…') : t('Send a copy now')}</button>

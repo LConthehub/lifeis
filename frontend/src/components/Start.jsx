@@ -7,7 +7,8 @@ import { LifeAreasPicker } from './LifeAreas';
 import HobbyLines from './HobbyLines';
 import { onDevice } from '../where';
 import AiBadge from './AiBadge';
-import { plural, t } from '../lang.js';
+import { plural, t, said } from '../lang.js';
+import { saidSetup, saidCleared } from '../saidLines.js';
 
 // The two-minute start: a few short questions for a household that is just beginning. Every step is saved when
 // Next is pressed (server/src/startRoutes.ts), so closing part way keeps what was done and the front page offers
@@ -208,7 +209,7 @@ export function StartDialog({ onDone, onClose, fresh = false }) {
           {s.options.problems.map((p) => (
             <label key={p.key} className={`${picked(problem === p.key)} items-center`}>
               <input type="radio" name="problem" checked={problem === p.key} onChange={() => setProblem(p.key)} className={tick} />
-              <span className="text-gray-800 dark:text-life-50">{p.label}</span>
+              <span className="text-gray-800 dark:text-life-50">{said(p.label)}</span>
             </label>
           ))}
         </div>
@@ -232,7 +233,7 @@ export function StartDialog({ onDone, onClose, fresh = false }) {
     return (
       <Shell title={t('A two-minute start')} onClose={close}>
         {head(t('You’re all set'))}
-        <p className="mt-2 text-sm text-gray-700 dark:text-life-100">{finished.summary}</p>
+        <p className="mt-2 text-sm text-gray-700 dark:text-life-100">{saidSetup(finished.summary)}</p>
         <p className="mt-2 text-xs text-gray-500 dark:text-life-300">{onDevice() ? t('Outside services can be turned on in Settings.') : t('Weather and other outside services can be turned on in Settings.')} {t('Nothing reaches outside Life Is until you do.')}</p>
         {ai === 'ask' && (
           <div className="mt-3 rounded-lg border border-life-200 p-3 dark:border-life-700" data-start-ai>
@@ -247,7 +248,7 @@ export function StartDialog({ onDone, onClose, fresh = false }) {
         {ai === 'no' && <p className="mt-3 text-sm text-gray-600 dark:text-life-100" role="status">{t('AI features stay off. You can turn them on in Settings any time.')}</p>}
         <div className="mt-4 flex flex-wrap justify-end gap-2">
           <button type="button" onClick={() => leave(null)} className={quiet}>{t('Stay on the front page')}</button>
-          <button type="button" onClick={() => leave(where.to)} className={primary}>{where.label}</button>
+          <button type="button" onClick={() => leave(where.to)} className={primary}>{said(where.label)}</button>
         </div>
       </Shell>
     );
@@ -299,7 +300,7 @@ export function StartDialog({ onDone, onClose, fresh = false }) {
               {s.options.features.map((f) => (
                 <label key={f.key} className={picked(parts.includes(f.key))}>
                   <input type="checkbox" checked={parts.includes(f.key)} onChange={() => togglePart(f.key)} className={tick} data-part={f.key} />
-                  <span><span className="block font-medium text-gray-800 dark:text-life-50">{f.label}</span><span className="block text-xs text-gray-500 dark:text-life-300">{f.about}</span></span>
+                  <span><span className="block font-medium text-gray-800 dark:text-life-50">{said(f.label)}</span><span className="block text-xs text-gray-500 dark:text-life-300">{said(f.about)}</span></span>
                 </label>
               ))}
             </div>
@@ -310,7 +311,7 @@ export function StartDialog({ onDone, onClose, fresh = false }) {
               <div key={w.key} className="space-y-2">
                 <label className={picked(wants.includes(w.key))}>
                   <input type="checkbox" checked={wants.includes(w.key)} onChange={() => toggle(wants, setWants, w.key)} className={tick} />
-                  <span><span className="block font-medium text-gray-800 dark:text-life-50">{w.label}</span><span className="block text-xs text-gray-500 dark:text-life-300">{w.about}</span></span>
+                  <span><span className="block font-medium text-gray-800 dark:text-life-50">{said(w.label)}</span><span className="block text-xs text-gray-500 dark:text-life-300">{said(w.about)}</span></span>
                 </label>
                 {w.key === 'projects' && wants.includes('projects') && (
                   <fieldset className="ml-3 space-y-1 border-l-2 border-life-100 pl-3 dark:border-life-700">
@@ -344,8 +345,8 @@ export function StartDialog({ onDone, onClose, fresh = false }) {
             {s.options.sets.map((set) => (
               <label key={set.slug} className={picked(sets.includes(set.slug))}>
                 <input type="checkbox" checked={sets.includes(set.slug)} onChange={() => toggle(sets, setSets, set.slug)} className={tick} />
-                <span><span className="block font-medium text-gray-800 dark:text-life-50">{set.name} <span className="font-normal text-gray-500 dark:text-life-300">· {plural(set.jobs, '{n} job', '{n} jobs')}</span></span>
-                  <span className="block text-xs text-gray-500 dark:text-life-300">{set.about}</span></span>
+                <span><span className="block font-medium text-gray-800 dark:text-life-50">{said(set.name)} <span className="font-normal text-gray-500 dark:text-life-300">· {plural(set.jobs, '{n} job', '{n} jobs')}</span></span>
+                  <span className="block text-xs text-gray-500 dark:text-life-300">{said(set.about)}</span></span>
               </label>
             ))}
           </div>
@@ -403,7 +404,7 @@ export function StartCard({ onChanged }) {
   const dismiss = () => act(async () => { setS((await axios.post('/api/start/dismiss', {})).data); });
   const clear = () => act(async () => {
     const { data } = await axios.post('/api/start/examples/clear', {});
-    setMessage(data.message);
+    setMessage(saidCleared(data.message));
     setS(data.state);
     onChanged?.();
   });
@@ -432,7 +433,7 @@ export function StartCard({ onChanged }) {
                 <li key={step.key} data-step={step.key} data-done={step.done}>
                   <Link to={step.to} className={`flex min-h-[44px] items-center gap-3 rounded-lg px-3 py-2 text-sm hover:underline ${step.done ? 'bg-life-50/40 text-gray-500 dark:bg-life-700/30 dark:text-life-300' : 'bg-life-50/70 text-life-800 dark:bg-life-700/60 dark:text-life-50'}`}>
                     <span aria-hidden="true" className={`flex h-6 w-6 shrink-0 items-center justify-center rounded-full border text-sm ${step.done ? 'border-life-600 bg-life-600 text-white' : 'border-life-300 dark:border-life-500'}`}>{step.done ? '✓' : ''}</span>
-                    <span className="flex-1"><span className="sr-only">{step.done ? t('Done: ') : t('To do: ')}</span><span className={step.done ? 'line-through' : ''}>{step.label}</span></span>
+                    <span className="flex-1"><span className="sr-only">{step.done ? t('Done: ') : t('To do: ')}</span><span className={step.done ? 'line-through' : ''}>{said(step.label)}</span></span>
                     <span className="shrink-0 text-xs text-gray-500 dark:text-life-300">{t('{n} min', { n: step.minutes })}</span>
                   </Link>
                 </li>
@@ -481,7 +482,7 @@ export function WeeklyCard() {
       <h2 className="font-semibold text-life-800 dark:text-life-50">{t('What do you want to get done this week?')}</h2>
       <ul className="mt-1 grid gap-2 sm:grid-cols-3">
         {w.picks.map((p) => (
-          <li key={p.key}><Link to={p.to} className="flex min-h-[44px] items-center rounded-lg bg-life-50/70 px-3 py-2 text-sm text-life-800 hover:underline dark:bg-life-700/60 dark:text-life-50">{p.label} →</Link></li>
+          <li key={p.key}><Link to={p.to} className="flex min-h-[44px] items-center rounded-lg bg-life-50/70 px-3 py-2 text-sm text-life-800 hover:underline dark:bg-life-700/60 dark:text-life-50">{said(p.label)} →</Link></li>
         ))}
       </ul>
     </section>

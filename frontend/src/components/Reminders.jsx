@@ -5,7 +5,8 @@ import axios from 'axios';
 import { inputClass, quietButtonClass, errorMessage } from './ui';
 import { inApp, onDevice } from '../where';
 import { CopyLine } from './Copy';
-import { t } from '../lang.js';
+import { said as sayIt, t } from '../lang.js';
+import { saidLine } from '../saidLines.js';
 import { rich } from './Rich';
 
 const COVERS = [['upkeep', 'upkeep', t('Upkeep due')], ['low', 'thing', t('Running low, or food to use soon')], ['dates', 'birthday', t('Birthdays, plans and today’s events')], ['coupons', 'tag', t('Coupons running out, things lent a long time')], ['copy', 'data', t('A reminder to make a copy')]];
@@ -96,10 +97,10 @@ export function RemindersSettings() {
       </fieldset>
       {preview && (
         <details className="rounded-lg bg-life-50 p-3 text-sm dark:bg-life-700" data-preview>
-          <summary className="flex min-h-11 cursor-pointer items-center text-gray-700 dark:text-life-100">{t('What it would say this morning: {title}', { title: preview.title.toLowerCase() })}</summary>
+          <summary className="flex min-h-11 cursor-pointer items-center text-gray-700 dark:text-life-100">{t('What it would say this morning: {title}', { title: sayIt(preview.title).toLowerCase() })}</summary>
           {preview.lines.length > 0 && (
             <ul className="mt-2 space-y-0.5">
-              {preview.lines.map((l, i) => <li key={i}><Link to={l.link} className="hover:underline">{l.icon} {l.title}</Link>{l.detail && <span className="text-xs text-gray-500 dark:text-life-300"> · {l.detail}</span>}</li>)}
+              {preview.lines.map(saidLine).map((l, i) => <li key={i}><Link to={l.link} className="hover:underline">{l.icon} {l.title}</Link>{l.detail && <span className="text-xs text-gray-500 dark:text-life-300"> · {l.detail}</span>}</li>)}
             </ul>
           )}
         </details>
@@ -150,10 +151,10 @@ function Way({ icon, title, on, sends, actions, said, extra, children }) {
   return (
     <section className="space-y-1.5 py-3" aria-label={title}>
       <div className="flex items-baseline gap-2">
-        <h3 className="flex-1 font-medium text-gray-800 dark:text-life-50"><Icon of={icon} /> {title}</h3>
+        <h3 className="flex-1 font-medium text-gray-800 dark:text-life-50"><Icon of={icon} /> {sayIt(title)}</h3>
         {on && <span className="rounded bg-life-100 px-1.5 text-[11px] text-life-700">{t('On')}</span>}
       </div>
-      <p className="text-sm text-gray-600 dark:text-life-100"><span className="font-medium">{t('What it sends:')}</span> {sends}</p>
+      <p className="text-sm text-gray-600 dark:text-life-100"><span className="font-medium">{t('What it sends:')}</span> {sayIt(sends)}</p>
       {extra}
       {children}
       <div className="flex flex-wrap gap-2">{actions}</div>

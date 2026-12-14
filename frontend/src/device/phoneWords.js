@@ -9,7 +9,8 @@
  * Only the address a tap opens is kept in both cases. An address names nothing.
  */
 
-import { plural, t } from '../lang.js';
+import { plural, said, t } from '../lang.js';
+import { saidLine } from '../saidLines.js';
 
 /** What is said when the person wants only how many: the same sentence core/src/reminders.ts `countWords` makes (a test checks they match). */
 export function countWords(n) {
@@ -29,7 +30,7 @@ export function clockWords(time) {
   return h < 12 ? t('{time} am', { time: clock }) : t('{time} pm', { time: clock });
 }
 
-const lineText = (l) => `${l.title}${l.detail ? `: ${l.detail}` : ''}`;
+const lineText = (l) => { const s = saidLine(l); return `${s.title}${s.detail ? `: ${s.detail}` : ''}`; };
 
 /** A morning: `digest` is what /api/reminders/digest gave for that day. */
 export function morningNote(digest, say) {
@@ -37,7 +38,7 @@ export function morningNote(digest, say) {
   if (!say) return { ...countWords(digest.lines.length), url };
   const shown = digest.lines.slice(0, 5).map(lineText);
   if (digest.lines.length > 5) shown.push(t('…and {n} more', { n: digest.lines.length - 5 }));
-  return { title: `Life Is: ${digest.title}`, body: shown.join('\n'), largeBody: shown.join('\n'), url };
+  return { title: `Life Is: ${said(digest.title)}`, body: shown.join('\n'), largeBody: shown.join('\n'), url };
 }
 
 /** A prep step ("Thaw the chicken"), as /api/prep/coming gives it. */

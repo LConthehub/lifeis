@@ -9,7 +9,7 @@ import { shrink } from '../components/shrink';
 import { WaterRow, dayWords, waterWords } from '../components/GardenBits';
 import { PutUpSheet, usePreserving } from '../components/Preserving';
 import { useSignInKind } from '../components/signInKind';
-import { dateLocale, plural, t } from '../lang.js';
+import { dateLocale, plural, t, said as sayIt } from '../lang.js';
 import { rich } from '../components/Rich';
 
 const touch = 'min-h-[44px]';
@@ -68,7 +68,7 @@ export default function Garden() {
         </ul>
         {rained.length > 0 && (
           <ul className="mt-3 space-y-1 text-sm text-gray-700 dark:text-life-100" aria-label={t('Watered by rain')}>
-            {rained.map((p) => <li key={p.id}><Link to={`/garden/${p.id}`} className="hover:underline">{p.name}</Link><span className="block text-xs text-gray-600 dark:text-life-200">{p.water.rain.says}. {t('Next watering {day}.', { day: dayWords(p.water.due_on) })}</span></li>)}
+            {rained.map((p) => <li key={p.id}><Link to={`/garden/${p.id}`} className="hover:underline">{p.name}</Link><span className="block text-xs text-gray-600 dark:text-life-200">{sayIt(p.water.rain.says)}. {t('Next watering {day}.', { day: dayWords(p.water.due_on) })}</span></li>)}
           </ul>
         )}
       </section>
@@ -76,9 +76,9 @@ export default function Garden() {
       {garden.kinds.map((k) => {
         const here = garden.plants.filter((p) => p.kind === k.key);
         return (
-          <section key={k.key} className={cardClass} aria-label={k.name}>
-            <Heading>{k.name}</Heading>
-            {here.length === 0 ? <Quiet>{k.about}</Quiet> : (
+          <section key={k.key} className={cardClass} aria-label={sayIt(k.name)}>
+            <Heading>{sayIt(k.name)}</Heading>
+            {here.length === 0 ? <Quiet>{sayIt(k.about)}</Quiet> : (
               <ul className="divide-y divide-life-100 dark:divide-life-700">
                 {here.map((p) => (
                   <li key={p.id}>
@@ -242,12 +242,12 @@ function PlantForm({ garden, places, setPlaces, people, plant, onDone }) {
       <Field label={t('What is it?')}>
         <select value={crop} onChange={(e) => pickCrop(e.target.value)} className={`${inputClass} ${touch}`} aria-label={t('What is it?')}>
           <option value="">{t('Another plant, or let Life Is guess from the name')}</option>
-          {garden.kinds.map((k) => <optgroup key={k.key} label={k.name}>{garden.crops.filter((c) => c.kind === k.key).map((c) => <option key={c.key} value={c.key}>{c.name}</option>)}</optgroup>)}
+          {garden.kinds.map((k) => <optgroup key={k.key} label={sayIt(k.name)}>{garden.crops.filter((c) => c.kind === k.key).map((c) => <option key={c.key} value={c.key}>{sayIt(c.name)}</option>)}</optgroup>)}
         </select>
       </Field>
       <Field label={t('Its name')}><input value={name} onChange={(e) => setName(e.target.value)} placeholder={t('Tomatoes, back bed')} className={`${inputClass} ${touch}`} aria-label={t('Its name')} /></Field>
       <Field label={t('Kind of plant')}>
-        <select value={kind} onChange={(e) => setKind(e.target.value)} className={`${inputClass} ${touch}`} aria-label={t('Kind of plant')}>{garden.kinds.map((k) => <option key={k.key} value={k.key}>{k.name}</option>)}</select>
+        <select value={kind} onChange={(e) => setKind(e.target.value)} className={`${inputClass} ${touch}`} aria-label={t('Kind of plant')}>{garden.kinds.map((k) => <option key={k.key} value={k.key}>{sayIt(k.name)}</option>)}</select>
       </Field>
       <Field label={t('Where it is (a bed, a pot, the side yard)')}><PlacePicker value={place} places={places} onChange={setPlace} onPlaces={setPlaces} /></Field>
       <label className={`flex ${touch} items-center gap-2 text-sm text-gray-800 dark:text-life-50`}><input type="checkbox" checked={outdoor} onChange={(e) => setOutdoor(e.target.checked)} className="h-5 w-5 accent-life-600" /> {t('It lives outdoors (rain counts as watering)')}</label>

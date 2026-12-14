@@ -52,7 +52,7 @@ export default {
 
   // Settings.
   'Language': 'Dil',
-  'Spanish covers the menus, Home and the kitchen. Russian and Turkish cover the menus and Groceries. The rest stays in English.': 'İspanyolca: menüler, ana sayfa ve mutfak. Rusça ve Türkçe: menüler ve Alışveriş. Gerisi İngilizce.',
+  'Spanish covers every screen. Russian and Turkish cover the menus and Groceries, and the rest stays in English.': 'İspanyolca: tüm ekranlar. Rusça ve Türkçe: menüler ve Alışveriş. Gerisi İngilizce.',
 
   // Groceries: the top of the page.
   'Price tag': 'Fiyat etiketi',
