@@ -12,6 +12,7 @@ import { migrate } from '../../../core/src/index.ts';
 import { fillHousehold } from '../../../server/src/demoFill.ts';
 import App from '../App';
 import '../index.css';
+import '../look.css';
 import { answerInside } from './adapter.js';
 import { deviceAnswers } from './answer.js';
 import { openDeviceDatabase } from './database.js';
