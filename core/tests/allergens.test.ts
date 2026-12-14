@@ -139,12 +139,12 @@ it('flags a recipe line with a swap, keeps the household changes, and leaves the
   await a.resetSwap('dairy', 'milk');
   expect(Object.values((await a.recipe(r.id)).flags).flat()[0]!.swap).toBe('oat milk or soy milk, same amount');
   // Own words.
-  await a.addWord('dairy', 'Skyr');
-  expect(await a.flagsFor('1 cup skyr')).toHaveLength(1);
+  await a.addWord('dairy', 'Labneh');
+  expect(await a.flagsFor('1 cup labneh')).toHaveLength(1);
   await expect(a.addWord('nope', 'x')).rejects.toEqual(problem(400));
-  const own = (await a.setup()).allergens.find((x) => x.key === 'dairy')!.words.find((w) => w.word === 'skyr')!;
+  const own = (await a.setup()).allergens.find((x) => x.key === 'dairy')!.words.find((w) => w.word === 'labneh')!;
   await a.removeWord(own.id!);
-  expect(await a.flagsFor('1 cup skyr')).toEqual([]);
+  expect(await a.flagsFor('1 cup labneh')).toEqual([]);
   // Turning one off.
   await a.watch('eggs', false);
   expect((await a.setup()).allergens.find((x) => x.key === 'eggs')!.watching).toBe(false);
@@ -298,4 +298,43 @@ it('words run together are found', () => {
   expect(found('milkfat, sugar', 'dairy')).toEqual(['milkfat']);
   expect(found('eggwhite powder', 'eggs')).toEqual(['eggwhite']);
   expect(found('wheatflour', 'wheat')).toEqual(['wheatflour']);
+});
+
+it('names the food on labels that were once missed', () => {
+  const must: Record<string, string[]> = {
+    dairy: ['SOY \u25cf MILK', 'Soy \u25a0 Milk', 'SOY > MILK', 'SOY\u00ae MILK', 'Coconut -Milk', 'Soy\tMilk', 'Contains: Dairy', 'grasa láctea', 'proteínas lácteas', 'grasa butírica', 'half & half', 'curd',
+      'CONTAINS WHEAT SOY MILK', 'Contains Cashew Milk Wheat', 'CONTAINSMILK', 'Almond milk chocolate', 'M1LK', 'MlLK', 'rnilk', 'non-dairy creamer'],
+    eggs: ['claras', '6 large eggs free-range', '1 egg free range'],
+    fish: ['hake', 'sole', 'swai', 'whiting', '\ufb01sh'],
+    shellfish: ['Contains crustaceans', 'mollusks', 'molluscs', 'crabmeat', 'shell fish', 'shell\ufb01sh'],
+    sesame: ['halva', 'tahín'],
+    soy: ['bean curd', 'TVP', 'soyabean', 'SOYBEANOIL', 'S0Y'],
+    peanuts: ['ground nuts', 'Not suitable for peanut allergy sufferers'],
+    'tree-nuts': ['TREENUTS'],
+    wheat: ['enriched \ufb02our', 'rye'],
+  };
+  for (const [key, labels] of Object.entries(must)) for (const label of labels) expect(found(label, key), label).not.toEqual([]);
+});
+
+it('still skips the phrases that are not the food', () => {
+  const none: Record<string, string[]> = {
+    dairy: ['soy milk', 'soy-milk', 'coconut\u00a0milk', '1 cup oat milk, warm', 'dairy-free', 'non-dairy', 'bean curd', 'leche de coco', 'butternut squash'],
+    eggs: ['egg-free', 'eggplant'], wheat: ['gluten-free flour', 'buckwheat'], 'tree-nuts': ['nut free', 'nutmeg'], peanuts: ['peanut-free'],
+  };
+  for (const [key, labels] of Object.entries(none)) for (const label of labels) expect(found(label, key), label).toEqual([]);
+});
+
+it('a label too long to keep whole says part of it was not read', async () => {
+  const a = allergies(db, ana, clock);
+  await a.watch('dairy', true);
+  const said = await a.check('sugar, '.repeat(1000) + 'milk', null);
+  expect(said.readable).toBe('partly');
+  expect(said.line).toMatch(/could not read all of this label/);
+});
+
+it('a very long label with every allergen watched is read quickly', () => {
+  const all = ALLERGENS.flatMap((a) => a.words.map((word) => ({ allergen: a.key, word })));
+  const began = performance.now();
+  for (let i = 0; i < 20; i += 1) findWords('a,'.repeat(3000), all);
+  expect(performance.now() - began).toBeLessThan(3000);
 });
