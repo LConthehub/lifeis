@@ -14,8 +14,8 @@ If a part is missing, the build stops and says which one.
 -->
 
 ## page
-title: Life Is: Home Organizer
-description: Life Is: a home organizer that keeps your household on your own device. Recipes, things, upkeep, pets, records and more. No ads, no subscription.
+title: Life Is: Meals & Home
+description: Life Is: Meals & Home keeps your household on your own device. Recipes, the week's meals, groceries, things, upkeep, pets and more. No ads, ever, and no subscription.
 
 ## menu
 what: What it does
@@ -57,7 +57,8 @@ intro: Life Is is built so that nobody else holds your household.
 <!-- Cards: title | text -->
 - On your device, encrypted | Everything is kept in an encrypted database on your phone, or on a computer you run yourself. There is no Life Is cloud, so nobody else holds a copy.
 - Nothing leaves unless you say | Looking up a barcode, the weather, email: each is off until you turn it on, and each says exactly what it sends before you do.
-- No ads, no tracking | This website loads nothing from anywhere else and sets no cookies. Neither does the app. Read the [privacy policy](privacy): it's short.
+- No ads, no tracking | No ads, ever. This website loads nothing from anywhere else and sets no cookies. Neither does the app. Read the [privacy policy](privacy): it's short.
+- Bring your own AI | AI is optional, and off until you set it up. Use a local AI or a cloud model of your choice. No AI costs are built into the price.
 
 ## price
 heading: One fair price
@@ -70,7 +71,9 @@ intro: The kitchen is free for good. Everything else is free for 14 days, then $
   - After the trial, nothing is hidden or deleted
 - A Life Is you host | Free
   - Run it at home and open it from any browser, with every part included
-  - Share it with the people you live with, each with their own sign-in
+  - Share it with the people you live with, each with their own sign-in, plus limited sign-ins for kids and helpers
+  - A family screen for a shared tablet or computer: the week, the grocery list and where things are kept
+  - Works with Home Assistant: chores, the grocery list and low pantry foods on your dashboard
 
 ## demo
 button: Try the demo

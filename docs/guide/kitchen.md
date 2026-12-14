@@ -8,12 +8,13 @@ The **cooking** section is the week, the grocery list, recipes and the pantry. I
 
 ## Recipes
 
-Import a recipe four ways:
+Import a recipe these ways:
 
 - **Paste or type it.** Ingredients one to a line, steps one to a line.
 - **From a website.** Give the address and Life Is reads the recipe off the page. This reaches outside, so it is off until you turn it on.
 - **From a photo.** A card or a cookbook page is read on your own device. The photo goes nowhere.
 - **From handwriting.** The built-in reader can't make out handwriting. If you turn on the assistant in Settings with an AI model that can look at pictures, a handwritten card can be read too: choose **It's handwritten**. With a model on your own computer, the photo doesn't leave home. With a cloud AI, the photo is sent to it and nothing else is. Either way you check the copy against the card before it is saved.
+- **From an epub book** (only on a Life Is you host). Choose **Import a recipe**, then **From an epub book**, and pick a DRM-free epub cookbook. Life Is reads it on your own server with plain rules, no AI, and you choose which recipes to save. Pictures in the book are left out. It is off until a person in charge turns it on in Settings, under **Recipes from your books**. Kids and helpers can't bring a book in. Recipes from a book stay private to your household.
 
 **Many at once.** Choose **More**, then **Import one**, then **Many, from another app**, and pick a file: Paprika's export, a recipe `.json` file, a zip from **Download all recipes** in another Life Is, or a MealBoard export zip. The file is opened on your own device and nothing is sent anywhere but to Life Is. You see what was found first, and nothing is kept until you choose the **Import** button. A recipe you already have is not added twice.
 
@@ -79,6 +80,8 @@ Put recipes on days and meals. The front page shows today's, and the calendar sh
 
 **Before a meal is marked cooked.** **Cooked** on a meal (under **More** when **Cook this meal** is the main button) shows what would come out of the pantry and what that leaves, under **Comes out of the pantry**, and what stays as it is, under **Left as it is**. Uncheck a food to leave it alone, then choose **Cooked**. The message afterward has **Undo**, which puts back what came out and does not mark the meal cooked.
 
+**Plan 2 weeks.** On the Week, an adult can choose **Plan 2 weeks** for dinners for 14 days from what is in the pantry. It lists saved recipes you can make with what you have, best first: ready ones, then ones that use food to use soon, then ones missing the fewest foods, then your stars. Tap a recipe to put it on a day. Days that already have a dinner are left alone. Nothing goes on the Week until you tap **Put on the Week**. It points out what is short, and the grocery list is made only if you tap that button and look it over first. If you set up the assistant, **Write a plan** asks your own AI model for a draft. The screen says exactly what is sent first: the days to fill, your pantry with amounts, the food to use soon and the names of your recipes.
+
 ## Groceries
 
 Fill the list from the week's meals, less what the pantry already has, or add anything by hand. Scan a package to add it. The list can be shown by store, with each thing's usual size.
@@ -90,6 +93,8 @@ Fill the list from the week's meals, less what the pantry already has, or add an
 **Aisle order.** The list by aisle follows an order for each store. An order you set by hand always wins: **Arrange aisles for** a store, under **More**, or the one order you keep for every store (such as one brought in from MealBoard). With none set, Life Is learns the order from your trips. While you shop at a store on your list, the order you check things off is kept. After a trip that reached at least three aisles, the list follows that order the next time, with a line that says so and **Set it by hand**. Newer trips count more, so if a store moves its aisles, the list catches up within a few trips. Cold food is left out of what is learned, because it goes last anyway. At a store you have not shopped yet, the list is by food type with cold food last. The checks stay on your own Life Is and are sent nowhere. Setting the order by hand turns learning off for that store until you choose **Forget this order**.
 
 **Next trip.** Tap **Next trip** on a line to keep it off today's list. It goes to the **Next trip** box under the list (until something is in it, there is just an **Add for next trip** row), and joins the list once this trip is done (when you finish the last store). You can also type things there, put one on the list right away, or take it off. Add the day a sale ends, or let Life Is use the end day from a savings book you typed in. A sale that ends before your next trip is likely says so. The next trip is counted from how far apart your last few trips were, a week if there are too few to tell. The morning reminder tells you when a sale ends today or within two days, if you have coupon reminders on in Settings.
+
+**Scan a note.** An adult can choose **Scan a note** on Groceries and take or pick a photo of a handwritten shopping list or to-do list, or type the note in. The reader built into Life Is reads it on your device, and the photo is not sent anywhere and is not kept. For messy handwriting, the AI model you chose in Settings can read it instead, only if you set up the assistant. Then only the photo is sent to that model. You check each line first: fix it, uncheck it or remove it. Nothing is added until you tap **Add**. Groceries go on the list, and to-dos go on your own Jottings.
 
 Every line also has its own scan button. Tap it on "Milk", scan the package, and that barcode is milk from then on. A grocery can have several barcodes, such as a store brand and an organic one. The line is checked off as soon as the scan matches, and the price box starts with last time's price. Change it, or leave it and that price is used and marked as a guess. If the barcode is already known as something else, such as oat milk, Life Is asks whether to get it in place of milk this time, or whether it is milk from now on.
 
@@ -151,6 +156,15 @@ To fix one by hand, tap a grocery line, or open a pantry food and choose **Edit 
 With the tags on, **This trip** splits what is in the buggy into **SNAP** and **Other**. Other is everything not tagged SNAP, with tax. **Done at** a store shows the same split, and so does the card after the trip.
 
 Rules can differ by state and store, so check at the register.
+
+## Allergy checks
+
+Open **Settings**, then **Your home**, then **Allergies**, and pick the allergens your household watches, such as dairy, eggs, peanuts, wheat or sesame. It is off until you pick one. Each has a built-in list of ingredient words, including hidden names like whey for dairy, and you can add words of your own and change any swap. Your changes are kept for the household. The setup is for adults. Kids still see the flags.
+
+- **Recipes** show a flag on any ingredient line that holds a watched word, with a swap when there is one. The recipe list can hide ones with a watched word found.
+- **Check a label**, on a pantry food or a grocery line, looks at the ingredients you type, paste or photograph. A photo is read on your device and is not kept. It knows English and Spanish label words. It says which watched words it found and the day you checked, and it says so when it could not read a label or part of one.
+
+Life Is looks for the words you choose. It can miss small print, and it never says a food is safe. Always read the label, and check it each time, since labels change. Nothing here leaves your device.
 
 ## When the shopping is done
 
