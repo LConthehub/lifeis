@@ -46,6 +46,7 @@ import { makeReadyKind } from './readyKinds.ts';
 import { coldFoods, coldOfAisle } from './coldLast.ts';
 import { noteCheckOff, takeBackCheckOff } from './aisleLearn.ts';
 import { snapOf, snapOn } from './snap.ts';
+import { keepsFor } from './keepTimes.ts';
 
 export const MEALS: readonly string[] = ['breakfast', 'lunch', 'dinner', 'snack'];
 export const LOCATIONS: readonly string[] = ['fridge', 'freezer', 'pantry', 'spices', 'other'];
@@ -149,6 +150,12 @@ function roundUpAbout(quantity: number): number {
 const shown = (quantity: number, unit: string | null, about: boolean) => (about ? `about ${units.amount(roundAbout(quantity), unit)}` : units.amount(quantity, unit));
 
 /** One line of the look before the grocery list is made: what the week needs of a food, and what the pantry has. */
+/** Which shopping trip a list is for: 'all' the days' meals, or the 'first' trip of a plan longer than a week. */
+export type Trip = 'all' | 'first';
+/** The days the first trip of a longer plan buys fresh food for. */
+export const FIRST_TRIP_DAYS = 7;
+/** Food that keeps a week or less from the day it is bought (keepTimes.ts). */
+export const spoilsFast = (name: string) => { const d = keepsFor(name); return d !== null && d <= FIRST_TRIP_DAYS; };
 export type PlanNeed = {
   ingredient_id: number;
   name: string;
@@ -1256,6 +1263,27 @@ export function kitchen(db: Db, owner: number, clock: Clock = () => new Date(), 
   function planWindow(start: string, days: number): [string, string] {
     if (!(Number.isInteger(days) && days >= 1 && days <= 62)) throw new Problem(400, '1 to 62 days');
     return [start, addDays(start, days - 1)];
+  }
+
+  /**
+   * What a shopping trip needs. 'all' is every food the days' meals need. 'first' is the first trip of a plan longer
+   * than a week: everything, except that food spoiling within a week (keepTimes.ts) is bought only for the first 7
+   * days. The rest of it is bought on the next trip, with the second week's list, when the pantry already holds the
+   * rest. Nothing is changed.
+   */
+  async function tripNeeds(q: Queries, start: string, days: number, trip: Trip) {
+    const [from, to] = planWindow(start, days);
+    const all = await shoppingNeeds(q, from, to);
+    if (trip === 'all' || days <= FIRST_TRIP_DAYS) return all;
+    const early = await shoppingNeeds(q, from, addDays(start, FIRST_TRIP_DAYS - 1));
+    const earlyOf = new Map(early.lines.map((line) => [line.ingredient_id, line]));
+    const lines: PlanNeed[] = [];
+    for (const line of all.lines) {
+      if (!spoilsFast(line.name)) { lines.push(line); continue; }
+      const first = earlyOf.get(line.ingredient_id);
+      if (first) lines.push(first);
+    }
+    return { ...all, lines };
   }
 
   // ==================== PUTTING AWAY WHAT WAS BOUGHT ====================
@@ -2953,12 +2981,11 @@ export function kitchen(db: Db, owner: number, clock: Clock = () => new Date(), 
      * Fill the list from the week's meals, minus the pantry. Items added by hand stay; earlier items from the
      * plan that aren't ticked off are replaced, so running it again after changing the week gives the right list.
      */
-    async groceryFromPlan(start: string, days = 7, choice: { leave?: number[]; add?: number[] } = {}): Promise<{ items: GroceryItem[]; added: number; check: string[] }> {
-      const [from, to] = planWindow(start, days);
+    async groceryFromPlan(start: string, days = 7, choice: { leave?: number[]; add?: number[]; trip?: Trip } = {}): Promise<{ items: GroceryItem[]; added: number; check: string[] }> {
       const leave = new Set(choice.leave ?? []);
       const add = new Set(choice.add ?? []);
       return atomic(db, async (tx) => {
-        const needs = await shoppingNeeds(tx, from, to);
+        const needs = await tripNeeds(tx, start, days, choice.trip ?? 'all');
         // What goes on when nothing is changed, less what the person said to leave off, plus what they said to buy anyway.
         const buy = needs.lines.filter((line) => (goesOnList(line) && !leave.has(line.ingredient_id)) || add.has(line.ingredient_id));
         await tx.run(`DELETE FROM grocery WHERE ${mine()} AND from_plan = 1 AND done = 0`);
@@ -2975,9 +3002,8 @@ export function kitchen(db: Db, owner: number, clock: Clock = () => new Date(), 
      * The look before the list is made: every food the week's meals need, and where it stands (to buy, already in
      * the house, or not sure and why). Nothing is changed. groceryFromPlan takes what the person decided.
      */
-    async planNeeds(start: string, days = 7): Promise<{ lines: PlanNeed[]; check: string[] }> {
-      const [from, to] = planWindow(start, days);
-      const needs = await shoppingNeeds(db, from, to);
+    async planNeeds(start: string, days = 7, trip: Trip = 'all'): Promise<{ lines: PlanNeed[]; check: string[] }> {
+      const needs = await tripNeeds(db, start, days, trip);
       return { lines: needs.lines, check: needs.check };
     },
 

@@ -17,6 +17,7 @@ const tomorrow = () => { const d = new Date(); d.setDate(d.getDate() + 1); retur
  */
 export default function TwoWeeks({ onPut, onGroceries }) {
   const [start, setStart] = useState(tomorrow);
+  const [length, setLength] = useState(14);              // 7 or 14 days
   const [data, setData] = useState(null);
   const [error, setError] = useState('');
   const [chosen, setChosen] = useState({});              // day -> { recipe_id, title, ai }
@@ -32,8 +33,8 @@ export default function TwoWeeks({ onPut, onGroceries }) {
 
   const load = useCallback(() => {
     setData(null);
-    axios.get('/api/kitchen/two-weeks', { params: { start } }).then(({ data: d }) => setData(d)).catch((err) => { setData({ days: [], recipes: [], soon: [], pantry_count: 0, recipe_count: 0 }); setError(errorMessage(err, t("Couldn't work out the list. Try again."))); });
-  }, [start]);
+    axios.get('/api/kitchen/two-weeks', { params: { start, days: length } }).then(({ data: d }) => setData(d)).catch((err) => { setData({ days: [], recipes: [], soon: [], pantry_count: 0, recipe_count: 0 }); setError(errorMessage(err, t("Couldn't work out the list. Try again."))); });
+  }, [start, length]);
   useEffect(() => { load(); }, [load]);
   useEffect(() => { axios.get('/api/assistant').then(({ data: d }) => setAi(d?.enabled && d?.available ? d : null)).catch(() => setAi(null)); }, []);
 
@@ -46,8 +47,14 @@ export default function TwoWeeks({ onPut, onGroceries }) {
     axios.post('/api/kitchen/two-weeks/gaps', { recipe_ids: ids.split(',').map(Number) }).then(({ data: g }) => setGaps(g)).catch(() => setGaps(null));
   }, [ids]); // eslint-disable-line react-hooks/exhaustive-deps
 
+  // Where a dinner goes when no day is picked. In a 2 week plan, a recipe with fresh food goes early in a shopping
+  // week (its first 4 days), and one without goes late, so early days stay free for fresh food.
   const place = (recipe) => {
-    const day = picked && open.includes(picked) && !chosen[picked] ? picked : open.find((d) => !chosen[d]);
+    const free = open.filter((d) => !chosen[d]);
+    const spot = (d) => data.days.findIndex((x) => x.day === d) % 7;
+    const early = (d) => spot(d) < 4;
+    const want = length === 14 ? free.find((d) => (recipe.fresh.length > 0 ? early(d) : !early(d))) : undefined;
+    const day = picked && open.includes(picked) && !chosen[picked] ? picked : (want ?? free[0]);
     if (!day) { setError(t('Every open day has a dinner. Remove one to make room.')); return; }
     setError(''); setPicked(null);
     setChosen({ ...chosen, [day]: { recipe_id: recipe.recipe_id, title: recipe.title, ai: false } });
@@ -57,7 +64,7 @@ export default function TwoWeeks({ onPut, onGroceries }) {
   const write = async () => {
     setError(''); setAsking(true);
     try {
-      const { data: d } = await axios.post('/api/assistant/two-weeks', { start });
+      const { data: d } = await axios.post('/api/assistant/two-weeks', { start, days: length });
       // The draft fills days that have no dinner yet. What the person chose by hand stays.
       const next = Object.fromEntries(Object.entries(chosen).filter(([, c]) => !c.ai));
       for (const one of d.draft) if (!next[one.day]) next[one.day] = { recipe_id: one.recipe_id, title: one.title, ai: true };
@@ -75,7 +82,7 @@ export default function TwoWeeks({ onPut, onGroceries }) {
     setPutting(false);
   };
 
-  if (listing) return <ListLook start={start} days={14} onDone={onGroceries} />;
+  if (listing) return <ListLook start={start} days={length} trip={length === 14 ? 'first' : 'all'} onDone={onGroceries} />;
   if (done) {
     return (
       <div className="space-y-3" data-two-weeks-done>
@@ -83,6 +90,7 @@ export default function TwoWeeks({ onPut, onGroceries }) {
           {done.added === 0 ? t('Nothing was put on the Week.') : plural(done.added, 'Put {n} dinner on the Week.', 'Put {n} dinners on the Week.')}
           {done.skipped.length > 0 && ` ${t('Left alone, because they already had a dinner: {days}.', { days: done.skipped.map(dayWords).join(', ') })}`}
         </p>
+        {length === 14 && <p className="text-sm text-gray-700 dark:text-life-100" data-second-trip>{t('The first list buys fresh food for the first week only. On {day}, make the grocery list on the Week again for the fresh food.', { day: dayWords(data.days[7].day) })}</p>}
         <div className="flex flex-wrap gap-2">
           <button type="button" onClick={() => setListing(true)} className={buttonClass}>{t('Make the grocery list')}</button>
           <button type="button" onClick={() => { setDone(null); load(); }} className={quietButtonClass}>{t('Plan more')}</button>
@@ -119,6 +127,7 @@ export default function TwoWeeks({ onPut, onGroceries }) {
                   <p className="break-words text-sm font-medium text-life-800 dark:text-life-50">{r.title}</p>
                   <StarBadges recipe={{ go_to: r.star === 'household', starred: r.star === 'mine' }} />
                   <p className="break-words text-xs text-gray-600 dark:text-life-200">{r.ready ? t('You have everything.') : t('Short on: {list}.', { list: r.missing.join(', ') })}</p>
+                  {r.fresh.length > 0 && <p className="break-words text-xs text-gray-600 dark:text-life-200" data-fresh>{t('Fresh: {list}.', { list: r.fresh.join(', ') })}</p>}
                   {r.uses.length > 0 && <p className="break-words text-xs text-gray-600 dark:text-life-200">{t('Uses food to use soon: {list}.', { list: r.uses.join(', ') })}</p>}
                 </div>
                 <button type="button" onClick={() => place(r)} aria-label={t('Put {title} on a day', { title: r.title })} className={`${quietButtonClass} shrink-0`}>{t('Add')}</button>
@@ -133,7 +142,7 @@ export default function TwoWeeks({ onPut, onGroceries }) {
         <section className="space-y-2 rounded-lg border border-life-200 p-3 dark:border-life-700" data-ai-plan aria-label={t('Write a plan with AI')}>
           <h3 className="text-sm font-semibold text-life-800 dark:text-life-50">{t('Write a plan')} <AiBadge /></h3>
           <p className="break-words text-sm text-gray-700 dark:text-life-100" data-ai-sends>
-            {t('Tapping Write a plan sends this to {to}: the days to fill, your {pantry} with amounts, the names of food to use soon, and the names of your {recipes}. Nothing else.', {
+            {t('Tapping Write a plan sends this to {to}: the days to fill, your {pantry} with amounts, the names of food to use soon, the names of your {recipes}, and which of them use fresh food. Nothing else.', {
               to: ai.source === 'phone' ? t('{name} on this device', { name: ai.phone?.name ?? t('the built-in AI') }) : t('{model} at {url}', { model: ai.model || t('the default model'), url: ai.url }),
               pantry: plural(data.pantry_count, '{n} pantry food', '{n} pantry foods'),
               recipes: plural(data.recipe_count, '{n} saved recipe', '{n} saved recipes'),
@@ -148,6 +157,7 @@ export default function TwoWeeks({ onPut, onGroceries }) {
               <p className="break-words">{t('Pantry: {list}.', { list: sent.given.pantry.map((p) => (p.amount ? `${p.name} (${p.amount})` : p.name)).join(', ') || t('nothing') })}</p>
               <p className="break-words">{t('Use soon: {list}.', { list: sent.given.use_soon.join(', ') || t('nothing') })}</p>
               <p className="break-words">{t('Recipes: {list}.', { list: sent.given.saved_recipes.join(', ') || t('none') })}</p>
+              <p className="break-words">{t('Use fresh food: {list}.', { list: (sent.given.fresh_recipes ?? []).join(', ') || t('none') })}</p>
             </details>
           )}
         </section>
@@ -155,7 +165,13 @@ export default function TwoWeeks({ onPut, onGroceries }) {
 
   return (
     <div className="space-y-4" data-two-weeks>
-      <p className="text-sm text-gray-600 dark:text-life-100">{t('Dinners for 14 days, from what you have. Nothing goes on the Week until you tap Put on the Week.')}</p>
+      <p className="text-sm text-gray-600 dark:text-life-100">{t('Dinners from what you have. Nothing goes on the Week until you tap Put on the Week.')}</p>
+      <div className="flex gap-2" role="group" aria-label={t('How long')} data-length>
+        {[[7, t('1 week')], [14, t('2 weeks')]].map(([n, label]) => (
+          <button key={n} type="button" aria-pressed={length === n} onClick={() => { if (length !== n) { setLength(n); setChosen({}); setPicked(null); } }}
+            className={`${length === n ? buttonClass : quietButtonClass} min-h-[44px]`}>{label}</button>
+        ))}
+      </div>
       <Field label={t('First day')}>
         <input type="date" value={start} min={toDateInput(new Date())} onChange={(e) => { if (e.target.value) { setStart(e.target.value); setChosen({}); setPicked(null); } }} className={`${inputClass} min-h-[44px]`} data-start />
       </Field>
@@ -163,6 +179,7 @@ export default function TwoWeeks({ onPut, onGroceries }) {
         <p>{t('The list shows saved recipes you can make with what is in your pantry. A line counts as had when its food is there in any amount, it is marked as a staple, or, for a line with choices, one choice is there. Amounts are not compared.')}</p>
         <p>{t('Best first: ready ones, then those using food that needs using soon (use-by in 5 days or less), then fewer missing foods, then your stars.')}</p>
         <p>{t('"No protein" is a plain count. A dinner counts as having protein when an ingredient is meat, fish, eggs, beans, lentils or tofu. It is not health advice. Dinners that are only words are not counted.')}</p>
+        <p>{t('Fresh food spoils within about a week (lettuce, berries, bread). In a 2 week plan, dinners with fresh food go in the first days of each week, and the first grocery list buys fresh food for the first week only.')}</p>
         <p>{t('No store prices, and no check of what a store has. Days that already have a dinner are left alone.')}</p>
       </HowThisWorks>
 
@@ -170,12 +187,14 @@ export default function TwoWeeks({ onPut, onGroceries }) {
       {recipesBox}
       {aiBox}
 
-      <section aria-label={t('The 14 days')} data-days>
-        <h3 className="mb-1 text-sm font-semibold text-life-800 dark:text-life-50">{t('The 14 days')}</h3>
-        {data.days.map((d) => {
+      <section aria-label={t('The days')} data-days>
+        <h3 className="mb-1 text-sm font-semibold text-life-800 dark:text-life-50">{length === 7 ? t('The 7 days') : t('The 14 days')}</h3>
+        {data.days.map((d, i) => {
           const c = chosen[d.day];
           return (
-            <div key={d.day} data-day-row={d.day} className={`flex min-h-[44px] flex-wrap items-center gap-x-2 rounded-lg px-2 text-sm ${picked === d.day ? 'bg-life-100 ring-2 ring-life-500 dark:bg-life-700' : ''}`}>
+            <div key={d.day} className="contents">
+            {i === 7 && <p className="mt-2 border-t border-life-200 pt-2 text-xs font-medium text-life-700 dark:border-life-700 dark:text-life-200" data-trip-two>{t('Second week: shop for fresh food')}</p>}
+            <div data-day-row={d.day} className={`flex min-h-[44px] flex-wrap items-center gap-x-2 rounded-lg px-2 text-sm ${picked === d.day ? 'bg-life-100 ring-2 ring-life-500 dark:bg-life-700' : ''}`}>
               <span className="w-24 shrink-0 text-xs text-gray-500 dark:text-life-300">{dayWords(d.day)}</span>
               {d.taken ? <span className="min-w-0 flex-1 break-words text-gray-500 dark:text-life-300" data-taken>{t('Already planned: {title}', { title: d.taken.title })}</span>
                 : c ? (
@@ -189,6 +208,7 @@ export default function TwoWeeks({ onPut, onGroceries }) {
                     <button type="button" onClick={() => setPicked(picked === d.day ? null : d.day)} aria-pressed={picked === d.day} aria-label={t('Use {day} for the next dinner you add', { day: dayWords(d.day) })} className="min-h-[44px] min-w-[44px] px-2 text-sm text-life-600 hover:underline dark:text-life-200">{picked === d.day ? t('Chosen') : t('Pick')}</button>
                   </>
                 )}
+            </div>
             </div>
           );
         })}

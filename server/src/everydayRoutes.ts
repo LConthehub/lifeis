@@ -9,7 +9,7 @@
  * Life Is can't or shouldn't reach out.
  */
 import { addDays, todayOf } from '../../core/src/small.ts';
-import { remembered, search, type SearchKind } from '../../core/src/index.ts';
+import { Problem, remembered, search, type SearchKind } from '../../core/src/index.ts';
 import { busyLink, homeServices, householdAdult, manual } from '../../core/src/index.ts';
 import { prep, type PrepStepInput } from '../../core/src/index.ts';
 import { reminders, COVERS, EMAIL_SERVICE, NTFY_SERVICE, PUSH_SERVICE, type PushSender, type ReminderSettings } from '../../core/src/index.ts';
@@ -574,7 +574,7 @@ export function everydayRoutes(db: Db, options: Outside = {}): Route[] {
     ['DELETE', /^\/api\/kitchen\/plan\/(\d{1,15})$/, async (c) => (await c.kitchen.deletePlan(c.id), { status: 204 })],
     ['POST', /^\/api\/kitchen\/plan\/(\d{1,15})\/cooked$/, async (c) => ({ json: await c.kitchen.cooked(c.id) })],
     // The look before the list is made: every food the week needs, and where it stands. Nothing is changed.
-    ['GET', /^\/api\/kitchen\/plan\/needs$/, async (c) => ({ json: await c.kitchen.planNeeds(c.query.get('start') ?? '', queryNumber(c.query, 'days') ?? 7) })],
+    ['GET', /^\/api\/kitchen\/plan\/needs$/, async (c) => ({ json: await c.kitchen.planNeeds(c.query.get('start') ?? '', queryNumber(c.query, 'days') ?? 7, tripOf(c.query.get('trip'))) })],
     // Cooking a planned meal or any recipe: the look first, then the cooking, and taking it back.
     ['POST', /^\/api\/kitchen\/cook\/look$/, async (c) => ({ json: await c.kitchen.cookPreview(cookInput(c.body)) })],
     ['POST', /^\/api\/kitchen\/cook$/, async (c) => ({
@@ -658,6 +658,7 @@ export function everydayRoutes(db: Db, options: Outside = {}): Route[] {
           // What the person changed in the look: foods to leave off, and foods to buy anyway.
           leave: Object.hasOwn(c.body, 'leave') ? read.wholes(c.body, 'leave') : undefined,
           add: Object.hasOwn(c.body, 'add') ? read.wholes(c.body, 'add') : undefined,
+          trip: tripOf(read.maybeText(c.body, 'trip')),
         }),
       })],
     // Ticking off, with what went into the pantry said back. `bought` is what was really bought, when the person says.
@@ -713,4 +714,11 @@ export function everydayRoutes(db: Db, options: Outside = {}): Route[] {
     ...trashRoutes(db),
     ...webhookRoutes(db, outside),
   ])));
+}
+
+/** The shopping trip a grocery list is for: 'first' (the first trip of a two week plan) or, by default, 'all'. */
+function tripOf(given: string | null | undefined): 'all' | 'first' {
+  if (given == null || given === '' || given === 'all') return 'all';
+  if (given === 'first') return 'first';
+  throw new Problem(400, 'Unknown trip');
 }

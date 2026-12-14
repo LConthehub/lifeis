@@ -5,7 +5,7 @@ import type { Fetcher, Sealer } from '../src/connections.ts';
 import type { Db } from '../src/db.ts';
 import { kitchen, type Kitchen } from '../src/kitchen.ts';
 import { LATEST, migrate } from '../src/migrations.ts';
-import { gapsOf, hasProtein, twoWeeks, type Candidate } from '../src/twoWeeks.ts';
+import { gapsOf, hasProtein, isFresh, planLength, twoWeeks, type Candidate } from '../src/twoWeeks.ts';
 import { memoryDb } from './memoryDb.ts';
 
 let db: Db;
@@ -83,7 +83,7 @@ it('counts dinners with no protein and what the chosen recipes are short of, and
 it('protein is a plain word match on the ingredients', () => {
   for (const yes of ['ground turkey', 'chicken thighs', 'black beans', 'eggs', 'firm tofu', 'red lentils']) expect(hasProtein(yes), yes).toBe(true);
   for (const no of ['rice', 'spinach', 'eggplant', 'green beans', 'peanut butter', 'pasta']) expect(hasProtein(no), no).toBe(false);
-  const c = (id: number, missing: string[]): Candidate => ({ recipe_id: id, title: 't', star: null, have: 1, total: 2, missing, uses: [], protein: false, ready: missing.length === 0 });
+  const c = (id: number, missing: string[]): Candidate => ({ recipe_id: id, title: 't', star: null, have: 1, total: 2, missing, uses: [], fresh: [], protein: false, ready: missing.length === 0 });
   expect(gapsOf([c(1, ['a']), null, c(2, [])]).no_protein).toBe(2);
 });
 
@@ -141,7 +141,7 @@ it('the AI draft is only a draft: it asks for open days, sends names and amounts
   expect(got.taken).toEqual([{ day: day(2), title: 'Takeout' }]);
   expect(got.to).toBe('stand-in at http://localhost:1234/v1');
   // Only what the screen says: open days, pantry names and amounts, foods to use soon, recipe names.
-  expect(Object.keys(got.given)).toEqual(['days_to_fill', 'pantry', 'use_soon', 'saved_recipes']);
+  expect(Object.keys(got.given)).toEqual(['days_to_fill', 'pantry', 'use_soon', 'saved_recipes', 'fresh_recipes']);
   const sent = JSON.parse(asked[0]!.body.messages[1]!.content) as { days_to_fill: string[]; pantry: { name: string; amount?: string }[]; use_soon: string[]; saved_recipes: string[] };
   expect(sent.days_to_fill).toHaveLength(13);
   expect(sent.days_to_fill).not.toContain(day(2));
@@ -159,4 +159,36 @@ it('the AI draft gives an error for an answer that is no plan, and reads fenced 
   await expect(helper.planTwoWeeks()).rejects.toMatchObject({ status: 400 });
   expect(dinnerDraft('{"dinners":[{"day":"2046-03-06","dinner":"Soup"}]}', ['2046-03-07'], [])).toEqual([]);
   expect(dinnerDraft('[{"day":"2046-03-06","dinner":"**Soup**"}]', ['2046-03-06'], [])).toEqual([{ day: '2046-03-06', title: 'Soup', recipe_id: null }]);
+});
+
+it('plans one week or two, and refuses other lengths', async () => {
+  const t = twoWeeks(db, owner, clock);
+  expect((await t.picker(day(1), 7)).days).toHaveLength(7);
+  expect((await t.picker(day(1))).days).toHaveLength(14);
+  expect((await t.picker(day(1), 14)).length).toBe(14);
+  expect(() => planLength(10)).toThrow();
+});
+
+it('marks recipes with food that spoils within a week as fresh', async () => {
+  for (const yes of ['lettuce', 'strawberries', 'bread', 'spinach']) expect(isFresh(yes), yes).toBe(true);
+  for (const no of ['rice', 'onions', 'potatoes', 'canned tomatoes', 'carrots']) expect(isFresh(no), no).toBe(false);
+  await recipe('Spinach pasta', ['1 lb pasta', '1 bag spinach']);
+  await recipe('Rice and beans', ['1 cup rice', '1 can black beans']);
+  const got = (await twoWeeks(db, owner, clock).picker(day(1))).recipes;
+  expect(got.find((r) => r.title === 'Spinach pasta')!.fresh).toEqual(['spinach']);
+  expect(got.find((r) => r.title === 'Rice and beans')!.fresh).toEqual([]);
+});
+
+it('the first trip of a two week plan buys fresh food only for the first week', async () => {
+  const salad = await recipe('Big salad', ['1 head lettuce', '1 cup quinoa']);
+  await k.addPlan({ day: day(1), meal: 'dinner', recipe_id: salad.id });
+  await k.addPlan({ day: day(9), meal: 'dinner', recipe_id: salad.id });
+  const all = (await k.planNeeds(day(1), 14)).lines;
+  const first = (await k.planNeeds(day(1), 14, 'first')).lines;
+  const amount = (lines: typeof all, name: string) => lines.find((l) => l.name.toLowerCase().includes(name))?.need;
+  expect(amount(all, 'quinoa')).toBe(amount(first, 'quinoa'));
+  expect(amount(all, 'lettuce')).toMatch(/^2/);
+  expect(amount(first, 'lettuce')).toMatch(/^1/);
+  // A plan of a week or less is the same list either way.
+  expect((await k.planNeeds(day(1), 7, 'first')).lines).toEqual((await k.planNeeds(day(1), 7)).lines);
 });

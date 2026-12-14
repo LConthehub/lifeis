@@ -1,5 +1,6 @@
 /**
- * "Plan 2 weeks": dinners for 14 days, built from what is already in the pantry.
+ * "Plan 2 weeks": dinners for 7 or 14 days, built from what is already in the pantry. Recipes with food that spoils
+ * within a week are marked (`fresh`) so the page can put them early in each shopping week.
  *
  * Nothing here is saved by itself. `picker` lists saved recipes that can be made with what is on hand, best first.
  * `gaps` counts what the chosen dinners are short of. `put` writes the dinners the person chose onto the Week, and
@@ -12,9 +13,22 @@
 import type { Db } from './db.ts';
 import { kitchen } from './kitchen.ts';
 import { Problem } from './problem.ts';
+import { keepsFor } from './keepTimes.ts';
 import { addDays, clean, dayNumber, inOrder, todayOf, type Clock } from './small.ts';
 
 export const PLAN_DAYS = 14;
+/** A plan is one week or two. */
+export const PLAN_LENGTHS = [7, 14] as const;
+/** Food that keeps this many days or fewer from the day it is bought counts as fresh (keepTimes.ts). */
+export const FRESH_DAYS = 7;
+/** True when a food spoils within a week of buying it (lettuce, berries, bread), so a two week plan uses it early. */
+export const isFresh = (name: string) => { const d = keepsFor(name); return d !== null && d <= FRESH_DAYS; };
+/** The plan length asked for: 7 or 14, and 14 when nothing is said. */
+export function planLength(days: number | null | undefined): number {
+  if (days == null) return PLAN_DAYS;
+  if (!(PLAN_LENGTHS as readonly number[]).includes(days)) throw new Problem(400, 'Plan 1 week or 2');
+  return days;
+}
 /** A recipe is listed when it is short of at most this many foods. */
 export const MOST_MISSING = 3;
 /** The longest list of recipes the picker gives. */
@@ -32,6 +46,8 @@ export type Candidate = {
   missing: string[];
   /** Foods that need using soon, which this recipe uses. */
   uses: string[];
+  /** Foods in it that spoil within a week of buying (isFresh), so it belongs early in a shopping week. */
+  fresh: string[];
   /** An ingredient is meat, fish, eggs, beans, lentils or tofu. A plain word match, not advice. */
   protein: boolean;
   ready: boolean;
@@ -47,6 +63,8 @@ export type Facts = {
 export type PickerDay = { day: string; taken: { id: number; title: string } | null };
 export type Picker = {
   start: string;
+  /** 7 or 14. */
+  length: number;
   days: PickerDay[];
   recipes: Candidate[];
   soon: { name: string; days_left: number }[];
@@ -72,8 +90,11 @@ export function candidates(facts: Facts): Candidate[] {
   return facts.recipes.filter((r) => r.groups.length > 0).map((r) => {
     const missing: string[] = [];
     const uses = new Set<string>();
+    const fresh = new Set<string>();
     let have = 0;
     for (const g of r.groups) {
+      const quick = g.names.find(isFresh);
+      if (quick) fresh.add(quick);
       const there = g.ids.find((id) => facts.on_hand.has(id) || facts.staples.has(id));
       if (there !== undefined) {
         have += 1;
@@ -82,7 +103,7 @@ export function candidates(facts: Facts): Candidate[] {
       } else missing.push(g.names.join(' or '));
     }
     return {
-      recipe_id: r.id, title: r.title, star: r.star, have, total: r.groups.length, missing, uses: [...uses],
+      recipe_id: r.id, title: r.title, star: r.star, have, total: r.groups.length, missing, uses: [...uses], fresh: [...fresh],
       protein: r.groups.some((g) => g.names.some(hasProtein)), ready: missing.length === 0,
     };
   });
@@ -124,8 +145,8 @@ export function twoWeeks(db: Db, owner: number, clock: Clock = () => new Date())
     return day;
   };
   /** The day's dinner, when there is one: a Week meal that is a dinner. */
-  async function dinners(start: string) {
-    const meals = await kept.listPlan(start, PLAN_DAYS);
+  async function dinners(start: string, length = PLAN_DAYS) {
+    const meals = await kept.listPlan(start, length);
     const out = new Map<string, { id: number; title: string }>();
     for (const m of meals) if (m.meal === 'dinner' && !m.any_time && !out.has(m.day)) out.set(m.day, { id: m.id, title: m.recipe_title || m.title || 'Dinner' });
     return out;
@@ -146,13 +167,14 @@ export function twoWeeks(db: Db, owner: number, clock: Clock = () => new Date())
 
   return {
     /** The 14 days (taken ones marked) and the recipes that can be made with what is on hand, best first. */
-    async picker(given?: string | null): Promise<Picker> {
+    async picker(given?: string | null, days?: number | null): Promise<Picker> {
       const start = first(given);
-      const [{ facts: f, pantry }, taken] = await Promise.all([facts(), dinners(start)]);
+      const length = planLength(days);
+      const [{ facts: f, pantry }, taken] = await Promise.all([facts(), dinners(start, length)]);
       const soonList = pantry.filter((p) => p.days_left !== null && p.days_left >= 0 && p.days_left <= SOON_DAYS)
         .sort((a, b) => a.days_left! - b.days_left! || inOrder(a.name.toLowerCase(), b.name.toLowerCase())).map((p) => ({ name: p.name, days_left: p.days_left! }));
       return {
-        start, days: [...Array(PLAN_DAYS)].map((_, i) => { const day = addDays(start, i); return { day, taken: taken.get(day) ?? null }; }),
+        start, length, days: [...Array(length)].map((_, i) => { const day = addDays(start, i); return { day, taken: taken.get(day) ?? null }; }),
         recipes: ranked(candidates(f)), soon: soonList, pantry_count: pantry.length, recipe_count: f.recipes.length,
       };
     },
@@ -193,11 +215,13 @@ export function twoWeeks(db: Db, owner: number, clock: Clock = () => new Date())
     },
 
     /** What the AI draft is built from, and the days it may fill. Names and amounts only. */
-    async forAssistant(given?: string | null) {
+    async forAssistant(given?: string | null, length?: number | null) {
       const start = first(given);
-      const [{ facts: f, pantry }, taken, open] = await Promise.all([facts(), dinners(start), kept.listRecipes({ outward: true })]);
+      const n = planLength(length);
+      const [{ facts: f, pantry }, taken, open] = await Promise.all([facts(), dinners(start, n), kept.listRecipes({ outward: true })]);
       const sendable = new Set(open.map((r) => r.id)); // recipes from a book stay home
-      const days = [...Array(PLAN_DAYS)].map((_, i) => addDays(start, i));
+      const days = [...Array(n)].map((_, i) => addDays(start, i));
+      const quick = new Set(candidates(f).filter((c) => c.fresh.length > 0).map((c) => c.recipe_id));
       return {
         start,
         open_days: days.filter((d) => !taken.has(d)),
@@ -205,6 +229,8 @@ export function twoWeeks(db: Db, owner: number, clock: Clock = () => new Date())
         pantry: pantry.map((p) => ({ name: p.name, ...(p.amount ? { amount: p.amount } : {}) })),
         use_soon: [...new Set(f.soon.values())],
         recipes: f.recipes.filter((r) => sendable.has(r.id)).map((r) => ({ id: r.id, title: r.title })),
+        /** Saved recipes (sendable ones only) that use food spoiling within a week, by title. */
+        fresh_recipes: f.recipes.filter((r) => sendable.has(r.id) && quick.has(r.id)).map((r) => r.title),
       };
     },
   };
