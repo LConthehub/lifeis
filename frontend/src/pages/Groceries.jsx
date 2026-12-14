@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { useLocation } from 'react-router-dom';
 import Icon from '../components/Icon';
 import axios from 'axios';
@@ -18,6 +18,8 @@ import { mealNames, typedMeals } from '../components/TypedMeals';
 import Modal, { Field, inputClass, buttonClass, quietButtonClass, cardClass, errorMessage, fromDateInput, toDateInput, MoreTools } from '../components/ui';
 import { dateLocale, plural, t } from '../lang.js';
 import { rich } from '../components/Rich';
+import { photoHandoff } from '../photoHandoff';
+import { PhotoKindLine } from '../components/PhotoChoice';
 
 /** The pantry's note about a line comes from Life Is in English; it is only shown, so it is put into words here. */
 const homeNote = (note) => {
@@ -91,6 +93,23 @@ export default function Groceries() {
     axios.get('/api/kitchen/plan', { params: { start: today, days: 14 } }).then(({ data }) => setNoRecipe(typedMeals(data))).catch(() => setNoRecipe([]));
   }, []);
   const [allergy, loadAllergy] = useAllergyStatus();
+  // A photo picked in the Ask box: a receipt opens the receipt reader, a note opens Scan a note, each with that photo already
+  // being read on this device. Held in memory only (photoHandoff.js). With one store holding what was checked off, that store is used.
+  useEffect(() => {
+    const offered = async (kind, fresh) => {
+      const n = fresh ? Date.now() : undefined;     // a photo given while this page is open starts a new reader
+      if (kind === 'note') { setModal({ scanNote: true, n }); return; }
+      if (kind !== 'receipt') return;
+      let store = '';
+      try {
+        const done = ((await axios.get('/api/shopping')).data.stops || []).filter((x) => x.done > 0);
+        if (done.length === 1) store = done[0].store || '';
+      } catch { /* the store is only a help; the reader asks for it */ }
+      setModal({ trip: store, n });
+    };
+    if (photoHandoff.has('receipt')) offered('receipt', false); else if (photoHandoff.has('note')) offered('note', false);
+    return photoHandoff.listen((kind) => offered(kind, true));
+  }, []);
   if (!items || !shop) return null;
 
   const sign = shop.currency;
@@ -613,7 +632,7 @@ export default function Groceries() {
       )}
       {modal?.trip !== undefined && (
         <Modal title={modal.trip ? t('Done at {store}', { store: modal.trip }) : t('Done at the store')} onClose={() => setModal(null)}>
-          <TripDone store={modal.trip} sign={sign} onDone={(text) => { setModal(null); setMessage(text); load(); setAgain((n) => n + 1); }} />
+          <TripDone key={modal.n} store={modal.trip} sign={sign} onDone={(text) => { setModal(null); setMessage(text); load(); setAgain((n) => n + 1); }} />
         </Modal>
       )}
       {modal?.lineScan && (
@@ -646,7 +665,7 @@ export default function Groceries() {
       )}
       {modal?.scanNote && (
         <Modal title={t('Scan a note')} onClose={() => setModal(null)}>
-          <ScanNote onDone={(said) => { setModal(null); load(); setMessage(said); }} />
+          <ScanNote key={modal.n} onDone={(said) => { setModal(null); load(); setMessage(said); }} />
         </Modal>
       )}
       {modal?.usual && (
@@ -708,12 +727,21 @@ function TripDone({ store, sign, onDone }) {
   const [keepPhoto, setKeepPhoto] = useState(true);
   const [seen, setSeen] = useState({ day: null, loose: 0, note: '' });
   const [away, setAway] = useState({});                 // checkout: the amount typed for a line that goes to the pantry, by line
+  // A receipt photo handed over from the Ask box: taken once, here, and read as soon as the list is loaded.
+  const handed = useRef(null);
+  const handedTaken = useRef(false);
+  const readHanded = useRef(null);
+  const [source, setSource] = useState(null);           // how the handed photo was read, for the line at the top: { file, words, by, chosen }
+  useEffect(() => { if (!handedTaken.current) { handedTaken.current = true; handed.current = photoHandoff.take('receipt'); } }, []);
   const load = useCallback(async () => {
     const { data } = await axios.get('/api/shopping/trip', { params: { store } });   // the lines are listed under the store they came with
     setPlan(data);
     return data;
   }, [store]);
   useEffect(() => { load().then((data) => { setTotal((data.estimate_cents / 100).toFixed(2)); setAmounts({}); }).catch(() => setPlan({ lines: [], parts: [], categories: [], projects: [], estimate_cents: 0, unpriced: 0 })); }, [load]);
+  useEffect(() => {
+    if (plan && handed.current && readHanded.current) { const got = handed.current; handed.current = null; setSource(got); readHanded.current(got.file, got.words); }
+  }, [plan]);
   if (!plan) return null;
   const totalCents = centsOf(total);
   const guess = totalCents === null ? [] : scaled(plan.parts, totalCents);
@@ -750,19 +778,23 @@ function TripDone({ store, sign, onDone }) {
       fix: data.receipt.items.map((it, i) => ({ id: data.ties[i].id === null ? '' : String(data.ties[i].id), full: (it.cents / 100).toFixed(2), saved: it.saved_cents ? (it.saved_cents / 100).toFixed(2) : '' })),
     });
   };
-  const chooseReceipt = async (e) => {
-    const file = e.target.files?.[0];
-    e.target.value = '';
-    if (!file) return;
+  // `already` is the words read off this photo already (by the Ask box, on this device or by the person's AI): nothing is read twice.
+  const readReceiptFile = async (file, already) => {
     setError('');
     setProgress(t('Getting the reader ready…'));
     try {
       const { readPhotos, receiptPicture } = await import('../components/readPhoto');
-      const words = await readPhotos([file], setProgress);
+      const words = already && already.trim() ? already : await readPhotos([file], setProgress);
       if (!words.trim()) { setError(t('No words could be read from that. A sharper photo, straight on and in good light, reads best.')); return; }
       setPhoto(await receiptPicture(file).catch(() => null));
       await useWords(words);
     } catch (err) { setError(err?.response ? errorMessage(err, t("Couldn't use that receipt")) : t("The photo couldn't be read on this device.")); } finally { setProgress(null); }
+  };
+  readHanded.current = readReceiptFile;
+  const chooseReceipt = async (e) => {
+    const file = e.target.files?.[0];
+    e.target.value = '';
+    if (file) { setSource(null); await readReceiptFile(file); }
   };
   const mend = (i, change) => setRead((r) => ({ ...r, fix: r.fix.map((f, j) => (j === i ? { ...f, ...change } : f)) }));
   const useRead = async () => {
@@ -809,11 +841,12 @@ function TripDone({ store, sign, onDone }) {
     <form onSubmit={save} className="space-y-3" data-trip-modal>
       {!store && <Field label={t('Which store *')}><input required list="my-shops" value={name} onChange={(e) => setName(e.target.value)} className={inputClass} /></Field>}
       <div className="space-y-1" data-receipt-reader>
+        <PhotoKindLine kind="receipt" source={source} />
         <label className={`${quietButtonClass} inline-flex min-h-[44px] cursor-pointer items-center gap-2`}>
           <Icon of="receipt" size={18} /> {progress ? progress : photo ? t('Read another photo') : t('Read a receipt photo')}
           <input type="file" accept="image/*" onChange={chooseReceipt} disabled={progress !== null} className="sr-only" aria-label={t('Choose or take a photo of the receipt')} data-receipt-file />
         </label>
-        <p className="text-xs text-gray-500 dark:text-life-300">{rich(t('The words are read {here}. Nothing is sent to anyone.'), { here: <span className="font-medium">{t('here on this device')}</span> })} {t('Check off what you got first, so each line on the receipt can be matched to the list. You check everything before it is saved.')}</p>
+        <p className="text-xs text-gray-500 dark:text-life-300">{!source?.sent && <>{rich(t('The words are read {here}. Nothing is sent to anyone.'), { here: <span className="font-medium">{t('here on this device')}</span> })} </>}{t('Check off what you got first, so each line on the receipt can be matched to the list. You check everything before it is saved.')}</p>
         <details>
           <summary className="flex min-h-[44px] cursor-pointer items-center text-xs text-life-700 dark:text-life-200">{t("Or paste or type the receipt's words")}</summary>
           <textarea rows={5} value={pasting} onChange={(e) => setPasting(e.target.value)} aria-label={t("The receipt's words")} className={inputClass} data-receipt-words />

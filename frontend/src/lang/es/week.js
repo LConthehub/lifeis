@@ -265,6 +265,7 @@ export default {
   'Show all {n}': 'Ver todo ({n})',
   'Write a plan with AI': 'Escribir un plan con IA',
   'Write a plan': 'Escribir un plan',
+  'Idea, not a saved recipe': 'Idea, no una receta guardada',
   'Tapping Write a plan sends this to {to}: the days to fill, your {pantry} with amounts, the names of food to use soon, and the names of your {recipes}. Nothing else.': 'Al tocar Escribir un plan se envía esto a {to}: los días por llenar, tus {pantry} con cantidades, los nombres de la comida que conviene usar pronto y los nombres de tus {recipes}. Nada más.',
   '{name} on this device': '{name} en este dispositivo',
   'the built-in AI': 'la IA integrada',

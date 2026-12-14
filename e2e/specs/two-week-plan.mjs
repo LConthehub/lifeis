@@ -125,7 +125,8 @@ await ai.getByRole('button', { name: 'Write a plan' }).click(); await wait(1800)
 const sentText = JSON.stringify(received);
 say('the stand-in AI got the days, pantry, use-soon foods and recipe names, and no steps', received.length === 1 && /chicken thighs/.test(sentText) && /Bean rice/.test(sentText) && !/SECRET STEP WORDS/.test(sentText));
 const draft = await dialog.locator('[data-chosen]').allInnerTexts();
-say('the draft shows 10 dinners marked AI, on the days that were open: ' + draft.length, draft.length === 10 && (await dialog.locator('[data-chosen] [data-ai-badge]').count()) === 10 && (await dialog.locator('[data-taken]').count()) === 4);
+say('the draft shows 10 dinners on the days that were open: ' + draft.length, draft.length === 10 && (await dialog.locator('[data-taken]').count()) === 4);
+say('saved recipes carry no AI tag; made-up dinners say Idea, not a saved recipe (5 and 5); the heading keeps its AI mark', (await dialog.locator('[data-chosen] [data-ai-badge]').count()) === 0 && (await dialog.locator('[data-chosen] [data-idea]').count()) === 5 && /Idea, not a saved recipe/.test(draft.join(' ')) && (await ai.locator('h3 [data-ai-badge]').count()) === 1);
 say('and nothing is on the Week yet', (await send('GET', `/api/kitchen/plan?start=${inDays(1)}&days=14`)).filter((m) => m.meal === 'dinner').length === 4);
 await dialog.locator('[data-days]').scrollIntoViewIfNeeded(); await wait(200);
 await page.screenshot({ path: shots + '/two-week-ai-draft-375.png' });

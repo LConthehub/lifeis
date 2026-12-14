@@ -1,11 +1,15 @@
 import { useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
+import { useNavigate } from 'react-router-dom';
 import axios from 'axios';
 import Icon from './Icon';
 import ServiceRow from './ServiceRow';
 import AiBadge from './AiBadge';
 import { OnOffBox, ForgetIt } from './OnOff';
 import { chat, clearChat, useChat } from '../assistantChat';
+import { photoHandoff } from '../photoHandoff';
+import { PhotoChoice, READERS, canReadHere, useTrialEnded } from './PhotoChoice';
+import { guessPhotoKind } from './photoKind';
 import { t } from '../lang.js';
 import { Field, inputClass, buttonClass, quietButtonClass, errorMessage } from './ui';
 
@@ -318,32 +322,39 @@ function Turns({ turns }) {
 }
 
 /**
- * A photo from a store (a price sign, a shelf tag, the thing itself): the model at the address reads what it is and
- * its price, and the chat offers to put it on Wanted. Only the photo goes. Offered only with a model at an address,
- * since a phone's built-in AI can't look at photos.
+ * The camera button inside the question field, at its right end. It picks a photo (from the camera or from the
+ * pictures on the device); the Ask box then works out what it is of. The field has room on the right for it, so typed
+ * words never run under it.
  */
-function PhotoButton({ busy, onBusy, onError }) {
-  const picked = async (e) => {
+function PhotoPick({ busy, onPick }) {
+  const picked = (e) => {
     const file = e.target.files?.[0];
     e.target.value = '';
-    if (!file) return;
-    const was = chat.epoch();
-    onBusy(true); onError('');
-    try {
-      const { photoForModel } = await import('./readPhoto');
-      const { data } = await axios.post('/api/assistant/read-sign', await photoForModel(file));
-      if (chat.epoch() === was) chat.addTurns([{ role: 'user', text: 'A photo from the store' }, { role: 'assistant', text: data.answer, given: data.given, suggestions: data.suggestions || [] }]);
-    } catch (err) {
-      // No answer from Life Is at all means the photo never left: it couldn't be opened here.
-      if (chat.epoch() === was) onError(err?.response ? errorMessage(err, "The model couldn't read that photo.") : "That file couldn't be opened as a photo. Try a JPEG or PNG.");
-    }
-    onBusy(false);
+    if (file) onPick(file);
   };
   return (
-    <label className={`${quietButtonClass} inline-flex min-h-[44px] cursor-pointer items-center gap-1.5 ${busy ? 'pointer-events-none opacity-50' : ''}`} data-chat-photo>
-      <Icon of="scan" /> Photo
-      <input type="file" accept="image/*" capture="environment" onChange={picked} disabled={busy} className="sr-only" aria-label="Choose or take a photo of a price sign or a thing to add to Wanted" />
+    <label className={`absolute right-0 top-1/2 flex h-11 w-11 -translate-y-1/2 cursor-pointer items-center justify-center rounded-xl text-life-700 hover:bg-life-50 focus-within:ring-2 focus-within:ring-life-500 dark:text-life-100 dark:hover:bg-life-700 ${busy ? 'pointer-events-none opacity-50' : ''}`} data-chat-photo>
+      <Icon of="scan" size={20} />
+      <input type="file" accept="image/*" onChange={picked} disabled={busy} className="sr-only" aria-label={t('Take or choose a photo')} />
     </label>
+  );
+}
+
+/**
+ * The question field with the camera button inside its right end, then the Ask button. A photo is read on this device
+ * first and, when that makes it clear, handed to the page that reads a receipt, recipe or note. When it does not,
+ * and only then, the photo goes to the person's AI at the address they chose (read-photo), which says what it is. With no
+ * such AI, or when still unsure, the person is asked.
+ */
+function AskField({ field, camera, disabled, label, onSubmit }) {
+  return (
+    <form onSubmit={onSubmit} className="flex gap-2">
+      <div className="relative min-w-0 flex-1">
+        {field}
+        {camera}
+      </div>
+      <button type="submit" disabled={disabled} className={buttonClass}>{label}</button>
+    </form>
   );
 }
 
@@ -353,21 +364,119 @@ function PhotoButton({ busy, onBusy, onError }) {
  * (assistantChat.js), kept in memory for this visit only, so a question asked in one place goes on in the other.
  * With a model at an address, a photo of a price sign can be read and offered for the Wanted list.
  */
-export function AskCard({ place = 'home', className = '', bare = false }) {
+export function AskCard({ place = 'home', className = '', bare = false, onLeave }) {
   const a = useAssistant();
   const { turns, answer } = useChat();
   const [question, setQuestion] = useState('');
   const [busy, setBusy] = useState(false);
   const [reading, setReading] = useState(false);
   const [error, setError] = useState('');
+  const [pending, setPending] = useState(null);       // a photo that could not be told apart, until the person says what it is of (kept in memory only)
+  const [looking, setLooking] = useState(null);       // while a photo is being looked at: { step: 'device' | 'ai', say }
+  const [hint, setHint] = useState('');
+  const ended = useTrialEnded();                      // in the app keeping things on the phone: the free trial is over
+  const navigate = useNavigate();
+  const runId = useRef(0);                            // each look at a photo has its own number; an answer from an older one is ignored
+  const sent = useRef(false);                         // whether the photo waiting for a choice already went to the AI
+  useEffect(() => () => { runId.current += 1; }, []);
   const show = a?.show || 'home';
   if (!a?.enabled || show === 'nowhere') return null;
   const frame = bare ? className : `${className} rounded-2xl bg-card/90 p-4 shadow-sm ring-1 ring-life-100 dark:bg-life-900/70 dark:ring-life-700`;
   const sentNote = a.source === 'phone' ? `Answered by this device's own ${a.phone?.name}; nothing leaves the device.` : a.local ? 'Answered by your own model; nothing leaves home.' : `Answered by a cloud AI at ${new URL(a.url).hostname}: what it looks at leaves this computer.`;
-  const photos = a.source === 'address';
-  const photo = photos && <PhotoButton busy={busy || reading} onBusy={setReading} onError={setError} />;
+  // What a photo can be of. A receipt writes prices and a price sign uses the model, and an ended trial can change neither.
+  // A receipt, recipe or note is read on this device, so those need a browser or phone that can do that.
+  const here = canReadHere();
+  const signs = a.source === 'address' && !ended;
+  const choices = [
+    here && !ended && ['receipt', t('Receipt')],
+    here && ['recipe', t('Recipe')],
+    here && ['note', t('Note or list')],
+    signs && ['sign', t('Price sign or item')],
+  ].filter(Boolean);
+  const camera = choices.length > 0 && <PhotoPick busy={busy || reading || Boolean(looking)} onPick={(file) => look(file)} />;
+  // Cancel, Start over and leaving all end the look: an answer that comes after is ignored, and the photo is forgotten.
+  const stop = () => { runId.current += 1; setLooking(null); setPending(null); setHint(''); photoHandoff.clear(); };
+  const handOver = (kind, file, how) => { photoHandoff.give(kind, file, how); onLeave?.(); navigate(READERS[kind]); };
+  const look = async (file) => {
+    const was = chat.epoch();
+    const run = runId.current + 1;
+    runId.current = run;
+    const live = () => runId.current === run && chat.epoch() === was;
+    const usable = (kind) => choices.some(([k]) => k === kind);
+    setError(''); setHint(''); setPending(null); photoHandoff.clear();
+    // Step 1: the words on the photo, read on this device. Nothing leaves it.
+    let words = '';
+    sent.current = false;
+    if (here) {
+      setLooking({ step: 'device', say: t('Looking at your photo on this device…') });
+      try { const { readPhotos } = await import('./readPhoto'); words = await readPhotos([file]); } catch { words = ''; }
+      if (!live()) return;
+    }
+    // Step 2: clear from the words: straight to that reader, which is given the words and the photo.
+    const guess = words.trim() ? guessPhotoKind(words).kind : 'unsure';
+    if (guess !== 'unsure' && usable(guess)) { setLooking(null); handOver(guess, file, { words, by: 'device' }); return; }
+    // Step 3: not clear, and an AI at an address is on: the photo goes there once, and it says what it is.
+    if (signs) {
+      setLooking({ step: 'ai', say: t('Asking your AI what this is… this can take a minute.') });
+      try {
+        const { photoForModel } = await import('./readPhoto');
+        const ready = await photoForModel(file);
+        if (!live()) return;
+        sent.current = true;
+        const { data } = await axios.post('/api/assistant/read-photo', ready);
+        if (!live()) return;
+        if (data.kind === 'sign') {
+          chat.addTurns([{ role: 'user', text: 'A photo from the store' }, { role: 'assistant', text: data.answer, given: data.given, suggestions: data.suggestions || [] }]);
+          setLooking(null);
+          return;
+        }
+        if (['receipt', 'recipe', 'note'].includes(data.kind) && usable(data.kind) && typeof data.text === 'string' && data.text.trim()) { setLooking(null); handOver(data.kind, file, { words: data.text, by: 'ai' }); return; }
+        setHint(t("Your AI couldn't tell what this is."));
+      } catch (err) {
+        if (!live()) return;
+        // No answer from Life Is at all means the photo never left: it couldn't be opened here.
+        setError(err?.response ? errorMessage(err, "The model couldn't read that photo.") : "That file couldn't be opened as a photo. Try a JPEG or PNG.");
+      }
+    }
+    // Step 4: ask the person.
+    if (!live()) return;
+    setLooking(null);
+    setPending(file);
+  };
+  const readSign = async (file) => {
+    const was = chat.epoch();
+    setReading(true); setError('');
+    try {
+      const { photoForModel } = await import('./readPhoto');
+      const { data } = await axios.post('/api/assistant/read-sign', await photoForModel(file));
+      if (chat.epoch() === was) chat.addTurns([{ role: 'user', text: 'A photo from the store' }, { role: 'assistant', text: data.answer, given: data.given, suggestions: data.suggestions || [] }]);
+    } catch (err) {
+      // No answer from Life Is at all means the photo never left: it couldn't be opened here.
+      if (chat.epoch() === was) setError(err?.response ? errorMessage(err, "The model couldn't read that photo.") : "That file couldn't be opened as a photo. Try a JPEG or PNG.");
+    }
+    setReading(false);
+  };
+  const choose = (kind) => {
+    const file = pending;
+    setPending(null); setHint('');
+    if (kind === 'sign') { readSign(file); return; }
+    handOver(kind, file, { chosen: true, sent: sent.current });
+  };
+  const chooser = pending && <PhotoChoice choices={choices} onChoose={choose} onCancel={stop} hint={hint} />;
+  const lookingNote = looking && (
+    <div className="mt-2 flex flex-wrap items-center gap-2" data-photo-looking={looking.step}>
+      <p className="text-sm text-life-700 dark:text-life-200" role="status">{looking.say}</p>
+      <button type="button" onClick={stop} className={`${quietButtonClass} min-h-[44px]`} data-photo-cancel>{t('Cancel')}</button>
+    </div>
+  );
   const readingNote = reading && <p className="mt-2 text-sm text-life-700 dark:text-life-200" role="status">The model is reading the photo… this can take a minute.</p>;
-  const photoNote = photos && <span> Photo reads a price sign or item for your Wanted list. Only the photo goes.</span>;
+  // The note under the box, before any photo: where a photo is read, and when it goes to the AI. A model at home does not leave home.
+  const photoNote = choices.length > 0 && <span> {[
+    here && t('Photos are read on this device first.'),
+    signs && (here
+      ? (a.local ? t("If it can't tell what one is, your AI at home looks at it.") : t("If it can't tell what one is, the photo goes to your AI."))
+      : (a.local ? t('Photos are read by your AI at home.') : t('Photos go to your AI to be read.'))),
+  ].filter(Boolean).join(' ')}</span>;
   if (a.chat) {
     // A chat with Claude: kept in memory for this visit. Signing out, hiding Life Is, or Start over clears it.
     const talk = async (e) => {
@@ -388,16 +497,15 @@ export function AskCard({ place = 'home', className = '', bare = false }) {
     return (
       <section className={frame} data-ask={place} data-chat>
         <Turns turns={turns} />
-        <form onSubmit={talk} className="flex gap-2">
-          <input value={question} onChange={(e) => setQuestion(e.target.value)} aria-label="Ask about your household" placeholder={turns.length ? 'Ask a follow-up…' : 'Ask about your household…'} className={`${inputClass} min-w-0 flex-1`} autoFocus={bare} />
-          <button type="submit" disabled={busy || reading || !question.trim()} className={buttonClass}>{busy ? 'Thinking…' : 'Ask'}</button>
-        </form>
+        <AskField onSubmit={talk} disabled={busy || reading || Boolean(looking) || !question.trim()} label={busy ? 'Thinking…' : 'Ask'} camera={camera}
+          field={<input value={question} onChange={(e) => setQuestion(e.target.value)} aria-label="Ask about your household" placeholder={turns.length ? 'Ask a follow-up…' : 'Ask about your household…'} className={`${inputClass} ${camera ? 'pr-12' : ''}`} autoFocus={bare} />} />
+        {chooser}
+        {lookingNote}
         {readingNote}
         {error && <p className="mt-2 text-sm text-red-600" role="alert">{error}</p>}
         <div className="mt-1 flex flex-wrap items-center gap-2">
           <p className="basis-full text-xs text-gray-500 dark:text-life-300"><AiBadge className="mr-1" />{sentNote}{photoNote} This chat is not saved. It clears when you sign out.</p>
-          {photo}
-          {turns.length > 0 && <button type="button" onClick={() => { clearChat(); setError(''); }} className={quietButtonClass}>Start over</button>}
+          {turns.length > 0 && <button type="button" onClick={() => { stop(); clearChat(); setError(''); }} className={quietButtonClass}>Start over</button>}
         </div>
       </section>
     );
@@ -416,14 +524,11 @@ export function AskCard({ place = 'home', className = '', bare = false }) {
     <section className={frame} data-ask={place}>
       {/* With a model that answers one question at a time, only photos are kept as turns. */}
       <Turns turns={turns} />
-      <form onSubmit={ask} className="flex gap-2">
-        <input value={question} onChange={(e) => setQuestion(e.target.value)} aria-label="Ask about your household" placeholder="Ask about your household…" className={`${inputClass} min-w-0 flex-1`} autoFocus={bare} />
-        <button type="submit" disabled={busy || reading || !question.trim()} className={buttonClass}>{busy ? 'Thinking…' : 'Ask'}</button>
-      </form>
-      <div className="mt-1 flex flex-wrap items-center gap-2">
-        <p className="basis-full text-xs text-gray-500 dark:text-life-300"><AiBadge className="mr-1" />{sentNote}{photoNote}</p>
-        {photo}
-      </div>
+      <AskField onSubmit={ask} disabled={busy || reading || Boolean(looking) || !question.trim()} label={busy ? 'Thinking…' : 'Ask'} camera={camera}
+        field={<input value={question} onChange={(e) => setQuestion(e.target.value)} aria-label="Ask about your household" placeholder="Ask about your household…" className={`${inputClass} ${camera ? 'pr-12' : ''}`} autoFocus={bare} />} />
+      {chooser}
+      {lookingNote}
+      <p className="mt-1 text-xs text-gray-500 dark:text-life-300"><AiBadge className="mr-1" />{sentNote}{photoNote}</p>
       {readingNote}
       {error && <p className="mt-2 text-sm text-red-600" role="alert">{error}</p>}
       {answer && (
@@ -486,7 +591,7 @@ export function ChatButton({ onHome = false, path = '' }) {
               <button type="button" onClick={close} className={quietButtonClass}>Close</button>
             </div>
             <div className="min-h-0 flex-1 overflow-y-auto p-4">
-              <AskCard place="panel" bare />
+              <AskCard place="panel" bare onLeave={() => setOpen(false)} />
             </div>
           </div>
         </div>,
