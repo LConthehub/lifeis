@@ -30,7 +30,7 @@ export async function isTurnedOff(db: Db, userId: number): Promise<boolean> {
   return Boolean(row?.turned_off_at);
 }
 
-/** `change_passwords`: the kid and helper sign-ins this adult made. They are not ended, so the admin should change those passwords. */
+/** `change_passwords`: the kid, helper and family screen sign-ins this adult made. They are not ended, so the admin should change those passwords. */
 export async function turnOffAdult(db: Db, by: number, who: number, clock: Clock = () => new Date()): Promise<{ change_passwords: string[] }> {
   return atomic(db, async (tx) => {
     const admin = await tx.get<{ is_admin: number }>('SELECT is_admin FROM users WHERE id = ? AND turned_off_at IS NULL', [by]);
@@ -44,7 +44,7 @@ export async function turnOffAdult(db: Db, by: number, who: number, clock: Clock
       if (!others || others.n < 1) throw new Problem(400, "That is the last admin. Make someone else an admin first, or leave things as they are.");
     }
     await endWaysIn(tx, who, stamp(clock()));
-    const made = await tx.all<{ name: string }>(`SELECT ${shown('u')} AS name FROM users u WHERE u.made_by = ? AND u.kind IN ('kid', 'helper') ORDER BY u.id`, [who]);
+    const made = await tx.all<{ name: string }>(`SELECT ${shown('u')} AS name FROM users u WHERE u.made_by = ? AND u.kind IN ('kid', 'helper', 'family') ORDER BY u.id`, [who]);
     return { change_passwords: made.map((m) => m.name) };
   });
 }

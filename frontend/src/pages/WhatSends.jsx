@@ -4,6 +4,7 @@ import axios from 'axios';
 import { cardClass } from '../components/ui';
 import { linkedServer, onDevice, unlockTools } from '../where';
 import { t, said } from '../lang.js';
+import { PHONE_VOICE, phoneVoiceOffered, phoneVoiceOn } from '../device/phoneVoice';
 
 // "What this app sends": every outside connection, on or off, with its switch, its sentence, and a way to check for
 // yourself. It only reads what Life Is already knows (the same answers Settings and the privacy check-up use).
@@ -59,6 +60,8 @@ function connectionsFrom(d) {
   if (!onDevice() && !linkedServer() && (!sso || sso.available)) {
     add('single-sign-on', t('Single sign-on'), !sso ? 'missing' : sso.on ? 'on' : sso.settings ? 'off' : 'admin', sso?.sends, '/settings/account#single-sign-on');
   }
+  // The Android app only, and kept on the phone: the phone's own voice typing for the mic in search.
+  if (phoneVoiceOffered()) add('voice-search', t('Voice search'), phoneVoiceOn() ? 'on' : 'off', PHONE_VOICE.sends, '/settings/connections#voice-search');
   if (onDevice() && unlockTools()) add('unlock', t('Unlock Life Is, through Google Play'), 'ask', null, '/settings/data#unlock', { says: PLAY_WORDS });
   return rows;
 }

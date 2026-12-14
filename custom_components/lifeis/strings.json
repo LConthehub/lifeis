@@ -10,7 +10,7 @@
           "verify_ssl": "Check the site's certificate"
         },
         "data_description": {
-          "url": "The address you open Life Is at, like https://lifeis.example.com",
+          "url": "The address you open Life Is at, like {example_url}",
           "api_key": "Starts with lip_. Give it Read on chores, groceries, pantry and media. Choose Change on groceries to add and check off items, and Change on media to check movies out and in.",
           "verify_ssl": "Leave this on unless your Life Is uses a certificate you made yourself."
         }

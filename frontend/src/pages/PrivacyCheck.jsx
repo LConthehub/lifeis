@@ -3,6 +3,7 @@ import { Link } from 'react-router-dom';
 import axios from 'axios';
 import { cardClass } from '../components/ui';
 import { inApp, onDevice } from '../where';
+import { PHONE_VOICE, phoneVoiceOffered, phoneVoiceOn } from '../device/phoneVoice';
 import { hideNowOn } from '../screenGuard';
 import { isBrowserDemo } from '../browserDemo.js';
 import { dateLocale, plural, t, said } from '../lang.js';
@@ -59,6 +60,8 @@ function connectionsFrom({ weather, mail, lookups, photos, bank, recalls, assist
   if (calendars) add('other-calendars', t('Other calendars'), calendars.calendars.length > 0 && !paused?.calendars, calendars.service?.sends, '/settings/calendars#other-calendars');
   if (backupCopy?.available && backupCopy.admin) add('backup-copy', t('A second backup copy'), Boolean(backupCopy.on), backupCopy.sends, '/settings/data#backup-copy');
   if (assistant) add('assistant', t('AI assistant'), Boolean(assistant.enabled), assistant.service?.sends, '/settings/ai#assistant');
+  // The Android app only, kept on the phone: the phone's own voice typing for the mic in search.
+  if (phoneVoiceOffered()) add('voice-search', t('Voice search'), phoneVoiceOn(), PHONE_VOICE.sends, '/settings/connections#voice-search');
   if (connector && connector.available !== false) add('ai-apps', t('Use Life Is from your AI app'), Boolean(connector.household_on), connector.service?.sends, '/settings/ai#ai-apps');
   return rows;
 }
