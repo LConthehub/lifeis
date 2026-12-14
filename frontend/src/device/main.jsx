@@ -10,6 +10,7 @@ import { Capacitor } from '@capacitor/core';
 import { makeBackup, migrate, remindHooks, tidyTrash } from '../../../core/src/index.ts';
 import App from '../App';
 import '../index.css';
+import '../look.css';
 import '../timeZone.js';
 import '../reachSetup.js';
 import { answerInside } from './adapter.js';

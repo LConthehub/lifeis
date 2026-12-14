@@ -20,6 +20,15 @@ function resolve(from: string, spec: string): string | null {
   return null;
 }
 
+/** Android 1.0.8 went out without the new look, because only the web pages' start loaded look.css. */
+it.each(['main.jsx', 'demo.jsx'])('the phone app and the demo load every style the web pages do (device/%s)', (start) => {
+  const styles = (file: string) => [...readFileSync(file, 'utf8').matchAll(/^import '([^']+\.css)';/gm)]
+    .map(([, spec = '']) => path.relative(frontend, path.resolve(path.dirname(file), spec)));
+  const web = styles(path.join(frontend, 'src', 'main.jsx'));
+  expect(web.length).toBeGreaterThan(1);
+  expect(styles(path.join(frontend, 'src', 'device', start))).toEqual(web);
+});
+
 it('the web pages load nothing from outside frontend/', () => {
   const start = path.join(frontend, 'src', 'main.jsx');
   const seen = new Map<string, string>([[start, 'src/main.jsx']]);
