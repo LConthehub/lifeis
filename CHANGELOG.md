@@ -82,6 +82,12 @@ All notable changes to Life Is are listed here. The format follows [Keep a Chang
 - A whole recipe page pasted under "Import a recipe" comes in clean: the recipe's own name, not "Skip to content" or
   the site's name, and no buttons, star ratings or photo credits among the steps. The pasted text is still kept whole.
 
+### Removed
+
+- The website no longer offers the Android tester sign-up: the "Become an Android tester" button and part, the
+  testers' group link and the Google Play opt-in link are gone from the front page, and the README no longer links to
+  them. The top of the front page is back to "Try the demo" and "See what it does".
+
 ## [0.2.0] - 2026-11-23
 
 ### Added
