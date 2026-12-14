@@ -41,11 +41,11 @@ computer (in Docker) or on an Android phone with no server at all, and the recor
 | `docs/site-src/`, `docs/build-site.mjs` | Build the public website, lifeis.living, from the guides. | JavaScript |
 | `docs/site/` | The finished website. Made by the script above; do not edit by hand. | HTML |
 | `scripts/` | Deploy script, browser demo build, GitHub wiki copy. | Bash, JavaScript |
-| `.github/workflows/` | Jobs GitHub runs by itself: tests on every push, the website, the Docker image. | YAML |
+| `.github/workflows/` | Jobs GitHub runs by itself: tests on every push, the website, the Docker image, and the HACS and hassfest checks for the Home Assistant add-on (`validate.yml`, on every push and daily). | YAML |
 | `Dockerfile`, `docker-compose*.yml` | How Life Is is packed and run in Docker. | Docker files |
 | `listings/` | Ready-made files for people who run Life Is from the public image: a plain compose example, an Unraid template, a CasaOS file and an Umbrel community app store. Nothing here publishes anything; `listings/README.md` has the launch-day steps. | YAML, XML |
 | `core/src/webhooks.ts` | Webhooks: Life Is pings a web address you choose when something changes, and with reminders (`chores.due`, `chores.late`, `pantry.low`) sent once each from the 5 minute timer. Detail in `docs/map.md`. | TypeScript |
-| `custom_components/lifeis/`, `hacs.json`, `home-assistant-tests/` | The Home Assistant add-on (installed through HACS). It reads chores due, the grocery list, low pantry foods and movies checked out with a Life Is API key. `todo.py` shows the grocery list as a to-do list that can add, check off and remove items when the key has Change on groceries. `services.py` adds `lifeis.check_out` and `lifeis.check_in`, which check a movie out and in by title when the key has Change on Media. The tests run a real Home Assistant core against a fake Life Is. | Python |
+| `custom_components/lifeis/`, `hacs.json`, `home-assistant-tests/` | The Home Assistant add-on (installed through HACS). It reads chores due, the grocery list, low pantry foods and movies checked out with a Life Is API key. `todo.py` shows the grocery list as a to-do list that can add, check off and remove items when the key has Change on groceries. `services.py` adds `lifeis.check_out` and `lifeis.check_in`, which check a movie out and in by title when the key has Change on Media. Its icon for HACS is in `brand/`. The tests run a real Home Assistant core against a fake Life Is. | Python |
 
 Not in this repo: an iPhone project (none yet) and a Windows app. `frontend/src/device/pcCode.js` has the unlock code
 for a Windows version, but no Windows build project was found here.
