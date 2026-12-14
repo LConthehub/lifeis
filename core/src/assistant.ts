@@ -187,6 +187,18 @@ const READ_SPINES = 'You are shown a photo of a shelf, rack or stack of books, d
   'type: book, film, show, music or game, only if it is clear from the photo. ' +
   'column: 1 for the first column or row group, 2 for the next, and so on, only if the shelf has more than one column. ' +
   'Skip anything you cannot read, and never guess a title or a name. If the photo shows no spines, answer with exactly: NOTHING';
+/**
+ * What a model is told when the page could not tell what a photo is of by reading its words on the device. One answer says
+ * what it is and, for words on paper, copies them out. Life Is checks the answer; an unknown kind is treated as no answer.
+ */
+const READ_PHOTO = 'You are shown a photo. Decide what it is of, and answer with only one JSON object and nothing else. ' +
+  'kind is one of: "receipt" (a store receipt), "recipe" (a recipe, handwritten or printed), "note" (a shopping list or a to-do list), ' +
+  'or "sign" (a price sign, a shelf tag, a box, or the thing itself, in a store). ' +
+  'For a receipt, a recipe or a note, add text: every word on the photo, copied exactly, one line of the photo to a line, in the same words and the same order. ' +
+  'Do not correct, reword, translate, shorten or add anything, and do not comment. Where a word cannot be read, write [?] in its place. ' +
+  'For a sign, add name, price, store, item_number and until, only those the photo shows, like ' +
+  '{"kind": "sign", "name": "Paper towels, 12 rolls", "price": "$21.99", "store": "Costco", "item_number": "1234567", "until": "Dec 24"}; ' +
+  'never guess a price that is not shown. If you cannot tell what it is, or nothing can be read, answer with exactly: NOTHING';
 /** A photo no larger than this is sent as it is; the page shrinks photos well below it. */
 const MAX_PICTURE_BYTES = 4_000_000;
 
@@ -247,6 +259,27 @@ function fit(out: Record<string, unknown>, limit: number): Record<string, unknow
 
 /** A thing for the Wanted list, as the chat shows it: what it is, and the note that goes with it (its price). */
 const wantedSuggestion = (title: string, note: string | null): Suggestion => ({ kind: 'wanted', title, note, text: `Put "${title}"${note ? ` (${note})` : ''} on your Wanted list` });
+
+export type PhotoKind = 'receipt' | 'recipe' | 'note' | 'sign';
+/**
+ * The model's answer to "what is this photo of?", checked. An answer that is not one JSON object, names a kind Life Is does
+ * not know, or has no words (or no name, for a sign) is no answer at all: null. The words are the model's own, to be checked
+ * by the person before anything is saved.
+ */
+export function photoReading(said: string): { kind: PhotoKind; text: string; sign: ReturnType<typeof signReading> } | null {
+  const text = answerOnly(said).replace(/^```[a-z]*\s*|\s*```$/g, '').trim();
+  if (!text || /^NOTHING\.?$/i.test(text)) return null;
+  const json = /\{[\s\S]*\}/.exec(text)?.[0];
+  if (!json) return null;
+  let got: Record<string, unknown>;
+  try { got = JSON.parse(json) as Record<string, unknown>; } catch { return null; }
+  if (!got || typeof got !== 'object' || Array.isArray(got) || typeof got.kind !== 'string') return null;
+  const kind = got.kind.trim().toLowerCase();
+  if (kind === 'sign') { const sign = signReading(json); return sign ? { kind, text: '', sign } : null; }
+  if (kind !== 'receipt' && kind !== 'recipe' && kind !== 'note') return null;
+  const words = typeof got.text === 'string' ? got.text.replace(/\r\n?/g, '\n').trim().slice(0, kind === 'note' ? 5_000 : 20_000) : '';
+  return words ? { kind, text: words, sign: null } : null;
+}
 
 /** The model's reading of a store photo, checked: only short plain words, each left out when the model left it out. */
 export function signReading(said: string): { name: string; price: string | null; store: string | null; item_number: string | null; until: string | null } | null {
@@ -799,6 +832,41 @@ export function assistant(db: Db, owner: number, clock: Clock = () => new Date()
         suggestions: [wantedSuggestion(sign.name, note)],
         given: { photo: `one photo (${type}), and nothing else`, model: k.model || 'the default model', read: sign },
       };
+    },
+
+    /**
+     * What a photo is of and, for a receipt, recipe or note, its words, in one answer from the model at the address you gave.
+     * Asked only when the page could not tell on the device. Only the photo goes; none of your records go with it, and
+     * nothing is saved here. An answer Life Is can't use (a kind it doesn't know, or no answer) comes back as "unsure", so the
+     * page asks the person instead. A price sign or item comes back as the same suggestion for Wanted that read-sign makes.
+     */
+    async readPhoto(picture: { type?: string | null; base64?: string | null }): Promise<
+      | { kind: 'receipt' | 'recipe' | 'note'; text: string; given: Record<string, unknown> }
+      | { kind: 'sign'; answer: string; suggestions: Suggestion[]; given: Record<string, unknown> }
+      | { kind: 'unsure'; given: Record<string, unknown> }> {
+      const type = picture.type ?? '';
+      const data = (picture.base64 ?? '').replace(/\s+/g, '');
+      if (!/^image\/(jpeg|png|webp)$/.test(type) || !/^[A-Za-z0-9+/]+=*$/.test(data)) throw new Problem(400, 'Choose a photo saved as JPEG or PNG.');
+      if (data.length * 0.75 > MAX_PICTURE_BYTES) throw new Problem(400, 'That photo is too large to send. Take it again a little further back.');
+      const saved = await kept();
+      const k = saved.photo_model ? { ...saved, model: saved.photo_model } : saved;
+      if (!k.enabled) throw new Problem(409, 'Turn the assistant on in Settings, under "Connections"');
+      if (k.source === 'phone') throw new Problem(409, "The phone's built-in AI can't look at photos. Choose a model at an address in Settings to read photos.");
+      if (!isLocal(k.url) && !k.cloud_ok) throw new Problem(409, "The assistant's address isn't on this computer or your network, and a cloud AI hasn't been allowed");
+      const got = await call(k, '/chat/completions', JSON.stringify({
+        ...(k.model ? { model: k.model } : {}), ...tuned(k, 0, 8000),
+        messages: [{ role: 'user', content: [{ type: 'text', text: READ_PHOTO }, { type: 'image_url', image_url: { url: `data:${type};base64,${data}` } }] }],
+      }));
+      const said = (got.choices as { message?: { content?: unknown } }[] | undefined)?.[0]?.message?.content;
+      const given = { photo: `one photo (${type}), and nothing else`, model: k.model || 'the default model' };
+      const read = typeof said === 'string' ? photoReading(said) : null;
+      if (!read) return { kind: 'unsure', given };
+      if (read.kind === 'sign' && read.sign) {
+        const sign = read.sign;
+        const note = [sign.price, sign.store && `at ${sign.store}`, sign.item_number && `item ${sign.item_number}`, sign.until && `until ${sign.until}`].filter(Boolean).join(', ') || null;
+        return { kind: 'sign', answer: `The photo shows **${sign.name}**${note ? `, ${note}` : ''}.`, suggestions: [wantedSuggestion(sign.name, note)], given: { ...given, read: sign } };
+      }
+      return { kind: read.kind as 'receipt' | 'recipe' | 'note', text: read.text, given: { ...given, read: { kind: read.kind } } };
     },
 
     /**

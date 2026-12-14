@@ -1,6 +1,6 @@
 /** The assistant: a model you choose, given only the parts of Life Is you tick, and never another person's. */
 import { beforeEach, expect, it } from 'vitest';
-import { assistant, isLocal, signReading, tidyHistory, FACTS_LIMIT, HISTORY_LIMIT, TOOL_ROUNDS } from '../src/assistant.ts';
+import { assistant, isLocal, photoReading, signReading, tidyHistory, FACTS_LIMIT, HISTORY_LIMIT, TOOL_ROUNDS } from '../src/assistant.ts';
 import type { Fetcher, Sealer } from '../src/connections.ts';
 import type { Db } from '../src/db.ts';
 import { inventory } from '../src/inventory.ts';
@@ -278,6 +278,48 @@ it('reads a store photo for Wanted: the photo alone goes, and it comes back as a
   await expect(me.readSign({ type: 'application/pdf', base64: 'AAAA' })).rejects.toThrow('Choose a photo');
   await db.run("UPDATE user_settings SET value = json_set(value, '$.url', 'https://api.example.com/v1') WHERE user_id = ? AND key = 'assistant'", [ana]);
   await expect(me.readSign(photo)).rejects.toThrow("a cloud AI hasn't been allowed");
+});
+
+it('tells what a photo is of in one answer: the photo alone goes, and an answer it cannot use is "unsure"', async () => {
+  const me = helper(ana);
+  const photo = { type: 'image/jpeg', base64: '/9j/4AAQSkZJRg==' };
+  await expect(me.readPhoto(photo)).rejects.toThrow('Turn the assistant on');
+  await me.save({ enabled: true, url: 'http://host.docker.internal:1234/v1', model: 'a-model-that-sees', photo_model: 'sharp-eyes' });
+  await kitchen(db, ana).createRecipe({ title: 'Secret family stew', ingredients_text: '1 secret' });
+  reply = { choices: [{ message: { content: '```json\n{"kind": "Receipt", "text": "CORNER MARKET\\nMILK 3.49\\nTOTAL 3.49"}\n```' } }] };
+  const got = await me.readPhoto(photo);
+  expect(got).toMatchObject({ kind: 'receipt', text: 'CORNER MARKET\nMILK 3.49\nTOTAL 3.49' });
+  expect(got.given).toMatchObject({ photo: 'one photo (image/jpeg), and nothing else', model: 'sharp-eyes' });
+  const sent = asked.at(-1)!;
+  expect(sent.url).toBe('http://host.docker.internal:1234/v1/chat/completions');
+  expect(sent.body!.model).toBe('sharp-eyes');
+  const content = (sent.body!.messages as { content: { type: string; text?: string; image_url?: { url: string } }[] }[])[0]!.content;
+  expect(content[1]).toEqual({ type: 'image_url', image_url: { url: 'data:image/jpeg;base64,/9j/4AAQSkZJRg==' } });
+  expect(JSON.stringify(sent.body)).not.toContain('Secret family stew');
+  // A price sign comes back as the same suggestion for Wanted as read-sign makes.
+  reply = { choices: [{ message: { content: '{"kind": "sign", "name": "Paper towels, 12 rolls", "price": "$21.99", "store": "Costco"}' } }] };
+  expect(await me.readPhoto(photo)).toMatchObject({ kind: 'sign', answer: 'The photo shows **Paper towels, 12 rolls**, $21.99, at Costco.', suggestions: [{ kind: 'wanted', title: 'Paper towels, 12 rolls' }] });
+  // A kind it does not know, a broken answer, no words, NOTHING, or no answer at all: unsure, so the page asks the person.
+  for (const content of ['{"kind": "invoice", "text": "x"}', '{"kind": "recipe"', 'It looks like a receipt.', '{"kind": "note", "text": "  "}', 'NOTHING', '{"kind": "sign"}']) {
+    reply = { choices: [{ message: { content } }] };
+    expect(await me.readPhoto(photo)).toMatchObject({ kind: 'unsure' });
+  }
+  reply = { choices: [{ message: { content: 42 } }] };
+  expect(await me.readPhoto(photo)).toMatchObject({ kind: 'unsure' });
+  // Refusals are the same as for the other photo readers.
+  await expect(me.readPhoto({ type: 'application/pdf', base64: 'AAAA' })).rejects.toThrow('Choose a photo');
+  await expect(me.readPhoto({ type: 'image/jpeg', base64: 'A'.repeat(6_000_000) })).rejects.toThrow('too large');
+  await db.run("UPDATE user_settings SET value = json_set(value, '$.url', 'https://api.example.com/v1') WHERE user_id = ? AND key = 'assistant'", [ana]);
+  await expect(me.readPhoto(photo)).rejects.toThrow("a cloud AI hasn't been allowed");
+});
+
+it("keeps the model's reading of a photo only when it is one JSON object of a kind Life Is knows", () => {
+  expect(photoReading('{"kind": "recipe", "text": "Pancakes\\r\\n1 cup flour"}')).toEqual({ kind: 'recipe', text: 'Pancakes\n1 cup flour', sign: null });
+  expect(photoReading('<think>hm</think>Here: {"kind": " NOTE ", "text": "milk\\neggs"} ok')).toMatchObject({ kind: 'note', text: 'milk\neggs' });
+  expect(photoReading('{"kind": "note", "text": "' + 'a'.repeat(9000) + '"}')!.text).toHaveLength(5000);
+  expect(photoReading('{"kind": ["receipt"], "text": "x"}')).toBeNull();
+  expect(photoReading('{"kind": "receipt", "text": 5}')).toBeNull();
+  expect(photoReading('')).toBeNull();
 });
 
 it("keeps only short plain words from a store photo's reading, and nothing it can't use", () => {

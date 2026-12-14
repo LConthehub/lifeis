@@ -37,6 +37,10 @@ export function assistantRoutes(db: Db, tools?: AssistantTools): Route[] {
       json: await helper(c).readNotePhoto({ type: read.maybeText(c.body, 'type'), base64: read.maybeText(c.body, 'base64') }),
     })],
     // A photo from a store (a price sign), read by the model and offered for the Wanted list. Not kept; nothing is added.
+    // A photo the page could not tell on the device: the model says what it is and copies out its words. Nothing is kept or added.
+    ['POST', /^\/api\/assistant\/read-photo$/, async (c) => ({
+      json: await helper(c).readPhoto({ type: read.maybeText(c.body, 'type'), base64: read.maybeText(c.body, 'base64') }),
+    })],
     ['POST', /^\/api\/assistant\/read-sign$/, async (c) => ({
       json: await helper(c).readSign({ type: read.maybeText(c.body, 'type'), base64: read.maybeText(c.body, 'base64') }),
     })],
