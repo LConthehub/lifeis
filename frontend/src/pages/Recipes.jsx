@@ -251,9 +251,9 @@ function FromPhoto({ onDraft }) {
   return (
     <div className="space-y-3">
       <PhotoKindLine kind="recipe" source={source} />
-      <p className="text-sm text-gray-600 dark:text-life-100">
+      {!source?.sent && <p className="text-sm text-gray-600 dark:text-life-100">
         {rich(t('Take a photo of a recipe card or a page in a book, or choose one you have. The words are read off it {here}: the photo is not sent anywhere and is not kept. Printed pages read well this way; handwriting needs the button below.'), { here: <span className="font-medium">{t('here on this device')}</span> })}
-      </p>
+      </p>}
       <label className={`${quietButtonClass} inline-block cursor-pointer`}>
         {text ? t('Add another page') : t('Choose or take a photo')}
         <input type="file" accept="image/*" multiple onChange={picked} disabled={progress !== null} className="sr-only" aria-label={t('Choose or take a photo of a recipe')} />

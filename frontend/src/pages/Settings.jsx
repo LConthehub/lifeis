@@ -200,7 +200,7 @@ function Look() {
             {LANGUAGES.map(([code, name]) => <option key={code} value={code} lang={code}>{name}</option>)}
           </select>
         </label>
-        <p className="mt-1 text-xs text-gray-600 dark:text-life-200">{t('So far the menus and Groceries are translated. The rest stays in English.')}</p>
+        <p className="mt-1 text-xs text-gray-600 dark:text-life-200">{t('Spanish covers the menus, Home and the kitchen. Russian and Turkish cover the menus and Groceries. The rest stays in English.')}</p>
       </div>
       <TickerSwitch />
     </Titled>

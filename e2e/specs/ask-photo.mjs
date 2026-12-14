@@ -184,6 +184,7 @@ for (const width of [375, 1180]) {
   await give(SIGN);
   const aiRecipe = await settle(async () => page.url().endsWith('/recipes'), 60);
   check(`${width}: when the AI says it is a recipe, the recipe reader opens with its words, said to be the AI's`, aiRecipe && calls() === before + 1 && await dlg.locator('[data-photo-how="ai"]').count() === 1 && /Your AI read this as a recipe\./.test(await dlg.innerText()) && /Nana's biscuits/.test(await dlg.locator('textarea').inputValue().catch(() => '')), `${calls() - before} calls; ${await dlg.innerText().catch(() => '')}`);
+  check(`${width}: and it never says the photo was not sent anywhere`, !/not sent anywhere|Nothing is sent/.test(await dlg.innerText()));
   await shoot('recipe-by-ai');
   await page.keyboard.press('Escape'); await wait(300);
 

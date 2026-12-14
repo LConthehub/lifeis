@@ -50,7 +50,7 @@ export function PhotoKindLine({ kind, source }) {
   if (!source?.by || !source.file) return null;
   const noun = { receipt: t('a receipt'), recipe: t('a recipe'), note: t('a note') }[kind];
   const others = [['receipt', t('Receipt')], ['recipe', t('Recipe')], ['note', t('Note or list')]].filter(([k]) => k !== kind && !(k === 'receipt' && ended));
-  const choose = (k) => { photoHandoff.give(k, source.file, { words: source.words, by: source.by, chosen: true }); navigate(READERS[k]); };
+  const choose = (k) => { photoHandoff.give(k, source.file, { words: source.words, by: source.by, sent: source.sent, chosen: true }); navigate(READERS[k]); };
   const said = source.chosen
     ? (source.by === 'ai' ? t('Your AI read this.') : t('Read on this device.'))
     : (source.by === 'ai' ? t('Your AI read this as {kind}.', { kind: noun }) : t('Read on this device as {kind}.', { kind: noun }));

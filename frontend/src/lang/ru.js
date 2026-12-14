@@ -52,7 +52,7 @@ export default {
 
   // Settings.
   'Language': 'Язык',
-  'So far the menus and Groceries are translated. The rest stays in English.': 'Пока переведены только меню и «Покупки». Остальное на английском.',
+  'Spanish covers the menus, Home and the kitchen. Russian and Turkish cover the menus and Groceries. The rest stays in English.': 'Испанский: меню, главная и кухня. Русский и турецкий: меню и «Покупки». Остальное на английском.',
 
   // Groceries: the top of the page.
   'Price tag': 'Ценник',

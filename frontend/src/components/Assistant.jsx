@@ -377,6 +377,7 @@ export function AskCard({ place = 'home', className = '', bare = false, onLeave 
   const ended = useTrialEnded();                      // in the app keeping things on the phone: the free trial is over
   const navigate = useNavigate();
   const runId = useRef(0);                            // each look at a photo has its own number; an answer from an older one is ignored
+  const sent = useRef(false);                         // whether the photo waiting for a choice already went to the AI
   useEffect(() => () => { runId.current += 1; }, []);
   const show = a?.show || 'home';
   if (!a?.enabled || show === 'nowhere') return null;
@@ -405,6 +406,7 @@ export function AskCard({ place = 'home', className = '', bare = false, onLeave 
     setError(''); setHint(''); setPending(null); photoHandoff.clear();
     // Step 1: the words on the photo, read on this device. Nothing leaves it.
     let words = '';
+    sent.current = false;
     if (here) {
       setLooking({ step: 'device', say: t('Looking at your photo on this device…') });
       try { const { readPhotos } = await import('./readPhoto'); words = await readPhotos([file]); } catch { words = ''; }
@@ -418,7 +420,10 @@ export function AskCard({ place = 'home', className = '', bare = false, onLeave 
       setLooking({ step: 'ai', say: t('Asking your AI what this is… this can take a minute.') });
       try {
         const { photoForModel } = await import('./readPhoto');
-        const { data } = await axios.post('/api/assistant/read-photo', await photoForModel(file));
+        const ready = await photoForModel(file);
+        if (!live()) return;
+        sent.current = true;
+        const { data } = await axios.post('/api/assistant/read-photo', ready);
         if (!live()) return;
         if (data.kind === 'sign') {
           chat.addTurns([{ role: 'user', text: 'A photo from the store' }, { role: 'assistant', text: data.answer, given: data.given, suggestions: data.suggestions || [] }]);
@@ -455,7 +460,7 @@ export function AskCard({ place = 'home', className = '', bare = false, onLeave 
     const file = pending;
     setPending(null); setHint('');
     if (kind === 'sign') { readSign(file); return; }
-    handOver(kind, file, { chosen: true });
+    handOver(kind, file, { chosen: true, sent: sent.current });
   };
   const chooser = pending && <PhotoChoice choices={choices} onChoose={choose} onCancel={stop} hint={hint} />;
   const lookingNote = looking && (

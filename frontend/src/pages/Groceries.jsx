@@ -846,7 +846,7 @@ function TripDone({ store, sign, onDone }) {
           <Icon of="receipt" size={18} /> {progress ? progress : photo ? t('Read another photo') : t('Read a receipt photo')}
           <input type="file" accept="image/*" onChange={chooseReceipt} disabled={progress !== null} className="sr-only" aria-label={t('Choose or take a photo of the receipt')} data-receipt-file />
         </label>
-        <p className="text-xs text-gray-500 dark:text-life-300">{rich(t('The words are read {here}. Nothing is sent to anyone.'), { here: <span className="font-medium">{t('here on this device')}</span> })} {t('Check off what you got first, so each line on the receipt can be matched to the list. You check everything before it is saved.')}</p>
+        <p className="text-xs text-gray-500 dark:text-life-300">{!source?.sent && <>{rich(t('The words are read {here}. Nothing is sent to anyone.'), { here: <span className="font-medium">{t('here on this device')}</span> })} </>}{t('Check off what you got first, so each line on the receipt can be matched to the list. You check everything before it is saved.')}</p>
         <details>
           <summary className="flex min-h-[44px] cursor-pointer items-center text-xs text-life-700 dark:text-life-200">{t("Or paste or type the receipt's words")}</summary>
           <textarea rows={5} value={pasting} onChange={(e) => setPasting(e.target.value)} aria-label={t("The receipt's words")} className={inputClass} data-receipt-words />

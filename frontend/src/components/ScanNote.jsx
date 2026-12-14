@@ -168,7 +168,7 @@ export default function ScanNote({ onDone }) {
   return (
     <div className="space-y-3">
       <PhotoKindLine kind="note" source={source} />
-      {canRead ? (
+      {source?.sent ? null : canRead ? (
         <p className="text-sm text-gray-600 dark:text-life-100">
           {rich(t('Take a photo of a handwritten shopping list or to-do list. The words are read {here}: the photo is not sent anywhere and is not kept.'), { here: <span className="font-medium">{t('here on this device')}</span> })}
         </p>
