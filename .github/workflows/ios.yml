@@ -78,6 +78,8 @@ jobs:
           key: spm-${{ runner.os }}-${{ hashFiles('frontend/package-lock.json', 'frontend/ios/App/CapApp-SPM/Package.swift') }}
           restore-keys: spm-${{ runner.os }}-
 
+      # ARCHS=arm64: the simulator copy is for Apple silicon only. The on-phone AI library (LiteRT-LM, used by
+      # @capgo/capacitor-llm) ships no Intel simulator copy, so an Intel build cannot link. Real iPhones are arm64.
       - name: Build for the iPhone Simulator (no signing)
         working-directory: frontend/ios/App
         run: |
@@ -90,6 +92,7 @@ jobs:
             -destination 'generic/platform=iOS Simulator' \
             -derivedDataPath build \
             -skipPackagePluginValidation \
+            ARCHS=arm64 \
             CODE_SIGNING_ALLOWED=NO \
             CODE_SIGNING_REQUIRED=NO \
             2>&1 | tee xcodebuild.log
@@ -110,7 +113,7 @@ jobs:
         working-directory: frontend/ios/App
         run: |
           if [ -f xcodebuild.log ]; then
-            grep -E "error:" xcodebuild.log | sort -u | head -10 | while IFS= read -r line; do
+            grep -E ": error:|^ld: |^xcodebuild: error" xcodebuild.log | sort -u | head -10 | while IFS= read -r line; do
               echo "::error title=Build error::${line}"
             done
             grep -E "/App/App/.*: warning:" xcodebuild.log | sort -u | head -20 | while IFS= read -r line; do
