@@ -12,7 +12,7 @@ name: iPhone build check
 # project, the phone code, the frontend packages or this file.
 #
 # If a run fails with "The job was not acquired by Runner", GitHub had no free Mac. Nothing is wrong with the
-# code: run it again from the Actions page.
+# code: run it again from the Actions page later. (It happened twice in a row on Dec 15, 2026, around 9:40 pm UTC.)
 
 on:
   workflow_dispatch:
