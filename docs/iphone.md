@@ -99,8 +99,9 @@ TestFlight works.
   the iPad goes watch, iPhone, the person's own server, iPad, so it needs a self-hosted Life Is and lags a second
   or two. No photos or recipe browsing on the watch.
 - Size on top of Medium: about 3 to 4 days for the iPhone, 2 to 3 more to follow the iPad.
-- Owner to decide later: cook from the iPad or the iPhone, and whether the cooking remote beats the grocery
-  check-off.
+- Decided (owner, Dec 15): watch support comes in the first update after the iPhone app is in the App Store. The
+  owner cooks from both the iPhone and the iPad, so the remote follows both (the iPad through a self-hosted Life
+  Is). Plan: Medium plus the cooking remote for both, about 9 to 13 days of work.
 
 ## Where I guessed
 
