@@ -25,8 +25,9 @@ import { t } from '../lang.js';
 
 const root = ReactDOM.createRoot(document.getElementById('root'));
 const onPhone = Capacitor.isNativePlatform();
-// Printing works the same wherever the household is kept. Only Android needs this, and only it has the plugin.
-if (Capacitor.getPlatform() === 'android') printOnPhone();
+// Printing works the same wherever the household is kept. Only the phone apps need this: Android's plugin is
+// LifeIsPrint.java, the iPhone's is LifeIsPrint.swift. A browser prints by itself.
+if (['android', 'ios'].includes(Capacitor.getPlatform())) printOnPhone();
 /** The one-time unlock (unlock.js), once Life Is is keeping things on this device. */
 let unlock = null;
 

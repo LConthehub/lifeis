@@ -9,6 +9,9 @@
  *   - On a WINDOWS PC (the device build running off a phone): no buying here. The PC shows its PC number and
  *     unlocks when the person types the code the phone made for that number.
  *
+ * The iPhone's plugin (ios/App/App/LifeIsBilling.swift, the App Store) answers the same two calls. Its query() also
+ * takes { restore: true }, which asks the App Store to sync first; Android ignores it.
+ *
  * The stand-in for Google (a pretend purchase kept in the page's storage) is for walk-throughs only. It is on
  * only when a walk-through sets localStorage "lifeis.try-google-stand-in" to "on". Never by default: off a phone
  * without that switch the app is the Windows version, and nothing unlocks without a code.
@@ -35,7 +38,7 @@ const standIn = {
   async buy({ product }) { try { localStorage.setItem(STAND_IN[product], 'bought'); } catch { /* nowhere to keep it */ } return { purchased: true }; },
   async query() { return { purchased: flag(STAND_IN.unlock), windows: flag(STAND_IN.windows) }; },
 };
-const google = { buy: (what) => Billing.buy(what), query: () => Billing.query() };
+const google = { buy: (what) => Billing.buy(what), query: (options) => Billing.query(options) };
 
 const native = () => Capacitor.isNativePlatform();
 const standInOn = () => { try { return localStorage.getItem(SWITCH) === 'on'; } catch { return false; } };
@@ -61,7 +64,8 @@ export function makeUnlock({ kept, refresh }) {
    * never locks: it says what Google Play holds and leaves what is kept alone, unless Google says yes.
    */
   const sync = async ({ explicit = false } = {}) => {
-    const found = await source().query();
+    // "Restore my purchase" asks the store to sync first. The iPhone's App Store does that; Android ignores it.
+    const found = await source().query(explicit ? { restore: true } : undefined);
     const now = { unlocked: found.purchased === true, windows: found.windows === true };
     const was = await state();
     const lost = (was.unlocked && !now.unlocked) || (was.windows && !now.windows);

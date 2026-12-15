@@ -1,0 +1,98 @@
+# Life Is on iPhone
+
+Written on a Windows PC with no Mac. Since Dec 15, 2026 it is built in the cloud on GitHub's Macs (Xcode 27,
+Apple silicon) by `.github/workflows/ios.yml`. It has never been opened on a phone or in the Simulator.
+
+## What is in the project
+
+- `frontend/ios/`: the Capacitor 8 iPhone project (Swift Package Manager, iOS 15 and up). Bundle id
+  `living.lifeis.app`, name "Life Is", version 1.0.3, build 4, the same as Android.
+- `frontend/ios/App/App/LifeIsBilling.swift`: the pay screen, through the App Store (StoreKit 2). Same plugin
+  name and same calls as `LifeIsBilling.java`: `buy({ product })` answers `{ purchased }`, `query()` answers
+  `{ purchased, windows }`. Same product ids: `unlock_life_is` and `add_windows`. No server, no outside library.
+  `query({ restore: true })` also calls `AppStore.sync()`; "Restore my purchase" sends that.
+- `frontend/ios/App/App/LifeIsPrint.swift`: the print screen, like `LifeIsPrint.java`.
+- `frontend/ios/App/App/MainViewController.swift`: registers the two plugins (the iPhone's `MainActivity.java`).
+- `frontend/ios/App/LifeIs.storekit`: two pretend products, for trying the pay screen in the Simulator.
+- `.github/workflows/ios.yml`: builds the app for the Simulator on a GitHub Mac (label `xcode-27`), with no
+  signing. Runs by hand and on a push that changes the iPhone or phone code. Free while the repo is public.
+- `frontend/ios/App/App.xcodeproj/xcshareddata/xcschemes/App.xcscheme`: the shared "App" scheme the build uses.
+- Small changes to shared files: `frontend/src/device/unlock.js` passes `{ restore: true }` on "Restore my
+  purchase" (Android ignores it), and `frontend/src/device/main.jsx` turns on the print plugin for iPhone too.
+- `Info.plist` has one usage line: the camera (barcodes, QR codes, receipts, recipe cards). Notifications and
+  the contact picker need no line.
+
+## What has never been compiled or run
+
+Everything on the iPhone side: the Xcode project file (edited by hand to add the three Swift files), all three
+Swift files, `Package.swift` (the paths were fixed by hand), the storyboard change, and the StoreKit file. The
+web pages and Android behave as before.
+
+## The cloud build
+
+1. On GitHub, open Actions, pick "iPhone build check", press "Run workflow" (or push a change to the iPhone code).
+2. A pass is a green check and "BUILD SUCCEEDED" near the end of the "Build for the iPhone Simulator" step. The
+   run's summary page lists warnings and errors. The full log is under the run's Artifacts as `xcodebuild-log`.
+3. A pass only means it compiles. Nobody has opened the app yet.
+4. Cost: free on a public repository with the `xcode-27` label. `xcode-27-xlarge` and other larger runners are
+   billed even then. A private repository would count each Mac minute 10 times.
+
+## What waits for the paid Apple Developer account
+
+- Signing the app (a distribution certificate and an App Store profile for `living.lifeis.app`).
+- Making the app and its two products in App Store Connect (`unlock_life_is`, `add_windows`, both
+  non-consumable, with prices).
+- Uploading to TestFlight. Installing on your own iPhone and iPad goes through the TestFlight app, so no device
+  list is needed.
+- Then App Store review.
+
+### GitHub secrets to add later
+
+Add these yourself, on GitHub: the repository, Settings, Secrets and variables, Actions, New repository secret.
+Never paste them into a chat, an issue or a file in the repo.
+
+| Secret name | What it is | Where it comes from |
+|---|---|---|
+| `APPLE_TEAM_ID` | Your 10-character team id | developer.apple.com, Membership details |
+| `IOS_DIST_CERT_P12` | The Apple Distribution certificate with its private key, exported as a `.p12` file, then base64 text | Made in Certificates, exported from Keychain Access (or made on the cloud Mac by a one-time job) |
+| `IOS_DIST_CERT_PASSWORD` | The password you set when exporting the `.p12` | You choose it |
+| `IOS_PROFILE` | The App Store provisioning profile for `living.lifeis.app`, as base64 text | developer.apple.com, Profiles |
+| `KEYCHAIN_PASSWORD` | Any long random text. The cloud Mac makes a throwaway keychain with it | You make it up |
+| `ASC_KEY_ID` | App Store Connect API key id | App Store Connect, Users and Access, Integrations, App Store Connect API |
+| `ASC_ISSUER_ID` | The issuer id shown on that same page | Same page |
+| `ASC_KEY_P8` | The `.p8` key file's text. Apple lets you download it only once | Same page |
+
+The last three let the cloud Mac upload to TestFlight without your Apple ID password. A key with the "App
+Manager" role is enough. Claude adds the signing and upload steps to the workflow once the account is ready;
+they read only these secret names.
+
+The Simulator needs none of that: pick `LifeIs.storekit` under Product, Scheme, Edit Scheme, Run, Options, StoreKit
+Configuration, and the pay screen works with pretend money.
+
+## Where I guessed
+
+- Icon and splash are made from your mushroom file on the Android cream (#F1E5C8) by
+  `frontend/scripts/make-ios-art.py` (run it again when the mushroom changes; needs Python with Pillow). The
+  Android heart is not on them: it exists only inside the finished Android icon, not as a file.
+- Same prices as Android in the StoreKit file ($14.99 and $5.00). Apple may set other price steps.
+- Apple may not allow the "Add the Windows version" product or its code. Apple's review rules on selling a
+  code that unlocks another platform are unclear to me. It is kept for now, to match Android.
+- The iPhone app hides the same pages Android hides (Medicines, Caring for, Checkups, Check-in, Measures), by
+  your choice. Same list, `frontend/src/storeHold.js`.
+- `-scheme App`: there is now a shared scheme file, so the build does not depend on Xcode making one.
+- The workflow uses the Xcode on the `xcode-27` image (Xcode 27). Apple needs Xcode 26 or newer for uploads.
+- `Package.swift` points at `../../../node_modules/...`. `cap sync ios` rewrites it in the workflow anyway.
+- `UIRequiredDeviceCapabilities` still says `armv7` from Capacitor's template. Not touched.
+- No `ITSAppUsesNonExemptEncryption` key. The database is encrypted, so the App Store will ask about
+  encryption when you upload. Answer then.
+- The new Swift files are written from memory of the Capacitor 8 and StoreKit 2 APIs. `registerPluginInstance`,
+  `capacitorDidLoad`, `Transaction.currentEntitlements`, `AppStore.sync()` and the Swift concurrency use may need
+  small fixes the first time a Mac compiles them.
+- Printing uses the web view's print formatter. It may ignore the pages' print styles; I could not check.
+- Pending and cancelled both answer `purchased: false`, like Android. A refund on iPhone is seen by `query()`
+  (the entitlement is gone), and by the update listener, which finishes the transaction.
+- The camera line says nothing is sent anywhere. That matches how scanning works now (on the device).
+- Voice search is Android only in the code (`frontend/src/device/phoneVoice.js`). On iPhone the mic is not
+  offered. Turning it on later needs two `Info.plist` lines (microphone, speech) and new words on screen,
+  because Apple's speech service can send the sound to Apple.
+- Version is still 1.0.3 (build 4). Android is at 1.0.9 (10). Raise it before the first TestFlight upload.
