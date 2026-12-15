@@ -133,7 +133,7 @@ ${share(title, about, address)}
   @media (prefers-color-scheme: dark) { :root { ${DARK} --accent: #f2ce47; } }
   h1, h2 { ${DISPLAY} }
   body { margin: 0; background: var(--paper); color: var(--ink); font: 600 17px/1.6 "Nunito Variable", system-ui, -apple-system, "Segoe UI", sans-serif; }
-  main { max-width: 42rem; margin: 0 auto; padding: 2rem 1.1rem 4rem; }
+  main { max-width: 42rem; margin: 0 auto; padding: 2rem 1.1rem 4rem; overflow-wrap: anywhere; }
   h1 { font-size: 1.7rem; line-height: 1.25; margin: 0 0 1rem; }
   h2 { font-size: 1.15rem; margin: 2rem 0 .4rem; color: var(--accent); }
   p, ul { margin: .6rem 0; } ul { padding-left: 1.2rem; }

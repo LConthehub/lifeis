@@ -61,6 +61,9 @@ const homeHtml = await page.content();
 check('the front page has no tester sign-up', (await page.locator('#android-testers').count()) === 0 && !/tester|groups\.google\.com|apps\/testing/i.test(homeHtml));
 check('the front page has the sections it always had', (await page.locator('#what, #yours, #price').count()) === 3 && (await page.locator('.hero h1').count()) === 1);
 await page.screenshot({ path: path.join(shots, 'site-home-375.png'), fullPage: true });
+// The Compare page has long web addresses in its "Checked" lines: at 375px wide nothing may scroll sideways.
+await page.goto(at('compare.html')); await page.waitForTimeout(200);
+check('the Compare page does not scroll sideways at 375px', await page.evaluate(() => document.documentElement.scrollWidth <= 375));
 await page.setViewportSize({ width: 1280, height: 900 });
 await page.goto(at('index.html')); await page.waitForTimeout(200);
 await page.screenshot({ path: path.join(shots, 'site-home-1280.png'), fullPage: true });
