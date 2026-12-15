@@ -89,6 +89,19 @@ of the list behind the watch's passcode, so keep it minimal and follow the "coun
 watch app with the iPhone app, so a broken watch screen can hold up the iPhone release. Suggested: Medium, after
 TestFlight works.
 
+### A cooking remote on the watch (idea, Dec 15)
+
+- Next step with Double Tap (Series 9: pinch thumb and finger), so messy hands never touch a screen. The watch
+  shows the step, "3 of 8" and its amounts. Back and Undo are small buttons.
+- Timers tap the wrist when done and name the dish. The crown switches dishes; Next step moves only the one shown.
+- Limits: Apple lets a watch app stay awake only for set uses (workouts and the like), not cooking, so the screen
+  dims and wakes on a raised wrist. A watch talks only to its iPhone: cooking on the iPhone is simple; following
+  the iPad goes watch, iPhone, the person's own server, iPad, so it needs a self-hosted Life Is and lags a second
+  or two. No photos or recipe browsing on the watch.
+- Size on top of Medium: about 3 to 4 days for the iPhone, 2 to 3 more to follow the iPad.
+- Owner to decide later: cook from the iPad or the iPhone, and whether the cooking remote beats the grocery
+  check-off.
+
 ## Where I guessed
 
 - Icon and splash are made from your mushroom file on the Android cream (#F1E5C8) by
