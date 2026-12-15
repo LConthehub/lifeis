@@ -1,3 +1,5 @@
+import { plural, t } from './lang.js';
+
 /**
  * What is kept in each place, counting everything inside it: pantry food and things. `places` is the list the server
  * gives (each with its parent and the number of things in it), `food` the pantry's items.
@@ -15,7 +17,7 @@ export function placeCounts(places, food) {
 
 /** "23 food, 2 things": only what is there, or an empty string. */
 export function countWords({ food, things }) {
-  return [food > 0 ? `${food} food` : '', things > 0 ? `${things} ${things === 1 ? 'thing' : 'things'}` : ''].filter(Boolean).join(', ');
+  return [food > 0 ? t('{n} food', { n: food }) : '', things > 0 ? plural(things, '{n} thing', '{n} things') : ''].filter(Boolean).join(', ');
 }
 
 /** Every place inside this one, and the place itself. */

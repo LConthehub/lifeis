@@ -14,8 +14,10 @@
  *   4. The provider's id for the person (issuer + subject) finds their Life Is account, and a session opens.
  *
  * Who gets in the first time is the admin's choice:
- *   - `added`: only people who already have a Life Is account. Each links their own from Settings (signed in with
- *     their password), or is matched once by username: the provider's username is the same as their Life Is one.
+ *   - `added`: only people who already have a Life Is account. Each links their own from Settings, signed in with
+ *     their password. Matching a first sign-in to an account by username happens only if the admin has checked "my
+ *     provider controls usernames" (off by default): many providers let people change their own username. Accounts that
+ *     are already linked keep working either way.
  *   - `make`: anyone the provider lets in gets an account of their own, as an adult in the household.
  * A match by username never takes an admin's account, one that is already linked, or one with two-step sign-in or a
  * passkey: those link themselves, from Settings. So a provider account that renames itself can't take them over.
@@ -54,6 +56,11 @@ export type Config = {
   newcomers: 'added' | 'make';
   /** The button's words: "Sign in with <label>". */
   label: string;
+  /**
+   * The admin says their provider controls usernames (nobody can pick or change the one they sign in with). Only then is a
+   * first sign-in matched to an existing account by username. Off when missing, so setups made before this stay off.
+   */
+  trust_usernames?: boolean;
 };
 
 /** What single sign-on sends, and to whom. Shown before it is turned on, and in "What this app sends". */
@@ -332,7 +339,7 @@ export function singleSignOnRoutes(db: Db, options: { tools?: SsoTools; demo: bo
         sends: sendsFor(config?.issuer ?? null),
         ...(c.user.is_admin && available ? { settings: {
           issuer: config?.issuer ?? '', client_id: config?.client_id ?? '', has_secret: Boolean(config?.secret), address,
-          callback: address ? `${noSlash(address)}${CALLBACK_PATH}` : '', newcomers: config?.newcomers ?? 'added', label: config?.label ?? '',
+          callback: address ? `${noSlash(address)}${CALLBACK_PATH}` : '', newcomers: config?.newcomers ?? 'added', label: config?.label ?? '', trust_usernames: config?.trust_usernames === true,
         } } : {}),
       } };
     }],
@@ -348,6 +355,7 @@ export function singleSignOnRoutes(db: Db, options: { tools?: SsoTools; demo: bo
       const addressGiven = (read.maybeText(c.body, 'address') ?? was?.address ?? c.origin ?? '').trim();
       const newcomers = read.maybeText(c.body, 'newcomers') ?? was?.newcomers ?? 'added';
       const label = (read.maybeText(c.body, 'label') ?? was?.label ?? '').trim().slice(0, 30);
+      const trustUsernames = Object.hasOwn(c.body, 'trust_usernames') ? read.yesNo(c.body, 'trust_usernames') : was?.trust_usernames === true;
       const secretGiven = read.maybeText(c.body, 'client_secret');
       const forgetSecret = read.yesNo(c.body, 'no_secret', false);
       if (newcomers !== 'added' && newcomers !== 'make') throw new Refusal(400, 'Choose who can get in the first time.');
@@ -368,7 +376,7 @@ export function singleSignOnRoutes(db: Db, options: { tools?: SsoTools; demo: bo
         }
         canonical = doc.issuer;
       }
-      await saveConfig(db, { on, issuer: canonical, client_id: clientId, secret, address: address ? noSlash(address) : '', newcomers, label: label || 'your sign-in provider' });
+      await saveConfig(db, { on, issuer: canonical, client_id: clientId, secret, address: address ? noSlash(address) : '', newcomers, label: label || 'your sign-in provider', trust_usernames: trustUsernames });
       return { status: 204 };
     }],
 
@@ -449,7 +457,9 @@ export function singleSignOnRoutes(db: Db, options: { tools?: SsoTools; demo: bo
       const userId = await atomic(db, async (tx) => {
         const linked = (await tx.get<{ user_id: number }>('SELECT user_id FROM user_settings WHERE key = ? AND value = ? ORDER BY user_id LIMIT 1', [LINK, link]))?.user_id;
         if (linked) return linked;
-        if (username) {
+        // Only when the admin said their provider controls usernames. Otherwise a provider account that picked the same name
+        // as an unlinked adult, kid or helper would sign in as them. Signed-in people link themselves from Settings.
+        if (username && config.trust_usernames === true) {
           const match = await tx.get<{ id: number; is_admin: number }>('SELECT id, is_admin FROM users WHERE username = ?', [username]);
           if (match && !match.is_admin && !(await tx.get('SELECT 1 AS one FROM user_settings WHERE user_id = ? AND key = ?', [match.id, LINK]))
             // Not one with two-step sign-in or a passkey: those link themselves, from Settings.

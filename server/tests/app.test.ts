@@ -1471,6 +1471,8 @@ it('a database from before things and projects is upgraded, with a copy saved fi
   // Put the database back to how version 2 left it: the kitchen, and none of the newer tables.
   await database.db.run('DROP TABLE preserve_supplies');
   await database.db.run('ALTER TABLE media_copies DROP COLUMN shelf_order');
+  await database.db.run('ALTER TABLE money_entries DROP COLUMN refund');
+  await database.db.run('ALTER TABLE upkeep_jobs DROP COLUMN due_day');
   await database.db.run('DROP TABLE allergen_swaps');
   await database.db.run('DROP TABLE allergen_words');
   await database.db.run('DROP TABLE allergen_watch');
@@ -1519,7 +1521,7 @@ it('a database from before things and projects is upgraded, with a copy saved fi
   await database.db.run('ALTER TABLE recipes DROP COLUMN go_to');
   await database.db.run('ALTER TABLE ingredients DROP COLUMN needs_name');
   await database.db.run('ALTER TABLE users DROP COLUMN in_charge');
-  for (const column of ['kind', 'member_id', 'ends_on', 'made_by']) await database.db.run(`ALTER TABLE users DROP COLUMN ${column}`);
+  for (const column of ['kind', 'member_id', 'ends_on', 'made_by', 'turned_off_at']) await database.db.run(`ALTER TABLE users DROP COLUMN ${column}`);
   await database.db.run('PRAGMA user_version = 2');
   await stop();
 

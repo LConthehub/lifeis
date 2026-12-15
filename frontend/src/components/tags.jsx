@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import axios from 'axios';
 import Modal, { buttonClass, errorMessage, inputClass, quietButtonClass } from './ui';
+import { plural, t } from '../lang.js';
 
 /**
  * Tags, as the pages use them: a picker for a form, chips for a row, a filter for a list, and a way to tag many
@@ -44,7 +45,7 @@ export function TagWords({ tags, className = '' }) {
  * Type to find a tag, or to make one ("Kitchen > Appliances" makes both). `value` is a list of tags ({ id, name,
  * path }); one just typed has no id yet and is made when the form is saved (see `saveTags`).
  */
-export function TagPicker({ value, onChange, label = 'Tags' }) {
+export function TagPicker({ value, onChange, label = t('Tags') }) {
   const [all] = useTags();
   const [text, setText] = useState('');
   const word = text.trim().toLowerCase();
@@ -64,23 +65,23 @@ export function TagPicker({ value, onChange, label = 'Tags' }) {
     <div className="space-y-2" data-tag-picker>
       <span className="block text-xs font-medium text-gray-600 dark:text-life-200">{label}</span>
       {value.length > 0 && (
-        <ul className="flex flex-wrap gap-1.5" aria-label="Tags on this">
-          {value.map((t, i) => (
-            <li key={t.id ?? `n${i}`} className="inline-flex items-center rounded-full bg-life-50 pl-3 text-sm text-life-700 ring-1 ring-life-100 dark:bg-life-700 dark:text-life-100 dark:ring-life-600">
-              <span>{t.path}</span>
-              <button type="button" onClick={() => onChange(value.filter((_, n) => n !== i))} aria-label={`Take off ${t.path}`} className="flex h-11 w-11 items-center justify-center text-lg leading-none text-gray-500 hover:text-red-600">×</button>
+        <ul className="flex flex-wrap gap-1.5" aria-label={t('Tags on this')}>
+          {value.map((tag, i) => (
+            <li key={tag.id ?? `n${i}`} className="inline-flex items-center rounded-full bg-life-50 pl-3 text-sm text-life-700 ring-1 ring-life-100 dark:bg-life-700 dark:text-life-100 dark:ring-life-600">
+              <span>{tag.path}</span>
+              <button type="button" onClick={() => onChange(value.filter((_, n) => n !== i))} aria-label={t('Take off {path}', { path: tag.path })} className="flex h-11 w-11 items-center justify-center text-lg leading-none text-gray-500 hover:text-red-600">×</button>
             </li>
           ))}
         </ul>
       )}
-      <input value={text} onChange={(e) => setText(e.target.value)} onKeyDown={onKey} placeholder="Type to find or make a tag" aria-label={`Add to ${label.toLowerCase()}`} autoComplete="off" className={`${inputClass} min-h-[44px]`} />
+      <input value={text} onChange={(e) => setText(e.target.value)} onKeyDown={onKey} placeholder={t('Type to find or make a tag')} aria-label={t('Add to {label}', { label: label.toLowerCase() })} autoComplete="off" className={`${inputClass} min-h-[44px]`} />
       {(options.length > 0 || (word && !exact)) && (
-        <ul className="divide-y divide-life-50 overflow-hidden rounded-xl ring-1 ring-life-100 dark:divide-life-700 dark:ring-life-700" aria-label="Tag choices">
+        <ul className="divide-y divide-life-50 overflow-hidden rounded-xl ring-1 ring-life-100 dark:divide-life-700 dark:ring-life-700" aria-label={t('Tag choices')}>
           {options.map((t) => (
             <li key={t.id}><button type="button" onClick={() => add(t)} className="flex min-h-[44px] w-full items-center px-3 text-left text-sm text-gray-800 hover:bg-life-50 dark:text-life-50 dark:hover:bg-life-700">{t.path}</button></li>
           ))}
           {word && !exact && (
-            <li><button type="button" onClick={make} className="flex min-h-[44px] w-full items-center px-3 text-left text-sm font-medium text-life-700 hover:bg-life-50 dark:text-life-100 dark:hover:bg-life-700">Make the tag "{text.split('>').map((p) => p.trim()).filter(Boolean).join(' > ')}"</button></li>
+            <li><button type="button" onClick={make} className="flex min-h-[44px] w-full items-center px-3 text-left text-sm font-medium text-life-700 hover:bg-life-50 dark:text-life-100 dark:hover:bg-life-700">{t('Make the tag "{name}"', { name: text.split('>').map((p) => p.trim()).filter(Boolean).join(' > ') })}</button></li>
           )}
         </ul>
       )}
@@ -108,8 +109,8 @@ export function TagFilter({ value, onChange, kind, className = '' }) {
   const tags = all && all.filter((t) => count(t) > 0 || String(t.id) === String(value));
   if (!tags || (tags.length === 0 && !value)) return null;
   return (
-    <select value={value} onChange={(e) => onChange(e.target.value)} aria-label="Tag" className={`${inputClass} !w-auto min-h-[44px] max-w-full ${className}`}>
-      <option value="">All tags</option>
+    <select value={value} onChange={(e) => onChange(e.target.value)} aria-label={t('Tag')} className={`${inputClass} !w-auto min-h-[44px] max-w-full ${className}`}>
+      <option value="">{t('All tags')}</option>
       {tags.map((t) => <option key={t.id} value={t.id}>{t.path} ({count(t)})</option>)}
     </select>
   );
@@ -133,15 +134,29 @@ export function PickBox({ sel, id, name }) {
   if (!sel.on) return null;
   return (
     <label className="min-h-11 flex h-11 w-11 shrink-0 items-center justify-center">
-      <input type="checkbox" checked={sel.ids.has(id)} onChange={() => sel.toggle(id)} aria-label={`Choose ${name}`} className="h-5 w-5 accent-life-600" />
+      <input type="checkbox" checked={sel.ids.has(id)} onChange={() => sel.toggle(id)} aria-label={t('Choose {name}', { name })} className="h-5 w-5 accent-life-600" />
     </label>
   );
 }
 
 /** The button that starts (or ends) choosing. */
 export function SelectButton({ sel }) {
-  return <button type="button" onClick={sel.on ? sel.stop : sel.start} aria-pressed={sel.on} className={`${quietButtonClass} min-h-[44px]`}>{sel.on ? 'Stop choosing' : 'Choose several'}</button>;
+  return <button type="button" onClick={sel.on ? sel.stop : sel.start} aria-pressed={sel.on} className={`${quietButtonClass} min-h-[44px]`}>{sel.on ? t('Stop choosing') : t('Choose several')}</button>;
 }
+
+/** Whole sentences for each word a page passes as `noun`, so each one can be put into Spanish as a whole. */
+const BULK_TEXT = {
+  things: { choose: () => t('Choose things to tag'), add: (n) => plural(n, 'Add tags to {n} thing', 'Add tags to {n} things'), off: (n) => plural(n, 'Take tags off {n} thing', 'Take tags off {n} things') },
+  dates: { choose: () => t('Choose dates to tag'), add: (n) => plural(n, 'Add tags to {n} date', 'Add tags to {n} dates'), off: (n) => plural(n, 'Take tags off {n} date', 'Take tags off {n} dates') },
+  titles: { choose: () => t('Choose titles to tag'), add: (n) => plural(n, 'Add tags to {n} title', 'Add tags to {n} titles'), off: (n) => plural(n, 'Take tags off {n} title', 'Take tags off {n} titles') },
+  entries: { choose: () => t('Choose entries to tag'), add: (n) => plural(n, 'Add tags to {n} entry', 'Add tags to {n} entries'), off: (n) => plural(n, 'Take tags off {n} entry', 'Take tags off {n} entries') },
+  pets: { choose: () => t('Choose pets to tag'), add: (n) => plural(n, 'Add tags to {n} pet', 'Add tags to {n} pets'), off: (n) => plural(n, 'Take tags off {n} pet', 'Take tags off {n} pets') },
+  plans: { choose: () => t('Choose plans to tag'), add: (n) => plural(n, 'Add tags to {n} plan', 'Add tags to {n} plans'), off: (n) => plural(n, 'Take tags off {n} plan', 'Take tags off {n} plans') },
+  projects: { choose: () => t('Choose projects to tag'), add: (n) => plural(n, 'Add tags to {n} project', 'Add tags to {n} projects'), off: (n) => plural(n, 'Take tags off {n} project', 'Take tags off {n} projects') },
+  recipes: { choose: () => t('Choose recipes to tag'), add: (n) => plural(n, 'Add tags to {n} recipe', 'Add tags to {n} recipes'), off: (n) => plural(n, 'Take tags off {n} recipe', 'Take tags off {n} recipes') },
+  routines: { choose: () => t('Choose routines to tag'), add: (n) => plural(n, 'Add tags to {n} routine', 'Add tags to {n} routines'), off: (n) => plural(n, 'Take tags off {n} routine', 'Take tags off {n} routines') },
+  jobs: { choose: () => t('Choose jobs to tag'), add: (n) => plural(n, 'Add tags to {n} job', 'Add tags to {n} jobs'), off: (n) => plural(n, 'Take tags off {n} job', 'Take tags off {n} jobs') },
+};
 
 /**
  * Shows while choosing: how many are chosen, and the two things to do with them. `list` is the ids on show
@@ -153,36 +168,37 @@ export function BulkBar({ sel, kind, list, noun = 'things', onDone, extra = null
   const [error, setError] = useState('');
   if (!sel.on) return null;
   const n = sel.ids.size;
+  const words = BULK_TEXT[noun] ?? BULK_TEXT.things;
   const close = () => { setMode(null); setPicked([]); setError(''); };
   const apply = async () => {
     try {
       const ids = [];
-      for (const t of picked) {
-        if (t.id !== null) { ids.push(t.id); continue; }
-        ids.push((await axios.post('/api/tags', { name: t.path })).data.id);
+      for (const tag of picked) {
+        if (tag.id !== null) { ids.push(tag.id); continue; }
+        ids.push((await axios.post('/api/tags', { name: tag.path })).data.id);
       }
       await axios.post('/api/tags/bulk', { kind, ids: [...sel.ids], add: mode === 'add' ? ids : [], remove: mode === 'remove' ? ids : [] });
       close();
       sel.stop();
       onDone();
     } catch (err) {
-      setError(errorMessage(err, "Couldn't change the tags"));
+      setError(errorMessage(err, t("Couldn't change the tags")));
     }
   };
   return (
-    <div className="flex flex-wrap items-center gap-2 rounded-xl bg-life-50 px-3 py-2 dark:bg-life-800" role="region" aria-label="Tag several" data-bulk-bar>
-      <span className="mr-auto text-sm text-life-800 dark:text-life-50">{n === 0 ? `Choose ${noun} to tag` : `${n} chosen`}</span>
-      <button type="button" onClick={() => sel.all(list)} className={`${quietButtonClass} min-h-[44px]`}>Choose all</button>
-      <button type="button" disabled={n === 0} onClick={() => setMode('add')} className={`${buttonClass} min-h-[44px] !px-3`}>Add a tag</button>
-      <button type="button" disabled={n === 0} onClick={() => setMode('remove')} className={`${quietButtonClass} min-h-[44px]`}>Take a tag off</button>
+    <div className="flex flex-wrap items-center gap-2 rounded-xl bg-life-50 px-3 py-2 dark:bg-life-800" role="region" aria-label={t('Tag several')} data-bulk-bar>
+      <span className="mr-auto text-sm text-life-800 dark:text-life-50">{n === 0 ? words.choose() : t('{n} chosen', { n })}</span>
+      <button type="button" onClick={() => sel.all(list)} className={`${quietButtonClass} min-h-[44px]`}>{t('Choose all')}</button>
+      <button type="button" disabled={n === 0} onClick={() => setMode('add')} className={`${buttonClass} min-h-[44px] !px-3`}>{t('Add a tag')}</button>
+      <button type="button" disabled={n === 0} onClick={() => setMode('remove')} className={`${quietButtonClass} min-h-[44px]`}>{t('Take a tag off')}</button>
       {/* More things to do with the chosen ones: a function given the chosen ids and a way to finish (stop choosing, and load again). */}
       {extra && extra({ ids: [...sel.ids], done: () => { sel.stop(); onDone(); } })}
       {mode && (
-        <Modal title={mode === 'add' ? `Add tags to ${n} ${n === 1 ? noun.replace(/s$/, '') : noun}` : `Take tags off ${n} ${n === 1 ? noun.replace(/s$/, '') : noun}`} onClose={close}>
+        <Modal title={mode === 'add' ? words.add(n) : words.off(n)} onClose={close}>
           <div className="space-y-3">
-            <TagPicker value={picked} onChange={setPicked} label={mode === 'add' ? 'Tags to add' : 'Tags to take off'} />
+            <TagPicker value={picked} onChange={setPicked} label={mode === 'add' ? t('Tags to add') : t('Tags to take off')} />
             {error && <p className="text-sm text-red-600">{error}</p>}
-            <div className="flex justify-end"><button type="button" disabled={picked.length === 0} onClick={apply} className={buttonClass}>{mode === 'add' ? 'Add them' : 'Take them off'}</button></div>
+            <div className="flex justify-end"><button type="button" disabled={picked.length === 0} onClick={apply} className={buttonClass}>{mode === 'add' ? t('Add them') : t('Take them off')}</button></div>
           </div>
         </Modal>
       )}

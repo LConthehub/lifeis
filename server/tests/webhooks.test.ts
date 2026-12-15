@@ -185,6 +185,24 @@ it('a gun or ammunition is never announced, not even to a whole-house webhook', 
   expect(sent.map((s) => JSON.parse(s.body).event)).toEqual(['things.added']);
 });
 
+it("a chore is due today where the person is, by the time zone they saved with their reminders, not the day on this computer", async () => {
+  const { admin } = await people();
+  await admin.post('/api/webhooks', { url: 'https://hooks.example.com/zone', areas: ['chores'] });
+  // A zone whose day is not this computer's day right now (the two extremes are 26 hours apart, so one always differs).
+  const dayIn = (zone: string) => new Intl.DateTimeFormat('en-CA', { timeZone: zone }).format(new Date());
+  const machine = new Date().toLocaleDateString('en-CA');
+  const zone = dayIn('Pacific/Kiritimati') !== machine ? 'Pacific/Kiritimati' : 'Etc/GMT+12';
+  const there = dayIn(zone);
+  expect(there).not.toBe(machine);
+  const owner = (await database.db.get<{ id: number }>("SELECT id FROM users WHERE username = 'owner'"))!.id;
+  await database.db.run("INSERT INTO user_settings (user_id, key, value) VALUES (?, 'reminders', ?)", [owner, JSON.stringify({ zone })]);
+  const chore = (await admin.post('/api/things/upkeep', { name: 'Water the ferns', first_due: there, every_n: 1, every_unit: 'week' })).json;
+  await settle();
+  sent = [];
+  await remindHooks(database.db, fetcher, new Date());
+  expect(sent.map((s) => { const b = JSON.parse(s.body); return [b.event, b.record_id]; })).toEqual([['chores.due', chore.id]]);
+});
+
 it('a chore come due and pantry food run low are each told once, and low again only after it was restocked', async () => {
   const { admin } = await people();
   await admin.post('/api/webhooks', { url: 'https://hooks.example.com/r', areas: ['chores', 'pantry'] });

@@ -132,6 +132,7 @@ export const LEFT_OUT: { what: string; why: string }[] = [
   { what: 'Two-step sign-in, passkeys and recovery codes', why: 'They are the keys to your account, so they stay where they were made. Set them up again on the new Life Is.' },
   { what: 'Personal keys (for Siri Shortcuts)', why: 'A key is shown once and only a scrambled form is kept, so there is nothing to write down. Make new keys on the new Life Is.' },
   { what: 'Who is signed in where', why: 'Sign-ins belong to the place they were made.' },
+  { what: 'Whether an adult was turned off', why: 'It is about who may sign in to the Life Is it was set on. Turn them off again on the new one if you want to.' },
   { what: 'The key of a media server, a book server or the photo library, an email password, and the assistant’s key', why: 'They are kept locked with a key that stays on this Life Is, so they could not be read anywhere else, and they should not travel in a file. Only the name and address of each is listed.' },
   { what: 'The access address of a bank connection (SimpleFIN)', why: 'It is a key to read your bank accounts, kept locked on this Life Is. Spending entries you brought in from the bank are in money-entries.csv like any other.' },
   { what: 'The link of a calendar you follow, your phone-calendar link, and the link of the shared house manual', why: 'Each link is a key: anyone holding it can use it.' },
@@ -887,12 +888,14 @@ async function gather(q: Queries, owner: number, today: string, out: Out): Promi
   // Food that is bought or brought comes after the things on the plan, as rows of kind "food" (Done: it is here).
   const foodRows = await all('SELECT f.plan_id, f.label, f.brought_by, f.thaw_pounds, f.done FROM plan_food f JOIN plans p ON p.id = f.plan_id WHERE SHOWN(p.owner_id, p.just_me) ORDER BY f.plan_id, f.sort_order, f.id');
   // A task that is an upkeep job names the job, so it can be put back on it.
+  // A gun or ammunition that another adult put on a shared plan is not named in this person's download.
+  const othersGuns = new Set((await all('SELECT i.id FROM items i JOIN kinds k ON k.id = i.kind_id WHERE k.guard IS NOT NULL AND i.owner_id <> ?')).map((g) => g.id as number));
   const jobNames = new Map((await all('SELECT id, name FROM upkeep_jobs WHERE owner_id = ?')).map((j) => [j.id as number, j.name as string]));
   // What is always done comes last, as rows of kind "tradition" (Done: checked off this year).
   const traditionRows = await all('SELECT r.plan_id, r.words, r.done FROM plan_traditions r JOIN plans p ON p.id = r.plan_id WHERE SHOWN(p.owner_id, p.just_me) ORDER BY r.plan_id, r.sort_order, r.id');
   out.csv('plan-items.csv', ['Plan', 'Kind', 'What', 'Amount', 'Done', 'Notes', 'Back home', 'After the trip', 'After the trip done', 'Brought by', 'Frozen (pounds)', 'Upkeep job'], [
-    ...(await all('SELECT i.plan_id, i.kind, i.label, i.quantity, i.done, i.note, i.returned, i.after_trip, i.after_done, i.thaw_pounds, i.job_id FROM plan_items i JOIN plans p ON p.id = i.plan_id WHERE SHOWN(p.owner_id, p.just_me) ORDER BY i.plan_id, i.sort_order, i.id'))
-      .map((i) => [str(planOf.get(i.plan_id as number)?.name), str(i.kind), str(i.label), str(i.quantity), yes(i.done), str(i.note), yes(i.returned), str(i.after_trip), yes(i.after_done), '', str(i.thaw_pounds), i.kind === 'task' ? str(jobNames.get(i.job_id as number)) : '']),
+    ...(await all('SELECT i.plan_id, i.kind, i.ref_id, i.label, i.quantity, i.done, i.note, i.returned, i.after_trip, i.after_done, i.thaw_pounds, i.job_id FROM plan_items i JOIN plans p ON p.id = i.plan_id WHERE SHOWN(p.owner_id, p.just_me) ORDER BY i.plan_id, i.sort_order, i.id'))
+      .map((i) => [str(planOf.get(i.plan_id as number)?.name), str(i.kind), str(i.kind === 'thing' && othersGuns.has(i.ref_id as number) ? 'A private thing' : i.label), str(i.quantity), yes(i.done), str(i.note), yes(i.returned), str(i.after_trip), yes(i.after_done), '', str(i.thaw_pounds), i.kind === 'task' ? str(jobNames.get(i.job_id as number)) : '']),
     ...traditionRows.map((r) => [str(planOf.get(r.plan_id as number)?.name), 'tradition', str(r.words), '', yes(r.done), '', '', '', '', '', '', '']),
     ...foodRows.map((f) => [str(planOf.get(f.plan_id as number)?.name), 'food', str(f.label), '', yes(f.done), '', '', '', '', str(f.brought_by), str(f.thaw_pounds), '']),
   ]);
@@ -1010,9 +1013,9 @@ async function gather(q: Queries, owner: number, today: string, out: Out): Promi
     categories.map((c) => [str(c.name), dollars(c.monthly_cents), sharedWith.filter((s) => s.category_id === c.id).map((s) => str(s.username)).join('; ')]));
   // What was paid on a project is an entry too, but it is in project-costs.csv (with the project), so it is not listed twice.
   out.csv('money-entries.csv', ['What', 'Amount', 'Day', 'Category', 'Category shared with you by', 'Notes'],
-    (await all(`SELECT e.label, e.cents, e.day, e.note, c.name AS category, c.owner_id AS category_owner, cu.username AS category_by
+    (await all(`SELECT e.label, CASE WHEN e.refund = 1 THEN -e.cents ELSE e.cents END AS cents, e.day, e.note, c.name AS category, c.owner_id AS category_owner, cu.username AS category_by
       FROM money_entries e LEFT JOIN money_categories c ON c.id = e.category_id LEFT JOIN users cu ON cu.id = c.owner_id WHERE e.owner_id = ? AND e.project_id IS NULL ORDER BY e.day, e.id`))
-      .map((e) => [str(e.label), dollars(e.cents), str(e.day), str(e.category), e.category !== null && e.category_owner !== owner ? str(e.category_by) : '', str(e.note)]));
+      .map((e) => [str(e.label), signedDollars(e.cents), str(e.day), str(e.category), e.category !== null && e.category_owner !== owner ? str(e.category_by) : '', str(e.note)]));
 
   // Income and goals (bills are upkeep jobs, in upkeep.csv).
   if (await hasTable(q, 'money_income')) {
@@ -1069,7 +1072,7 @@ async function gather(q: Queries, owner: number, today: string, out: Out): Promi
     const gave = (column: string, table: string) => `SELECT t.name FROM helper_gives g JOIN ${table} t ON t.id = g.${column} WHERE g.helper_id = ? ORDER BY g.id`;
     const chores = (await all(gave('chore_id', 'upkeep_jobs'), [u.id as number])).map((r) => str(r.name)).join('; ');
     const lists = (await all(gave('routine_id', 'routines'), [u.id as number])).map((r) => str(r.name)).join('; ');
-    signInRows.push([str(u.username), str(u.kind) === 'kid' ? 'Kid' : 'Helper', str(u.child), str(u.ends_on), shared, outside, str(u.made_by), chores, lists]);
+    signInRows.push([str(u.username), str(u.kind) === 'kid' ? 'Kid' : str(u.kind) === 'family' ? 'Family screen' : 'Helper', str(u.child), str(u.ends_on), shared, outside, str(u.made_by), chores, lists]);
   }
   out.csv('sign-ins.csv', ['Sign-in name', 'Kind', 'The child it is for', 'Last day it works', 'Shared with a helper', 'Outside services turned on for a kid', 'Made by', 'Chores given to a helper', 'Lists given to a helper'], signInRows);
 
@@ -2450,6 +2453,8 @@ ${made}`;
           // created_at above is the moment of this restore, so a download without a day, or with a broken one, gets the day of the restore.
           dayOf(cellOf(row, 'Made on')) ?? c.today]);
       const id = made.lastId;
+      // A bill due on the 29th to 31st remembers that day, so a short month does not move it for good.
+      await c.tx.run('UPDATE upkeep_jobs SET due_day = CAST(SUBSTR(first_due, 9, 2) AS INTEGER) WHERE id = ? AND CAST(SUBSTR(first_due, 9, 2) AS INTEGER) BETWEEN 29 AND 31', [id]);
       if (yesOf(cellOf(row, 'The landlord’s job'))) {
         await c.tx.run('UPDATE upkeep_jobs SET landlord = 1, asked_on = ?, fixed_on = ? WHERE id = ?', [dayOf(cellOf(row, 'Asked the landlord on')), dayOf(cellOf(row, 'Fixed on')), id]);
       }
@@ -3055,11 +3060,11 @@ ${mediaId}`);
       mine.set(labelKey(name), id);
     }
     const kept = await c.tx.all<{ label: string; cents: number; day: string; category: string | null }>(
-      'SELECT e.label, e.cents, e.day, k.name AS category FROM money_entries e LEFT JOIN money_categories k ON k.id = e.category_id WHERE e.owner_id = ?', [c.owner]);
+      'SELECT e.label, CASE WHEN e.refund = 1 THEN -e.cents ELSE e.cents END AS cents, e.day, k.name AS category FROM money_entries e LEFT JOIN money_categories k ON k.id = e.category_id WHERE e.owner_id = ?', [c.owner]);
     const seen = new Seen(kept.map((e) => `${e.day}\n${e.cents}\n${labelKey(e.label)}\n${labelKey(e.category ?? '')}`));
     for (const [at, row] of (entries?.rows ?? []).entries()) {
       const label = clean(cellOf(row, 'What'), 200);
-      const cents = centsOf(cellOf(row, 'Amount'));
+      const cents = signedCentsOf(cellOf(row, 'Amount'));
       const day = dayOf(cellOf(row, 'Day'));
       if (!label || cents === null || !day) { skip(d, at, !label ? 'it says nothing' : cents === null ? 'its amount is not an amount of money' : 'its day is not a day'); continue; }
       d.found += 1;
@@ -3068,7 +3073,7 @@ ${mediaId}`);
       // Only a category of your own is linked; one that was shared with the person who made the download is not yours.
       const id = category && !cellOf(row, 'Category shared with you by') ? mine.get(labelKey(category)) ?? null : null;
       if (category && id === null) d.unlinked += 1;
-      await c.tx.run('INSERT INTO money_entries (owner_id, category_id, label, cents, day, note, created_at) VALUES (?, ?, ?, ?, ?, ?, ?)', [c.owner, id, label, cents, day, clean(row.notes, 1000), c.at]);
+      await c.tx.run('INSERT INTO money_entries (owner_id, category_id, label, cents, refund, day, note, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)', [c.owner, id, label, Math.abs(cents), cents < 0 ? 1 : 0, day, clean(row.notes, 1000), c.at]);
       d.fresh += 1;
     }
     if (madeCategories) d.note = `${madeCategories} categor${madeCategories === 1 ? 'y' : 'ies'} made`;
@@ -3450,15 +3455,17 @@ ${mediaId}`);
       const nth = wholeOf(cellOf(row, 'Which one (1 to 4, or -1 for the last)'));
       const lead = wholeOf(cellOf(row, 'Start planning (weeks ahead)'));
       // A download made before these columns has none of them: the rule is one of the first three, every year.
-      const other = cellOf(row, 'Other way it finds its day (after or calendar)').toLowerCase();
       const calendar = cellOf(row, 'Calendar').toLowerCase();
+      const otherWay = cellOf(row, 'Other way it finds its day (after or calendar)').toLowerCase();
+      // On a calendar Life Is no longer offers, the date still comes in, as one the person sets each year.
+      const other = otherWay === 'calendar' && !(CALENDARS as readonly string[]).includes(calendar) ? '' : otherWay;
       const calMonth = cellOf(row, 'Month on that calendar');
       const calDay = wholeOf(cellOf(row, 'Day on that calendar'));
       const everyRaw = wholeOf(cellOf(row, 'Comes back every (years)'));
       const every = everyRaw !== null && everyRaw >= 2 && everyRaw <= 10 ? everyRaw : null;
       const from = wholeOf(cellOf(row, 'Counted from year'));
       const monthOk = month !== null && month >= 1 && month <= 12;
-      const fine = other === 'calendar' ? rule === 'manual' && (CALENDARS as readonly string[]).includes(calendar) && calendarMonths(calendar as CalendarName).some((m) => m.key === calMonth) && calDay !== null && calDay >= 1 && calDay <= 30
+      const fine = other === 'calendar' ? rule === 'manual' && calendarMonths(calendar as CalendarName).some((m) => m.key === calMonth) && calDay !== null && calDay >= 1 && calDay <= 30
         : other === 'after' ? rule === 'manual' && monthOk && dayOfMonth !== null && dayOfMonth >= 1 && dayOfMonth <= 31 && weekday !== null && weekday >= 0 && weekday <= 6
         : other === '' && (rule === 'manual' || (monthOk && (rule === 'fixed' ? dayOfMonth !== null && dayOfMonth >= 1 && dayOfMonth <= 31 : weekday !== null && weekday >= 0 && weekday <= 6 && nth !== null && [1, 2, 3, 4, -1].includes(nth))));
       if (!fine) { skip(d, at, 'its date rule is not complete'); continue; }

@@ -181,3 +181,99 @@ it('is refused like adding an entry once the trial has ended', () => {
   expect(decide(ended, 'POST', '/api/money/statement')).toBe('read_only');
   expect(decide(ended, 'POST', '/api/money/statement/read')).toBe('read_only');
 });
+
+// A card with a purchase, a return, a payment to the card, and a transfer; a checking account with a transfer to savings.
+const REFUNDS = `Date,Description,Amount
+03/02/2046,Shoe Store,-89.99
+03/03/2046,Shoe Store RETURN,89.99
+03/04/2046,ONLINE PAYMENT THANK YOU,-500.00
+03/05/2046,Transfer to savings,-300.00
+03/06/2046,Market,-20.00
+03/07/2046,ACME PAYROLL,1000.00
+`;
+
+it('a refund lowers what was spent, and a line keeps its direction when it is brought in', async () => {
+  const s = readStatement(REFUNDS);
+  const refund = s.rows.find((r) => r.label === 'Shoe Store RETURN')!;
+  expect([refund.kind, refund.refund]).toEqual(['received', true]);
+  const result = await importStatement(db, ana, clock, s.rows, { keep: [0, 1] });
+  expect(result.added).toBe(2);
+  const march = await money(db, ana, clock).month('2046-03');
+  expect(march.entries.map((e) => [e.label, e.cents]).sort((a, b) => (a[0]! < b[0]! ? -1 : 1))).toEqual([['Shoe Store', 8999], ['Shoe Store RETURN', -8999]]);
+  expect(march.total.spent).toBe(0);
+  // Bringing it in again adds nothing.
+  expect((await importStatement(db, ana, clock, s.rows, { keep: [0, 1] })).added).toBe(0);
+});
+
+it('payments to a card and transfers are not ticked by default, and can still be brought in', async () => {
+  const s = readStatement(REFUNDS);
+  const looked = await lookOverStatement(db, ana, clock, s);
+  expect(looked.rows.map((r) => [r.label, r.keep_by_default])).toEqual([
+    ['Shoe Store', true], ['Shoe Store RETURN', true], ['ONLINE PAYMENT THANK YOU', false], ['Transfer to savings', false], ['Market', true], ['ACME PAYROLL', false],
+  ]);
+  expect(looked.rows.filter((r) => r.moves).map((r) => r.label)).toEqual(['ONLINE PAYMENT THANK YOU', 'Transfer to savings']);
+  // With no choice made, the same lines are brought in as the ticked ones.
+  const plain = await importStatement(db, ana, clock, s.rows);
+  expect(plain.added).toBe(3);
+  expect((await money(db, ana, clock).month('2046-03')).total.spent).toBe(2000);
+  // A person can still choose one of them.
+  const picked = await importStatement(db, ana, clock, s.rows, { keep: [3] });
+  expect(picked.added).toBe(1);
+  expect((await money(db, ana, clock).month('2046-03')).total.spent).toBe(32000);
+});
+
+it('a card statement whose Type says Payment, Return or Transfer is read the same way', () => {
+  const s = readStatement(CARD);
+  expect(s.rows.map((r) => [r.label, Boolean(r.moves), Boolean(r.refund)])).toEqual([
+    ['KROGER FUEL', false, false], ['AMAZON MKTPLACE', false, false], ['Payment Thank You', true, false], ['AMAZON MKTPLACE', false, true],
+  ]);
+  const split = readStatement(SPLIT);
+  expect(split.rows.map((r) => Boolean(r.moves))).toEqual([false, true, false]);
+});
+
+it('adding an entry by hand can be a refund (below zero), and the old checks still hold', async () => {
+  const of = money(db, ana, clock);
+  await of.addEntry({ label: 'Shoes', cents: 8999, day: '2046-03-02' });
+  await of.addEntry({ label: 'Shoes returned', cents: -8999, day: '2046-03-03' });
+  expect((await of.month('2046-03')).total.spent).toBe(0);
+  await expect(of.addCategory({ name: 'Bad', monthly_cents: -5 })).rejects.toMatchObject({ status: 422 });
+  await expect(of.addEntry({ label: 'x', cents: Number.NaN, day: '2046-03-02' })).rejects.toMatchObject({ status: 422 });
+  await expect(of.addEntry({ label: 'x', cents: 1e15, day: '2046-03-02' })).rejects.toMatchObject({ status: 422 });
+  await expect(of.addEntry({ label: 'x', cents: -1e15, day: '2046-03-02' })).rejects.toMatchObject({ status: 422 });
+});
+
+it('an entry made before refunds existed is still spending, and a refund goes into and out of a download', async () => {
+  await db.run("INSERT INTO money_entries (owner_id, label, cents, day, created_at) VALUES (?, 'Old shoes', 5000, '2046-03-02', 'now')", [ana]);
+  expect((await db.get<{ refund: number }>("SELECT refund FROM money_entries WHERE label = 'Old shoes'"))!.refund).toBe(0);
+  await money(db, ana, clock).addEntry({ label: 'Shoes back', cents: -1200, day: '2046-03-03' });
+  const march = await money(db, ana, clock).month('2046-03');
+  expect([march.total.spent, march.entries.map((e) => e.cents).sort((a, b) => a - b)]).toEqual([3800, [-1200, 5000]]);
+});
+
+const TAX = `Date,Description,Amount,Balance
+03/02/2046,Shoe Store,-40.00,960.00
+03/03/2046,TAX REFUND,1200.00,2160.00
+03/04/2046,IRS TREAS 310 TAX REF,850.00,3010.00
+03/05/2046,STATE TAX RETURN,300.00,3310.00
+03/06/2046,Shoe Store RETURN,40.00,3350.00
+`;
+
+it('a tax refund is money in, not money back on a purchase: not checked by default, but it can be checked', async () => {
+  const s = readStatement(TAX, { spending_is: 'negative' });
+  expect(s.rows.map((r) => [r.label, Boolean(r.refund)])).toEqual([['Shoe Store', false], ['TAX REFUND', false], ['IRS TREAS 310 TAX REF', false], ['STATE TAX RETURN', false], ['Shoe Store RETURN', true]]);
+  const looked = await lookOverStatement(db, ana, clock, s);
+  expect(looked.rows.map((r) => r.keep_by_default)).toEqual([true, false, false, false, true]);
+  const picked = await importStatement(db, ana, clock, s.rows, { keep: [1] });
+  expect(picked.added).toBe(1);
+});
+
+it('the preview of a statement brought in a second time says its refunds are already there, like the import does', async () => {
+  const s = readStatement(REFUNDS);
+  const first = await importStatement(db, ana, clock, s.rows);
+  expect(first.added).toBe(3);
+  const looked = await lookOverStatement(db, ana, clock, s);
+  expect(looked.rows.filter((r) => r.keep_by_default).map((r) => [r.label, r.already])).toEqual([['Shoe Store', true], ['Shoe Store RETURN', true], ['Market', true]]);
+  const again = await importStatement(db, ana, clock, s.rows);
+  expect(again.added).toBe(0);
+  expect(again.already).toBe(3);
+});

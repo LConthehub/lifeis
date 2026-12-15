@@ -522,6 +522,27 @@ it('asks which one when a name fits more than one line, and changes nothing', as
   expect((await grocery(ana)).find((g) => g.id === bread)!.done).toBe(false);
 });
 
+it('a partial name never checks a line off: it names the lines that fit and asks which one, like the pantry', async () => {
+  const [choc, plant, steak, tea] = (await groceryIds(ana, 'Milk chocolate', 'Eggplant', 'Steak', 'Green tea')) as number[];
+  const live = await connection(ana, ['kitchen'], false, 'Tidier', { tidy: true });
+  for (const name of ['milk', 'egg', 'tea']) {
+    const said = await call(live, 'check_off_groceries', { items: [name] });
+    expect(said).toMatch(/^Which one\? Nothing was changed\./);
+    expect(said).toContain(`"${name}" is not the exact name of any line`);
+  }
+  expect(await call(live, 'check_off_groceries', { items: ['milk'] })).toContain(`${choc} Milk chocolate`);
+  expect((await grocery(ana)).filter((g) => g.done)).toEqual([]);
+  // Steak is never a match for tea, and a partial name next to an exact one still changes nothing.
+  expect(await call(live, 'check_off_groceries', { items: ['tea', steak] })).toMatch(/^Which one\? Nothing was changed\./);
+  expect((await grocery(ana)).find((g) => g.id === steak)!.done).toBe(false);
+  // The exact name, or the id, checks it off.
+  expect(await call(live, 'check_off_groceries', { items: ['Green Tea', plant] })).toMatch(/Checked off: Green tea, Eggplant/);
+  expect((await grocery(ana)).filter((g) => g.done).map((g) => g.id).sort()).toEqual([plant, tea].sort());
+  // Putting back works the same way.
+  expect(await call(live, 'uncheck_groceries', { items: ['green'] })).toMatch(/^Which one\? Nothing was changed\./);
+  expect(await call(live, 'uncheck_groceries', { items: ['green tea'] })).toMatch(/Unchecked: Green tea/);
+});
+
 it('a name matches only a line that contains it: "ice cream" does not act on "ice", "chicken breast" not on "chicken"', async () => {
   const [ice, chicken] = await groceryIds(ana, 'ice', 'chicken');
   const live = await connection(ana, ['kitchen'], false, 'Tidier', { tidy: true });

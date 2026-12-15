@@ -114,7 +114,7 @@ it('adds a weekday after a date, a day on another calendar, and a rule that skip
   const after = await admin.post('/api/plans/holidays', { name: 'Lantern night at the lake', rule: 'after', month: 11, day_of_month: 2, weekday: 2, every_years: 1, lead_weeks: 6 });
   expect([after.status, after.json.rule_words, after.json.years[0].day]).toEqual([201, 'The first Tuesday on or after November 2', '2026-11-03']);
   const calendars = await admin.get('/api/plans/holidays/calendars');
-  expect(calendars.json.map((c: { calendar: string }) => c.calendar)).toEqual(['chinese', 'hebrew', 'islamic']);
+  expect(calendars.json.map((c: { calendar: string }) => c.calendar)).toEqual(['chinese']);
   expect(calendars.json[0].months).toHaveLength(12);
   const chinese = await admin.post('/api/plans/holidays', { name: 'Block party', rule: 'calendar', calendar: 'chinese', cal_month: '2', cal_day: 15, every_years: 1, lead_weeks: 6 });
   expect([chinese.status, chinese.json.rule_words, chinese.json.years[0].day]).toEqual([201, 'Day 15 of Second Month on the Chinese calendar', '2027-03-22']);

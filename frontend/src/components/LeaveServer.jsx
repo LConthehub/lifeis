@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { chooseAgain } from '../where';
+import { t } from '../lang.js';
 
 /** The button that goes back to the first question in the phone app. If that can't be done it says so and can be pressed again. */
 export default function LeaveServer({ children, className, ...rest }) {
@@ -8,7 +9,7 @@ export default function LeaveServer({ children, className, ...rest }) {
   const go = async () => {
     setBusy(true); setSaid('');
     const ok = await chooseAgain();
-    if (ok === false) { setSaid('Couldn’t leave that Life Is just now. Try again.'); setBusy(false); }
+    if (ok === false) { setSaid(t('Couldn’t leave that Life Is just now. Try again.')); setBusy(false); }
   };
   return (
     <>

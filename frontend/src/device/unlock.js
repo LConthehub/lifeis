@@ -18,9 +18,14 @@
  */
 import { Capacitor, registerPlugin } from '@capacitor/core';
 import { codeFor, codeMatches, isPcNumber, newPcNumber } from './pcCode.js';
+import { t } from '../lang.js';
 
 export const SWITCH = 'lifeis.try-google-stand-in';
 const STAND_IN = { unlock: 'lifeis.stand-in-google-purchase', windows: 'lifeis.stand-in-google-add-windows' };
+
+/** A paid phone locks again only after this many empty answers from Google Play, spread over at least this many days. */
+export const LOCK_AFTER_ANSWERS = 3;
+export const LOCK_AFTER_DAYS = 3;
 
 /** The native plugin. buy({ product }) answers { purchased }; query() answers { purchased, windows }. */
 const Billing = registerPlugin('LifeIsBilling');
@@ -47,24 +52,51 @@ export function makeUnlock({ kept, refresh }) {
   const source = () => (real() ? google : standIn);
   const on = async (name) => { const value = await kept.get(name); return value === true || value === 'true'; };
   const state = async () => ({ unlocked: await on('unlocked'), windows: await on('windows_added') });
-  /** Reads Google Play's answer into what is kept. A refund turns a "yes" into a "no". */
-  const sync = async () => {
+  /**
+   * Reads Google Play's answer into what is kept. A "yes" always counts at once. One empty answer does not lock a phone
+   * that was paid for: Google Play answers empty when it is signed in to another Google account, after a reinstall, and
+   * for a moment after some updates. So an empty answer is only counted (empty_answers, empty_since, kept with the other
+   * settings), and the phone locks once it has been empty at least LOCK_AFTER_ANSWERS times over at least LOCK_AFTER_DAYS
+   * days with no "yes" between. A real refund therefore still locks in the end. "Restore my purchase" (explicit)
+   * never locks: it says what Google Play holds and leaves what is kept alone, unless Google says yes.
+   */
+  const sync = async ({ explicit = false } = {}) => {
     const found = await source().query();
     const now = { unlocked: found.purchased === true, windows: found.windows === true };
     const was = await state();
-    if (was.unlocked !== now.unlocked) await kept.set('unlocked', now.unlocked);
-    if (was.windows !== now.windows) await kept.set('windows_added', now.windows);
-    if (was.unlocked !== now.unlocked) await refresh();
-    return now;
+    const lost = (was.unlocked && !now.unlocked) || (was.windows && !now.windows);
+    let enough = false;
+    if (!lost) {
+      await kept.remove('empty_answers'); await kept.remove('empty_since');
+    } else if (!explicit) {
+      // A start day in the future (the phone's clock was wrong, or the value is damaged) would count as days that never passed: it starts again from now.
+      const heldSince = String((await kept.get('empty_since')) || '');
+      const heldAt = new Date(heldSince).getTime();
+      const since = heldSince && Number.isFinite(heldAt) && heldAt <= Date.now() ? heldSince : new Date().toISOString();
+      const count = (Number(await kept.get('empty_answers')) || 0) + 1;
+      await kept.set('empty_since', since);
+      await kept.set('empty_answers', count);
+      const days = (Date.now() - new Date(since).getTime()) / 86_400_000;
+      enough = count >= LOCK_AFTER_ANSWERS && days >= LOCK_AFTER_DAYS;
+    }
+    const final = { unlocked: now.unlocked || (was.unlocked && !enough), windows: now.windows || (was.windows && !enough) };
+    if (was.unlocked !== final.unlocked) await kept.set('unlocked', final.unlocked);
+    if (was.windows !== final.windows) await kept.set('windows_added', final.windows);
+    if (was.unlocked !== final.unlocked) await refresh();
+    // A restore reports what Google Play holds, so "no purchase" is never shown beside a phone it did not unlock.
+    return explicit ? now : final;
   };
-  const failed = async (problem) => ({ ...(await state()), problem: problem?.message ? String(problem.message) : 'Google Play could not be reached just now.' });
+  const failed = async (problem) => ({ ...(await state()), problem: problem?.message ? String(problem.message) : t('Google Play could not be reached just now.') });
   const purchase = (product) => async () => {
-    if (!canBuy()) return failed(new Error('Buying is not available here.'));
+    if (!canBuy()) return failed(new Error(t('Buying is not available here.')));
     try {
       const bought = (await source().buy({ product })).purchased === true;
       return { ...(bought ? await sync() : await state()), bought };
     } catch (problem) { return failed(problem); }
   };
+
+  // A purchase that was pending and clears later (cash at a store) is acknowledged by the plugin, which then tells the page.
+  if (real()) Billing.addListener('purchaseCompleted', () => { sync().then(() => window.dispatchEvent(new Event('lifeis-access'))).catch((problem) => console.error(problem)); }).catch(() => {});
 
   return {
     mode,
@@ -78,8 +110,8 @@ export function makeUnlock({ kept, refresh }) {
     buyWindows: purchase('windows'),
     /** "Restore my purchase": ask Google Play what this account holds (a new phone, or after a reinstall). */
     async restore() {
-      if (!canBuy()) return failed(new Error('Restoring is not available here.'));
-      try { return await sync(); } catch (problem) { return failed(problem); }
+      if (!canBuy()) return failed(new Error(t('Restoring is not available here.')));
+      try { return await sync({ explicit: true }); } catch (problem) { return failed(problem); }
     },
     /** The quiet check, on opening and when the app comes back. If Google Play cannot be reached, what was kept stands. */
     async check() {
@@ -88,8 +120,8 @@ export function makeUnlock({ kept, refresh }) {
     },
     /** The phone's side: the code for a PC number. Only once the Windows version has been added. */
     async codeFor(pcNumber) {
-      if (!(await on('unlocked')) || !(await on('windows_added'))) return { problem: 'Add the Windows version first.' };
-      if (!isPcNumber(pcNumber)) return { problem: 'That is not a PC number. It has 8 letters and numbers, like K7QM-2XW9.' };
+      if (!(await on('unlocked')) || !(await on('windows_added'))) return { problem: t('Add the Windows version first.') };
+      if (!isPcNumber(pcNumber)) return { problem: t('That is not a PC number. It has 8 letters and numbers, like K7QM-2XW9.') };
       return { code: await codeFor(pcNumber) };
     },
     /** The PC's side: this PC's number, made at random the first time and kept. */
@@ -100,8 +132,8 @@ export function makeUnlock({ kept, refresh }) {
     },
     /** The PC's side: unlock if the typed code is the right one for this PC's number. */
     async enterCode(typed) {
-      if (mode() !== 'windows') return { unlocked: await on('unlocked'), problem: 'Codes are typed on the Windows version.' };
-      if (!(await codeMatches(await this.pcNumber(), typed))) return { unlocked: false, problem: 'That code does not match this PC. Check it and try again.' };
+      if (mode() !== 'windows') return { unlocked: await on('unlocked'), problem: t('Codes are typed on the Windows version.') };
+      if (!(await codeMatches(await this.pcNumber(), typed))) return { unlocked: false, problem: t('That code does not match this PC. Check it and try again.') };
       await kept.set('unlocked', true);
       await refresh();
       return { unlocked: true };

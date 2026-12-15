@@ -2,7 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import axios from 'axios';
 import PlacePicker from './PlacePicker';
 import { Field, inputClass, buttonClass, quietButtonClass, errorMessage } from './ui';
-import { plural, t } from '../lang.js';
+import { plural, t, said } from '../lang.js';
 
 const TYPE_CHOICES = [['film', 'Film'], ['show', 'Show'], ['music', 'Music'], ['book', 'Book'], ['game', 'Game'], ['other', 'Something else']];
 const SLOW_AFTER_MS = 4000;     // after this long a lookup is called slow
@@ -202,7 +202,7 @@ export default function BulkScan({ lookUp, ignoreCode, defaultType = 'film', onD
       {note && <p role="status" className="rounded-lg bg-life-50 px-3 py-2 text-sm text-life-800 dark:bg-life-700 dark:text-life-50">{note}</p>}
       {offers.map((offer) => (
         <div key={offer.which} className="space-y-2 rounded-lg border border-life-200 p-3 text-sm text-gray-700 dark:border-life-700 dark:text-life-100">
-          <p>{t('Life Is can fill in what these are, by asking {name}, one barcode at a time.', { name: offer.name })} <span className="font-medium">{t("What it's sent:")}</span> {offer.sends}</p>
+          <p>{t('Life Is can fill in what these are, by asking {name}, one barcode at a time.', { name: said(offer.name) })} <span className="font-medium">{t("What it's sent:")}</span> {said(offer.sends)}</p>
           <button type="button" onClick={() => turnOn(offer)} disabled={turning} className={`${quietButtonClass} min-h-[44px]`}>{turning ? t('Turning it on…') : t('Turn that on and look them up')}</button>
           <p className="text-xs text-gray-500 dark:text-life-300">{t('It stays on for next time. Turn it off in Settings, under Connections.')}</p>
         </div>

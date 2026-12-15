@@ -4,7 +4,7 @@ title: Life Is privacy policy
 
 # Life Is privacy policy
 
-Last updated: 13 December 2026
+Last updated: 14 December 2026
 
 **The short version: Life Is does not collect anything about you. What you put into it stays on your own device, or on a computer you run yourself. We never see it.**
 
@@ -96,7 +96,11 @@ The phone app can also show its own morning reminders as notifications made on t
 
 ## Photos and the camera
 
-When you take or choose a photo of a recipe, the words are read from it on your device. The photo is not sent anywhere and is not kept. The camera is used only when you choose to scan a barcode or photograph a recipe.
+When you take or choose a photo of a recipe, a food label, a handwritten note or a shelf of spines, the words are read from it on your device. The photo is not sent anywhere and is not kept.
+
+If you set up the assistant with an AI model that can look at pictures, you can choose to have that model read a handwritten recipe card, a handwritten note or a shelf of spines instead, and a photo you take in the Ask box goes to it when your device can't tell what the photo is. Then the photo alone goes to that model, at the address you gave, and none of your records go with it. With a model on your own network, it doesn't leave home. Each screen says where the photo goes before you choose it.
+
+The camera is used only when you choose to scan a barcode or take a photo.
 
 ## Payments
 

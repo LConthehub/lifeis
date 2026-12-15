@@ -10,7 +10,9 @@ import axios from 'axios';
 import { HowThisWorks, inputClass, buttonClass, quietButtonClass, errorMessage } from './ui';
 import { OnOffBox } from './OnOff';
 import ServiceRow from './ServiceRow';
-import { t } from '../lang.js';
+import { t, said } from '../lang.js';
+import { saidCheck } from '../saidLines.js';
+import { saidAllergen } from '../saidThings.js';
 
 const API = '/api/kitchen/allergies';
 const flagClass = 'rounded bg-honey-100 px-1.5 text-[11px] font-medium text-honey-700';
@@ -48,8 +50,8 @@ export function LineFlags({ flags }) {
     <span className="mt-0.5 block text-xs" data-allergy-flags>
       {flags.map((f) => (
         <span key={`${f.allergen}-${f.word}`} className="mr-2 inline-block" data-allergy-flag={f.allergen}>
-          <span className={flagClass}>{f.label}: {f.word}</span>
-          {f.swap && <span className="ml-1 text-gray-600 dark:text-life-200" data-allergy-swap>{t('Swap: {swap}', { swap: f.swap })}</span>}
+          <span className={flagClass}>{saidAllergen(f.label)}: {f.word}</span>
+          {f.swap && <span className="ml-1 text-gray-600 dark:text-life-200" data-allergy-swap>{t('Swap: {swap}', { swap: said(f.swap) })}</span>}
         </span>
       ))}
     </span>
@@ -73,7 +75,7 @@ export function LastCheck({ check }) {
   if (!check || !check.line) return null;
   return (
     <p className="text-sm text-gray-800 dark:text-life-50" data-allergy-last>
-      {check.line}
+      {saidCheck(check.line)}
       {check.text && <span className="mt-1 block text-xs text-gray-500 dark:text-life-300">{t('Text checked: {text}', { text: check.text })}</span>}
     </p>
   );
@@ -133,11 +135,11 @@ export function LabelCheck({ ingredientId, status, onChecked }) {
       {error && <p className="text-sm text-red-600" role="alert">{error}</p>}
       {shown && (
         <div className="rounded-lg bg-life-50 p-3 text-sm text-gray-800 dark:bg-life-700 dark:text-life-50" data-label-result>
-          <p>{shown.line}</p>
+          <p>{saidCheck(shown.line)}</p>
           {shown.found.length > 0 && (
             <p className="mt-1 flex flex-wrap gap-1">{shown.found.map((f) => <mark key={`${f.allergen}-${f.word}`} className="rounded bg-honey-100 px-1.5 text-honey-700">{f.word}</mark>)}</p>
           )}
-          {shown.found.filter((f) => f.swap).map((f) => <p key={`s-${f.word}`} className="mt-1 text-xs">{t('{word}, swap: {swap}', { word: f.word, swap: f.swap })}</p>)}
+          {shown.found.filter((f) => f.swap).map((f) => <p key={`s-${f.word}`} className="mt-1 text-xs">{t('{word}, swap: {swap}', { word: f.word, swap: said(f.swap) })}</p>)}
           {shown.text && <p className="mt-2 break-words text-xs text-gray-600 dark:text-life-200">{t('Text checked: {text}', { text: shown.text })}</p>}
         </div>
       )}
@@ -164,7 +166,7 @@ function SwapRow({ row, onSave, onReset }) {
   }
   return (
     <li className="flex flex-wrap items-center gap-x-2 py-1 text-sm" data-swap-row={row.word}>
-      <span className="min-w-0 flex-1 text-gray-800 dark:text-life-50"><b>{row.word}</b>: {row.removed ? <span className="text-gray-500">{t('no swap')}</span> : row.text}</span>
+      <span className="min-w-0 flex-1 text-gray-800 dark:text-life-50"><b>{row.word}</b>: {row.removed ? <span className="text-gray-500">{t('no swap')}</span> : said(row.text)}</span>
       <button type="button" onClick={() => { setValue(row.text); setEditing(true); }} className="inline-flex min-h-[44px] items-center text-xs underline" data-swap-edit>{t('Change')}</button>
       {!row.removed && <button type="button" onClick={() => onSave(row.word, '')} className="inline-flex min-h-[44px] items-center text-xs underline">{t('Remove')}</button>}
       {(row.changed || row.removed) && <button type="button" onClick={() => onReset(row.word)} className="inline-flex min-h-[44px] items-center text-xs underline">{t('Put back')}</button>}
@@ -182,7 +184,7 @@ function AllergenBox({ a, onChange, setError }) {
   const built = a.words.filter((w) => w.id === null);
   return (
     <div className="border-t border-life-100 py-2 dark:border-life-700" data-allergen={a.key}>
-      <OnOffBox name={`allergen-${a.key}`} label={a.label} checked={a.watching} onChange={(on) => send(() => axios.put(`${API}/watch`, { allergen: a.key, on, person: on ? person : null }))} />
+      <OnOffBox name={`allergen-${a.key}`} label={saidAllergen(a.label)} checked={a.watching} onChange={(on) => send(() => axios.put(`${API}/watch`, { allergen: a.key, on, person: on ? person : null }))} />
       {a.watching && (
         <div className="space-y-3 pl-8">
           <label className="block text-xs text-gray-600 dark:text-life-200">{t('Who it is for (optional)')}
@@ -201,7 +203,7 @@ function AllergenBox({ a, onChange, setError }) {
               </ul>
             )}
             <div className="mt-2 flex gap-2">
-              <input value={word} onChange={(e) => setWord(e.target.value)} placeholder={t('Add a word of your own')} aria-label={t('Add a word for {name}', { name: a.label })} className={inputClass} data-word-input />
+              <input value={word} onChange={(e) => setWord(e.target.value)} placeholder={t('Add a word of your own')} aria-label={t('Add a word for {name}', { name: saidAllergen(a.label) })} className={inputClass} data-word-input />
               <button type="button" disabled={!word.trim()} onClick={async () => { await send(() => axios.post(`${API}/words`, { allergen: a.key, word })); setWord(''); }} className={quietButtonClass} data-word-add>{t('Add')}</button>
             </div>
           </details>
@@ -213,7 +215,7 @@ function AllergenBox({ a, onChange, setError }) {
                 onReset={(w) => send(() => axios.post(`${API}/swaps/reset`, { allergen: a.key, word: w }))} />)}
             </ul>
             <div className="mt-2 space-y-2">
-              <input value={swapWord} onChange={(e) => setSwapWord(e.target.value)} placeholder={t('Word, like kefir')} aria-label={t('A word to add a swap for, under {name}', { name: a.label })} className={inputClass} />
+              <input value={swapWord} onChange={(e) => setSwapWord(e.target.value)} placeholder={t('Word, like kefir')} aria-label={t('A word to add a swap for, under {name}', { name: saidAllergen(a.label) })} className={inputClass} />
               <input value={swapText} onChange={(e) => setSwapText(e.target.value)} placeholder={t('What to use instead')} aria-label={t('What to use instead')} className={inputClass} />
               <button type="button" disabled={!swapWord.trim() || !swapText.trim()} onClick={async () => { await send(() => axios.put(`${API}/swaps`, { allergen: a.key, word: swapWord, swap: swapText })); setSwapWord(''); setSwapText(''); }} className={quietButtonClass}>{t('Add a swap')}</button>
             </div>
@@ -230,12 +232,12 @@ export function AllergySetup() {
   const [error, setError] = useState('');
   useEffect(() => { axios.get(API).then(({ data }) => setSetup(data)).catch(() => setError(t("Couldn't load this. Try again in a moment."))); }, []);
   // Folded into one row like the other Settings rows, so people who don't need it see a single line (owner, Dec 9, 2026).
-  const watched = setup ? setup.allergens.filter((a) => a.watching).map((a) => a.label) : [];
+  const watched = setup ? setup.allergens.filter((a) => a.watching).map((a) => saidAllergen(a.label)) : [];
   return (
     <ServiceRow title={t('Allergies')} line={t('Flags recipe ingredients and checks labels for the words you choose.')} on={watched.length > 0}
       status={watched.length === 0 ? t('Off') : watched.length <= 2 ? watched.join(', ') : t('On, {n}', { n: watched.length })} anchors={['allergies']}>
     <div data-allergy-setup>
-      {setup && <p className="text-sm text-gray-800 dark:text-life-50" data-allergy-line>{setup.line}</p>}
+      {setup && <p className="text-sm text-gray-800 dark:text-life-50" data-allergy-line>{said(setup.line)}</p>}
       {setup && setup.allergens.map((a) => <AllergenBox key={a.key} a={a} setError={setError} onChange={setSetup} />)}
       <HowThisWorks>
         <p>{t('Pick the allergens your household watches. Recipes show a flag on any ingredient line that holds one of the words, with a swap when there is one.')}</p>

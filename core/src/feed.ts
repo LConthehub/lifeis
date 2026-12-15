@@ -181,7 +181,7 @@ const leap = (year: number) => (year % 4 === 0 && year % 100 !== 0) || year % 40
  */
 export async function feedFor(db: Db, token: string, clock: Clock = () => new Date(), base = ''): Promise<string | null> {
   if (!TOKEN.test(token)) return null;
-  const row = await db.get<{ owner_id: number; kinds: string }>('SELECT owner_id, kinds FROM calendar_feeds WHERE token = ?', [token]);
+  const row = await db.get<{ owner_id: number; kinds: string }>('SELECT f.owner_id, f.kinds FROM calendar_feeds f JOIN users u ON u.id = f.owner_id WHERE f.token = ? AND u.turned_off_at IS NULL', [token]);
   if (!row) return null;
   const owner = row.owner_id;
   // The link's owner sees the household's events and plans, and their own just-me ones: so does the link.

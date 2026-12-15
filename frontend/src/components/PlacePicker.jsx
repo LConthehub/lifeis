@@ -1,6 +1,8 @@
 import { useId, useMemo, useRef, useState } from 'react';
 import axios from 'axios';
 import { inputClass, quietButtonClass, errorMessage } from './ui';
+import { rich } from './Rich';
+import { t } from '../lang.js';
 
 const RECENT = 'lifeis.recent-spots';
 const SHOWN = 8;
@@ -62,7 +64,7 @@ export default function PlacePicker({ value, places, onChange, onPlaces }) {
       }
       onPlaces(list);
       choose(at);
-    } catch (err) { setError(errorMessage(err, "Couldn't make that place")); }
+    } catch (err) { setError(errorMessage(err, t("Couldn't make that place"))); }
     setBusy(false);
   };
 
@@ -94,14 +96,14 @@ export default function PlacePicker({ value, places, onChange, onPlaces }) {
     const parent = places.find((p) => p.id === inside.parent);
     return (
       <div className="space-y-1">
-        {parent && <p className="text-xs text-gray-500 dark:text-life-300">Inside {parent.path}</p>}
+        {parent && <p className="text-xs text-gray-500 dark:text-life-300">{t('Inside {place}', { place: parent.path })}</p>}
         <div className="flex gap-1.5">
-          <input autoFocus value={inside.words} onChange={(e) => setInside({ ...inside, words: e.target.value })} aria-label="The new spot"
+          <input autoFocus value={inside.words} onChange={(e) => setInside({ ...inside, words: e.target.value })} aria-label={t('The new spot')}
             onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); make(inside.words, inside.parent); } if (e.key === 'Escape') setInside(null); }}
-            placeholder="Bottom right" className={`${inputClass} min-h-[44px]`} />
-          <button type="button" onClick={() => make(inside.words, inside.parent)} disabled={busy || !inside.words.trim()} className={`${quietButtonClass} min-h-[44px]`}>Add</button>
+            placeholder={t('Bottom right')} className={`${inputClass} min-h-[44px]`} />
+          <button type="button" onClick={() => make(inside.words, inside.parent)} disabled={busy || !inside.words.trim()} className={`${quietButtonClass} min-h-[44px]`}>{t('Add')}</button>
         </div>
-        <button type="button" onClick={() => setInside(null)} className="min-h-[44px] text-sm underline">Back</button>
+        <button type="button" onClick={() => setInside(null)} className="min-h-[44px] text-sm underline">{t('Back')}</button>
         {error && <p className="text-xs text-red-600" role="alert">{error}</p>}
       </div>
     );
@@ -113,18 +115,18 @@ export default function PlacePicker({ value, places, onChange, onPlaces }) {
     const kids = places.filter((p) => p.parent_id === (at ? at.id : null)).sort((a, b) => a.name.localeCompare(b.name));
     return (
       <div className="space-y-1 rounded-xl border border-life-200 bg-card p-2 dark:border-life-700 dark:bg-life-800" data-browse>
-        <p className="px-1 text-xs text-gray-500 dark:text-life-300">{at ? at.path : 'All spots'}</p>
+        <p className="px-1 text-xs text-gray-500 dark:text-life-300">{at ? at.path : t('All spots')}</p>
         <div className="flex flex-wrap gap-1.5">
-          <button type="button" onClick={() => (at ? setBrowse({ at: at.parent_id }) : setBrowse(null))} className={`${quietButtonClass} min-h-[44px]`}>{at ? 'Back' : 'Back to typing'}</button>
-          {at && <button type="button" onClick={() => choose(at.id)} className="min-h-[44px] rounded-xl bg-life-600 px-3 text-sm font-semibold text-white dark:bg-life-500">Use this spot</button>}
+          <button type="button" onClick={() => (at ? setBrowse({ at: at.parent_id }) : setBrowse(null))} className={`${quietButtonClass} min-h-[44px]`}>{at ? t('Back') : t('Back to typing')}</button>
+          {at && <button type="button" onClick={() => choose(at.id)} className="min-h-[44px] rounded-xl bg-life-600 px-3 text-sm font-semibold text-white dark:bg-life-500">{t('Use this spot')}</button>}
         </div>
-        {kids.length === 0 ? <p className="px-1 py-2 text-sm text-gray-500 dark:text-life-300">Nothing inside.</p> : (
+        {kids.length === 0 ? <p className="px-1 py-2 text-sm text-gray-500 dark:text-life-300">{t('Nothing inside.')}</p> : (
           <ul className="divide-y divide-life-50 dark:divide-life-700">
             {kids.map((p) => (
               <li key={p.id}>
                 <button type="button" onClick={() => setBrowse({ at: p.id })} className="flex min-h-[48px] w-full items-center gap-2 px-1 text-left text-sm text-gray-800 dark:text-life-50">
                   <span className="flex-1">{p.name}</span>
-                  {places.some((c) => c.parent_id === p.id) && <span className="text-xs text-gray-500 dark:text-life-300">{places.filter((c) => c.parent_id === p.id).length} inside</span>}
+                  {places.some((c) => c.parent_id === p.id) && <span className="text-xs text-gray-500 dark:text-life-300">{t('{n} inside', { n: places.filter((c) => c.parent_id === p.id).length })}</span>}
                   <span aria-hidden="true" className="text-gray-500 dark:text-life-300">›</span>
                 </button>
               </li>
@@ -139,9 +141,9 @@ export default function PlacePicker({ value, places, onChange, onPlaces }) {
   return (
     <div className="space-y-1">
       <div className="relative">
-        <input role="combobox" aria-expanded={open} aria-controls={`${id}-list`} aria-autocomplete="list" aria-label="Where"
+        <input role="combobox" aria-expanded={open} aria-controls={`${id}-list`} aria-autocomplete="list" aria-label={t('Where')}
           aria-activedescendant={open && rows[active] ? `${id}-${active}` : undefined} autoComplete="off"
-          value={text ?? chosen?.path ?? ''} placeholder="Type a spot, like freezer" className={`${inputClass} min-h-[44px]`}
+          value={text ?? chosen?.path ?? ''} placeholder={t('Type a spot, like freezer')} className={`${inputClass} min-h-[44px]`}
           onFocus={(e) => {
             setText(''); setActive(0);
             // On a phone the keyboard takes the lower half: bring the box to the top so the spots under it can be seen.
@@ -152,8 +154,8 @@ export default function PlacePicker({ value, places, onChange, onPlaces }) {
         {open && (
           // Pressing the list keeps the box focused, so choosing a row is not lost to the box closing first. A click inside a form's label would otherwise be passed on to the box and open the list again.
           <div onMouseDown={(e) => e.preventDefault()} onClick={(e) => e.preventDefault()} className="mt-1 overflow-hidden rounded-xl border border-life-200 bg-card shadow-lg dark:border-life-700 dark:bg-life-800">
-            {!q && rows.length > 0 && <p className="px-3 pb-0.5 pt-2 text-xs font-medium text-gray-500 dark:text-life-300">Used lately</p>}
-            <ul role="listbox" id={`${id}-list`} aria-label="Spots">
+            {!q && rows.length > 0 && <p className="px-3 pb-0.5 pt-2 text-xs font-medium text-gray-500 dark:text-life-300">{t('Used lately')}</p>}
+            <ul role="listbox" id={`${id}-list`} aria-label={t('Spots')}>
               {rows.map((row, n) => (
                 <li key={row.add !== undefined ? 'add' : row.spot.id} id={`${id}-${n}`} role="option" aria-selected={n === active}
                   onClick={() => pick(row)} onMouseMove={(e) => {
@@ -164,7 +166,7 @@ export default function PlacePicker({ value, places, onChange, onPlaces }) {
                   }}
                   className={`flex min-h-[48px] cursor-pointer flex-col justify-center border-t border-life-50 px-3 py-1.5 first:border-t-0 dark:border-life-700 ${n === active ? 'bg-life-50 dark:bg-life-700' : ''}`}>
                   {row.add !== undefined ? (
-                    <span className="text-sm font-semibold text-life-700 dark:text-life-100">Add a new spot called "{row.add}"</span>
+                    <span className="text-sm font-semibold text-life-700 dark:text-life-100">{t('Add a new spot called "{name}"', { name: row.add })}</span>
                   ) : (
                     <>
                       <span className="text-base text-gray-800 dark:text-life-50"><Marked text={row.spot.name} q={q} /></span>
@@ -174,10 +176,10 @@ export default function PlacePicker({ value, places, onChange, onPlaces }) {
                 </li>
               ))}
             </ul>
-            {!q && rows.length === 0 && <p className="px-3 py-2 text-sm text-gray-500 dark:text-life-300">Type a name to find a spot or make one.</p>}
+            {!q && rows.length === 0 && <p className="px-3 py-2 text-sm text-gray-500 dark:text-life-300">{t('Type a name to find a spot or make one.')}</p>}
             {places.length > 0 && (
               <p className="border-t border-life-50 px-3 py-1 text-xs text-gray-600 dark:border-life-700 dark:text-life-200">
-                Or <button type="button" onClick={() => { setText(null); setBrowse({ at: null }); }} className="min-h-[44px] underline">look through all {places.length} spots</button>, one room at a time.
+                {rich(t('Or {look}, one room at a time.'), { look: <button type="button" onClick={() => { setText(null); setBrowse({ at: null }); }} className="min-h-[44px] underline">{t('look through all {n} spots', { n: places.length })}</button> })}
               </p>
             )}
           </div>
@@ -186,8 +188,8 @@ export default function PlacePicker({ value, places, onChange, onPlaces }) {
       {error && <p className="text-xs text-red-600" role="alert">{error}</p>}
       {chosen && !open && (
         <div className="flex flex-wrap gap-x-4">
-          <button type="button" onClick={() => setInside({ parent: chosen.id, words: '' })} className="min-h-[44px] text-sm text-life-700 underline dark:text-life-200">Add a spot inside</button>
-          <button type="button" onClick={() => choose('')} className="min-h-[44px] text-sm text-life-700 underline dark:text-life-200">No spot</button>
+          <button type="button" onClick={() => setInside({ parent: chosen.id, words: '' })} className="min-h-[44px] text-sm text-life-700 underline dark:text-life-200">{t('Add a spot inside')}</button>
+          <button type="button" onClick={() => choose('')} className="min-h-[44px] text-sm text-life-700 underline dark:text-life-200">{t('No spot')}</button>
         </div>
       )}
     </div>

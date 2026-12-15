@@ -271,13 +271,16 @@ async function tick(db: Db, clock: Clock, live: Live, args: Args, done: boolean)
     }
     const key = labelKey(clean(one, 200) ?? '');
     if (!key) { unknown.push('an empty name'); continue; }
-    // Only lines that the change would apply to can match a name; the exact name wins over a partial one.
+    // Only lines that the change would apply to can match a name. Only the exact name changes a line. A partial name never
+    // does, even when it fits one line ("milk" is not "Milk chocolate"): the lines are named back, to be changed by id once the person says so.
     const pool = lines.filter((g) => g.done !== done);
     const exact = pool.filter((g) => labelKey(g.label) === key);
     const found = exact.length ? exact : pool.filter((g) => labelKey(g.label).includes(key));
-    if (found.length === 1) chosen.set(found[0]!.id, found[0]!.label);
+    const list = () => joined(found.slice(0, 8).map((g) => `${g.id} ${[g.amount, g.label].filter(Boolean).join(' ')}`));
+    if (exact.length === 1) chosen.set(exact[0]!.id, exact[0]!.label);
     else if (found.length === 0) unknown.push(`"${one}"`);
-    else asks.push(`"${one}" fits ${found.length} lines: ${joined(found.slice(0, 8).map((g) => `${g.id} ${[g.amount, g.label].filter(Boolean).join(' ')}`))}`);
+    else if (exact.length) asks.push(`"${one}" fits ${found.length} lines: ${list()}`);
+    else asks.push(`"${one}" is not the exact name of any line. It is part of ${found.length === 1 ? 'the name of' : 'these'}: ${list()}`);
   }
   if (asks.length) {
     return { text: `Which one? Nothing was changed. ${asks.join('. ')}. Ask the person which line, then use its id.`, what: `Tried to ${verb} grocery lines (asked which one)` };
@@ -819,13 +822,13 @@ const TOOLS: ToolDef[] = [
   },
   {
     name: 'check_off_groceries', section: 'kitchen', add: false, tidy: true, title: 'Check off grocery lines', annotations: ADD,
-    description: 'Check lines off the grocery list, as if bought. Give each line as its id from get_grocery_list, or as its name. If a name fits more than one line, nothing is checked off and you are told which lines fit: ask the person which one, then use its id. It changes nothing in the pantry. A checked line can be unchecked with uncheck_groceries.',
+    description: 'Check lines off the grocery list, as if bought. Give each line as its id from get_grocery_list, or as its exact name. If a name fits more than one line, or is only part of a line\'s name, nothing is checked off and you are told which lines fit: ask the person which one, then use its id. It changes nothing in the pantry. A checked line can be unchecked with uncheck_groceries.',
     inputSchema: object({ items: groceryRefs('The lines to check off') }, ['items']),
     async run({ db, clock, live }, args) { return tick(db, clock, live, args, true); },
   },
   {
     name: 'uncheck_groceries', section: 'kitchen', add: false, tidy: true, title: 'Uncheck grocery lines', annotations: ADD,
-    description: 'Put checked lines back on the grocery list as still to buy. Give each line as its id (get_grocery_list with include_checked shows checked lines) or its name. A name that fits more than one line changes nothing and you are told which lines fit.',
+    description: 'Put checked lines back on the grocery list as still to buy. Give each line as its id (get_grocery_list with include_checked shows checked lines) or its exact name. A name that fits more than one line, or is only part of a name, changes nothing and you are told which lines fit.',
     inputSchema: object({ items: groceryRefs('The checked lines to put back') }, ['items']),
     async run({ db, clock, live }, args) { return tick(db, clock, live, args, false); },
   },

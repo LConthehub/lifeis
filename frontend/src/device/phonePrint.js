@@ -3,6 +3,7 @@
  * Here it opens the phone's own print screen instead (LifeIsPrint.java), so no page has to know where it runs.
  */
 import { registerPlugin } from '@capacitor/core';
+import { t } from '../lang.js';
 
 const Printer = registerPlugin('LifeIsPrint');
 
@@ -12,6 +13,6 @@ export const wantsLandscape = (doc = document) => [...doc.querySelectorAll('styl
 /** Sends window.print() to the phone's print screen. */
 export function printOnPhone(printer = Printer) {
   window.print = () => {
-    printer.print({ landscape: wantsLandscape() }).catch(() => window.alert("The print screen didn't open. Try again."));
+    printer.print({ landscape: wantsLandscape() }).catch(() => window.alert(t("The print screen didn't open. Try again.")));
   };
 }

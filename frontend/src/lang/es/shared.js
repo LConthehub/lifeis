@@ -14,6 +14,7 @@
 // Voice: "tú", plain and short, the way it is said in the United States and Latin America. Never "yo" or
 // "nosotros". No ¡exclamations!. Straight "quotes". "Life Is" is never translated.
 export default {
+  "Life Is can't be reached right now. Check your connection. What you just did may not have been saved, so look before you do it again.": 'No se puede llegar a Life Is en este momento. Revisa tu conexión. Lo que acabas de hacer quizás no se guardó, así que revisa antes de volver a hacerlo.',
   'Save': 'Guardar',
   'Saving…': 'Guardando…',
   'Cancel': 'Cancelar',
@@ -53,4 +54,10 @@ export default {
   '{n} min': '{n} min',
   '{n} h': '{n} h',
   '{h} h {m} min': '{h} h {m} min',
+  // One English word, two meanings: tIn() in lang.js.
+  'On|date': 'Fecha',
+  'Saved|kept': 'Guardado',
+  'fishing|season': 'pesca',
+  'hunting|season': 'caza',
+  'opens its choices': 'abre sus opciones',
 };

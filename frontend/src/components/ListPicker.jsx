@@ -3,6 +3,7 @@ import { createPortal } from 'react-dom';
 import axios from 'axios';
 import { inputClass, errorMessage } from './ui';
 import { plural, t } from '../lang.js';
+import { saidStarter } from '../saidThings.js';
 
 // One picker for a long list, in place of a <select>. Closed, it is a button that looks like the app's inputs. Open, it is a
 // sheet over the page (and over a form that is itself in a dialog). A choice closes only the sheet, never the form under it,
@@ -136,12 +137,12 @@ function arrange(catalog) {
     const own = k.kind_id !== null ? mine.get(k.kind_id) : undefined;
     if (own) onList.add(own.id);
     const renamed = own && !same(own.name, k.name) ? own.name : null;
-    const path = s ? `${g.name} › ${s.name}` : g.name;
+    const path = s ? `${saidStarter(g.name)} › ${saidStarter(s.name)}` : saidStarter(g.name);
     return { ...k, own, renamed, path, group: g.key, section: s?.key ?? null,
       // Inside its section, the short name. In search, the full name when two kinds share the short one ("Patterns").
-      treeName: renamed ?? k.label,
-      shownName: renamed ?? (labels.get(k.label.toLowerCase()) > 1 ? k.name : k.label),
-      hay: [k.name, k.label, g.name, s?.name ?? '', ...(k.search ?? []), renamed ?? ''].join(' ') };
+      treeName: renamed ?? saidStarter(k.label),
+      shownName: renamed ?? saidStarter(labels.get(k.label.toLowerCase()) > 1 ? k.name : k.label),
+      hay: [k.name, k.label, g.name, s?.name ?? '', ...(k.search ?? []), renamed ?? '', saidStarter(k.name), saidStarter(k.label), saidStarter(g.name), s ? saidStarter(s.name) : ''].join(' ') };
   };
   const groups = catalog.groups.map((g) => ({
     ...g,
@@ -167,7 +168,7 @@ export function KindPicker({ value, kinds, onChange, label = t('Kind of thing'),
   const current = kinds.find((k) => k.id === Number(value));
   return (
     <>
-      <Opener id={id} label={label} value={current ? current.name : ''} empty={t('Choose a kind of thing')} hint={current ? t('Change') : t('Choose')} onOpen={() => setOpen(true)} />
+      <Opener id={id} label={label} value={current ? saidStarter(current.name) : ''} empty={t('Choose a kind of thing')} hint={current ? t('Change') : t('Choose')} onOpen={() => setOpen(true)} />
       {open && <KindSheet currentId={current?.id ?? null} onClose={() => setOpen(false)} onPick={(kind) => { setOpen(false); onChange(kind); }} />}
     </>
   );
@@ -343,7 +344,7 @@ function KindSheet({ currentId, onClose, onPick }) {
             const on = open.has(`g:${g.key}`);
             return (
               <li key={g.key} className={on ? '' : divider}>
-                {toggleRow(`g:${g.key}`, g.name, count, 0)}
+                {toggleRow(`g:${g.key}`, saidStarter(g.name), count, 0)}
                 {on && (
                   <div className={nest}>
                     <ul>
@@ -352,7 +353,7 @@ function KindSheet({ currentId, onClose, onPick }) {
                         const sOn = open.has(`s:${g.key}/${s.key}`);
                         return (
                           <li key={s.key} className={sOn ? '' : divider}>
-                            {toggleRow(`s:${g.key}/${s.key}`, s.name, s.kinds.length, 1)}
+                            {toggleRow(`s:${g.key}/${s.key}`, saidStarter(s.name), s.kinds.length, 1)}
                             {sOn && <div className={nest}><ul>{s.kinds.map((k) => kindRow(k))}</ul></div>}
                           </li>
                         );

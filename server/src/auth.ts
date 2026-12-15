@@ -62,7 +62,7 @@ export async function verifyPassword(password: string, stored: string): Promise<
 // whether a username is real.
 const dummyHash = hashPassword(randomBytes(8).toString('hex'));
 
-type UserRow = { id: number; username: string; name: string; password_hash: string; is_admin: number; kind: SignInKind };
+type UserRow = { id: number; username: string; name: string; password_hash: string; is_admin: number; kind: SignInKind; turned_off_at: string | null };
 
 export async function checkLogin(db: Db, username: string, password: string): Promise<User | null> {
   const row = await db.get<UserRow>(`SELECT u.*, ${shownName('u')} AS name FROM users u WHERE u.username = ?`, [username.trim().toLowerCase()]);
@@ -71,6 +71,8 @@ export async function checkLogin(db: Db, username: string, password: string): Pr
     return null;
   }
   if (!(await verifyPassword(password, row.password_hash))) return null;
+  // An adult an admin turned off cannot sign in, and is told no more than a wrong password is (core/'s turnOff.ts).
+  if (row.turned_off_at) return null;
   return { id: row.id, username: row.username, name: row.name, is_admin: Boolean(row.is_admin), kind: row.kind };
 }
 
@@ -83,7 +85,8 @@ export async function createSession(db: Db, userId: number, from: { method?: str
   const token = randomBytes(32).toString('base64url');
   const now = clock();
   // A kid or helper sign-in with an end date stops working the day after it.
-  const ends = await db.get<{ ends_on: string | null }>('SELECT ends_on FROM users WHERE id = ?', [userId]);
+  const ends = await db.get<{ ends_on: string | null; turned_off_at: string | null }>('SELECT ends_on, turned_off_at FROM users WHERE id = ?', [userId]);
+  if (ends?.turned_off_at) throw new Problem(403, 'This sign-in is turned off. Ask the admin of your household to turn it back on.');
   if (hasEnded(ends?.ends_on, await signInDay(db, userId, ends?.ends_on, now))) throw new Problem(403, 'This sign-in has ended. Ask an adult in your household to turn it back on.');
   await db.run(
     'INSERT INTO sessions (token_hash, user_id, created_at, expires_at, last_seen_at, method, ip, user_agent) VALUES (?, ?, ?, ?, ?, ?, ?, ?)',
@@ -108,12 +111,16 @@ export async function idleMinutesFor(db: Db, userId: number, fallback: number): 
 export async function userForToken(db: Db, token: string | undefined, clock: Clock, idleFallback: number, touch = true): Promise<User | null> {
   if (!token) return null;
   const hash = tokenHash(token);
-  const row = await db.get<{ id: number; username: string; name: string; is_admin: number; kind: SignInKind; ends_on: string | null; expires_at: string; created_at: string; last_seen_at: string | null }>(
-    `SELECT u.id, u.username, ${shownName('u')} AS name, u.is_admin, u.kind, u.ends_on, s.expires_at, s.created_at, s.last_seen_at
+  const row = await db.get<{ id: number; username: string; name: string; is_admin: number; kind: SignInKind; ends_on: string | null; turned_off_at: string | null; expires_at: string; created_at: string; last_seen_at: string | null }>(
+    `SELECT u.id, u.username, ${shownName('u')} AS name, u.is_admin, u.kind, u.ends_on, u.turned_off_at, s.expires_at, s.created_at, s.last_seen_at
      FROM sessions s JOIN users u ON u.id = s.user_id WHERE s.token_hash = ?`, [hash]);
   if (!row) return null;
   const now = clock().getTime();
   const lastSeen = new Date(row.last_seen_at ?? row.created_at).getTime();
+  if (row.turned_off_at) {
+    await db.run('DELETE FROM sessions WHERE token_hash = ?', [hash]);
+    return null;
+  }
   const idle = await idleMinutesFor(db, row.id, idleFallback);
   const expired = !(new Date(row.expires_at).getTime() >= now); // a date that can't be read counts as expired
   // An end date that has passed signs a kid or helper out for good (until an adult moves the date).
@@ -168,6 +175,13 @@ export async function deleteUserSessions(db: Db, userId: number, keepToken?: str
  * database (table login_throttle), so restarting Life Is doesn't give a guesser a fresh start. A key that
  * has had no failure for a day is forgotten.
  */
+/**
+ * Stands in for the address when every visitor looks like the same one (behind a proxy Life Is was not told to trust).
+ * One count for them all, with ten times the free tries, so one visitor's wrong keys can't lock every key and connection
+ * at once, yet a great many wrong ones still slow guessing down.
+ */
+export const SHARED_ASKER = '*shared*';
+
 export class LoginThrottle {
   static readonly MAX_LOCK_SECONDS = 15 * 60;
   static readonly MAX_TRACKED = 10_000; // so a flood of made-up usernames can't fill the database
@@ -202,8 +216,9 @@ export class LoginThrottle {
       }
       const row = await tx.get<{ failures: number }>('SELECT failures FROM login_throttle WHERE key = ?', [this.key(key)]);
       const failures = (row?.failures ?? 0) + 1;
-      const until = failures >= this.freeAttempts
-        ? now + Math.min(2 ** Math.min(failures - this.freeAttempts + 1, 20), LoginThrottle.MAX_LOCK_SECONDS)
+      const free = key === SHARED_ASKER ? this.freeAttempts * 10 : this.freeAttempts;
+      const until = failures >= free
+        ? now + Math.min(2 ** Math.min(failures - free + 1, 20), LoginThrottle.MAX_LOCK_SECONDS)
         : 0;
       await tx.run(
         `INSERT INTO login_throttle (key, failures, locked_until, updated_at) VALUES (?, ?, ?, ?)
@@ -227,8 +242,16 @@ export const userThrottle = new LoginThrottle('user', 30);
 
 /** The three counts one try is held against. A wrong password, a wrong code and a refused passkey all use them. */
 export type Counted = [LoginThrottle, string][];
-export const countedFor = (username: string, ip: string): Counted =>
-  [[pairThrottle, `${username}|${ip}`], [ipThrottle, ip], [userThrottle, username]];
+export const countedFor = (username: string, ip: string, shared = false): Counted =>
+  [[pairThrottle, `${username}|${ip}`], ...ipCounted(ip, shared), [userThrottle, username]];
+
+/**
+ * The count for "everyone at this address". Left out when the address is shared (every visitor looks the same, as behind a
+ * proxy Life Is was not told to trust): there it would let one visitor lock out the whole household. Guessing is then
+ * slowed per username only (the pair and user counts), which means someone who knows a username can slow that one
+ * person's sign-in, up to 15 minutes at a time, but nobody else's.
+ */
+export const ipCounted = (ip: string, shared: boolean): Counted => (shared ? [] : [[ipThrottle, ip]]);
 
 /** How many seconds the person must still wait (0 if not locked). */
 export async function secondsToWait(db: Db, counted: Counted, clock: Clock): Promise<number> {

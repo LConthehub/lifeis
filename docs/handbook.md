@@ -119,6 +119,20 @@ earlier one.
 If it does not come up healthy, read the logs (section 3). The database you set aside is still in the data volume,
 in the folder `set-aside-now`.
 
+**Putting back a `.lifeis` file (the second copy, or a backup from the phone).** In Life Is, as the admin: Settings,
+Your data, "Put a backup file back". Choose the file, type its passphrase and your own password, check the box that says
+it replaces everything, and press the button. It checks the file first. Then it saves a copy of what is here now in the
+data folder, in `before-restore`, locked with the same passphrase (Life Is never deletes it). Then it replaces everything
+here with the file, all of it or none of it. The people in the file replace the people here. Anyone who is turned off
+here stays turned off, with their keys and links ended. Keys, AI connections, webhooks, shared links and passkeys in the
+file work only if the very same ones were working here just before; the rest are switched off and made again (on a new Life Is,
+that is all of them). A backup from the phone app has one person, `me`, with no real password: the first admin in it gets the
+password you just typed, and the screen says which name to use. Every sign-in is ended, so everyone, you included, signs in
+again with a name that is in the file. A backup does not hold this computer's key file (`keys/settings.key`), which locks
+saved keys and passwords for mail, single sign-on, media servers and similar services. On the same computer they open as
+before. On a different one they show as not saved and each is entered again (copy the `keys` folder across first to keep
+them), and a two-step code from an app can't be checked there, so use a recovery code. Nothing crashes. If Life Is will not start at all, use the `.tgz` steps above instead.
+
 ## 6. Update Life Is (deploy)
 
 When a change is ready on a branch, from that branch:

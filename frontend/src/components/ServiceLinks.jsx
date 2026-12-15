@@ -1,10 +1,11 @@
 import Icon, { hasIcon } from './Icon';
+import { t } from '../lang.js';
 
 /** The icons a link can wear, with the word each is picked by. They are the app's own icon set (Icon.jsx). */
 export const ICON_WORDS = {
-  link: 'Link', media: 'Media', film: 'Films', show: 'Shows', music: 'Music', book: 'Books', game: 'Games', photo: 'Photos', home: 'Home', email: 'Mail', data: 'Files',
-  paper: 'Papers', phone: 'Phone', settings: 'Settings', bank: 'Money', cart: 'Shopping', assistant: 'Assistant', weather: 'Weather', recipe: 'Cooking', thing: 'Things',
-  scan: 'Camera', car: 'Car', pet: 'Pets',
+  link: t('Link'), media: t('Media'), film: t('Films'), show: t('Shows'), music: t('Music'), book: t('Books'), game: t('Games'), photo: t('Photos'), home: t('Home'), email: t('Mail'), data: t('Files'),
+  paper: t('Papers'), phone: t('Phone'), settings: t('Settings'), bank: t('Money'), cart: t('Shopping'), assistant: t('Assistant'), weather: t('Weather'), recipe: t('Cooking'), thing: t('Things'),
+  scan: t('Camera'), car: t('Car'), pet: t('Pets'),
 };
 
 /** The colors a link can wear, from the app's palette: a plain square behind the icon. Gold gets dark ink so the icon reads. */
@@ -16,7 +17,7 @@ export const COLOR_CLASSES = {
   orange: 'bg-coral text-life-900',
   gold: 'bg-honey-400 text-life-900',
 };
-export const COLOR_WORDS = { brown: 'Brown', plum: 'Plum', green: 'Green', rust: 'Rust', orange: 'Orange', gold: 'Gold' };
+export const COLOR_WORDS = { brown: t('Brown'), plum: t('Plum'), green: t('Green'), rust: t('Rust'), orange: t('Orange'), gold: t('Gold') };
 
 export function Badge({ icon, color, size = 'h-11 w-11' }) {
   return (
@@ -34,11 +35,11 @@ const linkClass = 'flex min-h-[44px] items-center justify-center rounded-xl bord
  */
 export function Open({ service }) {
   const both = service.address2 ? [[service.address_at, service.address], [service.address2_at, service.address2]] : [[service.address_at, service.address]];
-  const word = (at) => (service.address2 ? (at === 'home' ? 'At home' : 'Away') : at === 'home' ? 'Open (works at home)' : at === 'away' ? 'Open (away)' : 'Open');
+  const word = (at) => (service.address2 ? (at === 'home' ? t('At home') : t('Away')) : at === 'home' ? t('Open (works at home)') : at === 'away' ? t('Open (away)') : t('Open'));
   return (
     <span className="flex flex-wrap gap-2">
       {both.map(([at, address]) => (
-        <a key={address} href={address} target="_blank" rel="noopener noreferrer" aria-label={`${word(at)}: ${service.name}`} className={`${linkClass} ${service.address2 ? 'min-w-[88px]' : ''}`}>{word(at)}</a>
+        <a key={address} href={address} target="_blank" rel="noopener noreferrer" aria-label={t('{what}: {name}', { what: word(at), name: service.name })} className={`${linkClass} ${service.address2 ? 'min-w-[88px]' : ''}`}>{word(at)}</a>
       ))}
     </span>
   );

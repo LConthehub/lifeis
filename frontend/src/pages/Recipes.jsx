@@ -20,8 +20,10 @@ import AiBadge from '../components/AiBadge';
 import { StarBadges, StarButtons, StarMark } from '../components/RecipeStars';
 import { useSignInKind } from '../components/signInKind';
 import { LineFlags, RecipeMark, useFlaggedRecipes, useRecipeFlags } from '../components/Allergies';
-import { t } from '../lang.js';
+import { t, said } from '../lang.js';
 import { rich } from '../components/Rich';
+import { photoHandoff } from '../photoHandoff';
+import { PhotoKindLine } from '../components/PhotoChoice';
 
 /** Where a recipe's picture is asked for; the version makes a changed picture show at once instead of the one remembered. */
 const photoAddress = (r) => `/api/kitchen/recipes/${r.id}/photo?v=${encodeURIComponent(r.photo_added_at || '')}`;
@@ -45,6 +47,11 @@ export default function Recipes() {
   const sel = useSelecting();
   const [modal, setModal] = useState(null);
   const navigate = useNavigate();
+  // A recipe photo picked in the Ask box opens "Import a recipe" on its photo reader (held in memory only, see photoHandoff.js).
+  useEffect(() => {
+    if (photoHandoff.has('recipe')) setModal('import');
+    return photoHandoff.listen((kind) => { if (kind === 'recipe') setModal('import'); });
+  }, []);
   const load = useCallback(() => {
     axios.get('/api/kitchen/recipes', { params: { q: q || undefined, tag: tag || undefined, starred: starred ? 1 : undefined } }).then(({ data }) => {
       setRows(data);
@@ -131,8 +138,9 @@ const BOOK_WAY = ['book', t('From an epub book')];
 
 /** A recipe from somewhere else: a web page, a photo of a page or a card, or text pasted in. */
 function BringIn({ onDraft, onDone }) {
-  const [way, setWay] = useState('web');
+  const [way, setWay] = useState(() => (photoHandoff.has('recipe') ? 'photo' : 'web'));
   const [bookOn, setBookOn] = useState(false);
+  useEffect(() => photoHandoff.listen((kind) => { if (kind === 'recipe') setWay('photo'); }), []);
   useEffect(() => { if (!onDevice()) axios.get('/api/kitchen/book-import').then(({ data }) => setBookOn(Boolean(data.available && data.on))).catch(() => {}); }, []);
   return (
     <div className="space-y-3">
@@ -168,7 +176,7 @@ function FromWeb({ onDraft }) {
   return (
     <form onSubmit={submit} className="space-y-3">
       <Field label={t("The recipe's web address")}><input required type="url" inputMode="url" autoFocus value={url} onChange={(e) => setUrl(e.target.value)} placeholder="https://…" className={inputClass} /></Field>
-      {about && <p className="text-xs text-gray-500 dark:text-life-300"><span className="font-medium">{t('What this does:')}</span> {about.service.sends}</p>}
+      {about && <p className="text-xs text-gray-500 dark:text-life-300"><span className="font-medium">{t('What this does:')}</span> {said(about.service.sends)}</p>}
       {error && <p className="text-sm text-red-600">{error}</p>}
       <div className="flex justify-end"><button type="submit" disabled={busy} className={buttonClass}>{busy ? t('Reading the page…') : t('Read it')}</button></div>
     </form>
@@ -183,10 +191,9 @@ function FromPhoto({ onDraft }) {
   const [helper, setHelper] = useState(null);
   useEffect(() => { axios.get('/api/assistant').then(({ data }) => setHelper(data)).catch(() => {}); }, []);
   const canWrite = helper?.enabled && helper.source === 'address';
-  const handwritten = async (e) => {
-    const files = [...e.target.files];
-    e.target.value = '';
-    if (files.length === 0) return;
+  const [source, setSource] = useState(null);         // how a photo from the Ask box was read: { file, words, by, chosen }
+  const [last, setLast] = useState([]);               // the photo or photos just given, so "It's handwritten" can use them again (memory only)
+  const readHandwritten = async (files) => {
     setError('');
     try {
       const { photoForModel } = await import('../components/readPhoto');
@@ -203,10 +210,13 @@ function FromPhoto({ onDraft }) {
     }
     setProgress(null);
   };
-  const picked = async (e) => {
+  const handwritten = (e) => {
     const files = [...e.target.files];
     e.target.value = '';
-    if (files.length === 0) return;
+    if (files.length > 0) { setSource(null); setLast(files); readHandwritten(files); }
+  };
+  const readLocal = async (files) => {
+    setLast(files);
     setError(''); setProgress(t('Getting ready…'));
     try {
       const { readPhotos } = await import('../components/readPhoto');
@@ -219,26 +229,48 @@ function FromPhoto({ onDraft }) {
     }
     setProgress(null);
   };
+  const picked = (e) => {
+    const files = [...e.target.files];
+    e.target.value = '';
+    if (files.length > 0) { setSource(null); readLocal(files); }
+  };
+  // A recipe photo handed over from the Ask box is read here, on this device, as soon as this opens (or at once if it is already open).
+  useEffect(() => {
+    const receive = () => {
+      const got = photoHandoff.take('recipe');
+      if (!got) return;
+      setSource(got);
+      // With the words already read (on this device, or by the person's AI), nothing is read twice: they go straight into the box to check.
+      if (got.words && got.words.trim()) { setLast([got.file]); setError(''); setText((before) => [before, got.words].filter((part) => part && part.trim()).join('\n\n')); } else readLocal([got.file]);
+    };
+    receive();
+    return photoHandoff.listen((kind) => { if (kind === 'recipe') receive(); });
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps
   const next = async () => {
     setError('');
     try { onDraft((await axios.post('/api/kitchen/recipes/read', { text })).data); } catch (err) { setError(errorMessage(err, t("Couldn't make a recipe of that"))); }
   };
   return (
     <div className="space-y-3">
-      <p className="text-sm text-gray-600 dark:text-life-100">
+      <PhotoKindLine kind="recipe" source={source} />
+      {!source?.sent && <p className="text-sm text-gray-600 dark:text-life-100">
         {rich(t('Take a photo of a recipe card or a page in a book, or choose one you have. The words are read off it {here}: the photo is not sent anywhere and is not kept. Printed pages read well this way; handwriting needs the button below.'), { here: <span className="font-medium">{t('here on this device')}</span> })}
-      </p>
+      </p>}
       <label className={`${quietButtonClass} inline-block cursor-pointer`}>
         {text ? t('Add another page') : t('Choose or take a photo')}
         <input type="file" accept="image/*" multiple onChange={picked} disabled={progress !== null} className="sr-only" aria-label={t('Choose or take a photo of a recipe')} />
       </label>
       {canWrite ? (
         <div className="space-y-1 rounded-lg bg-life-50 p-3 dark:bg-life-700">
-          <label className={`${quietButtonClass} inline-block cursor-pointer`}>
-            <Icon of="handwritten" /> {t("It's handwritten")} <AiBadge className="ml-1" />
+          <div className="flex flex-wrap gap-2">
+          <label className={`${quietButtonClass} flex-auto cursor-pointer sm:flex-none`}>
+            <Icon of="handwritten" /> {t("It's handwritten")}
             <input type="file" accept="image/*" multiple onChange={handwritten} disabled={progress !== null} className="sr-only" aria-label={t('Choose or take a photo of a handwritten recipe')} />
           </label>
+          {last.length > 0 && <button type="button" onClick={() => { setText(null); readHandwritten(last); }} disabled={progress !== null} className={`${quietButtonClass} flex-auto sm:flex-none`} data-handwritten-same>{t('Use the same photo')}</button>}
+          </div>
           <p className="text-xs text-gray-600 dark:text-life-200">
+            <AiBadge className="mr-1" />{' '}
             {helper.model ? t('Handwriting is read by the AI model you chose in Settings ({model}).', { model: helper.model }) : t('Handwriting is read by the AI model you chose in Settings.')}
             {' '}{helper.local ? t("It is on your own computer or network, so the photo doesn't leave home.") : t('It is a cloud AI: the photo is sent to it, and nothing else is.')}
             {' '}{t('It copies out what is written; check it against the card before saving.')}

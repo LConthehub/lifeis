@@ -3131,7 +3131,31 @@ export const MIGRATIONS: Migration[] = [
     ],
   },
   {
-    number: 136,
+    number: 137,
+    name: 'bills and renewals remember the 29th to 31st',
+    statements: [
+      // The day of the month a bill really falls on when it is the 29th to the 31st, so a short month does not move it to the 28th for good. Null: no day to remember (every job made before).
+      `ALTER TABLE upkeep_jobs ADD COLUMN due_day INTEGER CHECK(due_day IS NULL OR (due_day >= 29 AND due_day <= 31))`,
+    ],
+  },
+  {
+    number: 138,
+    name: 'spending: an entry can be a refund',
+    statements: [
+      // 1 = money given back (a return or refund): the amount stays above zero, and it counts as spending below zero. 0 (every entry made before): spending, as it was.
+      `ALTER TABLE money_entries ADD COLUMN refund INTEGER NOT NULL DEFAULT 0`,
+    ],
+  },
+  {
+    number: 139,
+    name: 'turning an adult off',
+    statements: [
+      // When an admin turned this adult off (turnOff.ts). The records stay; every way in is ended, and none is checked as good while this is set.
+      `ALTER TABLE users ADD COLUMN turned_off_at TEXT`,
+    ],
+  },
+  {
+    number: 140,
     name: 'AI tools: change and remove ticks, and what an AI removed, for the person in charge',
     statements: [
       // "It may change things" and "It may remove things (to the trash)": each off until the person checks it, never implied by another tick.

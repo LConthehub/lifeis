@@ -478,3 +478,23 @@ it('a key with only the Things part gets no Collection titles from the room map 
   expect(found.status).toBe(200);
   expect(found.json).toEqual({ spots: [], things: [] });
 });
+
+it('a gun on a plan is never named to a key, and a key cannot put one on a plan', async () => {
+  const { admin } = await people();
+  await admin.post('/api/things/catalog/make', { key: 'hunting.firearms' });
+  const kinds = (await admin.get('/api/things/kinds')).json as { id: number; name: string }[];
+  const gun = (await admin.post('/api/things/items', { kind_id: kinds.find((k) => k.name === 'Firearms')!.id, name: 'Deer rifle' })).json;
+  const plan = (await admin.post('/api/plans', { name: 'Deer camp', start_day: '2046-11-05', end_day: '2046-11-08' })).json;
+  const line = await admin.post(`/api/plans/${plan.id}/items`, { kind: 'thing', ref_id: gun.id });
+  expect(line.status).toBe(201);
+  const lineId = (line.json.items_list as { id: number }[])[0]!.id;
+  const s = script((await makeKey(admin, { plans: 'change' })).key);
+  // The plan comes back without the gun on it, and its line cannot be read or changed by number.
+  const got = await s.get(`/api/plans/${plan.id}`);
+  expect(got.text).not.toMatch(/Deer rifle/);
+  expect((await s.put(`/api/plans/items/${lineId}`, { note: 'x' })).status).toBe(404);
+  expect((await s.delete(`/api/plans/items/${lineId}`)).status).toBe(404);
+  // A line that points at the gun by ref_id is refused, but one for a recipe with the same number is not mistaken for it.
+  expect((await s.post(`/api/plans/${plan.id}/items`, { kind: 'thing', ref_id: gun.id })).status).toBe(404);
+  expect((await s.post(`/api/plans/${plan.id}/items`, { kind: 'task', label: 'Buy ice' })).status).toBe(201);
+});

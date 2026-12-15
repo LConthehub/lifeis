@@ -1,4 +1,5 @@
 import { useSyncExternalStore } from 'react';
+import { photoHandoff } from './photoHandoff';
 
 // The one chat with the assistant, shared by the Ask box on Home and the chat panel on every other page.
 // It lives in memory only: never saved to storage or the server. It is cleared when the person signs out,
@@ -19,7 +20,8 @@ export const chat = {
   }),
 };
 
-export function clearChat() { epoch += 1; set({ turns: [], answer: null }); }
+// A photo waiting to be read goes with the chat: on sign-out, hide, Start over.
+export function clearChat() { epoch += 1; photoHandoff.clear(); set({ turns: [], answer: null }); }
 
 const subscribe = (fn) => { listeners.add(fn); return () => listeners.delete(fn); };
 export const useChat = () => useSyncExternalStore(subscribe, chat.get);

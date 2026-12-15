@@ -3,7 +3,7 @@ import { createPortal } from 'react-dom';
 import axios from 'axios';
 import { buttonClass, errorMessage, quietButtonClass, toDateInput, useDialogFocus } from './ui';
 import AiBadge from './AiBadge';
-import { t } from '../lang.js';
+import { said, t } from '../lang.js';
 
 const FIVE_MINUTES = 300;
 const keyOf = (kind, id) => `lifeis.firstStep.${kind}.${id}`;
@@ -107,7 +107,7 @@ function Quiet({ kind, id, onClose, onChanged }) {
             {words ? (
               <>
                 <div className="space-y-2">
-                  {view.place && !shown && <p className="text-sm text-gray-600 dark:text-life-200" data-first-place>{view.place}</p>}
+                  {view.place && !shown && <p className="text-sm text-gray-600 dark:text-life-200" data-first-place>{said(view.place)}</p>}
                   {shown && <p className="text-sm text-gray-600 dark:text-life-200">{t('A smaller way in')}</p>}
                   <p className={big} data-first-words>{words}</p>
                   {!shown && view.more && <p className="text-sm text-gray-600 dark:text-life-200">{view.more}</p>}

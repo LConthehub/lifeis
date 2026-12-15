@@ -51,7 +51,7 @@ export default {
 
   // Settings.
   'Language': 'Idioma',
-  'So far the menus and Groceries are translated. The rest stays in English.': 'Por ahora están traducidos los menús y Compras. Lo demás sigue en inglés.',
+  'Spanish covers every screen. Russian and Turkish cover the menus and Groceries, and the rest stays in English.': 'El español cubre todas las pantallas. El ruso y el turco cubren los menús y Compras, y lo demás sigue en inglés.',
 
   // Groceries: the top of the page.
   'Price tag': 'Etiqueta',
@@ -349,7 +349,7 @@ export default {
 
   // Prices.
   'What it cost ({sign})': 'Cuánto costó ({sign})',
-  'For': 'Por',
+  'For': 'Para',
   'The size you bought': 'El tamaño que compraste',
   'With a size, stores and package sizes can be compared for one ounce, pound or each.': 'Con el tamaño se pueden comparar tiendas y envases por onza, libra o unidad.',
   "This is last time's price, standing in. Saving it here records it as what you paid today.": 'Es el precio de la última vez. Si lo guardas, queda como lo pagado hoy.',

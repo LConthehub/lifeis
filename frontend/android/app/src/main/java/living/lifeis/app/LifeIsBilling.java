@@ -41,6 +41,9 @@ import java.util.Set;
  *                     quiet re-check. Answers { purchased, windows }: whether each product is owned and paid for.
  *                     A refunded purchase is no longer listed, so its answer turns false and the pages lock again.
  *
+ * A purchase that was pending and completes later (paying in cash at a store) arrives with no purchase screen waiting.
+ * It is acknowledged at once, and the page is told with a "purchaseCompleted" event so it can ask query() and unlock.
+ *
  * If Google Play cannot be reached, the call is rejected (never answered false), so the pages keep what they
  * last knew. No server of ours is involved, and nothing about the person is sent by this code.
  */
@@ -144,7 +147,18 @@ public class LifeIsBilling extends Plugin implements PurchasesUpdatedListener {
         final String wanted = waitingFor;
         waitingToBuy = null;
         waitingFor = null;
-        if (call == null || wanted == null) return;
+        if (call == null || wanted == null) {
+            // No purchase screen is waiting: this is a purchase that was pending (cash at a store, say) and has now gone
+            // through. Acknowledge it here, since Google refunds one not acknowledged within three days, and tell the page.
+            if (result.getResponseCode() == BillingClient.BillingResponseCode.OK && purchases != null) {
+                for (Purchase purchase : purchases) {
+                    if (purchase.getPurchaseState() != Purchase.PurchaseState.PURCHASED) continue;
+                    if (!purchase.getProducts().contains(UNLOCK_ID) && !purchase.getProducts().contains(WINDOWS_ID)) continue;
+                    acknowledge(purchase, () -> notifyListeners("purchaseCompleted", new JSObject()));
+                }
+            }
+            return;
+        }
         int code = result.getResponseCode();
         if (code == BillingClient.BillingResponseCode.USER_CANCELED) { answer(call, false); return; }
         if (code == BillingClient.BillingResponseCode.ITEM_ALREADY_OWNED) { ownedProducts(call, owned -> answer(call, owned.contains(wanted))); return; }

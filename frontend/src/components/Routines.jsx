@@ -6,6 +6,7 @@ import axios from 'axios';
 import { lastDoneText, todayHere } from '../ago';
 import { buttonClass, cardClass, quietButtonClass, errorMessage, useDialogFocus } from './ui';
 import { dateLocale, t } from '../lang.js';
+import { saidWho } from '../saidThings.js';
 
 /**
  * Routines as they are used: a checklist to tick (on the front page and the chore chart), and "Step by step",
@@ -120,7 +121,7 @@ export function TimeChecklist({ time, onChange, onGo, onClose, className = '' })
       </div>
       <p className="text-sm text-gray-700 dark:text-life-100">
         <span data-done>{doneText(time)}</span>
-        <span className="text-xs text-gray-500 dark:text-life-300"> · {lastText(time)}{time.night ? ` · ${t('night {n} of {total}', { n: time.night, total: time.cycle_length })}` : ''}{time.who_kind === 'member' || time.who_kind === 'person' ? ` · ${t('for {what}', { what: time.who })}` : ''}</span>
+        <span className="text-xs text-gray-500 dark:text-life-300"> · {lastText(time)}{time.night ? ` · ${t('night {n} of {total}', { n: time.night, total: time.cycle_length })}` : ''}{time.who_kind === 'member' || time.who_kind === 'person' ? ` · ${t('for {what}', { what: saidWho(time.who) })}` : ''}</span>
       </p>
       <p className="text-xs text-gray-500 dark:text-life-300" data-last-done>{lastDoneText(time.last_done, todayHere())}</p>
       <ul className="mt-1">

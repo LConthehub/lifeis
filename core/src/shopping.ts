@@ -483,7 +483,7 @@ export function shopping(db: Db, owner: number, clock: Clock = () => new Date())
       `SELECT c.id, c.name, c.monthly_cents FROM money_categories c
        WHERE (c.owner_id = ? OR EXISTS (SELECT 1 FROM money_shares s WHERE s.category_id = c.id AND s.user_id = ?)) AND LOWER(c.name) LIKE '%grocer%'
        ORDER BY c.owner_id = ? DESC, c.sort_order, c.id LIMIT 1`, [owner, owner, owner]);
-    const spentOn = category ? (await db.get<{ n: number | null }>('SELECT SUM(cents) AS n FROM money_entries WHERE category_id = ? AND day BETWEEN ? AND ?', [category.id, `${month}-01`, `${month}-31`]))?.n ?? 0 : 0;
+    const spentOn = category ? (await db.get<{ n: number | null }>('SELECT SUM(CASE WHEN refund = 1 THEN -cents ELSE cents END) AS n FROM money_entries WHERE category_id = ? AND day BETWEEN ? AND ?', [category.id, `${month}-01`, `${month}-31`]))?.n ?? 0 : 0;
     const wholeList = stops.reduce((sum, s) => sum + s.estimate_cents, 0);
     const nextLikely = await likelyNextTrip(db, owner, day);
     const nextDeals: Record<number, NextSale> = {};

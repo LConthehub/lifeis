@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { saveTicker, useTicker } from '../tickerStore';
 import { t } from '../lang.js';
+import { saidTicker } from '../saidLines.js';
 
 /** A line is on screen about this long, whether it scrolls or is shown still. */
 const SECONDS_A_LINE = 7.5;
@@ -31,7 +32,7 @@ export function TickerBand({ plain }) {
   const still = useStill();
   const [paused, setPaused] = useState(false);
   const [at, setAt] = useState(0);
-  const lines = ticker.on ? ticker.lines : [];
+  const lines = ticker.on ? ticker.lines.map(saidTicker) : [];
   useEffect(() => { setAt(0); }, [lines.join('|')]);
   useEffect(() => {
     if (!still || paused || lines.length < 2) return undefined;

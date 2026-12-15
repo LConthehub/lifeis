@@ -12,36 +12,38 @@ import { AnswerText, SafeForFields, readSafeQuestion, safeToSend, startSafe, unr
 import { money } from '../components/Records';
 import { DonateTag, DonatePile, DonatedList, waitingToDonate } from '../components/DonatePile';
 import { BulkBar, PickBox, SelectButton, TagChips, TagFilter, TagPicker, saveTags, useSelecting } from '../components/tags';
-import { dateLocale } from '../lang.js';
+import { rich } from '../components/Rich';
+import { dateLocale, plural, t } from '../lang.js';
+import { saidAmount, saidChoice, saidChoices, saidFormat, saidGroup, saidStarter } from '../saidThings.js';
 // The headings kinds sit under come with each kind (its `group`), in the order of the shared list (GET /api/things/catalog).
 const OTHER = 'Other';
 
 const TYPES = [['text', 'Text'], ['number', 'A number'], ['choice', 'A choice from a list'], ['yesno', 'Yes or no'], ['date', 'A date'], ['link', 'A link']];
-const typeName = (type) => (TYPES.find(([id]) => id === type) || ['', type])[1];
+const typeName = (type) => t((TYPES.find(([id]) => id === type) || ['', type])[1]);
 /** How a thing went, in words: "Sold · Mar 1, 2046 · to a neighbor · $50.00". */
 const HOW_GONE = { sold: 'Sold', given: 'Given away', thrown: 'Thrown out', stolen: 'Stolen' };
-export const goneText = (g) => [HOW_GONE[g.how] ?? g.how, new Date(`${g.on}T12:00:00`).toLocaleDateString(dateLocale(), { day: 'numeric', month: 'short', year: 'numeric' }),
-  g.to && `to ${g.to}`, g.cents != null && money(g.cents)].filter(Boolean).join(' · ');
+export const goneText = (g) => [t(HOW_GONE[g.how] ?? g.how), new Date(`${g.on}T12:00:00`).toLocaleDateString(dateLocale(), { day: 'numeric', month: 'short', year: 'numeric' }),
+  g.to && t('to {who}', { who: g.to }), g.cents != null && money(g.cents)].filter(Boolean).join(' · ');
 const commaList = (text) => text.split(',').map((s) => s.trim()).filter(Boolean);
 
 /** How a field's value reads in a list: "Yes", "45 min", "Flax". */
 function shown(field, value) {
   if (value === undefined || value === null || value === '') return '';
-  if (field.type === 'yesno') return value ? field.name : `not ${field.name.toLowerCase()}`;
+  if (field.type === 'yesno') return value ? saidStarter(field.name) : t('not {name}', { name: saidStarter(field.name).toLowerCase() });
   if (field.type === 'number') return `${value}${field.unit ? ` ${field.unit}` : ''}`;
-  return String(value);
+  return field.type === 'choice' ? saidChoice(String(value)) : String(value);
 }
 
 /** Guns and ammunition other people chose to share with this person: to look at, never to change. */
 function SharedWithYou({ shared }) {
   if (shared.length === 0) return null;
   return (
-    <section className={cardClass} aria-label="Shared with you" data-shared>
-      <h2 className="mb-1 font-semibold text-life-800 dark:text-life-50">Shared with you</h2>
+    <section className={cardClass} aria-label={t('Shared with you')} data-shared>
+      <h2 className="mb-1 font-semibold text-life-800 dark:text-life-50">{t('Shared with you')}</h2>
       <ul className="divide-y divide-life-50 dark:divide-life-700">
-        {shared.map((t) => (
-          <li key={t.id}><Link to={`/things/shared/${t.id}`} className="flex min-h-[44px] items-center gap-2 py-2 text-sm text-gray-800 hover:underline dark:text-life-50">
-            <span className="flex-1">{t.name}<span className="block text-xs text-gray-500 dark:text-life-300">{t.kind} · from {t.owner}</span></span><span className="text-sm text-gray-500 dark:text-life-300">{t.amount}</span>
+        {shared.map((s) => (
+          <li key={s.id}><Link to={`/things/shared/${s.id}`} className="flex min-h-[44px] items-center gap-2 py-2 text-sm text-gray-800 hover:underline dark:text-life-50">
+            <span className="flex-1">{s.name}<span className="block text-xs text-gray-500 dark:text-life-300">{saidStarter(s.kind)} · {t('from {owner}', { owner: s.owner })}</span></span><span className="text-sm text-gray-500 dark:text-life-300">{saidAmount(s.amount)}</span>
           </Link></li>
         ))}
       </ul>
@@ -84,17 +86,17 @@ export default function Things() {
     return (
       <div className="space-y-4">
         <div className="flex flex-wrap items-center gap-2">
-          <h1 className="mr-auto text-xl font-semibold text-life-800 dark:text-life-50">Things</h1>
-          <Link to="/things/kinds" className="inline-flex min-h-11 items-center px-1 text-sm text-life-600 underline dark:text-life-200">Manage kinds</Link>
-          <button type="button" onClick={() => setEditing({ kind_id: null })} className={buttonClass}>+ Add</button>
+          <h1 className="mr-auto text-xl font-semibold text-life-800 dark:text-life-50">{t('Things')}</h1>
+          <Link to="/things/kinds" className="inline-flex min-h-11 items-center px-1 text-sm text-life-600 underline dark:text-life-200">{t('Manage kinds')}</Link>
+          <button type="button" onClick={() => setEditing({ kind_id: null })} className={buttonClass}>{t('+ Add')}</button>
         </div>
         <SharedWithYou shared={shared} />
         <div className={cardClass}>
-          <p className="text-sm text-gray-700 dark:text-life-100">Add the first thing you keep. Then you can find it, and say where it is.</p>
+          <p className="text-sm text-gray-700 dark:text-life-100">{t('Add the first thing you keep. Then you can find it, and say where it is.')}</p>
         </div>
-        <p className="text-sm text-gray-600 dark:text-life-100">Have a list somewhere else? Bring it in under <Link to="/settings/data#homebox-in" className="inline-flex min-h-11 items-center underline">Settings, Your data</Link>.</p>
+        <p className="text-sm text-gray-600 dark:text-life-100">{rich(t('Have a list somewhere else? Bring it in under {link}.'), { link: <Link to="/settings/data#homebox-in" className="inline-flex min-h-11 items-center underline">{t('Settings, Your data')}</Link> })}</p>
         {editing && (
-          <Modal title="Add a thing" onClose={() => setEditing(null)}>
+          <Modal title={t('Add a thing')} onClose={() => setEditing(null)}>
             <ItemForm item={editing} kinds={kinds} places={places} onPlaces={setPlaces} onDone={(saved) => { setEditing(null); load(); if (saved?.guard === 'firearm') navigate(`/things/${saved.id}`); }} />
           </Modal>
         )}
@@ -126,12 +128,12 @@ export default function Things() {
   const low = items.filter((i) => i.low && !i.gone).map((i) => i.name);
   const chip = (on) => `min-h-[44px] rounded-full px-4 py-2 text-sm ${on ? 'bg-life-600 text-white' : 'bg-card text-life-700 ring-1 ring-life-100 hover:bg-life-50 dark:bg-life-800 dark:text-life-100 dark:ring-life-700'}`;
   // Kinds are one drop-down, not a row of chips, so they take one line on a phone.
-  const kindSelect = (list, label, all, ariaLabel = 'Show') => (
+  const kindSelect = (list, label, all, ariaLabel = t('Show')) => (
     <select value={chosenKind === null ? '' : String(chosenKind)} aria-label={ariaLabel}
       onChange={(e) => { const k = list.find((x) => String(x.id) === e.target.value); setKind(k ? k.id : null); }}
       className={`${inputClass} min-h-11 !w-auto max-w-full`}>
       <option value="">{all} ({list.reduce((n, k) => n + k.items, 0) + (list === kinds ? copiesOn : 0)})</option>
-      {list.filter((k) => k.items > 0 || !k.ready || k.id === chosenKind).map((k) => <option key={k.id} value={String(k.id)}>{k.name} ({k.items})</option>)}
+      {list.filter((k) => k.items > 0 || !k.ready || k.id === chosenKind).map((k) => <option key={k.id} value={String(k.id)}>{saidStarter(k.name)} ({k.items})</option>)}
     </select>
   );
   // The cards for the kinds in one list, each under its own heading (one level below the group's, when there is one).
@@ -142,8 +144,8 @@ export default function Things() {
         if (here.length === 0) return null;
         return (
           <section key={k.id} className={cardClass}>
-            <Heading className="mb-1 font-semibold text-life-800 dark:text-life-50">{k.icon && <><Mark of={k.icon} />{' '}</>}{k.name}</Heading>
-            {k.guard && <p className="mb-1 text-xs text-gray-500 dark:text-life-300" data-private>Private to you. Only people you pick can see these.</p>}
+            <Heading className="mb-1 font-semibold text-life-800 dark:text-life-50">{k.icon && <><Mark of={k.icon} />{' '}</>}{saidStarter(k.name)}</Heading>
+            {k.guard && <p className="mb-1 text-xs text-gray-500 dark:text-life-300" data-private>{t('Private to you. Only people you pick can see these.')}</p>}
             <ul className="divide-y divide-life-50 dark:divide-life-700">
               {here.map((item) => {
                 const details = k.fields.filter((f) => !item.hidden_fields?.includes(f.id)).map((f) => shown(f, item.values[f.id])).filter(Boolean).slice(0, 4);
@@ -159,11 +161,11 @@ export default function Things() {
                         )}
                         {waitingToDonate(item) && <span className="mt-0.5 block"><DonateTag item={item} /></span>}
                         {item.gone && <span className="block text-xs text-honey-700">{goneText(item.gone)}</span>}
-                        {item.set_aside > 0 && <span className="block text-xs text-life-600 dark:text-life-200">{item.set_aside} {item.unit || ''} set aside for projects</span>}
+                        {item.set_aside > 0 && <span className="block text-xs text-life-600 dark:text-life-200">{t('{n} {unit} set aside for projects', { n: item.set_aside, unit: item.unit || '' })}</span>}
                       </span>
-                      {item.needs_name && <span data-needs-name className="rounded bg-honey-100 px-1.5 text-[11px] text-honey-700">needs a name</span>}
-                      {item.low && <span className="rounded bg-honey-100 px-1.5 text-[11px] text-honey-700">low</span>}
-                      <span className="text-sm text-gray-500 dark:text-life-300">{item.amount}</span>
+                      {item.needs_name && <span data-needs-name className="rounded bg-honey-100 px-1.5 text-[11px] text-honey-700">{t('needs a name')}</span>}
+                      {item.low && <span className="rounded bg-honey-100 px-1.5 text-[11px] text-honey-700">{t('low')}</span>}
+                      <span className="text-sm text-gray-500 dark:text-life-300">{saidAmount(item.amount)}</span>
                     </Link>
                     <TagChips tags={item.tag_list} className="pb-2" />
                     </div>
@@ -185,41 +187,41 @@ export default function Things() {
   return (
     <div className="space-y-4">
       <div className="flex flex-wrap items-center gap-2">
-        <h1 className="mr-auto text-xl font-semibold text-life-800 dark:text-life-50">Things</h1>
-        <button type="button" onClick={() => setEditing({ kind_id: chosenKind })} className={buttonClass}>+ Add</button>
+        <h1 className="mr-auto text-xl font-semibold text-life-800 dark:text-life-50">{t('Things')}</h1>
+        <button type="button" onClick={() => setEditing({ kind_id: chosenKind })} className={buttonClass}>{t('+ Add')}</button>
       </div>
       <SharedWithYou shared={shared} />
-      {low.length > 0 && <p className="rounded-lg bg-honey-100 px-3 py-2 text-sm text-honey-700">Running low: {low.join(', ')}.</p>}
+      {low.length > 0 && <p className="rounded-lg bg-honey-100 px-3 py-2 text-sm text-honey-700">{t('Running low: {foods}.', { foods: low.join(', ') })}</p>}
       {grouped ? (
-        <div className="flex flex-wrap items-center gap-2" role="group" aria-label="Part of the house or hobby">
+        <div className="flex flex-wrap items-center gap-2" role="group" aria-label={t('Part of the house or hobby')}>
           {/* A heading with nothing in it yet stays out of the list (unless it is the one picked), so a long list of
               interests does not fill it with zeros. Its kinds are still in the Add form. */}
-          <select value={chosenGroup ?? ''} onChange={(e) => pickGroup(e.target.value || null)} aria-label="Show" className={`${inputClass} min-h-11 !w-auto max-w-full`}>
-            <option value="">Everything ({items.length + copiesOn})</option>
-            {groupNames.map((g) => ({ name: g, count: groupItems(g) })).filter((g) => g.count > 0 || g.name === chosenGroup).map((g) => <option key={g.name} value={g.name}>{g.name} ({g.count})</option>)}
+          <select value={chosenGroup ?? ''} onChange={(e) => pickGroup(e.target.value || null)} aria-label={t('Show')} className={`${inputClass} min-h-11 !w-auto max-w-full`}>
+            <option value="">{t('Everything ({n})', { n: items.length + copiesOn })}</option>
+            {groupNames.map((g) => ({ name: g, count: groupItems(g) })).filter((g) => g.count > 0 || g.name === chosenGroup).map((g) => <option key={g.name} value={g.name}>{saidGroup(g.name)} ({g.count})</option>)}
           </select>
-          {kindsOfChosen.length > 1 && <span role="group" aria-label={`Kind of thing in ${chosenGroup}`}>{kindSelect(kindsOfChosen, `Kind of thing in ${chosenGroup}`, `All ${chosenGroup}`, 'Kind')}</span>}
+          {kindsOfChosen.length > 1 && <span role="group" aria-label={t('Kind of thing in {group}', { group: saidGroup(chosenGroup) })}>{kindSelect(kindsOfChosen, t('Kind of thing in {group}', { group: saidGroup(chosenGroup) }), t('All {group}', { group: saidGroup(chosenGroup) }), t('Kind'))}</span>}
         </div>
-      ) : <div className="flex flex-wrap items-center gap-2" role="group" aria-label="Kind of thing">{kindSelect(kinds, 'Kind of thing', 'Everything')}</div>}
+      ) : <div className="flex flex-wrap items-center gap-2" role="group" aria-label={t('Kind of thing')}>{kindSelect(kinds, t('Kind of thing'), t('Everything'))}</div>}
       {/* One row of controls: find, the Collection chip, then More for the now-and-then tools. */}
       <div className="flex flex-wrap items-center gap-2">
-        {(items.length > 6 || items.some((i) => i.safe_for_on) || q !== '') && <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Find something" aria-label="Find a thing" className={`${inputClass} max-w-sm`} />}
+        {(items.length > 6 || items.some((i) => i.safe_for_on) || q !== '') && <input value={q} onChange={(e) => setQ(e.target.value)} placeholder={t('Find something')} aria-label={t('Find a thing')} className={`${inputClass} max-w-sm`} />}
         {(unnamedCount > 0 || onlyUnnamed) && (
-          <button type="button" onClick={() => setOnlyUnnamed((on) => !on)} aria-pressed={onlyUnnamed} className={chip(onlyUnnamed)}>Needs a name <span className="opacity-80">{unnamedCount}</span></button>
+          <button type="button" onClick={() => setOnlyUnnamed((on) => !on)} aria-pressed={onlyUnnamed} className={chip(onlyUnnamed)}>{t('Needs a name')} <span className="opacity-80">{unnamedCount}</span></button>
         )}
         {(donateCount > 0 || view === 'donate') && (
-          <button type="button" onClick={() => setView((v) => (v === 'donate' ? null : 'donate'))} aria-pressed={view === 'donate'} className={chip(view === 'donate')}>To donate <span className="opacity-80">{donateCount}</span></button>
+          <button type="button" onClick={() => setView((v) => (v === 'donate' ? null : 'donate'))} aria-pressed={view === 'donate'} className={chip(view === 'donate')}>{t('To donate')} <span className="opacity-80">{donateCount}</span></button>
         )}
         {(collection.total.copies > 0 || showCollection) && (
-          <button type="button" onClick={() => setShowCollection((on) => !on)} aria-pressed={showCollection} className={chip(showCollection)}>Collection <span className="opacity-80">{collection.total.copies}</span></button>
+          <button type="button" onClick={() => setShowCollection((on) => !on)} aria-pressed={showCollection} className={chip(showCollection)}>{t('Collection')} <span className="opacity-80">{collection.total.copies}</span></button>
         )}
         <MoreTools startOpen={showGone || view === 'donated' || Boolean(tag) || sel.on}>
-          <button type="button" onClick={() => setView((v) => (v === 'donated' ? null : 'donated'))} aria-pressed={view === 'donated'} className={chip(view === 'donated')}>Donated</button>
-          <button type="button" onClick={() => setShowGone((on) => !on)} aria-pressed={showGone} className={chip(showGone)}>No longer have</button>
-          <Link to="/things/licenses" className={`${chip(false)} flex items-center`}>Licenses</Link>
-          {items.length > 0 && <Link to="/things/report" className={quietButtonClass}><Icon of="home" /> Home inventory</Link>}
-          {kinds.some((k) => k.guard === 'firearm') && <Link to="/things/guns/print" className={quietButtonClass}><Icon of="paper" /> List of guns</Link>}
-          <Link to="/things/kinds" className="inline-flex min-h-11 items-center px-1 text-sm text-life-600 underline dark:text-life-200">Manage kinds</Link>
+          <button type="button" onClick={() => setView((v) => (v === 'donated' ? null : 'donated'))} aria-pressed={view === 'donated'} className={chip(view === 'donated')}>{t('Donated')}</button>
+          <button type="button" onClick={() => setShowGone((on) => !on)} aria-pressed={showGone} className={chip(showGone)}>{t('No longer have')}</button>
+          <Link to="/things/licenses" className={`${chip(false)} flex items-center`}>{t('Licenses')}</Link>
+          {items.length > 0 && <Link to="/things/report" className={quietButtonClass}><Icon of="home" /> {t('Home inventory')}</Link>}
+          {kinds.some((k) => k.guard === 'firearm') && <Link to="/things/guns/print" className={quietButtonClass}><Icon of="paper" /> {t('List of guns')}</Link>}
+          <Link to="/things/kinds" className="inline-flex min-h-11 items-center px-1 text-sm text-life-600 underline dark:text-life-200">{t('Manage kinds')}</Link>
           <TagFilter kind="thing" value={tag} onChange={setTag} />
           {items.length > 0 && <SelectButton sel={sel} />}
         </MoreTools>
@@ -227,16 +229,16 @@ export default function Things() {
       <BulkBar sel={sel} kind="thing" list={shownItems.map((i) => i.id)} noun="things" onDone={load} />
       {showCollection && !showGone && (
         <p className="text-sm text-gray-700 dark:text-life-100" data-things-total>
-          {items.filter((i) => !i.gone).length + collection.total.copies} things in all, {collection.total.copies} of them from your Collection, worth {money(collection.total.worth_cents)}.
+          {t('{n} things in all, {copies} of them from your Collection, worth {worth}.', { n: items.filter((i) => !i.gone).length + collection.total.copies, copies: collection.total.copies, worth: money(collection.total.worth_cents) })}
         </p>
       )}
       {view ? (view === 'donate' ? <DonatePile onChanged={load} /> : <DonatedList onChanged={load} />) : safeAsk ? (
-        <section className={cardClass} aria-label="Safe for" data-safe-found>
-          <h2 className="mb-1 font-semibold text-life-800 dark:text-life-50">{safeFound.length} marked {safeAsk.answer === 'no' ? 'not ' : ''}{safeAsk.use} safe</h2>
+        <section className={cardClass} aria-label={t('Safe for')} data-safe-found>
+          <h2 className="mb-1 font-semibold text-life-800 dark:text-life-50">{safeAsk.answer === 'no' ? t('{n} marked not {use} safe', { n: safeFound.length, use: t(safeAsk.use) }) : t('{n} marked {use} safe', { n: safeFound.length, use: t(safeAsk.use) })}</h2>
           {safeFound.length === 0 ? (
             <div className="space-y-1 text-sm text-gray-700 dark:text-life-100">
-              <p>Nothing is marked {safeAsk.answer === 'no' ? 'not ' : ''}{safeAsk.use} safe.</p>
-              <p className="text-xs text-gray-600 dark:text-life-200">Things marked Not sure aren't shown.</p>
+              <p>{safeAsk.answer === 'no' ? t('Nothing is marked not {use} safe.', { use: t(safeAsk.use) }) : t('Nothing is marked {use} safe.', { use: t(safeAsk.use) })}</p>
+              <p className="text-xs text-gray-600 dark:text-life-200">{t("Things marked Not sure aren't shown.")}</p>
             </div>
           ) : (
             <ul className="divide-y divide-life-50 dark:divide-life-700">
@@ -253,14 +255,14 @@ export default function Things() {
           )}
         </section>
       ) : shownItems.length === 0 && copiesShown.length === 0 ? (
-        <div className={`${cardClass} text-center text-sm text-gray-500 dark:text-life-200`}>{showGone && items.length === 0 ? 'Nothing is marked as gone. Open a thing and choose "No longer have it" when you sell it, give it away, throw it out, or it is stolen.'
-          : items.length === 0 && !tag ? 'Nothing here yet. Add the first thing you keep.' : 'Nothing matches.'}</div>
+        <div className={`${cardClass} text-center text-sm text-gray-500 dark:text-life-200`}>{showGone && items.length === 0 ? t('Nothing is marked as gone. Open a thing and choose "No longer have it" when you sell it, give it away, throw it out, or it is stolen.')
+          : items.length === 0 && !tag ? t('Nothing here yet. Add the first thing you keep.') : t('Nothing matches.')}</div>
       ) : grouped ? (
         <div className="space-y-6">
           {groupsShown.map((g) => (
             <section key={g.name} aria-labelledby={`group-${g.name.replace(/\W+/g, '-')}`} className="space-y-2">
               <h2 id={`group-${g.name.replace(/\W+/g, '-')}`} className="text-lg font-semibold text-life-800 dark:text-life-50">
-                {g.name} <span className="text-sm font-normal text-gray-500 dark:text-life-300">{g.count} {g.count === 1 ? 'thing' : 'things'}</span>
+                {saidGroup(g.name)} <span className="text-sm font-normal text-gray-500 dark:text-life-300">{plural(g.count, '{n} thing', '{n} things')}</span>
               </h2>
               {cards(g.kinds, 'h3')}
             </section>
@@ -268,16 +270,16 @@ export default function Things() {
         </div>
       ) : cards(inGroup, 'h2')}
       {copiesShown.length > 0 && (
-        <section className={cardClass} aria-label="Collection" data-collection-things>
-          <h2 className="mb-1 font-semibold text-life-800 dark:text-life-50">Collection <span className="text-sm font-normal text-gray-500 dark:text-life-300">{copiesShown.length} {copiesShown.length === 1 ? 'copy' : 'copies'}</span></h2>
-          <p className="mb-1 text-xs text-gray-500 dark:text-life-300">Discs, records, printed books and cartridges. They stay in your Collection: open one to change it there.</p>
+        <section className={cardClass} aria-label={t('Collection')} data-collection-things>
+          <h2 className="mb-1 font-semibold text-life-800 dark:text-life-50">{t('Collection')} <span className="text-sm font-normal text-gray-500 dark:text-life-300">{plural(copiesShown.length, '{n} copy', '{n} copies')}</span></h2>
+          <p className="mb-1 text-xs text-gray-500 dark:text-life-300">{t('Discs, records, printed books and cartridges. They stay in your Collection: open one to change it there.')}</p>
           <ul className="divide-y divide-life-50 dark:divide-life-700">
             {copiesShown.map((c) => (
               <li key={c.copy_id}>
                 <Link to={`/media/${c.media_id}`} className="flex min-h-[44px] w-full items-start gap-2 py-2 text-left">
                   <span className="flex-1">
                     <span className="block text-sm text-gray-800 dark:text-life-50">{c.title}{c.year ? ` (${c.year})` : ''}</span>
-                    <span className="block text-xs text-gray-500 dark:text-life-300"><Dots parts={[c.format, c.place && <><Icon of="place" /> {c.place}</>]} /></span>
+                    <span className="block text-xs text-gray-500 dark:text-life-300"><Dots parts={[saidFormat(c.format), c.place && <><Icon of="place" /> {c.place}</>]} /></span>
                   </span>
                   {c.worth_cents > 0 && <span className="text-sm text-gray-500 dark:text-life-300">{money(c.worth_cents)}</span>}
                 </Link>
@@ -287,7 +289,7 @@ export default function Things() {
         </section>
       )}
       {editing && (
-        <Modal title={editing.id ? editing.name : 'Add a thing'} onClose={() => setEditing(null)}>
+        <Modal title={editing.id ? editing.name : t('Add a thing')} onClose={() => setEditing(null)}>
           <ItemForm item={editing} kinds={kinds} places={places} onPlaces={setPlaces} onDone={(saved) => { setEditing(null); load(); if (saved?.guard === 'firearm' && !editing.id) navigate(`/things/${saved.id}`); }} />
         </Modal>
       )}
@@ -301,7 +303,7 @@ function ValueInput({ field, value, onChange }) {
     return (
       <select value={value ?? ''} onChange={(e) => onChange(e.target.value)} className={inputClass}>
         <option value="">-</option>
-        {field.choices.map((c) => <option key={c} value={c}>{c}</option>)}
+        {field.choices.map((c) => <option key={c} value={c}>{saidChoice(c)}</option>)}
         {value && !field.choices.includes(value) && <option value={value}>{value}</option>}
       </select>
     );
@@ -309,7 +311,7 @@ function ValueInput({ field, value, onChange }) {
   if (field.type === 'yesno') {
     return (
       <select value={value === true ? 'yes' : value === false ? 'no' : ''} onChange={(e) => onChange(e.target.value === '' ? '' : e.target.value === 'yes')} className={inputClass}>
-        <option value="">-</option><option value="yes">Yes</option><option value="no">No</option>
+        <option value="">-</option><option value="yes">{t('Yes')}</option><option value="no">{t('No')}</option>
       </select>
     );
   }
@@ -376,9 +378,9 @@ export function ItemForm({ item, kinds, places, onPlaces, onDone }) {
   const askedAbout = kind?.safe_for && error ? useInMessage(error, safe, changed) : null;
   const submit = async (e) => {
     e.preventDefault();
-    if (!kind) { setError('Choose a kind of thing first.'); return; }
+    if (!kind) { setError(t('Choose a kind of thing first.')); return; }
     const badTemp = kind.safe_for ? unreadableTemp(safe, changed) : null;
-    if (badTemp) { setError(`Type only the number for the ${badTemp}, like 450. Nothing was saved yet.`); return; }
+    if (badTemp) { setError(t('Type only the number for the {temp}, like 450. Nothing was saved yet.', { temp: badTemp })); return; }
     const values = {};
     // Every detail with a value is sent, hidden ones too: a detail that does not apply right now is kept, never erased.
     for (const f of kind.fields) {
@@ -392,7 +394,7 @@ export function ItemForm({ item, kinds, places, onPlaces, onDone }) {
     if (kind.safe_for && changed.length > 0) body.safe_for = safeToSend(safe, changed);
     if (kind.guard === 'firearm') {
       const price = form.price.trim() === '' ? null : Math.round(Number(form.price.replace(/[^0-9.]/g, '')) * 100);
-      if (Number.isNaN(price)) { setError('The price is a number, like 649.00'); return; }
+      if (Number.isNaN(price)) { setError(t('The price is a number, like 649.00')); return; }
       // A serial number kept but not sent with the list this form came from is left as it is.
       body.records = { model: form.model || null, bought_on: form.bought_on || null, bought_at: form.bought_at || null, price_cents: price,
         ...(item.serial_kept && !item.records?.serial ? {} : { serial: form.serial || null }) };
@@ -402,36 +404,36 @@ export function ItemForm({ item, kinds, places, onPlaces, onDone }) {
       await saveTags('thing', data.id, tags);
       onDone(data);
     } catch (err) {
-      setError(errorMessage(err, "Couldn't save"));
+      setError(errorMessage(err, t("Couldn't save")));
     }
   };
   const remove = async () => {
-    if (!window.confirm(`Remove ${item.name}? Projects that used it keep its name.`)) return;
+    if (!window.confirm(t('Remove {name}? Projects that used it keep its name.', { name: item.name }))) return;
     await axios.delete(`/api/things/items/${item.id}`).catch(() => {});
     onDone();
   };
   return (
     <form onSubmit={submit} className="space-y-3">
       {!item.id && (
-        <Field label="Kind of thing"><KindPicker value={form.kind_id} kinds={all} onChange={pickKind} /></Field>
+        <Field label={t('Kind of thing')}><KindPicker value={form.kind_id} kinds={all} onChange={pickKind} /></Field>
       )}
-      <Field label="What *"><input required autoFocus={!item.id} value={form.name} onChange={set('name')} placeholder="e.g. Blue linen" className={inputClass} /></Field>
-      {!item.id && <p className="-mt-1 text-xs text-gray-500 dark:text-life-300">Only the name is needed. Add details later.</p>}
+      <Field label={t('What *')}><input required autoFocus={!item.id} value={form.name} onChange={set('name')} placeholder={t('e.g. Blue linen')} className={inputClass} /></Field>
+      {!item.id && <p className="-mt-1 text-xs text-gray-500 dark:text-life-300">{t('Only the name is needed. Add details later.')}</p>}
       <div className="grid grid-cols-2 gap-3">
-        <Field label="How much (empty: some)"><input type="number" min="0" step="any" value={form.quantity} onChange={set('quantity')} className={inputClass} /></Field>
-        <Field label="Unit"><input list="thing-units" value={form.unit} onChange={set('unit')} placeholder={kind?.unit || 'yd, m, skein, box…'} className={inputClass} /></Field>
+        <Field label={t('How much (empty: some)')}><input type="number" min="0" step="any" value={form.quantity} onChange={set('quantity')} className={inputClass} /></Field>
+        <Field label={t('Unit')}><input list="thing-units" value={form.unit} onChange={set('unit')} placeholder={kind?.unit || t('yd, m, skein, box…')} className={inputClass} /></Field>
       </div>
       <datalist id="thing-units">{['yd', 'm', 'cm', 'in', 'ft', 'g', 'kg', 'oz', 'lb', 'ml', 'l', 'skein', 'spool', 'packet', 'box', 'piece'].map((u) => <option key={u} value={u} />)}</datalist>
       <div className="grid grid-cols-2 gap-3">
-        <Field label="Where it is">
+        <Field label={t('Where it is')}>
           <PlacePicker value={form.place_id} places={places} onPlaces={onPlaces} onChange={(id) => setForm((f) => ({ ...f, place_id: id }))} />
         </Field>
-        <Field label="Running low at"><input type="number" min="0" step="any" value={form.low_at} onChange={set('low_at')} className={inputClass} /></Field>
+        <Field label={t('Running low at')}><input type="number" min="0" step="any" value={form.low_at} onChange={set('low_at')} className={inputClass} /></Field>
       </div>
       {kind && kind.fields.some((f) => !hidden.has(f.id)) && (
         <div className="grid grid-cols-2 gap-3 border-t border-life-100 pt-3 dark:border-life-700" data-kind-fields>
           {kind.fields.filter((f) => !hidden.has(f.id)).map((f) => (
-            <Field key={f.id} label={`${f.name}${f.unit ? ` (${f.unit})` : ''}`}>
+            <Field key={f.id} label={`${saidStarter(f.name)}${f.unit ? ` (${f.unit})` : ''}`}>
               <ValueInput field={f} value={form.values[f.id]} onChange={(v) => setForm({ ...form, values: { ...form.values, [f.id]: v } })} />
             </Field>
           ))}
@@ -440,40 +442,40 @@ export function ItemForm({ item, kinds, places, onPlaces, onDone }) {
       {kind?.safe_for && <SafeForFields safe={safe} setUse={setUse} errorFor={(use) => (askedAbout === use ? error : null)} />}
       {kind?.guard === 'firearm' && (
         <fieldset className="grid grid-cols-2 gap-3 border-t border-life-100 pt-3 dark:border-life-700" data-gun-records>
-          <legend className="text-xs font-medium text-gray-600 dark:text-life-200">The gun's records (private to you)</legend>
-          <Field label="Model"><input value={form.model} onChange={set('model')} className={inputClass} /></Field>
-          <Field label="Serial number"><input value={form.serial} onChange={set('serial')} autoComplete="off" className={inputClass} /></Field>
-          <Field label="Bought on"><input type="date" value={form.bought_on} onChange={set('bought_on')} className={inputClass} /></Field>
-          <Field label="Bought from"><input value={form.bought_at} onChange={set('bought_at')} placeholder="The store, or who from" className={inputClass} /></Field>
-          <Field label="What it cost"><input inputMode="decimal" value={form.price} onChange={set('price')} placeholder="0.00" className={inputClass} /></Field>
+          <legend className="text-xs font-medium text-gray-600 dark:text-life-200">{t("The gun's records (private to you)")}</legend>
+          <Field label={t('Model')}><input value={form.model} onChange={set('model')} className={inputClass} /></Field>
+          <Field label={t('Serial number')}><input value={form.serial} onChange={set('serial')} autoComplete="off" className={inputClass} /></Field>
+          <Field label={t('Bought on')}><input type="date" value={form.bought_on} onChange={set('bought_on')} className={inputClass} /></Field>
+          <Field label={t('Bought from')}><input value={form.bought_at} onChange={set('bought_at')} placeholder={t('The store, or who from')} className={inputClass} /></Field>
+          <Field label={t('What it cost')}><input inputMode="decimal" value={form.price} onChange={set('price')} placeholder="0.00" className={inputClass} /></Field>
         </fieldset>
       )}
       <div className="grid grid-cols-2 gap-3">
-        <Field label="What it's for (with commas between)"><input value={form.activities} onChange={set('activities')} placeholder={!item.id && kind?.activity ? `${kind.activity}, from its kind` : 'Sewing, Camping'} className={inputClass} /></Field>
-        <Field label="Barcode on it or its box"><input inputMode="numeric" value={form.barcode} onChange={set('barcode')} className={inputClass} /></Field>
+        <Field label={t("What it's for (with commas between)")}><input value={form.activities} onChange={set('activities')} placeholder={!item.id && kind?.activity ? t('{activity}, from its kind', { activity: kind.activity }) : t('Sewing, Camping')} className={inputClass} /></Field>
+        <Field label={t('Barcode on it or its box')}><input inputMode="numeric" value={form.barcode} onChange={set('barcode')} className={inputClass} /></Field>
       </div>
-      <Field label="Notes"><textarea rows={2} value={form.note} onChange={set('note')} className={inputClass} /></Field>
+      <Field label={t('Notes')}><textarea rows={2} value={form.note} onChange={set('note')} className={inputClass} /></Field>
       <label className="flex min-h-[44px] items-center gap-2 text-sm text-gray-800 dark:text-life-50">
-        <input type="checkbox" checked={form.insured} onChange={(e) => setForm({ ...form, insured: e.target.checked })} className="h-5 w-5 accent-life-600" /> Insured
+        <input type="checkbox" checked={form.insured} onChange={(e) => setForm({ ...form, insured: e.target.checked })} className="h-5 w-5 accent-life-600" /> {t('Insured')}
       </label>
       <fieldset className="space-y-2 border-t border-life-100 pt-3 dark:border-life-700">
-        <legend className="text-xs font-medium text-gray-600 dark:text-life-200">Your own fields on this one</legend>
+        <legend className="text-xs font-medium text-gray-600 dark:text-life-200">{t('Your own fields on this one')}</legend>
         {form.own.map((f, n) => (
           <div key={n} className="grid grid-cols-[minmax(0,1fr)_minmax(0,1fr)_auto] gap-2">
-            <input aria-label="Name of your field" value={f.name} placeholder="Name" onChange={(e) => setForm({ ...form, own: form.own.map((x, i) => (i === n ? { ...x, name: e.target.value } : x)) })} className={`${inputClass} min-h-[44px]`} />
-            <input aria-label="Value of your field" value={f.value} placeholder="Value" onChange={(e) => setForm({ ...form, own: form.own.map((x, i) => (i === n ? { ...x, value: e.target.value } : x)) })} className={`${inputClass} min-h-[44px]`} />
-            <button type="button" onClick={() => setForm({ ...form, own: form.own.filter((_, i) => i !== n) })} aria-label={`Take away the field ${f.name || n + 1}`} className="min-h-[44px] min-w-[44px] text-gray-500 hover:text-red-600">✕</button>
+            <input aria-label={t('Name of your field')} value={f.name} placeholder={t('Name')} onChange={(e) => setForm({ ...form, own: form.own.map((x, i) => (i === n ? { ...x, name: e.target.value } : x)) })} className={`${inputClass} min-h-[44px]`} />
+            <input aria-label={t('Value of your field')} value={f.value} placeholder={t('Value')} onChange={(e) => setForm({ ...form, own: form.own.map((x, i) => (i === n ? { ...x, value: e.target.value } : x)) })} className={`${inputClass} min-h-[44px]`} />
+            <button type="button" onClick={() => setForm({ ...form, own: form.own.filter((_, i) => i !== n) })} aria-label={t('Take away the field {name}', { name: f.name || n + 1 })} className="min-h-[44px] min-w-[44px] text-gray-500 hover:text-red-600">✕</button>
           </div>
         ))}
-        <button type="button" onClick={() => setForm({ ...form, own: [...form.own, { name: '', value: '' }] })} className="min-h-[44px] text-sm text-life-600 underline dark:text-life-200">+ Add a field of your own</button>
+        <button type="button" onClick={() => setForm({ ...form, own: [...form.own, { name: '', value: '' }] })} className="min-h-[44px] text-sm text-life-600 underline dark:text-life-200">{t('+ Add a field of your own')}</button>
       </fieldset>
       <TagPicker value={tags} onChange={setTags} />
-      {item.set_aside > 0 && <p className="text-xs text-life-600 dark:text-life-200">{item.set_aside} {item.unit || ''} is set aside for projects, leaving {item.free} free.</p>}
+      {item.set_aside > 0 && <p className="text-xs text-life-600 dark:text-life-200">{t('{n} {unit} is set aside for projects, leaving {free} free.', { n: item.set_aside, unit: item.unit || '', free: item.free })}</p>}
       {error && !askedAbout && <p className="text-sm text-red-600" role="alert">{error}</p>}
       <div className="flex items-center justify-between">
-        {item.id ? <button type="button" onClick={remove} className="text-sm text-red-600 hover:underline">Remove</button>
-          : <Link to="/things/kinds" className="inline-flex min-h-11 items-center text-xs text-life-600 underline dark:text-life-200">Change this kind's fields</Link>}
-        <button type="submit" className={buttonClass}>Save</button>
+        {item.id ? <button type="button" onClick={remove} className="text-sm text-red-600 hover:underline">{t('Remove')}</button>
+          : <Link to="/things/kinds" className="inline-flex min-h-11 items-center text-xs text-life-600 underline dark:text-life-200">{t("Change this kind's fields")}</Link>}
+        <button type="submit" className={buttonClass}>{t('Save')}</button>
       </div>
     </form>
   );
@@ -491,46 +493,46 @@ export function KindsPage() {
   if (!kinds) return null;
   const done = (data) => { setKinds(data); setModal(null); setError(''); };
   const removeKind = async (k) => {
-    if (!window.confirm(`Remove the kind "${k.name}" and its fields?`)) return;
-    try { done((await axios.delete(`/api/things/kinds/${k.id}`)).data); } catch (err) { setError(errorMessage(err, "Couldn't remove it")); }
+    if (!window.confirm(t('Remove the kind "{name}" and its fields?', { name: k.name }))) return;
+    try { done((await axios.delete(`/api/things/kinds/${k.id}`)).data); } catch (err) { setError(errorMessage(err, t("Couldn't remove it"))); }
   };
   const removeField = async (f) => {
-    if (!window.confirm(`Remove the field "${f.name}"? What was typed into it on every thing goes too.`)) return;
-    try { done((await axios.delete(`/api/things/fields/${f.id}`)).data); } catch (err) { setError(errorMessage(err, "Couldn't remove it")); }
+    if (!window.confirm(t('Remove the field "{name}"? What was typed into it on every thing goes too.', { name: f.name }))) return;
+    try { done((await axios.delete(`/api/things/fields/${f.id}`)).data); } catch (err) { setError(errorMessage(err, t("Couldn't remove it"))); }
   };
   return (
     <div className="space-y-4">
-      <Link to="/things" className="inline-flex min-h-11 items-center text-sm text-life-600 underline dark:text-life-200">← Things</Link>
+      <Link to="/things" className="inline-flex min-h-11 items-center text-sm text-life-600 underline dark:text-life-200">← {t('Things')}</Link>
       <div className="flex flex-wrap items-center gap-2">
-        <h1 className="mr-auto text-xl font-semibold text-life-800 dark:text-life-50">Kinds of things</h1>
-        <button type="button" onClick={() => setModal({ kind: {} })} className={buttonClass}>+ New kind</button>
+        <h1 className="mr-auto text-xl font-semibold text-life-800 dark:text-life-50">{t('Kinds of things')}</h1>
+        <button type="button" onClick={() => setModal({ kind: {} })} className={buttonClass}>{t('+ New kind')}</button>
       </div>
-      <p className="text-sm text-gray-600 dark:text-life-200">A kind is whatever you say it is, with the fields you care about. Rename anything, add fields, take them away.</p>
+      <p className="text-sm text-gray-600 dark:text-life-200">{t('A kind is whatever you say it is, with the fields you care about. Rename anything, add fields, take them away.')}</p>
       {error && <p className="rounded-lg bg-red-50 px-3 py-2 text-sm text-red-700">{error}</p>}
       <div className="grid gap-3 md:grid-cols-2">
         {kinds.map((k) => (
           <section key={k.id} className={cardClass}>
             <div className="flex items-center gap-2">
-              <h2 className="flex-1 font-semibold text-life-800 dark:text-life-50">{k.icon && <><Mark of={k.icon} />{' '}</>}{k.name}
-                <span className="ml-2 text-xs font-normal text-gray-500 dark:text-life-300">{k.items} {k.items === 1 ? 'thing' : 'things'}{k.unit ? ` · counted in ${k.unit}` : ''}{k.activity ? ` · for ${k.activity}` : ''}{k.safe_for ? ' · says what it is safe for' : ''}</span></h2>
-              <button type="button" onClick={() => setModal({ kind: k })} className="inline-flex min-h-11 items-center text-xs text-life-600 hover:underline dark:text-life-200">Edit</button>
-              {k.items === 0 && <button type="button" onClick={() => removeKind(k)} className="inline-flex min-h-11 min-w-11 items-center justify-center text-xs text-gray-400 hover:text-red-600">Remove</button>}
+              <h2 className="flex-1 font-semibold text-life-800 dark:text-life-50">{k.icon && <><Mark of={k.icon} />{' '}</>}{saidStarter(k.name)}
+                <span className="ml-2 text-xs font-normal text-gray-500 dark:text-life-300">{[plural(k.items, '{n} thing', '{n} things'), k.unit && t('counted in {unit}', { unit: k.unit }), k.activity && t('for {activity}', { activity: saidStarter(k.activity) }), k.safe_for && t('says what it is safe for')].filter(Boolean).join(' · ')}</span></h2>
+              <button type="button" onClick={() => setModal({ kind: k })} className="inline-flex min-h-11 items-center text-xs text-life-600 hover:underline dark:text-life-200">{t('Edit')}</button>
+              {k.items === 0 && <button type="button" onClick={() => removeKind(k)} className="inline-flex min-h-11 min-w-11 items-center justify-center text-xs text-gray-400 hover:text-red-600">{t('Remove')}</button>}
             </div>
             <ul className="mt-2 divide-y divide-life-50 dark:divide-life-700">
               {k.fields.map((f) => (
                 <li key={f.id} className="flex items-center gap-2 py-1.5 text-sm">
-                  <button type="button" onClick={() => setModal({ field: f })} className="min-h-11 flex-1 text-left text-gray-800 hover:underline dark:text-life-50">{f.name}{f.shown_for && <span className="block text-xs text-gray-600 dark:text-life-200">Shows only when {f.shown_for.field} is {f.shown_for.is.join(' or ')}</span>}</button>
-                  <span className="text-xs text-gray-500 dark:text-life-300">{f.type === 'choice' ? f.choices.join(', ') : typeName(f.type)}{f.unit ? ` (${f.unit})` : ''}</span>
-                  <button type="button" onClick={() => removeField(f)} className="inline-flex min-h-11 min-w-11 items-center justify-center text-xs text-gray-400 hover:text-red-600" aria-label={`Remove the field ${f.name}`}>✕</button>
+                  <button type="button" onClick={() => setModal({ field: f })} className="min-h-11 flex-1 text-left text-gray-800 hover:underline dark:text-life-50">{saidStarter(f.name)}{f.shown_for && <span className="block text-xs text-gray-600 dark:text-life-200">{t('Shows only when {field} is {values}', { field: saidStarter(f.shown_for.field), values: f.shown_for.is.map(saidChoice).join(` ${t('or')} `) })}</span>}</button>
+                  <span className="text-xs text-gray-500 dark:text-life-300">{f.type === 'choice' ? saidChoices(f.choices) : typeName(f.type)}{f.unit ? ` (${f.unit})` : ''}</span>
+                  <button type="button" onClick={() => removeField(f)} className="inline-flex min-h-11 min-w-11 items-center justify-center text-xs text-gray-400 hover:text-red-600" aria-label={t('Remove the field {name}', { name: saidStarter(f.name) })}>✕</button>
                 </li>
               ))}
             </ul>
-            <button type="button" onClick={() => setModal({ field: { kind_id: k.id } })} className="inline-flex min-h-11 items-center mt-2 text-sm text-life-600 hover:underline dark:text-life-200">+ Add a field</button>
+            <button type="button" onClick={() => setModal({ field: { kind_id: k.id } })} className="inline-flex min-h-11 items-center mt-2 text-sm text-life-600 hover:underline dark:text-life-200">{t('+ Add a field')}</button>
           </section>
         ))}
       </div>
-      {modal?.kind && <Modal title={modal.kind.id ? modal.kind.name : 'A new kind of thing'} onClose={() => setModal(null)}><KindForm kind={modal.kind} onDone={done} onKinds={setKinds} /></Modal>}
-      {modal?.field && <Modal title={modal.field.id ? modal.field.name : 'A new field'} onClose={() => setModal(null)}><FieldForm field={modal.field} onDone={done} /></Modal>}
+      {modal?.kind && <Modal title={modal.kind.id ? modal.kind.name : t('A new kind of thing')} onClose={() => setModal(null)}><KindForm kind={modal.kind} onDone={done} onKinds={setKinds} /></Modal>}
+      {modal?.field && <Modal title={modal.field.id ? modal.field.name : t('A new field')} onClose={() => setModal(null)}><FieldForm field={modal.field} onDone={done} /></Modal>}
     </div>
   );
 }
@@ -555,38 +557,38 @@ function KindForm({ kind, onDone, onKinds }) {
   const addToThings = async () => {
     try {
       const { data } = await axios.post(`/api/things/kinds/${kind.id}/activity`);
-      setApplied(`Added ${kind.activity} to ${data.added} ${data.added === 1 ? 'thing' : 'things'}.`);
+      setApplied(plural(data.added, 'Added {activity} to {n} thing.', 'Added {activity} to {n} things.', { activity: kind.activity }));
       setLacking(0);
       setError('');
       onKinds((await axios.get('/api/things/kinds')).data);
-    } catch (err) { setError(errorMessage(err, "Couldn't add it")); }
+    } catch (err) { setError(errorMessage(err, t("Couldn't add it"))); }
   };
   const submit = async (e) => {
     e.preventDefault();
     const body = { name: form.name, icon: form.icon || null, unit: form.unit || null, activity: form.activity.trim() || null, safe_for: form.safe_for };
-    try { onDone((kind.id ? await axios.put(`/api/things/kinds/${kind.id}`, body) : await axios.post('/api/things/kinds', body)).data); } catch (err) { setError(errorMessage(err, "Couldn't save")); }
+    try { onDone((kind.id ? await axios.put(`/api/things/kinds/${kind.id}`, body) : await axios.post('/api/things/kinds', body)).data); } catch (err) { setError(errorMessage(err, t("Couldn't save"))); }
   };
   return (
     <form onSubmit={submit} className="space-y-3">
-      <Field label="What it's called *"><input required autoFocus value={form.name} onChange={set('name')} placeholder="e.g. Board games" className={inputClass} /></Field>
+      <Field label={t("What it's called *")}><input required autoFocus value={form.name} onChange={set('name')} placeholder={t('e.g. Board games')} className={inputClass} /></Field>
       <div className="grid grid-cols-2 gap-3">
-        <Field label="A picture (an emoji)"><input value={form.icon} onChange={set('icon')} placeholder="🎲" className={inputClass} /></Field>
-        <Field label="Usually counted in"><input value={form.unit} onChange={set('unit')} placeholder="yd, skein, box… or nothing" className={inputClass} /></Field>
+        <Field label={t('A picture (an emoji)')}><input value={form.icon} onChange={set('icon')} placeholder="🎲" className={inputClass} /></Field>
+        <Field label={t('Usually counted in')}><input value={form.unit} onChange={set('unit')} placeholder={t('yd, skein, box… or nothing')} className={inputClass} /></Field>
       </div>
-      <Field label="What its things are usually for"><input list="kind-activities" value={form.activity} onChange={set('activity')} placeholder="Sewing, Woodworking, Home repair… or nothing" className={inputClass} /></Field>
+      <Field label={t('What its things are usually for')}><input list="kind-activities" value={form.activity} onChange={set('activity')} placeholder={t('Sewing, Woodworking, Home repair… or nothing')} className={inputClass} /></Field>
       <datalist id="kind-activities">{kindChoices(mine, offered).map((a) => <option key={a} value={a} />)}</datalist>
-      <p className="text-xs text-gray-500 dark:text-life-300">A new thing of this kind starts out for it, so it shows up as gear on a project of that kind.</p>
+      <p className="text-xs text-gray-500 dark:text-life-300">{t('A new thing of this kind starts out for it, so it shows up as gear on a project of that kind.')}</p>
       <label className="flex min-h-[44px] cursor-pointer items-start gap-2 text-sm text-gray-800 dark:text-life-50">
         <input type="checkbox" checked={form.safe_for} onChange={(e) => setForm({ ...form, safe_for: e.target.checked })} className="mt-0.5 h-5 w-5 flex-none accent-life-600" />
-        <span>Say what it's safe for<span className="block text-xs text-gray-600 dark:text-life-200">Adds oven, microwave and the rest to each thing of this kind.</span></span>
+        <span>{t("Say what it's safe for")}<span className="block text-xs text-gray-600 dark:text-life-200">{t('Adds oven, microwave and the rest to each thing of this kind.')}</span></span>
       </label>
       {kind.id && kind.activity && lacking > 0 && (
-        <button type="button" onClick={addToThings} className={`${quietButtonClass} min-h-[44px]`}>Add this to the {lacking} {lacking === 1 ? 'thing' : 'things'} of this kind that {lacking === 1 ? "doesn't" : "don't"} have it</button>
+        <button type="button" onClick={addToThings} className={`${quietButtonClass} min-h-[44px]`}>{plural(lacking, "Add this to the {n} thing of this kind that doesn't have it", "Add this to the {n} things of this kind that don't have it")}</button>
       )}
       {applied && <p className="text-sm text-life-700 dark:text-life-100" role="status">{applied}</p>}
-      {!kind.id && <p className="text-xs text-gray-500 dark:text-life-300">Add its fields after saving.</p>}
+      {!kind.id && <p className="text-xs text-gray-500 dark:text-life-300">{t('Add its fields after saving.')}</p>}
       {error && <p className="text-sm text-red-600">{error}</p>}
-      <div className="text-right"><button type="submit" className={buttonClass}>Save</button></div>
+      <div className="text-right"><button type="submit" className={buttonClass}>{t('Save')}</button></div>
     </form>
   );
 }
@@ -600,19 +602,19 @@ function FieldForm({ field, onDone }) {
     const body = { name: form.name, type: form.type, unit: form.type === 'number' ? form.unit || null : null, choices: form.type === 'choice' ? commaList(form.choices) : [] };
     try {
       onDone((field.id ? await axios.put(`/api/things/fields/${field.id}`, body) : await axios.post(`/api/things/kinds/${field.kind_id}/fields`, body)).data);
-    } catch (err) { setError(errorMessage(err, "Couldn't save")); }
+    } catch (err) { setError(errorMessage(err, t("Couldn't save"))); }
   };
   return (
     <form onSubmit={submit} className="space-y-3">
-      <Field label="What it's called *"><input required autoFocus value={form.name} onChange={set('name')} placeholder="e.g. Color" className={inputClass} /></Field>
-      <Field label="What goes in it">
-        <select value={form.type} onChange={set('type')} disabled={!!field.id} className={inputClass}>{TYPES.map(([id, label]) => <option key={id} value={id}>{label}</option>)}</select>
+      <Field label={t("What it's called *")}><input required autoFocus value={form.name} onChange={set('name')} placeholder={t('e.g. Color')} className={inputClass} /></Field>
+      <Field label={t('What goes in it')}>
+        <select value={form.type} onChange={set('type')} disabled={!!field.id} className={inputClass}>{TYPES.map(([id, label]) => <option key={id} value={id}>{t(label)}</option>)}</select>
       </Field>
-      {field.id && <p className="text-xs text-gray-500 dark:text-life-300">What goes in a field can't change once it's made: what's already typed in wouldn't fit.</p>}
-      {form.type === 'number' && <Field label="Measured in (optional)"><input value={form.unit} onChange={set('unit')} placeholder="in, cm, gsm, min…" className={inputClass} /></Field>}
-      {form.type === 'choice' && <Field label="The choices, with commas between *"><input required value={form.choices} onChange={set('choices')} placeholder="Woven, Knit, Other" className={inputClass} /></Field>}
+      {field.id && <p className="text-xs text-gray-500 dark:text-life-300">{t("What goes in a field can't change once it's made: what's already typed in wouldn't fit.")}</p>}
+      {form.type === 'number' && <Field label={t('Measured in (optional)')}><input value={form.unit} onChange={set('unit')} placeholder={t('in, cm, gsm, min…')} className={inputClass} /></Field>}
+      {form.type === 'choice' && <Field label={t('The choices, with commas between *')}><input required value={form.choices} onChange={set('choices')} placeholder={t('Woven, Knit, Other')} className={inputClass} /></Field>}
       {error && <p className="text-sm text-red-600">{error}</p>}
-      <div className="text-right"><button type="submit" className={buttonClass}>Save</button></div>
+      <div className="text-right"><button type="submit" className={buttonClass}>{t('Save')}</button></div>
     </form>
   );
 }
@@ -639,28 +641,28 @@ export function PlacesPage() {
   return (
     <div className="space-y-4">
       <div className="flex flex-wrap items-center gap-2">
-        <h1 className="mr-auto text-xl font-semibold text-life-800 dark:text-life-50">Places</h1>
-        {places.length > 0 && <button type="button" onClick={() => setScanning(true)} className={quietButtonClass}><Icon of="scan" /> Scan a sticker</button>}
-        <Link to="/things/packing" className={quietButtonClass}><Icon of="thing" /> Packing</Link>
+        <h1 className="mr-auto text-xl font-semibold text-life-800 dark:text-life-50">{t('Places')}</h1>
+        {places.length > 0 && <button type="button" onClick={() => setScanning(true)} className={quietButtonClass}><Icon of="scan" /> {t('Scan a sticker')}</button>}
+        <Link to="/things/packing" className={quietButtonClass}><Icon of="thing" /> {t('Packing')}</Link>
         <MoreTools>
-          {places.length > 0 && <Link to="/things/places/stickers" className={quietButtonClass}>Print stickers</Link>}
-          <Link to="/things/stickers?blank=40" className={quietButtonClass}>Blank stickers for things</Link>
+          {places.length > 0 && <Link to="/things/places/stickers" className={quietButtonClass}>{t('Print stickers')}</Link>}
+          <Link to="/things/stickers?blank=40" className={quietButtonClass}>{t('Blank stickers for things')}</Link>
         </MoreTools>
-        <button type="button" onClick={() => setEditing({})} className={buttonClass}>+ New place</button>
+        <button type="button" onClick={() => setEditing({})} className={buttonClass}>{t('+ New place')}</button>
       </div>
       {places.length === 0 ? (
         <div className={`${cardClass} text-sm text-gray-600 dark:text-life-100`}>
-          <p>Add a room, then its shelves and bins, so you can find what's in each one.</p>
+          <p>{t("Add a room, then its shelves and bins, so you can find what's in each one.")}</p>
           <HowThisWorks>
-            <p>Go as far down as helps you find things.</p>
-            <p>Put things and collection items in a place, and its page lists them.</p>
-            <p>Print a sticker for a place and scan it to see what's inside. Only you can open your stickers, once you're signed in.</p>
+            <p>{t('Go as far down as helps you find things.')}</p>
+            <p>{t('Put things and collection items in a place, and its page lists them.')}</p>
+            <p>{t("Print a sticker for a place and scan it to see what's inside. Only you can open your stickers, once you're signed in.")}</p>
           </HowThisWorks>
         </div>
       ) : (
         <section className={`${cardClass} space-y-2`}>
-          {<input value={find} onChange={(e) => setFind(e.target.value)} aria-label="Find a place" placeholder="Find a place" className={`${inputClass} min-h-[44px]`} />}
-          {shown.length === 0 && <p className="text-sm text-gray-500 dark:text-life-300">Nothing matches that.</p>}
+          {<input value={find} onChange={(e) => setFind(e.target.value)} aria-label={t('Find a place')} placeholder={t('Find a place')} className={`${inputClass} min-h-[44px]`} />}
+          {shown.length === 0 && <p className="text-sm text-gray-500 dark:text-life-300">{t('Nothing matches that.')}</p>}
           <ul className="divide-y divide-life-100 dark:divide-life-700">
             <Long items={shown}>{(p) => (
               <li key={p.id} className="flex items-center gap-2">
@@ -670,18 +672,18 @@ export function PlacesPage() {
                   <span className="text-xs text-gray-500 dark:text-life-300">{countWords(counts.get(p.id))}</span>
                   <span aria-hidden="true" className="text-gray-500 dark:text-life-300">›</span>
                 </Link>
-                <button type="button" onClick={() => setEditing(p)} aria-label={`Change ${p.name}`} className="min-h-[44px] px-1 text-xs text-life-600 hover:underline dark:text-life-200">Change</button>
+                <button type="button" onClick={() => setEditing(p)} aria-label={t('Change {name}', { name: p.name })} className="min-h-[44px] px-1 text-xs text-life-600 hover:underline dark:text-life-200">{t('Change')}</button>
               </li>
             )}</Long>
           </ul>
         </section>
       )}
       {editing && (
-        <Modal title={editing.id ? editing.name : 'A new place'} onClose={() => setEditing(null)}>
+        <Modal title={editing.id ? editing.name : t('A new place')} onClose={() => setEditing(null)}>
           <PlaceForm place={editing} places={places} onDone={(data) => { setPlaces(data); setEditing(null); }} />
         </Modal>
       )}
-      {scanning && <Modal title="Scan a sticker" onClose={() => setScanning(false)}><ScanSticker /></Modal>}
+      {scanning && <Modal title={t('Scan a sticker')} onClose={() => setScanning(false)}><ScanSticker /></Modal>}
     </div>
   );
 }
@@ -695,26 +697,26 @@ function PlaceForm({ place, places, onDone }) {
   const submit = async (e) => {
     e.preventDefault();
     const body = { name: form.name, parent_id: form.parent_id === '' ? null : Number(form.parent_id), note: form.note || null };
-    try { onDone((place.id ? await axios.put(`/api/things/places/${place.id}`, body) : await axios.post('/api/things/places', body)).data); } catch (err) { setError(errorMessage(err, "That didn't save. Try again.")); }
+    try { onDone((place.id ? await axios.put(`/api/things/places/${place.id}`, body) : await axios.post('/api/things/places', body)).data); } catch (err) { setError(errorMessage(err, t("That didn't save. Try again."))); }
   };
   const remove = async () => {
-    if (!window.confirm(`Remove ${place.name}? What's in it stays yours, with no place.`)) return;
-    try { onDone((await axios.delete(`/api/things/places/${place.id}`)).data); } catch (err) { setError(errorMessage(err, "It wasn't removed. Try again.")); }
+    if (!window.confirm(t("Remove {name}? What's in it stays yours, with no place.", { name: place.name }))) return;
+    try { onDone((await axios.delete(`/api/things/places/${place.id}`)).data); } catch (err) { setError(errorMessage(err, t("It wasn't removed. Try again."))); }
   };
   return (
     <form onSubmit={submit} className="space-y-3">
-      <Field label="Name *"><input required autoFocus value={form.name} onChange={set('name')} placeholder="Sewing room, Shelf 2, Bin A" className={inputClass} /></Field>
-      <Field label="Inside">
+      <Field label={t('Name *')}><input required autoFocus value={form.name} onChange={set('name')} placeholder={t('Sewing room, Shelf 2, Bin A')} className={inputClass} /></Field>
+      <Field label={t('Inside')}>
         <select value={form.parent_id} onChange={set('parent_id')} className={inputClass}>
-          <option value="">Nothing: a room or place of its own</option>
+          <option value="">{t('Nothing: a room or place of its own')}</option>
           {allowed.map((p) => <option key={p.id} value={p.id}>{p.path}</option>)}
         </select>
       </Field>
-      <Field label="Note"><input value={form.note} onChange={set('note')} placeholder="clear lid, top shelf…" className={inputClass} /></Field>
+      <Field label={t('Note')}><input value={form.note} onChange={set('note')} placeholder={t('clear lid, top shelf…')} className={inputClass} /></Field>
       {error && <p className="text-sm text-red-600">{error}</p>}
       <div className="flex items-center justify-between">
-        {place.id ? <button type="button" onClick={remove} className="text-sm text-red-600 hover:underline">Remove</button> : <span />}
-        <button type="submit" className={buttonClass}>Save</button>
+        {place.id ? <button type="button" onClick={remove} className="text-sm text-red-600 hover:underline">{t('Remove')}</button> : <span />}
+        <button type="submit" className={buttonClass}>{t('Save')}</button>
       </div>
     </form>
   );

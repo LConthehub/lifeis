@@ -71,6 +71,8 @@ Only the parts you chose in step 3 above show up. You can change that in Setting
 
 **The ticker.** The stripe under the top bar can scroll a few short lines: your next planned meal, your next reminder and what is running low. It is off until you turn it on. Open **Settings › Look** and check **Show a ticker under the top bar**. **Pause** stops the scrolling, and **Play** starts it. If your device asks for less motion, nothing scrolls: the lines show one at a time. With nothing to say there is no band, only the usual stripe. The ticker reads your own things on your own Life Is and sends nothing anywhere. A kid sees only what they can already open. A helper sees no lines, because the plan and the pantry are not shared with helpers.
 
+**Language.** Open **Settings › Look** and pick a **Language**. Spanish covers the whole app, and Russian and Turkish cover the menus and Groceries. Anything not translated yet shows in English. Dates follow the language you pick, not the phone's.
+
 ## Finding things
 
 Press `/` anywhere, or tap the magnifying glass, and type. One search covers recipes, things, places, books, pets, upkeep and plans. Type "kettle" and it says which shelf or box it is on. A thing that has pieces is found by the names of its pieces too. When one thing matches, it shows as a big card with its name and the full place it is in, such as "Kitchen › Junk drawer".
@@ -91,6 +93,25 @@ If there is too much for one page, the last lines are left off and the page says
 ## Sharing it with the people you live with
 
 On a computer you run, the admin adds people under **Settings › People**. Each person has their own sign-in and their own things. What is shared is shared by choice: a spending category, an upkeep job given to someone. Children without a sign-in can still be given chores: see [Upkeep](upkeep.html).
+
+To add an adult, the admin uses **Someone else in the house** under **Settings › People**. They get their own sign-in and a kitchen of their own.
+
+### Kids and helpers
+
+Under **Settings › People › Your household**, **Sign-ins for kids and helpers** makes smaller sign-ins:
+
+- **A kid sign-in** is for a child already in the household. It opens the family's everyday parts: the household calendar and plans, the grocery list, meals and recipes, the pets, the house manual, and that child's own chores and routines. A kid can add to the grocery list and check things off. A kid never sees money, things you keep private, anyone else's checkups or medicines, mail, the assistant or anything marked Just me. Anything that sends something outside stays off for a kid unless you turn that one look-up on.
+- **A helper sign-in** is for someone like a sitter. Only a person in charge can make one. A helper sees only what an adult shares with them by name, and only until the last day you set. They can look and check things off, but not add, change or remove.
+
+A sign-in stays the kind it was made as. To change it, make a new one.
+
+### A family screen
+
+A family screen is a sign-in for a shared screen in the house, like a tablet, a photo frame or a computer in the family room. Only a person in charge can make one, at the end of **Sign-ins for kids and helpers**. Then sign in with it in that screen's web browser and leave it on.
+
+It shows the week, the grocery list and **Where is it?**, in large type that reads across a room. After a few minutes with no touch it rests with a clock and a picture, and the weather if you turn that on. A tap wakes it. Anyone in the room can add to the grocery list or check something off.
+
+Anyone in the room can see it, so pick **Places it leaves out** for the places you'd rather keep to yourself. It never shows money, bills, health, medicines, notes on events, anything marked Just me, guns or ammunition, or Settings. **Sign the screen out** ends it at once.
 
 ### Single sign-on
 

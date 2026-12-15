@@ -1,6 +1,7 @@
 import { useEffect, useId, useState } from 'react';
 import { useLocation } from 'react-router-dom';
 import Icon from './Icon';
+import { t } from '../lang.js';
 
 /**
  * One outside service in Settings, folded: its name with icon and its On/Off badge (owner, Dec 13, 2026: the page was
@@ -28,7 +29,7 @@ export default function ServiceRow({ icon, title, line, on, status, anchors = []
             <span className="block">{title}</span>
             {line && open && <span className="mt-0.5 block text-sm font-normal text-gray-600 dark:text-life-100" data-service-line>{line}</span>}
           </span>
-          {on !== undefined && <span className={`flex-none rounded px-1.5 text-[11px] font-normal ${on ? 'bg-life-100 text-life-700' : 'bg-gray-100 text-gray-600'}`}>{status || (on ? 'On' : 'Off')}</span>}
+          {on !== undefined && <span className={`flex-none rounded px-1.5 text-[11px] font-normal ${on ? 'bg-life-100 text-life-700' : 'bg-gray-100 text-gray-600'}`}>{status || (on ? t('On') : t('Off'))}</span>}
           <span aria-hidden="true" className="flex-none text-gray-400">{open ? '▴' : '▾'}</span>
         </button>
       </h3>

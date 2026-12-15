@@ -10,7 +10,7 @@ import { BlockList, isIP } from 'node:net';
 import { busyFor, busyHtml, manualFor, manualHtml } from '../../core/src/index.ts';
 import { clockInZone, zoneKnown, zoneNow } from '../../core/src/small.ts';
 import type { PushSender } from '../../core/src/index.ts';
-import { atomic, feedFor, kitchen, Problem, sharedBy, sharedWith, servicesFor, householdAdult, shownName, signins, type Db, type Sealer } from '../../core/src/index.ts';
+import { atomic, feedFor, kitchen, Problem, savedZone, sharedBy, sharedWith, servicesFor, householdAdult, shownName, signins, type Db, type Sealer } from '../../core/src/index.ts';
 import * as auth from './auth.ts';
 import { HELPER_PARTS, HELPER_SHARES, KID_SERVICES, refusal } from './kinds.ts';
 import { sealerFromEnvironment, secondStepOn } from './secondStep.ts';
@@ -29,6 +29,7 @@ import { cookingTimerRoutes, sendFinished } from './cookingTimerRoutes.ts';
 import { everydayRoutes } from './everydayRoutes.ts';
 import { bookImportRoutes, BOOK_PATH, MAX_BOOK_BODY_BYTES } from './bookImportRoutes.ts';
 import { backupCopyRoutes } from './backupCopyRoutes.ts';
+import { MAX_RESTORE_BODY_BYTES, RESTORE_PATH, restoreRoutes, type RestoreTools } from './restoreRoutes.ts';
 import { familyScreenRoutes } from './familyScreenRoutes.ts';
 import type { CopyTools } from '../../core/src/index.ts';
 import { pages } from './pages.ts';
@@ -61,6 +62,8 @@ export type Options = {
   mail?: MailTools;
   /** How the second backup copy is carried and its secrets locked. Left out (and in the demo): it isn't offered. */
   backupCopy?: CopyTools;
+  /** Where a safety copy goes before a backup file is put back, and that putting one back is offered. Left out (and in the demo): it isn't. */
+  restore?: RestoreTools;
   /** How Life Is reaches a photo library and locks its key. Left out: none can be connected. */
   photos?: Reach;
   /** How Life Is reads another calendar's link and locks it. Left out: none can be followed. */
@@ -200,6 +203,29 @@ export function isLocal(req: IncomingMessage, proxies: Proxies): boolean {
   return nearby(clientIp(req));
 }
 
+/**
+ * True when every visitor looks like the same address: the request comes from a nearby sender (a proxy on this computer or the home network) and carries X-Forwarded-For or Forwarded, but not from a
+ * proxy named in TRUSTED_PROXY, so the header is (rightly) not believed. The first time that is seen each day, it is kept
+ * (settings: forwarded_without_proxy) so the admin is warned in Settings.
+ */
+export async function sharedAddress(req: IncomingMessage, proxies: Proxies, db?: Db, clock?: () => Date): Promise<boolean> {
+  if (!(req.headers['x-forwarded-for'] || req.headers.forwarded || req.headers['x-real-ip'])) return false;
+  if (forwardedVisitor(req, proxies) !== undefined) return false;
+  // Only a sender on this computer or the home network can be a proxy in front of Life Is. A visitor on the public
+  // internet who sends the header themselves is just counted by their own address.
+  if (!nearby(clientIp(req))) return false;
+  if (db && clock) {
+    const day = clock().toISOString().slice(0, 10);
+    if (noted.get(db) !== day) {
+      noted.set(db, day);
+      await db.run('INSERT INTO settings (key, value) VALUES (?, ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value', [FORWARDED_SETTING, day]).catch(() => {});
+    }
+  }
+  return true;
+}
+export const FORWARDED_SETTING = 'forwarded_without_proxy';
+const noted = new WeakMap<Db, string>();
+
 const isHttps = (req: IncomingMessage) => String(req.headers['x-forwarded-proto'] ?? '').split(',')[0]!.trim().toLowerCase() === 'https';
 
 function cookie(req: IncomingMessage, name: string): string | undefined {
@@ -284,8 +310,7 @@ export function createApp(options: Options) {
     ['POST', /^\/api\/auth\/login$/, async (c) => {
       const username = read.text(c.body, 'username').trim().toLowerCase();
       const password = read.text(c.body, 'password');
-      const pair = `${username}|${c.ip}`;
-      const counted: [auth.LoginThrottle, string][] = [[auth.pairThrottle, pair], [auth.ipThrottle, c.ip], [auth.userThrottle, username]];
+      const counted = auth.countedFor(username, c.ip, c.shared);
       let wait = 0;
       for (const [throttle, key] of counted) wait = Math.max(wait, await throttle.secondsLocked(db, key, clock));
       if (wait) throw new Refusal(429, `Too many failed attempts. Try again in ${wait} seconds.`);
@@ -415,6 +440,7 @@ export function createApp(options: Options) {
 
     ...cookingTimerRoutes(timers),
     ...backupCopyRoutes(db, options.backupCopy),
+    ...restoreRoutes(db, options.demo ? undefined : options.restore),
     // The family screen: a shared screen in the house (only in a Life Is someone hosts).
     ...familyScreenRoutes(db, { fetcher: outside }),
     // Recipes from a book: only here, on the server. The phone app that keeps data on the phone never has these (bookImportRoutes.ts).
@@ -481,7 +507,7 @@ export function createApp(options: Options) {
       if (options.demo) throw new Refusal(403, "Voice keys don't work in the demo");
       // Only for an address that is real, so a typo is not counted as a wrong key.
       if (!routes.some(([m, pattern]) => m === method && pattern.test(path))) throw new Refusal(404, 'Not found');
-      key = await useKey(db, bearer(req.headers.authorization), visitorIp(req, proxies), clock);
+      key = await useKey(db, bearer(req.headers.authorization), await asker(req), clock);
       const owner = await db.get<{ id: number; username: string; name: string; is_admin: number; kind: auth.User['kind'] }>(
         `SELECT u.id, u.username, ${shownName('u')} AS name, u.is_admin, u.kind FROM users u WHERE u.id = ?`, [key.owner]);
       if (!owner) throw new Refusal(401, REFUSED);
@@ -490,7 +516,7 @@ export function createApp(options: Options) {
       // An API key (apiKeys.ts): only the parts its owner checked, as that person, and never with a cookie.
       if (options.demo) throw new Refusal(403, "API keys don't work in the demo");
       if (!routes.some(([m, pattern]) => m === method && pattern.test(path))) throw new Refusal(404, 'Not found');
-      const used = await useApiKey(db, bearer(req.headers.authorization), method, path, visitorIp(req, proxies), clock);
+      const used = await useApiKey(db, bearer(req.headers.authorization), method, path, await asker(req), clock);
       const owner = await db.get<{ id: number; username: string; name: string; is_admin: number; kind: auth.User['kind'] }>(
         `SELECT u.id, u.username, ${shownName('u')} AS name, u.is_admin, u.kind FROM users u WHERE u.id = ?`, [used.owner]);
       // Only adults make keys, for themselves or for a kid (a kid key, checked in useApiKey); a key whose owner is no longer one stops.
@@ -512,8 +538,15 @@ export function createApp(options: Options) {
     const route = here.find(([m]) => m === method);
     if (!route) throw new Refusal(405, 'Method not allowed');
     const signedIn = user ?? { id: 0, username: '', name: '', is_admin: false, kind: 'adult' as const };
-    const theirClock = clockFor(req);
-    const body = SAFE_METHODS.has(method) ? {} : await readBody(req, /^\/api\/things\/items\/\d+\/documents$/.test(path) ? MAX_PAPER_BODY_BYTES : BOOK_PATH.test(path) ? MAX_BOOK_BODY_BYTES : undefined);
+    let theirClock = clockFor(req);
+    // A voice key or an API key has no browser to say where the person is: their saved reminder time zone is used, so "today" is theirs.
+    if ((key || byApiKey) && user && !req.headers['x-time-zone'] && !req.headers['x-local-day']) {
+      const saved = await savedZone(db, user.id);
+      if (saved) theirClock = clockInZone(clock, saved);
+    }
+    // A restore upload can be hundreds of megabytes: only an admin is let to send it, so everyone else is turned away before it is read.
+    if (method === 'POST' && RESTORE_PATH.test(path) && !signedIn.is_admin) throw new Refusal(403, 'Only the admin can put a backup back.');
+    const body = SAFE_METHODS.has(method) ? {} : await readBody(req, /^\/api\/things\/items\/\d+\/documents$/.test(path) ? MAX_PAPER_BODY_BYTES : BOOK_PATH.test(path) ? MAX_BOOK_BODY_BYTES : RESTORE_PATH.test(path) ? MAX_RESTORE_BODY_BYTES : undefined);
     if (byApiKey) {
       // An API key only reaches the addresses listed for it, never a gun or ammunition, and never sees an amount or a gift (apiReach.ts).
       if (!keyMayUse(method, route[1], path)) throw new Refusal(403, "API keys can't reach that part of Life Is.");
@@ -526,7 +559,7 @@ export function createApp(options: Options) {
       // A kid or a helper reads the household's kitchen as the adult who made their sign-in does, so what a kid adds to the grocery list is every adult's too.
       kitchen: kitchen(db, user && user.kind !== 'adult' ? await householdAdult(db, user.id) : signedIn.id, theirClock, signedIn.id),
       kid: user?.kind === 'kid' ? { adult: await householdAdult(db, user.id), member: (await db.get<{ member_id: number | null }>('SELECT member_id FROM users WHERE id = ?', [user.id]))?.member_id ?? null } : undefined,
-      clock: theirClock, token, ip: visitorIp(req, proxies), https: isHttps(req), local: isLocal(req, proxies),
+      clock: theirClock, token, ip: visitorIp(req, proxies), shared: await sharedAddress(req, proxies, db, clock), https: isHttps(req), local: isLocal(req, proxies),
       origin: req.headers.host ? `${isHttps(req) ? 'https' : 'http'}://${String(req.headers.host).slice(0, 200)}` : undefined,
       cookie: (name: string) => cookie(req, name),
     });
@@ -543,6 +576,8 @@ export function createApp(options: Options) {
       .map((h) => ({ key: h.key, label: h.label, by: given.find((g) => g.part === h.parts[0])?.by ?? null }));
   }
 
+  /** Who a wrong key is counted against: the visitor's address, or one shared count when every visitor looks alike (see sharedAddress). */
+  const asker = async (req: IncomingMessage) => (await sharedAddress(req, proxies, db, clock)) ? auth.SHARED_ASKER : visitorIp(req, proxies);
   const connectorAddresses = connectorPublic(db, { clock, demo: Boolean(options.demo) });
 
   async function handle(req: IncomingMessage, res: ServerResponse): Promise<void> {
@@ -569,7 +604,7 @@ export function createApp(options: Options) {
       } else if (connectorAddresses.owns(path)) {
         // An AI app's own addresses: no cookie is read, and the cross-site check of /api doesn't apply (a token is the only key).
         const host = req.headers.host ? String(req.headers.host).slice(0, 200) : undefined;
-        reply = await connectorAddresses.answer(req, path, { ip: visitorIp(req, proxies), origin: host && /^[\w.\-:[\]]+$/.test(host) ? `${isHttps(req) ? 'https' : 'http'}://${host}` : undefined });
+        reply = await connectorAddresses.answer(req, path, { ip: await asker(req), origin: host && /^[\w.\-:[\]]+$/.test(host) ? `${isHttps(req) ? 'https' : 'http'}://${host}` : undefined });
       } else if (feed && (req.method === 'GET' || req.method === 'HEAD')) {
         const host = String(req.headers.host ?? '');
         const text = await feedFor(db, feed[1]!, clock, /^[\w.\-:[\]]+$/.test(host) ? `${isHttps(req) ? 'https' : 'http'}://${host}` : '');

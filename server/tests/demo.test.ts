@@ -161,7 +161,9 @@ async function snapshot(today: string): Promise<Record<string, string[]>> {
         // A birthday keeps its month and day, which move by a day when its date does.
         .replace(/"rule":"fixed","month":\d+,"day_of_month":\d+/g, '"rule":"fixed"')
         // A bill that comes round by the month moves by calendar months, which are not all 28 days, so the day it falls due can differ by one.
-        .replace(/"first_due":"D-?\d+"/g, '"first_due":"D~"')).sort();
+        .replace(/"first_due":"D-?\d+"/g, '"first_due":"D~"')
+        // For the same reason it may land on the 29th to 31st in one year and not the other, which is when that day is kept.
+        .replace(/"due_day":(?:null|\d+)/g, '"due_day":"~"')).sort();
     }
     return out;
   } finally {

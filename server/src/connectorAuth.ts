@@ -14,7 +14,7 @@
  * - Each connection may make 60 calls a minute. Only the day of the last use is kept.
  */
 import { createHash, randomBytes, timingSafeEqual } from 'node:crypto';
-import { atomic, checkConnection, CONNECTOR_SECTIONS, householdOn, MOST_CONNECTIONS, stillLive, type Db, type Live, type SectionId } from '../../core/src/index.ts';
+import { atomic, checkConnection, CONNECTOR_SECTIONS, householdOn, isTurnedOff, MOST_CONNECTIONS, stillLive, type Db, type Live, type SectionId } from '../../core/src/index.ts';
 import { todayOf } from '../../core/src/small.ts';
 import { LoginThrottle, type Clock } from './auth.ts';
 import { Refusal } from './http.ts';
@@ -278,6 +278,7 @@ export async function useToken(db: Db, token: string | undefined, ip: string, cl
     if (token) await connectorThrottle.failure(db, ip, clock);
     throw new Refusal(401, REFUSED);
   }
+  if (await isTurnedOff(db, row.owner_id)) throw new Refusal(401, REFUSED);
   if (row.ended_at || !row.access_expires_at || row.access_expires_at < stamp(clock()) || !(await householdOn(db))) throw new Refusal(401, REFUSED);
   const day = todayOf(clock);
   if (!stillLive(row, day)) {

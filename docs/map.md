@@ -539,8 +539,13 @@ Three private lists. Each belongs to one person and nobody else reads it.
 
 - Assistant: `frontend/src/components/Assistant.jsx`, `server/src/assistantRoutes.ts`, `core/src/assistant.ts`,
   `frontend/src/device/phoneModel.js` (the phone's own AI); test `core/tests/assistant.test.ts`; walk-through
-  `assistant`. The chat's Photo button reads a store photo (`/api/assistant/read-sign`) and offers it for Wanted
-  (`/api/media/wanted`, `core/src/mediaLists.ts` `wish`). `components/AiBadge.jsx` is the one AI mark on every AI action.
+  `assistant`, `ask-photo`. The camera button in the Ask box reads a photo on the device first (`components/photoKind.js` decides receipt, recipe,
+  note or unsure from the words; test `core/tests/photoKind.test.ts`). When unsure and an AI at an address is on, the photo
+  goes once to `POST /api/assistant/read-photo` (`readPhoto`, `photoReading` in `core/src/assistant.ts`; test
+  `server/tests/readPhoto.test.ts`), which says what it is; a price sign or item is offered for Wanted (`/api/media/wanted`,
+  `core/src/mediaLists.ts` `wish`; the choice row still uses `/api/assistant/read-sign`). Otherwise the person is asked
+  (`components/PhotoChoice.jsx`). A receipt, recipe or note is handed, with the words already read, in memory only (`frontend/src/photoHandoff.js`, cleared by `clearChat`) to the reader that
+  already exists: `TripDone` in `pages/Groceries.jsx`, `FromPhoto` in `pages/Recipes.jsx`, `components/ScanNote.jsx`. `components/AiBadge.jsx` is the one AI mark on every AI action.
   The chat uses the connector's own tools (`assistantTools` in `core/src/connector.ts`): reads run at once, and every
   add, change or remove comes back as a `tool` suggestion the person must tap Yes on, which calls
   `POST /api/assistant/do` (`doTool`). With Claude it uses `/messages` tools; with an address model (LM Studio and
@@ -558,7 +563,7 @@ Three private lists. Each belongs to one person and nobody else reads it.
   `change_wish` and `mark_wish_got` write, all through `core/src/wishlist.ts` so a wish for the connection's own person is
   neither read nor changed. No tool takes a wish off. Undo of `add_wish` is the `'wish'` branch of `undo()`.
   Change and remove for events, reminders, meals, recipes, things, projects, list titles, jottings and spending
-  have two ticks, `ai_connections.may_edit` and `may_remove` (migration 136, both off by default). Tools flagged
+  have two ticks, `ai_connections.may_edit` and `may_remove` (migration 140, both off by default). Tools flagged
   `edit` or `remove` are checked in `refused()`. Every remove goes to the trash, and `noteRemoval` writes one
   `ai_removals` row (kept 90 days); `core/src/dontForget.ts` shows the person in charge an "AI removals" line on
   Home for 7 days. Test `core/tests/connectorChanges.test.ts`.

@@ -1,6 +1,6 @@
 /** When a holiday falls: the same date, a weekday rule, or set each year; and how long a turkey takes to thaw. */
 import { expect, it } from 'vitest';
-import { calendarMonths, checkedRule, columnsFromRule, dateFromYear, dateInYear, everyWords, nextDate, ruleFromColumns, ruleWords, thawDays, THAW_SOURCE, weekdayOf, type DateRule } from '../src/holidayDates.ts';
+import { CALENDARS, calendarMonths, checkedRule, columnsFromRule, dateFromYear, dateInYear, everyWords, nextDate, ruleFromColumns, ruleWords, thawDays, THAW_SOURCE, weekdayOf, type DateRule } from '../src/holidayDates.ts';
 
 const thanksgiving: DateRule = { kind: 'weekday', month: 11, weekday: 4, nth: 4 };
 const memorial: DateRule = { kind: 'weekday', month: 5, weekday: 1, nth: -1 };
@@ -90,27 +90,11 @@ it('finds a Chinese month and day, using the regular month in a year that has a 
   expect(dateInYear({ kind: 'calendar', calendar: 'chinese', month: '1', day: 1 }, 2026)).toBe('2026-02-17');
 });
 
-it('finds a Hebrew month and day, with the leap Adar kept apart from the plain one', () => {
-  const adar: DateRule = { kind: 'calendar', calendar: 'hebrew', month: 'Adar', day: 14 };
-  const adarOne: DateRule = { kind: 'calendar', calendar: 'hebrew', month: 'Adar I', day: 14 };
-  // 2024 is a leap year: Adar means the second one, and Adar I is the month before it. Other years have one Adar.
-  expect([2023, 2024, 2025, 2026].map((y) => dateInYear(adar, y))).toEqual(['2023-03-07', '2024-03-24', '2025-03-14', '2026-03-03']);
-  expect([2023, 2024, 2025].map((y) => dateInYear(adarOne, y))).toEqual(['2023-03-07', '2024-02-23', '2025-03-14']);
-  expect(calendarMonths('hebrew').map((m) => m.key)).toEqual(['Tishri', 'Heshvan', 'Kislev', 'Tevet', 'Shevat', 'Adar I', 'Adar', 'Nisan', 'Iyar', 'Sivan', 'Tamuz', 'Av', 'Elul']);
-  expect(ruleWords({ kind: 'calendar', calendar: 'hebrew', month: 'Tevet', day: 10 })).toBe('Day 10 of Tevet on the Hebrew calendar');
-});
-
-it('finds an Islamic month and day, which moves about eleven days earlier each year', () => {
-  const first: DateRule = { kind: 'calendar', calendar: 'islamic', month: '1', day: 1 };
-  expect([2023, 2024, 2025, 2026, 2027].map((y) => dateInYear(first, y))).toEqual(['2023-07-19', '2024-07-07', '2025-06-26', '2026-06-16', '2027-06-06']);
-  expect(calendarMonths('islamic')).toHaveLength(12);
+it('offers one other calendar, and a date kept on one no longer offered becomes one the person sets', () => {
+  expect(CALENDARS).toEqual(['chinese']);
   expect(calendarMonths('chinese').map((m) => m.label).slice(0, 2)).toEqual(['First Month', 'Second Month']);
-});
-
-it('keeps a day a calendar month does not have to the last day of that month', () => {
-  // The 30th of Heshvan: a 29-day month in 2023, a 30-day month in 2024.
-  const thirtieth: DateRule = { kind: 'calendar', calendar: 'hebrew', month: 'Heshvan', day: 30 };
-  expect([2023, 2024, 2025].map((y) => dateInYear(thirtieth, y))).toEqual(['2023-11-13', '2024-12-01', '2025-11-20']);
+  const kept = { rule: 'manual' as const, month: null, day_of_month: null, weekday: null, nth: null, rule_kind: 'calendar' as const, calendar: 'gone', cal_month: '1', cal_day: 1 };
+  expect(ruleFromColumns(kept)).toEqual({ kind: 'manual' });
 });
 
 it('skips years for a rule that comes back every few years, counted from its first year', () => {
@@ -125,8 +109,8 @@ it('skips years for a rule that comes back every few years, counted from its fir
   // It works the same for the weekday rules and the other calendars, and counts back before its first year too.
   const weekdays: DateRule = { kind: 'weekday', month: 11, weekday: 4, nth: 4, every: 2, from: 2026 };
   expect([2024, 2025, 2026, 2028].map((y) => dateInYear(weekdays, y))).toEqual(['2024-11-28', null, '2026-11-26', '2028-11-23']);
-  const hebrew: DateRule = { kind: 'calendar', calendar: 'hebrew', month: 'Tevet', day: 10, every: 3, from: 2025 };
-  expect([2025, 2026, 2027, 2028].map((y) => dateInYear(hebrew, y) !== null)).toEqual([true, false, false, true]);
+  const second: DateRule = { kind: 'calendar', calendar: 'chinese', month: '2', day: 15, every: 3, from: 2025 };
+  expect([2025, 2026, 2027, 2028].map((y) => dateInYear(second, y) !== null)).toEqual([true, false, false, true]);
   expect(ruleWords(weekdays)).toBe('Fourth Thursday of November, every 2 years');
 });
 
@@ -135,13 +119,13 @@ it('checks the new rules and keeps them as the database has them', () => {
   bad({ kind: 'after', month: 11, day: 31, weekday: 2 });
   bad({ kind: 'after', month: 11, day: 2, weekday: 9 });
   bad({ kind: 'calendar', calendar: 'hindu', month: '1', day: 1 });
-  bad({ kind: 'calendar', calendar: 'hebrew', month: 'Nowhere', day: 1 });
+  bad({ kind: 'calendar', calendar: 'chinese', month: 'Nowhere', day: 1 });
   bad({ kind: 'calendar', calendar: 'chinese', month: '3', day: 31 });
   bad({ kind: 'fixed', month: 7, day: 4, every: 11 });
   bad({ kind: 'fixed', month: 7, day: 4, every: 0 });
   expect(checkedRule({ kind: 'fixed', month: 7, day: 4, every: 1 })).toEqual({ kind: 'fixed', month: 7, day: 4 });
   expect(checkedRule({ kind: 'manual', every: 4 } as DateRule)).toEqual({ kind: 'manual' });
-  const rules = [lanterns, { kind: 'calendar', calendar: 'hebrew', month: 'Adar I', day: 3, every: 4, from: 2026 }, { kind: 'weekday', month: 5, weekday: 1, nth: -1, every: 2, from: 2026 }, { kind: 'fixed', month: 12, day: 25 }, { kind: 'manual' }] as DateRule[];
+  const rules = [lanterns, { kind: 'calendar', calendar: 'chinese', month: '2', day: 3, every: 4, from: 2026 }, { kind: 'weekday', month: 5, weekday: 1, nth: -1, every: 2, from: 2026 }, { kind: 'fixed', month: 12, day: 25 }, { kind: 'manual' }] as DateRule[];
   for (const rule of rules) {
     const [kind, month, day, weekday, nth, other, calendar, calMonth, calDay, every, from] = columnsFromRule(rule);
     expect(['fixed', 'weekday', 'manual']).toContain(kind); // the table's own check allows only these

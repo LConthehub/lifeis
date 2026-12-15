@@ -16,6 +16,7 @@ import { LeftoverAsk } from '../components/Leftovers';
 import { MoveDayPicker, draggableClass, useDragToDay } from '../components/DragToDay';
 import Modal, { Field, inputClass, buttonClass, quietButtonClass, cardClass, errorMessage, toDateInput, fromDateInput, WeekNav, MoreTools } from '../components/ui';
 import { dateLocale, plural, t } from '../lang.js';
+import { saidAmount } from '../saidThings.js';
 
 const MEALS = ['breakfast', 'lunch', 'dinner', 'snack'];
 const cap = (s) => s[0].toUpperCase() + s.slice(1);
@@ -165,8 +166,8 @@ export default function Week() {
             {short.map((s) => (
               <li key={`${s.day}-${s.meal}-${s.label}`}>
                 {s.have === null
-                  ? t("{day} {meal}: {need} × {label}, which isn't in your things ({recipes})", { day: fromDateInput(s.day).toLocaleDateString(dateLocale(), { weekday: 'long' }), meal: t(s.meal), need: s.need, label: s.label, recipes: s.recipes.join(', ') })
-                  : t('{day} {meal}: {need} × {label}, and you have {have} ({recipes})', { day: fromDateInput(s.day).toLocaleDateString(dateLocale(), { weekday: 'long' }), meal: t(s.meal), need: s.need, label: s.label, have: s.have, recipes: s.recipes.join(', ') })}
+                  ? t("{day} {meal}: {need} × {label}, which isn't in your things ({recipes})", { day: fromDateInput(s.day).toLocaleDateString(dateLocale(), { weekday: 'long' }), meal: t(s.meal), need: saidAmount(s.need), label: s.label, recipes: s.recipes.join(', ') })
+                  : t('{day} {meal}: {need} × {label}, and you have {have} ({recipes})', { day: fromDateInput(s.day).toLocaleDateString(dateLocale(), { weekday: 'long' }), meal: t(s.meal), need: saidAmount(s.need), label: s.label, have: saidAmount(s.have), recipes: s.recipes.join(', ') })}
               </li>
             ))}
           </ul>

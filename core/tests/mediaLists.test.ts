@@ -260,6 +260,8 @@ it('upgrading from before lists: what was marked wanted is on its owner’s Want
   await db.run('DROP TABLE ai_removals');
   for (const column of ['may_remove', 'may_edit']) await db.run(`ALTER TABLE ai_connections DROP COLUMN ${column}`);
   await db.run('ALTER TABLE media_copies DROP COLUMN shelf_order');
+  await db.run('ALTER TABLE money_entries DROP COLUMN refund');
+  await db.run('ALTER TABLE upkeep_jobs DROP COLUMN due_day');
   await db.run('DROP TABLE allergen_swaps');
   await db.run('DROP TABLE allergen_words');
   await db.run('DROP TABLE allergen_watch');
@@ -362,7 +364,7 @@ it('upgrading from before lists: what was marked wanted is on its owner’s Want
   for (const table of ['upkeep_jobs', 'money_goals']) await db.run(`ALTER TABLE ${table} DROP COLUMN made_on`);
   await db.run('DROP TABLE helper_gives');
   await db.run('DROP TABLE helper_shares');
-  for (const column of ['kind', 'member_id', 'ends_on', 'made_by']) await db.run(`ALTER TABLE users DROP COLUMN ${column}`);
+  for (const column of ['kind', 'member_id', 'ends_on', 'made_by', 'turned_off_at']) await db.run(`ALTER TABLE users DROP COLUMN ${column}`);
   await db.run('PRAGMA user_version = 49');
   const title = async (who: number, name: string, wanted: number) =>
     (await db.run("INSERT INTO media (owner_id, type, title, wanted, created_at, updated_at) VALUES (?, 'film', ?, ?, 'now', 'now')", [who, name, wanted])).lastId;

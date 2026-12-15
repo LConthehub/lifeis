@@ -7,7 +7,8 @@
 //  2. CLASH: one English sentence with two different Spanish wordings in two lists.
 //  3. PLURAL: a plural() sentence whose Spanish is not { one, other }, or a t() sentence whose Spanish is.
 //  4. HOLES: a {name} in the English that the Spanish dropped, or one the Spanish made up.
-//  5. (--loose) LOOSE: text between tags, or in placeholder, title, aria-label or alt, that is not inside t().
+//  5. TOO LOOSE: a sentence with {1} holes (see said() in lang.js) that begins with a hole and has under 6 letters of its own: it would catch others.
+//  6. (--loose) LOOSE: text between tags, or in placeholder, title, aria-label or alt, that is not inside t().
 import fs from 'node:fs';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
@@ -26,6 +27,7 @@ for (const file of lists) {
   for (const [english, spanish] of Object.entries(list)) {
     if (english in words && JSON.stringify(words[english].spanish) !== JSON.stringify(spanish)) problems.push(`CLASH ${path.basename(file)} and ${words[english].file}: ${JSON.stringify(english)}`);
     words[english] = { spanish, file: path.basename(file) };
+    if (/^\W*\{\d+\}/.test(english) && english.replace(/\{\d+\}|[^A-Za-z]/g, '').length < 6) problems.push(`TOO LOOSE ${path.basename(file)}: ${JSON.stringify(english)}`);
   }
 }
 

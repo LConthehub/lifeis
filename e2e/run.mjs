@@ -92,6 +92,7 @@ const SUITE = [
   { specs: ['keys'] },
   { specs: ['assistant'] },
   { specs: ['claude-chat'] },
+  { specs: ['ask-photo'], account: TRIAL },
   { specs: ['connector'] },
   { specs: ['privacy-check'] },
   // Clearing the screen when idle and Hide now, with a sign-in; and the same in the phone app's own pages. The calendar's Remove.
@@ -165,6 +166,7 @@ const SUITE = [
   { specs: ['tags'], account: TRIAL },
   { specs: ['garden'], account: TRIAL, fixtures: [['openmeteo', 8103]], env: { OPEN_METEO_API: 'http://127.0.0.1:8103', OPEN_METEO_ARCHIVE_API: 'http://127.0.0.1:8103' } },
   { specs: ['touch-targets'], account: TRIAL },
+  { specs: ['unreached'], account: TRIAL },
   { specs: ['browser-demo'], files: 'frontend/dist-demo' },
   { specs: ['trial'], phone: true },
   { specs: ['unlock'], phone: true },

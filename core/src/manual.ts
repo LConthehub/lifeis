@@ -165,7 +165,7 @@ export function manual(db: Db, owner: number, clock: Clock = () => new Date()) {
 export async function manualFor(db: Db, token: string, clock: Clock = () => new Date()): Promise<SharedManual | null> {
   if (!/^[0-9a-f]{64}$/.test(token)) return null;
   const row = await db.get<{ owner_id: number; expires_on: string | null; pets: number }>(
-    'SELECT owner_id, expires_on, pets FROM manual_shares WHERE token = ?', [token]);
+    'SELECT s.owner_id, s.expires_on, s.pets FROM manual_shares s JOIN users u ON u.id = s.owner_id WHERE s.token = ? AND u.turned_off_at IS NULL', [token]);
   if (!row || (row.expires_on !== null && row.expires_on < todayOf(clock))) return null;
   const entries = (await entriesOf(db, row.owner_id)).filter((e) => !e.private);
   return {

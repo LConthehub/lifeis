@@ -22,6 +22,7 @@
 import type { Db, Queries } from './db.ts';
 import { allIn, atomic } from './db.ts';
 import { Problem } from './problem.ts';
+import { isTurnedOff } from './turnOff.ts';
 import { sharing, within } from './household.ts';
 import { holidays } from './holidays.ts';
 import { reminders, zoneNow, type Channel, type Digest, type ReminderTools } from './reminders.ts';
@@ -365,6 +366,7 @@ export async function prepDue(db: Db, now: Date, tools: ReminderTools): Promise<
     const theirs = reminders(db, row.user_id, clock, tools);
     const s = await theirs.settings();
     if (!s.email && !s.ntfy && !s.push) continue;
+    if (await isTurnedOff(db, row.user_id)) continue;
     let here: { day: string; time: string };
     try { here = zoneNow(now, s.zone); } catch { continue; }
     const mine = prep(db, row.user_id, Object.assign(() => now, { today: () => here.day }));

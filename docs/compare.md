@@ -9,7 +9,8 @@ Everything about the other apps comes from each app's own site, checked on Nov 2
 - **Where data lives:** on your phone, or on a computer you run at home. It is encrypted. There is no Life Is cloud, so nobody else holds a copy.
 - **Price:** free on your own computer, with every part included. The phone app keeps the kitchen free for good, then every other part is free for 14 days and unlocks with one payment of $14.99 through Google Play, for that phone. A Windows version is coming later, for $5 more, once. No subscription.
 - **Platforms:** any web browser (including on an iPhone, through a Life Is you run), and an Android app that is being tested. There is no iPhone app yet.
-- **What it covers:** recipes kept as you wrote them, the week's meals, a grocery list that knows your pantry and what things cost; things and places with receipts and warranties, QR stickers for shelves, upkeep, chores, routines and workouts, pets, a House Manual; a monthly budget; a calendar, projects, plans, holidays and trips; medicines, caring for a parent, a garden; books, films, music and games.
+- **AI:** optional, and off until you set it up. Bring your own: a local AI or a cloud model of your choice. No AI costs are built into the price, and there are no ads, ever.
+- **What it covers:** recipes kept as you wrote them, the week's meals (with a two-week dinner plan from your pantry), a grocery list that knows your pantry and what things cost, and allergy word checks on recipes and labels; things and places with receipts and warranties, QR stickers for shelves, upkeep, chores, routines and workouts, pets, a House Manual; a monthly budget; a calendar, projects, plans, holidays and trips; medicines, caring for a parent, a garden; books, films, music and games. On a Life Is you run: sign-ins for kids and helpers, a family screen for a shared tablet or computer, and Home Assistant.
 
 ## HomeBox
 
@@ -27,7 +28,7 @@ A self-hosted "groceries and household management" tool. It tracks food stock, m
 
 - **Choose Grocy if** you want the most detailed food stock tracking, with minimum amounts, due dates and an API, and you are happy to run a server.
 - **Choose Life Is if** you want food to sit beside the rest of the home (things, upkeep, money), and you want a phone app that works without any server.
-- **Where Life Is lacks:** Grocy has a larger set of add-ons and community apps. Life Is has a REST API too, and a Home Assistant integration that reads chores, groceries and low pantry foods, but nothing that changes Life Is from Home Assistant yet.
+- **Where Life Is lacks:** Grocy has a larger set of add-ons and community apps. Life Is has a REST API too, with API keys, and a Home Assistant integration (through HACS) that shows chores, the grocery list and low pantry foods. It can add, check off and remove grocery items, and check movies out and in, when you allow it.
 
 Checked: https://grocy.info/
 
@@ -37,7 +38,7 @@ A self-hosted recipe manager and meal planner. It imports recipes from websites,
 
 - **Choose Mealie if** recipes and meal plans are all you need, you cook for a group of people, and you want a polished recipe site on your own server.
 - **Choose Life Is if** you also want the pantry, prices by store, and the rest of the home in the same place, or you want it on a phone with no server.
-- **Where Life Is lacks:** Mealie has a REST API and a longer record as a recipe site. Life Is can read recipes pasted as text or as recipe JSON.
+- **Where Life Is lacks:** Mealie has a longer record as a recipe site. Life Is can read recipes pasted as text or as recipe JSON.
 
 Checked: https://mealie.io/
 
@@ -102,7 +103,7 @@ Checked: https://www.icollecteverything.com/
 - No iPhone app yet. An iPhone can use a Life Is you run, through the browser.
 - No live sharing between phones unless you run Life Is on a computer at home.
 - Newer than most of these apps, with fewer users and no add-on ecosystem.
-- No general API for other programs, only a few short voice requests (add to the grocery list, ask what is for dinner).
+- Fewer ways in for other programs than the older apps here. There are API keys, webhooks, a Home Assistant integration and a connector for AI apps, but no plugin system.
 
 ## How this was checked
 

@@ -3,7 +3,8 @@ import { Link, useNavigate } from 'react-router-dom';
 import axios from 'axios';
 import Icon from './Icon';
 import { buttonClass, quietButtonClass, cardClass, errorMessage, fromDateInput, inputClass, toDateInput } from './ui';
-import { dateLocale, t } from '../lang.js';
+import { dateLocale, plural, t } from '../lang.js';
+import { saidNext } from '../saidLines.js';
 
 const API = '/api/plans/holidays';
 /** "today", "tomorrow", or "Thu, Nov 26 · in 23 days", like the other lines on Home. */
@@ -11,7 +12,7 @@ const when = (card) => {
   if (card.days_until === null) return '';
   if (card.days_until === 0) return t('today');
   if (card.days_until === 1) return t('tomorrow');
-  if (!card.day) return t('in {n} days', { n: card.days_until });
+  if (!card.day) return plural(card.days_until, 'in {n} day', 'in {n} days');
   const date = fromDateInput(card.day).toLocaleDateString(dateLocale(), { weekday: 'short', day: 'numeric', month: 'short' });
   return t('{date} · in {n} days', { date, n: card.days_until });
 };
@@ -51,8 +52,8 @@ export function HolidayRow({ card, onChange }) {
   return (
     <li className="space-y-1 text-sm" data-holiday-card={card.stage}>
       <Link to={card.link} className="flex min-h-11 items-center hover:underline">{heading}</Link>
-      {card.stage === 'planning' && <p className="pl-6 text-xs text-gray-600 dark:text-life-200">{t('Next: {step}', { step: card.next })}</p>}
-      {card.stage === 'take_down' && <p className="pl-6 text-xs text-gray-600 dark:text-life-200">{card.next}</p>}
+      {card.stage === 'planning' && <p className="pl-6 text-xs text-gray-600 dark:text-life-200">{t('Next: {step}', { step: saidNext(card.next) })}</p>}
+      {card.stage === 'take_down' && <p className="pl-6 text-xs text-gray-600 dark:text-life-200">{saidNext(card.next)}</p>}
       {card.stage === 'start' && (
         <div className="pl-6">
           <button type="button" onClick={() => run(async () => { const { data } = await axios.post(`${API}/${card.holiday_id}/years`, {}); navigate(`/plans/${data.plan_id}`); })} className={`${quietButtonClass} min-h-[44px]`}>{t("Start this year's from last year's")}</button>
@@ -68,7 +69,7 @@ export function HolidayRow({ card, onChange }) {
       )}
       {card.stage === 'next_date' && (
         <form className="flex flex-wrap items-end gap-2 pl-6" onSubmit={(e) => { e.preventDefault(); run(async () => { const { data } = await axios.post(`${API}/${card.holiday_id}/years`, { day }); navigate(`/plans/${data.plan_id}`); }); }}>
-          <label className="text-xs font-medium text-gray-600 dark:text-life-200">{card.next}
+          <label className="text-xs font-medium text-gray-600 dark:text-life-200">{saidNext(card.next)}
             <input type="date" required value={day} onChange={(e) => setDay(e.target.value)} className={`${inputClass} mt-1 min-h-[44px]`} />
           </label>
           <button type="submit" className={`${buttonClass} min-h-[44px]`}>{t('Start it')}</button>

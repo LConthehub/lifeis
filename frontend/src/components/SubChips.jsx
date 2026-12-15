@@ -1,5 +1,6 @@
 import { Link, useLocation } from 'react-router-dom';
 import { held } from '../storeHold.js';
+import { t } from '../lang.js';
 
 /**
  * A row of chips at the top of a page that holds more than one part (Routines and Measures, Plans with its
@@ -9,12 +10,12 @@ import { held } from '../storeHold.js';
 export default function SubChips({ items, label }) {
   const { pathname } = useLocation();
   return (
-    <nav className="flex flex-wrap gap-1.5 print:hidden" aria-label={label}>
+    <nav className="flex flex-wrap gap-1.5 print:hidden" aria-label={label ? t(label) : label}>
       {items.filter(([to]) => !held(to)).map(([to, text]) => {
         const on = pathname === to;
         return (
           <Link key={to} to={to} aria-current={on ? 'page' : undefined}
-            className={`flex min-h-[44px] items-center rounded-full px-4 py-2 text-sm ${on ? 'bg-life-600 text-white' : 'bg-card text-life-700 ring-1 ring-life-100 hover:bg-life-50 dark:bg-life-800 dark:text-life-100 dark:ring-life-700'}`}>{text}</Link>
+            className={`flex min-h-[44px] items-center rounded-full px-4 py-2 text-sm ${on ? 'bg-life-600 text-white' : 'bg-card text-life-700 ring-1 ring-life-100 hover:bg-life-50 dark:bg-life-800 dark:text-life-100 dark:ring-life-700'}`}>{t(text)}</Link>
         );
       })}
     </nav>

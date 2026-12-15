@@ -19,6 +19,7 @@ services:
     environment:
       SESSION_IDLE_MINUTES: "15"
       TRUSTED_PROXY: ""
+      TZ: ""
     extra_hosts:
       - "host.docker.internal:host-gateway"
     x-casaos:
@@ -40,6 +41,9 @@ services:
         - container: TRUSTED_PROXY
           description:
             en_US: The address or range of a proxy in front of Life Is. Leave empty if you have none.
+        - container: TZ
+          description:
+            en_US: Your time zone, such as America/Chicago or Europe/London. Left empty, Life Is counts the day in UTC, so evening chores read as tomorrow's.
 x-casaos:
   id: living.lifeis.app
   main: lifeis

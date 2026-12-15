@@ -1,15 +1,15 @@
 import { useEffect, useMemo, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import axios from 'axios';
-import { LIBRARIES, TYPES, piecesWord } from './Media';
+import { LIBRARIES, TYPES, piecesCount } from './Media';
 import { formatGroupName, inFormatGroup } from '../components/formatGroups';
 import { SORTS, collectionTotals, dollarsField, dollarsText, labelKey, sortTitles } from '../components/collectionTools';
 import { buttonClass, cardClass, quietButtonClass, errorMessage } from '../components/ui';
 import PrintFrame, { PrintStyleChoice } from '../print/PrintFrame';
-import { dateLocale } from '../lang.js';
+import { dateLocale, plural, t } from '../lang.js';
+import { saidFormat, saidFormatGroup } from '../saidThings.js';
 
 const control = 'min-h-[44px]';
-const plural = (n, one, many) => `${n} ${n === 1 ? one : many}`;
 const COLUMNS = [['creator', 'Creator'], ['year', 'Year'], ['formats', 'Formats'], ['where', 'Where it is'], ['lent', 'Lent to'], ['cost', 'Cost'], ['worth', 'Worth']];
 const LABELS = { title: 'Title', ...Object.fromEntries(COLUMNS) };
 const NO_PLACE = 'No place yet';
@@ -26,8 +26,8 @@ const PRINT_RULES = `
   .list-sheet tr { padding: 6px 0; }
   .list-sheet td { display: flex; gap: 8px; padding: 1px 0; text-align: left !important; }
   .list-sheet td::before { content: attr(data-label); min-width: 5.5rem; font-weight: 600; color: #444; }
-  .list-sheet td[data-label="Title"] { font-weight: 600; }
-  .list-sheet td[data-label="Title"]::before { display: none; }
+  .list-sheet td[data-label="${t('Title')}"] { font-weight: 600; }
+  .list-sheet td[data-label="${t('Title')}"]::before { display: none; }
 }
 @media print {
   @page { margin: 0.6in; }
@@ -47,7 +47,7 @@ export const csvText = (rows) => `﻿${rows.map((r) => r.map(csvCell).join(','))
 
 const formatsText = (m) => m.formats.map((f) => {
   const n = m.pieces?.[f];
-  return n >= 2 ? `${f} (${n} ${piecesWord(f).many})` : f;
+  return n >= 2 ? `${saidFormat(f)} (${piecesCount(f, n)})` : saidFormat(f);
 }).join('; ');
 const pad = (n) => String(n).padStart(2, '0');
 const today = () => { const d = new Date(); return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`; };
@@ -108,7 +108,7 @@ export default function CollectionPrint() {
   }, [shown, needsPlaces]); // eslint-disable-line react-hooks/exhaustive-deps
 
   if (titles === null) return null;
-  if (titles === false) return <p className="text-sm text-gray-600 dark:text-life-200">The list couldn't be made just now.</p>;
+  if (titles === false) return <p className="text-sm text-gray-600 dark:text-life-200">{t("The list couldn't be made just now.")}</p>;
 
   const waiting = needsPlaces && shown.some((m) => places[m.id] === undefined);
   const columns = ['title', ...COLUMNS.map(([id]) => id).filter((id) => picked[id])];
@@ -132,24 +132,26 @@ export default function CollectionPrint() {
     return names.map((name) => ({ name, rows: by.get(name) }));
   })();
   const totals = collectionTotals(shown);
+  // A group named for a kind or for "No place yet" is translated; a place's own name is not.
+  const shownName = (name) => (group === 'type' || name === NO_PLACE ? t(name) : name);
 
   const describe = [
-    type ? TYPES.find(([id]) => id === type)?.[1] : 'Everything', format && formatGroupName(type, format), show === 'wanted' && 'Wanted', show === 'lent' && 'Checked out',
-    q && `matching “${q}”`, genre && `genre ${genre}`, (lo !== null || hi !== null) && `years ${lo ?? 'any'} to ${hi ?? 'any'}`,
+    type ? t(TYPES.find(([id]) => id === type)?.[1]) : t('Everything'), format && saidFormatGroup(formatGroupName(type, format)), show === 'wanted' && t('Wanted'), show === 'lent' && t('Checked out'),
+    q && t('matching “{q}”', { q }), genre && t('genre {genre}', { genre }), (lo !== null || hi !== null) && t('years {from} to {to}', { from: lo ?? t('any'), to: hi ?? t('any') }),
   ].filter(Boolean).join(' · ');
 
   const save = async () => {
     setProblem(''); setSaving(true);
     try {
-      const rows = [columns.map((id) => LABELS[id])];
+      const rows = [columns.map((id) => t(LABELS[id]))];
       for (const g of groups) for (const m of g.rows) rows.push(columns.map((id) => plain(m, id)));
       if (total) {
-        rows.push(columns.map((id) => (id === 'title' ? `Total: ${plural(totals.titles, 'title', 'titles')}` : id === 'cost' ? dollarsField(totals.cost_cents) : id === 'worth' ? dollarsField(totals.worth_cents) : '')));
+        rows.push(columns.map((id) => (id === 'title' ? plural(totals.titles, 'Total: {n} title', 'Total: {n} titles') : id === 'cost' ? dollarsField(totals.cost_cents) : id === 'worth' ? dollarsField(totals.worth_cents) : '')));
       }
       const bytes = new TextEncoder().encode(csvText(rows));
       const { handOver } = await import('../device/handOver.js');
       await handOver(bytes, `collection-list-${today()}.csv`);
-    } catch (err) { setProblem(errorMessage(err, "The spreadsheet couldn't be made just now")); }
+    } catch (err) { setProblem(errorMessage(err, t("The spreadsheet couldn't be made just now"))); }
     setSaving(false);
   };
 
@@ -161,64 +163,64 @@ export default function CollectionPrint() {
     <div className="space-y-4">
       <style>{PRINT_RULES}</style>
       <div className="space-y-3 print:hidden">
-        <Link to={back} className="inline-flex min-h-[44px] items-center text-sm text-life-600 hover:underline dark:text-life-200">← Collection</Link>
-        <h1 className="text-xl font-semibold text-life-800 dark:text-life-50">Print or save a list</h1>
-        <p className="text-sm text-gray-600 dark:text-life-100">A plain list of what the Collection page was showing, for insurance, a move, or to take to a store. It is made here on your own Life Is and goes nowhere unless you send it.</p>
-        <section className={`${cardClass} space-y-3`} aria-label="What goes in the list">
-          <h2 className="font-semibold text-life-800 dark:text-life-50">Choose what goes in it</h2>
+        <Link to={back} className="inline-flex min-h-[44px] items-center text-sm text-life-600 hover:underline dark:text-life-200">{t('← Collection')}</Link>
+        <h1 className="text-xl font-semibold text-life-800 dark:text-life-50">{t('Print or save a list')}</h1>
+        <p className="text-sm text-gray-600 dark:text-life-100">{t('A plain list of what the Collection page was showing, for insurance, a move, or to take to a store. It is made here on your own Life Is and goes nowhere unless you send it.')}</p>
+        <section className={`${cardClass} space-y-3`} aria-label={t('What goes in the list')}>
+          <h2 className="font-semibold text-life-800 dark:text-life-50">{t('Choose what goes in it')}</h2>
           <fieldset className="space-y-0">
-            <legend className="text-xs font-medium text-gray-600 dark:text-life-200">Columns</legend>
-            <p className="text-xs text-gray-500 dark:text-life-300">The title is always there.</p>
+            <legend className="text-xs font-medium text-gray-600 dark:text-life-200">{t('Columns')}</legend>
+            <p className="text-xs text-gray-500 dark:text-life-300">{t('The title is always there.')}</p>
             <ul className="grid grid-cols-2 gap-x-4 sm:grid-cols-4">
               {COLUMNS.map(([id, label]) => (
                 <li key={id}><label className={`flex ${control} items-center gap-2 text-sm text-gray-800 dark:text-life-50`}>
-                  <input type="checkbox" checked={picked[id]} onChange={(e) => setPicked({ ...picked, [id]: e.target.checked })} className="h-5 w-5 flex-none accent-life-600" /> {label}
+                  <input type="checkbox" checked={picked[id]} onChange={(e) => setPicked({ ...picked, [id]: e.target.checked })} className="h-5 w-5 flex-none accent-life-600" /> {t(label)}
                 </label></li>
               ))}
             </ul>
           </fieldset>
           <fieldset>
-            <legend className="text-xs font-medium text-gray-600 dark:text-life-200">Group by</legend>
-            {[['none', 'Nothing: one list'], ['type', 'Type (films, books and so on)'], ['place', 'Where it is kept']].map(([id, label]) => (
+            <legend className="text-xs font-medium text-gray-600 dark:text-life-200">{t('Group by')}</legend>
+            {[['none', t('Nothing: one list')], ['type', t('Type (films, books and so on)')], ['place', t('Where it is kept')]].map(([id, label]) => (
               <label key={id} className={`flex ${control} items-center gap-2 text-sm text-gray-800 dark:text-life-50`}>
                 <input type="radio" name="group" checked={group === id} onChange={() => setGroup(id)} className="h-5 w-5 flex-none accent-life-600" /> {label}
               </label>
             ))}
           </fieldset>
           <label className={`flex ${control} items-center gap-2 text-sm text-gray-800 dark:text-life-50`}>
-            <input type="checkbox" checked={total} onChange={(e) => setTotal(e.target.checked)} className="h-5 w-5 flex-none accent-life-600" /> A total at the bottom
+            <input type="checkbox" checked={total} onChange={(e) => setTotal(e.target.checked)} className="h-5 w-5 flex-none accent-life-600" /> {t('A total at the bottom')}
           </label>
           <p className="text-xs text-gray-600 dark:text-life-200" role="status">
-            {none ? 'Nothing matches those filters.' : `${plural(shown.length, 'title', 'titles')}: ${describe}.`}{waiting ? ' Looking up where each one is kept…' : ''}
+            {none ? t('Nothing matches those filters.') : t('{titles}: {describe}.', { titles: plural(shown.length, '{n} title', '{n} titles'), describe })}{waiting ? ` ${t('Looking up where each one is kept…')}` : ''}
           </p>
           <PrintStyleChoice />
           <div className="flex flex-wrap gap-2">
-            <button type="button" disabled={none || waiting} onClick={() => window.print()} className={`${buttonClass} ${control}`}>Print or save as PDF</button>
-            <button type="button" disabled={none || waiting || saving} onClick={save} className={`${quietButtonClass} ${control}`}>{saving ? 'Making it…' : 'Save as spreadsheet'}</button>
+            <button type="button" disabled={none || waiting} onClick={() => window.print()} className={`${buttonClass} ${control}`}>{t('Print or save as PDF')}</button>
+            <button type="button" disabled={none || waiting || saving} onClick={save} className={`${quietButtonClass} ${control}`}>{saving ? t('Making it…') : t('Save as spreadsheet')}</button>
           </div>
           {problem && <p className="text-sm text-red-600" role="alert">{problem}</p>}
         </section>
       </div>
 
       {/* The sheet itself: black on white whatever the page's colors. */}
-      <PrintFrame phrase="Life is full" title="Collection" className="list-sheet space-y-4 rounded-xl bg-card print:bg-white p-4 text-black sm:p-6" aria-label="The list">
+      <PrintFrame phrase={t('Life is full')} title={t('Collection')} className="list-sheet space-y-4 rounded-xl bg-card print:bg-white p-4 text-black sm:p-6" aria-label={t('The list')}>
         <header>
-          <p className="text-sm text-gray-700" data-filters>{describe} · sorted by: {SORTS.find(([id]) => id === sort)?.[1]}</p>
-          <p className="text-sm text-gray-700">Made on {dayText()}</p>
+          <p className="text-sm text-gray-700" data-filters>{describe} · {t('sorted by: {sort}', { sort: t(SORTS.find(([id]) => id === sort)?.[1]) })}</p>
+          <p className="text-sm text-gray-700">{t('Made on {day}', { day: dayText() })}</p>
         </header>
-        {none && <p className="text-sm text-gray-600">Nothing matches those filters.</p>}
+        {none && <p className="text-sm text-gray-600">{t('Nothing matches those filters.')}</p>}
         {groups.map((g) => (
-          <section key={g.name ?? 'all'} aria-label={g.name ?? 'The list'} data-group={g.name ?? undefined}>
-            {g.name !== null && <h3 className="border-b-2 border-gray-800 pb-0.5 font-semibold">{g.name} <span className="text-xs font-normal text-gray-700">{plural(g.rows.length, 'title', 'titles')}</span></h3>}
+          <section key={g.name ?? 'all'} aria-label={g.name === null ? t('The list') : shownName(g.name)} data-group={g.name ?? undefined}>
+            {g.name !== null && <h3 className="border-b-2 border-gray-800 pb-0.5 font-semibold">{shownName(g.name)} <span className="text-xs font-normal text-gray-700">{plural(g.rows.length, '{n} title', '{n} titles')}</span></h3>}
             {g.rows.length > 0 && (
               <table className="w-full text-left text-xs sm:text-sm">
                 <thead><tr className="text-[11px] text-gray-700">
-                  {columns.map((id) => <th key={id} scope="col" className={`py-1 font-medium ${id === 'cost' || id === 'worth' ? 'text-right' : 'pr-2'}`}>{LABELS[id]}</th>)}
+                  {columns.map((id) => <th key={id} scope="col" className={`py-1 font-medium ${id === 'cost' || id === 'worth' ? 'text-right' : 'pr-2'}`}>{t(LABELS[id])}</th>)}
                 </tr></thead>
                 <tbody>
                   {g.rows.map((m) => (
                     <tr key={m.id} className="border-t border-gray-300 align-top" data-row>
-                      {columns.map((id) => <td key={id} data-label={LABELS[id]} className={cellClass(id)}>{text(m, id)}</td>)}
+                      {columns.map((id) => <td key={id} data-label={t(LABELS[id])} className={cellClass(id)}>{text(m, id)}</td>)}
                     </tr>
                   ))}
                 </tbody>
@@ -228,11 +230,11 @@ export default function CollectionPrint() {
         ))}
         {total && !none && (
           <p className="border-t-2 border-gray-800 pt-1 text-sm font-semibold" data-total>
-            Total: {plural(totals.titles, 'title', 'titles')}
-            {picked.cost ? ` · cost ${dollarsText(totals.cost_cents)}` : ''}{picked.worth ? ` · worth ${dollarsText(totals.worth_cents)}` : ''}
+            {plural(totals.titles, 'Total: {n} title', 'Total: {n} titles')}
+            {picked.cost ? ` · ${t('cost {amount}', { amount: dollarsText(totals.cost_cents) })}` : ''}{picked.worth ? ` · ${t('worth {amount}', { amount: dollarsText(totals.worth_cents) })}` : ''}
           </p>
         )}
-        {total && !none && picked.worth && <p className="text-xs text-gray-700">A copy is counted at the value you gave it, or at what it cost when no value was given.</p>}
+        {total && !none && picked.worth && <p className="text-xs text-gray-700">{t('A copy is counted at the value you gave it, or at what it cost when no value was given.')}</p>}
       </PrintFrame>
     </div>
   );

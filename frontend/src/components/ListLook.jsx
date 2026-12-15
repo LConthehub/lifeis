@@ -2,24 +2,25 @@ import { useCallback, useEffect, useState } from 'react';
 import axios from 'axios';
 import { buttonClass, quietButtonClass, errorMessage } from './ui';
 import TypedMealsAdd, { typedMeals } from './TypedMeals';
-import { plural, t } from '../lang.js';
+import { plural, t, tIn } from '../lang.js';
+import { saidAmount } from '../saidThings.js';
 
 /** Whether a line goes on the list when nothing is changed: what is missing, and what Life Is can't be sure of. */
 const goesOn = (line) => line.group === 'buy' || (line.group === 'unsure' && line.why !== 'some');
 
 /** One short line on where a food stands. */
 function reason(line) {
-  if (line.why === 'short') return t('You have {have}. The week needs {need}.', { have: line.have, need: line.need });
+  if (line.why === 'short') return t('You have {have}. The week needs {need}.', { have: saidAmount(line.have), need: saidAmount(line.need) });
   if (line.why === 'out') return t('None left.');
   if (line.why === 'some') return t('You have some. Check how much.');
-  if (line.why === 'units') return t("You have {have}. That can't be compared with {need}.", { have: line.have, need: line.need });
-  if (line.why === 'enough') return t('You have {have}.', { have: line.have });
+  if (line.why === 'units') return t("You have {have}. That can't be compared with {need}.", { have: saidAmount(line.have), need: saidAmount(line.need) });
+  if (line.why === 'enough') return t('You have {have}.', { have: saidAmount(line.have) });
   if (line.why === 'staple') return t('Always in the house.');
   if (line.why === 'never') return t('Never bought.');
   return '';
 }
 
-const GROUPS = [['buy', t('To buy')], ['unsure', t('Not sure')], ['have', t('You have')]];
+const GROUPS = [['buy', t('To buy')], ['unsure', tIn('list', 'Not sure')], ['have', t('You have')]];
 
 /**
  * The look before the grocery list is made: every food the week's meals need, as to buy, not sure, or already in
@@ -90,14 +91,14 @@ export default function ListLook({ start, onDone, days = 7 }) {
                     <span className="min-w-0 flex-1 py-2.5">
                       <span className="flex items-baseline justify-between gap-2 text-sm text-gray-800 dark:text-life-50">
                         <span className="min-w-0 break-words">{line.name}{line.note && line.why !== 'units' && <span className="ml-1 text-xs text-gray-500 dark:text-life-300">({line.note})</span>}</span>
-                        <span className="shrink-0 text-gray-600 dark:text-life-200">{line.group === 'buy' ? line.amount : line.need}</span>
+                        <span className="shrink-0 text-gray-600 dark:text-life-200">{saidAmount(line.group === 'buy' ? line.amount : line.need)}</span>
                       </span>
                       <span className="block break-words text-xs text-gray-500 dark:text-life-300">{[reason(line), line.recipes.length > 0 && t('For {recipes}.', { recipes: line.recipes.join(', ') })].filter(Boolean).join(' ')}</span>
                     </span>
                   </label>
                   {line.maybe && (
                     <div className="mb-2 ml-10 rounded-lg bg-white px-3 py-2 dark:bg-life-900" data-look-ask>
-                      <p className="text-sm text-gray-800 dark:text-life-50">{t('Your pantry has {name}: {have}. Is that the same thing?', { name: line.maybe.name, have: line.maybe.have })}</p>
+                      <p className="text-sm text-gray-800 dark:text-life-50">{t('Your pantry has {name}: {have}. Is that the same thing?', { name: line.maybe.name, have: saidAmount(line.maybe.have) })}</p>
                       <div className="mt-2 flex flex-wrap gap-2">
                         <button type="button" disabled={busy} onClick={() => answer(line, true)} className={`${quietButtonClass} min-h-[44px]`}>{t('Same')}</button>
                         <button type="button" disabled={busy} onClick={() => answer(line, false)} className={`${quietButtonClass} min-h-[44px]`}>{t('Keep apart')}</button>

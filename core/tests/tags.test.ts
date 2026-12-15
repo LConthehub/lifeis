@@ -74,6 +74,8 @@ it('carries the old recipe tags over: one top-level tag for each word, each owne
   await db.run('DROP TABLE ai_removals');
   for (const column of ['may_remove', 'may_edit']) await db.run(`ALTER TABLE ai_connections DROP COLUMN ${column}`);
   await db.run('ALTER TABLE media_copies DROP COLUMN shelf_order');
+  await db.run('ALTER TABLE money_entries DROP COLUMN refund');
+  await db.run('ALTER TABLE upkeep_jobs DROP COLUMN due_day');
   await db.run('DROP TABLE allergen_swaps');
   await db.run('DROP TABLE allergen_words');
   await db.run('DROP TABLE allergen_watch');
@@ -197,7 +199,7 @@ it('carries the old recipe tags over: one top-level tag for each word, each owne
   await db.run('ALTER TABLE upkeep_jobs DROP COLUMN made_on'); // money_goals went with its whole table, above
   await db.run('DROP TABLE helper_gives');
   await db.run('DROP TABLE helper_shares');
-  for (const column of ['kind', 'member_id', 'ends_on', 'made_by']) await db.run(`ALTER TABLE users DROP COLUMN ${column}`);
+  for (const column of ['kind', 'member_id', 'ends_on', 'made_by', 'turned_off_at']) await db.run(`ALTER TABLE users DROP COLUMN ${column}`);
   await db.run('PRAGMA user_version = 38');
   const recipe = (who: number, title: string, list: string | null) =>
     db.run('INSERT INTO recipes (owner_id, title, tags, created_at, updated_at) VALUES (?, ?, ?, ?, ?)', [who, title, list, 'now', 'now']);

@@ -9,6 +9,9 @@ import { shrink } from '../components/shrink';
 import NameNowChoice from '../components/NameNowChoice';
 import { isVagueName } from '../components/vagueName';
 import { inputClass, buttonClass, quietButtonClass, cardClass, errorMessage } from '../components/ui';
+import { rich } from '../components/Rich';
+import { t } from '../lang.js';
+import { saidStarter } from '../saidThings.js';
 
 const iconFor = (type) => (hasIcon(type) ? type : 'other');
 // What a copy is on when the look-up didn't say.
@@ -77,58 +80,58 @@ export default function FillPlace() {
   const handle = async (code) => {
     const { data } = await axios.get('/api/things/scan', { params: { code } });
     if (data.kind === 'place') {
-      note({ icon: 'place', text: `Now filling ${data.place.path}`, tone: 'quiet' });
+      note({ icon: 'place', text: t('Now filling {place}', { place: data.place.path }), tone: 'quiet' });
       navigate(`/things/places/${data.place.id}/fill`, { replace: true });
       return;
     }
     if (data.kind === 'thing') {
       const it = data.item;
-      if (it.place_id === placeId) { note({ icon: it.icon || 'thing', text: it.name, note: 'already here', tone: 'quiet', item_id: it.id }); return; }
+      if (it.place_id === placeId) { note({ icon: it.icon || 'thing', text: it.name, note: t('already here'), tone: 'quiet', item_id: it.id }); return; }
       await axios.post(`/api/things/items/${it.id}/move`, { place_id: placeId });
-      note({ icon: it.icon || 'thing', text: it.name, note: it.place ? `moved here from ${it.place}` : 'put here', tone: 'moved', item_id: it.id });
+      note({ icon: it.icon || 'thing', text: it.name, note: it.place ? t('moved here from {place}', { place: it.place }) : t('put here'), tone: 'moved', item_id: it.id });
       return;
     }
     if (data.kind === 'copies') {
       const away = data.copies.find((c) => c.place_id !== placeId);
       const shown = data.copies[0];
-      if (!away) { note({ icon: iconFor(shown.type), text: shown.title, note: 'already here', tone: 'quiet', media_id: shown.media_id }); return; }
+      if (!away) { note({ icon: iconFor(shown.type), text: shown.title, note: t('already here'), tone: 'quiet', media_id: shown.media_id }); return; }
       await axios.post(`/api/media/copies/${away.copy_id}/move`, { place_id: placeId });
-      note({ icon: iconFor(away.type), text: away.title, note: away.place ? `moved here from ${away.place}` : 'put here', tone: 'moved', media_id: away.media_id });
+      note({ icon: iconFor(away.type), text: away.title, note: away.place ? t('moved here from {place}', { place: away.place }) : t('put here'), tone: 'moved', media_id: away.media_id });
       return;
     }
     if (data.kind === 'new-sticker') {
-      note({ icon: 'tag', text: 'A new sticker', note: 'what is it on?', tone: 'ask', ask: { code: data.code } });
+      note({ icon: 'tag', text: t('A new sticker'), note: t('what is it on?'), tone: 'ask', ask: { code: data.code } });
       return;
     }
     // Not yours yet: looked up if that's turned on, else a name is asked for, keeping the barcode.
     // A look-up can take a while, so the scan shows at once and its line is filled in when the answer comes.
     const looking = (data.isbn ? can?.books : can?.titles) && true;
-    const line = looking ? note({ icon: 'search', text: `Barcode ${data.barcode}`, note: 'looking it up…', tone: 'quiet' }) : null;
+    const line = looking ? note({ icon: 'search', text: t('Barcode {code}', { code: data.barcode }), note: t('looking it up…'), tone: 'quiet' }) : null;
     const say = (entry) => (line ? change(line, entry) : note(entry));
     let found = null;
     let trouble = null;
-    try { found = await lookUp(data.barcode, data.isbn); } catch (err) { trouble = errorMessage(err, "It couldn't be looked up just now"); }
+    try { found = await lookUp(data.barcode, data.isbn); } catch (err) { trouble = errorMessage(err, t("It couldn't be looked up just now")); }
     try {
       if (found && found.type !== 'other') {
         const format = found.type === 'book' ? bookFormat : (found.format || USUAL_FORMAT[found.type]);
         const { format: _f, ...start } = found;
         const made = await addTitle(start, format, data.barcode);
-        say({ icon: iconFor(found.type), text: found.title, note: `added · ${format}`, tone: 'added', media_id: made.id });
+        say({ icon: iconFor(found.type), text: found.title, note: t('added · {format}', { format: format ? t(format) : format }), tone: 'added', media_id: made.id });
         return;
       }
       if (found) {
         // A look-up name like "Green box" is kept, flagged, and the line asks for a better one.
         const vague = isVagueName(found.title);
         const made = await addThing(found.title, { barcode: data.barcode, ...(vague ? { needs_name: true } : {}) });
-        say({ icon: made.icon || 'thing', text: made.name, note: vague ? 'added, needs a name' : 'added', tone: 'added', item_id: made.id, photo: true, ...(vague ? { thing: made, naming: true } : {}) });
+        say({ icon: made.icon || 'thing', text: made.name, note: vague ? t('added, needs a name') : t('added'), tone: 'added', item_id: made.id, photo: true, ...(vague ? { thing: made, naming: true } : {}) });
         return;
       }
     } catch (err) {
-      say({ icon: 'warning', text: `Barcode ${data.barcode}`, note: errorMessage(err, "Couldn't put that here"), tone: 'trouble' });
+      say({ icon: 'warning', text: t('Barcode {code}', { code: data.barcode }), note: errorMessage(err, t("Couldn't put that here")), tone: 'trouble' });
       return;
     }
     // Not looked up is not the same as not known: say which, and ask its name either way.
-    say({ icon: 'unknown', text: `Barcode ${data.barcode}`, note: trouble ? `${trouble.replace(/\.$/, '')}. What is it?` : 'not known: what is it?', tone: 'ask', ask: { barcode: data.barcode, isbn: data.isbn } });
+    say({ icon: 'unknown', text: t('Barcode {code}', { code: data.barcode }), note: trouble ? t('{trouble}. What is it?', { trouble: trouble.replace(/\.$/, '') }) : t('not known: what is it?'), tone: 'ask', ask: { barcode: data.barcode, isbn: data.isbn } });
   };
 
   // One at a time, in the order they were scanned, and the same code twice in a moment only once.
@@ -138,7 +141,7 @@ export default function FillPlace() {
     last.current = { code, at: now };
     setTimeout(() => setRound((r) => r + 1), 900);
     if (same) return;
-    busy.current = busy.current.then(() => handle(code)).catch((err) => note({ icon: 'warning', text: code, note: errorMessage(err, "Couldn't put that here"), tone: 'trouble' }));
+    busy.current = busy.current.then(() => handle(code)).catch((err) => note({ icon: 'warning', text: code, note: errorMessage(err, t("Couldn't put that here")), tone: 'trouble' }));
   }, [placeId, kindId, bookFormat, can]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const typedIn = (e, later = false) => {
@@ -150,8 +153,8 @@ export default function FillPlace() {
     setVagueTyped(false);
     busy.current = busy.current.then(async () => {
       const made = await addThing(name, later ? { needs_name: true } : {});
-      note({ icon: made.icon || 'thing', text: made.name, note: later ? 'added, needs a name' : 'added', tone: 'added', item_id: made.id, photo: true });
-    }).catch((err) => note({ icon: 'warning', text: name, note: errorMessage(err, "Couldn't add that"), tone: 'trouble' }));
+      note({ icon: made.icon || 'thing', text: made.name, note: later ? t('added, needs a name') : t('added'), tone: 'added', item_id: made.id, photo: true });
+    }).catch((err) => note({ icon: 'warning', text: name, note: errorMessage(err, t("Couldn't add that")), tone: 'trouble' }));
   };
 
   /**
@@ -163,8 +166,8 @@ export default function FillPlace() {
       busy.current = busy.current.then(async () => {
         const made = await addThing('New thing', { needs_name: true });
         await axios.put(`/api/things/items/${made.id}/photo`, { data: await shrink(file) });
-        note({ icon: made.icon || 'thing', text: made.name, note: 'added with its photo', tone: 'added', item_id: made.id, thing: made, naming: true });
-      }).catch((err) => note({ icon: 'warning', text: 'A photo', note: errorMessage(err, "Couldn't put that here"), tone: 'trouble' }));
+        note({ icon: made.icon || 'thing', text: made.name, note: t('added with its photo'), tone: 'added', item_id: made.id, thing: made, naming: true });
+      }).catch((err) => note({ icon: 'warning', text: t('A photo'), note: errorMessage(err, t("Couldn't put that here")), tone: 'trouble' }));
     }
     if (camera.current) camera.current.value = '';
     if (gallery.current) gallery.current.value = '';
@@ -176,7 +179,7 @@ export default function FillPlace() {
   };
 
   if (!places || !kinds) return null;
-  if (!place) return <p className="text-sm text-gray-500 dark:text-life-300">That place isn't here anymore. It may have been deleted. <Link to="/things/places" className="underline">All places</Link></p>;
+  if (!place) return <p className="text-sm text-gray-500 dark:text-life-300">{t("That place isn't here anymore. It may have been deleted.")} <Link to="/things/places" className="underline">{t('All places')}</Link></p>;
   const lookupsOff = can?.available && (!can.books || !can.titles);
   const kind = kinds.find((k) => k.id === Number(kindId));
 
@@ -184,59 +187,59 @@ export default function FillPlace() {
     <div className="space-y-4">
       <Link to={`/things/places/${placeId}`} className="inline-flex min-h-11 items-center text-sm text-life-600 hover:underline dark:text-life-200">← {place.name}</Link>
       <div>
-        <h1 className="text-xl font-semibold text-life-800 dark:text-life-50">Filling {place.name}</h1>
+        <h1 className="text-xl font-semibold text-life-800 dark:text-life-50">{t('Filling {place}', { place: place.name })}</h1>
         {place.path !== place.name && <p className="text-xs text-gray-500 dark:text-life-300">{place.path}</p>}
         <p className="mt-1 text-sm text-gray-600 dark:text-life-100">
-          Scan each thing here, or type its name. What you already have is moved here; what's new is added. Scan another place's sticker to move on to it.
-          {' '}<Link to={`/things/places/${placeId}/walk`} className="underline">Walk through what's here</Link> to add photos, values and serial numbers.
+          {t("Scan each thing here, or type its name. What you already have is moved here; what's new is added. Scan another place's sticker to move on to it.")}
+          {' '}{rich(t('{walk} to add photos, values and serial numbers.'), { walk: <Link to={`/things/places/${placeId}/walk`} className="underline">{t("Walk through what's here")}</Link> })}
         </p>
       </div>
 
-      <section className={`${cardClass} grid gap-3 sm:grid-cols-3`} aria-label="How new things go in">
-        <label className="block space-y-1 text-xs font-medium text-gray-600 dark:text-life-200">Filling
+      <section className={`${cardClass} grid gap-3 sm:grid-cols-3`} aria-label={t('How new things go in')}>
+        <label className="block space-y-1 text-xs font-medium text-gray-600 dark:text-life-200">{t('Filling')}
           <PlacePicker value={placeId} places={places} onPlaces={setPlaces} onChange={(id) => id && navigate(`/things/places/${id}/fill`, { replace: true })} />
         </label>
-        <label className="block space-y-1 text-xs font-medium text-gray-600 dark:text-life-200">New things are
+        <label className="block space-y-1 text-xs font-medium text-gray-600 dark:text-life-200">{t('New things are')}
           <KindPicker value={kindId} kinds={kinds} onChange={(k) => { setKinds((list) => (list.some((x) => x.id === k.id) ? list : [...list, k])); setKindId(k.id); }} />
         </label>
-        <label className="block space-y-1 text-xs font-medium text-gray-600 dark:text-life-200">Books here are
+        <label className="block space-y-1 text-xs font-medium text-gray-600 dark:text-life-200">{t('Books here are')}
           <select value={bookFormat} onChange={(e) => setBookFormat(e.target.value)} className={inputClass}>
-            {['Paperback', 'Hardcover', 'Board book', 'Comic', 'Magazine'].map((f) => <option key={f}>{f}</option>)}
+            {['Paperback', 'Hardcover', 'Board book', 'Comic', 'Magazine'].map((f) => <option key={f} value={f}>{t(f)}</option>)}
           </select>
         </label>
       </section>
 
       {lookupsOff && (
         <div className="space-y-2 rounded-xl border border-life-200 p-3 text-sm text-gray-700 dark:border-life-700 dark:text-life-100">
-          <p>Turn on look-ups and scanned books, films, music and games fill themselves in. <span className="font-medium">What's sent:</span> only the number under each new barcode, to {[can.books ? null : can.service?.name, can.titles ? null : can.title_services?.name].filter(Boolean).join(' and ')}. No account, no key.</p>
-          <button type="button" onClick={turnOnLookups} className={quietButtonClass}>Turn look-ups on</button>
+          <p>{rich(t('Turn on look-ups and scanned books, films, music and games fill themselves in. {sent} only the number under each new barcode, to {services}. No account, no key.'), { sent: <span className="font-medium">{t("What's sent:")}</span>, services: [can.books ? null : can.service?.name, can.titles ? null : can.title_services?.name].filter(Boolean).join(` ${t('and')} `) })}</p>
+          <button type="button" onClick={turnOnLookups} className={quietButtonClass}>{t('Turn look-ups on')}</button>
         </div>
       )}
 
-      {!kind && <p className="text-sm text-gray-700 dark:text-life-100">Choose what new things are. Then scanning starts.</p>}
+      {!kind && <p className="text-sm text-gray-700 dark:text-life-100">{t('Choose what new things are. Then scanning starts.')}</p>}
       {kind && (
         <div className="grid gap-4 lg:grid-cols-2">
           <div className="space-y-3">
-            <div className={cardClass}><Scanner key={round} onCode={take} label="Point the camera at a barcode or a sticker" /></div>
-            <div className={`${cardClass} space-y-2`} aria-label="Snap photos">
-              <p className="text-sm text-gray-700 dark:text-life-100">Snap a photo of each thing. Each one is added here at once; name it now or later.</p>
-              <input ref={camera} type="file" accept="image/*" capture="environment" className="hidden" aria-label="Photo from the camera" onChange={(e) => snap(e.target.files)} />
-              <input ref={gallery} type="file" accept="image/*" multiple className="hidden" aria-label="Photos from the phone" onChange={(e) => snap(e.target.files)} />
+            <div className={cardClass}><Scanner key={round} onCode={take} label={t('Point the camera at a barcode or a sticker')} /></div>
+            <div className={`${cardClass} space-y-2`} aria-label={t('Snap photos')}>
+              <p className="text-sm text-gray-700 dark:text-life-100">{t('Snap a photo of each thing. Each one is added here at once; name it now or later.')}</p>
+              <input ref={camera} type="file" accept="image/*" capture="environment" className="hidden" aria-label={t('Photo from the camera')} onChange={(e) => snap(e.target.files)} />
+              <input ref={gallery} type="file" accept="image/*" multiple className="hidden" aria-label={t('Photos from the phone')} onChange={(e) => snap(e.target.files)} />
               <div className="grid grid-cols-2 gap-2">
-                <button type="button" onClick={() => camera.current?.click()} className={`${buttonClass} min-h-11`}><Icon of="scan" /> Snap a photo</button>
-                <button type="button" onClick={() => gallery.current?.click()} className={`${quietButtonClass} min-h-11`}>Pick photos</button>
+                <button type="button" onClick={() => camera.current?.click()} className={`${buttonClass} min-h-11`}><Icon of="scan" /> {t('Snap a photo')}</button>
+                <button type="button" onClick={() => gallery.current?.click()} className={`${quietButtonClass} min-h-11`}>{t('Pick photos')}</button>
               </div>
             </div>
             <form onSubmit={typedIn} className="flex gap-2">
-              <input ref={typedBox} value={typed} onChange={(e) => { setTyped(e.target.value); setVagueTyped(false); }} aria-label="Something with no barcode"
-                placeholder={`No barcode? Type it and press Enter: a new ${kind ? kind.name.toLowerCase() : 'thing'}`} className={inputClass} />
-              <button type="submit" disabled={!typed.trim()} className={buttonClass}>Add</button>
+              <input ref={typedBox} value={typed} onChange={(e) => { setTyped(e.target.value); setVagueTyped(false); }} aria-label={t('Something with no barcode')}
+                placeholder={t('No barcode? Type it and press Enter: a new {kind}', { kind: kind ? saidStarter(kind.name).toLowerCase() : t('thing') })} className={inputClass} />
+              <button type="submit" disabled={!typed.trim()} className={buttonClass}>{t('Add')}</button>
             </form>
             {vagueTyped && <NameNowChoice name={typed.trim()} onNameNow={() => { setVagueTyped(false); typedBox.current?.focus(); typedBox.current?.select(); }} onLater={(e) => typedIn(e, true)} />}
           </div>
-          <section className={cardClass} aria-label="What happened">
-            <h2 className="mb-2 font-semibold text-life-800 dark:text-life-50">This time <span className="text-sm font-normal text-gray-500 dark:text-life-300">{log.filter((e) => e.tone === 'added' || e.tone === 'moved').length || ''}</span></h2>
-            {log.length === 0 ? <p className="text-sm text-gray-500 dark:text-life-300">Nothing yet. Each scan shows up here.</p> : (
+          <section className={cardClass} aria-label={t('What happened')}>
+            <h2 className="mb-2 font-semibold text-life-800 dark:text-life-50">{t('This time')} <span className="text-sm font-normal text-gray-500 dark:text-life-300">{log.filter((e) => e.tone === 'added' || e.tone === 'moved').length || ''}</span></h2>
+            {log.length === 0 ? <p className="text-sm text-gray-500 dark:text-life-300">{t('Nothing yet. Each scan shows up here.')}</p> : (
               <ul className="divide-y divide-life-50 dark:divide-life-700">
                 {log.map((e) => <Row key={e.key} entry={e} onChange={(patch) => change(e.key, patch)} addThing={addThing} addTitle={addTitle} bookFormat={bookFormat} />)}
               </ul>
@@ -267,17 +270,17 @@ function Row({ entry, onChange, addThing, addTitle, bookFormat }) {
     try {
       if (as === 'thing') {
         const made = await addThing(name.trim(), { ...(entry.ask.code ? { code: entry.ask.code } : { barcode: entry.ask.barcode }), ...(later ? { needs_name: true } : {}) });
-        onChange({ icon: made.icon || 'thing', text: made.name, note: later ? 'added, needs a name' : 'added', tone: 'added', item_id: made.id, ask: null, photo: true });
+        onChange({ icon: made.icon || 'thing', text: made.name, note: later ? t('added, needs a name') : t('added'), tone: 'added', item_id: made.id, ask: null, photo: true });
       } else {
         const format = as === 'book' ? bookFormat : USUAL_FORMAT[as];
         const made = await addTitle({ type: as, title: name.trim() }, format, entry.ask.barcode ?? null);
-        onChange({ icon: iconFor(as), text: made.title, note: `added · ${format}`, tone: 'added', media_id: made.id, ask: null });
+        onChange({ icon: iconFor(as), text: made.title, note: t('added · {format}', { format: format ? t(format) : format }), tone: 'added', media_id: made.id, ask: null });
       }
-    } catch (err) { setError(errorMessage(err, "Couldn't add that")); }
+    } catch (err) { setError(errorMessage(err, t("Couldn't add that"))); }
   };
   const photo = async (file) => {
     if (!file) return;
-    try { await axios.put(`/api/things/items/${entry.item_id}/photo`, { data: await shrink(file) }); onChange({ photo: 'kept' }); } catch (err) { setError(errorMessage(err, "The photo couldn't be kept")); }
+    try { await axios.put(`/api/things/items/${entry.item_id}/photo`, { data: await shrink(file) }); onChange({ photo: 'kept' }); } catch (err) { setError(errorMessage(err, t("The photo couldn't be kept"))); }
   };
 
   const rename = async (e) => {
@@ -286,10 +289,10 @@ function Row({ entry, onChange, addThing, addTitle, bookFormat }) {
     if (!text) { onChange({ naming: false }); return; }
     setError('');
     try {
-      const t = entry.thing;
-      await axios.put(`/api/things/items/${entry.item_id}`, { name: text, quantity: t.quantity, unit: t.unit, place_id: t.place_id, low_at: t.low_at, note: t.note, values: t.values });
-      onChange({ text, naming: false, note: 'added, named' });
-    } catch (err) { setError(errorMessage(err, "Couldn't keep the name")); }
+      const thing = entry.thing;
+      await axios.put(`/api/things/items/${entry.item_id}`, { name: text, quantity: thing.quantity, unit: thing.unit, place_id: thing.place_id, low_at: thing.low_at, note: thing.note, values: thing.values });
+      onChange({ text, naming: false, note: t('added, named') });
+    } catch (err) { setError(errorMessage(err, t("Couldn't keep the name"))); }
   };
 
   const link = entry.item_id ? `/things/${entry.item_id}` : entry.media_id ? `/media/${entry.media_id}` : null;
@@ -303,25 +306,25 @@ function Row({ entry, onChange, addThing, addTitle, bookFormat }) {
         {entry.item_id && entry.photo && (
           <>
             <input ref={picker} type="file" accept="image/*" capture="environment" className="hidden" onChange={(e) => photo(e.target.files?.[0])} />
-            <button type="button" onClick={() => picker.current?.click()} aria-label={`A photo of ${entry.text}`} className="flex min-h-11 min-w-11 items-center justify-center rounded px-1.5 text-base"><Icon of={entry.photo === 'kept' ? 'photo' : 'scan'} size={22} /></button>
+            <button type="button" onClick={() => picker.current?.click()} aria-label={t('A photo of {name}', { name: entry.text })} className="flex min-h-11 min-w-11 items-center justify-center rounded px-1.5 text-base"><Icon of={entry.photo === 'kept' ? 'photo' : 'scan'} size={22} /></button>
           </>
         )}
       </div>
       {entry.ask && (
         <form onSubmit={give} className="flex flex-wrap gap-2">
           {!entry.ask.code && (
-            <select value={as} onChange={(e) => setAs(e.target.value)} aria-label="What it is" className="rounded-lg border border-life-200 bg-card px-2 py-1.5 text-sm dark:border-life-700 dark:bg-life-800 dark:text-life-50">
-              <option value="thing">A thing</option><option value="book">A book</option><option value="film">A film</option><option value="music">Music</option><option value="game">A game</option>
+            <select value={as} onChange={(e) => setAs(e.target.value)} aria-label={t('What it is')} className="rounded-lg border border-life-200 bg-card px-2 py-1.5 text-sm dark:border-life-700 dark:bg-life-800 dark:text-life-50">
+              <option value="thing">{t('A thing')}</option><option value="book">{t('A book')}</option><option value="film">{t('A film')}</option><option value="music">{t('Music')}</option><option value="game">{t('A game')}</option>
             </select>
           )}
-          <input ref={nameBox} autoFocus value={name} onChange={(e) => { setName(e.target.value); setAsking(false); }} aria-label="Its name" placeholder="Its name" className={`${inputClass} min-w-0 flex-1`} />
-          <button type="submit" disabled={!name.trim()} className={quietButtonClass}>Add</button>
+          <input ref={nameBox} autoFocus value={name} onChange={(e) => { setName(e.target.value); setAsking(false); }} aria-label={t('Its name')} placeholder={t('Its name')} className={`${inputClass} min-w-0 flex-1`} />
+          <button type="submit" disabled={!name.trim()} className={quietButtonClass}>{t('Add')}</button>
         </form>
       )}
       {entry.naming && (
         <form onSubmit={rename} className="flex flex-wrap gap-2">
-          <input value={name} onChange={(e) => setName(e.target.value)} aria-label="Name this thing" placeholder="Name it, or add details later" className={`${inputClass} min-w-0 flex-1`} />
-          <button type="submit" className={quietButtonClass}>{name.trim() ? 'Save name' : 'Later'}</button>
+          <input value={name} onChange={(e) => setName(e.target.value)} aria-label={t('Name this thing')} placeholder={t('Name it, or add details later')} className={`${inputClass} min-w-0 flex-1`} />
+          <button type="submit" className={quietButtonClass}>{name.trim() ? t('Save name') : t('Later')}</button>
         </form>
       )}
       {asking && <NameNowChoice name={name.trim()} onNameNow={() => { setAsking(false); nameBox.current?.focus(); nameBox.current?.select(); }} onLater={(e) => give(e, true)} />}

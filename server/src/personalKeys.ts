@@ -10,7 +10,7 @@
  * - Each key may be used 60 times a minute.
  */
 import { createHash, randomBytes } from 'node:crypto';
-import { isKeyAction, KEY_ACTIONS, type Db, type KeyAction } from '../../core/src/index.ts';
+import { isKeyAction, isTurnedOff, KEY_ACTIONS, type Db, type KeyAction } from '../../core/src/index.ts';
 import { addDays, dayNumber, todayOf } from '../../core/src/small.ts';
 import { LoginThrottle, type Clock } from './auth.ts';
 import { Refusal } from './http.ts';
@@ -109,6 +109,7 @@ export async function useKey(db: Db, key: string | undefined, ip: string, clock:
   }
   // Unused for a year: it has stopped (the same answer as any key that isn't working). It is not a wrong guess, so not counted.
   if (dayNumber(todayOf(clock)) >= dayNumber(stopsOn(row))) throw new Refusal(401, REFUSED);
+  if (await isTurnedOff(db, row.owner_id)) throw new Refusal(401, REFUSED);
   const now = clock().getTime();
   const times = (recent.get(hash) ?? []).filter((t) => now - t < 60_000);
   if (times.length >= PER_MINUTE) throw new Refusal(429, 'That key is being used too fast. Wait a minute.');

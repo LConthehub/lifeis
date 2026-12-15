@@ -9,7 +9,9 @@ import Modal, { Field, inputClass, buttonClass, quietButtonClass, cardClass, err
 import { searchNow } from '../browserDemo.js';
 import { useSignInKind } from '../components/signInKind';
 import { MoveDayPicker, draggableClass, useDragToDay } from '../components/DragToDay';
-import { dateLocale } from '../lang.js';
+import { dateLocale, t } from '../lang.js';
+import { entryDetail, entryTitle } from '../saidLines.js';
+import { rich } from '../components/Rich';
 
 
 function startOfWeek(d) {
@@ -56,13 +58,13 @@ export default function Calendar() {
     setMoving(null);
     try {
       await send(e.id, e.day, to);
-      setSaid({ text: `Moved ${e.title} to ${dayWords(to)}.${e.yearly ? ' It comes every year, so it moved every year.' : ''}`, id: e.id, from: e.day, to });
-    } catch (err) { setSaid({ text: errorMessage(err, "Couldn't move it. It is still on its day."), id: null }); }
+      setSaid({ text: [t('Moved {title} to {day}.', { title: e.title, day: dayWords(to) }), e.yearly ? t('It comes every year, so it moved every year.') : ''].filter(Boolean).join(' '), id: e.id, from: e.day, to });
+    } catch (err) { setSaid({ text: errorMessage(err, t("Couldn't move it. It is still on its day.")), id: null }); }
     load();
   };
   const undoMove = async () => {
     const back = said;
-    try { await send(back.id, back.to, back.from); setSaid({ text: `Put back on ${dayWords(back.from)}.`, id: null }); } catch (err) { setSaid({ text: errorMessage(err, "Couldn't put it back"), id: null }); }
+    try { await send(back.id, back.to, back.from); setSaid({ text: t('Put back on {day}.', { day: dayWords(back.from) }), id: null }); } catch (err) { setSaid({ text: errorMessage(err, t("Couldn't put it back")), id: null }); }
     load();
   };
   const drag = useDragToDay((key, from, to) => { const e = (entries || []).find((x) => `${x.id}@${x.day}` === key); if (e) moveEntry(e, to); });
@@ -76,26 +78,26 @@ export default function Calendar() {
         <h1 className="mr-auto min-w-0 text-xl font-semibold text-life-800 dark:text-life-50">
           {start.toLocaleDateString(dateLocale(), { month: 'long', year: 'numeric' })}
         </h1>
-        <button type="button" onClick={() => setEditing({ day: today })} className={`${buttonClass} shrink-0`}>+ Add</button>
+        <button type="button" onClick={() => setEditing({ day: today })} className={`${buttonClass} shrink-0`}>{t('+ Add')}</button>
       </div>
       {/* One row of controls, so the days show sooner: the week, then More for printing, tags and choosing several. */}
       <div className="flex flex-wrap items-center gap-2">
         <WeekNav onBefore={() => move(-7)} onNow={() => setStart(startOfWeek(new Date()))} onAfter={() => move(7)} />
         <MoreTools startOpen={Boolean(tag) || sel.on}>
-          <PrintMenu inline ways={[['week', 'Print the week']]} onPrint={() => setTimeout(() => window.print(), 60)}>
-            <p className="text-sm text-gray-600 dark:text-life-100">One letter page, Monday to Sunday: each day's calendar, dinner and what is due. A day with too much shows "and 3 more". Empty parts are blank lines to write on.</p>
+          <PrintMenu inline ways={[['week', t('Print the week')]]} onPrint={() => setTimeout(() => window.print(), 60)}>
+            <p className="text-sm text-gray-600 dark:text-life-100">{t('One letter page, Monday to Sunday: each day\'s calendar, dinner and what is due. A day with too much shows "and 3 more". Empty parts are blank lines to write on.')}</p>
           </PrintMenu>
           <TagFilter kind="event" value={tag} onChange={setTag} />
           <SelectButton sel={sel} />
         </MoreTools>
       </div>
       <BulkBar sel={sel} kind="event" list={[...new Set((entries || []).filter((e) => e.kind === 'event' && e.id !== null).map((e) => e.id))]} noun="dates" onDone={load} />
-      {tag && <p className="text-sm text-gray-600 dark:text-life-200">Showing only the dates with this tag.</p>}
-      <p className="text-xs text-gray-500 dark:text-life-300">Meals, project time, use-by dates and what you watched show here from their own pages. Tap one to go there. <Link to="/settings#calendar-link" className="text-life-600 hover:underline dark:text-life-200">See this on your phone's calendar</Link></p>
+      {tag && <p className="text-sm text-gray-600 dark:text-life-200">{t('Showing only the dates with this tag.')}</p>}
+      <p className="text-xs text-gray-500 dark:text-life-300">{rich(t('Meals, project time, use-by dates and what you watched show here from their own pages. Tap one to go there. {link}'), { link: <Link to="/settings#calendar-link" className="text-life-600 hover:underline dark:text-life-200">{t("See this on your phone's calendar")}</Link> })}</p>
       {said && (
         <p role="status" className="flex flex-wrap items-center gap-x-3 rounded-lg bg-life-50 px-3 py-2 text-sm text-life-800 dark:bg-life-800 dark:text-life-100">
           <span className="min-w-0 flex-1">{said.text}</span>
-          {said.id !== null && <button type="button" onClick={undoMove} className="min-h-[44px] px-2 font-medium underline">Undo</button>}
+          {said.id !== null && <button type="button" onClick={undoMove} className="min-h-[44px] px-2 font-medium underline">{t('Undo')}</button>}
         </p>
       )}
       <div className="grid gap-3 md:grid-cols-2 lg:grid-cols-3">
@@ -106,17 +108,17 @@ export default function Calendar() {
             <section key={key} data-day={key} className={`${cardClass} ${drag.over === key && drag.from !== key ? 'ring-4 ring-life-600 bg-life-50 dark:bg-life-700' : key === today ? 'ring-2 ring-life-400' : ''}`}>
               <div className="mb-1 flex items-center gap-2">
                 <h2 className="flex-1 font-semibold text-life-800 dark:text-life-50">{d.toLocaleDateString(dateLocale(), { weekday: 'long', day: 'numeric', month: 'short' })}</h2>
-                <button type="button" onClick={() => setEditing({ day: key })} className="text-sm text-life-600 hover:underline dark:text-life-200" aria-label={`Add to ${key}`}>+ Add</button>
+                <button type="button" onClick={() => setEditing({ day: key })} className="text-sm text-life-600 hover:underline dark:text-life-200" aria-label={t('Add to {day}', { day: key })}>{t('+ Add')}</button>
               </div>
-              {here.length === 0 ? <p className="text-sm text-gray-400 dark:text-life-400">Nothing planned.</p> : (
+              {here.length === 0 ? <p className="text-sm text-gray-400 dark:text-life-400">{t('Nothing planned.')}</p> : (
                 <ul className="space-y-1.5">
                   {here.map((e, i) => {
                     const body = (
                       <>
                         <Icon of={e.kind} />
                         <span className="flex-1">
-                          <span className="block text-sm text-gray-800 dark:text-life-50">{e.time && <span className="mr-1 font-medium">{clockWords(e.time) || e.time}</span>}{e.title}</span>
-                          {e.detail && <span className="block text-xs text-gray-500 dark:text-life-300">{e.detail.replace(/\b(\d{1,2}:\d{2})\b/g, (t) => clockWords(t) || t)}</span>}
+                          <span className="block text-sm text-gray-800 dark:text-life-50">{e.time && <span className="mr-1 font-medium">{clockWords(e.time) || e.time}</span>}{entryTitle(e)}</span>
+                          {e.detail && <span className="block text-xs text-gray-500 dark:text-life-300">{entryDetail(e).replace(/\b(\d{1,2}:\d{2})\b/g, (clock) => clockWords(clock) || clock)}</span>}
                         </span>
                       </>
                     );
@@ -134,7 +136,7 @@ export default function Calendar() {
                         </div>
                         <TagChips tags={e.tag_list} className="pl-7" />
                         </div>
-                        {movable(e) && <button type="button" onClick={() => setMoving(e)} data-move-event aria-label={`Move ${e.title} to another day`} className="min-h-[44px] min-w-[44px] rounded-lg px-2 text-sm text-life-600 hover:underline dark:text-life-200">Move</button>}
+                        {movable(e) && <button type="button" onClick={() => setMoving(e)} data-move-event aria-label={t('Move {title} to another day', { title: e.title })} className="min-h-[44px] min-w-[44px] rounded-lg px-2 text-sm text-life-600 hover:underline dark:text-life-200">{t('Move')}</button>}
                       </li>
                     );
                   })}
@@ -145,14 +147,14 @@ export default function Calendar() {
         })}
       </div>
       {editing && (
-        <Modal title={editing.id ? editing.title : 'Something on the calendar'} onClose={() => setEditing(null)}>
+        <Modal title={editing.id ? editing.title : t('Something on the calendar')} onClose={() => setEditing(null)}>
           <EventForm event={editing} onDone={() => { setEditing(null); load(); }} />
         </Modal>
       )}
       {drag.ghost}
       {moving && (
-        <MoveDayPicker title={`Move ${moving.title}`} from={moving.day}
-          hint={`Now on ${dayWords(moving.day)}.${moving.time ? ' Its time stays the same.' : ''}${moving.yearly ? ' It comes every year, so this moves it every year.' : ''}`}
+        <MoveDayPicker title={t('Move {title}', { title: moving.title })} from={moving.day}
+          hint={[t('Now on {day}.', { day: dayWords(moving.day) }), moving.time ? t('Its time stays the same.') : '', moving.yearly ? t('It comes every year, so this moves it every year.') : ''].filter(Boolean).join(' ')}
           days={days.map((d) => ({ key: toDateInput(d), text: d.toLocaleDateString(dateLocale(), { weekday: 'long', month: 'short', day: 'numeric' }) }))}
           onPick={(to) => moveEntry(moving, to)} onClose={() => setMoving(null)} />
       )}
@@ -178,61 +180,61 @@ function EventForm({ event, onDone }) {
       const { data } = event.id ? await axios.put(`/api/calendar/events/${event.id}`, body) : await axios.post('/api/calendar/events', body);
       await saveTags('event', data.id, tags);
       onDone();
-    } catch (err) { setError(errorMessage(err, "Couldn't save")); }
+    } catch (err) { setError(errorMessage(err, t("Couldn't save"))); }
   };
   const remove = async () => {
     if (sent.current) return;
     sent.current = true; setRemoving(true); setError('');
     try { await axios.delete(`/api/calendar/events/${event.id}`); onDone(); }
-    catch (err) { setError(errorMessage(err, "That wasn't removed. Try again.")); sent.current = false; setRemoving(false); }
+    catch (err) { setError(errorMessage(err, t("That wasn't removed. Try again."))); sent.current = false; setRemoving(false); }
   };
   // A birthday, anniversary or other yearly date becomes a holiday with one tap: its own plan each year, started from last year's.
   const makeHoliday = async () => {
-    try { const { data } = await axios.post('/api/plans/holidays/from-event', { event_id: event.id }); navigate(`/plans/${data.years[0].plan_id}`); } catch (err) { setError(errorMessage(err, "Couldn't make that a holiday")); }
+    try { const { data } = await axios.post('/api/plans/holidays/from-event', { event_id: event.id }); navigate(`/plans/${data.years[0].plan_id}`); } catch (err) { setError(errorMessage(err, t("Couldn't make that a holiday"))); }
   };
   return (
     <form onSubmit={submit} className="space-y-3">
-      <Field label="What *"><input required autoFocus={!event.id} value={form.title} onChange={set('title')} placeholder="e.g. Dentist" className={inputClass} /></Field>
+      <Field label={t('What *')}><input required autoFocus={!event.id} value={form.title} onChange={set('title')} placeholder={t('e.g. Dentist')} className={inputClass} /></Field>
       <div className="grid grid-cols-3 gap-3">
-        <Field label="Day *"><input required type="date" value={form.day} onChange={set('day')} className={inputClass} /></Field>
-        <Field label="Until (if longer)"><input type="date" min={form.day} value={form.yearly ? '' : form.end_day} disabled={form.yearly} onChange={set('end_day')} className={inputClass} /></Field>
-        <Field label="Time (empty: all day)"><input type="time" value={form.time} onChange={set('time')} className={inputClass} /></Field>
+        <Field label={t('Day *')}><input required type="date" value={form.day} onChange={set('day')} className={inputClass} /></Field>
+        <Field label={t('Until (if longer)')}><input type="date" min={form.day} value={form.yearly ? '' : form.end_day} disabled={form.yearly} onChange={set('end_day')} className={inputClass} /></Field>
+        <Field label={t('Time (empty: all day)')}><input type="time" value={form.time} onChange={set('time')} className={inputClass} /></Field>
       </div>
-      <Field label="Minutes to get there (only with a time)">
-        <input type="number" inputMode="numeric" min="1" max="720" step="1" value={form.travel} disabled={!form.time} onChange={set('travel')} aria-label="Minutes to get there" placeholder="e.g. 25" className={inputClass} />
-        <span className="mt-1 block text-xs text-gray-500 dark:text-life-300">You type it. Nothing is looked up. The morning reminder then says when to leave.</span>
+      <Field label={t('Minutes to get there (only with a time)')}>
+        <input type="number" inputMode="numeric" min="1" max="720" step="1" value={form.travel} disabled={!form.time} onChange={set('travel')} aria-label={t('Minutes to get there')} placeholder={t('e.g. 25')} className={inputClass} />
+        <span className="mt-1 block text-xs text-gray-500 dark:text-life-300">{t('You type it. Nothing is looked up. The morning reminder then says when to leave.')}</span>
       </Field>
-      <Field label="A note"><input value={form.note} onChange={set('note')} className={inputClass} /></Field>
+      <Field label={t('A note')}><input value={form.note} onChange={set('note')} className={inputClass} /></Field>
       <TagPicker value={tags} onChange={setTags} />
       <label className="flex cursor-pointer items-start gap-2 text-sm text-gray-800 dark:text-life-50">
         <input type="checkbox" checked={form.yearly} onChange={(e) => setForm({ ...form, yearly: e.target.checked })} className="mt-0.5 accent-life-600" />
-        <span>Every year <span className="block text-xs text-gray-500 dark:text-life-300">A birthday or an anniversary. Give the day it first happened, year and all, and the calendar counts the years.</span></span>
+        <span>{t('Every year')} <span className="block text-xs text-gray-500 dark:text-life-300">{t('A birthday or an anniversary. Give the day it first happened, year and all, and the calendar counts the years.')}</span></span>
       </label>
       {!(event.id && event.mine === false) && (
         <label className="flex min-h-[44px] cursor-pointer items-start gap-2 text-sm text-gray-800 dark:text-life-50">
           <input type="checkbox" checked={form.justMe} onChange={(e) => setForm({ ...form, justMe: e.target.checked })} className="mt-0.5 h-5 w-5 flex-none accent-life-600" />
-          <span>Just me <span className="block text-xs text-gray-500 dark:text-life-300">Others in the household won't see this.</span></span>
+          <span>{t('Just me')} <span className="block text-xs text-gray-500 dark:text-life-300">{t("Others in the household won't see this.")}</span></span>
         </label>
       )}
       {event.id && event.yearly && (
         <button type="button" onClick={makeHoliday} className="min-h-[44px] w-full rounded-xl border border-life-200 px-3 text-sm text-life-700 hover:bg-life-50 dark:border-life-700 dark:text-life-100 dark:hover:bg-life-800">
-          <Icon of="holiday" /> Make it a holiday: its own gifts, menu, guests, decor and notes each year
+          <Icon of="holiday" /> {t('Make it a holiday: its own gifts, menu, guests, decor and notes each year')}
         </button>
       )}
       {event.id && asking && (
-        <div className="space-y-2 rounded-lg bg-honey-100 p-3 text-sm text-gray-800" role="group" aria-label="Remove this date" data-remove-ask>
-          <p>Remove "{event.title}"?{event.yearly ? ' It comes every year, so this removes it every year.' : ''}{tags.length ? ' Its tags are taken off it.' : ''} This can't be undone.</p>
-          {event.yearly && <p>If you made it a holiday, the holiday stays.</p>}
+        <div className="space-y-2 rounded-lg bg-honey-100 p-3 text-sm text-gray-800" role="group" aria-label={t('Remove this date')} data-remove-ask>
+          <p>{[t('Remove "{title}"?', { title: event.title }), event.yearly ? t('It comes every year, so this removes it every year.') : '', tags.length ? t('Its tags are taken off it.') : '', t("This can't be undone.")].filter(Boolean).join(' ')}</p>
+          {event.yearly && <p>{t('If you made it a holiday, the holiday stays.')}</p>}
           <div className="flex flex-wrap gap-2">
-            <button type="button" disabled={removing} onClick={remove} className="min-h-[44px] rounded-xl border border-red-300 px-4 text-sm font-medium text-red-700 hover:bg-red-50 disabled:opacity-50">Yes, remove it</button>
-            <button type="button" disabled={removing} autoFocus onClick={() => setAsking(false)} className={`${quietButtonClass} min-h-[44px]`}>Keep it</button>
+            <button type="button" disabled={removing} onClick={remove} className="min-h-[44px] rounded-xl border border-red-300 px-4 text-sm font-medium text-red-700 hover:bg-red-50 disabled:opacity-50">{t('Yes, remove it')}</button>
+            <button type="button" disabled={removing} autoFocus onClick={() => setAsking(false)} className={`${quietButtonClass} min-h-[44px]`}>{t('Keep it')}</button>
           </div>
         </div>
       )}
       {error && <p className="text-sm text-red-600" role="alert">{error}</p>}
       <div className="flex items-center justify-between">
-        {event.id ? <button type="button" disabled={removing} onClick={() => { setAsking(true); setError(''); }} className="min-h-[44px] px-2 text-sm text-red-600 hover:underline disabled:opacity-50">Remove</button> : <span />}
-        <button type="submit" disabled={removing} className={buttonClass}>Save</button>
+        {event.id ? <button type="button" disabled={removing} onClick={() => { setAsking(true); setError(''); }} className="min-h-[44px] px-2 text-sm text-red-600 hover:underline disabled:opacity-50">{t('Remove')}</button> : <span />}
+        <button type="submit" disabled={removing} className={buttonClass}>{t('Save')}</button>
       </div>
     </form>
   );

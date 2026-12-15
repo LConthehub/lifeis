@@ -14,7 +14,7 @@ export function useFoodSuggestions(text) {
     if (typed.length < 2 || /^[\d½¼¾⅓⅔.]/.test(typed)) { setList([]); return undefined; }
     let current = true;
     const timer = setTimeout(() => {
-      axios.get('/api/kitchen/suggestions', { params: { q: typed } }).then(({ data }) => { if (current) setList(data.map((s) => s.name)); }).catch(() => { if (current) setList([]); });
+      axios.get('/api/kitchen/suggestions', { params: { q: typed }, quiet: true }).then(({ data }) => { if (current) setList(data.map((s) => s.name)); }).catch(() => { if (current) setList([]); });
     }, 200);
     return () => { current = false; clearTimeout(timer); };
   }, [text]);

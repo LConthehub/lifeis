@@ -13,7 +13,7 @@
  * - A turned-off, deleted or unused-for-a-year key gets the same answer as a wrong one. 60 requests a minute per key.
  */
 import { createHash, randomBytes } from 'node:crypto';
-import { areaOf, AREA_STARTS, HOOK_AREAS, hasEnded, shownName, signInDay, type Db, type HookArea } from '../../core/src/index.ts';
+import { areaOf, AREA_STARTS, HOOK_AREAS, hasEnded, isTurnedOff, shownName, signInDay, type Db, type HookArea } from '../../core/src/index.ts';
 import { addDays, dayNumber, todayOf } from '../../core/src/small.ts';
 import type { Clock } from './auth.ts';
 import { Refusal } from './http.ts';
@@ -143,6 +143,10 @@ export async function useApiKey(db: Db, key: string | undefined, method: string,
     await keyThrottle.failure(db, ip, clock);
     throw new Refusal(401, API_REFUSED);
   }
+  // The owner has been turned off by an admin: the key is refused, even if it was somehow left on.
+  if (await isTurnedOff(db, row.owner_id)) throw new Refusal(401, API_REFUSED);
+  // A key an adult made for a kid stops when that adult is turned off (the kid's own sign-in is left alone).
+  if (row.made_by !== null && await isTurnedOff(db, row.made_by)) throw new Refusal(401, API_REFUSED);
   if (dayNumber(todayOf(clock)) >= dayNumber(stopsOn(row))) throw new Refusal(401, API_REFUSED);
   // A kid key works only while the kid is a kid sign-in that is still on, made by an adult, and the adult who made the key is still an adult.
   if (row.made_by !== null) {

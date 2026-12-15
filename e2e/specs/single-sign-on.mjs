@@ -17,7 +17,7 @@ const say = (what, ok) => console.log((ok ? 'ok   ' : 'FAIL ') + what);
 const wait = (ms = 700) => page.waitForTimeout(ms);
 const tooSmall = async (scope) => {
   const small = [];
-  for (const el of await page.locator(scope).locator('button, input:not([type=radio]), a, label:has(input[type=radio])').all()) {
+  for (const el of await page.locator(scope).locator('button, input:not([type=radio]):not([type=checkbox]), a, label:has(input[type=radio]), label:has(input[type=checkbox])').all()) {
     if (await el.isVisible()) { const box = await el.boundingBox(); if (box && box.height < 43.5) small.push((await el.innerText().catch(() => '')).slice(0, 30) || (await el.getAttribute('aria-label')) || (await el.getAttribute('name'))); }
   }
   return small;

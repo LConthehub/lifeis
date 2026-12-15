@@ -72,7 +72,7 @@ export function isPaidPath(path: string): boolean {
   return (PAID_PARTS as readonly string[]).includes(part ?? '');
 }
 
-export const ENDED_MESSAGE = `The free trial of this part of Life Is has ended. Everything you entered is still here to read and to back up. Unlocking Life Is (${PRICE}, once) lets you change it again.`;
+export const ENDED_MESSAGE = `The free trial of this part of Life Is has ended. Everything you entered is still here to read and to back up. Unlocking Life Is (${PRICE}, once) lets you change it again. Already bought it? Tap "Restore my purchase" in Settings.`;
 
 /**
  * What to do with one request: 'go', 'start' (go, and the trial begins now), or 'read_only' (refuse: the

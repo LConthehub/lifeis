@@ -80,7 +80,7 @@ export default {
   'Time is up': 'Se acabó el tiempo',
   '{time} left': 'Quedan {time}',
   'Time is up. Stop, or keep going if it is going well.': 'Se acabó el tiempo. Para, o sigue si va bien.',
-  'Clear': 'Quitar',
+  'Clear': 'Limpiar',
   'Stop the timer': 'Detener el temporizador',
   "That's enough for today": 'Por hoy es suficiente',
   'Break it down for me': 'Divídelo por mí',
@@ -109,7 +109,7 @@ export default {
   'Set them': 'Ponerlas',
 
   // Holidays.
-  'in {n} days': 'en {n} días',
+  'in {n} days': { one: 'en {n} día', other: 'en {n} días' },
   'Holidays': 'Días festivos',
   'All holidays': 'Todos los días festivos',
   'Nothing to do for a holiday right now.': 'Nada que hacer por un día festivo por ahora.',

@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { said, t } from '../lang.js';
 
 /**
  * The lines of "things you make and do" (and the Car), as core sends them (core/src/life.ts, `lines`).
@@ -25,7 +26,7 @@ export default function HobbyLines({ lines, chosen, setChosen, rowClass, tickCla
       setOpened((list) => [...list, line.key]);
     }
   };
-  const about = (text) => (showAbout ? <span className="block text-xs text-gray-500 dark:text-life-300">{text}</span> : null);
+  const about = (text) => (showAbout ? <span className="block text-xs text-gray-500 dark:text-life-300">{said(text)}</span> : null);
 
   return (
     <div className="space-y-2">
@@ -35,7 +36,7 @@ export default function HobbyLines({ lines, chosen, setChosen, rowClass, tickCla
           return (
             <label key={line.key} className={rowClass(on)}>
               <input type="checkbox" checked={on} onChange={() => toggle(line.area)} className={tickClass} />
-              <span><span className="block font-medium text-gray-800 dark:text-life-50">{line.label}</span>{about(line.about)}</span>
+              <span><span className="block font-medium text-gray-800 dark:text-life-50">{said(line.label)}</span>{about(line.about)}</span>
             </label>
           );
         }
@@ -46,19 +47,19 @@ export default function HobbyLines({ lines, chosen, setChosen, rowClass, tickCla
             <label className={rowClass(open)}>
               <input type="checkbox" checked={open} aria-expanded={open} aria-controls={open ? id : undefined} onChange={() => toggleLine(line)} className={tickClass} />
               <span>
-                <span className="block font-medium text-gray-800 dark:text-life-50">{line.label}<span className="sr-only">, opens its choices</span></span>
+                <span className="block font-medium text-gray-800 dark:text-life-50">{said(line.label)}<span className="sr-only">, {t('opens its choices')}</span></span>
                 {about(line.about)}
               </span>
             </label>
             {open && (
               <fieldset id={id} className="ml-3 space-y-1 border-l-2 border-life-100 pl-3 dark:border-life-700">
-                <legend className="sr-only">{line.label}</legend>
+                <legend className="sr-only">{said(line.label)}</legend>
                 {line.choices.map((c) => {
                   const on = chosen.includes(c.key);
                   return (
                     <label key={c.key} className={rowClass(on)}>
                       <input type="checkbox" checked={on} onChange={() => toggleInside(line, c.key)} className={tickClass} />
-                      <span><span className="block text-gray-800 dark:text-life-50">{c.label}</span>{about(c.about)}</span>
+                      <span><span className="block text-gray-800 dark:text-life-50">{said(c.label)}</span>{about(c.about)}</span>
                     </label>
                   );
                 })}

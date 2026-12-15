@@ -98,6 +98,12 @@ function cents(value: number | null | undefined, what: string): number {
   return Math.round(value);
 }
 
+/** An entry's amount. Below zero is a refund: it lowers what was spent. */
+function entryCents(value: number | null | undefined): number {
+  if (value === null || value === undefined || !Number.isFinite(value) || Math.abs(value) > MOST) throw new Problem(422, 'The amount should be an amount of money');
+  return Math.round(value);
+}
+
 export function money(db: Db, owner: number, clock: Clock = () => new Date()) {
   const now = () => stamp(clock());
 
@@ -138,7 +144,7 @@ export function money(db: Db, owner: number, clock: Clock = () => new Date()) {
     if (!label) throw new Problem(400, 'Say what it was spent on');
     const category = input.category_id ?? null;
     if (category !== null) await seenCategory(q, category);
-    return { label, cents: cents(input.cents, 'The amount'), day: dayOrNull(input.day) ?? todayOf(clock), note: clean(input.note, 1000), category };
+    return { label, cents: entryCents(input.cents), day: dayOrNull(input.day) ?? todayOf(clock), note: clean(input.note, 1000), category };
   }
 
   /**
@@ -154,7 +160,7 @@ export function money(db: Db, owner: number, clock: Clock = () => new Date()) {
     const have = new Map<string, number>();
     for (const e of await q.all<{ label: string; cents: number; day: string }>(
       // What came from the bank's own service has its own id to be told apart by, so two like purchases from it stay two.
-      `SELECT e.label, e.cents, e.day FROM money_entries e WHERE e.day BETWEEN ? AND ? AND (e.owner_id = ? OR e.category_id IN (${SEEN}))${fromBank ? ' AND e.bank_txn IS NULL' : ''}`,
+      `SELECT e.label, CASE WHEN e.refund = 1 THEN -e.cents ELSE e.cents END AS cents, e.day FROM money_entries e WHERE e.day BETWEEN ? AND ? AND (e.owner_id = ? OR e.category_id IN (${SEEN}))${fromBank ? ' AND e.bank_txn IS NULL' : ''}`,
       [days[0]!, days[days.length - 1]!, owner, ...seen])) have.set(key(e.label, e.cents, e.day), (have.get(key(e.label, e.cents, e.day)) ?? 0) + 1);
     // A trip to a store: the same amount as the receipt total, a close day, and the bank's words name the store. Each trip is one line.
     const trips = await q.all<{ id: number; store: string; day: string; total_cents: number }>(
@@ -207,8 +213,8 @@ export function money(db: Db, owner: number, clock: Clock = () => new Date()) {
           }
           if (!item.keep) { result.left_out += 1; continue; }
           const e = await checkedEntry(tx, { label: item.label, cents: item.cents, day: item.day, category_id: item.category_id === undefined ? marks[i]!.suggested : item.category_id });
-          await tx.run('INSERT INTO money_entries (owner_id, category_id, label, cents, day, note, created_at, bank_account, bank_txn) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)',
-            [owner, e.category, e.label, e.cents, e.day, e.note, now(), item.bank?.account ?? null, item.bank?.txn ?? null]);
+          await tx.run('INSERT INTO money_entries (owner_id, category_id, label, cents, refund, day, note, created_at, bank_account, bank_txn) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
+            [owner, e.category, e.label, Math.abs(e.cents), e.cents < 0 ? 1 : 0, e.day, e.note, now(), item.bank?.account ?? null, item.bank?.txn ?? null]);
           result.added += 1;
           months.set(e.day.slice(0, 7), (months.get(e.day.slice(0, 7)) ?? 0) + 1);
         }
@@ -225,7 +231,7 @@ export function money(db: Db, owner: number, clock: Clock = () => new Date()) {
       const goalIds = await goalEntryIds(db, owner);
       const rows = await db.all<{ id: number; name: string; monthly_cents: number; owner_id: number; owner: string; spent: number }>(
         `SELECT c.id, c.name, c.monthly_cents, c.owner_id, ${shown('u')} AS owner,
-                COALESCE((SELECT SUM(e.cents) FROM money_entries e WHERE e.category_id = c.id AND e.day BETWEEN ? AND ?${goalIds.size > 0 ? ` AND e.id NOT IN (${[...goalIds].map(() => '?').join(',')})` : ''}), 0) AS spent
+                COALESCE((SELECT SUM(CASE WHEN e.refund = 1 THEN -e.cents ELSE e.cents END) FROM money_entries e WHERE e.category_id = c.id AND e.day BETWEEN ? AND ?${goalIds.size > 0 ? ` AND e.id NOT IN (${[...goalIds].map(() => '?').join(',')})` : ''}), 0) AS spent
          FROM money_categories c JOIN users u ON u.id = c.owner_id WHERE c.id IN (${SEEN}) ORDER BY c.sort_order, c.id`, [...within, ...goalIds, ...seen]);
       const shares = await db.all<{ category_id: number; id: number; username: string; name: string }>(
         `SELECT s.category_id, u.id, u.username, ${shown('u')} AS name FROM money_shares s JOIN users u ON u.id = s.user_id WHERE s.category_id IN (${SEEN}) ORDER BY u.username`, seen);
@@ -234,7 +240,7 @@ export function money(db: Db, owner: number, clock: Clock = () => new Date()) {
         shared_with: shares.filter((s) => s.category_id === c.id).map((s) => ({ id: s.id, username: s.username, name: s.name })),
       }));
       const entries = await db.all<Omit<Entry, 'mine' | 'tag_list'> & { owner_id: number }>(
-        `SELECT e.id, e.label, e.cents, e.day, e.note, e.category_id, c.name AS category, ${shown('u')} AS by, e.owner_id, (SELECT r.trip_id FROM trip_receipts r WHERE r.trip_id = e.trip_id) AS receipt_trip
+        `SELECT e.id, e.label, CASE WHEN e.refund = 1 THEN -e.cents ELSE e.cents END AS cents, e.day, e.note, e.category_id, c.name AS category, ${shown('u')} AS by, e.owner_id, (SELECT r.trip_id FROM trip_receipts r WHERE r.trip_id = e.trip_id) AS receipt_trip
          FROM money_entries e LEFT JOIN money_categories c ON c.id = e.category_id JOIN users u ON u.id = e.owner_id
          WHERE e.day BETWEEN ? AND ? AND e.project_id IS NULL AND ((e.category_id IS NULL AND e.owner_id = ?) OR e.category_id IN (${SEEN}))
          ORDER BY e.day DESC, e.id DESC`, [...within, owner, ...seen]);
@@ -298,8 +304,8 @@ export function money(db: Db, owner: number, clock: Clock = () => new Date()) {
     async addEntry(input: EntryInput): Promise<{ id: number }> {
       return atomic(db, async (tx) => {
         const e = await checkedEntry(tx, input);
-        const made = await tx.run('INSERT INTO money_entries (owner_id, category_id, label, cents, day, note, created_at) VALUES (?, ?, ?, ?, ?, ?, ?)',
-          [owner, e.category, e.label, e.cents, e.day, e.note, now()]);
+        const made = await tx.run('INSERT INTO money_entries (owner_id, category_id, label, cents, refund, day, note, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)',
+          [owner, e.category, e.label, Math.abs(e.cents), e.cents < 0 ? 1 : 0, e.day, e.note, now()]);
         return { id: made.lastId };
       });
     },
@@ -308,7 +314,7 @@ export function money(db: Db, owner: number, clock: Clock = () => new Date()) {
       await atomic(db, async (tx) => {
         await changeable(tx, id);
         const e = await checkedEntry(tx, input);
-        await tx.run('UPDATE money_entries SET category_id = ?, label = ?, cents = ?, day = ?, note = ? WHERE id = ?', [e.category, e.label, e.cents, e.day, e.note, id]);
+        await tx.run('UPDATE money_entries SET category_id = ?, label = ?, cents = ?, refund = ?, day = ?, note = ? WHERE id = ?', [e.category, e.label, Math.abs(e.cents), e.cents < 0 ? 1 : 0, e.day, e.note, id]);
       });
     },
 

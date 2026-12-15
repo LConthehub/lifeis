@@ -10,13 +10,14 @@
  *                   to sign out. Both cover the screen again after a reload, in every tab.
  * If storage is blocked, the same things are kept in memory, for this tab only.
  */
+import { t } from './lang.js';
 
 const ACTIVE = 'lifeis.active';
 const HIDE = 'lifeis.hide-now';
 const COVER = 'lifeis.covered';
 
 /** What a person reads after the page signed them out for being left alone. */
-export const IDLE_NOTICE = 'You were signed out because nobody was using Life Is.';
+export const IDLE_NOTICE = t('You were signed out because nobody was using Life Is.');
 
 const memory = {};
 const store = {

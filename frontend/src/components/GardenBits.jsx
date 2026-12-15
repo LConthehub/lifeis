@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import axios from 'axios';
 import { fromDateInput, errorMessage } from './ui';
-import { dateLocale, plural, t } from '../lang.js';
+import { dateLocale, plural, t, said as sayIt } from '../lang.js';
 
 /** "Thu, Mar 7". */
 export const dayWords = (day) => fromDateInput(day).toLocaleDateString(dateLocale(), { weekday: 'short', month: 'short', day: 'numeric' });
@@ -38,7 +38,7 @@ export function WaterRow({ plant, onWatered, children }) {
       <div className="min-w-0 flex-1">
         {children}
         <span className="block text-xs text-gray-600 dark:text-life-200">{plant.place ? `${plant.place} · ` : ''}{waterWords(water)}</span>
-        {water?.rain && <span className="block text-xs text-life-700 dark:text-life-200" data-rain>{water.skipped_for_rain ? t('Not needed yet. {says}', { says: water.rain.says }) : water.rain.says}</span>}
+        {water?.rain && <span className="block text-xs text-life-700 dark:text-life-200" data-rain>{water.skipped_for_rain ? t('Not needed yet. {says}', { says: sayIt(water.rain.says) }) : sayIt(water.rain.says)}</span>}
         {error && <span className="block text-xs text-red-600">{error}</span>}
       </div>
       {plant.member && (

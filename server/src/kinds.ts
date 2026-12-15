@@ -127,6 +127,7 @@ export const RULES: Record<string, Rule> = {
   // ----- adults only -----
   'actions': adults,
   'assistant': adults,
+  'backup': adults,
   'backup-copy': adults,
   'busy': adults,
   'care': adults,

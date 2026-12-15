@@ -361,7 +361,7 @@ async function moveOnto(q: Queries, owner: number, from: number, to: number): Pr
 export async function connectionsDue(db: Db, clock: Clock): Promise<{ id: number; owner_id: number }[]> {
   const now = clock().getTime();
   const rows = await db.all<{ id: number; owner_id: number; every_hours: number; last_sync_at: string | null }>(
-    'SELECT id, owner_id, every_hours, last_sync_at FROM media_sources WHERE every_hours > 0');
+    'SELECT id, owner_id, every_hours, last_sync_at FROM media_sources WHERE every_hours > 0 AND owner_id IN (SELECT id FROM users WHERE turned_off_at IS NULL)');
   return rows.filter((row) => !row.last_sync_at || !(now - new Date(row.last_sync_at).getTime() < row.every_hours * 3_600_000))
     .map(({ id, owner_id }) => ({ id, owner_id }));
 }

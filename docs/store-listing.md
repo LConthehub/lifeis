@@ -4,7 +4,8 @@ Not published by this file. This is the text and the answers to paste into the P
 are written once and looked over before anything goes live. The account holder pastes and submits; nothing here
 is sent anywhere by itself.
 
-Last matched to the app: 2026-12-04, main at the stripe look. Android build 1.0.5 (versionCode 6) made 2026-12-07 for
+Last matched to the app: 2026-12-14, main at `18bda39` (title, AI line and Run your own checked; the rest was
+matched 2026-12-04, at the stripe look). Android build 1.0.5 (versionCode 6) made 2026-12-07 for
 the closed test (Play held 1.0.2 (3) before it).
 
 ## Where things stand
@@ -17,8 +18,8 @@ the closed test (Play held 1.0.2 (3) before it).
 
 ## Still to decide
 
-- **The store name.** The app was created as "Life Is: Home Organizer". "Life Is: Home" was looked at as a safer
-  name and nothing was renamed. The title below keeps what Play has now.
+- **The store name.** Settled: **Life Is: Meals & Home**, the name on Play now. The app was created as "Life Is: Home
+  Organizer", and the website and this file use the new name.
 - **Weather and the paid app.** Settled: weather is left out of the phone app keeping its own data, because
   Open-Meteo's free service is for non-commercial use. It stays in a Life Is the person hosts.
 - **The Kid sign-in against "18 and over".** A hosted Life Is can have kid sign-ins; the phone app keeping its
@@ -28,9 +29,9 @@ the closed test (Play held 1.0.2 (3) before it).
 
 ## Title (30 characters at most)
 
-    Life Is: Home Organizer
+    Life Is: Meals & Home
 
-(23 characters)
+(21 characters)
 
 ## Short description (80 characters at most)
 
@@ -66,6 +67,11 @@ the closed test (Play held 1.0.2 (3) before it).
     • Life Is has no servers of its own. Nobody else can read what you keep.
     • A few look-ups are there if you want them, such as a barcode. Each one is off until you turn it on, and the screen says exactly what is sent and to whom.
 
+    BRING YOUR OWN AI (BYOAI)
+
+    • Use a local AI or a cloud model of your choice. No AI costs built into the price, and no ads, ever.
+    • AI is optional. Life Is works fully without it, and it is off until you set it up.
+
     ONE FAIR PRICE
 
     • The kitchen (recipes, the week, groceries, pantry, prices) and backups are free, for good.
@@ -78,10 +84,16 @@ the closed test (Play held 1.0.2 (3) before it).
 
     Life Is is also free software you can run on your own computer for the whole household. A Life Is you run is free. The app can connect to it, at no charge, so everyone at home shares what they choose to share.
 
+    A Life Is you run can also give kids and helpers their own limited sign-ins, show a family screen on a shared tablet or computer, and work with Home Assistant.
+
 Checked against the app on 2026-12-04:
 - Nothing in it names Medicines, Caring for, Checkups, Check-in or Measures. Those are held back in the Android
   app (`frontend/src/storeHold.js`), so the listing must not promise them.
 - "We" is gone (the voice rules). "Open it and start" stands in for any talk of accounts.
+- Checked 2026-12-14: the assistant can use a model built into the phone, one at home, or a cloud model with its own
+  key (`frontend/src/components/Assistant.jsx`), and it is off until set up. Ads are named only to say there are none.
+- Checked 2026-12-14: kid and helper sign-ins, the family screen and Home Assistant are only on a Life Is someone
+  hosts, which is why they sit under Run your own.
 - Cooking mode (one big step, your place kept) is built on a branch and is not in the app yet. When it ships, the
   Start cooking line can say so.
 

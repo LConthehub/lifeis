@@ -198,15 +198,14 @@ await page.goto(base + '/plans/holidays'); await wait(1000);
 await page.getByRole('button', { name: '+ Add a holiday' }).click(); await wait(500);
 await dialog.getByLabel('Name *').fill('Block party');
 await dialog.getByLabel('Its day').selectOption('calendar'); await wait(900);
-await pick('Calendar').selectOption('hebrew'); await wait(500);
-await pick('Month').selectOption('Tevet');
+await pick('Month').selectOption('2');
 await pick('Day').fill('10');
 await pick('Comes back').selectOption('3');
 await shot('holidays-calendar-375');
 say('the other-calendar form says the day is worked out and can be moved', /worked out from the calendar/.test(await dialog.innerText()) && /move it on that year's plan/.test(await dialog.innerText()) && await noSideways());
 await dialog.getByRole('button', { name: 'Add it' }).click(); await wait(1500);
 const party = (await send('GET', '/api/plans/holidays')).find((h) => h.name === 'Block party');
-say('Day 10 of Tevet on the Hebrew calendar, every 3 years, reads back', party.rule_words === 'Day 10 of Tevet on the Hebrew calendar, every 3 years' && party.rule.every === 3 && party.years.length === 1);
+say('Day 10 of the second month on the Chinese calendar, every 3 years, reads back', party.rule_words === 'Day 10 of Second Month on the Chinese calendar, every 3 years' && party.rule.every === 3 && party.years.length === 1);
 await page.goto(base + '/plans/holidays'); await wait(1000);
 
 // ---------- "Given to you": nothing before the day, the gift after it ----------

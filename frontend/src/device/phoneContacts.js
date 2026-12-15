@@ -16,6 +16,7 @@
  * into the app or tried. The browser path is tried only against a stand-in for navigator.contacts.
  */
 import { Capacitor } from '@capacitor/core';
+import { t } from '../lang.js';
 
 const words = (name, phones) => ({ name: (name || '').trim(), phones: [...new Set(phones.map((p) => (p || '').trim()).filter(Boolean))] });
 
@@ -29,7 +30,7 @@ export function contactPicker() {
           const { CapacitorContacts, ContactProperty } = await import('@capgo/capacitor-contacts');
           picked = await CapacitorContacts.pickContact({ property: ContactProperty.PhoneNumber });
         } catch {
-          throw new Error("Couldn't open your contacts. You can type the name and number instead.");
+          throw new Error(t("Couldn't open your contacts. You can type the name and number instead."));
         }
         const one = picked?.contacts?.[0];
         if (!one) return null;
@@ -46,7 +47,7 @@ export function contactPicker() {
         } catch (problem) {
           // Closing the picker rejects in some browsers; that is a cancel, not a failure.
           if (problem && ['AbortError', 'NotAllowedError'].includes(problem.name)) return null;
-          throw new Error("Couldn't open your contacts. You can type the name and number instead.");
+          throw new Error(t("Couldn't open your contacts. You can type the name and number instead."));
         }
         const one = found && found[0];
         if (!one) return null;

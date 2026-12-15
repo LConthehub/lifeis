@@ -5,7 +5,7 @@
  * time zone can move it: the arithmetic is on the calendar date alone (see `dayNumber` in small.ts).
  *
  * Three ways a holiday finds its day:
- *   - the same date every year (December 25; the 29th of February is kept on the 28th in years without one),
+ *   - the same date every year (July 4; the 29th of February is kept on the 28th in years without one),
  *   - a weekday rule (the fourth Thursday of November, the last Monday of May),
  *   - the person sets it each year ("manual"): nothing is worked out, so nothing here can say.
  */
@@ -13,10 +13,10 @@ import { Problem } from './problem.ts';
 import { addDays, dayNumber } from './small.ts';
 
 /** The calendars a day can be given on, worked out with the platform's own `Intl` calendars. */
-export const CALENDARS = ['chinese', 'hebrew', 'islamic'] as const;
+export const CALENDARS = ['chinese'] as const;
 export type CalendarName = (typeof CALENDARS)[number];
-const CALENDAR_WORDS: Record<CalendarName, string> = { chinese: 'Chinese', hebrew: 'Hebrew', islamic: 'Islamic' };
-const INTL_CALENDAR: Record<CalendarName, string> = { chinese: 'chinese', hebrew: 'hebrew', islamic: 'islamic-umalqura' };
+const CALENDAR_WORDS: Record<CalendarName, string> = { chinese: 'Chinese' };
+const INTL_CALENDAR: Record<CalendarName, string> = { chinese: 'chinese' };
 
 /** Any rule can come back only every few years, counted from its first year (`from`). */
 export const EVERY_YEARS = [2, 3, 4, 5, 6, 7, 8, 9, 10];
@@ -56,7 +56,7 @@ function formatter(cal: CalendarName): Intl.DateTimeFormat {
   return f;
 }
 const DAY_MS = 86400000;
-/** A day as the calendar says it: its year, its month (a number, or a name for the Hebrew calendar) and its day. */
+/** A day as the calendar says it: its year, its month (a number) and its day. */
 function onCalendar(cal: CalendarName, ms: number): { y: string; m: string; d: number } {
   const p = Object.fromEntries(formatter(cal).formatToParts(ms).map((x) => [x.type, x.value]));
   return { y: String(p.relatedYear ?? p.year), m: String(p.month), d: Number(p.day) };
@@ -64,36 +64,28 @@ function onCalendar(cal: CalendarName, ms: number): { y: string; m: string; d: n
 const isoOf = (ms: number) => new Date(ms).toISOString().slice(0, 10);
 
 /**
- * The months a person can pick on a calendar, as the platform names them. A Chinese leap month and a Hebrew leap
- * Adar are not listed apart: a rule for "Adar" lands in the second Adar of a leap year, and a Chinese month's day
- * stays in the regular month. Names are read once, from the platform, and kept.
+ * The months a person can pick on a calendar, as the platform names them. A leap month is not listed apart: a
+ * month's day stays in the regular month. Names are read once, from the platform, and kept.
  */
 const monthLists = new Map<CalendarName, { key: string; label: string }[]>();
 export function calendarMonths(cal: CalendarName): { key: string; label: string }[] {
   const kept = monthLists.get(cal);
   if (kept) return kept;
   const names = new Intl.DateTimeFormat(`en-u-ca-${INTL_CALENDAR[cal]}-nu-latn`, { timeZone: 'UTC', year: 'numeric', month: 'long', day: 'numeric' });
-  // Hebrew year 5784 (it starts September 16, 2023) has the leap Adar; two Gregorian years hold every Chinese and Islamic month.
-  const from = cal === 'hebrew' ? Date.UTC(2023, 8, 16) : Date.UTC(2023, 0, 1);
+  // A little over two years hold every month.
+  const from = Date.UTC(2023, 0, 1);
   const found = new Map<string, string>();
-  for (let t = from; t < from + (cal === 'hebrew' ? 386 : 760) * DAY_MS; t += DAY_MS) {
+  for (let t = from; t < from + 760 * DAY_MS; t += DAY_MS) {
     const { m } = onCalendar(cal, t);
     if (found.has(m) || m.endsWith('bis')) continue;
     found.set(m, String(names.formatToParts(t).find((x) => x.type === 'month')?.value ?? m));
   }
-  let list = [...found].map(([key, label]) => ({ key, label }));
-  if (cal === 'hebrew') list = list.map((m) => (m.key === 'Adar I' ? { key: m.key, label: 'Adar I (leap years)' } : m.key === 'Adar II' ? { key: 'Adar', label: 'Adar' } : m));
-  else list.sort((x, y) => Number(x.key) - Number(y.key));
+  const list = [...found].map(([key, label]) => ({ key, label }));
+  list.sort((x, y) => Number(x.key) - Number(y.key));
   monthLists.set(cal, list);
   return list;
 }
 const monthLabel = (cal: CalendarName, key: string) => calendarMonths(cal).find((m) => m.key === key)?.label ?? key;
-
-/** Does the calendar's month, as it fell on a day, count as the rule's month? */
-function sameMonth(cal: CalendarName, wanted: string, got: string): boolean {
-  if (cal === 'hebrew') return wanted === 'Adar' ? got === 'Adar' || got === 'Adar II' : wanted === 'Adar I' ? got === 'Adar I' || got === 'Adar' : got === wanted;
-  return got === wanted;
-}
 
 const calendarKept = new Map<string, string | null>();
 /**
@@ -115,7 +107,7 @@ function calendarDate(rule: { calendar: CalendarName; month: string; day: number
   }
   let found: string | null = null;
   for (const s of stretches) {
-    if (!sameMonth(rule.calendar, rule.month, s.month)) continue;
+    if (s.month !== rule.month) continue;
     const hit = s.days.find((x) => x.d === rule.day) ?? (s.days[s.days.length - 1]!.d < rule.day ? s.days[s.days.length - 1]! : null);
     if (hit && isoOf(hit.ms).slice(0, 4) === String(year)) { found = isoOf(hit.ms); break; }
   }
@@ -137,7 +129,7 @@ export function checkedRule(rule: DateRule): DateRule {
 }
 function checkedKind(rule: Exclude<DateRule, { kind: 'manual' }>): DateRule {
   if (rule.kind === 'calendar') {
-    if (!(CALENDARS as readonly string[]).includes(rule.calendar)) throw new Problem(400, 'Pick the Chinese, Hebrew or Islamic calendar');
+    if (!(CALENDARS as readonly string[]).includes(rule.calendar)) throw new Problem(400, 'Pick a calendar from the list');
     if (!calendarMonths(rule.calendar).some((m) => m.key === rule.month)) throw new Problem(400, `The ${CALENDAR_WORDS[rule.calendar]} calendar has no month like that`);
     if (!Number.isInteger(rule.day) || rule.day < 1 || rule.day > 30) throw new Problem(400, 'Pick a day from 1 to 30');
     return { kind: 'calendar', calendar: rule.calendar, month: rule.month, day: rule.day };
@@ -169,6 +161,8 @@ export const RULE_COLUMN_NAMES = 'rule, month, day_of_month, weekday, nth, rule_
 export function ruleFromColumns(h: RuleColumns): DateRule {
   const every: Every = h.every_years && h.every_years > 1 ? { every: h.every_years, ...(h.every_from != null ? { from: h.every_from } : {}) } : {};
   if (h.rule_kind === 'after') return { kind: 'after', month: h.month!, day: h.day_of_month!, weekday: h.weekday!, ...every };
+  // A date kept on a calendar Life Is no longer offers stays, with the days it has; the person sets its next ones.
+  if (h.rule_kind === 'calendar' && !(CALENDARS as readonly string[]).includes(h.calendar ?? '')) return { kind: 'manual' };
   if (h.rule_kind === 'calendar') return { kind: 'calendar', calendar: h.calendar as CalendarName, month: h.cal_month!, day: h.cal_day!, ...every };
   if (h.rule === 'fixed') return { kind: 'fixed', month: h.month!, day: h.day_of_month!, ...every };
   if (h.rule === 'weekday') return { kind: 'weekday', month: h.month!, weekday: h.weekday!, nth: h.nth!, ...every };
@@ -228,8 +222,8 @@ export function dateFromYear(rule: DateRule, year: number): string | null {
 export const everyWords = (rule: DateRule): string | null => (rule.kind !== 'manual' && rule.every && rule.every > 1 ? `Every ${rule.every} years` : null);
 
 /**
- * "Fourth Thursday of November", "Last Monday of May", "December 25", "The first Tuesday on or after November 2",
- * "Day 3 of Tevet on the Hebrew calendar", "set each year". A rule that skips years ends ", every 5 years".
+ * "Fourth Thursday of November", "Last Monday of May", "July 4", "The first Tuesday on or after November 2",
+ * "Day 15 of Second Month on the Chinese calendar", "set each year". A rule that skips years ends ", every 5 years".
  */
 export function ruleWords(rule: DateRule): string {
   if (rule.kind === 'manual') return 'Set each year';

@@ -786,7 +786,7 @@ it('a download from before the MealBoard parts still comes in, with the new part
 it('the newer ways a yearly plan finds its day, and coming back every few years, go out and come back', async () => {
   const mine = holidays(db, ana, clock);
   await mine.create({ name: 'Lantern night at the lake', rule: { kind: 'after', month: 11, day: 2, weekday: 2 } });
-  await mine.create({ name: 'Block party', rule: { kind: 'calendar', calendar: 'hebrew', month: 'Adar I', day: 14, every: 3 } });
+  await mine.create({ name: 'Block party', rule: { kind: 'calendar', calendar: 'chinese', month: '2', day: 14, every: 3 } });
   await mine.create({ name: 'Family reunion', rule: { kind: 'fixed', month: 7, day: 4, every: 5 }, day: '2046-07-04' });
   const kept = await mine.list();
   const zip = (await exportEverything(db, ana, clock)).bytes;
@@ -795,8 +795,8 @@ it('the newer ways a yearly plan finds its day, and coming back every few years,
   const theirs = await holidays(db, bob, clock).list();
   const same = (h: { name: string; rule: unknown; rule_words: string; years: { day: string }[] }) => [h.name, h.rule, h.rule_words, h.years.map((y) => y.day)];
   expect(theirs.map(same)).toEqual(kept.map(same));
-  expect(theirs.map((h) => h.rule_words).sort()).toEqual(['Day 14 of Adar I (leap years) on the Hebrew calendar, every 3 years', 'July 4, every 5 years', 'The first Tuesday on or after November 2']);
-  expect(await db.get("SELECT rule, rule_kind, calendar, cal_month, cal_day, every_years FROM holidays WHERE owner_id = ? AND name = 'Block party'", [bob])).toEqual({ rule: 'manual', rule_kind: 'calendar', calendar: 'hebrew', cal_month: 'Adar I', cal_day: 14, every_years: 3 });
+  expect(theirs.map((h) => h.rule_words).sort()).toEqual(['Day 14 of Second Month on the Chinese calendar, every 3 years', 'July 4, every 5 years', 'The first Tuesday on or after November 2']);
+  expect(await db.get("SELECT rule, rule_kind, calendar, cal_month, cal_day, every_years FROM holidays WHERE owner_id = ? AND name = 'Block party'", [bob])).toEqual({ rule: 'manual', rule_kind: 'calendar', calendar: 'chinese', cal_month: '2', cal_day: 14, every_years: 3 });
   // A download made before these columns still comes back: its rules are the first three, every year.
   const { files } = await splitDownload(zip);
   const key = Object.keys(files).find((k) => k.toLowerCase().endsWith('holidays.csv'))!;

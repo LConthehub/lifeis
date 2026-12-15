@@ -10,7 +10,9 @@ import { Capacitor } from '@capacitor/core';
 import { makeBackup, migrate, remindHooks, tidyTrash } from '../../../core/src/index.ts';
 import App from '../App';
 import '../index.css';
+import '../look.css';
 import '../timeZone.js';
+import '../reachSetup.js';
 import { answerInside } from './adapter.js';
 import { kept } from './kept.js';
 import Welcome from './Welcome.jsx';
@@ -18,6 +20,8 @@ import CouldNotOpen from './CouldNotOpen.jsx';
 import { makeUnlock } from './unlock.js';
 import { printOnPhone } from './phonePrint.js';
 import { clearSignOutState } from '../screenGuard.js';
+import { leaveForFresh, olderOnes, switchToOld } from './oldData.js';
+import { t } from '../lang.js';
 
 const root = ReactDOM.createRoot(document.getElementById('root'));
 const onPhone = Capacitor.isNativePlatform();
@@ -26,16 +30,29 @@ if (Capacitor.getPlatform() === 'android') printOnPhone();
 /** The one-time unlock (unlock.js), once Life Is is keeping things on this device. */
 let unlock = null;
 
+/** Says which kind of trouble it was, on the error itself, without changing its words. */
+function tagged(problem, stage) {
+  const error = problem instanceof Error ? problem : new Error(String(problem));
+  error.stage = stage;
+  return error;
+}
+
+const leftBehind = () => olderOnes(kept);
+
 /** Everything kept on this phone: the handlers and the database are inside the app. */
 async function onThisPhone() {
   // On a phone the database is encrypted. In a browser, where the app is only tried out, a stand-in is used.
   // A phone that had to start fresh (CouldNotOpen) holds its database under a new name; the old file is left alone.
   const name = (await kept.get('database_name')) || undefined;
-  const { db, saved } = onPhone ? await (await import('./nativeDatabase.js')).openNativeDatabase(name) : await (await import('./database.js')).openDeviceDatabase(name);
+  // Two kinds of trouble are told apart (CouldNotOpen): the database or its key won't open ('open'), or an update to what
+  // is kept fails part way ('upgrade'). In the second the key is fine and the data is whole; a fixed update reads it.
+  let opened;
+  try { opened = onPhone ? await (await import('./nativeDatabase.js')).openNativeDatabase(name) : await (await import('./database.js')).openDeviceDatabase(name); } catch (problem) { throw tagged(problem, 'open'); }
+  const { db, saved } = opened;
   // An update that changes the database first makes a copy of it, when weekly backups are on (autoBackup.js).
   // The trial day goes into that copy too, so it can bring the trial back with it.
   const withTrial = async (d, pass, clock) => { const day = await kept.get('trial_started'); return makeBackup(d, pass, clock, day instanceof Date ? day.toISOString() : day ?? null); };
-  await migrate(db, () => import('./autoBackup.js').then((m) => m.backupBeforeUpdate(db, withTrial)).then(() => {}));
+  try { await migrate(db, () => import('./autoBackup.js').then((m) => m.backupBeforeUpdate(db, withTrial)).then(() => {})); } catch (problem) { throw tagged(problem, 'upgrade'); }
   // What has been in the trash 30 days is deleted for good each time the app opens (and when the Trash page opens).
   await tidyTrash(db, new Date()).catch(() => {});
   const { deviceAnswers } = await import('./answer.js');
@@ -90,7 +107,8 @@ async function start() {
       await chosen({ kind: 'device' });
       return {};
     };
-    root.render(<React.StrictMode><Welcome onChosen={chosen} onBringBack={bringBack} findCarried={() => import('./autoBackup.js').then((m) => m.findCarriedBackup())} /></React.StrictMode>);
+    const old = await leftBehind();
+    root.render(<React.StrictMode><Welcome onChosen={chosen} onBringBack={bringBack} findCarried={() => import('./autoBackup.js').then((m) => m.findCarriedBackup())} hasOldData={old.length > 0} onUseOldData={useOldData} /></React.StrictMode>);
     return;
   }
   if (place.kind === 'server') await onTheirServer(place.address);
@@ -98,7 +116,7 @@ async function start() {
     try { await onThisPhone(); } catch (problem) {
       // Life Is is kept on this phone and it won't open: a way out, instead of an error and nothing else.
       console.error(problem);
-      root.render(<React.StrictMode><CouldNotOpen problem={problem} onStartFresh={startFresh} /></React.StrictMode>);
+      root.render(<React.StrictMode><CouldNotOpen problem={problem} stage={problem?.stage} onStartFresh={startFresh} /></React.StrictMode>);
       return;
     }
   }
@@ -106,6 +124,8 @@ async function start() {
     place,
     /** The one-time unlock: { available, unlocked, buy, restore, check }. Only when Life Is is kept on this device. */
     unlock: place.kind === 'device' ? unlock : null,
+    /** Older databases that "Start fresh" left on this phone, and how to switch to the newest one. Only when kept on this device. */
+    oldData: place.kind === 'device' ? { count: (await leftBehind()).length, use: useOldData } : null,
     /**
      * Back to the first question. Nothing held in either place is touched; only the pass to a server is dropped. The old Life Is
      * is asked to end the session for at most 8 seconds, and whatever it says the pass is then forgotten. Only after that has
@@ -134,26 +154,28 @@ async function start() {
 }
 
 /**
- * A way out when the phone's database won't open. The old file is never deleted or written over: a new database is
- * opened under a new name and remembered, so the old one stays on the phone. If the key itself is the trouble (a new
- * database won't open either), a new key is made and tried. Then the first screen comes back, where a backup can be
- * brought back, a new start made, or a Life Is the person hosts used. Throws, changing nothing, if a new one won't open.
+ * A way out when the phone's database won't open. The old file is never deleted or written over, and the phone's key is
+ * never replaced: a new database is opened under a new name and remembered, and the old name is put on a list
+ * ("old_databases") so "Use my old data again" (on the first screen, and in Settings) can take it back, now or after a fixed update. If a
+ * new database won't open either, nothing is changed and it throws, so the person can try again.
  */
 async function startFresh() {
   const name = `lifeis-${Date.now().toString(36)}`;
-  if (onPhone) {
-    const phone = await import('./nativeDatabase.js');
-    try { await phone.openNativeDatabase(name); } catch (first) {
-      console.error(first);
-      await phone.replaceEncryptionSecret();
-      await phone.openNativeDatabase(name);
-    }
-  } else {
-    await (await import('./database.js')).openDeviceDatabase(name);
-  }
-  await kept.set('database_name', name);
-  await kept.remove('place');
+  if (onPhone) await (await import('./nativeDatabase.js')).openNativeDatabase(name);
+  else await (await import('./database.js')).openDeviceDatabase(name);
+  const current = (await kept.get('database_name')) || (await import(onPhone ? './nativeDatabase.js' : './database.js')).FIRST_NAME;
+  await leaveForFresh(kept, name, current);
   window.location.replace('/');
+}
+
+/**
+ * Switches to the newest database that "Start fresh" left behind. It opens as before, or the could-not-open screen comes
+ * back. The two are swapped, never combined: the one being left goes onto the same list, so what was added since starting
+ * fresh stays on the phone and can be switched back to the same way.
+ */
+async function useOldData() {
+  const first = (await import(onPhone ? './nativeDatabase.js' : './database.js')).FIRST_NAME;
+  if (await switchToOld(kept, first)) window.location.replace('/');
 }
 
 /** The morning reminders made on the phone: scheduled now, again whenever the app comes back, and when changed. */
@@ -209,5 +231,5 @@ async function followLinks() {
 
 start().catch((problem) => {
   console.error(problem);
-  root.render(<p style={{ padding: 24, fontFamily: 'sans-serif' }}>Life Is couldn't open on this device. {String(problem?.message ?? problem)}</p>);
+  root.render(<p style={{ padding: 24, fontFamily: 'sans-serif' }}>{t("Life Is couldn't open on this device.")} {String(problem?.message ?? problem)}</p>);
 });

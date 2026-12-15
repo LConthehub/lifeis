@@ -20,6 +20,37 @@ describe('reading an ingredient line', () => {
   });
 });
 
+describe('tablespoons, mixed numbers and thousands', () => {
+  it.each([
+    ['1 T butter', 1, 'tbsp', 'butter'],
+    ['2 T. butter', 2, 'tbsp', 'butter'],
+    ['1 t vanilla', 1, 'tsp', 'vanilla'],
+    ['1 Tbsp butter', 1, 'tbsp', 'butter'],
+    ['1 TBSP butter', 1, 'tbsp', 'butter'],
+    ['2 tsp salt', 2, 'tsp', 'salt'],
+    ['1 Tomato', 1, null, 'Tomato'],
+    ['1 T-bone steak', 1, null, 'T-bone steak'],
+    ['1-1/2 cups flour', 1.5, 'cup', 'flour'],
+    ['1 1/2 cups flour', 1.5, 'cup', 'flour'],
+    ['2-1/4 tsp salt', 2.25, 'tsp', 'salt'],
+    ['1-2 cups water', 2, 'cup', 'water'],
+    ['2-3 cloves garlic', 3, 'clove', 'garlic'],
+    ['1,000 g flour', 1000, 'g', 'flour'],
+    ['12,500 g rice', 12500, 'g', 'rice'],
+    ['1,000.5 g flour', 1000.5, 'g', 'flour'],
+    ['2,5 kg potatoes', 2.5, 'kg', 'potatoes'],
+    ['1,5 cups milk', 1.5, 'cup', 'milk'],
+  ])('%s', (line, quantity, unit, name) => {
+    expect(parseLine(line)).toMatchObject({ quantity, unit, name });
+  });
+
+  it('a capital T unit is a tablespoon and a small t is a teaspoon', () => {
+    expect(canonical('T')).toBe('tbsp');
+    expect(canonical('t')).toBe('tsp');
+    expect(canonical('Tbsp')).toBe('tbsp');
+  });
+});
+
 // Not in the golden file: backend/units.py (the Python twin) has no "dozen" yet, so these are checked here alone.
 describe('a dozen', () => {
   it.each([

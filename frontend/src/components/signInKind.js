@@ -1,4 +1,6 @@
 import { createContext, useContext, useEffect } from 'react';
+import { wordsOnScreen } from '../lang.js';
+import { changeTest } from './changeWords.js';
 
 /**
  * The kind of the signed-in person ('adult', 'kid' or 'helper'), known once in the Shell and handed down, so no page checks it for itself.
@@ -7,8 +9,8 @@ import { createContext, useContext, useEffect } from 'react';
 export const SignInKindContext = createContext('adult');
 export const useSignInKind = () => useContext(SignInKindContext);
 
-/** Controls that add, change or remove something (the words they carry), and links to parts that are for adults. */
-const CHANGES = /^(\+\s*|add\b|new\b|edit\b|delete\b|remove\b|rename\b|import\b|copy\b|move\b|make\b|create\b|plan (a|the|meal)\b|share\b|choose several\b)/i;
+/** Controls that add, change or remove something, in the language on screen; links to parts that are for adults are told by their address. */
+const changes = changeTest(wordsOnScreen);
 
 /**
  * For a kid or a helper: hides, on the pages they open, the buttons that add, edit or delete and the links to parts they cannot open.
@@ -30,7 +32,7 @@ export function useHideWhatRefuses(kind, pathname, opens) {
           const href = el.getAttribute('href') ?? '';
           hide = href.startsWith('/') && !opens(href.split('?')[0]);
         }
-        if (!hide && !ownThings) hide = CHANGES.test((el.getAttribute('aria-label') || el.textContent || '').trim());
+        if (!hide && !ownThings) hide = changes(el.getAttribute('aria-label') || el.textContent || '');
         if (hide) { el.style.display = 'none'; el.dataset.hiddenForKind = '1'; }
       }
     };

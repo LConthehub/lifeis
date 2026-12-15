@@ -17,6 +17,7 @@
  */
 import axios from 'axios';
 import { kept } from './kept.js';
+import { t } from '../lang.js';
 
 const FOLDER = 'Life Is';
 const NEWEST = `${FOLDER}/life-is-automatic-backup.lifeis`;
@@ -77,7 +78,7 @@ export async function carryOnWith(passphrase) {
 /** Turns the phone's own backup carrying it on or off. Turning it on makes a fresh one to hand over. */
 export async function setCarried(on) {
   const s = await autoBackupState();
-  if (!s.on) throw new Error('Turn on weekly backups first');
+  if (!s.on) throw new Error(t('Turn on weekly backups first'));
   await kept.set(STATE, { on: true, last: s.last, where: s.where, carry: on });
   if (on) await makeAutoBackup(); else await carried(null);
 }
@@ -107,7 +108,7 @@ async function putOnPhone(bytes) {
 /** Makes one now, with the remembered passphrase, and puts it on the phone. Returns the file's bytes. */
 export async function makeAutoBackup() {
   const passphrase = await kept.get(PASSPHRASE);
-  if (!passphrase) throw new Error('Weekly backups are off');
+  if (!passphrase) throw new Error(t('Weekly backups are off'));
   const { data } = await axios.post('/api/device/backup', { passphrase }, { responseType: 'arraybuffer' });
   const bytes = new Uint8Array(data);
   const where = await putOnPhone(bytes);
@@ -157,7 +158,7 @@ export async function backupBeforeUpdate(db, makeBackup, files = null) {
     console.error(problem);
     try {
       const now = s ?? (await autoBackupState());
-      await kept.set(STATE, { on: now.on, last: now.last, where: now.where, carry: now.carry, too_large: now.too_large, problem: `the copy before the update wasn't made (${String(problem?.message ?? problem)})` });
+      await kept.set(STATE, { on: now.on, last: now.last, where: now.where, carry: now.carry, too_large: now.too_large, problem: t("the copy before the update wasn't made ({why})", { why: String(problem?.message ?? problem) }) });
     } catch (more) { console.error(more); }
     return false;
   }

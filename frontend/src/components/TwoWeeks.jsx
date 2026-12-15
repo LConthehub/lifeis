@@ -180,7 +180,7 @@ export default function TwoWeeks({ onPut, onGroceries }) {
               {d.taken ? <span className="min-w-0 flex-1 break-words text-gray-500 dark:text-life-300" data-taken>{t('Already planned: {title}', { title: d.taken.title })}</span>
                 : c ? (
                   <>
-                    <span className="min-w-0 flex-1 break-words font-medium text-life-800 dark:text-life-50" data-chosen>{c.title}{c.ai && <> <AiBadge className="ml-1" /></>}</span>
+                    <span className="min-w-0 flex-1 break-words font-medium text-life-800 dark:text-life-50" data-chosen>{c.title}{!c.recipe_id && <span className="block text-xs font-normal text-gray-500 dark:text-life-300" data-idea>{t('Idea, not a saved recipe')}</span>}</span>
                     <button type="button" onClick={() => remove(d.day)} aria-label={t('Take {title} off {day}', { title: c.title, day: dayWords(d.day) })} className="min-h-[44px] min-w-[44px] px-2 text-sm text-gray-500 hover:text-red-600 dark:text-life-300">{t('Remove')}</button>
                   </>
                 ) : (

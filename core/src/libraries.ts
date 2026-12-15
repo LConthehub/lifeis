@@ -259,7 +259,7 @@ export async function readLibrary(fetcher: Fetcher, kind: LibraryKind, url: stri
 export async function librariesDue(db: Db, clock: Clock): Promise<{ id: number; owner_id: number }[]> {
   const now = clock().getTime();
   return (await db.all<{ id: number; owner_id: number; every_hours: number; last_sync_at: string | null }>(
-    'SELECT id, owner_id, every_hours, last_sync_at FROM library_sources WHERE every_hours > 0'))
+    'SELECT id, owner_id, every_hours, last_sync_at FROM library_sources WHERE every_hours > 0 AND owner_id IN (SELECT id FROM users WHERE turned_off_at IS NULL)'))
     .filter((row) => !row.last_sync_at || !(now - new Date(row.last_sync_at).getTime() < row.every_hours * 3_600_000)).map(({ id, owner_id }) => ({ id, owner_id }));
 }
 

@@ -10,17 +10,18 @@
  */
 import { AxiosError } from 'axios';
 import { Capacitor, CapacitorHttp } from '@capacitor/core';
+import { t } from '../lang.js';
 
 const onPhone = () => Capacitor.isNativePlatform();
 
 /** What was typed, as an address to send to. "lifeis.example.org" is taken to mean https. Throws in words. */
 export function tidyAddress(given) {
   const typed = String(given ?? '').trim();
-  if (!typed) throw new Error('Type the address of your Life Is');
+  if (!typed) throw new Error(t('Type the address of your Life Is'));
   let url;
-  try { url = new URL(/^[a-z][a-z0-9+.-]*:\/\//i.test(typed) ? typed : `https://${typed}`); } catch { throw new Error("That doesn't look like an address"); }
-  if (!['http:', 'https:'].includes(url.protocol)) throw new Error('The address should start with https:// or http://');
-  if (url.username || url.password) throw new Error("Leave the name and password out of the address; you'll sign in next");
+  try { url = new URL(/^[a-z][a-z0-9+.-]*:\/\//i.test(typed) ? typed : `https://${typed}`); } catch { throw new Error(t("That doesn't look like an address")); }
+  if (!['http:', 'https:'].includes(url.protocol)) throw new Error(t('The address should start with https:// or http://'));
+  if (url.username || url.password) throw new Error(t("Leave the name and password out of the address; you'll sign in next"));
   return url.origin;
 }
 
@@ -45,8 +46,8 @@ async function ask(server, { method, path, headers, body, bytes }) {
 /** Asks an address whether a Life Is answers there. Resolves, or throws in words. */
 export async function findLifeIs(server) {
   let got;
-  try { got = await ask(server, { method: 'GET', path: '/api/health', headers: { Accept: 'application/json' } }); } catch { throw new Error(`Nothing answered at ${server}. Is it running, and is this phone on a network that can reach it?`); }
-  if (got.status !== 200 || got.data?.status !== 'ok') throw new Error(`Something answered at ${server}, but it isn't Life Is.`);
+  try { got = await ask(server, { method: 'GET', path: '/api/health', headers: { Accept: 'application/json' } }); } catch { throw new Error(t('Nothing answered at {server}. Is it running, and is this phone on a network that can reach it?', { server })); }
+  if (got.status !== 200 || got.data?.status !== 'ok') throw new Error(t("Something answered at {server}, but it isn't Life Is.", { server }));
 }
 
 // Set when the pass is being forgotten: from then on no answer from the old server can save a pass again, and none is sent.
@@ -88,7 +89,7 @@ export async function remoteAdapter(server, kept) {
     try {
       got = await ask(server, { method: (config.method ?? 'get').toUpperCase(), path: url.pathname + url.search, headers, body: body ?? undefined, bytes: config.responseType === 'arraybuffer' });
     } catch (problem) {
-      throw new AxiosError(`Couldn't reach ${server}`, AxiosError.ERR_NETWORK, config, null);
+      throw new AxiosError(t("Couldn't reach {server}", { server }), AxiosError.ERR_NETWORK, config, null);
     }
     if (onPhone() && !leaving) await remember(header(got.headers, 'set-cookie'));
     const type = header(got.headers, 'content-type');

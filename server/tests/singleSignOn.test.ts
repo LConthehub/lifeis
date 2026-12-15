@@ -227,9 +227,9 @@ it('only the admin can change it, and a wrong address is caught when it is turne
   expect((await admin.put('/api/auth/sso', { on: true, issuer: ISSUER, client_id: CLIENT, address: base, newcomers: 'everyone' })).status).toBe(400);
 });
 
-it('lets in only people already added, matched once by username, and never an admin by username', async () => {
+it('lets in only people already added, matched once by username when the admin trusts usernames, and never an admin by username', async () => {
   const admin = await owner();
-  await turnOn(admin);
+  await turnOn(admin, { trust_usernames: true });
   expect((await admin.post('/api/users', { username: 'sam', password: PASSWORD })).status).toBe(201);
 
   const stranger = visitor();
@@ -263,11 +263,32 @@ it('lets in only people already added, matched once by username, and never an ad
 
 it("doesn't match by username an account with two-step sign-in or a passkey", async () => {
   const admin = await owner();
-  await turnOn(admin);
+  await turnOn(admin, { trust_usernames: true });
   expect((await admin.post('/api/users', { username: 'kim', password: PASSWORD })).status).toBe(201);
   const kimId = (await database.db.get<{ id: number }>("SELECT id FROM users WHERE username = 'kim'"))!.id;
   await database.db.run("INSERT INTO user_security (user_id, totp_secret, totp_last_step, updated_at) VALUES (?, 'sealed', 0, '2046-01-01')", [kimId]);
   expect((await visitor().through({ sub: 'u-3', preferred_username: 'kim' })).location).toBe('/?sso=not_added');
+});
+
+it('does not sign a provider account in as an unlinked adult, kid or helper just because the username matches, unless the admin says the provider controls usernames', async () => {
+  const admin = await owner();
+  await turnOn(admin);
+  expect((await admin.get('/api/auth/sso')).json.settings.trust_usernames).toBe(false);
+  expect((await admin.post('/api/users', { username: 'sam', password: PASSWORD })).status).toBe(201);
+  const taker = visitor();
+  expect((await taker.through({ sub: 'u-evil', preferred_username: 'sam' })).location).toBe('/?sso=not_added');
+  expect(await whoAmI(taker)).toBeNull();
+  // Signed in as themselves, Sam can still link from Settings.
+  const sam = visitor();
+  expect((await sam.post('/api/auth/login', { username: 'sam', password: PASSWORD })).status).toBe(200);
+  expect((await sam.through({ sub: 'u-sam' }, true)).location).toBe('/settings/account?sso=linked#single-sign-on');
+  // An account linked before still works, whatever the setting says.
+  expect((await visitor().through({ sub: 'u-sam', preferred_username: 'someone-else' })).location).toBe('/');
+  // The admin can check the box, and saving the other settings does not turn it back off.
+  await turnOn(admin, { trust_usernames: true });
+  expect((await admin.get('/api/auth/sso')).json.settings.trust_usernames).toBe(true);
+  await turnOn(admin, { label: 'Other' });
+  expect((await admin.get('/api/auth/sso')).json.settings.trust_usernames).toBe(true);
 });
 
 it('lets each person link their own account from Settings, the admin included', async () => {
@@ -313,6 +334,24 @@ it('makes an account for anyone the provider lets in, when the admin chose that'
   for (const guess of ['', row!.password_hash, row!.password_hash.slice(4)]) {
     expect((await visitor().post('/api/auth/login', { username: 'jo', password: guess || 'x' })).status).toBe(401);
   }
+});
+
+it('an adult who is turned off is refused at the provider too, no new account is made for them, and turning them back on drops the old link so they link again', async () => {
+  const admin = await owner();
+  await turnOn(admin, { newcomers: 'make' });
+  const jo = visitor();
+  expect((await jo.through({ sub: 'u-jo', preferred_username: 'jo' })).location).toBe('/');
+  const joId = (await database.db.get<{ id: number }>("SELECT id FROM users WHERE username = 'jo'"))!.id;
+  const people = async () => (await database.db.get<{ n: number }>('SELECT COUNT(*) AS n FROM users'))!.n;
+  const before = await people();
+  expect((await admin.put(`/api/household/turned-off/${joId}`, { off: true })).status).toBe(200);
+  // The link stays while they are off: the provider finds them, and sign-in is refused. Nothing new is made.
+  expect(await database.db.get('SELECT 1 AS x FROM user_settings WHERE user_id = ? AND key = ?', [joId, 'sso_link'])).toBeDefined();
+  expect((await visitor().through({ sub: 'u-jo', preferred_username: 'jo' })).location).toBe('/?sso=ended');
+  expect(await people()).toBe(before);
+  // Turned back on, the old link is dropped (the provider account is not trusted to still be theirs), so they link again with care.
+  expect((await admin.put(`/api/household/turned-off/${joId}`, { off: false })).status).toBe(200);
+  expect(await database.db.get('SELECT 1 AS x FROM user_settings WHERE user_id = ? AND key = ?', [joId, 'sso_link'])).toBeUndefined();
 });
 
 it('reads the name and username from the userinfo address when the ID token leaves them out', async () => {
@@ -392,7 +431,7 @@ it('says so when the provider is off or out of reach, and is not offered in the 
 
 it('a kid or helper sign-in that has ended is not opened by the provider either', async () => {
   const admin = await owner();
-  await turnOn(admin);
+  await turnOn(admin, { trust_usernames: true }); // the match by username is what reaches the ended sign-in
   await database.db.run("INSERT INTO household_members (name, shared, created_at, owner_id) SELECT 'Ava', 1, '2046-01-01', id FROM users WHERE username = 'owner'").catch(() => {});
   expect((await admin.post('/api/household/signins', { kind: 'helper', username: 'sitter', password: PASSWORD, name: 'Sitter', ends_on: '2046-03-01' })).status).toBe(201);
   expect((await visitor().through({ sub: 'u-s', preferred_username: 'sitter' })).location).toBe('/?sso=ended');

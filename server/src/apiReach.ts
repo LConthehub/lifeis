@@ -198,6 +198,9 @@ const THINGS_OF: [RegExp, string][] = [
      UNION ALL SELECT t.item_id FROM upkeep_done d JOIN upkeep_tools t ON t.job_id = d.job_id WHERE d.id = ?
      UNION ALL SELECT s.item_id FROM upkeep_done d JOIN upkeep_supplies s ON s.job_id = d.job_id WHERE d.id = ?`],
   [/^\/api\/projects\/lines\/(\d{1,15})(\/|$)/, 'SELECT item_id AS item FROM project_items WHERE id = ?'],
+  // A thing on a plan's bring list points at its thing by ref_id.
+  [/^\/api\/plans\/items\/(\d{1,15})(\/|$)/, "SELECT ref_id AS item FROM plan_items WHERE id = ? AND kind = 'thing'"],
+  [/^\/api\/plans\/trips\/gear\/(\d{1,15})(\/|$)/, "SELECT ref_id AS item FROM plan_items WHERE id = ? AND kind = 'thing'"],
   [/^\/api\/routines\/(\d{1,15})(\/|$)/, 'SELECT s.item_id AS item FROM routine_steps s JOIN routine_times t ON t.id = s.time_id WHERE t.routine_id = ?'],
   [/^\/api\/routine-day\/times\/(\d{1,15})(\/|$)/, 'SELECT item_id AS item FROM routine_steps WHERE time_id = ?'],
   [/^\/api\/routine-day\/steps\/(\d{1,15})(\/|$)/, 'SELECT item_id AS item FROM routine_steps WHERE id = ?'],
@@ -211,7 +214,12 @@ export async function gunNumbers(db: Db): Promise<Set<number>> {
 /** Every thing named in what was sent: any item_id, at any depth, and the numbers in a tools list. */
 function namedIn(body: unknown, into: number[] = [], key = ''): number[] {
   if (Array.isArray(body)) for (const v of body) { if (key === 'tools' && typeof v === 'number') into.push(v); else namedIn(v, into); }
-  else if (body && typeof body === 'object') for (const [k, v] of Object.entries(body)) { if (k === 'item_id' && typeof v === 'number') into.push(v); else namedIn(v, into, k); }
+  else if (body && typeof body === 'object') {
+    // A plan line of kind "thing" names its thing as ref_id (for a recipe, film or project the same word means something else).
+    const line = body as Record<string, unknown>;
+    if (line.kind === 'thing' && typeof line.ref_id === 'number') into.push(line.ref_id);
+    for (const [k, v] of Object.entries(body)) { if (k === 'item_id' && typeof v === 'number') into.push(v); else namedIn(v, into, k); }
+  }
   return into;
 }
 
@@ -253,6 +261,8 @@ function linked(v: unknown, guns: Set<number>): boolean {
   const o = v as Record<string, unknown>;
   if (o.guard || (o.medicine_id !== undefined && o.medicine_id !== null)) return true;
   if (typeof o.item_id === 'number' && guns.has(o.item_id)) return true;
+  // A thing on a plan points at its thing by ref_id.
+  if (o.kind === 'thing' && typeof o.ref_id === 'number' && guns.has(o.ref_id)) return true;
   // A chore names its thing as item: { id, name }. Read wider than needed, this only ever hides more.
   if (o.item && typeof o.item === 'object' && guns.has((o.item as { id: number }).id)) return true;
   if (Array.isArray(o.tools) && o.tools.some((t) => (typeof t === 'number' && guns.has(t)) || (t && typeof t === 'object' && guns.has((t as { id: number }).id)))) return true;

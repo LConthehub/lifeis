@@ -26,6 +26,7 @@ import { lateWords, upkeep } from './upkeep.ts';
 import type { Fetcher } from './connections.ts';
 import { weather } from './weather.ts';
 import { familySettings } from './familySettings.ts';
+import { isTurnedOff } from './turnOff.ts';
 
 export { FAMILY_SCREEN_SETTING, FAMILY_WEATHER_SENDS, familySettings, type FamilyScreenSettings } from './familySettings.ts';
 
@@ -67,7 +68,9 @@ export function familyScreen(db: Db, screen: number, clock: Clock = () => new Da
   async function mustBeScreen(): Promise<number> {
     const me = await kindOf(db, screen);
     if (!me || me.kind !== 'family') throw new Problem(403, 'This is only for a family screen.');
-    return householdAdult(db, screen);
+    const maker = await householdAdult(db, screen);
+    if (await isTurnedOff(db, maker)) throw new Problem(403, 'The person who made this family screen is turned off. Someone in charge can make a new one.');
+    return maker;
   }
 
   return {

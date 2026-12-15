@@ -34,6 +34,10 @@ export type StatementRow = {
   kind: 'spent' | 'received';
   /** What the bank's own Category column said, when it had one. */
   hint: string | null;
+  /** True for a payment to a card or a move between your own accounts: money that is not spending or a refund. Left out unless the person says so. */
+  moves?: boolean;
+  /** True for a return, refund or reversal: money given back, which lowers what was spent. */
+  refund?: boolean;
 };
 export type Statement = {
   rows: StatementRow[];
@@ -99,6 +103,30 @@ function dayOf(cell: string | undefined): string | null {
   try { return dayOrNull(`${y}-${m!.padStart(2, '0')}-${d!.padStart(2, '0')}`); } catch { return null; }
 }
 
+/** The words of a bank's line, for telling a payment or transfer from a purchase: lower case, letters only. */
+const wordsOf = (text: string | null | undefined) => ` ${(text ?? '').toLowerCase().replace(/[^a-z]+/g, ' ').trim()} `;
+const MOVES = [' payment thank you ', ' thank you payment ', ' payment received ', ' credit card payment ', ' card payment ', ' payment to card ', ' payment to credit card ',
+  ' transfer to ', ' transfer from ', ' online transfer ', ' internal transfer ', ' xfer ', ' to savings ', ' from savings ', ' to checking ', ' from checking ', ' transfer '];
+const GIVEN_BACK = [' refund ', ' refunded ', ' return ', ' returned ', ' reversal ', ' reversed ', ' rebate ', ' cashback ', ' cash back ', ' price adjustment '];
+/** Whether a line moves money between a person's own accounts (a payment to a card, a transfer), by its words, its Type and its category. */
+export function movesMoney(label: string, type: string | null, hint: string | null, kind: 'spent' | 'received'): boolean {
+  const said = wordsOf(label);
+  if (MOVES.some((m) => said.includes(m))) return true;
+  const typed = wordsOf(type);
+  const category = wordsOf(hint);
+  if (typed.includes(' transfer ') || category.includes(' transfer ') || category.includes(' credit card payment ')) return true;
+  // A card's "Payment" type is money paid onto the card, which came in.
+  return kind === 'received' && (typed.includes(' payment ') || category.includes(' payment '));
+}
+/** Tax money coming in (a refund from the IRS or a state) is income, not money given back for something bought. */
+const TAX_WORDS = [' irs ', ' treas ', ' tax refund ', ' tax ref ', ' tax rfd ', ' tax return ', ' tax returns ', ' state tax ', ' fed tax ', ' federal tax ', ' tax '];
+/** Whether a line that came in is money given back for something bought. */
+function givenBack(label: string, type: string | null, hint: string | null): boolean {
+  const said = wordsOf(label);
+  if (TAX_WORDS.some((t) => said.includes(t))) return false;
+  return [wordsOf(label), wordsOf(type), wordsOf(hint)].some((w) => GIVEN_BACK.some((g) => w.includes(g)));
+}
+
 type Amount = { cents: number; negative: boolean; said: 'spent' | 'received' | null };
 /** An amount however a bank wrote it: $1,234.50, -12.00, (12.00), 12.00-, 12.00 CR. null when it is no amount. */
 function amountOf(cell: string | undefined): Amount | null {
@@ -157,7 +185,7 @@ export function readStatement(text: string, options: ReadOptions = {}): Statemen
   if (lines.length > MAX_ROWS) throw new Problem(400, `That has more than ${MAX_ROWS.toLocaleString('en-US')} lines. Download a shorter stretch of time (a month or a year) and import it as more than one.`);
 
   // Each line, as the file wrote it, before anyone decides which sign is spending.
-  type Raw = { day: string; label: string; hint: string | null; amount: Amount; said: 'spent' | 'received' | null };
+  type Raw = { day: string; label: string; hint: string | null; type: string | null; amount: Amount; said: 'spent' | 'received' | null };
   const split = cols.debit >= 0 || cols.credit >= 0;
   const raw: Raw[] = [];
   let skipped = 0;
@@ -175,7 +203,7 @@ export function readStatement(text: string, options: ReadOptions = {}): Statemen
     }
     if (!day || !amount || amount.cents === 0) { skipped += 1; continue; }
     const label = clean((row[cols.label] ?? '').replace(/\s+/g, ' '), 200) ?? clean((row[cols.memo] ?? '').replace(/\s+/g, ' '), 200) ?? '(no description)';
-    raw.push({ day, label, hint: cols.hint >= 0 ? clean((row[cols.hint] ?? '').replace(/\s+/g, ' '), 80) : null, amount, said });
+    raw.push({ day, label, hint: cols.hint >= 0 ? clean((row[cols.hint] ?? '').replace(/\s+/g, ' '), 80) : null, type: cols.kind >= 0 ? (row[cols.kind] ?? null) : null, amount, said });
   }
   if (raw.length === 0) throw new Problem(400, 'The columns were there, but no line had both a date and an amount that could be read. Dates should look like 03/05/2046 or 2046-03-05.');
 
@@ -187,16 +215,21 @@ export function readStatement(text: string, options: ReadOptions = {}): Statemen
   const decided_by: Statement['decided_by'] = split ? 'columns' : told * 2 >= raw.length ? 'type' : 'sign';
   const chosen = options.spending_is === 'negative' || options.spending_is === 'positive' ? options.spending_is : null;
   const spending_is = split ? null : chosen ?? assumed;
-  const rows: StatementRow[] = raw.map((r) => ({
-    day: r.day, label: r.label, cents: r.amount.cents, hint: r.hint,
-    kind: r.said ?? ((spending_is === 'negative') === r.amount.negative ? 'spent' : 'received'),
-  }));
+  const rows: StatementRow[] = raw.map((r) => {
+    const kind = r.said ?? ((spending_is === 'negative') === r.amount.negative ? 'spent' : 'received');
+    const moves = movesMoney(r.label, r.type, r.hint, kind);
+    const refund = kind === 'received' && !moves && givenBack(r.label, r.type, r.hint);
+    return { day: r.day, label: r.label, cents: r.amount.cents, hint: r.hint, kind, ...(moves ? { moves } : {}), ...(refund ? { refund } : {}) };
+  });
   const days = rows.map((r) => r.day).sort();
   return { rows, spending_is, decided_by, guessed: decided_by !== 'columns' && !chosen && told !== raw.length, first_day: days[0]!, last_day: days[days.length - 1]!, skipped };
 }
 
+/** Whether a line is ticked when nobody has chosen: spending and refunds are; a payment to a card, a transfer and other money in are not. */
+export const keepByDefault = (r: StatementRow): boolean => !r.moves && (r.kind === 'spent' || r.refund === true);
+
 export type LookedOver = Omit<Statement, 'rows'> & {
-  rows: (StatementRow & { already: boolean; suggested_category_id: number | null })[];
+  rows: (StatementRow & { already: boolean; suggested_category_id: number | null; keep_by_default: boolean })[];
   spent_cents: number;
   received_cents: number;
   already: number;
@@ -204,8 +237,9 @@ export type LookedOver = Omit<Statement, 'rows'> & {
 
 /** A read statement set beside what is already written down: which lines are already there, and what category each might go in. */
 export async function lookOverStatement(db: Db, owner: number, clock: Clock, statement: Statement): Promise<LookedOver> {
-  const marks = await money(db, owner, clock).lookOver(statement.rows);
-  const rows = statement.rows.map((r, i) => ({ ...r, already: marks[i]!.already, suggested_category_id: marks[i]!.suggested }));
+  // Money that came in is kept as a negative amount (a refund), so it is looked for the way it would be stored.
+  const marks = await money(db, owner, clock).lookOver(statement.rows.map((r) => ({ label: r.label, cents: r.kind === 'received' ? -r.cents : r.cents, day: r.day })));
+  const rows = statement.rows.map((r, i) => ({ ...r, already: marks[i]!.already, suggested_category_id: marks[i]!.suggested, keep_by_default: keepByDefault(r) }));
   return {
     ...statement, rows,
     spent_cents: rows.filter((r) => r.kind === 'spent').reduce((sum, r) => sum + r.cents, 0),
@@ -215,7 +249,7 @@ export async function lookOverStatement(db: Db, owner: number, clock: Clock, sta
 }
 
 export type StatementChoices = {
-  /** The lines to bring in, by their place in the statement (0 is the first). Left out: every line of money spent. */
+  /** The lines to bring in, by their place in the statement (0 is the first). Left out: every line of spending and every refund, except payments to a card and transfers. */
   keep?: number[];
   /** A category for a line, by its place: a category's id, or null for none. A line not mentioned gets `suggest`'s answer. */
   categories?: Record<string, number | null>;
@@ -229,11 +263,11 @@ export type StatementResult = { listed: number; added: number; already: number; 
  * written down is skipped, a line not kept is left out, and `listed = added + already + left_out`.
  */
 export async function importStatement(db: Db, owner: number, clock: Clock, rows: StatementRow[], choices: StatementChoices = {}): Promise<StatementResult> {
-  const keep = new Set(choices.keep ?? rows.flatMap((r, i) => (r.kind === 'spent' ? [i] : [])));
+  const keep = new Set(choices.keep ?? rows.flatMap((r, i) => (keepByDefault(r) ? [i] : [])));
   const suggest = choices.suggest !== false;
   const items = rows.map((r, i) => {
     const named = choices.categories && Object.hasOwn(choices.categories, String(i)) ? choices.categories[String(i)] ?? null : undefined;
-    return { label: r.label, cents: r.cents, day: r.day, keep: keep.has(i), category_id: named === undefined && !suggest ? null : named };
+    return { label: r.label, cents: r.kind === 'received' ? -r.cents : r.cents, day: r.day, keep: keep.has(i), category_id: named === undefined && !suggest ? null : named };
   });
   const done = await money(db, owner, clock).bringIn(items);
   return { listed: rows.length, ...done };

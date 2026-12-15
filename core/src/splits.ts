@@ -244,7 +244,7 @@ export function splits(db: Db, viewer: number, clock: Clock = () => new Date()) 
     /** What a purchase in Spending or a bill in Upkeep starts a split with, so nothing is typed twice. */
     async start(from: { entry_id?: number | null; job_id?: number | null }): Promise<{ what: string; total_cents: number | null; day: string; entry_id: number | null; job_id: number | null }> {
       if (from.entry_id != null) {
-        const e = await db.get<{ label: string; cents: number; day: string }>('SELECT label, cents, day FROM money_entries WHERE id = ? AND owner_id = ?', [from.entry_id, viewer]);
+        const e = await db.get<{ label: string; cents: number; day: string }>('SELECT label, CASE WHEN refund = 1 THEN -cents ELSE cents END AS cents, day FROM money_entries WHERE id = ? AND owner_id = ?', [from.entry_id, viewer]);
         if (!e) throw new Problem(404, "That purchase isn't one of yours");
         return { what: e.label, total_cents: e.cents > 0 ? e.cents : null, day: e.day, entry_id: from.entry_id, job_id: null };
       }

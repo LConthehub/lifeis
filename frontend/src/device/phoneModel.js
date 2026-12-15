@@ -10,6 +10,7 @@
  * computer has neither model.
  */
 import { Capacitor } from '@capacitor/core';
+import { t } from '../lang.js';
 
 const NAMES = { ios: 'Apple Intelligence', android: 'Gemini Nano' };
 const ANSWER_WITHIN = 120_000;
@@ -38,14 +39,14 @@ export function phoneModel() {
         const p = await load();
         const { readiness } = await p.getReadiness();
         if (['ready', 'available'].includes(readiness)) return { ready: true };
-        if (readiness === 'downloading') return { ready: false, why: `${name} is still downloading onto this ${platform === 'ios' ? 'device' : 'phone'}. Try again later.` };
-        return { ready: false, why: `${name} isn't ready on this device (${readiness}).` };
+        if (readiness === 'downloading') return { ready: false, why: platform === 'ios' ? t('{name} is still downloading onto this device. Try again later.', { name }) : t('{name} is still downloading onto this phone. Try again later.', { name }) };
+        return { ready: false, why: t("{name} isn't ready on this device ({readiness}).", { name, readiness }) };
       } catch {
         return {
           ready: false,
           why: platform === 'ios'
-            ? 'Apple Intelligence needs iOS 26 or later on an iPhone 15 Pro or newer, or an iPad with an M-series chip, with Apple Intelligence turned on in Settings.'
-            : "This phone doesn't have Gemini Nano. Google offers it on recent Pixel phones and some other recent Android phones.",
+            ? t('Apple Intelligence needs iOS 26 or later on an iPhone 15 Pro or newer, or an iPad with an M-series chip, with Apple Intelligence turned on in Settings.')
+            : t("This phone doesn't have Gemini Nano. Google offers it on recent Pixel phones and some other recent Android phones."),
         };
       }
     },
@@ -56,7 +57,7 @@ export function phoneModel() {
       const listeners = [];
       try {
         return await new Promise((resolve, reject) => {
-          const timer = setTimeout(() => reject(new Error('No answer in time')), ANSWER_WITHIN);
+          const timer = setTimeout(() => reject(new Error(t('No answer in time'))), ANSWER_WITHIN);
           const done = (fn) => (value) => { clearTimeout(timer); fn(value); };
           Promise.all([
             p.addListener('textFromAi', (e) => { if (e.chatId === id) text += e.text; }),
