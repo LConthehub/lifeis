@@ -218,6 +218,7 @@ An Android build is heavy on the owner's PC. Run it on its own.
 | Morning reminders stopped | `core/src/reminders.ts`, `server/src/push.ts`; on the phone, `frontend/src/device/phoneReminders.js` |
 | The website or demo didn't update | The "Website" job under the Actions tab on GitHub |
 | A page looks broken on a phone | The page in `frontend/src/pages/`, then `node e2e/run.mjs screen-sizes --slow` |
+| The "Life Is on Reddit" link is missing or goes to the wrong place | In the app: `REDDIT` and `RedditLink` in `frontend/src/pages/Settings.jsx` (under the Settings menu, adults only; Spanish in `frontend/src/lang/es/settings.js`). On the website: `REDDIT` in `docs/build-site.mjs` (every footer). Both point at r/lifeisliving. |
 | Anything else | The full table at the end of [docs/map.md](docs/map.md) |
 
 A good first message to a helper names the part, the symptom, and the files from this map. For example: "Groceries

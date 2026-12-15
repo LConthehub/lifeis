@@ -439,6 +439,9 @@ Three private lists. Each belongs to one person and nobody else reads it.
   (`/api/paused`) switch a connection off and keep its setup; test `core/tests/paused.test.ts`.
 - Also: `core/src/displayName.ts` (the name shown for a person), `core/src/life.ts` (what a person wants Life Is to
   look after, which decides which sections show)
+- Also: "Life Is on Reddit", a link to r/lifeisliving under the Settings menu (below the list of groups on a phone,
+  under the side menu on wider screens), for adults only. It opens in the browser; in the phone app it
+  leaves the app. `REDDIT` and `RedditLink` in `Settings.jsx`; the website's footer uses the same address.
 
 ### Sign-in and security
 

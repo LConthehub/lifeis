@@ -674,6 +674,7 @@ export default {
   "Nothing matches “{query}”.": "Nada coincide con “{query}”.",
   "Privacy check-up: what could other people see?": "Revisión de privacidad: ¿qué podrían ver otras personas?",
   "‹ All settings": "‹ Todos los ajustes",
+  "Life Is on Reddit": "Life Is en Reddit",
   "Kept on this device": "Guardado en este dispositivo",
   "Everything you write in Life Is stays on this device, locked with a key only this device holds. There is no account and no password: the device's own lock is what keeps it yours.": "Todo lo que escribes en Life Is se queda en este dispositivo, protegido con una llave que solo este dispositivo tiene. No hay cuenta ni contraseña: lo que lo mantiene tuyo es el propio bloqueo del dispositivo.",
   "If you run Life Is on a computer of your own, this app can show that one instead. What is on this device stays here, untouched, and is not copied across.": "Si ejecutas Life Is en una computadora tuya, esta app puede mostrar ese en su lugar. Lo que hay en este dispositivo se queda aquí, sin tocar, y no se copia al otro.",

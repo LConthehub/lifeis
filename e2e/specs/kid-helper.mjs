@@ -123,6 +123,8 @@ check('the kid can add to the list', (await api(kid, 'POST', '/api/kitchen/groce
 await kid.goto(`${base}/pantry`); await wait(1800);
 const pantry = await text(kid);
 check('an empty pantry tells a kid an adult can add food, and offers no way to add or scan', pantry.includes('Nothing here yet. An adult can add food.') && !pantry.includes('Scan to add') && !pantry.includes('Add what you have') && (await kid.locator('main button:visible', { hasText: 'Add' }).count()) === 0, pantry.slice(0, 200));
+await kid.goto(`${base}/settings`); await wait(1500);
+check('a kid\'s Settings has no Reddit link', (await kid.locator('[data-reddit-link]').count()) === 0);
 await kid.goto(`${base}/money`); await wait(1500);
 check('typing the money address shows "This part is for adults"', /This part is for adults/.test(await text(kid)));
 check('and the server refuses money, the outside look-ups and changing the calendar', (await api(kid, 'GET', '/api/money')).status === 403 && (await api(kid, 'GET', '/api/lookups/product?code=1')).status === 403
