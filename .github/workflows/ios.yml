@@ -10,6 +10,9 @@ name: iPhone build check
 #
 # When it runs: by hand (Actions, "iPhone build check", "Run workflow"), and on a push that changes the iPhone
 # project, the phone code, the frontend packages or this file.
+#
+# If a run fails with "The job was not acquired by Runner", GitHub had no free Mac. Nothing is wrong with the
+# code: run it again from the Actions page.
 
 on:
   workflow_dispatch:
