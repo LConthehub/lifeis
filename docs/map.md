@@ -514,10 +514,12 @@ Three private lists. Each belongs to one person and nobody else reads it.
 - Routes: `server/src/exportRoutes.ts` (`/api/export`), `server/src/backupCopyRoutes.ts` (`/api/backup-copy`: carries
   the copy to a WebDAV folder or a second drive)
 - Core: `core/src/backup.ts` (one locked file, opened only by a passphrase), `core/src/exportAll.ts` (everything
-  as open files: spreadsheets, recipes, pictures), `core/src/backupCopy.ts` (the second copy; the newest three are kept)
+  as open files: spreadsheets, recipes, pictures; the README's words come out in the page's language when it is Spanish:
+  the page sends `?lang=` on `/api/export/everything.zip`, the Spanish lines are in `core/src/exportAllEs.ts`, keyed by the
+  English sentence, and a test fails when an English line has no Spanish), `core/src/backupCopy.ts` (the second copy; the newest three are kept)
 - Tables: `backup_copy`
 - Phone: `frontend/src/device/autoBackup.js`, `handOver.js`
-- Tests: `core/tests/backup.test.ts`, `exportAll.test.ts`; `server/tests/backupCopy.test.ts`
+- Tests: `core/tests/backup.test.ts`, `exportAll.test.ts`; `server/tests/backupCopy.test.ts`, `exportLanguage.test.ts`
 - Walk-throughs: `backup` (on the phone app's pages), `export`, `backup-copy`
 
 ### The first-run start
@@ -771,6 +773,7 @@ network (`isLocal` in `server/src/app.ts`); behind a proxy, `TRUSTED_PROXY` name
 | The phone app lost or cannot read its data | `frontend/src/device/nativeDatabase.js`, `core/src/migrations.ts`, `core/src/db.ts` |
 | A backup will not make or will not restore | `core/src/backup.ts`, `frontend/src/device/autoBackup.js`, `frontend/src/components/YourFiles.jsx`, `server/src/exportRoutes.ts` |
 | "Download everything" is missing something | `core/src/exportAll.ts`, `server/src/exportRoutes.ts` |
+| The README of "Download everything" has English where it should be Spanish | `core/src/exportAllEs.ts` (add the Spanish under the English sentence) |
 | Cannot sign in, or the second step fails | `server/src/auth.ts`, `server/src/secondStep.ts`, `server/src/passkeys.ts`, `server/src/singleSignOn.ts`, `frontend/src/pages/Login.jsx` |
 | The server says the database cannot be opened | `server/src/database.ts`, `server/src/keys.ts` (is the keys volume attached?) |
 | A medicine, checkup or care page is missing on the Android app | `frontend/src/storeHold.js` (it is held back on purpose) |

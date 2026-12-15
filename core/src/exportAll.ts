@@ -46,6 +46,7 @@ import { addInterval, dueOf, type EveryUnit } from './upkeep.ts';
 import { PLAN_PARTS } from './plans.ts';
 import { CANNING, METHODS, SOURCES, UNITS } from './preserving.ts';
 import { ALLERGENS, allergyRows } from './allergens.ts';
+import { exportLanguage, SPANISH, type ExportLanguage } from './exportAllEs.ts';
 
 // ==================== limits ====================
 
@@ -1104,8 +1105,10 @@ export type Everything = {
 /**
  * One person's own data as a zip. Never anyone else's: everything is read by that person's id. Held in memory
  * while it is made; refused, in plain words, when the pictures and papers alone would pass MAX_EXPORT_BYTES.
+ * `language` ('es' or anything else) is the language of the words only the person reads (the README); file names,
+ * column headings and everything the import reads stay the same in every language.
  */
-export async function exportEverything(db: Db, owner: number, clock: Clock = () => new Date(), most = MAX_EXPORT_BYTES): Promise<Everything> {
+export async function exportEverything(db: Db, owner: number, clock: Clock = () => new Date(), most = MAX_EXPORT_BYTES, language: string = 'en'): Promise<Everything> {
   const at = clock();
   const today = todayOf(clock);
   const out = new Out();
@@ -1139,7 +1142,7 @@ export async function exportEverything(db: Db, owner: number, clock: Clock = () 
   for (const file of open) out.text(`recipes-open-format/${file.path}`, file.text);
 
   const counts = Object.fromEntries(out.counts);
-  out.files.unshift({ path: 'README.txt', bytes: new TextEncoder().encode(readme(at, today, counts, out.pictures, open.length, leftOut)) });
+  out.files.unshift({ path: 'README.txt', bytes: new TextEncoder().encode(readme(exportLanguage(language), at, today, counts, out.pictures, open.length, leftOut)) });
   const bytes = await makeZip(out.files, at);
   return { filename: `lifeis-everything-${today}.zip`, bytes, files: out.files.length, pictures: out.pictures, counts };
 }
@@ -1219,42 +1222,91 @@ const FILE_ABOUT: [string, string][] = [
   ['pictures/ and papers/', 'Every photo, cover and paper, in a folder named for what it belongs to. The spreadsheets say which file is whose.'],
 ];
 
-function readme(at: Date, today: string, counts: Record<string, number>, pictures: number, recipes: number, leftOut: string[]): string {
-  const importable = KINDS.filter((k) => k.importable).map((k) => `  - ${k.label} (matched ${k.matched})`).join('\n');
-  const notYet = KINDS.filter((k) => !k.importable).map((k) => `  - ${k.label}`).join('\n');
-  const rows = Object.entries(counts).filter(([, n]) => n > 0).map(([file, n]) => `  ${file}: ${n}`).join('\n') || '  (nothing was kept yet)';
+/**
+ * The fixed words of the README, English. Spanish for each is in exportAllEs.ts, found by these very words; a test
+ * fails when one has none. {name} holes are filled in. The line that starts "Made on" is read back by the import
+ * (it takes the day from it), so the Spanish one starts "Creado el" and both are looked for there.
+ */
+const README_WORDS = {
+  title: 'Everything you keep in Life Is',
+  made: 'Made on {today} at {clock}, on your own Life Is. It was made on your own computer or phone and sent nowhere: no one else has it, and Life Is did not copy it anywhere.',
+  whole: 'This is the whole of your own data, in files you can open in a spreadsheet or another app. Nothing in it belongs to anyone else in your household.',
+  whatIsIn: 'WHAT IS IN IT',
+  howMuch: 'HOW MUCH',
+  nothingKept: '(nothing was kept yet)',
+  openRecipes: '{recipes} recipes in the open recipe format, {pictures} pictures and papers.',
+  aboutFiles: 'ABOUT THE FILES',
+  csvPlain: 'The spreadsheets are plain CSV in UTF-8. Dates are year-month-day (2026-11-22). Money is in dollars with cents (12.50).',
+  csvQuote: 'A cell that begins with a = + @ or - has a single quote put in front of it so a spreadsheet does not try to run it as a formula. Life Is takes the quote off when it reads the file back.',
+  leftOutHead: 'WHAT IS LEFT OUT, AND WHY',
+  alsoLeftOut: 'Also left out of settings.csv, because they are not plain preferences or are tied to this Life Is: {names}.',
+  settingsOnly: 'settings.csv holds only plain preferences (which parts of Life Is you show, a money sign, and the like).',
+  importHead: 'IMPORTING IT BACK',
+  backupWay: 'To put everything back exactly as it was, into an empty Life Is, use the encrypted backup (Settings, Your data): it holds everything, including what is left out here, and only your passphrase opens it.',
+  importWay: 'To import these open files into a Life Is that is already in use (a second copy, or after starting fresh), open Settings, Your data, "Import from a download", and choose this zip. You choose which kinds to import. The kinds that can be imported:',
+  matched: 'matched {how}',
+  neverOver: 'Nothing is ever overwritten or deleted. A record that matches one already kept (by what is in brackets above) is left as it is; a new one is added; importing the same file twice adds nothing the second time.',
+  linksBuilt: 'Links are rebuilt by name: a thing’s place by its path (a missing place is made), a meal’s recipe by its title, a pet’s care by the pet’s name. Where a link cannot be rebuilt the record still comes in, without it, and the report says how many. A license’s reminder is not recreated, only the license.',
+  notYet: 'Not yet able to be imported (they are here for you to read and keep):',
+};
+
+/** Every English sentence the README can say, so a test can hold the Spanish list to it. */
+export function readmeSentences(): string[] {
+  const all = [
+    ...Object.values(README_WORDS),
+    ...FILE_ABOUT.flatMap(([file, about]) => [file, about]),
+    ...KINDS.flatMap((k) => [k.label, k.matched]),
+    ...LEFT_OUT.flatMap((l) => [l.what, l.why]),
+    ...Object.values(LEFT_SETTINGS),
+  ];
+  return [...new Set(all.filter((x) => x !== ''))];
+}
+
+/** One sentence in the language of the download: Spanish when there is a Spanish one, otherwise as written. */
+function words(language: ExportLanguage, english: string, values?: Record<string, string | number>): string {
+  const found = language === 'es' ? SPANISH[english] : undefined;
+  const text = found ?? english;
+  return values ? text.replace(/\{(\w+)\}/g, (whole, name: string) => (name in values ? String(values[name]) : whole)) : text;
+}
+
+function readme(language: ExportLanguage, at: Date, today: string, counts: Record<string, number>, pictures: number, recipes: number, leftOut: string[]): string {
+  const say = (english: string, values?: Record<string, string | number>) => words(language, english, values);
+  const importable = KINDS.filter((k) => k.importable).map((k) => `  - ${say(k.label)} (${say(README_WORDS.matched, { how: say(k.matched) })})`).join('\n');
+  const notYet = KINDS.filter((k) => !k.importable).map((k) => `  - ${say(k.label)}`).join('\n');
+  const rows = Object.entries(counts).filter(([, n]) => n > 0).map(([file, n]) => `  ${file}: ${n}`).join('\n') || `  ${say(README_WORDS.nothingKept)}`;
   const clock = `${String(at.getHours()).padStart(2, '0')}:${String(at.getMinutes()).padStart(2, '0')}`;
-  const ignored = [...new Set(leftOut)];
+  const ignored = [...new Set(leftOut)].map((one) => say(one));
+  const title = say(README_WORDS.title);
   return [
-    'Everything you keep in Life Is',
-    '==============================',
+    title,
+    '='.repeat(title.length),
     '',
-    `Made on ${today} at ${clock}, on your own Life Is. It was made on your own computer or phone and sent nowhere: no one else has it, and Life Is did not copy it anywhere.`,
-    'This is the whole of your own data, in files you can open in a spreadsheet or another app. Nothing in it belongs to anyone else in your household.',
+    say(README_WORDS.made, { today, clock }),
+    say(README_WORDS.whole),
     '',
-    'WHAT IS IN IT',
-    ...FILE_ABOUT.map(([file, about]) => `  ${file}\n      ${about}`),
+    say(README_WORDS.whatIsIn),
+    ...FILE_ABOUT.map(([file, about]) => `  ${say(file)}\n      ${say(about)}`),
     '',
-    'HOW MUCH',
+    say(README_WORDS.howMuch),
     rows,
-    `  ${recipes} recipes in the open recipe format, ${pictures} pictures and papers.`,
+    `  ${say(README_WORDS.openRecipes, { recipes, pictures })}`,
     '',
-    'ABOUT THE FILES',
-    '  The spreadsheets are plain CSV in UTF-8. Dates are year-month-day (2026-11-22). Money is in dollars with cents (12.50).',
-    '  A cell that begins with a = + @ or - has a single quote put in front of it so a spreadsheet does not try to run it as a formula. Life Is takes the quote off when it reads the file back.',
+    say(README_WORDS.aboutFiles),
+    `  ${say(README_WORDS.csvPlain)}`,
+    `  ${say(README_WORDS.csvQuote)}`,
     '',
-    'WHAT IS LEFT OUT, AND WHY',
-    ...LEFT_OUT.map((l) => `  - ${l.what}: ${l.why}`),
-    ...(ignored.length ? ['', '  Also left out of settings.csv, because they are not plain preferences or are tied to this Life Is: ' + ignored.join(', ') + '.'] : []),
-    '  settings.csv holds only plain preferences (which parts of Life Is you show, a money sign, and the like).',
+    say(README_WORDS.leftOutHead),
+    ...LEFT_OUT.map((l) => `  - ${say(l.what)}: ${say(l.why)}`),
+    ...(ignored.length ? ['', `  ${say(README_WORDS.alsoLeftOut, { names: ignored.join(', ') })}`] : []),
+    `  ${say(README_WORDS.settingsOnly)}`,
     '',
-    'IMPORTING IT BACK',
-    '  To put everything back exactly as it was, into an empty Life Is, use the encrypted backup (Settings, Your data): it holds everything, including what is left out here, and only your passphrase opens it.',
-    '  To import these open files into a Life Is that is already in use (a second copy, or after starting fresh), open Settings, Your data, "Import from a download", and choose this zip. You choose which kinds to import. The kinds that can be imported:',
+    say(README_WORDS.importHead),
+    `  ${say(README_WORDS.backupWay)}`,
+    `  ${say(README_WORDS.importWay)}`,
     importable,
-    '  Nothing is ever overwritten or deleted. A record that matches one already kept (by what is in brackets above) is left as it is; a new one is added; importing the same file twice adds nothing the second time.',
-    '  Links are rebuilt by name: a thing’s place by its path (a missing place is made), a meal’s recipe by its title, a pet’s care by the pet’s name. Where a link cannot be rebuilt the record still comes in, without it, and the report says how many. A license’s reminder is not recreated, only the license.',
-    '  Not yet able to be imported (they are here for you to read and keep):',
+    `  ${say(README_WORDS.neverOver)}`,
+    `  ${say(README_WORDS.linksBuilt)}`,
+    `  ${say(README_WORDS.notYet)}`,
     notYet,
     '',
   ].join('\r\n');
@@ -3871,7 +3923,7 @@ export async function lookAtDownload(db: Db, owner: number, files: Files, clock:
     await tx.rollback();
   }
   const readme = Object.keys(files).find((n) => n.toLowerCase().endsWith('readme.txt'));
-  const made = readme ? /Made on (\d{4}-\d{2}-\d{2})/.exec(files[readme] ?? '')?.[1] ?? null : null;
+  const made = readme ? /(?:Made on|Creado el) (\d{4}-\d{2}-\d{2})/.exec(files[readme] ?? '')?.[1] ?? null : null;
   return {
     made_on: made,
     kinds: KINDS.map((info) => {

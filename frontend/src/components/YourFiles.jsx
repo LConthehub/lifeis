@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import axios from 'axios';
 import { Field, buttonClass, quietButtonClass, cardClass, errorMessage } from './ui';
 import { zipEntries } from './unpackRecipes';
-import { dateLocale, plural, t } from '../lang.js';
+import { dateLocale, language, plural, t } from '../lang.js';
 
 // What the server (and the phone's own routes) are sent at once, with room to spare: a few pictures at a time.
 const SENT_AT_ONCE = 4 * 1024 * 1024;
@@ -52,7 +52,7 @@ function useDownloadEverything() {
   const download = async () => {
     setBusy(true); setError(''); setSaid('');
     try {
-      const { data, headers } = await axios.get('/api/export/everything.zip', { responseType: 'arraybuffer' });
+      const { data, headers } = await axios.get('/api/export/everything.zip', { params: { lang: language }, responseType: 'arraybuffer' });
       const bytes = new Uint8Array(data);
       const name = nameFromHeader(headers) ?? `lifeis-everything-${today()}.zip`;
       const { handOver } = await import('../device/handOver.js');
