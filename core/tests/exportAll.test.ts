@@ -786,7 +786,9 @@ it('a download from before the MealBoard parts still comes in, with the new part
 it('the newer ways a yearly plan finds its day, and coming back every few years, go out and come back', async () => {
   const mine = holidays(db, ana, clock);
   await mine.create({ name: 'Lantern night at the lake', rule: { kind: 'after', month: 11, day: 2, weekday: 2 } });
-  await mine.create({ name: 'Block party', rule: { kind: 'calendar', calendar: 'chinese', month: '2', day: 14, every: 3 } });
+  // A date kept on the Chinese calendar, which Life Is no longer offers for new ones, still goes out and comes back.
+  const party = await mine.create({ name: 'Block party', rule: { kind: 'fixed', month: 3, day: 21, every: 3 } });
+  await db.run("UPDATE holidays SET rule = 'manual', month = NULL, day_of_month = NULL, rule_kind = 'calendar', calendar = 'chinese', cal_month = '2', cal_day = 14 WHERE id = ?", [party.id]);
   await mine.create({ name: 'Family reunion', rule: { kind: 'fixed', month: 7, day: 4, every: 5 }, day: '2046-07-04' });
   const kept = await mine.list();
   const zip = (await exportEverything(db, ana, clock)).bytes;

@@ -691,7 +691,7 @@ function FoodCard({ plan, act, onAdd, onWhen }) {
  */
 function YearlyForm({ plan, onDone }) {
   const y = plan.yearly;
-  const [form, setForm] = useState(() => ruleStart(y ? y.rule : null, y?.lead_weeks, plan.start_day));
+  const [form, setForm] = useState(() => ruleStart(y ? y.rule : null, y?.lead_weeks, plan.start_day, y?.rule_words));
   const [error, setError] = useState('');
   const set = (k) => (e) => setForm({ ...form, [k]: e.target.value });
   const submit = async (e) => {
