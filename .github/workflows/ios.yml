@@ -71,8 +71,8 @@ jobs:
           xcrun simctl list runtimes | grep -i ios || true
 
       # Swift packages (Capacitor, SQLCipher, the on-phone AI library) are downloaded once and kept between runs.
-      - name: Keep downloaded Swift packages
-        uses: actions/cache@v4
+      - name: Reuse downloaded Swift packages
+        uses: actions/cache/restore@v4
         with:
           path: frontend/ios/App/build/SourcePackages
           key: spm-${{ runner.os }}-${{ hashFiles('frontend/package-lock.json', 'frontend/ios/App/CapApp-SPM/Package.swift') }}
@@ -94,12 +94,30 @@ jobs:
             CODE_SIGNING_REQUIRED=NO \
             2>&1 | tee xcodebuild.log
 
-      # A short list of the warnings, in the run's summary page, so nobody has to read the whole log.
+      # Kept even when the build fails, so the next run does not download them again.
+      - name: Save downloaded Swift packages
+        if: always()
+        uses: actions/cache/save@v4
+        with:
+          path: frontend/ios/App/build/SourcePackages
+          key: spm-${{ runner.os }}-${{ hashFiles('frontend/package-lock.json', 'frontend/ios/App/CapApp-SPM/Package.swift') }}
+        continue-on-error: true
+
+      # The errors and our own warnings become notes on the run page, which anyone can read without signing in
+      # (the full log needs a signed-in account). A short list also goes in the run's summary.
       - name: List the warnings
         if: always()
         working-directory: frontend/ios/App
         run: |
           if [ -f xcodebuild.log ]; then
+            grep -E "error:" xcodebuild.log | sort -u | head -10 | while IFS= read -r line; do
+              echo "::error title=Build error::${line}"
+            done
+            grep -E "/App/App/.*: warning:" xcodebuild.log | sort -u | head -20 | while IFS= read -r line; do
+              echo "::warning title=Warning in our Swift::${line}"
+            done
+            tail -n 40 xcodebuild.log | sed -e 's/%/%25/g' | awk 'BEGIN{ORS="%0A"} {print}' > tail.txt
+            echo "::notice title=Last lines of the build log::$(cat tail.txt)"
             {
               echo "### Warnings from our own code (frontend/ios/App/App)"
               grep -E "/App/App/.*: warning:" xcodebuild.log | sort -u | head -50 || true
