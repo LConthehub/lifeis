@@ -33,8 +33,13 @@ web pages and Android behave as before.
 1. On GitHub, open Actions, pick "iPhone build check", press "Run workflow" (or push a change to the iPhone code).
 2. A pass is a green check and "BUILD SUCCEEDED" near the end of the "Build for the iPhone Simulator" step. The
    run's summary page lists warnings and errors. The full log is under the run's Artifacts as `xcodebuild-log`.
-3. A pass only means it compiles. Nobody has opened the app yet.
-4. Cost: free on a public repository with the `xcode-27` label. `xcode-27-xlarge` and other larger runners are
+3. A pass only means it compiles. Nobody has opened the app yet. First pass: Dec 15, 2026, Xcode 27.1, iOS 27.1
+   SDK, no warnings in our own Swift.
+4. The Simulator copy is Apple silicon only (`ARCHS=arm64`, and `EXCLUDED_ARCHS` for the Simulator in the
+   project): the on-phone AI library (LiteRT-LM, from `@capgo/capacitor-llm`) has no Intel Simulator copy. So an
+   Intel Mac, such as a 2017 MacBook Air, cannot run the app in its Simulator. It can still put it on a real iPhone.
+5. "The job was not acquired by Runner" means GitHub had no free Mac. Run it again later.
+6. Cost: free on a public repository with the `xcode-27` label. `xcode-27-xlarge` and other larger runners are
    billed even then. A private repository would count each Mac minute 10 times.
 
 ## What waits for the paid Apple Developer account
@@ -127,7 +132,7 @@ TestFlight works.
 - `-scheme App`: there is now a shared scheme file, so the build does not depend on Xcode making one.
 - The workflow uses the Xcode on the `xcode-27` image (Xcode 27). Apple needs Xcode 26 or newer for uploads.
 - `Package.swift` points at `../../../node_modules/...`. `cap sync ios` rewrites it in the workflow anyway.
-- `UIRequiredDeviceCapabilities` still says `armv7` from Capacitor's template. Not touched.
+- `UIRequiredDeviceCapabilities` says `arm64` (was `armv7` from Capacitor's old template; changed Dec 15).
 - No `ITSAppUsesNonExemptEncryption` key. The database is encrypted, so the App Store will ask about
   encryption when you upload. Answer then.
 - The new Swift files are written from memory of the Capacitor 8 and StoreKit 2 APIs. `registerPluginInstance`,
