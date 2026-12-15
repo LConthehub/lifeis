@@ -103,6 +103,17 @@ TestFlight works.
   owner cooks from both the iPhone and the iPad, so the remote follows both (the iPad through a self-hosted Life
   Is). Plan: Medium plus the cooking remote for both, about 9 to 13 days of work.
 
+### Also on the watch (owner, Dec 15)
+
+- Quick jotting outside cooking: a Jot button or watch face shortcut, spoken (Apple's dictation, not Life Is
+  listening) or scribbled. The watch parks it; the iPhone files it into Jottings when the app opens, or at once if
+  open. The screen says that Apple's dictation may send the sound to Apple before it is turned on. About 1 to 2 days.
+- Ask where something is: "batteries" answers "Garage, shelf 2". Life Is cannot answer from the phone in the
+  background, so the phone hands the watch a small what's-where list (names and places only) each time the app
+  opens, and the watch searches it itself. Its own switch, off until turned on, private things left out. About 2 to
+  3 days. Share this piece with the Siri plan (App Intents, April 2027) so "where is" is built once.
+- New total for the watch update: about 12 to 18 days.
+
 ## Where I guessed
 
 - Icon and splash are made from your mushroom file on the Android cream (#F1E5C8) by
