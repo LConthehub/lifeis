@@ -69,6 +69,26 @@ they read only these secret names.
 The Simulator needs none of that: pick `LifeIs.storekit` under Product, Scheme, Edit Scheme, Run, Options, StoreKit
 Configuration, and the pay screen works with pretend money.
 
+## Apple Watch (sized Dec 15, 2026, not built, not decided)
+
+Free once the iPhone app works: its notifications (mornings, prep steps, routine times, cooking timers) show on the
+watch when the phone is locked, with the same "counts only" privacy setting. No watch code.
+
+A real watch part is a separate small Swift app. The watch cannot run the app's web pages, and none of the logic in
+`core/` runs there, so the iPhone hands it what to show.
+
+| Size | What it does | Work |
+|---|---|---|
+| Small | Read only: today's chores and the grocery list, and a count on the watch face. Updates when the iPhone app opens. | 2 to 3 days |
+| Medium | Small, plus checking off groceries and chores on the wrist. The phone applies them the next time it opens. | 4 to 6 days |
+| Large | Works away from the phone, straight to the person's own server. Needs its own sign-in and a privacy review, and does nothing for people who keep Life Is on the phone only. | 2 weeks or more |
+
+What makes it bigger than it looks: the cloud can only check that it compiles, and running it needs a real watch,
+which needs the paid account and one more secret (a profile for the watch app). The watch keeps a small plain copy
+of the list behind the watch's passcode, so keep it minimal and follow the "counts only" setting. Apple reviews the
+watch app with the iPhone app, so a broken watch screen can hold up the iPhone release. Suggested: Medium, after
+TestFlight works.
+
 ## Where I guessed
 
 - Icon and splash are made from your mushroom file on the Android cream (#F1E5C8) by
