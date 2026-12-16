@@ -1,0 +1,150 @@
+/* The app's colors, as variables (owner, Dec 16, 2026). Tailwind's color names (tailwind.config.js) all point here,
+   and so do the few colors written straight into look.css and index.css. Two sets:
+     - "Life Is", the browns and cream: the default, on :root.
+     - "Azalea Swamp Princess": a pick in Settings > Look, part of the one-time unlock. /theme.js puts
+       data-colors="azalea" on <html> before the page draws. Its own values follow, light and then dark.
+   Each value is three numbers (red green blue), so Tailwind can make see-through shades of it (bg-card/70).
+   Printouts keep their own colors (index.css, `.pf`): paper is the same whatever the screen shows. */
+
+:root {
+  --c-life-50: 251 244 228;
+  --c-life-100: 243 230 201;
+  --c-life-200: 228 207 164;
+  --c-life-300: 210 177 132;
+  --c-life-400: 194 154 104;
+  --c-life-500: 140 90 51;
+  --c-life-600: 115 72 37;
+  --c-life-700: 83 53 25;
+  --c-life-800: 66 42 23;
+  --c-life-900: 46 28 13;
+  --c-honey-100: 251 233 189;
+  --c-honey-400: 238 173 62;
+  --c-honey-500: 231 96 43;
+  --c-honey-700: 140 58 20;
+  --c-coral: 231 96 43;
+  --c-cream: 250 243 227;
+  --c-card: 251 243 224;
+  --c-paper: 241 229 200;
+  --c-night: 42 25 13;
+  --c-plum-500: 96 48 79;
+  --c-plum-300: 185 138 168;
+  --c-avocado-100: 230 239 211;
+  --c-avocado-400: 73 143 84;
+  --c-avocado-600: 58 116 47;
+  --c-avocado-800: 37 70 31;
+  --c-red-600: 200 30 30;
+  --c-gray-50: 250 246 239;
+  --c-gray-100: 243 237 225;
+  --c-gray-200: 229 220 203;
+  --c-gray-300: 207 195 172;
+  --c-gray-400: 112 99 81;
+  --c-gray-500: 111 98 82;
+  --c-gray-600: 90 78 64;
+  --c-gray-700: 71 61 49;
+  --c-gray-800: 51 41 31;
+  --c-gray-900: 35 27 19;
+}
+:root {
+  --bar: #5f361b;           /* the top bar, the phone's bottom menu, the section menu */
+  --field-edge: #a07a4c;    /* the edge of a field, 3 to 1 or more against what is around it */
+  --hint: #c29a68;          /* dark: grey hints and empty-field hints */
+  --tick: #eead3e;          /* dark: ticks and dots */
+  --divider: #e8dcc4;       /* the thin line that stands in for a box inside a box */
+  --dark-box: #4a301b;      /* dark: the boxes of the new look */
+  --stripe-1: #9c4a1c; --stripe-2: #ee6a2c; --stripe-3: #f2c534;
+  --ticker-back: #f2ce47; --ticker-words: #3a742f; --ticker-1: #60304f; --ticker-2: #e7602c;
+}
+.dark { --field-edge: #a08060; --divider: #6b4a2b; }
+
+/* ---------- Azalea Swamp Princess ----------
+   The owner's colors (Dec 16, 2026). Light: magnolia #FBF1EC, azalea #D94F87, blush #F6C4D6, Spanish moss #9AA38B,
+   cypress #2F4A3A, blackwater #3B2A20. Dark: swamp night #18231D, azalea #F06BA0, dusk #5E2A43, Spanish moss #7E8A72,
+   cypress #2A3D31, firefly #F2D16B. No other colors are added; a few are reused across light and dark.
+   Where each goes, so words pass WCAG AA (4.5 to 1, or 3 to 1 for big headings and for edges):
+     Light: magnolia is the page, blush the boxes, blackwater the words, cypress the second words, buttons and top
+       bar (white on azalea is 3.9 to 1, too low for button words), azalea the page titles, ticks and stripe,
+       Spanish moss the thin lines (it is too pale for words or field edges, which take cypress).
+     Dark: swamp night is the page, cypress the boxes, dusk the buttons, top bar and chosen tiles, magnolia and blush
+       the words (the dark set has no pale color for words), azalea the page titles and the main button (with swamp
+       night words: white on it is 2.9 to 1), firefly the section headings, Spanish moss the thin lines and field edges. */
+[data-colors='azalea'] {
+  --c-life-50: 251 241 236;
+  --c-life-100: 251 241 236;
+  --c-life-200: 154 163 139;
+  --c-life-300: 154 163 139;
+  --c-life-400: 154 163 139;
+  --c-life-500: 47 74 58;
+  --c-life-600: 47 74 58;
+  --c-life-700: 47 74 58;
+  --c-life-800: 59 42 32;
+  --c-life-900: 59 42 32;
+  --c-coral: 217 79 135;
+  --c-cream: 251 241 236;
+  --c-card: 246 196 214;
+  --c-paper: 251 241 236;
+  --c-night: 24 35 29;
+  --c-plum-500: 217 79 135;
+  --c-plum-300: 246 196 214;
+  --c-avocado-400: 154 163 139;
+  --c-avocado-600: 47 74 58;
+  --c-avocado-800: 47 74 58;
+  --c-gray-50: 251 241 236;
+  --c-gray-100: 251 241 236;
+  --c-gray-200: 246 196 214;
+  --c-gray-300: 154 163 139;
+  --c-gray-400: 47 74 58;
+  --c-gray-500: 47 74 58;
+  --c-gray-600: 47 74 58;
+  --c-gray-700: 47 74 58;
+  --c-gray-800: 59 42 32;
+  --c-gray-900: 59 42 32;
+}
+[data-colors='azalea'] {
+  --bar: #2F4A3A;
+  --field-edge: #2F4A3A;
+  --divider: #9AA38B;
+  --stripe-1: #D94F87; --stripe-2: #F6C4D6; --stripe-3: #9AA38B;
+  --ticker-back: #F6C4D6; --ticker-words: #2F4A3A; --ticker-1: #D94F87; --ticker-2: #9AA38B;
+}
+[data-colors='azalea'].dark {
+  --c-life-50: 251 241 236;
+  --c-life-100: 246 196 214;
+  --c-life-200: 246 196 214;
+  --c-life-300: 246 196 214;
+  --c-life-400: 126 138 114;
+  --c-life-500: 94 42 67;
+  --c-life-600: 94 42 67;
+  --c-life-700: 94 42 67;
+  --c-life-800: 42 61 49;
+  --c-life-900: 24 35 29;
+  --c-coral: 240 107 160;
+  --c-cream: 251 241 236;
+  --c-card: 246 196 214;
+  --c-paper: 251 241 236;
+  --c-night: 24 35 29;
+  --c-plum-500: 240 107 160;
+  --c-plum-300: 246 196 214;
+  --c-avocado-400: 126 138 114;
+  --c-avocado-600: 47 74 58;
+  --c-avocado-800: 47 74 58;
+  --c-gray-50: 251 241 236;
+  --c-gray-100: 251 241 236;
+  --c-gray-200: 246 196 214;
+  --c-gray-300: 154 163 139;
+  --c-gray-400: 47 74 58;
+  --c-gray-500: 47 74 58;
+  --c-gray-600: 47 74 58;
+  --c-gray-700: 47 74 58;
+  --c-gray-800: 59 42 32;
+  --c-gray-900: 59 42 32;
+}
+[data-colors='azalea'].dark {
+  --bar: #5E2A43;
+  --field-edge: #7E8A72;
+  --hint: #F6C4D6;
+  --tick: #F06BA0;
+  --divider: #7E8A72;
+  --dark-box: #2A3D31;
+  --stripe-1: #F06BA0; --stripe-2: #F2D16B; --stripe-3: #7E8A72;
+  --ticker-1: #F06BA0; --ticker-2: #7E8A72;
+}

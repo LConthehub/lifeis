@@ -896,4 +896,18 @@ export default {
   'Bring your own AI: a local AI or a cloud model of your choice.': 'Usa tu propia IA: una IA local o un modelo en la nube que tú elijas.',
   "It's optional and uses your own AI: one you run at home, or a cloud model with your own key. Buying Life Is doesn't include an AI. It can look things up, and add, change or remove things when you tap Yes.": 'Es opcional y usa tu propia IA: una que tienes en casa, o un modelo en la nube con tu propia clave. Comprar Life Is no incluye una IA. Puede buscar cosas, y agregar, cambiar o quitar cosas cuando tocas Sí.',
   'Done. It is in your trash for 30 days if you want it back.': 'Listo. Está en tu papelera por 30 días si lo quieres recuperar.',
+  // Settings > Look: the Azalea Swamp Princess colors. The name of the set is kept in English, like "Life Is".
+  'Light or dark': 'Claro u oscuro',
+  'Colors': 'Colores',
+  'Life Is': 'Life Is',
+  'Azalea Swamp Princess': 'Azalea Swamp Princess',
+  'Browns and cream, from a 1970s kitchen.': 'Marrones y crema, de una cocina de los años 70.',
+  'Magnolia, azalea pink, Spanish moss and cypress green.': 'Magnolia, rosa azalea, musgo español y verde ciprés.',
+  'Magnolia paper, blackwater words.': 'Papel color magnolia, letras color agua negra.',
+  'Swamp night, magnolia words.': 'Noche de pantano, letras color magnolia.',
+  'Magnolia paper by day, a swamp night after dark. The look is kept on this device only.': 'Papel color magnolia de día, una noche de pantano al caer la tarde. El aspecto se guarda solo en este dispositivo.',
+  'Cream paper by day, a deep chocolate night after dark. The look is kept on this device only.': 'Papel color crema de día, una noche de chocolate oscuro al caer la tarde. El aspecto se guarda solo en este dispositivo.',
+  'Azalea Swamp Princess is part of the one-time unlock. Free to try during the trial.': 'Azalea Swamp Princess es parte del desbloqueo único. Puedes probarlo gratis durante la prueba.',
+  'Azalea Swamp Princess is part of the one-time unlock.': 'Azalea Swamp Princess es parte del desbloqueo único.',
+  'Azalea Swamp Princess comes back once Life Is is unlocked. Your pick is kept.': 'Azalea Swamp Princess vuelve cuando desbloquees Life Is. Tu elección se guarda.',
 };

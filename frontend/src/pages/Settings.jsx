@@ -35,6 +35,7 @@ import HomeboxIn from '../components/HomeboxIn';
 import ServiceRow from '../components/ServiceRow';
 import { rich } from '../components/Rich';
 import { TickerSwitch } from '../components/Ticker';
+import { chosenColors, colorsOpen, pickColors } from '../colors.js';
 import { LANGUAGES, dateLocale, language, plural, setLanguage, t, said as sayIt } from '../lang.js';
 import { PhoneVoiceService } from '../components/PhoneVoice';
 import { phoneVoiceOffered } from '../device/phoneVoice';
@@ -58,7 +59,7 @@ const GROUPS = [
       { id: 'snap', title: t('SNAP / EBT'), words: 'snap ebt food stamps groceries tag eligible counts benefits shopping', render: () => <SnapSetting /> },
       { id: 'allergies', title: t('Allergies'), words: 'allergy allergies allergen label dairy eggs peanuts nuts wheat soy fish shellfish sesame swap swaps food check', render: () => <section className={cardClass}><AllergySetup /></section> },
       { id: 'mail-page', title: t('Mail'), words: 'mail inbox email letters messages read', render: () => <MailSetting /> },
-      { id: 'look', title: t('Look'), words: 'theme dark mode light night day colour color appearance device system brown cream mushroom language', render: () => <Look /> },
+      { id: 'look', title: t('Look'), words: 'theme dark mode light night day colour color colors appearance device system brown cream mushroom language azalea swamp princess pink magnolia', render: () => <Look /> },
     ],
   },
   {
@@ -168,27 +169,49 @@ function Titled({ icon, title, hint, children }) {
 }
 const THEME_KEY = 'lifeis.theme';
 const LOOKS = [
-  ['light', t('Light'), t('Cream paper, chocolate words.'), 'bg-paper text-life-800 ring-life-200'],
-  ['dark', t('Dark'), t('Deep chocolate night, cream words.'), 'bg-night text-life-50 ring-life-700'],
-  ['system', t('Same as this device'), t('Light by day, dark at night, whichever this device is using.'), 'bg-gradient-to-r from-paper from-50% to-night to-50% text-life-600 ring-life-400'],
+  ['light', t('Light'), { life: t('Cream paper, chocolate words.'), azalea: t('Magnolia paper, blackwater words.') }, 'bg-paper text-life-800 ring-life-200'],
+  ['dark', t('Dark'), { life: t('Deep chocolate night, cream words.'), azalea: t('Swamp night, magnolia words.') }, 'bg-night text-life-50 ring-life-700'],
+  ['system', t('Same as this device'), { life: t('Light by day, dark at night, whichever this device is using.'), azalea: t('Light by day, dark at night, whichever this device is using.') }, 'bg-gradient-to-r from-paper from-50% to-night to-50% text-life-600 ring-life-400'],
 ];
-/** Light, dark, or whatever this device is set to. Kept in this browser (or this app), and applied at once by /theme.js. */
+// The sets of colors (colors.css). The bands show each set's own colors, whichever set is on: they are fixed, not the app's.
+const COLOR_SETS = [
+  ['life', t('Life Is'), t('Browns and cream, from a 1970s kitchen.'), ['#fbf4e4', '#5f361b', '#734825', '#eead3e', '#e7602b']],
+  ['azalea', t('Azalea Swamp Princess'), t('Magnolia, azalea pink, Spanish moss and cypress green.'), ['#FBF1EC', '#D94F87', '#F6C4D6', '#9AA38B', '#2F4A3A', '#18231D']],
+];
+const choiceClass = (on) => `flex min-h-[44px] cursor-pointer flex-col gap-1 rounded-2xl border p-3 text-sm ${on ? 'border-life-600 bg-life-50 ring-2 ring-life-600/30 dark:border-life-300 dark:bg-life-700 dark:ring-life-300/30' : 'border-life-200 hover:bg-life-50 dark:border-life-700 dark:hover:bg-life-700'}`;
+/** Light, dark, or whatever this device is set to, and the colors. Kept in this browser (or this app), and applied at once by /theme.js. */
 function Look() {
   const read = () => { try { const c = window.localStorage.getItem(THEME_KEY); return c === 'light' || c === 'dark' ? c : 'system'; } catch { return 'system'; } };
   const [choice, setChoice] = useState(read);
+  const [colors, setColorsShown] = useState(chosenColors);
+  // On the phone, Azalea Swamp Princess is part of the one-time unlock: open during the trial and once unlocked.
+  const [access, setAccess] = useState(null);
+  useEffect(() => {
+    if (!onDevice()) return undefined;
+    const look = () => axios.get('/api/access').then(({ data }) => setAccess(data)).catch(() => {});
+    look();
+    window.addEventListener('lifeis-access', look);
+    return () => window.removeEventListener('lifeis-access', look);
+  }, []);
+  const open = colorsOpen(access);
   const pick = (c) => {
     setChoice(c);
     try { window.localStorage.setItem(THEME_KEY, c); } catch { /* the choice lasts until this page closes */ }
     if (window.lifeisApplyTheme) window.lifeisApplyTheme();
     else document.documentElement.classList.toggle('dark', c === 'dark' || (c === 'system' && window.matchMedia('(prefers-color-scheme: dark)').matches));
   };
+  const pickSet = (set) => { pickColors(set); setColorsShown(set); };
+  // What shows: a pick that is put away (the trial ended) shows as the browns, with a line saying why.
+  const worn = colors === 'azalea' && open ? 'azalea' : 'life';
   return (
-    <Titled title={t('Look')} hint={t('Cream paper by day, a deep chocolate night after dark. Light or dark is kept on this device only.')}>
+    <Titled title={t('Look')} hint={worn === 'azalea'
+      ? t('Magnolia paper by day, a swamp night after dark. The look is kept on this device only.')
+      : t('Cream paper by day, a deep chocolate night after dark. The look is kept on this device only.')}>
       <fieldset>
-        <legend className="sr-only">{t('Look')}</legend>
+        <legend className="sr-only">{t('Light or dark')}</legend>
         <div className="grid gap-2 sm:grid-cols-3" data-look-choices>
           {LOOKS.map(([key, label, about, swatch]) => (
-            <label key={key} className={`flex min-h-[44px] cursor-pointer flex-col gap-1 rounded-2xl border p-3 text-sm ${choice === key ? 'border-life-600 bg-life-50 ring-2 ring-life-600/30 dark:border-life-300 dark:bg-life-700 dark:ring-life-300/30' : 'border-life-200 hover:bg-life-50 dark:border-life-700 dark:hover:bg-life-700'}`}>
+            <label key={key} className={choiceClass(choice === key)}>
               <span className="flex items-center gap-2 font-semibold text-life-800 dark:text-life-50">
                 <input type="radio" name="look" value={key} checked={choice === key} onChange={() => pick(key)} aria-label={label} className="accent-life-600" />
                 {label}
@@ -196,10 +219,31 @@ function Look() {
               <span aria-hidden="true" className={`flex h-10 items-center justify-center gap-1 rounded-xl ring-1 ${swatch}`}>
                 <Art slot="mark" className="h-6 w-6" /><Art slot="mark" className="h-8 w-8" />
               </span>
-              <span className="text-xs text-gray-600 dark:text-life-200">{about}</span>
+              <span className="text-xs text-gray-600 dark:text-life-200">{about[worn]}</span>
             </label>
           ))}
         </div>
+      </fieldset>
+      <fieldset className="mt-4" data-color-choices>
+        <legend className="text-sm font-semibold text-life-800 dark:text-life-50">{t('Colors')}</legend>
+        <div className="mt-2 grid gap-2 sm:grid-cols-2">
+          {COLOR_SETS.map(([key, label, about, bands]) => {
+            const locked = key === 'azalea' && !open;
+            return (
+              <label key={key} className={`${choiceClass(worn === key)} ${locked ? 'cursor-not-allowed opacity-70' : ''}`} data-colors-choice={key}>
+                <span className="flex items-center gap-2 font-semibold text-life-800 dark:text-life-50">
+                  <input type="radio" name="colors" value={key} checked={worn === key} disabled={locked} onChange={() => pickSet(key)} aria-label={label} className="accent-life-600" />
+                  {label}
+                </span>
+                <span aria-hidden="true" className="flex h-10 overflow-hidden rounded-xl ring-1 ring-life-200 dark:ring-life-700">
+                  {bands.map((band) => <span key={band} className="flex-1" style={{ backgroundColor: band }} />)}
+                </span>
+                <span className="text-xs text-gray-600 dark:text-life-200">{about}</span>
+              </label>
+            );
+          })}
+        </div>
+        <ColorsUnlockNote access={access} picked={colors} />
       </fieldset>
       <div className="mt-3" data-language>
         <label className="flex flex-wrap items-center gap-2 text-sm font-semibold text-life-800 dark:text-life-50">{t('Language')}
@@ -211,6 +255,20 @@ function Look() {
       </div>
       <TickerSwitch />
     </Titled>
+  );
+}
+
+/** On the phone, where the trial and the unlock stand for the paid colors. Nothing once unlocked, or on a Life Is the person hosts. */
+function ColorsUnlockNote({ access, picked }) {
+  if (!onDevice() || !access || access.state === 'unlocked') return null;
+  if (access.state !== 'ended') return <p className="mt-2 text-xs text-gray-600 dark:text-life-200" data-colors-note>{t('Azalea Swamp Princess is part of the one-time unlock. Free to try during the trial.')}</p>;
+  return (
+    <p className="mt-2 text-xs text-gray-600 dark:text-life-200" data-colors-note>
+      {picked === 'azalea'
+        ? t('Azalea Swamp Princess comes back once Life Is is unlocked. Your pick is kept.')
+        : t('Azalea Swamp Princess is part of the one-time unlock.')}{' '}
+      <Link to="/settings#unlock" className="inline-flex min-h-11 items-center font-semibold underline">{unlockTools()?.mode() === 'windows' ? t('How to unlock') : t('Unlock for {price}, once', { price: access.price })}</Link>
+    </p>
   );
 }
 
