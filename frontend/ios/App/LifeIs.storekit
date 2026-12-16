@@ -18,21 +18,6 @@
       "productID" : "unlock_life_is",
       "referenceName" : "Unlock Life Is",
       "type" : "NonConsumable"
-    },
-    {
-      "displayPrice" : "5.00",
-      "familyShareable" : false,
-      "internalID" : "A11FE0040000000000000002",
-      "localizations" : [
-        {
-          "description" : "Lets this phone make a code for one Windows PC.",
-          "displayName" : "Add the Windows version",
-          "locale" : "en_US"
-        }
-      ],
-      "productID" : "add_windows",
-      "referenceName" : "Add the Windows version",
-      "type" : "NonConsumable"
     }
   ],
   "settings" : {

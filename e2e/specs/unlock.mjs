@@ -99,12 +99,10 @@ await page.evaluate(() => localStorage.setItem('lifeis.stand-in-google-purchase'
 await page.getByRole('button', { name: 'Restore my purchase' }).click(); await wait(1500);
 say('restore with a purchase unlocks again', (await page.locator('[data-access="unlocked"]').count()) > 0);
 await page.screenshot({ path: shots + '/unlock-restored-375.png' });
-// ---------- the Windows version is offered only to an unlocked phone, and is bought here ----------
+// ---------- the Windows add-on is paused (Dec 15, 2026): an unlocked phone does not offer it ----------
 await page.goto(base + '/settings/data'); await wait(1500);
-say('an unlocked phone offers "Add the Windows version"', await page.getByRole('button', { name: 'Add the Windows version' }).isVisible() && /\$5/.test(await text()) && !/covers the phone app and the Windows version/.test(await text()));
-await page.screenshot({ path: shots + '/unlock-add-windows-375.png', fullPage: true });
-await page.getByRole('button', { name: 'Add the Windows version' }).click(); await wait(1500);
-say('after the add-on purchase the phone asks for a PC number', await page.getByLabel('PC number from your Windows version').isVisible() && !(await page.getByRole('button', { name: 'Add the Windows version' }).count()));
+say('an unlocked phone does not offer "Add the Windows version" or $5', (await page.getByRole('button', { name: 'Add the Windows version' }).count()) === 0 && !/Add the Windows version|\$5/.test(await text()));
+await page.screenshot({ path: shots + '/unlock-unlocked-no-windows-375.png', fullPage: true });
 
 // ---------- the Windows side: a separate copy, with no stand-in for Google ----------
 const winContext = await browser.newContext({ viewport: { width: 375, height: 900 } });
@@ -144,16 +142,9 @@ const wide2 = await page.evaluate(() => document.documentElement.scrollWidth <= 
 const tall = await page.locator('[data-unlock-windows] button, [data-unlock-windows] input').evaluateAll((all) => all.filter((b) => b.getBoundingClientRect().height < 44).length);
 say('the Windows screen fits 375px with 44px controls', wide2 && tall === 0);
 
-// ---------- the phone makes a code for that PC number ----------
-page = phonePage;
-await page.getByLabel('PC number from your Windows version').fill('abc');
-await page.getByRole('button', { name: 'Show the code' }).click(); await wait(500);
-say('a PC number that is not one is refused on the phone', /not a PC number/.test(await text()) && (await page.locator('[data-pc-code]').count()) === 0);
-await page.getByLabel('PC number from your Windows version').fill(pcNumber.toLowerCase().replace('-', ' '));
-await page.getByRole('button', { name: 'Show the code' }).click(); await wait(800);
-const code = (await page.locator('[data-pc-code]').innerText()).trim();
-say('the phone shows a code of 12 characters in groups of 4: ' + code, /^([A-HJKMNP-Z2-9]{4}-){2}[A-HJKMNP-Z2-9]{4}$/.test(code) && code === await codeFor(pcNumber));
-await page.screenshot({ path: shots + '/unlock-windows-code-375.png', fullPage: true });
+// ---------- a code for that PC number (the phone no longer makes it; the same maths runs here) ----------
+const code = await codeFor(pcNumber);
+say('a code is 12 characters in groups of 4: ' + code, /^([A-HJKMNP-Z2-9]{4}-){2}[A-HJKMNP-Z2-9]{4}$/.test(code));
 
 // ---------- typed on the Windows side ----------
 page = win;
@@ -177,15 +168,5 @@ say('a code made for one PC number is not the code for another', other !== code 
 say('case, spaces and dashes are forgiven', await codeMatches(pcNumber, code.toLowerCase()) && await codeMatches(pcNumber, code.replace(/-/g, ' ')) && await codeMatches(pcNumber.toLowerCase(), ' ' + code.replace(/-/g, '') + ' '));
 say('a wrong or short code is refused', !(await codeMatches(pcNumber, wrong)) && !(await codeMatches(pcNumber, code.slice(0, 8))) && !(await codeMatches(pcNumber, '')));
 say('made PC numbers are valid and not all the same', isPcNumber(newPcNumber()) && newPcNumber() !== newPcNumber() && !isPcNumber('K7QM-2XW0'));
-
-// ---------- an add-on refund on the phone ----------
-page = phonePage;
-await page.evaluate(() => localStorage.removeItem('lifeis.stand-in-google-add-windows'));
-await page.evaluate(() => window.lifeisApp.unlock.check()); await wait(800);
-// Like the unlock itself, it ends only after three empty answers over at least 3 days.
-await page.evaluate(() => { for (const k of Object.keys(localStorage)) if (k.includes('empty_since')) localStorage.setItem(k, JSON.stringify(new Date(Date.now() - 4 * 86400000).toISOString())); });
-await page.evaluate(async () => { await window.lifeisApp.unlock.check(); await window.lifeisApp.unlock.check(); }); await wait(800);
-await page.goto(base + '/settings/data'); await wait(1500);
-say('a refunded add-on is offered again, and the phone stays unlocked', await page.getByRole('button', { name: 'Add the Windows version' }).isVisible() && (await page.locator('[data-access="unlocked"]').count()) > 0);
 console.log(bad.length ? 'PROBLEMS SEEN:\n' + [...new Set(bad)].join('\n') : 'no page errors');
 await browser.close();

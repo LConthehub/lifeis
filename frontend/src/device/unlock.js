@@ -1,6 +1,10 @@
 /**
  * The one-time unlock, as the rest of the app sees it.
  *
+ * The Windows add-on is paused (Dec 15, 2026): nothing offers it. The windows logic below
+ * (buyWindows, codeForPc, the "windows_added" answer) is kept so it can come back: to bring it back, show
+ * <AddWindows /> in Settings again and offer the add_windows product in the stores.
+ *
  * Two places, two ways:
  *   - On the PHONE: "Unlock Life Is" ($14.99) unlocks Life Is on this phone. Our own small Android plugin
  *     (LifeIsBilling.java) talks to Google Play and nothing else. A second purchase, "Add the Windows version"

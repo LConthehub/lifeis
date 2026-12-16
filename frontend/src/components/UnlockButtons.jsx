@@ -83,7 +83,12 @@ function WindowsCode({ tools }) {
   );
 }
 
-/** In Settings, once the phone is unlocked: adding the Windows version, and making the code for a PC. Phone only. */
+/**
+ * In Settings, once the phone is unlocked: adding the Windows version, and making the code for a PC. Phone only.
+ * The Windows add-on is paused (Dec 15, 2026): nothing offers it. To bring it back, import this in
+ * pages/Settings.jsx and show <AddWindows /> under the "Every part of Life Is is yours" line, and offer the
+ * add_windows product again in Google Play and App Store Connect (and in ios/App/LifeIs.storekit).
+ */
 export function AddWindows() {
   const tools = unlockTools();
   const [owned, setOwned] = useState(null);

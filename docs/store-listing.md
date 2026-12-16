@@ -13,8 +13,7 @@ the closed test (Play held 1.0.2 (3) before it).
 - The closed test is approved and published (2026-12-01). App ID `living.lifeis.app`, final.
 - Before applying for the full store: 12 testers opted in for 14 days in a row.
 - Website: https://lifeis.living  Privacy policy: https://lifeis.living/privacy  Contact: `hello@lifeis.living`
-- Price: free to install, one in-app purchase, "Unlock Life Is", $14.99 once. A second one, "Add the Windows
-  version", $5 once.
+- Price: free to install, one in-app purchase, "Unlock Life Is", $14.99 once.
 
 ## Still to decide
 
@@ -77,7 +76,6 @@ the closed test (Play held 1.0.2 (3) before it).
     • The kitchen (recipes, the week, groceries, pantry, prices) and backups are free, for good.
     • Everything else is free to try for 14 days.
     • Unlock Life Is is one payment of $14.99, through Google Play. No subscription and no limits on how much you keep.
-    • A Windows version is coming later, for $5 more, once.
     • If you don't unlock, nothing you entered is hidden or deleted. You can still read it and back it up.
 
     RUN YOUR OWN

@@ -7,7 +7,8 @@ import StoreKit
 ///
 ///   unlock_life_is  "Unlock Life Is": unlocks Life Is on this phone.
 ///   add_windows     "Add the Windows version": lets the phone make a code for one Windows PC
-///                   (frontend/src/device/pcCode.js). Offered only after the phone is unlocked.
+///                   (frontend/src/device/pcCode.js). PAUSED (Dec 15, 2026): nothing offers it and it is
+///                   not in the StoreKit file. The code below stays so it can come back.
 ///
 /// Both are non-consumable. Two calls reach the pages (frontend/src/device/unlock.js):
 ///

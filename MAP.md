@@ -51,8 +51,8 @@ computer (in Docker) or on an Android phone with no server at all, and the recor
 | `core/src/webhooks.ts` | Webhooks: Life Is pings a web address you choose when something changes, and with reminders (`chores.due`, `chores.late`, `pantry.low`) sent once each from the 5 minute timer. Detail in `docs/map.md`. | TypeScript |
 | `custom_components/lifeis/`, `hacs.json`, `home-assistant-tests/` | The Home Assistant add-on (installed through HACS). It reads chores due, the grocery list, low pantry foods and movies checked out with a Life Is API key. `todo.py` shows the grocery list as a to-do list that can add, check off and remove items when the key has Change on groceries. `services.py` adds `lifeis.check_out` and `lifeis.check_in`, which check a movie out and in by title when the key has Change on Media. Its icon for HACS is in `brand/`. The tests run a real Home Assistant core against a fake Life Is. | Python |
 
-Not in this repo: a Windows app. `frontend/src/device/pcCode.js` has the unlock code
-for a Windows version, but no Windows build project was found here.
+Not in this repo: a Windows app. The "Add the Windows version" purchase is paused (Dec 15, 2026): nothing offers it.
+`frontend/src/device/pcCode.js` keeps the unlock code for a Windows version, for later.
 
 ## How the pieces talk
 

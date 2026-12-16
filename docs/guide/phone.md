@@ -27,7 +27,6 @@ The phone app has a free trial, then one payment:
 | **Free for good** | The kitchen (recipes, the week, groceries, the pantry), check-ins, checkups, the incident log, jottings, backups, and connecting the app to a Life Is you run |
 | **Free to try for 14 days** | Everything else kept on the phone, shared costs and savings pots included |
 | **Unlock Life Is: $14.99, once** | Unlocks everything else on that phone, for good. It is bought through Google Play. No subscription |
-| **Add the Windows version: $5 more, once** | Adds Life Is on one Windows PC. The Windows version is coming later |
 
 Life Is sends nothing about you when you pay: Google Play handles the payment, under its own terms.
 
@@ -38,18 +37,6 @@ The 14 days start when you first add something in a part that is not free. That 
 ### Unlock the phone
 
 Open **Settings**, then **Your data**, and find **Unlocking Life Is**. Choose **Unlock Life Is** and finish the purchase in Google Play. It unlocks that phone only. If you bought it before, on this phone or another, choose **Restore my purchase**. Life Is checks with Google Play from time to time, so a refunded purchase locks the app again at the next check.
-
-### Add the Windows version
-
-The Windows version is not out yet. This is how it will work when it is.
-
-The Windows version of Life Is unlocks only with a code from your phone. Nothing is sent to us.
-
-1. On the PC, open Life Is. It shows a **PC number**.
-2. On your phone, in **Settings**, **Your data**, **Unlocking Life Is**, choose **Add the Windows version**. Type the PC number and choose **Show the code**.
-3. Type that code on the PC, in **Code from your phone**, and choose **Unlock with this code**.
-
-The code works only for that PC number.
 
 ## If the phone can't open its data
 

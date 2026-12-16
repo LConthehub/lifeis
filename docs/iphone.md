@@ -9,7 +9,7 @@ Apple silicon) by `.github/workflows/ios.yml`. It has never been opened on a pho
   `living.lifeis.app`, name "Life Is", version 1.0.3, build 4, the same as Android.
 - `frontend/ios/App/App/LifeIsBilling.swift`: the pay screen, through the App Store (StoreKit 2). Same plugin
   name and same calls as `LifeIsBilling.java`: `buy({ product })` answers `{ purchased }`, `query()` answers
-  `{ purchased, windows }`. Same product ids: `unlock_life_is` and `add_windows`. No server, no outside library.
+  `{ purchased, windows }`. Same product id: `unlock_life_is`. No server, no outside library.
   `query({ restore: true })` also calls `AppStore.sync()`; "Restore my purchase" sends that.
 - `frontend/ios/App/App/LifeIsPrint.swift`: the print screen, like `LifeIsPrint.java`.
 - `frontend/ios/App/App/MainViewController.swift`: registers the two plugins (the iPhone's `MainActivity.java`).
@@ -51,8 +51,8 @@ seller), the App ID `living.lifeis.app` with only In-App Purchase, the app in Ap
 & Home", a team API key named GitHub (Admin), and the four secrets `APPLE_TEAM_ID`, `ASC_KEY_ID`, `ASC_ISSUER_ID`,
 `ASC_KEY_P8`.
 
-Still to do in App Store Connect: the two products (`unlock_life_is`, `add_windows`, both non-consumable, with
-prices), the Paid Apps agreement (bank and tax, done by the owner), the store page, then App Store review.
+Still to do in App Store Connect: the one product (`unlock_life_is`, non-consumable, with
+a price), the Paid Apps agreement (bank and tax, done by the owner), the store page, then App Store review.
 
 ## Sending a build to TestFlight
 
@@ -141,9 +141,8 @@ TestFlight works.
 - Icon and splash are made from your mushroom file on the Android cream (#F1E5C8) by
   `frontend/scripts/make-ios-art.py` (run it again when the mushroom changes; needs Python with Pillow). The
   Android heart is not on them: it exists only inside the finished Android icon, not as a file.
-- Same prices as Android in the StoreKit file ($14.99 and $5.00). Apple may set other price steps.
-- Apple may not allow the "Add the Windows version" product or its code. Apple's review rules on selling a
-  code that unlocks another platform are unclear to me. It is kept for now, to match Android.
+- Same price as Android in the StoreKit file ($14.99). Apple may set other price steps.
+- The "Add the Windows version" product (`add_windows`) was dropped Dec 15, 2026: the Windows version is not built.
 - The iPhone app hides the same pages Android hides (Medicines, Caring for, Checkups, Check-in, Measures), by
   your choice. Same list, `frontend/src/storeHold.js`.
 - `-scheme App`: there is now a shared scheme file, so the build does not depend on Xcode making one.

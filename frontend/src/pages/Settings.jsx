@@ -28,7 +28,7 @@ import Trash from '../components/Trash';
 import { WebhooksService } from '../components/Webhooks';
 import YourFiles, { CopyNotice, noteCopyMade } from '../components/YourFiles';
 import BusyLink from '../components/BusyLink';
-import UnlockButtons, { AddWindows } from '../components/UnlockButtons';
+import UnlockButtons from '../components/UnlockButtons';
 import SecondCopy from '../components/SecondCopy';
 import RestoreBackup from '../components/RestoreBackup';
 import HomeboxIn from '../components/HomeboxIn';
@@ -483,7 +483,6 @@ function Unlock() {
       {access.state === 'unlocked' ? (
         <>
           <p className="text-sm text-gray-600 dark:text-life-100">{t('Every part of Life Is is yours on this device, for good. Thank you.')}</p>
-          <AddWindows />
         </>
       ) : (
         <>
