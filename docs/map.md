@@ -604,8 +604,11 @@ Is with an API key, over the same `/api/...` addresses the pages use. It changes
   to Google, so it is off until turned on from the mic or in Settings (`frontend/src/components/PhoneVoice.jsx`,
   section `voice-search`), kept per phone in this app's storage, and listed on What this app sends and the privacy check-up)
 - Routes: `server/src/everydayRoutes.ts` (`/api/search`)
-- Core: `core/src/search.ts`
-- Tests: `core/tests/search.test.ts`
+- Core: `core/src/search.ts`; how a search box reads what was typed (plain words, and AND, OR, NOT, + and -, and
+  "quotes") is `core/src/searchQuery.ts`, shared with the boxes that narrow one list (`listRecipes` in `kitchen.ts`,
+  `list` in `media.ts`, `listItems` in `inventory.ts`), the family screen's find, the AI-app tools `find_recipes` and
+  `find_things` in `connector.ts`, and the assistant's `get_media`. A plain search there still matches as it did.
+- Tests: `core/tests/search.test.ts`, `core/tests/searchQuery.test.ts`, `core/tests/connectorSearch.test.ts`
 - Walk-throughs: `search`, `friendly-search` (the phone part uses a stand-in for the plugin, `window.lifeisTryPhoneVoice`)
 
 ### Tags
@@ -792,6 +795,7 @@ network (`isLocal` in `server/src/app.ts`); behind a proxy, `TRUSTED_PROXY` name
 | The calendar is missing something, or the phone calendar link is empty | `core/src/calendar.ts`, `core/src/feed.ts`, `server/src/enjoyingRoutes.ts` |
 | A shared house manual link does not work | `core/src/manual.ts`, `server/src/app.ts`, `frontend/src/pages/Manual.jsx` |
 | Search misses something | `core/src/search.ts` |
+| AND, OR, NOT, + or - or "quotes" in a search do the wrong thing | `core/src/searchQuery.ts` (`readSearch` reads it, `searchWhere` turns it into SQL, `matchesSearch` checks text), tests in `core/tests/searchQuery.test.ts` |
 | Things or places: wrong place, sticker will not scan | `core/src/inventory.ts`, `core/src/whereabouts.ts`, `frontend/src/pages/Places.jsx`, `ThingStickers.jsx` |
 | A film, show or book lookup finds nothing | `core/src/lookups.ts`, `frontend/src/pages/Media.jsx` (lookups are off until turned on in Settings) |
 | The assistant or the AI-app connector will not answer | `core/src/assistant.ts`, `server/src/assistantRoutes.ts`, `core/src/connector.ts`, `server/src/connectorRoutes.ts` |
