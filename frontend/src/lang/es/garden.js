@@ -27,7 +27,7 @@ export default {
   'Work them out from the weather': 'Calcularlas con el clima',
   'Working them out asks {service} for the lowest temperature of each day of the last ten years at {place}.': 'Para calcularlas se le pide a {service} la temperatura más baja de cada día de los últimos diez años en {place}.',
   'Type them in.': 'Escríbelas.',
-  "Turn on the weather in Settings and Life Is can work these out from your town's last ten years. Until then, type them. Nothing is sent anywhere.": 'Enciende el clima en Ajustes y Life Is puede calcularlas con los últimos diez años de tu pueblo. Mientras tanto, escríbelas. No se envía nada a ninguna parte.',
+  "Turn on the weather in {settings} and Life Is can work these out from your town's last ten years. Until then, type them. Nothing is sent anywhere.": 'Enciende el clima en {settings} y Life Is puede calcularlas con los últimos diez años de tu pueblo. Mientras tanto, escríbelas. No se envía nada a ninguna parte.',
   'Notes you left on your batches. Check them when you plan the spring planting.': 'Notas que dejaste en tus tandas. Revísalas cuando planees la siembra de primavera.',
   'Open the pantry': 'Abrir la despensa',
   'Seed packets': 'Paquetes de semillas',

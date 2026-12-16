@@ -151,7 +151,7 @@ export function ThingRecalls({ itemId }) {
         <ul className="space-y-3">{v.recalls.map((r) => <RecallEntry key={r.id} r={r} onChange={() => load()} dismissed={false} />)}</ul>
       ) : (
         <p className="text-sm text-gray-700 dark:text-life-100">
-          {v.result === 'not_listed' ? t('NHTSA has nothing under this make, model and year. That can mean no recalls, or that NHTSA spells the make or model differently: check on its own site to be sure.') : v.result === 'failed' ? t("The last check didn't work: {message}.", { message: v.message }) : v.result === 'ok' ? t('No open recalls were found for this make, model and year.') : t('Not checked yet. Press "Check now" in Settings, or wait for the weekly check.')}
+          {v.result === 'not_listed' ? rich(t('NHTSA has nothing under this make, model and year. That can mean no recalls, or that NHTSA spells the make or model differently: check on {site} to be sure.'), { site: <a href={NHTSA_RECALLS} target="_blank" rel="noopener noreferrer" className="underline">{t('its own site')}</a> }) : v.result === 'failed' ? t("The last check didn't work: {message}.", { message: v.message }) : v.result === 'ok' ? t('No open recalls were found for this make, model and year.') : t('Not checked yet. Press "Check now" in Settings, or wait for the weekly check.')}
         </p>
       )}
       {(tr.dismissed_count > 0 || showAside) && (

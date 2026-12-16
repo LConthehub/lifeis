@@ -450,7 +450,7 @@ function ScanToFind({ onAdd, kid = false }) {
           <div className="space-y-2 rounded-lg border border-life-200 p-3 text-sm text-gray-700 dark:border-life-700 dark:text-life-100">
             <p>{rich(t('Life Is can fill in what this is for you, by asking {name}. {label}', { name: found.offer.name }), { label: <span className="font-medium">{t("What it's sent:")}</span> })} {found.offer.sends}</p>
             <button type="button" onClick={turnOn} disabled={busy} className={quietButtonClass}>{busy ? t('Looking…') : t('Turn that on and look it up')}</button>
-            <p className="text-xs text-gray-500 dark:text-life-300">{t('It stays on for next time. Turn it off in Settings, under Connections.')}</p>
+            <p className="text-xs text-gray-500 dark:text-life-300">{rich(t('It stays on for next time. Turn it off in Settings, under {connections}.'), { connections: <Link to="/settings#lookups" className="underline">{t('Connections')}</Link> })}</p>
           </div>
         )}
         {found.hint && <p className="text-xs text-gray-500 dark:text-life-300">{found.hint}</p>}

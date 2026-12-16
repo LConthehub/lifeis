@@ -21,6 +21,7 @@ import { clockWords, timesInWords } from '../clock';
 import { entryDetail, entryTitle, saidColdWater, saidNext, saidStepWords, saidWhen } from '../saidLines.js';
 import Modal, { buttonClass, quietButtonClass, cardClass, HowThisWorks, shortDay, fromDateInput, minutesText, toDateInput, Details, errorDetails, errorMessage } from '../components/ui';
 import { dateLocale, plural, t, tIn, said as sayIt } from '../lang.js';
+import { rich } from '../components/Rich';
 import { saidAmount, saidUnit } from '../saidThings.js';
 
 /** A weather mark from the server: an icon where there is one, else the mark as sent. */
@@ -759,8 +760,8 @@ function CardChooser({ summary, onDone }) {
       </ul>
       <p role="status" aria-live="polite" className="sr-only">{said}</p>
       <HowThisWorks>
-        <p>{t('You only get cards for the sections you use. Change those in Settings, under "What Life Is looks after".')}</p>
-        {onDevice() ? <p>{t('Email is an outside service. Turn it on in Settings, under "Connections".')}</p> : <p>{t('The weather and email are outside services. Turn them on in Settings, under "Connections".')}</p>}
+        <p>{rich(t('You only get cards for the sections you use. Change those in Settings, under "{life}".'), { life: <Link to="/settings#life" className="underline">{t('What Life Is looks after')}</Link> })}</p>
+        {onDevice() ? <p>{rich(t('Email is an outside service. Turn it on in Settings, under "{connections}".'), { connections: <Link to="/settings/connections" className="underline">{t('Connections')}</Link> })}</p> : <p>{rich(t('The weather and email are outside services. Turn them on in Settings, under "{connections}".'), { connections: <Link to="/settings/connections" className="underline">{t('Connections')}</Link> })}</p>}
         <p>{t('A card that is not in this list keeps its place, and stays hidden if you hid it, for when it comes back.')}</p>
       </HowThisWorks>
       {problem && <p role="alert" className="text-sm text-red-600 dark:text-red-300">{problem}</p>}

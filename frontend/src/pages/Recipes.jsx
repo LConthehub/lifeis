@@ -271,7 +271,7 @@ function FromPhoto({ onDraft }) {
           </div>
           <p className="text-xs text-gray-600 dark:text-life-200">
             <AiBadge className="mr-1" />{' '}
-            {helper.model ? t('Handwriting is read by the AI model you chose in Settings ({model}).', { model: helper.model }) : t('Handwriting is read by the AI model you chose in Settings.')}
+            {rich(helper.model ? t('Handwriting is read by the AI model you chose in {settings} ({model}).', { model: helper.model }) : t('Handwriting is read by the AI model you chose in {settings}.'), { settings: <Link to="/settings#assistant" className="underline">{t('Settings')}</Link> })}
             {' '}{helper.local ? t("It is on your own computer or network, so the photo doesn't leave home.") : t('It is a cloud AI: the photo is sent to it, and nothing else is.')}
             {' '}{t('It copies out what is written; check it against the card before saving.')}
           </p>

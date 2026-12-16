@@ -5,7 +5,7 @@ export default {
   'Family room': 'Sala',
   'Show the weather': 'Mostrar el clima',
   'What is sent:': 'Qué se envía:',
-  'Turn on your own weather in Settings first.': 'Primero activa tu propio clima en Ajustes.',
+  'Turn on your own weather in {settings} first.': 'Primero activa tu propio clima en {settings}.',
   'The position of your weather place (rounded to about half a mile), to Open-Meteo, about every 30 minutes while the screen is on. Nothing else.': 'La posición de tu lugar del clima (redondeada a más o menos media milla), a Open-Meteo, cada 30 minutos más o menos mientras la pantalla esté encendida. Nada más.',
   'Made. Sign in with it on the screen, in its web browser.': 'Listo. Inicia sesión con él en la pantalla, en su navegador web.',
   'Signed out. To use it again, choose No end date and sign in on the screen.': 'Sesión cerrada. Para volver a usarla, elige Sin fecha de fin e inicia sesión en la pantalla.',
