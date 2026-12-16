@@ -17,6 +17,9 @@ name: iPhone build check
 on:
   workflow_dispatch:
   push:
+    # Branches only: a testflight-* tag runs "iPhone to TestFlight", not this check as well.
+    branches:
+      - "**"
     paths:
       - "frontend/ios/**"
       - "frontend/src/device/**"

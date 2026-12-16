@@ -61,7 +61,9 @@ prices), the Paid Apps agreement (bank and tax, done by the owner), the store pa
 
 The version is the Android `versionName`, so both phones match. The build number is the run number. Signing uses
 Apple's cloud-managed distribution certificate through the API key, so nothing is stored but the four secrets.
-5 to 30 minutes after a good run the build shows in TestFlight. The first time, App Store Connect may ask the
+First upload: Dec 15, 2026, tag `testflight-1`, version 1.0.9 (1). Signing with the key alone worked, so the
+fallback secrets are not needed. One harmless warning: the on-phone AI library ships without crash symbols, so
+crash reports from inside it are harder to read. 5 to 30 minutes after a good run the build shows in TestFlight. The first time, App Store Connect may ask the
 encryption question ("Missing Compliance") before testers can install it.
 
 ### GitHub secrets
