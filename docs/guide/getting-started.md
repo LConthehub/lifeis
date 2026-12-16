@@ -77,6 +77,15 @@ Only the parts you chose in step 3 above show up. You can change that in Setting
 
 Press `/` anywhere, or tap the magnifying glass, and type. One search covers recipes, things, places, books, pets, upkeep and plans. Type "kettle" and it says which shelf or box it is on. A thing that has pieces is found by the names of its pieces too. When one thing matches, it shows as a big card with its name and the full place it is in, such as "Kitchen › Junk drawer".
 
+**Narrow a search.** Plain words work as always: every word has to be found, in any order. You can also say more, with words or symbols, and mix them:
+
+- **pasta AND tomato** or **pasta +tomato**: both words.
+- **rice NOT brown** or **rice -brown**: rice, but nothing that says brown.
+- **soup OR stew**: either one.
+- **"olive oil"**: those words together, in that order.
+
+AND, OR and NOT count only in capitals, so "salt and pepper" still looks for all three words. The same works in the boxes that narrow one list (recipes, the collection, things) and for AI apps connected to Life Is.
+
 **Voice search.** Where your browser has voice typing that runs on the device itself, a mic shows in the search box. The words are worked out on your device and the sound is not sent anywhere, and the screen says so. Some browsers send the sound to their maker (Chrome's usual voice typing sends it to Google). Life Is cannot always tell, so it shows the mic only where the browser says it stays on the device. If there is no mic, your browser does not offer that. In the Android app, the mic uses your phone's own voice typing. On most phones that is Google's, which may send the sound to Google, so the mic asks first and does nothing until you turn on voice search. You can turn it off again under the mic, or in Settings, Connections, Voice search. The switch is kept on that phone only.
 
 ## Printing a page

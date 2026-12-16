@@ -49,6 +49,7 @@ import { Problem } from './problem.ts';
 import { projects } from './projects.ts';
 import { addDays, clean, dayNumber, labelKey, stamp, todayOf, type Clock } from './small.ts';
 import { readWhen } from './voice.ts';
+import { matchesSearch, readSearch } from './searchQuery.ts';
 import { wishlist, type WishChange, type WishlistTools } from './wishlist.ts';
 
 export type SectionId = 'kitchen' | 'calendar' | 'things' | 'projects' | 'lists' | 'wishlist' | 'money' | 'jottings';
@@ -343,7 +344,7 @@ const TOOLS: ToolDef[] = [
     description: 'Recipes with their ingredients. Give words to look for in a title or an ingredient, or leave it out to list them all. When three or fewer match, the steps come too, and so do the steps of a recipe whose title is exactly the words given. ' +
       "The household's go-to recipes, its staple meals, say household_go_to: true. Say go_to_only to list just those. Nobody's personal stars are shown. Each recipe has an id, which the tools that change one or take one away need.",
     inputSchema: object({
-      query: { type: 'string', description: 'Words to look for in a title or an ingredient' },
+      query: { type: 'string', description: 'Words to look for in a title or an ingredient. AND, OR and NOT (in capitals), +word, -word to leave one out, and "quotes" for words that go together all work.' },
       go_to_only: { type: 'boolean', description: "Only the household's go-to recipes" },
     }),
     async run({ db, clock, live, today }, args) {
@@ -384,7 +385,7 @@ const TOOLS: ToolDef[] = [
   {
     name: 'find_things', section: 'things', add: false, title: 'Find things you own', annotations: READ,
     description: 'The things the person keeps, with the amount and where each is, and "to_donate" (the place) for one marked to donate but not yet dropped off. Give words to look for in a name or kind, or leave it out to list them all. Each thing has an id, which the tools that change one or take one away need, and "kinds" lists the kinds a new thing can be.',
-    inputSchema: object({ query: { type: 'string', description: 'Words to look for in a name or kind' } }),
+    inputSchema: object({ query: { type: 'string', description: 'Words to look for in a name or kind. AND, OR and NOT (in capitals), +word, -word to leave one out, and "quotes" for words that go together all work.' } }),
     async run({ db, live, today }, args) {
       const query = text(args, 'query', 100);
       const places = placePaths(await db.all('SELECT id, parent_id, name, note FROM places WHERE owner_id = ?', [live.owner]));
@@ -393,7 +394,10 @@ const TOOLS: ToolDef[] = [
                 (SELECT p.name FROM item_donations d JOIN donate_places p ON p.id = d.place_id WHERE d.item_id = i.id AND d.dropped_on IS NULL) AS donate_to
          FROM items i JOIN kinds k ON k.id = i.kind_id WHERE i.owner_id = ? AND i.gone_on IS NULL AND k.guard IS NULL ORDER BY k.name, i.name`, [live.owner]);
       const key = query ? labelKey(query) : '';
-      const things = rows.filter((t) => !key || labelKey(`${t.name} ${t.kind}`).includes(key))
+      // A plain search is looked for as it is written; AND, OR, NOT, + and -, and "quotes" work as searchQuery.ts says.
+      const asked = query ? readSearch(query) : null;
+      const fits = (t: { name: string; kind: string }) => !asked || (asked.plain ? labelKey(`${t.name} ${t.kind}`).includes(key) : matchesSearch(asked, t.name, t.kind));
+      const things = rows.filter(fits)
         .map((t) => ({ id: t.id, name: t.name, kind: t.kind, ...(t.quantity !== null ? { amount: [t.quantity, t.unit].filter((x) => x !== null).join(' ') } : {}), ...(t.place_id !== null && places.has(t.place_id) ? { where: places.get(t.place_id) } : {}), ...(t.donate_to ? { to_donate: t.donate_to } : {}) }));
       const kinds = (await db.all<{ name: string }>('SELECT name FROM kinds WHERE owner_id = ? AND guard IS NULL ORDER BY name', [live.owner])).map((k) => k.name);
       return { text: answer(today, { things, kinds }), what: query ? `Looked through your things for "${query}"` : 'Looked through your things' };
