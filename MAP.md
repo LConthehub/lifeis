@@ -45,7 +45,7 @@ computer (in Docker) or on an Android phone with no server at all, and the recor
 | `docs/site-src/`, `docs/build-site.mjs` | Build the public website, lifeis.living, from the guides. | JavaScript |
 | `docs/site/` | The finished website. Made by the script above; do not edit by hand. | HTML |
 | `scripts/` | Deploy script, browser demo build, GitHub wiki copy. | Bash, JavaScript |
-| `.github/workflows/` | Jobs GitHub runs by itself: tests on every push, the website, the Docker image, and the HACS and hassfest checks for the Home Assistant add-on (`validate.yml`, on every push and daily), and the iPhone build check on a Mac (`ios.yml`). | YAML |
+| `.github/workflows/` | Jobs GitHub runs by itself: tests on every push, the website, the Docker image, and the HACS and hassfest checks for the Home Assistant add-on (`validate.yml`, on every push and daily), and the iPhone build check on a Mac (`ios.yml`). One runs only when asked: sending the iPhone app to TestFlight (`testflight.yml`). | YAML |
 | `Dockerfile`, `docker-compose*.yml` | How Life Is is packed and run in Docker. | Docker files |
 | `listings/` | Ready-made files for people who run Life Is from the public image: a plain compose example, an Unraid template, a CasaOS file and an Umbrel community app store. Nothing here publishes anything; `listings/README.md` has the launch-day steps. | YAML, XML |
 | `core/src/webhooks.ts` | Webhooks: Life Is pings a web address you choose when something changes, and with reminders (`chores.due`, `chores.late`, `pantry.low`) sent once each from the 5 minute timer. Detail in `docs/map.md`. | TypeScript |
@@ -198,9 +198,11 @@ No Mac is needed. GitHub builds it on one of its Macs (Apple silicon, Xcode 27).
   full log is under the run's Artifacts as `xcodebuild-log` (kept 7 days).
 - **Cost:** free while the repository is public, on the `xcode-27` label. Never switch to `xcode-27-xlarge` or
   another larger runner: those are billed even on a public repository.
-- **Signing, TestFlight and real devices** need the paid Apple Developer account. Nothing for that is built yet.
-  The secrets it will need are listed in `docs/iphone.md`. Keys and certificates never go in the repo:
-  `frontend/ios/.gitignore` refuses the usual signing file types.
+- **Sending to TestFlight:** `.github/workflows/testflight.yml`, named "iPhone to TestFlight". It never runs by
+  itself: push a tag named `testflight-<anything>`, or (once it is on main) use "Run workflow". It builds the real
+  app, signs it with the Apple account through four GitHub secrets, and uploads it. The version matches Android's;
+  the build number is the run number. Steps and secrets are in `docs/iphone.md`. Keys and certificates never go in
+  the repo: `frontend/ios/.gitignore` refuses the usual signing file types.
 - Same held-back pages as Android (`frontend/src/storeHold.js`).
 
 ## When something breaks, look here first

@@ -42,16 +42,29 @@ web pages and Android behave as before.
 6. Cost: free on a public repository with the `xcode-27` label. `xcode-27-xlarge` and other larger runners are
    billed even then. A private repository would count each Mac minute 10 times.
 
-## What waits for the paid Apple Developer account
+## The Apple account (active Dec 15, 2026)
 
-- Signing the app (a distribution certificate and an App Store profile for `living.lifeis.app`).
-- Making the app and its two products in App Store Connect (`unlock_life_is`, `add_windows`, both
-  non-consumable, with prices).
-- Uploading to TestFlight. Installing on your own iPhone and iPad goes through the TestFlight app, so no device
-  list is needed.
-- Then App Store review.
+Done by the owner on Dec 15: the account (an individual account, so the store shows the owner's legal name as
+seller), the App ID `living.lifeis.app` with only In-App Purchase, the app in App Store Connect as "Life Is: Meals
+& Home", a team API key named GitHub (Admin), and the four secrets `APPLE_TEAM_ID`, `ASC_KEY_ID`, `ASC_ISSUER_ID`,
+`ASC_KEY_P8`.
 
-### GitHub secrets to add later
+Still to do in App Store Connect: the two products (`unlock_life_is`, `add_windows`, both non-consumable, with
+prices), the Paid Apps agreement (bank and tax, done by the owner), the store page, then App Store review.
+
+## Sending a build to TestFlight
+
+`.github/workflows/testflight.yml` builds the real app, signs it and uploads it. It never runs by itself:
+
+- Push a tag named `testflight-<anything>` (for example `testflight-1`) on the commit to send, or
+- once the file is on main: Actions, "iPhone to TestFlight", "Run workflow".
+
+The version is the Android `versionName`, so both phones match. The build number is the run number. Signing uses
+Apple's cloud-managed distribution certificate through the API key, so nothing is stored but the four secrets.
+5 to 30 minutes after a good run the build shows in TestFlight. The first time, App Store Connect may ask the
+encryption question ("Missing Compliance") before testers can install it.
+
+### GitHub secrets
 
 Add these yourself, on GitHub: the repository, Settings, Secrets and variables, Actions, New repository secret.
 Never paste them into a chat, an issue or a file in the repo.
@@ -67,9 +80,9 @@ Never paste them into a chat, an issue or a file in the repo.
 | `ASC_ISSUER_ID` | The issuer id shown on that same page | Same page |
 | `ASC_KEY_P8` | The `.p8` key file's text. Apple lets you download it only once | Same page |
 
-The last three let the cloud Mac upload to TestFlight without your Apple ID password. A key with the "App
-Manager" role is enough. Claude adds the signing and upload steps to the workflow once the account is ready;
-they read only these secret names.
+The upload uses only `APPLE_TEAM_ID` and the three `ASC_` secrets, with no Apple ID password. The key needs the
+Admin role, so Xcode may use Apple's cloud-managed certificate. The certificate, profile and keychain secrets in
+the table are a fallback, needed only if Apple refuses that.
 
 The Simulator needs none of that: pick `LifeIs.storekit` under Product, Scheme, Edit Scheme, Run, Options, StoreKit
 Configuration, and the pay screen works with pretend money.
