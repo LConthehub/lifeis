@@ -2,7 +2,9 @@ import { useEffect, useState } from 'react';
 import axios from 'axios';
 import { OnOffBox } from './OnOff';
 import { buttonClass, errorMessage, Field, HowThisWorks, inputClass, quietButtonClass } from './ui';
+import { Link } from 'react-router-dom';
 import { t, said as sayIt } from '../lang.js';
+import { rich } from './Rich';
 
 const touch = 'min-h-[44px]';
 
@@ -68,7 +70,7 @@ export function FamilyScreenSettings({ home, reload }) {
         <div key={s.id} className="space-y-2 rounded-xl bg-life-50 p-3 dark:bg-life-700" data-family-screen-row>
           <p className="text-sm font-medium text-gray-800 dark:text-life-50">{s.name} <span className="text-xs font-normal text-gray-600 dark:text-life-200">{s.ended ? t('signs in as {name}. Signed out.', { name: s.username }) : t('signs in as {name}', { name: s.username })}</span></p>
           <div>
-            <OnOffBox label={t('Show the weather')} checked={Boolean(s.screen?.weather)} disabled={!weatherOn && !s.screen?.weather} why={t('Turn on your own weather in Settings first.')}
+            <OnOffBox label={t('Show the weather')} checked={Boolean(s.screen?.weather)} disabled={!weatherOn && !s.screen?.weather} why={rich(t('Turn on your own weather in {settings} first.'), { settings: <Link to="/settings#weather" className="underline">{t('Settings')}</Link> })}
               onChange={(on) => save(s, { weather: on })} />
             <p className="ml-8 text-xs text-gray-600 dark:text-life-200">{t('What is sent:')} {sayIt(home.family_weather_sends)}</p>
           </div>

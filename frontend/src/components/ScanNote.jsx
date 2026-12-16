@@ -192,7 +192,7 @@ export default function ScanNote({ onDone }) {
             <input type="file" accept="image/*" capture="environment" onChange={withAi} disabled={progress !== null} className="sr-only" aria-label={t('Choose or take a photo of a handwritten note for the AI to read')} />
           </label>
           <p className="text-xs text-gray-600 dark:text-life-200">
-            {helper.photo_model || helper.model ? t('Read by the AI model you chose in Settings ({model}).', { model: helper.photo_model || helper.model }) : t('Read by the AI model you chose in Settings.')}
+            {rich(helper.photo_model || helper.model ? t('Read by the AI model you chose in {settings} ({model}).', { model: helper.photo_model || helper.model }) : t('Read by the AI model you chose in {settings}.'), { settings: <Link to="/settings#assistant" className="underline">{t('Settings')}</Link> })}
             {helper.local ? ` ${t("It is on your own computer or network, so the photo doesn't leave home.")}` : ` ${t('It is a cloud AI: the photo is sent to it, and nothing else is.')}`}
             {' '}{t('Check what it copies before you add.')}
           </p>

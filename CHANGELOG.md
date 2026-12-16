@@ -11,6 +11,8 @@ All notable changes to Life Is are listed here. The format follows [Keep a Chang
   low-stock note on the same row, the next three days sit side by side on a wide screen, and the ticker tip card is
   gone (the switch is still in Settings, Look).
 - The usual order on Home now puts **Routines** before **The next three days**. An order you saved is kept.
+- Words that name a guide or a part of Settings are now links that open it: the Siri and Shortcuts guide on the
+  Personal keys card, the weather, email, AI model and look-up switches, and the NHTSA site after a recall check.
 
 ### Added
 

@@ -209,7 +209,7 @@ export default {
   "The inbox couldn't be read": 'No se pudo leer la bandeja de entrada',
   "Mail didn't load. Try again in a moment.": 'El correo no cargó. Inténtalo de nuevo en un momento.',
   'Mail': 'Correo',
-  "Email is optional and off. If you'd like your inbox here, to read and answer, add an account in Settings.": 'El correo es opcional y está apagado. Si quieres tu bandeja de entrada aquí, para leer y responder, agrega una cuenta en Ajustes.',
+  "Email is optional and off. If you'd like your inbox here, to read and answer, add an account in {settings}.": 'El correo es opcional y está apagado. Si quieres tu bandeja de entrada aquí, para leer y responder, agrega una cuenta en {settings}.',
   'Set up email in Settings': 'Configurar el correo en Ajustes',
   'Account': 'Cuenta',
   'Check again': 'Revisar otra vez',

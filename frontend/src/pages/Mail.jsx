@@ -4,6 +4,7 @@ import Icon from '../components/Icon';
 import axios from 'axios';
 import Modal, { Field, inputClass, buttonClass, quietButtonClass, cardClass, errorMessage, Details, errorDetails } from '../components/ui';
 import { dateLocale, t, said } from '../lang.js';
+import { rich } from '../components/Rich';
 
 export const whoText = (who) => (who ? who.name || who.address : t('Unknown sender'));
 export const whenText = (iso) => {
@@ -39,9 +40,9 @@ export default function Mail() {
       <div className="space-y-4">
         <h1 className="text-xl font-semibold text-life-800 dark:text-life-50">{t('Mail')}</h1>
         <div className={`${cardClass} space-y-2 text-sm text-gray-700 dark:text-life-100`}>
-          <p>{t("Email is optional and off. If you'd like your inbox here, to read and answer, add an account in Settings.")}</p>
+          <p>{rich(t("Email is optional and off. If you'd like your inbox here, to read and answer, add an account in {settings}."), { settings: <Link to="/settings#mail" className="underline">{t('Settings')}</Link> })}</p>
           <p className="text-gray-500 dark:text-life-300">{said(setup.service.sends)}</p>
-          <Link to="/settings" className={`${buttonClass} inline-block`}>{t('Set up email in Settings')}</Link>
+          <Link to="/settings#mail" className={`${buttonClass} inline-block`}>{t('Set up email in Settings')}</Link>
         </div>
       </div>
     );

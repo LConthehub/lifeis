@@ -78,7 +78,8 @@ export function PersonalKeys() {
     <section className={`${cardClass} space-y-3`} data-keys>
       <h2 className="font-semibold text-life-800 dark:text-life-50">{t('Personal keys')}</h2>
       <p className="text-sm text-gray-600 dark:text-life-100">
-        {t('A key lets one shortcut, like Siri on your iPhone, do a few things in your Life Is without signing in. It sees only what you can see and never reaches guns or ammunition, measures, hidden gifts, money or mail. Nothing is turned on until you make a key. The guide called "Siri and Shortcuts" on the Life Is website says how to build the shortcuts.')}
+        {t('A key lets one shortcut, like Siri on your iPhone, do a few things in your Life Is without signing in. It sees only what you can see and never reaches guns or ammunition, measures, hidden gifts, money or mail. Nothing is turned on until you make a key.')}{' '}
+        {rich(t('The guide called "{guide}" on the Life Is website says how to build the shortcuts.'), { guide: <a href="https://lifeis.living/docs/siri.html" target="_blank" rel="noreferrer" className="underline" data-siri-guide>Siri and Shortcuts</a> })}
       </p>
 
       {shown && (
