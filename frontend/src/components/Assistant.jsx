@@ -21,6 +21,7 @@ const AREAS = [
   ['spending', 'Spending', 'this month’s categories and what was spent, including categories shared with you'],
   ['calendar', 'Calendar', 'the next 30 days; other calendars you follow go only as “busy”'],
   ['media', 'Media', 'your films, shows, music, books and games, and your lists'],
+  ['jottings', 'Jottings', 'your own private jottings'],
 ];
 
 // Where the chat shows, once the assistant is on. Kept with the assistant's other settings, per person.
@@ -92,11 +93,12 @@ export function AssistantService() {
   const keyField = form && <Field label={a.key_saved ? t('Its key (one is saved; leave blank to keep it)') : t('Its key, if it needs one')}><input type="password" autoComplete="off" value={form.key} onChange={set('key')} className={inputClass} /></Field>;
 
   return (
-    <ServiceRow icon="assistant" title={<>{t('An AI assistant')} <AiBadge /></>} line={t('Ask questions about your household in your own words.')} on={Boolean(a.enabled)} status={a.enabled ? (a.source === 'phone' ? t('On, this device') : a.local ? t('On, at home') : t('On, cloud')) : t('Off')} anchors={['assistant']} data-assistant-settings>
+    <ServiceRow icon="assistant" title={<>{t('An AI assistant')} <AiBadge /></>} line={t('Bring your own AI: a local AI or a cloud model of your choice.')} on={Boolean(a.enabled)} status={a.enabled ? (a.source === 'phone' ? t('On, this device') : a.local ? t('On, at home') : t('On, cloud')) : t('Off')} anchors={['assistant']} data-assistant-settings>
       <p className="mt-1 text-sm text-gray-600 dark:text-life-100">
         {goesTo() ? rich(t('Only when you ask a question: it, and records from the parts you check, go to {host}. A photo you pick goes alone.'), { host: <span className="font-medium break-all">{goesTo()}</span> })
           : t('Only when you ask a question. With a model of your own, nothing leaves home.')}
       </p>
+      <p className="mt-1 text-sm text-gray-600 dark:text-life-100" data-byoai>{t("It's optional and uses your own AI: one you run at home, or a cloud model with your own key. Buying Life Is doesn't include an AI. It can look things up, and add, change or remove things when you tap Yes.")}</p>
       <More summary="How this works"><p>{sayIt(a.service.sends)}</p></More>
       {!a.available ? <p className="mt-2 text-sm text-gray-500 dark:text-life-300">{t("This copy of Life Is isn't set up to reach outside, so this can't be turned on.")}</p> : <>
       <OnOffBox name="assistant-on" label={t('Turn on the AI assistant')} checked={a.enabled || Boolean(form)} onChange={check} />
@@ -269,6 +271,11 @@ function Suggested({ suggestion, onChange }) {
   const yes = async () => {
     onChange({ state: 'busy' });
     try {
+      if (suggestion.kind === 'tool') {
+        const { data } = await axios.post('/api/assistant/do', { tool: suggestion.tool, args: suggestion.args });
+        onChange({ state: 'done', said: data.done });
+        return;
+      }
       if (suggestion.kind === 'grocery') await axios.post('/api/kitchen/grocery', { label: suggestion.label });
       else if (suggestion.kind === 'wanted') await axios.post('/api/media/wanted', { title: suggestion.title, note: suggestion.note });
       else await axios.post('/api/kitchen/plan', { day: suggestion.day, meal: suggestion.meal, ...(suggestion.recipe_id ? { recipe_id: suggestion.recipe_id } : { title: suggestion.title }) });
@@ -278,11 +285,11 @@ function Suggested({ suggestion, onChange }) {
   return (
     <div className="rounded-xl border border-life-200 bg-life-50/60 p-3 dark:border-life-700 dark:bg-life-800" data-suggestion={suggestion.kind}>
       <p className="text-sm text-gray-800 dark:text-life-50">{suggestion.text}?</p>
-      {state === 'done' ? <p className="mt-1 text-sm text-life-700 dark:text-life-200" role="status">{DONE[suggestion.kind] ?? t('Done.')}</p>
+      {state === 'done' ? <p className="mt-1 text-sm text-life-700 dark:text-life-200" role="status">{suggestion.kind === 'tool' ? (suggestion.removes ? t('Done. It is in your trash for 30 days if you want it back.') : t('Done.')) : (DONE[suggestion.kind] ?? t('Done.'))}</p>
         : state === 'no' ? <p className="mt-1 text-sm text-gray-500 dark:text-life-300" role="status">{t('Left as it is.')}</p>
         : (
           <div className="mt-2 flex gap-2">
-            <button type="button" onClick={yes} disabled={state === 'busy'} className={buttonClass}>{state === 'busy' ? t('Adding…') : t('Yes')}</button>
+            <button type="button" onClick={yes} disabled={state === 'busy'} className={buttonClass}>{state === 'busy' ? t('Working…') : t('Yes')}</button>
             <button type="button" onClick={() => onChange({ state: 'no' })} disabled={state === 'busy'} className={quietButtonClass}>{t('No')}</button>
           </div>
         )}

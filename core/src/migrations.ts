@@ -3154,6 +3154,27 @@ export const MIGRATIONS: Migration[] = [
       `ALTER TABLE users ADD COLUMN turned_off_at TEXT`,
     ],
   },
+  {
+    number: 140,
+    name: 'AI tools: change and remove ticks, and what an AI removed, for the person in charge',
+    statements: [
+      // "It may change things" and "It may remove things (to the trash)": each off until the person checks it, never implied by another tick.
+      `ALTER TABLE ai_connections ADD COLUMN may_edit INTEGER NOT NULL DEFAULT 0`,
+      `ALTER TABLE ai_connections ADD COLUMN may_remove INTEGER NOT NULL DEFAULT 0`,
+      // One line each time an AI app (or the in-app assistant, after the person's Yes) moved something to the trash: who it was for,
+      // which AI, the part of Life Is and how many. What was removed is never named here, so the person in charge sees that it
+      // happened, not what someone keeps. The rows themselves wait in that person's own trash.
+      `CREATE TABLE ai_removals (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        owner_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+        at TEXT NOT NULL,
+        by_name TEXT NOT NULL,
+        area TEXT NOT NULL,
+        count INTEGER NOT NULL
+      )`,
+      `CREATE INDEX idx_ai_removals_at ON ai_removals(at)`,
+    ],
+  },
 ];
 
 export const LATEST =MIGRATIONS[MIGRATIONS.length - 1]!.number;

@@ -11,7 +11,7 @@ For more detail, two other files go with this one:
 - [CLAUDE.md](CLAUDE.md): the rules for anyone changing the code, person or AI. Despite the name, it applies to every
   helper, not only Claude.
 
-Paths below are from the top folder of the repo. Last checked against the code on Dec 8, 2026 (main at `9341af8`).
+Paths below are from the top folder of the repo. Last checked against the code on Dec 14, 2026 (main at `ea3277e`, plus the AI tools branch).
 
 ## What Life Is is
 
@@ -195,6 +195,7 @@ An Android build is heavy on the owner's PC. Run it on its own.
 | The stripe under the top bar, the big headings or the soft boxes look wrong | `frontend/src/look.css` (the look in one place), `frontend/src/components/look.js` (green and plum headings take turns), `cardClass` in `frontend/src/components/ui.jsx` (the box) |
 | Home Assistant shows nothing, or "can't reach Life Is" | `custom_components/lifeis/` (Python) and the guide `docs/guide/home-assistant.md`. Run `python -m unittest discover -s home-assistant-tests -v` (needs Python 3.13 and `pip install homeassistant`). |
 | The first account can't be made on Unraid, CasaOS or Umbrel | `isLocal` and `parseProxies` in `server/src/app.ts`; the `TRUSTED_PROXY` line in the listing in `listings/`. `server/tests/proxy.test.ts` |
+| An AI app (Claude) or the in-app assistant can't change or remove an event, meal, recipe, thing, project, list title, jotting or spending | `core/src/connector.ts` (the `TOOLS` list; `edit` and `remove` tools are checked in `refused()`), ticks `ai_connections.may_edit` and `may_remove` (migration 140, off by default, set in Settings > AI > Change). Removes go to the trash and write `ai_removals`; the person in charge sees "AI removals" on Home from `core/src/dontForget.ts`. The in-app chat uses the same tools through `assistantTools`, `chat`/`toolChat` and `doTool` in `core/src/assistant.ts` and `POST /api/assistant/do` in `server/src/assistantRoutes.ts`; a model without tool calling falls back to the plain answer. Tests `core/tests/connectorChanges.test.ts`, `core/tests/assistant.test.ts`, `server/tests/assistantChat.test.ts`. |
 | An AI app (Claude) can't plan meals, save a recipe or move a pantry item to the trash | `core/src/connector.ts` (the `TOOLS` list: `add_meals`, `add_recipe`, `remove_from_pantry`); the wishlist tools (`get_wishlist`, `add_wish`, `change_wish`, `mark_wish_got`) have their own tick, `ai_connections.may_change_wishlist` (migration 124); the trash tick is `ai_connections.may_trash_pantry` (migration 116). Walk-throughs `connector` and `trash`. |
 | The demo household fails to build on some date | `pastTrips` in `server/src/demoYear.ts`; `server/tests/demoTripDates.test.ts` checks every day |
 | The family screen (photo frame) shows too much, too little, or signs out | `core/src/familyScreen.ts` (what it shows), `FAMILY_REACHES` in `server/src/kinds.ts` (what it may reach), `server/src/familyScreenRoutes.ts`, `frontend/src/pages/FamilyScreen.jsx`. Pictures: `node e2e/family-screen-shots.mjs`. Details in docs/map.md, "The family screen". |

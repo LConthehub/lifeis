@@ -4,7 +4,7 @@
  * Jottings are private to the person who wrote them, with no switch to share them and no way in for anyone else, the
  * person in charge included. Every read and write here goes through `owner_id = the viewer`. Nothing else in Life Is
  * reads these rows except what the person chooses: a personal key that was allowed to add one (voice.ts, add only), an
- * AI app connection that was allowed to read them (connector.ts, read only), and their own full download (exportAll.ts).
+ * AI app connection that was allowed to read them (connector.ts: read, and add, change or move to the trash only with those boxes checked), and their own full download (exportAll.ts).
  */
 import type { Db } from './db.ts';
 import { Problem } from './problem.ts';

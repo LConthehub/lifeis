@@ -886,4 +886,13 @@ export default {
   'See everything this app sends →': 'Ver todo lo que envía esta app →',
   'On this page': 'En esta página',
   'Cream paper by day, a deep chocolate night after dark. Light or dark is kept on this device only.': 'Papel color crema de día, una noche de chocolate oscuro al caer la tarde. Claro u oscuro se guarda solo en este dispositivo.',
+  'It may change things': 'Puede cambiar cosas',
+  'In the parts checked above, it can change an event, a meal, a recipe, a thing, a project, a jotting or spending, and check off a jotting, a project or a title on a list.': 'En las partes marcadas arriba, puede cambiar un evento, una comida, una receta, una cosa, un proyecto, una anotación o un gasto, y marcar una anotación, un proyecto o un título de una lista.',
+  'It may remove things (to the trash)': 'Puede quitar cosas (a la papelera)',
+  'Only when you ask it to. Everything goes to your trash for 30 days, where you can bring it back, and the person in charge sees a line on Home.': 'Solo cuando se lo pides. Todo va a tu papelera por 30 días, donde puedes recuperarlo, y la persona a cargo ve una línea en Inicio.',
+  'It may change things.': 'Puede cambiar cosas.',
+  'It may remove things to the trash when you ask.': 'Puede quitar cosas a la papelera cuando se lo pides.',
+  'Bring your own AI: a local AI or a cloud model of your choice.': 'Usa tu propia IA: una IA local o un modelo en la nube que tú elijas.',
+  "It's optional and uses your own AI: one you run at home, or a cloud model with your own key. Buying Life Is doesn't include an AI. It can look things up, and add, change or remove things when you tap Yes.": 'Es opcional y usa tu propia IA: una que tienes en casa, o un modelo en la nube con tu propia clave. Comprar Life Is no incluye una IA. Puede buscar cosas, y agregar, cambiar o quitar cosas cuando tocas Sí.',
+  'Done. It is in your trash for 30 days if you want it back.': 'Listo. Está en tu papelera por 30 días si lo quieres recuperar.',
 };

@@ -1,12 +1,12 @@
 ---
 title: Use Life Is from your AI app
-blurb: Let an AI app you already use, like Claude, read parts of your Life Is and add a few safe things, with your say on each one.
+blurb: Let an AI app you already use, like Claude, read parts of your Life Is and add, change or remove things, with your say on each one.
 ---
 # Use Life Is from your AI app
 
-This lets an AI app you already use, such as Claude, look at parts of your Life Is and add a few safe things when you ask it to. It is off until the person in charge turns it on, and you choose what each connection may see.
+This lets an AI app you already use, such as Claude, look at parts of your Life Is and add, change or remove things when you ask it to. It is off until the person in charge turns it on, and you choose what each connection may see.
 
-This is not the built-in assistant in Settings. That one sits inside Life Is. This one lets your own AI app come in from outside. Life Is needs no key from you for it. The AI app uses your own plan with its company.
+This is not the built-in assistant in Settings. That one sits inside Life Is and uses the same tools, but it only suggests a change, and you tap **Yes** for each one. This one lets your own AI app come in from outside. Life Is needs no key from you for it. The AI app uses your own plan with its company.
 
 ## What you need
 
@@ -45,7 +45,9 @@ Only the sections you check for that connection, and only what you can see yours
 - **Lists:** your lists of films, shows, books and music.
 - **Money:** this month's spending. This one carries its own warning on the page.
 - **Wishlist:** the wishlists of the people in your household, with price, link and note. A wish someone put on your own list as a gift for you is never shown.
-- **Jottings:** your own private jottings, to read only. This one carries its own warning on the page too.
+- **Jottings:** your own private jottings. This one carries its own warning on the page too.
+
+What it reads now carries the id Life Is gives each thing, so it can name the exact one to change or remove.
 
 ## What it can add
 
@@ -57,9 +59,13 @@ Only when you check **It may add things** and also check the section it belongs 
 - A title on a list (Lists).
 - A meal on the meal plan (Kitchen). It names the day and the meal (breakfast, lunch, dinner, a snack, any time, or one of your own meal names), and either one of your saved recipes or plain words, like "Tacos". The same meal already planned that day is left alone. Nothing is cooked, and your pantry and grocery list stay as they are.
 - A new recipe (Kitchen), with its ingredients, steps, servings, times, tags and the web address it came from, if it knows them. A recipe with the same name already saved is left alone.
+- A thing you own, with where it is (Things).
+- A project (Projects).
+- A jotting (Jottings).
+- Spending, with the amount, day and what it was for (Money).
 - More of something in the pantry, with an amount if it knows one (Kitchen). Something already there gets more, and a new one is made. It can give a use-by day and a place. A food that already has a use-by day keeps the earlier one, and one that is kept somewhere stays there.
 
-It never changes a planned meal or a saved recipe. You change those in Kitchen.
+To change a planned meal or a saved recipe, see **Change and remove almost anything** below.
 
 Each grocery line, event, reminder, title, meal and recipe it adds is marked "Added by" and the connection's name. The pantry has no place for that mark, so a pantry add shows only in the log.
 
@@ -75,6 +81,29 @@ A removed item goes to your trash, in Settings under **Your data**. It waits the
 
 It changes nothing unless you check the separate box **It may change pantry amounts**, and also check Kitchen. Then it can set how much of one thing in the pantry there is, or mark it used up. Used up means the amount goes to 0 and the item stays in your pantry. It cannot make a new item this way, and it changes nothing else. Checking **It may add things** does not turn this on.
 
+## Change and remove almost anything
+
+Two more boxes, both off when you connect. You turn them on in Settings, under **Use Life Is from your AI app**, with **Change** on that connection. Each also needs the section checked.
+
+**It may change things** lets your AI app:
+
+- Change a calendar event or reminder: its name, day, last day or time.
+- Change a planned meal, or move it to another day or meal.
+- Change a recipe: its name, ingredients, steps, servings, times or tags.
+- Change a thing you own, or where it is.
+- Change a project, or mark it done.
+- Mark a title on a list watched, read or played.
+- Change a jotting, or check it off.
+- Change a line of spending.
+
+**It may remove things (to the trash)** lets it remove events, reminders, planned meals, recipes, things you own, projects, titles on a list, jottings and spending.
+
+It finds each one by the id Life Is gives it, never by a name. Removing is marked so your AI app asks you before it runs, and it should only remove something you asked it to. What it removes goes to your trash, in Settings under **Your data**, for 30 days, and **Bring back** puts it back. It never deletes anything for good, and it never takes a wish off a list.
+
+**The person in charge is told.** When an AI app or the built-in assistant moves something to the trash, Home shows the person in charge an **AI removals** line under **Don't forget** for a week, saying who it was for and how many. It does not say what was removed.
+
+Reminders have no done mark, so it can change or remove a reminder but not check one off.
+
 ## Check off and remove grocery lines
 
 This has its own box, **It may check off and remove grocery lines**. It needs Kitchen checked too, and neither of the other two boxes turns it on. Then your AI app can:
@@ -86,7 +115,7 @@ It finds a line by the id Life Is gives it. For checking off, it may also use th
 
 Checking off happens at once. Removing is marked so your AI app asks you before it runs. Many apps show a button to allow or refuse. Whatever happens, the log shows it.
 
-Apart from grocery lines and pantry items, it **never** removes anything. It cannot remove an event, a reminder, a title on a list, a meal or a recipe. What it removes always goes to your trash first.
+It never removes anything without its box checked, and what it removes always goes to your trash first.
 
 ## Add to and change the wishlist
 
@@ -112,7 +141,7 @@ Under **Use Life Is from your AI app** in Settings, the log lists what each conn
 
 ## Change it or cut it off
 
-- **Change a connection:** rename it, or check and uncheck sections and the boxes for adding things, moving pantry items to the trash, changing pantry amounts, checking off and removing grocery lines, and adding to and changing the wishlist. It takes effect at once.
+- **Change a connection:** rename it, or check and uncheck sections and the boxes for adding things, moving pantry items to the trash, changing pantry amounts, changing things, removing things to the trash, checking off and removing grocery lines, and adding to and changing the wishlist. It takes effect at once.
 - **Cut it off:** it stops working at once. The log keeps its name, so you can still see what it did.
 - **The household switch:** when the person in charge turns it off, every connection ends at once. Nobody's AI app can reach Life Is until it is turned on and people connect again.
 - **Not used for 90 days:** a connection ends by itself. Each connection shows the day it will end if it is not used again.

@@ -547,6 +547,23 @@ it('checks off and removes grocery lines only with their own tick, set in Settin
   expect((await admin.get('/api/kitchen/pantry')).json.items).toEqual([]);
 });
 
+it('turns on "It may change things" and "It may remove things" for one connection, and the AI app sees those tools only then', async () => {
+  const admin = await owner();
+  await admin.put('/api/connector/household', { on: true });
+  const app = visitor();
+  const { access_token: access } = await connect(admin, app, { sections: ['kitchen', 'calendar'], may_add: true });
+  const listed = async () => ((await rpc(app, access, { jsonrpc: '2.0', id: 1, method: 'tools/list' })).json.result.tools as { name: string }[]).map((t) => t.name);
+  expect((await listed()).filter((n) => /^(change_event|remove_events|change_meal|remove_meals)$/.test(n))).toEqual([]);
+  const id = (await admin.get('/api/connector')).json.connections[0].id as number;
+  expect((await admin.get('/api/connector')).json.connections[0]).toMatchObject({ may_edit: false, may_remove: false });
+  const set = await admin.put(`/api/connector/connections/${id}`, { may_edit: true, may_remove: true });
+  expect(set.json.connections[0]).toMatchObject({ may_add: true, may_edit: true, may_remove: true });
+  expect(set.json).toMatchObject({ edit_tick: 'It may change things', remove_tick: 'It may remove things (to the trash)' });
+  expect(await listed()).toEqual(expect.arrayContaining(['change_event', 'remove_events', 'change_meal', 'remove_meals']));
+  expect((await admin.put(`/api/connector/connections/${id}`, { may_remove: false })).json.connections[0]).toMatchObject({ may_edit: true, may_remove: false });
+  expect(await listed()).not.toContain('remove_events');
+});
+
 it('moves pantry items to the trash through the connector, on by default, and they come back from the trash', async () => {
   const admin = await owner();
   await admin.put('/api/connector/household', { on: true });

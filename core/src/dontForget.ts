@@ -8,6 +8,7 @@
  */
 import type { Db } from './db.ts';
 import { kitchen } from './kitchen.ts';
+import { shown as shownName } from './displayName.ts';
 import { Problem } from './problem.ts';
 import { addDays, dayNumber, todayOf, type Clock } from './small.ts';
 import { upkeep, type EveryUnit } from './upkeep.ts';
@@ -15,6 +16,7 @@ import { upkeep, type EveryUnit } from './upkeep.ts';
 export const MOST_LINES = 3;
 const LATER_DAYS = 7;
 const NOT_NOW_DAYS = 30;
+const AI_REMOVED_DAYS = 7;
 const GAP_DAYS: Record<EveryUnit, number> = { day: 1, week: 7, month: 30, year: 365 };
 
 export type Line = {
@@ -50,6 +52,21 @@ export function dontForget(db: Db, owner: number, clock: Clock = () => new Date(
     const day = today();
     const now = dayNumber(day);
     const found: Candidate[] = [];
+
+    // For a person in charge: an AI app (or the in-app assistant) moved something to the trash in the last week.
+    // Only who it was for, which AI, the part of Life Is and how many are kept, never what the things were.
+    // One question: it finds nothing for anyone not in charge.
+    {
+      const removed = await db.all<{ id: number; by_name: string; area: string; count: number; who: string }>(
+        `SELECT r.id, r.by_name, r.area, r.count, ${shownName('u')} AS who FROM ai_removals r JOIN users u ON u.id = r.owner_id
+         WHERE r.at >= ? AND EXISTS (SELECT 1 FROM users me WHERE me.id = ? AND me.in_charge = 1) ORDER BY r.id DESC`, [addDays(day, -AI_REMOVED_DAYS), owner]);
+      if (removed.length > 0) {
+        const last = removed[0]!;
+        const more = removed.length - 1;
+        const note = `${last.by_name} moved ${last.count} from ${last.area} to the trash for ${last.who}` + (more > 0 ? `, and ${more} more time${more === 1 ? '' : 's'} this week` : '');
+        found.push({ key: `aitrash-1`, name: 'AI removals', note, to: '/settings/ai#ai-apps', job_id: null, score: -10, sig: String(last.id), on: [] });
+      }
+    }
 
     // Food near or past its use-by date.
     for (const item of await kitchen(db, owner, clock).listPantry().then((p) => p.items)) {
