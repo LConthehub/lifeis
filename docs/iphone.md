@@ -19,8 +19,10 @@ Apple silicon) by `.github/workflows/ios.yml`. It has never been opened on a pho
 - `frontend/ios/App/App.xcodeproj/xcshareddata/xcschemes/App.xcscheme`: the shared "App" scheme the build uses.
 - Small changes to shared files: `frontend/src/device/unlock.js` passes `{ restore: true }` on "Restore my
   purchase" (Android ignores it), and `frontend/src/device/main.jsx` turns on the print plugin for iPhone too.
-- `Info.plist` has one usage line: the camera (barcodes, QR codes, receipts, recipe cards). Notifications and
-  the contact picker need no line.
+- `Info.plist` has four usage lines. The camera (barcodes, QR codes, receipts, recipe cards) is used. Contacts,
+  microphone and speech recognition were added Dec 15 because Apple rejects any upload whose plugins could ask
+  for them (ITMS-90683), even if the app never does: the contact picker hands over one row without asking, and
+  voice search is Android only for now. Each line must stay true if it is ever shown.
 
 ## What has never been compiled or run
 
