@@ -42,6 +42,7 @@ computer (in Docker) or on an Android phone with no server at all, and the recor
 | `core/tests/`, `server/tests/` | Automatic checks for the logic and the server. | TypeScript (Vitest) |
 | `docs/guide/` | The how-to guides people read. One text file per part. | Markdown |
 | `docs/site-src/`, `docs/build-site.mjs` | Build the public website, lifeis.living, from the guides. | JavaScript |
+| `docs/social/`, `e2e/social-graphics.mjs` | Pictures for social posts, the Google Play feature graphic, the Reddit banner and the link-preview card, made from the owner's mushroom, the demo pictures and words. `docs/social/README.md` says where each goes. | PNG, JavaScript (Playwright) |
 | `docs/site/` | The finished website. Made by the script above; do not edit by hand. | HTML |
 | `scripts/` | Deploy script, browser demo build, GitHub wiki copy. | Bash, JavaScript |
 | `.github/workflows/` | Jobs GitHub runs by itself: tests on every push, the website, the Docker image, and the HACS and hassfest checks for the Home Assistant add-on (`validate.yml`, on every push and daily). | YAML |
@@ -132,6 +133,10 @@ Pushing to `main` does this by itself. GitHub's "Website" job (`.github/workflow
 `docs/site` to lifeis.living and builds the browser demo at lifeis.living/demo/. If you change a guide, run
 `node docs/build-site.mjs` first and commit the result.
 
+The store and social links are words in `docs/home.md` (`## get` and `## follow`). The Google Play button stays hidden
+until `android open: yes`; a follow line shows only once it has an https address. lifeis.living/get, the page for
+flyers' QR codes, shows the same cards. `docs/social/README.md` has the steps.
+
 ### The public Docker image (for other people's servers)
 
 Push a version tag such as `v0.3.0`. GitHub's "Release image" job (`.github/workflows/release.yml`) builds the image
@@ -219,6 +224,7 @@ An Android build is heavy on the owner's PC. Run it on its own.
 | Play refuses the bundle | Is it signed (`keystore.properties` found)? Is the `versionCode` higher than Play's last one? See "The Android app" above. |
 | Morning reminders stopped | `core/src/reminders.ts`, `server/src/push.ts`; on the phone, `frontend/src/device/phoneReminders.js` |
 | The website or demo didn't update | The "Website" job under the Actions tab on GitHub |
+| A store or social link on the website is wrong or missing | `docs/home.md`, under `## get` and `## follow`, then `node docs/build-site.mjs` |
 | A page looks broken on a phone | The page in `frontend/src/pages/`, then `node e2e/run.mjs screen-sizes --slow` |
 | Anything else | The full table at the end of [docs/map.md](docs/map.md) |
 
