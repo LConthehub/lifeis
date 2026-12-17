@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import { Field, inputClass, buttonClass, quietButtonClass } from '../components/ui';
 import Icon from '../components/Icon';
 import { findLifeIs, tidyAddress, unlocked } from './remote.js';
-import { dateLocale, t } from '../lang.js';
+import { LANGUAGES, dateLocale, language, setLanguage, t } from '../lang.js';
 
 const quietLink = 'min-h-[44px] text-sm text-life-700 underline dark:text-life-200';
 
@@ -68,6 +68,11 @@ export default function Welcome({ onChosen, onBringBack, findCarried, hasOldData
 
         {view === 'start' && (
           <div className="space-y-3">
+            <div role="group" aria-label={t('Language')} className="flex gap-2" data-language-choice>
+              {LANGUAGES.slice(0, 2).map(([code, name]) => (
+                <button key={code} type="button" lang={code} aria-pressed={language === code} onClick={() => { if (language !== code) setLanguage(code); else { try { window.localStorage.setItem('lifeis.language', code); } catch { /* blocked */ } } }} className={`min-h-[44px] flex-1 rounded-full px-4 text-sm font-medium ${language === code ? 'bg-life-600 text-white dark:ring-1 dark:ring-life-400' : 'border border-life-300 text-life-700 hover:bg-life-50 dark:border-life-600 dark:text-life-100 dark:hover:bg-life-800'}`}>{name}</button>
+              ))}
+            </div>
             <p className="text-sm text-gray-600 dark:text-life-100">{t('Everything stays on this phone, locked with a key only this phone holds. No account, no password, and nothing sent anywhere.')}</p>
             {carried && (
               <div className="space-y-2 rounded-xl bg-life-50 p-3 dark:bg-life-800" data-carried>

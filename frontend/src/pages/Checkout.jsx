@@ -5,6 +5,7 @@ import Scanner from '../components/Scanner';
 import Modal, { errorMessage, inputClass, shortDay, toDateInput } from '../components/ui';
 import { useSignInKind } from '../components/signInKind';
 import { CheckOutTo } from './Media';
+import { t, plural } from '../lang.js';
 
 /*
  * Checking out: what is out now, checking out a stack by scanning, and who had what before. The colors of the headings
@@ -23,10 +24,10 @@ const under = 'block break-words text-xs text-gray-600 dark:text-life-200';
 const empty = `${box} text-sm text-gray-600 dark:text-life-200`;
 const oops = 'text-sm text-red-600';
 
-const dueWords = (due) => `${due < toDateInput(new Date()) ? 'was due' : 'due'} ${shortDay(due)}`;
+const dueWords = (due) => (due < toDateInput(new Date()) ? t('was due {day}', { day: shortDay(due) }) : t('due back {day}', { day: shortDay(due) }));
 /** The days of one finished turn: "Nov 20 to Dec 11". */
-const span = (t) => (t.to_day ? (t.from_day ? `${shortDay(t.from_day)} to ${shortDay(t.to_day)}` : `Until ${shortDay(t.to_day)}`) : `Since ${shortDay(t.from_day)}`);
-const KIDS = <p className="px-1 text-xs text-gray-600 dark:text-life-200">Kids see only their own turns.</p>;
+const span = (turn) => (turn.to_day ? (turn.from_day ? t('{from} to {to}', { from: shortDay(turn.from_day), to: shortDay(turn.to_day) }) : t('Until {day}', { day: shortDay(turn.to_day) })) : t('Since {day}', { day: shortDay(turn.from_day) }));
+const KIDS = <p className="px-1 text-xs text-gray-600 dark:text-life-200">{t('Kids see only their own turns.')}</p>;
 
 /** The date a checked out copy is due, in a box with Save. */
 function DueBox({ copyId, due, name, onSaved }) {
@@ -34,15 +35,15 @@ function DueBox({ copyId, due, name, onSaved }) {
   const [error, setError] = useState('');
   const save = async (e) => {
     e.preventDefault();
-    try { await axios.put(`/api/media/copies/${copyId}/due`, { due_on: day }); setError(''); onSaved(day); } catch (err) { setError(errorMessage(err, "Couldn't change the date")); }
+    try { await axios.put(`/api/media/copies/${copyId}/due`, { due_on: day }); setError(''); onSaved(day); } catch (err) { setError(errorMessage(err, t("Couldn't change the date"))); }
   };
   return (
     <form onSubmit={save} className="space-y-1 pb-1">
       <div className="flex items-end gap-2">
-        <label className="min-w-0 flex-1 text-xs text-gray-600 dark:text-life-200">Due
-          <input type="date" required value={day} onChange={(e) => setDay(e.target.value)} aria-label={`Due date for ${name}`} className={inputClass} />
+        <label className="min-w-0 flex-1 text-xs text-gray-600 dark:text-life-200">{t('Due')}
+          <input type="date" required value={day} onChange={(e) => setDay(e.target.value)} aria-label={t('Due date for {name}', { name })} className={inputClass} />
         </label>
-        <button type="submit" disabled={!day} className={small}>Save</button>
+        <button type="submit" disabled={!day} className={small}>{t('Save')}</button>
       </div>
       {error && <p className={oops}>{error}</p>}
     </form>
@@ -58,21 +59,21 @@ function LoanDays() {
   if (days === null) return null;
   const save = async (e) => {
     e.preventDefault();
-    try { setDays((await axios.put('/api/media/loan-days', { days: Number(typed) })).data.days); setTyped(null); setError(''); } catch (err) { setError(errorMessage(err, "Couldn't change that")); }
+    try { setDays((await axios.put('/api/media/loan-days', { days: Number(typed) })).data.days); setTyped(null); setError(''); } catch (err) { setError(errorMessage(err, t("Couldn't change that"))); }
   };
   return (
     <div data-loan-days>
       {typed === null ? (
         <p className="flex flex-wrap items-center gap-x-3 text-xs text-gray-600 dark:text-life-200">
-          <span>Due after {days} {days === 1 ? 'day' : 'days'}.</span>
-          <button type="button" onClick={() => setTyped(String(days))} className={`${link} min-w-11`}>Change</button>
+          <span>{plural(days, 'Due after {n} day.', 'Due after {n} days.')}</span>
+          <button type="button" onClick={() => setTyped(String(days))} className={`${link} min-w-11`}>{t('Change')}</button>
         </p>
       ) : (
         <form onSubmit={save} className="flex items-end gap-2">
-          <label className="text-xs text-gray-600 dark:text-life-200">Days until due
+          <label className="text-xs text-gray-600 dark:text-life-200">{t('Days until due')}
             <input type="number" inputMode="numeric" min="1" max="365" required autoFocus value={typed} onChange={(e) => setTyped(e.target.value)} className={`${inputClass} !w-28`} />
           </label>
-          <button type="submit" className={small}>Save</button>
+          <button type="submit" className={small}>{t('Save')}</button>
         </form>
       )}
       {error && <p className={oops}>{error}</p>}
@@ -87,18 +88,18 @@ export default function CheckedOutPage() {
   const [editing, setEditing] = useState(null);   // the copy whose date box is open
   const [error, setError] = useState('');
   const load = useCallback(() => {
-    axios.get('/api/media/out').then(({ data }) => setGroups(data)).catch((err) => { setGroups([]); setError(errorMessage(err, "Couldn't load what is checked out. Try again.")); });
+    axios.get('/api/media/out').then(({ data }) => setGroups(data)).catch((err) => { setGroups([]); setError(errorMessage(err, t("Couldn't load what is checked out. Try again."))); });
   }, []);
   useEffect(() => { load(); }, [load]);
   const back = async (item) => {
-    try { await axios.post(`/api/media/copies/${item.copy_id}/check-in`); setError(''); load(); } catch (err) { setError(errorMessage(err, "Couldn't check it in")); }
+    try { await axios.post(`/api/media/copies/${item.copy_id}/check-in`); setError(''); load(); } catch (err) { setError(errorMessage(err, t("Couldn't check it in"))); }
   };
   return (
     <div className="space-y-2.5" data-checked-out-view>
-      <h1 className={title}>Checked out</h1>
-      <Link to="/media/out/stack" className={big}>Check out a stack</Link>
+      <h1 className={title}>{t('Checked out')}</h1>
+      <Link to="/media/out/stack" className={big}>{t('Check out a stack')}</Link>
       {error && <p className={oops} role="alert">{error}</p>}
-      {groups?.length === 0 && !error && <p className={empty}>Nothing is checked out. Check out a stack to keep track of who has what.</p>}
+      {groups?.length === 0 && !error && <p className={empty}>{t('Nothing is checked out. Check out a stack to keep track of who has what.')}</p>}
       {(groups || []).map((g, i) => (
         <section key={g.person} className={box} aria-label={g.person}>
           <h2 className={heading(i)}>{g.person}</h2>
@@ -108,7 +109,7 @@ export default function CheckedOutPage() {
                 <>
                   <span className={main}>{item.title}</span>
                   <span className={under}>
-                    {item.format} · <span className={kid ? '' : 'underline decoration-dotted underline-offset-2'}>{item.due_on ? dueWords(item.due_on) : item.since ? `since ${shortDay(item.since)}` : 'no due date'}</span>
+                    {item.format} · <span className={kid ? '' : 'underline decoration-dotted underline-offset-2'}>{item.due_on ? dueWords(item.due_on) : item.since ? t('since {day}', { day: shortDay(item.since) }) : t('no due date')}</span>
                   </span>
                 </>
               );
@@ -118,14 +119,14 @@ export default function CheckedOutPage() {
                     {kid
                       ? <Link to={`/media/${item.media_id}`} className="flex min-h-11 min-w-0 flex-1 flex-col justify-center py-1">{words}</Link>
                       : <button type="button" aria-expanded={editing === item.copy_id} onClick={() => setEditing(editing === item.copy_id ? null : item.copy_id)} className="min-h-11 min-w-0 flex-1 py-1 text-left">{words}</button>}
-                    {(!kid || g.yours) && <button type="button" onClick={() => back(item)} className={`${link} shrink-0 whitespace-nowrap`}>Back on the shelf</button>}
+                    {(!kid || g.yours) && <button type="button" onClick={() => back(item)} className={`${link} shrink-0 whitespace-nowrap`}>{t('Back on the shelf')}</button>}
                   </div>
                   {editing === item.copy_id && (
                     <div>
                       <DueBox copyId={item.copy_id} due={item.due_on} name={item.title} onSaved={() => { setEditing(null); load(); }} />
                       <p className="flex flex-wrap gap-x-4">
-                        <Link to={`/media/${item.media_id}`} className={link}>Open it</Link>
-                        <Link to={`/media/${item.media_id}/history`} className={link}>Who had it</Link>
+                        <Link to={`/media/${item.media_id}`} className={link}>{t('Open it')}</Link>
+                        <Link to={`/media/${item.media_id}/history`} className={link}>{t('Who had it')}</Link>
                       </p>
                     </div>
                   )}
@@ -136,8 +137,8 @@ export default function CheckedOutPage() {
         </section>
       ))}
       <p className="flex flex-wrap gap-x-5">
-        <Link to="/media/out/before" className={link}>Who had what before</Link>
-        {!kid && groups?.length > 0 && <Link to="/media/print?show=lent" className={link}>Print this list</Link>}
+        <Link to="/media/out/before" className={link}>{t('Who had what before')}</Link>
+        {!kid && groups?.length > 0 && <Link to="/media/print?show=lent" className={link}>{t('Print this list')}</Link>}
       </p>
       {!kid && <LoanDays />}
     </div>
@@ -174,7 +175,7 @@ export function StackPage() {
   const busy = useRef(false);
   const seen = useRef(new Map());                 // barcode -> { at: last in sight, done: acted on }
   useEffect(() => {
-    if (!kid) axios.get('/api/media/borrowers').then(({ data }) => setPeople(data)).catch(() => { setPeople([]); setError("Couldn't load the household. You can still type a name."); });
+    if (!kid) axios.get('/api/media/borrowers').then(({ data }) => setPeople(data)).catch(() => { setPeople([]); setError(t("Couldn't load the household. You can still type a name.")); });
   }, [kid]);
 
   /** One scan. True when something was checked out or put back. */
@@ -186,13 +187,13 @@ export function StackPage() {
     setSaid(''); setError(''); setChoose(null); setEditing(null);
     try {
       const { data } = await axios.post('/api/media/scan', { code, ...(copyId ? { copy_id: copyId } : {}), ...(kid ? {} : to.id !== null ? { member_id: to.id } : { to: to.name }) });
-      if (data.result === 'unknown') setSaid(`Nothing in your collection has the barcode ${data.code}.`);
+      if (data.result === 'unknown') setSaid(t('Nothing in your collection has the barcode {code}.', { code: data.code }));
       else if (data.result === 'choose') setChoose({ code, matches: data.matches });
       else {
         done = true;
         setRows((now) => [{ ...data, code: codeKey(code) }, ...now.filter((r) => r.copy_id !== data.copy_id)]);
       }
-    } catch (err) { setError(errorMessage(err, "Couldn't do that one. Try again.")); }
+    } catch (err) { setError(errorMessage(err, t("Couldn't do that one. Try again."))); }
     busy.current = false;
     return done;
   }, [kid]);
@@ -209,7 +210,7 @@ export function StackPage() {
       const shownAgain = Date.now() - entry.at >= OUT_OF_SIGHT;
       entry.at = Date.now();
       if (!shownAgain) return;
-      if (entry.done) { setSaid('Already scanned. Tap Undo to take it back.'); return; }
+      if (entry.done) { setSaid(t('Already scanned. Tap Undo to take it back.')); return; }
     }
     if (!busy.current) act(code);
   }, [act]);
@@ -225,7 +226,7 @@ export function StackPage() {
       // It can be scanned again, once it has been out of sight.
       const entry = seen.current.get(row.code);
       if (entry) { entry.done = false; entry.at = Date.now(); }
-    } catch (err) { setError(errorMessage(err, "Couldn't undo that")); }
+    } catch (err) { setError(errorMessage(err, t("Couldn't undo that"))); }
     busy.current = false;
   };
 
@@ -240,22 +241,22 @@ export function StackPage() {
 
   return (
     <div className="space-y-2.5" data-stack>
-      <h1 className={title}>{kid ? 'For you' : who ? `For ${who.name}` : 'Check out a stack'}</h1>
+      <h1 className={title}>{kid ? t('For you') : who ? t('For {name}', { name: who.name }) : t('Check out a stack')}</h1>
       {!kid && people && (
         <>
-          {!who && <p className="text-sm text-gray-700 dark:text-life-100">Pick who is taking them.</p>}
-          <div className="flex flex-wrap gap-2" role="group" aria-label="Who is taking them">
+          {!who && <p className="text-sm text-gray-700 dark:text-life-100">{t('Pick who is taking them.')}</p>}
+          <div className="flex flex-wrap gap-2" role="group" aria-label={t('Who is taking them')}>
             {choices.map((p) => (
               <button key={`${p.id}-${p.name}`} type="button" aria-pressed={who?.name === p.name} onClick={() => { setWho(p); setNaming(false); }} className={chip(who?.name === p.name)}>{p.name}</button>
             ))}
-            <button type="button" aria-expanded={naming} onClick={() => setNaming(!naming)} className={chip(false)}>Someone else</button>
+            <button type="button" aria-expanded={naming} onClick={() => setNaming(!naming)} className={chip(false)}>{t('Someone else')}</button>
           </div>
           {naming && (
             <form onSubmit={addName} className="flex items-end gap-2">
-              <label className="min-w-0 flex-1 text-xs text-gray-600 dark:text-life-200">Their name
+              <label className="min-w-0 flex-1 text-xs text-gray-600 dark:text-life-200">{t('Their name')}
                 <input autoFocus value={name} onChange={(e) => setName(e.target.value)} maxLength={100} className={inputClass} />
               </label>
-              <button type="submit" disabled={!name.trim()} className={small}>Use name</button>
+              <button type="submit" disabled={!name.trim()} className={small}>{t('Use name')}</button>
             </form>
           )}
         </>
@@ -265,30 +266,30 @@ export function StackPage() {
       {said && <p className="text-sm text-life-800 dark:text-life-50" role="status">{said}</p>}
       {choose && (
         <div className={box} data-choose>
-          <p className="text-sm text-life-900 dark:text-life-50">More than one copy has this barcode. Which one?</p>
+          <p className="text-sm text-life-900 dark:text-life-50">{t('More than one copy has this barcode. Which one?')}</p>
           <ul>
             {choose.matches.map((m) => (
               <li key={m.copy_id}>
-                <button type="button" onClick={() => act(choose.code, m.copy_id)} className={`${link} text-left`}>{m.title} · {m.format} · {m.lent_to ? `with ${m.lent_to}` : 'on the shelf'}</button>
+                <button type="button" onClick={() => act(choose.code, m.copy_id)} className={`${link} text-left`}>{m.title} · {m.format} · {m.lent_to ? t('with {name}', { name: m.lent_to }) : t('on the shelf')}</button>
               </li>
             ))}
           </ul>
         </div>
       )}
       {rows.length > 0 && (
-        <section className={box} aria-label="Just scanned">
-          <h2 className={heading(0)}>Just scanned</h2>
+        <section className={box} aria-label={t('Just scanned')}>
+          <h2 className={heading(0)}>{t('Just scanned')}</h2>
           <ul aria-live="polite">
             {rows.map((row) => (
               <li key={row.copy_id}>
                 <div className="flex flex-wrap items-center gap-x-4">
                   <span className="min-w-0 flex-1 basis-32 py-1">
                     <span className={main}>{row.title}</span>
-                    <span className={under}>{row.result === 'back' ? 'Back on the shelf' : [`Out to ${kid ? 'you' : row.person}`, row.due_on && dueWords(row.due_on)].filter(Boolean).join(' · ')}</span>
+                    <span className={under}>{row.result === 'back' ? t('Back on the shelf') : [kid ? t('Out to you') : t('Out to {person}', { person: row.person }), row.due_on && dueWords(row.due_on)].filter(Boolean).join(' · ')}</span>
                   </span>
                   <span className="ml-auto flex gap-4">
-                    {row.result === 'out' && !kid && <button type="button" aria-expanded={editing === row.copy_id} onClick={() => setEditing(editing === row.copy_id ? null : row.copy_id)} className={`${link} whitespace-nowrap`} aria-label={`Change date for ${row.title}`}>Change date</button>}
-                    <button type="button" onClick={() => undo(row)} className={`${link} min-w-11 justify-end`} aria-label={`Undo ${row.title}`}>Undo</button>
+                    {row.result === 'out' && !kid && <button type="button" aria-expanded={editing === row.copy_id} onClick={() => setEditing(editing === row.copy_id ? null : row.copy_id)} className={`${link} whitespace-nowrap`} aria-label={t('Change date for {title}', { title: row.title })}>{t('Change date')}</button>}
+                    <button type="button" onClick={() => undo(row)} className={`${link} min-w-11 justify-end`} aria-label={t('Undo {title}', { title: row.title })}>{t('Undo')}</button>
                   </span>
                 </div>
                 {editing === row.copy_id && <DueBox copyId={row.copy_id} due={row.due_on} name={row.title} onSaved={(day) => { setEditing(null); setRows((now) => now.map((r) => (r.copy_id === row.copy_id ? { ...r, due_on: day } : r))); }} />}
@@ -297,7 +298,7 @@ export function StackPage() {
           </ul>
         </section>
       )}
-      <button type="button" onClick={() => navigate('/media/out')} className={big}>Done</button>
+      <button type="button" onClick={() => navigate('/media/out')} className={big}>{t('Done')}</button>
     </div>
   );
 }
@@ -316,9 +317,9 @@ export function HadItPage() {
   }, [id]);
   useEffect(() => { load(); }, [load]);
   if (work === undefined) return null;
-  if (work === null) return <p className="text-sm text-gray-600 dark:text-life-200">That title isn't here anymore. It may have been deleted. <Link to="/media" className="underline">The whole collection</Link></p>;
+  if (work === null) return <p className="text-sm text-gray-600 dark:text-life-200">{t("That title isn't here anymore. It may have been deleted.")} <Link to="/media" className="underline">{t('The whole collection')}</Link></p>;
   const send = async (path) => {
-    try { await axios.post(path, {}); setError(''); load(); } catch (err) { setError(errorMessage(err, "Couldn't change that")); }
+    try { await axios.post(path, {}); setError(''); load(); } catch (err) { setError(errorMessage(err, t("Couldn't change that"))); }
   };
   const several = work.copies.length > 1;
   const formats = new Set(turns.map((t) => t.format));
@@ -329,33 +330,33 @@ export function HadItPage() {
         <p className="text-sm text-gray-600 dark:text-life-200">{[...new Set(work.copies.map((c) => c.format)), ...new Set(work.copies.map((c) => c.place).filter(Boolean))].join(' · ')}</p>
       </div>
       {error && <p className={oops} role="alert">{error}</p>}
-      <section className={box} aria-label="Right now">
-        <h2 className={heading(0)}>Right now</h2>
-        {work.copies.length === 0 ? <p className="py-1 text-sm text-gray-600 dark:text-life-200">No copy of it here.</p> : (
+      <section className={box} aria-label={t('Right now')}>
+        <h2 className={heading(0)}>{t('Right now')}</h2>
+        {work.copies.length === 0 ? <p className="py-1 text-sm text-gray-600 dark:text-life-200">{t('No copy of it here.')}</p> : (
           <ul>
             {work.copies.map((copy) => {
               const last = turns.find((t) => t.copy_id === copy.id && t.to_day);
               const when = copy.lent_to
-                ? (copy.due_on ? dueWords(copy.due_on) : copy.lent_on ? `since ${shortDay(copy.lent_on)}` : '')
-                : last ? `Back since ${shortDay(last.to_day)}` : '';
+                ? (copy.due_on ? dueWords(copy.due_on) : copy.lent_on ? t('since {day}', { day: shortDay(copy.lent_on) }) : '')
+                : last ? t('Back since {day}', { day: shortDay(last.to_day) }) : '';
               return (
                 <li key={copy.id} className="flex items-center gap-2">
                   <span className="min-w-0 flex-1 py-1">
-                    <span className={main}>{copy.lent_to ? `With ${copy.with_you ? 'you' : copy.lent_to}` : 'On the shelf'}</span>
+                    <span className={main}>{copy.lent_to ? (copy.with_you ? t('With you') : t('With {name}', { name: copy.lent_to })) : t('On the shelf')}</span>
                     <span className={under}>{[several && copy.format, when].filter(Boolean).join(' · ')}</span>
                   </span>
                   {copy.lent_to
-                    ? (!kid || copy.with_you) && <button type="button" onClick={() => send(`/api/media/copies/${copy.id}/check-in`)} className={`${link} shrink-0 whitespace-nowrap`}>Back on the shelf</button>
-                    : <button type="button" onClick={() => (kid ? send(`/api/media/copies/${copy.id}/check-out`) : setPicking(copy))} className={`${link} shrink-0 whitespace-nowrap`}>{kid ? 'Check out to me' : 'Check out'}</button>}
+                    ? (!kid || copy.with_you) && <button type="button" onClick={() => send(`/api/media/copies/${copy.id}/check-in`)} className={`${link} shrink-0 whitespace-nowrap`}>{t('Back on the shelf')}</button>
+                    : <button type="button" onClick={() => (kid ? send(`/api/media/copies/${copy.id}/check-out`) : setPicking(copy))} className={`${link} shrink-0 whitespace-nowrap`}>{kid ? t('Check out to me') : t('Check out')}</button>}
                 </li>
               );
             })}
           </ul>
         )}
       </section>
-      <section className={box} aria-label="Who had it">
-        <h2 className={heading(1)}>Who had it</h2>
-        {turns.length === 0 ? <p className="py-1 text-sm text-gray-600 dark:text-life-200">Nothing yet. It fills in when this comes back.</p> : (
+      <section className={box} aria-label={t('Who had it')}>
+        <h2 className={heading(1)}>{t('Who had it')}</h2>
+        {turns.length === 0 ? <p className="py-1 text-sm text-gray-600 dark:text-life-200">{t('Nothing yet. It fills in when this comes back.')}</p> : (
           <ul>
             {turns.map((t) => (
               <li key={t.id} className="py-1.5">
@@ -367,8 +368,8 @@ export function HadItPage() {
         )}
       </section>
       {KIDS}
-      <p><Link to={`/media/${work.id}`} className={link}>Open the title</Link></p>
-      {picking && <Modal title={`Check out ${work.title}`} onClose={() => setPicking(null)}><CheckOutTo copyId={picking.id} name={work.title} onDone={() => { setPicking(null); load(); }} onCancel={() => setPicking(null)} /></Modal>}
+      <p><Link to={`/media/${work.id}`} className={link}>{t('Open the title')}</Link></p>
+      {picking && <Modal title={t('Check out {title}', { title: work.title })} onClose={() => setPicking(null)}><CheckOutTo copyId={picking.id} name={work.title} onDone={() => { setPicking(null); load(); }} onCancel={() => setPicking(null)} /></Modal>}
     </div>
   );
 }
@@ -378,7 +379,7 @@ export function BeforePage() {
   const [turns, setTurns] = useState(null);
   const [error, setError] = useState('');
   useEffect(() => {
-    axios.get('/api/media/history').then(({ data }) => setTurns(data.turns)).catch((err) => { setTurns([]); setError(errorMessage(err, "Couldn't load it. Try again.")); });
+    axios.get('/api/media/history').then(({ data }) => setTurns(data.turns)).catch((err) => { setTurns([]); setError(errorMessage(err, t("Couldn't load it. Try again."))); });
   }, []);
   const people = new Map();
   for (const t of turns || []) {
@@ -388,9 +389,9 @@ export function BeforePage() {
   }
   return (
     <div className="space-y-2.5" data-before>
-      <h1 className={title}>Who had what before</h1>
+      <h1 className={title}>{t('Who had what before')}</h1>
       {error && <p className={oops} role="alert">{error}</p>}
-      {turns?.length === 0 && !error && <p className={empty}>Nothing yet. It fills in when something comes back.</p>}
+      {turns?.length === 0 && !error && <p className={empty}>{t('Nothing yet. It fills in when something comes back.')}</p>}
       {[...people.values()].map((g, i) => (
         <section key={g.person} className={box} aria-label={g.person}>
           <h2 className={heading(i)}>{g.person}</h2>
@@ -407,7 +408,7 @@ export function BeforePage() {
         </section>
       ))}
       {KIDS}
-      <p><Link to="/media/out" className={link}>Checked out</Link></p>
+      <p><Link to="/media/out" className={link}>{t('Checked out')}</Link></p>
     </div>
   );
 }

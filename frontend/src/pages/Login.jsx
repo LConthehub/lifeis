@@ -9,7 +9,7 @@ import Art, { Stripe } from '../components/Art';
 import { startSingleSignOn } from '../components/SingleSignOn';
 import { takeSsoWord } from '../ssoWords';
 import { rich } from '../components/Rich';
-import { t } from '../lang.js';
+import { LANGUAGES, language, setLanguage, t } from '../lang.js';
 
 const tall = 'min-h-[44px]';
 const input = `${inputClass} ${tall}`;
@@ -154,6 +154,11 @@ export default function Login({ setupRequired, local = true, offline, demo = nul
     <main className="flex min-h-screen items-center justify-center px-4">
       <form onSubmit={submit} className={wrapper}>
         {heading(setupRequired ? t('Make your account. It stays on this computer.') : t('Sign in to your home.'))}
+        <div role="group" aria-label={t('Language')} className="flex gap-2" data-language-choice>
+          {LANGUAGES.slice(0, 2).map(([code, name]) => (
+            <button key={code} type="button" lang={code} aria-pressed={language === code} onClick={() => { if (language !== code) setLanguage(code); else { try { window.localStorage.setItem('lifeis.language', code); } catch { /* blocked */ } } }} className={`min-h-[44px] flex-1 rounded-full px-4 text-sm font-medium ${language === code ? 'bg-life-600 text-white dark:ring-1 dark:ring-life-400' : 'border border-life-300 text-life-700 hover:bg-life-50 dark:border-life-600 dark:text-life-100 dark:hover:bg-life-800'}`}>{name}</button>
+          ))}
+        </div>
         {waiting && <p className="rounded-lg bg-honey-100 px-3 py-2 text-sm text-gray-800" role="status" data-signing-out>{t('One moment. Life Is is finishing the sign-out before anyone signs in.')}</p>}
         {signedOutNotice && <p className="rounded-lg bg-honey-100 px-3 py-2 text-sm text-gray-800" role="status" data-signed-out>{signedOutNotice}</p>}
         {setupRequired && !local && <p className="rounded-lg bg-honey-100 px-3 py-2 text-sm text-honey-700">{t('Nobody has signed up yet. The first account can only be made from your home network.')}</p>}
