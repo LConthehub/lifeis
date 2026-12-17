@@ -27,6 +27,7 @@ import { matchSpines, MOST_SPINES, type SpineIn, type SpineMatch } from './spine
 import { Problem } from './problem.ts';
 import { attachTags, onlyTagged, unlink, type TagRef } from './tags.ts';
 import { clean, dayNumber, dayOrNull, inOrder, labelKey, stamp, todayOf, type Clock } from './small.ts';
+import { readSearch, searchWhere } from './searchQuery.ts';
 
 export const MEDIA_TYPES = ['film', 'show', 'music', 'book', 'game', 'other'] as const;
 export type MediaType = (typeof MEDIA_TYPES)[number];
@@ -624,10 +625,16 @@ function mediaOf(db: Db, owner: number, clock: Clock, view?: KidView) {
         where += ' AND type = ?';
         args.push(find.type);
       }
-      if (find.q?.trim()) {
-        const like = `%${find.q.trim()}%`;
+      const asked = find.q?.trim() ? readSearch(find.q) : null;
+      if (asked?.plain) {
+        const like = `%${find.q!.trim()}%`;
         where += ' AND (title LIKE ? OR creator LIKE ? OR genres LIKE ?)';
         args.push(like, like, like);
+      } else if (asked) {
+        // AND, OR, NOT, + and -, and "quotes" (searchQuery.ts).
+        const w = searchWhere(asked, ['title', 'creator', 'genres']);
+        where += ` AND ${w.sql}`;
+        args.push(...w.args);
       }
       // A title that is only on a list, or wanted, is not owned: it stays out unless wanted is what was asked for.
       if (find.wanted && !kid) where += ' AND wanted = 1';
