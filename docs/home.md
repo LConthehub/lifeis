@@ -67,7 +67,6 @@ intro: The kitchen is free for good. Everything else is free for 14 days, then $
 - The phone app | Free to try
   - The kitchen, backups, and connecting to your own server: free for good
   - Everything else: free for 14 days, then Unlock Life Is, $14.99 once, through Google Play, for that phone
-  - A Windows version is coming later, for $5 more, once
   - After the trial, nothing is hidden or deleted
 - A Life Is you host | Free
   - Run it at home and open it from any browser, with every part included

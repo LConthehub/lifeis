@@ -104,7 +104,7 @@ The camera is used only when you choose to scan a barcode or take a photo.
 
 ## Payments
 
-The phone app has a free trial. Unlocking it, and adding the Windows version, are one-time payments made through Google Play, under its own terms and privacy policy. We do not receive your card details. The Windows version unlocks with a code that your phone makes from the PC's number, so nothing about you is sent to us. A Life Is you host yourself is free.
+The phone app has a free trial. Unlocking it is a one-time payment made through Google Play, under its own terms and privacy policy. We do not receive your card details. A Life Is you host yourself is free.
 
 ## Children
 

@@ -31,7 +31,8 @@ import java.util.Set;
  *
  *   unlock_life_is  "Unlock Life Is", $14.99: unlocks Life Is on this phone.
  *   add_windows     "Add the Windows version", $5: lets the phone make a code for one Windows PC
- *                   (frontend/src/device/pcCode.js). Offered only after the phone is unlocked.
+ *                   (frontend/src/device/pcCode.js). PAUSED (Dec 15, 2026): nothing offers it and it is
+ *                   not set up in Google Play. The code below stays so it can come back.
  *
  * Two calls reach the pages (frontend/src/device/unlock.js):
  *

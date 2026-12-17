@@ -37,6 +37,7 @@ computer (in Docker) or on an Android phone with no server at all, and the recor
 | `scripts/lang-export.mjs`, `scripts/lang-english.mjs` | Write the Spanish beside its English, or the pages' English alone, as one text file for a person or another translator to check. They read files only. | JavaScript |
 | `frontend/src/keyboard.js` | Notices the on-screen keyboard, so the bottom bar gets out of its way. | JavaScript |
 | `frontend/android/` | The Android app shell. Mostly made by Capacitor; three small hand-written files for Google Play billing and printing. | Java, Gradle |
+| `frontend/ios/` | The iPhone app shell, same idea as the Android one. Mostly made by Capacitor; three small hand-written Swift files for App Store buying, printing and loading those two. Built on GitHub's Macs by `.github/workflows/ios.yml`. See "Building the iPhone app" below and `docs/iphone.md`. | Swift, Xcode |
 | `frontend/public/` | Icons, fonts, the owner's art files. | Image and font files |
 | `e2e/` | Walk-throughs: scripts that open a real browser and click through the app like a person. | JavaScript (Playwright) |
 | `core/tests/`, `server/tests/` | Automatic checks for the logic and the server. | TypeScript (Vitest) |
@@ -44,14 +45,14 @@ computer (in Docker) or on an Android phone with no server at all, and the recor
 | `docs/site-src/`, `docs/build-site.mjs` | Build the public website, lifeis.living, from the guides. | JavaScript |
 | `docs/site/` | The finished website. Made by the script above; do not edit by hand. | HTML |
 | `scripts/` | Deploy script, browser demo build, GitHub wiki copy. | Bash, JavaScript |
-| `.github/workflows/` | Jobs GitHub runs by itself: tests on every push, the website, the Docker image, and the HACS and hassfest checks for the Home Assistant add-on (`validate.yml`, on every push and daily). | YAML |
+| `.github/workflows/` | Jobs GitHub runs by itself: tests on every push, the website, the Docker image, and the HACS and hassfest checks for the Home Assistant add-on (`validate.yml`, on every push and daily), and the iPhone build check on a Mac (`ios.yml`). One runs only when asked: sending the iPhone app to TestFlight (`testflight.yml`). | YAML |
 | `Dockerfile`, `docker-compose*.yml` | How Life Is is packed and run in Docker. | Docker files |
 | `listings/` | Ready-made files for people who run Life Is from the public image: a plain compose example, an Unraid template, a CasaOS file and an Umbrel community app store. Nothing here publishes anything; `listings/README.md` has the launch-day steps. | YAML, XML |
 | `core/src/webhooks.ts` | Webhooks: Life Is pings a web address you choose when something changes, and with reminders (`chores.due`, `chores.late`, `pantry.low`) sent once each from the 5 minute timer. Detail in `docs/map.md`. | TypeScript |
 | `custom_components/lifeis/`, `hacs.json`, `home-assistant-tests/` | The Home Assistant add-on (installed through HACS). It reads chores due, the grocery list, low pantry foods and movies checked out with a Life Is API key. `todo.py` shows the grocery list as a to-do list that can add, check off and remove items when the key has Change on groceries. `services.py` adds `lifeis.check_out` and `lifeis.check_in`, which check a movie out and in by title when the key has Change on Media. Its icon for HACS is in `brand/`. The tests run a real Home Assistant core against a fake Life Is. | Python |
 
-Not in this repo: an iPhone project (none yet) and a Windows app. `frontend/src/device/pcCode.js` has the unlock code
-for a Windows version, but no Windows build project was found here.
+Not in this repo: a Windows app. The "Add the Windows version" purchase is paused (Dec 15, 2026): nothing offers it.
+`frontend/src/device/pcCode.js` keeps the unlock code for a Windows version, for later.
 
 ## How the pieces talk
 
@@ -182,6 +183,27 @@ Medicines, Caring for, Checkups, Check-in and Measures. The list is `frontend/sr
 them back.
 
 An Android build is heavy on the owner's PC. Run it on its own.
+
+### Building the iPhone app
+
+No Mac is needed. GitHub builds it on one of its Macs (Apple silicon, Xcode 27).
+
+- **The job:** `.github/workflows/ios.yml`, named "iPhone build check". It runs by hand (Actions, "iPhone build
+  check", "Run workflow") and by itself on a push that changes `frontend/ios/`, `frontend/src/device/`, the frontend
+  packages or the workflow. It builds the phone pages (`npm run build:app`), copies them in (`npx cap sync ios`),
+  then builds for the iPhone Simulator.
+- **What it proves:** the app compiles. It signs nothing and needs no Apple account or secret. It does not make an
+  app you can put on a real iPhone.
+- **Results:** a green check means "BUILD SUCCEEDED". The run's summary page lists the warnings and errors. The
+  full log is under the run's Artifacts as `xcodebuild-log` (kept 7 days).
+- **Cost:** free while the repository is public, on the `xcode-27` label. Never switch to `xcode-27-xlarge` or
+  another larger runner: those are billed even on a public repository.
+- **Sending to TestFlight:** `.github/workflows/testflight.yml`, named "iPhone to TestFlight". It never runs by
+  itself: push a tag named `testflight-<anything>`, or (once it is on main) use "Run workflow". It builds the real
+  app, signs it with the Apple account through four GitHub secrets, and uploads it. The version matches Android's;
+  the build number is the run number. Steps and secrets are in `docs/iphone.md`. Keys and certificates never go in
+  the repo: `frontend/ios/.gitignore` refuses the usual signing file types.
+- Same held-back pages as Android (`frontend/src/storeHold.js`).
 
 ## When something breaks, look here first
 

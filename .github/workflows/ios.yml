@@ -1,0 +1,149 @@
+name: iPhone build check
+
+# What this does: builds the iPhone version of Life Is on one of GitHub's Macs (Apple silicon, Xcode 27), for the
+# iPhone Simulator, to see whether it compiles. It signs nothing and needs no Apple account, key or secret. It makes
+# no app you can install on a real iPhone.
+#
+# Cost: the repository is public, so GitHub's standard Mac runners are free. Keep the label "xcode-27".
+# Never change it to "xcode-27-xlarge" or any other larger runner: those are billed per minute, even on a public
+# repository. If the repository is ever made private, Mac minutes count 10 times over against the plan.
+#
+# When it runs: by hand (Actions, "iPhone build check", "Run workflow"), and on a push that changes the iPhone
+# project, the phone code, the frontend packages or this file.
+#
+# If a run fails with "The job was not acquired by Runner", GitHub had no free Mac. Nothing is wrong with the
+# code: run it again from the Actions page later. (It happened twice in a row on Dec 15, 2026, around 9:40 pm UTC.)
+
+on:
+  workflow_dispatch:
+  push:
+    # Branches only: a testflight-* tag runs "iPhone to TestFlight", not this check as well.
+    branches:
+      - "**"
+    paths:
+      - "frontend/ios/**"
+      - "frontend/src/device/**"
+      - "frontend/package.json"
+      - "frontend/package-lock.json"
+      - "frontend/capacitor.config.json"
+      - ".github/workflows/ios.yml"
+
+permissions:
+  contents: read
+
+# A newer push to the same branch stops the older run, so runs do not pile up.
+concurrency:
+  group: ios-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  simulator-build:
+    runs-on: xcode-27
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: |
+            core/package-lock.json
+            frontend/package-lock.json
+
+      # The device pages are built from files in frontend/ and core/, so both need their packages.
+      - name: Core - install packages
+        working-directory: core
+        run: npm ci
+
+      - name: Frontend - install packages
+        working-directory: frontend
+        run: npm ci
+
+      # The same script the Android build uses: it fills frontend/dist-device.
+      - name: Build the device pages
+        working-directory: frontend
+        run: npm run build:app
+
+      - name: Copy the pages into the iPhone project
+        working-directory: frontend
+        run: npx cap sync ios
+
+      - name: Which Mac and Xcode
+        run: |
+          sw_vers
+          uname -m
+          xcodebuild -version
+          xcrun simctl list runtimes | grep -i ios || true
+
+      # Swift packages (Capacitor, SQLCipher, the on-phone AI library) are downloaded once and kept between runs.
+      - name: Reuse downloaded Swift packages
+        uses: actions/cache/restore@v4
+        with:
+          path: frontend/ios/App/build/SourcePackages
+          key: spm-${{ runner.os }}-${{ hashFiles('frontend/package-lock.json', 'frontend/ios/App/CapApp-SPM/Package.swift') }}
+          restore-keys: spm-${{ runner.os }}-
+
+      # ARCHS=arm64: the simulator copy is for Apple silicon only. The on-phone AI library (LiteRT-LM, used by
+      # @capgo/capacitor-llm) ships no Intel simulator copy, so an Intel build cannot link. Real iPhones are arm64.
+      - name: Build for the iPhone Simulator (no signing)
+        working-directory: frontend/ios/App
+        run: |
+          set -o pipefail
+          xcodebuild build \
+            -project App.xcodeproj \
+            -scheme App \
+            -configuration Debug \
+            -sdk iphonesimulator \
+            -destination 'generic/platform=iOS Simulator' \
+            -derivedDataPath build \
+            -skipPackagePluginValidation \
+            ARCHS=arm64 \
+            CODE_SIGNING_ALLOWED=NO \
+            CODE_SIGNING_REQUIRED=NO \
+            2>&1 | tee xcodebuild.log
+
+      # Kept even when the build fails, so the next run does not download them again.
+      - name: Save downloaded Swift packages
+        if: always()
+        uses: actions/cache/save@v4
+        with:
+          path: frontend/ios/App/build/SourcePackages
+          key: spm-${{ runner.os }}-${{ hashFiles('frontend/package-lock.json', 'frontend/ios/App/CapApp-SPM/Package.swift') }}
+        continue-on-error: true
+
+      # The errors and our own warnings become notes on the run page, which anyone can read without signing in
+      # (the full log needs a signed-in account). A short list also goes in the run's summary.
+      - name: List the warnings
+        if: always()
+        working-directory: frontend/ios/App
+        run: |
+          if [ -f xcodebuild.log ]; then
+            grep -E ": error:|^ld: |^xcodebuild: error" xcodebuild.log | sort -u | head -10 | while IFS= read -r line; do
+              echo "::error title=Build error::${line}"
+            done
+            grep -E "/App/App/.*: warning:" xcodebuild.log | sort -u | head -20 | while IFS= read -r line; do
+              echo "::warning title=Warning in our Swift::${line}"
+            done
+            tail -n 40 xcodebuild.log | sed -e 's/%/%25/g' | awk 'BEGIN{ORS="%0A"} {print}' > tail.txt
+            echo "::notice title=Last lines of the build log::$(cat tail.txt)"
+            {
+              echo "### Warnings from our own code (frontend/ios/App/App)"
+              grep -E "/App/App/.*: warning:" xcodebuild.log | sort -u | head -50 || true
+              echo
+              echo "### Warning count, all code (ours and the plugins)"
+              grep -cE ": warning:" xcodebuild.log || true
+              echo
+              echo "### Errors"
+              grep -E ": error:" xcodebuild.log | sort -u | head -50 || true
+            } >> "$GITHUB_STEP_SUMMARY"
+          fi
+
+      - name: Keep the build log
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: xcodebuild-log
+          path: frontend/ios/App/xcodebuild.log
+          if-no-files-found: ignore
+          retention-days: 7

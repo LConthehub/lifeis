@@ -1,6 +1,10 @@
 /**
  * The code that unlocks the Windows version, with no account and no server.
  *
+ * The Windows add-on is paused (Dec 15, 2026): nothing offers it. This file is kept for later.
+ * To bring it back, show <AddWindows /> in Settings again (see components/UnlockButtons.jsx) and offer the
+ * add_windows product in the stores.
+ *
  *   1. The Windows version makes a "PC number" at random, once, and shows it (8 characters, in groups of 4).
  *   2. On the phone, once "Add the Windows version" is bought, the person types that PC number and the phone
  *      shows a code: a keyed hash of the PC number, shortened to 12 characters in groups of 4.

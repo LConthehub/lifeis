@@ -1,0 +1,33 @@
+{
+  "identifier" : "A11FE0030000000000000001",
+  "nonRenewingSubscriptions" : [
+
+  ],
+  "products" : [
+    {
+      "displayPrice" : "14.99",
+      "familyShareable" : false,
+      "internalID" : "A11FE0040000000000000001",
+      "localizations" : [
+        {
+          "description" : "Unlocks Life Is on this phone.",
+          "displayName" : "Unlock Life Is",
+          "locale" : "en_US"
+        }
+      ],
+      "productID" : "unlock_life_is",
+      "referenceName" : "Unlock Life Is",
+      "type" : "NonConsumable"
+    }
+  ],
+  "settings" : {
+
+  },
+  "subscriptionGroups" : [
+
+  ],
+  "version" : {
+    "major" : 3,
+    "minor" : 0
+  }
+}

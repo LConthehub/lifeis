@@ -80,7 +80,7 @@ export const TOOL_ROUNDS = 5;
 /** What one look-up may hand Claude, in characters. Longer lists are shortened, and Claude is told. */
 export const TOOL_LIMIT = 12_000;
 /** The most changes Claude may suggest in one answer. */
-const MOST_SUGGESTIONS = 5;
+const MOST_SUGGESTIONS = 12;
 
 /**
  * The phone's own built-in model, handed in by the app. Never present on a server or in a browser.

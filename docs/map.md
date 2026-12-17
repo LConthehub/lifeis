@@ -624,7 +624,7 @@ Is with an API key, over the same `/api/...` addresses the pages use. It changes
   Is keeps its data on the device.
 - Phone: `frontend/src/device/unlock.js` (the one-time unlock bought through Google Play Billing, answered by
   `LifeIsBilling.java`; a refund shows up the next time Google Play is asked), `pcCode.js` (the code that unlocks
-  the Windows version, with no account and no server)
+  a Windows version, kept for later: the Windows add-on is paused, Dec 15, 2026, and nothing offers it)
 - Pieces: `frontend/src/components/AccessNote.jsx`, `UnlockButtons.jsx`; Settings group "Unlocking Life Is"
 - Tests: `core/tests/access.test.ts`
 - Walk-throughs: `trial`, `unlock`
@@ -681,7 +681,7 @@ The phone app runs the same pages as the website. `frontend/src/device` is what 
 | `phoneReminders.js` | Works out the next seven mornings' reminders and hands them to the phone. |
 | `phoneWords.js` | The words of those reminders, in one place. A reminder says only how many things are due unless the person chose to say what each is. |
 | `phonePrint.js` | Print on the phone: opens the phone's own print screen (a printer or Save as PDF) through `LifeIsPrint.java`. |
-| `unlock.js`, `pcCode.js` | The one-time unlock through Google Play, and the code for the Windows version (see "Free versus unlocked"). |
+| `unlock.js`, `pcCode.js` | The one-time unlock through Google Play, and the code for a Windows version, which is paused and not offered (see "Free versus unlocked"). |
 | `demo.jsx` | Starts the phone app's build already filled, for the demo that runs in a visitor's browser. |
 | `phoneContacts.js` | Choosing one person from the phone's contacts, for a "who to call" entry. |
 | `phoneModel.js` | The phone's built-in AI, for the assistant. |

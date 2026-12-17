@@ -26,4 +26,10 @@
   window.addEventListener('beforeprint', function () { root.classList.remove('dark'); });
   window.addEventListener('afterprint', apply);
   window.lifeisApplyTheme = apply;
+  // iPhone and iPad zoom the page in when a box with small writing is tapped, so it runs off the right edge. In the
+  // app there is no way back out, as Capacitor turns pinching off. maximum-scale stops that zoom. Safari still lets a
+  // person pinch to zoom with it. Not on Android, where it would stop pinching in the browser.
+  var apple = /iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+  var viewport = document.querySelector('meta[name="viewport"]');
+  if (apple && viewport && !/maximum-scale/.test(viewport.content)) viewport.content += ', maximum-scale=1';
 })();
