@@ -370,6 +370,7 @@ const dayWords = (day: string) => new Date(`${day}T00:00:00Z`).toLocaleDateStrin
 /** What a model is told when it is asked to write 14 dinners. It plans meals; it gives no health or nutrition advice. */
 const PLAN_SYSTEM = 'You plan dinners for one household, one dinner for each day you are given. Prefer their saved recipes, written exactly as named. ' +
   'Prefer food that needs using soon, and the food they have. Where no saved recipe fits, give a short plain dinner name. Do not repeat the same dinner on back to back days. ' +
+  'The days run in shopping weeks of 7, starting with the first day given. Recipes in fresh_recipes use food that spoils within a week: put them in the first 4 days of a shopping week when you can. ' +
   'Give no health or nutrition advice. Answer with only one JSON object and nothing else, like ' +
   '{"dinners": [{"day": "2046-03-06", "dinner": "Chicken and rice"}]}, with one entry for each day given, using the days exactly as given.';
 export type DinnerDraft = { day: string; title: string; recipe_id: number | null };
@@ -988,16 +989,17 @@ export function assistant(db: Db, owner: number, clock: Clock = () => new Date()
      * amounts, the names of the foods that need using soon, and the names of the saved recipes. Nothing else. The draft is
      * only shown; nothing lands on the Week until the person puts it there (twoWeeks.ts `put`).
      */
-    async planTwoWeeks(start?: string | null): Promise<{ start: string; draft: DinnerDraft[]; taken: { day: string; title: string }[]; to: string; given: Record<string, unknown> }> {
+    async planTwoWeeks(start?: string | null, days?: number | null): Promise<{ start: string; draft: DinnerDraft[]; taken: { day: string; title: string }[]; to: string; given: Record<string, unknown> }> {
       const k = await kept();
       if (!k.enabled) throw new Problem(409, 'Turn the assistant on in Settings, under "Connections"');
       if (k.source === 'address' && !isLocal(k.url) && !k.cloud_ok) throw new Problem(409, "The assistant's address isn't on this computer or your network, and a cloud AI hasn't been allowed");
-      const what = await twoWeeks(db, owner, clock).forAssistant(start);
-      if (what.open_days.length === 0) throw new Problem(400, 'Every dinner in those 14 days is already planned.');
+      const what = await twoWeeks(db, owner, clock).forAssistant(start, days);
+      if (what.open_days.length === 0) throw new Problem(400, 'Every dinner in those days is already planned.');
       const limit = k.source === 'phone' ? 40 : 200;
       const given = {
         days_to_fill: what.open_days,
         pantry: what.pantry.slice(0, limit), use_soon: what.use_soon.slice(0, 30), saved_recipes: what.recipes.map((r) => r.title).slice(0, limit),
+        fresh_recipes: what.fresh_recipes.slice(0, limit),
       };
       const prompt = JSON.stringify(given);
       let text: string;

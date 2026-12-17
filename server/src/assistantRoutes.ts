@@ -49,7 +49,7 @@ export function assistantRoutes(db: Db, tools?: AssistantTools): Route[] {
       json: await helper(c).readSpines({ type: read.maybeText(c.body, 'type'), base64: read.maybeText(c.body, 'base64') }),
     })],
     // A draft of 14 dinners from the person's assistant. Nothing is put on the Week; the page shows the draft first.
-    ['POST', /^\/api\/assistant\/two-weeks$/, async (c) => ({ json: await helper(c).planTwoWeeks(read.maybeText(c.body, 'start')) })],
+    ['POST', /^\/api\/assistant\/two-weeks$/, async (c) => ({ json: await helper(c).planTwoWeeks(read.maybeText(c.body, 'start'), read.maybeWhole(c.body, 'days')) })],
     // The person tapped Yes on a change the chat suggested: one of the connector's tools, run in their checked parts.
     ['POST', /^\/api\/assistant\/do$/, async (c) => ({ json: await helper(c).doTool(c.body.tool, c.body.args) })],
     ['POST', /^\/api\/assistant\/ask$/, async (c) => ({ json: await helper(c).ask(read.maybeText(c.body, 'question'), c.body.history) })],
