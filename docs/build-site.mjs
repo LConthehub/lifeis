@@ -39,17 +39,23 @@ const safe = (text) => text.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace
 const SITE = 'https://lifeis.living';
 // The Life Is subreddit, for questions, ideas and bug reports (owner, Dec 5, 2026). Linked from every footer.
 const REDDIT = 'https://www.reddit.com/r/lifeisliving/';
-const SHARE_PICTURE = 'img/demo-home.png';
+// The picture a shared link shows: the share card in docs/social (made from the owner's mushroom and the demo by
+// e2e/social-graphics.mjs). Without it, the big picture of the demo.
+const SHARE_CARD = path.join(here, 'social', 'share-1200x630.png');
+const SHARE = existsSync(SHARE_CARD) ? { file: 'img/share.png', width: 1200, height: 630, alt: 'Life Is: your whole home, in one place that is yours' }
+  : { file: 'img/demo-home.png', width: 1280, height: 900, alt: 'The Life Is front page: today, tomorrow and what needs you' };
+mkdirSync(path.join(out, 'img'), { recursive: true });
+if (existsSync(SHARE_CARD)) copyFileSync(SHARE_CARD, path.join(out, 'img', 'share.png'));
 const quoted = (text) => safe(text).replace(/"/g, '&quot;');
 const share = (title, about, address) => `<meta property="og:type" content="website">
 <meta property="og:site_name" content="Life Is">
 <meta property="og:title" content="${quoted(title)}">
 <meta property="og:description" content="${quoted(about)}">
 <meta property="og:url" content="${SITE}/${address}">
-<meta property="og:image" content="${SITE}/${SHARE_PICTURE}">
-<meta property="og:image:width" content="1280">
-<meta property="og:image:height" content="900">
-<meta property="og:image:alt" content="The Life Is front page: today, tomorrow and what needs you">
+<meta property="og:image" content="${SITE}/${SHARE.file}">
+<meta property="og:image:width" content="${SHARE.width}">
+<meta property="og:image:height" content="${SHARE.height}">
+<meta property="og:image:alt" content="${quoted(SHARE.alt)}">
 <meta name="twitter:card" content="summary_large_image">`;
 // A bit of code in a sentence gets a Copy button only when it is a whole command or address to type or paste on its own.
 const SHELL = /^(docker|sudo|cd|curl|npm|git|ssh|brew|winget|apt|apt-get|systemctl|bash|sh|wsl|powershell|python|pip)\s+\S/;
@@ -118,7 +124,7 @@ function html(markdown) {
   return parts.join('\n');
 }
 
-const page = (title, about, address, body) => `<!doctype html>
+const page = (title, about, address, body, css = '') => `<!doctype html>
 <html lang="en">
 <head>
 <meta charset="utf-8">
@@ -143,7 +149,7 @@ ${share(title, about, address)}
   table { border-collapse: collapse; width: 100%; font-size: .93rem; }
   th, td { text-align: left; vertical-align: top; padding: .5rem .6rem; border-bottom: 1px solid var(--line); }
   nav { font-size: .9rem; margin-bottom: 1.5rem; } footer { margin-top: 3rem; font-size: .85rem; color: var(--soft); }
-</style>
+${css ? `  ${css}\n` : ''}</style>
 </head>
 <body>
 <div class="bands" aria-hidden="true"></div>
@@ -209,6 +215,28 @@ const shots = SHOTS.filter(([file]) => {
 });
 const YOURS = cardsOf('yours', 2).map((c) => c.cells);
 const PRICES = cardsOf('price', 2);
+// Where to get the app (## get in home.md): one card each for Android, iPhone and your own computer. A store's button shows
+// only once its "open:" line says yes and its address is a real one; until then the card says it is coming.
+const maybe = (name, key) => homePart(name).keys[key] ?? '';
+const STORES = ['android', 'iphone', 'own'].map((k) => {
+  const address = maybe('get', `${k} address`);
+  const live = k === 'own' || (/^yes$/i.test(maybe('get', `${k} open`)) && /^https:\/\/\S+$/.test(address));
+  return { title: say('get', k), text: live ? say('get', `${k} ready`) : say('get', `${k} soon`), button: live ? say('get', `${k} button`) : '', address: live ? address : '' };
+});
+// Places to follow Life Is (## follow): only the ones with a real address are shown. The rest wait in home.md.
+const FOLLOW = cardsOf('follow', 3).map((c) => c.cells).filter(([, , address]) => /^https:\/\/\S+$/.test(address));
+/** The cards that say where to get Life Is. `up` leads back to the site's top from a page in a folder. */
+const storeCards = (up = '') => `<div class="stores">
+${STORES.map((st) => `  <div class="card"><h3>${safe(st.title)}</h3><p>${words(st.text)}</p>${st.address ? `<p class="act"><a class="button" href="${/^https:/.test(st.address) ? st.address : up + st.address}">${safe(st.button)}</a></p>` : ''}</div>`).join('\n')}
+</div>`;
+const followList = () => (FOLLOW.length ? `<div class="card list">
+${FOLLOW.map(([name, text, address]) => `  <p><b><a href="${address}">${safe(name)}</a>.</b> ${words(text)}</p>`).join('\n')}
+</div>` : '');
+/** Links to the places to follow, for a footer. Reddit is already named there. */
+const footerFollow = () => FOLLOW.filter(([, , address]) => address !== REDDIT).map(([name, , address]) => ` · <a href="${address}">${safe(name)}</a>`).join('');
+const STORE_CSS = `.stores { display: grid; gap: 1rem; grid-template-columns: repeat(auto-fit, minmax(15rem, 1fr)); }
+  .stores .card p { margin: .2rem 0 0; }
+  .stores .act { margin-top: .9rem; } .stores .button { display: inline-flex; align-items: center; min-height: 44px; background: var(--btn); color: var(--btn-ink); }`;
 
 writeFileSync(path.join(out, 'index.html'), `<!doctype html>
 <html lang="en">
@@ -261,6 +289,7 @@ ${share(say('page', 'title'), say('page', 'description'), '')}
   .price { display: grid; gap: 1rem; grid-template-columns: repeat(auto-fit, minmax(16rem, 1fr)); }
   .price b { font-size: 1.6rem; display: block; margin: .2rem 0; }
   ul.plain { padding-left: 1.1rem; margin: .4rem 0 0; color: var(--soft); font-size: .95rem; }
+  ${STORE_CSS}
   .center { text-align: center; margin: 2.5rem 0; }
   .center .button { background: var(--btn); color: var(--btn-ink); }
   footer { border-top: 1px solid var(--line); margin-top: 4rem; padding: 1.5rem 1.1rem 3rem; font-size: .9rem; color: var(--soft); text-align: center; }
@@ -280,6 +309,7 @@ ${share(say('page', 'title'), say('page', 'description'), '')}
     <a href="#yours">${words(say('menu', 'yours'))}</a>
     <a href="#price">${words(say('menu', 'price'))}</a>
     <a href="docs/">${words(say('menu', 'guides'))}</a>
+    <a href="#get">${words(say('menu', 'get'))}</a>
     <a class="pill" href="${DEMO}">${words(say('menu', 'demo'))}</a>
   </div>
   <div class="wrap" style="padding:0">
@@ -314,15 +344,39 @@ ${YOURS.map(([title, text]) => `  <p><b>${words(title)}.</b> ${words(text)}</p>`
 ${PRICES.map((c) => `  <div class="card"><h3>${words(c.cells[0])}</h3><b>${words(c.cells[1])}</b>\n    <ul class="plain">${c.lines.map((l) => `<li>${words(l)}</li>`).join('')}</ul></div>`).join('\n')}
 </div>
 
+<h2 id="get">${words(say('get', 'heading'))}</h2>
+<p class="lede">${words(say('get', 'intro'))}</p>
+${storeCards()}
+${FOLLOW.length ? `
+<h2 id="follow">${words(say('follow', 'heading'))}</h2>
+<p class="lede">${words(say('follow', 'intro'))}</p>
+${followList()}` : ''}
+
 <p class="center"><a class="button" href="${DEMO}">${words(say('demo', 'button'))}</a><br><span style="color:var(--soft);font-size:.95rem">${words(say('demo', 'note'))}</span></p>
 <p class="lede" style="text-align:center;margin:0 auto">${words(say('closing', 'text'))}</p>
 </div>
 <footer>
-  <a href="docs/">${words(say('footer', 'guides'))}</a> · <a href="compare">Compare</a> · <a href="privacy">${words(say('footer', 'privacy'))}</a> · <a href="${REDDIT}">${safe(say('footer', 'community'))}</a> · ${words(say('footer', 'questions'))} <a href="mailto:${safe(say('footer', 'email'))}">${safe(say('footer', 'email'))}</a>
+  <a href="docs/">${words(say('footer', 'guides'))}</a> · <a href="compare">Compare</a> · <a href="privacy">${words(say('footer', 'privacy'))}</a> · <a href="${REDDIT}">${safe(say('footer', 'community'))}</a>${footerFollow()} · ${words(say('footer', 'questions'))} <a href="mailto:${safe(say('footer', 'email'))}">${safe(say('footer', 'email'))}</a>
 </footer>
 </body>
 </html>
 `);
+
+// lifeis.living/get: the page the flyers' QR codes open. The same store cards as the front page, and where to follow along.
+writeFileSync(path.join(out, 'get.html'), page(`${say('get', 'heading')}: Meals & Home`, say('get', 'intro'), 'get', `<nav><a href="./">Life Is</a></nav>
+<h1 class="with-mark"><img src="icon.png" alt="" width="56" height="56"> ${words(say('get', 'heading'))}</h1>
+<p>${words(say('get', 'intro'))}</p>
+${storeCards()}
+<p><a href="${DEMO}">${words(say('demo', 'button'))}</a>: ${words(say('demo', 'note'))}</p>
+${FOLLOW.length ? `<h2>${words(say('follow', 'heading'))}</h2>\n<p>${words(say('follow', 'intro'))}</p>\n${followList()}` : ''}
+<footer><a href="./">Life Is</a> · <a href="docs/">Guides</a> · <a href="privacy">Privacy policy</a> · <a href="mailto:hello@lifeis.living">hello@lifeis.living</a></footer>`,
+`* { box-sizing: border-box; }
+  .with-mark { display: flex; align-items: center; gap: .7rem; } .with-mark img { border-radius: .8rem; }
+  .card { background: var(--card); border: 1px solid var(--line); border-radius: 1.25rem; padding: 1rem 1.2rem; }
+  .card h3 { margin: 0 0 .2rem; font-size: 1.05rem; }
+  .button { border-radius: 999px; text-decoration: none; padding: .6rem 1.3rem; font-weight: 700; }
+  .list p { padding: .6rem 0; border-top: 1px solid var(--line); margin: 0; } .list p:first-child { border-top: 0; }
+  ${STORE_CSS}`));
 
 // ---------- the guides ----------
 
@@ -430,7 +484,7 @@ ${guide.slug === 'getting-started' ? '<script src="setup.js"></script>' : ''}
 <p class="next">${(() => { const next = listed.includes(guide) ? listed[listed.indexOf(guide) + 1] : undefined; return next && guide.slug !== 'index' ? `Next: <a href="${next.slug}.html">${safe(next.title)}</a>` : ''; })()}</p>
 </main>
 </div>
-<footer><a href="../">Life Is</a> · <a href="../compare">Compare</a> · <a href="../privacy">Privacy policy</a> · <a href="${REDDIT}">r/lifeisliving on Reddit</a> · <a href="mailto:hello@lifeis.living">hello@lifeis.living</a></footer>
+<footer><a href="../">Life Is</a> · <a href="../compare">Compare</a> · <a href="../privacy">Privacy policy</a> · <a href="${REDDIT}">r/lifeisliving on Reddit</a>${footerFollow()} · <a href="mailto:hello@lifeis.living">hello@lifeis.living</a></footer>
 </body>
 </html>
 `;
