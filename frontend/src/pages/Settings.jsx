@@ -218,6 +218,19 @@ function Look() {
 const Rowed = ({ children }) => <div className={`${cardClass} !px-3 !py-0 sm:!px-4`}>{children}</div>;
 const Plain = ({ children }) => <div className={`${cardClass} space-y-6 [&>div]:py-0 [&_h3]:font-semibold [&_h3]:text-life-800 dark:[&_h3]:text-life-50`}>{children}</div>;
 
+// The Life Is subreddit, for questions, ideas and bug reports (owner, Dec 14, 2026). The same address as the website's
+// footer (docs/build-site.mjs). It opens in the browser: in the phone app, a link to another site leaves the app.
+// Adults only: a kid or a helper is not sent off to Reddit.
+const REDDIT = 'https://www.reddit.com/r/lifeisliving/';
+function RedditLink({ small = false }) {
+  return (
+    <a href={REDDIT} target="_blank" rel="noopener noreferrer" data-reddit-link
+      className={`flex min-h-[44px] items-center gap-2 rounded-lg text-life-700 underline hover:bg-life-50 dark:text-life-100 dark:hover:bg-life-800 ${small ? 'px-3 py-2 text-sm' : 'px-1 py-2'}`}>
+      <Icon of="link" />{t('Life Is on Reddit')}
+    </a>
+  );
+}
+
 // A kid or a helper reaches only their own sign-in and look; the rest is for adults (the server holds the line, see server/src/kinds.ts).
 const OWN_ONLY = ['your-name', 'look', 'idle', 'password', 'sign-out', 'trash'];
 const visibleGroups = (user) => GROUPS
@@ -229,6 +242,7 @@ export default function Settings({ user, onLogout, onLifeChanged }) {
   const navigate = useNavigate();
   const location = useLocation();
   const groups = visibleGroups(user);
+  const adult = !user?.kind || user.kind === 'adult';
   const group = groups.find((g) => g.id === groupId);
   const movedTo = groupId === 'connections' ? MOVED[location.hash.slice(1)] : undefined;
   useEffect(() => { if (movedTo) navigate(`/settings/${movedTo}${location.hash}`, { replace: true }); }, [movedTo, navigate, location.hash]);
@@ -308,10 +322,12 @@ export default function Settings({ user, onLogout, onLifeChanged }) {
           )}
         </div>
       )}
+      {!group && !matches && adult && <div className="md:hidden"><RedditLink /></div>}
 
       <div className={`${matches ? 'hidden' : group ? 'grid' : 'hidden md:grid'} items-start gap-4 md:grid-cols-[13rem_1fr]`}>
-        {/* Wider screens: the menu beside the settings. */}
-        <nav aria-label={t('Settings')} className={`${cardClass} sticky top-24 hidden space-y-2 !p-2 md:block`}>
+        {/* Wider screens: the menu beside the settings, and the Reddit link under it. */}
+        <div className="sticky top-24 hidden space-y-2 md:block">
+        <nav aria-label={t('Settings')} className={`${cardClass} space-y-2 !p-2`}>
           {(
             <ul className="space-y-1">
               {groups.map((g) => (
@@ -325,6 +341,8 @@ export default function Settings({ user, onLogout, onLifeChanged }) {
             </ul>
           )}
         </nav>
+        {adult && <RedditLink small />}
+        </div>
 
         <div className="min-w-0 max-w-2xl space-y-4" data-settings-group={shown.id}>
           <Link to="/settings" className="inline-flex min-h-11 items-center gap-1 text-sm text-life-600 hover:underline dark:text-life-200 md:hidden">{t('‹ All settings')}</Link>
