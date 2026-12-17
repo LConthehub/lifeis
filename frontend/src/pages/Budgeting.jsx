@@ -8,6 +8,7 @@ import { GoalProgress, GoalQuestion, SafeToSpend } from '../components/Goals';
 import PotsSection from '../components/Pots';
 import { dateLocale, t, tIn } from '../lang.js';
 import { rich } from '../components/Rich';
+import AskReminder, { askReminder } from '../components/AskReminder';
 
 const pad = (n) => String(n).padStart(2, '0');
 const today = () => { const now = new Date(); return `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}`; };
@@ -367,6 +368,7 @@ export function IncomePage() {
   return (
     <div className="space-y-4">
       <h1 className="text-xl font-semibold text-life-800 dark:text-life-50">{t('Income and bills')}</h1>
+      <AskReminder />
       <section className={cardClass} data-income>
         <div className="mb-1 flex flex-wrap items-center gap-2">
           <h2 className="mr-auto font-semibold text-life-800 dark:text-life-50">{t('What comes in')}</h2>
@@ -458,7 +460,7 @@ function BillForm({ onDone }) {
     if (typed.message) { setError(typed.message); return; }
     try {
       await axios.post('/api/money/bills', { name: form.name, cents: typed.cents, every_n: Number(form.n) || 1, every_unit: form.unit, first_due: form.first_due || null, autopay: form.autopay });
-      onDone();
+      onDone(); askReminder();
     } catch (err) { setError(errorMessage(err, t("Couldn't save that"))); }
   };
   return (

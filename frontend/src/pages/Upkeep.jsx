@@ -11,6 +11,7 @@ import { searchNow } from '../browserDemo.js';
 import { dateLocale, plural, t, said as sayIt } from '../lang.js';
 import { saidAmount, saidStarter, saidUnit } from '../saidThings.js';
 import { rich } from '../components/Rich';
+import AskReminder, { askReminder } from '../components/AskReminder';
 
 const UNITS = [['day', 'days'], ['week', 'weeks'], ['month', 'months'], ['year', 'years']];
 export const KINDS = { job: [t('Jobs'), 'upkeep', t('Done')], bill: [t('Bills'), 'bill', t('Paid')], renewal: [t('Renewals'), 'renewal', t('Renewed')], chore: [t('Chores'), 'chore', t('Done')] };
@@ -217,6 +218,7 @@ export default function UpkeepPage() {
         <h1 className="mr-auto text-xl font-semibold text-life-800 dark:text-life-50">{t('Upkeep')}</h1>
         <button type="button" onClick={() => setModal({ job: { kind: kind || 'job' } })} className={buttonClass}>{t('+ New')}</button>
       </div>
+      <AskReminder />
       <div className="flex flex-wrap items-center gap-2">
       <div className="contents" role="group" aria-label={t('What to show')}>
         <select value={kind} onChange={(e) => setKind(e.target.value)} aria-label={t('Show')} className={`${inputClass} min-h-11 !w-auto max-w-full`}>
@@ -505,7 +507,7 @@ function JobForm({ job, onDone }) {
       tools: form.tools, supplies: form.supplies.map((s) => ({ item_id: s.item_id, quantity: s.quantity === '' ? null : Number(s.quantity), unit: s.unit || null })),
       ...(making && !dated && form.last_day ? { last_done: { day: form.last_day, reading: form.last_reading === '' ? null : Number(form.last_reading) } } : {}),
     };
-    try { const { data } = job.id ? await axios.put(`/api/things/upkeep/${job.id}`, body) : await axios.post('/api/things/upkeep', body); data.tag_list = await saveTags('job', data.id, tags); onDone(data); } catch (err) { setError(errorMessage(err, t("That didn't save. Try again."))); }
+    try { const { data } = job.id ? await axios.put(`/api/things/upkeep/${job.id}`, body) : await axios.post('/api/things/upkeep', body); data.tag_list = await saveTags('job', data.id, tags); onDone(data); if (!job.id) askReminder(); } catch (err) { setError(errorMessage(err, t("That didn't save. Try again."))); }
   };
 
   const dated = form.kind === 'bill' || form.kind === 'renewal';

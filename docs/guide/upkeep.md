@@ -80,6 +80,8 @@ You are also told. Each morning, at a time you pick, Life Is works out what need
 
 It goes once a day, and **only on days there is something to say**. The time you pick is in your own time zone, wherever your Life Is runs.
 
+Reminders are off at first. The first time you add something with a date (a chore or job, a bill or renewal, a calendar event or a planned meal), a small card in the page asks **Want a reminder?** once, with **Yes, remind me** and **No thanks**. In the phone app, Yes asks the phone for permission and turns on the morning reminder, which is made on the phone and sends nothing. If the phone says no, the card says where to allow it later. In a browser it shows only where Life Is can send notices to that browser, and it says what is sent. It is asked once for each person on each device, and never when a reminder is already on.
+
 Set it up under **Settings › Reminders**. That page shows a preview of this morning's digest, and each way has a **Send one now** button so you can see it work. Check or uncheck each kind of reminder to turn off what you do not want to hear about.
 
 ## How you are told

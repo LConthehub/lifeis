@@ -4,6 +4,7 @@ import axios from 'axios';
 import { onDevice } from '../where';
 import { AskCard } from '../components/Assistant';
 import AskBack from '../components/AskBack';
+import AskBackup from '../components/AskBackup';
 import TripCard from '../components/TripCard';
 import { SealCheck } from '../components/Preserving';
 import { Badge, Open } from '../components/ServiceLinks';
@@ -515,6 +516,7 @@ export default function Home({ user }) {
 
       <StartCard onChanged={load} />
       <WeeklyCard />
+      <AskBackup summary={s} />
 
       {s.cards.length === 0 && <div className={`${cardClass} text-center text-sm text-gray-500 dark:text-life-200`}>{t('Every card is hidden. Tap Customize to bring some back.')}</div>}
 

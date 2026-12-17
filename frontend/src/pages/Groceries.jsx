@@ -212,12 +212,28 @@ export default function Groceries() {
   const tripSet = trip.budget_cents !== null || trip.treat_cents !== null;
   // With SNAP tags on, the buggy's total splits into SNAP and Other once something with a price is in it.
   const snapSplit = Boolean(shop.snap_on && trip.snap && sums.trolley_cents > 0);
+  const putAwayBox = (
+    <label className="flex min-h-[44px] items-center gap-2 text-sm text-gray-600 dark:text-life-200">
+        <input type="checkbox" checked={putAway} onChange={(e) => setPutAway(e.target.checked)} className="accent-life-600" /> {t('Checking something off adds it to the pantry')}
+      </label>
+  );
+  const coldLastBox = next.unavailable ? null : (
+        <div className="text-sm text-gray-600 dark:text-life-200" data-cold-last>
+          <label className="flex min-h-[44px] items-center gap-2">
+            <input type="checkbox" checked={next.cold_last} onChange={(e) => nextCall(() => axios.put('/api/kitchen/cold-last', { on: e.target.checked }))} className="accent-life-600" /> {t('Cold food last')}
+          </label>
+          <p className="-mt-1 pl-6 text-xs text-gray-500 dark:text-life-300">{t('Fridge and freezer foods go at the end, so they stay cold on the way home.')}</p>
+        </div>
+  );
+  // A list with nothing on it, and nothing waiting (a next-trip list, a coupon, a book, a trip budget), shows only the
+  // box, Scan and More (owner, Dec 17, 2026). The rest is under More until something is on the list.
+  const bare = items.length === 0 && next.items.length === 0 && !nextOpen && shop.coupons.length === 0 && shop.book.length === 0 && !tripSet;
   const anyMoney = sums.trolley_cents > 0 || sums.left_cents > 0 || shop.coupons.length > 0;
   return (
     <div className="space-y-4">
       <div className="flex flex-wrap items-center gap-2">
         <h1 className="mr-auto text-xl font-semibold text-life-800 dark:text-life-50">{t('Groceries')}</h1>
-        <button type="button" onClick={() => setModal({ tagNew: true })} className={`${quietButtonClass} min-h-[44px]`} data-tag-new><Icon of="receipt" /> {t('Price tag')}</button>
+        {!bare && <button type="button" onClick={() => setModal({ tagNew: true })} className={`${quietButtonClass} min-h-[44px]`} data-tag-new><Icon of="receipt" /> {t('Price tag')}</button>}
         <button type="button" onClick={() => setModal({ scan: true })} className={`${quietButtonClass} min-h-[44px]`}><Icon of="scan" /> {t('Scan')}</button>
       </div>
       <TripCard again={again} />
@@ -275,8 +291,14 @@ export default function Groceries() {
             {t('Just {store}', { store: shop.store })}
           </label>
         )}
-        {adult && <button type="button" onClick={() => setModal({ scanNote: true })} className={`${quietButtonClass} min-h-[44px]`} data-scan-note><Icon of="scan" /> {t('Scan a note')}</button>}
+        {adult && !bare && <button type="button" onClick={() => setModal({ scanNote: true })} className={`${quietButtonClass} min-h-[44px]`} data-scan-note><Icon of="scan" /> {t('Scan a note')}</button>}
         <MoreTools>
+          {bare && <button type="button" onClick={() => setModal({ tagNew: true })} className={`${quietButtonClass} min-h-[44px]`} data-tag-new><Icon of="receipt" /> {t('Price tag')}</button>}
+          {bare && adult && <button type="button" onClick={() => setModal({ scanNote: true })} className={`${quietButtonClass} min-h-[44px]`} data-scan-note><Icon of="scan" /> {t('Scan a note')}</button>}
+          {bare && !next.unavailable && <button type="button" onClick={() => setNextOpen(true)} className={`${quietButtonClass} min-h-[44px]`} data-next-trip-open>{t('Add for next trip')}</button>}
+          {bare && <button type="button" onClick={() => setModal({ coupon: {} })} className={`${quietButtonClass} min-h-[44px]`} data-coupon-add>{t('+ Add a coupon')}</button>}
+          {bare && <button type="button" onClick={() => setModal({ book: true })} className={`${quietButtonClass} min-h-[44px]`} data-book-add>{t('+ Type in a book')}</button>}
+          {bare && <div className="basis-full">{putAwayBox}{coldLastBox}</div>}
           <button type="button" onClick={low} className={`${quietButtonClass} min-h-[44px]`}>{t("Add what's running low")}</button>
           {items.length > 0 && <button type="button" onClick={() => setModal({ share: true })} className={`${quietButtonClass} min-h-[44px]`}>{t('Share the list')}</button>}
           <button type="button" onClick={() => setModal({ paste: true })} className="min-h-[44px] px-1 text-sm text-life-600 underline dark:text-life-200">{t('Paste a list')}</button>
@@ -429,19 +451,10 @@ export default function Groceries() {
         </section>
       )}
 
-      <label className="flex min-h-[44px] items-center gap-2 text-sm text-gray-600 dark:text-life-200">
-        <input type="checkbox" checked={putAway} onChange={(e) => setPutAway(e.target.checked)} className="accent-life-600" /> {t('Checking something off adds it to the pantry')}
-      </label>
-      {!next.unavailable && (
-        <div className="text-sm text-gray-600 dark:text-life-200" data-cold-last>
-          <label className="flex min-h-[44px] items-center gap-2">
-            <input type="checkbox" checked={next.cold_last} onChange={(e) => nextCall(() => axios.put('/api/kitchen/cold-last', { on: e.target.checked }))} className="accent-life-600" /> {t('Cold food last')}
-          </label>
-          <p className="-mt-1 pl-6 text-xs text-gray-500 dark:text-life-300">{t('Fridge and freezer foods go at the end, so they stay cold on the way home.')}</p>
-        </div>
-      )}
+      {!bare && putAwayBox}
+      {!bare && coldLastBox}
 
-      {!next.unavailable && next.items.length === 0 && !nextOpen && (
+      {!next.unavailable && next.items.length === 0 && !nextOpen && !bare && (
         <button type="button" onClick={() => setNextOpen(true)} className={`${quietButtonClass} min-h-[44px] w-full justify-start`} data-next-trip-open>{t('Add for next trip')}</button>
       )}
       {!next.unavailable && (next.items.length > 0 || nextOpen) && (
@@ -548,7 +561,7 @@ export default function Groceries() {
         </div>
       )}
 
-      {shop.coupons.length === 0 && (
+      {shop.coupons.length === 0 && !bare && (
         <button type="button" onClick={() => setModal({ coupon: {} })} className={`${quietButtonClass} min-h-[44px] w-full justify-start`} data-coupon-add>{t('+ Add a coupon')}</button>
       )}
       {shop.coupons.length > 0 && <div className={cardClass}>
@@ -577,7 +590,7 @@ export default function Groceries() {
         <p className="mt-1 text-xs text-gray-500 dark:text-life-300">{t("Check one to use it on today's trip.")}</p>
       </div>}
 
-      {shop.book.length === 0 && (
+      {shop.book.length === 0 && !bare && (
         <button type="button" onClick={() => setModal({ book: true })} className={`${quietButtonClass} min-h-[44px] w-full justify-start`} data-book-add>{t('+ Type in a book')}</button>
       )}
       {shop.book.length > 0 && <div className={cardClass} data-book>
