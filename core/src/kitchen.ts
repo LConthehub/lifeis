@@ -47,11 +47,8 @@ import { makeReadyKind } from './readyKinds.ts';
 import { coldFoods, coldOfAisle } from './coldLast.ts';
 import { noteCheckOff, takeBackCheckOff } from './aisleLearn.ts';
 import { snapOf, snapOn } from './snap.ts';
-<<<<<<< HEAD
 import { readSearch, searchWhere } from './searchQuery.ts';
-=======
 import { keepsFor } from './keepTimes.ts';
->>>>>>> origin/plan-week-fresh
 
 export const MEALS: readonly string[] = ['breakfast', 'lunch', 'dinner', 'snack'];
 export const LOCATIONS: readonly string[] = ['fridge', 'freezer', 'pantry', 'spices', 'other'];
