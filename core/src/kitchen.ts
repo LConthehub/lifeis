@@ -47,8 +47,9 @@ import { makeReadyKind } from './readyKinds.ts';
 import { coldFoods, coldOfAisle } from './coldLast.ts';
 import { noteCheckOff, takeBackCheckOff } from './aisleLearn.ts';
 import { snapOf, snapOn } from './snap.ts';
-import { readSearch, searchWhere } from './searchQuery.ts';
+import { anyColumn, readSearch, searchWhere } from './searchQuery.ts';
 import { keepsFor } from './keepTimes.ts';
+import { roomForOne } from './recipeLimit.ts';
 
 export const MEALS: readonly string[] = ['breakfast', 'lunch', 'dinner', 'snack'];
 export const LOCATIONS: readonly string[] = ['fridge', 'freezer', 'pantry', 'spices', 'other'];
@@ -563,6 +564,7 @@ export function kitchen(db: Db, owner: number, clock: Clock = () => new Date(), 
     const extra = starsAndNutrition(body);
     const prepSteps = (body.prep ?? []).map(tidyStep); // checked before anything is saved
     if (prepSteps.length > 20) throw new Problem(400, 'Keep it to 20 prep steps');
+    await roomForOne(q);
     const made = await q.run(
       `INSERT INTO recipes (title, description, servings, prep_minutes, cook_minutes, source_url, original_text, notes, tags,
        owner_id, created_at, updated_at, rating, nutrition) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
@@ -1946,8 +1948,11 @@ export function kitchen(db: Db, owner: number, clock: Clock = () => new Date(), 
       }
       const asked = find.q ? readSearch(find.q) : null;
       if (find.q && asked?.plain) {
-        sql += " AND (title LIKE ? OR id IN (SELECT recipe_id FROM recipe_lines WHERE part = 'ingredients' AND text LIKE ?))";
-        args.push(`%${find.q.trim()}%`, `%${find.q.trim()}%`);
+        // The whole text as one piece, with accents and capitals not mattering ("jamon" finds "Jamón").
+        const inTitle = anyColumn(['title'], find.q.trim());
+        const inLine = anyColumn(['text'], find.q.trim());
+        sql += ` AND (${inTitle.sql} OR id IN (SELECT recipe_id FROM recipe_lines WHERE part = 'ingredients' AND ${inLine.sql}))`;
+        args.push(...inTitle.args, ...inLine.args);
       } else if (asked) {
         // AND, OR, NOT, + and -, and "quotes" (searchQuery.ts): each word in the title or in any one ingredient line.
         const w = searchWhere(asked, ['title', "(SELECT GROUP_CONCAT(text, char(10)) FROM recipe_lines WHERE recipe_id = recipes.id AND part = 'ingredients')"]);

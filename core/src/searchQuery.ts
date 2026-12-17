@@ -14,6 +14,10 @@
  * AND, OR and NOT count only in capitals, so a plain "salt and pepper" still looks for all three words. OR joins
  * two whole searches: "pasta -tomato OR soup" is pasta without tomato, or soup. Curly quotes (the kind a phone
  * or tablet types) work the same as straight ones.
+ *
+ * Accents and capitals do not matter: "jamon" finds "Jamón", "sandwich" finds "Sándwich", "jamón" finds "jamon", and "n"
+ * finds "ñ". `foldText()` does this in code and `foldSql()` does the same inside SQL with nested replace() calls (no custom
+ * SQL function: the server's SQLite and the phone's both run it as it is). Both read one table, so they always agree.
  */
 import type { Value } from './db.ts';
 
@@ -29,6 +33,30 @@ export type SearchQuery = {
   /** Left out by every way of matching: safe to leave out even where something else (a tag) brought an answer in. */
   never: string[];
 };
+
+/** Accented letters and the plain letter each one is searched as. Capitals too. Anything not here is left as typed. */
+const FOLD: [string, string][] = [];
+for (const [base, accented] of [['a', 'áàâäã'], ['e', 'éèêë'], ['i', 'íìîï'], ['o', 'óòôöõ'], ['u', 'úùûü'], ['n', 'ñ'], ['c', 'ç']] as const) {
+  for (const letter of accented) FOLD.push([letter, base], [letter.toUpperCase(), base]);
+}
+const FOLDED = new Map(FOLD);
+
+/** Lower case, with the accents in the table taken off: what a search compares. */
+export function foldText(text: string): string {
+  let out = '';
+  for (const ch of text.normalize('NFC')) out += FOLDED.get(ch) ?? ch.toLowerCase();
+  return out;
+}
+
+/**
+ * The same folding for a SQL expression (a column): lower case, accents taken off. Safe on text from any SQLite.
+ * Most text has no accents, and then its length in bytes is its length in letters: that text skips the replacing, which is slow.
+ */
+export function foldSql(expression: string): string {
+  let sql = expression;
+  for (const [from, to] of FOLD) sql = `REPLACE(${sql}, '${from}', '${to}')`;
+  return `(CASE WHEN LENGTH(CAST(${expression} AS BLOB)) = LENGTH(${expression}) THEN LOWER(${expression}) ELSE LOWER(${sql}) END)`;
+}
 
 /** The most words in one search, as before, and the most ORs. */
 const MOST_TERMS = 6;
@@ -105,17 +133,17 @@ export function readSearch(text: string): SearchQuery {
 
 /** Does this text (or any of these texts) answer the search? Each text is looked in on its own, so a phrase never runs from one into the next. */
 export function matchesSearch(query: SearchQuery, ...texts: (string | null | undefined)[]): boolean {
-  const hay = texts.map((t) => (t ?? '').toLowerCase());
-  const has = (term: string) => hay.some((h) => h.includes(term));
+  const hay = texts.map((t) => foldText(t ?? ''));
+  const has = (term: string) => { const folded = foldText(term); return hay.some((h) => h.includes(folded)); };
   return query.clauses.some((c) => c.must.every(has) && !c.not.some(has));
 }
 
 /** % and _ mean "anything" to LIKE; typed by a person they mean themselves. */
-export const likeOf = (word: string) => `%${word.replace(/[\\%_]/g, (c) => `\\${c}`)}%`;
+export const likeOf = (word: string) => `%${foldText(word).replace(/[\\%_]/g, (c) => `\\${c}`)}%`;
 
 /** One word or phrase found in any of the columns. */
 export function anyColumn(columns: string[], term: string): { sql: string; args: Value[] } {
-  return { sql: `(${columns.map((c) => `LOWER(COALESCE(${c}, '')) LIKE ? ESCAPE '\\'`).join(' OR ')})`, args: columns.map(() => likeOf(term)) };
+  return { sql: `(${columns.map((c) => `${foldSql(`COALESCE(${c}, '')`)} LIKE ? ESCAPE '\\'`).join(' OR ')})`, args: columns.map(() => likeOf(term)) };
 }
 
 /**

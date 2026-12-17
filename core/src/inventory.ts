@@ -22,7 +22,7 @@ import { groupOfKind, guardOfKindName, readyByKey, readyByName, sectionOf, type 
 import { makeReadyKind } from './readyKinds.ts';
 import { allSix, checkedSafeFor, readSafeQuestion, safeForByItem, saveSafeFor, type SafeAnswer, type SafeForInput } from './safeFor.ts';
 import * as units from './units.ts';
-import { readSearch, searchWhere } from './searchQuery.ts';
+import { foldSql, likeOf, readSearch, searchWhere } from './searchQuery.ts';
 
 export const FIELD_TYPES = ['text', 'number', 'choice', 'yesno', 'date', 'link'] as const;
 export type FieldType = (typeof FIELD_TYPES)[number];
@@ -1022,12 +1022,14 @@ export function inventory(db: Db, owner: number, clock: Clock = () => new Date()
         where += ` AND ${w.sql}`;
         args.push(...w.args);
       } else if (find.q?.trim()) {
-        const like = `%${find.q.trim()}%`;
+        // The whole text as one piece, with accents and capitals not mattering ("sandwich" finds "Sándwich").
+        const like = likeOf(find.q.trim());
+        const folded = (column: string) => `${foldSql(`COALESCE(${column}, '')`)} LIKE ? ESCAPE '\\'`;
         // The asset number is found as it is written (000-012), whole or in part.
-        where += ` AND (i.name LIKE ? OR i.note LIKE ? OR i.id IN (SELECT item_id FROM item_values WHERE value LIKE ?)
-          OR i.id IN (SELECT item_id FROM item_fields WHERE name LIKE ? OR value LIKE ?)
+        where += ` AND (${folded('i.name')} OR ${folded('i.note')} OR i.id IN (SELECT item_id FROM item_values WHERE ${folded('value')})
+          OR i.id IN (SELECT item_id FROM item_fields WHERE ${folded('name')} OR ${folded('value')})
           OR printf('%03d-%03d', i.asset_no / 1000, i.asset_no % 1000) LIKE ?)`;
-        args.push(like, like, like, like, like, like);
+        args.push(like, like, like, like, like, `%${find.q.trim()}%`);
       }
       if (find.needs_name) where += ' AND i.needs_name = 1';
       let found = await items(db, where, args, find.gone ? 'gone' : 'here');

@@ -1,6 +1,6 @@
 /** How a search box reads what was typed: plain words as always, and AND, OR, NOT, + and -, and "quotes". */
 import { expect, it } from 'vitest';
-import { matchesSearch, readSearch, searchWhere } from '../src/searchQuery.ts';
+import { foldSql, foldText, matchesSearch, readSearch, searchWhere } from '../src/searchQuery.ts';
 
 const read = (text: string) => { const q = readSearch(text); return { plain: q.plain, clauses: q.clauses, never: q.never }; };
 
@@ -55,11 +55,26 @@ it('matches each text on its own, and in any of them', () => {
 });
 
 it('a WHERE clause with one ? for each word and column, and % and _ looked for as themselves', () => {
+  const a = foldSql("COALESCE(a, '')");
+  const b = foldSql("COALESCE(b, '')");
+  const n = foldSql("COALESCE(n, '')");
   expect(searchWhere(readSearch('blue linen'), ['a', 'b'])).toEqual({
-    sql: "((LOWER(COALESCE(a, '')) LIKE ? ESCAPE '\\' OR LOWER(COALESCE(b, '')) LIKE ? ESCAPE '\\') AND (LOWER(COALESCE(a, '')) LIKE ? ESCAPE '\\' OR LOWER(COALESCE(b, '')) LIKE ? ESCAPE '\\'))",
+    sql: `((${a} LIKE ? ESCAPE '\\' OR ${b} LIKE ? ESCAPE '\\') AND (${a} LIKE ? ESCAPE '\\' OR ${b} LIKE ? ESCAPE '\\'))`,
     args: ['%blue%', '%blue%', '%linen%', '%linen%'],
   });
   const w = searchWhere(readSearch('100% -a_b OR x'), ['n']);
-  expect(w.sql).toBe("(((LOWER(COALESCE(n, '')) LIKE ? ESCAPE '\\') AND NOT (LOWER(COALESCE(n, '')) LIKE ? ESCAPE '\\')) OR ((LOWER(COALESCE(n, '')) LIKE ? ESCAPE '\\')))");
+  expect(w.sql).toBe(`(((${n} LIKE ? ESCAPE '\\') AND NOT (${n} LIKE ? ESCAPE '\\')) OR ((${n} LIKE ? ESCAPE '\\')))`);
   expect(w.args).toEqual(['%100\\%%', '%a\\_b%', '%x%']);
+});
+
+it('accents and capitals do not matter, in code and in SQL', () => {
+  expect(foldText('Sándwich JAMÓN Niño Çà ÑU')).toBe('sandwich jamon nino ca nu');
+  // A letter outside the table is only lower-cased, so a search for it still finds itself.
+  expect(foldText('Łukasz')).toBe('łukasz');
+  expect(matchesSearch(readSearch('jamon'), 'Jamón serrano')).toBe(true);
+  expect(matchesSearch(readSearch('jamón'), 'jamon')).toBe(true);
+  expect(matchesSearch(readSearch('sandwich'), 'Sándwich')).toBe(true);
+  expect(matchesSearch(readSearch('nino'), 'El Niño')).toBe(true);
+  expect(matchesSearch(readSearch('"cafe con leche" -azucar'), 'Café con leche, azúcar')).toBe(false);
+  expect(searchWhere(readSearch('JAMÓN'), ['n']).args).toEqual(['%jamon%']);
 });

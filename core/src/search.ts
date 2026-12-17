@@ -14,7 +14,7 @@ import { reachOf, seenWhere, within } from './household.ts';
 import { placePaths } from './inventory.ts';
 import { SAFE_USES, allSix, readSafeQuestion, safeLine, type SafeAnswer } from './safeFor.ts';
 import { Problem } from './problem.ts';
-import { matchesSearch, neverWhere, readSearch, searchWhere } from './searchQuery.ts';
+import { foldText, matchesSearch, neverWhere, readSearch, searchWhere } from './searchQuery.ts';
 import { idsWithAny, tagsMatching, tagsOnto, type TagKind } from './tags.ts';
 
 export const SEARCH_KINDS = ['tag', 'recipe', 'pantry', 'thing', 'place', 'title', 'list', 'service', 'project', 'job', 'pet', 'license', 'plan', 'event', 'routine'] as const;
@@ -116,7 +116,7 @@ export async function search(db: Db, owner: number, query: string, only?: Search
       `SELECT i.id, i.name, k.name AS kind, k.icon, i.place_id FROM items i JOIN kinds k ON k.id = i.kind_id WHERE i.owner_id = ? AND i.gone_on IS NULL AND k.guard IS NULL AND ${w.sql} ORDER BY i.name COLLATE NOCASE LIMIT ${PER_KIND}`, [owner, ...w.args])) {
       // A piece that matched is named, so the answer says why the thing was found. The piece itself never gets a line of its own.
       const piece = (await db.all<{ name: string }>('SELECT name FROM item_pieces WHERE item_id = ? ORDER BY sort_order, id', [t.id]))
-        .find((p) => words.some((word) => p.name.toLowerCase().includes(word)));
+        .find((p) => words.some((word) => foldText(p.name).includes(foldText(word))));
       out.push({ kind: 'thing', id: t.id, icon: t.icon || '📦', title: t.name, detail: join(t.kind, piece && `piece: ${piece.name}`, where(t.place_id) && `📍 ${where(t.place_id)}`), link: `/things/${t.id}`, ...(where(t.place_id) ? { place: where(t.place_id)! } : {}), ...onMap(t.place_id) });
     }
   }
@@ -215,7 +215,7 @@ export async function search(db: Db, owner: number, query: string, only?: Search
   }
 
   // What starts with what was typed comes first, then what has it as a whole word, then the rest.
-  const first = words[0]!;
-  const rank = (r: SearchResult) => { const t = r.title.toLowerCase(); return t.startsWith(first) ? 0 : new RegExp(`\\b${first.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}`).test(t) ? 1 : 2; };
+  const first = foldText(words[0]!);
+  const rank = (r: SearchResult) => { const t = foldText(r.title); return t.startsWith(first) ? 0 : new RegExp(`\\b${first.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}`).test(t) ? 1 : 2; };
   return out.map((r, i) => ({ r, i, n: rank(r) })).sort((a, b) => a.n - b.n || a.i - b.i).map((x) => x.r);
 }

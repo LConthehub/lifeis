@@ -31,7 +31,7 @@ import { matchSpines, MOST_SPINES, type SpineIn, type SpineMatch } from './spine
 import { Problem } from './problem.ts';
 import { attachTags, onlyTagged, unlink, type TagRef } from './tags.ts';
 import { addDays, clean, dayNumber, dayOrNull, inOrder, labelKey, stamp, todayOf, type Clock } from './small.ts';
-import { readSearch, searchWhere } from './searchQuery.ts';
+import { anyColumn, readSearch, searchWhere } from './searchQuery.ts';
 
 export const MEDIA_TYPES = ['film', 'show', 'music', 'book', 'game', 'other'] as const;
 export type MediaType = (typeof MEDIA_TYPES)[number];
@@ -733,9 +733,10 @@ function mediaOf(db: Db, owner: number, clock: Clock, view?: KidView) {
       }
       const asked = find.q?.trim() ? readSearch(find.q) : null;
       if (asked?.plain) {
-        const like = `%${find.q!.trim()}%`;
-        where += ' AND (title LIKE ? OR creator LIKE ? OR genres LIKE ?)';
-        args.push(like, like, like);
+        // The whole text as one piece, with accents and capitals not mattering.
+        const w = anyColumn(['title', 'creator', 'genres'], find.q!.trim());
+        where += ` AND ${w.sql}`;
+        args.push(...w.args);
       } else if (asked) {
         // AND, OR, NOT, + and -, and "quotes" (searchQuery.ts).
         const w = searchWhere(asked, ['title', 'creator', 'genres']);
