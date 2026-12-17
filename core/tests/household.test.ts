@@ -134,9 +134,15 @@ it('offers to join two copies of the same child or pet, and joins them only when
   expect((await household(db, bob).joinOffers()).map((o) => o.kind)).toEqual(['person', 'pet']);
   expect((await household(db, ana).people()).length).toBe(7);
 
+  // A movie Hank has, and that it went out to him.
+  const movie = (await db.run("INSERT INTO media (owner_id, type, title, created_at, updated_at) VALUES (?, 'film', 'Up', '2046-03-01', '2046-03-01')", [bob])).lastId;
+  const copy = (await db.run("INSERT INTO media_copies (media_id, format, lent_to, lent_on, lent_member, created_at) VALUES (?, 'DVD', 'hank', '2046-03-01', ?, '2046-03-01')", [movie, hankB])).lastId;
+  await db.run("INSERT INTO media_turns (media_id, copy_id, format, person, member_id, from_day, created_at) VALUES (?, ?, 'DVD', 'hank', ?, '2046-03-01', '2046-03-01')", [movie, copy, hankB]);
   // Join: the older copy is kept and everything moves over to it.
   await household(db, bob).join('person', hankA, hankB);
   await household(db, bob).join('pet', rexA, rexB);
+  expect(await db.get('SELECT lent_member FROM media_copies WHERE id = ?', [copy])).toEqual({ lent_member: hankA });
+  expect(await db.get('SELECT member_id FROM media_turns WHERE copy_id = ?', [copy])).toEqual({ member_id: hankA });
   expect((await kids(ana).members()).map((m) => m.name)).toEqual(['Hank', 'Only Bob']);
   expect((await pets(db, ana, clock).list()).map((p) => [p.name, p.species, p.breed ?? null]).sort()).toEqual([['Goldie', 'cat', null], ['Goldie', 'fish', null], ['Rex', 'dog', 'Lab']]);
   expect((await kids(ana).get(chore.id)).member).toMatchObject({ id: hankA });

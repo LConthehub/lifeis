@@ -208,7 +208,8 @@ const SPANISH_OF = /^(?:(?:soperas?|rasas?|colmadas?)\s+)?(?:(?:(?:grandes?|pequ
 // "diente de león" is a dandelion, not a clove.
 const NOT_A_UNIT = /^dientes?\s+de\s+le[oó]n\b/i;
 // "milk x2", "eggs x 12": a count after the food. Up to two digits, so a model such as "x64" is not read as a count.
-const TIMES_AFTER = /^(.*[^\W\d_].*?)\s+[x×]\s?(\d{1,2})$/i;
+// Right after a number it is a size, not a count ("lumber 2 x 4").
+const TIMES_AFTER = /^(.*[^\W\d_](?:.*[^\d\s])?)\s+[x×]\s?(\d{1,2})$/i;
 
 /**
  * The amount, unit, name and note read from an ingredient line. Anything not understood is left out:

@@ -40,7 +40,7 @@ export async function search(db: Db, owner: number, query: string, only?: Search
   /** What carries a tag whose name (with where it sits) answers the search: found along with the tag itself. */
   const named = await tagsMatching(db, owner, (path) => matchesSearch(asked, path));
   /** Tags holding a word the search leaves out ("-tomato"): what carries one stays out, even when another tag brought it in. */
-  const unwanted = asked.never.length ? await tagsMatching(db, owner, (path) => asked.never.some((w) => path.toLowerCase().includes(w))) : null;
+  const unwanted = asked.never.length ? await tagsMatching(db, owner, (path) => asked.never.some((w) => foldText(path).includes(foldText(w)))) : null;
   /**
    * A WHERE clause: every word is in at least one of the columns, and no word the search leaves out is in any.
    * With a kind of thing tags go on, a tag that answers the search brings its things in too, and a word left out

@@ -73,7 +73,7 @@ const YES_NAMES: string[] = [
 
 const NO_NAMES_ES: string[] = [
   // Alcohol
-  'cerveza', 'cervezas', 'vino', 'vinos', 'vino tinto', 'vino blanco', 'ginebra', 'ron', 'licor', 'licores', 'aguardiente', 'bebidas alcoholicas',
+  'cerveza', 'cervezas', 'vino', 'vinos', 'vino tinto', 'vino blanco', 'ginebra', 'ron (blanco|oscuro|dorado|anejo|anejado|de cana|con coca)', '(de|con|al) ron', 'licor', 'licores', 'aguardiente', 'bebidas alcoholicas',
   // Tobacco
   'cigarro', 'cigarros', 'cigarrillo', 'cigarrillos', 'tabaco', 'puros', 'papel para fumar',
   // Vitamins and supplements
@@ -96,7 +96,8 @@ const NO_NAMES_ES: string[] = [
 ];
 
 const FOOD_IN_NO_ES = /(^| )(vino|cerveza|ron|ginebra|licor)( |$)/;
-const FOOD_FORMS_ES = /(vinagre|extracto|saborizante|salsa|condimento|aderezo|mostaza|jalea|mermelada|cerveza de raiz|cerveza de jengibre|sin alcohol|aceite en aerosol|mantequilla|pan|pastel|galletas|helado|chocolate|cereal|barras)/;
+/** Whole words only ("España" is not "pan"). A sweet or a bread counts when the name starts with it: "helado de ron" is food, "licor de chocolate" is not. */
+const FOOD_FORMS_ES = /(^| )(vinagre|extracto|saborizante|salsa|condimento|aderezo|mostaza|cerveza de raiz|cerveza de jengibre|sin alcohol)( |$)|^(jalea|mermelada|mantequilla|pan|panes|pastel|pasteles|galletas|helado|helados|chocolate|chocolates|cereal|barras)( |$)/;
 
 const YES_NAMES_ES: string[] = [
   // Produce
@@ -133,7 +134,7 @@ export function snapRule(name: string | null | undefined, aisle?: string | null)
   const place = aisle ? aisle.trim() : '';
   // A name that says what it is wins over the aisle: "wine vinegar" in Pantry is food; a "Pantry" aisle with "dog food" is not.
   if (text) {
-    const no = has(NO_NAMES, text) || has(NO_NAMES_ES, text);
+    const no = has(NO_NAMES, text) || has(NO_NAMES_ES, text) || text === 'ron';   // "ron" in a longer name may be a person's ("Uncle Ron's sauce")
     if (no) {
       // Wine vinegar, ginger beer, root beer, beer batter mix and the like are food.
       if (FOOD_IN_NO.test(text) && FOOD_FORMS.test(text)) return 'yes';

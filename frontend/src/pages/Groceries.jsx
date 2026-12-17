@@ -86,6 +86,9 @@ export default function Groceries() {
       : m.trip !== undefined ? t('Adding up a trip') : m.arrange ? t('Sorting by store') : m.coupon || m.book ? t('Keeping coupons and deals') : null;
     if (name) gate.run(name, () => setSheet(m))(); else setSheet(m);
   };
+  // The photo handoff below is set up once, so it reaches this visit's setModal (and whether the trial has ended) through here.
+  const openSheet = useRef(setModal);
+  openSheet.current = setModal;
   const [message, setMessage] = useState(state?.added != null
     ? `${plural(state.added, "{n} item from the week's meals.", "{n} items from the week's meals.")}${state.check?.length ? ` ${t("You have some {foods}: check there's enough.", { foods: state.check.join(', ') })}` : ''}` : '');
   const [next, setNext] = useState({ items: [], likely_day: '', cold_last: true, unavailable: true });   // the next-trip list, and whether cold food goes last
@@ -108,14 +111,14 @@ export default function Groceries() {
   useEffect(() => {
     const offered = async (kind, fresh) => {
       const n = fresh ? Date.now() : undefined;     // a photo given while this page is open starts a new reader
-      if (kind === 'note') { setModal({ scanNote: true, n }); return; }
+      if (kind === 'note') { openSheet.current({ scanNote: true, n }); return; }
       if (kind !== 'receipt') return;
       let store = '';
       try {
         const done = ((await axios.get('/api/shopping')).data.stops || []).filter((x) => x.done > 0);
         if (done.length === 1) store = done[0].store || '';
       } catch { /* the store is only a help; the reader asks for it */ }
-      setModal({ trip: store, n });
+      openSheet.current({ trip: store, n });
     };
     if (photoHandoff.has('receipt')) offered('receipt', false); else if (photoHandoff.has('note')) offered('note', false);
     return photoHandoff.listen((kind) => offered(kind, true));
@@ -699,9 +702,9 @@ export default function Groceries() {
             const was = lineOf(modal.usual);
             // Only what changed is sent, so fixing a SNAP tag (free for good) never waits on the store or size (part of the unlock).
             let data = shop;
+            if (shop.snap_on && was.snap_food && (marks.snap ?? '') !== (was.snap_fix ?? '')) data = (await axios.put(`/api/shopping/snap-fix/${modal.usual.id}`, { fix: marks.snap || null })).data;
             if ((body.store ?? '') !== (was.usual_store || '') || (body.size ?? '') !== (was.usual_size || '')) data = (await axios.put(`/api/shopping/usual/${modal.usual.id}`, body)).data;
             if (marks.taxable !== was.taxable || marks.treat !== was.treat) data = (await axios.put(`/api/shopping/marks/${modal.usual.id}`, marks)).data;
-            if (shop.snap_on && was.snap_food && (marks.snap ?? '') !== (was.snap_fix ?? '')) data = (await axios.put(`/api/shopping/snap-fix/${modal.usual.id}`, { fix: marks.snap || null })).data;
             setShop(data); setModal(null);
           }} />
         </Modal>

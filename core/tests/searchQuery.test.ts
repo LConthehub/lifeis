@@ -1,6 +1,6 @@
 /** How a search box reads what was typed: plain words as always, and AND, OR, NOT, + and -, and "quotes". */
 import { expect, it } from 'vitest';
-import { foldSql, foldText, matchesSearch, readSearch, searchWhere } from '../src/searchQuery.ts';
+import { foldText, foundIn, globOf, matchesSearch, readSearch, searchWhere } from '../src/searchQuery.ts';
 
 const read = (text: string) => { const q = readSearch(text); return { plain: q.plain, clauses: q.clauses, never: q.never }; };
 
@@ -54,17 +54,15 @@ it('matches each text on its own, and in any of them', () => {
   expect(matchesSearch(readSearch('blue linen'), 'Linen, blue')).toBe(true); // plain: any order
 });
 
-it('a WHERE clause with one ? for each word and column, and % and _ looked for as themselves', () => {
-  const a = foldSql("COALESCE(a, '')");
-  const b = foldSql("COALESCE(b, '')");
-  const n = foldSql("COALESCE(n, '')");
+it('a WHERE clause with one ? for each word and column, and *, ? and [ looked for as themselves', () => {
+  const [a, b, n] = [foundIn('a'), foundIn('b'), foundIn('n')];
   expect(searchWhere(readSearch('blue linen'), ['a', 'b'])).toEqual({
-    sql: `((${a} LIKE ? ESCAPE '\\' OR ${b} LIKE ? ESCAPE '\\') AND (${a} LIKE ? ESCAPE '\\' OR ${b} LIKE ? ESCAPE '\\'))`,
-    args: ['%blue%', '%blue%', '%linen%', '%linen%'],
+    sql: `((${a} OR ${b}) AND (${a} OR ${b}))`,
+    args: [globOf('blue'), globOf('blue'), globOf('linen'), globOf('linen')],
   });
-  const w = searchWhere(readSearch('100% -a_b OR x'), ['n']);
-  expect(w.sql).toBe(`(((${n} LIKE ? ESCAPE '\\') AND NOT (${n} LIKE ? ESCAPE '\\')) OR ((${n} LIKE ? ESCAPE '\\')))`);
-  expect(w.args).toEqual(['%100\\%%', '%a\\_b%', '%x%']);
+  const w = searchWhere(readSearch('1*0% -?[ OR x'), ['n']);
+  expect(w.sql).toBe(`(((${n}) AND NOT (${n})) OR ((${n})))`);
+  expect(w.args).toEqual(['*1[*]0%*', '*[?][[]*', '*[xX]*']);
 });
 
 it('accents and capitals do not matter, in code and in SQL', () => {
@@ -76,5 +74,6 @@ it('accents and capitals do not matter, in code and in SQL', () => {
   expect(matchesSearch(readSearch('sandwich'), 'Sándwich')).toBe(true);
   expect(matchesSearch(readSearch('nino'), 'El Niño')).toBe(true);
   expect(matchesSearch(readSearch('"cafe con leche" -azucar'), 'Café con leche, azúcar')).toBe(false);
-  expect(searchWhere(readSearch('JAMÓN'), ['n']).args).toEqual(['%jamon%']);
+  expect(searchWhere(readSearch('JAMÓN'), ['n']).args).toEqual([globOf('jamon')]);
+  expect(globOf('ñu')).toBe('*[nNñÑ][uUúÚùÙûÛüÜ]*');
 });

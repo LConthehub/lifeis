@@ -117,6 +117,14 @@ it('keeps check-ins, checkups, the incident log and jottings free, even after th
   expect(decide(accessNow({ trial_started: null, unlocked: false }, at(BEGAN)), 'POST', '/api/jottings')).toBe('go');
 });
 
+it('lets prep reminders be taken off after the trial, and nothing else about them', () => {
+  const ended = accessNow({ trial_started: BEGAN, unlocked: false }, at('2046-06-01T00:00:00Z'));
+  for (const path of ['/api/prep/recipes/4', '/api/prep/meals/4']) {
+    expect(decide(ended, 'PUT', path, { steps: [] })).toBe('go');
+    for (const body of [undefined, {}, { steps: [{ words: 'Thaw' }] }, { steps: [], eat_time: '18:00' }, { steps: 'none' }]) expect(decide(ended, 'PUT', path, body)).toBe('read_only');
+  }
+});
+
 it('keeps the kitchen by hand free, and covers its time and money savers with the same trial', () => {
   const ended = accessNow({ trial_started: BEGAN, unlocked: false }, at('2046-06-01T00:00:00Z'));
   const fresh = accessNow({ trial_started: null, unlocked: false }, at(BEGAN));

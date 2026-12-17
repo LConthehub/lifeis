@@ -92,6 +92,22 @@ await budget.getByRole('button', { name: 'Paid', exact: true }).click(); await w
 totals = (await page.locator('[data-budget-totals]').innerText()).replace(/\s+/g, ' ');
 say('paying more than planned shows it running over: ' + totals, /Spent so far \$52\.00/.test(totals) && /Over by \$7\.00/.test(totals) && /planned \$45\.00/.test(await budget.innerText()));
 await page.screenshot({ path: shots + '/app-project-budget.png', fullPage: true });
+// ---------- a prep reminder, made while the trial runs ----------
+await page.goto(base + '/recipes'); await wait(1200);
+await page.getByRole('button', { name: '+ New' }).click(); await wait(400);
+form = page.getByRole('dialog');
+await form.getByLabel('Name *').fill('Sunday chicken');
+await form.getByLabel(/^Ingredients/).fill('1 chicken');
+await form.getByRole('button', { name: 'Save' }).click(); await wait(1500);
+if (!(await page.locator('[data-section="prep"]').count())) { await page.getByText('Sunday chicken').first().click(); await wait(1200); }
+const chicken = page.url();
+const prep = page.locator('[data-section="prep"]');
+await prep.getByRole('button', { name: 'Add' }).click(); await wait(400);
+await page.getByRole('dialog').getByRole('button', { name: '+ Add a prep step' }).click();
+await page.getByRole('dialog').getByLabel('What to do').fill('Thaw the chicken');
+await page.getByRole('dialog').getByRole('button', { name: 'Save' }).click(); await wait(900);
+say('during the trial a prep reminder is kept, with nothing about taking it off', /Thaw the chicken/.test(await prep.innerText()) && (await page.locator('[data-prep-off]').count()) === 0);
+await page.goto(here); await wait(1200);
 await page.evaluate(() => window.lifeisDevice.saved());
 
 // ---------- fifteen days later ----------
@@ -113,6 +129,18 @@ await form.getByLabel(/^Ingredients/).fill('3 leeks\n1 tbsp butter');
 await form.getByLabel(/^Method/).fill('Slice the leeks.\n\nSoften them in the butter.');
 await form.getByRole('button', { name: 'Save' }).click(); await wait(1500);
 say('the kitchen still works as before', /Still free soup/.test(await text()));
+
+// ---------- prep reminders after the trial: not changed, but never stuck on ----------
+await page.goto(chicken); await wait(1500);
+await prep.getByRole('button', { name: 'Change' }).click(); await wait(500);
+say('changing prep reminders after the trial opens the short note', /Setting prep reminders is part of the unlock/.test(await page.locator('[data-paid-note]').innerText()));
+await page.keyboard.press('Escape'); await wait(400);
+await page.screenshot({ path: shots + '/trial-prep-ended.png' });
+await page.locator('[data-prep-off]').click(); await wait(900);
+say('but they can always be taken off', !/Thaw the chicken/.test(await prep.innerText()) && (await page.locator('[data-prep-off]').count()) === 0);
+await page.reload(); await wait(2000);
+say('and they stay off', !/Thaw the chicken/.test(await prep.innerText()));
+await page.goto(base + '/recipes'); await wait(1200);
 
 // ---------- cooking mode after the trial: part of the unlock, said in words, and checked only when it opens ----------
 await page.setViewportSize({ width: 375, height: 812 });

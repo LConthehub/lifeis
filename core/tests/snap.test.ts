@@ -112,3 +112,9 @@ it('the pantry shows the tag and takes a hand fix on the food', async () => {
   expect((await k.listPantry()).items[0]).toMatchObject({ snap: 'yes', snap_fix: null });
   await expect(shop.setFoodSnap(999, 'yes')).rejects.toMatchObject({ status: 404 });
 });
+
+it('Spanish words are read whole: a name or a place is not a drink or a food', () => {
+  for (const no of ['vino tinto de España', 'cerveza Campana', 'licor de chocolate', 'ron', 'ron añejo', 'botella de ron']) expect([no, snapRule(no)]).toEqual([no, 'no']);
+  for (const yes of ['helado de ron', 'vinagre de vino', 'extracto de ron', 'cerveza sin alcohol', 'cerveza de jengibre', 'pan de cerveza']) expect([yes, snapRule(yes)]).toEqual([yes, 'yes']);
+  for (const name of ["Uncle Ron's BBQ sauce", "Ron's eggs"]) expect([name, snapRule(name)]).not.toEqual([name, 'no']);
+});

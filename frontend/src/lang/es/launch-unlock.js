@@ -15,6 +15,7 @@ export default {
   'Cooking mode': 'El modo de cocina',
   'Printing recipes': 'Imprimir recetas',
   'Keeping prices': 'Guardar precios',
+  'Setting prep reminders': 'Poner recordatorios de preparación',
   'Scanning groceries': 'Escanear las compras',
   'A budget for the trip': 'El presupuesto para la compra',
   'Adding up a trip': 'Sumar una compra',

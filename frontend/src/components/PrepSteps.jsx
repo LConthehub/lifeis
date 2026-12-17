@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import axios from 'axios';
 import Modal, { Field, inputClass, buttonClass, quietButtonClass, cardClass, errorMessage } from './ui';
+import { useFeatureGate } from './PaidGate';
 import { t } from '../lang.js';
 
 /**
@@ -56,6 +57,7 @@ export function PrepEditor({ steps, onChange }) {
 export function RecipePrep({ recipeId }) {
   const [steps, setSteps] = useState(null);
   const [editing, setEditing] = useState(false);
+  const gate = useFeatureGate();
   const load = () => axios.get(`/api/prep/recipes/${recipeId}`).then(({ data }) => setSteps(data)).catch(() => setSteps([]));
   useEffect(() => { load(); }, [recipeId]); // eslint-disable-line react-hooks/exhaustive-deps
   if (steps === null) return null;
@@ -63,8 +65,10 @@ export function RecipePrep({ recipeId }) {
     <section className={cardClass} data-section="prep">
       <div className="mb-1 flex items-center gap-2">
         <h2 className="flex-1 font-semibold text-life-800 dark:text-life-50">{t('Prep reminders')}</h2>
-        <button type="button" onClick={() => setEditing(true)} className={`${quietButtonClass} min-h-[44px]`}>{steps.length ? t('Change') : t('Add')}</button>
+        {gate.ended && steps.length > 0 && <TakeOff address={`/api/prep/recipes/${recipeId}`} onDone={() => setSteps([])} />}
+        <button type="button" onClick={gate.run(t('Setting prep reminders'), () => setEditing(true))} className={`${quietButtonClass} min-h-[44px]`}>{steps.length ? t('Change') : t('Add')}</button>
       </div>
+      {gate.note}
       {steps.length === 0
         ? <p className="text-sm text-gray-500 dark:text-life-300">{t('Things to do ahead, like thawing the chicken the night before. Each time this recipe is on the week, Life Is reminds you.')}</p>
         : <ul className="space-y-1 text-sm text-gray-800 dark:text-life-50">{steps.map((s) => <li key={s.id}>{stepLine(s)}</li>)}</ul>}
@@ -76,6 +80,13 @@ export function RecipePrep({ recipeId }) {
       )}
     </section>
   );
+}
+
+/** In the phone app after the trial: steps can't be changed one by one, but they can always be taken off, so a reminder is never stuck on. */
+function TakeOff({ address, onDone }) {
+  const [error, setError] = useState('');
+  const off = () => axios.put(address, { steps: [] }).then(onDone).catch((err) => setError(errorMessage(err, t("Couldn't save"))));
+  return <>{error && <span className="text-sm text-red-600">{error}</span>}<button type="button" onClick={off} className={`${quietButtonClass} min-h-[44px]`} data-prep-off>{t('Remove all')}</button></>;
 }
 
 function SaveSteps({ start, address, onSaved, hint }) {
@@ -104,6 +115,7 @@ export function MealPrep({ meal, onDone }) {
   const [eat, setEat] = useState('');
   const [steps, setSteps] = useState([]);
   const [error, setError] = useState('');
+  const gate = useFeatureGate();
   useEffect(() => {
     axios.get(`/api/prep/meals/${meal.id}`).then(({ data }) => { setInfo(data); setEat(data.eat_time || ''); setSteps(data.steps.map(fromServer)); }).catch(() => setError(t("Couldn't load this meal")));
   }, [meal.id]);
@@ -130,7 +142,8 @@ export function MealPrep({ meal, onDone }) {
           <ul className="mt-1 space-y-0.5 text-gray-700 dark:text-life-100">{info.recipe_steps.map((s) => <li key={s.id}>{stepLine(s)}</li>)}</ul>
         </div>
       )}
-      <p className="font-medium text-life-800 dark:text-life-50">{t('Just for this time')}</p>
+      <p className="flex items-center gap-2 font-medium text-life-800 dark:text-life-50"><span className="flex-1">{t('Just for this time')}</span>
+        {gate.ended && info.steps.length > 0 && <TakeOff address={`/api/prep/meals/${meal.id}`} onDone={onDone} />}</p>
       <PrepEditor steps={steps} onChange={setSteps} />
       {error && <p className="text-sm text-red-600">{error}</p>}
       <div className="flex justify-end"><button type="submit" className={`${buttonClass} min-h-[44px]`}>{t('Save')}</button></div>

@@ -97,7 +97,7 @@ export async function deviceAnswers(db, outside = {}, held = null, extras = {}) 
       if (!route) throw new Refusal(405, 'Method not allowed');
       // The parts the unlock covers: the trial begins at the first thing written, and once it has ended they
       // can be read but not changed. Nothing is ever hidden.
-      const allowed = decide(access(), method, path);
+      const allowed = decide(access(), method, path, body && typeof body === 'object' ? body : undefined);
       if (allowed === 'read_only') throw new Refusal(402, ENDED_MESSAGE);
       reply = await route[2]({
         path, query: url.searchParams, id: Number(route[1].exec(path)[1] ?? 0), body: body && typeof body === 'object' ? body : {},

@@ -99,10 +99,12 @@ export const ENDED_MESSAGE = `The free trial of this part of Life Is has ended. 
  * What to do with one request: 'go', 'start' (go, and the trial begins now), or 'read_only' (refuse: the
  * trial has ended and this would change something).
  */
-export function decide(access: Access, method: string, path: string): 'go' | 'start' | 'read_only' {
+export function decide(access: Access, method: string, path: string, body?: Record<string, unknown>): 'go' | 'start' | 'read_only' {
   if (access.state === 'unlocked' || !isPaidPath(path) || method === 'GET') return 'go';
   // Taking a leftover or a batch of jars off the list is finishing with it, not using the tool.
   if (method === 'DELETE' && path.startsWith('/api/kitchen/')) return 'go';
+  // Taking every prep reminder off a recipe or a meal is the only way to stop them, so it always works.
+  if (method === 'PUT' && path.startsWith('/api/prep/') && body && Object.keys(body).length === 1 && Array.isArray(body.steps) && body.steps.length === 0) return 'go';
   if (access.state === 'unstarted') return 'start';
   return access.state === 'ended' ? 'read_only' : 'go';
 }

@@ -16,7 +16,7 @@
  * or tablet types) work the same as straight ones.
  *
  * Accents and capitals do not matter: "jamon" finds "Jamón", "sandwich" finds "Sándwich", "jamón" finds "jamon", and "n"
- * finds "ñ". `foldText()` does this in code and `foldSql()` does the same inside SQL with nested replace() calls (no custom
+ * finds "ñ". `foldText()` does this in code and `globOf()` does the same inside SQL with GLOB's letter sets (no custom
  * SQL function: the server's SQLite and the phone's both run it as it is). Both read one table, so they always agree.
  */
 import type { Value } from './db.ts';
@@ -48,15 +48,28 @@ export function foldText(text: string): string {
   return out;
 }
 
+/** For each plain letter, every way it may be written: small, capital and accented ("n" is n, N, ñ and Ñ). */
+const WRITTEN = new Map<string, string>();
+for (const [from, to] of FOLD) WRITTEN.set(to, (WRITTEN.get(to) ?? '') + from);
+
 /**
- * The same folding for a SQL expression (a column): lower case, accents taken off. Safe on text from any SQLite.
- * Most text has no accents, and then its length in bytes is its length in letters: that text skips the replacing, which is slow.
+ * The same folding for SQL: a GLOB pattern that finds this text anywhere, each letter standing for every way it may be
+ * written. The text being searched is read once, as it is, so this costs no more than a LIKE (taking the accents off each
+ * column with REPLACE made a search of a few thousand things take seconds). *, ? and [ typed by a person mean themselves.
  */
-export function foldSql(expression: string): string {
-  let sql = expression;
-  for (const [from, to] of FOLD) sql = `REPLACE(${sql}, '${from}', '${to}')`;
-  return `(CASE WHEN LENGTH(CAST(${expression} AS BLOB)) = LENGTH(${expression}) THEN LOWER(${expression}) ELSE LOWER(${sql}) END)`;
+export function globOf(word: string): string {
+  let out = '*';
+  for (const ch of foldText(word)) {
+    if (ch === '*' || ch === '?' || ch === '[') { out += `[${ch}]`; continue; }
+    const capital = ch.toUpperCase();
+    const ways = ch + (capital !== ch && [...capital].length === 1 ? capital : '') + (WRITTEN.get(ch) ?? '');
+    out += [...ways].length > 1 ? `[${ways}]` : ch;
+  }
+  return `${out}*`;
 }
+
+/** A column that has the text in it: pair its ? with `globOf(word)`. */
+export const foundIn = (column: string) => `COALESCE(${column}, '') GLOB ?`;
 
 /** The most words in one search, as before, and the most ORs. */
 const MOST_TERMS = 6;
@@ -138,12 +151,10 @@ export function matchesSearch(query: SearchQuery, ...texts: (string | null | und
   return query.clauses.some((c) => c.must.every(has) && !c.not.some(has));
 }
 
-/** % and _ mean "anything" to LIKE; typed by a person they mean themselves. */
-export const likeOf = (word: string) => `%${foldText(word).replace(/[\\%_]/g, (c) => `\\${c}`)}%`;
-
 /** One word or phrase found in any of the columns. */
 export function anyColumn(columns: string[], term: string): { sql: string; args: Value[] } {
-  return { sql: `(${columns.map((c) => `${foldSql(`COALESCE(${c}, '')`)} LIKE ? ESCAPE '\\'`).join(' OR ')})`, args: columns.map(() => likeOf(term)) };
+  const pattern = globOf(term);
+  return { sql: `(${columns.map(foundIn).join(' OR ')})`, args: columns.map(() => pattern) };
 }
 
 /**
