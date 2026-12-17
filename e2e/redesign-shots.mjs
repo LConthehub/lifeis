@@ -125,7 +125,7 @@ try {
   await page.goto(demo.base + '/'); await page.getByRole('button', { name: 'Try the demo' }).click(); await page.waitForTimeout(2000);
   await page.goto(demo.base + '/settings'); await page.waitForTimeout(1200);
   const look = page.locator('#look');
-  check('Settings has a Look section with Light, Dark and Same as this device', (await look.getByRole('radio').count()) === 3 && (await look.innerText()).includes('Same as this device'));
+  check('Settings has a Look section with Light, Dark and Same as this device', (await look.locator('[data-look-choices]').getByRole('radio').count()) === 3 && (await look.innerText()).includes('Same as this device'));
   check('nothing chosen follows the device (light device: light)', !(await dark()) && await look.getByRole('radio', { name: 'Same as this device' }).isChecked());
   await look.getByRole('radio', { name: 'Dark' }).check(); await page.waitForTimeout(300);
   check('choosing Dark makes it dark at once', await dark());

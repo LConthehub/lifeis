@@ -3,10 +3,10 @@
    stripe is the app's own (components/Art.jsx). Which section heading takes the first color and which the second is set
    by components/look.js. All of it is for the screen only: printouts keep their own styles (index.css). */
 
-/* Rust, orange and gold, 7px each, with 2px of the bar's brown between them. */
+/* Rust, orange and gold (colors.css), 7px each, with 2px of the bar's brown between them. */
 .look-stripe {
   height: 25px;
-  background: linear-gradient(180deg, #9c4a1c 0 7px, #5f361b 7px 9px, #ee6a2c 9px 16px, #5f361b 16px 18px, #f2c534 18px 25px);
+  background: linear-gradient(180deg, var(--stripe-1) 0 7px, var(--bar) 7px 9px, var(--stripe-2) 9px 16px, var(--bar) 16px 18px, var(--stripe-3) 18px 25px);
 }
 
 @media screen {
@@ -47,6 +47,18 @@
     --look-second: #f9d27a; --look-second-shade: #2f6b2a;
     --look-shadow-size: 1px 2px 0; --look-box-shadow-size: 1px 2px 0;
   }
+  /* Azalea Swamp Princess (colors.css): light has an azalea page title (24px, so 3 to 1 is enough: it is 3.5) and cypress
+     section headings, both with a blush shadow; dark has an azalea title and firefly section headings, with a dusk shadow. */
+  [data-colors='azalea'] {
+    --look-title: #D94F87; --look-title-shade: #F6C4D6;
+    --look-first: #2F4A3A; --look-first-shade: #F6C4D6;
+    --look-second: #2F4A3A; --look-second-shade: #F6C4D6;
+  }
+  [data-colors='azalea'].dark {
+    --look-title: #F06BA0; --look-title-shade: #5E2A43;
+    --look-first: #F2D16B; --look-first-shade: #5E2A43;
+    --look-second: #F2D16B; --look-second-shade: #5E2A43;
+  }
   [data-look] h1:not(.text-sm):not(.pf *) { color: var(--look-title); text-shadow: var(--look-shadow-size) var(--look-title-shade); }
   [data-look] h2:not(.text-xs):not(.text-sm):not(.pf *) { color: var(--look-first); text-shadow: var(--look-box-shadow-size) var(--look-first-shade); }
   [data-look] h2[data-tone='plum']:not(.text-xs):not(.text-sm):not(.pf *) { color: var(--look-second); text-shadow: var(--look-box-shadow-size) var(--look-second-shade); }
@@ -56,7 +68,7 @@
   :root:not(.dark) [data-look] .app-box { border-radius: 20px; box-shadow: none; }
   :root:not(.dark) [data-home] .app-box [class*='divide-'] > * { border-width: 0; }
   /* Dark boxes are a little lighter than the app's usual dark box, so they stand off the page (owner, Dec 12, 2026). */
-  .dark [data-look] .app-box { background-color: #4a301b; } /* no lighter: the app's faintest text (#c29a68) must stay 4.5 to 1 on it */
+  .dark [data-look] .app-box { background-color: var(--dark-box); } /* no lighter: the app's faintest text (#c29a68) must stay 4.5 to 1 on it */
 
   /* No boxes inside boxes (every page, `data-flat` on the app page root in App.jsx; a spot that must keep its box takes `data-keep-box`): the group card is the one box. Inside it, an
      inner card or bordered panel becomes a plain section: no border, ring, fill or rounded corners, just space and a
@@ -76,11 +88,10 @@
   [data-flat] .app-box :is(li, div, p, section)[class*='rounded-xl'][class*='bg-life-50']:not([data-keep-box]),
   [data-flat] .app-box li[class*='rounded-lg'][class*='border-life-100']:not([data-keep-box]) {
     background: none; box-shadow: none; border-radius: 0; border-width: 1px 0 0 0;
-    border-style: solid; border-color: #e8dcc4; padding: 12px 0 0 0;
+    border-style: solid; border-color: var(--divider); padding: 12px 0 0 0;
   }
   .dark [data-flat] .app-box :is(li, div, p, section)[class*='rounded-lg'][class*='bg-life-50']:not([data-keep-box]),
   .dark [data-flat] .app-box :is(li, div, p, section)[class*='rounded-xl'][class*='bg-life-50']:not([data-keep-box]),
-  .dark [data-flat] .app-box li[class*='rounded-lg'][class*='border-life-100']:not([data-keep-box]) { border-color: #6b4a2b; }
-  [data-flat] .app-box [data-calm] { border-style: solid; border-color: #e8dcc4; }
-  .dark [data-flat] .app-box [data-calm] { border-color: #6b4a2b; }
+  .dark [data-flat] .app-box li[class*='rounded-lg'][class*='border-life-100']:not([data-keep-box]) { border-color: var(--divider); }
+  [data-flat] .app-box [data-calm] { border-style: solid; border-color: var(--divider); }
 }

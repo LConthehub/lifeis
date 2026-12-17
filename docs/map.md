@@ -646,6 +646,17 @@ Is with an API key, over the same `/api/...` addresses the pages use. It changes
 - The look's stripe, headings and soft boxes are in `frontend/src/look.css`: headings and boxes change under any element
   with `data-look`, the box itself is `cardClass` in `frontend/src/components/ui.jsx` (marked `app-box`), and
   `frontend/src/components/look.js` makes section headings take turns, green then plum.
+- Colors: every Tailwind color is `rgb(var(--c-NAME))`, with the values in `frontend/src/colors.css` (the usual browns
+  first, then Azalea Swamp Princess under `[data-colors='azalea']`, light and dark). A few colors that are not Tailwind
+  names (the top bar, field edges, the stripe, dividers, the ticker) are `--bar`, `--field-edge`, `--stripe-1`... in the
+  same file. `frontend/public/theme.js` puts `data-colors` on `<html>` from `lifeis.colors` in the browser's storage, so
+  the right colors show from the first moment; the choice is in Settings, Look, Colors. On the phone, Azalea Swamp
+  Princess follows the one-time unlock (`colorsOpen` in `frontend/src/colors.js`): open during the trial and once
+  unlocked; if the trial ends without an unlock, the pick is kept but `lifeis.colors-held` brings the browns back. A Life Is
+  someone hosts has no unlock, so it is always open. Azalea's colors are used for what reads clearly: in light, buttons
+  and the top bar are cypress green and azalea pink is for big headings, ticks and the stripe; in dark, the main button
+  is azalea pink with swamp-night words. Pictures, a contrast check, and the same pictures in the browns to hold against
+  older ones: `node e2e/azalea-shots.mjs`.
 - Pictures are only the owner's own files, listed in `frontend/src/art.js`. A slot with no file shows nothing.
 - Printing: `frontend/src/print` (`PrintFrame.jsx`, `printStyle.js`, the sheets). The trial line stays off paper.
 - Tests: `core/tests/zine.test.ts`, `printParts.test.ts`. Walk-throughs: `printouts`, `filled-prints`,

@@ -107,6 +107,7 @@ import CookingView from './components/CookingView';
 import { clearKept, heldRanOut, holdForSignOut, useHeldCooking, wipePlaces } from './cookingKeep';
 import { IDLE_NOTICE, coverState, finishSignOut, hideNowOn, markSignOutPending, onOtherTabs, resetUse, setCoverState, shield, signOutPending, tellOtherTabs } from './screenGuard';
 import { onDevice } from './where';
+import { watchColorsAccess } from './colors.js';
 
 /** The phone app keeping its own data, and the demo that runs in a browser: no sign-in, so Hide now only covers the screen. */
 const deviceOnly = () => onDevice() || isBrowserDemo;
@@ -224,6 +225,8 @@ export default function App() {
     if (!deviceOnly() && signOutPending()) finish();
     else check();
   }, [check, finish]);
+  // The paid colors (Settings > Look) are put away on the phone once its free trial has ended, and come back once unlocked.
+  useEffect(() => watchColorsAccess(), []);
   // A name saved in Settings shows at once, without signing out.
   useEffect(() => { window.addEventListener('lifeis:name-changed', check); return () => window.removeEventListener('lifeis:name-changed', check); }, [check]);
   useEffect(() => {
