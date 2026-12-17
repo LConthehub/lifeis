@@ -116,3 +116,27 @@ it('keeps check-ins, checkups, the incident log and jottings free, even after th
   // Jot it down (a line on the front page) does not begin the trial.
   expect(decide(accessNow({ trial_started: null, unlocked: false }, at(BEGAN)), 'POST', '/api/jottings')).toBe('go');
 });
+
+it('keeps the kitchen by hand free, and covers its time and money savers with the same trial', () => {
+  const ended = accessNow({ trial_started: BEGAN, unlocked: false }, at('2046-06-01T00:00:00Z'));
+  const fresh = accessNow({ trial_started: null, unlocked: false }, at(BEGAN));
+  const free: [string, string][] = [
+    ['POST', '/api/kitchen/recipes'], ['PUT', '/api/kitchen/recipes/4'], ['POST', '/api/kitchen/recipes/from-web'], ['POST', '/api/kitchen/recipes/read'], ['POST', '/api/kitchen/recipes/import'],
+    ['POST', '/api/kitchen/recipes/file/read'], ['POST', '/api/kitchen/recipes/4/cooked'], ['PUT', '/api/kitchen/recipes/4/star'], ['POST', '/api/kitchen/plan'], ['POST', '/api/kitchen/plan/copy'],
+    ['POST', '/api/kitchen/plan/templates'], ['POST', '/api/kitchen/meal-names'], ['POST', '/api/kitchen/grocery'], ['POST', '/api/kitchen/grocery/4/tick'], ['POST', '/api/kitchen/grocery/from-plan'],
+    ['POST', '/api/kitchen/grocery/paste'], ['POST', '/api/kitchen/grocery/from-pantry-low'], ['POST', '/api/kitchen/next-trip'], ['PUT', '/api/kitchen/pantry'], ['POST', '/api/kitchen/pantry/4/move'],
+    ['POST', '/api/kitchen/pantry/4/batch'], ['PUT', '/api/kitchen/allergies/watch'], ['PUT', '/api/shopping/snap'], ['PUT', '/api/shopping/snap-fix/4'], ['PUT', '/api/shopping/snap-food/4'],
+    // Finishing with what is already there.
+    ['POST', '/api/kitchen/leftovers/4/close'], ['DELETE', '/api/kitchen/leftovers/4'], ['POST', '/api/kitchen/pantry/preserving/4/open-one'], ['DELETE', '/api/kitchen/pantry/preserving/4'], ['POST', '/api/kitchen/pantry/scan/undo'],
+  ];
+  for (const [method, path] of free) expect([path, decide(ended, method, path), decide(fresh, method, path)]).toEqual([path, 'go', 'go']);
+  const paid: [string, string][] = [
+    ['POST', '/api/kitchen/recipes/file'], ['POST', '/api/kitchen/mealboard'], ['POST', '/api/kitchen/mealboard/paste'], ['POST', '/api/kitchen/book-import/save'], ['POST', '/api/kitchen/two-weeks/put'],
+    ['POST', '/api/kitchen/leftovers'], ['PUT', '/api/kitchen/leftovers/4'], ['POST', '/api/kitchen/grocery/note/read'], ['POST', '/api/kitchen/pantry/scan'], ['POST', '/api/kitchen/pantry/preserving'],
+    ['POST', '/api/kitchen/pantry/preserving/4/seal'], ['PUT', '/api/prep/meals/4'], ['PUT', '/api/prep/recipes/4'], ['POST', '/api/shopping/coupons'], ['POST', '/api/shopping/stores'], ['POST', '/api/shopping/prices'],
+  ];
+  for (const [method, path] of paid) {
+    expect([path, decide(ended, method, path), decide(fresh, method, path)]).toEqual([path, 'read_only', 'start']);
+    expect(decide(ended, 'GET', path)).toBe('go');
+  }
+});

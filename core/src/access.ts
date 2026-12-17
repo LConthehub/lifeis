@@ -1,7 +1,9 @@
 /**
  * What is free and what the one-time unlock covers, when Life Is keeps everything on the device.
  *
- * Free for good: the kitchen (recipes, the week, groceries, the pantry) and backups.
+ * Free for good: the kitchen by hand (recipes, up to FREE_RECIPES of them, the week, groceries, the pantry, the allergy check,
+ * SNAP tags) and backups. The kitchen's time and money savers (PAID_KITCHEN below) are covered by the unlock, with the same
+ * 14 days to try them (owner, Dec 12 and Dec 17, 2026). The recipe limit is not lifted by the trial; recipeLimit.ts keeps it.
  * Covered by the unlock: everything else kept on the device (the house manual, home lab, shopping, cooking, keys and recalls included, shared costs and savings pots too, and routines: making and changing them. Ticking a
  * step, or finishing a time, lives under /api/routine-day and stays free after the trial, so a routine can always be used). Each of those can be tried for 14 days, counted
  * from the first time something is written in one of them. Check-ins, checkups, the incident log and jottings stay free:
@@ -20,6 +22,23 @@ export const TRIAL_DAYS = 14;
 export const PRICE = '$14.99';
 /** The first part of an address (/api/<this>/…) for each part the unlock covers. */
 export const PAID_PARTS = ['things', 'garden', 'projects', 'plans', 'calendar', 'media', 'mail', 'money', 'assistant', 'routines', 'measures', 'manual', 'home-services', 'shopping', 'cooking', 'keys', 'recalls', 'medicines', 'care', 'splits', 'pots', 'family-screen'] as const;
+
+/**
+ * The kitchen's time and money savers, by address: what adds or changes something with them. Finishing with what is already there
+ * (a leftover eaten, a jar opened, a scan taken back) stays free, so nothing a person entered is ever stuck.
+ */
+const PAID_KITCHEN: readonly RegExp[] = [
+  /^\/api\/kitchen\/(recipes\/file|mealboard|mealboard\/paste)$/,              // many recipes from a file or another app
+  /^\/api\/kitchen\/book-import(\/save)?$/,                                      // a page of a cookbook by photo
+  /^\/api\/kitchen\/two-weeks\/(gaps|put)$/,                                     // plan two weeks
+  /^\/api\/kitchen\/leftovers(\/[0-9]+)?$/,                                      // leftovers
+  /^\/api\/kitchen\/grocery\/note\/read$/,                                      // a handwritten note by photo
+  /^\/api\/kitchen\/pantry\/scan$/,                                             // scan to add
+  /^\/api\/kitchen\/pantry\/preserving(\/[0-9]+(\/(seal|next-year))?|\/supplies)?$/, // canning and preserving
+  /^\/api\/prep\//,                                                             // prep and thaw reminders
+];
+/** In /api/shopping, what the owner kept free: SNAP tags. Prices, trips, stores and coupons are covered. */
+const FREE_SHOPPING = /^\/api\/shopping\/snap(-fix|-food)?(\/[0-9]+)?$/;
 
 export type Held = { trial_started: string | null; unlocked: boolean };
 export type Access = {
@@ -60,6 +79,8 @@ export function isPaidPath(path: string): boolean {
   if (path === '/api/splits/preview') return false;
   // Closing the after-trip card changes no money, so it can always be put away.
   if (/^\/api\/shopping\/trips\/[0-9]+\/dismiss$/.test(path)) return false;
+  if (FREE_SHOPPING.test(path)) return false;
+  if (PAID_KITCHEN.some((one) => one.test(path))) return true;
   // A short request from Siri, Google or a link belongs to the part of Life Is it touches.
   const action = /^\/api\/actions\/([a-z-]+)/.exec(path)?.[1];
   if (action) return ACTION_LIST.find((a) => a.id === action)?.part !== 'kitchen';
@@ -80,6 +101,8 @@ export const ENDED_MESSAGE = `The free trial of this part of Life Is has ended. 
  */
 export function decide(access: Access, method: string, path: string): 'go' | 'start' | 'read_only' {
   if (access.state === 'unlocked' || !isPaidPath(path) || method === 'GET') return 'go';
+  // Taking a leftover or a batch of jars off the list is finishing with it, not using the tool.
+  if (method === 'DELETE' && path.startsWith('/api/kitchen/')) return 'go';
   if (access.state === 'unstarted') return 'start';
   return access.state === 'ended' ? 'read_only' : 'go';
 }
