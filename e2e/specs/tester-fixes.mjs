@@ -17,9 +17,13 @@ let release;
 const held = new Promise((done) => { release = done; });
 await page.route('**/api/auth/status', async (route) => { await held; await route.continue(); });
 await page.goto(base + '/'); await page.waitForTimeout(800);
-check('while Life Is opens, the screen says so', await page.getByText('Opening…').isVisible());
+check('while Life Is opens, the screen says so, in the phone\'s own Spanish', await page.getByText('Abriendo…').isVisible());
 await page.screenshot({ path: `${shots}/tester-opening.png` });
 release();
+// Someone who picks English on a phone set to Spanish gets English all through, dates too.
+await page.waitForTimeout(800);
+await page.evaluate(() => window.localStorage.setItem('lifeis.language', 'en'));
+await page.reload(); await page.waitForTimeout(1500);
 
 await page.getByRole('textbox').first().fill('trial');
 await page.locator('input[type=password]').fill('trial-only-password-8021');

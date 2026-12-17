@@ -154,7 +154,7 @@ const pantryBox = box.getByRole('checkbox', { name: /^It may change pantry amoun
 check('the form has both boxes, adding checked and pantry amounts off', await addBox.isChecked() && !(await pantryBox.isChecked()));
 check('the pantry box says what it allows, and that it never removes an item', /It can set how much of something is in your pantry, or mark it used up\. It never removes an item\./.test(flat(await box.innerText())));
 const formText = flat(await box.innerText());
-check('the line under "It may add things" is short, and says it can move pantry items to the trash', formText.includes('It can add a grocery line, an event, a reminder, a list title, a meal, a recipe or pantry items, and move pantry items to your trash.') && !/title on one of your own lists/.test(formText), formText.slice(0, 400));
+check('the line under "It may add things" is short, and says it can move pantry items to the trash', formText.includes('It can add a grocery line, an event, a reminder, a list title, a meal, a recipe, pantry items, a thing, a project, a jotting or spending, and move pantry items to your trash.') && !/title on one of your own lists/.test(formText), formText.slice(0, 400));
 const trashBox = box.getByRole('checkbox', { name: /^It may move pantry items to the trash/ });
 check('the trash box sits under "It may add things", checked, and says they wait 30 days', await trashBox.isChecked() && /They stay in your trash for 30 days, where you can bring them back\. Your AI app asks you first\./.test(formText));
 const how = box.locator('form [data-how]');

@@ -5,7 +5,7 @@ const PASS = 'trial-only-password-8031';
 const browser = await chromium.launch({ ...browserChoice, headless: true });
 const bad = [];
 const say = (what, ok) => console.log((ok ? 'ok   ' : 'FAIL ') + what);
-const EXPECTED = ['your-name', 'life', 'parts', 'tags', 'snap', 'allergies', 'mail-page', 'look', 'reminders', 'calendar-link', 'busy-link', 'other-calendars', 'assistant', 'ai-apps', 'weather', 'mail', 'bank', 'lookups', 'recalls', 'photos', 'media', 'recipe-web', 'idle', 'hide-now', 'password', 'security', 'single-sign-on', 'keys', 'household', 'people', 'sign-out', 'last-copy', 'your-files', 'recipe-books', 'recipes-out', 'what-sends', 'backup-copy', 'restore-backup', 'trash', 'webhooks', 'api-keys', 'homebox-in'];
+const EXPECTED = ['your-name', 'life', 'parts', 'tags', 'snap', 'allergies', 'mail-page', 'look', 'reminders', 'calendar-link', 'busy-link', 'other-calendars', 'assistant', 'ai-apps', 'hide-ai', 'weather', 'mail', 'bank', 'lookups', 'recalls', 'photos', 'media', 'recipe-web', 'idle', 'hide-now', 'password', 'security', 'single-sign-on', 'keys', 'household', 'people', 'sign-out', 'last-copy', 'your-files', 'recipe-books', 'recipes-out', 'what-sends', 'backup-copy', 'restore-backup', 'trash', 'webhooks', 'api-keys', 'homebox-in'];
 
 async function signedIn(width, height) {
   const context = await browser.newContext({ viewport: { width, height } });
@@ -46,7 +46,7 @@ say('Connections has small headings: ' + (await wide.locator('[data-settings-und
 say('Connections lists Recall alerts right after Email', (await wide.locator('[data-settings-group] > div[id]').evaluateAll((all) => all.map((d) => d.id))).join(',').includes('mail,recalls'));
 say('What this app sends is one link to its page', await wide.locator('#what-sends a[data-what-sends]').isVisible() && (await wide.locator('#what-sends a[data-what-sends]').getAttribute('href')) === '/what-this-app-sends');
 await wide.goto(base + '/settings/ai'); await wide.waitForTimeout(1500);
-say('the AI group holds both parts, and both start Off', (await wide.locator('[data-settings-group] > div[id]').evaluateAll((all) => all.map((d) => d.id))).join(',') === 'assistant,ai-apps' && (await wide.locator('#assistant [data-service-row]').innerText()).includes('Off') && (await wide.locator('#ai-apps [data-service-row]').innerText()).includes('Off'));
+say('the AI group holds both parts, both start Off, and Hide AI is above them', (await wide.locator('[data-settings-group] > div[id]').evaluateAll((all) => all.map((d) => d.id))).join(',') === 'hide-ai,assistant,ai-apps' && (await wide.locator('#assistant [data-service-row]').innerText()).includes('Off') && (await wide.locator('#ai-apps [data-service-row]').innerText()).includes('Off'));
 await wide.goto(base + '/settings/tools'); await wide.waitForTimeout(1500);
 say('Your own tools holds webhooks and API keys', (await wide.locator('[data-settings-group] > div[id]').evaluateAll((all) => all.map((d) => d.id))).join(',') === 'webhooks,api-keys' && (await wide.locator('[data-settings-jump]').count()) === 0);
 for (const old of ['assistant', 'ai-apps', 'webhooks', 'api-keys']) {

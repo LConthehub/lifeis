@@ -170,7 +170,7 @@ say('Settings says which model reads photos', /photos read by claude-sonnet-5-5/
 await card.getByRole('button', { name: 'Change' }).click(); await wait(400);
 say('the setup has a model for photos and a Media part', await card.locator('[data-photo-model]').isVisible() && (await card.locator('[data-photo-model]').inputValue()) === 'claude-sonnet-5-5' && /Media/.test(await card.innerText()));
 await card.getByText('How this works', { exact: true }).first().click(); await wait(300);
-say('what it sends (behind How this works) mentions the chat and the Yes', /last few questions and answers/.test(await card.innerText()) && /only your Yes adds it/.test(await card.innerText()));
+say('what it sends (behind How this works) mentions the chat and the Yes', /last few questions and answers/.test(await card.innerText()) && /only your Yes does it/.test(await card.innerText()));
 await card.locator('[data-photo-model]').scrollIntoViewIfNeeded();
 await page.screenshot({ path: shots + '/claude-chat-settings-375.png' });
 console.log(bad.length ? 'PROBLEMS SEEN:\n' + [...new Set(bad)].join('\n') : 'no page errors');
