@@ -5,7 +5,7 @@ You can change any words below. The page's look and layout are not in this file.
 
 What you may change: the text after each "name:", and the text of each "- " card line.
 What must stay:
-  - Each "## name" heading (hero, menu, ticker, what, search, pictures, yours, price, demo, closing, footer).
+  - Each "## name" heading (hero, menu, ticker, what, search, pictures, yours, price, get, follow, demo, closing, footer).
   - Each "name:" at the start of a line (the part before the colon).
   - On a card line, the " | " between the parts (a space, a bar, a space), and the order of the parts.
   - Lines that start with two spaces and "- " belong to the card above them.
@@ -22,6 +22,7 @@ what: What it does
 yours: Your data
 price: Price
 guides: Guides
+get: Get it
 demo: Try the demo
 
 ## hero
@@ -87,6 +88,38 @@ intro: The kitchen is free for good. Everything else is free for 14 days, then $
   - Share it with the people you live with, each with their own sign-in, plus limited sign-ins for kids and helpers
   - A family screen for a shared tablet or computer: the week, the grocery list and where things are kept
   - Works with Home Assistant: chores, the grocery list and low pantry foods on your dashboard
+
+## get
+<!-- Where to get the app. The same words are on lifeis.living/get, the page the flyers' QR codes open.
+     "open: yes" shows a button to the store. "open: no" shows the "soon" words and no button.
+     Google Play: change "android open" to yes on the day the app is live for everyone, then rebuild. -->
+heading: Get Life Is
+intro: Free to try. The kitchen stays free for good, with no ads and no subscription.
+android: Android
+android soon: Coming soon to Google Play.
+android ready: Free to try on Google Play.
+android button: Get it on Google Play
+android address: https://play.google.com/store/apps/details?id=living.lifeis.app
+android open: no
+iphone: iPhone and iPad
+iphone soon: Coming to the App Store.
+iphone ready: Free to try on the App Store.
+iphone button: Get it on the App Store
+iphone address: none yet
+iphone open: no
+own: Your own computer
+own ready: Free, with every part included. Run it at home and open it from any browser.
+own button: See how
+own address: docs/getting-started
+
+## follow
+<!-- Places to follow Life Is. Cards: name | what is there | address.
+     A card whose address does not start with https:// is not shown anywhere yet. Put the real address in when the account is ready. -->
+heading: Follow along
+intro: What is new, how-tos, and a place to ask questions.
+- Reddit | Questions, ideas and what is new: r/lifeisliving | https://www.reddit.com/r/lifeisliving/
+- YouTube | Short how-to videos | address not set yet
+- Pinterest | Printables and kitchen ideas | address not set yet
 
 ## demo
 button: Try the demo
