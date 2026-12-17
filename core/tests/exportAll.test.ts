@@ -1,7 +1,8 @@
 /** Download everything, and bring it back in part by part: open files, only the person's own, nothing secret, never overwriting. */
 import { beforeEach, expect, it } from 'vitest';
 import type { Db } from '../src/db.ts';
-import { bringInDownload, bringInPictures, csvField, csvText, exportEverything, KINDS, lookAtDownload, makeZip, readZip, splitDownload, type PictureIn } from '../src/exportAll.ts';
+import { bringInDownload, bringInPictures, csvField, csvText, exportEverything, KINDS, lookAtDownload, makeZip, readmeSentences, readZip, splitDownload, type PictureIn } from '../src/exportAll.ts';
+import { SPANISH } from '../src/exportAllEs.ts';
 import { allergies } from '../src/allergens.ts';
 import { cookingMode } from '../src/cookingMode.ts';
 import { inventory } from '../src/inventory.ts';
@@ -786,7 +787,9 @@ it('a download from before the MealBoard parts still comes in, with the new part
 it('the newer ways a yearly plan finds its day, and coming back every few years, go out and come back', async () => {
   const mine = holidays(db, ana, clock);
   await mine.create({ name: 'Lantern night at the lake', rule: { kind: 'after', month: 11, day: 2, weekday: 2 } });
-  await mine.create({ name: 'Block party', rule: { kind: 'calendar', calendar: 'chinese', month: '2', day: 14, every: 3 } });
+  // A date kept on the Chinese calendar, which Life Is no longer offers for new ones, still goes out and comes back.
+  const party = await mine.create({ name: 'Block party', rule: { kind: 'fixed', month: 3, day: 21, every: 3 } });
+  await db.run("UPDATE holidays SET rule = 'manual', month = NULL, day_of_month = NULL, rule_kind = 'calendar', calendar = 'chinese', cal_month = '2', cal_day = 14 WHERE id = ?", [party.id]);
   await mine.create({ name: 'Family reunion', rule: { kind: 'fixed', month: 7, day: 4, every: 5 }, day: '2046-07-04' });
   const kept = await mine.list();
   const zip = (await exportEverything(db, ana, clock)).bytes;
@@ -1290,4 +1293,77 @@ it('a grown-ups-only title stays grown-ups only through the download, and a copy
   const back = await bringInDownload(db, other, bare, ['collection'], clock);
   for (const k of back.kinds) expect(k.ok, `${k.key}: ${k.problem}`).toBe(true);
   expect((await media(db, other, clock).list()).map((m) => m.grown_ups)).toEqual([false, false]);
+});
+
+// ==================== the download in Spanish ====================
+
+/** A file name or folder on its own needs no words (the spreadsheets keep their English names in every language). */
+const JUST_A_NAME = /^[\w-]+\.csv$|^[\w-]+\/$/;
+
+it('has a Spanish line for every English sentence the README can say, and none left over', () => {
+  const needed = readmeSentences().filter((english) => !JUST_A_NAME.test(english));
+  expect(needed.length).toBeGreaterThan(200);
+  expect(needed.filter((english) => !SPANISH[english]), 'English with no Spanish (add it to core/src/exportAllEs.ts)').toEqual([]);
+  expect(Object.keys(SPANISH).filter((english) => !needed.includes(english)), 'Spanish for an English line that is gone').toEqual([]);
+  // The holes ({today}, {names}) are the same in both, so nothing is lost when it is filled in.
+  for (const english of needed) expect((SPANISH[english]!.match(/\{\w+\}/g) ?? []).sort(), english).toEqual((english.match(/\{\w+\}/g) ?? []).sort());
+});
+
+it('writes the README in Spanish for es, changes nothing else, and any other language is English', async () => {
+  await fill(ana);
+  const english = await splitDownload((await exportEverything(db, ana, clock)).bytes);
+  const spanish = await splitDownload((await exportEverything(db, ana, clock, undefined, 'es')).bytes);
+  for (const other of ['ru', 'tr', '', 'fr', 'ES', 'en']) {
+    const same = await splitDownload((await exportEverything(db, ana, clock, undefined, other)).bytes);
+    expect(same.files['README.txt'], other).toBe(english.files['README.txt']);
+  }
+
+  // The same files, with the same names, columns and rows. Only the README is different.
+  expect(Object.keys(spanish.files)).toEqual(Object.keys(english.files));
+  expect([...spanish.pictures.keys()]).toEqual([...english.pictures.keys()]);
+  for (const name of Object.keys(english.files)) if (name !== 'README.txt') expect(spanish.files[name], name).toBe(english.files[name]);
+
+  const was = english.files['README.txt']!.split(/\r?\n/);
+  const now = spanish.files['README.txt']!.split(/\r?\n/);
+  expect(now.length).toBe(was.length);
+  // A line the same in both is blank, a rule, a file name or a count: never a sentence.
+  const noWords = /^$|^=+$|^\s*[\w./-]+(: \d+)?$/;
+  const same = was.filter((line, i) => line === now[i] && !noWords.test(line));
+  expect(same).toEqual([]);
+  const text = spanish.files['README.txt']!;
+  expect(text.startsWith('Todo lo que guardas en Life Is\r\n')).toBe(true);
+  expect(text).toContain('Creado el 2046-03-05 a las 10:00');
+  expect(text).toContain('QUÉ SE DEJÓ FUERA Y POR QUÉ');
+  expect(text).toContain('Tu contraseña');
+  expect(text).toContain('Life Is');
+  expect(text).not.toContain('WHAT IS IN IT');
+  expect(text).not.toContain('Nothing is ever overwritten');
+  // Words with a number in them are filled in.
+  expect(text).toMatch(/ recetas en el formato abierto de recetas, \d+ fotos y documentos\./);
+  expect(text).not.toMatch(/\{\w+\}/);
+});
+
+it('brings a Spanish download back in exactly like an English one', async () => {
+  await fill(ana);
+  const first = await person('kid one', 'kid');
+  const second = await person('kid two', 'kid');
+  const english = (await exportEverything(db, ana, clock)).bytes;
+  const spanish = (await exportEverything(db, ana, clock, undefined, 'es')).bytes;
+  const chosen = KINDS.filter((k) => k.importable).map((k) => k.key);
+
+  // What it says it holds, and the day it was made, are read from the Spanish README too.
+  const looked = await lookAtDownload(db, first, (await splitDownload(english)).files, clock);
+  const lookedEs = await lookAtDownload(db, second, (await splitDownload(spanish)).files, clock);
+  expect(looked.made_on).toBe('2046-03-05');
+  expect(lookedEs).toEqual(looked);
+
+  const into = await bringIn(first, english, chosen);
+  const intoEs = await bringIn(second, spanish, chosen);
+  expect(into.kinds.filter((k) => k.ok).length).toBeGreaterThan(10);
+  expect(intoEs.kinds).toEqual(into.kinds);
+  expect(intoEs.kept).toEqual(into.kept);
+  expect(intoEs.pending.map(({ id, ...rest }) => rest)).toEqual(into.pending.map(({ id, ...rest }) => rest));
+  // And it adds nothing the second time, as with English.
+  const again = await bringIn(second, spanish, chosen);
+  for (const kind of again.kinds.filter((k) => k.found > 0)) expect(kind, kind.key).toMatchObject({ ok: true, fresh: 0, already: kind.found });
 });

@@ -18,7 +18,7 @@
  * category is shared with sees it), and what a person was given is only shown to them after the day (`given`).
  */
 import { atomic, type Db, type Queries } from './db.ts';
-import { calendarMonths, CALENDARS, checkedRule, columnsFromRule, dateFromYear, nextDate, RULE_COLUMN_NAMES, ruleFromColumns, ruleWords, thawDays, THAW_SOURCE, type CalendarName, type DateRule, type RuleColumns } from './holidayDates.ts';
+import { checkedRule, columnsFromRule, dateFromYear, nextDate, RULE_COLUMN_NAMES, ruleFromColumns, ruleWords, thawDays, THAW_SOURCE, type CalendarName, type DateRule, type RuleColumns } from './holidayDates.ts';
 import { inventory } from './inventory.ts';
 import { seenWhere, sharing, within } from './household.ts';
 import { calendar } from './calendar.ts';
@@ -141,6 +141,15 @@ const HOLIDAY_COLUMNS = `id, name, ${RULE_COLUMN_NAMES}, lead_weeks, event_id, f
 const YEAR_COLUMNS = 'plan_id, holiday_id, year, put_up_on, take_down_on, taken_down_on, budget_cents, notes_next, notes_done';
 
 const ruleOf = (h: HolidayRow): DateRule => ruleFromColumns(h);
+/**
+ * Life Is no longer offers another calendar for a yearly date. A new date on one is refused; a date that already has
+ * that same day on that calendar can be saved again (to change its name or lead time). Saved ones still work out their days.
+ */
+function refuseNewCalendar(rule: DateRule, existing: DateRule | null): void {
+  if (rule.kind !== 'calendar') return;
+  if (existing && existing.kind === 'calendar' && existing.calendar === rule.calendar && existing.month === rule.month && existing.day === rule.day) return;
+  throw new Problem(400, 'Life Is no longer offers this calendar. Choose another kind of date.');
+}
 /** A rule that skips years counts them from its first year: the year of its first day. */
 const countedFrom = (rule: DateRule, year: number): DateRule => (rule.kind !== 'manual' && rule.every && rule.every > 1 && rule.from === undefined ? { ...rule, from: year } : rule);
 const pad = (n: number) => String(n).padStart(2, '0');
@@ -520,9 +529,9 @@ export function holidays(db: Db, owner: number, clock: Clock = () => new Date())
       return viewOf(planId);
     },
 
-    /** The calendars a day can be given on, and each one's months as the platform names them. */
+    /** The other calendars a new date can be given on. None: dates already saved on one still work, but it is no longer offered. */
     calendars(): { calendar: CalendarName; name: string; months: { key: string; label: string }[] }[] {
-      return CALENDARS.map((calendar) => ({ calendar, name: `${calendar[0]!.toUpperCase()}${calendar.slice(1)}`, months: calendarMonths(calendar) }));
+      return [];
     },
 
     async options(): Promise<{ members: { id: number; name: string }[]; users: { id: number; name: string }[]; boxes: { id: number; path: string }[]; dates: { id: number; title: string; day: string }[] }> {
@@ -548,6 +557,7 @@ export function holidays(db: Db, owner: number, clock: Clock = () => new Date())
       const name = clean(input.name, 100);
       if (!name) throw new Problem(400, 'Give the holiday a name');
       let rule = checkedRule(input.rule);
+      refuseNewCalendar(rule, null);
       const lead = input.lead_weeks ?? 6;
       if (!Number.isInteger(lead) || lead < 1 || lead > 26) throw new Problem(400, 'Start planning 1 to 26 weeks ahead');
       // A rule that skips years starts counting at its first day: the next one the rule alone finds (or the day given).
@@ -617,7 +627,9 @@ export function holidays(db: Db, owner: number, clock: Clock = () => new Date())
       if (await isYear(db, planId)) throw new Problem(409, 'That plan already comes back every year');
       if (await db.get('SELECT 1 AS x FROM outdoor_trip_years WHERE plan_id = ?', [planId])) throw new Problem(409, 'That is a year of a trip, which already comes back with its trip');
       const year = Number(plan.start_day.slice(0, 4));
-      const rule = countedFrom(checkedRule(input.rule), year);
+      const checked = checkedRule(input.rule);
+      refuseNewCalendar(checked, null);
+      const rule = countedFrom(checked, year);
       const lead = input.lead_weeks ?? 6;
       if (!Number.isInteger(lead) || lead < 1 || lead > 26) throw new Problem(400, 'Start planning 1 to 26 weeks ahead');
       // "Thanksgiving 2026" comes back as Thanksgiving: each year's plan carries its own year.
@@ -636,6 +648,7 @@ export function holidays(db: Db, owner: number, clock: Clock = () => new Date())
       const name = input.name === undefined ? h.name : clean(input.name, 100);
       if (!name) throw new Problem(400, 'Give the holiday a name');
       let rule = input.rule ? checkedRule(input.rule) : ruleOf(h);
+      if (input.rule) refuseNewCalendar(rule, ruleOf(h));
       if (rule.kind !== 'manual' && rule.every && rule.from === undefined) {
         const earliest = await db.get<{ year: number | null }>(`SELECT MIN(y.year) AS year FROM holiday_years y JOIN plans p ON p.id = y.plan_id WHERE y.holiday_id = ? AND ${seen('p.owner_id', 'p.just_me')}`, [id]);
         rule = countedFrom(rule, earliest?.year ?? Number(today().slice(0, 4)));

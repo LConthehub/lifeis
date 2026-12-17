@@ -138,18 +138,13 @@ await page.getByRole('button', { name: 'Every year' }).click(); await wait(600);
 const smallYearly = await tooSmall([dialog.locator('form button'), dialog.locator('form select'), dialog.locator('form input:not([type=checkbox])')]);
 say('the Every year form has 44px controls' + (smallYearly.length ? ` (too small: ${smallYearly})` : ''), smallYearly.length === 0);
 say('the Every year form does not scroll sideways', await noSideways());
-say('the Every year form offers the three ways to find its day, and the weeks ahead', (await dialog.getByLabel('Its day').locator('option').count()) === 5 && await dialog.getByLabel('Start planning this many weeks ahead').isVisible());
+say('the Every year form offers the three ways to find its day, and the weeks ahead', (await dialog.getByLabel('Its day').locator('option').count()) === 4 && await dialog.getByLabel('Start planning this many weeks ahead').isVisible());
 // The newer ways: a weekday on or after a date, a day on another calendar, and coming back every few years.
 const smallNow = () => tooSmall([dialog.locator('form button'), dialog.locator('form select'), dialog.locator('form input:not([type=checkbox])')]);
 await dialog.getByLabel('Its day').selectOption('after'); await wait(300);
 const smallAfter = await smallNow();
 say('A weekday on or after a date shows the weekday, month and day, at 44px, without scrolling sideways' + (smallAfter.length ? ` (too small: ${smallAfter})` : ''),
   await pick('The first').isVisible() && await pick('on or after').isVisible() && smallAfter.length === 0 && await noSideways());
-await dialog.getByLabel('Its day').selectOption('calendar'); await wait(900);
-const smallCal = await smallNow();
-say('A date on the Chinese calendar lists the months the platform names, with the plain line about moving the day',
-  (await pick('Month').locator('option').count()) === 12
-  && /worked out from the calendar/.test(await dialog.innerText()) && smallCal.length === 0 && await noSideways());
 const everyBox = pick('Comes back');
 say('Comes back offers every year and every 2 to 10 years', (await everyBox.locator('option').count()) === 10 && (await smallNow()).length === 0);
 await dialog.getByLabel('Its day').selectOption('fixed'); await wait(300);

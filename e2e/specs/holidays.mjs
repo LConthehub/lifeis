@@ -196,16 +196,10 @@ const firstTuesday = (y) => { const d = new Date(y, 10, 2); while (d.getDay() !=
 say('The first Tuesday on or after November 2 reads back and starts on that Tuesday', lantern.rule_words === 'The first Tuesday on or after November 2' && [firstTuesday(year1), firstTuesday(year1 + 1)].includes(lantern.years[0].day));
 await page.goto(base + '/plans/holidays'); await wait(1000);
 await page.getByRole('button', { name: '+ Add a holiday' }).click(); await wait(500);
-await dialog.getByLabel('Name *').fill('Block party');
-await dialog.getByLabel('Its day').selectOption('calendar'); await wait(900);
-await pick('Month').selectOption('2');
-await pick('Day').fill('10');
-await pick('Comes back').selectOption('3');
-await shot('holidays-calendar-375');
-say('the other-calendar form says the day is worked out and can be moved', /worked out from the calendar/.test(await dialog.innerText()) && /move it on that year's plan/.test(await dialog.innerText()) && await noSideways());
-await dialog.getByRole('button', { name: 'Add it' }).click(); await wait(1500);
-const party = (await send('GET', '/api/plans/holidays')).find((h) => h.name === 'Block party');
-say('Day 10 of the second month on the Chinese calendar, every 3 years, reads back', party.rule_words === 'Day 10 of Second Month on the Chinese calendar, every 3 years' && party.rule.every === 3 && party.years.length === 1);
+// The Chinese calendar is no longer offered for a new date, and the server refuses one sent by hand.
+say('a new date is not offered on the Chinese calendar', (await dialog.getByLabel('Its day').locator('option').allInnerTexts()).every((o) => !/Chinese|calendar/i.test(o)));
+const refused = await page.evaluate(async () => (await fetch('/api/plans/holidays', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ name: 'Block party', rule: 'calendar', calendar: 'chinese', cal_month: '2', cal_day: 10 }) })).status);
+say('the server refuses a new date on the Chinese calendar', refused === 400);
 await page.goto(base + '/plans/holidays'); await wait(1000);
 
 // ---------- "Given to you": nothing before the day, the gift after it ----------

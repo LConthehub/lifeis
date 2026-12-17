@@ -36,8 +36,9 @@ function bytesFrom(data: unknown): Uint8Array {
 export function exportRoutes(db: Db): Route[] {
   return [
     // One zip of everything the person keeps. Made in memory; refused in words when the pictures are too many.
+    // ?lang=es writes the README in Spanish; any other value (or none) is English. The page sends the language it shows.
     ['GET', /^\/api\/export\/everything\.zip$/, async (c) => {
-      const made = await exportEverything(db, c.user.id, c.clock);
+      const made = await exportEverything(db, c.user.id, c.clock, undefined, c.query.get('lang') ?? 'en');
       return { body: made.bytes, headers: { 'Content-Type': 'application/zip', 'Content-Disposition': `attachment; filename="${made.filename}"`, 'Cache-Control': 'private, no-store' } };
     }],
     // What a download holds, kind by kind, and how much of it is new. Nothing is kept.

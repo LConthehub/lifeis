@@ -61,18 +61,33 @@ it('a weekday on or after a date finds each year, and the next year starts on it
   expect((await plans(db, owner, clock).get(made.years[0]!.plan_id)).yearly!.rule_words).toBe('The first Tuesday on or after November 2');
 });
 
-it('a day on another calendar finds each year, and can be changed to one on this calendar', async () => {
+/** A date saved on the Chinese calendar before Life Is stopped offering it: made as a fixed date, then set to the old kind of rule. */
+async function savedOnChinese(name: string): Promise<number> {
+  const made = await mine().create({ name, rule: { kind: 'fixed', month: 3, day: 22 } });
+  await db.run("UPDATE holidays SET rule = 'manual', month = NULL, day_of_month = NULL, rule_kind = 'calendar', calendar = 'chinese', cal_month = '2', cal_day = 15 WHERE id = ?", [made.id]);
+  return made.id;
+}
+
+it('a new date on another calendar is refused, and a saved one still finds each year and can be changed to a plain date', async () => {
   day = '2026-12-01';
-  const made = await mine().create({ name: 'Block party', rule: { kind: 'calendar', calendar: 'chinese', month: '2', day: 15 } });
+  const chinese = { kind: 'calendar', calendar: 'chinese', month: '2', day: 15 } as const;
+  await expect(mine().create({ name: 'Nope', rule: chinese })).rejects.toEqual(expect.objectContaining({ name: 'Problem', status: 400, message: 'Life Is no longer offers this calendar. Choose another kind of date.' }));
+  const planId = (await plans(db, owner, clock).create({ name: 'Nope 2026', start_day: '2026-12-20' })).id;
+  await expect(mine().makeYearly(planId, { rule: chinese })).rejects.toEqual(problem(400));
+  expect(mine().calendars()).toEqual([]);
+  const made = await mine().get(await savedOnChinese('Block party'));
   expect(made.rule_words).toBe('Day 15 of Second Month on the Chinese calendar');
   expect(made.years.map((y) => y.day)).toEqual(['2027-03-22']);
   day = '2027-04-01';
   await mine().finish(made.years[0]!.plan_id, null);
   expect((await mine().get(made.id)).years.map((y) => y.day)).toEqual(['2028-03-10', '2027-03-22']);
+  // Saving it again with the same day (to change its name or lead time) is accepted; a different day on that calendar is not.
+  expect((await mine().update(made.id, { name: 'Street party', rule: chinese, lead_weeks: 4 })).name).toBe('Street party');
+  expect((await mine().get(made.id)).years.map((y) => y.day)).toEqual(['2028-03-10', '2027-03-22']);
+  await expect(mine().update(made.id, { rule: { kind: 'calendar', calendar: 'chinese', month: '2', day: 16 } })).rejects.toEqual(problem(400));
   const back = await mine().update(made.id, { rule: { kind: 'fixed', month: 3, day: 22 } });
   expect(back.rule).toEqual({ kind: 'fixed', month: 3, day: 22 });
   expect(await db.get('SELECT rule_kind, calendar, cal_month, cal_day FROM holidays WHERE id = ?', [made.id])).toEqual({ rule_kind: null, calendar: null, cal_month: null, cal_day: null });
-  await expect(mine().update(made.id, { rule: { kind: 'calendar', calendar: 'chinese', month: '13', day: 1 } })).rejects.toEqual(problem(400));
 });
 
 it('a plan that comes back every 5 years starts its next year five years on, counted from its first', async () => {
