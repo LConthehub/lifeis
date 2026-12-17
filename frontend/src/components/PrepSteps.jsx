@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import axios from 'axios';
 import Modal, { Field, inputClass, buttonClass, quietButtonClass, cardClass, errorMessage } from './ui';
-import { useFeatureGate } from './PaidGate';
+import { PaidInline, useFeatureGate } from './PaidGate';
 import { t } from '../lang.js';
 
 /**
@@ -144,9 +144,12 @@ export function MealPrep({ meal, onDone }) {
       )}
       <p className="flex items-center gap-2 font-medium text-life-800 dark:text-life-50"><span className="flex-1">{t('Just for this time')}</span>
         {gate.ended && info.steps.length > 0 && <TakeOff address={`/api/prep/meals/${meal.id}`} onDone={onDone} />}</p>
-      <PrepEditor steps={steps} onChange={setSteps} />
+      {/* After the trial a save would be refused, so what is there is shown to read, with the way to unlock, and nothing is typed in vain. */}
+      {gate.ended
+        ? <>{info.steps.length > 0 && <ul className="space-y-0.5 text-sm text-gray-700 dark:text-life-100">{info.steps.map((s) => <li key={s.id}>{stepLine(s)}</li>)}</ul>}<PaidInline feature={t('Setting prep reminders')} price={gate.price} /></>
+        : <PrepEditor steps={steps} onChange={setSteps} />}
       {error && <p className="text-sm text-red-600">{error}</p>}
-      <div className="flex justify-end"><button type="submit" className={`${buttonClass} min-h-[44px]`}>{t('Save')}</button></div>
+      {!gate.ended && <div className="flex justify-end"><button type="submit" className={`${buttonClass} min-h-[44px]`}>{t('Save')}</button></div>}
     </form>
   );
 }

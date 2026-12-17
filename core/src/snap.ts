@@ -97,7 +97,7 @@ const NO_NAMES_ES: string[] = [
 
 const FOOD_IN_NO_ES = /(^| )(vino|cerveza|ron|ginebra|licor)( |$)/;
 /** Whole words only ("España" is not "pan"). A sweet or a bread counts when the name starts with it: "helado de ron" is food, "licor de chocolate" is not. */
-const FOOD_FORMS_ES = /(^| )(vinagre|extracto|saborizante|salsa|condimento|aderezo|mostaza|cerveza de raiz|cerveza de jengibre|sin alcohol)( |$)|^(jalea|mermelada|mantequilla|pan|panes|pastel|pasteles|galletas|helado|helados|chocolate|chocolates|cereal|barras)( |$)/;
+const FOOD_FORMS_ES = /(^| )(vinagre|vinagres|extracto|extractos|saborizante|saborizantes|salsa|salsas|condimento|condimentos|aderezo|aderezos|mostaza|cerveza de raiz|cerveza de jengibre|sin alcohol)( |$)|^(mezcla|jalea|mermelada|mantequilla|pan|panes|pastel|pasteles|galletas|helado|helados|chocolate|chocolates|cereal|barras)( |$)/;
 
 const YES_NAMES_ES: string[] = [
   // Produce
@@ -134,7 +134,7 @@ export function snapRule(name: string | null | undefined, aisle?: string | null)
   const place = aisle ? aisle.trim() : '';
   // A name that says what it is wins over the aisle: "wine vinegar" in Pantry is food; a "Pantry" aisle with "dog food" is not.
   if (text) {
-    const no = has(NO_NAMES, text) || has(NO_NAMES_ES, text) || text === 'ron';   // "ron" in a longer name may be a person's ("Uncle Ron's sauce")
+    const no = has(NO_NAMES, text) || has(NO_NAMES_ES, text) || /^ron( (?!s )|$)/.test(text);   // "ron" first is rum ("Ron Bacardi"); later in a name it may be a person's ("Uncle Ron's sauce")
     if (no) {
       // Wine vinegar, ginger beer, root beer, beer batter mix and the like are food.
       if (FOOD_IN_NO.test(text) && FOOD_FORMS.test(text)) return 'yes';
