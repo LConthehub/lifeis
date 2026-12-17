@@ -15,6 +15,7 @@ import { readPriceTag } from '../components/priceTag';
 import { SnapChoice, SnapTag, SNAP_NOTE } from '../components/SnapTag';
 import { CheckLabelNote, LabelCheck, useAllergyStatus } from '../components/Allergies';
 import { mealNames, typedMeals } from '../components/TypedMeals';
+import { useFeatureGate } from '../components/PaidGate';
 import Modal, { Field, inputClass, buttonClass, quietButtonClass, cardClass, errorMessage, fromDateInput, toDateInput, MoreTools } from '../components/ui';
 import { dateLocale, plural, t, said as sayIt } from '../lang.js';
 import { saidAmount } from '../saidThings.js';
@@ -76,7 +77,15 @@ export default function Groceries() {
   const [justHere, setJustHere] = useState(() => { try { return window.localStorage.getItem('grocery-just-here') === '1'; } catch { return false; } });
   const onlyHere = (on) => { setJustHere(on); try { window.localStorage.setItem('grocery-just-here', on ? '1' : '0'); } catch { /* remembered for this visit only */ } };
   const layOut = (how) => { setBy(how); try { window.localStorage.setItem('grocery-by', how); } catch { /* remembered for this visit only */ } };
-  const [modal, setModal] = useState(null);
+  const [modal, setSheet] = useState(null);
+  // In the phone app after the trial: the list, checking off and SNAP stay free. What opens one of these sheets gets the
+  // short note about the unlock instead. Adding to a trip or a price then would be refused, so nothing is typed in vain.
+  const gate = useFeatureGate();
+  const setModal = (m) => {
+    const name = !m ? null : m.tagNew || m.tag || m.price ? t('Keeping prices') : m.scan || m.lineScan ? t('Scanning') : m.money ? t('A budget for the trip')
+      : m.trip !== undefined ? t('Adding up a trip') : m.arrange ? t('Sorting by store') : m.coupon || m.book ? t('Keeping coupons and deals') : null;
+    if (name) gate.run(name, () => setSheet(m))(); else setSheet(m);
+  };
   const [message, setMessage] = useState(state?.added != null
     ? `${plural(state.added, "{n} item from the week's meals.", "{n} items from the week's meals.")}${state.check?.length ? ` ${t("You have some {foods}: check there's enough.", { foods: state.check.join(', ') })}` : ''}` : '');
   const [next, setNext] = useState({ items: [], likely_day: '', cold_last: true, unavailable: true });   // the next-trip list, and whether cold food goes last
@@ -129,6 +138,7 @@ export default function Groceries() {
     } catch (err) { setMessage(errorMessage(err, t("Couldn't add it"))); }
   };
   const price = async (g, cents, assumed = false, size = null) => {
+    if (gate.ended) { loadShop(); return null; }       // checking off is free for good: it must not stumble over the price
     try { const { data } = await axios.put(`/api/shopping/prices/${g.id}`, { cents, assumed, size: size || null }); setShop(data); return data; } catch (err) { setMessage(errorMessage(err, t("Couldn't save that price"))); loadShop(); return null; }
   };
   // Into the cart: with the price typed, or else last time's standing in. Out of it: the price goes too.
@@ -155,7 +165,7 @@ export default function Groceries() {
     setItems(data.items); loadShop();
     setMessage(data.added ? plural(data.added, 'Added {n} item running low in the pantry.', 'Added {n} items running low in the pantry.') : t('Nothing in the pantry is running low.'));
   };
-  const saveStore = async (e) => { if ((e.target.value.trim() || null) !== shop.store) setShop((await axios.put('/api/shopping/settings', { store: e.target.value.trim() || null })).data); };
+  const saveStore = async (e) => { if (!gate.ended && (e.target.value.trim() || null) !== shop.store) setShop((await axios.put('/api/shopping/settings', { store: e.target.value.trim() || null })).data); };
   // One tap moves a line to another store for this trip. Nothing moves unless this is tapped.
   const move = async (g, store) => {
     try { setShop((await axios.put(`/api/shopping/move/${g.id}`, { store })).data); } catch (err) { setMessage(errorMessage(err, t("Couldn't move that"))); }
@@ -176,7 +186,7 @@ export default function Groceries() {
   const nextCall = async (call, then) => {
     try { setNext((await call()).data); loadShop(); if (then) then(); } catch (err) { setMessage(errorMessage(err, t("Couldn't change the next-trip list"))); loadNext(); }
   };
-  const use = async (c) => setShop((await axios.post(`/api/shopping/coupons/${c.id}/use`, { using: !c.used_on })).data);
+  const use = gate.run(t('Keeping coupons and deals'), async (c) => setShop((await axios.post(`/api/shopping/coupons/${c.id}/use`, { using: !c.used_on })).data));
 
   const open = items.filter((g) => !g.done);
   const done = items.filter((g) => g.done);
@@ -280,7 +290,7 @@ export default function Groceries() {
           <div className="flex flex-wrap items-center gap-1.5" role="group" aria-label={t('How the list is laid out')}>
             <span className="text-xs text-gray-500 dark:text-life-300">{t('Laid out')}</span>
             {[['aisle', 'by aisle'], ['shop', 'by store']].map(([how, label]) => (
-              <button key={how} type="button" onClick={() => layOut(how)} aria-pressed={by === how}
+              <button key={how} type="button" onClick={how === 'shop' ? gate.run(t('Sorting by store'), () => layOut(how)) : () => layOut(how)} aria-pressed={by === how}
                 className={`inline-flex min-h-[44px] items-center rounded-full px-3 py-1 ${by === how ? 'bg-life-600 text-white' : 'bg-card text-life-700 ring-1 ring-life-100 hover:bg-life-50 dark:bg-life-800 dark:text-life-100 dark:ring-life-700'}`}>{t(label)}</button>
             ))}
           </div>
@@ -378,16 +388,16 @@ export default function Groceries() {
                       )}
                     </span>
                     {/* The list gives no amount, so the size is whatever was picked up: a 30 oz tin, a dozen. */}
-                    {!g.amount && (
+                    {!gate.ended && !g.amount && (
                       <input value={sizes[g.id] ?? ''} onChange={(e) => setSizes({ ...sizes, [g.id]: e.target.value })} placeholder={l.usual_size || l.last?.amount || t('size')}
                         aria-label={t('Size of {name}', { name: g.label })} className={`${inputClass} min-h-[44px] !w-16 !px-1 text-center`} />
                     )}
-                    <input inputMode="decimal" value={typed[g.id] ?? ''} onChange={(e) => setTyped({ ...typed, [g.id]: e.target.value })} placeholder={l.last ? (l.last.cents / 100).toFixed(2) : t('price')}
+                    {!gate.ended && <><input inputMode="decimal" value={typed[g.id] ?? ''} onChange={(e) => setTyped({ ...typed, [g.id]: e.target.value })} placeholder={l.last ? (l.last.cents / 100).toFixed(2) : t('price')}
                       aria-label={t('Price of {name}', { name: g.label })} className={`${inputClass} min-h-[44px] !w-16 !px-2 text-right`} />
                     <button type="button" onClick={() => setModal({ tag: g })} aria-label={t('Photo of the price tag for {name}', { name: g.label })} data-line-tag
                       className="flex h-11 w-11 shrink-0 items-center justify-center rounded-lg text-life-600 hover:bg-life-50 dark:text-life-200 dark:hover:bg-life-700"><Icon of="receipt" /></button>
                     <button type="button" onClick={() => setModal({ lineScan: g })} aria-label={t('Scan {name}', { name: g.label })} data-line-scan
-                      className="flex h-11 w-11 shrink-0 items-center justify-center rounded-lg text-life-600 hover:bg-life-50 dark:text-life-200 dark:hover:bg-life-700"><Icon of="scan" /></button>
+                      className="flex h-11 w-11 shrink-0 items-center justify-center rounded-lg text-life-600 hover:bg-life-50 dark:text-life-200 dark:hover:bg-life-700"><Icon of="scan" /></button></>}
                     <button type="button" onClick={() => remove(g)} className="flex h-11 w-11 shrink-0 items-center justify-center text-xs text-gray-400 hover:text-red-600" aria-label={t('Remove {name}', { name: g.label })}>✕</button>
                   </li>
                 );
@@ -624,6 +634,7 @@ export default function Groceries() {
         </label>
       )}
 
+      {gate.note}
       {modal?.price && (
         <Modal title={modal.price.label} onClose={() => setModal(null)}>
           <PriceForm line={lineOf(modal.price)} fixedSize={modal.price.amount} sign={sign} onTag={() => setModal({ tag: modal.price })} onSave={async (cents, size) => { await price(modal.price, cents, false, size); setModal(null); }} />
@@ -685,8 +696,10 @@ export default function Groceries() {
       {modal?.usual && (
         <Modal title={modal.usual.label} onClose={() => setModal(null)}>
           <UsualForm line={lineOf(modal.usual)} snapOn={shop.snap_on} hasAmount={Boolean(modal.usual.amount)} extra={modal.usual.ingredient_id ? <LabelCheck ingredientId={modal.usual.ingredient_id} status={allergy} onChecked={loadAllergy} /> : null} onSave={async (body, marks) => {
-            let data = (await axios.put(`/api/shopping/usual/${modal.usual.id}`, body)).data;
             const was = lineOf(modal.usual);
+            // Only what changed is sent, so fixing a SNAP tag (free for good) never waits on the store or size (part of the unlock).
+            let data = shop;
+            if ((body.store ?? '') !== (was.usual_store || '') || (body.size ?? '') !== (was.usual_size || '')) data = (await axios.put(`/api/shopping/usual/${modal.usual.id}`, body)).data;
             if (marks.taxable !== was.taxable || marks.treat !== was.treat) data = (await axios.put(`/api/shopping/marks/${modal.usual.id}`, marks)).data;
             if (shop.snap_on && was.snap_food && (marks.snap ?? '') !== (was.snap_fix ?? '')) data = (await axios.put(`/api/shopping/snap-fix/${modal.usual.id}`, { fix: marks.snap || null })).data;
             setShop(data); setModal(null);

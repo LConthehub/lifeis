@@ -14,6 +14,12 @@ export default {
   '{feature} is part of the unlock. Your trial has ended. Everything you entered is still here.': '{feature} es parte del desbloqueo. Tu prueba terminó. Todo lo que anotaste sigue aquí.',
   'Cooking mode': 'El modo de cocina',
   'Printing recipes': 'Imprimir recetas',
+  'Keeping prices': 'Guardar precios',
+  'Scanning': 'Escanear',
+  'A budget for the trip': 'El presupuesto para la compra',
+  'Adding up a trip': 'Sumar una compra',
+  'Sorting by store': 'Ordenar por tienda',
+  'Keeping coupons and deals': 'Guardar cupones y ofertas',
   'Printing the week': 'Imprimir la semana',
   'Importing from a photo or a book page': 'Importar desde una foto o una página de libro',
 
