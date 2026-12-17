@@ -72,3 +72,42 @@ it('a title lent to a household member shows the member\'s name now, after a ren
   expect((await search(db, owner, 'samuel')).map((r) => r.title)).toEqual(['Kitten Day']);
   expect(await search(db, owner, 'kitten sam ')).toBeDefined();
 });
+
+it('AND, OR, NOT, + and - and "quotes" narrow a search; a plain one finds what it always did', async () => {
+  const titles = async (q: string) => (await search(db, owner, q)).map((r) => r.title);
+  expect(await titles('blue linen')).toEqual(['Blue linen dress', 'Linen, blue']);
+  expect(await titles('blue AND linen')).toEqual(['Blue linen dress', 'Linen, blue']);
+  expect(await titles('+blue +linen')).toEqual(['Blue linen dress', 'Linen, blue']);
+  expect(await titles('blue -linen')).toEqual(['Blueberry muffins', 'The Blue Sword', '100% wool']);
+  expect(await titles('blue NOT linen')).toEqual(['Blueberry muffins', 'The Blue Sword', '100% wool']);
+  expect(await titles('muffins OR sword')).toEqual(['Blueberry muffins', 'The Blue Sword']);
+  expect(await titles('"blue linen"')).toEqual(['Blue linen dress']); // "Linen, blue" has the words, not the phrase
+  expect(await titles('\u201cblue linen\u201d')).toEqual(['Blue linen dress']); // curly quotes from a phone
+  expect(await titles('sewing -"sewing room"')).toEqual(['Oil the sewing machine', 'Linen, blue', 'Blue linen dress']); // not the room or the shelf in it
+  expect(await titles('-blue')).toEqual([]); // only leaving things out finds nothing
+});
+
+it('a word left out keeps out what a tag brought in, and what carries a tag with that word', async () => {
+  const found = async (q: string) => (await search(db, owner, q)).map((r) => [r.kind, r.title]);
+  expect(await found('breakfast')).toEqual([['tag', 'breakfast'], ['recipe', 'Blueberry muffins']]);
+  expect(await found('breakfast -muffins')).toEqual([['tag', 'breakfast']]); // the tag still matches; the muffins say "muffins"
+  expect(await found('blue -breakfast')).not.toContainEqual(['recipe', 'Blueberry muffins']);
+  expect(await found('breakfast OR sword')).toEqual([['tag', 'breakfast'], ['recipe', 'Blueberry muffins'], ['title', 'The Blue Sword']]);
+});
+
+it('the boxes that narrow one list read AND, OR, NOT and quotes too, and plain words as before', async () => {
+  const cook = kitchen(db, owner, clock);
+  await cook.createRecipe({ title: 'Toast', ingredients_text: '2 slices bread\nbutter' });
+  const recipes = async (q: string) => (await cook.listRecipes({ q })).map((r) => r.title);
+  expect(await recipes('blue')).toEqual(['Blueberry muffins']);
+  expect(await recipes('blueberries OR butter')).toEqual(['Blueberry muffins', 'Toast']); // by an ingredient
+  expect(await recipes('bread -butter')).toEqual([]);
+  expect(await recipes('"slices bread"')).toEqual(['Toast']);
+  const shelf = media(db, owner, clock);
+  expect((await shelf.list({ q: 'blue -mckinley' })).map((m) => m.title)).toEqual([]);
+  expect((await shelf.list({ q: 'sword OR nothing' })).map((m) => m.title)).toEqual(['The Blue Sword']);
+  const things = inventory(db, owner, clock);
+  expect((await things.listItems({ q: 'Linen, blue' })).map((t) => t.name)).toEqual(['Linen, blue']); // plain: as written
+  expect((await things.listItems({ q: 'blue -linen' })).map((t) => t.name)).toEqual(['100% wool']); // found by its note
+  expect((await things.listItems({ q: 'wool OR linen' })).map((t) => t.name).sort()).toEqual(['100% wool', 'Linen, blue']);
+});

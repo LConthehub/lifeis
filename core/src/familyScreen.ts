@@ -25,6 +25,7 @@ import { addDays, todayOf, type Clock } from './small.ts';
 import { lateWords, upkeep } from './upkeep.ts';
 import type { Fetcher } from './connections.ts';
 import { weather } from './weather.ts';
+import { readSearch, searchWhere } from './searchQuery.ts';
 import { familySettings } from './familySettings.ts';
 import { isTurnedOff } from './turnOff.ts';
 
@@ -48,7 +49,6 @@ export type FamilyWeather = { place: string; now: { temperature: number; words: 
 const SHOWN_KINDS: EntryKind[] = ['event', 'plan', 'meal', 'use_by'];
 const MAX_FOUND = 12;
 
-const like = (word: string) => `%${word.replace(/[\\%_]/g, (c) => `\\${c}`)}%`;
 
 /** The places the adult hid, and every place inside them. */
 function hiddenWithin(places: { id: number; parent_id: number | null }[], hidden: number[]): Set<number> {
@@ -117,16 +117,14 @@ export function familyScreen(db: Db, screen: number, clock: Clock = () => new Da
     async find(query: string): Promise<FamilyFound[]> {
       const maker = await mustBeScreen();
       if (query.length > 100) throw new Problem(400, 'Search for something shorter');
-      const words = query.trim().toLowerCase().split(/\s+/).filter(Boolean).slice(0, 6);
-      if (!words.length) return [];
+      // Every word, in any order; AND, OR, NOT, + and -, and "quotes" too (searchQuery.ts).
+      const asked = readSearch(query);
+      if (!asked.clauses.length) return [];
       const { hidden_places } = await familySettings(db, screen);
       const places = await db.all<{ id: number; parent_id: number | null; name: string; note: string | null }>('SELECT id, parent_id, name, note FROM places WHERE owner_id = ?', [maker]);
       const paths = placePaths(places);
       const hidden = hiddenWithin(places, hidden_places);
-      const every = (columns: string[]) => ({
-        sql: words.map(() => `(${columns.map((c) => `LOWER(COALESCE(${c}, '')) LIKE ? ESCAPE '\\'`).join(' OR ')})`).join(' AND '),
-        args: words.flatMap((w) => columns.map(() => like(w))),
-      });
+      const every = (columns: string[]) => searchWhere(asked, columns);
       const out: FamilyFound[] = [];
       const things = every(['i.name', 'k.name']);
       for (const t of await db.all<{ name: string; place_id: number | null }>(

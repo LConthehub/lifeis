@@ -22,6 +22,7 @@ import { groupOfKind, guardOfKindName, readyByKey, readyByName, sectionOf, type 
 import { makeReadyKind } from './readyKinds.ts';
 import { allSix, checkedSafeFor, readSafeQuestion, safeForByItem, saveSafeFor, type SafeAnswer, type SafeForInput } from './safeFor.ts';
 import * as units from './units.ts';
+import { readSearch, searchWhere } from './searchQuery.ts';
 
 export const FIELD_TYPES = ['text', 'number', 'choice', 'yesno', 'date', 'link'] as const;
 export type FieldType = (typeof FIELD_TYPES)[number];
@@ -1014,6 +1015,12 @@ export function inventory(db: Db, owner: number, clock: Clock = () => new Date()
       if (safeAsked) {
         where += ' AND k.safe_for = 1 AND i.id IN (SELECT item_id FROM item_safe_for WHERE use = ? AND answer = ?)';
         args.push(safeAsked.use, safeAsked.answer);
+      } else if (find.q?.trim() && !readSearch(find.q).plain) {
+        // AND, OR, NOT, + and -, and "quotes" (searchQuery.ts), over the same places a plain search looks.
+        const w = searchWhere(readSearch(find.q), ['i.name', 'i.note', "(SELECT GROUP_CONCAT(value, char(10)) FROM item_values WHERE item_id = i.id)",
+          "(SELECT GROUP_CONCAT(name || char(10) || COALESCE(value, ''), char(10)) FROM item_fields WHERE item_id = i.id)", "printf('%03d-%03d', i.asset_no / 1000, i.asset_no % 1000)"]);
+        where += ` AND ${w.sql}`;
+        args.push(...w.args);
       } else if (find.q?.trim()) {
         const like = `%${find.q.trim()}%`;
         // The asset number is found as it is written (000-012), whole or in part.

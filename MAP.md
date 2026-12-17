@@ -11,7 +11,7 @@ For more detail, two other files go with this one:
 - [CLAUDE.md](CLAUDE.md): the rules for anyone changing the code, person or AI. Despite the name, it applies to every
   helper, not only Claude.
 
-Paths below are from the top folder of the repo. Last checked against the code on Dec 14, 2026 (main at `ea3277e`, plus the AI tools branch).
+Paths below are from the top folder of the repo. Last checked against the code on Dec 14, 2026 (main at `ea3277e`, plus the AI tools branch). Search reader added Dec 16, 2026.
 
 ## What Life Is is
 
@@ -236,6 +236,7 @@ No Mac is needed. GitHub builds it on one of its Macs (Apple silicon, Xcode 27).
 | The card after a shopping trip, or its use-by days, wrong | `core/src/trips.ts` (the card), `keepTimes.ts` (suggested days), `frontend/src/components/TripCard.jsx` |
 | The phone app won't open, or lost its data | `frontend/src/device/main.jsx`, `nativeDatabase.js`, `core/src/migrations.ts` |
 | The mic in search is missing, asks every time, or hears nothing in the Android app | `frontend/src/device/phoneVoice.js` (the switch, kept on the phone, and the plugin `@capacitor-community/speech-recognition`), the mic in `frontend/src/components/Search.jsx`, the Settings row in `frontend/src/components/PhoneVoice.jsx`. Walk-through `friendly-search` |
+| A search with AND, OR, NOT, + or - or "quotes" finds the wrong things (plain words should match as always) | `core/src/searchQuery.ts`: one reader for every search box (the main search in `core/src/search.ts`, the recipe, collection and things lists, the family screen, the AI-app tools and the assistant). Tests `core/tests/searchQuery.test.ts`, `core/tests/search.test.ts`, `core/tests/connectorSearch.test.ts` |
 | A part is missing on Android | `frontend/src/storeHold.js` (hidden on purpose) |
 | Play refuses the bundle | Is it signed (`keystore.properties` found)? Is the `versionCode` higher than Play's last one? See "The Android app" above. |
 | Morning reminders stopped | `core/src/reminders.ts`, `server/src/push.ts`; on the phone, `frontend/src/device/phoneReminders.js` |

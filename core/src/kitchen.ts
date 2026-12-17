@@ -47,6 +47,7 @@ import { makeReadyKind } from './readyKinds.ts';
 import { coldFoods, coldOfAisle } from './coldLast.ts';
 import { noteCheckOff, takeBackCheckOff } from './aisleLearn.ts';
 import { snapOf, snapOn } from './snap.ts';
+import { readSearch, searchWhere } from './searchQuery.ts';
 
 export const MEALS: readonly string[] = ['breakfast', 'lunch', 'dinner', 'snack'];
 export const LOCATIONS: readonly string[] = ['fridge', 'freezer', 'pantry', 'spices', 'other'];
@@ -1915,9 +1916,15 @@ export function kitchen(db: Db, owner: number, clock: Clock = () => new Date(), 
         sql += ' AND (go_to = 1 OR EXISTS(SELECT 1 FROM recipe_stars s WHERE s.recipe_id = recipes.id AND s.user_id = ?))';
         args.push(viewer);
       }
-      if (find.q) {
+      const asked = find.q ? readSearch(find.q) : null;
+      if (find.q && asked?.plain) {
         sql += " AND (title LIKE ? OR id IN (SELECT recipe_id FROM recipe_lines WHERE part = 'ingredients' AND text LIKE ?))";
         args.push(`%${find.q.trim()}%`, `%${find.q.trim()}%`);
+      } else if (asked) {
+        // AND, OR, NOT, + and -, and "quotes" (searchQuery.ts): each word in the title or in any one ingredient line.
+        const w = searchWhere(asked, ['title', "(SELECT GROUP_CONCAT(text, char(10)) FROM recipe_lines WHERE recipe_id = recipes.id AND part = 'ingredients')"]);
+        sql += ` AND ${w.sql}`;
+        args.push(...w.args);
       }
       const rows = await db.all<Omit<RecipeSummary, 'tags' | 'tag_list' | 'has_photo' | 'go_to' | 'starred'> & { go_to: number; starred: number }>(sql + ' ORDER BY title COLLATE NOCASE', args);
       let tag: number | null = null;

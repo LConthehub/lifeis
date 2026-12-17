@@ -45,6 +45,7 @@ import { MOST_SPINES, spineType } from './spines.ts';
 import { attachTags } from './tags.ts';
 import { notFromBook } from './bookImport.ts';
 import { twoWeeks } from './twoWeeks.ts';
+import { matchesSearch, readSearch } from './searchQuery.ts';
 
 export const ASSISTANT_SERVICE = {
   name: 'An AI assistant',
@@ -358,7 +359,12 @@ export function spinesRead(said: string): { spines: Spine[]; cut: boolean } {
 }
 export const spinesReading = (said: string): Spine[] => spinesRead(said).spines;
 
-const has = (search: string) => { const word = search.toLowerCase(); return (...texts: (string | null | undefined)[]) => texts.some((t) => (t ?? '').toLowerCase().includes(word)); };
+/** Plain words are looked for as written; AND, OR, NOT, + and -, and "quotes" work as searchQuery.ts says. */
+const has = (search: string) => {
+  const asked = readSearch(search);
+  const word = search.toLowerCase();
+  return (...texts: (string | null | undefined)[]) => (asked.plain ? texts.some((t) => (t ?? '').toLowerCase().includes(word)) : matchesSearch(asked, ...texts));
+};
 const dayWords = (day: string) => new Date(`${day}T00:00:00Z`).toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric', timeZone: 'UTC' });
 
 /** What a model is told when it is asked to write 14 dinners. It plans meals; it gives no health or nutrition advice. */
@@ -568,7 +574,7 @@ export function assistant(db: Db, owner: number, clock: Clock = () => new Date()
     run(input: Record<string, unknown>, reach: number[], suggestions: Suggestion[]): Promise<unknown>;
   };
   const text = (input: Record<string, unknown>, name: string, most = 200) => (typeof input[name] === 'string' ? clean(input[name] as string, most) : null) ?? '';
-  const searchable = { type: 'object', properties: { search: { type: 'string', description: 'A word to look for. Leave out to get everything.' } } };
+  const searchable = { type: 'object', properties: { search: { type: 'string', description: 'A word to look for. Leave out to get everything. AND, OR and NOT (in capitals), +word, -word to leave one out, and "quotes" for words that go together all work.' } } };
   const dayRange = (input: Record<string, unknown>, most: number, usual: number) => {
     const today = todayOf(clock);
     let from = text(input, 'from', 10) || today;
