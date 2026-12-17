@@ -200,6 +200,8 @@ await page.getByRole('button', { name: '+ Add a holiday' }).click(); await wait(
 say('a new date is not offered on the Chinese calendar', (await dialog.getByLabel('Its day').locator('option').allInnerTexts()).every((o) => !/Chinese|calendar/i.test(o)));
 const refused = await page.evaluate(async () => (await fetch('/api/plans/holidays', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ name: 'Block party', rule: 'calendar', calendar: 'chinese', cal_month: '2', cal_day: 10 }) })).status);
 say('the server refuses a new date on the Chinese calendar', refused === 400);
+// That refusal was asked for, so it is not one of the requests that went wrong.
+for (let i = bad.length - 1; i >= 0; i -= 1) if (bad[i] === 'POST /api/plans/holidays 400') bad.splice(i, 1);
 await page.goto(base + '/plans/holidays'); await wait(1000);
 
 // ---------- "Given to you": nothing before the day, the gift after it ----------

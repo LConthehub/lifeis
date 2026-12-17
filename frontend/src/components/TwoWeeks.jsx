@@ -79,7 +79,9 @@ export default function TwoWeeks({ onPut, onGroceries }) {
     setError(''); setPutting(true);
     try {
       const { data: r } = await axios.post('/api/kitchen/two-weeks/put', { dinners: mine.map(([day, c]) => ({ day, recipe_id: c.recipe_id, title: c.recipe_id ? null : c.title })) });
-      setDone(r); setChosen({}); onPut?.(start);
+      // The Week opens on the first dinner put there, which may be later than the plan's first day.
+      const first = mine.map(([day]) => day).sort()[0] ?? start;
+      setDone(r); setChosen({}); onPut?.(first);
     } catch (err) { setError(errorMessage(err, t("Couldn't put them on the Week. Nothing was changed."))); }
     setPutting(false);
   };
