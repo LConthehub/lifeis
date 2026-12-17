@@ -231,4 +231,5 @@ export const SPANISH: Record<string, string> = {
   "when car recalls were last checked": "cuándo se revisaron por última vez los retiros de autos",
   "how long before each license runs out you are reminded": "con cuánta anticipación se te recuerda que vence cada licencia",
   "which sign-in provider account opens yours": "qué cuenta de proveedor de inicio de sesión abre la tuya",
+  'Who had each copy, from which day to which. One with no last day is still out.': 'Quién tuvo cada ejemplar, desde qué día hasta cuál. Si no hay último día, todavía está prestado.',
 };
