@@ -553,12 +553,11 @@ Three private lists. Each belongs to one person and nobody else reads it.
 
 - Assistant: `frontend/src/components/Assistant.jsx`, `server/src/assistantRoutes.ts`, `core/src/assistant.ts`,
   `frontend/src/device/phoneModel.js` (the phone's own AI); test `core/tests/assistant.test.ts`; walk-through
-  `assistant`, `ask-photo`. The camera button in the Ask box reads a photo on the device first (`components/photoKind.js` decides receipt, recipe,
-  note or unsure from the words; test `core/tests/photoKind.test.ts`). When unsure and an AI at an address is on, the photo
-  goes once to `POST /api/assistant/read-photo` (`readPhoto`, `photoReading` in `core/src/assistant.ts`; test
+  `assistant`, `ask-photo`. The camera button is in the search window (`components/PhotoSearch.jsx`, used by `components/Search.jsx`), for every adult, AI or not. It reads a photo on the device first (`components/photoKind.js` decides receipt, recipe,
+  note or unsure from the words; test `core/tests/photoKind.test.ts`). When unsure, the person is asked; the photo goes to an AI only when they tap "Ask my AI what it is" or "Price sign or item" (offered only with an AI at an address turned on and not hidden), once, to `POST /api/assistant/read-photo` (`readPhoto`, `photoReading` in `core/src/assistant.ts`; test
   `server/tests/readPhoto.test.ts`), which says what it is; a price sign or item is offered for Wanted (`/api/media/wanted`,
-  `core/src/mediaLists.ts` `wish`; the choice row still uses `/api/assistant/read-sign`). Otherwise the person is asked
-  (`components/PhotoChoice.jsx`). A receipt, recipe or note is handed, with the words already read, in memory only (`frontend/src/photoHandoff.js`, cleared by `clearChat`) to the reader that
+  `core/src/mediaLists.ts` `wish`; the choice row still uses `/api/assistant/read-sign`). An answer about a price sign goes into the shared chat and the chat button opens (`OPEN_CHAT`). The choice row is `components/PhotoChoice.jsx`.
+  **Hide AI** (Settings, AI) saves the assistant's `show: 'hidden'` (`core/src/assistant.ts`); every place that shows AI asks the one hook in `components/useAi.js` (`useAi`, `visibleAi`), and keeps the setup. A receipt, recipe or note is handed, with the words already read, in memory only (`frontend/src/photoHandoff.js`, cleared by `clearChat`) to the reader that
   already exists: `TripDone` in `pages/Groceries.jsx`, `FromPhoto` in `pages/Recipes.jsx`, `components/ScanNote.jsx`. `components/AiBadge.jsx` is the one AI mark on every AI action.
   The chat uses the connector's own tools (`assistantTools` in `core/src/connector.ts`): reads run at once, and every
   add, change or remove comes back as a `tool` suggestion the person must tap Yes on, which calls

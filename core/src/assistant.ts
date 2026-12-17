@@ -122,7 +122,7 @@ export type AssistantStatus = {
   /** Whether nothing leaves home: the phone's own model, or an address on this computer or your own network. */
   local: boolean;
   areas: Area[];
-  /** Where the Ask box shows: on Home only, on every page, or nowhere (it can still read handwritten recipes). */
+  /** Where the Ask box shows: on Home only, on every page, or nowhere (it can still read handwritten recipes). 'hidden' is Hide AI: no sign of AI shows anywhere but Settings, and the setup is kept. */
   show: Show;
   /** Whether questions go to Claude as a chat (follow-ups, look-ups, suggested changes) rather than one at a time. */
   chat: boolean;
@@ -140,7 +140,7 @@ export type Suggestion =
 /** One look-up Claude made, and exactly what it was handed back. */
 export type LookedUp = { tool: string; asked: Record<string, unknown>; returned: unknown };
 export type Answer = { answer: string; given: Record<string, unknown>; suggestions?: Suggestion[] };
-export const SHOW_PLACES = ['home', 'everywhere', 'nowhere'] as const;
+export const SHOW_PLACES = ['home', 'everywhere', 'nowhere', 'hidden'] as const;
 export type Show = typeof SHOW_PLACES[number];
 const isShow = (v: unknown): v is Show => (SHOW_PLACES as readonly unknown[]).includes(v);
 export type AssistantInput = { source?: string; enabled?: boolean; url?: string | null; model?: string | null; photo_model?: string | null; cloud_ok?: boolean; key?: string | null; clear_key?: boolean; areas?: string[]; show?: string };
@@ -769,7 +769,7 @@ export function assistant(db: Db, owner: number, clock: Clock = () => new Date()
       if (source === 'address' && !isLocal(url) && !cloudOk) {
         throw new Problem(400, "That address isn't on this computer or your own network. Check the box to allow a cloud AI, knowing what you ask about leaves this computer.");
       }
-      if (input.show !== undefined && !isShow(input.show)) throw new Problem(400, 'Pick where the Ask box shows: on Home, on every page, or nowhere.');
+      if (input.show !== undefined && !isShow(input.show)) throw new Problem(400, 'Pick where the Ask box shows: on Home, on every page, nowhere, or hidden.');
       const typedKey = clean(input.key, 500);
       const next: Kept = {
         source, enabled: input.enabled ?? before.enabled, url, model: input.model === undefined || input.model === null ? before.model : input.model.trim().slice(0, 120),

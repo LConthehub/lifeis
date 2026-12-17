@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import axios from 'axios';
 import AiBadge from './AiBadge';
+import { visibleAi } from './useAi';
 import AccessNote from './AccessNote';
 import ListLook from './ListLook';
 import { StarBadges } from './RecipeStars';
@@ -37,7 +38,7 @@ export default function TwoWeeks({ onPut, onGroceries }) {
     axios.get('/api/kitchen/two-weeks', { params: { start, days: length } }).then(({ data: d }) => setData(d)).catch((err) => { setData({ days: [], recipes: [], soon: [], pantry_count: 0, recipe_count: 0 }); setError(errorMessage(err, t("Couldn't work out the list. Try again."))); });
   }, [start, length]);
   useEffect(() => { load(); }, [load]);
-  useEffect(() => { axios.get('/api/assistant').then(({ data: d }) => setAi(d?.enabled && d?.available ? d : null)).catch(() => setAi(null)); }, []);
+  useEffect(() => { axios.get('/api/assistant').then(({ data: d }) => setAi(visibleAi(d)?.enabled && d?.available ? d : null)).catch(() => setAi(null)); }, []);
 
   const open = useMemo(() => (data ? data.days.filter((d) => !d.taken).map((d) => d.day) : []), [data]);
   // Days that were taken when the list was made stay out of what is chosen.

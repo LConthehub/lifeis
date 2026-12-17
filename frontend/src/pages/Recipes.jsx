@@ -17,6 +17,7 @@ import RecipeSheets from '../print/RecipeSheets';
 import Modal, { Field, inputClass, buttonClass, quietButtonClass, cardClass, errorMessage, minutesText, toDateInput, MoreTools } from '../components/ui';
 import { searchNow } from '../browserDemo.js';
 import AiBadge from '../components/AiBadge';
+import { visibleAi } from '../components/useAi';
 import { StarBadges, StarButtons, StarMark } from '../components/RecipeStars';
 import { useSignInKind } from '../components/signInKind';
 import { LineFlags, RecipeMark, useFlaggedRecipes, useRecipeFlags } from '../components/Allergies';
@@ -199,7 +200,7 @@ function FromPhoto({ onDraft }) {
   const [error, setError] = useState('');
   // Handwriting: a model you chose in Settings can copy it out. Offered only when one is turned on at an address.
   const [helper, setHelper] = useState(null);
-  useEffect(() => { axios.get('/api/assistant').then(({ data }) => setHelper(data)).catch(() => {}); }, []);
+  useEffect(() => { axios.get('/api/assistant').then(({ data }) => setHelper(visibleAi(data))).catch(() => {}); }, []);
   const canWrite = helper?.enabled && helper.source === 'address';
   const [source, setSource] = useState(null);         // how a photo from the Ask box was read: { file, words, by, chosen }
   const [last, setLast] = useState([]);               // the photo or photos just given, so "It's handwritten" can use them again (memory only)
@@ -286,7 +287,7 @@ function FromPhoto({ onDraft }) {
             {' '}{t('It copies out what is written; check it against the card before saving.')}
           </p>
         </div>
-      ) : (
+      ) : helper?.hidden ? null : (
         <p className="text-xs text-gray-500 dark:text-life-300">
           {rich(t('For handwriting, turn on the assistant in {settings} with a model that can look at pictures. Then a handwritten card can be read too.'), { settings: <Link to="/settings#assistant" className="underline">{t('Settings')}</Link> })}
         </p>

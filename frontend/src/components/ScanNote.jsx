@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import axios from 'axios';
 import AiBadge from './AiBadge';
+import { visibleAi } from './useAi';
 import Icon from './Icon';
 import { Field, inputClass, buttonClass, quietButtonClass, errorMessage } from './ui';
 import { onDevice } from '../where';
@@ -35,7 +36,7 @@ export default function ScanNote({ onDone }) {
   const [review, setReview] = useState(null);       // { kind, lines: [{ id, text, on }] }
   const [busy, setBusy] = useState(false);
   const [source, setSource] = useState(null);      // how a photo from the Ask box was read: { file, words, by, chosen }
-  useEffect(() => { axios.get('/api/assistant').then(({ data }) => setHelper(data)).catch(() => setHelper(false)); }, []);
+  useEffect(() => { axios.get('/api/assistant').then(({ data }) => setHelper(visibleAi(data))).catch(() => setHelper(false)); }, []);
   useEffect(() => {
     if (!onDevice()) return;
     axios.get('/api/access').then(({ data }) => setEnded(data.state === 'ended')).catch(() => {});
@@ -197,7 +198,7 @@ export default function ScanNote({ onDone }) {
             {' '}{t('Check what it copies before you add.')}
           </p>
         </div>
-      ) : !ended && (
+      ) : !ended && !helper?.hidden && (
         <p className="text-xs text-gray-500 dark:text-life-300">
           {rich(t('For messy handwriting, turn on the assistant in {settings} with a model that can look at pictures.'), { settings: <Link to="/settings#assistant" className="underline">{t('Settings')}</Link> })}
         </p>

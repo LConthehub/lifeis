@@ -3,6 +3,7 @@ import { Link } from 'react-router-dom';
 import axios from 'axios';
 import Modal, { inputClass, buttonClass, quietButtonClass, errorMessage } from './ui';
 import AiBadge from './AiBadge';
+import { visibleAi } from './useAi';
 import { rich } from './Rich';
 import { plural, t } from '../lang.js';
 
@@ -26,7 +27,7 @@ export default function SpineReader({ spot, onSaved, onClose }) {
   const [error, setError] = useState('');
   const [review, setReview] = useState(null);   // { rows: [{ n, title, creator, format, column, status, pick, type, newFormat }], copies, note }
   const [showMatched, setShowMatched] = useState(false);
-  useEffect(() => { axios.get('/api/assistant').then(({ data }) => setHelper(data)).catch(() => setHelper({})); }, []);
+  useEffect(() => { axios.get('/api/assistant').then(({ data }) => setHelper(visibleAi(data))).catch(() => setHelper({})); }, []);
 
   const withModel = helper?.enabled && helper.source === 'address' && (helper.local || helper.cloud_ok);
   const host = (() => { try { return new URL(helper.url).hostname; } catch { return t('the address you set'); } })();
@@ -165,7 +166,7 @@ export default function SpineReader({ spot, onSaved, onClose }) {
                   <input type="file" accept="image/*" capture="environment" onChange={readWithModel} disabled={busy} className="sr-only" aria-label={t('Choose or take a photo of the shelf')} data-spine-photo />
                 </label>
               </div>
-            ) : (
+            ) : helper.hidden ? null : (
               <p className="text-sm text-gray-700 dark:text-life-100" data-spine-setup>{rich(t('To read spines with a model, turn on the assistant in {settings} with a model that can look at pictures.'), { settings: <Link to="/settings#assistant" className="underline">{t('Settings')}</Link> })}</p>
             )}
             <div className="space-y-1">

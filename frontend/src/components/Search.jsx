@@ -7,6 +7,8 @@ import { readSafeQuestion } from './SafeFor';
 import { t, said as sayIt } from '../lang.js';
 import { saidResultDetail } from '../saidLines.js';
 import { Mark } from './Icon';
+import { usePhotoSearch } from './PhotoSearch';
+import { useAi } from './useAi';
 import { PHONE_VOICE, phoneListen, phoneStopListening, phoneVoiceCan, phoneVoiceOn, setPhoneVoiceOn } from '../device/phoneVoice';
 
 const Recognition = typeof window !== 'undefined' ? (window.SpeechRecognition || window.webkitSpeechRecognition) : undefined;
@@ -89,6 +91,10 @@ function SearchWindow({ onClose }) {
   const searching = found.key !== key;
   const safeAsk = readSafeQuestion(query);
   const voice = useLocalVoice();
+  const photo = usePhotoSearch({ onClose, setQuery });
+  const ai = useAi();
+  // Where AI is not set up, one quiet line, never to kids' sign-ins (search is for adults) and never once hidden.
+  const offerAi = ai.canShow && ai.status.available && !ai.status.enabled;
   const [listening, setListening] = useState(false);
   const heard = useRef(null);
   useEffect(() => () => { try { heard.current?.abort(); } catch { /* already stopped */ } }, []);
@@ -148,17 +154,19 @@ function SearchWindow({ onClose }) {
     <div ref={box} tabIndex={-1} className="safe-sides fixed inset-0 z-50 flex items-start justify-center px-3 pt-16 focus:outline-none sm:px-4 sm:pt-24" role="dialog" aria-modal="true" aria-label={t('Search')}>
       <div className="fixed inset-0 bg-black/40 backdrop-blur-sm" onClick={onClose} />
       <div className="relative w-full max-w-2xl overflow-hidden rounded-2xl bg-card shadow-xl dark:bg-life-800">
-        <div className="flex items-center gap-3 border-b border-life-100 p-3 dark:border-life-700">
+        <div className="flex items-center gap-1 border-b border-life-100 p-3 dark:border-life-700 sm:gap-3">
           <input autoFocus type="text" enterKeyHint="search" value={query} onChange={(e) => setQuery(e.target.value)} onKeyDown={keys} aria-label={t('Search everything')}
-            placeholder={t('A recipe, a thing, a place, a book, a job…')} className="flex-1 bg-transparent px-2 py-2 text-gray-800 placeholder-gray-400 outline-none dark:text-life-50" />
+            placeholder={t('A recipe, a thing, a place, a book, a job…')} className="min-w-0 flex-1 bg-transparent px-2 py-2 text-gray-800 placeholder-gray-400 outline-none dark:text-life-50" />
           {(voice || phone) && (
             <button type="button" onClick={micTap} aria-pressed={listening} aria-label={listening ? t('Stop listening') : t('Search by voice')}
               className={`flex min-h-11 min-w-11 items-center justify-center rounded-full ${listening ? 'bg-life-600 text-white' : 'text-life-700 hover:bg-life-50 dark:text-life-100 dark:hover:bg-life-700'}`}>
               <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="1.8" className="h-5 w-5" aria-hidden="true"><rect x="7" y="2" width="6" height="10" rx="3" /><path d="M4 9.5a6 6 0 0 0 12 0M10 15.5V18" strokeLinecap="round" /></svg>
             </button>
           )}
+          {photo.camera}
           <button type="button" onClick={onClose} aria-label={t('Close')} className="flex min-h-11 min-w-11 items-center justify-center text-gray-400 hover:text-gray-700">✕</button>
         </div>
+        {photo.below}
         {voice && <p data-voice-note className="border-b border-life-100 px-4 py-2 text-xs text-gray-600 dark:border-life-700 dark:text-life-200">{t("The mic uses your device's own voice typing. Your voice stays on this device and is not sent anywhere.")}</p>}
         {phone && phoneOn && (
           <p data-voice-note data-phone-voice className="border-b border-life-100 px-4 py-2 text-xs text-gray-600 dark:border-life-700 dark:text-life-200">
@@ -222,6 +230,15 @@ function SearchWindow({ onClose }) {
                   </li>
                 ))}
         </ul>
+        {offerAi && (
+          <p className="flex flex-wrap items-center gap-x-3 border-t border-life-100 px-4 py-1 text-xs text-gray-600 dark:border-life-700 dark:text-life-200" data-ai-offer>
+            <span>{t('Want to ask questions in your own words? AI is optional.')}</span>
+            <span className="flex gap-3">
+              <Link to="/settings/ai" onClick={onClose} className="inline-flex min-h-11 items-center text-life-700 underline dark:text-life-100" data-ai-offer-set>{t('Set it up')}</Link>
+              <button type="button" onClick={() => ai.hide(true).catch(() => {})} className="inline-flex min-h-11 items-center text-life-700 underline dark:text-life-100" data-ai-offer-hide>{t('Hide AI')}</button>
+            </span>
+          </p>
+        )}
       </div>
     </div>,
     document.body,

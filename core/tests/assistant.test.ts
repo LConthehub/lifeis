@@ -90,6 +90,11 @@ it('keeps where the Ask box shows: Home at first, then every page or nowhere, an
   expect((await me.save({ show: 'nowhere' })).show).toBe('nowhere');
   await expect(me.save({ show: 'sometimes' })).rejects.toMatchObject({ status: 400 });
   expect((await me.status()).show).toBe('nowhere');
+  // Hide AI keeps the whole setup, and is kept per person.
+  const hidden = await me.save({ enabled: true, url: 'http://127.0.0.1:1234/v1', model: 'small', show: 'hidden' });
+  expect([hidden.show, hidden.enabled, hidden.url, hidden.model]).toEqual(['hidden', true, 'http://127.0.0.1:1234/v1', 'small']);
+  expect((await helper(ben).status()).show).toBe('home');
+  expect((await me.save({ show: 'home' })).model).toBe('small');
 });
 
 it('answers from the ticked parts only, says what it sent, and leaves out its thinking', async () => {

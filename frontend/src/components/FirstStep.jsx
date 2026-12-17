@@ -3,6 +3,7 @@ import { createPortal } from 'react-dom';
 import axios from 'axios';
 import { buttonClass, errorMessage, quietButtonClass, toDateInput, useDialogFocus } from './ui';
 import AiBadge from './AiBadge';
+import { visibleAi } from './useAi';
 import { said, t } from '../lang.js';
 
 const FIVE_MINUTES = 300;
@@ -46,7 +47,7 @@ function Quiet({ kind, id, onClose, onChanged }) {
     } catch (err) { setError(errorMessage(err, t("Couldn't find the step"))); setView(false); }
   }, [kind, id]);
   useEffect(() => { load(); }, [load]);
-  useEffect(() => { axios.get('/api/assistant').then(({ data }) => setHelper(Boolean(data?.enabled))).catch(() => {}); }, []);
+  useEffect(() => { axios.get('/api/assistant').then(({ data }) => setHelper(Boolean(visibleAi(data)?.enabled))).catch(() => {}); }, []);
   useEffect(() => { closeRef.current?.focus(); }, [view]);
   useEffect(() => {
     const onKey = (e) => { if (e.key === 'Escape') onClose(); };
