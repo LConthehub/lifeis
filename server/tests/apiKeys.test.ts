@@ -304,6 +304,13 @@ it('a key with Change on media checks a movie out to a household member and back
   expect(list.json.map((g: { person: string }) => g.person)).toEqual(['Sam']);
   expect((await script(reader).post(`/api/media/copies/${copy}/check-in`)).status).toBe(403);
   expect((await script(key).post(`/api/media/copies/${copy}/check-out`, { to: 'Aunt Joan' })).status).toBe(409);
+  // A due date is part of checking out; scanning, who had what and the household's number of days are the pages' own.
+  expect((await script(key).put(`/api/media/copies/${copy}/due`, { due_on: '2046-04-01' })).status).toBe(200);
+  expect((await script(reader).put(`/api/media/copies/${copy}/due`, { due_on: '2046-04-02' })).status).toBe(403);
+  expect((await script(reader).get('/api/media/loan-days')).json).toEqual({ days: 14 });
+  expect((await script(key).put('/api/media/loan-days', { days: 3 })).status).toBe(403);
+  expect((await script(key).post('/api/media/scan', { code: '1' })).status).toBe(403);
+  expect((await script(key).get('/api/media/history')).status).toBe(403);
   expect((await script(key).post(`/api/media/copies/${copy}/check-in`)).status).toBe(200);
   expect((await script(key).get('/api/media/out')).json).toEqual([]);
   // A key without media at all reaches none of it.

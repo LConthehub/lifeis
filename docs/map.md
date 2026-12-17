@@ -307,14 +307,23 @@ Three private lists. Each belongs to one person and nobody else reads it.
 - Tests: `core/tests/mediaCheckout.test.ts`, `mediaLists.test.ts`, `libraries.test.ts`, `letterboxd.test.ts`, `audiobooks.test.ts`,
   `lookups.test.ts`, `enjoying.test.ts`; `server/tests/connections.test.ts`, `libraries.test.ts`,
   `letterboxd.test.ts`
-- Checking out (a copy lent to a household member or a typed name): `media.ts` `checkOut`, `checkIn`, `checkedOut`,
-  `borrowers`; `media_copies.lent_member` (migration 126; `lent_to` keeps the name); addresses `GET /api/media/out`,
-  `GET /api/media/borrowers`, `POST /api/media/copies/:id/check-out` and `check-in` (also open to API keys with Media);
-  the picker, the Checked out list and the scan offer in `Media.jsx`; the long-loan reminder in `reminders.ts`.
+- Checking out (a copy lent to a household member or a typed name): `media.ts` `checkOut`, `checkIn`, `scan` (one
+  barcode of a stack), `undoTurn`, `setDue`, `loanDays`, `history`, `checkedOut`, `borrowers`;
+  `media_copies.lent_member` (migration 126; `lent_to` keeps the name); due days in `media_copies.due_on` and the
+  turns in `media_turns` (migration 141, written on every way out and back, the copy form too); the household's number
+  of days is `media_loan_days` in `settings`. Addresses: `GET /api/media/out`, `GET /api/media/borrowers`,
+  `POST /api/media/copies/:id/check-out` and `check-in`, `PUT /api/media/copies/:id/due`, `GET /api/media/loan-days`
+  (all open to API keys with Media); `POST /api/media/scan`, `POST /api/media/turns/:id/undo`, `GET /api/media/history`,
+  `GET /api/media/:id/history`, `PUT /api/media/loan-days` (shut to keys). Pages: `frontend/src/pages/Checkout.jsx`
+  (Checked out at `/media/out`, the stack at `/media/out/stack`, Who had what before, Who had it); the one-tap picker
+  and the scan offer are in `Media.jsx`; the heading colors are `co-` in `index.css`; the past-due reminder is in
+  `reminders.ts`. The download has `checkout-history.csv` and a "Due back" column in `copies.csv`. Tests:
+  `core/tests/mediaCheckout.test.ts`, `server/tests/grownUps.test.ts`, walk-through `movie-checkout`.
 - Grown-ups only (migration 127, `media.grown_ups`): `media.ts` `setGrownUps`, `GROWN_UPS_ONLY`, the kid view
   (`media(db, owner, clock, {kid})` filters every read and refuses every other method); `POST /api/media/grown-ups`
   (bulk, adults only); `mediaLists.ts` and `letterboxd.ts` take an `asKid` flag. A kid sign-in reaches only the
-  addresses in `kinds.ts` `kidPaths` for `media` (read, cover, barcode, out, check out and in for themselves). Tests:
+  addresses in `kinds.ts` `kidPaths` for `media` (read, cover, barcode, out, check out, check in and scan for themselves,
+  and their own turns). Tests:
   `core/tests/grownUps.test.ts`, `server/tests/grownUps.test.ts`, walk-through `grown-ups`.
 - Shelves view (migration 135, `media_copies.shelf_order`; a copy's place is the existing `media_copies.place_id`): `media.ts`
   `shelves`, `shelfMove`, `shelfAdd`; addresses `GET /api/media/shelves`, `POST /api/media/shelves/:id/add`,

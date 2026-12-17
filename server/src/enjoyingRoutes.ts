@@ -144,6 +144,13 @@ export function enjoyingRoutes(db: Db, follow?: FollowTools): Route[] {
     ['GET', at('media/out'), async (c) => ({ json: await shelf(c).checkedOut() })],
     ['GET', at('media/borrowers'), async (c) => ({ json: await shelf(c).borrowers() })],
     ['GET', at('media/barcode'), async (c) => ({ json: await shelf(c).findBarcode(c.query.get('code') ?? '') })],
+    // Checking out a stack: one scan checks a copy out or puts it back, and the last thing done to a copy can be undone.
+    ['POST', at('media/scan'), async (c) => ({ json: await shelf(c).scan(read.text(c.body, 'code'), { to: read.maybeText(c.body, 'to'), member_id: read.maybeWhole(c.body, 'member_id'), copy_id: read.maybeWhole(c.body, 'copy_id') }) })],
+    ['POST', at('media/turns/:id/undo'), async (c) => ({ json: await shelf(c).undoTurn(c.id, read.text(c.body, 'was')) })],
+    // Who had what before, and how many days until something checked out is due.
+    ['GET', at('media/history'), async (c) => ({ json: await shelf(c).history() })],
+    ['GET', at('media/loan-days'), async (c) => ({ json: await shelf(c).loanDays() })],
+    ['PUT', at('media/loan-days'), async (c) => ({ json: await shelf(c).setLoanDays(needWhole(c.body, 'days')) })],
     // Mark several titles for grown-ups only, or take the mark off: { ids, on }. Adults only (kinds.ts keeps a kid out of this part).
     ['POST', at('media/grown-ups'), async (c) => ({ json: await shelf(c).setGrownUps(read.wholes(c.body, 'ids'), read.yesNo(c.body, 'on', true)) })],
     ['POST', at('media'), async (c) => {
@@ -169,6 +176,7 @@ export function enjoyingRoutes(db: Db, follow?: FollowTools): Route[] {
     ['POST', at('media/copies/:id/shelf-move'), async (c) => ({ json: await shelf(c).shelfMove(c.id, read.text(c.body, 'way')) })],
     ['GET', at('media/formats'), async (c) => ({ json: await shelf(c).formats(c.query.get('type') ?? 'other') })],
     ['GET', at('media/:id'), async (c) => ({ json: await shelf(c).get(c.id) })],
+    ['GET', at('media/:id/history'), async (c) => ({ json: await shelf(c).history(c.id) })],
     ['PUT', at('media/:id'), async (c) => ({ json: await shelf(c).update(c.id, titleFrom(c.body)) })],
     ['DELETE', at('media/:id'), async (c) => (await shelf(c).remove(c.id), { status: 204 })],
 
@@ -177,6 +185,7 @@ export function enjoyingRoutes(db: Db, follow?: FollowTools): Route[] {
     // One tap: check a copy out to a household member (member_id) or a typed name (to), and back in.
     ['POST', at('media/copies/:id/check-out'), async (c) => ({ json: await shelf(c).checkOut(c.id, { to: read.maybeText(c.body, 'to'), member_id: read.maybeWhole(c.body, 'member_id'), on: read.maybeText(c.body, 'on') }) })],
     ['POST', at('media/copies/:id/check-in'), async (c) => ({ json: await shelf(c).checkIn(c.id) })],
+    ['PUT', at('media/copies/:id/due'), async (c) => ({ json: await shelf(c).setDue(c.id, read.maybeText(c.body, 'due_on')) })],
     ['POST', at('media/copies/:id/move'), async (c) => ({ json: await shelf(c).moveCopy(c.id, read.maybeWhole(c.body, 'place_id')) })],
     ['GET', at('media/copies/:id/history'), async (c) => ({ json: await shelf(c).copyHistory(c.id) })],
     ['DELETE', at('media/copies/:id'), async (c) => ({ json: await shelf(c).removeCopy(c.id) })],

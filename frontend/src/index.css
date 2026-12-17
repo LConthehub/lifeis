@@ -41,6 +41,17 @@ body {
    which is where the warm 1970s feel comes from. */
 h1, h2, .font-display { font-family: theme('fontFamily.display'); font-variation-settings: 'SOFT' 100; letter-spacing: -0.005em; }
 
+/* The checkout screens (pages/Checkout.jsx): an orange page heading and box headings in green and plum, each with a
+   soft gold shadow. In the dark the colors are lighter and the shadow dimmer, so the words stay clear. */
+.co-title, .co-head { text-shadow: 2px 3px 0 #f9d27a; }
+.co-title { color: #c2470f; }
+.co-green { color: #2f6b2a; }
+.co-plum { color: #74425c; }
+.dark .co-title, .dark .co-head { text-shadow: 2px 3px 0 #4a3208; }
+.dark .co-title { color: #f59a5f; }
+.dark .co-green { color: #9fd08f; }
+.dark .co-plum { color: #e3b2cd; }
+
 /* The owner chose Nunito at semibold for the words (Nov 24), so every weight of it steps up to keep bold words standing
    out. The display face keeps its own weights. Form fields take the page's weight instead of the browser's. */
 body { font-weight: 600; }

@@ -203,10 +203,12 @@ it('the borrower list shows each person once', async () => {
 
 it('the kid rule lists exactly the collection addresses a kid may call', () => {
   const may: [string, string][] = [['GET', '/api/media'], ['GET', '/api/media/4'], ['GET', '/api/media/4/cover'], ['GET', '/api/media/barcode'], ['GET', '/api/media/out'],
-    ['POST', '/api/media/copies/4/check-out'], ['POST', '/api/media/copies/4/check-in']];
+    ['POST', '/api/media/copies/4/check-out'], ['POST', '/api/media/copies/4/check-in'], ['POST', '/api/media/scan'], ['POST', '/api/media/turns/4/undo'],
+    ['GET', '/api/media/history'], ['GET', '/api/media/4/history']];
   for (const [method, address] of may) expect(refusal('kid', method, address, []), `${method} ${address}`).toBeNull();
   const may_not: [string, string][] = [['POST', '/api/media'], ['PUT', '/api/media/4'], ['DELETE', '/api/media/4'], ['POST', '/api/media/grown-ups'], ['GET', '/api/media/borrowers'], ['GET', '/api/media/formats'],
-    ['POST', '/api/media/4/log'], ['PUT', '/api/media/4/stars'], ['POST', '/api/media/4/copies'], ['PUT', '/api/media/copies/4'], ['DELETE', '/api/media/copies/4'], ['GET', '/api/media/copies/4/history']];
+    ['POST', '/api/media/4/log'], ['PUT', '/api/media/4/stars'], ['POST', '/api/media/4/copies'], ['PUT', '/api/media/copies/4'], ['DELETE', '/api/media/copies/4'], ['GET', '/api/media/copies/4/history'],
+    ['PUT', '/api/media/copies/4/due'], ['GET', '/api/media/loan-days'], ['PUT', '/api/media/loan-days']];
   for (const [method, address] of may_not) expect(refusal('kid', method, address, []), `${method} ${address}`).toBe(ADULTS);
   for (const [method, address] of [...may, ...may_not]) expect(refusal('helper', method, address, ['kitchen/grocery']), `${method} ${address}`).not.toBeNull();
 });
@@ -239,4 +241,27 @@ it('a kid never reads the adult Wanted list or a title only kept on a list, what
   const direct = await kid.get(`/api/media/${wish.id}`);
   expect(direct.status).toBe(404);
   expect(direct.text).not.toContain('a private note');
+});
+
+it('over HTTP a kid scans for themself, sees only their own turns, and an adult sets the due days and a date', async () => {
+  const { owner, kid, cars, grim } = await house();
+  const copy = cars.copies[0].id as number;
+  expect((await owner.put('/api/media/loan-days', { days: 7 })).json).toEqual({ days: 7 });
+  const out = (await kid.post('/api/media/scan', { code: '111111111116', to: 'Aunt Joan' })).json;
+  expect(out).toMatchObject({ result: 'out', person: 'Charlie', due_on: '2046-03-12' });
+  expect((await kid.post(`/api/media/turns/${out.turn_id}/undo`, { was: 'out' })).json).toEqual({ copy_id: copy });
+  // A grown-ups title is not there for them to scan.
+  expect((await kid.post('/api/media/scan', { code: '222222222222' })).json.result).toBe('unknown');
+  await owner.post('/api/media/scan', { code: '222222222222', to: 'Aunt Joan' });
+  await owner.post('/api/media/scan', { code: '222222222222', to: 'Aunt Joan' });
+  await kid.post('/api/media/scan', { code: '111111111116' });
+  await kid.post('/api/media/scan', { code: '111111111116' });
+  expect((await kid.get('/api/media/history')).json.turns.map((t: { person: string }) => t.person)).toEqual(['Charlie']);
+  expect((await kid.get(`/api/media/${cars.id}/history`)).json.only_yours).toBe(true);
+  expect((await kid.get(`/api/media/${grim.id}/history`)).status).toBe(404);
+  expect((await owner.get('/api/media/history')).json.turns.map((t: { person: string }) => t.person).sort()).toEqual(['Aunt Joan', 'Charlie']);
+  await owner.post('/api/media/scan', { code: '111111111116', to: 'Hank' });
+  expect((await owner.put(`/api/media/copies/${copy}/due`, { due_on: '2046-04-01' })).json.copies[0].due_on).toBe('2046-04-01');
+  expect((await owner.get('/api/media/out')).json[0].items[0].due_on).toBe('2046-04-01');
+  expect((await owner.post('/api/media/scan', { code: 7 })).status).toBe(422);
 });

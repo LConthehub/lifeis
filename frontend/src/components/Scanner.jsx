@@ -15,7 +15,7 @@ const cameraTrouble = (problem) => {
  * only the number that was read is handed on. Typing the number works too, which is also how a handheld
  * scanner plugged into the computer sends it.
  */
-export default function Scanner({ onCode, label = t('Point the camera at the barcode'), continuous = false }) {
+export default function Scanner({ onCode, label = t('Point the camera at the barcode'), continuous = false, onTyped = null }) {
   const video = useRef(null);
   const handed = useRef(false);
   const [state, setState] = useState('starting');   // starting, looking, or a sentence saying what went wrong
@@ -58,7 +58,8 @@ export default function Scanner({ onCode, label = t('Point the camera at the bar
     e.preventDefault();
     const code = typed.trim();
     if (!code) return;
-    if (continuous) { onCode(code); setTyped(''); return; }
+    // `onTyped` hears typed numbers apart from the camera's, for a page that treats a repeat from the camera differently.
+    if (continuous) { (onTyped || onCode)(code); setTyped(''); return; }
     if (!handed.current) { handed.current = true; onCode(code); }
   };
   const working = state === 'starting' || state === 'looking';

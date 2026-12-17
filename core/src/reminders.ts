@@ -289,14 +289,22 @@ export function reminders(db: Db, owner: number, clock: Clock = () => new Date()
         const left = dayNumber(w.until) - dayNumber(day);
         lines.push({ kind: 'coupons', icon: '🎁', title: `Sale ends: ${w.label}`, detail: [`for ${w.who}`, w.store, left === 0 ? 'last day today' : `${plural(left, 'day')} left`].filter(Boolean).join(' · '), link: '/groceries', urgent: left === 0 });
       }
-      for (const m of await db.all<{ id: number; title: string; lent_to: string; lent_on: string; member: number | null }>(
-        `SELECT m.id, m.title, COALESCE(hm.name, c.lent_to) AS lent_to, c.lent_on, c.lent_member AS member FROM media_copies c JOIN media m ON m.id = c.media_id
+      // A copy with a due day is said once that day has passed. One with none (out since before there were due days) is said after a month.
+      for (const m of await db.all<{ id: number; title: string; lent_to: string; lent_on: string | null; due_on: string | null; member: number | null }>(
+        `SELECT m.id, m.title, COALESCE(hm.name, c.lent_to) AS lent_to, c.lent_on, c.due_on, c.lent_member AS member FROM media_copies c JOIN media m ON m.id = c.media_id
          LEFT JOIN household_members hm ON hm.id = c.lent_member
-         WHERE m.owner_id = ? AND COALESCE(hm.name, c.lent_to) IS NOT NULL AND c.lent_on IS NOT NULL AND c.lent_on <= ? ORDER BY c.lent_on`, [owner, addDays(day, -30)])) {
+         WHERE m.owner_id = ? AND COALESCE(hm.name, c.lent_to) IS NOT NULL
+           AND ((c.due_on IS NOT NULL AND c.due_on < ?) OR (c.due_on IS NULL AND c.lent_on IS NOT NULL AND c.lent_on <= ?))
+         ORDER BY COALESCE(c.due_on, c.lent_on), m.title`, [owner, day, addDays(day, -30)])) {
+        if (m.due_on !== null) {
+          lines.push({ kind: 'coupons', icon: '🤝', title: `${m.title} is with ${m.lent_to}`, detail: `was due ${shortDay(m.due_on)}`, link: `/media/${m.id}`, urgent: false });
+          continue;
+        }
+        const since = m.lent_on!;
         // With someone in the house it is a calm note of where it is. With someone outside it counts the days.
         lines.push(m.member !== null
-          ? { kind: 'coupons', icon: '🤝', title: `${m.title} is with ${m.lent_to}`, detail: `since ${shortDay(m.lent_on)}`, link: `/media/${m.id}`, urgent: false }
-          : { kind: 'coupons', icon: '🤝', title: m.title, detail: `with ${m.lent_to} for ${plural(dayNumber(day) - dayNumber(m.lent_on), 'day')}`, link: `/media/${m.id}`, urgent: false });
+          ? { kind: 'coupons', icon: '🤝', title: `${m.title} is with ${m.lent_to}`, detail: `since ${shortDay(since)}`, link: `/media/${m.id}`, urgent: false }
+          : { kind: 'coupons', icon: '🤝', title: m.title, detail: `with ${m.lent_to} for ${plural(dayNumber(day) - dayNumber(since), 'day')}`, link: `/media/${m.id}`, urgent: false });
       }
     }
     if (s.covers.copy) {

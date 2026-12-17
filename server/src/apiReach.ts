@@ -22,6 +22,7 @@ const SHARING = 'who can see what is chosen only on the page';
 const HOUSEHOLD = 'who is in the household is changed only in Settings';
 const PHOTO = 'a shelf photo, read on its page with a look before anything is saved';
 const PAGE = 'a step of a page (a camera scan or a cooking screen), not a record';
+const TURNS = 'who had what over time is read only on its page';
 
 /** Each address a key may use, as "METHOD path" (routeKey's shape: :id for a number). */
 export const OPEN = new Set<string>([
@@ -84,6 +85,7 @@ export const OPEN = new Set<string>([
   'POST media/lists/:id/titles', 'POST media/lists/:id/take', 'POST media/lists/:id/watched', 'POST media/lists/:id/move',
   'POST media', 'GET media/formats', 'GET media/:id', 'PUT media/:id', 'DELETE media/:id',
   'GET media/out', 'GET media/borrowers', 'POST media/copies/:id/check-out', 'POST media/copies/:id/check-in',
+  'PUT media/copies/:id/due', 'GET media/loan-days',
   'POST media/:id/copies', 'PUT media/copies/:id', 'POST media/copies/:id/move', 'GET media/copies/:id/history', 'DELETE media/copies/:id',
   'GET media/shelves', 'POST media/shelves/:id/add', 'POST media/copies/:id/shelf-move',
   'PUT media/:id/stars', 'POST media/:id/log', 'DELETE media/log/:id',
@@ -118,6 +120,9 @@ export const OPEN = new Set<string>([
 
 /** Each address in a part that a key may not use, and why. */
 export const SHUT: Record<string, string> = {
+  'POST media/scan': PAGE, 'POST media/turns/:id/undo': PAGE,
+  'GET media/history': TURNS, 'GET media/:id/history': TURNS,
+  'PUT media/loan-days': 'a setting, changed only on the Checked out page',
   // The allergy watch (/api/kitchen/allergies...) is in no part a key can be given, so no key ever reaches it; it is not listed here.
   'GET cooking/timers': PAGE, 'POST cooking/timers': PAGE, 'POST cooking/timers/:id/more': PAGE, 'DELETE cooking/timers/:id': PAGE,
   'PUT cooking/recipes/:id/steps/:id/fix': PAGE, 'DELETE cooking/recipes/:id/steps/:id/fix': PAGE,
