@@ -472,6 +472,11 @@ export function everydayRoutes(db: Db, options: Outside = {}): Route[] {
         ...(Object.hasOwn(c.body, 'frozen_on') ? { frozen_on: read.maybeText(c.body, 'frozen_on') } : {}),
       }),
     })],
+    // More of a food: added to what is there, or a new one. The chat's Yes on a pantry suggestion.
+    ['POST', /^\/api\/kitchen\/pantry\/add$/, async (c) => ({
+      status: 201,
+      json: (await c.kitchen.addPantryAmount({ name: read.text(c.body, 'name'), quantity: read.maybeNumber(c.body, 'quantity'), unit: read.maybeText(c.body, 'unit') })).item,
+    })],
     // Batches: a food is split only when the person asks. Move out of a freezer into a fridge place is thawing.
     ['POST', /^\/api\/kitchen\/pantry\/(\d{1,15})\/split$/, async (c) => ({ json: await c.kitchen.splitBatch(c.id, { batch_id: read.maybeNumber(c.body, 'batch_id'), quantity: need(read.maybeNumber(c.body, 'quantity'), 'quantity') }) })],
     ['POST', /^\/api\/kitchen\/pantry\/(\d{1,15})\/move$/, async (c) => ({ json: await c.kitchen.moveBatch(c.id, { batch_id: read.maybeNumber(c.body, 'batch_id'), quantity: read.maybeNumber(c.body, 'quantity'), place_id: need(read.maybeNumber(c.body, 'place_id'), 'place_id') }) })],

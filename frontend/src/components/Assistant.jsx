@@ -261,20 +261,41 @@ function Sent({ given }) {
   );
 }
 
-const DONE = { grocery: t('Added to the grocery list.'), meal: t('Put on the meal plan.'), wanted: t('Put on your Wanted list.') };
+const DONE = { grocery: t('Added to the grocery list.'), pantry: t('Added to the pantry.'), meal: t('Put on the meal plan.'), wanted: t('Put on your Wanted list.') };
+
+/** Makes one suggested change, through Life Is's usual pages. */
+async function apply(suggestion) {
+  if (suggestion.kind === 'grocery') await axios.post('/api/kitchen/grocery', { label: suggestion.label });
+  else if (suggestion.kind === 'pantry') await axios.post('/api/kitchen/pantry/add', { name: suggestion.name, quantity: suggestion.quantity, unit: suggestion.unit });
+  else if (suggestion.kind === 'wanted') await axios.post('/api/media/wanted', { title: suggestion.title, note: suggestion.note });
+  else await axios.post('/api/kitchen/plan', { day: suggestion.day, meal: suggestion.meal, ...(suggestion.recipe_id ? { recipe_id: suggestion.recipe_id } : { title: suggestion.title }) });
+}
+
+/** Says yes to one suggestion: busy, then done, or back with what went wrong. */
+async function sayYes(suggestion, onChange) {
+  onChange({ state: 'busy' });
+  try {
+    await apply(suggestion);
+    onChange({ state: 'done' });
+  } catch (err) { onChange({ state: null, error: errorMessage(err, t("Couldn't make that change")) }); }
+}
+
+/** Two or more suggestions still waiting: one tap says yes to each, one after another. */
+function YesToAll({ suggestions, onChange }) {
+  const waiting = suggestions.map((s, i) => [s, i]).filter(([s]) => !s.state);
+  if (waiting.length < 2) return null;
+  const all = async () => {
+    // All of them are busy from the first tap, so a second tap can't add one twice.
+    for (const [, i] of waiting) onChange(i, { state: 'busy' });
+    for (const [s, i] of waiting) await sayYes(s, (next) => onChange(i, next));
+  };
+  return <button type="button" onClick={all} className={`${buttonClass} min-h-[44px]`} data-yes-all>{t('Yes to all {count}', { count: waiting.length })}</button>;
+}
 
 /** A change the assistant suggests: nothing happens until Yes, which uses Life Is's usual pages. */
 function Suggested({ suggestion, onChange }) {
   const { state } = suggestion;
-  const yes = async () => {
-    onChange({ state: 'busy' });
-    try {
-      if (suggestion.kind === 'grocery') await axios.post('/api/kitchen/grocery', { label: suggestion.label });
-      else if (suggestion.kind === 'wanted') await axios.post('/api/media/wanted', { title: suggestion.title, note: suggestion.note });
-      else await axios.post('/api/kitchen/plan', { day: suggestion.day, meal: suggestion.meal, ...(suggestion.recipe_id ? { recipe_id: suggestion.recipe_id } : { title: suggestion.title }) });
-      onChange({ state: 'done' });
-    } catch (err) { onChange({ state: null, error: errorMessage(err, t("Couldn't make that change")) }); }
-  };
+  const yes = () => sayYes(suggestion, onChange);
   return (
     <div className="rounded-xl border border-life-200 bg-life-50/60 p-3 dark:border-life-700 dark:bg-life-800" data-suggestion={suggestion.kind}>
       <p className="text-sm text-gray-800 dark:text-life-50">{suggestion.text}?</p>
@@ -317,6 +338,7 @@ function Turns({ turns }) {
           <div key={n} className="space-y-2">
             <Said text={t.text} />
             {(t.suggestions || []).map((x, i) => <Suggested key={i} suggestion={x} onChange={(next) => chat.changeSuggestion(n, i, next)} />)}
+            <YesToAll suggestions={t.suggestions || []} onChange={(i, next) => chat.changeSuggestion(n, i, next)} />
             <Sent given={t.given} />
           </div>
         )))}

@@ -411,7 +411,7 @@ it("chats with Claude: it looks up only what it needs, in the checked parts, and
   expect(first.messages).toEqual([{ role: 'user', content: 'Do I have eggs?' }]);
   // Only the kitchen is checked: only kitchen tools are offered, and no facts go up front.
   // Wanted is offered whatever is checked: it reads nothing of their records.
-  expect(first.tools.map((t) => t.name)).toEqual(['get_recipes', 'get_pantry', 'get_grocery_list', 'get_meal_plan', 'suggest_grocery_item', 'suggest_meal', 'suggest_wanted']);
+  expect(first.tools.map((t) => t.name)).toEqual(['get_recipes', 'get_pantry', 'get_grocery_list', 'get_meal_plan', 'suggest_grocery_item', 'suggest_pantry_item', 'suggest_meal', 'suggest_wanted']);
   expect(JSON.stringify(first)).not.toContain('eggs"');
   // Claude's turn goes back as it came (its thinking too), and the look-up's result follows.
   const second = asked[1]!.body as unknown as Sent;
@@ -473,6 +473,28 @@ it('a suggested change changes nothing: the grocery item and the meal come back 
   // Nothing was changed.
   expect(await cook.listGrocery()).toEqual([]);
   expect(await cook.listPlan('2046-03-01', 14)).toEqual([]);
+});
+
+it('suggests food for the pantry, added to what is there only on Yes', async () => {
+  const cook = kitchen(db, ana, clock);
+  const me = await toClaude();
+  replies = [
+    { stop_reason: 'tool_use', content: [
+      { type: 'tool_use', id: 'a', name: 'suggest_pantry_item', input: { item: 'black beans', amount: 3, unit: 'can' } },
+      { type: 'tool_use', id: 'b', name: 'suggest_pantry_item', input: { item: 'rice' } },
+      { type: 'tool_use', id: 'c', name: 'suggest_pantry_item', input: { item: ' ', amount: 2 } },
+    ] },
+    says('Tap Yes to add them.'),
+  ];
+  const got = await me.ask('I went to the food bank: 3 cans of black beans and some rice');
+  expect(got.suggestions).toEqual([
+    { kind: 'pantry', name: 'black beans', quantity: 3, unit: 'can', text: 'Add "black beans", 3 cans, to the pantry' },
+    { kind: 'pantry', name: 'rice', quantity: null, unit: null, text: 'Add "rice" to the pantry' },
+  ]);
+  const results = (asked.at(-1)!.body as unknown as Sent).messages.at(-1)!.content as { tool_use_id: string; is_error?: boolean }[];
+  expect(results.map((r) => [r.tool_use_id, r.is_error ?? false])).toEqual([['a', false], ['b', false], ['c', true]]);
+  // Nothing was added.
+  expect((await cook.listPantry()).items.filter((p) => /beans|rice/.test(p.name))).toEqual([]);
 });
 
 it('suggests a thing for Wanted while shopping, with its price, and adds nothing', async () => {

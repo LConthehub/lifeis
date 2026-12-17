@@ -28,6 +28,7 @@ import type { Db } from './db.ts';
 import type { Fetcher, Sealer } from './connections.ts';
 import { reachOf, seenWhere, within } from './household.ts';
 import { placePaths } from './inventory.ts';
+import { amount as amountWords } from './units.ts';
 import { money } from './money.ts';
 import { PAUSED_CALENDARS } from './paused.ts';
 import { Problem } from './problem.ts';
@@ -44,7 +45,7 @@ export const ASSISTANT_SERVICE = {
   sends: 'Only when you ask a question: your question, and what Life Is holds in the parts you check below, go to the model at the address you give. ' +
     'With a Claude model at Claude\'s own address, the last few questions and answers of this visit go too, and Claude is sent only what it looks up in those parts. ' +
     'When you choose a photo in the chat, such as a price sign, the photo alone goes to that model, and none of your records go with it. ' +
-    'Nothing is sent at any other time. The assistant changes nothing by itself: it can suggest a grocery item, a meal or a thing for your Wanted list, and only your Yes adds it. ' +
+    'Nothing is sent at any other time. The assistant changes nothing by itself: it can suggest a grocery item, food for your pantry, a meal or a thing for your Wanted list, and only your Yes adds it. ' +
     'With a model on your own computer or network, nothing leaves home.',
 };
 /** LM Studio on the computer running Docker. Ollama is the same address with port 11434. */
@@ -68,7 +69,7 @@ export const TOOL_ROUNDS = 5;
 /** What one look-up may hand Claude, in characters. Longer lists are shortened, and Claude is told. */
 export const TOOL_LIMIT = 12_000;
 /** The most changes Claude may suggest in one answer. */
-const MOST_SUGGESTIONS = 5;
+const MOST_SUGGESTIONS = 12;
 
 /**
  * The phone's own built-in model, handed in by the app. Never present on a server or in a browser.
@@ -120,6 +121,7 @@ export type ChatTurn = { role: 'user' | 'assistant'; text: string };
 /** A change Claude suggests. It is only shown; the page makes it when the person taps Yes. */
 export type Suggestion =
   | { kind: 'grocery'; label: string; text: string }
+  | { kind: 'pantry'; name: string; quantity: number | null; unit: string | null; text: string }
   | { kind: 'meal'; day: string; meal: string; recipe_id: number | null; title: string; text: string }
   | { kind: 'wanted'; title: string; note: string | null; text: string };
 /** One look-up Claude made, and exactly what it was handed back. */
@@ -216,7 +218,7 @@ const CHAT_SYSTEM = (today: string) => [
   'Answer only from their records, which you read with the tools. Look up what you need before you answer; do not guess.',
   'If their records do not hold the answer, say so in one short line and stop. Never list unrelated things to fill the answer.',
   'Keep answers short and concrete. Use a short list or **bold** only when it helps.',
-  'You cannot change anything yourself. The only changes you may suggest are adding an item to the grocery list, putting a meal on the meal plan, ' +
+  'You cannot change anything yourself. The only changes you may suggest are adding an item to the grocery list, adding food they have to the pantry, putting a meal on the meal plan, ' +
     'and putting a thing they want to buy or get on their Wanted list, with the suggest tools, and only when the person asks for it or clearly wants it. ' +
     'They tap Yes or No on each one. For anything else, say where in Life Is they can do it.',
   'Money in the records is in cents; write it as dollars and cents in the currency the records give.',
@@ -545,7 +547,7 @@ export function assistant(db: Db, owner: number, clock: Clock = () => new Date()
     return out;
   }
 
-  // ---------- the chat with Claude: one tool for each checked part, and two that only suggest ----------
+  // ---------- the chat with Claude: one tool for each checked part, and some that only suggest ----------
 
   /** `area`: the part that must be checked for the tool to be offered. null: it reads nothing, so it is always offered. */
   type Tool = {
@@ -605,6 +607,22 @@ export function assistant(db: Db, owner: number, clock: Clock = () => new Date()
         if (!label) throw new Problem(400, 'Say what to buy.');
         if (suggestions.length >= MOST_SUGGESTIONS) throw new Problem(400, 'That is enough suggestions for one answer.');
         suggestions.push({ kind: 'grocery', label, text: `Add "${label}" to the grocery list` });
+        return { shown: 'The suggestion is shown with Yes and No. Nothing is added unless they tap Yes.' };
+      } },
+    { name: 'suggest_pantry_item', area: 'kitchen',
+      input_schema: { type: 'object', properties: {
+        item: { type: 'string', description: 'What the food is, short, such as "black beans".' },
+        amount: { type: 'number', description: 'How much they have to add, more than 0. Leave out if they did not say.' },
+        unit: { type: 'string', description: 'Its unit, such as "can", "lb" or "box". Leave out if there is none.' },
+      }, required: ['item'] },
+      description: 'Suggest adding one food they have (bought, given, brought home) to their pantry. One call for each food. If it is already there, the amount is added to it. This changes nothing: they see the suggestion and tap Yes or No.',
+      async run(input, _reach, suggestions) {
+        const name = text(input, 'item', 120);
+        if (!name) throw new Problem(400, 'Say what the food is.');
+        const quantity = typeof input.amount === 'number' && input.amount > 0 && input.amount < 1e7 ? input.amount : null;
+        const unit = quantity === null ? null : text(input, 'unit', 30) || null;
+        if (suggestions.length >= MOST_SUGGESTIONS) throw new Problem(400, 'That is enough suggestions for one answer.');
+        suggestions.push({ kind: 'pantry', name, quantity, unit, text: `Add "${name}"${quantity === null ? '' : `, ${amountWords(quantity, unit)},`} to the pantry` });
         return { shown: 'The suggestion is shown with Yes and No. Nothing is added unless they tap Yes.' };
       } },
     { name: 'suggest_meal', area: 'kitchen',

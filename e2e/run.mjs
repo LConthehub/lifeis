@@ -92,6 +92,7 @@ const SUITE = [
   { specs: ['keys'] },
   { specs: ['assistant'] },
   { specs: ['claude-chat'] },
+  { specs: ['phone-feedback'] },
   { specs: ['ask-photo'], account: TRIAL },
   { specs: ['connector'] },
   { specs: ['privacy-check'] },

@@ -257,6 +257,13 @@ it('the kitchen answers the pages as it always has', async () => {
   expect((await admin.post(`/api/kitchen/plan/${meal.id}/cooked`)).status).toBe(409);
   expect((await admin.post('/api/kitchen/grocery/clear-done')).json.map((i: { label: string }) => i.label)).toEqual(['Salt']);
 
+  // The chat's Yes on a pantry suggestion: more is added to what is there, and a new food needs no amount.
+  expect((await admin.post('/api/kitchen/pantry/add', { name: 'lentils', quantity: 2, unit: 'can' })).json.amount).toBe('2 cans');
+  const more = await admin.post('/api/kitchen/pantry/add', { name: 'lentils', quantity: 3, unit: 'can' });
+  expect([more.status, more.json.amount]).toEqual([201, '5 cans']);
+  expect((await admin.post('/api/kitchen/pantry/add', { name: 'oats', quantity: null, unit: null })).status).toBe(201);
+  expect((await admin.post('/api/kitchen/pantry/add', { name: 'lentils', quantity: -1 })).status).toBe(400);
+
   // "You have this": a food on the list that the pantry already has, the same check for a name off the list, and a dismissal that keeps the line.
   await admin.put('/api/kitchen/pantry', { name: 'rice', quantity: 2, unit: 'cup' });
   await admin.put('/api/kitchen/pantry', { name: 'Milk chocolate', quantity: 1, unit: 'bar' });
