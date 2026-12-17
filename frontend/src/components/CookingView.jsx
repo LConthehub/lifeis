@@ -6,6 +6,7 @@ import { useDialogFocus, errorMessage } from './ui';
 import { TimerStrip, shortName, useCookTimers } from './CookTimers';
 import { AllSteps, FixAmounts, OneStep, stepsOf } from './CookingDish';
 import UnlockButtons from './UnlockButtons';
+import { PaidNote } from './PaidGate';
 import { t } from '../lang.js';
 import { forgetPlace, getLayout, heldDishes, keepNow, leaveCooking, readPlace, readPlaces, rememberPlace, setLayout, touchHeld } from '../cookingKeep';
 
@@ -79,7 +80,23 @@ const placeOf = (d) => ({
  * `starts` is what opens: [{ recipeId, servings, mealPlanId }]. `signedOut` is the screen that stays up after the idle sign-out: the
  * dishes come from memory, nothing is asked of or sent to Life Is, and private things are hidden.
  */
-export default function CookingView({ starts = [], onDone, signedOut = false }) {
+export default function CookingView(props) {
+  const { starts = [], onDone, signedOut = false } = props;
+  // On the phone app only, and only when it opens: once the trial has ended, cooking mode is part of the unlock. It is never
+  // checked again while cooking, so nobody is cut off in the middle of a dish, and a kept session (signed out) always opens.
+  const [asked, setAsked] = useState(() => (onDevice() && !signedOut && starts.length > 0 ? { wait: true } : { go: true }));
+  useEffect(() => {
+    if (!asked.wait) return undefined;
+    let live = true;
+    axios.get('/api/access').then(({ data }) => { if (live) setAsked(data.state === 'ended' ? { ended: true, price: data.price } : { go: true }); }).catch(() => { if (live) setAsked({ go: true }); });
+    return () => { live = false; };
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps
+  if (asked.wait) return null;
+  if (asked.ended) return <PaidNote feature={t('Cooking mode')} price={asked.price} onClose={onDone} />;
+  return <Cooking {...props} />;
+}
+
+function Cooking({ starts = [], onDone, signedOut = false }) {
   const held = useMemo(() => (signedOut ? heldDishes() : null), [signedOut]);
   const [dishes, setDishes] = useState(() => held?.dishes ?? []);
   const dishesRef = useRef(dishes);

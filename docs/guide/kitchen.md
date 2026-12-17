@@ -4,7 +4,7 @@ blurb: Recipes kept as you wrote them, the week's meals, groceries, the pantry a
 ---
 # The kitchen
 
-The **cooking** section is the week, the grocery list, recipes and the pantry. In the phone app, all of it is free for good.
+The **cooking** section is the week, the grocery list, recipes and the pantry. In the phone app, doing it by hand is free for good, with up to 25 recipes. Cooking mode, printing, scanning, prices, plan 2 weeks, leftovers and preserving, and more recipes, are part of the one-time unlock (free to try for 14 days first). Nothing you entered is ever hidden.
 
 ## Recipes
 

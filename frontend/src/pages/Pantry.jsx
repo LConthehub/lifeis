@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from 'react';
 import axios from 'axios';
 import Icon from '../components/Icon';
 import ScanToPantry from '../components/ScanToPantry';
+import AccessNote from '../components/AccessNote';
 import UseItUp from '../components/UseItUp';
 import { LeftoversSection } from '../components/Leftovers';
 import Art from '../components/Art';
@@ -80,6 +81,7 @@ export default function Pantry() {
         </p>
       )}
       {log && <SealCheck seals={log.seals} onChanged={() => { loadLog(); load(); }} />}
+      {view === 'batches' && <AccessNote show pathname="batches" />}
       {view === 'batches' && log && <BatchesView data={log} adult={adult} onMakeAgain={(b) => setPutting(again(b))} onChanged={loadLog} />}
       {view === 'food' && <LeftoversSection adult={adult} onChanged={load} />}
       {view === 'food' && <UseItUp key={data.items.map((p) => `${p.id}${p.expires_on}`).join()} />}

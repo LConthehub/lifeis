@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import AccessNote from './AccessNote';
 import { Link } from 'react-router-dom';
 import axios from 'axios';
 import Modal, { Field, inputClass, buttonClass, quietButtonClass, cardClass, errorMessage } from './ui';
@@ -425,6 +426,7 @@ export function BatchesView({ data, adult, onMakeAgain, onChanged }) {
 export function PutUpSheet({ data, start, onClose, onDone }) {
   return (
     <Modal title={t('Put up a batch')} onClose={onClose}>
+      <AccessNote show pathname="preserving" />
       <PutUpForm data={data} start={start} onDone={onDone} />
     </Modal>
   );

@@ -6,8 +6,9 @@ import UnlockButtons from './UnlockButtons';
 import { plural, t } from '../lang.js';
 
 /**
- * On the device, in the parts the one-time unlock covers: says where the free trial stands. Nothing shows in
- * the kitchen (free for good), once unlocked, or anywhere but the app keeping things on the device.
+ * On the device, in the parts the one-time unlock covers: says where the free trial stands. The kitchen's everyday pages
+ * (Week, Groceries, Recipes, Pantry) never show it (App.jsx keeps it off them). The kitchen's paid tools show it only inside their
+ * own sheet or page: Prices, Plan 2 weeks, preserving. Nothing shows once unlocked, or anywhere but the app keeping things on the device.
  */
 export default function AccessNote({ show, pathname }) {
   const [access, setAccess] = useState(null);

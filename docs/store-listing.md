@@ -73,8 +73,8 @@ the closed test (Play held 1.0.2 (3) before it).
 
     ONE FAIR PRICE
 
-    • The kitchen (recipes, the week, groceries, pantry, prices) and backups are free, for good.
-    • Everything else is free to try for 14 days.
+    • Your first 25 recipes, the week, groceries, the pantry and backups are free, for good.
+    • Cooking mode, printing, scanning, prices, plan 2 weeks, more recipes and everything else are free to try for 14 days.
     • Unlock Life Is is one payment of $14.99, through Google Play. No subscription and no limits on how much you keep.
     • If you don't unlock, nothing you entered is hidden or deleted. You can still read it and back it up.
 

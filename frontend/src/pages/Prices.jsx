@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import axios from 'axios';
 import AskBack from '../components/AskBack';
+import AccessNote from '../components/AccessNote';
 import Icon from '../components/Icon';
 import Modal, { Field, inputClass, buttonClass, quietButtonClass, cardClass, errorMessage, fromDateInput, HowThisWorks } from '../components/ui';
 import { dateLocale, plural, t } from '../lang.js';
@@ -29,6 +30,7 @@ export default function Prices() {
   return (
     <div className="space-y-4">
       <h1 className="text-xl font-semibold text-life-800 dark:text-life-50">{t('Prices')}</h1>
+      <AccessNote show pathname="prices" />
       <AskBack />
       {data.trends.length === 0 ? (
         <div className={`${cardClass} space-y-2 text-sm text-gray-600 dark:text-life-100`}>

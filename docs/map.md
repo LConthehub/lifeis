@@ -643,6 +643,16 @@ Is with an API key, over the same `/api/...` addresses the pages use. It changes
   `LifeIsBilling.java`; a refund shows up the next time Google Play is asked), `pcCode.js` (the code that unlocks
   a Windows version, kept for later: the Windows add-on is paused, Dec 15, 2026, and nothing offers it)
 - Pieces: `frontend/src/components/AccessNote.jsx`, `UnlockButtons.jsx`; Settings group "Unlocking Life Is"
+- Free recipes (owner, Dec 12 and Dec 17, 2026): `core/src/recipeLimit.ts` keeps 25 recipes before the unlock, only in the app
+  keeping data on the phone (`frontend/src/device/answer.js` sets it and takes it off once unlocked; the 14-day trial does not lift it).
+  `GET /api/access` also answers `recipes: { kept, free, warn_from }`. The pages' side is `frontend/src/components/PaidGate.jsx`:
+  `useAccess`, `useRecipeRoom` (the quiet "{n} free recipes left" line from 20, in `pages/Recipes.jsx`; at 25 adding and importing open
+  the note with `UnlockButtons`; a refused save keeps the form and its words), `TooMany` (a file or MealBoard paste that would go over,
+  said before the import), and `useFeatureGate` / `PaidNote` for features with no request behind them (print a recipe, print the week,
+  importing from a photo, cooking mode): open while the state is unstarted or trial, a short note once ended. Cooking mode checks only
+  when it opens (`CookingView.jsx`), never mid-cook. The kitchen's everyday pages show no trial banner; its paid tools (Prices, Plan 2 weeks,
+  Preserving, Batches) show `AccessNote` inside their own sheet or page. The paid/free split by address is `PAID_KITCHEN` in `access.ts`.
+- Walk-throughs: also `free-recipes`
 - Tests: `core/tests/access.test.ts`
 - Walk-throughs: `trial`, `unlock`
 - Store words: `docs/store-listing.md`

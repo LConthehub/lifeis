@@ -12,11 +12,13 @@ import { MealWeekSheet, clockWords } from '../print/FilledSheets';
 import { PrintMenu } from '../print/PrintFrame';
 import CookingView from '../components/CookingView';
 import TwoWeeks from '../components/TwoWeeks';
+import { useFeatureGate } from '../components/PaidGate';
 import { LeftoverAsk } from '../components/Leftovers';
 import { MoveDayPicker, draggableClass, useDragToDay } from '../components/DragToDay';
 import Modal, { Field, inputClass, buttonClass, quietButtonClass, cardClass, errorMessage, toDateInput, fromDateInput, WeekNav, MoreTools } from '../components/ui';
 import { dateLocale, plural, t } from '../lang.js';
 import { saidAmount } from '../saidThings.js';
+import AskReminder, { askReminder } from '../components/AskReminder';
 
 const MEALS = ['breakfast', 'lunch', 'dinner', 'snack'];
 const cap = (s) => s[0].toUpperCase() + s.slice(1);
@@ -34,6 +36,7 @@ export default function Week() {
   const [start, setStart] = useState(() => startOfWeek(new Date()));
   const [meals, setMeals] = useState(null);
   const [adding, setAdding] = useState(null);
+  const gate = useFeatureGate();
   const [tool, setTool] = useState(null);                  // 'copy', 'templates', 'list', 'names' or 'plan'
   // A kid looks at the week and does not change it, so the controls that change meal names and meals are not shown to them.
   const adult = useSignInKind() === 'adult';
@@ -137,6 +140,7 @@ export default function Week() {
         {adult && <button type="button" onClick={() => setTool('plan')} className={quietButtonClass} data-plan-two-weeks>{t('Plan 2 weeks')}</button>}
         <button type="button" onClick={shop} className={buttonClass}>{t('Make the grocery list')}</button>
       </div>
+      <AskReminder />
       {/* One row of controls, so the meals show sooner: the week, then More for copying, templates, meal names and printing. */}
       <div className="flex flex-wrap items-center gap-2">
         <WeekNav onBefore={() => move(-7)} onNow={() => setStart(startOfWeek(new Date()))} onAfter={() => move(7)} />
@@ -145,7 +149,7 @@ export default function Week() {
           <button type="button" onClick={() => setTool('copy')} className={`${quietButtonClass} min-h-[44px]`}>{t('Copy this week to…')}</button>
           <button type="button" onClick={() => setTool('templates')} className={`${quietButtonClass} min-h-[44px]`}>{t('Templates')}</button>
           {adult && <button type="button" onClick={() => setTool('names')} className={`${quietButtonClass} min-h-[44px]`}>{t('Meal names')}</button>}
-          <PrintMenu inline ways={[['meals', t('Print meals and groceries')]]} onPrint={() => setTimeout(() => window.print(), 60)}>
+          <PrintMenu inline ways={[['meals', t('Print meals and groceries')]]} onPrint={gate.run(t('Printing the week'), () => setTimeout(() => window.print(), 60))}>
             <p className="text-sm text-gray-600 dark:text-life-100">{t('One letter page: the week\'s meals with the grocery list beside them, a box to check on each grocery line. Too many lines show "and 4 more". Empty parts are blank lines to write on.')}</p>
           </PrintMenu>
         </MoreTools>
@@ -234,6 +238,7 @@ export default function Week() {
           days={days.map((d) => ({ key: toDateInput(d), text: d.toLocaleDateString(dateLocale(), { weekday: 'long', month: 'short', day: 'numeric' }) }))}
           onPick={(to) => moveMeal(moving, to)} onClose={() => setMoving(null)} />
       )}
+      {gate.note}
       {meals && <MealWeekSheet start={start} meals={meals} groceries={groceries} />}
       {tool === 'list' && <Modal title={t('Before the list')} onClose={() => { setTool(null); load(); }}><ListLook start={startText} onDone={listMade} /></Modal>}
       {cooking && <Modal title={t('Cooked: {title}', { title: cooking.recipe_title })} onClose={() => setCooking(null)}><CookLook target={cookTarget} onDone={cookDone} /></Modal>}
@@ -309,7 +314,7 @@ function MealForm({ day, meal, names, onDone }) {
       } else {
         await axios.post('/api/kitchen/plan', { day, ...placeOf(form.choice), recipe_id: form.recipe_id ? Number(form.recipe_id) : null, leftover_id: form.leftover_id ? Number(form.leftover_id) : null, title: form.title, servings, leftover: form.leftover, note: form.note.trim() || null });
       }
-      onDone();
+      onDone(); if (!meal) askReminder();
     } catch (err) {
       setError(errorMessage(err, meal ? t("Couldn't change it") : t("Couldn't add it")));
     }

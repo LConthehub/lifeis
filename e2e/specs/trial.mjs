@@ -114,24 +114,16 @@ await form.getByLabel(/^Method/).fill('Slice the leeks.\n\nSoften them in the bu
 await form.getByRole('button', { name: 'Save' }).click(); await wait(1500);
 say('the kitchen still works as before', /Still free soup/.test(await text()));
 
-// ---------- cooking after the trial: places stay on the phone, Fix amounts says so before anyone types ----------
+// ---------- cooking mode after the trial: part of the unlock, said in words, and checked only when it opens ----------
 await page.setViewportSize({ width: 375, height: 812 });
 await page.getByText('Still free soup').first().click(); await wait(1200);
 await page.getByRole('button', { name: 'Start cooking' }).click(); await wait(1500);
-const cooking = page.locator('[data-cooking]');
-say('cooking still opens after the trial', await cooking.isVisible());
-await cooking.getByRole('button', { name: 'Next step', exact: true }).click(); await wait(1500);
-say('the place carries on, and one small note says it is kept on this device only', /Step 2 of 2/.test(await cooking.innerText()) && /your place is kept on this device only/.test(await cooking.locator('[data-kept-here]').innerText().catch(() => '')));
-await cooking.getByRole('button', { name: 'Fix amounts', exact: true }).click(); await wait(500);
-const fixForm = page.locator('[data-fix]');
-const ended = await fixForm.locator('[data-fix-ended]').innerText().catch(() => '');
-say('Fix amounts says the trial has ended before anything is typed: ' + ended.slice(0, 60), /free trial has ended/.test(ended) && /Unlock Life Is/.test(ended));
-say('and the boxes and Save are off', (await fixForm.getByRole('checkbox').first().isDisabled()) && (await fixForm.getByRole('button', { name: 'Save fix' }).isDisabled()));
-await page.screenshot({ path: shots + '/trial-fix-amounts.png' });
-await fixForm.getByRole('button', { name: 'Never mind' }).click(); await wait(300);
-await cooking.getByRole('button', { name: 'Got it' }).click(); await wait(300);
-say('the note goes once it is read', (await cooking.locator('[data-kept-here]').count()) === 0);
+const gate = page.locator('[data-paid-note]');
+say('cooking mode after the trial opens a short note, not the cooking screen', (await gate.isVisible()) && (await page.locator('[data-cooking]').count()) === 0);
+say('the note says it is part of the unlock, the trial has ended, and nothing is lost', /Cooking mode is part of the unlock\. Your trial has ended\. Everything you entered is still here\./.test(await gate.innerText()) && (await gate.locator('[data-unlock-buttons]').count()) === 1);
+await page.screenshot({ path: shots + '/trial-cooking-note.png' });
 await page.keyboard.press('Escape'); await wait(500);
+say('closing the note leaves the recipe as it was', /Still free soup/.test(await text()));
 await page.setViewportSize({ width: 400, height: 900 });
 await page.goto(base + '/manual'); await wait(1500);
 say('after the trial the house manual can still be read', /Who to call/.test(await text()));

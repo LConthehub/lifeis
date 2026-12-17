@@ -77,11 +77,11 @@ intro: Life Is is built so that nobody else holds your household.
 
 ## price
 heading: One fair price
-intro: The kitchen is free for good. Everything else is free for 14 days, then $14.99, once. No subscription, and nothing you entered is ever held hostage.
+intro: The kitchen by hand is free for good, up to 25 recipes. The rest is free for 14 days, then $14.99, once. No subscription, and nothing you entered is ever held hostage.
 <!-- Cards: title | big words, then the lines under it -->
 - The phone app | Free to try
-  - The kitchen, backups, and connecting to your own server: free for good
-  - Everything else: free for 14 days, then Unlock Life Is, $14.99 once, through Google Play, for that phone
+  - Your first 25 recipes, the week, groceries, the pantry, backups, and connecting to your own server: free for good
+  - The kitchen time savers (cooking mode, printing, scanning, prices, plan 2 weeks), more recipes, and everything else: free for 14 days, then Unlock Life Is, $14.99 once, through Google Play, for that phone
   - After the trial, nothing is hidden or deleted
 - A Life Is you host | Free
   - Run it at home and open it from any browser, with every part included
@@ -95,7 +95,7 @@ intro: The kitchen is free for good. Everything else is free for 14 days, then $
      "open: yes" shows a button to the store. "open: no" shows the "soon" words and no button.
      Google Play: change "android open" to yes on the day the app is live for everyone, then rebuild. -->
 heading: Get Life Is
-intro: Free to try. The kitchen stays free for good, with no ads and no subscription.
+intro: Free to try. The kitchen by hand stays free for good, with no ads and no subscription.
 android: Android
 android soon: Coming soon to Google Play.
 android ready: Free to try on Google Play.
