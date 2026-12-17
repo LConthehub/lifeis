@@ -59,7 +59,7 @@ say('the trial has ended and the note offers both buttons', await ended.isVisibl
 const small = await ended.locator('button').evaluateAll((all) => all.filter((b) => b.getBoundingClientRect().height < 44).length);
 const wide = await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth);
 say('the buttons are 44px tall and nothing scrolls sideways', small === 0 && wide);
-say('it says what happens: Google Play, no account, nothing sent', /through Google Play/.test(await ended.innerText()) && /No account with us/.test(await ended.innerText()) && /nothing about you is sent/.test(await ended.innerText()));
+say('it says what happens: Google Play, no account, nothing sent', /through Google Play/.test(await ended.innerText()) && /No account needed/.test(await ended.innerText()) && /nothing about you is sent/.test(await ended.innerText()));
 await page.screenshot({ path: shots + '/unlock-trial-ended-375.png' });
 await add('Buttons', '8');
 say('while locked, changing the project is refused', /has ended/.test(await budget.innerText()) && !/Buttons/.test(await page.locator('[data-budget] ul').innerText()));
@@ -94,7 +94,7 @@ say('changing is refused again, reading still works', /Linen/.test(await text())
 // ---------- restore (Google still has no purchase, then it does) ----------
 await page.goto(base + '/settings/data'); await wait(1500);
 await page.getByRole('button', { name: 'Restore my purchase' }).click(); await wait(1200);
-say('restore with no purchase says so and changes nothing', /no purchase of Life Is/.test(await text()) && (await page.locator('[data-access="ended"]').count()) > 0);
+say('restore with no purchase says so and changes nothing', /No purchase of Life Is was found with Google Play/.test(await text()) && (await page.locator('[data-access="ended"]').count()) > 0);
 await page.screenshot({ path: shots + '/unlock-nothing-to-restore-375.png' });
 await page.evaluate(() => localStorage.setItem('lifeis.stand-in-google-purchase', 'bought'));
 await page.getByRole('button', { name: 'Restore my purchase' }).click(); await wait(1500);

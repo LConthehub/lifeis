@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import axios from 'axios';
 import { cardClass } from '../components/ui';
-import { linkedServer, onDevice, unlockTools } from '../where';
+import { linkedServer, onDevice, storeName, unlockTools } from '../where';
 import { t, said } from '../lang.js';
 import { PHONE_VOICE, phoneVoiceOffered, phoneVoiceOn } from '../device/phoneVoice';
 
@@ -13,7 +13,7 @@ import { PHONE_VOICE, phoneVoiceOffered, phoneVoiceOn } from '../device/phoneVoi
 
 const get = (address) => axios.get(address).then(({ data }) => data).catch(() => null);
 const SERVER_WORDS = t('Life Is only reads from the server: nothing on it is ever changed.');
-const PLAY_WORDS = t('One purchase, through Google Play. No account with us, and nothing about you is sent by Life Is.');
+const PLAY_WORDS = t('One purchase, through {store}. No account needed, and nothing about you is sent by Life Is.', { store: t(storeName()) });
 
 /** Every connection Life Is can make. `state`: on, off, or ask (nothing to turn on: it happens only when you ask). `missing`: this copy of Life Is does not offer it. */
 function connectionsFrom(d) {
@@ -62,7 +62,7 @@ function connectionsFrom(d) {
   }
   // The Android app only, and kept on the phone: the phone's own voice typing for the mic in search.
   if (phoneVoiceOffered()) add('voice-search', t('Voice search'), phoneVoiceOn() ? 'on' : 'off', PHONE_VOICE.sends, '/settings/connections#voice-search');
-  if (onDevice() && unlockTools()) add('unlock', t('Unlock Life Is, through Google Play'), 'ask', null, '/settings/data#unlock', { says: PLAY_WORDS });
+  if (onDevice() && unlockTools()) add('unlock', t('Unlock Life Is, through {store}', { store: t(storeName()) }), 'ask', null, '/settings/data#unlock', { says: PLAY_WORDS });
   return rows;
 }
 

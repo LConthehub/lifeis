@@ -53,7 +53,7 @@ export function HideAi() {
   const flip = async (on) => { setMessage(''); try { await hide(on); } catch (err) { setMessage(errorMessage(err, t("Couldn't save that"))); } };
   return (
     <div className="space-y-1" data-hide-ai>
-      <p className="text-sm text-gray-700 dark:text-life-100">{t('AI is optional. Life Is works fully without it.')}</p>
+      <p className="text-sm text-gray-700 dark:text-life-100">{t('Hiding takes AI off your everyday pages. This page stays, so you can bring it back.')}</p>
       <OnOffBox name="hide-ai" label={t('Hide AI')} checked={hidden} onChange={flip} />
       {hidden && <p className="text-sm text-gray-600 dark:text-life-200" data-hide-ai-kept>{t('Your AI setup is kept.')}</p>}
       {message && <p className="text-sm text-red-600" role="alert">{message}</p>}

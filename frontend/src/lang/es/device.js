@@ -56,7 +56,7 @@ export default {
   "That file isn't a Life Is backup": 'Ese archivo no es una copia de seguridad de Life Is',
   "That didn't work. Try again in a moment.": 'No funcionó. Inténtalo de nuevo en un momento.',
   // device/unlock.js
-  'Google Play could not be reached just now.': 'No se pudo llegar a Google Play en este momento.',
+  'Life Is could not reach {store} just now.': 'Life Is no pudo conectarse con {store} en este momento.',
   'Buying is not available here.': 'Aquí no se puede comprar.',
   'Restoring is not available here.': 'Aquí no se puede recuperar una compra.',
   'Add the Windows version first.': 'Primero agrega la versión de Windows.',

@@ -26,6 +26,7 @@
 import { Capacitor, registerPlugin } from '@capacitor/core';
 import { codeFor, codeMatches, isPcNumber, newPcNumber } from './pcCode.js';
 import { t } from '../lang.js';
+import { storeName } from '../where.js';
 
 export const SWITCH = 'lifeis.try-google-stand-in';
 const STAND_IN = { unlock: 'lifeis.stand-in-google-purchase', windows: 'lifeis.stand-in-google-add-windows' };
@@ -94,7 +95,7 @@ export function makeUnlock({ kept, refresh }) {
     // A restore reports what Google Play holds, so "no purchase" is never shown beside a phone it did not unlock.
     return explicit ? now : final;
   };
-  const failed = async (problem) => ({ ...(await state()), problem: problem?.message ? String(problem.message) : t('Google Play could not be reached just now.') });
+  const failed = async (problem) => ({ ...(await state()), problem: problem?.message ? String(problem.message) : t('Life Is could not reach {store} just now.', { store: t(storeName()) }) });
   const purchase = (product) => async () => {
     if (!canBuy()) return failed(new Error(t('Buying is not available here.')));
     try {

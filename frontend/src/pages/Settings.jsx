@@ -104,7 +104,7 @@ const GROUPS = [
   // "More" in Connections (Nov 25): many people want a space free of AI, so every part here is still off until turned on.
   {
     id: 'ai', label: t('AI'), icon: 'assistant', jump: false,
-    hint: t('Life Is works without AI. Each part is off until you turn it on, and says what it sends.'),
+    hint: t('AI is optional. Life Is works fully without it. Each part is off until you turn it on, and says what it sends.'),
     sections: [
       { id: 'hide-ai', title: t('Hide AI'), words: 'hide ai optional off remove show hidden', render: () => <Rowed><div className="py-2"><HideAi /></div></Rowed> },
       { id: 'assistant', title: t('AI assistant'), words: 'ai llm ollama lm studio chatgpt claude gemini model ask question', render: () => <Rowed><AssistantService /></Rowed> },

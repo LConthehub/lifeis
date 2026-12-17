@@ -215,13 +215,14 @@ for (const width of [375, 1180]) {
 
   // ---- Hide AI in Settings: every AI sign goes, the setup stays ----
   await page.goto(base + '/settings/ai'); await wait(1500);
-  check(`${width}: Settings, AI starts with the plain line and the Hide AI switch`, /AI is optional\. Life Is works fully without it\./.test(await page.locator('[data-hide-ai]').innerText()) && await page.locator('[name=hide-ai]').count() === 1);
-  await page.locator('[name=hide-ai]').check(); await wait(800);
+  check(`${width}: Settings, AI starts with the plain line and the Hide AI switch`, /AI is optional\. Life Is works fully without it\./.test(await page.locator('main').innerText()) && await page.locator('[name=hide-ai]').count() === 1);
+  await page.locator('[name=hide-ai]').click(); await wait(800);
   check(`${width}: turning it on says the setup is kept, and nothing else was turned off`, await page.locator('[data-hide-ai-kept]').innerText() === 'Your AI setup is kept.' && (await send('GET', '/api/assistant')).enabled === true);
   await home();
   check(`${width}: hidden: no Ask box on Home`, await page.locator('[data-ask]').count() === 0);
   await page.goto(base + '/money'); await wait(1500);
   check(`${width}: hidden: no chat button on other pages`, await page.getByRole('button', { name: 'Ask Life Is' }).count() === 0 && await page.locator('[data-ai-badge]').count() === 0);
+  asked.length = 0;
   await openSearch(); await give(SIGN);
   await search.locator('[data-photo-choice]').waitFor({ timeout: 60000 }).catch(() => {});
   const hiddenNames = await choiceNames();
@@ -229,8 +230,8 @@ for (const width of [375, 1180]) {
   check(`${width}: hidden: no "AI is optional" line in search`, await search.locator('[data-ai-offer]').count() === 0);
   await page.keyboard.press('Escape'); await wait(300);
   await page.goto(base + '/settings/ai'); await wait(1500);
-  check(`${width}: hidden: Settings, AI still shows the assistant so it can come back`, await page.locator('[name=assistant-on]').count() === 1);
-  await page.locator('[name=hide-ai]').uncheck(); await wait(800);
+  check(`${width}: hidden: Settings, AI still shows the assistant so it can come back`, /An AI assistant/.test(await page.locator('main').innerText()));
+  await page.locator('[name=hide-ai]').click(); await wait(800);
   await home();
   check(`${width}: turning Hide AI off brings the Ask box back with the same setup`, await page.locator('[data-ask]').count() === 1);
   await page.context().close();

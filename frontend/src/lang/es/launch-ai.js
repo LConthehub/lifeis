@@ -9,7 +9,7 @@ export default {
   'Reading a receipt': 'Leer un recibo',
   'Reading a recipe photo': 'Leer la foto de una receta',
   'Scanning a handwritten note': 'Escanear una nota escrita a mano',
-  'AI is optional. Life Is works fully without it.': 'La IA es opcional. Life Is funciona por completo sin ella.',
+  'Hiding takes AI off your everyday pages. This page stays, so you can bring it back.': 'Al ocultarla, la IA desaparece de tus páginas de siempre. Esta página se queda, para que puedas recuperarla.',
   'Hide AI': 'Ocultar la IA',
   'Your AI setup is kept.': 'Tu configuración de IA se conserva.',
   'Want to ask questions in your own words? AI is optional.': '¿Quieres preguntar con tus propias palabras? La IA es opcional.',

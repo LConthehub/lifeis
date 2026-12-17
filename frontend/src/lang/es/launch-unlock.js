@@ -25,8 +25,8 @@ export default {
 
   // ---- Settings > Unlocking Life Is ----
   'Free for good: your first {free} recipes, the week, the grocery list, the pantry, the allergy check and backups.': 'Gratis para siempre: tus primeras {free} recetas, la semana, la lista de compras, la despensa, la revisión de alergias y las copias de seguridad.',
-  'The unlock adds more recipes, and the kitchen time savers: cooking mode, printing, plan 2 weeks, scanning, prices and preserving. It covers the rest of Life Is too.': 'El desbloqueo agrega más recetas y los ahorros de tiempo de la cocina: el modo de cocina, imprimir, planear 2 semanas, escanear, precios y conservas. También cubre el resto de Life Is.',
+  'The unlock adds more recipes, and the kitchen time savers: cooking mode, printing, plan 2 weeks, scanning, prices and preserving. It covers the rest of Life Is too.': 'El desbloqueo agrega más recetas y lo que te ahorra tiempo en la cocina: el modo de cocina, imprimir, planear 2 semanas, escanear, precios y conservas. También cubre el resto de Life Is.',
   'One payment (made on your phone). No subscription, nothing to renew.': 'Un solo pago (se hace en tu teléfono). Sin suscripción, nada que renovar.',
   'One payment of {price}. No subscription, nothing to renew.': 'Un solo pago de {price}. Sin suscripción, nada que renovar.',
-  'You can try the time savers and the rest free for {days} days. The days start counting when you first add something to one. The trial does not lift the recipe limit.': 'Puedes probar los ahorros de tiempo y el resto gratis durante {days} días. Los días empiezan a contarse cuando agregas algo por primera vez. La prueba no quita el límite de recetas.',
+  'You can try the time savers and the rest free for {days} days. The days start counting when you first add something to one. The trial does not lift the recipe limit.': 'Puedes probar lo que te ahorra tiempo, y todo lo demás, gratis durante {days} días. Los días empiezan a contarse cuando agregas algo por primera vez. La prueba no quita el límite de recetas.',
 };

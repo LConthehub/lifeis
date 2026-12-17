@@ -6,6 +6,11 @@
  */
 const app = () => (typeof window !== 'undefined' ? window.lifeisApp : undefined);
 
+/**
+ * The store this phone buys from, as it reads inside a sentence (pass it through t()). The iPhone app must name only Apple's
+ * store: Apple turns down an app that names another one.
+ */
+export const storeName = () => (typeof window !== 'undefined' && window.Capacitor?.getPlatform?.() === 'ios' ? 'the App Store' : 'Google Play');
 /** Whether these pages are inside the app, rather than a browser. */
 export const inApp = () => Boolean(app());
 /** Whether Life Is is keeping everything on this device, rather than talking to a server. */
