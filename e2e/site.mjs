@@ -61,6 +61,33 @@ const homeHtml = await page.content();
 check('the front page has no tester sign-up', (await page.locator('#android-testers').count()) === 0 && !/tester|groups\.google\.com|apps\/testing/i.test(homeHtml));
 check('the front page has the sections it always had', (await page.locator('#what, #yours, #price').count()) === 3 && (await page.locator('.hero h1').count()) === 1);
 await page.screenshot({ path: path.join(shots, 'site-home-375.png'), fullPage: true });
+// The ticker under the header: it moves, stops under a pointer or after a tap, stays still when less motion is asked
+// for, is read once by a screen reader, and never makes the page wider than the phone.
+const ticker = page.locator('.ticker');
+const shift = () => page.locator('.ticker .track').evaluate((t) => new DOMMatrix(getComputedStyle(t).transform).m41);
+const moved = async () => { const a = await shift(); await page.waitForTimeout(700); return Math.abs((await shift()) - a) > 1; };
+check('the ticker moves, and while it moves the page is no wider than the phone', await moved()
+  && !(await page.evaluate(() => document.documentElement.scrollWidth > window.innerWidth + 1)));
+const stop = page.locator('.ticker .stop');
+const stopBox = await stop.boundingBox();
+await stop.click(); await page.mouse.move(5, 700);
+const pausedNow = !(await moved()) && (await stop.innerText()) === 'Play';
+await stop.click(); await page.mouse.move(5, 700); await page.locator('body').click({ position: { x: 5, y: 700 } });
+check('the Pause button stops it until pressed again, and is 44px tall', pausedNow && (await moved()) && (await stop.innerText()) === 'Pause' && stopBox.height >= 43.5, JSON.stringify(stopBox));
+await ticker.hover();
+check('the ticker stops while a pointer is on it', !(await moved()));
+await page.mouse.move(5, 700);
+await ticker.focus();
+check('the ticker stops after a tap (it takes focus)', !(await moved()));
+await page.locator('body').click({ position: { x: 5, y: 700 } });
+const lines = await page.locator('.ticker ul').first().locator('li').count();
+check('the ticker lines are read once by a screen reader', lines >= 3 && (await page.locator('.ticker ul[aria-hidden="true"] li').count()) === lines
+  && (await ticker.getAttribute('aria-label')) !== null);
+await page.emulateMedia({ reducedMotion: 'reduce' });
+await page.reload(); await page.waitForTimeout(200);
+check('with less motion asked for, the ticker stays still and the page is no wider than the phone', !(await moved())
+  && !(await page.evaluate(() => document.documentElement.scrollWidth > window.innerWidth + 1)));
+await page.emulateMedia({ reducedMotion: 'no-preference' });
 // The Compare page has long web addresses in its "Checked" lines: at 375px wide nothing may scroll sideways.
 await page.goto(at('compare.html')); await page.waitForTimeout(200);
 check('the Compare page does not scroll sideways at 375px', await page.evaluate(() => document.documentElement.scrollWidth <= 375));
