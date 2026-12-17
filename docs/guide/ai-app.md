@@ -1,12 +1,12 @@
 ---
-title: Use Life Is from your AI app
-blurb: Let an AI app you already use, like Claude, read parts of your Life Is and add, change or remove things, with your say on each one.
+title: Use Life Is from your AI app (MCP server)
+blurb: Life Is has a built-in MCP server. Connect Claude to the Life Is you host, pick what it may see, and ask about meals, groceries, things and plans.
 ---
 # Use Life Is from your AI app
 
 This lets an AI app you already use, such as Claude, look at parts of your Life Is and add, change or remove things when you ask it to. It is off until the person in charge turns it on, and you choose what each connection may see.
 
-This is not the built-in assistant in Settings. That one sits inside Life Is and uses the same tools, but it only suggests a change, and you tap **Yes** for each one. This one lets your own AI app come in from outside. Life Is needs no key from you for it. The AI app uses your own plan with its company.
+This is not the built-in assistant in Settings. That one sits inside Life Is and uses the same tools, but it only suggests a change, and you tap **Yes** for each one. This one lets your own AI app come in from outside. Life Is needs no key from you for it. If you know the term, this is an MCP server (Model Context Protocol), built in to the Life Is you host. The AI app uses your own plan with its company.
 
 ## What you need
 

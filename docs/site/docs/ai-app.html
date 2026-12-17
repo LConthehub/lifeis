@@ -4,18 +4,18 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="referrer" content="no-referrer">
-<meta name="description" content="Let an AI app you already use, like Claude, read parts of your Life Is and add, change or remove things, with your say on each one.">
+<meta name="description" content="Life Is has a built-in MCP server. Connect Claude to the Life Is you host, pick what it may see, and ask about meals, groceries, things and plans.">
 <meta property="og:type" content="website">
 <meta property="og:site_name" content="Life Is">
-<meta property="og:title" content="Use Life Is from your AI app · Life Is">
-<meta property="og:description" content="Let an AI app you already use, like Claude, read parts of your Life Is and add, change or remove things, with your say on each one.">
+<meta property="og:title" content="Use Life Is from your AI app (MCP server) · Life Is">
+<meta property="og:description" content="Life Is has a built-in MCP server. Connect Claude to the Life Is you host, pick what it may see, and ask about meals, groceries, things and plans.">
 <meta property="og:url" content="https://lifeis.living/docs/ai-app.html">
 <meta property="og:image" content="https://lifeis.living/img/share.png">
 <meta property="og:image:width" content="1200">
 <meta property="og:image:height" content="630">
 <meta property="og:image:alt" content="Life Is: your whole home, in one place that is yours">
 <meta name="twitter:card" content="summary_large_image">
-<title>Use Life Is from your AI app · Life Is</title>
+<title>Use Life Is from your AI app (MCP server) · Life Is</title>
 <link rel="icon" href="../icon.png" media="(prefers-color-scheme: light)">
 <link rel="icon" href="../icon-dark.png" media="(prefers-color-scheme: dark)">
 <link rel="stylesheet" href="docs.css">
@@ -48,13 +48,14 @@
   <a href="phone.html">On your phone</a>
   <a href="siri.html">Siri and Shortcuts</a>
   <a href="home-assistant.html">Home Assistant</a>
+  <a href="ai-app.html" aria-current="page">Use Life Is from your AI app (MCP server)</a>
   <a href="your-data.html">Your data</a>
   <a href="troubleshooting.html">Troubleshooting</a>
 </nav>
 <main>
 <h1 id="use-life-is-from-your-ai-app">Use Life Is from your AI app</h1>
 <p>This lets an AI app you already use, such as Claude, look at parts of your Life Is and add, change or remove things when you ask it to. It is off until the person in charge turns it on, and you choose what each connection may see.</p>
-<p>This is not the built-in assistant in Settings. That one sits inside Life Is and uses the same tools, but it only suggests a change, and you tap <strong>Yes</strong> for each one. This one lets your own AI app come in from outside. Life Is needs no key from you for it. The AI app uses your own plan with its company.</p>
+<p>This is not the built-in assistant in Settings. That one sits inside Life Is and uses the same tools, but it only suggests a change, and you tap <strong>Yes</strong> for each one. This one lets your own AI app come in from outside. Life Is needs no key from you for it. If you know the term, this is an MCP server (Model Context Protocol), built in to the Life Is you host. The AI app uses your own plan with its company.</p>
 <h2 id="what-you-need">What you need</h2>
 <ul><li><strong>A Life Is someone hosts, at an https web address the internet can reach.</strong> It does not work in the phone app while it keeps everything on the phone, because there is no server for the AI app to reach. It does not work on an address that only works on a home network. Life Is never opens anything up to the internet by itself. If your Life Is is not reachable yet, <a href="phone.html#reaching-a-life-is-at-home">On your phone</a> shows ways to do that.</li><li><strong>An AI app that can add a custom connector.</strong> Only Claude has been tested. Other apps that use the same open connector standard should work, but they have not been tested.</li></ul>
 <h2 id="turn-it-on">Turn it on</h2>
@@ -112,7 +113,7 @@
 <p>Requests come from the AI company's servers, not from the person's device. So the address must be reachable from the internet. These paths must be reachable: <code>/mcp</code>, <code>/connect</code>, <code>/oauth/</code> and <code>/.well-known/</code>. Everything else can stay closed. Anthropic publishes the address range its requests come from, and a reverse proxy can allow just that range for those paths.</p>
 <script src="copy.js"></script>
 
-<p class="next"></p>
+<p class="next">Next: <a href="your-data.html">Your data</a></p>
 </main>
 </div>
 <footer><a href="../">Life Is</a> · <a href="../compare">Compare</a> · <a href="../privacy">Privacy policy</a> · <a href="https://www.reddit.com/r/lifeisliving/">r/lifeisliving on Reddit</a> · <a href="mailto:hello@lifeis.living">hello@lifeis.living</a></footer>

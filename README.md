@@ -17,6 +17,7 @@ Pick the line that fits you.
 - **Just looking?** [Try the demo](https://lifeis.living/demo/). It runs in your own browser with a made-up
   household. Nothing to install.
 - **Want it on your own computer?** [Run it yourself](#run-it-yourself), in three steps.
+- **Looking for an MCP server for your home?** Life Is has one built in. [Connect Claude to it](#use-it-from-claude-mcp-server).
 - **Want to see how a part works?** [Read the guides](https://lifeis.living/docs/).
 - **Stuck, or have an idea?** Ask on [r/lifeisliving](https://www.reddit.com/r/lifeisliving/).
 
@@ -63,6 +64,21 @@ Life Is runs at home inside Docker, a free program. Three steps:
 
 **On your phone.** Life Is is only reachable from that computer. To use it from your phone, use
 [Tailscale](https://tailscale.com) and add it to your home screen.
+
+### Use it from Claude (MCP server)
+
+A Life Is you host has a built-in MCP server (Model Context Protocol), so an AI app can work with your home: "What's for
+dinner?", "Where is the drill?", "Add eggs to the list."
+
+- **You pick what it sees.** Each person connects their own and checks the parts it may read: kitchen, calendar, things,
+  projects, lists, money, wishlist, jottings. Everything starts unchecked.
+- **Adding, changing and removing are separate boxes.** What it removes waits in your trash for 30 days, and a log shows
+  what each connection did.
+- **It is off until you turn it on**, in Settings, under AI. The address ends in `/mcp`, and you sign in to connect (OAuth).
+- **What it needs:** your Life Is at an https address the internet can reach. Only Claude has been tested so far.
+- When your AI app asks, what is in the parts you checked goes to the company that makes it.
+
+[The full guide](https://lifeis.living/docs/ai-app.html) has the steps and what it can do.
 
 **Keep your records safe.** They are kept by Docker, encrypted, with the key kept apart from them. **Never run
 `docker compose down -v`**: the `-v` deletes them.

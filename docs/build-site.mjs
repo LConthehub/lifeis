@@ -426,9 +426,9 @@ const RELEASED = true;
 const IMAGE = 'ghcr.io/lconthehub/lifeis:latest';
 // The order the guides are listed in.
 const GUIDES = ['getting-started', 'home', 'upkeep', 'licenses', 'garden', 'kitchen', 'money', 'routines', 'care', 'plans', 'holidays', 'trips', 'tags', 'collection', 'mail', 'bank-reading', 'phone', 'siri', 'home-assistant', 'ai-app', 'your-data', 'troubleshooting'];
-// Guides that have a page but stay out of the list, the side menu and the "Next" links: AI is kept out of sight for people who
-// want none of it (owner, Nov 25, 2026). They are reached from Your data, the privacy policy and the app's own Settings.
-const QUIET = ['ai-app'];
+// Guides that have a page but stay out of the list, the side menu and the "Next" links. None now: the AI app guide (the MCP server) is
+// listed so people who want it find it (owner, Dec 17, 2026). AI still stays off the app's everyday pages.
+const QUIET = [];
 // Pages that were folded into another guide. Each old address stays, as a small page that sends the reader on.
 const MOVED = { records: ['home', 'receipts-serial-numbers-and-warranties'], 'pets-and-manual': ['home', 'pets'], reminders: ['upkeep', 'what-comes-due'], install: ['getting-started', 'run-it-on-your-own-computer'] };
 
