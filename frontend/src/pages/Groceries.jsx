@@ -82,7 +82,7 @@ export default function Groceries() {
   // short note about the unlock instead. Adding to a trip or a price then would be refused, so nothing is typed in vain.
   const gate = useFeatureGate();
   const setModal = (m) => {
-    const name = !m ? null : m.tagNew || m.tag || m.price ? t('Keeping prices') : m.scan || m.lineScan ? t('Scanning') : m.money ? t('A budget for the trip')
+    const name = !m ? null : m.tagNew || m.tag || m.price ? t('Keeping prices') : m.scan || m.lineScan ? t('Scanning groceries') : m.money ? t('A budget for the trip')
       : m.trip !== undefined ? t('Adding up a trip') : m.arrange ? t('Sorting by store') : m.coupon || m.book ? t('Keeping coupons and deals') : null;
     if (name) gate.run(name, () => setSheet(m))(); else setSheet(m);
   };
