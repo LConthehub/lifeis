@@ -109,6 +109,7 @@ import { asset, isBrowserDemo } from './browserDemo.js';
 import { CoverScreen, IdleNotice, SignOutPending, useIdleGuard, usePanicKey } from './components/ScreenGuard';
 import CookingView from './components/CookingView';
 import { startWatchHome } from './device/watchHome';
+import { clearSharePicture, startShareCards } from './device/shareCards';
 import { clearKept, heldRanOut, holdForSignOut, useHeldCooking, wipePlaces } from './cookingKeep';
 import { IDLE_NOTICE, coverState, finishSignOut, hideNowOn, markSignOutPending, onOtherTabs, resetUse, setCoverState, shield, signOutPending, tellOtherTabs } from './screenGuard';
 import { onDevice } from './where';
@@ -257,7 +258,7 @@ export default function App() {
     generation.current += 1;
     // Dishes being cooked stay on the screen after the idle sign-out (held in memory only). Any other way out clears them, and every place kept here.
     if (reason === 'idle') holdForSignOut(); else clearKept();
-    wipePlaces(); clearChat();
+    wipePlaces(); clearChat(); clearSharePicture();
     heldNotice.current = reason === 'idle' ? IDLE_NOTICE : '';
     if (server && !device) markSignOutPending();
     const waiting = !device && signOutPending();
@@ -272,7 +273,7 @@ export default function App() {
   // Hide now. With a sign-in: cover, drop what is in memory, and sign out on the server (tried again until it is confirmed).
   // The phone app keeping its own data has no sign-in: it only covers.
   const putUpCover = useCallback((state, device) => {
-    clearKept(); wipePlaces(); clearChat();
+    clearKept(); wipePlaces(); clearChat(); clearSharePicture();
     shield.show();
     generation.current += 1;
     flushSync(() => { setNotice(''); setCover(state); if (!device) setAuth({ user: null, setupRequired: false }); });
@@ -425,6 +426,8 @@ function Shell({ user, demo = false, onLogout, onHide = null }) {
   // The Apple Watch's grocery list and today's meals (the iPhone app only; nothing happens anywhere else).
   const watchKind = user.kind ?? 'adult';
   useEffect(() => startWatchHome({ putAway: watchKind === 'adult' }), [user.id, watchKind]);
+  // The copy for the Messages app (the iPhone app only, and only when the person turned it on). Stopping deletes it.
+  useEffect(() => startShareCards(), [user.id]);
   // The ticker's lines are read again on each page, so they follow what changed.
   useEffect(() => { refreshTicker(); }, [pathname]);
   // The tab, and a screen reader, say which page this is: the page's own top heading, then the name.

@@ -117,6 +117,7 @@ const SUITE = [
   { specs: ['cooking-mode'], account: TRIAL },
   { specs: ['cooking-watch'], account: TRIAL },
   { specs: ['watch-home'], account: TRIAL },
+  { specs: ['share-cards'], account: TRIAL },
   { specs: ['mail'], account: TRIAL, docker: true },
   { specs: ['media-servers'], account: TRIAL, fixtures: [['jellyfin', 8097]] },
   { specs: ['recalls'], account: TRIAL, fixtures: [['nhtsa', 8100]], env: { NHTSA_API: 'http://127.0.0.1:8100' } },

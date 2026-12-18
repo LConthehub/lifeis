@@ -259,3 +259,76 @@ it is the same in the "counts only" wording. It is all in `frontend/src/device/p
 `phone-reminder-buttons`. Not seen on a real phone: check that the button shows on the lock screen and on the watch,
 and that it works with the app closed. On iPhone the button set is registered each time the app opens, so a reminder
 made before the first open after an update may show no button until then.
+
+## Messages cards (built Dec 18, 2026, on branch `watch-extras`)
+
+An iMessage app inside the iPhone app (its own extension, `MessagesExt`, bundle id `living.lifeis.app.messages`).
+In a chat, the person opens the app drawer, picks "Life Is" and sends one of five cards:
+
+- **A list**: the grocery list (lines still to buy) or a list they made (the media lists). The card shows the name and
+  how many lines. Opened, it shows the lines, read only.
+- **A recipe**: the title; opened, the ingredients and steps, read only.
+- **An event**: title, day and time. Opened, the same, read only. There is no "add to my calendar" button yet. Events
+  have no place field in Life Is, so the place line stays empty for now.
+- **Dinner vote**: the sender picks 2 to 4 meals (this week's planned meals, then recent recipes, by title). The card
+  says "What's for dinner?". Anyone in the chat who has Life Is opens it and taps a choice. That puts the card back
+  in the message box with the tally (same `MSSession`, so the bubble updates in place). One vote per person, keyed by
+  the id Messages gives that person on their phone; a second tap moves the vote. The winner does not go on the plan.
+- **Can you grab this?**: one grocery line. The other person opens it and taps "Got it", which puts it back marked as
+  got. It changes nobody's grocery list in this version: it is only a note in the chat.
+
+The extension never sends by itself. It puts the card in the message box (`conversation.insert`) and the person
+presses send. People without Life Is see the bubble's two caption lines and nothing else. A household invite card is
+not built (the feature does not exist yet).
+
+### The privacy switch
+
+The extension cannot run the pages or open the encrypted database, so the iPhone app hands it a plain copy, the "share
+picture". Because that copy is not encrypted, it is written **only when the person turns on "Messages cards"** in
+Settings, under Connections. It is off by default, kept per phone (in the app's own storage, like voice search on
+Android), and shown only in the iPhone app. Before it can be turned on, the screen says what is copied (the grocery
+list, the lists they made, this week's planned meals, events for the next 2 weeks, the 25 most recently changed
+recipes), that the copy stays on this iPhone where the Messages app can read it, and that a card goes only to the chat
+it is sent to, through Apple's Messages. Turning it off, or signing out (or covering the app), deletes the copy.
+
+Left out of the copy: events marked "just me", and lists that belong to someone else. Everything is read through the
+app's own addresses as the signed-in person: `GET /api/kitchen/grocery`, `/api/media/lists` and
+`/api/media/lists/:id`, `/api/kitchen/plan`, `/api/kitchen/recipes` and `/api/kitchen/recipes/:id`, `/api/calendar`
+and `/api/calendar/events/:id` (to read the "just me" flag). A list the person made but did not share with the
+household is copied, because it is theirs to send; say if you would rather those stay out.
+
+### What is kept where
+
+| Thing | Where |
+|---|---|
+| The switch | `localStorage` key `lifeis.shareCards` in the app's web view, per phone |
+| The picture (JSON text) | `UserDefaults(suiteName: "group.living.lifeis.app")`, key `sharePicture` |
+| Who voted what | Inside the card itself (the message's address), never on a server |
+| The card | The message's `url`: `https://lifeis.living/card?c=<base64url JSON>`, under about 4000 characters of JSON (longer lists are cut and say "and N more") |
+
+Page side: `frontend/src/device/shareCards.js` (builds the picture when the app starts, when it comes back to the front
+at most once a minute, and when the switch is turned on) and `frontend/src/components/ShareCards.jsx` (the Settings
+row). Plugin: `frontend/ios/App/App/LifeIsShare.swift` (`setPicture`, `clear`, `status`). Extension:
+`frontend/ios/App/Messages/` (`MessagesViewController.swift`, `ShareModel.swift`, `MessagesViews.swift`, `Info.plist`,
+`MessagesExt.entitlements`, `Assets.xcassets`). The extension links no package and no Capacitor. Icons come from the
+mushroom file by `frontend/scripts/make-messages-art.py` (same cream, no transparency). All the words the extension
+shows come in the picture, in the app's language; it has English for any that are missing.
+
+### Signing: the App Group and the new bundle id
+
+The simulator build in the cloud signs nothing, so entitlements are not checked there. The first signed TestFlight
+build is where the App Group is first tested. It may need these by hand at developer.apple.com:
+
+1. Identifiers: make `living.lifeis.app.messages` (an App ID, with App Groups ticked).
+2. Identifiers, App Groups: make `group.living.lifeis.app`, then tick it on both `living.lifeis.app` and
+   `living.lifeis.app.messages`.
+3. The signing setup for TestFlight must know the new id (a profile for it) as it does for the watch app.
+
+Both targets use `CODE_SIGN_ENTITLEMENTS` (`App/App.entitlements`, `Messages/MessagesExt.entitlements`).
+
+### Never tried on a real iPhone
+
+Nothing here has run on a phone. The page side is walked through in a browser with a stand-in for the plugin
+(`share-cards`). Not seen: the App Group on a signed build, the extension compiling, the extension's icon set passing
+App Store checks, a card going through a real chat, a vote updating the bubble in place, and the first send from a
+phone that has no Life Is.

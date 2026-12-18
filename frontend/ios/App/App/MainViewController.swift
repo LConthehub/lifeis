@@ -10,5 +10,6 @@ class MainViewController: CAPBridgeViewController {
         bridge?.registerPluginInstance(LifeIsPrint())
         bridge?.registerPluginInstance(LifeIsWatch())
         bridge?.registerPluginInstance(LifeIsListen())
+        bridge?.registerPluginInstance(LifeIsShare())
     }
 }
