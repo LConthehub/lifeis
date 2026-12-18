@@ -22,7 +22,7 @@ export default {
 
   // Free trial and unlocking (AccessNote, UnlockButtons).
   'Your free trial has ended. Finishing things still works. Adding or changing needs the unlock. The kitchen by hand stays free.': 'Tu prueba gratis terminó. Terminar cosas sigue funcionando. Agregar o cambiar necesita el desbloqueo. La cocina a mano sigue siendo gratis.',
-  'Free trial: {n} day left for all of Life Is. The kitchen by hand stays free.': { one: 'Prueba gratis: queda {n} día para todo Life Is. La cocina a mano sigue siendo gratis.', other: 'Prueba gratis: quedan {n} días para todo Life Is. La cocina a mano sigue siendo gratis.' },
+  'Free trial: {n} days left for all of Life Is. The kitchen by hand stays free.': { one: 'Prueba gratis: queda {n} día para todo Life Is. La cocina a mano sigue siendo gratis.', other: 'Prueba gratis: quedan {n} días para todo Life Is. La cocina a mano sigue siendo gratis.' },
   'Free to try for {n} days, starting when you first add something. The kitchen by hand stays free.': 'Gratis para probar durante {n} días, desde que agregas algo por primera vez. La cocina a mano sigue siendo gratis.',
   'Your free trial has ended': 'Tu prueba gratis terminó',
   'Everything you entered is still here. Finishing things still works. Adding or changing needs the unlock.': 'Todo lo que ingresaste sigue aquí. Terminar cosas sigue funcionando. Agregar o cambiar necesita el desbloqueo.',
