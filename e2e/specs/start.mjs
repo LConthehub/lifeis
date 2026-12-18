@@ -294,6 +294,8 @@ check('skipping from there ends it, with no card left', (await third.getByRole('
 await api(page, 'POST', '/api/users', { username: 'dan', password: PASS });
 const phoneCtx = await browser.newContext({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 2 });
 await phoneCtx.addInitScript(() => { window.lifeisApp = { place: { kind: 'device' } }; });
+// The phone app answers /api/access itself; this copy is hosted, so it is answered here as a phone with nothing started yet would.
+await phoneCtx.route('**/api/access', (route) => route.fulfill({ json: { state: 'unstarted', days_left: 14, trial_days: 14, price: '$14.99' } }));
 const fourth = await phoneCtx.newPage();
 watch(fourth);
 await signUp(fourth, 'dan', false);
