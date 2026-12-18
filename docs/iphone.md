@@ -316,9 +316,44 @@ In a chat, the person opens the app drawer, picks "Life Is" and sends one of fiv
 - **Dinner vote**: the sender picks 2 to 4 meals (this week's planned meals, then recent recipes, by title). The card
   says "What's for dinner?". Anyone in the chat who has Life Is opens it and taps a choice. That puts the card back
   in the message box with the tally (same `MSSession`, so the bubble updates in place). One vote per person, keyed by
-  the id Messages gives that person on their phone; a second tap moves the vote. The winner does not go on the plan.
+  the id Messages gives that person on their phone; a second tap moves the vote. Once there is a vote, anyone whose
+  Life Is has the switch on also sees "Put the winner on tonight's plan" (second line: "Winner so far: <title>"; a tie
+  goes to the earliest choice in the list). See "The two buttons that change things" below.
 - **Can you grab this?**: one grocery line. The other person opens it and taps "Got it", which puts it back marked as
-  got. It changes nobody's grocery list in this version: it is only a note in the chat.
+  got. Tapping "Got it" changes nobody's grocery list. The person who then opens the "Got it" card and has that same
+  line (same id and same text, still not done, in their own list) also sees "Check it off my list".
+
+### The two buttons that change things
+
+The extension cannot reach the database, so a button only leaves a note. After a tap it shows "Saved. Life Is does it
+the next time it opens." and the button is off for that card (remembered by card id, in memory only). Nothing changes
+until the person next opens Life Is.
+
+- The note goes in an array in the shared defaults, key `shareActions` (cap 20, oldest dropped): `{ kind, at (ms), who,
+  ... }`. `who` is the owner stamp. The picture carries it (`who`) and the extension copies it from the picture it
+  holds; with no picture (switch off) neither button shows. The stamp is the same random value `watchHome.js` uses
+  (`localStorage` key `lifeis.watchWho.<user id>`), so one person has one stamp on a phone.
+- `LifeIsShare.takeActions()` answers `{ actions }` and removes them in one step; `clear()` removes `shareActions` too.
+  (A note written in the same instant as the take could be lost; that is a missed button, not a wrong change.)
+- `shareCards.js` takes the notes when the app starts, when the page shows again and once a minute while it shows,
+  never while the switch is off. Each one is checked like the watch's: `who` is this person's stamp, `at` within 24
+  hours (and not in the future), not stopped, not applied already (kept for a remount), quiet background requests, and
+  ids checked against this person's own fresh API results. A fresh picture is written after any were applied.
+- `{ kind: "planMeal", title, recipeId? }`: the vote card's choices carry the sender's recipe id (`rid`, 0 for a plain
+  meal). It means something only in the sender's Life Is, so `recipeId` is used only when this person has a recipe with
+  that id AND the same title (`GET /api/kitchen/recipes`); otherwise the title alone is used. The request is the Week
+  page's add (`Week.jsx`, `POST /api/kitchen/plan`) for today: `{ day, meal: "dinner", title }` or `{ day, meal:
+  "dinner", recipe_id }`. If tonight's dinner (`GET /api/kitchen/plan?start=today&days=1`) already has that meal, nothing
+  is sent.
+- `{ kind: "groceryDone", id, text }`: the grocery list in the picture now carries each line's `ids`, and the "grab"
+  card carries the id (`gid`). The page reads `GET /api/kitchen/grocery`, needs that id with the same text (written the
+  way the picture writes it) and not done, then sends the watch's tick: `POST /api/kitchen/grocery/:id/tick { done:
+  true, put_away }`, where `put_away` is true for an adult and false for a kid or helper (passed from `App.jsx`, as
+  for `startWatchHome`).
+
+Walk-through: `share-cards` (stand-in with `takeActions`): one meal on tonight's dinner even when delivered twice, the
+recipe id used only with a matching title, a line ticked, and a wrong stamp, an old note, other words, another id, or a
+note after the switch is off changing nothing and making no change request.
 
 The extension never sends by itself. It puts the card in the message box (`conversation.insert`) and the person
 presses send. People without Life Is see the bubble's two caption lines and nothing else. A household invite card is
@@ -374,4 +409,7 @@ Both targets use `CODE_SIGN_ENTITLEMENTS` (`App/App.entitlements`, `Messages/Mes
 Nothing here has run on a phone. The page side is walked through in a browser with a stand-in for the plugin
 (`share-cards`). Not seen: the App Group on a signed build, the extension compiling, the extension's icon set passing
 App Store checks, a card going through a real chat, a vote updating the bubble in place, and the first send from a
-phone that has no Life Is.
+phone that has no Life Is. Also to check on a real device: the two buttons show only with a vote in the card (or a "Got
+it" card with a matching line) and the switch on; the note is written by the extension and `takeActions()` reads it
+from the other process; the meal lands on tonight's dinner (and not twice) and the line is checked the next time Life
+Is opens; a card from another person's Life Is with a recipe id that means something else adds the title only.

@@ -8,6 +8,7 @@ import Capacitor
 ///                            in the App Group's shared defaults, under the key "sharePicture".
 ///   clear()                  removes it.
 ///   status()                 answers { available }: true when the shared space can be opened.
+///   takeActions()            answers { actions } and removes them: notes the Messages app left under "shareActions".
 ///
 /// The picture is a plain copy on the phone, so the pages call setPicture only while the person has turned
 /// "Messages cards" on in Settings, and call clear() when it goes off or they sign out. Nothing is sent anywhere
@@ -21,10 +22,12 @@ public class LifeIsShare: CAPPlugin, CAPBridgedPlugin {
         CAPPluginMethod(name: "setPicture", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "clear", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "status", returnType: CAPPluginReturnPromise),
+        CAPPluginMethod(name: "takeActions", returnType: CAPPluginReturnPromise),
     ]
 
     private static let group = "group.living.lifeis.app"
     private static let key = "sharePicture"
+    private static let actionsKey = "shareActions"
 
     private func space() -> UserDefaults? {
         return UserDefaults(suiteName: LifeIsShare.group)
@@ -45,7 +48,19 @@ public class LifeIsShare: CAPPlugin, CAPBridgedPlugin {
 
     @objc func clear(_ call: CAPPluginCall) {
         space()?.removeObject(forKey: LifeIsShare.key)
+        space()?.removeObject(forKey: LifeIsShare.actionsKey)
         call.resolve()
+    }
+
+    /// takeActions() answers { actions: [...] }: the notes the Messages app left (a button the person tapped), and
+    /// removes them from the shared defaults in the same step. The pages check every one before doing anything.
+    @objc func takeActions(_ call: CAPPluginCall) {
+        var found: [Any] = []
+        if let defaults = space() {
+            found = defaults.array(forKey: LifeIsShare.actionsKey) ?? []
+            defaults.removeObject(forKey: LifeIsShare.actionsKey)
+        }
+        call.resolve(["actions": found])
     }
 
     @objc func status(_ call: CAPPluginCall) {

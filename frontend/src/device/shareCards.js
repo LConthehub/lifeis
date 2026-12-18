@@ -14,8 +14,22 @@
  * steps). It is made when the app starts, when the app comes back to the front (at most once a minute) and when the
  * switch is turned on. The words the extension shows come in the picture, in the app's language.
  *
- * In a browser, where the app is only tried out, a test can hand in window.lifeisTryShare (with setPicture, clear and
- * status), as for the watch.
+ * Two card buttons can change things, only after the person taps them. The Messages app cannot reach the database, so
+ * it leaves a note ("shareActions" in the shared space) and takeActions() hands the notes over (and removes them):
+ *   { kind: 'planMeal', title, recipeId?, at, who }  puts a meal on today's dinner. Same request as the Week page's add
+ *     (POST /api/kitchen/plan { day, meal: 'dinner', title } or { ..., recipe_id }). recipeId is used only when this
+ *     person has a recipe with that id AND that title (GET /api/kitchen/recipes); otherwise the title alone is used.
+ *     Nothing is added when tonight's dinner already has the same meal.
+ *   { kind: 'groceryDone', id, text, at, who }  ticks a grocery line, only when this person's own fresh list has that id
+ *     with the same text and the line is not done. Same request as watchHome.js (POST /api/kitchen/grocery/:id/tick
+ *     { done: true, put_away }), with the same adult-or-not put_away rule.
+ * Guards, as in watchHome.js: `who` must be this person's stamp (the stamp watchHome.js uses, also in the picture), `at`
+ * within 24 hours, nothing when stopped or the switch is off, an action applied only once, quiet background requests.
+ * Notes are taken when the app starts, when the page shows again and once a minute while it shows, and never while the
+ * switch is off. A fresh picture is written after any were applied.
+ *
+ * In a browser, where the app is only tried out, a test can hand in window.lifeisTryShare (with setPicture, clear,
+ * status and takeActions), as for the watch.
  *
  * Compiled in the cloud only; not yet tried on a real iPhone.
  */
@@ -25,7 +39,7 @@ import { dateLocale, t } from '../lang.js';
 
 export const SHARE_CARDS = {
   name: 'Messages cards',
-  sends: "Life Is copies your grocery list, the lists you made, this week's planned meals, your events for the next 2 weeks and your 25 most recently changed recipes to a file on this iPhone. The Messages app part of Life Is reads that file so you can pick something to send. The copy stays on this iPhone. A card goes only to the chat you send it to, through Apple's Messages.",
+  sends: "Life Is copies your grocery list, the lists you made, this week's planned meals, your events for the next 2 weeks and your 25 most recently changed recipes to a file on this iPhone. The Messages app part of Life Is reads that file so you can pick something to send. The copy stays on this iPhone. A card goes only to the chat you send it to, through Apple's Messages. A card can ask Life Is to add tonight's meal or check off a grocery line, but only after you tap its button.",
 };
 
 const KEY = 'lifeis.shareCards';
@@ -36,6 +50,8 @@ const MOST_STEPS = 100;
 const MOST_RECIPES = 25;
 const MOST_EVENTS = 40;
 const ONE_MINUTE = 60_000;
+const DAY = 24 * 60 * ONE_MINUTE;
+const STOP = { stopped: true };
 
 const standIn = () => (typeof window !== 'undefined' ? window.lifeisTryShare : undefined);
 const onIphone = () => Capacitor.isNativePlatform() && Capacitor.getPlatform() === 'ios';
@@ -115,7 +131,24 @@ export const shareWords = () => ({
   pressSend: t('Press send to share it.'),
   cancel: t('Cancel'),
   grabNote: t("Tapping Got it does not change anyone's grocery list."),
+  planWinner: t("Put the winner on tonight's plan"),
+  winnerSoFar: t('Winner so far: {title}', { title: '{title}' }),
+  checkOff: t('Check it off my list'),
+  actionSaved: t('Saved. Life Is does it the next time it opens.'),
 });
+
+/** A grocery line as the picture and the cards write it. */
+const groceryText = (g) => cut(g.amount ? `${g.label} (${g.amount})` : g.label, 80);
+const randomHex = () => Array.from(crypto.getRandomValues(new Uint8Array(16)), (b) => b.toString(16).padStart(2, '0')).join('');
+/** The random stamp for this person on this phone: the same value watchHome.js uses, so one person has one stamp. */
+function stampFor(userId) {
+  const key = `lifeis.watchWho.${userId}`;
+  try {
+    let stamp = localStorage.getItem(key);
+    if (!stamp) { stamp = randomHex(); localStorage.setItem(key, stamp); }
+    return stamp;
+  } catch { return randomHex(); }
+}
 
 const eventWhen = (day, time) => {
   const [y, m, d] = String(day).split('-').map(Number);
@@ -135,7 +168,7 @@ async function inGroups(items, job, size = 5) {
 }
 
 /** The picture for the extension. Gives null when nothing could be read (for example after signing out). */
-export async function buildPicture() {
+export async function buildPicture(who = null) {
   const now = new Date();
   const today = dayText(now);
   const [grocery, mediaLists, plan, recipeList, calendar] = await Promise.all([
@@ -150,7 +183,8 @@ export async function buildPicture() {
   const lists = [];
   const open = (Array.isArray(grocery) ? grocery : []).filter((g) => !g.done && String(g.label ?? '').trim());
   if (open.length > 0) {
-    lists.push({ id: 'grocery', name: cut(t('Groceries'), 60), lines: open.slice(0, MOST_LINES).map((g) => cut(g.amount ? `${g.label} (${g.amount})` : g.label, 80)) });
+    const shown = open.slice(0, MOST_LINES);
+    lists.push({ id: 'grocery', name: cut(t('Groceries'), 60), lines: shown.map(groceryText), ids: shown.map((g) => Number(g.id)) });
   }
   // Only lists the person owns: a list someone else shared is theirs to send.
   const mine = (Array.isArray(mediaLists) ? mediaLists : []).filter((l) => l.mine && l.count > 0).slice(0, MOST_LISTS - lists.length);
@@ -193,35 +227,114 @@ export async function buildPicture() {
     if (title && !titles.includes(title)) titles.push(title);
   }
 
-  return { at: Date.now(), words: shareWords(), lists, recipes, events, meals: titles.slice(0, 30).map((title) => ({ title })) };
+  return { at: Date.now(), ...(who ? { who } : {}), words: shareWords(), lists, recipes, events, meals: titles.slice(0, 30).map((title) => ({ title })) };
 }
 
 /**
  * Starts keeping the picture up to date for a signed-in person. Call it once; it gives back how to stop (which also
  * deletes the copy). With the switch off nothing is written at all.
  */
-export function startShareCards() {
+export function startShareCards({ putAway = true, userId = 'none' } = {}) {
   if (!link()) return () => {};
+  const who = stampFor(userId);
   let stopped = false;
   let lastAt = 0;
+  let busy = false;
+  const appliedKey = `lifeis.shareApplied.${who}`;
+  let applied = new Set();   // keys of actions already applied, kept for a remount
+  try { applied = new Set(JSON.parse(sessionStorage.getItem(appliedKey) ?? '[]')); } catch { /* none kept */ }
+  const rememberApplied = (key) => {
+    applied.add(key);
+    const kept = [...applied].slice(-200);
+    applied = new Set(kept);
+    try { sessionStorage.setItem(appliedKey, JSON.stringify(kept)); } catch { /* kept here only */ }
+  };
+  const live = () => !stopped && shareCardsOn();
+  const quiet = (params) => ({ headers: { 'X-Background': '1' }, quiet: true, ...(params ? { params } : {}) });
+  const read = (address, params) => { if (!live()) throw STOP; return axios.get(address, quiet(params)); };
+  const write = (address, body) => { if (!live()) throw STOP; return axios.post(address, body, quiet()); };
+
+  /** Tonight's dinner: the same request the Week page's "add a meal" makes (POST /api/kitchen/plan). */
+  async function planMeal(action) {
+    const title = cut(action.title, 40);
+    if (!title) return;
+    const today = dayText(new Date());
+    // The recipe id only means something in the sender's Life Is: use it only when this person has that recipe with that title.
+    let recipeId = null;
+    const wanted = Number(action.recipeId);
+    if (Number.isInteger(wanted) && wanted > 0) {
+      const recipes = (await read('/api/kitchen/recipes')).data;
+      const found = (Array.isArray(recipes) ? recipes : []).find((r) => Number(r.id) === wanted && cut(r.title, 40).toLowerCase() === title.toLowerCase());
+      if (found) recipeId = wanted;
+    }
+    const plan = (await read('/api/kitchen/plan', { start: today, days: 1 })).data;
+    const same = (Array.isArray(plan) ? plan : []).some((m) => m.day === today && m.meal === 'dinner' && !m.any_time
+      && ((recipeId !== null && Number(m.recipe_id) === recipeId) || cut(m.recipe_title || m.title, 40).toLowerCase() === title.toLowerCase()));
+    if (same) return;   // tonight already has it
+    await write('/api/kitchen/plan', { day: today, meal: 'dinner', ...(recipeId !== null ? { recipe_id: recipeId } : { title }) });
+  }
+
+  /** The same tick the Groceries page makes (POST /api/kitchen/grocery/:id/tick), only for a line that still matches. */
+  async function groceryDone(action) {
+    const id = Number(action.id);
+    if (!Number.isInteger(id) || id <= 0) return;
+    const text = cut(action.text, 80);
+    const list = (await read('/api/kitchen/grocery')).data;
+    const line = (Array.isArray(list) ? list : []).find((g) => Number(g.id) === id);
+    if (!line || line.done || !text || groceryText(line) !== text) return;
+    await write(`/api/kitchen/grocery/${id}/tick`, { done: true, put_away: putAway });
+  }
+
+  async function applyAction(action) {
+    if (!action || (action.kind !== 'planMeal' && action.kind !== 'groceryDone')) return;   // not ours
+    if (typeof action.who !== 'string' || action.who !== who) return;   // for someone else, or an older extension
+    const at = Number(action.at);
+    if (!Number.isFinite(at) || Date.now() - at > DAY || at - Date.now() > ONE_MINUTE) return;   // too old, or from the future
+    const key = `${action.kind}|${at}|${action.kind === 'planMeal' ? action.title : action.id}`;
+    if (applied.has(key)) return;   // the same tap, delivered twice
+    rememberApplied(key);
+    if (action.kind === 'planMeal') await planMeal(action); else await groceryDone(action);
+  }
+
+  /** Takes what the Messages app left and applies it, one at a time. Only while the switch is on. */
+  async function takeAndApply() {
+    if (busy || !live()) return;
+    const p = link();
+    if (typeof p.takeActions !== 'function') return;
+    busy = true;
+    try {
+      let taken = [];
+      try { taken = (await p.takeActions())?.actions; } catch { /* nothing to take */ }
+      if (!Array.isArray(taken) || taken.length === 0) return;
+      for (const action of taken.slice(-20)) {
+        if (!live()) return;   // switched off meanwhile: the rest is dropped
+        try { await applyAction(action); } catch { /* refused or failed: nothing changed */ }
+      }
+      lastAt = 0;
+      await refresh(true);
+    } finally { busy = false; }
+  }
 
   async function refresh(force) {
     if (stopped || !shareCardsOn()) return;
     if (!force && Date.now() - lastAt < ONE_MINUTE) return;
     lastAt = Date.now();
     const mine = epoch;
-    const picture = await buildPicture();
+    const picture = await buildPicture(who);
     if (stopped || !picture || mine !== epoch || !shareCardsOn()) return;
     try { await link().setPicture({ picture: JSON.stringify(picture) }); } catch { /* no shared space: nothing is shared */ }
   }
 
-  const showing = () => { if (typeof document === 'undefined' || document.visibilityState === 'visible') refresh(false); };
+  const visible = () => typeof document === 'undefined' || document.visibilityState === 'visible';
+  const showing = () => { if (visible()) { takeAndApply().then(() => refresh(false)); } };
   const switched = () => { lastAt = 0; refresh(true); };
   if (typeof document !== 'undefined') document.addEventListener('visibilitychange', showing);
   window.addEventListener(CHANGED, switched);
-  refresh(true);
+  const timer = setInterval(() => { if (visible()) takeAndApply(); }, Number.isFinite(link().actionsEvery) && link().actionsEvery >= 100 ? link().actionsEvery : ONE_MINUTE);
+  refresh(true).then(() => takeAndApply());
   return () => {
     stopped = true;
+    clearInterval(timer);
     if (typeof document !== 'undefined') document.removeEventListener('visibilitychange', showing);
     window.removeEventListener(CHANGED, switched);
     clearSharePicture();

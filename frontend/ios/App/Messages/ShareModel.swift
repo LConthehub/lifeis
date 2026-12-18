@@ -8,6 +8,24 @@ let shareGroup = "group.living.lifeis.app"
 let shareKey = "sharePicture"
 /// The fixed address every card's message carries. People without Life Is never open it.
 let cardBase = "https://lifeis.living/card"
+/// Where the extension leaves a note for the iPhone app: an array of small dictionaries, the newest last, at most 20.
+let actionsKey = "shareActions"
+let mostActions = 20
+
+/// Leaves a note for Life Is (kind, at, who and what it needs). The app reads and removes it the next time it opens.
+func queueShareAction(_ action: [String: Any]) {
+    guard let defaults = UserDefaults(suiteName: shareGroup) else { return }
+    var list: [[String: Any]] = (defaults.array(forKey: actionsKey) as? [[String: Any]]) ?? []
+    list.append(action)
+    while list.count > mostActions {
+        list.removeFirst()
+    }
+    defaults.set(list, forKey: actionsKey)
+}
+
+func nowMilliseconds() -> Int {
+    return Int(Date().timeIntervalSince1970 * 1000)
+}
 
 func cutText(_ text: String, _ most: Int) -> String {
     let flat = text.replacingOccurrences(of: "\n", with: " ").trimmingCharacters(in: .whitespaces)
@@ -53,6 +71,13 @@ struct ShareWords {
     var addToMessage: String { return get("addToMessage", "Add to message") }
     var pressSend: String { return get("pressSend", "Press send to share it.") }
     var grabNote: String { return get("grabNote", "Tapping Got it does not change anyone's grocery list.") }
+    var planWinner: String { return get("planWinner", "Put the winner on tonight's plan") }
+    var checkOff: String { return get("checkOff", "Check it off my list") }
+    var actionSaved: String { return get("actionSaved", "Saved. Life Is does it the next time it opens.") }
+
+    func winnerSoFar(_ title: String) -> String {
+        return get("winnerSoFar", "Winner so far: {title}").replacingOccurrences(of: "{title}", with: title)
+    }
 
     func lines(_ n: Int) -> String {
         if n == 1 { return get("lines1", "1 line") }
@@ -71,6 +96,8 @@ struct PictureList: Decodable {
     var id: String?
     var name: String?
     var lines: [String]?
+    /// The grocery list only: the id of each line, in the same order as `lines`.
+    var ids: [Int]?
 }
 
 struct PictureRecipe: Decodable {
@@ -93,6 +120,8 @@ struct PictureMeal: Decodable {
 
 struct SharePicture: Decodable {
     var at: Double?
+    /// The owner stamp: who this picture was made for. Copied into every note, so the app can tell whose it is.
+    var who: String?
     var words: [String: String]?
     var lists: [PictureList]?
     var recipes: [PictureRecipe]?
@@ -133,9 +162,13 @@ struct Card: Codable, Equatable {
     var votes: [String: Int] = [:]
     /// A grab: someone tapped Got it.
     var got: Bool = false
+    /// A vote: the sender's recipe id for each choice (0 when it was not a recipe). Only meaningful in the sender's Life Is.
+    var rid: [Int] = []
+    /// A grab: the sender's grocery line id (0 when unknown). Only meaningful in the sender's Life Is.
+    var gid: Int = 0
 
     enum CodingKeys: String, CodingKey {
-        case v, k, id, ti, ln, st, more, moreSteps, wh, pl, opts, votes, got
+        case v, k, id, ti, ln, st, more, moreSteps, wh, pl, opts, votes, got, rid, gid
     }
 
     init(kind: String, title: String) {
@@ -159,6 +192,8 @@ struct Card: Codable, Equatable {
         opts = try c.decodeIfPresent([String].self, forKey: .opts) ?? []
         votes = try c.decodeIfPresent([String: Int].self, forKey: .votes) ?? [:]
         got = try c.decodeIfPresent(Bool.self, forKey: .got) ?? false
+        rid = try c.decodeIfPresent([Int].self, forKey: .rid) ?? []
+        gid = try c.decodeIfPresent(Int.self, forKey: .gid) ?? 0
     }
 
     // The size and the address
@@ -223,6 +258,17 @@ struct Card: Codable, Equatable {
             counts[choice] += 1
         }
         return counts
+    }
+
+    /// The choice with the most votes so far; on a tie, the earliest in the list. Nil when nobody has voted.
+    func winnerIndex() -> Int? {
+        let counts = tally()
+        if counts.reduce(0, +) == 0 { return nil }
+        var best = 0
+        for i in 0..<counts.count {
+            if counts[i] > counts[best] { best = i }
+        }
+        return best
     }
 
     func choice(of person: String) -> Int? {

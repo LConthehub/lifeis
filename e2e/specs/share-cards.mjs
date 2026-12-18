@@ -12,13 +12,18 @@ process.on('exit', () => console.log(results.join(String.fromCharCode(10))));
 
 const browser = await chromium.launch({ ...browserChoice, headless: true });
 const standIns = () => {
-  const space = { picture: null, writes: 0, clears: 0 };
+  // `queue` is what the Messages app would have left under "shareActions"; takeActions hands it over and empties it, and clear() empties it too.
+  const space = { picture: null, writes: 0, clears: 0, queue: [], takes: 0 };
   window.lifeisTryShare = {
     setPicture: async ({ picture }) => { space.picture = picture; space.writes += 1; },
-    clear: async () => { space.picture = null; space.clears += 1; },
+    clear: async () => { space.picture = null; space.queue = []; space.clears += 1; },
     status: async () => ({ available: true }),
+    takeActions: async () => { space.takes += 1; const actions = space.queue; space.queue = []; return { actions }; },
   };
-  window.playShare = { writes: () => space.writes, clears: () => space.clears, picture: () => (space.picture ? JSON.parse(space.picture) : null), has: () => space.picture !== null };
+  window.playShare = {
+    writes: () => space.writes, clears: () => space.clears, picture: () => (space.picture ? JSON.parse(space.picture) : null), has: () => space.picture !== null,
+    push: (action) => { space.queue.push(action); }, pending: () => space.queue.length, takes: () => space.takes,
+  };
 };
 const context = await browser.newContext({ viewport: { width: 375, height: 812 } });
 await context.addInitScript(standIns);
@@ -26,6 +31,9 @@ const page = await context.newPage();
 const bad = [];
 page.on('response', (r) => { if (r.url().includes('/api/') && r.status() >= 400) bad.push(`${r.request().method()} ${new URL(r.url()).pathname} ${r.status()}`); });
 page.on('pageerror', (e) => bad.push('page error: ' + e.message));
+// Every request that could change the plan or the grocery list (anything but a read).
+const changes = [];
+page.on('request', (r) => { if (r.method() !== 'GET' && /\/api\/kitchen\/(plan|grocery)/.test(r.url())) changes.push(`${r.method()} ${new URL(r.url()).pathname}`); });
 const wait = (ms = 600) => page.waitForTimeout(ms);
 const send = (method, address, body) => page.evaluate(async ([m, a, b]) => { const r = await fetch(a, { method: m, headers: { 'Content-Type': 'application/json' }, body: b === undefined ? undefined : JSON.stringify(b) }); return r.status === 204 ? null : r.json(); }, [method, address, body]);
 const picture = () => page.evaluate(() => window.playShare.picture());
@@ -73,6 +81,83 @@ check('an event marked "just me" is not copied', !(pic?.events ?? []).some((e) =
 check('this week\'s planned meal', (pic?.meals ?? []).some((m) => m.title === 'Share walk Rice Bowl'), JSON.stringify(pic?.meals));
 check('caps hold (lists 40, 150 lines, recipes 25, events 40)', pic.lists.length <= 40 && pic.lists.every((l) => l.lines.length <= 150) && pic.recipes.length <= 25 && pic.events.length <= 40);
 
+// ---- The two buttons: notes from the Messages app ----
+const who = pic?.who;
+check('the picture carries the owner stamp, the same one the watch uses', typeof who === 'string' && who.length >= 16 && await page.evaluate((w) => Object.keys(localStorage).some((k) => k.startsWith('lifeis.watchWho.') && localStorage.getItem(k) === w), who));
+check('the grocery list in the picture carries the line ids', Array.isArray(grocery?.ids) && grocery.ids.length === grocery.lines.length && grocery.ids.includes((await send('GET', '/api/kitchen/grocery')).find((g) => g.label === 'Share walk oats')?.id), JSON.stringify(grocery?.ids));
+const push = (action) => page.evaluate((a) => window.playShare.push(a), action);
+const kick = async () => { await page.evaluate(() => document.dispatchEvent(new Event('visibilitychange'))); await wait(2800); };
+const pendingNotes = () => page.evaluate(() => window.playShare.pending());
+const today = dayOf(0);
+const dinners = async () => (await send('GET', `/api/kitchen/plan?start=${today}&days=1`)).filter((m) => m.meal === 'dinner');
+const named = async (title) => (await dinners()).filter((m) => (m.recipe_title || m.title) === title);
+const stew2 = recipe?.id;
+
+// A dinner vote winner by title: put on tonight once, even when delivered twice.
+changes.length = 0;
+const planNote = { kind: 'planMeal', title: 'Share walk Winner', at: Date.now(), who };
+await push(planNote); await kick();
+check('planMeal puts the meal on tonight\'s dinner', (await named('Share walk Winner')).length === 1, JSON.stringify(await dinners()));
+check('and it made one plan request', changes.filter((c) => c === 'POST /api/kitchen/plan').length === 1, changes.join('; '));
+await push(planNote); await push({ ...planNote, at: planNote.at + 5 }); await kick();
+check('delivered again (same note, and the same meal again), it is still there once', (await named('Share walk Winner')).length === 1 && changes.length === 1, changes.join('; '));
+
+// A recipe id counts only when this person has that recipe with that title.
+changes.length = 0;
+await push({ kind: 'planMeal', title: 'Share walk Tomato Stew', recipeId: stew2, at: Date.now(), who }); await kick();
+const stewMeal = (await dinners()).filter((m) => m.recipe_id === stew2);
+check('planMeal with a recipe id and the same title uses the recipe', stewMeal.length === 1, JSON.stringify(await dinners()));
+await push({ kind: 'planMeal', title: 'Share walk Other Name', recipeId: stew2, at: Date.now(), who }); await kick();
+const other = (await named('Share walk Other Name'));
+check('a recipe id with a different title falls back to the title alone', other.length === 1 && !other[0].recipe_id, JSON.stringify(other));
+await push({ kind: 'planMeal', title: 'Share walk No Such', recipeId: 999999, at: Date.now(), who }); await kick();
+const nosuch = (await named('Share walk No Such'));
+check('a recipe id this person does not have falls back to the title alone', nosuch.length === 1 && !nosuch[0].recipe_id, JSON.stringify(nosuch));
+
+// A grocery line ticked only when the id and the text both match, the line is not done and it is this person's note.
+await send('POST', '/api/kitchen/grocery', { label: 'Share walk tick me' });
+await send('POST', '/api/kitchen/grocery', { label: 'Share walk keep me' });
+const byLabel = async (label) => (await send('GET', '/api/kitchen/grocery')).find((g) => g.label === label);
+const tick1 = await byLabel('Share walk tick me');
+const tick2 = await byLabel('Share walk keep me');
+const lineNow = async (id) => (await send('GET', '/api/kitchen/grocery')).find((g) => g.id === id);
+changes.length = 0;
+await push({ kind: 'groceryDone', id: tick1.id, text: 'Share walk tick me', at: Date.now(), who }); await kick();
+check('groceryDone ticks the line', (await lineNow(tick1.id))?.done === true, JSON.stringify(await lineNow(tick1.id)));
+check('with the one tick request', changes.length === 1 && /\/tick$/.test(changes[0]), changes.join('; '));
+
+// Things that must change nothing and make no change request.
+changes.length = 0;
+const old = Date.now() - 25 * 60 * 60 * 1000;
+await push({ kind: 'planMeal', title: 'Share walk Wrong Who', at: Date.now(), who: 'someone-else' });
+await push({ kind: 'planMeal', title: 'Share walk No Who', at: Date.now() });
+await push({ kind: 'planMeal', title: 'Share walk Too Old', at: old, who });
+await push({ kind: 'groceryDone', id: tick2.id, text: 'Share walk keep me', at: Date.now(), who: 'someone-else' });
+await push({ kind: 'groceryDone', id: tick2.id, text: 'Share walk keep me', at: old, who });
+await push({ kind: 'groceryDone', id: tick2.id, text: 'Some other words', at: Date.now(), who });
+await push({ kind: 'groceryDone', id: 987654, text: 'Share walk keep me', at: Date.now(), who });
+await push({ kind: 'groceryDone', id: tick1.id, text: 'Share walk tick me', at: Date.now() + 7, who });
+await kick();
+const mealsNow = await dinners();
+check('a wrong stamp, no stamp or an old note adds no meal', !mealsNow.some((m) => /Share walk (Wrong Who|No Who|Too Old)/.test(m.recipe_title || m.title || '')), JSON.stringify(mealsNow));
+check('a wrong stamp, an old note, other words or another id ticks nothing', (await lineNow(tick2.id))?.done === false);
+check('none of them made a change request (a line already done is left alone)', changes.length === 0, changes.join('; '));
+
+// Switch off: notes that arrive after are not taken, so nothing changes.
+await page.locator('input[name=share-cards-on]').uncheck(); await wait(1200);
+changes.length = 0;
+await push({ kind: 'planMeal', title: 'Share walk After Off', at: Date.now(), who });
+await push({ kind: 'groceryDone', id: tick2.id, text: 'Share walk keep me', at: Date.now(), who });
+await kick();
+check('after the switch is turned off a note changes nothing and is not even taken', (await named('Share walk After Off')).length === 0 && (await lineNow(tick2.id))?.done === false && changes.length === 0 && (await pendingNotes()) === 2, `${changes.join('; ')} pending ${await pendingNotes()}`);
+// The stand-in kept those two (a real phone has the Messages app write only while it holds a picture); drop them, then check that turning the switch off clears notes that were waiting.
+await page.evaluate(() => window.lifeisTryShare.takeActions());
+await page.locator('input[name=share-cards-on]').check(); await wait(3500);
+await push({ kind: 'planMeal', title: 'Share walk Waiting', at: Date.now(), who });
+await page.locator('input[name=share-cards-on]').uncheck(); await wait(1200);
+check('turning the switch off clears waiting notes too', (await pendingNotes()) === 0 && (await named('Share walk Waiting')).length === 0);
+await page.locator('input[name=share-cards-on]').check(); await wait(3500);
+
 // ---- Turn it off ----
 await page.locator('input[name=share-cards-on]').uncheck(); await wait(1200);
 check('turning it off clears the picture', !(await has()));
@@ -94,6 +179,7 @@ await page.getByRole('button', { name: 'Sign in' }).click(); await wait(2500);
 for (const g of (await send('GET', '/api/kitchen/grocery')).filter((x) => /^Share walk /.test(x.label))) await send('DELETE', `/api/kitchen/grocery/${g.id}`);
 if (recipe?.id) await send('DELETE', `/api/kitchen/recipes/${recipe.id}`);
 if (meal?.id) await send('DELETE', `/api/kitchen/plan/${meal.id}`);
+for (const m of (await send('GET', `/api/kitchen/plan?start=${dayOf(0)}&days=1`)).filter((x) => /^Share walk /.test(x.recipe_title || x.title || ''))) await send('DELETE', `/api/kitchen/plan/${m.id}`);
 for (const e of [shared, secret]) if (e?.id) await send('DELETE', `/api/calendar/events/${e.id}`);
 void line;
 check('no failed requests or page errors', bad.length === 0, bad.join('; '));

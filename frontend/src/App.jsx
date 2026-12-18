@@ -427,7 +427,7 @@ function Shell({ user, demo = false, onLogout, onHide = null }) {
   const watchKind = user.kind ?? 'adult';
   useEffect(() => startWatchHome({ putAway: watchKind === 'adult', userId: user.id }), [user.id, watchKind]);
   // The copy for the Messages app (the iPhone app only, and only when the person turned it on). Stopping deletes it.
-  useEffect(() => startShareCards(), [user.id]);
+  useEffect(() => startShareCards({ putAway: watchKind === 'adult', userId: user.id }), [user.id, watchKind]);
   // The ticker's lines are read again on each page, so they follow what changed.
   useEffect(() => { refreshTicker(); }, [pathname]);
   // The tab, and a screen reader, say which page this is: the page's own top heading, then the name.

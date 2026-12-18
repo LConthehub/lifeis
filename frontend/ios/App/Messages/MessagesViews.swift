@@ -8,6 +8,8 @@ final class ShareModel: ObservableObject {
     @Published var picture: SharePicture?
     @Published var card: Card?
     @Published var localId: String = ""
+    /// Card ids whose button was tapped in this session of the extension.
+    @Published var saved: Set<String> = []
 
     var onCompose: (Card) -> Void = { _ in }
     var onReply: (Card) -> Void = { _ in }
@@ -15,6 +17,17 @@ final class ShareModel: ObservableObject {
 
     var words: ShareWords {
         return ShareWords(table: picture?.words ?? [:])
+    }
+
+    /// Leaves a note for Life Is and remembers that this card's button was tapped. Needs the picture's owner stamp.
+    func leaveNote(cardId: String, kind: String, extra: [String: Any]) {
+        guard let who = picture?.who, !who.isEmpty else { return }
+        var note: [String: Any] = extra
+        note["kind"] = kind
+        note["at"] = nowMilliseconds()
+        note["who"] = who
+        queueShareAction(note)
+        saved.insert(cardId)
     }
 }
 
@@ -244,7 +257,18 @@ struct MealsPicker: View {
         guard chosen.count >= 2 && chosen.count <= 4 else { return }
         var card = Card(kind: "vote", title: model.words.question)
         card.opts = chosen
+        card.rid = chosen.map { recipeId(for: $0) }
         model.onCompose(card)
+    }
+
+    /// The id of the recipe with this title (as cut for a vote), or 0 for a meal that is not one of the recipes.
+    private func recipeId(for title: String) -> Int {
+        for recipe in picture.recipes ?? [] {
+            if cutText(recipe.title ?? "", 40) == title {
+                return recipe.id ?? 0
+            }
+        }
+        return 0
     }
 }
 
@@ -259,6 +283,20 @@ struct GrabPicker: View {
         return (grocery?.lines ?? []).map { cutText($0, 100) }
     }
 
+    /// The id of each line (0 when the picture has none), in the same order as `lines`.
+    private var lineIds: [Int] {
+        let lists = picture.lists ?? []
+        let grocery = lists.first(where: { $0.id == "grocery" })
+        return grocery?.ids ?? []
+    }
+
+    private func makeCard(_ index: Int, _ line: String) -> Card {
+        var card = Card(kind: "grab", title: line)
+        let ids = lineIds
+        card.gid = index < ids.count ? ids[index] : 0
+        return card
+    }
+
     var body: some View {
         let words = model.words
         let all = lines
@@ -266,8 +304,8 @@ struct GrabPicker: View {
             if all.isEmpty {
                 Text(words.nothing)
             }
-            ForEach(Array(all.enumerated()), id: \.offset) { _, line in
-                Button(action: { model.onCompose(Card(kind: "grab", title: line)) }) {
+            ForEach(Array(all.enumerated()), id: \.offset) { index, line in
+                Button(action: { model.onCompose(makeCard(index, line)) }) {
                     Text(line)
                 }
             }
@@ -372,6 +410,76 @@ struct CardView: View {
                 .disabled(model.localId.isEmpty)
             }
         }
+        winnerSection(words)
+    }
+
+    /// The winning choice so far, shown only when someone voted and this phone's Life Is has the switch on.
+    private func winnerTitle() -> String? {
+        guard let who = model.picture?.who, !who.isEmpty else { return nil }
+        guard let index = card.winnerIndex(), index < card.opts.count else { return nil }
+        return card.opts[index]
+    }
+
+    @ViewBuilder
+    private func winnerSection(_ words: ShareWords) -> some View {
+        if let title = winnerTitle() {
+            Section {
+                Button(action: { planWinner(title) }) {
+                    VStack(alignment: .leading) {
+                        Text(words.planWinner)
+                        Text(words.winnerSoFar(title))
+                            .font(.caption)
+                            .foregroundColor(.secondary)
+                    }
+                }
+                .disabled(model.saved.contains(card.id))
+                if model.saved.contains(card.id) {
+                    Text(words.actionSaved)
+                        .font(.caption)
+                        .foregroundColor(.secondary)
+                }
+            }
+        }
+    }
+
+    private func planWinner(_ title: String) {
+        var extra: [String: Any] = ["title": title]
+        if let index = card.winnerIndex(), index < card.rid.count, card.rid[index] > 0 {
+            extra["recipeId"] = card.rid[index]
+        }
+        model.leaveNote(cardId: card.id, kind: "planMeal", extra: extra)
+    }
+
+    /// The grocery line id, only when this phone's own grocery list has that id with the same text.
+    private func groceryId() -> Int? {
+        if card.gid <= 0 { return nil }
+        let lists = model.picture?.lists ?? []
+        guard let grocery = lists.first(where: { $0.id == "grocery" }) else { return nil }
+        let lines = grocery.lines ?? []
+        let ids = grocery.ids ?? []
+        for (index, line) in lines.enumerated() {
+            if index < ids.count && ids[index] == card.gid && cutText(line, 100) == card.ti {
+                return card.gid
+            }
+        }
+        return nil
+    }
+
+    @ViewBuilder
+    private func checkOffSection(_ words: ShareWords) -> some View {
+        if let id = groceryId(), let who = model.picture?.who, !who.isEmpty, card.got {
+            Section {
+                Button(action: { model.leaveNote(cardId: card.id, kind: "groceryDone", extra: ["id": id, "text": card.ti]) }) {
+                    Text(words.checkOff)
+                }
+                .disabled(model.saved.contains(card.id))
+                if model.saved.contains(card.id) {
+                    Text(words.actionSaved)
+                        .font(.caption)
+                        .foregroundColor(.secondary)
+                }
+            }
+        }
     }
 
     @ViewBuilder
@@ -389,5 +497,6 @@ struct CardView: View {
                 }
             }
         }
+        checkOffSection(words)
     }
 }
