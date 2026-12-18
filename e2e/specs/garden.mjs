@@ -149,4 +149,11 @@ await seeds.getByText('Add a new spot called "Seed tin"').first().click(); await
 await seeds.getByRole('button', { name: 'Add seed packet' }).click(); await wait(1200);
 const okra = (await seedList()).find((s) => s.name === 'Okra seeds');
 check('adding the spot, then the packet, keeps it in the seed tin', okra?.place === 'Seed tin', JSON.stringify(okra));
+
+// A plant last due in another year says the year, so the day is not read as coming up.
+// Indoors, so the stand-in's rain does not count as watering it.
+await send('POST', '/api/garden/plants', { name: 'Old fern', kind: 'house', planted_on: ago(400), water_every: 7 });
+await page.goto(base + '/garden'); await wait(1500);
+const oldLine = (await page.locator('li', { hasText: 'Old fern' }).first().innerText()).replace(/\s+/g, ' ');
+check('a watering due in another year says its year', new RegExp(`Was due .*${new Date(Date.now() - 393 * 86_400_000).getFullYear()}`).test(oldLine), oldLine);
 await browser.close();
