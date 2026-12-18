@@ -7,9 +7,11 @@ Run from the top folder of the project, with a Python that has Home Assistant in
 
 from __future__ import annotations
 
+from datetime import date, datetime, timedelta
 import sys
 from pathlib import Path
 import unittest
+from zoneinfo import ZoneInfo
 
 from aiohttp import web
 
@@ -63,6 +65,23 @@ TITLES = [
 ]
 
 
+CALENDAR = "lip_" + "c" * 43
+
+
+def calendar_lines(today: date) -> list[dict]:
+    """Events and reminders around a day, as Life Is sends them from /api/calendar/events."""
+    day = lambda n: (today + timedelta(days=n)).isoformat()  # noqa: E731
+    one = {"end_day": None, "time": None, "note": None, "yearly": False, "just_me": False}
+    return [
+        {**one, "id": 1, "title": "Dentist", "day": day(0), "time": "14:30", "note": "Bring the card"},
+        {**one, "id": 2, "title": "Take the trash out", "day": day(0), "time": "07:15"},
+        {**one, "id": 3, "title": "Beach week", "day": day(-1), "end_day": day(2)},
+        {**one, "id": 4, "title": "My own fitting", "day": day(0), "just_me": True},
+        {**one, "id": 5, "title": "Grandma turns", "day": day(5), "yearly": True},
+        {**one, "id": 6, "title": "Far off", "day": day(90), "time": "09:00"},
+    ]
+
+
 class FakeLifeIs:
     """Answers like a Life Is server does for an API key: 401 for a key that isn't working, 403 outside its parts."""
 
@@ -78,6 +97,28 @@ class FakeLifeIs:
         self.keys[MOVIES_READ] = {"media"}
         self.read_only.add(MOVIES_READ)
         self.titles = [{**t, "copies": [dict(c) for c in t["copies"]]} for t in TITLES]
+        self.keys[CALENDAR] = {"groceries", "calendar"}
+        # The same day the Home Assistant under test lives in.
+        self.today = datetime.now(ZoneInfo("America/Los_Angeles")).date()
+        self.events = calendar_lines(self.today)
+        self.calendar_asks: list[tuple[str, int]] = []
+
+    async def calendar(self, request: web.Request) -> web.Response:
+        """The events in a stretch of days, each once, as Life Is answers /api/calendar/events."""
+        key = request.headers.get("Authorization", "").removeprefix("Bearer ")
+        self.seen_keys.append(key)
+        if key not in self.keys:
+            return web.json_response({"detail": "That key isn't working."}, status=401)
+        if "calendar" not in self.keys[key]:
+            return web.json_response({"detail": "This key can't reach calendar."}, status=403)
+        if self.events is None:
+            return web.json_response({"detail": "Not found"}, status=404)
+        start, days = request.query.get("start"), int(request.query.get("days", "14"))
+        if not start or not 1 <= days <= 62:
+            return web.json_response({"detail": "1 to 62 days"}, status=400)
+        self.calendar_asks.append((start, days))
+        end = (date.fromisoformat(start) + timedelta(days=days - 1)).isoformat()
+        return web.json_response([e for e in self.events if e["day"] <= end and (e["end_day"] or e["day"]) >= start])
 
     async def handle(self, request: web.Request) -> web.Response:
         auth = request.headers.get("Authorization", "")
@@ -178,6 +219,7 @@ class FakeLifeIs:
     async def start(self) -> str:
         app = web.Application()
         app.router.add_get("/api/media/out", self.media_out)
+        app.router.add_get("/api/calendar/events", self.calendar)
         app.router.add_get("/api/media", self.media_search)
         app.router.add_get("/api/media/{id:\d+}", self.media_title)
         app.router.add_post("/api/media/copies/{id:\d+}/check-out", self.media_write)
@@ -226,6 +268,56 @@ class PureParts(unittest.TestCase):
         self.assertEqual(clean_url(" http://192.168.1.5:8020 "), "http://192.168.1.5:8020")
         self.assertIsNone(clean_url("ftp://example.com"))
         self.assertIsNone(clean_url("https://user:pass@example.com"))
+
+
+class CalendarWords(unittest.TestCase):
+    """How events and reminders from Life Is are shown."""
+
+    def test_only_me_events_are_left_out(self) -> None:
+        from custom_components.lifeis.coordinator import event_lines
+
+        got = event_lines(calendar_lines(date(2026, 12, 8)))
+        self.assertEqual([e["title"] for e in got], ["Dentist", "Take the trash out", "Beach week", "Grandma turns", "Far off"])
+        self.assertEqual(got[0], {"id": 1, "title": "Dentist", "day": "2026-12-08", "end_day": None, "time": "14:30", "note": "Bring the card", "yearly": False})
+
+    def test_today_all_day_first_then_by_time(self) -> None:
+        from custom_components.lifeis.coordinator import event_lines, events_on
+
+        lines = event_lines(calendar_lines(date(2026, 12, 8)))
+        self.assertEqual(events_on(lines, "2026-12-08"), [
+            {"title": "Beach week", "time": None, "when": "All day"},
+            {"title": "Take the trash out", "time": "07:15", "when": "7:15 AM"},
+            {"title": "Dentist", "time": "14:30", "when": "2:30 PM"},
+        ])
+        self.assertEqual(events_on(lines, "2026-12-10"), [{"title": "Beach week", "time": None, "when": "All day"}])
+        self.assertEqual(events_on(lines, "2026-12-11"), [])
+        # A timed event over several days says when it starts on its first day, and is all day after.
+        lines = event_lines([{"id": 9, "title": "Trip", "day": "2026-12-08", "end_day": "2026-12-09", "time": "18:00"}])
+        self.assertEqual(events_on(lines, "2026-12-08")[0]["when"], "Starts at 6:00 PM")
+        self.assertEqual(events_on(lines, "2026-12-09")[0]["when"], "All day")
+
+    def test_clock_words(self) -> None:
+        from custom_components.lifeis.coordinator import clock_words
+
+        self.assertEqual([clock_words(t) for t in ("00:05", "09:00", "12:00", "18:30")], ["12:05 AM", "9:00 AM", "12:00 PM", "6:30 PM"])
+
+    def test_events_as_home_assistant_shows_them(self) -> None:
+        from custom_components.lifeis.calendar import as_calendar_event
+        from custom_components.lifeis.coordinator import event_lines
+
+        lines = {e["title"]: e for e in event_lines(calendar_lines(date(2026, 12, 8)))}
+        dentist = as_calendar_event(lines["Dentist"])
+        self.assertEqual((dentist.start.hour, dentist.start.minute), (14, 30))
+        self.assertEqual(dentist.end - dentist.start, timedelta(hours=1))
+        self.assertEqual(dentist.description, "Bring the card")
+        self.assertEqual(dentist.uid, "event-1")
+        beach = as_calendar_event(lines["Beach week"])
+        self.assertEqual((beach.start, beach.end), (date(2026, 12, 7), date(2026, 12, 11)))  # the day after the last
+        self.assertIsNone(beach.description)
+        self.assertEqual(as_calendar_event(lines["Grandma turns"]).uid, "event-5-2026")
+        trip = as_calendar_event({"id": 9, "title": "Trip", "day": "2026-12-08", "end_day": "2026-12-09", "time": "18:00", "note": "Pack", "yearly": False})
+        self.assertEqual((trip.start, trip.end), (date(2026, 12, 8), date(2026, 12, 10)))
+        self.assertEqual(trip.description, "Starts at 6:00 PM\nPack")
 
 
 class MovieWords(unittest.TestCase):
@@ -558,7 +650,55 @@ class WithHomeAssistant(unittest.IsolatedAsyncioTestCase):
         self.assertNotIn(GOOD, text)
         self.assertNotIn("127.0.0.1", text)
         self.assertNotIn("Milk", text)
-        self.assertEqual(diag["counts"], {"chores_due": 3, "grocery_list": 2, "pantry_low": 2, "movies_out": None})
+        self.assertEqual(diag["counts"], {"chores_due": 3, "grocery_list": 2, "pantry_low": 2, "movies_out": None, "events_coming": None})
+
+    def calendar_id(self) -> str | None:
+        return er.async_get(self.hass).async_get_entity_id(
+            "calendar", "lifeis", f"{self.hass.config_entries.async_entries('lifeis')[0].entry_id}_calendar")
+
+    async def test_calendar_and_today_sensor(self) -> None:
+        result = await self.add(CALENDAR)
+        self.assertEqual(result["data"]["parts"], ["groceries", "calendar"])
+        today = self.state("events_today")
+        self.assertEqual(today.state, "3")
+        self.assertEqual(today.attributes["friendly_name"].split(") ")[-1], "Today on the calendar")
+        self.assertEqual([(i["title"], i["when"]) for i in today.attributes["items"]],
+                         [("Beach week", "All day"), ("Take the trash out", "7:15 AM"), ("Dentist", "2:30 PM")])
+        self.assertNotIn("My own fitting", str(today.attributes))
+        # Read from today for 14 days on each check.
+        self.assertEqual(self.life.calendar_asks[-1], (self.life.today.isoformat(), 14))
+
+        calendar = self.hass.states.get(self.calendar_id())
+        self.assertEqual(calendar.state, "on")  # Beach week is going on
+        self.assertEqual(calendar.attributes["message"], "Beach week")
+        self.assertTrue(calendar.attributes["all_day"])
+
+    async def test_calendar_card_reads_a_long_stretch_in_pieces(self) -> None:
+        await self.add(CALENDAR)
+        self.life.calendar_asks.clear()
+        start = datetime.combine(self.life.today, datetime.min.time(), ZoneInfo("America/Los_Angeles"))
+        got = await self.hass.services.async_call(
+            "calendar", "get_events", {"entity_id": self.calendar_id(), "start_date_time": start.isoformat(),
+                                       "end_date_time": (start + timedelta(days=120)).isoformat()},
+            blocking=True, return_response=True)
+        events = got[self.calendar_id()]["events"]
+        self.assertEqual([e["summary"] for e in events].count("Beach week"), 1)
+        self.assertIn("Far off", [e["summary"] for e in events])
+        self.assertNotIn("My own fitting", [e["summary"] for e in events])
+        dentist = next(e for e in events if e["summary"] == "Dentist")
+        self.assertEqual(dentist["description"], "Bring the card")
+        self.assertEqual([days for _, days in self.life.calendar_asks], [62, 58])
+
+    async def test_an_older_life_is_without_the_calendar_address_still_sets_up(self) -> None:
+        self.life.events = None  # answers 404, as a Life Is from before the calendar address does
+        result = await self.add(CALENDAR)
+        self.assertEqual(result["data"]["parts"], ["groceries"])
+        self.assertIsNone(self.calendar_id())
+
+    async def test_no_calendar_without_calendar_on_the_key(self) -> None:
+        await self.add(GOOD)
+        self.assertIsNone(self.calendar_id())
+        self.assertIsNone(self.state("events_today"))
 
 
 if __name__ == "__main__":
