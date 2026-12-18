@@ -120,6 +120,15 @@ export function saidRule(words) {
 
 // ---- A holiday's "what is next", a countdown step's time, and an allergy check, said where they are shown ----
 const isoShort = (day) => (/^\d{4}-\d\d-\d\d$/.test(day) ? new Date(`${day}T00:00:00Z`).toLocaleDateString(dateLocale(), { day: 'numeric', month: 'short', timeZone: 'UTC' }) : day);
+const MONTH_ABBR = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+/** A day as the words say it ("Feb 28", "Feb 28, 2027") or as numbers, in this person's language; anything else as it is. */
+const saidDayText = (day) => {
+  const w = /^([A-Z][a-z]{2}) (\d{1,2})(?:, (\d{4}))?$/.exec(day);
+  const at = w ? MONTH_ABBR.indexOf(w[1]) : -1;
+  if (at < 0) return isoShort(day);
+  return new Date(Date.UTC(w[3] ? Number(w[3]) : 2000, at, Number(w[2]))).toLocaleDateString(dateLocale(), { day: 'numeric', month: 'short', ...(w[3] ? { year: 'numeric' } : {}), timeZone: 'UTC' });
+};
+const DAYTEXT = '(\\d{4}-\\d\\d-\\d\\d|[A-Z][a-z]{2} \\d{1,2}(?:, \\d{4})?)';
 const saidClock = (clock) => (clock === 'noon' ? t('noon') : clock.replace(/^(\d{1,2}(?::\d{2})?) (am|pm)$/, (all, n, ap) => `${n} ${t(ap)}`));
 const WEEKDAY_NAMES = /^(Sunday|Monday|Tuesday|Wednesday|Thursday|Friday|Saturday)$/;
 
@@ -230,9 +239,9 @@ export function saidTripWords(words) {
   if (!lang() || typeof words !== 'string') return words;
   let m;
   if ((m = /^No (camping|fishing|hunting) license is kept in Licenses yet\.$/.exec(words))) return `Todavía no hay una licencia de ${KIND_ES[m[1]]} en Licencias.`;
-  if ((m = /^([\s\S]+) is good through (\d{4}-\d\d-\d\d)\.$/.exec(words))) return `${m[1]} vale hasta el ${isoShort(m[2])}.`;
+  if ((m = new RegExp(`^([\\s\\S]+) is good through ${DAYTEXT}\\.$`).exec(words))) return `${m[1]} vale hasta el ${saidDayText(m[2])}.`;
   if ((m = /^([\s\S]+) has no end day\.$/.exec(words))) return `${m[1]} no tiene día de vencimiento.`;
-  if ((m = /^([\s\S]+) ends (\d{4}-\d\d-\d\d), before the trip is over \((\d{4}-\d\d-\d\d)\)\. Renew it first\.$/.exec(words))) return `${m[1]} vence el ${isoShort(m[2])}, antes de que termine el viaje (${isoShort(m[3])}). Renuévala primero.`;
+  if ((m = new RegExp(`^([\\s\\S]+) ends ${DAYTEXT}, before the trip is over \\(${DAYTEXT}\\)\\. Renew it first\\.$`).exec(words))) return `${m[1]} vence el ${saidDayText(m[2])}, antes de que termine el viaje (${saidDayText(m[3])}). Renuévala primero.`;
   if ((m = /^No ([\s\S]+) ammunition is kept in Things yet\. Add it under Ammunition\.$/.exec(words))) return `Todavía no hay municiones ${m[1]} en Cosas. Agrégalas en Municiones.`;
   if ((m = /^You bring (\d+) and have (\d+): (\d+) short\.$/.exec(words))) return `Llevas ${m[1]} y tienes ${m[2]}: faltan ${m[3]}.`;
   if ((m = /^You bring (\d+) and have (\d+)\.$/.exec(words))) return `Llevas ${m[1]} y tienes ${m[2]}.`;
