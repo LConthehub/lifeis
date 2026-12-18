@@ -251,13 +251,15 @@ TestFlight works.
 ## Buttons on reminders (Dec 18)
 
 Every reminder the phone makes for itself (the morning, a prep step, a routine time) has one button, "Later". On the
-lock screen, or on a paired Apple Watch while the phone is locked, it shows the same words again an hour on. It does
-not open the app. Cooking timers have no button. There is no "Done" button: no reminder means one single thing
+lock screen, or on a paired Apple Watch while the phone is locked, it shows the same words again an hour on. The
+button is pressed without opening Life Is. But on iPhone the phone may only let Life Is schedule the new reminder
+the next time it gets a moment to run, so the hour may not start at once. This has not been tried on a real iPhone. Cooking timers have no button. There is no "Done" button: no reminder means one single thing
 finished, and medicines are never done from a notice. The label is one word and says nothing about the reminder, so
 it is the same in the "counts only" wording. It is all in `frontend/src/device/phoneReminders.js` (action type
 `later`, `showLater`); the listener is added from `main.jsx` before anything is waited on. Walk-through:
 `phone-reminder-buttons`. Not seen on a real phone: check that the button shows on the lock screen and on the watch,
-and that it works with the app closed. On iPhone the button set is registered each time the app opens, so a reminder
+and that it works with the app closed. On a real iPhone, press Later with Life Is closed and see whether the new
+reminder comes an hour on, or only after the app next runs. On iPhone the button set is registered each time the app opens, so a reminder
 made before the first open after an update may show no button until then.
 
 ## Messages cards (built Dec 18, 2026, on branch `watch-extras`)

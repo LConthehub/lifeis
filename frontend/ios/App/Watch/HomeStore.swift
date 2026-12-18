@@ -37,8 +37,11 @@ struct HomeState: Codable, Equatable {
     var words: [String: String]?
     /// Optional, so a picture from an older iPhone app (no pantry) still decodes.
     var pantry: [HomePantry]?
+    /// An opaque stamp for the person signed in on the iPhone. It goes back with everything queued here, so the iPhone
+    /// can drop what was queued under another person. Optional, so an older picture still decodes.
+    var who: String?
 
-    static let empty = HomeState(at: 0, groceries: [], today: [], words: nil, pantry: nil)
+    static let empty = HomeState(at: 0, groceries: [], today: [], words: nil, pantry: nil, who: nil)
 }
 
 /// A group of grocery lines under one heading (the heading is nil when the iPhone sent no aisles).
@@ -105,15 +108,22 @@ final class HomeStore: ObservableObject {
         guard new.at >= state.at else { return }   // an older picture that arrived late
         // A check the iPhone now shows, or one that is old, no longer needs holding here.
         let now = nowMs()
+        // Another person is signed in on the iPhone now: nothing held here belongs to them.
+        if new.who != state.who {
+            checks = [:]
+            outOf = [:]
+        }
+        // Any picture made after the mark (with a little allowance) already knows about it, so the mark is let go.
+        // Ten minutes is only the backstop.
         for (id, mine) in checks {
             let seen = new.groceries.first(where: { $0.id == id })
-            if seen == nil || seen?.done == mine.done || now - mine.at > 600_000 {
+            if seen == nil || seen?.done == mine.done || new.at > mine.at + 3000 || now - mine.at > 600_000 {
                 checks[id] = nil
             }
         }
         for (id, at) in outOf {
             let seen = new.pantry?.first(where: { $0.id == id })
-            if seen == nil || seen?.onList == true || now - at > 600_000 {
+            if seen == nil || seen?.onList == true || new.at > at + 3000 || now - at > 600_000 {
                 outOf[id] = nil
             }
         }
@@ -158,8 +168,10 @@ final class HomeStore: ObservableObject {
         queue(["kind": "addGrocery", "text": line, "at": nowMs()])
     }
 
-    private func queue(_ info: [String: Any]) {
+    private func queue(_ message: [String: Any]) {
         guard WCSession.isSupported() else { return }
+        var info = message
+        if let who = state.who { info["who"] = who }
         let session = WCSession.default
         if session.activationState == .activated {
             session.transferUserInfo(info)

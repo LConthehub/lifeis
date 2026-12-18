@@ -14,17 +14,21 @@ process.on('exit', () => console.log(results.join(String.fromCharCode(10))));
 const browser = await chromium.launch({ ...browserChoice, headless: true });
 const standIns = () => {
   const watch = { homes: [], listeners: [] };
+  // homeEvery: how often the page looks again for changes (the real app waits 30 seconds); the walk-through asks for half a second.
   window.lifeisTryWatch = {
+    homeEvery: 500,
     show: async () => {},
     showHome: async ({ home }) => { watch.homes.push(JSON.parse(home)); },
     addListener: async (name, handler) => { const entry = { name, handler }; watch.listeners.push(entry); return { remove: () => { watch.listeners = watch.listeners.filter((e) => e !== entry); } }; },
   };
-  window.playWatch = { last: () => watch.homes[watch.homes.length - 1] ?? null, count: () => watch.homes.length, send: (m) => watch.listeners.filter((e) => e.name === 'fromWatch').forEach((e) => e.handler(m)) };
+  window.playWatch = { last: () => watch.homes[watch.homes.length - 1] ?? null, count: () => watch.homes.length, send: (m, raw = false) => watch.listeners.filter((e) => e.name === 'fromWatch').forEach((e) => e.handler(raw ? m : { ...m, who: (watch.homes[watch.homes.length - 1] ?? {}).who })), listening: () => watch.listeners.length };
 };
 const context = await browser.newContext({ viewport: { width: 375, height: 812 } });
 await context.addInitScript(standIns);
 const page = await context.newPage();
 const bad = [];
+const posts = [];
+page.on('request', (r) => { if (r.url().includes('/api/') && r.method() !== 'GET') posts.push(`${r.method()} ${new URL(r.url()).pathname}`); });
 page.on('response', (r) => { if (r.url().includes('/api/') && r.status() >= 400) bad.push(`${r.request().method()} ${new URL(r.url()).pathname} ${r.status()}`); });
 page.on('pageerror', (e) => bad.push('page error: ' + e.message));
 const wait = (ms = 600) => page.waitForTimeout(ms);
@@ -41,6 +45,15 @@ await page.getByRole('button', { name: 'Sign in' }).click(); await wait(2000);
 // ---- Sent after sign-in ----
 let pic = await last();
 check('a home picture is sent to the watch after sign-in, with the watch\'s words', Boolean(pic) && Array.isArray(pic.groceries) && Array.isArray(pic.today) && pic.words?.groceries === 'Groceries' && pic.words.today === 'Today' && pic.at > 0, JSON.stringify(pic).slice(0, 300));
+
+check('the picture carries an opaque stamp (random hex, not an id)', /^[0-9a-f]{32}$/.test(pic.who ?? ''), pic.who);
+
+// ---- A change made on the phone reaches the watch by itself ----
+await send('POST', '/api/kitchen/grocery', { label: 'Watch walk poll' });
+await wait(1800);
+check('a line added through the API while the page is open reaches the watch picture (no event, no page change)', (await last()).groceries.some((g) => /^Watch walk poll/.test(g.text)));
+const steady = await count(); await wait(1600);
+check('an unchanged picture is not sent again', (await count()) === steady, `${steady} -> ${await count()}`);
 
 // ---- The list and today's meals ----
 const today = await page.evaluate(() => { const d = new Date(); const p = (n) => String(n).padStart(2, '0'); return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}`; });
@@ -77,6 +90,20 @@ check('a line typed or spoken on the watch is added to the list', (await listed(
 check('and a fresh picture follows with it', (await count()) > before && (await last()).groceries.some((g) => /^Watch walk dish soap/.test(g.text)));
 await page.evaluate(() => window.playWatch.send({ kind: 'addGrocery', text: '   ', at: Date.now() })); await wait(500);
 
+// ---- Events the page must not trust ----
+const postsBefore = posts.length;
+const stamp = (await last()).who;
+await page.evaluate(() => window.playWatch.send({ kind: 'addGrocery', text: 'Watch walk wrong who', at: Date.now(), who: 'not-this-person' }, true));
+await page.evaluate(() => window.playWatch.send({ kind: 'addGrocery', text: 'Watch walk no who', at: Date.now() }, true));
+await page.evaluate(([w]) => window.playWatch.send({ kind: 'addGrocery', text: 'Watch walk too old', at: Date.now() - 25 * 3600 * 1000, who: w }, true), [stamp]);
+await page.evaluate(([id]) => window.playWatch.send({ kind: 'grocery', id, done: true, at: Date.now(), who: 'not-this-person' }, true), [limes.id]);
+await wait(1500);
+check('an event with a wrong or missing stamp, or older than a day, changes nothing and makes no change request', posts.length === postsBefore && !(await listed()).some((g) => /wrong who|no who|too old/.test(g.label)) && (await listed()).find((g) => g.id === limes.id)?.done === false, posts.slice(postsBefore).join('; '));
+// The same added line delivered twice adds one line.
+await page.evaluate(([w]) => { const m = { kind: 'addGrocery', text: 'Watch walk twice', at: Date.now(), who: w }; window.playWatch.send(m, true); window.playWatch.send(m, true); }, [stamp]);
+await wait(1800);
+check('the same added line delivered twice adds one line', (await listed()).filter((g) => g.label === 'Watch walk twice').length === 1, JSON.stringify((await listed()).map((g) => g.label)));
+
 // ---- A check for a line that is gone ----
 const failedBefore = bad.length;
 before = await count();
@@ -85,7 +112,7 @@ await page.evaluate(() => window.playWatch.send({ kind: 'place', id: 1, step: 1,
 await wait(1500);
 check('a check for a line that no longer exists does nothing and causes no failed request', bad.length === failedBefore, bad.slice(failedBefore).join('; '));
 check('a fresh picture is sent afterwards', (await count()) > before);
-check('lines are all still unchanged', (await listed()).length === 3);
+check('lines are all still unchanged', (await listed()).length === 5, JSON.stringify((await listed()).map((g) => g.label)));
 
 // ---- "We're out of it" ----
 const food = await send('PUT', '/api/kitchen/pantry', { name: 'Watch walk rice', quantity: 2 });
@@ -122,4 +149,12 @@ await send('DELETE', `/api/kitchen/pantry/${lowFood.id}`);
 for (const g of await listed()) await send('DELETE', `/api/kitchen/grocery/${g.id}`);
 await send('DELETE', `/api/kitchen/plan/${meal.id}`);
 check('no failed requests or page errors', bad.length === 0, bad.join('; '));
+
+// ---- Signing out clears the watch ----
+const picturesBefore = await count();
+await page.evaluate(() => { history.pushState({}, '', '/settings/account'); window.dispatchEvent(new PopStateEvent('popstate')); }); await wait(1200);
+await page.getByRole('button', { name: 'Sign out', exact: true }).click(); await wait(2500);
+const cleared = await last();
+check('signing out hands the watch an empty picture (words kept)', (await count()) > picturesBefore && cleared.groceries.length === 0 && cleared.today.length === 0 && cleared.pantry.length === 0 && cleared.words?.groceries === 'Groceries', JSON.stringify(cleared).slice(0, 300));
+check('and nothing is listening for the watch any more', (await page.evaluate(() => window.playWatch.listening())) === 0);
 await browser.close();

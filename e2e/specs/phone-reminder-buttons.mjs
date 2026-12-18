@@ -18,6 +18,7 @@ await context.addInitScript(() => {
     registerActionTypes: async ({ types }) => { note.types.push(types); },
     addListener: async (name, handler) => { note.listeners.push({ name, handler }); return { remove: async () => {} }; },
     cancel: async ({ notifications }) => { const ids = notifications.map((n) => n.id); note.cancelled.push(...ids); note.scheduled = note.scheduled.filter((n) => !ids.includes(n.id)); },
+    getPending: async () => ({ notifications: note.scheduled.map((n) => ({ id: n.id, schedule: n.schedule })) }),
     schedule: async ({ notifications }) => { for (const n of notifications) { note.scheduled = note.scheduled.filter((o) => o.id !== n.id); note.scheduled.push(JSON.parse(JSON.stringify(n))); } return { notifications: notifications.map(({ id }) => ({ id })) }; },
   };
   window.playNotes = {
@@ -98,5 +99,23 @@ const said = await state();
 const named = said.scheduled.filter((n) => n.id >= 2100 && n.id < 2160);
 say('with names on, the routine reminder says its name and still has the button', named.length >= 1 && /Night|Evening/.test(named[0].title) && named[0].actionTypeId === 'later', JSON.stringify(named[0]));
 say('the button is still only "Later"', said.types.every((set) => JSON.stringify(set) === JSON.stringify([{ id: 'later', actions: [{ id: 'later', title: 'Later' }] }])), JSON.stringify(said.types.slice(-1)));
+// Two presses of "Later" at the same moment: two notices, two different ids, both in 4000 to 4199.
+const had = (await state()).scheduled.filter((n) => n.id >= 4000).length;
+await page.evaluate((n) => { window.playNotes.press('later', n); window.playNotes.press('later', n); }, { id: first.id, title: first.title, body: first.body, extra: first.extra, actionTypeId: 'later' });
+await wait(800);
+const laters = (await state()).scheduled.filter((n) => n.id >= 4000);
+say('two "Later" presses at the same moment make two more notices with different ids', laters.length === had + 2 && new Set(laters.map((n) => n.id)).size === laters.length, JSON.stringify(laters.map((n) => n.id)));
+say('every "Later" id is inside 4000 to 4199', laters.every((n) => n.id >= 4000 && n.id <= 4199), JSON.stringify(laters.map((n) => n.id)));
+// A notice with no title and no body says nothing, so nothing is scheduled.
+const countNow = (await state()).scheduled.length;
+await page.evaluate(() => window.playNotes.press('later', { id: 1, extra: { url: '/' }, actionTypeId: 'later' }));
+await wait(500);
+say('a notice with no title and no body schedules nothing', (await state()).scheduled.length === countNow);
+
+// Reminders turned off: the "Later" copies go too.
+await put('PUT', '/api/reminders', { phone: false });
+await page.evaluate(() => window.dispatchEvent(new Event('lifeis-reminders'))); await wait(2000);
+const off = await state();
+say('turning reminders off cancels the "Later" copies', off.scheduled.filter((n) => n.id >= 4000).length === 0 && off.scheduled.filter((n) => n.id < 3000).length === 0, JSON.stringify(off.scheduled.map((n) => n.id)));
 say('no page errors', bad.length === 0, bad.join(' | '));
 await browser.close();
