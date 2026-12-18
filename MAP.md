@@ -37,7 +37,7 @@ computer (in Docker) or on an Android phone with no server at all, and the recor
 | `scripts/lang-export.mjs`, `scripts/lang-english.mjs` | Write the Spanish beside its English, or the pages' English alone, as one text file for a person or another translator to check. They read files only. | JavaScript |
 | `frontend/src/keyboard.js` | Notices the on-screen keyboard, so the bottom bar gets out of its way. | JavaScript |
 | `frontend/android/` | The Android app shell. Mostly made by Capacitor; three small hand-written files for Google Play billing and printing. | Java, Gradle |
-| `frontend/ios/` | The iPhone app shell, same idea as the Android one. Mostly made by Capacitor; three small hand-written Swift files for App Store buying, printing and loading those two. Built on GitHub's Macs by `.github/workflows/ios.yml`. See "Building the iPhone app" below and `docs/iphone.md`. | Swift, Xcode |
+| `frontend/ios/` | The iPhone app shell, same idea as the Android one. Mostly made by Capacitor; small hand-written Swift files in `App/App/` for App Store buying, printing, talking to the watch (`LifeIsWatch.swift`) and voice in cooking mode (`LifeIsListen.swift`), and one that loads them. `App/Watch/` is the Apple Watch app (a cooking remote, three Swift files), built into the iPhone app. Built on GitHub's Macs by `.github/workflows/ios.yml`. See "Building the iPhone app" below and `docs/iphone.md`. | Swift, Xcode |
 | `frontend/public/` | Icons, fonts, the owner's art files. | Image and font files |
 | `e2e/` | Walk-throughs: scripts that open a real browser and click through the app like a person. | JavaScript (Playwright) |
 | `core/tests/`, `server/tests/` | Automatic checks for the logic and the server. | TypeScript (Vitest) |
@@ -197,7 +197,7 @@ No Mac is needed. GitHub builds it on one of its Macs (Apple silicon, Xcode 27).
 - **The job:** `.github/workflows/ios.yml`, named "iPhone build check". It runs by hand (Actions, "iPhone build
   check", "Run workflow") and by itself on a push that changes `frontend/ios/`, `frontend/src/device/`, the frontend
   packages or the workflow. It builds the phone pages (`npm run build:app`), copies them in (`npx cap sync ios`),
-  then builds for the iPhone Simulator.
+  then builds for the iPhone Simulator. The watch app inside it is built for the watch simulator in the same run.
 - **What it proves:** the app compiles. It signs nothing and needs no Apple account or secret. It does not make an
   app you can put on a real iPhone.
 - **Results:** a green check means "BUILD SUCCEEDED". The run's summary page lists the warnings and errors. The

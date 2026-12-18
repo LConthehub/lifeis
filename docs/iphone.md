@@ -12,17 +12,24 @@ Apple silicon) by `.github/workflows/ios.yml`. It has never been opened on a pho
   `{ purchased, windows }`. Same product id: `unlock_life_is`. No server, no outside library.
   `query({ restore: true })` also calls `AppStore.sync()`; "Restore my purchase" sends that.
 - `frontend/ios/App/App/LifeIsPrint.swift`: the print screen, like `LifeIsPrint.java`.
-- `frontend/ios/App/App/MainViewController.swift`: registers the two plugins (the iPhone's `MainActivity.java`).
+- `frontend/ios/App/App/MainViewController.swift`: registers the plugins (the iPhone's `MainActivity.java`).
+- `frontend/ios/App/App/LifeIsWatch.swift`: hands the watch what cooking mode shows and hears back what was done
+  there. The pages use it through `frontend/src/device/watchCook.js`.
+- `frontend/ios/App/App/LifeIsListen.swift`: voice in cooking mode ("Next step", "Go back"), heard on the device
+  only. The pages use it through `frontend/src/device/cookVoice.js`.
+- `frontend/ios/App/Watch/`: the Apple Watch app, target `WatchApp` in the same Xcode project, bundle id
+  `living.lifeis.app.watchkitapp`, watchOS 11 and up. See "The cooking remote" below.
 - `frontend/ios/App/LifeIs.storekit`: two pretend products, for trying the pay screen in the Simulator.
 - `.github/workflows/ios.yml`: builds the app for the Simulator on a GitHub Mac (label `xcode-27`), with no
   signing. Runs by hand and on a push that changes the iPhone or phone code. Free while the repo is public.
 - `frontend/ios/App/App.xcodeproj/xcshareddata/xcschemes/App.xcscheme`: the shared "App" scheme the build uses.
 - Small changes to shared files: `frontend/src/device/unlock.js` passes `{ restore: true }` on "Restore my
   purchase" (Android ignores it), and `frontend/src/device/main.jsx` turns on the print plugin for iPhone too.
-- `Info.plist` has four usage lines. The camera (barcodes, QR codes, receipts, recipe cards) is used. Contacts,
-  microphone and speech recognition were added Dec 15 because Apple rejects any upload whose plugins could ask
-  for them (ITMS-90683), even if the app never does: the contact picker hands over one row without asking, and
-  voice search is Android only for now. Each line must stay true if it is ever shown.
+- `Info.plist` has four usage lines. The camera (barcodes, QR codes, receipts, recipe cards) is used. Contacts
+  was added Dec 15 because Apple rejects any upload whose plugins could ask for it (ITMS-90683): the contact
+  picker hands over one row without asking. The microphone and speech lines are shown when Voice is turned on in
+  cooking mode (Dec 18), and say the sound stays on the device. Voice search is still Android only. Each line
+  must stay true.
 
 ## What has never been compiled or run
 
@@ -91,7 +98,52 @@ the table are a fallback, needed only if Apple refuses that.
 The Simulator needs none of that: pick `LifeIs.storekit` under Product, Scheme, Edit Scheme, Run, Options, StoreKit
 Configuration, and the pay screen works with pretend money.
 
-## Apple Watch (sized Dec 15, 2026, not built, not decided)
+## The cooking remote on the watch, and voice (built Dec 18, 2026, on branch `watch-cook`)
+
+Not yet tried on a real iPhone or watch. The cloud checks that it compiles; a browser walk-through
+(`e2e/specs/cooking-watch.mjs`) checks the pages' side with a pretend watch and a pretend microphone.
+
+**The watch.** A small SwiftUI app with one screen. While cooking mode is open on the iPhone, the iPhone hands the
+watch the open dishes (each real step, what it uses, the minutes it names), the running timers, and the button
+words in the app's language. The watch shows the open step, "Step 3 of 8", a big Next step button, Back, and the
+step's timer button. Double Tap (Series 9 and later, watchOS 11) presses Next step. With several dishes open, a tap
+on the dish name goes to the next one.
+
+- The watch moves the step by itself and sends the new place to the iPhone, with the time it was made. The newer
+  place wins on both sides, the same rule Life Is uses between devices. If the iPhone app is not listening, the
+  place waits and is followed when cooking mode is next open.
+- Timers belong to the iPhone (or the person's Life Is). The watch asks the iPhone to start one, so the iPhone app
+  must be open and in reach. The watch counts running timers down and sets its own notice for each, so the wrist
+  is tapped at the end. The iPhone's own notice may also show on the watch when the phone is locked: check for
+  two taps on a real watch.
+- The watch keeps nothing. Leaving cooking mode, or the idle sign-out, clears it. It has no sign-in and talks only
+  to its own iPhone (WatchConnectivity). Nothing private is sent: only the steps of the dishes that are open.
+- Apple does not let a cooking app keep the watch screen awake. It wakes on a raised wrist. On the watch, Settings,
+  General, Return to Clock can keep Life Is in front for up to an hour.
+- The iPad: a watch talks only to its iPhone. With a Life Is you host, cooking mode now reads the places again
+  every 4 seconds, so two devices with the same dish open follow each other. So watch, iPhone (app open on the
+  dish), your server, iPad works, a few seconds behind. It does nothing for a phone that keeps its own data.
+
+**Voice.** In the iPhone and iPad app only, and only where the device can turn speech into words by itself
+(`supportsOnDeviceRecognition`; every request sets `requiresOnDeviceRecognition`). A Voice button in cooking mode
+opens a short note first; nothing listens before "Turn on Voice". Then "Next step" and "Go back" move the open dish
+(Spanish: "Siguiente paso", "Paso anterior"). The microphone is on only while cooking mode is open with Voice on,
+and stops when the app is hidden. The choice is remembered on that device. Nothing heard is kept or sent, so it is
+not an outside connection. The watch has no voice of its own: Apple gives watch apps no way to listen for a word.
+
+**Unlock.** Both are part of cooking mode, which the phone app already puts behind the unlock once the trial ends.
+
+**To check on a real iPhone and watch (none of this has been seen working):** the watch app installs with the
+iPhone app; steps show and follow both ways; Double Tap presses Next step; a timer started on the watch starts on
+the phone and taps the wrist at the end; one tap or two; Voice asks for the microphone and speech once, hears the
+commands over kitchen noise, and does not cut off the timer beeps or music; the orange microphone dot goes out on
+Leave.
+
+**For the next TestFlight upload:** Apple needs the watch app's id (`living.lifeis.app.watchkitapp`). The upload
+job signs with the API key and should register it by itself; if it refuses, add the id by hand on
+developer.apple.com (Identifiers), with no extra capabilities.
+
+## Apple Watch (sized Dec 15, 2026; the cooking remote was built Dec 18, the rest is not)
 
 Free once the iPhone app works: its notifications (mornings, prep steps, routine times, cooking timers) show on the
 watch when the phone is locked, with the same "counts only" privacy setting. No watch code.

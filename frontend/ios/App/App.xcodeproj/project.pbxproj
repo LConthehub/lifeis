@@ -19,7 +19,38 @@
 		A11FE0010000000000000001 /* MainViewController.swift in Sources */ = {isa = PBXBuildFile; fileRef = A11FE0020000000000000001 /* MainViewController.swift */; };
 		A11FE0010000000000000002 /* LifeIsBilling.swift in Sources */ = {isa = PBXBuildFile; fileRef = A11FE0020000000000000002 /* LifeIsBilling.swift */; };
 		A11FE0010000000000000003 /* LifeIsPrint.swift in Sources */ = {isa = PBXBuildFile; fileRef = A11FE0020000000000000003 /* LifeIsPrint.swift */; };
+		A11FE0010000000000000005 /* LifeIsWatch.swift in Sources */ = {isa = PBXBuildFile; fileRef = A11FE0020000000000000005 /* LifeIsWatch.swift */; };
+		A11FE0010000000000000006 /* LifeIsListen.swift in Sources */ = {isa = PBXBuildFile; fileRef = A11FE0020000000000000006 /* LifeIsListen.swift */; };
+		B22FE00100000000000000B1 /* WatchMain.swift in Sources */ = {isa = PBXBuildFile; fileRef = B22FE00200000000000000B1 /* WatchMain.swift */; };
+		B22FE00100000000000000B2 /* CookStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = B22FE00200000000000000B2 /* CookStore.swift */; };
+		B22FE00100000000000000B3 /* CookScreen.swift in Sources */ = {isa = PBXBuildFile; fileRef = B22FE00200000000000000B3 /* CookScreen.swift */; };
+		B22FE00100000000000000B4 /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = B22FE00200000000000000B4 /* Assets.xcassets */; };
+		B22FE00100000000000000B5 /* WatchApp.app in Embed Watch Content */ = {isa = PBXBuildFile; fileRef = B22FE00200000000000000B0 /* WatchApp.app */; settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
 /* End PBXBuildFile section */
+
+/* Begin PBXContainerItemProxy section */
+		B22FE00300000000000000C1 /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = 504EC2FC1FED79650016851F /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = B22FE00400000000000000D1;
+			remoteInfo = WatchApp;
+		};
+/* End PBXContainerItemProxy section */
+
+/* Begin PBXCopyFilesBuildPhase section */
+		B22FE00500000000000000E1 /* Embed Watch Content */ = {
+			isa = PBXCopyFilesBuildPhase;
+			buildActionMask = 2147483647;
+			dstPath = "$(CONTENTS_FOLDER_PATH)/Watch";
+			dstSubfolderSpec = 16;
+			files = (
+				B22FE00100000000000000B5 /* WatchApp.app in Embed Watch Content */,
+			);
+			name = "Embed Watch Content";
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXCopyFilesBuildPhase section */
 
 /* Begin PBXFileReference section */
 		2FAD9762203C412B000D30F8 /* config.xml */ = {isa = PBXFileReference; lastKnownFileType = text.xml; path = config.xml; sourceTree = "<group>"; };
@@ -35,6 +66,13 @@
 		A11FE0020000000000000001 /* MainViewController.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MainViewController.swift; sourceTree = "<group>"; };
 		A11FE0020000000000000002 /* LifeIsBilling.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LifeIsBilling.swift; sourceTree = "<group>"; };
 		A11FE0020000000000000003 /* LifeIsPrint.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LifeIsPrint.swift; sourceTree = "<group>"; };
+		A11FE0020000000000000005 /* LifeIsWatch.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LifeIsWatch.swift; sourceTree = "<group>"; };
+		A11FE0020000000000000006 /* LifeIsListen.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LifeIsListen.swift; sourceTree = "<group>"; };
+		B22FE00200000000000000B0 /* WatchApp.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = WatchApp.app; sourceTree = BUILT_PRODUCTS_DIR; };
+		B22FE00200000000000000B1 /* WatchMain.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WatchMain.swift; sourceTree = "<group>"; };
+		B22FE00200000000000000B2 /* CookStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CookStore.swift; sourceTree = "<group>"; };
+		B22FE00200000000000000B3 /* CookScreen.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CookScreen.swift; sourceTree = "<group>"; };
+		B22FE00200000000000000B4 /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = Assets.xcassets; sourceTree = "<group>"; };
 		A11FE0020000000000000004 /* LifeIs.storekit */ = {isa = PBXFileReference; lastKnownFileType = text.json; name = LifeIs.storekit; path = ../LifeIs.storekit; sourceTree = SOURCE_ROOT; };
 		958DCC722DB07C7200EA8C5F /* debug.xcconfig */ = {isa = PBXFileReference; lastKnownFileType = text.xcconfig; name = debug.xcconfig; path = ../debug.xcconfig; sourceTree = SOURCE_ROOT; };
 /* End PBXFileReference section */
@@ -48,6 +86,13 @@
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
+		B22FE00600000000000000F2 /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
 /* End PBXFrameworksBuildPhase section */
 
 /* Begin PBXGroup section */
@@ -57,6 +102,7 @@
 				958DCC722DB07C7200EA8C5F /* debug.xcconfig */,
 				A11FE0020000000000000004 /* LifeIs.storekit */,
 				504EC3061FED79650016851F /* App */,
+				B22FE00700000000000000A7 /* Watch */,
 				504EC3051FED79650016851F /* Products */,
 			);
 			sourceTree = "<group>";
@@ -65,6 +111,7 @@
 			isa = PBXGroup;
 			children = (
 				504EC3041FED79650016851F /* App.app */,
+				B22FE00200000000000000B0 /* WatchApp.app */,
 			);
 			name = Products;
 			sourceTree = "<group>";
@@ -78,6 +125,8 @@
 				A11FE0020000000000000001 /* MainViewController.swift */,
 				A11FE0020000000000000002 /* LifeIsBilling.swift */,
 				A11FE0020000000000000003 /* LifeIsPrint.swift */,
+				A11FE0020000000000000005 /* LifeIsWatch.swift */,
+				A11FE0020000000000000006 /* LifeIsListen.swift */,
 				504EC30B1FED79650016851F /* Main.storyboard */,
 				504EC30E1FED79650016851F /* Assets.xcassets */,
 				504EC3101FED79650016851F /* LaunchScreen.storyboard */,
@@ -86,6 +135,17 @@
 				50B271D01FEDC1A000F3C39B /* public */,
 			);
 			path = App;
+			sourceTree = "<group>";
+		};
+		B22FE00700000000000000A7 /* Watch */ = {
+			isa = PBXGroup;
+			children = (
+				B22FE00200000000000000B1 /* WatchMain.swift */,
+				B22FE00200000000000000B2 /* CookStore.swift */,
+				B22FE00200000000000000B3 /* CookScreen.swift */,
+				B22FE00200000000000000B4 /* Assets.xcassets */,
+			);
+			path = Watch;
 			sourceTree = "<group>";
 		};
 /* End PBXGroup section */
@@ -98,10 +158,12 @@
 				504EC3001FED79650016851F /* Sources */,
 				504EC3011FED79650016851F /* Frameworks */,
 				504EC3021FED79650016851F /* Resources */,
+				B22FE00500000000000000E1 /* Embed Watch Content */,
 			);
 			buildRules = (
 			);
 			dependencies = (
+				B22FE00800000000000000A8 /* PBXTargetDependency */,
 			);
 			name = App;
 			packageProductDependencies = (
@@ -109,6 +171,23 @@
 			);
 			productName = App;
 			productReference = 504EC3041FED79650016851F /* App.app */;
+			productType = "com.apple.product-type.application";
+		};
+		B22FE00400000000000000D1 /* WatchApp */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = B22FE00900000000000000A9 /* Build configuration list for PBXNativeTarget "WatchApp" */;
+			buildPhases = (
+				B22FE00600000000000000F1 /* Sources */,
+				B22FE00600000000000000F2 /* Frameworks */,
+				B22FE00600000000000000F3 /* Resources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+			);
+			name = WatchApp;
+			productName = WatchApp;
+			productReference = B22FE00200000000000000B0 /* WatchApp.app */;
 			productType = "com.apple.product-type.application";
 		};
 /* End PBXNativeTarget section */
@@ -123,6 +202,10 @@
 					504EC3031FED79650016851F = {
 						CreatedOnToolsVersion = 9.2;
 						LastSwiftMigration = 1100;
+						ProvisioningStyle = Automatic;
+					};
+					B22FE00400000000000000D1 = {
+						CreatedOnToolsVersion = 16.0;
 						ProvisioningStyle = Automatic;
 					};
 				};
@@ -144,6 +227,7 @@
 			projectRoot = "";
 			targets = (
 				504EC3031FED79650016851F /* App */,
+				B22FE00400000000000000D1 /* WatchApp */,
 			);
 		};
 /* End PBXProject section */
@@ -162,6 +246,14 @@
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
+		B22FE00600000000000000F3 /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				B22FE00100000000000000B4 /* Assets.xcassets in Resources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
 /* End PBXResourcesBuildPhase section */
 
 /* Begin PBXSourcesBuildPhase section */
@@ -174,10 +266,30 @@
 				A11FE0010000000000000001 /* MainViewController.swift in Sources */,
 				A11FE0010000000000000002 /* LifeIsBilling.swift in Sources */,
 				A11FE0010000000000000003 /* LifeIsPrint.swift in Sources */,
+				A11FE0010000000000000005 /* LifeIsWatch.swift in Sources */,
+				A11FE0010000000000000006 /* LifeIsListen.swift in Sources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		B22FE00600000000000000F1 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				B22FE00100000000000000B1 /* WatchMain.swift in Sources */,
+				B22FE00100000000000000B2 /* CookStore.swift in Sources */,
+				B22FE00100000000000000B3 /* CookScreen.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
 /* End PBXSourcesBuildPhase section */
+
+/* Begin PBXTargetDependency section */
+		B22FE00800000000000000A8 /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			target = B22FE00400000000000000D1 /* WatchApp */;
+			targetProxy = B22FE00300000000000000C1 /* PBXContainerItemProxy */;
+		};
+/* End PBXTargetDependency section */
 
 /* Begin PBXVariantGroup section */
 		504EC30B1FED79650016851F /* Main.storyboard */ = {
@@ -354,6 +466,61 @@
 			};
 			name = Release;
 		};
+		B22FE00A000000000000001A /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				CODE_SIGN_IDENTITY = "Apple Development";
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 4;
+				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_KEY_CFBundleDisplayName = "Life Is";
+				INFOPLIST_KEY_UISupportedInterfaceOrientations = "UIInterfaceOrientationPortrait UIInterfaceOrientationPortraitUpsideDown";
+				INFOPLIST_KEY_WKApplication = YES;
+				INFOPLIST_KEY_WKCompanionAppBundleIdentifier = living.lifeis.app;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+				);
+				MARKETING_VERSION = 1.0.3;
+				PRODUCT_BUNDLE_IDENTIFIER = living.lifeis.app.watchkitapp;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SDKROOT = watchos;
+				SKIP_INSTALL = YES;
+				SWIFT_ACTIVE_COMPILATION_CONDITIONS = DEBUG;
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = 4;
+				WATCHOS_DEPLOYMENT_TARGET = 11.0;
+			};
+			name = Debug;
+		};
+		B22FE00A000000000000001B /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				CODE_SIGN_IDENTITY = "Apple Development";
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 4;
+				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_KEY_CFBundleDisplayName = "Life Is";
+				INFOPLIST_KEY_UISupportedInterfaceOrientations = "UIInterfaceOrientationPortrait UIInterfaceOrientationPortraitUpsideDown";
+				INFOPLIST_KEY_WKApplication = YES;
+				INFOPLIST_KEY_WKCompanionAppBundleIdentifier = living.lifeis.app;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+				);
+				MARKETING_VERSION = 1.0.3;
+				PRODUCT_BUNDLE_IDENTIFIER = living.lifeis.app.watchkitapp;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SDKROOT = watchos;
+				SKIP_INSTALL = YES;
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = 4;
+				WATCHOS_DEPLOYMENT_TARGET = 11.0;
+			};
+			name = Release;
+		};
 /* End XCBuildConfiguration section */
 
 /* Begin XCConfigurationList section */
@@ -371,6 +538,15 @@
 			buildConfigurations = (
 				504EC3171FED79650016851F /* Debug */,
 				504EC3181FED79650016851F /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+		B22FE00900000000000000A9 /* Build configuration list for PBXNativeTarget "WatchApp" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				B22FE00A000000000000001A /* Debug */,
+				B22FE00A000000000000001B /* Release */,
 			);
 			defaultConfigurationIsVisible = 0;
 			defaultConfigurationName = Release;

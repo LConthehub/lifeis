@@ -74,7 +74,8 @@ jobs:
           sw_vers
           uname -m
           xcodebuild -version
-          xcrun simctl list runtimes | grep -i ios || true
+          xcrun simctl list runtimes | grep -i -E 'ios|watchos' || true
+          xcodebuild -showsdks | grep -i -E 'ios|watch' || true
 
       # Swift packages (Capacitor, SQLCipher, the on-phone AI library) are downloaded once and kept between runs.
       - name: Reuse downloaded Swift packages
@@ -86,6 +87,8 @@ jobs:
 
       # ARCHS=arm64: the simulator copy is for Apple silicon only. The on-phone AI library (LiteRT-LM, used by
       # @capgo/capacitor-llm) ships no Intel simulator copy, so an Intel build cannot link. Real iPhones are arm64.
+      # No -sdk here: the watch app inside the iPhone app is built for the watch simulator, and -sdk would force
+      # both onto the iPhone one. The destination picks the right simulator for each.
       - name: Build for the iPhone Simulator (no signing)
         working-directory: frontend/ios/App
         run: |
@@ -94,7 +97,6 @@ jobs:
             -project App.xcodeproj \
             -scheme App \
             -configuration Debug \
-            -sdk iphonesimulator \
             -destination 'generic/platform=iOS Simulator' \
             -derivedDataPath build \
             -skipPackagePluginValidation \
@@ -122,14 +124,14 @@ jobs:
             grep -E ": error:|^ld: |^xcodebuild: error" xcodebuild.log | sort -u | head -10 | while IFS= read -r line; do
               echo "::error title=Build error::${line}"
             done
-            grep -E "/App/App/.*: warning:" xcodebuild.log | sort -u | head -20 | while IFS= read -r line; do
+            grep -E "/App/(App|Watch)/.*: warning:" xcodebuild.log | sort -u | head -20 | while IFS= read -r line; do
               echo "::warning title=Warning in our Swift::${line}"
             done
             tail -n 40 xcodebuild.log | sed -e 's/%/%25/g' | awk 'BEGIN{ORS="%0A"} {print}' > tail.txt
             echo "::notice title=Last lines of the build log::$(cat tail.txt)"
             {
               echo "### Warnings from our own code (frontend/ios/App/App)"
-              grep -E "/App/App/.*: warning:" xcodebuild.log | sort -u | head -50 || true
+              grep -E "/App/(App|Watch)/.*: warning:" xcodebuild.log | sort -u | head -50 || true
               echo
               echo "### Warning count, all code (ours and the plugins)"
               grep -cE ": warning:" xcodebuild.log || true

@@ -27,9 +27,9 @@
 	<key>NSContactsUsageDescription</key>
 	<string>Lets you pick a person from your contacts for a "who to call" entry. Life Is keeps only the name and number you choose.</string>
 	<key>NSMicrophoneUsageDescription</key>
-	<string>The microphone is used only for voice search, and only after you tap the mic.</string>
+	<string>The microphone is used only in cooking mode, after you turn on Voice, to hear "Next step" and "Go back". The sound stays on this device.</string>
 	<key>NSSpeechRecognitionUsageDescription</key>
-	<string>Voice search turns what you say into words with Apple's speech recognition, which may send the sound to Apple. Life Is gets back only the words.</string>
+	<string>Cooking mode turns what you say into words on this device, to hear "Next step" and "Go back". Nothing is sent to Apple or anyone else.</string>
 	<key>LSRequiresIPhoneOS</key>
 	<true/>
 	<key>UIApplicationSceneManifest</key>

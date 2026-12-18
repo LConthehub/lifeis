@@ -8,5 +8,7 @@ class MainViewController: CAPBridgeViewController {
     override func capacitorDidLoad() {
         bridge?.registerPluginInstance(LifeIsBilling())
         bridge?.registerPluginInstance(LifeIsPrint())
+        bridge?.registerPluginInstance(LifeIsWatch())
+        bridge?.registerPluginInstance(LifeIsListen())
     }
 }

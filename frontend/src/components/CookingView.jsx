@@ -3,11 +3,13 @@ import { createPortal } from 'react-dom';
 import axios from 'axios';
 import { onDevice } from '../where';
 import { useDialogFocus, errorMessage } from './ui';
-import { TimerStrip, shortName, useCookTimers } from './CookTimers';
+import { TimerStrip, minutesWords, shortName, useCookTimers } from './CookTimers';
 import { AllSteps, FixAmounts, OneStep, stepsOf } from './CookingDish';
 import UnlockButtons from './UnlockButtons';
 import { PaidNote } from './PaidGate';
 import { t } from '../lang.js';
+import { nothingCooking, onWatch, showOnWatch, watchOffered, watchPicture } from '../device/watchCook';
+import { cookVoiceCan, cookVoiceOn, setCookVoiceOn, startCookVoice } from '../device/cookVoice';
 import { forgetPlace, getLayout, heldDishes, keepNow, leaveCooking, readPlace, readPlaces, rememberPlace, setLayout, touchHeld } from '../cookingKeep';
 
 /** Keeps the screen on while this is open (Screen Wake Lock). Returns false where the browser has no such thing. */
@@ -121,6 +123,11 @@ function Cooking({ starts = [], onDone, signedOut = false }) {
   const [price, setPrice] = useState('');
   const [noteSeen, setNoteSeen] = useState(() => { try { return localStorage.getItem('lifeis.cooking.kept-note') === '1'; } catch { return false; } });
   const blocked = useRef(signedOut);        // saving stopped: signed out, or the free trial is over
+  const latest = useRef({});                // the newest buttons, for what arrives from the watch or by voice
+  const [voiceCan, setVoiceCan] = useState(false);          // this device can hear "Next step" by itself (the iPhone app only)
+  const [voiceOn, setVoiceOn] = useState(false);
+  const [voiceAsk, setVoiceAsk] = useState(false);          // the first-time note, before the microphone is ever asked for
+  const [voiceSaid, setVoiceSaid] = useState('');
   const sending = useRef(new Set());
 
   const setList = (list) => { dishesRef.current = list; setDishes(list); };
@@ -381,6 +388,82 @@ function Cooking({ starts = [], onDone, signedOut = false }) {
     if (hit && hit.position !== dish.step) change(dish.id, () => ({ step: hit.position }));
   };
 
+  // ---------- the watch, voice, and following another device ----------
+
+  latest.current = { act, change, drop, cook, setShowIng, setActiveId };
+
+  // The iPhone app hands the watch what is showing, each time it changes. Signed out, or on leaving, the watch is cleared.
+  useEffect(() => {
+    if (!watchOffered()) return;
+    showOnWatch(signedOut || loading ? nothingCooking() : watchPicture(dishes, activeId, cook.timers, (m) => t('Start {time} timer', { time: minutesWords(m) })));
+  }, [dishes, activeId, cook.timers, signedOut, loading]);
+  useEffect(() => () => { if (watchOffered()) showOnWatch(nothingCooking()); }, []);
+
+  // What the person did on the watch: a step moved there is followed here (the newer place wins), and a step's timer is started.
+  useEffect(() => {
+    if (signedOut) return undefined;
+    return onWatch((m) => {
+      const now = latest.current;
+      const dish = dishesRef.current.find((d) => d.id === Number(m?.id));
+      if (!dish) return;
+      if (m.kind === 'place') {
+        if (!(Number(m.at) > when(dish.updatedAt))) return;
+        if (!dish.data.steps.some((s) => !s.is_heading && s.position === m.step)) return;
+        const cs = Array.isArray(m.cs) ? m.cs.filter((n) => Number.isInteger(n) && n >= 0).sort((a, b) => a - b) : dish.cs;
+        now.drop(); now.setShowIng(false); now.setActiveId(dish.id);
+        now.change(dish.id, () => ({ step: m.step, cs }));
+      } else if (m.kind === 'timer') {
+        const step = dish.data.steps.find((s) => !s.is_heading && s.position === m.p);
+        const minutes = dish.recipe?.steps?.[m.p]?.timer_minutes;
+        if (step && minutes) now.cook.start(step.text, minutes, dish.id);
+      }
+    });
+  }, [signedOut]);
+
+  // Voice: "Next step" and "Go back", heard on the device itself. Listening stops when the app is hidden and on leaving.
+  useEffect(() => { let live = true; if (!signedOut) cookVoiceCan().then((can) => { if (live) { setVoiceCan(can); if (can && cookVoiceOn()) setVoiceOn(true); } }); return () => { live = false; }; }, [signedOut]);
+  useEffect(() => {
+    if (!voiceOn || signedOut) return undefined;
+    let stop = null;
+    let gone = false;
+    const begin = () => {
+      if (stop || gone || document.visibilityState !== 'visible') return;
+      stop = () => {};   // starting: a second call waits
+      startCookVoice((what) => { const { act: a } = latest.current; if (what === 'next') a.next(); else a.back(); })
+        .then((end) => { if (gone || document.visibilityState !== 'visible') { end(); stop = null; } else { stop = end; setVoiceSaid(''); } })
+        .catch((err) => { stop = null; if (!gone) { setVoiceOn(false); setCookVoiceOn(false); setVoiceSaid(err?.message || t("Voice couldn't be started on this device.")); } });
+    };
+    const seen = () => { if (document.visibilityState === 'visible') begin(); else if (stop) { stop(); stop = null; } };
+    begin();
+    document.addEventListener('visibilitychange', seen);
+    return () => { gone = true; document.removeEventListener('visibilitychange', seen); if (stop) stop(); };
+  }, [voiceOn, signedOut]);
+  const voiceTap = () => {
+    setVoiceSaid('');
+    if (voiceOn) { setVoiceOn(false); setCookVoiceOn(false); return; }
+    setVoiceAsk(true);
+  };
+  const voiceYes = () => { setVoiceAsk(false); setCookVoiceOn(true); setVoiceOn(true); };
+
+  // A Life Is you host: the same dish open on another device (the tablet on the counter, the phone with the watch) follows
+  // along. Every few seconds the places are read again and a newer one is used. It is not the person using Life Is (X-Background).
+  useEffect(() => {
+    if (signedOut || onDevice()) return undefined;
+    const look = () => {
+      if (document.visibilityState !== 'visible' || !whoRef.current) return;
+      axios.get('/api/cooking/places', { headers: { 'X-Background': '1' }, quiet: true, timeout: 4000 }).then(({ data }) => {
+        if (!Array.isArray(data)) return;
+        for (const place of data) {
+          const mine = readPlace(whoRef.current.user, place.recipe_id);
+          if (mine?.pending) continue;   // a change made here is still on its way: it is newer
+          adopt(place.recipe_id, place);
+        }
+      }).catch(() => {});
+    };
+    const beat = setInterval(look, 4000);
+    return () => clearInterval(beat);
+  }, [signedOut, adopt]);
+
   // ---------- adding a dish ----------
 
   const addDish = async (recipe) => {
@@ -420,6 +503,7 @@ function Cooking({ starts = [], onDone, signedOut = false }) {
         <div className="flex flex-wrap items-center gap-2">
           {!signedOut && <button type="button" onClick={() => setAdding(true)} className={small}>{t('Add a dish')}</button>}
           <button type="button" onClick={flip} className={small}>{layout === 'one' ? t('All steps') : t('One big step')}</button>
+          {voiceCan && !signedOut && <button type="button" onClick={voiceTap} aria-pressed={voiceOn} data-voice className={`${small} ${voiceOn ? 'bg-life-700 !text-white' : ''}`}>{voiceOn ? t('Voice on') : t('Voice')}</button>}
           {signedOut && <button type="button" onClick={onDone} className={`${small} bg-life-700 !text-white`}>{t('Sign in')}</button>}
           <button type="button" onClick={onDone} className={`${small} ml-auto`}>{signedOut ? t('Close') : t('Leave')}</button>
         </div>
@@ -430,6 +514,8 @@ function Cooking({ starts = [], onDone, signedOut = false }) {
             <button type="button" onClick={seeNote} className="min-h-[44px] rounded-full px-3 font-semibold text-life-700 underline dark:text-life-100">{t('Got it')}</button>
           </p>
         )}
+        {voiceOn && !signedOut && <p role="note" data-voice-note className="text-sm text-gray-700 dark:text-life-100">{t('Listening for “Next step” and “Go back”. The sound stays on this device.')}</p>}
+        {voiceSaid && <p role="alert" className="text-sm text-red-700 dark:text-red-300">{voiceSaid}</p>}
         {!able && <p className="text-sm text-gray-600 dark:text-life-200" role="note">{t('This screen may dim on its own; tap now and then to keep it on.')}</p>}
       </header>
       <TimerStrip cook={cook} titleOf={titleOf} onGo={goTo} />
@@ -450,8 +536,26 @@ function Cooking({ starts = [], onDone, signedOut = false }) {
       {fixing && active && stepInfo?.cur && who?.adult && <FixAmounts ended={ended} price={price} dish={active} step={stepInfo.cur} onSave={saveFix} onClear={clearFix} onClose={() => setFixing(false)} />}
       {adding && <DishPicker open={dishes.map((d) => d.id)} onPick={addDish} onClose={() => setAdding(false)} />}
       {finished && <DoneScreen finished={finished} onClose={afterDone} />}
+      {voiceAsk && <VoiceNote onYes={voiceYes} onClose={() => setVoiceAsk(false)} />}
     </div>
   , document.body);
+}
+
+/** Before Voice is turned on the first time: what it hears, and that the sound stays on the device. */
+function VoiceNote({ onYes, onClose }) {
+  return (
+    <div className="fixed inset-0 z-[55] flex items-end justify-center bg-black/40 sm:items-center sm:p-4" data-voice-ask>
+      <div role="group" aria-label={t('Voice')} className="w-full space-y-3 rounded-t-2xl bg-card p-4 text-gray-900 shadow-xl dark:bg-life-800 dark:text-life-50 sm:max-w-lg sm:rounded-2xl">
+        <h2 className="text-lg font-semibold text-life-800 dark:text-life-50">{t('Voice')}</h2>
+        <p className="text-base">{t('Say “Next step” or “Go back” while you cook, and the open dish moves.')}</p>
+        <p className="text-base">{t('The microphone is on only while cooking mode is open with Voice on. The sound stays on this device. Nothing is sent or kept.')}</p>
+        <div className="flex flex-wrap gap-2">
+          <button type="button" onClick={onYes} className="min-h-[48px] rounded-full bg-life-700 px-6 text-base font-semibold text-white">{t('Turn on Voice')}</button>
+          <button type="button" onClick={onClose} className="min-h-[48px] rounded-full px-5 text-base font-semibold text-life-700 underline dark:text-life-100">{t('Not now')}</button>
+        </div>
+      </div>
+    </div>
+  );
 }
 
 /** A searchable list of the recipes, to open another dish. */
