@@ -138,6 +138,8 @@ type JobRow = {
   kind: JobKind; amount_cents: number | null; points: number | null; autopay: number; pet_id: number | null; pet_name: string | null;
   landlord: number; asked_on: string | null; fixed_on: string | null;
   assigned_member: number | null; member_name: string | null; made_on: string | null; created_at: string;
+  /** For a license's renewal: the day the license runs out (read in the same question, so a page asks nothing more). */
+  license_expires: string | null;
 };
 
 const MAX_TOOLS = 40;
@@ -451,7 +453,8 @@ export function upkeep(db: Db, viewer: number, clock: Clock = () => new Date()) 
   async function rows(q: Queries, where = '', args: Value[] = []): Promise<JobRow[]> {
     return q.all<JobRow>(
       `SELECT j.id, j.owner_id, ${shown('o')} AS owner, j.name, j.activity, j.item_id, j.every_n, j.every_unit, j.every_reading, j.reading_unit,
-              j.first_due, j.due_day, j.assigned_to, ${shown('a')} AS assigned_name, j.steps, j.note, j.kind, j.amount_cents, j.points, j.autopay, j.landlord, j.asked_on, j.fixed_on, j.pet_id, p.name AS pet_name, j.assigned_member, hm.name AS member_name, j.made_on, j.created_at
+              j.first_due, j.due_day, j.assigned_to, ${shown('a')} AS assigned_name, j.steps, j.note, j.kind, j.amount_cents, j.points, j.autopay, j.landlord, j.asked_on, j.fixed_on, j.pet_id, p.name AS pet_name, j.assigned_member, hm.name AS member_name, j.made_on, j.created_at,
+              CASE WHEN j.kind = 'renewal' THEN (SELECT l.expires_on FROM licenses l WHERE l.job_id = j.id ORDER BY l.id LIMIT 1) END AS license_expires
        FROM upkeep_jobs j JOIN users o ON o.id = j.owner_id LEFT JOIN users a ON a.id = j.assigned_to LEFT JOIN pets p ON p.id = j.pet_id
        LEFT JOIN household_members hm ON hm.id = j.assigned_member
        WHERE (j.owner_id = ? OR j.assigned_to = ? OR ${others}) ${where} ORDER BY j.name COLLATE NOCASE, j.id`, [viewer, viewer, ...args]);
@@ -514,9 +517,6 @@ export function upkeep(db: Db, viewer: number, clock: Clock = () => new Date()) 
     const ofJob = new Map((await allIn<{ job_id: number; v: number | null }>(
       q, 'SELECT job_id, MAX(value) AS v FROM readings WHERE job_id IN ({IN}) GROUP BY job_id', list.filter((r) => r.item_id === null).map((r) => r.id))).map((r) => [r.job_id, r.v]));
 
-    const expiry = new Map((await allIn<{ job_id: number; expires_on: string | null }>(
-      q, 'SELECT job_id, expires_on FROM licenses WHERE job_id IN ({IN})', list.filter((r) => r.kind === 'renewal').map((r) => r.id))).map((r) => [r.job_id, r.expires_on]));
-
     return list.map((row): Job => {
       const owner = row.owner_id;
       const things = thingsOf.get(owner)!;
@@ -545,7 +545,7 @@ export function upkeep(db: Db, viewer: number, clock: Clock = () => new Date()) 
         due_day: anchored(row.kind) ? row.due_day ?? anchorOf(row.first_due) : null,
         assigned_to: row.assigned_to !== null ? { id: row.assigned_to, name: row.assigned_name ?? '' } : null,
         steps: row.steps, note: row.note, tools, supplies,
-        due: dueOf({ ...row, since: row.made_on ?? row.created_at.slice(0, 10), expires: expiry.get(row.id) ?? null }, last ? { day: last.day, reading: lastReading } : null, latest, today()),
+        due: dueOf({ ...row, since: row.made_on ?? row.created_at.slice(0, 10), expires: row.license_expires }, last ? { day: last.day, reading: lastReading } : null, latest, today()),
         last_done: last,
         tag_list: [],
       };
