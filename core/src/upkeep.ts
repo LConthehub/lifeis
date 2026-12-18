@@ -137,7 +137,7 @@ type JobRow = {
   first_due: string | null; due_day: number | null; assigned_to: number | null; assigned_name: string | null; steps: string | null; note: string | null;
   kind: JobKind; amount_cents: number | null; points: number | null; autopay: number; pet_id: number | null; pet_name: string | null;
   landlord: number; asked_on: string | null; fixed_on: string | null;
-  assigned_member: number | null; member_name: string | null;
+  assigned_member: number | null; member_name: string | null; made_on: string | null; created_at: string;
 };
 
 const MAX_TOOLS = 40;
@@ -193,7 +193,7 @@ function soonWindow(n: number, unit: EveryUnit): number {
  * When a job is next due, and how pressing that is: by time, by reading, or by whichever comes first.
  * `last` is the last time it was done; `latest` the latest reading of what it goes by.
  */
-export function dueOf(job: Pick<JobRow, 'every_n' | 'every_unit' | 'every_reading' | 'first_due'> & { kind?: JobKind }, last: { day: string; reading: number | null } | null, latest: number | null, today: string): Due {
+export function dueOf(job: Pick<JobRow, 'every_n' | 'every_unit' | 'every_reading' | 'first_due'> & { kind?: JobKind; autopay?: number | boolean; due_day?: number | null; since?: string | null; expires?: string | null }, last: { day: string; reading: number | null } | null, latest: number | null, today: string): Due {
   const out: Due = { state: 'unscheduled', next_day: null, days_left: null, next_reading: null, latest_reading: latest, reading_left: null };
   const states: DueState[] = [];
   // A bill or renewal with no date and never paid: its date is the person's to set. It is not late, and it is
@@ -201,9 +201,23 @@ export function dueOf(job: Pick<JobRow, 'every_n' | 'every_unit' | 'every_readin
   if (anchored(job.kind ?? 'job') && !job.first_due && !last) { out.needs_date = true; return out; }
   if (job.every_n && job.every_unit) {
     // A bill or renewal is due on its own date; anything else, so long after it was last done.
-    out.next_day = anchored(job.kind ?? 'job') && job.first_due ? job.first_due : last ? addInterval(last.day, job.every_n, job.every_unit) : (job.first_due ?? today);
+    // A job with no dates at all is counted from the day it was added, so it ages ("Was due Dec 18") rather than staying "Due today".
+    const isAnchored = anchored(job.kind ?? 'job');
+    out.next_day = isAnchored && job.first_due ? job.first_due : last ? addInterval(last.day, job.every_n, job.every_unit) : (job.first_due ?? (job.since && job.since < today ? job.since : today));
+    // A bill that pays itself is never late: once its day passes, it shows its next one (whole rounds on, so its dates do not change).
+    if (isAnchored && job.first_due && job.autopay && out.next_day < today) {
+      const anchor = job.due_day ?? anchorOf(job.first_due);
+      for (let k = 1; k < 5000 && out.next_day < today; k += 1) out.next_day = addInterval(job.first_due, k * job.every_n, job.every_unit, anchor);
+    }
     out.days_left = dayNumber(out.next_day) - dayNumber(today);
     states.push(out.days_left < 0 ? 'overdue' : out.days_left === 0 ? 'due' : out.days_left <= soonWindow(job.every_n, job.every_unit) ? 'soon' : 'later');
+  }
+  // A license renewal starts its reminder on its lead day, but it is only due or coming up until the license runs out.
+  if (job.kind === 'renewal' && job.expires && job.first_due && job.first_due < today && job.first_due <= job.expires) {
+    out.next_day = job.expires;
+    out.days_left = dayNumber(job.expires) - dayNumber(today);
+    states.length = 0;
+    states.push(out.days_left < 0 ? 'overdue' : 'due');
   }
   if (job.every_reading) {
     // Without a reading from when it was last done, the next is counted from the earliest reading known.
@@ -437,7 +451,7 @@ export function upkeep(db: Db, viewer: number, clock: Clock = () => new Date()) 
   async function rows(q: Queries, where = '', args: Value[] = []): Promise<JobRow[]> {
     return q.all<JobRow>(
       `SELECT j.id, j.owner_id, ${shown('o')} AS owner, j.name, j.activity, j.item_id, j.every_n, j.every_unit, j.every_reading, j.reading_unit,
-              j.first_due, j.due_day, j.assigned_to, ${shown('a')} AS assigned_name, j.steps, j.note, j.kind, j.amount_cents, j.points, j.autopay, j.landlord, j.asked_on, j.fixed_on, j.pet_id, p.name AS pet_name, j.assigned_member, hm.name AS member_name
+              j.first_due, j.due_day, j.assigned_to, ${shown('a')} AS assigned_name, j.steps, j.note, j.kind, j.amount_cents, j.points, j.autopay, j.landlord, j.asked_on, j.fixed_on, j.pet_id, p.name AS pet_name, j.assigned_member, hm.name AS member_name, j.made_on, j.created_at
        FROM upkeep_jobs j JOIN users o ON o.id = j.owner_id LEFT JOIN users a ON a.id = j.assigned_to LEFT JOIN pets p ON p.id = j.pet_id
        LEFT JOIN household_members hm ON hm.id = j.assigned_member
        WHERE (j.owner_id = ? OR j.assigned_to = ? OR ${others}) ${where} ORDER BY j.name COLLATE NOCASE, j.id`, [viewer, viewer, ...args]);
@@ -500,6 +514,9 @@ export function upkeep(db: Db, viewer: number, clock: Clock = () => new Date()) 
     const ofJob = new Map((await allIn<{ job_id: number; v: number | null }>(
       q, 'SELECT job_id, MAX(value) AS v FROM readings WHERE job_id IN ({IN}) GROUP BY job_id', list.filter((r) => r.item_id === null).map((r) => r.id))).map((r) => [r.job_id, r.v]));
 
+    const expiry = new Map((await allIn<{ job_id: number; expires_on: string | null }>(
+      q, 'SELECT job_id, expires_on FROM licenses WHERE job_id IN ({IN})', list.filter((r) => r.kind === 'renewal').map((r) => r.id))).map((r) => [r.job_id, r.expires_on]));
+
     return list.map((row): Job => {
       const owner = row.owner_id;
       const things = thingsOf.get(owner)!;
@@ -528,7 +545,7 @@ export function upkeep(db: Db, viewer: number, clock: Clock = () => new Date()) 
         due_day: anchored(row.kind) ? row.due_day ?? anchorOf(row.first_due) : null,
         assigned_to: row.assigned_to !== null ? { id: row.assigned_to, name: row.assigned_name ?? '' } : null,
         steps: row.steps, note: row.note, tools, supplies,
-        due: dueOf(row, last ? { day: last.day, reading: lastReading } : null, latest, today()),
+        due: dueOf({ ...row, since: row.made_on ?? row.created_at.slice(0, 10), expires: expiry.get(row.id) ?? null }, last ? { day: last.day, reading: lastReading } : null, latest, today()),
         last_done: last,
         tag_list: [],
       };

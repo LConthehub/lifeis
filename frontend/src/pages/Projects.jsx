@@ -9,7 +9,7 @@ import ProjectPictures, { pictureAddress } from '../components/ProjectPictures';
 import { PlanGoal } from '../components/Goals';
 import { BulkBar, PickBox, SelectButton, TagChips, TagFilter, TagPicker, saveTags, useSelecting } from '../components/tags';
 import FirstStep from '../components/FirstStep';
-import Modal, { Field, inputClass, buttonClass, quietButtonClass, cardClass, errorMessage, toDateInput, minutesText, MoreTools } from '../components/ui';
+import Modal, { Field, inputClass, buttonClass, quietButtonClass, cardClass, errorMessage, toDateInput, minutesText, MoreTools, shortDay } from '../components/ui';
 import { t } from '../lang.js';
 import { saidAmount, saidStarter } from '../saidThings.js';
 import { rich } from '../components/Rich';
@@ -175,7 +175,7 @@ export function ProjectPage() {
           <button type="button" onClick={() => setModal('edit')} className={quietButtonClass}>{t('Edit')}</button>
         </div>
         <p className="text-sm text-gray-500 dark:text-life-300">
-          {[saidStarter(project.activity), project.due_on && t('wanted by {day}', { day: project.due_on }), project.started_on && t('started {day}', { day: project.started_on }), project.finished_on && t('finished {day}', { day: project.finished_on }),
+          {[saidStarter(project.activity), project.due_on && t('wanted by {day}', { day: shortDay(project.due_on) }), project.started_on && t('started {day}', { day: shortDay(project.started_on) }), project.finished_on && t('finished {day}', { day: shortDay(project.finished_on) }),
             project.minutes > 0 && t('{time} so far', { time: minutesText(project.minutes) })].filter(Boolean).join(' · ') || statusName(project.status)}
         </p>
       </div>
