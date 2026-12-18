@@ -136,9 +136,35 @@ await check('Milk').click(); await wait(600);
 say('tapping it opens Check a label for that line', (await dialog.locator('[data-label-check]').count()) === 1);
 await page.keyboard.press('Escape'); await wait(300);
 
+// ---------- Nut words, added on the page, a text meal on the Week, and a typed price ----------
+await send('PUT', '/api/kitchen/allergies/watch', { allergen: 'peanuts', on: true, person: 'Sam' });
+await send('PUT', '/api/kitchen/allergies/watch', { allergen: 'tree-nuts', on: true, person: 'Sam' });
+await page.goto(base + '/groceries'); await wait(1500);
+for (const word of ['Skippy', 'trail mix', 'pesto']) {
+  await page.getByLabel('Add to the list').fill(word);
+  await page.getByRole('button', { name: 'Add', exact: true }).click(); await wait(900);
+  say(`${word} says Check the label as soon as it is added`, (await check(word).count()) === 1);
+}
+say('the limit line shows once on the list', (await page.locator('[data-allergy-line]').count()) === 1 && /It can miss small print/.test(await page.locator('[data-allergy-line]').innerText()));
+await page.locator('[data-allergy-line]').evaluate((el) => el.scrollIntoView({ block: 'center' })); await wait(300);
+await page.setViewportSize({ width: 390, height: 812 }); await wait(300);
+await page.screenshot({ path: shots + '/allergy-8-grocery-nuts-390.png' });
+await page.setViewportSize({ width: 375, height: 812 }); await wait(300);
+const price = page.getByLabel('Price of Apples');
+await price.fill('2.49'); await price.press('Enter'); await wait(900);
+await page.goto(base + '/groceries'); await wait(1500);
+say('a typed price stays after a reload, without checking the line', (await page.getByLabel('Price of Apples').inputValue()) === '2.49' && (await page.getByLabel('Got Apples').count()) === 1);
+const today = new Date(); const day = `${today.getFullYear()}-${String(today.getMonth() + 1).padStart(2, '0')}-${String(today.getDate()).padStart(2, '0')}`;
+await send('POST', '/api/kitchen/plan', { day, meal: 'lunch', title: 'Peanut butter and banana sandwich' });
+await page.goto(base + '/week'); await wait(1800);
+say('a meal typed as text on the Week shows the flag', (await page.locator('[data-allergy-flag="peanuts"]').count()) >= 1);
+await noSideways('the week');
+
 // ---------- Off again ----------
 await send('PUT', '/api/kitchen/allergies/watch', { allergen: 'dairy', on: false });
 await send('PUT', '/api/kitchen/allergies/watch', { allergen: 'eggs', on: false });
+await send('PUT', '/api/kitchen/allergies/watch', { allergen: 'peanuts', on: false });
+await send('PUT', '/api/kitchen/allergies/watch', { allergen: 'tree-nuts', on: false });
 await page.goto(base + '/groceries'); await wait(1500);
 say('with nothing watched again, the list is plain', (await page.locator('[data-check-label]').count()) === 0);
 
