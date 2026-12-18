@@ -1,4 +1,4 @@
-import { useId, useMemo, useRef, useState } from 'react';
+import { useId, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import axios from 'axios';
 import { inputClass, quietButtonClass, errorMessage } from './ui';
 import { rich } from './Rich';
@@ -27,6 +27,8 @@ function Marked({ text, q }) {
  * it and choose "Add a new spot called", or choose a spot and "Add a spot inside" it, at any depth. A new place can still be
  * typed as several levels at once ("Bedroom › Bookshelf"): any level that already exists is used, and only the missing
  * ones are made, each inside the one before.
+ * Words typed that fit no one spot are held in the box, and the thing is not saved without them: a page that is told of
+ * them (onPending) stops its own Save and says why; on any other page the box is marked not ready, so its form is not sent.
  */
 export default function PlacePicker({ value, places, onChange, onPlaces, onPending }) {
   const id = useId();
@@ -39,6 +41,7 @@ export default function PlacePicker({ value, places, onChange, onPlaces, onPendi
   const [focused, setFocused] = useState(false);
   const [held, setHeld] = useState(null);       // null, or the words typed that fit no one spot: kept in the box, never dropped
   const pointer = useRef(null);
+  const field = useRef(null);
   const chosen = typeof value === 'number' ? places.find((p) => p.id === value) : null;
   const q = (text ?? '').trim().toLowerCase();
 
@@ -47,7 +50,14 @@ export default function PlacePicker({ value, places, onChange, onPlaces, onPendi
     onChange(spot);
     setText(null); setBrowse(null); setInside(null); setError(''); hold(null);
   };
-  const hold = (words) => { setHeld(words); onPending?.(words); };
+  const heldLine = (words) => (matchPlace(places, words).several
+    ? t('More than one spot fits "{name}". Choose the one you mean from the list.', { name: words })
+    : t('"{name}" is not a spot yet. Add it, or choose a spot from the list.', { name: words }));
+  // Set at once, not after the page is drawn again: pressing Save takes the words out of the box just before the form is sent.
+  const notReady = (words) => { if (!onPending) field.current?.setCustomValidity(words === null ? '' : heldLine(words)); };
+  const hold = (words) => { setHeld(words); onPending?.(words); notReady(words); };
+  // The box is drawn anew after looking through the spots: it still holds the words.
+  useLayoutEffect(() => { notReady(held); });
 
   // Leaving the box with words typed: the one spot they name is used; otherwise they stay in the box with a line saying what to do.
   const settle = () => {
@@ -155,7 +165,7 @@ export default function PlacePicker({ value, places, onChange, onPlaces, onPendi
   return (
     <div className="space-y-1">
       <div className="relative">
-        <input role="combobox" aria-expanded={open} aria-controls={`${id}-list`} aria-autocomplete="list" aria-label={t('Where')}
+        <input ref={field} role="combobox" aria-expanded={open} aria-controls={`${id}-list`} aria-autocomplete="list" aria-label={t('Where')}
           aria-activedescendant={open && rows[active] ? `${id}-${active}` : undefined} autoComplete="off"
           value={text ?? chosen?.path ?? ''} placeholder={t('Type a spot, like freezer')} className={`${inputClass} min-h-[44px]`}
           onFocus={(e) => {
@@ -204,7 +214,7 @@ export default function PlacePicker({ value, places, onChange, onPlaces, onPendi
       {error && <p className="text-xs text-red-600" role="alert">{error}</p>}
       {held !== null && !open && (
         <div className="space-y-1" role="alert" data-spot-held>
-          <p className="text-xs text-red-600">{said?.several ? t('More than one spot fits "{name}". Choose the one you mean from the list.', { name: held }) : t('"{name}" is not a spot yet. Add it, or choose a spot from the list.', { name: held })}</p>
+          <p className="text-xs text-red-600">{heldLine(held)}</p>
           {!said?.several && <button type="button" onClick={() => make(held, null)} disabled={busy} className={`${quietButtonClass} min-h-[44px]`}>{t('Add a new spot called "{name}"', { name: held })}</button>}
         </div>
       )}

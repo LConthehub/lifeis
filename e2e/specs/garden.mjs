@@ -132,4 +132,21 @@ await page.goto(base + '/'); await wait(1500);
 // With the dates set and nothing to do, the card is gone; if it is still there (something is due), it no longer asks for them.
 check('frost dates keep the card from asking for them', (await page.locator('[data-card=garden]').count()) === 0 || !/Add your frost dates/.test(await page.locator('[data-card=garden]').innerText()));
 await noSideways('the front page');
+
+// A place typed but not chosen is never dropped: Save straight after typing adds nothing, and the box says what to do.
+await page.goto(base + '/garden'); await wait(1500);
+const seeds = page.locator('section[aria-label="Seed packets"]');
+await seeds.getByLabel('Add a seed packet').fill('Okra seeds');
+const where = seeds.getByRole('combobox', { name: 'Where' });
+await where.click(); await where.fill('Seed tin'); await wait(300);
+await seeds.getByRole('button', { name: 'Add seed packet' }).click(); await wait(1200);
+const seedList = async () => (await send('GET', '/api/garden')).seeds;
+check('a typed place that is not a spot yet stops the seed packet being added without it', !(await seedList()).some((s) => s.name === 'Okra seeds'), JSON.stringify(await seedList()));
+const says = await where.evaluate((el) => el.validationMessage);
+check('and the box says what to do', /"Seed tin" is not a spot yet/.test(says), says);
+await page.screenshot({ path: `${shots}/garden-typed-place.png`, fullPage: true });
+await seeds.getByText('Add a new spot called "Seed tin"').first().click(); await wait(1000);
+await seeds.getByRole('button', { name: 'Add seed packet' }).click(); await wait(1200);
+const okra = (await seedList()).find((s) => s.name === 'Okra seeds');
+check('adding the spot, then the packet, keeps it in the seed tin', okra?.place === 'Seed tin', JSON.stringify(okra));
 await browser.close();
