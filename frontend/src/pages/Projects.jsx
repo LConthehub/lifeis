@@ -66,7 +66,7 @@ export default function Projects() {
                     {p.short_count > 0 && <span className="rounded bg-honey-100 px-1.5 text-[11px] text-honey-700">{t('short of {n}', { n: p.short_count })}</span>}
                   </div>
                   <p className="text-xs text-gray-500 dark:text-life-300">
-                    {[saidStarter(p.activity), p.due_on && !['done', 'dropped'].includes(p.status) && t('for {day}', { day: p.due_on }), p.minutes > 0 && minutesText(p.minutes), p.finished_on && t('finished {day}', { day: p.finished_on })].filter(Boolean).join(' · ')}
+                    {[saidStarter(p.activity), p.due_on && !['done', 'dropped'].includes(p.status) && t('for {day}', { day: shortDay(p.due_on) }), p.minutes > 0 && minutesText(p.minutes), p.finished_on && t('finished {day}', { day: shortDay(p.finished_on) })].filter(Boolean).join(' · ')}
                   </p>
                 </Link>
                 </div>
