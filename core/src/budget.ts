@@ -299,7 +299,8 @@ export function budget(db: Db, owner: number, clock: Clock = () => new Date()) {
     // before its first due day.
     return jobs.map((job) => {
       const month = `${made.get(job.id) ?? today().slice(0, 7)}-01`;
-      const next = job.due.next_day;
+      // The stored due day, not the one shown: a bill that pays itself shows its next day with no payment recorded.
+      const next = job.first_due ?? job.due.next_day;
       const rounds = paid.get(job.id) ?? 0;
       const first = next && job.every ? addInterval(next, -rounds * job.every.n, job.every.unit as 'day' | 'week' | 'month' | 'year', job.due_day) : next;
       return { job, floor: first && first > month ? first : month };

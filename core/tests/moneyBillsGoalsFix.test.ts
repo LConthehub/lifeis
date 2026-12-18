@@ -95,3 +95,15 @@ it('paying a bill with the default spending leaves the month alone (rent, mortga
   expect(page.uncategorised).toBe(0);
   expect(page.entries.length).toBe(2);
 });
+
+it('a bill that pays itself keeps its months gone by after its shown day rolls on', async () => {
+  const jobs = upkeep(db, ana, clock);
+  const car = await jobs.create({ name: 'Car insurance', kind: 'bill', amount_cents: 10000, every_n: 1, every_unit: 'month', first_due: '2026-12-20', autopay: true });
+  day = '2027-02-05';
+  // Upkeep shows the next one, not a late one, and nothing was recorded as paid.
+  expect((await jobs.get(car.id)).due.next_day).toBe('2027-02-20');
+  expect(await rentLines('2026-12')).toEqual(['2026-12-20']);
+  expect(await rentLines('2027-01')).toEqual(['2027-01-20']);
+  expect(await rentLines('2027-02')).toEqual(['2027-02-20']);
+  expect((await b().year('2026')).months[11]!.bills).toBe(10000);
+});
