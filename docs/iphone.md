@@ -239,3 +239,15 @@ TestFlight works.
   offered. Turning it on later needs two `Info.plist` lines (microphone, speech) and new words on screen,
   because Apple's speech service can send the sound to Apple.
 - Version is still 1.0.3 (build 4). Android is at 1.0.9 (10). Raise it before the first TestFlight upload.
+
+## Buttons on reminders (Dec 18)
+
+Every reminder the phone makes for itself (the morning, a prep step, a routine time) has one button, "Later". On the
+lock screen, or on a paired Apple Watch while the phone is locked, it shows the same words again an hour on. It does
+not open the app. Cooking timers have no button. There is no "Done" button: no reminder means one single thing
+finished, and medicines are never done from a notice. The label is one word and says nothing about the reminder, so
+it is the same in the "counts only" wording. It is all in `frontend/src/device/phoneReminders.js` (action type
+`later`, `showLater`); the listener is added from `main.jsx` before anything is waited on. Walk-through:
+`phone-reminder-buttons`. Not seen on a real phone: check that the button shows on the lock screen and on the watch,
+and that it works with the app closed. On iPhone the button set is registered each time the app opens, so a reminder
+made before the first open after an update may show no button until then.

@@ -176,6 +176,7 @@ const SUITE = [
   { specs: ['unlock'], phone: true },
   { specs: ['free-recipes'], phone: true },
   { specs: ['open-fails'], phone: true },
+  { specs: ['phone-reminder-buttons'], phone: true },
   { specs: ['privacy-screen-phone'], phone: true },
   { specs: ['privacy-screen-leave'], phone: true },
   { specs: ['privacy-screen-demo'], demo: true },

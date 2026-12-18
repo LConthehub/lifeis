@@ -76,6 +76,7 @@ export default {
   '{time} pm': '{time} p. m.',
   '…and {n} more': '…y {n} más',
   'For {what} at {time}': 'Para {what} a las {time}',
+  'Later': 'Más tarde',
   'Timer done': 'Temporizador listo',
   'A timer is done.': 'Un temporizador terminó.',
   'Timer done: {label}': 'Temporizador listo: {label}',

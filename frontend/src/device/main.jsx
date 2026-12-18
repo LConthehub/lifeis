@@ -25,6 +25,11 @@ import { t } from '../lang.js';
 
 const root = ReactDOM.createRoot(document.getElementById('root'));
 const onPhone = Capacitor.isNativePlatform();
+// The phone's own reminders. In a browser, where the app is only tried out, a walk-through can hand in a stand-in.
+const remindsHere = onPhone || (typeof window !== 'undefined' && Boolean(window.lifeisTryNotifications));
+// A tap on a reminder, or on its "Later" button, may be the only reason the phone wakes the app (on the lock screen or
+// from a watch), so this listens from the first moment, before the database is opened or anything else is waited on.
+if (remindsHere) import('./phoneReminders.js').then((m) => m.followReminderTaps(goTo)).catch((problem) => console.error(problem));
 // Printing works the same wherever the household is kept. Only the phone apps need this: Android's plugin is
 // LifeIsPrint.java, the iPhone's is LifeIsPrint.swift. A browser prints by itself.
 if (['android', 'ios'].includes(Capacitor.getPlatform())) printOnPhone();
@@ -148,10 +153,8 @@ async function start() {
   };
   root.render(<React.StrictMode><App /></React.StrictMode>);
   if (place.kind === 'device') { weeklyBackup(); lookAtUnlock(); }
-  if (onPhone) {
-    await followLinks();
-    await phoneReminders();
-  }
+  if (onPhone) await followLinks();
+  if (remindsHere) await phoneReminders();
 }
 
 /**
@@ -181,11 +184,13 @@ async function useOldData() {
 
 /** The morning reminders made on the phone: scheduled now, again whenever the app comes back, and when changed. */
 async function phoneReminders() {
-  const { scheduleReminders, followReminderTaps } = await import('./phoneReminders.js');
+  const tools = await import('./phoneReminders.js');
+  const { scheduleReminders } = tools;
+  // Only a walk-through's stand-in is given the module (to set a timer notice) and the app's own requests (to set things up).
+  if (window.lifeisTryNotifications) Object.assign(window.lifeisTryNotifications, { module: tools, axios });
   const { App: Phone } = await import('@capacitor/app');
   // A change of what reminders say (Settings) sets them all again at once, so no old words are left waiting.
   const again = (event) => scheduleReminders({ reword: Boolean(event?.detail?.reword) }).catch((problem) => console.error(problem));
-  followReminderTaps(goTo);
   Phone.addListener('appStateChange', ({ isActive }) => { if (isActive) again(); });
   window.addEventListener('lifeis-reminders', again);
   await again();
