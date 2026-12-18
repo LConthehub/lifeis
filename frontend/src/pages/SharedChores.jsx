@@ -6,7 +6,8 @@ import { t } from '../lang.js';
 
 const whenWords = (due) => {
   if (due.days_left === null) return '';
-  if (due.days_left < 0) return due.days_left === -1 ? t('Was due yesterday') : t('Was due {n} days ago', { n: -due.days_left });
+  // A late chore says the day it was due, with no count of days, as Home and Upkeep do.
+  if (due.days_left < 0) return t('Was due {day}', { day: shortDay(due.next_day) });
   if (due.days_left === 0) return t('Due today');
   return due.days_left === 1 ? t('Due tomorrow') : t('Due in {n} days', { n: due.days_left });
 };

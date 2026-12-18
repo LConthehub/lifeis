@@ -170,6 +170,13 @@ check('after Done the kid sees the chore is done today, with no Done button and 
 check('more taps the same day add nothing and the kid got the points once', ((await api(kid, 'POST', `/api/things/upkeep/${(await api(boss, 'GET', '/api/things/upkeep')).json.find((j) => j.name === 'Set the table').id}/done`, {})).status < 300)
   && (await api(boss, 'GET', '/api/things/upkeep')).json.find((j) => j.name === 'Set the table').last_done !== null
   && (await api(boss, 'GET', `/api/things/upkeep/${(await api(boss, 'GET', '/api/things/upkeep')).json.find((j) => j.name === 'Set the table').id}`)).json.done.length === 1);
+// A late chore says the day it was due, as Home does, with no count of days.
+const tenAgo = new Date(today); tenAgo.setDate(tenAgo.getDate() - 10);
+const tenDaysAgo = `${tenAgo.getFullYear()}-${String(tenAgo.getMonth() + 1).padStart(2, '0')}-${String(tenAgo.getDate()).padStart(2, '0')}`;
+check('an adult gives Charlie a weekly chore last done 10 days ago', (await api(boss, 'POST', '/api/things/upkeep', { name: 'Feed the fish', kind: 'chore', assigned_member: charlieId, every_n: 1, every_unit: 'week', last_done: { day: tenDaysAgo, reading: null } })).status === 201);
+await kid.goto(base + '/things/upkeep'); await wait(1800);
+const lateLine = await kid.locator('li', { hasText: 'Feed the fish' }).first().innerText();
+check('a late chore tells the kid the day it was due, with no count of days', /Was due [A-Z][a-z]{2} \d{1,2}/.test(lateLine) && !/days ago|yesterday/.test(lateLine), lateLine);
 await kid.screenshot({ path: `${shots}/kid-helper-kid-chores-375.png`, fullPage: false });
 // A kid sees no Add on the calendar or recipes, and the week, plans, pets and manual hide their add and edit buttons too.
 for (const to of ['/calendar', '/recipes', '/week', '/plans', '/things/pets', '/manual', '/routines']) {
