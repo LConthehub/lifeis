@@ -17,6 +17,8 @@ const standIns = () => {
   // homeEvery: how often the page looks again for changes (the real app waits 30 seconds); the walk-through asks for half a second.
   window.lifeisTryWatch = {
     homeEvery: 500,
+    // faceEvery: how often the reminders setting, the calendar and the events are read again (the real app waits 5 minutes).
+    faceEvery: 500,
     show: async () => {},
     showHome: async ({ home }) => { watch.homes.push(JSON.parse(home)); },
     addListener: async (name, handler) => { const entry = { name, handler }; watch.listeners.push(entry); return { remove: () => { watch.listeners = watch.listeners.filter((e) => e !== entry); } }; },
@@ -28,6 +30,8 @@ await context.addInitScript(standIns);
 const page = await context.newPage();
 const bad = [];
 const posts = [];
+const projectReads = [];   // every GET of one project's own steps
+page.on('request', (r) => { if (r.method() === 'GET' && /\/api\/projects\/\d+$/.test(new URL(r.url()).pathname)) projectReads.push(new URL(r.url()).pathname); });
 page.on('request', (r) => { if (r.url().includes('/api/') && r.method() !== 'GET') posts.push(`${r.method()} ${new URL(r.url()).pathname}`); });
 page.on('response', (r) => { if (r.url().includes('/api/') && r.status() >= 400) bad.push(`${r.request().method()} ${new URL(r.url()).pathname} ${r.status()}`); });
 page.on('pageerror', (e) => bad.push('page error: ' + e.message));
@@ -46,6 +50,8 @@ await page.getByRole('button', { name: 'Sign in' }).click(); await wait(2000);
 let pic = await last();
 check('a home picture is sent to the watch after sign-in, with the watch\'s words', Boolean(pic) && Array.isArray(pic.groceries) && Array.isArray(pic.today) && pic.words?.groceries === 'Groceries' && pic.words.today === 'Today' && pic.at > 0, JSON.stringify(pic).slice(0, 300));
 
+const todayText = await page.evaluate(() => { const d = new Date(); const p = (n) => String(n).padStart(2, '0'); return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}`; });
+check('the picture carries `day`, the phone\'s own date it was made for', pic.day === todayText, pic.day);
 check('the picture carries an opaque stamp (random hex, not an id)', /^[0-9a-f]{32}$/.test(pic.who ?? ''), pic.who);
 
 // ---- A change made on the phone reaches the watch by itself ----
@@ -152,6 +158,12 @@ pic = await last();
 const mine = (pic.projects ?? []).find((p) => p.id === project.id);
 check('the picture carries the project with its next 3 steps not done, in order (id and text only)', Boolean(mine) && mine.name === 'Watch walk shelf' && JSON.stringify(mine.steps.map((x) => x.id)) === JSON.stringify(stepIds.slice(0, 3)) && mine.steps.every((x) => Object.keys(x).sort().join() === 'id,text') && Object.keys(mine).sort().join() === 'id,name,steps', JSON.stringify(mine));
 check('and at most 12 projects, with the watch\'s words for the page', pic.projects.length <= 12 && pic.words.projects === 'Projects' && Boolean(pic.words.noProjectSteps));
+const readsBefore = projectReads.length;
+await wait(2200);   // four passes at half a second, with nothing changed
+check('passes with no change in the projects make no request for any project\'s steps', projectReads.length === readsBefore, projectReads.slice(readsBefore).join('; '));
+await send('POST', `/api/projects/${project.id}/steps`, { text: 'Watch walk paint' });
+await wait(1800);
+check('a project whose list entry changed is read again, and only that one', projectReads.length > readsBefore && projectReads.slice(readsBefore).every((a) => a === `/api/projects/${project.id}`), projectReads.slice(readsBefore).join('; '));
 before = await count();
 const stepEvent = { kind: 'projectStep', project: project.id, step: stepIds[0], at: Date.now() };
 await page.evaluate((m) => window.playWatch.send(m), stepEvent);

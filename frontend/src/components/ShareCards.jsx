@@ -21,7 +21,7 @@ export function ShareCardsService() {
       {can === false && !on
         ? <p className="mt-2 text-sm text-gray-600 dark:text-life-200">{t("Messages cards can't be used on this iPhone yet.")}</p>
         : <OnOffBox name="share-cards-on" label={t('Turn on Messages cards')} checked={on} onChange={turn} />}
-      <p className="text-xs text-gray-600 dark:text-life-200">{t('Only on this phone. Turning it off deletes the copy.')}</p>
+      <p className="text-xs text-gray-600 dark:text-life-200">{t('Only on this phone. Turning it off, signing out or covering the app deletes the copy.')}</p>
     </ServiceRow>
   );
 }

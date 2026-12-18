@@ -2,7 +2,11 @@
 // (window.lifeisTryShare) that keeps the picture it is given, the way the phone's shared space would. This checks the
 // page's side only: that nothing is written while the switch is off, that Settings says what is copied before the
 // switch is turned on, what the picture holds, that turning the switch off or signing out clears it, and that an event
-// marked "just me" is never copied. The Messages app and the iPhone's own code are not run here.
+// marked "just me" is never copied; that a picture left from before is deleted when the signed-out screen shows and when
+// the app starts with the switch off; that the cover (Hide now, as the hosted app has it: there is no phone-only app
+// here) deletes it and nothing is written while covered; that an action whose request fails is kept and tried again on
+// the next pass, applied once; and that a meal title over 40 characters is refused. The Messages app and the iPhone's
+// own code are not run here.
 import { browserChoice } from '../browser.mjs';
 import { chromium } from 'playwright-core';
 const [base] = process.argv.slice(2);
@@ -14,15 +18,18 @@ const browser = await chromium.launch({ ...browserChoice, headless: true });
 const standIns = () => {
   // `queue` is what the Messages app would have left under "shareActions"; takeActions hands it over and empties it, and clear() empties it too.
   const space = { picture: null, writes: 0, clears: 0, queue: [], takes: 0 };
+  // A picture a walk-through left in sessionStorage is "still in the shared space" when the page starts again.
+  let seeded = false;
+  try { const left = sessionStorage.getItem('playLeft'); if (left) { space.picture = left; seeded = true; } } catch { /* none */ }
   window.lifeisTryShare = {
     setPicture: async ({ picture }) => { space.picture = picture; space.writes += 1; },
-    clear: async () => { space.picture = null; space.queue = []; space.clears += 1; },
+    clear: async () => { space.picture = null; space.queue = []; space.clears += 1; try { sessionStorage.removeItem('playLeft'); } catch { /* none */ } },
     status: async () => ({ available: true }),
     takeActions: async () => { space.takes += 1; const actions = space.queue; space.queue = []; return { actions }; },
   };
   window.playShare = {
     writes: () => space.writes, clears: () => space.clears, picture: () => (space.picture ? JSON.parse(space.picture) : null), has: () => space.picture !== null,
-    push: (action) => { space.queue.push(action); }, pending: () => space.queue.length, takes: () => space.takes,
+    push: (action) => { space.queue.push(action); }, pending: () => space.queue.length, takes: () => space.takes, seeded,
   };
 };
 const context = await browser.newContext({ viewport: { width: 375, height: 812 } });
@@ -42,6 +49,10 @@ const writes = () => page.evaluate(() => window.playShare.writes());
 const dayOf = (plus) => { const d = new Date(); d.setDate(d.getDate() + plus); const p = (n) => String(n).padStart(2, '0'); return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}`; };
 
 await page.goto(base + '/'); await wait();
+// ---- A picture left from before is deleted on the signed-out screen ----
+await page.evaluate(() => sessionStorage.setItem('playLeft', JSON.stringify({ at: Date.now(), who: 'someone-before', lists: [] })));
+await page.reload(); await wait(1500);
+check('a leftover picture is deleted when the signed-out screen shows', (await page.evaluate(() => window.playShare.seeded)) === true && !(await has()) && (await page.evaluate(() => window.playShare.clears())) >= 1);
 await page.getByRole('textbox').first().fill('trial');
 await page.locator('input[type=password]').fill('trial-only-password-8021');
 await page.getByRole('button', { name: 'Sign in' }).click(); await wait(2000);
@@ -53,7 +64,10 @@ const meal = await send('POST', '/api/kitchen/plan', { day: dayOf(0), meal: 'din
 const shared = await send('POST', '/api/calendar/events', { title: 'Share walk dentist', day: dayOf(2), time: '09:30' });
 const secret = await send('POST', '/api/calendar/events', { title: 'Share walk surprise', day: dayOf(3), just_me: true });
 
-// ---- Off by default: nothing is written ----
+// ---- Off by default: nothing is written, and a picture left from before is deleted at the start ----
+await page.evaluate(() => sessionStorage.setItem('playLeft', JSON.stringify({ at: Date.now(), who: 'someone-before', lists: [] })));
+await page.reload(); await wait(2500);
+check('started signed in with the switch off, a leftover picture is deleted', (await page.evaluate(() => window.playShare.seeded)) === true && !(await has()));
 await page.evaluate(() => document.dispatchEvent(new Event('visibilitychange'))); await wait(1500);
 check('with the switch off nothing is written to the shared space', (await writes()) === 0 && !(await has()));
 
@@ -62,21 +76,21 @@ await page.goto(base + '/settings/connections#messages-cards'); await wait(1800)
 const row = page.locator('[data-share-cards-setting]');
 const said = await row.innerText().catch(() => '');
 check('Settings shows the Messages cards row, with the switch off', /Messages cards/.test(said) && !(await page.locator('input[name=share-cards-on]').isChecked()), said);
-check('its words say what is copied (lists, meals, events for 2 weeks, 25 recipes)', /grocery list/.test(said) && /lists you made/.test(said) && /planned meals/.test(said) && /next 2 weeks/.test(said) && /25 most recently changed recipes/.test(said), said);
-check('and that the copy stays on this iPhone, and a card goes only to the chat it is sent to', /stays on this iPhone/.test(said) && /only to the chat you send it to/.test(said) && /Apple's Messages/.test(said), said);
+check('its words say what is copied (lists, meals, events for 2 weeks, 25 recipes)', /grocery list/.test(said) && /your own media lists/.test(said) && /planned meals/.test(said) && /next 2 weeks \(not ones marked just me\)/.test(said) && /25 most recently changed recipes/.test(said), said);
+check('and that the copy stays on this iPhone, and a card goes only to the chat it is sent to', /stays on this iPhone/.test(said) && /only to the chat you send it to/.test(said) && /Apple's Messages/.test(said) && /changes Life Is only after you tap it/.test(said) && /covering the app deletes the copy/.test(said), said);
 check('still nothing is written after opening Settings', (await writes()) === 0);
 
 // ---- Turn it on ----
 await page.locator('input[name=share-cards-on]').check(); await wait(3500);
 let pic = await picture();
 check('turning it on writes a picture', Boolean(pic) && pic.at > 0 && typeof pic.words === 'object', JSON.stringify(pic).slice(0, 300));
-check('with the words in the app\'s language, including the line for a switch that is off', pic?.words?.off === 'Turn on Messages cards in Life Is, under Settings.' && pic.words.vote === 'Dinner vote' && pic.words.grab === 'Can you grab this?');
+check('with the words in the app\'s language, including the line for a switch that is off', pic?.words?.off === 'Turn on Messages cards in Life Is, under Settings.' && pic.words.vote === 'Dinner vote' && pic.words.grab === 'Can you grab this?' && pic.words.stale === 'Open Life Is to bring your cards up to date.');
 const grocery = (pic?.lists ?? []).find((l) => l.id === 'grocery');
 check('it holds the grocery list with its lines', Boolean(grocery) && grocery.name === 'Groceries' && grocery.lines.includes('Share walk oats'), JSON.stringify(grocery));
 const stew = (pic?.recipes ?? []).find((r) => r.title === 'Share walk Tomato Stew');
 check('a recipe, with its ingredients and steps', Boolean(stew) && stew.ingredients.includes('4 tomatoes') && stew.steps.length === 2 && stew.steps[0] === 'Chop it.', JSON.stringify(stew));
 const dentist = (pic?.events ?? []).find((e) => e.title === 'Share walk dentist');
-check('an event, with the day and time already written out', Boolean(dentist) && /9:30/.test(dentist.when) && dentist.when.length > 8 && typeof dentist.place === 'string', JSON.stringify(dentist));
+check('an event, with the day and time already written out', Boolean(dentist) && /9:30/.test(dentist.when) && dentist.when.length > 8 && !('place' in dentist), JSON.stringify(dentist));
 check('an event marked "just me" is not copied', !(pic?.events ?? []).some((e) => e.title === 'Share walk surprise'));
 check('this week\'s planned meal', (pic?.meals ?? []).some((m) => m.title === 'Share walk Rice Bowl'), JSON.stringify(pic?.meals));
 check('caps hold (lists 40, 150 lines, recipes 25, events 40)', pic.lists.length <= 40 && pic.lists.every((l) => l.lines.length <= 150) && pic.recipes.length <= 25 && pic.events.length <= 40);
@@ -101,6 +115,22 @@ check('planMeal puts the meal on tonight\'s dinner', (await named('Share walk Wi
 check('and it made one plan request', changes.filter((c) => c === 'POST /api/kitchen/plan').length === 1, changes.join('; '));
 await push(planNote); await push({ ...planNote, at: planNote.at + 5 }); await kick();
 check('delivered again (same note, and the same meal again), it is still there once', (await named('Share walk Winner')).length === 1 && changes.length === 1, changes.join('; '));
+
+// A title longer than 40 characters is refused, not cut.
+changes.length = 0;
+await push({ kind: 'planMeal', title: 'Share walk long title ' + 'y'.repeat(30), at: Date.now(), who }); await kick();
+check('a planMeal title over 40 characters is refused: no meal and no request', !(await dinners()).some((m) => /Share walk long title/.test(m.recipe_title || m.title || '')) && changes.length === 0, changes.join('; '));
+
+// A request that fails on the network is kept and tried again on the next pass, and applied once.
+const waiting = () => page.evaluate(() => Object.keys(localStorage).filter((k) => k.startsWith('lifeis.sharePending.')).reduce((n, k) => n + JSON.parse(localStorage.getItem(k) || '[]').length, 0));
+await page.route('**/api/kitchen/plan', (route) => (route.request().method() === 'POST' ? route.abort() : route.continue()));
+await push({ kind: 'planMeal', title: 'Share walk Retry', at: Date.now(), who }); await kick();
+check('a note whose request failed on the network is not applied and is kept waiting', (await named('Share walk Retry')).length === 0 && (await waiting()) === 1 && (await pendingNotes()) === 0, `waiting ${await waiting()}`);
+await page.unroute('**/api/kitchen/plan');
+await kick();
+check('it is tried again on the next pass and applied', (await named('Share walk Retry')).length === 1 && (await waiting()) === 0, `waiting ${await waiting()}`);
+await kick();
+check('and it is applied only once', (await named('Share walk Retry')).length === 1);
 
 // A recipe id counts only when this person has that recipe with that title.
 changes.length = 0;
@@ -165,9 +195,26 @@ const afterOff = await writes();
 await page.evaluate(() => document.dispatchEvent(new Event('visibilitychange'))); await wait(1500);
 check('and nothing is written again while it stays off', (await writes()) === afterOff && !(await has()));
 
-// ---- Sign out clears it ----
+// ---- The cover clears it, and nothing is written while it is up ----
+// (The hosted app's Hide now. The phone-only app's cover is the same code in App.jsx, but it is not run in this walk-through.)
 await page.locator('input[name=share-cards-on]').check(); await wait(3500);
 check('turned on again, the picture is back', await has());
+await page.evaluate(() => localStorage.setItem('lifeis.hide-now', '1'));
+await page.goto(base + '/'); await wait(3500);
+check('after a reload the picture is made again', await has());
+await page.locator('[data-hide-now]').click(); await wait(1500);
+check('with the cover up the picture is deleted', await page.locator('[data-cover]').isVisible() && !(await has()));
+const coveredWrites = await writes();
+await page.evaluate(() => document.dispatchEvent(new Event('visibilitychange'))); await wait(2500);
+check('and it is not written again when the page becomes visible', (await writes()) === coveredWrites && !(await has()));
+await page.getByRole('button', { name: 'Sign in' }).click(); await wait(2000);
+await page.getByRole('textbox').first().fill('trial');
+await page.locator('input[type=password]').fill('trial-only-password-8021');
+await page.getByRole('button', { name: 'Sign in' }).click(); await wait(3500);
+check('after the cover is down and the person is signed in, the picture is made again', await has());
+await page.evaluate(() => localStorage.removeItem('lifeis.hide-now'));
+
+// ---- Sign out clears it ----
 await page.goto(base + '/settings/account'); await wait(1500);
 await page.getByRole('button', { name: 'Sign out', exact: true }).click(); await wait(3000);
 check('signing out clears the picture', !(await has()));

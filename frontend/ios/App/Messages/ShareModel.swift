@@ -13,8 +13,13 @@ let actionsKey = "shareActions"
 let mostActions = 20
 
 /// Leaves a note for Life Is (kind, at, who and what it needs). The app reads and removes it the next time it opens.
+/// The list is read again right before it is written, with nothing in between. A tiny gap remains: the app (another
+/// program) could read and remove the list between this read and this write, and then this note is written over an
+/// empty list, which is fine, or the app's remove comes just after this write and the note is lost (a missed button,
+/// never a wrong change).
 func queueShareAction(_ action: [String: Any]) {
     guard let defaults = UserDefaults(suiteName: shareGroup) else { return }
+    defaults.synchronize()
     var list: [[String: Any]] = (defaults.array(forKey: actionsKey) as? [[String: Any]]) ?? []
     list.append(action)
     while list.count > mostActions {
@@ -27,8 +32,10 @@ func nowMilliseconds() -> Int {
     return Int(Date().timeIntervalSince1970 * 1000)
 }
 
+/// Runs of spaces, tabs and line breaks become one space, the ends are trimmed, and a text longer than `most` is cut
+/// to `most` characters with a "..." at the end. The page makes the same cut, so what is shown is what is added.
 func cutText(_ text: String, _ most: Int) -> String {
-    let flat = text.replacingOccurrences(of: "\n", with: " ").trimmingCharacters(in: .whitespaces)
+    let flat = text.components(separatedBy: .whitespacesAndNewlines).filter { !$0.isEmpty }.joined(separator: " ")
     if flat.count <= most { return flat }
     return String(flat.prefix(most - 1)) + "…"
 }
@@ -49,6 +56,9 @@ struct ShareWords {
     }
 
     var off: String { return get("off", "Turn on Messages cards in Life Is, under Settings.") }
+    /// Said when the picture is more than 24 hours old. The words come from that old picture, so a picture made before
+    /// this line existed has none and the English here shows.
+    var stale: String { return get("stale", "Open Life Is to bring your cards up to date.") }
     var send: String { return get("send", "Send a card") }
     var list: String { return get("list", "A list") }
     var recipe: String { return get("recipe", "A recipe") }
@@ -111,7 +121,6 @@ struct PictureEvent: Decodable {
     var id: String?
     var title: String?
     var when: String?
-    var place: String?
 }
 
 struct PictureMeal: Decodable {
@@ -128,7 +137,14 @@ struct SharePicture: Decodable {
     var events: [PictureEvent]?
     var meals: [PictureMeal]?
 
+    /// Older than 24 hours (or with no time at all): not to be used. Life Is makes a new one whenever it opens.
+    var isStale: Bool {
+        guard let made = at else { return true }
+        return nowMilliseconds() - Int(made) > 24 * 60 * 60 * 1000
+    }
+
     /// The picture in the shared space, or nil when the person has not turned Messages cards on (or signed out).
+    /// An old one comes back too: the caller checks isStale.
     static func load() -> SharePicture? {
         guard let defaults = UserDefaults(suiteName: shareGroup),
               let text = defaults.string(forKey: shareKey),
@@ -155,7 +171,6 @@ struct Card: Codable, Equatable {
     var moreSteps: Int = 0
     /// An event's day and time, written out.
     var wh: String = ""
-    var pl: String = ""
     /// A vote's choices.
     var opts: [String] = []
     /// A vote: each person's choice, by the id Messages gives that person on this phone.
@@ -168,7 +183,7 @@ struct Card: Codable, Equatable {
     var gid: Int = 0
 
     enum CodingKeys: String, CodingKey {
-        case v, k, id, ti, ln, st, more, moreSteps, wh, pl, opts, votes, got, rid, gid
+        case v, k, id, ti, ln, st, more, moreSteps, wh, opts, votes, got, rid, gid
     }
 
     init(kind: String, title: String) {
@@ -188,7 +203,6 @@ struct Card: Codable, Equatable {
         more = try c.decodeIfPresent(Int.self, forKey: .more) ?? 0
         moreSteps = try c.decodeIfPresent(Int.self, forKey: .moreSteps) ?? 0
         wh = try c.decodeIfPresent(String.self, forKey: .wh) ?? ""
-        pl = try c.decodeIfPresent(String.self, forKey: .pl) ?? ""
         opts = try c.decodeIfPresent([String].self, forKey: .opts) ?? []
         votes = try c.decodeIfPresent([String: Int].self, forKey: .votes) ?? [:]
         got = try c.decodeIfPresent(Bool.self, forKey: .got) ?? false
@@ -237,16 +251,49 @@ struct Card: Codable, Equatable {
         return parts.url
     }
 
-    /// The card in a message's address, or nil when the address is not one of ours.
+    /// The kinds a card can be. Anything else is ignored.
+    static let kinds = ["list", "recipe", "event", "vote", "grab"]
+
+    /// The card with every part cut to a safe size. A card in a message comes from outside (anyone can write one), so
+    /// nothing in it is trusted: at most 150 lines, 100 steps, 4 choices and 50 votes; titles 80 characters, lines 120
+    /// (steps 240); a vote counts only for a choice that exists, one per key, keys cut to 64.
+    func sanitized() -> Card? {
+        if !Card.kinds.contains(k) { return nil }
+        var c = self
+        c.id = String(id.prefix(64))
+        c.ti = cutText(ti, 80)
+        c.ln = Array(ln.prefix(150)).map { cutText($0, 120) }
+        c.st = Array(st.prefix(100)).map { cutText($0, 240) }
+        c.more = min(max(more, 0), 100000)
+        c.moreSteps = min(max(moreSteps, 0), 100000)
+        c.wh = cutText(wh, 80)
+        c.opts = Array(opts.prefix(4)).map { cutText($0, 80) }
+        var kept: [String: Int] = [:]
+        for key in votes.keys.sorted() {
+            if kept.count >= 50 { break }
+            guard let choice = votes[key], choice >= 0, choice < c.opts.count else { continue }
+            let short = String(key.prefix(64))
+            if short.isEmpty || kept[short] != nil { continue }
+            kept[short] = choice
+        }
+        c.votes = kept
+        c.rid = Array(rid.prefix(c.opts.count)).map { max($0, 0) }
+        c.gid = max(gid, 0)
+        return c
+    }
+
+    /// The card in a message's address, or nil when the address is not one of ours, is too long, or is not a card.
     static func from(url: URL) -> Card? {
         guard let parts = URLComponents(url: url, resolvingAgainstBaseURL: false),
               parts.path == "/card",
               let value = parts.queryItems?.first(where: { $0.name == "c" })?.value else { return nil }
+        if value.count > 6000 { return nil }   // before anything is decoded
         var text = value.replacingOccurrences(of: "-", with: "+")
         text = text.replacingOccurrences(of: "_", with: "/")
         while text.count % 4 != 0 { text += "=" }
         guard let data = Data(base64Encoded: text) else { return nil }
-        return try? JSONDecoder().decode(Card.self, from: data)
+        guard let card = try? JSONDecoder().decode(Card.self, from: data) else { return nil }
+        return card.sanitized()
     }
 
     // The votes

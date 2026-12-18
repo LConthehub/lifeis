@@ -109,7 +109,7 @@ import { asset, isBrowserDemo } from './browserDemo.js';
 import { CoverScreen, IdleNotice, SignOutPending, useIdleGuard, usePanicKey } from './components/ScreenGuard';
 import CookingView from './components/CookingView';
 import { startWatchHome } from './device/watchHome';
-import { clearSharePicture, startShareCards } from './device/shareCards';
+import { clearSharePicture, setShareCovered, startShareCards } from './device/shareCards';
 import { clearKept, heldRanOut, holdForSignOut, useHeldCooking, wipePlaces } from './cookingKeep';
 import { IDLE_NOTICE, coverState, finishSignOut, hideNowOn, markSignOutPending, onOtherTabs, resetUse, setCoverState, shield, signOutPending, tellOtherTabs } from './screenGuard';
 import { onDevice } from './where';
@@ -273,7 +273,7 @@ export default function App() {
   // Hide now. With a sign-in: cover, drop what is in memory, and sign out on the server (tried again until it is confirmed).
   // The phone app keeping its own data has no sign-in: it only covers.
   const putUpCover = useCallback((state, device) => {
-    clearKept(); wipePlaces(); clearChat(); clearSharePicture();
+    clearKept(); wipePlaces(); clearChat(); setShareCovered(true); clearSharePicture();
     shield.show();
     generation.current += 1;
     flushSync(() => { setNotice(''); setCover(state); if (!device) setAuth({ user: null, setupRequired: false }); });
@@ -299,6 +299,7 @@ export default function App() {
   const openCover = useCallback(async () => {
     if (!deviceOnly() && signOutPending() && !(await finish())) return false;
     setCoverState(null);
+    setShareCovered(false);
     generation.current += 1;
     setNotice('');
     document.title = 'Life Is';
@@ -381,6 +382,10 @@ export default function App() {
     const look = setInterval(() => { if (heldRanOut()) clearKept(); }, 30_000);
     return () => clearInterval(look);
   }, [keptCooking]);
+  // The copy for the Messages app is deleted whenever the signed-out screen shows, and while the cover is up (shareCards.js).
+  const signedOutScreen = auth.user === null;
+  useEffect(() => { setShareCovered(Boolean(cover)); }, [cover]);
+  useEffect(() => { if (signedOutScreen || cover) clearSharePicture(); }, [signedOutScreen, cover]);
   const hideShown = hideOn && !isBrowserDemo;
   usePanicKey(hideShown && userId !== null && !cover, hide);
 

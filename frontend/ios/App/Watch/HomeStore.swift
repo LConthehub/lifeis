@@ -72,8 +72,10 @@ struct HomeState: Codable, Equatable {
     var next: [HomeNext]?
     /// "names" or "counts". Anything but "names" is treated as "counts".
     var faceWords: String?
+    /// The day (the iPhone's own date, "2026-12-18") that `today` and the dinner were made for. Optional, so an older picture still decodes.
+    var day: String?
 
-    static let empty = HomeState(at: 0, groceries: [], today: [], words: nil, pantry: nil, projects: nil, who: nil, next: nil, faceWords: nil)
+    static let empty = HomeState(at: 0, groceries: [], today: [], words: nil, pantry: nil, projects: nil, who: nil, next: nil, faceWords: nil, day: nil)
 }
 
 /// The copy kept for the watch face. WatchFace/WatchFace.swift reads the same shape (it has its own copy of this
@@ -83,6 +85,8 @@ struct FaceCopy: Codable {
     var faceWords: String
     var next: [HomeNext]
     var dinner: String?
+    /// The day the dinner is for (the iPhone's date). The face shows the dinner only on that day.
+    var day: String?
     var words: [String: String]
 }
 
@@ -203,6 +207,7 @@ final class HomeStore: ObservableObject {
             // Titles never reach the face unless the person chose names.
             next: (picture.next ?? []).map { HomeNext(at: $0.at, text: names ? $0.text : nil) },
             dinner: dinner,
+            day: picture.day,
             words: words
         )
         if let defaults = UserDefaults(suiteName: "group.living.lifeis.app.watch"),

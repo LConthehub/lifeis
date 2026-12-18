@@ -58,17 +58,29 @@ class MessagesViewController: MSMessagesAppViewController {
     private func refresh(openCard: Bool) {
         let conversation = activeConversation
         model.localId = conversation?.localParticipantIdentifier.uuidString ?? ""
-        model.picture = SharePicture.load()
+        let loaded = SharePicture.load()
+        if let found = loaded, found.isStale {
+            // Too old to use: nothing is offered, and the screen asks the person to open Life Is.
+            model.picture = nil
+            model.stale = true
+            model.staleWords = found.words
+        } else {
+            model.picture = loaded
+            model.stale = false
+            model.staleWords = nil
+        }
         if let selected = conversation?.selectedMessage,
            let url = selected.url,
            let card = Card.from(url: url) {
             selectedSession = selected.session
+            model.fromMe = (selected.senderParticipantIdentifier == conversation?.localParticipantIdentifier)
             model.card = card
             if openCard && presentationStyle == .compact {
                 requestPresentationStyle(.expanded)
             }
         } else {
             selectedSession = nil
+            model.fromMe = false
             model.card = nil
         }
     }

@@ -10,13 +10,19 @@ final class ShareModel: ObservableObject {
     @Published var localId: String = ""
     /// Card ids whose button was tapped in this session of the extension.
     @Published var saved: Set<String> = []
+    /// True when the picture in the shared space is more than 24 hours old: it is not used, and the screen asks the person to open Life Is.
+    @Published var stale: Bool = false
+    /// The words of that old picture, so the line can still be in the app's language.
+    var staleWords: [String: String]? = nil
+    /// True when the opened card was sent by this person on this phone. Any other card came from outside and shows no wording that vouches for it.
+    @Published var fromMe: Bool = false
 
     var onCompose: (Card) -> Void = { _ in }
     var onReply: (Card) -> Void = { _ in }
     var onExpand: () -> Void = { }
 
     var words: ShareWords {
-        return ShareWords(table: picture?.words ?? [:])
+        return ShareWords(table: picture?.words ?? staleWords ?? [:])
     }
 
     /// Leaves a note for Life Is and remembers that this card's button was tapped. Needs the picture's owner stamp.
@@ -40,7 +46,7 @@ struct RootView: View {
         } else if let picture = model.picture {
             HomeView(model: model, picture: picture)
         } else {
-            OffView(words: model.words)
+            OffView(words: model.words, stale: model.stale)
         }
     }
 }
@@ -48,10 +54,11 @@ struct RootView: View {
 /// With the switch off in Life Is (or nobody signed in): one line.
 struct OffView: View {
     let words: ShareWords
+    var stale: Bool = false
 
     var body: some View {
         VStack {
-            Text(words.off)
+            Text(stale ? words.stale : words.off)
                 .multilineTextAlignment(.center)
                 .padding()
         }
@@ -191,7 +198,6 @@ struct EventPicker: View {
     private func makeEventCard(_ item: PictureEvent) -> Card {
         var card = Card(kind: "event", title: cutText(item.title ?? "", 80))
         card.wh = cutText(item.when ?? "", 80)
-        card.pl = cutText(item.place ?? "", 80)
         return card
     }
 }
@@ -344,7 +350,7 @@ struct CardView: View {
 
     @ViewBuilder
     private func listBody(_ words: ShareWords) -> some View {
-        Section(header: Text(card.ti), footer: Text(words.readOnly)) {
+        Section(header: Text(card.ti), footer: Text(note(words.readOnly))) {
             ForEach(Array(card.ln.enumerated()), id: \.offset) { _, line in
                 Text(line)
             }
@@ -352,6 +358,11 @@ struct CardView: View {
                 Text(words.andMore(card.more)).foregroundColor(.secondary)
             }
         }
+    }
+
+    /// A line of reassurance, only on a card this person sent. A card that came from outside says nothing about itself.
+    private func note(_ text: String) -> String {
+        return model.fromMe ? text : ""
     }
 
     @ViewBuilder
@@ -367,7 +378,7 @@ struct CardView: View {
                 Text(words.andMore(card.more)).foregroundColor(.secondary)
             }
         }
-        Section(header: Text(words.steps), footer: Text(words.readOnly)) {
+        Section(header: Text(words.steps), footer: Text(note(words.readOnly))) {
             ForEach(Array(card.st.enumerated()), id: \.offset) { index, line in
                 Text(String(index + 1) + ". " + line)
             }
@@ -379,13 +390,10 @@ struct CardView: View {
 
     @ViewBuilder
     private func eventBody(_ words: ShareWords) -> some View {
-        Section(footer: Text(words.readOnly)) {
+        Section(footer: Text(note(words.readOnly))) {
             Text(card.ti).font(.headline)
             if !card.wh.isEmpty {
                 Text(card.wh)
-            }
-            if !card.pl.isEmpty {
-                Text(card.pl)
             }
         }
     }
@@ -417,7 +425,9 @@ struct CardView: View {
     private func winnerTitle() -> String? {
         guard let who = model.picture?.who, !who.isEmpty else { return nil }
         guard let index = card.winnerIndex(), index < card.opts.count else { return nil }
-        return card.opts[index]
+        // The same 40 character cut the page applies, so the button shows exactly what will be added.
+        let shown = cutText(card.opts[index], 40)
+        return shown.isEmpty ? nil : shown
     }
 
     @ViewBuilder
@@ -484,7 +494,7 @@ struct CardView: View {
 
     @ViewBuilder
     private func grabBody(_ words: ShareWords) -> some View {
-        Section(header: Text(words.grab), footer: Text(words.grabNote)) {
+        Section(header: Text(words.grab), footer: Text(note(words.grabNote))) {
             Text(card.ti).font(.headline)
             if card.got {
                 HStack {

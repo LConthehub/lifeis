@@ -33,8 +33,21 @@
  * mode the `next` items carry only their time (no `text` at all), so no title can reach the face. The empty picture
  * sent on sign-out has an empty `next` and "counts".
  *
+ * `day`: the picture also says which day it was made for (the phone's own date, YYYY-MM-DD, the same as `today` here).
+ * The watch face drops the dinner line when that is not the watch's today, and shows only counts (no titles, no dinner)
+ * when the copy is more than 3 hours old.
+ *
+ * How often things are read (each is a quiet background request, X-Background, so it shows nothing and does not count
+ * as the person using Life Is): the grocery list, today's plan and the pantry every 30 seconds while the page shows;
+ * the reminders setting, the calendar and each event's "just me" flag at most every 5 minutes; the projects list every
+ * 30 seconds, but a project's own steps (GET /api/projects/:id) only when its row in the list changed since last time.
+ * Coming back to the front, and anything that arrives from the watch, read the affected parts again at once.
+ *
+ * Covered: when the app's cover goes up, the signed-in page is taken away, so this stops (and hands the watch the empty
+ * picture, see below); nothing new is read or sent until the person uncovers and the page starts again.
+ *
  * In a browser, where the app is only tried out, a test can hand in window.lifeisTryWatch (with showHome and
- * addListener), as for the cooking remote.
+ * addListener), as for the cooking remote. It may also set homeEvery and faceEvery (milliseconds) to look sooner.
  *
  * Compiled in the cloud only; not yet tried on a real iPhone and watch.
  */
@@ -47,6 +60,8 @@ const quietly = (params) => ({ headers: { 'X-Background': '1' }, quiet: true, ..
 const DAY = 24 * 60 * 60 * 1000;
 /** How often the picture is looked at again while the page is showing. It is sent only if it changed. */
 const EVERY = 30_000;
+/** How often the reminders setting, the calendar and the events' "just me" flags are read again. */
+const FACE_EVERY = 5 * 60_000;
 const randomHex = () => Array.from(crypto.getRandomValues(new Uint8Array(16)), (b) => b.toString(16).padStart(2, '0')).join('');
 /** A random stamp for this person on this phone. It is not the person's id. The watch sends it back with everything it queues. */
 function stampFor(userId) {
@@ -126,18 +141,27 @@ const MOST_STEPS = 3;
  * This person's open projects that still have a step to do, as the Projects page's own addresses give them. `read` is
  * an axios-style get. Names and step texts only: no notes, costs, dates or pictures.
  */
-async function openProjects(read) {
+async function openProjects(read, kept = null) {
   const { data: list } = await read('/api/projects');
   const open = (Array.isArray(list) ? list : [])
     .filter((p) => p && !['done', 'dropped'].includes(p.status) && Number(p.steps_total) > Number(p.steps_done))
     .slice(0, MOST_PROJECTS);
   const found = [];
+  const next = new Map();
   for (const p of open) {
-    const { data } = await read(`/api/projects/${p.id}`);
-    const steps = (Array.isArray(data?.steps) ? data.steps : []).filter((x) => x && !x.done_on).slice(0, MOST_STEPS)
-      .map((x) => ({ id: Number(x.id), text: cut(x.text, 80) }));
+    const row = JSON.stringify(p);
+    const before = kept?.get(p.id);
+    let steps;
+    if (before && before.row === row) steps = before.steps;   // the list row did not change: keep the steps from last time
+    else {
+      const { data } = await read(`/api/projects/${p.id}`);
+      steps = (Array.isArray(data?.steps) ? data.steps : []).filter((x) => x && !x.done_on).slice(0, MOST_STEPS)
+        .map((x) => ({ id: Number(x.id), text: cut(x.text, 80) }));
+    }
+    next.set(p.id, { row, steps });
     if (steps.length) found.push({ id: Number(p.id), name: cut(p.name, 60), steps });
   }
+  if (kept) { kept.clear(); next.forEach((value, key) => kept.set(key, value)); }
   return found;
 }
 
@@ -155,6 +179,7 @@ export function homePicture(list, meals, today, pantry = [], who = null, face = 
   const pantryOut = [...sorted.filter((x) => x.p.low).sort(byName), ...sorted.filter((x) => !x.p.low).sort(byName)].slice(0, MOST_LINES);
   return {
     at: Date.now(),
+    day: today,
     ...(who ? { who } : {}),
     groceries: ordered.map((g) => ({
       id: Number(g.id),
@@ -211,6 +236,10 @@ export function startWatchHome({ putAway = true, userId = 'none' } = {}) {
     try { sessionStorage.setItem(appliedKey, JSON.stringify(kept)); } catch { /* kept here only */ }
   };
   const justMe = new Map();   // an event's id -> { until, hidden: true when it is marked "just me" or could not be read }
+  const projectRows = new Map();   // a project's id -> { row (its list entry as text), steps }: its steps are read again only when the row changed
+  let faceKept = { at: 0, value: { next: [], names: false } };   // the last reminders setting and calendar read
+  let again = true;   // the next send reads the face and the projects afresh (the page came to the front, or the watch sent something)
+  const faceEvery = Number.isFinite(link.faceEvery) && link.faceEvery >= 100 ? link.faceEvery : FACE_EVERY;
   const get = (address, params) => { if (stopped) throw STOP; return axios.get(address, quietly(params)); };
   const post = (address, body) => { if (stopped) throw STOP; return axios.post(address, body, quietly()); };
   const put = (address, body) => { if (stopped) throw STOP; return axios.put(address, body, quietly()); };
@@ -224,7 +253,17 @@ export function startWatchHome({ putAway = true, userId = 'none' } = {}) {
   const empty = () => homePicture([], [], dayText(new Date()), [], who, null, []);
 
   /** What is next on the watch face: { next, names }. Nothing (and counts only) when the calendar or setting cannot be read. */
-  async function faceFor() {
+  async function faceFor(fresh) {
+    if (!fresh && faceKept.at > 0 && Date.now() - faceKept.at < faceEvery) {
+      const now = Date.now();
+      return { names: faceKept.value.names, next: faceKept.value.next.filter((x) => x.at > now) };   // what passed drops off
+    }
+    const found = await faceRead();
+    faceKept = { at: Date.now(), value: found };
+    return found;
+  }
+
+  async function faceRead() {
     let names = false;
     try { names = saying((await axios.get('/api/reminders', quietly())).data?.settings); } catch { /* private */ }
     let next = [];
@@ -258,9 +297,14 @@ export function startWatchHome({ putAway = true, userId = 'none' } = {}) {
     try { meals = (await axios.get('/api/kitchen/plan', quietly({ start: today, days: 1 }))).data; } catch { /* no plan to show */ }
     let pantry = [];
     try { pantry = (await axios.get('/api/kitchen/pantry', quietly({ look: 1 }))).data.items; } catch { /* no pantry to show */ }
-    const face = await faceFor();
+    const fresh = again;
+    again = false;
+    const face = await faceFor(fresh);
     let projects = null;   // no key at all when the projects could not be read
-    try { projects = await openProjects((address) => axios.get(address, quietly())); } catch { /* no projects to show */ }
+    try {
+      if (fresh) projectRows.clear();
+      projects = await openProjects((address) => axios.get(address, quietly()), projectRows);
+    } catch { /* no projects to show */ }
     if (stopped) return;
     await show(homePicture(list, meals, today, pantry, who, face, projects), force);
   }
@@ -317,10 +361,11 @@ export function startWatchHome({ putAway = true, userId = 'none' } = {}) {
     if (typeof message.who !== 'string' || message.who !== who) return;   // queued for someone else, or by an older watch app
     const at = Number(message.at);
     if (!Number.isFinite(at) || Date.now() - at > DAY) return;   // too old to trust
+    again = true;   // whatever the watch did, the affected part is read again at once
     line = line.then(() => apply(message)).catch(() => {}).then(() => send(true));
   };
 
-  const showing = () => { if (typeof document === 'undefined' || document.visibilityState === 'visible') send(true); };
+  const showing = () => { if (typeof document === 'undefined' || document.visibilityState === 'visible') { again = true; send(true); } };
   if (typeof document !== 'undefined') document.addEventListener('visibilitychange', showing);
   const stopListening = onWatch(heard);
   // Changes made on the phone reach the watch: look again every so often while the page shows, and send only if it changed.

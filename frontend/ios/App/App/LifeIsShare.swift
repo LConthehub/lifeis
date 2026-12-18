@@ -12,7 +12,7 @@ import Capacitor
 ///
 /// The picture is a plain copy on the phone, so the pages call setPicture only while the person has turned
 /// "Messages cards" on in Settings, and call clear() when it goes off or they sign out. Nothing is sent anywhere
-/// from here: the Messages extension reads the same defaults.
+/// from here: the Messages extension reads the same defaults. The extension ignores a picture older than 24 hours.
 /// Not yet tried on a real iPhone. The App Group must exist and be ticked on both app ids. See docs/iphone.md.
 @objc(LifeIsShare)
 public class LifeIsShare: CAPPlugin, CAPBridgedPlugin {
@@ -28,6 +28,11 @@ public class LifeIsShare: CAPPlugin, CAPBridgedPlugin {
     private static let group = "group.living.lifeis.app"
     private static let key = "sharePicture"
     private static let actionsKey = "shareActions"
+
+    /// One queue for every read and remove of the notes inside this app, so a read and its remove are one step. (The
+    /// Messages app is another program: a note it writes in the instant between this read and this remove is lost. That
+    /// is a missed button, never a wrong change.)
+    private static let queue = DispatchQueue(label: "living.lifeis.share.actions")
 
     private func space() -> UserDefaults? {
         return UserDefaults(suiteName: LifeIsShare.group)
@@ -47,18 +52,22 @@ public class LifeIsShare: CAPPlugin, CAPBridgedPlugin {
     }
 
     @objc func clear(_ call: CAPPluginCall) {
-        space()?.removeObject(forKey: LifeIsShare.key)
-        space()?.removeObject(forKey: LifeIsShare.actionsKey)
+        LifeIsShare.queue.sync {
+            self.space()?.removeObject(forKey: LifeIsShare.key)
+            self.space()?.removeObject(forKey: LifeIsShare.actionsKey)
+        }
         call.resolve()
     }
 
     /// takeActions() answers { actions: [...] }: the notes the Messages app left (a button the person tapped), and
     /// removes them from the shared defaults in the same step. The pages check every one before doing anything.
     @objc func takeActions(_ call: CAPPluginCall) {
-        var found: [Any] = []
-        if let defaults = space() {
-            found = defaults.array(forKey: LifeIsShare.actionsKey) ?? []
+        let found: [Any] = LifeIsShare.queue.sync { () -> [Any] in
+            guard let defaults = self.space() else { return [] }
+            defaults.synchronize()
+            let list: [Any] = defaults.array(forKey: LifeIsShare.actionsKey) ?? []
             defaults.removeObject(forKey: LifeIsShare.actionsKey)
+            return list
         }
         call.resolve(["actions": found])
     }

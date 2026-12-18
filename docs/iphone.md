@@ -318,7 +318,7 @@ In a chat, the person opens the app drawer, picks "Life Is" and sends one of fiv
   how many lines. Opened, it shows the lines, read only.
 - **A recipe**: the title; opened, the ingredients and steps, read only.
 - **An event**: title, day and time. Opened, the same, read only. There is no "add to my calendar" button yet. Events
-  have no place field in Life Is, so the place line stays empty for now.
+  have no place field in Life Is, so neither the picture nor the card has one.
 - **Dinner vote**: the sender picks 2 to 4 meals (this week's planned meals, then recent recipes, by title). The card
   says "What's for dinner?". Anyone in the chat who has Life Is opens it and taps a choice. That puts the card back
   in the message box with the tally (same `MSSession`, so the bubble updates in place). One vote per person, keyed by
@@ -340,7 +340,11 @@ until the person next opens Life Is.
   holds; with no picture (switch off) neither button shows. The stamp is the same random value `watchHome.js` uses
   (`localStorage` key `lifeis.watchWho.<user id>`), so one person has one stamp on a phone.
 - `LifeIsShare.takeActions()` answers `{ actions }` and removes them in one step; `clear()` removes `shareActions` too.
-  (A note written in the same instant as the take could be lost; that is a missed button, not a wrong change.)
+  In the app the read and the remove are one step on one queue. A note the Messages app writes (it is another program) in
+  the instant between that read and that remove could still be lost; that is a missed button, not a wrong change.
+  The page keeps a note it could not deal with (a network error, a 401, 408, 429 or 5xx) in a small list in
+  `localStorage` (`lifeis.sharePending.<stamp>`, at most 20, each at most 24 hours from its `at`) and tries it again on
+  the next pass. A note is forgotten only when it worked or was refused for good (another 4xx, or nothing to do).
 - `shareCards.js` takes the notes when the app starts, when the page shows again and once a minute while it shows,
   never while the switch is off. Each one is checked like the watch's: `who` is this person's stamp, `at` within 24
   hours (and not in the future), not stopped, not applied already (kept for a remount), quiet background requests, and
@@ -373,7 +377,21 @@ Settings, under Connections. It is off by default, kept per phone (in the app's 
 Android), and shown only in the iPhone app. Before it can be turned on, the screen says what is copied (the grocery
 list, the lists they made, this week's planned meals, events for the next 2 weeks, the 25 most recently changed
 recipes), that the copy stays on this iPhone where the Messages app can read it, and that a card goes only to the chat
-it is sent to, through Apple's Messages. Turning it off, or signing out (or covering the app), deletes the copy.
+it is sent to, through Apple's Messages, and that a card button changes Life Is only after the tap. Turning it off, or
+signing out (or covering the app), deletes the copy. So does every start of the app that shows the signed-out screen or
+has the switch off, and a different person signing in (deleted before the new copy is made). The extension also ignores
+a picture whose `at` is more than 24 hours old and says "Open Life Is to bring your cards up to date." (in the words
+of that old picture, English if it has none). The page makes the picture at most once every 5 minutes (at once when the
+switch goes on or an action was applied), keeps recipe and event details in memory for 10 minutes, and uses quiet
+`X-Background` requests only (no spinner, no error bar, not counted as use for the idle sign-out). While the cover is
+up (`setShareCovered` in `shareCards.js`, called from `App.jsx`) nothing is read, written or applied.
+
+A card opened from a message is outside data. `Card.from(url:)` refuses an address over 6000 characters before decoding,
+ignores unknown kinds, and cuts everything: at most 150 lines, 100 steps, 4 choices and 50 votes, titles to 80
+characters, lines to 120; a vote counts only for a choice that exists, one per key (keys cut to 64). "Put the winner on
+tonight's plan" shows the exact title that will be added (cut to 40 in Swift) and the page refuses a title over 40. A card
+that this person did not send shows the plain system look, without the "Read only. Your own copy in Life Is is not
+changed." line.
 
 Left out of the copy: events marked "just me", and lists that belong to someone else. Everything is read through the
 app's own addresses as the signed-in person: `GET /api/kitchen/grocery`, `/api/media/lists` and

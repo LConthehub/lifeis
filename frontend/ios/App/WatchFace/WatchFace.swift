@@ -26,9 +26,10 @@ struct FaceCopy: Codable {
     var faceWords: String
     var next: [FaceItem]
     var dinner: String?
+    var day: String?
     var words: [String: String]
 
-    static let empty = FaceCopy(at: 0, faceWords: "counts", next: [], dinner: nil, words: [:])
+    static let empty = FaceCopy(at: 0, faceWords: "counts", next: [], dinner: nil, day: nil, words: [:])
 }
 
 enum FaceStore {
@@ -75,13 +76,31 @@ struct FaceEntry: TimelineEntry {
     }
 }
 
+/// How old the copy may be before the face shows counts only (no titles, no dinner), in milliseconds: 3 hours.
+private let faceStaleAfter: Double = 3 * 60 * 60 * 1000
+
+/// The date as "2026-12-18" on the watch's own calendar, to compare with the day the copy was made for.
+private func dayText(_ date: Date) -> String {
+    let formatter = DateFormatter()
+    formatter.locale = Locale(identifier: "en_US_POSIX")
+    formatter.calendar = Calendar.current
+    formatter.timeZone = TimeZone.current
+    formatter.dateFormat = "yyyy-MM-dd"
+    return formatter.string(from: date)
+}
+
 private func entryFor(_ copy: FaceCopy, at date: Date) -> FaceEntry {
-    let names = copy.faceWords == "names"
+    // The rules are applied for the entry's own time, not only for now: a copy that is 3 hours old by then shows counts only,
+    // and the dinner shows only on the day the copy was made for.
+    let age = date.timeIntervalSince1970 * 1000 - copy.at
+    let fresh = copy.at > 0 && age <= faceStaleAfter
+    let names = copy.faceWords == "names" && fresh
+    let sameDay = copy.day != nil && copy.day == dayText(date)
     let ahead = copy.next
         .map { FaceThing(date: Date(timeIntervalSince1970: $0.at / 1000), text: names ? $0.text : nil) }
         .filter { $0.date > date }
         .sorted { $0.date < $1.date }
-    return FaceEntry(date: date, names: names, things: ahead, dinner: names ? copy.dinner : nil, words: copy.words)
+    return FaceEntry(date: date, names: names, things: ahead, dinner: (names && sameDay) ? copy.dinner : nil, words: copy.words)
 }
 
 struct FaceProvider: TimelineProvider {
@@ -102,11 +121,17 @@ struct FaceProvider: TimelineProvider {
             let moment = Date(timeIntervalSince1970: item.at / 1000)
             if moment > now && !moments.contains(moment) { moments.append(moment) }
         }
+        let hour = now.addingTimeInterval(3600)
+        let midnight = Calendar.current.nextDate(after: now, matching: DateComponents(hour: 0, minute: 0), matchingPolicy: .nextTime) ?? hour
+        // Also one entry when the copy turns 3 hours old (titles and dinner go) and one at midnight (the dinner is for another day).
+        if copy.at > 0 {
+            let staleAt = Date(timeIntervalSince1970: (copy.at + faceStaleAfter) / 1000)
+            if staleAt > now && !moments.contains(staleAt) { moments.append(staleAt) }
+        }
+        if midnight > now && !moments.contains(midnight) { moments.append(midnight) }
         moments.sort()
         let entries = moments.prefix(12).map { entryFor(copy, at: $0) }
         // Look again at the next midnight or in an hour, whichever is sooner.
-        let hour = now.addingTimeInterval(3600)
-        let midnight = Calendar.current.nextDate(after: now, matching: DateComponents(hour: 0, minute: 0), matchingPolicy: .nextTime) ?? hour
         completion(Timeline(entries: Array(entries), policy: .after(min(hour, midnight))))
     }
 }
