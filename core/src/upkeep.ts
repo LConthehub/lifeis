@@ -129,7 +129,7 @@ export type Job = {
   last_done: { day: string; reading: number | null } | null;
   tag_list: TagRef[];
 };
-export type DoneResult = { job: Job; done: DoneRecord[]; to_buy: string[]; check_by_hand: string[] };
+export type DoneResult = { job: Job; done: DoneRecord[]; to_buy: string[]; check_by_hand: string[]; /** False when it was already done that day, so nothing was added. */ added: boolean };
 
 type JobRow = {
   id: number; owner_id: number; owner: string; name: string; activity: string | null; item_id: number | null;
@@ -785,8 +785,11 @@ export function upkeep(db: Db, viewer: number, clock: Clock = () => new Date()) 
       let doneId = 0;
       let cost: number | null = null;
       let row!: JobRow;
+      let sameDay = false;
       await atomic(db, async (tx) => {
         row = await seen(tx, id);
+        // A quick Done by an adult on a chore given to one household member counts for that member.
+        if (input.by_member == null && who?.kind === 'adult' && row.kind === 'chore' && row.assigned_member !== null) input = { ...input, by_member: row.assigned_member };
         // A bill's usual amount is what it cost, unless another is said.
         cost = input.cost_cents ?? (anchored(row.kind) ? row.amount_cents : null);
         // Done by someone without a sign-in: one of the household of whoever the job belongs to.
@@ -794,6 +797,13 @@ export function upkeep(db: Db, viewer: number, clock: Clock = () => new Date()) 
         if (input.by_member != null) {
           member = await tx.get('SELECT id, name FROM household_members WHERE id = ? AND (owner_id = ? OR shared = 1)', [input.by_member, row.owner_id]);
           if (!member) throw new Problem(404, "That person isn't in this household");
+        }
+        // A chore counts once a day for whoever it is credited to: another tap the same day adds no row and no points.
+        if (row.kind === 'chore') {
+          const already = member
+            ? await tx.get<{ id: number }>('SELECT id FROM upkeep_done WHERE job_id = ? AND day = ? AND done_member = ? LIMIT 1', [id, day, member.id])
+            : await tx.get<{ id: number }>('SELECT id FROM upkeep_done WHERE job_id = ? AND day = ? AND done_member IS NULL AND done_by IS ? LIMIT 1', [id, day, viewer]);
+          if (already) { sameDay = true; return; }
         }
         const made = await tx.run('INSERT INTO upkeep_done (job_id, day, done_by, done_member, done_name, reading, minutes, cost_cents, points, note, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
           [id, day, viewer, member?.id ?? null, member?.name ?? null, input.reading ?? null, input.minutes ?? null, cost, row.kind === 'chore' ? row.points : null, clean(input.note, 1000), now()]);
@@ -823,6 +833,7 @@ export function upkeep(db: Db, viewer: number, clock: Clock = () => new Date()) 
           if (item.low_at !== null && left <= item.low_at) runningLow.push(item.name);
         }
       });
+      if (sameDay) return { job: await whole(db, await seen(db, id)), done: await doneList(db, id), to_buy: [], check_by_hand: [], added: false };
       // Outside the job's own change, as each of these keeps its own: the shopping list, and spending.
       const toBuy: string[] = [];
       if (runningLow.length) {
@@ -838,7 +849,7 @@ export function upkeep(db: Db, viewer: number, clock: Clock = () => new Date()) 
         const entry = await money(db, viewer, clock).addEntry({ label: row.name, cents: cost, day, note: clean(input.note, 300), category_id: input.spend.category_id ?? null });
         await db.run('UPDATE upkeep_done SET money_entry_id = ? WHERE id = ?', [entry.id, doneId]);
       }
-      return { job: await whole(db, await seen(db, id)), done: await doneList(db, id), to_buy: toBuy, check_by_hand: checkByHand };
+      return { job: await whole(db, await seen(db, id)), done: await doneList(db, id), to_buy: toBuy, check_by_hand: checkByHand, added: true };
     },
 
     /** Take back a time it was marked done (its spending entry stays: that is changed in spending). */
