@@ -652,7 +652,7 @@ Is with an API key, over the same `/api/...` addresses the pages use. It changes
   when it opens (`CookingView.jsx`), never mid-cook. The kitchen's everyday pages show no trial banner; its paid tools (Prices, Plan 2 weeks,
   Preserving, Batches) show `AccessNote` inside their own sheet or page. The paid/free split by address is `PAID_KITCHEN` in `access.ts`.
 - Walk-throughs: also `free-recipes`
-- Tests: `core/tests/access.test.ts`
+- Tests: `core/tests/access.test.ts`, `core/tests/finishingAfterTrial.test.ts`, `server/tests/deviceFinishing.test.ts`
 - Walk-throughs: `trial`, `unlock`
 - Store words: `docs/store-listing.md`
 

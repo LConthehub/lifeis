@@ -151,7 +151,7 @@ export default {
   "Couldn't be read": 'No se pudo leer',
 
   // ---- After a free trial ----
-  'The free trial of this part of Life Is has ended. Everything you entered is still here to read and to back up. Unlocking Life Is ({1}, once) lets you change it again. Already bought it? Tap "Restore my purchase" in Settings.': 'La prueba gratis de esta parte de Life Is terminó. Todo lo que ingresaste sigue aquí para leerlo y respaldarlo. Desbloquear Life Is ({1}, una sola vez) te permite volver a cambiarlo. ¿Ya lo compraste? Toca "Recuperar mi compra" en Ajustes.',
+  'Your 14-day free trial of Life Is has ended. Everything you entered is still here to read and to back up. Finishing what is already here still works. Adding or changing needs the unlock ({1}, once). The kitchen by hand stays free. Already bought it? Tap "Restore my purchase" in Settings.': 'Tu prueba gratis de 14 días de Life Is terminó. Todo lo que ingresaste sigue aquí para leerlo y respaldarlo. Terminar lo que ya está aquí sigue funcionando. Agregar o cambiar necesita el desbloqueo ({1}, una sola vez). La cocina a mano sigue siendo gratis. ¿Ya lo compraste? Toca "Recuperar mi compra" en Ajustes.',
 
   // ---- A grocery line's note ----
   'you have {1}, in other units': 'tienes {1}, en otras unidades',
