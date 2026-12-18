@@ -62,6 +62,9 @@ final class CookStore: NSObject, ObservableObject, WCSessionDelegate, UNUserNoti
 
     private var askedToNotify = false
 
+    /// The grocery list and today's meals (HomeStore.swift). It shares this store's link to the iPhone.
+    let home = HomeStore()
+
     override init() {
         super.init()
         UNUserNotificationCenter.current().delegate = self
@@ -118,7 +121,7 @@ final class CookStore: NSObject, ObservableObject, WCSessionDelegate, UNUserNoti
 
     private func keep(_ changed: CookDish) {
         var dish = changed
-        dish.at = Date().timeIntervalSince1970 * 1000
+        dish.at = max(Date().timeIntervalSince1970 * 1000, changed.at + 1)
         if let i = state.dishes.firstIndex(where: { $0.id == dish.id }) { state.dishes[i] = dish }
         note = nil
         WKInterfaceDevice.current().play(.click)
@@ -181,17 +184,30 @@ final class CookStore: NSObject, ObservableObject, WCSessionDelegate, UNUserNoti
 
     func session(_ session: WCSession, activationDidCompleteWith activationState: WCSessionActivationState, error: Error?) {
         let kept = session.receivedApplicationContext["cook"] as? String
-        DispatchQueue.main.async { if let kept = kept { self.take(kept) } }
+        let keptHome = session.receivedApplicationContext["home"] as? String
+        DispatchQueue.main.async {
+            if let kept = kept { self.take(kept) }
+            if let keptHome = keptHome { self.home.take(keptHome) }
+            self.home.linkIsUp()
+        }
     }
 
     func session(_ session: WCSession, didReceiveApplicationContext applicationContext: [String: Any]) {
         let text = applicationContext["cook"] as? String
-        DispatchQueue.main.async { if let text = text { self.take(text) } }
+        let homeText = applicationContext["home"] as? String
+        DispatchQueue.main.async {
+            if let text = text { self.take(text) }
+            if let homeText = homeText { self.home.take(homeText) }
+        }
     }
 
     func session(_ session: WCSession, didReceiveMessage message: [String: Any]) {
         let text = message["cook"] as? String
-        DispatchQueue.main.async { if let text = text { self.take(text) } }
+        let homeText = message["home"] as? String
+        DispatchQueue.main.async {
+            if let text = text { self.take(text) }
+            if let homeText = homeText { self.home.take(homeText) }
+        }
     }
 
     // ---------- a tap on the wrist when a timer ends ----------

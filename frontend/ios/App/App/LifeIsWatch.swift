@@ -8,8 +8,11 @@ import WatchConnectivity
 ///   status()          answers { supported, paired, installed, reachable }
 ///   show({ cook })    hands the watch what cooking mode is showing: the open dishes, their steps and the timers,
 ///                     as one piece of JSON text. An empty list of dishes clears the watch.
+///   showHome({ home }) hands the watch the grocery list and today's meals (JSON text, see watchHome.js). The last
+///                     cook and home texts are both kept and always sent together.
 ///   event "fromWatch" what the person did on the watch: { kind: "place", id, step, cs, at } after Next step or
-///                     Back, or { kind: "timer", id, p, minutes } to start a step's timer.
+///                     Back, or { kind: "timer", id, p, minutes } to start a step's timer, or { kind: "grocery",
+///                     id, done, at } for a check, or { kind: "addGrocery", text, at } for a new line (both queued).
 ///
 /// Nothing goes anywhere but the person's own watch, over Apple's link between the two (WatchConnectivity).
 /// With no watch paired, or the watch app not installed, show() does nothing.
@@ -21,10 +24,15 @@ public class LifeIsWatch: CAPPlugin, CAPBridgedPlugin, WCSessionDelegate {
     public let pluginMethods: [CAPPluginMethod] = [
         CAPPluginMethod(name: "status", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "show", returnType: CAPPluginReturnPromise),
+        CAPPluginMethod(name: "showHome", returnType: CAPPluginReturnPromise),
     ]
 
-    /// What to show, kept until the link to the watch is up.
-    private var waiting: String?
+    /// The newest cooking picture and home picture (grocery list, today's meals). updateApplicationContext replaces
+    /// the whole dictionary, so both are kept here and always sent together.
+    private var cookText: String?
+    private var homeText: String?
+    /// Something new has not been sent yet (kept until the link to the watch is up).
+    private var waiting = false
 
     override public func load() {
         guard WCSession.isSupported() else { return }
@@ -54,21 +62,43 @@ public class LifeIsWatch: CAPPlugin, CAPBridgedPlugin, WCSessionDelegate {
             return
         }
         DispatchQueue.main.async {
-            self.waiting = text
+            self.cookText = text
+            self.waiting = true
             self.push()
             call.resolve()
         }
     }
 
-    /// Sends the newest picture. It is kept for the watch (the newest one replaces the one before), and also sent
-    /// at once when the watch app is open, so the step changes there without a wait.
+    @objc func showHome(_ call: CAPPluginCall) {
+        guard let text = call.getString("home") else {
+            call.reject("Nothing to show.")
+            return
+        }
+        DispatchQueue.main.async {
+            self.homeText = text
+            self.waiting = true
+            self.push()
+            call.resolve()
+        }
+    }
+
+    /// Sends the newest pictures. They are kept for the watch (the newest ones replace the ones before), and also sent
+    /// at once when the watch app is open, so the step changes there without a wait. Both keys go every time.
     private func push() {
-        guard WCSession.isSupported(), let text = waiting else { return }
+        guard WCSession.isSupported(), waiting else { return }
         let session = WCSession.default
         guard session.activationState == .activated, session.isPaired, session.isWatchAppInstalled else { return }
-        waiting = nil
-        try? session.updateApplicationContext(["cook": text])
-        if session.isReachable { session.sendMessage(["cook": text], replyHandler: nil, errorHandler: nil) }
+        var context: [String: Any] = [:]
+        if let cook = cookText { context["cook"] = cook }
+        if let home = homeText { context["home"] = home }
+        guard !context.isEmpty else { return }
+        do {
+            try session.updateApplicationContext(context)
+            waiting = false   // forgotten only once it was handed over
+        } catch {
+            return   // kept, and tried again when the link changes or the next picture comes
+        }
+        if session.isReachable { session.sendMessage(context, replyHandler: nil, errorHandler: nil) }
     }
 
     private func tell(_ message: [String: Any]) {
@@ -87,6 +117,16 @@ public class LifeIsWatch: CAPPlugin, CAPBridgedPlugin, WCSessionDelegate {
         }
     }
 
+    /// The watch app was installed or paired, or the person switched watches: send the newest pictures again.
+    public func sessionWatchStateDidChange(_ session: WCSession) {
+        DispatchQueue.main.async { self.waiting = true; self.push() }
+    }
+
+    /// The watch app was opened or closed: send the newest pictures again.
+    public func sessionReachabilityDidChange(_ session: WCSession) {
+        DispatchQueue.main.async { self.waiting = true; self.push() }
+    }
+
     public func sessionDidBecomeInactive(_ session: WCSession) {}
 
     /// The person switched to another watch: start the link again for the new one.
@@ -96,6 +136,11 @@ public class LifeIsWatch: CAPPlugin, CAPBridgedPlugin, WCSessionDelegate {
 
     public func session(_ session: WCSession, didReceiveMessage message: [String: Any]) {
         DispatchQueue.main.async { self.tell(message) }
+    }
+
+    /// Checks and added grocery lines from the watch: queued by the system, so they arrive even when this app was closed.
+    public func session(_ session: WCSession, didReceiveUserInfo userInfo: [String: Any]) {
+        DispatchQueue.main.async { self.tell(userInfo) }
     }
 
     public func session(_ session: WCSession, didReceiveApplicationContext applicationContext: [String: Any]) {

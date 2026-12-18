@@ -1,0 +1,146 @@
+import Foundation
+import SwiftUI
+import WatchConnectivity
+import WatchKit
+
+/// What the iPhone hands the watch besides cooking: the grocery list and today's planned meals, with the words the
+/// watch shows (in the app's language). Made by frontend/src/device/watchHome.js from what Life Is already shows
+/// this person. The watch keeps only the last picture, in memory, and sends checks and added lines back to the iPhone.
+
+struct HomeLine: Codable, Equatable, Identifiable {
+    let id: Int
+    var text: String
+    var done: Bool
+    /// The aisle the line is under, if the iPhone sent one.
+    let group: String?
+}
+
+struct HomeMeal: Codable, Equatable, Identifiable {
+    /// "Dinner", or the person's own name for the meal.
+    let label: String
+    let title: String
+    var id: String { label + "|" + title }
+}
+
+struct HomeState: Codable, Equatable {
+    var at: Double
+    var groceries: [HomeLine]
+    var today: [HomeMeal]
+    var words: [String: String]?
+
+    static let empty = HomeState(at: 0, groceries: [], today: [], words: nil)
+}
+
+/// A group of grocery lines under one heading (the heading is nil when the iPhone sent no aisles).
+struct HomeGroup: Identifiable {
+    let name: String?
+    let lines: [HomeLine]
+    var id: String { name ?? "" }
+}
+
+/// A check made here that the iPhone has not shown back yet.
+private struct LocalCheck {
+    var done: Bool
+    var at: Double
+}
+
+final class HomeStore: ObservableObject {
+    @Published var state = HomeState.empty
+    /// A short line for the person, such as "Saved. Your iPhone gets it when Life Is opens."
+    @Published var note: String?
+
+    private var checks: [Int: LocalCheck] = [:]
+    /// Things to send that could not be queued yet because the link was not up.
+    private var unsent: [[String: Any]] = []
+
+    func word(_ key: String, _ english: String) -> String {
+        state.words?[key] ?? english
+    }
+
+    private func nowMs() -> Double {
+        Date().timeIntervalSince1970 * 1000
+    }
+
+    // ---------- what is shown ----------
+
+    /// The lines as shown: the iPhone's picture, with checks made here that it has not confirmed yet.
+    var lines: [HomeLine] {
+        state.groceries.map { line in
+            var shown = line
+            if let mine = checks[line.id] { shown.done = mine.done }
+            return shown
+        }
+    }
+
+    /// Lines still to buy, in groups the way the iPhone sent them (aisles in the order they first appear).
+    var open: [HomeGroup] {
+        let left = lines.filter { !$0.done }
+        var names: [String?] = []
+        for line in left where !names.contains(where: { $0 == line.group }) {
+            names.append(line.group)
+        }
+        return names.map { name in HomeGroup(name: name, lines: left.filter { $0.group == name }) }
+    }
+
+    var checked: [HomeLine] {
+        lines.filter { $0.done }
+    }
+
+    // ---------- from the iPhone ----------
+
+    func take(_ text: String) {
+        guard let data = text.data(using: .utf8), let new = try? JSONDecoder().decode(HomeState.self, from: data) else { return }
+        guard new.at >= state.at else { return }   // an older picture that arrived late
+        // A check the iPhone now shows, or one that is old, no longer needs holding here.
+        let now = nowMs()
+        for (id, mine) in checks {
+            let seen = new.groceries.first(where: { $0.id == id })
+            if seen == nil || seen?.done == mine.done || now - mine.at > 600_000 {
+                checks[id] = nil
+            }
+        }
+        state = new
+    }
+
+    // ---------- to the iPhone ----------
+
+    /// Checks a line off, or puts it back. It shows at once and is queued for the iPhone, which keeps it even when
+    /// the iPhone app is closed right now.
+    func toggle(_ line: HomeLine) {
+        let done = !line.done
+        let at = nowMs()
+        checks[line.id] = LocalCheck(done: done, at: at)
+        objectWillChange.send()
+        WKInterfaceDevice.current().play(.click)
+        queue(["kind": "grocery", "id": line.id, "done": done, "at": at])
+    }
+
+    /// Sends a line the person typed or dictated, to be added to the grocery list.
+    func add(_ text: String) {
+        let line = text.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !line.isEmpty else { return }
+        WKInterfaceDevice.current().play(.success)
+        queue(["kind": "addGrocery", "text": line, "at": nowMs()])
+    }
+
+    private func queue(_ info: [String: Any]) {
+        guard WCSession.isSupported() else { return }
+        let session = WCSession.default
+        if session.activationState == .activated {
+            session.transferUserInfo(info)
+            note = session.isReachable ? nil : word("waiting", "Saved. Your iPhone gets it when Life Is opens.")
+        } else {
+            unsent.append(info)
+            note = word("waiting", "Saved. Your iPhone gets it when Life Is opens.")
+        }
+    }
+
+    /// Called when the link to the iPhone comes up: sends what was waiting for it.
+    func linkIsUp() {
+        guard !unsent.isEmpty, WCSession.isSupported() else { return }
+        let session = WCSession.default
+        guard session.activationState == .activated else { return }
+        for info in unsent { session.transferUserInfo(info) }
+        unsent = []
+    }
+}

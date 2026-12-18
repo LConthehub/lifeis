@@ -108,6 +108,7 @@ import { SignInKindContext, useHideWhatRefuses } from './components/signInKind';
 import { asset, isBrowserDemo } from './browserDemo.js';
 import { CoverScreen, IdleNotice, SignOutPending, useIdleGuard, usePanicKey } from './components/ScreenGuard';
 import CookingView from './components/CookingView';
+import { startWatchHome } from './device/watchHome';
 import { clearKept, heldRanOut, holdForSignOut, useHeldCooking, wipePlaces } from './cookingKeep';
 import { IDLE_NOTICE, coverState, finishSignOut, hideNowOn, markSignOutPending, onOtherTabs, resetUse, setCoverState, shield, signOutPending, tellOtherTabs } from './screenGuard';
 import { onDevice } from './where';
@@ -421,6 +422,9 @@ function Shell({ user, demo = false, onLogout, onHide = null }) {
   const [life, setLife] = useState(null);
   const loadLife = useCallback(() => { axios.get('/api/life').then(({ data }) => setLife(data)).catch(() => {}); }, []);
   useEffect(() => { loadLife(); }, [loadLife]);
+  // The Apple Watch's grocery list and today's meals (the iPhone app only; nothing happens anywhere else).
+  const watchKind = user.kind ?? 'adult';
+  useEffect(() => startWatchHome({ putAway: watchKind === 'adult' }), [user.id, watchKind]);
   // The ticker's lines are read again on each page, so they follow what changed.
   useEffect(() => { refreshTicker(); }, [pathname]);
   // The tab, and a screen reader, say which page this is: the page's own top heading, then the name.

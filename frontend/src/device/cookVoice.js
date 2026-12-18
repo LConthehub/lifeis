@@ -54,21 +54,23 @@ export function setCookVoiceOn(on) {
 }
 
 /**
- * Starts listening. `onHeard('next' | 'back')` is called for each command. Asks for the microphone and speech the
- * first time. Gives back how to stop. A refusal throws an Error in plain words.
+ * Starts listening. `onHeard('next' | 'back')` is called for each command. `onStopped()` is called if the device
+ * stops listening by itself (a phone call or another app took the microphone and it could not be started again).
+ * Asks for the microphone and speech the first time. Gives back how to stop. A refusal throws an Error in plain words.
  */
-export async function startCookVoice(onHeard) {
+export async function startCookVoice(onHeard, onStopped = () => {}) {
   const v = voice();
   const say = phrases();
   if (!v || !say) throw new Error(t("Voice isn't available on this device."));
   const handle = await v.addListener('heard', (m) => { if (m?.what === 'next' || m?.what === 'back') onHeard(m.what); });
+  const ended = await v.addListener('stopped', () => { handle?.remove?.(); ended?.remove?.(); onStopped(); });
   try {
     await v.start({ language: speechLanguage(), next: say.next, back: say.back });
   } catch (err) {
-    handle?.remove?.();
+    handle?.remove?.(); ended?.remove?.();
     throw new Error(err?.code === 'denied'
       ? t("Life Is isn't allowed to use the microphone and speech. You can allow both for Life Is in your phone's settings.")
       : t("Voice couldn't be started on this device."));
   }
-  return () => { handle?.remove?.(); Promise.resolve(v.stop()).catch(() => {}); };
+  return () => { handle?.remove?.(); ended?.remove?.(); Promise.resolve(v.stop()).catch(() => {}); };
 }

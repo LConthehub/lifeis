@@ -31,6 +31,9 @@ function watch() {
 /** Whether this is the iPhone app, where a watch could be listening. */
 export const watchOffered = () => Boolean(watch());
 
+/** The plugin (or the test stand-in) that talks to the watch, or null. Used by watchHome.js too. */
+export const watchLink = watch;
+
 const cut = (words, most) => { const s = String(words ?? ''); return s.length > most ? `${s.slice(0, most - 1)}…` : s; };
 const when = (iso) => { const ms = Date.parse(iso); return Number.isFinite(ms) ? ms : 0; };
 const headingBefore = (steps, position) => {

@@ -9,7 +9,7 @@ struct LifeIsOnWatch: App {
 
     var body: some Scene {
         WindowGroup {
-            CookScreen().environmentObject(store)
+            WatchRoot().environmentObject(store).environmentObject(store.home)
         }
     }
 }

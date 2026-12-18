@@ -1,0 +1,113 @@
+import SwiftUI
+
+/// The watch's pages, one under the other: Cooking (CookScreen.swift), Groceries and Today. Cooking comes first when
+/// a dish is open. Plain system look, no art. What they show is only what the iPhone last handed the watch.
+struct WatchRoot: View {
+    @EnvironmentObject var store: CookStore
+    /// 0 is Cooking, 1 is Groceries, 2 is Today.
+    @State private var page = 1
+
+    var body: some View {
+        TabView(selection: $page) {
+            CookScreen().tag(0)
+            GroceryScreen().tag(1)
+            TodayScreen().tag(2)
+        }
+        .tabViewStyle(.verticalPage)
+        // When a dish opens on the iPhone, the watch goes to it.
+        .onReceive(store.$shown) { shown in
+            if shown != nil { page = 0 }
+        }
+    }
+}
+
+/// The grocery list: lines still to buy first (under their aisles if the iPhone sent them), then the ones checked off.
+/// A tap checks a line off or puts it back. The text row at the top opens the watch's own entry (dictation or
+/// scribble, which is Apple's; Life Is does not listen) to add a line.
+struct GroceryScreen: View {
+    @EnvironmentObject var home: HomeStore
+    @State private var typed = ""
+
+    var body: some View {
+        List {
+            Section {
+                TextField(home.word("addTitle", "Add a grocery item"), text: $typed)
+                    .frame(minHeight: 44)
+                    .submitLabel(.done)
+                    .onSubmit {
+                        home.add(typed)
+                        typed = ""
+                    }
+            }
+            if let note = home.note {
+                Text(note).font(.footnote).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+            }
+            if home.lines.isEmpty {
+                Text(home.word("noGroceries", "The grocery list is empty."))
+                    .font(.body)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+            ForEach(home.open) { group in
+                Section(header: Text(group.name ?? home.word("groceries", "Groceries"))) {
+                    ForEach(group.lines) { line in
+                        GroceryRow(line: line)
+                    }
+                }
+            }
+            if !home.checked.isEmpty {
+                Section(header: Text(home.word("checked", "Checked off"))) {
+                    ForEach(home.checked) { line in
+                        GroceryRow(line: line)
+                    }
+                }
+            }
+        }
+    }
+}
+
+private struct GroceryRow: View {
+    @EnvironmentObject var home: HomeStore
+    let line: HomeLine
+
+    var body: some View {
+        Button(action: { home.toggle(line) }) {
+            HStack(spacing: 8) {
+                Image(systemName: line.done ? "checkmark.circle.fill" : "circle")
+                Text(line.text)
+                    .font(.body)
+                    .strikethrough(line.done)
+                    .foregroundStyle(line.done ? Color.secondary : Color.primary)
+                    .lineLimit(3)
+                    .multilineTextAlignment(.leading)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+            .frame(minHeight: 44, alignment: .leading)
+        }
+    }
+}
+
+/// Today's planned meals, names only: "Dinner: Slow Tomato Stew", or one short line when nothing is planned.
+struct TodayScreen: View {
+    @EnvironmentObject var home: HomeStore
+
+    var body: some View {
+        ScrollView {
+            VStack(alignment: .leading, spacing: 8) {
+                Text(home.word("today", "Today")).font(.footnote).bold().foregroundStyle(.secondary)
+                if home.state.today.isEmpty {
+                    Text(home.word("nothingToday", "Nothing planned for today."))
+                        .font(.body)
+                        .fixedSize(horizontal: false, vertical: true)
+                } else {
+                    ForEach(home.state.today) { meal in
+                        Text("\(meal.label): \(meal.title)")
+                            .font(.body)
+                            .fixedSize(horizontal: false, vertical: true)
+                    }
+                }
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .padding(.horizontal, 4)
+        }
+    }
+}

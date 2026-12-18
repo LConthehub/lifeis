@@ -203,11 +203,15 @@ function Cooking({ starts = [], onDone, signedOut = false }) {
     return () => { live = false; window.removeEventListener('lifeis-access', look); window.removeEventListener('online', look); };
   }, [signedOut, flushAll]);
 
-  /** Changes a dish, keeps its place, and sends it. */
-  const change = (id, make) => {
+  /**
+   * Changes a dish, keeps its place, and sends it. The time on a place only goes forward for a dish, even when a change came
+   * from a device whose clock is ahead (`at`, the time a watch made it), so the newest change always wins everywhere.
+   */
+  const change = (id, make, at = null) => {
     const was = dishesRef.current.find((d) => d.id === id);
     if (!was) return;
-    const next = { ...was, ...make(was), updatedAt: nowIso() };
+    const made = Math.max(at ?? Date.now(), when(was.updatedAt) + 1);
+    const next = { ...was, ...make(was), updatedAt: new Date(made).toISOString() };
     setList(dishesRef.current.map((d) => (d.id === id ? next : d)));
     if (signedOut || !whoRef.current) return;
     rememberPlace(whoRef.current.user, id, { place: placeOf(next), title: next.title, pending: true });
@@ -390,12 +394,13 @@ function Cooking({ starts = [], onDone, signedOut = false }) {
 
   // ---------- the watch, voice, and following another device ----------
 
-  latest.current = { act, change, drop, cook, setShowIng, setActiveId };
+  const pictureNow = () => (signedOut || loading ? nothingCooking() : watchPicture(dishesRef.current, activeId, cook.timers, (m) => t('Start {time} timer', { time: minutesWords(m) })));
+  latest.current = { act, change, drop, cook, setShowIng, setActiveId, pictureNow };
 
   // The iPhone app hands the watch what is showing, each time it changes. Signed out, or on leaving, the watch is cleared.
   useEffect(() => {
     if (!watchOffered()) return;
-    showOnWatch(signedOut || loading ? nothingCooking() : watchPicture(dishes, activeId, cook.timers, (m) => t('Start {time} timer', { time: minutesWords(m) })));
+    showOnWatch(pictureNow());
   }, [dishes, activeId, cook.timers, signedOut, loading]);
   useEffect(() => () => { if (watchOffered()) showOnWatch(nothingCooking()); }, []);
 
@@ -407,11 +412,11 @@ function Cooking({ starts = [], onDone, signedOut = false }) {
       const dish = dishesRef.current.find((d) => d.id === Number(m?.id));
       if (!dish) return;
       if (m.kind === 'place') {
-        if (!(Number(m.at) > when(dish.updatedAt))) return;
-        if (!dish.data.steps.some((s) => !s.is_heading && s.position === m.step)) return;
+        // Not followed (older than what is here, or a step the recipe does not have): the watch is shown what is here again.
+        if (!(Number(m.at) > when(dish.updatedAt)) || !dish.data.steps.some((s) => !s.is_heading && s.position === m.step)) { showOnWatch(now.pictureNow()); return; }
         const cs = Array.isArray(m.cs) ? m.cs.filter((n) => Number.isInteger(n) && n >= 0).sort((a, b) => a - b) : dish.cs;
         now.drop(); now.setShowIng(false); now.setActiveId(dish.id);
-        now.change(dish.id, () => ({ step: m.step, cs }));
+        now.change(dish.id, () => ({ step: m.step, cs }), Number(m.at));
       } else if (m.kind === 'timer') {
         const step = dish.data.steps.find((s) => !s.is_heading && s.position === m.p);
         const minutes = dish.recipe?.steps?.[m.p]?.timer_minutes;
@@ -426,17 +431,27 @@ function Cooking({ starts = [], onDone, signedOut = false }) {
     if (!voiceOn || signedOut) return undefined;
     let stop = null;
     let gone = false;
+    let turn = 0;        // each start has a number: an answer from an older start is ended, never kept
+    let starting = false;
+    const off = (words) => { if (gone) return; setVoiceOn(false); setCookVoiceOn(false); setVoiceSaid(words); };
     const begin = () => {
-      if (stop || gone || document.visibilityState !== 'visible') return;
-      stop = () => {};   // starting: a second call waits
-      startCookVoice((what) => { const { act: a } = latest.current; if (what === 'next') a.next(); else a.back(); })
-        .then((end) => { if (gone || document.visibilityState !== 'visible') { end(); stop = null; } else { stop = end; setVoiceSaid(''); } })
-        .catch((err) => { stop = null; if (!gone) { setVoiceOn(false); setCookVoiceOn(false); setVoiceSaid(err?.message || t("Voice couldn't be started on this device.")); } });
+      if (stop || starting || gone || document.visibilityState !== 'visible') return;
+      starting = true;
+      turn += 1;
+      const mine = turn;
+      startCookVoice(
+        (what) => { if (mine !== turn) return; const { act: a } = latest.current; if (what === 'next') a.next(); else a.back(); },
+        () => { if (mine === turn) { stop = null; off(t('Voice stopped. Tap Voice to turn it on again.')); } },   // the microphone was taken (a call, another app)
+      ).then((end) => {
+        starting = false;
+        if (gone || mine !== turn || document.visibilityState !== 'visible') { end(); if (!gone && document.visibilityState === 'visible') begin(); return; }
+        stop = end; setVoiceSaid('');
+      }).catch((err) => { starting = false; if (mine === turn) off(err?.message || t("Voice couldn't be started on this device.")); });
     };
-    const seen = () => { if (document.visibilityState === 'visible') begin(); else if (stop) { stop(); stop = null; } };
+    const seen = () => { if (document.visibilityState === 'visible') begin(); else { turn += 1; if (stop) { stop(); stop = null; } } };
     begin();
     document.addEventListener('visibilitychange', seen);
-    return () => { gone = true; document.removeEventListener('visibilitychange', seen); if (stop) stop(); };
+    return () => { gone = true; turn += 1; document.removeEventListener('visibilitychange', seen); if (stop) stop(); };
   }, [voiceOn, signedOut]);
   const voiceTap = () => {
     setVoiceSaid('');

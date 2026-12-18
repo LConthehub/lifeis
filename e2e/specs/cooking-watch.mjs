@@ -27,9 +27,9 @@ const standIns = () => {
     available: async () => ({ available: true }),
     start: async (asked) => { voice.starts += 1; voice.asked = asked; },
     stop: async () => { voice.stops += 1; },
-    addListener: async (name, handler) => { voice.listeners.push(handler); return { remove: () => { voice.listeners = voice.listeners.filter((h) => h !== handler); } }; },
+    addListener: async (name, handler) => { const one = { name, handler }; voice.listeners.push(one); return { remove: () => { voice.listeners = voice.listeners.filter((h) => h !== one); } }; },
   };
-  window.playVoice = { say: (what) => voice.listeners.forEach((h) => h({ what })), state: () => ({ starts: voice.starts, stops: voice.stops, asked: voice.asked, listening: voice.listeners.length }) };
+  window.playVoice = { say: (what) => voice.listeners.filter((h) => h.name === 'heard').forEach((h) => h.handler({ what })), taken: () => voice.listeners.filter((h) => h.name === 'stopped').forEach((h) => h.handler({})), state: () => ({ starts: voice.starts, stops: voice.stops, asked: voice.asked, listening: voice.listeners.length }) };
 };
 const context = await browser.newContext({ viewport: { width: 375, height: 812 } });
 await context.addInitScript(standIns);
@@ -118,6 +118,19 @@ const overflow = await page.evaluate(() => document.documentElement.scrollWidth 
 const short = await view.locator('button').evaluateAll((all) => all.filter((b) => b.getClientRects().length && getComputedStyle(b).visibility !== 'hidden').map((b) => [b.textContent.trim().slice(0, 24), Math.round(b.getBoundingClientRect().height)]).filter(([, h]) => h < 44));
 check('with Voice on the screen still fits a phone, and every button is 44px or taller', overflow && short.length === 0, JSON.stringify(short));
 
+// Two presses on the watch in a row, the second arriving after the phone answered the first: both are followed.
+const t0 = Date.now() + 2000;
+await page.evaluate(([id, a, b, at]) => { window.playWatch.send({ kind: 'place', id, step: a, cs: [], at }); window.playWatch.send({ kind: 'place', id, step: b, cs: [], at: at + 300 }); }, [stew.id, dish.steps[1].p, dish.steps[2].p, t0]);
+await wait(600);
+check('two quick presses on the watch both count, even when its clock is ahead of the phone', (await count()) === 'Step 3 of 4', await count());
+const shownBefore = await page.evaluate(() => window.playWatch.count());
+await page.evaluate(([id, a]) => window.playWatch.send({ kind: 'place', id, step: a, cs: [], at: 5 }), [stew.id, dish.steps[0].p]);
+await wait(400);
+check('a place that is not followed gets the watch a fresh picture, so it never stays out of step', (await page.evaluate(() => window.playWatch.count())) > shownBefore && (await last()).dishes[0].step === dish.steps[2].p);
+await view.getByRole('button', { name: 'Back', exact: true }).click(); await wait(400);
+check('a button on the phone still wins after the watch clock ran ahead', (await count()) === 'Step 2 of 4' && (await last()).dishes[0].at > t0 + 300, await count());
+await view.getByRole('button', { name: 'Next step', exact: true }).click(); await wait(400);
+
 // Leaving stops the microphone and clears the watch. Coming back, Voice is still on for this device.
 await view.getByRole('button', { name: 'Leave', exact: true }).click(); await wait(500);
 voice = await page.evaluate(() => window.playVoice.state());
@@ -126,9 +139,12 @@ check('and clears the watch', (await last()).dishes.length === 0);
 await page.getByRole('button', { name: 'Start cooking' }).click(); await wait(1200);
 voice = await page.evaluate(() => window.playVoice.state());
 check('Voice is remembered on this device: it listens again when cooking opens', voice.starts === 2 && (await voiceButton.innerText()).trim() === 'Voice on', JSON.stringify(voice));
+await page.evaluate(() => window.playVoice.taken()); await wait(400);
+check('if the microphone is taken away, the button goes back to "Voice" and one line says so', (await voiceButton.innerText()).trim() === 'Voice' && /Voice stopped/.test(await view.innerText()));
+await voiceButton.click(); await wait(300); await page.locator('[data-voice-ask]').getByRole('button', { name: 'Turn on Voice' }).click(); await wait(500);
 await voiceButton.click(); await wait(400);
 voice = await page.evaluate(() => window.playVoice.state());
-check('a tap on "Voice on" turns it off at once', voice.stops === 2 && (await voiceButton.innerText()).trim() === 'Voice' && (await view.locator('[data-voice-note]').count()) === 0, JSON.stringify(voice));
+check('a tap on "Voice on" turns it off at once', voice.stops >= 2 && (await voiceButton.innerText()).trim() === 'Voice' && (await view.locator('[data-voice-note]').count()) === 0, JSON.stringify(voice));
 
 // ---- A second device with the same dish open follows along ----
 const other = await browser.newContext({ viewport: { width: 1024, height: 768 }, storageState: await context.storageState() });

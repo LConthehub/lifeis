@@ -12,6 +12,8 @@ import AVFoundation
 ///                                         stop(). `next` and `back` are the phrases to hear, in that language.
 ///   stop()
 ///   event "heard"                         { what: "next" } or { what: "back" }
+///   event "stopped"                       listening ended by itself (a call or another app took the microphone)
+///                                         and could not be started again
 ///
 /// The sound never leaves the device: every request sets requiresOnDeviceRecognition, and start() refuses where
 /// the device cannot do that. Nothing that is heard is kept; only the two commands reach the pages.
@@ -29,6 +31,9 @@ public class LifeIsListen: CAPPlugin, CAPBridgedPlugin {
     private let engine = AVAudioEngine()
     private var recognizer: SFSpeechRecognizer?
     private var request: SFSpeechAudioBufferRecognitionRequest?
+    /// The microphone hands sound over on its own thread, so the request it feeds is read and swapped under a lock.
+    private let requestLock = NSLock()
+    private var watching = false
     private var task: SFSpeechRecognitionTask?
     private var nextPhrases: [String] = []
     private var backPhrases: [String] = []
@@ -102,26 +107,69 @@ public class LifeIsListen: CAPPlugin, CAPBridgedPlugin {
         let format = input.outputFormat(forBus: 0)
         input.removeTap(onBus: 0)
         input.installTap(onBus: 0, bufferSize: 1024, format: format) { [weak self] buffer, _ in
-            self?.request?.append(buffer)
+            guard let self = self else { return }
+            self.requestLock.lock()
+            let current = self.request
+            self.requestLock.unlock()
+            current?.append(buffer)
         }
         engine.prepare()
         try engine.start()
         on = true
+        watch()
         listen()
+    }
+
+    /// A phone call, Siri, an alarm or new headphones can stop the microphone. When that is over, listening starts
+    /// again. If it cannot, the pages are told, so the screen never says "Listening" when nothing is.
+    private func watch() {
+        guard !watching else { return }
+        watching = true
+        let center = NotificationCenter.default
+        center.addObserver(self, selector: #selector(interrupted(_:)), name: AVAudioSession.interruptionNotification, object: nil)
+        center.addObserver(self, selector: #selector(engineChanged(_:)), name: .AVAudioEngineConfigurationChange, object: engine)
+    }
+
+    @objc private func interrupted(_ note: Notification) {
+        let raw = note.userInfo?[AVAudioSessionInterruptionTypeKey] as? UInt
+        DispatchQueue.main.async {
+            guard self.on, raw == AVAudioSession.InterruptionType.ended.rawValue else { return }
+            self.restart()
+        }
+    }
+
+    @objc private func engineChanged(_ note: Notification) {
+        DispatchQueue.main.async {
+            guard self.on, !self.engine.isRunning else { return }
+            self.restart()
+        }
+    }
+
+    private func restart() {
+        do {
+            if engine.isRunning { engine.stop() }
+            try begin()
+        } catch {
+            quiet()
+            notifyListeners("stopped", data: [:])
+        }
     }
 
     /// One round of listening. A new round starts after each command, and when a round ends by itself.
     private func listen() {
         guard on, let recognizer = recognizer else { return }
         task?.cancel()
-        request?.endAudio()
         round += 1
         let mine = round
         let fresh = SFSpeechAudioBufferRecognitionRequest()
         fresh.shouldReportPartialResults = true
         fresh.requiresOnDeviceRecognition = true   // the sound stays on the device
         fresh.contextualStrings = nextPhrases + backPhrases
+        requestLock.lock()
+        let old = request
         request = fresh
+        requestLock.unlock()
+        old?.endAudio()
         task = recognizer.recognitionTask(with: fresh) { [weak self] result, error in
             let words = result?.bestTranscription.formattedString
             let over = (result?.isFinal ?? false) || error != nil
@@ -163,8 +211,11 @@ public class LifeIsListen: CAPPlugin, CAPBridgedPlugin {
         round += 1
         task?.cancel()
         task = nil
-        request?.endAudio()
+        requestLock.lock()
+        let old = request
         request = nil
+        requestLock.unlock()
+        old?.endAudio()
         if engine.isRunning { engine.stop() }
         engine.inputNode.removeTap(onBus: 0)
         try? AVAudioSession.sharedInstance().setActive(false, options: .notifyOthersOnDeactivation)

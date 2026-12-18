@@ -143,6 +143,31 @@ Leave.
 job signs with the API key and should register it by itself; if it refuses, add the id by hand on
 developer.apple.com (Identifiers), with no extra capabilities.
 
+### Groceries, Today and adding a grocery item on the watch (built Dec 18, 2026)
+
+Not yet compiled or tried on a real watch. The watch has three pages one under the other (scroll or turn the Crown):
+Cooking (first when a dish is open), Groceries and Today.
+
+- **Groceries.** The list as Life Is shows this person: lines still to buy first, under their aisles, then the ones
+  checked off. A tap checks a line or puts it back, and it shows at once. The check is sent with
+  `transferUserInfo`, which the system queues and delivers even when the iPhone app is closed; the iPhone page
+  applies it (`/api/kitchen/grocery/:id/tick`, like the Groceries page) the next time the app is open. A check for a
+  line that is gone is dropped. At most 150 lines go to the watch, long names are cut.
+- **Add by speaking.** The text row at the top of Groceries opens the watch's own entry (dictation, scribble). That
+  is Apple's dictation, not Life Is listening. The line is queued the same way and added with
+  `POST /api/kitchen/grocery`, as if typed.
+- **Today.** Names only, such as "Dinner: Slow Tomato Stew", from `/api/kitchen/plan` for today.
+- **What is kept.** The watch keeps only the last picture the iPhone handed it (in memory, and Apple's own copy of
+  the last one). Nothing the person cannot already see goes to it: the pictures come from the same addresses the
+  pages use, signed in as that person. Queued checks and added lines wait on the iPhone until the app is open.
+- **Plumbing.** `frontend/src/device/watchHome.js` (started once from `App.jsx`) sends the picture as the
+  `showHome({ home })` plugin call at start, when the app comes to the front, and after each watch change.
+  `LifeIsWatch.swift` keeps the last "cook" and "home" texts and always sends both together. Watch side:
+  `HomeStore.swift`, `HomeScreens.swift`. Walk-through: `e2e/specs/watch-home.mjs` (pretend watch).
+- **To check on a real watch:** the three pages appear; a check shows at once and reaches the list after the iPhone
+  app opens; dictation works in the text row; a line added with the iPhone app closed appears after opening it;
+  the list is current after a change made on the iPhone.
+
 ## Apple Watch (sized Dec 15, 2026; the cooking remote was built Dec 18, the rest is not)
 
 Free once the iPhone app works: its notifications (mornings, prep steps, routine times, cooking timers) show on the

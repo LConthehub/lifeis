@@ -24,6 +24,8 @@
 		B22FE00100000000000000B1 /* WatchMain.swift in Sources */ = {isa = PBXBuildFile; fileRef = B22FE00200000000000000B1 /* WatchMain.swift */; };
 		B22FE00100000000000000B2 /* CookStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = B22FE00200000000000000B2 /* CookStore.swift */; };
 		B22FE00100000000000000B3 /* CookScreen.swift in Sources */ = {isa = PBXBuildFile; fileRef = B22FE00200000000000000B3 /* CookScreen.swift */; };
+		B22FE00100000000000000B6 /* HomeStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = B22FE00200000000000000B6 /* HomeStore.swift */; };
+		B22FE00100000000000000B7 /* HomeScreens.swift in Sources */ = {isa = PBXBuildFile; fileRef = B22FE00200000000000000B7 /* HomeScreens.swift */; };
 		B22FE00100000000000000B4 /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = B22FE00200000000000000B4 /* Assets.xcassets */; };
 		B22FE00100000000000000B5 /* WatchApp.app in Embed Watch Content */ = {isa = PBXBuildFile; fileRef = B22FE00200000000000000B0 /* WatchApp.app */; settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
 /* End PBXBuildFile section */
@@ -72,6 +74,8 @@
 		B22FE00200000000000000B1 /* WatchMain.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WatchMain.swift; sourceTree = "<group>"; };
 		B22FE00200000000000000B2 /* CookStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CookStore.swift; sourceTree = "<group>"; };
 		B22FE00200000000000000B3 /* CookScreen.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CookScreen.swift; sourceTree = "<group>"; };
+		B22FE00200000000000000B6 /* HomeStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HomeStore.swift; sourceTree = "<group>"; };
+		B22FE00200000000000000B7 /* HomeScreens.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HomeScreens.swift; sourceTree = "<group>"; };
 		B22FE00200000000000000B4 /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = Assets.xcassets; sourceTree = "<group>"; };
 		A11FE0020000000000000004 /* LifeIs.storekit */ = {isa = PBXFileReference; lastKnownFileType = text.json; name = LifeIs.storekit; path = ../LifeIs.storekit; sourceTree = SOURCE_ROOT; };
 		958DCC722DB07C7200EA8C5F /* debug.xcconfig */ = {isa = PBXFileReference; lastKnownFileType = text.xcconfig; name = debug.xcconfig; path = ../debug.xcconfig; sourceTree = SOURCE_ROOT; };
@@ -143,6 +147,8 @@
 				B22FE00200000000000000B1 /* WatchMain.swift */,
 				B22FE00200000000000000B2 /* CookStore.swift */,
 				B22FE00200000000000000B3 /* CookScreen.swift */,
+				B22FE00200000000000000B6 /* HomeStore.swift */,
+				B22FE00200000000000000B7 /* HomeScreens.swift */,
 				B22FE00200000000000000B4 /* Assets.xcassets */,
 			);
 			path = Watch;
@@ -278,6 +284,8 @@
 				B22FE00100000000000000B1 /* WatchMain.swift in Sources */,
 				B22FE00100000000000000B2 /* CookStore.swift in Sources */,
 				B22FE00100000000000000B3 /* CookScreen.swift in Sources */,
+				B22FE00100000000000000B6 /* HomeStore.swift in Sources */,
+				B22FE00100000000000000B7 /* HomeScreens.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
