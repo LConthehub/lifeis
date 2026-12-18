@@ -31,6 +31,9 @@ copyFileSync(path.join(here, 'site-src', 'nunito.woff2'), path.join(out, 'nunito
 copyFileSync(path.join(here, 'site-src', 'nunito-OFL.txt'), path.join(out, 'nunito-OFL.txt'));
 // The small icons in the pages are Lucide's (ISC license); its notice is kept with the site like Fraunces'.
 copyFileSync(path.join(here, 'site-src', 'lucide-ISC.txt'), path.join(out, 'lucide-ISC.txt'));
+// lifeis.living/meal-prompt: the Meal plan prompt builder, a page that writes a meal planning prompt for an AI app
+// connected to Life Is. One finished page, copied as it is (owner, Dec 18, 2026).
+copyFileSync(path.join(here, 'site-src', 'meal-prompt.html'), path.join(out, 'meal-prompt.html'));
 
 const safe = (text) => text.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
 // What a link to a page shows when someone shares it (in a text, on Reddit, in a chat): the page's title, one line

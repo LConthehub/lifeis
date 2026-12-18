@@ -42,7 +42,7 @@ computer (in Docker) or on an Android phone with no server at all, and the recor
 | `e2e/` | Walk-throughs: scripts that open a real browser and click through the app like a person. | JavaScript (Playwright) |
 | `core/tests/`, `server/tests/` | Automatic checks for the logic and the server. | TypeScript (Vitest) |
 | `docs/guide/` | The how-to guides people read. One text file per part. | Markdown |
-| `docs/site-src/`, `docs/build-site.mjs` | Build the public website, lifeis.living, from the guides. | JavaScript |
+| `docs/site-src/`, `docs/build-site.mjs` | Build the public website, lifeis.living, from the guides. `docs/site-src/meal-prompt.html` is the Meal plan prompt builder page, copied as it is to lifeis.living/meal-prompt. | JavaScript |
 | `docs/social/`, `e2e/social-graphics.mjs` | Pictures for social posts, the Google Play feature graphic, the Reddit banner and the link-preview card, made from the owner's mushroom, the demo pictures and words. `docs/social/README.md` says where each goes. | PNG, JavaScript (Playwright) |
 | `docs/site/` | The finished website. Made by the script above; do not edit by hand. | HTML |
 | `scripts/` | Deploy script, browser demo build, GitHub wiki copy. | Bash, JavaScript |

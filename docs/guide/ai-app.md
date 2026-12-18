@@ -34,6 +34,10 @@ Each person connects their own.
 
 The page tells you what will be sent, and to whom, before you choose.
 
+## Plan a week of meals
+
+The [Meal plan prompt builder](../meal-prompt) writes the request for you. Tap the days, the meals, how many people each meal is for, how much time you have and any food needs. Copy the prompt and paste it into Claude. It needs the meals, recipes and pantry sections checked, and **It may add things** to put the plan on your calendar.
+
 ## What it can read
 
 Only the sections you check for that connection, and only what you can see yourself:
