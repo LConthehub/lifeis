@@ -201,7 +201,7 @@ export default {
   'Numbers, Wi-Fi and the pets': 'Números, Wi-Fi y las mascotas',
   'The fridge sheet': 'La hoja del refrigerador',
   'Emergency numbers': 'Números de emergencia',
-  'Feeding the pets': 'Alimentar a las mascotas',
+  'Pets: food and medicines': 'Mascotas: comida y medicinas',
   'More in the full manual.': 'Más en el manual completo.',
   'A pocket guide to looking after our home.': 'Una guía de bolsillo para cuidar la casa.',
   'Everything else is in the full manual. Ask whoever gave you this.': 'Todo lo demás está en el manual completo. Pídelo a quien te dio esto.',

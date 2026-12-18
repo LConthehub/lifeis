@@ -48,6 +48,30 @@ export function foldText(text: string): string {
   return out;
 }
 
+/**
+ * Little words: the ones a question is made of ("where is the drill?"). A search drops them when other words remain,
+ * so "where is the turkey roaster?" looks for "turkey roaster". If every word is a little word, they are all kept.
+ * Compared with the accents and capitals taken off, so "dónde" and "donde" are the same word.
+ */
+const LITTLE = new Set([
+  // English
+  'where', 'is', 'are', 'was', 'the', 'a', 'an', 'my', 'our', 'what', 'which', 'who', 'how', 'do', 'does', 'did', 'i', 'we',
+  'put', 'keep', 'kept', 'find', 'of', 'in', 'on', 'at', 'to', 'for', 'it',
+  // Contractions of the same words with "is": "where's" and the curly-apostrophe form
+  "where's", 'where\u2019s', "what's", 'what\u2019s', "who's", 'who\u2019s', "how's", 'how\u2019s', "it's", 'it\u2019s',
+  "that's", 'that\u2019s', "there's", 'there\u2019s', "here's", 'here\u2019s',
+  // Spanish
+  'dónde', 'donde', 'está', 'esta', 'están', 'el', 'la', 'los', 'las', 'un', 'una', 'mi', 'mis', 'qué', 'que', 'de', 'del', 'en',
+].map(foldText));
+
+/** Question marks and the punctuation a question or sentence ends with are not part of a word. */
+function tidy(text: string): string {
+  return text
+    .replace(/[?¿¡!]/g, ' ')
+    .replace(/[,;:](?=\s|$)/g, ' ')
+    .replace(/\.+(?=\s|$)/g, ' ');
+}
+
 /** For each plain letter, every way it may be written: small, capital and accented ("n" is n, N, ñ and Ñ). */
 const WRITTEN = new Map<string, string>();
 for (const [from, to] of FOLD) WRITTEN.set(to, (WRITTEN.get(to) ?? '') + from);
@@ -107,13 +131,20 @@ function tokens(text: string): Token[] {
   return out;
 }
 
+/** Drop the little words (not signed, not in quotes) when some other word remains. */
+function dropLittle(all: Token[]): Token[] {
+  const little = (t: Token) => 'term' in t && !t.sign && !t.quoted && LITTLE.has(foldText(t.term));
+  const someOther = all.some((t) => 'term' in t && !little(t));
+  return someOther ? all.filter((t) => !little(t)) : all;
+}
+
 /** Read what was typed into a search box. */
 export function readSearch(text: string): SearchQuery {
-  const all = tokens(text);
+  const all = dropLittle(tokens(tidy(text)));
   const plain = all.every((t) => 'term' in t && !t.sign && !t.quoted);
   if (plain) {
-    // Exactly the old reading: lower case, split on spaces, the first six words.
-    const words = text.trim().toLowerCase().split(/\s+/).filter(Boolean).slice(0, MOST_TERMS);
+    // The old reading: lower case, split on spaces, the first six words. Little words are gone unless they are all there is.
+    const words = all.map((t) => (t as { term: string }).term.toLowerCase()).slice(0, MOST_TERMS);
     return { plain: true, clauses: words.length ? [{ must: words, not: [] }] : [], words, never: [] };
   }
   const clauses: SearchClause[] = [];

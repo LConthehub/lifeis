@@ -8,7 +8,7 @@ it('a plain search is read exactly the old way: lower case, every word, the firs
   expect(read('  Blue   Linen ')).toEqual({ plain: true, clauses: [{ must: ['blue', 'linen'], not: [] }], never: [] });
   // "and", "or" and "not" in small letters are ordinary words, so "salt and pepper" still looks for all three.
   expect(read('salt and pepper').clauses).toEqual([{ must: ['salt', 'and', 'pepper'], not: [] }]);
-  expect(read('a b c d e f g h').clauses[0]!.must).toEqual(['a', 'b', 'c', 'd', 'e', 'f']);
+  expect(read('one two three four five six seven eight').clauses[0]!.must).toEqual(['one', 'two', 'three', 'four', 'five', 'six']);
   // A sign or quote inside a word is part of the word.
   expect(read('t-shirt 5" bolt C++').clauses).toEqual([{ must: ['t-shirt', '5"', 'bolt', 'c++'], not: [] }]);
   expect(read('-').plain).toBe(true);
@@ -54,15 +54,16 @@ it('matches each text on its own, and in any of them', () => {
   expect(matchesSearch(readSearch('blue linen'), 'Linen, blue')).toBe(true); // plain: any order
 });
 
-it('a WHERE clause with one ? for each word and column, and *, ? and [ looked for as themselves', () => {
+it('a WHERE clause with one ? for each word and column, and * and [ looked for as themselves', () => {
   const [a, b, n] = [foundIn('a'), foundIn('b'), foundIn('n')];
   expect(searchWhere(readSearch('blue linen'), ['a', 'b'])).toEqual({
     sql: `((${a} OR ${b}) AND (${a} OR ${b}))`,
     args: [globOf('blue'), globOf('blue'), globOf('linen'), globOf('linen')],
   });
-  const w = searchWhere(readSearch('1*0% -?[ OR x'), ['n']);
+  // A question mark typed in a search is end punctuation now (see searchQuestions.test.ts), so the ? here is the SQL one.
+  const w = searchWhere(readSearch('1*0% -[ OR x'), ['n']);
   expect(w.sql).toBe(`(((${n}) AND NOT (${n})) OR ((${n})))`);
-  expect(w.args).toEqual(['*1[*]0%*', '*[?][[]*', '*[xX]*']);
+  expect(w.args).toEqual(['*1[*]0%*', '*[[]*', '*[xX]*']);
 });
 
 it('accents and capitals do not matter, in code and in SQL', () => {

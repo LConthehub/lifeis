@@ -648,7 +648,7 @@ export default {
   'Full manual': 'Manual completo',
   'Fridge sheet': 'Hoja del refrigerador',
   'Pocket zine': 'Minilibro de bolsillo',
-  '{full}: letter pages, emergencies and who to call first. {fridge}: one page with emergency numbers, the Wi-Fi code and feeding the pets. {zine}: one sheet, printed on one side, folded into eighths and cut once. Everything is made here and goes nowhere.': '{full}: páginas tamaño carta, emergencias y a quién llamar primero. {fridge}: una página con números de emergencia, el código del Wi-Fi y cómo alimentar a las mascotas. {zine}: una hoja impresa de un lado, doblada en octavos y cortada una vez. Todo se hace aquí y no va a ningún lado.',
+  '{full}: letter pages, emergencies and who to call first. {fridge}: one page with emergency numbers, the Wi-Fi code and the pets’ food and medicines. {zine}: one sheet, printed on one side, folded into eighths and cut once. Everything is made here and goes nowhere.': '{full}: páginas tamaño carta, emergencias y a quién llamar primero. {fridge}: una página con números de emergencia, el código del Wi-Fi y la comida y las medicinas de las mascotas. {zine}: una hoja impresa de un lado, doblada en octavos y cortada una vez. Todo se hace aquí y no va a ningún lado.',
   'Put private entries on the paper too': 'Poner también en el papel las entradas privadas',
   "What someone else needs to know to look after your home: a sitter, a guest, family, or you on the day something goes wrong. Tap an idea to start, and write it the way you'd say it.": 'Lo que otra persona necesita saber para cuidar tu hogar: una niñera, un invitado, la familia, o tú el día que algo sale mal. Toca una idea para empezar y escríbela como la dirías.',
   'Ideas for {title}': 'Ideas para {title}',
