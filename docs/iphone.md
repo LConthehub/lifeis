@@ -166,8 +166,14 @@ Cooking (first when a dish is open), Groceries and Today.
   (the Pantry page has no single "we're out" button; the Groceries page's running-low button adds every low food). A food
   already open on the list is not added twice. The row says "On the list" until the iPhone's picture shows it. An id
   that no longer exists is dropped. The picture's new `pantry` key is optional, so older watch builds still decode it.
-- **Project steps** are not on the watch: the steps address is not on this branch (it is on `projects-visible`). Add the
-  `projects` key and a page once that is merged.
+- **Projects** (fifth page, Dec 18, 2026). The picture's optional `projects` key holds up to 12 of the person's open
+  projects that still have a step to do, each `{ id, name, steps: [{ id, text }] }` with up to 3 next steps not done, from
+  `/api/projects` and `/api/projects/:id` (no notes, costs, dates or pictures). The page shows each name with only its
+  next step as a button; a tap checks it off on the watch at once, plays the click, and queues
+  `{ kind: 'projectStep', project, step, at, who }`. The mark is let go by the same rules as grocery checks. On the iPhone
+  the page confirms the project and step are in the person's current result and not done, then sends
+  `PUT /api/projects/steps/:id` with `{ done: true }`, as ticking a step on the Projects page does. Unknown ids,
+  a wrong stamp, an old event or a replay change nothing. With no steps to do the page says "No project steps to do."
 - **What is kept.** The watch keeps the last picture the iPhone handed it (in memory, and Apple's own copy of
   the last one), and the small copy for the watch face (see "What's next on the watch face"). Nothing the person cannot already see goes to it: the pictures come from the same addresses the
   pages use, signed in as that person. Queued checks and added lines wait on the iPhone until the app is open.

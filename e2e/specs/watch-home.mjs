@@ -1,7 +1,7 @@
 // The grocery list, today's meals and "add a grocery item" on the watch, in a browser. There is no watch here: the page
 // is handed a stand-in (window.lifeisTryWatch) that keeps every home picture it is shown and lets this walk-through
 // send what the watch would (a check, an added line). It checks the page's side only: what the watch is handed, that a
-// check and an added line are applied through the same addresses the Groceries page uses, that a check for a line that
+// check, an added line and a project step are applied through the same addresses the Groceries page uses, that a check for a line that
 // is gone does nothing and fails nothing, and that a fresh picture follows. The watch app and the iPhone's own code are
 // not run here.
 import { browserChoice } from '../browser.mjs';
@@ -139,7 +139,38 @@ const failedOut = bad.length;
 await page.evaluate(() => window.playWatch.send({ kind: 'outOf', id: 99999999, at: Date.now() }));
 await wait(1200);
 check('"out of it" for a food that does not exist does nothing and causes no failed request', bad.length === failedOut, bad.slice(failedOut).join('; '));
-check('project steps are not on the watch yet: the picture has no projects key', !('projects' in (await last())));
+// ---- Project steps ----
+const project = await send('POST', '/api/projects', { name: 'Watch walk shelf', status: 'active' });
+const stepIds = [];
+for (const text of ['Watch walk sand', 'Watch walk stain', 'Watch walk mount', 'Watch walk dust']) {
+  await send('POST', `/api/projects/${project.id}/steps`, { text });
+  stepIds.length = 0;
+  stepIds.push(...(await send('GET', `/api/projects/${project.id}`)).steps.map((x) => x.id));
+}
+await page.evaluate(() => document.dispatchEvent(new Event('visibilitychange'))); await wait(1500);
+pic = await last();
+const mine = (pic.projects ?? []).find((p) => p.id === project.id);
+check('the picture carries the project with its next 3 steps not done, in order (id and text only)', Boolean(mine) && mine.name === 'Watch walk shelf' && JSON.stringify(mine.steps.map((x) => x.id)) === JSON.stringify(stepIds.slice(0, 3)) && mine.steps.every((x) => Object.keys(x).sort().join() === 'id,text') && Object.keys(mine).sort().join() === 'id,name,steps', JSON.stringify(mine));
+check('and at most 12 projects, with the watch\'s words for the page', pic.projects.length <= 12 && pic.words.projects === 'Projects' && Boolean(pic.words.noProjectSteps));
+before = await count();
+const stepEvent = { kind: 'projectStep', project: project.id, step: stepIds[0], at: Date.now() };
+await page.evaluate((m) => window.playWatch.send(m), stepEvent);
+await wait(1500);
+let shelf = await send('GET', `/api/projects/${project.id}`);
+check('a projectStep event checks the step off in Life Is, and only that step', Boolean(shelf.steps.find((x) => x.id === stepIds[0])?.done_on) && shelf.steps.filter((x) => x.done_on).length === 1, JSON.stringify(shelf.steps.map((x) => [x.id, x.done_on])));
+pic = await last();
+check('a fresh picture follows, showing the following step first', (await count()) > before && (pic.projects.find((p) => p.id === project.id)?.steps ?? [])[0]?.id === stepIds[1], JSON.stringify(pic.projects));
+const stepPosts = posts.length;
+const stampNow = (await last()).who;
+await page.evaluate((m) => window.playWatch.send({ ...m, step: m.step, at: Date.now() }, true), { kind: 'projectStep', project: project.id, step: stepIds[1], who: 'not-this-person' });
+await page.evaluate(([w, id]) => window.playWatch.send({ kind: 'projectStep', project: id, step: 99999999, at: Date.now(), who: w }, true), [stampNow, project.id]);
+await page.evaluate(([w]) => window.playWatch.send({ kind: 'projectStep', project: 99999999, step: 1, at: Date.now(), who: w }, true), [stampNow]);
+await page.evaluate((m) => window.playWatch.send(m), stepEvent);   // the same tap delivered again
+await wait(1800);
+shelf = await send('GET', `/api/projects/${project.id}`);
+check('a wrong stamp, an unknown step or project, and a replayed event change nothing and make no change request', posts.length === stepPosts && shelf.steps.filter((x) => x.done_on).length === 1, posts.slice(stepPosts).join('; '));
+check('a fresh picture still follows them', (await last()).projects.some((p) => p.id === project.id));
+await send('DELETE', `/api/projects/${project.id}`);
 
 // ---- What's next on the watch face ----
 const clockOf = (d) => `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`;
@@ -202,4 +233,5 @@ const cleared = await last();
 check('signing out hands the watch an empty picture (words kept)', (await count()) > picturesBefore && cleared.groceries.length === 0 && cleared.today.length === 0 && cleared.pantry.length === 0 && cleared.words?.groceries === 'Groceries', JSON.stringify(cleared).slice(0, 300));
 check('and nothing is listening for the watch any more', (await page.evaluate(() => window.playWatch.listening())) === 0);
 check('the empty picture has no next items and counts only, so the watch face is cleared', Array.isArray(cleared.next) && cleared.next.length === 0 && cleared.faceWords === 'counts', JSON.stringify([cleared.next, cleared.faceWords]));
+check('the empty picture has no projects', Array.isArray(cleared.projects) && cleared.projects.length === 0, JSON.stringify(cleared.projects));
 await browser.close();

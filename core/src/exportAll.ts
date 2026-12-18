@@ -874,6 +874,9 @@ async function gather(q: Queries, owner: number, today: string, out: Out): Promi
   out.csv('project-time.csv', ['Project', 'Day', 'Minutes', 'Notes'],
     (await all('SELECT s.project_id, s.day, s.minutes, s.note FROM project_sessions s JOIN projects p ON p.id = s.project_id WHERE p.owner_id = ? ORDER BY s.day, s.id'))
       .map((s) => [str(projectOf.get(s.project_id as number)?.name), str(s.day), str(s.minutes), str(s.note)]));
+  out.csv('project-steps.csv', ['Project', 'Step', 'Done on'],
+    (await all('SELECT t.project_id, t.text, t.done_on FROM project_steps t JOIN projects p ON p.id = t.project_id WHERE p.owner_id = ? ORDER BY t.project_id, t.position, t.id'))
+      .map((t) => [str(projectOf.get(t.project_id as number)?.name), str(t.text), str(t.done_on)]));
   out.csv('project-costs.csv', ['Project', 'What', 'Planned', 'Spent', 'Paid on', 'Notes'],
     (await all('SELECT c.project_id, c.label, c.planned_cents, c.actual_cents, c.paid_on, c.note FROM project_costs c JOIN projects p ON p.id = c.project_id WHERE p.owner_id = ? ORDER BY c.project_id, c.sort_order, c.id'))
       .map((c) => [str(projectOf.get(c.project_id as number)?.name), str(c.label), dollars(c.planned_cents), dollars(c.actual_cents), str(c.paid_on), str(c.note)]));
@@ -1210,10 +1213,10 @@ const FILE_ABOUT: [string, string][] = [
   ['lists.csv', 'Your lists of titles (To watch, read or hear, and the ones you made): each title on each list, in order, and whether the list is shared. Titles you do not own yet are in collection.csv, marked Not owned yet.'],
   ['events.csv', 'Calendar events you wrote, with the minutes it takes to get there when you gave them.'],
   ['jottings.csv', 'Your jottings, with the day of each and whether it is checked off. They are private to you, so only your own download holds them.'],
-  ['projects.csv', 'Projects, and project-lines.csv, project-time.csv and project-costs.csv for what they use, the time spent and what they cost.'],
+  ['projects.csv', 'Projects, and project-lines.csv, project-steps.csv, project-time.csv and project-costs.csv for what they use, their steps, the time spent and what they cost.'],
   ['plans.csv', 'Plans (with when the food is served), and plan-items.csv and plan-photos.csv for what belongs to each. In plan-items.csv, rows of kind food are food that is bought or brought; a frozen weight makes a step to thaw it. plan-checks.csv has the thawing, cooking and recipe steps checked off on a plan.'],
   ['events.csv', 'Calendar events you wrote.'],
-  ['projects.csv', 'Projects, and project-lines.csv, project-time.csv, project-costs.csv and project-pictures.csv for what they use, the time spent, what they cost and their pictures (ideas and your own work).'],
+  ['projects.csv', 'Projects, and project-lines.csv, project-steps.csv, project-time.csv, project-costs.csv and project-pictures.csv for what they use, their steps, the time spent, what they cost and their pictures (ideas and your own work).'],
   ['plans.csv', 'Plans (with when the food is served), and plan-items.csv and plan-photos.csv for what belongs to each. In plan-items.csv, rows of kind food are food that is bought or brought; a frozen weight makes a step to thaw it.'],
   ['holidays.csv', 'Holidays: how each finds its day. holiday-years.csv has each year (its plan, days to put up and take down, notes for next year) and holiday-lists.csv has what each year keeps: guests, cards, gifts, decorations and countdown steps.'],
   ['outdoor-trips.csv', 'Outdoor trips: the parts each has on. outdoor-trip-years.csv has each year (its plan, the water, the site booking, notes for next year) and outdoor-trip-lists.csv has what each year kept: the bring list, seasons, the catch log and the harvest log.'],
@@ -3324,6 +3327,7 @@ ${mediaId}`);
     const lines = tableOf(c.files, 'project-lines.csv')?.rows ?? [];
     const time = tableOf(c.files, 'project-time.csv')?.rows ?? [];
     const costs = tableOf(c.files, 'project-costs.csv')?.rows ?? [];
+    const steps = tableOf(c.files, 'project-steps.csv')?.rows ?? []; // an older download has none
     const pictures = tableOf(c.files, 'project-pictures.csv')?.rows ?? [];
     // A project's lines, time and costs are told apart by its name: of two with one name, only the first is given them.
     const filled = new Set<string>();
@@ -3356,6 +3360,13 @@ ${mediaId}`);
         if (!day) continue;
         const minutes = wholeOf(cellOf(s, 'Minutes'));
         await c.tx.run('INSERT INTO project_sessions (project_id, day, minutes, note, created_at) VALUES (?, ?, ?, ?, ?)', [made.lastId, day, minutes !== null && minutes >= 0 ? minutes : null, clean(s.notes, 1000), c.at]);
+      }
+      order = 0;
+      for (const x of steps.filter(mine)) {
+        const text = clean(cellOf(x, 'Step'), 300);
+        if (!text || order >= 200) continue;
+        await c.tx.run('INSERT INTO project_steps (project_id, position, text, done_on, created_at) VALUES (?, ?, ?, ?, ?)', [made.lastId, order, text, dayOf(cellOf(x, 'Done on')), c.at]);
+        order += 1;
       }
       order = 0;
       for (const m of costs.filter(mine)) {

@@ -318,6 +318,7 @@ export default {
   '1 more ahead': '1 más por venir',
   '{n} more ahead': '{n} más por venir',
   "We're out of it": 'Se acabó',
+  'No project steps to do.': 'No hay pasos de proyectos por hacer.',
   'Nothing in the pantry yet.': 'Aún no hay nada en la despensa.',
   'Fix amounts': 'Corregir cantidades',
   'The amounts under a step are the recipe’s full amounts.': 'Las cantidades bajo un paso son las cantidades completas de la receta.',

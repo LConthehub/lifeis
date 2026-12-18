@@ -3200,6 +3200,22 @@ export const MIGRATIONS: Migration[] = [
       `CREATE INDEX idx_media_turns_copy ON media_turns(copy_id)`,
     ],
   },
+  {
+    number: 142,
+    name: 'steps on a project',
+    statements: [
+      // The steps of a project, in the order the person put them. `done_on` is the day a step was checked, or null while it is still to do.
+      `CREATE TABLE project_steps (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        project_id INTEGER NOT NULL REFERENCES projects(id) ON DELETE CASCADE,
+        position INTEGER NOT NULL,
+        text TEXT NOT NULL,
+        done_on TEXT,
+        created_at TEXT NOT NULL
+      )`,
+      `CREATE INDEX idx_project_steps ON project_steps(project_id, position)`,
+    ],
+  },
 ];
 
 export const LATEST =MIGRATIONS[MIGRATIONS.length - 1]!.number;

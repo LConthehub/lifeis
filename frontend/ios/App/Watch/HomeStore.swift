@@ -43,6 +43,19 @@ struct HomeNext: Codable, Equatable {
     let text: String?
 }
 
+/// One next step of a project, as the iPhone sent it.
+struct HomeStep: Codable, Equatable, Identifiable {
+    let id: Int
+    let text: String
+}
+
+/// An open project with up to three next steps not done, in the order the Projects page keeps them.
+struct HomeProject: Codable, Equatable, Identifiable {
+    let id: Int
+    let name: String
+    let steps: [HomeStep]
+}
+
 struct HomeState: Codable, Equatable {
     var at: Double
     var groceries: [HomeLine]
@@ -50,6 +63,8 @@ struct HomeState: Codable, Equatable {
     var words: [String: String]?
     /// Optional, so a picture from an older iPhone app (no pantry) still decodes.
     var pantry: [HomePantry]?
+    /// Optional, so a picture from an older iPhone app (no project steps) still decodes.
+    var projects: [HomeProject]?
     /// An opaque stamp for the person signed in on the iPhone. It goes back with everything queued here, so the iPhone
     /// can drop what was queued under another person. Optional, so an older picture still decodes.
     var who: String?
@@ -58,7 +73,7 @@ struct HomeState: Codable, Equatable {
     /// "names" or "counts". Anything but "names" is treated as "counts".
     var faceWords: String?
 
-    static let empty = HomeState(at: 0, groceries: [], today: [], words: nil, pantry: nil, who: nil, next: nil, faceWords: nil)
+    static let empty = HomeState(at: 0, groceries: [], today: [], words: nil, pantry: nil, projects: nil, who: nil, next: nil, faceWords: nil)
 }
 
 /// The copy kept for the watch face. WatchFace/WatchFace.swift reads the same shape (it has its own copy of this
@@ -92,6 +107,8 @@ final class HomeStore: ObservableObject {
     private var checks: [Int: LocalCheck] = [:]
     /// Pantry foods tapped here (id -> time) that the iPhone has not shown as on the list yet.
     private var outOf: [Int: Double] = [:]
+    /// Project steps checked here (id -> time) that the iPhone has not shown as done yet.
+    private var stepMarks: [Int: Double] = [:]
     /// Things to send that could not be queued yet because the link was not up.
     private var unsent: [[String: Any]] = []
 
@@ -139,6 +156,7 @@ final class HomeStore: ObservableObject {
         if new.who != state.who {
             checks = [:]
             outOf = [:]
+            stepMarks = [:]
         }
         // Any picture made after the mark (with a little allowance) already knows about it, so the mark is let go.
         // Ten minutes is only the backstop.
@@ -152,6 +170,14 @@ final class HomeStore: ObservableObject {
             let seen = new.pantry?.first(where: { $0.id == id })
             if seen == nil || seen?.onList == true || new.at > at + 3000 || now - at > 600_000 {
                 outOf[id] = nil
+            }
+        }
+        // A step checked here is let go once the picture no longer lists it (the iPhone did it), or when a picture made
+        // after the mark still lists it (the iPhone refused it). Ten minutes is only the backstop.
+        for (id, at) in stepMarks {
+            let listed = (new.projects ?? []).contains(where: { project in project.steps.contains(where: { $0.id == id }) })
+            if !listed || new.at > at + 3000 || now - at > 600_000 {
+                stepMarks[id] = nil
             }
         }
         state = new
@@ -215,6 +241,27 @@ final class HomeStore: ObservableObject {
         objectWillChange.send()
         WKInterfaceDevice.current().play(.click)
         queue(["kind": "outOf", "id": food.id, "at": at])
+    }
+
+    /// Each open project with only its next step not yet checked here. A project with none left drops out.
+    var projectNext: [HomeProject] {
+        var shown: [HomeProject] = []
+        for project in state.projects ?? [] {
+            if let next = project.steps.first(where: { stepMarks[$0.id] == nil }) {
+                shown.append(HomeProject(id: project.id, name: project.name, steps: [next]))
+            }
+        }
+        return shown
+    }
+
+    /// Checks a project step off. It shows at once (the next step, if any, takes its place) and is queued for the iPhone.
+    func finish(_ project: HomeProject, _ step: HomeStep) {
+        guard stepMarks[step.id] == nil else { return }
+        let at = nowMs()
+        stepMarks[step.id] = at
+        objectWillChange.send()
+        WKInterfaceDevice.current().play(.click)
+        queue(["kind": "projectStep", "project": project.id, "step": step.id, "at": at])
     }
 
     /// Sends a line the person typed or dictated, to be added to the grocery list.
