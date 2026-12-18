@@ -165,6 +165,11 @@ const chores = await text(kid);
 check('the kid sees their own chore and not the adult jobs', /Set the table/.test(chores) && !/Furnace filter/.test(chores), chores.slice(0, 120));
 await kid.getByRole('button', { name: 'Done: Set the table' }).click(); await wait(1200);
 check('the kid checks the chore off, and it carries their name', (await api(boss, 'GET', '/api/things/upkeep')).json.find((j) => j.name === 'Set the table').last_done !== null);
+const afterDone = await text(kid);
+check('after Done the kid sees the chore is done today, with no Done button and a short date', /Done today/.test(afterDone) && (await kid.getByRole('button', { name: 'Done: Set the table' }).count()) === 0 && !/\d{4}-\d{2}-\d{2}/.test(afterDone), afterDone.slice(0, 200));
+check('more taps the same day add nothing and the kid got the points once', ((await api(kid, 'POST', `/api/things/upkeep/${(await api(boss, 'GET', '/api/things/upkeep')).json.find((j) => j.name === 'Set the table').id}/done`, {})).status < 300)
+  && (await api(boss, 'GET', '/api/things/upkeep')).json.find((j) => j.name === 'Set the table').last_done !== null
+  && (await api(boss, 'GET', `/api/things/upkeep/${(await api(boss, 'GET', '/api/things/upkeep')).json.find((j) => j.name === 'Set the table').id}`)).json.done.length === 1);
 await kid.screenshot({ path: `${shots}/kid-helper-kid-chores-375.png`, fullPage: false });
 // A kid sees no Add on the calendar or recipes, and the week, plans, pets and manual hide their add and edit buttons too.
 for (const to of ['/calendar', '/recipes', '/week', '/plans', '/things/pets', '/manual', '/routines']) {
