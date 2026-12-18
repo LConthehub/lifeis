@@ -104,6 +104,9 @@ async function fill(owner: number, tag = '') {
   await projects(db, owner, clock).addLine(project.id, { item_id: thing.id, quantity: 2 });
   await projects(db, owner, clock).addSession(project.id, { day: '2046-03-01', minutes: 90, note: 'Cut' });
   await projects(db, owner, clock).addCost(project.id, { label: 'Thread', planned_cents: 500, actual_cents: 450 });
+  await projects(db, owner, clock).addStep(project.id, 'Cut the cloth');
+  const hemmed = (await projects(db, owner, clock).addStep(project.id, 'Hem the edges')).steps[1]!;
+  await projects(db, owner, clock).checkStep(hemmed.id, true);
   await projects(db, owner, clock).keepPicture(project.id, PNG, 'mine', 'The hem');
   await projects(db, owner, clock).linkPicture(project.id, '8a5c3e5e-1c2d-4c7e-9b1a-2f3d4e5f6a7b', 'idea', 'Pleats');
   const plan = await plans(db, owner, clock).create({ name: `Beach week${tag}`, start_day: '2046-07-01', end_day: '2046-07-07', note: 'Pack sunscreen' });
@@ -179,7 +182,7 @@ it('holds every kind of record for a person with some of each, in plain headings
   const present = names(zip);
   for (const file of ['README.txt', 'recipes.csv', 'meal-plan.csv', 'grocery-list.csv', 'pantry.csv', 'prices.csv', 'coupons.csv', 'places.csv', 'kinds.csv', 'things.csv', 'thing-papers.csv', 'thing-history.csv',
     'upkeep.csv', 'upkeep-history.csv', 'household.csv', 'pets.csv', 'pet-weights.csv', 'house-manual.csv', 'licenses.csv', 'collection.csv', 'copies.csv', 'collection-log.csv', 'events.csv',
-    'projects.csv', 'project-lines.csv', 'project-time.csv', 'project-costs.csv', 'plans.csv', 'plan-items.csv', 'plan-photos.csv', 'money-categories.csv', 'money-entries.csv', 'money-income.csv', 'money-goals.csv', 'money-goal-saved.csv', 'money-goal-lines.csv', 'connections.csv', 'settings.csv', 'stores.csv', 'barcodes.csv', 'tags.csv']) {
+    'projects.csv', 'project-lines.csv', 'project-steps.csv', 'project-time.csv', 'project-costs.csv', 'plans.csv', 'plan-items.csv', 'plan-photos.csv', 'money-categories.csv', 'money-entries.csv', 'money-income.csv', 'money-goals.csv', 'money-goal-saved.csv', 'money-goal-lines.csv', 'connections.csv', 'settings.csv', 'stores.csv', 'barcodes.csv', 'tags.csv']) {
     expect(present, file).toContain(file);
   }
   // Every spreadsheet has a row for what was made.
@@ -337,6 +340,7 @@ async function shape(owner: number) {
     coupons: await s('SELECT c.label, i.name, c.cents_off, c.percent_off, c.store, c.code, c.expires_on, c.used_on, c.note FROM coupons c LEFT JOIN ingredients i ON i.id = c.ingredient_id WHERE c.owner_id = ?'),
     projects: await s('SELECT name, activity, status, due_on, notes FROM projects WHERE owner_id = ?'),
     projectLines: await s('SELECT p.name, l.label, l.quantity, l.unit, l.used_on, l.sort_order, i.name FROM project_items l JOIN projects p ON p.id = l.project_id LEFT JOIN items i ON i.id = l.item_id WHERE p.owner_id = ?'),
+    projectSteps: await s('SELECT p.name, t.position, t.text, t.done_on FROM project_steps t JOIN projects p ON p.id = t.project_id WHERE p.owner_id = ? ORDER BY t.position'),
     projectTime: await s('SELECT p.name, t.day, t.minutes, t.note FROM project_sessions t JOIN projects p ON p.id = t.project_id WHERE p.owner_id = ?'),
     projectCosts: await s('SELECT p.name, c.label, c.planned_cents, c.actual_cents, c.paid_on FROM project_costs c JOIN projects p ON p.id = c.project_id WHERE p.owner_id = ?'),
     plans: await s('SELECT name, start_day, end_day, note, story FROM plans WHERE owner_id = ?'),
@@ -491,7 +495,7 @@ it('pictures only go to a record of the person that has none, and never replace 
 it('an older download without the newer files still comes in, those parts simply skipped', async () => {
   await fill(ana);
   const { files } = await splitDownload((await exportEverything(db, ana, clock)).bytes);
-  for (const name of ['stores.csv', 'barcodes.csv', 'tags.csv', 'plan-photos.csv', 'plan-items.csv', 'project-lines.csv', 'money-goal-saved.csv']) delete files[name];
+  for (const name of ['stores.csv', 'barcodes.csv', 'tags.csv', 'plan-photos.csv', 'plan-items.csv', 'project-lines.csv', 'project-steps.csv', 'money-goal-saved.csv']) delete files[name];
   const done = await bringInDownload(db, bob, files, KINDS.filter((k) => k.importable).map((k) => k.key), clock);
   for (const kind of done.kinds) expect(kind.ok, `${kind.key}: ${kind.problem}`).toBe(true);
   const byKey = Object.fromEntries(done.kinds.map((k) => [k.key, k]));

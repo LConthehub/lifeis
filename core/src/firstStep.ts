@@ -4,7 +4,7 @@
  * Nothing new is kept here. The step is read from where it lives:
  *  - a chore with steps written down: its steps, one on each line (a chore keeps no check for each line, so the page
  *    says how many it has been through on this device and passes that in as `after`); a chore with none: the chore itself
- *  - a project: its next line not yet marked used
+ *  - a project: its first step not yet checked; a project with no steps: its next line not yet marked used
  *  - a routine: its next step not yet checked today
  * Checking one off is done with the same calls as everywhere else (the page makes them), so this only reads.
  */
@@ -26,6 +26,8 @@ export type FirstStepDone =
   | { how: 'chore-line'; id: number; last: boolean }
   /** A line of a project is used (POST /api/projects/lines/:id/use). */
   | { how: 'line'; id: number }
+  /** A step of a project is checked (PUT /api/projects/steps/:id with done: true). */
+  | { how: 'step'; id: number }
   /** A routine step is checked (PUT /api/routine-day/steps/:id). */
   | { how: 'routine'; id: number };
 
@@ -90,6 +92,16 @@ export function firstStep(db: Db, owner: number, clock: Clock = () => new Date()
       }
       if (kind === 'project') {
         const project = await projects(db, owner, clock).getProject(id);
+        if (project.steps.length > 0) {
+          const next = project.steps.find((x) => !x.done_on);
+          if (!next) return { kind, id, name: project.name, step: null, more: null, place: null, done: null };
+          const left = project.steps.filter((x) => !x.done_on).length;
+          return {
+            kind, id, name: project.name, step: next.text, more: null,
+            place: project.steps.length > 1 ? `${left} left of ${project.steps.length}` : null,
+            done: { how: 'step', id: next.id },
+          };
+        }
         const pick = pickProjectLine(project.lines);
         if (!pick) return { kind, id, name: project.name, step: null, more: null, place: null, done: null };
         const left = project.lines.filter((l) => !l.used_on).length;

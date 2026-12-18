@@ -220,6 +220,7 @@ export default {
   'planned': 'planeado',
   'All projects': 'Todos los proyectos',
   'Nothing underway.': 'Nada en marcha.',
+  'Next: {step}': 'Siguiente: {step}',
   'wanted by {day}': 'para el {day}',
   'short of {n}': 'faltan {n}',
   'over by {amount}': 'se pasa por {amount}',
