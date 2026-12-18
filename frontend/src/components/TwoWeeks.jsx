@@ -169,7 +169,7 @@ export default function TwoWeeks({ onPut, onGroceries }) {
 
   return (
     <div className="space-y-4" data-two-weeks>
-      <AccessNote show pathname="two-weeks" />
+      <AccessNote show kitchen pathname="two-weeks" />
       <p className="text-sm text-gray-600 dark:text-life-100">{t('Dinners from what you have. Nothing goes on the Week until you tap Put on the Week.')}</p>
       <div className="flex gap-2" role="group" aria-label={t('How long')} data-length>
         {[[7, t('1 week')], [14, t('2 weeks')]].map(([n, label]) => (

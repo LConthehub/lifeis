@@ -30,7 +30,7 @@ export default function Prices() {
   return (
     <div className="space-y-4">
       <h1 className="text-xl font-semibold text-life-800 dark:text-life-50">{t('Prices')}</h1>
-      <AccessNote show pathname="prices" />
+      <AccessNote show kitchen pathname="prices" />
       <AskBack />
       {data.trends.length === 0 ? (
         <div className={`${cardClass} space-y-2 text-sm text-gray-600 dark:text-life-100`}>
