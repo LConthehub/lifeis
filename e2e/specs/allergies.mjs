@@ -88,6 +88,16 @@ say('the recipe uses the household swap', /Swap: rice milk, same amount/.test(aw
 await page.goto(base + '/recipes'); await wait(1500);
 say('the recipe list marks the recipe with a watched word', (await page.locator('[data-allergy-mark]').count()) === 1);
 
+// ---------- The recipe planned on the Week says what it holds ----------
+const planned = new Date();
+await send('POST', '/api/kitchen/plan', { day: `${planned.getFullYear()}-${String(planned.getMonth() + 1).padStart(2, '0')}-${String(planned.getDate()).padStart(2, '0')}`, meal: 'dinner', recipe_id: recipe.id });
+await page.goto(base + '/week'); await wait(1800);
+const onWeek = (await page.locator('[data-allergy-recipe]').first().innerText().catch(() => '')).replace(/\s+/g, ' ');
+say('a recipe planned on the Week names what it holds: ' + onWeek, /Dairy: milk/.test(onWeek) && /Eggs: egg/.test(onWeek) && !/eggplant/.test(onWeek));
+await page.locator('[data-allergy-recipe]').first().evaluate((el) => el.scrollIntoView({ block: 'center' })).catch(() => {}); await wait(300);
+await page.screenshot({ path: shots + '/allergy-4b-week-recipe-375.png' });
+await noSideways('the week with a planned recipe');
+
 // ---------- Check a label on a pantry food ----------
 await page.goto(base + '/pantry'); await wait(1200);
 await page.locator('li', { hasText: 'Crackers' }).getByRole('button').first().click(); await wait(500);

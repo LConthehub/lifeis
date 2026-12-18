@@ -89,6 +89,18 @@ export function RecipeMark() {
   return <span className={flagClass} data-allergy-mark>{t('Has a watched word')}</span>;
 }
 
+/** On a meal planned from a recipe: what the recipe holds, by allergen ("Dairy: milk, butter"). Its page shows each line and swap. */
+export function RecipeFound({ found }) {
+  if (!found || found.length === 0) return <span className="ml-1"><RecipeMark /></span>;
+  return (
+    <span className="mt-0.5 block text-xs" data-allergy-recipe>
+      {found.map((f) => (
+        <span key={f.allergen} className={`${flagClass} mr-2 inline-block`} data-allergy-flag={f.allergen}>{saidAllergen(f.label)}: {f.words.join(', ')}</span>
+      ))}
+    </span>
+  );
+}
+
 /** "Check the label" on a grocery line, always, while the line is flagged. */
 export function CheckLabelNote({ onOpen }) {
   return (

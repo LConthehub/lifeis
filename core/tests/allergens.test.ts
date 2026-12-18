@@ -128,6 +128,8 @@ it('flags a recipe line with a swap, keeps the household changes, and leaves the
   expect(lines.length).toBe(2);
   expect(lines.flat().map((f) => [f.word, f.swap])).toEqual([['milk', 'oat milk or soy milk, same amount'], ['egg', expect.stringContaining('flax')]]);
   expect((await a.recipeIds()).ids).toEqual([r.id]);
+  // What it holds, by allergen, for a meal planned from it on the Week.
+  expect((await a.recipeIds()).found[String(r.id)]).toEqual([{ allergen: 'dairy', label: 'Dairy', words: ['milk'] }, { allergen: 'eggs', label: 'Eggs', words: ['egg'] }]);
   // Change a swap, remove one, add one.
   await a.setSwap('dairy', 'milk', 'rice milk, same amount');
   await a.setSwap('eggs', 'egg', '');
