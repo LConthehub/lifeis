@@ -1,10 +1,10 @@
 import SwiftUI
 
-/// The watch's pages, one under the other: Cooking (CookScreen.swift), Groceries and Today. Cooking comes first when
+/// The watch's pages, one under the other: Cooking (CookScreen.swift), Groceries, Today, We're out of it and Projects. Cooking comes first when
 /// a dish is open. Plain system look, no art. What they show is only what the iPhone last handed the watch.
 struct WatchRoot: View {
     @EnvironmentObject var store: CookStore
-    /// 0 is Cooking, 1 is Groceries, 2 is Today, 3 is "We're out of it".
+    /// 0 is Cooking, 1 is Groceries, 2 is Today, 3 is "We're out of it", 4 is Projects.
     @State private var page = 1
 
     var body: some View {
@@ -13,6 +13,7 @@ struct WatchRoot: View {
             GroceryScreen().tag(1)
             TodayScreen().tag(2)
             OutOfScreen().tag(3)
+            ProjectsScreen().tag(4)
         }
         .tabViewStyle(.verticalPage)
         // When a dish opens on the iPhone, the watch goes to it.
@@ -141,6 +142,41 @@ struct OutOfScreen: View {
                             }
                         }
                         .frame(minHeight: 44, alignment: .leading)
+                    }
+                }
+            }
+        }
+    }
+}
+
+/// Projects: each open project's name, with only its next step under it. A tap checks the step off at once and shows the
+/// following step from the picture, if there is one. When nothing is left, one short line says so.
+struct ProjectsScreen: View {
+    @EnvironmentObject var home: HomeStore
+
+    var body: some View {
+        List {
+            if home.projectNext.isEmpty {
+                Section(header: Text(home.word("projects", "Projects"))) {
+                    Text(home.word("noProjectSteps", "No project steps to do."))
+                        .font(.body)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+            }
+            ForEach(home.projectNext) { project in
+                Section(header: Text(project.name)) {
+                    ForEach(project.steps) { step in
+                        Button(action: { home.finish(project, step) }) {
+                            HStack(spacing: 8) {
+                                Image(systemName: "circle")
+                                Text(step.text)
+                                    .font(.body)
+                                    .lineLimit(3)
+                                    .multilineTextAlignment(.leading)
+                                    .fixedSize(horizontal: false, vertical: true)
+                            }
+                            .frame(minHeight: 44, alignment: .leading)
+                        }
                     }
                 }
             }

@@ -315,6 +315,7 @@ export default {
   'Nothing planned for today.': 'Nada planeado para hoy.',
   'Saved. Your iPhone gets it when Life Is opens.': 'Guardado. Tu iPhone lo recibe cuando se abre Life Is.',
   "We're out of it": 'Se acabó',
+  'No project steps to do.': 'No hay pasos de proyectos por hacer.',
   'Nothing in the pantry yet.': 'Aún no hay nada en la despensa.',
   'Fix amounts': 'Corregir cantidades',
   'The amounts under a step are the recipe’s full amounts.': 'Las cantidades bajo un paso son las cantidades completas de la receta.',

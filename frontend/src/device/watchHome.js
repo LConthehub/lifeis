@@ -15,7 +15,13 @@
  * "We're out of it": the picture also carries the names of up to 150 pantry foods (no amounts), foods running low
  * first. The Pantry page has no button that puts one food on the grocery list (its "running low" button on the
  * Groceries page adds every low food), so an "outOf" adds the food's name through the same address as a typed line
- * and changes nothing in the pantry. Projects with steps are not on the watch yet: the steps address is not here.
+ * and changes nothing in the pantry.
+ *
+ * Project steps: the picture also carries up to 12 of this person's open projects that still have a step to do, each
+ * with its name and up to 3 next steps (id and text only), from /api/projects and /api/projects/:id, the same
+ * addresses the Projects page reads. A "projectStep" event { kind, project, step, at } is checked only when that
+ * project and step are in the person's current result and the step is not done; it then does what ticking the step on
+ * the Projects page does: PUT /api/projects/steps/:id with { done: true }. Anything else changes nothing.
  *
  * In a browser, where the app is only tried out, a test can hand in window.lifeisTryWatch (with showHome and
  * addListener), as for the cooking remote.
@@ -62,10 +68,33 @@ const words = () => ({
   onList: t('On the list'),
   noPantry: t('Nothing in the pantry yet.'),
   waiting: t('Saved. Your iPhone gets it when Life Is opens.'),
+  projects: t('Projects'),
+  noProjectSteps: t('No project steps to do.'),
 });
 
+const MOST_PROJECTS = 12;
+const MOST_STEPS = 3;
+/**
+ * This person's open projects that still have a step to do, as the Projects page's own addresses give them. `read` is
+ * an axios-style get. Names and step texts only: no notes, costs, dates or pictures.
+ */
+async function openProjects(read) {
+  const { data: list } = await read('/api/projects');
+  const open = (Array.isArray(list) ? list : [])
+    .filter((p) => p && !['done', 'dropped'].includes(p.status) && Number(p.steps_total) > Number(p.steps_done))
+    .slice(0, MOST_PROJECTS);
+  const found = [];
+  for (const p of open) {
+    const { data } = await read(`/api/projects/${p.id}`);
+    const steps = (Array.isArray(data?.steps) ? data.steps : []).filter((x) => x && !x.done_on).slice(0, MOST_STEPS)
+      .map((x) => ({ id: Number(x.id), text: cut(x.text, 80) }));
+    if (steps.length) found.push({ id: Number(p.id), name: cut(p.name, 60), steps });
+  }
+  return found;
+}
+
 /** The picture for the watch, from the list and the day's meals the API gave this person. */
-export function homePicture(list, meals, today, pantry = [], who = null) {
+export function homePicture(list, meals, today, pantry = [], who = null, projects = null) {
   const lines = Array.isArray(list) ? list : [];
   // Lines still to buy come first, so the cap never hides one of them.
   const ordered = [...lines.filter((g) => !g.done), ...lines.filter((g) => g.done)].slice(0, MOST_LINES);
@@ -94,6 +123,7 @@ export function homePicture(list, meals, today, pantry = [], who = null) {
       name: x.name,
       ...(open.includes(x.name.toLowerCase()) ? { onList: true } : {}),
     })),
+    ...(Array.isArray(projects) ? { projects } : {}),
     words: words(),
   };
 }
@@ -117,6 +147,7 @@ export function startWatchHome({ putAway = true, userId = 'none' } = {}) {
   let lastShown = '';   // the last picture sent, without its time
   const newest = new Map();   // a line's id -> the time of the newest check applied to it
   const newestOut = new Map();   // a pantry food's id -> the time of the newest "out of it" applied to it
+  const newestStep = new Map();   // a project step's id -> the time of the newest check applied to it
   const appliedKey = `lifeis.watchApplied.${who}`;
   let applied = new Set();   // "text|at" of every added line already applied, kept for a remount
   try { applied = new Set(JSON.parse(sessionStorage.getItem(appliedKey) ?? '[]')); } catch { /* none kept */ }
@@ -128,6 +159,7 @@ export function startWatchHome({ putAway = true, userId = 'none' } = {}) {
   };
   const get = (address, params) => { if (stopped) throw STOP; return axios.get(address, quietly(params)); };
   const post = (address, body) => { if (stopped) throw STOP; return axios.post(address, body, quietly()); };
+  const put = (address, body) => { if (stopped) throw STOP; return axios.put(address, body, quietly()); };
 
   const show = async (picture, force) => {
     const same = JSON.stringify({ ...picture, at: 0 });
@@ -151,8 +183,10 @@ export function startWatchHome({ putAway = true, userId = 'none' } = {}) {
     try { meals = (await axios.get('/api/kitchen/plan', quietly({ start: today, days: 1 }))).data; } catch { /* no plan to show */ }
     let pantry = [];
     try { pantry = (await axios.get('/api/kitchen/pantry', quietly({ look: 1 }))).data.items; } catch { /* no pantry to show */ }
+    let projects = null;   // no key at all when the projects could not be read
+    try { projects = await openProjects((address) => axios.get(address, quietly())); } catch { /* no projects to show */ }
     if (stopped) return;
-    await show(homePicture(list, meals, today, pantry, who), force);
+    await show(homePicture(list, meals, today, pantry, who, projects), force);
   }
 
   async function apply(message) {
@@ -179,6 +213,16 @@ export function startWatchHome({ putAway = true, userId = 'none' } = {}) {
       const label = cut(food.name, 120);
       const { data: list } = await get('/api/kitchen/grocery');
       if (label && !list.some((g) => !g.done && String(g.label).trim().toLowerCase() === label.toLowerCase())) await post('/api/kitchen/grocery', { label });
+    } else if (message.kind === 'projectStep') {
+      const projectId = Number(message.project);
+      const stepId = Number(message.step);
+      if (!Number.isInteger(projectId) || !Number.isInteger(stepId)) return;
+      const at = Number(message.at) || 0;
+      if (at <= (newestStep.get(stepId) ?? 0)) return;   // the same tap, delivered twice
+      const project = (await openProjects(get)).find((p) => p.id === projectId);
+      if (!project || !project.steps.some((x) => x.id === stepId)) return;   // gone, done or not theirs: nothing to do
+      newestStep.set(stepId, at);
+      await put(`/api/projects/steps/${stepId}`, { done: true });   // what ticking the step on the Projects page sends
     } else if (message.kind === 'addGrocery') {
       const label = cut(message.text, 120);
       const key = `${message.text}|${message.at}`;
@@ -193,7 +237,7 @@ export function startWatchHome({ putAway = true, userId = 'none' } = {}) {
   let line = Promise.resolve();
   const heard = (message) => {
     if (stopped) return;
-    if (!message || (message.kind !== 'grocery' && message.kind !== 'addGrocery' && message.kind !== 'outOf')) return;   // not ours
+    if (!message || (message.kind !== 'grocery' && message.kind !== 'addGrocery' && message.kind !== 'outOf' && message.kind !== 'projectStep')) return;   // not ours
     if (typeof message.who !== 'string' || message.who !== who) return;   // queued for someone else, or by an older watch app
     const at = Number(message.at);
     if (!Number.isFinite(at) || Date.now() - at > DAY) return;   // too old to trust
