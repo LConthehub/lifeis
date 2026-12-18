@@ -22,13 +22,23 @@ struct HomeMeal: Codable, Equatable, Identifiable {
     var id: String { label + "|" + title }
 }
 
+/// A pantry food, by name only, for "We're out of it". Older pictures do not have these.
+struct HomePantry: Codable, Equatable, Identifiable {
+    let id: Int
+    let name: String
+    /// True when the iPhone says the food is already on the grocery list.
+    let onList: Bool?
+}
+
 struct HomeState: Codable, Equatable {
     var at: Double
     var groceries: [HomeLine]
     var today: [HomeMeal]
     var words: [String: String]?
+    /// Optional, so a picture from an older iPhone app (no pantry) still decodes.
+    var pantry: [HomePantry]?
 
-    static let empty = HomeState(at: 0, groceries: [], today: [], words: nil)
+    static let empty = HomeState(at: 0, groceries: [], today: [], words: nil, pantry: nil)
 }
 
 /// A group of grocery lines under one heading (the heading is nil when the iPhone sent no aisles).
@@ -50,6 +60,8 @@ final class HomeStore: ObservableObject {
     @Published var note: String?
 
     private var checks: [Int: LocalCheck] = [:]
+    /// Pantry foods tapped here (id -> time) that the iPhone has not shown as on the list yet.
+    private var outOf: [Int: Double] = [:]
     /// Things to send that could not be queued yet because the link was not up.
     private var unsent: [[String: Any]] = []
 
@@ -99,6 +111,12 @@ final class HomeStore: ObservableObject {
                 checks[id] = nil
             }
         }
+        for (id, at) in outOf {
+            let seen = new.pantry?.first(where: { $0.id == id })
+            if seen == nil || seen?.onList == true || now - at > 600_000 {
+                outOf[id] = nil
+            }
+        }
         state = new
     }
 
@@ -113,6 +131,23 @@ final class HomeStore: ObservableObject {
         objectWillChange.send()
         WKInterfaceDevice.current().play(.click)
         queue(["kind": "grocery", "id": line.id, "done": done, "at": at])
+    }
+
+    /// The pantry foods as shown, with "On the list" for the ones tapped here or already listed.
+    var pantryFoods: [HomePantry] {
+        (state.pantry ?? []).map { food in
+            HomePantry(id: food.id, name: food.name, onList: food.onList == true || outOf[food.id] != nil)
+        }
+    }
+
+    /// Asks the iPhone to put a pantry food on the grocery list. It shows "On the list" at once and is queued.
+    func runOut(_ food: HomePantry) {
+        guard food.onList != true, outOf[food.id] == nil else { return }
+        let at = nowMs()
+        outOf[food.id] = at
+        objectWillChange.send()
+        WKInterfaceDevice.current().play(.click)
+        queue(["kind": "outOf", "id": food.id, "at": at])
     }
 
     /// Sends a line the person typed or dictated, to be added to the grocery list.

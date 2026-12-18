@@ -314,6 +314,8 @@ export default {
   'The grocery list is empty.': 'La lista de compras está vacía.',
   'Nothing planned for today.': 'Nada planeado para hoy.',
   'Saved. Your iPhone gets it when Life Is opens.': 'Guardado. Tu iPhone lo recibe cuando se abre Life Is.',
+  "We're out of it": 'Se acabó',
+  'Nothing in the pantry yet.': 'Aún no hay nada en la despensa.',
   'Fix amounts': 'Corregir cantidades',
   'The amounts under a step are the recipe’s full amounts.': 'Las cantidades bajo un paso son las cantidades completas de la receta.',
   'Fix amounts for this step': 'Corregir cantidades de este paso',

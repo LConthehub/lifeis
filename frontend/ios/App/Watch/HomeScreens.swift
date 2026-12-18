@@ -4,7 +4,7 @@ import SwiftUI
 /// a dish is open. Plain system look, no art. What they show is only what the iPhone last handed the watch.
 struct WatchRoot: View {
     @EnvironmentObject var store: CookStore
-    /// 0 is Cooking, 1 is Groceries, 2 is Today.
+    /// 0 is Cooking, 1 is Groceries, 2 is Today, 3 is "We're out of it".
     @State private var page = 1
 
     var body: some View {
@@ -12,6 +12,7 @@ struct WatchRoot: View {
             CookScreen().tag(0)
             GroceryScreen().tag(1)
             TodayScreen().tag(2)
+            OutOfScreen().tag(3)
         }
         .tabViewStyle(.verticalPage)
         // When a dish opens on the iPhone, the watch goes to it.
@@ -108,6 +109,41 @@ struct TodayScreen: View {
             }
             .frame(maxWidth: .infinity, alignment: .leading)
             .padding(.horizontal, 4)
+        }
+    }
+}
+
+/// "We're out of it": pantry foods by name, the ones running low first. A tap asks the iPhone to put the food on the
+/// grocery list, and the row then says "On the list" until the iPhone's next picture.
+struct OutOfScreen: View {
+    @EnvironmentObject var home: HomeStore
+
+    var body: some View {
+        List {
+            Section(header: Text(home.word("outTitle", "We're out of it"))) {
+                if home.pantryFoods.isEmpty {
+                    Text(home.word("noPantry", "Nothing in the pantry yet."))
+                        .font(.body)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+                ForEach(home.pantryFoods) { food in
+                    Button(action: { home.runOut(food) }) {
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text(food.name)
+                                .font(.body)
+                                .lineLimit(3)
+                                .multilineTextAlignment(.leading)
+                                .fixedSize(horizontal: false, vertical: true)
+                            if food.onList == true {
+                                Text(home.word("onList", "On the list"))
+                                    .font(.footnote)
+                                    .foregroundStyle(.secondary)
+                            }
+                        }
+                        .frame(minHeight: 44, alignment: .leading)
+                    }
+                }
+            }
         }
     }
 }

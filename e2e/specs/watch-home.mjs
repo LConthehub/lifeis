@@ -87,7 +87,38 @@ check('a check for a line that no longer exists does nothing and causes no faile
 check('a fresh picture is sent afterwards', (await count()) > before);
 check('lines are all still unchanged', (await listed()).length === 3);
 
+// ---- "We're out of it" ----
+const food = await send('PUT', '/api/kitchen/pantry', { name: 'Watch walk rice', quantity: 2 });
+const lowFood = await send('PUT', '/api/kitchen/pantry', { name: 'Watch walk beans', quantity: 1, low_at: 3 });
+await page.evaluate(() => document.dispatchEvent(new Event('visibilitychange'))); await wait(1200);
+pic = await last();
+const rice = (pic.pantry ?? []).find((p) => p.name === 'Watch walk rice');
+const beans = (pic.pantry ?? []).find((p) => p.name === 'Watch walk beans');
+check('the picture carries pantry names (id and name only), capped at 150', Array.isArray(pic.pantry) && pic.pantry.length <= 150 && Boolean(rice && beans) && Number.isInteger(rice.id) && Object.keys(rice).every((k) => ['id', 'name', 'onList'].includes(k)), JSON.stringify((pic.pantry ?? []).slice(0, 3)));
+check('foods running low come before the others', pic.pantry.findIndex((p) => p.id === beans.id) < pic.pantry.findIndex((p) => p.id === rice.id));
+check('the watch\'s words for it are in the picture', pic.words.outTitle === "We're out of it" && pic.words.onList === 'On the list' && Boolean(pic.words.noPantry));
+before = await count();
+const pantryBefore = await send('GET', '/api/kitchen/pantry');
+await page.evaluate(([id]) => window.playWatch.send({ kind: 'outOf', id, at: Date.now() }), [rice.id]);
+await wait(1500);
+check('"out of it" puts the food on the grocery list', (await send('GET', '/api/kitchen/grocery')).some((g) => g.label === 'Watch walk rice' && !g.done));
+const pantryAfter = await send('GET', '/api/kitchen/pantry');
+check('and changes nothing in the pantry', JSON.stringify(pantryAfter.items.map((p) => [p.id, p.quantity])) === JSON.stringify(pantryBefore.items.map((p) => [p.id, p.quantity])));
+check('a fresh picture follows, showing the food as on the list', (await count()) > before && (await last()).pantry.find((p) => p.id === rice.id)?.onList === true);
+await page.evaluate(([id]) => window.playWatch.send({ kind: 'outOf', id, at: Date.now() + 5 }), [rice.id]);
+await wait(1000);
+check('the same food again does not add a second line', (await send('GET', '/api/kitchen/grocery')).filter((g) => g.label === 'Watch walk rice').length === 1);
+const failedOut = bad.length;
+await page.evaluate(() => window.playWatch.send({ kind: 'outOf', id: 99999999, at: Date.now() }));
+await wait(1200);
+check('"out of it" for a food that does not exist does nothing and causes no failed request', bad.length === failedOut, bad.slice(failedOut).join('; '));
+check('project steps are not on the watch yet: the picture has no projects key', !('projects' in (await last())));
+
 // ---- Tidy up ----
+for (const g of (await send('GET', '/api/kitchen/grocery')).filter((x) => x.label === 'Watch walk rice')) await send('DELETE', `/api/kitchen/grocery/${g.id}`);
+await send('DELETE', `/api/kitchen/pantry/${food.id}`);
+await send('DELETE', `/api/kitchen/pantry/${lowFood.id}`);
+// ---- Tidy up the rest ----
 for (const g of await listed()) await send('DELETE', `/api/kitchen/grocery/${g.id}`);
 await send('DELETE', `/api/kitchen/plan/${meal.id}`);
 check('no failed requests or page errors', bad.length === 0, bad.join('; '));

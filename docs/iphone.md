@@ -157,6 +157,14 @@ Cooking (first when a dish is open), Groceries and Today.
   is Apple's dictation, not Life Is listening. The line is queued the same way and added with
   `POST /api/kitchen/grocery`, as if typed.
 - **Today.** Names only, such as "Dinner: Slow Tomato Stew", from `/api/kitchen/plan` for today.
+- **We're out of it** (fourth page, built Dec 18, 2026). Pantry food names only (no amounts), up to 150, foods running
+  low first, then A to Z, from `/api/kitchen/pantry?look=1`. A tap queues `{ kind: 'outOf', id, at }`; the iPhone page adds
+  the food's name with `POST /api/kitchen/grocery`, the same address as a typed line, and changes nothing in the pantry
+  (the Pantry page has no single "we're out" button; the Groceries page's running-low button adds every low food). A food
+  already open on the list is not added twice. The row says "On the list" until the iPhone's picture shows it. An id
+  that no longer exists is dropped. The picture's new `pantry` key is optional, so older watch builds still decode it.
+- **Project steps** are not on the watch: the steps address is not on this branch (it is on `projects-visible`). Add the
+  `projects` key and a page once that is merged.
 - **What is kept.** The watch keeps only the last picture the iPhone handed it (in memory, and Apple's own copy of
   the last one). Nothing the person cannot already see goes to it: the pictures come from the same addresses the
   pages use, signed in as that person. Queued checks and added lines wait on the iPhone until the app is open.
