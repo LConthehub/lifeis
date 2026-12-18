@@ -224,7 +224,7 @@ export function YearPage() {
           <div key={key} className="py-1"><dt className="text-xs text-gray-500 dark:text-life-300">{t('{label}, whole year', { label })}</dt><dd className={`font-semibold tabular-nums ${key === 'left' && data.totals.left < 0 ? 'text-red-600' : 'text-gray-800 dark:text-life-50'}`}>{money(data.totals[key], sign)}</dd></div>
         ))}
       </dl>
-      <p className="text-xs text-gray-500 dark:text-life-300">{t('Bills count from the month each was written down. From this month on, spending counts the larger of what is planned and what was spent, so months to come show your plan. Months gone by count only what was spent.')}</p>
+      <p className="text-xs text-gray-500 dark:text-life-300">{t('Bills count from the month each was added, and never before its first due day. From this month on, spending counts the larger of what is planned and what was spent, so months to come show your plan. Months gone by count only what was spent.')}</p>
 
       <section className={cardClass}>
         <h2 className="mb-1 font-semibold text-life-800 dark:text-life-50">{t('Spending by tag in {year}', { year: data.year })}</h2>
