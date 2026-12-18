@@ -26,6 +26,23 @@ import axios from 'axios';
 import { t } from '../lang.js';
 import { onWatch, watchLink } from './watchCook.js';
 
+/** Background requests: no spinner, no "can't be reached" bar (reach.js). */
+const quietly = (params) => ({ headers: { 'X-Background': '1' }, quiet: true, ...(params ? { params } : {}) });
+const DAY = 24 * 60 * 60 * 1000;
+/** How often the picture is looked at again while the page is showing. It is sent only if it changed. */
+const EVERY = 30_000;
+const randomHex = () => Array.from(crypto.getRandomValues(new Uint8Array(16)), (b) => b.toString(16).padStart(2, '0')).join('');
+/** A random stamp for this person on this phone. It is not the person's id. The watch sends it back with everything it queues. */
+function stampFor(userId) {
+  const key = `lifeis.watchWho.${userId}`;
+  try {
+    let stamp = localStorage.getItem(key);
+    if (!stamp) { stamp = randomHex(); localStorage.setItem(key, stamp); }
+    return stamp;
+  } catch { return randomHex(); }
+}
+const STOP = { stopped: true };
+
 const MOST_LINES = 150;
 const cut = (words, most) => { const s = String(words ?? '').trim(); return s.length > most ? `${s.slice(0, most - 1)}…` : s; };
 const dayText = (d) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
@@ -48,7 +65,7 @@ const words = () => ({
 });
 
 /** The picture for the watch, from the list and the day's meals the API gave this person. */
-export function homePicture(list, meals, today, pantry = []) {
+export function homePicture(list, meals, today, pantry = [], who = null) {
   const lines = Array.isArray(list) ? list : [];
   // Lines still to buy come first, so the cap never hides one of them.
   const ordered = [...lines.filter((g) => !g.done), ...lines.filter((g) => g.done)].slice(0, MOST_LINES);
@@ -61,6 +78,7 @@ export function homePicture(list, meals, today, pantry = []) {
   const pantryOut = [...sorted.filter((x) => x.p.low).sort(byName), ...sorted.filter((x) => !x.p.low).sort(byName)].slice(0, MOST_LINES);
   return {
     at: Date.now(),
+    ...(who ? { who } : {}),
     groceries: ordered.map((g) => ({
       id: Number(g.id),
       text: cut(g.amount ? `${g.label} (${g.amount})` : g.label, 80),
@@ -80,29 +98,61 @@ export function homePicture(list, meals, today, pantry = []) {
   };
 }
 
+
 /**
  * Starts the watch's home pictures and listens for what the watch sends. Call it once for a signed-in person; it gives
  * back how to stop. `putAway` is what ticking a line does on the Groceries page for this person (an adult's check puts
- * the food in the pantry; a kid's does not). With no watch it does nothing at all.
+ * the food in the pantry; a kid's does not). `userId` only picks this person's stamp (`who`) on this phone: every
+ * picture carries it, the watch sends it back with everything it queues, and an event with another stamp, or none,
+ * or one more than a day old is ignored. With no watch it does nothing at all.
+ *
+ * When it is stopped (sign out, another person signing in, the page going away) the watch is handed an empty picture,
+ * so it does not keep showing one person's things. So is a person who is refused the grocery list.
  */
-export function startWatchHome({ putAway = true } = {}) {
+export function startWatchHome({ putAway = true, userId = 'none' } = {}) {
   const link = watchLink();
   if (!link || typeof link.showHome !== 'function') return () => {};
+  const who = stampFor(userId);
   let stopped = false;
+  let lastShown = '';   // the last picture sent, without its time
   const newest = new Map();   // a line's id -> the time of the newest check applied to it
   const newestOut = new Map();   // a pantry food's id -> the time of the newest "out of it" applied to it
+  const appliedKey = `lifeis.watchApplied.${who}`;
+  let applied = new Set();   // "text|at" of every added line already applied, kept for a remount
+  try { applied = new Set(JSON.parse(sessionStorage.getItem(appliedKey) ?? '[]')); } catch { /* none kept */ }
+  const rememberApplied = (key) => {
+    applied.add(key);
+    const kept = [...applied].slice(-200);
+    applied = new Set(kept);
+    try { sessionStorage.setItem(appliedKey, JSON.stringify(kept)); } catch { /* kept here only */ }
+  };
+  const get = (address, params) => { if (stopped) throw STOP; return axios.get(address, quietly(params)); };
+  const post = (address, body) => { if (stopped) throw STOP; return axios.post(address, body, quietly()); };
 
-  async function send() {
+  const show = async (picture, force) => {
+    const same = JSON.stringify({ ...picture, at: 0 });
+    if (!force && same === lastShown) return;
+    lastShown = same;
+    try { await Promise.resolve(link.showHome({ home: JSON.stringify(picture) })); } catch { /* no watch */ }
+  };
+  const empty = () => homePicture([], [], dayText(new Date()), [], who);
+
+  async function send(force = true) {
     if (stopped) return;
     let list;
-    try { list = (await axios.get('/api/kitchen/grocery')).data; } catch { return; }
+    try { list = (await axios.get('/api/kitchen/grocery', quietly())).data; } catch (problem) {
+      const code = problem?.response?.status;
+      // Refused (a helper who may not see groceries): show nothing. A network failure keeps the last picture.
+      if ((code === 401 || code === 403) && !stopped) await show(empty(), true);
+      return;
+    }
     const today = dayText(new Date());
     let meals = [];
-    try { meals = (await axios.get('/api/kitchen/plan', { params: { start: today, days: 1 } })).data; } catch { /* no plan to show */ }
+    try { meals = (await axios.get('/api/kitchen/plan', quietly({ start: today, days: 1 }))).data; } catch { /* no plan to show */ }
     let pantry = [];
-    try { pantry = (await axios.get('/api/kitchen/pantry', { params: { look: 1 } })).data.items; } catch { /* no pantry to show */ }
+    try { pantry = (await axios.get('/api/kitchen/pantry', quietly({ look: 1 }))).data.items; } catch { /* no pantry to show */ }
     if (stopped) return;
-    try { await Promise.resolve(link.showHome({ home: JSON.stringify(homePicture(list, meals, today, pantry)) })); } catch { /* no watch */ }
+    await show(homePicture(list, meals, today, pantry, who), force);
   }
 
   async function apply(message) {
@@ -111,44 +161,58 @@ export function startWatchHome({ putAway = true } = {}) {
       if (!Number.isInteger(id)) return;
       const at = Number(message.at) || 0;
       if (at < (newest.get(id) ?? 0)) return;
-      const { data } = await axios.get('/api/kitchen/grocery');
+      const { data } = await get('/api/kitchen/grocery');
       const line = data.find((g) => g.id === id);
       if (!line) return;   // gone since the watch last heard: nothing to do
       newest.set(id, at);
       const done = Boolean(message.done);
-      if (line.done !== done) await axios.post(`/api/kitchen/grocery/${id}/tick`, { done, put_away: putAway });
+      if (line.done !== done) await post(`/api/kitchen/grocery/${id}/tick`, { done, put_away: putAway });
     } else if (message.kind === 'outOf') {
       const id = Number(message.id);
       if (!Number.isInteger(id)) return;
       const at = Number(message.at) || 0;
       if (at <= (newestOut.get(id) ?? 0)) return;   // the same tap, delivered twice
-      const { data } = await axios.get('/api/kitchen/pantry', { params: { look: 1 } });
+      const { data } = await get('/api/kitchen/pantry', { look: 1 });
       const food = (data.items ?? []).find((p) => p.id === id);
       if (!food) return;   // gone since the watch last heard: nothing to do
       newestOut.set(id, at);
       const label = cut(food.name, 120);
-      const { data: list } = await axios.get('/api/kitchen/grocery');
-      if (label && !list.some((g) => !g.done && String(g.label).trim().toLowerCase() === label.toLowerCase())) await axios.post('/api/kitchen/grocery', { label });
+      const { data: list } = await get('/api/kitchen/grocery');
+      if (label && !list.some((g) => !g.done && String(g.label).trim().toLowerCase() === label.toLowerCase())) await post('/api/kitchen/grocery', { label });
     } else if (message.kind === 'addGrocery') {
       const label = cut(message.text, 120);
-      if (label) await axios.post('/api/kitchen/grocery', { label });
+      const key = `${message.text}|${message.at}`;
+      if (!label || applied.has(key)) return;   // blank, or the same line delivered twice
+      rememberApplied(key);
+      await post('/api/kitchen/grocery', { label });
     }
   }
 
-  // One at a time, in the order they arrived.
+  // One at a time, in the order they arrived. Whatever happens (done, refused, failed), a fresh picture follows, so the
+  // watch shows the truth: a refused check comes back unchecked, a refused add is not there.
   let line = Promise.resolve();
   const heard = (message) => {
+    if (stopped) return;
     if (!message || (message.kind !== 'grocery' && message.kind !== 'addGrocery' && message.kind !== 'outOf')) return;   // not ours
-    line = line.then(() => apply(message)).catch(() => {}).then(send);
+    if (typeof message.who !== 'string' || message.who !== who) return;   // queued for someone else, or by an older watch app
+    const at = Number(message.at);
+    if (!Number.isFinite(at) || Date.now() - at > DAY) return;   // too old to trust
+    line = line.then(() => apply(message)).catch(() => {}).then(() => send(true));
   };
 
-  const showing = () => { if (typeof document === 'undefined' || document.visibilityState === 'visible') send(); };
+  const showing = () => { if (typeof document === 'undefined' || document.visibilityState === 'visible') send(true); };
   if (typeof document !== 'undefined') document.addEventListener('visibilitychange', showing);
   const stopListening = onWatch(heard);
-  send();
+  // Changes made on the phone reach the watch: look again every so often while the page shows, and send only if it changed.
+  const every = Number.isFinite(link.homeEvery) && link.homeEvery >= 100 ? link.homeEvery : EVERY;
+  const timer = setInterval(() => { if (typeof document === 'undefined' || document.visibilityState === 'visible') send(false); }, every);
+  send(true);
   return () => {
     stopped = true;
+    clearInterval(timer);
     if (typeof document !== 'undefined') document.removeEventListener('visibilitychange', showing);
     stopListening();
+    // Nobody is signed in here any more: the watch must not keep showing their things.
+    try { Promise.resolve(link.showHome({ home: JSON.stringify(empty()) })).catch(() => {}); } catch { /* no watch */ }
   };
 }

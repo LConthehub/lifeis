@@ -424,7 +424,7 @@ function Shell({ user, demo = false, onLogout, onHide = null }) {
   useEffect(() => { loadLife(); }, [loadLife]);
   // The Apple Watch's grocery list and today's meals (the iPhone app only; nothing happens anywhere else).
   const watchKind = user.kind ?? 'adult';
-  useEffect(() => startWatchHome({ putAway: watchKind === 'adult' }), [user.id, watchKind]);
+  useEffect(() => startWatchHome({ putAway: watchKind === 'adult', userId: user.id }), [user.id, watchKind]);
   // The ticker's lines are read again on each page, so they follow what changed.
   useEffect(() => { refreshTicker(); }, [pathname]);
   // The tab, and a screen reader, say which page this is: the page's own top heading, then the name.

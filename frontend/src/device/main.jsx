@@ -26,7 +26,7 @@ import { t } from '../lang.js';
 const root = ReactDOM.createRoot(document.getElementById('root'));
 const onPhone = Capacitor.isNativePlatform();
 // The phone's own reminders. In a browser, where the app is only tried out, a walk-through can hand in a stand-in.
-const remindsHere = onPhone || (typeof window !== 'undefined' && Boolean(window.lifeisTryNotifications));
+const remindsHere = onPhone || (typeof window !== 'undefined' && !Capacitor.isNativePlatform() && Boolean(window.lifeisTryNotifications));
 // A tap on a reminder, or on its "Later" button, may be the only reason the phone wakes the app (on the lock screen or
 // from a watch), so this listens from the first moment, before the database is opened or anything else is waited on.
 if (remindsHere) import('./phoneReminders.js').then((m) => m.followReminderTaps(goTo)).catch((problem) => console.error(problem));
@@ -187,7 +187,7 @@ async function phoneReminders() {
   const tools = await import('./phoneReminders.js');
   const { scheduleReminders } = tools;
   // Only a walk-through's stand-in is given the module (to set a timer notice) and the app's own requests (to set things up).
-  if (window.lifeisTryNotifications) Object.assign(window.lifeisTryNotifications, { module: tools, axios });
+  if (!Capacitor.isNativePlatform() && window.lifeisTryNotifications) Object.assign(window.lifeisTryNotifications, { module: tools, axios });
   const { App: Phone } = await import('@capacitor/app');
   // A change of what reminders say (Settings) sets them all again at once, so no old words are left waiting.
   const again = (event) => scheduleReminders({ reword: Boolean(event?.detail?.reword) }).catch((problem) => console.error(problem));

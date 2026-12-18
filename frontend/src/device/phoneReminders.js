@@ -22,20 +22,25 @@
  * methods as the plugin) in place of it.
  */
 import axios from 'axios';
+import { Capacitor } from '@capacitor/core';
 import { held } from '../storeHold.js';
 import { LocalNotifications as Plugin } from '@capacitor/local-notifications';
 import { laterButtons, morningNote, prepNote, routineNote, timerNote } from './phoneWords.js';
 
-const standIn = () => (typeof window !== 'undefined' ? window.lifeisTryNotifications : undefined);
-const LocalNotifications = new Proxy({}, { get: (_, name) => (...args) => (standIn() ?? Plugin)[name](...args) });
+// A walk-through's stand-in counts only in a browser, never on a real phone.
+const standIn = () => (typeof window !== 'undefined' && !Capacitor.isNativePlatform() ? window.lifeisTryNotifications : undefined);
+// Only real method names answer: `then` and symbols do not, so the proxy is never mistaken for a promise.
+const LocalNotifications = new Proxy({}, { get: (_, name) => (typeof name === 'symbol' || name === 'then' ? undefined : (...args) => (standIn() ?? Plugin)[name](...args)) });
 
 /** The one set of buttons, and its one button. */
 export const LATER_TYPE = 'later';
 export const LATER = 'later';
 /** How long "Later" waits. */
 export const LATER_MINUTES = 60;
-/** Ids set aside for reminders that were pressed "Later" on. Each is made from the second it was pressed, so two never share one. */
+/** Ids set aside for reminders that were pressed "Later" on: 4000 to 4199. The first one not waiting is used. */
 const LATER_FIRST = 4000;
+const LATER_MOST = 200;
+const LATER_IDS = Array.from({ length: LATER_MOST }, (_, i) => ({ id: LATER_FIRST + i }));
 
 // The mornings that are ever waiting: this one and the next seven. Each new schedule replaces them.
 const DAYS_AHEAD = 7;
@@ -60,6 +65,8 @@ export async function scheduleReminders({ reword = false } = {}) {
   const { data } = await axios.get('/api/reminders');
   await LocalNotifications.cancel({ notifications: [...MORNING_IDS, ...PREP_IDS, ...ROUTINE_IDS] }).catch(() => {});
   if (reword) await rewordTimers(saying(data.settings));
+  // Turned off: no "Later" copy should show. Reworded: the copies carry the old words. Otherwise they are left waiting.
+  if (reword || !data.settings.phone) await LocalNotifications.cancel({ notifications: LATER_IDS }).catch(() => {});
   if (!data.settings.phone) return;
   let allowed = (await LocalNotifications.checkPermissions()).display;
   if (allowed !== 'granted') allowed = (await LocalNotifications.requestPermissions()).display;
@@ -138,12 +145,32 @@ export async function registerButtons() {
  * needs no look at the database and no sign-in, and the copy has the button too (it can be put off again).
  */
 export async function showLater(notification, now = new Date()) {
-  const { title, body, largeBody, extra } = notification;
-  const id = LATER_FIRST + (Math.floor(now.getTime() / 1000) % 1_000_000);
-  const at = new Date(now.getTime() + LATER_MINUTES * 60_000);
-  await LocalNotifications.schedule({
-    notifications: [{ id, title, body, ...(largeBody ? { largeBody } : {}), actionTypeId: LATER_TYPE, schedule: { at, allowWhileIdle: true }, extra: { ...(extra || {}) } }],
+  const { body, largeBody, extra } = notification ?? {};
+  let title = notification?.title;
+  if (!title && !body) return;   // nothing to say again
+  if (!title) title = 'Life Is';   // the app's name, as the other notices use
+  const run = laterQueue.then(async () => {
+    const id = await freeLaterId();
+    const at = new Date(now.getTime() + LATER_MINUTES * 60_000);
+    await LocalNotifications.schedule({
+      notifications: [{ id, title, body, ...(largeBody ? { largeBody } : {}), actionTypeId: LATER_TYPE, schedule: { at, allowWhileIdle: true }, extra: { ...(extra || {}) } }],
+    });
   });
+  laterQueue = run.catch(() => {});   // one at a time, so two presses at once never take the same id
+  return run;
+}
+
+let laterQueue = Promise.resolve();
+
+/** The first id in the "Later" block that is not waiting. If all are, the one that fires soonest is replaced. */
+async function freeLaterId() {
+  let waiting = [];
+  try { waiting = (await LocalNotifications.getPending()).notifications ?? []; } catch { return LATER_FIRST; }
+  const mine = waiting.filter((n) => n.id >= LATER_FIRST && n.id < LATER_FIRST + LATER_MOST);
+  const taken = new Set(mine.map((n) => n.id));
+  for (const { id } of LATER_IDS) if (!taken.has(id)) return id;
+  const soonest = (n) => { const ms = new Date(n.schedule?.at ?? 0).getTime(); return Number.isFinite(ms) ? ms : 0; };
+  return mine.reduce((best, n) => (soonest(n) < soonest(best) ? n : best)).id;
 }
 
 /**
