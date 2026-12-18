@@ -124,12 +124,17 @@ await dlg.getByRole('button', { name: 'Next' }).click(); await wait(page, 900);
 await dlg.getByText('Start with the usual upkeep?').waitFor({ timeout: 15000 }).catch(() => {});
 t = flat(await dlg.innerText());
 check('step 3 offers the ready-made upkeep, with each set\'s jobs counted', /Step 3 of 4/.test(t) && /Around the house · \d+ jobs/.test(t) && /Papers and money · \d+ jobs/.test(t), t.slice(0, 160));
-check('"Around the house" is checked, the car set is not until there is a car, and any job can go later',
-  await dlg.getByLabel(/^Around the house/).isChecked() && !(await dlg.getByLabel(/^Car · \d+ jobs/).isChecked()) && /You can remove any job later/.test(t));
+check('no set is checked to start, the car set is not until there is a car, and any job can go later',
+  !(await dlg.getByLabel(/^Around the house/).isChecked()) && !(await dlg.getByLabel(/^Car · \d+ jobs/).isChecked()) && /You can remove any job later/.test(t));
 await dlg.getByLabel('Yes', { exact: true }).check(); await wait(page, 200);
 check('saying there is a car checks the car set', await dlg.getByLabel(/^Car · \d+ jobs/).isChecked());
 await fits(page, 'step 3');
+// Nothing checked, then Next: no jobs are added (the car set is unchecked for this press).
+await dlg.getByLabel(/^Car · \d+ jobs/).uncheck(); await wait(page, 200);
+const jobsBeforeNext = await page.evaluate(() => fetch('/api/things/upkeep').then((r) => r.json()).then((j) => j.length));
 await dlg.getByRole('button', { name: 'Next' }).click(); await wait(page, 1200);
+const jobsAfterNext = await page.evaluate(() => fetch('/api/things/upkeep').then((r) => r.json()).then((j) => j.length));
+check('pressing Next with no set checked adds no jobs', jobsBeforeNext === jobsAfterNext, `${jobsBeforeNext} before, ${jobsAfterNext} after`);
 
 await dlg.getByText('A sample to look at?').waitFor({ timeout: 15000 }).catch(() => {});
 t = flat(await dlg.innerText());
@@ -139,7 +144,7 @@ await fits(page, 'step 4');
 await dlg.getByRole('button', { name: 'Finish' }).click(); await wait(page, 1800);
 
 t = flat(await dlg.innerText());
-check('the end says what was set up in a sentence', /2 people added for chores/.test(t) && /1 pet/.test(t) && /upkeep jobs/.test(t) && /3 example recipes/.test(t), t.slice(0, 260));
+check('the end says what was set up in a sentence', /2 people added for chores/.test(t) && /1 pet/.test(t) && /3 example recipes/.test(t), t.slice(0, 260));
 check('and says outside services are off until Settings turns them on', /turned on in Settings/.test(t) && /Nothing reaches outside Life Is until you do/.test(t));
 await fits(page, 'the last screen');
 const go = dlg.getByRole('button', { name: 'Open your recipes' });
@@ -153,13 +158,11 @@ check('three recipes are there', ['Example: Sheet-pan sausage and vegetables', '
 const members = (await api(page, 'GET', '/api/things/upkeep/members')).json.map((m) => m.name).sort();
 const dogs = (await api(page, 'GET', '/api/things/pets')).json;
 const jobs = (await api(page, 'GET', '/api/things/upkeep')).json;
-const sets = (await api(page, 'GET', '/api/things/upkeep/sets')).json;
-const wanted = sets.filter((s) => ['house', 'car'].includes(s.slug)).reduce((n, s) => n + s.jobs.length, 0);
 const dinners = (await api(page, 'GET', `/api/kitchen/plan?start=${day(0)}&days=7`)).json;
 const list = (await api(page, 'GET', '/api/kitchen/grocery')).json;
 check('the children are household members, with no sign-ins for anyone', members.join(',') === 'Leo,Mia' && (await api(page, 'GET', '/api/things/upkeep/people')).json.length === 1, members.join(','));
 check('the dog is a pet', dogs.length === 1 && dogs[0].name === 'Biscuit' && dogs[0].species === 'dog');
-check('the upkeep jobs of the two sets are there', jobs.length === wanted + 2 && jobs.some((j) => j.name === 'Change the furnace filter') && jobs.some((j) => j.name === 'Change the oil'), `${jobs.length} of ${wanted} and 2 examples`);
+check('no ready-made set was added, so the only upkeep jobs are the two examples', jobs.length === 2, `${jobs.length} upkeep jobs: ${jobs.map((j) => j.name).join(', ')}`);
 check('three dinners are planned, from the recipes', dinners.length === 3 && dinners.every((m) => m.meal === 'dinner' && m.recipe_id), dinners.map((m) => `${m.day} ${m.recipe_title}`).join('; '));
 check('no lines are put on the grocery list', list.length === 0, String(list.length));
 await page.goto(base + '/week'); await wait(page, 1200);

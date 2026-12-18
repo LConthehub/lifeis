@@ -67,7 +67,7 @@ export default function ManualPage() {
         onPrint={(id) => printSoon(setWay, id)}
       >
         <p className="text-sm text-gray-600 dark:text-life-100">
-          {rich(t('{full}: letter pages, emergencies and who to call first. {fridge}: one page with emergency numbers, the Wi-Fi code and feeding the pets. {zine}: one sheet, printed on one side, folded into eighths and cut once. Everything is made here and goes nowhere.'), { full: <b>{t('Full manual')}</b>, fridge: <b>{t('Fridge sheet')}</b>, zine: <b>{t('Pocket zine')}</b> })}
+          {rich(t('{full}: letter pages, emergencies and who to call first. {fridge}: one page with emergency numbers, the Wi-Fi code and the pets’ food and medicines. {zine}: one sheet, printed on one side, folded into eighths and cut once. Everything is made here and goes nowhere.'), { full: <b>{t('Full manual')}</b>, fridge: <b>{t('Fridge sheet')}</b>, zine: <b>{t('Pocket zine')}</b> })}
         </p>
         <label className="flex min-h-[44px] items-center gap-2 text-sm text-gray-700 dark:text-life-100">
           <input type="checkbox" checked={includePrivate} onChange={(e) => setIncludePrivate(e.target.checked)} className="h-5 w-5 accent-life-600" /> {t('Put private entries on the paper too')}

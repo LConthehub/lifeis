@@ -64,7 +64,7 @@ export function StartDialog({ onDone, onClose, fresh = false }) {
   const [parts, setParts] = useState(null);
   const [hobbies, setHobbies] = useState([]);
   const [hasCar, setHasCar] = useState(null);
-  const [sets, setSets] = useState(['house']);
+  const [sets, setSets] = useState([]);
   const [sample, setSample] = useState(false);
   const [problem, setProblem] = useState(null);
   // The first question, before the numbered steps: shown until it is answered or passed by.
