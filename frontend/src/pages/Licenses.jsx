@@ -48,8 +48,12 @@ function reminderLine(r) {
   return t('{reminder}, once');
 }
 
-/** The name with whose it is, for a sentence: "Dana's driver's license". */
-const ownedName = (l) => (l.holder ? t("{holder}'s {name}", { holder: l.holder, name: /[A-Z]/.test(l.name.slice(1)) ? l.name : l.name.charAt(0).toLowerCase() + l.name.slice(1) }) : l.name);
+/** The name with whose it is, for a sentence: "Dana's driver's license". A name that already has the holder ("Emma's passport") is kept as it is, as for its renewal. */
+const ownedName = (l) => {
+  const who = l.holder?.trim() ?? '';
+  if (!who || l.name.toLowerCase().startsWith(`${who.toLowerCase()}'s `)) return l.name;
+  return t("{holder}'s {name}", { holder: who, name: /[A-Z]/.test(l.name.slice(1)) ? l.name : l.name.charAt(0).toLowerCase() + l.name.slice(1) });
+};
 
 /** The licenses and permits a household keeps: whose, what number, who issued it, when it runs out, and the reminder to renew. */
 export default function LicensesPage() {
