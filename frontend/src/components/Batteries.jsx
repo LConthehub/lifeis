@@ -49,16 +49,15 @@ export default function Batteries({ item, onChanged }) {
     try { setError(''); setMessage(await addToList(b.size, b.count, [item.name])); } catch (err) { setError(errorMessage(err, t("Couldn't save"))); }
   };
 
-  if (!b && !editing) {
-    return <div><button type="button" onClick={() => setEditing(true)} className={quietButtonClass} data-batteries-add>{t('+ Batteries')}</button></div>;
-  }
+  // One part of the Power card on a thing's page (with Powers and Charged by), so no card of its own.
   return (
-    <section className={`${cardClass} space-y-2`} aria-label={t('Batteries')} data-batteries>
-      <div className="flex items-baseline gap-2">
-        <h2 className="flex-1 font-semibold text-life-800 dark:text-life-50">{t('Batteries')}</h2>
-        {!editing && <button type="button" onClick={() => setEditing(true)} className="inline-flex min-h-11 items-center text-sm text-life-600 hover:underline dark:text-life-200">{t('Change')}</button>}
+    <div className="space-y-2" data-batteries>
+      <div className="flex flex-wrap items-center gap-2">
+        <h3 className="mr-auto text-sm font-medium text-life-800 dark:text-life-50">{t('Batteries')}</h3>
+        {!editing && !b && <button type="button" onClick={() => setEditing(true)} className={`${quietButtonClass} min-h-[44px]`} data-batteries-add>{t('+ Add batteries')}</button>}
+        {!editing && b && <button type="button" onClick={() => setEditing(true)} className="inline-flex min-h-11 items-center text-sm text-life-600 hover:underline dark:text-life-200">{t('Change')}</button>}
       </div>
-      {editing ? (
+      {!b && !editing ? null : editing ? (
         <form onSubmit={save} className="space-y-3">
           <div className="grid grid-cols-2 gap-3">
             <Field label={t('Size')}>
@@ -85,7 +84,7 @@ export default function Batteries({ item, onChanged }) {
           {error && <p className="text-sm text-red-600" role="alert">{error}</p>}
         </div>
       )}
-    </section>
+    </div>
   );
 }
 

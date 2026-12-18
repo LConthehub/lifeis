@@ -89,14 +89,15 @@ check('undoing it puts it back', (await page.locator('[data-gone]').count()) ===
 
 // Batteries: say them on a thing, put them on the grocery list once, and see them all by size on the Things page.
 await page.goto(`${base}/things/${ids.tv}`); await page.waitForTimeout(1200);
-await page.getByRole('button', { name: '+ Batteries' }).click(); await page.waitForTimeout(400);
+check('batteries sit in the Power card', await page.locator('[data-power] [data-batteries-add]').isVisible());
+await page.getByRole('button', { name: '+ Add batteries' }).click(); await page.waitForTimeout(400);
 await page.getByLabel('Size').selectOption('AAA');
 await page.getByLabel('How many').fill('2');
 await page.getByRole('button', { name: 'Save', exact: true }).last().click(); await page.waitForTimeout(1200);
 check('the page says what batteries it takes', (await page.locator('[data-batteries-takes]').innerText()).trim() === 'Takes 2 AAA');
 await page.getByRole('button', { name: 'Add to grocery list' }).click(); await page.waitForTimeout(800);
 check('adding says it was added', (await page.locator('[data-batteries]').innerText()).includes('Added to the grocery list.'));
-await page.locator('[data-batteries]').scrollIntoViewIfNeeded();
+await page.locator('[data-power]').scrollIntoViewIfNeeded();
 await page.screenshot({ path: `${shots}/things-kept-batteries-thing.png` });
 await page.getByRole('button', { name: 'Add to grocery list' }).click(); await page.waitForTimeout(800);
 check('adding again says it is already there', (await page.locator('[data-batteries]').innerText()).includes('Already on the list.'));

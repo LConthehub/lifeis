@@ -388,7 +388,7 @@ export default {
   "Couldn't take that link away": 'No se pudo quitar ese vínculo',
   '(gone)': '(ya no está)',
   'Remove the link to {name}': 'Quitar el vínculo con {name}',
-  'Power links': 'Vínculos de energía',
+  'Power': 'Energía',
   'Powers': 'Alimenta a',
   'Link a thing': 'Vincular una cosa',
   'Charged by': 'Se carga con',
@@ -905,7 +905,7 @@ export default {
   // Batteries on a thing, and the Batteries view on the Things page.
   'Batteries': 'Pilas',
   "How many batteries is a whole number, 1 or more": 'La cantidad de pilas es un número entero, 1 o más.',
-  '+ Batteries': '+ Pilas',
+  '+ Add batteries': '+ Agregar pilas',
   'Takes {n} {size}': 'Usa {n} de {size}',
   'Takes {size}': 'Usa {size}',
   '{size} batteries': 'Pilas {size}',

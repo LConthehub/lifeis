@@ -47,7 +47,7 @@ export default function ThingLinks({ item }) {
   );
 
   return (
-    <section className={`${cardClass} space-y-3`} aria-label={t('Power links')} data-links>
+    <div className="space-y-3" data-links>
       {part('powers', t('Powers'), view.powers, t('Link a thing'))}
       {part('charged_by', t('Charged by'), view.charged_by, t('Link a charger'))}
       {error && <p className="text-sm text-red-600" role="alert">{error}</p>}
@@ -56,7 +56,7 @@ export default function ThingLinks({ item }) {
           <Picker item={item} taken={new Set([...view.powers, ...view.charged_by].map((t) => t.id))} role={picking} onDone={(v) => { setView(v); setPicking(null); }} />
         </Modal>
       )}
-    </section>
+    </div>
   );
 }
 
