@@ -141,6 +141,50 @@ await wait(1200);
 check('"out of it" for a food that does not exist does nothing and causes no failed request', bad.length === failedOut, bad.slice(failedOut).join('; '));
 check('project steps are not on the watch yet: the picture has no projects key', !('projects' in (await last())));
 
+// ---- What's next on the watch face ----
+const clockOf = (d) => `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`;
+const when = (dayOffset, time) => page.evaluate(([o, t]) => { const d = new Date(); d.setDate(d.getDate() + o); const [h, m] = t.split(':').map(Number); d.setHours(h, m, 0, 0); const p = (n) => String(n).padStart(2, '0'); return { day: `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}`, at: d.getTime() }; }, [dayOffset, time]);
+const soonToday = await page.evaluate(() => { const d = new Date(); if (d.getHours() >= 22) return null; d.setHours(d.getHours() + 1); return `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`; });
+const longTitle = 'Watch walk long title ' + 'x'.repeat(80);
+const made = [];
+const make = async (title, offset, time, extra = {}) => {
+  const w = await when(offset, time ?? '00:00');
+  const e = await send('POST', '/api/calendar/events', { title, day: w.day, ...(time ? { time } : {}), just_me: false, ...extra });
+  made.push(e.id);
+  return { id: e.id, at: time ? w.at : null };
+};
+const later = soonToday ? await make('Watch walk later today', 0, soonToday) : null;
+const tomorrowShared = await make(longTitle, 1, '07:41');
+const tomorrowPrivate = await make('Watch walk just me', 1, '07:43', { just_me: true });
+await make('Watch walk all day', 1, null);
+const wasSaying = (await send('GET', '/api/reminders')).settings?.say?.phone === true;
+await send('PUT', '/api/reminders', { say: { phone: false } });
+await page.evaluate(() => document.dispatchEvent(new Event('visibilitychange'))); await wait(1500);
+pic = await last();
+const times = (pic.next ?? []).map((x) => x.at);
+check('the picture has a next list, soonest first, at most 8', Array.isArray(pic.next) && pic.next.length <= 8 && times.every((t, i) => i === 0 || times[i - 1] <= t), JSON.stringify(pic.next));
+check('a timed event later today is in next, with its time', later === null || times.includes(later.at), `${later?.at} in ${JSON.stringify(times)}`);
+check('a timed event tomorrow is in next', times.includes(tomorrowShared.at));
+check('an event marked "just me" is not in next', !times.includes(tomorrowPrivate.at));
+check('an all-day item is not in next (every item has a time ahead)', pic.next.every((x) => Number.isFinite(x.at) && x.at > Date.now() - 1000));
+check('with private wording on (the default), faceWords is "counts"', pic.faceWords === 'counts', pic.faceWords);
+check('in counts mode no next item carries any text, so no title can reach the face', pic.next.every((x) => Object.keys(x).join() === 'at') && !JSON.stringify(pic.next).includes('Watch walk'), JSON.stringify(pic.next));
+await send('PUT', '/api/reminders', { say: { phone: true } });
+await wait(1800);
+pic = await last();
+const named = (pic.next ?? []).find((x) => x.at === tomorrowShared.at);
+check('when the person chose to say what each thing is, faceWords is "names" and next items carry their text', pic.faceWords === 'names' && Boolean(named) && named.text.startsWith('Watch walk long title'), JSON.stringify(pic.next));
+check('a long title is cut to 60 characters', named.text.length <= 60, named.text.length);
+check('an event marked "just me" is still not in next with names on', !(pic.next ?? []).some((x) => x.at === tomorrowPrivate.at || /just me/.test(x.text ?? '')));
+await page.route('**/api/reminders', (route) => route.abort());
+await wait(1800);
+check('when the reminder setting cannot be read, faceWords is "counts" again and the texts are gone', (await last()).faceWords === 'counts' && (await last()).next.every((x) => !('text' in x)), JSON.stringify((await last()).next));
+await page.unroute('**/api/reminders');
+await send('PUT', '/api/reminders', { say: { phone: wasSaying } });
+for (const id of made) await send('DELETE', `/api/calendar/events/${id}`);
+await page.evaluate(() => document.dispatchEvent(new Event('visibilitychange'))); await wait(1200);
+check('the face words are in the picture, in the app\'s language', pic.words.nothingNext === 'Nothing coming up.' && pic.words.dinner === 'Dinner' && pic.words.tomorrow === 'Tomorrow' && pic.words.more1 === '1 more ahead' && pic.words.moreN === '{n} more ahead', JSON.stringify(pic.words));
+
 // ---- Tidy up ----
 for (const g of (await send('GET', '/api/kitchen/grocery')).filter((x) => x.label === 'Watch walk rice')) await send('DELETE', `/api/kitchen/grocery/${g.id}`);
 await send('DELETE', `/api/kitchen/pantry/${food.id}`);
@@ -157,4 +201,5 @@ await page.getByRole('button', { name: 'Sign out', exact: true }).click(); await
 const cleared = await last();
 check('signing out hands the watch an empty picture (words kept)', (await count()) > picturesBefore && cleared.groceries.length === 0 && cleared.today.length === 0 && cleared.pantry.length === 0 && cleared.words?.groceries === 'Groceries', JSON.stringify(cleared).slice(0, 300));
 check('and nothing is listening for the watch any more', (await page.evaluate(() => window.playWatch.listening())) === 0);
+check('the empty picture has no next items and counts only, so the watch face is cleared', Array.isArray(cleared.next) && cleared.next.length === 0 && cleared.faceWords === 'counts', JSON.stringify([cleared.next, cleared.faceWords]));
 await browser.close();

@@ -34,6 +34,8 @@
 		C33FE00100000000000000B3 /* MessagesViews.swift in Sources */ = {isa = PBXBuildFile; fileRef = C33FE00200000000000000B3 /* MessagesViews.swift */; };
 		C33FE00100000000000000B4 /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = C33FE00200000000000000B4 /* Assets.xcassets */; };
 		C33FE00100000000000000B9 /* MessagesExt.appex in Embed Foundation Extensions */ = {isa = PBXBuildFile; fileRef = C33FE00200000000000000B0 /* MessagesExt.appex */; settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
+		D44FE00100000000000000B1 /* WatchFace.swift in Sources */ = {isa = PBXBuildFile; fileRef = D44FE00200000000000000B1 /* WatchFace.swift */; };
+		D44FE00100000000000000B5 /* WatchFace.appex in Embed Foundation Extensions */ = {isa = PBXBuildFile; fileRef = D44FE00200000000000000B0 /* WatchFace.appex */; settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
 /* End PBXBuildFile section */
 
 /* Begin PBXContainerItemProxy section */
@@ -50,6 +52,13 @@
 			proxyType = 1;
 			remoteGlobalIDString = C33FE00400000000000000D1;
 			remoteInfo = MessagesExt;
+		};
+		D44FE00300000000000000C1 /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = 504EC2FC1FED79650016851F /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = D44FE00400000000000000D1;
+			remoteInfo = WatchFace;
 		};
 /* End PBXContainerItemProxy section */
 
@@ -72,6 +81,17 @@
 			dstSubfolderSpec = 13;
 			files = (
 				C33FE00100000000000000B9 /* MessagesExt.appex in Embed Foundation Extensions */,
+			);
+			name = "Embed Foundation Extensions";
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		D44FE00500000000000000E1 /* Embed Foundation Extensions */ = {
+			isa = PBXCopyFilesBuildPhase;
+			buildActionMask = 2147483647;
+			dstPath = "";
+			dstSubfolderSpec = 13;
+			files = (
+				D44FE00100000000000000B5 /* WatchFace.appex in Embed Foundation Extensions */,
 			);
 			name = "Embed Foundation Extensions";
 			runOnlyForDeploymentPostprocessing = 0;
@@ -112,6 +132,11 @@
 		C33FE00200000000000000B4 /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = Assets.xcassets; sourceTree = "<group>"; };
 		C33FE00200000000000000B5 /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; path = Info.plist; sourceTree = "<group>"; };
 		C33FE00200000000000000B6 /* MessagesExt.entitlements */ = {isa = PBXFileReference; lastKnownFileType = text.plist.entitlements; path = MessagesExt.entitlements; sourceTree = "<group>"; };
+		D44FE00200000000000000B0 /* WatchFace.appex */ = {isa = PBXFileReference; explicitFileType = "wrapper.app-extension"; includeInIndex = 0; path = WatchFace.appex; sourceTree = BUILT_PRODUCTS_DIR; };
+		D44FE00200000000000000B1 /* WatchFace.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WatchFace.swift; sourceTree = "<group>"; };
+		D44FE00200000000000000B5 /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; path = Info.plist; sourceTree = "<group>"; };
+		D44FE00200000000000000B6 /* WatchFace.entitlements */ = {isa = PBXFileReference; lastKnownFileType = text.plist.entitlements; path = WatchFace.entitlements; sourceTree = "<group>"; };
+		D44FE00200000000000000B7 /* WatchApp.entitlements */ = {isa = PBXFileReference; lastKnownFileType = text.plist.entitlements; path = WatchApp.entitlements; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXFrameworksBuildPhase section */
@@ -137,6 +162,13 @@
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
+		D44FE00600000000000000F2 /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
 /* End PBXFrameworksBuildPhase section */
 
 /* Begin PBXGroup section */
@@ -148,6 +180,7 @@
 				504EC3061FED79650016851F /* App */,
 				B22FE00700000000000000A7 /* Watch */,
 				C33FE00700000000000000A7 /* Messages */,
+				D44FE00700000000000000A7 /* WatchFace */,
 				504EC3051FED79650016851F /* Products */,
 			);
 			sourceTree = "<group>";
@@ -158,6 +191,7 @@
 				504EC3041FED79650016851F /* App.app */,
 				B22FE00200000000000000B0 /* WatchApp.app */,
 				C33FE00200000000000000B0 /* MessagesExt.appex */,
+				D44FE00200000000000000B0 /* WatchFace.appex */,
 			);
 			name = Products;
 			sourceTree = "<group>";
@@ -194,6 +228,7 @@
 				B22FE00200000000000000B6 /* HomeStore.swift */,
 				B22FE00200000000000000B7 /* HomeScreens.swift */,
 				B22FE00200000000000000B4 /* Assets.xcassets */,
+				D44FE00200000000000000B7 /* WatchApp.entitlements */,
 			);
 			path = Watch;
 			sourceTree = "<group>";
@@ -209,6 +244,16 @@
 				C33FE00200000000000000B6 /* MessagesExt.entitlements */,
 			);
 			path = Messages;
+			sourceTree = "<group>";
+		};
+		D44FE00700000000000000A7 /* WatchFace */ = {
+			isa = PBXGroup;
+			children = (
+				D44FE00200000000000000B1 /* WatchFace.swift */,
+				D44FE00200000000000000B5 /* Info.plist */,
+				D44FE00200000000000000B6 /* WatchFace.entitlements */,
+			);
+			path = WatchFace;
 			sourceTree = "<group>";
 		};
 /* End PBXGroup section */
@@ -245,10 +290,12 @@
 				B22FE00600000000000000F1 /* Sources */,
 				B22FE00600000000000000F2 /* Frameworks */,
 				B22FE00600000000000000F3 /* Resources */,
+				D44FE00500000000000000E1 /* Embed Foundation Extensions */,
 			);
 			buildRules = (
 			);
 			dependencies = (
+				D44FE00800000000000000A8 /* PBXTargetDependency */,
 			);
 			name = WatchApp;
 			productName = WatchApp;
@@ -270,6 +317,22 @@
 			name = MessagesExt;
 			productName = MessagesExt;
 			productReference = C33FE00200000000000000B0 /* MessagesExt.appex */;
+			productType = "com.apple.product-type.app-extension";
+		};
+		D44FE00400000000000000D1 /* WatchFace */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = D44FE00900000000000000A9 /* Build configuration list for PBXNativeTarget "WatchFace" */;
+			buildPhases = (
+				D44FE00600000000000000F1 /* Sources */,
+				D44FE00600000000000000F2 /* Frameworks */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+			);
+			name = WatchFace;
+			productName = WatchFace;
+			productReference = D44FE00200000000000000B0 /* WatchFace.appex */;
 			productType = "com.apple.product-type.app-extension";
 		};
 /* End PBXNativeTarget section */
@@ -294,6 +357,10 @@
 						CreatedOnToolsVersion = 16.0;
 						ProvisioningStyle = Automatic;
 					};
+					D44FE00400000000000000D1 = {
+						CreatedOnToolsVersion = 16.0;
+						ProvisioningStyle = Automatic;
+					};
 				};
 			};
 			buildConfigurationList = 504EC2FF1FED79650016851F /* Build configuration list for PBXProject "App" */;
@@ -315,6 +382,7 @@
 				504EC3031FED79650016851F /* App */,
 				B22FE00400000000000000D1 /* WatchApp */,
 				C33FE00400000000000000D1 /* MessagesExt */,
+				D44FE00400000000000000D1 /* WatchFace */,
 			);
 		};
 /* End PBXProject section */
@@ -389,6 +457,14 @@
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
+		D44FE00600000000000000F1 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				D44FE00100000000000000B1 /* WatchFace.swift in Sources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
 /* End PBXSourcesBuildPhase section */
 
 /* Begin PBXTargetDependency section */
@@ -401,6 +477,11 @@
 			isa = PBXTargetDependency;
 			target = C33FE00400000000000000D1 /* MessagesExt */;
 			targetProxy = C33FE00300000000000000C1 /* PBXContainerItemProxy */;
+		};
+		D44FE00800000000000000A8 /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			target = D44FE00400000000000000D1 /* WatchFace */;
+			targetProxy = D44FE00300000000000000C1 /* PBXContainerItemProxy */;
 		};
 /* End PBXTargetDependency section */
 
@@ -585,6 +666,7 @@
 			isa = XCBuildConfiguration;
 			buildSettings = {
 				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				CODE_SIGN_ENTITLEMENTS = Watch/WatchApp.entitlements;
 				CODE_SIGN_IDENTITY = "Apple Development";
 				CODE_SIGN_STYLE = Automatic;
 				CURRENT_PROJECT_VERSION = 4;
@@ -613,6 +695,7 @@
 			isa = XCBuildConfiguration;
 			buildSettings = {
 				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				CODE_SIGN_ENTITLEMENTS = Watch/WatchApp.entitlements;
 				CODE_SIGN_IDENTITY = "Apple Development";
 				CODE_SIGN_STYLE = Automatic;
 				CURRENT_PROJECT_VERSION = 4;
@@ -687,6 +770,57 @@
 			};
 			name = Release;
 		};
+		D44FE00A000000000000001A /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				CODE_SIGN_ENTITLEMENTS = WatchFace/WatchFace.entitlements;
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 4;
+				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_FILE = WatchFace/Info.plist;
+				INFOPLIST_KEY_CFBundleDisplayName = "Life Is";
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+					"@executable_path/../../Frameworks",
+				);
+				MARKETING_VERSION = 1.0.3;
+				PRODUCT_BUNDLE_IDENTIFIER = living.lifeis.app.watchkitapp.face;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SDKROOT = watchos;
+				SKIP_INSTALL = YES;
+				SWIFT_ACTIVE_COMPILATION_CONDITIONS = DEBUG;
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = 4;
+				WATCHOS_DEPLOYMENT_TARGET = 11.0;
+			};
+			name = Debug;
+		};
+		D44FE00A000000000000001B /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				CODE_SIGN_ENTITLEMENTS = WatchFace/WatchFace.entitlements;
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 4;
+				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_FILE = WatchFace/Info.plist;
+				INFOPLIST_KEY_CFBundleDisplayName = "Life Is";
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+					"@executable_path/../../Frameworks",
+				);
+				MARKETING_VERSION = 1.0.3;
+				PRODUCT_BUNDLE_IDENTIFIER = living.lifeis.app.watchkitapp.face;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SDKROOT = watchos;
+				SKIP_INSTALL = YES;
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = 4;
+				WATCHOS_DEPLOYMENT_TARGET = 11.0;
+			};
+			name = Release;
+		};
 /* End XCBuildConfiguration section */
 
 /* Begin XCConfigurationList section */
@@ -722,6 +856,15 @@
 			buildConfigurations = (
 				C33FE00A000000000000001A /* Debug */,
 				C33FE00A000000000000001B /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+		D44FE00900000000000000A9 /* Build configuration list for PBXNativeTarget "WatchFace" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				D44FE00A000000000000001A /* Debug */,
+				D44FE00A000000000000001B /* Release */,
 			);
 			defaultConfigurationIsVisible = 0;
 			defaultConfigurationName = Release;

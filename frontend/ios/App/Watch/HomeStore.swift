@@ -2,10 +2,17 @@ import Foundation
 import SwiftUI
 import WatchConnectivity
 import WatchKit
+import WidgetKit
 
 /// What the iPhone hands the watch besides cooking: the grocery list and today's planned meals, with the words the
 /// watch shows (in the app's language). Made by frontend/src/device/watchHome.js from what Life Is already shows
-/// this person. The watch keeps only the last picture, in memory, and sends checks and added lines back to the iPhone.
+/// this person. The watch keeps the last picture in memory and sends checks and added lines back to the iPhone.
+///
+/// The one thing it also keeps on disk (the first, since Dec 18, 2026): a small copy for the watch face, written in
+/// `take` to the App Group "group.living.lifeis.app.watch" under the key "face" (see FaceCopy below), so the "What's
+/// next" piece (the WatchFace target) can show without this app running. It holds only times, the person's own words
+/// for the face, and titles ONLY when the iPhone said faceWords is "names". An empty picture (sign-out) writes an empty
+/// copy, which clears the face.
 
 struct HomeLine: Codable, Equatable, Identifiable {
     let id: Int
@@ -30,6 +37,12 @@ struct HomePantry: Codable, Equatable, Identifiable {
     let onList: Bool?
 }
 
+/// One thing still ahead today or tomorrow. `text` is missing when the person keeps titles private on the watch face.
+struct HomeNext: Codable, Equatable {
+    let at: Double
+    let text: String?
+}
+
 struct HomeState: Codable, Equatable {
     var at: Double
     var groceries: [HomeLine]
@@ -40,8 +53,22 @@ struct HomeState: Codable, Equatable {
     /// An opaque stamp for the person signed in on the iPhone. It goes back with everything queued here, so the iPhone
     /// can drop what was queued under another person. Optional, so an older picture still decodes.
     var who: String?
+    /// What is ahead today and tomorrow, soonest first, for the watch face. Optional, so an older picture still decodes.
+    var next: [HomeNext]?
+    /// "names" or "counts". Anything but "names" is treated as "counts".
+    var faceWords: String?
 
-    static let empty = HomeState(at: 0, groceries: [], today: [], words: nil, pantry: nil, who: nil)
+    static let empty = HomeState(at: 0, groceries: [], today: [], words: nil, pantry: nil, who: nil, next: nil, faceWords: nil)
+}
+
+/// The copy kept for the watch face. WatchFace/WatchFace.swift reads the same shape (it has its own copy of this
+/// definition, so keep the two alike).
+struct FaceCopy: Codable {
+    var at: Double
+    var faceWords: String
+    var next: [HomeNext]
+    var dinner: String?
+    var words: [String: String]
 }
 
 /// A group of grocery lines under one heading (the heading is nil when the iPhone sent no aisles).
@@ -128,6 +155,36 @@ final class HomeStore: ObservableObject {
             }
         }
         state = new
+        writeFace(new)
+    }
+
+    /// Keeps the small copy for the watch face and asks the system to draw the face again.
+    private func writeFace(_ picture: HomeState) {
+        let names = picture.faceWords == "names"
+        var dinner: String?
+        if names {
+            let label = picture.words?["dinner"] ?? "Dinner"
+            dinner = picture.today.first(where: { $0.label == label })?.title
+        }
+        let keep = ["nothingNext", "dinner", "tomorrow", "more1", "moreN"]
+        var words: [String: String] = [:]
+        for key in keep {
+            if let one = picture.words?[key] { words[key] = one }
+        }
+        let face = FaceCopy(
+            at: picture.at,
+            faceWords: names ? "names" : "counts",
+            // Titles never reach the face unless the person chose names.
+            next: (picture.next ?? []).map { HomeNext(at: $0.at, text: names ? $0.text : nil) },
+            dinner: dinner,
+            words: words
+        )
+        if let defaults = UserDefaults(suiteName: "group.living.lifeis.app.watch"),
+           let data = try? JSONEncoder().encode(face),
+           let text = String(data: data, encoding: .utf8) {
+            defaults.set(text, forKey: "face")
+        }
+        WidgetCenter.shared.reloadAllTimelines()
     }
 
     // ---------- to the iPhone ----------

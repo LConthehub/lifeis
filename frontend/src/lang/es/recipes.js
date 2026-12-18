@@ -314,6 +314,9 @@ export default {
   'The grocery list is empty.': 'La lista de compras está vacía.',
   'Nothing planned for today.': 'Nada planeado para hoy.',
   'Saved. Your iPhone gets it when Life Is opens.': 'Guardado. Tu iPhone lo recibe cuando se abre Life Is.',
+  // The watch face (device/watchHome.js).
+  '1 more ahead': '1 más por venir',
+  '{n} more ahead': '{n} más por venir',
   "We're out of it": 'Se acabó',
   'Nothing in the pantry yet.': 'Aún no hay nada en la despensa.',
   'Fix amounts': 'Corregir cantidades',

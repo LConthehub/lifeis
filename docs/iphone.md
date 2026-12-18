@@ -19,6 +19,8 @@ Apple silicon) by `.github/workflows/ios.yml`. It has never been opened on a pho
   only. The pages use it through `frontend/src/device/cookVoice.js`.
 - `frontend/ios/App/Watch/`: the Apple Watch app, target `WatchApp` in the same Xcode project, bundle id
   `living.lifeis.app.watchkitapp`, watchOS 11 and up. See "The cooking remote" below.
+- `frontend/ios/App/WatchFace/`: the watch face piece "What's next", target `WatchFace` (WidgetKit), bundle id
+  `living.lifeis.app.watchkitapp.face`, embedded in the watch app. See "What's next on the watch face" below.
 - `frontend/ios/App/LifeIs.storekit`: two pretend products, for trying the pay screen in the Simulator.
 - `.github/workflows/ios.yml`: builds the app for the Simulator on a GitHub Mac (label `xcode-27`), with no
   signing. Runs by hand and on a push that changes the iPhone or phone code. Free while the repo is public.
@@ -116,8 +118,9 @@ on the dish name goes to the next one.
   must be open and in reach. The watch counts running timers down and sets its own notice for each, so the wrist
   is tapped at the end. The iPhone's own notice may also show on the watch when the phone is locked: check for
   two taps on a real watch.
-- The watch keeps nothing. Leaving cooking mode, or the idle sign-out, clears it. It has no sign-in and talks only
-  to its own iPhone (WatchConnectivity). Nothing private is sent: only the steps of the dishes that are open.
+- The watch keeps almost nothing. Leaving cooking mode, or the idle sign-out, clears it. It has no sign-in and talks
+  only to its own iPhone (WatchConnectivity). Nothing private is sent: only the steps of the dishes that are open.
+  The one thing it writes to disk is the small copy for the watch face (see "What's next on the watch face").
 - Apple does not let a cooking app keep the watch screen awake. It wakes on a raised wrist. On the watch, Settings,
   General, Return to Clock can keep Life Is in front for up to an hour.
 - The iPad: a watch talks only to its iPhone. With a Life Is you host, cooking mode now reads the places again
@@ -165,8 +168,8 @@ Cooking (first when a dish is open), Groceries and Today.
   that no longer exists is dropped. The picture's new `pantry` key is optional, so older watch builds still decode it.
 - **Project steps** are not on the watch: the steps address is not on this branch (it is on `projects-visible`). Add the
   `projects` key and a page once that is merged.
-- **What is kept.** The watch keeps only the last picture the iPhone handed it (in memory, and Apple's own copy of
-  the last one). Nothing the person cannot already see goes to it: the pictures come from the same addresses the
+- **What is kept.** The watch keeps the last picture the iPhone handed it (in memory, and Apple's own copy of
+  the last one), and the small copy for the watch face (see "What's next on the watch face"). Nothing the person cannot already see goes to it: the pictures come from the same addresses the
   pages use, signed in as that person. Queued checks and added lines wait on the iPhone until the app is open.
 - **Plumbing.** `frontend/src/device/watchHome.js` (started once from `App.jsx`) sends the picture as the
   `showHome({ home })` plugin call at start, when the app comes to the front, and after each watch change.
@@ -175,6 +178,44 @@ Cooking (first when a dish is open), Groceries and Today.
 - **To check on a real watch:** the three pages appear; a check shows at once and reaches the list after the iPhone
   app opens; dictation works in the text row; a line added with the iPhone app closed appears after opening it;
   the list is current after a change made on the iPhone.
+
+### What's next on the watch face (built Dec 18, 2026, on branch `watch-extras`)
+
+Not yet compiled in the cloud or tried on a real watch. A watch face piece (a complication) that shows the next thing
+on the person's day. It is its own target, `WatchFace` (a WidgetKit extension for watchOS 11, files in
+`frontend/ios/App/WatchFace/`), embedded in the watch app.
+
+- **What it shows.** The next timed event today or tomorrow, then the one after it, or tonight's dinner. Rectangular:
+  time and title, then the next one or "Dinner: ...". Inline: "2:30 PM Dentist". Circular: the time on two lines
+  ("2:30" over "PM"), or a dash. Corner: the time with the title under the curve. With nothing ahead: "Nothing
+  coming up." A thing that has passed drops off at its time without the phone (one timeline entry at each time).
+  The time uses the watch's own clock settings.
+- **Where it comes from.** `frontend/src/device/watchHome.js` adds `next` to the home picture: up to 8 timed events
+  from `GET /api/calendar` for today and tomorrow, soonest first, texts cut to 60. All-day items, yearly dates, plans
+  and care visits are left out, and so is any event marked "just me" (read from `GET /api/calendar/events/:id`, the
+  same rule `shareCards.js` uses). It also adds `faceWords`.
+- **The counts-only rule.** A watch face is seen by other people. Titles show only if the person chose "Say what each
+  thing is" for phone reminders (`settings.say.phone` from `GET /api/reminders`, the same rule `phoneReminders.js`
+  uses). Otherwise, and when that setting cannot be read, `faceWords` is "counts": the face shows only a time and a
+  count ("2:30 PM, 3 more ahead"), and the `next` items are sent with no text at all, so no title leaves the iPhone
+  for the watch. The watch app also drops titles itself when `faceWords` is not "names". Dinner shows only with names.
+- **What is kept on the watch.** This is the first thing the watch keeps on disk. Each time the watch app takes a
+  picture (`HomeStore.take`) it writes a small JSON copy to `UserDefaults(suiteName: "group.living.lifeis.app.watch")`
+  under the key `face`: the time, `faceWords`, the `next` times (and titles only with names), the dinner title only
+  with names, and the five words the face needs. Then it asks WidgetKit to redraw. The picture sent on sign-out is
+  empty, so the copy becomes empty and the face says "Nothing coming up." Nothing else is written to disk.
+- **English only.** The two strings the system shows when the person picks the piece, "What's next" and "The next
+  thing on your day.", are English: a widget's name cannot come from data.
+- **Signing.** The cloud Simulator build signs nothing. For TestFlight, make these by hand at developer.apple.com if
+  the upload job does not: an App ID `living.lifeis.app.watchkitapp.face` (App Groups ticked); an App Group
+  `group.living.lifeis.app.watch`, ticked on both `living.lifeis.app.watchkitapp` (the watch app, which now has
+  `Watch/WatchApp.entitlements`) and `living.lifeis.app.watchkitapp.face` (`WatchFace/WatchFace.entitlements`); and a
+  profile for the new id, as for the other pieces. This group is not the iPhone's `group.living.lifeis.app`.
+- **Adding it to a face** is done by the person, on the watch: press and hold the face, Edit, Complications, Life Is.
+- **Walk-through:** `e2e/specs/watch-home.mjs` checks the page side (the `next` items, the "just me" and all-day
+  rules, `faceWords`, no titles in counts mode, the empty picture). Not seen: the target compiling, the extension
+  loading on a watch, the App Group on a signed build, the timeline dropping a passed item, and how it looks on each
+  face.
 
 ## Apple Watch (sized Dec 15, 2026; the cooking remote was built Dec 18, the rest is not)
 

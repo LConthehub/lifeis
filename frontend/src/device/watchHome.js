@@ -17,6 +17,16 @@
  * Groceries page adds every low food), so an "outOf" adds the food's name through the same address as a typed line
  * and changes nothing in the pantry. Projects with steps are not on the watch yet: the steps address is not here.
  *
+ * "What's next" on the watch face (a complication, the WatchFace target): the picture also carries `next`, up to 8 timed
+ * events still ahead today and tomorrow, soonest first, each { at (ms since 1970), text }. Source: the same address the
+ * calendar page and shareCards.js use (GET /api/calendar), events only, with a clock time; all-day items, yearly dates,
+ * plans and care visits are left out, and so is any event marked "just me" (read the same way shareCards.js does it).
+ * A watch face is seen by other people, so the picture also says `faceWords`: "names" only when this person chose "Say
+ * what each thing is" for reminders (settings.say.phone from GET /api/reminders, the exact rule phoneReminders.js uses,
+ * where anything but a plain yes is private); otherwise, and when the setting cannot be read, "counts". In "counts"
+ * mode the `next` items carry only their time (no `text` at all), so no title can reach the face. The empty picture
+ * sent on sign-out has an empty `next` and "counts".
+ *
  * In a browser, where the app is only tried out, a test can hand in window.lifeisTryWatch (with showHome and
  * addListener), as for the cooking remote.
  *
@@ -62,10 +72,48 @@ const words = () => ({
   onList: t('On the list'),
   noPantry: t('Nothing in the pantry yet.'),
   waiting: t('Saved. Your iPhone gets it when Life Is opens.'),
+  // The watch face (WatchFace target).
+  nothingNext: t('Nothing coming up.'),
+  dinner: t('Dinner'),
+  tomorrow: t('Tomorrow'),
+  more1: t('1 more ahead'),
+  moreN: t('{n} more ahead', { n: '{n}' }),
 });
 
+const FACE_MOST = 8;
+const FACE_TEXT = 60;
+const FACE_LOOK = 16;
+const FACE_KEEP = 120_000;
+/** Whether this person chose to say what each thing is in reminders. Anything but a plain yes is private. Same rule as phoneReminders.js. */
+const saying = (settings) => settings?.say?.phone === true;
+/** The moment a day ("2026-12-18") and a clock time ("14:30") name, on this phone, in ms since 1970. */
+const momentOf = (day, time) => {
+  const [y, m, d] = String(day).split('-').map(Number);
+  const [h, min] = String(time).split(':').map(Number);
+  const at = new Date(y, m - 1, d, h, min).getTime();
+  return Number.isFinite(at) ? at : null;
+};
+
+/**
+ * The timed events still ahead, soonest first, from the calendar's entries. Events only: no all-day items, yearly dates,
+ * plans or visits. Not yet checked for "just me": the caller does that.
+ */
+export function eventsAhead(entries, now = Date.now()) {
+  const seen = new Set();
+  const found = [];
+  for (const e of Array.isArray(entries) ? entries : []) {
+    if (!e || e.kind !== 'event' || e.yearly || !Number.isInteger(e.id) || !/^\d{1,2}:\d{2}$/.test(String(e.time ?? ''))) continue;
+    const at = momentOf(e.day, e.time);
+    const key = `${e.id}-${e.day}`;
+    if (at === null || at <= now || seen.has(key)) continue;
+    seen.add(key);
+    found.push({ id: e.id, at, title: e.title });
+  }
+  return found.sort((a, b) => a.at - b.at);
+}
+
 /** The picture for the watch, from the list and the day's meals the API gave this person. */
-export function homePicture(list, meals, today, pantry = [], who = null) {
+export function homePicture(list, meals, today, pantry = [], who = null, face = null) {
   const lines = Array.isArray(list) ? list : [];
   // Lines still to buy come first, so the cap never hides one of them.
   const ordered = [...lines.filter((g) => !g.done), ...lines.filter((g) => g.done)].slice(0, MOST_LINES);
@@ -95,6 +143,11 @@ export function homePicture(list, meals, today, pantry = [], who = null) {
       ...(open.includes(x.name.toLowerCase()) ? { onList: true } : {}),
     })),
     words: words(),
+    // The watch face. Without the person's yes to names, an item is only a time.
+    faceWords: face?.names === true ? 'names' : 'counts',
+    next: (Array.isArray(face?.next) ? face.next : []).slice(0, FACE_MOST).map((x) => (face.names === true && x.text
+      ? { at: Number(x.at), text: cut(x.text, FACE_TEXT) }
+      : { at: Number(x.at) })),
   };
 }
 
@@ -126,6 +179,7 @@ export function startWatchHome({ putAway = true, userId = 'none' } = {}) {
     applied = new Set(kept);
     try { sessionStorage.setItem(appliedKey, JSON.stringify(kept)); } catch { /* kept here only */ }
   };
+  const justMe = new Map();   // an event's id -> { until, hidden: true when it is marked "just me" or could not be read }
   const get = (address, params) => { if (stopped) throw STOP; return axios.get(address, quietly(params)); };
   const post = (address, body) => { if (stopped) throw STOP; return axios.post(address, body, quietly()); };
 
@@ -136,6 +190,27 @@ export function startWatchHome({ putAway = true, userId = 'none' } = {}) {
     try { await Promise.resolve(link.showHome({ home: JSON.stringify(picture) })); } catch { /* no watch */ }
   };
   const empty = () => homePicture([], [], dayText(new Date()), [], who);
+
+  /** What is next on the watch face: { next, names }. Nothing (and counts only) when the calendar or setting cannot be read. */
+  async function faceFor() {
+    let names = false;
+    try { names = saying((await axios.get('/api/reminders', quietly())).data?.settings); } catch { /* private */ }
+    let next = [];
+    try {
+      const now = Date.now();
+      const today = dayText(new Date(now));
+      const entries = (await axios.get('/api/calendar', quietly({ start: today, days: 2 }))).data;
+      const ahead = eventsAhead(entries, now).slice(0, FACE_LOOK);
+      const ids = [...new Set(ahead.map((e) => e.id))].filter((id) => !(justMe.get(id)?.until > now));
+      await Promise.all(ids.map(async (id) => {
+        let hidden = true;   // an event that cannot be read is left out, as in shareCards.js
+        try { hidden = (await axios.get(`/api/calendar/events/${id}`, quietly())).data?.just_me !== false; } catch { /* left out */ }
+        justMe.set(id, { until: now + FACE_KEEP, hidden });
+      }));
+      next = ahead.filter((e) => justMe.get(e.id)?.hidden === false).slice(0, FACE_MOST).map((e) => ({ at: e.at, text: e.title }));
+    } catch { /* nothing to show */ }
+    return { next, names };
+  }
 
   async function send(force = true) {
     if (stopped) return;
@@ -151,8 +226,9 @@ export function startWatchHome({ putAway = true, userId = 'none' } = {}) {
     try { meals = (await axios.get('/api/kitchen/plan', quietly({ start: today, days: 1 }))).data; } catch { /* no plan to show */ }
     let pantry = [];
     try { pantry = (await axios.get('/api/kitchen/pantry', quietly({ look: 1 }))).data.items; } catch { /* no pantry to show */ }
+    const face = await faceFor();
     if (stopped) return;
-    await show(homePicture(list, meals, today, pantry, who), force);
+    await show(homePicture(list, meals, today, pantry, who, face), force);
   }
 
   async function apply(message) {
