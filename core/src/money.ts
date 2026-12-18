@@ -50,6 +50,8 @@ export type Entry = {
   tag_list: TagRef[];
   /** The grocery trip it was written from, when its receipt has a photo; the photo is at /api/shopping/trips/:id/receipt. */
   receipt_trip: number | null;
+  /** Paid through a bill: listed, and counted once, as the bill, not in what was spent. */
+  bill: boolean;
 };
 export type ProjectSpend = { project_id: number; project: string; label: string; cents: number; day: string };
 /** A cost on a project that is planned and not yet paid, with the month it is due (the project's day), if it has one. */
@@ -242,7 +244,7 @@ export function money(db: Db, owner: number, clock: Clock = () => new Date()) {
         id: c.id, name: c.name, monthly_cents: c.monthly_cents, spent: c.spent, left: c.monthly_cents - c.spent, mine: c.owner_id === owner, owner: c.owner,
         shared_with: shares.filter((s) => s.category_id === c.id).map((s) => ({ id: s.id, username: s.username, name: s.name })),
       }));
-      const entries = await db.all<Omit<Entry, 'mine' | 'tag_list'> & { owner_id: number }>(
+      const entries = await db.all<Omit<Entry, 'mine' | 'tag_list' | 'bill'> & { owner_id: number }>(
         `SELECT e.id, e.label, CASE WHEN e.refund = 1 THEN -e.cents ELSE e.cents END AS cents, e.day, e.note, e.category_id, c.name AS category, ${shown('u')} AS by, e.owner_id, (SELECT r.trip_id FROM trip_receipts r WHERE r.trip_id = e.trip_id) AS receipt_trip
          FROM money_entries e LEFT JOIN money_categories c ON c.id = e.category_id JOIN users u ON u.id = e.owner_id
          WHERE e.day BETWEEN ? AND ? AND e.project_id IS NULL AND ((e.category_id IS NULL AND e.owner_id = ?) OR e.category_id IN (${SEEN}))
@@ -267,7 +269,7 @@ export function money(db: Db, owner: number, clock: Clock = () => new Date()) {
         month, currency: sign?.value ?? '$', categories, uncategorised, projects: { spent: onProjects, lines },
         coming: { cents: coming.reduce((sum, c) => sum + c.cents, 0), lines: coming },
         total: { planned, spent, left: planned - spent },
-        entries: (await attachTags(db, owner, 'spending', await onlyTagged(db, owner, 'spending', entries, tag))).map(({ owner_id, ...e }) => ({ ...e, mine: owner_id === owner })),
+        entries: (await attachTags(db, owner, 'spending', await onlyTagged(db, owner, 'spending', entries, tag))).map(({ owner_id, ...e }) => ({ ...e, mine: owner_id === owner, bill: billPaid.has(e.id) })),
         people: await db.all<Person>(`SELECT u.id, u.username, ${shown('u')} AS name FROM users u WHERE u.id != ? ORDER BY u.username`, [owner]),
       };
     },

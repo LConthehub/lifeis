@@ -49,6 +49,21 @@ export default function Money() {
     setError('');
     try { await axios.delete(`/api/money/entries/${entry.id}`); load(); } catch (err) { setError(errorMessage(err, t("Couldn't remove that"))); }
   };
+  const entryRow = (e) => (
+    <li key={e.id} className="flex flex-wrap items-center gap-x-2 py-2 text-sm">
+      {e.mine && <PickBox sel={sel} id={e.id} name={e.label} />}
+      <span className="w-12 shrink-0 text-xs text-gray-500 dark:text-life-300">{e.day.slice(5).replace('-', '/')}</span>
+      <span className="min-w-0 flex-1 text-gray-800 dark:text-life-50">
+        {e.mine ? <button type="button" onClick={() => setModal({ entry: e })} aria-label={t('Change {label}', { label: e.label })} className="min-h-[44px] max-w-full break-words text-left hover:underline">{e.label}</button> : e.label}
+        <span className="text-xs text-gray-500 dark:text-life-300">{e.category ? ` · ${e.category}` : ''}{e.mine ? '' : ` · ${e.by}`}</span>
+      </span>
+      <span className="tabular-nums text-gray-800 dark:text-life-50">{money(e.cents, sign)}</span>
+      {e.receipt_trip && <button type="button" aria-label={t('Receipt for {label}', { label: e.label })} onClick={() => setModal({ receipt: e })} className="flex h-11 w-11 items-center justify-center text-life-600 hover:text-life-800 dark:text-life-200" data-receipt-photo><Icon of="receipt" size={20} /></button>}
+      {e.mine && <Link to={`/money/splits?entry=${e.id}`} aria-label={t('Split {label}', { label: e.label })} className="inline-flex min-h-[44px] items-center px-1 text-xs text-life-600 underline dark:text-life-200">{t('Split')}</Link>}
+      {e.mine && <button type="button" aria-label={t('Remove {label}', { label: e.label })} onClick={() => remove(e)} className="flex h-11 w-11 items-center justify-center text-gray-400 hover:text-red-600">✕</button>}
+      <TagChips tags={e.tag_list} className="basis-full pb-1 pl-14" />
+    </li>
+  );
 
   return (
     <div className="space-y-4">
@@ -121,21 +136,7 @@ export default function Money() {
         <BulkBar sel={sel} kind="spending" list={data.entries.filter((e) => e.mine).map((e) => e.id)} noun="entries" onDone={load} />
         {data.entries.length === 0 && data.projects.lines.length === 0 && <p className="text-sm text-gray-500 dark:text-life-300">{tag ? t('Nothing with that tag this month.') : t('Nothing written down this month.')}</p>}
         <ul className="divide-y divide-life-100 dark:divide-life-800">
-          {data.entries.map((e) => (
-            <li key={e.id} className="flex flex-wrap items-center gap-x-2 py-2 text-sm">
-              {e.mine && <PickBox sel={sel} id={e.id} name={e.label} />}
-              <span className="w-12 shrink-0 text-xs text-gray-500 dark:text-life-300">{e.day.slice(5).replace('-', '/')}</span>
-              <span className="min-w-0 flex-1 text-gray-800 dark:text-life-50">
-                {e.mine ? <button type="button" onClick={() => setModal({ entry: e })} aria-label={t('Change {label}', { label: e.label })} className="min-h-[44px] max-w-full break-words text-left hover:underline">{e.label}</button> : e.label}
-                <span className="text-xs text-gray-500 dark:text-life-300">{e.category ? ` · ${e.category}` : ''}{e.mine ? '' : ` · ${e.by}`}</span>
-              </span>
-              <span className="tabular-nums text-gray-800 dark:text-life-50">{money(e.cents, sign)}</span>
-              {e.receipt_trip && <button type="button" aria-label={t('Receipt for {label}', { label: e.label })} onClick={() => setModal({ receipt: e })} className="flex h-11 w-11 items-center justify-center text-life-600 hover:text-life-800 dark:text-life-200" data-receipt-photo><Icon of="receipt" size={20} /></button>}
-              {e.mine && <Link to={`/money/splits?entry=${e.id}`} aria-label={t('Split {label}', { label: e.label })} className="inline-flex min-h-[44px] items-center px-1 text-xs text-life-600 underline dark:text-life-200">{t('Split')}</Link>}
-              {e.mine && <button type="button" aria-label={t('Remove {label}', { label: e.label })} onClick={() => remove(e)} className="flex h-11 w-11 items-center justify-center text-gray-400 hover:text-red-600">✕</button>}
-              <TagChips tags={e.tag_list} className="basis-full pb-1 pl-14" />
-            </li>
-          ))}
+          {data.entries.filter((e) => !e.bill).map(entryRow)}
           {data.projects.lines.map((l, i) => (
             <li key={`p${i}`} className="flex flex-wrap items-baseline gap-x-2 py-2 text-sm">
               <span className="w-12 shrink-0 text-xs text-gray-500 dark:text-life-300">{l.day.slice(5).replace('-', '/')}</span>
@@ -143,6 +144,9 @@ export default function Money() {
               <span className="tabular-nums text-gray-800 dark:text-life-50">{money(l.cents, sign)}</span>
             </li>
           ))}
+          {/* Paid bills come last, under a line that says why they are not in Spent: each is counted once, as the bill. */}
+          {data.entries.some((e) => e.bill) && <li className="pt-3 pb-1 text-xs text-gray-600 dark:text-life-200" data-paid-bills>{t('Paid bills. Counted once, as the bill, not in Spent.')}</li>}
+          {data.entries.filter((e) => e.bill).map(entryRow)}
         </ul>
         {error && <p className="mt-2 text-sm text-red-600" role="alert">{error}</p>}
       </section>

@@ -29,6 +29,7 @@ export default {
   'What was spent': 'Lo que se gastó',
   'Nothing with that tag this month.': 'Nada con esa etiqueta este mes.',
   'Nothing written down this month.': 'Nada anotado este mes.',
+  'Paid bills. Counted once, as the bill, not in Spent.': 'Facturas pagadas. Cuentan una vez, como la factura, no en Gastado.',
   'Change {label}': 'Cambiar {label}',
   'Receipt for {label}': 'Recibo de {label}',
   'Split {label}': 'Dividir {label}',
