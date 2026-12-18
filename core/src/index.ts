@@ -26,7 +26,7 @@ export type { HistoryEntry, HistoryWhat } from './history.ts';
 export { whatIsThis } from './whereabouts.ts';
 export type { ScanWhat, FoundCopy } from './whereabouts.ts';
 export type { Field, FieldInput, FieldType, FieldValue, Inventory, Item, ItemInput, Kind, KindInput, Place, PlaceInput } from './inventory.ts';
-export { projects, STATUSES, PICTURE_KINDS, MAX_PROJECT_PICTURES } from './projects.ts';
+export { projects, STATUSES, PICTURE_KINDS, MAX_PROJECT_PICTURES, MAX_STEPS } from './projects.ts';
 export type { Line, LineInput, Project, ProjectInput, ProjectPicture, Projects, ProjectSummary, Session, SessionInput, Status } from './projects.ts';
 export { GROUPS, READY_KINDS, KIND_GROUPS, PROJECT_KINDS, readyByKey, readyByName, groupOfKind, searchReady } from './catalog.ts';
 export { picker } from './catalogView.ts';

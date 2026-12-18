@@ -474,6 +474,14 @@ export function makingRoutes(db: Db, tools?: { fetcher: Fetcher; sealer: Sealer 
     })],
     ['DELETE', at('projects/pictures/:id'), async (c) => ({ json: await making(c).removePicture(c.id) })],
 
+    ['POST', at('projects/:id/steps'), async (c) => ({ status: 201, json: await making(c).addStep(c.id, read.text(c.body, 'text')) })],
+    ['PUT', at('projects/steps/:id'), async (c) => {
+      // Either or both: new words, and checked or unchecked.
+      if (sent(c.body, 'text')) await making(c).renameStep(c.id, read.text(c.body, 'text'));
+      return { json: sent(c.body, 'done') ? await making(c).checkStep(c.id, read.yesNo(c.body, 'done')) : await making(c).getProjectOfStep(c.id) };
+    }],
+    ['POST', at('projects/steps/:id/move'), async (c) => ({ json: await making(c).moveStep(c.id, read.text(c.body, 'direction') as 'up' | 'down') })],
+    ['DELETE', at('projects/steps/:id'), async (c) => ({ json: await making(c).removeStep(c.id) })],
     ['POST', at('projects/:id/lines'), async (c) => ({ status: 201, json: await making(c).addLine(c.id, lineFrom(c.body)) })],
     ['PUT', at('projects/lines/:id'), async (c) => ({ json: await making(c).updateLine(c.id, lineFrom(c.body)) })],
     ['DELETE', at('projects/lines/:id'), async (c) => ({ json: await making(c).removeLine(c.id) })],

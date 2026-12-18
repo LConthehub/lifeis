@@ -426,3 +426,48 @@ it('one person cannot set or apply the activity of another person kind', async (
   await expect(other.applyKindActivity(mine.id)).rejects.toEqual(problem(404));
   await expect(other.updateKind(mine.id, { activity: 'Gardening' })).rejects.toEqual(problem(404));
 });
+
+it('a project keeps steps: add, rename, check and uncheck, move, delete, and its summary says how far along it is', async () => {
+  const shelf = await making.createProject({ name: 'Garage shelves' });
+  expect([shelf.steps, shelf.steps_total, shelf.steps_done, shelf.next_step]).toEqual([[], 0, 0, null]);
+  await expect(making.addStep(shelf.id, '  ')).rejects.toEqual(problem(400));
+  await expect(making.addStep(99999, 'Measure')).rejects.toEqual(problem(404));
+  await making.addStep(shelf.id, 'Measure the wall');
+  await making.addStep(shelf.id, 'Buy the boards');
+  let now = await making.addStep(shelf.id, 'Sand the boards');
+  expect(now.steps.map((x) => [x.position, x.text])).toEqual([[0, 'Measure the wall'], [1, 'Buy the boards'], [2, 'Sand the boards']]);
+  const [measure, buy, sand] = now.steps;
+  now = await making.checkStep(measure!.id, true);
+  expect([now.steps_done, now.steps_total, now.next_step]).toEqual([1, 3, { id: buy!.id, text: 'Buy the boards' }]);
+  expect(now.steps[0]!.done_on).toBe('2046-03-05');
+  // Checking again keeps the day it was first checked.
+  time = new Date(2046, 2, 9, 10, 0, 0);
+  expect((await making.checkStep(measure!.id, true)).steps[0]!.done_on).toBe('2046-03-05');
+  now = await making.renameStep(buy!.id, 'Buy the pine boards');
+  expect(now.steps[1]!.text).toBe('Buy the pine boards');
+  await expect(making.renameStep(buy!.id, '')).rejects.toEqual(problem(400));
+  // Moving: up and down, and staying put at either end.
+  now = await making.moveStep(sand!.id, 'up');
+  expect(now.steps.map((x) => x.text)).toEqual(['Measure the wall', 'Sand the boards', 'Buy the pine boards']);
+  expect(now.next_step!.text).toBe('Sand the boards');
+  now = await making.moveStep(sand!.id, 'down');
+  expect(now.steps.map((x) => x.text)).toEqual(['Measure the wall', 'Buy the pine boards', 'Sand the boards']);
+  now = await making.moveStep(measure!.id, 'up');
+  expect(now.steps.map((x) => x.text)).toEqual(['Measure the wall', 'Buy the pine boards', 'Sand the boards']);
+  await expect(making.moveStep(sand!.id, 'sideways' as 'up')).rejects.toEqual(problem(400));
+  now = await making.checkStep(measure!.id, false);
+  expect(now.steps_done).toBe(0);
+  // The list of projects carries the counts and the next step, not the steps themselves.
+  const listed = (await making.listProjects()).find((p) => p.id === shelf.id)!;
+  expect([listed.steps_total, listed.steps_done, listed.next_step!.text]).toEqual([3, 0, 'Measure the wall']);
+  expect('steps' in listed).toBe(false);
+  now = await making.removeStep(measure!.id);
+  expect(now.steps.map((x) => [x.position, x.text])).toEqual([[1, 'Buy the pine boards'], [2, 'Sand the boards']]);
+  // Another person's steps are not reachable.
+  const other = projects(db, await person('other'), clock);
+  await expect(other.checkStep(buy!.id, true)).rejects.toEqual(problem(404));
+  await expect(other.removeStep(buy!.id)).rejects.toEqual(problem(404));
+  // Removing the project takes its steps with it.
+  await making.deleteProject(shelf.id);
+  expect((await db.get<{ n: number }>('SELECT COUNT(*) AS n FROM project_steps'))!.n).toBe(0);
+});

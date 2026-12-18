@@ -67,6 +67,7 @@ export const TRASHED: Record<string, Trashed> = {
   // Projects
   'projects/:id': { area: 'Projects', table: 'projects', label: 'name' },
   'projects/lines/:id': { area: 'Projects', table: 'project_items', label: 'label' },
+  'projects/steps/:id': { area: 'Projects', table: 'project_steps', label: 'text' },
   'projects/costs/:id': { area: 'Projects', table: 'project_costs', label: 'label' },
   'projects/sessions/:id': { area: 'Projects', table: 'project_sessions', label: named("SELECT p.name || ' on ' || s.day AS l FROM project_sessions s JOIN projects p ON p.id = s.project_id WHERE s.id = ?") },
 

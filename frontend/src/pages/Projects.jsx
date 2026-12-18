@@ -9,7 +9,7 @@ import ProjectPictures, { pictureAddress } from '../components/ProjectPictures';
 import { PlanGoal } from '../components/Goals';
 import { BulkBar, PickBox, SelectButton, TagChips, TagFilter, TagPicker, saveTags, useSelecting } from '../components/tags';
 import FirstStep from '../components/FirstStep';
-import Modal, { Field, inputClass, buttonClass, quietButtonClass, cardClass, errorMessage, toDateInput, minutesText, MoreTools } from '../components/ui';
+import Modal, { Field, inputClass, buttonClass, quietButtonClass, cardClass, errorMessage, toDateInput, minutesText, shortDay, MoreTools } from '../components/ui';
 import { t } from '../lang.js';
 import { saidAmount, saidStarter } from '../saidThings.js';
 import { rich } from '../components/Rich';
@@ -66,8 +66,9 @@ export default function Projects() {
                     {p.short_count > 0 && <span className="rounded bg-honey-100 px-1.5 text-[11px] text-honey-700">{t('short of {n}', { n: p.short_count })}</span>}
                   </div>
                   <p className="text-xs text-gray-500 dark:text-life-300">
-                    {[saidStarter(p.activity), p.due_on && !['done', 'dropped'].includes(p.status) && t('for {day}', { day: p.due_on }), p.minutes > 0 && minutesText(p.minutes), p.finished_on && t('finished {day}', { day: p.finished_on })].filter(Boolean).join(' · ')}
+                    {[saidStarter(p.activity), p.due_on && !['done', 'dropped'].includes(p.status) && t('for {day}', { day: shortDay(p.due_on) }), p.minutes > 0 && minutesText(p.minutes), p.finished_on && t('finished {day}', { day: shortDay(p.finished_on) })].filter(Boolean).join(' · ')}
                   </p>
+                  {p.steps_total > 0 && <p className="text-xs text-gray-500 dark:text-life-300">{t('{done} of {total} done', { done: p.steps_done, total: p.steps_total })}</p>}
                 </Link>
                 </div>
                 <TagChips tags={p.tag_list} className="mt-2" />
@@ -171,17 +172,19 @@ export function ProjectPage() {
           <select value={project.status} onChange={(e) => setStatus(e.target.value)} aria-label={t("Where it's at")} className={inputClass.replace('w-full', 'w-auto')}>
             {STATUSES.map(([sid, label]) => <option key={sid} value={sid}>{label}</option>)}
           </select>
-          {open && <FirstStep kind="project" id={project.id} onChanged={load} />}
+          {open && <FirstStep key={`${project.next_step?.id ?? 0}-${project.steps_done}`} kind="project" id={project.id} onChanged={load} />}
           <button type="button" onClick={() => setModal('edit')} className={quietButtonClass}>{t('Edit')}</button>
         </div>
         <p className="text-sm text-gray-500 dark:text-life-300">
-          {[saidStarter(project.activity), project.due_on && t('wanted by {day}', { day: project.due_on }), project.started_on && t('started {day}', { day: project.started_on }), project.finished_on && t('finished {day}', { day: project.finished_on }),
+          {[saidStarter(project.activity), project.due_on && t('wanted by {day}', { day: shortDay(project.due_on) }), project.started_on && t('started {day}', { day: shortDay(project.started_on) }), project.finished_on && t('finished {day}', { day: shortDay(project.finished_on) }),
             project.minutes > 0 && t('{time} so far', { time: minutesText(project.minutes) })].filter(Boolean).join(' · ') || statusName(project.status)}
         </p>
       </div>
       {project.cover_picture && <Picture src={pictureAddress(project.cover_picture)} alt={t('The finished {name}', { name: project.name })} data-testid="project-cover" className="max-h-64 w-full rounded-2xl object-cover" />}
       <ProjectPictures project={project} onChanged={setProject} />
       {message && <p className="rounded-lg bg-honey-100 px-3 py-2 text-sm text-honey-700">{message}</p>}
+
+      <Steps project={project} onChanged={setProject} />
 
       <div className="grid gap-3 md:grid-cols-2">
         <section className={cardClass}>
@@ -198,7 +201,7 @@ export function ProjectPage() {
                   <span className="flex-1">
                     <span className={`block text-sm ${line.used_on ? 'text-gray-400 line-through' : 'text-gray-800 dark:text-life-50'}`}>{line.amount ? `${saidAmount(line.amount)} · ` : ''}{line.item_id ? <Link to={`/things/${line.item_id}`} className="hover:underline">{line.label}</Link> : line.label}</span>
                     <span className="block text-xs text-gray-500 dark:text-life-300">
-                      <Dots parts={[line.used_on ? t('used {day}', { day: line.used_on }) : line.have === null ? (line.item_id === null && line.quantity === null ? null : t('not one of your things yet')) : t('you have {n}', { n: saidAmount(line.have) }),
+                      <Dots parts={[line.used_on ? t('used {day}', { day: shortDay(line.used_on) }) : line.have === null ? (line.item_id === null && line.quantity === null ? null : t('not one of your things yet')) : t('you have {n}', { n: saidAmount(line.have) }),
                         line.place && <><Icon of="place" /> {line.place}</>, line.note]} />
                     </span>
                   </span>
@@ -228,7 +231,7 @@ export function ProjectPage() {
               {project.sessions.map((s) => (
                 <li key={s.id} className="flex items-start gap-2 py-2">
                   <span className="flex-1">
-                    <span className="block text-sm text-gray-800 dark:text-life-50">{s.day}{s.minutes != null ? ` · ${minutesText(s.minutes)}` : ''}</span>
+                    <span className="block text-sm text-gray-800 dark:text-life-50">{shortDay(s.day)}{s.minutes != null ? ` · ${minutesText(s.minutes)}` : ''}</span>
                     {s.note && <span className="block text-xs text-gray-500 dark:text-life-300">{s.note}</span>}
                     {s.media.length > 0 && (
                       <span className="block text-xs text-gray-500 dark:text-life-300">{rich(t('with {titles}'), { titles: s.media.map((m, i) => (
@@ -236,7 +239,7 @@ export function ProjectPage() {
                       )) })}</span>
                     )}
                   </span>
-                  <button type="button" onClick={() => removeSession(s)} className="inline-flex min-h-11 min-w-11 items-center justify-center text-xs text-gray-400 hover:text-red-600" aria-label={t('Remove the time on {day}', { day: s.day })}>✕</button>
+                  <button type="button" onClick={() => removeSession(s)} className="inline-flex min-h-11 min-w-11 items-center justify-center text-xs text-gray-400 hover:text-red-600" aria-label={t('Remove the time on {day}', { day: shortDay(s.day) })}>✕</button>
                 </li>
               ))}
             </ul>
@@ -272,6 +275,74 @@ export function ProjectPage() {
       {modal === 'line' && <Modal title={t('What it uses')} onClose={() => setModal(null)}><LineForm projectId={project.id} kind={project.activity} items={items} onDone={saved} /></Modal>}
       {modal === 'session' && <Modal title={t('Time on it')} onClose={() => setModal(null)}><SessionForm projectId={project.id} kind={project.activity} onDone={saved} /></Modal>}
     </div>
+  );
+}
+
+/** What there is to do, in order: a checklist, how far along it is, and what is next. */
+function Steps({ project, onChanged }) {
+  const [text, setText] = useState('');
+  const [editing, setEditing] = useState(null);
+  const [words, setWords] = useState('');
+  const [error, setError] = useState('');
+  const steps = project.steps || [];
+  const done = steps.filter((x) => x.done_on).length;
+  const next = steps.find((x) => !x.done_on);
+  const pct = steps.length ? Math.round((done / steps.length) * 100) : 0;
+  const act = async (call) => {
+    setError('');
+    try { onChanged((await call()).data); } catch (err) { setError(errorMessage(err, t("Couldn't save"))); return false; }
+    return true;
+  };
+  const add = async (e) => {
+    e.preventDefault();
+    if (!text.trim()) return;
+    if (await act(() => axios.post(`/api/projects/${project.id}/steps`, { text }))) setText('');
+  };
+  const rename = async (e) => {
+    e.preventDefault();
+    if (!words.trim()) return;
+    if (await act(() => axios.put(`/api/projects/steps/${editing}`, { text: words }))) setEditing(null);
+  };
+  return (
+    <section className={cardClass} aria-label={t('Steps')} data-steps>
+      <h2 className="mb-1 font-semibold text-life-800 dark:text-life-50">{t('Steps')}</h2>
+      {steps.length === 0 ? (
+        <p className="text-sm text-gray-500 dark:text-life-200">{t("Add the steps to see what's next.")}</p>
+      ) : (
+        <>
+          <p className="text-sm text-gray-700 dark:text-life-100" data-steps-done>{t('{done} of {total} done', { done, total: steps.length })}</p>
+          <div className="mt-1 h-2 overflow-hidden rounded-full bg-life-100 dark:bg-life-700" role="progressbar" aria-valuemin={0} aria-valuemax={100} aria-valuenow={pct} aria-label={t('{done} of {total} done', { done, total: steps.length })}>
+            <div className="h-full bg-life-600" style={{ width: `${pct}%` }} />
+          </div>
+          <p className="mt-2 text-sm text-gray-800 dark:text-life-50" data-next-step>{next ? <><span className="font-medium">{t('Next:')}</span> {next.text}</> : t('All the steps are done.')}</p>
+          <ul className="mt-1 divide-y divide-life-50 dark:divide-life-700">
+            {steps.map((step, n) => (
+              <li key={step.id} className="flex items-center gap-1 py-1" data-step>
+                <input type="checkbox" checked={Boolean(step.done_on)} onChange={(e) => act(() => axios.put(`/api/projects/steps/${step.id}`, { done: e.target.checked }))}
+                  aria-label={t('Done: {step}', { step: step.text })} className="h-6 w-6 flex-none accent-life-600" style={{ margin: '10px' }} />
+                {editing === step.id ? (
+                  <form onSubmit={rename} className="flex min-w-0 flex-1 items-center gap-2">
+                    <input autoFocus value={words} onChange={(e) => setWords(e.target.value)} aria-label={t('The step')} className={inputClass} />
+                    <button type="submit" className={quietButtonClass}>{t('Save')}</button>
+                  </form>
+                ) : (
+                  <button type="button" onClick={() => { setEditing(step.id); setWords(step.text); }} title={t('Change this step')}
+                    className={`min-h-11 min-w-0 flex-1 text-left text-sm [overflow-wrap:anywhere] ${step.done_on ? 'text-gray-400 line-through' : 'text-gray-800 dark:text-life-50'}`}>{step.text}</button>
+                )}
+                <button type="button" disabled={n === 0} onClick={() => act(() => axios.post(`/api/projects/steps/${step.id}/move`, { direction: 'up' }))} aria-label={t('Move {step} up', { step: step.text })} className={`${quietButtonClass} min-w-11 px-0`}>↑</button>
+                <button type="button" disabled={n === steps.length - 1} onClick={() => act(() => axios.post(`/api/projects/steps/${step.id}/move`, { direction: 'down' }))} aria-label={t('Move {step} down', { step: step.text })} className={`${quietButtonClass} min-w-11 px-0`}>↓</button>
+                <button type="button" onClick={() => act(() => axios.delete(`/api/projects/steps/${step.id}`))} aria-label={t('Take {step} off the list', { step: step.text })} className="inline-flex min-h-11 min-w-11 items-center justify-center text-xs text-gray-400 hover:text-red-600">✕</button>
+              </li>
+            ))}
+          </ul>
+        </>
+      )}
+      <form onSubmit={add} className="mt-2 flex items-center gap-2">
+        <input value={text} onChange={(e) => setText(e.target.value)} maxLength={300} aria-label={t('A new step')} placeholder={t('A new step')} className={inputClass} />
+        <button type="submit" className={buttonClass}>{t('Add')}</button>
+      </form>
+      {error && <p className="mt-1 text-sm text-red-600">{error}</p>}
+    </section>
   );
 }
 
