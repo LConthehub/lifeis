@@ -96,6 +96,8 @@ await page.getByRole('button', { name: 'Save', exact: true }).last().click(); aw
 check('the page says what batteries it takes', (await page.locator('[data-batteries-takes]').innerText()).trim() === 'Takes 2 AAA');
 await page.getByRole('button', { name: 'Add to grocery list' }).click(); await page.waitForTimeout(800);
 check('adding says it was added', (await page.locator('[data-batteries]').innerText()).includes('Added to the grocery list.'));
+await page.locator('[data-batteries]').scrollIntoViewIfNeeded();
+await page.screenshot({ path: `${shots}/things-kept-batteries-thing.png` });
 await page.getByRole('button', { name: 'Add to grocery list' }).click(); await page.waitForTimeout(800);
 check('adding again says it is already there', (await page.locator('[data-batteries]').innerText()).includes('Already on the list.'));
 const lines = await page.evaluate(async () => (await fetch('/api/kitchen/grocery').then((r) => r.json())).filter((g) => g.label === 'AAA batteries').map((g) => [g.quantity, g.note]));
@@ -106,6 +108,8 @@ await page.locator('[data-batteries-chip]').first().click(); await page.waitForT
 check('the Batteries view groups them by size', (await page.locator('[data-battery-size="AAA"]').innerText()).includes('Television'));
 await noSideways('the Batteries view');
 await page.screenshot({ path: `${shots}/things-kept-batteries.png` });
+await page.goto(`${base}/groceries`); await page.waitForTimeout(1500);
+await page.screenshot({ path: `${shots}/things-kept-batteries-list.png` });
 
 await browser.close();
 
