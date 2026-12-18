@@ -267,6 +267,9 @@ export function StartDialog({ onDone, onClose, fresh = false }) {
             <span className="block text-sm font-medium text-gray-700 dark:text-life-100">{t('Adults')}</span>
             <input value={adults} onChange={(e) => setAdults(e.target.value)} placeholder={t('Sam, Alex')} autoComplete="off" className={field} />
             <span className="block text-xs text-gray-500 dark:text-life-300">{t('This only names them; it does not make sign-ins.')}</span>
+            {onDevice() && names(adults).length > 1 && (
+              <span data-two-phones className="block text-xs text-gray-500 dark:text-life-300">{t("Their phones won't see this. To share, run Life Is at home and connect each phone.")}</span>
+            )}
           </label>
           <label className="block space-y-1">
             <span className="block text-sm font-medium text-gray-700 dark:text-life-100">{t('Children')}</span>

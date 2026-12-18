@@ -71,6 +71,7 @@ check('Back is out of reach on the first step', await dlg.getByRole('button', { 
 await fits(page, 'step 1');
 
 await dlg.getByLabel('Adults').fill('Sam, Alex');
+check('on a hosted copy, naming two adults says nothing about other phones', (await dlg.locator('[data-two-phones]').count()) === 0);
 await dlg.getByLabel('Children').fill('Mia, Leo');
 await dlg.getByLabel('How many pets?').selectOption('1');
 await dlg.getByLabel('Pet 1 name').fill('Biscuit');
@@ -288,6 +289,24 @@ await d3.getByRole('button', { name: 'Back' }).click(); await wait(third, 400);
 check('and Back shows what they put in', (await d3.getByLabel('Children').inputValue()) === 'Zed');
 await d3.getByRole('button', { name: 'Skip, show me everything' }).click(); await wait(third, 1800);
 check('skipping from there ends it, with no card left', (await third.getByRole('region', { name: /Start here|Finish setting up/ }).count()) === 0 && (await d3.count()) === 0);
+
+// ---------- the phone app keeping data on this phone: two adults named, the other phone will not see it ----------
+await api(page, 'POST', '/api/users', { username: 'dan', password: PASS });
+const phoneCtx = await browser.newContext({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 2 });
+await phoneCtx.addInitScript(() => { window.lifeisApp = { place: { kind: 'device' } }; });
+const fourth = await phoneCtx.newPage();
+watch(fourth);
+await signUp(fourth, 'dan', false);
+const d4 = fourth.getByRole('dialog');
+await d4.getByRole('button', { name: 'Next' }).click(); await wait(fourth, 900);
+await d4.getByLabel('Adults').fill('Jen');
+check('on the phone app, one adult named shows no note about other phones', (await d4.locator('[data-two-phones]').count()) === 0);
+await d4.getByLabel('Adults').fill('Jen, Rob');
+const note = d4.locator('[data-two-phones]');
+const noteText = (await note.count()) ? flat(await note.innerText()) : '';
+check('on the phone app, two adults named shows one short line about sharing', noteText === "Their phones won't see this. To share, run Life Is at home and connect each phone." && noteText.split(' ').length <= 20, noteText);
+await fits(fourth, 'step 1 on the phone app');
+await fourth.screenshot({ path: shots + '/two-adults-phone-390.png' });
 
 console.log(bad.length ? 'PROBLEMS SEEN:\n' + [...new Set(bad)].join('\n') : 'no failed requests, no page errors');
 check('no failed requests', bad.length === 0, [...new Set(bad)].join('; '));
