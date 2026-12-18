@@ -652,6 +652,8 @@ export function everydayRoutes(db: Db, options: Outside = {}): Route[] {
       status: 201,
       json: await c.kitchen.addGrocery({ label: read.text(c.body, 'label'), quantity: read.maybeNumber(c.body, 'quantity'), unit: read.maybeText(c.body, 'unit') }),
     })],
+    // One line for something to buy that is not food (batteries), added only when it is not already on the list.
+    ['POST', /^\/api\/kitchen\/grocery\/once$/, async (c) => ({ status: 201, json: await c.kitchen.addGroceryOnce({ label: read.text(c.body, 'label'), quantity: read.maybeWhole(c.body, 'quantity'), note: read.maybeText(c.body, 'note') }) })],
     // A list pasted in: looked over (nothing added), then added line by line as if typed.
     ['POST', /^\/api\/kitchen\/grocery\/paste\/read$/, async (c) => ({ json: await c.kitchen.lookOverGroceries(read.text(c.body, 'text')) })],
     ['POST', /^\/api\/kitchen\/grocery\/paste$/, async (c) => ({ status: 201, json: await c.kitchen.addGroceries(read.texts(c.body, 'lines')) })],

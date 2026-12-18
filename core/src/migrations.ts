@@ -3216,6 +3216,15 @@ export const MIGRATIONS: Migration[] = [
       `CREATE INDEX idx_project_steps ON project_steps(project_id, position)`,
     ],
   },
+  {
+    number: 143,
+    name: 'batteries on a thing',
+    statements: [
+      // The size of battery a thing takes ("AA", "CR2032") and how many; the count is null when it was not said, else 1 or more.
+      `ALTER TABLE items ADD COLUMN battery_size TEXT`,
+      `ALTER TABLE items ADD COLUMN battery_count INTEGER`,
+    ],
+  },
 ];
 
 export const LATEST =MIGRATIONS[MIGRATIONS.length - 1]!.number;

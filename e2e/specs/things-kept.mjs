@@ -87,6 +87,26 @@ await page.getByRole('link', { name: /Lamp/ }).first().click(); await page.waitF
 await page.getByRole('button', { name: 'I have it again' }).click(); await page.waitForTimeout(1200);
 check('undoing it puts it back', (await page.locator('[data-gone]').count()) === 0 && (await page.getByRole('button', { name: 'No longer have it' }).count()) === 1);
 
+// Batteries: say them on a thing, put them on the grocery list once, and see them all by size on the Things page.
+await page.goto(`${base}/things/${ids.tv}`); await page.waitForTimeout(1200);
+await page.getByRole('button', { name: '+ Batteries' }).click(); await page.waitForTimeout(400);
+await page.getByLabel('Size').selectOption('AAA');
+await page.getByLabel('How many').fill('2');
+await page.getByRole('button', { name: 'Save', exact: true }).last().click(); await page.waitForTimeout(1200);
+check('the page says what batteries it takes', (await page.locator('[data-batteries-takes]').innerText()).trim() === 'Takes 2 AAA');
+await page.getByRole('button', { name: 'Add to grocery list' }).click(); await page.waitForTimeout(800);
+check('adding says it was added', (await page.locator('[data-batteries]').innerText()).includes('Added to the grocery list.'));
+await page.getByRole('button', { name: 'Add to grocery list' }).click(); await page.waitForTimeout(800);
+check('adding again says it is already there', (await page.locator('[data-batteries]').innerText()).includes('Already on the list.'));
+const lines = await page.evaluate(async () => (await fetch('/api/kitchen/grocery').then((r) => r.json())).filter((g) => g.label === 'AAA batteries').map((g) => [g.quantity, g.note]));
+check('one line on the list, with the count and what it is for', JSON.stringify(lines) === '[[2,"For Television"]]', JSON.stringify(lines));
+await noSideways('the batteries part of a thing');
+await page.goto(`${base}/things`); await page.waitForTimeout(1200);
+await page.locator('[data-batteries-chip]').first().click(); await page.waitForTimeout(600);
+check('the Batteries view groups them by size', (await page.locator('[data-battery-size="AAA"]').innerText()).includes('Television'));
+await noSideways('the Batteries view');
+await page.screenshot({ path: `${shots}/things-kept-batteries.png` });
+
 await browser.close();
 
 /** Now-and-then tools sit behind More: open it (once) before using one. */

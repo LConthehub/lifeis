@@ -10,6 +10,7 @@ import { kindChoices, useProjectKinds } from '../projectKinds';
 import { KindPicker } from '../components/ListPicker';
 import { AnswerText, SafeForFields, readSafeQuestion, safeToSend, startSafe, unreadableTemp, useInMessage } from '../components/SafeFor';
 import { money } from '../components/Records';
+import { BatteriesView } from '../components/Batteries';
 import { DonateTag, DonatePile, DonatedList, waitingToDonate } from '../components/DonatePile';
 import { BulkBar, PickBox, SelectButton, TagChips, TagFilter, TagPicker, saveTags, useSelecting } from '../components/tags';
 import { rich } from '../components/Rich';
@@ -118,6 +119,7 @@ export default function Things() {
   const matches = (item) => !word || [item.name, item.note, item.place, item.asset_no, ...Object.values(item.values), ...(item.own_fields || []).flatMap((f) => [f.name, f.value])].some((v) => String(v ?? '').toLowerCase().includes(word));
   const shownItems = items.filter((i) => (chosenKind === null || i.kind_id === chosenKind) && inGroup.some((k) => k.id === i.kind_id) && matches(i) && (!onlyUnnamed || i.needs_name));
   const donateCount = items.filter(waitingToDonate).length;
+  const batteryCount = items.filter((i) => i.batteries && !i.gone).length;
   const unnamedCount = items.filter((i) => i.needs_name && !i.gone).length;
   // The Collection chip: with it on, the physical copies are rows among the things and are counted in the totals. Off: nothing changes.
   const copyRows = collection.copies.filter((c) => !word || [c.title, c.format, c.place, c.type].some((v) => String(v ?? '').toLowerCase().includes(word)));
@@ -127,6 +129,7 @@ export default function Things() {
   const safeFound = safeAsk ? items.filter((i) => !i.gone && !i.guard && i.safe_for_on && i.safe_for?.some((a) => a.use === safeAsk.use && a.answer === safeAsk.answer)) : [];
   const low = items.filter((i) => i.low && !i.gone).map((i) => i.name);
   const chip = (on) => `min-h-[44px] rounded-full px-4 py-2 text-sm ${on ? 'bg-life-600 text-white' : 'bg-card text-life-700 ring-1 ring-life-100 hover:bg-life-50 dark:bg-life-800 dark:text-life-100 dark:ring-life-700'}`;
+  const batteryChip = <button type="button" onClick={() => setView((v) => (v === 'batteries' ? null : 'batteries'))} aria-pressed={view === 'batteries'} className={chip(view === 'batteries')} data-batteries-chip>{t('Batteries')}{batteryCount > 0 && <> <span className="opacity-80">{batteryCount}</span></>}</button>;
   // Kinds are one drop-down, not a row of chips, so they take one line on a phone.
   const kindSelect = (list, label, all, ariaLabel = t('Show')) => (
     <select value={chosenKind === null ? '' : String(chosenKind)} aria-label={ariaLabel}
@@ -212,10 +215,12 @@ export default function Things() {
         {(donateCount > 0 || view === 'donate') && (
           <button type="button" onClick={() => setView((v) => (v === 'donate' ? null : 'donate'))} aria-pressed={view === 'donate'} className={chip(view === 'donate')}>{t('To donate')} <span className="opacity-80">{donateCount}</span></button>
         )}
+        {(batteryCount > 0 || view === 'batteries') && batteryChip}
         {(collection.total.copies > 0 || showCollection) && (
           <button type="button" onClick={() => setShowCollection((on) => !on)} aria-pressed={showCollection} className={chip(showCollection)}>{t('Collection')} <span className="opacity-80">{collection.total.copies}</span></button>
         )}
-        <MoreTools startOpen={showGone || view === 'donated' || Boolean(tag) || sel.on}>
+        <MoreTools startOpen={showGone || view === 'donated' || view === 'batteries' || Boolean(tag) || sel.on}>
+          {batteryCount === 0 && view !== 'batteries' && batteryChip}
           <button type="button" onClick={() => setView((v) => (v === 'donated' ? null : 'donated'))} aria-pressed={view === 'donated'} className={chip(view === 'donated')}>{t('Donated')}</button>
           <button type="button" onClick={() => setShowGone((on) => !on)} aria-pressed={showGone} className={chip(showGone)}>{t('No longer have')}</button>
           <Link to="/things/licenses" className={`${chip(false)} flex items-center`}>{t('Licenses')}</Link>
@@ -232,7 +237,7 @@ export default function Things() {
           {t('{n} things in all, {copies} of them from your Collection, worth {worth}.', { n: items.filter((i) => !i.gone).length + collection.total.copies, copies: collection.total.copies, worth: money(collection.total.worth_cents) })}
         </p>
       )}
-      {view ? (view === 'donate' ? <DonatePile onChanged={load} /> : <DonatedList onChanged={load} />) : safeAsk ? (
+      {view ? (view === 'batteries' ? <BatteriesView items={items} /> : view === 'donate' ? <DonatePile onChanged={load} /> : <DonatedList onChanged={load} />) : safeAsk ? (
         <section className={cardClass} aria-label={t('Safe for')} data-safe-found>
           <h2 className="mb-1 font-semibold text-life-800 dark:text-life-50">{safeAsk.answer === 'no' ? t('{n} marked not {use} safe', { n: safeFound.length, use: t(safeAsk.use) }) : t('{n} marked {use} safe', { n: safeFound.length, use: t(safeAsk.use) })}</h2>
           {safeFound.length === 0 ? (

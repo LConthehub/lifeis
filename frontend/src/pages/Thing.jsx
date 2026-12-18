@@ -11,6 +11,7 @@ import { DonateForm, DropOff, waitingToDonate } from '../components/DonatePile';
 import { SafeForSection } from '../components/SafeFor';
 import { DueBadge } from './Upkeep';
 import Records from '../components/Records';
+import Batteries from '../components/Batteries';
 import { ThingRecalls } from '../components/Recalls';
 import ThingPieces from '../components/ThingPieces';
 import ThingLinks from '../components/ThingLinks';
@@ -241,6 +242,8 @@ export default function Thing() {
       <ThingRecalls itemId={id} key={`${id}-${item.updated_at}`} />
 
       <Records item={item} onChanged={(saved) => (saved ? setItem(saved) : load())} />
+
+      <Batteries item={item} key={`batteries-${item.id}-${item.updated_at}`} onChanged={(saved) => (saved ? setItem(saved) : load())} />
 
       {!item.guard && <ThingLinks item={item} key={`links-${item.id}`} />}
 

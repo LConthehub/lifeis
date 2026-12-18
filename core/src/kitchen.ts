@@ -3002,6 +3002,24 @@ export function kitchen(db: Db, owner: number, clock: Clock = () => new Date(), 
     },
 
     /**
+     * One line put on the list for something that is not food (batteries), unless a line with the same words is already on it
+     * and not checked off. `for_what` is the note ("For TV remote"). Says whether a line was added.
+     */
+    async addGroceryOnce(body: { label: string; quantity?: number | null; note?: string | null }): Promise<{ items: GroceryItem[]; added: boolean }> {
+      const label = clean(body.label, 200);
+      if (!label) throw new Problem(400, 'Say what to buy');
+      const quantity = body.quantity ?? null;
+      if (quantity !== null && !(Number.isInteger(quantity) && quantity >= 1 && quantity <= 999)) throw new Problem(400, 'How many is a whole number, 1 or more');
+      return atomic(db, async (tx) => {
+        const there = await tx.get(`SELECT 1 AS x FROM grocery WHERE ${mine()} AND done = 0 AND label = ? COLLATE NOCASE`, [label]);
+        if (there) return { items: await groceryRows(tx), added: false };
+        const food = { said: label, name: label } as Named;
+        await putOnList(tx, { name: label, note: clean(body.note ?? '', 200) || null, food, quantity, unit: null }, await ingredientId(tx, food));
+        return { items: await groceryRows(tx), added: true };
+      });
+    },
+
+    /**
      * A list pasted in (from Notes, a message, an email), read and checked against the list, and nothing
      * added. Each line says what it would become and whether it's already on the list (or earlier in the paste).
      */
