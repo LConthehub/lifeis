@@ -337,6 +337,24 @@ function hiddenIds(fields, values) {
   return hidden;
 }
 
+/**
+ * A thing's details when its kind changes: a detail the new kind also has (same name, same sort) goes along; any other detail
+ * that had a value is not thrown away but listed, to be kept as one of the thing's own fields.
+ */
+export function carryDetails(from, to, values) {
+  const out = {};
+  const left = [];
+  for (const f of from?.fields || []) {
+    const had = values[f.id];
+    if (had === undefined || had === null || had === '') continue;
+    const same = (to?.fields || []).find((g) => keyOf(g.name) === keyOf(f.name) && g.type === f.type
+      && (f.type !== 'choice' || g.choices.some((c) => keyOf(c) === keyOf(String(had)))));
+    if (same) out[same.id] = f.type === 'choice' ? same.choices.find((c) => keyOf(c) === keyOf(String(had))) : had;
+    else left.push({ name: f.name, value: f.type === 'yesno' ? (had ? t('Yes') : t('No')) : String(had) });
+  }
+  return { values: out, left };
+}
+
 export function ItemForm({ item, kinds, places, onPlaces, onDone }) {
   const [form, setForm] = useState({
     kind_id: item.kind_id ?? '', name: item.name || '', quantity: item.quantity ?? '', unit: item.unit || '', place_id: item.place_id ?? '',
@@ -348,6 +366,8 @@ export function ItemForm({ item, kinds, places, onPlaces, onDone }) {
   });
   const [tags, setTags] = useState(item.tag_list || []);
   const [error, setError] = useState('');
+  const [spotTyped, setSpotTyped] = useState(null);   // words typed under "Where it is" that fit no one spot yet
+  const [carried, setCarried] = useState([]);          // details the new kind does not have: kept as this thing's own fields
   // The kinds this form knows: the person's, and any made just now from the picker.
   const [madeNow, setMadeNow] = useState([]);
   const all = [...kinds, ...madeNow.filter((m) => !kinds.some((k) => k.id === m.id))];
@@ -359,10 +379,25 @@ export function ItemForm({ item, kinds, places, onPlaces, onDone }) {
   const set = (k) => (e) => setForm({ ...form, [k]: e.target.value });
   const pickKind = (picked) => {
     setMadeNow((list) => (list.some((k) => k.id === picked.id) ? list : [...list, picked]));
-    if (picked.id !== Number(form.kind_id)) {
+    if (picked.id !== Number(form.kind_id) && !item.id) {
       // Another kind has other details: what was typed for the first kind does not carry over (as before).
       setForm((f) => ({ ...f, kind_id: picked.id, values: {} }));
       setSafe(startSafe(null));
+      setChanged([]);
+    } else if (picked.id !== Number(form.kind_id)) {
+      // A saved thing changing kind: the details both kinds have go along, and the rest are kept as its own fields, never dropped.
+      const back = picked.id === item.kind_id;
+      const next = back ? { values: { ...(item.values || {}) }, left: [] } : carryDetails(kind, picked, form.values);
+      const own = (back ? (item.own_fields || []) : form.own).map((o) => ({ ...o }));
+      const added = [];
+      for (const l of next.left) {
+        if (own.some((o) => keyOf(o.name) === keyOf(l.name) && o.value === l.value)) continue;
+        const entry = { name: own.some((o) => keyOf(o.name) === keyOf(l.name)) ? `${l.name} (${kind?.name || ''})`.trim() : l.name, value: l.value };
+        own.push(entry); added.push(entry.name);
+      }
+      setCarried(added);
+      setForm((f) => ({ ...f, kind_id: picked.id, values: next.values, own }));
+      setSafe(startSafe(back ? item : null));
       setChanged([]);
     }
   };
@@ -379,6 +414,7 @@ export function ItemForm({ item, kinds, places, onPlaces, onDone }) {
   const submit = async (e) => {
     e.preventDefault();
     if (!kind) { setError(t('Choose a kind of thing first.')); return; }
+    if (spotTyped) { setError(t('"{name}" is not a spot yet. Add it under "Where it is", or choose a spot. Nothing was saved yet.', { name: spotTyped })); return; }
     const badTemp = kind.safe_for ? unreadableTemp(safe, changed) : null;
     if (badTemp) { setError(t('Type only the number for the {temp}, like 450. Nothing was saved yet.', { temp: badTemp })); return; }
     const values = {};
@@ -400,7 +436,7 @@ export function ItemForm({ item, kinds, places, onPlaces, onDone }) {
         ...(item.serial_kept && !item.records?.serial ? {} : { serial: form.serial || null }) };
     }
     try {
-      const { data } = item.id ? await axios.put(`/api/things/items/${item.id}`, body) : await axios.post('/api/things/items', { ...body, kind_id: kind.id });
+      const { data } = item.id ? await axios.put(`/api/things/items/${item.id}`, kind.id === item.kind_id ? body : { ...body, kind_id: kind.id }) : await axios.post('/api/things/items', { ...body, kind_id: kind.id });
       await saveTags('thing', data.id, tags);
       onDone(data);
     } catch (err) {
@@ -414,8 +450,13 @@ export function ItemForm({ item, kinds, places, onPlaces, onDone }) {
   };
   return (
     <form onSubmit={submit} className="space-y-3">
-      {!item.id && (
-        <Field label={t('Kind of thing')}><KindPicker value={form.kind_id} kinds={all} onChange={pickKind} /></Field>
+      {(!item.id || !item.guard) && (
+        <Field label={t('Kind of thing')}><KindPicker value={form.kind_id} kinds={item.id ? all.filter((k) => !k.guard) : all} onChange={pickKind} /></Field>
+      )}
+      {carried.length > 0 && (
+        <p className="-mt-1 text-xs text-gray-700 dark:text-life-100" data-carried>
+          {t('{kind} does not have: {names}. They are kept under "Your own fields on this one".', { kind: saidStarter(kind?.name || ''), names: carried.join(', ') })}
+        </p>
       )}
       <Field label={t('What *')}><input required autoFocus={!item.id} value={form.name} onChange={set('name')} placeholder={t('e.g. Blue linen')} className={inputClass} /></Field>
       {!item.id && <p className="-mt-1 text-xs text-gray-500 dark:text-life-300">{t('Only the name is needed. Add details later.')}</p>}
@@ -426,7 +467,7 @@ export function ItemForm({ item, kinds, places, onPlaces, onDone }) {
       <datalist id="thing-units">{['yd', 'm', 'cm', 'in', 'ft', 'g', 'kg', 'oz', 'lb', 'ml', 'l', 'skein', 'spool', 'packet', 'box', 'piece'].map((u) => <option key={u} value={u} />)}</datalist>
       <div className="grid grid-cols-2 gap-3">
         <Field label={t('Where it is')}>
-          <PlacePicker value={form.place_id} places={places} onPlaces={onPlaces} onChange={(id) => setForm((f) => ({ ...f, place_id: id }))} />
+          <PlacePicker value={form.place_id} places={places} onPlaces={onPlaces} onPending={setSpotTyped} onChange={(id) => setForm((f) => ({ ...f, place_id: id }))} />
         </Field>
         <Field label={t('Running low at')}><input type="number" min="0" step="any" value={form.low_at} onChange={set('low_at')} className={inputClass} /></Field>
       </div>
