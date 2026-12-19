@@ -2,6 +2,7 @@
 Type=Application
 Name=Life Is
 Comment=A private home organizer
+Comment[es]=Un organizador privado para el hogar
 Exec=lifeis-run
 Icon=living.lifeis.app
 Terminal=false
