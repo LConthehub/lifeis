@@ -43,7 +43,7 @@ export const THEMES = {
   },
   school: {
     name: 'Schoolroom', free: false,
-    fonts: { display: '"Lexend Theme"', sans: '"Atkinson Theme"' }, corner: 10, shadow: 'none', edge: 'line',
+    fonts: { display: '"My Print Theme", "Lexend Theme"', sans: '"Atkinson Theme"' }, corner: 10, shadow: 'none', edge: 'line',
     light: { page: '#f6edd6', box: '#fffdf6', line: '#c9b78f', bar: '#8a5a33', barText: '#ffffff', mark: '#fff6dc', title: '#24503f', titleShade: '#d9cba6', head: '#0b2a6b', headShade: '#d9cba6', text: '#26221c', quiet: '#5a5040', link: '#1450b8', glow: '#f0cf5a', s1: '#d81e2c',
       hue: { life: ['#0b2a6b', 0.75], honey: ['#c98a1a', 0.8], plum: ['#d81e2c', 0.7], avocado: ['#24503f', 0.9], gray: ['#5a5040', 1] } },
     dark: { page: '#24503f', box: '#1b4032', line: '#7fa596', bar: '#8a5a33', barText: '#ffffff', mark: '#fff6dc', title: '#ffffff', titleShade: '#1b4032', head: '#ffffff', headShade: '#1b4032', text: '#ffffff', quiet: '#cfe0d6', link: '#9ccaff', glow: '#f3d76b', s1: '#ffffff',
@@ -59,7 +59,7 @@ export const THEMES = {
   },
   cute: {
     name: 'Cutesy', free: false,
-    fonts: { display: '"DynaPuff Theme"', sans: '"Nunito Variable"' }, corner: 22, shadow: 'offset', edge: 'none',
+    fonts: { display: '"Fredoka Theme"', sans: '"Nunito Variable"' }, corner: 22, shadow: 'offset', edge: 'none',
     light: { page: '#fff0f7', box: '#ffffff', line: '#ffd9eb', bar: '#922b69', barText: '#ffffff', mark: '#ffd9eb', title: '#a73178', titleShade: '#fbb3d5', head: '#542b5c', headShade: '#ffd9eb', text: '#3a1e40', quiet: '#6b5670', link: '#a73178', glow: '#fc4c9c',
       hue: { life: ['#a73178', 0.8], honey: ['#fc4c9c', 0.7], plum: ['#542b5c', 1], avocado: ['#4b86a6', 0.8], gray: ['#6b5670', 1] } },
     dark: { page: '#1b141e', box: '#221a26', line: '#3a2a3e', bar: '#33182f', barText: '#f2e7ee', mark: '#e67eb6', title: '#f08cc3', titleShade: '#5a2140', head: '#e67eb6', headShade: '#4a1f42', text: '#f2e7ee', quiet: '#b9a7b8', link: '#f08cc3', glow: '#fc4c9c',

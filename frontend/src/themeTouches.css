@@ -18,10 +18,11 @@
 @font-face { font-family: 'VT323 Theme'; font-weight: 100 900; font-display: swap; src: url('./fonts/vt323-400.woff2') format('woff2'); }
 @font-face { font-family: 'Plex Mono Theme'; font-weight: 100 600; font-display: swap; src: url('./fonts/plex-mono-500.woff2') format('woff2'); }
 @font-face { font-family: 'Plex Mono Theme'; font-weight: 700 900; font-display: swap; src: url('./fonts/plex-mono-700.woff2') format('woff2'); }
-@font-face { font-family: 'DynaPuff Theme'; font-weight: 100 600; font-display: swap; src: url('./fonts/dynapuff-500.woff2') format('woff2'); }
-@font-face { font-family: 'DynaPuff Theme'; font-weight: 700 900; font-display: swap; src: url('./fonts/dynapuff-700.woff2') format('woff2'); }
+@font-face { font-family: 'Fredoka Theme'; font-weight: 100 600; font-display: swap; src: url('./fonts/fredoka-500.woff2') format('woff2'); }
+@font-face { font-family: 'Fredoka Theme'; font-weight: 700 900; font-display: swap; src: url('./fonts/fredoka-700.woff2') format('woff2'); }
+/* Schoolroom's headings: the owner's own printing (their file, Dec 12, 2026). It has no accented letters, so those come from Lexend. */
+@font-face { font-family: 'My Print Theme'; font-weight: 100 900; font-display: swap; src: url('./fonts/my-print-bold.ttf') format('truetype'); }
 /* Hearts drawn in a theme's own lettering: one outline heart (U+2661) each, made to match the font. */
-@font-face { font-family: 'DynaPuff Heart'; font-weight: 100 900; src: url('./fonts/dynapuff-heart-700.woff2') format('woff2'); unicode-range: U+2661; }
 @font-face { font-family: 'Inter Heart'; font-weight: 100 900; src: url('./fonts/inter-heart-700.woff2') format('woff2'); unicode-range: U+2661; }
 
 @media screen {
@@ -84,13 +85,13 @@
   html[data-theme='cyber'] :is(header, nav.bg-life-bar) { box-shadow: 0 0 6px color-mix(in srgb, var(--t-title) 55%, transparent), 0 0 20px color-mix(in srgb, var(--t-glow) 60%, transparent); }
   html[data-theme='cyber'] main a:not([class*='bg-']) { text-shadow: 0 0 6px color-mix(in srgb, currentColor 45%, transparent); }
   html[data-theme='cyber'] :is(input, textarea, select):focus { box-shadow: 0 0 14px color-mix(in srgb, var(--t-link) 40%, transparent); }
-  /* The letters behind the bar (components/ThemeTouches.jsx), standing still. One of them is a heart. */
+  /* The letters behind the bar (components/ThemeTouches.jsx), falling slowly (owner, Dec 19, 2026). One of them is a heart. */
   .theme-rain { display: none; }
   html[data-theme='cyber'] .theme-rain {
     display: block; position: absolute; inset: 0; overflow: hidden; pointer-events: none;
     font: 700 9px/10px 'Space Mono Theme', monospace; color: var(--t-rain); text-shadow: 0 0 4px var(--t-rain);
   }
-  .theme-rain i { position: absolute; top: 0; width: 10px; font-style: normal; text-align: center; white-space: pre-line; }
+  .theme-rain i { position: absolute; top: 0; width: 10px; font-style: normal; text-align: center; white-space: pre-line; animation: theme-fall linear infinite; }
   .theme-rain i.heart { width: 14px; font-size: 15px; color: var(--t-mark); opacity: 1; text-shadow: 0 0 6px var(--t-mark); }
   html[data-theme='cyber'] header > :not(.theme-rain) { position: relative; }
   html[data-theme='cyber'] header [data-life-sentence] { text-shadow: 0 0 3px var(--t-bar), 0 0 6px var(--t-bar), 0 0 9px var(--t-bar); }
@@ -108,6 +109,10 @@
     box-shadow: 0 0 0 2px var(--t-line);
     background: radial-gradient(70% 40% at 75% 30%, rgba(255, 255, 255, 0.05), transparent), radial-gradient(60% 30% at 20% 85%, rgba(255, 255, 255, 0.04), transparent), var(--look-box);
   }
+  /* The handwriting runs small: headings a size up, as on the desk. */
+  html[data-theme='school'] [data-look] h1:not(.text-sm):not(.pf *) { font-size: 1.9rem; line-height: 1.2; }
+  html[data-theme='school'] [data-look] h2:not(.text-xs):not(.text-sm):not(.pf *) { font-size: 1.4rem; }
+  html[data-theme='school'] header .font-display { font-size: 1.3rem; }
   html[data-theme='school'] header { border-bottom: 5px solid color-mix(in srgb, var(--t-bar), #000 25%); }
   /* Heart: a teacher's mark beside the page heading. */
   html[data-theme='school'] [data-look] h1:not(.text-sm):not(.pf *)::after {
@@ -137,13 +142,14 @@
   html[data-theme='cute'].dark [data-look] .app-box { box-shadow: inset 0 2px 0 rgba(255, 255, 255, 0.13), inset 0 -5px 10px color-mix(in srgb, var(--t-glow) 16%, transparent); }
   html[data-theme='cute'] main button[class*='rounded-full'][class*='from-life-500'] { box-shadow: inset 0 2px 0 rgba(255, 255, 255, 0.35), inset 0 -3px 0 rgba(0, 0, 0, 0.18); transition: transform 0.15s; }
   html[data-theme='cute'] main button[class*='rounded-full'][class*='from-life-500']:active { transform: scale(1.06, 0.9); }
-  /* Heart: after "Life is ...", from the DynaPuff font. */
-  html[data-theme='cute'] header [data-life-sentence]::after { content: '\2661'; content: '\2661' / ''; margin-left: 2px; font: 700 1.1rem/1 'DynaPuff Heart', 'DynaPuff Theme', sans-serif; color: rgb(var(--t-bar-text)); }
+  /* Heart: after "Life is ..." (Fredoka has none, so a plain outline heart). */
+  html[data-theme='cute'] header [data-life-sentence]::after { content: '\2661'; content: '\2661' / ''; margin-left: 2px; font: 400 1.1rem/1 'Segoe UI Symbol', 'Apple Symbols', 'Noto Sans Symbols 2', sans-serif; color: rgb(var(--t-bar-text)); }
 }
 
 @property --turn { syntax: '<angle>'; inherits: false; initial-value: 0deg; }
 @keyframes theme-turn { to { --turn: 360deg; } }
 @keyframes theme-blink { 50% { opacity: 0; } }
+@keyframes theme-fall { to { transform: translateY(70px); } }
 @media (prefers-reduced-motion: reduce) {
-  html[data-theme] [data-look] .app-box, html[data-theme] [data-look] h1::after { animation: none !important; }
+  html[data-theme] [data-look] .app-box, html[data-theme] [data-look] h1::after, .theme-rain i { animation: none !important; }
 }

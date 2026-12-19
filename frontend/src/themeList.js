@@ -50,7 +50,7 @@ export const THEME_LIST = [
   "id": "school",
   "name": "Schoolroom",
   "free": false,
-  "display": "\"Lexend Theme\"",
+  "display": "\"My Print Theme\", \"Lexend Theme\"",
   "sans": "\"Atkinson Theme\"",
   "light": {
    "page": "#f6edd6",
@@ -96,7 +96,7 @@ export const THEME_LIST = [
   "id": "cute",
   "name": "Cutesy",
   "free": false,
-  "display": "\"DynaPuff Theme\"",
+  "display": "\"Fredoka Theme\"",
   "sans": "\"Nunito Variable\"",
   "light": {
    "page": "#fff0f7",
