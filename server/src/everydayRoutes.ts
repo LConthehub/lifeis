@@ -647,6 +647,9 @@ export function everydayRoutes(db: Db, options: Outside = {}): Route[] {
     ['GET', /^\/api\/kitchen\/grocery\/at-home$/, async (c) => ({ json: await c.kitchen.atHome() })],
     ['GET', /^\/api\/kitchen\/grocery\/have$/, async (c) => ({ json: await c.kitchen.haveAtHome(c.query.get('name') ?? '') })],
     ['POST', /^\/api\/kitchen\/grocery\/(\d{1,15})\/have-ok$/, async (c) => (await c.kitchen.dismissAtHome(c.id), { status: 204 })],
+    // Which planned meals need each line, and the lines that look left over (no meal needs them now, or old). Nothing is changed.
+    ['GET', /^\/api\/kitchen\/grocery\/needs$/, async (c) => ({ json: await c.kitchen.groceryNeeds() })],
+    ['POST', /^\/api\/kitchen\/grocery\/(\d{1,15})\/keep$/, async (c) => ({ json: await c.kitchen.keepGrocery(c.id) })],
     ['GET', /^\/api\/kitchen\/grocery$/, async (c) => ({ json: await c.kitchen.listGrocery() })],
     ['POST', /^\/api\/kitchen\/grocery$/, async (c) => ({
       status: 201,
