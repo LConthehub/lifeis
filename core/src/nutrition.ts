@@ -60,12 +60,12 @@ function load() {
   if (byId) return;
   byId = new Map(); byName = new Map(); words = [];
   for (const [id, name, group, values, measures] of table.foods as Row[]) {
-    const food = { id, name, values, measures };
+    // The USDA's own notes in brackets ("Includes foods for ...") say nothing about the food, so they are not shown.
+    const plain = name.replace(/\s*\(Includes [^)]*\)/, '');
+    const food = { id, name: plain, values, measures };
     groupOf.set(id, group);
     byId.set(id, food);
     byName.set(name, food);
-    // The USDA's own notes in brackets ("Includes foods for ...") say nothing about the food.
-    const plain = name.replace(/\s*\(Includes [^)]*\)/, '');
     if (plain !== name) byName.set(plain, food);
     // The head is what the USDA names before the first comma: the food itself ("Doughnuts" in "Doughnuts, with jelly filling").
     words.push({ food, words: wordsOf(plain), head: wordsOf(plain.split(',')[0]!) });

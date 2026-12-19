@@ -196,7 +196,7 @@ export const CHECKED: [names: string[], usda: string][] = [
   [['cannellini beans', 'cannellini bean', 'white beans', 'great northern beans'], 'Beans, great northern, mature seeds, canned'],
   [['chickpeas', 'garbanzo beans'], 'Chickpeas (garbanzo beans, bengal gram), mature seeds, canned, drained solids'],
   [['lentils'], 'Lentils, raw'],
-  [['rice', 'white rice', 'long grain rice', 'white long grain rice', 'jasmine rice', 'basmati rice'], 'Rice, white, long-grain, regular, raw, enriched'],
+  [['rice', 'white rice', 'long grain rice', 'long grain white rice', 'white long grain rice', 'jasmine rice', 'basmati rice'], 'Rice, white, long-grain, regular, raw, enriched'],
   [['brown rice'], 'Rice, brown, long-grain, raw (Includes foods for USDA\'s Food Distribution Program)'],
   [['quinoa'], 'Quinoa, uncooked'],
   [['pasta', 'spaghetti', 'rigatoni', 'penne', 'elbow macaroni', 'macaroni', 'bowtie pasta', 'thick spaghetti', 'linguine', 'fettuccine'], 'Pasta, dry, enriched'],
