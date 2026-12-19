@@ -171,7 +171,9 @@ export function trips(db: Db, owner: number, clock: Clock = () => new Date()) {
       const a = labelKey(r.label);
       const supply = r.from_plan ? undefined : supplies.find((s) => { const b = labelKey(s.label); return b.length >= 3 && (a === b || a.includes(b) || b.includes(a)); });
       const belongs: Belongs = l.off_budget ? 'outside' : r.from_plan ? 'menu' : supply ? 'project' : r.aisle && HOUSEHOLD_AISLE.test(r.aisle) ? 'household' : 'groceries';
-      const count = r.quantity !== null && Number.isInteger(r.quantity) && r.quantity >= 1 && units.kindOf(r.unit) === 'count' ? r.quantity : null;
+      // A count is a plain number ("2 onions") or a package of its own ("2 cans"), not a weight or a volume.
+      const kindIs = units.kindOf(r.unit);
+      const count = r.quantity !== null && Number.isInteger(r.quantity) && r.quantity >= 1 && (kindIs === 'count' || kindIs.startsWith('own:')) ? r.quantity : null;
       lines.push({ id: r.id, label: r.label, cents: l.price_cents, saved_cents: l.saved_cents, assumed: l.assumed, pantry: checkout.get(r.id)?.pantry ?? 'not_food', adds: checkout.get(r.id)?.adds ?? '', snap: l.snap, belongs, project_id: supply?.project_id ?? null, project: supply?.project ?? null, count, off_budget: l.off_budget });
     }
     // What is kept out of the budget, with the tax on the taxable part, as the buggy's total counts it.
