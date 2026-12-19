@@ -771,10 +771,30 @@ it('upkeep over the web: a job with its tools, done, on the calendar, and given 
   expect((await admin.delete(`/api/things/upkeep/${made.json.id}`)).status).toBe(204);
 });
 
+it('the cleaning set is added for the rooms picked, with the Daily tidy routine once, and a chore takes turns', async () => {
+  const admin = await owner();
+  const rooms = { kitchen: 1, bathroom: 2, bedroom: 0, living: 0, entry: 0, house: 0 };
+  const made = await admin.post('/api/things/upkeep/sets', { slug: 'cleaning', only: ['kitchen/Mop the floor', 'Clean the toilet'], rooms, tidy: true });
+  expect([made.status, made.json.added, made.json.tidy]).toEqual([201, 3, true]);
+  expect(made.json.added_names.sort()).toEqual(['Bathroom 1: clean the toilet', 'Bathroom 2: clean the toilet', 'Kitchen: mop the floor']);
+  expect((await admin.post('/api/things/upkeep/sets', { slug: 'cleaning', rooms: { kitchen: 1 }, only: ['kitchen/Mop the floor'], tidy: true })).json.tidy).toBe(false);
+  expect((await admin.post('/api/things/upkeep/sets', { slug: 'cleaning', rooms: { kitchen: 'two' } })).status).toBe(422);
+  const routinesNow = (await admin.get('/api/routines')).json;
+  expect(JSON.stringify(routinesNow).match(/Daily tidy/g)?.length).toBeGreaterThan(0);
+  const sam = (await admin.post('/api/things/upkeep/members', { name: 'Sam' })).json.find((m: { name: string }) => m.name === 'Sam').id;
+  const ava = (await admin.post('/api/things/upkeep/members', { name: 'Ava' })).json.find((m: { name: string }) => m.name === 'Ava').id;
+  const job = (await admin.get('/api/things/upkeep')).json.find((j: { name: string }) => j.name === 'Kitchen: mop the floor');
+  const turned = await admin.put(`/api/things/upkeep/${job.id}`, { name: job.name, kind: 'chore', activity: 'Cleaning', every_n: 1, every_unit: 'week', turns: [`m${sam}`, `m${ava}`] });
+  expect([turned.status, turned.json.member.name, turned.json.turns.map((x: { name: string }) => x.name)]).toEqual([200, 'Sam', ['Sam', 'Ava']]);
+  const done = await admin.post(`/api/things/upkeep/${job.id}/done`, {});
+  expect(done.json.job.member.name).toBe('Ava');
+  expect((await admin.put(`/api/things/upkeep/${job.id}`, { name: job.name, turns: 'Sam' })).status).toBe(422);
+});
+
 it('upkeep ready-made sets are listed, added with the jobs the person kept, and added only once', async () => {
   const admin = await owner();
   const sets = (await admin.get('/api/things/upkeep/sets')).json;
-  expect(sets.map((s: { slug: string }) => s.slug)).toEqual(['house', 'car', 'papers', 'health', 'yard']);
+  expect(sets.map((s: { slug: string }) => s.slug)).toEqual(['house', 'cleaning', 'car', 'papers', 'health', 'yard']);
   const taxes = sets.find((s: { slug: string }) => s.slug === 'papers').jobs.find((j: { name: string }) => j.name === 'File federal and state taxes');
   expect([taxes.kind, taxes.every_n, taxes.every_unit, /^\d{4}-04-15$/.test(taxes.first_due)]).toEqual(['renewal', 1, 'year', true]);
   const first = await admin.post('/api/things/upkeep/sets', { slug: 'yard', only: ['Clean the grill', 'Store the hoses'] });
