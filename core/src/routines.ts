@@ -245,16 +245,16 @@ export const ROUTINE_STARTERS: Starter[] = [
     { words: 'Clear out the fridge', rule: 'weekdays', weekdays: [7] }, { words: 'Take out the trash and recycling', rule: 'weekdays', weekdays: [7] },
     { words: 'Look at the week ahead', rule: 'weekdays', weekdays: [7] },
   ] }] },
+  { slug: 'skincare', name: 'Skincare', about: 'A morning and an evening.', cycle_length: null, times: [
+    { name: 'Morning', steps: [everyDay('Wash your face'), everyDay('Moisturizer'), everyDay('Sunscreen')] },
+    { name: 'Evening', steps: [everyDay('Wash your face'), everyDay('Moisturizer')] },
+  ] },
   // Laundry starts as a routine (owner, Dec 19, 2026): two set days to change, and a wait on the washer and dryer
   // steps, so going through it step by step times the load before it moves on.
   { slug: 'laundry', name: 'Laundry', about: 'Wash, dry, fold and put away. Change the days, and whose it is.', cycle_length: null, many: true, times: [{ name: 'Laundry', steps: [
     onDays([3, 6], 'Gather and sort the clothes'), onDays([3, 6], 'Start the washer', { wait_seconds: 2700 }),
     onDays([3, 6], 'Move it to the dryer', { wait_seconds: 3600 }), onDays([3, 6], 'Fold it'), onDays([3, 6], 'Put it away'),
   ] }] },
-  { slug: 'skincare', name: 'Skincare', about: 'A morning and an evening.', cycle_length: null, times: [
-    { name: 'Morning', steps: [everyDay('Wash your face'), everyDay('Moisturizer'), everyDay('Sunscreen')] },
-    { name: 'Evening', steps: [everyDay('Wash your face'), everyDay('Moisturizer')] },
-  ] },
   { slug: 'dog-daily', name: 'Dog, daily', about: 'Food, water and walks.', cycle_length: null, pet: 'dog', times: [
     { name: 'Morning', steps: [everyDay('Feed', { feed: true }), everyDay('Fresh water'), everyDay('Walk')] },
     { name: 'Evening', steps: [everyDay('Feed', { feed: true }), everyDay('Walk')] },

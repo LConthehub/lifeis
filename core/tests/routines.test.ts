@@ -373,7 +373,7 @@ it('can be tagged, filtered by tag, found by search, and its links go when it is
 });
 
 it('offers ready-made routines, once each by name', async () => {
-  expect(ROUTINE_STARTERS.map((s) => s.slug)).toEqual(['morning', 'bedtime', 'after-school', 'weekly-reset', 'laundry', 'skincare', 'dog-daily', 'cat-daily', 'skin-cycle']);
+  expect(ROUTINE_STARTERS.map((s) => s.slug)).toEqual(['morning', 'bedtime', 'after-school', 'weekly-reset', 'skincare', 'laundry', 'dog-daily', 'cat-daily', 'skin-cycle']);
   const wash = await mine().addStarter('laundry');
   expect([wash.who_kind, wash.times[0]!.name]).toEqual(['me', 'Laundry']);
   expect(wash.times[0]!.steps.map((s) => [s.words, s.days, s.wait_seconds])).toEqual([
@@ -390,7 +390,7 @@ it('offers ready-made routines, once each by name', async () => {
   const skin = await mine().addStarter('skincare');
   expect(skin.times.map((t) => [t.name, t.steps.length])).toEqual([['Morning', 3], ['Evening', 2]]);
   // Laundry stays on offer once added (one per person or load); the page shows a kept one again when `many` is set.
-  expect((await mine().starters()).filter((s) => s.have).map((s) => [s.slug, s.many ?? false])).toEqual([['laundry', true], ['skincare', false]]);
+  expect((await mine().starters()).filter((s) => s.have).map((s) => [s.slug, s.many ?? false])).toEqual([['skincare', false], ['laundry', true]]);
   const cycle = await mine().addStarter('skin-cycle');
   expect([cycle.cycle_length, cycle.times[0]!.steps.map((s) => s.days)]).toEqual([4, ['every day', 'night 1 of 4', 'night 2 of 4', 'night 3 of 4', 'night 4 of 4', 'every day']]);
   await expect(mine().addStarter('nope')).rejects.toEqual(problem(404));
