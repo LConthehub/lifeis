@@ -55,7 +55,7 @@ export async function fillHousehold(db: Db, me: number, todayIs: string, lockedH
   const kidsRoom = await place("Hank's room");
   const bookshelf = await place('Bookshelf', kidsRoom);
 
-  const tv = await things.createItem({ kind_id: household, name: 'Television', place_id: living, insured: true, own_fields: [{ name: 'Remote', value: 'In the drawer' }], records: { bought_on: day(-400), bought_at: 'Costco', price_cents: 79900, value_cents: 55000, model: 'QN55', serial: 'SN-48213-A', warranty_until: day(30) } });
+  const tv = await things.createItem({ kind_id: household, name: 'Television', place_id: living, insured: true, batteries: { size: 'AAA', count: 2 }, own_fields: [{ name: 'Remote', value: 'In the drawer' }], records: { bought_on: day(-400), bought_at: 'Costco', price_cents: 79900, value_cents: 55000, model: 'QN55', serial: 'SN-48213-A', warranty_until: day(30) } });
   await things.createItem({ kind_id: household, name: 'Stand mixer', place_id: kitchenRoom, records: { bought_on: day(-900), price_cents: 32900, serial: 'KM-77120' }, activities: ['Baking'] });
   const drill = await things.createItem({ kind_id: household, name: 'Cordless drill', place_id: toolShelf, records: { price_cents: 12900, model: 'DCD771' }, activities: ['Woodworking', 'Home maintenance'] });
   const ladder = await things.createItem({ kind_id: household, name: 'Step ladder', place_id: garage, activities: ['Home maintenance', 'Painting'] });
@@ -230,7 +230,7 @@ export async function fillHousehold(db: Db, me: number, todayIs: string, lockedH
   await things.createItem({ kind_id: sleeping.id, name: 'Sleeping bags (4)', quantity: 4, place_id: garage, values: { [typeOf(sleeping)]: 'Sleeping bag' }, activities: ['Camping'] });
   await things.createItem({ kind_id: campKitchen.id, name: 'Two-burner stove', place_id: garage, values: { [typeOf(campKitchen)]: 'Stove' }, activities: ['Camping'] });
   await things.createItem({ kind_id: campKitchen.id, name: 'Big cooler', place_id: garage, values: { [typeOf(campKitchen)]: 'Cooler' }, activities: ['Camping'] });
-  await things.createItem({ kind_id: otherCamping.id, name: 'Lantern', place_id: garage, activities: ['Camping'] });
+  await things.createItem({ kind_id: otherCamping.id, name: 'Lantern', place_id: garage, batteries: { size: 'D', count: 3 }, activities: ['Camping'] });
   await things.createItem({ kind_id: rods.id, name: 'Rod and reel', place_id: garage, values: { [typeOf(rods)]: 'Rod' }, activities: ['Fishing'] });
   const jigs = await things.createItem({ kind_id: lures.id, name: 'Jig heads', quantity: 2, low_at: 4, place_id: garage, values: { [typeOf(lures)]: 'Jig' }, activities: ['Fishing'] });
   await things.createItem({ kind_id: lures.id, name: 'Spinners', quantity: 6, low_at: 2, place_id: garage, values: { [typeOf(lures)]: 'Lure' }, activities: ['Fishing'] });

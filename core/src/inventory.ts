@@ -87,6 +87,8 @@ export type ItemInput = {
   safe_for?: SafeForInput[];
   /** Saved with a vague name to fix later ("Green box"). Left out: unchanged, but a new name clears it. */
   needs_name?: boolean;
+  /** The batteries it takes; null takes the batteries note away. Left out: unchanged. */
+  batteries?: { size?: string | null; count?: number | null } | null;
 };
 /** How a thing went: sold, given away, thrown out, stolen. A later feature (guns) may take more. */
 export const GONE_HOW = ['sold', 'given', 'thrown', 'stolen'] as const;
@@ -107,6 +109,9 @@ export type Records = {
   serial: string | null; model: string | null; warranty_until: string | null;
 };
 export type RecordsInput = Partial<Records>;
+/** The battery a thing takes: its size ("AA", "CR2032") and how many, when that was said. */
+export type Batteries = { size: string; count: number | null };
+export const BATTERY_SIZES = ['AA', 'AAA', 'C', 'D', '9V', 'CR2032', 'CR2025', 'CR2016', 'LR44'] as const;
 export const DOCUMENT_KINDS = ['receipt', 'manual', 'warranty', 'other'] as const;
 export type DocumentKind = (typeof DOCUMENT_KINDS)[number];
 export type ItemDocument = { id: number; item_id: number; kind: DocumentKind; name: string; type: string; size: number; created_at: string };
@@ -163,6 +168,8 @@ export type Item = {
   /** Its asset number, given in order the first time it is kept: "000-001". */
   asset_no: string;
   insured: boolean;
+  /** The batteries it takes, or null when none were said. */
+  batteries: Batteries | null;
   /** When and how it went, if it did: it is then left out of the lists, but kept. Null for a thing that is here. */
   gone: Gone | null;
   /** Marked to donate (it stays here until it is dropped off), or null. */
@@ -207,7 +214,7 @@ export function stickerCode(read: string): string | null {
   const m = /(?:^|\/p\/)([2-9A-HJ-NP-Za-hj-np-z]{10})\/?$/.exec(read.trim());
   return m ? m[1]!.toUpperCase() : null;
 }
-type ItemRow = Omit<Item, 'tag_list' | 'amount' | 'place' | 'low' | 'values' | 'set_aside' | 'free' | 'photo' | 'activities' | 'records' | 'serial_kept' | 'warranty_days' | 'asset_no' | 'insured' | 'gone' | 'own_fields' | 'safe_for_on' | 'safe_for' | 'hidden_fields' | 'needs_name' | 'donate'> & { photo: number; needs_name: number } & Records
+type ItemRow = Omit<Item, 'tag_list' | 'amount' | 'place' | 'low' | 'values' | 'set_aside' | 'free' | 'photo' | 'activities' | 'records' | 'serial_kept' | 'warranty_days' | 'asset_no' | 'insured' | 'gone' | 'own_fields' | 'safe_for_on' | 'safe_for' | 'hidden_fields' | 'needs_name' | 'donate' | 'batteries'> & { photo: number; needs_name: number; battery_size: string | null; battery_count: number | null } & Records
   & { dn_place_id: number | null; dn_name: string | null; dn_note: string | null; dn_marked_on: string | null; dn_dropped_on: string | null; dn_dropped_to: string | null; asset_n: number; insured: number; gone_on: string | null; gone_how: string | null; gone_to: string | null; gone_cents: number | null; safe_on: number };
 
 /** The code out of a scanned thing's sticker: a web address ending in /t/ and the code. Null when it isn't one. */
@@ -549,7 +556,7 @@ export function inventory(db: Db, owner: number, clock: Clock = () => new Date()
   async function items(q: Queries, where = '', args: Value[] = [], which: Which = 'here', reveal = false): Promise<Item[]> {
     const rows = await q.all<ItemRow>(
       `SELECT i.id, i.kind_id, k.name AS kind, k.icon, k.guard AS guard, k.safe_for AS safe_on, i.name, i.quantity, i.unit, i.place_id, i.low_at, i.note, i.code, i.barcode,
-              i.bought_on, i.bought_at, i.price_cents, i.value_cents, i.serial, i.model, i.warranty_until,
+              i.bought_on, i.bought_at, i.price_cents, i.value_cents, i.serial, i.model, i.warranty_until, i.battery_size, i.battery_count,
               i.asset_no AS asset_n, i.insured, i.gone_on, i.gone_how, i.gone_to, i.gone_cents, i.needs_name,
               dn.place_id AS dn_place_id, dp.name AS dn_name, dp.note AS dn_note, dn.marked_on AS dn_marked_on, dn.dropped_on AS dn_dropped_on, dn.dropped_to AS dn_dropped_to,
               (SELECT COUNT(*) FROM item_documents d WHERE d.item_id = i.id) AS documents,
@@ -586,7 +593,7 @@ export function inventory(db: Db, owner: number, clock: Clock = () => new Date()
       conditional.set(f.kind_id, [...(conditional.get(f.kind_id) ?? []), asField(f)]);
     }
     const answers = await safeForByItem(q, owner);
-    return tagged.map(({ bought_on, bought_at, price_cents, value_cents, serial, model, warranty_until, asset_n, insured, gone_on, gone_how, gone_to, gone_cents, safe_on, dn_place_id, dn_name, dn_note, dn_marked_on, dn_dropped_on, dn_dropped_to, ...row }) => {
+    return tagged.map(({ bought_on, bought_at, price_cents, value_cents, serial, model, warranty_until, battery_size, battery_count, asset_n, insured, gone_on, gone_how, gone_to, gone_cents, safe_on, dn_place_id, dn_name, dn_note, dn_marked_on, dn_dropped_on, dn_dropped_to, ...row }) => {
       const setAside = rounded(aside.get(row.id) ?? 0, 4);
       return {
         ...row,
@@ -595,6 +602,7 @@ export function inventory(db: Db, owner: number, clock: Clock = () => new Date()
         hidden_fields: conditional.has(row.kind_id) ? hiddenFieldsOf(conditional.get(row.kind_id)!, values.get(row.id) ?? {}) : [],
         records: { bought_on, bought_at, price_cents, value_cents, serial: row.guard && !reveal ? null : serial, model, warranty_until },
         serial_kept: Boolean(serial),
+        batteries: battery_size ? { size: battery_size, count: battery_count } : null,
         asset_no: assetLabel(asset_n),
         insured: Boolean(insured),
         gone: gone_on ? { on: gone_on, how: gone_how ?? 'thrown', to: gone_to, cents: gone_cents } : null,
@@ -661,6 +669,16 @@ export function inventory(db: Db, owner: number, clock: Clock = () => new Date()
     if (input.serial !== undefined) put('serial', clean(input.serial, 120));
     if (input.model !== undefined) put('model', clean(input.model, 120));
     if (sets.length) await q.run(`UPDATE items SET ${sets.join(', ')} WHERE id = ?`, [...args, itemId]);
+  }
+
+  /** The batteries a thing takes, checked and kept. A size is needed; no size takes the note away. */
+  async function saveBatteries(q: Queries, itemId: number, input: ItemInput['batteries']) {
+    if (input === undefined) return;
+    const size = input === null ? null : clean(String(input.size ?? ''), 20);
+    if (!size) { await q.run('UPDATE items SET battery_size = NULL, battery_count = NULL WHERE id = ?', [itemId]); return; }
+    const count = input?.count ?? null;
+    if (count !== null && !(Number.isInteger(count) && count >= 1 && count <= 999)) throw new Problem(400, 'How many batteries is a whole number, 1 or more');
+    await q.run('UPDATE items SET battery_size = ?, battery_count = ? WHERE id = ?', [size, count, itemId]);
   }
 
   /** The person's own fields on a thing, checked and kept in the order given. Blank ones are dropped. */
@@ -1071,6 +1089,7 @@ export function inventory(db: Db, owner: number, clock: Clock = () => new Date()
         // Nothing said it's for: it's for what its kind is for.
         await saveActivities(tx, made.lastId, input.activities?.some((a) => clean(String(a), 60)) ? input.activities : kind.activity ? [kind.activity] : input.activities);
         await saveRecords(tx, made.lastId, input.records);
+        await saveBatteries(tx, made.lastId, input.batteries);
         await saveOwnFields(tx, made.lastId, input.own_fields);
         await saveAnswers(tx, made.lastId, kind, input.safe_for);
         await noteHistory(tx, owner, { item_id: made.lastId }, { what: 'added', to_place: await placePath(tx, owner, input.place_id), ...when() });
@@ -1092,6 +1111,7 @@ export function inventory(db: Db, owner: number, clock: Clock = () => new Date()
         await saveValues(tx, id, kind.id, input.values);
         await saveActivities(tx, id, input.activities);
         await saveRecords(tx, id, input.records);
+        await saveBatteries(tx, id, input.batteries);
         if (input.insured !== undefined) await tx.run('UPDATE items SET insured = ? WHERE id = ?', [input.insured ? 1 : 0, id]);
         await saveOwnFields(tx, id, input.own_fields);
         await saveAnswers(tx, id, kind, input.safe_for);
