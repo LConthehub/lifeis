@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
 # Deploys Life Is from the branch that is checked out: the owner's own copy, then main, which publishes the website and the demo.
 #
-#   bash scripts/deploy.sh           deploy what is checked out
-#   bash scripts/deploy.sh --check   run every test first, and stop if any fails
+#   bash scripts/deploy.sh           run every test first, stop if any fails, then deploy what is checked out
+#   bash scripts/deploy.sh --quick   skip the tests (only when they already passed on this exact commit)
 #
 # Order matters, and is why this is a script: the new image is built BEFORE the running copy is stopped (so a build
 # that fails leaves Life Is running). The data is COPIED as a plain .tar, no compression: everything but the live
@@ -63,7 +63,7 @@ docker info >/dev/null 2>&1 || fail "Docker Desktop is not running; open it and 
 previous=$(git rev-parse main)
 say "Deploying $branch ($(git log --oneline -1 | cut -c1-70))"
 
-if [ "${1:-}" = "--check" ]; then
+if [ "${1:-}" != "--quick" ]; then
   say "Checking everything first"
   (cd core && npx tsc --noEmit -p . && npx vitest run) || fail "core tests failed"
   (cd server && npx tsc --noEmit -p . && npx vitest run) || fail "server tests failed"

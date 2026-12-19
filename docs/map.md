@@ -776,7 +776,7 @@ Deploying is `bash scripts/deploy.sh`. Only when the owner says "deploy". In ord
 5. After a good start, merges to `main` and pushes. GitHub then publishes the website and the browser demo from that
    push, and the script checks that both answer.
 
-`bash scripts/deploy.sh --check` runs every test above first and stops if any fails. After a good deploy only the 5
+`bash scripts/deploy.sh` runs every test above first and stops if any fails (`--quick` skips them). After a good deploy only the 5
 newest `before-*.tgz` backups are kept. `scripts/deploy-test.sh` tries the deploy script on a pretend copy. It
 changes nothing real.
 
