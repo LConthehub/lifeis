@@ -22,6 +22,7 @@ import { saidAmount } from '../saidThings.js';
 import { rich } from '../components/Rich';
 import { photoHandoff } from '../photoHandoff';
 import { PhotoKindLine } from '../components/PhotoChoice';
+import { receiptGaps } from '../components/receiptGaps';
 
 /** The pantry's note about a line comes from Life Is in English; it is only shown, so it is put into words here. */
 const homeNote = (note) => {
@@ -51,6 +52,15 @@ const treatNote = (before, after, label, sign) => {
   return was.treat_left_cents <= 0 ? `${t('Treat money is used up. {name} goes in anyway.', { name })}${over}` : `${t('{name} uses up the treat money. It goes in anyway.', { name })}${over}`;
 };
 const shortDay = (day) => fromDateInput(day).toLocaleDateString(dateLocale(), { day: 'numeric', month: 'short' });
+const weekDay = (day) => fromDateInput(day).toLocaleDateString(dateLocale(), { weekday: 'short', day: 'numeric', month: 'short' });
+/** "For Tamale pie on Tue, Dec 23", and how many more meals need it. Today's and earlier meals say so. */
+const forMeals = (meals) => {
+  const first = meals[0];
+  const today = toDateInput(new Date());
+  const when = first.day === today ? t('today') : first.day < today ? t('planned {day}', { day: shortDay(first.day) }) : t('on {day}', { day: weekDay(first.day) });
+  const more = meals.length - 1;
+  return `${t('For {meal} {when}', { meal: first.title || t(first.meal), when })}${more > 0 ? plural(more, ', and {n} more meal', ', and {n} more meals') : ''}`;
+};
 const couponWorth = (c, sign) => (c.percent_off !== null ? t('{n}% off', { n: c.percent_off }) : t('{amount} off', { amount: money(c.cents_off, sign) }));
 const dealWorth = (d, sign) => (d.percent_off !== null ? t('{n}% off', { n: d.percent_off }) : t('{amount} off', { amount: money(d.cents_off, sign) }));
 const runsOut = (c) => (c.days_left === null ? null : c.days_left < 0 ? t('ran out') : c.days_left === 0 ? t('last day today') : c.days_left === 1 ? t('runs out tomorrow') : t('until {day}', { day: shortDay(c.expires_on) }));
@@ -71,6 +81,8 @@ export default function Groceries() {
   const [treatSay, setTreatSay] = useState('');      // said when a treat goes in and the treat money is used up
   const [laterText, setLaterText] = useState('');
   const [nextOpen, setNextOpen] = useState(false);     // the empty next-trip list stays a single row until someone asks for it
+  const [needs, setNeeds] = useState([]);              // for each line still to get: the planned meals that need it, and whether it looks left over
+  const [noStoreOpen, setNoStoreOpen] = useState(false); // with only this store shown: whether the lines with no store are unfolded
   // How the list is laid out: by aisle, or by the store each thing is got at. Remembered on this device.
   const [by, setBy] = useState(() => { try { return window.localStorage.getItem('grocery-by') === 'shop' ? 'shop' : 'aisle'; } catch { return 'aisle'; } });
   // By store: whether to show only where you are (with what can be got anywhere). Remembered on this device.
@@ -97,7 +109,8 @@ export default function Groceries() {
   const loadWish = useCallback(() => axios.get('/api/wishlist').then(({ data }) => setWish(data)).catch(() => setWish({ people: [], unavailable: true })), []);
   const loadShop = useCallback(() => axios.get('/api/shopping').then(({ data }) => setShop(data)).catch(() => {}), []);
   const loadHome = useCallback(() => axios.get('/api/kitchen/grocery/at-home').then(({ data }) => { setHome(data); return data; }).catch(() => []), []);
-  const load = useCallback(() => { axios.get('/api/kitchen/grocery').then(({ data }) => setItems(data)).catch(() => setItems((shown) => shown ?? [])) /* a lost connection leaves the list as it was */; loadShop(); loadHome(); loadNext(); loadWish(); }, [loadShop, loadHome, loadNext, loadWish]);
+  const loadNeeds = useCallback(() => axios.get('/api/kitchen/grocery/needs').then(({ data }) => setNeeds(data)).catch(() => setNeeds([])), []);
+  const load = useCallback(() => { axios.get('/api/kitchen/grocery').then(({ data }) => setItems(data)).catch(() => setItems((shown) => shown ?? [])) /* a lost connection leaves the list as it was */; loadShop(); loadHome(); loadNext(); loadWish(); loadNeeds(); }, [loadShop, loadHome, loadNext, loadWish, loadNeeds]);
   useEffect(() => { load(); }, [load]);
   // Meals from today on that were typed in by name. They put nothing on the list, and an empty list says so.
   const [noRecipe, setNoRecipe] = useState([]);
@@ -126,7 +139,7 @@ export default function Groceries() {
   if (!items || !shop) return null;
 
   const sign = shop.currency;
-  const lineOf = (g) => shop.lines.find((l) => l.id === g.id) || { price_cents: null, saved_cents: 0, deal: null, size: '', assumed: false, last: null, coupons: [], usual_store: null, usual_size: '', likely_store: null, moved_to: null, store: null, estimate_cents: null, cheaper: null, taxable: false, treat: false, snap: null, snap_fix: null, snap_food: false };
+  const lineOf = (g) => shop.lines.find((l) => l.id === g.id) || { price_cents: null, saved_cents: 0, deal: null, size: '', assumed: false, last: null, coupons: [], usual_store: null, usual_size: '', likely_store: null, moved_to: null, store: null, estimate_cents: null, cheaper: null, taxable: false, treat: false, off_budget: false, snap: null, snap_fix: null, snap_food: false };
   const add = async (e) => {
     e.preventDefault();
     try {
@@ -162,6 +175,13 @@ export default function Groceries() {
   // The person has seen the note and wants it gone for this line. It stays on the list.
   const dismissHome = async (g) => { setHome((all) => all.filter((h) => h.id !== g.id)); await axios.post(`/api/kitchen/grocery/${g.id}/have-ok`).catch(() => loadHome()); };
   const remove = async (g) => { await axios.delete(`/api/kitchen/grocery/${g.id}`).catch(() => {}); load(); };
+  // A line that looks left over: kept (not asked about again for two weeks), or taken off to the trash.
+  const keepLine = async (g) => { try { setNeeds((await axios.post(`/api/kitchen/grocery/${g.id}/keep`)).data); } catch (err) { setMessage(errorMessage(err, t("Couldn't keep that"))); } };
+  const removeAll = async (lines) => {
+    for (const g of lines) await axios.delete(`/api/kitchen/grocery/${g.id}`).catch(() => {});
+    setMessage(plural(lines.length, 'Took {n} line off. It waits in the trash for 30 days.', 'Took {n} lines off. They wait in the trash for 30 days.'));
+    load();
+  };
   const clearDone = async () => { const { data } = await axios.post('/api/kitchen/grocery/clear-done'); setItems(data); loadShop(); };
   const low = async () => {
     const { data } = await axios.post('/api/kitchen/grocery/from-pantry-low');
@@ -200,24 +220,34 @@ export default function Groceries() {
   const COLD = { fridge: 'Fridge', freezer: 'Freezer' };
   const groupOf = (g) => (by === 'shop' ? lineOf(g).likely_store || 'Any store' : coldOn && g.cold ? COLD[g.cold] : g.aisle || 'Everything else');
   const here = (shop.store || '').toLowerCase();
+  // Only the store you are at: its lines, laid out as chosen (by aisle, they run in its order). Lines with no store
+  // sit apart at the end, folded, since they can be got anywhere. Other stores' lines are counted, not shown.
+  const storeOf = (g) => (lineOf(g).store || '').toLowerCase();
+  const hereLines = here ? open.filter((g) => storeOf(g) === here) : [];
+  const canNarrow = hereLines.length > 0 && open.some((g) => storeOf(g) !== here);
+  const narrowed = canNarrow && justHere;
+  const noStore = narrowed ? open.filter((g) => storeOf(g) === '') : [];
+  const elsewhere = narrowed ? open.length - hereLines.length - noStore.length : 0;
+  const listed = narrowed ? hereLines : open;
+  const needOf = (g) => needs.find((n) => n.id === g.id);
+  const stale = open.filter((g) => needOf(g)?.stale);
   // By aisle at a store with an order of its own: the aisles run in that order, any not in it after, as before.
   const walk = shop.aisle_order ? shop.aisle_order.map((a) => a.toLowerCase()) : [];
   const walked = (a) => { const i = walk.indexOf(a.toLowerCase()); return i < 0 ? 1e9 : i; };
   const coldRank = (a) => (a === COLD.freezer ? 2 : a === COLD.fridge ? 1 : 0);
-  const aisles = [...new Set(open.map(groupOf))].sort((a, b) => (by !== 'shop' ? coldRank(a) - coldRank(b) || walked(a) - walked(b)
+  const aisles = [...new Set(listed.map(groupOf))].sort((a, b) => (by !== 'shop' ? coldRank(a) - coldRank(b) || walked(a) - walked(b)
     : (b.toLowerCase() === here) - (a.toLowerCase() === here) || (a === 'Any store') - (b === 'Any store') || a.localeCompare(b)));
-  const isHere = (group) => group.toLowerCase() === here;
-  const canNarrow = by === 'shop' && aisles.some(isHere) && aisles.some((a) => !isHere(a) && a !== 'Any store');
   // What sits in a group: in the cold groups, and by store, cold food after the rest, each kept in the store's aisle order.
   const inGroup = (group) => {
-    const here = open.filter((g) => groupOf(g) === group);
+    const here = listed.filter((g) => groupOf(g) === group);
     if (!coldOn) return here;
     const rank = (g) => (g.cold === 'freezer' ? 2 : g.cold === 'fridge' ? 1 : 0);
     return by === 'shop' ? here.sort((a, b) => rank(a) - rank(b) || walked(a.aisle || 'Everything else') - walked(b.aisle || 'Everything else'))
       : coldRank(group) > 0 ? here.sort((a, b) => walked(a.aisle || 'Everything else') - walked(b.aisle || 'Everything else')) : here;
   };
-  const shownGroups = canNarrow && justHere ? aisles.filter((a) => isHere(a) || a === 'Any store') : aisles;
-  const elsewhere = open.filter((g) => !shownGroups.includes(groupOf(g))).length;
+  const shownGroups = aisles;
+  // The checkout check while still in the store: what is left to get here, by name.
+  const leftHere = here && done.length > 0 ? hereLines : [];
   const sums = shop.totals;
   const stops = shop.stops || [];
   const stopFor = (group) => stops.find((s) => (s.store || 'Any store').toLowerCase() === group.toLowerCase());
@@ -242,106 +272,8 @@ export default function Groceries() {
   // box, Scan and More (owner, Dec 17, 2026). The rest is under More until something is on the list.
   const bare = items.length === 0 && next.items.length === 0 && !nextOpen && shop.coupons.length === 0 && shop.book.length === 0 && !tripSet;
   const anyMoney = sums.trolley_cents > 0 || sums.left_cents > 0 || shop.coupons.length > 0;
-  return (
-    <div className="space-y-4">
-      <div className="flex flex-wrap items-center gap-2">
-        <h1 className="mr-auto text-xl font-semibold text-life-800 dark:text-life-50">{t('Groceries')}</h1>
-        {!bare && <button type="button" onClick={() => setModal({ tagNew: true })} className={`${quietButtonClass} min-h-[44px]`} data-tag-new><Icon of="receipt" /> {t('Price tag')}</button>}
-        <button type="button" onClick={() => setModal({ scan: true })} className={`${quietButtonClass} min-h-[44px]`}><Icon of="scan" /> {t('Scan')}</button>
-      </div>
-      <TripCard again={again} />
-      {message && <p className="rounded-lg bg-life-50 px-3 py-2 text-sm text-life-800 dark:bg-life-800 dark:text-life-100">{message}</p>}
-
-      {/* The running total: stays in sight under the header (App.jsx measures it) while the list scrolls. */}
-      {items.length > 0 && (
-        <div data-buggy-bar className="sticky top-[calc(var(--header-height,6rem)+0.5rem)] z-20 rounded-2xl bg-life-700 px-4 py-3 text-white shadow-lg" aria-live="polite">
-          <div className="flex flex-wrap items-baseline gap-x-4 gap-y-1">
-            <p className="mr-auto"><span className="text-xs font-medium text-white/70">{t('In the buggy')}</span> <span className="text-2xl font-semibold" data-total="trolley">{money(sums.trolley_cents, sign)}</span></p>
-            {sums.coupons_cents > 0 && <p className="text-sm">{t('coupons −{amount}', { amount: money(sums.coupons_cents, sign) })} · <span className="font-semibold" data-total="to-pay">{t('to pay {amount}', { amount: money(sums.to_pay_cents, sign) })}</span></p>}
-          </div>
-          <p className="text-xs text-white/80">
-            {open.length === 0 ? t('Everything is in.') : sums.left_cents > 0 ? t('About {amount} still to get, going by last time', { amount: money(sums.left_cents, sign) }) : t('Type a price as each item goes in')}
-            {open.length > 0 && sums.left_unknown > 0 && sums.left_cents > 0 && t(', and {n} with no price yet', { n: sums.left_unknown })}
-            {sums.trolley_unpriced > 0 && ` · ${t('{n} in the buggy with no price', { n: sums.trolley_unpriced })}`}
-          </p>
-          {trip.budget_cents !== null && trip.budget_cents > 0 && (
-            <div className="mt-2" data-budget-bar-wrap>
-              <div role="progressbar" aria-label={t('Trip budget used')} aria-valuemin={0} aria-valuemax={trip.budget_cents} aria-valuenow={Math.min(trip.total_cents, trip.budget_cents)}
-                className="flex h-2.5 w-full overflow-hidden rounded-full bg-white/25" data-budget-bar data-over={trip.over_budget ? 'yes' : 'no'}>
-                <div style={{ width: `${Math.min(100, Math.max(0, trip.total_cents - trip.treat_spent_cents) / trip.budget_cents * 100)}%` }} className={trip.over_budget ? 'bg-honey-100' : 'bg-white'} data-bar-food />
-                <div style={{ width: `${Math.min(100, Math.max(0, trip.treat_spent_cents) / trip.budget_cents * 100)}%` }} className="bg-honey-400" data-bar-treat />
-              </div>
-              <p className="mt-1 text-xs text-white/80" data-budget-line>
-                {trip.left_cents >= 0 ? t('{amount} left of {total}', { amount: money(trip.left_cents, sign), total: money(trip.budget_cents, sign) }) : t('{amount} over the {total} budget', { amount: money(-trip.left_cents, sign), total: money(trip.budget_cents, sign) })}
-                {trip.tax_cents > 0 && t(', counting {amount} tax', { amount: money(trip.tax_cents, sign) })}
-              </p>
-            </div>
-          )}
-          {treatSay && <p className="mt-2 rounded-lg bg-honey-100 px-3 py-2 text-sm text-honey-700" role="status" data-treat-say>{treatSay}</p>}
-        </div>
-      )}
-
-      <form onSubmit={add} className="flex w-full min-w-0 gap-2">
-        <input value={text} onChange={(e) => setText(e.target.value)} list="food-names" placeholder={t('Add something: 2 lb chicken thighs')} aria-label={t('Add to the list')} className={`${inputClass} min-h-[44px]`} />
-        <FoodDatalist id="food-names" names={suggested} />
-        <button type="submit" disabled={!text.trim()} className={`${buttonClass} min-h-[44px]`}>{t('Add')}</button>
-      </form>
-
-      {/* One row of controls: how the list is laid out, then More for the now-and-then tools. */}
-      <div className="flex flex-wrap items-center gap-2 text-sm">
-        {open.length > 1 && (
-          <div className="flex flex-wrap items-center gap-1.5" role="group" aria-label={t('How the list is laid out')}>
-            <span className="text-xs text-gray-500 dark:text-life-300">{t('Laid out')}</span>
-            {[['aisle', 'by aisle'], ['shop', 'by store']].map(([how, label]) => (
-              <button key={how} type="button" onClick={how === 'shop' ? gate.run(t('Sorting by store'), () => layOut(how)) : () => layOut(how)} aria-pressed={by === how}
-                className={`inline-flex min-h-[44px] items-center rounded-full px-3 py-1 ${by === how ? 'bg-life-600 text-white' : 'bg-card text-life-700 ring-1 ring-life-100 hover:bg-life-50 dark:bg-life-800 dark:text-life-100 dark:ring-life-700'}`}>{t(label)}</button>
-            ))}
-          </div>
-        )}
-        {open.length > 1 && canNarrow && (
-          <label className="flex min-h-[44px] cursor-pointer items-center gap-1.5 text-xs text-gray-600 dark:text-life-200">
-            <input type="checkbox" checked={justHere} onChange={(e) => onlyHere(e.target.checked)} className="accent-life-600" />
-            {t('Just {store}', { store: shop.store })}
-          </label>
-        )}
-        {adult && !bare && <button type="button" onClick={() => setModal({ scanNote: true })} className={`${quietButtonClass} min-h-[44px]`} data-scan-note><Icon of="scan" /> {t('Scan a note')}</button>}
-        <MoreTools>
-          {bare && <button type="button" onClick={() => setModal({ tagNew: true })} className={`${quietButtonClass} min-h-[44px]`} data-tag-new><Icon of="receipt" /> {t('Price tag')}</button>}
-          {bare && adult && <button type="button" onClick={() => setModal({ scanNote: true })} className={`${quietButtonClass} min-h-[44px]`} data-scan-note><Icon of="scan" /> {t('Scan a note')}</button>}
-          {bare && !next.unavailable && <button type="button" onClick={() => setNextOpen(true)} className={`${quietButtonClass} min-h-[44px]`} data-next-trip-open>{t('Add for next trip')}</button>}
-          {bare && <button type="button" onClick={() => setModal({ coupon: {} })} className={`${quietButtonClass} min-h-[44px]`} data-coupon-add>{t('+ Add a coupon')}</button>}
-          {bare && <button type="button" onClick={() => setModal({ book: true })} className={`${quietButtonClass} min-h-[44px]`} data-book-add>{t('+ Type in a book')}</button>}
-          {bare && <div className="basis-full">{putAwayBox}{coldLastBox}</div>}
-          <button type="button" onClick={low} className={`${quietButtonClass} min-h-[44px]`}>{t("Add what's running low")}</button>
-          {items.length > 0 && <button type="button" onClick={() => setModal({ share: true })} className={`${quietButtonClass} min-h-[44px]`}>{t('Share the list')}</button>}
-          <button type="button" onClick={() => setModal({ paste: true })} className="min-h-[44px] px-1 text-sm text-life-600 underline dark:text-life-200">{t('Paste a list')}</button>
-          {items.length > 0 && !tripSet && <button type="button" onClick={() => setModal({ money: true })} className={`${quietButtonClass} min-h-[44px]`} data-trip-money-set>{t('Set a budget')}</button>}
-          <label className="w-full text-xs text-gray-600 dark:text-life-200 sm:w-40">{t('Shopping at')}
-            <input key={shop.store || ''} list="my-shops" defaultValue={shop.store || ''} onBlur={saveStore} placeholder={t('which store')} aria-label={t('Shopping at')} className={`${inputClass} mt-0.5`} />
-          </label>
-          <datalist id="my-shops">{shop.stores.map((name) => <option key={name} value={name} />)}</datalist>
-          {by === 'aisle' && shop.store_id !== null && (
-            <span className="flex flex-wrap items-center gap-2 text-xs text-gray-500 dark:text-life-300">
-              <button type="button" onClick={() => setModal({ arrange: true })} className={`${quietButtonClass} min-h-[44px]`}>{t('Arrange aisles for {store}', { store: shop.store })}</button>
-              {shop.aisle_order ? <span>{t("In {store}'s order.", { store: shop.store })}</span> : <span>{t('The usual order.')}</span>}
-            </span>
-          )}
-        </MoreTools>
-      </div>
-      {by === 'aisle' && shop.aisle_order_from === 'learned' && shop.store_id !== null && open.length > 0 && (
-        <p className="flex flex-wrap items-center gap-x-2 text-xs text-gray-500 dark:text-life-300" data-learned-note>
-          {t('Order learned from your past trips to {store}.', { store: shop.store })}
-          <button type="button" onClick={() => setModal({ arrange: true })} className="inline-flex min-h-[44px] items-center underline">{t('Set it by hand')}</button>
-        </p>
-      )}
-      <div className={cardClass}>
-        {open.length === 0 ? <p className="py-4 text-center text-sm text-gray-500 dark:text-life-200" data-empty-list>{noRecipe.length > 0
-          ? plural(noRecipe.length,'{names} has no recipe, so nothing was added for it. Add what it needs in the box above.', '{names} have no recipe, so nothing was added for them. Add what they need in the box above.', { names: mealNames(noRecipe) })
-          : t('Nothing to buy yet. Add items in the box above, or plan meals from recipes and press "Make the grocery list" on the week.')}</p> : shownGroups.map((aisle) => (
-          <div key={aisle} className="mb-3 last:mb-0">
-            {(aisles.length > 1 || by === 'shop') && <h2 className="mb-1 text-xs font-semibold text-life-600 first-letter:uppercase dark:text-life-300">{by === 'shop' && aisle !== 'Any store' ? aisle : t(aisle)}{by === 'shop' && aisle.toLowerCase() === here && <span className="ml-2 text-gray-500 dark:text-life-300">{t('where you are')}</span>}{by === 'shop' && stopFor(aisle)?.estimate_cents > 0 && <span className="ml-2 text-gray-500 dark:text-life-300">{t('about {amount}', { amount: money(stopFor(aisle).estimate_cents, sign) })}</span>}</h2>}
-            <ul className="divide-y divide-life-50 dark:divide-life-700">
-              {inGroup(aisle).map((g) => {
+  // One line still to get, as the list shows it. `aisle` is the heading it sits under.
+  const lineRow = (g, aisle) => {
                 const l = lineOf(g);
                 return (
                   <li key={g.id} className="flex flex-wrap items-start gap-x-0.5 gap-y-0 py-1">
@@ -359,6 +291,7 @@ export default function Groceries() {
                       {shop.snap_on && <SnapTag snap={l.snap} />}
                       {allergy.grocery_ids.includes(g.id) && <CheckLabelNote onOpen={() => setModal({ usual: g })} />}
                       {g.note && <span className="block text-xs text-gray-400">{sayIt(g.note)}</span>}
+                      {needOf(g)?.meals.length > 0 && <span className="block text-xs text-life-700 dark:text-life-200" data-needed-for={g.label}>{forMeals(needOf(g).meals)}</span>}
                       {!next.unavailable && <button type="button" onClick={() => later(g)} data-next-trip-add={g.label} className="ml-2 inline-flex min-h-[44px] items-center text-xs text-life-700 underline dark:text-life-200">{t('Next trip')}</button>}
                       {atHome(g) && (
                         <span className="flex flex-wrap items-center gap-x-2 text-xs text-life-700 dark:text-life-200" data-at-home>
@@ -403,12 +336,156 @@ export default function Groceries() {
                       className="flex h-11 w-11 shrink-0 items-center justify-center rounded-lg text-life-600 hover:bg-life-50 dark:text-life-200 dark:hover:bg-life-700"><Icon of="scan" /></button></>}
                     <button type="button" onClick={() => remove(g)} className="flex h-11 w-11 shrink-0 items-center justify-center text-xs text-gray-400 hover:text-red-600" aria-label={t('Remove {name}', { name: g.label })}>✕</button>
                   </li>
-                );
-              })}
+    );
+  };
+  return (
+    <div className="space-y-4">
+      <div className="flex flex-wrap items-center gap-2">
+        <h1 className="mr-auto text-xl font-semibold text-life-800 dark:text-life-50">{t('Groceries')}</h1>
+        {!bare && <button type="button" onClick={() => setModal({ tagNew: true })} className={`${quietButtonClass} min-h-[44px]`} data-tag-new><Icon of="receipt" /> {t('Price tag')}</button>}
+        <button type="button" onClick={() => setModal({ scan: true })} className={`${quietButtonClass} min-h-[44px]`}><Icon of="scan" /> {t('Scan')}</button>
+      </div>
+      <TripCard again={again} />
+      {message && <p className="rounded-lg bg-life-50 px-3 py-2 text-sm text-life-800 dark:bg-life-800 dark:text-life-100">{message}</p>}
+
+      {/* The running total: stays in sight under the header (App.jsx measures it) while the list scrolls. */}
+      {items.length > 0 && (
+        <div data-buggy-bar className="sticky top-[calc(var(--header-height,6rem)+0.5rem)] z-20 rounded-2xl bg-life-700 px-4 py-3 text-white shadow-lg" aria-live="polite">
+          <div className="flex flex-wrap items-baseline gap-x-4 gap-y-1">
+            <p className="mr-auto"><span className="text-xs font-medium text-white/70">{t('In the buggy')}</span> <span className="text-2xl font-semibold" data-total="trolley">{money(sums.trolley_cents, sign)}</span></p>
+            {sums.coupons_cents > 0 && <p className="text-sm">{t('coupons −{amount}', { amount: money(sums.coupons_cents, sign) })} · <span className="font-semibold" data-total="to-pay">{t('to pay {amount}', { amount: money(sums.to_pay_cents, sign) })}</span></p>}
+          </div>
+          <p className="text-xs text-white/80">
+            {open.length === 0 ? t('Everything is in.') : sums.left_cents > 0 ? t('About {amount} still to get, going by last time', { amount: money(sums.left_cents, sign) }) : t('Type a price as each item goes in')}
+            {open.length > 0 && sums.left_unknown > 0 && sums.left_cents > 0 && t(', and {n} with no price yet', { n: sums.left_unknown })}
+            {sums.trolley_unpriced > 0 && ` · ${t('{n} in the buggy with no price', { n: sums.trolley_unpriced })}`}
+          </p>
+          {leftHere.length > 0 && (
+            <p className="mt-1 text-sm font-medium" data-left-here>
+              {t('Still to get at {store}: {list}', { store: shop.store, list: leftHere.slice(0, 3).map((g) => g.label).join(', ') })}{leftHere.length > 3 ? plural(leftHere.length - 3, ', and {n} more', ', and {n} more') : ''}
+            </p>
+          )}
+          {trip.outside_cents > 0 && <p className="text-xs text-white/80" data-outside>{t('{amount} of it is kept out of the budget', { amount: money(trip.outside_cents, sign) })}</p>}
+          {shop.period && (
+            <p className="text-xs text-white/80" data-period-line>
+              {shop.period.left_cents >= 0
+                ? t('This pay period: {amount} left of {total}, counting the buggy', { amount: money(shop.period.left_cents, sign), total: money(shop.period.cents, sign) })
+                : t('This pay period: {amount} over the {total} plan, counting the buggy', { amount: money(-shop.period.left_cents, sign), total: money(shop.period.cents, sign) })}
+            </p>
+          )}
+          {trip.budget_cents !== null && trip.budget_cents > 0 && (
+            <div className="mt-2" data-budget-bar-wrap>
+              <div role="progressbar" aria-label={t('Trip budget used')} aria-valuemin={0} aria-valuemax={trip.budget_cents} aria-valuenow={Math.min(trip.total_cents, trip.budget_cents)}
+                className="flex h-2.5 w-full overflow-hidden rounded-full bg-white/25" data-budget-bar data-over={trip.over_budget ? 'yes' : 'no'}>
+                <div style={{ width: `${Math.min(100, Math.max(0, trip.total_cents - trip.outside_cents - trip.treat_spent_cents) / trip.budget_cents * 100)}%` }} className={trip.over_budget ? 'bg-honey-100' : 'bg-white'} data-bar-food />
+                <div style={{ width: `${Math.min(100, Math.max(0, trip.treat_spent_cents) / trip.budget_cents * 100)}%` }} className="bg-honey-400" data-bar-treat />
+              </div>
+              <p className="mt-1 text-xs text-white/80" data-budget-line>
+                {trip.left_cents >= 0 ? t('{amount} left of {total}', { amount: money(trip.left_cents, sign), total: money(trip.budget_cents, sign) }) : t('{amount} over the {total} budget', { amount: money(-trip.left_cents, sign), total: money(trip.budget_cents, sign) })}
+                {trip.tax_cents > 0 && t(', counting {amount} tax', { amount: money(trip.tax_cents, sign) })}
+              </p>
+            </div>
+          )}
+          {treatSay && <p className="mt-2 rounded-lg bg-honey-100 px-3 py-2 text-sm text-honey-700" role="status" data-treat-say>{treatSay}</p>}
+        </div>
+      )}
+
+      <form onSubmit={add} className="flex w-full min-w-0 gap-2">
+        <input value={text} onChange={(e) => setText(e.target.value)} list="food-names" placeholder={t('Add something: 2 lb chicken thighs')} aria-label={t('Add to the list')} className={`${inputClass} min-h-[44px]`} />
+        <FoodDatalist id="food-names" names={suggested} />
+        <button type="submit" disabled={!text.trim()} className={`${buttonClass} min-h-[44px]`}>{t('Add')}</button>
+      </form>
+
+      {/* One row of controls: how the list is laid out, then More for the now-and-then tools. */}
+      <div className="flex flex-wrap items-center gap-2 text-sm">
+        {open.length > 1 && (
+          <div className="flex flex-wrap items-center gap-1.5" role="group" aria-label={t('How the list is laid out')}>
+            <span className="text-xs text-gray-500 dark:text-life-300">{t('Laid out')}</span>
+            {[['aisle', 'by aisle'], ['shop', 'by store']].map(([how, label]) => (
+              <button key={how} type="button" onClick={how === 'shop' ? gate.run(t('Sorting by store'), () => layOut(how)) : () => layOut(how)} aria-pressed={by === how}
+                className={`inline-flex min-h-[44px] items-center rounded-full px-3 py-1 ${by === how ? 'bg-life-600 text-white' : 'bg-card text-life-700 ring-1 ring-life-100 hover:bg-life-50 dark:bg-life-800 dark:text-life-100 dark:ring-life-700'}`}>{t(label)}</button>
+            ))}
+          </div>
+        )}
+        {open.length > 1 && canNarrow && (
+          <label className="flex min-h-[44px] cursor-pointer items-center gap-1.5 text-xs text-gray-600 dark:text-life-200">
+            <input type="checkbox" checked={justHere} onChange={(e) => onlyHere(e.target.checked)} className="accent-life-600" data-only-here />
+            {t('Only {store}', { store: shop.store })}
+          </label>
+        )}
+        {adult && !bare && <button type="button" onClick={() => setModal({ scanNote: true })} className={`${quietButtonClass} min-h-[44px]`} data-scan-note><Icon of="scan" /> {t('Scan a note')}</button>}
+        <MoreTools>
+          {bare && <button type="button" onClick={() => setModal({ tagNew: true })} className={`${quietButtonClass} min-h-[44px]`} data-tag-new><Icon of="receipt" /> {t('Price tag')}</button>}
+          {bare && adult && <button type="button" onClick={() => setModal({ scanNote: true })} className={`${quietButtonClass} min-h-[44px]`} data-scan-note><Icon of="scan" /> {t('Scan a note')}</button>}
+          {bare && !next.unavailable && <button type="button" onClick={() => setNextOpen(true)} className={`${quietButtonClass} min-h-[44px]`} data-next-trip-open>{t('Add for next trip')}</button>}
+          {bare && <button type="button" onClick={() => setModal({ coupon: {} })} className={`${quietButtonClass} min-h-[44px]`} data-coupon-add>{t('+ Add a coupon')}</button>}
+          {bare && <button type="button" onClick={() => setModal({ book: true })} className={`${quietButtonClass} min-h-[44px]`} data-book-add>{t('+ Type in a book')}</button>}
+          {bare && <div className="basis-full">{putAwayBox}{coldLastBox}</div>}
+          <button type="button" onClick={low} className={`${quietButtonClass} min-h-[44px]`}>{t("Add what's running low")}</button>
+          {items.length > 0 && <button type="button" onClick={() => setModal({ share: true })} className={`${quietButtonClass} min-h-[44px]`}>{t('Share the list')}</button>}
+          <button type="button" onClick={() => setModal({ paste: true })} className="min-h-[44px] px-1 text-sm text-life-600 underline dark:text-life-200">{t('Paste a list')}</button>
+          {items.length > 0 && !tripSet && <button type="button" onClick={() => setModal({ money: true })} className={`${quietButtonClass} min-h-[44px]`} data-trip-money-set>{t('Set a budget')}</button>}
+          <label className="w-full text-xs text-gray-600 dark:text-life-200 sm:w-40">{t('Shopping at')}
+            <input key={shop.store || ''} list="my-shops" defaultValue={shop.store || ''} onBlur={saveStore} placeholder={t('which store')} aria-label={t('Shopping at')} className={`${inputClass} mt-0.5`} />
+          </label>
+          <datalist id="my-shops">{shop.stores.map((name) => <option key={name} value={name} />)}</datalist>
+          {by === 'aisle' && shop.store_id !== null && (
+            <span className="flex flex-wrap items-center gap-2 text-xs text-gray-500 dark:text-life-300">
+              <button type="button" onClick={() => setModal({ arrange: true })} className={`${quietButtonClass} min-h-[44px]`}>{t('Arrange aisles for {store}', { store: shop.store })}</button>
+              {shop.aisle_order ? <span>{t("In {store}'s order.", { store: shop.store })}</span> : <span>{t('The usual order.')}</span>}
+            </span>
+          )}
+        </MoreTools>
+      </div>
+      {by === 'aisle' && shop.aisle_order_from === 'learned' && shop.store_id !== null && open.length > 0 && (
+        <p className="flex flex-wrap items-center gap-x-2 text-xs text-gray-500 dark:text-life-300" data-learned-note>
+          {t('Order learned from your past trips to {store}.', { store: shop.store })}
+          <button type="button" onClick={() => setModal({ arrange: true })} className="inline-flex min-h-[44px] items-center underline">{t('Set it by hand')}</button>
+        </p>
+      )}
+      {stale.length > 0 && (
+        <section className={cardClass} data-stale aria-label={t('Left over on the list')}>
+          <h2 className="font-semibold text-life-800 dark:text-life-50">{t('Left over on the list?')}</h2>
+          <p className="text-xs text-gray-500 dark:text-life-300">{t('Taken off, they wait in the trash for 30 days.')}</p>
+          <ul className="mt-1 divide-y divide-life-50 dark:divide-life-700">
+            {stale.map((g) => (
+              <li key={g.id} className="flex flex-wrap items-center gap-x-2 py-1 text-sm" data-stale-line={g.label}>
+                <span className="min-w-0 flex-1 text-gray-800 dark:text-life-50">{g.label}
+                  <span className="block text-xs text-gray-500 dark:text-life-300">{needOf(g).stale === 'meal_gone' ? t('No planned meal needs it now') : t('On the list since {day}', { day: shortDay(needOf(g).since) })}</span>
+                </span>
+                <button type="button" onClick={() => keepLine(g)} className={`${quietButtonClass} min-h-[44px] px-2 text-xs`} data-stale-keep aria-label={t('Keep {name} on the list', { name: g.label })}>{t('Keep')}</button>
+                <button type="button" onClick={() => removeAll([g])} className={`${quietButtonClass} min-h-[44px] px-2 text-xs`} data-stale-off aria-label={t('Take {name} off the list', { name: g.label })}>{t('Take off')}</button>
+              </li>
+            ))}
+          </ul>
+          {stale.length > 1 && <div className="text-right"><button type="button" onClick={() => removeAll(stale)} className={`${quietButtonClass} min-h-[44px]`} data-stale-all>{plural(stale.length, 'Take {n} off', 'Take all {n} off')}</button></div>}
+        </section>
+      )}
+      <div className={cardClass}>
+        {open.length === 0 ? <p className="py-4 text-center text-sm text-gray-500 dark:text-life-200" data-empty-list>{noRecipe.length > 0
+          ? plural(noRecipe.length,'{names} has no recipe, so nothing was added for it. Add what it needs in the box above.', '{names} have no recipe, so nothing was added for them. Add what they need in the box above.', { names: mealNames(noRecipe) })
+          : t('Nothing to buy yet. Add items in the box above, or plan meals from recipes and press "Make the grocery list" on the week.')}</p> : shownGroups.map((aisle) => (
+          <div key={aisle} className="mb-3 last:mb-0">
+            {(aisles.length > 1 || by === 'shop') && <h2 className="mb-1 text-xs font-semibold text-life-600 first-letter:uppercase dark:text-life-300">{by === 'shop' && aisle !== 'Any store' ? aisle : t(aisle)}{by === 'shop' && aisle.toLowerCase() === here && <span className="ml-2 text-gray-500 dark:text-life-300">{t('where you are')}</span>}{by === 'shop' && stopFor(aisle)?.estimate_cents > 0 && <span className="ml-2 text-gray-500 dark:text-life-300">{t('about {amount}', { amount: money(stopFor(aisle).estimate_cents, sign) })}</span>}</h2>}
+            <ul className="divide-y divide-life-50 dark:divide-life-700">
+              {inGroup(aisle).map((g) => lineRow(g, aisle))}
             </ul>
           </div>
         ))}
-        {elsewhere > 0 && <p className="mt-2 text-xs text-gray-500 dark:text-life-300">{plural(elsewhere, '{n} more for other stores. Uncheck "Just {store}" to see it.', '{n} more for other stores. Uncheck "Just {store}" to see them.', { store: shop.store })}</p>}
+        {noStore.length > 0 && (
+          <div className="mt-3 border-t border-life-50 pt-2 dark:border-life-700" data-no-store>
+            <button type="button" onClick={() => setNoStoreOpen((v) => !v)} aria-expanded={noStoreOpen} className="flex min-h-[44px] items-center text-xs font-semibold text-life-600 dark:text-life-300">
+              {noStoreOpen ? t('No store set ({n})', { n: noStore.length }) : plural(noStore.length, 'Show {n} with no store set', 'Show {n} with no store set')}
+            </button>
+            {noStoreOpen && <ul className="divide-y divide-life-50 dark:divide-life-700">{noStore.map((g) => lineRow(g, g.aisle || 'Everything else'))}</ul>}
+          </div>
+        )}
+        {elsewhere > 0 && (
+          <p className="mt-2 flex flex-wrap items-center gap-x-2 text-xs text-gray-500 dark:text-life-300" data-elsewhere>
+            {plural(elsewhere, '{n} more for other stores.', '{n} more for other stores.')}
+            <button type="button" onClick={() => onlyHere(false)} className="inline-flex min-h-[44px] items-center underline">{t('Show all')}</button>
+          </p>
+        )}
       </div>
 
       {items.length > 0 && (tripSet || snapSplit) && (
@@ -561,7 +638,7 @@ export default function Groceries() {
                     {l.price_cents === null ? t('add price') : `${l.assumed ? '≈ ' : ''}${money(l.price_cents, sign)}`}
                   </button>
                   <span className="flex basis-full items-center gap-2 pl-8 text-xs" role="group" aria-label={t('Marks for {name}', { name: g.label })}>
-                    {[['taxable', 'Taxable'], ['treat', 'Treat']].map(([key, label]) => (
+                    {[['taxable', 'Taxable'], ['treat', 'Treat'], ['off_budget', 'Off budget']].map(([key, label]) => (
                       <button key={key} type="button" aria-pressed={l[key]} onClick={() => mark(g, { [key]: !l[key] })} data-mark={key}
                         className={`inline-flex min-h-[44px] items-center rounded-full px-3 ${l[key] ? 'bg-life-600 text-white' : 'bg-card text-life-700 ring-1 ring-life-100 dark:bg-life-800 dark:text-life-100 dark:ring-life-700'}`}>{t(label)}</button>
                     ))}
@@ -655,7 +732,7 @@ export default function Groceries() {
       )}
       {modal?.money && (
         <Modal title={t("This trip's money")} onClose={() => setModal(null)}>
-          <TripMoneyForm trip={trip} food={shop.grocery_budget} sign={sign} onSaved={(data) => { setShop(data); setModal(null); }} />
+          <TripMoneyForm trip={trip} period={shop.period} food={shop.grocery_budget} sign={sign} onSaved={(data) => { setShop(data); setModal(null); }} />
         </Modal>
       )}
       {modal?.trip !== undefined && (
@@ -704,7 +781,7 @@ export default function Groceries() {
             let data = shop;
             if (shop.snap_on && was.snap_food && (marks.snap ?? '') !== (was.snap_fix ?? '')) data = (await axios.put(`/api/shopping/snap-fix/${modal.usual.id}`, { fix: marks.snap || null })).data;
             if ((body.store ?? '') !== (was.usual_store || '') || (body.size ?? '') !== (was.usual_size || '')) data = (await axios.put(`/api/shopping/usual/${modal.usual.id}`, body)).data;
-            if (marks.taxable !== was.taxable || marks.treat !== was.treat) data = (await axios.put(`/api/shopping/marks/${modal.usual.id}`, marks)).data;
+            if (marks.taxable !== was.taxable || marks.treat !== was.treat || marks.off_budget !== was.off_budget) data = (await axios.put(`/api/shopping/marks/${modal.usual.id}`, { taxable: marks.taxable, treat: marks.treat, off_budget: marks.off_budget })).data;
             setShop(data); setModal(null);
           }} />
         </Modal>
@@ -773,6 +850,7 @@ function TripDone({ store, sign, onDone }) {
     if (plan && handed.current && readHanded.current) { const got = handed.current; handed.current = null; setSource(got); readHanded.current(got.file, got.words); }
   }, [plan]);
   if (!plan) return null;
+  const gaps = read ? receiptGaps(read.receipt.items, read.fix.map((f) => f.id), read.lines) : null;
   const totalCents = centsOf(total);
   const guess = totalCents === null ? [] : scaled(plan.parts, totalCents);
   const cents = (p, i) => (amounts[p.key] !== undefined ? centsOf(amounts[p.key]) : guess[i]);
@@ -788,6 +866,20 @@ function TripDone({ store, sign, onDone }) {
       const data = await load();
       if (!touched) setTotal((data.estimate_cents / 100).toFixed(2));
     } catch (err) { setError(errorMessage(err, t("Couldn't take that out"))); }
+  };
+  // The checkout check: a line still on the list that did come along goes in the buggy now (checkout puts it away).
+  const gotIt = async (line) => {
+    setError('');
+    try {
+      await axios.post(`/api/kitchen/grocery/${line.id}/tick`, { done: true, put_away: false });
+      const data = await load();
+      if (!touched) setTotal((data.estimate_cents / 100).toFixed(2));
+    } catch (err) { setError(errorMessage(err, t("Couldn't put that in the buggy"))); }
+  };
+  // Checked off, but the receipt did not ring it up: out of the buggy, and it stays on the list.
+  const notRungUp = async (line) => {
+    await takeOut(line);
+    setRead((r) => (r ? { ...r, lines: r.lines.filter((l) => l.id !== line.id) } : r));
   };
   const setPrice = async (line, typed, savedTyped) => {
     const value = centsOf(typed ?? (line.cents === null ? '' : (line.cents / 100).toFixed(2)));
@@ -831,12 +923,18 @@ function TripDone({ store, sign, onDone }) {
     setError('');
     try {
       const { receipt } = read;
-      let used = 0;
+      // Two receipt lines for one list line (two cans rung up one by one) add up to its price.
+      const byLine = new Map();
       for (const f of read.fix) {
         const full = centsOf(f.full);
         const saved = f.saved === '' ? 0 : centsOf(f.saved);
         if (f.id === '' || full === null || saved === null || saved > full) continue;
-        await axios.put(`/api/shopping/prices/${f.id}`, { cents: full - saved, saved_cents: saved, assumed: false });
+        const was = byLine.get(f.id) ?? { full: 0, saved: 0 };
+        byLine.set(f.id, { full: was.full + full, saved: was.saved + saved });
+      }
+      let used = 0;
+      for (const [id, p] of byLine) {
+        await axios.put(`/api/shopping/prices/${id}`, { cents: p.full - p.saved, saved_cents: p.saved, assumed: false });
         used += 1;
       }
       const data = await load();
@@ -869,6 +967,20 @@ function TripDone({ store, sign, onDone }) {
   };
   return (
     <form onSubmit={save} className="space-y-3" data-trip-modal>
+      {plan.left?.length > 0 && (
+        <section className="space-y-1 rounded-xl bg-honey-100 p-3 text-honey-700" data-left aria-label={t('Still on the list')}>
+          <h3 className="font-semibold">{store ? t('Still on the list for {store}', { store }) : t('Still on the list')}</h3>
+          <p className="text-xs">{t('Check these before you pay. Anything you leave stays on the list.')}</p>
+          <ul className="divide-y divide-honey-400/30">
+            {plan.left.map((l) => (
+              <li key={l.id} className="flex items-center gap-2 py-1 text-sm" data-left-line={l.label}>
+                <span className="min-w-0 flex-1">{l.label}{l.amount && <span className="ml-2 opacity-80">{l.amount}</span>}{store && l.store === null && <span className="block text-xs opacity-80">{t('No store set')}</span>}</span>
+                <button type="button" onClick={() => gotIt(l)} className={`${quietButtonClass} min-h-[44px] px-2 text-xs`} aria-label={t('Got {name}', { name: l.label })} data-left-got>{t('Got it')}</button>
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
       {!store && <Field label={t('Which store *')}><input required list="my-shops" value={name} onChange={(e) => setName(e.target.value)} className={inputClass} /></Field>}
       <div className="space-y-1" data-receipt-reader>
         <PhotoKindLine kind="receipt" source={source} />
@@ -907,6 +1019,19 @@ function TripDone({ store, sign, onDone }) {
             ))}
           </ul>
           <p className="text-xs text-gray-500 dark:text-life-300">{t('The first price is the full price, the second is what came off. A line that is not on the list is left out.')}</p>
+          {gaps && (gaps.missing.length > 0 || gaps.short.length > 0) && (
+            <div className="space-y-1 rounded-lg bg-honey-100 p-2 text-sm text-honey-700" data-receipt-gaps>
+              {gaps.missing.length > 0 && <p className="font-medium">{t('Checked off, but not found on the receipt:')}</p>}
+              {gaps.missing.map((g) => (
+                <p key={g.id} className="flex flex-wrap items-center gap-x-2" data-receipt-missing={g.label}>
+                  <span className="min-w-0 flex-1">{g.label}</span>
+                  <button type="button" onClick={() => notRungUp(g)} className="inline-flex min-h-[44px] items-center underline" aria-label={t('Take {name} out of the buggy', { name: g.label })}>{t('Take out')}</button>
+                </p>
+              ))}
+              {gaps.short.map((g) => <p key={g.id} data-receipt-short={g.label}>{t('{name}: the list says {want}, the receipt has {got}', { name: g.label, want: g.want, got: g.got })}</p>)}
+              <p className="text-xs">{t('The photo can miss a line, so check the paper receipt. Ask the store about anything you paid for and did not get.')}</p>
+            </div>
+          )}
           <div className="flex flex-wrap justify-end gap-2">
             <button type="button" onClick={() => setRead(null)} className={`${quietButtonClass} min-h-[44px]`}>{t('Not now')}</button>
             <button type="button" onClick={useRead} className={`${buttonClass} min-h-[44px]`} data-receipt-use>{t('Use these')}</button>
@@ -1500,8 +1625,12 @@ function PriceTag({ line, lines, shop, sign, putAway, people = [], onSaved }) {
 }
 
 /** The budget for this trip, treat money (part of it), and the tax rate. Tax is added only to items marked taxable. */
-function TripMoneyForm({ trip, food, sign, onSaved }) {
+function TripMoneyForm({ trip, period, food, sign, onSaved }) {
   const [budget, setBudget] = useState(trip.budget_cents === null ? '' : (trip.budget_cents / 100).toFixed(2));
+  // The grocery plan for each pay period: an amount, how many days a period runs, and a day one started.
+  const [plan, setPlan] = useState(period ? (period.cents / 100).toFixed(2) : '');
+  const [days, setDays] = useState(period ? String(period.days) : '14');
+  const [start, setStart] = useState(period ? period.from : toDateInput(new Date()));
   const [treat, setTreat] = useState(trip.treat_cents === null ? '' : (trip.treat_cents / 100).toFixed(2));
   const [tax, setTax] = useState(trip.tax_bp ? String(trip.tax_bp / 100) : '');
   const [error, setError] = useState('');
@@ -1509,12 +1638,16 @@ function TripMoneyForm({ trip, food, sign, onSaved }) {
   const treatCents = treat.trim() === '' ? null : centsOf(treat);
   const taxBp = tax.trim() === '' ? null : Math.round(Number.parseFloat(tax.replace(',', '.')) * 100);
   const taxOk = taxBp === null || (Number.isFinite(taxBp) && taxBp >= 0 && taxBp <= 3000);
-  const valid = (budget.trim() === '' || budgetCents !== null) && (treat.trim() === '' || treatCents !== null) && taxOk;
+  const planCents = plan.trim() === '' ? null : centsOf(plan);
+  const dayCount = Number.parseInt(days, 10);
+  const planOk = plan.trim() === '' || (planCents !== null && planCents > 0 && dayCount >= 1 && dayCount <= 62 && Boolean(start));
+  const valid = (budget.trim() === '' || budgetCents !== null) && (treat.trim() === '' || treatCents !== null) && taxOk && planOk;
   const save = async (e) => {
     e.preventDefault();
     setError('');
     try {
       await axios.put('/api/shopping/settings', { tax_bp: taxBp });
+      await axios.put('/api/shopping/period', planCents === null ? { cents: null } : { cents: planCents, days: dayCount, start });
       const { data } = await axios.put('/api/shopping/budget', { budget_cents: budgetCents, treat_cents: treatCents });
       onSaved(data);
     } catch (err) { setError(errorMessage(err, t("Couldn't save that"))); }
@@ -1526,6 +1659,12 @@ function TripMoneyForm({ trip, food, sign, onSaved }) {
         <Field label={t('Treat money ({sign})', { sign })}><input inputMode="decimal" value={treat} onChange={(e) => setTreat(e.target.value)} placeholder={t('none')} className={inputClass} data-treat-input /></Field>
       </div>
       <p className="text-xs text-gray-500 dark:text-life-300">{t('Treat money comes out of the budget. It is not extra. Lines you mark as a treat count against it.')}</p>
+      <div className="grid grid-cols-2 gap-3">
+        <Field label={t('Plan each pay period ({sign})', { sign })}><input inputMode="decimal" value={plan} onChange={(e) => setPlan(e.target.value)} placeholder={t('none')} className={inputClass} data-period-input /></Field>
+        <Field label={t('Days in a pay period')}><input inputMode="numeric" value={days} onChange={(e) => setDays(e.target.value)} className={inputClass} data-period-days /></Field>
+      </div>
+      {plan.trim() !== '' && <Field label={t('A pay period started on')}><input type="date" value={start} onChange={(e) => setStart(e.target.value)} className={inputClass} data-period-start /></Field>}
+      <p className="text-xs text-gray-500 dark:text-life-300">{t('Every trip you write down counts against it, less what you keep out of the budget.')}{period ? ` ${t('This pay period runs {from} to {to}.', { from: shortDay(period.from), to: shortDay(period.to) })}` : ''}</p>
       {food && <p className="text-xs text-gray-500 dark:text-life-300" data-month-hint>{t('Food budget this month: {amount} left of {total}.', { amount: money(Math.max(0, food.left_cents), sign), total: money(food.planned_cents, sign) })}</p>}
       <Field label={t('Sales tax (%)')}><input inputMode="decimal" value={tax} onChange={(e) => setTax(e.target.value)} placeholder={t('no tax')} className={inputClass} data-tax-input /></Field>
       <p className="text-xs text-gray-500 dark:text-life-300">{t('Kept until you change it. Tax is added only to items you mark taxable. Nothing is taxed by default.')}</p>
@@ -1538,7 +1677,7 @@ function TripMoneyForm({ trip, food, sign, onSaved }) {
 /** Where a thing is usually bought, and in what size. Kept for the thing, so it holds every time it's on the list. */
 function UsualForm({ line, hasAmount, snapOn, extra, onSave, onMarks }) {
   const [form, setForm] = useState({ store: line.usual_store || '', size: line.usual_size || '' });
-  const [marks, setMarks] = useState({ taxable: line.taxable, treat: line.treat, snap: line.snap_fix || '' });
+  const [marks, setMarks] = useState({ taxable: line.taxable, treat: line.treat, off_budget: line.off_budget, snap: line.snap_fix || '' });
   const [error, setError] = useState('');
   const submit = async (e) => {
     e.preventDefault();
@@ -1552,6 +1691,7 @@ function UsualForm({ line, hasAmount, snapOn, extra, onSave, onMarks }) {
       <div className="space-y-1">
         <label className="flex min-h-[44px] items-center gap-2 text-sm text-gray-800 dark:text-life-50"><input type="checkbox" checked={marks.taxable} onChange={(e) => setMarks({ ...marks, taxable: e.target.checked })} className="h-5 w-5 accent-life-600" data-mark-taxable /> {t('Taxable')}</label>
         <label className="flex min-h-[44px] items-center gap-2 text-sm text-gray-800 dark:text-life-50"><input type="checkbox" checked={marks.treat} onChange={(e) => setMarks({ ...marks, treat: e.target.checked })} className="h-5 w-5 accent-life-600" data-mark-treat /> {t('A treat (counts against treat money)')}</label>
+        <label className="flex min-h-[44px] items-center gap-2 text-sm text-gray-800 dark:text-life-50"><input type="checkbox" checked={marks.off_budget} onChange={(e) => setMarks({ ...marks, off_budget: e.target.checked })} className="h-5 w-5 accent-life-600" data-mark-off-budget /> {t('Kept out of the grocery budget (like pet food)')}</label>
       </div>
       {snapOn && line.snap_food && <SnapChoice value={marks.snap} now={line.snap} onChange={(v) => setMarks({ ...marks, snap: v })} />}
       <p className="text-xs text-gray-500 dark:text-life-300">
