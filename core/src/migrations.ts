@@ -3241,6 +3241,30 @@ export const MIGRATIONS: Migration[] = [
       `ALTER TABLE items ADD COLUMN battery_count INTEGER`,
     ],
   },
+  {
+    number: 145,
+    name: 'nutrition from ingredients: which USDA food each of your foods is, and foods left out of a recipe',
+    statements: [
+      // The person's own match for one of their foods, used by every recipe: a food in the USDA table that ships with
+      // Life Is (nutrition.ts), or none (usda_id empty: "none of these", the food is not counted). Foods with no row
+      // use the checked list or a guess. One row per food.
+      `CREATE TABLE food_nutrition (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        owner_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+        ingredient_id INTEGER NOT NULL UNIQUE REFERENCES ingredients(id) ON DELETE CASCADE,
+        usda_id INTEGER,
+        updated_at TEXT NOT NULL
+      )`,
+      // A food left out of one recipe's numbers: frying oil, a brine, a marinade that mostly stays in the bowl.
+      `CREATE TABLE recipe_nutrition_skips (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        recipe_id INTEGER NOT NULL REFERENCES recipes(id) ON DELETE CASCADE,
+        ingredient_id INTEGER NOT NULL REFERENCES ingredients(id) ON DELETE CASCADE,
+        created_at TEXT NOT NULL,
+        UNIQUE (recipe_id, ingredient_id)
+      )`,
+    ],
+  },
 ];
 
 export const LATEST =MIGRATIONS[MIGRATIONS.length - 1]!.number;

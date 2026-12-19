@@ -126,6 +126,8 @@ export type { Prep, PrepStep, PrepStepInput, PrepRule, Coming } from './prep.ts'
 export { THAW_USE_BY, thawUseByDays, thawLead, coldWaterWords } from './thaw.ts';
 export { minutesInStep, timerName, MOST_TIMER_MINUTES } from './cookTimer.ts';
 export { cookingMode, ingredientsInStep, stepKey } from './cookingMode.ts';
+export { nutrition, NUTRIENTS, NUTRIENT_UNITS } from './nutrition.ts';
+export type { Nutrition, NutritionLine, RecipeNutrition, NutrientKey } from './nutrition.ts';
 export type { CookingMode, FixInput, Place as CookingPlace, PlaceInput as CookingPlaceInput, RecipeAmounts, StepAmounts, StepUse } from './cookingMode.ts';
 export type { Reminders, ReminderSettings, ReminderTools, Digest, DigestLine, Single, Channel, PushSender, PushSubscription } from './reminders.ts';
 export { measures, MAX_MEASURES } from './measures.ts';
