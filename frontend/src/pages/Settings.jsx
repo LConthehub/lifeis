@@ -61,7 +61,7 @@ const GROUPS = [
       { id: 'snap', title: t('SNAP / EBT'), words: 'snap ebt food stamps groceries tag eligible counts benefits shopping', render: () => <SnapSetting /> },
       { id: 'allergies', title: t('Allergies'), words: 'allergy allergies allergen label dairy eggs peanuts nuts wheat soy fish shellfish sesame swap swaps food check', render: () => <section className={cardClass}><AllergySetup /></section> },
       { id: 'mail-page', title: t('Mail'), words: 'mail inbox email letters messages read', render: () => <MailSetting /> },
-      { id: 'look', title: t('Look'), words: 'theme dark mode light night day colour color appearance device system brown cream mushroom language', render: () => <Look /> },
+      { id: 'look', title: t('Look'), words: 'theme dark mode light night day colour color appearance device system brown cream mushroom language ticker moving line scroll', render: () => <Look /> },
     ],
   },
   {
