@@ -78,6 +78,14 @@ Many routes live in one big file, `server/src/everydayRoutes.ts`. It also hands 
   routes `server/src/cookingModeRoutes.ts` (`/api/cooking`), core `core/src/cookingMode.ts`, tables `cooking_places`
   and `cooking_step_fixes`, tests `core/tests/cookingMode.test.ts`, walk-through `cooking-mode`. The dishes that
   stay on screen after the idle sign-out are held in `frontend/src/App.jsx`.
+- Nutrition from ingredients (the Nutrition box on a recipe, Your portion, Check the matches, and calories and protein beside a
+  planned meal): piece `frontend/src/components/NutritionBox.jsx`, routes `server/src/nutritionRoutes.ts`
+  (`/api/kitchen/nutrition`), core `core/src/nutrition.ts` with the food table `core/src/foodTable.json` (USDA FoodData Central
+  SR Legacy, public domain; rebuilt by `node scripts/food-table.mjs <folder of the USDA CSV files>`) and the checked list
+  `core/src/nutritionNames.ts`, tables `food_nutrition` (a person's match for a food, used by every recipe) and
+  `recipe_nutrition_skips` (a food left out of one recipe), tests `core/tests/nutrition.test.ts` and
+  `server/tests/nutrition.test.ts`, walk-through `nutrition`. Worked out each time from the lines as they are; nothing
+  is sent anywhere. Changing a match is part of the unlock (`PAID_KITCHEN` in `core/src/access.ts`).
 
 ### The week and prep reminders
 
