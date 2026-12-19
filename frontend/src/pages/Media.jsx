@@ -8,6 +8,7 @@ import BookList from '../components/BookList';
 import StarRating from '../components/StarRating';
 import BulkScan from '../components/BulkScan';
 import Shelves from '../components/Shelves';
+import AddShelf from '../components/AddShelf';
 import CollectionSummary from '../components/CollectionSummary';
 import Art from '../components/Art';
 import { BulkBar, PickBox, SelectButton, TagChips, TagFilter, TagPicker, saveTags, useSelecting } from '../components/tags';
@@ -163,6 +164,8 @@ export default function MediaPage({ library = null }) {
   }, [kid, view]);
   const sel = useSelecting();
   const [adding, setAdding] = useState(null);       // null, or what the new title starts with
+  const [wholeShelf, setWholeShelf] = useState(false);
+  const [shelfSaves, setShelfSaves] = useState(0);  // changes after a whole shelf is saved, so Shelves reads again
   const [scanning, setScanning] = useState(false);
   const [scanMany, setScanMany] = useState(false);
   const [listing, setListing] = useState(false);
@@ -252,7 +255,10 @@ export default function MediaPage({ library = null }) {
         <h1 className="mr-auto text-xl font-semibold text-life-800 dark:text-life-50">{t('Collection')}</h1>
         {lib && <span hidden data-title-part>{t(lib.title)}</span>}
         {!kid && <button type="button" onClick={() => setAdding({ type: type || 'film', format: addFormat })} className={`${buttonClass} ${control}`}>{t('+ Add')}</button>}
+        {/* Always here, even with nothing on a shelf yet (owner, Dec 10, 2026). */}
+        {!kid && <button type="button" onClick={() => setWholeShelf(true)} className={`${quietButtonClass} ${control}`} data-whole-shelf>{t('Add a whole shelf')}</button>}
       </div>
+      {wholeShelf && <AddShelf onClose={() => setWholeShelf(false)} onSaved={() => { setView('shelves'); setShelfSaves((x) => x + 1); load(); }} />}
       {!kid && (
         <div className="flex gap-2" role="group" aria-label={t('View')}>
           {[['titles', t('Titles')], ['shelves', t('Shelves')]].map(([id, label]) => (
@@ -261,7 +267,7 @@ export default function MediaPage({ library = null }) {
           ))}
         </div>
       )}
-      {view === 'shelves' && !kid ? <Shelves /> : mine.length === 0 && tag ? (
+      {view === 'shelves' && !kid ? <Shelves key={shelfSaves} /> : mine.length === 0 && tag ? (
         <>
           <div className="flex flex-wrap items-center gap-2">{scanButton}{moreTools()}</div>
           <div className={`${cardClass} text-center text-sm text-gray-500 dark:text-life-200`}>{t('Nothing with that tag.')}</div>
