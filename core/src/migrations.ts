@@ -3241,6 +3241,15 @@ export const MIGRATIONS: Migration[] = [
       `ALTER TABLE items ADD COLUMN battery_count INTEGER`,
     ],
   },
+  {
+    number: 145,
+    name: 'chores that take turns',
+    statements: [
+      // The people a chore goes round, in order, as JSON: ["m3", "u5"] (m = a household member, u = a sign-in). Null: no turns.
+      // Whose turn it is now is the job's own assigned_member or assigned_to; it moves to the next one only when the chore is done.
+      `ALTER TABLE upkeep_jobs ADD COLUMN turns TEXT`,
+    ],
+  },
 ];
 
 export const LATEST =MIGRATIONS[MIGRATIONS.length - 1]!.number;

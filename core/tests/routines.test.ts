@@ -373,7 +373,7 @@ it('can be tagged, filtered by tag, found by search, and its links go when it is
 });
 
 it('offers ready-made routines, once each by name', async () => {
-  expect(ROUTINE_STARTERS.map((s) => s.slug)).toEqual(['morning', 'bedtime', 'after-school', 'weekly-reset', 'skincare', 'dog-daily', 'cat-daily', 'skin-cycle']);
+  expect(ROUTINE_STARTERS.map((s) => s.slug)).toEqual(['morning', 'bedtime', 'after-school', 'weekly-reset', 'daily-tidy', 'skincare', 'dog-daily', 'cat-daily', 'skin-cycle']);
   const skin = await mine().addStarter('skincare');
   expect(skin.times.map((t) => [t.name, t.steps.length])).toEqual([['Morning', 3], ['Evening', 2]]);
   expect((await mine().starters()).filter((s) => s.have).map((s) => s.slug)).toEqual(['skincare']);
