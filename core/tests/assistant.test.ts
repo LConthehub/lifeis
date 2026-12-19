@@ -4,6 +4,7 @@ import { assistant, isLocal, photoReading, labelAnswer, signReading, tidyHistory
 import type { Fetcher, Sealer } from '../src/connections.ts';
 import type { Db } from '../src/db.ts';
 import { inventory } from '../src/inventory.ts';
+import { jottings } from '../src/jottings.ts';
 import { kitchen } from '../src/kitchen.ts';
 import { media } from '../src/media.ts';
 import { calendar } from '../src/calendar.ts';
@@ -672,6 +673,28 @@ it('says when only part of a long list was looked at, and not when the rest was 
   expect(part.cut).toEqual([{ where: 'Media', shown: 60, total: 75 }]);
   replies = [lookUp('get_media', {}, 'a'), lookUp('get_media', { start: 60 }, 'b'), says('[records]\nAll 75 films.')];
   expect((await me.ask('All of them?')).cut).toBeUndefined();
+});
+
+it('a list the connector cut at its own limit is reported as cut short, not as a full count', async () => {
+  const cook = kitchen(db, ana, clock);
+  for (let n = 0; n < 60; n += 1) await cook.createRecipe({ title: `Dish ${String(n).padStart(2, '0')}`, ingredients_text: '1 egg', steps_text: 'Cook.', tags: [] });
+  const me = await toClaude(['kitchen']);
+  replies = [lookUp('find_recipes'), says('[records]\nYou have some dishes.')];
+  const got = await me.ask('What dishes do I have?');
+  expect(resultsOf(asked.length - 1)[0]).toMatchObject({ capped: true });
+  expect(got.cut).toMatchObject([{ where: 'Recipes', capped: true }]);
+});
+
+it('asking for a page past the end says there is no more, not "start 0"', async () => {
+  const mine = jottings(db, ana, clock);
+  for (const text of ['one', 'two', 'three']) await mine.add(text);
+  const me = await toClaude(['jottings']);
+  replies = [lookUp('get_jottings', { start: 50 }), says('[records]\nThat is all of them.')];
+  const got = await me.ask('More jottings?');
+  const [found] = resultsOf(asked.length - 1);
+  expect(found.more).toBeUndefined();
+  expect(found).toMatchObject({ total: 3, first: 0, last: 3 });
+  expect(got.cut).toBeUndefined();
 });
 
 it('searches every checked part at once, and nothing in a part left unchecked', async () => {

@@ -29,3 +29,10 @@ it('hands a long list over a page at a time, with the total, and says when it wa
   expect(tight.more).toContain(`start ${tight.last}`);
   expect(pageOf([], 0, 100)).toEqual({ items: [], total: 0, first: 0, last: 0 });
 });
+
+it('a word of 3 letters or more is also found inside a word', () => {
+  expect(hasAll(['man'], 'Batman')).toBe(true);
+  expect(hasAll(['cake'], 'Cheesecake')).toBe(true);
+  expect(hasAll(['at'], 'Batman')).toBe(false);
+  expect(hasAll(['watched'], 'unwatched')).toBe(false);
+});

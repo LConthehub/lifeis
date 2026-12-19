@@ -304,7 +304,7 @@ function Checked({ answer, onWrong }) {
         </div>
       )}
       {sources?.length > 0 && <p className="text-gray-500 dark:text-life-300" data-sources>{t('Looked at: {list}', { list: sources.map((s) => (s.names.length ? `${t(s.where)} (${s.names.join(', ')})` : t(s.where))).join(' \u00b7 ') })}</p>}
-      {cut?.length > 0 && <p className="text-gray-600 dark:text-life-200" data-cut>{t('Cut short: {list}.', { list: cut.map((c) => t('{where}, {shown} of {total} looked at', { where: t(c.where), shown: c.shown, total: c.total })).join(' \u00b7 ') })}</p>}
+      {cut?.length > 0 && <p className="text-gray-600 dark:text-life-200" data-cut>{t('Cut short: {list}.', { list: cut.map((c) => (c.capped ? t('{where}, {shown} looked at, and there may be more', { where: t(c.where), shown: c.shown }) : t('{where}, {shown} of {total} looked at', { where: t(c.where), shown: c.shown, total: c.total }))).join(' \u00b7 ') })}</p>}
       {wrong ? <p className="text-gray-600 dark:text-life-200" role="status">{t("Marked wrong. It won't be used for your next question.")}</p>
         : <button type="button" onClick={onWrong} className="inline-flex min-h-11 items-center text-life-600 underline dark:text-life-200">{t("That's wrong")}</button>}
     </div>

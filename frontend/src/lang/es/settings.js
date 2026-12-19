@@ -606,6 +606,7 @@ export default {
   'Looked at: {list}': 'Se miró: {list}',
   'Cut short: {list}.': 'Se cortó: {list}.',
   '{where}, {shown} of {total} looked at': '{where}, se miraron {shown} de {total}',
+  '{where}, {shown} looked at, and there may be more': '{where}, se miraron {shown}, y puede haber más',
   "Marked wrong. It won't be used for your next question.": 'Marcada como incorrecta. No se usará en tu próxima pregunta.',
   "That's wrong": 'Está mal',
   'Only the photo goes to the model, with none of your records.': 'Solo la foto va al modelo, sin ninguno de tus registros.',

@@ -3048,8 +3048,9 @@ export function kitchen(db: Db, owner: number, clock: Clock = () => new Date(), 
       return atomic(db, async (tx) => {
         const there = await tx.get(`SELECT 1 AS x FROM grocery WHERE ${mine()} AND done = 0 AND label = ? COLLATE NOCASE`, [label]);
         if (there) return { items: await groceryRows(tx), added: false };
+        // Not food: no ingredient is made or linked, so checking it off puts nothing in the pantry.
         const food = { said: label, name: label } as Named;
-        await putOnList(tx, { name: label, note: clean(body.note ?? '', 200) || null, food, quantity, unit: null }, await ingredientId(tx, food));
+        await putOnList(tx, { name: label, note: clean(body.note ?? '', 200) || null, food, quantity, unit: null }, null);
         return { items: await groceryRows(tx), added: true };
       });
     },
