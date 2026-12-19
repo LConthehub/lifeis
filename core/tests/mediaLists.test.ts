@@ -260,6 +260,11 @@ it('upgrading from before lists: what was marked wanted is on its owner’s Want
   await db.run('DROP TABLE project_steps');
   await db.run('DROP TABLE ai_removals');
   for (const column of ['may_remove', 'may_edit']) await db.run(`ALTER TABLE ai_connections DROP COLUMN ${column}`);
+  await db.run('ALTER TABLE shopping_trips DROP COLUMN outside_cents');
+  await db.run('ALTER TABLE ingredients DROP COLUMN off_budget');
+  await db.run('ALTER TABLE grocery DROP COLUMN off_budget');
+  await db.run('ALTER TABLE grocery DROP COLUMN kept_on');
+  await db.run('ALTER TABLE grocery DROP COLUMN for_meals');
   await db.run('DROP TABLE media_turns');
   await db.run('ALTER TABLE media_copies DROP COLUMN due_on');
   await db.run('ALTER TABLE media_copies DROP COLUMN shelf_order');

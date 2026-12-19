@@ -3216,6 +3216,22 @@ export const MIGRATIONS: Migration[] = [
       `CREATE INDEX idx_project_steps ON project_steps(project_id, position)`,
     ],
   },
+  {
+    number: 143,
+    name: 'shopping for a real trip: lines for meals, kept lines, and money kept out of the budget',
+    statements: [
+      // 1 = put on the list by hand (or by an AI) while a planned meal needed that food, so the line can say when no meal needs it anymore.
+      // 0 (every line made before): nothing to say. Lines made from the week's meals have from_plan for this.
+      `ALTER TABLE grocery ADD COLUMN for_meals INTEGER NOT NULL DEFAULT 0`,
+      // The day the person said to keep a line that was flagged (old, or no meal needs it). Null: never asked.
+      `ALTER TABLE grocery ADD COLUMN kept_on TEXT`,
+      // 1 = kept out of the grocery budget (pet food, a gift). On the line for a line with no food; on the food otherwise, so it holds every time.
+      `ALTER TABLE grocery ADD COLUMN off_budget INTEGER NOT NULL DEFAULT 0`,
+      `ALTER TABLE ingredients ADD COLUMN off_budget INTEGER NOT NULL DEFAULT 0`,
+      // What part of a trip's total was kept out of the grocery budget, in cents. 0 for every trip made before.
+      `ALTER TABLE shopping_trips ADD COLUMN outside_cents INTEGER NOT NULL DEFAULT 0`,
+    ],
+  },
 ];
 
 export const LATEST =MIGRATIONS[MIGRATIONS.length - 1]!.number;
