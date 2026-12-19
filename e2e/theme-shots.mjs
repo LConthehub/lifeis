@@ -34,7 +34,7 @@ async function start(extra = {}) {
   const port = await freePort(); const base = `http://127.0.0.1:${port}`;
   const server = spawn(process.execPath, ['server/src/main.ts'], { cwd: root, stdio: 'ignore',
     env: { ...process.env, DATA_DIR: data, PORT: String(port), HOST: '127.0.0.1', STATIC_DIR: 'frontend/dist', ...extra } });
-  for (let i = 0; i < 100; i += 1) { try { if ((await fetch(`${base}/api/health`)).ok) break; } catch { /* not up yet */ } await new Promise((r) => setTimeout(r, 200)); }
+  for (let i = 0; i < 400; i += 1) { try { if ((await fetch(`${base}/api/health`)).ok) break; } catch { /* not up yet */ } await new Promise((r) => setTimeout(r, 200)); }
   return { base, stop: async () => { server.kill(); await new Promise((r) => { server.once('exit', r); setTimeout(r, 3000); }); rmSync(data, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 }); } };
 }
 
@@ -107,9 +107,11 @@ try {
   await page.goto(demo.base + '/'); await page.getByRole('button', { name: 'Try the demo' }).click(); await page.waitForTimeout(2000);
   await page.goto(demo.base + '/settings/home'); await page.waitForTimeout(1300);
   const choices = page.locator('[data-theme-choices]');
+  await choices.scrollIntoViewIfNeeded(); await page.waitForTimeout(400); await page.screenshot({ path: `${shots}/picker-classic-light.png` });
   check('Settings > Look shows six themes', (await choices.getByRole('radio').count()) === 6);
   check('Classic is checked to begin with', await choices.getByRole('radio', { name: 'Classic' }).isChecked());
   await choices.getByRole('radio', { name: 'Cyberpunk' }).check(); await page.waitForTimeout(300);
+  await page.waitForTimeout(400); await page.screenshot({ path: `${shots}/picker-cyber-light.png` });
   check('choosing Cyberpunk puts it on at once', (await page.evaluate(() => document.documentElement.dataset.theme)) === 'cyber');
   check('on a hosted Life Is it is kept (no unlock needed there)', (await page.evaluate(() => localStorage.getItem('lifeis.look'))) === 'cyber');
   check('and no "trying" note shows', (await page.locator('[data-theme-trying]').count()) === 0);
