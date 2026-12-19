@@ -122,10 +122,10 @@ the browser walk-throughs; give it names to run only some.
 ### Update the owner's own Life Is (deploy)
 
 ```
-bash scripts/deploy.sh --check
+bash scripts/deploy.sh
 ```
 
-Run from the branch you want live. It runs every test, builds the new image while the old one keeps running, backs
+Run from the branch you want live. It runs every test (`--quick` skips them), builds the new image while the old one keeps running, backs
 up the data, starts the new one, puts the old one back if it does not come up healthy, then merges to `main` and
 pushes. Backups go to `private/backups/` on the PC. `docs/handbook.md` section 6 covers it step by step.
 
