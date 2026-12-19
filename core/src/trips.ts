@@ -27,13 +27,18 @@ import { projects } from './projects.ts';
 import { shopping, sizeOf, TRIP_BUDGET, TRIP_TREAT } from './shopping.ts';
 import { bringNextTripBack } from './nextTrip.ts';
 import { MAX_THING_PHOTO } from './inventory.ts';
-import { readReceipt, tieToList, type Receipt, type Tie } from './receipt.ts';
+import { readReceipt, tieCounts, tieToList, type Receipt, type Tie } from './receipt.ts';
 import { addDays, clean, dayOrNull, labelKey, pictureType, stamp, todayOf, type Clock } from './small.ts';
+import * as units from './units.ts';
 
-export type Belongs = 'menu' | 'project' | 'household' | 'groceries';
+export type Belongs = 'menu' | 'project' | 'household' | 'groceries' | 'outside';
 export type TripLine = { id: number; label: string; cents: number | null; /** What was saved on it; the full price is the two together. */ saved_cents: number; assumed: boolean;
   /** At checkout: already in the pantry, going in (`adds` says how much), or skipped: no pantry food for it, or a food that is never bought. */
-  pantry: 'in' | 'will' | 'not_food' | 'never_buy'; adds: string; /** The SNAP tag, while SNAP tags are on; null when not sure or off. */ snap: 'yes' | 'no' | null; belongs: Belongs; project_id: number | null; project: string | null };
+  pantry: 'in' | 'will' | 'not_food' | 'never_buy'; adds: string; /** The SNAP tag, while SNAP tags are on; null when not sure or off. */ snap: 'yes' | 'no' | null; belongs: Belongs; project_id: number | null; project: string | null;
+  /** How many the list asks for, when it asks for a count ("2 cans"): for checking the receipt. Null for a weight, a volume or no amount. */
+  count: number | null;
+  /** Kept out of the grocery budget (shopping.ts). */
+  off_budget: boolean };
 export type TripPart = { key: string; label: string; cents: number; lines: number; category_id: number | null; project_id: number | null };
 export type TripPlan = {
   currency: string;
@@ -49,6 +54,13 @@ export type TripPlan = {
   snap: { snap_cents: number; other_cents: number } | null;
   /** Lines in the buggy with no price at all. */
   unpriced: number;
+  /** What the lines kept out of the grocery budget come to, with their tax. */
+  outside_cents: number;
+  /**
+   * The checkout check: lines still on the list, not in the buggy, that go to this store, then those with no store yet
+   * (they could be got anywhere). Shown before the trip is written down, so nothing is left behind by mistake.
+   */
+  left: { id: number; label: string; amount: string; store: string | null }[];
   /** The suggested split of the receipt. One part when everything belongs together. */
   parts: TripPart[];
   /** What a part can go in. */
@@ -145,8 +157,9 @@ export function trips(db: Db, owner: number, clock: Clock = () => new Date()) {
   async function plan(store: string | null): Promise<TripPlan> {
     const shop = await shopping(db, owner, clock).summary();
     const want = (clean(store, 100) ?? '').toLowerCase();
-    const rows = await db.all<{ id: number; label: string; from_plan: number; aisle: string | null }>(
-      `SELECT g.id, g.label, g.from_plan, i.aisle FROM grocery g LEFT JOIN ingredients i ON i.id = g.ingredient_id WHERE ${within('g.owner_id', await reachOf(db, owner))} AND g.done = 1 ORDER BY g.id`);
+    const reach = await reachOf(db, owner);
+    const rows = await db.all<{ id: number; label: string; from_plan: number; aisle: string | null; quantity: number | null; unit: string | null }>(
+      `SELECT g.id, g.label, g.from_plan, i.aisle, g.quantity, g.unit FROM grocery g LEFT JOIN ingredients i ON i.id = g.ingredient_id WHERE ${within('g.owner_id', reach)} AND g.done = 1 ORDER BY g.id`);
     const supplies = await db.all<{ label: string; project_id: number; project: string }>(
       `SELECT l.label, p.id AS project_id, p.name AS project FROM project_items l JOIN projects p ON p.id = l.project_id
        WHERE p.owner_id = ? AND l.used_on IS NULL AND p.status IN ('idea', 'planned', 'active', 'paused') ORDER BY p.id, l.id`, [owner]);
@@ -157,9 +170,20 @@ export function trips(db: Db, owner: number, clock: Clock = () => new Date()) {
       if (!l || (l.store ?? '').toLowerCase() !== want) continue;
       const a = labelKey(r.label);
       const supply = r.from_plan ? undefined : supplies.find((s) => { const b = labelKey(s.label); return b.length >= 3 && (a === b || a.includes(b) || b.includes(a)); });
-      const belongs: Belongs = r.from_plan ? 'menu' : supply ? 'project' : r.aisle && HOUSEHOLD_AISLE.test(r.aisle) ? 'household' : 'groceries';
-      lines.push({ id: r.id, label: r.label, cents: l.price_cents, saved_cents: l.saved_cents, assumed: l.assumed, pantry: checkout.get(r.id)?.pantry ?? 'not_food', adds: checkout.get(r.id)?.adds ?? '', snap: l.snap, belongs, project_id: supply?.project_id ?? null, project: supply?.project ?? null });
+      const belongs: Belongs = l.off_budget ? 'outside' : r.from_plan ? 'menu' : supply ? 'project' : r.aisle && HOUSEHOLD_AISLE.test(r.aisle) ? 'household' : 'groceries';
+      const count = r.quantity !== null && Number.isInteger(r.quantity) && r.quantity >= 1 && units.kindOf(r.unit) === 'count' ? r.quantity : null;
+      lines.push({ id: r.id, label: r.label, cents: l.price_cents, saved_cents: l.saved_cents, assumed: l.assumed, pantry: checkout.get(r.id)?.pantry ?? 'not_food', adds: checkout.get(r.id)?.adds ?? '', snap: l.snap, belongs, project_id: supply?.project_id ?? null, project: supply?.project ?? null, count, off_budget: l.off_budget });
     }
+    // What is kept out of the budget, with the tax on the taxable part, as the buggy's total counts it.
+    const outside = lines.filter((l) => l.off_budget).reduce((n, l) => n + (l.cents ?? 0) + (shop.lines.find((x) => x.id === l.id)?.taxable ? Math.round((l.cents ?? 0) * shop.trip.tax_bp / 10000) : 0), 0);
+    // The checkout check: still to get here, then with no store yet.
+    const open = await db.all<{ id: number; label: string; quantity: number | null; unit: string | null }>(`SELECT id, label, quantity, unit FROM grocery WHERE ${within('owner_id', reach)} AND done = 0 ORDER BY id`);
+    const left: TripPlan['left'] = [];
+    for (const g of open) {
+      const at = shop.lines.find((x) => x.id === g.id)?.store ?? null;
+      if ((at ?? '').toLowerCase() === want) left.push({ id: g.id, label: g.label, amount: units.amount(g.quantity, g.unit), store: at });
+    }
+    if (want !== '') for (const g of open) if (!(shop.lines.find((x) => x.id === g.id)?.store)) left.push({ id: g.id, label: g.label, amount: units.amount(g.quantity, g.unit), store: null });
     const categories = await db.all<{ id: number; name: string }>(`${SEEN} ORDER BY c.owner_id = ? DESC, c.sort_order, c.id`, [owner, owner, owner]);
     const groceries = shop.grocery_budget?.category_id ?? null;
     const household = categories.find((c) => /household|house|home/i.test(c.name))?.id ?? null;
@@ -171,17 +195,19 @@ export function trips(db: Db, owner: number, clock: Clock = () => new Date()) {
       part.lines += 1;
     };
     for (const l of lines) {
-      if (l.belongs === 'project') add(`project:${l.project_id}`, `${l.project} supplies`, null, l.project_id, l.cents ?? 0);
+      if (l.belongs === 'outside') add('outside', 'Kept out of the budget', household, null, l.cents ?? 0);
+      else if (l.belongs === 'project') add(`project:${l.project_id}`, `${l.project} supplies`, null, l.project_id, l.cents ?? 0);
       else if (l.belongs === 'household') add('household', 'Household', household, null, l.cents ?? 0);
       else if (l.belongs === 'menu') add('menu', "The week's meals", groceries, null, l.cents ?? 0);
       else add('groceries', 'Groceries', groceries, null, l.cents ?? 0);
     }
-    const order = (p: TripPart) => (p.key === 'menu' ? 0 : p.key === 'groceries' ? 1 : p.key === 'household' ? 2 : 3);
+    const order = (p: TripPart) => (p.key === 'menu' ? 0 : p.key === 'groceries' ? 1 : p.key === 'household' ? 2 : p.key === 'outside' ? 4 : 3);
     const parts = [...groups.values()].sort((a, b) => order(a) - order(b));
     return {
       currency: shop.currency, store: store ? clean(store, 100) : null, day: today(), lines,
       estimate_cents: lines.reduce((n, l) => n + (l.cents ?? 0), 0), saved_cents: lines.reduce((n, l) => n + l.saved_cents, 0),
       snap: shop.snap_on ? splitOf(lines, lines.reduce((n, l) => n + (l.cents ?? 0), 0)) : null, unpriced: lines.filter((l) => l.cents === null).length,
+      outside_cents: outside, left,
       parts, categories, projects: await db.all<{ id: number; name: string }>(
         `SELECT id, name FROM projects WHERE owner_id = ? AND status IN ('idea', 'planned', 'active', 'paused') ORDER BY name COLLATE NOCASE`, [owner]),
     };
@@ -264,7 +290,7 @@ export function trips(db: Db, owner: number, clock: Clock = () => new Date()) {
     async readReceipt(text: string, from: string | null): Promise<{ receipt: Receipt; ties: Tie[]; lines: TripLine[] }> {
       const receipt = readReceipt(text);
       const mine = await plan(from);
-      return { receipt, ties: tieToList(receipt.items, mine.lines), lines: mine.lines };
+      return { receipt, ties: tieCounts(receipt.items, mine.lines, tieToList(receipt.items, mine.lines)), lines: mine.lines };
     },
 
     /**
@@ -296,8 +322,10 @@ export function trips(db: Db, owner: number, clock: Clock = () => new Date()) {
         const known = await tx.get<{ name: string }>(`SELECT name FROM stores WHERE ${within('owner_id', reach)} AND name = ? COLLATE NOCASE ORDER BY owner_id = ? DESC, id LIMIT 1`, [store, owner]);
         if (!known) await tx.run('INSERT OR IGNORE INTO stores (owner_id, name, created_at) VALUES (?, ?, ?)', [owner, store, stamp(clock())]);
         const name = known?.name ?? store;
-        const made = await tx.run('INSERT INTO shopping_trips (owner_id, store, day, estimate_cents, total_cents, saved_cents, created_at) VALUES (?, ?, ?, ?, ?, ?, ?)',
-          [owner, name, day, mine.lines.length > 0 ? mine.estimate_cents : null, total, saved, stamp(clock())]);
+        // What was kept out of the grocery budget, never more than the receipt: the pay period counts the rest.
+        const outside = Math.min(total, mine.outside_cents);
+        const made = await tx.run('INSERT INTO shopping_trips (owner_id, store, day, estimate_cents, total_cents, saved_cents, created_at, outside_cents) VALUES (?, ?, ?, ?, ?, ?, ?, ?)',
+          [owner, name, day, mine.lines.length > 0 ? mine.estimate_cents : null, total, saved, stamp(clock()), outside]);
         const tripId = made.lastId;
         if (input.photo) await tx.run('INSERT INTO trip_receipts (trip_id, owner_id, type, bytes, created_at) VALUES (?, ?, ?, ?, ?)', [tripId, owner, pictureType(input.photo)!, input.photo, stamp(clock())]);
         const kept = parts.length > 1 ? parts.filter((p) => p.cents > 0) : parts;
@@ -335,7 +363,7 @@ export function trips(db: Db, owner: number, clock: Clock = () => new Date()) {
         const notFound = open.filter((g) => { const at = (shop.lines.find((l) => l.id === g.id)?.store ?? '').toLowerCase(); return at === '' || at === want; });
         const t = shop.trip;
         const card: KeptCard = {
-          currency: shop.currency, snap: shop.snap_on ? splitOf(mine.lines, total) : null, budget_cents: t.budget_cents, left_cents: t.budget_cents === null ? null : t.budget_cents - total,
+          currency: shop.currency, snap: shop.snap_on ? splitOf(mine.lines, total) : null, budget_cents: t.budget_cents, left_cents: t.budget_cents === null ? null : t.budget_cents - (total - outside),
           treat_cents: t.treat_cents, treat_spent_cents: t.treat_cents === null ? null : t.treat_spent_cents, put_away: putAway, moved, skipped, not_found: notFound, kept: false, next_trip: [],
         };
         await tx.run('UPDATE shopping_trips SET card = ?, card_day = ?, card_off = 0 WHERE id = ?', [JSON.stringify(card), today(), tripId]);

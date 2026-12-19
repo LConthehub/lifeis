@@ -71,6 +71,8 @@ export type ShoppingLine = {
   taxable: boolean;
   /** Marked as a treat: it counts against the trip's treat money. Kept for the food. */
   treat: boolean;
+  /** Kept out of the grocery budget (pet food, a gift): paid for, but not counted against the trip budget or the pay period. Kept for the food. */
+  off_budget: boolean;
   /** Whether the food usually counts for SNAP (a hand fix, else the general rules); null when not sure, and always null while SNAP tags are off. */
   snap: Snap | null;
   /** The hand fix on its food, when there is one; null for the usual rule. */
@@ -91,7 +93,9 @@ export type TripMoney = {
   tax_cents: number;
   /** Prices in the buggy plus tax. */
   total_cents: number;
-  /** The budget less the total; below zero when over. Null with no budget. */
+  /** What of that total is kept out of the grocery budget (lines marked so, with their tax). The budget counts the rest. */
+  outside_cents: number;
+  /** The budget less the total (less what is kept out of it); below zero when over. Null with no budget. */
   left_cents: number | null;
   /** What the treat lines in the buggy come to with their tax, and what is left of treat money. */
   treat_spent_cents: number;
@@ -138,6 +142,24 @@ export type Stop = {
   unknown: number;
 };
 /** The month's grocery category set against the whole list. Null when there is no category with "grocer" in its name. */
+/**
+ * A grocery plan for each pay period ("$200 every two weeks"): what the trips done in this period came to, less what was
+ * kept out of the budget, and what is in the buggy now, set against the plan. Null when no plan is set.
+ */
+export type PayPeriod = {
+  /** The plan for one period. */
+  cents: number;
+  /** How long a period is, in days, and a day one period started on; the periods run on from it. */
+  days: number; start: string;
+  /** This period, first and last day. */
+  from: string; to: string;
+  /** Trips written down in this period, and what they came to less what was kept out of the budget. */
+  trips: number; spent_cents: number;
+  /** What is in the buggy now and counts against the budget. */
+  buggy_cents: number;
+  /** The plan less both; below zero when over. */
+  left_cents: number;
+};
 export type GroceryBudget = {
   category_id: number; name: string; planned_cents: number; spent_cents: number; left_cents: number;
   /** What the whole list is estimated to come to, and what would be left of the month after it. */
@@ -184,6 +206,8 @@ export type Shopping = {
   /** The list split by store, each part with its estimate. */
   stops: Stop[];
   grocery_budget: GroceryBudget | null;
+  /** The grocery plan for each pay period; null when none is set. */
+  period: PayPeriod | null;
   coupons: Coupon[];
   trip: TripMoney;
   /** The savings book: lines typed in from a store's monthly book. Not coupons to use; they show on a list line they match. */
@@ -251,6 +275,9 @@ const STORE = STORE_SETTING;
 /** This trip's budget and treat money, and the tax rate (in hundredths of a percent), kept in the person's settings. */
 export const TRIP_BUDGET = 'shopping_trip_budget';
 export const TRIP_TREAT = 'shopping_trip_treat';
+/** The grocery plan for each pay period, as { cents, days, start }. */
+const PERIOD = 'shopping_period';
+const MAX_PERIOD_DAYS = 62;
 const TAX_RATE = 'shopping_tax_bp';
 const MAX_TAX_BP = 3000;
 /** Each store's aisle order is kept in the person's settings under this key plus the store's id (no table of its own). */
@@ -345,6 +372,30 @@ export function shopping(db: Db, owner: number, clock: Clock = () => new Date())
     return { label, money, percent, store: clean(input.store, 100), code: clean(input.code, 100), expires: dayOrNull(input.expires_on), note: clean(input.note, 500) };
   }
 
+  /** The plan for each pay period as kept, or null. */
+  const periodPlan = async (): Promise<{ cents: number; days: number; start: string } | null> => {
+    try {
+      const p = JSON.parse((await setting(PERIOD)) ?? 'null') as { cents?: unknown; days?: unknown; start?: unknown } | null;
+      if (!p || !Number.isInteger(p.cents) || !Number.isInteger(p.days) || typeof p.start !== 'string' || dayOrNull(p.start) === null) return null;
+      return { cents: p.cents as number, days: p.days as number, start: p.start };
+    } catch {
+      return null;
+    }
+  };
+  /** This pay period: the trips written down in it (less what they kept out of the budget) and the buggy now, against the plan. */
+  async function periodNow(buggy: number): Promise<PayPeriod | null> {
+    const plan = await periodPlan();
+    if (!plan) return null;
+    const day = today();
+    const k = Math.floor((dayNumber(day) - dayNumber(plan.start)) / plan.days);
+    const from = addDays(plan.start, k * plan.days);
+    const to = addDays(from, plan.days - 1);
+    const row = await db.get<{ n: number; c: number | null }>(
+      `SELECT COUNT(*) AS n, SUM(total_cents - outside_cents) AS c FROM shopping_trips WHERE ${mine()} AND day BETWEEN ? AND ?`, [from, to]);
+    const spent = row?.c ?? 0;
+    return { cents: plan.cents, days: plan.days, start: plan.start, from, to, trips: row?.n ?? 0, spent_cents: spent, buggy_cents: buggy, left_cents: plan.cents - spent - buggy };
+  }
+
   async function summary(): Promise<Shopping> {
     const day = today();
     const lines = await db.all<Line>(`SELECT id, ingredient_id, label, quantity, unit, done, store FROM grocery WHERE ${mine()} ORDER BY id`);
@@ -377,8 +428,9 @@ export function shopping(db: Db, owner: number, clock: Clock = () => new Date())
     const done = lines.filter((l) => l.done === 1);
     const trolley = done.reduce((sum, l) => sum + (onLine.get(l.id)?.cents ?? 0), 0);
     // Taxable and treat: kept on the food when the line has one, else on the line.
-    const marks = new Map((await db.all<{ id: number; taxable: number; treat: number }>(
-      `SELECT g.id, CASE WHEN g.ingredient_id IS NULL THEN g.taxable ELSE COALESCE(i.taxable, 0) END AS taxable, CASE WHEN g.ingredient_id IS NULL THEN g.treat ELSE COALESCE(i.treat, 0) END AS treat
+    const marks = new Map((await db.all<{ id: number; taxable: number; treat: number; off_budget: number }>(
+      `SELECT g.id, CASE WHEN g.ingredient_id IS NULL THEN g.taxable ELSE COALESCE(i.taxable, 0) END AS taxable, CASE WHEN g.ingredient_id IS NULL THEN g.treat ELSE COALESCE(i.treat, 0) END AS treat,
+         CASE WHEN g.ingredient_id IS NULL THEN g.off_budget ELSE COALESCE(i.off_budget, 0) END AS off_budget
        FROM grocery g LEFT JOIN ingredients i ON i.id = g.ingredient_id WHERE ${mine('g.owner_id')}`)).map((m) => [m.id, m]));
     const wholeSetting = async (key: string) => { const v = await setting(key); return v !== null && /^\d+$/.test(v) ? Number(v) : null; };
     const taxBp = (await wholeSetting(TAX_RATE)) ?? 0;
@@ -389,23 +441,26 @@ export function shopping(db: Db, owner: number, clock: Clock = () => new Date())
     const snapFood = new Map((snapIsOn ? await db.all<{ id: number; fix: string | null; aisle: string | null; ing: number | null }>(
       `SELECT g.id, i.snap AS fix, i.aisle, g.ingredient_id AS ing FROM grocery g LEFT JOIN ingredients i ON i.id = g.ingredient_id WHERE ${mine('g.owner_id')}`) : []).map((r) => [r.id, r]));
     const snapLine = (l: Line): Snap | null => { const r = snapFood.get(l.id); return snapIsOn ? snapOf(r?.fix, l.label, r?.aisle) : null; };
-    let taxableCents = 0; let treatCents = 0; let treatTaxable = 0; let snapCents = 0;
+    let taxableCents = 0; let treatCents = 0; let treatTaxable = 0; let snapCents = 0; let offCents = 0; let offTaxable = 0;
     for (const l of done) {
       const c = onLine.get(l.id)?.cents ?? 0;
       const m = marks.get(l.id);
       if (snapLine(l) === 'yes') snapCents += c;
       if (m?.taxable) taxableCents += c;
-      if (m?.treat) { treatCents += c; if (m.taxable) treatTaxable += c; }
+      // Kept out of the budget wins over a treat: it is not counted against the trip at all.
+      if (m?.off_budget) { offCents += c; if (m.taxable) offTaxable += c; } else if (m?.treat) { treatCents += c; if (m.taxable) treatTaxable += c; }
     }
     const taxCents = Math.round(taxableCents * taxBp / 10000);
     const totalCents = trolley + taxCents;
     const treatSpent = treatCents + Math.round(treatTaxable * taxBp / 10000);
+    const outside = offCents + Math.round(offTaxable * taxBp / 10000);
+    const counted = totalCents - outside;
     const trip: TripMoney = {
-      budget_cents: budget, treat_cents: treatMoney, tax_bp: taxBp, taxable_cents: taxableCents, tax_cents: taxCents, total_cents: totalCents,
-      left_cents: budget === null ? null : budget - totalCents,
+      budget_cents: budget, treat_cents: treatMoney, tax_bp: taxBp, taxable_cents: taxableCents, tax_cents: taxCents, total_cents: totalCents, outside_cents: outside,
+      left_cents: budget === null ? null : budget - counted,
       treat_spent_cents: treatSpent, treat_left_cents: treatMoney === null ? null : treatMoney - treatSpent,
-      food_budget_cents: budget === null ? null : budget - (treatMoney ?? 0), food_spent_cents: totalCents - treatSpent,
-      over_budget: budget !== null && totalCents > budget, over_treat: treatMoney !== null && treatSpent > treatMoney,
+      food_budget_cents: budget === null ? null : budget - (treatMoney ?? 0), food_spent_cents: counted - treatSpent,
+      over_budget: budget !== null && counted > budget, over_treat: treatMoney !== null && treatSpent > treatMoney,
       snap: snapIsOn ? { snap_cents: snapCents, other_cents: totalCents - snapCents } : null,
     };
     const worth = (c: CouponRow): number => {
@@ -514,7 +569,7 @@ export function shopping(db: Db, owner: number, clock: Clock = () => new Date())
         usual_store: habitOf(l)?.usual_store ?? null, usual_size: units.amount(habitOf(l)?.usual_size_quantity, habitOf(l)?.usual_size_unit),
         likely_store: l.store ? proper(l.store) : habitOf(l)?.usual_store ?? lastFor(l)?.store ?? null, moved_to: l.store ? proper(l.store) : null, store: storeOf(l),
         estimate_cents: placed.find((p) => p.l.id === l.id)!.estimate, cheaper: cheaperFor(l, placed.find((p) => p.l.id === l.id)!.store),
-        taxable: Boolean(marks.get(l.id)?.taxable), treat: Boolean(marks.get(l.id)?.treat),
+        taxable: Boolean(marks.get(l.id)?.taxable), treat: Boolean(marks.get(l.id)?.treat), off_budget: Boolean(marks.get(l.id)?.off_budget),
         snap: snapLine(l), snap_fix: snapIsOn && (snapFood.get(l.id)?.fix === 'yes' || snapFood.get(l.id)?.fix === 'no') ? snapFood.get(l.id)!.fix as Snap : null, snap_food: snapIsOn && snapFood.get(l.id)?.ing != null,
       })),
       stops,
@@ -522,6 +577,7 @@ export function shopping(db: Db, owner: number, clock: Clock = () => new Date())
         category_id: category.id, name: category.name, planned_cents: category.monthly_cents, spent_cents: spentOn, left_cents: category.monthly_cents - spentOn,
         estimate_cents: wholeList, after_cents: category.monthly_cents - spentOn - wholeList,
       } : null,
+      period: await periodNow(counted),
       coupons,
       trip,
       book,
@@ -572,10 +628,26 @@ export function shopping(db: Db, owner: number, clock: Clock = () => new Date())
       return summary();
     },
 
-    /** Mark a line taxable and/or a treat. Kept for the food when the line has one, so it holds every time; else on the line. */
-    async setMarks(groceryId: number, input: { taxable?: boolean; treat?: boolean }): Promise<Shopping> {
+    /**
+     * The grocery plan for each pay period: an amount, how many days a period runs (14 for every two weeks), and a day
+     * one period started (today when left out). Null cents takes the plan away.
+     */
+    async setPeriod(input: { cents: number | null; days?: number | null; start?: string | null }): Promise<Shopping> {
+      if (input.cents === null) { await keep(PERIOD, null); return summary(); }
+      cents(input.cents, 'The plan');
+      if (input.cents === 0) throw new Problem(400, 'The plan is an amount of money, more than 0');
+      const days = input.days ?? 14;
+      if (!Number.isInteger(days) || days < 1 || days > MAX_PERIOD_DAYS) throw new Problem(400, `A pay period is a number of days, from 1 to ${MAX_PERIOD_DAYS}`);
+      if (input.start != null && dayOrNull(input.start) === null) throw new Problem(400, 'The first day should be a date, like 2026-12-12');
+      const start = dayOrNull(input.start) ?? today();
+      await keep(PERIOD, JSON.stringify({ cents: input.cents, days, start }));
+      return summary();
+    },
+
+    /** Mark a line taxable, a treat, and/or kept out of the budget. Kept for the food when the line has one, so it holds every time; else on the line. */
+    async setMarks(groceryId: number, input: { taxable?: boolean; treat?: boolean; off_budget?: boolean }): Promise<Shopping> {
       const l = await line(db, groceryId);
-      for (const [column, value] of [['taxable', input.taxable], ['treat', input.treat]] as const) {
+      for (const [column, value] of [['taxable', input.taxable], ['treat', input.treat], ['off_budget', input.off_budget]] as const) {
         if (value === undefined) continue;
         if (l.ingredient_id !== null) await db.run(`UPDATE ingredients SET ${column} = ? WHERE id = ? AND ${mine()}`, [value ? 1 : 0, l.ingredient_id]);
         else await db.run(`UPDATE grocery SET ${column} = ? WHERE id = ? AND ${mine()}`, [value ? 1 : 0, groceryId]);
