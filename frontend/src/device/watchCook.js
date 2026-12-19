@@ -96,13 +96,63 @@ export function showOnWatch(picture) {
  * Listens for what the person does on the watch: `handler({ kind: 'place', id, step, cs, at })` after Next step or
  * Back there, `handler({ kind: 'timer', id, p, minutes })` to start a step's timer. Gives back how to stop listening.
  */
-export function onWatch(handler) {
+export function onWatch(handler, { cooking = false } = {}) {
   const w = watch();
   if (!w) return () => {};
-  let handle = null;
-  let gone = false;
+  const entry = { handler, cooking };
+  hub.subscribers.add(entry);
+  hubListen(w);
+  return () => {
+    hub.subscribers.delete(entry);
+    if (!hub.subscribers.size) hubStop();   // nobody wants watch events: stop listening (signed out)
+  };
+}
+
+// The phone holds watch events until a listener takes them, and only the first listener gets them. So one listener is
+// kept here for good and hands each event on. A step moved or a timer started on the watch while cooking mode is closed
+// is kept (the newest place for each dish, and timers for ten minutes) until cooking mode opens and asks for it.
+const hub = { link: null, handle: null, gone: false, subscribers: new Set(), places: new Map(), timers: [] };
+const TIMER_KEEP = 10 * 60_000;
+
+function hubHear(message) {
+  const kind = message?.kind;
+  const cookers = [...hub.subscribers].filter((s) => s.cooking);
+  if (kind === 'place' || kind === 'timer') {
+    if (cookers.length) { cookers.forEach((s) => { try { s.handler(message); } catch { /* one listener failing does not stop the rest */ } }); return; }
+    if (kind === 'place') hub.places.set(Number(message.id), message);
+    else hub.timers.push({ message, heard: Date.now() });
+    return;
+  }
+  [...hub.subscribers].forEach((s) => { try { s.handler(message); } catch { /* as above */ } });
+}
+
+function hubListen(w) {
+  if (hub.link === w) return;
+  hubStop();
+  hub.link = w;
+  const mine = { remove: null, gone: false };
+  hub.handle = mine;
   try {
-    Promise.resolve(w.addListener('fromWatch', handler)).then((h) => { if (gone) h?.remove?.(); else handle = h; }).catch(() => {});
+    Promise.resolve(w.addListener('fromWatch', hubHear)).then((h) => { if (mine.gone) h?.remove?.(); else mine.remove = h; }).catch(() => {});
   } catch { /* no watch */ }
-  return () => { gone = true; handle?.remove?.(); };
+}
+
+function hubStop() {
+  const mine = hub.handle;
+  hub.handle = null;
+  hub.link = null;
+  hub.places.clear();
+  hub.timers = [];
+  if (!mine) return;
+  mine.gone = true;
+  mine.remove?.remove?.();
+}
+
+/** What the watch sent while cooking mode was closed: the newest place for each dish, and recent timers. Gives it once. */
+export function takeWatchPending() {
+  const now = Date.now();
+  const found = [...hub.places.values(), ...hub.timers.filter((x) => now - x.heard < TIMER_KEEP).map((x) => x.message)];
+  hub.places.clear();
+  hub.timers = [];
+  return found;
 }

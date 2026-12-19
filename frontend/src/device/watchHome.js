@@ -12,7 +12,7 @@
  * it" on a pantry food. They are applied through the same addresses the
  * Groceries page uses, one after the other in the order they arrive. A check for a line that is gone is dropped.
  *
- * "We're out of it": the picture also carries the names of up to 150 pantry foods (no amounts), foods running low
+ * "Out of it": the picture also carries the names of up to 150 pantry foods (no amounts), foods running low
  * first. The Pantry page has no button that puts one food on the grocery list (its "running low" button on the
  * Groceries page adds every low food), so an "outOf" adds the food's name through the same address as a typed line
  * and changes nothing in the pantry.
@@ -89,7 +89,7 @@ const words = () => ({
   addTitle: t('Add a grocery item'),
   noGroceries: t('The grocery list is empty.'),
   nothingToday: t('Nothing planned for today.'),
-  outTitle: t("We're out of it"),
+  outTitle: t("Out of it"),
   onList: t('On the list'),
   noPantry: t('Nothing in the pantry yet.'),
   waiting: t('Saved. Your iPhone gets it when Life Is opens.'),

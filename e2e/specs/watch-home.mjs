@@ -120,7 +120,7 @@ check('a check for a line that no longer exists does nothing and causes no faile
 check('a fresh picture is sent afterwards', (await count()) > before);
 check('lines are all still unchanged', (await listed()).length === 5, JSON.stringify((await listed()).map((g) => g.label)));
 
-// ---- "We're out of it" ----
+// ---- "Out of it" ----
 const food = await send('PUT', '/api/kitchen/pantry', { name: 'Watch walk rice', quantity: 2 });
 const lowFood = await send('PUT', '/api/kitchen/pantry', { name: 'Watch walk beans', quantity: 1, low_at: 3 });
 await page.evaluate(() => document.dispatchEvent(new Event('visibilitychange'))); await wait(1200);
@@ -129,7 +129,7 @@ const rice = (pic.pantry ?? []).find((p) => p.name === 'Watch walk rice');
 const beans = (pic.pantry ?? []).find((p) => p.name === 'Watch walk beans');
 check('the picture carries pantry names (id and name only), capped at 150', Array.isArray(pic.pantry) && pic.pantry.length <= 150 && Boolean(rice && beans) && Number.isInteger(rice.id) && Object.keys(rice).every((k) => ['id', 'name', 'onList'].includes(k)), JSON.stringify((pic.pantry ?? []).slice(0, 3)));
 check('foods running low come before the others', pic.pantry.findIndex((p) => p.id === beans.id) < pic.pantry.findIndex((p) => p.id === rice.id));
-check('the watch\'s words for it are in the picture', pic.words.outTitle === "We're out of it" && pic.words.onList === 'On the list' && Boolean(pic.words.noPantry));
+check('the watch\'s words for it are in the picture', pic.words.outTitle === "Out of it" && pic.words.onList === 'On the list' && Boolean(pic.words.noPantry));
 before = await count();
 const pantryBefore = await send('GET', '/api/kitchen/pantry');
 await page.evaluate(([id]) => window.playWatch.send({ kind: 'outOf', id, at: Date.now() }), [rice.id]);

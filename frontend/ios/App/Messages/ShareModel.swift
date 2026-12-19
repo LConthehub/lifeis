@@ -239,16 +239,15 @@ struct Card: Codable, Equatable {
         return c
     }
 
-    /// The card as the message's address: one base64url piece of JSON in the query item "c".
+    /// The card as the message's address: one base64url piece of JSON after "#c=" (the fragment, so a browser never sends it to the web host).
     func url() -> URL? {
         guard let data = try? JSONEncoder().encode(self) else { return nil }
         var text = data.base64EncodedString()
         text = text.replacingOccurrences(of: "+", with: "-")
         text = text.replacingOccurrences(of: "/", with: "_")
         text = text.replacingOccurrences(of: "=", with: "")
-        guard var parts = URLComponents(string: cardBase) else { return nil }
-        parts.queryItems = [URLQueryItem(name: "c", value: text)]
-        return parts.url
+        // In the fragment (after the #), which a browser never sends to the web host.
+        return URL(string: cardBase + "#c=" + text)
     }
 
     /// The kinds a card can be. Anything else is ignored.
@@ -285,8 +284,12 @@ struct Card: Codable, Equatable {
     /// The card in a message's address, or nil when the address is not one of ours, is too long, or is not a card.
     static func from(url: URL) -> Card? {
         guard let parts = URLComponents(url: url, resolvingAgainstBaseURL: false),
-              parts.path == "/card",
-              let value = parts.queryItems?.first(where: { $0.name == "c" })?.value else { return nil }
+              parts.path == "/card" else { return nil }
+        // New cards carry the piece after "#c="; cards sent before had it in the query ("?c="), still read.
+        var found: String? = nil
+        if let fragment = parts.fragment, fragment.hasPrefix("c=") { found = String(fragment.dropFirst(2)) }
+        else { found = parts.queryItems?.first(where: { $0.name == "c" })?.value }
+        guard let value = found else { return nil }
         if value.count > 6000 { return nil }   // before anything is decoded
         var text = value.replacingOccurrences(of: "-", with: "+")
         text = text.replacingOccurrences(of: "_", with: "/")

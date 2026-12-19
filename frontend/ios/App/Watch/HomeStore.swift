@@ -29,7 +29,7 @@ struct HomeMeal: Codable, Equatable, Identifiable {
     var id: String { label + "|" + title }
 }
 
-/// A pantry food, by name only, for "We're out of it". Older pictures do not have these.
+/// A pantry food, by name only, for "Out of it". Older pictures do not have these.
 struct HomePantry: Codable, Equatable, Identifiable {
     let id: Int
     let name: String

@@ -13,7 +13,9 @@
  * timers. Nothing else on the phone schedules a notification. The Android channel is the plugin's own, named "Default".
  *
  * Every one but a cooking timer carries one button, "Later" (action type LATER_TYPE): pressing it, on the lock screen or
- * on a paired watch, shows the same words again an hour on, without opening the app. There is no "Done" button: no
+ * on a paired watch, shows the same words again an hour on. The button briefly opens the app (the "foreground" option),
+ * so the code is sure to run and set the new reminder; a phone may stop an app that is only woken in the background
+ * before it gets that far. There is no "Done" button: no
  * reminder here means exactly one thing finished (a morning covers many things, a prep step has no done state, a
  * routine time covers several steps, and medicines are never done from a notice). The buttons say nothing about the
  * reminder, so they follow the same private wording as the reminder itself. A tap on the words still opens the page.
@@ -137,7 +139,10 @@ async function scheduleRoutines(say) {
 
 /** Tells the phone about the "Later" button. The words are made now, so a change of language is followed. */
 export async function registerButtons() {
-  await LocalNotifications.registerActionTypes({ types: laterButtons(LATER_TYPE, LATER) }).catch(() => {});
+  // `foreground` makes the button open the app on iPhone, so the page's code is sure to run and set the new reminder.
+  // Without it the phone may stop the app before that happens. (On Android a button opens the app anyway.)
+  const types = laterButtons(LATER_TYPE, LATER).map((type) => ({ ...type, actions: type.actions.map((a) => ({ ...a, foreground: true })) }));
+  await LocalNotifications.registerActionTypes({ types }).catch(() => {});
 }
 
 /**
@@ -175,8 +180,8 @@ async function freeLaterId() {
 
 /**
  * What happens at a tap on a reminder or on its button. Called as the app starts, before anything is waited on, because
- * the phone may wake the app only to run this. "Later" shows the reminder again an hour on and opens nothing; a tap on
- * the words opens the page the reminder is about.
+ * the phone may wake the app only to run this. "Later" shows the reminder again an hour on (the app comes to the front for it,
+ * and stays on the page it was on); a tap on the words opens the page the reminder is about.
  */
 export function followReminderTaps(go) {
   LocalNotifications.addListener('localNotificationActionPerformed', ({ actionId, notification }) => {

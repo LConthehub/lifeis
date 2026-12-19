@@ -109,7 +109,7 @@ import { asset, isBrowserDemo } from './browserDemo.js';
 import { CoverScreen, IdleNotice, SignOutPending, useIdleGuard, usePanicKey } from './components/ScreenGuard';
 import CookingView from './components/CookingView';
 import { startWatchHome } from './device/watchHome';
-import { clearSharePicture, setShareCovered, startShareCards } from './device/shareCards';
+import { clearSharePicture, markSessionExpired, setShareCovered, startShareCards } from './device/shareCards';
 import { clearKept, heldRanOut, holdForSignOut, useHeldCooking, wipePlaces } from './cookingKeep';
 import { IDLE_NOTICE, coverState, finishSignOut, hideNowOn, markSignOutPending, onOtherTabs, resetUse, setCoverState, shield, signOutPending, tellOtherTabs } from './screenGuard';
 import { onDevice } from './where';
@@ -235,7 +235,7 @@ export default function App() {
   useEffect(() => {
     // Any "not logged in" answer (the session ran out) goes back to the login page.
     const id = axios.interceptors.response.use((r) => r, (err) => {
-      if (err?.response?.status === 401 && !String(err.config?.url).startsWith('/api/auth/')) { clearChat(); setAuth((a) => ({ ...a, user: null })); }
+      if (err?.response?.status === 401 && !String(err.config?.url).startsWith('/api/auth/')) { markSessionExpired(); clearChat(); setAuth((a) => ({ ...a, user: null })); }   // an expired session keeps the Messages card notes waiting for a retry
       return Promise.reject(err);
     });
     return () => axios.interceptors.response.eject(id);
@@ -258,7 +258,7 @@ export default function App() {
     generation.current += 1;
     // Dishes being cooked stay on the screen after the idle sign-out (held in memory only). Any other way out clears them, and every place kept here.
     if (reason === 'idle') holdForSignOut(); else clearKept();
-    wipePlaces(); clearChat(); clearSharePicture();
+    wipePlaces(); clearChat(); clearSharePicture({ all: true });
     heldNotice.current = reason === 'idle' ? IDLE_NOTICE : '';
     if (server && !device) markSignOutPending();
     const waiting = !device && signOutPending();
@@ -273,7 +273,7 @@ export default function App() {
   // Hide now. With a sign-in: cover, drop what is in memory, and sign out on the server (tried again until it is confirmed).
   // The phone app keeping its own data has no sign-in: it only covers.
   const putUpCover = useCallback((state, device) => {
-    clearKept(); wipePlaces(); clearChat(); setShareCovered(true); clearSharePicture();
+    clearKept(); wipePlaces(); clearChat(); setShareCovered(true); clearSharePicture({ all: true });
     shield.show();
     generation.current += 1;
     flushSync(() => { setNotice(''); setCover(state); if (!device) setAuth({ user: null, setupRequired: false }); });

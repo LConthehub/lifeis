@@ -160,7 +160,7 @@ Cooking (first when a dish is open), Groceries and Today.
   is Apple's dictation, not Life Is listening. The line is queued the same way and added with
   `POST /api/kitchen/grocery`, as if typed.
 - **Today.** Names only, such as "Dinner: Slow Tomato Stew", from `/api/kitchen/plan` for today.
-- **We're out of it** (fourth page, built Dec 18, 2026). Pantry food names only (no amounts), up to 150, foods running
+- **Out of it** (fourth page, built Dec 18, 2026). Pantry food names only (no amounts), up to 150, foods running
   low first, then A to Z, from `/api/kitchen/pantry?look=1`. A tap queues `{ kind: 'outOf', id, at }`; the iPhone page adds
   the food's name with `POST /api/kitchen/grocery`, the same address as a typed line, and changes nothing in the pantry
   (the Pantry page has no single "we're out" button; the Groceries page's running-low button adds every low food). A food
@@ -299,14 +299,14 @@ TestFlight works.
 
 Every reminder the phone makes for itself (the morning, a prep step, a routine time) has one button, "Later". On the
 lock screen, or on a paired Apple Watch while the phone is locked, it shows the same words again an hour on. The
-button is pressed without opening Life Is. But on iPhone the phone may only let Life Is schedule the new reminder
-the next time it gets a moment to run, so the hour may not start at once. This has not been tried on a real iPhone. Cooking timers have no button. There is no "Done" button: no reminder means one single thing
+button opens Life Is for a moment (it is set to run in the foreground on iPhone, because a phone may stop the app
+before it can schedule the new reminder if it is only woken in the background; on Android a button opens the app
+anyway). This has not been tried on a real iPhone. Cooking timers have no button. There is no "Done" button: no reminder means one single thing
 finished, and medicines are never done from a notice. The label is one word and says nothing about the reminder, so
 it is the same in the "counts only" wording. It is all in `frontend/src/device/phoneReminders.js` (action type
 `later`, `showLater`); the listener is added from `main.jsx` before anything is waited on. Walk-through:
 `phone-reminder-buttons`. Not seen on a real phone: check that the button shows on the lock screen and on the watch,
-and that it works with the app closed. On a real iPhone, press Later with Life Is closed and see whether the new
-reminder comes an hour on, or only after the app next runs. On iPhone the button set is registered each time the app opens, so a reminder
+and that it works with the app closed. Press Later on a lock-screen reminder; it comes back an hour later. On iPhone the button set is registered each time the app opens, so a reminder
 made before the first open after an update may show no button until then.
 
 ## Messages cards (built Dec 18, 2026, on branch `watch-extras`)
@@ -406,7 +406,7 @@ household is copied, because it is theirs to send; say if you would rather those
 | The switch | `localStorage` key `lifeis.shareCards` in the app's web view, per phone |
 | The picture (JSON text) | `UserDefaults(suiteName: "group.living.lifeis.app")`, key `sharePicture` |
 | Who voted what | Inside the card itself (the message's address), never on a server |
-| The card | The message's `url`: `https://lifeis.living/card?c=<base64url JSON>`, under about 4000 characters of JSON (longer lists are cut and say "and N more") |
+| The card | The message's `url`: `https://lifeis.living/card#c=<base64url JSON>` (after the `#`, so a browser never sends it to the web host; the older `?c=` form is still read), under about 4000 characters of JSON (longer lists are cut and say "and N more") |
 
 Page side: `frontend/src/device/shareCards.js` (builds the picture when the app starts, when it comes back to the front
 at most once a minute, and when the switch is turned on) and `frontend/src/components/ShareCards.jsx` (the Settings

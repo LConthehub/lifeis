@@ -8,7 +8,7 @@ import { AllSteps, FixAmounts, OneStep, stepsOf } from './CookingDish';
 import UnlockButtons from './UnlockButtons';
 import { PaidNote } from './PaidGate';
 import { t } from '../lang.js';
-import { nothingCooking, onWatch, showOnWatch, watchOffered, watchPicture } from '../device/watchCook';
+import { nothingCooking, onWatch, showOnWatch, takeWatchPending, watchOffered, watchPicture } from '../device/watchCook';
 import { cookVoiceCan, cookVoiceOn, setCookVoiceOn, startCookVoice } from '../device/cookVoice';
 import { forgetPlace, getLayout, heldDishes, keepNow, leaveCooking, readPlace, readPlaces, rememberPlace, setLayout, touchHeld } from '../cookingKeep';
 
@@ -405,25 +405,32 @@ function Cooking({ starts = [], onDone, signedOut = false }) {
   useEffect(() => () => { if (watchOffered()) showOnWatch(nothingCooking()); }, []);
 
   // What the person did on the watch: a step moved there is followed here (the newer place wins), and a step's timer is started.
+  const fromWatch = (m) => {
+    const now = latest.current;
+    const dish = dishesRef.current.find((d) => d.id === Number(m?.id));
+    if (!dish) return;
+    if (m.kind === 'place') {
+      // Not followed (older than what is here, or a step the recipe does not have): the watch is shown what is here again.
+      if (!(Number(m.at) > when(dish.updatedAt)) || !dish.data.steps.some((s) => !s.is_heading && s.position === m.step)) { showOnWatch(now.pictureNow()); return; }
+      const cs = Array.isArray(m.cs) ? m.cs.filter((n) => Number.isInteger(n) && n >= 0).sort((a, b) => a - b) : dish.cs;
+      now.drop(); now.setShowIng(false); now.setActiveId(dish.id);
+      now.change(dish.id, () => ({ step: m.step, cs }), Number(m.at));
+    } else if (m.kind === 'timer') {
+      const step = dish.data.steps.find((s) => !s.is_heading && s.position === m.p);
+      const minutes = dish.recipe?.steps?.[m.p]?.timer_minutes;
+      if (step && minutes) now.cook.start(step.text, minutes, dish.id);
+    }
+  };
+  latest.current.fromWatch = fromWatch;
   useEffect(() => {
     if (signedOut) return undefined;
-    return onWatch((m) => {
-      const now = latest.current;
-      const dish = dishesRef.current.find((d) => d.id === Number(m?.id));
-      if (!dish) return;
-      if (m.kind === 'place') {
-        // Not followed (older than what is here, or a step the recipe does not have): the watch is shown what is here again.
-        if (!(Number(m.at) > when(dish.updatedAt)) || !dish.data.steps.some((s) => !s.is_heading && s.position === m.step)) { showOnWatch(now.pictureNow()); return; }
-        const cs = Array.isArray(m.cs) ? m.cs.filter((n) => Number.isInteger(n) && n >= 0).sort((a, b) => a - b) : dish.cs;
-        now.drop(); now.setShowIng(false); now.setActiveId(dish.id);
-        now.change(dish.id, () => ({ step: m.step, cs }), Number(m.at));
-      } else if (m.kind === 'timer') {
-        const step = dish.data.steps.find((s) => !s.is_heading && s.position === m.p);
-        const minutes = dish.recipe?.steps?.[m.p]?.timer_minutes;
-        if (step && minutes) now.cook.start(step.text, minutes, dish.id);
-      }
-    });
+    return onWatch((m) => latest.current.fromWatch(m), { cooking: true });
   }, [signedOut]);
+  // Things done on the watch while cooking mode was closed are followed once the dishes are here.
+  useEffect(() => {
+    if (signedOut || loading || !watchOffered()) return;
+    takeWatchPending().forEach((m) => latest.current.fromWatch(m));
+  }, [signedOut, loading, dishes]);
 
   // Voice: "Next step" and "Go back", heard on the device itself. Listening stops when the app is hidden and on leaving.
   useEffect(() => { let live = true; if (!signedOut) cookVoiceCan().then((can) => { if (live) { setVoiceCan(can); if (can && cookVoiceOn()) setVoiceOn(true); } }); return () => { live = false; }; }, [signedOut]);

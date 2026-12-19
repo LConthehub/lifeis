@@ -98,7 +98,7 @@ await page.evaluate(() => window.dispatchEvent(new CustomEvent('lifeis-reminders
 const said = await state();
 const named = said.scheduled.filter((n) => n.id >= 2100 && n.id < 2160);
 say('with names on, the routine reminder says its name and still has the button', named.length >= 1 && /Night|Evening/.test(named[0].title) && named[0].actionTypeId === 'later', JSON.stringify(named[0]));
-say('the button is still only "Later"', said.types.every((set) => JSON.stringify(set) === JSON.stringify([{ id: 'later', actions: [{ id: 'later', title: 'Later' }] }])), JSON.stringify(said.types.slice(-1)));
+say('the button is still only "Later"', said.types.every((set) => JSON.stringify(set) === JSON.stringify([{ id: 'later', actions: [{ id: 'later', title: 'Later', foreground: true }] }])), JSON.stringify(said.types.slice(-1)));
 // Two presses of "Later" at the same moment: two notices, two different ids, both in 4000 to 4199.
 const had = (await state()).scheduled.filter((n) => n.id >= 4000).length;
 await page.evaluate((n) => { window.playNotes.press('later', n); window.playNotes.press('later', n); }, { id: first.id, title: first.title, body: first.body, extra: first.extra, actionTypeId: 'later' });

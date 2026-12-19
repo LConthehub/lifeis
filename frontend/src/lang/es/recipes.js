@@ -317,7 +317,7 @@ export default {
   // The watch face (device/watchHome.js).
   '1 more ahead': '1 más por venir',
   '{n} more ahead': '{n} más por venir',
-  "We're out of it": 'Se acabó',
+  "Out of it": 'Se acabó',
   'No project steps to do.': 'No hay pasos de proyectos por hacer.',
   'Nothing in the pantry yet.': 'Aún no hay nada en la despensa.',
   'Fix amounts': 'Corregir cantidades',

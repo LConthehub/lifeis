@@ -555,6 +555,7 @@ export function projects(db: Db, owner: number, clock: Clock = () => new Date())
     },
 
     // ---------- steps ----------
+    // Any change to a step counts as touching the project (Home's "Don't forget" reads projects.updated_at).
 
     /** Add a step at the end of the list. */
     async addStep(projectId: number, text: string | null | undefined): Promise<Project> {
@@ -565,6 +566,7 @@ export function projects(db: Db, owner: number, clock: Clock = () => new Date())
         const have = (await tx.get<{ n: number; last: number | null }>('SELECT COUNT(*) AS n, MAX(position) AS last FROM project_steps WHERE project_id = ?', [projectId]))!;
         if (have.n >= MAX_STEPS) throw new Problem(400, `A project holds ${MAX_STEPS} steps at most`);
         await tx.run('INSERT INTO project_steps (project_id, position, text, done_on, created_at) VALUES (?, ?, ?, NULL, ?)', [projectId, (have.last ?? -1) + 1, words, now()]);
+        await tx.run('UPDATE projects SET updated_at = ? WHERE id = ?', [now(), projectId]);
         return project(tx, projectId);
       });
     },
@@ -576,6 +578,7 @@ export function projects(db: Db, owner: number, clock: Clock = () => new Date())
         const words = clean(text, 300);
         if (!words) throw new Problem(400, 'Say what the step is');
         await tx.run('UPDATE project_steps SET text = ? WHERE id = ?', [words, id]);
+        await tx.run('UPDATE projects SET updated_at = ? WHERE id = ?', [now(), before.project_id]);
         return project(tx, before.project_id);
       });
     },
@@ -585,6 +588,7 @@ export function projects(db: Db, owner: number, clock: Clock = () => new Date())
       return atomic(db, async (tx) => {
         const before = await stepRow(tx, id);
         await tx.run('UPDATE project_steps SET done_on = ? WHERE id = ?', [done ? (before.done_on ?? today()) : null, id]);
+        await tx.run('UPDATE projects SET updated_at = ? WHERE id = ?', [now(), before.project_id]);
         return project(tx, before.project_id);
       });
     },
@@ -602,6 +606,7 @@ export function projects(db: Db, owner: number, clock: Clock = () => new Date())
           [order[at], order[to]] = [order[to]!, order[at]!];
           for (const [position, stepId] of order.entries()) await tx.run('UPDATE project_steps SET position = ? WHERE id = ?', [position, stepId]);
         }
+        await tx.run('UPDATE projects SET updated_at = ? WHERE id = ?', [now(), before.project_id]);
         return project(tx, before.project_id);
       });
     },
@@ -611,6 +616,7 @@ export function projects(db: Db, owner: number, clock: Clock = () => new Date())
       return atomic(db, async (tx) => {
         const before = await stepRow(tx, id);
         await tx.run('DELETE FROM project_steps WHERE id = ?', [id]);
+        await tx.run('UPDATE projects SET updated_at = ? WHERE id = ?', [now(), before.project_id]);
         return project(tx, before.project_id);
       });
     },

@@ -32,3 +32,20 @@
 # Readable crash reports in Play Console (upload mapping.txt with each release).
 -keepattributes SourceFile,LineNumberTable
 -renamesourcefileattribute SourceFile
+
+# SQLCipher: its native library looks up these Java classes by name, so they must keep their names.
+-keep class net.zetetic.** { *; }
+-dontwarn net.zetetic.**
+# The phone database plugin (uses SQLCipher through JNI).
+-keep class com.getcapacitor.community.database.sqlite.** { *; }
+# On-device AI plugin: MediaPipe and LiteRT load native code that finds Java classes by name.
+-keep class ee.forgr.capgo_llm.** { *; }
+-keep class com.google.mediapipe.** { *; }
+-keep class com.google.ai.edge.litertlm.** { *; }
+-keep class com.google.protobuf.** { *; }
+-dontwarn com.google.mediapipe.**
+-dontwarn com.google.ai.edge.litertlm.**
+# Any class with native methods keeps its name and those methods.
+-keepclasseswithmembernames,includedescriptorclasses class * {
+    native <methods>;
+}

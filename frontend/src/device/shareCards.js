@@ -80,7 +80,7 @@ export function setShareCovered(on) {
   const next = Boolean(on);
   if (next === covered) return;
   covered = next;
-  if (covered) clearSharePicture();
+  if (covered) clearSharePicture({ all: true });   // the person chose to hide: everything goes
   else if (typeof window !== 'undefined') window.dispatchEvent(new Event(CHANGED));   // rebuilt once, if anything is running
 }
 export const shareCovered = () => covered;
@@ -117,26 +117,60 @@ export async function shareCardsCan() {
 // Bumped whenever the copy is deleted, so a picture that was still being made is thrown away, not written.
 let epoch = 0;
 
-/** Deletes the copy on this phone. Used when the switch goes off and when the person signs out. */
-export async function clearSharePicture() {
+// True after the server said the session ran out (a 401), until the person signs in again or signs out by choice.
+let sessionExpired = false;
+/** Called by App.jsx when a 401 ends the session. The notes waiting for a retry are kept (they are keyed by the person). */
+export function markSessionExpired() { sessionExpired = true; }
+
+/**
+ * Deletes the copy on this phone. Used when the switch goes off and when the person signs out.
+ * After an expired session the waiting Messages card actions are kept, so they can be tried again after sign-in;
+ * `all: true` (a sign-out the person chose, Hide now, the switch off) removes them too.
+ */
+export async function clearSharePicture({ all = false, keepFor = '' } = {}) {
+  if (all) sessionExpired = false;
+  const keep = sessionExpired && !all;
   epoch += 1;
   details.clear();
   try {
     localStorage.removeItem(MADE_FOR);
-    for (const key of Object.keys(localStorage)) if (key.startsWith(PENDING)) localStorage.removeItem(key);
+    if (!keep) for (const key of Object.keys(localStorage)) if (key.startsWith(PENDING) && key !== `${PENDING}${keepFor}`) localStorage.removeItem(key);
   } catch { /* storage closed */ }
   const p = link();
   if (!p) return;
-  try { await p.clear(); } catch { /* nothing was written */ }
+  try {
+    if (keep && typeof p.takeActions === 'function') {
+      // The phone's clear() also removes the notes the Messages app left. Take them first and keep them with the others.
+      let taken = [];
+      try { taken = (await p.takeActions())?.actions; } catch { /* nothing to take */ }
+      if (Array.isArray(taken)) {
+        const by = new Map();
+        for (const a of taken.slice(-MOST_PENDING)) {
+          if (a && typeof a.who === 'string' && a.who && (a.kind === 'planMeal' || a.kind === 'groceryDone')) by.set(a.who, [...(by.get(a.who) ?? []), a]);
+        }
+        for (const [who, more] of by) {
+          let list = [];
+          try { const old = JSON.parse(localStorage.getItem(`${PENDING}${who}`) ?? '[]'); if (Array.isArray(old)) list = old; } catch { /* none */ }
+          try { localStorage.setItem(`${PENDING}${who}`, JSON.stringify([...list, ...more].slice(-MOST_PENDING))); } catch { /* not kept */ }
+        }
+      }
+    }
+    await p.clear();
+  } catch { /* nothing was written */ }
 }
 
 export function setShareCardsOn(on) {
   try { if (on) localStorage.setItem(KEY, 'on'); else localStorage.removeItem(KEY); } catch { return; /* storage closed: stays off */ }
-  if (!on) clearSharePicture();
+  if (!on) clearSharePicture({ all: true });
   if (typeof window !== 'undefined') window.dispatchEvent(new Event(CHANGED));
 }
 
-const cut = (words, most) => { const s = String(words ?? '').replace(/\s+/g, ' ').trim(); return s.length > most ? `${s.slice(0, most - 1)}…` : s; };
+// Counted and cut by what a person sees as one character (emoji and accents), like the Messages extension does.
+const letters = (s) => {
+  try { if (typeof Intl !== 'undefined' && Intl.Segmenter) return Array.from(new Intl.Segmenter(undefined, { granularity: 'grapheme' }).segment(s), (x) => x.segment); } catch { /* use the fallback */ }
+  return [...s];
+};
+const cut = (words, most) => { const s = String(words ?? '').replace(/\s+/g, ' ').trim(); const all = letters(s); return all.length > most ? `${all.slice(0, most - 1).join('')}…` : s; };
 const pad = (n) => String(n).padStart(2, '0');
 const dayText = (d) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
 
@@ -290,6 +324,7 @@ export async function buildPicture(who = null) {
  */
 export function startShareCards({ putAway = true, userId = 'none' } = {}) {
   if (!link()) return () => {};
+  sessionExpired = false;   // someone is signed in again
   const who = stampFor(userId);
   let stopped = false;
   let lastAt = 0;
@@ -325,7 +360,7 @@ export function startShareCards({ putAway = true, userId = 'none' } = {}) {
   /** Tonight's dinner: the same request the Week page's "add a meal" makes (POST /api/kitchen/plan). */
   async function planMeal(action) {
     const whole = String(action.title ?? '').replace(/\s+/g, ' ').trim();
-    if (!whole || whole.length > 40) return;   // the Messages app cuts a title to 40 before it shows it: a longer one is not from it
+    if (!whole || letters(whole).length > 40) return;   // the Messages app cuts a title to 40 before it shows it: a longer one is not from it
     const title = whole;
     const today = dayText(new Date());
     // The recipe id only means something in the sender's Life Is: use it only when this person has that recipe with that title.
@@ -433,11 +468,11 @@ export function startShareCards({ putAway = true, userId = 'none' } = {}) {
   // First, whatever an earlier start left is dealt with: nothing is kept with the switch off, and a copy made for another
   // person is deleted BEFORE this person's is built (if the build fails, none is left).
   (async () => {
-    if (!shareCardsOn()) await clearSharePicture();
+    if (!shareCardsOn()) await clearSharePicture({ all: true });
     else {
       let made = null;
       try { made = localStorage.getItem(MADE_FOR); } catch { /* unknown */ }
-      if (made !== who) await clearSharePicture();
+      if (made !== who) await clearSharePicture({ keepFor: who });   // this person's own waiting notes stay
     }
     ready = true;
     if (stopped) return;
