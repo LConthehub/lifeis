@@ -1202,6 +1202,31 @@ it('the tax rate, trip budget, and foods marked taxable or a treat go out, and t
   expect((await shopping(db, bob, clock).summary()).lines.find((l) => l.id === line.id)).toMatchObject({ taxable: true, treat: true });
 });
 
+it('off budget marks go out and come back, for a food and for a line that is not food; an older file without the column still comes in', async () => {
+  const cook = kitchen(db, ana, clock);
+  const mine = shopping(db, ana, clock);
+  await cook.addGrocery({ label: 'Birthday candles' });
+  const food = (await cook.listGrocery()).find((g) => g.label === 'Birthday candles')!;
+  await mine.setMarks(food.id, { off_budget: true });
+  await cook.addGroceryOnce({ label: 'AAA batteries' });
+  const batteries = (await cook.listGrocery()).find((g) => g.label === 'AAA batteries')!;
+  await mine.setMarks(batteries.id, { off_budget: true });
+  const zip = (await exportEverything(db, ana, clock)).bytes;
+  const { files } = await splitDownload(zip);
+  expect(files['food-marks.csv']).toContain('Off budget');
+  expect(files['food-marks.csv']).toMatch(/Birthday candles,no,no,yes/);
+  expect(files['grocery-list.csv']).toMatch(/AAA batteries.*yes/);
+  const done = await bringIn(bob, zip, ['grocery']);
+  for (const kind of done.kinds) expect(kind.ok, `${kind.key}: ${kind.problem}`).toBe(true);
+  const offFor = async (label: string) => (await db.get<{ off: number }>('SELECT CASE WHEN g.ingredient_id IS NULL THEN g.off_budget ELSE i.off_budget END AS off FROM grocery g LEFT JOIN ingredients i ON i.id = g.ingredient_id WHERE g.owner_id = ? AND g.label = ?', [bob, label]))!.off;
+  expect(await offFor('AAA batteries')).toBe(1);
+  expect(await offFor('Birthday candles')).toBe(1);
+  // Without the column (a file from before) the lines still come in, not marked.
+  const old = await bringInDownload(db, bob, { 'grocery-list.csv': 'What,Amount,Unit,Notes,From the week’s meals,Got it\r\nOld soap,,,,,\r\n' }, ['grocery'], clock);
+  for (const kind of old.kinds) expect(kind.ok, `${kind.key}: ${kind.problem}`).toBe(true);
+  expect(await offFor('Old soap')).toBe(0);
+});
+
 it('a room map goes out and comes back: the grid, and the boxes each spot takes; a second time adds nothing; an older download still comes in', async () => {
   const mine = inventory(db, ana, clock);
   const room = (await db.run('INSERT INTO places (owner_id, parent_id, name, created_at) VALUES (?, NULL, ?, ?)', [ana, 'Garage', 'now'])).lastId;

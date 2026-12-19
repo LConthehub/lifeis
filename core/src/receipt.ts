@@ -190,9 +190,11 @@ export function tieToList(items: { text: string }[], lines: { id: number; label:
  * untied. It is tied to the same list line when that line asks for more than are tied to it so far ("2 cans"), so the
  * count can be checked. Nothing else changes.
  */
-export function tieCounts(items: { text: string }[], lines: { id: number; label: string; count: number | null }[], ties: Tie[]): Tie[] {
+export function tieCounts(items: { text: string; quantity?: number | null }[], lines: { id: number; label: string; count: number | null }[], ties: Tie[]): Tie[] {
   const out = ties.map((t) => ({ ...t }));
-  const tied = (id: number) => out.filter((t) => t.id === id).length;
+  // What is tied so far counts by how many each receipt line rang up ("2 @ 1.00"), one when it says nothing.
+  const many = (index: number) => { const q = items[index]?.quantity; return q != null && Number.isInteger(q) && q >= 1 ? q : 1; };
+  const tied = (id: number) => out.reduce((sum, t) => (t.id === id ? sum + many(t.index) : sum), 0);
   items.forEach((item, index) => {
     if (out[index]!.id !== null) return;
     let best: { id: number; score: number } | null = null;

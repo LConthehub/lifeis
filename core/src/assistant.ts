@@ -164,7 +164,7 @@ export type LookedUp = { tool: string; asked: Record<string, unknown>; returned:
 /** One part of an answer and where it came from: their records, or the model's general knowledge. */
 export type AnswerPart = { from: 'records' | 'general'; text: string };
 /** A list only part of which was looked at for an answer. Plain code counts it, so the page can say so whatever the model said. */
-export type Cut = { where: string; shown: number; total: number };
+export type Cut = { where: string; shown: number; total: number; capped?: boolean };
 export type Answer = { answer: string; parts?: AnswerPart[]; sources?: AnswerSource[]; doubts?: Doubts; cut?: Cut[]; given: Record<string, unknown>; suggestions?: Suggestion[] };
 export const SHOW_PLACES = ['home', 'everywhere', 'nowhere', 'hidden'] as const;
 export type Show = typeof SHOW_PLACES[number];
@@ -785,7 +785,7 @@ export function assistant(db: Db, owner: number, clock: Clock = () => new Date()
       async run(input, reach) {
         const days = typeof input.days === 'number' && Number.isFinite(input.days) ? Math.max(0, Math.min(30, Math.round(input.days))) : 5;
         const today = todayOf(clock);
-        const found = await kitchen(db, owner, clock).useItUp(days, 12);
+        const found = await kitchen(db, owner, clock).useItUp(days, 200);
         // Only recipes the assistant may name: not those copied from a book.
         const mine = new Set((await recipeList(reach)).map((r) => r.id));
         const meals = await mealList(reach, today, addDays(today, 6));
@@ -881,7 +881,7 @@ export function assistant(db: Db, owner: number, clock: Clock = () => new Date()
             const said = await callTool(db, clock, live, info.name, args);
             let data: unknown;
             try { data = JSON.parse(said) as unknown; } catch { return said; }
-            return data && typeof data === 'object' && !Array.isArray(data) ? paged(data as Record<string, unknown>, start) : data;
+            return data && typeof data === 'object' && !Array.isArray(data) ? paged(data as Record<string, unknown>, start, info.name) : data;
           } };
       }
       // A tool that adds, changes or removes only becomes a suggestion; the person's Yes runs it (doTool).
@@ -905,16 +905,24 @@ export function assistant(db: Db, owner: number, clock: Clock = () => new Date()
     return [...shared, ...TOOLS.filter((t) => (t.area === null ? k.areas.length > 0 || t.name !== 'get_everywhere' : [t.area].flat().some((a) => k.areas.includes(a))))];
   }
 
+  /** How many of a list each connector look-up gives at most (core/src/connector.ts cuts them there). */
+  const CONNECTOR_CAPS: Record<string, { key: string; most: number; nested?: string }> = {
+    find_recipes: { key: 'recipes', most: 60 }, get_projects: { key: 'projects', most: 40 }, get_lists: { key: 'lists', most: 40 },
+    get_wishlist: { key: 'wishlists', most: 100, nested: 'wishes' }, get_jottings: { key: 'jottings', most: 300 },
+  };
   /** What `paged` worked out for an answer, so what is left after it is shortened to fit can still be counted. */
   const paging = new WeakMap<object, { key: string; from: number; total: number }>();
   /** The main list of an answer, one page of it, with its total and where the next page starts. */
-  function paged(data: Record<string, unknown>, start: unknown): Record<string, unknown> {
+  function paged(data: Record<string, unknown>, start: unknown, tool = ''): Record<string, unknown> {
     const lists = Object.entries(data).filter((e): e is [string, unknown[]] => Array.isArray(e[1]) && e[1].length > 0).sort((a, b) => JSON.stringify(b[1]).length - JSON.stringify(a[1]).length);
     const main = lists[0];
     if (!main) return data;
     const { items, total, first, last, more } = pageOf(main[1], start, ROOM);
-    const out = { ...data, [main[0]]: items, total, first, last, ...(more ? { more } : {}) };
-    paging.set(out, { key: main[0], from: first > 0 ? first - 1 : 0, total });
+    // The connector's own tools stop at a fixed number. A list that is exactly that long may well have more behind it.
+    const cap = CONNECTOR_CAPS[tool];
+    const capped = Boolean(cap && (cap.nested ? main[1].some((p) => Array.isArray((p as Record<string, unknown>)[cap.nested!]) && ((p as Record<string, unknown>)[cap.nested!] as unknown[]).length >= cap.most) : main[0] === cap.key && main[1].length >= cap.most));
+    const out = { ...data, [main[0]]: items, total, first, last, ...(more ? { more } : {}), ...(capped ? { capped: true, note: `This look-up shows at most ${cap!.most} here, so there may be more. Do not give a full count.` } : {}) };
+    paging.set(out, { key: main[0], from: last - items.length, total });
     return out;
   }
   /** After an answer was made to fit, the page it really holds. */
@@ -938,6 +946,10 @@ export function assistant(db: Db, owner: number, clock: Clock = () => new Date()
       if (typeof shown !== 'number' || typeof total !== 'number') return;
       pages.set(key, { where, shown: Math.max(shown, pages.get(key)?.shown ?? 0), total });
     };
+    // A list cut at the connector's own limit: the real total is not known, so it counts as cut short.
+    const atLeast = (key: string, where: string, shown: unknown) => {
+      if (typeof shown === 'number') pages.set(key, { where, shown, total: shown + 1, capped: true });
+    };
     return {
       get read() { return read; },
       found,
@@ -957,7 +969,9 @@ export function assistant(db: Db, owner: number, clock: Clock = () => new Date()
           read = true;
           found.push({ where: WHERE[name]!, returned });
           const page = returned as { last?: number; total?: number };
-          count(`${name} ${JSON.stringify({ ...input, start: undefined })}`, WHERE[name]!, page.last, page.total);
+          const key = `${name} ${JSON.stringify({ ...input, start: undefined })}`;
+          count(key, WHERE[name]!, page.last, page.total);
+          if ((returned as { capped?: boolean }).capped && typeof page.last === 'number' && page.last >= (page.total ?? 0)) atLeast(key, WHERE[name]!, page.last);
         }
       },
     };

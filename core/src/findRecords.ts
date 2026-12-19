@@ -19,10 +19,16 @@ export function readSearch(search: string): Search {
   return { words: words(limit ? search.replace(limit[0], ' ') : search).filter((w) => !FILLER.has(w)), maxMinutes };
 }
 
-/** Every word has to begin a word somewhere in the item, in any order. So "watched" does not find "unwatched". */
+/** Whether `w` is somewhere in `h`, but not just after a "not" prefix: "watched" is not in "unwatched". */
+const inside = (h: string, w: string) => { const at = h.indexOf(w); return at >= 0 && !['un', 'non', 'dis'].includes(h.slice(0, at)); };
+
+/**
+ * Every word has to be found in the item, in any order. A word starts a word ("watch" finds "watched"); one of 3 letters or
+ * more is also found inside a word ("man" finds "Batman", "cake" finds "Cheesecake"). So "watched" does not find "unwatched".
+ */
 export function hasAll(wanted: string[], ...texts: (string | null | undefined)[]): boolean {
   const have = texts.flatMap((t) => words(t ?? ''));
-  return wanted.every((w) => have.some((h) => h.startsWith(w)));
+  return wanted.every((w) => have.some((h) => h.startsWith(w) || (w.length >= 3 && inside(h, w))));
 }
 
 /** The most items one look-up hands over. */

@@ -69,3 +69,15 @@ it('a battery line is household, not food, in English and Spanish', async () => 
   const { snapRule } = await import('../src/snap.ts');
   for (const label of ['AA batteries', '9V batteries', 'CR2032 batteries', 'Pilas AA', 'Pilas CR2032']) expect(snapRule(label)).toBe('no');
 });
+
+it('checking off a battery line puts nothing in the pantry and makes no food', async () => {
+  const foods = async () => (await db.get<{ n: number }>('SELECT COUNT(*) AS n FROM ingredients'))!.n;
+  const before = await foods();
+  const added = await k.addGroceryOnce({ label: 'AAA batteries', quantity: 2 });
+  const line = added.items.find((i) => i.label === 'AAA batteries')!;
+  expect((await db.get<{ ingredient_id: number | null }>('SELECT ingredient_id FROM grocery WHERE id = ?', [line.id]))!.ingredient_id).toBeNull();
+  const ticked = await k.checkOff(line.id, { done: true, put_away: true });
+  expect(ticked.put_away).toBeNull();
+  expect((await k.listPantry()).items).toHaveLength(0);
+  expect(await foods()).toBe(before);
+});

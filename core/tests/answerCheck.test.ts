@@ -62,6 +62,14 @@ it('names where a records answer came from', () => {
   expect(checkAnswer([{ from: 'general', text: 'Eggs freeze well.' }], looked, 'q').sources).toEqual([]);
 });
 
+it('a general tip with "you have to" is not about their things, and page names are not records', () => {
+  const general = (text: string) => checkAnswer([{ from: 'general', text }], looked, 'q').doubts.claim;
+  expect(general('You have to boil them 9 minutes.')).toBe(false);
+  expect(general("You've got to let it rest first.")).toBe(false);
+  expect(general('You have basil, so add that.')).toBe(true);
+  expect(records('You can fix that in Settings, or on the Collection page.').names).toEqual([]);
+  expect(records('- Use up the spinach first\n- Add a whole shelf from Jottings').names).toEqual([]);
+});
 // ---------- long casual chats ----------
 
 let db: Db;

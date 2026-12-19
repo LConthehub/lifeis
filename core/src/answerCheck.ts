@@ -23,7 +23,13 @@ const PLAIN = new Set(('a an the and or of to for with some any all your you my 
   'breakfast lunch dinner snack meal ' +
   'cup tbsp tsp lb oz g kg ml l pound ounce can jar box bag bunch clove slice pack roll dozen half quarter ' +
   'pantry fridge freezer grocery shopping list wanted media recipe film movie show book music game thing project calendar event spending budget category ' +
-  'total planned spent left busy free note tip idea option ready use soon first second third last next tv dvd cd vhs blu ray dollar cent').split(' '));
+  'total planned spent left busy free note tip idea option ready use soon first second third last next tv dvd cd vhs blu ray dollar cent ' +
+  // Life Is's own pages and buttons: advice names them, and they are never a record.
+  'collection settings setting jottings jotting wishlist wishlists shelf shelves whole photo photos button page pages menu home things projects lists kitchen household ' +
+  'recipes pantry meals plan reminders reminder checkup checkups chores pets pet medicines wallet documents family people maps backup backups sharing privacy search scan add edit save delete ' +
+  'read without ai spines device guide help assistant ask yes tap open choose pick turn off on').split(' '));
+/** Words that start an instruction, not a name: a list line that opens with one is advice. */
+const ADVICE = new Set('use make try add buy check put cook eat keep freeze plan finish start take get move open ask set tap choose pick turn go see look remember save skip swap cut boil bake roast stir mix wash store label write read'.split(' '));
 
 const plain = (w: string) => /^\d+(st|nd|rd|th)?$/.test(w) || PLAIN.has(w);
 /** A name without the amounts and filler around it: "6 eggs" is "egg". Empty when nothing is left to check. */
@@ -55,7 +61,7 @@ function namesIn(text: string): { name: string; said: string }[] {
     // A short list line with nothing in bold is read as a name: its words up to a dash, colon, comma or bracket.
     if (item && !item.includes('**')) {
       const head = item.split(/\s+[-–—]\s+|[:(,]/)[0]!.trim();
-      if (head && head.split(/\s+/).length <= 6) found.push({ name: head.replace(/[.!?]+$/, ''), said: line });
+      if (head && head.split(/\s+/).length <= 6 && !ADVICE.has(head.split(/\s+/)[0]!.toLowerCase())) found.push({ name: head.replace(/[.!?]+$/, ''), said: line });
     }
     for (const said of sentences(item ?? line)) {
       for (const m of said.matchAll(/\*\*([^*]+)\*\*|["“]([^"”]{2,80})["”]/g)) found.push({ name: (m[1] ?? m[2])!.replace(/[:.!?,]+$/, ''), said });
@@ -68,7 +74,7 @@ function namesIn(text: string): { name: string; said: string }[] {
   return found;
 }
 
-const CLAIM = /\b(you have|you've got|you own|you already have|you planned|you spent|in your (pantry|fridge|freezer|collection|library|records|kitchen)|on your (\w+ ){0,2}(list|calendar|plan))\b/i;
+const CLAIM = /\b(you have(?! (?:to|got to|had better)\b)|you've got(?! to\b)|you own|you already have|you planned|you spent|in your (pantry|fridge|freezer|collection|library|records|kitchen)|on your (\w+ ){0,2}(list|calendar|plan))\b/i;
 const MAYBE = /\b(if|when|whether|unless|once|do you|in case)\b/i;
 
 /**

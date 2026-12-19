@@ -470,8 +470,8 @@ async function gather(q: Queries, owner: number, today: string, out: Out): Promi
   out.csv('week-templates.csv', ['Week', 'Day of the week', 'Meal', 'Meal name', 'Any time', 'Recipe', 'Or something else', 'Servings', 'Leftover', 'Note'], savedWeeks);
   out.csv('aisle-order.csv', ['Aisle'], (await ownAisleOrderOf(q, owner)).map((a) => [a]));
   // Foods marked taxable or a treat for the shopping trip's tax and treat money.
-  out.csv('food-marks.csv', ['Food', 'Taxable', 'Treat'],
-    (await all('SELECT name, taxable, treat FROM ingredients WHERE HOUSE(owner_id) AND (taxable = 1 OR treat = 1) ORDER BY name COLLATE NOCASE, id')).map((f) => [str(f.name), yes(f.taxable), yes(f.treat)]));
+  out.csv('food-marks.csv', ['Food', 'Taxable', 'Treat', 'Off budget'],
+    (await all('SELECT name, taxable, treat, off_budget FROM ingredients WHERE HOUSE(owner_id) AND (taxable = 1 OR treat = 1 OR off_budget = 1) ORDER BY name COLLATE NOCASE, id')).map((f) => [str(f.name), yes(f.taxable), yes(f.treat), yes(f.off_budget)]));
   out.csv('food-suggestions.csv', ['Name'],
     (await q.all<R>('SELECT name FROM food_suggestions WHERE owner_id = ? ORDER BY name COLLATE NOCASE, id', [owner])).map((s) => [str(s.name)]));
   // The days a recipe was cooked, with the short line added each time.
@@ -489,9 +489,9 @@ async function gather(q: Queries, owner: number, today: string, out: Out): Promi
     (await all(`SELECT r.title AS recipe, p.step, p.servings, p.checked_ingredients, p.checked_steps, m.day, m.meal, p.client_at
       FROM cooking_places p JOIN recipes r ON r.id = p.recipe_id LEFT JOIN meal_plan m ON m.id = p.meal_plan_id WHERE p.owner_id = ? ORDER BY p.client_at, r.id`))
       .map((p) => [str(p.recipe), str(p.step), str(p.servings), numbersText(p.checked_ingredients), numbersText(p.checked_steps), str(p.day), str(p.meal), new Date(p.client_at as number).toISOString()]));
-  out.csv('grocery-list.csv', ['What', 'Amount', 'Unit', 'Notes', 'From the week’s meals', 'Got it'],
-    (await all('SELECT label, quantity, unit, note, from_plan, done FROM grocery WHERE HOUSE(owner_id) ORDER BY done, id'))
-      .map((g) => [str(g.label), str(g.quantity), str(g.unit), str(g.note), yes(g.from_plan), yes(g.done)]));
+  out.csv('grocery-list.csv', ['What', 'Amount', 'Unit', 'Notes', 'From the week’s meals', 'Got it', 'Off budget'],
+    (await all('SELECT label, quantity, unit, note, from_plan, done, off_budget FROM grocery WHERE HOUSE(owner_id) ORDER BY done, id'))
+      .map((g) => [str(g.label), str(g.quantity), str(g.unit), str(g.note), yes(g.from_plan), yes(g.done), yes(g.off_budget)]));
   // Things kept off the list for the next trip, with the day a sale ends when one was typed (a deal from the savings book is read again, not kept).
   out.csv('next-trip.csv', ['What', 'Amount', 'Unit', 'Notes', 'Sale ends'],
     (await all('SELECT label, quantity, unit, note, sale_until FROM next_trip_items WHERE HOUSE(owner_id) ORDER BY id'))
@@ -1164,7 +1164,7 @@ const FILE_ABOUT: [string, string][] = [
   ['meal-names.csv', 'Your own meal names (such as Meal prep), each with its time of day, in your order.'],
   ['week-templates.csv', 'The weeks you saved, one row for each meal in each week.'],
   ['aisle-order.csv', 'The order you walk the aisles of a store in, first to last.'],
-  ['food-marks.csv', 'Foods you marked as taxable or as a treat, for the tax and treat money on a shopping trip.'],
+  ['food-marks.csv', 'Foods you marked as taxable, as a treat or as off budget, for the tax and treat money on a shopping trip.'],
   ['food-suggestions.csv', 'Names Life Is offers while you type a food. They are not foods until you pick one.'],
   ['recipe-cooked.csv', 'Cooked it: each day a recipe was cooked, with the short line you added (less salt, the kids ate it all).'],
   ['cooking-step-fixes.csv', 'Cooking mode: for a recipe step you fixed, the ingredients it uses and how much, in your words. A step is named by its words, in lower case. A row with no ingredient says the step uses none.'],
@@ -2023,8 +2023,10 @@ ${labelKey(book.normal(cellOf(row, 'To place')))}`);
       const done = yesOf(cellOf(row, 'Got it')) ? 1 : 0;
       if (seen.take(`${labelKey(label)}\n${done}`)) { d.already += 1; continue; }
       const quantity = numberOf(cellOf(row, 'Amount'));
-      await c.tx.run('INSERT INTO grocery (owner_id, ingredient_id, label, quantity, unit, note, from_plan, done, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)',
-        [c.owner, await ingredientFor(c.tx, c.owner, label), label, quantity, units.canonical(clean(cellOf(row, 'Unit'), 20)), clean(row.notes, 500), yesOf(cellOf(row, 'From the week’s meals')) ? 1 : 0, done, c.at]);
+      // A line kept out of the budget by its own mark is not a food: it has no ingredient (a food's mark is in food-marks.csv).
+      const off = yesOf(cellOf(row, 'Off budget')) ? 1 : 0;
+      await c.tx.run('INSERT INTO grocery (owner_id, ingredient_id, label, quantity, unit, note, from_plan, done, off_budget, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
+        [c.owner, off ? null : await ingredientFor(c.tx, c.owner, label), label, quantity, units.canonical(clean(cellOf(row, 'Unit'), 20)), clean(row.notes, 500), yesOf(cellOf(row, 'From the week’s meals')) ? 1 : 0, done, off, c.at]);
       d.fresh += 1;
     }
     // What was kept for the next trip (a food already kept is left alone).
@@ -2050,9 +2052,10 @@ ${labelKey(book.normal(cellOf(row, 'To place')))}`);
       const name = clean(cellOf(row, 'Food'), 120);
       const taxable = yesOf(cellOf(row, 'Taxable')) ? 1 : 0;
       const treat = yesOf(cellOf(row, 'Treat')) ? 1 : 0;
-      const id = name && (taxable || treat) ? await ingredientFor(c.tx, c.owner, name) : null;
+      const off = yesOf(cellOf(row, 'Off budget')) ? 1 : 0;
+      const id = name && (taxable || treat || off) ? await ingredientFor(c.tx, c.owner, name) : null;
       if (id === null) continue;
-      await c.tx.run('UPDATE ingredients SET taxable = MAX(taxable, ?), treat = MAX(treat, ?) WHERE id = ?', [taxable, treat, id]);
+      await c.tx.run('UPDATE ingredients SET taxable = MAX(taxable, ?), treat = MAX(treat, ?), off_budget = MAX(off_budget, ?) WHERE id = ?', [taxable, treat, off, id]);
       marked += 1;
     }
     const taken = new Set([
@@ -2068,7 +2071,7 @@ ${labelKey(book.normal(cellOf(row, 'To place')))}`);
       await c.tx.run('INSERT INTO food_suggestions (owner_id, name, key, created_at) VALUES (?, ?, ?, ?)', [c.owner, name, key, c.at]);
       suggested += 1;
     }
-    if (marked > 0) d.note = `${marked} food${marked === 1 ? '' : 's'} marked taxable or a treat brought in`;
+    if (marked > 0) d.note = `${marked} food${marked === 1 ? '' : 's'} marked taxable, a treat or off budget brought in`;
     if (suggested > 0) d.note = [d.note, `${suggested} name${suggested === 1 ? '' : 's'} offered while typing brought in`].filter(Boolean).join('; ');
     return d;
   },
