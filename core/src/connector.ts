@@ -346,20 +346,26 @@ const TOOLS: ToolDef[] = [
     inputSchema: object({
       query: { type: 'string', description: 'Words to look for in a title or an ingredient. AND, OR and NOT (in capitals), +word, -word to leave one out, and "quotes" for words that go together all work.' },
       go_to_only: { type: 'boolean', description: "Only the household's go-to recipes" },
+      max_minutes: { type: 'integer', minimum: 1, description: 'Only recipes that take this many minutes or less to make (preparing and cooking). Those with no time set are left out, and counted as with_no_time_set.' },
     }),
     async run({ db, clock, live, today }, args) {
       const query = text(args, 'query', 100);
       if (args.go_to_only !== undefined && typeof args.go_to_only !== 'boolean') throw new Problem(400, '"go_to_only" is true or false');
-      const found = (await kitchen(db, live.owner, clock).listRecipes({ q: query, goTo: args.go_to_only === true, outward: true })).slice(0, 60);
+      if (args.max_minutes !== undefined && (typeof args.max_minutes !== 'number' || !Number.isInteger(args.max_minutes) || args.max_minutes < 1)) throw new Problem(400, '"max_minutes" is a whole number of minutes');
+      const limit = typeof args.max_minutes === 'number' ? args.max_minutes : null;
+      const minutesOf = (r: { prep_minutes: number | null; cook_minutes: number | null }) => (r.prep_minutes === null && r.cook_minutes === null ? null : (r.prep_minutes ?? 0) + (r.cook_minutes ?? 0));
+      const every = await kitchen(db, live.owner, clock).listRecipes({ q: query, goTo: args.go_to_only === true, outward: true });
+      const untimed = limit === null ? 0 : every.filter((r) => minutesOf(r) === null).length;
+      const found = (limit === null ? every : every.filter((r) => { const m = minutesOf(r); return m !== null && m <= limit; })).slice(0, 60);
       const lines = found.length === 0 ? [] : await db.all<{ recipe_id: number; part: string; text: string }>(
         `SELECT recipe_id, part, text FROM recipe_lines WHERE recipe_id IN (${found.map(() => '?').join(',')}) AND is_heading = 0 ORDER BY recipe_id, sort_order`, found.map((r) => r.id));
       const recipes = found.map((r) => ({
         id: r.id, title: r.title, ...(r.go_to ? { household_go_to: true } : {}), ...(r.tags.length ? { tags: r.tags.join(', ') } : {}), ...(r.description ? { description: r.description.slice(0, 300) } : {}),
-        ...(r.servings !== null ? { servings: r.servings } : {}),
+        ...(r.servings !== null ? { servings: r.servings } : {}), ...(minutesOf(r) !== null ? { minutes: minutesOf(r) } : {}),
         ingredients: lines.filter((l) => l.recipe_id === r.id && l.part === 'ingredients').map((l) => l.text).slice(0, 40),
         ...(found.length <= 3 || (query !== null && labelKey(r.title) === labelKey(query)) ? { steps: lines.filter((l) => l.recipe_id === r.id && l.part === 'steps').map((l) => l.text).slice(0, 40) } : {}),
       }));
-      return { text: answer(today, { recipes }), what: query ? `Looked up recipes for "${query}"` : 'Looked through the recipes' };
+      return { text: answer(today, { recipes, ...(untimed ? { with_no_time_set: untimed } : {}) }), what: query ? `Looked up recipes for "${query}"` : 'Looked through the recipes' };
     },
   },
   {
