@@ -849,12 +849,13 @@ export function upkeep(db: Db, viewer: number, clock: Clock = () => new Date()) 
       const wanted = only ? new Set(only.map(labelKey)) : null;
       const have = new Set((await rows(db)).map((r) => labelKey(r.name)));
       const out: SetAdded = { set: set.name, added: 0, already: 0, added_names: [], already_names: [] };
-      // Cleaning is made for the rooms the person has, and `only` names its jobs without the room ("Mop the floor" in every room picked).
+      // Cleaning is made for the rooms the person has.
       const cleaning = slug === 'cleaning';
       const list = cleaning ? cleaningJobs(today(), rooms) : set.jobs.map((j) => ({ ...j, base: j.name, tag: null, points: null }));
       if (cleaning && list.length === 0) throw new Problem(400, 'Pick at least one room');
       for (const j of list) {
-        if (wanted && !wanted.has(labelKey(j.base ?? j.name))) continue;
+        // A cleaning job can be named without its room (every room picked), or as room/job ("kitchen/Mop the floor").
+        if (wanted && !wanted.has(labelKey(j.base ?? j.name)) && !(cleaning && 'room' in j && wanted.has(labelKey(`${j.room}/${j.base}`)))) continue;
         if (have.has(labelKey(j.name))) { out.already_names.push(j.name); continue; }
         const { base: _base, tag, ...input } = j;
         const made = await this.create({ ...input, points: j.points ?? null });
