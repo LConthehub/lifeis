@@ -74,7 +74,7 @@ export default function ThemePicker() {
               {/* A tiny flat sample in the theme's own colors and fonts: its bar, a heading and a box. */}
               <span aria-hidden="true" className="block overflow-hidden rounded-lg ring-1 ring-black/10" style={{ background: c.page }}>
                 <span className="block px-2 py-1 text-[11px] font-bold" style={{ background: c.bar, color: c.barText, fontFamily: x.display }}>{t('Life is')}</span>
-                <span className="block px-2 pt-1 text-[13px] font-extrabold leading-tight" style={{ color: c.title, fontFamily: x.display }}>Aa</span>
+                <span className="block px-2 pt-1 text-2xl font-extrabold leading-none" style={{ color: c.title, fontFamily: x.display }}>Aa</span>
                 <span className="mx-2 mb-2 mt-1 block h-3 rounded" style={{ background: c.box }} />
               </span>
               <span className="text-xs text-gray-600 dark:text-life-200">{x.free ? t('Free') : t('With the unlock')}</span>

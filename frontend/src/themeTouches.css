@@ -32,7 +32,7 @@
   html[data-theme] [data-stripe] { display: none; }
   /* Words on the bars take the theme's bar color. `white` is a variable inside the bars only; anything that pops up
      from them on its own card keeps true white. */
-  html[data-theme] :is(header, nav.bg-life-bar, .bg-life-bar) { --c-white: var(--t-bar-text); }
+  html[data-theme] :is(header, nav.bg-life-bar, .bg-life-bar) { --c-white: var(--t-bar-text); --c-avocado-100: var(--t-mark-rgb); }
   html[data-theme] :is(header, .bg-life-bar) :is(.bg-card, [role='dialog'], dialog) { --c-white: 255 255 255; }
   /* The spot you are on in the bottom menu: the theme's mark, with the bar's color for its icon. */
   html[data-theme] nav.bg-life-bar a[aria-current='page'] { color: var(--t-mark); }
@@ -109,9 +109,9 @@
     background: radial-gradient(70% 40% at 75% 30%, rgba(255, 255, 255, 0.05), transparent), radial-gradient(60% 30% at 20% 85%, rgba(255, 255, 255, 0.04), transparent), var(--look-box);
   }
   html[data-theme='school'] header { border-bottom: 5px solid color-mix(in srgb, var(--t-bar), #000 25%); }
-  /* Heart: a teacher's mark on the page's first box heading. */
-  html[data-theme='school'] [data-look] .app-box:first-of-type h2:not(.text-xs):not(.text-sm)::after {
-    content: '\2661'; content: '\2661' / ''; float: right; margin-left: 6px; font-size: 1.6rem; line-height: 1; font-weight: 400;
+  /* Heart: a teacher's mark beside the page heading. */
+  html[data-theme='school'] [data-look] h1:not(.text-sm):not(.pf *)::after {
+    content: '\2661'; content: '\2661' / ''; display: inline-block; margin-left: 8px; font-size: 1.4rem; line-height: 1; font-weight: 400;
     color: var(--t-heart); transform: rotate(12deg); text-shadow: none; font-family: 'Segoe UI Symbol', 'Apple Symbols', 'Noto Sans Symbols 2', sans-serif;
   }
 

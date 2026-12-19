@@ -181,7 +181,7 @@ function block(theme, mode) {
   v.push(`--look-second: ${c.head}; --look-second-shade: ${s.shade ? c.headShade : 'transparent'};`);
   v.push(`--look-shadow-size: ${s.title}; --look-box-shadow-size: ${s.box};`);
   v.push(`--look-box: ${box}; --look-rule: ${c.line}; --look-corner: ${t.corner}px;`);
-  v.push(`--t-bar: ${c.bar}; --t-bar-text: ${triplet(c.barText)}; --t-mark: ${c.mark}; --t-glow: ${c.glow}; --t-line: ${c.line}; --t-link: ${c.link}; --t-title: ${c.title}; --t-rain: ${c.rain ?? c.barText}; --t-heart: ${c.s1 ?? c.mark};`);
+  v.push(`--t-bar: ${c.bar}; --t-bar-text: ${triplet(c.barText)}; --t-mark: ${c.mark}; --t-mark-rgb: ${triplet(c.mark)}; --t-glow: ${c.glow}; --t-line: ${c.line}; --t-link: ${c.link}; --t-title: ${c.title}; --t-rain: ${c.rain ?? c.barText}; --t-heart: ${c.s1 ?? c.mark};`);
   if (mode === 'light') v.push(`--font-display: ${t.fonts.display}; --font-sans: ${t.fonts.sans};`);
   const sel = mode === 'dark' ? `html[data-theme='${theme}'].dark` : `html[data-theme='${theme}']`;
   return `${sel} {\n  ${v.join('\n  ')}\n}`;
