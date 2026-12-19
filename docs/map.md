@@ -164,6 +164,8 @@ Many routes live in one big file, `server/src/everydayRoutes.ts`. It also hands 
 - Pages: `frontend/src/pages/Things.jsx`, `Thing.jsx`, `Places.jsx`, `FillPlace.jsx`, `WalkThrough.jsx`,
   `ThingStickers.jsx`, `SharedThing.jsx`, `HomeReport.jsx`, `GunList.jsx`, `Packing.jsx`. Pieces:
   `components/DonatePile.jsx` (the Donate form, the To donate list by place, the Donated list),
+  `components/Batteries.jsx` (a thing's batteries: size and count, Add to grocery list, and the Batteries view on Things;
+  `items.battery_size` and `battery_count`, migration 144; the line goes through `kitchen.addGroceryOnce`, route `POST /api/kitchen/grocery/once`),
   `components/ListPicker.jsx` (the one picker for a kind of thing or a recipe), `SafeFor.jsx` (oven, microwave,
   dishwasher and so on), `ThingPieces.jsx` (a thing's small parts that go missing)
 - Routes: `server/src/makingRoutes.ts` (`/api/things`, `/api/things/catalog` for the shared list of kinds)

@@ -3232,6 +3232,15 @@ export const MIGRATIONS: Migration[] = [
       `ALTER TABLE shopping_trips ADD COLUMN outside_cents INTEGER NOT NULL DEFAULT 0`,
     ],
   },
+  {
+    number: 144,
+    name: 'batteries on a thing',
+    statements: [
+      // The size of battery a thing takes ("AA", "CR2032") and how many; the count is null when it was not said, else 1 or more.
+      `ALTER TABLE items ADD COLUMN battery_size TEXT`,
+      `ALTER TABLE items ADD COLUMN battery_count INTEGER`,
+    ],
+  },
 ];
 
 export const LATEST =MIGRATIONS[MIGRATIONS.length - 1]!.number;

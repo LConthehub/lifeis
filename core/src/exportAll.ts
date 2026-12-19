@@ -573,7 +573,7 @@ async function gather(q: Queries, owner: number, today: string, out: Out): Promi
   out.csv('kinds.csv', ['Kind', 'Icon', 'Usual unit', 'For activity', 'Field', 'Field is', 'Field unit', 'Choices', 'Ready-made key', 'Safe for', 'Field shown when'], kindRows);
 
   const items = await all(`SELECT i.id, i.name, i.kind_id, k.name AS kind, i.quantity, i.unit, i.place_id, i.low_at, i.note, i.barcode, i.model, i.serial,
-      i.bought_on, i.bought_at, i.price_cents, i.value_cents, i.warranty_until,
+      i.bought_on, i.bought_at, i.price_cents, i.value_cents, i.warranty_until, i.battery_size, i.battery_count,
       i.asset_no, i.insured, i.gone_on, i.gone_how, i.gone_to, i.gone_cents
     FROM items i JOIN kinds k ON k.id = i.kind_id WHERE i.owner_id = ? ORDER BY i.name COLLATE NOCASE, i.id`);
   const values = new Map<string, string>();
@@ -596,11 +596,11 @@ async function gather(q: Queries, owner: number, today: string, out: Out): Promi
   const shownValue = (f: R, stored: string | undefined) => (stored === undefined ? '' : f.type === 'yesno' ? (stored === '1' ? 'yes' : 'no') : stored);
   out.csv('things.csv',
     ['Name', 'Kind', 'Place', 'Amount', 'Unit', 'Running low at', 'Notes', 'For activities', 'Barcode', 'Make or model', 'Serial number', 'Bought on', 'Bought at', 'Cost', 'Worth now', 'Warranty until', 'Photo file',
-      'Asset number', 'Insured', 'No longer have', 'Gone on', 'Gone to', 'Gone price', 'Shared with', ...fieldColumns.map((c) => c.heading)],
+      'Battery size', 'Battery count', 'Asset number', 'Insured', 'No longer have', 'Gone on', 'Gone to', 'Gone price', 'Shared with', ...fieldColumns.map((c) => c.heading)],
     items.map((i) => [
       str(i.name), str(i.kind), where(i.place_id), str(i.quantity), str(i.unit), str(i.low_at), str(i.note), (doing.get(i.id as number) ?? []).join('; '), str(i.barcode),
       str(i.model), str(i.serial), str(i.bought_on), str(i.bought_at), dollars(i.price_cents), dollars(i.value_cents), str(i.warranty_until), photoPath.get(i.id as number) ?? '',
-      assetLabel(num(i.asset_no) ?? 0), i.insured ? 'yes' : 'no', str(i.gone_how), str(i.gone_on), str(i.gone_to), dollars(i.gone_cents), (sharedItems.get(i.id as number) ?? []).join('; '),
+      str(i.battery_size), str(i.battery_count), assetLabel(num(i.asset_no) ?? 0), i.insured ? 'yes' : 'no', str(i.gone_how), str(i.gone_on), str(i.gone_to), dollars(i.gone_cents), (sharedItems.get(i.id as number) ?? []).join('; '),
       ...fieldColumns.map((c) => (c.field.kind_id === i.kind_id ? shownValue(c.field, values.get(`${i.id}:${c.field.id}`)) : '')),
     ]));
   const itemName = new Map(items.map((i) => [i.id as number, i]));
@@ -1622,7 +1622,8 @@ const importers: Record<string, Importer> = {
     }
 
     // The columns that are one kind's own field ("Fabric: Width").
-    const base = new Set(['name', 'kind', 'place', 'amount', 'unit', 'running low at', 'notes', 'for activities', 'barcode', 'make or model', 'serial number', 'bought on', 'bought at', 'cost', 'worth now', 'warranty until', 'photo file', 'asset number', 'insured', 'no longer have', 'gone on', 'gone to', 'gone price']);
+    const batteryCount = (size: string, n: string): number | null => { const k = Number(n); return clean(size, 20) && Number.isInteger(k) && k >= 1 && k <= 999 ? k : null; };
+    const base = new Set(['name', 'kind', 'place', 'amount', 'unit', 'running low at', 'notes', 'for activities', 'barcode', 'make or model', 'serial number', 'bought on', 'bought at', 'cost', 'worth now', 'warranty until', 'photo file', 'battery size', 'battery count', 'asset number', 'insured', 'no longer have', 'gone on', 'gone to', 'gone price']);
     const own = t.headers.filter((h) => !base.has(h) && h.includes(': ')).map((h) => ({ heading: h, kind: labelKey(h.slice(0, h.indexOf(': '))), field: labelKey(h.slice(h.indexOf(': ') + 2)) }));
 
     const kept = await c.tx.all<{ name: string; place_id: number | null }>('SELECT name, place_id FROM items WHERE owner_id = ?', [c.owner]);
@@ -1656,13 +1657,13 @@ const importers: Record<string, Importer> = {
       const goneOn = dayOf(cellOf(row, 'Gone on')) ? cellOf(row, 'Gone on') : '';
       const goneHow = (GONE_HOW as readonly string[]).includes(labelKey(cellOf(row, 'No longer have'))) ? labelKey(cellOf(row, 'No longer have')) : 'thrown';
       const made = await c.tx.run(
-        `INSERT INTO items (owner_id, kind_id, name, quantity, unit, place_id, low_at, note, barcode, bought_on, bought_at, price_cents, value_cents, serial, model, warranty_until,
+        `INSERT INTO items (owner_id, kind_id, name, quantity, unit, place_id, low_at, note, barcode, bought_on, bought_at, price_cents, value_cents, serial, model, warranty_until, battery_size, battery_count,
            asset_no, insured, gone_on, gone_how, gone_to, gone_cents, created_at, updated_at)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
         [c.owner, kind.id, name, quantity !== null && quantity >= 0 ? quantity : null, units.canonical(clean(cellOf(row, 'Unit'), 20)), placeId,
           numberOf(cellOf(row, 'Running low at')), clean(row.notes, 5000), clean(cellOf(row, 'Barcode').replace(/[^0-9A-Za-z]/g, '').toUpperCase(), 40),
           dayOf(cellOf(row, 'Bought on')), clean(cellOf(row, 'Bought at'), 120), price, worth, clean(cellOf(row, 'Serial number'), 120), clean(cellOf(row, 'Make or model'), 120),
-          dayOf(cellOf(row, 'Warranty until')), assetNo, yesOf(cellOf(row, 'Insured')) ? 1 : 0,
+          dayOf(cellOf(row, 'Warranty until')), clean(cellOf(row, 'Battery size'), 20) || null, batteryCount(cellOf(row, 'Battery size'), cellOf(row, 'Battery count')), assetNo, yesOf(cellOf(row, 'Insured')) ? 1 : 0,
           goneOn ? dayOf(goneOn) : null, goneOn ? goneHow : null, goneOn ? clean(cellOf(row, 'Gone to'), 200) : null, goneOn ? centsOf(cellOf(row, 'Gone price')) : null, c.at, c.at]);
       const id = made.lastId;
       fresh.set(key, fresh.get(key) ?? id);

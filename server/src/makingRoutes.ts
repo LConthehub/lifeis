@@ -30,6 +30,7 @@ const itemFrom = (body: Body) => ({
   ...(sent(body, 'barcode') ? { barcode: read.maybeText(body, 'barcode') } : {}),
   ...(sent(body, 'activities') ? { activities: read.texts(body, 'activities') } : {}),
   ...(sent(body, 'records') ? { records: recordsFrom(read.record(body, 'records')) } : {}),
+  ...(sent(body, 'batteries') ? { batteries: body.batteries === null ? null : (r => ({ size: read.maybeText(r, 'size'), count: read.maybeWhole(r, 'count') }))(read.record(body, 'batteries')) } : {}),
   ...(sent(body, 'insured') ? { insured: read.yesNo(body, 'insured') } : {}),
   ...(sent(body, 'needs_name') ? { needs_name: read.yesNo(body, 'needs_name') } : {}),
   ...(sent(body, 'own_fields') ? { own_fields: read.records(body, 'own_fields').map((f) => ({ name: read.maybeText(f, 'name') ?? '', value: read.maybeText(f, 'value') ?? '' })) } : {}),
