@@ -201,8 +201,10 @@ Many routes live in one big file, `server/src/everydayRoutes.ts`. It also hands 
 
 - Pages: `frontend/src/pages/Upkeep.jsx` (also holds the single job page), `ChoreChart.jsx`, `Activities.jsx`
 - Routes: `server/src/makingRoutes.ts` (`/api/things/upkeep`)
-- Core: `core/src/upkeep.ts` (jobs that come round again, and each time they were done)
-- Tests: `core/tests/upkeep.test.ts`, `upkeepChart.test.ts`, `upkeepSets.test.ts`
+- Core: `core/src/upkeep.ts` (jobs that come round again, and each time they were done; the ready-made sets,
+  among them Cleaning, made room by room by `cleaningJobs`; chores that take turns, kept as `upkeep_jobs.turns`,
+  migration 145, and passed on in `done`). Home shows only today's cleaning (`isCleaning` in `core/src/home.ts`).
+- Tests: `core/tests/upkeep.test.ts`, `upkeepChart.test.ts`, `upkeepSets.test.ts`, `cleaning.test.ts`
 - Walk-throughs: `upkeep`, `household`, `family`
 
 ### Routines and measures

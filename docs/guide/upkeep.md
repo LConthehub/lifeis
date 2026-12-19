@@ -51,6 +51,18 @@ People without a sign-in of their own can be added by name alone, under **Chores
 
 For the fridge, choose **Print a chore chart**. It makes a sheet for this week or next, with each person's chores and a box to check for each day one is due. You pick whose chores go on it, and whether everyone shares a page or each child gets one. Points and what they are worth are on it for you to add up. Routines given to a household member show on it too. See [Routines and the chore chart](routines.html).
 
+### Taking turns
+
+On a chore, check two or more people under **Take turns**, in the order they go. The chore shows whose turn it is ("Sam's turn"). It moves to the next person only when it is done, so a chore someone skipped stays theirs. Undo gives the turn back.
+
+## Cleaning
+
+Under **Add a ready-made set**, open **Cleaning**. Pick your rooms, with how many bathrooms and bedrooms, then uncheck any job you don't want. Each job is a chore named for its room ("Kitchen: mop the floor") and carries the room as a tag, so choosing **More**, then the room in **All tags**, shows one room's jobs.
+
+These are the weekly and monthly jobs. Their first days are spread over the week, so they don't all come due at once. For the everyday dishes and pickup, leave **Also add the Daily tidy routine** checked: it adds one checklist for the whole household under Routines.
+
+Home shows only the cleaning due today, and only yours or anyone's. A late one says "Was due Nov 17", like any chore.
+
 ## A job the landlord has to do
 
 When you rent, check **This is the landlord's to fix** on a job. It then says **Ask the landlord** in place of Done, and Life Is writes the dated note to send. See [Your home](home.html#renting).
