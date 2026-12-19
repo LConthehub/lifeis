@@ -5,6 +5,7 @@ import { Link, Navigate, useLocation, useNavigate, useParams } from 'react-route
 import axios from 'axios';
 import { OnOffBox, ForgetIt, usePaused } from '../components/OnOff';
 import { Field, HowThisWorks, actionClass, inputClass, buttonClass, quietButtonClass, cardClass, errorMessage } from '../components/ui';
+import { useAi } from '../components/useAi';
 import { hideNowOn, setHideNowOn } from '../screenGuard';
 import { isBrowserDemo } from '../browserDemo.js';
 import { LifeAreasPicker } from '../components/LifeAreas';
@@ -248,6 +249,7 @@ export default function Settings({ user, onLogout, onLifeChanged }) {
   const location = useLocation();
   const groups = visibleGroups(user);
   const adult = !user?.kind || user.kind === 'adult';
+  const ai = useAi();
   const group = groups.find((g) => g.id === groupId);
   const movedTo = groupId === 'connections' ? MOVED[location.hash.slice(1)] : undefined;
   useEffect(() => { if (movedTo) navigate(`/settings/${movedTo}${location.hash}`, { replace: true }); }, [movedTo, navigate, location.hash]);
@@ -304,7 +306,11 @@ export default function Settings({ user, onLogout, onLifeChanged }) {
 
       {results && <div className={`${cardClass} max-w-2xl`} data-settings-groups>{results}</div>}
 
-      {!matches && <Link to="/privacy-check" className={`${actionClass} ${group ? 'max-md:hidden' : ''}`} data-privacy-link>{t('Privacy check-up: what could other people see?')}</Link>}
+      {!matches && <div className={`flex flex-wrap items-center gap-2 ${group ? 'max-md:hidden' : ''}`}>
+        {/* One plain way to the AI settings (owner, Dec 10, 2026: they were too hidden). Not for kids or helpers. */}
+        {adult && ai.canShow && groups.some((g) => g.sections.some((s) => s.id === 'assistant')) && <Link to="/settings/ai#assistant" className={`${actionClass} gap-1.5`} data-ai-link><Icon of="assistant" /> {t('AI settings')}</Link>}
+        <Link to="/privacy-check" className={actionClass} data-privacy-link>{t('Privacy check-up: what could other people see?')}</Link>
+      </div>}
 
       {/* Phone: the list of groups, until one is picked. */}
       {!group && !matches && (

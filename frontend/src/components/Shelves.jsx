@@ -73,7 +73,7 @@ export default function Shelves() {
       <div className="flex gap-2" role="group" aria-label={t('How to list the shelves')}>{toggle('spots', t('By shelf'))}{toggle('az', t('A to Z'))}</div>
       {data.items.length > 0 && <input type="search" value={q} onChange={(e) => setQ(e.target.value)} placeholder={t('Find a title, a shelf or a format')} aria-label={t('Find on the shelves')} className={`${inputClass} min-h-[44px]`} />}
       {problem && <p role="alert" className="text-sm text-red-700 dark:text-red-300">{problem}</p>}
-      {data.items.length === 0 && <div className={`${cardClass} text-center text-sm text-gray-500 dark:text-life-200`}>{t('Nothing is on a shelf yet. Open a title, add a copy, and say where it is kept: a room, then a shelf or a bag in it.')}</div>}
+      {data.items.length === 0 && <div className={`${cardClass} text-center text-sm text-gray-500 dark:text-life-200`}>{t('Nothing is on a shelf yet. Tap Add a whole shelf above, or open a title and say where its copy is kept.')}</div>}
       {data.items.length > 0 && word && (mode === 'spots' ? sections.length + (loose.length ? 1 : 0) : flat.length) === 0 && <div className={`${cardClass} text-center text-sm text-gray-500 dark:text-life-200`}>{t('Nothing matches.')}</div>}
 
       {mode === 'az' && flat.length > 0 && (
@@ -88,7 +88,7 @@ export default function Shelves() {
           <p className={quiet}>{plural(s.copies.length, '{n} copy', '{n} copies')}</p>
           <div className="flex flex-wrap items-center gap-2">
             <button type="button" onClick={() => setAdding({ place_id: s.place_id, path: s.path })} className={quietButtonClass} data-add-to-shelf>{t('Add to this shelf')}</button>
-            <button type="button" onClick={() => setReading({ place_id: s.place_id, path: s.path })} className={quietButtonClass} data-read-spines>{t('Read the spines')}</button>
+            <button type="button" onClick={() => setReading({ place_id: s.place_id, path: s.path })} className={quietButtonClass} data-read-spines>{t('Add from a photo')}</button>
             {s.map && <Link to={`/things/places/${s.map.room}/map?spot=${s.map.spot}`} className="inline-flex min-h-[44px] items-center px-2 text-sm font-semibold text-life-700 underline dark:text-life-100">{t('Show on the room map')}</Link>}
           </div>
           {s.items.length > 0 && <ul className="mt-1">{s.items.map((i, n) => row(i, { first: n === 0, last: n === s.items.length - 1, canMove: !word && s.items.length > 1 }))}</ul>}
