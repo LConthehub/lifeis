@@ -555,7 +555,7 @@ export function projects(db: Db, owner: number, clock: Clock = () => new Date())
     },
 
     // ---------- steps ----------
-    // Any change to a step counts as touching the project (Home's "Don't forget" reads projects.updated_at).
+    // Adding, renaming, checking or moving a step counts as touching the project (Home's "Don't forget" reads projects.updated_at).
 
     /** Add a step at the end of the list. */
     async addStep(projectId: number, text: string | null | undefined): Promise<Project> {
@@ -616,7 +616,7 @@ export function projects(db: Db, owner: number, clock: Clock = () => new Date())
       return atomic(db, async (tx) => {
         const before = await stepRow(tx, id);
         await tx.run('DELETE FROM project_steps WHERE id = ?', [id]);
-        await tx.run('UPDATE projects SET updated_at = ? WHERE id = ?', [now(), before.project_id]);
+        // No touch here: the step can come back from the trash, which can't put the old date back.
         return project(tx, before.project_id);
       });
     },

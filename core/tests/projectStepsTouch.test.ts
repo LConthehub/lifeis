@@ -20,7 +20,7 @@ beforeEach(async () => {
   owner = (await db.run("INSERT INTO users (username, password_hash, created_at) VALUES ('owner', 'x', 'now')", [])).lastId;
 });
 
-it('moves updated_at when a step is added, renamed, checked, moved or removed', async () => {
+it('moves updated_at when a step is added, renamed, checked or moved, but not removed', async () => {
   const api = projects(db, owner, clock);
   const p = await api.createProject({ name: 'Garden shed', status: 'active' });
   const set = () => db.run('UPDATE projects SET updated_at = ? WHERE id = ?', [OLD, p.id]);
@@ -33,12 +33,15 @@ it('moves updated_at when a step is added, renamed, checked, moved or removed', 
     () => api.renameStep(stepId, 'Buy more boards'),
     () => api.checkStep(stepId, true),
     () => api.moveStep(second, 'up'),
-    () => api.removeStep(second),
   ]) {
     await set();
     await change();
     expect(await stamp(p.id)).not.toBe(OLD);
   }
+  // A removed step can come back from the trash, which can't put the old date back, so removing leaves it.
+  await set();
+  await api.removeStep(second);
+  expect(await stamp(p.id)).toBe(OLD);
 });
 
 it('stops "Don\'t forget" calling a project untouched once a step is checked', async () => {
