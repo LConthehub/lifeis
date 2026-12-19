@@ -18,7 +18,7 @@ import { saidWho } from '../saidThings.js';
  */
 
 const DAYS = [[1, t('Mon'), t('Monday')], [2, t('Tue'), t('Tuesday')], [3, t('Wed'), t('Wednesday')], [4, t('Thu'), t('Thursday')], [5, t('Fri'), t('Friday')], [6, t('Sat'), t('Saturday')], [7, t('Sun'), t('Sunday')]];
-const WAITS = [[30, t('30 seconds')], [60, t('1 minute')], [120, t('2 minutes')], [300, t('5 minutes')], [600, t('10 minutes')]];
+const WAITS = [[30, t('30 seconds')], [60, t('1 minute')], [120, t('2 minutes')], [300, t('5 minutes')], [600, t('10 minutes')], [1800, t('30 minutes')], [2700, t('45 minutes')], [3600, t('1 hour')]];
 const control = `${inputClass} min-h-[44px]`;
 
 const blankStep = () => ({ id: null, words: '', rule: 'daily', weekdays: [], night: '', every: 2, start: todayHere(), item_id: '', wait_seconds: '', nums: typed({}) });
@@ -329,7 +329,7 @@ export default function RoutinesPage() {
     try { await axios.post('/api/routines/starters', { slug }); load(); } catch (err) { setError(errorMessage(err, t("Couldn't add it. Try again."))); }
   };
   // A kid or a helper cannot add a routine, so none is offered to them.
-  const offered = adult ? starters.filter((s) => !s.have && !s.pet) : [];
+  const offered = adult ? starters.filter((s) => (!s.have || s.many) && !s.pet) : [];
   const done = () => { setModal(null); load(); };
 
   return (

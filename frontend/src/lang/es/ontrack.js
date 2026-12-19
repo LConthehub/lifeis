@@ -366,6 +366,7 @@ export default {
   '2 minutes': '2 minutos',
   '5 minutes': '5 minutos',
   '10 minutes': '10 minutos',
+  '45 minutes': '45 minutos',
   'Numbers (optional)': 'Números (opcional)',
   'Weight unit': 'Unidad de peso',
   'Distance unit': 'Unidad de distancia',
