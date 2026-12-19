@@ -225,7 +225,7 @@ html[data-theme='school'] {
   --look-shadow-size: 0 0 0; --look-box-shadow-size: 0 0 0;
   --look-box: #fffdf6; --look-rule: #c9b78f; --look-corner: 10px;
   --t-bar: #8a5a33; --t-bar-text: 255 255 255; --t-mark: #fff6dc; --t-mark-rgb: 255 246 220; --t-glow: #f0cf5a; --t-line: #c9b78f; --t-link: #1450b8; --t-title: #24503f; --t-rain: #ffffff; --t-heart: #d81e2c;
-  --font-display: "Lexend Theme"; --font-sans: "Atkinson Theme";
+  --font-display: "My Print Theme", "Lexend Theme"; --font-sans: "Atkinson Theme";
 }
 html[data-theme='school'].dark {
   --c-life-50: 230 249 240;
@@ -407,7 +407,7 @@ html[data-theme='cute'] {
   --look-shadow-size: 2px 3px 0; --look-box-shadow-size: 1px 2px 0;
   --look-box: #ffffff; --look-rule: #ffd9eb; --look-corner: 22px;
   --t-bar: #922b69; --t-bar-text: 255 255 255; --t-mark: #ffd9eb; --t-mark-rgb: 255 217 235; --t-glow: #fc4c9c; --t-line: #ffd9eb; --t-link: #a73178; --t-title: #a73178; --t-rain: #ffffff; --t-heart: #ffd9eb;
-  --font-display: "DynaPuff Theme"; --font-sans: "Nunito Variable";
+  --font-display: "Fredoka Theme"; --font-sans: "Nunito Variable";
 }
 html[data-theme='cute'].dark {
   --c-life-50: 255 241 247;
