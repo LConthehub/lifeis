@@ -7,7 +7,24 @@
   function chosen() {
     try { var c = window.localStorage.getItem('lifeis.theme'); return c === 'light' || c === 'dark' ? c : 'system'; } catch (e) { return 'system'; }
   }
+  // The theme (Settings > Look > Theme): none means the classic look. A theme being tried without the unlock is kept for
+  // this visit only (sessionStorage); a kept one is in localStorage. Shapes each theme needs are set here as well.
+  var THEMES = { plain: 'line', cyber: 'glow', school: 'line', term: 'line', cute: 'none' };
+  var WIDE = { cyber: 1, term: 1 };
+  function theme() {
+    var t = null;
+    try { t = window.sessionStorage.getItem('lifeis.look.try') || window.localStorage.getItem('lifeis.look'); } catch (e) { /* storage is blocked: classic */ }
+    return t && THEMES[t] ? t : null;
+  }
+  function hour() { var h = new Date().getHours(); return h < 5 || h >= 21 ? 'night' : h < 11 ? 'morning' : h < 17 ? 'midday' : 'evening'; }
+  function applyTheme() {
+    var t = theme();
+    if (t) { root.setAttribute('data-theme', t); root.setAttribute('data-edge', THEMES[t]); root.setAttribute('data-time', hour()); }
+    else { root.removeAttribute('data-theme'); root.removeAttribute('data-edge'); root.removeAttribute('data-time'); }
+    if (t && WIDE[t]) root.setAttribute('data-wide', ''); else root.removeAttribute('data-wide');
+  }
   function apply() {
+    applyTheme();
     var c = chosen();
     var dark = c === 'dark' || (c === 'system' && !!query && query.matches);
     if (dark) root.classList.add('dark'); else root.classList.remove('dark');
@@ -21,9 +38,11 @@
   try { if (window.localStorage.getItem('lifeis.covered')) document.title = 'Page'; } catch (e) { /* storage is blocked: the pages set it once they open */ }
   // Keeps up if the device switches while Life Is is open, or the choice is changed in another tab.
   if (query) { if (query.addEventListener) query.addEventListener('change', apply); else if (query.addListener) query.addListener(apply); }
-  window.addEventListener('storage', function (e) { if (!e.key || e.key === 'lifeis.theme') apply(); });
-  // Paper is always black on white: the dark look is put away while printing and brought back after.
-  window.addEventListener('beforeprint', function () { root.classList.remove('dark'); });
+  window.addEventListener('storage', function (e) { if (!e.key || e.key === 'lifeis.theme' || e.key === 'lifeis.look') apply(); });
+  // Plain and quiet's page light follows the time of day.
+  setInterval(function () { if (root.getAttribute('data-theme')) root.setAttribute('data-time', hour()); }, 600000);
+  // Paper is always black on white: the dark look and the theme are put away while printing and brought back after.
+  window.addEventListener('beforeprint', function () { root.classList.remove('dark'); root.removeAttribute('data-theme'); });
   window.addEventListener('afterprint', apply);
   window.lifeisApplyTheme = apply;
   // iPhone and iPad zoom the page in when a box with small writing is tapped, so it runs off the right edge. In the

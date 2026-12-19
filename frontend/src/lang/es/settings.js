@@ -906,4 +906,15 @@ export default {
   'Bring your own AI: a local AI or a cloud model of your choice.': 'Usa tu propia IA: una IA local o un modelo en la nube que tú elijas.',
   "It's optional and uses your own AI: one you run at home, or a cloud model with your own key. Buying Life Is doesn't include an AI. It can look things up, and add, change or remove things when you tap Yes.": 'Es opcional y usa tu propia IA: una que tienes en casa, o un modelo en la nube con tu propia clave. Comprar Life Is no incluye una IA. Puede buscar cosas, y agregar, cambiar o quitar cosas cuando tocas Sí.',
   'Done. It is in your trash for 30 days if you want it back.': 'Listo. Está en tu papelera por 30 días si lo quieres recuperar.',
+  // Settings > Look > Theme (Dec 19, 2026).
+  'Theme': 'Tema',
+  'Classic': 'Clásico',
+  'Plain and quiet': 'Sencillo y tranquilo',
+  'Cyberpunk': 'Ciberpunk',
+  'Schoolroom': 'Salón de clases',
+  'Terminal': 'Terminal',
+  'Cutesy': 'Tierno',
+  'Free': 'Gratis',
+  'With the unlock': 'Con el desbloqueo',
+  'Trying {name}. It stays until you close Life Is. Unlock to keep it.': 'Estás probando {name}. Se queda hasta que cierres Life Is. Desbloquea para quedártelo.',
 };

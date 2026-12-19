@@ -1,0 +1,149 @@
+/* The themes beyond the classic look (Settings > Look > Theme). Their colors are in themes.css, made by
+   scripts/themes.mjs; this file has their fonts, their shapes and the one special touch each one has. All of it waits for
+   `data-theme` on <html> (public/theme.js puts it there), so the classic look is untouched. Screen only: printouts take
+   data-theme away while printing (theme.js). Flat color and code only, no pictures. */
+
+/* ---------- Fonts (SIL Open Font License, from the Fontsource packages; see fonts/README.md). A font file is only
+   fetched when a theme that uses it is on. ---------- */
+@font-face { font-family: 'Inter Theme'; font-weight: 100 600; font-display: swap; src: url('./fonts/inter-500.woff2') format('woff2'); }
+@font-face { font-family: 'Inter Theme'; font-weight: 700 900; font-display: swap; src: url('./fonts/inter-800.woff2') format('woff2'); }
+@font-face { font-family: 'Space Mono Theme'; font-weight: 100 600; font-display: swap; src: url('./fonts/space-mono-400.woff2') format('woff2'); }
+@font-face { font-family: 'Space Mono Theme'; font-weight: 700 900; font-display: swap; src: url('./fonts/space-mono-700.woff2') format('woff2'); }
+@font-face { font-family: 'Space Grotesk Theme'; font-weight: 100 600; font-display: swap; src: url('./fonts/space-grotesk-500.woff2') format('woff2'); }
+@font-face { font-family: 'Space Grotesk Theme'; font-weight: 700 900; font-display: swap; src: url('./fonts/space-grotesk-700.woff2') format('woff2'); }
+@font-face { font-family: 'Lexend Theme'; font-weight: 100 600; font-display: swap; src: url('./fonts/lexend-500.woff2') format('woff2'); }
+@font-face { font-family: 'Lexend Theme'; font-weight: 700 900; font-display: swap; src: url('./fonts/lexend-800.woff2') format('woff2'); }
+@font-face { font-family: 'Atkinson Theme'; font-weight: 100 600; font-display: swap; src: url('./fonts/atkinson-400.woff2') format('woff2'); }
+@font-face { font-family: 'Atkinson Theme'; font-weight: 700 900; font-display: swap; src: url('./fonts/atkinson-700.woff2') format('woff2'); }
+@font-face { font-family: 'VT323 Theme'; font-weight: 100 900; font-display: swap; src: url('./fonts/vt323-400.woff2') format('woff2'); }
+@font-face { font-family: 'Plex Mono Theme'; font-weight: 100 600; font-display: swap; src: url('./fonts/plex-mono-500.woff2') format('woff2'); }
+@font-face { font-family: 'Plex Mono Theme'; font-weight: 700 900; font-display: swap; src: url('./fonts/plex-mono-700.woff2') format('woff2'); }
+@font-face { font-family: 'DynaPuff Theme'; font-weight: 100 600; font-display: swap; src: url('./fonts/dynapuff-500.woff2') format('woff2'); }
+@font-face { font-family: 'DynaPuff Theme'; font-weight: 700 900; font-display: swap; src: url('./fonts/dynapuff-700.woff2') format('woff2'); }
+/* Hearts drawn in a theme's own lettering: one outline heart (U+2661) each, made to match the font. */
+@font-face { font-family: 'DynaPuff Heart'; font-weight: 100 900; src: url('./fonts/dynapuff-heart-700.woff2') format('woff2'); unicode-range: U+2661; }
+@font-face { font-family: 'Inter Heart'; font-weight: 100 900; src: url('./fonts/inter-heart-700.woff2') format('woff2'); unicode-range: U+2661; }
+
+@media screen {
+  /* ---------- What every theme shares ---------- */
+  /* Headings: the theme's face, without the classic face's Soft setting. */
+  html[data-theme] :is(h1, h2, .font-display) { font-variation-settings: normal; }
+  /* No stripe under the bar (owner, Dec 13, 2026). */
+  html[data-theme] [data-stripe] { display: none; }
+  /* Words on the bars take the theme's bar color. `white` is a variable inside the bars only; anything that pops up
+     from them on its own card keeps true white. */
+  html[data-theme] :is(header, nav.bg-life-bar, .bg-life-bar) { --c-white: var(--t-bar-text); }
+  html[data-theme] :is(header, .bg-life-bar) :is(.bg-card, [role='dialog'], dialog) { --c-white: 255 255 255; }
+  /* The spot you are on in the bottom menu: the theme's mark, with the bar's color for its icon. */
+  html[data-theme] nav.bg-life-bar a[aria-current='page'] { color: var(--t-mark); }
+  html[data-theme] nav.bg-life-bar a[aria-current='page'] > span:first-child { background: var(--t-mark); color: var(--t-bar); }
+  /* Box corners and edges. */
+  html[data-theme] [data-look] .app-box { border-radius: var(--look-corner); }
+  html[data-theme][data-edge='line'] [data-look] .app-box { box-shadow: 0 0 0 1px var(--t-line); }
+  html[data-theme][data-edge='none'] [data-look] .app-box { box-shadow: none; }
+  html[data-theme] .rounded-2xl.app-box, html[data-theme] .app-box.rounded-3xl { border-radius: var(--look-corner); }
+  /* Long names in the wide fonts: a little smaller so they still fit a phone. */
+  html[data-theme][data-wide] [data-look] h1:not(.text-sm):not(.pf *) { font-size: 1.3rem; }
+  html[data-theme][data-wide] nav.bg-life-bar a { letter-spacing: -0.03em; }
+  /* Terminal's VT323 runs small: headings a size up. */
+  html[data-theme='term'] [data-look] h1:not(.text-sm):not(.pf *) { font-size: 1.75rem; }
+  html[data-theme='term'] [data-look] h2:not(.text-xs):not(.text-sm):not(.pf *) { font-size: 1.25rem; }
+  html[data-theme='term'] header .font-display { font-size: 1.3rem; }
+
+  /* ---------- Plain and quiet: a soft light at the top of the page that follows the time of day ---------- */
+  html[data-theme='plain'] body { --g1: #ffc98a; --g2: #f7b7a3; --gx: 0%; }
+  html[data-theme='plain'][data-time='midday'] body { --g1: #fff3c9; --g2: #bfe3f5; --gx: 50%; }
+  html[data-theme='plain'][data-time='evening'] body { --g1: #ff9d6b; --g2: #b98ad6; --gx: 100%; }
+  html[data-theme='plain'][data-time='night'] body { --g1: #6f8fd8; --g2: #5a62a8; --gx: 85%; }
+  html[data-theme='plain'] body {
+    background:
+      radial-gradient(90% 40% at var(--gx) 0%, color-mix(in srgb, var(--g1) 14%, transparent), transparent 100%) fixed,
+      radial-gradient(90% 35% at 100% 100%, color-mix(in srgb, var(--g2) 9%, transparent), transparent 100%) fixed,
+      rgb(var(--c-paper));
+  }
+  /* Heart: in the bottom menu, before the page you are on. */
+  html[data-theme='plain'] nav.bg-life-bar a[aria-current='page'] > span:last-child::before { content: '\2661\00a0'; content: '\2661\00a0' / ''; font-family: 'Inter Heart', 'Inter Theme', sans-serif; font-weight: 700; }
+
+  /* ---------- Cyberpunk: soft neon glow, light running round the boxes, typed letters behind the bar ---------- */
+  html[data-theme='cyber'] [data-look] :is(h1, h2):not(.pf *) {
+    text-shadow: 0 0 5px color-mix(in srgb, currentColor 50%, transparent), 0 0 18px color-mix(in srgb, currentColor 45%, transparent);
+  }
+  html[data-theme='cyber'] [data-look] .app-box {
+    position: relative; border: 2px solid transparent; box-shadow: none;
+    background: linear-gradient(var(--box-bg), var(--box-bg)) padding-box, conic-gradient(from var(--turn, 0deg), var(--t-glow), var(--t-link), var(--t-title), var(--t-glow)) border-box;
+    animation: theme-turn 14s linear infinite;
+  }
+  html[data-theme='cyber'] [data-look] .app-box { --box-bg: rgb(var(--c-card)); }
+  html[data-theme='cyber'].dark [data-look] .app-box { --box-bg: var(--look-box); }
+  html[data-theme='cyber'] [data-look] .app-box::before {
+    content: ''; position: absolute; inset: -2px; border-radius: inherit; pointer-events: none; z-index: -1;
+    box-shadow: -8px 0 32px color-mix(in srgb, var(--t-title) 40%, transparent), 8px 0 32px color-mix(in srgb, var(--t-link) 45%, transparent);
+  }
+  html[data-theme='cyber'] [data-look] .app-box .app-box { animation: none; border: 0; background: none; }
+  html[data-theme='cyber'] [data-look] .app-box .app-box::before { content: none; }
+  html[data-theme='cyber'] :is(header, nav.bg-life-bar) { box-shadow: 0 0 6px color-mix(in srgb, var(--t-title) 55%, transparent), 0 0 20px color-mix(in srgb, var(--t-glow) 60%, transparent); }
+  html[data-theme='cyber'] main a:not([class*='bg-']) { text-shadow: 0 0 6px color-mix(in srgb, currentColor 45%, transparent); }
+  html[data-theme='cyber'] :is(input, textarea, select):focus { box-shadow: 0 0 14px color-mix(in srgb, var(--t-link) 40%, transparent); }
+  /* The letters behind the bar (components/ThemeTouches.jsx), standing still. One of them is a heart. */
+  .theme-rain { display: none; }
+  html[data-theme='cyber'] .theme-rain {
+    display: block; position: absolute; inset: 0; overflow: hidden; pointer-events: none;
+    font: 700 9px/10px 'Space Mono Theme', monospace; color: var(--t-rain); text-shadow: 0 0 4px var(--t-rain);
+  }
+  .theme-rain i { position: absolute; top: 0; width: 10px; font-style: normal; text-align: center; white-space: pre-line; }
+  .theme-rain i.heart { width: 14px; font-size: 15px; color: var(--t-mark); opacity: 1; text-shadow: 0 0 6px var(--t-mark); }
+  html[data-theme='cyber'] header > :not(.theme-rain) { position: relative; }
+  html[data-theme='cyber'] header [data-life-sentence] { text-shadow: 0 0 3px var(--t-bar), 0 0 6px var(--t-bar), 0 0 9px var(--t-bar); }
+  /* The mushroom stays out of sight in Cyberpunk (owner, Dec 13, 2026). */
+  html[data-theme='cyber'] header [data-life-sentence] img { display: none; }
+
+  /* ---------- Schoolroom: ruled paper by day, a chalkboard at night ---------- */
+  html[data-theme='school']:not(.dark) [data-look] .app-box {
+    background:
+      linear-gradient(90deg, transparent 10px, color-mix(in srgb, #d81e2c 45%, transparent) 10px 11px, transparent 11px),
+      repeating-linear-gradient(transparent 0 25px, color-mix(in srgb, var(--t-line) 30%, transparent) 25px 26px),
+      rgb(var(--c-card));
+  }
+  html[data-theme='school'].dark [data-look] .app-box {
+    box-shadow: 0 0 0 2px var(--t-line);
+    background: radial-gradient(70% 40% at 75% 30%, rgba(255, 255, 255, 0.05), transparent), radial-gradient(60% 30% at 20% 85%, rgba(255, 255, 255, 0.04), transparent), var(--look-box);
+  }
+  html[data-theme='school'] header { border-bottom: 5px solid color-mix(in srgb, var(--t-bar), #000 25%); }
+  /* Heart: a teacher's mark on the page's first box heading. */
+  html[data-theme='school'] [data-look] .app-box:first-of-type h2:not(.text-xs):not(.text-sm)::after {
+    content: '\2661'; content: '\2661' / ''; float: right; margin-left: 6px; font-size: 1.6rem; line-height: 1; font-weight: 400;
+    color: var(--t-heart); transform: rotate(12deg); text-shadow: none; font-family: 'Segoe UI Symbol', 'Apple Symbols', 'Noto Sans Symbols 2', sans-serif;
+  }
+
+  /* ---------- Terminal: old screen lines and a blinking cursor ---------- */
+  html[data-theme='term'] body::after {
+    content: ''; position: fixed; inset: 0; pointer-events: none; z-index: 60;
+    background: repeating-linear-gradient(transparent 0 2px, rgba(0, 0, 0, 0.04) 2px 4px);
+  }
+  html[data-theme='term'].dark body::after { background: repeating-linear-gradient(transparent 0 2px, rgba(0, 0, 0, 0.22) 2px 4px); }
+  html[data-theme='term'] [data-look] h1:not(.text-sm):not(.pf *)::after {
+    content: ''; display: inline-block; width: 0.45em; height: 0.8em; margin-left: 0.2em; vertical-align: -0.05em;
+    background: var(--t-title); animation: theme-blink 1.2s steps(1) infinite;
+  }
+  /* Heart: after "Life is ...", in the same pixels as the letters. */
+  html[data-theme='term'] header [data-life-sentence]::after {
+    content: ''; display: inline-block; width: 14px; height: 12px; margin-left: 4px; background: rgb(var(--t-bar-text));
+    -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 7 6' shape-rendering='crispEdges'%3E%3Cpath d='M1 0h2v1H1zM4 0h2v1H4zM0 1h1v2H0zM3 1h1v1H3zM6 1h1v2H6zM1 3h1v1H1zM5 3h1v1H5zM2 4h1v1H2zM4 4h1v1H4zM3 5h1v1H3z'/%3E%3C/svg%3E") center / contain no-repeat;
+    mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 7 6' shape-rendering='crispEdges'%3E%3Cpath d='M1 0h2v1H1zM4 0h2v1H4zM0 1h1v2H0zM3 1h1v1H3zM6 1h1v2H6zM1 3h1v1H1zM5 3h1v1H5zM2 4h1v1H2zM4 4h1v1H4zM3 5h1v1H3z'/%3E%3C/svg%3E") center / contain no-repeat;
+  }
+
+  /* ---------- Cutesy: puffy boxes and a squishy button ---------- */
+  html[data-theme='cute'] [data-look] .app-box { box-shadow: inset 0 3px 0 rgba(255, 255, 255, 0.75), inset 0 -5px 10px color-mix(in srgb, var(--t-glow) 22%, transparent); }
+  html[data-theme='cute'].dark [data-look] .app-box { box-shadow: inset 0 2px 0 rgba(255, 255, 255, 0.13), inset 0 -5px 10px color-mix(in srgb, var(--t-glow) 16%, transparent); }
+  html[data-theme='cute'] main button[class*='rounded-full'][class*='from-life-500'] { box-shadow: inset 0 2px 0 rgba(255, 255, 255, 0.35), inset 0 -3px 0 rgba(0, 0, 0, 0.18); transition: transform 0.15s; }
+  html[data-theme='cute'] main button[class*='rounded-full'][class*='from-life-500']:active { transform: scale(1.06, 0.9); }
+  /* Heart: after "Life is ...", from the DynaPuff font. */
+  html[data-theme='cute'] header [data-life-sentence]::after { content: '\2661'; content: '\2661' / ''; margin-left: 2px; font: 700 1.1rem/1 'DynaPuff Heart', 'DynaPuff Theme', sans-serif; color: rgb(var(--t-bar-text)); }
+}
+
+@property --turn { syntax: '<angle>'; inherits: false; initial-value: 0deg; }
+@keyframes theme-turn { to { --turn: 360deg; } }
+@keyframes theme-blink { 50% { opacity: 0; } }
+@media (prefers-reduced-motion: reduce) {
+  html[data-theme] [data-look] .app-box, html[data-theme] [data-look] h1::after { animation: none !important; }
+}
