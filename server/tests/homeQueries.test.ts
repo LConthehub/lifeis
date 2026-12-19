@@ -24,7 +24,7 @@ const ON_LOAD = [
 // If one of these fails, a page is asking the database one question per thing again: batch it with allIn() (core/src/db.ts) instead of raising the number.
 const BUDGET_EXAMPLES = 166; // five more: which parts are on or off is read with the profile (features.ts); one more: what an AI removed, for the person in charge (dontForget.ts)
 const BUDGET_HOME_EXAMPLES = 63; // one more question: leftovers to eat soon; one more: which parts are on or off (features.ts); one more: jars waiting for a seal check (canning)
-const BUDGET_SAMPLE = 223; // seven more, for the same reason; one more for what an AI removed
+const BUDGET_SAMPLE = 224; // seven more, for the same reason; one more for what an AI removed; one more: project steps, read for every project at once (projects.ts)
 const BUDGET_HOME_SAMPLE = 110;
 /** How many more questions the front page may ask when the household has grown a lot (see the last test). */
 const BUDGET_GROWTH = 15;
