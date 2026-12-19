@@ -3,6 +3,7 @@
   <id>living.lifeis.app</id>
   <name>Life Is</name>
   <summary>A private home organizer</summary>
+  <summary xml:lang="es">Un organizador privado para el hogar</summary>
   <metadata_license>CC0-1.0</metadata_license>
   <project_license>AGPL-3.0-only</project_license>
   <url type="homepage">https://lifeis.living</url>
@@ -13,7 +14,7 @@
   <launchable type="desktop-id">living.lifeis.app.desktop</launchable>
   <content_rating type="oars-1.1" />
   <releases>
-    <release version="0.1.0" date="2026-12-05">
+    <release version="0.1.0" date="2026-12-19">
       <description><p>First desktop version.</p></description>
     </release>
   </releases>

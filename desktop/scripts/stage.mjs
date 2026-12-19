@@ -2,7 +2,7 @@
 //   server/   the server's code plus its own installed packages, built for Electron's copy of Node
 //   core/     the shared logic the server imports (server/src imports ../../core/src)
 //   pages/    the built web pages (frontend/dist)
-// Build the pages first:  cd ../frontend && npx vite build
+// Build the pages first:  cd ../frontend && npm run build
 // Run on the kind of computer the app is for: the compiled database engine only works on the system it was built on.
 import { cpSync, existsSync, mkdirSync, readFileSync, rmSync } from 'node:fs';
 import { execFileSync } from 'node:child_process';
@@ -15,7 +15,7 @@ const repo = path.resolve(desktop, '..');
 const out = path.join(desktop, 'build', 'lifeis');
 const pages = path.join(repo, 'frontend', 'dist');
 if (!existsSync(path.join(pages, 'index.html'))) {
-  console.error('The web pages are not built. Run:  cd ../frontend && npx vite build');
+  console.error('The web pages are not built. Run:  cd ../frontend && npm run build');
   process.exit(1);
 }
 rmSync(out, { recursive: true, force: true });
