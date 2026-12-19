@@ -97,8 +97,6 @@ import { ChatButton } from './components/Assistant';
 import { clearChat } from './assistantChat';
 import Art, { BarStripe } from './components/Art';
 import { useHeadingTones } from './components/look';
-import { TickerBand } from './components/Ticker';
-import { refreshTicker } from './tickerStore';
 import PageLoading from './components/PageLoading';
 import { useKeyboardOpen } from './keyboard.js';
 import { t } from './lang.js';
@@ -433,8 +431,6 @@ function Shell({ user, demo = false, onLogout, onHide = null }) {
   useEffect(() => startWatchHome({ putAway: watchKind === 'adult', userId: user.id }), [user.id, watchKind]);
   // The copy for the Messages app (the iPhone app only, and only when the person turned it on). Stopping deletes it.
   useEffect(() => startShareCards({ putAway: watchKind === 'adult', userId: user.id }), [user.id, watchKind]);
-  // The ticker's lines are read again on each page, so they follow what changed.
-  useEffect(() => { refreshTicker(); }, [pathname]);
   // The tab, and a screen reader, say which page this is: the page's own top heading, then the name.
   useEffect(() => {
     const name = () => {
@@ -504,7 +500,7 @@ function Shell({ user, demo = false, onLogout, onHide = null }) {
           )}
         </div>
         {/* The artwork's bands (plum, green, gold, orange) with the bar's brown between them. */}
-        <TickerBand plain={<BarStripe />} />
+        <BarStripe />
       </header>
       <main className={`mx-auto max-w-5xl px-3 min-[360px]:px-4 pb-[calc(5.5rem+env(safe-area-inset-bottom))] ${newLook ? 'pt-2.5' : 'pt-4'} sm:px-4 sm:pb-4 xl:max-w-6xl print:pb-4`}>
         {/* The page is a sheet of frosted glass over the cream (or coffee), so everything on it reads clearly. Home has none. */}

@@ -152,8 +152,9 @@ export default {
   'A ticker is ready for you': 'Tienes una cinta de avisos lista',
   'It can scroll your next meal, your next reminder and what is running low, right under the top bar. It is off.': 'Puede mostrar en movimiento tu próxima comida, tu próximo recordatorio y lo que se está acabando, justo debajo de la barra de arriba. Está apagada.',
   'Turn it on in Settings': 'Actívala en Ajustes',
-  'Show a ticker under the top bar': 'Mostrar una cinta de avisos bajo la barra de arriba',
-  'Scrolls your next meal, next reminder and what is running low. Kept in your own settings, and nothing is sent anywhere.': 'Muestra tu próxima comida, tu próximo recordatorio y lo que se está acabando. Se guarda en tus propios ajustes y no se envía nada a ningún lado.',
+  'Show a moving line on Home': 'Mostrar una línea en movimiento en Inicio',
+  'Your next meal, the next thing to get ready, and what is running low. Nothing is sent anywhere.': 'Tu próxima comida, lo próximo que hay que preparar y lo que se está acabando. No se envía nada a ningún lado.',
+  'Only when and how many, so no one nearby can read what.': 'Solo cuándo y cuántas cosas, para que nadie cerca pueda leer qué son.',
 
   // Home.
   'Up late': 'Es tarde',
