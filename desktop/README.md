@@ -31,8 +31,8 @@ Nothing leaves your home network because of this setting.
 
 ## Build the Flatpak on a Linux computer
 
-You need Node 24 or newer, a C++ compiler (on Arch and CachyOS `base-devel`, on Debian and Ubuntu
-`build-essential python3`), `flatpak` and `flatpak-builder`.
+You need Node 24 or newer, `flatpak` and `flatpak-builder`. The database engine needs glibc 2.35 or newer, which
+any current Linux and the Flatpak base have.
 
 1. Add the base pieces, once:
 
@@ -47,7 +47,9 @@ You need Node 24 or newer, a C++ compiler (on Arch and CachyOS `base-devel`, on 
    cd frontend && npm ci && npm run build && cd ..
    ```
 
-3. Build the app folder (this builds the database engine for Electron, which takes a few minutes):
+3. Build the app folder. The app uses version 13 of the database engine, which comes ready-built and works with any
+   recent Electron. It opens the same database files as the Docker server's version 12, because Life Is fixes the
+   file format when it opens one. Nothing is compiled.
 
    ```
    cd desktop && npm ci && npm run pack
