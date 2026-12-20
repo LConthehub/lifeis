@@ -147,3 +147,136 @@ it('gives calories and protein a serving for many recipes at once, for the week'
   expect(many[b.id]!.kcal).toBeNull();
   expect(many[999999]).toBeUndefined();
 });
+
+// ---------- labels, recipes inside recipes, a single food ----------
+
+const titled = (title: string, ingredients_text: string, servings: number | null = 4) =>
+  kitchen(db, ana, clock).createRecipe({ title, ingredients_text, steps_text: 'Cook it.', servings });
+
+it('numbers typed from a label count for a food the table lacks, by serving, by its own unit, by weight', async () => {
+  const r = await recipe(ana, '2 tbsp sweet chili sauce\n1 protein bar\n100 g sweet chili sauce', 1);
+  const food = (await nutrition(db, ana, clock).recipe(r.id)).lines[0]!.ingredient_id!;
+  const bar = (await nutrition(db, ana, clock).recipe(r.id)).lines[1]!.ingredient_id!;
+  const n = nutrition(db, ana, clock);
+  // "Serving size 2 tbsp (40 g), 80 calories, 0 g protein".
+  const m = await n.setMatch(food, { label: { name: 'Sweet chili sauce', serving_quantity: 2, serving_unit: 'tbsp', serving_grams: 40, values: { kcal: 80, protein: 0, sugar: 18 } } });
+  expect(m.from).toBe('label');
+  expect(m.label!.serving_grams).toBe(40);
+  await n.setMatch(bar, { label: { serving_quantity: 1, serving_unit: 'bar', serving_grams: 60, values: { kcal: 200, protein: 20 } } });
+  const after = await n.recipe(r.id);
+  expect(after.lines.map((l) => [l.from, l.kcal])).toEqual([['label', 80], ['label', 200], ['label', 200]]);
+  expect(after.lines[0]!.usda_name).toBe('Sweet chili sauce');
+  expect(after.lines[1]!.usda_name).toBe('protein bar'); // no name typed: the food's own
+  expect(after.per_serving.protein).toBe(20);
+  // A label needs a weight for a serving and at least calories or protein.
+  await expect(n.setMatch(food, { label: { serving_quantity: 1, serving_unit: 'bar', values: { kcal: 1 } } })).rejects.toThrow(/weighs/);
+  await expect(n.setMatch(food, { label: { serving_quantity: 30, serving_unit: 'g', values: {} } })).rejects.toThrow(/calories or the protein/);
+  await expect(n.setMatch(food, { label: { serving_quantity: 30, serving_unit: 'g', values: { kcal: -1 } } })).rejects.toThrow(/0 or more/);
+});
+
+it('reads a Nutrition Facts panel into the fields, including a photo reader\'s slips', () => {
+  const read = nutrition(db, ana, clock).readLabel(`Nutrition Facts
+8 servings per container
+Serving size 2 tbsp (32g)
+Amount per serving
+Calories 190
+Total Fat 16g 21%
+Saturated Fat 3g 15%
+Trans Fat Og
+Cholesterol 0mg 0%
+Sodium 140mg 6%
+Total Carbohydrate 8g 3%
+Dietary Fiber 2g 7%
+Total Sugars 3g
+Includes 2g Added Sugars 4%
+Protein 7g
+Vitamin D 0mcg 0%
+Calcium 20mg 2%
+Iron 0.6mg 4%
+Potassium 200mg 4%`);
+  expect(read).toMatchObject({ serving_quantity: 2, serving_unit: 'tbsp', serving_grams: 32 });
+  expect(read.values).toEqual({ kcal: 190, fat: 16, sat_fat: 3, trans_fat: 0, cholesterol: 0, sodium: 140, carbs: 8, fiber: 2, sugar: 3, protein: 7, vit_d: 0, calcium: 20, iron: 0.6, potassium: 200 });
+  expect(nutrition(db, ana, clock).readLabel('Serving Size 1 bar (40 g) Calories 210 Protein 12g').values).toEqual({ kcal: 210, protein: 12 });
+  expect(nutrition(db, ana, clock).readLabel('Serving size 2/3 cup (55g)')).toMatchObject({ serving_quantity: 2 / 3, serving_unit: 'cup', serving_grams: 55 });
+  expect(nutrition(db, ana, clock).readLabel('Serving size 30g')).toMatchObject({ serving_quantity: 30, serving_unit: 'g', serving_grams: 30 });
+  expect(nutrition(db, ana, clock).readLabel('just some words').found).toBe(0);
+});
+
+it('a recipe inside a recipe: by its name, by batch, servings, weight, and cups once you say what it makes', async () => {
+  const sauce = await titled('Pizza sauce', '2 cups crushed tomatoes\n2 tbsp olive oil', 4);
+  const alone = await nutrition(db, ana, clock).recipe(sauce.id);
+  const pizza = await titled('Pizza', '1 pizza sauce\n2 servings pizza sauce\n1 cup pizza sauce', 1);
+  let n = await nutrition(db, ana, clock).recipe(pizza.id);
+  // Found by its name, without picking anything.
+  expect(n.lines.map((l) => [l.from, l.recipe_id])).toEqual([['recipe', sauce.id], ['recipe', sauce.id], ['recipe', sauce.id]]);
+  expect(n.lines[0]!.kcal).toBe(Math.round(alone.total.kcal!));
+  expect(n.lines[1]!.kcal).toBe(Math.round(alone.total.kcal! / 2));
+  // A cup of it can't be told until the person says how much it makes.
+  expect(n.lines[2]!.why).toBe('needs size');
+  const food = n.lines[2]!.ingredient_id!;
+  await nutrition(db, ana, clock).setMatch(food, { recipe_id: sauce.id, makes_quantity: 2, makes_unit: 'cups' });
+  n = await nutrition(db, ana, clock).recipe(pizza.id);
+  expect(n.lines[2]!.kcal).toBe(Math.round(alone.total.kcal! / 2));
+  expect(n.lines[2]!.from).toBe('recipe');
+  // A weight is a share of everything in it.
+  const calzone = await titled('Calzone', `${Math.round(alone.grams / 4)} g pizza sauce`, 1);
+  expect((await nutrition(db, ana, clock).recipe(calzone.id)).lines[0]!.kcal).toBeCloseTo(alone.total.kcal! / 4, -1);
+  // The sauce's own page never counts itself.
+  expect((await nutrition(db, ana, clock).recipe(sauce.id)).lines.every((l) => l.from !== 'recipe')).toBe(true);
+});
+
+it('a recipe that comes back to itself is not counted round and round', async () => {
+  const a = await titled('Green sauce', '1 cup parsley\n1 batch red sauce', 1);
+  const b = await titled('Red sauce', '1 cup tomato sauce\n1 batch green sauce', 1);
+  const na = await nutrition(db, ana, clock).recipe(a.id);
+  expect(na.lines[1]!.from).toBe('recipe');
+  expect(na.lines[1]!.counted).toBe(true);
+  const nb = await nutrition(db, ana, clock).recipe(b.id);
+  expect(nb.counted).toBeGreaterThan(0);
+  // Picking the other recipe by hand works the same, and a recipe gone takes the match with it.
+  const food = na.lines[1]!.ingredient_id!;
+  await nutrition(db, ana, clock).setMatch(food, { recipe_id: b.id });
+  await kitchen(db, ana, clock).deleteRecipe(b.id);
+  expect((await nutrition(db, ana, clock).match(food)).picked).toBe(false);
+  await expect(nutrition(db, ana, clock).setMatch(food, { recipe_id: b.id })).rejects.toThrow(/isn't here/);
+});
+
+it('weighs a single food: grams, cups, one of it, a label serving, and a recipe by the serving', async () => {
+  const r = await recipe(ana, '1 cup rice\n1 egg\n1 chili crisp\n1 pizza sauce');
+  const lines = (await nutrition(db, ana, clock).recipe(r.id)).lines;
+  const [rice, egg, crisp] = lines.map((l) => l.ingredient_id!);
+  const n = nutrition(db, ana, clock);
+  const g = await n.ingredient(rice!, 100, 'g');
+  expect(g.grams).toBe(100);
+  expect(g.numbers.kcal).toBeGreaterThan(300);
+  expect(g.units).toEqual(expect.arrayContaining(['g', 'oz', 'cup']));
+  expect((await n.ingredient(egg!, 2, null)).grams).toBe(100);
+  expect((await n.ingredient(egg!, null, null)).units).toContain('');
+  await n.setMatch(crisp!, { label: { serving_quantity: 1, serving_unit: 'tsp', serving_grams: 5, values: { kcal: 40, protein: 0 } } });
+  const one = await n.ingredient(crisp!, 1, 'serving');
+  expect(one).toMatchObject({ from: 'label', grams: 5, numbers: { kcal: 40, protein: 0 } });
+  expect((await n.ingredient(crisp!, 1, 'tbsp')).numbers.kcal).toBe(120);
+  expect((await n.ingredient(crisp!, 1, 'cup')).grams).toBe(240);
+  expect(one.units).toEqual(expect.arrayContaining(['serving', 'tsp']));
+  // No amount: just what it is counted as.
+  expect((await n.ingredient(rice!, null, null)).numbers).toEqual({});
+  // A food that is a recipe, by the serving.
+  const sauce = await titled('Pizza sauce', '2 cups crushed tomatoes', 2);
+  const sauceFood = lines[3]!.ingredient_id!;
+  const s = await n.ingredient(sauceFood, 1, 'serving');
+  expect(s.recipe_id).toBe(sauce.id);
+  expect(s.numbers.kcal).toBe(Math.round((await n.recipe(sauce.id)).per_serving.kcal!));
+});
+
+it('joining two foods keeps the nutrition match and the recipes it was left out of', async () => {
+  const r = await recipe(ana, '1 cup chili crisp\n1 cup rice');
+  const lines = (await nutrition(db, ana, clock).recipe(r.id)).lines;
+  const crisp = lines[0]!.ingredient_id!;
+  const other = (await recipe(ana, '1 tbsp chilli oil crisp')).id;
+  const otherFood = (await nutrition(db, ana, clock).recipe(other)).lines[0]!.ingredient_id!;
+  await nutrition(db, ana, clock).setMatch(otherFood, { label: { serving_quantity: 1, serving_unit: 'tbsp', serving_grams: 15, values: { kcal: 100 } } });
+  await nutrition(db, ana, clock).leaveOut(other, otherFood, true);
+  await kitchen(db, ana, clock).sayIsSame(otherFood, crisp);
+  expect((await nutrition(db, ana, clock).match(crisp)).from).toBe('label');
+  expect((await nutrition(db, ana, clock).recipe(other)).lines[0]!.why).toBe('left out');
+});

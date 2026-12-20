@@ -3243,16 +3243,22 @@ export const MIGRATIONS: Migration[] = [
   },
   {
     number: 145,
-    name: 'nutrition from ingredients: which USDA food each of your foods is, and foods left out of a recipe',
+    name: 'nutrition from ingredients: which USDA food, label or recipe each of your foods is, and foods left out of a recipe',
     statements: [
       // The person's own match for one of their foods, used by every recipe: a food in the USDA table that ships with
-      // Life Is (nutrition.ts), or none (usda_id empty: "none of these", the food is not counted). Foods with no row
-      // use the checked list or a guess. One row per food.
+      // Life Is (nutrition.ts); numbers typed from its label (label, JSON: one serving and its numbers); one of the
+      // household's recipes (recipe_id, with how much the whole recipe makes); or none (all empty: "none of these",
+      // the food is not counted). Foods with no row use a recipe of the same name, the checked list or a guess.
+      // One row per food.
       `CREATE TABLE food_nutrition (
         id INTEGER PRIMARY KEY AUTOINCREMENT,
         owner_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
         ingredient_id INTEGER NOT NULL UNIQUE REFERENCES ingredients(id) ON DELETE CASCADE,
         usda_id INTEGER,
+        recipe_id INTEGER REFERENCES recipes(id) ON DELETE CASCADE,
+        label TEXT,
+        makes_quantity REAL,
+        makes_unit TEXT,
         updated_at TEXT NOT NULL
       )`,
       // A food left out of one recipe's numbers: frying oil, a brine, a marinade that mostly stays in the bowl.

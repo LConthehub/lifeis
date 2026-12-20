@@ -393,6 +393,10 @@ export function kitchen(db: Db, owner: number, clock: Clock = () => new Date(), 
     // Its tags come along too: a tag both had stays once.
     await tx.run("UPDATE OR IGNORE tag_links SET target_id = ? WHERE kind = 'food' AND target_id = ?", [into.id, from.id]);
     await tx.run("DELETE FROM tag_links WHERE kind = 'food' AND target_id = ?", [from.id]);
+    // Its nutrition match (a USDA food, a label, a recipe) comes along unless the kept one has its own, and so do
+    // the recipes it was left out of.
+    await tx.run('UPDATE OR IGNORE food_nutrition SET ingredient_id = ? WHERE ingredient_id = ?', [into.id, from.id]);
+    await tx.run('UPDATE OR IGNORE recipe_nutrition_skips SET ingredient_id = ? WHERE ingredient_id = ?', [into.id, from.id]);
     await tx.run('DELETE FROM ingredients WHERE id = ?', [from.id]);
     return unadded;
   }
