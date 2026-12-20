@@ -3,14 +3,21 @@ name: Linux app (Flatpak)
 # What this does: builds the Linux desktop app (desktop/, see desktop/README.md) on one of GitHub's Linux computers
 # and keeps the finished lifeis.flatpak as a download on the run's page for 14 days. Nothing is published anywhere.
 #
-# It never runs by itself. It starts only by hand: Actions, "Linux app (Flatpak)", "Run workflow". GitHub shows that
-# button only once this file is on main.
+# It starts only:
+#   - by hand: Actions, "Linux app (Flatpak)", "Run workflow" (GitHub shows that button once this file is on main), or
+#   - when the branch linux-app is pushed with a change to the desktop app or this file. Pushes to main never start it.
 #
 # It reads no secrets. Cost: GitHub's standard Linux runner ("ubuntu-24.04"), free on a public repository and taken
 # from the free monthly minutes on a private one. Never change it to a larger, billed runner.
 
 on:
   workflow_dispatch:
+  push:
+    branches:
+      - linux-app
+    paths:
+      - "desktop/**"
+      - ".github/workflows/linux-app.yml"
 
 permissions:
   contents: read
