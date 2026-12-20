@@ -125,3 +125,47 @@ it('leaves a food out of one recipe, and a kid reads the numbers but changes not
   expect((await charlie.put(`/api/kitchen/nutrition/matches/${butter.ingredient_id}`, { usda_id: null })).status).toBe(403);
   expect((await loretta.get(`/api/kitchen/nutrition/recipes/${recipe}`)).status).toBe(403);
 });
+
+it('types a food\'s label, uses one recipe inside another, and weighs a single food', async () => {
+  const { owner, charlie } = await household();
+  const sauce = (await owner.post('/api/kitchen/recipes', { title: 'Pizza sauce', servings: 2, ingredients_text: '2 cups crushed tomatoes\n2 tbsp chili crisp', steps_text: 'Stir.' })).json.id as number;
+  const pizza = (await owner.post('/api/kitchen/recipes', { title: 'Pizza', servings: 1, ingredients_text: '1 cup pizza sauce', steps_text: 'Bake.' })).json.id as number;
+  const crisp = ((await owner.get(`/api/kitchen/nutrition/recipes/${sauce}`)).json.lines as Line[])[1]!;
+  // The label, read from its words, then saved as checked.
+  const read = await owner.post('/api/kitchen/nutrition/read-label', { text: 'Serving size 1 tsp (5g)\nCalories 40\nTotal Fat 4g\nProtein 0g' });
+  expect(read.json).toMatchObject({ serving_quantity: 1, serving_unit: 'tsp', serving_grams: 5, values: { kcal: 40, fat: 4, protein: 0 } });
+  const saved = await owner.put(`/api/kitchen/nutrition/matches/${crisp.ingredient_id}`, { label: { name: 'Chili crisp', serving_quantity: 1, serving_unit: 'tsp', serving_grams: 5, values: read.json.values } });
+  expect(saved.status).toBe(200);
+  expect(saved.json).toMatchObject({ from: 'label', counted_as: 'Chili crisp' });
+  expect((await owner.put(`/api/kitchen/nutrition/matches/${crisp.ingredient_id}`, { label: { values: { kcal: 'lots' } } })).status).toBe(422);
+  expect((await owner.put(`/api/kitchen/nutrition/matches/${crisp.ingredient_id}`, { label: { serving_quantity: 1, serving_unit: 'jar', values: { kcal: 5 } } })).status).toBe(400);
+  expect((await owner.get(`/api/kitchen/nutrition/matches/${crisp.ingredient_id}`)).json.label.serving_grams).toBe(5);
+  // One recipe in another: a cup needs to know what the sauce makes.
+  let line = ((await owner.get(`/api/kitchen/nutrition/recipes/${pizza}`)).json.lines as (Line & { recipe_id: number })[])[0]!;
+  expect([line.from, line.recipe_id, line.why]).toEqual(['recipe', sauce, 'needs size']);
+  expect((await owner.put(`/api/kitchen/nutrition/matches/${line.ingredient_id}`, { recipe_id: sauce, makes_quantity: 2, makes_unit: 'cup' })).status).toBe(200);
+  line = ((await owner.get(`/api/kitchen/nutrition/recipes/${pizza}`)).json.lines as (Line & { recipe_id: number })[])[0]!;
+  expect(line.counted).toBe(true);
+  expect((await owner.put(`/api/kitchen/nutrition/matches/${line.ingredient_id}`, { recipe_id: 'x' })).status).toBe(422);
+  // Weighing one food: a kid may read it too.
+  const weighed = await charlie.get(`/api/kitchen/nutrition/ingredients/${crisp.ingredient_id}?quantity=2&unit=serving`);
+  expect(weighed.json).toMatchObject({ grams: 10, numbers: { kcal: 80 } });
+  expect((await owner.get(`/api/kitchen/nutrition/ingredients/${crisp.ingredient_id}?quantity=-1`)).status).toBe(422);
+  expect((await charlie.put(`/api/kitchen/nutrition/matches/${crisp.ingredient_id}`, { usda_id: null })).status).toBe(403);
+});
+
+it('a recipes key reads the numbers, as Pole & Strength does; a key for another part does not', async () => {
+  const { owner, recipe } = await household();
+  const key = async (grants: Record<string, string>) => (await owner.post('/api/api-keys', { name: 'App', grants, password: PASSWORD })).json.key as string;
+  const asKey = (k: string, address: string) => fetch(base + address, { headers: { Authorization: `Bearer ${k}` } });
+  const recipes = await key({ recipes: 'read' });
+  const got = await asKey(recipes, `/api/kitchen/nutrition/recipes?ids=${recipe}`);
+
+  expect(got.status).toBe(200);
+  expect((await got.json())[recipe]).toMatchObject({ servings: 4, counted: 3 });
+  const pantry = await key({ pantry: 'read' });
+  expect((await asKey(pantry, `/api/kitchen/nutrition/recipes?ids=${recipe}`)).status).toBe(403);
+  // Read only: a recipes key that reads can't change a match.
+  const put = await fetch(base + '/api/kitchen/nutrition/matches/1', { method: 'PUT', headers: { Authorization: `Bearer ${recipes}`, 'Content-Type': 'application/json' }, body: '{"usda_id":null}' });
+  expect(put.status).toBe(403);
+});

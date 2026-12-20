@@ -34,6 +34,8 @@ export const OPEN = new Set<string>([
   'GET kitchen/recipes/:id/can-make', 'PUT kitchen/recipes/:id/star', 'POST kitchen/recipes/:id/cooked', 'DELETE kitchen/cooked/:id',
   'GET kitchen/recipes/:id/photo', 'PUT kitchen/recipes/:id/photo', 'DELETE kitchen/recipes/:id/photo',
   'GET cooking/recipes/:id/steps', 'POST cooking/recipes/:id/note',
+  'GET kitchen/nutrition/recipes/:id', 'GET kitchen/nutrition/recipes', 'GET kitchen/nutrition/search', 'GET kitchen/nutrition/foods/:id', 'GET kitchen/nutrition/ingredients/:id',
+  'GET kitchen/nutrition/matches/:id', 'PUT kitchen/nutrition/matches/:id', 'DELETE kitchen/nutrition/matches/:id', 'PUT kitchen/nutrition/recipes/:id/leave-out', 'POST kitchen/nutrition/read-label',
   // meals
   'GET prep/recipes/:id', 'PUT prep/recipes/:id', 'GET prep/meals/:id', 'PUT prep/meals/:id', 'GET prep/coming',
   'GET kitchen/plan', 'POST kitchen/plan', 'PUT kitchen/plan/:id', 'DELETE kitchen/plan/:id', 'POST kitchen/plan/:id/cooked', 'GET kitchen/plan/needs',
